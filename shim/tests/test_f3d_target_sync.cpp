@@ -110,7 +110,8 @@ struct WorldRecorder final : N64c::F3dWorldPass {
     {
         this->clip = clip;
         log->push_back("seal " + std::to_string(surface.width) + "x" + std::to_string(surface.height) + " color " +
-                       std::to_string(surface.color) + " depth " + std::to_string(surface.depth));
+                       std::to_string(surface.color) + " depth " + std::to_string(surface.depth) +
+                       (surface.samples > 1 ? " msaa " + std::to_string(surface.samples) : ""));
     }
 };
 
@@ -179,15 +180,41 @@ static void native_scale_world_is_sealed_in_place(Recorder& inner)
     sync.EndWorld();
     for (const std::string& call : log) CHECK(call.rfind("seal", 0) != 0);
 
-    // Under MSAA the surface resolves partial coverage itself.
+    // Under MSAA the multisampled companion surface is sealed per sample before resolve.
     log.clear();
+    const int msaa_fb = inner.next_fb;
     sync.SetColorSamples(4);
     sync.ConfigureWorldPass(&world, -1, 100, false);
     sync.BeginWorld();
     sync.StartDrawToFramebuffer(3, 1);
+    sync.SetScissor(12, 16, 600, 400);
     sync.DrawTriangles(vertices, 84, 2);
     sync.EndWorld();
-    for (const std::string& call : log) CHECK(call.rfind("seal", 0) != 0);
+    sync.CopyFramebuffer(0, 3, 0, 0, 1280, 800, 0, 0, 1280, 800);
+    const std::string msaa_id = std::to_string(msaa_fb);
+    const std::vector<std::string> msaa_sealed = {
+        "size " + msaa_id + " 1280x800 4", "target " + msaa_id, "clear", "draw",
+        "seal 1280x800 color " + std::to_string(100 + msaa_fb) + " depth " + std::to_string(200 + msaa_fb) + " msaa 4",
+        "resolve " + msaa_id + " to 3", "copy"};
+    CHECK(log == msaa_sealed);
+    CHECK(world.clip.x == 12 && world.clip.y == 16 && world.clip.width == 600 && world.clip.height == 400);
+
+    // When the MSAA companion is incomplete, drawing falls back to single-sampled 3 and seals 3 in place.
+    log.clear();
+    const int incomplete_fb = inner.next_fb;
+    N64c::F3dTargetSync fallback_sync(inner, {}, [] { return false; });
+    fallback_sync.TrackColorSurface(3, 1280, 800);
+    fallback_sync.SetColorSamples(8);
+    fallback_sync.ConfigureWorldPass(&world, -1, 100, false);
+    fallback_sync.BeginWorld();
+    fallback_sync.StartDrawToFramebuffer(3, 1);
+    fallback_sync.SetScissor(0, 0, 1280, 800);
+    fallback_sync.DrawTriangles(vertices, 84, 2);
+    fallback_sync.EndWorld();
+    const std::vector<std::string> msaa_fallback_sealed = {
+        "size " + std::to_string(incomplete_fb) + " 1280x800 8", "target 3", "draw",
+        "seal 1280x800 color 103 depth 203"};
+    CHECK(log == msaa_fallback_sealed);
 }
 
 // Split screen views (2-view and 4-view) run back-to-back BeginWorld/EndWorld ranges on the same game surface with

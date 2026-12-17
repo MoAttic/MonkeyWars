@@ -904,8 +904,12 @@ if(RAGE_NATIVE_SETTINGS)
     fast3d_header_patch(fast_opengl_header
         "    void CopyFramebuffer(int fbDstId, int fbSrcId, int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0,\n                         int dstX1, int dstY1) override;"
         "    void CopyFramebuffer(int fbDstId, int fbSrcId, int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0,\n                         int dstX1, int dstY1, bool filtered = false) override;")
-    # A single sampled colour image's depth is a texture the world seal reads in place (f3d_world_target.h), so the seal
-    # copies no surface out before it reads it. A multisampled image keeps its depth renderbuffer.
+    # Single sampled and multisampled colour images keep texture attachments the world seal reads in place
+    # (f3d_world_target.h). Multisampled images use GL_TEXTURE_2D_MULTISAMPLE when GL 3.2 or GLES 3.1 supports it,
+    # falling back cleanly to multisampled renderbuffers otherwise.
+    fast3d_header_patch(fast_opengl_header
+        "namespace Fast {"
+        "#include \"${fast3d_dir}/f3d_msaa_gl.h\"\nnamespace Fast {")
     fast3d_header_patch(fast_api_header
         "    virtual void* GetFramebufferTextureId(int fbId) = 0;"
         "    virtual void* GetFramebufferTextureId(int fbId) = 0;\n    virtual void* GetFramebufferDepthTextureId(int fbId) = 0;")
@@ -914,7 +918,7 @@ if(RAGE_NATIVE_SETTINGS)
         "    void* GetFramebufferTextureId(int fbId) override;\n    void* GetFramebufferDepthTextureId(int fbId) override;")
     fast3d_header_patch(fast_opengl_header
         "    GLuint fbo, clrbuf, clrbufMsaa, rbo;"
-        "    GLuint fbo, clrbuf, clrbufMsaa, rbo;\n    GLuint depth_texture = 0; // the single sampled depth, 0 until one is allocated")
+        "    GLuint fbo, clrbuf, clrbufMsaa, rbo;\n    GLuint depth_texture = 0; // single sampled or multisampled depth texture, 0 when rbo is active\n    GLuint color_msaa_texture = 0; // multisampled colour texture, 0 when clrbufMsaa rbo is active\n    bool msaa_textures = false;")
     # The pinned header is third party code and warns under -Wextra; it was an -isystem header before it was copied here.
     file(CONFIGURE OUTPUT "${fast3d_headers}/fast/backends/gfx_rendering_api.h"
         CONTENT "#pragma GCC system_header\n${fast_api_header}" @ONLY)
@@ -932,7 +936,7 @@ if(RAGE_NATIVE_SETTINGS)
         "struct TextureInfo {\n    uint16_t width;\n    uint16_t height;\n    uint16_t filtering;\n    GLint cached_filter = -1;\n    GLint cached_wrap_s = -1;\n    GLint cached_wrap_t = -1;\n};")
     fast3d_header_patch(fast_opengl_header
         "    GLuint mOpenglVbo = 0;"
-        "    GLuint mOpenglVbo = 0;\n    size_t mVboCapacity = 0;\n    size_t mVboOffset = 0;\n    GLint mTrackedViewport[4] = {0, 0, 0, 0};\n    GLint mTrackedScissor[4] = {0, 0, 0, 0};")
+        "    GLuint mOpenglVbo = 0;\n    N64c::F3dMsaaGl mMsaaGl;\n    size_t mVboCapacity = 0;\n    size_t mVboOffset = 0;\n    GLint mTrackedViewport[4] = {0, 0, 0, 0};\n    GLint mTrackedScissor[4] = {0, 0, 0, 0};")
     fast3d_header_patch(fast_opengl_header
         "    ImTextureID GetTextureById(int id) override;"
         "    ImTextureID GetTextureById(int id) override;\n    struct TrackedGlState {\n        GLuint draw_fbo;\n        GLuint program;\n        GLuint vao;\n        GLuint tex0;\n        GLuint tex1;\n        GLenum active_unit;\n        GLint viewport[4];\n        GLint scissor[4];\n        bool blend;\n        bool depth;\n        bool scissor_enabled;\n    };\n    TrackedGlState GetTrackedGlState() const;")
@@ -1225,7 +1229,22 @@ void GfxRenderingAPIOGL::CopyFramebuffer(int fb_dst_id, int fb_src_id, int srcX0
     glBufferData(GL_ARRAY_BUFFER, sizeof(float) * buf_vbo_len, buf_vbo, GL_STREAM_DRAW);
     glDrawArrays(GL_TRIANGLES, 0, 3 * buf_vbo_num_tris);
 ]=])
-    set(depth_storage_block [=[
+    set(fb_storage_block [=[
+    if (fb_id != 0) {
+        if (fb.width != width || fb.height != height || fb.msaa_level != msaa_level) {
+            if (msaa_level <= 1) {
+                glBindTexture(GL_TEXTURE_2D, fb.clrbuf);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+                glBindTexture(GL_TEXTURE_2D, 0);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fb.clrbuf, 0);
+            } else {
+                glBindRenderbuffer(GL_RENDERBUFFER, fb.clrbufMsaa);
+                glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_level, GL_RGB8, width, height);
+                glBindRenderbuffer(GL_RENDERBUFFER, 0);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, fb.clrbufMsaa);
+            }
+        }
+
         if (has_depth_buffer &&
             (fb.width != width || fb.height != height || fb.msaa_level != msaa_level || !fb.has_depth_buffer)) {
             glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
@@ -1242,13 +1261,14 @@ void GfxRenderingAPIOGL::CopyFramebuffer(int fb_dst_id, int fb_src_id, int srcX0
         } else if (fb.has_depth_buffer && !has_depth_buffer) {
             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
         }
+    }
 ]=])
     set(color_texture_getter [=[
 void* GfxRenderingAPIOGL::GetFramebufferTextureId(int fb_id) {
     return (void*)(uintptr_t)mFrameBuffers[fb_id].clrbuf;
 }
 ]=])
-    foreach(seam IN ITEMS filter_define fs_sig vs_sig sampler_block new_tex_block shader_runtime_block create_shader_block draw_vbo_block resolve_binding scanout_blit copy_signature dyn_fs_ret dyn_vs_ret depth_storage_block color_texture_getter)
+    foreach(seam IN ITEMS filter_define fs_sig vs_sig sampler_block new_tex_block shader_runtime_block create_shader_block draw_vbo_block resolve_binding scanout_blit copy_signature dyn_fs_ret dyn_vs_ret fb_storage_block color_texture_getter)
         string(FIND "${fast3d_opengl}" "${${seam}}" found)
         if(found LESS 0)
             message(FATAL_ERROR "Fast3D OpenGL advanced video contract changed at ${seam}")
@@ -1653,50 +1673,136 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
     return prg;
 }
 ]=] fast3d_opengl "${fast3d_opengl}")
-    # A single sampled image's depth is a texture with nearest filtering and no compare, so the world seal reads it in
-    # place; a multisampled image's is the renderbuffer. Switching between them releases the one left behind.
-    string(REPLACE "${depth_storage_block}" [=[
-        if (has_depth_buffer &&
-            (fb.width != width || fb.height != height || fb.msaa_level != msaa_level || !fb.has_depth_buffer)) {
-            if (msaa_level <= 1) {
-                if (fb.depth_texture == 0) {
-                    glGenTextures(1, &fb.depth_texture);
+    # Single sampled images keep a 2D depth texture for the in-place world seal. Multisampled images use
+    # GL_TEXTURE_2D_MULTISAMPLE colour and depth textures when GL 3.2 or GLES 3.1 supports them so the seal can run per
+    # sample index before resolve, falling back cleanly to multisampled renderbuffers when unsupported or incomplete.
+    string(REPLACE "${fb_storage_block}" [=[
+    if (fb_id != 0) {
+        bool use_msaa_tex = msaa_level > 1 && mMsaaGl.Supported((int)msaa_level);
+        bool color_changed = fb.width != width || fb.height != height || fb.msaa_level != msaa_level ||
+                             fb.msaa_textures != use_msaa_tex;
+        bool depth_changed = has_depth_buffer && (color_changed || !fb.has_depth_buffer);
+        if (use_msaa_tex && (color_changed || depth_changed || (fb.has_depth_buffer && !has_depth_buffer))) {
+            if (color_changed) {
+                if (fb.color_msaa_texture != 0) {
+                    glDeleteTextures(1, &fb.color_msaa_texture);
                 }
-                if (fb.has_depth_buffer && fb.msaa_level > 1) {
-                    glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
-                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 1, 1);
-                    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+                glGenTextures(1, &fb.color_msaa_texture);
+                mMsaaGl.AllocateTexture(fb.color_msaa_texture, (int)msaa_level, GL_RGBA8, (int)width, (int)height);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D_MULTISAMPLE,
+                                       fb.color_msaa_texture, 0);
+            }
+            if (depth_changed) {
+                if (fb.depth_texture != 0) {
+                    glDeleteTextures(1, &fb.depth_texture);
                 }
-                glBindTexture(GL_TEXTURE_2D, fb.depth_texture);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0, GL_DEPTH_STENCIL,
-                             GL_UNSIGNED_INT_24_8, NULL);
-                glBindTexture(GL_TEXTURE_2D, 0);
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, fb.depth_texture, 0);
-            } else {
+                glGenTextures(1, &fb.depth_texture);
+                mMsaaGl.AllocateTexture(fb.depth_texture, (int)msaa_level, GL_DEPTH24_STENCIL8, (int)width,
+                                        (int)height);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D_MULTISAMPLE,
+                                       fb.depth_texture, 0);
+            } else if (fb.has_depth_buffer && !has_depth_buffer) {
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+            }
+            glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                if (fb.color_msaa_texture != 0) {
+                    glDeleteTextures(1, &fb.color_msaa_texture);
+                    fb.color_msaa_texture = 0;
+                }
                 if (fb.depth_texture != 0) {
                     glDeleteTextures(1, &fb.depth_texture);
                     fb.depth_texture = 0;
                 }
-                glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
-                glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_level, GL_DEPTH24_STENCIL8, width, height);
+                use_msaa_tex = false;
+                color_changed = true;
+                depth_changed = has_depth_buffer;
+            } else if (fb.msaa_level > 1 && !fb.msaa_textures) {
+                glBindRenderbuffer(GL_RENDERBUFFER, fb.clrbufMsaa);
+                glRenderbufferStorage(GL_RENDERBUFFER, GL_RGB8, 1, 1);
+                if (fb.has_depth_buffer) {
+                    glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
+                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 1, 1);
+                }
                 glBindRenderbuffer(GL_RENDERBUFFER, 0);
-                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, fb.rbo);
             }
-        } else if (fb.has_depth_buffer && !has_depth_buffer) {
-            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
         }
+        if (!use_msaa_tex) {
+            if (color_changed) {
+                if (fb.color_msaa_texture != 0) {
+                    glDeleteTextures(1, &fb.color_msaa_texture);
+                    fb.color_msaa_texture = 0;
+                }
+                if (msaa_level <= 1) {
+                    glBindTexture(GL_TEXTURE_2D, fb.clrbuf);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+                    glBindTexture(GL_TEXTURE_2D, 0);
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fb.clrbuf, 0);
+                } else {
+                    glBindRenderbuffer(GL_RENDERBUFFER, fb.clrbufMsaa);
+                    glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_level, GL_RGB8, width, height);
+                    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+                    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, fb.clrbufMsaa);
+                }
+            }
+            if (depth_changed) {
+                if (msaa_level <= 1) {
+                    if (fb.depth_texture != 0 && fb.msaa_textures) {
+                        glDeleteTextures(1, &fb.depth_texture);
+                        fb.depth_texture = 0;
+                    }
+                    if (fb.depth_texture == 0) {
+                        glGenTextures(1, &fb.depth_texture);
+                    }
+                    if (fb.has_depth_buffer && fb.msaa_level > 1 && !fb.msaa_textures) {
+                        glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
+                        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 1, 1);
+                        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+                    }
+                    glBindTexture(GL_TEXTURE_2D, fb.depth_texture);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0, GL_DEPTH_STENCIL,
+                                 GL_UNSIGNED_INT_24_8, NULL);
+                    glBindTexture(GL_TEXTURE_2D, 0);
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, fb.depth_texture,
+                                           0);
+                } else {
+                    if (fb.depth_texture != 0) {
+                        glDeleteTextures(1, &fb.depth_texture);
+                        fb.depth_texture = 0;
+                    }
+                    glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
+                    glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_level, GL_DEPTH24_STENCIL8, width, height);
+                    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+                    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, fb.rbo);
+                }
+            } else if (fb.has_depth_buffer && !has_depth_buffer) {
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+            }
+        }
+        fb.msaa_textures = use_msaa_tex;
+    }
 ]=] fast3d_opengl "${fast3d_opengl}")
     string(REPLACE "${color_texture_getter}" [=[
 void* GfxRenderingAPIOGL::GetFramebufferTextureId(int fb_id) {
-    return (void*)(uintptr_t)mFrameBuffers[fb_id].clrbuf;
+    const FramebufferOGL& fb = mFrameBuffers[fb_id];
+    if (fb.msaa_level > 1) {
+        return fb.msaa_textures ? (void*)(uintptr_t)fb.color_msaa_texture : nullptr;
+    }
+    return (void*)(uintptr_t)fb.clrbuf;
 }
 
 void* GfxRenderingAPIOGL::GetFramebufferDepthTextureId(int fb_id) {
     const FramebufferOGL& fb = mFrameBuffers[fb_id];
-    return fb.has_depth_buffer && fb.msaa_level <= 1 ? (void*)(uintptr_t)fb.depth_texture : nullptr;
+    if (!fb.has_depth_buffer) {
+        return nullptr;
+    }
+    if (fb.msaa_level > 1 && !fb.msaa_textures) {
+        return nullptr;
+    }
+    return (void*)(uintptr_t)fb.depth_texture;
 }
 ]=] fast3d_opengl "${fast3d_opengl}")
     # The resolve must restore the actual GL framebuffer name, not Fast3D's vector index.

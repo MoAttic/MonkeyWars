@@ -54,6 +54,13 @@ bool reddish(Rgb c)
     return c[0] > 120 && c[0] > c[1] + 60 && c[0] > c[2] + 60;
 }
 
+// Catches any pixel carrying fog red down to 1/4 sample coverage against kWallLeft (32,64,112) or kWallRight
+// (56,104,88), while rejecting pure wall, black, white HUD marks, and any blend between them (where R <= G).
+bool part_reddish(Rgb c)
+{
+    return c[0] > c[1] + 20;
+}
+
 Rgb rgb_at(const std::vector<uint32_t>& rgba, uint32_t w, int x, int y)
 {
     const uint32_t c = rgba[(size_t)y * w + (size_t)x];
@@ -222,16 +229,19 @@ void view_pixel_bounds(const Layout& layout, int i, int& x0, int& x1, int& y0, i
     if (y1 > (int)kWinH) y1 = (int)kWinH;
 }
 
-void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ram, const Layout& layout, int scale)
+void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ram, const Layout& layout, int scale,
+                  int msaa = 0)
 {
     char err[128] = {};
     check(n64c_f3d_render_scale(f3d, scale, err, sizeof err) != 0,
           std::string(layout.name) + " scale " + std::to_string(scale) + ": set render scale");
 
-    const std::string prefix = std::string(layout.name) + " scale=" + std::to_string(scale);
+    const std::string prefix = std::string(layout.name) + " scale=" + std::to_string(scale) +
+                               (msaa > 1 ? " msaa=" + std::to_string(msaa) : "");
     const auto joined = run_and_read(f3d, mem, ram, layout, 0, false, prefix + " joined");
     const auto raw = run_and_read(f3d, mem, ram, layout, 1, false, prefix + " raw");
     const auto sealed = run_and_read(f3d, mem, ram, layout, 1, true, prefix + " sealed");
+    const auto is_seam_red = [msaa](Rgb c) { return msaa > 1 ? part_reddish(c) : reddish(c); };
 
     for (int i = 0; i < layout.views; ++i) {
         int x0 = 0, x1 = 0, y0 = 0, y1 = 0;
@@ -239,9 +249,9 @@ void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ra
         int raw_seams = 0, sealed_seams = 0, sky_raw = 0, sky_kept = 0;
         for (int y = y0 + 2; y < y1 - 2; ++y) {
             for (int x = x0 + 2; x < x1 - 2; ++x) {
-                const bool is_sky = reddish(rgb_at(joined, kWinW, x, y));
-                const bool is_raw_red = reddish(rgb_at(raw, kWinW, x, y));
-                const bool is_sealed_red = reddish(rgb_at(sealed, kWinW, x, y));
+                const bool is_sky = is_seam_red(rgb_at(joined, kWinW, x, y));
+                const bool is_raw_red = is_seam_red(rgb_at(raw, kWinW, x, y));
+                const bool is_sealed_red = is_seam_red(rgb_at(sealed, kWinW, x, y));
                 if (is_sky) {
                     ++sky_raw;
                     if (is_sealed_red) ++sky_kept;
@@ -308,6 +318,26 @@ int main(int argc, char** argv)
     // 4-view split screen at native scale and non-100 scale (in-place per view clip).
     check_layout(f3d.get(), mem, ram, find_layout("4p"), 100);
     check_layout(f3d.get(), mem, ram, find_layout("4p"), 50);
+
+#if RAGE_NATIVE_SETTINGS
+    // End-to-end MSAA 4x and 2x through GfxRenderingAPIOGL multisample textures, F3dTargetSync, and per-sample
+    // F3dWorldTarget::SealInPlace before resolve: single view (scale 100 and 50), 2-view and 4-view split screen,
+    // followed by returning cleanly to MSAA off.
+    check(n64c_f3d_msaa_supported(f3d.get(), 4) != 0, "offscreen GL supports 4x MSAA");
+    if (n64c_f3d_msaa_supported(f3d.get(), 4)) {
+        n64c_f3d_advanced_video(f3d.get(), 0, 4, 0);
+        check_layout(f3d.get(), mem, ram, find_layout("1p"), 100, 4);
+        check_layout(f3d.get(), mem, ram, find_layout("1p"), 50, 4);
+        check_layout(f3d.get(), mem, ram, find_layout("2p-vertical"), 100, 4);
+        check_layout(f3d.get(), mem, ram, find_layout("4p"), 100, 4);
+    }
+    if (n64c_f3d_msaa_supported(f3d.get(), 2)) {
+        n64c_f3d_advanced_video(f3d.get(), 0, 2, 0);
+        check_layout(f3d.get(), mem, ram, find_layout("1p"), 100, 2);
+    }
+    n64c_f3d_advanced_video(f3d.get(), 0, 0, 0);
+    check_layout(f3d.get(), mem, ram, find_layout("1p"), 100, 0);
+#endif
 
     std::printf("f3d_split_seam: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;

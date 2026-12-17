@@ -29,12 +29,12 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         color_surfaces.try_emplace(id, ColorSurface{width, height});
     }
     void SetColorSamples(uint32_t samples) { color_samples = samples; }
-    // The pass seals each world range: drawn into the world target at the scale when redirect holds, else in place on
-    // the surface the range drew into. A multisampled surface resolves partial coverage itself and is left alone.
+    // The pass seals each world range: drawn into the world target at the scale when redirect holds on a single sampled
+    // surface, else in place on the surface the range drew into (single sampled or multisampled before resolve).
     void ConfigureWorldPass(F3dWorldPass* pass, int id, int scale, bool redirect)
     {
-        world_pass = color_samples <= 1 ? pass : nullptr;
-        world_id = redirect ? id : -1;
+        world_pass = pass;
+        world_id = redirect && color_samples <= 1 ? id : -1;
         world_scale = scale;
     }
     void BeginWorld()
@@ -42,6 +42,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         in_world = world_pass != nullptr;
 #if RAGE_NATIVE_SETTINGS
         seal_id = -1;
+        seal_fb = -1;
+        seal_samples = 0;
         seal_clip = {};
         seal_drawn = seal_mixed = false;
 #endif
@@ -102,9 +104,13 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         // A range drawn in place is sealed on its one surface, over the union of its draws' scissors.
         if (in_world && !world_bound && scissor.width > 0 && scissor.height > 0) {
             seal_clip = seal_drawn ? UnionRect(seal_clip, scissor) : scissor;
-            if (!seal_drawn) seal_id = drawing_id;
+            if (!seal_drawn) {
+                seal_id = drawing_id;
+                seal_fb = drawing_fb;
+                seal_samples = drawing_samples;
+            }
             seal_drawn = true;
-            seal_mixed = seal_mixed || drawing_id == -1 || drawing_id != seal_id;
+            seal_mixed = seal_mixed || drawing_fb == -1 || drawing_fb != seal_fb;
         }
 #endif
         if (active_color != -1) active_dirty = true;
@@ -148,10 +154,12 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             active_color = -1;
         }
         auto entry = color_surfaces.find(id);
-#if RAGE_NATIVE_SETTINGS
-        drawing_id = entry != color_surfaces.end() && color_samples <= 1 ? id : -1;
-#endif
         if (entry == color_surfaces.end() || color_samples <= 1) {
+#if RAGE_NATIVE_SETTINGS
+            drawing_id = entry != color_surfaces.end() ? id : -1;
+            drawing_fb = drawing_id;
+            drawing_samples = entry != color_surfaces.end() ? 1u : 0u;
+#endif
             if (entry != color_surfaces.end()) entry->second.samples = 0;
             BindInner(id, noise);
             if (in_world && id == world_id && entry != color_surfaces.end()) {
@@ -192,11 +200,21 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         }
         if (!surface.complete) {
             active_color = -1;
+#if RAGE_NATIVE_SETTINGS
+            drawing_id = id;
+            drawing_fb = id;
+            drawing_samples = 1u;
+#endif
             BindInner(id, noise);
             return;
         }
         active_color = id;
         active_draw = surface.draw;
+#if RAGE_NATIVE_SETTINGS
+        drawing_id = id;
+        drawing_fb = active_draw;
+        drawing_samples = surface.samples;
+#endif
         BindInner(active_draw, noise);
         if (reallocate) {
             in.ClearFramebuffer(true, true);
@@ -270,15 +288,18 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
 
 #if RAGE_NATIVE_SETTINGS
     // The surface the range drew into is still bound: Fast3D switches targets only through StartDrawToFramebuffer. The
-    // seal reads that single sampled surface's own colour and depth textures in place.
+    // seal reads that surface's colour and depth textures in place (before MSAA resolve when multisampled).
     void SealInPlace()
     {
-        if (!seal_drawn || seal_mixed || bound_id != seal_id || bound_id <= 0) return;
+        if (!seal_drawn || seal_mixed || bound_id != seal_fb || bound_id <= 0) return;
         const auto surface = color_surfaces.find(seal_id);
         if (surface == color_surfaces.end()) return;
-        const F3dWorldSurface textures{(uint32_t)(uintptr_t)in.GetFramebufferTextureId(seal_id),
-                                       (uint32_t)(uintptr_t)in.GetFramebufferDepthTextureId(seal_id),
-                                       (int)surface->second.width, (int)surface->second.height};
+        const bool msaa = seal_fb == surface->second.draw && seal_samples > 1;
+        const int width = (int)(msaa ? surface->second.draw_width : surface->second.width);
+        const int height = (int)(msaa ? surface->second.draw_height : surface->second.height);
+        const F3dWorldSurface textures{(uint32_t)(uintptr_t)in.GetFramebufferTextureId(seal_fb),
+                                       (uint32_t)(uintptr_t)in.GetFramebufferDepthTextureId(seal_fb),
+                                       width, height, msaa ? (int)seal_samples : 1};
         world_pass->SealInPlace(textures, seal_clip);
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
@@ -332,7 +353,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     bool in_world = false, world_bound = false, world_drawn = false;
     F3dWorldRect viewport{}, scissor{}, world_clip{};
 #if RAGE_NATIVE_SETTINGS
-    int drawing_id = -1, seal_id = -1; // the surface drawn into now, and the one the open range drew into
+    int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
+    uint32_t drawing_samples = 0, seal_samples = 0;
     bool seal_drawn = false, seal_mixed = false;
     F3dWorldRect seal_clip{};
     std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far

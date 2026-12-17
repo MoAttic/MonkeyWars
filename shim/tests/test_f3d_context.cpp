@@ -61,6 +61,14 @@ int main()
         CHECK(SDL_GL_MakeCurrent(window, renderer));
     }
     CHECK(current_context == original);
+    // Keep() retains the newly bound context on the calling thread instead of restoring the previous one.
+    {
+        N64c::F3dContextScope scope;
+        CHECK(SDL_GL_MakeCurrent(window, renderer));
+        scope.Keep();
+    }
+    CHECK(current_context == renderer);
+    CHECK(SDL_GL_MakeCurrent(window, original));
     std::thread task([] {
         CHECK(current_context == nullptr);
         {

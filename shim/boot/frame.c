@@ -106,9 +106,9 @@ static void first_graphics(const OSTask *task)
     if (n64c_trace_event) n64c_trace_event("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
-static void graphics(OSTask *task,void *user)
+static void graphics_on_host(void *arg)
 {
-    (void)user;
+    OSTask *task = arg;
     frame.submitted++;
     if (!frame.gfx_submitted++) first_graphics(task);
     u32 dl_word = 0, data_size = 0;
@@ -153,6 +153,12 @@ static void graphics(OSTask *task,void *user)
     if (!frame.tasks && n64c_trace_event) n64c_trace_event("first graphics task");
     frame.tasks++;
     frame.commands+=(u32)commands;
+}
+static void graphics(OSTask *task,void *user)
+{
+    (void)user;
+    /* Keep all GL rendering and presentation on the host thread to avoid per-tick MakeCurrent ping-pong. */
+    n64c_sched_run_on_host(graphics_on_host,task);
 }
 #ifndef RAGE_NO_SDK_AUDIO
 /* A buffer load's source in transport order (n64c_boot_frame_transport): asked of the byte at frame.ram + addr. */
@@ -1129,7 +1135,6 @@ typedef struct {
     long long render_next_ns;  /* next slot of a slot-paced picture (vsync off, or a vsync swap that does not wait) */
     long long last_present_ns; /* monotonic wall time when the previous interpolated present completed */
     long long prior_present_ns; /* the same for the present before it */
-    int ctx_bound;             /* 1 while the GL context is held across decoupled render passes */
     u32 unheld_hz;             /* under vsync: the slot rate once the swaps outran the cap, 0: the swap waits */
 } RenderPacer;
 
@@ -1141,13 +1146,6 @@ static void render_pacer_reset(RenderPacer *pacer)
     pacer->unheld_hz=0;
 }
 
-static void render_pacer_unbind(RenderPacer *pacer)
-{
-    if (!pacer->ctx_bound) return;
-    n64c_f3d_context_bind(frame.f3d,0);
-    pacer->ctx_bound=0;
-}
-
 /* Present one interpolated picture on the slots slot_period_ns apart (pacing.h n64c_slot_plan): the vsync-off
  * presentation at a rate, and a vsync presentation whose swap does not wait for the display. The picture is drawn,
  * then waits for its slot (wait_swap). Returns 1 if a frame was presented, 0 if it yielded to wait for the next tick. */
@@ -1157,7 +1155,6 @@ static int present_on_slots(const N64cSimClock *sim,u32 pace,int ran_sim_tick,Re
     if (!pacer->render_next_ns) pacer->render_next_ns=(long long)sim->last_ns+slot_period_ns;
     const long long now=wall_ns();
     if (!ran_sim_tick && (uint64_t)pacer->render_next_ns>next_sim_ns && next_sim_ns>(uint64_t)now) {
-        render_pacer_unbind(pacer);
         N64C_ZONE(zw,"retrace-wait");
         sleep_ns(next_sim_ns);
         N64C_ZONE_END(zw);
@@ -1169,11 +1166,10 @@ static int present_on_slots(const N64cSimClock *sim,u32 pace,int ran_sim_tick,Re
     const double lead_vis=(double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)pace/(double)n64c_sim_clock_unit();
     const float alpha=n64c_sim_interp_alpha(sim->ticks,n64c_sim_clock_alpha(sim),
                                             unlock.commit_tick,unlock.period,lead_vis);
-    if (!pacer->ctx_bound) { n64c_f3d_context_bind(frame.f3d,1);pacer->ctx_bound=1; }
     pacing.swap=pacer->render_next_ns;
     const int ok=flip_interpolated(alpha);
     pacing.swap=0;
-    if (!ok) { render_pacer_unbind(pacer);return 0; }
+    if (!ok) return 0;
     pacer->last_present_ns=wall_ns();
     pacer->render_next_ns+=slot_period_ns;
     return 1;
@@ -1196,7 +1192,6 @@ static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,R
         const uint64_t now=(uint64_t)wall_ns();
         if (!ran_sim_tick && (unlock.final_shown ||
                               (unlock.drawn && unlock.cost_ns>0 && now+(uint64_t)unlock.cost_ns>=next_sim_ns))) {
-            render_pacer_unbind(pacer);
             N64C_ZONE(zw,"retrace-wait");
             sleep_ns(next_sim_ns);
             N64C_ZONE_END(zw);
@@ -1206,10 +1201,9 @@ static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,R
         const double lead_vis=(double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)pace/(double)unit;
         const float alpha=n64c_sim_interp_alpha(sim->ticks,n64c_sim_clock_alpha(sim),
                                                 unlock.commit_tick,unlock.period,lead_vis);
-        if (!pacer->ctx_bound) { n64c_f3d_context_bind(frame.f3d,1);pacer->ctx_bound=1; }
         pacing.swap=0;
         const int ok=flip_interpolated(alpha);
-        if (!ok) { render_pacer_unbind(pacer);return 0; }
+        if (!ok) return 0;
         pacer->last_present_ns=wall_ns();
         return 1;
     }
@@ -1234,7 +1228,6 @@ static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,R
         const long long now=wall_ns();
         if (now<target) {
             if (!ran_sim_tick && (uint64_t)target>next_sim_ns && next_sim_ns>(uint64_t)now) {
-                render_pacer_unbind(pacer);
                 N64C_ZONE(zw,"retrace-wait");
                 sleep_ns(next_sim_ns);
                 N64C_ZONE_END(zw);
@@ -1264,10 +1257,9 @@ static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,R
     const float alpha=n64c_interp_alpha_snap(n64c_sim_interp_alpha(sim->ticks,n64c_sim_clock_alpha(sim),
                                                                    unlock.commit_tick,unlock.period,lead_vis),lead_hz);
 
-    if (!pacer->ctx_bound) { n64c_f3d_context_bind(frame.f3d,1);pacer->ctx_bound=1; }
     pacing.swap=0;
     const int ok=flip_interpolated(alpha);
-    if (!ok) { render_pacer_unbind(pacer);return 0; }
+    if (!ok) return 0;
     const long long after_ns=wall_ns();
     const long long prior_ns=pacer->prior_present_ns;
     pacer->prior_present_ns=pacer->last_present_ns;
@@ -1331,7 +1323,6 @@ int n64c_boot_frame_live(void)
     while (!frame.closed) {
         int events_polled=0;
         if (bg_seen) {
-            render_pacer_unbind(&pacer);
             if (!n64c_f3d_events(frame.f3d)) {
                 frame.closed=1;
                 break;
@@ -1418,8 +1409,6 @@ int n64c_boot_frame_live(void)
         const uint64_t now_ns=(uint64_t)wall_ns();
         const N64cSimStep step=n64c_sim_clock_advance(&sim,now_ns,N64C_SIM_MAX_STEPS_DEFAULT);
 
-        if (step.steps>0) render_pacer_unbind(&pacer);
-
         int ran_sim_tick=0;
         for (u32 s=0;s<step.steps && !frame.closed;++s) {
             /* Publish host input before the guest can start this retrace's SI read. */
@@ -1463,7 +1452,7 @@ int n64c_boot_frame_live(void)
             if (unlock.on) n64c_f3d_group_begin(frame.f3d);
             N64C_ZONE(zf,"frame");
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-            if (!held && !release_audio_service()) { render_pacer_unbind(&pacer);return 0; }
+            if (!held && !release_audio_service()) return 0;
 #endif
             const int alive=held ? n64c_frame_held() : n64c_frame();
             telemetry_frame_done(); /* a frame completed, held or played: the hang watchdog's beat */
@@ -1473,13 +1462,11 @@ int n64c_boot_frame_live(void)
             const uint64_t tick_now=sim.ticks-(uint64_t)(step.steps-1-s);
             if (unlock.on) unlock_commit(sim_n,tick_now);
             if (n64c_sched_halted()) {
-                render_pacer_unbind(&pacer);
                 show_stop(n64c_boot_stop_symbol);
                 if (n64c_coverage_dump) n64c_coverage_dump();
                 n64c_boot_stopped();
             }
             if (!alive) {
-                render_pacer_unbind(&pacer);
                 fprintf(stderr,"boot-frame: no live original threads at retrace %u\n",osViGetRetraceCount());
                 return 0;
             }
@@ -1502,9 +1489,7 @@ int n64c_boot_frame_live(void)
             /* A fast movie has no display interval. Present its requested menu picture
              * through the same window capture as a paced interpolated frame. */
             if (menu_boost && unlock.live && !frame.closed && n64c_f3d_window_shot_pending(frame.f3d)) {
-                if (!pacer.ctx_bound) { n64c_f3d_context_bind(frame.f3d,1);pacer.ctx_bound=1; }
                 (void)flip_interpolated(1.0f);
-                render_pacer_unbind(&pacer);
             }
             continue;
         }
@@ -1512,7 +1497,6 @@ int n64c_boot_frame_live(void)
         if (unlock.on && unlock.live && !held) {
             (void)present_decoupled(&sim,pace,ran_sim_tick,&pacer);
         } else {
-            render_pacer_unbind(&pacer);
             /* Locked mode, non-interpolatable frame, or Options hold: wait strictly for the next simulation tick. */
             const uint64_t wait_ns=n64c_sim_clock_next_ns(&sim);
             const uint64_t due_ns=sim.last_ns+wait_ns;
@@ -1523,7 +1507,6 @@ int n64c_boot_frame_live(void)
             }
         }
     }
-    render_pacer_unbind(&pacer);
     live_running=0;
     fps_report("closed",speed);
     n64c_frame_rig_live_close();

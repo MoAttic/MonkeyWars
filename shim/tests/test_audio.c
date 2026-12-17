@@ -96,10 +96,11 @@ static void stalled_pcm(void)
     CHECK(output[2 * (PREFILL + RAMP - 1)] == 0 && output[2 * (PREFILL + RAMP - 1) + 1] == 0);
     CHECK(output[2 * (PREFILL + RAMP)] == 0 && output[2 * (PREFILL + RAMP) + 1] == 0);
 
-    S_QueuePcm(&ring, input, PREFILL / 2, RATE);
+    const size_t recover = S_RecoverFrames(RATE);
+    S_QueuePcm(&ring, input, recover - 1, RATE);
     S_PaintPcm(&ring, output, 1, RATE);
     CHECK(output[0] == 0 && output[1] == 0);
-    S_QueuePcm(&ring, input, PREFILL / 2, RATE);
+    S_QueuePcm(&ring, input, 1, RATE);
     S_PaintPcm(&ring, output + 2, RAMP + 1, RATE);
     for (size_t i = 1; i <= RAMP; ++i) {
         const int left_delta = output[2 * i] - output[2 * (i - 1)];

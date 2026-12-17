@@ -439,6 +439,9 @@ int n64c_thread_count(void);
 __attribute__((noreturn)) void n64c_sched_halt(void);
 int n64c_sched_halted(void);
 int n64c_sched_on_guest(void);
+/* Execute fn(arg) synchronously on the host/main thread (directly if already on the host thread; marshaled via the
+ * scheduler baton if called from a guest thread). Keeps single-threaded host resources such as OpenGL on one thread. */
+void n64c_sched_run_on_host(void (*fn)(void *), void *arg);
 /* A TLB miss of the running guest thread (the libultra fault path): the thread is stopped with OS_FLAG_FAULT,
  * its context records cause and badvaddr, OS_EVENT_FAULT is posted, and the call returns once osStartThread
  * resumes it. Returns 0 (nothing changed) off a guest thread or when no queue receives OS_EVENT_FAULT. */

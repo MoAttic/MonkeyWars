@@ -273,7 +273,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     // seal reads that single sampled surface's own colour and depth textures in place.
     void SealInPlace()
     {
-        if (!seal_drawn || seal_mixed) return;
+        if (!seal_drawn || seal_mixed || bound_id != seal_id || bound_id <= 0) return;
         const auto surface = color_surfaces.find(seal_id);
         if (surface == color_surfaces.end()) return;
         const F3dWorldSurface textures{(uint32_t)(uintptr_t)in.GetFramebufferTextureId(seal_id),

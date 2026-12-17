@@ -22,7 +22,9 @@ static size_t capacity(const S_PcmRing *ring)
 
 static bool primed(const S_PcmRing *ring)
 {
-    return ring->rate && ring->queued >= S_TargetFrames(ring->rate);
+    if (!ring->rate) return false;
+    const size_t need = ring->recovering ? S_RecoverFrames(ring->rate) : S_TargetFrames(ring->rate);
+    return ring->queued >= need;
 }
 
 static double clamp_unit(double x)
@@ -69,9 +71,17 @@ static void transition(S_PcmRing *ring, S_PcmState state)
     memcpy(&ring->anchor, &ring->last, sizeof ring->anchor);
 }
 
+static void underrun(S_PcmRing *ring)
+{
+    ring->underruns++;
+    ring->recovering = true;
+    transition(ring, S_FADE_OUT);
+}
+
 void S_ClearSoundBuffer(S_PcmRing *ring)
 {
     ring->read = ring->queued = 0;
+    ring->recovering = false;
     reset_resampler(ring);
     if (ring->state == S_PLAY || ring->state == S_BLEND) transition(ring, S_FADE_OUT);
 }
@@ -81,6 +91,7 @@ void S_ResetSoundBuffer(S_PcmRing *ring)
     ring->state = S_BUFFERING;
     ring->steps = 0;
     ring->read = ring->queued = 0;
+    ring->recovering = false;
     reset_resampler(ring);
     memset(&ring->last, 0, sizeof ring->last);
     memset(&ring->anchor, 0, sizeof ring->anchor);
@@ -192,7 +203,12 @@ static void paint_transition(S_PcmRing *ring, unsigned char *out, unsigned lengt
     memcpy(out, &ring->last, stride);
     if (step == length) {
         ring->phase = 0.0;
-        ring->state = blend ? S_PLAY : S_BUFFERING;
+        if (blend) {
+            ring->recovering = false;
+            ring->state = S_PLAY;
+        } else {
+            ring->state = S_BUFFERING;
+        }
     }
 }
 
@@ -210,9 +226,12 @@ void S_PaintPcm(S_PcmRing *ring, void *pcm, size_t frames, unsigned output_rate)
             }
             transition(ring, S_BLEND);
         }
+        if (ring->state == S_FADE_OUT && ring->recovering && ring->rate == output_rate &&
+            ring->queued >= S_RecoverFrames(output_rate)) {
+            transition(ring, S_BLEND);
+        }
         if ((ring->state == S_PLAY || ring->state == S_BLEND) && !ring->queued) {
-            ring->underruns++;
-            transition(ring, S_FADE_OUT);
+            underrun(ring);
         }
         if (ring->state == S_PLAY) {
             if (!ring->clock_sync || ring->nominal_ratio <= 0.0) {
@@ -236,8 +255,7 @@ void S_PaintPcm(S_PcmRing *ring, void *pcm, size_t frames, unsigned output_rate)
                     ring->phase += step;
                     while (ring->phase >= 1.0) {
                         if (!ring->queued) {
-                            ring->underruns++;
-                            transition(ring, S_FADE_OUT);
+                            underrun(ring);
                             break;
                         }
                         memcpy(&ring->prev, ring->pcm + ring->read * stride, stride);
@@ -249,8 +267,7 @@ void S_PaintPcm(S_PcmRing *ring, void *pcm, size_t frames, unsigned output_rate)
                         memcpy(&ring->last, &ring->prev, stride);
                     } else {
                         if (!ring->queued) {
-                            ring->underruns++;
-                            transition(ring, S_FADE_OUT);
+                            underrun(ring);
                             break;
                         }
                         interp_frame(ring, &ring->prev, ring->pcm + ring->read * stride, ring->phase, &ring->last);

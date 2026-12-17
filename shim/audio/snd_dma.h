@@ -25,6 +25,7 @@
  * still left 3 VIs (50 ms) to drain over 10 s. */
 enum {
     S_GUEST_VI_HZ = 60,
+    S_RECOVER_VIS = 1,
     S_TARGET_VIS = 3,
     S_CATCHUP_VIS = 8,
     S_CAPACITY_VIS = S_TARGET_VIS + S_CATCHUP_VIS,
@@ -33,6 +34,7 @@ enum {
     S_MAX_RATE = 192000
 };
 
+static inline size_t S_RecoverFrames(unsigned rate) { return (size_t)rate * S_RECOVER_VIS / S_GUEST_VI_HZ; }
 static inline size_t S_TargetFrames(unsigned rate) { return (size_t)rate * S_TARGET_VIS / S_GUEST_VI_HZ; }
 /* Rounded up: a target-full ring (rounded down) plus 8 ticks of a fractional per-tick producer (at most rounded up)
  * always fits. */
@@ -55,6 +57,7 @@ typedef struct {
     unsigned steps;
     size_t read;
     size_t queued;
+    bool recovering;
     bool clock_sync;
     double nominal_ratio;
     double ratio;

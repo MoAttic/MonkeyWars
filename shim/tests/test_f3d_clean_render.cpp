@@ -1,0 +1,351 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// End-to-end renderer checks for the three GPU/render bottlenecks on real offscreen OpenGL:
+// 1. Zero per-tick SDL_GL_MakeCurrent ping-pong across steady-state frames, replays, and presents.
+// 2. Zero mid-frame glGetIntegerv/glIsEnabled/glGetFloatv readbacks and cached rock texture (zero redundant
+//    glBlitFramebuffer) across repeated rock menu frames and interpolated replays.
+// 3. Zero throwaway full-res GPU renders on moving unlocked 3D menu and world ticks, cached translated display lists
+//    across interpolated sub-frames, and pixel-exact lazy materialization for alpha 1.0, present, read, and check.
+#define GL_GLEXT_PROTOTYPES
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_opengl.h>
+
+#include "../gfx/n64c_dl.h"
+#include "n64c_f3d.h"
+#include "ui/n64c_hud.h"
+#include "ui/n64c_menu.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+namespace {
+int failures = 0;
+int checks = 0;
+
+void check(bool ok, const char* what)
+{
+    ++checks;
+    if (!ok) {
+        ++failures;
+        std::fprintf(stderr, "FAIL: %s\n", what);
+    }
+}
+
+uint32_t g_make_current_calls = 0;
+uint32_t g_gl_get_int_calls = 0;
+uint32_t g_gl_is_enabled_calls = 0;
+uint32_t g_gl_get_float_calls = 0;
+uint32_t g_gl_blit_calls = 0;
+uint32_t g_gl_draw_arrays_calls = 0;
+uint32_t g_dl_translate_calls = 0;
+
+void reset_counters()
+{
+    g_make_current_calls = 0;
+    g_gl_get_int_calls = 0;
+    g_gl_is_enabled_calls = 0;
+    g_gl_get_float_calls = 0;
+    g_gl_blit_calls = 0;
+    g_gl_draw_arrays_calls = 0;
+    g_dl_translate_calls = 0;
+}
+} // namespace
+
+extern "C" {
+bool SDLCALL __real_SDL_GL_MakeCurrent(SDL_Window* window, SDL_GLContext context);
+bool SDLCALL __wrap_SDL_GL_MakeCurrent(SDL_Window* window, SDL_GLContext context)
+{
+    ++g_make_current_calls;
+    return __real_SDL_GL_MakeCurrent(window, context);
+}
+
+void APIENTRY __real_glGetIntegerv(GLenum pname, GLint* data);
+void APIENTRY __wrap_glGetIntegerv(GLenum pname, GLint* data)
+{
+    ++g_gl_get_int_calls;
+    __real_glGetIntegerv(pname, data);
+}
+
+GLboolean APIENTRY __real_glIsEnabled(GLenum cap);
+GLboolean APIENTRY __wrap_glIsEnabled(GLenum cap)
+{
+    ++g_gl_is_enabled_calls;
+    return __real_glIsEnabled(cap);
+}
+
+void APIENTRY __real_glGetFloatv(GLenum pname, GLfloat* data);
+void APIENTRY __wrap_glGetFloatv(GLenum pname, GLfloat* data)
+{
+    ++g_gl_get_float_calls;
+    __real_glGetFloatv(pname, data);
+}
+
+void APIENTRY __real_glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0,
+                                       GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter);
+void APIENTRY __wrap_glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0,
+                                       GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter)
+{
+    ++g_gl_blit_calls;
+    __real_glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
+}
+
+void APIENTRY __real_glDrawArrays(GLenum mode, GLint first, GLsizei count);
+void APIENTRY __wrap_glDrawArrays(GLenum mode, GLint first, GLsizei count)
+{
+    ++g_gl_draw_arrays_calls;
+    __real_glDrawArrays(mode, first, count);
+}
+
+const uintptr_t* __real_n64c_dl_translate(const N64cGfxMem* mem, uint32_t dl, N64cDlArena* arena, N64cDlStats* stats,
+                                          const N64cDlHooks* hooks);
+const uintptr_t* __wrap_n64c_dl_translate(const N64cGfxMem* mem, uint32_t dl, N64cDlArena* arena, N64cDlStats* stats,
+                                          const N64cDlHooks* hooks)
+{
+    ++g_dl_translate_calls;
+    return __real_n64c_dl_translate(mem, dl, arena, stats, hooks);
+}
+}
+
+namespace {
+void encode_mtx(uint8_t* base, uint32_t phys, const float mf[4][4])
+{
+    int32_t words[16] = {};
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; j += 2) {
+            const int32_t a = static_cast<int32_t>(std::lround(mf[i][j] * 65536.0f));
+            const int32_t b = static_cast<int32_t>(std::lround(mf[i][j + 1] * 65536.0f));
+            words[i * 2 + j / 2] = static_cast<int32_t>((static_cast<uint32_t>(a) & 0xffff0000u) |
+                                                        ((static_cast<uint32_t>(b) >> 16) & 0x0000ffffu));
+            words[8 + i * 2 + j / 2] = static_cast<int32_t>(((static_cast<uint32_t>(a) & 0x0000ffffu) << 16) |
+                                                            (static_cast<uint32_t>(b) & 0x0000ffffu));
+        }
+    }
+    std::memcpy(base + phys, words, sizeof words);
+}
+
+void yaw_matrix(float degrees, float out[4][4])
+{
+    const float rad = degrees * 0.01745329252f;
+    const float c = std::cos(rad), s = std::sin(rad);
+    std::memset(out, 0, sizeof(float) * 16);
+    out[0][0] = c;
+    out[0][2] = -s;
+    out[1][1] = 1.0f;
+    out[2][0] = s;
+    out[2][2] = c;
+    out[3][3] = 1.0f;
+}
+
+uint32_t rect_coords(uint32_t x, uint32_t y) { return ((x * 4u) << 12) | (y * 4u); }
+} // namespace
+
+int main(int argc, char** argv)
+{
+    check(argc == 2, "usage: test_f3d_clean_render SETTINGS_JSON");
+    if (argc != 2)
+        return 1;
+
+    const N64cF3dConfig cfg = {nullptr, argv[1], 320, 240, 640, 360, 1, 1, 0};
+    N64cF3d* f3d = n64c_f3d_open(&cfg);
+    check(f3d != nullptr, "open offscreen software renderer");
+    if (!f3d)
+        return 1;
+
+    n64c_f3d_widescreen(f3d, 1);
+    n64c_f3d_unlock(f3d, 1);
+
+    constexpr uint32_t kRamSize = 0x100000u;
+    std::vector<uint8_t> ram(kRamSize, 0);
+    uint8_t* const base = ram.data();
+    const N64cGfxMem mem = {base, kRamSize - 1u, 0};
+
+    constexpr uint32_t kDlPhys = 0x001000u;
+    constexpr uint32_t kMtxPhys = 0x002000u;
+    constexpr uint32_t kFbPhys1 = 0x040000u;
+    constexpr uint32_t kFbPhys2 = 0x060000u;
+    constexpr uint32_t kDlGuest = 0x80000000u | kDlPhys;
+    constexpr uint32_t kMtxGuest = 0x80000000u | kMtxPhys;
+
+    // -------------------------------------------------------------------------
+    // Part A: 3D Rock Menu (Character Select, owner = 7) with rotating model matrix.
+    // -------------------------------------------------------------------------
+    const auto build_menu_dl = [&](uint32_t fb_phys, float angle_deg, uint32_t rock_rgba) {
+        constexpr uint32_t nw = 284, nh = 222;
+        float mtx[4][4];
+        yaw_matrix(angle_deg, mtx);
+        encode_mtx(base, kMtxPhys, mtx);
+
+        std::vector<uint32_t> cmds;
+        auto push = [&](uint32_t w0, uint32_t w1) {
+            cmds.push_back(w0);
+            cmds.push_back(w1);
+        };
+        push(0xFF100000u | (nw - 1u), 0x80000000u | fb_phys); // G_SETCIMG
+        push(0xED000000u, rect_coords(nw, nh));               // G_SETSCISSOR
+        const size_t menu_begin_bytes = cmds.size() * 4;
+        const size_t rock_begin_bytes = cmds.size() * 4;
+        push(0xE7000000u, 0);                                 // G_RDPPIPESYNC
+        push(0xEF000000u, 0x00504340u);                       // G_RDPSETOTHERMODE (1CYCLE, XLU_SURF)
+        push(0xFCFFFFFFu, 0xFFFDF6FBu);                       // G_SETCOMBINE (PRIMITIVE)
+        push(0xFA000000u, rock_rgba);                         // G_SETPRIMCOLOR
+        push(0xF6000000u | rect_coords(nw, 201), rect_coords(0, 18)); // rock fill
+        const size_t rock_end_bytes = cmds.size() * 4;
+        // 3D model matrix load + foreground widget rect
+        push(0xDA380003u, kMtxGuest);                         // G_MTX (modelview | load | nopush)
+        push(0xFA000000u, 0xE0C040FFu);                       // widget prim color
+        push(0xF6000000u | rect_coords(220, 160), rect_coords(120, 60));
+        const size_t menu_end_bytes = cmds.size() * 4;
+        push(0xDF000000u, 0);                                 // G_ENDDL
+
+        std::memcpy(base + kDlPhys, cmds.data(), cmds.size() * sizeof(uint32_t));
+        const uint8_t* root = base + kDlPhys;
+        n64c_menu_context_with_owner(N64C_MENU_MAIN, 7, 7, 7);
+        n64c_f3d_menu_section(root, root + menu_begin_bytes, 1);
+        n64c_f3d_menu_art(root + rock_begin_bytes, root + rock_end_bytes, N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
+                          255);
+        n64c_f3d_menu_section(root, root + menu_end_bytes, 0);
+    };
+
+    // Warmup tick 1 (populates rock cover cache and establishes prior menu frame).
+    build_menu_dl(kFbPhys1, 0.0f, 0xA07850FFu);
+    n64c_f3d_group_begin(f3d);
+    N64cDlStats stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0 && !stats.bad && !stats.unknown, "menu tick 1 runs");
+    check(n64c_f3d_group_end(f3d) == 1, "menu tick 1 records baseline group");
+    check(n64c_f3d_present(f3d, kFbPhys1) == 1, "menu tick 1 presents");
+
+    // Steady-state moving 3D menu tick 2 (matrices rotated -> replay_is_static == false).
+    reset_counters();
+    build_menu_dl(kFbPhys2, 12.0f, 0xA07850FFu);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0 && !stats.bad && !stats.unknown, "menu tick 2 runs");
+    const uint32_t menu_tick2_draws = g_gl_draw_arrays_calls;
+    const uint32_t menu_tick2_blits = g_gl_blit_calls;
+    check(n64c_f3d_group_end(f3d) == 3, "menu tick 2 activates interpolation");
+    check(n64c_f3d_interp_select(f3d, kFbPhys2, 0) != 0, "menu tick 2 replay selected");
+
+    const uint32_t translate_before_subs = g_dl_translate_calls;
+    uint32_t menu_cover_blits = menu_tick2_blits;
+    const float alphas[] = {0.25f, 0.5f, 0.75f};
+    for (float a : alphas) {
+        const uint32_t blits_before = g_gl_blit_calls;
+        check(n64c_f3d_interp_draw(f3d, a) == 1, "menu sub-frame interp_draw succeeds");
+        menu_cover_blits += g_gl_blit_calls - blits_before;
+        check(n64c_f3d_interp_present(f3d) == 1, "menu sub-frame interp_present succeeds");
+    }
+    const uint32_t menu_sub_translates = g_dl_translate_calls - translate_before_subs;
+    const uint32_t menu_make_current = g_make_current_calls;
+    const uint32_t menu_gl_gets = g_gl_get_int_calls + g_gl_is_enabled_calls + g_gl_get_float_calls;
+
+    std::printf("clean_render (menu): make_current=%u gl_gets=%u (int=%u enabled=%u float=%u) cover_blits=%u "
+                "(tick2=%u) tick2_draws=%u sub_translates=%u\n",
+                menu_make_current, menu_gl_gets, g_gl_get_int_calls, g_gl_is_enabled_calls, g_gl_get_float_calls,
+                menu_cover_blits, menu_tick2_blits, menu_tick2_draws, menu_sub_translates);
+
+    // Bottleneck 1: Zero MakeCurrent calls in steady state.
+    check(menu_make_current == 0, "menu steady state performs zero SDL_GL_MakeCurrent calls");
+    // Bottleneck 2: Zero synchronous GL state readbacks and zero redundant full-res blits for unchanged rock art.
+    check(menu_gl_gets == 0, "menu steady state performs zero glGet*/glIsEnabled readbacks");
+    check(menu_cover_blits == 0, "cached rock cover performs zero redundant glBlitFramebuffer calls");
+    // Bottleneck 3: Deferred moving tick (0 throwaway GPU draws) and cached sub-frame DL translation (<= 1).
+    check(menu_tick2_draws == 0, "moving unlocked 3D menu tick defers throwaway GPU draws");
+    check(menu_sub_translates <= 1, "interpolated 3D menu sub-frames reuse translated display list");
+
+    // Lazy materialization parity: alpha 1.0 + interp_check on deferred menu surface must have 0 differing pixels.
+    check(n64c_f3d_interp_draw(f3d, 1.0f) == 1, "menu alpha 1.0 materializes deferred surface");
+    check(n64c_f3d_interp_check(f3d, 160, 120, nullptr, nullptr) == 0,
+          "menu deferred surface matches interpolated alpha 1.0 pixel-for-pixel");
+    std::vector<uint32_t> readback(160 * 120, 0);
+    check(n64c_f3d_read(f3d, kFbPhys2, readback.data(), 160, 120, 222) == 1, "n64c_f3d_read succeeds on menu surface");
+
+    // Cache invalidation check: changing the rock art color must recapture cleanly (blit count >= 1).
+    reset_counters();
+    build_menu_dl(kFbPhys1, 24.0f, 0x4080C0FFu);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0, "menu tick 3 with changed rock runs");
+    check(n64c_f3d_group_end(f3d) == 3, "menu tick 3 activates interpolation");
+    check(n64c_f3d_interp_select(f3d, kFbPhys1, 0) != 0, "menu tick 3 selected");
+    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "menu tick 3 sub-frame renders");
+    std::printf("clean_render (menu cache invalidate): blits=%u\n", g_gl_blit_calls);
+    check(g_gl_blit_calls >= 1, "changed rock art invalidates rock cover cache and recaptures");
+
+    // -------------------------------------------------------------------------
+    // Part B: Moving 3D World (rotating camera projection).
+    // -------------------------------------------------------------------------
+    n64c_menu_context_with_owner(0, -1, -1, -1);
+    int dummy_camera = 0;
+    const auto build_world_dl = [&](uint32_t fb_phys, float yaw_deg) {
+        constexpr uint32_t nw = 320, nh = 240;
+        float proj[4][4];
+        yaw_matrix(yaw_deg, proj);
+        encode_mtx(base, kMtxPhys, proj);
+
+        std::vector<uint32_t> cmds;
+        auto push = [&](uint32_t w0, uint32_t w1) {
+            cmds.push_back(w0);
+            cmds.push_back(w1);
+        };
+        push(0xFF100000u | (nw - 1u), 0x80000000u | fb_phys); // G_SETCIMG
+        push(0xED000000u, rect_coords(nw, nh));               // G_SETSCISSOR
+        push(0xDA380007u, kMtxGuest);                         // G_MTX (projection | load | nopush)
+        push(0xE7000000u, 0);
+        push(0xEF000000u, 0x00504340u);
+        push(0xFCFFFFFFu, 0xFFFDF6FBu);
+        push(0xFA000000u, 0x30A050FFu);
+        push(0xF6000000u | rect_coords(200, 180), rect_coords(60, 40));
+        push(0xDF000000u, 0);
+
+        std::memcpy(base + kDlPhys, cmds.data(), cmds.size() * sizeof(uint32_t));
+        const uint8_t* root = base + kDlPhys;
+        n64c_f3d_world_range(root, root, root + cmds.size() * 4, &dummy_camera, base + kMtxPhys);
+    };
+
+    // World tick 1 (baseline).
+    build_world_dl(kFbPhys1, 0.0f);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0, "world tick 1 runs");
+    check(n64c_f3d_group_end(f3d) == 1, "world tick 1 baseline");
+
+    // World tick 2 (camera turned -> moving unlocked 3D frame).
+    reset_counters();
+    build_world_dl(kFbPhys2, 6.0f);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0, "world tick 2 runs");
+    const uint32_t world_tick2_draws = g_gl_draw_arrays_calls;
+    check(n64c_f3d_group_end(f3d) == 3, "world tick 2 activates interpolation");
+    check(n64c_f3d_interp_select(f3d, kFbPhys2, 0) != 0, "world tick 2 selected");
+
+    const uint32_t world_t0 = g_dl_translate_calls;
+    for (float a : alphas) {
+        check(n64c_f3d_interp_draw(f3d, a) == 1, "world sub-frame interp_draw succeeds");
+        check(n64c_f3d_interp_present(f3d) == 1, "world sub-frame interp_present succeeds");
+    }
+    const uint32_t world_sub_translates = g_dl_translate_calls - world_t0;
+    const uint32_t world_make_current = g_make_current_calls;
+    const uint32_t world_gl_gets = g_gl_get_int_calls + g_gl_is_enabled_calls + g_gl_get_float_calls;
+
+    std::printf("clean_render (world): make_current=%u gl_gets=%u tick2_draws=%u sub_translates=%u\n",
+                world_make_current, world_gl_gets, world_tick2_draws, world_sub_translates);
+
+    check(world_make_current == 0, "world steady state performs zero SDL_GL_MakeCurrent calls");
+    check(world_gl_gets == 0, "world steady state performs zero glGet*/glIsEnabled readbacks");
+    check(world_tick2_draws == 0, "moving unlocked 3D world tick defers throwaway GPU draws");
+    check(world_sub_translates <= 1, "interpolated 3D world sub-frames reuse translated display list");
+
+    // Lazy materialization via direct n64c_f3d_present + n64c_f3d_read + n64c_f3d_interp_check.
+    check(n64c_f3d_present(f3d, kFbPhys2) == 1, "direct present materializes deferred world surface");
+    check(n64c_f3d_interp_draw(f3d, 1.0f) == 1, "world alpha 1.0 uses materialized surface");
+    check(n64c_f3d_interp_check(f3d, 160, 120, nullptr, nullptr) == 0,
+          "world deferred surface matches interpolated alpha 1.0 pixel-for-pixel");
+
+    n64c_f3d_close(f3d);
+    std::printf("f3d_clean_render: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
+    return failures ? 1 : 0;
+}

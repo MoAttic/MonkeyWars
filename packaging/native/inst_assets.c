@@ -1,0 +1,1270 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The base pack: the startup check (DESIGN 3) and the atomic extraction (DESIGN 5.2) of <user>/base. Format 1
+ * has one product, the verified big-endian cartridge image rom.z64; the MANIFEST lists every file so more
+ * extracted archives can join it. The cartridge path the game boots from is resolved through the VFS. */
+#define _XOPEN_SOURCE 700
+#include "qcommon/com_fs.h"
+#include "qcommon/com_sha256.h"
+#include "packaging/native/inst.h"
+#include "packaging/native/inst_media.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <ftw.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#define PARTIAL "base.partial-"
+#define OLD "base.old-"
+#define LEGACY "assets" /* the tree of earlier builds: renamed to base on the first start */
+#define CHUNK (1u << 20)
+
+static int join(char *out, size_t capacity, const char *a, const char *b) {
+    int n = snprintf(out, capacity, "%s/%s", a, b);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+static bool is_dir(const char *path) {
+    struct stat st;
+    return !stat(path, &st) && S_ISDIR(st.st_mode);
+}
+
+static int remove_entry(const char *path, const struct stat *st, int flag, struct FTW *ftw) {
+    (void)st, (void)flag, (void)ftw;
+    return remove(path);
+}
+
+/* Deletes a directory tree of ours (never follows links out of it). */
+static int remove_tree(const char *path) {
+    if (access(path, F_OK))
+        return 0;
+    return nftw(path, remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+}
+
+static int sync_dir(const char *path) {
+#ifdef _WIN32
+    (void)path;
+    return 0;
+#else
+    int fd = open(path, O_RDONLY | O_DIRECTORY);
+    if (fd < 0)
+        return -1;
+    int rc = fsync(fd);
+    close(fd);
+    return rc;
+#endif
+}
+
+/* Whole file into memory, at most limit bytes. */
+static uint8_t *read_all(const char *path, size_t limit, size_t *size) {
+    FILE *f = fopen(path, "rb");
+    struct stat st;
+    if (!f)
+        return NULL;
+    if (fstat(fileno(f), &st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size > limit) {
+        fclose(f);
+        return NULL;
+    }
+    *size = (size_t)st.st_size;
+    uint8_t *bytes = malloc(*size + 1);
+    if (bytes && fread(bytes, 1, *size, f) != *size) {
+        free(bytes);
+        bytes = NULL;
+    }
+    fclose(f);
+    if (bytes)
+        bytes[*size] = 0;
+    return bytes;
+}
+
+static int write_all(int fd, const uint8_t *bytes, size_t size) {
+    while (size) {
+        ssize_t n = write(fd, bytes, size);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0)
+            return -1;
+        bytes += n;
+        size -= (size_t)n;
+    }
+    return 0;
+}
+
+static int write_product(const char *path, const uint8_t *bytes, size_t size) {
+    int flags = O_WRONLY | O_CREAT | O_EXCL;
+#ifdef O_BINARY
+    flags |= O_BINARY;
+#endif
+    int fd = open(path, flags, 0600);
+    if (fd < 0)
+        return -1;
+    int error = write_all(fd, bytes, size) || fsync(fd) ? errno : 0;
+    if (close(fd) && !error)
+        error = errno;
+    if (!error)
+        return 0;
+    errno = error;
+    return -1;
+}
+
+static const char *media_dir(const InstPackSlice *slice) {
+    if (!strcmp(slice->name, "graphics"))
+        return "textures";
+    if (!strcmp(slice->name, "world"))
+        return "world";
+    return !strcmp(slice->name, "audio") ? "audio" : NULL;
+}
+
+/* Keep only the gaps between payloads in index. The original logical digest
+ * authenticates every byte, including the tables, padding and shared data. */
+static int media_files(const char *dir, const InstPackSlice *slice, const uint8_t *src, uint8_t *dst) {
+    char folder[INST_PATH], index_path[INST_PATH];
+    if (join(folder, sizeof folder, dir, media_dir(slice)) ||
+        join(index_path, sizeof index_path, folder, "index") || (src && mkdir(folder, 0755)))
+        return -1;
+    size_t available = slice->size, count, pos = 0, used = 0;
+    uint8_t *index = src ? malloc(available) : read_all(index_path, available, &available);
+    if (!index)
+        return -1;
+    int result = -1;
+    InstPayload *list = inst_payloads(slice, src ? src : index, available, &count);
+    if (!list) {
+        errno = EINVAL;
+        goto done;
+    }
+    for (size_t i = 0; i <= count; ++i) {
+        size_t next = i == count ? slice->size : list[i].start;
+        size_t gap = next - pos;
+        if (gap > available - used)
+            goto done;
+        if (src)
+            memcpy(index + used, src + pos, gap);
+        else
+            memcpy(dst + pos, index + used, gap);
+        used += gap;
+        if (i == count)
+            break;
+        char leaf[40], path[INST_PATH];
+        snprintf(leaf, sizeof leaf, "%08x.%s", (unsigned)next, list[i].kind);
+        if (join(path, sizeof path, folder, leaf))
+            goto done;
+        if (src) {
+            if (write_product(path, src + next, list[i].size))
+                goto done;
+        } else {
+            size_t size;
+            uint8_t *bytes = read_all(path, list[i].size, &size);
+            if (!bytes || size != list[i].size) {
+                free(bytes);
+                goto done;
+            }
+            memcpy(dst + next, bytes, size);
+            free(bytes);
+        }
+        pos = next + list[i].size;
+    }
+    if (src)
+        result = write_product(index_path, index, used) ? -1 : sync_dir(folder);
+    else if (used == available)
+        result = 0;
+done:
+    free(list);
+    free(index);
+    return result;
+}
+
+static int extract_slices(const InstRom *rom, const char *stage, const InstPackSlice *slices,
+                          size_t count, InstFile *files, bool split) {
+    if (!rom || !rom->dump || !rom->bytes || rom->size != rom->dump->size ||
+        (rom->kind != INST_ROM_SUPPORTED && rom->kind != INST_ROM_UNSUPPORTED) || !count) {
+        errno = EINVAL;
+        return -1;
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const InstPackSlice *slice = &slices[i];
+        if (!inst_safe_path(slice->name) || strchr(slice->name, '/') ||
+            strlen(slice->name) >= sizeof files[i].path || !slice->size ||
+            slice->size == rom->size || slice->offset > rom->size ||
+            slice->size > rom->size - slice->offset) {
+            errno = EINVAL;
+            return -1;
+        }
+        for (size_t j = 0; j < i; ++j) {
+            if (strcmp(slice->name, slices[j].name) == 0) {
+                errno = EINVAL;
+                return -1;
+            }
+        }
+    }
+    for (size_t i = 0; i < count; ++i) {
+        const InstPackSlice *slice = &slices[i];
+        char path[INST_PATH];
+        if (join(path, sizeof path, stage, slice->name)) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        const uint8_t *data = rom->bytes + slice->offset;
+        if (split && media_dir(slice) ? media_files(stage, slice, data, NULL)
+                                      : write_product(path, data, slice->size))
+            return -1;
+        strcpy(files[i].path, slice->name);
+        files[i].size = slice->size;
+        Com_SHA256(data, slice->size, files[i].sha256);
+    }
+    return sync_dir(stage);
+}
+
+int inst_pack_extract_slices(const InstRom *rom, const char *stage, const InstPackSlice *slices,
+                             size_t count, InstFile *files) {
+    return extract_slices(rom, stage, slices, count, files, false);
+}
+
+typedef struct {
+    size_t offset, size;
+    uint8_t *data;
+} InstPackMember;
+
+struct InstPack {
+    InstManifest manifest;
+    bool split;
+    InstPackMember members[INST_MAX_FILES];
+    size_t count;
+    const InstDump *dump;
+};
+
+void inst_pack_close(InstPack *pack) {
+    if (!pack)
+        return;
+    for (size_t i = 0; i < pack->count; ++i)
+        free(pack->members[i].data);
+    free(pack);
+}
+
+static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
+                             const InstFile *files, size_t count, bool split) {
+    if (!count || count > INST_MAX_FILES)
+        return NULL;
+    InstPack *pack = calloc(1, sizeof *pack);
+    if (!pack)
+        return NULL;
+    pack->count = count;
+    pack->split = split;
+    for (size_t i = 0; i < count; ++i) {
+        const InstPackSlice *slice = &layout[i];
+        InstPackMember *member = &pack->members[i];
+        char path[INST_PATH], digest[65];
+        if (!inst_safe_path(slice->name) || strchr(slice->name, '/') ||
+            strcmp(slice->name, files[i].path) || slice->size != files[i].size ||
+            !slice->size || slice->offset > INST_ROM_LIMIT ||
+            slice->size > INST_ROM_LIMIT - slice->offset ||
+            join(path, sizeof path, dir, slice->name))
+            goto fail;
+        member->offset = slice->offset;
+        if (split && media_dir(slice)) {
+            member->size = slice->size;
+            member->data = malloc(member->size);
+            if (!member->data || media_files(dir, slice, NULL, member->data))
+                goto fail;
+        } else {
+            member->data = read_all(path, slice->size, &member->size);
+        }
+        if (!member->data || member->size != slice->size)
+            goto fail;
+        Com_SHA256(member->data, member->size, digest);
+        if (strcmp(digest, files[i].sha256))
+            goto fail;
+        for (size_t j = 0; j < i; ++j) {
+            const InstPackMember *other = &pack->members[j];
+            if (member->offset < other->offset + other->size &&
+                other->offset < member->offset + member->size)
+                goto fail;
+        }
+    }
+    return pack;
+fail:
+    inst_pack_close(pack);
+    return NULL;
+}
+
+InstPack *inst_pack_open(const char *dir, const InstPackSlice *layout,
+                         const InstFile *files, size_t count) {
+    return open_slices(dir, layout, files, count, false);
+}
+
+/* The Android APK transport copies flat manifest members. Desktop installs
+ * can use the individual files directly from the program folder. */
+#ifdef __ANDROID__
+static const bool split_media = false;
+#else
+static const bool split_media = true;
+#endif
+
+bool inst_pack_current(const InstPack *pack) {
+    return pack->split == split_media;
+}
+
+static const InstPackMember *pack_member(const InstPack *pack, size_t offset) {
+    for (size_t i = 0; i < pack->count; ++i) {
+        const InstPackMember *member = &pack->members[i];
+        if (offset >= member->offset && offset - member->offset < member->size)
+            return member;
+    }
+    return NULL;
+}
+
+int inst_pack_read(const InstPack *pack, size_t offset, void *out, size_t size) {
+    if (!pack || offset > INST_ROM_LIMIT || size > INST_ROM_LIMIT - offset)
+        return -1;
+    const size_t end = offset + size;
+    for (size_t pos = offset; pos < end;) {
+        const InstPackMember *member = pack_member(pack, pos);
+        if (!member)
+            return -1;
+        pos = member->offset + member->size;
+    }
+    uint8_t *dest = out;
+    while (offset < end) {
+        const InstPackMember *member = pack_member(pack, offset);
+        const size_t within = offset - member->offset;
+        size_t part = member->size - within;
+        if (part > end - offset)
+            part = end - offset;
+        memcpy(dest, member->data + within, part);
+        dest += part;
+        offset += part;
+    }
+    return 0;
+}
+
+bool inst_pack_range(const InstPack *pack, size_t index, size_t *offset, size_t *size) {
+    if (index >= pack->count)
+        return false;
+    *offset = pack->members[index].offset;
+    *size = pack->members[index].size;
+    return true;
+}
+
+/* US v1.1 offsets from decomp 49455eea config.toml and the port manifest.
+ * The boot product includes the exact IPL3 copy. The two debug regions and
+ * the terminal fill begin at 0x101000, 0x1c0860 and 0x7a0ae8 respectively. */
+static const InstPackSlice us_rev1_layout[] = {
+    {"boot", 0, 0x101000},
+    {"frontend-overlay", 0x16e000, 0x1c0860 - 0x16e000},
+    {"graphics", 0x200000, 0x28b244 - 0x200000},
+    {"audio", 0x28b244, 0x50f768 - 0x28b244},
+    {"world", 0x50f768, 0x7a0ae8 - 0x50f768},
+};
+static const InstPackSlice de_layout[] = {
+    {"boot", 0, 0x101000},
+    {"frontend-overlay", 0x16e000, 0x52860},
+    {"graphics", 0x200000, 0x28bb00 - 0x200000},
+    {"audio", 0x28bb00, 0x510024 - 0x28bb00},
+    {"world", 0x510024, 0x79e97c - 0x510024},
+};
+static const InstPackSlice eu_layout[] = {
+    {"boot", 0, 0x101000},
+    {"frontend-overlay", 0x16e000, 0x52bf0},
+    {"graphics", 0x200000, 0x28b244 - 0x200000},
+    {"audio", 0x28b244, 0x50f768 - 0x28b244},
+    {"world", 0x50f768, 0x7a0b00 - 0x50f768},
+};
+static const InstPackSlice eu_x_layout[] = {
+    {"boot", 0, 0x101000},
+    {"frontend-overlay", 0x16e000, 0x52f5c},
+    {"graphics", 0x200000, 0x290384 - 0x200000},
+    {"audio", 0x290384, 0x5148a8 - 0x290384},
+    {"world", 0x5148a8, 0x7a5c30 - 0x5148a8},
+};
+typedef struct {
+    size_t target, source, bytes;
+} InitializerCopy;
+
+static const InitializerCopy us_initializers[] = {
+#include "inst_us_trial.inc"
+};
+static const InitializerCopy de_initializers[] = {
+#include "inst_de_trial.inc"
+};
+static const InitializerCopy eu_initializers[] = {
+#include "inst_eu_trial.inc"
+};
+static const InitializerCopy eu_x_initializers[] = {
+#include "inst_eu_x_trial.inc"
+};
+
+typedef struct {
+    size_t record;
+    uint16_t page, from, to, kind;
+} WidgetIdMap;
+
+static const WidgetIdMap de_widgets[] = {
+#include "inst_de_widgets.inc"
+};
+static const WidgetIdMap eu_x_widgets[] = {
+#include "inst_eu_x_widgets.inc"
+};
+
+typedef struct {
+    const char *cart;
+    size_t directory, data, end;
+    const WidgetIdMap *widgets;
+    size_t count;
+} MenuArchiveLayout;
+
+static const MenuArchiveLayout de_menu = {
+    "de", 0x203b8c, 0x203d3c, 0x23bca0, de_widgets, sizeof de_widgets / sizeof de_widgets[0],
+};
+static const MenuArchiveLayout eu_menu = {"eu", 0x203898, 0x203a48, 0x23bc3c, NULL, 0};
+static const MenuArchiveLayout eu_x_menu = {
+    "eu-x", 0x2071a4, 0x207354, 0x240524, eu_x_widgets, sizeof eu_x_widgets / sizeof eu_x_widgets[0],
+};
+
+static uint16_t widget_word(const uint8_t *data) {
+    return (uint16_t)((uint16_t)data[0] << 8 | data[1]);
+}
+
+static uint32_t widget_dword(const uint8_t *data) {
+    return (uint32_t)widget_word(data) << 16 | widget_word(data + 2);
+}
+
+static bool map_menu_widgets(uint8_t *image, size_t bytes, const MenuArchiveLayout *layout) {
+    enum { PAGE_COUNT = 36 };
+    if (bytes < layout->end)
+        return false;
+    size_t starts[PAGE_COUNT], ends[PAGE_COUNT];
+    size_t next = layout->data;
+    for (size_t page = 0; page < PAGE_COUNT; page++) {
+        const uint8_t *entry = image + layout->directory + page * 12;
+        const size_t offset = widget_dword(entry), size = widget_dword(entry + 4);
+        if (offset != next - layout->data || !size || size > layout->end - next) {
+            fprintf(stderr, "installer: %s page %zu has invalid archive bounds\n", layout->cart, page);
+            return false;
+        }
+        starts[page] = next;
+        next += size;
+        ends[page] = next;
+    }
+    if (next != layout->end)
+        return false;
+    for (size_t i = 0; i < layout->count; i++) {
+        const WidgetIdMap *widget = &layout->widgets[i];
+        if (widget->page >= PAGE_COUNT || widget->record < starts[widget->page] ||
+            widget->record > ends[widget->page] || 16 > ends[widget->page] - widget->record ||
+            widget_word(image + widget->record + 12) != widget->from ||
+            widget_word(image + widget->record + 14) != widget->kind) {
+            fprintf(stderr, "installer: %s page %u widget %u at 0x%zx has a different layout\n",
+                    layout->cart, (unsigned)widget->page, (unsigned)widget->from, widget->record);
+            return false;
+        }
+    }
+    for (size_t i = 0; i < layout->count; i++) {
+        const WidgetIdMap *widget = &layout->widgets[i];
+        uint8_t *id = image + widget->record + 12;
+        id[0] = (uint8_t)(widget->to >> 8);
+        id[1] = (uint8_t)widget->to;
+    }
+    return true;
+}
+
+#ifdef RAGE_INSTALL_TEST
+bool inst_test_map_de_widgets(uint8_t *image, size_t bytes) {
+    return map_menu_widgets(image, bytes, &de_menu);
+}
+
+bool inst_test_map_eu_widgets(uint8_t *image, size_t bytes) {
+    return map_menu_widgets(image, bytes, &eu_menu);
+}
+
+bool inst_test_map_eu_x_widgets(uint8_t *image, size_t bytes) {
+    return map_menu_widgets(image, bytes, &eu_x_menu);
+}
+#endif
+
+typedef struct {
+    const char *cart;
+    const char *version;
+    const InstPackSlice *layout;
+    size_t count;
+    const InitializerCopy *initializers;
+    size_t initializer_count;
+    size_t overlay_source, overlay_source_size;
+    int32_t collision_pointer_delta;
+    const MenuArchiveLayout *menu;
+} RageWarsPackRecipe;
+
+static const RageWarsPackRecipe ragewars_recipes[] = {
+    {.cart = "us-rev1", .version = "ragewars-us-rev1-pack-2", .layout = us_rev1_layout,
+     .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0]},
+    {.cart = "us", .version = "ragewars-us-private-trial-1", .layout = us_rev1_layout,
+     .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .initializers = us_initializers,
+     .initializer_count = sizeof us_initializers / sizeof us_initializers[0],
+     .overlay_source = 0x164000, .overlay_source_size = 0x51a50, .collision_pointer_delta = 0x6000},
+    {.cart = "de", .version = "ragewars-de-private-trial-1", .layout = de_layout,
+     .count = sizeof de_layout / sizeof de_layout[0], .initializers = de_initializers,
+     .initializer_count = sizeof de_initializers / sizeof de_initializers[0],
+     .overlay_source = 0x166000, .overlay_source_size = 0x518d0, .collision_pointer_delta = 0x4000,
+     .menu = &de_menu},
+    {.cart = "eu", .version = "ragewars-eu-private-trial-1", .layout = eu_layout,
+     .count = sizeof eu_layout / sizeof eu_layout[0], .initializers = eu_initializers,
+     .initializer_count = sizeof eu_initializers / sizeof eu_initializers[0],
+     .overlay_source = 0x176000, .overlay_source_size = 0x52bf0, .collision_pointer_delta = -0xc000,
+     .menu = &eu_menu},
+    {.cart = "eu-x", .version = "ragewars-eu-x-private-trial-1", .layout = eu_x_layout,
+     .count = sizeof eu_x_layout / sizeof eu_x_layout[0], .initializers = eu_x_initializers,
+     .initializer_count = sizeof eu_x_initializers / sizeof eu_x_initializers[0],
+     .overlay_source = 0xf0000, .overlay_source_size = 0x52f5c, .collision_pointer_delta = -0x6000,
+     .menu = &eu_x_menu},
+};
+
+static const RageWarsPackRecipe *ragewars_recipe(const char *cart) {
+    for (size_t i = 0; i < sizeof ragewars_recipes / sizeof ragewars_recipes[0]; i++) {
+        if (!strcmp(cart, ragewars_recipes[i].cart))
+            return &ragewars_recipes[i];
+    }
+    return NULL;
+}
+
+static bool map_weapon_fields(uint8_t *image, const uint8_t *source, size_t bytes,
+                              size_t source_records) {
+    enum {
+        target_records = 0x0d08ec, record_count = 22, stride = 0x60,
+        charge = 0x18, end_links = 0x38, untyped_link_records = 3,
+    };
+    const size_t span = record_count * stride;
+    if (source_records > bytes || span > bytes - source_records ||
+        target_records > bytes || span > bytes - target_records)
+        return false;
+    /* Non-rev1 cartridges preserve the rev1 weapon record order. The first three
+     * records also need the zeroed class and AI links absent from the native
+     * resident image. These spans hold identical words across the verified carts. */
+    for (size_t i = 0; i < record_count; ++i) {
+        const size_t offset = i * stride + charge;
+        const size_t count = i < untyped_link_records ? end_links - charge : sizeof(uint32_t);
+        memcpy(image + target_records + offset, source + source_records + offset, count);
+    }
+    return true;
+}
+
+static bool map_us_weapon_fields(uint8_t *image, const uint8_t *source, size_t bytes) {
+    return map_weapon_fields(image, source, bytes, 0x0cb5bc);
+}
+
+static bool map_eu_x_weapon_fields(uint8_t *image, const uint8_t *source, size_t bytes) {
+    return map_weapon_fields(image, source, bytes, 0x0ccc5c);
+}
+
+static bool map_eu_x_catalogue_fields(uint8_t *image, const uint8_t *source, size_t bytes) {
+    static const struct {
+        size_t source, target, count, stride, id_words;
+    } tables[] = {
+        /* g_ResultsRefreshtrialcataloguewidgetsWords1 (36 x 7 words, word 0 is a widget id) */
+        {0x0eca94, 0x0e5294, 36, 28, 1},
+        /* g_arenaCompatibilityTable (64 x 3 words, all 3 words are widget ids) */
+        {0x0ece84, 0x0e5684, 64, 12, 3},
+        /* g_catalogueArenaRecordWords (40 x 4 words, words 0 and 1 are widget ids or -1) */
+        {0x0ed364, 0x0e5b64, 40, 16, 2},
+    };
+    const uint32_t id_shift = 4u, sentinel = 0xffffffffu;
+    for (size_t t = 0; t < sizeof tables / sizeof tables[0]; ++t) {
+        const size_t span = tables[t].count * tables[t].stride;
+        if (tables[t].source > bytes || span > bytes - tables[t].source ||
+            tables[t].target > bytes || span > bytes - tables[t].target)
+            return false;
+        for (size_t i = 0; i < tables[t].count; ++i) {
+            const uint8_t *row = source + tables[t].source + i * tables[t].stride;
+            for (size_t w = 0; w < tables[t].id_words; ++w) {
+                const uint32_t value = widget_dword(row + w * 4);
+                if (value != sentinel && value < id_shift)
+                    return false;
+            }
+        }
+    }
+    for (size_t t = 0; t < sizeof tables / sizeof tables[0]; ++t) {
+        for (size_t i = 0; i < tables[t].count; ++i) {
+            const uint8_t *src = source + tables[t].source + i * tables[t].stride;
+            uint8_t *dst = image + tables[t].target + i * tables[t].stride;
+            memcpy(dst, src, tables[t].stride);
+            for (size_t w = 0; w < tables[t].id_words; ++w) {
+                uint32_t value = widget_dword(src + w * 4);
+                if (value != sentinel) {
+                    value -= id_shift;
+                    dst[w * 4] = (uint8_t)(value >> 24);
+                    dst[w * 4 + 1] = (uint8_t)(value >> 16);
+                    dst[w * 4 + 2] = (uint8_t)(value >> 8);
+                    dst[w * 4 + 3] = (uint8_t)value;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+#ifdef RAGE_INSTALL_TEST
+bool inst_test_map_us_weapon_fields(uint8_t *image, size_t bytes) {
+    return map_us_weapon_fields(image, image, bytes);
+}
+
+bool inst_test_map_eu_x_weapon_fields(uint8_t *image, size_t bytes) {
+    return map_eu_x_weapon_fields(image, image, bytes);
+}
+
+bool inst_test_map_eu_x_catalogue_fields(uint8_t *image, size_t bytes) {
+    return map_eu_x_catalogue_fields(image, image, bytes);
+}
+#endif
+
+static uint8_t *normalize_initializers(const InstRom *rom, const RageWarsPackRecipe *recipe) {
+    enum { overlay_target = 0x16e000, collision_target = 0x1b94a0, collision_bytes = 1440 };
+    const size_t overlay_size = recipe->layout[1].size;
+    if (rom->size != 0x800000 || recipe->overlay_source > rom->size ||
+        recipe->overlay_source_size > rom->size - recipe->overlay_source ||
+        recipe->overlay_source_size > overlay_size) {
+        errno = EINVAL;
+        return NULL;
+    }
+    uint8_t *image = malloc(rom->size);
+    if (!image)
+        return NULL;
+    memcpy(image, rom->bytes, rom->size);
+    memset(image + overlay_target, 0, overlay_size);
+    memcpy(image + overlay_target, rom->bytes + recipe->overlay_source, recipe->overlay_source_size);
+    for (size_t i = 0; i < recipe->initializer_count; i++) {
+        const InitializerCopy *row = &recipe->initializers[i];
+        if (row->source > rom->size || row->bytes > rom->size - row->source ||
+            row->target > rom->size || row->bytes > rom->size - row->target) {
+            free(image);
+            errno = EINVAL;
+            return NULL;
+        }
+        memcpy(image + row->target, rom->bytes + row->source, row->bytes);
+    }
+    if (!strcmp(recipe->cart, "us") && !map_us_weapon_fields(image, rom->bytes, rom->size)) {
+        free(image);
+        errno = EINVAL;
+        return NULL;
+    }
+    if (!strcmp(recipe->cart, "eu-x") &&
+        (!map_eu_x_weapon_fields(image, rom->bytes, rom->size) ||
+         !map_eu_x_catalogue_fields(image, rom->bytes, rom->size))) {
+        free(image);
+        errno = EINVAL;
+        return NULL;
+    }
+    for (size_t offset = 0; offset < collision_bytes; offset += 40) {
+        uint8_t *field = image + collision_target + offset;
+        uint32_t value = ((uint32_t)field[0] << 24) | ((uint32_t)field[1] << 16) |
+                         ((uint32_t)field[2] << 8) | field[3];
+        if (value) {
+            value += (uint32_t)recipe->collision_pointer_delta;
+            field[0] = value >> 24;
+            field[1] = value >> 16;
+            field[2] = value >> 8;
+            field[3] = value;
+        }
+    }
+    char digest[65];
+    Com_SHA256(image + collision_target, collision_bytes, digest);
+    if (strcmp(digest, "71a44544c4112713cadc86ab5eb595b9f24ef1eaeade6c44ea692d0481bb7154")) {
+        free(image);
+        errno = EINVAL;
+        return NULL;
+    }
+    if (recipe->menu && !map_menu_widgets(image, rom->size, recipe->menu)) {
+        free(image);
+        errno = EINVAL;
+        return NULL;
+    }
+    return image;
+}
+
+static int write_manifest(const char *dir, const InstManifest *m);
+
+int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const char *stage) {
+    const RageWarsPackRecipe *recipe = rom->dump ? ragewars_recipe(rom->dump->id) : NULL;
+    const InstDump *dump = recipe ? inst_dump_by_id(game, recipe->cart) : NULL;
+    if (!dump || rom->dump != dump || strcmp(rom->sha256, dump->sha256)) {
+        errno = EINVAL;
+        return -1;
+    }
+    InstManifest manifest = {.format = INST_FORMAT, .file_count = recipe->count};
+    snprintf(manifest.game, sizeof manifest.game, "%s", game->game);
+    snprintf(manifest.dump, sizeof manifest.dump, "%s", dump->id);
+    snprintf(manifest.dump_sha256, sizeof manifest.dump_sha256, "%s", dump->sha256);
+    snprintf(manifest.source_order, sizeof manifest.source_order, "%s", inst_order_name(rom->order));
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s%s", recipe->version, split_media ? "-media" : "");
+    InstRom normalized = *rom;
+    if (recipe->initializer_count) {
+        normalized.bytes = normalize_initializers(rom, recipe);
+        if (!normalized.bytes)
+            return -1;
+    }
+    const int extracted = extract_slices(&normalized, stage, recipe->layout, recipe->count, manifest.files, split_media);
+    if (normalized.bytes != rom->bytes)
+        free(normalized.bytes);
+    return extracted ? -1 : write_manifest(stage, &manifest);
+}
+
+InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir) {
+    char path[INST_PATH];
+    if (join(path, sizeof path, dir, "MANIFEST"))
+        return NULL;
+    size_t bytes;
+    uint8_t *text = read_all(path, 4096, &bytes);
+    if (!text)
+        return NULL;
+    InstManifest manifest;
+    int bad = memchr(text, 0, bytes) || inst_manifest_parse((char *)text, &manifest);
+    free(text);
+    if (bad || manifest.format != INST_FORMAT || strcmp(manifest.game, game->game))
+        return NULL;
+    const RageWarsPackRecipe *recipe = ragewars_recipe(manifest.dump);
+    const InstDump *dump = recipe ? inst_dump_by_id(game, recipe->cart) : NULL;
+    if (!dump || strcmp(manifest.dump_sha256, dump->sha256) || manifest.file_count != recipe->count)
+        return NULL;
+    char current[sizeof manifest.extracted];
+    snprintf(current, sizeof current, "%s-media", recipe->version);
+    bool split = !strcmp(manifest.extracted, current);
+    if (!split && strcmp(manifest.extracted, recipe->version))
+        return NULL;
+    InstPack *pack = open_slices(dir, recipe->layout, manifest.files, manifest.file_count, split);
+    if (pack)
+        pack->manifest = manifest;
+    if (pack && !strcmp(recipe->cart, "us")) {
+        InstPackMember *boot = &pack->members[0];
+        /* Existing packs retain the original US fields in their boot product.
+         * Apply their mapping in memory after verifying the on-disk digest. */
+        if (!map_us_weapon_fields(boot->data, boot->data, boot->size)) {
+            inst_pack_close(pack);
+            return NULL;
+        }
+    }
+    if (pack && !strcmp(recipe->cart, "eu-x")) {
+        InstPackMember *boot = &pack->members[0];
+        /* Existing packs retain the original EU-X catalogue tables in their boot product.
+         * Apply their widget-id shift in memory after verifying the on-disk digest. */
+        if (!map_eu_x_catalogue_fields(boot->data, boot->data, boot->size)) {
+            inst_pack_close(pack);
+            return NULL;
+        }
+    }
+    if (pack)
+        pack->dump = dump;
+    return pack;
+}
+
+const InstDump *inst_ragewars_pack_dump(const InstPack *pack) {
+    return pack->dump;
+}
+
+bool inst_ragewars_pack_supported(const InstDump *dump) {
+    return dump && ragewars_recipe(dump->id);
+}
+
+typedef struct {
+    char *bytes;
+    const char **strings;
+    size_t count;
+} ArchiveStrings;
+
+struct InstMenuLocale {
+    ArchiveStrings french, italian;
+    size_t *ids;
+    size_t count;
+    char cart[16]; /* the id of the cart the strings come from */
+};
+
+static void archive_strings_free(ArchiveStrings *table) {
+    free(table->strings);
+    free(table->bytes);
+}
+
+static bool archive_strings_read(const InstPack *pack, unsigned language, ArchiveStrings *table) {
+    const size_t archive = 0x200000;
+    uint8_t header[84], entries[24];
+    if (inst_pack_read(pack, archive, header, sizeof header))
+        return false;
+    const size_t index = widget_dword(header + 32);
+    const size_t index_size = widget_dword(header + 36);
+    const size_t strings = widget_dword(header + 40);
+    const size_t strings_size = widget_dword(header + 44);
+    if (!index_size || index_size % 8 || index_size > sizeof entries ||
+        language >= index_size / 8 || index > 0x100000 || strings > 0x100000 ||
+        strings_size > 0x100000 - strings ||
+        inst_pack_read(pack, archive + index, entries, index_size))
+        return false;
+    const size_t first = widget_dword(entries + language * 8);
+    const size_t count = widget_dword(entries + language * 8 + 4);
+    const size_t last = language + 1 < index_size / 8
+        ? widget_dword(entries + (language + 1) * 8) : strings_size;
+    if (first >= last || last > strings_size || !count || count > last - first)
+        return false;
+    table->bytes = malloc(last - first);
+    table->strings = calloc(count, sizeof table->strings[0]);
+    if (!table->bytes || !table->strings ||
+        inst_pack_read(pack, archive + strings + first, table->bytes, last - first))
+        return false;
+    char *next = table->bytes;
+    const char *end = next + (last - first);
+    for (size_t i = 0; i < count; ++i) {
+        char *zero = memchr(next, '\0', (size_t)(end - next));
+        if (!zero) return false;
+        table->strings[i] = next;
+        next = zero + 1;
+    }
+    table->count = count;
+    return true;
+}
+
+void inst_ragewars_menu_locale_free(InstMenuLocale *locale) {
+    if (!locale) return;
+    archive_strings_free(&locale->italian);
+    archive_strings_free(&locale->french);
+    free(locale->ids);
+    free(locale);
+}
+
+InstMenuLocale *inst_ragewars_menu_locale(const InstPack *base, const InstPack *provider) {
+    if (!base || !provider || strcmp(provider->dump->id, "eu-x")) return NULL;
+    InstMenuLocale *locale = calloc(1, sizeof *locale);
+    if (!locale) return NULL;
+    snprintf(locale->cart, sizeof locale->cart, "%s", provider->dump->id);
+    ArchiveStrings english = {0}, original = {0};
+    if (!archive_strings_read(provider, 0, &english) ||
+        !archive_strings_read(provider, 1, &locale->french) ||
+        !archive_strings_read(provider, 2, &locale->italian) ||
+        locale->french.count != english.count || locale->italian.count != english.count)
+        goto invalid;
+    if (base->dump == provider->dump) {
+        locale->count = english.count;
+    } else {
+        if (!archive_strings_read(base, 0, &original)) goto invalid;
+        locale->count = original.count;
+        locale->ids = malloc(locale->count * sizeof locale->ids[0]);
+        if (!locale->ids) goto invalid;
+        for (size_t i = 0; i < original.count; ++i) {
+            size_t match = SIZE_MAX;
+            for (size_t j = 0; j < english.count; ++j) {
+                if (strcmp(original.strings[i], english.strings[j])) continue;
+                if (match != SIZE_MAX &&
+                    (strcmp(locale->french.strings[match], locale->french.strings[j]) ||
+                     strcmp(locale->italian.strings[match], locale->italian.strings[j]))) {
+                    match = SIZE_MAX;
+                    break;
+                }
+                match = j;
+            }
+            locale->ids[i] = match;
+        }
+    }
+    archive_strings_free(&original);
+    archive_strings_free(&english);
+    return locale;
+invalid:
+    archive_strings_free(&original);
+    archive_strings_free(&english);
+    inst_ragewars_menu_locale_free(locale);
+    return NULL;
+}
+
+bool inst_ragewars_menu_translation(const void *context, int language, int index, InstMenuString *out) {
+    const InstMenuLocale *locale = context;
+    if (!locale || index < 0 || (size_t)index >= locale->count || language < 1 || language > 2)
+        return false;
+    const size_t id = locale->ids ? locale->ids[index] : (size_t)index;
+    if (id == SIZE_MAX) return false;
+    out->text = language == 1 ? locale->french.strings[id] : locale->italian.strings[id];
+    out->cart = locale->cart;
+    out->string = (int)id;
+    return true;
+}
+
+int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const char *stage) {
+    const RageWarsPackRecipe *recipe = pack && pack->dump ? ragewars_recipe(pack->dump->id) : NULL;
+    if (!recipe) {
+        errno = EINVAL;
+        return -1;
+    }
+    InstManifest manifest = pack->manifest;
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s%s", recipe->version, split_media ? "-media" : "");
+    for (size_t i = 0; i < recipe->count; ++i) {
+        const InstPackSlice *slice = &recipe->layout[i];
+        if (media_dir(slice)) {
+            char path[INST_PATH];
+            if (split_media ? media_files(stage, slice, pack->members[i].data, NULL)
+                            : (join(path, sizeof path, stage, slice->name) ||
+                               write_product(path, pack->members[i].data, slice->size)))
+                return -1;
+            continue;
+        }
+        /* Boot may have in-memory regional fixups. Copy the original bytes
+         * without linking the program tree to a writable user file. */
+        char from[INST_PATH], to[INST_PATH], digest[65];
+        if (join(from, sizeof from, source, slice->name) || join(to, sizeof to, stage, slice->name))
+            return -1;
+        size_t size;
+        uint8_t *data = read_all(from, slice->size, &size);
+        if (!data)
+            return -1;
+        Com_SHA256(data, size, digest);
+        int bad = size != slice->size || strcmp(digest, manifest.files[i].sha256) || write_product(to, data, size);
+        free(data);
+        if (bad)
+            return -1;
+    }
+    return write_manifest(stage, &manifest);
+}
+
+#ifdef RAGE_INSTALL_TEST
+/* RAGE_INSTALL_FAIL_AFTER: the test suite's crash points inside an extraction. */
+static void fail_point(const char *point, uint64_t written) {
+    const char *at = getenv("RAGE_INSTALL_FAIL_AFTER");
+    if (!at || !*at)
+        return;
+    char *end;
+    unsigned long long bytes = strtoull(at, &end, 10);
+    bool numeric = !*end && end != at;
+    if ((numeric && !strcmp(point, "bytes") && written >= bytes) ||
+        (!numeric && !strcmp(at, point)))
+        _exit(9);
+}
+#else
+#define fail_point(point, written) ((void)0)
+#endif
+
+/* Interrupted extractions: a partial tree is deleted; an old tree whose replacement never arrived
+ * is put back. Directories of another live extraction (by pid) are left alone. */
+static void clean_user(const char *user) {
+    char assets[INST_PATH];
+    if (join(assets, sizeof assets, user, COM_FS_BASE))
+        return;
+    DIR *dir = opendir(user);
+    if (!dir)
+        return;
+    char names[64][64];
+    size_t count = 0;
+    for (struct dirent *e; (e = readdir(dir)) && count < 64;) {
+        bool partial = !strncmp(e->d_name, PARTIAL, strlen(PARTIAL));
+        bool old = !strncmp(e->d_name, OLD, strlen(OLD));
+        if ((partial || old) && strlen(e->d_name) < sizeof names[0])
+            strcpy(names[count++], e->d_name);
+    }
+    closedir(dir);
+    for (size_t i = 0; i < count; i++) {
+        const char *suffix = strchr(names[i] + strlen("base."), '-') + 1;
+        char *end;
+        long pid = strtol(suffix, &end, 10);
+        if (!*end && pid > 0 && pid != (long)getpid() && (!kill((pid_t)pid, 0) || errno == EPERM))
+            continue;
+        char path[INST_PATH];
+        if (join(path, sizeof path, user, names[i]))
+            continue;
+        if (!strncmp(names[i], OLD, strlen(OLD)) && !is_dir(assets) && !rename(path, assets))
+            continue;
+        (void)remove_tree(path);
+    }
+}
+
+static bool hash_file(const char *path, uint64_t size, const char *sha256) {
+    size_t got = 0;
+    uint8_t *bytes = read_all(path, INST_ROM_LIMIT, &got);
+    if (!bytes)
+        return false;
+    char digest[65];
+    Com_SHA256(bytes, got, digest);
+    free(bytes);
+    return got == size && !strcmp(digest, sha256);
+}
+
+static void cart_name(char *out, size_t capacity, const InstDump *dump) {
+    (void)dump;
+    snprintf(out, capacity, "%s", COM_FS_CART);
+}
+
+/* Trees of earlier builds: <user>/assets -> <user>/base and cart/<dump>.z64 -> rom.z64. Each step is one
+ * rename and safe to repeat after a crash; the MANIFEST (which still names the old path) is rewritten by the
+ * repair path of check_dir once the cartridge image verifies. */
+static void migrate_legacy(const char *user, const InstGame *game) {
+    char old[INST_PATH], base[INST_PATH], from[INST_PATH], to[INST_PATH], dir[INST_PATH];
+    if (join(old, sizeof old, user, LEGACY) || join(base, sizeof base, user, COM_FS_BASE))
+        return;
+    if (!is_dir(base) && is_dir(old)) {
+        if (rename(old, base))
+            return;
+        (void)sync_dir(user);
+    }
+    if (!is_dir(base) || join(to, sizeof to, base, COM_FS_CART) || join(dir, sizeof dir, base, "cart"))
+        return;
+    for (size_t i = 0; i < game->dump_count && access(to, F_OK); i++) {
+        char name[300];
+        snprintf(name, sizeof name, "%s.z64", game->dumps[i].id);
+        if (!join(from, sizeof from, dir, name) && !access(from, F_OK) && !rename(from, to))
+            (void)sync_dir(base);
+    }
+    if (!access(to, F_OK))
+        (void)rmdir(dir); /* only when empty */
+}
+
+static void extracted_line(char *out, size_t capacity, const InstGame *game) {
+    char when[32] = "unknown";
+    time_t now = time(NULL);
+    struct tm tm;
+    if (gmtime_r(&now, &tm))
+        strftime(when, sizeof when, "%Y-%m-%dT%H:%M:%SZ", &tm);
+    snprintf(out, capacity, "%s %s", when, game->version);
+}
+
+static int write_file(const char *path, const uint8_t *bytes, size_t size, InstProgress *progress,
+                      bool cart) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+    if (fd < 0)
+        return -1;
+    for (size_t at = 0; at < size;) {
+        if (progress && atomic_load(&progress->cancel)) {
+            close(fd);
+            errno = ECANCELED;
+            return 1;
+        }
+        size_t n = size - at < CHUNK ? size - at : CHUNK;
+        if (cart)
+            fail_point("bytes", at);
+        if (write_all(fd, bytes + at, n)) {
+            close(fd);
+            return -1;
+        }
+        at += n;
+        if (progress)
+            atomic_fetch_add(&progress->done, n);
+    }
+    if (cart)
+        fail_point("bytes", size);
+    int rc = fsync(fd);
+    if (close(fd))
+        rc = -1;
+    return rc;
+}
+
+static void manifest_for(InstManifest *m, const InstGame *game, const InstDump *dump,
+                         const char *order, const char *cart_sha256) {
+    *m = (InstManifest){.format = INST_FORMAT, .file_count = 1};
+    snprintf(m->game, sizeof m->game, "%s", game->game);
+    snprintf(m->dump, sizeof m->dump, "%s", dump->id);
+    snprintf(m->dump_sha256, sizeof m->dump_sha256, "%s", dump->sha256);
+    snprintf(m->source_order, sizeof m->source_order, "%s", order);
+    extracted_line(m->extracted, sizeof m->extracted, game);
+    cart_name(m->files[0].path, sizeof m->files[0].path, dump);
+    m->files[0].size = dump->size;
+    snprintf(m->files[0].sha256, sizeof m->files[0].sha256, "%s", cart_sha256);
+}
+
+/* MANIFEST written next to the products: <dir>/MANIFEST.tmp, synced, renamed, directory synced. */
+static int write_manifest(const char *dir, const InstManifest *m) {
+    char text[4096], tmp[INST_PATH], path[INST_PATH];
+    size_t len = inst_manifest_format(m, text, sizeof text);
+    if (!len || join(tmp, sizeof tmp, dir, "MANIFEST.tmp") ||
+        join(path, sizeof path, dir, "MANIFEST"))
+        return -1;
+    (void)remove(tmp);
+    if (write_file(tmp, (const uint8_t *)text, len, NULL, false) || rename(tmp, path))
+        return -1;
+    return sync_dir(dir);
+}
+
+static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *message) {
+    a->status = status;
+    snprintf(a->message, sizeof a->message, "%s", message);
+    return status;
+}
+
+/* One assets directory against the binary's dump table. */
+static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const char *dir,
+                                  bool may_repair) {
+    *a = (InstAssets){0};
+    snprintf(a->dir, sizeof a->dir, "%s", dir);
+    if (!is_dir(dir))
+        return set(a, INST_ASSETS_MISSING, "no extracted game data");
+    char path[INST_PATH];
+    if (join(path, sizeof path, dir, "MANIFEST"))
+        return set(a, INST_ASSETS_IO, "path too long");
+    size_t size = 0;
+    uint8_t *text = read_all(path, 65536, &size);
+    InstManifest m;
+    bool had_text = text != NULL;
+    bool parsed = had_text && !inst_manifest_parse((const char *)text, &m);
+    free(text);
+    if (parsed && m.format > INST_FORMAT)
+        return set(a, INST_ASSETS_NEWER, "the game data was made by a newer version");
+    const InstDump *dump =
+        parsed && !strcmp(m.game, game->game) ? inst_dump_by_id(game, m.dump) : NULL;
+    if (parsed && (!dump || !dump->supported || strcmp(dump->sha256, m.dump_sha256)))
+        return set(a, INST_ASSETS_DAMAGED, "the game data names a dump this version cannot run");
+    /* No usable MANIFEST, or one without the cart product: repair from a verified cart. */
+    char name[300];
+    const InstFile *cart = NULL;
+    for (size_t i = 0; parsed && i < m.file_count; i++) {
+        cart_name(name, sizeof name, dump);
+        if (!strcmp(m.files[i].path, name))
+            cart = &m.files[i];
+    }
+    if (!cart) {
+        if (!parsed && had_text && !may_repair)
+            return set(a, INST_ASSETS_DAMAGED, "the game data index is unreadable");
+        bool present = false; /* a cartridge image that is no supported dump */
+        for (size_t i = 0; i < game->dump_count; i++) {
+            const InstDump *d = &game->dumps[i];
+            if (!d->supported || (dump && d != dump))
+                continue;
+            cart_name(name, sizeof name, d);
+            if (join(path, sizeof path, dir, name) || access(path, F_OK))
+                continue;
+            if (!hash_file(path, d->size, d->sha256)) {
+                present = true;
+                continue;
+            }
+            if (!may_repair)
+                return set(a, INST_ASSETS_DAMAGED, "the game data index is missing");
+            InstManifest repaired;
+            manifest_for(&repaired, game, d, parsed ? m.source_order : "", d->sha256);
+            if (write_manifest(dir, &repaired))
+                return set(a, INST_ASSETS_IO, "cannot rewrite the game data index");
+            a->repaired = true;
+            a->dump = d;
+            snprintf(a->cart, sizeof a->cart, "%s", path);
+            return set(a, INST_ASSETS_OK, "index rewritten from the verified cartridge image");
+        }
+        if (present)
+            return set(a, INST_ASSETS_DAMAGED, "the extracted cartridge image is damaged");
+        return parsed || had_text ? set(a, INST_ASSETS_DAMAGED, "the game data index is damaged")
+                                  : set(a, INST_ASSETS_MISSING, "no extracted game data");
+    }
+    for (size_t i = 0; i < m.file_count; i++) {
+        if (join(path, sizeof path, dir, m.files[i].path))
+            return set(a, INST_ASSETS_IO, "path too long");
+        if (!hash_file(path, m.files[i].size, m.files[i].sha256))
+            return set(a, INST_ASSETS_DAMAGED, "an extracted file is missing or damaged");
+    }
+    if (cart->size != dump->size || strcmp(cart->sha256, dump->sha256))
+        return set(a, INST_ASSETS_DAMAGED, "the extracted cartridge image is not the named dump");
+    a->dump = dump;
+    if (join(a->cart, sizeof a->cart, dir, cart->path))
+        return set(a, INST_ASSETS_IO, "path too long");
+    return set(a, INST_ASSETS_OK, "verified");
+}
+
+static char mod_name[64];
+
+void inst_set_fs_game(const char *fs_game) {
+    snprintf(mod_name, sizeof mod_name, "%s", fs_game && Com_FsValidGame(fs_game) ? fs_game : "");
+}
+
+/* The cartridge image the game maps: asked of the VFS, so a mod directory can stand in for it. With fs_game
+ * empty that is the verified <user>/base/rom.z64. */
+static void resolve_cart(InstAssets *a, const char *user) {
+    Com_FsSearch search;
+    char path[INST_PATH];
+    if (Com_FsSearchInit(&search, user, mod_name)) {
+        if (Com_FsResolve(&search, COM_FS_CART, path, sizeof path))
+            snprintf(a->cart, sizeof a->cart, "%s", path);
+        Com_FsSearchFree(&search);
+    }
+}
+
+InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
+                                   const char *prog) {
+    char dir[INST_PATH];
+    migrate_legacy(user, game);
+    clean_user(user);
+    if (join(dir, sizeof dir, user, COM_FS_BASE)) {
+        *assets = (InstAssets){0};
+        return set(assets, INST_ASSETS_IO, "path too long");
+    }
+    InstAssetsStatus status = check_dir(assets, game, dir, true);
+    if (status == INST_ASSETS_OK) {
+        resolve_cart(assets, user);
+        return status;
+    }
+    if ((status == INST_ASSETS_MISSING || status == INST_ASSETS_DAMAGED) && prog && *prog) {
+        InstAssets shipped;
+        char other[INST_PATH];
+        if (!join(other, sizeof other, prog, COM_FS_BASE) &&
+            check_dir(&shipped, game, other, false) == INST_ASSETS_OK) {
+            shipped.predistributed = true;
+            *assets = shipped;
+            return INST_ASSETS_OK;
+        }
+    }
+    return status;
+}
+
+int inst_assets_extract(const InstGame *game, const char *user, const InstRom *rom,
+                        InstProgress *progress, char *err, size_t capacity) {
+    if (!rom || rom->kind != INST_ROM_SUPPORTED || !rom->dump) {
+        snprintf(err, capacity, "only a supported dump can be extracted");
+        return -1;
+    }
+    char partial[INST_PATH], cart[INST_PATH], assets[INST_PATH], old[INST_PATH],
+        name[300], leaf[64];
+    snprintf(leaf, sizeof leaf, PARTIAL "%ld", (long)getpid());
+    cart_name(name, sizeof name, rom->dump);
+    if (join(partial, sizeof partial, user, leaf) ||
+        join(cart, sizeof cart, partial, name) || join(assets, sizeof assets, user, COM_FS_BASE)) {
+        snprintf(err, capacity, "path too long");
+        return -1;
+    }
+    snprintf(leaf, sizeof leaf, OLD "%ld", (long)getpid());
+    if (join(old, sizeof old, user, leaf)) {
+        snprintf(err, capacity, "path too long");
+        return -1;
+    }
+    if (progress) {
+        atomic_store(&progress->total, (uint_fast64_t)rom->size);
+        atomic_store(&progress->done, 0);
+    }
+    (void)remove_tree(partial);
+    InstManifest m;
+    manifest_for(&m, game, rom->dump, inst_order_name(rom->order), rom->sha256);
+    int rc = mkdir(partial, 0755) ? -1 : 0;
+    if (!rc)
+        rc = write_file(cart, rom->bytes, rom->size, progress, true);
+    if (!rc)
+        rc = sync_dir(partial);
+    if (!rc)
+        fail_point("manifest", 0);
+    if (!rc)
+        rc = write_manifest(partial, &m);
+    if (!rc)
+        rc = sync_dir(user);
+    if (rc) {
+        int code = errno;
+        (void)remove_tree(partial);
+        if (rc > 0)
+            return 1;
+        snprintf(err, capacity, "cannot write %s: %s", partial, strerror(code));
+        return -1;
+    }
+    bool replaced = is_dir(assets);
+    if (replaced && rename(assets, old)) {
+        snprintf(err, capacity, "cannot move %s aside: %s", assets, strerror(errno));
+        (void)remove_tree(partial);
+        return -1;
+    }
+    fail_point("rename", 0);
+    if (rename(partial, assets)) {
+        snprintf(err, capacity, "cannot install %s: %s", assets, strerror(errno));
+        if (replaced)
+            (void)rename(old, assets);
+        (void)remove_tree(partial);
+        return -1;
+    }
+    (void)sync_dir(user);
+    if (replaced)
+        (void)remove_tree(old);
+    return 0;
+}

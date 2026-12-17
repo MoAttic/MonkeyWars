@@ -1,0 +1,117 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The screen registry: one table in which each game screen (the cartridge's archive owners and the native options
+ * pages appended after them) declares what it is and what it needs. Menu, input and renderer ask the registry. No
+ * other code compares an owner id with a number.
+ *
+ *   backdrop   what the frontend draws behind the page (N64C_BACKDROP_NONE: not a frontend page).
+ *   pause      the part the screen plays inside a pause session (N64C_PAUSE_NONE: it is never shown there).
+ *   pause_zoom how much larger the pause panel is drawn so its rows read at the frontend's size (0: not zoomed).
+ *   needs      N64C_NEEDS_* bits.
+ *
+ * A page that is not in the table is a defect: the lookup returns NULL and the caller reports it by name. */
+#ifndef N64C_SCREENS_H
+#define N64C_SCREENS_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { N64C_BACKDROP_NONE, N64C_BACKDROP_ORIGINAL, N64C_BACKDROP_ROCK };
+
+/* ROOT is the pause menu itself, CONFIRM its Quit and Restart confirmations (both laid out in the pause panel),
+ * UNATTACHED the pause root before the archive page attaches, PAGE every other screen a pause session opens. */
+enum { N64C_PAUSE_NONE, N64C_PAUSE_PAGE, N64C_PAUSE_ROOT, N64C_PAUSE_CONFIRM, N64C_PAUSE_UNATTACHED };
+
+enum {
+    N64C_NEEDS_TITLE_PRESS = 1,    /* waits for the press that leaves the title (the Press Any Button page) */
+    N64C_NEEDS_RAW_BUTTONS = 2,    /* the screen's own code reads N64 L, R, C-left and C-right (the cheat code) */
+    N64C_NEEDS_BORDER_CROP = 4,    /* cartridge art whose VI overscan border is cropped in every mode */
+    N64C_NEEDS_WIDE_RIGHT_BAR = 8, /* the metal frame's right bar is the wide one */
+    N64C_NEEDS_OVERLAY_CHILDREN = 16, /* the options pages it opens are drawn as overlays over it (the pause tabs) */
+    N64C_NEEDS_SOLID_BACKDROP = 32, /* its rock covers everything drawn before it: no 3D view shows through (the
+                                       port's options pages, over the live match when opened from the pause tabs) */
+    N64C_NEEDS_DPAD_STICK = 64,     /* its pickers move on the stick alone: the d-pad steers them through the stick */
+    N64C_NEEDS_PAK_QUARTERS = 128,  /* a Controller Pak page: on a wide window its wood and four quarters spread out */
+};
+
+typedef struct {
+    int owner;
+    const char *name;
+    unsigned char backdrop, pause;
+    unsigned char needs;
+    float pause_zoom;
+} N64cScreen;
+
+#define N64C_PAUSE_PANEL_ZOOM 1.75f /* the pause panel's rows sit about 1.7 times closer than the main menu's */
+
+/* The screen with this owner id, or NULL when the registry does not know it. */
+static inline const N64cScreen *n64c_screen_find(int owner)
+{
+#define N64C_ZOOM N64C_PAUSE_PANEL_ZOOM
+    static const N64cScreen screens[] = {
+        {-1, "Pause root before its page attaches", N64C_BACKDROP_NONE, N64C_PAUSE_UNATTACHED, 0, N64C_ZOOM},
+        {0, "Intro and legal", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE, 0, 0},
+        {1, "Title and pause root", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_ROOT, N64C_NEEDS_BORDER_CROP, N64C_ZOOM},
+        {2, "Title backdrop and logos", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE, 0, 0},
+        {3, "Main menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {4, "Archive options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {5, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {6, "Volume options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {7, "Character select", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_WIDE_RIGHT_BAR, 0},
+        {8, "Equipment and weapon select", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_WIDE_RIGHT_BAR, 0},
+        {9, "Scrolling choice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {10, "Trial catalog", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {11, "Compact options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_OVERLAY_CHILDREN, 0},
+        {12, "Alternate player setup", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {13, "Volume sliders", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {14, "Match menu", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {15, "Trial map and options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {16, "Player stats and selection", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {17, "Post match results", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {18, "Results model preview", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {19, "Controller Pak and profiles", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE,
+         N64C_NEEDS_DPAD_STICK | N64C_NEEDS_PAK_QUARTERS, 0},
+        {20, "Scenario and arena setup", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {21, "Match options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {22, "Tabbed options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE,
+         N64C_NEEDS_OVERLAY_CHILDREN | N64C_NEEDS_SOLID_BACKDROP, 0},
+        {23, "Team setup and bot config", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {24, "Press any button", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE,
+         N64C_NEEDS_TITLE_PRESS | N64C_NEEDS_BORDER_CROP, 0},
+        {25, "Options transition", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {26, "Multiplayer player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {27, "Six choice menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {28, "Extra options and cheats", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_RAW_BUTTONS, 0},
+        {29, "Controller Pak dialog", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_PAK_QUARTERS, 0},
+        {30, "Trial reset confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {31, "Confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, N64C_ZOOM},
+        {32, "Resident actor preview", N64C_BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, N64C_ZOOM},
+        {33, "Paired choices", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {20001, "Options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20002, "Video options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20003, "Bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20004, "Control options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20005, "Game options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20007, "Advanced video", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20013, "Reset bindings confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20016, "Reset fidelity confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20017, "Menu bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20018, "Multiplayer", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {20020, "Trials", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
+        {20021, "Trials input notice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
+        {20022, "Assign input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20023, "Configure input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20028, "Sound options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20030, "Apply changes confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+    };
+    unsigned i; /* declared apart: the decomp's C89 units read the registry too */
+#undef N64C_ZOOM
+    for (i = 0; i < sizeof screens / sizeof screens[0]; ++i)
+        if (screens[i].owner == owner) return &screens[i];
+    return 0;
+}
+
+#ifdef __cplusplus
+}
+#endif
+#endif

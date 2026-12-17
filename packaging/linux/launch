@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Shared launcher for desktop menu and streaming app entries: keeps game data, saves,
+# and settings under the user's primary home XDG directories even when started from
+# a session with isolated per-window XDG directories.
+set -eu
+if [ -n "${HOME:-}" ]; then
+    export XDG_CONFIG_HOME="$HOME/.config"
+    export XDG_DATA_HOME="$HOME/.local/share"
+fi
+exec "${MONKEYWARS_BIN:-/usr/games/monkeywars}" "$@"

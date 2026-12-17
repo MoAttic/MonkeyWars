@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>MonkeyWars</title>
+  <rect x="8" y="8" width="240" height="240" rx="55" fill="#151b30"/>
+  <path d="M128 36 220 116 128 201 36 116Z" fill="#263958"/>
+  <path d="M128 54 197 115 128 177 59 115Z" fill="#f58e58"/>
+  <path d="M128 82 164 115 128 148 92 115Z" fill="#151b30"/>
+  <path d="M48 144 128 217 208 144 191 160 128 227 65 160Z" fill="#66c9cf"/>
+</svg>

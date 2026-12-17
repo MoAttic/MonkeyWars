@@ -1,0 +1,300 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The scenario harness's pure parts (code/sys/n64/harness): the catalog against the cartridge's demo tables, the frame time
+ * statistics and the floor policy, and the script player against a fake game that shows the screens a script waits on.
+ *   test_harness <fps-floors.txt> <default scenario id>...
+ * The ids are the ones tests/harness/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
+ * must hold a floor for each gated one. */
+#include "harness_catalog.h"
+#include "harness_script.h"
+#include "harness_stats.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures;
+#define CHECK(cond, ...)                                                                                              \
+    do {                                                                                                              \
+        if (!(cond)) {                                                                                                \
+            fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);                                                      \
+            fprintf(stderr, __VA_ARGS__);                                                                             \
+            fputc('\n', stderr);                                                                                      \
+            ++failures;                                                                                               \
+        }                                                                                                             \
+    } while (0)
+
+static void test_catalog(void)
+{
+    CHECK(harness_level_name(HARNESS_LEVEL_HOPELESS) && !strcmp(harness_level_name(27), "HOPELESS"), "level 27");
+    CHECK(!strcmp(harness_level_name(0), "PROVING GROUNDS") && !strcmp(harness_level_name(35), "STARLIGHT"), "ends");
+    CHECK(!harness_level_name(-1) && !harness_level_name(HARNESS_LEVELS), "outside");
+    /* Random_SetupRandomTeams: 2 + rand % 3 bots on {0, 3, 27, 1} from characters {0, 3, 8, 5}. */
+    static const int levels[] = {0, 3, 27, 1}, characters[] = {0, 3, 8, 5};
+    for (int i = 0; i < HARNESS_DEMO_LEVELS; ++i) CHECK(harness_demo_level(i) == levels[i], "demo level %d", i);
+    for (int i = 0; i < HARNESS_DEMO_CHARACTERS; ++i)
+        CHECK(harness_demo_character(i) == characters[i], "demo character %d", i);
+    CHECK(harness_demo_count() == (HARNESS_DEMO_BOTS_MAX - HARNESS_DEMO_BOTS_MIN + 1) * HARNESS_DEMO_LEVELS, "demos");
+    for (size_t i = 0; i < harness_demo_count(); ++i) {
+        const HarnessDemo *d = harness_demo(i);
+        CHECK(d->id == (int)i, "demo %zu index", i);
+        CHECK(d->bots == HARNESS_DEMO_BOTS_MIN + (int)i / HARNESS_DEMO_LEVELS, "demo %zu bots", i);
+        CHECK(d->level == levels[i % HARNESS_DEMO_LEVELS], "demo %zu level", i);
+    }
+    int seen_default = 0;
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        CHECK(harness_scenario_find(s->id) == s, "%s unique", s->id);
+        CHECK(s->priority == 1 || s->priority == 2, "%s priority", s->id);
+        /* The default set comes first, so the list and the runner agree on its order. */
+        if (s->priority == 1) {
+            CHECK(seen_default == (int)i, "%s default set first", s->id);
+            ++seen_default;
+        }
+        CHECK(harness_scenario_steps(s) > 0, "%s has steps", s->id);
+        CHECK(s->speed == 0 || s->speed == 1, "%s speed", s->id);
+        const NativeHarnessMatch *m = &s->match;
+        CHECK(harness_level_name(m->level) != NULL, "%s level", s->id);
+        if (m->start == NATIVE_HARNESS_ATTRACT) {
+            CHECK(m->humans == 0 && m->bots >= HARNESS_DEMO_BOTS_MIN && m->bots <= HARNESS_DEMO_BOTS_MAX, "%s bots",
+                  s->id);
+        } else {
+            CHECK(m->humans >= 1 && m->humans <= 4 && m->bots == 4 - m->humans, "%s seats", s->id);
+        }
+        /* A gated scenario measures: it has a MEASURE step. */
+        int measures = 0;
+        for (size_t k = 0; k < harness_scenario_steps(s); ++k) measures += s->steps[k].kind == HARNESS_STEP_MEASURE;
+        CHECK(!s->gated || measures == 1, "%s measures once", s->id);
+    }
+    CHECK(!harness_scenario_find("no-such-scenario"), "unknown id");
+    /* The trouble level leads, with every player count. */
+    CHECK(!strcmp(harness_scenario(0)->id, "demo-4bot-hopeless"), "first scenario");
+    for (int humans = 1; humans <= 4; ++humans) {
+        char id[32];
+        snprintf(id, sizeof id, "split-%dp-hopeless", humans);
+        const HarnessScenario *s = harness_scenario_find(id);
+        CHECK(s && s->priority == 1 && s->gated && s->match.humans == humans && s->match.level == 27, "%s", id);
+    }
+}
+
+static void test_stats(void)
+{
+    uint32_t storage[1000];
+    HarnessFrames frames;
+    HarnessStats stats;
+    harness_frames_init(&frames, storage, 1000);
+    CHECK(!harness_stats_compute(&frames, &stats) && stats.frames == 0, "no frames");
+    /* 990 frames of 10 ms, 10 of 40 ms: min 25 FPS, p1 at the 99th percentile, median 100. */
+    for (int i = 0; i < 1000; ++i) harness_frames_add(&frames, i % 100 == 7 ? 40000000ull : 10000000ull);
+    harness_frames_add(&frames, 10000000ull);
+    CHECK(frames.dropped == 1, "capacity");
+    CHECK(harness_stats_compute(&frames, &stats), "stats");
+    CHECK(stats.frames == 1000, "frames");
+    CHECK(stats.min_fps > 24.99 && stats.min_fps < 25.01, "min %f", stats.min_fps);
+    CHECK(stats.max_ms > 39.99 && stats.max_ms < 40.01, "max ms %f", stats.max_ms);
+    CHECK(stats.p1_fps > 24.99 && stats.p1_fps < 25.01, "p1 %f", stats.p1_fps);
+    CHECK(stats.p5_fps > 99.9 && stats.p5_fps < 100.1, "p5 %f", stats.p5_fps);
+    CHECK(stats.median_fps > 99.9 && stats.median_fps < 100.1, "median %f", stats.median_fps);
+    CHECK(stats.seconds > 10.29 && stats.seconds < 10.31, "seconds %f", stats.seconds);
+    CHECK(stats.mean_fps > 97.0 && stats.mean_fps < 97.2, "mean %f", stats.mean_fps);
+    CHECK(stats.p99_ms > 39.99 && stats.p95_ms < 10.01, "p99 %f p95 %f", stats.p99_ms, stats.p95_ms);
+
+    HarnessFloor floors[4];
+    int bad = 0;
+    CHECK(harness_floors_parse("# policy\n\nsplit-4p-hopeless 20 24\n  demo-4bot-hopeless 30.5 31\n", floors, 4, &bad) == 2,
+          "floors");
+    const HarnessFloor *floor = harness_floor_find(floors, 2, "split-4p-hopeless");
+    CHECK(floor && floor->min_fps == 20 && floor->p1_fps == 24, "floor values");
+    CHECK(harness_floor_met(floor, &stats), "met");
+    CHECK(!harness_floor_met(harness_floor_find(floors, 2, "demo-4bot-hopeless"), &stats), "not met");
+    CHECK(!harness_floor_find(floors, 2, "menus"), "no floor");
+    CHECK(harness_floors_parse("a 1 2\nb 3\n", floors, 4, &bad) == -1 && bad == 2, "short line %d", bad);
+    CHECK(harness_floors_parse("a 5 2\n", floors, 4, &bad) == -1 && bad == 1, "p1 under min");
+    CHECK(harness_floors_parse("a 1 2 x\n", floors, 4, &bad) == -1, "trailing word");
+}
+
+/* A fake game: the title until START, then the main menu; a match once asked for; the results when time runs out. */
+typedef struct {
+    HarnessView view;
+    int start_presses, requested, polls_in_match;
+    unsigned held; /* the buttons of the poll before: screens act on a press, not on a held button */
+    int row;       /* the main menu's focused row, 1 based */
+} FakeGame;
+
+static void fake_step(FakeGame *g, HarnessScript *s, const HarnessPad pads[HARNESS_PADS])
+{
+    const unsigned pressed = pads[0].buttons & ~g->held;
+    g->held = pads[0].buttons;
+    if (g->view.owner == HARNESS_OWNER_PRESS_ANY_BUTTON && (pressed & HARNESS_START)) {
+        ++g->start_presses;
+        g->view.owner = HARNESS_OWNER_MAIN_MENU;
+    }
+    if (s->match_requested && g->view.owner == HARNESS_OWNER_MAIN_MENU) {
+        s->match_requested = 0;
+        g->requested = 1;
+        g->view.owner = HARNESS_OWNER_OPTIONS_TRANSITION; /* the Quickplay match notice */
+    } else if (g->view.owner == HARNESS_OWNER_OPTIONS_TRANSITION && (pressed & HARNESS_A)) {
+        g->view.owner = HARNESS_OWNER_NONE;
+        g->view.match = 1;
+    }
+    if (g->view.match && (s->round_end_requested == NATIVE_HARNESS_END_TIME_UP || ++g->polls_in_match == 5000)) {
+        s->round_end_requested = NATIVE_HARNESS_END_NONE;
+        g->view.match = 0;
+        g->view.owner = HARNESS_OWNER_RESULTS;
+    }
+    /* A Quickplay match's results return to the main menu, whose third row opens Player Stats. */
+    if (g->view.owner == HARNESS_OWNER_RESULTS && (pressed & HARNESS_A)) {
+        g->view.owner = HARNESS_OWNER_MAIN_MENU;
+        g->row = 1;
+    } else if (g->view.owner == HARNESS_OWNER_MAIN_MENU && (pressed & HARNESS_DD)) {
+        ++g->row;
+    } else if (g->view.owner == HARNESS_OWNER_MAIN_MENU && (pressed & HARNESS_A) && g->row == 3) {
+        g->view.owner = HARNESS_OWNER_PLAYER_STATS;
+    } else if (g->view.owner == HARNESS_OWNER_PLAYER_STATS && (pressed & HARNESS_B)) {
+        g->view.owner = HARNESS_OWNER_MAIN_MENU;
+    }
+}
+
+static void test_script(void)
+{
+    /* The results scenario against the fake game runs to its end with one START and one match. */
+    const HarnessScenario *results = harness_scenario_find("match-results-1p");
+    CHECK(results != NULL, "results scenario");
+    HarnessScript script;
+    HarnessPad pads[HARNESS_PADS];
+    FakeGame game = {.view = {HARNESS_OWNER_MAIN_MENU, 0}, .row = 1};
+    harness_script_begin(&script, results);
+    int starts_in_match = 0;
+    for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
+        harness_script_poll(&script, &game.view, pads);
+        for (int p = 0; p < HARNESS_PADS; ++p) starts_in_match += game.view.match && (pads[p].buttons & HARNESS_START);
+        fake_step(&game, &script, pads);
+    }
+    CHECK(script.status == HARNESS_PASSED, "results passed: %s", script.failure);
+    CHECK(game.start_presses == 0 && game.requested == 1, "no title press %d, one match %d", game.start_presses,
+          game.requested);
+    CHECK(starts_in_match == 0, "combat never pauses");
+    CHECK(harness_script_visited(&script, HARNESS_OWNER_RESULTS) && harness_script_visited(&script, HARNESS_OWNER_PLAYER_STATS),
+          "results and stats visited");
+    CHECK(script.traced >= 5, "trace %zu", script.traced);
+
+    /* A screen that never comes is a failure naming the step, not a hang. */
+    FakeGame stuck = {.view = {HARNESS_OWNER_NONE, 0}, .row = 1};
+    harness_script_begin(&script, results);
+    for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &stuck.view, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "step 1") && strstr(script.failure, "timed out"),
+          "timeout: %s", script.failure);
+
+    /* A measured window raises the flag only while it lasts, and a demo is measured on neutral pads. */
+    const HarnessScenario *demo = harness_scenario_find("demo-4bot-hopeless");
+    FakeGame title = {.view = {HARNESS_OWNER_MAIN_MENU, 0}, .row = 1};
+    harness_script_begin(&script, demo);
+    int measured = 0, pressed = 0;
+    for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
+        harness_script_poll(&script, &title.view, pads);
+        measured += script.measuring;
+        for (int p = 0; p < HARNESS_PADS; ++p) pressed += title.view.match && pads[p].buttons != 0;
+        if (script.match_requested) {
+            script.match_requested = 0;
+            title.view.owner = HARNESS_OWNER_NONE;
+            title.view.match = 1;
+        }
+    }
+    CHECK(script.status == HARNESS_PASSED, "demo passed: %s", script.failure);
+    CHECK(measured == 600, "measured polls %d", measured);
+    CHECK(pressed == 0, "the demo is never pressed out of");
+    CHECK(!script.measuring, "flag down after the window");
+
+    /* An advance answers every prompt on the way with taps, each a fresh press, and stops on its target. */
+    static const HarnessStep advance_steps[] = {
+        {HARNESS_STEP_ADVANCE, 1, HARNESS_A, HARNESS_OWNER_CHARACTER_SELECT, 400, "advance"},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    HarnessScenario advance = *results;
+    advance.steps = advance_steps;
+    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0};
+    unsigned held = 0;
+    int taps = 0, after = 0;
+    harness_script_begin(&script, &advance);
+    for (int i = 0; i < 1000 && script.status == HARNESS_RUNNING; ++i) {
+        harness_script_poll(&script, &prompt, pads);
+        after += prompt.owner == HARNESS_OWNER_CHARACTER_SELECT && pads[0].buttons != 0;
+        if (pads[0].buttons & ~held & HARNESS_A) ++taps;
+        held = pads[0].buttons;
+        if (taps == 2) prompt.owner = HARNESS_OWNER_CHARACTER_SELECT; /* two prompts, then the screen */
+    }
+    CHECK(script.status == HARNESS_PASSED && taps == 2 && after == 0, "advance %d taps, %d after", taps, after);
+
+    /* Steps as words. */
+    HarnessStep steps[32];
+    int bad = -1;
+    const int n = harness_steps_parse(" owner=24 press=START owner=3 press=DD+A@3 stick=-10,20:5 idle=4 combat=10 "
+                                      "measure=5 start cheats timeup win match=1 ", steps, 32, &bad);
+    CHECK(n == 13, "parsed %d (bad %d)", n, bad);
+    if (n == 13) {
+        CHECK(steps[0].kind == HARNESS_STEP_OWNER && steps[0].arg == 24, "owner");
+        CHECK(steps[1].kind == HARNESS_STEP_PRESS && steps[1].buttons == HARNESS_START && steps[1].pads == 1, "press");
+        CHECK(steps[3].buttons == (HARNESS_DD | HARNESS_A) && steps[3].pads == 3, "press mask");
+        CHECK(steps[4].kind == HARNESS_STEP_STICK && (int8_t)(steps[4].arg >> 8) == -10 &&
+                  (int8_t)(steps[4].arg & 0xff) == 20 && steps[4].polls == 5,
+              "stick");
+        CHECK(steps[10].kind == HARNESS_STEP_END_ROUND && steps[10].arg == NATIVE_HARNESS_END_TIME_UP, "timeup");
+        CHECK(steps[11].arg == NATIVE_HARNESS_END_WIN && steps[12].kind == HARNESS_STEP_MATCH, "win, match");
+        CHECK(steps[13].kind == HARNESS_STEP_END, "end appended");
+    }
+    CHECK(harness_steps_parse("idle=3 press=FOO", steps, 32, &bad) == -1 && bad == 1, "unknown button at %d", bad);
+    CHECK(harness_steps_parse("press=A@0", steps, 32, &bad) == -1, "empty mask");
+    CHECK(harness_steps_parse("idle=3 idle=3", steps, 2, &bad) == -1, "no room for the end");
+
+    /* Combat pads move, fire and differ from pad to pad, and never press START. */
+    HarnessPad a, b;
+    int fire = 0, start = 0, differ = 0;
+    for (long t = 0; t < 2000; ++t) {
+        harness_combat_pad(0, t, &a);
+        harness_combat_pad(1, t, &b);
+        fire += (a.buttons & HARNESS_Z) != 0;
+        start += ((a.buttons | b.buttons) & HARNESS_START) != 0;
+        differ += a.x != b.x || a.buttons != b.buttons;
+    }
+    CHECK(fire > 1000 && start == 0 && differ > 1000, "combat fire %d start %d differ %d", fire, start, differ);
+}
+
+static void test_runner_list(const char *floors_path, int argc, char **ids)
+{
+    int defaults = 0;
+    for (size_t i = 0; i < harness_scenario_count(); ++i) defaults += harness_scenario(i)->priority == 1;
+    CHECK(argc == defaults, "the runner list has %d ids, the catalog's default set %d", argc, defaults);
+    for (int i = 0; i < argc && i < defaults; ++i)
+        CHECK(!strcmp(ids[i], harness_scenario((size_t)i)->id), "runner id %d is %s, catalog %s", i, ids[i],
+              harness_scenario((size_t)i)->id);
+    FILE *f = fopen(floors_path, "rb");
+    CHECK(f != NULL, "floors %s", floors_path);
+    if (!f) return;
+    static char text[16384];
+    const size_t length = fread(text, 1, sizeof text - 1, f);
+    fclose(f);
+    text[length] = 0;
+    HarnessFloor floors[64];
+    int bad = 0;
+    const int count = harness_floors_parse(text, floors, 64, &bad);
+    CHECK(count > 0, "floors parse (line %d)", bad);
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        if (s->priority == 1 && s->gated)
+            CHECK(harness_floor_find(floors, count, s->id) != NULL, "no floor for gated %s", s->id);
+    }
+    for (int i = 0; i < count; ++i) CHECK(harness_scenario_find(floors[i].scenario) != NULL, "floor for unknown %s",
+                                          floors[i].scenario);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) {
+        fprintf(stderr, "usage: test_harness <fps-floors.txt> <default scenario id>...\n");
+        return 2;
+    }
+    test_catalog();
+    test_stats();
+    test_script();
+    test_runner_list(argv[1], argc - 2, argv + 2);
+    if (failures) fprintf(stderr, "%d checks failed\n", failures);
+    return failures != 0;
+}

@@ -334,13 +334,21 @@ static int quickplay_arena_count(int kind) {
  * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
 void Frontend_StartQuickplayPlayers(int humans) {
     NativeQuickMatchSetup setup;
+
+    if (!NativeQuickMatch_Roll(&setup, quickplay_arena_count)) {
+        return;
+    }
+    Frontend_StartQuickplaySetup(humans, &setup, -1);
+}
+
+/* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
+ * list. The scenario harness gives its own setup and level; a player's Quickplay passes the draw. */
+void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, int level) {
+    NativeQuickMatchSetup setup = *setup_in;
     s32 i;
 
     humans = Quickplay_HumansOrStop(humans);
     if (humans == 0) {
-        return;
-    }
-    if (!NativeQuickMatch_Roll(&setup, quickplay_arena_count)) {
         return;
     }
     setup.bots = QUICKPLAY_PLAYERS - humans;
@@ -398,7 +406,8 @@ void Frontend_StartQuickplayPlayers(int humans) {
     Frontend_ResetMainMenuWhoosh();
 #endif
     ScenarioSetup_SetCupCategory(-1);
-    Random_SetSelectedStage(setup.kind, ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
+    Random_SetSelectedStage(setup.kind,
+                            level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
     NativeQuickMatch_LogPlayer(g_gameSettings.playerSettings[0].character,
                                g_gameSettings.playerSettings[0].variant, &setup);
     Menu_SetQuickplayOptionsTransition(1);
@@ -407,6 +416,74 @@ void Frontend_StartQuickplayPlayers(int humans) {
 
 void Frontend_StartQuickplay(void) {
     Frontend_StartQuickplayPlayers(1);
+}
+
+#include "PORT/NATIVE_HARNESS.H"
+#include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
+static const char harnessRule[] = "harness";
+
+/* The harness's requests (PORT/NATIVE_HARNESS.H), each through the path the cartridge or a player takes: the cheat codes
+ * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickplay match
+ * through the setup Quickplay builds. A character of -1 is the cartridge's own random pick. */
+int Frontend_RunHarnessRequest(int owner) {
+    NativeHarnessMatch match;
+    NativeHarnessMatch seated;
+    NativeQuickMatchSetup setup;
+    s32 i;
+    int flags;
+
+    if (NativeHarness_TakeCheats()) {
+        i = Encoded_ApplyEveryCheatCode(&flags);
+        NativeHarness_NoteCheats(i, flags);
+    }
+    if (!NativeHarness_TakeMatch(owner, &match)) {
+        return 0;
+    }
+    if (match.start == NATIVE_HARNESS_ATTRACT) {
+        Random_SetupHarnessTeams(&match, &seated);
+        NativeHarness_NoteMatch(&seated);
+        Stage_StartConfiguredMatch();
+        return 1;
+    }
+    seated = match;
+    for (i = 0; i < NATIVE_HARNESS_SEATS; i++) {
+        s32 tries, j, taken;
+        for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
+            /* Quickplay seats four different characters: draw again on one an earlier seat holds. */
+            seated.characters[i] = Random_ChooseRandomCharacter();
+            for (taken = 0, j = 0; j < i; j++) {
+                taken |= seated.characters[j] == seated.characters[i];
+            }
+            if (taken) {
+                seated.characters[i] = -1;
+            }
+        }
+        if (seated.characters[i] < 0) {
+            seated.characters[i] = Random_ChooseRandomCharacter();
+        }
+    }
+    for (i = 0; i < (s32)sizeof setup; i++) {
+        ((u8 *)&setup)[i] = 0;
+    }
+    setup.kind = seated.kind;
+    setup.arena = 1;
+    setup.minutes = seated.minutes;
+    setup.frag_limit = seated.frag_limit;
+    setup.tag_limit = seated.tag_limit;
+    setup.bots = NATIVE_HARNESS_SEATS - seated.humans;
+    setup.skill = seated.skill;
+    for (i = 0; i < NATIVE_HARNESS_SEATS; i++) {
+        setup.characters[i] = seated.characters[i];
+    }
+    for (i = 0; i < NATIVE_QUICK_WEAPON_BYTES; i++) {
+        setup.weapons[i] = 1;
+    }
+    for (i = 0; i < NATIVE_QUICK_RULE_CAPACITY - 1 && harnessRule[i]; i++) {
+        setup.rule[i] = harnessRule[i];
+    }
+    NativeHarness_NoteMatch(&seated);
+    Frontend_StartQuickplaySetup(seated.humans, &setup, seated.level);
+    return 1;
 }
 
 void Frontend_PrepareOnePlayerTrials(void) {

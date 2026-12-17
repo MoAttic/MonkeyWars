@@ -15,6 +15,10 @@ cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L unit --output-on-failure
 ```
 
+With your own cartridge copy configured as `-DRAGE_DECOMP_ROM=<rom>`, `ctest -L harness` also plays the attract
+demos, split screen matches and menu walks of the scenario harness and checks their frame rates
+([Harness.md](Harness.md)).
+
 ## Release (no tests)
 
 ```sh

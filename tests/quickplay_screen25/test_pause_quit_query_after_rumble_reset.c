@@ -152,6 +152,7 @@ void Node_EvictExpiredImages(void) {}
 void N64Eng_AdvanceFrameCounter(void) {}
 void Random_SetupRandomTeams(void) { fail("no match starts from the Quit Game confirmation"); }
 void Stage_StartConfiguredMatch(void) { fail("no match starts from the Quit Game confirmation"); }
+int Frontend_RunHarnessRequest(int owner) { (void)owner; return 0; }
 void Tsmos_SetIdleTimer(f32 value) { (void)value; }
 void Tsmos_ShutdownFrontend(void) {}
 

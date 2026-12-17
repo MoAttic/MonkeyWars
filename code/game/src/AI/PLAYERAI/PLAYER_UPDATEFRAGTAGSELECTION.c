@@ -3,6 +3,7 @@
 #if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 #endif
+#include "PORT/NATIVE_HARNESS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/EFFECTRENDER.H"
@@ -841,7 +842,7 @@ s32 Player_CheckScoreLimit(Round *round) {
     ) {
         return 0;
     }
-    if (gameStatus()->teams != 0) {
+    NATIVE_HARNESS_SCORE_WIN(gameStatus()->humanWon); if (gameStatus()->teams != 0) {
 #if defined(VERSION_US)
         if (gameStatus()->mode == 0) {
             return 0;
@@ -1092,7 +1093,7 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
     s32 special;
 
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
-        rules = g_gameSession.match.rules;
+        rules = g_gameSession.match.rules; NATIVE_HARNESS_ROUND_CLOCK(rules->timeLimit);
         if (rules->locked != 0 || g_gameSession.match.settings.allowed == 0) {
             return;
         }

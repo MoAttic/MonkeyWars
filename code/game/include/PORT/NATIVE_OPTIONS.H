@@ -121,6 +121,9 @@ int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int k
 void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup);
 /* Clears the active Quickplay intro overlay state when starting a non-Quickplay match. */
 void NativeQuickMatch_ClearIntroOverlay(void);
+/* Starts the Quickplay match of a setup for 1 to 4 humans (FRONTEND_INITPLAYMODEMENU.c). level is the level id to play, or
+ * -1 for the setup's arena entry of its type's list. */
+void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup, int level);
 /* Formats the three intro lines (mode name, short description, frag/tag/time limit) for the active Quickplay match.
  * Returns 1 when a Quickplay match is active and all three lines were written, 0 otherwise. */
 int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity);

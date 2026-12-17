@@ -1,0 +1,15 @@
+# The minimum FPS floor policy of the scenario harness (code/sys/n64/harness).
+# One line per gated scenario: <scenario> <min FPS> <p1 FPS>. A run whose measured minimum or 1 percent low FPS falls
+# under its floor fails. Floors only ever move up: a change that raises the measured minimum raises the floor with it,
+# so the next change has to keep that frame rate.
+# Measured uncapped (unlock on, cap max, vsync off) on the reference runner's offscreen software renderer, a shared
+# host whose load moves single frame times a lot. A minimum floor of 1 FPS fails any frame over one second, and each
+# 1 percent low floor sits near half the slowest of four loaded runs, so host jitter does not fail a run and a stall
+# or a real slowdown does.
+demo-4bot-hopeless 1 2
+split-1p-hopeless 1 1.5
+split-2p-hopeless 1 2
+split-3p-hopeless 1 2
+split-4p-hopeless 0.5 1
+split-4p-stronghold 1 1.5
+charselect-4p-sweep 2 2.5

@@ -189,6 +189,72 @@ static void native_scale_world_is_sealed_in_place(Recorder& inner)
     sync.EndWorld();
     for (const std::string& call : log) CHECK(call.rfind("seal", 0) != 0);
 }
+
+// Split screen views (2-view and 4-view) run back-to-back BeginWorld/EndWorld ranges on the same game surface with
+// redirect=false (keeping the dedicated world target for single view). Each view seals in place over its own scissor
+// clip only; ClearDepthRegion and intervening HUD/border draws never widen or cross-contaminate another view's clip.
+static void split_screen_views_seal_in_place_per_clip(Recorder& inner)
+{
+    struct ClipWorldRecorder final : N64c::F3dWorldPass {
+        std::vector<N64c::F3dWorldRect> seal_clips;
+        int world_begins = 0;
+        bool Begin(uint32_t, uint32_t, bool) override
+        {
+            ++world_begins;
+            return true;
+        }
+        void Bind() const override {}
+        void End(int, int, N64c::F3dWorldRect, bool) override {}
+        void SealInPlace(const N64c::F3dWorldSurface& surface, N64c::F3dWorldRect clip) override
+        {
+            CHECK(surface.width == 1280 && surface.height == 720);
+            CHECK(surface.color == 103 && surface.depth == 203);
+            seal_clips.push_back(clip);
+        }
+    };
+    std::vector<std::string> log;
+    inner.log = &log;
+    ClipWorldRecorder world;
+    float vertices[84] = {};
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 1280, 720);
+    sync.StartDrawToFramebuffer(3, 1);
+
+    const auto run_views = [&](const std::vector<N64c::F3dWorldRect>& clips, int scale) {
+        world.seal_clips.clear();
+        world.world_begins = 0;
+        sync.ConfigureWorldPass(&world, -1, scale, false);
+        for (const auto& c : clips) {
+            sync.BeginWorld();
+            sync.SetViewport(c.x, c.y, c.width, c.height);
+            sync.SetScissor(c.x, c.y, c.width, c.height);
+            sync.ClearDepthRegion(c.x, c.y, c.width, c.height);
+            sync.StartDrawToFramebuffer(3, 1);
+            CHECK(!sync.WorldBound());
+            sync.DrawTriangles(vertices, 84, 2);
+            const auto res = sync.EndWorld();
+            CHECK(res.id == -1);
+            // Overlay / border draw outside the world range must not affect any view's seal clip.
+            sync.SetScissor(0, 0, 1280, 720);
+            sync.DrawTriangles(vertices, 84, 2);
+        }
+        CHECK(world.world_begins == 0);
+        CHECK(world.seal_clips.size() == clips.size());
+        for (size_t i = 0; i < clips.size() && i < world.seal_clips.size(); ++i) {
+            CHECK(world.seal_clips[i].x == clips[i].x && world.seal_clips[i].y == clips[i].y &&
+                  world.seal_clips[i].width == clips[i].width && world.seal_clips[i].height == clips[i].height);
+        }
+    };
+
+    const std::vector<N64c::F3dWorldRect> two_views = {{0, 0, 640, 720}, {640, 0, 640, 720}};
+    const std::vector<N64c::F3dWorldRect> four_views = {
+        {0, 0, 640, 360}, {640, 0, 640, 360}, {0, 360, 640, 360}, {640, 360, 640, 360}};
+    run_views(two_views, 100);
+    run_views(two_views, 200);
+    run_views(four_views, 100);
+    run_views(four_views, 50);
+    inner.log = nullptr;
+}
 #endif
 
 #if RAGE_NATIVE_SETTINGS
@@ -505,6 +571,7 @@ int main()
     world_clip_is_the_union_of_the_draws(inner, world);
 #if RAGE_NATIVE_SETTINGS
     native_scale_world_is_sealed_in_place(inner);
+    split_screen_views_seal_in_place_per_clip(inner);
     new_images_start_cleared(inner);
     inner.log = &log;
     hud_rectangles_reach_the_vertex_buffer(inner);

@@ -12,6 +12,7 @@
 #if RAGE_NATIVE_SETTINGS
 #include "COMMON/PROBE.H"
 #include "gfx/n64c_lights.h"
+#include "renderer/r_interp.h"
 extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
 #endif
 #line 12
@@ -220,6 +221,10 @@ void GameObject_DrawBlobShadow(struct LevelActor *actor, CVector3 *offset, s32 r
         ScaleMatrixLocal(matrix, scale, 1.0f, scale);
         TranslateMatrix((s8 *) matrix, position.x, position.y, position.z);
         Graphu64_ConvertMatrixToFixed(matrix, (PackedMatrixWords *) packed);
+#if RAGE_NATIVE_SETTINGS
+        R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_SIMPLE, 1, (uint64_t)(uint32_t)raised,
+                             (uintptr_t)packed, matrix, R_INTERP_FLAG_NONE);
+#endif
         opacity = 200.0f - (height * 1.2207031f);
         targetAlpha = 0xFF;
         if (!(255.0f < opacity)) {

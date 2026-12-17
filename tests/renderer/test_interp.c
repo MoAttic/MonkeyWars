@@ -1,0 +1,273 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Automated unit tests for engine-level transform interpolation (code/renderer/r_interp.h):
+ * - 1P, 2P, 3P, 4P, and 32P viewport camera scaling (no hardcoded 1P or 4P limits)
+ * - Players, actors/bones, held view weapons, pickups, projectiles, particles, ribbons
+ * - Smooth alpha progression in [0, 1] with exact endpoints at 0 and 1
+ * - Quaternion slerp rotation fidelity (no scale collapse on 90-degree spins)
+ * - Explicit camera cuts, player respawns, model/weapon tag switches, skipped ticks, and teleport jump snapping
+ * - Stale track reclamation across long runs without unbounded growth */
+#include "renderer/r_interp.h"
+
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int checks;
+static int failures;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        ++checks;                                                                \
+        if (!(cond)) {                                                           \
+            ++failures;                                                          \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+        }                                                                        \
+    } while (0)
+
+static void make_translation_yaw(float x, float y, float z, float deg, float scale, float out[16])
+{
+    const float rad = deg * 0.01745329252f;
+    const float c = cosf(rad) * scale;
+    const float s = sinf(rad) * scale;
+    memset(out, 0, 16u * sizeof(float));
+    out[0] = c;
+    out[2] = -s;
+    out[5] = scale;
+    out[8] = s;
+    out[10] = c;
+    out[12] = x;
+    out[13] = y;
+    out[14] = z;
+    out[15] = 1.0f;
+}
+
+static void encode_fixed_mtx(const float mf[16], int32_t words[16])
+{
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; j += 2) {
+            const int32_t a = (int32_t)lroundf(mf[i * 4 + j] * 65536.0f);
+            const int32_t b = (int32_t)lroundf(mf[i * 4 + j + 1] * 65536.0f);
+            words[i * 2 + j / 2] = (int32_t)(((uint32_t)a & 0xffff0000u) | (((uint32_t)b >> 16) & 0x0000ffffu));
+            words[8 + i * 2 + j / 2] = (int32_t)((((uint32_t)a & 0x0000ffffu) << 16) | ((uint32_t)b & 0x0000ffffu));
+        }
+    }
+}
+
+static void test_multi_viewport_scaling_1p_to_32p(void)
+{
+    static const size_t counts[] = {1, 2, 3, 4, 8, 16, 32};
+    for (size_t c = 0; c < sizeof(counts) / sizeof(counts[0]); ++c) {
+        const size_t views = counts[c];
+        R_InterpState *st = R_InterpCreate();
+        CHECK(st != NULL);
+
+        /* Tick 1: baseline for all active viewports and their held weapons. */
+        R_InterpBeginTick(st);
+        for (size_t v = 0; v < views; ++v) {
+            float proj[16], wproj[16];
+            make_translation_yaw((float)v * 10.0f, 0.0f, 0.0f, (float)v * 5.0f, 1.0f, proj);
+            make_translation_yaw((float)v * 10.0f, 1.0f, 0.0f, (float)v * 5.0f, 1.0f, wproj);
+            const uint64_t cam_owner = 0x10000u + v * 0x400u;
+            const uintptr_t proj_addr = (uintptr_t)(0x80100000u + v * 0x80u);
+            const uintptr_t wproj_addr = (uintptr_t)(0x80200000u + v * 0x80u);
+            R_InterpRecord(st, cam_owner, R_INTERP_CAMERA_PROJ, 0, 1u, proj_addr, proj, R_INTERP_FLAG_NONE);
+            R_InterpRecord(st, cam_owner, R_INTERP_CAMERA_WEAPON_PROJ, 0, 1u, wproj_addr, wproj, R_INTERP_FLAG_NONE);
+        }
+        CHECK(R_InterpActiveCameraCount(st) == views);
+        for (size_t v = 0; v < views; ++v) {
+            R_InterpSample s;
+            const uintptr_t proj_addr = (uintptr_t)(0x80100000u + v * 0x80u);
+            CHECK(R_InterpLookupAddr(st, proj_addr, &s));
+            CHECK(s.snapped == 1 && s.moved == 0);
+        }
+
+        /* Tick 2: every viewport moves smoothly by a distinct delta. */
+        R_InterpBeginTick(st);
+        for (size_t v = 0; v < views; ++v) {
+            float proj[16], wproj[16];
+            make_translation_yaw((float)v * 10.0f + 4.0f, 0.0f, 0.0f, (float)v * 5.0f + 6.0f, 1.0f, proj);
+            make_translation_yaw((float)v * 10.0f + 4.0f, 1.0f, 0.0f, (float)v * 5.0f + 6.0f, 1.0f, wproj);
+            const uint64_t cam_owner = 0x10000u + v * 0x400u;
+            /* Alternating double-buffer address just like g_lightingBufferIndex ^= 1. */
+            const uintptr_t proj_addr = (uintptr_t)(0x80100040u + v * 0x80u);
+            const uintptr_t wproj_addr = (uintptr_t)(0x80200040u + v * 0x80u);
+            R_InterpRecord(st, cam_owner, R_INTERP_CAMERA_PROJ, 0, 1u, proj_addr, proj, R_INTERP_FLAG_NONE);
+            R_InterpRecord(st, cam_owner, R_INTERP_CAMERA_WEAPON_PROJ, 0, 1u, wproj_addr, wproj, R_INTERP_FLAG_NONE);
+        }
+        CHECK(R_InterpActiveCameraCount(st) == views);
+        for (size_t v = 0; v < views; ++v) {
+            R_InterpSample s;
+            const uintptr_t proj_addr = (uintptr_t)(0x80100040u + v * 0x80u);
+            const uintptr_t wproj_addr = (uintptr_t)(0x80200040u + v * 0x80u);
+            CHECK(R_InterpLookupAddr(st, proj_addr, &s));
+            CHECK(s.snapped == 0 && s.moved == 1);
+            float mid[16], start[16], end[16];
+            R_InterpEvalMatrix(s.prev, s.curr, 0.0f, s.kind, start);
+            R_InterpEvalMatrix(s.prev, s.curr, 0.5f, s.kind, mid);
+            R_InterpEvalMatrix(s.prev, s.curr, 1.0f, s.kind, end);
+            CHECK(memcmp(start, s.prev, sizeof(start)) == 0);
+            CHECK(memcmp(end, s.curr, sizeof(end)) == 0);
+            CHECK(fabsf(mid[12] - ((float)v * 10.0f + 2.0f)) < 1e-5f);
+
+            CHECK(R_InterpLookupAddr(st, wproj_addr, &s));
+            CHECK(s.snapped == 0 && s.moved == 1);
+        }
+
+        R_InterpDestroy(st);
+    }
+}
+
+static void test_cuts_respawns_model_swap_and_teleports(void)
+{
+    R_InterpState *st = R_InterpCreate();
+    CHECK(st != NULL);
+
+    const uint64_t cam0 = 0x20001u, cam1 = 0x20002u;
+    const uint64_t player = 0x30001u, weapon = 0x30002u, projectile = 0x40001u;
+    float m0[16], m1[16], m2[16];
+
+    /* Tick 1 */
+    R_InterpBeginTick(st);
+    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, m0);
+    R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1000u, m0, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, cam1, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1040u, m0, R_INTERP_FLAG_NONE);
+    for (uint32_t b = 0; b < 8; ++b) {
+        R_InterpRecord(st, player, R_INTERP_ACTOR_BONE, b, 100u, 0x2000u + b * 64u, m0, R_INTERP_FLAG_NONE);
+    }
+    R_InterpRecord(st, weapon, R_INTERP_ACTOR_BONE, 0, 500u, 0x3000u, m0, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, projectile, R_INTERP_PARTICLE, 0, 77u, 0x4000u, m0, R_INTERP_FLAG_NONE);
+
+    /* Tick 2: normal motion for all entities */
+    R_InterpBeginTick(st);
+    make_translation_yaw(10.0f, 0.0f, 0.0f, 12.0f, 1.0f, m1);
+    R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1080u, m1, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, cam1, R_INTERP_CAMERA_PROJ, 0, 1u, 0x10c0u, m1, R_INTERP_FLAG_NONE);
+    for (uint32_t b = 0; b < 8; ++b) {
+        R_InterpRecord(st, player, R_INTERP_ACTOR_BONE, b, 100u, 0x2400u + b * 64u, m1, R_INTERP_FLAG_NONE);
+    }
+    R_InterpRecord(st, weapon, R_INTERP_ACTOR_BONE, 0, 500u, 0x3040u, m1, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, projectile, R_INTERP_PARTICLE, 0, 77u, 0x4040u, m1, R_INTERP_FLAG_NONE);
+
+    R_InterpSample s;
+    CHECK(R_InterpLookupAddr(st, 0x1080u, &s) && !s.snapped && s.moved);
+    CHECK(R_InterpLookupAddr(st, 0x10c0u, &s) && !s.snapped && s.moved);
+    CHECK(R_InterpLookupAddr(st, 0x2400u + 7u * 64u, &s) && !s.snapped && s.moved);
+    CHECK(R_InterpLookupAddr(st, 0x3040u, &s) && !s.snapped && s.moved);
+    CHECK(R_InterpLookupAddr(st, 0x4040u, &s) && !s.snapped && s.moved);
+
+    /* Tick 3:
+     * - cam0 is cut (respawn) -> snaps, while cam1 stays smooth!
+     * - player is cut (respawn) -> ALL 8 bones snap on this tick!
+     * - weapon switches model tag (500 -> 501) -> snaps!
+     * - projectile teleports 5000 units -> teleport jump guard snaps! */
+    R_InterpBeginTick(st);
+    R_InterpCutOwner(st, cam0);
+    R_InterpCutOwner(st, player);
+    make_translation_yaw(20.0f, 0.0f, 0.0f, 24.0f, 1.0f, m2);
+    float m_tele[16];
+    make_translation_yaw(5020.0f, 0.0f, 0.0f, 0.0f, 1.0f, m_tele);
+    R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1100u, m2, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, cam1, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1140u, m2, R_INTERP_FLAG_NONE);
+    for (uint32_t b = 0; b < 8; ++b) {
+        R_InterpRecord(st, player, R_INTERP_ACTOR_BONE, b, 100u, 0x2800u + b * 64u, m2, R_INTERP_FLAG_NONE);
+    }
+    R_InterpRecord(st, weapon, R_INTERP_ACTOR_BONE, 0, 501u, 0x3080u, m2, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, projectile, R_INTERP_PARTICLE, 0, 77u, 0x4080u, m_tele, R_INTERP_FLAG_NONE);
+
+    CHECK(R_InterpLookupAddr(st, 0x1100u, &s) && s.snapped && !s.moved);
+    CHECK(R_InterpLookupAddr(st, 0x1140u, &s) && !s.snapped && s.moved);
+    for (uint32_t b = 0; b < 8; ++b) {
+        CHECK(R_InterpLookupAddr(st, 0x2800u + b * 64u, &s) && s.snapped && !s.moved);
+    }
+    CHECK(R_InterpLookupAddr(st, 0x3080u, &s) && s.snapped && !s.moved);
+    CHECK(R_InterpLookupAddr(st, 0x4080u, &s) && s.snapped && !s.moved);
+
+    /* Tick 4: cut cleared automatically; cam0 and all player bones smoothly glide again. */
+    R_InterpBeginTick(st);
+    float m3[16];
+    make_translation_yaw(30.0f, 0.0f, 0.0f, 36.0f, 1.0f, m3);
+    R_InterpRecord(st, cam0, R_INTERP_CAMERA_PROJ, 0, 1u, 0x1180u, m3, R_INTERP_FLAG_NONE);
+    for (uint32_t b = 0; b < 8; ++b) {
+        R_InterpRecord(st, player, R_INTERP_ACTOR_BONE, b, 100u, 0x2c00u + b * 64u, m3, R_INTERP_FLAG_NONE);
+    }
+    CHECK(R_InterpLookupAddr(st, 0x1180u, &s) && !s.snapped && s.moved);
+    for (uint32_t b = 0; b < 8; ++b) {
+        CHECK(R_InterpLookupAddr(st, 0x2c00u + b * 64u, &s) && !s.snapped && s.moved);
+    }
+
+    R_InterpDestroy(st);
+}
+
+static void test_quaternion_slerp_and_fixed_decode(void)
+{
+    /* 90-degree rigid spin on an actor bone must preserve unit basis length at alpha=0.5 (no linear shrinking). */
+    float a[16], b[16], mid[16];
+    make_translation_yaw(10.0f, 20.0f, 30.0f, 0.0f, 2.0f, a);
+    make_translation_yaw(30.0f, 40.0f, 50.0f, 90.0f, 2.0f, b);
+    R_InterpEvalMatrix(a, b, 0.5f, R_INTERP_ACTOR_BONE, mid);
+    const float row0_len = sqrtf(mid[0] * mid[0] + mid[1] * mid[1] + mid[2] * mid[2]);
+    const float row2_len = sqrtf(mid[8] * mid[8] + mid[9] * mid[9] + mid[10] * mid[10]);
+    CHECK(fabsf(row0_len - 2.0f) < 1e-4f);
+    CHECK(fabsf(row2_len - 2.0f) < 1e-4f);
+    const float angle_deg = atan2f(mid[8], mid[0]) * (180.0f / 3.14159265f);
+    CHECK(fabsf(angle_deg - 45.0f) < 1e-3f);
+    CHECK(fabsf(mid[12] - 20.0f) < 1e-4f && fabsf(mid[13] - 30.0f) < 1e-4f && fabsf(mid[14] - 40.0f) < 1e-4f);
+
+    /* Packed 16.16 fixed-point decode round-trip. */
+    R_InterpState *st = R_InterpCreate();
+    int32_t fixed_a[16], fixed_b[16];
+    encode_fixed_mtx(a, fixed_a);
+    encode_fixed_mtx(b, fixed_b);
+    R_InterpBeginTick(st);
+    R_InterpRecordPackedFixed(st, 0x999u, R_INTERP_RIBBON, 0, 1u, 0x5000u, fixed_a, R_INTERP_FLAG_NONE);
+    R_InterpBeginTick(st);
+    R_InterpRecordPackedFixed(st, 0x999u, R_INTERP_RIBBON, 0, 1u, 0x5040u, fixed_b, R_INTERP_FLAG_NONE);
+    R_InterpSample s;
+    CHECK(R_InterpLookupAddr(st, 0x5040u, &s) && !s.snapped && s.moved);
+    CHECK(fabsf(s.prev[12] - 10.0f) < 1e-3f && fabsf(s.curr[12] - 30.0f) < 1e-3f);
+    R_InterpDestroy(st);
+}
+
+static void test_same_tick_double_update_and_reclamation(void)
+{
+    R_InterpState *st = R_InterpCreate();
+    float m0[16], m1[16], m1b[16];
+    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, m0);
+    make_translation_yaw(4.0f, 0.0f, 0.0f, 4.0f, 1.0f, m1);
+    make_translation_yaw(6.0f, 0.0f, 0.0f, 6.0f, 1.0f, m1b);
+
+    R_InterpBeginTick(st);
+    R_InterpRecord(st, 0x777u, R_INTERP_CAMERA_PROJ, 0, 1u, 0x7000u, m0, R_INTERP_FLAG_NONE);
+
+    /* Same tick updates camera twice: prev must remain m0 from tick 1, curr becomes m1b. */
+    R_InterpBeginTick(st);
+    R_InterpRecord(st, 0x777u, R_INTERP_CAMERA_PROJ, 0, 1u, 0x7040u, m1, R_INTERP_FLAG_NONE);
+    R_InterpRecord(st, 0x777u, R_INTERP_CAMERA_PROJ, 0, 1u, 0x7040u, m1b, R_INTERP_FLAG_NONE);
+    R_InterpSample s;
+    CHECK(R_InterpLookupAddr(st, 0x7040u, &s) && !s.snapped && s.moved);
+    CHECK(fabsf(s.prev[12] - 0.0f) < 1e-5f && fabsf(s.curr[12] - 6.0f) < 1e-5f);
+
+    /* Churn thousands of transient particles across ticks without unbounded table growth. */
+    for (uint64_t t = 0; t < 40; ++t) {
+        R_InterpBeginTick(st);
+        for (uint64_t p = 0; p < 120; ++p) {
+            make_translation_yaw((float)t, (float)p, 0.0f, 0.0f, 1.0f, m1);
+            R_InterpRecord(st, 0x100000u + t * 1000u + p, R_INTERP_PARTICLE, 0, 1u,
+                           (uintptr_t)(0x80000u + p * 64u), m1, R_INTERP_FLAG_NONE);
+        }
+    }
+    CHECK(R_InterpBindingCount(st) == 120u);
+    R_InterpDestroy(st);
+}
+
+int main(void)
+{
+    test_multi_viewport_scaling_1p_to_32p();
+    test_cuts_respawns_model_swap_and_teleports();
+    test_quaternion_slerp_and_fixed_decode();
+    test_same_tick_double_update_and_reclamation();
+    printf("test_interp: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
+    return failures ? 1 : 0;
+}

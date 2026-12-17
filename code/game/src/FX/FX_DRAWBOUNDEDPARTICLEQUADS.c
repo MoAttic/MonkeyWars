@@ -19,6 +19,9 @@
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -219,6 +222,10 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
                 List_RemoveIntrusive(list, particle);
                 List_AppendIntrusive(&scene->free, particle);
             } else {
+#if RAGE_NATIVE_SETTINGS
+                R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)particle, R_INTERP_FX_QUAD, (uint32_t)i, 0,
+                                                (uintptr_t)transform, transform, R_INTERP_FLAG_NONE);
+#endif
 #if __SIZEOF_POINTER__ > 4
                 gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, transform), G_MTX_LOAD);
                 gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &g_particleQuadVertices), 4, 0);

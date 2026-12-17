@@ -17,6 +17,9 @@
 #include "WEAPONS/WEAPONAI_DRAWREDMARKERQUAD.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType);
 
@@ -39,6 +42,11 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
 #endif
 #line 33
     if(node->active) {
+#if RAGE_NATIVE_SETTINGS
+        R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 2, 0,
+                                        (uintptr_t)&node->matrices[g_lightingBufferIndex],
+                                        &node->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+#endif
 #if __SIZEOF_POINTER__ > 4
         gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &node->matrices[g_lightingBufferIndex]), G_MTX_LOAD);
 #else
@@ -112,13 +120,27 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, g_weaponRedMarkerVertices), 4, 0);
         gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0);
         gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 2, 3, 0);
-        if(node->extra) Fx_DrawRedParticleQuad(GUEST_WORD(u32, &node->extraMatrices[g_lightingBufferIndex]));
+        if(node->extra) {
+#if RAGE_NATIVE_SETTINGS
+            R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
+                                            (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],
+                                            &node->extraMatrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+#endif
+            Fx_DrawRedParticleQuad(GUEST_WORD(u32, &node->extraMatrices[g_lightingBufferIndex]));
+        }
 #else
 #line 82
         gSPVertex(g_displayListCursor++, (u32)g_weaponRedMarkerVertices, 4, 0);
         gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
         gSP1Triangle(g_displayListCursor++, 1, 2, 3, 0);
-        if(node->extra) Fx_DrawRedParticleQuad((u32)&node->extraMatrices[g_lightingBufferIndex]);
+        if(node->extra) {
+#if RAGE_NATIVE_SETTINGS
+            R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
+                                            (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],
+                                            &node->extraMatrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+#endif
+            Fx_DrawRedParticleQuad((u32)&node->extraMatrices[g_lightingBufferIndex]);
+        }
 #endif
 #line 86
     }

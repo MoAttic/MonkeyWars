@@ -68,25 +68,25 @@ int n64c_f3d_present(N64cF3d *f3d, uint32_t phys);
 /* n64c_f3d_present with the port's own status text (ASCII, lines split by newlines) drawn over the image on
  * a dark panel at the top left: what the port shows when the original run cannot draw (a boot stop). */
 int n64c_f3d_present_text(N64cF3d *f3d, uint32_t phys, const char *text);
-/* Frame-rate unlock. The game draws a picture every game frame (a retrace, or every second one); with unlock on the
- * renderer also keeps what the frame's graphics tasks asked for and can draw that scene again at a moment between
- * two game frames, with each matrix moved part of the way from where it was in the frame before to where this frame
- * puts it (Fast3D's matrix replacement). The draws go to their own framebuffers, never to the game's colour images, and
- * read game memory only: nothing the game or the TAS recorder can see changes.
- *   group_begin before the retrace's tasks run; group_end after: returns 0 when no task ran, else 1, plus 2 when the
- *   frame draws the same scene as the one before (so interp_draw works). interp_draw(alpha 0..1) draws the current
- *   frame at alpha of the way from the previous one; 0 when it cannot (the caller shows the VI's picture instead).
- *   interp_present shows that picture and flips; interp_read reads it like n64c_f3d_read; events polls the window. */
+/* Frame-rate unlock: engine-level transform interpolation decoupled from fixed-rate simulation.
+ * Fixed simulation ticks publish previous/current 4x4 transforms for cameras, actors, held weapons,
+ * projectiles, pickups, particles, ribbons and markers via r_interp. With unlock on, the renderer
+ * retains the translated command stream once per tick (no RDRAM snapshot, no display-list matrix
+ * guessing) and evaluates interpolated transforms at any alpha in [0, 1] across 1P to 32P+ viewports.
+ * Sub-frame draws render into dedicated framebuffers, leaving game surfaces and simulation untouched.
+ *   group_begin before the tick's tasks run; group_end after: returns 0 when no task ran, else 1, plus 2
+ *   when the retained frame has continuous engine transforms ready for interp_draw. interp_draw(alpha)
+ *   renders at alpha in [0, 1]; interp_present shows it and flips; interp_read reads it back. */
 void n64c_f3d_unlock(N64cF3d *f3d, int on);
 void n64c_f3d_group_begin(N64cF3d *f3d);
 int n64c_f3d_group_end(N64cF3d *f3d);
-/* Select the picture to draw again for the latched color image. Return its submission serial or zero. While a title
- * prompt or a cartridge sequence is up (sequence non-zero) only a replay that blends a 3D camera is selected (the
- * Enhanced edition; the 1:1 edition has the latest group only). */
+/* Select the retained render frame for the latched color image. Return its submission serial or zero.
+ * While a title prompt or cartridge sequence is up (sequence non-zero), only a frame with an active
+ * interpolated 3D camera is selected. */
 uint64_t n64c_f3d_interp_select(N64cF3d *f3d, uint32_t physical, int sequence);
 #if RAGE_NATIVE_SETTINGS
-/* How many matrices of the held weapon the last interpolated draw blended with the projection. */
-unsigned n64c_f3d_interp_weapon_blended(const N64cF3d *f3d);
+/* Count of moving engine-published transforms interpolated in the last sub-frame draw. */
+unsigned n64c_f3d_interp_active_transforms(const N64cF3d *f3d);
 #endif
 int n64c_f3d_interp_draw(N64cF3d *f3d, float alpha);
 int n64c_f3d_interp_present(N64cF3d *f3d);

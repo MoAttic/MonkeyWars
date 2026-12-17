@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(module renderer ui_draw)
+foreach(module renderer ui_draw interp)
     add_executable(test_${module} test_${module}.c)
     target_link_libraries(test_${module} PRIVATE rw_common rw_renderer rw_sound rw_input)
     rw_warnings(test_${module})

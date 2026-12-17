@@ -10,6 +10,7 @@ extern int Geometry_SetModePreset(int);
 #include "TYPES.H"
 #if RAGE_NATIVE_SETTINGS
 #include "PORT/SPLIT_TEXT_SCALE.H"
+#include "renderer/r_interp.h"
 #endif
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
@@ -885,16 +886,16 @@ typedef struct CameraWeaponProjection {
 
 extern long long n64c_boot_missing(const char *symbol);
 
-/* A gameplay camera's index names its split screen view, one per player of a four player match (the lens flare's view
- * mask is 8 << index). Keep the matrices alive for the same two display list buffers as the world projection. */
-#define CAMERA_SPLIT_VIEWS 4
-static CameraWeaponProjection weaponProjections[2][CAMERA_SPLIT_VIEWS];
+/* Keep the weapon projections alive for the same two display list buffers as the world projection, scaling cleanly
+ * across up to 32 simultaneous viewport cameras without hardcoded 1P or 4P limits. */
+#define CAMERA_MAX_VIEWS 32
+static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
 
-/* The weapon projection of the camera's view. An index outside the split views is a fault in the camera pool: the run
- * stops with its name (NULL only from a run-on diagnostic boot, which records the stop and goes on). */
+/* The weapon projection of the camera's view. An index outside the viewport pool is a fault in the camera pool: the
+ * run stops with its name (NULL only from a run-on diagnostic boot, which records the stop and goes on). */
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
-    if ((u32)camera->index >= CAMERA_SPLIT_VIEWS) {
-        n64c_boot_missing("camera index outside the four split screen views");
+    if ((u32)camera->index >= CAMERA_MAX_VIEWS) {
+        n64c_boot_missing("camera index outside the viewport pool");
         return 0;
     }
     return &weaponProjections[g_lightingBufferIndex][camera->index];
@@ -1191,6 +1192,11 @@ actor_found:
     Graphu64_MultiplyMatrices((f32 *) viewProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
     Graphu64_ClampMatrixToFixedRange((f32 *) viewProjectionMatrix);
     GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
+#if RAGE_NATIVE_SETTINGS
+    R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0, (uint64_t)(uint32_t)camera->mode,
+                         (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
+                         R_INTERP_FLAG_NONE);
+#endif
     CopyMatrix(matrix, worldToViewMatrix);
     state = &g_playerWeaponClassMode.state;
     if (state->mode == 4) {
@@ -1265,6 +1271,11 @@ actor_found:
         Graphu64_MultiplyMatrices(hudProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
         Graphu64_ClampMatrixToFixedRange(hudProjectionMatrix);
         GraphU64_PackFixedMatrix(hudProjectionMatrix, camera->hudProjection[g_lightingBufferIndex]);
+#if RAGE_NATIVE_SETTINGS
+        R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_HUD_PROJ, 0, 0,
+                             (uintptr_t)camera->hudProjection[g_lightingBufferIndex], hudProjectionMatrix,
+                             R_INTERP_FLAG_NONE);
+#endif
     }
     Sky_UpdateSceneEffects(&camera->sceneEffects, camera);
     Menu_UpdateDialogList(&camera->messageList);
@@ -1649,6 +1660,10 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
             weaponMatrix = Map_ReserveEntries(&g_actorMatrixPool, 1);
             if (weaponMatrix != 0) {
                 GraphU64_PackFixedMatrix(weaponProjection->matrix, GUEST_PTR(weaponMatrix, void *));
+                R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_WEAPON_PROJ, 0,
+                                     (uint64_t)(uint32_t)camera->mode,
+                                     (uintptr_t)GUEST_PTR(weaponMatrix, void *), weaponProjection->matrix,
+                                     R_INTERP_FLAG_NONE);
 #if __SIZEOF_POINTER__ > 4
                 gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), weaponMatrix, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
 #else

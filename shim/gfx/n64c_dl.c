@@ -96,6 +96,15 @@ typedef struct {
     uint32_t draw_tile, enabled;
 } TextureState;
 
+#if RAGE_NATIVE_SETTINGS
+enum { COPY_CACHE_SLOTS = 512 };
+typedef struct {
+    uint32_t phys;
+    uint32_t bytes;
+    uintptr_t dst;
+} CopyCacheEntry;
+#endif
+
 typedef struct {
     const N64cGfxMem *mem;
     unsigned char *rsp_ram;
@@ -115,6 +124,9 @@ typedef struct {
     Geo geo;
     TextureState textures;
     int grading, cimg_siz, cimg_depth; /* Enhanced Menus: inside a menu section; size of the colour image; it is the depth image */
+#if RAGE_NATIVE_SETTINGS
+    CopyCacheEntry copy_cache[COPY_CACHE_SLOTS];
+#endif
 } Ctx;
 
 static void *arena_alloc(N64cDlArena *a, size_t bytes)
@@ -133,7 +145,7 @@ static void *arena_alloc(N64cDlArena *a, size_t bytes)
             a->cur->used = 0;
             continue;
         }
-        size_t size = bytes > (1u << 20) ? bytes : (1u << 20);
+        size_t size = bytes > (1u << 18) ? bytes : (1u << 18);
         N64cDlBlock *n = malloc(sizeof *n + size);
         if (!n)
             return NULL;
@@ -192,22 +204,6 @@ static int in_memory(const Ctx *c, uint32_t phys, uint32_t bytes)
     return phys <= c->mem->mask && bytes <= c->mem->mask + 1 - phys;
 }
 
-#if RAGE_NATIVE_SETTINGS
-static void mark_touched(const Ctx *c, uint32_t phys, uint32_t bytes)
-{
-    if (!c->hooks || !c->hooks->touched_pages || !bytes || !c->hooks->touched_page_count)
-        return;
-    const uint32_t first = phys >> 12;
-    if (first >= c->hooks->touched_page_count)
-        return;
-    uint32_t last = (phys + bytes - 1u) >> 12;
-    if (last >= c->hooks->touched_page_count)
-        last = (uint32_t)c->hooks->touched_page_count - 1u;
-    for (uint32_t p = first; p <= last; ++p)
-        c->hooks->touched_pages[p >> 6] |= UINT64_C(1) << (p & 63);
-}
-#endif
-
 /* Where the record at phys can be read in host layout without conversion. */
 static const unsigned char *host(const Ctx *c, uint32_t phys)
 {
@@ -215,6 +211,26 @@ static const unsigned char *host(const Ctx *c, uint32_t phys)
         return c->mem->base + phys;
     return (const unsigned char *)(uintptr_t)(0x80000000u + phys);
 }
+
+#if RAGE_NATIVE_SETTINGS
+static uintptr_t copy_operand_cached(Ctx *c, uint32_t phys, uint32_t bytes)
+{
+    const uint32_t slot = ((phys >> 4) ^ (bytes * 31u)) & (COPY_CACHE_SLOTS - 1u);
+    CopyCacheEntry *e = &c->copy_cache[slot];
+    if (e->dst && e->phys == phys && e->bytes == bytes)
+        return e->dst;
+    unsigned char *dst = arena_alloc(c->arena, bytes);
+    if (!dst) {
+        c->failed = 1;
+        return 0;
+    }
+    memcpy(dst, host(c, phys), bytes);
+    e->phys = phys;
+    e->bytes = bytes;
+    e->dst = (uintptr_t)dst;
+    return e->dst;
+}
+#endif
 
 static uint32_t word_at(const Ctx *c, uint32_t phys)
 {
@@ -276,34 +292,20 @@ static uintptr_t operand(Ctx *c, uint32_t a, uint32_t bytes, uint32_t (*const *c
         c->stats->bad++;
         return 0;
     }
-#if RAGE_NATIVE_SETTINGS
-    if (bytes)
-        mark_touched(c, phys, bytes);
-#endif
     if (convert && convert != plain_words) {
         if (c->mem->replay) return (uintptr_t)convert_copy(c, phys, bytes, convert, period);
         if (c->rsp_ram && bytes) copy_to_rsp(c, phys, bytes, convert, period);
     }
+#if RAGE_NATIVE_SETTINGS
+    if (!c->mem->replay && !c->rsp_ram && bytes && c->hooks && c->hooks->copy_operands)
+        return copy_operand_cached(c, phys, bytes);
+#endif
     return (uintptr_t)host(c, phys);
 }
 
 /* Replay texture images: make the copy of the latest G_SETTIMG reach texel end (exclusive). */
 static void texture_reach(Ctx *c, uint32_t texels, uint32_t siz)
 {
-#if RAGE_NATIVE_SETTINGS
-    if (c->hooks && c->hooks->touched_pages && c->timg_cmd) {
-        const uint32_t row_bytes = siz == 0 ? (c->timg_width + 1u) / 2u : c->timg_width << (siz - 1u);
-        uint32_t reach_bytes = siz == 0 ? (texels + 1u) / 2u : texels << (siz - 1u);
-        if (reach_bytes <= UINT32_MAX - row_bytes)
-            reach_bytes += row_bytes;
-        if (c->mem->base && c->timg_phys <= c->mem->mask) {
-            const uint32_t avail = c->mem->mask - c->timg_phys + 1u;
-            if (reach_bytes > avail)
-                reach_bytes = avail;
-            mark_touched(c, c->timg_phys, reach_bytes);
-        }
-    }
-#endif
     if ((!c->mem->replay && !c->rsp_ram) || !c->timg_cmd)
         return;
     uint32_t bytes = siz == 0 ? (texels + 1) / 2 : texels << (siz - 1);
@@ -345,9 +347,6 @@ static void texture_load(Ctx *c, uint32_t w0, uint32_t w1)
         c->stats->bad++;
         return;
     }
-#if RAGE_NATIVE_SETTINGS
-    mark_touched(c, c->timg_phys, bytes);
-#endif
     *block = (TextureBlock){(uint32_t)c->timg_cmd[0], {w0, w1},
                            {descriptor[0], descriptor[1]}, c->timg_phys, bytes};
 }
@@ -496,9 +495,6 @@ static void grade_palette(Ctx *c, uint32_t w1)
     if (c->mem->replay || !c->timg_cmd || !c->timg_cmd[1] || c->timg_siz != 2 || (c->other_mode_h >> 14 & 3) == 3 ||
         bytes > PALETTE_BYTES || !in_memory(c, c->timg_phys, bytes))
         return;
-#if RAGE_NATIVE_SETTINGS
-    mark_touched(c, c->timg_phys, bytes);
-#endif
     const uint8_t *source = host(c, c->timg_phys);
     N64cDlPalette *spare = NULL, *found = NULL;
     uint32_t count = 0;
@@ -866,8 +862,9 @@ static const uintptr_t *color_image_list(Ctx *c, const uintptr_t *cmd, uint32_t 
 {
     uintptr_t extra[2] = {0, 0};
     const uint32_t rows = (c->scissor_lry + 3) / 4, height = rows + (rows & 1);
+    const uint32_t width = ((uint32_t)cmd[0] & 0xFFF) + 1;
     if (!c->hooks || !c->hooks->color_image || (c->zimg_known && phys == c->zimg_phys) ||
-        !c->hooks->color_image(c->hooks->user, phys, ((uint32_t)cmd[0] & 0xFFF) + 1, height, extra))
+        !c->hooks->color_image(c->hooks->user, phys, width, height, extra))
         return NULL;
     uintptr_t *out = arena_alloc(c->arena, 3 * 2 * sizeof *out);
     if (!out) {
@@ -880,6 +877,10 @@ static const uintptr_t *color_image_list(Ctx *c, const uintptr_t *cmd, uint32_t 
     out[3] = extra[1];
     out[4] = (uintptr_t)OP_ENDDL << 24;
     out[5] = 0;
+#if RAGE_NATIVE_SETTINGS
+    if (c->hooks->color_image_slot)
+        c->hooks->color_image_slot(c->hooks->user, &out[3], phys, width, height);
+#endif
     c->color_image_seen = 1;
     return out;
 }
@@ -979,9 +980,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
     }
     int ends;
     uint32_t n = list_length(c, phys, &ends);
-#if RAGE_NATIVE_SETTINGS
-    mark_touched(c, phys, (n + (ends ? 1u : 0u)) * 8u);
-#endif
     size_t slots = (size_t)n + 1;
 #if RAGE_NATIVE_SETTINGS
     const N64cDlMarker *markers = NULL;
@@ -1018,9 +1016,6 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 c->grading = m1 == N64C_DL_MENU_BEGIN && c->hooks->grade != NULL;
                 m0 = (uintptr_t)OP_NOOP << 24;
                 m1 = 0;
-            } else if (m0 == N64C_DL_MARKER && (m1 == N64C_DL_WEAPON_BEGIN || m1 == N64C_DL_WEAPON_END) &&
-                       c->hooks->weapon_pass) {
-                *c->hooks->weapon_pass = m1 == N64C_DL_WEAPON_BEGIN;
             }
             *cmd++ = m0;
             *cmd++ = m1;
@@ -1047,23 +1042,29 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             cmd[1] = operand(c, w1, (w0 >> 12 & 0xFF) * 16, vertex_words, 4);
             geo_vertices(&c->geo, w0, (const unsigned char *)cmd[1]);
             break;
-        case OP_MTX:
+        case OP_MTX: {
+            const uint32_t mtx_phys = physical(c, w1);
+            const uintptr_t guest_addr = in_memory(c, mtx_phys, 64) ? (uintptr_t)host(c, mtx_phys) : 0;
             cmd[1] = operand(c, w1, 64, plain_words, 1);
             if (cmd[1]) {
                 geo_matrix(&c->geo, cmd);
                 if (c->hooks && c->hooks->matrix)
                     c->hooks->matrix(c->hooks->user, cmd);
+#if RAGE_NATIVE_SETTINGS
+                if (c->hooks && c->hooks->matrix_bound)
+                    c->hooks->matrix_bound(c->hooks->user, cmd, guest_addr);
+#else
+                (void)guest_addr;
+#endif
             }
             break;
+        }
 #if RAGE_NATIVE_SETTINGS
         case OP_NOOP:
-            /* The game marks the held weapon's commands in its own list. The renderer gets the same marker the
-             * address list inserts, and the matrix hook reads the pass from the walk. */
+            /* The game marks the held weapon's commands in its own list for viewmodel dynamic lighting. */
             if (w1 == N64C_DL_TAG_WEAPON_BEGIN || w1 == N64C_DL_TAG_WEAPON_END) {
                 cmd[0] = N64C_DL_MARKER;
                 cmd[1] = w1 == N64C_DL_TAG_WEAPON_BEGIN ? N64C_DL_WEAPON_BEGIN : N64C_DL_WEAPON_END;
-                if (c->hooks && c->hooks->weapon_pass)
-                    *c->hooks->weapon_pass = w1 == N64C_DL_TAG_WEAPON_BEGIN;
             }
             break;
 #endif
@@ -1287,8 +1288,6 @@ static const uintptr_t *translate_root(const N64cGfxMem *mem, uint32_t dl, N64cD
     c->geo.mv_size = 1; /* the renderer resets its stack to one entry per frame */
 #if RAGE_NATIVE_SETTINGS
     c->grading = hooks && hooks->grade && hooks->grade_all;
-    if (hooks && hooks->weapon_pass)
-        *hooks->weapon_pass = 0;
 #endif
     const uintptr_t *root = translate(c, dl, 0);
     const int failed = c->failed;

@@ -1,0 +1,99 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef R_INTERP_H
+#define R_INTERP_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Engine-level transform interpolation registry decoupled from fixed-rate simulation.
+ * Fixed simulation ticks publish previous/current 4x4 transforms keyed by stable engine identity
+ * (viewport camera, actor bone, held view weapon, pickup, projectile, particle, ribbon, marker),
+ * together with the memory slot bound by the tick's draw pass. Render passes evaluate interpolated
+ * matrices at any alpha in [0, 1] across arbitrary viewport counts (1P to 32P and beyond) without
+ * display-list guessing or guest memory snapshots. */
+
+typedef enum {
+    R_INTERP_CAMERA_PROJ = 0,
+    R_INTERP_CAMERA_WEAPON_PROJ = 1,
+    R_INTERP_CAMERA_HUD_PROJ = 2,
+    R_INTERP_ACTOR_BONE = 3,
+    R_INTERP_ATTACHED = 4,
+    R_INTERP_SIMPLE = 5,
+    R_INTERP_PARTICLE = 6,
+    R_INTERP_FX_QUAD = 7,
+    R_INTERP_RIBBON = 8,
+    R_INTERP_MARKER = 9,
+    R_INTERP_KIND_COUNT = 10
+} R_InterpKind;
+
+enum {
+    R_INTERP_FLAG_NONE = 0u,
+    R_INTERP_FLAG_SNAP = 1u << 0
+};
+
+typedef struct R_InterpState R_InterpState;
+
+typedef struct R_InterpSample {
+    float prev[16];
+    float curr[16];
+    uint64_t owner;
+    uint32_t kind;
+    uint32_t sub;
+    uint8_t snapped;
+    uint8_t moved;
+} R_InterpSample;
+
+R_InterpState *R_InterpCreate(void);
+void R_InterpDestroy(R_InterpState *state);
+void R_InterpReset(R_InterpState *state);
+
+/* Advance to the next fixed simulation tick, clearing per-tick address bindings. */
+void R_InterpBeginTick(R_InterpState *state);
+
+/* Mark an engine owner (camera, player, actor, weapon) as cut/teleported/respawned so its next
+ * published transform snaps (prev = curr) with zero smearing. */
+void R_InterpCutOwner(R_InterpState *state, uint64_t owner);
+
+/* Record a 4x4 float matrix for (owner, kind, sub) with identity tag, bound to memory slot addr. */
+void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                    uintptr_t addr, const float curr[16], uint32_t flags);
+
+/* Decode a 16.16 fixed-point packed 4x4 matrix (16 32-bit words: 8 integer halves, 8 fractional halves)
+ * and record it via R_InterpRecord. */
+void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                               uintptr_t addr, const void *packed_fixed_64b, uint32_t flags);
+
+/* Look up the engine-published interpolation sample bound to matrix memory slot addr on the current tick. */
+bool R_InterpLookupAddr(const R_InterpState *state, uintptr_t addr, R_InterpSample *out);
+
+uint64_t R_InterpTick(const R_InterpState *state);
+size_t R_InterpActiveCameraCount(const R_InterpState *state);
+size_t R_InterpBindingCount(const R_InterpState *state);
+
+/* Evaluate interpolated 4x4 matrix at alpha in [0, 1]. Exact endpoints at 0 and 1.
+ * Orthonormal/uniformly-scaled affine modelview transforms interpolate rotation via shortest-arc
+ * quaternion slerp, scale linearly, and translation linearly; projection and non-uniform/sheared
+ * transforms interpolate component-wise. */
+void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16]);
+
+/* Shared engine singleton used by the game tick emitter and renderer. */
+R_InterpState *R_InterpGlobal(void);
+void R_InterpGlobalReset(void);
+void R_InterpGlobalBeginTick(void);
+void R_InterpGlobalCutOwner(uint64_t owner);
+void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                          uintptr_t addr, const float curr[16], uint32_t flags);
+void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                                     uintptr_t addr, const void *packed_fixed_64b, uint32_t flags);
+bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

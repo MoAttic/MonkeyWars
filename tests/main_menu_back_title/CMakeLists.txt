@@ -26,8 +26,8 @@ set_property(SOURCE "${root}/code/game/src/ENGINE/AUDIO/VOICE/VOICE.c" APPEND PR
 set_source_files_properties(test_main_menu_back_title.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 set(target test_main_menu_back_title)
-add_executable(${target} test_main_menu_back_title.c whoosh_pacing.c ${game_sources})
-target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
+add_executable(${target} test_main_menu_back_title.c whoosh_pacing.c ${game_sources} "${root}/code/renderer/r_interp.c")
+target_include_directories(${target} PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")
@@ -36,6 +36,7 @@ if(RAGE_SANITIZERS)
     target_link_options(${target} PRIVATE -fsanitize=address,undefined)
 endif()
 target_link_options(${target} PRIVATE -Wl,--gc-sections)
+target_link_libraries(${target} PRIVATE m)
 add_test(NAME main_menu_back_title COMMAND ${target})
 set_tests_properties(main_menu_back_title PROPERTIES LABELS unit)
 

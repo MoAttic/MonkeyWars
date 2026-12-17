@@ -26,11 +26,17 @@ if(CMAKE_SIZEOF_VOID_P GREATER 4)
         AI/DEVICES/DAMAGEAI/DAMAGEAI.c
         AI/ENEMIES/TURRETAI/TURRET_TRACKTARGET.c
         ENGINE/INSTANCE/GOBJINST/GOBJINST.c)
+    if(TARGET rw_renderer)
+        target_link_libraries(test_actor_callbacks_guest64 PRIVATE rw_renderer)
+    endif()
     rage_screen25_test(test_stack_pin_balance_guest64 test_stack_pin_balance_guest64.c
         ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORPOSE.c
         ENGINE/PARTICLE/GHOT_DISPATCHATTACHMENTEFFECTS_DATA.c
         ENGINE/PARTICLE/PARTICLE_SPAWNCHILDEFFECT.c
         ENGINE/UNICOL/PLTFMCOL/PLTFMCOL.c)
+    if(TARGET rw_renderer)
+        target_link_libraries(test_stack_pin_balance_guest64 PRIVATE rw_renderer)
+    endif()
 endif()
 rage_screen25_test(test_setup_indicators test_setup_indicators.c
     UI/TSMOS/SCREENS/SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.c)

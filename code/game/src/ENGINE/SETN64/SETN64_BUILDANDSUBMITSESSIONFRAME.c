@@ -34,6 +34,7 @@
 #include "n64c_guest_os.h"
 #if RAGE_NATIVE_SETTINGS
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "renderer/r_interp.h"
 #endif
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
@@ -63,6 +64,9 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     u8 fadeMode;
 
     start = osGetTime();
+#if RAGE_NATIVE_SETTINGS
+    R_InterpGlobalBeginTick();
+#endif
     previousMode = (u32) start;
     startTime = start;
 #if __SIZEOF_POINTER__ > 4

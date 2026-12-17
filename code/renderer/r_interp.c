@@ -1,0 +1,731 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "renderer/r_interp.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum {
+    R_INTERP_INIT_TRACKS = 2048u,
+    R_INTERP_INIT_BINDS = 2048u,
+    R_INTERP_INIT_CUTS = 128u,
+    R_INTERP_STALE_TICKS = 8u
+};
+
+static const float R_INTERP_TELEPORT_DIST_SQ = 2048.0f * 2048.0f;
+
+typedef struct {
+    uint64_t owner;
+    uint64_t tag;
+    uint64_t last_tick;
+    uint32_t kind;
+    uint32_t sub;
+    float prev[16];
+    float curr[16];
+    uint8_t used;
+    uint8_t snapped;
+    uint8_t moved;
+} InterpTrack;
+
+typedef struct {
+    uintptr_t addr;
+    uint32_t gen;
+    uint32_t track_index;
+} InterpBind;
+
+typedef struct {
+    uint64_t owner;
+    uint64_t armed_tick;
+    uint64_t consumed_tick;
+    uint8_t used;
+    uint8_t consumed;
+} InterpCut;
+
+struct R_InterpState {
+    uint64_t tick;
+    uint32_t bind_gen;
+    size_t track_cap;
+    size_t track_count;
+    InterpTrack *tracks;
+    size_t bind_cap;
+    size_t bind_count;
+    InterpBind *binds;
+    size_t cut_cap;
+    size_t cut_count;
+    InterpCut *cuts;
+    size_t active_cameras;
+};
+
+static uint64_t mix64(uint64_t x)
+{
+    x ^= x >> 30;
+    x *= UINT64_C(0xbf58476d1ce4e5b9);
+    x ^= x >> 27;
+    x *= UINT64_C(0x94d049bb133111eb);
+    x ^= x >> 31;
+    return x;
+}
+
+static uint64_t hash_track(uint64_t owner, uint32_t kind, uint32_t sub)
+{
+    uint64_t h = mix64(owner);
+    h ^= mix64(((uint64_t)kind << 32) | (uint64_t)sub);
+    return mix64(h);
+}
+
+static uint64_t hash_addr(uintptr_t addr)
+{
+    return mix64((uint64_t)addr);
+}
+
+static bool is_affine_world_kind(uint32_t kind)
+{
+    return kind == R_INTERP_ACTOR_BONE || kind == R_INTERP_SIMPLE || kind == R_INTERP_PARTICLE ||
+           kind == R_INTERP_FX_QUAD || kind == R_INTERP_RIBBON || kind == R_INTERP_MARKER;
+}
+
+static bool matrices_equal(const float a[16], const float b[16])
+{
+    return memcmp(a, b, 16u * sizeof(float)) == 0;
+}
+
+static bool is_teleport_jump(const float prev[16], const float curr[16], uint32_t kind)
+{
+    if (!is_affine_world_kind(kind)) {
+        return false;
+    }
+    const float dx = curr[12] - prev[12];
+    const float dy = curr[13] - prev[13];
+    const float dz = curr[14] - prev[14];
+    const float d2 = dx * dx + dy * dy + dz * dz;
+    return !(d2 <= R_INTERP_TELEPORT_DIST_SQ);
+}
+
+static bool alloc_tables(R_InterpState *s, size_t track_cap, size_t bind_cap, size_t cut_cap)
+{
+    s->tracks = calloc(track_cap, sizeof(*s->tracks));
+    s->binds = calloc(bind_cap, sizeof(*s->binds));
+    s->cuts = calloc(cut_cap, sizeof(*s->cuts));
+    if (!s->tracks || !s->binds || !s->cuts) {
+        free(s->tracks);
+        free(s->binds);
+        free(s->cuts);
+        s->tracks = NULL;
+        s->binds = NULL;
+        s->cuts = NULL;
+        return false;
+    }
+    s->track_cap = track_cap;
+    s->bind_cap = bind_cap;
+    s->cut_cap = cut_cap;
+    return true;
+}
+
+R_InterpState *R_InterpCreate(void)
+{
+    R_InterpState *s = calloc(1, sizeof(*s));
+    if (!s) {
+        return NULL;
+    }
+    if (!alloc_tables(s, R_INTERP_INIT_TRACKS, R_INTERP_INIT_BINDS, R_INTERP_INIT_CUTS)) {
+        free(s);
+        return NULL;
+    }
+    s->bind_gen = 1u;
+    return s;
+}
+
+void R_InterpDestroy(R_InterpState *state)
+{
+    if (!state) {
+        return;
+    }
+    free(state->tracks);
+    free(state->binds);
+    free(state->cuts);
+    free(state);
+}
+
+void R_InterpReset(R_InterpState *state)
+{
+    if (!state) {
+        return;
+    }
+    if (state->tracks && state->track_cap > 0) {
+        memset(state->tracks, 0, state->track_cap * sizeof(*state->tracks));
+    }
+    if (state->binds && state->bind_cap > 0) {
+        memset(state->binds, 0, state->bind_cap * sizeof(*state->binds));
+    }
+    if (state->cuts && state->cut_cap > 0) {
+        memset(state->cuts, 0, state->cut_cap * sizeof(*state->cuts));
+    }
+    state->track_count = 0;
+    state->bind_count = 0;
+    state->cut_count = 0;
+    state->active_cameras = 0;
+    state->bind_gen = 1u;
+    state->tick++;
+}
+
+static bool rehash_cuts(R_InterpState *state, size_t new_cap, bool prune_consumed)
+{
+    InterpCut *fresh = calloc(new_cap, sizeof(*fresh));
+    if (!fresh) {
+        return false;
+    }
+    const size_t mask = new_cap - 1u;
+    size_t kept = 0;
+    for (size_t i = 0; i < state->cut_cap; ++i) {
+        const InterpCut *c = &state->cuts[i];
+        if (!c->used) {
+            continue;
+        }
+        if (prune_consumed && c->consumed && c->consumed_tick < state->tick) {
+            continue;
+        }
+        size_t slot = (size_t)mix64(c->owner) & mask;
+        while (fresh[slot].used) {
+            slot = (slot + 1u) & mask;
+        }
+        fresh[slot] = *c;
+        kept++;
+    }
+    free(state->cuts);
+    state->cuts = fresh;
+    state->cut_cap = new_cap;
+    state->cut_count = kept;
+    return true;
+}
+
+static bool rehash_tracks(R_InterpState *state, size_t new_cap)
+{
+    InterpTrack *fresh = calloc(new_cap, sizeof(*fresh));
+    if (!fresh) {
+        return false;
+    }
+    const size_t mask = new_cap - 1u;
+    size_t kept = 0;
+    uint32_t *remap = NULL;
+    if (state->bind_count > 0) {
+        remap = malloc(state->track_cap * sizeof(*remap));
+        if (!remap) {
+            free(fresh);
+            return false;
+        }
+        memset(remap, 0xff, state->track_cap * sizeof(*remap));
+    }
+    for (size_t i = 0; i < state->track_cap; ++i) {
+        const InterpTrack *t = &state->tracks[i];
+        if (!t->used) {
+            continue;
+        }
+        if (t->last_tick + R_INTERP_STALE_TICKS < state->tick) {
+            continue;
+        }
+        size_t slot = (size_t)hash_track(t->owner, t->kind, t->sub) & mask;
+        while (fresh[slot].used) {
+            slot = (slot + 1u) & mask;
+        }
+        fresh[slot] = *t;
+        if (remap) {
+            remap[i] = (uint32_t)slot;
+        }
+        kept++;
+    }
+    if (remap) {
+        for (size_t i = 0; i < state->bind_cap; ++i) {
+            if (state->binds[i].gen == state->bind_gen) {
+                const uint32_t old_idx = state->binds[i].track_index;
+                if (old_idx < state->track_cap && remap[old_idx] != UINT32_MAX) {
+                    state->binds[i].track_index = remap[old_idx];
+                } else {
+                    state->binds[i].gen = 0;
+                }
+            }
+        }
+        free(remap);
+    }
+    free(state->tracks);
+    state->tracks = fresh;
+    state->track_cap = new_cap;
+    state->track_count = kept;
+    return true;
+}
+
+static bool grow_binds(R_InterpState *state, size_t new_cap)
+{
+    InterpBind *fresh = calloc(new_cap, sizeof(*fresh));
+    if (!fresh) {
+        return false;
+    }
+    const size_t mask = new_cap - 1u;
+    for (size_t i = 0; i < state->bind_cap; ++i) {
+        const InterpBind *b = &state->binds[i];
+        if (b->gen != state->bind_gen) {
+            continue;
+        }
+        size_t slot = (size_t)hash_addr(b->addr) & mask;
+        while (fresh[slot].gen == state->bind_gen) {
+            slot = (slot + 1u) & mask;
+        }
+        fresh[slot] = *b;
+    }
+    free(state->binds);
+    state->binds = fresh;
+    state->bind_cap = new_cap;
+    return true;
+}
+
+void R_InterpBeginTick(R_InterpState *state)
+{
+    if (!state) {
+        return;
+    }
+    state->tick++;
+    state->bind_count = 0;
+    state->active_cameras = 0;
+    state->bind_gen++;
+    if (state->bind_gen == 0u) {
+        memset(state->binds, 0, state->bind_cap * sizeof(*state->binds));
+        state->bind_gen = 1u;
+    }
+    if (state->cut_count > 0) {
+        (void)rehash_cuts(state, state->cut_cap, true);
+    }
+    if (state->track_count * 10u >= state->track_cap * 6u) {
+        (void)rehash_tracks(state, state->track_cap);
+        if (state->track_count * 10u >= state->track_cap * 5u) {
+            (void)rehash_tracks(state, state->track_cap * 2u);
+        }
+    }
+}
+
+void R_InterpCutOwner(R_InterpState *state, uint64_t owner)
+{
+    if (!state || !owner) {
+        return;
+    }
+    if ((state->cut_count + 1u) * 10u >= state->cut_cap * 6u) {
+        if (!rehash_cuts(state, state->cut_cap * 2u, true)) {
+            return;
+        }
+    }
+    const size_t mask = state->cut_cap - 1u;
+    size_t slot = (size_t)mix64(owner) & mask;
+    while (state->cuts[slot].used) {
+        if (state->cuts[slot].owner == owner) {
+            state->cuts[slot].armed_tick = state->tick;
+            state->cuts[slot].consumed = 0;
+            return;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    state->cuts[slot].owner = owner;
+    state->cuts[slot].armed_tick = state->tick;
+    state->cuts[slot].consumed_tick = 0;
+    state->cuts[slot].used = 1;
+    state->cuts[slot].consumed = 0;
+    state->cut_count++;
+}
+
+static bool owner_has_cut_for_tick(R_InterpState *state, uint64_t owner)
+{
+    if (!state || !owner || state->cut_count == 0) {
+        return false;
+    }
+    const size_t mask = state->cut_cap - 1u;
+    size_t slot = (size_t)mix64(owner) & mask;
+    while (state->cuts[slot].used) {
+        if (state->cuts[slot].owner == owner) {
+            InterpCut *c = &state->cuts[slot];
+            if (!c->consumed) {
+                c->consumed = 1;
+                c->consumed_tick = state->tick;
+                return true;
+            }
+            return c->consumed_tick == state->tick;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    return false;
+}
+
+static void bind_addr_to_track(R_InterpState *state, uintptr_t addr, uint32_t track_index)
+{
+    if (!addr) {
+        return;
+    }
+    if ((state->bind_count + 1u) * 10u >= state->bind_cap * 6u) {
+        if (!grow_binds(state, state->bind_cap * 2u)) {
+            return;
+        }
+    }
+    const size_t mask = state->bind_cap - 1u;
+    size_t slot = (size_t)hash_addr(addr) & mask;
+    while (state->binds[slot].gen == state->bind_gen) {
+        if (state->binds[slot].addr == addr) {
+            state->binds[slot].track_index = track_index;
+            return;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    state->binds[slot].addr = addr;
+    state->binds[slot].gen = state->bind_gen;
+    state->binds[slot].track_index = track_index;
+    state->bind_count++;
+}
+
+void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                    uintptr_t addr, const float curr[16], uint32_t flags)
+{
+    if (!state || !owner || !curr || kind >= R_INTERP_KIND_COUNT) {
+        return;
+    }
+    if (state->tick == 0) {
+        R_InterpBeginTick(state);
+    }
+    if ((state->track_count + 1u) * 10u >= state->track_cap * 6u) {
+        if (!rehash_tracks(state, state->track_cap * 2u)) {
+            return;
+        }
+    }
+    const bool owner_cut = owner_has_cut_for_tick(state, owner);
+    const size_t mask = state->track_cap - 1u;
+    size_t slot = (size_t)hash_track(owner, kind, sub) & mask;
+    InterpTrack *track = NULL;
+    while (state->tracks[slot].used) {
+        InterpTrack *cand = &state->tracks[slot];
+        if (cand->owner == owner && cand->kind == kind && cand->sub == sub) {
+            track = cand;
+            break;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    if (!track) {
+        track = &state->tracks[slot];
+        track->used = 1;
+        track->owner = owner;
+        track->kind = kind;
+        track->sub = sub;
+        track->tag = tag;
+        track->last_tick = state->tick;
+        memcpy(track->prev, curr, 16u * sizeof(float));
+        memcpy(track->curr, curr, 16u * sizeof(float));
+        track->snapped = 1;
+        track->moved = 0;
+        state->track_count++;
+        if (kind == R_INTERP_CAMERA_PROJ) {
+            state->active_cameras++;
+        }
+    } else if (track->last_tick == state->tick) {
+        /* Same tick updated twice (e.g. pause/cinema double update or multi-pass): preserve prev from tick - 1. */
+        if (owner_cut || (flags & R_INTERP_FLAG_SNAP) || track->tag != tag) {
+            memcpy(track->prev, curr, 16u * sizeof(float));
+            track->snapped = 1;
+            track->moved = 0;
+        } else if (!track->snapped && is_teleport_jump(track->prev, curr, kind)) {
+            memcpy(track->prev, curr, 16u * sizeof(float));
+            track->snapped = 1;
+            track->moved = 0;
+        } else {
+            track->moved = (!track->snapped && !matrices_equal(track->prev, curr)) ? 1u : 0u;
+        }
+        memcpy(track->curr, curr, 16u * sizeof(float));
+        track->tag = tag;
+    } else {
+        const bool continuous = (track->last_tick + 1u == state->tick) && (track->tag == tag) && !owner_cut &&
+                                ((flags & R_INTERP_FLAG_SNAP) == 0u) && !is_teleport_jump(track->curr, curr, kind);
+        if (continuous) {
+            memcpy(track->prev, track->curr, 16u * sizeof(float));
+            track->snapped = 0;
+            track->moved = !matrices_equal(track->prev, curr) ? 1u : 0u;
+        } else {
+            memcpy(track->prev, curr, 16u * sizeof(float));
+            track->snapped = 1;
+            track->moved = 0;
+        }
+        memcpy(track->curr, curr, 16u * sizeof(float));
+        track->tag = tag;
+        track->last_tick = state->tick;
+        if (kind == R_INTERP_CAMERA_PROJ) {
+            state->active_cameras++;
+        }
+    }
+    bind_addr_to_track(state, addr, (uint32_t)slot);
+}
+
+void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                               uintptr_t addr, const void *packed_fixed_64b, uint32_t flags)
+{
+    if (!packed_fixed_64b) {
+        return;
+    }
+    int32_t words[16];
+    memcpy(words, packed_fixed_64b, sizeof(words));
+    float mf[16];
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; j += 2) {
+            const int32_t int_part = words[i * 2 + j / 2];
+            const uint32_t frac_part = (uint32_t)words[8 + i * 2 + j / 2];
+            mf[i * 4 + j] = (float)(int32_t)(((uint32_t)int_part & 0xffff0000u) | (frac_part >> 16)) / 65536.0f;
+            mf[i * 4 + j + 1] =
+                (float)(int32_t)(((uint32_t)int_part << 16) | (frac_part & 0x0000ffffu)) / 65536.0f;
+        }
+    }
+    R_InterpRecord(state, owner, kind, sub, tag, addr, mf, flags);
+}
+
+bool R_InterpLookupAddr(const R_InterpState *state, uintptr_t addr, R_InterpSample *out)
+{
+    if (!state || !addr || state->bind_count == 0) {
+        return false;
+    }
+    const size_t mask = state->bind_cap - 1u;
+    size_t slot = (size_t)hash_addr(addr) & mask;
+    while (state->binds[slot].gen == state->bind_gen) {
+        if (state->binds[slot].addr == addr) {
+            const uint32_t idx = state->binds[slot].track_index;
+            if (idx >= state->track_cap || !state->tracks[idx].used) {
+                return false;
+            }
+            const InterpTrack *t = &state->tracks[idx];
+            if (out) {
+                memcpy(out->prev, t->prev, 16u * sizeof(float));
+                memcpy(out->curr, t->curr, 16u * sizeof(float));
+                out->owner = t->owner;
+                out->kind = t->kind;
+                out->sub = t->sub;
+                out->snapped = t->snapped;
+                out->moved = t->moved;
+            }
+            return true;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    return false;
+}
+
+uint64_t R_InterpTick(const R_InterpState *state)
+{
+    return state ? state->tick : 0u;
+}
+
+size_t R_InterpActiveCameraCount(const R_InterpState *state)
+{
+    return state ? state->active_cameras : 0u;
+}
+
+size_t R_InterpBindingCount(const R_InterpState *state)
+{
+    return state ? state->bind_count : 0u;
+}
+
+static bool extract_rigid_trs(const float m[16], float q[4], float *scale_out)
+{
+    if (fabsf(m[3]) > 1e-4f || fabsf(m[7]) > 1e-4f || fabsf(m[11]) > 1e-4f || fabsf(m[15] - 1.0f) > 1e-3f) {
+        return false;
+    }
+    const float sx = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+    const float sy = sqrtf(m[4] * m[4] + m[5] * m[5] + m[6] * m[6]);
+    const float sz = sqrtf(m[8] * m[8] + m[9] * m[9] + m[10] * m[10]);
+    if (!(sx > 1e-4f && sy > 1e-4f && sz > 1e-4f)) {
+        return false;
+    }
+    const float s = (sx + sy + sz) * (1.0f / 3.0f);
+    const float tol = 1e-2f * s;
+    if (fabsf(sx - s) > tol || fabsf(sy - s) > tol || fabsf(sz - s) > tol) {
+        return false;
+    }
+    const float inv = 1.0f / s;
+    const float r00 = m[0] * inv, r01 = m[1] * inv, r02 = m[2] * inv;
+    const float r10 = m[4] * inv, r11 = m[5] * inv, r12 = m[6] * inv;
+    const float r20 = m[8] * inv, r21 = m[9] * inv, r22 = m[10] * inv;
+
+    const float d01 = r00 * r10 + r01 * r11 + r02 * r12;
+    const float d02 = r00 * r20 + r01 * r21 + r02 * r22;
+    const float d12 = r10 * r20 + r11 * r21 + r12 * r22;
+    if (fabsf(d01) > 2e-2f || fabsf(d02) > 2e-2f || fabsf(d12) > 2e-2f) {
+        return false;
+    }
+    /* Right-handed check (reject mirrors/reflections). */
+    const float cx = r01 * r12 - r02 * r11;
+    const float cy = r02 * r10 - r00 * r12;
+    const float cz = r00 * r11 - r01 * r10;
+    const float det = cx * r20 + cy * r21 + cz * r22;
+    if (det <= 0.5f) {
+        return false;
+    }
+
+    /* Convert row-major 3x3 rotation matrix R (row vectors v' = v * R) to quaternion. */
+    const float trace = r00 + r11 + r22;
+    float w, x, y, z;
+    if (trace > 0.0f) {
+        const float t = sqrtf(trace + 1.0f) * 2.0f;
+        w = 0.25f * t;
+        x = (r12 - r21) / t;
+        y = (r20 - r02) / t;
+        z = (r01 - r10) / t;
+    } else if (r00 > r11 && r00 > r22) {
+        const float t = sqrtf(1.0f + r00 - r11 - r22) * 2.0f;
+        w = (r12 - r21) / t;
+        x = 0.25f * t;
+        y = (r01 + r10) / t;
+        z = (r02 + r20) / t;
+    } else if (r11 > r22) {
+        const float t = sqrtf(1.0f + r11 - r00 - r22) * 2.0f;
+        w = (r20 - r02) / t;
+        x = (r01 + r10) / t;
+        y = 0.25f * t;
+        z = (r12 + r21) / t;
+    } else {
+        const float t = sqrtf(1.0f + r22 - r00 - r11) * 2.0f;
+        w = (r01 - r10) / t;
+        x = (r02 + r20) / t;
+        y = (r12 + r21) / t;
+        z = 0.25f * t;
+    }
+    const float qlen = sqrtf(w * w + x * x + y * y + z * z);
+    if (!(qlen > 1e-6f)) {
+        return false;
+    }
+    const float qinv = 1.0f / qlen;
+    q[0] = x * qinv;
+    q[1] = y * qinv;
+    q[2] = z * qinv;
+    q[3] = w * qinv;
+    *scale_out = s;
+    return true;
+}
+
+static void slerp_quat(const float a[4], const float b_in[4], float t, float out[4])
+{
+    float b[4] = {b_in[0], b_in[1], b_in[2], b_in[3]};
+    float dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if (dot < 0.0f) {
+        dot = -dot;
+        b[0] = -b[0];
+        b[1] = -b[1];
+        b[2] = -b[2];
+        b[3] = -b[3];
+    }
+    float k0, k1;
+    if (dot > 0.9995f) {
+        k0 = 1.0f - t;
+        k1 = t;
+    } else {
+        if (dot > 1.0f) {
+            dot = 1.0f;
+        }
+        const float theta = acosf(dot);
+        const float sin_theta = sinf(theta);
+        k0 = sinf((1.0f - t) * theta) / sin_theta;
+        k1 = sinf(t * theta) / sin_theta;
+    }
+    out[0] = a[0] * k0 + b[0] * k1;
+    out[1] = a[1] * k0 + b[1] * k1;
+    out[2] = a[2] * k0 + b[2] * k1;
+    out[3] = a[3] * k0 + b[3] * k1;
+    const float len = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2] + out[3] * out[3]);
+    if (len > 1e-6f) {
+        const float inv = 1.0f / len;
+        out[0] *= inv;
+        out[1] *= inv;
+        out[2] *= inv;
+        out[3] *= inv;
+    }
+}
+
+void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])
+{
+    if (alpha <= 0.0f) {
+        memcpy(out, prev, 16u * sizeof(float));
+        return;
+    }
+    if (alpha >= 1.0f) {
+        memcpy(out, curr, 16u * sizeof(float));
+        return;
+    }
+    if (is_affine_world_kind(kind)) {
+        float q0[4], q1[4], s0 = 1.0f, s1 = 1.0f;
+        if (extract_rigid_trs(prev, q0, &s0) && extract_rigid_trs(curr, q1, &s1)) {
+            float q[4];
+            slerp_quat(q0, q1, alpha, q);
+            const float x = q[0], y = q[1], z = q[2], w = q[3];
+            const float s = s0 + (s1 - s0) * alpha;
+            const float xx = x * x, yy = y * y, zz = z * z;
+            const float xy = x * y, xz = x * z, yz = y * z;
+            const float wx = w * x, wy = w * y, wz = w * z;
+
+            out[0] = (1.0f - 2.0f * (yy + zz)) * s;
+            out[1] = (2.0f * (xy + wz)) * s;
+            out[2] = (2.0f * (xz - wy)) * s;
+            out[3] = 0.0f;
+
+            out[4] = (2.0f * (xy - wz)) * s;
+            out[5] = (1.0f - 2.0f * (xx + zz)) * s;
+            out[6] = (2.0f * (yz + wx)) * s;
+            out[7] = 0.0f;
+
+            out[8] = (2.0f * (xz + wy)) * s;
+            out[9] = (2.0f * (yz - wx)) * s;
+            out[10] = (1.0f - 2.0f * (xx + yy)) * s;
+            out[11] = 0.0f;
+
+            const float inv_a = 1.0f - alpha;
+            out[12] = prev[12] * inv_a + curr[12] * alpha;
+            out[13] = prev[13] * inv_a + curr[13] * alpha;
+            out[14] = prev[14] * inv_a + curr[14] * alpha;
+            out[15] = 1.0f;
+            return;
+        }
+    }
+    const float inv_a = 1.0f - alpha;
+    for (int i = 0; i < 16; ++i) {
+        out[i] = prev[i] * inv_a + curr[i] * alpha;
+    }
+}
+
+static R_InterpState *g_interp_state;
+
+R_InterpState *R_InterpGlobal(void)
+{
+    if (!g_interp_state) {
+        g_interp_state = R_InterpCreate();
+    }
+    return g_interp_state;
+}
+
+void R_InterpGlobalReset(void)
+{
+    if (g_interp_state) {
+        R_InterpReset(g_interp_state);
+    }
+}
+
+void R_InterpGlobalBeginTick(void)
+{
+    R_InterpBeginTick(R_InterpGlobal());
+}
+
+void R_InterpGlobalCutOwner(uint64_t owner)
+{
+    R_InterpCutOwner(R_InterpGlobal(), owner);
+}
+
+void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                          uintptr_t addr, const float curr[16], uint32_t flags)
+{
+    R_InterpRecord(R_InterpGlobal(), owner, kind, sub, tag, addr, curr, flags);
+}
+
+void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
+                                     uintptr_t addr, const void *packed_fixed_64b, uint32_t flags)
+{
+    R_InterpRecordPackedFixed(R_InterpGlobal(), owner, kind, sub, tag, addr, packed_fixed_64b, flags);
+}
+
+bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out)
+{
+    return R_InterpLookupAddr(R_InterpGlobal(), addr, out);
+}

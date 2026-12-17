@@ -134,13 +134,14 @@ typedef struct N64cDlHooks {
     int grade_all;
     /* Adjust a matched menu command in the private interpolated translation. */
     void (*menu_command)(void *user, uint32_t phys, uint32_t *w0, uint32_t *w1);
-    /* NULL ignores weapon markers. Otherwise the walker keeps *weapon_pass nonzero from a weapon begin marker to the
-     * next weapon end marker in RSP execution order (nested lists included), so the matrix hook can tell the held
-     * weapon's matrices from the rest of the scene. The marker still reaches the renderer. */
-    int *weapon_pass;
-    /* Optional 4 KiB page bitmap of RDRAM bytes referenced during translation (one bit per 4096 bytes). */
-    uint64_t *touched_pages;
-    size_t touched_page_count;
+    /* Non-zero: copy referenced geometry/matrix/movemem operands into the arena so the translated list is
+     * self-contained across ticks without snapshotting RDRAM. */
+    int copy_operands;
+    /* Called for each G_MTX with the translated command words and the original guest host matrix address. */
+    void (*matrix_bound)(void *user, const uintptr_t cmd[2], uintptr_t guest_addr);
+    /* Called after color_image appends OTR_G_SETFB so the caller can rebind the target framebuffer slot
+     * between game surfaces and interpolated sub-surfaces without re-translating the display list. */
+    void (*color_image_slot)(void *user, uintptr_t *fb_slot, uint32_t phys, uint32_t width, uint32_t height);
 #endif
 } N64cDlHooks;
 /* Limit on commands per translation; a list that exceeds it is cut with G_ENDDL and counted in bad. */

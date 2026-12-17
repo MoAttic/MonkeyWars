@@ -609,6 +609,10 @@ add_custom_command(OUTPUT "${all_archive}" "${all_dir}/members.txt" "${all_dir}/
         "${boot_generated}/linked-objects.txt"
     VERBATIM)
 set(autogen_libs n64compat)
+if(TARGET rw_renderer)
+    list(APPEND autogen_libs rw_renderer)
+    set(renderer_autogen_dependency "$<TARGET_FILE:rw_renderer>")
+endif()
 if(RAGE_NATIVE_RELEASE_AUDIO)
     list(APPEND autogen_libs rage_release_audio)
     if(RAGE_NO_SDK_AUDIO)
@@ -644,7 +648,7 @@ add_custom_command(OUTPUT "${effective_manifest}" "${boot_generated}/autodata.c"
     DEPENDS "${all_archive}" "${boot_generated}/image.c" "${boot_generated}/image.ld"
         "${boot_generated}/image.json" "${decomp_manifest}" "${RAGE_IMAGE_SELECT}"
         "${decomp_adapter}/shim-bindings.txt"
-        $<TARGET_FILE:n64compat> ${release_audio_dependency}
+        $<TARGET_FILE:n64compat> ${renderer_autogen_dependency} ${release_audio_dependency}
     VERBATIM)
 # The game executable: the original C behind the install check and first-run flow (decomp/game_main.c). Graphics
 # tasks render through Fast3D (cmake/fast3d.cmake); its shader archive sits beside the binary.
@@ -782,6 +786,9 @@ function(rage_game target install)
     else()
         target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat n64c_fast3d gcc)
     endif()
+    if(TARGET rw_renderer)
+        target_link_libraries(${target} PRIVATE rw_renderer)
+    endif()
     target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections)
     rage_profile_attach(${target})
     if(RAGE_DECOMP_UBSAN)
@@ -857,6 +864,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND RAGE_NATIVE_SETTINGS AND BUILD_TESTING
         "${CMAKE_CURRENT_BINARY_DIR}/decomp/src/ENGINE/SETN64/SETN64_UPDATEGAMEMODE.c.o")
     target_include_directories(n64c_test_boot_input PRIVATE "${game_source_dir}/include")
     target_link_libraries(n64c_test_boot_input PRIVATE n64compat)
+    if(TARGET rw_renderer)
+        target_link_libraries(n64c_test_boot_input PRIVATE rw_renderer)
+    endif()
     target_compile_options(n64c_test_boot_input PRIVATE -Wall -Wextra -Werror)
     target_link_options(n64c_test_boot_input PRIVATE "LINKER:--gc-sections")
     add_test(NAME n64c_boot_input COMMAND n64c_test_boot_input)
@@ -986,6 +996,9 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
         target_compile_options(rage_test_mobile_render PRIVATE -idirafter "${game_source_dir}/include")
         target_compile_definitions(rage_test_mobile_render PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
         target_link_libraries(rage_test_mobile_render PRIVATE n64compat m)
+        if(TARGET rw_renderer)
+            target_link_libraries(rage_test_mobile_render PRIVATE rw_renderer)
+        endif()
         target_link_options(rage_test_mobile_render PRIVATE -Wl,--gc-sections)
         add_test(NAME mobile_render COMMAND rage_test_mobile_render)
         set_tests_properties(mobile_render PROPERTIES LABELS unit)

@@ -33,6 +33,9 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "COMMON/SHAREDPLAYER.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 #include "COMMON/INTEGERSTATE2C.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -1699,13 +1702,15 @@ fallback:
 done:
 #if RAGE_NATIVE_SETTINGS
     {
-        /* The player stands at its spawn: its camera shows a new place, not the next step of the old one. */
+        /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
         extern void n64c_f3d_camera_cut(const void *camera);
 #if __SIZEOF_POINTER__ > 4
         n64c_f3d_camera_cut(GUEST_GET(((Shared_ActorView *)player)->message, struct GameplayCamera *));
 #else
         n64c_f3d_camera_cut(((Shared_ActorView *)player)->message);
 #endif
+        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
+        R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((Shared_ActorView *)player)->weapon);
     }
 #endif
     cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((Shared_ActorView *)player)->position.vector);

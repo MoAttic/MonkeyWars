@@ -11,6 +11,7 @@
 
 #include "../gfx/n64c_dl.h"
 #include "n64c_f3d.h"
+#include "renderer/r_interp.h"
 #include "ui/n64c_hud.h"
 #include "ui/n64c_menu.h"
 
@@ -216,11 +217,16 @@ int main(int argc, char** argv)
     // -------------------------------------------------------------------------
     // Part A: 3D Rock Menu (Character Select, owner = 7) with rotating model matrix.
     // -------------------------------------------------------------------------
+    R_InterpGlobalReset();
+    int menu_actor = 0;
     const auto build_menu_dl = [&](uint32_t fb_phys, float angle_deg, uint32_t rock_rgba) {
         constexpr uint32_t nw = 284, nh = 222;
+        R_InterpGlobalBeginTick();
         float mtx[4][4];
         yaw_matrix(angle_deg, mtx);
         encode_mtx(base, kMtxPhys, mtx);
+        R_InterpGlobalRecord((uint64_t)(uintptr_t)&menu_actor, R_INTERP_ACTOR_BONE, 0, 1,
+                             (uintptr_t)(base + kMtxPhys), &mtx[0][0], R_INTERP_FLAG_NONE);
 
         std::vector<uint32_t> cmds;
         auto push = [&](uint32_t w0, uint32_t w1) {
@@ -295,9 +301,9 @@ int main(int argc, char** argv)
     // Bottleneck 2: Zero synchronous GL state readbacks and zero redundant full-res blits for unchanged rock art.
     check(menu_gl_gets == 0, "menu steady state performs zero glGet*/glIsEnabled readbacks");
     check(menu_cover_blits == 0, "cached rock cover performs zero redundant glBlitFramebuffer calls");
-    // Bottleneck 3: Deferred moving tick (0 throwaway GPU draws) and cached sub-frame DL translation (<= 1).
+    // Bottleneck 3: Deferred moving tick (0 throwaway GPU draws) and zero sub-frame DL re-translations.
     check(menu_tick2_draws == 0, "moving unlocked 3D menu tick defers throwaway GPU draws");
-    check(menu_sub_translates <= 1, "interpolated 3D menu sub-frames reuse translated display list");
+    check(menu_sub_translates == 0, "interpolated 3D menu sub-frames perform zero display-list re-translations");
 
     // Lazy materialization parity: alpha 1.0 + interp_check on deferred menu surface must have 0 differing pixels.
     check(n64c_f3d_interp_draw(f3d, 1.0f) == 1, "menu alpha 1.0 materializes deferred surface");
@@ -322,12 +328,16 @@ int main(int argc, char** argv)
     // Part B: Moving 3D World (rotating camera projection).
     // -------------------------------------------------------------------------
     n64c_menu_context_with_owner(0, -1, -1, -1);
+    R_InterpGlobalReset();
     int dummy_camera = 0;
     const auto build_world_dl = [&](uint32_t fb_phys, float yaw_deg) {
         constexpr uint32_t nw = 320, nh = 240;
+        R_InterpGlobalBeginTick();
         float proj[4][4];
         yaw_matrix(yaw_deg, proj);
         encode_mtx(base, kMtxPhys, proj);
+        R_InterpGlobalRecord((uint64_t)(uintptr_t)&dummy_camera, R_INTERP_CAMERA_PROJ, 0, 1,
+                             (uintptr_t)(base + kMtxPhys), &proj[0][0], R_INTERP_FLAG_NONE);
 
         std::vector<uint32_t> cmds;
         auto push = [&](uint32_t w0, uint32_t w1) {
@@ -381,7 +391,7 @@ int main(int argc, char** argv)
     check(world_make_current == 0, "world steady state performs zero SDL_GL_MakeCurrent calls");
     check(world_gl_gets == 0, "world steady state performs zero glGet*/glIsEnabled readbacks");
     check(world_tick2_draws == 0, "moving unlocked 3D world tick defers throwaway GPU draws");
-    check(world_sub_translates <= 1, "interpolated 3D world sub-frames reuse translated display list");
+    check(world_sub_translates == 0, "interpolated 3D world sub-frames perform zero display-list re-translations");
 
     // Lazy materialization via direct n64c_f3d_present + n64c_f3d_read + n64c_f3d_interp_check.
     check(n64c_f3d_present(f3d, kFbPhys2) == 1, "direct present materializes deferred world surface");
@@ -405,11 +415,16 @@ int main(int argc, char** argv)
         base[kTex2Phys + i * 2] = 0x07;
         base[kTex2Phys + i * 2 + 1] = 0xC1; // green
     }
+    R_InterpGlobalReset();
+    int zclear_actor = 0;
     const auto build_zclear_menu_dl = [&](uint32_t fb_phys, float angle_deg, uint32_t fg_tex_phys) {
         constexpr uint32_t nw = 284, nh = 222;
+        R_InterpGlobalBeginTick();
         float mtx[4][4];
         yaw_matrix(angle_deg, mtx);
         encode_mtx(base, kMtxPhys, mtx);
+        R_InterpGlobalRecord((uint64_t)(uintptr_t)&zclear_actor, R_INTERP_ACTOR_BONE, 0, 1,
+                             (uintptr_t)(base + kMtxPhys), &mtx[0][0], R_INTERP_FLAG_NONE);
 
         std::vector<uint32_t> cmds;
         auto push = [&](uint32_t w0, uint32_t w1) {

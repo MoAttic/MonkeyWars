@@ -6,7 +6,7 @@
 # ROM chooser) is compiled in only with the D-Bus headers. As root (CI containers) no sudo is used.
 set -eu
 PACKAGES="g++-14-multilib libspdlog-dev:i386 libfmt-dev:i386 libtinyxml2-dev:i386 libzip-dev:i386
-nlohmann-json3-dev libgl-dev:i386 libegl-dev:i386 libgl1-mesa-dri:i386 libegl-mesa0:i386 libsdl3-dev:i386
+nlohmann-json3-dev libgl-dev:i386 libopengl-dev:i386 libegl-dev:i386 libgl1-mesa-dri:i386 libegl-mesa0:i386 libsdl3-dev:i386
 libdbus-1-dev:i386"
 if [ "$(id -u)" = 0 ]; then SUDO=${SUDO-}; else SUDO=${SUDO-sudo}; fi
 dpkg --print-foreign-architectures | grep -qx i386 || $SUDO dpkg --add-architecture i386

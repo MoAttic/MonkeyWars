@@ -24,7 +24,7 @@ if [ "$extract_only" = 0 ]; then
         dpkg --add-architecture i386
     fi
     apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -q gcc libc6-dev zlib1g-dev "libc6:$deb_arch" "libgl1:$deb_arch" "libegl1:$deb_arch" "libgl1-mesa-dri:$deb_arch"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -q gcc libc6-dev zlib1g-dev "libc6:$deb_arch" "libopengl0:$deb_arch" "libgl1:$deb_arch" "libegl1:$deb_arch" "libgl1-mesa-dri:$deb_arch"
 fi
 if [ "$extract_only" = 1 ]; then
     set -- "$pkgs"/monkeywars_*_"$deb_arch".deb

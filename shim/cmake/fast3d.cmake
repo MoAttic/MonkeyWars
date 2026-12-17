@@ -86,8 +86,10 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     target_compile_options(fast3d_gl_import PRIVATE -Wall -Wextra -Werror)
     add_library(OpenGL::GL INTERFACE IMPORTED)
     target_link_libraries(OpenGL::GL INTERFACE fast3d_gl_import)
+    set(FAST3D_OPENGL_TARGET OpenGL::GL)
 elseif(WIN32)
     find_package(OpenGL REQUIRED)
+    set(FAST3D_OPENGL_TARGET OpenGL::GL)
 elseif(ANDROID)
     # The NDK has no system packages: the four libraries LUS uses are built from pinned sources, and the GL backend
     # is OpenGL ES 3 (LUS USE_OPENGLES; <GLES3/gl3.h>, libGLESv3).
@@ -115,8 +117,18 @@ elseif(ANDROID)
     endif()
     add_library(OpenGL::GL INTERFACE IMPORTED)
     target_link_libraries(OpenGL::GL INTERFACE GLESv3)
+    set(FAST3D_OPENGL_TARGET OpenGL::GL)
 else()
-    find_package(OpenGL REQUIRED)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        # Require GLVND libOpenGL.so.0 so Linux binaries never silently fall back to legacy libGL.so.1
+        # (which transitively links libGLX.so.0 and libX11.so.6).
+        set(OpenGL_GL_PREFERENCE GLVND)
+        find_package(OpenGL REQUIRED COMPONENTS OpenGL)
+        set(FAST3D_OPENGL_TARGET OpenGL::OpenGL)
+    else()
+        find_package(OpenGL REQUIRED)
+        set(FAST3D_OPENGL_TARGET OpenGL::GL)
+    endif()
     find_library(FAST3D_EGL_LIBRARY EGL REQUIRED) # n64c_f3d picks the software EGL device
     if(N64C_M32)
         find_package(nlohmann_json REQUIRED)
@@ -1892,7 +1904,7 @@ if(RAGE_NATIVE_SETTINGS)
 endif()
 target_compile_options(rage_fast3d PRIVATE -w)
 target_link_libraries(rage_fast3d PUBLIC fast3d_imgui prism fast3d_monocypher nlohmann_json::nlohmann_json
-    tinyxml2::tinyxml2 spdlog::spdlog SDL3::SDL3-static OpenGL::GL Threads::Threads
+    tinyxml2::tinyxml2 spdlog::spdlog SDL3::SDL3-static ${FAST3D_OPENGL_TARGET} Threads::Threads
     PRIVATE fast3d_stb libzip::zip)
 if(WIN32)
     # The renderer loads OpenGL 3 entry points through GLEW on Windows (opengl32.dll exports only GL 1.1).
@@ -2251,7 +2263,7 @@ set_tests_properties(n64c_f3d_brightness PROPERTIES LABELS unit)
 if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     add_executable(n64c_test_f3d_title_fade_gl "${fast3d_dir}/../tests/test_f3d_title_fade.cpp")
     target_include_directories(n64c_test_f3d_title_fade_gl PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code")
-    target_link_libraries(n64c_test_f3d_title_fade_gl PRIVATE OpenGL::GL SDL3::SDL3-static)
+    target_link_libraries(n64c_test_f3d_title_fade_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)
     target_compile_options(n64c_test_f3d_title_fade_gl PRIVATE -Wall -Wextra -Werror)
     # The argument is the contact sheet of every aspect the test renders.
     add_test(NAME n64c_f3d_title_fade_gl COMMAND n64c_test_f3d_title_fade_gl
@@ -2260,7 +2272,7 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
 
     add_executable(n64c_test_f3d_2d_enhance_gl "${fast3d_dir}/../tests/test_f3d_2d_enhance.cpp")
     target_include_directories(n64c_test_f3d_2d_enhance_gl PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code")
-    target_link_libraries(n64c_test_f3d_2d_enhance_gl PRIVATE OpenGL::GL SDL3::SDL3-static)
+    target_link_libraries(n64c_test_f3d_2d_enhance_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)
     target_compile_options(n64c_test_f3d_2d_enhance_gl PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_2d_enhance_gl COMMAND n64c_test_f3d_2d_enhance_gl)
     set_tests_properties(n64c_f3d_2d_enhance_gl PROPERTIES LABELS image ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 30)
@@ -2269,7 +2281,7 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     # the whole lower left opening on Pause Options, at 4:3, 16:9, 20:9 and 21:9.
     add_executable(n64c_test_f3d_menu_cover_gl "${fast3d_dir}/../tests/test_f3d_menu_cover.cpp")
     target_include_directories(n64c_test_f3d_menu_cover_gl PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code")
-    target_link_libraries(n64c_test_f3d_menu_cover_gl PRIVATE OpenGL::GL SDL3::SDL3-static)
+    target_link_libraries(n64c_test_f3d_menu_cover_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)
     target_compile_options(n64c_test_f3d_menu_cover_gl PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_menu_cover_gl COMMAND n64c_test_f3d_menu_cover_gl)
     set_tests_properties(n64c_f3d_menu_cover_gl PROPERTIES LABELS "unit;image"
@@ -2278,7 +2290,7 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     # Sub-pixel seams between world meshes show the fog coloured clear on software GL; the world pass seals them.
     add_executable(n64c_test_f3d_world_seal_gl "${fast3d_dir}/../tests/test_f3d_world_seal.cpp")
     target_include_directories(n64c_test_f3d_world_seal_gl PRIVATE "${fast3d_dir}/..")
-    target_link_libraries(n64c_test_f3d_world_seal_gl PRIVATE OpenGL::GL SDL3::SDL3-static)
+    target_link_libraries(n64c_test_f3d_world_seal_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)
     # The test records the seal's copies and draws at the GL seam.
     set(fast3d_world_seal_seam -Wl,--wrap=glBlitFramebuffer -Wl,--wrap=glDrawArrays)
     target_link_options(n64c_test_f3d_world_seal_gl PRIVATE ${fast3d_world_seal_seam})

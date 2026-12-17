@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Linux backend of the host seam, process part (os/n64c_host.h): the fixed-address guest stacks and the stderr tee. Kept
+/* Linux backend of the host seam, process part (os/n64c_host.h): the guest stacks below 0x80000000 and the stderr tee. Kept
  * apart from os_posix.c, which needs the address-window module, so the scheduler links without it. */
 #define _GNU_SOURCE
 #include "n64c_host.h"
 #if defined(__linux__)
 #include <errno.h>
+#include "stack_place.h"
 #include "../core/n64c_wake.h"
 #include <fcntl.h>
 #include <poll.h>
@@ -49,29 +50,84 @@ void n64c_host_sleep_until(const struct timespec *due)
     }
 }
 
-/* Each slot runs on its own stack at a fixed host address (a guard page below each), so host addresses the game
- * stores in guest RAM (pointers to its locals) do not depend on host allocation order or ASLR. */
-#define STACK_BASE ((uintptr_t)0x60000000u) /* between the i386 brk heap and the top-down mmap area; guest windows start at 0x80000000 */
+/* Each slot runs on its own stack (a guard below each) in one range below the guest windows, at 0x60000000 (between the i386
+ * brk heap and the top-down mmap area) when it is free, so the host addresses the game stores in guest RAM (pointers to its
+ * locals) are guest words and do not depend on host allocation order or ASLR. Anything that already holds 0x60000000 (a
+ * library, the Android emulator's address space) moves the range to the nearest free one (os/stack_place.h). */
 static unsigned char *guest_stacks;
 static size_t guest_stacks_bytes;
+static char stack_moved[192]; /* the line that names a moved range, written by the first n64c_host_guest_stack */
+static int stack_take(void *context,uintptr_t at,size_t bytes)
+{
+    (void)context;
+    void *got=mmap((void *)at,bytes,PROT_NONE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE|MAP_FIXED_NOREPLACE,-1,0);
+    if (got==MAP_FAILED) return 0;
+    if (got!=(void *)at) { (void)munmap(got,bytes);return 0; } /* a kernel before 4.17 reads the flag as a hint */
+    return 1;
+}
+/* The lowest line of /proc/self/maps that overlaps [at, at+bytes) (the file lists mappings in address order). */
+static int stack_busy(void *context,uintptr_t at,size_t bytes,uintptr_t *lo,uintptr_t *hi)
+{
+    (void)context;
+    FILE *maps=fopen("/proc/self/maps","re");
+    if (!maps) return 0;
+    char line[256];
+    int found=0,start=1;
+    while (!found && fgets(line,sizeof line,maps)) {
+        const int line_start=start;
+        start=strchr(line,'\n')!=NULL; /* a long path continues on the next read: only a line's start names a range */
+        unsigned long long a,b;
+        if (!line_start || sscanf(line,"%llx-%llx",&a,&b)!=2) continue;
+        if (a<(unsigned long long)at+bytes && b>at) {
+            *lo=(uintptr_t)a;
+            *hi=b>(unsigned long long)UINTPTR_MAX ? UINTPTR_MAX : (uintptr_t)b;
+            found=1;
+        }
+    }
+    fclose(maps);
+    return found;
+}
+int n64c_host_guest_stack_reserve(size_t slot_bytes)
+{
+    if (guest_stacks) return 1;
+    const N64cStackPlaceOps ops={NULL,stack_take,stack_busy};
+    const size_t total=(size_t)N64C_GUEST_STACK_SLOTS*slot_bytes;
+    const uintptr_t at=n64c_stack_place(&ops,total);
+    if (!at) return 0;
+    guest_stacks=(unsigned char *)at;
+    guest_stacks_bytes=(total+N64C_STACK_GRANULE-1)&~(size_t)(N64C_STACK_GRANULE-1);
+    if (at!=N64C_STACK_PREFERRED) {
+        uintptr_t lo=0,hi=0;
+        if (stack_busy(NULL,N64C_STACK_PREFERRED,total,&lo,&hi))
+            snprintf(stack_moved,sizeof stack_moved,"guest-stack: 0x%08lx is taken (%#lx-%#lx is mapped), the guest thread stacks are at 0x%08lx",
+                     (unsigned long)N64C_STACK_PREFERRED,(unsigned long)lo,(unsigned long)hi,(unsigned long)at);
+        else
+            snprintf(stack_moved,sizeof stack_moved,"guest-stack: 0x%08lx is taken, the guest thread stacks are at 0x%08lx",
+                     (unsigned long)N64C_STACK_PREFERRED,(unsigned long)at);
+    }
+    return 1;
+}
+#if defined(__ANDROID__)
+/* Android loads the game as a library into a process the emulator's goldfish address space and the GPU driver already use:
+ * the stacks are held when the library loads, beside the guest windows (os_posix.c hold_windows). */
+__attribute__((constructor)) static void hold_guest_stacks(void) { (void)n64c_host_guest_stack_reserve(N64C_GUEST_STACK_SLOT); }
+#endif
 void *n64c_host_guest_stack(int slot,size_t bytes,size_t slot_bytes,size_t guard_bytes)
 {
-    if (!guest_stacks) {
-        const size_t total=64u*slot_bytes;
-        const int flags=MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE;
-        void *at=mmap((void *)STACK_BASE,total,PROT_NONE,flags|MAP_FIXED_NOREPLACE,-1,0);
-        if (at!=(void *)STACK_BASE) {
-            const char *why=at==MAP_FAILED ? strerror(errno) : "the kernel placed it elsewhere";
-            if (at!=MAP_FAILED) (void)munmap(at,total);
-            /* The game keeps pointers to its stack locals in guest RAM, so a stack anywhere else would make every run
-             * differ. A taken address is a launch error, named, never a run that only looks the same. */
-            fprintf(stderr,"boot-missing: guest-stack-address (0x%08lx is taken: %s)\n",(unsigned long)STACK_BASE,why);
-            fflush(stderr);
-            _Exit(78);
-        }
-        guest_stacks=at;
-        guest_stacks_bytes=total;
+    if (!guest_stacks && !n64c_host_guest_stack_reserve(slot_bytes)) {
+        /* Every range of the band is held in part: there is no place where the stack locals have guest words. */
+        fprintf(stderr,"boot-missing: guest-stack-address (no free %lu MiB range between 0x%08lx and 0x%08lx)\n",
+                (unsigned long)((size_t)N64C_GUEST_STACK_SLOTS*slot_bytes>>20),(unsigned long)N64C_STACK_FLOOR,
+                (unsigned long)N64C_STACK_CEILING);
+        fflush(stderr);
+        _Exit(78);
     }
+    if (stack_moved[0]) {
+        fprintf(stderr,"%s\n",stack_moved);
+        fflush(stderr);
+        stack_moved[0]=0;
+    }
+    if (slot<0 || (size_t)slot*slot_bytes+guard_bytes+bytes>guest_stacks_bytes) abort();
     unsigned char *base=guest_stacks+(size_t)slot*slot_bytes+guard_bytes;
     if (mprotect(base,bytes,PROT_READ|PROT_WRITE)) abort();
     return base;

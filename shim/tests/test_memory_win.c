@@ -104,9 +104,11 @@ int main(int argc,char **argv)
     N64cMemoryConfig invalid=config;
     invalid.rdram_bytes=0x1000;
     CHECK(!n64c_memory_open(&invalid));
-    /* an address already in use is never replaced */
-    void *blocker=VirtualAlloc((void *)(uintptr_t)0xA0000000u,4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
-    CHECK(blocker==(void *)(uintptr_t)0xA0000000u);
+    /* an address already in use is never replaced (the cartridge's KSEG1 window: RDRAM's windows are the launcher's
+     * placeholders, which nothing else can take) */
+    void *blocker=VirtualAlloc((void *)(uintptr_t)0xB0000000u,4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+    CHECK(blocker==(void *)(uintptr_t)0xB0000000u);
+    CHECK(VirtualAlloc((void *)(uintptr_t)0xA0000000u,4096,MEM_RESERVE,PAGE_NOACCESS)==NULL);
     *(u32 *)blocker=0x11223344;
     CHECK(!n64c_memory_open(&config) && *(u32 *)blocker==0x11223344);
     CHECK(VirtualFree(blocker,0,MEM_RELEASE));

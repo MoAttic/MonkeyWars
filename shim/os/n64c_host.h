@@ -141,10 +141,22 @@ int n64c_host_process_start(int argc, char **argv);
 int n64c_host_run(int (*body)(int, char **), int argc, char **argv);
 
 /* ---- guest threads (n64c_sched.c) ---- */
-/* The fixed-address stack of a guest thread slot (STACK bytes, guard below), or NULL where the OS places thread stacks
- * itself (Windows i386, which stores host pointers). Linux and Windows x86_64 place every slot at the same fixed address, so
- * the pointers to locals the game stores in guest RAM have guest words, the same on every run. A taken address is the named
- * stop boot-missing: guest-stack-address (exit 78): no stack is placed anywhere else. */
+/* Every guest thread slot has a stack of N64C_GUEST_STACK_BYTES with a guard below it, N64C_GUEST_STACK_SLOTS slots in all. */
+#define N64C_GUEST_STACK_BYTES (1u << 20)
+#define N64C_GUEST_STACK_GUARD 0x10000u
+#define N64C_GUEST_STACK_SLOT (N64C_GUEST_STACK_BYTES + N64C_GUEST_STACK_GUARD)
+#define N64C_GUEST_STACK_SLOTS 64u
+#define N64C_GUEST_STACK_TOTAL ((size_t)N64C_GUEST_STACK_SLOTS * N64C_GUEST_STACK_SLOT)
+/* Reserve the stacks of every slot (N64C_GUEST_STACK_SLOTS of slot_bytes) now, at 0x60000000 when it is free and otherwise in
+ * the nearest free range below the guest windows (os/stack_place.h). main calls it first, before SDL, OpenGL, Vulkan or an
+ * audio driver can take the range. 1 held (or nothing to hold on this host); 0 when the band has no free range left, and the
+ * first n64c_host_guest_stack then makes the named stop, once the log is open. */
+int n64c_host_guest_stack_reserve(size_t slot_bytes);
+/* The stack of a guest thread slot (bytes long, guard below), or NULL where the OS places thread stacks itself (Windows i386,
+ * which stores host pointers). On Linux, Android and Windows x86_64 the stacks lie below 0x80000000, so the pointers to locals
+ * the game stores in guest RAM have guest words; they are the same on every run where 0x60000000 is free. A moved range is
+ * named on stderr once. Only a band with no free range of the size is the named stop boot-missing: guest-stack-address
+ * (exit 78). */
 void *n64c_host_guest_stack(int slot, size_t bytes, size_t slot_bytes, size_t guard_bytes);
 int n64c_host_in_guest_stack(uintptr_t addr);
 /* The host range [*lo, *hi) of every guest thread stack; 0 where there is none (Windows i386, or before the first thread). */

@@ -1762,7 +1762,6 @@ extern "C" int n64c_f3d_run(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N6
     f3d->last_live_deferred = deferred;
 #else
     const int commands = render(f3d, mem, dl, &f3d->arena, stats, nullptr);
-    f3d->last_live_deferred = false;
 #endif
 #if RAGE_NATIVE_SETTINGS
     if (f3d->trace_cursor) f3d->surface_cursors[f3d->surface] = f3d->cursor;
@@ -3790,7 +3789,12 @@ extern "C" int n64c_f3d_is_software(const N64cF3d* f3d)
 }
 extern "C" int n64c_f3d_last_deferred(const N64cF3d* f3d)
 {
+#if RAGE_NATIVE_SETTINGS
     return f3d && f3d->last_live_deferred ? 1 : 0;
+#else
+    (void)f3d;
+    return 0;
+#endif
 }
 
 extern "C" void n64c_f3d_close(N64cF3d* f3d)

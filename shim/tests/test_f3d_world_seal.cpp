@@ -456,6 +456,95 @@ void vm_seams_at_native_scale(N64c::F3dWorldTarget& world)
     }
 }
 
+// A wall seam seen past the edge of a nearer pillar, as the camera runs along the wall. The wall is two coplanar quads
+// near 0.99 that leave a sub-pixel gap at 100.5, so column 100 (row 100 transposed) shows the clear. The pillar at 0.97
+// slides across the wall from one side, its edge at `edge`. It sits at about a third of the wall's distance, and a seam
+// pixel must be sealed wherever its edge is.
+struct PillarFrame {
+    float edge;
+    bool left, transpose;
+};
+PillarFrame pillar_frame;
+
+void draw_pillar_scene(float gap)
+{
+    begin_scene();
+    const PillarFrame f = pillar_frame;
+    const auto at = [&](float along, float across, float depth) {
+        return f.transpose ? Vertex{across, along, depth} : Vertex{along, across, depth};
+    };
+    const auto wall = [](float along) { return 0.985f + (along - 20.0f) * (0.005f / 160.0f); };
+    const float seam = 0.05f * gap;
+    const float low = 100.5f - seam, high = 100.5f + seam;
+    fill(quad(at(20, 20, wall(20)), at(low, 20, wall(low)), at(low, 60, wall(low)), at(20, 60, wall(20))), kWall);
+    fill(quad(at(high, 20, wall(high)), at(180, 20, wall(180)), at(180, 60, wall(180)), at(high, 60, wall(high))),
+         kPanelLeft);
+    const float x0 = f.left ? 10.0f : f.edge, x1 = f.left ? f.edge : 190.0f;
+    fill(quad(at(x0, 10, 0.97f), at(x1, 10, 0.97f), at(x1, 70, 0.97f), at(x0, 70, 0.97f)), kPanelRight);
+    glDisable(GL_DEPTH_TEST);
+}
+
+void draw_pillar_seam()
+{
+    draw_pillar_scene(1.0f);
+}
+
+void draw_pillar_joined()
+{
+    draw_pillar_scene(0.0f);
+}
+
+// Regression: the seal predicted the wall's depth at a seam pixel from the wall pixel beside it and the pixel past
+// that. When the pixel past it was the pillar, that step was the jump to the pillar, not the wall's slope: the
+// prediction ran past the clear and the seam stayed red in the frames where the pillar's edge sat two pixels off the
+// seam. Running along a wall, every nearer edge sweeping across a seam showed it as a 1 px red line for a frame.
+void seam_beside_nearer_pillar(N64c::F3dWorldTarget& world)
+{
+    int frames = 0, red_frames = 0, red_pixels = 0, wrong_pixels = 0, seam_pixels = 0;
+    for (const bool transpose : {false, true})
+        for (const bool left : {true, false})
+            for (float edge = left ? 90.0f : 101.0f; left ? edge < 100.45f : edge <= 111.0f; edge += 0.5f) {
+                pillar_frame = {edge, left, transpose};
+                // The wall recedes toward a pillar on the right. With its edge in (102.5, 103.5] only two wall pixels
+                // lie between the gap and the pillar: no step of the wall's own is left to carry, and the far pixel
+                // reads as behind both its sides, as it did before this test. Its seam must still close.
+                const bool band = !left && edge > 102.5f && edge <= 103.5f;
+                const Picture raw = raw_picture(draw_pillar_seam), joined = raw_picture(draw_pillar_joined);
+                const Picture sealed = in_place(world, draw_pillar_seam, {0, 0, kW, kH});
+                const Picture target = composite(world, kW, kH, false, false, draw_pillar_seam);
+                int red = 0, wrong = 0, seams = 0;
+                for (int y = 0; y < kH; ++y)
+                    for (int x = 0; x < kW; ++x) {
+                        const bool seam = reddish(raw.at(x, y)) && !reddish(joined.at(x, y));
+                        seams += seam;
+                        for (const Picture* p : {&sealed, &target}) {
+                            const bool differs = !same(p->at(x, y), raw.at(x, y));
+                            red += reddish(p->at(x, y)) && !reddish(joined.at(x, y));
+                            wrong += differs != seam && !band;
+                            if (differs != seam && !band && wrong_pixels + wrong <= 8)
+                                std::fprintf(stderr, "world_seal: pillar %s %s edge %.2f %s: pixel %d,%d %s\n",
+                                             left ? "left" : "right", transpose ? "horizontal" : "vertical", edge,
+                                             p == &sealed ? "in place" : "world target", x, y,
+                                             seam ? "is a seam left as drawn" : "changed off a seam");
+                        }
+                    }
+                ++frames;
+                red_frames += red > 0;
+                red_pixels += red;
+                wrong_pixels += wrong;
+                seam_pixels += seams;
+                if (red > 0 && red_frames <= 4)
+                    std::fprintf(stderr, "world_seal: pillar %s of a %s seam, edge %.2f: %d seam pixels red\n",
+                                 left ? "left" : "right", transpose ? "horizontal" : "vertical", edge, red / 2);
+            }
+    std::printf("world_seal: pillar sweep: %d frames, %d seam pixels, %d frames with a red seam, %d red, "
+                "%d changed off a seam\n",
+                frames, seam_pixels, red_frames, red_pixels, wrong_pixels);
+    check(seam_pixels >= frames * 30, "every pillar frame holds a seam the length of the wall");
+    check(red_frames == 0, "no frame of the pillar sweep leaves the seam red");
+    check(wrong_pixels == 0, "the seal changes exactly the seam pixels in every pillar frame");
+}
+
 // The in place seal reads the surface where it is: it copies nothing out of it, shades only the clip and copies only
 // the clip back. It used to copy the whole surface's colour and depth out, shade the whole surface and copy the whole
 // surface back through a scissor for every view, so a four view split screen moved the surface four times over.
@@ -575,6 +664,7 @@ void run()
     check(native_changed == raw_red, "the in place seal changes exactly the fog red seam pixels");
 
     vm_seams_at_native_scale(world);
+    seam_beside_nearer_pillar(world);
     in_place_seal_touches_only_its_clip(world);
 
     world.Destroy();

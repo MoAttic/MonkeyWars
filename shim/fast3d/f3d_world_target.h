@@ -101,9 +101,13 @@ class F3dWorldTarget final : public F3dWorldPass {
     bool PrepareAreaProgram();
     bool PrepareSealProgram();
     bool PrepareMsaaPrograms();
+    bool PrepareCopyProgram();
+    bool PrepareResolved(int width, int height, GLint format);
     // Seals color and depth (both of the sealed image's size) inside bounds into the sealed image, shading only shade.
     void Seal(GLuint color_texture, GLuint depth_texture, F3dWorldRect bounds, F3dWorldRect shade) const;
     void SealInPlaceMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region);
+    void SealResolvedMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region, GLuint native,
+                          const F3dWorldGlState* tracked);
     GLint native_framebuffer = 0;
     bool smooth = false;
     // The world target at the render scale: its framebuffer, colour and depth. The in place seal never allocates it.
@@ -114,10 +118,15 @@ class F3dWorldTarget final : public F3dWorldPass {
     MsaaImage sealed_ms;
     MsaaSamplesCache samples_cache;
     F3dMsaaGl msaa_gl;
-    GLuint program = 0, vao = 0, seal_program = 0, seal_ms_program = 0, copy_ms_program = 0;
-    GLint destination_size = -1, seal_color = -1, seal_depth = -1, seal_bounds = -1;
-    GLint seal_ms_color = -1, seal_ms_depth = -1, seal_ms_bounds = -1, seal_ms_sample = -1;
-    GLint copy_ms_color = -1, copy_ms_sample = -1;
+    GLuint program = 0, vao = 0, seal_program = 0, seal_ms_program = 0, copy_ms_program = 0, copy_program = 0;
+    GLint destination_size = -1, seal_color = -1, seal_depth = -1, seal_bounds = -1, seal_runs = -1;
+    GLint seal_ms_color = -1, seal_ms_depth = -1, seal_ms_bounds = -1, seal_ms_runs = -1, seal_ms_sample = -1;
+    GLint copy_ms_color = -1, copy_ms_sample = -1, copy_color = -1;
+    // A multisampled surface the seal cannot read per sample, resolved inside the region (SealResolvedMsaa): its
+    // colour in the surface's own format, which a resolving blit needs, and its depth.
+    Image resolved;
+    GLuint resolved_depth = 0;
+    GLint resolved_format = 0;
     int reported_native_width = 0, reported_native_height = 0;
     int reported_width = 0, reported_height = 0;
     bool reported_smooth = false;
@@ -390,14 +399,27 @@ inline bool F3dWorldTarget::PrepareAreaProgram()
 
 // Shared seal body for single-sampled (sampler2D) and per-sample multisampled (sampler2DMS) passes.
 // The preamble supplies color_at(ivec2) and depth_at(ivec2).
+//
+// A pixel at the depth clear shows the cartridge's fog fill: nothing was drawn there. Such a pixel closes a run of up
+// to reach gap pixels along an axis (F3dSealReach): at 2400x1080 a sub-pixel N64 gap is a slit 2 to 5 pixels wide,
+// and a run of 1 left every pixel of it red. Nothing passes through a cleared pixel, so no concave crease can lie
+// there and the surfaces that end its run need not be carried on to it either. A drawn pixel seen through a gap keeps
+// the run of 1 and the carried bound: there the seal must tell a gap from a crease, and a drawn pixel is never fog red.
 inline const char* WorldSealFragmentBody()
 {
     return R"(
         uniform ivec4 bounds;
+        uniform ivec2 reach;
         out vec4 color_out;
         const float kGap = 1.0 / 65536.0;
         const int kNotch = 3;
         bool inside(ivec2 p) { return all(greaterThanEqual(p, bounds.xy)) && all(lessThanEqual(p, bounds.zw)); }
+        bool cleared(float d) { return d >= 1.0; }
+        // The widest run along s a pixel at depth d closes: reach for the depth clear, 1 for a drawn pixel.
+        int limit(ivec2 s, float d) {
+            if (!cleared(d)) return 1;
+            return s.y == 0 ? reach.x : s.x == 0 ? reach.y : 1;
+        }
         // How far the surface at n recedes over one step toward p, read from the two steps beyond n. A plane changes as
         // much over each step. A step onto another surface is a jump, not a slope: onto a pillar nearer than the wall
         // beside a seam, or onto the gap of a seam further on. The step that changes less is the surface's own.
@@ -421,40 +443,79 @@ inline const char* WorldSealFragmentBody()
             if (d <= dn + kGap) return false;
             return d > dn + recede(n, s, dn) + kGap;
         }
-        // Whether p lies behind the surfaces on both sides of it along s. Check both neighbours against d before
-        // running recede(): on sloped planes one side is closer and the opposite side is farther, so checking both
-        // sides first eliminates >99% of recede() fetches while keeping the exact same predicate.
-        bool across(ivec2 p, ivec2 s, float d) {
-            ivec2 a = p + s;
-            ivec2 b = p - s;
-            if (!inside(a) || !inside(b)) return false;
-            float da = depth_at(a);
-            if (d <= da + kGap) return false;
-            float db = depth_at(b);
-            if (d <= db + kGap) return false;
-            return d > da + recede(a, s, da) + kGap && d > db + recede(b, -s, db) + kGap;
+        // How many steps from p along s the nearer surface lies that ends the run of gap pixels p is in, within most
+        // steps: 0 when no surface ends it there. A pixel on the way that is not nearer than d is part of the run. The
+        // first nearer one ends it if d lies behind it carried on to p, so a plane receding toward p (a concave
+        // crease) ends nothing. A cleared p takes no carry. A drawn pixel's run is 1: its neighbour decides at once.
+        int ends(ivec2 p, ivec2 s, float d, int most) {
+            for (int k = 1; k <= most; ++k) {
+                ivec2 q = p + k * s;
+                if (!inside(q)) return 0;
+                float dq = depth_at(q);
+                if (d <= dq + kGap) continue;
+                if (cleared(d)) return k;
+                return d > dq + float(k) * recede(q, s, dq) + kGap ? k : 0;
+            }
+            return 0;
         }
+        // The run of gap pixels through p along s, ended by nearer surfaces a steps on and b steps back, with no more
+        // than limit(s, d) pixels in it: (a, b), or (0, 0). One side read first: most pixels of a frame stop there.
+        ivec2 run(ivec2 p, ivec2 s, float d) {
+            int most = limit(s, d);
+            int a = ends(p, s, d, most);
+            if (a == 0) return ivec2(0);
+            int b = ends(p, -s, d, most + 1 - a);
+            return b == 0 ? ivec2(0) : ivec2(a, b);
+        }
+        bool across(ivec2 p, ivec2 s, float d) { return run(p, s, d).x > 0; }
         bool straight(ivec2 p, float d) { return across(p, ivec2(1, 0), d) || across(p, ivec2(0, 1), d); }
         // Whether p is where seams meet: each side of it that is not a nearer surface is a seam pixel sealed straight.
-        bool junction(ivec2 p, float d) {
+        // A cleared p also lies on a diagonal seam two pixels thick when such a side is a cleared pixel across the same
+        // diagonal. Two surfaces touching at a corner leave the clear beside p, which is neither, so that pixel keeps
+        // its colour, and a drawn pixel keeps the rule as it was.
+        bool junction(ivec2 p, ivec2 diagonal, float d) {
             for (int i = 0; i < 4; ++i) {
                 ivec2 n = p + (i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(0, 1) : ivec2(0, -1));
                 if (!inside(n)) return false;
                 float dn = depth_at(n);
-                if (d <= dn + kGap && !straight(n, dn)) return false;
+                if (d <= dn + kGap && !straight(n, dn) && !(cleared(d) && cleared(dn) && across(n, diagonal, dn)))
+                    return false;
             }
             return true;
         }
-        // Whether the run of gap pixels from p along t ends at a nearer surface within kNotch pixels.
-        bool closed(ivec2 p, ivec2 inward, ivec2 t, float d) {
-            for (int k = 1; k <= kNotch; ++k) {
+        // Whether the run of gap pixels from p along t, each with a nearer surface within most steps inward, ends at a
+        // nearer surface within kNotch N64 pixels.
+        bool closed(ivec2 p, ivec2 inward, ivec2 t, float d, int most, int notch) {
+            for (int k = 1; k <= notch; ++k) {
                 ivec2 q = p + k * t;
                 if (!inside(q)) return false;
                 float dq = depth_at(q);
-                if (behind(q, inward, dq)) continue;
+                if (ends(q, inward, dq, cleared(dq) ? most : 1) > 0) continue;
                 return d > dq + kGap;
             }
             return false;
+        }
+        // A gap run cut by the edge of the view along s: p lies within limit(s, d) pixels of that edge, no surface
+        // between p and the edge is nearer, and a nearer surface inward ends the run within the reach left. Its colour
+        // comes from that surface when the run along the edge closes both ways, as a seam crossing the edge does.
+        // Geometry crossing the edge runs on along it and keeps its pixels.
+        bool edge(ivec2 p, ivec2 s, float d, out vec4 color) {
+            int most = limit(s, d);
+            int low = s.y == 0 ? p.x - bounds.x : p.y - bounds.y;
+            int high = s.y == 0 ? bounds.z - p.x : bounds.w - p.y;
+            int out_steps = min(low, high);
+            if (out_steps >= most || low == high) return false;
+            ivec2 inward = low < high ? s : -s;
+            for (int k = 1; k <= out_steps; ++k)
+                if (d > depth_at(p - k * inward) + kGap) return false;
+            int k = ends(p, inward, d, most - out_steps);
+            if (k == 0) return false;
+            int notch = kNotch * (s.y == 0 ? reach.y : reach.x);
+            ivec2 t = s.yx;
+            if (!closed(p, inward, t, d, most - out_steps, notch) || !closed(p, inward, -t, d, most - out_steps, notch))
+                return false;
+            color = color_at(p + k * inward);
+            return true;
         }
         void main() {
             ivec2 p = ivec2(gl_FragCoord.xy);
@@ -466,34 +527,31 @@ inline const char* WorldSealFragmentBody()
             float d = depth_at(p);
             vec4 sum = vec4(0.0);
             float count = 0.0;
-            if (across(p, ivec2(1, 0), d)) {
-                sum += color_at(p - ivec2(1, 0)) + color_at(p + ivec2(1, 0));
-                count += 2.0;
-            }
-            if (across(p, ivec2(0, 1), d)) {
-                sum += color_at(p - ivec2(0, 1)) + color_at(p + ivec2(0, 1));
-                count += 2.0;
+            // Each run's two ends, the nearer one weighted more: the mean of both neighbours for a run of 1.
+            for (int i = 0; i < 2; ++i) {
+                ivec2 s = i == 0 ? ivec2(1, 0) : ivec2(0, 1);
+                ivec2 r = run(p, s, d);
+                if (r.x > 0) {
+                    sum += color_at(p + r.x * s) * float(r.y) + color_at(p - r.y * s) * float(r.x);
+                    count += float(r.x + r.y);
+                }
             }
             if (count == 0.0) {
-                if (across(p, ivec2(1, 1), d) && junction(p, d)) {
+                if (across(p, ivec2(1, 1), d) && junction(p, ivec2(1, 1), d)) {
                     sum += color_at(p - ivec2(1, 1)) + color_at(p + ivec2(1, 1));
                     count += 2.0;
-                } else if (across(p, ivec2(1, -1), d) && junction(p, d)) {
+                } else if (across(p, ivec2(1, -1), d) && junction(p, ivec2(1, -1), d)) {
                     sum += color_at(p - ivec2(1, -1)) + color_at(p + ivec2(1, -1));
                     count += 2.0;
                 }
             }
-            if (count == 0.0 &&
-                (p.x == bounds.x || p.x == bounds.z || p.y == bounds.y || p.y == bounds.w)) {
-                for (int i = 0; i < 2 && count == 0.0; ++i) {
-                    ivec2 s = i == 0 ? ivec2(1, 0) : ivec2(0, 1);
-                    bool low = !inside(p - s), high = !inside(p + s);
-                    if (low == high) continue;
-                    ivec2 inward = low ? s : -s, t = s.yx;
-                    if (behind(p, inward, d) && closed(p, inward, t, d) && closed(p, inward, -t, d)) {
-                        sum = color_at(p + inward);
-                        count = 1.0;
-                    }
+            int band = cleared(d) ? max(reach.x, reach.y) : 1;
+            if (count == 0.0 && (p.x - bounds.x < band || bounds.z - p.x < band || p.y - bounds.y < band ||
+                                 bounds.w - p.y < band)) {
+                vec4 color;
+                if (edge(p, ivec2(1, 0), d, color) || edge(p, ivec2(0, 1), d, color)) {
+                    sum = color;
+                    count = 1.0;
                 }
             }
             color_out = count > 0.0 ? sum / count : own;
@@ -515,8 +573,58 @@ inline bool F3dWorldTarget::PrepareSealProgram()
     seal_color = glGetUniformLocation(seal_program, "world_color");
     seal_depth = glGetUniformLocation(seal_program, "world_depth");
     seal_bounds = glGetUniformLocation(seal_program, "bounds");
+    seal_runs = glGetUniformLocation(seal_program, "reach");
     if (!vao) glGenVertexArrays(1, &vao);
     return true;
+}
+
+// Draws the sealed image's pixel under each fragment: every sample a fragment covers takes it.
+inline bool F3dWorldTarget::PrepareCopyProgram()
+{
+    if (copy_program) return true;
+    const char* fragment = R"(
+        uniform highp sampler2D world_color;
+        out vec4 color_out;
+        void main() { color_out = texelFetch(world_color, ivec2(gl_FragCoord.xy), 0); }
+    )";
+    copy_program = BuildGlProgram("world copy", WorldShaderVersion(), WorldCoverVertex(), fragment);
+    if (!copy_program) return false;
+    copy_color = glGetUniformLocation(copy_program, "world_color");
+    if (!vao) glGenVertexArrays(1, &vao);
+    return true;
+}
+
+// The resolved colour (in format, the surface's colour format) and depth at w x h.
+inline bool F3dWorldTarget::PrepareResolved(int w, int h, GLint format)
+{
+    if (resolved.width == w && resolved.height == h && resolved_format == format) return resolved.complete;
+    if (!WorldImageFits(w, h)) {
+        ReportWorldImage("resolved", w, h, "exceeds the GL limits");
+        return false;
+    }
+    GLint draw, read, texture;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    if (!resolved.framebuffer) {
+        glGenFramebuffers(1, &resolved.framebuffer);
+        glGenTextures(1, &resolved.texture);
+        glGenTextures(1, &resolved_depth);
+    }
+    const GLenum layout = format == GL_RGB8 ? GL_RGB : GL_RGBA;
+    WorldImageAttach(resolved.framebuffer, GL_COLOR_ATTACHMENT0, resolved.texture, format, layout, GL_UNSIGNED_BYTE, w,
+                     h);
+    WorldImageAttach(resolved.framebuffer, GL_DEPTH_STENCIL_ATTACHMENT, resolved_depth, GL_DEPTH24_STENCIL8,
+                     GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, w, h);
+    resolved.complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    resolved.width = w;
+    resolved.height = h;
+    resolved_format = format;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (!resolved.complete) ReportWorldImage("resolved", w, h, "is an incomplete framebuffer");
+    return resolved.complete;
 }
 
 inline bool F3dWorldTarget::PrepareMsaaPrograms()
@@ -536,6 +644,7 @@ inline bool F3dWorldTarget::PrepareMsaaPrograms()
         seal_ms_color = glGetUniformLocation(seal_ms_program, "world_color");
         seal_ms_depth = glGetUniformLocation(seal_ms_program, "world_depth");
         seal_ms_bounds = glGetUniformLocation(seal_ms_program, "bounds");
+        seal_ms_runs = glGetUniformLocation(seal_ms_program, "reach");
         seal_ms_sample = glGetUniformLocation(seal_ms_program, "sample_index");
     }
     if (!copy_ms_program) {
@@ -593,6 +702,7 @@ inline void F3dWorldTarget::Seal(GLuint color_texture, GLuint depth_texture, F3d
     glUniform1i(seal_color, 0);
     glUniform1i(seal_depth, 1);
     glUniform4i(seal_bounds, x0, y0, x1, y1);
+    glUniform2i(seal_runs, seal_reach.x, seal_reach.y);
     glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
@@ -674,10 +784,10 @@ inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorld
 
 // Seals a multisampled surface per sample index into sealed_ms, then copies sealed samples back into the bound
 // multisampled surface inside region using glSampleMaski (works on both OpenGL 3.2 and OpenGL ES 3.1, where
-// glBlitFramebuffer into a multisampled draw framebuffer is invalid). Falls back cleanly when unsupported.
+// glBlitFramebuffer into a multisampled draw framebuffer is invalid). A surface it cannot read per sample is sealed
+// resolved: multisampled renderbuffers, or a GL without multisample textures (OpenGL ES 3.0, refused storage).
 inline void F3dWorldTarget::SealInPlaceMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region)
 {
-    if (!surface.color || !surface.depth || !msaa_gl.Init()) return;
     F3dWorldGlState tracked;
     const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
     GLint bound = 0;
@@ -687,6 +797,10 @@ inline void F3dWorldTarget::SealInPlaceMsaa(const F3dWorldSurface& surface, F3dW
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
     if (bound == 0) return;
     const GLuint native = (GLuint)bound;
+    if (!surface.color || !surface.depth || !msaa_gl.Init()) {
+        SealResolvedMsaa(surface, clip, region, native, has_tracked ? &tracked : nullptr);
+        return;
+    }
     int samples = surface.samples;
     if (samples_cache.fbo == native && samples_cache.color == surface.color && samples_cache.width == surface.width &&
         samples_cache.height == surface.height && samples_cache.requested == surface.samples &&
@@ -698,8 +812,11 @@ inline void F3dWorldTarget::SealInPlaceMsaa(const F3dWorldSurface& surface, F3dW
         samples = fb_samples > 1 ? (int)fb_samples : surface.samples;
         samples_cache = {native, surface.color, surface.width, surface.height, surface.samples, samples};
     }
-    if (!msaa_gl.Supported(samples)) return;
-    if (!PrepareMsaaPrograms() || !PrepareSealedMsaa(surface.width, surface.height, samples)) return;
+    if (!msaa_gl.Supported(samples) || !PrepareMsaaPrograms() ||
+        !PrepareSealedMsaa(surface.width, surface.height, samples)) {
+        SealResolvedMsaa(surface, clip, region, native, has_tracked ? &tracked : nullptr);
+        return;
+    }
     KeepState keep(native, has_tracked ? &tracked : nullptr);
 #ifndef USE_OPENGLES
     const bool multisample_enabled = has_tracked ? true : (glIsEnabled(GL_MULTISAMPLE) == GL_TRUE);
@@ -722,6 +839,7 @@ inline void F3dWorldTarget::SealInPlaceMsaa(const F3dWorldSurface& surface, F3dW
     glUniform1i(seal_ms_color, 0);
     glUniform1i(seal_ms_depth, 1);
     glUniform4i(seal_ms_bounds, x0, y0, x1, y1);
+    glUniform2i(seal_ms_runs, seal_reach.x, seal_reach.y);
     for (int s = 0; s < samples; ++s) {
         msaa_gl.SetSampleMask(1u << s);
         glUniform1i(seal_ms_sample, s);
@@ -749,6 +867,48 @@ inline void F3dWorldTarget::SealInPlaceMsaa(const F3dWorldSurface& surface, F3dW
 #endif
 }
 
+// The bound multisampled surface's region is resolved, colour and depth, into the resolved image, sealed there, and the
+// sealed colour is drawn back over the region. A draw writes every sample it covers, so each pixel the seal leaves
+// takes the colour it resolves to already and the final resolve gives it back unchanged, while each sealed pixel
+// resolves to its seal. The resolving blit needs the surface's own colour format and both rectangles the same. A
+// surface without depth is left as drawn.
+inline void F3dWorldTarget::SealResolvedMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region,
+                                             GLuint native, const F3dWorldGlState* tracked)
+{
+    GLint read = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, native);
+    GLint depth_type = GL_NONE, alpha = 0;
+    glGetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
+                                          GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &depth_type);
+    glGetFramebufferAttachmentParameteriv(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                          GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE, &alpha);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read);
+    if (depth_type == GL_NONE) {
+        ReportWorldImage("multisampled surface", surface.width, surface.height, "has no depth to seal");
+        return;
+    }
+    if (!PrepareSealProgram() || !PrepareCopyProgram() ||
+        !PrepareResolved(surface.width, surface.height, alpha > 0 ? GL_RGBA8 : GL_RGB8) ||
+        !PrepareSealed(surface.width, surface.height))
+        return;
+    KeepState keep(native, tracked);
+    const int x1 = region.x + region.width, y1 = region.y + region.height;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, native);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolved.framebuffer);
+    glBlitFramebuffer(region.x, region.y, x1, y1, region.x, region.y, x1, y1,
+                      GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+    Seal(resolved.texture, resolved_depth, clip, region);
+    glBindFramebuffer(GL_FRAMEBUFFER, native);
+    glViewport(0, 0, surface.width, surface.height);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, sealed.texture);
+    glBindSampler(0, 0);
+    glUseProgram(copy_program);
+    glUniform1i(copy_color, 0);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
 inline void F3dWorldTarget::Destroy()
 {
     if (vao) glDeleteVertexArrays(1, &vao);
@@ -756,8 +916,12 @@ inline void F3dWorldTarget::Destroy()
     if (seal_program) glDeleteProgram(seal_program);
     if (seal_ms_program) glDeleteProgram(seal_ms_program);
     if (copy_ms_program) glDeleteProgram(copy_ms_program);
+    if (copy_program) glDeleteProgram(copy_program);
     if (depth) glDeleteTextures(1, &depth);
-    for (Image* image : {&target, &sealed}) {
+    if (resolved_depth) glDeleteTextures(1, &resolved_depth);
+    resolved_depth = 0;
+    resolved_format = 0;
+    for (Image* image : {&target, &sealed, &resolved}) {
         if (image->texture) glDeleteTextures(1, &image->texture);
         if (image->framebuffer) glDeleteFramebuffers(1, &image->framebuffer);
         *image = {};
@@ -766,6 +930,6 @@ inline void F3dWorldTarget::Destroy()
     if (sealed_ms.framebuffer) glDeleteFramebuffers(1, &sealed_ms.framebuffer);
     sealed_ms = {};
     samples_cache = {};
-    vao = program = seal_program = seal_ms_program = copy_ms_program = depth = 0;
+    vao = program = seal_program = seal_ms_program = copy_ms_program = copy_program = depth = 0;
 }
 } // namespace N64c

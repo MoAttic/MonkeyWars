@@ -418,7 +418,7 @@ static int color_image(void* user, uint32_t phys, uint32_t width, uint32_t heigh
                                           width != 0 && width == f3d->scanout.source_width);
 #if RAGE_NATIVE_SETTINGS
     const auto& info = f3d->interpreter->mFrameBuffers.at(fb);
-    f3d->target_sync->TrackColorSurface(fb, info.applied_width, info.applied_height);
+    f3d->target_sync->TrackColorSurface(fb, info.applied_width, info.applied_height, info.orig_width, info.orig_height);
     g_drawn_surfaces.insert(fb);
     if (f3d->world_candidate) {
         if (f3d->world_id == -1) {
@@ -1486,7 +1486,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                                                 width != 0 && width == f3d->scanout.source_width);
 #if RAGE_NATIVE_SETTINGS
         const auto& sub = gfx.mFrameBuffers.at(sub_inherited);
-        f3d->target_sync->TrackColorSurface(sub_inherited, sub.applied_width, sub.applied_height);
+        f3d->target_sync->TrackColorSurface(sub_inherited, sub.applied_width, sub.applied_height, sub.orig_width,
+                                            sub.orig_height);
 #endif
         if (!f3d->sub_surface)
             f3d->sub_surface = inherited_surface; // a list that never names an image shows the inherited one

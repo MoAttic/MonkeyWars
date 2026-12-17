@@ -24,9 +24,15 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
           color_target_complete(std::move(color_target_complete)) {}
     // The interpreter always sees the existing colour image ID. Draw multisampled into
     // a matching companion, then resolve into the original for VI copies, textures and readback.
-    void TrackColorSurface(int id, uint32_t width, uint32_t height)
+    // n64_width x n64_height is the N64 image the surface is drawn for (0 when unknown): the seal closes gap runs up to
+    // one N64 pixel at the surface's scale (F3dSealReachFor).
+    void TrackColorSurface(int id, uint32_t width, uint32_t height, uint32_t n64_width = 0, uint32_t n64_height = 0)
     {
-        color_surfaces.try_emplace(id, ColorSurface{width, height});
+        auto& surface = color_surfaces.try_emplace(id, ColorSurface{width, height}).first->second;
+        if (n64_width && n64_height) {
+            surface.n64_width = n64_width;
+            surface.n64_height = n64_height;
+        }
     }
     void SetColorSamples(uint32_t samples) { color_samples = samples; }
     // The pass seals each world range: drawn into the world target at the scale when redirect holds on a single sampled
@@ -55,6 +61,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
 #endif
         in_world = false;
         if (!world_bound) return {-1, 0, 0};
+        world_pass->SetSealReach(ReachOf(world_id, world_height));
         world_pass->End(native_width, native_height, world_clip, world_scale > 100);
         world_bound = false;
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
@@ -300,6 +307,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         const F3dWorldSurface textures{(uint32_t)(uintptr_t)in.GetFramebufferTextureId(seal_fb),
                                        (uint32_t)(uintptr_t)in.GetFramebufferDepthTextureId(seal_fb),
                                        width, height, msaa ? (int)seal_samples : 1};
+        world_pass->SetSealReach(ReachOf(seal_id, height));
         world_pass->SealInPlace(textures, seal_clip);
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
@@ -325,6 +333,14 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     }
 #endif
 
+    // The seal reach for a picture height pixels tall of colour surface id.
+    F3dSealReach ReachOf(int id, int height) const
+    {
+        const auto surface = color_surfaces.find(id);
+        if (surface == color_surfaces.end()) return {};
+        return F3dSealReachFor(height, (int)surface->second.n64_width, (int)surface->second.n64_height);
+    }
+
     void ResolveActiveColor(int id)
     {
         if (active_color != -1 && id == active_color && active_dirty) {
@@ -337,6 +353,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         uint32_t width, height;
         int draw = -1;
         uint32_t samples = 0, draw_width = 0, draw_height = 0;
+        uint32_t n64_width = 0, n64_height = 0;
         bool complete = false;
     };
     std::map<int, ColorSurface> color_surfaces;

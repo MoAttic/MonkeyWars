@@ -9,6 +9,10 @@
 // Regression: the seal ran only inside the world target, which draws a view only at a render scale other than 100, so
 // at the default scale VM 5000 drew every view unsealed. The VM scene draws the seams Artist read there at the native
 // scale, into a game surface, and seals them in place (F3dWorldTarget::SealInPlace).
+//
+// Regression: every scene above is drawn at the N64 scale, where a seam is one pixel wide. The S21 Ultra draws Level 27
+// at 2400x1080, 4.5 times that scale, and its wall seams are slits 2 pixels wide the whole view high, which the seal
+// left red. The S21 scenes draw them at that scale, single view and split screen, single sampled and multisampled.
 #ifdef USE_OPENGLES
 #include <GLES3/gl3.h>
 #else
@@ -890,30 +894,442 @@ void msaa_seams_sealed_before_resolve(N64c::F3dWorldTarget& world)
         check(pillar_raw_red_frames >= 20, "MSAA 4x pillar sweep reproduces part red seam frames before seal");
         check(pillar_red_frames == 0, "MSAA 4x pillar sweep leaves zero part red seam frames");
 
-        // Fallback when MSAA textures are unsupported or absent: no GL errors, bound target preserved, pixels intact.
-        MsaaTarget surface = make_msaa_target(msaa, kW, kH, 4);
-        glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
-        draw_seam_scene();
-        const Picture before = resolve_msaa(surface);
-        glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
-        while (glGetError() != GL_NO_ERROR) {}
-        world.ForceMsaaUnsupported();
-        world.SealInPlace({surface.color, surface.depth, surface.width, surface.height, surface.samples},
-                          {0, 0, kW, kH});
-        world.ResetMsaaCaps();
-        world.SealInPlace({0, 0, surface.width, surface.height, surface.samples}, {0, 0, kW, kH});
-        check(glGetError() == GL_NO_ERROR, "unsupported MSAA seal fallback produces no GL error");
-        GLint bound = 0;
-        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
-        check((GLuint)bound == surface.framebuffer, "unsupported MSAA seal fallback leaves surface bound");
-        const Picture after = resolve_msaa(surface);
-        bool unchanged = true;
-        for (int y = 0; y < kH; ++y)
-            for (int x = 0; x < kW; ++x)
-                unchanged = unchanged && same(before.at(x, y), after.at(x, y));
-        check(unchanged, "unsupported MSAA seal fallback leaves surface pixels untouched");
-        free_msaa_target(surface);
+        // Regression: without multisample textures (OpenGL ES 3.0, a refused storage) the surface's colour and depth
+        // are renderbuffers or cannot be read per sample, and the seal returned without a word, every seam left red.
+        // Now it resolves the clip, seals it and draws it back over every sample: no GL error, the surface stays
+        // bound, no part red seam pixel resolves, and every pixel off a seam resolves as it did.
+        for (const bool textures : {true, false}) {
+            MsaaTarget surface = make_msaa_target(msaa, kW, kH, 4);
+            glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+            draw_seam_scene();
+            const Picture before = resolve_msaa(surface);
+            glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+            while (glGetError() != GL_NO_ERROR) {}
+            if (textures) world.ForceMsaaUnsupported();
+            const N64c::F3dWorldSurface given{textures ? surface.color : 0u, textures ? surface.depth : 0u,
+                                              surface.width, surface.height, surface.samples};
+            world.SealInPlace(given, {0, 0, kW, kH});
+            world.ResetMsaaCaps();
+            check(glGetError() == GL_NO_ERROR, "unsupported MSAA seal fallback produces no GL error");
+            GLint bound = 0;
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+            check((GLuint)bound == surface.framebuffer, "unsupported MSAA seal fallback leaves surface bound");
+            // The resolved depth is one sample's: a pixel a sub-pixel seam leaves partly open keeps its tint, and
+            // each pixel left wholly open is sealed.
+            const Picture after = resolve_msaa(surface);
+            int off_seam = 0, open_before = 0, open_after = 0;
+            for (int y = 0; y < kH; ++y)
+                for (int x = 0; x < kW; ++x) {
+                    off_seam += !part_red(before.at(x, y)) && !same(before.at(x, y), after.at(x, y), 1);
+                    if (y >= kTop) continue;
+                    open_before += same(before.at(x, y), kFog);
+                    open_after += same(after.at(x, y), kFog);
+                }
+            std::printf("world_seal: MSAA 4x %s fallback: %d part red before, %d after, %d wholly open before, %d "
+                        "after, %d changed off a seam\n",
+                        textures ? "unsupported texture" : "no texture", part_red_below(before, kTop),
+                        part_red_below(after, kTop), open_before, open_after, off_seam);
+            check(open_after == 0, "the MSAA fallback seals every wholly open seam pixel");
+            check(part_red_below(after, kTop) <= part_red_below(before, kTop), "the MSAA fallback adds no red pixel");
+            check(off_seam == 0, "the MSAA fallback resolves every pixel off a seam as before");
+            free_msaa_target(surface);
+        }
     }
+}
+
+// The S21 Ultra's red slits (Level 27, 2400x1080, MSAA off, render scale 100). The world is drawn at 4.5 times the N64
+// scale, so a T junction gap of 0.4 N64 pixel down a wall is a razor straight slit 2 pixels wide from the top of the
+// view to the bottom. Every seal before closed runs of exactly 1 pixel and left all of them red.
+constexpr float kScale = 4.5f;
+constexpr int kHiW = 600, kHiH = 360;
+// The reach the in place seal takes on the S21 surface: 2400x1080 from the cartridge's 320x240 image.
+const N64c::F3dSealReach kS21Reach = N64c::F3dSealReachFor(1080, 320, 240);
+
+void set_reach(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach)
+{
+    world.SetSealReach(reach);
+}
+
+// A view of x0,y0 w x h pixels: the fog fill (depth at the clear) inside its scissor, then depth tested meshes whose
+// vertices are given in the view's N64 pixels.
+struct View {
+    int x, y, width, height;
+};
+View current_view{0, 0, kHiW, kHiH};
+
+void begin_view(View v)
+{
+    current_view = v;
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(v.x, v.y, v.width, v.height);
+    glClearColor(kFog[0] / 255.0f, kFog[1] / 255.0f, kFog[2] / 255.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glViewport(v.x, v.y, v.width, v.height);
+    glUseProgram(scene_program);
+    glUniform2f(scene_size, (float)v.width / kScale, (float)v.height / kScale);
+    glBindVertexArray(scene_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+}
+
+void end_view()
+{
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_SCISSOR_TEST);
+}
+
+// The Level 27 seams at 4.5 times the N64 scale, each mesh apart by gap times its width (zero: joined, no clear shows).
+// - The slit of the owner's capture: two coplanar wall panels the whole wall high, 0.45 N64 pixel apart (2 pixels).
+// - A wider vertical seam, 0.9 N64 pixel (4 pixels), beside a wall receding steeply toward it at a grazing angle: its
+//   surface carried across the run lies past the clear.
+// - A slot 1.6 N64 pixels wide (7 pixels): an opening the RDP shows too, whose clear stays.
+// - A horizontal seam 0.55 N64 pixel tall (2 to 3 rows).
+// - A 45 degree seam 0.4 N64 pixel across and a 30 degree seam 0.45 across, runs of 2 to 3 pixels on both axes.
+// - A shallow ceiling seam 0.4 N64 pixel tall crossing the top edge of the view, a run cut by the edge.
+// - A pillar crossing the top edge with the clear on both sides of it, and the clear around every mesh: the sky.
+void draw_s21_scene(float gap)
+{
+    begin_view({0, 0, kHiW, kHiH});
+    fill(quad({2, 4, 0.60f}, {30, 4, 0.60f}, {30, 44, 0.60f}, {2, 44, 0.60f}), kWall);
+    const float slit = 30 + 0.45f * gap, wide = 52 + 0.9f * gap;
+    fill(quad({slit, 4, 0.60f}, {52, 4, 0.60f}, {52, 44, 0.60f}, {slit, 44, 0.60f}), kPanelLeft);
+    fill(quad({wide, 4, 0.995f}, {72, 4, 0.70f}, {72, 44, 0.70f}, {wide, 44, 0.995f}), kPanelRight);
+    fill(quad({73.6f, 4, 0.60f}, {90, 4, 0.60f}, {90, 44, 0.60f}, {73.6f, 44, 0.60f}), kWall);
+    fill(quad({90, 4, 0.55f}, {130, 4, 0.55f}, {130, 20, 0.55f}, {90, 20, 0.55f}), kFloor);
+    fill(quad({90, 20 + 0.55f * gap, 0.55f}, {130, 20 + 0.55f * gap, 0.55f}, {130, 44, 0.55f}, {90, 44, 0.55f}),
+         kPanelLeft);
+
+    const float d45 = 0.4f * 1.41421356f * gap;
+    fill({{2, 48, 0.50f}, {32, 48, 0.50f}, {32, 78, 0.50f}}, kFloor);
+    fill({{2, 48 + d45, 0.50f}, {32, 78 + d45, 0.50f}, {2, 78 + d45, 0.50f}}, kWall);
+    const float rise = 50.0f * 0.57735027f, d30 = 0.45f / 0.8660254f * gap;
+    fill({{40, 48, 0.45f}, {90, 48, 0.45f}, {90, 48 + rise, 0.45f}}, kPanelRight);
+    fill({{40, 48 + d30, 0.45f}, {90, 48 + rise + d30, 0.45f}, {40, 48 + rise + d30, 0.45f}}, kPanelLeft);
+    // Each diagonal and ceiling seam ends behind a nearer frame, as a level's seams end at other geometry. Where a
+    // seam ends on the silhouette instead, its last pixels have the clear beside them and keep it, as sky would.
+    const auto frame = [](float x0, float y0, float x1, float y1) {
+        fill(quad({x0, y0, 0.30f}, {x1, y0, 0.30f}, {x1, y1, 0.30f}, {x0, y1, 0.30f}), kFloor);
+    };
+    frame(1.5f, 46, 4, 52);
+    frame(30, 74, 33.5f, 80);
+    frame(39.5f, 46.5f, 42.5f, 51);
+    frame(87, 73, 90, 80);
+    frame(94.6f, 71, 97, 78);
+
+    fill(quad({91.5f, 46, 0.40f}, {93, 46, 0.40f}, {93, 90, 0.40f}, {91.5f, 90, 0.40f}), kFloor);
+
+    const auto ceiling = [](float x) { return 74.0f + (x - 95.0f) * (10.0f / 38.0f); };
+    const float dc = 0.4f * gap;
+    fill(quad({95, 60, 0.84f}, {133.4f, 60, 0.84f}, {133.4f, ceiling(133.4f), 0.84f}, {95, ceiling(95), 0.84f}), kWall);
+    fill(quad({95, ceiling(95) + dc, 0.84f}, {133.4f, ceiling(133.4f) + dc, 0.84f}, {133.4f, 90, 0.84f},
+              {95, 90, 0.84f}),
+         kPanelRight);
+    end_view();
+}
+
+void draw_s21_seams()
+{
+    draw_s21_scene(1.0f);
+}
+
+void draw_s21_joined()
+{
+    draw_s21_scene(0.0f);
+}
+
+Picture raw_hi(void (*scene)(), int w = kHiW, int h = kHiH)
+{
+    Target t = make_target(w, h, true);
+    scene();
+    Picture p = read(t);
+    free_target(t);
+    return p;
+}
+
+Picture in_place_hi(N64c::F3dWorldTarget& world, void (*scene)(), const std::vector<N64c::F3dWorldRect>& clips,
+                    int w = kHiW, int h = kHiH)
+{
+    Target surface = make_target(w, h, true);
+    glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+    scene();
+    for (const N64c::F3dWorldRect& clip : clips) world.SealInPlace(surface_of(surface), clip);
+    Picture p = read(surface);
+    free_target(surface);
+    return p;
+}
+
+// Seam pixels left red, sky pixels changed and pixels changed off a seam, against the raw and joined pictures. A seam
+// pixel is fog red in the raw picture and not in the joined one; a sky pixel is fog red in both.
+// Also seam pixels left wholly open (the fog colour itself) and pixels changed off a seam alone.
+struct SealCount {
+    int seams = 0, red = 0, lost_sky = 0, wrong = 0, open = 0, off = 0;
+};
+
+SealCount count_seal(const Picture& raw, const Picture& joined, const Picture& sealed, const char* what,
+                     bool (*fog)(Rgb) = reddish)
+{
+    SealCount c;
+    for (int y = 0; y < raw.height; ++y)
+        for (int x = 0; x < raw.width; ++x) {
+            const bool sky = fog(joined.at(x, y));
+            const bool seam = fog(raw.at(x, y)) && !sky;
+            const bool differs = !same(sealed.at(x, y), raw.at(x, y));
+            c.seams += seam;
+            c.red += fog(sealed.at(x, y)) && !sky;
+            c.lost_sky += sky && differs;
+            c.wrong += differs != seam;
+            c.open += seam && same(sealed.at(x, y), kFog);
+            c.off += differs && !seam;
+            if (differs != seam && c.wrong <= 4)
+                std::fprintf(stderr, "world_seal: %s: pixel %d,%d %s\n", what, x, y,
+                             seam ? "is a seam left as drawn" : "changed off a seam");
+        }
+    std::printf("world_seal: %s: %d seam pixels, %d red after the seal (%d wholly open), %d sky changed, %d changed off "
+                "a seam, %d seams left\n",
+                what, c.seams, c.red, c.open, c.lost_sky, c.off, c.wrong - c.off);
+    return c;
+}
+
+void s21_wide_seams(N64c::F3dWorldTarget& world)
+{
+    std::printf("world_seal: S21 reach %dx%d\n", kS21Reach.x, kS21Reach.y);
+    check(kS21Reach.x == 5 && kS21Reach.y == 5, "2400x1080 from 320x240 closes runs up to 5 pixels");
+    const Picture raw = raw_hi(draw_s21_seams), joined = raw_hi(draw_s21_joined);
+    // The slit of the capture: 2 pixels wide on every row of the wall.
+    int slit_rows = 0;
+    for (int y = 20; y < 196; ++y) {
+        int run = 0;
+        for (int x = 125; x < 145; ++x) run += reddish(raw.at(x, y));
+        slit_rows += run == 2;
+    }
+    std::printf("world_seal: S21 slit 2 pixels wide on %d of 176 rows\n", slit_rows);
+    check(slit_rows == 176, "the scene reproduces the 2 pixel slit down the whole wall");
+    int top_edge = 0;
+    for (int x = 427; x < kHiW; ++x) top_edge += reddish(raw.at(x, kHiH - 1)) && !reddish(joined.at(x, kHiH - 1));
+    std::printf("world_seal: S21 ceiling seam crosses the top edge on %d pixels\n", top_edge);
+    check(top_edge >= 2, "the ceiling seam crosses the top edge with a run of gap pixels");
+
+    set_reach(world, kS21Reach);
+    const SealCount in_place = count_seal(raw, joined, in_place_hi(world, draw_s21_seams, {{0, 0, kHiW, kHiH}}),
+                                          "S21 in place");
+    check(in_place.seams >= 1000, "the S21 scene holds the wide seams");
+    check(in_place.red == 0, "no S21 seam pixel stays red in place");
+    check(in_place.lost_sky == 0, "the S21 sky and the 7 pixel slot keep the clear in place");
+    check(in_place.wrong == 0, "the S21 seal in place changes exactly the seam pixels");
+
+    // The world target at another render scale reads the same picture.
+    Target native = make_target(kHiW, kHiH);
+    glBindFramebuffer(GL_FRAMEBUFFER, native.framebuffer);
+    check(world.Begin(kHiW, kHiH, false), "the world pass begins at the S21 size");
+    world.Bind();
+    draw_s21_seams();
+    world.End(kHiW, kHiH, {0, 0, kHiW, kHiH}, false);
+    const SealCount target = count_seal(raw, joined, read(native), "S21 world target");
+    free_target(native);
+    check(target.red == 0 && target.lost_sky == 0 && target.wrong == 0, "the S21 world target seals exactly the seams");
+
+    // A reach of 1 is the N64 scale's: there the same seams are wide gaps the RDP shows too, and stay.
+    set_reach(world, {1, 1});
+    const SealCount narrow = count_seal(raw, joined, in_place_hi(world, draw_s21_seams, {{0, 0, kHiW, kHiH}}),
+                                        "S21 at reach 1");
+    check(narrow.red > 0, "a reach of 1 leaves the wide seams as drawn");
+}
+
+// The owner's split screen: two views one above the other, each with a slit 2 pixels wide down the whole view and one
+// 3 pixels wide, each view sealed over its own clip. Nothing outside a view's clip changes.
+void draw_s21_split_scene(float gap)
+{
+    for (const View v : {View{0, 0, kHiW, kHiH / 2 - 4}, View{0, kHiH / 2 + 4, kHiW, kHiH / 2 - 4}}) {
+        begin_view(v);
+        const float top = v.height / kScale;
+        fill(quad({0, 0, 0.60f}, {60, 0, 0.62f}, {60, top, 0.62f}, {0, top, 0.60f}), kWall);
+        fill(quad({60 + 0.45f * gap, 0, 0.62f}, {100, 0, 0.64f}, {100, top, 0.64f}, {60 + 0.45f * gap, top, 0.62f}),
+             kPanelLeft);
+        fill(quad({100 + 0.7f * gap, 0, 0.64f}, {kHiW / kScale, 0, 0.66f}, {kHiW / kScale, top, 0.66f},
+                  {100 + 0.7f * gap, top, 0.64f}),
+             kPanelRight);
+        end_view();
+    }
+}
+
+void draw_s21_split_seams()
+{
+    draw_s21_split_scene(1.0f);
+}
+
+void draw_s21_split_joined()
+{
+    draw_s21_split_scene(0.0f);
+}
+
+void s21_split_screen_slits(N64c::F3dWorldTarget& world)
+{
+    const Picture raw = raw_hi(draw_s21_split_seams), joined = raw_hi(draw_s21_split_joined);
+    set_reach(world, kS21Reach);
+    const int h = kHiH / 2 - 4;
+    const Picture sealed = in_place_hi(world, draw_s21_split_seams, {{0, 0, kHiW, h}, {0, kHiH / 2 + 4, kHiW, h}});
+    const SealCount c = count_seal(raw, joined, sealed, "S21 split screen");
+    check(c.seams >= 4 * h, "each split screen view holds a slit the whole view high");
+    check(c.red == 0, "no split screen slit stays red");
+    check(c.lost_sky == 0 && c.wrong == 0, "the split screen seal changes exactly the slit pixels");
+    // The bottom view alone: the top view's slits stay as drawn, every pixel outside the clip too.
+    const Picture bottom = in_place_hi(world, draw_s21_split_seams, {{0, kHiH / 2 + 4, kHiW, h}});
+    int outside_changed = 0, inside_red = 0;
+    for (int y = 0; y < kHiH; ++y)
+        for (int x = 0; x < kHiW; ++x) {
+            if (y >= kHiH / 2 + 4) inside_red += reddish(bottom.at(x, y)) && !reddish(joined.at(x, y));
+            else outside_changed += !same(bottom.at(x, y), raw.at(x, y));
+        }
+    check(inside_red == 0, "the bottom view's slits are sealed");
+    check(outside_changed == 0, "sealing the bottom view changes no pixel of the top view");
+}
+
+// At the N64 scale (reach 1): a 45 degree seam 0.95 pixel across leaves a staircase two pixels thick on some rows,
+// where no pixel has a nearer surface on both sides along an axis and the junction rule wanted every gap beside a
+// pixel sealed straight. Two quads touching at a corner leave the clear between them, which stays. A seam beside a
+// wall receding so steeply toward it (0.999 at the seam, 0.02 a pixel) that the wall carried one step reaches the
+// clear stays red unless a cleared pixel takes no carry.
+void draw_native_diagonal_scene(float gap)
+{
+    begin_scene();
+    // The seam runs a fifth of a pixel below the pixel centres' diagonal, so it opens two centres on most rows.
+    const float d = 0.95f * 1.41421356f * gap, low = -0.2f;
+    fill(quad({20, 10, 0.50f}, {120, 10, 0.50f}, {120, 120 + low, 0.50f}, {20, 20 + low, 0.50f}), kFloor);
+    fill(quad({20, 20 + low + d, 0.50f}, {120, 120 + low + d, 0.50f}, {120, 130, 0.50f}, {20, 130, 0.50f}), kWall);
+    fill(quad({17, 15, 0.30f}, {23, 15, 0.30f}, {23, 25, 0.30f}, {17, 25, 0.30f}), kPanelLeft);
+    fill(quad({117, 115, 0.30f}, {123, 115, 0.30f}, {123, 125, 0.30f}, {117, 125, 0.30f}), kPanelLeft);
+    fill(quad({150, 20, 0.40f}, {200, 20, 0.40f}, {200, 70, 0.40f}, {150, 70, 0.40f}), kPanelLeft);
+    fill(quad({200, 70, 0.40f}, {250, 70, 0.40f}, {250, 120, 0.40f}, {200, 120, 0.40f}), kPanelRight);
+    const float seam = 0.05f * gap;
+    fill(quad({200, 140, 0.60f}, {260.5f - seam, 140, 0.60f}, {260.5f - seam, 180, 0.60f}, {200, 180, 0.60f}), kWall);
+    fill(quad({260.5f + seam, 140, 0.999f}, {300, 140, 0.209f}, {300, 180, 0.209f}, {260.5f + seam, 180, 0.999f}),
+         kPanelRight);
+    glDisable(GL_DEPTH_TEST);
+}
+
+void draw_native_diagonal_seams()
+{
+    draw_native_diagonal_scene(1.0f);
+}
+
+void draw_native_diagonal_joined()
+{
+    draw_native_diagonal_scene(0.0f);
+}
+
+void native_diagonal_and_grazing_seams(N64c::F3dWorldTarget& world)
+{
+    const Picture raw = raw_picture(draw_native_diagonal_seams), joined = raw_picture(draw_native_diagonal_joined);
+    int thick = 0;
+    for (int y = 30; y < 110; ++y) {
+        int run = 0;
+        for (int x = 20; x < 120; ++x) run += reddish(raw.at(x, y));
+        thick += run >= 2;
+    }
+    std::printf("world_seal: native 45 degree seam two pixels thick on %d rows\n", thick);
+    check(thick >= 15, "the 45 degree seam leaves a staircase two pixels thick");
+    check(reddish(raw.at(260, 160)), "the seam beside the grazing wall shows the clear");
+    set_reach(world, {1, 1});
+    const SealCount c = count_seal(raw, joined, in_place(world, draw_native_diagonal_seams, {0, 0, kW, kH}),
+                                   "native diagonal and grazing");
+    check(c.red == 0, "no native diagonal or grazing seam pixel stays red");
+    check(c.lost_sky == 0, "the clear between quads touching at a corner stays");
+    check(c.wrong == 0, "the native seal changes exactly the diagonal and grazing seam pixels");
+}
+
+// Multisampled at the S21 scale: per sample through multisample textures, and resolved where the surface's colour and
+// depth are renderbuffers (OpenGL ES 3.0, a driver refusing multisample texture storage).
+struct MsaaRenderbuffers {
+    GLuint framebuffer = 0, color = 0, depth = 0;
+};
+
+MsaaRenderbuffers make_msaa_renderbuffers(int w, int h, int samples)
+{
+    MsaaRenderbuffers t;
+    glGenRenderbuffers(1, &t.color);
+    glBindRenderbuffer(GL_RENDERBUFFER, t.color);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, w, h);
+    glGenRenderbuffers(1, &t.depth);
+    glBindRenderbuffer(GL_RENDERBUFFER, t.depth);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_DEPTH24_STENCIL8, w, h);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    glGenFramebuffers(1, &t.framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, t.color);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+    check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "the MSAA renderbuffers are complete");
+    return t;
+}
+
+Picture resolve_framebuffer(GLuint framebuffer, int w, int h)
+{
+    Target resolved = make_target(w, h);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolved.framebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    Picture p = read(resolved);
+    free_target(resolved);
+    return p;
+}
+
+void s21_multisampled_seams(N64c::F3dWorldTarget& world)
+{
+    const auto renderbuffer_picture = [&](void (*scene)(), bool seal) {
+        MsaaRenderbuffers t = make_msaa_renderbuffers(kHiW, kHiH, 4);
+        scene();
+        if (seal) {
+            glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+            while (glGetError() != GL_NO_ERROR) {}
+            world.SealInPlace({0, 0, kHiW, kHiH, 4}, {0, 0, kHiW, kHiH});
+            check(glGetError() == GL_NO_ERROR, "the resolved MSAA seal produces no GL error");
+            GLint bound = 0;
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+            check((GLuint)bound == t.framebuffer, "the resolved MSAA seal leaves the surface bound");
+        }
+        Picture p = resolve_framebuffer(t.framebuffer, kHiW, kHiH);
+        glDeleteFramebuffers(1, &t.framebuffer);
+        glDeleteRenderbuffers(1, &t.color);
+        glDeleteRenderbuffers(1, &t.depth);
+        return p;
+    };
+    set_reach(world, kS21Reach);
+    const Picture raw = renderbuffer_picture(draw_s21_seams, false);
+    const Picture joined = renderbuffer_picture(draw_s21_joined, false);
+    const SealCount rb = count_seal(raw, joined, renderbuffer_picture(draw_s21_seams, true),
+                                    "S21 MSAA 4x renderbuffers", part_red);
+    // A renderbuffer's samples cannot be read: its resolved depth is one sample's, so a seam pixel only partly open
+    // keeps its tint, the softened line multisampling leaves. Every wholly open pixel, the full red of the slit, goes.
+    check(rb.seams >= 1000, "the multisampled S21 scene holds part red seams");
+    check(rb.open == 0, "no multisampled renderbuffer seam pixel stays wholly fog red");
+    check(rb.off == 0, "the multisampled renderbuffer seal changes no pixel off a seam");
+    check(rb.lost_sky == 0, "the multisampled renderbuffer sky and its anti-aliased edges stay");
+
+    N64c::F3dMsaaGl msaa;
+    if (!msaa.Supported(4)) {
+        std::printf("world_seal: no 4x multisample textures here: the per sample S21 seal is not tested\n");
+        return;
+    }
+    const auto texture_picture = [&](void (*scene)(), bool seal) {
+        MsaaTarget t = make_msaa_target(msaa, kHiW, kHiH, 4);
+        scene();
+        if (seal) {
+            glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+            world.SealInPlace({t.color, t.depth, t.width, t.height, t.samples}, {0, 0, kHiW, kHiH});
+        }
+        Picture p = resolve_msaa(t);
+        free_msaa_target(t);
+        return p;
+    };
+    const Picture traw = texture_picture(draw_s21_seams, false), tjoined = texture_picture(draw_s21_joined, false);
+    const SealCount tex = count_seal(traw, tjoined, texture_picture(draw_s21_seams, true), "S21 MSAA 4x per sample",
+                                     part_red);
+    check(tex.red == 0, "no multisampled S21 seam resolves part red per sample");
+    check(tex.lost_sky == 0, "the multisampled S21 sky and its anti-aliased edges stay per sample");
 }
 
 void run()
@@ -998,6 +1414,11 @@ void run()
     in_place_seal_touches_only_its_clip(world);
     split_screen_views_seal_in_place(world);
     msaa_seams_sealed_before_resolve(world);
+    native_diagonal_and_grazing_seams(world);
+    s21_wide_seams(world);
+    s21_split_screen_slits(world);
+    s21_multisampled_seams(world);
+    set_reach(world, {1, 1});
 
     world.Destroy();
     glDeleteProgram(scene_program);

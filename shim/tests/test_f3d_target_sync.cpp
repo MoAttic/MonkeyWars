@@ -446,6 +446,57 @@ static void world_clip_is_the_union_of_the_draws(Recorder& inner, WorldRecorder&
 }
 
 #if RAGE_NATIVE_SETTINGS
+// The S21 Ultra's red slits: at 2400x1080 an N64 gap of 0.4 pixel is a run of 2 pixels, and the seal closed runs of 1.
+// Each pass seals with the reach of the picture it reads: one N64 pixel at that picture's scale (hor+ on every target),
+// the in place seal at the surface's size, the world target at the scaled size, and a run of 1 for a surface whose N64
+// size is unknown.
+static void seal_reach_follows_the_n64_scale(Recorder& inner)
+{
+    struct ReachRecorder final : N64c::F3dWorldPass {
+        std::vector<N64c::F3dSealReach> reaches;
+        bool drawable = false;
+        bool Begin(uint32_t, uint32_t, bool) override { return drawable; }
+        void Bind() const override {}
+        void End(int, int, N64c::F3dWorldRect, bool) override { reaches.push_back(SealReach()); }
+        void SealInPlace(const N64c::F3dWorldSurface&, N64c::F3dWorldRect) override { reaches.push_back(SealReach()); }
+    };
+    std::vector<std::string> log;
+    inner.log = &log;
+    float vertices[84] = {};
+    const auto reach = [&](int id, uint32_t w, uint32_t h, uint32_t n64_w, uint32_t n64_h, int scale, bool drawable) {
+        ReachRecorder world;
+        world.drawable = drawable;
+        N64c::F3dTargetSync sync(inner);
+        sync.TrackColorSurface(id, w, h, n64_w, n64_h);
+        sync.ConfigureWorldPass(&world, id, scale, drawable);
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(id, 1);
+        sync.SetScissor(0, 0, (int)w, (int)h);
+        sync.DrawTriangles(vertices, 84, 2);
+        sync.EndWorld();
+        CHECK(world.reaches.size() == 1);
+        return world.reaches.empty() ? N64c::F3dSealReach{0, 0} : world.reaches.back();
+    };
+    const auto s21 = reach(3, 2400, 1080, 320, 240, 100, false);
+    std::printf("seal reach: 2400x1080 from 320x240 in place %dx%d\n", s21.x, s21.y);
+    CHECK(s21.x == 5 && s21.y == 5);
+    const auto native = reach(3, 320, 240, 320, 240, 100, false);
+    CHECK(native.x == 1 && native.y == 1);
+    const auto uhd = reach(3, 3840, 2160, 320, 240, 100, false);
+    CHECK(uhd.x == 9 && uhd.y == 9);
+    const auto hires = reach(3, 1920, 1080, 640, 480, 100, false);
+    CHECK(hires.x == 3 && hires.y == 3);
+    const auto unknown = reach(3, 2400, 1080, 0, 0, 100, false);
+    CHECK(unknown.x == 1 && unknown.y == 1);
+    // A render scale of 200 draws the world target at twice the surface: its seal reads 2160 rows.
+    const auto scaled = reach(3, 1280, 1080, 320, 240, 200, true);
+    std::printf("seal reach: world target 2560x2160 from 320x240 %dx%d\n", scaled.x, scaled.y);
+    CHECK(scaled.x == 9 && scaled.y == 9);
+    const auto far = N64c::F3dSealReachFor(100000, 320, 240);
+    CHECK(far.x == N64c::kMaxSealReach && far.y == N64c::kMaxSealReach);
+    log.clear();
+}
+
 // A render target the GL allocates holds undefined texels: on NVIDIA whatever the memory held, on Mesa zeros. The seal
 // reads a view's depth across its whole clip and replays draw onto sub-surfaces nothing cleared, so every image the
 // interpreter allocates or resizes is cleared at once (colour and depth), and the target that was bound is bound again,
@@ -600,6 +651,7 @@ int main()
     native_scale_world_is_sealed_in_place(inner);
     split_screen_views_seal_in_place_per_clip(inner);
     new_images_start_cleared(inner);
+    seal_reach_follows_the_n64_scale(inner);
     inner.log = &log;
     hud_rectangles_reach_the_vertex_buffer(inner);
     hud_texrect_before_anchor_end_skips_native_preset21(inner);

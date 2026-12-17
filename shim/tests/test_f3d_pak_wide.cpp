@@ -134,9 +134,9 @@ static void quarters()
     const float e = PakExtend(kWide);
     const PakBox ul{31, 57, 38, 63}, ur{233, 23, 237, 28}, ll{31, 162, 38, 168}, lr{262, 162, 268, 168};
     const auto a = PakPlaceRect(ul, N64C_PAK_QUARTER_0, e);
-    CHECK(near(a.box.x0, ul.x0 - e / 2) && near(a.box.y0, ul.y0 - kPakMessageUp));
+    CHECK(near(a.box.x0, ul.x0 - e / 2) && near(a.box.y0, ul.y0 - kPakUpperUp));
     const auto b = PakPlaceRect(ur, N64C_PAK_QUARTER_1, e);
-    CHECK(near(b.box.x0, ur.x0 + e / 2) && near(b.box.y0, ur.y0 - kPakRingUp));
+    CHECK(near(b.box.x0, ur.x0 + e / 2) && near(b.box.y0, ur.y0 - kPakUpperUp));
     const auto c = PakPlaceRect(ll, N64C_PAK_QUARTER_2, e);
     CHECK(near(c.box.x0, ll.x0 - e / 2) && near(c.box.y0, ll.y0 + kPakLowerDown));
     const auto d = PakPlaceRect(lr, N64C_PAK_QUARTER_3, e);
@@ -147,14 +147,14 @@ static void quarters()
     CHECK(near(PakPlaceRect(middle, N64C_PAK_QUARTER_0, e).box.x0, middle.x0 - e / 2));
     CHECK(near(PakPlaceRect(middle, N64C_PAK_QUARTER_3, e).box.x0, middle.x0 + e / 2));
     // Vertical layout measures on 1080 rows, within a pixel.
-    CHECK(std::fabs(kPakMessageUp * kPakRowPx - 63.0f) < 0.01f && std::fabs(kPakRingUp * kPakRowPx - 27.0f) < 0.01f);
+    CHECK(std::fabs(kPakUpperUp * kPakRowPx - 27.0f) < 0.01f);
     CHECK(std::fabs(kPakLowerDown * kPakRowPx - 72.0f) < 0.01f && std::fabs(kPakDrop * kPakRowPx - 9.0f) < 0.01f);
     // The centre well's words drop with the bar.
     const auto m = PakPlaceRect({120, 70, 130, 76}, N64C_PAK_CENTRE, e);
     CHECK(near(m.box.x0, 120.0f) && near(m.box.y0, 70.0f + kPakDrop));
     // The native prompts take the same shift from the same function.
     float dx, dy;
-    CHECK(n64c_pak_part_shift(N64C_PAK_QUARTER_0, e, &dx, &dy) && near(dx, -e / 2) && near(dy, -kPakMessageUp));
+    CHECK(n64c_pak_part_shift(N64C_PAK_QUARTER_0, e, &dx, &dy) && near(dx, -e / 2) && near(dy, -kPakUpperUp));
     CHECK(n64c_pak_part_shift(N64C_PAK_CENTRE, e, &dx, &dy) && near(dx, 0.0f) && near(dy, kPakDrop));
     CHECK(!n64c_pak_part_shift(N64C_PAK_ROCK, e, &dx, &dy) && dx == 0.0f && dy == 0.0f);
 }
@@ -411,6 +411,34 @@ struct ScissorArea {
     uint32_t width, height;
 };
 
+// The S21 v1.0.1 capture (p9_02 to p9_05, 2400x1080) shows the Quarter 0 prompt (NO RAGE WARS PLAYERS DETECTED.,
+// CREATE PLAYER?, YES and NO, or YOU WILL BE UNABLE TO SAVE YOUR PROGRESS) filling the upper left quarter from native
+// row 26 to row 90. The cartridge puts both upper quarters on the same rows, so on a wide window they take one lift, and
+// the prompt sits balanced in the upper wood band, from the wood's top to the dropped bar, on 4:3, 16:9, 20:9 and 21:9.
+static void upper_quarter_prompt_balanced()
+{
+    const PakBox prompt{12.0f, 26.0f, 88.0f, 90.0f};
+    const PakBox bar_l{0.0f, 100.0f, 148.0f, 112.0f};
+    const uint32_t windows[][2] = {{1440, 1080}, {1920, 1080}, {2400, 1080}, {2560, 1080}, {3440, 1440}};
+    for (const auto& win : windows) {
+        const float e = PakExtend(aspect_k_for_window(win[0], win[1]));
+        float dx0, dy0, dx1, dy1;
+        const bool moved0 = n64c_pak_part_shift(N64C_PAK_QUARTER_0, e, &dx0, &dy0);
+        const bool moved1 = n64c_pak_part_shift(N64C_PAK_QUARTER_1, e, &dx1, &dy1);
+        CHECK(moved0 == moved1 && near(dy0, dy1));
+        const PakBox placed = PakPlaceRect(prompt, N64C_PAK_QUARTER_0, e).box;
+        const PakBox bar = PakPlaceRect(bar_l, N64C_PAK_BAR_LEFT, e).box;
+        const float wood_top = e > 0.0f ? 0.0f : kPakPanelTop;
+        const float above = placed.y0 - wood_top, below = bar.y0 - placed.y1;
+        CHECK(above > 0.0f && below > 0.0f);
+        // Balanced within 4 surface rows (19 screen rows on 1080): the 63 row lift left 13 rows above and 25 below.
+        if (std::fabs(above - below) > 4.0f)
+            std::printf("FAIL %ux%u: Quarter 0 prompt has %.2f rows above and %.2f below\n", win[0], win[1], above,
+                        below);
+        CHECK(std::fabs(above - below) <= 4.0f);
+    }
+}
+
 // Sub-frame scissors on shifted Controller Pak parts (quarters, centre well, well sides) translate horizontally and
 // vertically with their part in both top-down (invert_y = true) and bottom-up (invert_y = false) targets; full-frame
 // scissors open to the target edges; bar halves follow kPakDrop vertically; and extend <= 0 leaves any scissor alone.
@@ -448,13 +476,13 @@ static void pak_scissor_follows_subframe_and_opens_full_edges()
                 return ScissorArea{(int16_t)x0, (int16_t)y0, (uint32_t)(x1 - x0), (uint32_t)h};
             };
 
-            // Quarter 0 sub-frame clip shifts left by extend/2 and up by kPakMessageUp.
+            // Quarter 0 sub-frame clip shifts left by extend/2 and up by kPakUpperUp.
             {
                 const ScissorArea orig = make_area(sub_q0);
                 ScissorArea a = orig;
                 PakScissor(a, N64C_PAK_QUARTER_0, e, k, t.w, t.h, sub_q0, invert_y);
                 const float want_dx = std::round((-e * 0.5f) * px_x);
-                const float want_dy = std::round((invert_y ? -kPakMessageUp : kPakMessageUp) * px_y);
+                const float want_dy = std::round((invert_y ? -kPakUpperUp : kPakUpperUp) * px_y);
                 CHECK(std::fabs((float)a.x - ((float)orig.x + want_dx)) <= 1.0f);
                 CHECK(std::fabs((float)a.y - ((float)orig.y + want_dy)) <= 1.0f);
                 CHECK(a.width == orig.width && a.height == orig.height);
@@ -664,6 +692,7 @@ int main()
     portrait_and_four_three_stay_unshifted();
     bar_slide_never_inverts_or_extrapolates();
     all_states_players_and_aspects_non_overlapping();
+    upper_quarter_prompt_balanced();
     pak_scissor_follows_subframe_and_opens_full_edges();
     pak_20_9_slide_and_static_quarters_and_centre();
     std::printf("pak wide: %d checks, %d failures\n", checks, failures);

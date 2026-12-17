@@ -1594,18 +1594,29 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
 
 #if RAGE_NATIVE_SETTINGS
 /* The soft drop shadow of an Enhanced Menus floating box (WIDGET_FLAG_PANEL_SHADOW), drawn on the backdrop around the
-   box's draw rectangle before the box sets its own clip, so its children's clip never cuts it. It follows the draw's
-   alpha and scale, and no cell of it lies inside the box (ui/n64c_panel_shadow.h). */
-static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlockView *area, const sm_dldc *args) {
+   rectangle the box shows before the box sets its own clip, so its children's clip never cuts it. The box shows its
+   draw rectangle cut to the clip box of a group that clips (box, or 0 for none): the open and close fade draws the
+   panel scaled about its centre while the clip box keeps its unscaled rows, and a shadow around the scaled rectangle
+   would leave bright gaps and detached cap bands above and below the box. It follows the draw's alpha and scale, and
+   no cell of it lies inside the box (ui/n64c_panel_shadow.h). */
+static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlockView *area,
+                            const struct CacheResourceBlockView *box, const sm_dldc *args) {
     N64cPanelShadowCell cells[N64C_PANEL_SHADOW_CELLS];
     struct CacheResourceBlockView reach;
     const N64cPanelShadowCell *cell;
+    f32 left = (f32)area->first;
+    f32 top = (f32)area->third;
+    f32 right = (f32)(area->second + 1);
+    f32 bottom = (f32)(area->fourth + 1);
     s32 count;
     s32 i;
     Gfx *firstCommand;
 
-    count = n64c_panel_shadow_cells((f32)area->first, (f32)area->third, (f32)(area->second + 1),
-                                    (f32)(area->fourth + 1), args->XScale, args->YScale, args->alpha, cells,
+    if (box != 0 && !n64c_panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
+                                             (f32)box->second, (f32)box->fourth)) {
+        return;
+    }
+    count = n64c_panel_shadow_cells(left, top, right, bottom, args->XScale, args->YScale, args->alpha, cells,
                                     N64C_PANEL_SHADOW_CELLS);
     if (count == 0) {
         return;
@@ -1656,7 +1667,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
 #if RAGE_NATIVE_SETTINGS
             if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
-                drawPanelShadow(widget, &area, &args);
+                drawPanelShadow(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
 #endif
             if (widget->flags & 0x200) {

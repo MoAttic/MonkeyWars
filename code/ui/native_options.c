@@ -479,6 +479,7 @@ struct OptLive {
     OptNode *hidden_parent;
     OptLive *parent_live;
     int closing;  /* close requested on a page */
+    int unseen;   /* made again under APPLY CHANGES? NO: it stays hidden and leaves with no fade of its own */
     void *fade;    /* set from create to destroy */
     OptList *lists[OPT_ROWS];
     int shown[OPT_ROWS]; /* the widget index each list last showed */
@@ -1172,7 +1173,9 @@ static int widest_mod_label(const OptText *text)
     return widest;
 }
 
-/* Build confirmation menus on the standard dark translucent scanline panel from archive page 4. */
+/* Build confirmation menus on the standard dark translucent scanline panel from archive page 4, as a compact standard
+ * menu panel: the Main Menu's width unless the prompt or an answer needs more, and just tall enough for the prompt,
+ * YES and NO with the standard padding, centred on the screen. */
 static void build_confirm(const OptPage *page, OptLive *live)
 {
     OptRoot *root = Node_ReadArchiveEntryCopy(k_main_look.archive_page);
@@ -1184,12 +1187,32 @@ static void build_confirm(const OptPage *page, OptLive *live)
     u8 *at = Cache_AllocateMemory((s32)room);
     live->rows = at;
 
+    const char *const asked[] = {page->hooks->prompt, NULL};
+    static const char *const answers[] = {"YES", "NO", NULL};
+    const OptText *answer_tpl = caption_of(button);
+    int words = widest_label((const OptText *)(void *)text_tpl, asked);
+    if (answer_tpl) {
+        const int answer_w = widest_label(answer_tpl, answers);
+        if (answer_w > words) words = answer_w;
+    }
+    int panel_w = words + 2 * OPT_MARGIN > MAIN_PANEL_WIDTH ? words + 2 * OPT_MARGIN : MAIN_PANEL_WIDTH;
+    const int max_panel = options_panel_max_width(root->node.w);
+    if (panel_w > max_panel) panel_w = max_panel;
+    widen_node_tree(panel, panel->w, (s16)panel_w);
+    panel->x = (s16)options_panel_x(root->node.w, panel->w);
+    panel->offset_x = 0;
+    panel->h = 0; /* the layout below grows it to just fit the prompt and the answers */
+
     OptText *prompt = (OptText *)(void *)copy_tree(page, text_tpl, NULL, &at);
     prompt->node.id = -1;
     prompt->node.flags |= NODE_VISIBLE;
+    prompt->node.offset_x = 0;
+    prompt->node.x = 0;
+    prompt->node.w = panel->w;
     set_button_caption(prompt, page->hooks->prompt, panel->w);
 
     OptElement *yes = (OptElement *)(void *)copy_tree(page, button, NULL, &at);
+    widen_node_tree(&yes->node, yes->node.w, panel->w);
     yes->node.id = CONFIRM_YES;
     yes->node.offset_x = 0;
     yes->node.x = (s16)((panel->w - yes->node.w) / 2);
@@ -1199,6 +1222,7 @@ static void build_confirm(const OptPage *page, OptLive *live)
     set_button_caption(caption_of(&yes->node), "YES", yes->node.w);
 
     OptElement *no = (OptElement *)(void *)copy_tree(page, button, NULL, &at);
+    widen_node_tree(&no->node, no->node.w, panel->w);
     no->node.id = CONFIRM_NO;
     no->node.offset_x = 0;
     no->node.x = (s16)((panel->w - no->node.w) / 2);
@@ -2949,6 +2973,7 @@ static s32 page_create(const OptPage *page, OptLive *live)
     N64cOptions now;
     int i;
     live->closing = 0;
+    live->unseen = 0;
     if (!look) {
         const OptLook *confirm_look = resolve_look(page, &k_main_look);
         SmpButton_WrapButtonWidget(CONFIRM_YES);
@@ -3003,7 +3028,15 @@ static s32 page_create(const OptPage *page, OptLive *live)
         live->leave.state = BACK_ASKING;
         live->closing = 1;
         live->launch = NULL;
-        if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
+        if (s_apply_answer == CONFIRM_ANSWER_NO) {
+            /* NO goes straight back to the parent menu: the dirty page never shows again. It discards and leaves
+             * once the discard is answered, with no fade of its own to wait for. */
+            OptNode *shown = live->root ? find(opt_child(&live->root->node), look->panel) : NULL;
+            if (shown) shown->flags &= (u16)~NODE_VISIBLE;
+            live->unseen = 1;
+        } else if (live->fade) {
+            SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
+        }
     }
     return 0;
 }
@@ -3273,7 +3306,7 @@ static s32 page_frame(const OptPage *page, OptLive *live)
             slider_follow(page, live, i);
         }
     }
-    if (live->closing && (!live->fade || SmpSlider_GetTransitionMode(live->fade) == FADE_CLOSED)) {
+    if (live->closing && (live->unseen || !live->fade || SmpSlider_GetTransitionMode(live->fade) == FADE_CLOSED)) {
         /* Every way out leaves only once each change the page made is answered, the ones that waited behind another
          * included. Go Back and B then end the session (options_leave_step) before they leave. */
         if (page_settling(page, live)) return 0;
@@ -3393,6 +3426,7 @@ static s32 page_destroy(const OptPage *page, OptLive *live)
     live->fade = NULL;
     memset(live->sliders, 0, sizeof live->sliders);
     live->closing = 0;
+    live->unseen = 0;
     live->launch = NULL;
     memset(live->lists, 0, sizeof live->lists);
     live->asked = -1;
@@ -3649,7 +3683,10 @@ void NativeOptions_ReleasePage(s32 id)
     live = &s_live[page - k_pages];
     if (live->uses == 0 || --live->uses > 0) return;
     if (live->hidden_parent) {
-        live->hidden_parent->flags |= NODE_VISIBLE;
+        /* APPLY CHANGES? answered NO: the asking page discards and goes straight back to the parent menu, so its panel
+         * stays hidden instead of showing the dirty page again on its way out. */
+        if (page->id != OPT_PAGE_APPLY_CHANGES || s_apply_answer != CONFIRM_ANSWER_NO)
+            live->hidden_parent->flags |= NODE_VISIBLE;
         live->hidden_parent = NULL;
     }
     if (live->parent_live) {

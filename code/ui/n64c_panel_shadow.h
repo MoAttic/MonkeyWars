@@ -53,6 +53,20 @@ static inline unsigned int n64c_panel_shadow_alpha_at(float x, float y, float le
     return (unsigned int)((float)alpha * (float)N64C_PANEL_SHADOW_PEAK * f / 255.0f + 0.5f);
 }
 
+/* The rectangle a floating box shows: its draw rectangle [left, right) x [top, bottom) cut to the clip box its group
+ * draws its children inside. The open and close fade scales the panel about its centre while the group clips its
+ * stripes and gradients to the unscaled box, so a panel drawn taller than its box shows only the box, and one drawn
+ * smaller shows its draw rectangle. Returns 0 when nothing shows. */
+static inline int n64c_panel_shadow_shown(float *left, float *top, float *right, float *bottom, float clip_left,
+                                          float clip_top, float clip_right, float clip_bottom)
+{
+    if (*left < clip_left) *left = clip_left;
+    if (*top < clip_top) *top = clip_top;
+    if (*right > clip_right) *right = clip_right;
+    if (*bottom > clip_bottom) *bottom = clip_bottom;
+    return *right > *left && *bottom > *top;
+}
+
 /* The cells of the shadow of the box [left, right) x [top, bottom) drawn at scale (sx, sy) and alpha 0..255. Writes at
  * most capacity cells and returns their count, 0 when nothing shows. */
 static inline int n64c_panel_shadow_cells(float left, float top, float right, float bottom, float sx, float sy,

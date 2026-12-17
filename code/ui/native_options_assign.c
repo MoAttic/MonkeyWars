@@ -44,10 +44,14 @@ static void assign_refresh_activate(void)
     assign_ask(N64C_ASSIGN_ASK_REFRESH, "", 0);
 }
 
+/* The names the INPUT row always can show, which the page measures its value column by as PLUGGED IN measures OFF and
+ * ON: the panel widens until KEYBOARD AND MOUSE shows whole. A gamepad's name wider than that is cut at a word end. */
+static const char *const k_assign_input_names[] = {"KEYBOARD AND MOUSE", "NONE", NULL};
+
 static const OptRow k_assign_rows[ASSIGN_ROW_COUNT] = {
     [ASSIGN_SELECT_ROW] = {.kind = ROW_ASSIGN, .caption = ""},
     [ASSIGN_PLUG_ROW] = {.kind = ROW_ASSIGN, .caption = "PLUGGED IN", .values = k_toggles},
-    [ASSIGN_INPUT_ROW] = {.kind = ROW_ASSIGN, .caption = "INPUT"},
+    [ASSIGN_INPUT_ROW] = {.kind = ROW_ASSIGN, .caption = "INPUT", .values = k_assign_input_names},
     [ASSIGN_REFRESH_ROW] = {.kind = ROW_OPEN, .caption = "REFRESH INPUTS", .activate = assign_refresh_activate},
     [ASSIGN_BACK_ROW] = {.kind = ROW_BACK},
 };

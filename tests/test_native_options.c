@@ -1461,8 +1461,8 @@ static void pak_tests(void)
         check(cpanel && cpanel->kind == KIND_GROUP && has_grad >= 1 && cpat && stripes > 0 &&
                   prompt && prompt->text && !strcmp((const char *)prompt->text, "ARE YOU SURE?") &&
                   (prompt->align & ALIGN_MASK) == ALIGN_CENTRE && prompt->node.w == cpanel->w &&
-                  caption_is(CONFIRM_YES, "YES", 195, ALIGN_CENTRE) &&
-                  caption_is(CONFIRM_NO, "NO", 195, ALIGN_CENTRE) &&
+                  caption_is(CONFIRM_YES, "YES", cpanel->w, ALIGN_CENTRE) &&
+                  caption_is(CONFIRM_NO, "NO", cpanel->w, ALIGN_CENTRE) && cpanel->w == MAIN_PANEL_WIDTH &&
                   flicker_group == k_main_look.flicker,
               "ARE YOU SURE uses the dark translucent scanline panel with centered prompt, YES and NO");
     }
@@ -4336,6 +4336,32 @@ static void assign_tests(void)
     check(((OptText *)(void *)on_page(OPT_VALUE_ID + ASSIGN_INPUT_ROW))->node.scale_x == 1.0f, "and is not scaled");
     close_page(owner);
 
+    /* KEYBOARD AND MOUSE shows whole, unscaled and inside the panel's right margin at the game font's width. The VM 5000
+     * capture read KEYBOARD AND at about 8 surface pixels a glyph, so the page is measured from 5 to 9. */
+    {
+        const int saved_glyph = glyph_width;
+        int whole = 1;
+        for (glyph_width = 5; glyph_width <= 9; ++glyph_width) {
+            assign_five();
+            s_assign.player = 1;
+            stack_is(2, OPT_PAGE_CONTROL, page, 0, 0);
+            open_page(page);
+            const OptNode *panel = on_page(page_of(owner)->look->panel);
+            const OptText *name = (const OptText *)(void *)on_page(OPT_VALUE_ID + ASSIGN_INPUT_ROW);
+            const int need = Node_MeasureTextPrefix(name->font, (u8 *)"KEYBOARD AND MOUSE", 18) + 2;
+            if (strcmp(value_text(ASSIGN_INPUT_ROW), "KEYBOARD AND MOUSE") || name->node.scale_x != 1.0f ||
+                name->node.w < need || name->node.x + name->node.w > panel->w - OPT_MARGIN ||
+                panel->x < OPT_PANEL_SCREEN_MARGIN || !panel_fits(page_of(owner))) {
+                printf("FAIL Select Players glyph %d: INPUT reads \"%s\" in x=%d w=%d need=%d panel w=%d\n",
+                       glyph_width, value_text(ASSIGN_INPUT_ROW), name->node.x, name->node.w, need, panel->w);
+                whole = 0;
+            }
+            close_page(owner);
+        }
+        glyph_width = saved_glyph;
+        check(whole, "KEYBOARD AND MOUSE fits whole inside the Select Players panel at every glyph width");
+    }
+
     /* Inside a match the roster is fixed: PLUGGED IN and INPUT are dimmed. */
     assign_five();
     assign_host.view.in_match = 1;
@@ -6480,8 +6506,10 @@ static void take_frame(N64cOptions *now)
 static void apply_changes_answer(s32 page, int row, int event)
 {
     const int asked_returns = returns;
-    stack_is(4, 3, OPT_PAGE_ROOT, page, OPT_PAGE_APPLY_CHANGES);
+    /* The switch acquires the confirmation while the asking page is still the open screen, as the game's does. */
+    stack_is(3, 3, OPT_PAGE_ROOT, page, 0);
     open_page(OPT_PAGE_APPLY_CHANGES);
+    stack_is(4, 3, OPT_PAGE_ROOT, page, OPT_PAGE_APPLY_CHANGES);
     binding_input(row, event);
     check(returns == 1, "the APPLY CHANGES? confirmation returns to the page that asked it");
     close_page(OPT_PAGE_APPLY_CHANGES);
@@ -6544,10 +6572,26 @@ static void apply_changes_tests(void)
             for (OptNode *c = cpanel ? cpanel->child : NULL; c; c = c->next)
                 if (c->kind == KIND_TEXT) prompt = (OptText *)(void *)c;
             check(prompt && prompt->text && !strcmp((const char *)prompt->text, "APPLY CHANGES?") &&
-                      caption_is(CONFIRM_YES, "YES", 195, ALIGN_CENTRE) && caption_is(CONFIRM_NO, "NO", 195, ALIGN_CENTRE) &&
+                      caption_is(CONFIRM_YES, "YES", cpanel->w, ALIGN_CENTRE) &&
+                      caption_is(CONFIRM_NO, "NO", cpanel->w, ALIGN_CENTRE) &&
                       ((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO &&
                       flicker_group == k_main_look.flicker,
                   "APPLY CHANGES? is the standard confirmation panel with YES and NO, focused on NO");
+            /* A compact standard menu panel: the Main Menu's width unless the prompt needs more, and just tall enough
+             * for the prompt, YES and NO with the standard padding, centred on the screen. */
+            const int words = Node_MeasureTextPrefix(prompt->font, (u8 *)"APPLY CHANGES?", 14) + 2 + 2 * OPT_MARGIN;
+            const int fit_h = (3 * 12 + 2 * OPT_ROW_GAP + 2 * OPT_PANEL_PADDING + OPT_STRIPE_HEIGHT - 1) /
+                              OPT_STRIPE_HEIGHT * OPT_STRIPE_HEIGHT;
+            const OptRoot *croot = NativeOptions_PageData(owner);
+            if (cpanel->w != (words > MAIN_PANEL_WIDTH ? words : MAIN_PANEL_WIDTH) || cpanel->h != fit_h ||
+                cpanel->x != (croot->node.w - cpanel->w) / 2 || cpanel->y != (cpanel->parent->h - cpanel->h) / 2 ||
+                prompt->node.w != cpanel->w)
+                printf("FAIL APPLY CHANGES? panel x=%d y=%d w=%d h=%d (want w=%d h=%d)\n", cpanel->x, cpanel->y,
+                       cpanel->w, cpanel->h, words > MAIN_PANEL_WIDTH ? words : MAIN_PANEL_WIDTH, fit_h);
+            check(cpanel->w == (words > MAIN_PANEL_WIDTH ? words : MAIN_PANEL_WIDTH) && cpanel->h == fit_h &&
+                      cpanel->x == (croot->node.w - cpanel->w) / 2 &&
+                      cpanel->y == (cpanel->parent->h - cpanel->h) / 2 && prompt->node.w == cpanel->w,
+                  "APPLY CHANGES? is a compact panel fitted to its prompt, YES and NO");
         }
         close_page(OPT_PAGE_APPLY_CHANGES);
         apply_changes_answer(page, CONFIRM_YES, EVENT_BACK);
@@ -6562,9 +6606,12 @@ static void apply_changes_tests(void)
         take_frame(&options);
         check(switches == 1 && switch_asked == OPT_PAGE_APPLY_CHANGES, "B with the change asks APPLY CHANGES? again");
         apply_changes_answer(page, CONFIRM_NO, EVENT_ACCEPT);
+        check(!(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
+              "NO keeps the dirty page's panel hidden once APPLY CHANGES? closes");
         take_frame(&options);
-        check(returns == 1 && commit_host.discards == discards + 1 && commit_host.commits == commits + 1 && volume[0] == 90,
-              "NO discards the changes, puts the game's own record back and leaves");
+        check(returns == 1 && commit_host.discards == discards + 1 && commit_host.commits == commits + 1 && volume[0] == 90 &&
+                  !(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
+              "NO discards the changes, puts the game's own record back and goes straight to the parent menu");
         close_page(page);
 
         stack_is(3, 3, OPT_PAGE_ROOT, page, 0);
@@ -6615,8 +6662,17 @@ static void apply_changes_tests(void)
             send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_BACK);
             fade.mode = FADE_CLOSED;
             take_frame(&options);
+        } else if (answers[a] == CONFIRM_ANSWER_NO) {
+            /* NO never shows the dirty page again: it stays hidden, discards and goes straight to the parent menu
+             * with no fade of its own to wait for. */
+            check(!(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
+                  "the page made again under NO keeps its panel hidden");
+            take_frame(&options);
+            check(returns == 1 && commit_host.discards == discards + 1 && commit_host.commits == commits &&
+                      !(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
+                  "the page made again under NO discards and goes straight to the parent menu");
         } else {
-            check(fade.mode == FADE_CLOSING, "the page made again under YES or NO closes at once");
+            check(fade.mode == FADE_CLOSING, "the page made again under YES closes at once");
             fade.mode = FADE_CLOSED;
             take_frame(&options);
             check(returns == 1 &&

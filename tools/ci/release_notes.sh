@@ -457,12 +457,18 @@ bullets_from_git() {
         if (subj == "") next
 
         ctype = ""
+        cscope = ""
         desc = subj
         if (match(subj, /^[a-z][a-z0-9-]*(\([a-z0-9._\/-]+\))?!?:[[:space:]]+/)) {
             prefix = substr(subj, 1, RLENGTH)
             desc = substr(subj, RLENGTH + 1)
             ctype = prefix
             sub(/[( !:].*$/, "", ctype)
+            if (index(prefix, "(") > 0) {
+                cscope = prefix
+                sub(/^[^(]*\(/, "", cscope)
+                sub(/\).*$/, "", cscope)
+            }
         }
 
         cleaned = sanitize_subject(desc)
@@ -475,7 +481,9 @@ bullets_from_git() {
         if (key in seen) next
         seen[key] = 1
 
-        if (ctype == "" || ctype == "feat" || ctype == "fix" || ctype == "perf" || ctype == "refactor" || ctype == "revert") {
+        is_meta_scope = (cscope == "ci" || cscope == "release" || cscope == "hooks" || cscope == "workflow" || cscope == "workflows" || cscope == "docs" || cscope == "tests" || cscope == "test" || cscope == "manifest" || cscope == "lint" || cscope == "format" || cscope == "meta")
+        is_player_type = (ctype == "" || ctype == "feat" || ctype == "fix" || ctype == "perf" || ctype == "refactor" || ctype == "revert" || (ctype == "chore" && cscope == "deps"))
+        if (is_player_type && !is_meta_scope) {
             t1[++n1] = bullet
             t1_sha[n1] = sha
             t1_raw[n1] = cleaned
@@ -489,7 +497,7 @@ bullets_from_git() {
         total = n1 + n2
         if (total == 0) exit 0
         out_n = 0
-        if (n1 >= 2 && total > 3) {
+        if (n1 >= 1) {
             for (i = 1; i <= n1 && out_n < 3; i++) {
                 out_n++
                 out_sha[out_n] = t1_sha[i]
@@ -497,12 +505,6 @@ bullets_from_git() {
                 out_txt[out_n] = t1[i]
             }
         } else {
-            for (i = 1; i <= n1 && out_n < 3; i++) {
-                out_n++
-                out_sha[out_n] = t1_sha[i]
-                out_raw[out_n] = t1_raw[i]
-                out_txt[out_n] = t1[i]
-            }
             for (i = 1; i <= n2 && out_n < 3; i++) {
                 out_n++
                 out_sha[out_n] = t2_sha[i]

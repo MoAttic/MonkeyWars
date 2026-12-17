@@ -24,7 +24,7 @@ static LightTrack g_track[TRACK_MAX];
 static int g_track_count;
 #define TRACK_MATCH_DIST_SQ (48.0f * 48.0f)
 #define TRACK_KIND (N64C_LIGHT_WORLD | N64C_LIGHT_SPARK | N64C_LIGHT_ROCKET | N64C_LIGHT_MUZZLE | \
-                    N64C_LIGHT_PICKUP | N64C_LIGHT_FLARE | N64C_LIGHT_MINE | N64C_LIGHT_MELEE)
+                    N64C_LIGHT_PICKUP | N64C_LIGHT_FLARE | N64C_LIGHT_MINE | N64C_LIGHT_MELEE | N64C_LIGHT_LAVA)
 
 void n64c_lights_boost(float *radius, float *intensity)
 {
@@ -49,6 +49,8 @@ static float light_score(const N64cDynamicLight *l, const N64cLightFrame *f)
 {
     const float lum = 0.299f * l->color[0] + 0.587f * l->color[1] + 0.114f * l->color[2];
     float score = lum * l->intensity;
+    if (l->flags & N64C_LIGHT_LAVA)
+        score *= N64C_LIGHT_LEVEL_GLOW_WORTH;
     if (f->has_camera) {
         const float dx = l->pos[0] - f->camera_pos[0];
         const float dy = l->pos[1] - f->camera_pos[1];
@@ -257,6 +259,20 @@ void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, floa
     } else if (found >= 0) {
         /* Decayed to invisible: drop the pool node's own light so it does not shine on past its owner's fade. */
         g_build.lights[found] = g_build.lights[--g_build.count];
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+void n64c_lights_drop_source(unsigned source)
+{
+    if (source == 0u)
+        return;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < g_build.count; ++i) {
+        if (g_build.lights[i].source == source) {
+            g_build.lights[i] = g_build.lights[--g_build.count];
+            break;
+        }
     }
     pthread_mutex_unlock(&g_lock);
 }

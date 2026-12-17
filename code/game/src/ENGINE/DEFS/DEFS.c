@@ -17,6 +17,8 @@
 #include "gfx/n64c_particle_lights.h"
 /* The N64cWorldLightKind of a pool light descriptor (PLAYER_UPDATEPLAYEREFFECTLIGHTS.c). */
 extern s32 Player_EffectLightKind(const void *pattern);
+/* Adds the lava lights of a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
+extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
 #endif
 #line 14
 extern u32 osMemSize;
@@ -482,6 +484,8 @@ void Defs_SetupPointLights(char *view) {
         n64c_lights_begin_frame();
         n64c_lights_set_camera(cam->position.x, cam->position.y, cam->position.z,
                                -cam->worldToView[2], -cam->worldToView[6], -cam->worldToView[10]);
+        /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, n64c_lava_lights.h). */
+        Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
     }
 #else
 #line 398

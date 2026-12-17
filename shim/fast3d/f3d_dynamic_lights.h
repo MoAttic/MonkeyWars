@@ -30,6 +30,17 @@ inline thread_local float g_dyn_col_int[N64C_MAX_DYNAMIC_LIGHTS * 4] = {};
 inline thread_local float g_dyn_params[N64C_MAX_DYNAMIC_LIGHTS * 4] = {};
 inline thread_local float g_dyn_casters[N64C_MAX_SHADOW_CASTERS * 4] = {};
 
+// A shot's flash on the shooter's own gun (a viewmodel light of the muzzle kind) takes its own, brighter path in the
+// weapon pass, past the soft cap every other light on the gun shares.
+constexpr unsigned kGunFlashKind = N64C_LIGHT_VIEWMODEL | N64C_LIGHT_MUZZLE;
+
+// The second light parameter: 1 for a light that casts shadows, plus 2 for a gun flash (kGunFlashKind).
+inline float DynamicLightShadowParam(unsigned flags)
+{
+    const float shadow = (flags & N64C_LIGHT_SHADOW) ? 1.0f : 0.0f;
+    return shadow + ((flags & kGunFlashKind) == kGunFlashKind ? 2.0f : 0.0f);
+}
+
 inline void BeginDynamicLightFrame()
 {
     n64c_lights_snapshot(&g_active_lights);
@@ -63,7 +74,7 @@ inline void BeginDynamicLightFrame()
         g_dyn_col_int[li * 4 + 3] = light.intensity;
         const float fo = light.falloff > 0.0f ? light.falloff : N64C_LIGHT_FALLOFF_DEFAULT;
         g_dyn_params[li * 4 + 0] = fo;
-        g_dyn_params[li * 4 + 1] = (light.flags & N64C_LIGHT_SHADOW) ? 1.0f : 0.0f;
+        g_dyn_params[li * 4 + 1] = DynamicLightShadowParam(light.flags);
         g_dyn_params[li * 4 + 2] = light.wrap;
         g_dyn_params[li * 4 + 3] = light.spec_scale;
     }
@@ -182,6 +193,7 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "    vec3 N = worldNrm * inversesqrt(nlen2);\n"
         "    vec3 V = (uDynWeaponPass != 0 && uDynLightCount > 0) ? normalize(uDynCameraPos - worldPos) : vec3(0.0);\n"
         "    vec3 litAdd = vec3(0.0);\n"
+        "    vec3 litFlash = vec3(0.0);\n"
         "    float backShadow = 1.0;\n"
         "    for (int i = 0; i < 16; ++i) {\n"
         "        if (i >= uDynLightCount) break;\n"
@@ -196,7 +208,8 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "            vec4 lp = uDynLightParams[i];\n"
         "            float hasParams = step(0.01, lp.x);\n"
         "            float falloffExp = mix(2.0, lp.x, hasParams);\n"
-        "            float castShadow = mix(1.0, lp.y, hasParams);\n"
+        "            float castShadow = mix(1.0, mod(lp.y, 2.0), hasParams);\n"
+        "            float gunFlash = (uDynWeaponPass != 0 && hasParams > 0.5 && lp.y > 1.5) ? 1.0 : 0.0;\n"
         "            float wrapFloor = mix(0.22, lp.z, hasParams);\n"
         "            float specScale = mix(0.42, lp.w, hasParams);\n"
         "            float att = (linAtt > 0.0) ? pow(max(linAtt, 1e-6), falloffExp) : 0.0;\n"
@@ -226,8 +239,8 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "                    }\n"
         "                }\n"
         "                float diff = wrapFloor + (1.0 - wrapFloor) * ndotl;\n"
-        "                float diffScale = (uDynWeaponPass != 0) ? 0.28 : 1.0;\n"
-        "                litAdd += uDynLightColInt[i].rgb * (uDynLightColInt[i].w * att * diff * shadow * diffScale);\n"
+        "                float diffScale = (uDynWeaponPass != 0) ? mix(0.28, 0.62, gunFlash) : 1.0;\n"
+        "                vec3 lit = uDynLightColInt[i].rgb * (uDynLightColInt[i].w * att * diff * shadow * diffScale);\n"
         "                if (uDynWeaponPass != 0) {\n"
         "                    vec3 H = normalize(L + V);\n"
         "                    float nh = max(dot(N, H), 0.0);\n"
@@ -236,13 +249,15 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "                    float nh8 = nh4 * nh4;\n"
         "                    float specInt = min(uDynLightColInt[i].w, 1.5);\n"
         "                    float spec = (nh8 * nh8) * specScale * 0.45 * att * specInt;\n"
-        "                    litAdd += uDynLightColInt[i].rgb * spec;\n"
+        "                    lit += uDynLightColInt[i].rgb * spec;\n"
         "                }\n"
+        "                if (gunFlash > 0.5) litFlash += lit; else litAdd += lit;\n"
         "            } else {\n"
         "                if (wrapFloor > 0.5 && ndotl > -0.18) {\n"
         "                    float graze = clamp((ndotl + 0.18) / 0.18, 0.0, 1.0);\n"
-        "                    float grazeScale = (uDynWeaponPass != 0) ? 0.28 : 1.0;\n"
-        "                    litAdd += uDynLightColInt[i].rgb * (uDynLightColInt[i].w * att * wrapFloor * 0.55 * graze * grazeScale);\n"
+        "                    float grazeScale = (uDynWeaponPass != 0) ? mix(0.28, 0.62, gunFlash) : 1.0;\n"
+        "                    vec3 grazeLit = uDynLightColInt[i].rgb * (uDynLightColInt[i].w * att * wrapFloor * 0.55 * graze * grazeScale);\n"
+        "                    if (gunFlash > 0.5) litFlash += grazeLit; else litAdd += grazeLit;\n"
         "                } else if (castShadow > 0.5) {\n"
         "                    float darkScale = (uDynWeaponPass != 0) ? 0.38 : 0.22;\n"
         "                    float dark = clamp((-ndotl) * att * uDynLightColInt[i].w * darkScale, 0.0, 0.36);\n"
@@ -261,7 +276,13 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "            float wpSoft = (wpPeak * wpCap) / (wpCap + wpPeak);\n"
         "            litAdd *= (wpSoft / wpPeak);\n"
         "        }\n"
-        "        return clamp(baseColor * backShadow + (baseColor * 0.90 + vec3(0.08)) * litAdd, 0.0, 1.0);\n"
+        "        float flPeak = max(litFlash.r, max(litFlash.g, litFlash.b));\n"
+        "        if (flPeak > 0.0001) {\n"
+        "            float flCap = 0.46;\n"
+        "            float flSoft = (flPeak * flCap) / (flCap + flPeak);\n"
+        "            litFlash *= (flSoft / flPeak);\n"
+        "        }\n"
+        "        return clamp(baseColor * backShadow + (baseColor * 0.90 + vec3(0.08)) * (litAdd + litFlash), 0.0, 1.0);\n"
         "    }\n"
         "    return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);\n"
         "}\n";

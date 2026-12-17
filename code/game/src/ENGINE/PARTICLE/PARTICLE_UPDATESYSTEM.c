@@ -518,6 +518,18 @@ static s32 particle_is_view_weapon_effect(const Shared_Particle *particle, const
     }
     return GUEST_GET(GUEST_GET(owner->player, const struct Player *)->camera, const GameplayCamera *) == view;
 }
+/* A shot of the player whose first person camera is drawing: its flash belongs on that player's own viewmodel. */
+static s32 particle_is_shot_by_view(const Shared_Particle *particle, const GameplayCamera *view) {
+    const Shared_ParticleOwner *owner;
+    if (view == 0 || view->mode != 0) {
+        return 0;
+    }
+    owner = GUEST_GET(particle->owner, const Shared_ParticleOwner *);
+    if (owner == 0 || !(owner->flags & 0x300000) || GUEST_GET(owner->player, const void *) == 0) {
+        return 0;
+    }
+    return GUEST_GET(GUEST_GET(owner->player, const struct Player *)->camera, const GameplayCamera *) == view;
+}
 void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view, ParticlePass pass) {
 #else
 #define PARTICLE_BUILD_FOR_PASS(particle, out, camera, depth) Particle_BuildMatrix((particle), (out), (camera), (depth))
@@ -573,6 +585,11 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
 #endif
 #line 324
 #if RAGE_NATIVE_SETTINGS
+            /* Deployed mines, traps and waiting napalm gel shine no dynamic light, seen or not: the pool light the
+             * game allocated for one is dropped from the frame Defs_SetupPointLights built. */
+            if (node->particle.handle != 0 && n64c_particle_light_dark((unsigned)node->particle.inst.type)) {
+                n64c_lights_drop_source((unsigned)node->particle.handle);
+            }
             if (!ParticlePass_Draws(pass, ParticlePass_Splits(pass) &&
                                               particle_is_view_weapon_effect(&node->particle, view))) {
                 continue;
@@ -682,6 +699,23 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
                                                    light->radius * lifeRadScale, cr, cg, cb,
                                                    light->intensity * alphaNorm * lifeIntScale,
                                                    light->falloff, light->wrap, light->spec_scale, light->flags);
+                            }
+                        }
+                        {
+                            /* A sidearm flash the weapon pass would soften to nothing also lights the shooter's own
+                             * first person gun (N64C_LIGHT_VIEWMODEL), never the room or another player's view. */
+                            const N64cParticleLight *flash = n64c_viewmodel_flash_light((unsigned)sp->inst.type);
+                            if (flash != 0 && particle_is_shot_by_view(sp, view)) {
+                                const f32 alphaNorm = sp->opacity * (1.0f / 255.0f);
+                                const f32 pr = (f32)(sp->prim[0] > sp->env[0] ? sp->prim[0] : sp->env[0]) * (1.0f / 255.0f);
+                                const f32 pg = (f32)(sp->prim[1] > sp->env[1] ? sp->prim[1] : sp->env[1]) * (1.0f / 255.0f);
+                                const f32 pb = (f32)(sp->prim[2] > sp->env[2] ? sp->prim[2] : sp->env[2]) * (1.0f / 255.0f);
+                                const f32 m = flash->tint_mix;
+                                const f32 inv = 1.0f - m;
+                                n64c_lights_add_ex(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z, flash->radius,
+                                                   pr * inv + flash->tint[0] * m, pg * inv + flash->tint[1] * m,
+                                                   pb * inv + flash->tint[2] * m, flash->intensity * alphaNorm,
+                                                   flash->falloff, flash->wrap, flash->spec_scale, flash->flags);
                             }
                         }
                     }

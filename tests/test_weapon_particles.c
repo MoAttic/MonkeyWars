@@ -114,16 +114,26 @@ void n64c_lights_add(float x, float y, float z, float radius,
 }
 /* The light seam: which sidecar adds and handle upgrades the draw makes. */
 static int lights_added;
+static int viewmodel_lights_added;
 static int lights_upgraded;
 static unsigned upgraded_source;
 static float upgraded_intensity;
+static int lights_dropped;
+static unsigned dropped_source;
 void n64c_lights_add_ex(float x, float y, float z, float radius,
                         float r, float g, float b, float intensity,
                         float falloff, float wrap, float spec_scale, unsigned flags)
 {
     (void)x; (void)y; (void)z; (void)radius; (void)r; (void)g; (void)b; (void)intensity;
-    (void)falloff; (void)wrap; (void)spec_scale; (void)flags;
+    (void)falloff; (void)wrap; (void)spec_scale;
     ++lights_added;
+    if (flags & (1u << 9)) /* N64C_LIGHT_VIEWMODEL */
+        ++viewmodel_lights_added;
+}
+void n64c_lights_drop_source(unsigned source)
+{
+    ++lights_dropped;
+    dropped_source = source;
 }
 void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
@@ -142,6 +152,12 @@ enum { OWN_FLARE_TYPE = 1027 };
 static const N64cParticleLight own_flare = {OWN_FLARE_TYPE, 300.0f, 2.0f, 1.3f, 0.6f, 0.6f, {0.6f, 1.0f, 0.3f}, 0.6f,
                                             N64C_LIGHT_FLARE | N64C_LIGHT_SHADOW, 1};
 const N64cParticleLight *n64c_particle_light(unsigned type) { return type == OWN_FLARE_TYPE ? &own_flare : 0; }
+/* A deployed PFM mine is dark. The Mag 60 shot has a gun flash. */
+enum { DARK_MINE_TYPE = 1034, MAG60_TYPE = 1009 };
+int n64c_particle_light_dark(unsigned type) { return type == DARK_MINE_TYPE; }
+static const N64cParticleLight mag60_flash = {MAG60_TYPE, 150.0f, 3.2f, 1.4f, 0.4f, 1.1f, {1.0f, 0.86f, 0.58f}, 0.8f,
+                                              N64C_LIGHT_MUZZLE | N64C_LIGHT_VIEWMODEL, 0};
+const N64cParticleLight *n64c_viewmodel_flash_light(unsigned type) { return type == MAG60_TYPE ? &mag60_flash : 0; }
 void n64c_flare_lifetime_decay(float elapsed, float total, float *intensity_scale, float *radius_scale)
 {
     (void)elapsed; (void)total;
@@ -267,6 +283,44 @@ int main(void)
     check("owned_light_upgrades_by_handle", lights_upgraded == 1 && upgraded_source == 0x80201234u);
     check("owned_flare_light_decays", upgraded_intensity > 0.99f && upgraded_intensity < 1.01f);
     check("unprofiled_owned_light_is_left_alone", lights_added == 0);
+    check("lit_owned_lights_are_not_dropped", lights_dropped == 0);
+
+    /* A deployed mine that holds pool light 0x80209abc drops it from the frame in either pass, even when the pass does
+     * not draw it. The other particles' lights stay. */
+    reset_list();
+    muzzle_p1.particle.inst.type = DARK_MINE_TYPE;
+    muzzle_p1.particle.handle = (s32)0x80209abcu;
+    muzzle_p2.particle.handle = (s32)0x80205678u;
+    lights_dropped = 0;
+    dropped_source = 0;
+    Particle_DrawRenderListPass(&world, &view1, (ParticlePass){PARTICLE_PASS_WORLD, 0.0f});
+    check("dark_mine_pool_light_dropped_even_unseen", lights_dropped == 1 && dropped_source == 0x80209abcu);
+    muzzle_p1.particle.handle = 0;
+    lights_dropped = 0;
+    Particle_DrawRenderListPass(&world, &view1, (ParticlePass){PARTICLE_PASS_WEAPON, weapon_fov});
+    check("dark_mine_without_pool_light_drops_nothing", lights_dropped == 0);
+
+    /* The Mag 60 gun flash lights the shooter's own first person gun alone: player 1's shot in player 1's view adds
+     * one viewmodel light, player 2's shot seen from player 1's view adds none, and a third person view adds none. */
+    reset_list();
+    muzzle_p1.particle.inst.type = MAG60_TYPE;
+    muzzle_p1.particle.opacity = 255;
+    muzzle_p2.particle.inst.type = MAG60_TYPE;
+    muzzle_p2.particle.opacity = 255;
+    viewmodel_lights_added = 0;
+    Particle_DrawRenderListPass(&world, &view1, (ParticlePass){PARTICLE_PASS_WEAPON, weapon_fov});
+    check("mag60_flash_lights_own_gun", viewmodel_lights_added == 1);
+    viewmodel_lights_added = 0;
+    Particle_DrawRenderListPass(&world, &view1, (ParticlePass){PARTICLE_PASS_WORLD, 0.0f});
+    check("mag60_flash_skips_other_players_shot", viewmodel_lights_added == 0);
+    view1.mode = 1;
+    reset_list();
+    muzzle_p1.particle.inst.type = MAG60_TYPE;
+    muzzle_p1.particle.opacity = 255;
+    viewmodel_lights_added = 0;
+    Particle_DrawRenderList(&world, &view1);
+    check("mag60_flash_skips_third_person", viewmodel_lights_added == 0);
+    view1.mode = 0;
 
     return failures;
 }

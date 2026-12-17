@@ -2,7 +2,8 @@
 /* Verify per-frame dynamic light & shadow caster sidecar:
  * default enabled, toggleable off passthrough, 16-light priority cap, spark merging,
  * 4-caster nearest selection, worth ranking, per-light artistic shaping (falloff, wrap, spec),
- * in-place upgrade without double-lighting, and pickup non-afterglow behavior. */
+ * in-place upgrade without double-lighting, pickup non-afterglow behavior, and the bounded red lava glow. */
+#include "../gfx/n64c_lava_lights.h"
 #include "../gfx/n64c_lights.h"
 
 #include <math.h>
@@ -120,8 +121,8 @@ static void test_menu_frame_clears_stale_lights(void)
     CHECK(snap.count == 0 && snap.caster_count == 0);
 }
 
-/* The worth rule never reads the kind: two lights alike but for their flags are equal, and the nearer or stronger
- * one wins the last slot whichever it is. */
+/* The worth rule never reads a combat kind: two lights alike but for their flags are equal, and the nearer or stronger
+ * one wins the last slot whichever it is. Only a level glow (lava) is discounted, in test_lava_yields_to_combat. */
 static void test_worth_ignores_kind(void)
 {
     n64c_lights_reset();
@@ -362,8 +363,244 @@ static void test_decayed_upgrade_removes_only_its_source(void)
     CHECK(snap.lights[0].source == 0u);
 }
 
+/* One flat lava quad (two triangles) of the given edge at height y. */
+static void add_lava_quad(float x0, float z0, float edge, float y)
+{
+    const float a[3] = {x0, y, z0}, b[3] = {x0 + edge, y, z0}, c[3] = {x0 + edge, y, z0 + edge},
+                d[3] = {x0, y, z0 + edge};
+    n64c_lava_add_triangle(a, b, c);
+    n64c_lava_add_triangle(a, c, d);
+}
+
+/* A lava pool of n x n quads of the given edge, its corner at (x0, z0). */
+static void add_lava_pool(float x0, float z0, int n, float edge, float y)
+{
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            add_lava_quad(x0 + (float)i * edge, z0 + (float)j * edge, edge, y);
+}
+
+static int count_flag(const N64cLightFrame *f, unsigned flag)
+{
+    int n = 0;
+    for (int i = 0; i < f->count; ++i)
+        n += (f->lights[i].flags & flag) != 0;
+    return n;
+}
+
+/* A large lava pool folds into a bounded set of clusters, and a camera standing over it takes no more than
+ * N64C_LAVA_MAX_LIGHTS red lights, so lava never floods the frame. */
+static void test_lava_clusters_and_budget(void)
+{
+    n64c_lights_reset();
+    n64c_lava_scan_begin(0x1001u);
+    add_lava_pool(-1280.0f, -1280.0f, 40, 64.0f, -40.0f); /* 2560 x 2560, 3200 triangles */
+    n64c_lava_scan_end();
+    int clusters = 0;
+    const N64cLavaCluster *c = n64c_lava_clusters(&clusters);
+    CHECK(n64c_lava_scanned_triangles() == 3200);
+    CHECK(n64c_lava_merged_triangles() == 0);
+    CHECK(clusters > 1 && clusters <= N64C_LAVA_MAX_CLUSTERS);
+    float total_area = 0.0f;
+    for (int i = 0; i < clusters; ++i) {
+        total_area += c[i].area;
+        CHECK(c[i].extent > 0.0f && c[i].extent <= N64C_LAVA_CELL * 1.8f);
+        CHECK(near_enough(c[i].pos[1], -40.0f));
+    }
+    CHECK(fabsf(total_area - 2560.0f * 2560.0f) < 1.0f);
+
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 60.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    CHECK(n64c_lava_emit(0.0f, 60.0f, 0.0f, 0.0f) == N64C_LAVA_MAX_LIGHTS);
+    n64c_lights_commit_frame();
+    N64cLightFrame snap;
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.count == N64C_LAVA_MAX_LIGHTS);
+    CHECK(count_flag(&snap, N64C_LIGHT_LAVA) == N64C_LAVA_MAX_LIGHTS);
+    for (int i = 0; i < snap.count; ++i) {
+        const N64cDynamicLight *l = &snap.lights[i];
+        /* A deep crimson red: red leads green by far, and green leads blue. */
+        CHECK(l->color[0] > 0.95f && l->color[0] > 4.0f * l->color[1] && l->color[1] > l->color[2]);
+        CHECK(l->intensity > 0.6f && l->intensity < 3.0f); /* tasteful, boosted */
+        CHECK((l->flags & N64C_LIGHT_SHADOW) == 0);
+        CHECK(l->wrap >= 0.40f && l->falloff < 2.0f); /* broad wash up walls and pillars */
+        CHECK(l->pos[1] > -40.0f && l->pos[1] < 0.0f); /* just above the lava */
+    }
+
+    /* A pool wider than the cluster table still glows: the rest merges into the nearest cluster. */
+    n64c_lava_scan_begin(0x1002u);
+    add_lava_pool(-3200.0f, -3200.0f, 100, 64.0f, 0.0f);
+    n64c_lava_scan_end();
+    n64c_lava_clusters(&clusters);
+    CHECK(clusters == N64C_LAVA_MAX_CLUSTERS);
+    CHECK(n64c_lava_merged_triangles() > 0);
+    CHECK(n64c_lava_scanned_triangles() == 20000);
+    int picked[N64C_LAVA_MAX_LIGHTS];
+    CHECK(n64c_lava_select(0.0f, 30.0f, 0.0f, picked) == N64C_LAVA_MAX_LIGHTS);
+    n64c_lava_reset();
+    n64c_lights_reset();
+}
+
+/* The camera takes the clusters nearest it, nearest first, and none out of reach. */
+static void test_lava_selects_nearest_in_reach(void)
+{
+    n64c_lava_scan_begin(0x2001u);
+    add_lava_quad(0.0f, 0.0f, 200.0f, 0.0f);         /* near pool */
+    add_lava_quad(5000.0f, 0.0f, 200.0f, 0.0f);      /* far pool, another cell */
+    add_lava_quad(-2000.0f, 3000.0f, 200.0f, 0.0f);  /* farther pool */
+    n64c_lava_scan_end();
+    int clusters = 0;
+    const N64cLavaCluster *c = n64c_lava_clusters(&clusters);
+    CHECK(clusters == 3);
+    int picked[N64C_LAVA_MAX_LIGHTS];
+    int n = n64c_lava_select(100.0f, 60.0f, 100.0f, picked);
+    CHECK(n == 1); /* the far pools are out of their own reach */
+    CHECK(n > 0 && c[picked[0]].pos[0] < 300.0f);
+    n = n64c_lava_select(4800.0f, 60.0f, 100.0f, picked);
+    CHECK(n == 1 && c[picked[0]].pos[0] > 4000.0f);
+    CHECK(n64c_lava_select(20000.0f, 0.0f, 20000.0f, picked) == 0);
+    CHECK(n64c_lava_select(NAN, 0.0f, 0.0f, picked) == 0);
+    n64c_lava_reset();
+}
+
+/* Lava is the first light a full frame gives up: muzzle flashes, blasts and flares near it keep their slots. */
+static void test_lava_yields_to_combat(void)
+{
+    n64c_lights_reset();
+    n64c_lava_scan_begin(0x3001u);
+    add_lava_pool(-1280.0f, -1280.0f, 40, 64.0f, 0.0f);
+    n64c_lava_scan_end();
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 60.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    CHECK(n64c_lava_emit(0.0f, 60.0f, 0.0f, 0.0f) == N64C_LAVA_MAX_LIGHTS);
+    for (int i = 0; i < N64C_MAX_DYNAMIC_LIGHTS - N64C_LAVA_MAX_LIGHTS; ++i)
+        n64c_lights_add(200.0f, 40.0f, -150.0f - (float)i * 30.0f, 160.0f, 0.8f, 0.6f, 0.4f, 1.0f,
+                        N64C_LIGHT_WORLD | N64C_LIGHT_SHADOW);
+    /* Three modest combat lights farther off than the lava arrive on a full frame. At full worth the lava (right under
+     * the camera) would outrank them, so only the level glow discount lets them in. */
+    for (int i = 0; i < N64C_LAVA_MAX_LIGHTS; ++i)
+        n64c_lights_add(-400.0f, 40.0f, -300.0f - (float)i * 80.0f, 200.0f, 1.0f, 0.7f, 0.3f, 1.2f,
+                        N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW);
+    n64c_lights_commit_frame();
+    N64cLightFrame snap;
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.count == N64C_MAX_DYNAMIC_LIGHTS);
+    CHECK(count_flag(&snap, N64C_LIGHT_MUZZLE) == N64C_LAVA_MAX_LIGHTS);
+    CHECK(count_flag(&snap, N64C_LIGHT_WORLD) == N64C_MAX_DYNAMIC_LIGHTS - N64C_LAVA_MAX_LIGHTS);
+    CHECK(count_flag(&snap, N64C_LIGHT_LAVA) == 0);
+
+    /* With room to spare, the lava shines beside combat. */
+    n64c_lights_reset();
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 60.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    n64c_lava_emit(0.0f, 60.0f, 0.0f, 0.0f);
+    n64c_lights_add(-400.0f, 40.0f, -300.0f, 200.0f, 1.0f, 0.7f, 0.3f, 1.2f, N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW);
+    n64c_lights_commit_frame();
+    n64c_lights_snapshot(&snap);
+    CHECK(count_flag(&snap, N64C_LIGHT_LAVA) == N64C_LAVA_MAX_LIGHTS && count_flag(&snap, N64C_LIGHT_MUZZLE) == 1);
+    n64c_lava_reset();
+    n64c_lights_reset();
+}
+
+/* The 1:1 mode turns Dynamic Lighting off: the lava adds nothing and the frame stays empty. */
+static void test_lava_off_in_one_to_one_mode(void)
+{
+    n64c_lights_reset();
+    n64c_lava_scan_begin(0x4001u);
+    add_lava_pool(0.0f, 0.0f, 8, 64.0f, 0.0f);
+    n64c_lava_scan_end();
+    n64c_lights_set_enabled(0);
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 60.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    CHECK(n64c_lava_emit(200.0f, 60.0f, 200.0f, 1.0f) == 0);
+    n64c_lights_commit_frame();
+    N64cLightFrame snap;
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.enabled == 0 && snap.count == 0);
+    n64c_lights_set_enabled(1);
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 60.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    CHECK(n64c_lava_emit(200.0f, 60.0f, 200.0f, 1.0f) > 0);
+    n64c_lights_commit_frame();
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.enabled == 1 && count_flag(&snap, N64C_LIGHT_LAVA) > 0);
+    n64c_lava_reset();
+    n64c_lights_reset();
+}
+
+/* A level is scanned once: the same key asks for nothing, a new level clears the old clusters, and a level with no
+ * lava adds no light. Slivers and broken vertices add nothing. */
+static void test_lava_scan_once_per_level(void)
+{
+    n64c_lava_reset();
+    CHECK(n64c_lava_needs_scan(0x5001u));
+    n64c_lava_scan_begin(0x5001u);
+    add_lava_quad(0.0f, 0.0f, 128.0f, 0.0f);
+    const float a[3] = {0.0f, 0.0f, 0.0f}, b[3] = {0.0f, 0.0f, 0.0f}, c[3] = {1.0f, 0.0f, 0.0f};
+    const float bad[3] = {NAN, 0.0f, 0.0f};
+    n64c_lava_add_triangle(a, b, c);   /* zero area */
+    n64c_lava_add_triangle(a, bad, c); /* not finite */
+    n64c_lava_add_triangle(NULL, b, c);
+    n64c_lava_scan_end();
+    CHECK(n64c_lava_scanned_triangles() == 2);
+    CHECK(!n64c_lava_needs_scan(0x5001u));
+    CHECK(n64c_lava_needs_scan(0x5002u));
+    n64c_lava_scan_begin(0x5002u);
+    n64c_lava_scan_end();
+    int clusters = -1;
+    n64c_lava_clusters(&clusters);
+    CHECK(clusters == 0);
+    n64c_lights_reset();
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 60.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    CHECK(n64c_lava_emit(0.0f, 60.0f, 0.0f, 0.0f) == 0);
+    n64c_lights_commit_frame();
+    N64cLightFrame snap;
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.count == 0);
+    n64c_lava_reset();
+    n64c_lights_reset();
+}
+
+/* The glow breathes slowly and gently: within the breath of its mean, never still, and neighbours out of step. */
+static void test_lava_breathing_is_gentle(void)
+{
+    const N64cLavaCluster cluster = {{0.0f, 0.0f, 0.0f}, 448.0f * 448.0f, 300.0f};
+    N64cLavaLight l;
+    float lo = 1e9f, hi = -1e9f, sum = 0.0f;
+    const int steps = 600;
+    for (int s = 0; s < steps; ++s) {
+        n64c_lava_light(&cluster, 0, (float)s * 0.1f, &l);
+        lo = fminf(lo, l.intensity);
+        hi = fmaxf(hi, l.intensity);
+        sum += l.intensity;
+        CHECK(l.flags == N64C_LIGHT_LAVA);
+        CHECK(l.radius >= 260.0f && l.radius <= 820.0f);
+    }
+    const float mean = sum / (float)steps;
+    CHECK(hi > lo + 0.02f);
+    CHECK(hi <= mean * 1.12f && lo >= mean * 0.88f);
+    /* Two pools at the same moment do not pulse together. */
+    N64cLavaLight l0, l1;
+    n64c_lava_light(&cluster, 0, 2.0f, &l0);
+    n64c_lava_light(&cluster, 1, 2.0f, &l1);
+    CHECK(fabsf(l0.intensity - l1.intensity) > 1e-3f);
+    /* A larger pool glows a little stronger, within its cap. */
+    const N64cLavaCluster small = {{0.0f, 0.0f, 0.0f}, 64.0f * 64.0f, 45.0f};
+    N64cLavaLight ls, lb;
+    n64c_lava_light(&small, 0, 0.0f, &ls);
+    n64c_lava_light(&cluster, 0, 0.0f, &lb);
+    CHECK(lb.intensity > ls.intensity && lb.intensity < 1.5f && lb.radius > ls.radius);
+}
+
 int main(void)
 {
+    test_lava_clusters_and_budget();
+    test_lava_selects_nearest_in_reach();
+    test_lava_yields_to_combat();
+    test_lava_off_in_one_to_one_mode();
+    test_lava_scan_once_per_level();
+    test_lava_breathing_is_gentle();
     test_boost_scaling();
     test_tail_frames();
     test_afterglow_extends_duration();

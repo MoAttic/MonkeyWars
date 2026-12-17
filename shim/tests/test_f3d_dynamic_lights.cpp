@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Compiles and links patched Fast3D dynamic lighting shaders under Desktop OpenGL or OpenGL ES 3.0,
-// verifies BeginDynamicLightFrame uniform packing, and checks GPU readback for wall-mine grazing wrap
-// illumination and per-light shadow casting control.
+// verifies BeginDynamicLightFrame uniform packing, and checks GPU readback for a blast's grazing wall wrap,
+// per-light shadow casting control, the Mag 60 viewmodel flash, the third person Minigun flash and the lava glow.
 #include "../fast3d/f3d_dynamic_lights.h"
 #include "../fast3d/f3d_opaque_alpha.h"
 #include <cstdlib>
 extern "C" {
+#include "../gfx/n64c_lava_lights.h"
 #include "../gfx/n64c_particle_lights.h"
 }
 #include <SDL3/SDL.h>
@@ -152,25 +153,25 @@ static GLuint build_program(const char* label)
 
 static void verify_begin_frame_packing()
 {
-    const N64cParticleLight* mine = n64c_particle_light(1034);
+    const N64cParticleLight* blast = n64c_particle_light(1006);
     const N64cParticleLight* spark = n64c_particle_light(1283);
-    CHECK(mine != nullptr && spark != nullptr);
+    CHECK(blast != nullptr && spark != nullptr);
 
     n64c_lights_reset();
     n64c_lights_begin_frame();
     n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-    n64c_lights_add_ex(10.0f, 20.0f, -30.0f, mine->radius, mine->tint[0], mine->tint[1], mine->tint[2],
-                       mine->intensity, mine->falloff, mine->wrap, mine->spec_scale, mine->flags);
+    n64c_lights_add_ex(10.0f, 20.0f, -30.0f, blast->radius, blast->tint[0], blast->tint[1], blast->tint[2],
+                       blast->intensity, blast->falloff, blast->wrap, blast->spec_scale, blast->flags);
     n64c_lights_add_ex(100.0f, 20.0f, -30.0f, spark->radius, spark->tint[0], spark->tint[1], spark->tint[2],
                        spark->intensity, spark->falloff, spark->wrap, spark->spec_scale, spark->flags);
     n64c_lights_commit_frame();
 
     N64c::BeginDynamicLightFrame();
     CHECK(N64c::g_dyn_light_count == 2);
-    CHECK(std::fabs(N64c::g_dyn_params[0] - mine->falloff) < 1e-3f);
+    CHECK(std::fabs(N64c::g_dyn_params[0] - blast->falloff) < 1e-3f);
     CHECK(std::fabs(N64c::g_dyn_params[1] - 1.0f) < 1e-3f); /* shadow-casting */
-    CHECK(std::fabs(N64c::g_dyn_params[2] - mine->wrap) < 1e-3f);
-    CHECK(std::fabs(N64c::g_dyn_params[3] - mine->spec_scale) < 1e-3f);
+    CHECK(std::fabs(N64c::g_dyn_params[2] - blast->wrap) < 1e-3f);
+    CHECK(std::fabs(N64c::g_dyn_params[3] - blast->spec_scale) < 1e-3f);
     CHECK(std::fabs(N64c::g_dyn_params[4] - spark->falloff) < 1e-3f);
     CHECK(std::fabs(N64c::g_dyn_params[5] - 0.0f) < 1e-3f); /* sparks do not cast shadows */
     N64c::EndDynamicLightFrame();
@@ -183,9 +184,9 @@ static void verify_viewmodel_light_scope()
 {
     const N64cHeldWeaponLight* hammer = n64c_held_weapon_light(0);
     const N64cParticleLight* glow = n64c_held_weapon_light_profile(hammer, 4);
-    const N64cParticleLight* mine = n64c_particle_light(1034);
-    CHECK(glow != nullptr && mine != nullptr && (glow->flags & N64C_LIGHT_VIEWMODEL) != 0);
-    if (!glow || !mine)
+    const N64cParticleLight* blast = n64c_particle_light(1006);
+    CHECK(glow != nullptr && blast != nullptr && (glow->flags & N64C_LIGHT_VIEWMODEL) != 0);
+    if (!glow || !blast)
         return;
 
     n64c_lights_reset();
@@ -193,8 +194,8 @@ static void verify_viewmodel_light_scope()
     n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
     n64c_lights_add_ex(0.0f, 40.0f, -10.0f, glow->radius, glow->tint[0], glow->tint[1], glow->tint[2],
                        glow->intensity, glow->falloff, glow->wrap, glow->spec_scale, glow->flags);
-    n64c_lights_add_ex(300.0f, 20.0f, -30.0f, mine->radius, mine->tint[0], mine->tint[1], mine->tint[2],
-                       mine->intensity, mine->falloff, mine->wrap, mine->spec_scale, mine->flags);
+    n64c_lights_add_ex(300.0f, 20.0f, -30.0f, blast->radius, blast->tint[0], blast->tint[1], blast->tint[2],
+                       blast->intensity, blast->falloff, blast->wrap, blast->spec_scale, blast->flags);
     n64c_lights_commit_frame();
 
     N64c::BeginDynamicLightFrame();
@@ -202,7 +203,7 @@ static void verify_viewmodel_light_scope()
     CHECK(N64c::g_dyn_world_light_count == 1);
     CHECK(N64c::DynamicLightCount(false) == 1);
     CHECK(N64c::DynamicLightCount(true) == 2);
-    /* Slot 0, the only one a world or character draw reads, is the mine. The red glow is slot 1. */
+    /* Slot 0, the only one a world or character draw reads, is the blast. The red glow is slot 1. */
     CHECK(std::fabs(N64c::g_dyn_pos_rad[0] - 300.0f) < 1e-3f);
     CHECK(std::fabs(N64c::g_dyn_pos_rad[4] - 0.0f) < 1e-3f && std::fabs(N64c::g_dyn_pos_rad[5] - 40.0f) < 1e-3f);
     CHECK(N64c::g_dyn_col_int[4] > 0.9f && N64c::g_dyn_col_int[5] < 0.2f);
@@ -218,6 +219,58 @@ static void verify_viewmodel_light_scope()
     N64c::BeginDynamicLightFrame();
     CHECK(N64c::DynamicLightCount(false) == 0 && N64c::DynamicLightCount(true) == 1);
     N64c::EndDynamicLightFrame();
+    n64c_lights_reset();
+}
+
+/* The Mag 60 shot's gun flash reaches the first person weapon pass alone: a world or character draw takes the world
+ * flash and stops before the gun flash, so the room is lit exactly as without it. */
+static void verify_mag60_flash_scope()
+{
+    const N64cParticleLight* world = n64c_particle_light(1073);
+    const N64cParticleLight* flash = n64c_viewmodel_flash_light(1073);
+    CHECK(world != nullptr && flash != nullptr);
+    if (!world || !flash)
+        return;
+    n64c_lights_reset();
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    n64c_lights_add_ex(4.0f, -6.0f, -22.0f, world->radius, world->tint[0], world->tint[1], world->tint[2],
+                       world->intensity, world->falloff, world->wrap, world->spec_scale, world->flags);
+    n64c_lights_add_ex(4.0f, -6.0f, -22.0f, flash->radius, flash->tint[0], flash->tint[1], flash->tint[2],
+                       flash->intensity, flash->falloff, flash->wrap, flash->spec_scale, flash->flags);
+    n64c_lights_commit_frame();
+    N64c::BeginDynamicLightFrame();
+    CHECK(N64c::DynamicLightCount(false) == 1 && N64c::DynamicLightCount(true) == 2);
+    /* Slot 1, the gun's alone, holds the stronger flash, tagged for the gun flash path. Slot 0 is the world flash. */
+    CHECK(N64c::g_dyn_col_int[7] > N64c::g_dyn_col_int[3] * 1.8f);
+    CHECK(std::fabs(N64c::g_dyn_params[5] - 2.0f) < 1e-3f);
+    CHECK(std::fabs(N64c::g_dyn_params[1] - 1.0f) < 1e-3f); /* the alt burst world flash casts shadows */
+    /* The red hammer glow is a viewmodel light but no muzzle flash: it keeps the shared gun path. */
+    const N64cParticleLight* glow = n64c_held_weapon_light_profile(n64c_held_weapon_light(0), 4);
+    CHECK(glow != nullptr && N64c::DynamicLightShadowParam(glow->flags) == 1.0f);
+    N64c::EndDynamicLightFrame();
+    n64c_lights_reset();
+}
+
+/* Lava lights pack like any world light: every draw takes them, with their broad falloff and wall wrap and no
+ * shadow casting. */
+static void verify_lava_packing()
+{
+    n64c_lights_reset();
+    n64c_lava_scan_begin(0x7001u);
+    const float a[3] = {0.0f, 0.0f, 0.0f}, b[3] = {400.0f, 0.0f, 0.0f}, c[3] = {400.0f, 0.0f, 400.0f};
+    n64c_lava_add_triangle(a, b, c);
+    n64c_lava_scan_end();
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(200.0f, 80.0f, 200.0f, 0.0f, 0.0f, -1.0f);
+    CHECK(n64c_lava_emit(200.0f, 80.0f, 200.0f, 0.0f) == 1);
+    n64c_lights_commit_frame();
+    N64c::BeginDynamicLightFrame();
+    CHECK(N64c::DynamicLightCount(false) == 1);
+    CHECK(N64c::g_dyn_col_int[0] > 0.95f && N64c::g_dyn_col_int[1] < 0.25f && N64c::g_dyn_col_int[2] < 0.1f);
+    CHECK(N64c::g_dyn_params[0] < 2.0f && N64c::g_dyn_params[1] == 0.0f && N64c::g_dyn_params[2] >= 0.40f);
+    N64c::EndDynamicLightFrame();
+    n64c_lava_reset();
     n64c_lights_reset();
 }
 
@@ -293,6 +346,8 @@ int main()
 {
     verify_begin_frame_packing();
     verify_viewmodel_light_scope();
+    verify_mag60_flash_scope();
+    verify_lava_packing();
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
@@ -365,7 +420,7 @@ int main()
     }
 
     // Full-screen wall quad lying on Z=0 with normal (0, 0, +1), centered at world (40, 0, 0).
-    // A wall mine sits at (0, 0, 1.024) at a sharp grazing angle.
+    // A warhead blast flashes at (0, 0, 1.024), a sharp grazing angle to the wall.
     const float quad[6 * 10] = {
         -1.0f, -1.0f, 0.0f, 1.0f,   40.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f,
          1.0f, -1.0f, 0.0f, 1.0f,   40.0f, 0.0f, 0.0f,   0.0f, 0.0f, 1.0f,
@@ -434,22 +489,22 @@ int main()
         out_rgb[2] = px[2];
     };
 
-    // Compare Wall Mine grazing wall illumination vs legacy flat default (r=170*1.5, int=1.15*1.5, falloff=2.0, wrap=0.22).
-    const N64cParticleLight* mine = n64c_particle_light(1034);
-    const float mine_pos_rad[4] = {0.0f, 0.0f, 1.024f, 1.0f / (mine->radius * N64C_LIGHT_BOOST_RADIUS)};
-    const float mine_col_int[4] = {mine->tint[0], mine->tint[1], mine->tint[2], mine->intensity * N64C_LIGHT_BOOST_INTENSITY};
-    const float mine_params[4] = {mine->falloff, 1.0f, mine->wrap, mine->spec_scale};
+    // Compare the warhead blast's (1006) grazing wall illumination vs legacy flat default (r=170*1.5, int=1.15*1.5, falloff=2.0, wrap=0.22).
+    const N64cParticleLight* blast = n64c_particle_light(1006);
+    const float blast_pos_rad[4] = {0.0f, 0.0f, 1.024f, 1.0f / (blast->radius * N64C_LIGHT_BOOST_RADIUS)};
+    const float blast_col_int[4] = {blast->tint[0], blast->tint[1], blast->tint[2], blast->intensity * N64C_LIGHT_BOOST_INTENSITY};
+    const float blast_params[4] = {blast->falloff, 1.0f, blast->wrap, blast->spec_scale};
     const float flat_pos_rad[4] = {0.0f, 0.0f, 1.024f, 1.0f / (170.0f * N64C_LIGHT_BOOST_RADIUS)};
     const float flat_col_int[4] = {1.0f, 0.16f, 0.10f, 1.15f * N64C_LIGHT_BOOST_INTENSITY};
     const float flat_params[4] = {2.0f, 1.0f, 0.22f, 0.42f};
 
-    uint8_t mine_rgb[3] = {}, flat_rgb[3] = {};
-    render_center_rgb(mine_pos_rad, mine_col_int, mine_params, 0, nullptr, mine_rgb);
+    uint8_t blast_rgb[3] = {}, flat_rgb[3] = {};
+    render_center_rgb(blast_pos_rad, blast_col_int, blast_params, 0, nullptr, blast_rgb);
     render_center_rgb(flat_pos_rad, flat_col_int, flat_params, 0, nullptr, flat_rgb);
-    std::printf("%s grazing wall: mine=(%u,%u,%u) flat=(%u,%u,%u)\n",
-                api_label, mine_rgb[0], mine_rgb[1], mine_rgb[2], flat_rgb[0], flat_rgb[1], flat_rgb[2]);
-    CHECK(mine_rgb[0] > flat_rgb[0] + 60);
-    CHECK(mine_rgb[0] > mine_rgb[1] + 50);
+    std::printf("%s grazing wall: blast=(%u,%u,%u) flat=(%u,%u,%u)\n",
+                api_label, blast_rgb[0], blast_rgb[1], blast_rgb[2], flat_rgb[0], flat_rgb[1], flat_rgb[2]);
+    CHECK(blast_rgb[0] > flat_rgb[0] + 60);
+    CHECK(blast_rgb[0] > blast_rgb[1] + 50);
 
     // Verify per-light shadow casting control: caster directly between light (40,0,80) and wall (40,0,0).
     const float front_pos_rad[4] = {40.0f, 0.0f, 80.0f, 1.0f / 300.0f};
@@ -495,6 +550,128 @@ int main()
     // Weapon pass still shows warm muzzle bounce above unlit base and keeps amber hue (R > G > B).
     CHECK(mg_weapon_rgb[0] > mg_unlit_rgb[0] + 15);
     CHECK(mg_weapon_rgb[0] > mg_weapon_rgb[1] && mg_weapon_rgb[1] > mg_weapon_rgb[2]);
+
+    // Up to two lights in one draw, as BeginDynamicLightFrame packs them.
+    auto render_lights_rgb = [&](int n, const float* pos_rad, const float* col_int, const float* params,
+                                 uint8_t out_rgb[3]) {
+        pUniform1i(u_lc, n);
+        pUniform4fv(u_lp, n, pos_rad);
+        pUniform4fv(u_li, n, col_int);
+        pUniform4fv(u_pm, n, params);
+        pUniform1i(u_cc, 0);
+        pClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        pClear(GL_COLOR_BUFFER_BIT);
+        pDrawArrays(GL_TRIANGLES, 0, 6);
+        CHECK(pGetError() == GL_NO_ERROR);
+        uint8_t px[4] = {};
+        pReadPixels(kW / 2, kH / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        out_rgb[0] = px[0];
+        out_rgb[1] = px[1];
+        out_rgb[2] = px[2];
+        pUniform1i(u_lc, 1);
+    };
+    auto pack = [](const N64cParticleLight* p, float x, float y, float z, float* pos_rad, float* col_int,
+                   float* params) {
+        pos_rad[0] = x;
+        pos_rad[1] = y;
+        pos_rad[2] = z;
+        pos_rad[3] = 1.0f / (p->radius * N64C_LIGHT_BOOST_RADIUS);
+        col_int[0] = p->tint[0];
+        col_int[1] = p->tint[1];
+        col_int[2] = p->tint[2];
+        col_int[3] = p->intensity * N64C_LIGHT_BOOST_INTENSITY;
+        params[0] = p->falloff;
+        params[1] = N64c::DynamicLightShadowParam(p->flags);
+        params[2] = p->wrap;
+        params[3] = p->spec_scale;
+    };
+
+    // Mag 60 first person shot: the viewmodel flash makes the gun itself noticeably brighter in the weapon pass, and
+    // it stays a warm, uncapped-to-white gleam. The world pass never takes it (verify_mag60_flash_scope).
+    const N64cParticleLight* mag_world = n64c_particle_light(1009);
+    const N64cParticleLight* mag_flash = n64c_viewmodel_flash_light(1009);
+    CHECK(mag_world != nullptr && mag_flash != nullptr);
+    if (mag_world && mag_flash) {
+        float pr[8], ci[8], pm[8];
+        pack(mag_world, 40.0f, 0.0f, 18.0f, pr, ci, pm);
+        pack(mag_flash, 40.0f, 0.0f, 18.0f, pr + 4, ci + 4, pm + 4);
+        uint8_t gun_before[3] = {}, gun_after[3] = {}, gun_unlit[3] = {};
+        pUniform1i(u_wp, 1);
+        render_lights_rgb(1, pr, ci, pm, gun_before);
+        render_lights_rgb(2, pr, ci, pm, gun_after);
+        render_lights_rgb(0, pr, ci, pm, gun_unlit);
+        pUniform1i(u_wp, 0);
+        std::printf("%s mag60 viewmodel flash: unlit=(%u,%u,%u) world flash=(%u,%u,%u) with gun flash=(%u,%u,%u)\n",
+                    api_label, gun_unlit[0], gun_unlit[1], gun_unlit[2], gun_before[0], gun_before[1], gun_before[2],
+                    gun_after[0], gun_after[1], gun_after[2]);
+        CHECK(gun_after[0] >= gun_before[0] + 20);
+        CHECK(2 * (gun_after[0] - gun_unlit[0]) >= 3 * (gun_before[0] - gun_unlit[0])); /* at least 1.5x the gleam */
+        CHECK(gun_after[0] < 250);
+        // The same two lights without the gun flash tag share the old soft cap and gain far less: the brighter
+        // flash comes from its own path, not from simply stacking another light.
+        float pm_plain[8];
+        std::memcpy(pm_plain, pm, sizeof pm_plain);
+        pm_plain[5] = 0.0f;
+        uint8_t gun_plain[3] = {};
+        pUniform1i(u_wp, 1);
+        render_lights_rgb(2, pr, ci, pm_plain, gun_plain);
+        pUniform1i(u_wp, 0);
+        CHECK(gun_after[0] > gun_plain[0] + 10);
+        // A world draw with the same two packed lights takes only the world flash (DynamicLightCount(false) == 1).
+        uint8_t wall_world_only[3] = {}, wall_both_tagged[3] = {};
+        render_lights_rgb(1, pr, ci, pm, wall_world_only);
+        render_lights_rgb(2, pr, ci, pm, wall_both_tagged);
+        std::printf("%s mag60 flash tag: gun untagged=(%u,%u,%u) world draw=(%u,%u,%u)\n", api_label, gun_plain[0],
+                    gun_plain[1], gun_plain[2], wall_world_only[0], wall_world_only[1], wall_world_only[2]);
+        // Outside the weapon pass the tag means nothing: a gun flash light read by a world draw would light it as
+        // any light, which is why the frame keeps it out of the world count.
+        CHECK(wall_both_tagged[0] >= wall_world_only[0]);
+        CHECK(gun_after[0] >= gun_after[1] && gun_after[1] > gun_after[2]);
+    }
+
+    // Third person Minigun: the flash on a model surface a little way from the barrel is slightly lower than the
+    // prior profile (intensity 2.58, wrap 0.38) and keeps its amber hue.
+    const N64cParticleLight* mg_now = n64c_particle_light(1017);
+    if (mg_now) {
+        N64cParticleLight mg_prior = *mg_now;
+        mg_prior.intensity = 2.58f;
+        mg_prior.wrap = 0.38f;
+        float pr_now[4], ci_now[4], pm_now[4], pr_old[4], ci_old[4], pm_old[4];
+        pack(mg_now, 40.0f, 0.0f, 260.0f, pr_now, ci_now, pm_now);
+        pack(&mg_prior, 40.0f, 0.0f, 260.0f, pr_old, ci_old, pm_old);
+        uint8_t body_now[3] = {}, body_old[3] = {}, body_unlit[3] = {};
+        pUniform1i(u_wp, 0);
+        render_lights_rgb(1, pr_now, ci_now, pm_now, body_now);
+        render_lights_rgb(1, pr_old, ci_old, pm_old, body_old);
+        render_lights_rgb(0, pr_now, ci_now, pm_now, body_unlit);
+        std::printf("%s minigun third person: unlit=(%u,%u,%u) prior=(%u,%u,%u) now=(%u,%u,%u)\n", api_label,
+                    body_unlit[0], body_unlit[1], body_unlit[2], body_old[0], body_old[1], body_old[2], body_now[0],
+                    body_now[1], body_now[2]);
+        const int lit_now = body_now[0] - body_unlit[0];
+        const int lit_old = body_old[0] - body_unlit[0];
+        CHECK(lit_old > 20);
+        CHECK(lit_now < lit_old && lit_now * 100 >= lit_old * 75 && lit_now * 100 <= lit_old * 95);
+        CHECK(body_now[0] > body_now[1] && body_now[1] > body_now[2]);
+    }
+
+    // Lava: a crimson wash on a wall above the pool, red far ahead of green and blue.
+    {
+        const N64cLavaCluster pool = {{40.0f, -120.0f, 120.0f}, 448.0f * 448.0f, 300.0f};
+        N64cLavaLight lava;
+        n64c_lava_light(&pool, 0, 0.0f, &lava);
+        const float pr[4] = {lava.pos[0], lava.pos[1], lava.pos[2], 1.0f / (lava.radius * N64C_LIGHT_BOOST_RADIUS)};
+        const float ci[4] = {lava.color[0], lava.color[1], lava.color[2], lava.intensity * N64C_LIGHT_BOOST_INTENSITY};
+        const float pm[4] = {lava.falloff, 0.0f, lava.wrap, lava.spec_scale};
+        uint8_t wall_lava[3] = {}, wall_unlit[3] = {};
+        pUniform1i(u_wp, 0);
+        render_lights_rgb(1, pr, ci, pm, wall_lava);
+        render_lights_rgb(0, pr, ci, pm, wall_unlit);
+        std::printf("%s lava glow wall: unlit=(%u,%u,%u) lava=(%u,%u,%u)\n", api_label, wall_unlit[0], wall_unlit[1],
+                    wall_unlit[2], wall_lava[0], wall_lava[1], wall_lava[2]);
+        CHECK(wall_lava[0] >= wall_unlit[0] + 30);
+        CHECK(wall_lava[0] > wall_lava[1] + 40 && wall_lava[1] >= wall_lava[2]);
+        CHECK(wall_lava[0] < 255);
+    }
 
     verify_opaque_alpha();
 

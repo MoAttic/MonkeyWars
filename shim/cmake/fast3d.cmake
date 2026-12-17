@@ -772,6 +772,18 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
         }
     }
 ")
+fast3d_patch("        bool isFullScreen = (ulx <= 0 && uly <= 0 && lrx >= (int32_t)(mNativeDimensions.width - 1) * 4 &&
+                             lry >= (int32_t)(mNativeDimensions.height - 1) * 4);
+        if (isFullScreen) {
+            return;
+        }"
+    "        bool isFullScreen = (ulx <= 0 && uly <= 0 && lrx >= (int32_t)(mNativeDimensions.width - 1) * 4 &&
+                             lry >= (int32_t)(mNativeDimensions.height - 1) * 4);
+        if (isFullScreen) {
+            Flush();
+            mRapi->ClearFramebuffer(false, true);
+            return;
+        }")
 fast3d_patch("        AdjustVIewportOrScissor(&area);\n\n        mRapi->ClearDepthRegion"
     "        AdjustVIewportOrScissor(&area);
         N64c::WideScissor(area, N64C_WIDE_TARGET_W, N64C_WIDE_K);
@@ -786,7 +798,9 @@ fast3d_patch("        AdjustVIewportOrScissor(&area);\n\n        mRapi->ClearDep
 #endif\n\n        mRapi->ClearDepthRegion")
 fast3d_patch("        gfx->SetFrameBuffer((int32_t)cmd->words.w1, 1.0f);\n"
     "        const bool n64c_inherited = C0(0, 1) != 0;
-        if (n64c_inherited)
+        const bool n64c_same_fb = gfx->mFbActive && gfx->mActiveFrameBuffer != gfx->mFrameBuffers.end() &&
+                                  gfx->mActiveFrameBuffer->first == (int32_t)cmd->words.w1;
+        if (n64c_inherited || n64c_same_fb)
             gfx->mRapi->StartDrawToFramebuffer((int32_t)cmd->words.w1, 1.0f);
         else
             gfx->SetFrameBuffer((int32_t)cmd->words.w1, 1.0f);\n")

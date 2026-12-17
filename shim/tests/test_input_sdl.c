@@ -5678,7 +5678,7 @@ static void mobile_menu_touch_disabled(void)
     n64c_input_event(&pad_a_up);
     CHECK(n64c_menu_title_take());
 
-    /* Frontend menu on mobile: finger events never arm or queue menu pointer actions and never activate touch zones. */
+    /* Frontend menu on mobile: a finger tap drives the menu pointer and the touch zones stay off. */
     n64c_menu_context(N64C_MENU_MAIN, 2);
     n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
                            window_width, window_height, N64C_RASTER_PICTURE);
@@ -5690,28 +5690,28 @@ static void mobile_menu_touch_disabled(void)
     n64c_input_event(&fmove);
     n64c_input_event(&fup);
     N64cMenuPointer got = {0};
-    CHECK(!n64c_menu_pointer_armed());
-    CHECK(!n64c_menu_pointer_take(&got));
+    CHECK(n64c_menu_pointer_armed());
+    CHECK(n64c_menu_pointer_take(&got) && got.action == N64C_POINTER_CONFIRM);
     CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
     /* Gamepad confirm still passes through to the menu. */
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 
-    /* Pause menu on mobile: finger events suppressed, gamepad unblocked. */
+    /* Pause menu on mobile: a finger tap drives the pause menu, the touch zones stay off and the gamepad is unblocked. */
     n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
     CHECK(n64c_menu_touch_disabled() == 1);
     n64c_input_event(&fdown);
     n64c_input_event(&fup);
-    CHECK(!n64c_menu_pointer_armed());
-    CHECK(!n64c_menu_pointer_take(&got));
+    CHECK(n64c_menu_pointer_armed());
+    CHECK(n64c_menu_pointer_take(&got) && got.action == N64C_POINTER_CONFIRM);
     CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 #else
-    /* 1:1 mobile menu: finger events suppressed on menus while gamepad works. */
+    /* 1:1 mobile menu: a finger tap drives the menu pointer, the touch zones stay off and the gamepad works. */
     n64c_menu_context(N64C_MENU_MAIN, 2);
     n64c_menu_pointer_pad_input();
     n64c_menu_pointer_clear();
@@ -5719,7 +5719,7 @@ static void mobile_menu_touch_disabled(void)
     n64c_input_event(&fdown);
     n64c_input_event(&fmove);
     n64c_input_event(&fup);
-    CHECK(!n64c_menu_pointer_armed());
+    CHECK(n64c_menu_pointer_armed());
     CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
@@ -5755,6 +5755,85 @@ static void mobile_menu_touch_disabled(void)
 }
 
 #if RAGE_NATIVE_SETTINGS
+/* A phone played by touch alone. In a match every finger reaches the touch zones and the game never asks the desktop
+ * pointer capture. After the title, one tap on a Main Menu row focuses it and activates it. */
+static void android_pure_touch(void)
+{
+    N64cOptions opts;
+    const N64cPresentationCaps caps = {1, 1, 60};
+    n64c_options_default(&opts);
+    fresh();
+    n64c_menu_configure(&opts, 1, &caps);
+    CHECK(n64c_menu_is_mobile());
+    n64c_look_scheme(0, 2); /* the PC scheme looks with the mouse */
+    CHECK(n64c_input_start(window, 0));
+    N64cTouchLayout *l = n64c_touch_layout();
+
+    /* A real mouse (a Bluetooth mouse, DeX or the S Pen) has been seen, then the match starts. */
+    n64c_menu_context(N64C_MENU_MAIN, 3);
+    mouse_motion(48, 24);
+    n64c_menu_context(0, -1);
+    const SDL_Event focus_gained = {.window = {.type = SDL_EVENT_WINDOW_FOCUS_GAINED}};
+    n64c_input_event(&focus_gained);
+    n64c_input_update();
+    CHECK(!relative_on); /* a phone never asks the desktop pointer capture when the match starts */
+    pointer_click(SDL_BUTTON_LEFT, 10, 10);
+    n64c_input_update();
+    CHECK(!relative_on); /* a click in the match asks no capture either */
+    (void)sample(); /* the click's press shows in the sample after it */
+    n64c_look_scheme(0, 0);
+    check_neutral(sample());
+
+    /* In the match: the A zone presses A, the stick zone steers and a lift releases each. */
+    CHECK(n64c_menu_touch_disabled() == 0 && !n64c_touch_seen());
+    finger(SDL_EVENT_FINGER_DOWN, 41, l->zone[N64C_ACT_A].x, l->zone[N64C_ACT_A].y);
+    CHECK(n64c_touch_seen() && n64c_touch_active_zones() != 0);
+    CHECK((sample().button & N64C_PAD_A) != 0);
+    const float sx = l->zone[N64C_TOUCH_STICK].x, sy = l->zone[N64C_TOUCH_STICK].y;
+    finger(SDL_EVENT_FINGER_DOWN, 42, sx, sy);
+    finger(SDL_EVENT_FINGER_MOTION, 42, sx + l->zone[N64C_TOUCH_STICK].r, sy);
+    CHECK(sample().stick_x > 0);
+    finger(SDL_EVENT_FINGER_UP, 42, 0, 0);
+    finger(SDL_EVENT_FINGER_UP, 41, 0, 0);
+    check_neutral(sample());
+
+    /* The title: a tap leaves Press Any Button. */
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+    check_neutral(sample());
+    finger(SDL_EVENT_FINGER_DOWN, 43, 0.5f, 0.5f);
+    finger(SDL_EVENT_FINGER_UP, 43, 0.5f, 0.5f);
+    CHECK(n64c_menu_title_take());
+
+    /* The Main Menu: each tap focuses the row under the finger and activates it, with no hover first. */
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 3);
+    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
+                           window_width, window_height, N64C_RASTER_PICTURE);
+    check_neutral(sample());
+    guest_row = 1;
+    guest_focus_changes = guest_presses = guest_releases = guest_event = 0;
+    finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.375f);
+    finger(SDL_EVENT_FINGER_UP, 44, 0.5f, 0.375f);
+    guest_pointer_step();
+    CHECK(guest_row == 0 && guest_focus_changes == 1 && guest_event == N64C_MENU_CONFIRM &&
+          guest_presses == 1 && guest_releases == 1);
+    finger(SDL_EVENT_FINGER_DOWN, 45, 0.5f, 0.625f);
+    finger(SDL_EVENT_FINGER_UP, 45, 0.5f, 0.625f);
+    guest_pointer_step();
+    CHECK(guest_row == 1 && guest_focus_changes == 2 && guest_event == N64C_MENU_CONFIRM &&
+          guest_presses == 2 && guest_releases == 2);
+    /* A tap outside the menu activates nothing, and the touch zones never play in the menu. */
+    finger(SDL_EVENT_FINGER_DOWN, 46, -0.1f, 0.5f);
+    finger(SDL_EVENT_FINGER_UP, 46, -0.1f, 0.5f);
+    N64cMenuPointer outside;
+    CHECK(!n64c_menu_pointer_take(&outside));
+    CHECK(n64c_touch_active_zones() == 0);
+    check_neutral(sample());
+
+    n64c_menu_context(0, -1);
+    n64c_menu_configure(&opts, 0, &caps);
+    n64c_input_stop();
+}
+
 static void gamepad_weapon_wheel_and_face_cycle(void)
 {
     /* Verify factory pad defaults and scheme 2 defaults have WEST = prev weapon, EAST = next weapon,
@@ -6050,6 +6129,9 @@ int main(void)
 #endif
     android_back_and_escape_routing();
     mobile_menu_touch_disabled(); /* touch_seen persists after the first gameplay touch */
+#if RAGE_NATIVE_SETTINGS
+    android_pure_touch();
+#endif
     background_lifecycle_clears_inputs();
     default_n64_prompts_and_mobile_kbm_policy();
     android_gamesir_binds_player_one();

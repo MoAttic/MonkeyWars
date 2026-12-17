@@ -210,9 +210,11 @@ static void reset_mouse_motion_buffer(void)
     mouse_state = (N64cMouseState){0};
 }
 
-/* A refused grab is reported by name. The state stays off, so the next focus or click asks again. */
+/* A refused grab is reported by name. The state stays off, so the next focus or click asks again. A phone plays by
+ * touch and never asks the desktop pointer capture, which Android would turn into a captured pointer. */
 static void set_relative_mouse(bool enabled)
 {
+    if (n64c_menu_is_mobile()) enabled = false;
     if (SDL_GetWindowRelativeMouseMode(n64c_in.window) == enabled) return;
     if (!SDL_SetWindowRelativeMouseMode(n64c_in.window, enabled)) {
         if (enabled) fprintf(stderr, "input: mouse capture unavailable: %s\n", SDL_GetError());
@@ -508,17 +510,18 @@ static int menu_pointer_event(const SDL_Event *event)
     const int touch = event->type == SDL_EVENT_FINGER_DOWN || event->type == SDL_EVENT_FINGER_MOTION ||
         event->type == SDL_EVENT_FINGER_UP || event->type == SDL_EVENT_FINGER_CANCELED;
     const int menu = n64c_input_ed_menu_uses_pointer();
-    if (touch && n64c_menu_touch_disabled()) {
+    /* On a phone the touch zones never play in a menu. In a pointer menu a finger drives the menu pointer below, so a
+     * tap focuses and activates the row under it. Anywhere else touch is off (the title, an attract sequence) and the
+     * finger does nothing. */
+    if (touch && n64c_menu_touch_disabled() && (!menu || n64c_menu_title_active())) {
         if (menu_gesture.touch) menu_gesture.active = 0;
         n64c_touch_release_all();
         return 1;
     }
+    /* Outside a menu a finger belongs to the touch zones: n64c_input_event_devices plays it. */
     if (!menu || (!touch && ((!input_focused && SDL_GetMouseFocus() != n64c_in.window) ||
                              SDL_GetWindowRelativeMouseMode(n64c_in.window)))) {
         menu_gesture.active = 0;
-#if defined(__ANDROID__)
-        if (touch) return 1;
-#endif
         return 0;
     }
 

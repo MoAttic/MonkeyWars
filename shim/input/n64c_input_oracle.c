@@ -102,12 +102,9 @@ static int menu_pointer_event(const SDL_Event *event)
     }
     const int touch = event->type == SDL_EVENT_FINGER_DOWN || event->type == SDL_EVENT_FINGER_MOTION ||
         event->type == SDL_EVENT_FINGER_UP || event->type == SDL_EVENT_FINGER_CANCELED;
+    /* On a phone the touch zones never play in a menu: in a pointer menu a finger drives the menu pointer below, so a
+     * tap focuses and activates the row under it. Outside a menu it belongs to the touch zones. */
     const int menu = n64c_input_ed_menu_uses_pointer();
-    if (touch && n64c_menu_touch_disabled()) {
-        if (menu_gesture.touch) menu_gesture.active = 0;
-        n64c_touch_release_all();
-        return 1;
-    }
     if ((event->type == SDL_EVENT_MOUSE_BUTTON_DOWN || event->type == SDL_EVENT_MOUSE_BUTTON_UP) &&
         event->button.which != SDL_TOUCH_MOUSEID && event->button.button > 0 && event->button.button <= 32) {
         const Uint32 mask = SDL_BUTTON_MASK(event->button.button);
@@ -400,7 +397,9 @@ void n64c_input_update(void)
     for (int p = 0; p < N64C_PLAYERS; ++p)
         n64c_input_route_kbm(&effective.player[p], p == target ? &n64c_in.binds.player[0] : NULL);
     int scheme[N64C_PLAYERS] = {0};
-    int want_relative = has_focus && !page && !pointer_menu && n64c_binds_has_mouse_look(&effective);
+    /* A phone plays by touch and never asks the desktop pointer capture. */
+    int want_relative = has_focus && !page && !pointer_menu && !n64c_menu_is_mobile() &&
+                        n64c_binds_has_mouse_look(&effective);
     if (want_relative != relative_mouse) {
         SDL_SetWindowRelativeMouseMode(n64c_in.window, want_relative != 0);
         relative_mouse = want_relative;

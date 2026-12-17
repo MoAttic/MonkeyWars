@@ -1078,6 +1078,17 @@ static unsigned ctz64(uint64_t v)
 }
 #endif
 
+// Where the host time of the graphics work goes between two boot-f3d-tasks lines, in milliseconds: translating the
+// lists, running the interpreter (Fast3D's CPU work and the GL calls it makes) and presenting.
+static struct {
+    double translate = 0, run = 0, present = 0;
+} g_task_cost;
+
+static double ms_since(std::chrono::steady_clock::time_point start)
+{
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
 static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena* arena, N64cDlStats* stats,
                   const SubPlan* plan
 #if RAGE_NATIVE_SETTINGS
@@ -1313,7 +1324,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         }
         f3d->sub_seen.clear();
         f3d->sub_weapon.clear();
+        const auto translate_start = std::chrono::steady_clock::now();
         root = n64c_dl_translate(mem, dl, arena, stats, &hooks);
+        g_task_cost.translate += ms_since(translate_start);
         if (!root)
             return -1;
         if (use_sub_cache && !stats->bad && !stats->unknown && stats->commands > 0) {
@@ -1414,7 +1427,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     f3d->sub_seen.clear();
     f3d->sub_weapon.clear();
     const auto inherited = f3d->surfaces.find(f3d->surface);
+    const auto translate_start = std::chrono::steady_clock::now();
     const uintptr_t* root = n64c_dl_translate(mem, dl, arena, stats, &hooks);
+    g_task_cost.translate += ms_since(translate_start);
     if (!root)
         return -1;
 #endif
@@ -1573,7 +1588,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         draw.snapshot_hi = draw.snapshot_lo + plan->picture.snapshot.size();
         draw.guest_lo = reinterpret_cast<const uint8_t*>(plan->picture.guest_base);
     }
+    const auto run_start = std::chrono::steady_clock::now();
     gfx.Run((Gfx*)f3d->wrapper, replacements, draw);
+    g_task_cost.run += ms_since(run_start);
     gfx.mN64cTexTaskSerial = 0;
     if (gfx.mN64cTexEpoch != tex_epoch_before)
         ++f3d->texture_epoch;
@@ -1585,7 +1602,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             f3d->needs_live_warm = true;
     }
 #else
+    const auto run_start = std::chrono::steady_clock::now();
     gfx.Run((Gfx*)f3d->wrapper, replacements);
+    g_task_cost.run += ms_since(run_start);
     gfx.mN64cTexTaskSerial = 0;
     (void)tex_epoch_before;
 #endif
@@ -1695,8 +1714,17 @@ extern "C" int n64c_f3d_run(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N6
         const auto now = std::chrono::steady_clock::now();
         const double wall = std::chrono::duration<double>(now - last).count();
         last = now;
-        std::fprintf(stderr, "boot-f3d-tasks: %u wall=%.2fs per-task=%.2fms retrace=%u presents=%u\n", tasks, wall,
-                     wall * 1000 / 300, osViGetRetraceCount(), __atomic_load_n(&g_presents, __ATOMIC_RELAXED));
+        // Per task: the host's translate, interpreter and present time, and the draws, target changes and world seals
+        // the interpreter made. The rest of per-task is the game's own time and waiting.
+        const auto counts = f3d->target_sync->TakeCounts();
+        std::fprintf(stderr,
+                     "boot-f3d-tasks: %u wall=%.2fs per-task=%.2fms retrace=%u presents=%u translate=%.2fms run=%.2fms "
+                     "present=%.2fms draws=%.1f binds=%.1f seals=%.1f\n",
+                     tasks, wall, wall * 1000 / 300, osViGetRetraceCount(),
+                     __atomic_load_n(&g_presents, __ATOMIC_RELAXED), g_task_cost.translate / 300,
+                     g_task_cost.run / 300, g_task_cost.present / 300, counts.draws / 300.0, counts.binds / 300.0,
+                     counts.seals / 300.0);
+        g_task_cost = {};
         std::fflush(stderr);
     }
     auto context = f3d->window->TryUseContext();
@@ -3265,7 +3293,19 @@ static void clear_whole_window(N64cF3d* f3d, uint32_t ww, uint32_t wh)
 }
 #endif
 
+static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32_t phys, const char* text,
+                           bool events);
+
 static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32_t phys, const char* text, bool events)
+{
+    const auto start = std::chrono::steady_clock::now();
+    const int shown = present_picture(f3d, surfaces, phys, text, events);
+    g_task_cost.present += ms_since(start);
+    return shown;
+}
+
+static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32_t phys, const char* text,
+                           bool events)
 {
     if (events) {
         f3d->window->HandleEvents();

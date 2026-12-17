@@ -30,24 +30,32 @@
 #include <vector>
 
 namespace {
-// The GL seam the seal's copies and draws go through (the test links with --wrap for both): while recording is on,
-// every blit is kept with its rectangles and mask, and every draw with the scissor in force.
+// The GL seam the seal's copies, clears and draws go through (the test links with --wrap for each): while recording is
+// on, every blit is kept with its rectangles and mask, every clear with its mask, and every draw with the scissor and
+// the viewport in force.
 struct Blit {
     std::array<int, 4> source, destination;
     GLbitfield mask;
 };
 struct Draw {
     bool scissor;
-    std::array<int, 4> box;
+    std::array<int, 4> box, viewport;
 };
 bool recording = false;
 std::vector<Blit> blits;
+std::vector<GLbitfield> clears;
 std::vector<Draw> draws;
 } // namespace
 
 extern "C" {
 void __real_glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+void __real_glClear(GLbitfield);
 void __real_glDrawArrays(GLenum, GLint, GLsizei);
+void __wrap_glClear(GLbitfield mask)
+{
+    if (recording) clears.push_back(mask);
+    __real_glClear(mask);
+}
 void __wrap_glBlitFramebuffer(GLint sx0, GLint sy0, GLint sx1, GLint sy1, GLint dx0, GLint dy0, GLint dx1, GLint dy1,
                               GLbitfield mask, GLenum filter)
 {
@@ -57,9 +65,11 @@ void __wrap_glBlitFramebuffer(GLint sx0, GLint sy0, GLint sx1, GLint sy1, GLint 
 void __wrap_glDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     if (recording) {
-        GLint box[4] = {};
+        GLint box[4] = {}, view[4] = {};
         glGetIntegerv(GL_SCISSOR_BOX, box);
-        draws.push_back({glIsEnabled(GL_SCISSOR_TEST) == GL_TRUE, {box[0], box[1], box[2], box[3]}});
+        glGetIntegerv(GL_VIEWPORT, view);
+        draws.push_back({glIsEnabled(GL_SCISSOR_TEST) == GL_TRUE, {box[0], box[1], box[2], box[3]},
+                         {view[0], view[1], view[2], view[3]}});
     }
     __real_glDrawArrays(mode, first, count);
 }
@@ -567,9 +577,11 @@ void seam_beside_nearer_pillar(N64c::F3dWorldTarget& world)
     check(wrong_pixels == 0, "the seal changes exactly the seam pixels in every pillar frame");
 }
 
-// The in place seal reads the surface where it is: it copies nothing out of it, shades only the clip and copies only
-// the clip back. It used to copy the whole surface's colour and depth out, shade the whole surface and copy the whole
-// surface back through a scissor for every view, so a four view split screen moved the surface four times over.
+// The in place seal reads the surface where it is: it copies nothing out of it, shades only the clip into a cleared
+// image the clip's size and copies that image back over the clip. It used to copy the whole surface's colour and depth
+// out, shade the whole surface and copy the whole surface back through a scissor for every view, so a four view split
+// screen moved the surface four times over. Later it shaded the clip of a sealed image the size of the whole surface,
+// which a tile based GPU loads and stores whole for every view.
 void in_place_seal_touches_only_its_clip(N64c::F3dWorldTarget& world)
 {
     Target surface = make_target(kW, kH, true);
@@ -577,28 +589,33 @@ void in_place_seal_touches_only_its_clip(N64c::F3dWorldTarget& world)
     draw_vm_seams();
     const auto seal = [&](N64c::F3dWorldRect clip, N64c::F3dWorldRect region, const char* what) {
         blits.clear();
+        clears.clear();
         draws.clear();
         recording = true;
         world.SealInPlace(surface_of(surface), clip);
         recording = false;
+        const std::array<int, 4> image{0, 0, region.width, region.height};
         const std::array<int, 4> rect{region.x, region.y, region.x + region.width, region.y + region.height};
         const bool one_copy = blits.size() == 1 && blits[0].mask == GL_COLOR_BUFFER_BIT &&
-                              blits[0].source == rect && blits[0].destination == rect;
-        const bool one_draw = draws.size() == 1 && draws[0].scissor &&
-                              draws[0].box == std::array<int, 4>{region.x, region.y, region.width, region.height};
-        if (!one_copy || !one_draw)
-            std::fprintf(stderr, "world_seal: %s: %zu copies, %zu draws\n", what, blits.size(), draws.size());
-        check(one_copy, "the seal's one copy brings the sealed colour of the clip back, and no depth");
-        check(one_draw, "the seal shades the clip alone");
-        return one_copy ? (long)region.width * region.height : 0L;
+                              blits[0].source == image && blits[0].destination == rect;
+        const bool one_clear = clears.size() == 1 && clears[0] == GL_COLOR_BUFFER_BIT;
+        const bool one_draw = draws.size() == 1 && !draws[0].scissor && draws[0].viewport == image;
+        if (!one_copy || !one_clear || !one_draw)
+            std::fprintf(stderr, "world_seal: %s: %zu copies, %zu clears, %zu draws\n", what, blits.size(),
+                         clears.size(), draws.size());
+        check(one_copy, "the seal's one copy brings the sealed image of the clip back over the clip, and no depth");
+        check(one_clear, "the sealed image starts cleared, so a tile based GPU never loads it");
+        check(one_draw, "the seal shades an image the size of the clip, and nothing more");
+        return one_copy && one_draw ? (long)region.width * region.height : 0L;
     };
     const int hw = kW / 2, hh = kH / 2;
     const N64c::F3dWorldRect quarters[] = {{0, 0, hw, hh}, {hw, 0, kW - hw, hh}, {0, hh, hw, kH - hh},
                                            {hw, hh, kW - hw, kH - hh}};
     long copied = 0;
     for (const N64c::F3dWorldRect& quarter : quarters) copied += seal(quarter, quarter, "split screen view");
-    std::printf("world_seal: a four view split screen copies %ld pixels of a %d pixel surface\n", copied, kW * kH);
-    check(copied == (long)kW * kH, "four views copy the surface's pixels once between them");
+    std::printf("world_seal: a four view split screen shades and copies %ld pixels of a %d pixel surface\n", copied,
+                kW * kH);
+    check(copied == (long)kW * kH, "four views shade and copy the surface's pixels once between them");
     seal({-8, -8, kW + 16, kH + 16}, {0, 0, kW, kH}, "clip past the surface");
     blits.clear();
     recording = true;
@@ -667,13 +684,13 @@ void split_screen_views_seal_in_place(N64c::F3dWorldTarget& world)
             world.SealInPlace(surface_of(surface), v);
             recording = false;
 
+            const std::array<int, 4> image{0, 0, v.width, v.height};
             const std::array<int, 4> rect{v.x, v.y, v.x + v.width, v.y + v.height};
-            check(blits.size() == 1 && blits[0].mask == GL_COLOR_BUFFER_BIT && blits[0].source == rect &&
+            check(blits.size() == 1 && blits[0].mask == GL_COLOR_BUFFER_BIT && blits[0].source == image &&
                       blits[0].destination == rect,
-                  "split screen view seals with one clipped colour blit");
-            check(draws.size() == 1 && draws[0].scissor &&
-                      draws[0].box == std::array<int, 4>{v.x, v.y, v.width, v.height},
-                  "split screen view shades its clip alone");
+                  "split screen view seals with one colour blit of its clip's image");
+            check(draws.size() == 1 && !draws[0].scissor && draws[0].viewport == image,
+                  "split screen view shades an image the size of its clip alone");
             copied_pixels += (long)v.width * v.height;
 
             const Picture after = read(surface);

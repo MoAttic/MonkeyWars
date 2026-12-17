@@ -125,9 +125,9 @@ static void usage(FILE *out, const char *name)
             "  --no-dialog       never open a message box; explain on stderr and exit 3\n"
             "  --verify-assets   check the extracted game data and exit (0 ok, 3 missing or damaged)\n"
             "  --extract-only    prepare the game data and exit without starting the game\n"
-            "  --window WxH      window size (default 640x480); with --capture, the picture size\n"
+            "  --window WxH      window size (default 640x480); with --capture, the capture window and picture size\n"
             "  --fb WxH          the game's framebuffer size (default 284x222)\n"
-            "  --capture F --retrace N   run offscreen to retrace N and write the presented frame to F\n"
+            "  --capture F --retrace N   run offscreen to retrace N and write the composed window picture to F\n"
             "  --offscreen       run without a visible window\n"
             "  (the options screen, opened with L+R or F1 in the game's main and pause menus, changes window mode, size, frame-rate unlock and\n"
             "   render scale for the run; nothing is kept between runs)\n"
@@ -837,13 +837,19 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         return replay_result;
     }
     const int live=!o->capture;
-    n64c_boot_frame_host(shader_file,settings,o->offscreen);
+    n64c_boot_frame_host(shader_file,settings,o->offscreen || !live);
     N64cOptions options;
-    n64c_boot_load_options(&options,o->out_w,o->out_h,o->window_set);
-    if (o->fps_unlock) options.presentation.unlock=1;
-    n64c_frame_rig_unlock(&options.presentation);
+    n64c_boot_load_options(&options,o->out_w,o->out_h,o->window_set || !live);
+    if (!live) {
+        options.display.fullscreen=N64C_WIN_WINDOWED;
+        options.presentation.unlock=0;
+        options.presentation.vsync=0;
+    } else {
+        if (o->fps_unlock) options.presentation.unlock=1;
+        n64c_frame_rig_unlock(&options.presentation);
+    }
     if (!n64c_boot_frame_start(o->fb_w,o->fb_h,ram_bytes,n64c_boot_audio_abi,
-                               live ? options.display.width : 0,live ? options.display.height : 0)) {
+                               options.display.width,options.display.height)) {
         fprintf(stderr,"boot-input: cannot configure native frame capture\n");
         n64c_shutdown();
         return EXIT_RUNTIME;
@@ -855,7 +861,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);
 #endif
-    if (live) n64c_boot_frame_options(&options);
+    n64c_boot_frame_options(&options);
     {
         static const char *const modes[]={"windowed","borderless","fullscreen"};
         const InstDump *boot_dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump;

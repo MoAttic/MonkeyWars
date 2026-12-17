@@ -50,13 +50,21 @@ int n64c_tas_live_released(void) { return 0; }
 /* Renderer stand-in: one handle, tasks counted, the presented colour image (physical 0x300) was
  * rendered unless scenario 4. */
 static int renderer,window_mode,context_bound;
-static unsigned presents;
+static uint32_t expected_win_w,expected_win_h,opened_w,opened_h;
+static unsigned presents,f3d_reads,window_capture_arms,window_capture_reads;
+static int window_capture_armed,window_capture_valid;
+static uint32_t window_capture_phys,window_capture_w,window_capture_h;
 static uint32_t shown;
 N64cF3d *n64c_f3d_open(const N64cF3dConfig *c)
 {
     CHECK(c->fb_w==2 && c->fb_h==2 && !renderer);
-    if (window_mode) CHECK(c->window_w==4 && c->window_h==3 && !c->offscreen && !c->software);
+    if (expected_win_w) CHECK(c->window_w==expected_win_w && c->window_h==expected_win_h && c->offscreen && c->software);
+    else if (window_mode) CHECK(c->window_w==4 && c->window_h==3 && !c->offscreen && !c->software);
     else CHECK(c->window_w==2 && c->window_h==2 && c->offscreen && c->software);
+    opened_w=c->window_w;
+    opened_h=c->window_h;
+    window_capture_armed=window_capture_valid=0;
+    window_capture_phys=window_capture_w=window_capture_h=0;
     renderer=1;
     context_bound=0;
     return (N64cF3d *)&renderer;
@@ -87,6 +95,7 @@ int n64c_f3d_read(N64cF3d *f,uint32_t phys,uint32_t *out,uint32_t w,uint32_t h,u
 {
     CHECK(rows==221);
     CHECK(f==(N64cF3d *)&renderer && phys==0x300);
+    f3d_reads++;
     if (scenario==4) return 0;
     for (uint32_t i=0;i<w*h;i++) out[i]=0xff0000ff;
     return 1;
@@ -357,6 +366,25 @@ void n64c_f3d_window_shot(N64cF3d *f,const char *path)
     shot_pending=1;
 }
 int n64c_f3d_window_shot_pending(const N64cF3d *f) { (void)f;return 0; }
+void n64c_f3d_window_capture_arm(N64cF3d *f)
+{
+    CHECK(f==(N64cF3d *)&renderer);
+    window_capture_armed=1;
+    window_capture_valid=0;
+    window_capture_phys=window_capture_w=window_capture_h=0;
+    window_capture_arms++;
+}
+int n64c_f3d_window_capture_read(N64cF3d *f,uint32_t phys,uint32_t *out,uint32_t w,uint32_t h)
+{
+    CHECK(f==(N64cF3d *)&renderer && out!=NULL);
+    window_capture_reads++;
+    const int ok=window_capture_valid && window_capture_phys==phys && window_capture_w==w && window_capture_h==h;
+    window_capture_armed=window_capture_valid=0;
+    window_capture_phys=window_capture_w=window_capture_h=0;
+    if (!ok) return 0;
+    for (uint32_t i=0;i<w*h;i++) out[i]=0xff0000ff;
+    return 1;
+}
 #if RAGE_NATIVE_SETTINGS
 void n64c_f3d_shown_cursor(const N64cF3d *f,int *x,int *y) { (void)f;*x=*y=-1; }
 void n64c_f3d_tile_hashes(const N64cF3d *f,uint64_t *out)
@@ -393,6 +421,13 @@ int n64c_f3d_present(N64cF3d *f,uint32_t phys)
 {
     CHECK(f==(N64cF3d *)&renderer);
     if (shot_pending) { shot_retrace=retraces;shot_pending=0; }
+    if (window_capture_armed) {
+        window_capture_armed=0;
+        window_capture_phys=phys;
+        window_capture_w=opened_w;
+        window_capture_h=opened_h;
+        window_capture_valid=(scenario!=4 && phys==0x300);
+    }
     shown=phys;presents++;
 #ifdef N64C_FRAME_TEST_CLOCK
     record_present();
@@ -991,15 +1026,37 @@ int main(int argc,char **argv)
     CHECK(!n64c_boot_frame_start(2,2,sizeof ram,0,4,0));
     CHECK(!n64c_boot_frame_start(2,2,sizeof ram,0,5000,3));
     start(0);
+    f3d_reads=0;window_capture_arms=0;window_capture_reads=0;
     CHECK(!n64c_boot_frame_capture(path,0,2,2));
     CHECK(n64c_boot_frame_capture(path,3,2,2));
     CHECK(retraces==3 && presents==3 && shown==0x300);
+    CHECK(f3d_reads==0 && window_capture_arms==1 && window_capture_reads==1);
     FILE *f=fopen(path,"rb");CHECK(f!=NULL);
     unsigned char data[24]={0};size_t n=fread(data,1,sizeof data,f);fclose(f);
     CHECK(n==23 && !memcmp(data,"P6\n2 2\n255\n",11));
     for (unsigned i=11;i<23;i+=3) CHECK(data[i]==255 && data[i+1]==0 && data[i+2]==0);
     CHECK(!n64c_boot_frame_capture(path,3,2,2)); /* never overwrite accepted evidence */
+    start(0);
+    CHECK(!n64c_boot_frame_capture(path,3,2,2)); /* never overwrite even after a fresh capture pass */
     CHECK(unlink(path)==0);
+    /* Offscreen capture at explicit WxH opens the capture window at WxH and writes composed pixels at WxH. */
+    n64c_boot_frame_host(NULL,NULL,1);
+    expected_win_w=8;expected_win_h=6;
+    scenario=0;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,0,8,6));
+    CHECK(!n64c_boot_stop_hook);
+    CHECK(n64c_boot_frame_capture(path,3,8,6));
+    f=fopen(path,"rb");CHECK(f!=NULL);
+    unsigned char wide_data[160]={0};size_t wide_n=fread(wide_data,1,sizeof wide_data,f);fclose(f);
+    CHECK(wide_n==11+8*6*3 && !memcmp(wide_data,"P6\n8 6\n255\n",11));
+    for (unsigned i=11;i<11+8*6*3;i+=3) CHECK(wide_data[i]==255 && wide_data[i+1]==0 && wide_data[i+2]==0);
+    CHECK(unlink(path)==0);
+    scenario=0;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,0,8,6));
+    CHECK(!n64c_boot_frame_capture(path,3,4,4)); /* mismatched capture dimensions fail cleanly */
+    CHECK(access(path,F_OK)!=0);
+    expected_win_w=expected_win_h=0;
+    n64c_boot_frame_host(NULL,NULL,0);
     char dlpath[sizeof output+sizeof "/first.dl"];
     snprintf(dlpath,sizeof dlpath,"%s/first.dl",output);
     CHECK(setenv("N64C_FIRST_GFX_DL",dlpath,1)==0);

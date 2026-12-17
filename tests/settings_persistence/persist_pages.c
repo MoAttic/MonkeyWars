@@ -190,7 +190,39 @@ void *SmpFlicker_CreateFlickerWidget(s32 group, s32 alpha)
     (void)alpha;
     return &fade;
 }
-void SmpButton_WrapButtonWidget(s32 row) { (void)row; }
+static OptElement button_wrappers[64];
+static size_t button_wrapper_count;
+static void replace_node_refs(OptNode *node, OptNode *from, OptNode *to)
+{
+    for (; node; node = opt_next(node)) {
+        if (opt_child(node)) replace_node_refs(opt_child(node), from, to);
+        if (node->kind == KIND_ROOT && opt_node_get(((OptRoot *)(void *)node)->focus) == from)
+            ((OptRoot *)(void *)node)->focus = opt_node_set(to);
+        if (!(node->flags & NODE_LINKED)) continue;
+        OptElement *element = (OptElement *)(void *)node;
+        for (size_t i = 0; i < sizeof element->links / sizeof *element->links; ++i)
+            if (opt_node_get(element->links[i]) == from) element->links[i] = opt_node_set(to);
+    }
+}
+void SmpButton_WrapButtonWidget(s32 row)
+{
+    OptRoot *screen = Node_GetScreenData(owner);
+    OptNode *source = screen ? find_node(screen->node.child, row) : NULL;
+    if (!source || source->kind == KIND_BUTTON) return;
+    if (button_wrapper_count == sizeof button_wrappers / sizeof *button_wrappers) abort();
+    OptElement *wrapper = &button_wrappers[button_wrapper_count++];
+    *wrapper = *(OptElement *)(void *)source;
+    wrapper->node.kind = KIND_BUTTON;
+    opt_set_child(&wrapper->node, source);
+    OptNode *parent = opt_parent(source);
+    OptNodePtr *at = &parent->child;
+    while (opt_node_get(*at) != source) at = &opt_node_get(*at)->next;
+    *at = opt_node_set(&wrapper->node);
+    opt_set_next(source, NULL);
+    opt_set_parent(source, &wrapper->node);
+    source->id = -1;
+    replace_node_refs(&screen->node, source, &wrapper->node);
+}
 void *SmpButton_CreateListWidget(s32 row, s32 value)
 {
     (void)value;
@@ -352,6 +384,7 @@ void Persist_Close(void)
 {
     send(owner, NativeOptions_PageData(owner), EVENT_DESTROY, 1);
     NativeOptions_ReleasePage(owner);
+    button_wrapper_count = 0;
 }
 
 /* A frame of the open page. Before the first page opens there is none. */
@@ -424,6 +457,8 @@ void Persist_Confirm(int page, int answer)
 {
     const s32 under = owner;
     const int left = leaves; /* the confirmation's own return is not a leave of the screen under it */
+    const size_t saved_wrappers = button_wrapper_count;
+    owner = page;
     stack[depth++] = page;
     NativeOptions_AcquirePage(page);
     send(page, NativeOptions_PageData(page), EVENT_CREATE, 1);
@@ -432,6 +467,7 @@ void Persist_Confirm(int page, int answer)
     send(page, NativeOptions_PageData(page), EVENT_DESTROY, 1);
     NativeOptions_ReleasePage(page);
     depth--;
+    button_wrapper_count = saved_wrappers;
     owner = under;
     leaves = left;
 }
@@ -440,6 +476,7 @@ int Persist_AppliesAsked(void) { return applies_asked; }
 
 static const char *caption_text(OptNode *row)
 {
+    if (row && row->kind == KIND_BUTTON) row = opt_child(row);
     OptText *caption = row ? caption_of(row) : NULL;
     return caption ? (const char *)opt_text_get(caption->text) : "(no caption)";
 }
@@ -517,6 +554,10 @@ void Persist_OpenCheats(void)
     cheats_screen = build_cheats_screen();
     owner = GAME_PAGE_CHEATS;
     list_count = 0;
+    button_wrapper_count = 0;
+    NativeOptions_ApplyArchiveBackCaptions(cheats_screen, GAME_PAGE_CHEATS);
+    SmpButton_WrapButtonWidget(950);
+    SmpButton_WrapButtonWidget(940);
     NativeOptions_AttachCheatsRows(cheats_screen);
 }
 void Persist_MoveCheat(int k, int index) { player_moves(&lists[k], index); }
@@ -527,6 +568,7 @@ void Persist_CloseCheats(void)
     NativeOptions_DetachCheatsRows();
     Cache_FreeMemory(cheats_screen);
     cheats_screen = NULL;
+    button_wrapper_count = 0;
 }
 
 /* ---- the match volume screen (13) of the cart ---- */

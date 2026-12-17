@@ -78,6 +78,8 @@ static int parse_step(const char *word, HarnessStep *step)
         step->kind = HARNESS_STEP_OWNER, step->arg = (int32_t)a, step->polls = 2400;
     } else if (!strcmp(key, "match") && (a == 0 || a == 1)) {
         step->kind = HARNESS_STEP_MATCH, step->arg = (int32_t)a, step->polls = 6000;
+    } else if (!strcmp(key, "level") && a >= 0 && a < HARNESS_LEVELS) {
+        step->kind = HARNESS_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
     } else if (a <= 0) {
         return 0;
     } else if (!strcmp(key, "idle")) {
@@ -231,8 +233,11 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
             ++script->step_poll;
             return;
         case HARNESS_STEP_OWNER:
-        case HARNESS_STEP_MATCH: {
-            const int reached = step->kind == HARNESS_STEP_OWNER ? view->owner == step->arg : view->match == step->arg;
+        case HARNESS_STEP_MATCH:
+        case HARNESS_STEP_LEVEL: {
+            const int reached = step->kind == HARNESS_STEP_OWNER   ? view->owner == step->arg
+                                : step->kind == HARNESS_STEP_MATCH ? view->match == step->arg
+                                                                   : view->match && view->level == step->arg;
             if (reached) {
                 next(script);
                 continue;

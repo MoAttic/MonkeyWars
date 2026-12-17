@@ -160,7 +160,7 @@ static void test_script(void)
     CHECK(results != NULL, "results scenario");
     HarnessScript script;
     HarnessPad pads[HARNESS_PADS];
-    FakeGame game = {.view = {HARNESS_OWNER_MAIN_MENU, 0}, .row = 1};
+    FakeGame game = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1}, .row = 1};
     harness_script_begin(&script, results);
     int starts_in_match = 0;
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
@@ -177,7 +177,7 @@ static void test_script(void)
     CHECK(script.traced >= 5, "trace %zu", script.traced);
 
     /* A screen that never comes is a failure naming the step, not a hang. */
-    FakeGame stuck = {.view = {HARNESS_OWNER_NONE, 0}, .row = 1};
+    FakeGame stuck = {.view = {HARNESS_OWNER_NONE, 0, -1}, .row = 1};
     harness_script_begin(&script, results);
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &stuck.view, pads);
     CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "step 1") && strstr(script.failure, "timed out"),
@@ -185,7 +185,7 @@ static void test_script(void)
 
     /* A measured window raises the flag only while it lasts, and a demo is measured on neutral pads. */
     const HarnessScenario *demo = harness_scenario_find("demo-4bot-hopeless");
-    FakeGame title = {.view = {HARNESS_OWNER_MAIN_MENU, 0}, .row = 1};
+    FakeGame title = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1}, .row = 1};
     harness_script_begin(&script, demo);
     int measured = 0, pressed = 0;
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
@@ -210,7 +210,7 @@ static void test_script(void)
     };
     HarnessScenario advance = *results;
     advance.steps = advance_steps;
-    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0};
+    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1};
     unsigned held = 0;
     int taps = 0, after = 0;
     harness_script_begin(&script, &advance);
@@ -243,6 +243,52 @@ static void test_script(void)
     CHECK(harness_steps_parse("idle=3 press=FOO", steps, 32, &bad) == -1 && bad == 1, "unknown button at %d", bad);
     CHECK(harness_steps_parse("press=A@0", steps, 32, &bad) == -1, "empty mask");
     CHECK(harness_steps_parse("idle=3 idle=3", steps, 2, &bad) == -1, "no room for the end");
+    CHECK(harness_steps_parse("level=4", steps, 32, &bad) == 1 && steps[0].kind == HARNESS_STEP_LEVEL &&
+              steps[0].arg == HARNESS_LEVEL_CATHEDRAL,
+          "level word");
+    CHECK(harness_steps_parse("level=36", steps, 32, &bad) == -1 && harness_steps_parse("level=-1", steps, 32, &bad) == -1,
+          "level outside the cartridge's ids");
+
+    /* A level step waits for a match on that level: another level, or the level id while no match runs, does not reach it. */
+    static const HarnessStep level_steps[] = {
+        {HARNESS_STEP_LEVEL, 1, 0, HARNESS_LEVEL_CATHEDRAL, 50, "CATHEDRAL"},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    HarnessScenario level = *results;
+    level.steps = level_steps;
+    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0};
+    harness_script_begin(&script, &level);
+    for (int i = 0; i < 10; ++i) harness_script_poll(&script, &playing, pads);
+    CHECK(script.status == HARNESS_RUNNING, "another level waits");
+    playing.match = 0;
+    playing.level = HARNESS_LEVEL_CATHEDRAL;
+    harness_script_poll(&script, &playing, pads);
+    CHECK(script.status == HARNESS_RUNNING, "no match, no level");
+    playing.match = 1;
+    harness_script_poll(&script, &playing, pads);
+    CHECK(script.status == HARNESS_PASSED, "level reached: %s", script.failure);
+    playing.level = 0;
+    harness_script_begin(&script, &level);
+    for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &playing, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "timed out"), "level timeout: %s", script.failure);
+
+    /* The CATHEDRAL results scenario checks its level, waits on the Results model preview through the match's end and
+     * leaves it for the trial catalog. */
+    const HarnessScenario *cathedral = harness_scenario_find("trials-1p-cathedral-preview");
+    CHECK(cathedral && cathedral->priority == 1, "cathedral scenario in the default set");
+    if (cathedral) {
+        int level_step = 0, preview_waits = 0, match_off = 0, catalog_after = 0;
+        for (size_t k = 0; k < harness_scenario_steps(cathedral); ++k) {
+            const HarnessStep *st = &cathedral->steps[k];
+            level_step += st->kind == HARNESS_STEP_LEVEL && st->arg == HARNESS_LEVEL_CATHEDRAL;
+            preview_waits += st->kind == HARNESS_STEP_OWNER && st->arg == HARNESS_OWNER_TRIAL_RESULTS;
+            match_off += st->kind == HARNESS_STEP_MATCH && st->arg == 0 && preview_waits == 1;
+            catalog_after += st->kind == HARNESS_STEP_OWNER && st->arg == HARNESS_OWNER_TRIAL_CATALOG && preview_waits == 2;
+        }
+        CHECK(level_step == 1 && preview_waits == 2 && match_off == 1 && catalog_after == 1,
+              "cathedral steps: level %d, preview %d, match off %d, catalog %d", level_step, preview_waits, match_off,
+              catalog_after);
+    }
 
     /* Combat pads move, fire and differ from pad to pad, and never press START. */
     HarnessPad a, b;

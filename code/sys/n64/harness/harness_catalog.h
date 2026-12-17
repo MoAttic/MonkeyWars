@@ -15,6 +15,7 @@ extern "C" {
 enum {
     HARNESS_LEVELS = 36,      /* level ids 0 to 35 */
     HARNESS_PADS = 4,
+    HARNESS_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the results preview */
     HARNESS_LEVEL_HOPELESS = 27,
     /* The cartridge's idle demo (Random_SetupRandomTeams): 2 to 4 bots from these characters on these levels. */
     HARNESS_DEMO_BOTS_MIN = 2,
@@ -84,6 +85,7 @@ typedef enum {
     HARNESS_STEP_END_ROUND, /* ask the round to end (arg NATIVE_HARNESS_END_TIME_UP or _WIN) through its own path */
     HARNESS_STEP_ADVANCE,   /* tap the buttons every HARNESS_TAP_POLLS until the owner is arg, at most polls: the
                                prompts a saved profile or an empty Controller Pak adds on the way are answered */
+    HARNESS_STEP_LEVEL,     /* wait until a match is running on level id arg, at most polls */
 } HarnessStepKind;
 
 typedef struct {

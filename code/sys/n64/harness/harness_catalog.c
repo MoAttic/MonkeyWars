@@ -149,25 +149,29 @@ static const HarnessStep pause_steps[] = {
     END,
 };
 
-/* One player Trials from the main menu: the profile, Character Select and the trial catalog, then the trial match, which
- * the first human wins through the cartridge's score limit path, and the trial results. */
+/* One player Trials from the main menu through the profile (played without saving) and Character Select to the trial
+ * catalog, whose rows are the level ids. */
+#define TO_TRIAL_CATALOG                                                                                           \
+    TO_MAIN_MENU,                                                                                                  \
+    IDLE(30),                                                                                                      \
+    OPEN(HARNESS_A, HARNESS_OWNER_TRIALS, "Trials"),                                                               \
+    OPEN(HARNESS_A, HARNESS_OWNER_PROFILE, "1 Player Trials profile"),                                             \
+    IDLE(60),                                                                                                      \
+    PRESS(P1, HARNESS_DR, "Done"),                                                                                 \
+    IDLE(20),                                                                                                      \
+    PRESS(P1, HARNESS_A, "play without saving"),                                                                   \
+    IDLE(200),                                                                                                     \
+    PRESS(P1, HARNESS_DL, "OK"),                                                                                   \
+    IDLE(20),                                                                                                      \
+    {HARNESS_STEP_ADVANCE, P1, HARNESS_A, HARNESS_OWNER_CHARACTER_SELECT, WAIT,                                    \
+     "accept, and New Game when the Controller Pak holds a profile"},                                              \
+    OWNER(HARNESS_OWNER_CHARACTER_SELECT, "Trials Character Select"),                                              \
+    IDLE(40),                                                                                                      \
+    OPEN(HARNESS_A, HARNESS_OWNER_TRIAL_CATALOG, "Trial catalog")
+
+/* The trial match, which the first human wins through the cartridge's score limit path, and the trial results. */
 static const HarnessStep trials_steps[] = {
-    TO_MAIN_MENU,
-    IDLE(30),
-    OPEN(HARNESS_A, HARNESS_OWNER_TRIALS, "Trials"),
-    OPEN(HARNESS_A, HARNESS_OWNER_PROFILE, "1 Player Trials profile"),
-    IDLE(60),
-    PRESS(P1, HARNESS_DR, "Done"),
-    IDLE(20),
-    PRESS(P1, HARNESS_A, "play without saving"),
-    IDLE(200),
-    PRESS(P1, HARNESS_DL, "OK"),
-    IDLE(20),
-    {HARNESS_STEP_ADVANCE, P1, HARNESS_A, HARNESS_OWNER_CHARACTER_SELECT, WAIT,
-     "accept, and New Game when the Controller Pak holds a profile"},
-    OWNER(HARNESS_OWNER_CHARACTER_SELECT, "Trials Character Select"),
-    IDLE(40),
-    OPEN(HARNESS_A, HARNESS_OWNER_TRIAL_CATALOG, "Trial catalog"),
+    TO_TRIAL_CATALOG,
     PRESS(P1, HARNESS_A, "the first trial"),
     MATCH_ON("trial in play"),
     COMBAT(P1, 200, "active combat"),
@@ -178,6 +182,35 @@ static const HarnessStep trials_steps[] = {
     PRESS(P1, HARNESS_A, "leave the results"),
     MATCH_OFF("back to the frontend"),
     IDLE(120),
+    END,
+};
+
+/* The CATHEDRAL trial on a fresh profile: its results open on the Results model preview (screen 18), the match ends
+ * under it and the frontend keeps drawing the preview, then the node pair menu (screen 33) opens and cancels back to
+ * Results before Continue leaves for the trial catalog. */
+static const HarnessStep trials_cathedral_steps[] = {
+    TO_TRIAL_CATALOG,
+    /* The catalog is a map: each row names its neighbour per direction (g_trialCatalogueStages), and up leads from
+     * PROVING GROUNDS (row 0) to CROSSROADS (row 2) and on to CATHEDRAL (row 4). */
+    PRESS(P1, HARNESS_DU, "up to CROSSROADS"),
+    IDLE(20),
+    PRESS(P1, HARNESS_DU, "up to CATHEDRAL"),
+    IDLE(20),
+    PRESS(P1, HARNESS_A, "the CATHEDRAL trial"),
+    {HARNESS_STEP_LEVEL, P1, 0, HARNESS_LEVEL_CATHEDRAL, LOAD, "CATHEDRAL in play"},
+    COMBAT(P1, 200, "active combat"),
+    {HARNESS_STEP_END_ROUND, P1, 0, NATIVE_HARNESS_END_WIN, 0, "the first human reaches the score limit"},
+    {HARNESS_STEP_COMBAT, P1, 0, HARNESS_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
+    OWNER(HARNESS_OWNER_TRIAL_RESULTS, "Results model preview"),
+    MATCH_OFF("the match ends under the results preview"),
+    IDLE(600),
+    OWNER(HARNESS_OWNER_TRIAL_RESULTS, "the reward model preview still drawn"),
+    PRESS(P1, HARNESS_A, "open and cancel the node pair menu from Results"),
+    IDLE(20),
+    PRESS(P1, HARNESS_DL, "focus Continue on Results"),
+    IDLE(20),
+    PRESS(P1, HARNESS_A, "leave the results"),
+    OWNER(HARNESS_OWNER_TRIAL_CATALOG, "back to the trial catalog"),
     END,
 };
 
@@ -272,6 +305,9 @@ static const HarnessScenario scenarios[] = {
     {"trials-1p-win", "1 Player Trials won through the score limit", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_steps,
      "Trials, profile, Trials Character Select, trial catalog, trial win, Trial Results"},
+    {"trials-1p-cathedral-preview", "1 Player Trials won on CATHEDRAL, its Results model preview", HARNESS_SUITE_GAMEPLAY,
+     0, 0, 1, QUICK(1, HARNESS_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_cathedral_steps,
+     "trial catalog row 4, CATHEDRAL win, Results model preview with its reward model and badge after the match ends"},
     {"pause-4p", "4 player match, pause, resume, tabbed options and the confirmation", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Tabbed Options, confirmation"},
     {"cheats-4p-random", "Every cheat code, 4 random characters", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,

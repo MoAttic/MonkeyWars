@@ -62,6 +62,9 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `match-results-1p`: the clock runs out, then Match Results and Player Stats.
 - `trials-1p-win`: 1 Player Trials through the profile, Character Select and the trial catalog to a trial won through
   the score limit and its results.
+- `trials-1p-cathedral-preview`: the CATHEDRAL trial (catalog row 4) won on a fresh profile, so its results open on the
+  Results model preview with the reward model and badge. The match ends under the preview, the frontend keeps drawing
+  it, and the results are left for the trial catalog.
 - `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.

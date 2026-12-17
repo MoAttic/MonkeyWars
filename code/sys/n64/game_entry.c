@@ -934,8 +934,15 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         boot_pak_read(&common->cvars);
         boot_output(&common->cvars);
 #endif
+        /* Hold SDL_INIT_EVENTS while dispatch_commands is watched so a video subsystem restart during software OpenGL
+         * fallback does not tear down the event loop and drop the watch. */
+        if (!SDL_InitSubSystem(SDL_INIT_EVENTS)) {
+            fprintf(stderr, "boot-config: cannot start SDL events: %s\n", SDL_GetError());
+            goto failed;
+        }
         if (!SDL_AddEventWatch(dispatch_commands, common)) {
             fprintf(stderr, "boot-config: cannot register command dispatch: %s\n", SDL_GetError());
+            SDL_QuitSubSystem(SDL_INIT_EVENTS);
             goto failed;
         }
         /* The explicit command-line card takes precedence over the archived choice. */
@@ -947,6 +954,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         char **args = calloc(args_capacity, sizeof *args);
         if (!args) {
             SDL_RemoveEventWatch(dispatch_commands, common);
+            SDL_QuitSubSystem(SDL_INIT_EVENTS);
             goto failed;
         }
         int args_count = argc;
@@ -965,6 +973,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         result = n64c_game_main(args_count, args);
         free(args);
         SDL_RemoveEventWatch(dispatch_commands, common);
+        SDL_QuitSubSystem(SDL_INIT_EVENTS);
 #if RAGE_NATIVE_SETTINGS
         /* An Options menu the game left without Go Back still holds staged changes: the quit save writes them. */
         (void)NativeSettings_Commit(common);

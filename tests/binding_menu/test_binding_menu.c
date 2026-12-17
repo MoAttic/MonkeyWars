@@ -882,11 +882,22 @@ bool SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags flags, const char *title, cons
     (void)window;
     return true;
 }
+static unsigned events_subs;
+bool SDL_InitSubSystem(SDL_InitFlags flags) {
+    if (flags & SDL_INIT_EVENTS)
+        ++events_subs;
+    return true;
+}
+void SDL_QuitSubSystem(SDL_InitFlags flags) {
+    if (flags & SDL_INIT_EVENTS)
+        --events_subs;
+}
 bool SDL_IsMainThread(void) { return true; }
 bool SDL_PushEvent(SDL_Event *event) { (void)event; return true; }
 bool SDL_AddEventWatch(SDL_EventFilter filter, void *context) {
     (void)filter;
     (void)context;
+    check(events_subs > 0, "event watch registered while SDL_INIT_EVENTS is held");
     ++watches;
     return true;
 }
@@ -1111,10 +1122,10 @@ int main(void) {
     unsigned prior_cancels = cancels;
     char *argv[] = {"ragewars", "--pak", "on", NULL};
     check(binding_menu_game_entry(3, argv) == 0, "real entry completes successfully");
-    check(games == 1 && unbinds == 1 && !registered_context && !watches &&
+    check(games == 1 && unbinds == 1 && !registered_context && !watches && !events_subs &&
           cancels == prior_cancels + 1, "entry unbinds and cancels capture before return");
     refuse_registration = true;
-    check(binding_menu_game_entry(3, argv) == 1 && games == 1 && unbinds == 1 && !watches,
+    check(binding_menu_game_entry(3, argv) == 1 && games == 1 && unbinds == 1 && !watches && !events_subs,
           "registration refusal prevents game startup without unbinding another host");
     printf("binding_menu: %u checks passed; %u archive write attempts\n", checks, writes);
     display_archive_round_trip();

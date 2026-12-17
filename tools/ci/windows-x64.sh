@@ -74,9 +74,9 @@ if [ "$install_tests" = ON ]; then
     # import thunks with the software OpenGL fallback rules, run under wine (the toolchain's crossing emulator).
     nice cmake --build "$b" --parallel "$JOBS" --target n64c_test_fpu_native n64c_test_fpcr n64c_test_guest_stack_word \
         n64c_test_guest_stack n64c_test_stack_place n64c_test_kseg_win n64c_test_win_space n64c_test_gl_import_win \
-        n64c_test_gl_caps n64c_test_mesa_bundle
+        n64c_test_gl_caps n64c_test_mesa_bundle n64c_test_f3d_tracked_gl_state
     ctest --test-dir "$b" \
-        -R '^n64c_(fpu_native|fpcr|guest_stack_word|guest_stack|stack_place|kseg_win|win_space|gl_import_win|gl_caps|mesa_bundle)$' \
+        -R '^n64c_(fpu_native|fpcr|guest_stack_word|guest_stack|stack_place|kseg_win|win_space|gl_import_win|gl_caps|mesa_bundle|f3d_tracked_gl_state)$' \
         --no-tests=error --output-on-failure
     stage_end
 fi

@@ -869,6 +869,11 @@ fast3d_header_patch(fast_interpreter_header "#include \"backends/gfx_rendering_a
 fast3d_header_read(fast_opengl_header fast/backends/gfx_opengl.h)
 fast3d_header_patch(fast_opengl_header "#include \"gfx_rendering_api.h\"\n#include \"../interpreter.h\""
     "#include \"fast/backends/gfx_rendering_api.h\"\n#include \"fast/interpreter.h\"")
+fast3d_header_patch(fast_opengl_header "    GLuint openglProgramId;" "    GLuint openglProgramId = 0;")
+fast3d_header_patch(fast_opengl_header "    uint8_t mCurrentTile;" "    uint8_t mCurrentTile = 0;")
+fast3d_header_patch(fast_opengl_header "    ShaderProgram* mCurrentShaderProgram;"
+    "    ShaderProgram* mCurrentShaderProgram = nullptr;")
+fast3d_header_patch(fast_opengl_header "    GLuint mOpenglVao;" "    GLuint mOpenglVao = 0;")
 fast3d_header_read(fast_window_header fast/Fast3dWindow.h)
 fast3d_header_patch(fast_window_header "#include \"interpreter.h\"" "#include \"fast/interpreter.h\"")
 fast3d_header_patch(fast_window_header "#include \"FastMouseStateManager.h\""
@@ -1474,6 +1479,9 @@ void GfxRenderingAPIOGL::UnloadShader(ShaderProgram* old_prg) {
         }
         mLastLoadedShader = nullptr;
     }
+    if (old_prg != nullptr && old_prg == mCurrentShaderProgram) {
+        mCurrentShaderProgram = nullptr;
+    }
 }
 
 void GfxRenderingAPIOGL::LoadShader(ShaderProgram* new_prg) {
@@ -1999,6 +2007,14 @@ set_tests_properties(n64c_display PROPERTIES LABELS image)
 set_tests_properties(n64c_display PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 
 if(RAGE_NATIVE_SETTINGS)
+    add_executable(n64c_test_f3d_tracked_gl_state "${fast3d_dir}/../tests/test_f3d_tracked_gl_state.cpp")
+    target_include_directories(n64c_test_f3d_tracked_gl_state PRIVATE "${fast3d_dir}/..")
+    target_link_libraries(n64c_test_f3d_tracked_gl_state PRIVATE n64c_fast3d)
+    target_compile_definitions(n64c_test_f3d_tracked_gl_state PRIVATE RAGE_NATIVE_SETTINGS=1)
+    target_compile_options(n64c_test_f3d_tracked_gl_state PRIVATE -Wall -Wextra -Werror)
+    add_test(NAME n64c_f3d_tracked_gl_state COMMAND n64c_test_f3d_tracked_gl_state)
+    set_tests_properties(n64c_f3d_tracked_gl_state PROPERTIES LABELS unit TIMEOUT 30)
+
     add_executable(n64c_test_f3d_interp64 "${fast3d_dir}/../tests/test_f3d_interp64.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
     target_include_directories(n64c_test_f3d_interp64 PRIVATE "${fast3d_dir}/..")
     target_link_libraries(n64c_test_f3d_interp64 PRIVATE n64c_fast3d)

@@ -11,7 +11,7 @@ class F3dBrightnessBlit {
   public:
     bool Warmup() { return Prepare(); }
     bool Draw(GLuint texture, uint32_t tex_width, uint32_t tex_height, F3dBlitRect source, F3dBlitRect target,
-              bool reverse_y, bool filtered, float brightness_gamma);
+              bool reverse_y, bool filtered, float brightness_gamma, const F3dBlitGlState* tracked = nullptr);
     void Destroy();
 
   private:
@@ -78,20 +78,38 @@ inline bool F3dBrightnessBlit::Prepare()
 }
 
 inline bool F3dBrightnessBlit::Draw(GLuint texture, uint32_t tex_width, uint32_t tex_height, F3dBlitRect source,
-                                    F3dBlitRect target, bool reverse_y, bool filtered, float brightness_gamma)
+                                    F3dBlitRect target, bool reverse_y, bool filtered, float brightness_gamma,
+                                    const F3dBlitGlState* tracked)
 {
     if (!texture || !tex_width || !tex_height || source.width <= 0 || source.height <= 0 || target.width <= 0 ||
         target.height <= 0 || !Prepare())
         return false;
-    const bool blend = glIsEnabled(GL_BLEND), depth = glIsEnabled(GL_DEPTH_TEST), cull = glIsEnabled(GL_CULL_FACE);
-    GLint prior_program, prior_vao, prior_unit, prior_texture, prior_sampler, prior_viewport[4];
-    glGetIntegerv(GL_CURRENT_PROGRAM, std::addressof(prior_program));
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, std::addressof(prior_vao));
-    glGetIntegerv(GL_ACTIVE_TEXTURE, std::addressof(prior_unit));
-    glGetIntegerv(GL_VIEWPORT, prior_viewport);
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, std::addressof(prior_texture));
-    glGetIntegerv(GL_SAMPLER_BINDING, std::addressof(prior_sampler));
+    bool blend = false, depth = false, cull = false;
+    GLint prior_program = 0, prior_vao = 0, prior_unit = GL_TEXTURE0, prior_texture = 0, prior_sampler = 0;
+    GLint prior_viewport[4] = {};
+    if (tracked) {
+        blend = tracked->blend;
+        depth = tracked->depth;
+        cull = tracked->cull;
+        prior_program = (GLint)tracked->program;
+        prior_vao = (GLint)tracked->vao;
+        prior_unit = (GLint)tracked->active_unit;
+        prior_texture = (GLint)tracked->tex0;
+        prior_sampler = (GLint)tracked->sampler0;
+        for (int i = 0; i < 4; ++i) prior_viewport[i] = tracked->viewport[i];
+        glActiveTexture(GL_TEXTURE0);
+    } else {
+        blend = glIsEnabled(GL_BLEND);
+        depth = glIsEnabled(GL_DEPTH_TEST);
+        cull = glIsEnabled(GL_CULL_FACE);
+        glGetIntegerv(GL_CURRENT_PROGRAM, std::addressof(prior_program));
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, std::addressof(prior_vao));
+        glGetIntegerv(GL_ACTIVE_TEXTURE, std::addressof(prior_unit));
+        glGetIntegerv(GL_VIEWPORT, prior_viewport);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, std::addressof(prior_texture));
+        glGetIntegerv(GL_SAMPLER_BINDING, std::addressof(prior_sampler));
+    }
     glBindSampler(0, filtered ? linear_sampler : nearest_sampler);
     glBindTexture(GL_TEXTURE_2D, texture);
     glDisable(GL_BLEND);

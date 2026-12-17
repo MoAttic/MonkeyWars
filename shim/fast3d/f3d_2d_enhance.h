@@ -404,7 +404,7 @@ inline bool PatchFragmentShader2DEnhance(std::string& fs, bool has_tex0, bool ha
     // Patch later anchor (drop shadow inside main()) first so earlier positions stay valid.
     if (inject_shadow) {
         const std::string shadow_block =
-            "\n        if (u2dShadowStrength > 0.001) {\n"
+            "\n        if (u2dShadowStrength > 0.001 && texel.a < 0.999) {\n"
             "            float n64c_sh = n64cSample2DDropShadow(uTex0, " + uv0_var + ", texSize0, u2dUvClamp[0], u2dShadowOffset) * u2dShadowStrength;\n"
             "            float n64c_out_a = texel.a + n64c_sh * (1.0 - texel.a);\n"
             "            texel.rgb = (n64c_out_a > 1e-4) ? clamp((texel.rgb * texel.a) / n64c_out_a, 0.0, 1.0) : vec3(0.0);\n"

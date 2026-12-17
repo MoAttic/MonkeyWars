@@ -9,7 +9,9 @@ fast3d_header_patch(fast_interpreter_header [=[    bool operator==(const Texture
     uint32_t tile_height = 0;
     uint8_t clamp_axes = 0;
     bool ia_tlut = false;
-    std::vector<uint8_t> tlut_bytes{};
+    uint16_t tlut_bytes_len = 0;
+    uint64_t tlut_hash_lo = 0;
+    uint64_t tlut_hash_hi = 0;
 
     bool operator==(const TextureCacheKey&) const noexcept = default;]=])
 
@@ -25,6 +27,7 @@ fast3d_header_patch(fast_interpreter_header [=[    std::list<struct TextureCache
 fast3d_header_patch(fast_interpreter_header [=[    GfxTextureCache mTextureCache{};]=] [=[    GfxTextureCache mTextureCache{};
     uint64_t mN64cTexTaskSerial = 0;
     uint64_t mN64cTexEpoch = 0;
+    uint64_t mN64cTexInvalidatedEpoch = 0;
     const uint8_t* mN64cTexMemLo = nullptr;
     const uint8_t* mN64cTexMemHi = nullptr;]=])
 fast3d_patch([=[    TextureCacheNode** n = &mRenderingState.mTextures[i];
@@ -63,6 +66,7 @@ fast3d_patch([=[    TextureCacheNode** n = &mRenderingState.mTextures[i];
             mTextureCache.map.erase(it);
             it = mTextureCache.map.end();
             ++mN64cTexEpoch;
+            ++mN64cTexInvalidatedEpoch;
         }
     }
 
@@ -125,12 +129,19 @@ fast3d_patch([=[    if (TextureCacheLookup(i, key)) {
             const auto* half = mRdp->palettes[paletteIndex / 8];
             if (!half) return;
             const auto* entries = half + (paletteIndex % 8) * 32;
-            key.tlut_bytes.assign(entries, entries + 32);
+            const auto th = N64c::HashTextureBytes(entries, 32);
+            key.tlut_bytes_len = 32;
+            key.tlut_hash_lo = th.lo;
+            key.tlut_hash_hi = th.hi;
         } else {
             if (!mRdp->palettes[0] || !mRdp->palettes[1]) return;
-            key.tlut_bytes.reserve(512);
-            for (const auto* half : mRdp->palettes)
-                key.tlut_bytes.insert(key.tlut_bytes.end(), half, half + 256);
+            uint8_t tlut_buf[512];
+            std::memcpy(tlut_buf, mRdp->palettes[0], 256);
+            std::memcpy(tlut_buf + 256, mRdp->palettes[1], 256);
+            const auto th = N64c::HashTextureBytes(tlut_buf, sizeof tlut_buf);
+            key.tlut_bytes_len = 512;
+            key.tlut_hash_lo = th.lo;
+            key.tlut_hash_hi = th.hi;
         }
     }
     if (n64c_row != 0) {

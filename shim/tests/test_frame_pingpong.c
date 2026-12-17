@@ -102,6 +102,7 @@ void n64c_f3d_overlay(N64cF3d *f, const char *text, int selected_line, int max_s
     (void)f; (void)text; (void)selected_line; (void)max_scale;
 }
 int n64c_f3d_is_software(const N64cF3d *f) { (void)f; return 0; }
+int n64c_f3d_last_deferred(const N64cF3d *f) { (void)f; return 0; }
 void n64c_f3d_widescreen(N64cF3d *f, int on) { (void)f; (void)on; }
 #if RAGE_NATIVE_SETTINGS
 int n64c_f3d_msaa_supported(N64cF3d *f, int samples) { (void)f; (void)samples; return 0; }

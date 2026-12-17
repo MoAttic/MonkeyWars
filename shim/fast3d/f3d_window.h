@@ -135,6 +135,7 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     bool mHeadless = false;
     bool mVideo = false;                          // Init started SDL's video subsystem
     bool mVsyncAvailable = false;                 // the driver can wait for the display (read back in Init)
+    bool mSealWindowAlpha = false;                // true on composited RGBA surfaces (GLES / transparent window)
     uint32_t mWidth = 0, mHeight = 0;
     uint32_t mDrawableWidth = 0, mDrawableHeight = 0;
     int mWindowedWidth = 0, mWindowedHeight = 0;

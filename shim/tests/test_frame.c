@@ -304,6 +304,11 @@ int n64c_f3d_is_software(const N64cF3d *f)
     CHECK(f==(N64cF3d *)&renderer);
     return software_now;
 }
+int n64c_f3d_last_deferred(const N64cF3d *f)
+{
+    (void)f;
+    return 0;
+}
 static N64cF3dScanout last_scanout;
 void n64c_f3d_widescreen(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);wide_now=on; }
 #if RAGE_NATIVE_SETTINGS

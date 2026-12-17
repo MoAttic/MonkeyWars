@@ -196,6 +196,7 @@ struct N64cF3d {
     bool snapshot_possible = false;
     bool has_snapshot_textures = false;
     bool pending_deferred = false;
+    bool last_live_deferred = false;
     bool needs_live_warm = false;
     bool in_materialize = false;
     uint64_t texture_epoch = 0;
@@ -1350,9 +1351,10 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     }
     // Moving unlocked 3D menu or world tick: defer the throwaway full-res live GPU render into f3d->surfaces.
     // The interpolated sub-frames render directly into sub_surfaces, and alpha 1.0 / present / read / check
-    // materialize f3d->surfaces lazily on demand.
+    // materialize f3d->surfaces lazily on demand. Depth clears before the first G_SETCIMG set
+    // draws_before_color_image without setting writes_inherited_color and never read or modify inherited color.
     if (deferred_out && !plan && !stats->bad && !stats->unknown && stats->commands > 0 &&
-        !stats->draws_before_color_image && !stats->writes_inherited_color && !title_backdrop && f3d->surface) {
+        !stats->writes_inherited_color && !title_backdrop && f3d->surface) {
         bool can_defer = false;
         if (f3d->frame_menu) {
             const auto& pm = f3d->cur.menu_presentation;
@@ -1378,7 +1380,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     }
     // If a live task draws onto an inherited color image whose previous unlocked tick was deferred,
     // materialize that surface first so the inherited pixels are present on the GPU.
-    if (!plan && stats->draws_before_color_image && inherited != f3d->surfaces.end()) {
+    if (!plan && stats->writes_inherited_color && inherited != f3d->surfaces.end()) {
         if (auto* prev_pic = f3d->replays.Find(inherited->first); prev_pic && !prev_pic->surface_rendered) {
             const auto saved_world_candidate = f3d->world_candidate;
             const auto saved_world_ineligible = f3d->world_ineligible;
@@ -1528,7 +1530,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         split = texture == f3d->world_textures.end() || *texture >= f3d->world_color + image_bytes;
     }
     // A view the world target cannot draw at the scale, or any view at 100, is sealed on the surface it was drawn into.
-    f3d->target_sync->ConfigureWorldPass(stats->bad ? nullptr : &f3d->world_target, f3d->world_id, scale, split);
+    // Skip sealing the 3D world when an opaque solid-backdrop menu cover (e.g. Pause Tabbed Options) completely
+    // overwrites the surface behind the menu.
+    const bool occluded_world = rock && presentation.enhanced && (menu_config.needs & N64C_NEEDS_SOLID_BACKDROP) != 0;
+    f3d->target_sync->ConfigureWorldPass((stats->bad || occluded_world) ? nullptr : &f3d->world_target, f3d->world_id,
+                                         scale, split);
     world_target_sync = f3d->target_sync;
     N64c::g_world_boundary = draw_world_boundary;
     N64c::g_menu_boundary = nullptr;
@@ -1745,13 +1751,18 @@ extern "C" int n64c_f3d_run(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N6
     HudSections menu = take_sections(menu_sections, mem, dl), full_wide = take_sections(full_wide_sections, mem, dl);
     HudSections menu_font = take_sections(menu_font_sections, mem, dl);
     bool deferred = false;
-    const bool allow_defer = f3d->unlock && first && !shadow && mem->base && !mem->replay && !f3d->needs_live_warm &&
-                             f3d->have_cur && f3d->cur.Single();
+    // TaskShadow is passed on every live task via n64c_f3d_run_task, but only triggers lazily on Preset21
+    // transition wipes (f3d->drew_native_raster). Steady-state moving 3D menus and world ticks never trigger
+    // native raster and can safely defer their throwaway live GPU render.
+    const bool allow_defer = f3d->unlock && first && !f3d->drew_native_raster && mem->base && !mem->replay &&
+                             !f3d->needs_live_warm && f3d->have_cur && f3d->cur.Single();
     const int commands = render(f3d, mem, dl, &f3d->arena, stats, nullptr, hud, world, menu, full_wide, menu_font,
                                 shadow, allow_defer ? &deferred : nullptr);
     if (first) f3d->pending_deferred = deferred;
+    f3d->last_live_deferred = deferred;
 #else
     const int commands = render(f3d, mem, dl, &f3d->arena, stats, nullptr);
+    f3d->last_live_deferred = false;
 #endif
 #if RAGE_NATIVE_SETTINGS
     if (f3d->trace_cursor) f3d->surface_cursors[f3d->surface] = f3d->cursor;
@@ -3051,8 +3062,9 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     const bool cacheable = draw.rock_dl_hash != 0 && (draw.rock.alpha >= 1.0f || draw.title_backdrop);
     if (cacheable) {
         uint64_t h = draw.rock_dl_hash;
-        h = fnv1a_value(f3d->texture_epoch, h);
-        h = fnv1a_value(f3d->interpreter->mN64cTexEpoch, h);
+        // Hash only in-place texture invalidation/eviction, never unrelated new texture uploads
+        // (3D character/weapon/trophy models or glyph textures) so the rock cover cache stays hot.
+        h = fnv1a_value(f3d->interpreter->mN64cTexInvalidatedEpoch, h);
         const int filter = (int)f3d->renderer->GetTextureFilter();
         h = fnv1a_value(filter, h);
         const unsigned adv = f3d->advanced_video.load(std::memory_order_relaxed);
@@ -3470,9 +3482,15 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
             if (!copied && vi && dw && dh && (restore || N64c::NeedsAreaAverage(sw, sh, dw, dh))) {
                 const auto texture = (GLuint)(uintptr_t)f3d->target_sync->GetFramebufferTextureId(it->second);
 #if RAGE_NATIVE_SETTINGS
-                const bool scissor = f3d->renderer->GetTrackedGlState().scissor_enabled;
+                const auto gl = f3d->renderer->GetTrackedGlState();
+                const bool scissor = gl.scissor_enabled;
+                N64c::F3dBlitGlState blit_state{gl.program, gl.vao, gl.active_unit, gl.tex0, 0,
+                                                {gl.viewport[0], gl.viewport[1], gl.viewport[2], gl.viewport[3]},
+                                                gl.blend, gl.depth, false};
+                const N64c::F3dBlitGlState* tracked_blit = &blit_state;
 #else
                 const bool scissor = glIsEnabled(GL_SCISSOR_TEST);
+                const N64c::F3dBlitGlState* tracked_blit = nullptr;
 #endif
                 if (scissor)
                     glDisable(GL_SCISSOR_TEST);
@@ -3481,20 +3499,25 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
                                                 restore,
                                                 std::max(1u, ScaleExtent(fb.applied_width, 1, fb.orig_width)),
                                                 std::max(1u, ScaleExtent(fb.applied_height, 1, fb.orig_height)),
-                                                nullptr, brightness_gamma);
+                                                nullptr, brightness_gamma, tracked_blit);
                 if (scissor)
                     glEnable(GL_SCISSOR_TEST);
             }
 #if RAGE_NATIVE_SETTINGS
             if (!copied && dw && dh && brightness_gamma != 1.0f) {
                 const auto texture = (GLuint)(uintptr_t)f3d->target_sync->GetFramebufferTextureId(it->second);
-                const bool scissor = f3d->renderer->GetTrackedGlState().scissor_enabled;
+                const auto gl = f3d->renderer->GetTrackedGlState();
+                const bool scissor = gl.scissor_enabled;
+                N64c::F3dBlitGlState blit_state{gl.program, gl.vao, gl.active_unit, gl.tex0, 0,
+                                                {gl.viewport[0], gl.viewport[1], gl.viewport[2], gl.viewport[3]},
+                                                gl.blend, gl.depth, false};
                 if (scissor)
                     glDisable(GL_SCISSOR_TEST);
                 copied = f3d->brightness_blit.Draw(texture, fb.applied_width, fb.applied_height,
                                                    {(GLint)sx, (GLint)sy, (GLint)sw, (GLint)sh},
                                                    {(GLint)dx, (GLint)dy, (GLint)dw, (GLint)dh}, true,
-                                                   vi && N64c::InterpolatesVi(sw, sh, dw, dh), brightness_gamma);
+                                                   vi && N64c::InterpolatesVi(sw, sh, dw, dh), brightness_gamma,
+                                                   &blit_state);
                 if (scissor)
                     glEnable(GL_SCISSOR_TEST);
             }
@@ -3764,6 +3787,10 @@ extern "C" int n64c_f3d_is_software(const N64cF3d* f3d)
 #else
     return 0;
 #endif
+}
+extern "C" int n64c_f3d_last_deferred(const N64cF3d* f3d)
+{
+    return f3d && f3d->last_live_deferred ? 1 : 0;
 }
 
 extern "C" void n64c_f3d_close(N64cF3d* f3d)

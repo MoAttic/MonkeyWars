@@ -235,4 +235,25 @@ static inline float n64c_sim_interp_alpha(uint64_t sim_ticks,double sim_alpha,ui
     if (progress>=1.0) return 1.0f;
     return (float)progress;
 }
+
+/* Drop unrun catch-up ticks from a burst (e.g. when a slow non-deferred GPU render already exceeded one VI in
+ * unlocked mode), keeping sim->ticks equal to the ticks actually simulated and discarding excess backlog so
+ * presentation never starves behind multiple unpresented GPU frames. */
+static inline void n64c_sim_clock_drop_steps(N64cSimClock *clock,uint32_t unrun)
+{
+    if (!unrun) return;
+    if (unrun>clock->ticks) unrun=(uint32_t)clock->ticks;
+    clock->ticks-=unrun;
+    clock->accumulator=0;
+}
+
+/* Whether a paced unlocked simulation burst should yield to present immediately rather than stacking another
+ * unpresented live GPU frame: only after a non-deferred live GPU task ran, more steps remain in this burst,
+ * and wall time spent in the burst has already reached one VI period. Fast or deferred ticks never yield. */
+static inline int n64c_sim_clock_burst_should_yield(int ran_live_gpu,uint32_t step_index,uint32_t total_steps,
+                                                    uint64_t burst_elapsed_ns,uint32_t pace)
+{
+    if (!ran_live_gpu || !pace || step_index+1>=total_steps) return 0;
+    return burst_elapsed_ns>=n64c_vi_elapsed_ns(1,pace) ? 1 : 0;
+}
 #endif

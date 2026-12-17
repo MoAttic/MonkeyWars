@@ -357,6 +357,57 @@ static void test_zero_drift_and_speeds(void)
     CHECK(woke.steps == 1);
 }
 
+/* 6. Heavy non-deferred GPU render in paced unlocked mode (e.g. 65 ms/task like Arena Select on mobile/iGPU):
+ *    yielding the catch-up burst after 1 live GPU frame prevents the 4-tasks-per-present death spiral,
+ *    quadrupling presented FPS and cutting input latency 4x while keeping sim.ticks equal to simulated ticks. */
+static void test_heavy_gpu_burst_yield(void)
+{
+    N64cSimClock sim;
+    uint64_t now_ns = 1000000000ull;
+    const uint64_t end_ns = now_ns + 5000000000ull; /* 5 s */
+    const uint64_t gpu_task_ns = 65000000ull;       /* 65 ms per live GPU frame */
+    n64c_sim_clock_init(&sim, 1, now_ns);
+    n64c_sim_clock_prime(&sim);
+
+    uint64_t presents = 0, sim_ticks = 0, live_gpu_tasks = 0, max_present_gap_ns = 0;
+    uint64_t last_present_ns = now_ns;
+    while (now_ns < end_ns) {
+        const N64cSimStep step = n64c_sim_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+        const uint64_t burst_start = now_ns;
+        int burst_live_gpu = 0;
+        for (uint32_t s = 0; s < step.steps; ++s) {
+            sim_ticks++;
+            /* Guest submits a GPU frame every 2 VIs (30 Hz). */
+            if ((sim_ticks % 2) == 0) {
+                now_ns += gpu_task_ns;
+                live_gpu_tasks++;
+                burst_live_gpu = 1;
+            } else {
+                now_ns += 500000ull; /* 0.5 ms CPU-only VI */
+            }
+            const uint64_t elapsed = now_ns - burst_start;
+            if (n64c_sim_clock_burst_should_yield(burst_live_gpu, s, step.steps, elapsed, 1)) {
+                n64c_sim_clock_drop_steps(&sim, step.steps - 1 - s);
+                break;
+            }
+        }
+        if (step.steps == 0) now_ns += 1000000ull;
+        presents++;
+        const uint64_t gap = now_ns - last_present_ns;
+        if (gap > max_present_gap_ns) max_present_gap_ns = gap;
+        last_present_ns = now_ns;
+    }
+    const double wall_s = (double)(now_ns - 1000000000ull) / 1e9;
+    const double fps = (double)presents / wall_s;
+    CHECK(sim.ticks == sim_ticks);
+    CHECK(fps >= 13.0);
+    CHECK(max_present_gap_ns < 90000000ull); /* < 90 ms instead of 260+ ms 4-frame spiral */
+    CHECK(live_gpu_tasks <= presents + 1);   /* never stacks 4 unpresented GPU frames */
+    printf("decouple heavy_gpu_yield          presents=%llu (%.1f/s) live_gpu=%llu max_gap=%.1fms\n",
+           (unsigned long long)presents, fps, (unsigned long long)live_gpu_tasks,
+           (double)max_present_gap_ns / 1e6);
+}
+
 int main(void)
 {
     test_fixed_refresh_rates();
@@ -364,6 +415,7 @@ int main(void)
     test_variable_jittered_deltas();
     test_stall_recovery();
     test_zero_drift_and_speeds();
+    test_heavy_gpu_burst_yield();
     printf("fps_decouple: %s (checks=%u fails=%u)\n", fails ? "FAIL" : "ok", checks, fails);
     return fails ? 1 : 0;
 }

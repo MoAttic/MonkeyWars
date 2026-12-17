@@ -444,6 +444,10 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
     int interval = 0;
     SDL_GL_SetSwapInterval(1);
     mVsyncAvailable = SDL_GL_GetSwapInterval(&interval) && interval != 0;
+    int profile_mask = 0;
+    const bool is_es = SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile_mask) &&
+                       profile_mask == SDL_GL_CONTEXT_PROFILE_ES;
+    mSealWindowAlpha = is_es || ((SDL_GetWindowFlags(mWindow) & SDL_WINDOW_TRANSPARENT) != 0);
     // The port's VI paces presentation; a vsync wait per flip would hold back the guest clock.
     mVsyncEnabled = false;
     if (!SDL_GL_SetSwapInterval(0))
@@ -869,11 +873,14 @@ void F3dWindow::SwapBuffersBegin()
     if (!mWindow || mLifecycle.IsPaused())
         return;
     DrawFrameLayer(mWindow);
-    // The window is opaque: Android shows the alpha a blend left in the drawable (f3d_opaque_alpha.h).
-    static bool reported_alpha = false;
-    if (!N64c::OpaqueAlpha(N64c::OpaqueAlphaGlCurrent()) && !reported_alpha) {
-        reported_alpha = true;
-        std::fprintf(stderr, "boot-gl: the window alpha cannot be made opaque: a GL entry point is missing\n");
+    // Composited RGBA window surfaces (OpenGL ES / transparent windows) read alpha at swap (f3d_opaque_alpha.h).
+    // Opaque desktop GL windows display RGB directly, so skip the full-screen masked alpha clear and its GL queries.
+    if (mSealWindowAlpha) {
+        static bool reported_alpha = false;
+        if (!N64c::OpaqueAlpha(N64c::OpaqueAlphaGlCurrent()) && !reported_alpha) {
+            reported_alpha = true;
+            std::fprintf(stderr, "boot-gl: the window alpha cannot be made opaque: a GL entry point is missing\n");
+        }
     }
     if (!SDL_GL_SwapWindow(mWindow)) {
         gl_call_failed("SDL_GL_SwapWindow");

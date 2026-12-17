@@ -345,6 +345,178 @@ int main(int argc, char** argv)
     check(n64c_f3d_interp_check(f3d, 160, 120, nullptr, nullptr) == 0,
           "world deferred surface matches interpolated alpha 1.0 pixel-for-pixel");
 
+    // -------------------------------------------------------------------------
+    // Part C: Real cartridge-style moving 3D rock menu (Z-clear before G_SETCIMG ->
+    // draws_before_color_image=1, writes_inherited_color=0) plus a brand-new unrelated
+    // foreground texture upload on tick 2. Must still defer throwaway live draws AND
+    // must not bust F3dMenuCover cache on unrelated new texture insertions.
+    // -------------------------------------------------------------------------
+    constexpr uint32_t kZbufPhys = 0x080000u;
+    constexpr uint32_t kTex1Phys = 0x090000u;
+    constexpr uint32_t kTex2Phys = 0x091000u;
+    // Two distinct 8x8 RGBA16 textures (128 bytes each) in RDRAM.
+    for (uint32_t i = 0; i < 64; ++i) {
+        base[kTex1Phys + i * 2] = 0xF8;
+        base[kTex1Phys + i * 2 + 1] = 0x01; // red
+        base[kTex2Phys + i * 2] = 0x07;
+        base[kTex2Phys + i * 2 + 1] = 0xC1; // green
+    }
+    const auto build_zclear_menu_dl = [&](uint32_t fb_phys, float angle_deg, uint32_t fg_tex_phys) {
+        constexpr uint32_t nw = 284, nh = 222;
+        float mtx[4][4];
+        yaw_matrix(angle_deg, mtx);
+        encode_mtx(base, kMtxPhys, mtx);
+
+        std::vector<uint32_t> cmds;
+        auto push = [&](uint32_t w0, uint32_t w1) {
+            cmds.push_back(w0);
+            cmds.push_back(w1);
+        };
+        // Z-buffer clear before color image (matches real cartridge frontend menus).
+        push(0xFE000000u, 0x80000000u | kZbufPhys);           // G_SETZIMG
+        push(0xFF100000u | (nw - 1u), 0x80000000u | kZbufPhys); // G_SETCIMG (depth target)
+        push(0xED000000u, rect_coords(nw, nh));               // G_SETSCISSOR
+        push(0xF7000000u, 0xFFFCFFFCu);                       // G_SETFILLCOLOR
+        push(0xEF000000u, 0x00300000u);                       // G_RDPSETOTHERMODE (FILL)
+        push(0xF6000000u | rect_coords(nw - 1u, nh - 1u), rect_coords(0, 0)); // Z-clear G_FILLRECT
+        push(0xE7000000u, 0);                                 // G_RDPPIPESYNC
+        push(0xFF100000u | (nw - 1u), 0x80000000u | fb_phys); // G_SETCIMG (color target)
+        push(0xED000000u, rect_coords(nw, nh));               // G_SETSCISSOR
+        const size_t menu_begin_bytes = cmds.size() * 4;
+        const size_t rock_begin_bytes = cmds.size() * 4;
+        push(0xE7000000u, 0);
+        push(0xEF000000u, 0x00504340u);
+        push(0xFCFFFFFFu, 0xFFFDF6FBu);
+        push(0xFA000000u, 0x907050FFu);
+        push(0xF6000000u | rect_coords(nw, 201), rect_coords(0, 18));
+        const size_t rock_end_bytes = cmds.size() * 4;
+        // 3D model matrix load + textured foreground widget using fg_tex_phys
+        push(0xDA380003u, kMtxGuest);
+        push(0xFD100000u, 0x80000000u | fg_tex_phys);         // G_SETTIMG RGBA16 w=1
+        push(0xF5100000u, 0x07000000u);                       // G_SETTILE tile 7 load
+        push(0xE6000000u, 0);                                 // G_RDPLOADSYNC
+        push(0xF3000000u, 0x0703F400u);                       // G_LOADBLOCK 64 texels
+        push(0xE7000000u, 0);
+        push(0xF5100800u, 0x00000000u);                       // G_SETTILE tile 0 RGBA16 line=2
+        push(0xF2000000u, 0x0001C01Cu);                       // G_SETTILESIZE 8x8
+        push(0xFC127FFFu, 0xFFFFF838u);                       // G_SETCOMBINE TEXEL0
+        push(0xE4000000u | rect_coords(136, 86), rect_coords(120, 70)); // G_TEXRECT
+        push(0x00000000u, 0x04000400u);                       // s,t=0, dsdx=1, dtdy=1
+        const size_t menu_end_bytes = cmds.size() * 4;
+        push(0xDF000000u, 0);
+
+        std::memcpy(base + kDlPhys, cmds.data(), cmds.size() * sizeof(uint32_t));
+        const uint8_t* root = base + kDlPhys;
+        n64c_menu_context_with_owner(N64C_MENU_MAIN, 7, 7, 7);
+        n64c_f3d_menu_section(root, root + menu_begin_bytes, 1);
+        n64c_f3d_menu_art(root + rock_begin_bytes, root + rock_end_bytes, N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
+                          255);
+        n64c_f3d_menu_section(root, root + menu_end_bytes, 0);
+    };
+
+    // Tick 1: warmup rock cache with texture 1 through n64c_f3d_run_task (the real frame.c entry point).
+    build_zclear_menu_dl(kFbPhys1, 0.0f, kTex1Phys);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run_task(f3d, &mem, kDlGuest, 0, &stats) > 0 && !stats.bad && !stats.unknown,
+          "zclear menu tick 1 runs through n64c_f3d_run_task");
+    check(stats.draws_before_color_image == 1 && stats.writes_inherited_color == 0,
+          "zclear menu sets draws_before_color_image=1 without writing inherited color");
+    check(n64c_f3d_group_end(f3d) == 1, "zclear menu tick 1 baseline");
+    check(n64c_f3d_present(f3d, kFbPhys1) == 1, "zclear menu tick 1 presents");
+
+    // Tick 2: rotated matrix + brand-new unrelated foreground texture kTex2Phys through n64c_f3d_run_task.
+    reset_counters();
+    build_zclear_menu_dl(kFbPhys2, 15.0f, kTex2Phys);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run_task(f3d, &mem, kDlGuest, 0, &stats) > 0 && !stats.bad && !stats.unknown,
+          "zclear menu tick 2 runs through n64c_f3d_run_task");
+    check(n64c_f3d_last_deferred(f3d) == 1, "n64c_f3d_last_deferred reports deferred moving 3D menu tick");
+    const uint32_t zclear_tick2_draws = g_gl_draw_arrays_calls;
+    check(n64c_f3d_group_end(f3d) == 3, "zclear menu tick 2 activates interpolation");
+    check(n64c_f3d_interp_select(f3d, kFbPhys2, 0) != 0, "zclear menu tick 2 selected");
+    const uint32_t zclear_blits_before = g_gl_blit_calls;
+    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "zclear menu tick 2 sub-frame draws");
+    const uint32_t zclear_cover_blits = g_gl_blit_calls - zclear_blits_before;
+    std::printf("clean_render (zclear+newtex menu): tick2_draws=%u cover_blits=%u\n",
+                zclear_tick2_draws, zclear_cover_blits);
+    check(zclear_tick2_draws == 0,
+          "moving unlocked 3D menu with Z-clear before G_SETCIMG defers throwaway GPU draws");
+    check(zclear_cover_blits == 0,
+          "brand-new unrelated foreground texture does not bust cached F3dMenuCover rock texture");
+
+    // -------------------------------------------------------------------------
+    // Part D: Pause Tabbed Options (owner 22, N64C_NEEDS_SOLID_BACKDROP) over a 3D world
+    // range must skip SealInPlace on the completely occluded 3D world.
+    // -------------------------------------------------------------------------
+    const auto build_pause_tab_dl = [&](uint32_t fb_phys) {
+        constexpr uint32_t nw = 284, nh = 222;
+        float proj[4][4];
+        yaw_matrix(0.0f, proj);
+        encode_mtx(base, kMtxPhys, proj);
+
+        std::vector<uint32_t> cmds;
+        auto push = [&](uint32_t w0, uint32_t w1) {
+            cmds.push_back(w0);
+            cmds.push_back(w1);
+        };
+        push(0xFF100000u | (nw - 1u), 0x80000000u | fb_phys);
+        push(0xED000000u, rect_coords(nw, nh));
+        const size_t world_begin_bytes = cmds.size() * 4;
+        push(0xDA380007u, kMtxGuest);
+        push(0xE7000000u, 0);
+        push(0xEF000000u, 0x00504340u);
+        push(0xFCFFFFFFu, 0xFFFDF6FBu);
+        push(0xFA000000u, 0x208040FFu);
+        push(0xF6000000u | rect_coords(nw, nh), rect_coords(0, 0));
+        const size_t world_end_bytes = cmds.size() * 4;
+        const size_t menu_begin_bytes = cmds.size() * 4;
+        const size_t rock_begin_bytes = cmds.size() * 4;
+        push(0xFA000000u, 0x886848FFu);
+        push(0xF6000000u | rect_coords(nw, 201), rect_coords(0, 18));
+        const size_t rock_end_bytes = cmds.size() * 4;
+        const size_t menu_end_bytes = cmds.size() * 4;
+        push(0xDF000000u, 0);
+
+        std::memcpy(base + kDlPhys, cmds.data(), cmds.size() * sizeof(uint32_t));
+        const uint8_t* root = base + kDlPhys;
+        n64c_menu_context_with_owner(N64C_MENU_PAUSE, 1, 22, 1);
+        n64c_f3d_world_range(root, root + world_begin_bytes, root + world_end_bytes, &dummy_camera, base + kMtxPhys);
+        n64c_f3d_menu_section(root, root + menu_begin_bytes, 1);
+        n64c_f3d_menu_art(root + rock_begin_bytes, root + rock_end_bytes, N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
+                          255);
+        n64c_f3d_menu_section(root, root + menu_end_bytes, 0);
+    };
+    // Warmup rock cover cache for owner 22, then measure steady-state blits.
+    build_pause_tab_dl(kFbPhys1);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0, "pause tab warmup runs");
+    (void)n64c_f3d_group_end(f3d);
+    reset_counters();
+    build_pause_tab_dl(kFbPhys2);
+    n64c_f3d_group_begin(f3d);
+    stats = {};
+    check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0, "pause tab steady runs");
+    (void)n64c_f3d_group_end(f3d);
+    const uint32_t pause_tab_blits = g_gl_blit_calls;
+    std::printf("clean_render (pause tab solid backdrop): blits=%u\n", pause_tab_blits);
+    check(pause_tab_blits == 0,
+          "solid-backdrop pause menu skips redundant SealInPlace blit on occluded 3D world");
+
+    // -------------------------------------------------------------------------
+    // Part E: Brightness blit + scanout present must perform zero glGet*/glIsEnabled stalls.
+    // -------------------------------------------------------------------------
+    n64c_f3d_brightness(f3d, 65);
+    reset_counters();
+    check(n64c_f3d_present(f3d, kFbPhys2) == 1, "brightness blit present succeeds");
+    const uint32_t bright_gets = g_gl_get_int_calls + g_gl_is_enabled_calls + g_gl_get_float_calls;
+    std::printf("clean_render (brightness present): gl_gets=%u (int=%u enabled=%u float=%u)\n",
+                bright_gets, g_gl_get_int_calls, g_gl_is_enabled_calls, g_gl_get_float_calls);
+    check(bright_gets == 0, "brightness/area blit present performs zero glGet*/glIsEnabled readbacks");
+    n64c_f3d_brightness(f3d, 50);
+
     n64c_f3d_close(f3d);
     std::printf("f3d_clean_render: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;

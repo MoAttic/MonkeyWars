@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <vector>
 
 namespace {
@@ -41,6 +42,13 @@ uint32_t g_gl_get_float_calls = 0;
 uint32_t g_gl_blit_calls = 0;
 uint32_t g_gl_draw_arrays_calls = 0;
 uint32_t g_dl_translate_calls = 0;
+uint32_t g_gl_tex_uploads = 0; // glTexImage2D calls that upload pixels (not storage allocations)
+// Which texture object each unit has bound, the first texel last uploaded into each small texture object (the
+// preview's 8x8 pictures), and every object bound since the tick began.
+GLenum g_gl_unit = GL_TEXTURE0;
+std::map<GLenum, GLuint> g_gl_bound;
+std::map<GLuint, uint32_t> g_gl_small_content;
+GLuint g_gl_last_draw_texture = 0; // the object on unit 0 at the latest draw call
 
 void reset_counters()
 {
@@ -92,10 +100,46 @@ void APIENTRY __wrap_glBlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GL
     __real_glBlitFramebuffer(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
 }
 
+void APIENTRY __real_glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height,
+                                  GLint border, GLenum format, GLenum type, const void* pixels);
+void APIENTRY __wrap_glTexImage2D(GLenum target, GLint level, GLint internalformat, GLsizei width, GLsizei height,
+                                  GLint border, GLenum format, GLenum type, const void* pixels)
+{
+    if (pixels) {
+        ++g_gl_tex_uploads;
+        if (target == GL_TEXTURE_2D && level == 0 && width * height <= 256 && format == GL_RGBA &&
+            type == GL_UNSIGNED_BYTE) {
+            uint32_t first = 0;
+            std::memcpy(&first, pixels, sizeof first);
+            g_gl_small_content[g_gl_bound[g_gl_unit]] = first;
+        } else {
+            g_gl_small_content.erase(g_gl_bound[g_gl_unit]);
+        }
+    }
+    __real_glTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+}
+
+void APIENTRY __real_glActiveTexture(GLenum unit);
+void APIENTRY __wrap_glActiveTexture(GLenum unit)
+{
+    g_gl_unit = unit;
+    __real_glActiveTexture(unit);
+}
+
+void APIENTRY __real_glBindTexture(GLenum target, GLuint name);
+void APIENTRY __wrap_glBindTexture(GLenum target, GLuint name)
+{
+    if (target == GL_TEXTURE_2D) {
+        g_gl_bound[g_gl_unit] = name;
+    }
+    __real_glBindTexture(target, name);
+}
+
 void APIENTRY __real_glDrawArrays(GLenum mode, GLint first, GLsizei count);
 void APIENTRY __wrap_glDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
     ++g_gl_draw_arrays_calls;
+    g_gl_last_draw_texture = g_gl_bound[GL_TEXTURE0];
     __real_glDrawArrays(mode, first, count);
 }
 
@@ -445,6 +489,103 @@ int main(int argc, char** argv)
           "moving unlocked 3D menu with Z-clear before G_SETCIMG defers throwaway GPU draws");
     check(zclear_cover_blits == 0,
           "brand-new unrelated foreground texture does not bust cached F3dMenuCover rock texture");
+
+    // -------------------------------------------------------------------------
+    // Part F: Character Select on Random. Every tick the game loads another preview character into resource cache
+    // memory the previous ones left, so the preview texture's address holds new bytes every tick, and the pictures
+    // come back at other addresses. The rock cover must stay cached, a picture seen before must draw with no upload,
+    // and every tick must still show the character it loaded.
+    // -------------------------------------------------------------------------
+    {
+        constexpr uint32_t kPreviewPhys[2] = {0x092000u, 0x093000u};
+        const uint16_t kPatterns[3] = {0x07C1u, 0x003Fu, 0x07FFu}; // green, blue, cyan RGBA16 (A=1)
+        const auto load_character = [&](uint32_t phys, int pattern) {
+            for (uint32_t i = 0; i < 64; ++i) {
+                base[phys + i * 2] = (uint8_t)(kPatterns[pattern] >> 8);
+                base[phys + i * 2 + 1] = (uint8_t)(kPatterns[pattern] & 0xFF);
+            }
+        };
+        // The Character Select page: rock, then the preview texture drawn with G_CC_DECALRGBA so the surface shows
+        // the loaded picture's own colour.
+        const auto build_preview_dl = [&](uint32_t fb_phys, uint32_t tex_phys) {
+            constexpr uint32_t nw = 284, nh = 222;
+            std::vector<uint32_t> cmds;
+            auto push = [&](uint32_t w0, uint32_t w1) {
+                cmds.push_back(w0);
+                cmds.push_back(w1);
+            };
+            push(0xFF100000u | (nw - 1u), 0x80000000u | fb_phys);
+            push(0xED000000u, rect_coords(nw, nh));
+            const size_t menu_begin_bytes = cmds.size() * 4;
+            const size_t rock_begin_bytes = cmds.size() * 4;
+            push(0xE7000000u, 0);
+            push(0xEF000000u, 0x00504340u);
+            push(0xFCFFFFFFu, 0xFFFDF6FBu);
+            push(0xFA000000u, 0x907050FFu);
+            push(0xF6000000u | rect_coords(nw, 201), rect_coords(0, 18));
+            const size_t rock_end_bytes = cmds.size() * 4;
+            push(0xFD100000u, 0x80000000u | tex_phys);         // G_SETTIMG RGBA16 w=1
+            push(0xF5100000u, 0x07000000u);                    // G_SETTILE tile 7 load
+            push(0xE6000000u, 0);                              // G_RDPLOADSYNC
+            push(0xF3000000u, 0x0703F400u);                    // G_LOADBLOCK 64 texels
+            push(0xE7000000u, 0);
+            push(0xF5100400u, 0x00000000u);                    // G_SETTILE tile 0 RGBA16 line=2 (8 texels)
+            push(0xF2000000u, 0x0001C01Cu);                    // G_SETTILESIZE 8x8
+            push(0xFC121824u, 0xFF33FFFFu);                    // G_SETCOMBINE G_CC_DECALRGBA
+            push(0xE4000000u | rect_coords(160, 110), rect_coords(120, 70)); // G_TEXRECT (gSPTextureRectangle)
+            push(0xE1000000u, 0x00000000u);                    // G_RDPHALF_1: s, t = 0
+            push(0xF1000000u, 0x01000100u);                    // G_RDPHALF_2: dsdx = dtdy = 1/4 (8 texels, 32 px)
+            const size_t menu_end_bytes = cmds.size() * 4;
+            push(0xDF000000u, 0);
+            std::memcpy(base + kDlPhys, cmds.data(), cmds.size() * sizeof(uint32_t));
+            const uint8_t* root = base + kDlPhys;
+            n64c_menu_context_with_owner(N64C_MENU_MAIN, 7, 7, 7);
+            n64c_f3d_menu_section(root, root + menu_begin_bytes, 1);
+            n64c_f3d_menu_art(root + rock_begin_bytes, root + rock_end_bytes, N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0,
+                              284, 255);
+            n64c_f3d_menu_section(root, root + menu_end_bytes, 0);
+        };
+        constexpr int kTicks = 14, kWarmup = 4;
+        uint32_t random_blits = 0, random_uploads = 0;
+        int wrong_character_ticks = 0;
+        // Each picture's texel decoded to RGBA8 (red in the low byte): green, blue, cyan, all opaque.
+        const uint32_t kDecoded[3] = {0xFF00FF00u, 0xFFFF0000u, 0xFFFFFF00u};
+        for (int tick = 0; tick < kTicks; ++tick) {
+            const uint32_t phys = kPreviewPhys[tick % 2];
+            const int pattern = tick % 3;
+            const uint32_t fb = (tick % 2) ? kFbPhys2 : kFbPhys1;
+            load_character(phys, pattern);
+            build_preview_dl(fb, phys);
+            reset_counters();
+            g_gl_tex_uploads = 0;
+            g_gl_last_draw_texture = 0;
+            n64c_f3d_group_begin(f3d);
+            stats = {};
+            check(n64c_f3d_run_task(f3d, &mem, kDlGuest, 0, &stats) > 0 && !stats.bad && !stats.unknown,
+                  "Random preview tick runs through n64c_f3d_run_task");
+            (void)n64c_f3d_group_end(f3d);
+            if (tick >= kWarmup) {
+                random_blits += g_gl_blit_calls;
+                random_uploads += g_gl_tex_uploads;
+            }
+            // The preview rectangle is the task's last draw: the texture object on unit 0 then must hold the picture
+            // this tick loaded (its first texel as RGBA8 in memory order).
+            const auto content = g_gl_small_content.find(g_gl_last_draw_texture);
+            const bool right = content != g_gl_small_content.end() && content->second == kDecoded[pattern];
+            if (!right) {
+                ++wrong_character_ticks;
+                std::printf("clean_render (Random preview tick %d): loaded %d, drew texture %u holding %08x\n", tick,
+                            pattern, g_gl_last_draw_texture,
+                            content == g_gl_small_content.end() ? 0u : content->second);
+            }
+        }
+        std::printf("clean_render (Random preview churn over %d ticks): cover_blits=%u texture_uploads=%u "
+                    "wrong_character_ticks=%d\n",
+                    kTicks - kWarmup, random_blits, random_uploads, wrong_character_ticks);
+        check(random_blits == 0, "Random preview textures reloaded into recycled memory keep the rock cover cached");
+        check(random_uploads == 0, "Random preview pictures seen before draw again with zero texture uploads");
+        check(wrong_character_ticks == 0, "every Random preview tick shows exactly the character it loaded");
+    }
 
     // -------------------------------------------------------------------------
     // Part D: Pause Tabbed Options (owner 22, N64C_NEEDS_SOLID_BACKDROP) over a 3D world

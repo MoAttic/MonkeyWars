@@ -214,12 +214,28 @@ void run_unit_checks()
                                                     3.5f / 16.0f, 0.2f / 10.0f);
     check(sh_under > 0.25f && sh_above < 0.01f,
           "procedural drop shadow projects down-right below glyph and stays zero above top edge");
-    const auto comp_opaque = N64c::CompositeOverShadow({0.9f, 0.8f, 0.6f, 1.0f}, 0.5f);
+    const auto comp_opaque = N64c::CompositeOverShadow({0.9f, 0.8f, 0.6f, 1.0f}, 0.5f, 1.0f);
     check(near_f(comp_opaque[0], 0.9f) && near_f(comp_opaque[3], 1.0f),
           "opaque foreground pixels stay completely unaffected by drop shadow");
-    const auto comp_trans = N64c::CompositeOverShadow({0.0f, 0.0f, 0.0f, 0.0f}, 0.4f);
+    const auto comp_trans = N64c::CompositeOverShadow({0.0f, 0.0f, 0.0f, 0.0f}, 0.4f, 0.0f);
     check(near_f(comp_trans[0], 0.0f) && near_f(comp_trans[3], 0.4f),
           "transparent pixels show clean dark procedural shadow alpha");
+    // An opaque texture faded by the combiner (a menu frame at prim alpha 110) hides its own shadow completely.
+    const auto comp_faded = N64c::CompositeOverShadow({0.5f, 0.5f, 0.5f, 110.0f / 255.0f}, 0.12f, 1.0f);
+    check(near_f(comp_faded[0], 0.5f) && near_f(comp_faded[3], 110.0f / 255.0f),
+          "faded opaque texture keeps its exact combined colour and alpha under the drop shadow");
+    // An unfaded edge texel composites as foreground OVER shadow.
+    const auto comp_edge = N64c::CompositeOverShadow({1.0f, 1.0f, 1.0f, 0.5f}, 0.4f, 0.5f);
+    check(near_f(comp_edge[3], 0.5f + 0.4f * 0.5f) && near_f(comp_edge[0], 0.5f / 0.7f),
+          "unfaded edge texel composites as foreground over shadow");
+    // A tap above a clamped tile reads the tile's edge: a strip whose first row is opaque shadows its own top band
+    // exactly as the strip above it shadows the rows it continues into.
+    {
+        std::vector<float> solid(8u * 4u * 4u, 1.0f);
+        const float band = N64c::DropShadowAlphaCpu(solid.data(), 8, 4, 8, 4, 3.5f / 8.0f, 0.3f / 4.0f);
+        const float body = N64c::DropShadowAlphaCpu(solid.data(), 8, 4, 8, 4, 3.5f / 8.0f, 2.5f / 4.0f);
+        check(near_f(band, body, 1e-4f), "clamped strip shadows its top band from its edge like its body");
+    }
 
     // 5. Compute2DShadowStrength gates opaque, additive, black shadow pass, and fade alpha.
     // Cycle 0 alpha = TEXEL0 (1) * PRIMITIVE (3): (1 - 7) * 3 + 7 in bits [16..27].
@@ -265,13 +281,14 @@ void run_unit_checks()
             "    return texture(tex, uv);\n"
             "}\n"
             "void main() {\n"
-            "    vec4 texel = hookTexture2D(0, uTex0, vTexCoord0, texSize0);\n"
+            "    vec4 texVal0 = hookTexture2D(0, uTex0, vTexCoord0, texSize0);\n"
+            "    vec4 texel = texVal0;\n"
             "    texel = clamp(texel, 0.0, 1.0);\n"
             "}\n";
         check(N64c::PatchFragmentShader2DEnhance(sample_fs, true, true, false),
               "PatchFragmentShader2DEnhance succeeds on sample fragment shader");
-        check(sample_fs.find("u2dShadowStrength > 0.001 && texel.a < 0.999") != std::string::npos,
-              "injected drop shadow shader early-outs opaque foreground pixels before 8 shadow fetches");
+        check(sample_fs.find("u2dShadowStrength > 0.001 && texVal0.a < 0.999") != std::string::npos,
+              "injected drop shadow shader early-outs opaque texture pixels before 8 shadow fetches");
     }
 }
 

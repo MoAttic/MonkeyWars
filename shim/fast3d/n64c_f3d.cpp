@@ -1561,6 +1561,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     }
 #endif
     const uint64_t tex_epoch_before = gfx.mN64cTexEpoch;
+    gfx.mN64cTexUseRecord = 0;
     if (!plan) {
         const uint8_t* lo = mem->base ? mem->base : (const uint8_t*)(uintptr_t)0x80000000u;
         gfx.mN64cTexMemLo = lo;
@@ -3086,9 +3087,9 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     const bool cacheable = draw.rock_dl_hash != 0 && (draw.rock.alpha >= 1.0f || draw.title_backdrop);
     if (cacheable) {
         uint64_t h = draw.rock_dl_hash;
-        // Hash only in-place texture invalidation/eviction, never unrelated new texture uploads
-        // (3D character/weapon/trophy models or glyph textures) so the rock cover cache stays hot.
-        h = fnv1a_value(f3d->interpreter->mN64cTexInvalidatedEpoch, h);
+        // The content of every texture this task drew before the cover: the rock's own pictures. Textures drawn after
+        // it (a preview model the game reloads into recycled memory every tick on Random) never reach the rock.
+        h = fnv1a_value(f3d->interpreter->mN64cTexUseRecord, h);
         const int filter = (int)f3d->renderer->GetTextureFilter();
         h = fnv1a_value(filter, h);
         const unsigned adv = f3d->advanced_video.load(std::memory_order_relaxed);

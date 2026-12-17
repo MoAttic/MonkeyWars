@@ -319,8 +319,9 @@ struct N64cF3d {
     GLint native_overlay_use_tex = -1, native_overlay_tex_loc = -1, native_overlay_alpha_cutoff = -1;
     std::unordered_map<const uint8_t*, NativeOverlayTex> native_overlay_textures;
     Group pending, cur, prev;
-    std::map<uint32_t, int> sub_surfaces;       // dedicated framebuffers for interpolated sub-frame draws
+    std::map<uint32_t, int> sub_surfaces;       // reusable scratch framebuffer(s) for interpolated sub-frame draws
     uint32_t sub_surface = 0;
+    uint32_t sub_surface_key = 0;
     bool widescreen = true;
     N64cF3dScanout scanout = {};
     N64c::F3dAreaBlit scanout_area;
@@ -338,11 +339,13 @@ struct N64cF3d {
     uint32_t window_capture_w = 0, window_capture_h = 0;
     std::vector<uint32_t> window_capture_rgba;  // top row first, RGBA8 (red in the low byte)
     uint64_t texture_task_serial = 0;           // monotonic live-task counter for once-per-task texture hash checks
+    uint32_t max_surface_w = 0, max_surface_h = 0;
 };
 // The game surfaces presented since the cartridge last drew into them: the next draw into one starts a new frame there,
 // and its pillars (outside the centred 4:3 frame) are cleared to black so they hold only that frame's hor+ extension.
 // A surface new or resized since it was last bound holds undefined pixels there, so it is cleared too.
 static std::set<int> g_presented_surfaces;
+static std::set<int> g_native_resized_surfaces;
 struct SurfaceView {
     uint32_t width = 0, height = 0;
     float aspect_scale = 1.0f;
@@ -372,10 +375,11 @@ static thread_local Fast::GfxRenderingAPIOGL* g_wide_renderer = nullptr;
 static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
 {
     const bool presented = g_presented_surfaces.erase(fb) > 0;
+    const bool native_resized = g_native_resized_surfaces.erase(fb) > 0;
     auto& view = g_surface_views[fb];
     const bool resized = view.width != width || view.height != height;
     view.aspect_scale = k;
-    if (!presented && !resized)
+    if (!presented && !resized && !native_resized)
         return;
 #if RAGE_NATIVE_SETTINGS
     const auto presentation = view.presentation;
@@ -397,6 +401,24 @@ static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
     // uses drawable coordinates directly against the GL framebuffer.
     if (world_target_sync && world_target_sync->WorldBound()) return;
 #endif
+    if (native_resized) {
+        GLboolean scissoring = GL_FALSE;
+#if RAGE_NATIVE_SETTINGS
+        if (g_wide_renderer) {
+            scissoring = g_wide_renderer->GetTrackedGlState().scissor_enabled ? GL_TRUE : GL_FALSE;
+        } else
+#endif
+        {
+            scissoring = glIsEnabled(GL_SCISSOR_TEST);
+        }
+        if (scissoring)
+            glDisable(GL_SCISSOR_TEST);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        if (scissoring)
+            glEnable(GL_SCISSOR_TEST);
+        return;
+    }
     const GLsizei pillar = (GLsizei)std::floor(N64c::WidePillar((float)width, k));
     const GLsizei margin = (GLsizei)std::floor(N64c::WideVerticalMargin((float)height, k));
     if (pillar <= 0 && margin <= 0)
@@ -437,6 +459,10 @@ static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
 // scissor's height; the configured one until the game has set a scissor).
 extern "C" unsigned osViGetRetraceCount(void);
 static unsigned g_presents = 0; // graphics-thread view of the host present count
+static constexpr uint32_t kSubScratchPrimary = 1u;
+#if RAGE_NATIVE_SETTINGS
+static constexpr uint32_t kSubScratchInherited = 2u;
+#endif
 static int color_image(void* user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2])
 {
     auto* f3d = static_cast<N64cF3d*>(user);
@@ -444,12 +470,26 @@ static int color_image(void* user, uint32_t phys, uint32_t width, uint32_t heigh
     if (!f3d->in_sub && !f3d->in_materialize && f3d->unlock)
         f3d->replays.Invalidate(phys);
 #endif
+    const uint32_t surface_key = f3d->in_sub ? kSubScratchPrimary : phys;
+    auto& surface_map = f3d->in_sub ? f3d->sub_surfaces : f3d->surfaces;
+    uint32_t prev_orig_w = 0, prev_orig_h = 0;
+    bool had_surface = false;
+    if (const auto existing = surface_map.find(surface_key); existing != surface_map.end()) {
+        if (const auto fb_it = f3d->interpreter->mFrameBuffers.find(existing->second);
+            fb_it != f3d->interpreter->mFrameBuffers.end()) {
+            prev_orig_w = fb_it->second.orig_width;
+            prev_orig_h = fb_it->second.orig_height;
+            had_surface = true;
+        }
+    }
     const int fb = N64c::ColorImageSurface(*f3d->interpreter, *f3d->target_sync,
-                                          f3d->in_sub ? f3d->sub_surfaces : f3d->surfaces,
-                                          phys, width, height ? height : f3d->config.fb_h,
+                                          surface_map,
+                                          surface_key, width, height ? height : f3d->config.fb_h,
                                           width != 0 && width == f3d->scanout.source_width);
-#if RAGE_NATIVE_SETTINGS
     const auto& info = f3d->interpreter->mFrameBuffers.at(fb);
+    if (had_surface && (prev_orig_w != info.orig_width || prev_orig_h != info.orig_height))
+        g_native_resized_surfaces.insert(fb);
+#if RAGE_NATIVE_SETTINGS
     f3d->target_sync->TrackColorSurface(fb, info.applied_width, info.applied_height, info.orig_width, info.orig_height);
     g_drawn_surfaces.insert(fb);
     if (f3d->world_candidate) {
@@ -461,7 +501,12 @@ static int color_image(void* user, uint32_t phys, uint32_t width, uint32_t heigh
         }
     }
 #endif
-    (f3d->in_sub ? f3d->sub_surface : f3d->surface) = phys;
+    if (f3d->in_sub) {
+        f3d->sub_surface = phys;
+        f3d->sub_surface_key = surface_key;
+    } else {
+        f3d->surface = phys;
+    }
     extra[0] = (uintptr_t)(uint8_t)Fast::OTR_G_SETFB << 24;
     extra[1] = (uintptr_t)fb;
     return 1;
@@ -618,6 +663,12 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
             return true;
         },
         f3d->renderer);
+    f3d->world_target.SetColorSwapper(
+        [](void* user, GLuint fbo, GLuint old_tex, GLuint new_tex, int samples) -> bool {
+            return static_cast<Fast::GfxRenderingAPIOGL*>(user)->SwapFramebufferColorTexture(fbo, old_tex, new_tex,
+                                                                                             samples);
+        },
+        f3d->renderer);
 #else
     f3d->target_sync = new N64c::F3dTargetSync(*f3d->renderer);
 #endif
@@ -630,6 +681,15 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
     f3d->gl_renderer = name ? name : "";
     extern char n64c_f3d_recorded_renderer[256];
     std::snprintf(n64c_f3d_recorded_renderer, sizeof n64c_f3d_recorded_renderer, "%s", f3d->gl_renderer.c_str());
+    GLint max_tex = 0, max_vp[2] = {0, 0};
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_tex);
+    glGetIntegerv(GL_MAX_VIEWPORT_DIMS, max_vp);
+    const int lim_w = (max_tex > 0 && max_vp[0] > 0) ? std::min(max_tex, max_vp[0])
+                    : (max_tex > 0 ? max_tex : max_vp[0]);
+    const int lim_h = (max_tex > 0 && max_vp[1] > 0) ? std::min(max_tex, max_vp[1])
+                    : (max_tex > 0 ? max_tex : max_vp[1]);
+    f3d->max_surface_w = lim_w > 0 ? (uint32_t)lim_w : 0u;
+    f3d->max_surface_h = lim_h > 0 ? (uint32_t)lim_h : 0u;
     if (!config->offscreen) {
         // Pre-warm fixed helper shaders while the window opens so first menu/overlay/blit transitions do not stall.
         (void)prepare_native_overlay(f3d.get());
@@ -1047,21 +1107,35 @@ static double ms_since(std::chrono::steady_clock::time_point start)
 
 #if RAGE_NATIVE_SETTINGS
 static void rebind_frame_surfaces(N64cF3d* f3d, const RenderFrame& frame, bool to_sub, uint32_t& out_surface,
-                                  int& out_world_id)
+                                  uint32_t& out_surface_key, int& out_world_id)
 {
     auto& gfx = *f3d->interpreter;
     auto& target_map = to_sub ? f3d->sub_surfaces : f3d->surfaces;
     out_surface = 0;
+    out_surface_key = 0;
     out_world_id = -1;
     for (const auto& bind : frame.fb_binds) {
-        const int fb = N64c::ColorImageSurface(gfx, *f3d->target_sync, target_map, bind.phys, bind.width,
+        const uint32_t surface_key = to_sub ? kSubScratchPrimary : bind.phys;
+        uint32_t prev_orig_w = 0, prev_orig_h = 0;
+        bool had_surface = false;
+        if (const auto existing = target_map.find(surface_key); existing != target_map.end()) {
+            if (const auto fb_it = gfx.mFrameBuffers.find(existing->second); fb_it != gfx.mFrameBuffers.end()) {
+                prev_orig_w = fb_it->second.orig_width;
+                prev_orig_h = fb_it->second.orig_height;
+                had_surface = true;
+            }
+        }
+        const int fb = N64c::ColorImageSurface(gfx, *f3d->target_sync, target_map, surface_key, bind.width,
                                                bind.height ? bind.height : f3d->config.fb_h, bind.vi_raster);
         const auto& info = gfx.mFrameBuffers.at(fb);
+        if (had_surface && (prev_orig_w != info.orig_width || prev_orig_h != info.orig_height))
+            g_native_resized_surfaces.insert(fb);
         f3d->target_sync->TrackColorSurface(fb, info.applied_width, info.applied_height, info.orig_width,
                                             info.orig_height);
         g_drawn_surfaces.insert(fb);
         *bind.slot = (uintptr_t)fb;
         out_surface = bind.phys;
+        out_surface_key = surface_key;
         if (frame.world_candidate && bind.phys == frame.world_color && out_world_id == -1)
             out_world_id = fb;
     }
@@ -1086,11 +1160,12 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
     g_drawn_surfaces.clear();
     f3d->drew_native_raster = false;
 
-    uint32_t target_surface = 0;
+    uint32_t target_surface = 0, target_surface_key = 0;
     int world_id = -1;
-    rebind_frame_surfaces(f3d, frame, to_sub, target_surface, world_id);
+    rebind_frame_surfaces(f3d, frame, to_sub, target_surface, target_surface_key, world_id);
     if (to_sub) {
         f3d->sub_surface = target_surface;
+        f3d->sub_surface_key = target_surface_key;
         f3d->cursor = frame.cursor;
     } else if (target_surface) {
         f3d->surface = target_surface;
@@ -1107,13 +1182,15 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
         if (to_sub) {
             const auto& info = gfx.mFrameBuffers.at(real->second);
             const uint32_t width = info.orig_width, height = info.orig_height;
-            inherited_fb = N64c::ColorImageSurface(gfx, *f3d->target_sync, f3d->sub_surfaces, frame.inherited_surface,
+            inherited_fb = N64c::ColorImageSurface(gfx, *f3d->target_sync, f3d->sub_surfaces, kSubScratchInherited,
                                                    width, height, width != 0 && width == f3d->scanout.source_width);
             const auto& sub = gfx.mFrameBuffers.at(inherited_fb);
             f3d->target_sync->TrackColorSurface(inherited_fb, sub.applied_width, sub.applied_height, sub.orig_width,
                                                 sub.orig_height);
-            if (!f3d->sub_surface)
+            if (!f3d->sub_surface) {
                 f3d->sub_surface = frame.inherited_surface;
+                f3d->sub_surface_key = kSubScratchInherited;
+            }
         } else {
             inherited_fb = real->second;
         }
@@ -1854,6 +1931,7 @@ static int interp_draw_render(N64cF3d* f3d, float alpha)
         return 0;
     f3d->in_sub = true;
     f3d->sub_surface = 0;
+    f3d->sub_surface_key = 0;
     auto& rdp = *f3d->interpreter->mRdp;
     auto& rsp = *f3d->interpreter->mRsp;
     const auto prev_tex0 = f3d->interpreter->mRenderingState.mTextures[0];
@@ -2042,8 +2120,9 @@ extern "C" int n64c_f3d_interp_check(N64cF3d* f3d, uint32_t w, uint32_t h, uint3
     if (!f3d->sub_surface || !game_surface || !w || !h)
         return -1;
     const auto& drawn_map = f3d->interp_uses_game_surface ? f3d->surfaces : f3d->sub_surfaces;
+    const uint32_t drawn_key = f3d->interp_uses_game_surface ? f3d->sub_surface : f3d->sub_surface_key;
     std::vector<uint32_t> drawn((size_t)w * h), game((size_t)w * h);
-    if (!read_surface(f3d, drawn_map, f3d->sub_surface, drawn.data(), w, h, 0) ||
+    if (!read_surface(f3d, drawn_map, drawn_key, drawn.data(), w, h, 0) ||
         !read_surface(f3d, f3d->surfaces, game_surface, game.data(), w, h, 0))
         return -1;
     if (drawn_out && game_out) {
@@ -2073,7 +2152,8 @@ extern "C" int n64c_f3d_interp_read(N64cF3d* f3d, uint32_t* rgba, uint32_t w, ui
 {
     FpMasked fp_masked;
     const auto& map = f3d->interp_uses_game_surface ? f3d->surfaces : f3d->sub_surfaces;
-    return f3d->sub_surface && read_scanout(f3d, map, f3d->sub_surface, rgba, w, h, 0);
+    const uint32_t key = f3d->interp_uses_game_surface ? f3d->sub_surface : f3d->sub_surface_key;
+    return f3d->sub_surface && read_scanout(f3d, map, key, rgba, w, h, 0);
 }
 // The port's own 5x7 status font: printable ASCII 0x20-0x5f, one byte per row, bit 4 the leftmost
 // column. Lower case is drawn upper case. Hand-drawn for this file.
@@ -3116,6 +3196,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
             const float brightness_gamma = 1.0f;
 #endif
             bool copied = false;
+            bool opaque_scanout = false;
 #if RAGE_NATIVE_SETTINGS
             if (compose_title && dw && dh) {
                 const N64c::TitleComposeSource source{
@@ -3124,6 +3205,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 const auto cover_fade =
                     view != g_surface_views.end() ? view->second.cover_fade : N64c::CoverFade{};
                 copied = f3d->title_compose.Draw(source, ww, wh, brightness_gamma, cover_fade);
+                opaque_scanout = copied;
             }
 #endif
             if (!copied && vi && dw && dh && (restore || N64c::NeedsAreaAverage(sw, sh, dw, dh))) {
@@ -3147,11 +3229,12 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                                                 std::max(1u, ScaleExtent(fb.applied_width, 1, fb.orig_width)),
                                                 std::max(1u, ScaleExtent(fb.applied_height, 1, fb.orig_height)),
                                                 nullptr, brightness_gamma, tracked_blit);
+                opaque_scanout = copied;
                 if (scissor)
                     glEnable(GL_SCISSOR_TEST);
             }
 #if RAGE_NATIVE_SETTINGS
-            if (!copied && dw && dh && brightness_gamma != 1.0f) {
+            if (!copied && dw && dh && (brightness_gamma != 1.0f || f3d->window->SealsWindowAlpha())) {
                 const auto texture = (GLuint)(uintptr_t)f3d->target_sync->GetFramebufferTextureId(it->second);
                 const auto gl = f3d->renderer->GetTrackedGlState();
                 const bool scissor = gl.scissor_enabled;
@@ -3165,6 +3248,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                                                    {(GLint)dx, (GLint)dy, (GLint)dw, (GLint)dh}, true,
                                                    vi && N64c::InterpolatesVi(sw, sh, dw, dh), brightness_gamma,
                                                    &blit_state);
+                opaque_scanout = copied;
                 if (scissor)
                     glEnable(GL_SCISSOR_TEST);
             }
@@ -3179,10 +3263,14 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 copied = true;
             }
             presented_surface = copied;
+            if (presented_surface)
+                f3d->window->SetPresentedAlphaOpaque(opaque_scanout && !text && f3d->overlay.empty());
         }
     }
-    if (!presented_surface)
+    if (!presented_surface) {
         ensure_clear();
+        f3d->window->SetPresentedAlphaOpaque(!text && f3d->overlay.empty());
+    }
 #if RAGE_NATIVE_SETTINGS
     n64c_menu_render_size(render_width, render_height);
 #endif
@@ -3252,7 +3340,8 @@ extern "C" int n64c_f3d_interp_present(N64cF3d* f3d)
     f3d->shown_cursor = f3d->cursor;
 #endif
     const auto& map = f3d->interp_uses_game_surface ? f3d->surfaces : f3d->sub_surfaces;
-    return present(f3d, map, f3d->sub_surface, nullptr, false);
+    const uint32_t key = f3d->interp_uses_game_surface ? f3d->sub_surface : f3d->sub_surface_key;
+    return present(f3d, map, key, nullptr, false);
 }
 extern "C" void n64c_f3d_context_bind(N64cF3d* f3d, int bind)
 {
@@ -3398,6 +3487,11 @@ extern "C" void n64c_f3d_sizes(const N64cF3d* f3d, uint32_t* window_w, uint32_t*
 #if RAGE_NATIVE_SETTINGS
     n64c_world_scale_size(f3d->window->RenderScale(), *render_w, *render_h, render_w, render_h);
 #endif
+}
+extern "C" void n64c_f3d_max_dimensions(const N64cF3d* f3d, uint32_t* max_w, uint32_t* max_h)
+{
+    if (max_w) *max_w = f3d ? f3d->max_surface_w : 0u;
+    if (max_h) *max_h = f3d ? f3d->max_surface_h : 0u;
 }
 extern "C" int n64c_f3d_vsync(N64cF3d* f3d, int on)
 {

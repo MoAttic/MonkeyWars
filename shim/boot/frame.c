@@ -29,6 +29,7 @@
 #include "../audio/snd_sdl.h"
 #include "audio_abi/n64a_abi.h"
 #include "os/n64c_host.h"
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -663,10 +664,27 @@ static void on_audio_device_event(int added,uint32_t device_id)
 #endif
 }
 #endif
+static int dims_valid(u32 width,u32 height)
+{
+    return width>0 && height>0 && width<=(u32)INT_MAX && height<=(u32)INT_MAX &&
+           (size_t)width<=SIZE_MAX/sizeof(uint32_t)/(size_t)height;
+}
+
+static int fits_gpu_limits(const N64cF3d *f3d,u32 width,u32 height)
+{
+    if (!dims_valid(width,height)) return 0;
+    u32 max_w=0,max_h=0;
+    if (f3d) n64c_f3d_max_dimensions(f3d,&max_w,&max_h);
+    if (max_w && width>max_w) return 0;
+    if (max_h && height>max_h) return 0;
+    return 1;
+}
+
 int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 window_width,u32 window_height)
 {
-    if (window_width>4096 || window_height>4096 || !window_width!=!window_height) return 0;
-    if (!width || !height || width>4096 || height>4096) return 0;
+    if (!window_width!=!window_height) return 0;
+    if (!dims_valid(width,height)) return 0;
+    if (window_width && !dims_valid(window_width,window_height)) return 0;
 #ifndef RAGE_NO_SDK_AUDIO
     if (audio_abi<-1 || audio_abi>N64A_FLAVOUR_NAUDIO) return 0;
 #else
@@ -690,6 +708,15 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 w
 #endif
                                 };
     if (!(frame.f3d=n64c_f3d_open(&config))) { n64c_boot_frame_close();return 0; }
+    const u32 target_w=live ? window_width : width,target_h=live ? window_height : height;
+    if (!fits_gpu_limits(frame.f3d,width,height) || !fits_gpu_limits(frame.f3d,target_w,target_h)) {
+        u32 max_w=0,max_h=0;
+        n64c_f3d_max_dimensions(frame.f3d,&max_w,&max_h);
+        fprintf(stderr,"boot-frame: requested %ux%u (fb %ux%u) exceeds GPU limit %ux%u\n",
+                target_w,target_h,width,height,max_w,max_h);
+        n64c_boot_frame_close();
+        return 0;
+    }
     n64c_f3d_set_lifecycle_hook(frame.f3d,on_lifecycle_pause,NULL);
 #if defined(RAGE_NATIVE_RELEASE_AUDIO) || RAGE_NATIVE_SETTINGS
     n64c_f3d_set_audio_device_hook(on_audio_device_event);
@@ -1049,7 +1076,7 @@ static int write_window_capture(const char *path,u32 width,u32 height)
 
 int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
 {
-    if (!path || !retrace || !width || !height || width>4096 || height>4096) return 0;
+    if (!path || !retrace || !frame.f3d || !fits_gpu_limits(frame.f3d,width,height)) return 0;
     frame.capture_retrace=retrace;
     while (osViGetRetraceCount()<retrace && !n64c_wake_requested()) {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO

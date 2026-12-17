@@ -64,10 +64,11 @@ inline bool F3dAreaBlit::Prepare()
         uniform float brightness_gamma;
         out vec4 color_out;
         vec4 apply_gamma(vec4 color) {
-            if (brightness_gamma == 1.0) return color;
             vec3 rgb = clamp(color.rgb, 0.0, 1.0);
-            rgb = mix(vec3(0.0), pow(max(rgb, vec3(1e-6)), vec3(brightness_gamma)), greaterThan(rgb, vec3(0.0)));
-            return vec4(rgb, color.a);
+            if (brightness_gamma != 1.0) {
+                rgb = mix(vec3(0.0), pow(max(rgb, vec3(1e-6)), vec3(brightness_gamma)), greaterThan(rgb, vec3(0.0)));
+            }
+            return vec4(rgb, 1.0);
         }
         vec4 fetch_color(ivec2 point) {
             vec4 pixel = texelFetch(source_pixels, point, 0);

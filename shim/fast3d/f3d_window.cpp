@@ -874,8 +874,11 @@ void F3dWindow::SwapBuffersBegin()
         return;
     DrawFrameLayer(mWindow);
     // Composited RGBA window surfaces (OpenGL ES / transparent windows) read alpha at swap (f3d_opaque_alpha.h).
-    // Opaque desktop GL windows display RGB directly, so skip the full-screen masked alpha clear and its GL queries.
-    if (mSealWindowAlpha) {
+    // When scanout already wrote opaque alpha 1.0 across the drawable (single-pass shader blit + alpha-preserving
+    // overlays), skip the extra full-screen masked clear RMW and its synchronous GL state queries.
+    const bool seal_alpha = mSealWindowAlpha && !mPresentedAlphaOpaque;
+    mPresentedAlphaOpaque = false;
+    if (seal_alpha) {
         static bool reported_alpha = false;
         if (!N64c::OpaqueAlpha(N64c::OpaqueAlphaGlCurrent()) && !reported_alpha) {
             reported_alpha = true;

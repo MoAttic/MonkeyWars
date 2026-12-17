@@ -596,15 +596,16 @@ void in_place_seal_touches_only_its_clip(N64c::F3dWorldTarget& world)
         recording = false;
         const std::array<int, 4> image{0, 0, region.width, region.height};
         const std::array<int, 4> rect{region.x, region.y, region.x + region.width, region.y + region.height};
+        const bool uses_invalidate = world.UsesInvalidateFramebuffer();
         const bool one_copy = blits.size() == 1 && blits[0].mask == GL_COLOR_BUFFER_BIT &&
                               blits[0].source == image && blits[0].destination == rect;
-        const bool one_clear = clears.size() == 1 && clears[0] == GL_COLOR_BUFFER_BIT;
+        const bool discard_ok = uses_invalidate ? clears.empty() : (clears.size() == 1 && clears[0] == GL_COLOR_BUFFER_BIT);
         const bool one_draw = draws.size() == 1 && !draws[0].scissor && draws[0].viewport == image;
-        if (!one_copy || !one_clear || !one_draw)
-            std::fprintf(stderr, "world_seal: %s: %zu copies, %zu clears, %zu draws\n", what, blits.size(),
-                         clears.size(), draws.size());
+        if (!one_copy || !discard_ok || !one_draw)
+            std::fprintf(stderr, "world_seal: %s: %zu copies, %zu clears, %zu draws (invalidate=%d)\n", what,
+                         blits.size(), clears.size(), draws.size(), uses_invalidate ? 1 : 0);
         check(one_copy, "the seal's one copy brings the sealed image of the clip back over the clip, and no depth");
-        check(one_clear, "the sealed image starts cleared, so a tile based GPU never loads it");
+        check(discard_ok, "the sealed image is invalidated (or cleared when invalidate is unavailable)");
         check(one_draw, "the seal shades an image the size of the clip, and nothing more");
         return one_copy && one_draw ? (long)region.width * region.height : 0L;
     };
@@ -617,6 +618,57 @@ void in_place_seal_touches_only_its_clip(N64c::F3dWorldTarget& world)
                 kW * kH);
     check(copied == (long)kW * kH, "four views shade and copy the surface's pixels once between them");
     seal({-8, -8, kW + 16, kH + 16}, {0, 0, kW, kH}, "clip past the surface");
+    if (world.UsesInvalidateFramebuffer()) {
+        world.ForceInvalidateUnsupported();
+        seal(quarters[0], quarters[0], "clear fallback when invalidate unsupported");
+        world.ResetMsaaCaps();
+    }
+    // Zero-copy full-surface color texture swap: eliminates the copy-back glBlitFramebuffer on 1P full-surface seals.
+    {
+        Target ref_surface = make_target(kW, kH, true);
+        glBindFramebuffer(GL_FRAMEBUFFER, ref_surface.framebuffer);
+        draw_vm_seams();
+        world.SealInPlace(surface_of(ref_surface), {0, 0, kW, kH});
+        const Picture ref_pic = read(ref_surface);
+        free_target(ref_surface);
+
+        Target swap_surface = make_target(kW, kH, true);
+        glBindFramebuffer(GL_FRAMEBUFFER, swap_surface.framebuffer);
+        draw_vm_seams();
+        int swap_calls = 0;
+        struct SwapCtx {
+            Target* target;
+            int* calls;
+        } ctx{&swap_surface, &swap_calls};
+        world.SetColorSwapper(
+            [](void* user, GLuint fbo, GLuint old_tex, GLuint new_tex, int samples) -> bool {
+                auto* c = static_cast<SwapCtx*>(user);
+                if (samples != 1 || fbo != c->target->framebuffer || old_tex != c->target->color) return false;
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+                glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, new_tex, 0);
+                c->target->color = new_tex;
+                ++(*c->calls);
+                return true;
+            },
+            &ctx);
+        blits.clear();
+        draws.clear();
+        recording = true;
+        world.SealInPlace(surface_of(swap_surface), {0, 0, kW, kH});
+        recording = false;
+        world.SetColorSwapper(nullptr, nullptr);
+        check(glGetError() == GL_NO_ERROR, "zero-copy single-sampled swap produces no GL error");
+        check(swap_calls == 1, "full-surface single-sampled seal invokes color swapper once");
+        check(blits.empty(), "full-surface single-sampled swap skips glBlitFramebuffer copy-back");
+        check(draws.size() == 1, "full-surface single-sampled swap executes one seal draw");
+        const Picture swapped_pic = read(swap_surface);
+        int diff = 0;
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x)
+                diff += !same(swapped_pic.at(x, y), ref_pic.at(x, y));
+        check(diff == 0, "zero-copy single-sampled swap matches blitted seal bit-for-bit");
+        free_target(swap_surface);
+    }
     blits.clear();
     recording = true;
     world.SealInPlace(surface_of(surface), {kW, 0, 10, kH});
@@ -813,6 +865,19 @@ void msaa_version_probe_checks()
     check(!N64c::F3dMsaaVersionSupported("OpenGL ES 3.0 Mesa"), "OpenGL ES 3.0 does not support multisample textures");
     check(!N64c::F3dMsaaVersionSupported("OpenGL ES 2.0"), "OpenGL ES 2.0 does not support multisample textures");
     check(!N64c::F3dMsaaVersionSupported(nullptr), "null version string does not support multisample textures");
+    check(N64c::F3dSampleShadingVersionSupported("4.0.0"), "OpenGL 4.0 supports per-sample shading");
+    check(N64c::F3dSampleShadingVersionSupported("4.6.0 NVIDIA"), "OpenGL 4.6 supports per-sample shading");
+    check(!N64c::F3dSampleShadingVersionSupported("3.3.0 Mesa 24.0"), "OpenGL 3.3 falls back to sample masks");
+    check(!N64c::F3dSampleShadingVersionSupported("3.2.0"), "OpenGL 3.2 falls back to sample masks");
+    check(N64c::F3dSampleShadingVersionSupported("OpenGL ES 3.2 Mesa 24.0"), "OpenGL ES 3.2 supports per-sample shading");
+    check(!N64c::F3dSampleShadingVersionSupported("OpenGL ES 3.1 Mesa 24.0"), "OpenGL ES 3.1 falls back to sample masks");
+    check(!N64c::F3dSampleShadingVersionSupported(nullptr), "null version string does not support per-sample shading");
+    check(N64c::F3dInvalidateVersionSupported("4.3.0"), "OpenGL 4.3 supports glInvalidateFramebuffer");
+    check(N64c::F3dInvalidateVersionSupported("4.6.0 NVIDIA"), "OpenGL 4.6 supports glInvalidateFramebuffer");
+    check(!N64c::F3dInvalidateVersionSupported("4.2.0 Mesa"), "OpenGL 4.2 falls back to glClear");
+    check(N64c::F3dInvalidateVersionSupported("OpenGL ES 3.0 Mesa 24.0"), "OpenGL ES 3.0 supports glInvalidateFramebuffer");
+    check(!N64c::F3dInvalidateVersionSupported("OpenGL ES 2.0"), "OpenGL ES 2.0 falls back to glClear");
+    check(!N64c::F3dInvalidateVersionSupported(nullptr), "null version string falls back to glClear");
 }
 
 // Multisampled scenes: sub-pixel cracks uncover part of a pixel's samples and resolve to part fog red pixels unless the
@@ -910,6 +975,111 @@ void msaa_seams_sealed_before_resolve(N64c::F3dWorldTarget& world)
                     pillar_frames, pillar_raw_red_frames, pillar_red_frames);
         check(pillar_raw_red_frames >= 20, "MSAA 4x pillar sweep reproduces part red seam frames before seal");
         check(pillar_red_frames == 0, "MSAA 4x pillar sweep leaves zero part red seam frames");
+
+        // Verify view-sized MSAA target + single-pass per-sample shading (when supported) and glSampleMaski fallback.
+        {
+            const N64c::F3dWorldRect quarter{kW / 2, kH / 2, kW - kW / 2, kH - kH / 2};
+            const std::array<int, 4> qimage{0, 0, quarter.width, quarter.height};
+            const Picture vm_joined_ref = raw_msaa_picture(msaa, 4, draw_vm_joined);
+            const auto check_msaa_path = [&](bool force_mask_fallback, const char* label) {
+                MsaaTarget surface = make_msaa_target(msaa, kW, kH, 4);
+                glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+                draw_vm_seams();
+                const Picture raw_q = resolve_msaa(surface);
+                glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+                while (glGetError() != GL_NO_ERROR) {}
+                if (force_mask_fallback) world.ForceMsaaSampleShadingUnsupported();
+                blits.clear();
+                clears.clear();
+                draws.clear();
+                recording = true;
+                world.SealInPlace({surface.color, surface.depth, surface.width, surface.height, surface.samples},
+                                  quarter);
+                recording = false;
+                if (force_mask_fallback) world.ResetMsaaCaps();
+                check(glGetError() == GL_NO_ERROR, "view-sized MSAA seal produces no GL error");
+                const size_t expected_draws =
+                    (!force_mask_fallback && msaa.SampleShadingSupported()) ? 2u : (size_t)(2 * 4);
+                const bool discard_ok = world.UsesInvalidateFramebuffer()
+                                            ? clears.empty()
+                                            : (clears.size() == 1 && clears[0] == GL_COLOR_BUFFER_BIT);
+                check(discard_ok, "view-sized MSAA seal invalidates (or clears) its view target once");
+                check(draws.size() == expected_draws, "MSAA seal uses expected draw count for path");
+                check(!draws.empty() && !draws[0].scissor && draws[0].viewport == qimage,
+                      "MSAA seal shades only the view-sized clip target");
+                const Picture sealed_q = resolve_msaa(surface);
+                int q_inside_red = 0, q_outside_changed = 0;
+                for (int y = 0; y < kH; ++y)
+                    for (int x = 0; x < kW; ++x) {
+                        const bool in_q = x >= quarter.x && x < quarter.x + quarter.width && y >= quarter.y &&
+                                          y < quarter.y + quarter.height;
+                        if (in_q) q_inside_red += part_red(sealed_q.at(x, y)) && !part_red(vm_joined_ref.at(x, y));
+                        else if (!same(sealed_q.at(x, y), raw_q.at(x, y))) {
+                            if (q_outside_changed < 6) {
+                                const Rgb a = raw_q.at(x, y), b = sealed_q.at(x, y);
+                                std::fprintf(stderr, "world_seal: MSAA %s outside (%d,%d) raw=(%d,%d,%d) sealed=(%d,%d,%d)\n",
+                                             label, x, y, a[0], a[1], a[2], b[0], b[1], b[2]);
+                            }
+                            ++q_outside_changed;
+                        }
+                    }
+                if (q_outside_changed > 0 && draws.size() >= 2) {
+                    std::fprintf(stderr, "world_seal: MSAA %s draw[1] scissor=%d box=%d,%d,%d,%d vp=%d,%d,%d,%d\n",
+                                 label, draws[1].scissor ? 1 : 0, draws[1].box[0], draws[1].box[1], draws[1].box[2],
+                                 draws[1].box[3], draws[1].viewport[0], draws[1].viewport[1], draws[1].viewport[2],
+                                 draws[1].viewport[3]);
+                }
+                std::printf("world_seal: MSAA 4x %s quarter clip: %zu draws, %d inside red, %d outside changed\n",
+                            label, draws.size(), q_inside_red, q_outside_changed);
+                check(q_inside_red == 0, "view-sized MSAA seal closes every seam inside its clip");
+                check(q_outside_changed == 0, "view-sized MSAA seal leaves pixels outside its clip untouched");
+                free_msaa_target(surface);
+            };
+            check_msaa_path(false, msaa.SampleShadingSupported() ? "sample-shading" : "sample-mask");
+            if (msaa.SampleShadingSupported()) check_msaa_path(true, "sample-mask-fallback");
+
+            // Zero-copy full-surface MSAA color texture swap: eliminates the entire copy_ms pass (1 draw total on GL 4.0+).
+            {
+                MsaaTarget surface = make_msaa_target(msaa, kW, kH, 4);
+                glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+                draw_vm_seams();
+                int swap_calls = 0;
+                struct MsaaSwapCtx {
+                    MsaaTarget* target;
+                    int* calls;
+                } ctx{&surface, &swap_calls};
+                world.SetColorSwapper(
+                    [](void* user, GLuint fbo, GLuint old_tex, GLuint new_tex, int samples) -> bool {
+                        auto* c = static_cast<MsaaSwapCtx*>(user);
+                        if (samples <= 1 || fbo != c->target->framebuffer || old_tex != c->target->color) return false;
+                        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+                        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D_MULTISAMPLE,
+                                               new_tex, 0);
+                        c->target->color = new_tex;
+                        ++(*c->calls);
+                        return true;
+                    },
+                    &ctx);
+                while (glGetError() != GL_NO_ERROR) {}
+                draws.clear();
+                recording = true;
+                world.SealInPlace({surface.color, surface.depth, surface.width, surface.height, surface.samples},
+                                  {0, 0, kW, kH});
+                recording = false;
+                world.SetColorSwapper(nullptr, nullptr);
+                check(glGetError() == GL_NO_ERROR, "zero-copy MSAA swap produces no GL error");
+                check(swap_calls == 1, "full-surface MSAA seal invokes color swapper once");
+                const size_t expected_swap_draws = msaa.SampleShadingSupported() ? 1u : 4u;
+                check(draws.size() == expected_swap_draws, "full-surface MSAA swap skips copy_ms pass completely");
+                const Picture sealed_full = resolve_msaa(surface);
+                int red_left = 0;
+                for (int y = 0; y < kH; ++y)
+                    for (int x = 0; x < kW; ++x)
+                        red_left += part_red(sealed_full.at(x, y)) && !part_red(vm_joined_ref.at(x, y));
+                check(red_left == 0, "zero-copy MSAA swap closes every seam with zero red pixels");
+                free_msaa_target(surface);
+            }
+        }
 
         // Regression: without multisample textures (OpenGL ES 3.0, a refused storage) the surface's colour and depth
         // are renderbuffers or cannot be read per sample, and the seal returned without a word, every seam left red.

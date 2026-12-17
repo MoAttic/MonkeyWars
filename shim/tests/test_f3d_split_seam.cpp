@@ -479,7 +479,11 @@ void check_split_frame_cost(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uin
     }
     std::printf("split_seam: %s: copies=%zu copied=%ld of %u readbacks=%d allocations=%d\n", prefix.c_str(),
                 gl_seam.blits.size(), copied, kWinW * kWinH, gl_seam.readbacks, gl_seam.allocations);
-    check(gl_seam.blits.size() == (size_t)layout.views, prefix + ": one seal copy per view and no other copy");
+    if (layout.views == 1) {
+        check(gl_seam.blits.empty(), prefix + ": full-surface single view swaps sealed color texture with zero copies");
+    } else {
+        check(gl_seam.blits.size() == (size_t)layout.views, prefix + ": one seal copy per view and no other copy");
+    }
     check(each_own_size, prefix + ": every seal copies an image the size of its view, and only colour");
     check(copied <= (long)kWinW * kWinH, prefix + ": the views together copy at most one surface");
     check(gl_seam.readbacks == 0, prefix + ": a steady frame reads no GL state back");

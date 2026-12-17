@@ -41,6 +41,26 @@ inline bool F3dMsaaVersionSupported(const char* version)
     return major > 3 || (major == 3 && minor >= 2);
 }
 
+// Per-sample fragment shading (gl_SampleID) is core in OpenGL 4.0 and OpenGL ES 3.2.
+inline bool F3dSampleShadingVersionSupported(const char* version)
+{
+    int major = 0, minor = 0;
+    bool es = false;
+    if (!f3d_gl_parse_version(version, &major, &minor, &es)) return false;
+    if (es) return major > 3 || (major == 3 && minor >= 2);
+    return major >= 4;
+}
+
+// glInvalidateFramebuffer is core in OpenGL 4.3 and OpenGL ES 3.0.
+inline bool F3dInvalidateVersionSupported(const char* version)
+{
+    int major = 0, minor = 0;
+    bool es = false;
+    if (!f3d_gl_parse_version(version, &major, &minor, &es)) return false;
+    if (es) return major >= 3;
+    return major > 4 || (major == 4 && minor >= 3);
+}
+
 class F3dMsaaGl {
   public:
     using Tex2DMultisampleFn = void(N64C_MSAA_GL_CALL*)(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLboolean);
@@ -51,6 +71,7 @@ class F3dMsaaGl {
         if (probed) return available;
         probed = true;
         available = false;
+        sample_shading = false;
         max_samples = 0;
         const char* version = reinterpret_cast<const char*>(glGetString(GL_VERSION));
         if (!F3dMsaaVersionSupported(version)) return false;
@@ -67,12 +88,18 @@ class F3dMsaaGl {
         glGetIntegerv(GL_MAX_DEPTH_TEXTURE_SAMPLES, &depth_samples);
         max_samples = std::min(std::min(color_samples, depth_samples), 32);
         available = max_samples > 1;
+        sample_shading = available && F3dSampleShadingVersionSupported(version);
         return available;
     }
 
     bool Supported(int samples)
     {
         return Init() && samples > 1 && samples <= max_samples;
+    }
+
+    bool SampleShadingSupported()
+    {
+        return Init() && sample_shading;
     }
 
     int MaxSamples()
@@ -85,9 +112,17 @@ class F3dMsaaGl {
     {
         probed = true;
         available = false;
+        sample_shading = false;
         max_samples = 0;
         tex_2d_ms = nullptr;
         sample_mask_i = nullptr;
+    }
+
+    // Simulates a GL 3.2 / GLES 3.1 context without per-sample gl_SampleID shading so the glSampleMaski path stays testable.
+    void ForceSampleShadingUnsupported()
+    {
+        Init();
+        sample_shading = false;
     }
 
     void Reset() { *this = {}; }
@@ -105,6 +140,7 @@ class F3dMsaaGl {
   private:
     bool probed = false;
     bool available = false;
+    bool sample_shading = false;
     int max_samples = 0;
     Tex2DMultisampleFn tex_2d_ms = nullptr;
     SampleMaskiFn sample_mask_i = nullptr;

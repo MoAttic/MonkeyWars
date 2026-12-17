@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* libmwinstaller.so: the MonkeyWars N64 ROM callbacks of Shimmy's Android installer (shimmy/android_jni.h). The
- * installer packs the stage under assets/ of the generated MonkeyWars.apk, so the packs land at assets/packs/, where
- * android_game.c reads them. */
+/* libmwinstaller.so: the MonkeyWars N64 ROM callbacks of Shimmy's Android first-run setup (shimmy/android_jni.h).
+ * Setup extracts verified packs into job->stage_dir (<filesDir>/game.partial/packs/), which Shimmy commits to
+ * <filesDir>/game/packs/ where android_game.c links them for the game. */
 #include "android_installer.h"
 #include <shimmy/android_jni.h>
 
@@ -24,9 +24,4 @@ static int extract(ShimmyAndroidExtractJob *job) {
     return shimmy_android_progress(job->progress, 100, "Game packs ready");
 }
 
-/* The game APK's launcher icon: the Frag Tag monkey face (sprite 507) of the first ROM. */
-static int icon(ShimmyAndroidIcon *icon) {
-    return AndroidInstaller_IconPng(&inst_game, icon->media_paths, icon->media_count, &icon->png, &icon->png_size);
-}
-
-SHIMMY_ANDROID_EXTRACTOR(validate, extract, icon)
+SHIMMY_ANDROID_EXTRACTOR(validate, extract)

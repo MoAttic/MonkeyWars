@@ -1678,7 +1678,7 @@ static void icon_generation(void) {
     inst_icon_free_pe_group(&group);
 }
 
-/* The setup callbacks Shimmy's wizard runs: ROM validation, the set's packs, the game icon and the clean binary. */
+/* The setup callbacks Shimmy's wizard runs: ROM validation, the set's packs and the clean binary. */
 static void shimmy_setup(void) {
     ShimmyGameDescriptor desc;
     inst_shimmy_describe(&inst_game, "1.2.3", &desc);
@@ -1695,7 +1695,6 @@ static void shimmy_setup(void) {
     inst_shimmy_setup(&desc, &payload);
     Test_Check(desc.validate_media == inst_shimmy_validate_media &&
                    desc.extract_media_set == inst_shimmy_extract_media_set &&
-                   desc.extract_icon == inst_shimmy_extract_icon &&
                    desc.install_binary == inst_shimmy_install_binary && desc.userdata == &payload,
                "setup wires the ROM callbacks and the payload");
 
@@ -1711,11 +1710,6 @@ static void shimmy_setup(void) {
     Test_Check(!inst_shimmy_validate_media(path(work, "no-such.z64"), key, sizeof key, label, sizeof label, err,
                                            sizeof err, NULL),
                "a missing file is refused");
-
-    uint8_t *rgba = (uint8_t *)err;
-    int w = 0, h = 0;
-    Test_Check(!inst_shimmy_extract_icon(path(fixtures, "other-game.z64"), &rgba, &w, &h, NULL) && !rgba,
-               "no game icon comes from another game's ROM");
 
     const char *const none[1] = {NULL};
     Test_Check(!inst_shimmy_extract_media_set(none, 0, work, NULL, NULL, err, sizeof err, NULL) &&

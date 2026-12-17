@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Builds the Android installer with the SDK/NDK only: cmake + ninja for the native libraries, then Shimmy's packaging
-# (packaging/android/apk.cmake over cmake/ShimmyAndroidApk.cmake) for the installer APK and the game template inside
-# it. MonkeyWars carries no Java and no manifest: Shimmy owns the installer, uninstaller, crash report and SDL game
+# Builds the Android game APK with the SDK/NDK only: cmake + ninja for the native libraries, then Shimmy's packaging
+# (packaging/android/apk.cmake over cmake/ShimmyAndroidApk.cmake) for the single game APK with first-run setup.
+# MonkeyWars carries no Java and no manifest: Shimmy owns the launcher, first-run setup, crash report and SDL game
 # Activities. libmwinstaller.so holds the N64 ROM callbacks (code/sys/android/android_installer_jni.c) and libmain.so
 # the game.
 #
@@ -119,10 +119,10 @@ fi
 
 case $sign in
     release) apk=$out/MonkeyWars-$version-android-universal.apk ;;
-    debug) apk=$out/MonkeyWarsInstaller-debug.apk ;;
+    debug) apk=$out/MonkeyWars-debug.apk ;;
 esac
 abi_arg=$(IFS=';'; printf '%s' "${abi_list[*]}")
-cmake -DNATIVE_BASE="$native" -DABIS="$abi_arg" -DOUT="$apk" -DTEMPLATE_OUT="$out/game-template.apk" \
+cmake -DNATIVE_BASE="$native" -DABIS="$abi_arg" -DOUT="$apk" \
     -DVERSION="${version:-$(sed -n 's/^project([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' "$root/CMakeLists.txt")}" \
     -DSIGN="$sign" -DKEY_DIR="$key_dir" \
     -DSTRIP="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \

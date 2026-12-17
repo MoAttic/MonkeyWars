@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef ANDROID_INSTALLER_H
 #define ANDROID_INSTALLER_H
-/* Native ROM verification, multi-ROM pack staging and the Sprite 507 launcher icon for Shimmy's Android installer
+/* Native ROM verification and multi-ROM pack staging for Shimmy's Android first-run setup
  * (android_installer_jni.c). Pure C with no JNI dependency so host unit tests can exercise the same code paths. */
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_layout.h"
@@ -29,9 +29,5 @@ bool AndroidInstaller_InspectRom(const InstGame *game, const char *rom_path,
 bool AndroidInstaller_PrepareStage(const InstGame *game, const char *const *rom_paths,
                                    size_t rom_count, const char *stage_dir, AndroidInstallerResult *out,
                                    char *err, size_t err_size);
-
-/* The Frag Tag monkey face (sprite 507) of the first ROM that holds it, as a malloc'd 256x256 PNG. */
-bool AndroidInstaller_IconPng(const InstGame *game, const char *const *rom_paths, size_t rom_count,
-                              unsigned char **png, size_t *png_size);
 
 #endif /* ANDROID_INSTALLER_H */

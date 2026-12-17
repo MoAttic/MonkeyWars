@@ -5,8 +5,8 @@
  * compare through Shimmy after our Debian "~" prerelease mark reads as SemVer "-", and the install mode (Standard, or
  * Portable when portable.txt sits beside the binary) picks the user and crash folders. Shimmy owns the setup wizard,
  * shortcuts, uninstaller and crash report on every platform. This port gives it the N64 ROM callbacks: validation,
- * the cartridge packs laid into the stage, the Frag Tag monkey face (sprite 507) as the game icon, and the clean game
- * binary with its shader archive and default settings. */
+ * the cartridge packs laid into the stage, the glowing M as the brand icon, and the clean game binary with its shader
+ * archive and default settings. */
 #include "packaging/native/inst.h"
 #include "shimmy/paths.h"
 #include "shimmy/shimmy.h"
@@ -19,8 +19,6 @@
 #define INST_SHIMMY_ISSUE_URL "https://github.com/MoAttic/MonkeyWars/issues/new"
 /* The support page the setup Finish screen and the uninstaller completion screen link. */
 #define INST_SHIMMY_SUPPORT_URL "https://ko-fi.com/moalawi"
-/* Side of the square game icon styled from the Frag Tag monkey face. */
-#define INST_SHIMMY_GAME_ICON_SIZE 256
 
 /* Side of the square installer M the descriptor, window icons and dialog headers carry. */
 #define INST_SHIMMY_ICON_SIZE 256
@@ -66,8 +64,8 @@ typedef struct {
     size_t software_count;
 } InstShimmyPayload;
 
-/* Adds the setup callbacks to `desc`: multi-media ROM selection, validation, extraction of the set, the game icon and,
- * with `payload`, the clean game binary. `payload` must outlive `desc`. */
+/* Adds the setup callbacks to `desc`: multi-media ROM selection, validation, extraction of the set and, with
+ * `payload`, the clean game binary. `payload` must outlive `desc`. */
 void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payload);
 
 /* ShimmyValidateMediaFn: accepts a known dump of a cartridge the port lays as a pack. The edition is its dump id and
@@ -79,9 +77,6 @@ bool inst_shimmy_validate_media(const char *path, char *edition_key, size_t edit
 bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, const char *stage_dir,
                                    ShimmyProgressFn progress_cb, void *progress_userdata, char *err, size_t err_cap,
                                    void *userdata);
-
-/* ShimmyExtractIconFn: the Frag Tag monkey face (sprite 507) of the ROM, INST_SHIMMY_GAME_ICON_SIZE square RGBA8888. */
-bool inst_shimmy_extract_icon(const char *path, uint8_t **rgba, int *width, int *height, void *userdata);
 
 /* ShimmyInstallBinaryFn: writes the payload's game, shaders and defaults (userdata, an InstShimmyPayload) into
  * install_dir and its software files into install_dir/software, each through a temporary file renamed into place. */

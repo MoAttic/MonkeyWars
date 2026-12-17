@@ -14,6 +14,7 @@
 
 typedef struct {
     const ShimmyGameDescriptor *game; /* title, version, accent and issue page brand the report */
+    const char *build_commit;         /* optional build commit or version string recorded in crash reports */
     const char *crash_dir;            /* ShimmyPaths.crash_dir, or the Android app's ShimmyCrash.crashDir */
     const char *log_path;             /* the session log: its tail goes into each bundle */
     bool headless;                    /* the caller's explicit flags only: no dialog, the folder on stderr */

@@ -704,9 +704,9 @@ function(rage_game target install)
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
         "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c" "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
     if(RAGE_NATIVE_SETTINGS)
-        target_link_libraries(${target} PRIVATE rw_native_settings rw_crash)
+        target_link_libraries(${target} PRIVATE rw_native_settings rw_crash rw_cpu_budget)
     else()
-        target_link_libraries(${target} PRIVATE rw_common rw_crash)
+        target_link_libraries(${target} PRIVATE rw_common rw_crash rw_cpu_budget)
     endif()
     if(WIN32)
         target_link_libraries(${target} PRIVATE ws2_32) # the update check's plain socket HTTP

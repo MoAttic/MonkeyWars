@@ -7,6 +7,7 @@
 #include "ui/n64c_menu.h"
 #include "ui/n64c_notice.h"
 #include "update_check.h"
+#include "sys/sys_cpu_budget.h"
 #include "sys/sys_crash.h"
 #if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_options.h"
@@ -690,6 +691,7 @@ static bool crash_config(const char *user_option, bool headless, EntryCrash *cra
     }
     crash->config = (Sys_CrashConfig){
         .game = inst_shimmy_game(),
+        .build_commit = inst_game.version,
         .crash_dir = crash->paths.crash_dir,
         .log_path = crash->log_path,
         .headless = headless,
@@ -757,6 +759,8 @@ int main(int argc, char **argv) {
     const int elsewhere = n64c_host_process_start(argc, argv);
     if (elsewhere >= 0)
         return elsewhere;
+    /* Apply portable low-end CPU/worker thread hints via Shimmy before GL, Mesa or SDL init. */
+    (void)Sys_ApplyCpuBudgetHints(NULL);
     Com_RunLine runline;
     char error[COM_COMMAND_TEXT];
 #if RAGE_NATIVE_SETTINGS

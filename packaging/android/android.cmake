@@ -35,7 +35,7 @@ set_property(SOURCE tests/iface/rw_iface.c APPEND PROPERTY COMPILE_DEFINITIONS
     main=rw_iface_main "IFACE_DATA_DIR=\"\"")
 target_include_directories(main PRIVATE code code/sys)
 target_link_libraries(main PRIVATE rage_options rage_install rw_input rw_sound rw_renderer rw_common rw_crash
-    SDL3::SDL3 GLESv3 log android)
+    rw_cpu_budget SDL3::SDL3 GLESv3 log android)
 rw_warnings(main)
 target_link_options(main PRIVATE -Wl,--no-undefined)
 

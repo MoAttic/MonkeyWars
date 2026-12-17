@@ -34,7 +34,7 @@ if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND TARGET rw_nat
         target_include_directories(test_${scenario} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
         target_compile_definitions(test_${scenario} PRIVATE N64C_INPUT_SDL3)
-        target_link_libraries(test_${scenario} PRIVATE rw_native_settings n64compat SDL3::SDL3-static
+        target_link_libraries(test_${scenario} PRIVATE rw_native_settings n64compat rw_cpu_budget SDL3::SDL3-static
             Threads::Threads)
         if(TARGET rw_n64_platform)
             target_link_libraries(test_${scenario} PRIVATE rw_n64_platform)

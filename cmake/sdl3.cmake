@@ -33,5 +33,8 @@ if(NOT rage_sdl3_source_version STREQUAL rage_sdl3_version)
     message(FATAL_ERROR "SDL3 sources are ${rage_sdl3_source_version} but RAGE_SDL3_TAG is ${RAGE_SDL3_TAG}")
 endif()
 
-# Shimmy (cmake/install.cmake, included before this file) guards SDL's Wayland keyboard enter lookup in the build tree.
-shimmy_patch_sdl3_wayland(TARGET SDL3-static SOURCE_DIR "${sdl3_SOURCE_DIR}")
+# Shimmy guards SDL's Wayland keyboard enter lookup in the build tree (here when Shimmy is already loaded,
+# otherwise in cmake/install.cmake right after Shimmy is fetched).
+if(COMMAND shimmy_patch_sdl3_wayland)
+    shimmy_patch_sdl3_wayland(TARGET SDL3-static SOURCE_DIR "${sdl3_SOURCE_DIR}")
+endif()

@@ -10,7 +10,7 @@ function(rw_iface_target name defines)
         "${PROJECT_SOURCE_DIR}/code/sys/sys_video.c" ${shader_headers})
     target_include_directories(${name}_platform PUBLIC "${PROJECT_SOURCE_DIR}/code"
         PRIVATE "${CMAKE_BINARY_DIR}/generated")
-    target_link_libraries(${name}_platform PUBLIC rage_options PRIVATE rw_renderer SDL3::SDL3-static)
+    target_link_libraries(${name}_platform PUBLIC rage_options PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
     if(defines)
         target_compile_definitions(${name}_platform PRIVATE ${defines})
     endif()

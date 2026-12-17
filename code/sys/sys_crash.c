@@ -38,6 +38,7 @@ static ShimmyCrashConfig shimmy_config(const Sys_CrashConfig *config) {
         /* A headless run starts no helper: it never shows a dialog, and the next start collects its record. */
         .present = config->helper && !config->headless ? SHIMMY_CRASH_PRESENT_HELPER : SHIMMY_CRASH_PRESENT_NEXT_START,
         .headless = config->headless,
+        .build_commit = config->build_commit,
     };
     return out;
 }

@@ -15,6 +15,9 @@
 #include "MATH/N64_ENG.H"
 #include "RESMGR/FRAME_HEAP_MARKS.H"
 #include "MATH/MENU.H"
+#if RAGE_NATIVE_SETTINGS
+#include "PORT/NATIVE_HARNESS.H"
+#endif
 
 extern s32 g_frontendShutdownState;
 extern s8 g_controllerPakFrontendState;
@@ -47,6 +50,12 @@ mode_three:
 mode_inactive:
         active = 0;
 mode_done:
+#if RAGE_NATIVE_SETTINGS
+        /* A test harness's match starts where the idle demo starts, without the idle wait. */
+        if ((g_gameSettings.counters.transitionActive == 0) && (active == 1) && Frontend_RunHarnessRequest(mode)) {
+            Tsmos_SetIdleTimer(0.0f);
+        }
+#endif
         if ((g_gameSettings.counters.transitionActive == 0) && (active == 1) && ((f32)(value * 15) < g_frontendTimerState.value)) {
             Random_SetupRandomTeams();
             Stage_StartConfiguredMatch();

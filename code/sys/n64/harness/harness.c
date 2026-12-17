@@ -1,0 +1,509 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The scenario harness (harness.h). Three threads meet here, each through its own seam:
+ *   the game thread polls the pads (n64c_cont_set_input) and asks for a match (NativeHarness_*, PORT/NATIVE_HARNESS.H);
+ *   the window thread presents pictures and runs the frame loop's rig calls (frame_rig.h), which time every picture;
+ *   the harness's state crosses between them in atomics, and the report is written on the window thread once the script
+ *   ended, after the last picture of the measured window was counted. */
+#include "harness.h"
+#include "harness_catalog.h"
+#include "harness_script.h"
+#include "harness_stats.h"
+#include "frame_rig.h"
+#include "input/n64c_cont.h"
+#include "ui/n64c_menu.h"
+#include "ui/n64c_screens.h"
+#include <SDL3/SDL.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#if defined(_WIN32)
+#include <windows.h>
+#include <psapi.h>
+#else
+#include <sys/resource.h>
+#endif
+
+enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
+
+static struct {
+    const HarnessScenario *scenario;
+    const char *report_path, *floors_path;
+    int speed;
+    /* game thread */
+    HarnessScript script;
+    HarnessPad pads[HARNESS_PADS];
+    NativeHarnessMatch seated;
+    int seated_known;
+    int cheats_matched, cheat_flags, cheats_known;
+    /* crossing threads */
+    atomic_int measuring, ended, reported, status;
+    /* window thread */
+    uint64_t last_picture_ns, start_ns;
+    HarnessFrames frames;
+    char **argv;
+} run = {.speed = -1};
+
+static uint32_t frame_storage[FRAME_CAPACITY];
+
+/* ---- options */
+
+static void print_list(const char *which)
+{
+    const int all = which && !strcmp(which, "all");
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        if (all || s->priority == 1) printf("%s\n", s->id);
+    }
+}
+
+static void print_match(FILE *f, const NativeHarnessMatch *m)
+{
+    fprintf(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
+            m->start == NATIVE_HARNESS_ATTRACT ? "attract" : "quickplay", m->humans, m->bots, m->level);
+    harness_json_string(f, harness_level_name(m->level));
+    fprintf(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]}", m->kind, m->minutes,
+            m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
+}
+
+static const char *suite_name(HarnessSuite suite)
+{
+    return suite == HARNESS_SUITE_DEMO ? "demo" : suite == HARNESS_SUITE_MENU ? "menu" : "gameplay";
+}
+
+static void print_catalog(void)
+{
+    printf("{\n  \"demos\": [\n");
+    for (size_t i = 0; i < harness_demo_count(); ++i) {
+        const HarnessDemo *d = harness_demo(i);
+        printf("    {\"id\": %d, \"slug\": \"%s\", \"bots\": %d, \"level\": %d, \"level_name\": ", d->id, d->slug,
+               d->bots, d->level);
+        harness_json_string(stdout, harness_level_name(d->level));
+        printf(", \"kind\": %d, \"humans\": 0, \"inputs\": \"bot AI\", \"seconds\": %d}%s\n", HARNESS_DEMO_KIND,
+               HARNESS_DEMO_SECONDS, i + 1 < harness_demo_count() ? "," : "");
+    }
+    printf("  ],\n  \"scenarios\": [\n");
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        printf("    {\"id\": \"%s\", \"suite\": \"%s\", \"default\": %s, \"gated\": %s, \"speed\": %d, \"steps\": %zu, "
+               "\"title\": ",
+               s->id, suite_name(s->suite), s->priority == 1 ? "true" : "false", s->gated ? "true" : "false", s->speed,
+               harness_scenario_steps(s));
+        harness_json_string(stdout, s->title);
+        printf(", \"covers\": ");
+        harness_json_string(stdout, s->covers);
+        printf(", \"match\": ");
+        print_match(stdout, &s->match);
+        printf("}%s\n", i + 1 < harness_scenario_count() ? "," : "");
+    }
+    printf("  ]\n}\n");
+}
+
+static char *read_text(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    char *text = NULL;
+    size_t length = 0;
+    for (;;) {
+        char *grown = realloc(text, length + 4097);
+        if (!grown) {
+            free(text);
+            fclose(f);
+            return NULL;
+        }
+        text = grown;
+        const size_t got = fread(text + length, 1, 4096, f);
+        length += got;
+        if (got < 4096) break;
+    }
+    fclose(f);
+    text[length] = 0;
+    return text;
+}
+
+/* A number after "key": in our own report text. */
+static int report_number(const char *text, const char *key, double *value)
+{
+    char pattern[64];
+    snprintf(pattern, sizeof pattern, "\"%s\": ", key);
+    const char *at = strstr(text, pattern);
+    return at && sscanf(at + strlen(pattern), "%lf", value) == 1;
+}
+
+static int summarize(const char *dir)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/summary.json", dir);
+    FILE *out = fopen(path, "w");
+    if (!out) {
+        fprintf(stderr, "harness: cannot write %s\n", path);
+        return 1;
+    }
+    int failed = 0, ran = 0;
+    fprintf(out, "{\"scenarios\": [");
+    printf("%-26s %-6s %8s %8s %8s %8s %8s %8s %8s %8s %8s\n", "scenario", "result", "min fps", "max fps", "p1", "p5",
+           "median", "mean", "p99 ms", "frames", "rss MiB");
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        snprintf(path, sizeof path, "%s/%s.json", dir, s->id);
+        char *text = read_text(path);
+        if (!text) continue;
+        double min = 0, max = 0, p1 = 0, p5 = 0, median = 0, mean = 0, p99 = 0, frames = 0, rss = 0;
+        const int passed = strstr(text, "\"status\": \"passed\"") != NULL;
+        (void)report_number(text, "min_fps", &min);
+        (void)report_number(text, "max_fps", &max);
+        (void)report_number(text, "p1_fps", &p1);
+        (void)report_number(text, "p5_fps", &p5);
+        (void)report_number(text, "median_fps", &median);
+        (void)report_number(text, "mean_fps", &mean);
+        (void)report_number(text, "p99_ms", &p99);
+        (void)report_number(text, "frames", &frames);
+        (void)report_number(text, "peak_rss_kib", &rss);
+        printf("%-26s %-6s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %8.2f %8.0f %8.1f\n", s->id, passed ? "pass" : "FAIL", min,
+               max, p1, p5, median, mean, p99, frames, rss / 1024.0);
+        fprintf(out, "%s%s", ran ? ",\n" : "\n", text);
+        free(text);
+        ++ran;
+        failed += !passed;
+    }
+    fprintf(out, "\n], \"ran\": %d, \"failed\": %d}\n", ran, failed);
+    fclose(out);
+    printf("harness: %d scenarios, %d failed\n", ran, failed);
+    return ran == 0 || failed != 0;
+}
+
+int RageHarness_Boot(int *argc, char ***argv)
+{
+    const char *scenario = NULL, *steps_text = NULL;
+    char **in = *argv;
+    int n = *argc;
+    for (int i = 1; i < n; ++i) {
+        const char *value = i + 1 < n ? in[i + 1] : NULL;
+        if (!strcmp(in[i], "--harness-list")) {
+            print_list(value);
+            return 0;
+        }
+        if (!strcmp(in[i], "--harness-catalog")) {
+            print_catalog();
+            return 0;
+        }
+        if (!strcmp(in[i], "--harness-summary") && value) return summarize(value);
+    }
+    /* Copy every argument but the harness's own, then add the run's settings to the run line. */
+    char **out = calloc((size_t)n + ARGS_EXTRA, sizeof *out);
+    if (!out) return 1;
+    int count = 0;
+    for (int i = 0; i < n; ++i) {
+        const char *value = i + 1 < n ? in[i + 1] : NULL;
+        if (!strcmp(in[i], "--harness") && value) scenario = in[++i];
+        else if (!strcmp(in[i], "--harness-report") && value) run.report_path = in[++i];
+        else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
+        else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
+        else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
+        else out[count++] = in[i];
+    }
+    if (!scenario) {
+        free(out);
+        return -1;
+    }
+    run.scenario = harness_scenario_find(scenario);
+    if (!run.scenario) {
+        fprintf(stderr, "harness: no scenario %s (--harness-list all names them)\n", scenario);
+        free(out);
+        return 2;
+    }
+    if (steps_text) {
+        /* The scenario's match with steps given as words: an exploration or a script under authoring. */
+        static HarnessStep steps[STEPS_MAX];
+        static HarnessScenario scripted;
+        int bad = 0;
+        if (harness_steps_parse(steps_text, steps, STEPS_MAX, &bad) < 0) {
+            fprintf(stderr, "harness: --harness-steps word %d is no step\n", bad + 1);
+            free(out);
+            return 2;
+        }
+        scripted = *run.scenario;
+        scripted.steps = steps;
+        scripted.gated = 0;
+        run.scenario = &scripted;
+    }
+    if (run.speed < 0 || run.speed > 1000) run.speed = run.scenario->speed;
+    static char *const settings[] = {
+        "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_enableAllUnlocks", "1",
+        "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
+        "+set", "com_updateCheck", "0",
+    };
+    for (size_t i = 0; i < sizeof settings / sizeof settings[0]; ++i) out[count++] = settings[i];
+    out[count] = NULL;
+    run.argv = out;
+    *argc = count;
+    *argv = out;
+    harness_frames_init(&run.frames, frame_storage, FRAME_CAPACITY);
+    harness_script_begin(&run.script, run.scenario);
+    atomic_store(&run.status, 1);
+    fprintf(stderr, "harness: scenario %s (%s), speed %d\n", run.scenario->id, run.scenario->title, run.speed);
+    return -1;
+}
+
+/* ---- the game thread: pads and match requests */
+
+static void pad_input(int port, OSContPad *pad, void *user)
+{
+    (void)user;
+    if (port == 0) {
+        HarnessView view = {HARNESS_OWNER_NONE, 0};
+#if RAGE_NATIVE_SETTINGS
+        const N64cMenuPresentation shown = n64c_menu_presentation();
+        view.owner = shown.owner;
+        view.match = shown.in_match;
+#endif
+        if (run.script.status == HARNESS_RUNNING) {
+            harness_script_poll(&run.script, &view, run.pads);
+            atomic_store(&run.measuring, run.script.measuring);
+            if (run.script.status != HARNESS_RUNNING) atomic_store(&run.ended, 1);
+        } else {
+            memset(run.pads, 0, sizeof run.pads);
+        }
+    }
+    if (port < 0 || port >= HARNESS_PADS) return;
+    pad->button = run.pads[port].buttons;
+    pad->stick_x = run.pads[port].x;
+    pad->stick_y = run.pads[port].y;
+    pad->errno_ = 0;
+}
+
+static int pad_present(int port, void *user)
+{
+    (void)user;
+    return port >= 0 && port < HARNESS_PADS;
+}
+
+static void attach_pads(void)
+{
+    if (!run.scenario) return;
+    n64c_cont_set_presence(pad_present, NULL);
+    n64c_cont_set_input(pad_input, NULL);
+}
+
+int NativeHarness_TakeMatch(int owner, NativeHarnessMatch *match)
+{
+    if (!run.scenario || !run.script.match_requested) return 0;
+    /* The idle demo starts from the main menu or Press Any Button; Quickplay is a main menu choice. */
+    const int ready = run.scenario->match.start == NATIVE_HARNESS_ATTRACT
+                          ? owner == HARNESS_OWNER_MAIN_MENU || owner == HARNESS_OWNER_PRESS_ANY_BUTTON
+                          : owner == HARNESS_OWNER_MAIN_MENU;
+    if (!ready) return 0;
+    run.script.match_requested = 0;
+    *match = run.scenario->match;
+    return 1;
+}
+
+int NativeHarness_TakeCheats(void)
+{
+    if (!run.scenario || !run.script.cheats_requested) return 0;
+    run.script.cheats_requested = 0;
+    return 1;
+}
+
+int NativeHarness_TakeRoundEnd(int kind)
+{
+    if (!run.scenario || run.script.round_end_requested != kind) return 0;
+    run.script.round_end_requested = NATIVE_HARNESS_END_NONE;
+    fprintf(stderr, "harness: round end taken (%s) at poll %ld\n", kind == NATIVE_HARNESS_END_WIN ? "win" : "time up",
+            run.script.poll);
+    return 1;
+}
+
+void NativeHarness_NoteMatch(const NativeHarnessMatch *seated)
+{
+    run.seated = *seated;
+    run.seated_known = 1;
+    fprintf(stderr, "harness: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d\n", seated->humans,
+            seated->bots, seated->level, harness_level_name(seated->level) ? harness_level_name(seated->level) : "?",
+            seated->characters[0], seated->characters[1], seated->characters[2], seated->characters[3]);
+}
+
+void NativeHarness_NoteCheats(int matched, int flags)
+{
+    run.cheats_matched = matched;
+    run.cheat_flags = flags;
+    run.cheats_known = 1;
+    fprintf(stderr, "harness: %d of 12 cheat codes matched, cheat word 0x%08x\n", matched, (unsigned)flags);
+}
+
+/* ---- the window thread: the frame loop's rig */
+
+static long peak_rss_kib(void)
+{
+#if defined(_WIN32)
+    PROCESS_MEMORY_COUNTERS counters;
+    if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof counters))
+        return (long)(counters.PeakWorkingSetSize / 1024);
+    return 0;
+#else
+    struct rusage usage;
+    if (getrusage(RUSAGE_SELF, &usage)) return 0;
+#if defined(__APPLE__)
+    return (long)(usage.ru_maxrss / 1024);
+#else
+    return (long)usage.ru_maxrss;
+#endif
+#endif
+}
+
+static void write_report(void)
+{
+    const HarnessScript *script = &run.script;
+    HarnessStats stats;
+    (void)harness_stats_compute(&run.frames, &stats);
+    int passed = script->status == HARNESS_PASSED;
+    char why[256];
+    snprintf(why, sizeof why, "%s", script->failure);
+    if (passed && run.scenario->gated && stats.frames == 0) {
+        passed = 0;
+        snprintf(why, sizeof why, "no frame was measured");
+    }
+    HarnessFloor floors[FLOORS_MAX];
+    int floor_count = 0;
+    const HarnessFloor *floor = NULL;
+    if (run.floors_path) {
+        char *text = read_text(run.floors_path);
+        int bad = 0;
+        floor_count = text ? harness_floors_parse(text, floors, FLOORS_MAX, &bad) : -1;
+        free(text);
+        if (floor_count < 0) {
+            passed = 0;
+            snprintf(why, sizeof why, "floor policy %s unreadable (line %d)", run.floors_path, bad);
+            floor_count = 0;
+        }
+        floor = harness_floor_find(floors, floor_count, run.scenario->id);
+        if (passed && run.scenario->gated && floor && !harness_floor_met(floor, &stats)) {
+            passed = 0;
+            snprintf(why, sizeof why, "FPS under the floor: min %.1f (floor %.1f), p1 %.1f (floor %.1f)", stats.min_fps,
+                     floor->min_fps, stats.p1_fps, floor->p1_fps);
+        }
+    }
+    atomic_store(&run.status, passed ? 0 : 1);
+    const double wall = (double)(SDL_GetTicksNS() - run.start_ns) / 1e9;
+    const long rss = peak_rss_kib();
+    fprintf(stderr,
+            "harness: %s %s in %.1f s, %ld polls: %zu frames, min %.1f max %.1f p1 %.1f p5 %.1f median %.1f mean %.1f "
+            "FPS, p99 %.2f ms, peak RSS %.1f MiB%s%s\n",
+            run.scenario->id, passed ? "passed" : "FAILED", wall, script->poll, stats.frames, stats.min_fps,
+            stats.max_fps, stats.p1_fps, stats.p5_fps, stats.median_fps, stats.mean_fps, stats.p99_ms, rss / 1024.0,
+            passed ? "" : ": ", passed ? "" : why);
+    if (!run.report_path) return;
+    FILE *f = fopen(run.report_path, "w");
+    if (!f) {
+        fprintf(stderr, "harness: cannot write %s\n", run.report_path);
+        atomic_store(&run.status, 1);
+        return;
+    }
+    fprintf(f, "{\"scenario\": \"%s\", \"title\": ", run.scenario->id);
+    harness_json_string(f, run.scenario->title);
+    fprintf(f, ", \"suite\": \"%s\", \"status\": \"%s\", \"failure\": ", suite_name(run.scenario->suite),
+            passed ? "passed" : "failed");
+    harness_json_string(f, passed ? "" : why);
+    fprintf(f, ",\n \"speed\": %d, \"unlock\": 1, \"cap\": \"max\", \"vsync\": 0, \"wall_seconds\": %.2f, \"polls\": %ld, "
+               "\"peak_rss_kib\": %ld, \"dropped_frames\": %llu,\n \"fps\": ",
+            run.speed, wall, script->poll, rss, (unsigned long long)run.frames.dropped);
+    harness_json_stats(f, &stats);
+    if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
+    fprintf(f, ",\n \"requested\": ");
+    print_match(f, &run.scenario->match);
+    if (run.seated_known) {
+        fprintf(f, ",\n \"seated\": ");
+        print_match(f, &run.seated);
+    }
+    if (run.cheats_known)
+        fprintf(f, ",\n \"cheats\": {\"matched\": %d, \"flags\": %d}", run.cheats_matched, run.cheat_flags);
+    fprintf(f, ",\n \"covers\": ");
+    harness_json_string(f, run.scenario->covers);
+    fprintf(f, ",\n \"screens\": [");
+    for (size_t i = 0; i < script->visited_count; ++i) {
+        const N64cScreen *screen = n64c_screen_find(script->visited[i]);
+        fprintf(f, "%s{\"owner\": %d, \"name\": ", i ? ", " : "", script->visited[i]);
+        harness_json_string(f, screen ? screen->name : "unregistered");
+        fputc('}', f);
+    }
+    fprintf(f, "],\n \"trace\": [");
+    for (size_t i = 0; i < script->traced; ++i)
+        fprintf(f, "%s[%ld, %d, %d, %d]", i ? ", " : "", script->trace[i].poll, script->trace[i].owner,
+                script->trace[i].match, script->trace[i].step);
+    fprintf(f, "]}\n");
+    if (fclose(f)) atomic_store(&run.status, 1);
+}
+
+int n64c_frame_rig_speed(u32 *speed)
+{
+    *speed = run.scenario ? (u32)run.speed : 1u;
+    return 1;
+}
+
+void n64c_frame_rig_unlock(N64cPresentationSettings *presentation)
+{
+    if (!run.scenario) return;
+    presentation->unlock = 1;
+    presentation->vsync = 0;
+    presentation->cap_policy = N64C_CAP_MAX;
+    presentation->cap_hz = 0;
+    attach_pads();
+}
+
+void n64c_frame_rig_live_open(void)
+{
+    run.start_ns = SDL_GetTicksNS();
+    attach_pads();
+}
+
+void n64c_frame_rig_picture(int interpolated)
+{
+    (void)interpolated;
+    if (!run.scenario) return;
+    const uint64_t now = SDL_GetTicksNS();
+    if (atomic_load(&run.measuring) && run.last_picture_ns) harness_frames_add(&run.frames, now - run.last_picture_ns);
+    run.last_picture_ns = now;
+}
+
+/* Before each frame: once the script ended, the report, then the window closes. */
+void n64c_frame_rig_interval(void)
+{
+    if (!run.scenario || !atomic_load(&run.ended) || atomic_exchange(&run.reported, 1)) return;
+    write_report();
+    SDL_Event quit = {.type = SDL_EVENT_QUIT};
+    if (!SDL_PushEvent(&quit)) fprintf(stderr, "harness: cannot queue the quit: %s\n", SDL_GetError());
+}
+
+void n64c_frame_rig_live_close(void)
+{
+    if (run.scenario && !atomic_load(&run.reported)) {
+        /* The game ended before the script did. */
+        if (run.script.status == HARNESS_RUNNING) {
+            run.script.status = HARNESS_FAILED;
+            snprintf(run.script.failure, sizeof run.script.failure, "the game ended at step %zu", run.script.step + 1);
+        }
+        atomic_store(&run.reported, 1);
+        write_report();
+    }
+}
+
+void n64c_frame_rig_first_gfx(void *data_ptr, u32 data_size)
+{
+    (void)data_ptr;
+    (void)data_size;
+}
+void n64c_frame_rig_shot(void) {}
+void n64c_frame_rig_view(int force) { (void)force; }
+int n64c_frame_rig_traces_cursor(void) { return 0; }
+void n64c_frame_rig_unlock_check(int live) { (void)live; }
+void n64c_frame_rig_report(void) {}
+void n64c_frame_rig_flush(void) {}
+
+int RageHarness_Exit(int status)
+{
+    if (!run.scenario) return status;
+    free(run.argv);
+    run.argv = NULL;
+    return atomic_load(&run.status);
+}

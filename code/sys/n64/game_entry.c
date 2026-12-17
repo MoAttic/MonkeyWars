@@ -16,6 +16,7 @@
 #include "quick_match_cvars.h"
 #include "mods.h"
 #include "debug_boot.h"
+#include "harness/harness.h"
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -758,13 +759,17 @@ int main(int argc, char **argv) {
         return elsewhere;
     Com_RunLine runline;
     char error[COM_COMMAND_TEXT];
+#if RAGE_NATIVE_SETTINGS
+    RageDebug_Boot();
+    /* The harness variant reads its scenario options here and adds its settings to the run line (harness/harness.h). */
+    const int harness = RageHarness_Boot(&argc, &argv);
+    if (harness >= 0)
+        return harness;
+#endif
     char **rest = calloc((size_t)argc + 1, sizeof *rest);
     int rest_argc = 0;
     if (!rest)
         return 1;
-#if RAGE_NATIVE_SETTINGS
-    RageDebug_Boot();
-#endif
     if (!Com_RunLineParse(&runline, argc, argv, rest, &rest_argc, error, sizeof error)) {
         fprintf(stderr, "%s\n", error);
         free(rest);
@@ -772,6 +777,9 @@ int main(int argc, char **argv) {
     }
     int result = entry_main(rest_argc, rest, &runline);
     free(rest);
+#if RAGE_NATIVE_SETTINGS
+    result = RageHarness_Exit(result);
+#endif
     return result;
 }
 

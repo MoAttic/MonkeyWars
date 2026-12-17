@@ -1,0 +1,71 @@
+#ifndef PORT_NATIVE_HARNESS_H
+#define PORT_NATIVE_HARNESS_H
+
+/* The round end the harness asks for, each through the cartridge's own path: the clock runs out (the time limit path of
+ * Playerai_UpdateRoundLimits), or the first human reaches the score limit (Player_CheckScoreLimit, the win a trial needs). */
+enum { NATIVE_HARNESS_END_NONE, NATIVE_HARNESS_END_TIME_UP, NATIVE_HARNESS_END_WIN };
+#if RAGE_NATIVE_SETTINGS
+int NativeHarness_TakeRoundEnd(int kind);
+/* One statement each, so a call sits on an existing source line and the 1:1 edition's lines stay where they are. */
+#define NATIVE_HARNESS_ROUND_CLOCK(time_limit) \
+    do { \
+        if ((time_limit) > 0.0f && NativeHarness_TakeRoundEnd(NATIVE_HARNESS_END_TIME_UP)) (time_limit) = 0.001f; \
+    } while (0)
+#define NATIVE_HARNESS_SCORE_WIN(human_won) \
+    do { \
+        if (NativeHarness_TakeRoundEnd(NATIVE_HARNESS_END_WIN)) { \
+            (human_won) = 1; \
+            return 1; \
+        } \
+    } while (0)
+#else
+#define NATIVE_HARNESS_ROUND_CLOCK(time_limit) ((void)0)
+#define NATIVE_HARNESS_SCORE_WIN(human_won) ((void)0)
+#endif
+
+/* Enhanced edition only (RAGE_NATIVE_SETTINGS). The scenario harness (code/sys/n64/harness) asks the game for a match
+ * through these calls, and the game answers them at the points where the cartridge itself starts one. The harness
+ * variant of the program links harness.c; every other program links harness_off.c, whose calls answer 0, so a shipped
+ * game never starts a match the player did not ask for. The 1:1 edition compiles none of the calls. Plain ints only:
+ * the game's units and the host's read the same struct. */
+
+enum {
+    NATIVE_HARNESS_SEATS = 4,
+    /* The two ways the cartridge starts a match without a player building it. */
+    NATIVE_HARNESS_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the title demo */
+    NATIVE_HARNESS_QUICKPLAY = 1 /* Frontend_StartQuickplayPlayers: humans first, bots in the other seats */
+};
+
+typedef struct NativeHarnessMatch {
+    int start;   /* NATIVE_HARNESS_ATTRACT or NATIVE_HARNESS_QUICKPLAY */
+    int humans;  /* 0 for the attract demo, 1 to 4 for Quickplay */
+    int bots;    /* attract: 2 to 4 seated bots. Quickplay: 4 minus humans */
+    int level;   /* the level id g_selectedLevelId holds (0 PROVING GROUNDS to 35 STARLIGHT) */
+    int kind;    /* g_currentResultMode.kind: 1 frag tag, 2 individual (Blood Lust) */
+    int minutes; /* the time limit, 0 for none */
+    int frag_limit, tag_limit; /* 0 for none */
+    int skill;   /* the Quickplay bot rank, 0 easiest to 4 hardest */
+    int characters[NATIVE_HARNESS_SEATS]; /* one per seat, humans first; -1 asks the cartridge's random pick */
+} NativeHarnessMatch;
+
+/* The frontend (Tsmos_UpdateFrontend) asks once per frame while the screen owner is one an idle attract demo may start
+ * from. Answers 1 once per request with the match to start and fills *match. */
+int NativeHarness_TakeMatch(int owner, NativeHarnessMatch *match);
+/* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */
+int NativeHarness_TakeCheats(void);
+/* The game tells the harness what it did: the match it seated (characters as seated, after any random pick), and the
+ * cheat word after it entered every code with how many of the codes matched. */
+void NativeHarness_NoteMatch(const NativeHarnessMatch *seated);
+void NativeHarness_NoteCheats(int matched, int flags);
+
+/* Game side (TSMOS_UPDATEFRONTEND.c): runs a pending harness request at the attract demo's own start point. Answers 1
+ * when it started a match, so the caller resets the idle timer as after the cartridge's own demo. */
+int Frontend_RunHarnessRequest(int owner);
+/* Game side (RANDOM_SETUPRANDOMTEAMS.c): the attract demo's own seating with the bot count, characters and level of the
+ * request in place of the draws. Fills seated with what it seated. */
+void Random_SetupHarnessTeams(const NativeHarnessMatch *match, NativeHarnessMatch *seated);
+/* Game side (ENCODED_APPLYCHEATCODE.c): enters each of the twelve cartridge codes in turn through the code check of the
+ * cheat entry screen. Answers how many codes matched and leaves the cheat word in *flags. */
+int Encoded_ApplyEveryCheatCode(int *flags);
+
+#endif

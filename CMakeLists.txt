@@ -364,7 +364,7 @@ function(rage_add_crash_library sdl_target)
 endfunction()
 
 function(rage_entry_adapters)
-    foreach(game main ragewars ragewars_install_test)
+    foreach(game main ragewars ragewars_install_test ragewars_harness)
         if(TARGET ${game})
             target_sources(${game} PRIVATE code/client/in_bindings.c code/sys/n64/framerate_settings.c code/ui/binding_menu.c)
         endif()

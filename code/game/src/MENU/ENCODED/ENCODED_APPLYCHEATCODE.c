@@ -72,3 +72,34 @@ s32 Encoded_ApplyCheatCode(void)
     }
     return 0;
 }
+
+#if RAGE_NATIVE_SETTINGS
+#include "PORT/NATIVE_HARNESS.H"
+/* Each stored code is kept with every character xored with its index, so the code a player types is that text xored back.
+ * Every code goes through the same check the entry screen runs, one at a time, so each one sets its own flags. */
+int Encoded_ApplyEveryCheatCode(int *flags) {
+    u32 i;
+    s32 j;
+    s32 matched = 0;
+    u8 *code;
+
+    for (i = 0; i < 12; i++) {
+#if __SIZEOF_POINTER__ > 4
+        code = GUEST_GET(g_encodedCheatDefinitions[i].code, u8 *);
+#else
+        code = g_encodedCheatDefinitions[i].code;
+#endif
+        for (j = 0; code[j] != 0 && j < 99; j++) {
+            g_encodedCheatCode[j] = (u8)(code[j] ^ j);
+        }
+        g_encodedCheatCode[j] = 0;
+        Encoded_ApplyCheatCode();
+        if (g_encodedCheatCharacterIndex == (s32)i) {
+            matched++;
+        }
+    }
+    g_encodedCheatCode[0] = 0;
+    *flags = g_gameSettings.second;
+    return matched;
+}
+#endif

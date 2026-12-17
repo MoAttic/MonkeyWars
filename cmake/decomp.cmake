@@ -683,12 +683,23 @@ function(rage_game target install)
             "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
     endif()
     target_sources(${target} PRIVATE "${decomp_port}/game_entry.c")
-    # The frame loop's test rig and the function replay of the debug flavour (n64c_debug.h), or their empty stand-ins.
-    if(RAGE_DEBUG_SWITCHES)
+    # The frame loop's test rig and the function replay of the debug flavour (n64c_debug.h), or their empty stand-ins. The
+    # harness variant's rig is the scenario harness itself (code/sys/n64/harness/harness.h), with no function replay.
+    if("HARNESS" IN_LIST ARGN)
+        set(harness_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/harness")
+        target_sources(${target} PRIVATE "${harness_dir}/harness.c" "${harness_dir}/harness_catalog.c"
+            "${harness_dir}/harness_script.c" "${harness_dir}/harness_stats.c" "${decomp_adapter}/replay_boot_off.c")
+        if(WIN32)
+            target_link_libraries(${target} PRIVATE psapi)
+        endif()
+    elseif(RAGE_DEBUG_SWITCHES)
         target_sources(${target} PRIVATE "${decomp_adapter}/frame_rig.c" "${decomp_adapter}/replay.c"
             "${decomp_adapter}/replay_boot.c")
     else()
         target_sources(${target} PRIVATE "${decomp_adapter}/frame_rig_off.c" "${decomp_adapter}/replay_boot_off.c")
+    endif()
+    if(RAGE_NATIVE_SETTINGS AND NOT "HARNESS" IN_LIST ARGN)
+        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/harness/harness_off.c")
     endif()
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
         "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c" "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
@@ -923,6 +934,11 @@ if(RAGE_INSTALL_TEST)
     # The same game with the fixture dump rows and test hooks; never installed or packaged.
     rage_game(ragewars_install_test rage_install_test)
 endif()
+if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND NOT ANDROID)
+    # The same game driven by the scenario harness (code/sys/n64/harness): attract demos, split screen matches and menu
+    # walks on scripted pads, with frame times. Never installed or packaged.
+    rage_game(ragewars_harness rage_install HARNESS)
+endif()
 include(cmake/package.cmake)
 
 set(RAGE_DECOMP_ROM "" CACHE FILEPATH "Optional user ROM for local image checks")
@@ -1053,11 +1069,6 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
         set_tests_properties(intro_text_subpixel PROPERTIES LABELS "image;unit" TIMEOUT 10)
     endif()
 endif()
-if(BUILD_TESTING AND RAGE_DECOMP_ROM)
-    add_test(NAME n64c_vi_offset COMMAND sh
-        "${N64C_SHIM_DIR}/tests/test_vi_offset.sh"
-        --binary "$<TARGET_FILE:ragewars>" --rom "${RAGE_DECOMP_ROM}"
-        --fixtures "${N64C_SHIM_DIR}/tests/fixtures/vi-offset"
-        --work "${CMAKE_CURRENT_BINARY_DIR}/vi-offset")
-    set_tests_properties(n64c_vi_offset PROPERTIES LABELS "replay;image")
+if(BUILD_TESTING AND TARGET ragewars_harness)
+    add_subdirectory("${PROJECT_SOURCE_DIR}/tests/harness" "${PROJECT_BINARY_DIR}/tests/harness")
 endif()

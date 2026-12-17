@@ -1,0 +1,80 @@
+# Scenario harness
+
+The scenario harness plays the game on four scripted pads and measures its frame times. It lives in
+`code/sys/n64/harness` and builds into `ragewars_harness`, a test variant of the game that is never installed or
+packaged. Every other program links `harness_off.c`, so a shipped game reads no harness option and starts no match on
+its own. The 1:1 edition compiles none of its hooks.
+
+## Running it
+
+Configure with your own cartridge copy and run the harness tests one at a time:
+
+```sh
+cmake --preset linux-x86_64-release -DRAGE_DECOMP_ROM=/path/to/your/rom.z64
+cmake --build --preset linux-x86_64-release
+ctest --test-dir build/linux-x86_64-release -L harness --output-on-failure
+```
+
+One scenario by hand:
+
+```sh
+SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/ragewars_harness --harness split-4p-hopeless \
+  --harness-report split-4p-hopeless.json --harness-floors tests/harness/fps-floors.txt \
+  --rom /path/to/your/rom.z64 --user-dir /tmp/harness-user --offscreen --no-dialog
+```
+
+Other commands:
+
+- `--harness-list default` or `--harness-list all` names the scenarios.
+- `--harness-catalog` prints the demo and scenario catalog as JSON.
+- `--harness-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
+- `--harness-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
+  author a new script without a rebuild. The words are listed in `harness_script.h`.
+- `--harness-speed 0` runs a scenario unpaced, as fast as the host runs it.
+
+## What a run does
+
+- The intro is skipped, every character, arena and cheat option is unlocked, and the presentation is unlocked with no
+  cap and no vsync.
+- The script waits on what the game shows, the screen owner of `code/ui/n64c_screens.h` and whether a match runs, and
+  never on a count of frames. A screen that does not come fails the run and names the step.
+- Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. The attract
+  demo seats its bots through `Random_SetupRandomTeams`. A split screen match is a Quickplay setup with a pinned level,
+  characters and limits. A character of -1 is the cartridge's random pick.
+- A round ends on request through the cartridge's own paths: the clock runs out (time up) or the first human reaches
+  the score limit (win).
+- Active combat pads run, turn, strafe, fire, jump and switch weapons, each pad on its own phase, and never pause.
+- Every picture that reaches the window is timed while the script measures. The report holds the minimum and maximum
+  FPS first, then the 1 percent low, 5 percent low, median and mean FPS, the 95th and 99th percentile and longest frame
+  times, the peak resident memory and every screen the run showed. The run's last line and the summary table show the
+  minimum and maximum FPS side by side.
+
+## The default set
+
+The default set is short enough to run whole in a few minutes and leads with the trouble level HOPELESS.
+
+- `demo-4bot-hopeless`: the cartridge's own attract demo with four bots on HOPELESS, measured.
+- `split-1p-hopeless` to `split-4p-hopeless`: one to four split screen views on HOPELESS with every human pad in
+  active combat and bots in the other seats, measured.
+- `split-4p-stronghold`: four views on STRONGHOLD in active combat, measured.
+- `menus`: every main menu entry and Options page and back.
+- `charselect-4p-sweep`: four cursors sweeping Character Select, each move loading a preview model, measured.
+- `match-results-1p`: the clock runs out, then Match Results and Player Stats.
+- `trials-1p-win`: 1 Player Trials through the profile, Character Select and the trial catalog to a trial won through
+  the score limit and its results.
+- `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
+- `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
+  active combat.
+
+## The attract demo
+
+The cartridge starts its demo after an idle wait on Press Any Button (20 seconds) or on the main menu (300 seconds). It
+seats 2 to 4 bots and no human in seats 4 to 7, with characters drawn from ids 0, 3, 8 and 5, on a level drawn from
+PROVING GROUNDS (0), GRIM RETREAT (3), HOPELESS (27) and BASIC TRAINING (1), as an individual match (kind 2). It plays
+no recorded input: the bots play themselves. A press returns to the menu, and the round timeout returns to the title
+after 45 seconds. `--harness-catalog` lists all twelve demos the cartridge can draw.
+
+## The FPS floor policy
+
+`tests/harness/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run under its
+floor fails. Floors only move up: a change that raises the measured minimum raises the floor with it.

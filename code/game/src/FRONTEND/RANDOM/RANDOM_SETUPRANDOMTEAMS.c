@@ -149,3 +149,78 @@ void Random_SetupRandomTeams(void) {
     levelGoal->kind = 2;
     levelGoal->goal = arenas[Graphu64_NextRandom() % 4];
 }
+
+#if RAGE_NATIVE_SETTINGS
+#include "PORT/NATIVE_HARNESS.H"
+/* The seat's name as the cartridge names a joining player of that character and costume (Random_AddStageOpponent). */
+static void Random_NameHarnessSeat(Shared_PlayerSettingsRecord *player) {
+    u8 *name;
+
+    switch (player->character) {
+    case 15:
+        name = joinName15();
+        break;
+    case 16:
+        name = joinName16();
+        break;
+    default:
+        name = joinTeamName((s8)player->variant * 17 + Key_FindKeyIndex(player->character));
+        break;
+    }
+    XPlus_CopyString(player->name, name);
+}
+
+/* The first of the demo's characters no seat before this one holds, as the draw itself deals each one once. */
+static s32 Random_UnseatedDemoCharacter(const s32 *demoCharacters, s32 seat) {
+    s32 k, j, taken;
+
+    for (k = 0; k < NATIVE_HARNESS_SEATS; k++) {
+        taken = 0;
+        for (j = 0; j < seat; j++) {
+            if (g_gameSettings.playerSettings[4 + j].character == demoCharacters[k]) {
+                taken = 1;
+            }
+        }
+        if (!taken) {
+            return demoCharacters[k];
+        }
+    }
+    return demoCharacters[seat];
+}
+
+/* The cartridge's demo seating runs first, so the demo starts from the same state an idle title leaves (its draws, the
+ * transition flag, the sequence). Then the request replaces the three draws: the bot count, each seat's character (-1
+ * keeps the draw, or the cartridge's demo character for a seat the draw left empty) and the level. A seat the draw left
+ * empty is seated as the draw seats its later players: locked, team 2, costume by seat. */
+void Random_SetupHarnessTeams(const NativeHarnessMatch *match, NativeHarnessMatch *seated) {
+    static const s32 demoCharacters[NATIVE_HARNESS_SEATS] = {0, 3, 8, 5};
+    Shared_PlayerSettingsRecord *player;
+    s32 i;
+
+    Random_SetupRandomTeams();
+    *seated = *match;
+    for (i = 0; i < NATIVE_HARNESS_SEATS; i++) {
+        player = &g_gameSettings.playerSettings[4 + i];
+        seated->characters[i] = -1;
+        if (i >= match->bots) {
+            player->enabled = 0;
+            player->locked = 0;
+            continue;
+        }
+        if (player->enabled != 1) {
+            player->enabled = 1;
+            player->locked = 1;
+            player->team = 2;
+            player->variant = i % 3;
+            player->character = Random_UnseatedDemoCharacter(demoCharacters, i);
+        }
+        if (match->characters[i] >= 0) {
+            player->character = match->characters[i];
+        }
+        Random_NameHarnessSeat(player);
+        seated->characters[i] = player->character;
+    }
+    g_currentResultMode.kind = match->kind;
+    g_currentResultMode.goal = match->level;
+}
+#endif

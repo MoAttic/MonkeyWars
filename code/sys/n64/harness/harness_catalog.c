@@ -1,0 +1,305 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "harness_catalog.h"
+#include <string.h>
+
+/* The level ids in the cartridge's own order: the order of its "ACHIEVEMENT ON <level>" lines, which the results screen
+ * indexes by g_selectedLevelId. */
+static const char *const level_names[HARNESS_LEVELS] = {
+    "PROVING GROUNDS", "BASIC TRAINING", "CROSSROADS", "GRIM RETREAT", "CATHEDRAL", "FALLOUT", "BOXED SET",
+    "DIRE STRAIGHT", "PREY", "WAREHOUSE", "WATER TEMPLE", "BOMB SHELTER", "TEMPERED", "EARTH TEMPLE", "FIRE TEMPLE",
+    "MYSTIC", "BOTTLENECK", "TIGHTROPE", "THE PIT", "LEAP OF FAITH", "WICKED DANCE", "BUNKER", "AMPHITHEATER",
+    "FIRE WALKER", "CRYPTS", "BREAKDOWN", "RETALIATION", "HOPELESS", "MATRIX", "FATHOM", "THE PEDESTAL", "DEFCON 5",
+    "SPIRIT TEMPLE", "STRONGHOLD", "COURTYARD", "STARLIGHT",
+};
+
+const char *harness_level_name(int level)
+{
+    return level >= 0 && level < HARNESS_LEVELS ? level_names[level] : NULL;
+}
+
+/* Random_SetupRandomTeams: characters {0, 3, 8, 5} shuffled, levels {0, 3, 27, 1}, 2 + rand % 3 bots. */
+static const int demo_levels[HARNESS_DEMO_LEVELS] = {0, 3, 27, 1};
+static const int demo_characters[HARNESS_DEMO_CHARACTERS] = {0, 3, 8, 5};
+
+int harness_demo_level(int index)
+{
+    return index >= 0 && index < HARNESS_DEMO_LEVELS ? demo_levels[index] : -1;
+}
+int harness_demo_character(int index)
+{
+    return index >= 0 && index < HARNESS_DEMO_CHARACTERS ? demo_characters[index] : -1;
+}
+
+/* Every demo the cartridge can draw, by bot count then by its level list. */
+static const HarnessDemo demos[] = {
+    {0, "demo-2bot-proving-grounds", 2, 0}, {1, "demo-2bot-grim-retreat", 2, 3},
+    {2, "demo-2bot-hopeless", 2, 27},       {3, "demo-2bot-basic-training", 2, 1},
+    {4, "demo-3bot-proving-grounds", 3, 0}, {5, "demo-3bot-grim-retreat", 3, 3},
+    {6, "demo-3bot-hopeless", 3, 27},       {7, "demo-3bot-basic-training", 3, 1},
+    {8, "demo-4bot-proving-grounds", 4, 0}, {9, "demo-4bot-grim-retreat", 4, 3},
+    {10, "demo-4bot-hopeless", 4, 27},      {11, "demo-4bot-basic-training", 4, 1},
+};
+
+size_t harness_demo_count(void) { return sizeof demos / sizeof demos[0]; }
+const HarnessDemo *harness_demo(size_t index) { return index < harness_demo_count() ? &demos[index] : NULL; }
+
+/* ---- scripts. Timeouts are generous bounds in controller polls; a step ends as soon as its condition holds. */
+#define P1 0x1
+#define ALL 0xF
+#define WAIT 2400 /* the longest a screen may take to come up, polls */
+#define LOAD 6000 /* a level load, polls */
+#define PRESS(mask, button, note) {HARNESS_STEP_PRESS, mask, button, 12, 4, note}
+#define OWNER(owner, note) {HARNESS_STEP_OWNER, P1, 0, owner, WAIT, note}
+#define MATCH_ON(note) {HARNESS_STEP_MATCH, P1, 0, 1, LOAD, note}
+#define MATCH_OFF(note) {HARNESS_STEP_MATCH, P1, 0, 0, LOAD, note}
+#define IDLE(polls) {HARNESS_STEP_IDLE, P1, 0, 0, polls, "settle"}
+#define COMBAT(mask, polls, note) {HARNESS_STEP_COMBAT, mask, 0, 0, polls, note}
+#define MEASURE(combat, polls) {HARNESS_STEP_MEASURE, ALL, 0, combat, polls, "frame times"}
+#define START_MATCH(note) {HARNESS_STEP_START, P1, 0, 0, 0, note}
+#define CHEATS {HARNESS_STEP_CHEATS, P1, 0, 0, 0, "every cartridge cheat code"}
+#define END {HARNESS_STEP_END, 0, 0, 0, 0, "end"}
+
+/* The skipped intro boots straight to the main menu; its rows take input once its whoosh has played. */
+#define TO_MAIN_MENU                                                              \
+    OWNER(HARNESS_OWNER_MAIN_MENU, "Main Menu"),                                  \
+    IDLE(60)
+
+/* A press that opens a screen: the press, the screen it must bring, and the time the screen's whoosh takes to settle. */
+#define OPEN(button, owner, note) PRESS(P1, button, note), OWNER(owner, note), IDLE(40)
+#define DOWN PRESS(P1, HARNESS_DD, "next row")
+
+/* Quickplay opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
+#define START_QUICKPLAY(note)                                                     \
+    START_MATCH(note),                                                            \
+    OWNER(HARNESS_OWNER_OPTIONS_TRANSITION, "Quickplay match notice"),            \
+    IDLE(20),                                                                     \
+    PRESS(P1, HARNESS_A, "start the match"),                                      \
+    MATCH_ON("match in play")
+
+/* A demo is watched with neutral pads: any press returns the cartridge's demo to the menu. */
+static const HarnessStep demo_steps[] = {
+    OWNER(HARNESS_OWNER_MAIN_MENU, "Main Menu"),
+    START_MATCH("attract demo, no idle wait"),
+    MATCH_ON("demo in play"),
+    IDLE(30),
+    MEASURE(0, 600),
+    END,
+};
+
+/* A split screen match of the scenario's humans in active combat, from the main menu with no menu wait. */
+static const HarnessStep split_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKPLAY("Quickplay match"),
+    COMBAT(ALL, 60, "warm up"),
+    MEASURE(1, 600),
+    END,
+};
+
+/* Active combat, then the clock runs out through the cartridge's own time limit path, then the results and player stats
+ * screens and back to the menu. */
+static const HarnessStep results_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKPLAY("Quickplay match with a time limit"),
+    COMBAT(ALL, 300, "active combat"),
+    {HARNESS_STEP_END_ROUND, P1, 0, NATIVE_HARNESS_END_TIME_UP, 0, "the clock runs out"},
+    {HARNESS_STEP_COMBAT, ALL, 0, HARNESS_OWNER_RESULTS, LOAD, "until the time up ends the match"},
+    OWNER(HARNESS_OWNER_RESULTS, "Match Results"),
+    IDLE(60),
+    PRESS(P1, HARNESS_A, "leave the results"),
+    MATCH_OFF("back to the frontend"),
+    OWNER(HARNESS_OWNER_MAIN_MENU, "a Quickplay match returns to the Main Menu"),
+    IDLE(60),
+    PRESS(P1, HARNESS_DD, "to Multiplayer"),
+    PRESS(P1, HARNESS_DD, "to Player Stats"),
+    PRESS(P1, HARNESS_A, "open Player Stats"),
+    OWNER(HARNESS_OWNER_PLAYER_STATS, "Player Stats with this match counted"),
+    IDLE(60),
+    PRESS(P1, HARNESS_B, "leave the player stats"),
+    OWNER(HARNESS_OWNER_MAIN_MENU, "Main Menu"),
+    END,
+};
+
+/* Pause, resume from the pause menu, pause again into its tabbed options and back, then the confirmation it guards, whose
+ * default answer keeps the match. The pause rows are Resume, Options and the confirmation. */
+static const HarnessStep pause_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKPLAY("Quickplay match"),
+    COMBAT(ALL, 300, "active combat"),
+    PRESS(P1, HARNESS_START, "pause"),
+    OWNER(HARNESS_OWNER_PAUSE_ROOT, "Pause Menu"),
+    IDLE(40),
+    PRESS(P1, HARNESS_A, "Resume"),
+    MATCH_ON("play resumes"),
+    COMBAT(ALL, 200, "active combat after resume"),
+    PRESS(P1, HARNESS_START, "pause again"),
+    OWNER(HARNESS_OWNER_PAUSE_ROOT, "Pause Menu"),
+    IDLE(40),
+    DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_TABBED_OPTIONS, "Pause Tabbed Options"),
+    PRESS(P1, HARNESS_R, "next tab"),
+    IDLE(30),
+    PRESS(P1, HARNESS_R, "next tab"),
+    IDLE(30),
+    OPEN(HARNESS_B, HARNESS_OWNER_PAUSE_ROOT, "back to the Pause Menu"),
+    DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_CONFIRM, "the pause menu confirmation"),
+    PRESS(P1, HARNESS_A, "its default answer keeps the match"),
+    MATCH_ON("still in the match"),
+    COMBAT(ALL, 200, "active combat after the pause menu"),
+    END,
+};
+
+/* One player Trials from the main menu: the profile, Character Select and the trial catalog, then the trial match, which
+ * the first human wins through the cartridge's score limit path, and the trial results. */
+static const HarnessStep trials_steps[] = {
+    TO_MAIN_MENU,
+    IDLE(30),
+    OPEN(HARNESS_A, HARNESS_OWNER_TRIALS, "Trials"),
+    OPEN(HARNESS_A, HARNESS_OWNER_PROFILE, "1 Player Trials profile"),
+    IDLE(60),
+    PRESS(P1, HARNESS_DR, "Done"),
+    IDLE(20),
+    PRESS(P1, HARNESS_A, "play without saving"),
+    IDLE(200),
+    PRESS(P1, HARNESS_DL, "OK"),
+    IDLE(20),
+    {HARNESS_STEP_ADVANCE, P1, HARNESS_A, HARNESS_OWNER_CHARACTER_SELECT, WAIT,
+     "accept, and New Game when the Controller Pak holds a profile"},
+    OWNER(HARNESS_OWNER_CHARACTER_SELECT, "Trials Character Select"),
+    IDLE(40),
+    OPEN(HARNESS_A, HARNESS_OWNER_TRIAL_CATALOG, "Trial catalog"),
+    PRESS(P1, HARNESS_A, "the first trial"),
+    MATCH_ON("trial in play"),
+    COMBAT(P1, 200, "active combat"),
+    {HARNESS_STEP_END_ROUND, P1, 0, NATIVE_HARNESS_END_WIN, 0, "the first human reaches the score limit"},
+    {HARNESS_STEP_COMBAT, P1, 0, HARNESS_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},
+    OWNER(HARNESS_OWNER_TRIAL_RESULTS, "Trial Results"),
+    IDLE(60),
+    PRESS(P1, HARNESS_A, "leave the results"),
+    MATCH_OFF("back to the frontend"),
+    IDLE(120),
+    END,
+};
+
+/* Four players on Character Select, every cursor sweeping the roster: each move loads the next preview model. */
+static const HarnessStep charselect_steps[] = {
+    TO_MAIN_MENU,
+    DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_MULTIPLAYER, "Multiplayer"),
+    DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_PLAYER_COUNT, "Create Match player count"),
+    DOWN, DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_CHARACTER_SELECT, "4 player Character Select"),
+    {HARNESS_STEP_MEASURE, ALL, HARNESS_DR, HARNESS_MEASURE_TAP, 600, "every cursor sweeps the roster"},
+    OWNER(HARNESS_OWNER_CHARACTER_SELECT, "still on Character Select"),
+    END,
+};
+
+/* Every cartridge cheat code, then a four player match of random characters in active combat. */
+static const HarnessStep cheat_steps[] = {
+    TO_MAIN_MENU,
+    CHEATS,
+    START_QUICKPLAY("Quickplay match with every cheat on"),
+    COMBAT(ALL, 1200, "active combat with cheats"),
+    END,
+};
+
+/* Every frontend screen from the main menu and back, on the d-pad, A and B a player uses. The main menu rows are Trials,
+ * Multiplayer, Player Stats, Options and Quit Game. A page a child returns to focuses its first row again. */
+static const HarnessStep menu_steps[] = {
+    TO_MAIN_MENU,
+    OPEN(HARNESS_A, HARNESS_OWNER_TRIALS, "Trials"),
+    OPEN(HARNESS_B, HARNESS_OWNER_MAIN_MENU, "back to the Main Menu"),
+    DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_MULTIPLAYER, "Multiplayer"),
+    OPEN(HARNESS_A, HARNESS_OWNER_QUICKPLAY_COUNT, "Quickplay player count"),
+    OPEN(HARNESS_B, HARNESS_OWNER_MULTIPLAYER, "back to Multiplayer"),
+    DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_PLAYER_COUNT, "Create Match player count"),
+    OPEN(HARNESS_B, HARNESS_OWNER_MULTIPLAYER, "back to Multiplayer"),
+    OPEN(HARNESS_B, HARNESS_OWNER_MAIN_MENU, "back to the Main Menu"),
+    DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_PLAYER_STATS, "Player Stats"),
+    OPEN(HARNESS_B, HARNESS_OWNER_MAIN_MENU, "back to the Main Menu"),
+    DOWN, DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_OPTIONS, "Options"),
+    OPEN(HARNESS_A, HARNESS_OWNER_VIDEO, "Video Options"),
+    OPEN(HARNESS_B, HARNESS_OWNER_OPTIONS, "back to Options"),
+    DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_SOUND, "Sound Options"),
+    OPEN(HARNESS_B, HARNESS_OWNER_OPTIONS, "back to Options"),
+    DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_CONTROLS, "Control Options"),
+    OPEN(HARNESS_B, HARNESS_OWNER_OPTIONS, "back to Options"),
+    DOWN, DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_GAME, "Game Options"),
+    OPEN(HARNESS_B, HARNESS_OWNER_OPTIONS, "back to Options"),
+    DOWN, DOWN, DOWN, DOWN,
+    OPEN(HARNESS_A, HARNESS_OWNER_CHEATS, "Cheats"),
+    OPEN(HARNESS_B, HARNESS_OWNER_OPTIONS, "back to Options"),
+    OPEN(HARNESS_B, HARNESS_OWNER_MAIN_MENU, "back to the Main Menu"),
+    END,
+};
+
+#define NO_LIMIT 0
+#define SEATS(a, b, c, d) {a, b, c, d}
+#define ATTRACT(bots, level) {NATIVE_HARNESS_ATTRACT, 0, bots, level, HARNESS_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1)}
+#define QUICK(humans, level, minutes, chars) {NATIVE_HARNESS_QUICKPLAY, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars}
+
+static const HarnessScenario scenarios[] = {
+    /* Default set: the trouble level first, the heaviest load of each player count. */
+    {"demo-4bot-hopeless", "Cartridge attract demo, 4 bots on HOPELESS", HARNESS_SUITE_DEMO, 1, 1, 1,
+     ATTRACT(4, HARNESS_LEVEL_HOPELESS), demo_steps, "Main Menu, attract demo"},
+    {"split-1p-hopeless", "1 player and 3 bots on HOPELESS, active combat", HARNESS_SUITE_DEMO, 1, 1, 1,
+     QUICK(1, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 1 view"},
+    {"split-2p-hopeless", "2 players and 2 bots on HOPELESS, active combat", HARNESS_SUITE_DEMO, 1, 1, 1,
+     QUICK(2, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 2 views"},
+    {"split-3p-hopeless", "3 players and 1 bot on HOPELESS, active combat", HARNESS_SUITE_DEMO, 1, 1, 1,
+     QUICK(3, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 3 views"},
+    {"split-4p-hopeless", "4 players on HOPELESS, active combat", HARNESS_SUITE_DEMO, 1, 1, 1,
+     QUICK(4, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5)), split_steps, "Main Menu, 4 views"},
+    {"split-4p-stronghold", "4 players on STRONGHOLD, active combat", HARNESS_SUITE_DEMO, 1, 1, 1,
+     QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
+    {"menus", "Every frontend screen", HARNESS_SUITE_MENU, 0, 0, 1,
+     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
+     "Main Menu, Trials, Multiplayer, Quickplay player count, Create Match player count, Player Stats, Options, "
+     "Video, Sound, Control, Game, Cheats"},
+    {"charselect-4p-sweep", "4 players sweeping Character Select", HARNESS_SUITE_MENU, 1, 1, 1,
+     QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
+     "Multiplayer, Create Match player count, Character Select previews"},
+    {"match-results-1p", "1 player match to its time limit, Results and Player Stats", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+     QUICK(1, 0, 1, SEATS(-1, -1, -1, -1)), results_steps, "time up, Match Results, Player Stats"},
+    {"trials-1p-win", "1 Player Trials won through the score limit", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+     QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_steps,
+     "Trials, profile, Trials Character Select, trial catalog, trial win, Trial Results"},
+    {"pause-4p", "4 player match, pause, resume, tabbed options and the confirmation", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+     QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Tabbed Options, confirmation"},
+    {"cheats-4p-random", "Every cheat code, 4 random characters", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+     QUICK(4, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
+     "every cheat code, random characters, active combat"},
+    /* The rest of the cartridge's demo space. */
+    {"demo-2bot-proving-grounds", "Cartridge attract demo, 2 bots on PROVING GROUNDS", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(2, 0), demo_steps, "attract demo"},
+    {"demo-3bot-grim-retreat", "Cartridge attract demo, 3 bots on GRIM RETREAT", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(3, 3), demo_steps, "attract demo"},
+    {"demo-4bot-basic-training", "Cartridge attract demo, 4 bots on BASIC TRAINING", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(4, 1), demo_steps, "attract demo"},
+};
+
+size_t harness_scenario_count(void) { return sizeof scenarios / sizeof scenarios[0]; }
+const HarnessScenario *harness_scenario(size_t index)
+{
+    return index < harness_scenario_count() ? &scenarios[index] : NULL;
+}
+const HarnessScenario *harness_scenario_find(const char *id)
+{
+    for (size_t i = 0; id && i < harness_scenario_count(); ++i)
+        if (!strcmp(scenarios[i].id, id)) return &scenarios[i];
+    return NULL;
+}
+size_t harness_scenario_steps(const HarnessScenario *scenario)
+{
+    size_t n = 0;
+    while (scenario && scenario->steps[n].kind != HARNESS_STEP_END) ++n;
+    return n;
+}

@@ -1,0 +1,332 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Verifies that holding Tab / wheel button drives the native CBarrel weapon wheel
+   (TeamSelect_InitWeaponChoices, TeamSelect_UpdateDraftPanel) with mouse and right stick
+   highlighting plus release to equip, and that Dpad Left/Right cycle carried weapons. */
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/RESOURCELOADSTATE.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/VECTOR4F.H"
+#include "CONTPAD/CONTPAD.H"
+#include "FX/CONTROLLER_INPUT.H"
+#include "MENU/TEAMMENU.H"
+#include "PORT/MOUSE_LOOK.H"
+#include "TYPES.H"
+#include "input/n64c_look_host.h"
+#include "n64c_weapon_select.h"
+
+extern void ContPad_BuildControllerState(ControllerInput *input, Player *player);
+extern int ContPad_NativeWeaponWheelHeld(const void *player);
+extern void TeamSelect_UpdateDraftPanel(void *state, void *player, s32 unused2);
+extern void TeamSelect_ResetWeaponWheel(CBarrel *menu);
+
+#define GUEST_BASE 0x80100000u
+
+static struct {
+    SharedPlayer player;
+    AiProfile profile;
+    ControllerInput input;
+    WeaponInfo weaponInfo[22];
+} arena;
+
+#undef g_controllerProfiles
+_Alignas(struct ControllerProfile) unsigned char g_controllerProfiles[sizeof(struct ControllerProfile[4])];
+#define g_controllerProfiles STORAGE_VIEW(g_controllerProfiles, struct ControllerProfile[4])
+
+void *n64c_guest_pointer(unsigned int word) {
+    if (word >= GUEST_BASE && word - GUEST_BASE < sizeof arena)
+        return (char *)&arena + (word - GUEST_BASE);
+    if (word >= GUEST_BASE + 0x10000u && word - (GUEST_BASE + 0x10000u) < sizeof g_controllerProfiles)
+        return (char *)g_controllerProfiles + (word - (GUEST_BASE + 0x10000u));
+    return 0;
+}
+
+unsigned int n64c_guest_word(const void *host) {
+    if (host == 0) return 0;
+    if ((const char *)host >= (const char *)&arena && (const char *)host < (const char *)&arena + sizeof arena)
+        return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
+    if ((const char *)host >= (const char *)g_controllerProfiles &&
+        (const char *)host < (const char *)g_controllerProfiles + sizeof g_controllerProfiles)
+        return (unsigned int)((const char *)host - (const char *)g_controllerProfiles) + GUEST_BASE + 0x10000u;
+    return 0;
+}
+
+f32 g_frameElapsedTime = 0.5f;
+f32 g_weaponWheelInitialSlotScale = 1.0f;
+f32 g_weaponWheelResetAngleStep = 0.5235988f;
+f32 g_weaponWheelPositiveAnglePeriod = 6.283186f;
+f32 g_weaponWheelNegativeAnglePeriod = 6.283186f;
+f32 g_weaponWheelScalePoolPrefix[2] = {1.0f, 1.0f};
+Shared_Game g_gameSettings;
+ButtonRemap g_controllerButtonRemap[1] = {{0, 0}};
+N64cGuestPtr g_weaponInfoByType[22];
+N64cGuestPtr g_displayListCursor;
+
+static N64cWeaponInput fake_weapon_input;
+static N64cModernInput fake_modern_input;
+static int staged_look_calls;
+
+int n64c_control_scheme(void) { return 2; }
+int n64c_look_current_scheme(int port) { (void)port; return 2; }
+int n64c_look_scheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
+unsigned n64c_menu_current(void) { return 0; }
+N64cModernInput n64c_modern_input_read(int port) { (void)port; return fake_modern_input; }
+void n64c_look_stage(int port, N64cMouseLook look) { (void)port; (void)look; staged_look_calls++; }
+N64cWeaponInput n64c_weapon_input_take(int port) {
+    N64cWeaponInput out = fake_weapon_input;
+    (void)port;
+    fake_weapon_input.pressed = 0;
+    fake_weapon_input.direct = 0;
+    fake_weapon_input.cancel = 0;
+    fake_weapon_input.mouse_x = 0.0f;
+    fake_weapon_input.mouse_y = 0.0f;
+    return out;
+}
+
+s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 weapon) {
+    Shared_ActorView *actor = (Shared_ActorView *)player;
+    if (weapon < 0 || weapon >= 22) return 0;
+    return weapon == 0 || actor->actions[weapon].kind != 0;
+}
+s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) { (void)actor; (void)weaponId; return 50; }
+s32 Weaponai_NextAvailableWeapon(void *player) { (void)player; return 0; }
+s32 Playerai_IsRoundEndState(void *player) { (void)player; return 0; }
+s32 Cinema_IsSequenceActive(void) { return 0; }
+s16 Weapon_PickRandomArmedWeapon(void *player) { (void)player; return 0; }
+s32 Rumble_SetEffectOwnerSlot(s32 a, s32 b) { (void)a; (void)b; return 0; }
+void SoundElement_PlayFlatSound(s32 id) { (void)id; }
+f32 Graphu64_DecayToZero(f32 v, f32 s) { (void)s; return v; }
+f32 Graphu64_ApproachValue(f32 c, f32 t, f32 s) { (void)c; (void)s; return t; }
+void Graphu64_IdentityMatrix(Matrix *m) { memset(m, 0, sizeof *m); }
+void RollMatrix(Matrix *m, f32 a) { (void)m; (void)a; }
+void Graphu64_TransformPoint(Matrix *m, CVector3 *in, CVector3 *out) { (void)m; *out = *in; }
+void Graphu64_WrapPeriodicValue(f32 *v) { (void)v; }
+void Onscrn_SetupSpriteMode(s32 a) { (void)a; }
+void OnScreen_GetImageDimensions(s32 a, s32 b, s32 *w, s32 *h) { (void)a; (void)b; *w = 32; *h = 32; }
+void OnScreen_DrawSpriteResource(s32 a, s32 b, f32 x, f32 y, f32 sx, f32 sy, s32 c) {
+    (void)a; (void)b; (void)x; (void)y; (void)sx; (void)sy; (void)c;
+}
+f32 Math_Cosf(f32 x) { return cosf(x); }
+
+static CBarrel *barrel_of(void) {
+    return (CBarrel *)(void *)&arena.player.views5E8.view938_162.weaponWheel;
+}
+
+static void setup_player(unsigned serial) {
+    int i;
+    memset(&arena, 0, sizeof arena);
+    memset(g_controllerProfiles, 0, sizeof g_controllerProfiles);
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    for (i = 0; i < 22; ++i) {
+        arena.weaponInfo[i].alternate = -1;
+        GUEST_SET(g_weaponInfoByType[i], &arena.weaponInfo[i]);
+    }
+    Player *p = (Player *)&arena.player;
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    GUEST_SET(p->profile, &arena.profile);
+    GUEST_SET(p->weaponAnimation, &g_controllerProfiles[0]);
+    GUEST_SET(arena.input.controller, &g_controllerProfiles[0]);
+    arena.profile.controlMode = 2;
+    actor->health = 100 << 8;
+    for (i = 0; i < 22; ++i) {
+        actor->actions[i].kind = 0;
+        actor->actions[i].category = -1;
+    }
+    /* Slot 0 (12 o'clock): weapon 0 (Warhammer)
+       Slot 2 (3 o'clock):  weapon 3 (Shotgun)
+       Slot 4 (6 o'clock):  weapon 5 (Plasma)
+       Slot 6 (9 o'clock):  weapon 7 (Crossbow) */
+    actor->actions[0].kind = 1; actor->actions[0].category = 0;
+    actor->actions[3].kind = 1; actor->actions[3].category = 2;
+    actor->actions[5].kind = 1; actor->actions[5].category = 4;
+    actor->actions[7].kind = 1; actor->actions[7].category = 6;
+    actor->selectedAction = 0;
+    actor->nextWeapon = 0;
+    TeamSelect_ResetWeaponWheel(barrel_of());
+    fake_weapon_input = (N64cWeaponInput){.serial = serial, .active = 1};
+    fake_modern_input = (N64cModernInput){.has_sample = 1};
+    staged_look_calls = 0;
+}
+
+static void step_frame(void) {
+    ContPad_BuildControllerState(&arena.input, (Player *)&arena.player);
+    TeamSelect_UpdateDraftPanel(&arena.player.views5E8.view938_162.weaponWheel, &arena.player, 0);
+}
+
+static void test_tab_hold_mouse_select_and_release(void) {
+    setup_player(1);
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    Player *p = (Player *)&arena.player;
+    CBarrel *barrel = barrel_of();
+
+    /* Hold Tab: opens native CBarrel immediately without locking player movement. */
+    fake_weapon_input.held = 1;
+    fake_weapon_input.pressed = 1;
+    step_frame();
+    assert(ContPad_NativeWeaponWheelHeld(p) == 1);
+    assert(p->locked == 0);
+    assert(barrel->m_Mode == 1);
+    assert(barrel->m_Selected == 0);
+    assert(barrel->m_WeaponList[0].m_Weapon == 0);
+    assert(barrel->m_WeaponList[2].m_Weapon == 3);
+    assert(barrel->m_WeaponList[4].m_Weapon == 5);
+    assert(barrel->m_WeaponList[6].m_Weapon == 7);
+
+    /* Advance frames: m_Alpha reaches 1.0, m_Mode transitions 1 -> 2 and stays open. */
+    step_frame();
+    assert(barrel->m_Mode == 2);
+    assert(barrel->m_Alpha == 1.0f);
+    assert(barrel->m_Glow > 0.0f);
+
+    /* Left stick movement while holding Tab must not hijack m_Selected. */
+    g_controllerProfiles[0].previousStickX = -80;
+    g_controllerProfiles[0].previousStickY = 0;
+    step_frame();
+    assert(barrel->m_Mode == 2);
+    assert(barrel->m_Selected == 0);
+
+    /* Move mouse right (+30, 0): highlights slot 2 (weapon 3 at 3 o'clock). */
+    fake_weapon_input.mouse_x = 30.0f;
+    fake_weapon_input.mouse_y = 0.0f;
+    step_frame();
+    assert(barrel->m_Selected == 2);
+    assert(actor->nextWeapon == 0); /* Not equipped until release. */
+
+    /* Release Tab: equips weapon 3 and transitions native barrel to closing (m_Mode == 3). */
+    fake_weapon_input.held = 0;
+    step_frame();
+    assert(ContPad_NativeWeaponWheelHeld(p) == 0);
+    assert(actor->nextWeapon == 3);
+    assert(barrel->m_Mode == 3);
+
+    /* Fade out finishes back to closed (m_Mode == 0). */
+    int f;
+    for (f = 0; f < 10; ++f) step_frame();
+    assert(barrel->m_Mode == 0);
+    assert(barrel->m_Alpha == 0.0f);
+}
+
+static void test_stick_highlight_and_cancel(void) {
+    setup_player(2);
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+    CBarrel *barrel = barrel_of();
+
+    /* Hold wheel button + right stick down (6 o'clock -> slot 4, weapon 5). */
+    fake_weapon_input.held = 1;
+    fake_weapon_input.pressed = 1;
+    fake_weapon_input.stick_x = 0.0f;
+    fake_weapon_input.stick_y = 1.0f;
+    step_frame();
+    assert(barrel->m_Selected == 4);
+
+    /* Release equips weapon 5. */
+    fake_weapon_input.held = 0;
+    fake_weapon_input.stick_y = 0.0f;
+    step_frame();
+    assert(actor->nextWeapon == 5);
+
+    /* Right stick takes over cleanly even after prior mouse drift during the same hold,
+     * returning the stick to center retains the highlighted sector, and releasing commits it. */
+    actor->selectedAction = 5;
+    fake_weapon_input.held = 1;
+    fake_weapon_input.pressed = 1;
+    fake_weapon_input.mouse_x = 40.0f; /* mouse points 3 o'clock -> slot 2 (weapon 3) */
+    fake_weapon_input.mouse_y = 0.0f;
+    fake_weapon_input.stick_x = 0.0f;
+    fake_weapon_input.stick_y = 0.0f;
+    staged_look_calls = 0;
+    step_frame();
+    assert(barrel->m_Selected == 2);
+    assert(staged_look_calls == 0);
+    /* Now move right stick left (9 o'clock -> slot 6, weapon 7) with zero mouse motion. */
+    fake_weapon_input.stick_x = -1.0f;
+    fake_weapon_input.stick_y = 0.0f;
+    step_frame();
+    assert(barrel->m_Selected == 6);
+    assert(staged_look_calls == 0);
+    /* Return right stick to center while still holding L2: keeps slot 6 highlighted. */
+    fake_weapon_input.stick_x = 0.0f;
+    fake_weapon_input.stick_y = 0.0f;
+    step_frame();
+    assert(barrel->m_Selected == 6);
+    /* Release L2: commits weapon 7. */
+    fake_weapon_input.held = 0;
+    step_frame();
+    assert(actor->nextWeapon == 7);
+
+    /* Holding L2 without moving stick and releasing keeps current weapon unchanged. */
+    actor->selectedAction = 7;
+    actor->nextWeapon = 7;
+    fake_weapon_input.held = 1;
+    fake_weapon_input.pressed = 1;
+    step_frame();
+    assert(barrel->m_Selected == 6);
+    fake_weapon_input.held = 0;
+    step_frame();
+    assert(actor->nextWeapon == 7);
+
+    /* Now reopen, highlight right (3 o'clock -> slot 2, weapon 3), and cancel with Escape. */
+    actor->selectedAction = 5;
+    actor->nextWeapon = 5;
+    fake_weapon_input.held = 1;
+    fake_weapon_input.pressed = 1;
+    fake_weapon_input.stick_x = 1.0f;
+    fake_weapon_input.stick_y = 0.0f;
+    step_frame();
+    assert(barrel->m_Selected == 2);
+    fake_weapon_input.held = 0;
+    fake_weapon_input.cancel = 1;
+    step_frame();
+    assert(actor->nextWeapon == 5); /* Unchanged on cancel. */
+    assert(barrel->m_Mode == 3);
+}
+
+static void test_dpad_left_right_cycle_weapons(void) {
+    setup_player(3);
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+
+    /* Dpad Right (0x0100 = NEXT_WEAPON) cycles up: 0 -> 3 -> 5 -> 7 -> 0. */
+    g_controllerProfiles[0].pressedButtons = 0x0100;
+    g_controllerProfiles[0].buttons = 0x0100;
+    step_frame();
+    assert(actor->nextWeapon == 3);
+    assert((arena.input.pressedButtons & 0x0300) == 0);
+    actor->selectedAction = 3;
+
+    g_controllerProfiles[0].pressedButtons = 0x0100;
+    step_frame();
+    assert(actor->nextWeapon == 5);
+    actor->selectedAction = 5;
+
+    /* Dpad Left (0x0200 = PREVIOUS_WEAPON) cycles down: 5 -> 3 -> 0 -> 7. */
+    g_controllerProfiles[0].pressedButtons = 0x0200;
+    g_controllerProfiles[0].buttons = 0x0200;
+    step_frame();
+    assert(actor->nextWeapon == 3);
+    assert((arena.input.pressedButtons & 0x0300) == 0);
+    actor->selectedAction = 3;
+
+    g_controllerProfiles[0].pressedButtons = 0x0200;
+    step_frame();
+    assert(actor->nextWeapon == 0);
+    actor->selectedAction = 0;
+
+    g_controllerProfiles[0].pressedButtons = 0x0200;
+    step_frame();
+    assert(actor->nextWeapon == 7);
+}
+
+int main(void) {
+    test_tab_hold_mouse_select_and_release();
+    test_stick_highlight_and_cancel();
+    test_dpad_left_right_cycle_weapons();
+    puts("native_wheel: ok");
+    return 0;
+}

@@ -1,0 +1,89 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "render/native_render.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static void check(int cond, const char *msg) {
+    if (!cond) {
+        fprintf(stderr, "FAIL: %s\n", msg);
+        exit(1);
+    }
+}
+
+int main(void) {
+    n64c_native_render_reset();
+    check(!n64c_native_render_has_pending(), "starts empty");
+
+    /* Zero alpha overlay must be ignored (matches SetN64_DrawColorRectangle). */
+    n64c_native_render_submit_transition_overlay(255, 0, 0, 0, 320, 240);
+    check(!n64c_native_render_has_pending(), "zero-alpha transition ignored");
+
+    /* Submit transition overlay and build for 1920x1080 (16:9). */
+    n64c_native_render_submit_transition_overlay(255, 64, 32, 128, 320, 240);
+    check(n64c_native_render_has_pending() && n64c_native_render_pending_count() == 1,
+          "transition queued");
+
+    N64cNativeRenderScratch scratch;
+    R_CommandList list;
+    R_RenderStats stats;
+    check(n64c_native_render_consume_command_list(1920, 1080, &scratch, &list, &stats),
+          "consume 1920x1080 transition list");
+    check(!n64c_native_render_has_pending(), "queue drained after consume");
+    check(R_Validate(&list), "consumed list is valid");
+    check(list.pass_count == 1 && list.passes[0].has_mesh, "one overlay pass");
+    check(list.passes[0].viewport.enabled && list.passes[0].viewport.width == 1920.0f &&
+              list.passes[0].viewport.height == 1080.0f,
+          "1920x1080 viewport");
+    check(list.passes[0].clear_flags == R_CLEAR_NONE, "overlay composes without clearing");
+    check(list.passes[0].draw_state_count == 1 &&
+              list.passes[0].draw_states[0].blend_mode == R_BLEND_ALPHA &&
+              !list.passes[0].draw_states[0].depth_test,
+          "alpha blend without depth test");
+    check(stats.pass_count == 1 && stats.batch_count == 1 && stats.triangle_count == 2 &&
+              stats.retired_gbi_commands == 0,
+          "telemetry counters exact and zero retired GBI");
+
+    R_RenderStats recorded;
+    check(n64c_native_render_last_stats(&recorded) && recorded.triangle_count == 2 &&
+              recorded.retired_gbi_commands == 0,
+          "last stats snapshot recorded");
+
+    /* Submit two stacked overlays and build for 640x480 (4:3). */
+    n64c_native_render_submit_transition_overlay(0, 0, 0, 200, 320, 240);
+    n64c_native_render_submit_color_rect(255, 255, 255, 100, 80, 60, 240, 180, 320, 240);
+    check(n64c_native_render_pending_count() == 2, "two overlays queued");
+    check(n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats),
+          "consume 640x480 multi-overlay list");
+    check(R_Validate(&list) && stats.pass_count == 1 && stats.triangle_count == 4 &&
+              stats.retired_gbi_commands == 0,
+          "640x480 multi-overlay stats exact");
+
+    /* Empty consume returns false cleanly. */
+    check(!n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats),
+          "empty consume returns false");
+
+    /* A reference size that is not positive is refused and counted: it never becomes a 320 by 240 overlay. */
+    n64c_native_render_reset();
+    check(n64c_native_render_refused_count() == 0, "no refusal yet");
+    n64c_native_render_submit_transition_overlay(0, 0, 0, 255, 0, 240);
+    n64c_native_render_submit_transition_overlay(0, 0, 0, 255, 320, 0);
+    n64c_native_render_submit_color_rect(0, 0, 0, 255, 0, 0, 10, 10, -1, 240);
+    check(!n64c_native_render_has_pending() && n64c_native_render_refused_count() == 3,
+          "a zero or negative reference size is refused, not defaulted");
+    /* An empty rectangle and a zero alpha draw nothing and are no error. */
+    n64c_native_render_submit_color_rect(0, 0, 0, 255, 10, 10, 10, 20, 320, 240);
+    n64c_native_render_submit_color_rect(0, 0, 0, 0, 0, 0, 10, 10, 320, 240);
+    check(n64c_native_render_refused_count() == 3 && n64c_native_render_dropped_count() == 0,
+          "nothing to draw is not counted");
+
+    /* The queue holds N64C_NATIVE_MAX_OVERLAYS: the next overlay is dropped and counted, never lost silently. */
+    for (int i = 0; i < N64C_NATIVE_MAX_OVERLAYS + 2; ++i)
+        n64c_native_render_submit_color_rect(255, 255, 255, 255, 0, 0, 10, 10, 320, 240);
+    check(n64c_native_render_pending_count() == N64C_NATIVE_MAX_OVERLAYS, "the queue stops at its capacity");
+    check(n64c_native_render_dropped_count() == 2, "each overlay past the capacity is counted");
+    n64c_native_render_reset();
+
+    puts("native_render: transition overlay seam and telemetry verified");
+    return 0;
+}

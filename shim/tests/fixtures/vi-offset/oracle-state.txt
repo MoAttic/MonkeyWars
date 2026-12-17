@@ -1,0 +1,48 @@
+STATE|305|1
+#0  0x00005555558510cd in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|305|0
+#0  0x000055555585108e in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|306|1
+#0  0x00005555558510cd in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|306|0
+#0  0x000055555585108e in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|307|1
+#0  0x00005555558510cd in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|307|0
+#0  0x000055555585108e in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|307|1
+#0  0x0000555555aa0824 in Tsmos_UpdateFrontend ()
+#1  0x0000555555ae0654 in OnScreen_DrawStatusBars ()
+#2  0x00005555559f8301 in SetN64_DrawSessionWithRoundTimeout ()
+STATE|308|0
+#0  0x000055555585108e in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|309|1
+#0  0x00005555558510cd in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|309|0
+#0  0x000055555585108e in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|310|1
+#0  0x00005555558510cd in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()
+STATE|310|0
+#0  0x000055555585108e in Control_PollControllerPaks ()
+#1  0x00005555559d5738 in Sched_HandleRetrace ()
+#2  0x00005555559d68e9 in Sched_RunEventLoop ()

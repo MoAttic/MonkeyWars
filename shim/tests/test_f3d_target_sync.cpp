@@ -1,0 +1,515 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The render-target sync backend forwards the interpreter's calls and adds nothing between them: no synchronisation at a
+// target switch or a copy. The call order is recorded from the task that hung the port on the second menu screen of the
+// PORT-PLAY-MATCH movie (Return at screen 1): two cleared targets, the 160-draw pass into the game framebuffer, then the
+// window. The world pass composites the union of its draws' scissors.
+#include "../fast3d/f3d_target_sync.h"
+#if RAGE_NATIVE_SETTINGS
+#include "../fast3d/f3d_native_raster.h"
+#include "../fast3d/f3d_widescreen.h"
+#include "fast/interpreter.h"
+#endif
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+
+static int failures, checks;
+#define CHECK(c) do { ++checks; if (!(c)) { ++failures; std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); } } while (0)
+
+// Records the calls the interpreter makes; everything else is outside this test's concern.
+struct Recorder final : Fast::GfxRenderingAPI {
+    std::vector<std::string>* log;
+    int next_fb = 7;
+    N64c::F3dWorldRect viewport{}, scissor{};
+    explicit Recorder(std::vector<std::string>* l) : log(l) {}
+    const char* GetName() override { return "recorder"; }
+    int GetMaxTextureSize() override { return 0; }
+    Fast::GfxClipParameters GetClipParameters() override { return {}; }
+    void UnloadShader(Fast::ShaderProgram*) override {}
+    void LoadShader(Fast::ShaderProgram*) override {}
+    void ClearShaderCache() override {}
+    Fast::ShaderProgram* CreateAndLoadNewShader(uint64_t, uint64_t) override { return nullptr; }
+    Fast::ShaderProgram* LookupShader(uint64_t, uint64_t) override { return nullptr; }
+    void ShaderGetInfo(Fast::ShaderProgram*, uint8_t* inputs, bool textures[2]) override
+    {
+        *inputs = 0;
+        textures[0] = textures[1] = false;
+    }
+    uint32_t NewTexture() override { return 0; }
+    void SelectTexture(int, uint32_t) override {}
+    void UploadTexture(const uint8_t*, uint32_t, uint32_t) override {}
+    void SetSamplerParameters(int, bool, uint32_t, uint32_t) override {}
+    void SetDepthTestAndMask(bool, bool) override {}
+    void SetZmodeDecal(bool) override {}
+    void SetViewport(int x, int y, int w, int h) override { viewport = {x, y, w, h}; }
+    void SetScissor(int x, int y, int w, int h) override { scissor = {x, y, w, h}; }
+    void SetUseAlpha(bool) override {}
+    void DrawTriangles(float[], size_t, size_t) override { log->push_back("draw"); }
+    void Init() override {}
+    void OnResize() override {}
+    void StartFrame() override {}
+    void EndFrame() override {}
+    void FinishRender() override {}
+    int CreateFramebuffer() override { return next_fb++; }
+    void UpdateFramebufferParameters(int id, uint32_t w, uint32_t h, uint32_t samples, bool, bool, bool, bool) override
+    {
+        log->push_back("size " + std::to_string(id) + " " + std::to_string(w) + "x" + std::to_string(h) +
+                       " " + std::to_string(samples));
+    }
+    void StartDrawToFramebuffer(int id, float) override { log->push_back("target " + std::to_string(id)); }
+#if RAGE_NATIVE_SETTINGS
+    void CopyFramebuffer(int, int, int, int, int, int, int, int, int, int, bool filtered) override
+    {
+        log->push_back(filtered ? "copy filtered" : "copy");
+    }
+#else
+    void CopyFramebuffer(int, int, int, int, int, int, int, int, int, int) override { log->push_back("copy"); }
+#endif
+    void ClearFramebuffer(bool, bool) override { log->push_back("clear"); }
+    void ReadFramebufferToCPU(int, uint32_t, uint32_t, uint16_t*) override {}
+    void ResolveMSAAColorBuffer(int d, int s) override
+    {
+        log->push_back("resolve " + std::to_string(s) + " to " + std::to_string(d));
+    }
+    std::unordered_map<std::pair<float, float>, uint16_t, Fast::hash_pair_ff>
+    GetPixelDepth(int, const std::set<std::pair<float, float>>&) override { return {}; }
+    // Each image's colour and depth texture names are its id plus 100 and plus 200, so a call shows whose it read.
+    void* GetFramebufferTextureId(int id) override { return (void*)(uintptr_t)(100 + id); }
+#if RAGE_NATIVE_SETTINGS
+    void* GetFramebufferDepthTextureId(int id) override { return (void*)(uintptr_t)(200 + id); }
+#endif
+    void SelectTextureFb(int) override {}
+    void DeleteTexture(uint32_t) override {}
+    void SetTextureFilter(Fast::FilteringMode) override {}
+    Fast::FilteringMode GetTextureFilter() override { return {}; }
+    void SetSrgbMode() override {}
+    ImTextureID GetTextureById(int) override { return {}; }
+    void SetCurrentPrimDepth(float) override {}
+};
+
+struct WorldRecorder final : N64c::F3dWorldPass {
+    std::vector<std::string>* log;
+    bool drawable = true;
+    N64c::F3dWorldRect clip{};
+    explicit WorldRecorder(std::vector<std::string>* log) : log(log) {}
+    bool Begin(uint32_t w, uint32_t h, bool area) override
+    {
+        log->push_back("world " + std::to_string(w) + "x" + std::to_string(h) + (area ? " area" : ""));
+        return drawable;
+    }
+    void Bind() const override { log->push_back("bind world"); }
+    void End(int w, int h, N64c::F3dWorldRect clip, bool area) override
+    {
+        CHECK(w == 800);
+        CHECK(h == 600);
+        this->clip = clip;
+        log->push_back(area ? "composite area" : "composite");
+    }
+    void SealInPlace(const N64c::F3dWorldSurface& surface, N64c::F3dWorldRect clip) override
+    {
+        this->clip = clip;
+        log->push_back("seal " + std::to_string(surface.width) + "x" + std::to_string(surface.height) + " color " +
+                       std::to_string(surface.color) + " depth " + std::to_string(surface.depth));
+    }
+};
+
+#if RAGE_NATIVE_SETTINGS
+// The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on
+// any frame. Each range is sealed on the surface it drew into, over the union of its draws' scissors, live and under the
+// pause menu that draws after the range closes. The seal reads the surface's own colour and depth textures in place.
+// A multisampled frame, a range over two surfaces and an untracked surface are left alone.
+static void native_scale_world_is_sealed_in_place(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    float vertices[84] = {};
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 1280, 800);
+    sync.TrackColorSurface(5, 320, 240);
+    sync.SetViewport(0, 0, 1280, 800);
+
+    sync.ConfigureWorldPass(&world, 3, 100, false);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    CHECK(!sync.WorldBound());
+    sync.SetScissor(0, 0, 1280, 800);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.SetScissor(10, 20, 30, 40);
+    sync.DrawTriangles(vertices, 84, 2);
+    const auto live = sync.EndWorld();
+    // The pause menu draws over the sealed view.
+    sync.SetScissor(100, 100, 200, 100);
+    sync.DrawTriangles(vertices, 84, 2);
+    CHECK(live.id == -1);
+    CHECK(world.clip.x == 0 && world.clip.y == 0 && world.clip.width == 1280 && world.clip.height == 800);
+    const std::vector<std::string> sealed = {"target 3", "draw", "draw", "seal 1280x800 color 103 depth 203", "draw"};
+    CHECK(log == sealed);
+    CHECK(inner.scissor.x == 100 && inner.scissor.width == 200);
+
+    // A scaled pass the world target refuses is sealed in place too.
+    log.clear();
+    world.drawable = false;
+    sync.ConfigureWorldPass(&world, 3, 200, true);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.SetScissor(4, 8, 400, 300);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    world.drawable = true;
+    const std::vector<std::string> refused = {"target 3", "world 2560x1600 area", "draw", "seal 1280x800 color 103 depth 203"};
+    CHECK(log == refused);
+    CHECK(world.clip.x == 4 && world.clip.width == 400);
+
+    // A range with no draw, one over two surfaces, and one on a surface the sync does not track: nothing to seal.
+    log.clear();
+    sync.ConfigureWorldPass(&world, -1, 100, false);
+    sync.BeginWorld();
+    sync.EndWorld();
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.StartDrawToFramebuffer(5, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(9, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    for (const std::string& call : log) CHECK(call.rfind("seal", 0) != 0);
+
+    // Under MSAA the surface resolves partial coverage itself.
+    log.clear();
+    sync.SetColorSamples(4);
+    sync.ConfigureWorldPass(&world, -1, 100, false);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    for (const std::string& call : log) CHECK(call.rfind("seal", 0) != 0);
+}
+#endif
+
+#if RAGE_NATIVE_SETTINGS
+static void hud_rectangles_reach_the_vertex_buffer(Recorder& renderer)
+{
+    Fast::Interpreter gfx;
+    gfx.mRapi = &renderer;
+    gfx.mCurDimensions.width = 1920;
+    gfx.mCurDimensions.height = 1080;
+    gfx.mFrameBuffers.emplace(1, Fast::FBInfo{480, 360, 1920, 1080, 480, 360, true, false});
+    gfx.mActiveFrameBuffer = gfx.mFrameBuffers.find(1);
+    gfx.mFbActive = true;
+    gfx.mRdp->scissor = {240, 0, 1440, 1080};
+
+    // Sample the health and frag-counter spans in pause2 at poll 9250, in 480x360 coordinates. The health counter is
+    // placed from the view's left edge and the frag counter from its right edge: each declares that anchor.
+    struct Hud {
+        int first, second;
+        unsigned anchor;
+    };
+    for (const auto& span : {Hud{40, 89, N64c::WideLeft}, Hud{395, 447, N64c::WideRight}}) {
+        N64c::g_wide_hud_anchor = N64c::WideNone;
+        gfx.GfxDrawRectangle(span.first * 4, 40, span.second * 4, 84);
+        CHECK(gfx.mBufVboLen == 60); // two triangles, ten floats per vertex (pos4 + dynPos3 + dynNrm3)
+        const std::vector<float> centered(gfx.mBufVbo, gfx.mBufVbo + gfx.mBufVboLen);
+        gfx.Flush();
+
+        N64c::g_wide_hud_anchor = span.anchor;
+        gfx.GfxDrawRectangle(span.first * 4, 40, span.second * 4, 84);
+        N64c::g_wide_hud_anchor = N64c::WideNone;
+        const float clip_shift = span.anchor == N64c::WideLeft ? -0.25f : 0.25f; // 240 of 1920 target pixels
+        bool uploaded_shift = gfx.mBufVboLen == centered.size();
+        for (size_t i = 0; i < gfx.mBufVboLen && i < centered.size(); ++i) {
+            const float expected = centered[i] + (i % 10 == 0 ? clip_shift : 0.0f);
+            uploaded_shift &= std::fabs(gfx.mBufVbo[i] - expected) < 0.0001f;
+        }
+        CHECK(uploaded_shift);
+        gfx.Flush();
+    }
+}
+
+static void hud_texrect_before_anchor_end_skips_native_preset21(Recorder& renderer)
+{
+    struct StubPreset21Source final : N64c::Preset21RasterSource {
+        unsigned reads = 0;
+        std::vector<N64c::RdpCombinerSample> src;
+        std::vector<N64c::RdpMemorySample> dst, heads;
+        bool Read(const N64c::Preset21Draw& draw, N64c::Preset21Packet& packet) override
+        {
+            ++reads;
+            const auto bounds = N64c::Preset21WriteBounds(draw);
+            const unsigned w = bounds.right - bounds.left, h = bounds.bottom - bounds.top;
+            if (!w || !h) return false;
+            src.assign(w * h, {{255, 255, 255}, 128});
+            dst.assign(w * h, {0x0001, 3});
+            heads.assign(h, {0x0001, 3});
+            packet = {bounds, false, src, dst, heads};
+            return true;
+        }
+    };
+    StubPreset21Source source;
+    unsigned presents = 0;
+    auto present = [](void* ctx, const N64c::Preset21Packet&, std::span<const uint16_t>,
+                      const N64c::RasterViewport&) -> bool {
+        ++(*static_cast<unsigned*>(ctx));
+        return true;
+    };
+    N64c::Preset21RasterPass pass{N64c::kPreset21Request, source, &presents, present, {}};
+
+    Fast::Interpreter gfx;
+    gfx.mRapi = &renderer;
+    gfx.mCurDimensions.width = 1920;
+    gfx.mCurDimensions.height = 1080;
+    gfx.mFrameBuffers.emplace(1, Fast::FBInfo{480, 360, 1920, 1080, 480, 360, true, false});
+    gfx.mActiveFrameBuffer = gfx.mFrameBuffers.find(1);
+    gfx.mFbActive = true;
+    gfx.mRdp->scissor = {240, 0, 1440, 1080};
+    gfx.mRdp->native_scissor[0] = 0;
+    gfx.mRdp->native_scissor[1] = 0;
+    gfx.mRdp->native_scissor[2] = 480 * 4;
+    gfx.mRdp->native_scissor[3] = 360 * 4;
+    gfx.mRdp->native_scissor_valid = true;
+    gfx.mRdp->native_rgba16 = true;
+    gfx.mRdp->color_image_address = reinterpret_cast<void*>(0x10000);
+    gfx.mRdp->z_buf_address = reinterpret_cast<void*>(0x20000);
+    gfx.mRdp->other_mode_h = 0x102c10;
+    gfx.mRdp->other_mode_l = 0x00504240;
+    gfx.mRdp->combine_mode = N64c::kPreset21Combine;
+    gfx.mRdp->env_color = {255, 255, 255, 128};
+    gfx.mRdp->prim_color = {200, 200, 200, 255};
+
+    // Integer-aligned final HUD glyph before n64c_f3d_hud_end (top-right FPS "S", placed from the right edge).
+    const int32_t ulx = 424 * 4, uly = 18 * 4, lrx = 440 * 4, lry = 26 * 4;
+    N64c::g_wide_hud_anchor = N64c::WideNone;
+    // The interpreter's idle context asks for no shadow replay.
+    gfx.GfxDpTextureRectangle(ulx, uly, lrx, lry, 0, 0, 0, 1 << 10, 1 << 10, false);
+    CHECK(gfx.mBufVboLen == 60);
+    const std::vector<float> centered(gfx.mBufVbo, gfx.mBufVbo + gfx.mBufVboLen);
+    gfx.Flush();
+
+    // A task whose request names another state is not replayed in preset 21's.
+    N64c::Preset21RasterPass other{N64c::ShadowRequest{{0x20001u, 0xc00u, 0x111111u, 0x222222u}, 1}, source, &presents,
+                                   present, {}};
+    N64c::DrawContext other_draw;
+    other_draw.shadow = &other;
+    gfx.mN64cDraw = &other_draw;
+    gfx.GfxDpTextureRectangle(ulx, uly, lrx, lry, 0, 0, 0, 1 << 10, 1 << 10, false);
+    CHECK(source.reads == 0 && presents == 0);
+    gfx.Flush();
+
+    N64c::DrawContext draw;
+    draw.shadow = &pass;
+    gfx.mN64cDraw = &draw;
+
+    // Inside a right anchored HUD span right before n64c_f3d_hud_end, the G_TEXRECT must bypass
+    // preset21_pass and reach Fast3D with the +240px (+0.25 clip) widescreen shift.
+    N64c::g_wide_hud_anchor = N64c::WideRight;
+    gfx.GfxDpTextureRectangle(ulx, uly, lrx, lry, 0, 0, 0, 1 << 10, 1 << 10, false);
+    N64c::g_wide_hud_anchor = N64c::WideNone;
+    CHECK(source.reads == 0);
+    CHECK(presents == 0);
+    CHECK(gfx.mBufVboLen == centered.size());
+    bool shifted = gfx.mBufVboLen == centered.size();
+    for (size_t i = 0; i < gfx.mBufVboLen && i < centered.size(); ++i) {
+        const float expected = centered[i] + (i % 10 == 0 ? 0.25f : 0.0f);
+        shifted &= std::fabs(gfx.mBufVbo[i] - expected) < 0.0001f;
+    }
+    CHECK(shifted);
+    CHECK(renderer.scissor.x == 240 && renderer.scissor.width == 1680);
+    gfx.Flush();
+
+    // Outside the HUD anchor (unanchored Preset 21 transition), preset21_pass still runs.
+    gfx.GfxDpTextureRectangle(ulx, uly, lrx, lry, 0, 0, 0, 1 << 10, 1 << 10, false);
+    CHECK(source.reads == 1);
+    CHECK(presents == 1);
+    CHECK(gfx.mBufVboLen == 0);
+}
+#endif
+
+// The composite covers every draw of the world pass, whichever came first. A sky drawn first with a narrow scissor, then
+// the 3D view with a wider one, must not crop the world to the sky's rectangle; a draw with an empty scissor adds nothing.
+static void world_clip_is_the_union_of_the_draws(Recorder& inner, WorldRecorder& world)
+{
+    std::vector<std::string>* log = world.log;
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 800, 600);
+    float vertices[84] = {};
+    world.drawable = true;
+    sync.ConfigureWorldPass(std::addressof(world), 3, 100, true);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.SetScissor(100, 50, 200, 100);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.SetScissor(0, 0, 0, 40);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.SetScissor(40, 80, 500, 300);
+    sync.DrawTriangles(vertices, 84, 2);
+    const auto result = sync.EndWorld();
+    CHECK(result.id == 3);
+    CHECK(world.clip.x == 40 && world.clip.y == 50 && world.clip.width == 500 && world.clip.height == 330);
+    log->clear();
+}
+
+#if RAGE_NATIVE_SETTINGS
+// A render target the GL allocates holds undefined texels: on NVIDIA whatever the memory held, on Mesa zeros. The seal
+// reads a view's depth across its whole clip and replays draw onto sub-surfaces nothing cleared, so every image the
+// interpreter allocates or resizes is cleared at once (colour and depth), and the target that was bound is bound again,
+// the world target included. The window, multisampled images and images that are no render target are left alone, and
+// an image updated at the size it already has is not cleared again.
+static void new_images_start_cleared(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    float vertices[84] = {};
+    N64c::F3dTargetSync sync(inner);
+    sync.StartDrawToFramebuffer(5, 1);
+    log.clear();
+    sync.UpdateFramebufferParameters(9, 320, 240, 1, true, true, true, true);
+    CHECK((log == std::vector<std::string>{"size 9 320x240 1", "target 9", "clear", "target 5"}));
+    log.clear();
+    sync.UpdateFramebufferParameters(9, 320, 240, 1, true, true, true, true);
+    CHECK((log == std::vector<std::string>{"size 9 320x240 1"}));
+    log.clear();
+    sync.UpdateFramebufferParameters(9, 640, 480, 1, true, true, true, true);
+    CHECK((log == std::vector<std::string>{"size 9 640x480 1", "target 9", "clear", "target 5"}));
+    log.clear();
+    sync.UpdateFramebufferParameters(0, 1920, 1080, 1, false, true, true, true);
+    sync.UpdateFramebufferParameters(10, 640, 480, 4, true, true, true, true);
+    sync.UpdateFramebufferParameters(12, 640, 480, 1, false, false, false, false);
+    CHECK((log == std::vector<std::string>{"size 0 1920x1080 1", "size 10 640x480 4", "size 12 640x480 1"}));
+
+    // A replay's sub-surface allocated inside a scaled world range: cleared, then the world target is bound again.
+    sync.TrackColorSurface(3, 800, 600);
+    sync.SetViewport(0, 0, 800, 600);
+    sync.SetScissor(0, 0, 800, 600);
+    sync.ConfigureWorldPass(&world, 3, 200, true);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    CHECK(sync.WorldBound());
+    log.clear();
+    sync.UpdateFramebufferParameters(11, 800, 600, 1, true, true, true, true);
+    CHECK((log == std::vector<std::string>{"size 11 800x600 1", "target 11", "clear", "target 3", "bind world"}));
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    inner.log = nullptr;
+}
+#endif
+
+int main()
+{
+    std::vector<std::string> log;
+    Recorder inner(&log);
+    N64c::F3dTargetSync sync(inner);
+    float vertices[84] = {};
+    sync.TrackColorSurface(3, 640, 480);
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.ClearFramebuffer(false, true);
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.ClearFramebuffer(false, true);
+    sync.StartDrawToFramebuffer(1, 1);
+    for (int i = 0; i < 160; i++)
+        sync.DrawTriangles(vertices, 84, 2);
+    sync.CopyFramebuffer(0, 1, 0, 0, 640, 480, 0, 0, 640, 480);
+    sync.StartDrawToFramebuffer(0, 1);
+    sync.ClearFramebuffer(true, true);
+
+    std::vector<std::string> expected = { "target 3", "clear", "target 3", "clear", "target 1" };
+    expected.insert(expected.end(), 160, "draw");
+    for (const char* call : { "copy", "target 0", "clear" })
+        expected.push_back(call);
+    CHECK(log == expected); // the interpreter's calls in order, nothing added between them
+    CHECK(std::string(sync.GetName()) == "recorder");
+    log.clear();
+    sync.SetColorSamples(4);
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.StartDrawToFramebuffer(0, 1);
+    sync.CopyFramebuffer(0, 3, 0, 0, 640, 480, 0, 0, 1280, 720);
+    const std::vector<std::string> multisample = {"size 7 640x480 4", "target 7", "clear",
+        "draw", "target 7", "resolve 7 to 3", "target 0", "copy"};
+    CHECK(log == multisample);
+#if RAGE_NATIVE_SETTINGS
+    // The VI copy says whether it interpolates in its own call, and the wrapper hands it on.
+    log.clear();
+    sync.CopyFramebuffer(0, 3, 0, 0, 640, 480, 0, 0, 1280, 720, true);
+    sync.CopyFramebuffer(0, 3, 0, 0, 640, 480, 0, 0, 640, 480, false);
+    CHECK(log.size() >= 2 && log[log.size() - 2] == "copy filtered" && log.back() == "copy");
+#endif
+
+    log.clear();
+    sync.UpdateFramebufferParameters(3, 800, 600, 1, true, true, true, true);
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.StartDrawToFramebuffer(0, 1);
+    // Repeated reads of an active MSAA surface without intervening draws resolve only once.
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.GetFramebufferTextureId(3);
+    sync.GetFramebufferTextureId(3);
+    sync.CopyFramebuffer(0, 3, 0, 0, 800, 600, 0, 0, 800, 600);
+    sync.StartDrawToFramebuffer(0, 1);
+    sync.SetColorSamples(0);
+    sync.StartDrawToFramebuffer(3, 1);
+    std::vector<std::string> resized = {"size 3 800x600 1", "size 7 800x600 4", "target 7",
+        "clear", "resolve 7 to 3", "target 0", "target 7", "draw", "resolve 7 to 3", "copy", "target 0", "target 3"};
+#if RAGE_NATIVE_SETTINGS
+    // The resized image is cleared where it was allocated, and the window is bound again (new_images_start_cleared).
+    resized.insert(resized.begin() + 1, {"target 3", "clear", "target 0"});
+#endif
+    CHECK(log == resized);
+
+    log.clear();
+    N64c::F3dTargetSync incomplete(inner, {}, [] { return false; });
+    incomplete.TrackColorSurface(3, 800, 600);
+    incomplete.SetColorSamples(8);
+    incomplete.StartDrawToFramebuffer(3, 1);
+    incomplete.StartDrawToFramebuffer(0, 1);
+    const std::vector<std::string> fallback = {"size 8 800x600 8", "target 3", "target 0"};
+    CHECK(log == fallback);
+
+    WorldRecorder world(std::addressof(log));
+    for (int scale : {50, 150, 200}) {
+        log.clear();
+        sync.ConfigureWorldPass(std::addressof(world), 3, scale, true);
+        sync.SetViewport(8, 8, 800, 600);
+        sync.SetScissor(4, 8, 400, 300);
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(3, 1);
+        CHECK(sync.WorldBound());
+        CHECK(inner.viewport.x == 8 * scale / 100);
+        CHECK(inner.scissor.width == 400 * scale / 100);
+        sync.DrawTriangles(vertices, 84, 2);
+        sync.EndWorld();
+        CHECK(world.clip.x == 4 && world.clip.y == 8 && world.clip.width == 400 && world.clip.height == 300);
+        CHECK(!sync.WorldBound());
+        CHECK(inner.viewport.x == 8);
+        CHECK(inner.scissor.width == 400);
+        sync.DrawTriangles(vertices, 84, 2);
+        const std::string size = "world " + std::to_string(800 * scale / 100) + "x" +
+                                 std::to_string(600 * scale / 100) + (scale > 100 ? " area" : "");
+        const std::vector<std::string> plan = {"target 3", size, "bind world", "clear", "bind world",
+            "draw", scale > 100 ? "composite area" : "composite", "draw"};
+        CHECK(log == plan);
+    }
+    world.drawable = false;
+    sync.ConfigureWorldPass(std::addressof(world), 3, 200, true);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    CHECK(!sync.WorldBound());
+    CHECK(inner.viewport.x == 8);
+    sync.EndWorld();
+
+    world_clip_is_the_union_of_the_draws(inner, world);
+#if RAGE_NATIVE_SETTINGS
+    native_scale_world_is_sealed_in_place(inner);
+    new_images_start_cleared(inner);
+    inner.log = &log;
+    hud_rectangles_reach_the_vertex_buffer(inner);
+    hud_texrect_before_anchor_end_skips_native_preset21(inner);
+#endif
+    std::printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

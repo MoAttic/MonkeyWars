@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <algorithm>
+#include <utility>
 #include "../gfx/n64c_world_scale.h"
 #include "f3d_world_pass.h"
 
@@ -15,6 +16,11 @@ namespace N64c {
 struct F3dWorldResult {
     int id;
     uint32_t width, height;
+};
+// What the interpreter asked of the GL through this backend since the counts were last taken: draw calls, changes of
+// the bound target, and world seals.
+struct F3dDrawCounts {
+    uint32_t draws = 0, binds = 0, seals = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -70,6 +76,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         return {world_id, (uint32_t)world_width, (uint32_t)world_height};
     }
     bool WorldBound() const { return world_bound; }
+    F3dDrawCounts TakeCounts() { return std::exchange(counts, {}); }
 
     const char* GetName() override { return in.GetName(); }
     int GetMaxTextureSize() override { return in.GetMaxTextureSize(); }
@@ -121,6 +128,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         }
 #endif
         if (active_color != -1) active_dirty = true;
+        ++counts.draws;
         in.DrawTriangles(b, n, t);
     }
     void Init() override { in.Init(); }
@@ -309,6 +317,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
                                        width, height, msaa ? (int)seal_samples : 1};
         world_pass->SetSealReach(ReachOf(seal_id, height));
         world_pass->SealInPlace(textures, seal_clip);
+        ++counts.seals;
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
     }
@@ -317,6 +326,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     // Every target the inner backend draws to is bound here, so a clear of a new image can bind it back.
     void BindInner(int id, float noise)
     {
+        if (id != bound_id) ++counts.binds;
         bound_id = id;
         in.StartDrawToFramebuffer(id, noise);
     }
@@ -361,6 +371,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int active_color = -1, active_draw = -1;
     int bound_id = 0; // the target the inner backend draws to (BindInner)
     bool active_dirty = false;
+    F3dDrawCounts counts;
     Fast::GfxRenderingAPI& in;
     std::function<int()> create_color_target;
     std::function<bool()> color_target_complete;

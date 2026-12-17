@@ -87,6 +87,42 @@ static void test_stale_marker_inside_texrect_does_not_wedge(void)
     }
     n64c_dl_arena_free(&arena);
 }
+
+/* A split screen of 32 views: the root calls one list per view, and every view's list holds a begin marker at its first
+ * command and an end marker at its last. Each list finds its own two markers among all 64, wherever the list lies. */
+static void test_markers_of_many_views(void)
+{
+    N64cGfxMem mem = begin(0);
+    enum { views = 32, root_base = 0x1000, view_base = 0x2000, view_bytes = 0x40 };
+    const uintptr_t marker = 0xFD000000u;
+    at = root_base;
+    for (int v = 0; v < views; v++)
+        cmd(0xDE000000u, 0x80000000u + view_base + v * view_bytes);
+    cmd(0xDF000000u, 0);
+    N64cDlMarker markers[2 * views];
+    for (int v = 0; v < views; v++) {
+        const uint32_t list = view_base + v * view_bytes;
+        at = list;
+        cmd(0xE7000000u, 0);
+        cmd(0xE7000000u, 0);
+        cmd(0xDF000000u, 0);
+        markers[2 * v] = (N64cDlMarker){list, marker, 100 + v};
+        markers[2 * v + 1] = (N64cDlMarker){list + 16, marker, 200 + v};
+    }
+    const N64cDlHooks hooks = {.markers = markers, .marker_count = 2 * views};
+    N64cDlArena arena = {0};
+    N64cDlStats stats;
+    const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + root_base, &arena, &stats, &hooks);
+    CHECK(root && stats.lists == 1 + views && stats.bad == 0);
+    for (int v = 0; root && v < views; v++) {
+        const uintptr_t *list = (const uintptr_t *)root[v * 2 + 1];
+        CHECK(list[0] == marker && list[1] == (uintptr_t)(100 + v));
+        CHECK(op(list + 2) == 0xE7 && op(list + 4) == 0xE7);
+        CHECK(list[6] == marker && list[7] == (uintptr_t)(200 + v));
+        CHECK(op(list + 8) == 0xDF);
+    }
+    n64c_dl_arena_free(&arena);
+}
 #endif
 
 static N64cGfxMem make_replay_records(int word_order)
@@ -1093,6 +1129,7 @@ int main(void)
 #if RAGE_NATIVE_SETTINGS
     test_hud_markers_after_root_branch();
     test_stale_marker_inside_texrect_does_not_wedge();
+    test_markers_of_many_views();
 #endif
     test_cut_list();
     if (fails)

@@ -1287,7 +1287,26 @@ void* GfxRenderingAPIOGL::GetFramebufferTextureId(int fb_id) {
     return (void*)(uintptr_t)mFrameBuffers[fb_id].clrbuf;
 }
 ]=])
-    foreach(seam IN ITEMS filter_define fs_sig vs_sig sampler_block new_tex_block shader_runtime_block create_shader_block draw_vbo_block resolve_binding scanout_blit copy_signature dyn_fs_ret dyn_vs_ret fb_storage_block color_texture_getter)
+    set(clear_depth_region_block [=[
+    // Save current scissor state so callers don't need to manually invalidate.
+    GLint prevScissor[4];
+    GLboolean scissorWasEnabled = glIsEnabled(GL_SCISSOR_TEST);
+    glGetIntegerv(GL_SCISSOR_BOX, prevScissor);
+
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x, y, w, h);
+    glDepthMask(GL_TRUE);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glDepthMask(mCurrentDepthMask ? GL_TRUE : GL_FALSE);
+
+    // Restore previous scissor state.
+    glScissor(prevScissor[0], prevScissor[1], prevScissor[2], prevScissor[3]);
+    if (!scissorWasEnabled) {
+        glDisable(GL_SCISSOR_TEST);
+    }
+]=])
+    foreach(seam IN ITEMS filter_define fs_sig vs_sig sampler_block new_tex_block shader_runtime_block create_shader_block draw_vbo_block resolve_binding scanout_blit copy_signature dyn_fs_ret dyn_vs_ret fb_storage_block color_texture_getter
+            clear_depth_region_block)
         string(FIND "${fast3d_opengl}" "${${seam}}" found)
         if(found LESS 0)
             message(FATAL_ERROR "Fast3D OpenGL advanced video contract changed at ${seam}")
@@ -1304,6 +1323,21 @@ void* GfxRenderingAPIOGL::GetFramebufferTextureId(int fb_id) {
     string(REPLACE "${fs_sig}" "std::string GfxRenderingAPIOGL::BuildFsShader(const CCFeatures& cc_features, bool with_dyn, bool with_3pt, bool with_2d) {" fast3d_opengl "${fast3d_opengl}")
     string(REPLACE "${vs_sig}" "static std::string BuildVsShader(const CCFeatures& cc_features, bool with_dyn) {" fast3d_opengl "${fast3d_opengl}")
     string(REPLACE "${filter_define}" "{ \"o_three_point_filtering\", with_3pt }" fast3d_opengl "${fast3d_opengl}")
+    # Every split screen view clears its own depth (ClearDepthRegion) once a frame. The scissor it puts back is the one
+    # the backend tracks, not one read back from the GL: a readback stalls a driver that runs on its own thread.
+    string(REPLACE "${clear_depth_region_block}" [=[
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(x, y, w, h);
+    glDepthMask(GL_TRUE);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glDepthMask(mCurrentDepthMask ? GL_TRUE : GL_FALSE);
+    glScissor(mTrackedScissor[0], mTrackedScissor[1], mTrackedScissor[2], mTrackedScissor[3]);
+    if (mLastScissorEnabled == 0) {
+        glDisable(GL_SCISSOR_TEST);
+    } else {
+        mLastScissorEnabled = 1;
+    }
+]=] fast3d_opengl "${fast3d_opengl}")
     string(REPLACE "${new_tex_block}" [=[
     textures.resize(std::max(textures.size(), (size_t)ret + 1));
     textures[ret].cached_filter = -1;
@@ -2197,12 +2231,15 @@ if(BUILD_TESTING)
         set_tests_properties(n64c_f3d_split_screens_gl PROPERTIES LABELS image
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 300)
 
-        # Split screen wall seams through n64c_f3d_run: every view in 2P and 4P seals cleanly in place over its own clip.
+        # Split screen wall seams through n64c_f3d_run: every view in 2P and 4P seals cleanly in place over its own
+        # clip, and a steady split screen frame's copies, readbacks and allocations are counted at the GL seam.
         add_executable(n64c_test_f3d_split_seam "${fast3d_dir}/../tests/test_f3d_split_seam.cpp"
             "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
         target_include_directories(n64c_test_f3d_split_seam PRIVATE "${N64C_SHIM_DIR}/../code")
         target_link_libraries(n64c_test_f3d_split_seam PRIVATE n64c_fast3d)
         target_compile_options(n64c_test_f3d_split_seam PRIVATE -Wall -Wextra -Werror)
+        target_link_options(n64c_test_f3d_split_seam PRIVATE -Wl,--wrap=glBlitFramebuffer -Wl,--wrap=glGetIntegerv
+            -Wl,--wrap=glIsEnabled -Wl,--wrap=glTexImage2D)
         add_test(NAME n64c_f3d_split_seam
             COMMAND n64c_test_f3d_split_seam "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r"
                     "${CMAKE_CURRENT_BINARY_DIR}/f3d-split-seam.json")
@@ -2310,8 +2347,8 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     add_executable(n64c_test_f3d_world_seal_gl "${fast3d_dir}/../tests/test_f3d_world_seal.cpp")
     target_include_directories(n64c_test_f3d_world_seal_gl PRIVATE "${fast3d_dir}/..")
     target_link_libraries(n64c_test_f3d_world_seal_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)
-    # The test records the seal's copies and draws at the GL seam.
-    set(fast3d_world_seal_seam -Wl,--wrap=glBlitFramebuffer -Wl,--wrap=glDrawArrays)
+    # The test records the seal's copies, clears and draws at the GL seam.
+    set(fast3d_world_seal_seam -Wl,--wrap=glBlitFramebuffer -Wl,--wrap=glClear -Wl,--wrap=glDrawArrays)
     target_link_options(n64c_test_f3d_world_seal_gl PRIVATE ${fast3d_world_seal_seam})
     target_compile_options(n64c_test_f3d_world_seal_gl PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_world_seal_gl COMMAND n64c_test_f3d_world_seal_gl)

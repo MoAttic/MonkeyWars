@@ -952,6 +952,24 @@ static void trace_command(Ctx *c, uint32_t phys, uint32_t i, uint32_t n, uint32_
     n64c_dltrace_cmd(w0, w1, timg, h1, h2);
 }
 
+#if RAGE_NATIVE_SETTINGS
+/* The first of count markers (ascending by address) at or after phys. A frame of n views has some markers and some
+ * lists per view, so every list scanning the markers from the first would cost the square of the view count. */
+static const N64cDlMarker *first_marker_at(const N64cDlMarker *markers, size_t count, uint32_t phys)
+{
+    while (count > 0) {
+        const size_t half = count / 2;
+        if (markers[half].phys < phys) {
+            markers += half + 1;
+            count -= half + 1;
+        } else {
+            count = half;
+        }
+    }
+    return markers;
+}
+#endif
+
 static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
 {
     uint32_t phys = physical(c, dl);
@@ -969,14 +987,9 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
     const N64cDlMarker *markers = NULL;
     size_t marker_count = 0, marked = 0;
     if (c->hooks && c->hooks->marker_count) {
-        const N64cDlMarker *marker = c->hooks->markers;
-        const N64cDlMarker *end = marker + c->hooks->marker_count;
-        while (marker < end && marker->phys < phys)
-            marker++;
-        markers = marker;
-        while (marker < end && marker->phys < phys + n * 8)
-            marker++;
-        marker_count = marker - markers;
+        const N64cDlMarker *end = c->hooks->markers + c->hooks->marker_count;
+        markers = first_marker_at(c->hooks->markers, c->hooks->marker_count, phys);
+        marker_count = (size_t)(first_marker_at(markers, (size_t)(end - markers), phys + n * 8) - markers);
         slots += marker_count;
     }
 #endif

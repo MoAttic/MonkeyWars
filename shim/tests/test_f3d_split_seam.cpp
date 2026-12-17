@@ -4,6 +4,10 @@
 // depth-tested wall quads with a sub-pixel gap between them. Without world ranges the raw picture shows fog red pixels
 // along every view's seam; with n64c_f3d_world_range registered for every view, every view seals cleanly in place over
 // its own clip at both scale 100 and non-100 render scales while single views keep the dedicated world target.
+// The cost of a split screen frame is checked at the GL seam (the test links with --wrap for the calls it counts).
+#define GL_GLEXT_PROTOTYPES
+#include <SDL3/SDL_opengl.h>
+
 #include "n64c_f3d.h"
 #include "split_layouts.h"
 #include "ui/n64c_hud.h"
@@ -20,6 +24,49 @@
 
 using SplitTest::Layout;
 using SplitTest::Rect;
+
+namespace {
+// What a frame asks of the GL while recording is on: its colour copies, its state readbacks and its image allocations.
+struct GlSeam {
+    struct Blit {
+        std::array<int, 4> source, destination;
+        GLbitfield mask;
+    };
+    bool recording = false;
+    std::vector<Blit> blits;
+    int readbacks = 0, allocations = 0;
+};
+GlSeam gl_seam;
+} // namespace
+
+extern "C" {
+void APIENTRY __real_glBlitFramebuffer(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+void APIENTRY __wrap_glBlitFramebuffer(GLint sx0, GLint sy0, GLint sx1, GLint sy1, GLint dx0, GLint dy0, GLint dx1,
+                                       GLint dy1, GLbitfield mask, GLenum filter)
+{
+    if (gl_seam.recording) gl_seam.blits.push_back({{sx0, sy0, sx1, sy1}, {dx0, dy0, dx1, dy1}, mask});
+    __real_glBlitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter);
+}
+void APIENTRY __real_glGetIntegerv(GLenum, GLint*);
+void APIENTRY __wrap_glGetIntegerv(GLenum pname, GLint* data)
+{
+    if (gl_seam.recording) ++gl_seam.readbacks;
+    __real_glGetIntegerv(pname, data);
+}
+GLboolean APIENTRY __real_glIsEnabled(GLenum);
+GLboolean APIENTRY __wrap_glIsEnabled(GLenum cap)
+{
+    if (gl_seam.recording) ++gl_seam.readbacks;
+    return __real_glIsEnabled(cap);
+}
+void APIENTRY __real_glTexImage2D(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*);
+void APIENTRY __wrap_glTexImage2D(GLenum target, GLint level, GLint format, GLsizei width, GLsizei height, GLint border,
+                                  GLenum layout, GLenum type, const void* pixels)
+{
+    if (gl_seam.recording) ++gl_seam.allocations;
+    __real_glTexImage2D(target, level, format, width, height, border, layout, type, pixels);
+}
+}
 
 namespace {
 constexpr uint32_t kNativeW = 480, kNativeH = 360;
@@ -280,6 +327,11 @@ std::vector<uint32_t> run_and_read(N64cF3d* f3d, const N64cGfxMem& mem, std::vec
     check(cmds > 0 && !stats.bad && !stats.unknown, label + ": display list runs cleanly");
     std::vector<uint32_t> rgba((size_t)kWinW * kWinH, 0);
     check(n64c_f3d_read(f3d, kColor, rgba.data(), kWinW, kWinH, 0) != 0, label + ": surface reads back");
+    // The picture's hash: two builds that draw the same pictures print the same lines.
+    uint64_t hash = 14695981039346656037ull;
+    for (const uint32_t pixel : rgba)
+        hash = (hash ^ pixel) * 1099511628211ull;
+    std::printf("split_seam: %s: picture=%016llx\n", label.c_str(), (unsigned long long)hash);
     return rgba;
 }
 
@@ -398,6 +450,41 @@ void check_wide_movement_and_held_weapon(N64cF3d* f3d, const N64cGfxMem& mem, st
         check(f2_wings, vp + ": frame 2 updates both widescreen side wings across movement");
     }
 }
+
+// The GL cost of one steady split screen frame at the native scale, the S21 Ultra's 4 player case: every view seals in
+// place with one copy of an image the size of its own view, so the views together copy one surface however many there
+// are; no view reads GL state back (each view's depth clear restores the tracked scissor) and no image is allocated.
+void check_split_frame_cost(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ram, const Layout& layout)
+{
+    char err[128] = {};
+    check(n64c_f3d_render_scale(f3d, 100, err, sizeof err) != 0, std::string(layout.name) + " cost: set scale 100");
+    const std::string prefix = std::string(layout.name) + " cost";
+    const ViewStyle style = {kWallLeft, kWallRight, true, true};
+    (void)run_and_read(f3d, mem, ram, layout, 1, true, prefix + " warm", style, true);
+    write_frame(ram, layout, 1, true, style, true);
+    gl_seam = {};
+    gl_seam.recording = true;
+    N64cDlStats stats{};
+    const int cmds = n64c_f3d_run(f3d, &mem, kList, &stats);
+    gl_seam.recording = false;
+    check(cmds > 0 && !stats.bad && !stats.unknown, prefix + ": the frame runs cleanly");
+    long copied = 0;
+    bool each_own_size = true;
+    for (const auto& blit : gl_seam.blits) {
+        const int w = blit.source[2] - blit.source[0], h = blit.source[3] - blit.source[1];
+        each_own_size = each_own_size && blit.mask == GL_COLOR_BUFFER_BIT && blit.source[0] == 0 &&
+                        blit.source[1] == 0 && blit.destination[2] - blit.destination[0] == w &&
+                        blit.destination[3] - blit.destination[1] == h;
+        copied += (long)w * h;
+    }
+    std::printf("split_seam: %s: copies=%zu copied=%ld of %u readbacks=%d allocations=%d\n", prefix.c_str(),
+                gl_seam.blits.size(), copied, kWinW * kWinH, gl_seam.readbacks, gl_seam.allocations);
+    check(gl_seam.blits.size() == (size_t)layout.views, prefix + ": one seal copy per view and no other copy");
+    check(each_own_size, prefix + ": every seal copies an image the size of its view, and only colour");
+    check(copied <= (long)kWinW * kWinH, prefix + ": the views together copy at most one surface");
+    check(gl_seam.readbacks == 0, prefix + ": a steady frame reads no GL state back");
+    check(gl_seam.allocations == 0, prefix + ": a steady frame allocates no image");
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -455,6 +542,10 @@ int main(int argc, char** argv)
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("2p-horizontal"), 0, 100);
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("3p-centre"), 0, 100);
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("4p"), 0, 100);
+
+    // The GL cost of a steady frame of every layout at the native scale.
+    for (const char* name : {"1p", "2p-horizontal", "2p-vertical", "3p-centre", "3p-classic", "4p"})
+        check_split_frame_cost(f3d.get(), mem, ram, find_layout(name));
 
 #if RAGE_NATIVE_SETTINGS
     // End-to-end MSAA 4x and 2x through GfxRenderingAPIOGL multisample textures, F3dTargetSync, and per-sample

@@ -1,0 +1,118 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# packaging/android/build.sh and apk.cmake hand the APK to Shimmy: the repository holds no Java and no manifest, the
+# build passes the MonkeyWars facts to shimmy_android_apk, and the flags are checked before any configure.
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ANDROID_DIR=$(CDPATH= cd -- "$HERE/.." && pwd -P)
+ROOT=$(CDPATH= cd -- "$ANDROID_DIR/../.." && pwd -P)
+BUILD="$ANDROID_DIR/build.sh"
+APK="$ANDROID_DIR/apk.cmake"
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+# 1. Java free: no Java source and no Android manifest of the port's own.
+if [ -n "$(git -C "$ROOT" ls-files '*.java')" ]; then
+    echo "FAIL: the repository tracks Java sources:" >&2
+    git -C "$ROOT" ls-files '*.java' >&2
+    exit 1
+fi
+for f in AndroidManifest.xml InstallerManifest.xml; do
+    [ ! -e "$ANDROID_DIR/$f" ] || { echo "FAIL: $f is Shimmy's template now" >&2; exit 1; }
+done
+if grep -Eq 'javac|d8|aapt2|apksigner|sed -i|sed .*Manifest' "$BUILD"; then
+    echo "FAIL: build.sh runs its own Java or APK tooling" >&2
+    exit 1
+fi
+
+# 2. The facts apk.cmake gives shimmy_android_apk.
+for fact in 'GAME_ACTIVITY SDL' 'SDL_JAVA_DIR' 'INSTALLER_NATIVE_LIBRARY mwinstaller' 'MULTI_MEDIA' \
+    'MEDIA_EXTENSIONS .z64 .n64 .v64 .zip' 'ACCENT_RGB 0xC76B12' 'GENERATED_APK_NAME MonkeyWars.apk' \
+    'SIGNING_NAME "MonkeyWars Local Installer"' 'android:glEsVersion=\"0x00030000\"' 'LOGO_PNG "${glow}"' \
+    'GAME_ICON_PNG "${glow}"' 'INSTALLER_PACKAGE_ID org.monkeywars.installer GAME_PACKAGE_ID org.monkeywars.game' \
+    'SUPPORT_URL https://ko-fi.com/moalawi' 'shaders=${work}/shaders' 'KEYSTORE_PASSWORD_FILE' \
+    '"${abi}=${work}/libs/${abi}/libmwinstaller.so"'; do
+    grep -Fq -- "$fact" "$APK" || { echo "FAIL: apk.cmake misses $fact" >&2; exit 1; }
+done
+grep -Fq 'SHIMMY_ANDROID_EXTRACTOR(validate, extract, icon)' "$ROOT/code/sys/android/android_installer_jni.c"
+grep -Fq 'copy_asset("shaders/fast3d-shaders.o2r"' "$ROOT/code/sys/android/android_game.c"
+
+# 3. A fake cmake records the native builds and the packaging call.
+fixture() {
+    case_dir=$1
+    mkdir -p "$case_dir/bin" "$case_dir/sdk/ndk/27.2.0" "$case_dir/sdl/android-project/app/src/main/java" \
+        "$case_dir/shimmy/cmake" "$case_dir/shimmy/android"
+    : > "$case_dir/sdl/android-project/app/src/main/java/SDLActivity.java"
+    : > "$case_dir/shimmy/cmake/ShimmyAndroidApk.cmake"
+    cat > "$case_dir/bin/cmake" <<'EOF'
+#!/bin/sh
+set -eu
+prev=
+printf '%s\n' "$*" >> "$FIXTURE/cmake-args"
+case "${1:-}" in
+    --build) exit 0 ;;
+esac
+bdir=""
+for a in "$@"; do
+    case "$prev" in -B) bdir=$a ;; esac
+    case "$a" in -DOUT=*) printf 'apk' > "${a#-DOUT=}" ;; esac
+    prev=$a
+done
+if [ -n "$bdir" ]; then
+    mkdir -p "$bdir/sdl3-build"
+    printf '%s' "$FIXTURE/sdl" > "$bdir/sdl3-source-dir.txt"
+    printf '%s' "$FIXTURE/shimmy" > "$bdir/shimmy-source-dir.txt"
+    printf 'sdl' > "$bdir/sdl3-build/libSDL3.so"
+fi
+EOF
+    chmod +x "$case_dir/bin/cmake"
+}
+run_build() {
+    case_dir=$1
+    shift
+    env -u NATIVE_BASE -u RAGE_PROFILE ANDROID_HOME="$case_dir/sdk" ANDROID_NDK_HOME="$case_dir/sdk/ndk/27.2.0" \
+        FIXTURE="$case_dir" PATH="$case_dir/bin:$PATH" bash "$BUILD" --out "$case_dir/out" "$@"
+}
+
+c1="$tmp/c1"
+fixture "$c1"
+JOBS=1 run_build "$c1" --native-only
+grep -Fq -- '-DANDROID_ABI=arm64-v8a' "$c1/cmake-args"
+grep -Fq -- '-DANDROID_ABI=x86_64' "$c1/cmake-args"
+grep -Fq -- '-DRAGE_NO_SDK_AUDIO=ON' "$c1/cmake-args"
+grep -Fq -- '--target main mwinstaller' "$c1/cmake-args"
+[ -f "$c1/out/native-arm64-v8a/sdl3-java/SDLActivity.java" ]
+[ -f "$c1/out/native-arm64-v8a/shimmy/cmake/ShimmyAndroidApk.cmake" ]
+[ -f "$c1/out/native-arm64-v8a/libSDL3.so" ]
+[ -f "$c1/out/native-x86_64/libSDL3.so" ]
+! grep -Fq 'apk.cmake' "$c1/cmake-args"
+
+# 4. --package-only release: one cmake -P call with both ABIs and the key folder, no configure.
+mkdir -p "$c1/key"
+for k in keystore.jks alias storepass keypass; do printf 'fixture' > "$c1/key/$k"; done
+: > "$c1/cmake-args"
+RAGE_ANDROID_KEY_DIR="$c1/key" run_build "$c1" --package-only --sign release --version '1.1.0~beta.2'
+[ "$(grep -c . "$c1/cmake-args")" -eq 1 ]
+grep -Fq -- "-DNATIVE_BASE=$c1/out/native -DABIS=arm64-v8a;x86_64" "$c1/cmake-args"
+grep -Fq -- "-DOUT=$c1/out/MonkeyWars-1.1.0~beta.2-android-universal.apk" "$c1/cmake-args"
+grep -Fq -- "-DSIGN=release -DKEY_DIR=$c1/key" "$c1/cmake-args"
+grep -Fq -- "-P $ANDROID_DIR/apk.cmake" "$c1/cmake-args"
+
+# 5. Bad flags stop before any configure with exit 2.
+c2="$tmp/c2"
+fixture "$c2"
+for args in "--native-only --package-only" "--sign unsigned --version 1.0.0" "--sign release" "--abis mips" \
+    "--abis x86 --abis" "--abis x86_64x86_64"; do
+    rc=0
+    # shellcheck disable=SC2086
+    JOBS=1 run_build "$c2" $args >/dev/null 2>&1 || rc=$?
+    [ "$rc" -eq 2 ] || { echo "FAIL: build.sh $args exited $rc, want 2" >&2; exit 1; }
+done
+rc=0
+JOBS=1 run_build "$c2" --abis "x86 x86" >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ]
+[ ! -e "$c2/cmake-args" ]
+
+echo "test_build: ok"

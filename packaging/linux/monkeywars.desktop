@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MonkeyWars
+GenericName=Game
+Comment=Native PC port of Turok: Rage Wars from its original code (bring your own ROM)
+Exec=/usr/lib/games/monkeywars/launch
+Icon=monkeywars
+Terminal=false
+Categories=Game;ActionGame;

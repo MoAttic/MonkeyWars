@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Install-time step (cmake/package.cmake): copies the shared libraries RAGE_BUNDLE_EXE needs, other than the system
+# set every player has (libc, libm, the GL/EGL stack), into RAGE_BUNDLE_DIR/lib, and each one's Debian copyright
+# file into RAGE_BUNDLE_DIR/licenses/<library>/copyright. cmake/tools/bundle_check.c proves the result.
+set(system "^(ld-linux|linux-gate|linux-vdso|libc|libm|libpthread|libdl|librt|libGL|libEGL|libGLX|libOpenGL|libGLdispatch)[.-]")
+if(NOT RAGE_BUNDLE_LIBDIR)
+    set(RAGE_BUNDLE_LIBDIR /usr/lib/i386-linux-gnu /lib/i386-linux-gnu)
+endif()
+file(GET_RUNTIME_DEPENDENCIES EXECUTABLES "${RAGE_BUNDLE_EXE}"
+    RESOLVED_DEPENDENCIES_VAR resolved UNRESOLVED_DEPENDENCIES_VAR unresolved
+    PRE_EXCLUDE_REGEXES "${system}"
+    DIRECTORIES ${RAGE_BUNDLE_LIBDIR})
+if(unresolved)
+    message(FATAL_ERROR "bundle: unresolved libraries: ${unresolved}")
+endif()
+set(dir_mode OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+file(MAKE_DIRECTORY "${RAGE_BUNDLE_DIR}/lib" "${RAGE_BUNDLE_DIR}/licenses")
+file(CHMOD "${RAGE_BUNDLE_DIR}/lib" "${RAGE_BUNDLE_DIR}/licenses" PERMISSIONS ${dir_mode})
+foreach(library IN LISTS resolved)
+    get_filename_component(soname "${library}" NAME)
+    file(REAL_PATH "${library}" real)
+    file(COPY_FILE "${real}" "${RAGE_BUNDLE_DIR}/lib/${soname}")
+    file(CHMOD "${RAGE_BUNDLE_DIR}/lib/${soname}" PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+    set(owner "")
+    string(REGEX REPLACE "^/usr/" "/" short "${real}")
+    foreach(candidate "${real}" "${short}" "/usr${short}")
+        execute_process(COMMAND dpkg -S "${candidate}" OUTPUT_VARIABLE found RESULT_VARIABLE status ERROR_QUIET)
+        if(status EQUAL 0 AND found MATCHES "^([^:, ]+)")
+            set(owner "${CMAKE_MATCH_1}")
+            break()
+        endif()
+    endforeach()
+    if(owner STREQUAL "" OR NOT EXISTS "/usr/share/doc/${owner}/copyright")
+        message(FATAL_ERROR "bundle: no Debian copyright file for ${real} (package '${owner}')")
+    endif()
+    string(REGEX REPLACE "\\.so.*$" "" name "${soname}")
+    file(MAKE_DIRECTORY "${RAGE_BUNDLE_DIR}/licenses/${name}")
+    file(CHMOD "${RAGE_BUNDLE_DIR}/licenses/${name}" PERMISSIONS ${dir_mode})
+    file(COPY_FILE "/usr/share/doc/${owner}/copyright" "${RAGE_BUNDLE_DIR}/licenses/${name}/copyright")
+    message(STATUS "bundle: ${soname} (${owner})")
+endforeach()

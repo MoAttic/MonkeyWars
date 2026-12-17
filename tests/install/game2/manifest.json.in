@@ -1,0 +1,10 @@
+{
+  "install": {"game": "fakegame", "title": "Fake Game Two", "product": "Fake Ports", "package": "fake-ports"},
+  "dumps": [
+    {"id": "fg-us", "label": "USA v1.0", "cart": "NG2E", "revision": 0, "sha256": "@GAME2_SHA256@",
+     "sha1": "@GAME2_SHA1@", "size": 8388608, "supported": true},
+    {"id": "fg-eu", "label": "Europe", "cart": "NG2P", "revision": 0,
+     "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+     "sha1": "0000000000000000000000000000000000000000", "size": 8388608, "supported": false}
+  ]
+}

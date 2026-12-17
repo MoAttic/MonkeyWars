@@ -1,0 +1,1856 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Installer module: byte order, identity, MANIFEST, user tree, extraction and the startup check, on
+ * the generated fixtures (tests/install/make_fixtures.c) and the fixture dump rows of the test variant.
+ */
+#define _XOPEN_SOURCE 700
+#include "../test_check.h"
+#include "qcommon/com_sha256.h"
+#include "packaging/native/inst.h"
+#include "packaging/native/inst_cart_plan.h"
+#include "packaging/native/inst_icon.h"
+#include "packaging/native/inst_layout.h"
+#include "packaging/native/inst_shimmy.h"
+#include "shimmy/desktop.h"
+#include "packaging/native/inst_sha1.h"
+#include "packaging/native/inst_sprite.h"
+#include "packaging/native/inst_version.h"
+#include "packaging/native/inst_title.h"
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+static const char *fixtures, *work;
+
+static char *path(const char *dir, const char *name) {
+    static char buf[8][INST_PATH];
+    static int slot;
+    char *out = buf[slot++ % 8];
+    size_t a = strlen(dir), b = strlen(name);
+    Test_Check(a + b + 2 <= INST_PATH, "test path fits");
+    memmove(out, dir, a); /* dir may be an earlier result */
+    out[a] = 0x2f;        /* path separator */
+    memcpy(out + a + 1, name, b + 1);
+    return out;
+}
+
+static uint8_t *slurp(const char *file, size_t *size) {
+    FILE *f = fopen(file, "rb");
+    Test_Check(f != NULL, file);
+    fseek(f, 0, SEEK_END);
+    *size = (size_t)ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *bytes = malloc(*size + 1); /* NUL-terminated for text checks */
+    Test_Check(bytes && fread(bytes, 1, *size, f) == *size, "fixture read");
+    fclose(f);
+    bytes[*size] = 0;
+    return bytes;
+}
+
+static void spit(const char *file, const char *text) {
+    FILE *f = fopen(file, "wb");
+    Test_Check(f && fputs(text, f) >= 0 && !fclose(f), file);
+}
+
+static InstRomClass load(const char *kind, InstRom *rom) {
+    char name[64];
+    snprintf(name, sizeof name, "%s.z64", kind);
+    return inst_rom_load(rom, &inst_game, path(fixtures, name));
+}
+
+static void byte_order(void) {
+    InstRom good, v64, n64;
+    Test_Check(load("good", &good) == INST_ROM_SUPPORTED, "z64 fixture is supported");
+    Test_Check(load("v64", &v64) == INST_ROM_SUPPORTED, "v64 fixture is supported");
+    Test_Check(load("n64", &n64) == INST_ROM_SUPPORTED, "n64 fixture is supported");
+    Test_Check(good.order == INST_ORDER_Z64 && v64.order == INST_ORDER_V64 &&
+                   n64.order == INST_ORDER_N64,
+               "byte orders detected");
+    Test_Check(good.size == v64.size && !memcmp(good.bytes, v64.bytes, good.size) &&
+                   !memcmp(good.bytes, n64.bytes, good.size),
+               "normalised images are identical");
+    Test_Check(!strcmp(good.sha256, v64.sha256) && !strcmp(good.sha256, n64.sha256) &&
+                   !strcmp(good.dump->id, "fake-good"),
+               "one hash for every order");
+    uint8_t odd[0x41] = {0x37, 0x80, 0x40, 0x12};
+    InstOrder order;
+    Test_Check(inst_normalise(odd, sizeof odd, &order) == -2, "odd v64 size refused");
+    uint8_t three[0x42] = {0x40, 0x12, 0x37, 0x80};
+    Test_Check(inst_normalise(three, sizeof three, &order) == -2, "n64 size not a word multiple");
+    inst_rom_free(&good);
+    inst_rom_free(&v64);
+    inst_rom_free(&n64);
+}
+
+static void zipped(void) {
+    InstRom good, zip, stored;
+    Test_Check(load("good", &good) == INST_ROM_SUPPORTED, "good fixture");
+    Test_Check(load("zip", &zip) == INST_ROM_SUPPORTED, "a deflated zip holding one ROM is supported");
+    Test_Check(load("zipstored", &stored) == INST_ROM_SUPPORTED, "a stored zip holding one ROM is supported");
+    Test_Check(zip.size == good.size && !memcmp(zip.bytes, good.bytes, good.size) &&
+                   !memcmp(stored.bytes, good.bytes, good.size) && !strcmp(zip.sha256, good.sha256) &&
+                   !strcmp(zip.dump->id, "fake-good"),
+               "the unzipped image is the ROM");
+    inst_rom_free(&good);
+    inst_rom_free(&zip);
+    inst_rom_free(&stored);
+}
+
+#if defined(__linux__)
+static int high_inode(int fd, struct stat *st) {
+    if (fstat(fd, st))
+        return -1;
+    st->st_ino = UINT64_C(0x100000001);
+    return 0;
+}
+
+static int high_size(int fd, struct stat *st) {
+    if (high_inode(fd, st))
+        return -1;
+    st->st_size = INT64_C(4294967297);
+    return 0;
+}
+
+static void large_file_metadata(void) {
+    _Static_assert(sizeof(((struct stat *)0)->st_ino) >= 8, "needs 64-bit inode numbers");
+    _Static_assert(sizeof(((struct stat *)0)->st_size) >= 8, "needs 64-bit file sizes");
+    InstRom rom;
+    const char *good = path(fixtures, "good.z64");
+    Test_Check(inst_rom_test_load(&rom, &inst_game, good, high_inode) == INST_ROM_SUPPORTED,
+               "a valid ROM with an inode greater than 32 bits is accepted");
+    inst_rom_free(&rom);
+    Test_Check(inst_rom_test_load(&rom, &inst_game, good, high_size) == INST_ROM_TOO_LARGE &&
+                   strstr(rom.message, "4294967297"),
+               "a 64-bit size is rejected at its full size");
+    inst_rom_free(&rom);
+
+    const char *fifo = path(work, "rom-pipe");
+    Test_Check(mkfifo(fifo, 0600) == 0, "create a FIFO without a writer");
+    Test_Check(inst_rom_load(&rom, &inst_game, fifo) == INST_ROM_IO &&
+                   strstr(rom.message, "--rom needs a regular file"),
+               "refuse a FIFO without waiting for a writer");
+    inst_rom_free(&rom);
+    Test_Check(unlink(fifo) == 0, "remove FIFO fixture");
+}
+#endif
+
+static void identity(void) {
+    static const struct {
+        const char *kind;
+        InstRomClass expect;
+        const char *text;
+    } cases[] = {
+        {"pal", INST_ROM_BAD_DUMP, "Unknown ROM pal.z64."},
+        {"truncated", INST_ROM_BAD_DUMP, "does not match any known good dump"},
+        {"other-game", INST_ROM_OTHER_GAME, "found 'SOME OTHER GAME'"},
+        {"badzip", INST_ROM_ARCHIVE, "damaged zip archive"},
+        {"zipmulti", INST_ROM_ARCHIVE, "holds 2 files"},
+        {"zipempty", INST_ROM_ARCHIVE, "holds no files"},
+        {"zipnested", INST_ROM_ARCHIVE, "holds another archive"},
+        {"zipcrc", INST_ROM_ARCHIVE, "Could not unpack the ROM from the zip"},
+        {"noise", INST_ROM_NOT_ROM, "not a Nintendo 64 ROM"},
+        {"oversize", INST_ROM_TOO_LARGE, "too large"},
+        {"missing", INST_ROM_IO, "Could not read"},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        InstRom rom;
+        InstRomClass got = load(cases[i].kind, &rom);
+        if (got != cases[i].expect || !strstr(rom.message, cases[i].text))
+            fprintf(stderr, "%s: class %d message %s\n", cases[i].kind, (int)got, rom.message);
+        Test_Check(got == cases[i].expect && strstr(rom.message, cases[i].text), cases[i].kind);
+        inst_rom_free(&rom);
+    }
+    InstRom pal;
+    load("pal", &pal);
+    Test_Check(strstr(pal.message, "Europe") != NULL &&
+                   strstr(pal.message, "does not match any known good dump") != NULL,
+               "a named refusal retains the region and identification detail");
+    inst_rom_free(&pal);
+    /* a recognised dump the port does not run: an unsupported row with the fixture's hash */
+    size_t size;
+    uint8_t *bytes = slurp(path(fixtures, "good.z64"), &size);
+    char sha[65], sha1[41];
+    Com_SHA256(bytes, size, sha);
+    inst_sha1(bytes, size, sha1);
+    InstDump rows[2] = {{"us-rev1", "USA v1.1", "NRWE", 1, "0", "0", 8, true},
+                        {"eu", "Europe", "NRWP", 0, sha, sha1, (uint32_t)size, false}};
+    InstGame game = inst_game;
+    game.dumps = rows;
+    game.dump_count = 2;
+    InstRom rom;
+    Test_Check(inst_rom_identify(&rom, &game, bytes, size) == INST_ROM_UNSUPPORTED &&
+                   strstr(rom.message, "supports only the USA v1.1 release"),
+               "recognised but unsupported");
+    inst_rom_free(&rom);
+    rows[1].sha256 = "0";
+    bytes = slurp(path(fixtures, "good.z64"), &size);
+    Test_Check(inst_rom_identify(&rom, &game, bytes, size) == INST_ROM_BAD_DUMP,
+               "catalogue SHA-1 still requires matching SHA-256");
+    inst_rom_free(&rom);
+}
+
+static void sha1_known_answers(void) {
+    char digest[41];
+    inst_sha1("", 0, digest);
+    Test_Check(strcmp(digest, "da39a3ee5e6b4b0d3255bfef95601890afd80709") == 0,
+               "SHA-1 of empty input");
+    inst_sha1("abc", 3, digest);
+    Test_Check(strcmp(digest, "a9993e364706816aba3e25717850c26c9cd0d89d") == 0,
+               "SHA-1 of abc");
+}
+
+static void menu_dword(uint8_t *field, uint32_t value);
+
+/* A two-pixel texture and one raw wave in the same tables as the game. */
+static void fixture_media(uint8_t *bytes) {
+    uint8_t *ui = bytes + 0x200000;
+    memset(ui, 0, 128);
+    menu_dword(ui, 84);
+    menu_dword(ui + 4, 28);
+    menu_dword(ui + 64, 112);
+    menu_dword(ui + 68, 16);
+    ui[84 + 9] = 16;
+    ui[84 + 11] = 2;
+    ui[84 + 13] = 1;
+    menu_dword(ui + 112, 0x1234abcd);
+    uint8_t *audio = bytes + 0x28b244;
+    memset(audio, 0, 160);
+    menu_dword(audio, 0x28b244 + 32);
+    menu_dword(audio + 4, 0x28b244 + 144);
+    menu_dword(audio + 8, 0x28b244 + 144);
+    menu_dword(audio + 12, 0x28b244 + 160);
+    uint8_t *bank = audio + 32;
+    menu_dword(bank, 1);
+    menu_dword(bank + 4, 12);
+    bank[15] = 1;
+    menu_dword(bank + 16, 20);
+    menu_dword(bank + 28, 36);
+    bank[51] = 1;
+    menu_dword(bank + 52, 56);
+    menu_dword(bank + 64, 72);
+    menu_dword(bank + 76, 4);
+    bank[80] = 1;
+    menu_dword(audio + 144, 0xcafe1234);
+    for (unsigned i = 0; i < 3; ++i) {
+        uint8_t *dir = audio + 160 + 32 * i;
+        menu_dword(dir, 2);
+        menu_dword(dir + 4, 16);
+        menu_dword(dir + 8, i == 2 ? 24 : 32);
+        menu_dword(dir + 12, 96 - 32 * i);
+    }
+    uint8_t *world = bytes + 0x50f768;
+    menu_dword(world, 17);
+    const unsigned child[] = {0, 3, 5, 16};
+    for (unsigned i = 0; i < 4; ++i) {
+        unsigned start = 80 + 16 * i;
+        menu_dword(world + 4 + 4 * child[i], start);
+        menu_dword(world + 8 + 4 * child[i], start + 16);
+        menu_dword(world + start, 1);
+        menu_dword(world + start + 4, 12);
+        menu_dword(world + start + 8, 16);
+    }
+}
+
+static void legacy_media(const InstGame *game, const InstRom *rom, const InstPack *pack, const char *stage) {
+    char user[INST_PATH], base[INST_PATH], old[INST_PATH], text[4096], error[512];
+    snprintf(user, sizeof user, "%s", path(work, "old-profile"));
+    snprintf(base, sizeof base, "%s", path(work, "new-base"));
+    snprintf(old, sizeof old, "%s", path(user, "packs/us-rev1"));
+    Test_Check(!inst_user_prepare(user) && !mkdir(path(user, "packs"), 0755) && !mkdir(old, 0755),
+               "legacy profile");
+    spit(path(user, "packs/ROMS"), "us-rev1\n");
+    size_t bytes;
+    uint8_t *input = slurp(path(stage, "MANIFEST"), &bytes);
+    InstManifest manifest;
+    Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
+    free(input);
+    strcpy(manifest.extracted, "ragewars-us-rev1-pack-2");
+    InstPackSlice slices[INST_MAX_FILES];
+    for (size_t i = 0; i < manifest.file_count; ++i) {
+        slices[i].name = manifest.files[i].path;
+        Test_Check(inst_pack_range(pack, i, &slices[i].offset, &slices[i].size), "legacy range");
+    }
+    InstFile files[INST_MAX_FILES];
+    Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files) &&
+                   inst_manifest_format(&manifest, text, sizeof text), "legacy flat pack");
+    spit(path(old, "MANIFEST"), text);
+    Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
+    InstPack *source = inst_layout_open(game, user, rom->dump);
+    InstPack *target = inst_layout_open(game, base, rom->dump);
+    Test_Check(source && !inst_pack_current(source) && target && inst_pack_current(target),
+               "upgrade preserves the original user pack and creates individual program files");
+    inst_pack_close(source);
+    inst_pack_close(target);
+    Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
+    Test_Check(!access(path(base, "packs/us-rev1/world/0000006c.texture"), F_OK), "world texture");
+}
+
+static void extracted_slices(void) {
+    InstRom rom;
+    Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "fixture cart");
+    char stage[INST_PATH];
+    snprintf(stage, sizeof stage, "%s", path(work, "slices"));
+    Test_Check(!mkdir(stage, 0755), "private pack stage");
+    InstFile files[2];
+    const InstPackSlice invalid[] = {{"data", 0, 4}, {"invalid", rom.size, 1}};
+    Test_Check(inst_pack_extract_slices(&rom, stage, invalid, 2, files) &&
+                   access(path(stage, "data"), F_OK),
+               "refuse an out of bounds recipe before writing its first product");
+    const InstPackSlice complete[] = {{"whole", 0, rom.size}};
+    Test_Check(inst_pack_extract_slices(&rom, stage, complete, 1, files) &&
+                   access(path(stage, "whole"), F_OK),
+               "refuse a whole cartridge as a pack product");
+    const InstPackSlice slices[] = {{"data", 16, 128}, {"sample", 144, 6}};
+    Test_Check(!inst_pack_extract_slices(&rom, stage, slices, 2, files), "extract named slices");
+    for (size_t i = 0; i < 2; ++i) {
+        size_t size;
+        uint8_t *data = slurp(path(stage, slices[i].name), &size);
+        char digest[65];
+        Com_SHA256(data, size, digest);
+        Test_Check(size == slices[i].size && size == files[i].size &&
+                       !memcmp(data, rom.bytes + slices[i].offset, size) &&
+                       !strcmp(digest, files[i].sha256) && !strcmp(slices[i].name, files[i].path),
+                   "pack product and its manifest data match the verified input");
+        free(data);
+    }
+    InstPack *pack = inst_pack_open(stage, slices, files, 2);
+    uint8_t span[8] = {0};
+    Test_Check(pack && !inst_pack_read(pack, 140, span, sizeof span) &&
+                   !memcmp(span, rom.bytes + 140, sizeof span),
+               "read across adjacent verified pack products");
+    memset(span, 0, sizeof span);
+    Test_Check(inst_pack_read(pack, 147, span, sizeof span) && span[0] == 0,
+               "an unmapped range leaves the destination untouched");
+    inst_pack_close(pack);
+    files[0].sha256[0] = files[0].sha256[0] == '0' ? '1' : '0';
+    pack = inst_pack_open(stage, slices, files, 2);
+    Test_Check(!pack, "reject a product with a mismatched digest");
+    inst_pack_close(pack);
+
+    InstDump dump = *rom.dump;
+    dump.id = "us-rev1";
+    InstGame game = inst_game;
+    game.dumps = &dump;
+    game.dump_count = 1;
+    rom.dump = &dump;
+    fixture_media(rom.bytes);
+    char hash[65];
+    Com_SHA256(rom.bytes, rom.size, hash);
+    dump.sha256 = hash;
+    strcpy(rom.sha256, hash);
+    snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
+    Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&game, &rom, stage),
+               "stage the US v1.1 recipe and write its manifest");
+    pack = inst_ragewars_pack_open(&game, stage);
+    Test_Check(pack && !inst_pack_read(pack, 0x28b240, span, sizeof span) &&
+                   !memcmp(span, rom.bytes + 0x28b240, sizeof span),
+               "reopen the recipe across its graphics and audio boundary");
+    Test_Check(inst_pack_read(pack, 0x101000, span, sizeof span),
+               "the debug region is outside the runtime recipe");
+    memset(span, 0xA5, sizeof span);
+    Test_Check(inst_pack_read(pack, 0x1f2000, span, sizeof span) && span[0] == 0xA5,
+               "the historical archive copies are absent from the runtime pack");
+    Test_Check(inst_pack_read(pack, 0x1ffffc, span, sizeof span) && span[0] == 0xA5,
+               "a read crossing from a dropped copy into the live archive fails");
+    Test_Check(!inst_pack_read(pack, 0x200000, span, sizeof span) &&
+                   !memcmp(span, rom.bytes + 0x200000, sizeof span),
+               "the live archive starts at its canonical offset");
+#ifndef _WIN32
+    char retained[INST_PATH];
+    snprintf(retained, sizeof retained, "%s", path(work, "ragewars-retained"));
+    Test_Check(!mkdir(retained, 0755) && !inst_ragewars_pack_retain(pack, stage, retained),
+               "retain a verified pack in a private replacement generation");
+    InstPack *copy = inst_ragewars_pack_open(&game, retained);
+    Test_Check(copy && inst_ragewars_pack_dump(copy) == &dump &&
+                   !inst_pack_read(copy, 0x200000, span, sizeof span) &&
+                   !memcmp(span, rom.bytes + 0x200000, sizeof span),
+               "verify the retained pack and its cart identity without the source ROM");
+    inst_pack_close(copy);
+#endif
+    legacy_media(&game, &rom, pack, stage);
+    inst_pack_close(pack);
+    Test_Check(!access(path(stage, "textures/00000070.pixels"), F_OK) &&
+                   !access(path(stage, "audio/000000f0.sequence"), F_OK) &&
+                   !access(path(stage, "audio/00000090.pcm16"), F_OK), "individual payloads");
+    spit(path(stage, "audio/00000090.pcm16"), "xxxx");
+    Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a same-length wave substitution");
+    Test_Check(!remove(path(stage, "textures/00000070.pixels")) &&
+                   !inst_ragewars_pack_open(&game, stage), "reject a missing texture");
+    inst_rom_free(&rom);
+}
+
+#ifdef RAGE_INSTALL_TEST
+static void menu_dword(uint8_t *field, uint32_t value) {
+    field[0] = value >> 24;
+    field[1] = value >> 16;
+    field[2] = value >> 8;
+    field[3] = value;
+}
+
+static void menu_directory(uint8_t *data, const uint32_t *sizes, size_t pages) {
+    uint32_t offset = 0;
+    for (size_t page = 0; page < pages; page++) {
+        uint8_t *entry = data + page * 12;
+        menu_dword(entry, offset);
+        menu_dword(entry + 4, sizes[page]);
+        offset += sizes[page];
+    }
+}
+
+static void de_widget_pages(void) {
+    static const struct {
+        size_t offset;
+        uint16_t page, before, after, kind;
+    } widgets[] = {
+#include "packaging/native/inst_de_widgets.inc"
+    };
+    static const uint32_t page_sizes[] = {
+        0x1300, 0x394, 0x4c, 0xae4, 0xe04, 0xde4, 0x840, 0x3f3c, 0x3b84,
+        0x59c, 0x4064, 0x698, 0xa24, 0x5b8, 0x260, 0x4120, 0x347c, 0x1770,
+        0xef4, 0x123b8, 0x33c4, 0xaa4, 0x15d4, 0x844, 0xb8, 0x2d8, 0x468,
+        0x914, 0x1054, 0x660, 0x6d0, 0x260, 0x260, 0x260, 0x260, 0xb9c,
+    };
+    enum { PAGE_COUNT = sizeof page_sizes / sizeof page_sizes[0],
+           PAGE_DIRECTORY = 0x203b8c, CART_BYTES = 0x28bb00 };
+    uint8_t *image = calloc(CART_BYTES, 1);
+    Test_Check(image != NULL, "allocate the German menu fixture");
+    if (!image)
+        return;
+    menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
+    for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
+        uint8_t *field = image + widgets[i].offset + 12;
+        field[0] = widgets[i].before >> 8;
+        field[1] = widgets[i].before;
+        field[2] = widgets[i].kind >> 8;
+        field[3] = widgets[i].kind;
+    }
+    const size_t last = sizeof widgets / sizeof widgets[0] - 1;
+    uint8_t *invalid_kind = image + widgets[last].offset + 15;
+    *invalid_kind ^= 1;
+    Test_Check(!inst_test_map_de_widgets(image, CART_BYTES) &&
+                   image[widgets[0].offset + 13] == (uint8_t)widgets[0].before,
+               "reject a mismatched German page record before changing earlier IDs");
+    *invalid_kind ^= 1;
+    for (unsigned page = 0; page < PAGE_COUNT; page++) {
+        uint8_t *damaged_size = image + PAGE_DIRECTORY + page * 12 + 7;
+        *damaged_size ^= 1;
+        char name[64];
+        snprintf(name, sizeof name, "reject invalid bounds in German page %u", page);
+        Test_Check(!inst_test_map_de_widgets(image, CART_BYTES), name);
+        *damaged_size ^= 1;
+    }
+    Test_Check(inst_test_map_de_widgets(image, CART_BYTES), "apply the German menu role map");
+    for (unsigned page = 0; page < PAGE_COUNT; page++) {
+        bool matches = true;
+        for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
+            if (widgets[i].page != page)
+                continue;
+            const uint8_t *record = image + widgets[i].offset;
+            matches &= (record[12] << 8 | record[13]) == widgets[i].after &&
+                       (record[14] << 8 | record[15]) == widgets[i].kind;
+        }
+        char name[64];
+        snprintf(name, sizeof name, "German page %u keeps its expected widget roles", page);
+        Test_Check(matches, name);
+    }
+    free(image);
+}
+
+static void eu_widget_pages(void) {
+    static const uint32_t page_sizes[] = {
+        0x12c4, 0x394, 0x4c, 0xae4, 0xef8, 0xde4, 0x840, 0x3f3c, 0x3b84,
+        0x59c, 0x4064, 0x78c, 0xa24, 0x5b8, 0x260, 0x4120, 0x347c, 0x1770,
+        0xef4, 0x12420, 0x3388, 0xaa4, 0x16c8, 0x808, 0xb8, 0x29c, 0x468,
+        0x914, 0x1054, 0x660, 0x70c, 0x260, 0x260, 0x260, 0x260, 0xb9c,
+    };
+    enum { PAGE_COUNT = sizeof page_sizes / sizeof page_sizes[0],
+           PAGE_DIRECTORY = 0x203898, CART_BYTES = 0x28b244 };
+    uint8_t *image = calloc(CART_BYTES, 1);
+    Test_Check(image != NULL, "allocate the European menu fixture");
+    if (!image)
+        return;
+    menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
+    Test_Check(inst_test_map_eu_widgets(image, CART_BYTES), "European pages use the canonical widget IDs");
+    for (unsigned page = 0; page < PAGE_COUNT; page++) {
+        uint8_t *damaged_size = image + PAGE_DIRECTORY + page * 12 + 7;
+        *damaged_size ^= 1;
+        char name[64];
+        snprintf(name, sizeof name, "reject invalid bounds in European page %u", page);
+        Test_Check(!inst_test_map_eu_widgets(image, CART_BYTES), name);
+        *damaged_size ^= 1;
+    }
+    free(image);
+}
+
+static void eu_x_widget_pages(void) {
+    static const struct {
+        size_t offset;
+        uint16_t page, before, after, kind;
+    } widgets[] = {
+#include "packaging/native/inst_eu_x_widgets.inc"
+    };
+    static const uint32_t page_sizes[] = {
+        0x140c, 0x394, 0x4c, 0xae4, 0xfec, 0xde4, 0x840, 0x3f3c, 0x3b84,
+        0x59c, 0x4064, 0x78c, 0xa24, 0x5b8, 0x260, 0x4120, 0x34b8, 0x17ac,
+        0xf30, 0x12fe8, 0x343c, 0xaa4, 0x16c8, 0x8bc, 0xb8, 0x29c, 0x468,
+        0x914, 0x1010, 0x660, 0x70c, 0x260, 0x260, 0x260, 0x260, 0xb9c,
+    };
+    enum { PAGE_COUNT = sizeof page_sizes / sizeof page_sizes[0],
+           PAGE_DIRECTORY = 0x2071a4, CART_BYTES = 0x290384 };
+    uint8_t *image = calloc(CART_BYTES, 1);
+    Test_Check(image != NULL, "allocate the multilingual menu fixture");
+    if (!image)
+        return;
+    menu_directory(image + PAGE_DIRECTORY, page_sizes, PAGE_COUNT);
+    for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
+        menu_dword(image + widgets[i].offset + 12, (uint32_t)widgets[i].before << 16 | widgets[i].kind);
+    for (unsigned page = 0; page < PAGE_COUNT; page++) {
+        uint8_t *damaged_size = image + PAGE_DIRECTORY + page * 12 + 7;
+        *damaged_size ^= 1;
+        char name[72];
+        snprintf(name, sizeof name, "reject invalid bounds in multilingual page %u", page);
+        Test_Check(!inst_test_map_eu_x_widgets(image, CART_BYTES), name);
+        *damaged_size ^= 1;
+    }
+    Test_Check(inst_test_map_eu_x_widgets(image, CART_BYTES), "apply the multilingual menu role map");
+    for (unsigned page = 0; page < PAGE_COUNT; page++) {
+        bool matches = true;
+        for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
+            if (widgets[i].page != page)
+                continue;
+            const uint8_t *record = image + widgets[i].offset;
+            matches &= (record[12] << 8 | record[13]) == widgets[i].after &&
+                       (record[14] << 8 | record[15]) == widgets[i].kind;
+        }
+        char name[72];
+        snprintf(name, sizeof name, "multilingual page %u keeps its expected widget roles", page);
+        Test_Check(matches, name);
+    }
+    free(image);
+}
+
+/* The game reads its character selection rows and pak profile frame ids from the
+ * original US v1.1 tables. The multilingual archive must carry each one exactly once. */
+static void eu_x_baked_menu_ids(void) {
+    static const struct {
+        size_t offset;
+        uint16_t page, before, after, kind;
+    } widgets[] = {
+#include "packaging/native/inst_eu_x_widgets.inc"
+    };
+    static const uint16_t characters[4][9] = {
+        {146, 127, 198, 173, 175, 177, 196, 195, 194},
+        {134, 126, 169, 148, 150, 152, 168, 167, 166},
+        {141, 124, 199, 179, 181, 183, 185, 186, 187},
+        {140, 125, 170, 156, 155, 154, 158, 159, 157},
+    };
+    for (unsigned player = 0; player < 4; player++) {
+        for (unsigned word = 0; word < 9; word++) {
+            unsigned found = 0;
+            for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
+                found += widgets[i].page == 7 && widgets[i].after == characters[player][word];
+            char name[96];
+            snprintf(name, sizeof name, "character selection player %u word %u resolves once", player, word);
+            Test_Check(found == 1, name);
+        }
+    }
+    /* Every id the game looks up on each page, with the number of widgets that carry it
+     * in the original US v1.1 archive. The multilingual map must reproduce each count. */
+    static const struct {
+        uint16_t page, id, count;
+    } lookups[] = {
+#include "eu_x_menu_lookups.inc"
+    };
+    for (size_t row = 0; row < sizeof lookups / sizeof lookups[0]; row++) {
+        unsigned found = 0;
+        for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
+            found += widgets[i].page == lookups[row].page && widgets[i].after == lookups[row].id;
+        char name[96];
+        snprintf(name, sizeof name, "page %u id %u resolves %u times", (unsigned)lookups[row].page,
+                 (unsigned)lookups[row].id, (unsigned)lookups[row].count);
+        Test_Check(found == lookups[row].count, name);
+    }
+    static const uint16_t frame[] = {674, 763};
+    for (size_t id = 0; id < sizeof frame / sizeof frame[0]; id++) {
+        unsigned found = 0;
+        for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++)
+            found += widgets[i].page == 19 && widgets[i].after == frame[id] && widgets[i].kind == 1;
+        char name[96];
+        snprintf(name, sizeof name, "pak profile frame %u resolves once", (unsigned)frame[id]);
+        Test_Check(found == 1, name);
+    }
+    /* Every repeated EU-X id on the pak profile page must map to the same US role across
+     * all four player panels, and the idle panel root/hide/text roles must each appear four times. */
+    bool p19_consistent = true;
+    unsigned p19_root = 0, p19_hide = 0, p19_text = 0;
+    for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
+        if (widgets[i].page != 19)
+            continue;
+        p19_root += widgets[i].before == 721 && widgets[i].after == 705 && widgets[i].kind == 1;
+        p19_hide += widgets[i].before == 722 && widgets[i].after == 708 && widgets[i].kind == 1;
+        p19_text += widgets[i].before == 723 && widgets[i].after == 709 && widgets[i].kind == 4;
+        for (size_t j = i + 1; j < sizeof widgets / sizeof widgets[0]; j++) {
+            if (widgets[j].page == 19 && widgets[j].before == widgets[i].before &&
+                widgets[j].after != widgets[i].after)
+                p19_consistent = false;
+        }
+    }
+    Test_Check(p19_consistent, "pak profile page maps each EU-X id consistently across player panels");
+    Test_Check(p19_root == 4 && p19_hide == 4 && p19_text == 4,
+               "pak profile idle panel root, hide and text roles resolve for all four players");
+    bool p4_keeps_language = true;
+    for (size_t i = 0; i < sizeof widgets / sizeof widgets[0]; i++) {
+        if (widgets[i].page == 4 && (widgets[i].before == 93 || widgets[i].before == 94))
+            p4_keeps_language = false;
+    }
+    Test_Check(p4_keeps_language, "options page keeps original EU-X language row id 93 for native removal");
+}
+#endif
+
+static void cart_plan(void) {
+    const InstDump *us = inst_dump_by_id(&inst_game, "us");
+    const InstDump *de = inst_dump_by_id(&inst_game, "de");
+    const InstDump *eux = inst_dump_by_id(&inst_game, "eu-x");
+    Test_Check(us && de && eux, "production catalogue rows");
+    const char *const ids[] = {"us", "de", "eu", "eu-x", "us-rev1"};
+    for (unsigned mask = 1; mask < 32; ++mask) {
+        InstCartSelection set[5];
+        size_t count = 0;
+        for (size_t i = 0; i < sizeof ids / sizeof ids[0]; ++i)
+            if (mask & (1u << i))
+                set[count++] = (InstCartSelection){inst_dump_by_id(&inst_game, ids[i]), NULL};
+        Test_Check(inst_cart_frag_tag_fix(set, count) == (mask != 1),
+                   "any fix provider makes the Frag Tag setting editable");
+    }
+    /* All 31 sets: the base, the censored models and the language row follow the set alone. */
+    static const char *const order[] = {"us-rev1", "us", "eu-x", "eu", "de"};
+    for (unsigned mask = 1; mask < 32; ++mask) {
+        InstCartSelection set[5];
+        size_t count = 0;
+        for (size_t i = 0; i < sizeof ids / sizeof ids[0]; ++i)
+            if (mask & (1u << i))
+                set[count++] = (InstCartSelection){inst_dump_by_id(&inst_game, ids[i]), NULL};
+        const InstDump *first = NULL;
+        for (size_t i = 0; i < sizeof order / sizeof order[0] && !first; ++i)
+            for (size_t j = 0; j < count; ++j)
+                if (!strcmp(set[j].dump->id, order[i]))
+                    first = set[j].dump;
+        Test_Check(first && inst_cart_base(set, count, NULL) == first && inst_cart_base(set, count, "") == first,
+                   "with no choice the base is the first cart in the default order");
+        Test_Check(inst_cart_base(set, count, "no-such-cart") == first,
+                   "an unknown base choice falls back to the default");
+        bool has_de = false, has_eux = false, has_eu = false;
+        for (size_t j = 0; j < count; ++j) {
+            has_de |= !strcmp(set[j].dump->id, "de");
+            has_eux |= !strcmp(set[j].dump->id, "eu-x");
+            has_eu |= !strcmp(set[j].dump->id, "eu");
+            Test_Check(inst_cart_base(set, count, set[j].dump->id) == set[j].dump,
+                       "a base choice present in the set is the base");
+        }
+        for (size_t i = 0; i < sizeof order / sizeof order[0]; ++i) {
+            bool present = false;
+            for (size_t j = 0; j < count; ++j)
+                present |= !strcmp(set[j].dump->id, order[i]);
+            Test_Check(present || inst_cart_base(set, count, order[i]) == first,
+                       "a base choice outside the set falls back to the default");
+            for (size_t j = 0; j < count && present; ++j)
+                if (!strcmp(set[j].dump->id, order[i]))
+                    Test_Check(inst_cart_menu_languages(set, count, set[j].dump) ==
+                                   (!strcmp(order[i], "de") ? 0 : has_eux ? INST_MENU_LANGUAGES : has_eu ? 1 : 0),
+                               "the language row lists the EU carts' languages and is off on the German base");
+        }
+        Test_Check(inst_cart_censored_models(set, count) == has_de, "the censored models follow the de cart alone");
+    }
+    Test_Check(inst_cart_base(NULL, 0, "us") == NULL && !inst_cart_censored_models(NULL, 0) &&
+                   inst_cart_menu_languages(NULL, 0, NULL) == 0,
+               "an empty set has no base, no censored models and no language row");
+    const InstCartSelection installed[] = {{us, NULL}, {de, NULL}};
+    const InstCartSelection added[] = {{eux, "pal.rom"}, {eux, "duplicate.rom"}};
+    const char *remove_us[] = {"us"};
+    InstCartSelection target[8];
+    InstCartPlan plan = {.target = target};
+    char error[256];
+    Test_Check(inst_cart_plan(&inst_game, installed, 2, added, 2, remove_us, 1, &plan,
+                              error, sizeof error),
+               "swap one cart while retaining the other");
+    Test_Check(plan.count == 2 && plan.next_start == INST_CART_START_GAME &&
+                   !plan.confirm_pack_removal &&
+                   target[0].dump == eux && target[0].source == added[0].source &&
+                   target[1].dump == de && !target[1].source,
+               "deduplicate additions and retain the verified pack");
+
+    const char *remove_all[] = {"us", "de"};
+    Test_Check(inst_cart_plan(&inst_game, installed, 2, NULL, 0, remove_all, 2, &plan,
+                              error, sizeof error) && plan.count == 0 &&
+                   plan.confirm_pack_removal && plan.next_start == INST_CART_START_PICKER,
+               "removing the last cart requires confirmation and routes startup to cartridge selection");
+    Test_Check(inst_cart_plan(&inst_game, NULL, 0, NULL, 0, NULL, 0, &plan,
+                              error, sizeof error) && plan.count == 0 &&
+                   !plan.confirm_pack_removal && plan.next_start == INST_CART_START_PICKER,
+               "a fresh start opens cartridge selection without a removal confirmation");
+
+    const char *absent[] = {"eu"};
+    Test_Check(!inst_cart_plan(&inst_game, installed, 2, added, 2, absent, 1, &plan,
+                               error, sizeof error) && plan.count == 0 && strstr(error, "eu"),
+               "a request to remove an absent cart fails before staging");
+}
+
+#if defined(__linux__) && !defined(__ANDROID__)
+/* The layout of unpacked assets (packaging/native/inst_layout.h): F/packs/<id>/ per ROM and the record F/packs/ROMS. */
+static const char *layout_user(const char *name) {
+    static char kept[INST_PATH]; /* path() results are recycled after eight calls */
+    snprintf(kept, sizeof kept, "%s", path(work, name));
+    Test_Check(!inst_user_prepare(kept), "user tree for the layout");
+    spit(path(kept, "controller-pak.mpk"), "controller data");
+    spit(path(kept, "monkeywars.cfg"), "saved setting");
+    spit(path(kept, "settings.json"), "{\"game\":{\"base_version\":\"de\"}}");
+    spit(path(kept, "saves/slot1.sav"), "save data");
+    return kept;
+}
+
+static void layout_user_files_kept(const char *user, const char *what) {
+    static const char *const names[] = {"controller-pak.mpk", "monkeywars.cfg", "settings.json", "saves/slot1.sav"};
+    static const char *const bodies[] = {"controller data", "saved setting", "{\"game\":{\"base_version\":\"de\"}}",
+                                         "save data"};
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
+        size_t size;
+        uint8_t *held = slurp(path(user, names[i]), &size);
+        Test_Check(size == strlen(bodies[i]) && !memcmp(held, bodies[i], size), what);
+        free(held);
+    }
+}
+
+static void layout_stub(const char *user, const char *leaf) {
+    char folder[INST_PATH];
+    snprintf(folder, sizeof folder, "%s", path(user, "packs"));
+    (void)mkdir(folder, 0755);
+    snprintf(folder, sizeof folder, "%s", path(path(user, "packs"), leaf));
+    Test_Check(!mkdir(folder, 0755), "a stub folder");
+    spit(path(folder, "ID"), "stub");
+}
+
+static void program_layout(void) {
+    char install[INST_PATH], base[INST_PATH];
+    snprintf(install, sizeof install, "%s", path(work, "Program Files/MonkeyWars"));
+    Test_Check(!inst_program_base(base, sizeof base, install, false) && access(base, F_OK),
+               "probing a program does not create its asset tree");
+    Test_Check(!inst_program_base(base, sizeof base, install, true) &&
+                   !strcmp(base, path(install, "base")), "setup creates the program base");
+    Test_Check(access(path(base, "saves"), F_OK) && access(path(install, "config"), F_OK),
+               "no user data in the program tree");
+    Test_Check(!mkdir(path(base, "packs"), 0755), "program packs");
+    spit(path(base, "packs/ROMS"), "de\nus\n");
+    spit(path(install, "monkeywars.exe"), "stub");
+    const InstDump *found[INST_LAYOUT_LIMIT];
+    size_t found_count = 0;
+    Test_Check(inst_layout_recorded(base) &&
+                   !inst_layout_read(&inst_game, base, found, INST_LAYOUT_LIMIT, &found_count) && found_count == 2,
+               "an upgrade sees the program's base packs");
+    Test_Check(inst_program_base(base, 3, install, true) != 0, "reject a truncated base path");
+}
+
+static void layout_record(void) {
+    const char *user = layout_user("layout-record");
+    const InstDump *ids[INST_LAYOUT_LIMIT];
+    size_t count = 9;
+    Test_Check(!inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count) && count == 0,
+               "a folder with no record reads as an empty install");
+    Test_Check(!inst_layout_exists(user), "an empty folder holds no install");
+    Test_Check(!mkdir(path(user, "packs"), 0755), "pack storage");
+    Test_Check(!inst_layout_exists(user), "an empty packs folder holds no install");
+    spit(path(user, "packs/ROMS"), "de\nus\n");
+    Test_Check(!inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count) && count == 2 &&
+                   !strcmp(ids[0]->id, "de") && !strcmp(ids[1]->id, "us"),
+               "the record lists the ids in file order");
+    Test_Check(inst_layout_exists(user), "a record means an install");
+    static const char *const bad[] = {"us\nus\n", "nonsense\n", "fake-good\n", "us", "de\n\nus\n", ""};
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        spit(path(user, "packs/ROMS"), bad[i]);
+        count = 9;
+        int result = inst_layout_read(&inst_game, user, ids, INST_LAYOUT_LIMIT, &count);
+        Test_Check(strlen(bad[i]) ? result && count == 0 : !result && count == 0, "a damaged record is refused");
+    }
+    layout_user_files_kept(user, "reading the record leaves the user files alone");
+}
+
+static void layout_prune_all(void) {
+    const char *user = layout_user("layout-prune");
+    layout_stub(user, "de");
+    layout_stub(user, "us-rev1");
+    layout_stub(user, "cart-123-0");
+    layout_stub(user, ".stage-us");
+    spit(path(user, "packs/stray-file"), "x");
+    spit(path(user, "packs/ROMS"), "de\nus-rev1\n");
+    spit(path(user, "packs.current"), "cart-123-0\n");
+    spit(path(user, "packs.pending-AbCdEf"), "us\n");
+    InstLayoutResult result;
+    char error[512];
+    Test_Check(!inst_layout_apply(&inst_game, user, NULL, 0, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
+                   result.count == 0,
+               "an empty set is laid");
+    Test_Check(!inst_layout_exists(user), "an empty set leaves nothing in packs");
+    Test_Check(access(path(user, "packs.current"), F_OK) && access(path(user, "packs.pending-AbCdEf"), F_OK),
+               "the markers of the earlier layout go");
+    Test_Check(result.removed > 0, "the result counts what was removed");
+    layout_user_files_kept(user, "removing every pack leaves saves, settings and bindings byte equal");
+    Test_Check(!inst_layout_apply(&inst_game, user, NULL, 0, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
+                   result.removed == 0 && !result.record_written,
+               "a second empty set changes nothing");
+}
+
+static void layout_refuses_missing_rom(void) {
+    const char *user = layout_user("layout-missing");
+    const InstDump *want[1] = {inst_dump_by_id(&inst_game, "us")};
+    InstLayoutResult result;
+    char error[512];
+    Test_Check(want[0] != NULL, "production catalogue row");
+    layout_stub(user, "de");
+    Test_Check(inst_layout_apply(&inst_game, user, want, 1, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
+                   strstr(error, "no ROM was given") && strstr(error, "Choose that ROM again"),
+               "a wanted ROM with no pack and no file is refused with its cure");
+    Test_Check(access(path(user, "packs/us"), F_OK) && !access(path(user, "packs/de/ID"), F_OK),
+               "a refused set lays nothing and removes nothing");
+    layout_user_files_kept(user, "a refused set leaves the user files alone");
+}
+
+/* The title image: a synthetic archive header, table record, palette and picture. */
+static void title_image(void) {
+    enum { SIZE = 0x300000, ARCHIVE = 0x200000, IMAGES = 0x10000 };
+    uint8_t *rom = calloc(1, SIZE);
+    Test_Check(rom != NULL, "memory");
+    uint8_t *header = rom + ARCHIVE;
+    header[3] = 0x54;                     /* word 0: the texture table */
+    header[4 * 16 + 1] = IMAGES >> 16;    /* word 16: the image block */
+    uint8_t *record = header + 0x54;
+    record[9] = 8, record[11] = 20, record[13] = 16, record[15] = 2; /* 8 bit, 20x16, 2 colours */
+    record[26] = 0x04;                    /* palette at 0x400 */
+    uint8_t *block = rom + ARCHIVE + IMAGES;
+    block[0x400] = 0xF8, block[0x401] = 0x01; /* red */
+    block[0x402] = 0x07, block[0x403] = 0xC1; /* green */
+    for (size_t i = 0; i < 20 * 16; ++i)
+        block[i] = (uint8_t)(i % 2);
+    int w = 0, h = 0;
+    uint8_t *rgba = inst_title_decode(rom, SIZE, &w, &h);
+    Test_Check(rgba && w == 20 && h == 16, "the title picture decodes with its size");
+    Test_Check(rgba[0] == 255 && rgba[1] == 0 && rgba[2] == 0 && rgba[3] == 255, "index 0 is the first palette colour");
+    Test_Check(rgba[4] == 0 && rgba[5] == 255 && rgba[6] == 0 && rgba[7] == 255, "index 1 is the second palette colour");
+    free(rgba);
+    record[9] = 16; /* a 16 bit texture is no title picture */
+    Test_Check(!inst_title_decode(rom, SIZE, &w, &h), "a record that is not 8 bit colour indexed is refused");
+    record[9] = 8;
+    record[11] = 0, record[13] = 0;
+    Test_Check(!inst_title_decode(rom, SIZE, &w, &h), "a picture of no size is refused");
+    Test_Check(!inst_title_decode(rom, ARCHIVE + 8, &w, &h), "a ROM too short for the archive header is refused");
+    memset(rom, 0, SIZE);
+    Test_Check(!inst_title_decode(rom, SIZE, &w, &h), "a ROM with no archive is refused");
+    free(rom);
+}
+#endif
+
+static void manifest(void) {
+    InstManifest m;
+    const char *text = "monkeywars-assets 1\ngame monkeywars\ndump us-rev1 "
+                       "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n"
+                       "source-order v64\nextracted 2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\n"
+                       "file rom.z64 8388608 "
+                       "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n";
+    Test_Check(!inst_manifest_parse(text, &m) && m.format == 1 && m.file_count == 1 &&
+                   m.files[0].size == 8388608 && !strcmp(m.source_order, "v64") &&
+                   !strcmp(m.extracted, "2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3"),
+               "design example parses");
+    char out[2048];
+    Test_Check(inst_manifest_format(&m, out, sizeof out) && !strcmp(out, text), "round trip");
+    Test_Check(!inst_manifest_parse("monkeywars-assets 99\nanything at all\n", &m) &&
+                   m.format == 99,
+               "newer format is reported, not parsed");
+    static const char *const bad[] = {
+        "",
+        "game monkeywars\n",
+        "monkeywars-assets 1\ngame monkeywars\n",
+        "monkeywars-assets 1\ngame monkeywars\ndump x 12\n",
+        "monkeywars-assets 1\ngame monkeywars\ndump x "
+        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nfile ../x 1 "
+        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n",
+        "monkeywars-assets 1\ngame monkeywars\ndump x "
+        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nfile /etc/x 1 "
+        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n",
+        "monkeywars-assets 1\ngame monkeywars\ndump x "
+        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nmystery line\n",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed MANIFEST refused");
+    Test_Check(inst_safe_path("archives/a.z64") && !inst_safe_path("a/../b") &&
+                   !inst_safe_path("a//b") && !inst_safe_path("./a") && !inst_safe_path("a/") &&
+                   !inst_safe_path("a\\b"),
+               "path rules");
+}
+
+static void user_tree(void) {
+    char out[INST_PATH];
+    char prog[INST_PATH];
+    strcpy(prog, path(work, "prog"));
+    mkdir(prog, 0755);
+    Test_Check(!inst_user_dir(out, sizeof out, "/x/y/", "/pref/") && !strcmp(out, "/x/y"), "--user-dir wins");
+    Test_Check(!inst_user_dir(out, sizeof out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars\\", "/pref/") &&
+                   !strcmp(out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars"),
+               "--user-dir trims trailing Windows backslash");
+    Test_Check(!inst_user_dir(out, sizeof out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars\"", "/pref/") &&
+                   !strcmp(out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars"),
+               "--user-dir strips stray trailing quote from legacy Windows shortcut");
+    Test_Check(!inst_user_dir(out, sizeof out, "C:\\", "/pref/") && !strcmp(out, "C:\\"),
+               "--user-dir keeps Windows drive root");
+    Test_Check(!inst_user_dir(out, sizeof out, "\\\\server\\share\\monkeywars\\", "/pref/") &&
+                   !strcmp(out, "\\\\server\\share\\monkeywars"),
+               "--user-dir keeps UNC prefix and trims trailing backslash");
+    Test_Check(!inst_user_dir(out, sizeof out, NULL, "C:\\Users\\mo\\AppData\\Local\\monkeywars\\") &&
+                   !strcmp(out, "C:\\Users\\mo\\AppData\\Local\\monkeywars"),
+               "the resolved folder trims trailing Windows backslash");
+    Test_Check(inst_user_dir(out, sizeof out, NULL, NULL) == -1, "nothing to resolve");
+    char err[512] = "";
+    Test_Check(!inst_shimmy_user_dir("/x/y/", out, sizeof out, err, sizeof err) && !strcmp(out, "/x/y"),
+               "inst_shimmy_user_dir takes --user-dir over the install mode");
+
+    /* Shimmy's install modes for this game: Standard folders under OS profile, Portable keeps everything in user/. */
+    const ShimmyPathEnv env = {
+        .home = "/home/player",
+        .xdg_data_home = "/data",
+        .xdg_state_home = "/state",
+        .local_app_data = "C:\\Users\\player\\AppData\\Local",
+    };
+    ShimmyPaths paths;
+#ifdef _WIN32
+    char exp_user[INST_PATH], exp_crash[INST_PATH];
+    snprintf(exp_user, sizeof exp_user, "%s\\user", prog);
+    snprintf(exp_crash, sizeof exp_crash, "%s\\user\\crashes", prog);
+    Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
+                   paths.mode == SHIMMY_INSTALL_STANDARD &&
+                   !strcmp(paths.user_dir, "C:\\Users\\player\\AppData\\Local\\monkeywars") &&
+                   !strcmp(paths.crash_dir, "C:\\Users\\player\\AppData\\Local\\monkeywars\\crashes"),
+               "Standard install keeps user data and crash reports under LOCALAPPDATA");
+    spit(path(prog, "portable.txt"), "");
+    Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
+                   paths.mode == SHIMMY_INSTALL_PORTABLE && !strcmp(paths.user_dir, exp_user) &&
+                   !strcmp(paths.crash_dir, exp_crash),
+               "portable.txt keeps user data and crash reports in <prog>\\user");
+#else
+    Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
+                   paths.mode == SHIMMY_INSTALL_STANDARD && !strcmp(paths.user_dir, "/data/monkeywars") &&
+                   !strcmp(paths.crash_dir, "/state/monkeywars/crashes"),
+               "Standard install keeps user data and crash reports in the XDG folders");
+    spit(path(prog, "portable.txt"), "");
+    Test_Check(shimmy_paths_resolve_with(inst_shimmy_game(), prog, &env, &paths, err, sizeof err) &&
+                   paths.mode == SHIMMY_INSTALL_PORTABLE && !strcmp(paths.user_dir, path(prog, "user")) &&
+                   !strcmp(paths.crash_dir, path(prog, "user/crashes")),
+               "portable.txt keeps user data and crash reports in <prog>/user");
+#endif
+    char user[INST_PATH];
+    strcpy(user, path(work, "deep/user/tree"));
+    Test_Check(!inst_user_prepare(user) && !access(path(user, "saves"), F_OK) &&
+                   !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK),
+               "user tree created");
+    char logs[INST_PATH];
+    strcpy(logs, path(user, "logs"));
+    for (int i = 0; i < 8; i++) {
+        inst_log_rotate(logs, "game", 5);
+        spit(path(logs, "game.log"), "x");
+    }
+    Test_Check(!access(path(logs, "game.5.log"), F_OK) && access(path(logs, "game.6.log"), F_OK),
+               "logs rotate and keep 5");
+}
+
+/* A tree of an earlier build: <user>/assets with cart/<dump>.z64 and a MANIFEST that names it. */
+static void legacy(void) {
+    char user[INST_PATH], dir[INST_PATH];
+    strcpy(user, path(work, "legacy"));
+    Test_Check(!inst_user_prepare(user), "legacy user tree");
+    InstRom rom;
+    Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
+    char err[512] = "";
+    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    /* rebuild what the earlier extraction wrote */
+    strcpy(dir, path(user, "assets"));
+    Test_Check(!rename(path(user, "base"), dir) && !mkdir(path(dir, "cart"), 0755) &&
+                   !rename(path(dir, "rom.z64"), path(dir, "cart/fake-good.z64")),
+               "legacy layout");
+    InstManifest m = {.format = 1, .file_count = 1};
+    snprintf(m.game, sizeof m.game, "%s", inst_game.game);
+    snprintf(m.dump, sizeof m.dump, "fake-good");
+    snprintf(m.dump_sha256, sizeof m.dump_sha256, "%s", rom.sha256);
+    snprintf(m.source_order, sizeof m.source_order, "v64");
+    snprintf(m.extracted, sizeof m.extracted, "2026-10-20T13:05:00Z old");
+    snprintf(m.files[0].path, sizeof m.files[0].path, "cart/fake-good.z64");
+    m.files[0].size = rom.size;
+    snprintf(m.files[0].sha256, sizeof m.files[0].sha256, "%s", rom.sha256);
+    char text[2048];
+    Test_Check(inst_manifest_format(&m, text, sizeof text) > 0, "legacy MANIFEST");
+    spit(path(dir, "MANIFEST"), text);
+    InstAssets a;
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, a.message);
+    Test_Check(a.repaired && access(path(user, "assets"), F_OK) && !access(path(user, "base/rom.z64"), F_OK) &&
+                   access(path(user, "base/cart"), F_OK),
+               "assets renamed to base, cart moved to rom.z64");
+    size_t size;
+    uint8_t *manifest = slurp(path(a.dir, "MANIFEST"), &size);
+    Test_Check(strstr((char *)manifest, "file rom.z64 ") && strstr((char *)manifest, "source-order v64\n"),
+               "MANIFEST rewritten, source order kept");
+    free(manifest);
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired, "stable afterwards");
+    /* a crash after the directory rename: base exists with the old cart path still inside */
+    Test_Check(!rename(path(user, "base/rom.z64"), path(user, "base/legacy.z64")) && !mkdir(path(user, "base/cart"), 0755) &&
+                   !rename(path(user, "base/legacy.z64"), path(user, "base/cart/fake-good.z64")),
+               "half-migrated layout");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
+                   !access(path(user, "base/rom.z64"), F_OK) && access(path(user, "base/cart"), F_OK),
+               "half-migrated tree finishes");
+    inst_rom_free(&rom);
+}
+
+/* fs_game: the VFS decides which cartridge image the game maps; empty is the verified base pack. */
+static void mods(void) {
+    char user[INST_PATH];
+    strcpy(user, path(work, "legacy"));
+    InstAssets a;
+    char base_cart[INST_PATH];
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "base pack");
+    strcpy(base_cart, a.cart);
+    Test_Check(!mkdir(path(user, "mods"), 0755) && !mkdir(path(user, "mods/hack"), 0755), "mod directory");
+    spit(path(user, "mods/hack/rom.z64"), "a romhack");
+    inst_set_fs_game("hack");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
+                   strstr(a.cart, "mods/hack/rom.z64") && strstr(a.dir, "/base"),
+               "a mod's cartridge image is the one mapped");
+    inst_set_fs_game("../hack");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
+               "an unusable mod name is vanilla");
+    inst_set_fs_game("nomod");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
+               "a missing mod is vanilla");
+    inst_set_fs_game("");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !strcmp(a.cart, base_cart),
+               "fs_game empty: the verified cartridge bytes");
+}
+
+static void assets(void) {
+    char user[INST_PATH];
+    strcpy(user, path(work, "user"));
+    Test_Check(!inst_user_prepare(user), "user tree");
+    InstAssets a;
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_MISSING,
+               "starts missing");
+    InstRom rom;
+    Test_Check(load("v64", &rom) == INST_ROM_SUPPORTED, "v64 fixture");
+    char err[512] = "";
+    InstProgress progress = {0};
+    Test_Check(!inst_assets_extract(&inst_game, user, &rom, &progress, err, sizeof err), err);
+    Test_Check(atomic_load(&progress.done) == rom.size, "progress counts every byte");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
+                   !strcmp(a.dump->id, "fake-good") && strstr(a.cart, "/base/rom.z64"),
+               "extracted assets verify");
+    size_t size;
+    uint8_t *cart = slurp(a.cart, &size);
+    Test_Check(size == rom.size && !memcmp(cart, rom.bytes, size), "cart is the normalised image");
+    free(cart);
+    uint8_t *text = slurp(path(a.dir, "MANIFEST"), &size);
+    Test_Check(strstr((char *)text, "source-order v64\n") != NULL, "source order recorded");
+    free(text);
+    /* repair: a missing MANIFEST is rewritten from the verified cart */
+    Test_Check(!remove(path(a.dir, "MANIFEST")), "remove MANIFEST");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && a.repaired,
+               "MANIFEST repaired");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired,
+               "repaired MANIFEST verifies");
+    /* damage: one flipped byte */
+    FILE *f = fopen(a.cart, "r+b");
+    Test_Check(f && !fseek(f, 4096, SEEK_SET), "open cart");
+    int c = fgetc(f);
+    fseek(f, 4096, SEEK_SET);
+    fputc(c ^ 1, f);
+    fclose(f);
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_DAMAGED,
+               "damage found");
+    /* predistributed: a valid <prog>/base serves a user tree whose base pack is damaged */
+    char prog[INST_PATH];
+    strcpy(prog, path(work, "prog2"));
+    Test_Check(!inst_user_prepare(prog), "prog tree");
+    Test_Check(!inst_assets_extract(&inst_game, prog, &rom, NULL, err, sizeof err), err);
+    Test_Check(inst_assets_check(&a, &inst_game, user, prog) == INST_ASSETS_OK && a.predistributed,
+               "predistributed assets");
+    /* replace the damaged tree; leftovers of interrupted runs are cleaned */
+    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    Test_Check(!mkdir(path(user, "base.partial-999999999"), 0755), "fake partial");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
+                   access(path(user, "base.partial-999999999"), F_OK),
+               "partial tree deleted");
+    /* an old tree whose replacement never arrived comes back */
+    Test_Check(!rename(path(user, "base"), path(user, "base.old-999999999")), "fake crash");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK,
+               "old tree restored");
+    /* newer format: refused, files untouched */
+    spit(path(a.dir, "MANIFEST"), "monkeywars-assets 99\nfuture\n");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_NEWER, "newer refused");
+    text = slurp(path(a.dir, "MANIFEST"), &size);
+    Test_Check(!strcmp((char *)text, "monkeywars-assets 99\nfuture\n"), "newer MANIFEST untouched");
+    free(text);
+    /* only a supported dump extracts */
+    InstRom pal;
+    load("pal", &pal);
+    Test_Check(inst_assets_extract(&inst_game, user, &pal, NULL, err, sizeof err) == -1,
+               "unsupported ROM is not extracted");
+    inst_rom_free(&pal);
+    inst_rom_free(&rom);
+}
+
+#ifdef RAGE_INSTALL_TEST
+static void us_weapon_fields(void) {
+    enum { SOURCE = 0x0cb5bc, TARGET = 0x0d08ec, STRIDE = 0x60, COUNT = 22, BYTES = TARGET + STRIDE * COUNT };
+    uint8_t *image = malloc(BYTES);
+    Test_Check(image != NULL, "allocate US initializer image");
+    memset(image, 0xa5, BYTES);
+    for (size_t i = 0; i < COUNT; ++i)
+        memset(image + SOURCE + STRIDE * i, (int)i + 1, STRIDE);
+    Test_Check(!inst_test_map_us_weapon_fields(image, BYTES - 1) && image[TARGET + 0x18] == 0xa5,
+               "US weapon mapping refuses a short image before changing it");
+    Test_Check(inst_test_map_us_weapon_fields(image, BYTES), "map retained US weapon fields");
+    for (size_t i = 0; i < COUNT; ++i) {
+        const size_t record = STRIDE * i;
+        const size_t end = i < 3 ? 0x38 : 0x1c;
+        Test_Check(!memcmp(image + TARGET + record + 0x18, image + SOURCE + record + 0x18, end - 0x18),
+                   "map US charge and untyped class links into the rev1 record");
+        Test_Check(image[TARGET + record + 0x17] == 0xa5 && image[TARGET + record + end] == 0xa5,
+                   "preserve neighboring fields in the US weapon record");
+    }
+    free(image);
+}
+static void eu_x_weapon_fields(void) {
+    enum { SOURCE = 0x0ccc5c, TARGET = 0x0d08ec, STRIDE = 0x60, COUNT = 22, BYTES = TARGET + STRIDE * COUNT };
+    uint8_t *image = malloc(BYTES);
+    Test_Check(image != NULL, "allocate EU-X weapon initializer image");
+    if (!image)
+        return;
+    memset(image, 0xa5, BYTES);
+    for (size_t i = 0; i < COUNT; ++i)
+        memset(image + SOURCE + STRIDE * i, (int)i + 1, STRIDE);
+    Test_Check(!inst_test_map_eu_x_weapon_fields(image, BYTES - 1) && image[TARGET + 0x18] == 0xa5,
+               "EU-X weapon mapping refuses a short image before changing it");
+    Test_Check(inst_test_map_eu_x_weapon_fields(image, BYTES), "map EU-X weapon fields");
+    for (size_t i = 0; i < COUNT; ++i) {
+        const size_t record = STRIDE * i;
+        const size_t end = i < 3 ? 0x38 : 0x1c;
+        Test_Check(!memcmp(image + TARGET + record + 0x18, image + SOURCE + record + 0x18, end - 0x18),
+                   "map EU-X charge and untyped class links into the rev1 record");
+        Test_Check(image[TARGET + record + 0x17] == 0xa5 && image[TARGET + record + end] == 0xa5,
+                   "preserve neighboring fields in the EU-X weapon record");
+    }
+    free(image);
+}
+
+static void eu_x_catalogue_fields(void) {
+    enum {
+        TRIAL_SRC = 0x0eca94, TRIAL_DST = 0x0e5294, TRIAL_COUNT = 36, TRIAL_STRIDE = 28,
+        COMPAT_SRC = 0x0ece84, COMPAT_DST = 0x0e5684, COMPAT_COUNT = 64, COMPAT_STRIDE = 12,
+        SCEN_SRC = 0x0ed364, SCEN_DST = 0x0e5b64, SCEN_COUNT = 40, SCEN_STRIDE = 16,
+        BYTES = SCEN_SRC + SCEN_COUNT * SCEN_STRIDE
+    };
+    uint8_t *image = malloc(BYTES);
+    Test_Check(image != NULL, "allocate EU-X catalogue image");
+    if (!image)
+        return;
+    memset(image, 0xa5, BYTES);
+    for (size_t i = 0; i < TRIAL_COUNT; ++i) {
+        uint8_t *row = image + TRIAL_SRC + i * TRIAL_STRIDE;
+        menu_dword(row, (uint32_t)(426 + i));
+        for (size_t w = 1; w < 7; ++w)
+            menu_dword(row + w * 4, (uint32_t)(0x1000 + i * 7 + w));
+    }
+    for (size_t i = 0; i < COMPAT_COUNT; ++i) {
+        uint8_t *row = image + COMPAT_SRC + i * COMPAT_STRIDE;
+        menu_dword(row + 0, (uint32_t)(348 + i));
+        menu_dword(row + 4, (uint32_t)(360 + i));
+        menu_dword(row + 8, (uint32_t)(372 + i));
+    }
+    for (size_t i = 0; i < SCEN_COUNT; ++i) {
+        uint8_t *row = image + SCEN_SRC + i * SCEN_STRIDE;
+        menu_dword(row + 0, (uint32_t)(789 + i));
+        menu_dword(row + 4, (i & 1u) ? 0xffffffffu : (uint32_t)(805 + i));
+        menu_dword(row + 8, 2u);
+        menu_dword(row + 12, (uint32_t)i);
+    }
+    Test_Check(!inst_test_map_eu_x_catalogue_fields(image, BYTES - 1) && image[TRIAL_DST] == 0xa5,
+               "EU-X catalogue mapping refuses a short image before changing it");
+    menu_dword(image + SCEN_SRC, 3u);
+    Test_Check(!inst_test_map_eu_x_catalogue_fields(image, BYTES) && image[SCEN_DST] == 0xa5,
+               "EU-X catalogue mapping refuses a widget id below the shift before changing it");
+    menu_dword(image + SCEN_SRC, 789u);
+    Test_Check(inst_test_map_eu_x_catalogue_fields(image, BYTES), "map EU-X catalogue tables");
+    bool ok = image[TRIAL_DST - 1] == 0xa5 && image[SCEN_DST + SCEN_COUNT * SCEN_STRIDE] == 0xa5;
+    for (size_t i = 0; i < TRIAL_COUNT; ++i) {
+        const uint8_t *row = image + TRIAL_DST + i * TRIAL_STRIDE;
+        const uint32_t id = ((uint32_t)row[0] << 24) | ((uint32_t)row[1] << 16) |
+                            ((uint32_t)row[2] << 8) | row[3];
+        ok &= id == (uint32_t)(422 + i);
+        ok &= !memcmp(row + 4, image + TRIAL_SRC + i * TRIAL_STRIDE + 4, TRIAL_STRIDE - 4);
+    }
+    for (size_t i = 0; i < COMPAT_COUNT; ++i) {
+        const uint8_t *row = image + COMPAT_DST + i * COMPAT_STRIDE;
+        const uint32_t a = ((uint32_t)row[0] << 24) | ((uint32_t)row[1] << 16) |
+                           ((uint32_t)row[2] << 8) | row[3];
+        const uint32_t b = ((uint32_t)row[4] << 24) | ((uint32_t)row[5] << 16) |
+                           ((uint32_t)row[6] << 8) | row[7];
+        const uint32_t c = ((uint32_t)row[8] << 24) | ((uint32_t)row[9] << 16) |
+                           ((uint32_t)row[10] << 8) | row[11];
+        ok &= a == (uint32_t)(344 + i) && b == (uint32_t)(356 + i) && c == (uint32_t)(368 + i);
+    }
+    for (size_t i = 0; i < SCEN_COUNT; ++i) {
+        const uint8_t *row = image + SCEN_DST + i * SCEN_STRIDE;
+        const uint32_t key = ((uint32_t)row[0] << 24) | ((uint32_t)row[1] << 16) |
+                             ((uint32_t)row[2] << 8) | row[3];
+        const uint32_t other = ((uint32_t)row[4] << 24) | ((uint32_t)row[5] << 16) |
+                               ((uint32_t)row[6] << 8) | row[7];
+        const uint32_t expected_other = (i & 1u) ? 0xffffffffu : (uint32_t)(801 + i);
+        ok &= key == (uint32_t)(785 + i) && other == expected_other;
+        ok &= !memcmp(row + 8, image + SCEN_SRC + i * SCEN_STRIDE + 8, 8);
+    }
+    Test_Check(ok, "shift EU-X trial, compatibility and scenario catalogue widget ids by -4");
+    free(image);
+}
+#endif
+
+static void all_variants_all_byte_orders(void) {
+    static const struct {
+        const char *id;
+        const char *label;
+        const char *cart;
+        int revision;
+    } variants[] = {
+        {"us-rev1", "USA v1.1", "NRWE", 1},
+        {"us", "USA v1.0", "NRWE", 0},
+        {"eu", "Europe", "NRWP", 0},
+        {"eu-x", "Europe multi-language", "NRWX", 0},
+        {"de", "Germany", "NRWD", 0},
+    };
+    enum { VARIANT_COUNT = 5, SYNTH_SIZE = 4096 };
+    for (size_t i = 0; i < VARIANT_COUNT; ++i) {
+        const InstDump *dump = inst_dump_by_id(&inst_game, variants[i].id);
+        Test_Check(dump != NULL && dump->supported && inst_ragewars_pack_supported(dump),
+                   "manifest supports all five Rage Wars revisions");
+        Test_Check(strcmp(dump->cart, variants[i].cart) == 0 &&
+                       dump->revision == variants[i].revision && dump->size == 8388608u,
+                   "manifest header code, revision, and size match each Rage Wars release");
+    }
+
+    uint8_t canonical[VARIANT_COUNT][SYNTH_SIZE];
+    char sha256s[VARIANT_COUNT][65];
+    char sha1s[VARIANT_COUNT][41];
+    InstDump synth_dumps[VARIANT_COUNT];
+    for (size_t i = 0; i < VARIANT_COUNT; ++i) {
+        for (size_t b = 0; b < SYNTH_SIZE; ++b)
+            canonical[i][b] = (uint8_t)((b * 37u + i * 53u + 11u) & 0xffu);
+        canonical[i][0] = 0x80;
+        canonical[i][1] = 0x37;
+        canonical[i][2] = 0x12;
+        canonical[i][3] = 0x40;
+        memset(canonical[i] + 0x20, ' ', 20);
+        memcpy(canonical[i] + 0x20, "TUROK: RAGE WARS", 16);
+        memcpy(canonical[i] + 0x3B, variants[i].cart, 4);
+        canonical[i][0x3F] = (uint8_t)variants[i].revision;
+        Com_SHA256(canonical[i], SYNTH_SIZE, sha256s[i]);
+        inst_sha1(canonical[i], SYNTH_SIZE, sha1s[i]);
+        synth_dumps[i] = (InstDump){
+            variants[i].id, variants[i].label, variants[i].cart, variants[i].revision,
+            sha256s[i],     sha1s[i],          SYNTH_SIZE,       true,
+        };
+    }
+    InstGame game = inst_game;
+    game.dumps = synth_dumps;
+    game.dump_count = VARIANT_COUNT;
+
+    for (size_t i = 0; i < VARIANT_COUNT; ++i) {
+        for (int ord = 0; ord < 3; ++ord) {
+            uint8_t *buf = malloc(SYNTH_SIZE);
+            Test_Check(buf != NULL, "allocate synthetic variant buffer");
+            memcpy(buf, canonical[i], SYNTH_SIZE);
+            if (ord == INST_ORDER_V64) {
+                for (size_t k = 0; k < SYNTH_SIZE; k += 2) {
+                    uint8_t t = buf[k];
+                    buf[k] = buf[k + 1];
+                    buf[k + 1] = t;
+                }
+            } else if (ord == INST_ORDER_N64) {
+                for (size_t k = 0; k < SYNTH_SIZE; k += 4) {
+                    uint8_t a = buf[k], b = buf[k + 1];
+                    buf[k] = buf[k + 3];
+                    buf[k + 1] = buf[k + 2];
+                    buf[k + 2] = b;
+                    buf[k + 3] = a;
+                }
+            }
+            InstRom rom;
+            Test_Check(inst_rom_identify(&rom, &game, buf, SYNTH_SIZE) == INST_ROM_SUPPORTED,
+                       "variant detected and accepted in every byte order");
+            Test_Check(rom.order == (InstOrder)ord, "byte order recorded accurately");
+            Test_Check(rom.dump == &synth_dumps[i], "exact revision matched");
+            Test_Check(strcmp(rom.sha256, sha256s[i]) == 0 &&
+                           memcmp(rom.bytes, canonical[i], SYNTH_SIZE) == 0,
+                       "normalized bytes and SHA-256 match canonical z64");
+            inst_rom_free(&rom);
+        }
+    }
+
+    /* Corrupt, truncated, non-Rage-Wars, archive, and undersized inputs across byte orders. */
+    uint8_t *corrupt_v64 = malloc(SYNTH_SIZE);
+    Test_Check(corrupt_v64 != NULL, "allocate corrupt v64 buffer");
+    memcpy(corrupt_v64, canonical[3], SYNTH_SIZE);
+    corrupt_v64[100] ^= 0x55;
+    for (size_t k = 0; k < SYNTH_SIZE; k += 2) {
+        uint8_t t = corrupt_v64[k];
+        corrupt_v64[k] = corrupt_v64[k + 1];
+        corrupt_v64[k + 1] = t;
+    }
+    InstRom rom;
+    Test_Check(inst_rom_identify(&rom, &game, corrupt_v64, SYNTH_SIZE) == INST_ROM_BAD_DUMP &&
+                   strstr(rom.message, "Europe") && strstr(rom.message, "does not match any known good dump"),
+               "corrupt v64 eu-x ROM rejected with clear message");
+    inst_rom_free(&rom);
+
+    uint8_t *trunc_n64 = malloc(256);
+    Test_Check(trunc_n64 != NULL, "allocate truncated n64 buffer");
+    memcpy(trunc_n64, canonical[4], 256);
+    for (size_t k = 0; k < 256; k += 4) {
+        uint8_t a = trunc_n64[k], b = trunc_n64[k + 1];
+        trunc_n64[k] = trunc_n64[k + 3];
+        trunc_n64[k + 1] = trunc_n64[k + 2];
+        trunc_n64[k + 2] = b;
+        trunc_n64[k + 3] = a;
+    }
+    Test_Check(inst_rom_identify(&rom, &game, trunc_n64, 256) == INST_ROM_BAD_DUMP &&
+                   strstr(rom.message, "Germany") && strstr(rom.message, "truncated") &&
+                   strstr(rom.message, "does not match any known good dump"),
+               "truncated n64 German ROM reports truncation");
+    inst_rom_free(&rom);
+
+    uint8_t *other_n64 = malloc(256);
+    Test_Check(other_n64 != NULL, "allocate other game n64 buffer");
+    memset(other_n64, 0, 256);
+    other_n64[0] = 0x80;
+    other_n64[1] = 0x37;
+    other_n64[2] = 0x12;
+    other_n64[3] = 0x40;
+    memcpy(other_n64 + 0x20, "SUPER MARIO 64      ", 20);
+    memcpy(other_n64 + 0x3B, "NSME", 4);
+    for (size_t k = 0; k < 256; k += 4) {
+        uint8_t a = other_n64[k], b = other_n64[k + 1];
+        other_n64[k] = other_n64[k + 3];
+        other_n64[k + 1] = other_n64[k + 2];
+        other_n64[k + 2] = b;
+        other_n64[k + 3] = a;
+    }
+    Test_Check(inst_rom_identify(&rom, &game, other_n64, 256) == INST_ROM_OTHER_GAME &&
+                   strstr(rom.message, "SUPER MARIO 64"),
+               "non Rage Wars n64 ROM rejected as another game");
+    inst_rom_free(&rom);
+
+    uint8_t *sevenz = malloc(16);
+    Test_Check(sevenz != NULL, "allocate 7z header buffer");
+    memcpy(sevenz, "7z\xBC\xAF\x27\x1C\0\0\0\0\0\0\0\0\0\0", 16);
+    Test_Check(inst_rom_identify(&rom, &game, sevenz, 16) == INST_ROM_ARCHIVE &&
+                   strstr(rom.message, "compressed archive"),
+               "7z archive rejected with clear message");
+    inst_rom_free(&rom);
+
+    uint8_t *tiny = malloc(16);
+    Test_Check(tiny != NULL, "allocate tiny buffer");
+    memset(tiny, 0, 16);
+    Test_Check(inst_rom_identify(&rom, &game, tiny, 16) == INST_ROM_NOT_ROM &&
+                   strstr(rom.message, "not a Nintendo 64 ROM"),
+               "tiny file rejected as not an N64 ROM");
+    inst_rom_free(&rom);
+}
+
+static void put_be16_test(uint8_t *p, uint16_t v) {
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)(v & 0xFFu);
+}
+
+static void put_be32_test(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)((v >> 16) & 0xFFu);
+    p[2] = (uint8_t)((v >> 8) & 0xFFu);
+    p[3] = (uint8_t)(v & 0xFFu);
+}
+
+static uint32_t get_be32_test(const uint8_t *p) {
+    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+}
+
+static uint16_t get_le16_test(const uint8_t *p) {
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+
+static uint32_t get_le32_test(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+/* Builds a valid RNC2 literal-only stream wrapping src[0..src_len). */
+static uint8_t *make_rnc2_stream(const uint8_t *src, size_t src_len, size_t *out_len) {
+    const size_t flag_bytes = 1u + (src_len > 6u ? (src_len - 6u + 7u) / 8u : 0u);
+    const size_t packed_len = flag_bytes + src_len;
+    uint8_t *buf = calloc(1, 18u + packed_len);
+    Test_Check(buf != NULL, "allocate rnc2 buffer");
+    size_t pos = 18u, i = 0;
+    buf[pos++] = 0x00; /* 2 lock/key bits + 6 literal bits */
+    for (size_t k = 0; k < 6u && i < src_len; ++k)
+        buf[pos++] = src[i++];
+    while (i < src_len) {
+        buf[pos++] = 0x00; /* 8 literal bits */
+        for (size_t k = 0; k < 8u && i < src_len; ++k)
+            buf[pos++] = src[i++];
+    }
+    const size_t actual_packed = pos - 18u;
+    buf[0] = 'R';
+    buf[1] = 'N';
+    buf[2] = 'C';
+    buf[3] = 2;
+    put_be32_test(buf + 4, (uint32_t)src_len);
+    put_be32_test(buf + 8, (uint32_t)actual_packed);
+    put_be16_test(buf + 12, inst_rnc_crc16(src, src_len));
+    put_be16_test(buf + 14, inst_rnc_crc16(buf + 18, actual_packed));
+    buf[17] = 1;
+    *out_len = pos;
+    return buf;
+}
+
+/* Builds a valid RNC1 literal-only stream for an exact power-of-two length (64 bytes). */
+static uint8_t *make_rnc1_64(const uint8_t src[64], size_t *out_len) {
+    uint8_t bits[16] = {0};
+    size_t bit_pos = 0;
+    /* Helper lambda-free bit append (LSB first). */
+    const struct { uint32_t val; int n; } seq[] = {
+        {0, 2},   /* lock/key */
+        {8, 5},   /* table 0: 8 symbols */
+        {0, 4}, {0, 4}, {0, 4}, {0, 4}, {0, 4}, {0, 4}, {0, 4}, {1, 4}, /* sym 7 has len 1 */
+        {0, 5},   /* table 1: empty */
+        {0, 5},   /* table 2: empty */
+        {1, 16},  /* 1 run */
+        {0, 1},   /* sym 7 code */
+        {0, 6},   /* extra bits -> (1<<6)|0 = 64 */
+    };
+    for (size_t s = 0; s < sizeof seq / sizeof seq[0]; ++s) {
+        for (int b = 0; b < seq[s].n; ++b) {
+            if ((seq[s].val >> b) & 1u)
+                bits[bit_pos >> 3] |= (uint8_t)(1u << (bit_pos & 7u));
+            ++bit_pos;
+        }
+    }
+    /* rnc1 reads 16-bit LE words on demand: 72 bits consumes 5 words = 10 bytes before raw literals. */
+    const size_t head_bytes = ((bit_pos + 15u) / 16u) * 2u;
+    const size_t packed_len = head_bytes + 64u;
+    uint8_t *buf = calloc(1, 18u + packed_len);
+    Test_Check(buf != NULL, "allocate rnc1 buffer");
+    memcpy(buf + 18u, bits, head_bytes);
+    memcpy(buf + 18u + head_bytes, src, 64u);
+    buf[0] = 'R';
+    buf[1] = 'N';
+    buf[2] = 'C';
+    buf[3] = 1;
+    put_be32_test(buf + 4, 64u);
+    put_be32_test(buf + 8, (uint32_t)packed_len);
+    put_be16_test(buf + 12, inst_rnc_crc16(src, 64u));
+    put_be16_test(buf + 14, inst_rnc_crc16(buf + 18u, packed_len));
+    buf[17] = 1;
+    *out_len = 18u + packed_len;
+    return buf;
+}
+
+/* Builds a synthetic OnScreenImageTableView sprite bundle (2x1 tiles of 8x8 -> 16x8, cropped to 14x8). */
+static uint8_t *make_synthetic_sprite_bundle(size_t *out_len) {
+    /* Header: 8 bytes; 1 entry: 8 bytes; GridHead at offset 16: 8 bytes; 2 blocks of 8x8 ColourGrid:
+     * each block = 8 + 2*64 + 32 = 168 bytes. Total = 24 + 336 = 360 bytes. */
+    const size_t total = 24u + 2u * (8u + 128u + 32u);
+    uint8_t *b = calloc(1, total);
+    Test_Check(b != NULL, "allocate sprite bundle");
+    put_be16_test(b + 0, 1u);   /* 1 frame */
+    put_be32_test(b + 8, 16u);  /* entry 0 grid offset */
+    b[12] = 0;                  /* tag 0: RGBA5551 + I4 opacity */
+    put_be16_test(b + 16, 2u);  /* columns */
+    put_be16_test(b + 18, 1u);  /* rows */
+    put_be16_test(b + 20, 14u); /* ImageSet width (cropped from 16) */
+    put_be16_test(b + 22, 8u);  /* ImageSet height */
+
+    /* Tile 0 (left 8x8): pure red (0xF801), opacity nibble 0xF (255) on even pixels, 0x8 (136) on odd. */
+    uint8_t *t0 = b + 24u;
+    put_be32_test(t0 + 0, 8u);
+    put_be32_test(t0 + 4, 8u);
+    for (size_t p = 0; p < 64u; ++p)
+        put_be16_test(t0 + 8u + p * 2u, 0xF801u);
+    memset(t0 + 8u + 128u, 0xF8, 32u);
+    uint8_t *mask = t0 + 8u + 128u;
+    mask[0] = mask[4] = 0;
+    mask[13] = 0x05; /* Enclosed pupil beside translucent brown fur. */
+    put_be16_test(t0 + 8u + 27u * 2u, 0x9187u);
+
+    /* Tile 1 (right 8x8): pure green (0x07C1), opacity nibble 0xF (255) everywhere. */
+    uint8_t *t1 = t0 + 168u;
+    put_be32_test(t1 + 0, 8u);
+    put_be32_test(t1 + 4, 8u);
+    for (size_t p = 0; p < 64u; ++p)
+        put_be16_test(t1 + 8u + p * 2u, 0x07C1u);
+    memset(t1 + 8u + 128u, 0xFF, 32u);
+
+    *out_len = total;
+    return b;
+}
+
+static void sprite_507_extraction(void) {
+    /* 1. RNC1 compressed 64-byte intensity sprite bundle (tag 1, 8x8 -> 8 + 8 + 8 + 8 + 32 = 64 bytes). */
+    uint8_t raw_i4[64] = {0};
+    put_be16_test(raw_i4 + 0, 1u);
+    put_be32_test(raw_i4 + 8, 16u);
+    raw_i4[12] = 1; /* tag 1: I4 intensity */
+    put_be16_test(raw_i4 + 16, 1u);
+    put_be16_test(raw_i4 + 18, 1u);
+    put_be16_test(raw_i4 + 20, 8u);
+    put_be16_test(raw_i4 + 22, 8u);
+    put_be32_test(raw_i4 + 24, 8u);
+    put_be32_test(raw_i4 + 28, 8u);
+    memset(raw_i4 + 32, 0xA5, 32u);
+    size_t rnc1_len = 0;
+    uint8_t *rnc1 = make_rnc1_64(raw_i4, &rnc1_len);
+    int w = 0, h = 0;
+    uint8_t *i4_rgba = inst_sprite_decode_bundle(rnc1, rnc1_len, 0, &w, &h);
+    Test_Check(i4_rgba && w == 8 && h == 8, "RNC1 intensity sprite bundle decodes");
+    Test_Check(i4_rgba[0] == 255 && i4_rgba[3] == 0xAu * 17u && i4_rgba[7] == 0x5u * 17u,
+               "RNC1 intensity nibbles map cleanly to alpha");
+    free(i4_rgba);
+    rnc1[18] ^= 0xFFu; /* corrupt packed CRC */
+    Test_Check(!inst_sprite_decode_bundle(rnc1, rnc1_len, 0, &w, &h),
+               "corrupt RNC1 stream is refused");
+    free(rnc1);
+
+    /* 2. Full ROM navigation across all three audio table offsets (US/EU, DE, EU-X) with RNC2 child 17 & sprite 507. */
+    static const size_t tables[3] = {0x28B244u, 0x28BB00u, 0x290384u};
+    size_t bundle_len = 0;
+    uint8_t *bundle = make_synthetic_sprite_bundle(&bundle_len);
+    size_t packed_bundle_len = 0;
+    uint8_t *packed_bundle = make_rnc2_stream(bundle, bundle_len, &packed_bundle_len);
+
+    /* Child 17: graphicsetTypes leaf { stride=4, count=3, ids={100, 507, 902} }. */
+    uint8_t types_raw[20] = {0};
+    put_be32_test(types_raw + 0, 4u);
+    put_be32_test(types_raw + 4, 3u);
+    put_be32_test(types_raw + 8, 100u);
+    put_be32_test(types_raw + 12, INST_SPRITE_FRAG_TAG_MONKEY);
+    put_be32_test(types_raw + 16, 902u);
+    size_t packed_types_len = 0;
+    uint8_t *packed_types = make_rnc2_stream(types_raw, sizeof types_raw, &packed_types_len);
+
+    enum { ROM_SIZE = 0x320000, BANK = 0x300000 };
+    uint8_t *rom = calloc(1, ROM_SIZE);
+    Test_Check(rom != NULL, "allocate synthetic sprite ROM");
+    for (size_t t = 0; t < 3; ++t) {
+        memset(rom, 0, ROM_SIZE);
+        put_be32_test(rom + tables[t] + 24u, (uint32_t)BANK);
+        /* World bank directory: 18 entries (indices 0..17). */
+        uint8_t *bank = rom + BANK;
+        put_be32_test(bank + 0, 18u);
+        const uint32_t dir16_off = 0x100u;
+        /* dir16 has 3 sprite entries (0, 1=507, 2). */
+        const uint32_t dir16_size = 0x100u + (uint32_t)packed_bundle_len + 4u;
+        const uint32_t child17_off = dir16_off + dir16_size;
+        /* Add 1 trailing alignment pad byte to child 17 just like real us-rev1 ROMs. */
+        const uint32_t child17_end = child17_off + (uint32_t)packed_types_len + 1u;
+        for (uint32_t idx = 0; idx <= 16u; ++idx)
+            put_be32_test(bank + 4u * (1u + idx), dir16_off);
+        put_be32_test(bank + 4u * 18u, child17_off);
+        put_be32_test(bank + 4u * 19u, child17_end);
+
+        /* Populate dir16: sprite 1 holds the RNC2-compressed sprite 507 bundle. */
+        uint8_t *d16 = bank + dir16_off;
+        put_be32_test(d16 + 0, 3u);
+        put_be32_test(d16 + 4, 0x40u);
+        put_be32_test(d16 + 8, 0x50u);
+        put_be32_test(d16 + 12, 0x50u + (uint32_t)packed_bundle_len + 2u);
+        put_be32_test(d16 + 16, 0x50u + (uint32_t)packed_bundle_len + 4u);
+        memcpy(d16 + 0x50u, packed_bundle, packed_bundle_len);
+
+        /* Populate child 17. */
+        memcpy(bank + child17_off, packed_types, packed_types_len);
+
+        w = h = 0;
+        uint8_t *rgba = inst_sprite_decode(rom, ROM_SIZE, INST_SPRITE_FRAG_TAG_MONKEY, 0, &w, &h);
+        Test_Check(rgba && w == 14 && h == 8, "sprite 507 extracts from ROM resource bank");
+        Test_Check(!rgba[3] && !rgba[4 * (w + 1) + 3], "connected exterior stays clear");
+        const uint8_t *eye = rgba + 4 * (3 * w + 2);
+        Test_Check(!eye[0] && !eye[1] && !eye[2] && eye[3] == 255, "opaque black pupil");
+        Test_Check(eye[4] == 49 && eye[5] == 16 && eye[6] == 8 && eye[7] == 255,
+                   "opaque fur over black");
+        uint8_t *large = inst_icon_scale_rgba(rgba, w, h, 28);
+        Test_Check(large && !memcmp(large + 4 * (12 * 28 + 5), eye, 8), "crisp enlarged pixels");
+        free(large);
+        /* Right tile pixel (8,0): green, alpha 255. */
+        Test_Check(rgba[8 * 4 + 0] == 0 && rgba[8 * 4 + 1] == 255 && rgba[8 * 4 + 2] == 0 &&
+                       rgba[8 * 4 + 3] == 255,
+                   "tile 1 green pixel color and opacity");
+        free(rgba);
+        /* Unknown sprite id returns NULL. */
+        Test_Check(!inst_sprite_decode(rom, ROM_SIZE, 9999u, 0, &w, &h),
+                   "missing sprite id returns NULL");
+    }
+    free(rom);
+    free(packed_types);
+    free(packed_bundle);
+    free(bundle);
+}
+
+static void icon_generation(void) {
+    /* Synthetic 20x10 RGBA sprite (non-square to test aspect-preserving centering). */
+    uint8_t src[20 * 10 * 4];
+    for (int y = 0; y < 10; ++y) {
+        for (int x = 0; x < 20; ++x) {
+            uint8_t *p = src + (size_t)(y * 20 + x) * 4u;
+            p[0] = (uint8_t)(x < 10 ? 220 : 40);
+            p[1] = 120;
+            p[2] = (uint8_t)(x < 10 ? 30 : 210);
+            p[3] = 255;
+        }
+    }
+    uint8_t *scaled = inst_icon_scale_rgba(src, 20, 10, 32);
+    Test_Check(scaled != NULL, "scale RGBA to 32x32");
+    /* Top and bottom letterbox rows are transparent; center row is opaque. */
+    Test_Check(scaled[3] == 0, "top padding row is transparent");
+    Test_Check(scaled[(16 * 32 + 4) * 4 + 3] == 255 && scaled[(16 * 32 + 4) * 4 + 0] > 180,
+               "center-left pixel preserves color and opacity");
+    Test_Check(scaled[(16 * 32 + 27) * 4 + 3] == 255 && scaled[(16 * 32 + 27) * 4 + 2] > 180,
+               "center-right pixel preserves color and opacity");
+    free(scaled);
+
+    /* PNG encoding + file write. */
+    size_t png_len = 0;
+    uint8_t *png = inst_icon_encode_png(src, 20, 10, 20 * 4, &png_len);
+    static const uint8_t png_sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
+    Test_Check(png && png_len > 33 && !memcmp(png, png_sig, 8) &&
+                   !memcmp(png + 12, "IHDR", 4) && get_be32_test(png + 16) == 20u &&
+                   get_be32_test(png + 20) == 10u && png[24] == 8 && png[25] == 6,
+               "PNG encoder emits valid RGBA8888 PNG");
+    free(png);
+
+    /* Multi-size Windows .ico encoding (16, 32, 48, 64 DIB + 256 PNG). */
+    size_t ico_len = 0;
+    uint8_t *ico = inst_icon_encode_ico(src, 20, 10, &ico_len);
+    Test_Check(ico && ico_len > 6 + 5 * 16, "ICO encodes");
+    Test_Check(get_le16_test(ico + 0) == 0u && get_le16_test(ico + 2) == 1u &&
+                   get_le16_test(ico + 4) == 5u,
+               "ICO header has 5 icon entries");
+    static const uint8_t dims[5] = {16, 32, 48, 64, 0};
+    for (size_t i = 0; i < 5; ++i) {
+        const uint8_t *e = ico + 6u + i * 16u;
+        const uint32_t bytes_in_res = get_le32_test(e + 8);
+        const uint32_t img_off = get_le32_test(e + 12);
+        Test_Check(e[0] == dims[i] && e[1] == dims[i] && get_le16_test(e + 6) == 32u,
+                   "ICO entry matches canonical size and 32bpp");
+        Test_Check(img_off + bytes_in_res <= ico_len, "ICO entry payload is in bounds");
+        if (dims[i] == 0) {
+            Test_Check(!memcmp(ico + img_off, png_sig, 8) &&
+                           get_be32_test(ico + img_off + 16) == 256u,
+                       "256x256 ICO entry embeds valid PNG");
+        } else {
+            Test_Check(get_le32_test(ico + img_off) == 40u &&
+                           get_le32_test(ico + img_off + 4) == dims[i] &&
+                           get_le32_test(ico + img_off + 8) == (uint32_t)dims[i] * 2u,
+                       "DIB ICO entry has valid BITMAPINFOHEADER");
+        }
+    }
+    free(ico);
+
+    /* Windows PE RT_GROUP_ICON / RT_ICON builder. */
+    InstPeIconGroup group;
+    Test_Check(inst_icon_build_pe_group(src, 20, 10, &group), "PE icon group builds");
+    Test_Check(group.count == 5 && group.group_length == 6u + 5u * 14u &&
+                   get_le16_test(group.group_bytes + 4) == 5u,
+               "PE group directory lists 5 RT_ICON entries");
+    for (size_t i = 0; i < 5; ++i) {
+        const uint8_t *ge = group.group_bytes + 6u + i * 14u;
+        Test_Check(get_le16_test(ge + 12) == group.icons[i].id &&
+                       get_le32_test(ge + 8) == group.icons[i].length,
+                   "PE group entry matches RT_ICON id and length");
+    }
+    inst_icon_free_pe_group(&group);
+}
+
+/* The setup callbacks Shimmy's wizard runs: ROM validation, the set's packs, the game icon and the clean binary. */
+static void shimmy_setup(void) {
+    ShimmyGameDescriptor desc;
+    inst_shimmy_describe(&inst_game, "1.2.3", &desc);
+    Test_Check(desc.multi_media && !strcmp(shimmy_support_url(&desc), INST_SHIMMY_SUPPORT_URL) &&
+                   !strcmp(INST_SHIMMY_SUPPORT_URL, "https://ko-fi.com/moalawi"),
+               "the descriptor takes several ROMs and links the support page");
+    Test_Check(!desc.validate_media && !desc.extract_media_set && !desc.install_binary,
+               "the game's own descriptor carries no setup callbacks");
+    const uint8_t game_bytes[] = "game-program";
+    const uint8_t shader_bytes[] = "shader-archive";
+    const uint8_t default_bytes[] = "seta r_mode 1\n";
+    const InstShimmyPayload payload = {game_bytes, sizeof game_bytes - 1, shader_bytes, sizeof shader_bytes - 1,
+                                       default_bytes, sizeof default_bytes - 1};
+    inst_shimmy_setup(&desc, &payload);
+    Test_Check(desc.validate_media == inst_shimmy_validate_media &&
+                   desc.extract_media_set == inst_shimmy_extract_media_set &&
+                   desc.extract_icon == inst_shimmy_extract_icon &&
+                   desc.install_binary == inst_shimmy_install_binary && desc.userdata == &payload,
+               "setup wires the ROM callbacks and the payload");
+
+    char key[SHIMMY_EDITION_KEY_MAX] = "", label[SHIMMY_EDITION_LABEL_MAX] = "", err[1024] = "";
+    Test_Check(!inst_shimmy_validate_media(path(fixtures, "other-game.z64"), key, sizeof key, label, sizeof label, err,
+                                           sizeof err, NULL) &&
+                   strstr(err, "other-game.z64 is not a supported ROM") && !key[0],
+               "another game's ROM is refused by name");
+    Test_Check(!inst_shimmy_validate_media(path(fixtures, "good.z64"), key, sizeof key, label, sizeof label, err,
+                                           sizeof err, NULL) &&
+                   strstr(err, "Select a different version"),
+               "a known dump the port lays no pack for asks for another version");
+    Test_Check(!inst_shimmy_validate_media(path(work, "no-such.z64"), key, sizeof key, label, sizeof label, err,
+                                           sizeof err, NULL),
+               "a missing file is refused");
+
+    uint8_t *rgba = (uint8_t *)err;
+    int w = 0, h = 0;
+    Test_Check(!inst_shimmy_extract_icon(path(fixtures, "other-game.z64"), &rgba, &w, &h, NULL) && !rgba,
+               "no game icon comes from another game's ROM");
+
+    const char *const none[1] = {NULL};
+    Test_Check(!inst_shimmy_extract_media_set(none, 0, work, NULL, NULL, err, sizeof err, NULL) &&
+                   strstr(err, "Choose between 1 and"),
+               "an empty set is refused");
+    const char *const bad[] = {path(fixtures, "other-game.z64")};
+    char stage[INST_PATH];
+    snprintf(stage, sizeof stage, "%s", path(work, "setup-stage"));
+    Test_Check(!inst_shimmy_extract_media_set(bad, 1, stage, NULL, NULL, err, sizeof err, NULL) &&
+                   strstr(err, "is not a supported ROM") && access(path(stage, "base"), F_OK) != 0,
+               "a set holding another game's ROM is refused before anything is laid");
+
+    char dir[INST_PATH];
+    snprintf(dir, sizeof dir, "%s", path(work, "setup-install"));
+    Test_Check(shimmy_desktop_mkdir_p(dir, err, sizeof err), err);
+    char binary[INST_PATH];
+    Test_Check(shimmy_desktop_clean_binary_path(&desc, dir, binary, sizeof binary), "clean binary path");
+    spit(binary, "older program");
+    Test_Check(inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, (void *)&payload), err);
+    size_t size = 0;
+    uint8_t *bytes = slurp(binary, &size);
+    Test_Check(size == payload.game_size && !memcmp(bytes, game_bytes, size), "the game replaces the older program");
+    free(bytes);
+    bytes = slurp(path(dir, "fast3d-shaders.o2r"), &size);
+    Test_Check(size == payload.shaders_size && !memcmp(bytes, shader_bytes, size), "the shader archive sits beside it");
+    free(bytes);
+    bytes = slurp(path(dir, "default.cfg"), &size);
+    Test_Check(size == payload.defaults_size && !memcmp(bytes, default_bytes, size), "the default settings too");
+    free(bytes);
+    Test_Check(access(path(dir, "default.cfg.tmp"), F_OK) != 0, "no temporary file is left");
+#ifndef _WIN32
+    struct stat st;
+    Test_Check(!stat(binary, &st) && (st.st_mode & 0111) == 0111, "the game is executable");
+#endif
+    Test_Check(!inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, NULL) && strstr(err, "no game program"),
+               "a setup without a payload says so");
+}
+
+/* The Shimmy adapter: the descriptor comes from the install facts, versions carry tone, shortcuts stay clean. */
+static void shimmy_adapter(void) {
+    ShimmyGameDescriptor desc;
+    inst_shimmy_describe(&inst_game, "1.2.3", &desc);
+    Test_Check(!strcmp(desc.id, inst_game.package) && !strcmp(desc.title, inst_game.product) &&
+                   !strcmp(desc.executable_name, inst_game.game) && !strcmp(desc.version, "1.2.3"),
+               "descriptor names come from the install facts");
+    Test_Check(desc.accent_rgb == INST_SHIMMY_ACCENT && shimmy_match_media_filter("Game.Z64", desc.media_filter) &&
+                   shimmy_match_media_filter("dump.zip", desc.media_filter) &&
+                   !shimmy_match_media_filter("notes.txt", desc.media_filter),
+               "descriptor media filter takes ROMs and archives only");
+    Test_Check(shimmy_path_is_preserved("saves/slot1.sav", desc.preserved_user_paths,
+                                        desc.preserved_user_path_count) &&
+                   shimmy_path_is_preserved("settings.json", desc.preserved_user_paths,
+                                            desc.preserved_user_path_count) &&
+                   !shimmy_path_is_preserved("packs/ROMS", desc.preserved_user_paths,
+                                             desc.preserved_user_path_count),
+               "saves and settings are preserved, packs are not");
+
+    static const struct {
+        const char *installed, *target;
+        ShimmyVersionRelation relation;
+        ShimmyTone tone;
+    } rows[] = {
+        {"", "1.0.0", SHIMMY_VER_FRESH, SHIMMY_TONE_POSITIVE},
+        {"0.9.0", "1.0.0", SHIMMY_VER_UPGRADE, SHIMMY_TONE_POSITIVE},
+        {"1.0.0~beta.1+4.gabc", "1.0.0", SHIMMY_VER_UPGRADE, SHIMMY_TONE_POSITIVE},
+        {"1.0.0", "1.0.0", SHIMMY_VER_SAME, SHIMMY_TONE_NEUTRAL},
+        {"2.0.0", "1.0.0", SHIMMY_VER_DOWNGRADE, SHIMMY_TONE_WARNING},
+        {"unknown", "1.0.0", SHIMMY_VER_UNKNOWN, SHIMMY_TONE_NEUTRAL},
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        const ShimmyVersionSummary s = inst_shimmy_compare(rows[i].installed, rows[i].target);
+        Test_Check(s.relation == rows[i].relation && s.tone == rows[i].tone && s.label && s.label[0],
+                   rows[i].installed);
+    }
+
+    char err[256];
+    Test_Check(inst_shimmy_clean_shortcut("/home/player/Games/MonkeyWars/monkeywars", err, sizeof err),
+               "plain binary path is a clean shortcut");
+    Test_Check(!inst_shimmy_clean_shortcut("/opt/monkeywars --user-dir /tmp", err, sizeof err) &&
+                   strstr(err, "shortcut refused") != NULL,
+               "a shortcut with arguments is refused with its cure");
+    Test_Check(!inst_shimmy_clean_shortcut("", err, sizeof err), "an empty shortcut target is refused");
+}
+
+int main(int argc, char **argv) {
+    Test_Check(argc == 3, "usage: test_install FIXTURES WORK");
+    fixtures = argv[1];
+    work = argv[2];
+    Test_Check(!inst_user_prepare(work), "work directory");
+    byte_order();
+    all_variants_all_byte_orders();
+    zipped();
+    sha1_known_answers();
+    identity();
+    extracted_slices();
+    cart_plan();
+#if defined(__linux__) && !defined(__ANDROID__)
+    program_layout();
+    layout_record();
+    layout_prune_all();
+    layout_refuses_missing_rom();
+    title_image();
+#endif
+#ifdef RAGE_INSTALL_TEST
+    us_weapon_fields();
+    eu_x_weapon_fields();
+    eu_x_catalogue_fields();
+    de_widget_pages();
+    eu_widget_pages();
+    eu_x_widget_pages();
+    eu_x_baked_menu_ids();
+#endif
+#if defined(__linux__)
+    large_file_metadata();
+#endif
+    manifest();
+    Test_Check(inst_version_compare("1.10.0", "1.9.9") > 0, "newer minor version");
+    Test_Check(inst_version_compare("1.0.3", "1.0.3") == 0, "same version");
+    Test_Check(inst_version_compare("1.0.3", "2.0.0") < 0, "older major version");
+    Test_Check(inst_version_compare("1.0.3+10.ga", "1.0.3+9.gb") > 0, "newer build count");
+    Test_Check(inst_version_compare("1.0.3+9.gb", "1.0.3+9.ga") == 0, "hash is unordered");
+    Test_Check(inst_version_compare("1.0.3", "1.0.3+1.ga") < 0, "release before next build");
+    Test_Check(inst_version_compare("1.0.3-rc.10", "1.0.3-rc.2") > 0, "numeric prerelease");
+    Test_Check(inst_version_compare("1.0.3-beta.1", "1.0.3") < 0, "prerelease before final");
+    Test_Check(!inst_version_compare("1.0.3", "unknown"), "unknown is neutral");
+    Test_Check(inst_version_compare("1.0.0", "1.0.0~beta.1+12.gabc1234") > 0, "release above its Debian prerelease");
+    Test_Check(inst_version_compare("1.0.0~beta.2", "1.0.0~beta.1+3.gabc") > 0, "Debian prereleases order");
+    shimmy_adapter();
+    sprite_507_extraction();
+    icon_generation();
+    shimmy_setup();
+    user_tree();
+    assets();
+    legacy();
+    mods();
+    puts("install module: ok");
+    return 0;
+}

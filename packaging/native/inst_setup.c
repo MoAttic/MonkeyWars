@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* MonkeyWars Setup: Shimmy's installer (wizard, shortcuts, uninstaller) with the port's N64 ROM callbacks
+ * (inst_shimmy.c) and the clean game, its shader archive and its default settings embedded by cmake/decomp.cmake. */
+#include "packaging/native/inst_shimmy.h"
+#include <stddef.h>
+#include <stdint.h>
+
+extern const unsigned char rage_setup_game[], rage_setup_game_end[];
+extern const unsigned char rage_setup_shaders[], rage_setup_shaders_end[];
+extern const unsigned char rage_setup_defaults[], rage_setup_defaults_end[];
+
+static size_t span(const unsigned char *begin, const unsigned char *end) {
+    return (size_t)((uintptr_t)end - (uintptr_t)begin);
+}
+
+int main(int argc, char **argv) {
+    static InstShimmyPayload payload;
+    payload = (InstShimmyPayload){
+        .game = rage_setup_game,
+        .game_size = span(rage_setup_game, rage_setup_game_end),
+        .shaders = rage_setup_shaders,
+        .shaders_size = span(rage_setup_shaders, rage_setup_shaders_end),
+        .defaults = rage_setup_defaults,
+        .defaults_size = span(rage_setup_defaults, rage_setup_defaults_end),
+    };
+    ShimmyGameDescriptor desc = *inst_shimmy_game();
+    inst_shimmy_setup(&desc, &payload);
+    return shimmy_installer_main(&desc, argc, argv);
+}

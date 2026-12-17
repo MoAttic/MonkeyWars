@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Installer tests (ctest -L install). Fixtures are generated here, never committed: no ROM data anywhere.
+if(NOT RAGE_INSTALL_TEST)
+    return()
+endif()
+foreach(kind v64 n64 pal other-game truncated zip zipstored zipmulti zipempty zipnested zipcrc badzip oversize noise game2)
+    rage_rom_fixture("${kind}")
+endforeach()
+add_executable(test_install test_install.c)
+target_link_libraries(test_install PRIVATE rage_install_test)
+rw_warnings(test_install)
+add_test(NAME install_module COMMAND test_install "${RAGE_INSTALL_FIXTURES}"
+    "${CMAKE_CURRENT_BINARY_DIR}/module")
+# The same installer built from a second, fake game's manifest alone (the module holds no game facts).
+file(SHA256 "${RAGE_INSTALL_FIXTURES}/game2.z64" game2_sha256)
+file(SHA1 "${RAGE_INSTALL_FIXTURES}/game2.z64" GAME2_SHA1)
+set(GAME2_SHA256 "${game2_sha256}")
+configure_file(game2/manifest.json.in "${CMAKE_CURRENT_BINARY_DIR}/game2-manifest.json" @ONLY)
+install_generate_facts("${CMAKE_CURRENT_BINARY_DIR}/game2-manifest.json"
+    "${install_generated}/inst_facts_game2.c" "")
+install_library(rage_install_game2 "${install_generated}/inst_facts_game2.c")
+add_executable(test_game2 test_game2.c)
+target_link_libraries(test_game2 PRIVATE rage_install_game2)
+rw_warnings(test_game2)
+add_test(NAME install_game2 COMMAND test_game2 "${RAGE_INSTALL_FIXTURES}" "${CMAKE_CURRENT_BINARY_DIR}/game2")
+add_test(NAME install_game2_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/game2")
+set_tests_properties(install_game2_clean PROPERTIES LABELS install FIXTURES_SETUP install_game2_work)
+set_tests_properties(install_game2 PROPERTIES LABELS install TIMEOUT 60 FIXTURES_REQUIRED install_game2_work)
+# The VFS: search path, mods and zip packs over a generated user tree.
+file(REMOVE_RECURSE "${CMAKE_CURRENT_BINARY_DIR}/vfs/user")
+execute_process(COMMAND "${RAGE_FIXTURES}" vfs "${CMAKE_CURRENT_BINARY_DIR}/vfs" COMMAND_ERROR_IS_FATAL ANY)
+add_executable(test_vfs test_vfs.c "${CMAKE_SOURCE_DIR}/code/qcommon/com_file.c")
+target_link_libraries(test_vfs PRIVATE rage_vfs)
+rw_warnings(test_vfs)
+add_test(NAME install_vfs COMMAND test_vfs "${CMAKE_CURRENT_BINARY_DIR}/vfs")
+set_tests_properties(install_vfs PROPERTIES LABELS install TIMEOUT 60)
+# The installer M's floating glow, the descriptor's brand icons and the Android asset the host tool styles.
+add_executable(test_glow_icon test_glow_icon.c)
+target_link_libraries(test_glow_icon PRIVATE rage_install)
+add_dependencies(test_glow_icon rage_glow_icon)
+rw_warnings(test_glow_icon)
+add_test(NAME install_glow_icon COMMAND test_glow_icon "${RAGE_GLOW_ICON_PNG}")
+set_tests_properties(install_glow_icon PROPERTIES LABELS "install;unit" TIMEOUT 60)
+add_test(NAME install_module_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/module")
+set_tests_properties(install_module_clean PROPERTIES LABELS install FIXTURES_SETUP install_module_work)
+set_tests_properties(install_module PROPERTIES LABELS install TIMEOUT 180 FIXTURES_REQUIRED install_module_work)
+# The game's first-run flow end to end, on the game's test variant (cmake/decomp.cmake).
+if(RAGE_DECOMP_SRC)
+    add_test(NAME install_game COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_game_install.sh"
+        "$<TARGET_FILE:ragewars_install_test>" "${RAGE_INSTALL_FIXTURES}" "${CMAKE_CURRENT_BINARY_DIR}/game")
+    set_tests_properties(install_game PROPERTIES LABELS install TIMEOUT 300)
+endif()
+if(UNIX AND NOT ANDROID)
+    set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
+    add_executable(test_layout test_layout.c)
+    target_link_libraries(test_layout PRIVATE rage_install)
+    rw_warnings(test_layout)
+    add_test(NAME install_layout COMMAND test_layout "${RAGE_INSTALL_ROM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/layout")
+    set_tests_properties(install_layout PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
+    if(RAGE_DECOMP_SRC)
+        add_test(NAME install_packs_no_first_run COMMAND sh
+            "${CMAKE_CURRENT_SOURCE_DIR}/test_packs_no_first_run.sh"
+            "$<TARGET_FILE:ragewars_install_test>" "${RAGE_INSTALL_ROM_DIR}"
+            "${CMAKE_CURRENT_BINARY_DIR}/packs_no_first_run")
+        set_tests_properties(install_packs_no_first_run PROPERTIES LABELS install TIMEOUT 180 SKIP_RETURN_CODE 77)
+    endif()
+endif()

@@ -148,6 +148,8 @@ const char *n64c_f3d_renderer(const N64cF3d *f3d);
 const char *n64c_f3d_last_renderer(void);
 /* Non-zero when the open renderer is a CPU software rasterizer (llvmpipe, SwiftShader, lavapipe, WARP, etc.). */
 int n64c_f3d_is_software(const N64cF3d *f3d);
+/* Non-zero when the most recent live graphics task deferred its GPU render for unlocked interpolation. */
+int n64c_f3d_last_deferred(const N64cF3d *f3d);
 /* Called by the window as soon as the GL renderer and version strings are read, before any Fast3D call (either may be
  * empty). The crash report's graphics line is recorded from it so a crash in the renderer's own init still names the GPU. */
 typedef void (*N64cF3dGlKnownHook)(const char *renderer, const char *version);

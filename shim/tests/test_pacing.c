@@ -85,6 +85,21 @@ int main(void)
     CHECK(n64c_interp_alpha_snap(2.0f/3.0f,90)==2.0f/3.0f && n64c_interp_alpha_snap(0.5f,240)==0.5f);
     /* no rate is no snap, and 1 stays 1 */
     CHECK(n64c_interp_alpha_snap(0.999f,0)==0.999f && n64c_interp_alpha_snap(1.0f,60)==1.0f);
+    /* unlocked catch-up yield: never yields on deferred/fast ticks or final step or uncapped pace;
+     * yields immediately after a slow non-deferred live GPU frame (>= 1 VI) so 4 unpresented GPU frames
+     * never stack in a death spiral, and drop_steps keeps sim.ticks exact. */
+    const uint64_t one_vi=n64c_vi_elapsed_ns(1,1);
+    CHECK(!n64c_sim_clock_burst_should_yield(0,0,8,one_vi*4,1));
+    CHECK(!n64c_sim_clock_burst_should_yield(1,0,8,one_vi-1,1));
+    CHECK(!n64c_sim_clock_burst_should_yield(1,7,8,one_vi*4,1));
+    CHECK(!n64c_sim_clock_burst_should_yield(1,0,8,one_vi*4,0));
+    CHECK(n64c_sim_clock_burst_should_yield(1,0,8,one_vi,1));
+    CHECK(n64c_sim_clock_burst_should_yield(1,1,8,one_vi*4,1));
+    n64c_sim_clock_init(&sim,1,0);
+    st=n64c_sim_clock_advance(&sim,n64c_vi_elapsed_ns(8,1)+1,N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(st.steps==8 && sim.ticks==8);
+    n64c_sim_clock_drop_steps(&sim,6);
+    CHECK(sim.ticks==2 && sim.accumulator==0);
     printf("pacing: ok\n");
     return 0;
 }

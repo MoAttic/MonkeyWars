@@ -256,6 +256,23 @@ void run_unit_checks()
               near_f(menu_shadow(0.15f, 0.5f), menu_shadow(0.85f, 0.5f), 1e-5f) &&
               near_f(menu_shadow(0.5f, 0.1f), menu_shadow(0.5f, 0.9f), 1e-5f),
           "menu backdrop shadow is bright at center, darker at edges, and symmetric");
+
+    // 7. Injected drop shadow shader skips 8 wasted texture fetches on fully opaque foreground pixels.
+    {
+        std::string sample_fs =
+            "uniform sampler2D uTex0;\n"
+            "vec4 hookTexture2D(in int id, sampler2D tex, in vec2 uv, in vec2 texSize) {\n"
+            "    return texture(tex, uv);\n"
+            "}\n"
+            "void main() {\n"
+            "    vec4 texel = hookTexture2D(0, uTex0, vTexCoord0, texSize0);\n"
+            "    texel = clamp(texel, 0.0, 1.0);\n"
+            "}\n";
+        check(N64c::PatchFragmentShader2DEnhance(sample_fs, true, true, false),
+              "PatchFragmentShader2DEnhance succeeds on sample fragment shader");
+        check(sample_fs.find("u2dShadowStrength > 0.001 && texel.a < 0.999") != std::string::npos,
+              "injected drop shadow shader early-outs opaque foreground pixels before 8 shadow fetches");
+    }
 }
 
 GLuint build_fast3d_2d_program(bool patched_2d, bool with_texture_edge, const char* label)

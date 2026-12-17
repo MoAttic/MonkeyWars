@@ -8170,7 +8170,7 @@ Model_SetPreviewRenderFlags = 0x80439EB4; // type:func rom:0x1A7EB4
 Model_GetPreviewPosition = 0x80439EBC; // type:func rom:0x1A7EBC
 Model_SetModelPreviewPosition = 0x80439EE0; // type:func rom:0x1A7EE0
 func_80439F0C_us_rev1 = 0x80439F0C; // type:func rom:0x1A7F0C
-Frontend_WrapNodePairUsRev1 = 0x80439F10; // rom:0x1A7F10
+Frontend_WrapNodePairUsRev1 = 0x80439F10; // type:func rom:0x1A7F10
 Frontend_UpdateTimedTransition = 0x80439F38; // type:func rom:0x1A7F38
 Frontend_CancelNodePairMenu = 0x80439FE4; // type:func rom:0x1A7FE4
 Frontend_DispatchNodePairMenuEvent = 0x8043A014; // type:func rom:0x1A8014
@@ -12375,6 +12375,7 @@ g_Frontend_PulseProfileResetWidgetPackedAddress24_FrontendPulseprofileresetwidge
 g_Frontend_HandleProfileResetConfirmPackedAddress24_FrontendPulseprofileresetwidgetData = 0x004398D0; //
 g_Frontend_AcknowledgeProfileResetEventPackedAddress24_FrontendPulseprofileresetwidgetData = 0x00439910; //
 g_ProfileReset_ReturnUnhandledEventPackedAddress24 = 0x00439930; //
+g_frontend_WrapNodePairEntry = 0x00439F10; //
 g_frontend_UpdateTimedTransitionEntry = 0x00439F38; //
 g_frontend_CancelNodePairMenuEntry = 0x00439FE4; //
 addrLow_Player_CreateFourPlayerResults = 0x0043A0B0; //

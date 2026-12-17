@@ -19,6 +19,7 @@ typedef struct {
 typedef struct {
     int owner;  /* the screen registry owner, -1 for none */
     int match;  /* 1 while a match runs (gameplay or its pause menu) */
+    int level;  /* the level id of the running match; read only while match is 1 */
 } HarnessView;
 
 typedef enum { HARNESS_RUNNING, HARNESS_PASSED, HARNESS_FAILED } HarnessStatus;
@@ -55,7 +56,7 @@ void harness_combat_pad(int pad, long poll, HarnessPad *out);
 /* 1 when the scenario ever showed this owner. */
 int harness_script_visited(const HarnessScript *script, int owner);
 /* Steps written as words, for a scenario authored or explored without a rebuild (--harness-steps). Each word is one step:
- *   owner=N  match=0|1  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
+ *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask (1 pad 1, F all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */
 int harness_steps_parse(const char *text, HarnessStep *steps, int max, int *bad);

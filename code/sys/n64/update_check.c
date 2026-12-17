@@ -1,0 +1,271 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "update_check.h"
+#include <SDL3/SDL_thread.h>
+#include <SDL3/SDL_timer.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { VERSION_TEXT = 64 };
+
+static bool validate_toggle(void *context, const char *value) {
+    (void)context;
+    return !strcmp(value, "0") || !strcmp(value, "1");
+}
+
+static bool validate_url(void *context, const char *value) {
+    (void)context;
+    for (const char *c = value; *c; ++c)
+        if ((unsigned char)*c <= ' ' || (unsigned char)*c >= 0x7f || *c == '"' || *c == ';')
+            return false;
+    return true;
+}
+
+bool Update_Register(Com_Cvars *vars) {
+    return Com_CvarRegister(vars, UPDATE_ENABLE_CVAR, "0", COM_CVAR_ARCHIVE) &&
+           Com_CvarSetValidator(vars, UPDATE_ENABLE_CVAR, validate_toggle, NULL) &&
+           Com_CvarRegister(vars, UPDATE_URL_CVAR, "", COM_CVAR_ARCHIVE) &&
+           Com_CvarSetValidator(vars, UPDATE_URL_CVAR, validate_url, NULL);
+}
+
+static bool is_blank(char c) { return c == ' ' || c == '\t'; }
+
+/* The words of the first line, at most two: the package and the version. */
+static bool first_words(const char *text, const char **package, size_t *package_length, const char **version,
+                        size_t *version_length) {
+    while (is_blank(*text))
+        ++text;
+    const char *end = text;
+    while (*end && !is_blank(*end) && *end != '\n' && *end != '\r')
+        ++end;
+    if (end == text || !is_blank(*end))
+        return false;
+    *package = text;
+    *package_length = (size_t)(end - text);
+    text = end;
+    while (is_blank(*text))
+        ++text;
+    end = text;
+    while (*end && !is_blank(*end) && *end != '\n' && *end != '\r')
+        ++end;
+    *version = text;
+    *version_length = (size_t)(end - text);
+    return end != text;
+}
+
+static const char *digits(const char *at) {
+    const char *end = at;
+    while (*end >= '0' && *end <= '9')
+        ++end;
+    return end == at ? NULL : end;
+}
+
+/* MAJOR.MINOR.PATCH, then an optional -prerelease and an optional +build. Returns the length kept (build dropped). */
+static size_t semver_length(const char *text, size_t length) {
+    char copy[VERSION_TEXT];
+    if (length == 0 || length >= sizeof copy)
+        return 0;
+    memcpy(copy, text, length);
+    copy[length] = 0;
+    const char *at = copy;
+    for (int part = 0; part < 3; ++part) {
+        at = digits(at);
+        if (!at || (part < 2 && *at++ != '.'))
+            return 0;
+    }
+    if (*at == '-') {
+        const char *start = ++at;
+        while (isalnum((unsigned char)*at) || *at == '.' || *at == '-')
+            ++at;
+        if (at == start)
+            return 0;
+    }
+    const size_t kept = (size_t)(at - copy);
+    if (*at == '+') {
+        for (++at; isalnum((unsigned char)*at) || *at == '.' || *at == '-'; ++at) {
+        }
+    }
+    return *at ? 0 : kept;
+}
+
+bool Update_ParseVersion(const char *text, char *package, size_t package_capacity, char *version,
+                         size_t version_capacity) {
+    const char *name, *semver;
+    size_t name_length, semver_all;
+    if (!text || !first_words(text, &name, &name_length, &semver, &semver_all))
+        return false;
+    const size_t kept = semver_length(semver, semver_all);
+    if (!kept || name_length >= package_capacity || kept >= version_capacity)
+        return false;
+    memcpy(package, name, name_length);
+    package[name_length] = 0;
+    memcpy(version, semver, kept);
+    version[kept] = 0;
+    return true;
+}
+
+static int compare_numbers(const char *a, size_t a_length, const char *b, size_t b_length) {
+    while (a_length > 1 && *a == '0') {
+        ++a;
+        --a_length;
+    }
+    while (b_length > 1 && *b == '0') {
+        ++b;
+        --b_length;
+    }
+    if (a_length != b_length)
+        return a_length < b_length ? -1 : 1;
+    const int order = memcmp(a, b, a_length);
+    return order < 0 ? -1 : order > 0;
+}
+
+static bool all_digits(const char *text, size_t length) {
+    for (size_t i = 0; i < length; ++i)
+        if (text[i] < '0' || text[i] > '9')
+            return false;
+    return length > 0;
+}
+
+static int compare_identifier(const char *a, size_t a_length, const char *b, size_t b_length) {
+    const bool a_number = all_digits(a, a_length), b_number = all_digits(b, b_length);
+    if (a_number && b_number)
+        return compare_numbers(a, a_length, b, b_length);
+    if (a_number != b_number)
+        return a_number ? -1 : 1;
+    const size_t common = a_length < b_length ? a_length : b_length;
+    const int order = memcmp(a, b, common);
+    if (order)
+        return order < 0 ? -1 : 1;
+    return a_length == b_length ? 0 : a_length < b_length ? -1 : 1;
+}
+
+static size_t span(const char *at, char stop) {
+    size_t length = 0;
+    while (at[length] && at[length] != stop && at[length] != '+')
+        ++length;
+    return length;
+}
+
+int Update_CompareVersions(const char *a, const char *b) {
+    for (int part = 0; part < 3; ++part) {
+        const size_t a_length = span(a, '.') < span(a, '-') ? span(a, '.') : span(a, '-');
+        const size_t b_length = span(b, '.') < span(b, '-') ? span(b, '.') : span(b, '-');
+        const int order = compare_numbers(a, a_length, b, b_length);
+        if (order)
+            return order;
+        a += a_length + (a[a_length] == '.');
+        b += b_length + (b[b_length] == '.');
+    }
+    const bool a_pre = *a == '-', b_pre = *b == '-';
+    if (a_pre != b_pre)
+        return a_pre ? -1 : 1; /* a release outranks its prereleases */
+    if (!a_pre)
+        return 0;
+    ++a;
+    ++b;
+    for (;;) {
+        const size_t a_length = span(a, '.'), b_length = span(b, '.');
+        const int order = compare_identifier(a, a_length, b, b_length);
+        if (order)
+            return order;
+        const bool a_more = a[a_length] == '.', b_more = b[b_length] == '.';
+        if (a_more != b_more)
+            return a_more ? 1 : -1; /* the longer set of identifiers is the later one */
+        if (!a_more)
+            return 0;
+        a += a_length + 1;
+        b += b_length + 1;
+    }
+}
+
+UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetch, void *fetch_context, char *newer,
+                          size_t newer_capacity) {
+    char local_package[VERSION_TEXT], local_version[VERSION_TEXT];
+    if (!local || !url || !fetch || !Update_ParseVersion(local, local_package, sizeof local_package, local_version,
+                                                          sizeof local_version))
+        return UPDATE_INVALID;
+    char body[UPDATE_BODY];
+    size_t length = 0;
+    const Uint64 start = SDL_GetTicks();
+    const bool got = fetch(fetch_context, url, UPDATE_TIMEOUT_MS, body, sizeof body, &length);
+    if (!got || SDL_GetTicks() - start >= UPDATE_TIMEOUT_MS)
+        return UPDATE_UNREACHABLE;
+    body[length < sizeof body ? length : sizeof body - 1] = 0;
+    char package[VERSION_TEXT], version[VERSION_TEXT];
+    if (!Update_ParseVersion(body, package, sizeof package, version, sizeof version) || strcmp(package, local_package))
+        return UPDATE_INVALID;
+    const int order = Update_CompareVersions(version, local_version);
+    if (order > 0 && newer && newer_capacity)
+        snprintf(newer, newer_capacity, "%s", version);
+    return order > 0 ? UPDATE_NEWER : order < 0 ? UPDATE_OLDER : UPDATE_SAME;
+}
+
+void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url) {
+    char host[80] = "";
+    const char *at = strstr(url, "://");
+    at = at ? at + 3 : url;
+    size_t length = 0;
+    while (at[length] && at[length] != '/' && length + 1 < sizeof host) {
+        host[length] = at[length];
+        ++length;
+    }
+    host[length] = 0;
+    char text[UPDATE_NOTICE];
+    snprintf(text, sizeof text, "NEWER RELEASE %s AT %s", version, host);
+    size_t out = 0;
+    for (const char *c = text; *c && out + 1 < capacity; ++c) {
+        const unsigned char u = (unsigned char)toupper((unsigned char)*c);
+        line[out++] = isalnum(u) || u == ' ' || u == '.' || u == '-' || u == ':' ? (char)u : '?';
+    }
+    if (capacity)
+        line[out] = 0;
+}
+
+typedef struct {
+    char local[VERSION_TEXT * 2];
+    char url[COM_VALUE];
+    UpdateFetchFn fetch;
+    void *fetch_context;
+    UpdateNoticeFn notice;
+    void *notice_context;
+} UpdateJob;
+
+static int SDLCALL update_worker(void *data) {
+    UpdateJob *job = data;
+    char version[VERSION_TEXT] = "";
+    if (Update_Check(job->local, job->url, job->fetch, job->fetch_context, version, sizeof version) == UPDATE_NEWER &&
+        job->notice) {
+        char line[UPDATE_NOTICE];
+        Update_FormatNotice(line, sizeof line, version, job->url);
+        job->notice(job->notice_context, line);
+    }
+    free(job);
+    return 0;
+}
+
+bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
+                  UpdateNoticeFn notice, void *notice_context) {
+    const Com_Cvar *enable = Com_CvarFind(vars, UPDATE_ENABLE_CVAR), *url = Com_CvarFind(vars, UPDATE_URL_CVAR);
+    if (!enable || !url || strcmp(enable->value, "1") || !url->value[0] || !local)
+        return false;
+    UpdateJob *job = calloc(1, sizeof *job);
+    if (!job)
+        return false;
+    if (snprintf(job->local, sizeof job->local, "%s", local) >= (int)sizeof job->local ||
+        snprintf(job->url, sizeof job->url, "%s", url->value) >= (int)sizeof job->url) {
+        free(job);
+        return false;
+    }
+    job->fetch = fetch ? fetch : Update_HttpFetch;
+    job->fetch_context = fetch_context;
+    job->notice = notice;
+    job->notice_context = notice_context;
+    SDL_Thread *thread = SDL_CreateThread(update_worker, "update-check", job);
+    if (!thread) {
+        free(job);
+        return false;
+    }
+    SDL_DetachThread(thread);
+    return true;
+}

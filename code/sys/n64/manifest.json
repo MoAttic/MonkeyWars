@@ -1,0 +1,2557 @@
+{
+  "source_pin": "d6940cc21f95f2db8c6460b81ce079932f5928cf",
+  "version": "us-rev1",
+  "rdram_bytes": "0x800000",
+  "video_clock_hz": 48681812,
+  "entry": "ItemMenu_RestoreBootMemory",
+  "sources": [
+    "src/ITEMMENU/ITEMMENU.c",
+    "src/UI/X_FILES/X_PLUS/X_PLUS.c",
+    "src/ENGINE/SETN64/SETN64_STARTSESSIONTHREADS.c",
+    "src/ENGINE/SETN64/SETN64_ADVANCEDISPLAYFRAME.c",
+    "src/ENGINE/SETN64/SETN64_UPDATEFADETRANSITION.c",
+    "src/ENGINE/SETN64.c",
+    "src/ENGINE/AUDIO/AUDIOMGR/AUDIOMGR.c",
+    "src/ENGINE/DEFS/DEFS.c",
+    "src/ENGINE/CACHE/HEAP/HEAP.c",
+    "src/ENGINE/CACHE/DECMPRSR/DECMPRSR.c",
+    "src/ENGINE/CACHE/LOADER/LOADER.c",
+    "src/ENGINE/CACHE/LIST/LIST.c",
+    "src/ENGINE/VIRTUAL/VHANDLER/VHANDLER.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.c",
+    "src/ENGINE/CACHE/HASHTABLE/HASHTABLE.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_REQUESTPAIREDRESOURCE.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_DRAWMEMORYUSAGE.c",
+    "src/MENU/PAK/NOTE/NOTE_RELEASERENDERBUFFERS.c",
+    "src/MENU/PAK/NOTE/PAK_ALLOCATERENDERBUFFERS.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_ALLOCATERESOURCEAT.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_ALLOCATEHEAPWITHEVICTION.c",
+    "src/ENGINE/SCHED/SCHED_SELECTRUNNABLETASKS.c",
+    "src/ENGINE/CACHE/CACHE/CACHE.c",
+    "src/ENGINE/AUDIO/T2SOUNDELEMENT/T2SOUNDELEMENT.c",
+    "src/ENGINE/CONTROL/render_controller_input.c",
+    "src/ENGINE/AUDIO/AUDIOWORLD/AUDIO_CHOOSEWEIGHTEDSOUNDVARIANT.c",
+    "src/ENGINE/CONTROL/CONTROL.c",
+    "src/FRONTEND/SCREEN.c",
+    "src/ENGINE/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c",
+    "src/MENU/ITEMS/GAME/ITEMS_RESETGAMEOPTIONS.c",
+    "src/MENU/ITEMS/GAME/ITEMS_SETDEFAULTPLAYERNAME.c",
+    "src/ENGINE/UNICOL/UNICOL/CCINEMA_RESETSEQUENCECONTEXT.c",
+    "src/OVLGAME/MATCH/MATCH.c",
+    "src/OVLGAME/HUD/HUD.c",
+    "src/OVLGAME/CONTROLLER/CONTROLLER.c",
+    "src/OVLGAME/DIRECTION/DIRECTION.c",
+    "src/ENGINE/GRAPHU64/GRAPHU64_GETANGLEDISTANCE.c",
+    "src/ENGINE/SETN64/SETN64_SETFRAMEDIRECTION.c",
+    "src/ONSCRN/PICKUP_DRAWSCALEDINTENSITYTILEGRID.c",
+    "src/ENGINE/SCENE/SCENE/SCENE_SETLEVELACTORSTATEBIT.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_ACQUIRELOADREQUESTWITHEVICTION.c",
+    "src/ENGINE/AUDIO/VOICE/VOICE.c",
+    "src/ENGINE/AUDIO/RAXPLAYER/RAXPLAYER.c",
+    "src/ENGINE/RUMBLE/RUMBLE.c",
+    "src/OVLGAME/PLAYER/OVLGAME_INITIALIZEPLAYERPOOL.c",
+    "src/AI/NAV/PLAYER/SCALED_UPDATETARGETPITCH.c",
+    "src/AI/PLAYER/PLAYER_BUILDPLAYERVIEWTRANSFORM.c",
+    "src/ENGINE/CINEMA/CINEMA/CINEMA.c",
+    "src/ENGINE/AUDIO/SOUND/SOUND.c",
+    "src/ENGINE/AUDIO/AUDIOWORLD/SOUND_UPDATEAUDIOCONTEXT.c",
+    "src/ENGINE/AUDIO/SEQUENCER/AUDIO_UPDATEMUSICFADE.c",
+    "src/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c",
+    "src/ENGINE/SETN64/SETN64.c",
+    "src/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c",
+    "src/AI/NAV/PLAYER/PLAYER.c",
+    "src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",
+    "src/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c",
+    "src/ENGINE/CONTPAD/CONTPAD.c",
+    "src/AI/PLAYER/PLAYER_UPDATEFRAGTAGSELECTION_DATA.c",
+    "src/ENGINE/AUDIO/AUDIOMGR/AUDIOMGR_WORKER_DMA_AND_FRAME.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_REQUESTRESOURCE.c",
+    "src/ENGINE/AUDIO/T2SOUNDELEMENT/SOUND_CONTEXT_CONTROL.c",
+    "src/ENGINE/SCHED/SCHED_SENDSCHEDULERTASK.c",
+    "src/ENGINE/AUDIO/AUDIOWORLD.c",
+    "src/ENGINE/AUDIO/AUDIO.c",
+    "src/ENGINE/FADE/FADE.c",
+    "src/MENU/ITEMS/POOLS/POOLS.c",
+    "src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c",
+    "src/ENGINE/GRAPHU64/GRAPHU64_MATRIXFROMEULERXYZ.c",
+    "src/CAMERA/GSKY/GSKY_RESETFADESTATE.c",
+    "src/CAMERA/GSKY/GSKY_SETGAMEPLAYMODE.c",
+    "src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c",
+    "src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c",
+    "src/MENU/ITEMS/POOL/POOL.c",
+    "src/CAMERA/GSKY/GSKY_GETFLOORSURFACESHAKE.c",
+    "src/ENGINE/SCENE/SCENE_DRAWOPAQUEACTORS.c",
+    "src/ENGINE/GRAPHU64/BUILDDIRECTIONMATRIX.c",
+    "src/CAMERA/CAMERA/CAMERA.c",
+    "src/AI/WEAPONSHAKE/WEAPONSHAKE.c",
+    "src/ENGINE/GRAPHU64/GRAPHU64_PACKFIXEDMATRIX.c",
+    "src/UI/TSMOS/TSMOS/TSMOS_ACTIVATECONTROLLERSTATE.c",
+    "src/ENGINE/VISDATA/VISDATA.c",
+    "src/ENGINE/GREGION/GREGION.c",
+    "src/CAMERA/SKY/SKY.c",
+    "src/ENGINE/UNICOL/COLLIDE/COLLIDE.c",
+    "src/OVLGAME/SCENE/OVLSCENE_LOADSCENERESOURCES.c",
+    "src/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c",
+    "src/ENGINE/PPDECOM/CRESOURCE_UNPACKREQUEST.c",
+    "src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_ALLOCRESOURCEBLOCK.c",
+    "src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c",
+    "src/ENGINE/SCENE/SCENE_FINDACTORTRIGGERRANGE.c",
+    "src/MENU/TRACK_ANGLES/MENU_ISTRACKREQUESTITEM.c",
+    "src/AI/NAV/PORTAL/PORTAL_UPDATEALTERNATINGACTIONBURSTS.c",
+    "src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c",
+    "src/MENU/ITEMS/SCENE/SCENE.c",
+    "src/ENGINE/GEOMETRY/GEOMETRY_DRAWBLENDPARTS.c",
+    "src/ENGINE/MATTABLE/MATTABLE.c",
+    "src/ENGINE/TEXTLOAD/TEXTLOAD_LOCATETEXTURERESOURCE.c",
+    "src/ENGINE/SCENE/SCENE_FINDTRACKEDACTORS.c",
+    "src/MENU/ITEMS/BATCH/BATCH.c",
+    "src/AI/PLAYERAI/PLAYERAI.c",
+    "src/OVLGAME/EFFECT/EFFECT.c",
+    "src/OVLGAME/OVLGAME/OVLGAME.c",
+    "src/ENGINE/LISTS/LISTS.c",
+    "src/FX/FX_DRAWBOUNDEDPARTICLEQUADS.c",
+    "src/FX/FX_SPAWNIMPACTMARK.c",
+    "src/OVLGAME/DYNLIGHT/DYNLIGHT.c",
+    "src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c",
+    "src/ONSCRN/ONSCRN.c",
+    "src/ENGINE/MAP/MAP.c",
+    "src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMETRY.c",
+    "src/UI/TSMOS/SMP/LINKED/LINKED_DRAWTEXTUREDRIBBON.c",
+    "src/ENGINE/AUDIO/SEQUENCER/AUDIO_LOADMUSICSEQUENCE.c",
+    "src/OVLGAME/SCENE/SCENE_UNPACKVISIBILITYGEOMETRY.c",
+    "src/ENGINE/CACHE/CACHE/CACHE_ALLOCATEMEMORY.c",
+    "src/AI/NAV/PORTAL/PORTAL_ISNODEMOVEMENTBLOCKED.c",
+    "src/ENGINE/SCENE/SCENE_DRAWTRANSITIONCOLOROVERLAY.c",
+    "src/ENGINE/INSTANCE/GOBJINST/GOBJINST_FINDNEARESTBONEBOUNDS.c",
+    "src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c",
+    "src/MENU/PAK/NOTE/PAK_PROBESTATUS.c",
+    "src/UI/TSMOS/TSMOS/TSMOS_UPDATEFRONTEND.c",
+    "src/UI/SMOS/SM_XLATE/SM_XLATE.c",
+    "src/ENGINE/SETN64/SETN64_UPDATEGAMEMODE.c",
+    "src/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c",
+    "src/ENGINE/INSTANCE/INSTHDR/INSTHDR.c",
+    "src/OVLGAME/SCENE/SCENE_UPDATEPENDINGOBJECTS.c",
+    "src/ENGINE/INSTANCE/GOBJINST/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.c",
+    "src/ENGINE/INSTANCE/GOBJINST/GOBJINST/GAMEOBJECT_LOADMODEL.c",
+    "src/AI/NAV/PORTAL/PORTAL.c",
+    "src/UI/TSMOS/TSMOS/TSMOS.c",
+    "src/AI/DEVICES/SPAWNAI/SPAWNAI.c",
+    "src/ENGINE/SETN64/SETN64_CONFIGUREVIDEOANDENTERMODEUS.c",
+    "src/ENGINE/SETN64/SETN64_UPDATEFRAMETIMING.c",
+    "src/ENGINE/SETN64/SETN64_DRAWINTROBACKDROP.c"
+  ],
+  "data": {
+    "s_systembootdoneText": "0x800CB0A0",
+    "g_systemBootMarker": "0x800D2F80",
+    "g_systemBootMarkerComparison": "0x8014D330",
+    "g_controllerActorSnapshot": "0x8010FC40",
+    "g_gameSettings": "0x801462C8",
+    "g_worldSnapshotNoteData": "0x800FD1F0",
+    "g_sceneCollisionStorage": "0x800F81F0",
+    "g_graphicsTaskYieldBuffer": "0x800E8000",
+    "g_runtimeHeapStart": "0x8016E000",
+    "g_gameSession": "0x8011FAC0",
+    "g_bootstrapThreadStack": "0x800EBC00",
+    "g_bootstrapThread": "0x8011F650",
+    "g_bootstrapThreadPriority": "0x800D2B14",
+    "g_gameThreadStack": "0x800EBC80",
+    "g_gameThread": "0x8011F880",
+    "g_schedulerThreadStack": "0x800F3C80",
+    "g_gameThreadPriority": "0x800D2B24",
+    "g_videoFrameSchedulingMode": "0x800D2B10",
+    "g_scenarioResultRowWidgetIds": "0x800E5322",
+    "g_buildVersionTextBuffer": "0x8014ADA8",
+    "g_buildVersionFormat": "0x800CA4F0",
+    "g_buildDateTimeTextRev1": "0x800CA4F8",
+    "g_buildVersionSuffix": "0x800CA504",
+    "__osFinalrom": "0x8014FD98",
+    "g_consoleTvType": "0x80000300",
+    "g_cartridgeRomBaseAddress": "0x80000308",
+    "osResetType": "0x8000030C",
+    "osMemSize": "0x80000318",
+    "g_audioClockRate": "0x800D9280",
+    "g_systemClockFrequency": "0x8014FD90",
+    "osAppNMIBuffer": "0x8000031C",
+    "g_frameElapsedTime": "0x800D2988",
+    "rspbootTextStart": "0x800DCC40",
+    "g_graphicsMicrocodeData": "0x800E0050",
+    "g_alternateGraphicsMicrocodeData": "0x800E0470",
+    "g_cameraClipBounds": "0x80103208",
+    "g_resourcePager": "0x80103230",
+    "g_defaultActorCollisionInfo": "0x801043D8",
+    "g_resourceFreeNodeStack": "0x80104564",
+    "g_resourceRecencyList": "0x80104570",
+    "g_resourceCompletionRequests": "0x80105120",
+    "g_resourceHeapLockQueue": "0x80105140",
+    "g_resourceActivityState": "0x8010517C",
+    "g_resourceHashEvenIndexMask": "0x80105190",
+    "g_resourceHashBuckets": "0x80105194",
+    "g_cartridgeReadWorker": "0x801051B8",
+    "g_cameraVolumeBounds": "0x801031F0",
+    "g_cameraRenderFlagState": "0x80103220",
+    "g_collisionCurrentActor": "0x80103FCC",
+    "g_currentActorInstance": "0x801041F0",
+    "g_resourceRequestManager": "0x801047E0",
+    "g_resourceFreeNodeCount": "0x8010513C",
+    "g_resourceHeapLockUsers": "0x8010515C",
+    "g_resourceCacheFrameStamp": "0x80105180",
+    "g_runtimeHeap": "0x801051A0",
+    "g_resourceCacheWorker": "0x8010A248",
+    "g_controllerRumbleNodes": "0x8010ECC0",
+    "g_controllerAccessMessages": "0x8010F304",
+    "g_controllerPakProbePending": "0x8010F310",
+    "g_controllerPakFrontendState": "0x8010FBB8",
+    "g_controllerSiMessageBuffer": "0x8010FBD8",
+    "g_controllerQueryStatus": "0x8010FBE0",
+    "g_controllerPakState": "0x8010FBF0",
+    "g_controllerPakReinitializePending": "0x8010FC28",
+    "g_soundElementContext": "0x8010C080",
+    "g_pointLightBufferOffset": "0x80110560",
+    "g_controllerRumblePool": "0x8010EC90",
+    "g_firstConnectedControllerPort": "0x8010F320",
+    "g_controllerProfiles": "0x8010F328",
+    "g_controllerReadMessageQueue": "0x8010FBC0",
+    "g_controllerReadStatusBytes": "0x8010FBE3",
+    "g_controllerSiMessageQueue": "0x8010FC00",
+    "g_displayListCursor": "0x80110634",
+    "g_turretAimSine": "0x80115DEC",
+    "g_regionCachedEdgeCross": "0x80115E10",
+    "g_regionCachedUnitNormal": "0x80115E20",
+    "g_spatialSoundPoolNodes": "0x8011F080",
+    "g_schedulerFrameQueueReadIndex": "0x8011FAB4",
+    "g_previousFrameRetraceCount": "0x8011FAB8",
+    "g_currentRenderFrame": "0x8011FE80",
+    "g_soundVoicePoolGlobalState": "0x8011F260",
+    "g_world": "0x8011FE88",
+    "g_levelFlagTable": "0x8011FF08",
+    "g_tutorialStatusBars": "0x8013B7B8",
+    "g_gamePlayerAndMenuState": "0x80145044",
+    "g_playerWeaponClassMode": "0x801450B8",
+    "g_fallbackScreenMessageEmitter": "0x801450C8",
+    "g_cameraShakeEffectList": "0x80146274",
+    "g_fragTagSelectSoundVariant": "0x80146910",
+    "g_attractTimeoutEnabled": "0x8014694C",
+    "g_previousFrameSystemTime": "0x80146960",
+    "g_frameTimingTicks": "0x80146968",
+    "g_secondPreviousFrameRetraceCount": "0x8014696C",
+    "g_gameSchedulerMessageQueue": "0x80146980",
+    "g_schedulerRetracesSinceSwap": "0x801469E0",
+    "g_systemScheduler": "0x801469E8",
+    "g_schedulerPendingFramebuffer": "0x80146CF0",
+    "g_thirdPreviousFrameRetraceCount": "0x80146CF4",
+    "g_displayedFramebufferAndRefreshRate": "0x80146CF8",
+    "g_fullScreenViewports": "0x80146D00",
+    "g_skyEffectProjectionMatrix": "0x80146D20",
+    "g_lastFrameRetraceCount": "0x80146D64",
+    "g_gameModeTransitionFrames": "0x80146D68",
+    "g_pakProbeRequested": "0x80146D6C",
+    "g_gameSchedulerMessages": "0x80146D78",
+    "g_playerViewRenderContext": "0x80145040",
+    "g_playerCount": "0x80145048",
+    "g_transientPlayerList": "0x80145060",
+    "g_frontendScreenStatus": "0x80145088",
+    "g_matchEndingTeamWheelClose": "0x8014561C",
+    "g_menuOptionAvailabilityFlags": "0x801462CC",
+    "g_motionVisibilitySettings": "0x801462E5",
+    "g_gameSettingsTwoPlayerScreenPreference": "0x801462E7",
+    "g_gameSessionMode": "0x80146878",
+    "g_matchRoundCounters": "0x801468A0",
+    "g_particleQuadVertices": "0x801469A0",
+    "g_gameSchedulerClient": "0x8014AD80",
+    "g_schedulerSwapPending": "0x8014AD88",
+    "g_schedulerFrameQueueWriteIndex": "0x8014AD8C",
+    "g_schedulerQueuedFrameCount": "0x8014AD90",
+    "g_currentTaskFrame": "0x8014AD98",
+    "g_pakRequestLatched": "0x80146D60",
+    "g_screenDefaultFocus": "0x8014D090",
+    "g_frameHeapBufferIndex": "0x8014D2D0",
+    "g_frameHeapBufferBytes": "0x8014D2D4",
+    "g_frameHeapLowMarks": "0x8014D2E0",
+    "g_frameHeapMarkDepth": "0x8014D320",
+    "g_frameHeapHighCursor": "0x8014D324",
+    "g_frameHeapLowCursor": "0x8014D328",
+    "g_controllerInitializationQueue": "0x8014D450",
+    "g_controllerInitializationMessage": "0x8014D468",
+    "g_videoManagerThread": "0x8014EAE0",
+    "g_videoManagerEventQueue": "0x8014FD10",
+    "g_videoManagerEventMessages": "0x8014FD30",
+    "g_videoRetraceEvent": "0x8014FD50",
+    "g_videoTimerEvent": "0x8014FD70",
+    "g_osEventMessageBindings": "0x8014FDA0",
+    "__osBaseCounter": "0x8014FE20",
+    "g_timerServiceCounter": "0x8014FE24",
+    "__osCurrentTime": "0x8014FE28",
+    "g_pakScanActive": "0x8014AD94",
+    "g_pakUsable": "0x8014AD9C",
+    "g_pakRecheckRequested": "0x8014ADA0",
+    "g_screenManager": "0x8014D080",
+    "g_controllerEventState": "0x8014D0B0",
+    "g_graphicsMicrocodeTextSize": "0x801536B4",
+    "g_graphicsMicrocodeDataSize": "0x801536B8",
+    "g_secondaryDisplayListBufferZero": "0x801536BC",
+    "g_secondaryDisplayListBufferOne": "0x801536C0",
+    "g_displayListBufferZero": "0x801536F0",
+    "g_displayListBufferOne": "0x801536F4",
+    "g_colorImageBuffers": "0x801536F8",
+    "g_controllerChannelCount": "0x8014D46C",
+    "g_controllerQueryPifBuffer": "0x8014D470",
+    "g_controllerLastCommand": "0x8014D4B0",
+    "g_frontendResourceFilename": "0x801539B4",
+    "g_frontendResourceScreens": "0x80153C44",
+    "g_frontendResourceOriginalScreens": "0x80153C48",
+    "g_frontendResourceScreenRefCounts": "0x80153C50",
+    "g_frontendResourceRetentionMode": "0x80153C54",
+    "g_serialInterfaceAccessMessage": "0x8014EA70",
+    "g_serialInterfaceAccessQueue": "0x8014EA78",
+    "g_videoManagerThreadStack": "0x8014ED10",
+    "g_timerLastProcessorCount": "0x8014FE30",
+    "g_depthImageBuffer": "0x801536E8",
+    "g_frontendResourceState": "0x801539B0",
+    "g_resourcePagerCompletionQueue": "0x80103254",
+    "g_debugLinkNotificationQueue": "0x801053E8",
+    "g_frontendEntryState": "0x80146998",
+    "g_gameSchedulerMessage": "0x8014AD7C",
+    "g_renderResourceRecord": "0x801536C8",
+    "g_pagerPageMappings": "0x80103B50",
+    "g_pagerSlotLookupStorage": "0x80103B5B",
+    "g_pagerPendingQueue": "0x80103CD0",
+    "g_pagerLruHead": "0x80103E20",
+    "g_pagerLruTail": "0x80103E24",
+    "g_pagerPageCounters": "0x80103FA0",
+    "g_pagerTlbSlots": "0x80103F28",
+    "g_pagerFirstRegion": "0x80103F88",
+    "g_resourceCacheManager": "0x80104560",
+    "g_resourceCompletionWorkerStack": "0x801048F8",
+    "g_resourceHashIndexMask": "0x80105198",
+    "g_audioContextHeapBuffer": "0x801536B0",
+    "g_audioContextHeapBytes": "0x801536EC",
+    "g_resourceAllocationCandidate": "0x80104568",
+    "g_resourcesByAddress": "0x80104584",
+    "g_resourceCompactionEntries": "0x80104574",
+    "g_schedulerVideoYScale": "0x800CA440",
+    "g_schedulerAudioSecondDurationScale": "0x800CA448",
+    "g_schedulerTaskFirstDurationScale": "0x800CA44C",
+    "g_schedulerTaskSecondDurationScale": "0x800CA450",
+    "g_schedulerElapsedDurationScale": "0x800CA454",
+    "g_schedulerRetraceCount": "0x800D2950",
+    "g_schedulerShutdownPending": "0x800D2958",
+    "g_schedulerFrameCountdown": "0x800D295C",
+    "g_schedulerTaskDuration": "0x800D299C",
+    "g_schedulerAudioDuration": "0x800D29A0",
+    "g_schedulerElapsedFrameDuration": "0x800D29A4",
+    "g_schedulerAudioTaskStartTime": "0x8011F290",
+    "g_schedulerAccumulatedGraphicsRspDuration": "0x8011F298",
+    "g_schedulerGraphicsTaskStartTime": "0x8011F2A0",
+    "g_schedulerRdpTaskStartTime": "0x8011F2A8",
+    "g_schedulerGraphicsFirstStartTime": "0x8011F2B0",
+    "g_schedulerFramebufferSchedule": "0x80146970",
+    "g_controllerPadData": "0x8010EEA0",
+    "g_combinedControllerProfile": "0x8010F0E0",
+    "g_frontendSavedVideoModeIndex": "0x80146848",
+    "g_worldFrozenFlag": "0x8013B29C",
+    "g_frontendStartupState": "0x801450C0",
+    "g_simpleObjectPauseState": "0x80146894",
+    "g_frontendVideoModeId": "0x80153790",
+    "g_frontendVideoMode": "0x80153798",
+    "g_onScreenFontTextureStorage": "0x8014D340",
+    "g_audioMicrocodeData": "0x800E0860",
+    "g_resourceSlotProtected": "0x80104598",
+    "g_resourceSlotOwners": "0x801045A0",
+    "g_resourceSlotLockState": "0x801045A8",
+    "g_resourceAvailableRequests": "0x801050F8",
+    "g_resourcePendingRequests": "0x8010510C",
+    "g_resourceSlotActivity": "0x80105134",
+    "g_resourceCompletionWakeQueue": "0x80105160",
+    "g_audioSampleRomBase": "0x8010B6A0",
+    "g_audioWorkerEventMessages": "0x8010B6A8",
+    "g_audioTaskCompletionMessages": "0x8010B6D0",
+    "g_audioWorkerThread": "0x8010B6F8",
+    "g_audioDmaCacheEntries": "0x8010B928",
+    "g_audioDmaCompletionQueue": "0x8010BDD8",
+    "g_audioDmaState": "0x8010BDF0",
+    "g_audioCacheCountdownHead": "0x8010BDFC",
+    "g_audioWorkerEventQueue": "0x8010BE00",
+    "g_audioCommandBuffers": "0x8010BE20",
+    "g_audioFrameTasks": "0x8010BE28",
+    "g_audioSynthGlobals": "0x8010BE34",
+    "g_audioTaskCompletionQueue": "0x8010BE80",
+    "g_audioSamplesPerFrame": "0x8010BE98",
+    "g_audioCommandBufferSamples": "0x8010BE9C",
+    "g_audioHeap": "0x8010BEA0",
+    "g_audioDmaCompletionMessages": "0x8010BEA8",
+    "g_voiceAttenuationTable": "0x8010BFA0",
+    "g_controllerPakEnabledBytes": "0x8010F308",
+    "g_controllerPakEnabledLastByte": "0x8010F30B",
+    "g_botControllerProfile": "0x8010EEB8",
+    "g_soundEffectsVolumeOption": "0x801462E1",
+    "g_primaryRandomSeed": "0x80115DE4",
+    "g_audioDmaUsedWindowHead": "0x8010BDF4",
+    "g_dialogDecodeStreamRecord": "0x8010C060",
+    "g_skyLayerDescriptors": "0x8013B188",
+    "g_skyLayerDescriptorCount": "0x8013B18C",
+    "g_collisionSetupTableResource": "0x0044B4A0",
+    "g_spawnReferencePosition": "0x80145100",
+    "g_spawnReferenceFloorPolygon": "0x80145120",
+    "g_playerSettings": "0x80146398",
+    "g_particleActorDefinition": "0x8011EE70",
+    "g_particlePitchMatrixScratch": "0x8011EFF8",
+    "g_particleSpriteVertices": "0x8011F038",
+    "g_boundedEffectDefinition": "0x8011F2C0",
+    "g_defaultEffectDefinition": "0x8011F448",
+    "g_ribbonNodeTransformDecayConstants": "0x800CAF70",
+    "g_navigationGraph": "0x8013B364",
+    "g_cachedCeilingCrossProduct": "0x80115DF0",
+    "g_navigationPlatformActors": "0x8011FFC0",
+    "g_navigationPlatformActorCount": "0x8011FFC8",
+    "g_actorParticleEffectSystem": "0x80121990",
+    "g_sceneEffectPool": "0x80135210",
+    "g_modelEffectPool": "0x80131600",
+    "g_spawnedActorList": "0x8013B124",
+    "visibilityEnabled_AnimpoolSpawnsceneeffect": "0x8013B290",
+    "g_gameSettingsMode1E": "0x801462E6",
+    "g_gameControllerMode": "0x801462D5",
+    "g_resultReplayPending": "0x80146918",
+    "g_artsendTextureViewer": "0x8014AEB0",
+    "g_musicPlaybackEnabled": "0x8010DE0C",
+    "g_creditsControllerButtons": "0x8010F194",
+    "g_introSelectionState": "0x80146D70"
+  },
+  "bindings": {
+    "osScAddClient": "osScAddClient",
+    "__cmpdi2": "__cmpdi2",
+    "__floatdisf": "__floatdisf",
+    "Sched_RunEventLoop": "n64c_game_scheduler_main",
+    "Sched_HandleRetrace": "n64c_sc_retrace",
+    "Sched_HandleRspCompletion": "n64c_sc_sp_done",
+    "Sched_HandleRdpCompletion": "n64c_sc_dp_done",
+    "Sched_HandleTaskCommands": "n64c_sc_command",
+    "Sched_GetInterruptQueueAddress": "osScGetCmdQ",
+    "func_8028F8BC_de": "osScRemoveClient",
+    "__scAppendList": "n64c_sc_append",
+    "__scYield": "n64c_sc_yield",
+    "g_SetN64_RunBootstrapThreadPackedAddress24": "SetN64_RunBootstrapThread",
+    "g_SetN64_RunGameThreadPackedAddress24": "SetN64_RunGameThread",
+    "osCreateThread": "osCreateThread",
+    "osStartThread": "osStartThread",
+    "osSetThreadPri": "osSetThreadPri",
+    "osInitialize": "n64c_system_initialize",
+    "__osGetFpcCsr": "n64c_fpu_get_control",
+    "__osSetFpcCsr": "n64c_fpu_set_control",
+    "Libc_FormatStringOutputCallback": "func_802BD378_de",
+    "func_802C0230_de": "__divdi3",
+    "func_802C0820_de": "__moddi3",
+    "func_802C0DA0_de": "__udivdi3",
+    "func_802C1330_de": "__umoddi3",
+    "addrLow_Libsn_DisableInterrupts": "Libsn_DisableInterrupts",
+    "g_schedulerThreadEntryAddress": "Sched_RunEventLoop",
+    "g_stdioResourceOpenRomEntry": "XStdio_OpenMemoryStream",
+    "g_stdioResourceCloseRomEntry": "XStdio_CloseMemoryStream",
+    "g_stdioResourceReadRomEntry": "XStdio_ReadMemoryStream",
+    "g_stdioResourceWriteRomEntry": "XStdio_WriteMemoryStreamNoop",
+    "g_stdioResourceSeekRomEntry": "XStdio_SeekMemoryStream",
+    "g_stdioResourceTellRomEntry": "XStdio_TellMemoryStream",
+    "g_stdioResourceEndRomEntry": "XStdio_IsMemoryStreamAtEnd",
+    "N64Eng_DispatchNumericWidgetEvent_Address": "N64Eng_DispatchNumericWidgetEvent",
+    "N64Eng_DrawNumericWidgetChildren_Address": "N64Eng_DrawNumericWidgetChildren",
+    "System_VideoManagerThreadEntry": "System_RunVideoManager",
+    "addrLow_Track_SolveSplineSecondDerivatives": "Track_SolveSplineSecondDerivatives",
+    "g_SmpFrameAnim_DispatchEventAddress": "SmpFrameAnim_DispatchEvent",
+    "g_SmpFrameAnim_IgnoreEventAddress": "SmpFrameAnim_IgnoreEvent",
+    "g_SmpFlicker_DispatchEventAddress": "SmpFlicker_DispatchEvent",
+    "g_SmpFlicker_IgnoreEventAddress": "SmpFlicker_IgnoreEvent",
+    "g_SmpSlider_DispatchTransitionEventAddress": "SmpSlider_DispatchTransitionEvent",
+    "g_SmpSlider_IgnoreFormattedMessageAddress": "SmpSlider_IgnoreFormattedMessage",
+    "g_SmpSlider_DispatchSliderEventAddress": "SmpSlider_DispatchSliderEvent",
+    "g_SmpSlider_DrawSliderWidgetAddress": "SmpSlider_DrawSliderWidget",
+    "g_SmpButton_DispatchListEventAddress": "SmpButton_DispatchListEvent",
+    "g_SmpButton_DrawListWidgetAddress": "SmpButton_DrawListWidget",
+    "g_SmpOverlay_DispatchSlotEventAddress": "SmpOverlay_DispatchSlotEvent",
+    "g_SmpOverlay_DrawOverlayWidgetAddress": "SmpOverlay_DrawOverlayWidget",
+    "g_Level_GetScreenEventTableAddress": "Level_GetScreenEventTable",
+    "g_sceneLinksLoaderEntry": "Scene_UnpackVisibilityGeometry",
+    "g_sceneCollisionLoaderEntry": "Scene_BuildCollisionGeometry",
+    "g_sceneAnimatedInstancesLoaderEntry": "Scene_BuildPlacedActors",
+    "g_sceneParticleEffectSectionTag": "Scene_RelocateParticleEffectData",
+    "g_sceneGeometrySectionTag": "Scene_ScaleDefinitionFields",
+    "g_sceneLevelPathsLoaderEntry": "Scene_ResolveFrameItemReferences",
+    "osSetEventMesg": "osSetEventMesg",
+    "__osDisableInt": "__osDisableInt",
+    "g_Cartridge_RunReadWorkerPackedAddress24": "Cartridge_RunReadWorkerRev1",
+    "osRecvMesg": "osRecvMesg",
+    "osSendMesg": "osSendMesg",
+    "osJamMesg": "osJamMesg",
+    "__osPiRawStartDma": "osPiRawStartDma",
+    "osWritebackDCache": "osWritebackDCache",
+    "osInvalDCache": "osInvalDCache",
+    "osSetTimer": "osSetTimer",
+    "g_pagerWorkerRomEntry": "Vhandler_RunPagerDispatcher",
+    "g_Cache_RunResourceLoadWorkerPackedAddress24": "Cache_RunResourceLoadWorkerEuX",
+    "osMapTLB": "osMapTLB",
+    "g_pagerDispatcherRomEntry": "Vhandler_RunPageLoadWorker",
+    "D_auto_002953FC": "Tengine_QueryArtsendOverride",
+    "osInvalICache": "osInvalICache",
+    "osGetTime": "osGetTime",
+    "osUnmapTLB": "osUnmapTLB",
+    "__osGetCurrFaultedThread": "osGetCurrFaultedThread",
+    "osSetIntMask": "osSetIntMask",
+    "Util_ReadProcessorCount": "osGetCount",
+    "System_TranslateTlbVirtualAddress": "n64c_probe_tlb",
+    "guMtxIdent": "guMtxIdent",
+    "System_CreateVideoManager": "osCreateViManager",
+    "Libc_FormatString": "n64c_sprintf",
+    "Util_WriteProcessorCompare": "__osSetCompare",
+    "g_Cache_RunResourceCompletionWorkerPackedAddress24": "Cache_RunResourceCompletionWorker",
+    "osViSetEvent": "osViSetEvent",
+    "func_802B74B0_de": "osContStartQuery",
+    "func_802B7538_de": "osContGetQuery",
+    "func_802B7560_de": "osContStartReadData",
+    "func_802B75F4_de": "osContGetReadData",
+    "func_802B7740_de": "n64c_cont_rescan",
+    "Control_StopMotorEuX": "osMotorStop",
+    "Control_StartMotorEuX": "osMotorStart",
+    "func_802B7880_de": "osContInit",
+    "__osSiGetAccess": "__osSiGetAccess",
+    "__osSiRelAccess": "__osSiRelAccess",
+    "__osPfsGetStatus": "__osPfsGetStatus",
+    "osPfsInitPak": "osPfsInitPak",
+    "osPfsFileState": "osPfsFileState",
+    "osPfsFreeBlocks": "osPfsFreeBlocks",
+    "Pfs_ReadWriteFile": "osPfsReadWriteFile",
+    "osPfsDeleteFile": "osPfsDeleteFile",
+    "osPfsAllocateFile": "osPfsAllocateFile",
+    "osPfsFindFile": "osPfsFindFile",
+    "osPfsRepairId": "n64c_pfs_check_id",
+    "Libultra_SetDebugLinkCallback": "n64c_dev_handler_set",
+    "Libc_CopyBytes": "n64c_copy_bytes",
+    "Libc_StringLength": "n64c_string_length",
+    "Gu_Sqrtf": "n64c_sqrtf",
+    "g_cResource_UnpackRequestEntry": "CResource_UnpackRequest",
+    "g_scene_UnpackImagesWithLowBoostEntry": "Scene_UnpackImagesWithLowBoost",
+    "g_scene_UnpackImagesWithHighBoostEntry": "Scene_UnpackImagesWithHighBoost",
+    "osGetThreadId": "osGetThreadId",
+    "g_audioWorkerEntry": "Audiomgr_RunAudioWorker",
+    "g_audioDmaInitializerEntry": "Audiomgr_InitializeDmaState",
+    "osAiSetFrequency": "osAiSetFrequency",
+    "osMotorInit": "osMotorInit",
+    "func_802BA6B0_de": "osViSetMode",
+    "osViSetSpecialFeatures": "osViSetSpecialFeatures",
+    "g_sound_GetSampleDmaWindowAddressEntry": "Sound_GetSampleDmaWindowAddress",
+    "osAiGetStatus": "osAiGetStatus",
+    "func_802B7400_de": "osAiSetNextBuffer",
+    "osVirtualToPhysical": "osVirtualToPhysical",
+    "Math_Cosf": "n64c_cosf",
+    "guLookAtF": "guLookAtF",
+    "guPerspectiveF": "guPerspectiveF",
+    "Gu_Sinf": "n64c_sinf",
+    "addrLow_Gsky_FloorSurfaceNoOp_de": "Gsky_FloorSurfaceNoOp",
+    "Rnc_UnpackMethod1": "n64c_pi_rnc1_unpack",
+    "Rnc_UnpackMethod2": "n64c_pi_rnc2_unpack",
+    "g_Gsky_FloorSurfaceNoOpAddress": "Gsky_FloorSurfaceNoOp",
+    "func_802BD378_de": "n64c_printf_copy",
+    "Libc_FindStringByte": "n64c_string_find",
+    "func_802BD430_de": "n64c_printf",
+    "func_802BD974_de": "n64c_printf",
+    "_Litob": "n64c_printf",
+    "func_802BE0C0_de": "n64c_printf",
+    "System_RunVideoManager": "n64c_vi_retrace",
+    "g_spawnCallbackRomEntry": "SpawnAI_InvokeActiveActorCallback"
+  },
+  "stops": {
+    "previewNumberFormat": "no C definition at 6446a26"
+  },
+  "loads": [
+    {
+      "symbol": "g_frameElapsedTime",
+      "rom": "0xD3588",
+      "bytes": 4,
+      "kind": "u32",
+      "evidence": "us-rev1 symbol_addrs.txt pins g_frameElapsedTime at RAM 0x800D2988, ROM 0xD3588 (3f800000 = f32 1.0); AI/NAV/8027451C.CPP and WEAPONS/80231F5C_15.CPP read the game timestep as f32. splat.yaml calls this four-byte span literals_Scene_GetPlatformRoutePoint, absent from the native resident image; load its numeric bits before game entry."
+    }
+  ],
+  "resources": [
+    {
+      "name": "menu_archive_header",
+      "rom": "0x200000",
+      "bytes": 84,
+      "kind": "swap32",
+      "evidence": "Node_OpenResourceArchive (src/FRONTEND/NODE/FRONTEND_OPENRESOURCEARCHIVE.c) reads the archive header with func_802A0ED4_de(&state->unk208, 0x54, 1, handle) into s32/u32 fields; ROM 0x200000..0x200054 is 21 big-endian words (0x54 header size, then section offset/size pairs, last 0xFFFFFFFF); blobs.toml menu-archive.us-rev1 starts its first image record at 0x200054"
+    },
+    {
+      "name": "menu_archive_images",
+      "rom": "0x200054",
+      "bytes": 5628,
+      "kind": "fields",
+      "fields": "4 4 2 2 2 2 2 2 4 4",
+      "evidence": "201 records of 28 bytes (header word 1 = 0x15fc; Node_OpenResourceArchive divides it by 28); Node_GetTextureEntryWidth and Node_GetTextureEntryHeight read the halfwords at 0xA (width) and 0xC (height) of an entry (include/COMMON/SLOTRECATCV1.H RecordRecAtCV4); ROM statistics over all 201: words at 0 and 4 and halfwords at 0x10 and 0x12 always 0 (0x12 is s16 unk12 the game clears), halfword at 8 is 4 or 8, at 0xA <= 284, at 0xC <= 222, at 0xE <= 256, words at 0x14 and 0x18 strictly increasing pixel and palette offsets up to 0x4C2B0. The halfwords at 8 and 0xE have no reader found yet and are taken as halfwords"
+    },
+    {
+      "name": "menu_archive_font_records",
+      "rom": "0x201650",
+      "bytes": 96,
+      "kind": "fields",
+      "fields": "4 4 2 2 2 2 2 2 4 4 4",
+      "evidence": "header words 2 and 3 (0x1650, 0x60): Node_OpenResourceArchive (src/FRONTEND/NODE/FRONTEND_OPENRESOURCEARCHIVE.c) reads 0x60 bytes into the font table g_frontendResourceInitialized objects and keeps each 32-byte record at offset 0x48C of the 1180-byte object; it reads the halfword at 0x8 (glyph cell width), 0xE (bitmap count) and the words at 0x14 (glyph table offset in the section at header word 6) and 0x18; Node_GetFontMetricAtA, Node_GetFontMetricAtC, Node_GetFontLetterSpacing and Node_GetFontBitmapCount return the halfwords at 0xA, 0xC, 0x10 and 0xE. Bytes 0..7, the halfword at 0x12 and the word at 0x1C have no reader found (ROM: 0x00 in all 3 records, 0x1C is 4776, 3752, 4024); 3 records of 32 bytes"
+    },
+    {
+      "name": "menu_archive_font_bitmap_offsets",
+      "rom": "0x2016B0",
+      "bytes": 88,
+      "kind": "swap32",
+      "evidence": "header words 4 and 5 (0x16b0, 0x58): Node_OpenResourceArchive reads it into temp_s7 and indexes it as s32 (((s32 *)temp_s7)[n]) to place each font bitmap in the section at header word 18 (ROM 0x287EEC + offset); 22 words = the three font records' bitmap counts 7 + 11 + 4"
+    },
+    {
+      "name": "menu_archive_font_glyphs",
+      "rom": "0x201708",
+      "bytes": 2304,
+      "kind": "fields",
+      "fields": "4 1 1 1 1",
+      "evidence": "header words 6 and 7 (0x1708, 0x900): Node_OpenResourceArchive reads 0x60 eight-byte glyph records per font at this base plus the record's word 0x14 (0, 0x300, 0x600) into the font object; include/COMMON/ITEMRECAT20V1.H TextGlyph is u32 texture (bitmap offset) then s8 width, height, offsetX, offsetY, read by the text drawer (src/FRONTEND/WIDGET/WIDGET_DRAWTEXTWIDGET.c) and Node_MeasureTextPrefix; 288 glyphs"
+    },
+    {
+      "name": "menu_archive_text_index",
+      "rom": "0x202008",
+      "bytes": 8,
+      "kind": "swap32",
+      "evidence": "header words 8 and 9 (0x2008, 8): Node_OpenResourceArchive reads it as the string table index (count = bytes >> 3); func_8040F9E0_de (asm) indexes g_frontendResourceLanguages in 8-byte entries with lw at +0 (start offset into the text section at header word 10, ROM 0x202010) and lw at +4 (string count); one entry (0, 0x34c). The text section itself is bytes and stays raw"
+    },
+    {
+      "name": "menu_archive_resource_map",
+      "rom": "0x203898",
+      "bytes": 432,
+      "kind": "swap32",
+      "evidence": "header words 12 and 13 (0x3898, 0x1b0): Node_OpenResourceArchive reads it as 36 entries of 12 bytes (count = bytes / 12); func_804116CC_de (src/FRONTEND/8040B45C_38.CPP) FileBlock is s32 offset, s32 size, void *data (the data word is cleared after the read); offset is relative to the page section at header word 14 (ROM 0x203A48) and each offset + size is the next entry's offset (ROM)"
+    },
+    {
+      "name": "menu_archive_widget_pages",
+      "rom": "0x203a48",
+      "bytes": 229876,
+      "kind": "tagged",
+      "tag": {
+        "offset": 14,
+        "width": 2
+      },
+      "layouts": {
+        "1": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4",
+        "2": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 4 4 4 4 4 4 4 4",
+        "3": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 4",
+        "4": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 1 1 1 1 1 1 2 4 4",
+        "6": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 4 4 4 4",
+        "8": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 4 4 4",
+        "9": "4 4 4 2 2 1 1 2 2 2 2 2 2 2 4 4 4 4 4 4 4 4 4"
+      },
+      "evidence": "header words 14 and 15 (0x3a48, 0x381f4); the 36 pages of the resource map at 0x203898 (offsets 0..0x37658+0xb9c) tile it exactly with 4260 widget records of six sizes, found by walking each page from its start along next (+4) and child (+8) as Node_RelocateWidgetTree (src/FRONTEND/NODE/FRONTEND_OPENRESOURCEARCHIVE.c) does, and checked on the ROM (lanes/DATA-5/pagerow.py). The type halfword at +0xE picks the size and the tail: 1 container 0x2C, 2 clipped container 0x4C (extra pointer at 0x44), 3 image 0x30 (Widget_func_8040CD50_de, image at 0x2C), 4 text 0x3C (TextWidget: six bytes, align halfword, stringId, text), 6 colour box 0x3C (Widget_func_8040CF8C_de: colors[4]), 8 state switch 0x38 (DraftWidget normal/selected/disabled in func_8040DB04_de), 9 0x44 (flag 0x10: words[0..3] pointers rebased by Node_RelocateWidgetTree, count at 0x3C, always-zero word at 0x40). Header 0x2C bytes: parent, next, child, id, type, alpha, flags, x, y, width, height, offsetX, offsetY (Widget_func_8040CF8C_de), scaleX, scaleY floats, one word. Pointers are page-relative offsets that the guest rebases itself, so they stay plain swapped words. Type 9's tail has no source reader (its handler is registered at run time); its words are pointers by the flag 0x10 rebase and the count/zero word by the data (0, 5 or 6). Type 2's six words before the extra pointer and the word after it are zero in all 36 records."
+    },
+    {
+      "name": "cue_bank_directory",
+      "rom": "0x503cb8",
+      "bytes": 3024,
+      "kind": "swap32",
+      "evidence": "Sound_LoadSoundAndSequenceTables (src/game/ENGINE/AUDIO/SOUND/80256220_14.CPP) walks the root container (SetN64_GetPackSection: u32 count then u32 offsets) and keeps element 0's leaves; leaf 0 and 1 are 245 s32 each (ids, weights: func_80257DD4_de indexes them as s32 at ctx+0x2B58/0x2B5C after the binary search Defs_FindSortedGroupRange, count at ctx+0x2B54); element 0 leaf 2 starts with a 245-entry offset table; all words"
+    },
+    {
+      "name": "cue_sound_records",
+      "rom": "0x504888",
+      "bytes": 13816,
+      "kind": "tagged",
+      "tag": {
+        "offset": 28,
+        "width": 4
+      },
+      "layouts": {
+        "1": "4 4 4 4 1 1 2 4 4 4 2 2 1 1 2 2 2 2 1 1 2 2 2 2",
+        "2": "4 4 4 4 1 1 2 4 4 4 2 2 1 1 2 2 2 2 1 1 2 2 2 2 2 2 1 1 2 2 2 2 1 1 2 2 2 2"
+      },
+      "evidence": "func_80257DD4_de picks entry var_s1 of the ids, takes SetN64_GetPackSection(SetN64_GetPackSection(ctx+0x2B4C, entry), 1) (leaf: u32 stride 0x18, u32 count, then records) and passes each 24-byte record to Sound_StartSoundRecord; the container is count 2 + 3 offsets, then element 0 (the gain range, ctx+0x2B88: Channel_InitializeVoiceMix reads lbu 0 = minimum and lbu 1 = maximum gain percent; ROM 0x64640085 00000000 in the frag-tag cues, byte 0 in {100,94,89,85,80,75}, byte 1 always 100; 0x2..0x7 have no reader: halfword 0x0085 and a zero word), then the leaf header (u32 stride, u32 count). Record reads through the record register: lh 0, lh 2, lb 4 (priority, SoundInfo_GetPriority), lb 5 (play chance in percent, SoundInfo_GetMode), lhu 6 (Item57BD4 field0/field2/flags), lh 8, lh 0xA, lh 0xC (kind), lbu 0xE, lb 0xF, lh 0x10 (func_8025B1C8_de, func_80259F68_de, Channel_InitializeVoicePitchMotion, Audio_InitializeVoiceParameters); 0x12..0x17 have no reader (halfwords by the neighbours); 241 containers hold 1 record and 4 hold 2 (tag = record count at +0x1C)"
+    },
+    {
+      "name": "cue_view_presets_header",
+      "rom": "0x507e80",
+      "bytes": 8,
+      "kind": "swap32",
+      "evidence": "leaf header: stride 12, count 3 (ctx+0x2B7C)"
+    },
+    {
+      "name": "cue_view_presets",
+      "rom": "0x507e88",
+      "bytes": 36,
+      "kind": "swap16",
+      "evidence": "3 records of 12 bytes, six halfwords each: accessor Audio_GetMetadataSectionThreeEntry, read by func_80259F68_de into the view at +0x74 and then as halfwords (Menu_ExpandFloatHighWord on lhu 0, 2, 4; lh 6)"
+    },
+    {
+      "name": "cue_view_angles_header",
+      "rom": "0x507eb0",
+      "bytes": 8,
+      "kind": "swap32",
+      "evidence": "leaf header: stride 12, count 4 (ctx+0x2B80)"
+    },
+    {
+      "name": "cue_view_angles",
+      "rom": "0x507eb8",
+      "bytes": 48,
+      "kind": "swap16",
+      "evidence": "4 records of 12 bytes, six halfwords each: accessor Audio_GetMetadataSectionFourEntry, copied by Channel_InitializeVoicePitchMotion into the view's Angles (u16 heading, pitch, target, s16 steps, s16 delay)"
+    },
+    {
+      "name": "cue_sound_envelopes_header",
+      "rom": "0x507ee8",
+      "bytes": 8,
+      "kind": "swap32",
+      "evidence": "leaf header: stride 12, count 10 (ctx+0x2B84)"
+    },
+    {
+      "name": "cue_sound_envelopes",
+      "rom": "0x507ef0",
+      "bytes": 120,
+      "kind": "swap16",
+      "evidence": "10 records of 12 bytes, six halfwords each: accessor Audio_GetMetadataSectionFiveEntry, copied by Audio_InitializeVoiceParameters and func_8025C6D4_de into SoundEnvelope (u16 flags, initial, target, s16 frames, then 4 bytes never read)"
+    },
+    {
+      "name": "cue_song_directory",
+      "rom": "0x507f68",
+      "bytes": 144,
+      "kind": "swap32",
+      "evidence": "element 1 of the cue bank: container header, the 9 song ids (leaf of 9 s32, Audio_ChooseSequenceVariant binary-searches them as s32 at ctx+0x2B60 with count at ctx+0x2B64) and the offset table of the 18-entry song container (Audio_LoadDialogMetadata takes entry 2k as the header and 2k+1 as the data)"
+    },
+    {
+      "name": "cue_song_header_0",
+      "rom": "0x507ff8",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_0",
+      "rom": "0x508000",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 1 (the section after cue_song_header_0): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_1",
+      "rom": "0x508408",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_1",
+      "rom": "0x508410",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 3 (the section after cue_song_header_1): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_2",
+      "rom": "0x508fc0",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_2",
+      "rom": "0x508fc8",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 5 (the section after cue_song_header_2): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_3",
+      "rom": "0x50a060",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_3",
+      "rom": "0x50a068",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 7 (the section after cue_song_header_3): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_4",
+      "rom": "0x50b080",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_4",
+      "rom": "0x50b088",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 9 (the section after cue_song_header_4): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_5",
+      "rom": "0x50be50",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_5",
+      "rom": "0x50be58",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 11 (the section after cue_song_header_5): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_6",
+      "rom": "0x50e5c8",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_6",
+      "rom": "0x50e5d0",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 13 (the section after cue_song_header_6): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_7",
+      "rom": "0x50e708",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_7",
+      "rom": "0x50e710",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 15 (the section after cue_song_header_7): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "cue_song_header_8",
+      "rom": "0x50ebc0",
+      "bytes": 8,
+      "kind": "fields",
+      "fields": "4 2 2",
+      "evidence": "SongHeader (include/COMMON/SOUNDVOICEPOOL.H) u32 tempo, u16 volume read by Audio_LoadDialogMetadata, then a halfword"
+    },
+    {
+      "name": "cue_song_midi_header_8",
+      "rom": "0x50ebc8",
+      "bytes": 68,
+      "kind": "swap32",
+      "evidence": "ALCMidiHdr (libultra compressed sequence header: u32 trackOffset[16], u32 division) at the start of song data section 17 (the section after cue_song_header_8): Sequencer_AttachTrackSequence and FADE.c pass it to the library's alCSeqNew, which reads the 17 words natively (seq->base->trackOffset[i], ->division); the track bytes after it stay raw. us-rev1 ROM: 17 big-endian words, first track offset 0x44, division 0x1e0 (all 9 songs)"
+    },
+    {
+      "name": "audio_section_table",
+      "rom": "0x28B244",
+      "bytes": 32,
+      "kind": "swap32",
+      "evidence": "Defs_ReadResourceWord (src/ENGINE/DEFS/DEFS.c) reads this 0x20-byte block through Cache_RequestResource and returns the s32 at byte offset player; the audio init Sound_InitializeContext takes the words at byte offsets 0, 4 (control bank 0x28B264..0x299510) and 8, and Sound_LoadSoundAndSequenceTables those at 0x10 and 0x14 (cue sequence bank 0x503CB8..0x50F768); ROM: 8 big-endian words, each a ROM address, ascending"
+    },
+    {
+      "name": "audio_control_banks",
+      "rom": "0x28B264",
+      "bytes": 58028,
+      "kind": "alctl",
+      "evidence": "audio_section_table entries 0-1 (0x28B264..0x299510): Sound_InitializeContext (TEXTURE/80256220_14.CPP) maps it at 0x00800000 through the SCHED pager (Vhandler_AllocateVirtualRegion; the reader Vhandler_RunPageLoadWorker DMAs 4 KiB pages) and reads its header, ALBankFile (0x14, 0x38EC) and bank records in place; shim/tests/test_alctl.c walks the same graph (22 instruments, 356 sounds, 251 waves)"
+    },
+    {
+      "name": "resource_root_directory",
+      "rom": "0x50F768",
+      "bytes": 104,
+      "kind": "swap32",
+      "evidence": "Cache_RequestWordCountedResourcePinned (src/game/ENGINE/CACHE/CACHE/802508E0_11.CPP) loads this directory for Scene_LoadSceneResources: first the u32 count (24), then (count * 4 + 0xF) & ~7 = 0x68 bytes, which SetN64_GetDirectoryEntry indexes as u32 offsets relative to its start (24 entries and the end offset 0x291380); entries 0, 3, 5 and 16 are the model, graphics and world directories registered here (0x50F7D0, 0x5F90E8, 0x734000, 0x769C98). Read raw, the count was 0x18000000 and the second load asked for 0x60000008 bytes (boot 169 NULL resource)"
+    },
+    {
+      "name": "model_resource_directory",
+      "rom": "0x50F7D0",
+      "bytes": 1400,
+      "kind": "swap32",
+      "evidence": "blobs.toml resource.table.us-rev1.0: bounded relative-offset model resource directory header, 350 words (count 347 + 3), every value below 0xE8F50 so no halfword packing"
+    },
+    {
+      "name": "graphics_resource_directory_3",
+      "rom": "0x5F90E8",
+      "bytes": 2040,
+      "kind": "swap32",
+      "evidence": "blobs.toml resource.table.us-rev1.3: bounded relative-offset graphics resource directory header, 510 words (count 507 + 3), every value below 0x138D80"
+    },
+    {
+      "name": "world_resource_directory",
+      "rom": "0x734000",
+      "bytes": 160,
+      "kind": "swap32",
+      "evidence": "blobs.toml resource.table.us-rev1.5: bounded relative-offset world resource directory header, 40 words (count 37 + 3), every value below 0x34B98"
+    },
+    {
+      "name": "graphics_resource_directory_16",
+      "rom": "0x769C98",
+      "bytes": 288,
+      "kind": "swap32",
+      "evidence": "blobs.toml resource.table.us-rev1.16: bounded relative-offset graphics resource directory header, 72 words (count 69 + 3), every value below 0x29E08"
+    },
+    {
+      "name": "sprite_id_lookup_alignment",
+      "rom": "0x793B37",
+      "bytes": 1,
+      "kind": "raw",
+      "evidence": "Resource-bank child 17 ends at 0x793B38 (next directory child). blobs.toml resource.stream.us-rev1.17 names the exact RNC1 extent [0x793AA0,0x793B37): 18 header bytes + 133 compressed bytes. The remaining single zero byte is alignment padding, outside the decoded sprite-ID table. The game DMA includes this byte (TRIAGE census 180)."
+    },
+    {
+      "name": "menu_archive_fill_002724e2",
+      "rom": "0x2724e2",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x2724e2,0x2724e4) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_0028022a",
+      "rom": "0x28022a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x28022a,0x28022c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_0028070a",
+      "rom": "0x28070a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x28070a,0x28070c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_002810c2",
+      "rom": "0x2810c2",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x2810c2,0x2810c4) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_002813ca",
+      "rom": "0x2813ca",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x2813ca,0x2813cc) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00281c2a",
+      "rom": "0x281c2a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x281c2a,0x281c2c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00281efa",
+      "rom": "0x281efa",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x281efa,0x281efc) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00283d52",
+      "rom": "0x283d52",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x283d52,0x283d54) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00283ea2",
+      "rom": "0x283ea2",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x283ea2,0x283ea4) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_0028662a",
+      "rom": "0x28662a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x28662a,0x28662c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00286852",
+      "rom": "0x286852",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x286852,0x286854) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00286a7a",
+      "rom": "0x286a7a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x286a7a,0x286a7c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00286ca2",
+      "rom": "0x286ca2",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x286ca2,0x286ca4) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_002874e2",
+      "rom": "0x2874e2",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x2874e2,0x2874e4) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_0028764a",
+      "rom": "0x28764a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x28764a,0x28764c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00287a42",
+      "rom": "0x287a42",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x287a42,0x287a44) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    },
+    {
+      "name": "menu_archive_fill_00287b5a",
+      "rom": "0x287b5a",
+      "bytes": 2,
+      "kind": "raw",
+      "evidence": "menu-archive.json us-rev1 fill [0x287b5a,0x287b5c) is zero alignment padding between adjacent image palette/pixel records. tools/menu.py proves record tiling, zero fill shorter than 8 bytes, and a 4-aligned next record. REPIN14 observes this exact gap through the cartridge read worker. RAW preserves padding bytes; excludes both adjacent records and does not alter the unresolved palette scalar storage contract."
+    }
+  ],
+  "byte_streams": [
+    {
+      "format": "menu archive bitmap font",
+      "evidence": "blobs.toml archive-font.0/.1/.2 and menu-archive.json records 202..204 place bitmap texel payloads at [0x287eec,0x28b244). Node_OpenResourceArchive indexes these bitmap bytes using separately typed menu_archive_font_bitmap_offsets. menu_archive_font_records and menu_archive_font_glyphs keep their typed precedence over this opaque transport declaration; scalar font metadata is not converted by the byte-stream row."
+    },
+    {
+      "format": "text: menu archive string table",
+      "evidence": "blobs.toml archive-text and menu-archive.json /versions/us-rev1/records/205 identify ROM [0x202008,0x203898) as menu string bytes. The DMA at 0x202010 reads the remaining 0x1888 bytes. String characters retain ROM byte order; the archive directory remains separately typed."
+    },
+    {
+      "format": "texture: menu archive paletted image",
+      "evidence": "blobs.toml archive-image.* and menu-archive.json identify indexed menu texels, including archive-image.0 payload [0x23bc3c,0x24b7fc). These are palette indices read as bytes by the texture consumer. Existing archive record headers and palette scalar layouts retain precedence over this transport declaration."
+    },
+    {
+      "format": "sound: Nintendo audio sample bank image (container, not an additional audible sample)",
+      "evidence": "blobs.toml audio-bank.sample (us-rev1 ROM 0x299510, 2533288 B): the .tbl image of ADPCM sample frames (4-bit codes with 1-byte frame headers, read byte by byte by the audio ABI's ADPCM decoder after A_LOADBUFF copies them in transport order, n64c_pi_transport) that the audio control bank (audio_control_banks, ALCTL row) points into by offset; a byte stream (n64c_pi.h RAW: audio sample data)"
+    },
+    {
+      "format": "libultra compressed sequence",
+      "evidence": "Audio_LoadDialogMetadata, Audio_LoadMusicSequence and FADE.c select song data with SetN64_GetPackSection(songs,2*k+1); SongHeader at 2*k stays separately typed (cue_song_header_k). The decomp audio library (code/game/src/LIBAUDIO, cseq.c) reads the track bytes one at a time (__getTrackByte, __readVarLen), so they keep ROM order; the ALCMidiHdr words at the start of each section are typed by the cue_song_midi_header_k rows. blobs.toml music-sequence.* also records index words; existing cue_song_directory and SongHeader scalar layouts remain authoritative over this opaque transport declaration."
+    },
+    {
+      "name": "paged_overlay_transport",
+      "rom": "0x16e000",
+      "bytes": "0x52860",
+      "evidence": "Game reader src/game/SCHED/8023A284_11.CPP sets PagerState.regions.source=g_pagerCartridgeData|0xB0000000 and copies g_pagerExpansionDataSize bytes for expanded RAM. us-rev1 symbol_addrs pins these to ROM 0x16E000 and size0x52860. SCHED/8023A284_16.CPP sends page jobs through Cartridge_ReadChunksAndWait. This is the opaque paging transport for the overlay; native functions execute the compiled source, and n64c_boot_rom_image owns all typed overlay data conversions. The raw declaration never overrides those images or any numeric layout; embedded code/padding/texel bytes retain ROM order."
+    },
+    {
+      "name": "cue_view_presets_alignment",
+      "rom": "0x507eac",
+      "bytes": 4,
+      "evidence": "cue_view_presets is an 8-byte leaf head at0x507E80 plus three 12-byte records; it ends at0x507EAC. The next leaf cue_view_angles begins at0x507EB0. The aligned resource DMA includes this four-byte inter-leaf pad (ROM00000000); Audio_GetMetadataSectionThreeEntry indexes only the three records, so the padding has no scalar reader."
+    }
+  ],
+  "blob_layouts": [
+    {
+      "blob": "resource.intelligence",
+      "kind": "graph",
+      "root": "CIntelligenceDirectory",
+      "types": {
+        "CIntelligence_t_Static": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4 4"
+        },
+        "CIntelligence_t_Enemy": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4 4 4 4 4 4 4 4 1 1 2 2 1 1 1 1 1 1 4 4 4 4 4 4 1 1 1 1 1 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2"
+        },
+        "CIntelligence_t_Platform": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 2 2 4 4 4 4 4 4 4 4 1 1 1 1 4 4 4 4 4 4 4 4 4 4 4 4 4"
+        },
+        "CIntelligence_t_Generator": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 2 2 4 4 2 2 4 4 4 2 2"
+        },
+        "CIntelligence_t_Turret": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4 4 4 4 4 4 4 4 1 1 2 2 1 1 1 1 1 1 4 4 4 4 4 4 4 4 4 4 4 4 4 4 1 1 1 1"
+        },
+        "CIntelligence_t_Throwable": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4"
+        },
+        "CIntelligence_t_Door": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 1 1 1 1 4 4"
+        },
+        "CIntelligence_t_Destructible": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 2 2 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 2 2 1 1 1 1 1 1 1 1 1 1 1 1"
+        },
+        "CIntelligence_t_Pickup": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4"
+        },
+        "CIntelligence_t_InteractiveAnim": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4"
+        },
+        "CIntelligence_t_Action": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 2 1 1 4 2 2 2 1 1"
+        },
+        "CIntelligence_t_Player": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4"
+        },
+        "CIntelligence_t_Morpher": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4"
+        },
+        "CIntelligence_t_WarpEntrance": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 4 4 4 4"
+        },
+        "CIntelligence_t_WeatherGenerator": {
+          "fields": "4 4 4 2 1 1 1 1 1 1 2 2 4 4 2 2 2 2 2 2 1 1 1 1 1 1 1 1 4 2 2 4"
+        },
+        "CIntelligenceDirectory": {
+          "directory": {
+            "tag": {
+              "offset": 0,
+              "width": 4
+            },
+            "layouts": {
+              "0": "CIntelligence_t_Static",
+              "1": "CIntelligence_t_Enemy",
+              "2": "CIntelligence_t_Platform",
+              "3": "CIntelligence_t_Generator",
+              "4": "CIntelligence_t_Turret",
+              "5": "CIntelligence_t_Throwable",
+              "6": "CIntelligence_t_Door",
+              "7": "CIntelligence_t_Destructible",
+              "8": "CIntelligence_t_Pickup",
+              "9": "CIntelligence_t_InteractiveAnim",
+              "10": "CIntelligence_t_Action",
+              "11": "CIntelligence_t_Player",
+              "12": "CIntelligence_t_Morpher",
+              "13": "CIntelligence_t_WarpEntrance",
+              "14": "CIntelligence_t_WeatherGenerator"
+            }
+          }
+        }
+      },
+      "evidence": "blobs.toml resource.intelligence (resource bank child 1, rnc1, 24000 B unpacked; root directory entry 1): a directory of 169 CIntelligence_t records (SN debug types of the us-rev1 SN stream, ragewars-evidence catalog/debug-types.json) with end offset 24000; m_nType (IntelligenceTypes) selects union u's member, a record is the 20-byte head + that member, padded to 8 (tail raw). Scene_ScaleDefinitionFields scales kind 1 (u.Enemy.m_Common radii/heights, attack radii) and kind 11 (u.Player collision radii) in place. Types generated from the SN types by lanes/PORT-WALK-OPUS-6/tools/snlayout.py"
+    },
+    {
+      "blob": "resource.particle-effects",
+      "kind": "graph",
+      "root": "ParticleEffects",
+      "types": {
+        "CROMParticleEffect_t": {
+          "fields": "4 2 1 1 1 1 1 1 2 2 2 1 1 4 @0:CROMParticleImpact_t @0:CROMParticleOffset_t @0:CROMParticleRot_t @0:CROMParticleScale_t @0:CROMParticleDir_t @0:CROMParticleSineWave_t @0:CROMParticlePhysics_t @0:CROMParticleColor_t @0:CROMParticleGeneral_t"
+        },
+        "CROMParticleImpact_t": {
+          "slots": {
+            "count": 14,
+            "stride": 8,
+            "rest": "CROMParticleImpactSlots",
+            "select": {
+              "offset": 140,
+              "width": 2,
+              "step": 2
+            },
+            "layouts": {
+              "0": "CEventValueHalves",
+              "1": "CEventValueWords",
+              "2": "CEventValueDamage",
+              "3": "CEventValueDamage",
+              "4": "CEventValueDamage",
+              "5": "CEventValueWords",
+              "6": "CEventValueWords",
+              "7": "CEventValueWords",
+              "8": "CEventValueWords",
+              "9": "CEventValueBytes",
+              "10": "CEventValueWords",
+              "11": "CEventValueWords",
+              "12": "CEventValueQuad",
+              "13": "CEventValueQuad",
+              "14": "CEventValueWords",
+              "15": "CEventValueDamage",
+              "16": "CEventValueDamage",
+              "17": "CEventValueDamage",
+              "18": "CEventValueDamage",
+              "19": "CEventValueDamage",
+              "20": "CEventValueDamage",
+              "21": "CEventValueEmitter",
+              "22": "CEventValueWords",
+              "23": "CEventValueHalves",
+              "24": "CEventValueWords",
+              "25": "CEventValueDamage",
+              "26": "CEventValueWords",
+              "27": "CEventValueWords",
+              "28": "CEventValueWords",
+              "29": "CEventValueHalves",
+              "30": "CEventValueWords",
+              "31": "CEventValueWords",
+              "32": "CEventValueWords",
+              "33": "CEventValueWords",
+              "34": "CEventValueWords",
+              "35": "CEventValueWords",
+              "36": "CEventValueWords",
+              "65535": "CEventValueNone"
+            }
+          }
+        },
+        "CROMParticleImpactSlots": {
+          "fields": "2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2"
+        },
+        "CEventValueWords": {
+          "fields": "4 4"
+        },
+        "CEventValueHalves": {
+          "fields": "2 2 4"
+        },
+        "CEventValueDamage": {
+          "fields": "2 2 1 1 1 1"
+        },
+        "CEventValueBytes": {
+          "fields": "1 1 1 1 1 1 1 1"
+        },
+        "CEventValueQuad": {
+          "fields": "2 2 2 2"
+        },
+        "CEventValueEmitter": {
+          "fields": "4 2 1 1"
+        },
+        "CEventValueNone": {
+          "fields": "1 1 1 1 1 1 1 1"
+        },
+        "CROMParticleOffset_t": {
+          "fields": "4 4 4"
+        },
+        "CROMParticleRot_t": {
+          "fields": "4 4 4 4 4 4"
+        },
+        "CROMParticleScale_t": {
+          "fields": "4 4 4 4 4 4 4 4 4"
+        },
+        "CROMParticleDir_t": {
+          "fields": "4 4 4"
+        },
+        "CROMParticleSineWave_t": {
+          "fields": "4 4 4 4 4 4"
+        },
+        "CROMParticlePhysics_t": {
+          "fields": "4 4 2 2 2 2 2 2 2"
+        },
+        "CROMParticleColor_t": {
+          "fields": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+        },
+        "CROMParticleGeneral_t": {
+          "fields": "2 2 1 1 1 1 1 1 1 1 1 1 1 1"
+        },
+        "u32": {
+          "fields": "4"
+        },
+        "ParticleEffectWords": {
+          "leaf": "u32"
+        },
+        "ParticleEffectLeaf": {
+          "leaf": "CROMParticleEffect_t"
+        },
+        "ParticleEffects": {
+          "directory": [
+            null,
+            "ParticleEffectWords",
+            "ParticleEffectLeaf"
+          ]
+        }
+      },
+      "evidence": "blobs.toml resource.particle-effects (resource bank child 4, rnc1, 45424 B unpacked): a directory of 3 sections: 0 the component pool, 1 a leaf (stride 4, count 224) of u32, 2 a leaf (stride 60, count 224) of CROMParticleEffect_t (SN debug type); Scene_RelocateParticleEffectData turns m_rpObject (-1 or an object id) into a handle and adds the pool base (section 0) to the nine component offsets, so each offset types its pool record (CROMParticleImpact_t ... CROMParticleGeneral_t; 0 and -1 null; 30835 of 31048 pool bytes reached, the rest 2-byte alignment). CROMParticleImpact_t m_ImpactEventValue (14 s_CEventValue unions, 8 bytes each) is typed slot by slot by its sibling m_ImpactEventType[i] (u16 at 140 + 2i; 0xFFFF: no event, the value is never read, bytes): the event id picks the s_CEventValue format its g_effectCallbackFlags handler reads, the same per-id map as the animation events (CROMEventEntry_t m_Value): Clip/EventCounterParameters halves (0, 23, 29), Shared_DamageParameters (u16 radius, u16 damage, s8 impulse, 3 bytes; Events_ApplyDamageEvent behind 2-4, 15-20, 25), CEventValueFormat7a bytes (9), Vec4s (12, 13), ParamsEventsStartActorEmitter (21), two words otherwise; then the three u16[14] arrays (particle, event, sound type). US-rev1 data: 108 impact records, event types 2, 3, 9, 15, 17, 21, 28 and 0xFFFF. Types generated from the SN types by lanes/PORT-WALK-OPUS-6/tools/snlayout.py, except the packed (base, spread) float-half pairs: Particle_SpawnEffectGroup reads each pair as one s32 cell (EffectEntry offset, packedRangesB, packedRangesA, direction, packedAngularRanges point at the Offset, Rot, Scale, Dir and SineWave records) and Rumble_SamplePackedFloatRange draws only when the spread half is non-zero, so Offset, Rot, Dir, the first twelve halves of Scale and of SineWave are typed as u32 cells (value base<<16|spread) and not as halfwords, which a little-endian host would read as spread<<16|base and draw on every cell CROMParticleSineWave_t types its six CRandomSFPair_t cells only: m_nSineWaveFadeIn (char at 24) and the pad byte need no conversion and stay as stored, and in US-rev1 the build tools put one SineWave record (effect 135, at 0x2a54 of the unpacked blob, all six cells zero) over the impact record at 0x2a4c, so its fade-in and pad bytes are the radius halfword (0x0100) of that record's event 2 value: typing them as bytes too would give one byte two widths (the graph rejects the blob). The halfword wins; with zero amplitude and frequency cells the fade-in only scales zero, so that record's motion is unchanged."
+    },
+    {
+      "blob": "resource.cinemas",
+      "kind": "graph",
+      "root": "CinemasIndex",
+      "types": {
+        "CinemasIndex": {
+          "directory": [
+            "CinemaTrackTable",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence",
+            "CinemaSequence"
+          ]
+        },
+        "CinemaTrackTable": {
+          "leaf": "CinemaTrackEntry"
+        },
+        "CinemaTrackEntry": {
+          "fields": "4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4"
+        },
+        "CinemaSequence": {
+          "directory": [
+            "CinemaSplineParts",
+            "CinemaRecordBlock",
+            "CinemaRecordBlock",
+            "CinemaRecordBlock"
+          ]
+        },
+        "CinemaSplineParts": {
+          "directory": {
+            "each": "CinemaSplinePart"
+          }
+        },
+        "CinemaSplinePart": {
+          "directory": [
+            "CinemaSplinePoints",
+            "CinemaSplineWeights",
+            "CinemaSplinePoints",
+            "CinemaSplineWeights",
+            null
+          ]
+        },
+        "CinemaSplinePoints": {
+          "leaf": "CinemaSplinePoint"
+        },
+        "CinemaSplinePoint": {
+          "fields": "4 4 4"
+        },
+        "CinemaSplineWeights": {
+          "leaf": "CinemaSplineWeight"
+        },
+        "CinemaSplineWeight": {
+          "fields": "4"
+        },
+        "CinemaRecordBlock": {
+          "leaf": "CinemaRecord"
+        },
+        "CinemaRecord": {
+          "fields": "4 4"
+        }
+      },
+      "evidence": "blobs.toml resource.cinemas (resource bank child 18, uncompressed Cinemas index, 37144 B): Scene_LoadSceneResources loads its offset table with Cache_RequestWordCountedResourcePinned (u32 count 38, then (38*4+15)&~7 bytes: 38 offsets, end offset 37144 and a pad word), then the cinema records by offset; the offset table and section 0, the track table (a leaf of 76-byte TrackResourceEntry records, 19 words: id0 id4 id8 flags, ten padding words, scaleA0, aspectRatio, settings[2], unknown48), are typed because Track_RequestTrackByKey, Track_RequestTrackByIds, Track_RequestTrackByName and Track_LoadTrackSequence read them ; sections 1 to 37 are the cinema sequences, each a 4-section directory that Track_BuildTrackResourceSplines (Ppdecom_UnpackResource passes it through, it is not packed) reads through SetN64_GetPackSection: section 0 the spline parts (a directory; all 37 sequences have one part of 5 sections: SplineSource leaves of 12-byte CVector3 points, 4-byte f32 weights, points, weights, then an 8-byte extra copied raw by packAppend that is all zero in the 37 sequences), sections 1 to 3 the record blocks it sizes with SetN64_GetRecordBlockSize and copies (leaves {stride, count}: a and b empty, c one 8-byte record of two f32, in all 37 sequences; checked over the ROM range 0x793b38 of us-rev1). Readers beyond these stay raw until one is reached"
+    },
+    {
+      "blob": "resource.bloodlust-weapons",
+      "kind": "graph",
+      "root": "BloodlustWeapons",
+      "types": {
+        "BloodlustWeapons": {
+          "directory": {
+            "each": "CollisionQuery"
+          }
+        },
+        "CollisionQuery": {
+          "fields": "4 4 4 4 4 4 4"
+        }
+      },
+      "evidence": "blobs.toml resource.bloodlust-weapons (resource bank child 23, rnc1, 1664 B unpacked): a directory of 46 sections (end offset 1664), each a 32-byte record; Portal_LoadCollisionTable copies the first 44 as CollisionQuery (RW C include/COMMON/AIPROFILE.H: s32 w[7], 28 bytes) into g_actorBehaviorActionConfigs (22 types x 2 modes); the data are small u32 values, the eighth word zero and unread (raw)"
+    },
+    {
+      "blob": "resource.object-types",
+      "kind": "graph",
+      "root": "SceneModelIdTable",
+      "types": {
+        "SceneModelIdTable": {
+          "leaf": "u16"
+        },
+        "u16": {
+          "fields": "2"
+        }
+      },
+      "evidence": "blobs.toml resource.object-types (resource bank child 2, rnc1, 702 B unpacked): a leaf {u32 stride 2, u32 count 347, u16 ids[347]}; Scene_LoadSceneResources keeps it as Shared_World.modelIds (RW C include/COMMON/WORLD.H, struct SceneModelIdTable {s32 unused; s32 count; u16 entries[]} in COMMON/SCENERECAT10C0.H) and Scene_FindModelIdIndex searches entries for a model id"
+    },
+    {
+      "blob": "resource.object-types-b",
+      "kind": "graph",
+      "root": "SceneModelIdTable",
+      "types": {
+        "SceneModelIdTable": {
+          "leaf": "u16"
+        },
+        "u16": {
+          "fields": "2"
+        }
+      },
+      "evidence": "blobs.toml resource.object-types-b (resource bank child 10, rnc1, 8 B unpacked): the same leaf shape (loaded by Scene_LoadSceneResources with the same callback g_cResource_UnpackRequestEntry as child 2), empty: stride 0, count 0"
+    },
+    {
+      "blob": "resource.warp-dests",
+      "kind": "graph",
+      "root": "WarpDests",
+      "types": {
+        "WarpDests": {
+          "directory": [
+            "WarpIds",
+            "WarpPoints"
+          ]
+        },
+        "WarpIds": {
+          "leaf": "u32"
+        },
+        "u32": {
+          "fields": "4"
+        },
+        "WarpPoints": {
+          "leaf": "CROMWarpPoint_t"
+        },
+        "CROMWarpPoint_t": {
+          "fields": "4 4 4 4 2 2"
+        }
+      },
+      "evidence": "blobs.toml resource.warp-dests (resource bank child 8, rnc1, 7744 B unpacked): a directory of 2 sections (end offset 7744): a leaf (stride 4, count 321) of u32 and a leaf (stride 20, count 321) of CROMWarpPoint_t (SN debug type: CVector3_t m_vPos, float m_RotY, short m_nLevel, short m_nRegion); checked against the unpacked stream with lanes/PORT-WALK-OPUS-6/tools/graphfit.c"
+    },
+    {
+      "blob": "resource.dynamic-lights",
+      "kind": "graph",
+      "root": "DynamicLights",
+      "types": {
+        "DynamicLights": {
+          "leaf": "CROMDynamicLight_t"
+        },
+        "CROMDynamicLight_t": {
+          "fields": "2 2 1 1 1 1"
+        }
+      },
+      "evidence": "blobs.toml resource.dynamic-lights (resource bank child 12, rnc1, 184 B unpacked): a leaf (stride 8, count 22) of CROMDynamicLight_t (SN debug type: u16 m_wFallOff, u16 m_wColorScale, u8 RGBA); checked with tools/graphfit.c"
+    },
+    {
+      "blob": "resource.link-group-types",
+      "kind": "graph",
+      "root": "LinkGroupTypes",
+      "types": {
+        "LinkGroupTypes": {
+          "leaf": "u32"
+        },
+        "u32": {
+          "fields": "4"
+        }
+      },
+      "evidence": "blobs.toml resource.link-group-types (resource bank child 19, rnc1, 12 B unpacked): a leaf (stride 4, count 1) of u32; checked with tools/graphfit.c"
+    },
+    {
+      "blob": "resource.stream.us-rev1.17",
+      "kind": "graph",
+      "root": "GraphicSetTypes",
+      "types": {
+        "GraphicSetTypes": {
+          "leaf": "u32"
+        },
+        "u32": {
+          "fields": "4"
+        }
+      },
+      "evidence": "blobs.toml resource.stream.us-rev1.17 (resource bank child 17, rnc1, 284 B unpacked): the sprite ID lookup table, a leaf (stride 4, count 69) of u32 sprite ids (blob fact: u32 stride/count and IDs verified against every sprite bundle); checked with tools/graphfit.c"
+    },
+    {
+      "format": "relative-offset model bundle",
+      "kind": "graph",
+      "root": "ModelBundle",
+      "types": {
+        "ModelBundle": {
+          "directory": [
+            "ModelMetadata",
+            "ModelFrames",
+            "ModelAnimations",
+            null
+          ]
+        },
+        "ModelFrames": {
+          "directory": {
+            "each": "ModelFrameStream"
+          }
+        },
+        "ModelFrameStream": {
+          "packed": "ModelFrame"
+        },
+        "ModelFrame": {
+          "directory": [
+            "ModelVertices",
+            null,
+            "ModelMeshes",
+            "ModelParts",
+            null,
+            "ModelNodes"
+          ]
+        },
+        "ModelVertices": {
+          "leaf": "Vtx"
+        },
+        "Vtx": {
+          "fields": "2 2 2 2 2 2 1 1 1 1"
+        },
+        "ModelMeshes": {
+          "directory": {
+            "each": "ModelMesh"
+          }
+        },
+        "ModelMesh": {
+          "directory": [
+            "PackedMeshMaterial",
+            null
+          ]
+        },
+        "PackedMeshMaterial": {
+          "fields": "4 4 2 1 1 1 1 1 1 1 1 1 1 2 2"
+        },
+        "ModelAnimations": {
+          "directory": {
+            "each": "AnimationStream"
+          }
+        },
+        "AnimationStream": {
+          "packed": "Animation"
+        },
+        "Animation": {
+          "directory": [
+            "AnimationAngles",
+            "AnimationBoneIndices",
+            "AnimationOrientations",
+            "AnimationRoot",
+            "AnimationEvents",
+            "AnimationMotion",
+            "AnimationBounds"
+          ]
+        },
+        "AnimationAngles": {
+          "counted": {
+            "head": "AnimationAngleHeader",
+            "element": "AnimationAngle",
+            "count": {
+              "fields": [
+                [
+                  6,
+                  2
+                ]
+              ],
+              "multiply": 1,
+              "divide": 1
+            }
+          }
+        },
+        "AnimationAngleHeader": {
+          "fields": "4 2 2"
+        },
+        "AnimationAngle": {
+          "fields": "2"
+        },
+        "AnimationBoneIndices": {
+          "leaf": "AnimationBoneIndex"
+        },
+        "AnimationBoneIndex": {
+          "fields": "2 2"
+        },
+        "AnimationOrientations": {
+          "leaf": "AnimationOrientation"
+        },
+        "AnimationOrientation": {
+          "fields": "4 4 4 2 2 2 2"
+        },
+        "AnimationRoot": {
+          "directory": [
+            "AnimationRootHeader",
+            null
+          ]
+        },
+        "AnimationRootHeader": {
+          "fields": "2 2 1 1 1 1 4 4"
+        },
+        "AnimationEvents": {
+          "leaf": "AnimationEvent"
+        },
+        "AnimationEvent": {
+          "variants": {
+            "tag": {
+              "offset": 2,
+              "width": 2
+            },
+            "layouts": {
+              "0": "AnimationEventHalves",
+              "1": "AnimationEventWords",
+              "2": "AnimationEventDamage",
+              "3": "AnimationEventDamage",
+              "4": "AnimationEventDamage",
+              "5": "AnimationEventWords",
+              "6": "AnimationEventWords",
+              "7": "AnimationEventWords",
+              "8": "AnimationEventWords",
+              "9": "AnimationEventBytes",
+              "10": "AnimationEventWords",
+              "11": "AnimationEventWords",
+              "12": "AnimationEventQuad",
+              "13": "AnimationEventQuad",
+              "14": "AnimationEventWords",
+              "15": "AnimationEventDamage",
+              "16": "AnimationEventDamage",
+              "17": "AnimationEventDamage",
+              "18": "AnimationEventDamage",
+              "19": "AnimationEventDamage",
+              "20": "AnimationEventDamage",
+              "21": "AnimationEventEmitter",
+              "22": "AnimationEventWords",
+              "23": "AnimationEventHalves",
+              "24": "AnimationEventWords",
+              "25": "AnimationEventDamage",
+              "26": "AnimationEventWords",
+              "27": "AnimationEventWords",
+              "28": "AnimationEventWords",
+              "29": "AnimationEventHalves",
+              "30": "AnimationEventWords",
+              "31": "AnimationEventWords",
+              "32": "AnimationEventWords",
+              "33": "AnimationEventWords",
+              "34": "AnimationEventWords",
+              "35": "AnimationEventWords",
+              "36": "AnimationEventWords"
+            }
+          }
+        },
+        "AnimationMotion": {
+          "directory": [
+            "AnimationMotionHeader",
+            "AnimationTrackBits",
+            "AnimationTrackBits"
+          ]
+        },
+        "AnimationMotionHeader": {
+          "fields": "4 4 4 4 4 4 4 4"
+        },
+        "AnimationTrackBits": {
+          "head_then": [
+            "AnimationWord",
+            "AnimationWord"
+          ]
+        },
+        "AnimationWord": {
+          "fields": "4"
+        },
+        "AnimationBounds": {
+          "fields": "4 4 4 4 4 4"
+        },
+        "ModelMetadata": {
+          "directory": [
+            "ModelBounds",
+            "ModelBindings"
+          ]
+        },
+        "ModelBounds": {
+          "head_then": [
+            "ModelBoundsHead",
+            "ModelBoundsTail"
+          ]
+        },
+        "ModelBoundsHead": {
+          "fields": "4 4"
+        },
+        "ModelBoundsTail": {
+          "fields": "4 4 4 4 1111 2 11"
+        },
+        "ModelBindings": {
+          "leaf": "ModelAnimationKind"
+        },
+        "ModelAnimationKind": {
+          "fields": "4"
+        },
+        "ModelParts": {
+          "head_then": [
+            "ModelSectionHead",
+            "ModelPart"
+          ]
+        },
+        "ModelNodes": {
+          "head_then": [
+            "ModelSectionHead",
+            "CROMNode"
+          ]
+        },
+        "ModelSectionHead": {
+          "fields": "4 4"
+        },
+        "ModelPart": {
+          "fields": "4 4 4 4 2 2"
+        },
+        "CROMNode": {
+          "fields": "4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 1 1 1 1 4 4"
+        },
+        "AnimationEventWords": {
+          "fields": "2 2 2 2 4 4 4 4 4"
+        },
+        "AnimationEventDamage": {
+          "fields": "2 2 2 2 4 4 4 2 2 1 1 1 1"
+        },
+        "AnimationEventHalves": {
+          "fields": "2 2 2 2 4 4 4 2 2 4"
+        },
+        "AnimationEventQuad": {
+          "fields": "2 2 2 2 4 4 4 2 2 2 2"
+        },
+        "AnimationEventBytes": {
+          "fields": "2 2 2 2 4 4 4 1 1 1 1 1 1 1 1"
+        },
+        "AnimationEventEmitter": {
+          "fields": "2 2 2 2 4 4 4 4 2 1 1"
+        }
+      },
+      "evidence": "blobs.toml model.N rows (format relative-offset model bundle, 347 in us-rev1; ragewars-evidence tools/bundle.py model(): four sections, section 1 the frames): every frame is an RNC1 stream nested in the bundle (386 frames); Scene_CopySimpleModelHeader loads one through the level's model directory and reads frame section 2 (meshes) -> mesh 0 -> section 0, its 24-byte material: RW C PackedMeshMaterial (include/COMMON/PACKEDMESHMATERIAL.H: s32 textureId, s32 flags, u16 renderMode, u8 mode, u8 reservedB, u8 primaryColor[4], u8 secondaryColor[4], u16 width, u16 height), which Rumble_ExpandMeshMaterial expands into a MeshMaterial when Geometry_ExpandModelCommands loads the frame; frame section 0 is a leaf of 16-byte vertices (stride 16: s16 x y z, u16 flag, s16 s t, u8 normal/colour x4, the libultra Vtx layout); the packed geometry commands (mesh section 1, bytecode) and frame sections 1, 3-4 stay raw. Checked over all 347 bundles with lanes/PORT-WALK-OPUS-6/tools/graphfit.c Animation section 2 is a relative-offset directory of 408 RNC1 clips across all 347 US-rev1 model bundles (W1-SHIMRT5 animation-survey.json). SYSTEM/802609CC_8.CPP load and 802624A0_3.CPP read its clip offsets with SetN64_LocatePackSection; SYSTEM/8025E5B0_7.CPP callback rebuilds the seven-section decoded resource. Clip sections: 0 angle keys (u32 stride, reserved u16, u16 frame count read at +6, then s16 keys); 1 pairs of s16 bone indices; 2 CROMInitialOrientation_t (three f32, four s16); 3 root directory, header u16 frame/loop fields, four byte fields including AnimationBlendEntry.start/end, then f32 rate and one word (the unused eight-byte second child stays raw); 4 CROMEventEntry_t (four16-bit fields, CVector3, two32-bit params); 5 motion directory with eight32-bit header fields and two word-addressed bitstreams (Polytrak2_ReadBitsAndAdvance loads native u32 words); 6 six-float bounds. Header/record widths come from clean game consumers and COMMON/ITEMRECAT20V1.H, LOCALDECODERANGE.H, OBJRECAT5F14.H. The angle count high half is zero in all408 clips and is kept separate because the game consumes its low half at byte6. This types the existing producer graph; no allocator or ROM-address special case. Model section0 metadata has two sections in all347 bundles: 257 empty forms have8-byte zero bounds and8-byte zero binding headers;90 populated forms have32-byte bounds and a stride/count binding leaf. CAMERA/80243A80_17.CPP Gobjinst_LoadModel walks its directory, transforms the six bbox f32 through Graphu64_TransformBoundingBox, and copies the low8 bits of binding count word+4 into actor+e6 (original80246d94 lbu+7). Type directory words, the six bound scalars, binding headers and their s32 animation kinds. The populated bounds trailer is four raw bytes, one native u16 definition key at record+0x1C, then two raw bytes. Frontend preview loader func_8041C610_de (original us-rev1 8041C7AC lhu+0x1C) passes that key to Scene_GetActorDefinition. Game-setup capture: ROM model129 metadata at0x51B440 has key58 at0x2C; native RAM801CF220 kept raw003A and the caller passed14848 instead of58. Model130 metadata at0x51D068 has key59. Type this existing scalar at the owning graph boundary for all populated models; preserve the other trailer bytes and padding. The binding leaf is stride/count followed by s32 animation kinds, read by Gobjinst_ChooseAnimationVariant and Defs_FindSortedValue. At monkey-1-3000 poll999 the original reads24000 while an untyped binding reads3227320320 on the port, skipping four weighted-choice RNG draws and delaying flicker completion. Type every binding kind as a native word. Existing head_then covers8-byte empty/32-byte populated bounds without a new GRAPH kind. DATA17 metadata-fit verifies all347 real extents. Same-movie character-select at poll5100: decoded frame section5 at801D3A78 has big-endian stride112/count13; leaving it raw makes the host read1879048192/218103808, so Gobjinst_BuildActorPose asks Map_ReserveEntries for218103808 matrices, gets0 and skips the preview. The original requests13. Type section5 as its stride/count leaf of CROMNode records: catalog/debug-types.json CROMNode_t (us-rev1 debugROM0xFFF46),112bytes, eight CVector3 bounds corners at0, f32 maxBounds96, parent/symbol/material/pad bytes100-103, f32 damageScaler104, u32 modelFlags108. Consumers include ENGINE/INSTANCE/GOBJINST_5.CPP pose count/stride and node parent bytes. Existing unbake RNC decoder + bundle directory census: all129 six-section frames across347 US-rev1 model bundles have stride112 and exact8+112*count extents. Convert all scalar words; preserve four byte fields. Matching game C is unchanged. ; CROMEventEntry_t params (8 bytes after frame, effect, bone, pad and the CVector3 position) are handed by value to the g_effectCallbackFlags handler of the record's effect id (Events_DeliverContactEffect), and each handler reads them as its own struct, so the record is tag-selected by the effect id (u16 at offset 2, ids 0 to 36): two s32 words (IntPair: damage, radial, spawn, request position, loop sound, Blast, Spawn, Extra, ResourceManagerState and the unread ones) 4 4; Clip, EventCounterParameters (effects 0 PlayClipEvent, 23 PlayTeamClip, 29 PlayTeamEffect) s16 s16 s32 = 2 2 4; Vec4s (12 and 13 emitters) 2 2 2 2; CEventValueFormat7a (9 camera fade) eight bytes; ParamsEventsStartActorEmitter (21) s32 s16 u8 u8 = 4 2 1 1. As two host-order words Events_PlayClipEvent read Clip.frames as 0 (the sound id sat in Clip.mode) and the port started no sound at poll 9734 where the oracle starts one with three seed draws Section 4 events are tag-selected by m_nEvent (offset 2): the effect handlers behind 2-4, 15-20 and 25 hand the value to Events_ApplyDamageEvent as Shared_DamageParameters (u16 radius, u16 damage, s8 impulse), so those ids are typed as two halves and four bytes, not two words (typed as words a little-endian host swapped radius and damage)."
+    },
+    {
+      "format": "level: relative-offset arena bundle",
+      "kind": "graph",
+      "root": "Level",
+      "types": {
+        "Untyped": {
+          "directory": [
+            null
+          ]
+        },
+        "CROMRegionSet_t": {
+          "fields": "1 1 1 1 1 1 1 1 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 2 2 2 2 2 2 2 2 1 1 1 1 1 1 1 1 1 1 2"
+        },
+        "CROMRegionSet_tPlanes": {
+          "planes": "CROMRegionSet_t"
+        },
+        "CROMCorner_t": {
+          "fields": "4 4 4 4"
+        },
+        "CROMCorner_tPlanes": {
+          "planes": "CROMCorner_t"
+        },
+        "CROMRegion_t": {
+          "fields": "2 2 2 2 2 2 2 2 4"
+        },
+        "CROMRegion_tPlanes": {
+          "planes": "CROMRegion_t"
+        },
+        "CROMRegionBlock_t": {
+          "fields": "4 4 4 4 4"
+        },
+        "CROMRegionBlock_tPlanes": {
+          "planes": "CROMRegionBlock_t"
+        },
+        "Regions": {
+          "directory": [
+            "CROMRegionSet_tPlanes",
+            "CROMCorner_tPlanes",
+            "CROMRegion_tPlanes",
+            "CROMRegionBlock_tPlanes"
+          ]
+        },
+        "f32": {
+          "fields": "4"
+        },
+        "f32Leaf": {
+          "leaf": "f32"
+        },
+        "CROMGridBounds_t": {
+          "fields": "4 4 4 4 4"
+        },
+        "CROMGridBounds_tLeaf": {
+          "leaf": "CROMGridBounds_t"
+        },
+        "Grid": {
+          "directory": [
+            "f32Leaf",
+            "f32Leaf",
+            "f32Leaf",
+            "f32Leaf",
+            "CROMGridBounds_tLeaf"
+          ]
+        },
+        "CROMEfficientStaticInstance_t": {
+          "fields": "4 4 2 2 2 2 2 1 1 1 1 1 1 1 1 1 1"
+        },
+        "CROMEfficientStaticInstance_tPlanes": {
+          "planes": "CROMEfficientStaticInstance_t"
+        },
+        "CROMStaticInstance_t": {
+          "fields": "4 4 4 4 4 4 4 2 2 2 2 2 2 2 2 2 1 1 1 1 1 1"
+        },
+        "CROMStaticInstance_tPlanes": {
+          "planes": "CROMStaticInstance_t"
+        },
+        "CROMSimpleInstance_t": {
+          "fields": "4 4 4 4 4 2 2 2 2 2 1 1"
+        },
+        "CROMSimpleInstance_tPlanes": {
+          "planes": "CROMSimpleInstance_t"
+        },
+        "Record76": {
+          "fields": "4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4 4"
+        },
+        "Record76Planes": {
+          "planes": "Record76"
+        },
+        "ModelSet": {
+          "directory": [
+            "CROMEfficientStaticInstance_tPlanes",
+            "CROMStaticInstance_tPlanes",
+            "CROMSimpleInstance_tPlanes",
+            "Record76Planes",
+            "Untyped"
+          ]
+        },
+        "ModelSetStream": {
+          "packed": "ModelSet"
+        },
+        "ModelSets": {
+          "directory": {
+            "each": "ModelSetStream"
+          }
+        },
+        "u32": {
+          "fields": "4"
+        },
+        "u32Leaf": {
+          "leaf": "u32"
+        },
+        "CROMLink_t": {
+          "fields": "4 2 2 2 2 2 1 1 1 1 1 1"
+        },
+        "CROMLink_tLeaf": {
+          "leaf": "CROMLink_t"
+        },
+        "Links": {
+          "directory": [
+            "u32Leaf",
+            "CROMLink_tLeaf",
+            "u32Leaf",
+            "CROMLink_tLeaf"
+          ]
+        },
+        "u8": {
+          "fields": "1"
+        },
+        "u8Leaf": {
+          "leaf": "u8"
+        },
+        "CROMLevel_t": {
+          "fields": "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+        },
+        "RegionsStream": {
+          "packed": "Regions"
+        },
+        "UntypedStream": {
+          "packed": "Untyped"
+        },
+        "CROMObjectInstance_t": {
+          "fields": "4 4 4 4 4 4 4 2 2 2 2 2 1 1"
+        },
+        "CROMObjectInstance_tPlanes": {
+          "planes": "CROMObjectInstance_t"
+        },
+        "ObjectInstancesStream": {
+          "packed": "CROMObjectInstance_tPlanes"
+        },
+        "GridStream": {
+          "packed": "Grid"
+        },
+        "CROMSkyLayer_t": {
+          "fields": "2 1 1 1 1 1 1 4 4 4 4 4 4 4 4 1 1 1 1"
+        },
+        "CROMSkyLayer_tLeaf": {
+          "leaf": "CROMSkyLayer_t"
+        },
+        "SkyLayersStream": {
+          "packed": "CROMSkyLayer_tLeaf"
+        },
+        "LinksStream": {
+          "packed": "Links"
+        },
+        "CROMCornerEnc_t": {
+          "fields": "4 4 4 4"
+        },
+        "CROMCornerEnc_tLeaf": {
+          "leaf": "CROMCornerEnc_t"
+        },
+        "CornersStream": {
+          "packed": "CROMCornerEnc_tLeaf"
+        },
+        "BytesStream": {
+          "packed": "u8Leaf"
+        },
+        "Level": {
+          "directory": [
+            "CROMLevel_t",
+            "RegionsStream",
+            "UntypedStream",
+            "ObjectInstancesStream",
+            "GridStream",
+            "ModelSets",
+            "SkyLayersStream",
+            "LinksStream",
+            null,
+            "CornersStream",
+            "NavigationPortalsStream",
+            "BytesStream",
+            "Untyped"
+          ]
+        },
+        "NavigationPortal": {
+          "fields": "2 2 1 1"
+        },
+        "NavigationPortals": {
+          "leaf": "NavigationPortal"
+        },
+        "NavigationPortalsStream": {
+          "packed": "NavigationPortals"
+        }
+      },
+      "evidence": "blobs.toml level.N rows (format level: relative-offset arena bundle, 37 in us-rev1, all 13 sections in the same shape; Scene_CopyLevelName loads one through Cache_RequestWordCountedResourcePinned and reads section 8, the name): 0 CROMLevel_t; 1 RNC1 regions, sections CROMRegionSet_t, CROMCorner_t, CROMRegion_t, CROMRegionBlock_t, each a leaf of byte planes that Scene_BuildCollisionGeometry transposes into records with SetN64_TransposeRecords; 2 RNC1 empty directory; 3 RNC1 CROMObjectInstance_t planes (Scene_BuildPlacedActors transposes them); 4 RNC1 grid: four f32 leaves and a CROMGridBounds_t leaf; 5 model sets, each RNC1 [CROMEfficientStaticInstance_t, CROMStaticInstance_t, CROMSimpleInstance_t, 76-byte placements (19 words: func_80276CB0_de reads s32 0-40 and 60-68, low bytes of 44/52/56/72), directory], the four leaves byte planes that func_8028798C_de transposes; 6 RNC1 CROMSkyLayer_t leaf; 7 RNC1 links [u32 leaf, CROMLink_t leaf, u32 leaf, CROMLink_t leaf]; 8 the level name (bytes); 9 RNC1 16-byte corner leaf (CROMCornerEnc_t: x y z f32, c u32); 10 RNC1 NavigationPortal leaf; 11 RNC1 u8 leaf; 12 a directory, its section untyped. Record widths from the SN debug types (ragewars-evidence catalog/debug-types.json) by lanes/DATA-7/tools/d7layout.py; every level and every nested stream checked through the game's DMA + unpack path with lanes/DATA-7/tools/blobfit.c Section 10 is navigation portals: SCENE/80286050_3.CPP loads it into world+0x1B4E4 (NavigationGraph.portals), with stride 6 and count at +4. COMMON/NAVIGATION_GRAPH.H NavigationPortal and AI/NAV/80208000_7.CPP neighbors35 read two u16 node indices at +0/+2 and kind byte at +4; original func_8020C5A0_de uses lhu for endpoints and lbu for kind. Keep final padding byte raw. Boot-missing capture: RAM 0x801D4060 has 64 records; edge bytes 000b00040100 mean node 11 to 4, kind 1, but the former all-byte layout made native indices 2816 and 1024, leaving route result -1 and crashing at null+0x30."
+    },
+    {
+      "blob": "resource.particle-swooshes",
+      "kind": "graph",
+      "root": "Swooshes",
+      "types": {
+        "CROMSwoosh_t": {
+          "fields": "4 4 4 4 2 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+        },
+        "CROMSwooshPoint_t": {
+          "fields": "4 4 2 2"
+        },
+        "Swoosh": {
+          "head_then": [
+            "CROMSwoosh_t",
+            "CROMSwooshPoint_t"
+          ]
+        },
+        "Swooshes": {
+          "directory": {
+            "each": "Swoosh"
+          }
+        }
+      },
+      "evidence": "blobs.toml resource.particle-swooshes (resource bank child 11, rnc1, 1712 B unpacked): a directory of 18 sections, each a CROMSwoosh_t head (36 bytes: the SN type up to m_SwooshPoints) then its CROMSwooshPoint_t elements (12 bytes) to the section end (SN debug types, lanes/DATA-7/tools/d7layout.py); checked with tools/blobfit.c"
+    },
+    {
+      "blob": "resource.curves",
+      "kind": "graph",
+      "root": "Curves",
+      "types": {
+        "CROMCurve_t_Points": {
+          "fields": "4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 4"
+        },
+        "CROMCurve_t_Random": {
+          "fields": "4 4 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1"
+        },
+        "CROMCurve_t": {
+          "variants": {
+            "tag": {
+              "offset": 0,
+              "width": 4
+            },
+            "layouts": {
+              "0": "CROMCurve_t_Points",
+              "1": "CROMCurve_t_Random"
+            }
+          }
+        },
+        "Curves": {
+          "leaf": "CROMCurve_t"
+        }
+      },
+      "evidence": "blobs.toml resource.curves (resource bank child 13, rnc1, 872 B unpacked): a leaf (stride 24, count 36) of CROMCurve_t; m_nType (CurveTypes: 0 CURVE_POINTS_TYPE, 1 CURVE_RANDOM_TYPE) picks union u's member CROMCurvePoints_t (u8[16], f32) or CROMCurveRandom_t (f32, u8, u8, rest raw); SN debug types, lanes/DATA-7/tools/d7layout.py"
+    },
+    {
+      "blob": "resource.bloodlust-levels",
+      "kind": "graph",
+      "root": "BLLevels",
+      "types": {
+        "CROMBLLevelData_t": {
+          "fields": "1 1 2 1 1 2 2 2 2 2 2 2 2"
+        },
+        "s_BLLevelData": {
+          "fields": "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1"
+        },
+        "BLLevelData": {
+          "head_then": [
+            "CROMBLLevelData_t",
+            "s_BLLevelData"
+          ]
+        },
+        "BLLevelStream": {
+          "packed": "BLLevelData"
+        },
+        "BLLevels": {
+          "directory": {
+            "each": "BLLevelStream"
+          }
+        }
+      },
+      "evidence": "blobs.toml resource.bloodlust-levels (resource bank child 21, uncompressed, 15632 B): a directory of 36 sections, each an RNC1 stream of one CROMBLLevelData_t (3382 B: the 22-byte head, then m_Data, 4x20 s_BLLevelData of 42 B, as head + elements); SN debug types, lanes/DATA-7/tools/d7layout.py"
+    },
+    {
+      "blob": "resource.binaries-index",
+      "kind": "graph",
+      "root": "BinariesIndex",
+      "types": {
+        "BinariesIndex": {
+          "directory": [
+            null
+          ]
+        }
+      },
+      "evidence": "blobs.toml resource.binaries-index (resource bank child 9, uncompressed, 8 B): an empty directory (u32 count 0, u32 end offset 8)"
+    },
+    {
+      "format": "RNC1 texture metadata/image/palette bundle; version-local directory identity",
+      "kind": "graph",
+      "root": "Texture",
+      "types": {
+        "CROMTextureFormat_t": {
+          "fields": "1 1 1 1 1 1"
+        },
+        "Untyped": {
+          "directory": [
+            null
+          ]
+        },
+        "Texture": {
+          "directory": [
+            "CROMTextureFormat_t",
+            "Untyped",
+            "Untyped"
+          ]
+        }
+      },
+      "evidence": "blobs.toml texture.* rows (507 us-rev1 RNC1 streams): a directory of 3 sections, all 507 in this shape: 0 CROMTextureFormat_t (u8 fields; SN debug type), 1 a directory of texel frames, 2 a directory of palettes (TLUTs); texels and TLUTs stay as in the ROM (the renderer reads them in N64 order, n64c_pi.h RAW), only the directory words are typed"
+    },
+    {
+      "format": "RNC1 sprite frame bundle",
+      "kind": "graph",
+      "root": "Sprites",
+      "types": {
+        "Sprites": {
+          "counted": {
+            "head": "SpriteHead",
+            "element": "Entry",
+            "count": {
+              "fields": [
+                [
+                  0,
+                  2
+                ]
+              ],
+              "multiply": 1,
+              "divide": 1
+            }
+          }
+        },
+        "SpriteHead": {
+          "fields": "2 2 4"
+        },
+        "Entry": {
+          "variants": {
+            "tag": {
+              "offset": 4,
+              "width": 1
+            },
+            "layouts": {
+              "0": "ColourEntry",
+              "1": "OpacityEntry"
+            }
+          }
+        },
+        "ColourEntry": {
+          "fields": "@0:ColourGrid 1111"
+        },
+        "OpacityEntry": {
+          "fields": "@0:OpacityGrid 1111"
+        },
+        "ColourGrid": {
+          "chain": {
+            "head": "GridHead",
+            "element": "BlockHead",
+            "count": {
+              "fields": [
+                [
+                  0,
+                  2
+                ],
+                [
+                  2,
+                  2
+                ]
+              ],
+              "multiply": 1,
+              "divide": 1
+            },
+            "payload": {
+              "fields": [
+                [
+                  0,
+                  4
+                ],
+                [
+                  4,
+                  4
+                ]
+              ],
+              "multiply": 5,
+              "divide": 2
+            }
+          }
+        },
+        "OpacityGrid": {
+          "chain": {
+            "head": "GridHead",
+            "element": "BlockHead",
+            "count": {
+              "fields": [
+                [
+                  0,
+                  2
+                ],
+                [
+                  2,
+                  2
+                ]
+              ],
+              "multiply": 1,
+              "divide": 1
+            },
+            "payload": {
+              "fields": [
+                [
+                  0,
+                  4
+                ],
+                [
+                  4,
+                  4
+                ]
+              ],
+              "multiply": 1,
+              "divide": 2
+            }
+          }
+        },
+        "GridHead": {
+          "fields": "2 2 2 2"
+        },
+        "BlockHead": {
+          "fields": "4 4"
+        }
+      },
+      "evidence": "OnScreen_GetImageEntry reads OnScreenImageTableView: s16 count at 0, entries at 8, stride 8; each entry s32 offset from table head and byte tag at +4. func_802AA1AC_de (us-rev1 0x802AB19C, ROM 0xABD9C) reads TextureTileGrid {u16 columns, rows; u32 reserved}, then columns*rows blocks {u32 width,height; bytes}. Tag 1 advances by 8+(width*height>>1). Tag 0 calls OnScreen_DrawScaledMaskedImage/OnScreen_DrawTextureWithOpacity with opacity at pixels+2*width*height, and advances by 8+2*width*height+(width*height>>1), equivalently 8+floor(5*width*height/2). ROM jal sites 0xAC118 and 0xAC228 and their following srl/addu confirm both paths; colour and opacity payloads are RDP bytes, kept raw. No per-blob offsets. GridHead is columns, rows, then the u16 width and height of the whole image (ImageSet, read by OnScreen_GetImageDimensions): 2 2 2 2; swapping the pair as one u32 made the legal screen image 222x284 and scaled it by 284/222 by 222/284."
+    },
+    {
+      "blob": "resource.bit-sets",
+      "kind": "graph",
+      "root": "BitSetTree",
+      "types": {
+        "BitSetTree": {
+          "directory": [
+            "LevelBitSets",
+            "BitSet"
+          ]
+        },
+        "LevelBitSets": {
+          "directory": {
+            "each": "BitSetGroup"
+          }
+        },
+        "BitSetGroup": {
+          "directory": {
+            "each": "BitSet"
+          }
+        },
+        "BitSet": {
+          "directory": [
+            "BitCount",
+            null
+          ]
+        },
+        "BitCount": {
+          "fields": "4"
+        }
+      },
+      "evidence": "blobs.toml resource.bit-sets (resource bank child 6, rnc1, 4648 B unpacked; Scene_LoadPreviewBufferA copies it into g_worldSnapshotNoteData, world->bitSections +0x80, read by Scene_GetTriggerCounterAddress): a directory of 2 sections: 37 per-level directories of 3 bit sets each, then one bit set. A bit set is a directory of 2 sections: a u32 bit count (then 4 pad bytes) and the bits, read byte by byte (raw). Checked by unpacking every us-rev1 stream with n64c_rnc1_unpack and walking the shape (lanes/ADDR-1)"
+    },
+    {
+      "blob": "resource.level-bit-sets",
+      "kind": "graph",
+      "root": "LevelBitSetTree",
+      "types": {
+        "LevelBitSetTree": {
+          "directory": [
+            "LevelBitSetGroups"
+          ]
+        },
+        "LevelBitSetGroups": {
+          "directory": {
+            "each": "LevelBitSetGroup"
+          }
+        },
+        "LevelBitSetGroup": {
+          "directory": [
+            "BitSet"
+          ]
+        },
+        "BitSet": {
+          "directory": [
+            "BitCount",
+            null
+          ]
+        },
+        "BitCount": {
+          "fields": "4"
+        }
+      },
+      "evidence": "blobs.toml resource.level-bit-sets (resource bank child 7, rnc1, 1952 B unpacked; Scene_LoadPreviewBufferB copies it into g_sceneCollisionStorage, world->secondaryLevels +0x84, read by Scene_BuildCollisionGeometry, Scene_SetSecondaryLevelBit and Scene_TestCurrentSecondaryLevelBit as tree[0][level][0]): a directory of 1 section: 37 per-level directories of 1 bit set each. A bit set is a directory of 2 sections: a u32 bit count (then 4 pad bytes) and the bits, read byte by byte (raw). Checked by unpacking every us-rev1 stream with n64c_rnc1_unpack and walking the shape (lanes/ADDR-1)"
+    },
+    {
+      "blob": "resource.rumble-curve-pairs",
+      "kind": "graph",
+      "root": "Table",
+      "types": {
+        "Table": {
+          "leaf": "Record"
+        },
+        "Record": {
+          "fields": "22"
+        }
+      },
+      "evidence": "Resource child 14: Scene_LoadSceneResources loads the world table; CScene_StartEventClips reads its u32 stride/count. Child 14 entries are Clip {s16 mode, s16 frames}, consumed by Rumble_AllocatePoolNode and Rumble_InitEffectNode as two curve identifiers; swapping each entry as u32 reverses the pair."
+    },
+    {
+      "blob": "resource.rumble-event-keys",
+      "kind": "graph",
+      "root": "Table",
+      "types": {
+        "Table": {
+          "leaf": "Record"
+        },
+        "Record": {
+          "fields": "4"
+        }
+      },
+      "evidence": "Resource child 15: Scene_LoadSceneResources loads the world table; CScene_StartEventClips reads its u32 stride/count. Child 15 entries are sorted u32 event keys searched by Defs_FindSortedGroupRange, including duplicate keys."
+    }
+  ],
+  "scope": "Original cold reset, idle/main thread startup, sprintf/_Printf and the main loop SetN64_RunGameLoop with the units it reaches at runtime (linked one stop at a time; each unlinked callee is an explicit stop naming its defining unit). Libultra calls bind to n64compat (osRecvMesg, osSendMesg, osJamMesg, osSetEventMesg, __osDisableInt, osSetTimer, osPiRawStartDma, osMapTLB, cache ops). Next stop Vhandler_RunPagerDispatcher: SCHED/8023A284_16.CPP NON_MATCHING bodies conflict with headers (Request, g_resourcePagerCompletionQueue, Virtual_ReleaseVirtualRegion/Virtual_AssignVirtualRegion at lines 144-154), so the matched unit keeps it INCLUDE_ASM; RW NEEDS one declaration. No graphics task yet; not FL0.",
+  "rom_bytes": 8388608,
+  "system": {
+    "globals": {
+      "initialized": "__osFinalrom",
+      "tv_type": "g_consoleTvType",
+      "reset_type": "osResetType",
+      "memory_size": "osMemSize",
+      "video_clock": "g_audioClockRate",
+      "clock_rate": "g_systemClockFrequency",
+      "nmi_buffer": "osAppNMIBuffer",
+      "rom_base": "g_cartridgeRomBaseAddress"
+    },
+    "tv_type": 1,
+    "reset_type": 0,
+    "evidence": "AUDIO_3/802BFF30.CPP:82-140; documented OS globals, primary SDK manuals; N64 boot words at300,308,30C,318,31C; osRomBase b0000000 from the oracle page 0 at poll 1 (LOCKSTEP-MEM-BOOT-GLOBALS)"
+  },
+  "frame_gate": {
+    "checkpoint": "pak",
+    "retrace": 180,
+    "framebuffer": [
+      284,
+      222
+    ],
+    "output": [
+      320,
+      240
+    ],
+    "crop": [
+      120,
+      0,
+      720,
+      540
+    ],
+    "threshold": 0.9,
+    "evidence": "P0 rw-us-rev1 manifest pak VI180; P1 capture-pak/capture.json framebuffer/crop"
+  },
+  "audio_abi": {
+    "flavour": "audio",
+    "evidence": "config.toml rsp_audio_code/rsp_audio_data segments with libgultra alSyn*/alSndp*/alSeq* (standard libaudio ABI); oracle RSP audio captures behind audio_abi/test_n64a_golden.c"
+  },
+  "rom_offsets": {
+    "g_staticDataRegionByteCount": "0x0000F641",
+    "g_pagerCartridgeData": "0x0016E000",
+    "g_cinemaStateRegionByteCount": "0x00003B6E",
+    "g_overlayCodeRegionByteCount": "0x00049794",
+    "g_pagerExpansionDataSize": "0x00052860",
+    "g_staticJumpTableRegionByteCount": "0x0000655C",
+    "g_mainCodeRegionByteCount": "0x000C5E98"
+  },
+  "game_in_sdk_range": {
+    "Pickup_FindBonusEntry": "PICKUP/PICKUP_APPLYAMMOBUNDLE.c pickup effect unit (us-rev1 symbol_addrs 0x802ADFA0..0x802AE254, straddles the libultra start 0x802AE000); game code, not libultra; reached by the data image callbacks (addrLow_Pickup_ApplyAmmoBundleEntryVariant*), pp-1p-match stops at poll 13508",
+    "Pickup_ShowFeedback": "PICKUP/PICKUP_APPLYAMMOBUNDLE.c pickup effect unit (us-rev1 symbol_addrs 0x802ADFA0..0x802AE254, straddles the libultra start 0x802AE000); game code, not libultra; reached by the data image callbacks (addrLow_Pickup_ApplyAmmoBundleEntryVariant*), pp-1p-match stops at poll 13508",
+    "Pickup_ToggleEffectAndFlash": "PICKUP/PICKUP_APPLYAMMOBUNDLE.c pickup effect unit (us-rev1 symbol_addrs 0x802ADFA0..0x802AE254, straddles the libultra start 0x802AE000); game code, not libultra; reached by the data image callbacks (addrLow_Pickup_ApplyAmmoBundleEntryVariant*), pp-1p-match stops at poll 13508",
+    "Pickup_HandleItemUpdate": "PICKUP/PICKUP_APPLYAMMOBUNDLE.c pickup effect unit (us-rev1 symbol_addrs 0x802ADFA0..0x802AE254, straddles the libultra start 0x802AE000); game code, not libultra; reached by the data image callbacks (addrLow_Pickup_ApplyAmmoBundleEntryVariant*), pp-1p-match stops at poll 13508",
+    "Menu_ExpandFloatHighWord": "802AE260_11.CPP:4 (MENU/ at 0020b8c, sdk/libgultra_inferred/ later) float from s16.16 bits; called by game code (AUDIO_2/8025D470.CPP:72 +11); game helper, not libultra",
+    "Menu_ClassifyResourceRange": "sdk/libgultra/part_800C7F20/code_802B2378.c:6 game id range classifier (0x7CF, 0xBB7, ... -> 0/1); called by MENU/ITEMS/80442BC8_13.CPP:16 (+5); game code, not libultra",
+    "Menu_GetFloatHighWord": "802AE260_10.CPP:4 (MENU/ at 0020b8c, sdk/libgultra_inferred/ later) float -> u16 helper (us-rev1 0x802B2340); called by AUDIO/80259280_11.CPP:56; game code, not libultra",
+    "Audio_InitDecodeStream": "SDK/AUDIO/802C3EA4_3.CPP:105 the game's MP3 stream open (3 header words into g_audioSampleDecodeState, decoder state cleared, *rate = first word); called by AUDIO_2/8025CCB0.CPP:81; game MP3 stream code",
+    "Audio_GetDecodeFramesRemaining": "SDK/AUDIO/802C3EA4_4.CPP:38 returns the MP3 decoder state word D_8014BA48_de; called by AUDIO_2/8025CCB0.CPP:58; game code, not libultra",
+    "Audio_ClearDecodeFramesRemaining": "SDK/AUDIO/802C3EA4_4.CPP:44 clears D_8014BA48_de; called by AUDIO_2/8025CCB0.CPP:63; game code, not libultra",
+    "func_802BEDB0_de": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4.CPP decoder unit (asm body)",
+    "Audio_DecodeHuffmanSamples": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4.CPP decoder unit (asm body)",
+    "func_802BF094": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4.CPP decoder unit (asm body)",
+    "func_802BF388_de": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4.CPP frame decode step on DecodeState g_audioSampleDecodeState, called by Audio_NextDecodedSampleBlock and Audio_DecodeFrameOk",
+    "func_802C3EA4": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4.CPP decoder unit (asm body)",
+    "Audio_InitTransformTables": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_2.CPP decoder unit (asm body)",
+    "Audio_InitFftTables": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_2.CPP decoder unit (asm body)",
+    "Audio_DequantizeTransformCoefficients": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_2.CPP decoder unit (asm body)",
+    "func_802BF928_de": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_2.CPP decoder unit (asm body)",
+    "Audio_DecodeTransformBlock": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_2.CPP synthesises one 512-byte PCM slot of g_audioDecodedSampleSlots, called by Audio_NextDecodedSampleBlock",
+    "Audio_DecodeFrameOk": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_3.CPP:9 sign bit of func_802BF388_de",
+    "Audio_InitBitReverseOrder": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_3.CPP:15 FFT bit-reversal index table",
+    "Audio_ReorderTransformSamples": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_3.CPP:55 interleaves 128 float pairs",
+    "Audio_RotateComplexSamples": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_3.CPP:65 complex twiddle multiply of 128 pairs",
+    "func_802C000C_de": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_3.CPP:80 FFT over FftTables",
+    "Audio_QuantizeSampleS16": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_3.CPP:84 float sample clamp to s16",
+    "Audio_NextDecodedSampleBlock": "the game's MP3 stream decoder (same module as Audio_InitDecodeStream; not libultra, no libultra contract has it): SDK/AUDIO/802C3EA4_4.CPP:9 decodes the next frame into one of 6 PCM slots at g_audioDecodedSampleSlots"
+  },
+  "sdk_library": {
+    "evidence": "The port builds the decomp's audio library (code/game/src/LIBAUDIO, PROVENANCE.md \"Audio library\") as original units in place of the shim's own audio library; every function its units define",
+    "functions": [
+      "Seqplayer_AdvanceSequenceEvent",
+      "Seqplayer_CreateSequencePlayer",
+      "Seqplayer_HandleSequenceMidiEvent",
+      "Seqplayer_ProcessSequenceEvents",
+      "Seqplayer_ReleaseSequenceVoice",
+      "Seqplayer_SetTempoMicrosecondsPerTick",
+      "_DivS32ByF32",
+      "__CSPHandleMIDIMsg",
+      "__CSPHandleMetaMsg",
+      "__CSPHandleNextSeqEvent",
+      "__CSPPostNextSeqEvent",
+      "__CSPRepostEvent",
+      "__CSPVoiceHandler",
+      "__alCSeqGetTrackEvent",
+      "__alCSeqNextDelta",
+      "__alSeqNextDelta",
+      "__allocParam",
+      "__freeParam",
+      "__getTrackByte",
+      "__handleMetaMsg",
+      "__initChanState",
+      "__initFromBank",
+      "__lookupSoundQuick",
+      "__lookupVoice",
+      "__mapVoice",
+      "__nextSampleTime",
+      "__postNextSeqEvent",
+      "__readVarLen",
+      "__resetPerfChanState",
+      "__seqpReleaseVoice",
+      "__seqpStopOsc",
+      "__setInstChanState",
+      "__setUsptFromTempo",
+      "__voiceNeedsNoteKill",
+      "__vsDelta",
+      "__vsPan",
+      "__vsVol",
+      "_allocatePVoice",
+      "_collectPVoices",
+      "_decodeChunk",
+      "_filterBuffer",
+      "_freePVoice",
+      "_getDelta",
+      "_getRate",
+      "_getVol",
+      "_handleEvent",
+      "_ldexpf",
+      "_loadBuffer",
+      "_loadOutputBuffer",
+      "_pullSubFrame",
+      "_removeEvents",
+      "_saveBuffer",
+      "_sndpVoiceHandler",
+      "_timeToSamples",
+      "_timeToSamplesNoRound",
+      "alAdpcmPull",
+      "alAudioFrame",
+      "alAuxBusNew",
+      "alAuxBusParam",
+      "alAuxBusPull",
+      "alCSPGetState",
+      "alCSPNew",
+      "alCSPPlay",
+      "alCSPSetBank",
+      "alCSPSetChlFXMix",
+      "alCSPSetSeq",
+      "alCSPSetVol",
+      "alCSPStop",
+      "alCSeqGetLoc",
+      "alCSeqGetTicks",
+      "alCSeqNew",
+      "alCSeqNewMarker",
+      "alCSeqNewMarkerInitSequence",
+      "alCSeqNextEvent",
+      "alCSeqSecToTicks",
+      "alCSeqSetLoc",
+      "alCSeqTicksToSec",
+      "alCents2Ratio",
+      "alClose",
+      "alCopy",
+      "alEnvmixerNew",
+      "alEnvmixerParam",
+      "alEnvmixerPull",
+      "alEvtqFlush",
+      "alEvtqFlushType",
+      "alEvtqNew",
+      "alEvtqNextEvent",
+      "alEvtqPostEvent",
+      "alFilterNew",
+      "alFxNew",
+      "alFxParam",
+      "alFxParamHdl",
+      "alFxPull",
+      "alHeapDBAlloc",
+      "alHeapInit",
+      "alInit",
+      "alLink",
+      "alLoadNew",
+      "alLoadParam",
+      "alMainBusNew",
+      "alMainBusParam",
+      "alMainBusPull",
+      "alRaw16Pull",
+      "alResampleNew",
+      "alResampleParam",
+      "alResamplePull",
+      "alSaveNew",
+      "alSaveParam",
+      "alSavePull",
+      "alSeqGetLoc",
+      "alSeqGetTicks",
+      "alSeqNew",
+      "alSeqNewMarker",
+      "alSeqNextEvent",
+      "alSeqSecToTicks",
+      "alSeqSetLoc",
+      "alSeqTicksToSec",
+      "alSeqpNew",
+      "alSndpAllocate",
+      "alSndpDeallocate",
+      "alSndpGetState",
+      "alSndpNew",
+      "alSndpPlay",
+      "alSndpSetFXMix",
+      "alSndpSetPan",
+      "alSndpSetPitch",
+      "alSndpSetPriority",
+      "alSndpSetSound",
+      "alSndpSetVol",
+      "alSndpStop",
+      "alSynAddPlayer",
+      "alSynAllocFX",
+      "alSynAllocVoice",
+      "alSynDelete",
+      "alSynFreeVoice",
+      "alSynNew",
+      "alSynSetFXMix",
+      "alSynSetPan",
+      "alSynSetPitch",
+      "alSynSetPriority",
+      "alSynSetVol",
+      "alSynStartVoice",
+      "alSynStartVoiceParams",
+      "alSynStopVoice",
+      "alUnlink",
+      "event_voice",
+      "frexp",
+      "init_lpfilter",
+      "nextSequenceEvent",
+      "read16",
+      "read32",
+      "read8",
+      "readVarLen"
+    ]
+  },
+  "install": {
+    "game": "monkeywars",
+    "title": "Turok: Rage Wars",
+    "product": "MonkeyWars",
+    "package": "monkeywars",
+    "user_dir": "monkeywars"
+  },
+  "dumps": [
+    {
+      "id": "us-rev1",
+      "label": "USA v1.1",
+      "cart": "NRWE",
+      "revision": 1,
+      "sha256": "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089",
+      "sha1": "037fb397cee2669048ed6b762a64698de4a4d88a",
+      "size": 8388608,
+      "supported": true
+    },
+    {
+      "id": "us",
+      "label": "USA v1.0",
+      "cart": "NRWE",
+      "revision": 0,
+      "sha256": "0433043aaba2649bdd1fe717c4020550ac663c0362527aa082490f5977a3e46b",
+      "sha1": "9f8cb190831945f6f707aa8c2b20e04fa4276795",
+      "size": 8388608,
+      "supported": true
+    },
+    {
+      "id": "eu",
+      "label": "Europe",
+      "cart": "NRWP",
+      "revision": 0,
+      "sha256": "d763cbbe485a5f9e1b7be97d5ac16735087e23d0bb62c05dc844e01b7e1156d1",
+      "sha1": "46b474fac79a4b21535bb6c78ce3039a2c202359",
+      "size": 8388608,
+      "supported": true
+    },
+    {
+      "id": "eu-x",
+      "label": "Europe multi-language",
+      "cart": "NRWX",
+      "revision": 0,
+      "sha256": "511f6c876586bf401faf01a270c67f26fcb7db55ed3f35759c71ab15a29de750",
+      "sha1": "0b54615930a55675955eef8d8a22f1dfc34d2b44",
+      "size": 8388608,
+      "supported": true
+    },
+    {
+      "id": "de",
+      "label": "Germany",
+      "cart": "NRWD",
+      "revision": 0,
+      "sha256": "9dc401252bacb2ad7412ef003f97f28cb225d76b3cc76f430fbc27fa05067ca8",
+      "sha1": "a6daacbd0e7f77c73208cf494aefc24703060b17",
+      "size": 8388608,
+      "supported": true
+    }
+  ]
+}

@@ -1,0 +1,856 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "renderer/r_public.h"
+#include "sys_local.h"
+#include "triangle_frag.h"
+#include "triangle_vert.h"
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+SDL_Window *sys_window;
+static SDL_GPUDevice *device;
+static SDL_GPUShader *vertex_shader;
+static SDL_GPUShader *fragment_shader;
+static SDL_GPUGraphicsPipeline *pipelines[2][2][3][4];
+static SDL_GPUSampler *samplers[3][3][2];
+typedef struct {
+    SDL_GPUTexture **textures;
+    size_t texture_count;
+    SDL_GPUTexture *white;
+    const R_Texture *source_textures;
+    bool ready;
+} RenderResources;
+static RenderResources resources;
+static SDL_GPUTexture *default_white;
+static SDL_GPUTextureFormat depth_format;
+static SDL_GPUTexture *color_target;
+static SDL_GPUTexture *depth_target;
+static SDL_GPUBuffer *vertex_buffer;
+static SDL_GPUBuffer *index_buffer;
+static SDL_GPUTransferBuffer *vertex_transfer;
+static SDL_GPUTransferBuffer *index_transfer;
+static uint32_t vertex_capacity;
+static uint32_t index_capacity;
+static uint32_t target_width;
+static uint32_t target_height;
+static bool claimed;
+static bool has_frame;
+static R_RenderStats last_stats;
+static bool has_stats;
+static bool video_fail(const char *stage) {
+    char message[512];
+    const char *detail = SDL_GetError();
+    (void)snprintf(message, sizeof(message), "video: %s: %s", stage,
+                   detail && *detail ? detail : "no SDL error detail");
+    Sys_Log(message);
+    return false;
+}
+static bool submit_after_acquire_failed(SDL_GPUCommandBuffer *buffer, const char *stage) {
+    (void)video_fail(stage);
+    if (!SDL_SubmitGPUCommandBuffer(buffer))
+        (void)video_fail("submit acquired swapchain after failure");
+    return false;
+}
+
+static SDL_GPUShader *create_shader(const unsigned char *bytes, size_t size,
+                                    SDL_GPUShaderStage stage, uint32_t uniforms,
+                                    uint32_t samplers_count) {
+    const SDL_GPUShaderCreateInfo info = {.code_size = size,
+                                          .code = bytes,
+                                          .entrypoint = "main",
+                                          .format = SDL_GPU_SHADERFORMAT_SPIRV,
+                                          .stage = stage,
+                                          .num_uniform_buffers = uniforms,
+                                          .num_samplers = samplers_count};
+    return SDL_CreateGPUShader(device, &info);
+}
+
+static bool ensure_target(uint32_t width, uint32_t height) {
+    if (color_target && width == target_width && height == target_height)
+        return true;
+    const SDL_GPUTextureCreateInfo color_info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                                 .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                                 .usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET |
+                                                          SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                 .width = width,
+                                                 .height = height,
+                                                 .layer_count_or_depth = 1,
+                                                 .num_levels = 1,
+                                                 .sample_count = SDL_GPU_SAMPLECOUNT_1};
+    SDL_GPUTextureCreateInfo depth_info = color_info;
+    depth_info.format = depth_format;
+    depth_info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    SDL_GPUTexture *new_color = SDL_CreateGPUTexture(device, &color_info);
+    SDL_GPUTexture *new_depth = SDL_CreateGPUTexture(device, &depth_info);
+    if (!new_color || !new_depth) {
+        if (new_color)
+            SDL_ReleaseGPUTexture(device, new_color);
+        if (new_depth)
+            SDL_ReleaseGPUTexture(device, new_depth);
+        return video_fail("create render targets");
+    }
+    if (color_target)
+        SDL_ReleaseGPUTexture(device, color_target);
+    if (depth_target)
+        SDL_ReleaseGPUTexture(device, depth_target);
+    color_target = new_color;
+    depth_target = new_depth;
+    target_width = width;
+    target_height = height;
+    has_frame = false;
+    return true;
+}
+
+static bool grow_pair(SDL_GPUBuffer **gpu, SDL_GPUTransferBuffer **transfer, uint32_t *capacity,
+                      uint32_t bytes, SDL_GPUBufferUsageFlags usage) {
+    if (bytes <= *capacity)
+        return true;
+    uint32_t next = *capacity ? *capacity : 4096u;
+    while (next < bytes)
+        next *= 2u;
+    const SDL_GPUBufferCreateInfo buffer_info = {.usage = usage, .size = next};
+    const SDL_GPUTransferBufferCreateInfo transfer_info = {
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = next};
+    SDL_GPUBuffer *new_gpu = SDL_CreateGPUBuffer(device, &buffer_info);
+    SDL_GPUTransferBuffer *new_transfer = SDL_CreateGPUTransferBuffer(device, &transfer_info);
+    if (!new_gpu || !new_transfer) {
+        if (new_gpu)
+            SDL_ReleaseGPUBuffer(device, new_gpu);
+        if (new_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, new_transfer);
+        return video_fail("grow mesh GPU buffer");
+    }
+    if (*gpu)
+        SDL_ReleaseGPUBuffer(device, *gpu);
+    if (*transfer)
+        SDL_ReleaseGPUTransferBuffer(device, *transfer);
+    *gpu = new_gpu;
+    *transfer = new_transfer;
+    *capacity = next;
+    return true;
+}
+
+static void release_resources(RenderResources *set) {
+    if (device) {
+        for (size_t i = 0; i < set->texture_count; ++i)
+            if (set->textures && set->textures[i])
+                SDL_ReleaseGPUTexture(device, set->textures[i]);
+        if (set->white)
+            SDL_ReleaseGPUTexture(device, set->white);
+    }
+    SDL_free((void *)set->textures);
+    *set = (RenderResources){0};
+}
+
+bool Sys_SetRenderResources(const R_Mesh *mesh) {
+    if (!R_ValidateMesh(mesh)) {
+        Sys_Log("video: invalid mesh resources");
+        return false;
+    }
+    if (sys_headless) {
+        resources.source_textures = mesh->textures;
+        resources.texture_count = mesh->texture_count;
+        resources.ready = true;
+        return true;
+    }
+    if (!device)
+        return video_fail("set render resources before GPU initialization");
+    RenderResources next = {.texture_count = mesh->texture_count,
+                            .source_textures = mesh->textures};
+    if (next.texture_count) {
+        next.textures = (SDL_GPUTexture **)SDL_calloc(next.texture_count, sizeof(*next.textures));
+        if (!next.textures)
+            return video_fail("allocate texture handles");
+    }
+    const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                                 .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                                 .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                 .width = 1,
+                                                 .height = 1,
+                                                 .layer_count_or_depth = 1,
+                                                 .num_levels = 1,
+                                                 .sample_count = SDL_GPU_SAMPLECOUNT_1};
+    next.white = SDL_CreateGPUTexture(device, &white_info);
+    if (!next.white) {
+        (void)video_fail("create white fallback texture");
+        release_resources(&next);
+        return false;
+    }
+    size_t image_bytes = 0;
+    for (size_t i = 0; i < next.texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        SDL_GPUTextureCreateInfo info = white_info;
+        info.width = source->width;
+        info.height = source->height;
+        next.textures[i] = SDL_CreateGPUTexture(device, &info);
+        if (!next.textures[i]) {
+            (void)video_fail("create scene texture");
+            release_resources(&next);
+            return false;
+        }
+        image_bytes += (size_t)source->width * source->height * 4u;
+    }
+    const SDL_GPUTransferBufferCreateInfo upload_info = {
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = (uint32_t)(image_bytes + 4u)};
+    SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
+    if (!upload) {
+        (void)video_fail("allocate texture upload");
+        release_resources(&next);
+        return false;
+    }
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, upload, false);
+    if (!mapped) {
+        (void)video_fail("map texture upload");
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        release_resources(&next);
+        return false;
+    }
+    size_t offset = 0;
+    for (size_t i = 0; i < next.texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        size_t bytes = (size_t)source->width * source->height * 4u;
+        memcpy(mapped + offset, source->rgba8, bytes);
+        offset += bytes;
+    }
+    memset(mapped + offset, 255, 4);
+    SDL_UnmapGPUTransferBuffer(device, upload);
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer) {
+        (void)video_fail("acquire texture upload command");
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        release_resources(&next);
+        return false;
+    }
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy) {
+        (void)video_fail("begin texture upload pass");
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        release_resources(&next);
+        return false;
+    }
+    offset = 0;
+    for (size_t i = 0; i < next.texture_count; ++i) {
+        const R_Texture *source = &mesh->textures[i];
+        const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
+                                                 .offset = (uint32_t)offset,
+                                                 .pixels_per_row = source->width,
+                                                 .rows_per_layer = source->height};
+        const SDL_GPUTextureRegion to = {
+            .texture = next.textures[i], .w = source->width, .h = source->height, .d = 1};
+        SDL_UploadToGPUTexture(copy, &from, &to, false);
+        offset += (size_t)source->width * source->height * 4u;
+    }
+    const SDL_GPUTextureTransferInfo white_from = {.transfer_buffer = upload,
+                                                   .offset = (uint32_t)offset,
+                                                   .pixels_per_row = 1,
+                                                   .rows_per_layer = 1};
+    const SDL_GPUTextureRegion white_to = {.texture = next.white, .w = 1, .h = 1, .d = 1};
+    SDL_UploadToGPUTexture(copy, &white_from, &white_to, false);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+    bool uploaded = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    if (!uploaded)
+        (void)video_fail("submit or wait for texture upload");
+    if (fence)
+        SDL_ReleaseGPUFence(device, fence);
+    SDL_ReleaseGPUTransferBuffer(device, upload);
+    if (!uploaded) {
+        release_resources(&next);
+        return false;
+    }
+    next.ready = true;
+    RenderResources old = resources;
+    resources = next;
+    release_resources(&old);
+    return true;
+}
+
+static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, uint32_t cull_mode,
+                                             uint32_t blend_mode) {
+    const uint32_t dt = depth_test ? 1u : 0u;
+    const uint32_t dw = depth_write ? 1u : 0u;
+    if (cull_mode > R_CULL_BACK || blend_mode > R_BLEND_PREMULTIPLIED)
+        return NULL;
+    if (pipelines[dt][dw][cull_mode][blend_mode])
+        return pipelines[dt][dw][cull_mode][blend_mode];
+    if (!device || !vertex_shader || !fragment_shader)
+        return NULL;
+    const SDL_GPUVertexBufferDescription buffer_description = {
+        .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
+    const SDL_GPUVertexAttribute attributes[3] = {{.location = 0,
+                                                   .buffer_slot = 0,
+                                                   .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
+                                                   .offset = offsetof(R_Vertex, position)},
+                                                  {.location = 1,
+                                                   .buffer_slot = 0,
+                                                   .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4,
+                                                   .offset = offsetof(R_Vertex, color)},
+                                                  {.location = 2,
+                                                   .buffer_slot = 0,
+                                                   .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
+                                                   .offset = offsetof(R_Vertex, uv)}};
+    static const SDL_GPUCullMode cull_map[3] = {SDL_GPU_CULLMODE_NONE, SDL_GPU_CULLMODE_FRONT,
+                                                SDL_GPU_CULLMODE_BACK};
+    SDL_GPUColorTargetDescription target = {.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM};
+    if (blend_mode == R_BLEND_ALPHA) {
+        target.blend_state = (SDL_GPUColorTargetBlendState){
+            .src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
+            .dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+            .color_blend_op = SDL_GPU_BLENDOP_ADD,
+            .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+            .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+            .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+            .enable_blend = true};
+    } else if (blend_mode == R_BLEND_ADDITIVE) {
+        target.blend_state = (SDL_GPUColorTargetBlendState){
+            .src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA,
+            .dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+            .color_blend_op = SDL_GPU_BLENDOP_ADD,
+            .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+            .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+            .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+            .enable_blend = true};
+    } else if (blend_mode == R_BLEND_PREMULTIPLIED) {
+        target.blend_state = (SDL_GPUColorTargetBlendState){
+            .src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+            .dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+            .color_blend_op = SDL_GPU_BLENDOP_ADD,
+            .src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE,
+            .dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+            .alpha_blend_op = SDL_GPU_BLENDOP_ADD,
+            .enable_blend = true};
+    }
+    const SDL_GPUGraphicsPipelineCreateInfo info = {
+        .vertex_shader = vertex_shader,
+        .fragment_shader = fragment_shader,
+        .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
+                               .num_vertex_buffers = 1,
+                               .vertex_attributes = attributes,
+                               .num_vertex_attributes = 3},
+        .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+        .rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL,
+                             .cull_mode = cull_map[cull_mode],
+                             .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE},
+        .depth_stencil_state = {.compare_op = Sys_IfaceFault("video") ? SDL_GPU_COMPAREOP_GREATER
+                                                                      : SDL_GPU_COMPAREOP_LESS,
+                                .enable_depth_test = depth_test,
+                                .enable_depth_write = depth_write},
+        .multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
+        .target_info = {.color_target_descriptions = &target,
+                        .num_color_targets = 1,
+                        .depth_stencil_format = depth_format,
+                        .has_depth_stencil_target = true}};
+    SDL_GPUGraphicsPipeline *pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    if (!pipeline) {
+        (void)video_fail("create material pipeline");
+        return NULL;
+    }
+    pipelines[dt][dw][cull_mode][blend_mode] = pipeline;
+    return pipeline;
+}
+
+static bool create_default_white(void) {
+    const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                                 .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                                 .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
+                                                 .width = 1,
+                                                 .height = 1,
+                                                 .layer_count_or_depth = 1,
+                                                 .num_levels = 1,
+                                                 .sample_count = SDL_GPU_SAMPLECOUNT_1};
+    default_white = SDL_CreateGPUTexture(device, &white_info);
+    if (!default_white)
+        return video_fail("create default white texture");
+    const SDL_GPUTransferBufferCreateInfo upload_info = {
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = 4u};
+    SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
+    if (!upload)
+        return video_fail("create default white upload");
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, upload, false);
+    if (!mapped) {
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        return video_fail("map default white upload");
+    }
+    memset(mapped, 255, 4);
+    SDL_UnmapGPUTransferBuffer(device, upload);
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer) {
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        return video_fail("acquire default white command");
+    }
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy) {
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        SDL_ReleaseGPUTransferBuffer(device, upload);
+        return video_fail("begin default white copy pass");
+    }
+    const SDL_GPUTextureTransferInfo from = {
+        .transfer_buffer = upload, .offset = 0, .pixels_per_row = 1, .rows_per_layer = 1};
+    const SDL_GPUTextureRegion to = {.texture = default_white, .w = 1, .h = 1, .d = 1};
+    SDL_UploadToGPUTexture(copy, &from, &to, false);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+    bool uploaded = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    if (fence)
+        SDL_ReleaseGPUFence(device, fence);
+    SDL_ReleaseGPUTransferBuffer(device, upload);
+    if (!uploaded)
+        return video_fail("upload default white texture");
+    return true;
+}
+
+bool Sys_VideoInit(const char *title, int width, int height) {
+    sys_window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
+    if (!sys_window)
+        return video_fail("create window");
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver && !strcmp(driver, "dummy"))
+        return true; /* Input/audio need a window, but the dummy driver has no GPU surface. */
+    device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV, false, NULL);
+    if (!device)
+        return video_fail("create GPU device");
+    /* An offscreen window has no presentation surface. Render and read back the
+     * same targets without asking the Vulkan driver for a swapchain. */
+    if (!driver || strcmp(driver, "offscreen")) {
+        if (!SDL_ClaimWindowForGPUDevice(device, sys_window))
+            return video_fail("claim GPU window");
+        claimed = true;
+    }
+    depth_format = SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
+                                                SDL_GPU_TEXTURETYPE_2D,
+                                                SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)
+                       ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
+                       : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
+    vertex_shader =
+        create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
+    fragment_shader =
+        create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+    if (!vertex_shader || !fragment_shader) {
+        (void)video_fail("create mesh shaders");
+        if (vertex_shader) {
+            SDL_ReleaseGPUShader(device, vertex_shader);
+            vertex_shader = NULL;
+        }
+        if (fragment_shader) {
+            SDL_ReleaseGPUShader(device, fragment_shader);
+            fragment_shader = NULL;
+        }
+        return false;
+    }
+    if (!get_pipeline(true, true, R_CULL_NONE, R_BLEND_NONE) ||
+        !get_pipeline(true, false, R_CULL_NONE, R_BLEND_ALPHA) ||
+        !get_pipeline(false, false, R_CULL_NONE, R_BLEND_ALPHA))
+        return false;
+    if (!create_default_white())
+        return false;
+    const SDL_GPUSamplerAddressMode address[3] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
+                                                  SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+                                                  SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT};
+    for (uint32_t u = 0; u < 3; ++u)
+        for (uint32_t v = 0; v < 3; ++v)
+            for (uint32_t filter = 0; filter < 2; ++filter) {
+                SDL_GPUFilter quality =
+                    filter == R_FILTER_LINEAR ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
+                const SDL_GPUSamplerCreateInfo sampler_info = {
+                    .min_filter = quality,
+                    .mag_filter = quality,
+                    .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+                    .address_mode_u = address[u],
+                    .address_mode_v = address[v],
+                    .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE};
+                samplers[u][v][filter] = SDL_CreateGPUSampler(device, &sampler_info);
+                if (!samplers[u][v][filter])
+                    return video_fail("create material sampler");
+            }
+    return true;
+}
+bool Sys_SetFullscreen(bool fullscreen) {
+    return sys_headless || (sys_window && SDL_SetWindowFullscreen(sys_window, fullscreen));
+}
+
+float Sys_VideoAspect(void) {
+    if (sys_headless || !sys_window)
+        return 16.0f / 9.0f;
+    int width = 0;
+    int height = 0;
+    if (!SDL_GetWindowSizeInPixels(sys_window, &width, &height) || width < 1 || height < 1)
+        return target_height ? (float)target_width / (float)target_height : 16.0f / 9.0f;
+    return (float)width / (float)height;
+}
+
+static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
+                          uint32_t vertex_offsets[R_MAX_PASSES],
+                          uint32_t index_offsets[R_MAX_PASSES]) {
+    uint32_t total_vertex_bytes = 0;
+    uint32_t total_index_bytes = 0;
+    for (size_t p = 0; p < pass_count; ++p) {
+        vertex_offsets[p] = total_vertex_bytes;
+        index_offsets[p] = total_index_bytes;
+        if (!passes[p].has_mesh)
+            continue;
+        total_vertex_bytes += (uint32_t)(passes[p].mesh.vertex_count * sizeof(R_Vertex));
+        total_index_bytes += (uint32_t)(passes[p].mesh.index_count * sizeof(uint32_t));
+    }
+    if (!total_vertex_bytes && !total_index_bytes)
+        return true;
+    if (!grow_pair(&vertex_buffer, &vertex_transfer, &vertex_capacity, total_vertex_bytes,
+                   SDL_GPU_BUFFERUSAGE_VERTEX) ||
+        !grow_pair(&index_buffer, &index_transfer, &index_capacity, total_index_bytes,
+                   SDL_GPU_BUFFERUSAGE_INDEX))
+        return false;
+    unsigned char *vertices = SDL_MapGPUTransferBuffer(device, vertex_transfer, true);
+    if (!vertices)
+        return video_fail("map vertex upload");
+    for (size_t p = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh)
+            continue;
+        const size_t bytes = passes[p].mesh.vertex_count * sizeof(R_Vertex);
+        memcpy(vertices + vertex_offsets[p], passes[p].mesh.vertices, bytes);
+    }
+    SDL_UnmapGPUTransferBuffer(device, vertex_transfer);
+    unsigned char *indices = SDL_MapGPUTransferBuffer(device, index_transfer, true);
+    if (!indices)
+        return video_fail("map index upload");
+    for (size_t p = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh)
+            continue;
+        const size_t bytes = passes[p].mesh.index_count * sizeof(uint32_t);
+        memcpy(indices + index_offsets[p], passes[p].mesh.indices, bytes);
+    }
+    SDL_UnmapGPUTransferBuffer(device, index_transfer);
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy)
+        return video_fail("begin mesh upload pass");
+    const SDL_GPUTransferBufferLocation vertex_source = {.transfer_buffer = vertex_transfer};
+    const SDL_GPUTransferBufferLocation index_source = {.transfer_buffer = index_transfer};
+    const SDL_GPUBufferRegion vertex_dest = {.buffer = vertex_buffer, .size = total_vertex_bytes};
+    const SDL_GPUBufferRegion index_dest = {.buffer = index_buffer, .size = total_index_bytes};
+    SDL_UploadToGPUBuffer(copy, &vertex_source, &vertex_dest, true);
+    SDL_UploadToGPUBuffer(copy, &index_source, &index_dest, true);
+    SDL_EndGPUCopyPass(copy);
+    return true;
+}
+
+static bool pass_resources_ok(const R_Pass *passes, size_t pass_count) {
+    for (size_t p = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh || passes[p].mesh.texture_count == 0)
+            continue;
+        if (!resources.ready || passes[p].mesh.textures != resources.source_textures ||
+            passes[p].mesh.texture_count != resources.texture_count)
+            return false;
+    }
+    return true;
+}
+
+bool Sys_GetRenderStats(R_RenderStats *stats) {
+    if (!stats || !has_stats)
+        return false;
+    *stats = last_stats;
+    return true;
+}
+
+bool Sys_Render(const R_CommandList *commands) {
+    const uint64_t start_ns = Sys_Nanoseconds();
+    if (!R_Validate(commands)) {
+        Sys_Log("video: invalid render command list");
+        return false;
+    }
+    R_Pass legacy_pass;
+    const R_Pass *passes = commands->passes;
+    size_t pass_count = commands->pass_count;
+    if (pass_count == 0) {
+        R_PassInit(&legacy_pass);
+        legacy_pass.clear_flags = R_CLEAR_ALL;
+        memcpy(legacy_pass.clear_color, commands->clear, sizeof(legacy_pass.clear_color));
+        memcpy(legacy_pass.projection.matrix, commands->view_projection,
+               sizeof(legacy_pass.projection.matrix));
+        legacy_pass.mesh = commands->mesh;
+        legacy_pass.has_mesh = commands->has_mesh;
+        passes = &legacy_pass;
+        pass_count = 1;
+    }
+    if (!pass_resources_ok(passes, pass_count)) {
+        Sys_Log("video: mesh texture resources were not loaded");
+        return false;
+    }
+    if (sys_headless) {
+        R_ComputeStats(commands, &last_stats);
+        const uint64_t end_ns = Sys_Nanoseconds();
+        last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
+        has_stats = true;
+        return true;
+    }
+    if (!device)
+        return video_fail("render without GPU device");
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer)
+        return video_fail("acquire GPU command buffer");
+    SDL_GPUTexture *swapchain = NULL;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    if (!claimed) {
+        int w, h;
+        if (!SDL_GetWindowSizeInPixels(sys_window, &w, &h)) {
+            (void)SDL_CancelGPUCommandBuffer(buffer);
+            return video_fail("get offscreen target size");
+        }
+        width = (uint32_t)w;
+        height = (uint32_t)h;
+    } else if (!SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)) {
+        (void)video_fail("acquire swapchain texture");
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        return false;
+    }
+    if (claimed && !swapchain) {
+        if (!SDL_SubmitGPUCommandBuffer(buffer))
+            return video_fail("submit without swapchain texture");
+        return true;
+    }
+    if (!ensure_target(width, height))
+        return submit_after_acquire_failed(buffer, "prepare render targets");
+    uint32_t vertex_offsets[R_MAX_PASSES] = {0};
+    uint32_t index_offsets[R_MAX_PASSES] = {0};
+    if (!upload_passes(buffer, passes, pass_count, vertex_offsets, index_offsets))
+        return submit_after_acquire_failed(buffer, "upload mesh");
+    for (size_t p = 0; p < pass_count; ++p) {
+        const R_Pass *p_desc = &passes[p];
+        const bool clear_color = (p_desc->clear_flags & R_CLEAR_COLOR) != 0;
+        const bool clear_depth = (p_desc->clear_flags & R_CLEAR_DEPTH) != 0;
+        const SDL_GPUColorTargetInfo color = {
+            .texture = color_target,
+            .clear_color = {.r = p_desc->clear_color[0],
+                            .g = p_desc->clear_color[1],
+                            .b = p_desc->clear_color[2],
+                            .a = p_desc->clear_color[3]},
+            .load_op = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
+            .store_op = SDL_GPU_STOREOP_STORE,
+            .cycle = p == 0 && clear_color};
+        const SDL_GPUDepthStencilTargetInfo depth = {
+            .texture = depth_target,
+            .clear_depth = p_desc->clear_depth,
+            .load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
+            .store_op = p + 1 < pass_count ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
+            .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
+            .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
+            .cycle = p == 0 && clear_depth};
+        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
+        if (!pass)
+            return submit_after_acquire_failed(buffer, "begin GPU render pass");
+        const SDL_GPUViewport vp = p_desc->viewport.enabled
+                                       ? (SDL_GPUViewport){.x = p_desc->viewport.x,
+                                                           .y = p_desc->viewport.y,
+                                                           .w = p_desc->viewport.width,
+                                                           .h = p_desc->viewport.height,
+                                                           .min_depth = p_desc->viewport.min_depth,
+                                                           .max_depth = p_desc->viewport.max_depth}
+                                       : (SDL_GPUViewport){.x = 0.0f,
+                                                           .y = 0.0f,
+                                                           .w = (float)width,
+                                                           .h = (float)height,
+                                                           .min_depth = 0.0f,
+                                                           .max_depth = 1.0f};
+        SDL_SetGPUViewport(pass, &vp);
+        const SDL_Rect sc = p_desc->scissor.enabled
+                                ? (SDL_Rect){.x = p_desc->scissor.x,
+                                             .y = p_desc->scissor.y,
+                                             .w = (int)p_desc->scissor.width,
+                                             .h = (int)p_desc->scissor.height}
+                                : (SDL_Rect){.x = 0, .y = 0, .w = (int)width, .h = (int)height};
+        SDL_SetGPUScissor(pass, &sc);
+        float camera_uniforms[20];
+        memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
+        camera_uniforms[16] = p_desc->fog.near_plane;
+        camera_uniforms[17] = p_desc->fog.far_plane;
+        camera_uniforms[18] = p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
+        camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
+        SDL_PushGPUVertexUniformData(buffer, 0, camera_uniforms, sizeof(camera_uniforms));
+        if (p_desc->has_mesh) {
+            const R_Mesh *mesh = &p_desc->mesh;
+            const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer,
+                                                   .offset = vertex_offsets[p]};
+            const SDL_GPUBufferBinding indices = {.buffer = index_buffer,
+                                                  .offset = index_offsets[p]};
+            SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
+            SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+            for (size_t i = 0; i < mesh->batch_count; ++i) {
+                const R_Batch *batch = &mesh->batches[i];
+                const R_Material *material = &mesh->materials[batch->material_index];
+                const R_DrawState state = p_desc->draw_state_count > 0
+                                              ? p_desc->draw_states[batch->draw_state_index]
+                                              : R_DrawStateFromMaterial(material);
+                SDL_GPUGraphicsPipeline *pipeline = get_pipeline(
+                    state.depth_test, state.depth_write, state.cull_mode, state.blend_mode);
+                if (!pipeline) {
+                    SDL_EndGPURenderPass(pass);
+                    return submit_after_acquire_failed(buffer, "select material pipeline");
+                }
+                const float fog_mode_flag = !p_desc->fog.enabled
+                                                ? 0.0f
+                                                : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f
+                                                                                           : 1.0f);
+                const float uniforms[12] = {
+                    state.alpha_cutoff,
+                    state.alpha_compare == R_ALPHA_COMPARE_THRESHOLD ? 1.0f : 0.0f,
+                    p_desc->fog.near_plane,
+                    p_desc->fog.far_plane,
+                    p_desc->fog.color[0],
+                    p_desc->fog.color[1],
+                    p_desc->fog.color[2],
+                    fog_mode_flag,
+                    (float)state.combiner_mode,
+                    0.0f,
+                    0.0f,
+                    0.0f};
+                SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
+                SDL_BindGPUGraphicsPipeline(pass, pipeline);
+                SDL_GPUTexture *white_tex = resources.white ? resources.white : default_white;
+                SDL_GPUTexture *texture = material->texture_index == R_TEXTURE_NONE
+                                              ? white_tex
+                                              : resources.textures[material->texture_index];
+                const SDL_GPUTextureSamplerBinding binding = {
+                    .texture = texture,
+                    .sampler =
+                        samplers[state.sampler.wrap_u][state.sampler.wrap_v][state.sampler.filter]};
+                SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+                SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
+            }
+        }
+        SDL_EndGPURenderPass(pass);
+    }
+    const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = width, .h = height},
+                                  .destination = {.texture = swapchain, .w = width, .h = height},
+                                  .load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                  .filter = SDL_GPU_FILTER_NEAREST};
+    if (swapchain)
+        SDL_BlitGPUTexture(buffer, &blit);
+    has_frame = SDL_SubmitGPUCommandBuffer(buffer);
+    if (!has_frame)
+        return video_fail("submit rendered GPU frame");
+    R_ComputeStats(commands, &last_stats);
+    const uint64_t end_ns = Sys_Nanoseconds();
+    last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
+    has_stats = true;
+    return true;
+}
+bool Sys_CaptureFrame(const char *path) {
+    if (sys_headless || !device || !has_frame || !path || !*path)
+        return false;
+    const size_t pixels = (size_t)target_width * target_height;
+    if (!pixels || pixels > UINT32_MAX / 4u)
+        return false;
+    const SDL_GPUTransferBufferCreateInfo info = {.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD,
+                                                  .size = (uint32_t)(pixels * 4u)};
+    SDL_GPUTransferBuffer *download = SDL_CreateGPUTransferBuffer(device, &info);
+    if (!download)
+        return false;
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer) {
+        SDL_ReleaseGPUTransferBuffer(device, download);
+        return false;
+    }
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy) {
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        SDL_ReleaseGPUTransferBuffer(device, download);
+        return false;
+    }
+    const SDL_GPUTextureRegion source = {
+        .texture = color_target, .w = target_width, .h = target_height, .d = 1};
+    const SDL_GPUTextureTransferInfo dest = {.transfer_buffer = download,
+                                             .pixels_per_row = target_width,
+                                             .rows_per_layer = target_height};
+    SDL_DownloadFromGPUTexture(copy, &source, &dest);
+    SDL_EndGPUCopyPass(copy);
+    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+    bool ok = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    if (ok) {
+        const unsigned char *rgba = SDL_MapGPUTransferBuffer(device, download, false);
+        if (!rgba) {
+            ok = false;
+        } else {
+            FILE *out = fopen(path, "wb");
+            if (!out || fprintf(out, "P6\n%u %u\n255\n", target_width, target_height) < 0) {
+                ok = false;
+            } else {
+                for (size_t i = 0; i < pixels; ++i)
+                    if (fwrite(rgba + i * 4u, 1, 3, out) != 3) {
+                        ok = false;
+                        break;
+                    }
+            }
+            if (out && fclose(out) != 0)
+                ok = false;
+            SDL_UnmapGPUTransferBuffer(device, download);
+        }
+    }
+    if (fence)
+        SDL_ReleaseGPUFence(device, fence);
+    SDL_ReleaseGPUTransferBuffer(device, download);
+    return ok;
+}
+
+void Sys_VideoShutdown(void) {
+    if (device) {
+        (void)SDL_WaitForGPUIdle(device);
+        release_resources(&resources);
+        if (vertex_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, vertex_transfer);
+        if (index_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, index_transfer);
+        if (vertex_buffer)
+            SDL_ReleaseGPUBuffer(device, vertex_buffer);
+        if (index_buffer)
+            SDL_ReleaseGPUBuffer(device, index_buffer);
+        if (color_target)
+            SDL_ReleaseGPUTexture(device, color_target);
+        if (depth_target)
+            SDL_ReleaseGPUTexture(device, depth_target);
+        if (default_white)
+            SDL_ReleaseGPUTexture(device, default_white);
+        for (size_t dt = 0; dt < 2; ++dt)
+            for (size_t dw = 0; dw < 2; ++dw)
+                for (size_t c = 0; c < 3; ++c)
+                    for (size_t b = 0; b < 4; ++b)
+                        if (pipelines[dt][dw][c][b])
+                            SDL_ReleaseGPUGraphicsPipeline(device, pipelines[dt][dw][c][b]);
+        if (vertex_shader)
+            SDL_ReleaseGPUShader(device, vertex_shader);
+        if (fragment_shader)
+            SDL_ReleaseGPUShader(device, fragment_shader);
+        for (size_t u = 0; u < 3; ++u)
+            for (size_t v = 0; v < 3; ++v)
+                for (size_t filter = 0; filter < 2; ++filter)
+                    if (samplers[u][v][filter])
+                        SDL_ReleaseGPUSampler(device, samplers[u][v][filter]);
+        if (claimed)
+            SDL_ReleaseWindowFromGPUDevice(device, sys_window);
+        SDL_DestroyGPUDevice(device);
+    } else {
+        release_resources(&resources);
+    }
+    if (sys_window)
+        SDL_DestroyWindow(sys_window);
+    device = NULL;
+    vertex_shader = NULL;
+    fragment_shader = NULL;
+    default_white = NULL;
+    memset((void *)pipelines, 0, sizeof(pipelines));
+    memset(samplers, 0, sizeof(samplers));
+    depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+    color_target = NULL;
+    depth_target = NULL;
+    vertex_buffer = NULL;
+    index_buffer = NULL;
+    vertex_transfer = NULL;
+    index_transfer = NULL;
+    sys_window = NULL;
+    vertex_capacity = 0;
+    index_capacity = 0;
+    target_width = 0;
+    target_height = 0;
+    claimed = false;
+    has_frame = false;
+    last_stats = (R_RenderStats){0};
+    has_stats = false;
+}

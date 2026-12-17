@@ -1,0 +1,59 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef SYS_CRASH_H
+#define SYS_CRASH_H
+/* The port's adapter onto Shimmy's shared crash reporter (shimmy/crash.h). Shimmy captures a crash with
+ * async-signal-safe calls only, keeps the record pending, bundles it with the session log's tail and shows the one
+ * report dialog every Shimmy game shares. The port adds what Shimmy does not own: the session context written to the
+ * session log, which each bundle carries as log-tail.txt, and the hang watchdog, which ends a stalled frame loop with
+ * SIGABRT so Shimmy captures it like any crash. */
+
+#include "qcommon/com_public.h"
+#include "shimmy/crash.h"
+#include <stdbool.h>
+#include <stddef.h>
+
+typedef struct {
+    const ShimmyGameDescriptor *game; /* title, version, accent and issue page brand the report */
+    const char *crash_dir;            /* ShimmyPaths.crash_dir, or the Android app's ShimmyCrash.crashDir */
+    const char *log_path;             /* the session log: its tail goes into each bundle */
+    bool headless;                    /* the caller's explicit flags only: no dialog, the folder on stderr */
+    /* The desktop shows the last run's report at install. Android shows it in ShimmyCrashReportActivity instead. */
+    bool show_pending;
+    /* Shimmy's helper copy of the binary shows this run's report the moment the game ends. The helper finds the crash
+     * folder from the install mode alone, so a run with --user-dir takes none. A headless run never starts one. */
+    bool helper;
+} Sys_CrashConfig;
+
+/* Shows the last run's report (desktop), then captures this run. False with the cause on stderr when the capture could
+ * not be installed. */
+bool Sys_CrashInstall(const Sys_CrashConfig *config);
+/* Restores the previous handlers and stops the hang watchdog. Safe when nothing is installed. */
+void Sys_CrashUninstall(void);
+bool Sys_CrashIsInstalled(void);
+/* Runs Shimmy's helper when argv names it and answers its exit code, else -1 at once. Call first in main. */
+int Sys_CrashHelperMain(int argc, char **argv, const Sys_CrashConfig *config);
+/* Headless comes from the caller's explicit flags only. No environment variable or driver name is read. */
+bool Sys_CrashDetectHeadless(bool cli_no_dialog, bool cli_offscreen, bool cli_capture);
+
+/* Gives the calling thread an alternate signal stack, so a stack overflow on it still reaches the capture. */
+void Sys_CrashArmThread(void);
+/* The hang watchdog: a hang is no Sys_CrashFrame for `seconds` after the last one. The deadline starts at the first
+ * frame. 0 stops it. `traced` answers nonzero while a debugger holds the process, which is then no hang. */
+void Sys_CrashWatchHangs(unsigned seconds, int (*traced)(void));
+/* One frame of the frame loop completed, held or played. The calling thread is the one a hang aborts. */
+void Sys_CrashFrame(void);
+
+/* The session context, written to stderr (the session log) as "crash: <field>: <value>" lines. A repeat of the last
+ * value writes nothing. */
+void Sys_CrashSetGraphics(const char *sdl_driver, const char *gpu_renderer);
+void Sys_CrashSetActivity(const char *activity);
+void Sys_CrashRecordStep(const char *step);
+void Sys_CrashSetPeripherals(const char *peripherals);
+void Sys_CrashSetConfigExtra(const char *extra);
+/* The archived settings, secrets redacted (Sys_CrashFormatCvars). */
+void Sys_CrashRecordCvars(const Com_Cvars *vars);
+/* Writes "name = value" lines of the archived cvars; a name holding pass, token, secret or key reads <REDACTED>.
+ * Answers the length written. */
+size_t Sys_CrashFormatCvars(const Com_Cvars *vars, char *output, size_t capacity);
+
+#endif /* SYS_CRASH_H */

@@ -281,12 +281,15 @@ inline bool F3dWorldTarget::PrepareSealProgram()
     // predicts the pixel's depth to within the 24-bit quantisation, far below kGap (256 of its steps). A gap seen through
     // lies behind that prediction from both sides. A concave crease lies on one of the two planes and matches its
     // prediction. A surface coming nearer toward the pixel is not carried on: its own depth is the bound, which keeps a
-    // steep side from hiding the gap behind it. The two straight axes cover a seam at any angle. The pixel where two seams
-    // meet has a seam beside it on both, and takes its diagonal neighbours only when every side of it that is not a
-    // nearer surface is such a seam pixel: a pixel seen between two surfaces that touch at a corner keeps its own. On the
-    // edge of the view only one side lies inside: there a pixel is a gap when it lies behind the surface
-    // inside the view and its run along the edge, no longer than kNotch each way, ends at a nearer surface on both sides,
-    // as a seam crossing the edge does. Real geometry crossing the edge runs on along it and keeps its pixels.
+    // steep side from hiding the gap behind it. The slope carried is the smaller of the two steps past the neighbour. A
+    // nearer object two pixels off a seam makes the first of them a jump, and window depth crowds toward 1, so the jump
+    // to an object at half the wall's distance or nearer would carry the wall past the clear and keep the seam. The two
+    // straight axes cover a seam at any angle. The pixel where two seams meet has a seam beside it on both, and takes
+    // its diagonal neighbours only when every side of it that is not a nearer surface is such a seam pixel: a pixel
+    // seen between two surfaces that touch at a corner keeps its own. On the edge of the view only one side lies
+    // inside: there a pixel is a gap when it lies behind the surface inside the view and its run along the edge, no
+    // longer than kNotch each way, ends at a nearer surface on both sides, as a seam crossing the edge does. Real
+    // geometry crossing the edge runs on along it and keeps its pixels.
     const char* fragment = R"(
         uniform highp sampler2D world_color;
         uniform highp sampler2D world_depth;
@@ -296,17 +299,28 @@ inline bool F3dWorldTarget::PrepareSealProgram()
         const int kNotch = 3;
         float depth_at(ivec2 p) { return texelFetch(world_depth, p, 0).r; }
         bool inside(ivec2 p) { return all(greaterThanEqual(p, bounds.xy)) && all(lessThanEqual(p, bounds.zw)); }
+        // How far the surface at n recedes over one step toward p, read from the two steps beyond n. A plane changes as
+        // much over each step. A step onto another surface is a jump, not a slope: onto a pillar nearer than the wall
+        // beside a seam, or onto the gap of a seam further on. The step that changes less is the surface's own.
+        float recede(ivec2 n, ivec2 s, float dn) {
+            if (!inside(n + s)) return 0.0;
+            float beyond = depth_at(n + s);
+            float rise = dn - beyond;
+            if (inside(n + 2 * s)) {
+                float further = beyond - depth_at(n + 2 * s);
+                if (abs(further) < abs(rise)) rise = further;
+            }
+            return max(rise, 0.0);
+        }
         // Whether depth d at p lies behind the surface at p + s, carried on to p when it recedes toward p. The carried
-        // reach is never nearer than the neighbour itself, so a pixel not behind the neighbour needs no second read:
+        // reach is never nearer than the neighbour itself, so a pixel not behind the neighbour needs no further read:
         // most pixels of a frame stop at one depth read per side.
         bool behind(ivec2 p, ivec2 s, float d) {
             ivec2 n = p + s;
             if (!inside(n)) return false;
             float dn = depth_at(n);
             if (d <= dn + kGap) return false;
-            float reach = dn;
-            if (inside(n + s)) reach += max(dn - depth_at(n + s), 0.0);
-            return d > reach + kGap;
+            return d > dn + recede(n, s, dn) + kGap;
         }
         // Whether p lies behind the surfaces on both sides of it along s.
         bool across(ivec2 p, ivec2 s, float d) { return behind(p, s, d) && behind(p, -s, d); }

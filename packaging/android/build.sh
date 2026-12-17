@@ -111,6 +111,7 @@ if [ "$mode" != package ]; then
         mkdir -p "$native-$abi/sdl3-java" "$native-$abi/shimmy"
         cp -R "$sdl_src/android-project/app/src/main/java/." "$native-$abi/sdl3-java/"
         cp -R "$shimmy_src/cmake" "$shimmy_src/android" "$native-$abi/shimmy/"
+        [ ! -d "$shimmy_src/assets" ] || cp -R "$shimmy_src/assets" "$native-$abi/shimmy/"
         cp "$(find "$native-$abi" -name libSDL3.so -not -path "$native-$abi/libSDL3.so" | head -1)" "$native-$abi/libSDL3.so"
     done
 fi

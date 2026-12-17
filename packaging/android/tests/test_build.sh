@@ -43,9 +43,10 @@ grep -Fq 'copy_asset("shaders/fast3d-shaders.o2r"' "$ROOT/code/sys/android/andro
 fixture() {
     case_dir=$1
     mkdir -p "$case_dir/bin" "$case_dir/sdk/ndk/27.2.0" "$case_dir/sdl/android-project/app/src/main/java" \
-        "$case_dir/shimmy/cmake" "$case_dir/shimmy/android"
+        "$case_dir/shimmy/cmake" "$case_dir/shimmy/android" "$case_dir/shimmy/assets"
     : > "$case_dir/sdl/android-project/app/src/main/java/SDLActivity.java"
     : > "$case_dir/shimmy/cmake/ShimmyAndroidApk.cmake"
+    : > "$case_dir/shimmy/assets/kofi-badge-4x.png"
     cat > "$case_dir/bin/cmake" <<'EOF'
 #!/bin/sh
 set -eu
@@ -85,6 +86,7 @@ grep -Fq -- '-DRAGE_NO_SDK_AUDIO=ON' "$c1/cmake-args"
 grep -Fq -- '--target main mwinstaller' "$c1/cmake-args"
 [ -f "$c1/out/native-arm64-v8a/sdl3-java/SDLActivity.java" ]
 [ -f "$c1/out/native-arm64-v8a/shimmy/cmake/ShimmyAndroidApk.cmake" ]
+[ -f "$c1/out/native-arm64-v8a/shimmy/assets/kofi-badge-4x.png" ]
 [ -f "$c1/out/native-arm64-v8a/libSDL3.so" ]
 [ -f "$c1/out/native-x86_64/libSDL3.so" ]
 ! grep -Fq 'apk.cmake' "$c1/cmake-args"

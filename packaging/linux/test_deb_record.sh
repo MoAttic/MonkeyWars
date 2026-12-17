@@ -23,6 +23,18 @@ check_file() {
     cmp "$tmp/$2" "$here/$2"
 }
 
+check_x11_binary() {
+    tar -xOf "$tmp/data.tar" ".$1" >"$tmp/$2"
+    if readelf -d "$tmp/$2" | grep -E '\(NEEDED\).*lib(X11|X11-xcb|xcb|Xext|Xau|Xdmcp)[.-]'; then
+        echo "Direct X11 link dependency found in $1 ($3)" >&2
+        exit 1
+    fi
+    if ! readelf -Ws "$tmp/$2" | grep -q ' shimmy_linux_x11_acquire$'; then
+        echo "Missing Shimmy X11 backend symbol in $1 ($3)" >&2
+        exit 1
+    fi
+}
+
 for deb do
     dpkg-deb --fsys-tarfile "$deb" >"$tmp/data.tar"
     LC_ALL=C tar --numeric-owner -tvf "$tmp/data.tar" >"$tmp/list"
@@ -37,5 +49,16 @@ for deb do
     check_file /usr/share/pixmaps/monkeywars-cover.png monkeywars-cover.png
     header=$(od -An -tx1 -N24 "$tmp/monkeywars-cover.png" | tr -d ' \n')
     test "$header" = 89504e470d0a1a0a0000000d494844520000025800000384
-    echo "Verified $deb desktop launcher and 600x900 cover"
+    recommends=$(dpkg-deb -f "$deb" Recommends)
+    for pkg in libx11-6 libwayland-client0 xdg-desktop-portal; do
+        case ", $recommends," in
+            *", $pkg,"*|*", $pkg "*) ;;
+            *) echo "Missing Recommends entry $pkg in $deb: $recommends" >&2; exit 1 ;;
+        esac
+    done
+    check_x11_binary /usr/lib/games/monkeywars/monkeywars monkeywars.bin "$deb"
+    if awk '$6 == "./usr/lib/monkeywars/MonkeyWarsInstaller" { found=1 } END { exit !found }' "$tmp/list"; then
+        check_x11_binary /usr/lib/monkeywars/MonkeyWarsInstaller MonkeyWarsInstaller.bin "$deb"
+    fi
+    echo "Verified $deb desktop launcher, 600x900 cover, and X11 dialog support"
 done

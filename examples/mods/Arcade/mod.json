@@ -1,0 +1,16 @@
+{
+  "name": "Arcade",
+  "version": "1.0",
+  "music": {
+    "menu": "menu.wav"
+  },
+  "models": {
+    "weapons": {
+      "173": "models/weapons/173"
+    },
+    "characters": {
+      "144": "models/characters/144",
+      "174": "models/characters/174"
+    }
+  }
+}

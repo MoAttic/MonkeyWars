@@ -543,8 +543,10 @@ void check_grade()
     const std::array<float, 3> ochre{0.62f, 0.45f, 0.30f};
     std::printf("  rock grade: ochre (%.3f %.3f %.3f) to (%.3f %.3f %.3f), saturation %.2f to %.2f\n", ochre[0],
                 ochre[1], ochre[2], rock[0], rock[1], rock[2], sat(ochre), sat(rock));
-    check(sat(rock) < 0.72f * sat(ochre) + 0.02f && luma(rock) < 0.85f * luma(ochre),
-          "the rock grade calms warm ochre to darker desaturated stone");
+    check(sat(rock) > 0.74f * sat(ochre) && sat(rock) < 0.82f * sat(ochre),
+          "the rock grade keeps a little more than three quarters of the stone's colour, calm but not washed out");
+    check(luma(rock) > 0.75f * luma(ochre) && luma(rock) < 0.79f * luma(ochre),
+          "the rock grade darkens warm ochre to calm stone at its luminance");
     check(rock[2] / rock[0] > ochre[2] / ochre[0], "the rock grade cools the stone");
     const auto grey = N64c::TitleGradeColor(0.5f, 0.5f, 0.5f, N64c::kTitleLogoGrade);
     check(std::fabs(grey[0] - 0.475f) < 1e-5f && grey[0] == grey[1] && grey[1] == grey[2],

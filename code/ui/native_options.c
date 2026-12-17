@@ -906,13 +906,15 @@ void NativeOptions_ApplyArchiveBackCaptions(void *root, s32 screen)
 }
 
 /* Every Back button of one archive screen shows text (GO BACK, or GO BACK* while the settings differ from the saved
- * ones). A caption wider than its button is scaled about its centre, and the cartridge's hitbox and clip stay. */
+ * ones), both before and after SmpButton_WrapButtonWidget wraps the row in KIND_BUTTON. A caption wider than its
+ * button is scaled about its centre, and the cartridge's hitbox and clip stay. */
 static void archive_back_show(void *root, s32 screen, const char *text)
 {
     const OptCart *cart = running_cart("archive back captions");
     for (size_t row = 0; row < cart->back_count; ++row) {
         if (cart->backs[row].screen != screen) continue;
         OptNode *node = find((OptNode *)root, cart->backs[row].row);
+        if (node && node->kind == KIND_BUTTON) node = opt_child(node);
         OptText *caption = node ? caption_of(node) : NULL;
         if (!caption) {
             fprintf(stderr, "boot-options: screen %d refused: Back row %d of cart %s has no caption\n", screen,
@@ -1643,11 +1645,13 @@ static void page_build(const OptPage *page, OptLive *live)
     }
     if (hooks->add_nodes) hooks->add_nodes(page, live, root, panel, layout, &slots, &at);
     OptNode *back = need(page, root, look->back, KIND_ELEMENT);
+    OptText *back_caption = caption_of(back);
+    if (!back_caption) refuse(page, "the archive Back row has no caption", look->back);
     back->offset_x = 0;
     if (standard) widen_node_tree(back, back->w, panel->w);
     back->x = (s16)((panel->w - back->w) / 2);
     back->offset_x = 0;
-    options_set_back_caption(caption_of(back), back->w);
+    options_set_back_caption(back_caption, back->w);
     take_out(back);
     put_last(panel, back);
     rows[count - 1] = (OptElement *)(void *)back;

@@ -110,6 +110,23 @@ static void selector_matches(const N64cUiArchive *archive, const char *cart, con
           cart, "the selector's two arrow places hold unnamed images, the left one left of the right");
 }
 
+/* Every Back row named by the cart's table is a unique element on its screen with an unnamed caption text child. */
+static void backs_match(const N64cUiArchive *archive, const char *cart, const OptCart *table)
+{
+    for (size_t i = 0; i < table->back_count; ++i) {
+        const unsigned screen = (unsigned)table->backs[i].screen;
+        const unsigned id = (unsigned)table->backs[i].row;
+        unsigned count = 0;
+        const N64cUiWidget *row = find_id(archive, screen, id, &count);
+        const N64cUiWidget *caption = NULL;
+        for (const N64cUiWidget *c = row ? row->child : NULL; c && !caption; c = c->next)
+            if (c->type == TYPE_TEXT && c->id == UNNAMED) caption = c;
+        char name[96];
+        snprintf(name, sizeof name, "screen %u Back row %u is an element with an unnamed caption text", screen, id);
+        check(row && count == 1 && row->type == TYPE_ELEMENT && caption != NULL, cart, name);
+    }
+}
+
 static void check_cart(const char *rom_dir, const char *id, const MenuPointerIds *pointer)
 {
     char path[512];
@@ -126,7 +143,9 @@ static void check_cart(const char *rom_dir, const char *id, const MenuPointerIds
     images_only(archive, id, SCREEN_BOT, pointer->rank_image, "the bot rank image");
     images_only(archive, id, SCREEN_BOT, pointer->rank_frame, "the bot rank frame");
     test_cart_id = id;
-    selector_matches(archive, id, running_cart("test")->selector);
+    const OptCart *table = running_cart("test");
+    selector_matches(archive, id, table->selector);
+    backs_match(archive, id, table);
     n64c_ui_archive_free(archive);
     free(rom);
 }

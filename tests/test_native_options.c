@@ -5579,6 +5579,7 @@ static OptRoot *cart_screen(int screen, int bytes)
 static void cart_screen_free(OptRoot *root)
 {
     gateway_root = NULL;
+    button_wrapper_count = 0;
     Cache_FreeMemory(root);
 }
 
@@ -5666,8 +5667,24 @@ static void cart_cheats_tests(const OptCart *cart)
     add_row(group, c->back, 113, 74, 0, 0);
     for (int i = 3; i >= 0; --i) add_row(group, c->cheats[i].row, 71 - 14 * i, 32, c->cheats[i].value, 0);
     add_row(group, c->enter, 27, 74, 0, 0);
+    /* Node_AcquireArchiveEntry applies Back captions before Menu_OpenRuleToggleScreen wraps enter and back in
+     * KIND_BUTTON widgets, and NativeOptions_UpdateCheatsRows refreshes GO BACK / GO BACK* on every frame after. */
+    NativeOptions_ApplyArchiveBackCaptions(root, GAME_PAGE_CHEATS);
+    game_wraps_button(c->enter);
+    game_wraps_button(c->back);
     list_count = 0;
+    commit_host.dirty = 0;
     NativeOptions_AttachCheatsRows(root);
+    NativeOptions_UpdateCheatsRows(NULL);
+    OptText *back_cap = row_caption(on_page(c->back));
+    int back_updates_ok = back_cap && back_cap->text && !strcmp((const char *)back_cap->text, "GO BACK");
+    commit_host.dirty = 1;
+    NativeOptions_UpdateCheatsRows(NULL);
+    back_updates_ok &= back_cap && back_cap->text && !strcmp((const char *)back_cap->text, "GO BACK*");
+    commit_host.dirty = 0;
+    NativeOptions_UpdateCheatsRows(NULL);
+    back_updates_ok &= back_cap && back_cap->text && !strcmp((const char *)back_cap->text, "GO BACK");
+    check(back_updates_ok, "each cart's wrapped Cheats Back row updates cleanly between GO BACK and GO BACK*");
     OptNode *all = on_page(CHEATS_ALL_CHEATS_ROW), *unlocks = on_page(CHEATS_ALL_UNLOCKS_ROW);
     int ordered = 1;
     const int expected[] = {c->cheats[0].row, c->cheats[1].row, c->cheats[2].row, c->cheats[3].row,
@@ -6685,6 +6702,109 @@ static void apply_changes_tests(void)
     }
 }
 
+static void options_submenus_back_audit_tests(void)
+{
+    static const s32 submenus[] = {
+        OPT_PAGE_ROOT,           OPT_PAGE_VIDEO,       OPT_PAGE_SOUND,
+        OPT_PAGE_SOUND_OUTPUT,   OPT_PAGE_CONTROL,     OPT_PAGE_CONTROL_ASSIGN,
+        OPT_PAGE_CONTROL_SETTINGS, OPT_PAGE_BINDINGS,  OPT_PAGE_GAME,
+    };
+    N64cOptions options;
+    n64c_options_default(&options);
+    options.enhanced_menus = 1;
+    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){1, 1, 60});
+
+    /* 1. Every archive screen's Back rows in k_carts resolve both unwrapped (acquire) and wrapped in KIND_BUTTON. */
+    for (size_t c = 0; c < OPT_COUNT(k_carts); ++c) {
+        const OptCart *cart = &k_carts[c];
+        run_cart(cart->id);
+        for (size_t b = 0; b < cart->back_count; ++b) {
+            const s32 screen = cart->backs[b].screen;
+            int seen = 0;
+            for (size_t prev = 0; prev < b; ++prev)
+                if (cart->backs[prev].screen == screen) seen = 1;
+            if (seen) continue;
+            OptRoot *root = cart_screen(screen, 8192);
+            OptNode *panel = add(&root->node, KIND_GROUP, 9000, sizeof(OptNode), 0, 0, 195, 140);
+            int row_ids[8], row_count = 0;
+            for (size_t j = b; j < cart->back_count; ++j) {
+                if (cart->backs[j].screen != screen) continue;
+                add_row(panel, cart->backs[j].row, 14 * row_count, 40, 0, 0);
+                row_ids[row_count++] = cart->backs[j].row;
+            }
+            NativeOptions_ApplyArchiveBackCaptions(root, screen);
+            int ok = 1;
+            for (int r = 0; r < row_count; ++r) {
+                OptText *cap = row_caption(on_page(row_ids[r]));
+                ok &= cap && cap->text && !strcmp((const char *)cap->text, "GO BACK") &&
+                      (cap->align & ALIGN_MASK) == ALIGN_CENTRE;
+            }
+            for (int r = 0; r < row_count; ++r) game_wraps_button(row_ids[r]);
+            archive_back_show(root, screen, options_back_dirty_caption);
+            for (int r = 0; r < row_count; ++r) {
+                OptText *cap = row_caption(on_page(row_ids[r]));
+                ok &= on_page(row_ids[r])->kind == KIND_BUTTON && cap && cap->text &&
+                      !strcmp((const char *)cap->text, "GO BACK*") && (cap->align & ALIGN_MASK) == ALIGN_CENTRE;
+            }
+            archive_back_show(root, screen, options_back_caption);
+            for (int r = 0; r < row_count; ++r) {
+                OptText *cap = row_caption(on_page(row_ids[r]));
+                ok &= cap && cap->text && !strcmp((const char *)cap->text, "GO BACK") &&
+                      (cap->align & ALIGN_MASK) == ALIGN_CENTRE;
+            }
+            check(ok, "every cart archive Back row resolves cleanly before and after KIND_BUTTON wrapping");
+            cart_screen_free(root);
+        }
+    }
+
+    /* 2. Every Options submenu page across all five carts wraps its Back row, updates GO BACK / GO BACK*, and returns. */
+    for (size_t c = 0; c < OPT_COUNT(k_carts); ++c) {
+        const OptCart *cart = &k_carts[c];
+        run_cart(cart->id);
+        archive_page4_variant = !strcmp(cart->id, "eu-x") ? 2 : !strcmp(cart->id, "de") ? 1 : 0;
+        for (size_t p = 0; p < sizeof submenus / sizeof *submenus; ++p) {
+            const s32 page = submenus[p];
+            s_session.open = 0;
+            commit_host.hold = false;
+            commit_host.dirty = 0;
+            button_wrapper_count = 0;
+            stack_is(3, 3, OPT_PAGE_ROOT, page, 0);
+            open_page(page);
+            game_wraps_button(cart->page4->back);
+            take_frame(&options);
+            OptText *cap = row_caption(on_page(cart->page4->back));
+            int ok = on_page(cart->page4->back)->kind == KIND_BUTTON && cap && cap->text &&
+                     !strcmp((const char *)cap->text, "GO BACK");
+            commit_host.dirty = 1;
+            take_frame(&options);
+            ok &= cap && cap->text && !strcmp((const char *)cap->text, "GO BACK*");
+            commit_host.dirty = 0;
+            take_frame(&options);
+            ok &= cap && cap->text && !strcmp((const char *)cap->text, "GO BACK");
+            send(page, NativeOptions_PageData(page), EVENT_BACK);
+            fade.mode = FADE_CLOSED;
+            take_frame(&options);
+            ok &= returns == 1;
+            check(ok, "every Options submenu Back row wraps, updates GO BACK*, and navigates Back cleanly on every cart");
+            close_page(page);
+            button_wrapper_count = 0;
+        }
+        /* Options -> CHEATS opens screen 28 cleanly on every cart. */
+        s_session.open = 0;
+        commit_host.dirty = 0;
+        stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
+        open_page(OPT_PAGE_ROOT);
+        focused = OPT_ROW_ID + 4;
+        send(OPT_PAGE_ROOT, NativeOptions_PageData(OPT_PAGE_ROOT), EVENT_ACCEPT);
+        fade.mode = FADE_CLOSED;
+        take_frame(&options);
+        check(switch_opened == GAME_PAGE_CHEATS, "Options CHEATS row opens screen 28 on every cart");
+        close_page(OPT_PAGE_ROOT);
+    }
+    archive_page4_variant = 0;
+    run_cart("us");
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IOLBF, 0); /* a test that stops on a fault keeps every line it printed before it */
@@ -6742,6 +6862,7 @@ int main(void)
     options_submenu_transition_tests();
     go_back_commit_tests();
     apply_changes_tests();
+    options_submenus_back_audit_tests();
     n64c_settings_unbind();
     return fails ? 1 : 0;
 }

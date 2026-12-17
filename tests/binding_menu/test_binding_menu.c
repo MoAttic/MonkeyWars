@@ -947,6 +947,12 @@ void n64c_input_host_unbind(void) {
     registered_request = NULL;
     ++unbinds;
 }
+/* The program runs in this process, as on Linux (os_posix_proc.c). */
+int n64c_host_process_start(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
+    return -1;
+}
 int n64c_game_main(int argc, char **argv) {
     (void)argc;
     (void)argv;

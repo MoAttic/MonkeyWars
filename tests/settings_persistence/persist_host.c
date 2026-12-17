@@ -8,6 +8,7 @@
 #include "../../code/sys/n64/game_entry.c"
 #undef main
 #include "input/n64c_assign.h"
+#include "os/n64c_host.h"
 #include "persist.h"
 #include <time.h>
 
@@ -417,9 +418,11 @@ bool Persist_ReadOptions(Com_Context *common, N64cOptions *options)
     return fresh_settings.resolution.common == common && load_settings(&fresh_settings, options);
 }
 
+/* The game's main (shim/boot/game_main.c, built as n64c_game_main) starts with the process start: a program that ran in
+ * another process returns that status at once. */
 int n64c_game_main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
+    const int elsewhere = n64c_host_process_start(argc, argv);
+    if (elsewhere >= 0) return elsewhere;
     return Persist_RunGame(boot_pak_common);
 }

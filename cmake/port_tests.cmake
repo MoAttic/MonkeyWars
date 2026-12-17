@@ -23,29 +23,33 @@ endif()
 if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND TARGET rw_native_settings AND TARGET shimmy
    AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET test_settings_persistence)
     set(persist_dir "${PROJECT_SOURCE_DIR}/tests/settings_persistence")
-    add_executable(test_settings_persistence "${persist_dir}/test_settings_persistence.c" "${persist_dir}/persist_host.c"
-        "${persist_dir}/persist_pages.c" code/ui/native_options_video_adv.c code/ui/native_options_sound.c
-        code/ui/binding_menu.c code/client/in_bindings.c code/sys/n64/resolution_settings.c
-        code/sys/n64/framerate_settings.c code/sys/n64/update_check.c code/sys/n64/update_http.c
-        code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c)
-    target_include_directories(test_settings_persistence PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
-        "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
-    target_compile_definitions(test_settings_persistence PRIVATE N64C_INPUT_SDL3)
-    target_link_libraries(test_settings_persistence PRIVATE rw_native_settings n64compat SDL3::SDL3-static
-        Threads::Threads)
-    if(TARGET rw_n64_platform)
-        target_link_libraries(test_settings_persistence PRIVATE rw_n64_platform)
-    else()
-        target_link_libraries(test_settings_persistence PRIVATE rw_platform)
-    endif()
-    # A slow disk on demand: the writer thread's fsync waits while the test says so.
-    target_link_options(test_settings_persistence PRIVATE "LINKER:--wrap=fsync")
-    # game_entry.c copies device names into the shim's shorter fields on purpose (it is built without -Werror).
-    target_compile_options(test_settings_persistence PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
-        -Wno-format-truncation)
-    add_test(NAME settings_persistence COMMAND test_settings_persistence
-        "${CMAKE_CURRENT_BINARY_DIR}/settings-persistence-unit")
-    set_tests_properties(settings_persistence PROPERTIES TIMEOUT 120 LABELS unit)
+    # The host and the pages each scenario runs on; the scenario unit names the target.
+    foreach(scenario settings_persistence settings_relaunch)
+        add_executable(test_${scenario} "${persist_dir}/test_${scenario}.c" "${persist_dir}/persist_host.c"
+            "${persist_dir}/persist_pages.c" code/ui/native_options_video_adv.c code/ui/native_options_sound.c
+            code/ui/binding_menu.c code/client/in_bindings.c code/sys/n64/resolution_settings.c
+            code/sys/n64/framerate_settings.c code/sys/n64/update_check.c code/sys/n64/update_http.c
+            code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c)
+        target_include_directories(test_${scenario} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
+            "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
+        target_compile_definitions(test_${scenario} PRIVATE N64C_INPUT_SDL3)
+        target_link_libraries(test_${scenario} PRIVATE rw_native_settings n64compat SDL3::SDL3-static
+            Threads::Threads)
+        if(TARGET rw_n64_platform)
+            target_link_libraries(test_${scenario} PRIVATE rw_n64_platform)
+        else()
+            target_link_libraries(test_${scenario} PRIVATE rw_platform)
+        endif()
+        # A slow disk on demand: the writer thread's fsync waits while the test says so.
+        target_link_options(test_${scenario} PRIVATE "LINKER:--wrap=fsync")
+        # game_entry.c copies device names into the shim's shorter fields on purpose (it is built without -Werror).
+        target_compile_options(test_${scenario} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
+            -Wno-format-truncation)
+        add_test(NAME ${scenario} COMMAND test_${scenario} "${CMAKE_CURRENT_BINARY_DIR}/${scenario}-unit")
+        set_tests_properties(${scenario} PROPERTIES TIMEOUT 120 LABELS unit)
+    endforeach()
+    # The Windows launcher on this host: the program starts itself again as a second process (test_settings_relaunch.c).
+    target_link_options(test_settings_relaunch PRIVATE "LINKER:--wrap=n64c_host_process_start")
 endif()
 
 # Unit seams use real parsers and archives without creating a native window.

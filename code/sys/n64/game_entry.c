@@ -57,6 +57,7 @@ static void open_mods(Com_Context *common, const char *user) {
 }
 #endif
 #include "frame.h"
+#include "os/n64c_host.h"
 #include "packaging/native/inst.h"
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_init.h>
@@ -750,6 +751,11 @@ int main(int argc, char **argv) {
         return Sys_CrashHelperMain(argc, argv, &crash.config);
     }
 #endif
+    /* Windows runs the program in a second process it starts (os_win32.c). That process reads, changes and saves the
+     * settings, so this one returns its status before it reads any and has nothing to save over them. */
+    const int elsewhere = n64c_host_process_start(argc, argv);
+    if (elsewhere >= 0)
+        return elsewhere;
     Com_RunLine runline;
     char error[COM_COMMAND_TEXT];
     char **rest = calloc((size_t)argc + 1, sizeof *rest);

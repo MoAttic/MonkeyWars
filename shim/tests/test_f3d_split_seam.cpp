@@ -42,7 +42,18 @@ using Rgb = std::array<int, 3>;
 constexpr uint32_t kFogRgb = 0xFF0000u;
 constexpr uint32_t kWallLeft = 0x204070u;
 constexpr uint32_t kWallRight = 0x386858u;
+constexpr uint32_t kWallLeftMoved = 0x206890u;
+constexpr uint32_t kWallRightMoved = 0x408850u;
 constexpr uint32_t kHudMark = 0xFFFFFFu;
+constexpr uint32_t kBorderColor = 0x101010u;
+
+bool rgb_near(Rgb c, uint32_t rgb, int tol = 18)
+{
+    const int r = (int)((rgb >> 16) & 0xffu);
+    const int g = (int)((rgb >> 8) & 0xffu);
+    const int b = (int)(rgb & 0xffu);
+    return std::abs(c[0] - r) <= tol && std::abs(c[1] - g) <= tol && std::abs(c[2] - b) <= tol;
+}
 
 uint16_t rgba5551(uint32_t rgb)
 {
@@ -112,9 +123,19 @@ struct Vtx {
 
 int dummy_cameras[4] = {1, 2, 3, 4};
 
-// Draws one view: panel, viewport, scissor, depth clear, fog red colour clear, two depth-tested wall quads meeting
-// across a slanted edge with a half-gap of `half_gap` model units, world range registration, and an unsealed HUD mark.
-void write_view(List& list, int views, int player, const Rect& v, int16_t half_gap, bool register_world)
+struct ViewStyle {
+    uint32_t wall_left = kWallLeft;
+    uint32_t wall_right = kWallRight;
+    bool held_weapon_depth_clear = false;
+    bool full_camera_panels = false;
+};
+
+// Draws one view: panel, viewport, scissor, depth clear, fog red colour clear, two depth-tested wide wall quads
+// spanning the full 16:9 widescreen panel (including side wings outside 4:3) and meeting across a slanted edge with
+// a half-gap of `half_gap` model units, optional held-weapon partial depth clear (Player_DrawHeldWeapon ->
+// SetN64_ClearDepthRect), world range registration, anchored HUD marks, and optional border panel span.
+void write_view(List& list, int views, int player, const Rect& v, int16_t half_gap, bool register_world,
+                const ViewStyle& style = {})
 {
     n64c_f3d_panel_begin(list.root(), list.cursor(), views, v.left, v.Right());
     const void* world_begin = list.cursor();
@@ -140,7 +161,8 @@ void write_view(List& list, int views, int player, const Rect& v, int16_t half_g
     // Fog red clear over the view rectangle (Camera_SetupViewportAndFog).
     list.fill(kFogRgb, v.left, v.top, v.Right() - 1.0f, v.Bottom() - 1.0f);
 
-    // Opaque Z-buffered 1-cycle walls: left and right panels meeting on a slanted seam with a sub-pixel gap.
+    // Opaque Z-buffered 1-cycle walls: left and right panels spanning x = -1600..1600 at z = 1000 (past 4:3 into
+    // full 16:9 side wings) meeting on a slanted seam with a sub-pixel gap.
     // Sky remains above y = 600 and below y = -600 so the test verifies the seal leaves sky untouched.
     list.emit(0xe7000000u, 0);
     list.emit(0xef000000u, 0x00552230u); // 1-cycle, G_RM_ZB_OPA_SURF | G_RM_ZB_OPA_SURF2
@@ -155,14 +177,14 @@ void write_view(List& list, int views, int player, const Rect& v, int16_t half_g
     };
     const int16_t seam_bot = -90;
     const int16_t seam_top = 90;
-    vtx[0] = make_vtx(-750, -600, 1000, kWallLeft);
-    vtx[1] = make_vtx((int16_t)(seam_bot - half_gap), -600, 1000, kWallLeft);
-    vtx[2] = make_vtx((int16_t)(seam_top - half_gap), 600, 1000, kWallLeft);
-    vtx[3] = make_vtx(-750, 600, 1000, kWallLeft);
-    vtx[4] = make_vtx((int16_t)(seam_bot + half_gap), -600, 1000, kWallRight);
-    vtx[5] = make_vtx(750, -600, 1000, kWallRight);
-    vtx[6] = make_vtx(750, 600, 1000, kWallRight);
-    vtx[7] = make_vtx((int16_t)(seam_top + half_gap), 600, 1000, kWallRight);
+    vtx[0] = make_vtx(-1600, -600, 1000, style.wall_left);
+    vtx[1] = make_vtx((int16_t)(seam_bot - half_gap), -600, 1000, style.wall_left);
+    vtx[2] = make_vtx((int16_t)(seam_top - half_gap), 600, 1000, style.wall_left);
+    vtx[3] = make_vtx(-1600, 600, 1000, style.wall_left);
+    vtx[4] = make_vtx((int16_t)(seam_bot + half_gap), -600, 1000, style.wall_right);
+    vtx[5] = make_vtx(1600, -600, 1000, style.wall_right);
+    vtx[6] = make_vtx(1600, 600, 1000, style.wall_right);
+    vtx[7] = make_vtx((int16_t)(seam_top + half_gap), 600, 1000, style.wall_right);
 
     list.emit(0x01008010u, kVertices + 128 * player); // G_VTX 8 vertices into 0..7
     list.emit(0x05000204u, 0);                        // left quad
@@ -170,17 +192,63 @@ void write_view(List& list, int views, int player, const Rect& v, int16_t half_g
     list.emit(0x05080a0cu, 0);                        // right quad
     list.emit(0x05080c0eu, 0);
 
+    // Held weapon partial depth clear (Player_DrawHeldWeapon -> SetN64_ClearDepthRect): clears depth in the lower
+    // right weapon sub-rect and restores gDPSetColorImage(kColor) inside the world range before kWorldEnd.
+    if (style.held_weapon_depth_clear) {
+        const float wl = v.left + v.width * 0.65f;
+        const float wr = v.left + v.width * 0.90f;
+        const float wt = v.top + v.height * 0.65f;
+        const float wb = v.top + v.height * 0.90f;
+        list.emit(0xe7000000u, 0);
+        list.emit(0xff100000u | (kNativeW - 1u), kZBuf);
+        list.emit(0xef300000u, 0x00000000u);
+        list.emit(0xf7000000u, 0xfffcfffcu);
+        list.emit(0xf6000000u | List::xy(wr, wb), List::xy(wl, wt));
+        list.emit(0xff100000u | (kNativeW - 1u), kColor);
+        list.emit(0xe7000000u, 0);
+    }
+
     if (register_world) {
         n64c_f3d_world_range(list.root(), world_begin, list.cursor(), &dummy_cameras[player],
                              list.base() + kMatrices);
     }
 
-    // Small post-world overlay mark inside the panel (drawn after world_end, like HUD/overlays).
-    list.fill(kHudMark, v.left + 8.0f, v.top + 8.0f, v.left + 16.0f, v.top + 14.0f);
+    // Post-world HUD overlay marks inside the panel (anchored left and right, like Player_DrawHeadsUpDisplay).
+    if (style.full_camera_panels) {
+        n64c_f3d_hud_begin(N64C_HUD_LEFT, list.root(), list.cursor(), views);
+        list.fill(kHudMark, v.left + 8.0f, v.top + 8.0f, v.left + 16.0f, v.top + 14.0f);
+        n64c_f3d_hud_end(list.cursor());
+        n64c_f3d_hud_begin(N64C_HUD_RIGHT, list.root(), list.cursor(), views);
+        list.fill(kHudMark, v.Right() - 16.0f, v.top + 8.0f, v.Right() - 8.0f, v.top + 14.0f);
+        n64c_f3d_hud_end(list.cursor());
+    } else {
+        list.fill(kHudMark, v.left + 8.0f, v.top + 8.0f, v.left + 16.0f, v.top + 14.0f);
+    }
     n64c_f3d_panel_end(list.root(), list.cursor(), views);
+
+    // Second panel span for viewport borders (Camera_DrawViewportBorder in CAMERA.c).
+    if (style.full_camera_panels && views > 1) {
+        n64c_f3d_panel_begin(list.root(), list.cursor(), views, v.left, v.Right());
+        const struct {
+            int side;
+            float l, t, r, b;
+        } edges[] = {
+            {N64C_HUD_TOP, v.left, v.top, v.Right() - 1.0f, v.top + 1.0f},
+            {N64C_HUD_BOTTOM, v.left, v.Bottom() - 2.0f, v.Right() - 1.0f, v.Bottom() - 1.0f},
+            {N64C_HUD_LEFT, v.left, v.top, v.left + 1.0f, v.Bottom() - 1.0f},
+            {N64C_HUD_RIGHT, v.Right() - 2.0f, v.top, v.Right() - 1.0f, v.Bottom() - 1.0f},
+        };
+        for (const auto& e : edges) {
+            n64c_f3d_border_begin(e.side, list.root(), list.cursor());
+            list.fill(kBorderColor, e.l, e.t, e.r, e.b);
+            n64c_f3d_border_end(list.cursor());
+        }
+        n64c_f3d_panel_end(list.root(), list.cursor(), views);
+    }
 }
 
-void write_frame(std::vector<uint32_t>& ram, const Layout& layout, int16_t half_gap, bool register_world)
+void write_frame(std::vector<uint32_t>& ram, const Layout& layout, int16_t half_gap, bool register_world,
+                 const ViewStyle& style = {}, bool clear_whole = true)
 {
     std::fill(ram.begin(), ram.end(), 0u);
     // Perspective projection (w = z, z_ndc = 0.5 - 200/z): at z=1000..1100, window depth is ~0.65..0.66 (< 1.0).
@@ -191,20 +259,22 @@ void write_frame(std::vector<uint32_t>& ram, const Layout& layout, int16_t half_
 
     List list{ram, kList};
     list.emit(0xfe000000u, kZBuf);
-    list.emit(0xff100000u | (kNativeW - 1u), kColor);
-    list.scissor(0, 0, kNativeW - 1, kNativeH - 1);
-    list.fill(0x000000u, 0, 0, kNativeW - 1, kNativeH - 1);
+    if (clear_whole) {
+        list.emit(0xff100000u | (kNativeW - 1u), kColor);
+        list.scissor(0, 0, kNativeW - 1, kNativeH - 1);
+        list.fill(0x000000u, 0, 0, kNativeW - 1, kNativeH - 1);
+    }
     for (int i = 0; i < layout.views; ++i)
-        write_view(list, layout.views, i, layout.view[i], half_gap, register_world);
+        write_view(list, layout.views, i, layout.view[i], half_gap, register_world, style);
     list.emit(0xe7000000u, 0);
     list.emit(0xdf000000u, 0);
 }
 
 std::vector<uint32_t> run_and_read(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ram,
                                    const Layout& layout, int16_t half_gap, bool register_world,
-                                   const std::string& label)
+                                   const std::string& label, const ViewStyle& style = {}, bool clear_whole = true)
 {
-    write_frame(ram, layout, half_gap, register_world);
+    write_frame(ram, layout, half_gap, register_world, style, clear_whole);
     N64cDlStats stats{};
     const int cmds = n64c_f3d_run(f3d, &mem, kList, &stats);
     check(cmds > 0 && !stats.bad && !stats.unknown, label + ": display list runs cleanly");
@@ -262,11 +332,70 @@ void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ra
             }
         }
         const std::string vp = prefix + " view " + std::to_string(i + 1);
-        std::printf("split_seam: %s: raw_seams=%d sealed_seams=%d sky=%d/%d\n", vp.c_str(), raw_seams, sealed_seams,
-                    sky_kept, sky_raw);
+        const int mid_y = (y0 + y1) / 2;
+        const int left_wing_x = x0 + 8;
+        const int right_wing_x = x1 - 9;
+        const bool wings_filled =
+            rgb_near(rgb_at(sealed, kWinW, left_wing_x, mid_y), kWallLeft) &&
+            rgb_near(rgb_at(sealed, kWinW, right_wing_x, mid_y), kWallRight);
+        std::printf("split_seam: %s: raw_seams=%d sealed_seams=%d sky=%d/%d wings=%s\n", vp.c_str(), raw_seams,
+                    sealed_seams, sky_kept, sky_raw, wings_filled ? "ok" : "CLIPPED");
         check(raw_seams >= 10, vp + ": unsealed frame reproduces fog red wall seam pixels");
         check(sealed_seams == 0, vp + ": sealed frame has zero fog red wall seam pixels");
         check(sky_raw >= 100 && sky_kept == sky_raw, vp + ": fog red sky outside walls stays intact");
+        check(wings_filled, vp + ": 3D walls reach both outer widescreen panel wings");
+    }
+}
+
+// Exercises the exact CAMERA.c split screen sequence (anchored HUD spans, second border panel span, held weapon
+// mid-world SetN64_ClearDepthRect partial depth clear) across two movement frames without a full-screen clear
+// between frames, verifying every view renders and updates both outer widescreen wings outside 4:3 and stays sealed.
+void check_wide_movement_and_held_weapon(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ram,
+                                         const Layout& layout, int msaa, int scale = 100)
+{
+    char err[128] = {};
+    check(n64c_f3d_render_scale(f3d, scale, err, sizeof err) != 0,
+          std::string(layout.name) + " wide+weapon: set scale " + std::to_string(scale));
+    const std::string prefix = std::string(layout.name) + " wide+weapon scale=" + std::to_string(scale) +
+                               (msaa > 1 ? " msaa=" + std::to_string(msaa) : " msaa=1");
+    const ViewStyle frame1_style = {kWallLeft, kWallRight, true, true};
+    const ViewStyle frame2_style = {kWallLeftMoved, kWallRightMoved, true, true};
+    const auto joined = run_and_read(f3d, mem, ram, layout, 0, false, prefix + " joined", frame1_style, true);
+    const auto raw = run_and_read(f3d, mem, ram, layout, 1, false, prefix + " raw", frame1_style, true);
+    const auto frame1 = run_and_read(f3d, mem, ram, layout, 1, true, prefix + " frame1", frame1_style, true);
+    // Movement frame: no whole-screen clear, updated wall colours in all views including side wings outside 4:3.
+    const auto frame2 = run_and_read(f3d, mem, ram, layout, 1, true, prefix + " frame2", frame2_style, false);
+    const auto is_seam_red = [msaa](Rgb c) { return msaa > 1 ? part_reddish(c) : reddish(c); };
+
+    for (int i = 0; i < layout.views; ++i) {
+        int x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+        view_pixel_bounds(layout, i, x0, x1, y0, y1);
+        int raw_seams = 0, f1_seams = 0, f2_seams = 0;
+        for (int y = y0 + 4; y < y1 - 4; ++y) {
+            for (int x = x0 + 4; x < x1 - 4; ++x) {
+                if (is_seam_red(rgb_at(joined, kWinW, x, y))) continue;
+                if (is_seam_red(rgb_at(raw, kWinW, x, y))) ++raw_seams;
+                if (is_seam_red(rgb_at(frame1, kWinW, x, y))) ++f1_seams;
+                if (is_seam_red(rgb_at(frame2, kWinW, x, y))) ++f2_seams;
+            }
+        }
+        const int mid_y = (y0 + y1) / 2;
+        const int left_wing_x = x0 + 8;
+        const int right_wing_x = x1 - 9;
+        const bool f1_wings =
+            rgb_near(rgb_at(frame1, kWinW, left_wing_x, mid_y), kWallLeft) &&
+            rgb_near(rgb_at(frame1, kWinW, right_wing_x, mid_y), kWallRight);
+        const bool f2_wings =
+            rgb_near(rgb_at(frame2, kWinW, left_wing_x, mid_y), kWallLeftMoved) &&
+            rgb_near(rgb_at(frame2, kWinW, right_wing_x, mid_y), kWallRightMoved);
+        const std::string vp = prefix + " view " + std::to_string(i + 1);
+        std::printf("split_seam: %s: raw_seams=%d f1_seams=%d f2_seams=%d f1_wings=%s f2_wings=%s\n", vp.c_str(),
+                    raw_seams, f1_seams, f2_seams, f1_wings ? "ok" : "FAIL", f2_wings ? "ok" : "FAIL");
+        check(raw_seams >= 10, vp + ": unsealed held-weapon frame reproduces fog red wall seams");
+        check(f1_seams == 0, vp + ": frame 1 stays sealed after held-weapon SetN64_ClearDepthRect");
+        check(f2_seams == 0, vp + ": frame 2 stays sealed after held-weapon SetN64_ClearDepthRect");
+        check(f1_wings, vp + ": frame 1 renders full widescreen side wings outside 4:3");
+        check(f2_wings, vp + ": frame 2 updates both widescreen side wings across movement");
     }
 }
 } // namespace
@@ -319,17 +448,30 @@ int main(int argc, char** argv)
     check_layout(f3d.get(), mem, ram, find_layout("4p"), 100);
     check_layout(f3d.get(), mem, ram, find_layout("4p"), 50);
 
+    // Full CAMERA.c sequence with wide wings outside 4:3, movement frame updates, and held-weapon partial depth clear
+    // under MSAA 1x (off): 1P (native and scaled world target), 2P horizontal (P1 and P2), 3P centre, and 4P.
+    check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("1p"), 0, 100);
+    check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("1p"), 0, 50);
+    check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("2p-horizontal"), 0, 100);
+    check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("3p-centre"), 0, 100);
+    check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("4p"), 0, 100);
+
 #if RAGE_NATIVE_SETTINGS
     // End-to-end MSAA 4x and 2x through GfxRenderingAPIOGL multisample textures, F3dTargetSync, and per-sample
-    // F3dWorldTarget::SealInPlace before resolve: single view (scale 100 and 50), 2-view and 4-view split screen,
-    // followed by returning cleanly to MSAA off.
+    // F3dWorldTarget::SealInPlace before resolve: single view (scale 100 and 50), 2-view (horizontal and vertical),
+    // 3-view, and 4-view split screen, plus full wide movement + held-weapon depth clear coverage, followed by
+    // returning cleanly to MSAA off.
     check(n64c_f3d_msaa_supported(f3d.get(), 4) != 0, "offscreen GL supports 4x MSAA");
     if (n64c_f3d_msaa_supported(f3d.get(), 4)) {
         n64c_f3d_advanced_video(f3d.get(), 0, 4, 0);
         check_layout(f3d.get(), mem, ram, find_layout("1p"), 100, 4);
         check_layout(f3d.get(), mem, ram, find_layout("1p"), 50, 4);
+        check_layout(f3d.get(), mem, ram, find_layout("2p-horizontal"), 100, 4);
         check_layout(f3d.get(), mem, ram, find_layout("2p-vertical"), 100, 4);
+        check_layout(f3d.get(), mem, ram, find_layout("3p-centre"), 100, 4);
         check_layout(f3d.get(), mem, ram, find_layout("4p"), 100, 4);
+        check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("2p-horizontal"), 4);
+        check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("4p"), 4);
     }
     if (n64c_f3d_msaa_supported(f3d.get(), 2)) {
         n64c_f3d_advanced_video(f3d.get(), 0, 2, 0);

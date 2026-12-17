@@ -144,6 +144,12 @@ int n64c_f3d_vsync(N64cF3d *f, int on) { (void)f; return on != 0; }
 int n64c_f3d_vsync_available(const N64cF3d *f) { (void)f; return 1; }
 void n64c_f3d_window_shot(N64cF3d *f, const char *path) { (void)f; (void)path; }
 int n64c_f3d_window_shot_pending(const N64cF3d *f) { (void)f; return 0; }
+void n64c_f3d_window_capture_arm(N64cF3d *f) { (void)f; }
+int n64c_f3d_window_capture_read(N64cF3d *f, uint32_t phys, uint32_t *out, uint32_t w, uint32_t h)
+{
+    (void)f; (void)phys; (void)out; (void)w; (void)h;
+    return 0;
+}
 void n64c_f3d_set_lifecycle_hook(N64cF3d *f, N64cF3dLifecycleHook hook, void *user) { (void)f; (void)hook; (void)user; }
 int n64c_f3d_paused(const N64cF3d *f) { (void)f; return 0; }
 uint64_t n64c_f3d_lifecycle_epoch(const N64cF3d *f) { (void)f; return 0; }

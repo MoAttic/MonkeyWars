@@ -6,7 +6,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 /* audio_abi: N64aFlavour of the game's audio microcode, or -1 to refuse audio tasks. */
-/* window_width/height 0: offscreen software rendering (capture); otherwise a visible window of that size. */
+/* window_width/height 0: offscreen software rendering at width x height; otherwise a window of window_width x
+ * window_height (offscreen software when n64c_boot_frame_host set offscreen, else visible). */
 /* Program and user files for the renderer (shader archive, settings file; NULL: beside the executable) and an
  * offscreen live run (no visible window). Applies to the next n64c_boot_frame_start. */
 void n64c_boot_frame_host(const char *shaders,const char *settings,int offscreen);

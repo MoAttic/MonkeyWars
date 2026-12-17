@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Public original-source frame capture. No replay inputs or fabricated tasks. Graphics tasks run
  * through the Fast3D renderer (fast3d/n64c_f3d.h) on an offscreen window; the capture reads back
- * the colour image the VI was last given. */
+ * the composed window picture the VI last presented. */
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 #include "mixer/release_audio_runtime.h"
 #endif
@@ -51,7 +51,7 @@ FILE *n64c_frame_fopen_new(const char *path)
 
 static struct {
     u32 tasks,audio_tasks,ram_bytes,shown;
-    u32 submitted,gfx_submitted,progress_tasks;
+    u32 submitted,gfx_submitted,progress_tasks,capture_retrace;
     int closed,window; /* window: a live run with a visible window (vsync means something there) */
     u64 commands;
     void *presented;
@@ -509,6 +509,8 @@ static void present(void *fb,void *user)
     n64c_f3d_vi_scanout(frame.f3d,scanout);
     if (live_running) n64c_frame_rig_shot();
     if (!live_running && !n64c_f3d_events(frame.f3d)) frame.closed=1;
+    if (frame.capture_retrace && osViGetRetraceCount()==frame.capture_retrace)
+        n64c_f3d_window_capture_arm(frame.f3d);
     /* Decide which picture to swap after all tasks and the VI latch have been observed. */
     if (!(live_running && unlock.on) && !flip_vi(physical)) frame.closed=1;
     N64C_ZONE_END(zp);
@@ -708,7 +710,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 w
 #endif
     n64c_f3d_unlock(frame.f3d,0);
     frame.window=live && !host.offscreen;
-    if (live) n64c_boot_stop_hook=live_stop;
+    if (frame.window) n64c_boot_stop_hook=live_stop;
     return 1;
 }
 /* What the window realized: its drawable pixels and the render scale the target really has (the window may differ from
@@ -1000,42 +1002,72 @@ static uint32_t *read_presented(u32 width,u32 height,int quiet,int shown)
     }
     return pixels;
 }
-/* Writes the presented image as a binary PPM; never replaces an existing file. */
-static int write_presented(const char *path,u32 width,u32 height)
+/* Writes RGBA8 pixels (red in the low byte, top row first) as a binary PPM; never replaces an existing file. */
+static int write_ppm(const char *path,const uint32_t *pixels,u32 width,u32 height)
 {
-    uint32_t *pixels=read_presented(width,height,0,0);
-    if (!pixels) return 0;
     FILE *out=n64c_frame_fopen_new(path);
-    if (!out) { free(pixels);perror("boot-frame output");return 0; }
+    if (!out) { perror("boot-frame output");return 0; }
     int ok=fprintf(out,"P6\n%u %u\n255\n",width,height)>0;
     for (size_t i=0;i<(size_t)width*height && ok;i++) {
         unsigned char rgb[3]={(unsigned char)pixels[i],(unsigned char)(pixels[i]>>8),(unsigned char)(pixels[i]>>16)};
         ok=fwrite(rgb,1,3,out)==3;
     }
-    free(pixels);
     if (fclose(out)) ok=0;
     if (!ok) (void)remove(path);
+    return ok;
+}
+/* Writes the presented surface as a binary PPM; never replaces an existing file. */
+static int write_presented(const char *path,u32 width,u32 height)
+{
+    uint32_t *pixels=read_presented(width,height,0,0);
+    if (!pixels) return 0;
+    const int ok=write_ppm(path,pixels,width,height);
+    free(pixels);
+    return ok;
+}
+/* Writes the composed window picture retained on the target retrace; never replaces an existing file. */
+static int write_window_capture(const char *path,u32 width,u32 height)
+{
+    const u32 physical=n64c_memory_physical(frame.presented);
+    uint32_t *pixels=malloc((size_t)width*height*sizeof *pixels);
+    if (!pixels) return 0;
+    if (!n64c_f3d_window_capture_read(frame.f3d,physical,pixels,width,height)) {
+        u32 ww=0,wh=0,rw=0,rh=0;
+        n64c_f3d_sizes(frame.f3d,&ww,&wh,&rw,&rh);
+        if (ww && wh && (ww!=width || wh!=height))
+            fprintf(stderr,"boot-frame: composed window %ux%u does not match requested capture %ux%u\n",
+                    ww,wh,width,height);
+        else
+            fprintf(stderr,"boot-frame: presented surface 0x%08x was never rendered\n",physical);
+        free(pixels);
+        return 0;
+    }
+    const int ok=write_ppm(path,pixels,width,height);
+    free(pixels);
     return ok;
 }
 
 int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
 {
     if (!path || !retrace || !width || !height || width>4096 || height>4096) return 0;
+    frame.capture_retrace=retrace;
     while (osViGetRetraceCount()<retrace && !n64c_wake_requested()) {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-        if (!release_audio_service()) return 0;
+        if (!release_audio_service()) { frame.capture_retrace=0;return 0; }
 #endif
         if (!n64c_frame()) {
+            frame.capture_retrace=0;
             fprintf(stderr,"boot-frame: no live original threads\n");
             return 0;
         }
         telemetry_frame_done();
     }
+    frame.capture_retrace=0;
     if (osViGetRetraceCount()!=retrace || !frame.tasks || !frame.presented) {
         fprintf(stderr,"boot-frame: no accepted presentation at retrace %u\n",retrace);
         return 0;
     }
-    if (!write_presented(path,width,height)) return 0;
+    if (!write_window_capture(path,width,height)) return 0;
     u32 physical=n64c_memory_physical(frame.presented);
     fprintf(stderr,"boot-frame: retrace=%u tasks=%u audio=%u commands=%llu surface=0x%08x\n",
             retrace,frame.tasks,frame.audio_tasks,(unsigned long long)frame.commands,physical);

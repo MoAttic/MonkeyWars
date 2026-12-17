@@ -112,6 +112,12 @@ void n64c_f3d_topology(const N64cF3d *f3d, N64cOutputTopology *topology);
 /* Writes the next presented window picture, overlay included, to path as a PPM (evidence). */
 void n64c_f3d_window_shot(N64cF3d *f3d, const char *path);
 int n64c_f3d_window_shot_pending(const N64cF3d *f3d);
+/* Retain the next presented window picture (composed at the window's output size, overlays included) for readback. */
+void n64c_f3d_window_capture_arm(N64cF3d *f3d);
+/* Copy the retained composed window picture for physical address phys into rgba (RGBA8, red in the low byte,
+ * top row first) at w x h, then clear the retained buffer. Returns 0 when no picture was retained, phys was never
+ * rendered, or the window output dimensions do not match w x h. */
+int n64c_f3d_window_capture_read(N64cF3d *f3d, uint32_t phys, uint32_t *rgba, uint32_t w, uint32_t h);
 #if RAGE_NATIVE_SETTINGS
 /* Final screen command of the displayed selection in quarter pixels. Negative when absent. */
 void n64c_f3d_shown_cursor(const N64cF3d *f3d, int *x, int *y);

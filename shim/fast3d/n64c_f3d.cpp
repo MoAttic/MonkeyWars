@@ -299,6 +299,11 @@ struct N64cF3d {
     std::string overlay;                        // the options screen's text, drawn over every presented picture
     int overlay_selected = -1, overlay_scale = 3;
     std::string window_shot;                    // a file the next presented window picture (overlay included) is written to
+    bool window_capture_armed = false;          // retain the next presented window picture for readback
+    bool window_capture_valid = false;          // true when the retained picture presented a rendered surface
+    uint32_t window_capture_phys = 0;
+    uint32_t window_capture_w = 0, window_capture_h = 0;
+    std::vector<uint32_t> window_capture_rgba;  // top row first, RGBA8 (red in the low byte)
     uint64_t texture_task_serial = 0;           // monotonic live-task counter for once-per-task texture hash checks
 };
 // The game surfaces presented since the cartridge last drew into them: the next draw into one starts a new frame there,
@@ -2731,14 +2736,20 @@ static void compose_native_overlays(N64cF3d* f3d, uint32_t ww, uint32_t wh)
     }
 }
 
-// The window's picture as a binary PPM (rows top to bottom), for the options screen's evidence.
-static void write_window_shot(const char* path, uint32_t w, uint32_t h)
+static std::vector<uint8_t> read_window_rgba(uint32_t w, uint32_t h, const char* label)
 {
     std::vector<uint8_t> rgba((size_t)w * h * 4);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, (GLsizei)w, (GLsizei)h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-    gl_check("window shot glReadPixels");
+    gl_check(label);
+    return rgba;
+}
+
+// The window's picture as a binary PPM (rows top to bottom), for the options screen's evidence.
+static void write_window_shot(const char* path, uint32_t w, uint32_t h)
+{
+    const auto rgba = read_window_rgba(w, h, "window shot glReadPixels");
     FILE* f = fopen(path, "wb");
     if (!f)
         return;
@@ -3517,6 +3528,27 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
     if (f3d->trace_cursor)
         hash_window_tiles(f3d, ww, wh);
 #endif
+    if (f3d->window_capture_armed) {
+        f3d->window_capture_armed = false;
+        f3d->window_capture_valid = false;
+        f3d->window_capture_rgba.clear();
+        f3d->window_capture_phys = phys;
+        f3d->window_capture_w = ww;
+        f3d->window_capture_h = wh;
+        if (presented_surface) {
+            const auto raw = read_window_rgba(ww, wh, "window capture glReadPixels");
+            f3d->window_capture_rgba.resize((size_t)ww * wh);
+            for (uint32_t y = 0; y < wh; y++) {
+                const uint8_t* row = &raw[(size_t)(wh - 1 - y) * ww * 4];
+                uint32_t* dst = &f3d->window_capture_rgba[(size_t)y * ww];
+                for (uint32_t x = 0; x < ww; x++) {
+                    const uint8_t* p = row + (size_t)x * 4;
+                    dst[x] = (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+                }
+            }
+            f3d->window_capture_valid = true;
+        }
+    }
     if (!f3d->window_shot.empty()) {
         std::fprintf(stderr, "boot-render-scale: capture %s world=%ux%u output=%ux%u\n",
                      f3d->window_shot.c_str(), render_width, render_height, ww, wh);
@@ -3589,6 +3621,30 @@ extern "C" void n64c_f3d_overlay(N64cF3d* f3d, const char* text, int selected_li
 }
 extern "C" void n64c_f3d_window_shot(N64cF3d* f3d, const char* path) { f3d->window_shot = path ? path : ""; }
 extern "C" int n64c_f3d_window_shot_pending(const N64cF3d* f3d) { return !f3d->window_shot.empty(); }
+extern "C" void n64c_f3d_window_capture_arm(N64cF3d* f3d)
+{
+    f3d->window_capture_armed = true;
+    f3d->window_capture_valid = false;
+    f3d->window_capture_rgba.clear();
+    f3d->window_capture_phys = 0;
+    f3d->window_capture_w = f3d->window_capture_h = 0;
+}
+extern "C" int n64c_f3d_window_capture_read(N64cF3d* f3d, uint32_t phys, uint32_t* rgba, uint32_t w, uint32_t h)
+{
+    const bool ok = f3d && rgba && f3d->window_capture_valid && f3d->window_capture_phys == phys &&
+                    f3d->window_capture_w == w && f3d->window_capture_h == h &&
+                    f3d->window_capture_rgba.size() == (size_t)w * h;
+    if (ok)
+        std::memcpy(rgba, f3d->window_capture_rgba.data(), (size_t)w * h * sizeof(uint32_t));
+    if (f3d) {
+        f3d->window_capture_armed = false;
+        f3d->window_capture_valid = false;
+        f3d->window_capture_rgba.clear();
+        f3d->window_capture_phys = 0;
+        f3d->window_capture_w = f3d->window_capture_h = 0;
+    }
+    return ok ? 1 : 0;
+}
 static int report(bool ok, const std::string& reason, char* error, size_t capacity)
 {
     if (!ok && error && capacity)

@@ -26,10 +26,10 @@
 #define HUD_ANCHOR_TOP N64C_HUD_TOP
 #define HUD_ANCHOR_BOTTOM N64C_HUD_BOTTOM
 
-/* The damage and hurt flash corners, measured from the view's centre by a signed x offset, are an overlay of the whole
-   view: a single view stretches them edge to edge on a widescreen target, and a split screen panel places each corner
-   at the edge on its offset's side (a negative offset is the left edge's, any other the right edge's). */
-#define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? N64C_HUD_STRETCH_LEFT : N64C_HUD_STRETCH_RIGHT)
+/* The damage, toxic, and frozen flash corners (sprite 520), measured from the view's centre by a signed x offset:
+   each corner anchors to the edge on its offset's side without horizontal stretching, keeping the 4:3 inset on
+   HUD LAYOUT CENTRE and moving to the screen or split panel corners on HUD LAYOUT CORNERS. */
+#define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? N64C_HUD_LEFT : N64C_HUD_RIGHT)
 
 /* An element of one player's view: a split screen keeps it in its panel. */
 #define HUD_ANCHOR_BEGIN(anchor) \

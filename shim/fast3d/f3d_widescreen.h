@@ -168,10 +168,7 @@ enum : unsigned {
     WideWhole = 4,
     WideTop = 8,
     WideBottom = 16,
-    WideVertical = 24,
-    // A HUD overlay of the whole view the game declares (the hurt flash, n64c_hud.h N64C_HUD_STRETCH_*): it stretches
-    // edge to edge (WideStretchClipX, WideStretchScissor).
-    WideStretch = 32
+    WideVertical = 24
 };
 
 // The native side edges a fill's x span (U10.2, in a native_w pixel wide image) lies on.
@@ -447,25 +444,6 @@ inline float WideVerticalMargin(float target_h, float k)
 inline float WideHudShift(unsigned anchor, float pillar)
 {
     return anchor == WideLeft ? -pillar : anchor == WideRight ? pillar : 0.0f;
-}
-
-// The hurt flash covers the cartridge's 4:3 view with its four corner sprites. On a target wider than 4:3 the game
-// declares it a whole view overlay (WideStretch): each vertex's clip x, already compressed by 1/k into the 4:3 frame,
-// stretches back by k about the target centre, so the flash reaches both target edges with no pillar left uncovered.
-inline float WideStretchClipX(float x, float k)
-{
-    return x * std::max(k, 1.0f);
-}
-
-// The scissor of a whole view overlay takes the same stretch about the target centre, held inside the target.
-template <class Area> Area WideStretchScissor(const Area& frame, float target_w, float k)
-{
-    Area area = frame;
-    const float c = target_w * 0.5f, kk = std::max(k, 1.0f);
-    const float left = std::clamp(c + ((float)frame.x - c) * kk, 0.0f, target_w);
-    const float right = std::clamp(c + ((float)frame.x + (float)frame.width - c) * kk, 0.0f, target_w);
-    WideStore(area, { left, right - left });
-    return area;
 }
 
 // A draw-local scissor that opens toward the shifted primitive, including scissors inset from the frame edges.

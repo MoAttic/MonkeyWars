@@ -6,12 +6,8 @@
 extern "C" {
 #endif
 
-/* The view edge a HUD element is placed from, or the side of a view border rectangle. A STRETCH anchor is a part of
- * an overlay of the whole view (the hurt flash corners) on the left or right of the view's centre: on a widescreen
- * target a single view stretches it edge to edge whatever the HUD layout, and a split screen panel places it as LEFT
- * or RIGHT. */
-enum { N64C_HUD_LEFT = 1, N64C_HUD_RIGHT = 2, N64C_HUD_TOP = 3, N64C_HUD_BOTTOM = 4, N64C_HUD_STRETCH_LEFT = 5,
-       N64C_HUD_STRETCH_RIGHT = 6 };
+/* The view edge a HUD element is placed from, or the side of a view border rectangle. */
+enum { N64C_HUD_LEFT = 1, N64C_HUD_RIGHT = 2, N64C_HUD_TOP = 3, N64C_HUD_BOTTOM = 4 };
 /* A HUD element declares its anchor: its draws are written between begin and end, root is the task's command list and
  * cursor the write position at each call, and the element is placed from the view's left or right edge (its x is
  * measured from view->x or from view->x + view->width). On a widescreen target with the corner layout the element

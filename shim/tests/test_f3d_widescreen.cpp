@@ -426,39 +426,40 @@ Area play_stretched(float x, float w) { return { (int16_t)(x * kPlayRatio), 0, (
 // Where Fast3D draws a fill's x (U10.2, FILL mode's extra pixel already added): ndc = u / (4 * 240) - 1, then 1/k.
 float fill_px(int32_t u) { return ((float)u / 960.0f - 1.0f) / kK * 640.0f + 640.0f; }
 
-// The hurt flash (a whole view overlay, WideStretch) at 4:3, 16:9, 21:9 and 20:9 (2400x1080): its corners span the 4:3
-// frame in clip space (x from -1/k to 1/k) and stretch to both target edges with no pillar left. Its scissor, the 4:3
-// frame, opens edge to edge too, and at 4:3 nothing moves.
-void hurt_flash_stretches_edge_to_edge()
+// The hurt, toxic, and frozen flash corners (sprite 520) never stretch horizontally on any aspect ratio.
+// On HUD LAYOUT CENTRE they stay inside the centred 4:3 inset; on HUD LAYOUT CORNERS they shift by -/+ pillar
+// to the outer screen edges while keeping their exact unstretched 4:3 width.
+void hurt_flash_anchors_without_squish()
 {
     static const struct { const char* name; float w, h; } targets[] = {
         {"4:3 1440x1080", 1440.0f, 1080.0f}, {"16:9 1920x1080", 1920.0f, 1080.0f},
-        {"21:9 2560x1080", 2560.0f, 1080.0f}, {"20:9 2400x1080", 2400.0f, 1080.0f}};
+        {"21:9 2560x1080", 2560.0f, 1080.0f}, {"20:9 2400x1080", 2400.0f, 1080.0f},
+        {"portrait 540x960", 540.0f, 960.0f}};
+    constexpr float kInset = 18.0f, kWidth = 36.0f, kNative = 480.0f;
     for (const auto& t : targets) {
         char what[160];
         const float k = N64c::WideScaleX((uint32_t)t.w, (uint32_t)t.h);
-        // The flash's outer corner edges in clip space after the 1/k compression, and its inner edge at the centre.
-        const float left = N64c::WideStretchClipX(-1.0f / k, k), right = N64c::WideStretchClipX(1.0f / k, k);
-        std::snprintf(what, sizeof what, "%s: the hurt flash reaches both target edges", t.name);
-        check(near(left, -1.0f, 1e-5f) && near(right, 1.0f, 1e-5f), what);
-        std::snprintf(what, sizeof what, "%s: the hurt flash keeps its centre", t.name);
-        check(near(N64c::WideStretchClipX(0.0f, k), 0.0f, 1e-6f), what);
+        const float pillar = N64c::WidePillar(t.w, k);
         const auto frame = N64c::WideFrameSpan(0.0f, t.w, t.w, k);
-        Area scissor{(int16_t)std::lround(frame.x), 0, (uint32_t)std::lround(frame.w), (uint32_t)t.h};
-        const Area open = N64c::WideStretchScissor(scissor, t.w, k);
-        std::snprintf(what, sizeof what, "%s: the hurt flash scissor opens edge to edge (%d + %u)", t.name, open.x,
-                      open.width);
-        check(open.x == 0 && open.width == (uint32_t)t.w, what);
-        // An inset scissor stays inside the target and keeps its centre.
-        Area inset{(int16_t)std::lround(frame.x + 40.0f), 0, (uint32_t)std::lround(frame.w - 80.0f), (uint32_t)t.h};
-        const Area inner = N64c::WideStretchScissor(inset, t.w, k);
-        std::snprintf(what, sizeof what, "%s: an inset flash scissor stays in the target about its centre", t.name);
-        check(inner.x >= 0 && inner.x + inner.width <= (uint32_t)t.w &&
-                  near(inner.x + inner.width / 2.0f, t.w / 2.0f, 1.0f),
+        const float px = frame.w / kNative;
+        const float left0 = frame.x + kInset * px, left1 = left0 + kWidth * px;
+        const float right1 = frame.x + frame.w - kInset * px, right0 = right1 - kWidth * px;
+        const float shift_l = N64c::WideHudShift(N64c::WideLeft, pillar);
+        const float shift_r = N64c::WideHudShift(N64c::WideRight, pillar);
+        std::snprintf(what, sizeof what, "%s: flash corners keep native width with zero horizontal stretch", t.name);
+        check(near((left1 + shift_l) - (left0 + shift_l), kWidth * px, 1e-4f) &&
+                  near((right1 + shift_r) - (right0 + shift_r), kWidth * px, 1e-4f),
               what);
+        std::snprintf(what, sizeof what, "%s: CORNERS anchors flash corners to screen edges", t.name);
+        check(near(left0 + shift_l, kInset * px, 0.5f) && near(t.w - (right1 + shift_r), kInset * px, 0.5f), what);
+        std::snprintf(what, sizeof what, "%s: CENTRE keeps flash corners in the 4:3 inset", t.name);
+        check(near(left0, pillar + kInset * px, 0.5f) && near(t.w - right1, pillar + kInset * px, 0.5f), what);
+        Area scissor{(int16_t)std::lround(frame.x), 0, (uint32_t)std::lround(frame.w), (uint32_t)t.h};
+        const Area open_l = N64c::WideHudScissor(scissor, shift_l, t.w);
+        const Area open_r = N64c::WideHudScissor(scissor, shift_r, t.w);
+        std::snprintf(what, sizeof what, "%s: HUD scissors hold shifted flash corners without clipping", t.name);
+        check(open_l.x <= left0 + shift_l + 0.5f && open_r.x + (float)open_r.width >= right1 + shift_r - 0.5f, what);
     }
-    // A target narrower than 4:3 never shrinks the flash.
-    check(near(N64c::WideStretchClipX(0.75f, 0.8f), 0.75f, 1e-6f), "a portrait target leaves the flash as drawn");
 }
 
 void edge_masks_move_to_the_target_edges()
@@ -1709,7 +1710,7 @@ int main()
     full_width_fill_covers_the_target();
     four_by_three_target_is_identity();
     edge_masks_move_to_the_target_edges();
-    hurt_flash_stretches_edge_to_edge();
+    hurt_flash_anchors_without_squish();
     menu_page_edge_masks_stay_in_the_frame();
     split_screen_keeps_its_panels_and_black_pillars();
     three_player_centred_panel_stays_in_the_frame();

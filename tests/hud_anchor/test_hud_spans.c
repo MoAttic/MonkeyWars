@@ -49,13 +49,15 @@ int main(void) {
     Test_Check(begins == ends, "every HUD span has its end");
     Test_Check(begins == sided, "every HUD span names the left or right edge");
 
-    /* The damage and hurt flash corners (sprite 520, corners 0 to 3, drawn by both flash states) are measured from the
-       view's centre by a signed x offset. They are one overlay of the whole view: a single view stretches them edge to
-       edge on a widescreen target, and a split screen panel places each corner at the edge on its offset's side. */
+    /* The damage, toxic, and frozen flash corners (sprite 520, corners 0 to 3, drawn by both flash states) are measured
+       from the view's centre by a signed x offset and anchor to the edge on their offset's side without stretching,
+       following HUD LAYOUT (CENTRE 4:3 inset vs CORNERS outer edge) on both 1P and split screen. */
     Test_Check(count_in(HUD_FILE, "HUD_ANCHOR_BEGIN(HUD_ANCHOR_FLASH_FROM_CENTRE(g_hudSpriteVerticalOffsets[k + 4])); "
                                   "OnScreen_DrawSpriteResource(520, k,") == 2 &&
                    count_in(HUD_FILE, "OnScreen_DrawSpriteResource(520,") == 2,
-               "both damage flash corner passes declare the whole view overlay");
+               "both damage flash corner passes declare the corner anchor without stretch");
+    Test_Check(count_in(SRC_ROOT "/code/game/include/PORT/HUD_ANCHOR.H", "N64C_HUD_STRETCH_") == 0,
+               "HUD_ANCHOR.H has no stretch anchor left");
 
     /* The ammo counters are measured from the view's left edge. */
     Test_Check(count_in(AMMO_FILE, "HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT)") == 1 && count_in(AMMO_FILE, "HUD_ANCHOR_END()") == 1,

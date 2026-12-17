@@ -22,8 +22,6 @@ constexpr uintptr_t kPanelEnd = 19, kHudPanelLeftBegin = 20, kHudPanelRightBegin
 constexpr uintptr_t kMenuFontBegin = 22, kMenuFontEnd = 23;
 // The menu cover's rock (at its begin) and frame sides (at its end), apart from the world spans that seal the 3D view.
 constexpr uintptr_t kMenuCoverBegin = 24, kMenuCoverEnd = 25;
-// A HUD overlay of the whole view (the hurt flash) that stretches edge to edge on a widescreen target.
-constexpr uintptr_t kHudStretchBegin = 26;
 
 // The Controller Pak part markers (N64C_PAK_PART_MARKER in n64c_pak_part.h) own [kPakPartFirst, kPanelBeginBase).
 // The panel begin markers name a slot of the run's panel table above them.
@@ -52,7 +50,7 @@ constexpr MarkerPayload kMarkerPayloads[] = {
     {kMenuZoomBegin, MarkerKind::MenuZoom},    {kMenuZoomEnd, MarkerKind::MenuZoom},
     {kPanelEnd, MarkerKind::Panel},            {kMenuFontBegin, MarkerKind::MenuFont},
     {kMenuFontEnd, MarkerKind::MenuFont},      {kMenuCoverBegin, MarkerKind::MenuCover},
-    {kMenuCoverEnd, MarkerKind::MenuCover},    {kHudStretchBegin, MarkerKind::Hud},
+    {kMenuCoverEnd, MarkerKind::MenuCover},
 };
 
 constexpr bool IsPanelBegin(uintptr_t marker)

@@ -1179,9 +1179,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                 spans.push_back(span);
                 continue;
             }
-            // A whole view overlay (the hurt flash) stretches edge to edge on every widescreen HUD layout.
-            if (N64c::IsBorderBegin(span.begin_marker) || (f3d->widescreen && hud_corners_now) ||
-                (f3d->widescreen && span.begin_marker == N64c::kHudStretchBegin))
+            if (N64c::IsBorderBegin(span.begin_marker) || (f3d->widescreen && hud_corners_now))
                 spans.push_back(span);
         }
         auto markers = draw_markers(mem, dl, spans, 0, 0);
@@ -2861,8 +2859,6 @@ extern "C" void n64c_f3d_hud_begin(int anchor, const void* root, const void* cur
     const bool split = viewport_count > 1;
     const uintptr_t marker = anchor == N64C_HUD_LEFT ? (split ? N64c::kHudPanelLeftBegin : N64c::kHudLeftBegin)
                              : anchor == N64C_HUD_RIGHT ? (split ? N64c::kHudPanelRightBegin : N64c::kHudRightBegin)
-                             : anchor == N64C_HUD_STRETCH_LEFT ? (split ? N64c::kHudPanelLeftBegin : N64c::kHudStretchBegin)
-                             : anchor == N64C_HUD_STRETCH_RIGHT ? (split ? N64c::kHudPanelRightBegin : N64c::kHudStretchBegin)
                              : 0;
     if (!marker)
         view_span_stop("a HUD span declared an anchor that is neither left nor right");

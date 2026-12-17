@@ -586,6 +586,110 @@ void in_place_seal_touches_only_its_clip(N64c::F3dWorldTarget& world)
     free_target(surface);
 }
 
+// A two-view and a four-view split screen frame drawn onto one game surface: each view clears its own viewport/scissor
+// to fog red, draws two wall quads separated by a sub-pixel seam, and seals in place over its own clip. Every view must
+// seal cleanly with zero pixels altered outside its clip.
+void split_screen_views_seal_in_place(N64c::F3dWorldTarget& world)
+{
+    const auto draw_view_scene = [](const N64c::F3dWorldRect& v, float gap) {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(v.x, v.y, v.width, v.height);
+        glClearColor(kFog[0] / 255.0f, kFog[1] / 255.0f, kFog[2] / 255.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
+        glViewport(v.x, v.y, v.width, v.height);
+        glUseProgram(scene_program);
+        glUniform2f(scene_size, (float)v.width, (float)v.height);
+        glBindVertexArray(scene_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+
+        const float w = (float)v.width, h = (float)v.height;
+        const float y0 = h * 0.15f, y1 = h * 0.80f;
+        const float x_bot = w * 0.45f, x_top = w * 0.55f;
+        const float g = kGap * gap;
+        fill(quad({w * 0.10f, y0, 0.50f}, {x_bot, y0, 0.50f}, {x_top, y1, 0.50f}, {w * 0.10f, y1, 0.50f}), kPanelLeft);
+        fill(quad({x_bot + g, y0, 0.70f}, {w * 0.90f, y0, 0.72f}, {w * 0.90f, y1, 0.72f}, {x_top + g, y1, 0.70f}),
+             kPanelRight);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_SCISSOR_TEST);
+    };
+
+    const auto run_split = [&](const std::vector<N64c::F3dWorldRect>& views, const char* name) {
+        Target joined_target = make_target(kW, kH, true);
+        for (const auto& v : views) draw_view_scene(v, 0.0f);
+        const Picture joined = read(joined_target);
+        free_target(joined_target);
+
+        Target surface = make_target(kW, kH, true);
+        for (const auto& v : views) draw_view_scene(v, 1.0f);
+        const Picture raw = read(surface);
+
+        long copied_pixels = 0;
+        for (size_t i = 0; i < views.size(); ++i) {
+            const auto& v = views[i];
+            int view_raw_seams = 0;
+            for (int y = v.y; y < v.y + v.height; ++y)
+                for (int x = v.x; x < v.x + v.width; ++x)
+                    view_raw_seams += reddish(raw.at(x, y)) && !reddish(joined.at(x, y));
+            check(view_raw_seams >= 6, "split screen view holds fog red wall seam pixels before sealing");
+
+            const Picture before = read(surface);
+            blits.clear();
+            draws.clear();
+            recording = true;
+            glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+            world.SealInPlace(surface_of(surface), v);
+            recording = false;
+
+            const std::array<int, 4> rect{v.x, v.y, v.x + v.width, v.y + v.height};
+            check(blits.size() == 1 && blits[0].mask == GL_COLOR_BUFFER_BIT && blits[0].source == rect &&
+                      blits[0].destination == rect,
+                  "split screen view seals with one clipped colour blit");
+            check(draws.size() == 1 && draws[0].scissor &&
+                      draws[0].box == std::array<int, 4>{v.x, v.y, v.width, v.height},
+                  "split screen view shades its clip alone");
+            copied_pixels += (long)v.width * v.height;
+
+            const Picture after = read(surface);
+            int outside_changed = 0;
+            for (int y = 0; y < kH; ++y)
+                for (int x = 0; x < kW; ++x) {
+                    const bool in_view = x >= v.x && x < v.x + v.width && y >= v.y && y < v.y + v.height;
+                    if (!in_view && !same(after.at(x, y), before.at(x, y))) ++outside_changed;
+                }
+            check(outside_changed == 0, "sealing one split screen view changes no pixel outside its clip");
+        }
+
+        const Picture sealed = read(surface);
+        int red = 0, lost_sky = 0, wrong = 0;
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x) {
+                const bool sky = reddish(joined.at(x, y));
+                const bool seam = reddish(raw.at(x, y)) && !sky;
+                red += reddish(sealed.at(x, y)) && !sky;
+                lost_sky += sky && !same(sealed.at(x, y), raw.at(x, y));
+                wrong += (!same(sealed.at(x, y), raw.at(x, y))) != seam;
+            }
+        std::printf("world_seal: %s (%zu views): %d red seams left, %d sky lost, %d off-seam, %ld pixels copied\n",
+                    name, views.size(), red, lost_sky, wrong, copied_pixels);
+        check(red == 0, "every split screen view holds zero fog red seam pixels after sealing");
+        check(lost_sky == 0, "split screen fog red sky stays untouched in every view");
+        check(wrong == 0, "split screen seal changes exactly the seam pixels");
+        check(copied_pixels == (long)kW * kH, "split screen views copy the surface pixels once between them");
+        free_target(surface);
+    };
+
+    const int hw = kW / 2, hh = kH / 2;
+    run_split({{0, 0, hw, kH}, {hw, 0, kW - hw, kH}}, "2-view vertical");
+    run_split({{0, 0, kW, hh}, {0, hh, kW, kH - hh}}, "2-view horizontal");
+    run_split({{0, 0, hw, hh}, {hw, 0, kW - hw, hh}, {0, hh, hw, kH - hh}, {hw, hh, kW - hw, kH - hh}},
+              "4-view quadrants");
+}
+
 void run()
 {
     prepare_scene();
@@ -666,6 +770,7 @@ void run()
     vm_seams_at_native_scale(world);
     seam_beside_nearer_pillar(world);
     in_place_seal_touches_only_its_clip(world);
+    split_screen_views_seal_in_place(world);
 
     world.Destroy();
     glDeleteProgram(scene_program);

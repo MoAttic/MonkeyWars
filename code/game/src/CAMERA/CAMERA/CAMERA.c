@@ -2409,11 +2409,10 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #line 1690
 #endif
 #if RAGE_NATIVE_SETTINGS
-        /* Ordinary single views clear their own colour and depth. The menu
-         * preview can reuse both, and split views need a clipped resolve.
-         * A cinematic's camera is such a view too: its pictures glide. */
-        if (race->header.views.count == 1 && racer != &g_playerWeaponClassMode.view &&
-            racer->effect == 0)
+        /* Ordinary views clear their own colour and depth; the menu preview
+         * can reuse both. Single views keep the world target and glide, while
+         * split views seal in place over each view's own viewport and scissor. */
+        if (racer != &g_playerWeaponClassMode.view && racer->effect == 0)
 #if __SIZEOF_POINTER__ > 4
             n64c_f3d_world_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), world_begin, GUEST_GET(g_displayListCursor, Gfx *),
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);

@@ -2043,6 +2043,18 @@ if(BUILD_TESTING)
                     "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
         set_tests_properties(n64c_f3d_split_screens_gl PROPERTIES LABELS image
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 300)
+
+        # Split screen wall seams through n64c_f3d_run: every view in 2P and 4P seals cleanly in place over its own clip.
+        add_executable(n64c_test_f3d_split_seam "${fast3d_dir}/../tests/test_f3d_split_seam.cpp"
+            "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+        target_include_directories(n64c_test_f3d_split_seam PRIVATE "${N64C_SHIM_DIR}/../code")
+        target_link_libraries(n64c_test_f3d_split_seam PRIVATE n64c_fast3d)
+        target_compile_options(n64c_test_f3d_split_seam PRIVATE -Wall -Wextra -Werror)
+        add_test(NAME n64c_f3d_split_seam
+            COMMAND n64c_test_f3d_split_seam "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r"
+                    "${CMAKE_CURRENT_BINARY_DIR}/f3d-split-seam.json")
+        set_tests_properties(n64c_f3d_split_seam PROPERTIES LABELS "unit;image"
+            ENVIRONMENT "SDL_VIDEODRIVER=offscreen;LIBGL_ALWAYS_SOFTWARE=1" TIMEOUT 120)
     endif()
 endif()
 

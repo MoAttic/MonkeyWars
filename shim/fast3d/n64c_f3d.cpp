@@ -734,7 +734,10 @@ extern "C" void n64c_f3d_world_range(const void* list, const void* first, const 
     section.projection = reinterpret_cast<uintptr_t>(projection);
     std::lock_guard<std::mutex> lock(hud_sections_mutex);
     section.cut = cut_cameras.erase(section.camera) != 0;
-    world_sections[root] = {std::move(section)};
+    auto& sections = world_sections[root];
+    if (!sections.empty() && section.begin < sections.back().begin + sections.back().source.size())
+        sections.clear();
+    sections.push_back(std::move(section));
 }
 
 // The game names the cameras it cut. The next world range of such a camera carries the cut with it and clears the mark.
@@ -1153,8 +1156,10 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         // screen's panels spread over the target on a widescreen target. Each panel begin takes the next slot of the
         // run's panel table.
         HudSections spans;
+        bool has_split_panel = false;
         for (const HudSection& span : hud) {
             if (span.panel != HudSection::Panel::None) {
+                has_split_panel = true;
                 if (!f3d->widescreen)
                     continue;
                 if (span.panel == HudSection::Panel::Begin) {
@@ -1179,9 +1184,10 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         f3d->world_id = -1;
         f3d->world_textures.clear();
         // Every 3D view is bracketed at every scale: its seams are sealed where it was drawn (F3dTargetSync::EndWorld).
-        // Only a view at another scale is a candidate for the world target, which draws it at that scale.
+        // Only a single view at another scale uses the dedicated world target; split views seal in place per view clip.
         const auto views = draw_markers(mem, dl, world, N64c::kWorldBegin, N64c::kWorldEnd);
-        f3d->world_candidate = scale != 100 && !views.empty();
+        const bool single_world_view = views.size() == 2 && !has_split_panel;
+        f3d->world_candidate = scale != 100 && single_world_view;
         if (!views.empty()) {
             markers.insert(markers.end(), views.begin(), views.end());
             std::stable_sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {
@@ -1287,7 +1293,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                                    &f3d->walk_weapon, touched_pages, touched_page_count};
         f3d->capture_projection = f3d->replay_projection = nullptr;
         if ((f3d->capture || (plan && !plan->to_game_surface && plan->picture.blend_projection)) && mem->base &&
-            !mem->replay && world.size() == 1) {
+            !mem->replay && world.size() == 1 && !has_split_panel) {
             const auto& section = world.front();
             const uintptr_t guest_base = plan ? plan->picture.guest_base : reinterpret_cast<uintptr_t>(mem->base);
             const uint32_t proj_phys = resolve_guest_offset(section.projection, guest_base, mem->mask);

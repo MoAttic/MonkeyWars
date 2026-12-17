@@ -7,7 +7,10 @@
 #include <stddef.h>
 
 /* Art-directed per-use-case dynamic light profiles across the entire weapon, projectile, impact, explosion,
- * charge cue, wall mine, flare, melee/red hammer, and arena pickup catalog.
+ * charge cue, flare, melee/red hammer, and arena pickup catalog.
+ *
+ * Deployed and waiting ordnance shines no dynamic light (g_dark_types below): mines, traps, turrets and napalm gel
+ * that has not been set off. What they turn into when triggered (blasts, discharges, fire) keeps its light.
  *
  * Strictly sorted ascending by `type` (one row per type) for O(log N) binary search.
  * Weapon index mapping decoded from g_weaponInfoByType[0..21] and g_pickupLabelDirectory:
@@ -23,32 +26,19 @@
  *   9  FLARE GUN       (P=1025, A=1027 own, plus wall-stuck flares)
  *   10 GRENADES        (Grenade / Tranquilizer: P=1015 / AI 1225, A=1061 / AI 1226)
  *   11 SCORPION        (Rocket Launcher: P=1004 / AI 1204)
- *   12 NAPALM GEL      (Firestorm: P=1007, burning gel 1054)
+ *   12 NAPALM GEL      (Firestorm: gel 1007, gel stuck to a surface 1054, both dark until the owner sets them off)
  *   13 EMACIATOR       (P=1019 own / AI 1229, beam 1021 / AI 1231, A=1022 own / AI 1232)
  *   14 INFLATOR        (P=1032 own / AI 1248, A=1074 / AI 1251)
  *   15 CHEST BURSTER   (P=1023 / AI 1233, A=1049 / AI 1235)
  *   18 CEREBRAL BORE   (P=297)
- *   19 PFM MINE        (Wall Mine: P=1034, armed proximity 34, stuck wall mines 15/205)
- *   20 IRON CLAW       (Shock/Teleport Trap Mine: P=1038, shock discharge 1039)
- *   21 SENTRY TURRET   (P=1036, turret/device 1035, 1078)
+ *   19 PFM MINE        (Wall Mine: P=1034, proximity colliders 12/34, stuck wall mines 15/205, all dark)
+ *   20 IRON CLAW       (Shock/Teleport Trap Mine: P=1038 dark, shock discharge 1039 lit)
+ *   21 SENTRY TURRET   (P=1036, turret/device 1035, 1078, all dark)
  */
 static const N64cParticleLight g_table[] = {
     /* W4 Shotgun primary: concussive warm-orange close-quarters muzzle blast */
     {7,    275.0f, 2.08f, 1.58f, 0.34f, 0.72f, {1.00f, 0.68f, 0.28f}, 0.72f,
      N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW, 0},
-
-    /* Deployed mine / ordnance collider (12): warm crimson-amber pulse */
-    {12,   245.0f, 1.84f, 1.44f, 0.50f, 0.58f, {1.00f, 0.44f, 0.14f}, 0.78f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
-
-    /* Wall-stuck mine / flare projectile (15, PARTICLE.c releases N64 pool handle on stick):
-     * strong grazing wall-wrap illuminates the wall unmistakably */
-    {15,   335.0f, 2.68f, 1.26f, 0.70f, 0.68f, {1.00f, 0.22f, 0.10f}, 0.74f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
-
-    /* Armed PFM proximity mine collider (34): bright pulsing crimson wall beacon */
-    {34,   345.0f, 2.74f, 1.24f, 0.72f, 0.70f, {1.00f, 0.14f, 0.08f}, 0.82f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
 
     /* Wall-stuck glowing flare / tek bolt (86, releases N64 pool handle on wall stick):
      * tasteful radioactive chartreuse glow that fades smoothly over world lifetime */
@@ -62,11 +52,6 @@ static const N64cParticleLight g_table[] = {
     /* Dramatic death / blast flash (100): wide warm white-amber flash */
     {100,  310.0f, 2.30f, 1.38f, 0.46f, 0.62f, {1.00f, 0.76f, 0.40f}, 0.64f,
      N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW, 0},
-
-    /* Wall-stuck mine / sticky charge (205, releases N64 pool handle on wall stick):
-     * bright unmistakable crimson-orange wall illumination */
-    {205,  340.0f, 2.72f, 1.25f, 0.72f, 0.70f, {1.00f, 0.18f, 0.10f}, 0.78f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
 
     /* Wall-stuck burning flare / beacon projectile (294, releases N64 pool handle on stick):
      * tasteful radioactive yellow-green glow with smooth lifetime fade */
@@ -101,10 +86,6 @@ static const N64cParticleLight g_table[] = {
     {1006, 375.0f, 2.78f, 1.28f, 0.52f, 0.70f, {1.00f, 0.44f, 0.14f}, 0.70f,
      N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW, 1},
 
-    /* W12 Napalm Gel / Firestorm primary: rich molten incendiary flame wash */
-    {1007, 308.0f, 2.24f, 1.36f, 0.48f, 0.52f, {1.00f, 0.44f, 0.08f}, 0.76f,
-     N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW, 0},
-
     /* W3 Mag 60 primary: snappy bright warm-white sidearm muzzle pop */
     {1009, 176.0f, 1.44f, 1.94f, 0.24f, 0.68f, {1.00f, 0.88f, 0.62f}, 0.68f,
      N64C_LIGHT_MUZZLE, 0},
@@ -121,8 +102,10 @@ static const N64cParticleLight g_table[] = {
     {1015, 236.0f, 1.76f, 1.60f, 0.34f, 0.58f, {1.00f, 0.62f, 0.22f}, 0.72f,
      N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW, 0},
 
-    /* W6 Minigun primary & spin-up cue: blazing punchy warm-amber rotary muzzle flash */
-    {1017, 318.0f, 2.58f, 1.48f, 0.38f, 0.88f, {1.00f, 0.72f, 0.24f}, 0.80f,
+    /* W6 Minigun primary & spin-up cue: punchy warm-amber rotary muzzle flash. It burns right at the third person
+     * barrel, so it is held a little under the other heavy flashes (intensity and wrap) to keep the third person
+     * Minigun and its holder from blowing out. The first person flash is 1065. */
+    {1017, 318.0f, 2.26f, 1.48f, 0.32f, 0.88f, {1.00f, 0.72f, 0.24f}, 0.80f,
      N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW, 0},
 
     /* W13 Emaciator primary / charge cue (own-light upgrade): ultraviolet-magenta energy beam */
@@ -157,22 +140,6 @@ static const N64cParticleLight g_table[] = {
     {1032, 228.0f, 1.74f, 1.58f, 0.40f, 0.64f, {0.46f, 1.00f, 0.24f}, 0.80f,
      N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW, 1},
 
-    /* W19 PFM Wall Mine: dramatically bright unmistakable glowing wall mine with strong wall wrap */
-    {1034, 355.0f, 2.78f, 1.26f, 0.72f, 0.72f, {1.00f, 0.16f, 0.10f}, 0.82f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
-
-    /* Deployed turret / mine sub-emitter (1035): amber-red hazard glow */
-    {1035, 248.0f, 1.88f, 1.46f, 0.50f, 0.66f, {1.00f, 0.46f, 0.16f}, 0.76f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
-
-    /* W21 Sentry Turret: tactical amber-red targeting beacon and turret flash */
-    {1036, 272.0f, 2.08f, 1.44f, 0.54f, 0.72f, {1.00f, 0.38f, 0.14f}, 0.78f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
-
-    /* W20 Iron Claw / Wall Teleport Trap Mine: vivid electric sapphire-blue wall glow */
-    {1038, 330.0f, 2.52f, 1.28f, 0.68f, 0.78f, {0.28f, 0.64f, 1.00f}, 0.80f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
-
     /* Shock trap / wall mine electric discharge (1039): brilliant blue-white wall surge */
     {1039, 348.0f, 2.68f, 1.30f, 0.66f, 0.84f, {0.48f, 0.80f, 1.00f}, 0.82f,
      N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
@@ -192,10 +159,6 @@ static const N64cParticleLight g_table[] = {
     /* W8 Freeze Gun alt cryo-nova: brilliant arctic sapphire-white flash */
     {1051, 298.0f, 2.20f, 1.44f, 0.44f, 0.85f, {0.62f, 0.94f, 1.00f}, 0.80f,
      N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW, 0},
-
-    /* Burning Napalm Gel / Firestorm surface pool (1054): warm wall/floor fire wash */
-    {1054, 262.0f, 1.96f, 1.34f, 0.56f, 0.46f, {1.00f, 0.36f, 0.06f}, 0.78f,
-     N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW, 1},
 
     /* W10 Grenades alt (Tranquilizer / gas): eerie muted toxic-teal haze */
     {1061, 192.0f, 1.34f, 1.78f, 0.36f, 0.40f, {0.44f, 0.92f, 0.68f}, 0.76f,
@@ -220,10 +183,6 @@ static const N64cParticleLight g_table[] = {
     /* W5 Assault Rifle primary: focused tactical amber-yellow muzzle flash */
     {1075, 206.0f, 1.60f, 1.86f, 0.26f, 0.66f, {1.00f, 0.79f, 0.36f}, 0.70f,
      N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW, 0},
-
-    /* Deployed device / projectile shell (1078): warm amber technical glow */
-    {1078, 252.0f, 1.90f, 1.48f, 0.48f, 0.68f, {0.96f, 0.62f, 0.22f}, 0.74f,
-     N64C_LIGHT_MINE | N64C_LIGHT_SHADOW, 1},
 
     /* W5 Assault Rifle alt scoped pulse: crisp pale white-gold precision flash */
     {1079, 186.0f, 1.48f, 1.98f, 0.24f, 0.62f, {1.00f, 0.90f, 0.64f}, 0.66f,
@@ -267,8 +226,8 @@ static const N64cParticleLight g_table[] = {
     /* W10 AI Grenades alt (Tranquilizer) */
     {1226, 188.0f, 1.30f, 1.78f, 0.36f, 0.38f, {0.44f, 0.92f, 0.68f}, 0.76f,
      N64C_LIGHT_MUZZLE, 0},
-    /* W6 AI Minigun primary & startup cue: matching punchy warm-amber Minigun flash */
-    {1227, 312.0f, 2.52f, 1.48f, 0.38f, 0.86f, {1.00f, 0.72f, 0.24f}, 0.80f,
+    /* W6 AI Minigun primary & startup cue: matching warm-amber Minigun flash, held a little lower like 1017 */
+    {1227, 312.0f, 2.20f, 1.48f, 0.32f, 0.86f, {1.00f, 0.72f, 0.24f}, 0.80f,
      N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW, 0},
     /* W13 AI Emaciator primary / charge cue */
     {1229, 246.0f, 1.88f, 1.52f, 0.38f, 0.74f, {0.82f, 0.28f, 1.00f}, 0.80f,
@@ -307,6 +266,33 @@ static const N64cParticleLight g_table[] = {
      N64C_LIGHT_SPARK, 0},
     {1286, 134.0f, 1.04f, 2.14f, 0.28f, 0.64f, {1.00f, 0.74f, 0.30f}, 0.66f,
      N64C_LIGHT_SPARK, 0},
+};
+
+/* Effect types that shine no dynamic light, sorted ascending. Each one sits deployed or waiting in the arena, and a
+ * steady glow there gives its place away and fills light slots that combat needs. The game's own pool light for such
+ * a particle (its N64 point light) is dropped from the dynamic light frame too. Read from the game code:
+ *   12, 34     proximity mine colliders (Particle_UpdateSystem, Particle_MarkCrowdedActor arms on an enemy in range)
+ *   15, 205    mines stuck to a wall (PARTICLE.c stick list; 205 sticks to the world alone)
+ *   1007       napalm gel, set off with 1054 by its owner (Particle_RetireOwnedActors)
+ *   1026, 1028 deployed devices the AI avoids and weapons can destroy (PICKUPGOAL.c, EVENTS_APPLYDAMAGEEVENT.c)
+ *   1034       PFM wall mine
+ *   1035, 1078 deployed turret and device models (inside out models in PARTICLE_BUILDMATRIX.c, AI avoids 1035)
+ *   1036       sentry turret
+ *   1038       Iron Claw trap mine
+ *   1054       napalm gel stuck to a surface, waiting for its owner (Particle_ReleaseOwnerEmitters)
+ * Their triggered forms stay lit: shock discharge 1039, mine clearing pulse 87, blasts 100, 1001, 1002 and 1006. */
+static const unsigned g_dark_types[] = {12, 15, 34, 205, 1007, 1026, 1028, 1034, 1035, 1036, 1038, 1054, 1078};
+
+/* First person shot flashes that light the shooter's own viewmodel (N64C_LIGHT_VIEWMODEL) on top of the world flash.
+ * The weapon pass softens and caps the light a gun takes (f3d_dynamic_lights.h), so a sidearm flash alone barely
+ * reaches its own gun. This one is close and strong enough to show on the gun and never lights the room. */
+static const N64cParticleLight g_viewmodel_flash_table[] = {
+    /* W3 Mag 60 primary: bright warm-white pop across the slide and grip */
+    {1009, 150.0f, 3.20f, 1.40f, 0.40f, 1.10f, {1.00f, 0.86f, 0.58f}, 0.80f,
+     N64C_LIGHT_MUZZLE | N64C_LIGHT_VIEWMODEL, 0},
+    /* W3 Mag 60 alt burst: matching gold-white strobe */
+    {1073, 156.0f, 3.40f, 1.40f, 0.40f, 1.10f, {1.00f, 0.82f, 0.46f}, 0.80f,
+     N64C_LIGHT_MUZZLE | N64C_LIGHT_VIEWMODEL, 0},
 };
 
 /* Subtle, individually color-coded arena pickup glows (sorted strictly ascending by InstHdr_GetActorType id).
@@ -425,6 +411,35 @@ const N64cParticleLight *n64c_particle_light_table(unsigned *count)
 const N64cParticleLight *n64c_particle_light(unsigned type)
 {
     return bsearch_table(g_table, sizeof g_table / sizeof g_table[0], type);
+}
+
+int n64c_particle_light_dark(unsigned type)
+{
+    size_t lo = 0, hi = sizeof g_dark_types / sizeof g_dark_types[0];
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (g_dark_types[mid] == type) return 1;
+        if (g_dark_types[mid] < type) lo = mid + 1; else hi = mid;
+    }
+    return 0;
+}
+
+const unsigned *n64c_particle_light_dark_table(unsigned *count)
+{
+    *count = (unsigned)(sizeof g_dark_types / sizeof g_dark_types[0]);
+    return g_dark_types;
+}
+
+const N64cParticleLight *n64c_viewmodel_flash_light(unsigned type)
+{
+    return bsearch_table(g_viewmodel_flash_table, sizeof g_viewmodel_flash_table / sizeof g_viewmodel_flash_table[0],
+                         type);
+}
+
+const N64cParticleLight *n64c_viewmodel_flash_light_table(unsigned *count)
+{
+    *count = (unsigned)(sizeof g_viewmodel_flash_table / sizeof g_viewmodel_flash_table[0]);
+    return g_viewmodel_flash_table;
 }
 
 const N64cParticleLight *n64c_pickup_light_table(unsigned *count)

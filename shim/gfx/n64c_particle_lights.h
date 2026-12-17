@@ -26,6 +26,18 @@ const N64cParticleLight *n64c_particle_light(unsigned type);
 /* The sorted particle light table, for unit tests. */
 const N64cParticleLight *n64c_particle_light_table(unsigned *count);
 
+/* Non-zero for an effect type that shines no dynamic light at all, not even the game's own pool light: deployed
+ * mines, traps, turrets and napalm gel that has not been set off. n64c_particle_light returns NULL for each. */
+int n64c_particle_light_dark(unsigned type);
+/* The sorted dark type list, for unit tests. */
+const unsigned *n64c_particle_light_dark_table(unsigned *count);
+
+/* The extra flash a shot of this effect type shines on the shooter's own first person viewmodel
+ * (N64C_LIGHT_VIEWMODEL, never the world), or NULL. Added only for the view that owns the weapon. */
+const N64cParticleLight *n64c_viewmodel_flash_light(unsigned type);
+/* The sorted viewmodel flash table, for unit tests. */
+const N64cParticleLight *n64c_viewmodel_flash_light_table(unsigned *count);
+
 /* The subtle jewel-like glow for a spinning arena pickup actor type, or NULL if not a glowing pickup. */
 const N64cParticleLight *n64c_pickup_light(unsigned actor_type);
 /* The sorted pickup light table, for unit tests. */

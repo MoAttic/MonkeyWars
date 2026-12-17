@@ -13,7 +13,8 @@ if(TARGET rw_renderer)
     list(APPEND n64compat_sources ${n64compat_render_sources})
 endif()
 list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/input/n64c_look.c" "${N64C_SHIM_DIR}/gfx/n64c_lights.c"
-    "${N64C_SHIM_DIR}/gfx/n64c_particle_lights.c" "${N64C_SHIM_DIR}/input/n64c_mouse.c")
+    "${N64C_SHIM_DIR}/gfx/n64c_particle_lights.c" "${N64C_SHIM_DIR}/gfx/n64c_lava_lights.c"
+    "${N64C_SHIM_DIR}/input/n64c_mouse.c")
 # The input adapter and the options screen are a shared core and one unit per edition (n64c_input_edition.h and
 # n64c_menu_edition.h): exactly one edition unit of each joins the build, and the core knows no edition.
 list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/input/n64c_input_native.c" "${N64C_SHIM_DIR}/input/n64c_input_oracle.c"
@@ -54,7 +55,8 @@ else()
 endif()
 if(RAGE_NATIVE_SETTINGS)
     target_sources(n64compat PRIVATE "${N64C_SHIM_DIR}/input/n64c_look.c" "${N64C_SHIM_DIR}/gfx/n64c_lights.c"
-        "${N64C_SHIM_DIR}/gfx/n64c_particle_lights.c" "${N64C_SHIM_DIR}/input/n64c_mouse.c")
+        "${N64C_SHIM_DIR}/gfx/n64c_particle_lights.c" "${N64C_SHIM_DIR}/gfx/n64c_lava_lights.c"
+        "${N64C_SHIM_DIR}/input/n64c_mouse.c")
     # The options structs cross the seam between the shim, the game and its tests.
     target_compile_definitions(n64compat PUBLIC RAGE_NATIVE_SETTINGS=1)
     # The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and

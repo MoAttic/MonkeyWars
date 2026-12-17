@@ -27,7 +27,10 @@ enum {
     N64C_LIGHT_MELEE = 1u << 8,
     /* Lights only the first person weapon viewmodel (the draws between the weapon markers), never the world, a
      * character or the player model holding the weapon. */
-    N64C_LIGHT_VIEWMODEL = 1u << 9
+    N64C_LIGHT_VIEWMODEL = 1u << 9,
+    /* A steady level glow (lava, n64c_lava_lights.h). It is the first light a full frame gives up, so it never
+     * takes a slot from a combat light. */
+    N64C_LIGHT_LAVA = 1u << 10
 };
 
 /* Dramatic Dynamic Lighting: render only boost applied to every light as it is added, plus an afterglow that holds a
@@ -39,11 +42,14 @@ enum {
 
 /* The light budget. The renderer takes N64C_MAX_DYNAMIC_LIGHTS lights a frame, so a full frame keeps the lights
  * that matter most to the camera. A light's worth is its illuminance at the camera: its luminance times its
- * intensity, times R^2 / (R^2 + d^2) for its sphere radius R and its distance d. Nothing about what the light is
- * enters the worth: a muzzle flash outweighs a world light by its own intensity and radius. Lights of the
+ * intensity, times R^2 / (R^2 + d^2) for its sphere radius R and its distance d. Only a level glow's kind enters the
+ * worth (N64C_LIGHT_LEVEL_GLOW_WORTH): a muzzle flash outweighs a world light by its own intensity and radius. Lights of the
  * SPARK kind that sit closer than N64C_LIGHT_MERGE_FRACTION of the smaller radius are one impact and merge. Two
  * merged lights add in power, so the merged intensity is sqrt(a^2 + b^2). */
 #define N64C_LIGHT_MERGE_FRACTION 0.25f
+/* A level glow (N64C_LIGHT_LAVA) is worth this fraction of its illuminance when a full frame ranks its lights, so a
+ * muzzle flash, blast or flare near it keeps its slot and the glow gives way. */
+#define N64C_LIGHT_LEVEL_GLOW_WORTH 0.2f
 /* A light that moves no 8 bit colour channel by one step shows nothing, so it is dropped. */
 #define N64C_LIGHT_VISIBLE_STEP (1.0f / 255.0f)
 /* The spans the renderer takes. A value outside a span is clamped to it. */
@@ -117,6 +123,9 @@ void n64c_lights_add_world(unsigned source, float x, float y, float z, float rad
 void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags);
+/* Remove the light added for source from this frame, for a pool node whose owner shines no sidecar light (a deployed
+ * mine or trap, untriggered napalm). A zero source matches nothing. */
+void n64c_lights_drop_source(unsigned source);
 void n64c_lights_add_caster(float x, float y, float z, float radius);
 void n64c_lights_commit_frame(void);
 /* Commit an empty build frame when no gameplay camera ran (for example on menus), clearing stale gameplay lights. */

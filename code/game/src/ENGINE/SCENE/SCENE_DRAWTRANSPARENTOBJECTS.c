@@ -480,6 +480,75 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
 #endif
 #line 366
 }
+#if RAGE_NATIVE_SETTINGS
+#include "gfx/n64c_lava_lights.h"
+/* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry
+ * reads for the polygon an actor stands on): its flags word, whose N64C_LAVA_REGION_FLAG marks lava. */
+typedef struct LavaRegionView {
+    u8 pad0[0x44];
+    s32 flags; /* +0x44 */
+} LavaRegionView;
+extern void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex);
+
+/* Hands every lava floor polygon of a level that is new to the lava glow once (n64c_lava_lights.h), walking the
+ * polygons in the order Scene_FindFloorPolygon walks them, then adds the lava lights of the camera at (x, y, z). */
+void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
+    FloorPolygonTable *polygonTable;
+    FloorGrid *grid;
+    Node75 *polys;
+    void *sections;
+    u32 total;
+    u32 key;
+    s32 i;
+    if (g_screenImageResourcesEnabled == 0) {
+        return;
+    }
+    sections = GUEST_GET(g_world.modelSections, void *);
+    if (sections == 0) {
+        return;
+    }
+    polygonTable = SetN64_GetPackSection(sections, 2);
+    grid = SetN64_GetPackSection(sections, 3);
+    if (polygonTable == 0 || grid == 0) {
+        return;
+    }
+    total = 0;
+    for (i = 0; i < grid->cellCount; i++) {
+        total += grid->cells[i].count;
+    }
+    /* The level is its polygon table, its polygon count and its first and last polygon. */
+    key = GUEST_WORD(u32, polygonTable) ^ (total * 2654435761u);
+    polys = polygonTable->polygons;
+    if (total != 0) {
+        key ^= (u32)polys[0].reservedHalf * 40503u;
+        key ^= (u32)polys[total - 1].reservedHalf * 2246822519u;
+    }
+    if (n64c_lava_needs_scan(key)) {
+        n64c_lava_scan_begin(key);
+        for (i = 0; i < (s32)total; i++) {
+            Node75 *poly = polys + i;
+            const LavaRegionView *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
+            const CVector3 *a;
+            const CVector3 *b;
+            const CVector3 *c;
+            if (region == 0 || !((u32)region->flags & N64C_LAVA_REGION_FLAG)) {
+                continue;
+            }
+            a = GUEST_GET(poly->prev, const CVector3 *);
+            b = GUEST_GET(poly->cur, const CVector3 *);
+            c = GUEST_GET(poly->next, const CVector3 *);
+            if (a != 0 && b != 0 && c != 0) {
+                const float va[3] = {a->x, a->y, a->z};
+                const float vb[3] = {b->x, b->y, b->z};
+                const float vc[3] = {c->x, c->y, c->z};
+                n64c_lava_add_triangle(va, vb, vc);
+            }
+        }
+        n64c_lava_scan_end();
+    }
+    n64c_lava_emit(x, y, z, n64c_lava_clock());
+}
+#endif
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
 #if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_DRAWTRANSPARENTOBJECTS_C.H")

@@ -283,7 +283,6 @@ if(RAGE_NATIVE_SETTINGS)
             N64c::g_wide_hud_anchor =
                 n64c_marker == N64c::kHudLeftBegin || n64c_marker == N64c::kHudPanelLeftBegin ? N64c::WideLeft
                 : n64c_marker == N64c::kHudRightBegin || n64c_marker == N64c::kHudPanelRightBegin ? N64c::WideRight
-                : n64c_marker == N64c::kHudStretchBegin ? N64c::WideStretch
                 : N64c::WideNone;
             N64c::g_wide_hud_panel =
                 n64c_marker == N64c::kHudPanelLeftBegin || n64c_marker == N64c::kHudPanelRightBegin;
@@ -613,7 +612,6 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
     const bool screen_layer = is_rect || N64c::WideScreenLayer(v1->orthographic, v2->orthographic, v3->orthographic);
 #if RAGE_NATIVE_SETTINGS
     float hud_shift = 0.0f;
-    bool hud_stretch = false;
     using HudVertex = std::remove_cv_t<std::remove_reference_t<decltype(*v1)>>;
     HudVertex hud_vertices[3];
     // Inside a split screen panel the viewport carries the panel shift; a HUD element and a view border on the panel's
@@ -634,14 +632,6 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
                 hud_vertices[i].x += clip_dx;
                 v_arr[i] = &hud_vertices[i];
             }
-        }
-    } else if (N64c::g_wide_hud_anchor == N64c::WideStretch && screen_layer && N64C_WIDE_K > 1.0f) {
-        // The hurt flash stretches from the 4:3 frame to both target edges (f3d_widescreen.h WideStretchClipX).
-        hud_stretch = true;
-        for (size_t i = 0; i < 3; ++i) {
-            hud_vertices[i] = *v_arr[i];
-            hud_vertices[i].x = N64c::WideStretchClipX(hud_vertices[i].x, N64C_WIDE_K);
-            v_arr[i] = &hud_vertices[i];
         }
     } else if (N64c::g_wide_hud_anchor != N64c::WideNone && !N64c::g_wide_hud_panel && screen_layer &&
                mRdp->viewport.width != 0) {
@@ -728,8 +718,6 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
                                          mRapi->GetClipParameters().invertY),
                   n64c_panel, N64C_RDP_SCISSOR, N64c::g_wide_panel,
                   n64c_panel_side != N64c::WideNone ? n64c_panel_side : wide)
-            : hud_stretch
-            ? N64c::WideStretchScissor(mRdp->scissor, N64C_WIDE_TARGET_W, N64C_WIDE_K)
             : hud_shift != 0.0f
             ? N64c::WideHudScissor(mRdp->scissor, hud_shift, N64C_WIDE_TARGET_W)
             :

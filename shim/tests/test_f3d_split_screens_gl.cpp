@@ -139,8 +139,7 @@ void write_view(List& list, int views, int player, const Rect& v)
     list.fill(kHudRight, v.Right() - kHudMargin - kHudWidth, hy, v.Right() - kHudMargin - 1.0f, hy + 10.0f);
     n64c_f3d_hud_end(list.cursor());
     // The damage flash corners (sprite 520, corners 0 to 3): the view's centre plus a signed x offset, each corner
-    // declared a whole view overlay (HUD_ANCHOR_FLASH_FROM_CENTRE): a split screen panel anchors each corner to the
-    // edge on its offset's side.
+    // anchored to the edge on its offset's side (HUD_ANCHOR_FLASH_FROM_CENTRE) without horizontal stretching.
     for (int corner = 0; corner < 4; ++corner) {
         using SplitTest::kFlashHeight;
         using SplitTest::kFlashInset;
@@ -148,8 +147,7 @@ void write_view(List& list, int views, int player, const Rect& v)
         const float offset = (corner & 1 ? 1.0f : -1.0f) * (v.width / 2.0f - kFlashInset);
         const float left = offset < 0.0f ? cx + offset : cx + offset - kFlashWidth;
         const float top = corner & 2 ? v.Bottom() - 26.0f - kFlashHeight : v.top + 26.0f;
-        n64c_f3d_hud_begin(offset < 0.0f ? N64C_HUD_STRETCH_LEFT : N64C_HUD_STRETCH_RIGHT, list.root(), list.cursor(),
-                           views);
+        n64c_f3d_hud_begin(offset < 0.0f ? N64C_HUD_LEFT : N64C_HUD_RIGHT, list.root(), list.cursor(), views);
         list.fill(kFlash, left, top, left + kFlashWidth - 1.0f, top + kFlashHeight - 1.0f);
         n64c_f3d_hud_end(list.cursor());
     }
@@ -234,23 +232,23 @@ void check_picture(const std::vector<uint32_t>& rgba, uint32_t w, uint32_t h, co
         check(like(pixel(rgba, w, x1 - in - hud_w / 2.0f, hy), kHudRight) &&
                   !like(pixel(rgba, w, x1 - in + 2.0f, hy), kHudRight),
               p + ": the right HUD element " + (corners ? "at the panel edge" : "in the panel's 4:3 inset"));
-        // The four damage flash corners, at the top and at the bottom of the view. The whole view (1P) stretches them
-        // edge to edge on both HUD layouts: each sits kFlashInset native pixels in from the target edge at the full
-        // target ratio. A split screen panel insets them by kFlashInset from the panel edge on CORNERS and from the
-        // inset's edge on CENTRE.
-        const float flash_in = whole ? SplitTest::kFlashInset * ratio
-                                     : (corners ? 0.0f : pillar) + SplitTest::kFlashInset * ratio / k;
-        const float flash_half = SplitTest::kFlashWidth * ratio / (whole ? 1.0f : k) / 2.0f;
-        const std::string flash_where = whole     ? "stretched edge to edge"
-                                        : corners ? "at the panel corners"
-                                                  : "in the panel's 4:3 inset";
+        // The four damage flash corners, at the top and at the bottom of the view. Both 1P and split screen keep
+        // unstretched native 4:3 sprite width and follow HUD LAYOUT: inset by kFlashInset from the screen or panel
+        // edge on CORNERS, and from the 4:3 inset's edge on CENTRE.
+        const float flash_in = (corners ? 0.0f : pillar) + SplitTest::kFlashInset * ratio / k;
+        const float flash_w = SplitTest::kFlashWidth * ratio / k;
+        const float flash_half = flash_w / 2.0f;
+        const std::string flash_where = corners ? (whole ? "at the screen corners" : "at the panel corners")
+                                                : (whole ? "in the 4:3 inset" : "in the panel's 4:3 inset");
         for (const float fy : {v.top + 26.0f + SplitTest::kFlashHeight / 2.0f,
                                v.Bottom() - 26.0f - SplitTest::kFlashHeight / 2.0f}) {
             check(like(pixel(rgba, w, x0 + flash_in + flash_half, fy * ry), kFlash) &&
                       like(pixel(rgba, w, x1 - flash_in - flash_half, fy * ry), kFlash) &&
                       !like(pixel(rgba, w, x0 + flash_in - 3.0f, fy * ry), kFlash) &&
-                      !like(pixel(rgba, w, x1 - flash_in + 2.0f, fy * ry), kFlash),
-                  p + ": the damage flash corners " + flash_where);
+                      !like(pixel(rgba, w, x1 - flash_in + 2.0f, fy * ry), kFlash) &&
+                      !like(pixel(rgba, w, x0 + flash_in + flash_w + 3.0f, fy * ry), kFlash) &&
+                      !like(pixel(rgba, w, x1 - flash_in - flash_w - 4.0f, fy * ry), kFlash),
+                  p + ": the damage flash corners unstretched " + flash_where);
         }
     }
     if (!std::strcmp(layout.name, "3p-centre")) {

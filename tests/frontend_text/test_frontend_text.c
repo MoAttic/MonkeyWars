@@ -268,6 +268,7 @@ int n64c_enhanced_menus(void) { return enhancedMenus; }
 int n64c_menu_pause_root(void) { return pauseRoot; }
 int n64c_menu_title_rock_backdrop(void) { return 0; }
 int n64c_menu_solid_backdrop(void) { return solidBackdrop; }
+int n64c_menu_rock_backdrop(void) { return 0; }
 /* No string of these tests is marked, and none is out of its text. */
 int n64c_frontend_mark(int string_id, N64cPromptMark *out) { (void)string_id; (void)out; return 0; }
 long long n64c_boot_missing(const char *symbol) { (void)symbol; return 0; }

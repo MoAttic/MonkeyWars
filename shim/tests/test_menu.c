@@ -133,8 +133,38 @@ static void presentation_report_tracks_screen_owner(void)
                "the pause ancestor preserves live world presentation after releasing the root widgets");
     Test_Check(n64c_menu_solid_backdrop() == (n64c_enhanced_menus() != 0),
                "the pause Tabbed options page is a solid backdrop exactly when Enhanced Menus is on");
+    Test_Check(n64c_menu_rock_backdrop() == (n64c_enhanced_menus() != 0),
+               "the pause Tabbed options page is also a rock backdrop when Enhanced Menus is on");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 20, 1);
+    Test_Check(n64c_menu_rock_backdrop() && !n64c_menu_solid_backdrop(),
+               "Arena Select (owner 20) reports rock backdrop so black overscan bars are suppressed");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 7, 1);
+    Test_Check(n64c_menu_rock_backdrop(), "Character Select (owner 7) reports rock backdrop");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 8, 1);
+    Test_Check(n64c_menu_rock_backdrop(), "Weapon Loadout (owner 8) reports rock backdrop");
     n64c_menu_context_with_owner(N64C_MENU_PAUSE, 1, 1, 1);
-    Test_Check(!n64c_menu_solid_backdrop(), "the pause root is not a solid backdrop page");
+    Test_Check(!n64c_menu_solid_backdrop() && !n64c_menu_rock_backdrop(),
+               "the pause root is neither a solid backdrop nor a rock backdrop page");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
+    Test_Check(!n64c_menu_rock_backdrop(), "Title / Press Any Button is Original, not rock backdrop");
+    n64c_menu_context(0, -1);
+    Test_Check(!n64c_menu_rock_backdrop(), "gameplay reports no rock backdrop");
+    /* Pause Tabbed Options return video mode restore rule (Defect 2). */
+    Test_Check(n64c_match_video_mode(1, 1, 1) == 1 && n64c_match_video_mode(2, 1, 1) == 2 &&
+               n64c_match_video_mode(2, 2, 1) == 1 && n64c_match_video_mode(2, 4, 1) == 1 &&
+               n64c_match_video_mode(0, 1, 1) == 0 && n64c_match_video_mode(1, 1, 0) == 0 &&
+               n64c_match_video_mode(2, 1, 0) == 0,
+               "returning from Pause Tabbed Options restores the match video mode cleanly");
+    /* Pause Tabbed Options left-column header uniform scaling (Defect 3). */
+    {
+        const float fit = n64c_tab_header_fit_scale(44, 60);
+        const float exact = n64c_tab_header_fit_scale(80, 50);
+        Test_Check(fit > 0.65f && fit < 0.68f && exact == 1.0f,
+                   "tab inset header computes uniform fit scale <= 1.0 without horizontal squashing");
+    }
+    /* Team/Weapon wheel suppression while paused in Enhanced Menus (Defect 5). */
+    Test_Check(n64c_menu_suppress_team_wheels(1) && !n64c_menu_suppress_team_wheels(0),
+               "Enhanced Menus suppresses Team/Weapon wheels while paused and shows them unpaused");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 22, 1);
     /* Quitting a match leaves the stale pause root at entries[0] while pushing frontend screens on top. */
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 31, 1);
@@ -169,6 +199,9 @@ static void presentation_report_tracks_screen_owner(void)
     state = n64c_menu_presentation();
     Test_Check(state.context == N64C_MENU_MAIN && state.owner == 3 && !state.enhanced,
                "the report carries the applied Enhanced Menus setting");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 20, 1);
+    Test_Check(!n64c_menu_rock_backdrop() && !n64c_menu_suppress_team_wheels(1),
+               "Enhanced Menus off keeps original overscan bars and original team wheel behavior");
     options.enhanced_menus = 1;
     options.remastered_look = 0;
     n64c_menu_configure(&options, 0, &caps);

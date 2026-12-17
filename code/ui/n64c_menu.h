@@ -233,6 +233,22 @@ int n64c_menu_pause_root(void);
 int n64c_menu_title_rock_backdrop(void);
 /* Enhanced Menus on a page whose rock covers everything drawn before it (N64C_NEEDS_SOLID_BACKDROP in n64c_screens.h). */
 int n64c_menu_solid_backdrop(void);
+/* Enhanced Menus on any page whose zoomed rock fills the viewport (N64C_BACKDROP_ROCK in n64c_screens.h). */
+int n64c_menu_rock_backdrop(void);
+/* Match video mode restored when returning from Pause Tabbed Options (screen 22) to the live Pause menu:
+ * mirrors the cartridge's Menu_FinishTabOptionsTransition rule so the match and Pause root never stay stuck in
+ * low-resolution menu mode 0. */
+int n64c_match_video_mode(int resolution, int human_players, int expansion_pak);
+/* Uniform fit scale for the Pause Tabbed Options left-column header label so text scales proportionally without
+ * horizontal squashing when the label exceeds the inset box width. */
+static inline float n64c_tab_header_fit_scale(int box_w, int measured)
+{
+    if (box_w > 4 && measured > box_w - 4) return (float)(box_w - 4) / (float)measured;
+    return 1.0f;
+}
+/* Whether Enhanced Menus suppresses in-match Team/Weapon wheel overlays while the game clock is paused so the
+ * Pause menu renders cleanly without wheel overlap. */
+int n64c_menu_suppress_team_wheels(int clock_paused);
 unsigned n64c_menu_input_serial(void);
 int n64c_menu_title_active(void);
 /* Boot consumes a press for one visible session mode. A negative step closes the input window. */

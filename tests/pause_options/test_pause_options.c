@@ -141,6 +141,20 @@ s32 SmpSlider_GetTransitionMode(void *menu) { (void)menu; return sound_fade_mode
 s32 SmpSlider_GetSliderItem(void *slider) { (void)slider; return 0; }
 s32 SoundElement_GetMusicPlaybackEnabled(void) { return 0; }
 void SoundElement_SetMusicPlaybackEnabled(s32 track) { (void)track; }
+s32 g_frontendActiveVideoModeIndex;
+static s32 applied_screen_mode = -1;
+static int applied_screen_mode_calls;
+u32 Defs_GetMemorySize(void) { return 0x800000u; }
+u32 Graphu64_NextRandom(void) { return 0u; }
+void Frontend_ApplyScreenModeValue(s32 mode) { applied_screen_mode = mode; ++applied_screen_mode_calls; }
+int n64c_match_video_mode(int resolution, int human_players, int expansion_pak)
+{
+    if (!expansion_pak) return 0;
+    int mode = (resolution == 2 && human_players >= 2) ? 1 : resolution;
+    if (mode < 0) return 0;
+    if (mode > 2) return 2;
+    return mode;
+}
 s32 g_screenDrawWidth = 480;
 s32 g_screenDrawHeight = 360;
 s32 g_frontendViewportWidth = 479;
@@ -379,9 +393,16 @@ static void tab_back(void)
 {
     set_parent(GAME_PAGE_TAB_OPTIONS);
     tab_state.selection = -1;
+    g_gameSettings.resolution = 1;
+    g_gameSettings.playerSettings[0].locked = 0;
+    g_gameSettings.playerSettings[0].enabled = 1;
+    g_frontendActiveVideoModeIndex = 0;
+    applied_screen_mode = -1;
+    applied_screen_mode_calls = 0;
 
     Frontend_ConsumeTabOptionsEvent();
     assert(tab_commits == 1 && pause_switches == 1);
+    assert(applied_screen_mode_calls == 1 && applied_screen_mode == 1 && g_frontendActiveVideoModeIndex == 1);
     assert(tab_state.selection == -1 && tab_state.page == 3);
     assert(manager.current == 0 && g_selectionMessageReply.ready == 0);
 }

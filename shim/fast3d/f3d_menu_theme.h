@@ -283,7 +283,7 @@ struct TitleVignette {
     float bottom_start, bottom_max;
     float radial_inner, radial_outer, radial_max;
 };
-inline constexpr TitleVignette kTitleVignette{0.30f, 0.85f, 0.60f, 0.88f, 0.45f, 1.00f, 0.30f};
+inline constexpr TitleVignette kTitleVignette{0.30f, 0.85f, 0.60f, 0.88f, 0.45f, 1.00f, 0.28f};
 static_assert(kTitleVignette.top_end < kTitleVignette.bottom_start && kTitleVignette.top_max < 1.0f &&
                   kTitleVignette.bottom_max < 1.0f && kTitleVignette.radial_max < 1.0f &&
                   kTitleVignette.radial_inner < kTitleVignette.radial_outer,
@@ -326,11 +326,11 @@ struct TitleGrade {
     float tint_r, tint_g, tint_b;
 };
 inline constexpr float kTitleGradePivot = 0.5f;
-// The rock is graded to calm stone with a subtle cool tint, so it sits back behind the logo. It keeps most of its
-// colour (saturation 0.87) so the stone reads warm and rich, not washed out.
-inline constexpr TitleGrade kTitleRockGrade{0.87f, 0.78f, 0.94f, 0.97f, 0.99f, 1.03f};
-// The logo is graded softly to a matte finish, keeping its crimson and chrome.
-inline constexpr TitleGrade kTitleLogoGrade{0.86f, 0.95f, 0.96f, 1.0f, 1.0f, 1.0f};
+// The rock is graded to faithful matte N64 stone with a gentle cool balance so it stays close to raw ROM brightness
+// without oversaturation.
+inline constexpr TitleGrade kTitleRockGrade{0.82f, 0.86f, 0.96f, 0.99f, 1.00f, 1.01f};
+// The logo is graded softly to a matte finish, keeping its crimson and chrome faithful to the N64 art.
+inline constexpr TitleGrade kTitleLogoGrade{0.90f, 0.97f, 0.98f, 1.0f, 1.0f, 1.0f};
 // PRESS ANY BUTTON is tinted a warm stone silver. A tint is linear, so the blink and the fade come through in
 // proportion.
 inline constexpr float kTitlePromptTint[3] = {0.88f, 0.85f, 0.78f};
@@ -360,7 +360,7 @@ inline constexpr const char* kTitleGradeGlsl = R"(
 // The rock is softened in screen space after its smooth upscale, by a Gaussian of this sigma in window pixels on a
 // 1080 pixel short side (scaled with the short side). The compose takes it as a 3x3 tap 1-2-1 kernel whose taps are
 // sigma times the square root of two apart, which has that sigma.
-inline constexpr float kTitleRockSoften = 1.6f;
+inline constexpr float kTitleRockSoften = 1.1f;
 inline float TitleRockSoftenStep(uint32_t width, uint32_t height)
 {
     return kTitleRockSoften * std::sqrt(2.0f) * (float)std::min(width, height) / 1080.0f;
@@ -432,7 +432,7 @@ struct TitleShadow {
     float dx, dy, radius, strength;
 };
 // The logo's is a tight restrained contact shadow, so the logo sits on the stone with no dark soot round it.
-inline constexpr TitleShadow kTitleLogoShadow{2.0f, 5.0f, 6.0f, 0.38f};
+inline constexpr TitleShadow kTitleLogoShadow{2.0f, 4.0f, 5.0f, 0.30f};
 // The prompt's is a subtle dark edge under its glyphs.
 inline constexpr TitleShadow kTitlePromptShadow{2.9f, 4.8f, 3.4f, 0.90f};
 

@@ -14,6 +14,7 @@
 #if RAGE_NATIVE_SETTINGS
 #include "COMMON/KILL_LINE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
+extern int n64c_menu_suppress_team_wheels(int clock_paused);
 #endif
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
@@ -169,6 +170,9 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         if (view->flags == 0) {
             Playerai_DrawAnimatedSprite(player->effect, view);
         }
+#if RAGE_NATIVE_SETTINGS
+        if (!n64c_menu_suppress_team_wheels(g_gameSession.clockPaused)) {
+#endif
 #if __SIZEOF_POINTER__ > 4
         TeamSelect_DrawWeaponWheelSprites(player->strokes, view, player);
 #else
@@ -178,6 +182,9 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         TeamSelect_DrawTeamWheelSprites(player->trails, view, player);
 #else
         TeamSelect_DrawTeamWheelSprites(GUEST_WORD(int, player->trails), GUEST_WORD(int, view), GUEST_WORD(int, player));
+#endif
+#if RAGE_NATIVE_SETTINGS
+        }
 #endif
         ItemMenu_DrawEntries(player->marks, player);
         Onscrn_SetupSpriteMode(g_gameSettings.hudFade);

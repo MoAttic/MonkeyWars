@@ -163,6 +163,7 @@ static void *pointerHitElement;
 int n64c_menu_pause_root(void) { return pauseRoot; }
 int n64c_menu_title_rock_backdrop(void) { return 0; }
 int n64c_menu_solid_backdrop(void) { return 0; }
+int n64c_menu_rock_backdrop(void) { return 0; }
 int n64c_enhanced_menus(void) { return enhancedMenus; }
 
 extern void Widget_DrawWidget(void *widget, sm_dldc args);

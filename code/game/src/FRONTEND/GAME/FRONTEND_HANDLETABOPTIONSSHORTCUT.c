@@ -3,7 +3,16 @@
 #include "PORT/NATIVE_OPTIONS.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
+#include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
+#include "COMMON/WORLD.H"
+#include "FRONTEND/SCREEN.H"
+#include "RSP/RANDOM_DIRECTION_AND_AFFINE_MATH.H"
+#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 extern Shared_MenuReply g_selectionMessageReply;
+extern s32 g_frontendActiveVideoModeIndex;
+extern s32 g_selectionMessageStage;
+extern u32 Defs_GetMemorySize(void);
+extern int n64c_match_video_mode(int resolution, int human_players, int expansion_pak);
 #else
 #line 5
 #endif
@@ -507,6 +516,38 @@ s32 Frontend_ConsumeTabOptionsEvent(void) {
         return 0;
     }
     Menu_CommitTabOptionsPage();
+    /* Entering Screen 22 dropped the match video mode (e.g. 480x360 mode 1) to low-res menu mode 0 and switched
+       music in Menu_FinishTabOptionsTransition. Restore the match music and video mode immediately before
+       rebuilding the Pause menu so Pause and resumed gameplay never get stuck at low-res ~2x pixelated scale. */
+    {
+#if __SIZEOF_POINTER__ > 4
+        struct ScreenMenuFinishTabOptionsTransition *tab_screen =
+            GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *);
+#else
+        struct ScreenMenuFinishTabOptionsTransition *tab_screen =
+            (struct ScreenMenuFinishTabOptionsTransition *)(void *)g_optionsShortcutScreen;
+#endif
+        int humans = 0;
+        int i;
+        s32 mode;
+        if (tab_screen != 0) {
+            if (tab_screen->arena == 0 && SoundElement_GetMusicPlaybackEnabled() != 0) {
+                SoundElement_SetMusicPlaybackEnabled(Graphu64_NextRandom() % MUSIC_TRACK_RESULTS_COUNT +
+                                                     MUSIC_TRACK_RESULTS_FIRST);
+            } else {
+                SoundElement_SetMusicPlaybackEnabled(tab_screen->arena);
+            }
+        }
+        for (i = 0; i < 4; ++i) {
+            if (g_gameSettings.playerSettings[i].locked == 0 && g_gameSettings.playerSettings[i].enabled == 1) {
+                humans++;
+            }
+        }
+        mode = n64c_match_video_mode(g_gameSettings.resolution, humans, Defs_GetMemorySize() != 0x400000);
+        g_selectionMessageStage = 0;
+        Frontend_ApplyScreenModeValue(mode);
+        g_frontendActiveVideoModeIndex = mode;
+    }
     SmXlate_SwitchScreen(PAUSE_MENU_SCREEN);
 #endif
     return 0;

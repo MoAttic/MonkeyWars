@@ -37,6 +37,7 @@ extern Gfx *g_displayListCursor;
 extern int n64c_menu_pause_root(void);
 extern int n64c_menu_title_rock_backdrop(void);
 extern int n64c_menu_solid_backdrop(void);
+extern int n64c_menu_rock_backdrop(void);
 extern int n64c_enhanced_menus(void);
 #include "ui/n64c_prompt_marks.h"
 /* The mark of the string the menu serves for a string id (n64c_prompt_marks.h), 0 when it has none. */
@@ -1028,13 +1029,15 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
                     area.fourth == g_frontendViewportHeight - 1 &&
                     widget->colors[0] == 0xFF000000u && widget->colors[1] == 0xFF000000u &&
                     widget->colors[2] == 0xFF000000u && widget->colors[3] == 0xFF000000u;
-    /* The opaque black bars along the frame's top and bottom edges hid the world the pause tabs once showed above
-       and below the rock. A page whose rock covers everything before it has no world behind it, so the bars would
-       only cut black strips across the zoomed rock: they are not drawn. */
+    /* The opaque black bars along the frame's top and bottom edges hid the world above and below the cartridge's
+       4:3 rock art in native VI overscan. On any Enhanced Menus rock-backdrop page (Arena Select, Character Select,
+       Weapon Loadout, Pause Tabbed Options, etc.) the zoomed rock already fills the whole viewport, so these opaque
+       black bars would cut stark black strips across the rock backdrop: skip them. */
     if (!drawingSelection && !pauseBackdrop && n64c_enhanced_menus() && g_frontendViewportHeight > 0 &&
         widget->colors[0] == 0xFF000000u && widget->colors[1] == 0xFF000000u &&
         widget->colors[2] == 0xFF000000u && widget->colors[3] == 0xFF000000u &&
-        (area.third <= 0 || area.fourth >= g_frontendViewportHeight - 1) && n64c_menu_solid_backdrop()) {
+        (area.third <= 0 || area.fourth >= g_frontendViewportHeight - 1) &&
+        (n64c_menu_solid_backdrop() || n64c_menu_rock_backdrop())) {
         return;
     }
     if (pauseBackdrop) {

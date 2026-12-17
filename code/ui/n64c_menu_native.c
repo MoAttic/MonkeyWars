@@ -848,6 +848,30 @@ int n64c_menu_solid_backdrop(void)
     return on;
 }
 
+int n64c_menu_rock_backdrop(void)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const N64cScreen *screen = n64c_screen_find(screen_owner);
+    const int on = n64c_menu_committed.enhanced_menus && render_menu_context != 0 && screen &&
+                   screen->backdrop == N64C_BACKDROP_ROCK;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return on;
+}
+
+int n64c_match_video_mode(int resolution, int human_players, int expansion_pak)
+{
+    if (!expansion_pak) return 0;
+    int mode = (resolution == 2 && human_players >= 2) ? 1 : resolution;
+    if (mode < 0) return 0;
+    if (mode > 2) return 2;
+    return mode;
+}
+
+int n64c_menu_suppress_team_wheels(int clock_paused)
+{
+    return n64c_enhanced_menus() && clock_paused != 0;
+}
+
 int n64c_menu_ed_row_at(int mobile, int index)
 {
     static const int desktop[] = {N64C_ROW_RESUME, N64C_ROW_WINDOW, N64C_ROW_RESOLUTION, N64C_ROW_SCALE, N64C_ROW_UNLOCK, N64C_ROW_CAP, N64C_ROW_VSYNC, N64C_ROW_QUIT};

@@ -418,8 +418,9 @@ static void polish_tab_inset_header(OptNode *top, const OptGatewayIds *ids, cons
     label->align = (u8)((label->align & ~0x0F) | ALIGN_CENTRE | 4);
     const int box_w = label->node.w > 0 ? label->node.w : header->w;
     const int measured = Node_MeasureTextPrefix((s8)label->font, (u8 *)k_title, (s32)(sizeof k_title - 1)) + 2;
-    label->node.scale_x = (box_w > 4 && measured > box_w - 4) ? (float)(box_w - 4) / (float)measured : 1.0f;
-    label->node.scale_y = 1.0f;
+    const float fit_scale = n64c_tab_header_fit_scale(box_w, measured);
+    label->node.scale_x = fit_scale;
+    label->node.scale_y = fit_scale;
     label->node.flags |= NODE_VISIBLE;
     header->alpha = 255;
     header->flags |= NODE_VISIBLE;

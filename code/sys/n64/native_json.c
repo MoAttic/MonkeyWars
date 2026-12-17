@@ -1224,25 +1224,156 @@ static bool Current(const char *path, const void *base, size_t base_length, bool
 }
 
 #ifdef _WIN32
+static int WinErrorToErrno(DWORD error)
+{
+    switch (error) {
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND:
+        return ENOENT;
+    case ERROR_ACCESS_DENIED:
+    case ERROR_SHARING_VIOLATION:
+    case ERROR_LOCK_VIOLATION:
+        return EACCES;
+    case ERROR_ALREADY_EXISTS:
+    case ERROR_FILE_EXISTS:
+        return EEXIST;
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL:
+        return ENOSPC;
+    case ERROR_DIRECTORY:
+        return ENOTDIR;
+    case ERROR_FILENAME_EXCED_RANGE:
+        return ENAMETOOLONG;
+    default:
+        return EIO;
+    }
+}
+
+/* Creates every missing parent folder of wide_path, leaving existing ones intact. */
+static bool EnsureParentW(const wchar_t *wide_path)
+{
+    const wchar_t *slash = NULL;
+    for (const wchar_t *p = wide_path; *p; ++p)
+        if (*p == L'\\' || *p == L'/')
+            slash = p;
+    if (!slash)
+        return true;
+    size_t length = (size_t)(slash - wide_path);
+    while (length > 1 && (wide_path[length - 1] == L'\\' || wide_path[length - 1] == L'/')) {
+        if (length == 3 && wide_path[1] == L':')
+            break;
+        --length;
+    }
+    if (length == 0 || ((length == 2 || length == 3) && wide_path[1] == L':'))
+        return true;
+    wchar_t *dir = malloc((length + 1) * sizeof *dir);
+    if (!dir) {
+        errno = ENOMEM;
+        return false;
+    }
+    memcpy(dir, wide_path, length * sizeof *dir);
+    dir[length] = L'\0';
+    DWORD attrs = GetFileAttributesW(dir);
+    if (attrs != INVALID_FILE_ATTRIBUTES) {
+        free(dir);
+        if (attrs & FILE_ATTRIBUTE_DIRECTORY)
+            return true;
+        errno = ENOTDIR;
+        return false;
+    }
+    size_t start = 1;
+    if (length >= 3 && dir[1] == L':' && (dir[2] == L'\\' || dir[2] == L'/')) {
+        start = 3;
+    } else if (length >= 2 && (dir[0] == L'\\' || dir[0] == L'/') && (dir[1] == L'\\' || dir[1] == L'/')) {
+        size_t seps = 0;
+        start = 2;
+        while (start < length && seps < 2) {
+            if (dir[start] == L'\\' || dir[start] == L'/')
+                ++seps;
+            ++start;
+        }
+    }
+    bool ok = true;
+    for (size_t i = start; i < length; ++i) {
+        if ((dir[i] != L'\\' && dir[i] != L'/') || dir[i - 1] == L'\\' || dir[i - 1] == L'/')
+            continue;
+        const wchar_t saved = dir[i];
+        dir[i] = L'\0';
+        const DWORD sub_attrs = GetFileAttributesW(dir);
+        if (sub_attrs == INVALID_FILE_ATTRIBUTES) {
+            if (!CreateDirectoryW(dir, NULL)) {
+                const DWORD err = GetLastError();
+                if (err != ERROR_ALREADY_EXISTS) {
+                    errno = WinErrorToErrno(err);
+                    ok = false;
+                    break;
+                }
+            }
+        } else if (!(sub_attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+            errno = ENOTDIR;
+            ok = false;
+            break;
+        }
+        dir[i] = saved;
+    }
+    if (ok && !CreateDirectoryW(dir, NULL)) {
+        const DWORD err = GetLastError();
+        if (err != ERROR_ALREADY_EXISTS) {
+            errno = WinErrorToErrno(err);
+            ok = false;
+        }
+    }
+    if (ok) {
+        attrs = GetFileAttributesW(dir);
+        if (attrs == INVALID_FILE_ATTRIBUTES || !(attrs & FILE_ATTRIBUTE_DIRECTORY)) {
+            errno = attrs == INVALID_FILE_ATTRIBUTES ? WinErrorToErrno(GetLastError()) : ENOTDIR;
+            ok = false;
+        }
+    }
+    free(dir);
+    return ok;
+}
+
 static bool Replace(const char *path, const char *temporary, const char *text, size_t length, const void *base,
                     size_t base_length, bool has_base)
 {
     wchar_t *wide_path = Wide(path), *wide_temporary = Wide(temporary);
     bool replaced = false;
-    if (wide_path && wide_temporary && length <= MAXDWORD) {
-        const HANDLE file = CreateFileW(wide_temporary, GENERIC_WRITE | DELETE, FILE_SHARE_DELETE, NULL, CREATE_ALWAYS,
+    if (!wide_path || !wide_temporary) {
+        errno = EINVAL;
+    } else if (length > MAXDWORD) {
+        errno = EFBIG;
+    } else if (EnsureParentW(wide_path)) {
+        const HANDLE file = CreateFileW(wide_temporary, GENERIC_WRITE | DELETE, 0, NULL, CREATE_ALWAYS,
                                         FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
-        if (file != INVALID_HANDLE_VALUE) {
+        if (file == INVALID_HANDLE_VALUE) {
+            errno = WinErrorToErrno(GetLastError());
+        } else {
             DWORD written = 0;
             const DWORD size = (DWORD)length;
-            replaced = Current(path, base, base_length, has_base) && WriteFile(file, text, size, &written, NULL) &&
-                       written == size && FlushFileBuffers(file) &&
-                       MoveFileExW(wide_temporary, wide_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-            if (!replaced) {
+            bool staged = Current(path, base, base_length, has_base);
+            if (!staged) {
+                errno = has_base && GetFileAttributesW(wide_path) == INVALID_FILE_ATTRIBUTES ? ENOENT : EIO;
+            } else if (!WriteFile(file, text, size, &written, NULL) || written != size || !FlushFileBuffers(file)) {
+                errno = WinErrorToErrno(GetLastError());
+                staged = false;
+            }
+            if (!staged) {
+                const int saved = errno;
                 FILE_DISPOSITION_INFO discard = {TRUE};
                 (void)SetFileInformationByHandle(file, FileDispositionInfo, &discard, sizeof discard);
+                CloseHandle(file);
+                errno = saved;
+            } else if (!CloseHandle(file)) {
+                errno = WinErrorToErrno(GetLastError());
+                (void)DeleteFileW(wide_temporary);
+            } else if (MoveFileExW(wide_temporary, wide_path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+                replaced = true;
+            } else {
+                const int saved = WinErrorToErrno(GetLastError());
+                (void)DeleteFileW(wide_temporary);
+                errno = saved;
             }
-            CloseHandle(file);
         }
     }
     free(wide_path);
@@ -1273,14 +1404,66 @@ static bool WriteAndSync(int descriptor, const char *text, size_t length)
     return Sync(descriptor);
 }
 
-/* The folder part of path ("" when it has none, "/" for a file at the root). */
+/* The folder part of path ("." when it has none, "/" for a file at the root). */
 static char *Parent(const char *path)
 {
     const char *leaf = Leaf(path);
     size_t length = (size_t)(leaf - path);
     while (length > 1 && path[length - 1] == '/')
         --length;
-    return CopyBytes(path, length);
+    return length ? CopyBytes(path, length) : CopyBytes(".", 1);
+}
+
+/* Creates every missing folder in path, leaving existing ones intact. */
+static bool EnsureDirectory(const char *path)
+{
+    if (!path[0] || !strcmp(path, ".") || !strcmp(path, "/"))
+        return true;
+    struct stat st;
+    if (stat(path, &st) == 0) {
+        if (S_ISDIR(st.st_mode))
+            return true;
+        errno = ENOTDIR;
+        return false;
+    }
+    char *copy = CopyBytes(path, strlen(path));
+    if (!copy) {
+        errno = ENOMEM;
+        return false;
+    }
+    bool ok = true;
+    for (char *p = copy + 1; *p; ++p) {
+        if (*p != '/' || p[-1] == '/')
+            continue;
+        *p = '\0';
+        struct stat sub_st;
+        if (stat(copy, &sub_st) != 0) {
+            if (mkdir(copy, 0755) != 0 && errno != EEXIST) {
+                ok = false;
+                break;
+            }
+        } else if (!S_ISDIR(sub_st.st_mode)) {
+            errno = ENOTDIR;
+            ok = false;
+            break;
+        }
+        *p = '/';
+    }
+    if (ok && mkdir(copy, 0755) != 0 && errno != EEXIST)
+        ok = false;
+    const int saved = errno;
+    free(copy);
+    if (!ok) {
+        errno = saved;
+        return false;
+    }
+    if (stat(path, &st) != 0)
+        return false;
+    if (!S_ISDIR(st.st_mode)) {
+        errno = ENOTDIR;
+        return false;
+    }
+    return true;
 }
 
 static bool Replace(const char *path, const char *temporary, const char *text, size_t length, const void *base,
@@ -1289,6 +1472,10 @@ static bool Replace(const char *path, const char *temporary, const char *text, s
     char *parent = Parent(path);
     if (!parent)
         return false;
+    if (!EnsureDirectory(parent)) {
+        free(parent);
+        return false;
+    }
     const int directory = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     free(parent);
     if (directory < 0)

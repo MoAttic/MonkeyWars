@@ -18,6 +18,7 @@
 #include <sys/stat.h>
 
 static bool refuse_sync;
+static int refuse_next_syncs;
 static atomic_uint syncs;
 /* The writer thread is held in its next file sync until the test opens the gate. */
 static pthread_mutex_t gate_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -36,8 +37,13 @@ int __wrap_fsync(int descriptor)
         while (held_in_sync)
             pthread_cond_wait(&gate_changed, &gate_lock);
     }
+    bool fail_this = false;
+    if (refuse_next_syncs > 0) {
+        --refuse_next_syncs;
+        fail_this = true;
+    }
     pthread_mutex_unlock(&gate_lock);
-    if (refuse_sync) {
+    if (fail_this || refuse_sync) {
         errno = EIO;
         return -1;
     }
@@ -932,6 +938,148 @@ static void ranges(void)
     Test_Check(!N64cControls_Range(N64C_CONTROL_GAMEPAD, 1, &minimum, &maximum), "an offset that is no value has no range");
 }
 
+static void recovery(const char *root)
+{
+    /* 1. Missing user directory: saving before any directory exists creates parents and writes settings.json. */
+    {
+        const char *user = Path(root, "uncreated/nested/user");
+        const char *path = Path(user, "settings.json");
+        Com_Context common;
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "load with missing user directory succeeds");
+        Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
+                   "register r_windowWidth for missing directory test");
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "800") && Com_Quit(&common) && NativeSettings_Flush(),
+                   "quit save creates missing parent directories and flushes settings.json");
+        Test_Check(Exists(path) && IsInt(At(Parse(raw(path)), "video", "window_width", NULL), 800),
+                   "settings.json exists in newly created user directory with saved value");
+        Com_Shutdown(&common);
+    }
+
+    /* 2. Queued second save behind a failing first save on missing settings.json: second save must not fail ENOENT. */
+    {
+        const char *user = Path(root, "failed-first");
+        mkdir(user, 0777);
+        const char *path = Path(user, "settings.json");
+        Com_Context common;
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "load initial state for failed-first test");
+        Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
+                   "register r_windowWidth for failed-first test");
+
+        pthread_mutex_lock(&gate_lock);
+        hold_next_sync = true;
+        refuse_next_syncs = 1;
+        pthread_mutex_unlock(&gate_lock);
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common),
+                   "queue first save that will fail in fsync");
+        pthread_mutex_lock(&gate_lock);
+        while (!held_in_sync)
+            pthread_cond_wait(&gate_changed, &gate_lock);
+        pthread_mutex_unlock(&gate_lock);
+
+        /* Second save peeks the running first save (previous.present=true) and queues behind it. */
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "720") && NativeSettings_Save(&common),
+                   "queue second save while first save is held");
+        pthread_mutex_lock(&gate_lock);
+        held_in_sync = false;
+        pthread_mutex_unlock(&gate_lock);
+        pthread_cond_broadcast(&gate_changed);
+
+        Test_Check(!NativeJson_Flush(), "flush reports the failed first save");
+        Test_Check(Exists(path) && IsInt(At(Parse(raw(path)), "video", "window_width", NULL), 720),
+                   "second save succeeds after first save fails on missing settings.json");
+        Com_Shutdown(&common);
+    }
+
+    /* 3. TOCTOU race: caller peeks running first save before it fails, then submits after it has already failed. */
+    {
+        const char *user = Path(root, "peek-race");
+        mkdir(user, 0777);
+        const char *path = Path(user, "settings.json");
+        Com_Context common;
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "load initial state for peek-race test");
+        Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
+                   "register r_windowWidth for peek-race test");
+
+        pthread_mutex_lock(&gate_lock);
+        hold_next_sync = true;
+        refuse_next_syncs = 1;
+        pthread_mutex_unlock(&gate_lock);
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common),
+                   "queue first save for peek-race test");
+        pthread_mutex_lock(&gate_lock);
+        while (!held_in_sync)
+            pthread_cond_wait(&gate_changed, &gate_lock);
+        pthread_mutex_unlock(&gate_lock);
+
+        NativeJson *doc = NULL;
+        NativeJsonText previous = {0};
+        Test_Check(NativeJson_Read(path, &doc, &previous, NATIVE_JSON_SETTINGS_SCHEMA_VERSION) == NATIVE_JSON_READY &&
+                       previous.present,
+                   "second caller peeks running first save before it fails");
+        Set(doc, NativeJson_Integer(777), "video", "window_width", NULL);
+
+        pthread_mutex_lock(&gate_lock);
+        held_in_sync = false;
+        pthread_mutex_unlock(&gate_lock);
+        pthread_cond_broadcast(&gate_changed);
+
+        Test_Check(!NativeJson_Flush() && !Exists(path), "first save failed leaving no file on disk");
+        Test_Check(NativeJson_Write(path, doc, &previous),
+                   "submit after peeked first save failed succeeds against real missing base");
+        Test_Check(Exists(path) && IsInt(At(Parse(raw(path)), "video", "window_width", NULL), 777),
+                   "settings.json holds second caller value after peek-race recovery");
+        NativeJson_Free(doc);
+        NativeJson_TextFree(&previous);
+        Com_Shutdown(&common);
+    }
+
+    /* 4. External writer protection: if an external writer creates settings.json after first save fails, second refuses. */
+    {
+        const char *user = Path(root, "external-after-fail");
+        mkdir(user, 0777);
+        const char *path = Path(user, "settings.json");
+        Com_Context common;
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "load initial state for external-after-fail test");
+        Test_Check(Com_CvarRegister(&common.cvars, "r_windowWidth", "640", COM_CVAR_ARCHIVE) != NULL,
+                   "register r_windowWidth for external-after-fail test");
+
+        pthread_mutex_lock(&gate_lock);
+        hold_next_sync = true;
+        refuse_next_syncs = 1;
+        pthread_mutex_unlock(&gate_lock);
+        Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common),
+                   "queue first save for external-after-fail test");
+        pthread_mutex_lock(&gate_lock);
+        while (!held_in_sync)
+            pthread_cond_wait(&gate_changed, &gate_lock);
+        pthread_mutex_unlock(&gate_lock);
+
+        NativeJson *doc = NULL;
+        NativeJsonText previous = {0};
+        Test_Check(NativeJson_Read(path, &doc, &previous, NATIVE_JSON_SETTINGS_SCHEMA_VERSION) == NATIVE_JSON_READY &&
+                       previous.present,
+                   "second caller peeks running first save before external write");
+
+        pthread_mutex_lock(&gate_lock);
+        held_in_sync = false;
+        pthread_mutex_unlock(&gate_lock);
+        pthread_cond_broadcast(&gate_changed);
+
+        Test_Check(!NativeJson_Flush() && !Exists(path), "first save failed before external write");
+        const char *external = "{\"schema_version\":2,\"future_root\":\"external\"}";
+        put(path, external);
+        Test_Check(!NativeJson_Write(path, doc, &previous) && !strcmp(raw(path), external),
+                   "second save still refuses when an external writer created settings.json");
+        NativeJson_Free(doc);
+        NativeJson_TextFree(&previous);
+        Com_Shutdown(&common);
+    }
+}
+
 static int RemoveEntry(const char *path, const struct stat *status, int kind, struct FTW *walk)
 {
     (void)status;
@@ -950,6 +1098,7 @@ int main(int argc, char **argv)
     base_version(root);
     save_config_separation(root);
     burst(root);
+    recovery(root);
     display_restart(root);
     controls(root);
     ranges();

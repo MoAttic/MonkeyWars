@@ -28,6 +28,13 @@ struct N64cAFileJob {
     int refs;
 };
 
+typedef struct {
+    char *path;
+    unsigned char *data, *base;
+    size_t length, base_length;
+    int has_base;
+} FailedBase;
+
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t work = PTHREAD_COND_INITIALIZER; /* the writer waits here for a save */
 static pthread_cond_t idle = PTHREAD_COND_INITIALIZER; /* a save finished */
@@ -37,6 +44,19 @@ static int started, stopping, failed_since_flush, exit_hooked;
 static N64cAFileStats stats;
 static char last_failed[4096];
 static int last_failed_error;
+static FailedBase last_failed_base;
+
+static int bytes_equal(const void *a, size_t a_len, const void *b, size_t b_len)
+{
+    return a_len == b_len && (!a_len || !memcmp(a, b, a_len));
+}
+static void clear_failed_base(void) /* lock held */
+{
+    free(last_failed_base.path);
+    free(last_failed_base.data);
+    free(last_failed_base.base);
+    memset(&last_failed_base, 0, sizeof last_failed_base);
+}
 
 static void job_unref(N64cAFileJob *job) /* lock held */
 {
@@ -54,6 +74,47 @@ static unsigned char *copy_bytes(const void *bytes, size_t length)
         memcpy(copy, bytes, length);
     return copy;
 }
+static void record_failed_base(const N64cAFileJob *job) /* lock held */
+{
+    clear_failed_base();
+    if (job->has_base < 0)
+        return;
+    char *path = (char *)copy_bytes(job->path, strlen(job->path) + 1);
+    unsigned char *data = copy_bytes(job->data, job->length);
+    unsigned char *base = job->has_base > 0 ? copy_bytes(job->base, job->base_length) : NULL;
+    if (!path || !data || (job->has_base > 0 && !base)) {
+        free(path);
+        free(data);
+        free(base);
+        return;
+    }
+    last_failed_base.path = path;
+    last_failed_base.data = data;
+    last_failed_base.length = job->length;
+    last_failed_base.base = base;
+    last_failed_base.base_length = job->has_base > 0 ? job->base_length : 0;
+    last_failed_base.has_base = job->has_base;
+}
+/* A queued save whose base came from peeking a job that then failed must check against what the failed job expected on
+ * disk, not the failed job's uncommitted bytes. */
+static void rollback_queued_base(const N64cAFileJob *failed) /* lock held */
+{
+    if (failed->has_base < 0)
+        return;
+    for (N64cAFileJob *j = head; j; j = j->next) {
+        if (strcmp(j->path, failed->path) || j->has_base <= 0)
+            continue;
+        if (!bytes_equal(j->base, j->base_length, failed->data, failed->length))
+            continue;
+        unsigned char *base = failed->has_base > 0 ? copy_bytes(failed->base, failed->base_length) : NULL;
+        if (failed->has_base > 0 && !base)
+            return;
+        free(j->base);
+        j->base = base;
+        j->base_length = failed->has_base > 0 ? failed->base_length : 0;
+        j->has_base = failed->has_base;
+    }
+}
 /* Commit a save and record how it went. The lock is not held on entry. */
 static void commit_job(N64cAFileJob *job)
 {
@@ -67,9 +128,13 @@ static void commit_job(N64cAFileJob *job)
         stats.committed++;
         if (!strcmp(last_failed, job->path))
             last_failed[0] = 0;
+        if (last_failed_base.path && !strcmp(last_failed_base.path, job->path))
+            clear_failed_base();
     } else {
         stats.failed++;
         failed_since_flush = 1;
+        rollback_queued_base(job);
+        record_failed_base(job);
         if (strcmp(last_failed, job->path) || last_failed_error != saved) { /* a retry that fails alike is not said twice */
             fprintf(stderr, "n64c: cannot save %s: %s\n", job->path, strerror(saved));
             snprintf(last_failed, sizeof last_failed, "%s", job->path);
@@ -160,6 +225,15 @@ N64cAFileJob *n64c_afile_submit(const char *path, const void *data, size_t lengt
         stats.coalesced++;
         pthread_mutex_unlock(&lock);
         return j;
+    }
+    /* If the caller peeked a save that failed before this submit took the lock, check against that failed save's
+     * real on-disk base instead of its uncommitted bytes. */
+    if (!(running && !strcmp(running->path, path)) && has_base > 0 && last_failed_base.path &&
+        !strcmp(last_failed_base.path, path) &&
+        bytes_equal(base, base_length, last_failed_base.data, last_failed_base.length)) {
+        base = last_failed_base.base;
+        base_length = last_failed_base.base_length;
+        has_base = last_failed_base.has_base;
     }
     N64cAFileJob *job = job_new(path, data, length, base, base_length, has_base, commit);
     if (!job) {
@@ -263,6 +337,8 @@ void n64c_afile_shutdown(void)
             job = next;
         }
     }
+    if (!head && !running)
+        clear_failed_base();
     pthread_mutex_unlock(&lock);
 }
 void n64c_afile_stats(N64cAFileStats *out)

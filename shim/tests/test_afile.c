@@ -6,6 +6,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "../afile/n64c_afile.h"
+#include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,23 +37,35 @@ static int slurp(const char *p, char *out, size_t cap)
 /* A commit the test holds: it records what it was given and waits at the gate until the test opens it. */
 static pthread_mutex_t gate_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t gate_cv = PTHREAD_COND_INITIALIZER;
-static int gate_open, entered, commits;
+static int gate_open, entered, commits, fail_next;
 static char seen[8][64];
+static int seen_has_base[8];
+static char seen_base[8][64];
 static int gated_commit(const char *p, const void *data, size_t length, const void *base, size_t base_length,
                         int has_base)
 {
     (void)p;
-    (void)base;
-    (void)base_length;
-    (void)has_base;
     pthread_mutex_lock(&gate_lock);
-    snprintf(seen[commits < 8 ? commits : 7], sizeof seen[0], "%.*s", (int)length, (const char *)data);
+    int idx = commits < 8 ? commits : 7;
+    snprintf(seen[idx], sizeof seen[0], "%.*s", (int)length, (const char *)data);
+    seen_has_base[idx] = has_base;
+    snprintf(seen_base[idx], sizeof seen_base[0], "%.*s", (int)(has_base > 0 ? base_length : 0),
+             has_base > 0 && base ? (const char *)base : "");
     commits++;
     entered = 1;
     pthread_cond_broadcast(&gate_cv);
     while (!gate_open)
         pthread_cond_wait(&gate_cv, &gate_lock);
+    int fail = 0;
+    if (fail_next > 0) {
+        fail_next--;
+        fail = 1;
+    }
     pthread_mutex_unlock(&gate_lock);
+    if (fail) {
+        errno = EIO;
+        return -1;
+    }
     return 0;
 }
 static void wait_entered(void)
@@ -155,6 +168,38 @@ int main(void)
 
     /* the gated commits wrote nothing: the file still holds the last real save */
     CHECK(slurp(path, got, sizeof got) == 5 && !strcmp(got, "third"));
+
+    /* base rollback on failure: when a running job fails, a successor job whose base came from peeking it inherits
+     * the failed job's base instead of the uncommitted bytes (both queued behind it and submitted right after). */
+    gate_open = entered = commits = 0;
+    fail_next = 1;
+    held = n64c_afile_submit(path, "v1", 2, NULL, 0, 0, gated_commit);
+    CHECK(held != NULL);
+    wait_entered();
+    N64cAFileJob *follow = n64c_afile_submit(path, "v2", 2, "v1", 2, 1, gated_commit);
+    CHECK(follow != NULL);
+    open_gate();
+    CHECK(n64c_afile_wait(held) != 0);
+    CHECK(n64c_afile_wait(follow) == 0);
+    n64c_afile_release(held);
+    n64c_afile_release(follow);
+    CHECK(n64c_afile_flush() == -1);
+    CHECK(commits == 2 && seen_has_base[0] == 0 && seen_has_base[1] == 0);
+
+    gate_open = entered = commits = 0;
+    fail_next = 1;
+    held = n64c_afile_submit(path, "v3", 2, NULL, 0, 0, gated_commit);
+    CHECK(held != NULL);
+    wait_entered();
+    open_gate();
+    CHECK(n64c_afile_wait(held) != 0);
+    n64c_afile_release(held);
+    CHECK(n64c_afile_flush() == -1);
+    follow = n64c_afile_submit(path, "v4", 2, "v3", 2, 1, gated_commit);
+    CHECK(follow != NULL && n64c_afile_wait(follow) == 0);
+    n64c_afile_release(follow);
+    CHECK(n64c_afile_flush() == 0);
+    CHECK(commits == 2 && seen_has_base[0] == 0 && seen_has_base[1] == 0);
 
     /* clean shutdown: saves still queued when the writer is stopped are on the disk when the shutdown returns */
     remove(path);

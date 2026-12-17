@@ -2085,6 +2085,9 @@ if(RAGE_NATIVE_SETTINGS)
             -Wl,--wrap=glGetFloatv
             -Wl,--wrap=glBlitFramebuffer
             -Wl,--wrap=glDrawArrays
+            -Wl,--wrap=glTexImage2D
+            -Wl,--wrap=glActiveTexture
+            -Wl,--wrap=glBindTexture
             -Wl,--wrap=n64c_dl_translate)
         add_test(NAME n64c_f3d_clean_render COMMAND n64c_test_f3d_clean_render "${CMAKE_CURRENT_BINARY_DIR}/f3d-clean-render.json")
         set_tests_properties(n64c_f3d_clean_render PROPERTIES LABELS "unit;image")
@@ -2294,6 +2297,11 @@ target_compile_options(n64c_test_f3d_tmem PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_tmem COMMAND n64c_test_f3d_tmem)
 set_tests_properties(n64c_f3d_tmem PROPERTIES LABELS unit)
 
+add_executable(n64c_test_f3d_texture_recycle "${fast3d_dir}/../tests/test_f3d_texture_recycle.cpp")
+target_compile_options(n64c_test_f3d_texture_recycle PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_texture_recycle COMMAND n64c_test_f3d_texture_recycle)
+set_tests_properties(n64c_f3d_texture_recycle PROPERTIES LABELS unit)
+
 add_executable(n64c_test_f3d_menu_font "${fast3d_dir}/../tests/test_f3d_menu_font.cpp")
 target_include_directories(n64c_test_f3d_menu_font PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/../code")
 target_compile_options(n64c_test_f3d_menu_font PRIVATE -Wall -Wextra -Werror)
@@ -2332,6 +2340,15 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     target_compile_options(n64c_test_f3d_2d_enhance_gl PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_2d_enhance_gl COMMAND n64c_test_f3d_2d_enhance_gl)
     set_tests_properties(n64c_f3d_2d_enhance_gl PROPERTIES LABELS image ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 30)
+
+    # Character Select's faded UI frame, drawn as clamped strips and side by side widgets, stays one seamless picture
+    # at 2400x1080 and 1920x1080, stretched and pillarboxed, with and without 4x multisampling.
+    add_executable(n64c_test_f3d_frame_seams_gl "${fast3d_dir}/../tests/test_f3d_frame_seams.cpp")
+    target_include_directories(n64c_test_f3d_frame_seams_gl PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code")
+    target_link_libraries(n64c_test_f3d_frame_seams_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)
+    target_compile_options(n64c_test_f3d_frame_seams_gl PRIVATE -Wall -Wextra -Werror)
+    add_test(NAME n64c_f3d_frame_seams_gl COMMAND n64c_test_f3d_frame_seams_gl)
+    set_tests_properties(n64c_f3d_frame_seams_gl PROPERTIES LABELS image ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 120)
 
     # The rock cover of the Enhanced Menus options pages: plugged rock only beside the panel, and the console pane over
     # the whole lower left opening on Pause Options, at 4:3, 16:9, 20:9 and 21:9.
@@ -2374,6 +2391,14 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
         target_compile_options(n64c_test_f3d_2d_enhance_es PRIVATE -Wall -Wextra -Werror)
         add_test(NAME n64c_f3d_2d_enhance_es COMMAND n64c_test_f3d_2d_enhance_es)
         set_tests_properties(n64c_f3d_2d_enhance_es PROPERTIES LABELS image ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 30)
+
+        add_executable(n64c_test_f3d_frame_seams_es "${fast3d_dir}/../tests/test_f3d_frame_seams.cpp")
+        target_compile_definitions(n64c_test_f3d_frame_seams_es PRIVATE USE_OPENGLES=1)
+        target_include_directories(n64c_test_f3d_frame_seams_es PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code" "${FAST3D_GLES3_INCLUDE}")
+        target_link_libraries(n64c_test_f3d_frame_seams_es PRIVATE "${FAST3D_GLESV2_LIBRARY}" SDL3::SDL3-static)
+        target_compile_options(n64c_test_f3d_frame_seams_es PRIVATE -Wall -Wextra -Werror)
+        add_test(NAME n64c_f3d_frame_seams_es COMMAND n64c_test_f3d_frame_seams_es)
+        set_tests_properties(n64c_f3d_frame_seams_es PROPERTIES LABELS image ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 120)
 
         add_executable(n64c_test_f3d_menu_cover_es "${fast3d_dir}/../tests/test_f3d_menu_cover.cpp")
         target_compile_definitions(n64c_test_f3d_menu_cover_es PRIVATE USE_OPENGLES=1)

@@ -115,20 +115,17 @@ inline std::array<float, 4> Sample2DCleanCpu(const float* rgba, uint32_t tex_w, 
             std::clamp(a, 0.0f, 1.0f)};
 }
 
-// Smooth 2-tap procedural drop shadow alpha CPU reference matching n64cSample2DDropShadow in GLSL.
+// Smooth 2-tap procedural drop shadow alpha CPU reference matching n64cSample2DDropShadow in GLSL on clamped axes.
+// A tap above or left of the tile reads the tile's edge, as the clamped texture does: a large image the cartridge
+// draws as strips (Combine_DrawTextureRectangleChunks) then shadows its first rows from the edge it continues, never
+// from empty space, so no strip starts with a band the strip above it does not have.
 inline float DropShadowAlphaCpu(const float* rgba, uint32_t tex_w, uint32_t tex_h,
                                 uint32_t tile_w, uint32_t tile_h,
                                 float u, float v, float off_x = k2dShadowOffsetX, float off_y = k2dShadowOffsetY)
 {
     if (!rgba || !tex_w || !tex_h)
         return 0.0f;
-    const auto bx = HalfTexelBounds(tex_w, tile_w);
-    const auto by = HalfTexelBounds(tex_h, tile_h);
-    const float hi_u = bx[1] + 0.5f / (float)tex_w;
-    const float hi_v = by[1] + 0.5f / (float)tex_h;
     const auto sample_alpha = [&](float su, float sv) -> float {
-        if (su < 0.0f || sv < 0.0f || su > hi_u || sv > hi_v)
-            return 0.0f;
         return Sample2DCleanCpu(rgba, tex_w, tex_h, tile_w, tile_h, su, sv, 0.25f / (float)tex_w,
                                 0.25f / (float)tex_h)[3];
     };
@@ -137,12 +134,16 @@ inline float DropShadowAlphaCpu(const float* rgba, uint32_t tex_w, uint32_t tex_
     return std::clamp(s1 * 0.65f + s2 * 0.35f, 0.0f, 1.0f);
 }
 
-// Porter-Duff foreground OVER dark procedural shadow (0, 0, 0, shadow_a).
-inline std::array<float, 4> CompositeOverShadow(const std::array<float, 4>& fg, float shadow_a)
+// The combined texel (fg, already faded by the combiner) over its dark procedural shadow (0, 0, 0, shadow_a), where
+// coverage is the texture's own alpha at the pixel. The sprite hides its shadow where the texture covers it, as a
+// layer and its shadow faded together would: an opaque texture drawn at prim alpha 110 keeps exactly its faded
+// colour, and only the texture's transparent texels show the shadow. With coverage equal to fg's alpha (an unfaded
+// sprite) this is foreground OVER shadow.
+inline std::array<float, 4> CompositeOverShadow(const std::array<float, 4>& fg, float shadow_a, float coverage)
 {
-    const float sa = std::clamp(shadow_a, 0.0f, 1.0f);
+    const float sa = std::clamp(shadow_a, 0.0f, 1.0f) * (1.0f - std::clamp(coverage, 0.0f, 1.0f));
     const float fa = std::clamp(fg[3], 0.0f, 1.0f);
-    const float out_a = fa + sa * (1.0f - fa);
+    const float out_a = std::min(fa + sa, 1.0f);
     if (out_a <= 1e-4f)
         return {0.0f, 0.0f, 0.0f, 0.0f};
     return {std::clamp((fg[0] * fa) / out_a, 0.0f, 1.0f),
@@ -325,7 +326,9 @@ inline bool PatchFragmentShader2DEnhance(std::string& fs, bool has_tex0, bool ha
 
     const bool inject_shadow = has_tex0 && has_alpha && !has_texture_edge &&
                                fs.find("if (texel.a > 0.19) texel.a = 1.0; else discard;") == std::string::npos;
-    if (inject_shadow && (clamp_pos == std::string::npos || clamp_pos < main_pos))
+    // The shadow reads the texture's own coverage (texVal0, before the combiner fades it).
+    if (inject_shadow && (clamp_pos == std::string::npos || clamp_pos < main_pos ||
+                          fs.find("vec4 texVal0 = ", main_pos) == std::string::npos))
         return false;
 
     const bool uses_texture2d = fs.find("texture2D(") != std::string::npos;
@@ -385,16 +388,18 @@ inline bool PatchFragmentShader2DEnhance(std::string& fs, bool has_tex0, bool ha
         "}\n"
         "float n64cSample2DDropShadow(sampler2D tex, in vec2 uv, in vec2 texSize, in vec4 b, in vec2 offPx) {\n"
         "    vec2 safeSize = max(texSize, vec2(1.0));\n"
-        "    vec2 hi = vec2(b.z >= b.x ? (b.z + 0.5 / safeSize.x) : 1.0,\n"
-        "                   b.w >= b.y ? (b.w + 0.5 / safeSize.y) : 1.0);\n"
+        "    // A clamped axis reads its edge for taps outside the tile (n64cSample2DAlphaSmooth clamps them), so strips\n"
+        "    // of one image shadow continuously across their joins. A wrapping axis keeps taps inside [0, 1].\n"
+        "    vec2 lo = vec2(b.z >= b.x ? -1.0e9 : 0.0, b.w >= b.y ? -1.0e9 : 0.0);\n"
+        "    vec2 hi = vec2(b.z >= b.x ? 1.0e9 : 1.0, b.w >= b.y ? 1.0e9 : 1.0);\n"
         "    vec2 uv1 = uv - offPx / safeSize;\n"
         "    vec2 uv2 = uv - (offPx * 1.55) / safeSize;\n"
         "    float s1 = 0.0;\n"
-        "    if (uv1.x >= 0.0 && uv1.y >= 0.0 && uv1.x <= hi.x && uv1.y <= hi.y) {\n"
+        "    if (all(greaterThanEqual(uv1, lo)) && all(lessThanEqual(uv1, hi))) {\n"
         "        s1 = n64cSample2DAlphaSmooth(tex, uv1, safeSize, b);\n"
         "    }\n"
         "    float s2 = 0.0;\n"
-        "    if (uv2.x >= 0.0 && uv2.y >= 0.0 && uv2.x <= hi.x && uv2.y <= hi.y) {\n"
+        "    if (all(greaterThanEqual(uv2, lo)) && all(lessThanEqual(uv2, hi))) {\n"
         "        s2 = n64cSample2DAlphaSmooth(tex, uv2, safeSize, b);\n"
         "    }\n"
         "    return clamp(s1 * 0.65 + s2 * 0.35, 0.0, 1.0);\n"
@@ -402,11 +407,13 @@ inline bool PatchFragmentShader2DEnhance(std::string& fs, bool has_tex0, bool ha
 
     std::string out = fs;
     // Patch later anchor (drop shadow inside main()) first so earlier positions stay valid.
+    // The texture's own coverage (texVal0.a) hides the shadow beneath it (CompositeOverShadow): an opaque texture
+    // faded by prim or env alpha, such as a menu frame at alpha 110, is drawn exactly as the combiner made it.
     if (inject_shadow) {
         const std::string shadow_block =
-            "\n        if (u2dShadowStrength > 0.001 && texel.a < 0.999) {\n"
-            "            float n64c_sh = n64cSample2DDropShadow(uTex0, " + uv0_var + ", texSize0, u2dUvClamp[0], u2dShadowOffset) * u2dShadowStrength;\n"
-            "            float n64c_out_a = texel.a + n64c_sh * (1.0 - texel.a);\n"
+            "\n        if (u2dShadowStrength > 0.001 && texVal0.a < 0.999) {\n"
+            "            float n64c_sh = n64cSample2DDropShadow(uTex0, " + uv0_var + ", texSize0, u2dUvClamp[0], u2dShadowOffset) * u2dShadowStrength * (1.0 - texVal0.a);\n"
+            "            float n64c_out_a = min(texel.a + n64c_sh, 1.0);\n"
             "            texel.rgb = (n64c_out_a > 1e-4) ? clamp((texel.rgb * texel.a) / n64c_out_a, 0.0, 1.0) : vec3(0.0);\n"
             "            texel.a = clamp(n64c_out_a, 0.0, 1.0);\n"
             "        }";

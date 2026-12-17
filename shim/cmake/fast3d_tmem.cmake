@@ -24,10 +24,15 @@ fast3d_header_patch(fast_interpreter_header [=[    std::list<struct TextureCache
     size_t n64c_source_len = 0;
     bool n64c_has_hash = false;
 };]=])
+# Pictures whose memory the game rewrote keep their texture names by content (fast3d/f3d_texture_recycle.h), and each
+# task records the content of the textures it draws in order (mN64cTexUseRecord, read by the menu cover).
+fast3d_header_patch(fast_interpreter_header "#include \"fast/lus_gbi.h\""
+    "#include \"fast/lus_gbi.h\"\n#include \"${fast3d_dir}/f3d_texture_recycle.h\"")
 fast3d_header_patch(fast_interpreter_header [=[    GfxTextureCache mTextureCache{};]=] [=[    GfxTextureCache mTextureCache{};
     uint64_t mN64cTexTaskSerial = 0;
     uint64_t mN64cTexEpoch = 0;
-    uint64_t mN64cTexInvalidatedEpoch = 0;
+    uint64_t mN64cTexUseRecord = 0;
+    N64c::TextureRecyclePool<TextureCacheKey> mN64cTexPool{};
     const uint8_t* mN64cTexMemLo = nullptr;
     const uint8_t* mN64cTexMemHi = nullptr;]=])
 fast3d_patch([=[    TextureCacheNode** n = &mRenderingState.mTextures[i];
@@ -47,8 +52,9 @@ fast3d_patch([=[    TextureCacheNode** n = &mRenderingState.mTextures[i];
             it->first.texture_addr, mN64cTexMemLo, mN64cTexMemHi, it->first.size_bytes,
             it->first.loaded_bytes, it->first.loaded_line, it->first.source_pitch, src_len);
         bool valid = true;
+        N64c::TextureContentHash hash{};
         if (tracked) {
-            const auto hash = N64c::HashTextureBytes(it->first.texture_addr, src_len);
+            hash = N64c::HashTextureBytes(it->first.texture_addr, src_len);
             valid = it->second.n64c_has_hash && it->second.n64c_source_len == src_len &&
                     it->second.n64c_hash_lo == hash.lo && it->second.n64c_hash_hi == hash.hi;
         } else if (it->second.n64c_has_hash) {
@@ -61,16 +67,40 @@ fast3d_patch([=[    TextureCacheNode** n = &mRenderingState.mTextures[i];
                 if (mRenderingState.mTextures[j] == &*it)
                     mRenderingState.mTextures[j] = nullptr;
             }
-            mTextureCache.free_texture_ids.push_back(it->second.texture_id);
-            mTextureCache.lru.erase(it->second.lru_location);
-            mTextureCache.map.erase(it);
-            it = mTextureCache.map.end();
+            // The game rewrote this texture's memory: the entry takes the name already holding the new picture
+            // when one is kept, and the old picture keeps its name in the pool.
+            const auto content = N64c::TextureContentKey(it->first);
+            const auto kept = tracked ? mN64cTexPool.Take(content, hash, src_len) : std::nullopt;
+            const N64c::RecycledTexture old{it->second.texture_id,
+                                            {it->second.cms, it->second.cmt, it->second.linear_filter}};
+            const auto spare = it->second.n64c_has_hash
+                                   ? mN64cTexPool.Retire(content, {it->second.n64c_hash_lo, it->second.n64c_hash_hi},
+                                                         it->second.n64c_source_len, old)
+                                   : std::optional<uint32_t>(old.texture_id);
+            if (spare)
+                mTextureCache.free_texture_ids.push_back(*spare);
             ++mN64cTexEpoch;
-            ++mN64cTexInvalidatedEpoch;
+            if (kept) {
+                it->second.texture_id = kept->texture_id;
+                it->second.cms = kept->sampler.cms;
+                it->second.cmt = kept->sampler.cmt;
+                it->second.linear_filter = kept->sampler.linear_filter;
+                it->second.n64c_hash_lo = hash.lo;
+                it->second.n64c_hash_hi = hash.hi;
+                it->second.n64c_source_len = src_len;
+                it->second.n64c_has_hash = true;
+                it->second.n64c_validated_task = mN64cTexTaskSerial;
+            } else {
+                mTextureCache.lru.erase(it->second.lru_location);
+                mTextureCache.map.erase(it);
+                it = mTextureCache.map.end();
+            }
         }
     }
 
     if (it != mTextureCache.map.end()) {
+        mN64cTexUseRecord = N64c::FoldTextureUse(mN64cTexUseRecord, it->first, it->second.n64c_has_hash,
+                                                 {it->second.n64c_hash_lo, it->second.n64c_hash_hi});
         mRapi->SelectTexture(i, it->second.texture_id);
         *n = &*it;
         mTextureCache.lru.splice(mTextureCache.lru.end(), mTextureCache.lru,
@@ -84,6 +114,7 @@ fast3d_patch([=[    it = mTextureCache.map.insert(std::make_pair(key, TextureCac
     TextureCacheNode* node = &*it;
     node->second.texture_id = texture_id;
     node->second.lru_location = mTextureCache.lru.insert(mTextureCache.lru.end(), { it });
+    bool n64c_kept = false;
     if (mN64cTexTaskSerial != 0) {
         size_t src_len = 0;
         if (N64c::TextureSourceInBounds(key.texture_addr, mN64cTexMemLo, mN64cTexMemHi, key.size_bytes,
@@ -94,9 +125,30 @@ fast3d_patch([=[    it = mTextureCache.map.insert(std::make_pair(key, TextureCac
             node->second.n64c_source_len = src_len;
             node->second.n64c_has_hash = true;
             ++mN64cTexEpoch;
+            // A picture seen before (another preview model's texture back in memory) draws from its kept name with
+            // no decode and no upload. The sampler state below is set on that name as on a new one.
+            if (const auto kept = mN64cTexPool.Take(N64c::TextureContentKey(key), hash, src_len)) {
+                mTextureCache.free_texture_ids.push_back(texture_id);
+                texture_id = kept->texture_id;
+                node->second.texture_id = texture_id;
+                n64c_kept = true;
+            }
         }
         node->second.n64c_validated_task = mN64cTexTaskSerial;
-    }]=])
+    }
+    mN64cTexUseRecord = N64c::FoldTextureUse(mN64cTexUseRecord, key, node->second.n64c_has_hash,
+                                             {node->second.n64c_hash_lo, node->second.n64c_hash_hi});]=])
+fast3d_patch([=[    mRapi->SetSamplerParameters(i, false, 0, 0);
+    *n = node;
+    return false;
+}]=] [=[    mRapi->SetSamplerParameters(i, false, 0, 0);
+    *n = node;
+    return n64c_kept;
+}]=])
+fast3d_patch([=[void Interpreter::TextureCacheClear() {
+]=] [=[void Interpreter::TextureCacheClear() {
+    mN64cTexPool.Clear([this](uint32_t id) { mTextureCache.free_texture_ids.push_back(id); });
+]=])
 
 # A line 0 tile imports its one row, under a cache key of that row's bytes, instead of an entry with no upload.
 fast3d_patch([=[    if (TextureCacheLookup(i, key)) {

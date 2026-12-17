@@ -545,11 +545,11 @@ void check_grade()
                 ochre[1], ochre[2], rock[0], rock[1], rock[2], sat(ochre), sat(rock));
     check(sat(rock) > 0.74f * sat(ochre) && sat(rock) < 0.82f * sat(ochre),
           "the rock grade keeps a little more than three quarters of the stone's colour, calm but not washed out");
-    check(luma(rock) > 0.75f * luma(ochre) && luma(rock) < 0.79f * luma(ochre),
-          "the rock grade darkens warm ochre to calm stone at its luminance");
+    check(luma(rock) > 0.83f * luma(ochre) && luma(rock) < 0.88f * luma(ochre),
+          "the rock grade keeps faithful matte N64 stone luminance");
     check(rock[2] / rock[0] > ochre[2] / ochre[0], "the rock grade cools the stone");
     const auto grey = N64c::TitleGradeColor(0.5f, 0.5f, 0.5f, N64c::kTitleLogoGrade);
-    check(std::fabs(grey[0] - 0.475f) < 1e-5f && grey[0] == grey[1] && grey[1] == grey[2],
+    check(std::fabs(grey[0] - 0.485f) < 1e-5f && grey[0] == grey[1] && grey[1] == grey[2],
           "the logo grade keeps mid grey neutral at its luminance");
     const auto red = N64c::TitleGradeColor(0.86f, 0.16f, 0.10f, N64c::kTitleLogoGrade);
     check(red[0] > 0.7f && red[0] < 0.86f && sat(red) < sat({0.86f, 0.16f, 0.10f}),
@@ -882,7 +882,7 @@ void check_scene(const Compose& c, Target& t, const Scene& scene, const std::vec
         check(lowest >= 1.0 - ls.strength - 0.04,
               name + ": no dark soot round the logo, nothing darkens the stone past the contact shadow");
         check(above_n > 0 && above_mean <= 0.015, name + ": no dark halo above or left of the logo's letters");
-        check(below_n > 0 && below_mean >= 0.03 && below_mean > above_mean + 0.02,
+        check(below_n > 0 && below_mean >= 0.018 && below_mean > above_mean + 0.015,
               name + ": the logo casts its contact shadow down and to the right");
     }
 

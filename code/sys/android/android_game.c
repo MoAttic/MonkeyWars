@@ -279,6 +279,7 @@ int Android_RunGame(const char *storage) {
         (void)snprintf(crash_dir, sizeof(crash_dir), "%s/shimmy_crashes", storage);
         const Sys_CrashConfig crash_cfg = {
             .game = inst_shimmy_game(),
+            .build_commit = inst_game.version,
             .crash_dir = crash_dir,
             .log_path = session_log,
             .headless = false,

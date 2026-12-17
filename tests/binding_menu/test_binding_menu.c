@@ -836,6 +836,10 @@ bool Sys_CrashDetectHeadless(bool no_dialog, bool offscreen, bool capture) {
 }
 void Sys_CrashRecordCvars(const Com_Cvars *vars) { (void)vars; }
 void Sys_CrashSetConfigExtra(const char *extra) { (void)extra; }
+int Sys_ApplyCpuBudgetHints(ShimmyCpuBudget *out_budget) {
+    (void)out_budget;
+    return 0;
+}
 /* The Shimmy adapters game_entry.c calls: no install here, so the crash capture stays off. */
 bool shimmy_uninstall_parse_args(int argc, char **argv, ShimmyUninstallArgs *args, char *err, size_t err_cap) {
     (void)argc;

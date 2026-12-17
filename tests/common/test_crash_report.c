@@ -189,13 +189,19 @@ static void sleep_ms(long ms) {
     }
 }
 
+static const char k_build_commit[] = "monkeywars 1.0.3 deadbee";
+
 static Sys_CrashConfig child_config(const char *dir, char *crash_dir, size_t crash_cap, char *log, size_t log_cap,
                                     bool headless) {
     (void)snprintf(crash_dir, crash_cap, "%s/crashes", dir);
     (void)snprintf(log, log_cap, "%s/monkeywars.log", dir);
-    const Sys_CrashConfig cfg = {
-        .game = &k_game, .crash_dir = crash_dir, .log_path = log, .headless = headless, .show_pending = true,
-        .helper = true};
+    const Sys_CrashConfig cfg = {.game = &k_game,
+                                 .build_commit = k_build_commit,
+                                 .crash_dir = crash_dir,
+                                 .log_path = log,
+                                 .headless = headless,
+                                 .show_pending = true,
+                                 .helper = true};
     return cfg;
 }
 
@@ -323,6 +329,11 @@ static void verify_child(const char *self, const char *kind, int expect_sig) {
         (void)snprintf(report, sizeof report, "%s/" SHIMMY_CRASH_REPORT_FILE, bundle);
         char *text = read_whole_file(report);
         CHECK(text != NULL && strstr(text, "SIGSEGV") != NULL && strstr(text, "MonkeyWars") != NULL);
+        CHECK(strstr(text, "Build commit: monkeywars 1.0.3 deadbee\n") != NULL);
+        CHECK(strstr(text, "\nRegisters:\n") != NULL);
+        CHECK(strstr(text, "\nStack words (from SP):\n") != NULL);
+        CHECK(strstr(text, "\nBacktrace:\n") != NULL);
+        CHECK(strstr(text, "\nLoaded modules:\n") != NULL);
         free(text);
         remove_tree(dir);
         return;
@@ -341,6 +352,11 @@ static void verify_child(const char *self, const char *kind, int expect_sig) {
     free(raw);
     CHECK(rec.signal == expect_sig && rec.pid == (uint64_t)pid && !strcmp(rec.game_id, "monkeywars"));
     CHECK(!strcmp(rec.title, "MonkeyWars") && !strcmp(rec.version, "1.0.3"));
+    CHECK(!strcmp(rec.build_commit, k_build_commit));
+    CHECK(rec.register_count > 0);
+    CHECK(rec.stack_word_count > 0);
+    CHECK(rec.backtrace_count > 0);
+    CHECK(rec.module_count > 0);
     if (expect_sig == SIGSEGV)
         CHECK(rec.fault_address == 0x100);
     if (!strcmp(kind, "hang"))
@@ -364,6 +380,11 @@ static void verify_child(const char *self, const char *kind, int expect_sig) {
     free(tail);
     char *report = read_whole_file(bundle.report_path);
     CHECK(report != NULL && strstr(report, expect_sig == SIGSEGV ? "SIGSEGV" : "SIGABRT") != NULL);
+    CHECK(strstr(report, "Build commit: monkeywars 1.0.3 deadbee\n") != NULL);
+    CHECK(strstr(report, "\nRegisters:\n") != NULL);
+    CHECK(strstr(report, "\nStack words (from SP):\n") != NULL);
+    CHECK(strstr(report, "\nBacktrace:\n") != NULL);
+    CHECK(strstr(report, "\nLoaded modules:\n") != NULL);
     free(report);
     remove_tree(dir);
 }
@@ -410,14 +431,24 @@ static void test_source_invariants(const char *repo_root) {
         check_absent(adapter, banned[i], "code/sys/sys_crash.c");
     CHECK(strstr(adapter, "shimmy_crash_install(") != NULL && strstr(adapter, "shimmy_crash_check_pending(") != NULL &&
           strstr(adapter, "shimmy_crash_helper_main(") != NULL);
+    CHECK(strstr(adapter, ".build_commit = config->build_commit") != NULL);
+    check_absent(adapter, "N64cDebug", "code/sys/sys_crash.c");
+    check_absent(adapter, "n64c_debug_env", "code/sys/sys_crash.c");
+    check_absent(adapter, "shimmy_crash_capture_backtrace(", "code/sys/sys_crash.c");
+    check_absent(adapter, "shimmy_crash_collect_modules(", "code/sys/sys_crash.c");
     free(adapter);
 
     char *entry = read_repo_file(repo_root, "code/sys/n64/game_entry.c");
     const char *uninstall = strstr(entry, "= uninstall_main(argc, argv)");
     const char *helper = strstr(entry, "Sys_CrashHelperMain(argc, argv,");
     CHECK(uninstall && helper && uninstall < helper); /* Shimmy's start order: the uninstaller, then the helper */
+    CHECK(strstr(entry, ".build_commit = inst_game.version") != NULL);
     check_absent(entry, "--crash-dialog", "code/sys/n64/game_entry.c");
     free(entry);
+
+    char *android_game = read_repo_file(repo_root, "code/sys/android/android_game.c");
+    CHECK(strstr(android_game, ".build_commit = inst_game.version") != NULL);
+    free(android_game);
 
     char *game_main = read_repo_file(repo_root, "shim/boot/game_main.c");
     CHECK(strstr(game_main, ".frame_done=Sys_CrashFrame") != NULL);

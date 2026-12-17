@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys_local.h"
+#include "sys/sys_cpu_budget.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,6 +90,7 @@ bool Sys_Init(const Sys_Config *config) {
     }
     sys_headless = config->headless;
     SDL_SetAssertionHandler(assertion_handler, NULL);
+    (void)Sys_ApplyCpuBudgetHints(NULL);
     SDL_InitFlags flags = config->headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
     (void)snprintf(message, sizeof(message), "Sys_Init: SDL_Init begin headless=%s flags=0x%x",
                    config->headless ? "true" : "false", (unsigned)flags);

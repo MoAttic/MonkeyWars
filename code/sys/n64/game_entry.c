@@ -834,6 +834,13 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         Sys_CrashUninstall();
         return 1;
     }
+    if (inst_user_prepare(user)) {
+        char prepare_error[512];
+        snprintf(prepare_error, sizeof prepare_error, "cannot create user folder: %s", strerror(errno));
+        show_startup_error(crash_headless, prepare_error, user);
+        Sys_CrashUninstall();
+        return 1;
+    }
 #if !defined(__ANDROID__)
     install_crash_reporter(override, crash_headless);
 #endif

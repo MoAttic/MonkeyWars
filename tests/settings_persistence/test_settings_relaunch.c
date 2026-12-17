@@ -23,6 +23,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 extern char **environ;
 
@@ -171,7 +172,7 @@ int main(int argc, char **argv)
         return 2;
     }
     process_argv = argv;
-    snprintf(user, sizeof user, "%s", argv[1]);
+    snprintf(user, sizeof user, "%s/fresh-user/nested", argv[1]);
     snprintf(settings_path, sizeof settings_path, "%s/" RAGE_SETTINGS_FILE, user);
     /* The window thread's events (the command dispatch and the capture watch), without a window. */
     if (!SDL_Init(SDL_INIT_EVENTS)) {
@@ -184,14 +185,22 @@ int main(int argc, char **argv)
         SDL_Quit();
         return fails ? 1 : result;
     }
-    if (mkdir(user, 0700) && errno != EEXIST) {
-        fprintf(stderr, "cannot make %s\n", user);
+    if (mkdir(argv[1], 0700) && errno != EEXIST) {
+        fprintf(stderr, "cannot make %s\n", argv[1]);
         return 2;
     }
     remove(settings_path);
-    char legacy[4200];
+    char legacy[4200], parent_dir[4200], subdir[4200];
     snprintf(legacy, sizeof legacy, "%s/" COM_CONFIG, user);
     remove(legacy);
+    static const char *const subs[] = {"saves", "config", "logs"};
+    for (size_t i = 0; i < sizeof subs / sizeof subs[0]; ++i) {
+        snprintf(subdir, sizeof subdir, "%s/%s", user, subs[i]);
+        (void)rmdir(subdir);
+    }
+    snprintf(parent_dir, sizeof parent_dir, "%s/fresh-user", argv[1]);
+    (void)rmdir(user);
+    (void)rmdir(parent_dir);
 
     Persist_Check(launch("choose") == 0, "start 1 sets Windowed and MUSIC 125, answers YES and quits cleanly");
     Persist_Check(member_is("video", "fullscreen", "0"), "after start 1 settings.json holds video.fullscreen 0");

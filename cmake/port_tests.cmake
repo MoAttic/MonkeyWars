@@ -26,10 +26,10 @@ if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND TARGET rw_nat
     # The host and the pages each scenario runs on; the scenario unit names the target.
     foreach(scenario settings_persistence settings_relaunch)
         add_executable(test_${scenario} "${persist_dir}/test_${scenario}.c" "${persist_dir}/persist_host.c"
-            "${persist_dir}/persist_pages.c" code/ui/native_options_video_adv.c code/ui/native_options_sound.c
-            code/ui/binding_menu.c code/client/in_bindings.c code/sys/n64/resolution_settings.c
-            code/sys/n64/framerate_settings.c code/sys/n64/update_check.c code/sys/n64/update_http.c
-            code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c)
+            "${persist_dir}/persist_pages.c" packaging/native/inst_paths.c code/ui/native_options_video_adv.c
+            code/ui/native_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
+            code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
+            code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c)
         target_include_directories(test_${scenario} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
         target_compile_definitions(test_${scenario} PRIVATE N64C_INPUT_SDL3)

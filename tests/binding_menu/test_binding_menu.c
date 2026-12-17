@@ -867,6 +867,10 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
     (void)err_size;
     return snprintf(out, capacity, "user") >= (int)capacity ? -1 : 0;
 }
+int inst_user_prepare(const char *user) {
+    (void)user;
+    return 0;
+}
 const char *SDL_GetBasePath(void) { return "base"; }
 char *SDL_GetPrefPath(const char *org, const char *app) {
     (void)org;

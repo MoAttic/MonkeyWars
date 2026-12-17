@@ -55,6 +55,10 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
     (void)err_size;
     return snprintf(out, capacity, "user") >= (int)capacity ? -1 : 0;
 }
+int inst_user_prepare(const char *user) {
+    (void)user;
+    return 0;
+}
 int n64c_game_main(int argc, char **argv) {
     (void)argc;
     (void)argv;

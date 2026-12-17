@@ -3,6 +3,19 @@ name: Release
 on:
   push:
     branches: ['main']
+    paths:
+      - 'code/**'
+      - 'shim/**'
+      - '!shim/tests/**'
+      - '!shim/**/*.md'
+      - 'packaging/**'
+      - '!packaging/**/tests/**'
+      - '!packaging/**/*.md'
+      - 'cmake/**'
+      - '!cmake/test_*.sh'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'port.json'
   workflow_dispatch:
     inputs:
       tag:
@@ -26,6 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
+      should_release: ${{ steps.tag.outputs.should_release }}
       release_tag: ${{ steps.tag.outputs.release_tag }}
       version: ${{ steps.tag.outputs.version }}
       prev_tag: ${{ steps.tag.outputs.prev_tag }}
@@ -104,10 +118,40 @@ jobs:
           echo "prev_tag=$prev_tag" >> "$GITHUB_OUTPUT"
           echo "single_release=$single_release" >> "$GITHUB_OUTPUT"
           echo "package_version=$package_version" >> "$GITHUB_OUTPUT"
-          echo "Resolved release tag: $release_tag (previous release: ${prev_tag:-none}, single_release: $single_release)"
+          should_release="true"
+          if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "$single_release" != "true" ]; then
+            if [ -n "$prev_tag" ] && git rev-parse --verify -q "${prev_tag}^{commit}" >/dev/null 2>&1; then
+              range="${prev_tag}..HEAD"
+            else
+              range="HEAD~1..HEAD"
+            fi
+            has_product_commit=0
+            while IFS= read -r subj; do
+              [ -n "$subj" ] || continue
+              if printf '%s\n' "$subj" | grep -Eq '^(ci|test|docs|style)(\([^)]*\))?!?:'; then
+                continue
+              fi
+              if printf '%s\n' "$subj" | grep -Eq '^[a-z][a-z0-9-]*\((ci|release|hooks|workflow|workflows|docs|tests|test|manifest|lint|format|meta)\)!?:'; then
+                continue
+              fi
+              if printf '%s\n' "$subj" | grep -Eq '^chore(\([^)]*\))?!?:'; then
+                if ! printf '%s\n' "$subj" | grep -Eq '^chore\(deps\)!?:'; then
+                  continue
+                fi
+              fi
+              has_product_commit=1
+              break
+            done < <(git log --no-merges --format=%s "$range" 2>/dev/null || git log -1 --format=%s HEAD)
+            if [ "$has_product_commit" -eq 0 ]; then
+              should_release="false"
+            fi
+          fi
+          echo "should_release=$should_release" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: $release_tag (previous release: ${prev_tag:-none}, single_release: $single_release, should_release: $should_release)"
 
   build-linux:
     needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -167,6 +211,7 @@ jobs:
 
   build-windows:
     needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -223,6 +268,7 @@ jobs:
 
   build-android-abi:
     needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -315,6 +361,7 @@ jobs:
 
   package-android:
     needs: [prepare, build-android-abi]
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -396,6 +443,7 @@ jobs:
 
   release:
     needs: [prepare, build-linux, build-windows, package-android]
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

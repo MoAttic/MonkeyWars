@@ -112,15 +112,15 @@ done
 grep -Fq 'n64c_input_native.c' "$ROOT/shim/cmake/n64compat.cmake" || bad "I9: missing native units in n64compat.cmake"
 grep -Fq 'n64c_input_oracle.c' "$ROOT/shim/cmake/n64compat.cmake" || bad "I9: missing oracle units in n64compat.cmake"
 
-# B10: single frame pacing in shim/boot/frame.c.
+# B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).
 frame="$ROOT/shim/boot/frame.c"
-for tok in fixed_gap last_flip have_flip; do
+for tok in fixed_gap last_flip have_flip render_pacer_unbind; do
     if grep -Fq "$tok" "$frame"; then
         bad "B10: $tok is back in frame.c"
     fi
 done
 for fn in flip_vi present unlock_configure unlock_rate_setup unlock_commit flip_interpolated \
-    present_decoupled render_pacer_reset render_pacer_unbind sleep_ns wait_swap menu_boost_sync; do
+    present_decoupled render_pacer_reset sleep_ns wait_swap menu_boost_sync; do
     cnt=$(grep -Ec "^(static )?(int|void|long long) ${fn}\(" "$frame")
     [ "$cnt" -eq 1 ] || bad "B10: $fn defined $cnt times in frame.c"
 done

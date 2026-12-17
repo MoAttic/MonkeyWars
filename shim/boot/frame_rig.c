@@ -75,8 +75,10 @@ int n64c_write_bmp(const char *path,const uint32_t *pixels,u32 width,u32 height)
 }
 int n64c_write_bmp_tagged(const char *path,const uint32_t *pixels,u32 width,u32 height,u32 tag)
 {
-    if (!path || !pixels || !width || !height || width>4096 || height>4096) return 0;
-    const u32 row=(width*3+3)&~3u,size=54+row*height;
+    if (!path || !pixels || !width || !height || width>(u32)INT32_MAX || height>(u32)INT32_MAX) return 0;
+    const uint64_t row64=((uint64_t)width*3u+3u)&~(uint64_t)3u;
+    if (row64>UINT32_MAX || row64*(uint64_t)height>(uint64_t)UINT32_MAX-54u) return 0;
+    const u32 row=(u32)row64,size=54u+(u32)(row64*(uint64_t)height);
     unsigned char head[54]={'B','M'};
     put_le(head+2,size,4);put_le(head+6,tag,4);put_le(head+10,54,4);put_le(head+14,40,4);
     put_le(head+18,width,4);put_le(head+22,height,4);put_le(head+26,1,2);put_le(head+28,24,2);

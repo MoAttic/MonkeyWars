@@ -914,7 +914,7 @@ if(RAGE_NATIVE_SETTINGS)
         "    void* GetFramebufferTextureId(int fbId) override;\n    void* GetFramebufferDepthTextureId(int fbId) override;")
     fast3d_header_patch(fast_opengl_header
         "    GLuint fbo, clrbuf, clrbufMsaa, rbo;"
-        "    GLuint fbo, clrbuf, clrbufMsaa, rbo;\n    GLuint depth_texture = 0; // single sampled or multisampled depth texture, 0 when rbo is active\n    GLuint color_msaa_texture = 0; // multisampled colour texture, 0 when clrbufMsaa rbo is active\n    bool msaa_textures = false;")
+        "    GLuint fbo, clrbuf, clrbufMsaa, rbo;\n    GLuint depth_texture = 0; // single sampled or multisampled depth texture, 0 when rbo is active\n    GLuint color_msaa_texture = 0; // multisampled colour texture, 0 when clrbufMsaa rbo is active\n    bool msaa_textures = false;\n    bool shared_depth = false;")
     # The pinned header is third party code and warns under -Wextra; it was an -isystem header before it was copied here.
     file(CONFIGURE OUTPUT "${fast3d_headers}/fast/backends/gfx_rendering_api.h"
         CONTENT "#pragma GCC system_header\n${fast_api_header}" @ONLY)
@@ -932,10 +932,10 @@ if(RAGE_NATIVE_SETTINGS)
         "struct TextureInfo {\n    uint16_t width;\n    uint16_t height;\n    uint16_t filtering;\n    GLint cached_filter = -1;\n    GLint cached_wrap_s = -1;\n    GLint cached_wrap_t = -1;\n};")
     fast3d_header_patch(fast_opengl_header
         "    GLuint mOpenglVbo = 0;"
-        "    GLuint mOpenglVbo = 0;\n    N64c::F3dMsaaGl mMsaaGl;\n    size_t mVboCapacity = 0;\n    size_t mVboOffset = 0;\n    GLint mTrackedViewport[4] = {0, 0, 0, 0};\n    GLint mTrackedScissor[4] = {0, 0, 0, 0};")
+        "    GLuint mOpenglVbo = 0;\n    N64c::F3dMsaaGl mMsaaGl;\n    struct SharedDepthTex { uint32_t width; uint32_t height; GLuint texture; };\n    std::vector<SharedDepthTex> mSharedDepthTextures;\n    size_t mVboCapacity = 0;\n    size_t mVboOffset = 0;\n    GLint mTrackedViewport[4] = {0, 0, 0, 0};\n    GLint mTrackedScissor[4] = {0, 0, 0, 0};")
     fast3d_header_patch(fast_opengl_header
         "    ImTextureID GetTextureById(int id) override;"
-        "    ImTextureID GetTextureById(int id) override;\n    struct TrackedGlState {\n        GLuint draw_fbo;\n        GLuint program;\n        GLuint vao;\n        GLuint tex0;\n        GLuint tex1;\n        GLenum active_unit;\n        GLint viewport[4];\n        GLint scissor[4];\n        bool blend;\n        bool depth;\n        bool scissor_enabled;\n    };\n    TrackedGlState GetTrackedGlState() const;")
+        "    ImTextureID GetTextureById(int id) override;\n    struct TrackedGlState {\n        GLuint draw_fbo;\n        GLuint program;\n        GLuint vao;\n        GLuint tex0;\n        GLuint tex1;\n        GLenum active_unit;\n        GLint viewport[4];\n        GLint scissor[4];\n        bool blend;\n        bool depth;\n        bool scissor_enabled;\n    };\n    TrackedGlState GetTrackedGlState() const;\n    bool SwapFramebufferColorTexture(GLuint fbo, GLuint old_tex, GLuint new_tex, int samples);")
 endif()
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/interpreter.h" CONTENT "${fast_interpreter_header}" @ONLY)
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/backends/gfx_opengl.h" CONTENT "${fast_opengl_header}" @ONLY)
@@ -1726,9 +1726,10 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
                                        fb.color_msaa_texture, 0);
             }
             if (depth_changed) {
-                if (fb.depth_texture != 0) {
+                if (fb.depth_texture != 0 && !fb.shared_depth) {
                     glDeleteTextures(1, &fb.depth_texture);
                 }
+                fb.shared_depth = false;
                 glGenTextures(1, &fb.depth_texture);
                 mMsaaGl.AllocateTexture(fb.depth_texture, (int)msaa_level, GL_DEPTH24_STENCIL8, (int)width,
                                         (int)height);
@@ -1736,6 +1737,10 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
                                        fb.depth_texture, 0);
             } else if (fb.has_depth_buffer && !has_depth_buffer) {
                 glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+                if (fb.shared_depth) {
+                    fb.depth_texture = 0;
+                    fb.shared_depth = false;
+                }
             }
             glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0);
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
@@ -1743,10 +1748,11 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
                     glDeleteTextures(1, &fb.color_msaa_texture);
                     fb.color_msaa_texture = 0;
                 }
-                if (fb.depth_texture != 0) {
+                if (fb.depth_texture != 0 && !fb.shared_depth) {
                     glDeleteTextures(1, &fb.depth_texture);
-                    fb.depth_texture = 0;
                 }
+                fb.depth_texture = 0;
+                fb.shared_depth = false;
                 use_msaa_tex = false;
                 color_changed = true;
                 depth_changed = has_depth_buffer;
@@ -1780,32 +1786,45 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
             }
             if (depth_changed) {
                 if (msaa_level <= 1) {
-                    if (fb.depth_texture != 0 && fb.msaa_textures) {
+                    if (fb.depth_texture != 0 && !fb.shared_depth) {
                         glDeleteTextures(1, &fb.depth_texture);
-                        fb.depth_texture = 0;
                     }
-                    if (fb.depth_texture == 0) {
-                        glGenTextures(1, &fb.depth_texture);
-                    }
+                    fb.depth_texture = 0;
+                    fb.shared_depth = false;
                     if (fb.has_depth_buffer && fb.msaa_level > 1 && !fb.msaa_textures) {
                         glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
                         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, 1, 1);
                         glBindRenderbuffer(GL_RENDERBUFFER, 0);
                     }
-                    glBindTexture(GL_TEXTURE_2D, fb.depth_texture);
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0, GL_DEPTH_STENCIL,
-                                 GL_UNSIGNED_INT_24_8, NULL);
-                    glBindTexture(GL_TEXTURE_2D, 0);
+                    // Share one single-sampled depth texture per (width, height) across triple-buffered surfaces.
+                    GLuint shared_tex = 0;
+                    for (const auto& entry : mSharedDepthTextures) {
+                        if (entry.width == width && entry.height == height) {
+                            shared_tex = entry.texture;
+                            break;
+                        }
+                    }
+                    if (shared_tex == 0) {
+                        glGenTextures(1, &shared_tex);
+                        glBindTexture(GL_TEXTURE_2D, shared_tex);
+                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+                        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0, GL_DEPTH_STENCIL,
+                                     GL_UNSIGNED_INT_24_8, NULL);
+                        glBindTexture(GL_TEXTURE_2D, 0);
+                        mSharedDepthTextures.push_back({width, height, shared_tex});
+                    }
+                    fb.depth_texture = shared_tex;
+                    fb.shared_depth = true;
                     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, fb.depth_texture,
                                            0);
                 } else {
-                    if (fb.depth_texture != 0) {
+                    if (fb.depth_texture != 0 && !fb.shared_depth) {
                         glDeleteTextures(1, &fb.depth_texture);
-                        fb.depth_texture = 0;
                     }
+                    fb.depth_texture = 0;
+                    fb.shared_depth = false;
                     glBindRenderbuffer(GL_RENDERBUFFER, fb.rbo);
                     glRenderbufferStorageMultisample(GL_RENDERBUFFER, msaa_level, GL_DEPTH24_STENCIL8, width, height);
                     glBindRenderbuffer(GL_RENDERBUFFER, 0);
@@ -1813,9 +1832,30 @@ ShaderProgram* GfxRenderingAPIOGL::CreateAndLoadNewShader(uint64_t shader_id0, u
                 }
             } else if (fb.has_depth_buffer && !has_depth_buffer) {
                 glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, 0);
+                if (fb.shared_depth) {
+                    fb.depth_texture = 0;
+                    fb.shared_depth = false;
+                }
             }
         }
         fb.msaa_textures = use_msaa_tex;
+        // Reclaim any shared depth texture no longer attached to any framebuffer (resize, MSAA on, depth off).
+        for (size_t s = 0; s < mSharedDepthTextures.size(); ) {
+            const GLuint cand = mSharedDepthTextures[s].texture;
+            bool in_use = false;
+            for (size_t f = 1; f < mFrameBuffers.size(); ++f) {
+                if (mFrameBuffers[f].shared_depth && mFrameBuffers[f].depth_texture == cand) {
+                    in_use = true;
+                    break;
+                }
+            }
+            if (!in_use) {
+                glDeleteTextures(1, &cand);
+                mSharedDepthTextures.erase(mSharedDepthTextures.begin() + (ptrdiff_t)s);
+            } else {
+                ++s;
+            }
+        }
     }
 ]=] fast3d_opengl "${fast3d_opengl}")
     string(REPLACE "${color_texture_getter}" [=[
@@ -1882,7 +1922,7 @@ void GfxRenderingAPIOGL::CopyFramebuffer(int fb_dst_id, int fb_src_id, int srcX0
         "void GfxRenderingAPIOGL::SetViewport(int x, int y, int width, int height) {\n    mTrackedViewport[0] = x;\n    mTrackedViewport[1] = y;\n    mTrackedViewport[2] = width;\n    mTrackedViewport[3] = height;\n    glViewport(x, y, width, height);\n}"
         fast3d_opengl "${fast3d_opengl}")
     string(REPLACE "void GfxRenderingAPIOGL::SetScissor(int x, int y, int width, int height) {\n    glScissor(x, y, width, height);\n}"
-        "void GfxRenderingAPIOGL::SetScissor(int x, int y, int width, int height) {\n    mTrackedScissor[0] = x;\n    mTrackedScissor[1] = y;\n    mTrackedScissor[2] = width;\n    mTrackedScissor[3] = height;\n    glScissor(x, y, width, height);\n}\n\nGfxRenderingAPIOGL::TrackedGlState GfxRenderingAPIOGL::GetTrackedGlState() const {\n    TrackedGlState s = {};\n    s.draw_fbo = mCurrentFrameBuffer < mFrameBuffers.size() ? mFrameBuffers[mCurrentFrameBuffer].fbo : 0;\n    if (mLastLoadedShader && mLastLoadedShader->active_variant >= 0) {\n        s.program = mLastLoadedShader->variants[mLastLoadedShader->active_variant].openglProgramId;\n    } else if (mCurrentShaderProgram) {\n        s.program = mCurrentShaderProgram->openglProgramId;\n    }\n#if defined(__APPLE__) || defined(USE_OPENGLES)\n    s.vao = mOpenglVao;\n#else\n    s.vao = 0;\n#endif\n    s.tex0 = mLastBoundTextures[0];\n    s.tex1 = mLastBoundTextures[1];\n    const int unit = mLastActiveTexture >= 0 ? mLastActiveTexture : (int)mCurrentTile;\n    s.active_unit = (GLenum)(GL_TEXTURE0 + unit);\n    for (int i = 0; i < 4; ++i) {\n        s.viewport[i] = mTrackedViewport[i];\n        s.scissor[i] = mTrackedScissor[i];\n    }\n    s.blend = mLastBlendEnabled == 1;\n    s.depth = mLastDepthTest == 1 || mLastDepthMask == 1;\n    s.scissor_enabled = mLastScissorEnabled == 1;\n    return s;\n}"
+        "void GfxRenderingAPIOGL::SetScissor(int x, int y, int width, int height) {\n    mTrackedScissor[0] = x;\n    mTrackedScissor[1] = y;\n    mTrackedScissor[2] = width;\n    mTrackedScissor[3] = height;\n    glScissor(x, y, width, height);\n}\n\nGfxRenderingAPIOGL::TrackedGlState GfxRenderingAPIOGL::GetTrackedGlState() const {\n    TrackedGlState s = {};\n    s.draw_fbo = mCurrentFrameBuffer < mFrameBuffers.size() ? mFrameBuffers[mCurrentFrameBuffer].fbo : 0;\n    if (mLastLoadedShader && mLastLoadedShader->active_variant >= 0) {\n        s.program = mLastLoadedShader->variants[mLastLoadedShader->active_variant].openglProgramId;\n    } else if (mCurrentShaderProgram) {\n        s.program = mCurrentShaderProgram->openglProgramId;\n    }\n#if defined(__APPLE__) || defined(USE_OPENGLES)\n    s.vao = mOpenglVao;\n#else\n    s.vao = 0;\n#endif\n    s.tex0 = mLastBoundTextures[0];\n    s.tex1 = mLastBoundTextures[1];\n    const int unit = mLastActiveTexture >= 0 ? mLastActiveTexture : (int)mCurrentTile;\n    s.active_unit = (GLenum)(GL_TEXTURE0 + unit);\n    for (int i = 0; i < 4; ++i) {\n        s.viewport[i] = mTrackedViewport[i];\n        s.scissor[i] = mTrackedScissor[i];\n    }\n    s.blend = mLastBlendEnabled == 1;\n    s.depth = mLastDepthTest == 1 || mLastDepthMask == 1;\n    s.scissor_enabled = mLastScissorEnabled == 1;\n    return s;\n}\n\nbool GfxRenderingAPIOGL::SwapFramebufferColorTexture(GLuint fbo, GLuint old_tex, GLuint new_tex, int samples) {\n    if (!fbo || !old_tex || !new_tex || old_tex == new_tex) return false;\n    for (size_t i = 1; i < mFrameBuffers.size(); ++i) {\n        auto& fb = mFrameBuffers[i];\n        if (fb.fbo != fbo) continue;\n        if (samples > 1) {\n            if (!fb.msaa_textures || fb.color_msaa_texture != old_tex) return false;\n            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb.fbo);\n            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D_MULTISAMPLE, new_tex, 0);\n            fb.color_msaa_texture = new_tex;\n            return true;\n        }\n        if (fb.msaa_level > 1 || fb.clrbuf != old_tex) return false;\n        glBindTexture(GL_TEXTURE_2D, new_tex);\n        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);\n        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);\n        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);\n        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);\n        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fb.fbo);\n        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, new_tex, 0);\n        fb.clrbuf = new_tex;\n        return true;\n    }\n    return false;\n}"
         fast3d_opengl "${fast3d_opengl}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${fast3d_opengl_source}")
     list(REMOVE_ITEM fast3d_sources "${fast3d_opengl_source}")

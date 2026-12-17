@@ -145,7 +145,7 @@ static int positive(const char *text,u32 *value)
     char *end;
     errno=0;
     unsigned long parsed=text ? strtoul(text,&end,10) : 0;
-    if (!text || errno || !*text || *end || *text=='-' || !parsed || parsed>4096) return 0;
+    if (!text || errno || !*text || *end || *text=='-' || !parsed || parsed>(unsigned long)INT32_MAX) return 0;
     *value=(u32)parsed;
     return 1;
 }
@@ -201,7 +201,7 @@ static int parse(int argc,char **argv,Options *o)
         } else if ((!strcmp(arg,"--window") || !strcmp(arg,"--fb")) && value) {
             int fb=!strcmp(arg,"--fb");
             if (!size_pair(value,fb ? &o->fb_w : &o->out_w,fb ? &o->fb_h : &o->out_h)) {
-                fprintf(stderr,"%s: %s takes WIDTHxHEIGHT (1..4096)\n",argv[0],arg);
+                fprintf(stderr,"%s: %s takes WIDTHxHEIGHT (positive integers)\n",argv[0],arg);
                 return 0;
             }
             if (!fb) o->window_set=1;

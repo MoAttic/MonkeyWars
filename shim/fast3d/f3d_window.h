@@ -101,6 +101,8 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     // The driver can make the swap wait for the display: learned once in Init, never by changing the interval again.
     bool VsyncAvailable() const { return mVsyncAvailable; }
     void GetOutputDimensions(uint32_t* width, uint32_t* height) const; // the window's own pixels, whatever the scale
+    bool SealsWindowAlpha() const { return mSealWindowAlpha; }
+    void SetPresentedAlphaOpaque(bool opaque) { mPresentedAlphaOpaque = opaque; }
 
   private:
     static bool SDLCALL EventWatch(void* userdata, SDL_Event* event);
@@ -136,6 +138,7 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     bool mVideo = false;                          // Init started SDL's video subsystem
     bool mVsyncAvailable = false;                 // the driver can wait for the display (read back in Init)
     bool mSealWindowAlpha = false;                // true on composited RGBA surfaces (GLES / transparent window)
+    bool mPresentedAlphaOpaque = false;           // true when the frame's scanout already wrote alpha 1 across FBO 0
     uint32_t mWidth = 0, mHeight = 0;
     uint32_t mDrawableWidth = 0, mDrawableHeight = 0;
     int mWindowedWidth = 0, mWindowedHeight = 0;

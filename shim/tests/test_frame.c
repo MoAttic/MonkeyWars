@@ -50,17 +50,20 @@ int n64c_tas_live_released(void) { return 0; }
 /* Renderer stand-in: one handle, tasks counted, the presented colour image (physical 0x300) was
  * rendered unless scenario 4. */
 static int renderer,window_mode,context_bound;
-static uint32_t expected_win_w,expected_win_h,opened_w,opened_h;
+static uint32_t expected_win_w,expected_win_h,expected_fb_w,expected_fb_h,opened_w,opened_h;
+static uint32_t mock_max_w=4096,mock_max_h=4096;
 static unsigned presents,f3d_reads,window_capture_arms,window_capture_reads;
 static int window_capture_armed,window_capture_valid;
 static uint32_t window_capture_phys,window_capture_w,window_capture_h;
 static uint32_t shown;
 N64cF3d *n64c_f3d_open(const N64cF3dConfig *c)
 {
-    CHECK(c->fb_w==2 && c->fb_h==2 && !renderer);
+    const uint32_t want_fb_w=expected_fb_w ? expected_fb_w : 2;
+    const uint32_t want_fb_h=expected_fb_h ? expected_fb_h : 2;
+    CHECK(c->fb_w==want_fb_w && c->fb_h==want_fb_h && !renderer);
     if (expected_win_w) CHECK(c->window_w==expected_win_w && c->window_h==expected_win_h && c->offscreen && c->software);
     else if (window_mode) CHECK(c->window_w==4 && c->window_h==3 && !c->offscreen && !c->software);
-    else CHECK(c->window_w==2 && c->window_h==2 && c->offscreen && c->software);
+    else CHECK(c->window_w==want_fb_w && c->window_h==want_fb_h && c->offscreen && c->software);
     opened_w=c->window_w;
     opened_h=c->window_h;
     window_capture_armed=window_capture_valid=0;
@@ -358,6 +361,12 @@ void n64c_f3d_sizes(const N64cF3d *f,uint32_t *ww,uint32_t *wh,uint32_t *rw,uint
 {
     CHECK(f==(N64cF3d *)&renderer);
     *ww=realized_w;*wh=realized_h;*rw=realized_render_w;*rh=realized_render_h;
+}
+void n64c_f3d_max_dimensions(const N64cF3d *f,uint32_t *mw,uint32_t *mh)
+{
+    CHECK(f==(N64cF3d *)&renderer);
+    if (mw) *mw=mock_max_w;
+    if (mh) *mh=mock_max_h;
 }
 int n64c_f3d_vsync(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);vsync_calls++;if (vsync_can) vsync_now=on!=0;return vsync_now; }
 int n64c_f3d_vsync_available(const N64cF3d *f) { CHECK(f==(const N64cF3d *)&renderer);return vsync_can; }
@@ -1025,11 +1034,26 @@ int main(int argc,char **argv)
     char path[sizeof output+sizeof "/frame.ppm"];
     snprintf(path,sizeof path,"%s/frame.ppm",output);
     CHECK(!n64c_boot_frame_start(0,2,sizeof ram,0,0,0));
+    expected_fb_w=2;expected_fb_h=5000;
     CHECK(!n64c_boot_frame_start(2,5000,sizeof ram,0,0,0));
+    CHECK(!renderer);
+    expected_fb_w=expected_fb_h=0;
     CHECK(!n64c_boot_frame_start(2,2,1,0,0,0));
     CHECK(!n64c_boot_frame_start(2,2,sizeof ram,4,0,0));
     CHECK(!n64c_boot_frame_start(2,2,sizeof ram,0,4,0));
+    n64c_boot_frame_host(NULL,NULL,1);
+    expected_win_w=5000;expected_win_h=3;
     CHECK(!n64c_boot_frame_start(2,2,sizeof ram,0,5000,3));
+    CHECK(!renderer);
+    /* 8K (7680x4320) succeeds when the active device reports matching GPU limits and capture obeys the same limit. */
+    mock_max_w=16384;mock_max_h=16384;
+    expected_win_w=7680;expected_win_h=4320;
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,0,7680,4320));
+    CHECK(!n64c_boot_frame_capture(path,3,20000,4320));
+    n64c_boot_frame_close();
+    mock_max_w=4096;mock_max_h=4096;
+    expected_win_w=expected_win_h=0;
+    n64c_boot_frame_host(NULL,NULL,0);
     start(0);
     f3d_reads=0;window_capture_arms=0;window_capture_reads=0;
     CHECK(!n64c_boot_frame_capture(path,0,2,2));

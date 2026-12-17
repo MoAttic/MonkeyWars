@@ -53,7 +53,7 @@ inline bool F3dBrightnessBlit::Prepare()
             if (brightness_gamma != 1.0) {
                 rgb = mix(vec3(0.0), pow(max(rgb, vec3(1e-6)), vec3(brightness_gamma)), greaterThan(rgb, vec3(0.0)));
             }
-            color_out = vec4(rgb, pixel.a);
+            color_out = vec4(rgb, 1.0);
         }
     )";
     program = BuildGlProgram("brightness blit", version, vertex, fragment);

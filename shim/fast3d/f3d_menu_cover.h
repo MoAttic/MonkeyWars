@@ -345,6 +345,10 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
             glUniform1i(seam_band_loc, pass.seam_band);
             glBindVertexArray(vao);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            // Release the temporary raw copy once bridged into the cached rock texture.
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            raw_width = 1;
+            raw_height = 1;
             glBindTexture(GL_TEXTURE_2D, texture);
         }
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_target);

@@ -1,0 +1,8 @@
+# Game records that may differ between the i386 and the x86_64 build, each with its reason.
+# A line is: record name (tag or typedef), a tab, the reason. tools/ci/record_layouts.sh fails on any other record
+# that differs, and on an entry here that does not differ any more. A host only record is never guest memory:
+# no guest code reads it and no guest word points into it.
+CameraWeaponProjection	static host array of the native weapon projection pass in CAMERA.c, keyed by a host camera pointer and never in guest memory
+MenuPointerTarget	a value the native pointer input of MENU.c returns and reads on the host stack, with host element pointers
+WeaponGesture	static host array of the native weapon wheel in CONTPAD.c, holding a host player pointer and host input state
+SplineSourceCursor	a stack local of Track_BuildTrackResourceSplines that holds host pointers into pack sections it walks

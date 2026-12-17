@@ -1,0 +1,31 @@
+# Building MonkeyWars
+
+## Dependencies (Debian/Ubuntu)
+
+```sh
+sudo apt install build-essential cmake ninja-build pkg-config zlib1g-dev \
+  libgl-dev libegl-dev libx11-dev libwayland-dev libpulse-dev
+```
+
+## Release
+
+```sh
+cmake --preset linux-x86_64-release
+cmake --build --preset linux-x86_64-release
+ctest --test-dir build/linux-x86_64-release -L unit --output-on-failure
+```
+
+## Release (no tests)
+
+```sh
+cmake --preset linux-x86_64-release -DBUILD_TESTING=OFF -DRAGE_INSTALL_TEST=OFF
+cmake --build --preset linux-x86_64-release
+```
+
+## Debug
+
+```sh
+cmake --preset linux-gcc-debug
+cmake --build --preset linux-gcc-debug
+ctest --test-dir build/linux-gcc-debug -L unit --output-on-failure
+```

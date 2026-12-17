@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build gcc g++ gcc-multilib clang libclang-dev pkg-config jq \
+            libgl-dev libegl-dev libgles-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+            libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
+            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
+      - name: Check repository layout
+        run: sh tools/ci/format-check.sh --strict
+      - name: Check game ABI and Clang diagnostics
+        run: |
+          sh tools/ci/test-abi.sh
+          export JOBS="$(nproc)" N64C_PORT_DIR=shim/boot
+          sh tools/ci/abi.sh code/game build/abi "$JOBS"
+      - name: Build and run unit and installer tests
+        run: |
+          set -eu
+          export JOBS="$(nproc)"
+          ver_arg=""
+          if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&1; then
+            base=$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+            cnt=$(git rev-list --count HEAD)
+            sha=$(git rev-parse --short=7 HEAD)
+            ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
+          fi
+          cmake --preset linux-x86_64-release -B build/ci-x86_64 -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg}
+          cmake --build build/ci-x86_64 --parallel "$JOBS"
+          ctest --test-dir build/ci-x86_64 -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"

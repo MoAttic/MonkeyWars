@@ -1,0 +1,476 @@
+name: Release
+
+on:
+  push:
+    branches: ['main']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag (e.g. v1.0.0); leave blank to auto-resolve'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+env:
+  # Keep a single v1.0.0 release while rebasing in pre-release mode; set to "false" in release mode.
+  SINGLE_RELEASE_MODE: "false"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      release_tag: ${{ steps.tag.outputs.release_tag }}
+      version: ${{ steps.tag.outputs.version }}
+      prev_tag: ${{ steps.tag.outputs.prev_tag }}
+      single_release: ${{ steps.tag.outputs.single_release }}
+      package_version: ${{ steps.tag.outputs.package_version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check repository layout
+        run: sh tools/ci/format-check.sh --strict
+      - name: Resolve release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          is_private=$(gh repo view --json isPrivate --jq .isPrivate)
+          single_release="false"
+          if [ "$is_private" = "true" ] || [ "${SINGLE_RELEASE_MODE:-false}" = "true" ]; then
+            single_release="true"
+          fi
+          base=$(sed -n 's/^project([A-Za-z]* VERSION \([0-9]*\.[0-9]*\)\.[0-9]*.*/\1/p' CMakeLists.txt)
+          if [ -n "$INPUT_TAG" ]; then
+            release_tag="$INPUT_TAG"
+          elif [ "$single_release" = "true" ]; then
+            release_tag="v${base}.0"
+          else
+            latest_patch=""
+            while IFS= read -r t; do
+              case "$t" in
+                *-*) continue ;;
+              esac
+              latest_patch="$t"
+              break
+            done < <(git tag --list "v${base}.*" --sort=-v:refname)
+            if [ -n "$latest_patch" ]; then
+              patch="${latest_patch##*.}"
+              release_tag="v${base}.$((patch + 1))"
+            else
+              release_tag="v${base}.0"
+            fi
+          fi
+          version=$(sh tools/ci/release_names.sh version "$release_tag")
+          if [ "$single_release" != "true" ] && git rev-parse -q --verify "refs/tags/${release_tag}" >/dev/null; then
+            echo "Release tag ${release_tag} already exists" >&2
+            exit 1
+          fi
+          if [ "$single_release" = "true" ]; then
+            prev_tag=""
+          else
+            prev_tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""' || true)
+          fi
+          case "$release_tag" in
+            v*) package_version="$version" ;;
+            *)
+              full_base=$(sed -n 's/^project([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+              versions=$(mktemp)
+              cmake -DSOURCE="$PWD" -DVERSION="$full_base" -DOUT="$versions" -P cmake/package_version.cmake
+              package_version=$(sed -n 's/^version=//p' "$versions")
+              rm -f -- "$versions"
+              ;;
+          esac
+          echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prev_tag=$prev_tag" >> "$GITHUB_OUTPUT"
+          echo "single_release=$single_release" >> "$GITHUB_OUTPUT"
+          echo "package_version=$package_version" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: $release_tag (previous release: ${prev_tag:-none}, single_release: $single_release)"
+
+  build-linux:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-deps
+          key: mw-deps-linux-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'shim/cmake/*.cmake') }}
+          restore-keys: |
+            mw-deps-linux-v1-
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-cache
+          key: mw-cache-linux-v1-${{ github.sha }}
+          restore-keys: |
+            mw-cache-linux-v1-
+      - name: Install Linux build dependencies
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build gcc g++ gcc-multilib ccache pkg-config jq \
+            libgl-dev libegl-dev libgles-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+            libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
+            libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
+      - name: Build and test Linux installer
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          set -eu
+          export JOBS="$(nproc)"
+          export CCACHE_DIR="$HOME/mw-cache/ccache"
+          export CCACHE_MAXSIZE="1G"
+          export CCACHE_COMPRESS="1"
+          export CCACHE_COMPILERCHECK='%compiler% --version'
+          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export CI_OUT="$RUNNER_TEMP/ci-out"
+          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          sh tools/ci/linux-x86_64.sh
+          ccache -s -v
+          p="$RAGE_PACKAGE_VERSION"
+          version="$RELEASE_VERSION"
+          cp -- "$CI_OUT/linux-x86_64/MonkeyWars-$p-linux-x86_64.run" "dist/MonkeyWars-$version-linux-x86_64.run"
+          chmod 0755 "dist/MonkeyWars-$version-linux-x86_64.run"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-linux
+          path: |
+            dist/MonkeyWars-*-linux-x86_64.run
+          retention-days: 1
+          if-no-files-found: error
+
+  build-windows:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-deps
+          key: mw-deps-windows-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'shim/cmake/*.cmake') }}
+          restore-keys: |
+            mw-deps-windows-v1-
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-cache
+          key: mw-cache-windows-v1-${{ github.sha }}
+          restore-keys: |
+            mw-cache-windows-v1-
+      - name: Install Windows cross-build dependencies
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            cmake ninja-build gcc g++ gcc-multilib gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
+            pkg-config jq unzip
+      - name: Build and test Windows installer
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          set -eu
+          export JOBS="$(nproc)"
+          export CCACHE_DIR="$HOME/mw-cache/ccache"
+          export CCACHE_MAXSIZE="1G"
+          export CCACHE_COMPRESS="1"
+          export CCACHE_COMPILERCHECK='%compiler% --version'
+          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export RAGE_DEPS_OFFLINE="0"
+          export CI_OUT="$RUNNER_TEMP/ci-out"
+          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
+          sh tools/ci/windows-x64.sh
+          ccache -s -v
+          p="$RAGE_PACKAGE_VERSION"
+          version="$RELEASE_VERSION"
+          cp -- "$CI_OUT/windows-x64/MonkeyWars-$p-windows-x86_64.exe" "dist/MonkeyWars-$version-windows-x86_64.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-windows
+          path: |
+            dist/MonkeyWars-*-windows-x86_64.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  build-android-abi:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-deps
+          key: mw-deps-android-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'shim/cmake/*.cmake') }}
+          restore-keys: |
+            mw-deps-android-v1-
+      - uses: actions/cache@v6
+        with:
+          path: ~/mw-cache
+          key: mw-cache-android-${{ matrix.abi }}-v2-${{ github.sha }}
+          restore-keys: |
+            mw-cache-android-${{ matrix.abi }}-v2-
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+            ${{ env.ANDROID_HOME }}/platforms/android-35
+            ${{ env.ANDROID_HOME }}/build-tools/35.0.0
+          key: android-sdk-v1-p35-bt35.0.0-ndk27.2.12479018
+      - name: Install Android build dependencies and SDK
+        run: |
+          set -eu
+          need=""
+          command -v cmake >/dev/null || need="$need cmake"
+          command -v ninja >/dev/null || need="$need ninja-build"
+          command -v ccache >/dev/null || need="$need ccache"
+          command -v javac >/dev/null || need="$need default-jdk-headless"
+          command -v glslangValidator >/dev/null || need="$need glslang-tools"
+          [ -x /usr/bin/time ] || need="$need time"
+          command -v gcc >/dev/null || need="$need gcc"
+          command -v g++ >/dev/null || need="$need g++"
+          command -v pkg-config >/dev/null || need="$need pkg-config"
+          command -v jq >/dev/null || need="$need jq"
+          if [ -n "$need" ]; then
+            sudo apt-get update
+            # shellcheck disable=SC2086
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
+          fi
+          if [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+            (yes || true) | "$SDKM" --licenses >/dev/null
+            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          fi
+      - name: Build Android native libraries
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          set -eu
+          export JOBS="$(nproc)"
+          export CCACHE_DIR="$HOME/mw-cache/ccache"
+          export CCACHE_MAXSIZE="2G"
+          export CCACHE_COMPRESS="1"
+          export CCACHE_COMPILERCHECK='%compiler% --version'
+          export RAGE_DEPS_DIR="$HOME/mw-deps"
+          export RAGE_DEPS_OFFLINE="0"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR"
+          out="$RUNNER_TEMP/android"
+          bash packaging/android/build.sh --native-only --abis "$ABI" --out "$out"
+          ccache -s -v
+          native="$out/native-$ABI"
+          stage="$RUNNER_TEMP/android-stage/native-$ABI"
+          mkdir -p "$stage"
+          strip="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          cp -- "$native/libmain.so" "$native/libmwinstaller.so" "$native/libSDL3.so" "$stage/"
+          "$strip" --strip-unneeded "$stage/libmain.so" "$stage/libmwinstaller.so" "$stage/libSDL3.so"
+          cp -- "$native/fast3d-shaders.o2r" "$native/monkeywars_glow_icon.png" "$stage/"
+          cp -R -- "$native/native-shadow-licenses" "$stage/native-shadow-licenses"
+          cp -R -- "$native/sdl3-java" "$stage/sdl3-java"
+          cp -R -- "$native/shimmy" "$stage/shimmy"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-native-${{ matrix.abi }}
+          path: ${{ runner.temp }}/android-stage
+          retention-days: 1
+          if-no-files-found: error
+
+  package-android:
+    needs: [prepare, build-android-abi]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+            ${{ env.ANDROID_HOME }}/platforms/android-35
+            ${{ env.ANDROID_HOME }}/build-tools/35.0.0
+          key: android-sdk-v1-p35-bt35.0.0-ndk27.2.12479018
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: android-native-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/android
+      - name: Install packaging dependencies and SDK
+        run: |
+          set -eu
+          need=""
+          command -v cmake >/dev/null || need="$need cmake"
+          command -v javac >/dev/null || need="$need default-jdk-headless"
+          [ -x /usr/bin/time ] || need="$need time"
+          if [ -n "$need" ]; then
+            sudo apt-get update
+            # shellcheck disable=SC2086
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
+          fi
+          if [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+            (yes || true) | "$SDKM" --licenses >/dev/null
+            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          fi
+      - name: Run Android packaging tests
+        run: sh packaging/android/tests/run_tests.sh
+      - name: Package signed Android installer
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
+        run: |
+          set -eu
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          out="$RUNNER_TEMP/android"
+          mkdir -p dist
+          KEYDIR="$RUNNER_TEMP/android-key"
+          rm -rf "$KEYDIR"
+          mkdir -p "$KEYDIR"
+          chmod 700 "$KEYDIR"
+          trap 'sh tools/ci/android_signing.sh wipe "$KEYDIR" 2>/dev/null || rm -rf "$KEYDIR"' EXIT
+          printf '%s' "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64 secret}" | base64 --decode > "$KEYDIR/keystore.jks"
+          printf '%s' "${ANDROID_KEY_ALIAS:?Missing ANDROID_KEY_ALIAS secret}" > "$KEYDIR/alias"
+          printf '%s' "${ANDROID_STORE_PASSWORD:?Missing ANDROID_STORE_PASSWORD secret}" > "$KEYDIR/storepass"
+          printf '%s' "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD secret}" > "$KEYDIR/keypass"
+          chmod 600 "$KEYDIR/keystore.jks" "$KEYDIR/alias" "$KEYDIR/storepass" "$KEYDIR/keypass"
+          export RAGE_ANDROID_KEY_DIR="$KEYDIR"
+          bash packaging/android/build.sh --package-only --abis 'arm64-v8a x86_64' --sign release --version "$RAGE_PACKAGE_VERSION" --out "$out"
+          set -- "$out"/MonkeyWars*-"$RAGE_PACKAGE_VERSION"-android-universal.apk
+          [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one universal APK in $out" >&2; exit 1; }
+          apk="$1"
+          "$bt/zipalign" -c -P 16 4 "$apk"
+          "$bt/apksigner" verify --verbose --print-certs "$apk"
+          cp -- "$apk" "dist/MonkeyWars-$RELEASE_VERSION-android-universal.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-android
+          path: dist/MonkeyWars-*-android-universal.apk
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    needs: [prepare, build-linux, build-windows, package-android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: dist
+      - name: Verify installers and generate SHA256SUMS
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -eu
+          version="$RELEASE_VERSION"
+          chmod 0755 "dist/MonkeyWars-$version-linux-x86_64.run"
+          for f in \
+            "dist/MonkeyWars-$version-linux-x86_64.run" \
+            "dist/MonkeyWars-$version-windows-x86_64.exe" \
+            "dist/MonkeyWars-$version-android-universal.apk"; do
+            [ -s "$f" ] || { echo "Missing release asset: $f" >&2; exit 1; }
+          done
+          (
+            cd dist
+            names=$(LC_ALL=C ls MonkeyWars-*)
+            # shellcheck disable=SC2086
+            LC_ALL=C sha256sum -- $names > SHA256SUMS
+            sha256sum --strict -c SHA256SUMS
+          )
+      - name: Scan all release files with clamscan
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          sh tools/ci/virus_scan.sh scan --release-dir dist --receipt "$RUNNER_TEMP/clamscan.txt"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: clamav-receipt
+          path: ${{ runner.temp }}/clamscan.txt
+          if-no-files-found: error
+      - name: Verify receipt and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          PREV_TAG: ${{ needs.prepare.outputs.prev_tag }}
+          SINGLE_RELEASE: ${{ needs.prepare.outputs.single_release }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          run_url="${repo_url}/actions/runs/${GITHUB_RUN_ID}"
+          sh tools/ci/virus_scan.sh verify --release-dir dist --receipt "$RUNNER_TEMP/clamscan.txt"
+          sh tools/ci/release_notes.sh \
+            --markdown \
+            --repo "$PWD" \
+            --release-dir dist \
+            --tag "$RELEASE_TAG" \
+            --receipt "$RUNNER_TEMP/clamscan.txt" \
+            --run-url "$run_url" \
+            --repo-url "$repo_url" \
+            --fallback-summary "Release ${RELEASE_VERSION}." \
+            --out "$RUNNER_TEMP/release-notes.md"
+          if [ "$SINGLE_RELEASE" = "true" ]; then
+            while IFS= read -r old_rel; do
+              [ -n "$old_rel" ] || continue
+              gh release delete "$old_rel" --yes --cleanup-tag || true
+            done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+            while IFS= read -r old_tag; do
+              [ -n "$old_tag" ] || continue
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${old_tag}" || true
+            done < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/tags" --jq '.[].name')
+          fi
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --latest \
+            --title "MonkeyWars ${RELEASE_VERSION}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            dist/MonkeyWars-*.exe dist/MonkeyWars-*.run dist/MonkeyWars-*.apk dist/SHA256SUMS

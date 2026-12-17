@@ -1,0 +1,57 @@
+#!/bin/sh
+# Enforce single-author conventional commits: x(y): short sentence
+# Auto-blocks AI credits and multi-author trailers.
+set -eu
+
+msg_file="${1:-}"
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+    echo "commit-msg: missing commit message file" >&2
+    exit 1
+fi
+
+clean=$(awk '
+    /^# ------------------------ >8 ------------------------$/ { exit }
+    /^#/ { next }
+    { print }
+' "$msg_file")
+
+subject=$(printf '%s\n' "$clean" | awk 'NF { print; exit }')
+if [ -z "$subject" ]; then
+    echo "commit-msg: empty commit message" >&2
+    exit 1
+fi
+
+if ! printf '%s\n' "$subject" | grep -qE '^[a-z][a-z0-9-]*\([a-z0-9._/-]+\): [A-Za-z0-9].*$'; then
+    echo "commit-msg: subject must match 'x(y): short sentence'" >&2
+    echo "  got: $subject" >&2
+    exit 1
+fi
+
+if [ "${#subject}" -gt 100 ]; then
+    echo "commit-msg: subject exceeds 100 characters (${#subject})" >&2
+    exit 1
+fi
+
+if printf '%s\n' "$subject" | grep -qE '\.[[:space:]]+[A-Za-z0-9]'; then
+    echo "commit-msg: subject must be a single short sentence" >&2
+    exit 1
+fi
+
+if printf '%s\n' "$clean" | grep -qiE '^[[:space:]]*(co-authored-by|co-committed-by|also-by|authored-by|generated-by|assisted-by|claude-session)[[:space:]]*:'; then
+    echo "commit-msg: single author only; co-author and attribution trailers are blocked" >&2
+    exit 1
+fi
+
+if printf '%s\n' "$clean" | grep -qiE '(claude|anthropic|noreply@anthropic\.com|claude\.ai|generated with|openai|chatgpt|codex|copilot|gemini)'; then
+    echo "commit-msg: AI credits and attribution are blocked" >&2
+    exit 1
+fi
+
+for field in "${GIT_AUTHOR_NAME:-}" "${GIT_AUTHOR_EMAIL:-}" "${GIT_COMMITTER_NAME:-}" "${GIT_COMMITTER_EMAIL:-}"; do
+    if printf '%s\n' "$field" | grep -qiE '(claude|anthropic|openai|codex|copilot|gemini|[,;&])'; then
+        echo "commit-msg: single human author only ($field)" >&2
+        exit 1
+    fi
+done
+
+exit 0

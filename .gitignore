@@ -1,0 +1,12 @@
+/build/
+/out/
+/.cache/
+/compile_commands.json
+*.o
+*.a
+*.so
+*.exe
+*.dll
+.env
+/recordings/
+/.tmp/

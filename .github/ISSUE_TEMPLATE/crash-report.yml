@@ -1,0 +1,71 @@
+name: Crash Report
+description: Report an unexpected crash in MonkeyWars or MonkeyWarsInstaller
+title: "Crash: "
+labels:
+  - bug
+  - crash
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### How to Attach Your Crash Report
+        1. The crash dialog's **Report Issue** button opens a new issue with the report filled in and copies the full report. Paste it below.
+        2. Each crash has its own folder in the crash folder (**Open Folder** in the crash dialog opens it). Drag and drop its `report.txt` and `log-tail.txt` into the **Crash Report Attachment** box below.
+        3. Never upload ROM files.
+
+  - type: textarea
+    id: attachment
+    attributes:
+      label: Crash Report Attachment
+      description: Drag and drop the crash's `report.txt` and `log-tail.txt` into this box (or paste their contents).
+      placeholder: "Drag and drop report.txt and log-tail.txt here..."
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: MonkeyWars Version
+      description: Build version and commit hash (pre-filled automatically from the crash dialog).
+      placeholder: "e.g. monkeywars 1.0.3 abc1234"
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Platform / OS
+      description: Operating system and architecture (pre-filled automatically from the crash dialog).
+      placeholder: "e.g. Windows x86_64, Linux x86_64, Android aarch64"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Crash Summary
+      description: Signal or exception summary (pre-filled automatically from the crash dialog).
+      placeholder: "e.g. SIGSEGV or EXCEPTION_ACCESS_VIOLATION"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Auto-generated from what you were doing right before the crash (feel free to edit or add details).
+      placeholder: |
+        1. Launched MonkeyWars...
+        2. Opened / entered...
+        3. Crash occurred when...
+    validations:
+      required: false
+
+  - type: textarea
+    id: peripherals
+    attributes:
+      label: Plugged-In Peripherals
+      description: Connected controllers, audio output, and display/GPU detected at the time of the crash (pre-filled automatically).
+      placeholder: "Input, audio, and display devices..."
+    validations:
+      required: false

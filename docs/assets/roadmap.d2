@@ -1,0 +1,300 @@
+direction: down
+style.fill: transparent
+
+classes: {
+  phase_done: {
+    style: {
+      fill: "#6e7681"
+      stroke: "#484f58"
+      stroke-width: 2
+      font-color: "#ffffff"
+      bold: true
+      border-radius: 8
+    }
+  }
+  phase_active: {
+    style: {
+      fill: "#2da44e"
+      stroke: "#1a7f37"
+      stroke-width: 2
+      font-color: "#ffffff"
+      bold: true
+      border-radius: 8
+    }
+  }
+  phase_planned: {
+    style: {
+      fill: "#0969da"
+      stroke: "#0550ae"
+      stroke-width: 2
+      font-color: "#ffffff"
+      bold: true
+      border-radius: 8
+    }
+  }
+  row_done: {
+    style: {
+      fill: transparent
+      stroke: "#6e7681"
+      stroke-width: 1
+      stroke-dash: 4
+      border-radius: 10
+    }
+  }
+  row_active: {
+    style: {
+      fill: transparent
+      stroke: "#2da44e"
+      stroke-width: 2
+      border-radius: 10
+    }
+  }
+  row_planned: {
+    style: {
+      fill: transparent
+      stroke: "#0969da"
+      stroke-width: 1
+      border-radius: 10
+    }
+  }
+  track_box: {
+    style: {
+      fill: transparent
+      stroke: "#8c959f"
+      stroke-width: 1
+      stroke-dash: 5
+      border-radius: 12
+      font-size: 18
+      bold: true
+    }
+  }
+  bullets: {
+    style: {
+      fill: transparent
+      stroke: transparent
+    }
+  }
+}
+
+p1: "" {
+  class: row_done
+  grid-columns: 2
+  grid-gap: 20
+
+  badge: "Phase 1: Recompilation and Installers" {
+    class: phase_done
+    width: 310
+  }
+  items: |md
+    - Portable C game code over N64 hardware shim
+    - Matching decompilation of all 5 regional ROMs
+    - Linux, Windows, and Android cartridge installers
+  | {
+    class: bullets
+    width: 480
+  }
+}
+
+p2: "" {
+  class: row_done
+  grid-columns: 2
+  grid-gap: 20
+
+  badge: "Phase 2: 1.0 Native Port" {
+    class: phase_done
+    width: 310
+  }
+  items: |md
+    - 64-bit native port, widescreen, unlocked framerate, render scale
+    - Mouse, keyboard, 4-player gamepads, native Options menus
+    - 1080p 60 FPS low-power optimization and codebase cleanup
+    - Shared crash reporter, uninstaller, and portable mode
+  | {
+    class: bullets
+    width: 480
+  }
+}
+
+rehaul: "Fixes & Rehaul" {
+  class: track_box
+  grid-columns: 1
+  grid-gap: 18
+
+  r1: "" {
+    class: row_active
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Bugfixes & Cleanup" {
+      class: phase_active
+      width: 260
+    }
+    items: |md
+      - Live bugfixes, rendering polish, and regression sweeps
+      - 1080p 60 FPS low-power optimization and profiling
+      - Hardware, Steam Deck, Android, and controller verification
+    | {
+      class: bullets
+      width: 430
+    }
+  }
+
+  r2: "" {
+    class: row_active
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Renderer Shim Replacement" {
+      class: phase_active
+      width: 260
+    }
+    items: |md
+      - Replace fast3d, gfx, and render shims
+      - Direct native mesh, material, and light draw
+      - Move HUD, menus, and effects off N64 display lists
+    | {
+      class: bullets
+      width: 430
+    }
+  }
+
+  r3: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Asset Shim Replacement" {
+      class: phase_planned
+      width: 260
+    }
+    items: |md
+      - Replace assets and afile shims
+      - Load extracted packs directly through layered VFS
+    | {
+      class: bullets
+      width: 430
+    }
+  }
+
+  r4: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Input Shim Replacement" {
+      class: phase_planned
+      width: 260
+    }
+    items: |md
+      - Replace input shim and N64 controller translation
+      - Native mouse, keyboard, and gamepad actions
+    | {
+      class: bullets
+      width: 430
+    }
+  }
+
+  r5: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Audio Shim Replacement" {
+      class: phase_planned
+      width: 260
+    }
+    items: |md
+      - Replace audio, audio_abi, and mixer shims
+      - Direct host-clock native audio mixer
+    | {
+      class: bullets
+      width: 430
+    }
+  }
+
+  r6: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Core & OS Shim Replacement" {
+      class: phase_planned
+      width: 260
+    }
+    items: |md
+      - Replace core, os, boot, and debug shims
+      - Drop guest RDRAM, pin tables, and MMIO/PI/SI/VI queues
+      - Fixed native simulation tick and delete shim/
+    | {
+      class: bullets
+      width: 430
+    }
+  }
+}
+
+features: "Features" {
+  class: track_box
+  grid-columns: 1
+  grid-gap: 18
+
+  f1: "" {
+    class: row_active
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Enhancements & Additions" {
+      class: phase_active
+      width: 260
+    }
+    items: |md
+      - Visual, audio, HUD, and quality-of-life upgrades
+      - In-game options, profiles, and modern input polish
+      - Platform installers, crash reporting, and launcher polish
+    | {
+      class: bullets
+      width: 390
+    }
+  }
+
+  f2: "" {
+    class: row_active
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Mod Support" {
+      class: phase_active
+      width: 260
+    }
+    items: |md
+      - Layered pack VFS overriding maps, assets, and rules
+      - Declarative weapon, arena, and mode registries
+      - Sandboxed mod VM for custom gameplay logic
+    | {
+      class: bullets
+      width: 390
+    }
+  }
+
+  f3: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Online Multiplayer" {
+      class: phase_planned
+      width: 260
+    }
+    items: |md
+      - Listen and dedicated servers over UDP
+      - Input prediction, rollback netcode, and snapshots
+      - Native in-game server browser and lobbies
+    | {
+      class: bullets
+      width: 390
+    }
+  }
+}
+
+p1 -> p2: {style: {stroke: "#8c959f"; stroke-width: 2}}
+p2 -> features: {style: {stroke: "#8c959f"; stroke-width: 2}}
+p2 -> rehaul: {style: {stroke: "#8c959f"; stroke-width: 2}}

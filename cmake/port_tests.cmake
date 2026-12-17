@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests of the port's own boot glue (code/sys/n64), built against the shim.
+if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_sched_glue)
+    add_executable(n64c_test_sched_glue tests/test_sched_glue.c)
+    target_include_directories(n64c_test_sched_glue PRIVATE code/sys/n64 "${N64C_SHIM_DIR}/boot")
+    target_link_libraries(n64c_test_sched_glue PRIVATE n64compat)
+    target_compile_options(n64c_test_sched_glue PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME n64c_sched_glue COMMAND n64c_test_sched_glue)
+    set_tests_properties(n64c_sched_glue PROPERTIES TIMEOUT 10 LABELS "unit;install")
+endif()
+# The Enhanced edition's options pages against mocked game menu code and the real settings seam.
+if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND NOT TARGET n64c_test_native_options)
+    add_executable(n64c_test_native_options tests/test_native_options.c code/ui/native_options_video_adv.c
+        code/ui/native_options_sound.c)
+    target_include_directories(n64c_test_native_options PRIVATE code code/ui code/sys/n64 tests "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
+    target_link_libraries(n64c_test_native_options PRIVATE n64compat)
+    target_compile_options(n64c_test_native_options PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME n64c_native_options COMMAND n64c_test_native_options)
+    set_tests_properties(n64c_native_options PROPERTIES TIMEOUT 10 LABELS "unit;install")
+endif()
+# Every Options row through the pages, the real settings host of game_entry.c and settings.json on the disk, on change
+# and on Go Back, then read back by a fresh start (tests/settings_persistence).
+if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND TARGET rw_native_settings AND TARGET shimmy
+   AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET test_settings_persistence)
+    set(persist_dir "${PROJECT_SOURCE_DIR}/tests/settings_persistence")
+    add_executable(test_settings_persistence "${persist_dir}/test_settings_persistence.c" "${persist_dir}/persist_host.c"
+        "${persist_dir}/persist_pages.c" code/ui/native_options_video_adv.c code/ui/native_options_sound.c
+        code/ui/binding_menu.c code/client/in_bindings.c code/sys/n64/resolution_settings.c
+        code/sys/n64/framerate_settings.c code/sys/n64/update_check.c code/sys/n64/update_http.c
+        code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c)
+    target_include_directories(test_settings_persistence PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
+        "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_definitions(test_settings_persistence PRIVATE N64C_INPUT_SDL3)
+    target_link_libraries(test_settings_persistence PRIVATE rw_native_settings n64compat SDL3::SDL3-static
+        Threads::Threads)
+    if(TARGET rw_n64_platform)
+        target_link_libraries(test_settings_persistence PRIVATE rw_n64_platform)
+    else()
+        target_link_libraries(test_settings_persistence PRIVATE rw_platform)
+    endif()
+    # A slow disk on demand: the writer thread's fsync waits while the test says so.
+    target_link_options(test_settings_persistence PRIVATE "LINKER:--wrap=fsync")
+    # game_entry.c copies device names into the shim's shorter fields on purpose (it is built without -Werror).
+    target_compile_options(test_settings_persistence PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter
+        -Wno-format-truncation)
+    add_test(NAME settings_persistence COMMAND test_settings_persistence
+        "${CMAKE_CURRENT_BINARY_DIR}/settings-persistence-unit")
+    set_tests_properties(settings_persistence PROPERTIES TIMEOUT 120 LABELS unit)
+endif()
+
+# Unit seams use real parsers and archives without creating a native window.
+function(rage_settings_tests)
+    if(TARGET test_quit)
+        target_include_directories(test_quit PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64")
+        # This unit includes the entry for dispatch; discard its unused game main.
+        if(NOT MSVC)
+            target_compile_options(test_quit PRIVATE -ffunction-sections -fdata-sections)
+            target_link_options(test_quit PRIVATE -Wl,--gc-sections)
+        endif()
+    endif()
+    if(NOT BUILD_TESTING)
+        return()
+    endif()
+    if(NOT TARGET test_framerate)
+        add_subdirectory("${PROJECT_SOURCE_DIR}/tests/framerate" "${PROJECT_BINARY_DIR}/tests/framerate")
+        add_executable(test_bindings "${PROJECT_SOURCE_DIR}/tests/common/test_bindings.c"
+            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${N64C_SHIM_DIR}/input/n64c_binds.c"
+            "${N64C_SHIM_DIR}/input/n64c_input_config.c")
+        target_compile_definitions(test_bindings PRIVATE N64C_INPUT_SDL3)
+        target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}")
+        target_link_libraries(test_bindings PRIVATE rw_common SDL3::SDL3-static)
+        rw_warnings(test_bindings)
+        add_test(NAME bindings COMMAND test_bindings)
+        set_tests_properties(bindings PROPERTIES LABELS unit)
+        # A real schema version 2 store kept from before the controls version existed must play the same controls (tests/common/test_controls_store_v2.c).
+        add_executable(test_controls_store_v2 "${PROJECT_SOURCE_DIR}/tests/common/test_controls_store_v2.c"
+            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${N64C_SHIM_DIR}/input/n64c_binds.c"
+            "${N64C_SHIM_DIR}/input/n64c_input_config.c")
+        target_compile_definitions(test_controls_store_v2 PRIVATE N64C_INPUT_SDL3)
+        target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}")
+        target_link_libraries(test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
+        rw_warnings(test_controls_store_v2)
+        if(RAGE_NATIVE_SETTINGS)
+            target_compile_definitions(test_controls_store_v2 PRIVATE RAGE_NATIVE_SETTINGS=1)
+            set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-native.txt")
+        else()
+            set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-classic.txt")
+        endif()
+        add_test(NAME controls_store_v2 COMMAND test_controls_store_v2
+            "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2-settings.json" "${store_golden}")
+        set_tests_properties(controls_store_v2 PROPERTIES LABELS unit)
+        if(RAGE_NATIVE_SETTINGS)
+            target_sources(test_bindings PRIVATE
+                "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
+                "${PROJECT_SOURCE_DIR}/code/sys/n64/framerate_settings.c"
+                "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c"
+                "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
+            if(WIN32)
+                target_link_libraries(test_bindings PRIVATE ws2_32)
+            endif()
+            target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}/boot")
+            target_compile_definitions(test_bindings PRIVATE RAGE_NATIVE_SETTINGS=1
+                RAGE_ENHANCED_DEFAULTS="${PROJECT_SOURCE_DIR}/packaging/linux/default.cfg")
+        endif()
+    endif()
+    if(RAGE_NATIVE_SETTINGS AND NOT TARGET n64c_test_quick_match)
+        add_executable(n64c_test_quick_match "${PROJECT_SOURCE_DIR}/tests/common/test_quick_match.c"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/quick_match.c")
+        target_include_directories(n64c_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/code"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64")
+        target_link_libraries(n64c_test_quick_match PRIVATE rw_common)
+        rw_warnings(n64c_test_quick_match)
+        add_test(NAME n64c_quick_match COMMAND n64c_test_quick_match)
+        set_tests_properties(n64c_quick_match PROPERTIES LABELS unit TIMEOUT 10)
+    endif()
+    if(RAGE_NATIVE_SETTINGS AND NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
+        # The debug flavour's game layer start (debug_boot.c) with fakes of the two functions it sets and the switch reader.
+        add_executable(n64c_test_debug_boot "${PROJECT_SOURCE_DIR}/tests/common/test_debug_boot.c"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${N64C_SHIM_DIR}/debug/n64c_debug_switches.c")
+        target_compile_definitions(n64c_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
+        target_include_directories(n64c_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")
+        rw_warnings(n64c_test_debug_boot)
+        add_test(NAME n64c_debug_boot COMMAND n64c_test_debug_boot)
+        set_tests_properties(n64c_debug_boot PROPERTIES LABELS unit TIMEOUT 10)
+    endif()
+    if(RAGE_NATIVE_SETTINGS)
+        # Match the rig's unit-options target and test name conventions.
+        foreach(test IN ITEMS framerate bindings binding_menu)
+            if(TARGET test_${test} AND NOT TARGET n64c_test_${test})
+                add_custom_target(n64c_test_${test} DEPENDS test_${test})
+                add_test(NAME n64c_${test} COMMAND test_${test})
+                set_tests_properties(n64c_${test} PROPERTIES LABELS unit)
+            endif()
+        endforeach()
+    endif()
+endfunction()
+
+if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET test_model_bindings)
+    add_executable(test_model_bindings tests/test_model_bindings.c)
+    target_include_directories(test_model_bindings PRIVATE "${N64C_SHIM_DIR}")
+    target_link_libraries(test_model_bindings PRIVATE n64compat)
+    add_test(NAME model_bindings COMMAND sh
+        "${PROJECT_SOURCE_DIR}/tools/test_model_bindings.sh"
+        --driver $<TARGET_FILE:test_model_bindings>
+        --builder "${RAGE_IMAGE_SELECT}"
+        --work "${CMAKE_CURRENT_BINARY_DIR}/model-binding-test")
+    set_tests_properties(model_bindings PROPERTIES LABELS unit)
+endif()

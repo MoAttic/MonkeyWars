@@ -1,0 +1,387 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 28,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "linux-gcc-debug",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "RAGE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "linux-gcc-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-gcc-fl",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_BUILD_TYPE": "Release",
+        "RAGE_N64COMPAT_M32": "ON",
+        "RAGE_N64COMPAT_ONLY": "ON",
+        "RAGE_DECOMP_SRC": "ON",
+        "RAGE_DECOMP_TRACE": "ON"
+      }
+    },
+    {
+      "name": "linux-gcc-game-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_BUILD_TYPE": "Release",
+        "RAGE_N64COMPAT_M32": "ON",
+        "RAGE_N64COMPAT_ONLY": "ON",
+        "RAGE_DECOMP_SRC": "ON",
+        "RAGE_DECOMP_TRACE": "OFF",
+        "RAGE_NATIVE_RELEASE_AUDIO": "ON",
+        "RAGE_NO_SDK_AUDIO": "ON",
+        "RAGE_DEBUG_SWITCHES": "OFF",
+        "RAGE_NATIVE_SETTINGS": "ON",
+        "RAGE_INSTALL_TEST": "ON"
+      }
+    },
+    {
+      "name": "linux-x86_64-release",
+      "inherits": "linux-gcc-game-release",
+      "cacheVariables": {
+        "RAGE_N64COMPAT_M32": "OFF"
+      }
+    },
+    {
+      "name": "linux-gcc-seat",
+      "inherits": "linux-gcc-game-release",
+      "cacheVariables": {
+        "RAGE_NATIVE_RELEASE_AUDIO": "OFF",
+        "RAGE_NO_SDK_AUDIO": "OFF",
+        "RAGE_DEBUG_SWITCHES": "ON",
+        "RAGE_NATIVE_SETTINGS": "OFF",
+        "RAGE_DECOMP_TRACE": "ON"
+      }
+    },
+    {
+      "name": "linux-clang-debug",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "RAGE_SANITIZERS": "ON"
+      }
+    },
+    {
+      "name": "linux-clang-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-clang-trace",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "RAGE_TRACE": "ON"
+      }
+    },
+    {
+      "name": "windows-msvc-debug",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "windows-msvc-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "windows-clang-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "macos-clang-debug",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "macos-clang-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "android-arm64-release",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_TOOLCHAIN_FILE": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-26"
+      }
+    },
+    {
+      "name": "profile",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "gcc",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_C_FLAGS": "-g -fno-omit-frame-pointer",
+        "RAGE_N64COMPAT_M32": "ON",
+        "RAGE_N64COMPAT_ONLY": "ON",
+        "RAGE_DECOMP_SRC": "ON",
+        "RAGE_DECOMP_TRACE": "OFF",
+        "RAGE_INSTALL_TEST": "ON",
+        "RAGE_PROFILE": "ON"
+      }
+    },
+    {
+      "name": "windows-i686-release",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-i686.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "RAGE_N64COMPAT_M32": "ON",
+        "RAGE_N64COMPAT_ONLY": "ON",
+        "RAGE_DECOMP_SRC": "ON",
+        "RAGE_DECOMP_TRACE": "OFF",
+        "RAGE_NATIVE_RELEASE_AUDIO": "ON",
+        "RAGE_NO_SDK_AUDIO": "ON",
+        "RAGE_DEBUG_SWITCHES": "OFF",
+        "RAGE_NATIVE_SETTINGS": "ON",
+        "RAGE_FAST3D": "OFF",
+        "RAGE_INSTALL_TEST": "ON"
+      }
+    },
+    {
+      "name": "windows-x86_64-release",
+      "inherits": "windows-i686-release",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-x86_64.cmake",
+      "cacheVariables": {
+        "RAGE_N64COMPAT_M32": "OFF"
+      }
+    },
+    {
+      "name": "windows-i686-profile",
+      "inherits": "windows-i686-release",
+      "cacheVariables": {
+        "RAGE_NATIVE_RELEASE_AUDIO": "OFF",
+        "RAGE_NO_SDK_AUDIO": "OFF",
+        "RAGE_DEBUG_SWITCHES": "ON",
+        "RAGE_NATIVE_SETTINGS": "OFF",
+        "RAGE_PROFILE": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-gcc-debug",
+      "configurePreset": "linux-gcc-debug"
+    },
+    {
+      "name": "linux-gcc-release",
+      "configurePreset": "linux-gcc-release"
+    },
+    {
+      "name": "linux-gcc-game-release",
+      "configurePreset": "linux-gcc-game-release"
+    },
+    {
+      "name": "linux-x86_64-release",
+      "configurePreset": "linux-x86_64-release"
+    },
+    {
+      "name": "linux-gcc-seat",
+      "configurePreset": "linux-gcc-seat"
+    },
+    {
+      "name": "linux-clang-debug",
+      "configurePreset": "linux-clang-debug"
+    },
+    {
+      "name": "linux-clang-release",
+      "configurePreset": "linux-clang-release"
+    },
+    {
+      "name": "linux-clang-trace",
+      "configurePreset": "linux-clang-trace"
+    },
+    {
+      "name": "windows-msvc-debug",
+      "configurePreset": "windows-msvc-debug"
+    },
+    {
+      "name": "windows-msvc-release",
+      "configurePreset": "windows-msvc-release"
+    },
+    {
+      "name": "windows-clang-release",
+      "configurePreset": "windows-clang-release"
+    },
+    {
+      "name": "macos-clang-debug",
+      "configurePreset": "macos-clang-debug"
+    },
+    {
+      "name": "macos-clang-release",
+      "configurePreset": "macos-clang-release"
+    },
+    {
+      "name": "android-arm64-release",
+      "configurePreset": "android-arm64-release"
+    },
+    {
+      "name": "profile",
+      "configurePreset": "profile"
+    },
+    {
+      "name": "windows-i686-release",
+      "configurePreset": "windows-i686-release",
+      "targets": [
+        "ragewars"
+      ]
+    },
+    {
+      "name": "windows-x86_64-release",
+      "configurePreset": "windows-x86_64-release",
+      "targets": [
+        "ragewars"
+      ]
+    },
+    {
+      "name": "windows-i686-profile",
+      "configurePreset": "windows-i686-profile",
+      "targets": [
+        "ragewars"
+      ]
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-gcc-debug",
+      "configurePreset": "linux-gcc-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-gcc-release",
+      "configurePreset": "linux-gcc-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang-debug",
+      "configurePreset": "linux-clang-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang-release",
+      "configurePreset": "linux-clang-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-clang-trace",
+      "configurePreset": "linux-clang-trace",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-msvc-debug",
+      "configurePreset": "windows-msvc-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-msvc-release",
+      "configurePreset": "windows-msvc-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-clang-release",
+      "configurePreset": "windows-clang-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "macos-clang-debug",
+      "configurePreset": "macos-clang-debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "macos-clang-release",
+      "configurePreset": "macos-clang-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "android-arm64-release",
+      "configurePreset": "android-arm64-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-gcc-game-release",
+      "configurePreset": "linux-gcc-game-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-x86_64-release",
+      "configurePreset": "linux-x86_64-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

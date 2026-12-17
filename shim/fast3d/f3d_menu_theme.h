@@ -326,8 +326,9 @@ struct TitleGrade {
     float tint_r, tint_g, tint_b;
 };
 inline constexpr float kTitleGradePivot = 0.5f;
-// The rock is graded to calm desaturated stone with a subtle cool tint, so it sits back behind the logo.
-inline constexpr TitleGrade kTitleRockGrade{0.72f, 0.78f, 0.94f, 0.97f, 0.99f, 1.03f};
+// The rock is graded to calm stone with a subtle cool tint, so it sits back behind the logo. It keeps most of its
+// colour (saturation 0.87) so the stone reads warm and rich, not washed out.
+inline constexpr TitleGrade kTitleRockGrade{0.87f, 0.78f, 0.94f, 0.97f, 0.99f, 1.03f};
 // The logo is graded softly to a matte finish, keeping its crimson and chrome.
 inline constexpr TitleGrade kTitleLogoGrade{0.86f, 0.95f, 0.96f, 1.0f, 1.0f, 1.0f};
 // PRESS ANY BUTTON is tinted a warm stone silver. A tint is linear, so the blink and the fade come through in

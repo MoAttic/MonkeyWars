@@ -596,10 +596,15 @@ static wchar_t *build_relaunch_cmdline(int argc,char **argv)
 
 int n64c_host_process_start(int argc,char **argv)
 {
+    /* The started program takes the placeholders over once: a later call (the game's main after the program's entry)
+     * carries on. */
+    static int adopted;
+    if (adopted) return -1;
     /* A crash ends with the fault record and the log, not with a system dialog nobody is there to close. */
     SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
     if (getenv("N64C_LAUNCHED")) {
         adopt_zones();
+        adopted=1;
         return -1;
     }
     if (!placeholders_available()) address_space_stop("placeholders are missing");

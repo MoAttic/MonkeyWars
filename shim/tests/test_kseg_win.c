@@ -133,6 +133,8 @@ int main(int argc,char **argv)
         if (elsewhere) fprintf(stderr,"FAIL kseg_win: the launched program exited %d\n",elsewhere);
         return elsewhere;
     }
+    /* The game's main calls it again after the program's entry: the program carries on and the windows stay held. */
+    CHECK(n64c_host_process_start(argc,argv)==-1);
     N64cConfig console={.rom_path=path};
     n64c_init(&console);
     launched();

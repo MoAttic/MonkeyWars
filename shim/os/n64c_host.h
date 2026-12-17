@@ -133,7 +133,9 @@ static inline int n64c_host_tracer_in_status(const char *text)
 }
 /* -1: carry on in this process. Otherwise the program already ran in another process (Windows starts itself again when
  * the loader put its stack or heap in the range the guest maps pages into) and main returns this status at once.
- * argc/argv carry any launch flags added in-process (such as --play and --user-dir after the setup wizard). */
+ * argc/argv carry any launch flags added in-process (such as --play and --user-dir after the setup wizard).
+ * The first call decides: a program entry that calls it before it reads its settings leaves the launching process with
+ * nothing to save, and a later call in the started program (the game's own main) returns -1. */
 int n64c_host_process_start(int argc, char **argv);
 
 /* Run body(argc, argv) and return its status: Windows runs it on a thread with a large stack, because the program's own main

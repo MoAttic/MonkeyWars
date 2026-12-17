@@ -60,6 +60,12 @@ int n64c_game_main(int argc, char **argv) {
     (void)argv;
     return 0;
 }
+/* The program runs in this process, as on Linux (os_posix_proc.c). */
+int n64c_host_process_start(int argc, char **argv) {
+    (void)argc;
+    (void)argv;
+    return -1;
+}
 
 /* Real commands, cvars and filesystem; only platform I/O and logging are mocked. */
 static Com_Context common;

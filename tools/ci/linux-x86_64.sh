@@ -60,3 +60,10 @@ sh packaging/linux/test_deb_record.sh "$b/host-tools/app_record" "$out"/monkeywa
 rm -rf -- "$out/unpacked"
 dpkg-deb -x "$out"/monkeywars_*_amd64.deb "$out/unpacked"
 "$b/host-tools/bundle_check" "$out/unpacked/usr/lib/games/monkeywars" --exe monkeywars
+if command -v Xvfb >/dev/null 2>&1; then
+    rm -rf -- "$out/x11-dialogs"
+    "$b/host-tools/x11_dialog_check" --require-xvfb --work "$out/x11-dialogs" \
+        --deb-game "$out/unpacked/usr/lib/games/monkeywars/monkeywars" \
+        --setup-installer "$out/${1##*/}"
+    rm -rf -- "$out/x11-dialogs"
+fi

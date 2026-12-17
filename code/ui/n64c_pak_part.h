@@ -97,15 +97,15 @@ static inline N64cPakPart n64c_pak_seat_part(int seat)
 }
 
 /* The page's frame is 284 by 222 surface pixels shown over 1080 screen rows: the words of the left quarters move half
- * the widening left and the right quarters' half of it right, the upper left quarter's message block moves up 63 rows,
- * the upper right quarter's ring block 27, the lower quarters' ring blocks down 72, and the bar with the well down 9
- * (one scanline period). */
+ * the widening left and the right quarters' half of it right, both upper quarters move up 27 rows, the lower quarters
+ * down 72, and the bar with the well down 9 (one scanline period). The cartridge lays both upper quarters on the same
+ * rows, so they take one lift: the Quarter 0 prompt (NO RAGE WARS PLAYERS DETECTED., CREATE PLAYER?, YES and NO) fills
+ * native rows 26 to 90, and the lift leaves it about as far under the wood's top as over the dropped bar. */
 #define N64C_PAK_FRAME_W 284.0f
 #define N64C_PAK_FRAME_H 222.0f
 #define N64C_PAK_ROW_PX (1080.0f / N64C_PAK_FRAME_H)
 #define N64C_PAK_DROP (9.0f / N64C_PAK_ROW_PX)
-#define N64C_PAK_MESSAGE_UP (63.0f / N64C_PAK_ROW_PX)
-#define N64C_PAK_RING_UP (27.0f / N64C_PAK_ROW_PX)
+#define N64C_PAK_UPPER_UP (27.0f / N64C_PAK_ROW_PX)
 #define N64C_PAK_LOWER_DOWN (72.0f / N64C_PAK_ROW_PX)
 
 /* Aspect ratios within 1% of 4:3 (including portrait windows whose fitted height truncates by a pixel and odd 4:3
@@ -127,8 +127,8 @@ static inline int n64c_pak_part_shift(N64cPakPart part, float extend, float *dx,
     if (extend <= 0.0f) return 0;
     switch (part) {
     case N64C_PAK_CENTRE: case N64C_PAK_WELL_SIDE: case N64C_PAK_SCAN_WELL: *dy = N64C_PAK_DROP; return 1;
-    case N64C_PAK_QUARTER_0: *dx = -extend * 0.5f; *dy = -N64C_PAK_MESSAGE_UP; return 1;
-    case N64C_PAK_QUARTER_1: *dx = extend * 0.5f; *dy = -N64C_PAK_RING_UP; return 1;
+    case N64C_PAK_QUARTER_0: *dx = -extend * 0.5f; *dy = -N64C_PAK_UPPER_UP; return 1;
+    case N64C_PAK_QUARTER_1: *dx = extend * 0.5f; *dy = -N64C_PAK_UPPER_UP; return 1;
     case N64C_PAK_QUARTER_2: *dx = -extend * 0.5f; *dy = N64C_PAK_LOWER_DOWN; return 1;
     case N64C_PAK_QUARTER_3: *dx = extend * 0.5f; *dy = N64C_PAK_LOWER_DOWN; return 1;
     default: return 0;

@@ -50,7 +50,7 @@ inline constexpr float kPakRowPx = N64C_PAK_ROW_PX;
 inline constexpr float kPakBottomBleed = 2.0f;
 inline constexpr float kPakWoodBottom = kPakHeight + kPakBottomBleed;
 inline constexpr float kPakDrop = N64C_PAK_DROP;
-inline constexpr float kPakMessageUp = N64C_PAK_MESSAGE_UP, kPakRingUp = N64C_PAK_RING_UP, kPakLowerDown = N64C_PAK_LOWER_DOWN;
+inline constexpr float kPakUpperUp = N64C_PAK_UPPER_UP, kPakLowerDown = N64C_PAK_LOWER_DOWN;
 
 // How far the wood grows past each side of the 4:3 frame, in surface pixels, on a window k times wider than 4:3.
 inline float PakExtend(float k) { return n64c_pak_extend(k); }

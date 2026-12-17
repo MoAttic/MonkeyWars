@@ -331,6 +331,10 @@ static int overlaps(f32 ax, f32 ay, f32 aw, f32 ah, f32 bx, f32 by, f32 bw, f32 
     return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 }
 
+static int near_px(f32 a, f32 b) {
+    return a - b < 0.001f && b - a < 0.001f;
+}
+
 static unsigned peak_of(const N64cPanelShadowCell *cells, int count) {
     unsigned peak = 0;
     int i, k;
@@ -410,6 +414,27 @@ static void verify_panel_shadow_geometry(void) {
     }
     assert(minX == BOX_L - 2 * SHADOW_R && minY == BOX_T + 2 * (SHADOW_D - SHADOW_R) &&
            maxY == BOX_B + 2 * (SHADOW_D + SHADOW_R));
+
+    /* The box shows its draw rectangle cut to the clip box its group draws inside. The open and close fade draws the
+     * Main Menu panel at scaleY 1.2 about its centre while the clip box keeps the unscaled rows (crop_p9_06 of the S21
+     * sheet): the box shows the clip box. At scaleY 0.5 the box shows its draw rectangle. */
+    {
+        f32 l = BOX_L, t = BOX_T - 10, r = BOX_R + 1, b = BOX_B + 11;
+        assert(n64c_panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
+        assert(l == BOX_L && t == BOX_T && r == BOX_R && b == BOX_B);
+        l = BOX_L;
+        t = BOX_T + 26;
+        r = BOX_R;
+        b = BOX_B - 26;
+        assert(n64c_panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
+        assert(l == BOX_L && t == BOX_T + 26 && r == BOX_R && b == BOX_B - 26);
+        /* A draw rectangle wholly outside the clip box shows nothing. */
+        l = BOX_R;
+        t = BOX_T;
+        r = BOX_R + 20;
+        b = BOX_B;
+        assert(!n64c_panel_shadow_shown(&l, &t, &r, &b, BOX_L, BOX_T, BOX_R, BOX_B));
+    }
 }
 
 /* A panel group tagged WIDGET_FLAG_PANEL_SHADOW draws the shadow's cells before it clips to its own box, so the clip
@@ -452,6 +477,38 @@ static void verify_panel_shadow_draw(void) {
     n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, cells, N64C_PANEL_SHADOW_CELLS);
     assert(gradDrawCount == n && gradCorners[n - 1][0] == cells[n - 1].alpha[0] << 24);
     panel.lay.alpha = 255;
+
+    /* Mid fade the panel draws at scaleY 1.2 (crop_p9_06) and its group clips its stripes to the unscaled box. The
+     * shadow wraps that box with no gap and no cell inside it, so no detached cap band shows above or below it. At
+     * scaleY 0.5 the children draw inside the scaled rectangle, and the shadow wraps that. */
+    {
+        static const f32 scales[] = {1.2f, 0.5f};
+        static const int top[] = {BOX_T, BOX_T + 26}, bottom[] = {BOX_B, BOX_B - 25};
+        for (k = 0; k < 2; k++) {
+            int touchTop = 0, touchBottom = 0;
+            panel.lay.scaleY = scales[k];
+            args.alpha = 255;
+            gradDrawCount = 0;
+            Widget_DrawWidget(&panel, args);
+            n = n64c_panel_shadow_cells(BOX_L, (f32)top[k], BOX_R, (f32)bottom[k], 1, scales[k], 255, cells,
+                                        N64C_PANEL_SHADOW_CELLS);
+            assert(n > 0 && gradDrawCount == n);
+            for (i = 0; i < n; i++) {
+                /* The -m32 widget path keeps x87 extended precision for the scaled radius, so a cell matches within
+                 * a thousandth of a pixel. */
+                assert(near_px(gradRectX[i], cells[i].x) && near_px(gradRectY[i], cells[i].y) &&
+                       near_px(gradRectW[i], cells[i].w) && near_px(gradRectH[i], cells[i].h));
+                assert(!overlaps(gradRectX[i] + 0.001f, gradRectY[i] + 0.001f, gradRectW[i] - 0.002f,
+                                 gradRectH[i] - 0.002f, BOX_L, (f32)top[k], BOX_W, (f32)(bottom[k] - top[k])));
+                touchTop |= near_px(gradRectY[i] + gradRectH[i], (f32)top[k]) && gradRectX[i] >= BOX_L &&
+                            gradRectX[i] + gradRectW[i] <= BOX_R;
+                touchBottom |= near_px(gradRectY[i], (f32)bottom[k]) && gradRectX[i] >= BOX_L &&
+                               gradRectX[i] + gradRectW[i] <= BOX_R;
+            }
+            assert(touchTop && touchBottom);
+        }
+        panel.lay.scaleY = 1;
+    }
 
     enhancedMenus = 0;
     gradDrawCount = 0;

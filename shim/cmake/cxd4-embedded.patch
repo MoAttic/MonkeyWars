@@ -1,0 +1,112 @@
+diff --git a/module.c b/module.c
+index 80ea4d7..9393af5 100644
+--- a/module.c
++++ b/module.c
+@@ -34,5 +34,9 @@
+ #include "su.h"
+
++#if !defined(RAGE_CXD4_EMBEDDED)
+ #include "m64p_common.h"
++#else
++extern uint32_t n64c_shadow_ram_mask(void);
++#endif
+
+ #include <signal.h>
+@@ -90,4 +94,7 @@ NOINLINE void update_conf(const char* source)
+ {
+     memset(conf, 0, 32);
++#ifdef RAGE_CXD4_EMBEDDED
++    (void)source;
++#else
+     m64p_rom_header ROM_HEADER;
+     CoreDoCommand(M64CMD_ROM_GET_HEADER, sizeof(ROM_HEADER), &ROM_HEADER);
+@@ -97,4 +104,5 @@ NOINLINE void update_conf(const char* source)
+     CFG_WAIT_FOR_CPU_HOST = ConfigGetParamBool(l_ConfigRsp, "WaitForCPUHost");
+     CFG_MEND_SEMAPHORE_LOCK = ConfigGetParamBool(l_ConfigRsp, "SupportCPUSemaphoreLock");
++#endif
+ }
+
+@@ -256,4 +264,8 @@ static const char DLL_about[] =
+ #endif
+
++#ifdef RAGE_CXD4_EMBEDDED
++#define rand() 0
++#define srand(seed) ((void)0)
++#endif
+ static void init_regs(void)
+ {
+@@ -333,4 +345,8 @@ static void init_regs(void)
+     *CR[0xC] += *CR[0xD] + *CR[0xE] + *CR[0xF]; /* random total clock cycles */
+ }
++#ifdef RAGE_CXD4_EMBEDDED
++#undef rand
++#undef srand
++#endif
+
+ #if !defined(M64P_PLUGIN_API)
+@@ -563,4 +579,7 @@ EXPORT void CALL InitiateRSP(RSP_INFO Rsp_Info, pu32 CycleCount)
+         GBI_phase = no_LLE;
+
++#ifdef RAGE_CXD4_EMBEDDED
++    su_max_address = n64c_shadow_ram_mask();
++#else
+     signal(SIGILL, ISA_op_illegal);
+ #ifndef _WIN32
+@@ -587,4 +606,5 @@ EXPORT void CALL InitiateRSP(RSP_INFO Rsp_Info, pu32 CycleCount)
+     if (su_max_address > 0xFFFFFFul)
+         su_max_address = 0xFFFFFFul; /* 16 MiB */
++#endif
+     return;
+ }
+@@ -598,5 +618,5 @@ EXPORT void CALL RomClosed(void)
+  * If the config file wasn't installed correctly, politely shut errors up.
+  */
+-#if !defined(M64P_PLUGIN_API)
++#if !defined(M64P_PLUGIN_API) && !defined(RAGE_CXD4_EMBEDDED)
+     FILE* stream = fopen(CFG_FILE, "wb");
+     fwrite(conf, 8, 32 / 8, stream);
+@@ -610,5 +630,7 @@ EXPORT void CALL RomClosed(void)
+ NOINLINE void message(const char* body)
+ {
+-#ifdef WIN32
++#if defined(RAGE_CXD4_EMBEDDED)
++    (void)body;
++#elif defined(WIN32)
+     char* argv;
+     int i, j;
+@@ -653,4 +675,8 @@ NOINLINE void message(const char* body)
+ NOINLINE void update_conf(const char* source)
+ {
++#if defined(RAGE_CXD4_EMBEDDED)
++    (void)source;
++    memset(conf, 0, 32);
++#else
+     FILE* stream;
+     register int i;
+@@ -671,4 +697,5 @@ NOINLINE void update_conf(const char* source)
+     fclose(stream);
+     return;
++#endif
+ }
+ #endif
+diff --git a/su.c b/su.c
+index 02f101c..347a2f0 100644
+--- a/su.c
++++ b/su.c
+@@ -1956,4 +1956,7 @@ NOINLINE void run_task(void)
+ {
+     register u32 PC;
++#ifdef RAGE_CXD4_EMBEDDED
++    unsigned budget = 8u << 20;
++#endif
+
+     PC = FIT_IMEM(GET_RCP_REG(SP_PC_REG));
+@@ -1964,4 +1967,8 @@ NOINLINE void run_task(void)
+ EX:
+ #endif
++#ifdef RAGE_CXD4_EMBEDDED
++        if (budget-- == 0)
++            return;
++#endif
+ #ifdef SP_EXECUTE_LOG
+         step_SP_commands(inst_word);

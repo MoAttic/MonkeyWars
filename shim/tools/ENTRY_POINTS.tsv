@@ -1,0 +1,181 @@
+symbol	kind	subsystem	shim_component	native_replacement	removal_lane	status
+__osRestoreInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery); n64c_system.c (initial OS globals/FPU; osInitialize mapped to native system_initialize)	preserve calls; paired enable-bit contract	port-fork	open
+Gu_Sqrtf	func	libm	n64c_gu.c (n64c_sqrtf, host sqrtf)	<math.h>	port-fork	open
+Gu_Sinf	func	libm	n64c_gu.c (n64c_sinf, host sinf)	<math.h>	port-fork	open
+__osDisableInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	preserve calls; paired enable-bit contract	port-fork	open
+Math_Cosf	func	libm	n64c_gu.c (n64c_cosf, host cosf)	<math.h>	port-fork	open
+alSndpSetSound	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+osCreateMesgQueue	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+osVirtualToPhysical	func	OS interrupts	n64c_sched.c (osVirtualToPhysical)	delete call	port-fork	open
+Libc_FormatString	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+alHeapDBAlloc	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+osStartThread	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+alSndpGetState	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+Player_InitializePlayerPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+alSndpStop	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+__floatdisf	func	compiler runtime	none (host libgcc)	native compiler	port-fork	open
+Util_ReadProcessorCount	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802C0DA0_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+alSndpSetPan	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+func_80449870_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+osMotorInit	func	Rumble Pak	n64c_pfs.c (osMotorInit: a memory Pak answers PFS_ERR_DEVICE, none PFS_ERR_NOPACK)	osMotorInit	port-fork	open
+__cmpdi2	func	compiler runtime	none (host libgcc)	native compiler	port-fork	open
+Player_PlacePlayerForRound	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+alSndpSetPitch	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+func_802BC558_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+osJamMesg	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802B2D80_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+osMapTLB	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+osWritebackDCache	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+osViSetSpecialFeatures	func	OS VI	n64c_vi.c (osViSetSpecialFeatures: VI control bits)	Sys_ present + Com_ tick	port-fork	open
+__osEnqueueAndYield	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802BC508_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+osInvalDCache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+osInvalICache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+osWritebackDCacheAll	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+alSndpDeallocate	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+__osSpDeviceBusy	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	open
+Pfs_ReadWriteFile	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+osViBlack	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	open
+func_802023C4_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+func_802023D0_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+func_802B2450_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+alSndpAllocate	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+Control_StopMotorEuX	func	Rumble Pak	n64c_pfs.c (osMotorStop)	osMotorStop	port-fork	open
+func_802B7B80_us	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+Control_StopMotorDe	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+Control_StopMotorEu	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+Util_WriteProcessorCompare	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+osPfsRepairId	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+__osSetFpcCsr	func	OS interrupts	n64c_system.c (native FPU get/set control, rounding/traps/flush; unsupported status stops explicitly)	native floating-point environment	port-fork	open
+osPfsFileState	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+Libc_SignedLongLongToDoubleUsRev1	func	libc printf	n64c_system.c (n64c_floatdidf)	snprintf	port-fork	open
+guPerspectiveF	func	libm	n64c_gu.c (guPerspectiveF)	<math.h>	port-fork	open
+Player_RefreshActivePlayerSceneState	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+alSndpSetPriority	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+osScAddClient	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+func_802B3D10_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+alCSeqNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802AFF30_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802AFEB0_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802BA6B0_de	func	OS VI	n64c_vi.c (osViSetMode: VI register set)	Sys_ present + Com_ tick	port-fork	open
+__osSiRawStartDma	func	controller/pak (SI)	n64c_cont.c (controller, EEPROM and Pak files) + n64c_pi.c (PI DMA, typed endian fixup); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	In_ state; Sys_ save file	port-fork	open
+__osInsertTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+func_802BA910_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+alCSPNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+alFxNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+__osGetFpcCsr	func	OS FPU	n64c_system.c n64c_fpu_get_control (32-bit FCR31 result; manifest redirect)	preserve result and native redirect	port-fork	open
+__osResetGlobalIntMask	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+osPfsFreeBlocks	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+alHeapInit	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+func_802B2650_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
+guLookAtF	func	libm	n64c_gu.c (guLookAtF)	<math.h>	port-fork	open
+osPfsInitPak	func	Controller Pak	n64c_pfs.c (Controller Pak file system over the card file; none answers PFS_ERR_NOPACK)	osPfsInitPak	port-fork	open
+func_802B75F4_de	func	SI/controller	n64c_cont.c (osContGetReadData)	osContGetReadData	port-fork	open
+func_802B7740_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+func_802023DC_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+__osGetSREuX	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+__osSetSR	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+Audio_GetDecodeFramesRemaining	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+Audio_ClearDecodeFramesRemaining	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+Audio_InitDecodeStream	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+osAiGetStatus	func	OS AI	n64c_audio.c (osAiGetStatus: two-entry DMA FIFO on the virtual clock)	snd_ voice mixer	port-fork	open
+osAiSetFrequency	func	libm	none (host libm)	<math.h>	port-fork	open
+osGetThreadPri	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802BA210_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+func_802B468C_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B44B0_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B4454_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B43A4_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802BEAA4_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+func_802B450C_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B45DC_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+alAuxBusParam	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+osViSwapBuffer	func	OS VI	n64c_vi.c (VI timing, buffer swap); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	Sys_ present + Com_ tick	port-fork	open
+Player_ResetMenuPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+Ovlgame_InitializeControllerSession	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+func_8044DB70_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+Ovlgame_InitializeSceneEffectPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+Ovlgame_InitializeDynamicLightPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+osSetTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+Libultra_RunDebugLinkCommands	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+Audio_FadeOutMusic	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+func_802B7400_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+func_802AD4C0_de	func	audio lib (al*, CPU)	n64c_pi.c (n64c_pi_rnc1_unpack over n64c_rnc1_unpack)	snd_ voice mixer	port-fork	open
+func_802B2A10_us_rev1	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B74B0_de	func	SI/controller	n64c_cont.c (osContStartQuery)	osContStartQuery	port-fork	open
+func_802B7560_de	func	SI/controller	n64c_cont.c (osContStartReadData)	osContStartReadData	port-fork	open
+func_804491E8_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+osUnmapTLBAll	func	OS TLB/cache	n64c_memory.c (native invalidates slots0..31; ROM invalidates0..30, preserving31)	reconcile reserved slot31 policy	port-fork	open
+func_80448EF4_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+__osDispatchThread	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+osSetIntMask	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802B3DB8_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+_collectPVoices	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
+guMtxIdent	func	libm	none (host libm)	<math.h>	port-fork	open
+Ovlgame_InitializeRenderDirection	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+func_802AEAA0_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+osUnmapTLB	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+func_8020238C_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+func_802023A8_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+osPfsAllocateFile	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+func_80449970_us_rev1	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+osViSetYScale	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	open
+__osSiGetAccess	func	SI access	n64c_si.c (__osSiGetAccess)	__osSiGetAccess	port-fork	open
+__osPfsRequestData	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+__osContGetInitData_pfs	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+__osSiRelAccess	func	SI access	n64c_si.c (__osSiRelAccess)	__osSiRelAccess	port-fork	open
+__osGetSRUs	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802AD870_us	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B7D44_us	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+Pfs_ReadWriteInode	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
+__osGetSRDe	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+func_802AD940_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+func_802B7E14_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+__osGetSREu	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+Control_StartMotorEu	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+func_802ADC20_eu_x	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+gDPPipeSync	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetTile	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetCombineLERP	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetRenderMode	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetPrimColor	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPFillRectangle	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetTextureImage	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPMoveWord	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPDisplayList	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetCycleType	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPLoadSync	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPMatrix	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetTileSize	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPSetEnvColor	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPSegment	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPGeometryMode	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gDPLoadBlock	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSP1Triangle	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPMoveMem	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
+gSPLine3D	macro	GBI	n64c_dl.c (L3DEX2 line as two F3DEX2 triangles)	R_ batches per draw path	port-fork	open
+aSetBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aClearBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aMix	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aLoadBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aDMEMMove	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aSetVolume	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aSaveBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aResample	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aLoadADPCM	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aEnvMixer	macro	audio ABI	n64compat audio_abi (own envelope mixer, oracle-derived)	snd_ voice mixer	port-fork	open
+aSegment	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aInterleave	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aADPCMdec	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+Sched_RunEventLoop	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+Sched_HandleRetrace	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+Sched_HandleRspCompletion	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+Sched_HandleRdpCompletion	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+Sched_HandleTaskCommands	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+Sched_GetInterruptQueueAddress	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+func_8028F8BC_de	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+__scAppendList	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+__scYield	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
+__osPopThread	func	OS threads/mesg/timers	MIPS assembly: one queue-head slot -> removed thread pointer; no direct native shim binding recorded	reconcile native activation/binding	port-fork	open
+__osEnqueueThread	func	OS threads/mesg/timers	MIPS assembly: queue-head slot plus thread pointer; signed priority insertion after equals; no direct native shim binding recorded	reconcile native activation/binding	port-fork	open

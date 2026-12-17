@@ -1,0 +1,1338 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The game executable: the user tree and its assets check (first run: the ROM dialog and extraction), then the
+ * original C boots from the extracted cart. Project facts and link bindings are generated from the input manifest;
+ * no guest code, data layout or hardware address is inferred here. */
+#define _GNU_SOURCE
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+#include "mixer/release_audio_runtime.h"
+#endif
+#include "../debug/n64c_prof.h"
+#include "../debug/n64c_debug.h"
+#include "boot.h"
+#include "image_padding.h"
+#include "frame.h"
+#include "frame_rig.h"
+#include "start_options.h"
+#include "packaging/native/inst.h"
+#include "packaging/native/inst_cart_plan.h"
+#include "packaging/native/inst_shimmy.h"
+#if RAGE_NATIVE_SETTINGS
+#include "mods.h"
+#include "native_settings.h"
+#endif
+#ifdef RAGE_NO_SDK_AUDIO
+#include "qcommon/com_fs.h"
+#include "qcommon/com_sha256.h"
+#endif
+#include "../fast3d/n64c_f3d.h"
+#include "sys/sys_crash.h"
+#include "../input/n64c_input.h"
+#include "../core/n64c_internal.h"
+#include "ui/n64c_menu.h"
+#include "../core/n64c_memory.h"
+#include "../core/n64c_pi.h"
+#include "../core/n64c_system.h"
+#include "../core/n64c_wake.h"
+#include "os/n64c_host.h"
+#include "sched_glue.h"
+#include "trace.h"
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_stdinc.h>
+#include <SDL3/SDL_video.h>
+#include <errno.h>
+#ifdef _WIN32
+#include <direct.h> /* Before the POSIX compatibility macros for mkdir. */
+#endif
+#include <fcntl.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "packaging/native/inst_layout.h"
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/file.h>
+#endif
+
+#ifdef _WIN32
+typedef HANDLE PackLock;
+static PackLock pack_lock_open(const char *path)
+{
+    return CreateFileA(path,GENERIC_READ|GENERIC_WRITE,0,NULL,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+}
+static bool pack_lock_ok(PackLock lock) { return lock!=INVALID_HANDLE_VALUE; }
+static int pack_lock_acquire(PackLock lock) { (void)lock; return 0; }
+static void pack_lock_close(PackLock lock) { if (lock!=INVALID_HANDLE_VALUE) CloseHandle(lock); }
+#else
+typedef int PackLock;
+static PackLock pack_lock_open(const char *path) { return open(path,O_CREAT|O_RDWR|O_CLOEXEC,0600); }
+static bool pack_lock_ok(PackLock lock) { return lock>=0; }
+static int pack_lock_acquire(PackLock lock) { return flock(lock,LOCK_EX); }
+static void pack_lock_close(PackLock lock) { if (lock>=0) close(lock); }
+#endif
+
+/* 3: game data missing or a ROM refused. */
+enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
+
+/* The debug flavour's function replay (replay_boot.c, `decomp behave --replay`): 1 with its result when it ran the recorded
+ * function calls on the loaded image instead of booting. */
+int n64c_replay_boot(int *result);
+
+typedef struct {
+    const char *rom, *user_dir, *capture, *pak, *cpak;
+    const char *roms[16];
+    size_t rom_count;
+    const char *remove_carts[16];
+    size_t remove_count;
+    bool frag_tag_fix;
+    bool play;
+    InstMenuLocale *menu_locale;
+    bool has_german;
+    char base_choice[16];            /* the cart id the options screen saved, empty for automatic */
+    size_t languages;                /* how many languages the language row lists, zero hides it */
+    const InstDump *carts[16];       /* the carts of the active set, in catalogue order */
+    size_t cart_count;
+    int fps_unlock, window_set;
+    int no_dialog, verify_assets, extract_only, offscreen, version, help;
+    u32 retrace, fb_w, fb_h, out_w, out_h;
+} Options;
+
+static void message(bool dialogs,bool error,const char *title,const char *text)
+{
+    fprintf(stderr,"%s\n%s\n",title,text);
+    fflush(stderr);
+    if (dialogs)
+        (void)SDL_ShowSimpleMessageBox(error ? SDL_MESSAGEBOX_ERROR : SDL_MESSAGEBOX_INFORMATION,title,text,NULL);
+}
+
+static void usage(FILE *out, const char *name)
+{
+    fprintf(out,
+            "usage: %s [--rom PATH] [--user-dir PATH] [--no-dialog] [--verify-assets] [--extract-only]\n"
+            "          [--window WxH] [--fb WxH] [--capture FRAME.ppm --retrace N] [--offscreen] [--pak on|off] [--cpak off|PATH] [--version]\n"
+            "  --rom PATH        install this cartridge set; repeat for each ROM permutation to keep active\n"
+            "  --remove-cart ID  remove a cartridge pack; repeat to remove several\n"
+            "  --play            launch the active set, or launch after installing a new set\n"
+            "  --user-dir PATH   user folder (assets, saves, config, logs) instead of the default one\n"
+            "  --no-dialog       never open a message box; explain on stderr and exit 3\n"
+            "  --verify-assets   check the extracted game data and exit (0 ok, 3 missing or damaged)\n"
+            "  --extract-only    prepare the game data and exit without starting the game\n"
+            "  --window WxH      window size (default 640x480); with --capture, the picture size\n"
+            "  --fb WxH          the game's framebuffer size (default 284x222)\n"
+            "  --capture F --retrace N   run offscreen to retrace N and write the presented frame to F\n"
+            "  --offscreen       run without a visible window\n"
+            "  (the options screen, opened with L+R or F1 in the game's main and pause menus, changes window mode, size, frame-rate unlock and\n"
+            "   render scale for the run; nothing is kept between runs)\n"
+            "  --fps-unlock      draw extra pictures between game frames (matrices interpolated) and present as fast as the host\n"
+            "                    allows; the game's timing, audio and input are unchanged\n"
+            "  --cpak off|default|PATH   Canonical 32 KiB Controller Pak file (default: controller-pak.mpk in the user folder beside settings.json,\n"
+            "                    off with --capture); off disables it\n"
+            "  --pak on|off      Expansion Pak: 8 MB RDRAM (on) or the 4 MB console (off); default is the version's own\n"
+            "exit: 0 ok, 1 runtime failure, 2 usage, 3 game data missing or ROM refused, 4 broken install\n",
+            name);
+}
+
+static int positive(const char *text,u32 *value)
+{
+    char *end;
+    errno=0;
+    unsigned long parsed=text ? strtoul(text,&end,10) : 0;
+    if (!text || errno || !*text || *end || *text=='-' || !parsed || parsed>4096) return 0;
+    *value=(u32)parsed;
+    return 1;
+}
+
+static int count(const char *text,u32 *value)
+{
+    char *end;
+    errno=0;
+    unsigned long parsed=strtoul(text,&end,10);
+    if (errno || !*text || *end || *text=='-' || !parsed || parsed>UINT32_MAX) return 0;
+    *value=(u32)parsed;
+    return 1;
+}
+
+static int size_pair(const char *text,u32 *w,u32 *h)
+{
+    char a[16],b[16];
+    const char *x=text ? strchr(text,'x') : NULL;
+    if (!x || (size_t)(x-text)>=sizeof a || strlen(x+1)>=sizeof b) return 0;
+    memcpy(a,text,(size_t)(x-text));
+    a[x-text]=0;
+    strcpy(b,x+1);
+    return positive(a,w) && positive(b,h);
+}
+
+static int parse(int argc,char **argv,Options *o)
+{
+    *o=(Options){.fb_w=284,.fb_h=222,.out_w=640,.out_h=480};
+    for (int i=1;i<argc;i++) {
+        const char *arg=argv[i],*value=i+1<argc ? argv[i+1] : NULL;
+        if (!strcmp(arg,"--no-dialog")) o->no_dialog=1;
+        else if (!strcmp(arg,"--verify-assets")) o->verify_assets=1;
+        else if (!strcmp(arg,"--extract-only")) o->extract_only=1;
+        else if (!strcmp(arg,"--offscreen")) o->offscreen=1;
+        else if (!strcmp(arg,"--fps-unlock")) o->fps_unlock=1;
+        else if (!strcmp(arg,"--version")) o->version=1;
+        else if (!strcmp(arg,"--help") || !strcmp(arg,"-h")) o->help=1;
+        else if (!strcmp(arg,"--play")) o->play=true;
+        else if (!strcmp(arg,"--rom") && value && o->rom_count<sizeof o->roms/sizeof o->roms[0])
+            { o->rom=value;o->roms[o->rom_count++]=value;i++; }
+        else if (!strcmp(arg,"--remove-cart") && value && o->remove_count<sizeof o->remove_carts/sizeof o->remove_carts[0])
+            { o->remove_carts[o->remove_count++]=value;i++; }
+        else if (!strcmp(arg,"--user-dir") && value) { o->user_dir=value;i++; }
+        else if (!strcmp(arg,"--pak") && value) { o->pak=value;i++; }
+        else if (!strcmp(arg,"--cpak") && value) { o->cpak=value;i++; }
+        else if (!strcmp(arg,"--capture") && value) { o->capture=value;i++; }
+        else if (!strcmp(arg,"--retrace") && value) {
+            if (!count(value,&o->retrace)) {
+                fprintf(stderr,"%s: --retrace takes a positive count\n",argv[0]);
+                return 0;
+            }
+            i++;
+        } else if ((!strcmp(arg,"--window") || !strcmp(arg,"--fb")) && value) {
+            int fb=!strcmp(arg,"--fb");
+            if (!size_pair(value,fb ? &o->fb_w : &o->out_w,fb ? &o->fb_h : &o->out_h)) {
+                fprintf(stderr,"%s: %s takes WIDTHxHEIGHT (1..4096)\n",argv[0],arg);
+                return 0;
+            }
+            if (!fb) o->window_set=1;
+            i++;
+        } else if (arg[0]!='-') {
+            fprintf(stderr,"%s: the ROM is now passed with --rom PATH (see --help)\n",argv[0]);
+            return 0;
+        } else {
+            fprintf(stderr,"%s: unknown or incomplete option %s (see --help)\n",argv[0],arg);
+            return 0;
+        }
+    }
+    u32 ram;
+    if (!n64c_parse_pak(o->pak,0,&ram)) {
+        fprintf(stderr,"%s: --pak takes on or off\n",argv[0]);
+        return 0;
+    }
+    if (!o->capture!=!o->retrace) {
+        fprintf(stderr,"%s: --capture and --retrace go together\n",argv[0]);
+        return 0;
+    }
+    if (o->rom_count && o->remove_count) {
+        fprintf(stderr,"%s: use --rom to replace the set or --remove-cart to remove cartridges\n",argv[0]);
+        return 0;
+    }
+    return 1;
+}
+
+/* stderr also goes to <user>/logs/<game>.log (os/n64c_host.h: nothing is lost when this process dies). */
+static void tee_log(const char *user,const char *name)
+{
+    char logs[INST_PATH],path[INST_PATH];
+    if (snprintf(logs,sizeof logs,"%s/logs",user)>=(int)sizeof logs ||
+        snprintf(path,sizeof path,"%s/%s.log",logs,name)>=(int)sizeof path)
+        return;
+    inst_log_rotate(logs,name,5);
+    n64c_host_tee_stderr(path);
+}
+
+/* The session context the crash bundle's log tail carries (sys/sys_crash.h). */
+static void refresh_peripherals_snapshot(void)
+{
+    char buf[8192];
+    size_t used=0;
+    int n=snprintf(buf+used,sizeof buf-used,"Input:\n");
+    if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
+    used+=n64c_input_format_peripherals(buf+used,sizeof buf-used);
+
+    n=snprintf(buf+used,sizeof buf-used,"Audio:\n");
+    if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    used+=release_audio_format_status(buf+used,sizeof buf-used);
+#else
+    n=snprintf(buf+used,sizeof buf-used,"  Device: SDL default playback\n");
+    if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
+#endif
+
+    n=snprintf(buf+used,sizeof buf-used,"Display & GPU:\n");
+    if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
+    const char *driver=SDL_GetCurrentVideoDriver();
+    if (driver && driver[0]) {
+        n=snprintf(buf+used,sizeof buf-used,"  SDL Video Driver: %s\n",driver);
+        if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
+    }
+    used+=n64c_boot_frame_format_display(n64c_f3d_last_renderer(),buf+used,sizeof buf-used);
+    Sys_CrashSetPeripherals(buf);
+}
+
+static void on_input_telemetry_event(const char *step_event)
+{
+    if (step_event && step_event[0]) Sys_CrashRecordStep(step_event);
+    refresh_peripherals_snapshot();
+}
+
+/* The window reports the GL renderer and version the moment they are read, before the renderer's own init can crash. */
+static void gl_known(const char *renderer,const char *version)
+{
+    char gpu[256];
+    snprintf(gpu,sizeof gpu,"%s%s%s",renderer?renderer:"",(renderer&&renderer[0]&&version&&version[0])?" ":"",version?version:"");
+    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),gpu);
+    refresh_peripherals_snapshot();
+}
+
+/* The program entry (game_entry.c, android_game.c) installed Shimmy's capture. This run adds the session context and the
+ * hang watchdog: no frame of the frame loop for 30 seconds, or what the debug flavour sets. */
+static void crash_watch(const Options *o)
+{
+    n64c_f3d_set_gl_known_hook(gl_known);
+    const N64cCrashTelemetryHooks hooks={
+        .set_activity=Sys_CrashSetActivity,
+        .record_step=Sys_CrashRecordStep,
+        .refresh_peripherals=refresh_peripherals_snapshot,
+        .frame_done=Sys_CrashFrame,
+    };
+    n64c_boot_frame_set_telemetry(&hooks);
+    n64c_input_set_event_hook(on_input_telemetry_event);
+    if (n64c_runon_requested && n64c_runon_requested()) {
+        Sys_CrashUninstall();
+        return;
+    }
+    Sys_CrashWatchHangs(n64c_crash_hang_seconds(30),n64c_host_traced);
+    n64c_system_set_thread_arm(Sys_CrashArmThread);
+    Sys_CrashArmThread();
+    Sys_CrashSetActivity("starting up");
+    char step[128];
+    (void)o;
+    snprintf(step,sizeof step,"Started %s",inst_game.product);
+    Sys_CrashRecordStep(step);
+}
+
+/* The seam's host side for this program when the embedding host bound none: no archive, so no stored options (the flags and
+ * environment seed them) and a request that only takes the display to the window. */
+static bool boot_settings_load(void *context,N64cOptions *options)
+{
+    (void)context;(void)options;
+    return false;
+}
+static bool boot_settings_request(void *context,const N64cOptions *requested,N64cOptions *effective,char *error,size_t capacity)
+{
+    (void)context;
+    N64cOptions prior;
+    n64c_options_now(&prior);
+    if (!n64c_display_apply(&requested->display,&effective->display,error,capacity)) return false;
+    if (n64c_presentation_apply(&requested->presentation,&effective->presentation,error,capacity)) return true;
+    N64cDisplaySettings restored;
+    char restore_error[256];
+    if (!n64c_display_apply(&prior.display,&restored,restore_error,sizeof restore_error))
+        snprintf(error,capacity,"settings: native restoration failed");
+    return false;
+}
+static void boot_settings_observe(void *context,const N64cOptions *realized)
+{
+    (void)context;(void)realized;
+}
+/* The same for the controls: nothing stored, so the factory table stays, and an edit lasts the run. */
+static bool boot_controls_load(void *context,N64cBinds *binds)
+{
+    (void)context;(void)binds;
+    return false;
+}
+static bool boot_controls_request(void *context,const N64cBinds *requested,char *error,size_t capacity)
+{
+    (void)context;(void)requested;(void)error;(void)capacity;
+    return true;
+}
+
+typedef struct {
+    const char *reference, *label;
+    u32 start, bytes;
+    bool packed;
+} PackResource;
+
+static const PackResource de_resources[] = {
+#include "de_resource_map.inc"
+};
+static const PackResource eu_resources[] = {
+#include "eu_resource_map.inc"
+};
+static const PackResource eu_x_resources[] = {
+#include "eu_x_resource_map.inc"
+};
+
+/* Everything boot knows about a cartridge version, in one row per dump id. The compiled base (us-rev1) is the cart the
+ * build's own layout is written for, so it has no resource table of its own; every other cart registers its table. A
+ * cart with no row cannot boot: boot_cart() stops on it rather than falling to another version's tables. */
+typedef struct {
+    const char *id,*label;
+    const PackResource *resources;
+    size_t resource_count;
+    bool compiled_base;    /* the build's layout is this cart's */
+    bool censored;         /* the German edition: models the others show are censored */
+    bool menu_locales;     /* carries every menu language the other carts take theirs from */
+} CartProfile;
+static const CartProfile cart_profiles[]={
+    {.id="us-rev1",.label="USA V1.1",.compiled_base=true},
+    {.id="us",.label="USA V1.0"},
+    {.id="eu",.label="EUROPE",.resources=eu_resources,.resource_count=sizeof eu_resources/sizeof eu_resources[0]},
+    {.id="eu-x",.label="EUROPE MULTI",.resources=eu_x_resources,
+     .resource_count=sizeof eu_x_resources/sizeof eu_x_resources[0],.menu_locales=true},
+    {.id="de",.label="GERMANY",.resources=de_resources,.resource_count=sizeof de_resources/sizeof de_resources[0],
+     .censored=true},
+};
+static const CartProfile *cart_profile(const InstDump *dump)
+{
+    for (size_t i=0;dump && i<sizeof cart_profiles/sizeof cart_profiles[0];i++)
+        if (!strcmp(cart_profiles[i].id,dump->id)) return &cart_profiles[i];
+    return NULL;
+}
+static const CartProfile *boot_cart(const InstDump *dump)
+{
+    const CartProfile *profile=cart_profile(dump);
+    if (!profile) {
+        fprintf(stderr,"boot-input: no cartridge profile for %s\n",dump ? dump->id : "(none)");
+        _Exit(EXIT_RUNTIME);
+    }
+    return profile;
+}
+
+#ifdef RAGE_NO_SDK_AUDIO
+/* Hash the same snapshot that supplies the replacement bytes. The VFS path
+ * may point at a mod and the installer checked the base before we opened it. */
+static u8 *read_verified_base(const InstAssets *assets,u32 bytes)
+{
+    char path[INST_PATH],digest[65];
+    int length=snprintf(path,sizeof path,"%s/%s",assets->dir,COM_FS_CART);
+    const CartProfile *profile=cart_profile(assets->dump);
+    if (!profile || !profile->compiled_base ||
+        assets->dump->size!=bytes || length<0 || (size_t)length>=sizeof path)
+        return NULL;
+    FILE *file=fopen(path,"rb");
+    if (!file) return NULL;
+    u8 *image=malloc(bytes);
+    bool complete=image && fread(image,1,bytes,file)==bytes && fgetc(file)==EOF && !ferror(file);
+    fclose(file);
+    if (complete) {
+        Com_SHA256(image,bytes,digest);
+        if (!strcmp(digest,assets->dump->sha256)) return image;
+    }
+    free(image);
+    return NULL;
+}
+
+static void generate_boot_image(const N64cBootLoad *load)
+{
+    u8 *image=load->image;
+    memset(image,0,load->bytes);
+    switch (load->recipe) {
+    case N64C_BOOT_NO_RECIPE:
+        break;
+    case N64C_BOOT_MENU_DIGITS:
+        image[0]=' ';
+        for (unsigned i=0;i<10;i++) image[4*(i+1)]=(u8)('0'+i);
+        break;
+    case N64C_BOOT_FORMAT_PADDING:
+        memset(image,' ',16);
+        memset(image+16,'0',16);
+        break;
+    case N64C_BOOT_PAK_SENTINEL:
+        memset(image+24,0xff,4);
+        break;
+    case N64C_BOOT_HEX_LOWER:
+    case N64C_BOOT_HEX_UPPER: {
+        const unsigned letter=load->recipe==N64C_BOOT_HEX_LOWER ? 'a' : 'A';
+        for (unsigned i=0;i<16;i++) image[i]=(u8)(i<10 ? '0'+i : letter+i-10);
+        break;
+    }
+    }
+}
+
+static int register_boot_loads(const InstAssets *assets,const InstPack *pack,u32 rom_bytes)
+{
+    u8 *verified=NULL;
+    int result=0;
+    for (size_t i=0;i<n64c_boot_load_count;i++) {
+        const N64cBootLoad *load=&n64c_boot_loads[i];
+        const u32 prefix=load->raw_prefix_bytes;
+        if (load->rom>rom_bytes || load->bytes>rom_bytes-load->rom ||
+            (prefix && (prefix!=16 || load->kind!=N64C_RES_SWAP32 || load->fields ||
+                !load->image || !load->verified_cart || load->ram==N64C_BOOT_ROM_ONLY ||
+                load->recipe!=N64C_BOOT_NO_RECIPE || prefix>=load->bytes ||
+                load->ram>n64c_boot_ram_bytes || load->bytes>n64c_boot_ram_bytes-load->ram ||
+                ((load->rom|load->ram|(load->bytes-prefix))&3u)))) {
+            result=-1;
+        } else if (load->image) {
+            if (load->recipe!=N64C_BOOT_NO_RECIPE) {
+                generate_boot_image(load);
+            } else {
+                if (!pack && !verified) verified=read_verified_base(assets,rom_bytes);
+                if (pack ? inst_pack_read(pack,load->rom,load->image,load->bytes)!=0 : !verified) {
+                    if (pack)
+                        fprintf(stderr,"boot-input: %s pack is missing initializer %s at 0x%x (%u bytes)\n",
+                                inst_ragewars_pack_dump(pack)->id,load->symbol,load->rom,load->bytes);
+                    else
+                        fprintf(stderr,"boot-input: expected a complete verified US rev 1 base cartridge in %s\n",
+                                assets->dir);
+                    result=-1;
+                } else {
+                    if (!pack) memcpy(load->image,verified+load->rom,load->bytes);
+                    if (load->kind!=N64C_RES_RAW)
+                        result=n64c_pi_convert_boot_image(load->kind,load->fields,
+                                                         load->image+prefix,load->bytes-prefix);
+                }
+            }
+            if (!result) result=n64c_pi_register_image(load->rom,load->rom+load->bytes,load->image);
+        } else {
+            result=n64c_pi_register(load->rom,load->rom+load->bytes,load->kind,load->fields);
+        }
+        if (result!=0) {
+            fprintf(stderr,"boot-input: invalid ROM layout %s\n",load->symbol);
+            break;
+        }
+    }
+    free(verified);
+    return result;
+}
+
+#endif
+
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+/* The ROM address the build's own layout gives a named resource: the cart image on disk is the one this build was
+ * compiled against, so its tables are where the manifest says. A missing name is a build defect, not a fallback. */
+static u32 boot_resource_rom(const char *symbol)
+{
+    for (size_t i=0;i<n64c_boot_resource_count;i++)
+        if (!strcmp(n64c_boot_resources[i].symbol,symbol)) return n64c_boot_resources[i].rom;
+    fprintf(stderr,"boot-input: this build's layout has no resource %s\n",symbol);
+    _Exit(EXIT_RUNTIME);
+}
+#endif
+
+static int read_pack(void *context,u32 offset,void *out,u32 bytes)
+{
+    const int result=inst_pack_read(context,offset,out,bytes);
+    if (result) {
+        fprintf(stderr,"boot-input: %s pack has no mapping for 0x%x bytes at 0x%x\n",
+                inst_ragewars_pack_dump(context)->id,bytes,offset);
+        _Exit(EXIT_RUNTIME);
+    }
+    return result;
+}
+
+static int pack_range(void *context,size_t index,u32 *offset,u32 *bytes)
+{
+    size_t start, size;
+    if (!inst_pack_range(context,index,&start,&size))
+        return 0;
+    *offset=(u32)start;
+    *bytes=(u32)size;
+    return 1;
+}
+
+#if RAGE_NATIVE_SETTINGS
+typedef struct { N64cResKind kind; const char *fields; } ResourceLayout;
+static bool mod_fits_layout(const void *bytes,uint32_t size,void *context)
+{
+    const ResourceLayout *layout=context;
+    return n64c_pi_layout_fits(layout->kind,layout->fields,bytes,size);
+}
+/* A mod replacement is taken only when the resource's layout accepts its bytes (Mods_AddCartAsset asks first and says
+ * why on a refusal), so registering the layout over the bytes the game will read cannot fail on the mod. */
+static int register_mod_resource(const char *label,u32 lo,u32 hi,N64cResKind kind,const char *fields)
+{
+    const ResourceLayout layout={kind,fields};
+    Mods_AddCartAsset(label,lo,hi-lo,mod_fits_layout,(void *)&layout);
+    return n64c_pi_register(lo,hi,kind,fields);
+}
+#else
+#define register_mod_resource(label,lo,hi,kind,fields) n64c_pi_register(lo,hi,kind,fields)
+#endif
+
+static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
+                                   const PackResource *ranges,size_t range_count)
+{
+    const char *cart=inst_ragewars_pack_dump(pack)->id;
+    for (size_t i=0;i<range_count;i++) {
+        const PackResource *range=&ranges[i];
+        const N64cBootLoad *same=range->packed ? n64c_boot_packed : n64c_boot_resources;
+        const size_t count=range->packed ? n64c_boot_packed_count : n64c_boot_resource_count;
+        N64cResKind kind=N64C_RES_UNTYPED;
+        const char *fields=range->label;
+        if (range->reference) {
+            size_t match=0;
+            while (match<count && strcmp(same[match].symbol,range->reference)) match++;
+            if (match==count) {
+                fprintf(stderr,"boot-input: %s resource %s needs layout %s\n",cart,range->label,range->reference);
+                return -1;
+            }
+            kind=same[match].kind;
+            if (kind!=N64C_RES_UNTYPED) fields=same[match].fields;
+        }
+        if (!range->bytes || range->start>rom_bytes || range->bytes>rom_bytes-range->start)
+            return -1;
+        int rc=range->packed ? n64c_pi_register_packed(range->start,range->start+range->bytes,kind,fields)
+                             : register_mod_resource(range->label,range->start,range->start+range->bytes,kind,fields);
+        if (rc) {
+            fprintf(stderr,"boot-input: %s pack has invalid resource %s at 0x%x\n",
+                    cart,range->label,range->start);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *base,
+                const char *user,const char *shader_file)
+{
+#if RAGE_NATIVE_SETTINGS
+    const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
+    n64c_frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
+    n64c_frontend_cart_set(base_cart.dump->id);
+    if (pack) {
+        n64c_censored_models_set(!o->has_german ? N64C_CENSORED_NEED_DE :
+            boot_cart(base_cart.dump)->censored ? N64C_CENSORED_BASE : N64C_CENSORED_AVAILABLE);
+        const char *ids[16],*labels[16];
+        size_t running=0;
+        for (size_t i=0;i<o->cart_count;i++) {
+            ids[i]=o->carts[i]->id;
+            labels[i]=boot_cart(o->carts[i])->label;
+            if (o->carts[i]==base_cart.dump) running=i;
+        }
+        n64c_base_versions_set(ids,labels,o->cart_count,running);
+        n64c_menu_languages_set(o->languages);
+    } else {
+        /* One cart straight from a ROM file: it is the only version, and the options pages still name it. */
+        const char *id=base_cart.dump->id,*label=boot_cart(base_cart.dump)->label;
+        n64c_base_versions_set(&id,&label,1,0);
+    }
+#endif
+    if (pack) {
+        fprintf(stderr,"boot-base: %s of",inst_ragewars_pack_dump(pack)->id);
+        for (size_t i=0;i<o->cart_count;i++) fprintf(stderr," %s",o->carts[i]->id);
+        fputc('\n',stderr);
+    }
+    const char *cart_path=pack ? NULL : assets->cart;
+    long bytes=n64c_boot_rom_bytes;
+    if (!pack) {
+        FILE *cart=fopen(cart_path,"rb");
+        if (!cart || fseek(cart,0,SEEK_END)!=0) {
+            if (cart) fclose(cart);
+            fprintf(stderr,"boot-input: cannot read the cart image %s\n",cart_path);
+            return EXIT_RUNTIME;
+        }
+        bytes=ftell(cart);
+        fclose(cart);
+    }
+    if (bytes<=0 || (unsigned long)bytes!=n64c_boot_rom_bytes) {
+        fprintf(stderr,"boot-input: cart image extent differs from the project layout\n");
+        return EXIT_RUNTIME;
+    }
+    char shaders[INST_PATH],settings[INST_PATH];
+    if ((!shader_file && snprintf(shaders,sizeof shaders,"%sfast3d-shaders.o2r",base)>=(int)sizeof shaders) ||
+        snprintf(settings,sizeof settings,"%s/config/fast3d-settings.json",user)>=(int)sizeof settings) {
+        fprintf(stderr,"boot-input: path too long\n");
+        return EXIT_RUNTIME;
+    }
+    if (!shader_file) shader_file=shaders;
+    if (access(shader_file,R_OK)) {
+        fprintf(stderr,"%s: the renderer's shader archive is missing (%s); reinstall the game\n",inst_game.game,
+                shader_file);
+        return EXIT_PROGRAM_TREE;
+    }
+    char cpak[INST_PATH];
+    const char *cpak_path=NULL;
+    /* --cpak names the Controller Pak. Without it a play run uses the user folder's and a --capture run none, so a
+     * captured frame never depends on the user's saves (the --help line says so). */
+    const char *cpak_choice=o->cpak ? o->cpak : o->capture ? "off" : "default";
+    if (!strcmp(cpak_choice,"default") || !cpak_choice[0]) {
+        /* Canonical 32 KiB Controller Pak sits right beside settings.json in the user folder. */
+        if (snprintf(cpak,sizeof cpak,"%s/controller-pak.mpk",user)>=(int)sizeof cpak) {
+            fprintf(stderr,"boot-input: path too long\n");
+            return EXIT_RUNTIME;
+        }
+        cpak_path=cpak;
+    } else if (strcmp(cpak_choice,"off")) cpak_path=cpak_choice;
+    size_t audio_table=0;
+    N64cConfig config={.rom_path=cart_path,.pak_path=cpak_path};
+    n64c_init(&config);
+    if (pack) {
+        /* The game reads its menu resource stream from this cartridge offset (the literal of its
+         * Cartridge_ReadChunksAndWait call in X_STDIO.c), and n64c_pi_set_cart_layout below gives that read the
+         * graphics product's size. So the pack's graphics product must start exactly there, and the audio table
+         * right after it (DEFS.c reads the table offset through n64c_pi_cart_audio_table). */
+        enum { MENU_STREAM_CART_OFFSET=0x200000 };
+        size_t graphics,graphics_bytes,audio_bytes;
+        if (!inst_pack_range(pack,2,&graphics,&graphics_bytes) || graphics!=MENU_STREAM_CART_OFFSET ||
+            !inst_pack_range(pack,3,&audio_table,&audio_bytes) || graphics+graphics_bytes!=audio_table) {
+            fprintf(stderr,"boot-input: invalid graphics and audio products for %s\n",inst_ragewars_pack_dump(pack)->id);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+        n64c_pi_set_reader(read_pack,pack_range,pack);
+        n64c_pi_set_cart_layout((u32)graphics_bytes+1,(u32)audio_table);
+    }
+#if RAGE_NATIVE_SETTINGS
+    n64c_pi_set_overlay(Mods_ApplyCartAssets);
+#endif
+    const size_t descriptor_counts[]={n64c_boot_load_count,n64c_boot_resource_count,
+                                      n64c_boot_packed_count,n64c_boot_rom_image_count};
+    size_t descriptors=0;
+    for (size_t i=0;i<sizeof descriptor_counts/sizeof *descriptor_counts;i++) {
+        if (descriptor_counts[i]>SIZE_MAX-descriptors) {
+            fprintf(stderr,"boot-input: ROM descriptor count overflow\n");
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+        descriptors+=descriptor_counts[i];
+    }
+    if (n64c_pi_reserve(descriptors)!=0) {
+        fprintf(stderr,"boot-input: cannot allocate %zu ROM descriptors\n",descriptors);
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+#ifdef RAGE_NO_SDK_AUDIO
+    if (register_boot_loads(assets,pack,(u32)bytes)!=0) {
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+#else
+    for (size_t i=0;i<n64c_boot_load_count;i++) {
+        const N64cBootLoad *load=&n64c_boot_loads[i];
+        if (load->raw_prefix_bytes || load->rom>(u32)bytes || load->bytes>(u32)bytes-load->rom ||
+            n64c_pi_register(load->rom,load->rom+load->bytes,load->kind,load->fields)!=0) {
+            fprintf(stderr,"boot-input: invalid ROM layout %s\n",load->symbol);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+    }
+#endif
+    const CartProfile *cart=pack ? boot_cart(inst_ragewars_pack_dump(pack)) : NULL;
+    const PackResource *regional_resources=cart ? cart->resources : NULL;
+    const size_t regional_count=cart ? cart->resource_count : 0;
+    if (regional_resources && register_pack_resources(pack,(u32)bytes,regional_resources,regional_count)) {
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+    for (size_t i=0;!regional_resources && i<n64c_boot_resource_count;i++) {
+        const N64cBootLoad *resource=&n64c_boot_resources[i];
+        if (resource->raw_prefix_bytes || resource->rom>(u32)bytes || resource->bytes>(u32)bytes-resource->rom ||
+            register_mod_resource(resource->symbol,resource->rom,resource->rom+resource->bytes,
+                                  resource->kind,resource->fields)!=0) {
+            fprintf(stderr,"boot-input: invalid ROM resource %s\n",resource->symbol);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+    }
+    for (size_t i=0;!regional_resources && i<n64c_boot_packed_count;i++) {
+        const N64cBootLoad *stream=&n64c_boot_packed[i];
+        if (stream->raw_prefix_bytes || stream->rom>(u32)bytes || stream->bytes>(u32)bytes-stream->rom ||
+            n64c_pi_register_packed(stream->rom,stream->rom+stream->bytes,stream->kind,stream->fields)!=0) {
+            fprintf(stderr,"boot-input: invalid RNC stream %s\n",stream->symbol);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+    }
+    for (size_t i=0;i<n64c_boot_rom_image_count;i++) {
+        const N64cBootRomImage *part=&n64c_boot_rom_image[i];
+        if (part->rom>(u32)bytes || part->bytes>(u32)bytes-part->rom ||
+            n64c_pi_register_image(part->rom,part->rom+part->bytes,n64c_boot_image_bytes+part->offset)!=0) {
+            fprintf(stderr,"boot-input: invalid overlay data image at ROM 0x%08x\n",part->rom);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+    }
+    u32 ram_bytes;
+    n64c_parse_pak(o->pak,n64c_boot_ram_bytes,&ram_bytes);  /* parse() already refused any other text */
+    N64cMemoryConfig memory={ram_bytes,(u32)bytes,n64c_boot_video_clock};
+    if (!n64c_memory_open(&memory)) {
+        fprintf(stderr,"boot-input: native address windows unavailable\n");
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+    {   /* what the console's IPL3 leaves in RDRAM before the game: its 1 MiB boot copy of the ROM (oracle parity) */
+        const u32 span=N64C_IPL3_ROM_START+N64C_IPL3_COPY_BYTES;
+        const u32 want=(u32)bytes<span ? (u32)bytes : span;
+        u8 *head=malloc(want);
+        FILE *again=head && !pack ? fopen(cart_path,"rb") : NULL;
+        u8 *ram=n64c_memory_ram(0,ram_bytes);
+        int copied=-1;
+        if (ram && head && (pack ? !read_pack(pack,0,head,want) : again && fread(head,1,want,again)==want))
+            copied=n64c_system_ipl3_copy(ram,ram_bytes,head,want);
+        if (copied==0) {
+            u32 entry=((u32)head[8]<<24)|((u32)head[9]<<16)|((u32)head[10]<<8)|head[11];
+            const u32 start=entry&0x1fffffffu;
+            const u32 copied_bytes=(want-N64C_IPL3_ROM_START)&~3u;
+            const u8 *raw=head+N64C_IPL3_ROM_START;
+            n64c_boot_image_padding(ram,raw,start,copied_bytes);
+#ifdef RAGE_NO_SDK_AUDIO
+            for (size_t i=0;i<n64c_boot_load_count;i++) {
+                const N64cBootLoad *load=&n64c_boot_loads[i];
+                if (load->image && load->ram!=N64C_BOOT_ROM_ONLY)
+                    n64c_boot_restore_edges(ram,raw,start,copied_bytes,load->ram,load->bytes);
+            }
+#endif
+        }
+        if (again) fclose(again);
+        free(head);
+        if (copied!=0) {
+            fprintf(stderr,"boot-input: cannot copy the IPL3 boot image into RDRAM\n");
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+    }
+    N64C_PROFILE_START();
+    for (size_t i=0;i<n64c_boot_image_count;i++) {
+        const N64cBootImage *part=&n64c_boot_image[i];
+        void *destination=n64c_memory_ram(part->ram,part->bytes);
+        if (!destination) {
+            fprintf(stderr,"boot-input: data image outside RDRAM at 0x%08x\n",part->ram);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+        memcpy(destination,n64c_boot_image_bytes+part->offset,part->bytes);
+    }
+#if __SIZEOF_POINTER__ > 4
+    if (n64c_boot_callback_count && !n64c_callback_install(n64c_boot_callbacks,n64c_boot_callback_count)) {
+        fprintf(stderr,"boot-input: cannot install %zu boot callbacks\n",n64c_boot_callback_count);
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+#endif
+    for (size_t i=0;i<n64c_boot_load_count;i++) {
+        const N64cBootLoad *load=&n64c_boot_loads[i];
+#ifdef RAGE_NO_SDK_AUDIO
+        if (load->ram==N64C_BOOT_ROM_ONLY) continue;
+#endif
+        void *destination=n64c_memory_ram(load->ram,load->bytes);
+        int read_result=-1;
+#ifdef RAGE_NO_SDK_AUDIO
+        if (destination && load->image) {
+            memcpy(destination,load->image,load->bytes);
+            read_result=0;
+        } else if (destination && load->verified_cart && !pack) {
+            char verified[INST_PATH];
+            const int length=snprintf(verified,sizeof verified,"%s/%s",assets->dir,COM_FS_CART);
+            if (length>=0 && (size_t)length<sizeof verified)
+                read_result=n64c_pi_read_from(verified,load->rom,destination,load->bytes);
+        } else
+#endif
+        if (destination)
+            read_result=n64c_pi_read(load->rom,destination,load->bytes);
+        if (read_result!=0) {
+            fprintf(stderr,"boot-input: cannot load %s\n",load->symbol);
+            n64c_shutdown();
+            return EXIT_RUNTIME;
+        }
+    }
+    if (n64c_boot_system.initialized) {
+        n64c_system_bind(&n64c_boot_system, n64c_boot_tv_type, n64c_boot_reset_type, ram_bytes);
+    }
+    int replay_result;
+    if (n64c_replay_boot(&replay_result)) {
+        n64c_shutdown();
+        return replay_result;
+    }
+    const int live=!o->capture;
+    n64c_boot_frame_host(shader_file,settings,o->offscreen);
+    N64cOptions options;
+    n64c_boot_load_options(&options,o->out_w,o->out_h,o->window_set);
+    if (o->fps_unlock) options.presentation.unlock=1;
+    n64c_frame_rig_unlock(&options.presentation);
+    if (!n64c_boot_frame_start(o->fb_w,o->fb_h,ram_bytes,n64c_boot_audio_abi,
+                               live ? options.display.width : 0,live ? options.display.height : 0)) {
+        fprintf(stderr,"boot-input: cannot configure native frame capture\n");
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),n64c_f3d_last_renderer());
+    n64c_boot_frame_transport(n64c_pi_transport);
+    n64c_boot_frame_presentation(&options.presentation);
+#if RAGE_NATIVE_SETTINGS
+    n64c_boot_frame_advanced_video(&options.advanced_video);
+    n64c_brightness_commit(options.brightness);
+#endif
+    if (live) n64c_boot_frame_options(&options);
+    {
+        static const char *const modes[]={"windowed","borderless","fullscreen"};
+        const InstDump *boot_dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump;
+        char step[128];
+        snprintf(step,sizeof step,"Booted ROM %s (%ux%u %s, scale %d%%)",
+                 boot_dump && boot_dump->id ? boot_dump->id : "unknown",
+                 options.display.width,options.display.height,
+                 modes[options.display.fullscreen%3],options.display.render_scale);
+        Sys_CrashRecordStep(step);
+        Sys_CrashSetActivity("loading game");
+    }
+    n64c_game_scheduler_attach();
+    if (n64c_trace_init) n64c_trace_init();
+    if (n64c_runon_init) n64c_runon_init();
+    fprintf(stderr,"boot-entry: original C\n");
+    if (live) fprintf(stderr,"boot-step: original C\n");
+    fflush(stderr);
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    if (pack) release_audio_prepare_reader(read_pack,pack,(size_t)bytes,(u32)audio_table);
+    else release_audio_prepare(cart_path,boot_resource_rom("audio_section_table"));
+#endif
+    refresh_peripherals_snapshot();
+    int result=n64c_boot_entry();
+#ifdef RAGE_NO_SDK_AUDIO
+    const char *audio_warning=release_audio_warning();
+    if (audio_warning) {
+        /* A missing playback device recovers automatically on hotplug: log without blocking startup behind a modal
+         * dialog. Unrecoverable bank or mixer failures still alert desktop users. */
+        const bool show_dialog=live && !o->no_dialog && !release_audio_warning_recoverable();
+        message(show_dialog,false,"Audio unavailable",audio_warning);
+    }
+#endif
+    int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_capture(o->capture,o->retrace,o->out_w,o->out_h));
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    n64c_boot_frame_close();
+    n64c_shutdown();
+    if (!release_audio_close()) ok=0;
+    return ok ? 0 : 1;
+#else
+    const int rc=n64c_runon_end ? n64c_runon_end(ok ? 0 : 1) : ok ? 0 : 1;
+    n64c_boot_frame_close();
+    n64c_shutdown();
+    return rc;
+#endif
+}
+
+static void version(void)
+{
+    printf("%s\n",inst_game.version);
+    for (size_t i=0;i<inst_game.dump_count;i++) {
+        const InstDump *dump=&inst_game.dumps[i];
+        if (dump->supported) printf("supports %s %s\n",dump->id,dump->label);
+    }
+}
+
+/* --rom PATH (DESIGN 3.3): the same dump as the assets is the fast path; another supported dump is extracted. */
+static int from_rom(const Options *o,const char *user,const char *base,InstAssets *assets)
+{
+    InstRom rom;
+    if (inst_rom_load(&rom,&inst_game,o->rom)!=INST_ROM_SUPPORTED) {
+        message(!o->no_dialog,true,"Can't use this ROM",rom.message);
+        inst_rom_free(&rom);
+        return EXIT_USER;
+    }
+    if (assets->status==INST_ASSETS_OK && !assets->predistributed && !strcmp(assets->dump->sha256,rom.sha256)) {
+        inst_rom_free(&rom);
+        return 0;
+    }
+    char err[512]="";
+    int extracted=inst_assets_extract(&inst_game,user,&rom,NULL,err,sizeof err);
+    inst_rom_free(&rom);
+    if (extracted) {
+        fprintf(stderr,"%s: %s\n",inst_game.game,extracted>0 ? "extraction cancelled" : err);
+        return extracted>0 ? EXIT_USER : EXIT_RUNTIME;
+    }
+    if (inst_assets_check(assets,&inst_game,user,base)!=INST_ASSETS_OK) {
+        fprintf(stderr,"%s: the extracted game data does not verify: %s\n",inst_game.game,assets->message);
+        return EXIT_RUNTIME;
+    }
+    return 0;
+}
+
+static const char *supported_label(void)
+{
+    const InstDump *first=NULL;
+    size_t count=0;
+    for (size_t i=0;i<inst_game.dump_count;i++) {
+        if (!inst_game.dumps[i].supported) continue;
+        if (!first) first=&inst_game.dumps[i];
+        count++;
+    }
+    if (count>1) return "any supported release";
+    return first ? first->label : inst_game.dumps[0].label;
+}
+
+/* The game data is missing, damaged or newer: says so and how to cure it. Returns EXIT_USER. */
+static int missing_data(bool dialogs,const char *user,const InstAssets *assets)
+{
+    char title[256],text[2048];
+    if (assets->status==INST_ASSETS_NEWER) {
+        snprintf(title,sizeof title,"These game files were made by a newer %s",inst_game.product);
+        snprintf(text,sizeof text,"The game data in %s/base was made by a newer version of %s. Update %s, or "
+                 "start it with --user-dir to use another folder.",user,inst_game.product,inst_game.product);
+    } else if (assets->status==INST_ASSETS_DAMAGED) {
+        snprintf(title,sizeof title,"Your extracted game data is damaged");
+        snprintf(text,sizeof text,"The game data in %s/base is damaged (%s). Run %s Setup again and choose your "
+                 "ROM files, or start %s with: %s --rom /path/to/rom.z64",
+                 user,assets->message,inst_game.product,inst_game.product,inst_game.game);
+    } else {
+        snprintf(title,sizeof title,"%s needs your game cartridge data",inst_game.product);
+        snprintf(text,sizeof text,"%s does not include any game data. Run %s Setup and choose your own dump of %s "
+                 "(%s), or start %s with: %s --rom /path/to/rom.z64",
+                 inst_game.product,inst_game.product,inst_game.title,supported_label(),inst_game.product,
+                 inst_game.game);
+    }
+    message(dialogs,true,title,text);
+    return EXIT_USER;
+}
+
+enum { PACK_SET_LIMIT = 16 };
+
+typedef struct {
+    InstPack *pack;
+    char path[INST_PATH];
+} PackEntry;
+
+/* The packs the record F/packs/ROMS lists, each opened and verified. count is how many are open, also on failure. */
+static int read_pack_set(const char *folder,PackEntry entries[PACK_SET_LIMIT],size_t *count)
+{
+    const InstDump *ids[PACK_SET_LIMIT];
+    size_t listed=0;
+    *count=0;
+    if (inst_layout_read(&inst_game,folder,ids,PACK_SET_LIMIT,&listed) || !listed) return -1;
+    for (size_t i=0;i<listed;i++) {
+        PackEntry *entry=&entries[i];
+        if (snprintf(entry->path,sizeof entry->path,"%s/packs/%s",folder,ids[i]->id)>=(int)sizeof entry->path ||
+            !(entry->pack=inst_layout_open(&inst_game,folder,ids[i]))) return -1;
+        (*count)++;
+    }
+    return 0;
+}
+
+#if RAGE_NATIVE_SETTINGS
+/* The installer's locale as the menu's translation: the string and where the locale cart keeps it. */
+static bool menu_translation(const void *locale,int language,int string_id,N64cTranslatedString *out)
+{
+    InstMenuString served;
+    if (!inst_ragewars_menu_translation(locale,language,string_id,&served)) return false;
+    out->text=served.text;
+    out->cart=served.cart;
+    out->language=language;
+    out->string=served.string;
+    return true;
+}
+#endif
+
+static int read_menu_locale(const char *dir,const InstCartPlan *plan,const InstPack *base,
+                            InstMenuLocale **locale)
+{
+    if (inst_cart_menu_languages(plan->target,plan->count,inst_ragewars_pack_dump(base))<INST_MENU_LANGUAGES) return 0;
+    for (size_t i=0;i<plan->count;i++) {
+        if (!boot_cart(plan->target[i].dump)->menu_locales) continue;
+        if (inst_ragewars_pack_dump(base)==plan->target[i].dump) {
+            *locale=inst_ragewars_menu_locale(base,base);
+        } else {
+            char provider_path[INST_PATH];
+            if (snprintf(provider_path,sizeof provider_path,"%s/%s",dir,plan->target[i].dump->id)>=
+                (int)sizeof provider_path)
+                return -1;
+            InstPack *provider=inst_ragewars_pack_open(&inst_game,provider_path);
+            *locale=inst_ragewars_menu_locale(base,provider);
+            inst_pack_close(provider);
+        }
+        return *locale ? 0 : -1;
+    }
+    return 0;
+}
+
+typedef struct {
+    char lock_path[INST_PATH];
+    char dir[INST_PATH];
+    PackEntry entries[PACK_SET_LIMIT];
+    InstRom roms[PACK_SET_LIMIT];
+    InstCartSelection old[PACK_SET_LIMIT];
+    InstCartSelection added[PACK_SET_LIMIT];
+    InstCartSelection target[PACK_SET_LIMIT];
+    const InstDump *recorded[PACK_SET_LIMIT];
+    const InstDump *wanted[PACK_SET_LIMIT];
+    char error[1024];
+    InstLayoutResult laid;
+} OpenInstallWork;
+
+static int open_installation(Options *o,const char *user,const char *assets,InstPack **pack)
+{
+    OpenInstallWork *w=calloc(1,sizeof *w);
+    if (!w)
+        return EXIT_RUNTIME;
+    if (snprintf(w->lock_path,sizeof w->lock_path,"%s/packs.lock",user)>=(int)sizeof w->lock_path ||
+        snprintf(w->dir,sizeof w->dir,"%s/packs",assets)>=(int)sizeof w->dir-65) {
+        free(w);
+        return EXIT_RUNTIME;
+    }
+    PackLock lock=pack_lock_open(w->lock_path);
+    if (!pack_lock_ok(lock)) {
+        free(w);
+        return EXIT_RUNTIME;
+    }
+    int rc=EXIT_RUNTIME;
+    size_t installed=0,rom_count=0,recorded_count=0;
+    if (pack_lock_acquire(lock))
+        goto done;
+    if (inst_layout_read(&inst_game,assets,w->recorded,PACK_SET_LIMIT,&recorded_count)) {
+        fprintf(stderr,"installer: the record %s/%s is damaged. Choose the ROMs again to lay the assets anew.\n",
+                w->dir,INST_LAYOUT_RECORD);
+        if (!o->rom_count) {
+            rc=EXIT_USER;
+            goto done;
+        }
+    }
+    const InstCartStart start=recorded_count ? INST_CART_START_GAME : INST_CART_START_PICKER;
+    if (start==INST_CART_START_GAME && !o->rom_count) {
+        if (read_pack_set(assets,w->entries,&installed)) {
+            fprintf(stderr,"installer: game pack verification failed in %s\n",w->dir);
+            rc=EXIT_USER;
+            goto done;
+        }
+        for (size_t i=0;i<installed;i++) w->old[i]=(InstCartSelection){.dump=inst_ragewars_pack_dump(w->entries[i].pack)};
+    }
+    for (size_t i=0;i<o->rom_count;i++) {
+        InstRom next;
+        const InstRomClass kind=inst_rom_load(&next,&inst_game,o->roms[i]);
+        if ((kind!=INST_ROM_SUPPORTED && kind!=INST_ROM_UNSUPPORTED) ||
+            !inst_ragewars_pack_supported(next.dump)) {
+            message(!o->no_dialog,true,"Can't use this ROM",next.message);
+            inst_rom_free(&next);
+            rc=EXIT_USER;
+            goto done;
+        }
+        size_t k=0;
+        while (k<rom_count && w->roms[k].dump!=next.dump) k++;
+        if (k<rom_count) inst_rom_free(&next);
+        else {
+            w->added[rom_count]=(InstCartSelection){.dump=next.dump,.source=o->roms[i]};
+            w->roms[rom_count++]=next;
+        }
+    }
+    InstCartPlan plan={.target=w->target};
+    const size_t kept=rom_count ? 0 : installed;
+    if (inst_game.dump_count>PACK_SET_LIMIT ||
+        !inst_cart_plan(&inst_game,w->old,kept,w->added,rom_count,o->remove_carts,o->remove_count,
+                        &plan,w->error,sizeof w->error)) {
+        fprintf(stderr,"installer: %s\n",inst_game.dump_count>PACK_SET_LIMIT ? "too many catalogue carts" : w->error);
+        rc=EXIT_USER;
+        goto done;
+    }
+    o->frag_tag_fix=inst_cart_frag_tag_fix(plan.target,plan.count);
+    o->has_german=inst_cart_censored_models(plan.target,plan.count);
+    o->cart_count=0;
+    for (size_t i=0;i<plan.count;i++) o->carts[o->cart_count++]=plan.target[i].dump;
+#if RAGE_NATIVE_SETTINGS
+    (void)NativeSettings_BaseVersion(user,o->base_choice,sizeof o->base_choice);
+#endif
+    const InstDump *const want=inst_cart_base(plan.target,plan.count,o->base_choice);
+    o->languages=inst_cart_menu_languages(plan.target,plan.count,want);
+    if (plan.count && (rom_count || o->remove_count)) {
+        for (size_t i=0;i<plan.count;i++) w->wanted[i]=plan.target[i].dump;
+        if (inst_layout_apply(&inst_game,assets,w->wanted,plan.count,w->roms,rom_count,NULL,NULL,&w->laid,w->error,sizeof w->error)) {
+            fprintf(stderr,"installer: %s\n",w->error);
+            goto done;
+        }
+        for (size_t i=0;i<plan.count;i++) {
+            InstPack *checked=inst_layout_open(&inst_game,assets,plan.target[i].dump);
+            if (!checked) goto done;
+            if (plan.target[i].dump==want) {
+                inst_pack_close(*pack);
+                *pack=checked;
+            } else inst_pack_close(checked);
+        }
+        if (!*pack || read_menu_locale(w->dir,&plan,*pack,&o->menu_locale)) goto done;
+    } else if (plan.confirm_pack_removal) {
+        const InstDump *none[1]={NULL};
+        if (inst_layout_apply(&inst_game,assets,none,0,NULL,0,NULL,NULL,&w->laid,w->error,sizeof w->error)) {
+            fprintf(stderr,"installer: %s\n",w->error);
+            goto done;
+        }
+        o->extract_only=1;
+    } else if (installed) {
+        size_t best=0;
+        while (best<installed && inst_ragewars_pack_dump(w->entries[best].pack)!=want) best++;
+        if (best==installed) goto done; /* the plan holds the installed carts, so the base is one of them */
+        *pack=w->entries[best].pack;
+        w->entries[best].pack=NULL;
+        if (read_menu_locale(w->dir,&plan,*pack,&o->menu_locale)) goto done;
+    } else {
+        fprintf(stderr,"installer: select a verified cartridge with --rom PATH\n");
+        rc=EXIT_USER;
+        goto done;
+    }
+#if RAGE_NATIVE_SETTINGS
+    if (*pack && !o->extract_only && !o->verify_assets) Mods_Mount(w->dir);
+#endif
+    rc=0;
+done:
+    for (size_t i=0;i<rom_count;i++) inst_rom_free(&w->roms[i]);
+    for (size_t i=0;i<installed;i++) inst_pack_close(w->entries[i].pack);
+    pack_lock_close(lock);
+    free(w);
+    if (rc==EXIT_RUNTIME)
+        fprintf(stderr,"installer: cannot update game packs in %s\n",assets);
+    return rc;
+}
+
+static bool rom_is_ragewars_pack(const char *path)
+{
+    InstRom probe;
+    const InstRomClass kind=inst_rom_load(&probe,&inst_game,path);
+    const bool ok=(kind==INST_ROM_SUPPORTED || kind==INST_ROM_UNSUPPORTED) &&
+                  inst_ragewars_pack_supported(probe.dump);
+    inst_rom_free(&probe);
+    return ok;
+}
+
+typedef struct {
+    Options o;
+    char user[INST_PATH];
+    InstAssets assets;
+    char program_base[INST_PATH];
+} RunProgramState;
+
+static int program(int argc,char **argv)
+{
+    RunProgramState *st=calloc(1,sizeof *st);
+    if (!st) return EXIT_RUNTIME;
+    int rc=EXIT_RUNTIME;
+    if (!parse(argc,argv,&st->o)) { rc=EXIT_USAGE; goto out; }
+    if (st->o.help) { usage(stdout,argv[0]); rc=0; goto out; }
+    if (st->o.version) { version(); rc=0; goto out; }
+    const char *base=SDL_GetBasePath();
+    if (!base) {
+        fprintf(stderr,"%s: cannot find the program folder\n",inst_game.game);
+        rc=EXIT_PROGRAM_TREE;
+        goto out;
+    }
+    {
+        char error[512];
+        if (inst_shimmy_user_dir(st->o.user_dir,st->user,sizeof st->user,error,sizeof error)) {
+            fprintf(stderr,"%s: no user folder: %s\n",inst_game.game,error);
+            rc=EXIT_RUNTIME;
+            goto out;
+        }
+    }
+    if (inst_user_prepare(st->user)) {
+        fprintf(stderr,"%s: cannot create the user folder %s: %s\n",inst_game.game,st->user,strerror(errno));
+        rc=EXIT_RUNTIME;
+        goto out;
+    }
+    InstPack *pack=NULL;
+    const char *shader_file=NULL;
+    tee_log(st->user,inst_game.game);
+    crash_watch(&st->o);
+    const char *assets=st->user;
+#ifndef __ANDROID__
+    /* Explicit imports retain the CLI user tree. Only an explicit extraction
+     * without ROMs upgrades an old profile into the executable's base. */
+    if (!st->o.rom_count && !inst_program_base(st->program_base,sizeof st->program_base,base,false)) {
+        if (!inst_layout_recorded(st->program_base) && st->o.extract_only && !st->o.verify_assets &&
+            !st->o.remove_count && inst_layout_exists(st->user)) {
+            char upgrade_error[1024];
+            if (inst_layout_upgrade(&inst_game,st->user,st->program_base,upgrade_error,sizeof upgrade_error)) {
+                fprintf(stderr,"installer: %s\n",upgrade_error);
+                goto out;
+            }
+        }
+        if (inst_layout_recorded(st->program_base)) assets=st->program_base;
+    }
+#endif
+    const InstDump *laid_ids[PACK_SET_LIMIT];
+    size_t laid_count=0;
+    const int layout_rc=inst_layout_read(&inst_game,assets,laid_ids,PACK_SET_LIMIT,&laid_count);
+    const bool has_gen=(layout_rc!=0 || laid_count>0);
+    const bool use_pack_installer=has_gen || st->o.remove_count>0 || st->o.rom_count>1 ||
+                                  (st->o.rom_count==1 && rom_is_ragewars_pack(st->o.roms[0]));
+    if (use_pack_installer) {
+        int install_result=open_installation(&st->o,st->user,assets,&pack);
+        if (install_result || st->o.extract_only || st->o.verify_assets) {
+            inst_ragewars_menu_locale_free(st->o.menu_locale);
+            inst_pack_close(pack);
+            rc=install_result;
+            goto out;
+        }
+#if RAGE_NATIVE_SETTINGS
+        if (st->o.menu_locale) n64c_frontend_translation_set(menu_translation,st->o.menu_locale);
+#endif
+    } else {
+        InstAssetsStatus status=inst_assets_check(&st->assets,&inst_game,st->user,base);
+        if (st->assets.repaired) fprintf(stderr,"assets: %s\n",st->assets.message);
+        if (status==INST_ASSETS_IO) {
+            fprintf(stderr,"%s: %s/assets: %s\n",inst_game.game,st->user,st->assets.message);
+            rc=EXIT_RUNTIME;
+            goto out;
+        }
+        if (st->o.verify_assets) {
+            if (status==INST_ASSETS_OK) {
+                fprintf(stderr,"assets: ok %s %s\n",st->assets.dump->id,st->assets.dir);
+                rc=0;
+                goto out;
+            }
+            fprintf(stderr,"assets: %s: %s\n",status==INST_ASSETS_MISSING ? "missing" :
+                    status==INST_ASSETS_NEWER ? "made by a newer version" : "Your extracted game data is damaged",
+                    st->assets.message);
+            rc=EXIT_USER;
+            goto out;
+        }
+        if (st->o.rom && status!=INST_ASSETS_NEWER) {
+            int frc=from_rom(&st->o,st->user,base,&st->assets);
+            if (frc) { rc=frc; goto out; }
+            status=st->assets.status;
+        }
+        if (status!=INST_ASSETS_OK) {
+            rc=missing_data(!st->o.no_dialog,st->user,&st->assets);
+            goto out;
+        }
+        if (st->assets.dump && inst_ragewars_pack_supported(st->assets.dump) &&
+            !boot_cart(st->assets.dump)->compiled_base) {
+            st->o.roms[0]=st->assets.cart;
+            st->o.rom_count=1;
+            int install_result=open_installation(&st->o,st->user,assets,&pack);
+            if (install_result || st->o.extract_only) {
+                inst_ragewars_menu_locale_free(st->o.menu_locale);
+                inst_pack_close(pack);
+                rc=install_result;
+                goto out;
+            }
+#if RAGE_NATIVE_SETTINGS
+            if (st->o.menu_locale) n64c_frontend_translation_set(menu_translation,st->o.menu_locale);
+#endif
+        } else {
+            if (st->o.extract_only) {
+                fprintf(stderr,"assets: ok %s %s\n",st->assets.dump->id,st->assets.dir);
+                rc=0;
+                goto out;
+            }
+#if RAGE_NATIVE_SETTINGS
+            Mods_Mount(st->assets.dir);
+#endif
+        }
+    }
+    /* SIGTERM and SIGINT end the run the way closing the window does, whatever it waits on (n64c_wake.h). SDL's own handler
+     * would only queue a quit event that the window thread sees after a held gate lets the guest go. */
+#ifndef _WIN32
+    SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS,"1");
+    if (n64c_wake_install()) fprintf(stderr,"%s: no quit signal handler, SIGTERM ends the run without saving\n",inst_game.game);
+#endif
+    /* A host bound before n64c_game_main (settings or controls) keeps its binding through the run and after it; only when none
+     * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */
+    const bool own_host=n64c_settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
+    const bool own_controls=n64c_input_host_bind(NULL,boot_controls_load,boot_controls_request);
+    rc=boot(&st->o,&st->assets,pack,base,st->user,shader_file);
+#if RAGE_NATIVE_SETTINGS
+    if (st->o.menu_locale) n64c_frontend_translation_set(NULL,NULL);
+#endif
+    inst_ragewars_menu_locale_free(st->o.menu_locale);
+    inst_pack_close(pack);
+    if (own_controls) n64c_input_host_unbind();
+    if (own_host) n64c_settings_unbind();
+    n64c_input_set_event_hook(NULL);
+    n64c_boot_frame_set_telemetry(NULL);
+    Sys_CrashUninstall();
+out:
+    free(st);
+    return rc;
+}
+
+int main(int argc,char **argv)
+{
+    const int elsewhere=n64c_host_process_start(argc,argv);
+    if (elsewhere>=0) return elsewhere;
+    n64c_debug_boot();
+    return n64c_host_run(program,argc,argv);
+}

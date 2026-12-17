@@ -1,0 +1,54 @@
+diff --git a/src/core/rdp_commands.c b/src/core/rdp_commands.c
+index 1ee68e3..cac7072 100644
+--- a/src/core/rdp_commands.c
++++ b/src/core/rdp_commands.c
+@@ -273,4 +273,6 @@ sr_result rdp_decode_command(rdp_command *cmd)
+ }
+
++extern void n64c_shadow_command(const rdp_command *cmd, const rdp_state *state);
++
+ sr_result rdp_execute_command(sr_memory *memory,
+                               tmem_state *tmem,
+@@ -278,4 +280,5 @@ sr_result rdp_execute_command(sr_memory *memory,
+                               const rdp_command *cmd)
+ {
++    n64c_shadow_command(cmd, state);
+     /* Any command other than a triangle draw (0x08-0x0f) may change state the
+      * compiled primitive depends on, so drop the per-worker compile cache.
+diff --git a/src/core/stage_back.h b/src/core/stage_back.h
+index 68505fe..874f2ac 100644
+--- a/src/core/stage_back.h
++++ b/src/core/stage_back.h
+@@ -631,4 +631,7 @@ static inline stage_write_setup stage_write_prepare(const rdp_fragment_state *st
+ }
+
++extern uint16_t n64c_shadow_pixel(const rdp_primitive_state *primitive, unsigned x, unsigned y, rdp_color source,
++                                  rdp_memory_pixel destination, rdp_memory_pixel next, bool guarded, bool image_read);
++
+ /* x and y are raster coordinates. */
+ static SR_ALWAYS_INLINE sr_result stage_write_color(sr_memory *memory,
+@@ -654,4 +657,14 @@ static SR_ALWAYS_INLINE sr_result stage_write_color(sr_memory *memory,
+         memory, size, color_address, need_read, sample, &memory_pixel);
+     if (result != SR_OK) return result;
++    const bool guarded = primitive->kernel == RDP_KERNEL_TEXTURE_RECTANGLE && size == RDP_SIZE_16BPP && coverage == 8u &&
++        state->blend.cycle_count == 2u && state->blend.force_blend && state->blend.image_read &&
++        state->coverage_dest == 2u && state->rgb_dither == 0u && state->alpha_dither == 1u;
++    rdp_memory_pixel next = {0};
++    if (guarded) {
++        const uint32_t slot = framebuffer_slot(memory, &primitive->framebuffer, x + 1u, y);
++        framebuffer_read_memory_address(memory, size, slot, true, sample, &next);
++    }
++    const uint16_t native = n64c_shadow_pixel(primitive, sr_raster_to_pixel(x), sr_raster_to_pixel(y), pixel,
++                                             memory_pixel, next, guarded, need_read && state->blend.image_read);
+     const uint8_t memory_coverage = memory_pixel.coverage;
+     const bool overflow = ((coverage + memory_coverage) & 8u) != 0u;
+@@ -692,4 +705,9 @@ static SR_ALWAYS_INLINE sr_result stage_write_color(sr_memory *memory,
+                                  sr_raster_to_pixel(y) >> state->dither_y_shift,
+                                  noise);
++    if (native) {
++        pixel.r = (native >> 8) & 0xf8;
++        pixel.g = (native >> 3) & 0xf8;
++        pixel.b = (native << 2) & 0xf8;
++    }
+     if (size == RDP_SIZE_8BPP)
+         return framebuffer_write_color8(memory, color_address, pixel_index,

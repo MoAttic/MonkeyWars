@@ -1,0 +1,43 @@
+# Grey LUS include paths (pinned libultraship c6ecfdb): libultra and GBI headers in SDK or decomp shape, and the
+# opcode tables retyped from them. fast3d.cmake writes a stub that stops the build for each one with no clean
+# replacement under shim/fast3d/include. One path per line, relative to include/.
+fast/f3dex.h
+fast/f3dex2.h
+fast/lus_gbi.h
+libultraship/bridge.h
+libultraship/bridge/audiobridge.h
+libultraship/bridge/consolevariablebridge.h
+libultraship/bridge/controllerbridge.h
+libultraship/bridge/crashhandlerbridge.h
+libultraship/bridge/eventsbridge.h
+libultraship/bridge/gfxbridge.h
+libultraship/bridge/gfxdebuggerbridge.h
+libultraship/bridge/resourcebridge.h
+libultraship/bridge/scriptingbridge.h
+libultraship/bridge/windowbridge.h
+libultraship/libultra/abi.h
+libultraship/libultra/controller.h
+libultraship/libultra/convert.h
+libultraship/libultra/eeprom.h
+libultraship/libultra/exception.h
+libultraship/libultra/gbi.h
+libultraship/libultra/gs2dex.h
+libultraship/libultra/gu.h
+libultraship/libultra/internal.h
+libultraship/libultra/interrupt.h
+libultraship/libultra/mbi.h
+libultraship/libultra/message.h
+libultraship/libultra/motor.h
+libultraship/libultra/os.h
+libultraship/libultra/pfs.h
+libultraship/libultra/pi.h
+libultraship/libultra/printf.h
+libultraship/libultra/r4300.h
+libultraship/libultra/rcp.h
+libultraship/libultra/rdp.h
+libultraship/libultra/sptask.h
+libultraship/libultra/thread.h
+libultraship/libultra/time.h
+libultraship/libultra/types.h
+libultraship/libultra/vi.h
+libultraship/libultraship.h

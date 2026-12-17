@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+// Host-only display-list markers. The shim inserts a command whose first word is kHudMarker and whose second word is
+// one payload below. A translated texture image uses a real host pointer or zero for its operand, so a payload never
+// reaches the texture decoder. Every payload is declared here, once, so no two spans can share a value.
+namespace N64c {
+constexpr uintptr_t kHudMarker = 0xfd000000u;
+
+// A HUD span names the view edge its element is placed from, a border span the side of a view's border rectangle.
+// The game declares both (n64c_hud.h).
+constexpr uintptr_t kHudLeftBegin = 1, kHudEnd = 2;
+constexpr uintptr_t kWorldBegin = 3, kWorldEnd = 4;
+constexpr uintptr_t kWeaponBegin = 7, kWeaponEnd = 8;
+constexpr uintptr_t kFullWideBegin = 9, kFullWideEnd = 10;
+constexpr uintptr_t kMenuZoomBegin = 11, kMenuZoomEnd = 12;
+constexpr uintptr_t kHudRightBegin = 13, kBorderLeftBegin = 14, kBorderRightBegin = 15, kBorderEnd = 16;
+constexpr uintptr_t kBorderTopBegin = 17, kBorderBottomBegin = 18;
+constexpr uintptr_t kPanelEnd = 19, kHudPanelLeftBegin = 20, kHudPanelRightBegin = 21;
+constexpr uintptr_t kMenuFontBegin = 22, kMenuFontEnd = 23;
+// The menu cover's rock (at its begin) and frame sides (at its end), apart from the world spans that seal the 3D view.
+constexpr uintptr_t kMenuCoverBegin = 24, kMenuCoverEnd = 25;
+// A HUD overlay of the whole view (the hurt flash) that stretches edge to edge on a widescreen target.
+constexpr uintptr_t kHudStretchBegin = 26;
+
+// The Controller Pak part markers (N64C_PAK_PART_MARKER in n64c_pak_part.h) own [kPakPartFirst, kPanelBeginBase).
+// The panel begin markers name a slot of the run's panel table above them.
+constexpr uintptr_t kPakPartFirst = 0x100;
+constexpr uintptr_t kPanelBeginBase = 0x200;
+constexpr unsigned kPanelSlots = 16;
+
+// The span each payload opens or closes. The interpreter's marker handlers dispatch on it.
+enum class MarkerKind { None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart };
+
+struct MarkerPayload {
+    uintptr_t value;
+    MarkerKind kind;
+};
+
+// Every single-value payload. A new marker is added here and nowhere else decides its kind.
+constexpr MarkerPayload kMarkerPayloads[] = {
+    {kHudLeftBegin, MarkerKind::Hud},          {kHudRightBegin, MarkerKind::Hud},
+    {kHudPanelLeftBegin, MarkerKind::Hud},     {kHudPanelRightBegin, MarkerKind::Hud},
+    {kHudEnd, MarkerKind::Hud},                {kBorderLeftBegin, MarkerKind::Border},
+    {kBorderRightBegin, MarkerKind::Border},   {kBorderTopBegin, MarkerKind::Border},
+    {kBorderBottomBegin, MarkerKind::Border},  {kBorderEnd, MarkerKind::Border},
+    {kWorldBegin, MarkerKind::World},          {kWorldEnd, MarkerKind::World},
+    {kWeaponBegin, MarkerKind::Weapon},        {kWeaponEnd, MarkerKind::Weapon},
+    {kFullWideBegin, MarkerKind::FullWide},    {kFullWideEnd, MarkerKind::FullWide},
+    {kMenuZoomBegin, MarkerKind::MenuZoom},    {kMenuZoomEnd, MarkerKind::MenuZoom},
+    {kPanelEnd, MarkerKind::Panel},            {kMenuFontBegin, MarkerKind::MenuFont},
+    {kMenuFontEnd, MarkerKind::MenuFont},      {kMenuCoverBegin, MarkerKind::MenuCover},
+    {kMenuCoverEnd, MarkerKind::MenuCover},    {kHudStretchBegin, MarkerKind::Hud},
+};
+
+constexpr bool IsPanelBegin(uintptr_t marker)
+{
+    return marker >= kPanelBeginBase && marker < kPanelBeginBase + kPanelSlots;
+}
+
+constexpr MarkerKind MarkerKindOf(uintptr_t marker)
+{
+    for (const MarkerPayload& payload : kMarkerPayloads)
+        if (payload.value == marker)
+            return payload.kind;
+    if (IsPanelBegin(marker))
+        return MarkerKind::Panel;
+    if (marker >= kPakPartFirst && marker < kPanelBeginBase)
+        return MarkerKind::PakPart;
+    return MarkerKind::None;
+}
+
+constexpr bool IsBorderBegin(uintptr_t marker)
+{
+    return MarkerKindOf(marker) == MarkerKind::Border && marker != kBorderEnd;
+}
+
+constexpr bool MarkerPayloadsAreDistinct()
+{
+    constexpr size_t count = sizeof(kMarkerPayloads) / sizeof(kMarkerPayloads[0]);
+    for (size_t i = 0; i < count; ++i) {
+        if (kMarkerPayloads[i].value == 0 || kMarkerPayloads[i].value >= kPakPartFirst)
+            return false;
+        for (size_t j = i + 1; j < count; ++j)
+            if (kMarkerPayloads[i].value == kMarkerPayloads[j].value)
+                return false;
+    }
+    return true;
+}
+
+static_assert(MarkerPayloadsAreDistinct(), "every marker payload is nonzero, unique and below the Pak part markers");
+static_assert(kPakPartFirst < kPanelBeginBase, "the Pak part markers sit below the panel begin markers");
+static_assert(kMenuFontBegin != kBorderTopBegin && kMenuFontEnd != kBorderBottomBegin,
+              "menu font markers never share a value with border markers");
+static_assert(MarkerKindOf(kMenuFontBegin) == MarkerKind::MenuFont && MarkerKindOf(kMenuFontEnd) == MarkerKind::MenuFont,
+              "menu font markers dispatch to the menu font handler");
+static_assert(MarkerKindOf(kBorderTopBegin) == MarkerKind::Border && MarkerKindOf(kBorderBottomBegin) == MarkerKind::Border,
+              "border markers dispatch to the border handler");
+} // namespace N64c

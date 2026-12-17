@@ -1,0 +1,341 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Fast3D switches render targets inside Interpreter::Run, below the shim, so this backend sits between the interpreter and
+// LUS's OpenGL backend and forwards every call. It adds what Fast3D lacks: multisampled companions of the game's colour
+// images, resolved when the image is read, and the world pass drawn into its own target at the render scale and
+// composited back (BeginWorld, EndWorld).
+#pragma once
+#include "fast/backends/gfx_rendering_api.h"
+#include <functional>
+#include <map>
+#include <algorithm>
+#include "../gfx/n64c_world_scale.h"
+#include "f3d_world_pass.h"
+
+namespace N64c {
+struct F3dWorldResult {
+    int id;
+    uint32_t width, height;
+};
+class F3dTargetSync final : public Fast::GfxRenderingAPI {
+  public:
+    explicit F3dTargetSync(Fast::GfxRenderingAPI& inner, std::function<int()> create_color_target = {},
+                           std::function<bool()> color_target_complete = {})
+        : in(inner), create_color_target(std::move(create_color_target)),
+          color_target_complete(std::move(color_target_complete)) {}
+    // The interpreter always sees the existing colour image ID. Draw multisampled into
+    // a matching companion, then resolve into the original for VI copies, textures and readback.
+    void TrackColorSurface(int id, uint32_t width, uint32_t height)
+    {
+        color_surfaces.try_emplace(id, ColorSurface{width, height});
+    }
+    void SetColorSamples(uint32_t samples) { color_samples = samples; }
+    // The pass seals each world range: drawn into the world target at the scale when redirect holds, else in place on
+    // the surface the range drew into. A multisampled surface resolves partial coverage itself and is left alone.
+    void ConfigureWorldPass(F3dWorldPass* pass, int id, int scale, bool redirect)
+    {
+        world_pass = color_samples <= 1 ? pass : nullptr;
+        world_id = redirect ? id : -1;
+        world_scale = scale;
+    }
+    void BeginWorld()
+    {
+        in_world = world_pass != nullptr;
+#if RAGE_NATIVE_SETTINGS
+        seal_id = -1;
+        seal_clip = {};
+        seal_drawn = seal_mixed = false;
+#endif
+    }
+    F3dWorldResult EndWorld()
+    {
+#if RAGE_NATIVE_SETTINGS
+        if (in_world && !world_bound) SealInPlace();
+#endif
+        in_world = false;
+        if (!world_bound) return {-1, 0, 0};
+        world_pass->End(native_width, native_height, world_clip, world_scale > 100);
+        world_bound = false;
+        SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+        SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
+        if (!world_drawn || world_clip.width <= 0 || world_clip.height <= 0) return {-1, 0, 0};
+        return {world_id, (uint32_t)world_width, (uint32_t)world_height};
+    }
+    bool WorldBound() const { return world_bound; }
+
+    const char* GetName() override { return in.GetName(); }
+    int GetMaxTextureSize() override { return in.GetMaxTextureSize(); }
+    Fast::GfxClipParameters GetClipParameters() override { return in.GetClipParameters(); }
+    void UnloadShader(Fast::ShaderProgram* p) override { in.UnloadShader(p); }
+    void LoadShader(Fast::ShaderProgram* p) override { in.LoadShader(p); }
+    void ClearShaderCache() override { in.ClearShaderCache(); }
+    Fast::ShaderProgram* CreateAndLoadNewShader(uint64_t a, uint64_t b) override { return in.CreateAndLoadNewShader(a, b); }
+    Fast::ShaderProgram* LookupShader(uint64_t a, uint64_t b) override { return in.LookupShader(a, b); }
+    void ShaderGetInfo(Fast::ShaderProgram* p, uint8_t* n, bool u[2]) override { in.ShaderGetInfo(p, n, u); }
+    uint32_t NewTexture() override { return in.NewTexture(); }
+    void SelectTexture(int tile, uint32_t id) override { in.SelectTexture(tile, id); }
+    void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override { in.UploadTexture(b, w, h); }
+    void SetSamplerParameters(int s, bool l, uint32_t a, uint32_t b) override { in.SetSamplerParameters(s, l, a, b); }
+    void SetDepthTestAndMask(bool t, bool m) override { in.SetDepthTestAndMask(t, m); }
+    void SetZmodeDecal(bool d) override { in.SetZmodeDecal(d); }
+    void SetViewport(int x, int y, int w, int h) override
+    {
+        viewport = {x, y, w, h};
+        const auto area = MapWorldRect(viewport);
+        in.SetViewport(area.x, area.y, area.width, area.height);
+    }
+    void SetScissor(int x, int y, int w, int h) override
+    {
+        scissor = {x, y, w, h};
+        const auto area = MapWorldRect(scissor);
+        in.SetScissor(area.x, area.y, area.width, area.height);
+    }
+    void SetUseAlpha(bool a) override { in.SetUseAlpha(a); }
+    void DrawTriangles(float b[], size_t n, size_t t) override
+    {
+        // The composite covers what the world pass drew: the union of the scissors of its draws. It leaves the picture
+        // behind the pass intact outside that area, whichever draw comes first.
+        if (world_bound && scissor.width > 0 && scissor.height > 0) {
+            world_clip = world_drawn ? UnionRect(world_clip, scissor) : scissor;
+            world_drawn = true;
+        }
+#if RAGE_NATIVE_SETTINGS
+        // A range drawn in place is sealed on its one surface, over the union of its draws' scissors.
+        if (in_world && !world_bound && scissor.width > 0 && scissor.height > 0) {
+            seal_clip = seal_drawn ? UnionRect(seal_clip, scissor) : scissor;
+            if (!seal_drawn) seal_id = drawing_id;
+            seal_drawn = true;
+            seal_mixed = seal_mixed || drawing_id == -1 || drawing_id != seal_id;
+        }
+#endif
+        if (active_color != -1) active_dirty = true;
+        in.DrawTriangles(b, n, t);
+    }
+    void Init() override { in.Init(); }
+    void OnResize() override { in.OnResize(); }
+    void StartFrame() override { in.StartFrame(); }
+    void EndFrame() override { in.EndFrame(); }
+    void FinishRender() override { in.FinishRender(); }
+    int CreateFramebuffer() override { return in.CreateFramebuffer(); }
+    void UpdateFramebufferParameters(int id, uint32_t w, uint32_t h, uint32_t msaa, bool invert, bool target, bool depth,
+                                     bool extract) override
+    {
+        in.UpdateFramebufferParameters(id, w, h, msaa, invert, target, depth, extract);
+        if (auto surface = color_surfaces.find(id); surface != color_surfaces.end()) {
+            surface->second.width = w;
+            surface->second.height = h;
+        }
+#if RAGE_NATIVE_SETTINGS
+        // A render target the GL (re)allocates holds undefined texels until something draws them: whatever the memory
+        // last held on NVIDIA, zeros on Mesa. The in place seal reads a view's depth across its whole clip, a replay
+        // draws onto a sub-surface it never cleared, and the present shows the colour, so the same frame came out
+        // differently per driver and per allocation (random dark seams and flicker on NVIDIA only). A new image starts
+        // as the cleared image Fast3D draws on: colour black, depth far.
+        if (id != 0 && target && msaa <= 1 && Allocated(id, w, h)) {
+            in.StartDrawToFramebuffer(id, 0.0f);
+            in.ClearFramebuffer(true, depth);
+            in.StartDrawToFramebuffer(bound_id, 0.0f);
+            if (world_bound) world_pass->Bind();
+        }
+#endif
+    }
+    void StartDrawToFramebuffer(int id, float noise) override
+    {
+        if (active_color != -1 && active_color != id) {
+            if (active_dirty) {
+                in.ResolveMSAAColorBuffer(active_color, active_draw);
+                active_dirty = false;
+            }
+            active_color = -1;
+        }
+        auto entry = color_surfaces.find(id);
+#if RAGE_NATIVE_SETTINGS
+        drawing_id = entry != color_surfaces.end() && color_samples <= 1 ? id : -1;
+#endif
+        if (entry == color_surfaces.end() || color_samples <= 1) {
+            if (entry != color_surfaces.end()) entry->second.samples = 0;
+            BindInner(id, noise);
+            if (in_world && id == world_id && entry != color_surfaces.end()) {
+                if (!world_bound) {
+                    native_width = entry->second.width;
+                    native_height = entry->second.height;
+                    uint32_t w, h;
+                    n64c_world_scale_size(world_scale, native_width, native_height, &w, &h);
+                    world_width = w;
+                    world_height = h;
+                    world_bound = world_pass->Begin(w, h, world_scale > 100);
+                    if (world_bound) {
+                        world_pass->Bind();
+                        in.ClearFramebuffer(true, true);
+                    }
+                    world_clip = {};
+                    world_drawn = false;
+                }
+                if (world_bound) {
+                    world_pass->Bind();
+                    SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+                    SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
+                }
+            }
+            return;
+        }
+        auto& surface = entry->second;
+        if (surface.draw == -1)
+            surface.draw = create_color_target ? create_color_target() : in.CreateFramebuffer();
+        const bool reallocate = surface.samples != color_samples || surface.draw_width != surface.width ||
+                                surface.draw_height != surface.height;
+        if (reallocate) {
+            in.UpdateFramebufferParameters(surface.draw, surface.width, surface.height, color_samples, true, true, true, true);
+            surface.samples = color_samples;
+            surface.draw_width = surface.width;
+            surface.draw_height = surface.height;
+            surface.complete = !color_target_complete || color_target_complete();
+        }
+        if (!surface.complete) {
+            active_color = -1;
+            BindInner(id, noise);
+            return;
+        }
+        active_color = id;
+        active_draw = surface.draw;
+        BindInner(active_draw, noise);
+        if (reallocate) {
+            in.ClearFramebuffer(true, true);
+            active_dirty = true;
+        }
+    }
+#if RAGE_NATIVE_SETTINGS
+    void CopyFramebuffer(int d, int s, int a, int b, int c, int e, int f, int g, int h, int i, bool filtered = false) override
+    {
+        ResolveActiveColor(s);
+        in.CopyFramebuffer(d, s, a, b, c, e, f, g, h, i, filtered);
+    }
+#else
+    void CopyFramebuffer(int d, int s, int a, int b, int c, int e, int f, int g, int h, int i) override
+    {
+        ResolveActiveColor(s);
+        in.CopyFramebuffer(d, s, a, b, c, e, f, g, h, i);
+    }
+#endif
+    void ClearFramebuffer(bool c, bool d) override
+    {
+        if (active_color != -1 && c) active_dirty = true;
+        in.ClearFramebuffer(c, d);
+    }
+    void ClearDepthRegion(int x, int y, int w, int h) override
+    {
+        const auto area = MapWorldRect({x, y, w, h});
+        in.ClearDepthRegion(area.x, area.y, area.width, area.height);
+    }
+    void ReadFramebufferToCPU(int id, uint32_t w, uint32_t h, uint16_t* b) override
+    {
+        ResolveActiveColor(id);
+        in.ReadFramebufferToCPU(id, w, h, b);
+    }
+    void ResolveMSAAColorBuffer(int t, int s) override { in.ResolveMSAAColorBuffer(t, s); }
+    std::unordered_map<std::pair<float, float>, uint16_t, Fast::hash_pair_ff>
+    GetPixelDepth(int id, const std::set<std::pair<float, float>>& c) override { return in.GetPixelDepth(id, c); }
+    void* GetFramebufferTextureId(int id) override
+    {
+        ResolveActiveColor(id);
+        return in.GetFramebufferTextureId(id);
+    }
+#if RAGE_NATIVE_SETTINGS
+    void* GetFramebufferDepthTextureId(int id) override { return in.GetFramebufferDepthTextureId(id); }
+#endif
+    void SelectTextureFb(int id) override
+    {
+        ResolveActiveColor(id);
+        in.SelectTextureFb(id);
+    }
+    void DeleteTexture(uint32_t id) override { in.DeleteTexture(id); }
+    void SetTextureFilter(Fast::FilteringMode m) override { in.SetTextureFilter(m); }
+    Fast::FilteringMode GetTextureFilter() override { return in.GetTextureFilter(); }
+    void SetSrgbMode() override { in.SetSrgbMode(); }
+    ImTextureID GetTextureById(int id) override { return in.GetTextureById(id); }
+    void SetCurrentPrimDepth(float d) override { in.SetCurrentPrimDepth(d); }
+
+  private:
+    F3dWorldRect MapWorldRect(F3dWorldRect r) const
+    {
+        if (!world_bound) return r;
+        const auto scale = [](int edge, int from, int to) {
+            const int64_t product = (int64_t)edge * to;
+            return (int)((product + (product < 0 ? -from / 2 : from / 2)) / from);
+        };
+        const int x0 = scale(r.x, native_width, world_width), y0 = scale(r.y, native_height, world_height);
+        const int x1 = scale(r.x + r.width, native_width, world_width);
+        const int y1 = scale(r.y + r.height, native_height, world_height);
+        return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
+    }
+
+#if RAGE_NATIVE_SETTINGS
+    // The surface the range drew into is still bound: Fast3D switches targets only through StartDrawToFramebuffer. The
+    // seal reads that single sampled surface's own colour and depth textures in place.
+    void SealInPlace()
+    {
+        if (!seal_drawn || seal_mixed) return;
+        const auto surface = color_surfaces.find(seal_id);
+        if (surface == color_surfaces.end()) return;
+        const F3dWorldSurface textures{(uint32_t)(uintptr_t)in.GetFramebufferTextureId(seal_id),
+                                       (uint32_t)(uintptr_t)in.GetFramebufferDepthTextureId(seal_id),
+                                       (int)surface->second.width, (int)surface->second.height};
+        world_pass->SealInPlace(textures, seal_clip);
+        SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+        SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
+    }
+#endif
+
+    // Every target the inner backend draws to is bound here, so a clear of a new image can bind it back.
+    void BindInner(int id, float noise)
+    {
+        bound_id = id;
+        in.StartDrawToFramebuffer(id, noise);
+    }
+#if RAGE_NATIVE_SETTINGS
+    // Whether the inner backend gave id a new single sampled image of w x h just now: the first allocation, or a size
+    // other than the one it held.
+    bool Allocated(int id, uint32_t w, uint32_t h)
+    {
+        const auto [held, added] = allocations.try_emplace(id, std::pair<uint32_t, uint32_t>{w, h});
+        if (added) return true;
+        if (held->second == std::pair<uint32_t, uint32_t>{w, h}) return false;
+        held->second = {w, h};
+        return true;
+    }
+#endif
+
+    void ResolveActiveColor(int id)
+    {
+        if (active_color != -1 && id == active_color && active_dirty) {
+            in.ResolveMSAAColorBuffer(active_color, active_draw);
+            active_dirty = false;
+        }
+    }
+
+    struct ColorSurface {
+        uint32_t width, height;
+        int draw = -1;
+        uint32_t samples = 0, draw_width = 0, draw_height = 0;
+        bool complete = false;
+    };
+    std::map<int, ColorSurface> color_surfaces;
+    uint32_t color_samples = 0;
+    int active_color = -1, active_draw = -1;
+    int bound_id = 0; // the target the inner backend draws to (BindInner)
+    bool active_dirty = false;
+    Fast::GfxRenderingAPI& in;
+    std::function<int()> create_color_target;
+    std::function<bool()> color_target_complete;
+    F3dWorldPass* world_pass = nullptr;
+    int world_id = -1, world_scale = 100;
+    int native_width = 0, native_height = 0, world_width = 0, world_height = 0;
+    bool in_world = false, world_bound = false, world_drawn = false;
+    F3dWorldRect viewport{}, scissor{}, world_clip{};
+#if RAGE_NATIVE_SETTINGS
+    int drawing_id = -1, seal_id = -1; // the surface drawn into now, and the one the open range drew into
+    bool seal_drawn = false, seal_mixed = false;
+    F3dWorldRect seal_clip{};
+    std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far
+#endif
+};
+} // namespace N64c

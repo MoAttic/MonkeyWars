@@ -1,0 +1,302 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "r_public.h"
+#include <math.h>
+#include <string.h>
+
+static_assert(sizeof(R_Vertex) == 9 * sizeof(float), "vertex layout must be packed");
+
+static bool finite_array(const float *values, size_t count) {
+    if (!values)
+        return false;
+    for (size_t i = 0; i < count; ++i)
+        if (!isfinite(values[i]))
+            return false;
+    return true;
+}
+
+void R_Begin(R_CommandList *list, const float clear[4]) {
+    if (!list)
+        return;
+    *list = (R_CommandList){0};
+    if (clear)
+        memcpy(list->clear, clear, sizeof(list->clear));
+    list->view_projection[0] = 1.0f;
+    list->view_projection[5] = 1.0f;
+    list->view_projection[10] = 1.0f;
+    list->view_projection[15] = 1.0f;
+}
+
+bool R_SetViewProjection(R_CommandList *list, const float matrix[16]) {
+    if (!list || !finite_array(matrix, 16))
+        return false;
+    memcpy(list->view_projection, matrix, sizeof(list->view_projection));
+    return true;
+}
+
+bool R_ValidateMesh(const R_Mesh *mesh) {
+    if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
+        mesh->vertex_count > R_MAX_VERTICES || mesh->index_count > R_MAX_INDICES ||
+        mesh->index_count % 3 || mesh->texture_count > R_MAX_TEXTURES ||
+        (mesh->texture_count && !mesh->textures) || !mesh->materials || !mesh->material_count ||
+        mesh->material_count > R_MAX_MATERIALS || !mesh->batches || !mesh->batch_count ||
+        mesh->batch_count > R_MAX_BATCHES)
+        return false;
+
+    size_t total_bytes = 0;
+    for (size_t i = 0; i < mesh->texture_count; ++i) {
+        const R_Texture *texture = &mesh->textures[i];
+        if (!texture->rgba8 || !texture->width || !texture->height ||
+            texture->width > R_MAX_TEXTURE_SIZE || texture->height > R_MAX_TEXTURE_SIZE ||
+            texture->width > (R_MAX_TEXTURE_BYTES - total_bytes) / ((size_t)4 * texture->height))
+            return false;
+        total_bytes += (size_t)texture->width * texture->height * 4u;
+    }
+    for (size_t i = 0; i < mesh->material_count; ++i) {
+        const R_Material *material = &mesh->materials[i];
+        if ((material->texture_index != R_TEXTURE_NONE &&
+             material->texture_index >= mesh->texture_count) ||
+            material->wrap_u > R_WRAP_MIRROR || material->wrap_v > R_WRAP_MIRROR ||
+            material->filter > R_FILTER_LINEAR || material->alpha_mode > R_ALPHA_BLEND ||
+            !isfinite(material->alpha_cutoff) || material->alpha_cutoff < 0.0f ||
+            material->alpha_cutoff > 1.0f)
+            return false;
+    }
+    size_t cursor = 0;
+    for (size_t i = 0; i < mesh->batch_count; ++i) {
+        const R_Batch *batch = &mesh->batches[i];
+        if (batch->first_index != cursor || !batch->index_count || batch->index_count % 3 ||
+            batch->index_count > mesh->index_count - cursor ||
+            batch->material_index >= mesh->material_count)
+            return false;
+        cursor += batch->index_count;
+    }
+    if (cursor != mesh->index_count)
+        return false;
+    for (size_t i = 0; i < mesh->vertex_count; ++i)
+        if (!finite_array(mesh->vertices[i].position, 3) ||
+            !finite_array(mesh->vertices[i].color, 4) || !finite_array(mesh->vertices[i].uv, 2))
+            return false;
+    for (size_t i = 0; i < mesh->index_count; ++i)
+        if (mesh->indices[i] >= mesh->vertex_count)
+            return false;
+    return true;
+}
+
+bool R_SubmitMesh(R_CommandList *list, const R_Mesh *mesh) {
+    if (!list || list->has_mesh || list->pass_count > 0 || !R_ValidateMesh(mesh))
+        return false;
+    list->mesh = *mesh;
+    list->has_mesh = true;
+    return true;
+}
+
+void R_PassInit(R_Pass *pass) {
+    if (!pass)
+        return;
+    *pass = (R_Pass){0};
+    pass->clear_depth = 1.0f;
+    pass->projection.matrix[0] = 1.0f;
+    pass->projection.matrix[5] = 1.0f;
+    pass->projection.matrix[10] = 1.0f;
+    pass->projection.matrix[15] = 1.0f;
+}
+
+R_DrawState R_DrawStateFromMaterial(const R_Material *material) {
+    R_DrawState state = {.depth_test = true,
+                         .depth_write = true,
+                         .cull_mode = R_CULL_NONE,
+                         .blend_mode = R_BLEND_NONE,
+                         .alpha_compare = R_ALPHA_COMPARE_NONE,
+                         .alpha_cutoff = 0.0f,
+                         .combiner_mode = R_COMBINER_MODULATE,
+                         .sampler = {.wrap_u = R_WRAP_REPEAT,
+                                     .wrap_v = R_WRAP_REPEAT,
+                                     .filter = R_FILTER_NEAREST}};
+    if (!material)
+        return state;
+    state.combiner_mode =
+        material->texture_index == R_TEXTURE_NONE ? R_COMBINER_UNTEXTURED : R_COMBINER_MODULATE;
+    state.sampler.wrap_u = material->wrap_u;
+    state.sampler.wrap_v = material->wrap_v;
+    state.sampler.filter = material->filter;
+    state.alpha_cutoff = material->alpha_cutoff;
+    if (material->alpha_mode == R_ALPHA_MASK) {
+        state.alpha_compare = R_ALPHA_COMPARE_THRESHOLD;
+    } else if (material->alpha_mode == R_ALPHA_BLEND) {
+        state.depth_write = false;
+        state.blend_mode = R_BLEND_ALPHA;
+    }
+    return state;
+}
+
+bool R_ValidateDrawState(const R_DrawState *state) {
+    if (!state)
+        return false;
+    return state->cull_mode <= R_CULL_BACK && state->blend_mode <= R_BLEND_PREMULTIPLIED &&
+           state->alpha_compare <= R_ALPHA_COMPARE_THRESHOLD && isfinite(state->alpha_cutoff) &&
+           state->alpha_cutoff >= 0.0f && state->alpha_cutoff <= 1.0f &&
+           state->combiner_mode <= R_COMBINER_DECAL &&
+           state->sampler.wrap_u <= R_WRAP_MIRROR && state->sampler.wrap_v <= R_WRAP_MIRROR &&
+           state->sampler.filter <= R_FILTER_LINEAR;
+}
+
+bool R_ValidateViewport(const R_Viewport *viewport) {
+    if (!viewport)
+        return false;
+    if (!viewport->enabled)
+        return true;
+    return isfinite(viewport->x) && isfinite(viewport->y) && isfinite(viewport->width) &&
+           isfinite(viewport->height) && isfinite(viewport->min_depth) &&
+           isfinite(viewport->max_depth) && viewport->x >= 0.0f && viewport->y >= 0.0f &&
+           viewport->width > 0.0f && viewport->width <= (float)R_MAX_TEXTURE_SIZE &&
+           viewport->height > 0.0f && viewport->height <= (float)R_MAX_TEXTURE_SIZE &&
+           viewport->min_depth >= 0.0f && viewport->min_depth <= 1.0f &&
+           viewport->max_depth >= 0.0f && viewport->max_depth <= 1.0f &&
+           viewport->min_depth <= viewport->max_depth;
+}
+
+bool R_ValidateScissor(const R_Scissor *scissor) {
+    if (!scissor)
+        return false;
+    if (!scissor->enabled)
+        return true;
+    return scissor->x >= 0 && scissor->y >= 0 && scissor->width > 0 && scissor->height > 0 &&
+           scissor->width <= R_MAX_TEXTURE_SIZE && scissor->height <= R_MAX_TEXTURE_SIZE;
+}
+
+bool R_ValidateFog(const R_FogState *fog) {
+    if (!fog)
+        return false;
+    if (fog->mode > R_FOG_VERTEX_FACTOR)
+        return false;
+    if (!fog->enabled)
+        return true;
+    if (!finite_array(fog->color, 4))
+        return false;
+    for (size_t i = 0; i < 4; ++i)
+        if (fog->color[i] < 0.0f || fog->color[i] > 1.0f)
+            return false;
+    return isfinite(fog->near_plane) && isfinite(fog->far_plane) &&
+           fog->far_plane > fog->near_plane;
+}
+
+bool R_ValidateLight(const R_LightState *light) {
+    if (!light)
+        return false;
+    if (!light->enabled)
+        return true;
+    if (!finite_array(light->ambient, 3) || !finite_array(light->diffuse_color, 3) ||
+        !finite_array(light->diffuse_direction, 3))
+        return false;
+    for (size_t i = 0; i < 3; ++i) {
+        if (light->ambient[i] < 0.0f || light->ambient[i] > 1.0f ||
+            light->diffuse_color[i] < 0.0f || light->diffuse_color[i] > 1.0f ||
+            light->diffuse_direction[i] < -1.0f || light->diffuse_direction[i] > 1.0f)
+            return false;
+    }
+    return true;
+}
+
+bool R_ValidatePass(const R_Pass *pass) {
+    if (!pass)
+        return false;
+    if ((pass->clear_flags & ~(uint32_t)R_CLEAR_ALL) != 0 || !finite_array(pass->clear_color, 4) ||
+        !isfinite(pass->clear_depth) || pass->clear_depth < 0.0f || pass->clear_depth > 1.0f ||
+        !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
+        !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
+        !R_ValidateLight(&pass->lighting) || pass->draw_state_count > R_MAX_DRAW_STATES ||
+        (pass->draw_state_count > 0 && !pass->draw_states))
+        return false;
+    for (size_t i = 0; i < pass->draw_state_count; ++i)
+        if (!R_ValidateDrawState(&pass->draw_states[i]))
+            return false;
+    if (pass->has_mesh) {
+        if (!R_ValidateMesh(&pass->mesh))
+            return false;
+        for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
+            const R_Batch *batch = &pass->mesh.batches[i];
+            if (pass->draw_state_count > 0) {
+                if (batch->draw_state_index >= pass->draw_state_count)
+                    return false;
+            } else if (batch->draw_state_index != 0) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
+    if (!list || list->has_mesh || list->pass_count >= R_MAX_PASSES || !R_ValidatePass(pass))
+        return false;
+    list->passes[list->pass_count++] = *pass;
+    return true;
+}
+
+static size_t mesh_texture_bytes(const R_Mesh *mesh) {
+    size_t bytes = 0;
+    for (size_t i = 0; i < mesh->texture_count; ++i)
+        bytes += (size_t)mesh->textures[i].width * mesh->textures[i].height * 4u;
+    return bytes;
+}
+
+bool R_Validate(const R_CommandList *list) {
+    if (!list || !finite_array(list->clear, 4) || !finite_array(list->view_projection, 16) ||
+        list->pass_count > R_MAX_PASSES)
+        return false;
+    if (list->has_mesh && list->pass_count > 0)
+        return false;
+    if (list->has_mesh && !R_ValidateMesh(&list->mesh))
+        return false;
+    size_t total_vertices = 0;
+    size_t total_indices = 0;
+    for (size_t i = 0; i < list->pass_count; ++i) {
+        if (!R_ValidatePass(&list->passes[i]))
+            return false;
+        if (list->passes[i].has_mesh) {
+            if (list->passes[i].mesh.vertex_count > R_MAX_VERTICES - total_vertices ||
+                list->passes[i].mesh.index_count > R_MAX_INDICES - total_indices)
+                return false;
+            total_vertices += list->passes[i].mesh.vertex_count;
+            total_indices += list->passes[i].mesh.index_count;
+        }
+    }
+    return true;
+}
+
+void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
+    if (!stats)
+        return;
+    *stats = (R_RenderStats){0};
+    if (!list)
+        return;
+    stats->retired_gbi_commands = list->retired_gbi_commands;
+    if (list->pass_count > 0) {
+        stats->pass_count = (uint32_t)list->pass_count;
+        for (size_t i = 0; i < list->pass_count; ++i) {
+            const R_Pass *pass = &list->passes[i];
+            if (!pass->has_mesh)
+                continue;
+            stats->batch_count += (uint32_t)pass->mesh.batch_count;
+            stats->triangle_count += (uint32_t)(pass->mesh.index_count / 3u);
+            bool seen = false;
+            for (size_t prev = 0; prev < i; ++prev) {
+                if (list->passes[prev].has_mesh &&
+                    list->passes[prev].mesh.textures == pass->mesh.textures &&
+                    list->passes[prev].mesh.texture_count == pass->mesh.texture_count) {
+                    seen = true;
+                    break;
+                }
+            }
+            if (!seen)
+                stats->texture_bytes += (uint64_t)mesh_texture_bytes(&pass->mesh);
+        }
+    } else {
+        stats->pass_count = 1u;
+        if (list->has_mesh) {
+            stats->batch_count = (uint32_t)list->mesh.batch_count;
+            stats->triangle_count = (uint32_t)(list->mesh.index_count / 3u);
+            stats->texture_bytes = (uint64_t)mesh_texture_bytes(&list->mesh);
+        }
+    }
+}

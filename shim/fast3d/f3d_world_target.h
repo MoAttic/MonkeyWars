@@ -1,0 +1,494 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include "f3d_report_once.h"
+#include "f3d_shader_gl.h"
+#include "f3d_world_pass.h"
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <initializer_list>
+
+namespace N64c {
+// Temporary colour and depth attachments. Fast3D retains the original surface ID.
+//
+// The cartridge clears each view with a fill rectangle in its fog colour (Camera_SetupViewportAndFog), inside the world
+// pass, and its level meshes meet at T junctions whose vertices sit a fraction of a pixel off the long edge. The RDP
+// draws those meshes with coverage anti-aliasing: a pixel any triangle partly covers is written, so a gap narrower than
+// a pixel never shows the fill. OpenGL writes a pixel only when its centre is inside a triangle, so each such gap leaves a
+// row of single pixels in the fog colour (red under a red fog). Multisampling softens them, and it is off on software
+// GL, which shows each one at full strength. The seal pass gives those pixels back the surface around them before the
+// composite: a pixel whose depth lies behind the surfaces on both sides of it along an axis is a gap seen through, and it
+// takes the mean of those two neighbours. Every other pixel is copied unchanged.
+//
+// A view at another render scale is drawn here and sealed in End. A view at the native scale, or one the world target
+// cannot draw, is drawn straight into the game's surface and sealed there (SealInPlace). The in place seal reads the
+// surface's own colour and depth textures, shades only the clip and copies only the clip back: no pixel of the surface
+// is copied out first, and a split screen view costs its own area, not the whole surface.
+class F3dWorldTarget final : public F3dWorldPass {
+  public:
+    bool Warmup() { return PrepareSealProgram() && PrepareAreaProgram(); }
+    bool Begin(uint32_t width, uint32_t height, bool area) override;
+    void Bind() const override { glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer); }
+    void End(int target_width, int target_height, F3dWorldRect clip, bool area) override;
+    void SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip) override;
+    void SetSmooth(bool enabled) { smooth = enabled; }
+    void Destroy();
+
+  private:
+    // Fast3D caches the program, textures and samplers it bound, so everything the seal and the composite touch goes
+    // back as it was, with target bound for drawing and reading.
+    class KeepState {
+      public:
+        explicit KeepState(GLuint target);
+        ~KeepState();
+
+      private:
+        GLuint target;
+        GLint scissor_box[4], viewport[4], program, vao, unit, texture[2], sampler[2];
+        bool scissor, blend, depth_test, cull;
+    };
+    // One colour (RGBA8) or depth (DEPTH24_STENCIL8) image of width x height, the size the caller keeps for it.
+    struct Image {
+        GLuint framebuffer = 0, texture = 0;
+        int width = 0, height = 0;
+        bool complete = false;
+    };
+    bool PrepareTarget(int width, int height);
+    bool PrepareSealed(int width, int height);
+    bool PrepareAreaProgram();
+    bool PrepareSealProgram();
+    // Seals color and depth (both of the sealed image's size) inside bounds into the sealed image, shading only shade.
+    void Seal(GLuint color_texture, GLuint depth_texture, F3dWorldRect bounds, F3dWorldRect shade) const;
+    GLint native_framebuffer = 0;
+    bool smooth = false;
+    // The world target at the render scale: its framebuffer, colour and depth. The in place seal never allocates it.
+    Image target;
+    GLuint depth = 0;
+    // The sealed colour: the seal writes it, and the composite or the copy back reads it.
+    Image sealed;
+    GLuint program = 0, vao = 0, seal_program = 0;
+    GLint destination_size = -1, seal_color = -1, seal_depth = -1, seal_bounds = -1;
+    int reported_native_width = 0, reported_native_height = 0;
+    int reported_width = 0, reported_height = 0;
+    bool reported_smooth = false;
+};
+
+inline const char* WorldShaderVersion()
+{
+#ifdef USE_OPENGLES
+    return "#version 300 es\nprecision highp float;\nprecision highp int;\n";
+#else
+    return "#version 330 core\n";
+#endif
+}
+
+// One triangle that covers the viewport.
+inline const char* WorldCoverVertex()
+{
+    return R"(
+        void main() {
+            gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0,
+                               gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+        }
+    )";
+}
+
+// r on a surface of from_width x from_height mapped to one of to_width x to_height, each edge rounded to the nearest
+// pixel as F3dTargetSync maps the world pass's viewports and scissors.
+inline F3dWorldRect ScaleWorldRect(F3dWorldRect r, int from_width, int from_height, int to_width, int to_height)
+{
+    const auto scale = [](int edge, int from, int to) {
+        const int64_t product = (int64_t)edge * to;
+        return (int)((product + (product < 0 ? -from / 2 : from / 2)) / from);
+    };
+    const int x0 = scale(r.x, from_width, to_width), y0 = scale(r.y, from_height, to_height);
+    const int x1 = scale(r.x + r.width, from_width, to_width);
+    const int y1 = scale(r.y + r.height, from_height, to_height);
+    return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
+}
+
+inline F3dWorldTarget::KeepState::KeepState(GLuint target) : target(target)
+{
+    glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
+    scissor = glIsEnabled(GL_SCISSOR_TEST);
+    blend = glIsEnabled(GL_BLEND);
+    depth_test = glIsEnabled(GL_DEPTH_TEST);
+    cull = glIsEnabled(GL_CULL_FACE);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    for (GLuint i = 0; i < 2; ++i) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture[i]);
+        glGetIntegerv(GL_SAMPLER_BINDING, &sampler[i]);
+    }
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+}
+
+inline F3dWorldTarget::KeepState::~KeepState()
+{
+    glUseProgram(program);
+    glBindVertexArray(vao);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    if (blend) glEnable(GL_BLEND);
+    if (depth_test) glEnable(GL_DEPTH_TEST);
+    if (cull) glEnable(GL_CULL_FACE);
+    for (GLuint i = 0; i < 2; ++i) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, texture[i]);
+        glBindSampler(i, sampler[i]);
+    }
+    glActiveTexture(unit);
+    glBindFramebuffer(GL_FRAMEBUFFER, target);
+    glScissor(scissor_box[0], scissor_box[1], scissor_box[2], scissor_box[3]);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    else glDisable(GL_SCISSOR_TEST);
+}
+
+// Whether an image of w x h fits the GL's texture and viewport limits.
+inline bool WorldImageFits(int w, int h)
+{
+    GLint max_texture, max_viewport[2];
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
+    glGetIntegerv(GL_MAX_VIEWPORT_DIMS, max_viewport);
+    return w > 0 && h > 0 && w <= max_texture && h <= max_texture && w <= max_viewport[0] && h <= max_viewport[1];
+}
+
+// Allocates the 2D texture image of w x h (nearest filtering, no depth compare) and attaches it to framebuffer at
+// attachment. Leaves framebuffer bound and texture bound to the active unit.
+inline void WorldImageAttach(GLuint framebuffer, GLenum attachment, GLuint texture, GLint format, GLenum layout,
+                             GLenum type, int w, int h)
+{
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    if (attachment == GL_DEPTH_STENCIL_ATTACHMENT) glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+    glTexImage2D(GL_TEXTURE_2D, 0, format, w, h, 0, layout, type, nullptr);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, attachment, GL_TEXTURE_2D, texture, 0);
+}
+
+// An image that cannot be allocated is reported once per size and cause: the view it was for is drawn unsealed.
+inline void ReportWorldImage(const char* image, int w, int h, const char* cause)
+{
+    static ReportOnce reported;
+    char line[160];
+    std::snprintf(line, sizeof line, "world %s image %dx%d %s", image, w, h, cause);
+    if (reported.First(line)) std::fprintf(stderr, "boot-gl: %s\n", line);
+}
+
+// The world target's colour and depth at w x h. A depth texture, not a renderbuffer: the seal pass reads it. Its format
+// is the one Fast3D gives each colour image's depth, so depth blits either way between them.
+inline bool F3dWorldTarget::PrepareTarget(int w, int h)
+{
+    if (target.width == w && target.height == h) return target.complete;
+    if (!WorldImageFits(w, h)) {
+        ReportWorldImage("target", w, h, "exceeds the GL limits");
+        return false;
+    }
+    GLint draw, read, texture;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    if (!target.framebuffer) {
+        glGenFramebuffers(1, &target.framebuffer);
+        glGenTextures(1, &target.texture);
+        glGenTextures(1, &depth);
+    }
+    WorldImageAttach(target.framebuffer, GL_COLOR_ATTACHMENT0, target.texture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, w, h);
+    WorldImageAttach(target.framebuffer, GL_DEPTH_STENCIL_ATTACHMENT, depth, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL,
+                     GL_UNSIGNED_INT_24_8, w, h);
+    target.complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    target.width = w;
+    target.height = h;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (!target.complete) ReportWorldImage("target", w, h, "is an incomplete framebuffer");
+    return target.complete;
+}
+
+// The sealed colour at w x h: the world target's size for the composite, the surface's for the in place seal.
+inline bool F3dWorldTarget::PrepareSealed(int w, int h)
+{
+    if (sealed.width == w && sealed.height == h) return sealed.complete;
+    if (!WorldImageFits(w, h)) {
+        ReportWorldImage("sealed", w, h, "exceeds the GL limits");
+        return false;
+    }
+    GLint draw, read, texture;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    if (!sealed.framebuffer) {
+        glGenFramebuffers(1, &sealed.framebuffer);
+        glGenTextures(1, &sealed.texture);
+    }
+    WorldImageAttach(sealed.framebuffer, GL_COLOR_ATTACHMENT0, sealed.texture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, w, h);
+    sealed.complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    sealed.width = w;
+    sealed.height = h;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (!sealed.complete) ReportWorldImage("sealed", w, h, "is an incomplete framebuffer");
+    return sealed.complete;
+}
+
+inline bool F3dWorldTarget::PrepareAreaProgram()
+{
+    if (program) return true;
+    // Per-axis destination footprints and overlapping source texel areas,
+    // expressed in integer units of one destination pixel width.
+    const char* fragment = R"(
+        uniform sampler2D source_pixels;
+        uniform ivec2 destination_size;
+        out vec4 color_out;
+        void main() {
+            ivec2 source_size = textureSize(source_pixels, 0);
+            ivec2 begin = ivec2(gl_FragCoord.xy) * source_size;
+            ivec2 end = begin + source_size;
+            ivec2 first = begin / destination_size;
+            ivec2 last = (end - 1) / destination_size;
+            vec4 sum = vec4(0.0);
+            for (int y = first.y; y <= last.y; ++y) {
+                int wy = min((y + 1) * destination_size.y, end.y) -
+                         max(y * destination_size.y, begin.y);
+                for (int x = first.x; x <= last.x; ++x) {
+                    int wx = min((x + 1) * destination_size.x, end.x) -
+                             max(x * destination_size.x, begin.x);
+                    sum += texelFetch(source_pixels, ivec2(x, y), 0) * (float(wx) * float(wy));
+                }
+            }
+            color_out = sum / (float(source_size.x) * float(source_size.y));
+        }
+    )";
+    program = BuildGlProgram("world composite", WorldShaderVersion(), WorldCoverVertex(), fragment);
+    if (!program) return false;
+    destination_size = glGetUniformLocation(program, "destination_size");
+    if (!vao) glGenVertexArrays(1, &vao);
+    return true;
+}
+
+inline bool F3dWorldTarget::PrepareSealProgram()
+{
+    if (seal_program) return true;
+    // A plane's window depth is affine across the screen, so the surface beside a pixel, carried one step on toward it,
+    // predicts the pixel's depth to within the 24-bit quantisation, far below kGap (256 of its steps). A gap seen through
+    // lies behind that prediction from both sides. A concave crease lies on one of the two planes and matches its
+    // prediction. A surface coming nearer toward the pixel is not carried on: its own depth is the bound, which keeps a
+    // steep side from hiding the gap behind it. The two straight axes cover a seam at any angle. The pixel where two seams
+    // meet has a seam beside it on both, and takes its diagonal neighbours only when every side of it that is not a
+    // nearer surface is such a seam pixel: a pixel seen between two surfaces that touch at a corner keeps its own. On the
+    // edge of the view only one side lies inside: there a pixel is a gap when it lies behind the surface
+    // inside the view and its run along the edge, no longer than kNotch each way, ends at a nearer surface on both sides,
+    // as a seam crossing the edge does. Real geometry crossing the edge runs on along it and keeps its pixels.
+    const char* fragment = R"(
+        uniform highp sampler2D world_color;
+        uniform highp sampler2D world_depth;
+        uniform ivec4 bounds;
+        out vec4 color_out;
+        const float kGap = 1.0 / 65536.0;
+        const int kNotch = 3;
+        float depth_at(ivec2 p) { return texelFetch(world_depth, p, 0).r; }
+        bool inside(ivec2 p) { return all(greaterThanEqual(p, bounds.xy)) && all(lessThanEqual(p, bounds.zw)); }
+        // Whether depth d at p lies behind the surface at p + s, carried on to p when it recedes toward p. The carried
+        // reach is never nearer than the neighbour itself, so a pixel not behind the neighbour needs no second read:
+        // most pixels of a frame stop at one depth read per side.
+        bool behind(ivec2 p, ivec2 s, float d) {
+            ivec2 n = p + s;
+            if (!inside(n)) return false;
+            float dn = depth_at(n);
+            if (d <= dn + kGap) return false;
+            float reach = dn;
+            if (inside(n + s)) reach += max(dn - depth_at(n + s), 0.0);
+            return d > reach + kGap;
+        }
+        // Whether p lies behind the surfaces on both sides of it along s.
+        bool across(ivec2 p, ivec2 s, float d) { return behind(p, s, d) && behind(p, -s, d); }
+        bool straight(ivec2 p, float d) { return across(p, ivec2(1, 0), d) || across(p, ivec2(0, 1), d); }
+        // Whether p is where seams meet: each side of it that is not a nearer surface is a seam pixel sealed straight.
+        bool junction(ivec2 p, float d) {
+            for (int i = 0; i < 4; ++i) {
+                ivec2 n = p + (i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(0, 1) : ivec2(0, -1));
+                if (!inside(n)) return false;
+                float dn = depth_at(n);
+                if (d <= dn + kGap && !straight(n, dn)) return false;
+            }
+            return true;
+        }
+        // Whether the run of gap pixels from p along t ends at a nearer surface within kNotch pixels.
+        bool closed(ivec2 p, ivec2 inward, ivec2 t, float d) {
+            for (int k = 1; k <= kNotch; ++k) {
+                ivec2 q = p + k * t;
+                if (!inside(q)) return false;
+                float dq = depth_at(q);
+                if (behind(q, inward, dq)) continue;
+                return d > dq + kGap;
+            }
+            return false;
+        }
+        void main() {
+            ivec2 p = ivec2(gl_FragCoord.xy);
+            vec4 own = texelFetch(world_color, p, 0);
+            if (!inside(p)) {
+                color_out = own;
+                return;
+            }
+            float d = depth_at(p);
+            vec4 sum = vec4(0.0);
+            float count = 0.0;
+            for (int i = 0; i < 2; ++i) {
+                ivec2 s = i == 0 ? ivec2(1, 0) : ivec2(0, 1);
+                if (across(p, s, d)) {
+                    sum += texelFetch(world_color, p - s, 0) + texelFetch(world_color, p + s, 0);
+                    count += 2.0;
+                }
+            }
+            for (int i = 0; i < 2 && count == 0.0; ++i) {
+                ivec2 s = i == 0 ? ivec2(1, 1) : ivec2(1, -1);
+                if (across(p, s, d) && junction(p, d)) {
+                    sum += texelFetch(world_color, p - s, 0) + texelFetch(world_color, p + s, 0);
+                    count += 2.0;
+                }
+            }
+            for (int i = 0; i < 2 && count == 0.0; ++i) {
+                ivec2 s = i == 0 ? ivec2(1, 0) : ivec2(0, 1);
+                bool low = !inside(p - s), high = !inside(p + s);
+                if (low == high) continue;
+                ivec2 inward = low ? s : -s, t = s.yx;
+                if (behind(p, inward, d) && closed(p, inward, t, d) && closed(p, inward, -t, d)) {
+                    sum = texelFetch(world_color, p + inward, 0);
+                    count = 1.0;
+                }
+            }
+            color_out = count > 0.0 ? sum / count : own;
+        }
+    )";
+    seal_program = BuildGlProgram("world seal", WorldShaderVersion(), WorldCoverVertex(), fragment);
+    if (!seal_program) return false;
+    seal_color = glGetUniformLocation(seal_program, "world_color");
+    seal_depth = glGetUniformLocation(seal_program, "world_depth");
+    seal_bounds = glGetUniformLocation(seal_program, "bounds");
+    if (!vao) glGenVertexArrays(1, &vao);
+    return true;
+}
+
+inline bool F3dWorldTarget::Begin(uint32_t w, uint32_t h, bool area)
+{
+    if (w > INT32_MAX || h > INT32_MAX || !PrepareSealProgram() || (area && !PrepareAreaProgram()) ||
+        !PrepareTarget((int)w, (int)h) || !PrepareSealed((int)w, (int)h))
+        return false;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &native_framebuffer);
+    return native_framebuffer != 0;
+}
+
+// Draws color, its gaps inside bounds sealed, into the sealed image, writing only the pixels inside shade. The seal
+// reads no pixel outside bounds, so a shade of bounds leaves every pixel it needs. The caller keeps the GL state it
+// changes.
+inline void F3dWorldTarget::Seal(GLuint color_texture, GLuint depth_texture, F3dWorldRect bounds,
+                                 F3dWorldRect shade) const
+{
+    const int x0 = std::max(bounds.x, 0), y0 = std::max(bounds.y, 0);
+    const int x1 = std::min(bounds.x + bounds.width, sealed.width) - 1;
+    const int y1 = std::min(bounds.y + bounds.height, sealed.height) - 1;
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sealed.framebuffer);
+    glViewport(0, 0, sealed.width, sealed.height);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(shade.x, shade.y, shade.width, shade.height);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, depth_texture);
+    glBindSampler(1, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, color_texture);
+    glBindSampler(0, 0);
+    glBindVertexArray(vao);
+    glUseProgram(seal_program);
+    glUniform1i(seal_color, 0);
+    glUniform1i(seal_depth, 1);
+    glUniform4i(seal_bounds, x0, y0, x1, y1);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
+{
+    const GLuint native = (GLuint)native_framebuffer;
+    const int width = target.width, height = target.height;
+    if (tw != reported_native_width || th != reported_native_height ||
+        width != reported_width || height != reported_height || smooth != reported_smooth) {
+        std::fprintf(stderr, "boot-render-scale: world=%dx%d native=%dx%d filter=%s\n",
+                     width, height, tw, th, area ? "area" : smooth ? "smooth" : "sharp");
+        reported_native_width = tw;
+        reported_native_height = th;
+        reported_width = width;
+        reported_height = height;
+        reported_smooth = smooth;
+    }
+    {
+        KeepState keep(native);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, target.framebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, tw, th, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        // The world target holds this view alone: its edges are the clip's, at the world scale. The scaled composite
+        // filters across the clip's edge, so every pixel of the sealed image is drawn.
+        Seal(target.texture, depth, ScaleWorldRect(clip, tw, th, width, height), {0, 0, width, height});
+
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(clip.x, clip.y, clip.width, clip.height);
+        if (!area) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, sealed.framebuffer);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, tw, th,
+                              GL_COLOR_BUFFER_BIT, smooth ? GL_LINEAR : GL_NEAREST);
+        } else {
+            glBindTexture(GL_TEXTURE_2D, sealed.texture);
+            glViewport(0, 0, tw, th);
+            glUseProgram(program);
+            glUniform2i(destination_size, tw, th);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+    }
+    native_framebuffer = 0;
+}
+
+// The seal reads the surface's colour and depth where they are and writes the clip into the sealed image, whose clip
+// alone is copied back. Every pixel the seal leaves comes back unchanged and no pixel outside the clip is touched.
+inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip)
+{
+    GLint bound = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
+    const F3dWorldRect region = IntersectRect(clip, {0, 0, surface.width, surface.height});
+    if (bound == 0 || region.width <= 0 || region.height <= 0) return;
+    if (!surface.color || !surface.depth) {
+        ReportWorldImage("surface", surface.width, surface.height, "has no colour or depth texture to seal");
+        return;
+    }
+    if (!PrepareSealProgram() || !PrepareSealed(surface.width, surface.height)) return;
+    const GLuint native = (GLuint)bound;
+    KeepState keep(native);
+    Seal(surface.color, surface.depth, clip, region);
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, sealed.framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
+    const int x1 = region.x + region.width, y1 = region.y + region.height;
+    glBlitFramebuffer(region.x, region.y, x1, y1, region.x, region.y, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
+inline void F3dWorldTarget::Destroy()
+{
+    if (vao) glDeleteVertexArrays(1, &vao);
+    if (program) glDeleteProgram(program);
+    if (seal_program) glDeleteProgram(seal_program);
+    if (depth) glDeleteTextures(1, &depth);
+    for (Image* image : {&target, &sealed}) {
+        if (image->texture) glDeleteTextures(1, &image->texture);
+        if (image->framebuffer) glDeleteFramebuffers(1, &image->framebuffer);
+        *image = {};
+    }
+    vao = program = seal_program = depth = 0;
+}
+} // namespace N64c

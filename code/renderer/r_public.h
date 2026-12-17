@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef R_PUBLIC_H
+#define R_PUBLIC_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/* Mesh arrays remain caller-owned through Sys_Render. Resource image arrays
+ * remain immutable until the next successful Sys_SetRenderResources or shutdown.
+ * UV (0,0) addresses the top-left RGBA8 texel. Matrix depth is SDL_GPU 0..1. */
+enum {
+    R_MAX_VERTICES = 1048576,
+    R_MAX_INDICES = 3145728,
+    R_MAX_TEXTURES = 4096,
+    R_MAX_MATERIALS = 4096,
+    R_MAX_BATCHES = 65536,
+    R_MAX_PASSES = 64,
+    R_MAX_DRAW_STATES = 4096,
+    R_MAX_TEXTURE_SIZE = 16384,
+    R_MAX_TEXTURE_BYTES = 64 * 1024 * 1024
+};
+#define R_TEXTURE_NONE UINT32_MAX
+
+typedef enum { R_WRAP_REPEAT = 0, R_WRAP_CLAMP = 1, R_WRAP_MIRROR = 2 } R_Wrap;
+typedef enum { R_FILTER_NEAREST = 0, R_FILTER_LINEAR = 1 } R_Filter;
+typedef enum { R_ALPHA_OPAQUE = 0, R_ALPHA_MASK = 1, R_ALPHA_BLEND = 2 } R_AlphaMode;
+typedef enum { R_CULL_NONE = 0, R_CULL_FRONT = 1, R_CULL_BACK = 2 } R_CullMode;
+typedef enum {
+    R_BLEND_NONE = 0,
+    R_BLEND_ALPHA = 1,
+    R_BLEND_ADDITIVE = 2,
+    R_BLEND_PREMULTIPLIED = 3
+} R_BlendMode;
+typedef enum { R_ALPHA_COMPARE_NONE = 0, R_ALPHA_COMPARE_THRESHOLD = 1 } R_AlphaCompare;
+typedef enum {
+    R_COMBINER_MODULATE = 0,
+    R_COMBINER_UNTEXTURED = 1,
+    R_COMBINER_TEXTURE_ONLY = 2,
+    R_COMBINER_DECAL = 3
+} R_CombinerMode;
+typedef enum {
+    R_FOG_LINEAR_DEPTH = 0,
+    R_FOG_VERTEX_FACTOR = 1
+} R_FogMode;
+typedef enum {
+    R_CLEAR_NONE = 0,
+    R_CLEAR_COLOR = 1u << 0,
+    R_CLEAR_DEPTH = 1u << 1,
+    R_CLEAR_ALL = R_CLEAR_COLOR | R_CLEAR_DEPTH
+} R_ClearFlags;
+
+typedef struct {
+    float position[3];
+    float color[4];
+    float uv[2];
+} R_Vertex;
+typedef struct {
+    uint32_t width;
+    uint32_t height;
+    const uint8_t *rgba8;
+} R_Texture;
+typedef struct {
+    uint32_t texture_index;
+    uint32_t wrap_u;
+    uint32_t wrap_v;
+    uint32_t filter;
+    uint32_t alpha_mode;
+    float alpha_cutoff;
+} R_Material;
+typedef struct {
+    uint32_t wrap_u;
+    uint32_t wrap_v;
+    uint32_t filter;
+} R_SamplerState;
+typedef struct {
+    bool depth_test;
+    bool depth_write;
+    uint32_t cull_mode;
+    uint32_t blend_mode;
+    uint32_t alpha_compare;
+    float alpha_cutoff;
+    uint32_t combiner_mode;
+    R_SamplerState sampler;
+} R_DrawState;
+typedef struct {
+    uint32_t first_index;
+    uint32_t index_count;
+    uint32_t material_index;
+    uint32_t draw_state_index;
+} R_Batch;
+typedef struct R_Mesh {
+    const R_Vertex *vertices;
+    size_t vertex_count;
+    const uint32_t *indices;
+    size_t index_count;
+    const R_Texture *textures;
+    size_t texture_count;
+    const R_Material *materials;
+    size_t material_count;
+    const R_Batch *batches;
+    size_t batch_count;
+} R_Mesh;
+typedef struct {
+    float x;
+    float y;
+    float width;
+    float height;
+    float min_depth;
+    float max_depth;
+    bool enabled;
+} R_Viewport;
+typedef struct {
+    int32_t x;
+    int32_t y;
+    uint32_t width;
+    uint32_t height;
+    bool enabled;
+} R_Scissor;
+typedef struct {
+    float matrix[16];
+} R_Projection;
+typedef struct {
+    bool enabled;
+    uint32_t mode;
+    float color[4];
+    float near_plane;
+    float far_plane;
+} R_FogState;
+typedef struct {
+    bool enabled;
+    float ambient[3];
+    float diffuse_color[3];
+    float diffuse_direction[3];
+} R_LightState;
+typedef struct R_Pass {
+    R_Viewport viewport;
+    R_Scissor scissor;
+    uint32_t clear_flags;
+    float clear_color[4];
+    float clear_depth;
+    R_Projection projection;
+    R_FogState fog;
+    R_LightState lighting;
+    R_Mesh mesh;
+    bool has_mesh;
+    const R_DrawState *draw_states;
+    size_t draw_state_count;
+} R_Pass;
+typedef struct R_RenderStats {
+    uint64_t frame_us;
+    uint32_t pass_count;
+    uint32_t batch_count;
+    uint32_t triangle_count;
+    uint64_t texture_bytes;
+    uint64_t retired_gbi_commands;
+} R_RenderStats;
+typedef struct R_CommandList {
+    float clear[4];
+    float view_projection[16];
+    R_Mesh mesh;
+    bool has_mesh;
+    R_Pass passes[R_MAX_PASSES];
+    size_t pass_count;
+    uint64_t retired_gbi_commands;
+} R_CommandList;
+
+void R_Begin(R_CommandList *list, const float clear[4]);
+bool R_SetViewProjection(R_CommandList *list, const float matrix[16]);
+bool R_SubmitMesh(R_CommandList *list, const R_Mesh *mesh);
+void R_PassInit(R_Pass *pass);
+R_DrawState R_DrawStateFromMaterial(const R_Material *material);
+bool R_SubmitPass(R_CommandList *list, const R_Pass *pass);
+bool R_ValidateDrawState(const R_DrawState *state);
+bool R_ValidateViewport(const R_Viewport *viewport);
+bool R_ValidateScissor(const R_Scissor *scissor);
+bool R_ValidateFog(const R_FogState *fog);
+bool R_ValidateLight(const R_LightState *light);
+bool R_ValidatePass(const R_Pass *pass);
+bool R_ValidateMesh(const R_Mesh *mesh);
+bool R_Validate(const R_CommandList *list);
+void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats);
+#endif

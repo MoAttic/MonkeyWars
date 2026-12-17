@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+foreach(module renderer ui_draw)
+    add_executable(test_${module} test_${module}.c)
+    target_link_libraries(test_${module} PRIVATE rw_common rw_renderer rw_sound rw_input)
+    rw_warnings(test_${module})
+    add_test(NAME ${module} COMMAND test_${module})
+endforeach()
+# Missing displays fail this separate device target; they never silently skip it.
+add_executable(test_gpu test_gpu.c)
+target_link_libraries(test_gpu PRIVATE rw_renderer rw_platform)
+rw_warnings(test_gpu)
+add_executable(test_transition_capture test_transition_capture.c)
+target_link_libraries(test_transition_capture PRIVATE rw_renderer rw_platform)
+rw_warnings(test_transition_capture)
+add_custom_target(check-gpu
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_gpu.sh"
+        "$<TARGET_FILE:test_gpu>" "${CMAKE_CURRENT_BINARY_DIR}/gpu"
+    DEPENDS test_gpu
+    VERBATIM)
+get_property(module_tests DIRECTORY PROPERTY TESTS)
+if(module_tests)
+    set_tests_properties(${module_tests} PROPERTIES LABELS unit)
+endif()

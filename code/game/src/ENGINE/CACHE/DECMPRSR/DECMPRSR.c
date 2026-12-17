@@ -1,0 +1,184 @@
+#include "n64c_guest_os.h"
+#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#include "core/n64c_completion_queue.h"
+#endif
+#include "include_asm.h"
+#include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
+#include "COMMON/MANAGER.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/AIPROFILE.H"
+#include "COMMON/ENTRYRECAT18V3.H"
+#include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
+#include "TYPES.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "TYPES.H"
+#include "n64c_guest_os.h"
+#include "RESMGR/X_PLUS.H"
+
+extern void osCreateThread(void *, s32, void *, void *, void *, s32);
+
+void Cache_StartResourceLoadWorker(ResourceLoadWorker *worker, s32 id) {
+    osCreateMesgQueue(&worker->requests, worker->messages, 128);
+    XPlus_FillMemory(worker->stack, id, 0x1000);
+    osCreateThread(worker, id, &g_Cache_RunResourceLoadWorkerPackedAddress24, worker,
+                     worker->stack + sizeof(worker->stack), g_resourceLoadIdlePriority);
+    osStartThread(worker);
+}
+
+extern s32 osSetThreadPri(void *, s32);
+#if __SIZEOF_POINTER__ > 4
+extern s32 osJamMesg(OSMesgQueue *queue, OSMesg message, s32 block);
+#else
+#line 26
+extern s32 osJamMesg(OSMesgQueue *queue, void *message, s32 block);
+#endif
+#line 27
+
+
+
+
+
+
+
+s32 Cache_SubmitResourceLoadAndWait(ResourceLoadWorker *worker, ResourceLoadRequest *message) {
+    OSMesgQueue completionQueue;
+    s32 replyMessageStorage;
+    void *completedRequest;
+    s32 busyPriority;
+
+#if __SIZEOF_POINTER__ > 4
+    u32 qpin = n64c_guest_pin(&completionQueue);
+#endif
+    osCreateMesgQueue(&completionQueue, &replyMessageStorage, 1);
+    busyPriority = g_resourceLoadBusyPriority;
+#if __SIZEOF_POINTER__ > 4
+    GUEST_SET(message->replyQueue, &completionQueue);
+#else
+#line 42
+    message->replyQueue = &completionQueue;
+#endif
+#line 43
+    g_resourceLoadPriorityBoost = 2;
+    osSetThreadPri(worker, busyPriority);
+#if __SIZEOF_POINTER__ > 4
+    osJamMesg(&worker->requests, GUEST_WORD(OSMesg, message), 1);
+#else
+#line 45
+    osJamMesg(&worker->requests, message, 1);
+#endif
+#line 46
+#if __SIZEOF_POINTER__ > 4
+    { OSMesg completedMsg; osRecvMesg(&completionQueue, &completedMsg, 1); completedRequest = GUEST_PTR(completedMsg, void *); (void)completedRequest; }
+#if RAGE_NATIVE_SETTINGS
+    n64c_guest_release_queue(&completionQueue);
+#endif
+    n64c_guest_unpin(qpin);
+#else
+#line 46
+    osRecvMesg(&completionQueue, &completedRequest, 1);
+#endif
+#line 47
+    return 1;
+}
+
+s32 Cache_TrySubmitResourceLoad(ResourceLoadWorker *worker, ResourceRequest *request, void *replyQueue) {
+#if __SIZEOF_POINTER__ > 4
+    GUEST_SET(request->replyQueue, replyQueue);
+#else
+#line 51
+    request->replyQueue = replyQueue;
+#endif
+#line 52
+#if __SIZEOF_POINTER__ > 4
+    return ~osSendMesg(&worker->requests, GUEST_WORD(OSMesg, request), 0) != 0;
+#else
+#line 52
+    return ~osSendMesg(&worker->requests, request, 0) != 0;
+#endif
+#line 53
+}
+
+
+
+
+
+
+s32 Cache_WaitForResourceLoads(ResourceLoadWorker *resourceLoadWorker) {
+    if (resourceLoadWorker->requests.validCount != 0) {
+        do {
+            osSetThreadPri(resourceLoadWorker, g_resourceLoadBusyPriority);
+        } while (resourceLoadWorker->requests.validCount != 0);
+    }
+    return osSetThreadPri(resourceLoadWorker, g_resourceLoadIdlePriority);
+}
+
+#if defined(VERSION_US)
+void Cache_RunResourceLoadWorkerUs(ResourceLoadWorker *worker)
+{
+    ResourceRequest *request;
+    extern s32 g_gameFrameCounter;
+
+    for (;;) {
+        osRecvMesg(&worker->requests, (void **)&request, 1);
+        worker->timestamp = g_gameFrameCounter;
+        request->dispatch(request->argument, request);
+        osSendMesg(request->replyQueue, request, 1);
+    }
+}
+#endif
+
+#if defined(VERSION_EU)
+void Cache_RunResourceLoadWorkerEu(ResourceLoadWorker *worker)
+{
+    ResourceRequest *request;
+    extern s32 g_gameFrameCounter;
+
+    for (;;) {
+        osRecvMesg(&worker->requests, (void **)&request, 1);
+        worker->timestamp = g_gameFrameCounter;
+        request->dispatch(request->argument, request);
+        osSendMesg(request->replyQueue, request, 1);
+    }
+}
+#endif
+
+#if defined(VERSION_DE)
+void Cache_RunResourceLoadWorkerDe(ResourceLoadWorker *worker)
+{
+    ResourceRequest *request;
+    extern s32 g_gameFrameCounter;
+
+    for (;;) {
+        osRecvMesg(&worker->requests, (void **)&request, 1);
+        worker->timestamp = g_gameFrameCounter;
+        request->dispatch(request->argument, request);
+        osSendMesg(request->replyQueue, request, 1);
+    }
+}
+#endif
+
+#if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
+void Cache_RunResourceLoadWorkerEuX(ResourceLoadWorker *worker)
+{
+    ResourceRequest *request;
+    extern s32 g_gameFrameCounter;
+
+    for (;;) {
+#if __SIZEOF_POINTER__ > 4
+        OSMesg msg;
+        osRecvMesg(&worker->requests, &msg, 1);
+        request = GUEST_PTR(msg, ResourceRequest *);
+        worker->timestamp = g_gameFrameCounter;
+        GUEST_GET_CB(request->dispatch, void (*)(s32, ResourceRequest *))(request->argument, request);
+        osSendMesg(GUEST_GET(request->replyQueue, OSMesgQueue *), GUEST_WORD(OSMesg, request), 1);
+#else
+#line 121
+        osRecvMesg(&worker->requests, (void **)&request, 1);
+        worker->timestamp = g_gameFrameCounter;
+        request->dispatch(request->argument, request);
+        osSendMesg(request->replyQueue, request, 1);
+#endif
+#line 125
+    }
+}
+#endif

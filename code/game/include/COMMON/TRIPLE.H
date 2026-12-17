@@ -1,0 +1,790 @@
+#ifndef COMMON_TRIPLE_H
+#define COMMON_TRIPLE_H
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/LONE/g_pakDefaultPreviewTypeLabel.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/EFFECTRENDER.H"
+#include "COMMON/LENS_FLARE.H"
+#include "COMMON/APPROACHLOCATION.H"
+#include "COMMON/GLOBALS.H"
+#include "COMMON/SHARED_DEBUGFIELD.H"
+#include "COMMON/MENU_SETUP_VERSIONS.H"
+#include "COMMON/MENU_UI_PROVIDERS.H"
+extern float k_turretQuaternionAngleScale;
+extern float k_turretHeadingSineScale;
+extern float k_turretHeadingCosineScale;
+extern float k_turretAimHeightScale;
+extern float k_turretTurnLimitThreshold;
+extern float k_turretMaximumTurnScale;
+extern float k_turretNegativeAimTolerance;
+extern float k_turretPositiveAimTolerance;
+extern float k_gameplaySoundWeight_de;
+extern float k_actionFadeStrengthScale;
+extern float k_actionFadeMaximum;
+extern float k_triggeredMinArrivalRadius;
+extern float k_triggeredBlendCompleteThreshold;
+extern float k_triggeredBrakeEasePi;
+extern float k_triggeredBrakeFraction;
+extern float k_triggeredStopSpeedThreshold;
+extern float k_triggeredPauseDurationScale;
+extern float k_triggeredAccelEaseOne;
+extern float k_triggeredAccelEasePi;
+extern float k_triggeredAccelBlendHalf;
+extern float k_triggeredStartEaseOffset;
+extern float k_triggeredHeadingSmoothDegToRad;
+extern float k_triggeredSecondaryBlendDegToRad;
+extern float k_triggeredSecondarySmoothFactor;
+extern float k_triggeredTertiaryBlendDegToRad;
+extern float k_triggeredTertiarySmoothDegToRad;
+extern float k_triggeredInitialMotionScale;
+extern float g_jumpLinkStartDistance;
+extern float g_jumpLinkNegativeAimTolerance;
+extern float g_jumpLinkPositiveAimTolerance;
+extern float g_platformLinkStartDistance;
+extern float g_platformBoardingDistance;
+extern float g_platformRiderHorizontalTolerance;
+extern float g_platformExitEndpointDistance;
+extern float g_routeIntermediateNodeReach;
+extern float g_routeFinalNodeReach;
+extern float g_playerSteeringFallDistance;
+extern float g_playerSteeringNegativeFallAngle;
+extern float g_playerSteeringPositiveFallAngle;
+extern float g_playerSteeringHeadingOffset;
+extern float g_targetSteeringFallDistance;
+extern float g_targetSteeringNegativeFallAngle;
+extern float g_targetSteeringPositiveFallAngle;
+extern float g_targetSteeringHeadingOffset;
+extern float g_targetPitchHeightScale;
+extern float g_fragTagTargetHeightScale;
+extern float g_targetPitchRadiansToDegrees;
+extern float g_portalEngagementBase;
+extern float g_portalFirstGoalEmptyDistance;
+extern float g_portalRelatedGoalEmptyDistance;
+extern float g_portalEstimateEmptyDistance;
+extern float g_portalExitEstimateEmptyDistance;
+extern float g_portalSearchEmptyTotal;
+extern float g_portalSearchInitialMinimum;
+extern float g_portalFlaggedNodeCost;
+extern float g_teamMarkerSeekBaseThreshold;
+extern float g_navigationNearbyGoalDistanceLimit;
+extern double g_actorAnimationUnsignedConversionBias;
+extern float g_barrelInitialBestTargetDistance;
+extern float g_playerDamageRumbleScale;
+extern float g_teamWheelResetAngleStep;
+extern float g_playerDamageRumbleMaximum;
+extern float g_teamWheelChoiceScale;
+extern float g_playerMinimumAccumulatedStun;
+extern float g_playerDamageRearProjectionThreshold;
+extern float g_playerDamageFrontProjectionThreshold;
+extern float g_playerWeaponFire1004Duration;
+extern float g_playerWeaponFireFA0Duration;
+extern float g_playerWeaponFire1130Duration;
+extern float g_playerWeaponFire1135Duration;
+extern float g_playerWeaponFire1144Duration;
+extern float g_playerWeaponFire5E5EDuration;
+extern float g_playerWeaponFire5E5ADuration;
+extern float g_playerWeaponFireDefaultDuration;
+extern float g_respawnPlayerInitialFade;
+extern float g_respawnPlayerInitialBob;
+extern float k_spawnNearestPlayerInitialDistance;
+extern float g_objectChaseRouteDistanceLimit;
+extern float g_objectChaseArrivalDistance;
+extern float g_playerAimDefaultRotationW;
+extern float g_playerAimConeAngleScale;
+extern float g_playerAimForwardDistance;
+extern float g_playerAimPrimaryTurnScale;
+extern float g_playerAimSecondaryTurnScale;
+extern float g_playerAimFallbackTurnScale;
+extern float g_playerAimTurnRootBase;
+extern float g_patrolGoalArrivalDistance;
+extern const float g_playerAimProbeDistance;
+extern const float g_playerAimLockProbeDistance;
+extern const float g_playerAimLockDelay;
+extern const float g_playerAimProbeRadius;
+extern const float g_playerAimTargetSpringScale;
+extern const float g_playerAimTargetHeightScale;
+extern float g_playerFirstLightForwardOffset;
+extern float g_playerFirstLightHeight;
+extern float g_playerFirstLightRadius;
+extern float g_playerSecondLightForwardOffset;
+extern float g_playerSecondLightHeight;
+extern float g_playerSecondLightRadius;
+extern float g_playerRangeLightFirstInterval;
+extern float g_playerRangeLightSecondInterval;
+extern float g_playerRangeLightHeight;
+extern float g_playerRangeLightRadius;
+extern float g_playerAmmoNumberScaleStandard;
+extern float g_playerAmmoNumberOffsetStandard;
+extern float g_playerAmmoNumberScaleAlternate;
+extern float g_playerAmmoNumberOffsetAlternate;
+extern float g_playerAmmoIconHalfWidth;
+extern float g_playerAmmoFirstIconYOffset;
+extern float g_playerAmmoFirstNumberXOffset;
+extern float g_playerAmmoFirstNumberYOffset;
+extern float g_playerAmmoSecondIconYOffset;
+extern float g_playerAmmoSecondNumberXOffset;
+extern float g_playerAmmoSecondNumberYOffset;
+extern float g_playerAmmoThirdIconYOffset;
+extern float g_playerAmmoThirdNumberXOffset;
+extern float g_playerAmmoThirdNumberYOffset;
+extern const struct Shared_HeightBonuses g_playerDeathHeightOffsets;
+extern float g_audioResamplerAssertText;
+extern float g_playerMovementTimeScale;
+extern float g_playerAlternateMovementTimeScale;
+extern float g_playerThrowHeightOffset;
+extern float g_playerThrowForwardScale;
+extern float g_playerThrowVerticalSpeedScale;
+extern float g_playerHeavyThrowShakeDuration;
+extern float g_playerLightThrowShakeDuration;
+extern float g_playerWalkingCrouchThreshold;
+extern float g_playerWalkingCrouchReleaseThreshold;
+extern float g_playerWalkingJumpDelayLimit;
+extern float g_playerWalkingStepSpeedThreshold;
+extern float g_playerWalkingStepInterval;
+extern float g_playerWalkAnimationSwapTime;
+extern float g_playerWalkFireFA0Duration;
+extern float g_playerWalkFire1004Duration;
+extern float g_playerWalkFire5E5BDuration;
+extern float g_playerWalkFire5E56Duration;
+extern float g_playerWalkFire5E5CDuration;
+extern float g_playerWalkFire5E57Duration;
+extern float g_playerWalkFire5E59Duration;
+extern float g_playerWalkFire5E54Duration;
+extern float g_playerWalkFire5E5ADuration;
+extern float g_playerWalkFire5E55Duration;
+extern float g_playerClimbTurnZero;
+extern float g_playerClimbTurnInputScale;
+extern float g_playerClimbYawSwayScale;
+extern float g_playerClimbPitchInputScale;
+extern float g_playerClimbPitchMinimum;
+extern float g_playerClimbPitchMaximum;
+extern float g_playerClimbPitchScale;
+extern float g_playerClimbJumpDelayLimit;
+extern float g_playerClimbJumpPositiveWrapThreshold;
+extern float g_playerClimbJumpPositiveYawPeriod;
+extern float g_playerClimbJumpNegativeWrapThreshold;
+extern float g_playerClimbJumpNegativeYawPeriod;
+extern float g_playerClimbJumpHeadingOffset;
+extern float g_playerClimbJumpDisplacementScale;
+extern float g_playerClimbReleasePositiveWrapThreshold;
+extern float g_playerClimbReleasePositiveYawPeriod;
+extern float g_playerClimbReleaseNegativeWrapThreshold;
+extern float g_playerClimbReleaseNegativeYawPeriod;
+extern float g_playerClimbStrideFrequency;
+extern float g_playerClimbAcceleration;
+extern float g_playerClimbReverseSpeedScale;
+extern float g_playerClimbForwardSpeedScale;
+extern float g_playerClimbForwardSpeedDecay;
+extern float g_playerClimbStrafeAcceleration;
+extern float g_playerClimbLeftSpeedScale;
+extern float g_playerClimbRightSpeedScale;
+extern float g_playerClimbStrafeSpeedDecay;
+extern float g_playerClimbStridePeriod;
+extern float g_playerClimbSpeedDamping;
+extern float g_playerClimbStrafeHeadingOffset;
+extern float k_playerSwimmingVerticalMotionScale;
+extern float g_playerTravelPositiveYawPeriod;
+extern float g_playerTravelNegativeYawPeriod;
+extern float g_playerTravelYawRiseScale;
+extern float g_playerTravelYawFallScale;
+extern float g_playerTravelArcHeightScale;
+extern float g_playerRideWaveFrequency;
+extern float g_playerRideWaveInputOffset;
+extern float g_playerRideWaveInputScale;
+extern float g_playerRideWaveOutputOffset;
+extern float g_playerRideWaveOutputScale;
+extern float g_playerRideYawScale;
+extern float g_playerRideSteeringScale;
+extern float g_playerRideDefaultLift;
+extern float g_playerRideSpeedDamping;
+extern float g_playerRideReverseShakeScale;
+extern float g_playerRideForwardShakeScale;
+extern float g_playerRideShakeMaximum;
+extern float g_playerRideShakeDuration;
+extern float g_playerRideReverseLiftThreshold;
+extern float g_playerRideForwardLiftThreshold;
+extern float g_playerRideRaisedLift;
+extern float g_playerForceMarkerUnit;
+extern float g_playerForceMarkerMaximumDistance;
+extern float g_playerForceMarkerStrength;
+extern float g_playerForceMarkerProjectionScale;
+extern float g_playerDamageFixedPointScale;
+extern float g_playerDamageBaseScale;
+extern float g_playerDamageDifficultyScale;
+extern float g_playerDamagePrimaryFixedPointScale;
+extern float g_playerDamagePrimaryModeScale;
+extern float g_playerDamageSecondaryFixedPointScale;
+extern float g_playerDamageSecondaryModeScale;
+extern float g_playerReactionReserveTarget;
+extern float g_playerEyeMarkerYawAndHeight;
+extern float k_playerRecordDefaultPair;
+extern float k_playerRecordDefaultVectorValues;
+extern float k_playerRecordDefaultScalar;
+extern float g_playerJumpInitialSpeedScaleSpecial;
+extern float g_playerJumpAscentSpeedScale;
+extern float g_playerJumpAscentSpeedScaleSpecial;
+extern float g_playerBotJumpAscentLimit;
+extern float g_playerHumanJumpAscentLimit;
+extern float g_playerImpactMinimumVerticalSpeed;
+extern float g_playerCubicComplementUnit;
+extern float g_playerSpeedThreshold;
+extern float g_weaponTriggerCooldownLimit;
+extern float g_alternateFireMessageDuration;
+extern float g_weaponFirstAlternateChargeScale;
+extern float g_weaponAlternateChargeCueInterval;
+extern float g_weaponChargeCueInterval;
+extern float g_weaponThirdTurnSpinDecay;
+extern float g_weaponThirdTurnSpinPeriod;
+extern float g_weaponFirstThirdTurnLimit;
+extern float g_weaponSecondThirdTurnLimit;
+extern float g_weaponFinalThirdTurnLimit;
+extern float g_weaponNegativeSpinSpeedScale;
+extern float g_weaponNegativeSpinSpeedLimit;
+extern float g_weaponPositiveSpinSpeedScale;
+extern float g_weaponPositiveSpinSpeedLimit;
+extern float g_weaponReverseAnimationSpinScale;
+extern float g_weaponForwardAnimationSpinScale;
+extern float g_weaponStoppedAnimationSpeed;
+extern float g_alternateStateEightMessageDuration;
+extern float k_forceMarkerLockedNoticeScale;
+extern float k_heldFireLockedNoticeScale;
+extern float g_weaponFiveChargeRateScale;
+extern float g_weaponStartupChargeRateScale;
+extern float g_cameraGameplayAngleScale;
+extern float g_cameraSequenceAngleScale;
+extern float g_audioResamplerAssertTextUsRev1;
+extern float k_menuInitialCounterValue;
+extern float g_cameraViewportHalfScale;
+extern float g_cameraMessageResolutionScale;
+extern float g_cameraMessageHorizontalOffsetScale;
+extern float g_cameraMessageDropScale;
+extern float g_cameraMessageVerticalOffsetScale;
+extern float g_cameraMessageLargeTextScale;
+extern float g_cameraMessageSmallTextScale;
+extern float g_cameraMessageVerticalScale;
+extern float g_cameraMessageDefaultScale;
+extern float g_cameraMessageFadeInAngleScale;
+extern float g_cameraMessageFullAlpha;
+extern float g_cameraMessageFadeOutAngleScale;
+extern float g_cameraMessageFadeOutPhase;
+extern float g_cameraMessageFadeOutAmplitude;
+extern float g_cameraMessageLineOffsetScale;
+extern float k_cameraInitialBobRateX;
+extern float k_floorShakeTargetVertical;
+extern float g_skyRotorAngleBScale;
+extern float k_pagerRequestStatisticScale;
+extern float k_pagerRequestStatisticLimit;
+extern float k_pagerMissStatisticScale;
+extern float k_pagerMissStatisticLimit;
+extern float g_collisionMotionTimeScale;
+extern float g_collisionMotionDragScale;
+extern float g_collisionMotionMaximumDrag;
+extern float g_collisionMotionHalfStepScale;
+extern float g_collisionRetreatStepScale;
+extern float g_collisionMaximumStepHeight;
+extern float g_collisionStepHeightClearance;
+extern float g_collisionMinimumBounceEnergy;
+extern float g_collisionMinimumBounceDistance;
+extern float g_collisionMinimumSlideSpeedSquared;
+extern float g_collisionSegmentDiskSlackFactor;
+extern float k_planeTestPointNearPolygonLiteral;
+extern float k_cplaneGetSlopeAngleLiteral;
+extern float g_collisionDownwardNormalThreshold;
+extern float g_collisionUpwardNormalThreshold;
+extern float k_collisionHeightMarginScale_de;
+extern float k_collisionWallFacingDotLimit_de;
+extern float k_collisionFloorProbeDrop_de;
+extern float k_collisionGroundSnapDistance_de;
+extern float k_collisionGroundContactDistance_de;
+extern float k_collisionWallProbeReach_de;
+extern float g_cinemaHighResolutionMessageScale;
+extern float g_cinemaLowResolutionMessageScale;
+extern float g_cinemaFirstMessageScale;
+extern float g_cinemaFollowingMessageScale;
+extern float g_actorModelViewEffectHeightScale;
+extern float g_actorModelViewEffectScale;
+extern float g_defaultModelParticleScale;
+extern float g_maskedModelViewEffectScale;
+extern float g_soundContextVolumePercentScale;
+extern float g_soundContextInitialPlaybackScale;
+extern float g_voicePitchRaiseStep;
+extern float g_voicePitchLowerStep;
+extern float g_voicePitchMaximum;
+extern float g_voicePitchHeadingBias;
+extern float g_voicePitchHeadingIndexScale;
+extern float g_voiceDefaultVolumeScale;
+extern float g_voiceModeVolumeScale;
+extern float g_voiceGainPercentScale;
+extern float g_voiceGainIdentityValue;
+extern float g_voiceInitialAttenuationUnit;
+extern float g_voicePlaybackPitchBias;
+extern float g_voicePlaybackPitchIndexScale;
+extern float k_channelStartNoteVoiceLiteralFirst_de;
+extern float k_channelStartNoteVoiceLiteralSecond_de;
+extern float k_channelStartNoteVoiceLiteralThird_de;
+extern float g_voiceAttenuationInputScale;
+extern float g_pitchTableInputScale;
+extern float g_voiceByteRangeScale;
+extern float g_voiceByteRangeIdentity;
+extern float g_spatialAttenuationUnitScale;
+extern float k_musicPlayerInitialUnitValue_de;
+extern float k_musicPlayerInitialSecondValue_de;
+extern float g_sequencerOverrideVolumePercentScale;
+extern double g_rotationTrackFirstSpanTestBias;
+extern double g_rotationTrackFirstSpanIndexBias;
+extern double g_rotationTrackFirstWrappedIntegerSpanBias;
+extern double g_rotationTrackFirstWrappedValueSpanBias;
+extern double g_rotationTrackFirstWrappedSpanBias;
+extern double g_rotationTrackSecondSpanTestBias;
+extern double g_rotationTrackSecondSpanIndexBias;
+extern double g_rotationTrackSecondWrappedIntegerSpanBias;
+extern double g_rotationTrackSecondWrappedValueSpanBias;
+extern double g_rotationTrackSecondWrappedSpanBias;
+extern float g_rotationTrackInterpolationUnit;
+extern float g_rotationTrackQuantizedComponentScale;
+extern float g_rotationTrackFirstFrameEndBias;
+extern double g_rotationTrackFirstEndSpanTestBias;
+extern double g_rotationTrackFirstEndSpanIndexBias;
+extern double g_rotationTrackFirstEndWrappedIntegerSpanBias;
+extern double g_rotationTrackFirstEndWrappedValueSpanBias;
+extern double g_rotationTrackFirstEndWrappedSpanBias;
+extern float g_rotationTrackSecondFrameEndBias;
+extern double g_rotationTrackSecondEndSpanTestBias;
+extern double g_rotationTrackSecondEndSpanIndexBias;
+extern double g_rotationTrackSecondEndWrappedIntegerSpanBias;
+extern double g_rotationTrackSecondEndWrappedValueSpanBias;
+extern double g_rotationTrackSecondEndWrappedSpanBias;
+extern float g_motionQuantizedRateZero;
+extern float g_motionQuantizedRateScale;
+extern float g_expandedAnimationInitialFrameStep;
+extern float g_expandedTranslationRangeStart;
+extern float g_expandedTranslationRangeEnd;
+extern float g_expandedRotationRangeStart;
+extern float g_expandedRotationRangeEnd;
+extern float g_jointInterpolationAngleScale;
+extern float g_rootMotionAngleScale;
+extern float g_rootMotionFrameAdvanceScale;
+extern double g_rootMotionRestartUnsignedBias;
+extern double g_rootMotionClampedRestartUnsignedBias;
+extern double g_rootMotionEventRestartUnsignedBias;
+extern double g_rootMotionPositionRestartUnsignedBias;
+extern double g_rootMotionAngleRestartUnsignedBias;
+extern float g_rootMotionWrappedAngleScale;
+extern float g_rootMotionCurrentAngleScale;
+extern float g_controllerInputScale;
+extern float k_damagePrimaryShakeScale;
+extern float k_damagePrimaryShakeLevel;
+extern float k_damageSecondaryShakeScale;
+extern float k_damageSecondaryShakeLevel;
+extern float k_damageEffectHeightOffset;
+extern struct RumbleEffectNode * * k_damageEffectFirstScale;
+extern float k_damageTurnScale;
+extern float k_damageEventScaleConstants;
+extern float k_damageRadiusScale;
+extern float k_positionedSoundDefaultGain;
+extern float k_positionedSoundAlternateGain;
+extern float k_graphu64RandomDirectionLiteralFirst_de;
+extern float k_graphu64RandomDirectionLiteralSecond_de;
+extern float k_graphu64QuaternionInterpolationLiteralFirst_de;
+extern float k_graphu64QuaternionInterpolationLiteralSecond_de;
+extern float k_graphu64QuaternionInterpolationLiteralThird_de;
+extern float k_graphu64QuaternionInterpolationLiteralFourth_de;
+extern float k_graphu64QuaternionInterpolationLiteralFifth_de;
+extern float k_graphu64QuaternionInterpolationLiteralSixth_de;
+extern float g_vectorNormalizeUnitScale;
+extern float g_planeProjectionNormalScale;
+extern float g_arcCosNegativeInputScale;
+extern float g_arcCosPositiveInputScale;
+extern float g_arcCosInterpolationLimit;
+extern float g_arcCosNegativeAngleBase;
+extern float g_arcCosNegativeEndpointBase;
+extern float g_edgeDirectionNormalizeScale;
+extern float g_regionHueFirstWeightScale;
+extern float g_regionHueSecondWeightScale;
+extern float g_regionHueThirdWeightScale;
+extern float k_triggerSoundWeight_de;
+extern float g_particleSineMotionAmplitude;
+extern float g_particleSineMotionOffsetY;
+extern float g_particleSineMotionTargetY;
+extern float g_particleAttractionDelay;
+extern float g_particleAttractionMinimumDistance;
+extern float g_particleAttractionBasisZ;
+extern float g_particleAttractionFarDistance;
+extern float g_particleAttractionNearDistance;
+extern float g_particleAttractionDistanceOffset;
+extern float g_particleAttractionDistanceScale;
+extern float g_particleAttractionFalloffScale;
+extern float g_particleAttractionFalloffBase;
+extern float g_particleAttractionMaximumStrength;
+extern float g_particleAttractionDirectionZ;
+extern float g_homingParticleSteeringStartTime;
+extern float g_homingParticleForwardZ;
+extern float g_homingParticleNearTargetDistance;
+extern float g_homingParticleNearTargetDelay;
+extern float g_homingParticleTargetHeightScale;
+extern float g_homingParticleTrackingDelay;
+extern float g_homingParticleSteeringAngleThreshold;
+extern float g_homingParticleAcquiredTurnRate;
+extern float g_homingParticleAcquisitionDelay;
+extern float g_homingParticleDefaultTurnRate;
+extern float g_homingParticleSteeringBasisZ;
+extern float g_homingParticleMotionStartTime;
+extern float g_particleNeighborRandomMaximum;
+extern float g_particleNeighborInfluenceThreshold;
+extern float g_particleNeighborInfluenceScale;
+extern float g_particleNeighborInfluenceBase;
+extern float g_particleTrackingMaximum;
+extern float g_particleTrackingTargetHeightScale;
+extern float g_particleBallisticParameterScale;
+extern float g_particleBallisticDefaultValue;
+extern float g_particleBallisticBasisZ;
+/* Immutable ROM turn-angle scale (0x40C90FDB), used by the effect spawner. */
+extern const float g_particleAngularVelocityScale;
+extern float g_particleLightColorFadeScale;
+extern float g_particleLightMovementDistanceSquared;
+extern float g_particleRibbonHeightScale;
+extern float g_spatialEffectCenterGain;
+extern float g_sceneElapsedTimeScaleDe;
+extern float k_initialMinimumCollisionY;
+extern float g_sceneActorVisibilityDistance;
+extern float g_triggerTimerFrameScale;
+extern float k_sceneDefinitionFieldScale_de;
+extern float g_schedulerAudioFirstDurationScale;
+extern float g_schedulerAudioSecondDurationScale;
+extern float g_schedulerTaskFirstDurationScale;
+extern float g_schedulerTaskSecondDurationScale;
+extern float g_schedulerElapsedDurationScale;
+extern float g_effectDefinitionDefaultBounds;
+extern float g_effectDefaultRadius;
+extern float g_effectDefaultScale;
+#include "COMMON/RENDER_DIRECTION.H"
+extern float g_creditsNormalScrollStep;
+extern float g_creditsFastScrollStep;
+extern float g_creditsViewportHeightScale;
+extern float g_creditsNextLineDelay;
+extern float g_sessionFrameFadeLimit;
+extern float g_sessionFrameFadeAlphaScale;
+extern float g_frameBuildTickScale;
+extern float g_sessionFrameFadeRate;
+extern float g_sessionFrameFastFadeRate;
+extern float g_sessionFrameFadeHoldStep;
+extern float g_sessionFrameFadeTransitionThreshold;
+extern float g_sessionFrameMinimumFadeStep;
+extern float g_systemTimeFrameScale;
+extern float g_systemTimeFrameRate[2];
+extern float g_sessionFadeAlphaScale;
+extern float g_timedTransitionDurationScale;
+extern float g_gameClockUnitIncrement;
+extern float g_roundTimeoutBegin;
+extern float g_roundTimeoutFinish;
+extern float g_introTransitionDelay;
+extern double g_primaryScreenEventTickScale;
+extern double k_xmathScaleExponentOverflow;
+extern double k_xmathScaleExponentUnit;
+extern double k_xmathScaleExponentDenormalUnit;
+extern float k_xmathFirstAngleMatrixUnit;
+extern float k_xmathSecondAngleMatrixUnit;
+extern float k_xmathThirdAngleMatrixUnit;
+extern float k_xmathFourthAngleMatrixUnit;
+extern float k_xmathAnglesMatrixHomogeneousUnit;
+extern float k_xmathRotationMatrixHomogeneousUnit;
+extern float k_xmathFirstNormalizeUnit;
+extern float k_xmathSecondNormalizeUnit;
+extern float k_xmathMatrixDeterminantTolerance;
+extern float k_xmathArcCosineUpperClamp;
+extern float k_xmathArcCosineHalfPi;
+extern float k_xmathAngleCenterOffset;
+extern float k_xmathCenteredAngleUpperThreshold;
+extern float k_xmathCenteredAngleLowerThreshold;
+extern double k_xmathCenteredAnglePeriodDouble;
+extern float k_xmathCenteredAngleUpperLimit;
+extern float k_xmathCenteredAnglePeriod;
+extern float k_xmathCenteredAngleOffset;
+extern float k_xmathVectorAngleCenterOffset;
+extern float k_xmathVectorAngleLowerThreshold;
+extern float k_xmathVectorNormalizeUnit;
+extern float k_xmathAxisAngleUnit;
+extern float g_frontendWidgetHorizontalScale;
+extern float g_frontendWidgetVerticalScale;
+extern float g_ribbonPositiveLayerScale;
+extern float g_ribbonNegativeLayerScale;
+extern float g_texturedRibbonTextureCoordinateScale;
+extern float g_ribbonTextureCoordinateOffset;
+extern float g_ribbonInterpolationUnit;
+extern float g_ribbonTexturePeriod;
+extern float g_coloredRibbonTextureCoordinateScale;
+extern float k_pickupApplySpecialPickupLiteralFirst;
+extern float k_pickupApplySpecialPickupLiteralSecond;
+extern float k_pickupApplySpecialPickupLiteralThird_de;
+extern float k_pickupApplySpecialPickupLiteralFourth;
+extern float k_pickupApplySpecialPickupLiteralFifth;
+extern float k_pickupApplySpecialPickupLiteralSixth;
+extern float k_pickupApplySpecialPickupLiteralSeventh;
+extern float g_compressedSequenceInitialOscillatorValue;
+extern float g_compressedSequenceOscillatorMinimum;
+extern float g_compressedSequenceFallbackOscillatorValue;
+extern float g_soundPlayerSlotInitialValue;
+extern double g_soundPlayerDelayConversionLimit;
+extern double g_effectDelayLengthUnsignedBias;
+extern float g_effectResamplerInitialValue;
+extern double g_effectLowPassCoefficientScale;
+extern float g_reverbModulationRateScale;
+extern float g_lookAtInverseLengthScale;
+extern float g_lookAtUnitValue;
+extern float g_lookAtFloatInverseLengthScale;
+extern float g_lookAtFloatUnitValue;
+extern float g_perspectiveFieldOfViewAngleScale;
+extern float g_perspectiveFieldOfViewHalfScale;
+extern float g_perspectiveHomogeneousDepth;
+extern float g_perspectiveNearFarNormalizationLimit;
+extern float g_perspectiveNormalizationScale;
+extern double g_audioFrequencyUnsignedConversionBias;
+extern float g_audioDacRateRoundingBias;
+extern float g_audioDacRateUnsignedConversionLimit;
+extern float g_audioTransformCoefficientOffset;
+extern float g_audioTransformSecondaryScale;
+extern int g_libsnHostTransportMode;
+extern float g_weaponWheelInitialSlotScale;
+extern float g_teamWheelInitialSlotScale;
+extern int g_playerDeathEffectModelIds;
+extern Triple g_playerRideBaseOffset;
+extern float g_playerRideBumpThreshold;
+extern float g_cameraViewportBottomInset;
+extern float g_cameraViewportTopInset;
+extern float g_cameraViewportRightInset;
+extern int g_pagerLastMappedSlot;
+extern float k_collisionRetreatStepBase_de;
+extern int g_collisionMovementCount;
+extern int g_collisionPeakMovementCount;
+extern int g_resourceCacheNodeCapacity;
+extern unsigned int g_audioWorkerElapsedTicks;
+extern float g_audioPitchRatioCurve[];
+extern float g_motionMinimumQuantizedRate;
+extern int g_curvePredictorFirstCoefficients[];
+extern int g_curvePredictorSecondCoefficients[];
+extern float g_arcCosLowerSamples[];
+extern float g_arcCosUpperSamples[];
+extern int g_actorTriggerDispatchTables[];
+extern float g_particleInitialMotionValue;
+extern float g_schedulerTaskDuration;
+extern float g_schedulerElapsedFrameDuration;
+extern int g_ribbonBlendResourceTable[];
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_gameplayResetMessage;
+#else
+#line 572
+extern unsigned char * g_gameplayResetMessage;
+#endif
+extern GUEST_FIELD(void *) g_pakDefaultStatusText;
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_playerHealthDropMessage;
+#else
+#line 574
+extern unsigned char * g_playerHealthDropMessage;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_introTextLines;
+#else
+#line 575
+extern void * g_introTextLines;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupFlagCarriedText;
+#else
+#line 576
+extern unsigned char * g_pickupFlagCarriedText;
+#endif
+extern GUEST_FIELD(void *) g_forceMarkerRemovedText;
+extern GUEST_FIELD(void *) g_forceMarkerAttractText;
+extern GUEST_FIELD(void *) g_forceMarkerRepulseText;
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionOneText;
+#else
+#line 580
+extern unsigned char * g_pickupReactionOneText;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionTwoText;
+#else
+#line 581
+extern unsigned char * g_pickupReactionTwoText;
+#endif
+extern int g_pickupReactionFourText;
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionEightText;
+#else
+#line 583
+extern unsigned char * g_pickupReactionEightText;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionSixteenText;
+#else
+#line 584
+extern unsigned char * g_pickupReactionSixteenText;
+#endif
+extern int g_pickupReactionThirtyTwoText;
+extern int g_pickupReactionSixtyFourText;
+extern int g_pickupReactionOneTwentyEightText;
+extern int g_pickupReactionTwoFiftySixText;
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionFiveTwelveText;
+#else
+#line 589
+extern unsigned char * g_pickupReactionFiveTwelveText;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionOneThousandTwentyFourText;
+#else
+#line 590
+extern unsigned char * g_pickupReactionOneThousandTwentyFourText;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionTwoThousandFortyEightText;
+#else
+#line 591
+extern unsigned char * g_pickupReactionTwoThousandFortyEightText;
+#endif
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupReactionFourThousandNinetySixText;
+#else
+#line 592
+extern unsigned char * g_pickupReactionFourThousandNinetySixText;
+#endif
+extern int g_pickupReactionDefaultText;
+extern int g_firstStatusBarTarget;
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_pickupEffectClearedText;
+#else
+#line 595
+extern unsigned char * g_pickupEffectClearedText;
+#endif
+extern GUEST_FIELD(void *) g_characterPreviewTextReferenceShared2;
+extern GUEST_FIELD(void *) g_characterPreviewTextReferenceShared4;
+extern GUEST_FIELD(void *) g_characterPreviewTextReferenceShared5;
+extern GUEST_FIELD(void *) g_resultsRoundsOneFormat;
+extern GUEST_FIELD(void *) g_resultsRoundsTwoFormat;
+extern GUEST_FIELD(void *) g_resultsRoundsThreeFormat;
+extern GUEST_FIELD(void *) g_resultsLapsOneFormat;
+extern GUEST_FIELD(void *) g_resultsLapsTwoFormat;
+extern GUEST_FIELD(void *) g_resultsLapsThreeFormat;
+extern GUEST_FIELD(void *) g_resultsLapsFourFormat;
+extern GUEST_FIELD(void *) g_resultsLapsFiveFormat;
+extern GUEST_FIELD(void *) g_resultsGoalOneFormat;
+extern GUEST_FIELD(void *) g_resultsGoalTwoFormat;
+extern GUEST_FIELD(void *) g_resultsTimeLimitFormat;
+extern GUEST_FIELD(void *) g_resultsMinutesSecondsOneFormat;
+extern GUEST_FIELD(void *) g_resultsMinutesSecondsTwoFormat;
+extern GUEST_FIELD(void *) g_resultsMinutesOneFormat;
+extern GUEST_FIELD(void *) g_resultsMinutesTwoFormat;
+extern GUEST_FIELD(void *) g_resultsPlayerOrLivesOneFormat;
+extern GUEST_FIELD(void *) g_pakDialogTextReferenceShared1;
+extern GUEST_FIELD(void *) g_resultsGoalLabelFormat;
+extern GUEST_FIELD(void *) g_slotSelectionTextReferenceShared4;
+extern int g_resultsFourPlayerHeadingText;
+extern int g_resultsThreePlayerHeadingText;
+extern int g_packedGameOptionValueText;
+extern GUEST_FIELD(void *) g_packedButtonOptionStepText;
+extern int g_pakOwnerChannelLabelFixed;
+extern int g_pakChannelLabelTexts;
+extern int g_captureFlagVictimFollowupMessage;
+#if defined(VERSION_EU) || defined(VERSION_EU_X)
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_optionFlagsChangedMessageText[];
+#else
+#line 626
+extern unsigned char *g_optionFlagsChangedMessageText[];
+#endif
+#else
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_optionFlagsChangedMessageText;
+#else
+#line 628
+extern unsigned char *g_optionFlagsChangedMessageText;
+#endif
+#endif
+extern GUEST_FIELD(void *) g_defaultPlayerNameOne;
+extern GUEST_FIELD(void *) g_defaultPlayerNameTwo;
+extern GUEST_FIELD(void *) g_defaultPlayerNameThree;
+extern GUEST_FIELD(void *) g_defaultPlayerNameFour;
+extern int g_volumeZeroValueLabelFixed;
+extern GUEST_FIELD(void *) g_volumeOneValueLabel;
+extern int g_volumeTwoValueLabel;
+extern int g_musicPreviewValueText;
+extern int g_profileGameSpeedScaledLabel;
+extern float g_trackInitialYawOffset;
+extern float g_trackLinearInterpolationConstants[2];
+extern float g_trackOverlayHeightUnsignedThreshold;
+extern double g_trackOverlayWidthUnsignedBias;
+extern double g_trackOverlayHeightUnsignedBias;
+extern float g_trackOverlayBottomUnsignedThreshold;
+extern float g_trackOverlayAlphaAndColorScales;
+extern float g_trackOverlayGreenScale;
+extern float g_trackOverlayBlueAndAlphaScales;
+extern double g_formatDefaultPrecisionScale;
+extern double g_formatPositivePrecisionBase;
+extern double g_formatNegativePrecisionBase;
+extern double g_formatPrecisionPowerIdentity;
+extern double g_formatFixedZero;
+extern double g_formatFixedMinimum;
+extern double g_formatFractionCarryUnit;
+extern double g_formatFractionDecimalBase;
+extern double g_formatIntegerZero;
+extern double g_formatDirectIntegerLimit;
+extern double g_formatLargeIntegerLimit;
+extern double g_formatLargeIntegerReciprocalBase;
+extern double g_formatLargeIntegerRoundingBias;
+extern double g_formatLargeIntegerDecimalBase;
+extern double g_formatNormalizationDecimalBase;
+extern double g_formatScientificReciprocalBase;
+extern double g_formatScientificDigitLimit;
+extern double g_formatScientificRoundingBase;
+extern double g_formatScientificValueScale;
+extern double g_formatScientificPrecisionScale;
+extern double g_formatScientificRoundingNumerator;
+extern double g_formatScientificFractionCarryUnit;
+extern double g_formatMantissaCarryLimit;
+extern double g_formatMantissaDecimalScale;
+extern float g_gradientQuadProjectionDepth;
+extern float g_textureRectangleInclusivePixelOffset;
+extern float g_textureRectangleDerivativeScale;
+extern float g_textureRectangleCoordinateScales[2];
+extern float g_fadeProgressTarget;
+extern float g_fadeProgressMinimum;
+extern float g_fadeProgressAlternateTarget;
+extern float g_fadeProgressAdvanceStep;
+extern float g_fadeProgressMaximum;
+extern float g_scenarioPreviewPositionY;
+extern float g_resultPreviewLargeScale;
+extern float g_resultPreviewRotationSpeedY[2];
+extern float g_resultPreviewLowerCameraScale;
+extern float g_fourPlayerBadgeScale;
+extern float g_fourPlayerBadgeAngularVelocity;
+extern float g_fourPlayerBadgeUpperY;
+extern float g_fourPlayerBadgeLowerY;
+extern float g_confirmationDialogTimeScale;
+extern float g_profileGameSpeedDefault;
+extern float g_menuTextDefaultScale;
+extern float k_menuTextSelectedColorScale;
+extern float k_menuTextViewportWidthScale;
+extern float k_menuTextViewportHeightScale;
+extern float k_menuTextAlphaMax;
+extern float k_menuTextDrawScale;
+extern float g_menuPanelOpenRate;
+extern float g_menuPanelOpenLimit;
+extern float g_menuPanelCloseRate;
+extern const float g_menuCenterFraction;
+extern int g_secondaryDisplayListCapacity;
+extern int g_combineBoundImagePixelType;
+extern Box g_menuModelPreviewLighting;
+extern int g_resultAchievementBadgeImages[];
+extern float k_setupPulsePhaseScale;
+extern float k_setupPulseAlphaAmplitude;
+extern float k_setupPulseFloatToIntLimit;
+extern float k_setupPulsePhaseScale_de;
+extern float k_setupPulseAlphaAmplitude_de;
+extern float k_setupPulseFloatToIntLimit_de;
+extern int g_scrollingChoiceEventHandlers;
+extern unsigned char g_libsnMonitorResumeMask;
+extern int g_navSelectPickupGoalJumpTable[];
+extern int g_menuAnimateTabOptionsMenuJumpTable[];
+#endif

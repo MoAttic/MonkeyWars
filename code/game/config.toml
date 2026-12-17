@@ -1,0 +1,3 @@
+# Where this tree keeps its blob manifest (default is config/blobs.toml).
+[paths]
+blobs = "blobs.toml"

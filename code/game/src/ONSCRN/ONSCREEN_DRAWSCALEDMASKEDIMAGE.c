@@ -1,0 +1,490 @@
+#include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
+#include "include_asm.h"
+#include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
+#include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
+#include "TYPES.H"
+#include "COMMON/GFX.H"
+#include "gbi.h"
+#include "abi.h"
+
+/* 802A8A94_3.CPP */
+/* Draws a text string in the current font style g_tutorialStatusBars: when centring, measures it through Menu_MeasureLine at the style size scaled by the language-dependent factors for g_creditsTextDrawingEnabled, shrinks the scale so it fits 44 pixels inside the screen width g_hudReferenceViewportWidth and shifts x left by half the width; then sets the environment colour from the style with the given alpha and the primitive colour from the style, and draws the string through OnScreen_DrawTextGlyphs, first as a shadow when requested. */
+
+#if __SIZEOF_POINTER__ > 4
+extern N64cGuestPtr g_displayListCursor;
+#else
+#line 13
+extern Gfx *g_displayListCursor;
+#endif
+extern f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing);
+
+#if RAGE_NATIVE_SETTINGS
+static inline s32 onscrn_u10_2_round(f32 value) {
+    if (value <= 0.0f) {
+        return 0;
+    }
+    return (s32)(value + 0.5f);
+}
+
+void Onscrn_DrawTextF(void * text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
+    FontStyle *style;
+    f32 sizeFactor;
+    f32 spacing;
+    f32 size;
+    f32 width;
+    f32 limit;
+    f32 ratio;
+    f32 fx;
+    f32 fy;
+    f32 w;
+    f32 h;
+    s32 language;
+
+    style = &g_tutorialStatusBars;
+    fx = x;
+    if (centred) {
+        switch (g_creditsTextDrawingEnabled) {
+        case 0: sizeFactor = 24.0f; break;
+        case 1: sizeFactor = 12.0f; break;
+        case 3: sizeFactor = 6.0f; break;
+        case 4: case 5: sizeFactor = 16.0f; break;
+        case 2: case 6: sizeFactor = 8.0f; break;
+        default: sizeFactor = 1.0f; break;
+        }
+        size = style->width * scaleX * sizeFactor;
+        spacing = sizeFactor;
+        width = Menu_MeasureLine(text, size, spacing);
+        limit = g_hudReferenceViewportWidth - 44;
+        if (limit < width) {
+            ratio = limit / width;
+            scaleX *= ratio;
+            width *= ratio;
+        }
+        fx -= width * 0.5f;
+    }
+#if __SIZEOF_POINTER__ > 4
+    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
+#else
+#line 60
+    gDPPipeSync(g_displayListCursor++);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (u32)((style->envR)), (u32)((style->envG)), (u32)((style->envB)), (u32)((alpha)));
+#else
+#line 61
+    gDPSetEnvColor(g_displayListCursor++, (u32)((style->envR)), (u32)((style->envG)), (u32)((style->envB)), (u32)((alpha)));
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (u32)((style->primR)), (u32)((style->primG)), (u32)((style->primB)), 255);
+#else
+#line 62
+    gDPSetPrimColor(g_displayListCursor++, 0, 0, (u32)((style->primR)), (u32)((style->primG)), (u32)((style->primB)), 255);
+#endif
+    w = style->width * scaleX;
+    h = style->height * scaleY;
+    language = g_creditsTextDrawingEnabled;
+    fy = y;
+    if (shadow) {
+        OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 1, alpha, language);
+    }
+    OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 0, alpha, language);
+}
+
+void Onscrn_DrawText(void * text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
+    Onscrn_DrawTextF(text, (f32)x, (f32)y, alpha, centred, shadow, scaleX, scaleY);
+}
+
+extern void OnScreen_SetupTextRendering(void);
+extern void OnScreen_LoadTextTileModeOne(void);
+extern void OnScreen_SetTextColors(s32 er, s32 eg, s32 eb, s32 pr, s32 pg, s32 pb);
+extern void OnScreen_SetTextScale(f32 sx, f32 sy);
+#include "PORT/FRAME_RATE_HUD.H"
+
+/* Format rate (clamped to 0..9999) as "N FPS" into out (at least 16 bytes) and return the character count. */
+static s32 onscrn_format_frame_rate(s32 rate, u8 *out) {
+    u8 digits[8];
+    s32 n = 0;
+    s32 i = 0;
+    s32 value = rate < 0 ? 0 : (rate > 9999 ? 9999 : rate);
+
+    do {
+        digits[n++] = (u8)('0' + (value % 10));
+        value /= 10;
+    } while (value != 0);
+    while (n > 0) {
+        out[i++] = digits[--n];
+    }
+    out[i++] = ' ';
+    out[i++] = 'F';
+    out[i++] = 'P';
+    out[i++] = 'S';
+    out[i] = '\0';
+    return i;
+}
+
+/* The glyph scale of the frame counter: the screen's HUD reference scale, taking the glyph from its tile mode 1 height
+   to FRAME_RATE_HEIGHT_REF reference pixels. */
+static f32 onscrn_frame_rate_scale_x(f32 screenWidth) {
+    return screenWidth * HUD_PER_REF_W * (FRAME_RATE_HEIGHT_REF / FRAME_RATE_GLYPH_PX);
+}
+
+static f32 onscrn_frame_rate_scale_y(f32 screenHeight) {
+    return screenHeight * HUD_PER_REF_H * (FRAME_RATE_HEIGHT_REF / FRAME_RATE_GLYPH_PX);
+}
+
+/* Where the frame counter sits on a screen of screenWidth by screenHeight game pixels: the top left corner, inset by
+   FRAME_RATE_MARGIN so it never collides with the bottom right Frag Tag monkey or CTF flag icons, the top center timer,
+   the top right score feed or the bottom left health and ammo. */
+void Onscrn_FrameRateLayout(s32 rate, f32 screenWidth, f32 screenHeight, f32 *box) {
+    u8 label[16];
+    s32 len = onscrn_format_frame_rate(rate, label);
+    f32 left = screenWidth * FRAME_RATE_MARGIN;
+    f32 top = screenHeight * FRAME_RATE_MARGIN;
+
+    box[0] = left;
+    box[1] = top;
+    box[2] = left + (f32)len * FRAME_RATE_GLYPH_PX * onscrn_frame_rate_scale_x(screenWidth);
+    box[3] = top + FRAME_RATE_GLYPH_PX * onscrn_frame_rate_scale_y(screenHeight);
+}
+
+/* Draw the frame counter as a compact "N FPS" label in the top left corner using HUD text tile mode 1, preserving
+   global text style state afterwards. */
+void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha) {
+    u8 label[16];
+    f32 box[4];
+    f32 drawScaleX = onscrn_frame_rate_scale_x(screenWidth);
+    f32 drawScaleY = onscrn_frame_rate_scale_y(screenHeight);
+    FontStyle savedStyle;
+    s32 savedLang;
+
+    if (rate < 0) {
+        return;
+    }
+    onscrn_format_frame_rate(rate, label);
+    Onscrn_FrameRateLayout(rate, screenWidth, screenHeight, box);
+    savedStyle = g_tutorialStatusBars;
+    savedLang = g_creditsTextDrawingEnabled;
+    OnScreen_SetupTextRendering();
+    OnScreen_LoadTextTileModeOne();
+    OnScreen_SetTextColors(255, 255, 200, 86, 71, 47);
+    g_tutorialStatusBars.shadowX = 1;
+    g_tutorialStatusBars.shadowY = 1;
+    OnScreen_SetTextScale(drawScaleX, drawScaleY);
+    Onscrn_DrawTextF(label, box[0], box[1], alpha, 0, 1, 1.0f, 1.0f);
+    g_tutorialStatusBars = savedStyle;
+    g_creditsTextDrawingEnabled = savedLang;
+}
+#else
+#line 16
+void Onscrn_DrawText(void * text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
+    FontStyle *style;
+    f32 sizeFactor;
+    f32 spacing;
+    f32 size;
+    f32 width;
+    f32 limit;
+    f32 ratio;
+    f32 fx;
+    f32 fy;
+    f32 w;
+    f32 h;
+    s32 language;
+
+    style = &g_tutorialStatusBars;
+    if (centred) {
+        switch (g_creditsTextDrawingEnabled) {
+        case 0:
+            sizeFactor = 24.0f;
+            break;
+        case 1:
+            sizeFactor = 12.0f;
+            break;
+        case 3:
+            sizeFactor = 6.0f;
+            break;
+        case 4:
+        case 5:
+            sizeFactor = 16.0f;
+            break;
+        case 2:
+        case 6:
+            sizeFactor = 8.0f;
+            break;
+        default:
+            sizeFactor = 1.0f;
+            break;
+        }
+        size = style->width * scaleX * sizeFactor;
+        switch (g_creditsTextDrawingEnabled) {
+        case 0:
+            spacing = 24.0f;
+            break;
+        case 1:
+            spacing = 12.0f;
+            break;
+        case 3:
+            spacing = 6.0f;
+            break;
+        case 4:
+        case 5:
+            spacing = 16.0f;
+            break;
+        case 2:
+        case 6:
+            spacing = 8.0f;
+            break;
+        default:
+            spacing = 1.0f;
+            break;
+        }
+        width = Menu_MeasureLine(text, size, spacing);
+        limit = g_hudReferenceViewportWidth - 44;
+        if (limit < width) {
+            ratio = limit / width;
+            scaleX *= ratio;
+            width *= ratio;
+        }
+        x -= (s32)(width * 0.5f);
+    }
+#if __SIZEOF_POINTER__ > 4
+    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
+#else
+#line 86
+    gDPPipeSync(g_displayListCursor++);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (u32)((style->envR)), (u32)((style->envG)), (u32)((style->envB)), (u32)((alpha)));
+#else
+#line 87
+    gDPSetEnvColor(g_displayListCursor++, (u32)((style->envR)), (u32)((style->envG)), (u32)((style->envB)), (u32)((alpha)));
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (u32)((style->primR)), (u32)((style->primG)), (u32)((style->primB)), 255);
+#else
+#line 88
+    gDPSetPrimColor(g_displayListCursor++, 0, 0, (u32)((style->primR)), (u32)((style->primG)), (u32)((style->primB)), 255);
+#endif
+    fx = x;
+    w = style->width * scaleX;
+    h = style->height * scaleY;
+    language = g_creditsTextDrawingEnabled;
+    fy = y;
+    if (shadow) {
+        OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 1, alpha, language);
+    }
+    OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 0, alpha, language);
+}
+#endif
+#line 99
+
+/* Emits the render-state display-list prologue for a flat colour pass: pipeline sync, one-cycle
+   mode, the two combiner/mode presets through Geometry_SetCombineMode_GeometryDrawcharactereffectparts and Geometry_SetModePreset, the environment
+   colour from the argument with full alpha bits, texture enable and the texture-filter, colour-dither
+   and alpha-dither mode words, the alpha dither chosen by g_frontendCurrentVideoModeIndex. */
+
+extern void Geometry_SetCombineMode(u32 mode);
+extern s32 Geometry_SetModePreset(s32 tailEnum);
+
+void Onscrn_SetupSpriteMode(s32 color) {
+#if __SIZEOF_POINTER__ > 4
+    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
+#else
+#line 109
+    gDPPipeSync(g_displayListCursor++);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
+#else
+#line 110
+    gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
+#endif
+    Geometry_SetCombineMode(27);
+    Geometry_SetModePreset(25);
+    {
+#if __SIZEOF_POINTER__ > 4
+        Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+#else
+#line 114
+        Gfx *cmd = g_displayListCursor++;
+#endif
+        gDPSetEnvColor(cmd, 255, 255, 255, color);
+    }
+#if __SIZEOF_POINTER__ > 4
+    gSPTexture(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 32768, 32768, 0, 0, G_ON);
+#else
+#line 117
+    gSPTexture(g_displayListCursor++, 32768, 32768, 0, 0, G_ON);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetTextureLUT(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TT_NONE);
+#else
+#line 118
+    gDPSetTextureLUT(g_displayListCursor++, G_TT_NONE);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetTexturePersp(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TP_NONE);
+#else
+#line 119
+    gDPSetTexturePersp(g_displayListCursor++, G_TP_NONE);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    if (g_frontendCurrentVideoModeIndex == 0) { gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_POINT); } else { gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP); }
+#else
+#line 120
+    if (g_frontendCurrentVideoModeIndex == 0) { gDPSetTextureFilter(g_displayListCursor++, G_TF_POINT); } else { gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP); }
+#endif
+}
+
+void OnScreen_DrawTextureWithOpacity(void *pTexture, void *pOpacity, int XPos, int YPos, int TextureWidth, int TextureHeight) {
+#if __SIZEOF_POINTER__ > 4
+    { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pOpacity)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+    { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((TextureWidth*TextureHeight-1)<2047?(TextureWidth*TextureHeight-1):2047))), (u32)((((1<<11)+(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))-1)/(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, (u32)((((TextureWidth*2)+7)>>3)), 0, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#else
+#line 124
+    { gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 1, (u32)pOpacity); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(g_displayListCursor++); gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(g_displayListCursor++); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+    { gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)pTexture); gDPSetTile(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(g_displayListCursor++); gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, (u32)((((TextureWidth*TextureHeight-1)<2047?(TextureWidth*TextureHeight-1):2047))), (u32)((((1<<11)+(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))-1)/(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))))); gDPPipeSync(g_displayListCursor++); gDPSetTile(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, (u32)((((TextureWidth*2)+7)>>3)), 0, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#endif
+#line 126
+#if __SIZEOF_POINTER__ > 4
+    gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)((TextureWidth/16)), 256, 1, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
+#else
+#line 126
+    gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_4b, (u32)((TextureWidth/16)), 256, 1, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2)));
+#else
+#line 127
+    gDPSetTileSize(g_displayListCursor++, 1, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2)));
+#endif
+#if __SIZEOF_POINTER__ > 4
+    { Gfx *g=((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))); gDPTexRect(g, XPos<<2, YPos<<2, (XPos+TextureWidth)<<2, (YPos+TextureHeight)<<2, 0); gDPHalf1(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0); gDPHalf2(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (((u32)((1<<10)) & 0xFFFF) << ((16)))|(((u32)((1<<10)) & 0xFFFF) << ((0)))); }
+#else
+#line 128
+    { Gfx *g=g_displayListCursor++; gDPTexRect(g, XPos<<2, YPos<<2, (XPos+TextureWidth)<<2, (YPos+TextureHeight)<<2, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((1<<10)) & 0xFFFF) << ((16)))|(((u32)((1<<10)) & 0xFFFF) << ((0)))); }
+#endif
+}
+
+void OnScreen_DrawScaledMaskedImage(void *pTexture, void *pOpacity, float XPos, float YPos, int TextureWidth, int TextureHeight, float ScaleX, float ScaleY) {
+ int dsdx=1024,dtdy; int xl,yl,xh,yh;
+ if(ScaleX!=0.0f) dsdx=dsdx/ScaleX;
+ dtdy=1024;
+ if(ScaleY!=0.0f) dtdy=dtdy/ScaleY;
+ xl=XPos*g_maskedImageTextureCoordinateScale; xh=(XPos+TextureWidth*ScaleX)*g_maskedImageTextureCoordinateScale;
+ yl=YPos*g_maskedImageTextureCoordinateScale; yh=(YPos+TextureHeight*ScaleY)*g_maskedImageTextureCoordinateScale;
+
+#if __SIZEOF_POINTER__ > 4
+    { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pOpacity)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+    { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((TextureWidth*TextureHeight-1)<2047?(TextureWidth*TextureHeight-1):2047))), (u32)((((1<<11)+(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))-1)/(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, (u32)((((TextureWidth*2)+7)>>3)), 0, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#else
+#line 139
+    { gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 1, (u32)pOpacity); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(g_displayListCursor++); gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(g_displayListCursor++); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+    { gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, (u32)pTexture); gDPSetTile(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(g_displayListCursor++); gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, (u32)((((TextureWidth*TextureHeight-1)<2047?(TextureWidth*TextureHeight-1):2047))), (u32)((((1<<11)+(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))-1)/(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))))); gDPPipeSync(g_displayListCursor++); gDPSetTile(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, (u32)((((TextureWidth*2)+7)>>3)), 0, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#endif
+#line 141
+#if __SIZEOF_POINTER__ > 4
+    gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)((TextureWidth/16)), 256, 1, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
+#else
+#line 141
+    gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_4b, (u32)((TextureWidth/16)), 256, 1, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2)));
+#else
+#line 142
+    gDPSetTileSize(g_displayListCursor++, 1, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2)));
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPTexRect(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),
+        (s16)xl > 0 ? (s16)xl : 0, (s16)yl > 0 ? (s16)yl : 0,
+        (s16)xh > 0 ? (s16)xh : 0, (s16)yh > 0 ? (s16)yh : 0,
+        G_TX_RENDERTILE);
+#else
+#line 143
+    gDPTexRect(g_displayListCursor++,
+        (s16)xl > 0 ? (s16)xl : 0, (s16)yl > 0 ? (s16)yl : 0,
+        (s16)xh > 0 ? (s16)xh : 0, (s16)yh > 0 ? (s16)yh : 0,
+        G_TX_RENDERTILE);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPHalf1(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (((u32)((((short)xl<0 ? ((short)dsdx<0 ? -(((((short)xl*(short)dsdx)>>7))>((0))?((((short)xl*(short)dsdx)>>7)):((0))) : -(((((short)xl*(short)dsdx)>>7))<((0))?((((short)xl*(short)dsdx)>>7)):((0)))) : 0))) & 0xFFFF) << ((16)))
+      | (((u32)(((yl<0 ? ((short)dtdy<0 ? -(((((short)yl*(short)dtdy)>>7))>((0))?((((short)yl*(short)dtdy)>>7)):((0))) : -(((((short)yl*(short)dtdy)>>7))<((0))?((((short)yl*(short)dtdy)>>7)):((0)))) : 0))) & 0xFFFF) << ((0))));
+#else
+#line 147
+    gDPHalf1(g_displayListCursor++, (((u32)((((short)xl<0 ? ((short)dsdx<0 ? -(((((short)xl*(short)dsdx)>>7))>((0))?((((short)xl*(short)dsdx)>>7)):((0))) : -(((((short)xl*(short)dsdx)>>7))<((0))?((((short)xl*(short)dsdx)>>7)):((0)))) : 0))) & 0xFFFF) << ((16)))
+      | (((u32)(((yl<0 ? ((short)dtdy<0 ? -(((((short)yl*(short)dtdy)>>7))>((0))?((((short)yl*(short)dtdy)>>7)):((0))) : -(((((short)yl*(short)dtdy)>>7))<((0))?((((short)yl*(short)dtdy)>>7)):((0)))) : 0))) & 0xFFFF) << ((0))));
+#endif
+#if __SIZEOF_POINTER__ > 4
+    gDPHalf2(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0))));
+#else
+#line 149
+    gDPHalf2(g_displayListCursor++, (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0))));
+#endif
+}
+
+/* Appends display-list commands to g_displayListCursor_SimpleDrawcachedmodel that load a 4-bit texture block of the given size and draw it as a texture rectangle at the given position. Adapted from OnScreen_DrawTextureWithOpacity with the palette block and the second texture block removed and its first block's image pointer taken from the texture argument. */
+
+void OnScreen_DrawIntensityTexture(void *pTexture, int XPos, int YPos, int TextureWidth, int TextureHeight) {
+#if __SIZEOF_POINTER__ > 4
+    { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#else
+#line 155
+    { gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 1, (u32)pTexture); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(g_displayListCursor++); gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(g_displayListCursor++); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#endif
+#line 156
+#if __SIZEOF_POINTER__ > 4
+    { Gfx *g=((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))); gDPTexRect(g, XPos<<2, YPos<<2, (XPos+TextureWidth)<<2, (YPos+TextureHeight)<<2, 0); gDPHalf1(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0); gDPHalf2(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (((u32)((1<<10)) & 0xFFFF) << ((16)))|(((u32)((1<<10)) & 0xFFFF) << ((0)))); }
+#else
+#line 156
+    { Gfx *g=g_displayListCursor++; gDPTexRect(g, XPos<<2, YPos<<2, (XPos+TextureWidth)<<2, (YPos+TextureHeight)<<2, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((1<<10)) & 0xFFFF) << ((16)))|(((u32)((1<<10)) & 0xFFFF) << ((0)))); }
+#endif
+}
+
+/* Appends display-list commands to g_displayListCursor_SimpleDrawcachedmodel that load a 4-bit texture block of the given size and draw it as a texture rectangle at a floating-point position, stretched by the given horizontal and vertical scales with the texture steps divided by them. Adapted from OnScreen_DrawIntensityTexture with the position made floating point, the rectangle corners scaled by g_maskedImageRectangleCoordinateScale and the scale factors applied to the extent and the texture step. */
+
+void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int TextureWidth, int TextureHeight, f32 ScaleX, f32 ScaleY) {
+    int dsdx;
+    int dtdy;
+    int xl, yl, xh, yh;
+
+    dsdx = 1 << 10;
+    if (ScaleX != 0.0f) {
+        dsdx = dsdx / ScaleX;
+    }
+    dtdy = 1 << 10;
+    if (ScaleY != 0.0f) {
+        dtdy = dtdy / ScaleY;
+    }
+#if RAGE_NATIVE_SETTINGS
+    xl = onscrn_u10_2_round(XPos * g_maskedImageRectangleCoordinateScale);
+    xh = onscrn_u10_2_round((XPos + TextureWidth * ScaleX) * g_maskedImageRectangleCoordinateScale);
+    yl = onscrn_u10_2_round(YPos * g_maskedImageRectangleCoordinateScale);
+    yh = onscrn_u10_2_round((YPos + TextureHeight * ScaleY) * g_maskedImageRectangleCoordinateScale);
+#else
+#line 194
+    xl = XPos * g_maskedImageRectangleCoordinateScale;
+    xh = (XPos + TextureWidth * ScaleX) * g_maskedImageRectangleCoordinateScale;
+    yl = YPos * g_maskedImageRectangleCoordinateScale;
+    yh = (YPos + TextureHeight * ScaleY) * g_maskedImageRectangleCoordinateScale;
+#endif
+#line 198
+#if __SIZEOF_POINTER__ > 4
+    { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#else
+#line 178
+    { gDPSetTextureImage(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 1, (u32)pTexture); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(g_displayListCursor++); gDPLoadBlock(g_displayListCursor++, G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(g_displayListCursor++); gDPSetTile(g_displayListCursor++, G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
+#endif
+#line 179
+#if __SIZEOF_POINTER__ > 4
+    { Gfx *g=((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))); gDPTexRect(g, xl, yl, xh, yh, 0); gDPHalf1(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0); gDPHalf2(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0)))); }
+#else
+#line 179
+    { Gfx *g=g_displayListCursor++; gDPTexRect(g, xl, yl, xh, yh, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0)))); }
+#endif
+}
+
+/* 802A8A94_7.CPP */
+/* ROM-grounded data: src/g_maskedImageTextureCoordinateScaleWordsUsRev1_OnscreenDrawscaledmaskedimage.c */
+const float g_maskedImageTextureCoordinateScaleWordsUsRev1[1] = {
+    4.0f,
+};

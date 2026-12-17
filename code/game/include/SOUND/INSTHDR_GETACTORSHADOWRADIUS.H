@@ -1,0 +1,5 @@
+#ifndef SOUND_INSTHDR_GETACTORSHADOWRADIUS_H
+#define SOUND_INSTHDR_GETACTORSHADOWRADIUS_H
+#include "COMMON/PROPGEOMETRY.H"
+extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *);
+#endif

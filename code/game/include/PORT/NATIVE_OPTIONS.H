@@ -1,0 +1,200 @@
+#ifndef PORT_NATIVE_OPTIONS_H
+#define PORT_NATIVE_OPTIONS_H
+/* Enhanced edition only (RAGE_NATIVE_SETTINGS): options pages the port builds in source instead of reading them
+   from the menu archive. A page has a screen id above the archive's pages; the four places that index the archive
+   by screen id ask here first (Node_AcquireArchiveEntry, Node_GetScreenData and Node_IsValidScreenIndex,
+   Node_ReleaseReferencedBuffer, Level_GetScreenEventTable), and SmXlate_SwitchScreen asks which screen an id
+   opens. Defined in code/ui/native_options.c. The 1:1 build never includes this file. */
+int NativeOptions_IsPage(int id);          /* 1 when id is one of the port's pages */
+void NativeOptions_AcquirePage(int id);    /* counts a use; the first use builds the page's nodes */
+void *NativeOptions_PageData(int id);      /* the page's root node, 0 while it is not acquired */
+void NativeOptions_ReleasePage(int id);    /* drops a use; the last one frees the nodes */
+void *NativeOptions_PageDispatcher(int id); /* the page's event dispatcher, as Level_GetScreenEventTable returns one */
+int NativeOptions_Gateway(int id);         /* the screen a switch to id opens: a port page in place of a game page, else id */
+void SmXlate_SwitchScreenLiteral(int screen); /* a switch to the game's own screen, never to a port page in its place */
+void NativeOptions_Stop(const char *what); /* a state that must not happen: says what on stderr and stops */
+
+/* A list widget tells its observer, once, each time the player moves it (left, right or a click): the entry it now
+ * shows. A move the page makes itself (SmpButton_SelectListEntry) tells nobody. A page observes the lists it builds, and
+ * the widget forgets its observer when it is destroyed. Defined in SMP_BUTTON.c. */
+typedef void (*SmpButtonListMoved)(void *list, int index, void *context);
+void SmpButton_ObserveList(void *list, SmpButtonListMoved moved, void *context);
+
+enum {
+    OPT_PAGE_ROOT = 20001,
+    OPT_PAGE_VIDEO = 20002,
+    OPT_PAGE_CONTROL = 20004,       /* Control Options: its three entries */
+    OPT_PAGE_GAME = 20005,
+    OPT_PAGE_CONTROL_ASSIGN = 20022,   /* Setup inputs */
+    OPT_PAGE_CONTROL_SETTINGS = 20023, /* Control settings (the archive player screen until its own page replaces it) */
+    OPT_PAGE_QUICKPLAY_PLAYERS = 20027, /* Quickplay human player count menu */
+    OPT_PAGE_SOUND = 20028,         /* Sound Options: the music and sound volume bars, and the way into the output page */
+    OPT_PAGE_SOUND_OUTPUT = 20029,  /* Audio Output: device, speaker layout, spatial audio */
+    OPT_PAGE_MULTIPLAYER = 20018,
+    OPT_PAGE_TRIALS = 20020,
+    OPT_PAGE_TRIAL_INPUT = 20021,
+    MAIN_EXIT_ROW = 3201,
+    MAIN_QUICK_ROW = 3202,
+    MAIN_MENU_TITLE_TARGET = -2,    /* the Main Menu's whoosh target once Back asked for the Title */
+    MAIN_MENU_QUIT_TARGET = -3,     /* the Main Menu's whoosh target once Quit Game was chosen */
+    GAME_PAGE_SOUND = 6,
+    GAME_PAGE_COMPACT_OPTIONS = 11,
+    GAME_PAGE_TAB_OPTIONS = 22
+};
+
+/* The node ids of the archive screens below are the running cart's, from code/ui/native_options_carts.h: the
+ * game names the screen and never an id. */
+void NativeOptions_WrapGatewayRows(int page);
+void NativeOptions_ApplyArchiveBackCaptions(void *root, int screen); /* every Back row of the screen */
+void NativeOptions_ConfigureAcquiredScreen(int screen, void *data);  /* adjust archive screen flags for its parent */
+void NativeOptions_CompactOptionsFrame(int choice, int *ready);
+/* Widget flag the port sets on a gradient it draws across the whole target instead of inside the 4:3 menu frame: the dim
+   backdrop of a pause screen. The screen that owns the gradient tags it; the cartridge never reads the flag. */
+enum { WIDGET_FLAG_FULL_TARGET = 0x4000 };
+/* Widget flag the port sets on the floating box of an Enhanced Menus page, the panel group of the Main Menu and of
+   every native options page: the group draws a soft drop shadow on the backdrop around itself before its clip and its
+   children (ui/n64c_panel_shadow.h) while Enhanced Menus are on. Panel layout sets it on every panel with a scanline
+   pattern. The cartridge never sets or reads the bit, and the 1:1 build never includes this file. */
+enum { WIDGET_FLAG_PANEL_SHADOW = 0x8000 };
+/* Tags the gradient of the panel with the given id on a screen as that screen's full target backdrop. */
+void NativeOptions_TagFullTargetBackdrop(void *screen, int panel_id);
+void NativeOptions_TabOptionsFrame(int choice); /* hide the TAB pause rows under an Options page, -1 shows them */
+/* Metallic console (Screen 22) submenu transition: slide leftTab/rightTab out before switching to a full-screen
+ * Options page (Video, Sound, Control, Game) and slide them back in on return while restoring the exited row focus. */
+int NativeOptions_IsTabSubmenuTransition(int choice);
+void NativeOptions_NoteTabSubmenuFocus(int row_id);
+int NativeOptions_TabSubmenuReturnFocus(int fallback_id);
+int NativeOptions_BeginTabSubmenuTransition(int choice, int has_tabs);
+int NativeOptions_StepTabSubmenuTransition(int *out_target);
+int NativeOptions_TakeTabSubmenuReturn(int has_tabs);
+int NativeOptions_TabSubmenuTransitionActive(void);
+void NativeOptions_ResetTabSubmenuTransition(void);
+int NativeOptions_GatewayChoice(int page, int row, int *choice);
+static inline int NativeOptions_IsPauseOptionsChoice(int choice)
+{
+    return choice == OPT_PAGE_ROOT || choice == OPT_PAGE_VIDEO || choice == OPT_PAGE_SOUND || choice == OPT_PAGE_GAME;
+}
+void NativeOptions_ConfigureMainRows(void *root, int panel, int pattern, int trials, int arcade, int stats,
+                                     int options);
+void NativeOptions_QuitGame(void);
+/* Quickmatch's Rumble Pak notice (Screen 25): laid out on archive page 4's basic menu frame and animated panel for
+ * Quickmatch alone, when Quickmatch opens Screen 25 from the main menu with no setup frame under it. Multiplayer,
+ * Trials, and every other flow keep Screen 25's standard cartridge UI over their setup scene. On confirm, Screen 25
+ * stays visible and whooshes away directly via the canonical menu image transition without closing the panel first.
+ * The page 4 block stays alive for child destroy traversal. Release
+ * frees the block when Screen 25's archive buffer is released (or does nothing for a Screen 25 that kept its standard
+ * cartridge UI). */
+void NativeOptions_LayoutQuickmatchNotice(void *screen);
+void NativeOptions_ReleaseQuickmatchNotice(void);
+int Frontend_RequestMainMenuBack(void);     /* Escape, B or Back on the Main Menu: whoosh out, then Title fade in */
+int Frontend_RequestMainMenuQuit(void);     /* Quit Game on the Main Menu: whoosh out, then close the game */
+int Frontend_MainMenuWhooshActive(void);    /* 1 while a Main Menu whoosh (Quit Game or Back to Title) is active */
+int Frontend_UpdateMainMenuWhoosh(void);    /* frame step: runs Quit or Title fade in once the whoosh completes */
+int Frontend_DrawMainMenuWhoosh(void);      /* draw step: sweeps image 103 across Main Menu during whoosh */
+void Frontend_ResetMainMenuWhoosh(void);    /* clears Main Menu whoosh state on screen create and destroy */
+int Frontend_BeginMainMenuTitleFade(void);  /* mode 20 to Title (mode 8) with standard phase 1 fade in */
+void NativeOptions_OpenMultiplayer(void);
+void NativeOptions_OpenTrials(void);
+/* One Quickplay match, drawn fresh on every start by code/sys/n64/quick_match.c. The game side only reads it. */
+enum {
+    NATIVE_QUICK_WEAPON_BYTES = 10,
+    NATIVE_QUICK_COMBATANTS = 4,
+    NATIVE_QUICK_CHARACTER_ROSTER = 17,
+    NATIVE_QUICK_RULE_CAPACITY = 24,
+    NATIVE_QUICK_INTRO_LINE_CAPACITY = 40
+};
+typedef struct NativeQuickMatchSetup {
+    int kind;       /* the match type as g_currentResultMode.kind: 1 frag tag, 2 individual deathmatch */
+    int arena;      /* the one based entry of that type's arena list */
+    int minutes;    /* the time limit in minutes, 0 for none */
+    int frag_limit; /* frags that win an individual match, 0 for none */
+    int tag_limit;  /* tags that win a frag tag match, 0 for none */
+    int bots;       /* 4 minus human players, 0 to 3 */
+    int skill;      /* the bot rank, 0 easiest to 4 hardest */
+    int characters[NATIVE_QUICK_COMBATANTS]; /* deduplicated character ids from all 17: slot 0 human, 1..3 bots */
+    unsigned char weapons[NATIVE_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, all on */
+    char rule[NATIVE_QUICK_RULE_CAPACITY]; /* the win condition as the log names it */
+} NativeQuickMatchSetup;
+/* Draws a setup. arena_count(kind) is the number of entries in the kind's arena list. Returns 0 when it is refused. */
+int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int kind));
+/* Writes the player's drawn model to the game log, with the rest of the setup. */
+void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup);
+/* Clears the active Quickplay intro overlay state when starting a non-Quickplay match. */
+void NativeQuickMatch_ClearIntroOverlay(void);
+/* Formats the three intro lines (mode name, short description, frag/tag/time limit) for the active Quickplay match.
+ * Returns 1 when a Quickplay match is active and all three lines were written, 0 otherwise. */
+int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity);
+/* The Quickmatch exit case. Every match exit that would open the multiplayer screen select (screen 20) passes that id
+ * through here. A match Quickmatch started returns screen 3 (the main menu) once and clears the Quickmatch origin, so
+ * the next match starts clean. Any other screen, or a normal multiplayer match, returns the id it was given. */
+int Menu_ResolveMatchExitScreen(int screen);
+int NativeOptions_GetBloodColor(void);
+void NativeOptions_SetBloodColor(int value);
+int NativeOptions_FragTagBug(void);
+int NativeOptions_GetTwoPlayerLayout(void);
+void NativeOptions_SetTwoPlayerLayout(int value);
+int NativeOptions_GameMode(void);
+int NativeOptions_PointerClick(int owner, int row, float across);
+/* A page that tells the cells of a row apart sees the pointer first (row -1: over no row). Nonzero: it took the
+ * action, and the menu only moves the focus to the row. */
+int NativeOptions_PointerCell(int owner, int row, float across, int action);
+int NativeOptions_PointerValueRow(int owner, int row);
+int NativeOptions_PointerFocusLocked(int owner);
+int NativeOptions_IsBotSeated(int slot);
+
+/* Page 23 uses the parent to choose between editing live bots and editing a match setup. */
+static inline int NativeOptions_IsTabBotParent(int owner) {
+    return owner == GAME_PAGE_TAB_OPTIONS || owner == OPT_PAGE_GAME;
+}
+
+/* Defined in NODE_ACQUIREARCHIVEENTRY.CPP for the port's pages: a private copy of archive entry index, read fresh
+   from the file and rebased, that no screen shares. The caller frees it with Cache_FreeMemory. */
+void *Node_ReadArchiveEntryCopy(int index);
+
+/* Control Options routing: the pause menu's choice 12 and the player the bindings page edits. */
+int NativeControlOptions_Gateway(int id);
+int NativeControlOptions_SelectedPlayer(void);
+void NativeControlOptions_SetSelectedPlayer(int player);
+
+/* Cheats menu (screen 28): attach ENABLE ALL CHEATS and ENABLE ALL UNLOCKS rows, sync live, and detach on close. The
+ * update is given the screen's transition widget: a screen made again under an APPLY CHANGES? answer closes with it. */
+void NativeOptions_AttachCheatsRows(void *window);
+void NativeOptions_UpdateCheatsRows(void *fade);
+void NativeOptions_DetachCheatsRows(void);
+/* The Cheats screen's Back fade has ended. Nonzero holds the screen while APPLY CHANGES? is asked and answered, as on
+ * every Options page. fade is the screen's transition widget, opened again when the question is put away with B. */
+int NativeOptions_HoldCheatsLeave(void *fade);
+
+/* The game's music (0) and sound effects (1) volume, a byte from 0 to 255 in the saved game settings. The setter is
+ * live: it plays the effect click and starts or stops the music as the cartridge's own volume screen does. */
+int NativeOptions_GetVolume(int which);
+void NativeOptions_SetVolume(int which, int value);
+/* Puts a saved volume byte back as a start or a Controller Pak load leaves it: the byte alone, no click and no music. */
+void NativeOptions_RestoreVolume(int which, int value);
+/* The settings of the game's own options record the player chose (Music and Sound volume, Blood Color, 2 Player Layout),
+ * as the host archived them, put back into the game: after a Controller Pak session load replaced the record, so the
+ * player's choices stand. A setting never chosen keeps the cartridge's value. The Boot form does it once a run, on the
+ * first game frame (SetN64_UpdateGameMode), and nothing on later calls. Defined in code/ui/native_options_game.c. */
+void NativeOptions_RestoreGameSettings(void);
+void NativeOptions_BootGameSettings(void);
+
+/* The volume screen of a match (13): attach centered inverse-shade percent labels inside its two volume bars. */
+void NativeOptions_AttachSoundPercentLabels(int screen_id);
+void NativeOptions_UpdateSoundPercentLabels(const int *values, int count);
+void NativeOptions_DetachSoundPercentLabels(void);
+
+/* Pause Menu (screen 1): take Skip Map out and lay the other rows out in menu order in Enhanced mode. */
+void NativeOptions_RemovePauseSkipMap(void *root);
+
+#if RAGE_NATIVE_SETTINGS && defined(N64C_DECOMP_NATIVE_H)
+#define NativeOptions_Gateway NativeControlOptions_Gateway
+#endif
+
+/* guest layout checks: tools/ci/gen_guest_checks.py */
+#if defined(__has_include)
+#if __has_include("GUEST_CHECKS/INCLUDE_PORT_NATIVE_OPTIONS_H.H")
+#include "GUEST_CHECKS/INCLUDE_PORT_NATIVE_OPTIONS_H.H"
+#endif
+#endif
+/* end of guest layout checks */
+#endif

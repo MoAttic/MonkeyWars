@@ -1,0 +1,20 @@
+
+
+/* 802B2D5C_3.CPP */
+#if defined(VERSION_EU)
+unsigned char g_SndplayerTrailingBytesBlock4[12] = { 0x22, 0x73, 0x00, 0x01, 0xA2, 0x81, 0x00, 0x00, 0x22, 0x94, 0x00, 0x01 };
+#endif
+
+/* 802B63E4_2.CPP */
+#if defined(VERSION_US)
+unsigned char g_SndplayerTrailingBytesBlock11[12] = { 0x54, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0D, 0x00, 0x08, 0x00, 0x02 };
+#endif
+
+/* 802B7058_39.CPP */
+#if defined(VERSION_EU_X) || defined(VERSION_US_REV1)
+#ifndef RAGE_NO_SDK_AUDIO
+unsigned char g_SndplayerTrailingBytesBlock16[8] = { 0x5A, 0x80, 0x00, 0x25, 0x27, 0xA5, 0x00, 0x10 };
+#endif
+#endif
+
+/* 802B7058_51.CPP */

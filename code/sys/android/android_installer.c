@@ -1,7 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "android_installer.h"
-#include "packaging/native/inst_icon.h"
-#include "packaging/native/inst_sprite.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -151,25 +149,4 @@ bool AndroidInstaller_PrepareStage(const InstGame *game, const char *const *rom_
         inst_rom_free(&roms[i]);
     free(roms);
     return ok;
-}
-
-bool AndroidInstaller_IconPng(const InstGame *game, const char *const *rom_paths, size_t rom_count,
-                              unsigned char **png, size_t *png_size) {
-    *png = NULL;
-    *png_size = 0;
-    for (size_t i = 0; i < rom_count && !*png; ++i) {
-        InstRom rom = {0};
-        (void)inst_rom_load(&rom, game, rom_paths[i]);
-        int w = 0, h = 0;
-        uint8_t *face = rom_has_pack_support(&rom)
-                            ? inst_sprite_decode(rom.bytes, rom.size, INST_SPRITE_FRAG_TAG_MONKEY, 0, &w, &h)
-                            : NULL;
-        inst_rom_free(&rom);
-        uint8_t *square = face ? inst_icon_scale_rgba(face, w, h, 256) : NULL;
-        free(face);
-        if (square)
-            *png = inst_icon_encode_png(square, 256, 256, 256 * 4, png_size);
-        free(square);
-    }
-    return *png != NULL;
 }

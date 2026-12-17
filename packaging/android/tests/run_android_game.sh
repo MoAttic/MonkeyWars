@@ -36,10 +36,10 @@ for mode in profile profile-expansion-off; do
         exit 1
     fi
 done
-# Bundled APK pack sync path: packs/ROMS + packs/us-rev1 files synced into user/packs while preserving saves.
-mkdir -p packs/us-rev1 bundled/user/saves
-printf 'us-rev1\n' > packs/ROMS
-printf 'boot-bytes!' > packs/us-rev1/boot
-printf 'monkeywars-assets 1\ngame monkeywars\ndump us-rev1 %064d\nfile boot 11 %064d\n' 0 0 > packs/us-rev1/MANIFEST
+# First-run setup pack link path: <storage>/game/packs linked into user/packs while preserving saves.
+mkdir -p bundled/game/packs/us-rev1 bundled/user/saves
+printf 'us-rev1\n' > bundled/game/packs/ROMS
+printf 'boot-bytes!' > bundled/game/packs/us-rev1/boot
+printf 'monkeywars-assets 1\ngame monkeywars\ndump us-rev1 %064d\nfile boot 11 %064d\n' 0 0 > bundled/game/packs/us-rev1/MANIFEST
 printf 'keep' > bundled/user/saves/slot.sav
 ./android_game_test "$work/bundled" bundled

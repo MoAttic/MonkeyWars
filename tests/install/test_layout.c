@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The layout of unpacked assets (packaging/native/inst_layout.h) against the real ROMs: us, then de alone, a second install that
  * changes nothing, the title picture of every version, and the Shimmy setup callbacks (packaging/native/inst_shimmy.h)
- * laying a set and taking its game icon. usage: test_layout ROM_DIR WORK_DIR
+ * laying a set. usage: test_layout ROM_DIR WORK_DIR
  * ROM_DIR holds baserom.<id>.z64 for each id of the catalogue. An empty ROM_DIR skips the test (exit 77). */
 #define _XOPEN_SOURCE 700
 #include "../test_check.h"
@@ -199,8 +199,7 @@ static void desktop_install(const char *work, const InstRom *rom, const InstDump
     user_files_kept("uninstall preserves player files");
 }
 
-/* Shimmy's wizard runs these: validation names the cartridge, the set lays its packs into the stage, and the game icon
- * is the Frag Tag monkey face. */
+/* Shimmy's wizard runs these: validation names the cartridge and the set lays its packs into the stage. */
 static void shimmy_setup(const char *rom_dir, const char *work) {
     char us[INST_PATH], de[INST_PATH], stage[INST_PATH], base[INST_PATH], key[64], label[128], err[1024];
     snprintf(us, sizeof us, "%s", path(rom_dir, "baserom.us.z64"));
@@ -217,16 +216,6 @@ static void shimmy_setup(const char *rom_dir, const char *work) {
     Test_Check(!inst_layout_read(&inst_game, base, laid, INST_LAYOUT_LIMIT, &laid_count) && laid_count == 2 &&
                    !strcmp(laid[0]->id, "us") && !strcmp(laid[1]->id, "de"),
                "the set lays one pack per cartridge under base, in catalogue order");
-    uint8_t *rgba = NULL;
-    int w = 0, h = 0;
-    Test_Check(inst_shimmy_extract_icon(us, &rgba, &w, &h, NULL) && rgba && w == INST_SHIMMY_GAME_ICON_SIZE &&
-                   h == INST_SHIMMY_GAME_ICON_SIZE,
-               "the game icon is the monkey face of the ROM");
-    size_t opaque = 0;
-    for (size_t i = 0; rgba && i < (size_t)w * (size_t)h; i++)
-        opaque += rgba[i * 4 + 3] != 0;
-    Test_Check(opaque > 0, "the game icon has pixels");
-    free(rgba);
 }
 
 int main(int argc, char **argv) {

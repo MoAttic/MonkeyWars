@@ -105,7 +105,7 @@ else
     stage build "$build" --out "$out/build" --abis "$abis" --version "$version"
     final=$out/MonkeyWars-$version-android-universal.apk
     [ "$sign" = debug ] || final=$out/MonkeyWars-$version-android-universal-testkey.apk
-    cp "$out/build/MonkeyWarsInstaller-debug.apk" "$final"
+    cp "$out/build/MonkeyWars-debug.apk" "$final"
 fi
 stage zipalign "$bt/zipalign" -c -P 16 4 "$final"
 stage apksigner-verify "$bt/apksigner" verify --verbose --print-certs "$final"

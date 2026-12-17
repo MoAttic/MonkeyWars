@@ -1,16 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Android entry of the real game: the original C running on the shim (shim/boot/game_main.c, linked
  * into this library as rage_game_main).
- *   - MonkeyWars.apk, generated on the device by Shimmy's installer from the game template
- *     (packaging/android/apk.cmake), carries the extracted game packs under assets/packs/ (packs/ROMS and
- *     packs/<id> files); Android_RunGame syncs them atomically into app storage (preserving saves and
- *     settings) and boots directly into the game.
- *   - The game template alone, without bundled packs, falls back to RomPick (SAF document picker).
+ *   - MonkeyWars.apk ships with Shimmy's first-run setup (packaging/android/apk.cmake). Setup extracts
+ *     verified game packs into <storage>/game/packs/ (DATA_DIR=game, DATA_MARKER_FILE=packs/ROMS);
+ *     Android_RunGame links <user>/packs to it (preserving saves and settings in <user>/) and boots
+ *     directly into the game.
+ *   - Launching the game Activity directly without setup data falls back to RomPick (SAF document picker).
  *   - The renderer's shader archive travels in the APK as assets/shaders/fast3d-shaders.o2r and is copied
  *     next to the user tree; SDL_GetBasePath answers with that folder for the shim and Fast3D alike.
  *   - Shimmy's capture writes a native crash's record into the app's shimmy_crashes folder, the one
  *     ShimmyCrash uses for Java exceptions. Shimmy's SDL game Activity shows it in
  *     ShimmyCrashReportActivity on the next start. */
+#define _XOPEN_SOURCE 700
 #include "android_game.h"
 #include "rom_pick.h"
 #include "sys/sys_crash.h"
@@ -18,12 +19,12 @@
 #include "packaging/native/inst_shimmy.h"
 #include <SDL3/SDL.h>
 #include <android/log.h>
-#include <ctype.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 int rage_game_main(int argc, char **argv);
@@ -175,131 +176,48 @@ static bool copy_asset(const char *name, const char *destination) {
     return ok;
 }
 
-static bool file_matches_bytes(const char *path, const void *expected, size_t expected_size) {
-    size_t got = 0;
-    void *existing = SDL_LoadFile(path, &got);
-    if (!existing)
+/* When Shimmy's first-run setup extracted packs into <storage>/game/packs/ (ROMS + <dump_id>/),
+ * link <user>/packs to it while keeping player saves, settings, and Controller Paks untouched.
+ * Returns true if first-run setup packs are ready. */
+static bool link_setup_packs(const char *storage, const char *user, bool *present) {
+    char src_packs[INST_PATH], src_roms[INST_PATH], dst_packs[INST_PATH];
+    if (snprintf(src_packs, sizeof src_packs, "%s/game/packs", storage) >= (int)sizeof src_packs ||
+        snprintf(src_roms, sizeof src_roms, "%s/ROMS", src_packs) >= (int)sizeof src_roms ||
+        snprintf(dst_packs, sizeof dst_packs, "%s/packs", user) >= (int)sizeof dst_packs) {
+        *present = false;
         return false;
-    const bool same = (got == expected_size) && (expected_size == 0 || memcmp(existing, expected, expected_size) == 0);
-    SDL_free(existing);
-    return same;
-}
+    }
 
-static bool is_safe_component(const char *name) {
-    if (!name || !name[0] || strlen(name) >= 64)
+    SDL_PathInfo roms_info;
+    if (!SDL_GetPathInfo(src_roms, &roms_info) || roms_info.type != SDL_PATHTYPE_FILE) {
+        *present = false;
         return false;
-    for (const char *p = name; *p; ++p) {
-        const unsigned char c = (unsigned char)*p;
-        if (!(isalnum(c) || c == '-' || c == '_' || c == '.'))
+    }
+    *present = true;
+    if (roms_info.size == 0 || !SDL_CreateDirectory(user))
+        return false;
+
+    struct stat st;
+    if (lstat(dst_packs, &st) == 0) {
+        if (S_ISLNK(st.st_mode)) {
+            char target[INST_PATH];
+            const ssize_t n = readlink(dst_packs, target, sizeof target - 1);
+            if (n > 0 && (size_t)n < sizeof target) {
+                target[n] = '\0';
+                if (strcmp(target, src_packs) == 0)
+                    return true;
+            }
+            if (unlink(dst_packs) != 0)
+                return false;
+        } else if (!SDL_RemovePath(dst_packs)) {
             return false;
-    }
-    return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
-}
-
-/* Sync one bundled pack directory (assets/packs/<id> files) into <user>/packs/<id>/ if missing or changed. */
-static bool sync_one_bundled_pack(const char *user, const char *dump_id) {
-    char asset_manifest[INST_PATH], dst_dir[INST_PATH], dst_manifest[INST_PATH];
-    if (snprintf(asset_manifest, sizeof asset_manifest, "packs/%s/MANIFEST", dump_id) >=
-            (int)sizeof asset_manifest ||
-        snprintf(dst_dir, sizeof dst_dir, "%s/packs/%s", user, dump_id) >= (int)sizeof dst_dir ||
-        snprintf(dst_manifest, sizeof dst_manifest, "%s/MANIFEST", dst_dir) >=
-            (int)sizeof dst_manifest)
-        return false;
-
-    size_t manifest_size = 0;
-    char *manifest_bytes = SDL_LoadFile(asset_manifest, &manifest_size);
-    if (!manifest_bytes || manifest_size == 0) {
-        SDL_free(manifest_bytes);
-        return false;
-    }
-
-    if (!SDL_CreateDirectory(dst_dir)) {
-        SDL_free(manifest_bytes);
-        return false;
-    }
-
-    InstManifest manifest;
-    bool ok = inst_manifest_parse(manifest_bytes, &manifest) == 0 && manifest.file_count > 0 &&
-              manifest.format == INST_FORMAT && strcmp(manifest.dump, dump_id) == 0 &&
-              strcmp(manifest.game, inst_game.game) == 0;
-    const bool manifest_same = file_matches_bytes(dst_manifest, manifest_bytes, manifest_size);
-    for (size_t i = 0; ok && i < manifest.file_count; ++i) {
-        const InstFile *file = &manifest.files[i];
-        char asset_file[INST_PATH], dst_file[INST_PATH];
-        if (!is_safe_component(file->path) ||
-            snprintf(dst_file, sizeof dst_file, "%s/%s", dst_dir, file->path) >= (int)sizeof dst_file ||
-            snprintf(asset_file, sizeof asset_file, "packs/%s/%s", dump_id, file->path) >= (int)sizeof asset_file) {
-            ok = false;
-            break;
         }
-        SDL_PathInfo info;
-        if (manifest_same && SDL_GetPathInfo(dst_file, &info) && info.type == SDL_PATHTYPE_FILE &&
-            (uint64_t)info.size == file->size)
-            continue;
-        ok = copy_asset(asset_file, dst_file);
     }
-    if (ok && !manifest_same)
-        ok = write_bytes_atomic(dst_manifest, manifest_bytes, manifest_size);
 
-    SDL_free(manifest_bytes);
-    return ok;
-}
-
-/* When MonkeyWars.apk was generated by MonkeyWarsInstaller, it embeds extracted packs under
- * assets/packs/ (ROMS + <dump_id>/MANIFEST + slices). Sync them into <user>/packs/ while keeping
- * user saves, settings, and Controller Paks untouched. Returns true if bundled packs are ready. */
-static bool sync_bundled_packs(const char *user, bool *present) {
-    size_t roms_size = 0;
-    char *roms_bytes = SDL_LoadFile("packs/ROMS", &roms_size);
-    *present = roms_bytes != NULL;
-    if (!roms_bytes || roms_size == 0) {
-        SDL_free(roms_bytes);
+    if (symlink(src_packs, dst_packs) != 0)
         return false;
-    }
-
-    char packs_dir[INST_PATH], dst_roms[INST_PATH];
-    if (snprintf(packs_dir, sizeof packs_dir, "%s/packs", user) >= (int)sizeof packs_dir ||
-        snprintf(dst_roms, sizeof dst_roms, "%s/ROMS", packs_dir) >= (int)sizeof dst_roms ||
-        !SDL_CreateDirectory(user) || !SDL_CreateDirectory(packs_dir)) {
-        SDL_free(roms_bytes);
-        return false;
-    }
-
-    size_t synced = 0;
-    bool ok = true;
-    const char *p = roms_bytes;
-    const char *end = roms_bytes + roms_size;
-    while (p < end) {
-        const char *nl = memchr(p, '\n', (size_t)(end - p));
-        size_t len = nl ? (size_t)(nl - p) : (size_t)(end - p);
-        if (len > 0 && p[len - 1] == '\r')
-            --len;
-        if (len > 0) {
-            if (len >= 64) {
-                ok = false;
-                break;
-            }
-            char dump_id[64];
-            memcpy(dump_id, p, len);
-            dump_id[len] = '\0';
-            if (!is_safe_component(dump_id) || !sync_one_bundled_pack(user, dump_id)) {
-                ok = false;
-                break;
-            }
-            ++synced;
-        }
-        p = nl ? nl + 1 : end;
-    }
-
-    if (ok && synced > 0 && !file_matches_bytes(dst_roms, roms_bytes, roms_size))
-        ok = write_bytes_atomic(dst_roms, roms_bytes, roms_size);
-
-    SDL_free(roms_bytes);
-    if (ok && synced > 0) {
-        SDL_Log("game: synced %zu bundled pack(s) from APK", synced);
-        return true;
-    }
-    return false;
+    SDL_Log("game: linked first-run setup packs from %s", src_packs);
+    return true;
 }
 
 int Android_RunGame(const char *storage) {
@@ -327,9 +245,9 @@ int Android_RunGame(const char *storage) {
         return profile_rc;
 #endif
     bool present;
-    if (!sync_bundled_packs(user, &present)) {
+    if (!link_setup_packs(storage, user, &present)) {
         if (present) {
-            SDL_Log("game: cannot load the bundled packs");
+            SDL_Log("game: cannot link the first-run setup packs");
             return 1;
         }
         RomPick rom;
@@ -338,7 +256,7 @@ int Android_RunGame(const char *storage) {
             return 1;
         }
         for (unsigned waited = 0; rom.state != ROM_PICK_READY; ++waited) {
-            /* Direct debug APK fallback: ask through the document picker when no bundled packs exist. */
+            /* Direct Activity launch fallback: ask through the document picker when no setup packs exist. */
             if (rom.state == ROM_PICK_NONE || rom.state == ROM_PICK_REJECTED)
                 (void)RomPick_Open(&rom, NULL);
             RomPick_Poll(&rom, &inst_game);

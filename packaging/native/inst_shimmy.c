@@ -3,7 +3,6 @@
 #include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_icon.h"
 #include "packaging/native/inst_layout.h"
-#include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_version.h"
 #include "shimmy/desktop.h"
 #include "shimmy/render.h"
@@ -84,7 +83,6 @@ void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payl
     desc->multi_media = true;
     desc->validate_media = inst_shimmy_validate_media;
     desc->extract_media_set = inst_shimmy_extract_media_set;
-    desc->extract_icon = inst_shimmy_extract_icon;
     desc->install_binary = payload ? inst_shimmy_install_binary : NULL;
     desc->userdata = (void *)payload;
 }
@@ -196,26 +194,6 @@ bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, 
         inst_rom_free(&w->roms[i]);
     free(w);
     return ok;
-}
-
-bool inst_shimmy_extract_icon(const char *path, uint8_t **rgba, int *width, int *height, void *userdata) {
-    (void)userdata;
-    InstRom rom;
-    char err[1024];
-    *rgba = NULL;
-    if (!load_pack_rom(&rom, path, err, sizeof err))
-        return false;
-    int w = 0, h = 0;
-    uint8_t *face = inst_sprite_decode(rom.bytes, rom.size, INST_SPRITE_FRAG_TAG_MONKEY, 0, &w, &h);
-    inst_rom_free(&rom);
-    if (!face)
-        return false;
-    *rgba = inst_icon_scale_rgba(face, w, h, INST_SHIMMY_GAME_ICON_SIZE);
-    free(face);
-    if (!*rgba)
-        return false;
-    *width = *height = INST_SHIMMY_GAME_ICON_SIZE;
-    return true;
 }
 
 /* Writes bytes to path through path.tmp renamed into place. */

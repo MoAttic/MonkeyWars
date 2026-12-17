@@ -27,17 +27,22 @@ if grep -Eq 'javac|d8|aapt2|apksigner|sed -i|sed .*Manifest' "$BUILD"; then
     exit 1
 fi
 
-# 2. The facts apk.cmake gives shimmy_android_apk.
-for fact in 'GAME_ACTIVITY SDL' 'SDL_JAVA_DIR' 'INSTALLER_NATIVE_LIBRARY mwinstaller' 'MULTI_MEDIA' \
-    'MEDIA_EXTENSIONS .z64 .n64 .v64 .zip' 'ACCENT_RGB 0xC76B12' 'GENERATED_APK_NAME MonkeyWars.apk' \
-    'SIGNING_NAME "MonkeyWars Local Installer"' 'android:glEsVersion=\"0x00030000\"' 'LOGO_PNG "${glow}"' \
-    'GAME_ICON_PNG "${glow}"' 'INSTALLER_PACKAGE_ID org.monkeywars.installer GAME_PACKAGE_ID org.monkeywars.game' \
+# 2. The facts apk.cmake gives shimmy_android_apk for the single game APK with first-run setup.
+for fact in 'GAME_ACTIVITY SDL' 'SDL_JAVA_DIR' 'EXTRACTOR_LIBRARY mwinstaller' 'EXTRACTOR_NATIVE_LIBS' 'MULTI_MEDIA' \
+    'MEDIA_EXTENSIONS .z64 .n64 .v64 .zip' 'ACCENT_RGB 0xC76B12' 'android:glEsVersion=\"0x00030000\"' \
+    'LOGO_PNG "${glow}"' 'ICON_PNG "${glow}"' 'PACKAGE_ID org.monkeywars.game' \
+    'DATA_DIR game' 'DATA_MARKER_FILE packs/ROMS' 'TEST_KEY' \
     'SUPPORT_URL https://ko-fi.com/moalawi' 'shaders=${work}/shaders' 'KEYSTORE_PASSWORD_FILE' \
     '"${abi}=${work}/libs/${abi}/libmwinstaller.so"'; do
     grep -Fq -- "$fact" "$APK" || { echo "FAIL: apk.cmake misses $fact" >&2; exit 1; }
 done
-grep -Fq 'SHIMMY_ANDROID_EXTRACTOR(validate, extract, icon)' "$ROOT/code/sys/android/android_installer_jni.c"
+for removed in INSTALLER_PACKAGE_ID GAME_PACKAGE_ID GAME_ICON_PNG INSTALLER_ICON_PNG \
+    GENERATED_APK_NAME SIGNING_NAME INSTALLER_NATIVE_LIBRARY GAME_TEMPLATE_OUTPUT GENERATED_KEY; do
+    ! grep -Fq -- "$removed" "$APK" || { echo "FAIL: apk.cmake keeps removed $removed" >&2; exit 1; }
+done
+grep -Fq 'SHIMMY_ANDROID_EXTRACTOR(validate, extract)' "$ROOT/code/sys/android/android_installer_jni.c"
 grep -Fq 'copy_asset("shaders/fast3d-shaders.o2r"' "$ROOT/code/sys/android/android_game.c"
+grep -Fq '%s/game/packs' "$ROOT/code/sys/android/android_game.c"
 
 # 3. A fake cmake records the native builds and the packaging call.
 fixture() {
@@ -101,6 +106,14 @@ grep -Fq -- "-DNATIVE_BASE=$c1/out/native -DABIS=arm64-v8a;x86_64" "$c1/cmake-ar
 grep -Fq -- "-DOUT=$c1/out/MonkeyWars-1.1.0~beta.2-android-universal.apk" "$c1/cmake-args"
 grep -Fq -- "-DSIGN=release -DKEY_DIR=$c1/key" "$c1/cmake-args"
 grep -Fq -- "-P $ANDROID_DIR/apk.cmake" "$c1/cmake-args"
+! grep -Fq -- "-DTEMPLATE_OUT=" "$c1/cmake-args"
+
+: > "$c1/cmake-args"
+run_build "$c1" --package-only --sign debug
+[ "$(grep -c . "$c1/cmake-args")" -eq 1 ]
+grep -Fq -- "-DOUT=$c1/out/MonkeyWars-debug.apk" "$c1/cmake-args"
+grep -Fq -- "-DSIGN=debug" "$c1/cmake-args"
+! grep -Fq -- "-DTEMPLATE_OUT=" "$c1/cmake-args"
 
 # 5. Bad flags stop before any configure with exit 2.
 c2="$tmp/c2"

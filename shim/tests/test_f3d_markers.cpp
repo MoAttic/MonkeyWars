@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The host-only display-list marker payloads (f3d_markers.h): every payload is unique, each has exactly one kind, and
+// the interpreter's marker switch routes menu font spans only to the menu font handler and border spans only to the
+// border handler. Regression: kMenuFontBegin and kMenuFontEnd once shared 17 and 18 with kBorderTopBegin and
+// kBorderBottomBegin, so every menu font span opened a border span and menu text never point sampled.
+#include "../fast3d/f3d_markers.h"
+#include "../fast3d/f3d_pak_wide.h"
+#include "ui/n64c_pak_part.h"
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <set>
+#include <vector>
+
+namespace {
+int failures = 0;
+int checks = 0;
+
+void check(bool ok, const char* what)
+{
+    ++checks;
+    if (!ok) {
+        std::printf("FAIL %s\n", what);
+        ++failures;
+    }
+}
+
+constexpr uintptr_t kPayloadSweepEnd = N64c::kPanelBeginBase + N64c::kPanelSlots + 0x100;
+
+void every_payload_is_unique_and_reserved()
+{
+    std::set<uintptr_t> seen;
+    for (const N64c::MarkerPayload& payload : N64c::kMarkerPayloads) {
+        check(payload.value != 0, "a marker payload is never zero (a null texture operand)");
+        check(seen.insert(payload.value).second, "every marker payload value is unique");
+        check(payload.value < N64c::kPakPartFirst, "a single-value payload sits below the Pak part markers");
+        check(!N64c::IsPanelBegin(payload.value), "a single-value payload never names a panel slot");
+        check(N64c::MarkerKindOf(payload.value) == payload.kind, "a payload dispatches to the kind it declares");
+        check(payload.kind != N64c::MarkerKind::None && payload.kind != N64c::MarkerKind::PakPart,
+              "a single-value payload has a handler kind of its own");
+    }
+    check(N64c::kPakPartFirst == N64C_PAK_PART_MARKER, "the Pak part range starts at N64C_PAK_PART_MARKER");
+    for (uint32_t part = 0; part < N64C_PAK_COUNT; ++part) {
+        for (uint32_t biased : {0u, (uint32_t)N64C_PAK_PART_BIASED_FLAG}) {
+            const uintptr_t marker = N64C_PAK_PART_MARKER + (part | biased);
+            check(N64c::MarkerKindOf(marker) == N64c::MarkerKind::PakPart, "every Pak part marker is a Pak part");
+            check(!seen.count(marker), "no single-value payload collides with a Pak part marker");
+        }
+    }
+    for (unsigned slot = 0; slot < N64c::kPanelSlots; ++slot) {
+        const uintptr_t marker = N64c::kPanelBeginBase + slot;
+        check(N64c::MarkerKindOf(marker) == N64c::MarkerKind::Panel, "every panel begin marker is a panel");
+        check(!seen.count(marker), "no single-value payload collides with a panel begin marker");
+    }
+    check(N64c::MarkerKindOf(0) == N64c::MarkerKind::None, "a zero operand is no marker");
+    check(N64c::MarkerKindOf(kPayloadSweepEnd) == N64c::MarkerKind::None, "a payload past the panels is no marker");
+}
+
+void menu_font_and_border_payloads_never_cross()
+{
+    check(N64c::kMenuFontBegin != N64c::kMenuFontEnd, "the menu font span has distinct begin and end");
+    for (uintptr_t font : {N64c::kMenuFontBegin, N64c::kMenuFontEnd}) {
+        check(N64c::MarkerKindOf(font) == N64c::MarkerKind::MenuFont, "a menu font marker is a menu font marker");
+        check(!N64c::IsBorderBegin(font), "a menu font marker never opens a border span");
+        for (uintptr_t border : {N64c::kBorderLeftBegin, N64c::kBorderRightBegin, N64c::kBorderTopBegin,
+                                 N64c::kBorderBottomBegin, N64c::kBorderEnd})
+            check(font != border, "a menu font marker never shares a value with a border marker");
+    }
+    for (uintptr_t border : {N64c::kBorderLeftBegin, N64c::kBorderRightBegin, N64c::kBorderTopBegin,
+                             N64c::kBorderBottomBegin, N64c::kBorderEnd})
+        check(N64c::MarkerKindOf(border) == N64c::MarkerKind::Border, "a border marker is a border marker");
+    check(N64c::MarkerKindOf(17) == N64c::MarkerKind::Border && N64c::MarkerKindOf(18) == N64c::MarkerKind::Border,
+          "payloads 17 and 18 belong to the top and bottom border spans alone");
+    std::size_t border_begins = 0;
+    for (uintptr_t marker = 0; marker < kPayloadSweepEnd; ++marker) {
+        if (N64c::IsBorderBegin(marker)) {
+            ++border_begins;
+            check(N64c::MarkerKindOf(marker) == N64c::MarkerKind::Border, "only border payloads open a border span");
+        }
+    }
+    check(border_begins == 4, "exactly the four border sides open a border span");
+}
+
+// The interpreter's marker switch (shim/cmake/fast3d.cmake) reduced to the two pieces of state at stake.
+struct MarkerState {
+    bool menu_font = false;
+    uintptr_t border = 0; // the open border begin payload, zero when none
+    unsigned border_spans = 0;
+    unsigned font_spans = 0;
+    bool world = false;
+    unsigned world_begins = 0, world_ends = 0, rocks = 0, frame_sides = 0;
+
+    void Apply(uintptr_t marker)
+    {
+        switch (N64c::MarkerKindOf(marker)) {
+        case N64c::MarkerKind::Border:
+            border = marker == N64c::kBorderEnd ? 0 : marker;
+            border_spans += marker != N64c::kBorderEnd;
+            break;
+        case N64c::MarkerKind::MenuFont:
+            menu_font = marker == N64c::kMenuFontBegin;
+            font_spans += menu_font;
+            break;
+        case N64c::MarkerKind::World:
+            world = marker == N64c::kWorldBegin;
+            world_begins += world;
+            world_ends += !world;
+            break;
+        case N64c::MarkerKind::MenuCover:
+            rocks += marker == N64c::kMenuCoverBegin;
+            frame_sides += marker == N64c::kMenuCoverEnd;
+            break;
+        default:
+            break;
+        }
+    }
+};
+
+void interpreter_switch_keeps_spans_apart()
+{
+    MarkerState menu;
+    menu.Apply(N64c::kMenuFontBegin);
+    check(menu.menu_font, "a menu font begin turns menu font sampling on");
+    check(menu.border == 0 && menu.border_spans == 0, "a menu font begin opens no border span");
+    menu.Apply(N64c::kMenuFontEnd);
+    check(!menu.menu_font, "a menu font end turns menu font sampling off");
+    check(menu.border == 0 && menu.border_spans == 0, "a menu font end opens no border span");
+
+    MarkerState split;
+    for (uintptr_t side : {N64c::kBorderTopBegin, N64c::kBorderBottomBegin}) {
+        split.Apply(side);
+        check(split.border == side, "a top or bottom border begin opens its own side");
+        check(!split.menu_font && split.font_spans == 0, "a border begin never turns menu font sampling on");
+        split.Apply(N64c::kBorderEnd);
+        check(split.border == 0, "a border end closes the border span");
+    }
+
+    // A split-screen HUD frame: border spans and a menu font span interleave in one list.
+    const std::vector<uintptr_t> frame = {
+        N64c::kBorderTopBegin,    N64c::kBorderEnd,     N64c::kMenuFontBegin, N64c::kMenuFontEnd,
+        N64c::kBorderBottomBegin, N64c::kMenuFontBegin, N64c::kMenuFontEnd,   N64c::kBorderEnd,
+    };
+    MarkerState mixed;
+    for (uintptr_t marker : frame) {
+        const uintptr_t border_before = mixed.border;
+        mixed.Apply(marker);
+        if (N64c::MarkerKindOf(marker) == N64c::MarkerKind::MenuFont)
+            check(mixed.border == border_before, "a menu font marker leaves the open border span untouched");
+    }
+    check(mixed.border_spans == 2 && mixed.font_spans == 2, "each span in the frame opens exactly once");
+    check(mixed.border == 0 && !mixed.menu_font, "every span in the frame is closed at its end");
+}
+
+// Regression: the menu cover drew its rock at a world begin and its frame sides at a world end, so a frame could not
+// bracket its 3D view for the seal while a menu cover was up. A pause menu over the 3D view at the native scale carries
+// both: each marker reaches its own handler only.
+void menu_cover_and_world_payloads_never_cross()
+{
+    for (uintptr_t cover : {N64c::kMenuCoverBegin, N64c::kMenuCoverEnd}) {
+        check(N64c::MarkerKindOf(cover) == N64c::MarkerKind::MenuCover, "a menu cover marker is a menu cover marker");
+        check(cover != N64c::kWorldBegin && cover != N64c::kWorldEnd, "a menu cover marker is never a world marker");
+    }
+    check(N64c::MarkerKindOf(N64c::kWorldBegin) == N64c::MarkerKind::World &&
+              N64c::MarkerKindOf(N64c::kWorldEnd) == N64c::MarkerKind::World,
+          "the world markers open and close the world span alone");
+    const std::vector<uintptr_t> pause = {
+        N64c::kWorldBegin, N64c::kWorldEnd, N64c::kMenuCoverBegin, N64c::kMenuFontBegin,
+        N64c::kMenuFontEnd, N64c::kMenuCoverEnd,
+    };
+    MarkerState frame;
+    for (uintptr_t marker : pause) {
+        const bool world_before = frame.world;
+        frame.Apply(marker);
+        if (N64c::MarkerKindOf(marker) == N64c::MarkerKind::MenuCover)
+            check(frame.world == world_before, "a menu cover marker leaves the world span untouched");
+    }
+    check(frame.world_begins == 1 && frame.world_ends == 1, "the 3D view opens and closes its world span once");
+    check(frame.rocks == 1 && frame.frame_sides == 1, "the menu cover draws its rock and its frame sides once");
+    check(!frame.world, "the world span is closed at the end of the frame");
+}
+} // namespace
+
+int main()
+{
+    every_payload_is_unique_and_reserved();
+    menu_font_and_border_payloads_never_cross();
+    interpreter_switch_keeps_spans_apart();
+    menu_cover_and_world_payloads_never_cross();
+    std::printf("f3d_markers: %d checks, %d failures\n", checks, failures);
+    return failures ? 1 : 0;
+}

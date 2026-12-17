@@ -1,0 +1,113 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The cartridge blacks a view's border with eight fill rectangles. The widescreen
+ * renderer moves the left and right ones out to the target edges when they lie on a native side edge. It used to find
+ * them by their width (a fill on a side edge at most 4 pixels wide). Now the game declares them: this runs the real
+ * Camera_DrawViewportBorder against a model of the border spans and checks that exactly the four side rectangles are
+ * declared, two left and two right, each span holding exactly one fill, whatever their width. */
+#include <assert.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "TYPES.H"
+#include "gbi.h"
+#include "COMMON/GFX.H"
+#include "COMMON/DISPLAY.H"
+#include "CAMERA/CAMERA.H"
+#include "ui/n64c_hud.h"
+
+#if __SIZEOF_POINTER__ <= 4
+#error "this test covers the 64 bit path"
+#endif
+
+#define LIST_BASE 0x80100000u
+#define LIST_COMMANDS 64
+static Gfx list[LIST_COMMANDS];
+static Frame frame;
+N64cGuestPtr g_displayListCursor;
+N64cGuestPtr g_currentTaskFrame;
+
+void *n64c_guest_pointer(unsigned int word) {
+    if (!word) return NULL;
+    if (word == LIST_BASE + 0x10000u) return &frame;
+    return (char *)list + (word - LIST_BASE);
+}
+unsigned int n64c_guest_word(const void *host) {
+    if (!host) return 0;
+    if (host == &frame) return LIST_BASE + 0x10000u;
+    return LIST_BASE + (unsigned)((const char *)host - (const char *)list);
+}
+
+void Geometry_InvalidateMaterialKeys(void) {}
+
+/* The model of the border spans: each records the side declared and the commands written inside it. */
+enum { MAX_SPANS = 16 };
+static struct { int side; const Gfx *begin, *end; } spans[MAX_SPANS];
+static int span_count;
+static int open_span = -1;
+void n64c_f3d_border_begin(int side, const void *root, const void *cursor) {
+    assert(open_span < 0 && span_count < MAX_SPANS);
+    assert(root == (const void *)list);
+    spans[span_count].side = side;
+    spans[span_count].begin = cursor;
+    open_span = span_count++;
+}
+void n64c_f3d_border_end(const void *cursor) {
+    assert(open_span >= 0);
+    spans[open_span].end = cursor;
+    open_span = -1;
+}
+
+static unsigned fill_ulx(const Gfx *g) { return (g->words.w1 >> 14) & 0x3FF; }
+static unsigned fill_uly(const Gfx *g) { return (g->words.w1 >> 2) & 0x3FF; }
+static unsigned fill_lrx(const Gfx *g) { return (g->words.w0 >> 14) & 0x3FF; }
+static unsigned fill_lry(const Gfx *g) { return (g->words.w0 >> 2) & 0x3FF; }
+
+int main(void) {
+    /* A 480 wide full screen view at the screen's left edge: x 0, y 0, width 480, height 360 (the fields are named
+       viewport[2], viewport[3], viewport[0] and viewport[1] by the cartridge). */
+    static RacerViewport racer;
+    float *viewport = (float *)&racer;
+    int i, filled = 0;
+    const Gfx *end;
+
+    memset(list, 0, sizeof list);
+    frame.commands = n64c_guest_word(list);
+    GUEST_SET(g_currentTaskFrame, &frame);
+    GUEST_SET(g_displayListCursor, list);
+    (void)viewport;
+    ((View *)&racer)->viewport[2] = 0.0f;
+    ((View *)&racer)->viewport[3] = 0.0f;
+    ((View *)&racer)->viewport[0] = 480.0f;
+    ((View *)&racer)->viewport[1] = 360.0f;
+
+    Camera_DrawViewportBorder(&racer);
+
+    assert(open_span < 0);
+    /* Two top, two bottom, two left and two right rectangles, each declared on its edge. */
+    assert(span_count == 8);
+    assert(spans[0].side == N64C_HUD_TOP && spans[1].side == N64C_HUD_BOTTOM);
+    assert(spans[2].side == N64C_HUD_LEFT && spans[3].side == N64C_HUD_RIGHT);
+    assert(spans[4].side == N64C_HUD_TOP && spans[5].side == N64C_HUD_BOTTOM);
+    assert(spans[6].side == N64C_HUD_LEFT && spans[7].side == N64C_HUD_RIGHT);
+    for (i = 0; i < span_count; ++i) {
+        const Gfx *at = spans[i].begin;
+        /* Each span holds exactly one fill rectangle. */
+        assert(spans[i].end == at + 1);
+        assert((at->words.w0 >> 24) == G_FILLRECT);
+        ++filled;
+    }
+    assert(filled == 8);
+    /* Each border rectangle lies on the declared edge of the view, however wide or tall it is. */
+    assert(fill_uly(spans[0].begin) == 0 && fill_lry(spans[1].begin) == 359);
+    assert(fill_ulx(spans[2].begin) == 0 && fill_lrx(spans[3].begin) == 479);
+    assert(fill_uly(spans[4].begin) == 0 && fill_lry(spans[5].begin) == 359);
+    assert(fill_ulx(spans[6].begin) == 0 && fill_lrx(spans[7].begin) == 480);
+    /* Both passes are bracketed by RDP setup commands before the first span and between the two groups. */
+    end = GUEST_GET(g_displayListCursor, Gfx *);
+    assert(end == spans[7].end);
+    assert(spans[4].begin > spans[3].end);
+    assert(spans[0].begin > list);
+    printf("camera_border: the view border declares all eight edge rectangles\n");
+    return 0;
+}

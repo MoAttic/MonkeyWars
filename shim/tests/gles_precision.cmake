@@ -1,0 +1,5 @@
+file(READ "${SOURCE}" shader)
+string(FIND "${shader}" [=[#version 300 es\nprecision highp float;]=] precision)
+if(precision EQUAL -1)
+    message(FATAL_ERROR "The ES fragment shader needs highp for world distances and noise")
+endif()

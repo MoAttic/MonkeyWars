@@ -1,0 +1,12 @@
+EV|PORT|SetN64_UpdateFrameTiming|1|1|60|q=0|swap=0|since=32|pending=0|display=0|dur=0,0,0|guard=0|budget=1663|base=1753|count=25394937|deadline=25781250
+EV|PORT|SetN64_SubmitFrameTasks|1|1|59|q=0|swap=0|since=32|pending=0|display=0|dur=0,2,0|guard=0|budget=465|base=466|count=25678600|deadline=25781250
+EV|PORT|SetN64_UpdateFrameTiming|1|1|59|q=0|swap=0|since=32|pending=0|display=0|dur=0,2,0|guard=0|budget=445|base=460|count=25679923|deadline=25781250
+EV|PORT|SetN64_SubmitFrameTasks|2|0|58|q=0|swap=0|since=33|pending=0|display=0|dur=0,2,2|guard=0|budget=650|base=651|count=25911583|deadline=26562500
+EV|PORT|SetN64_UpdateFrameTiming|2|0|58|q=0|swap=1|since=33|pending=80554600|display=0|dur=0,2,2|guard=0|budget=422|base=425|count=26056245|deadline=26562500
+EV|PORT|SetN64_SubmitFrameTasks|2|0|57|q=0|swap=1|since=33|pending=80554600|display=0|dur=2,2,2|guard=0|budget=1120|base=1121|count=26278712|deadline=26562500
+EV|PORT|SetN64_UpdateFrameTiming|2|0|57|q=1|swap=1|since=33|pending=80554600|display=0|dur=2,2,2|guard=0|budget=1098|base=1101|count=26526537|deadline=26562500
+EV|PORT|SetN64_SubmitFrameTasks|2|0|56|q=1|swap=1|since=33|pending=80554600|display=0|dur=2,12,2|guard=0|budget=94|base=95|count=26748266|deadline=26562500
+EV|PORT|SetN64_UpdateFrameTiming|2|1|56|q=2|swap=0|since=0|pending=0|display=80554600|dur=2,12,2|guard=0|budget=422|base=425|count=27128776|deadline=27343750
+EV|PORT|SetN64_SubmitFrameTasks|3|0|55|q=1|swap=1|since=1|pending=805a8c00|display=80554600|dur=2,12,12|guard=0|budget=103|base=104|count=27353581|deadline=28125000
+EV|PORT|SetN64_UpdateFrameTiming|3|1|55|q=2|swap=0|since=0|pending=0|display=805a8c00|dur=2,12,12|guard=0|budget=422|base=425|count=28501983|deadline=28906250
+EV|PORT|SetN64_SubmitFrameTasks|3|1|54|q=2|swap=0|since=0|pending=0|display=805a8c00|dur=12,12,12|guard=0|budget=826|base=827|count=28724010|deadline=28906250

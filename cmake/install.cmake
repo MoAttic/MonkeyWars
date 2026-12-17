@@ -108,7 +108,7 @@ else()
 endif()
 set(SHIMMY_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SHIMMY_BUILD_ANDROID_TESTS OFF CACHE BOOL "" FORCE)
-rage_dep(shimmy https://github.com/MoAttic/Shimmy.git 92eba2065033ba7b8e99ac35cdfa49f958d52465 EXCLUDE_FROM_ALL)
+rage_dep(shimmy https://github.com/MoAttic/Shimmy.git d2748fe6f65621c443afbead38b3fcf62fb77df8 EXCLUDE_FROM_ALL)
 set(BUILD_TESTING OFF)
 FetchContent_MakeAvailable(shimmy)
 unset(BUILD_TESTING)
@@ -143,8 +143,16 @@ add_custom_target(rage_install_icon_gen DEPENDS "${installer_m_c}")
 # The Android installer reads its header icon from an APK asset, so the build host styles the same M with the same C
 # code (packaging/android/android.cmake packs it). tests/install checks it holds the pixels the native installers draw.
 if(ANDROID OR BUILD_TESTING)
+    set(glow_icon_badge_c "${install_generated}/shimmy_support_badge_png.c")
+    execute_process(COMMAND "${CMAKE_COMMAND}"
+        "-DIN=${shimmy_SOURCE_DIR}/assets/kofi-badge.png"
+        "-DOUT=${glow_icon_badge_c}"
+        -DSYMBOL=shimmy_support_badge_png_bytes
+        -P "${shimmy_SOURCE_DIR}/cmake/ShimmyEmbedFile.cmake"
+        COMMAND_ERROR_IS_FATAL ANY)
     rage_host_tool(RAGE_GLOW_ICON glow_icon cmake/tools/glow_icon.c
         ARGS "${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_icon.c" "${shimmy_SOURCE_DIR}/src/shimmy_png.c"
+        "${glow_icon_badge_c}"
         "-I${CMAKE_CURRENT_SOURCE_DIR}" "-I${shimmy_SOURCE_DIR}/include")
     set(RAGE_GLOW_ICON_PNG "${CMAKE_BINARY_DIR}/monkeywars_glow_icon.png")
     add_custom_command(OUTPUT "${RAGE_GLOW_ICON_PNG}"

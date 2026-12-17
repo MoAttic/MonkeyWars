@@ -1,0 +1,64 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Turok: Rage Wars",
+  "wikidata": "Q3282847",
+  "system": "N64",
+  "type": "port",
+  "project": "MonkeyWars",
+  "status": "released",
+  "targets": [
+    "Linux",
+    "Windows",
+    "Android"
+  ],
+  "approach": "Native C and C++ source port built from the Turok: Rage Wars decompilation.",
+  "original": [
+    {
+      "region": "USA",
+      "revision": "Rev 1",
+      "serial": "NUS-NRWE-1",
+      "sha1": "037fb397cee2669048ed6b762a64698de4a4d88a"
+    },
+    {
+      "region": "USA",
+      "revision": "Rev 0",
+      "serial": "NUS-NRWE-0",
+      "sha1": "9f8cb190831945f6f707aa8c2b20e04fa4276795"
+    },
+    {
+      "region": "Europe",
+      "revision": "Rev 0",
+      "serial": "NUS-NRWP-0",
+      "sha1": "46b474fac79a4b21535bb6c78ce3039a2c202359"
+    },
+    {
+      "region": "Europe (Multi)",
+      "revision": "Rev 0",
+      "serial": "NUS-NRWX-0",
+      "sha1": "0b54615930a55675955eef8d8a22f1dfc34d2b44"
+    },
+    {
+      "region": "Germany",
+      "revision": "Rev 0",
+      "serial": "NUS-NRWD-0",
+      "sha1": "a6daacbd0e7f77c73208cf494aefc24703060b17"
+    }
+  ],
+  "maintainers": [
+    {
+      "name": "mo",
+      "link": "https://itsmo.me"
+    }
+  ],
+  "links": [
+    {
+      "label": "Decompilation",
+      "url": "https://github.com/MoAttic/RageWarsDecomp"
+    },
+    {
+      "label": "Progress map",
+      "url": "https://itsmo.me/attic/cake-unbake/nrw/"
+    }
+  ],
+  "notes": "Supports all five Turok: Rage Wars N64 releases with widescreen and ultrawide, unlocked framerate, custom resolution and render scale, full mouse and clickable UI, 4-player gamepad and keyboard controls, rebindable controls, standalone installers, native N64 Controller Pak support, and experimental mod support."
+}

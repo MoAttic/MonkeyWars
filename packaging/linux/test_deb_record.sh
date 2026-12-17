@@ -25,8 +25,8 @@ check_file() {
 
 check_x11_binary() {
     tar -xOf "$tmp/data.tar" ".$1" >"$tmp/$2"
-    if readelf -d "$tmp/$2" | grep -E '\(NEEDED\).*lib(X11|X11-xcb|xcb|Xext|Xau|Xdmcp)[.-]'; then
-        echo "Direct X11 link dependency found in $1 ($3)" >&2
+    if readelf -d "$tmp/$2" | grep -E '\(NEEDED\).*(lib(X11|X11-xcb|xcb|Xext|Xau|Xdmcp)[.-]|lib(GL|GLX)\.so)'; then
+        echo "Direct X11 or legacy GL/GLX link dependency found in $1 ($3)" >&2
         exit 1
     fi
     if ! readelf -Ws "$tmp/$2" | grep -q ' shimmy_linux_x11_acquire$'; then
@@ -49,6 +49,13 @@ for deb do
     check_file /usr/share/pixmaps/monkeywars-cover.png monkeywars-cover.png
     header=$(od -An -tx1 -N24 "$tmp/monkeywars-cover.png" | tr -d ' \n')
     test "$header" = 89504e470d0a1a0a0000000d494844520000025800000384
+    depends=$(dpkg-deb -f "$deb" Depends)
+    for pkg in libopengl0 libegl1; do
+        case ", $depends," in
+            *", $pkg,"*|*", $pkg "*) ;;
+            *) echo "Missing Depends entry $pkg in $deb: $depends" >&2; exit 1 ;;
+        esac
+    done
     recommends=$(dpkg-deb -f "$deb" Recommends)
     for pkg in libx11-6 libwayland-client0 xdg-desktop-portal; do
         case ", $recommends," in

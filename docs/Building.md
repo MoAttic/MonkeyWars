@@ -4,7 +4,7 @@
 
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config zlib1g-dev \
-  libgl-dev libegl-dev libx11-dev libwayland-dev libpulse-dev
+  libgl-dev libopengl-dev libegl-dev libx11-dev libwayland-dev libpulse-dev
 ```
 
 ## Release

@@ -169,13 +169,14 @@ set(CPACK_RAGE_LINUX_TRIPLE "${RAGE_LINUX_TRIPLE}")
 set(CPACK_DEBIAN_PACKAGE_SECTION games)
 set(CPACK_DEBIAN_PACKAGE_PRIORITY optional)
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/MoAttic/MonkeyWars")
-# The shared libraries fast3d links dynamically (cmake/fast3d.cmake: spdlog, fmt, tinyxml2, libzip); smoke.sh's ldd check fails without them.
+# GLVND libopengl0 satisfies the direct libOpenGL.so.0 link; libgl1 provides the X11 GLX runtime SDL loads via dlopen.
+# 32-bit builds also dynamically link fast3d system libraries (spdlog, fmt, tinyxml2, libzip).
 if(RAGE_N64COMPAT_M32)
     set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "libc6 (>= 2.41), libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri, libspdlog1.15, libfmt10, libtinyxml2-11, libzip5")
+        "libc6 (>= 2.41), libopengl0, libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri, libspdlog1.15, libfmt10, libtinyxml2-11, libzip5")
 else()
     set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "libc6 (>= 2.41), libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri")
+        "libc6 (>= 2.41), libopengl0, libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri")
 endif()
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "${SHIMMY_LINUX_DEB_RECOMMENDS}")
 if(RAGE_NO_SDK_AUDIO AND TARGET MonkeyWarsInstaller)

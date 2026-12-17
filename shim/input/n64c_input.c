@@ -12,7 +12,6 @@
 #include "ui/n64c_menu.h"
 #include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_name_entry.h"
-#include "n64c_touch.h"
 #include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -240,11 +239,6 @@ N64cBinds *n64c_input_binds(void)
 {
     if (!binds_ready) { n64c_binds_defaults(&n64c_in.binds); committed = n64c_in.binds; binds_ready = 1; }
     return &n64c_in.binds;
-}
-void n64c_input_touch_edit(int editing)
-{
-    if (editing == n64c_touch_editing()) return;
-    n64c_touch_set_editing(editing);
 }
 bool n64c_input_host_bind(void *context, N64cInputLoadFn load, N64cInputRequestFn request)
 {
@@ -1097,8 +1091,7 @@ int n64c_input_start(SDL_Window *window, int headless)
     n64c_in.menu_color_cursor = n64c_input_cursor_create(n64c_in.menu_cursor_scale);
     load_config();
     load_assign();
-    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); /* fingers drive the touch zones, not a mouse pointer */
-    n64c_touch_begin_window();
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); /* fingers do not synthesize mouse events */
     n64c_in.mouse_dx = n64c_in.mouse_dy = 0;
     n64c_input_wheel_reset();
     n64c_in.capture.state = 0;
@@ -1413,7 +1406,7 @@ void n64c_input_note_kbm_event(const SDL_Event *event)
     n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
 }
 
-/* The pads, the keyboard and the mouse coming and going, the last pad pressed and a finger on the touch zones. A pad
+/* The pads, the keyboard and the mouse coming and going, and the last pad pressed. A pad
  * button down is the one press of a pad this tells the edition about through n64c_input_pad_press. */
 int n64c_input_event_devices(const SDL_Event *event)
 {
@@ -1439,27 +1432,6 @@ int n64c_input_event_devices(const SDL_Event *event)
         refresh_standing();
         notify_input_event("Keyboard or mouse changed");
         n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
-    } else if (event->type == SDL_EVENT_FINGER_DOWN || event->type == SDL_EVENT_FINGER_MOTION ||
-               event->type == SDL_EVENT_FINGER_UP || event->type == SDL_EVENT_FINGER_CANCELED) {
-        if (n64c_menu_touch_disabled()) {
-            n64c_touch_release_all();
-            return N64C_EVENT_DONE;
-        }
-        int w = 0, h = 0;
-        SDL_GetWindowSize(n64c_in.window, &w, &h);
-        if (w > 0 && h > 0) n64c_touch_set_aspect((float)w / (float)h);
-        long long id = (long long)event->tfinger.fingerID;
-        if (event->type == SDL_EVENT_FINGER_DOWN) {
-            const int first_touch = !n64c_touch_seen();
-            int corner = n64c_touch_down(id, event->tfinger.x, event->tfinger.y);
-            if (first_touch) notify_input_event("Touch input detected");
-            if (corner == N64C_TOUCH_CORNER_MENU) n64c_input_touch_edit(!n64c_touch_editing());
-            else if (corner == N64C_TOUCH_CORNER_RESET && n64c_touch_editing()) {
-                n64c_touch_defaults(n64c_touch_layout());
-            }
-        } else if (event->type == SDL_EVENT_FINGER_MOTION) n64c_touch_move(id, event->tfinger.x, event->tfinger.y);
-        else n64c_touch_up(id);
-        return N64C_EVENT_DONE;
     } else {
         return N64C_EVENT_OPEN;
     }
@@ -1702,14 +1674,6 @@ size_t n64c_input_format_peripherals(char *out, size_t cap)
         n = snprintf(out + used, cap - used, "  Gamepads: none connected\n");
         if (n > 0) used += (size_t)n < cap - used ? (size_t)n : cap - used - 1;
     }
-    const int touch_active = n64c_touch_seen();
-    const int touch_edit = n64c_touch_editing();
-    const int mobile = n64c_menu_is_mobile();
-    n = snprintf(out + used, cap - used, "  Touch: %s%s%s\n",
-                 touch_active ? "active" : "inactive",
-                 touch_edit ? " (editing layout)" : "",
-                 mobile ? " (mobile)" : "");
-    if (n > 0) used += (size_t)n < cap - used ? (size_t)n : cap - used - 1;
     return used;
 }
 #endif

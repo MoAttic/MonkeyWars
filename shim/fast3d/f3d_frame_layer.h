@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The touch zones and the mod crosshair over the finished frame (f3d_frame_layer.cpp). No touch zone is drawn until a
-// finger has touched the window.
+// The mod crosshair and frame rate sampling over the finished frame (f3d_frame_layer.cpp).
 #pragma once
 #include <SDL3/SDL.h>
 

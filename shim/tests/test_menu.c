@@ -898,8 +898,6 @@ static void cursor_state_machine(void)
     Test_Check(!n64c_menu_pointer_cursor_visible(), "repeated pad input keeps it hidden");
     n64c_menu_pointer_motion();
     Test_Check(n64c_menu_pointer_cursor_visible(), "motion shows it again after pad input");
-    n64c_menu_pointer_touch();
-    Test_Check(n64c_menu_pointer_armed() && !n64c_menu_pointer_cursor_visible(), "touch arms clicks without a cursor");
     n64c_menu_pointer_pad_input();
 }
 
@@ -980,9 +978,6 @@ static void pointer_bounds_and_visibility(void)
     n64c_menu_pointer_motion();
     Test_Check(n64c_menu_pointer_submit(inside, epoch) && n64c_menu_pointer_take(&received),
                "mouse motion makes clicks work again");
-    n64c_menu_pointer_touch();
-    epoch = n64c_menu_pointer_epoch();
-    Test_Check(n64c_menu_pointer_submit(inside, epoch) && n64c_menu_pointer_take(&received), "a tap works without a cursor");
 }
 
 /* The options page: its clicks follow the same bounds and visibility rules. */

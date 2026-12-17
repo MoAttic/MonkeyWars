@@ -14,7 +14,6 @@
 #include "../input/n64c_pfs.h"
 #include "ui/n64c_prompt.h"
 #include "../input/n64c_si.h"
-#include "../input/n64c_touch.h"
 #include "../core/n64c_internal.h"
 #include "../debug/n64c_tas.h"
 #include <math.h>
@@ -2236,60 +2235,6 @@ static void finger(Uint32 type, long long id, float x, float y)
                                        .fingerID = (SDL_FingerID)id, .x = x, .y = y}};
     n64c_input_event(&event);
 }
-static void touch(void)
-{
-    char err[100] = "";
-    fresh();
-    n64c_touch_defaults(n64c_touch_layout());
-    CHECK(n64c_input_start(window, 0));
-    N64cTouchLayout *l = n64c_touch_layout();
-    CHECK(read_port(0, NULL).button == 0);
-    /* Play: a finger on A presses A; sliding it to B presses B; the stick drag steers to full scale. */
-    finger(SDL_EVENT_FINGER_DOWN, 1, l->zone[N64C_ACT_A].x, l->zone[N64C_ACT_A].y); n64c_input_update();
-    CHECK(read_port(0, NULL).button == N64C_PAD_A);
-    finger(SDL_EVENT_FINGER_MOTION, 1, l->zone[N64C_ACT_B].x, l->zone[N64C_ACT_B].y); n64c_input_update();
-    CHECK(read_port(0, NULL).button == N64C_PAD_B);
-    finger(SDL_EVENT_FINGER_UP, 1, 0, 0); n64c_input_update();
-    CHECK(read_port(0, NULL).button == 0);
-    float sx = l->zone[N64C_TOUCH_STICK].x, sy = l->zone[N64C_TOUCH_STICK].y;
-    finger(SDL_EVENT_FINGER_DOWN, 2, sx, sy); finger(SDL_EVENT_FINGER_MOTION, 2, sx + 0.5f, sy); n64c_input_update();
-    CHECK(read_port(0, NULL).stick_x == 80 && read_port(0, NULL).stick_y == 0 && read_port(1, NULL).stick_x == 0);
-    finger(SDL_EVENT_FINGER_UP, 2, 0, 0);
-    /* Edit: the top-left corner starts editing; drag moves a zone, a second finger drags its size; leaving keeps it for the run. */
-    finger(SDL_EVENT_FINGER_DOWN, 3, 0.01f, 0.01f); finger(SDL_EVENT_FINGER_UP, 3, 0, 0);
-    CHECK(n64c_touch_editing());
-    float ax = l->zone[N64C_ACT_A].x, ay = l->zone[N64C_ACT_A].y, ar = l->zone[N64C_ACT_A].r;
-    finger(SDL_EVENT_FINGER_DOWN, 4, ax, ay); n64c_input_update();
-    CHECK(read_port(0, NULL).button == 0); /* editing does not press buttons */
-    finger(SDL_EVENT_FINGER_MOTION, 4, ax - 0.2f, ay - 0.1f);
-    CHECK(fabsf(l->zone[N64C_ACT_A].x - (ax - 0.2f)) < 1e-4f && fabsf(l->zone[N64C_ACT_A].y - (ay - 0.1f)) < 1e-4f);
-    finger(SDL_EVENT_FINGER_DOWN, 5, 0.5f, 0.5f); finger(SDL_EVENT_FINGER_MOTION, 5, 0.5f, 0.3f);
-    CHECK(l->zone[N64C_ACT_A].r > ar);
-    finger(SDL_EVENT_FINGER_UP, 5, 0, 0); finger(SDL_EVENT_FINGER_UP, 4, 0, 0);
-    /* A finger on no zone, while no other finger holds one, scales nothing. */
-    const N64cTouchLayout before_inert = *l;
-    finger(SDL_EVENT_FINGER_DOWN, 9, 0.5f, 0.5f); finger(SDL_EVENT_FINGER_MOTION, 9, 0.5f, 0.2f);
-    CHECK(!memcmp(&before_inert, l, sizeof before_inert));
-    finger(SDL_EVENT_FINGER_UP, 9, 0, 0);
-    float moved_x = l->zone[N64C_ACT_A].x, moved_r = l->zone[N64C_ACT_A].r;
-    finger(SDL_EVENT_FINGER_DOWN, 6, 0.01f, 0.01f); finger(SDL_EVENT_FINGER_UP, 6, 0, 0);
-    CHECK(!n64c_touch_editing());
-    /* The layout lives for the run, no file keeps it: a stop and start leaves it; reset in edit mode restores the factory one. */
-    n64c_input_stop();
-    CHECK(n64c_input_start(window, 0) && fabsf(n64c_touch_layout()->zone[N64C_ACT_A].x - moved_x) < 1e-4f &&
-          fabsf(n64c_touch_layout()->zone[N64C_ACT_A].r - moved_r) < 1e-4f);
-    finger(SDL_EVENT_FINGER_DOWN, 7, 0.01f, 0.01f); finger(SDL_EVENT_FINGER_UP, 7, 0, 0);
-    finger(SDL_EVENT_FINGER_DOWN, 8, 0.99f, 0.01f); finger(SDL_EVENT_FINGER_UP, 8, 0, 0);
-    N64cTouchLayout def; n64c_touch_defaults(&def);
-    CHECK(!memcmp(&def, n64c_touch_layout(), sizeof def));
-    /* Bad file: refused with its line number, layout untouched. */
-    N64cTouchLayout keep = *n64c_touch_layout();
-    CHECK(!n64c_touch_parse(n64c_touch_layout(), "a = 0.5 0.5 0.05\nq = 1 1 1\n", err, sizeof err) && strstr(err, "line 2") &&
-          !memcmp(&keep, n64c_touch_layout(), sizeof keep));
-    CHECK(!n64c_touch_parse(n64c_touch_layout(), "a = 2 0.5 0.05\n", err, sizeof err));
-    n64c_input_stop();
-    n64c_touch_set_editing(0);
-}
 
 /* Proof hook: N64C_VIRTUAL_PADS gives a headless run one pad per port; N64C_VPAD_SCRIPT presses their buttons by input frame. */
 static void virtual_pads(void)
@@ -3164,18 +3109,6 @@ static void guest_menu_pointer(void)
         pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
         guest_pointer_step();
         CHECK(guest_event == N64C_MENU_LEFT && guest_presses == 9 && guest_releases == 9);
-        finger(SDL_EVENT_FINGER_DOWN, 18, 0.5f, 0.375f);
-        finger(SDL_EVENT_FINGER_UP, 18, 0.5f, 0.375f);
-        guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_CONFIRM && guest_presses == 10);
-        finger(SDL_EVENT_FINGER_DOWN, 19, 0.5f, 0.625f);
-        finger(SDL_EVENT_FINGER_MOTION, 19, 0.53f, 0.625f);
-        finger(SDL_EVENT_FINGER_UP, 19, 0.53f, 0.625f);
-        guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_RIGHT && guest_presses == 11 && guest_releases == 11);
-        finger(SDL_EVENT_FINGER_DOWN, 20, 0.5f, 0.375f);
-        finger(SDL_EVENT_FINGER_CANCELED, 20, 0.5f, 0.375f);
-        finger(SDL_EVENT_FINGER_UP, 20, 0.5f, 0.375f);
         N64cMenuPointer pointer;
         CHECK(!n64c_menu_pointer_take(&pointer));
         const struct { int scheme; SDL_Scancode key; } taps[] = {
@@ -3289,26 +3222,6 @@ static void guest_menu_single_activation(void)
     stream_click(x, y, 79);
     CHECK(!n64c_menu_pointer_take(&pointer));
 
-    finger(SDL_EVENT_FINGER_DOWN, 25, 0.5f, 0.375f);
-    finger(SDL_EVENT_FINGER_UP, 25, 0.5f, 0.375f);
-    clock_ns += SDL_MS_TO_NS(3);
-    stream_click(x, y, 79); /* A streamer can mirror the tap as an ordinary mouse. */
-    guest_pointer_step();
-    CHECK(guest_presses == 2 && guest_releases == 2);
-    CHECK(!n64c_menu_pointer_take(&pointer));
-
-    clock_ns += SDL_MS_TO_NS(200);
-    stream_click(x, y, 79);
-    SDL_Event touch = {.tfinger = {.type = SDL_EVENT_FINGER_DOWN, .timestamp = ++clock_ns,
-                                  .touchID = 1, .fingerID = 26, .x = 0.5f, .y = 0.375f}};
-    n64c_input_event(&touch);
-    touch.tfinger.type = SDL_EVENT_FINGER_UP;
-    touch.tfinger.timestamp = ++clock_ns;
-    n64c_input_event(&touch);
-    guest_pointer_step();
-    CHECK(guest_presses == 3 && guest_releases == 3);
-    CHECK(!n64c_menu_pointer_take(&pointer));
-
     /* A fast double click of one mouse is two confirms. Only a click mirrored from another device is dropped. */
     clock_ns += SDL_MS_TO_NS(200);
     stream_click(x, y, 79);
@@ -3316,7 +3229,7 @@ static void guest_menu_single_activation(void)
     clock_ns += SDL_MS_TO_NS(20);
     stream_click(x, y, 79);
     guest_pointer_step();
-    CHECK(guest_presses == 5 && guest_releases == 5);
+    CHECK(guest_presses == 3 && guest_releases == 3);
     CHECK(!n64c_menu_pointer_take(&pointer));
 
     n64c_menu_pointer_target(3, &old_page, 1);
@@ -3335,7 +3248,7 @@ static void guest_menu_single_activation(void)
     guest_pointer_step();
     pointer_click(SDL_BUTTON_LEFT, x, y);
     guest_pointer_step();
-    CHECK(guest_event == N64C_MENU_CONFIRM && guest_presses == 6 && guest_releases == 6);
+    CHECK(guest_event == N64C_MENU_CONFIRM && guest_presses == 4 && guest_releases == 4);
     n64c_menu_context(0, -1);
     n64c_input_stop();
 }
@@ -5298,25 +5211,18 @@ static void background_lifecycle_clears_inputs(void)
     n64c_menu_context(0, -1);
     n64c_input_update();
 
-    /* Hold touch A + touch stick + gamepad button + gamepad stick + keyboard + rumble. */
-    const N64cTouchLayout *l = n64c_touch_layout();
-    finger(SDL_EVENT_FINGER_DOWN, 11, l->zone[N64C_ACT_A].x, l->zone[N64C_ACT_A].y);
-    finger(SDL_EVENT_FINGER_DOWN, 12, l->zone[N64C_TOUCH_STICK].x, l->zone[N64C_TOUCH_STICK].y);
-    finger(SDL_EVENT_FINGER_MOTION, 12, l->zone[N64C_TOUCH_STICK].x + l->zone[N64C_TOUCH_STICK].r,
-           l->zone[N64C_TOUCH_STICK].y);
+    /* Hold gamepad button + gamepad stick + keyboard + rumble. */
     devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = 30000;
     keyboard[SDL_SCANCODE_SPACE] = true;
     CHECK(n64c_input_rumble(0, 1));
     OSContPad active = sample();
-    CHECK((active.button & N64C_PAD_A) != 0);
+    CHECK(active.button != 0);
     CHECK(active.stick_x > 40);
-    CHECK(n64c_touch_active_zones() != 0);
 
-    /* Repeated background and foreground cycles must immediately clear touch, buttons, sticks, and rumble. */
+    /* Repeated background and foreground cycles must immediately clear buttons, sticks, and rumble. */
     for (int cycle = 0; cycle < 3; ++cycle) {
         if (cycle > 0) {
-            finger(SDL_EVENT_FINGER_DOWN, 20 + cycle, l->zone[N64C_ACT_B].x, l->zone[N64C_ACT_B].y);
             devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = true;
             devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = 30000;
             CHECK(n64c_input_rumble(0, 1));
@@ -5332,11 +5238,6 @@ static void background_lifecycle_clears_inputs(void)
             n64c_input_event(&bg);
         }
         CHECK(stops > stops_before);
-        CHECK(n64c_touch_active_zones() == 0);
-        unsigned tb = 99;
-        int tx = 99, ty = 99;
-        n64c_touch_pad(&tb, &tx, &ty);
-        CHECK(tb == 0 && tx == 0 && ty == 0);
         check_neutral(read_channel());
 
         SDL_Event will_fg = {.type = SDL_EVENT_WILL_ENTER_FOREGROUND};
@@ -5351,7 +5252,6 @@ static void background_lifecycle_clears_inputs(void)
         }
         /* Inputs still physically held across resume remain blocked until released/re-centered. */
         check_neutral(sample());
-        CHECK(n64c_touch_active_zones() == 0);
 
         /* Releasing and re-centering allows fresh input on the next cycle. */
         devices[0].buttons[SDL_GAMEPAD_BUTTON_SOUTH] = false;
@@ -5631,9 +5531,9 @@ static void select_players_player_first(void)
     fake_keyboard_present = fake_mouse_present = true;
 }
 
-/* Mobile menu touch controls are temporarily disabled across frontend, pause, and options menus while title screen
- * taps advance Press Any Button and gamepad navigation remains clean and unblocked. */
-static void mobile_menu_touch_disabled(void)
+/* Mobile never requests desktop pointer capture, ignores all finger events across gameplay, title, and menus,
+ * and keeps physical gamepad navigation clean and unblocked. */
+static void mobile_skips_pointer_capture_and_ignores_fingers(void)
 {
     N64cOptions opts;
     const N64cPresentationCaps caps = {1, 1, 60};
@@ -5641,16 +5541,12 @@ static void mobile_menu_touch_disabled(void)
 
     fresh();
     n64c_menu_configure(&opts, 1, &caps);
+    CHECK(n64c_menu_is_mobile());
     fake_keyboard_present = fake_mouse_present = false;
     devices[0].connected = true;
     devices[0].type = SDL_GAMEPAD_TYPE_XBOXONE;
     CHECK(n64c_input_start(window, 0));
 
-    const SDL_Event fdown = {.tfinger = {.type = SDL_EVENT_FINGER_DOWN, .touchID = 1, .fingerID = 7, .x = 0.5f, .y = 0.5f}};
-    const SDL_Event fmove = {.tfinger = {.type = SDL_EVENT_FINGER_MOTION, .touchID = 1, .fingerID = 7, .x = 0.51f, .y = 0.5f}};
-    const SDL_Event fup = {.tfinger = {.type = SDL_EVENT_FINGER_UP, .touchID = 1, .fingerID = 7, .x = 0.51f, .y = 0.5f}};
-    const SDL_Event fmouse = {.tfinger = {.type = SDL_EVENT_FINGER_DOWN, .touchID = SDL_MOUSE_TOUCHID, .fingerID = 8,
-                                          .x = 0.5f, .y = 0.5f}};
     const SDL_Event pad_a_down = {.gbutton = {.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN,
                                               .which = devices[0].id,
                                               .button = SDL_GAMEPAD_BUTTON_SOUTH}};
@@ -5659,93 +5555,79 @@ static void mobile_menu_touch_disabled(void)
                                             .button = SDL_GAMEPAD_BUTTON_SOUTH}};
 
 #if RAGE_NATIVE_SETTINGS
-    /* Title screen on mobile: real center finger tap advances Press Any Button, synthetic mouse touch is ignored,
-     * touch zones stay off, and gamepad confirm still works. */
+    /* Mobile never requests desktop pointer capture when entering gameplay, gaining focus, or receiving a mouse click. */
+    n64c_look_scheme(0, 2);
+    n64c_menu_context(N64C_MENU_MAIN, 3);
+    mouse_motion(48, 24);
+    n64c_menu_context(0, -1);
+    const SDL_Event focus_gained = {.window = {.type = SDL_EVENT_WINDOW_FOCUS_GAINED}};
+    n64c_input_event(&focus_gained);
+    n64c_input_update();
+    CHECK(!relative_on);
+    pointer_click(SDL_BUTTON_LEFT, 10, 10);
+    n64c_input_update();
+    CHECK(!relative_on);
+    (void)sample();
+    n64c_look_scheme(0, 0);
+    check_neutral(sample());
+
+    /* Gameplay ignores finger events completely. */
+    finger(SDL_EVENT_FINGER_DOWN, 41, 0.85f, 0.72f);
+    finger(SDL_EVENT_FINGER_DOWN, 42, 0.16f, 0.72f);
+    finger(SDL_EVENT_FINGER_MOTION, 42, 0.30f, 0.72f);
+    check_neutral(sample());
+    finger(SDL_EVENT_FINGER_UP, 42, 0.30f, 0.72f);
+    finger(SDL_EVENT_FINGER_UP, 41, 0.85f, 0.72f);
+
+    /* Title screen ignores finger taps while gamepad confirm advances Press Any Button. */
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
     check_neutral(sample());
-    CHECK(n64c_menu_touch_disabled() == 1);
-    n64c_input_event(&fmouse);
+    finger(SDL_EVENT_FINGER_DOWN, 43, 0.5f, 0.5f);
+    finger(SDL_EVENT_FINGER_UP, 43, 0.5f, 0.5f);
     CHECK(!n64c_menu_title_take());
-    n64c_input_event(&fdown);
-    n64c_input_event(&fup);
-    CHECK(n64c_menu_title_take());
-    CHECK(!n64c_menu_title_take());
-    CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
-    n64c_menu_context(N64C_MENU_MAIN, 2);
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
-    check_neutral(sample());
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(n64c_menu_title_take());
+    CHECK(!n64c_menu_title_take());
 
-    /* Frontend menu on mobile: a finger tap drives the menu pointer and the touch zones stay off. */
-    n64c_menu_context(N64C_MENU_MAIN, 2);
+    /* Frontend and pause menus ignore finger taps while gamepad confirm passes through. */
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 3);
     n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
                            window_width, window_height, N64C_RASTER_PICTURE);
     n64c_menu_pointer_pad_input();
     n64c_menu_pointer_clear();
     check_neutral(sample());
-    CHECK(n64c_menu_touch_disabled() == 1);
-    n64c_input_event(&fdown);
-    n64c_input_event(&fmove);
-    n64c_input_event(&fup);
+    finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.375f);
+    finger(SDL_EVENT_FINGER_MOTION, 44, 0.51f, 0.375f);
+    finger(SDL_EVENT_FINGER_UP, 44, 0.51f, 0.375f);
     N64cMenuPointer got = {0};
-    CHECK(n64c_menu_pointer_armed());
-    CHECK(n64c_menu_pointer_take(&got) && got.action == N64C_POINTER_CONFIRM);
-    CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
-    /* Gamepad confirm still passes through to the menu. */
+    CHECK(!n64c_menu_pointer_armed());
+    CHECK(!n64c_menu_pointer_take(&got));
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 
-    /* Pause menu on mobile: a finger tap drives the pause menu, the touch zones stay off and the gamepad is unblocked. */
     n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
     check_neutral(sample());
-    CHECK(n64c_menu_touch_disabled() == 1);
-    n64c_input_event(&fdown);
-    n64c_input_event(&fup);
-    CHECK(n64c_menu_pointer_armed());
-    CHECK(n64c_menu_pointer_take(&got) && got.action == N64C_POINTER_CONFIRM);
-    CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
+    finger(SDL_EVENT_FINGER_DOWN, 45, 0.5f, 0.5f);
+    finger(SDL_EVENT_FINGER_UP, 45, 0.5f, 0.5f);
+    CHECK(!n64c_menu_pointer_armed());
+    CHECK(!n64c_menu_pointer_take(&got));
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 #else
-    /* 1:1 mobile menu: a finger tap drives the menu pointer, the touch zones stay off and the gamepad works. */
     n64c_menu_context(N64C_MENU_MAIN, 2);
     n64c_menu_pointer_pad_input();
     n64c_menu_pointer_clear();
-    CHECK(n64c_menu_touch_disabled() == 1);
-    n64c_input_event(&fdown);
-    n64c_input_event(&fmove);
-    n64c_input_event(&fup);
-    CHECK(n64c_menu_pointer_armed());
-    CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
+    finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.5f);
+    finger(SDL_EVENT_FINGER_MOTION, 44, 0.51f, 0.5f);
+    finger(SDL_EVENT_FINGER_UP, 44, 0.51f, 0.5f);
+    CHECK(!n64c_menu_pointer_armed());
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
 #endif
-
-    /* Gameplay on mobile keeps touch active, and entering a mobile menu releases any held touch immediately. */
-    n64c_menu_context(0, -1);
-    CHECK(n64c_menu_touch_disabled() == 0);
-    {
-        N64cTouchLayout *l = n64c_touch_layout();
-        const SDL_Event game_a = {.tfinger = {.type = SDL_EVENT_FINGER_DOWN, .touchID = 1, .fingerID = 99,
-                                              .x = l->zone[N64C_ACT_A].x, .y = l->zone[N64C_ACT_A].y}};
-        n64c_input_event(&game_a);
-        CHECK(n64c_touch_seen());
-        CHECK((sample().button & N64C_PAD_A) != 0);
-        CHECK(n64c_touch_active_zones() != 0);
-        n64c_menu_context(N64C_MENU_PAUSE, 1);
-        CHECK(n64c_menu_touch_disabled() == 1);
-        check_neutral(sample());
-        CHECK(n64c_touch_seen());
-        CHECK(n64c_touch_active_zones() == 0);
-    }
-
-    CHECK(n64c_input_start(window, 0));
-    CHECK(!n64c_touch_seen() && n64c_touch_active_zones() == 0);
 
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     n64c_menu_context(0, -1);
@@ -5755,85 +5637,6 @@ static void mobile_menu_touch_disabled(void)
 }
 
 #if RAGE_NATIVE_SETTINGS
-/* A phone played by touch alone. In a match every finger reaches the touch zones and the game never asks the desktop
- * pointer capture. After the title, one tap on a Main Menu row focuses it and activates it. */
-static void android_pure_touch(void)
-{
-    N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60};
-    n64c_options_default(&opts);
-    fresh();
-    n64c_menu_configure(&opts, 1, &caps);
-    CHECK(n64c_menu_is_mobile());
-    n64c_look_scheme(0, 2); /* the PC scheme looks with the mouse */
-    CHECK(n64c_input_start(window, 0));
-    N64cTouchLayout *l = n64c_touch_layout();
-
-    /* A real mouse (a Bluetooth mouse, DeX or the S Pen) has been seen, then the match starts. */
-    n64c_menu_context(N64C_MENU_MAIN, 3);
-    mouse_motion(48, 24);
-    n64c_menu_context(0, -1);
-    const SDL_Event focus_gained = {.window = {.type = SDL_EVENT_WINDOW_FOCUS_GAINED}};
-    n64c_input_event(&focus_gained);
-    n64c_input_update();
-    CHECK(!relative_on); /* a phone never asks the desktop pointer capture when the match starts */
-    pointer_click(SDL_BUTTON_LEFT, 10, 10);
-    n64c_input_update();
-    CHECK(!relative_on); /* a click in the match asks no capture either */
-    (void)sample(); /* the click's press shows in the sample after it */
-    n64c_look_scheme(0, 0);
-    check_neutral(sample());
-
-    /* In the match: the A zone presses A, the stick zone steers and a lift releases each. */
-    CHECK(n64c_menu_touch_disabled() == 0 && !n64c_touch_seen());
-    finger(SDL_EVENT_FINGER_DOWN, 41, l->zone[N64C_ACT_A].x, l->zone[N64C_ACT_A].y);
-    CHECK(n64c_touch_seen() && n64c_touch_active_zones() != 0);
-    CHECK((sample().button & N64C_PAD_A) != 0);
-    const float sx = l->zone[N64C_TOUCH_STICK].x, sy = l->zone[N64C_TOUCH_STICK].y;
-    finger(SDL_EVENT_FINGER_DOWN, 42, sx, sy);
-    finger(SDL_EVENT_FINGER_MOTION, 42, sx + l->zone[N64C_TOUCH_STICK].r, sy);
-    CHECK(sample().stick_x > 0);
-    finger(SDL_EVENT_FINGER_UP, 42, 0, 0);
-    finger(SDL_EVENT_FINGER_UP, 41, 0, 0);
-    check_neutral(sample());
-
-    /* The title: a tap leaves Press Any Button. */
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
-    check_neutral(sample());
-    finger(SDL_EVENT_FINGER_DOWN, 43, 0.5f, 0.5f);
-    finger(SDL_EVENT_FINGER_UP, 43, 0.5f, 0.5f);
-    CHECK(n64c_menu_title_take());
-
-    /* The Main Menu: each tap focuses the row under the finger and activates it, with no hover first. */
-    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 3);
-    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, window_width, window_height},
-                           window_width, window_height, N64C_RASTER_PICTURE);
-    check_neutral(sample());
-    guest_row = 1;
-    guest_focus_changes = guest_presses = guest_releases = guest_event = 0;
-    finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.375f);
-    finger(SDL_EVENT_FINGER_UP, 44, 0.5f, 0.375f);
-    guest_pointer_step();
-    CHECK(guest_row == 0 && guest_focus_changes == 1 && guest_event == N64C_MENU_CONFIRM &&
-          guest_presses == 1 && guest_releases == 1);
-    finger(SDL_EVENT_FINGER_DOWN, 45, 0.5f, 0.625f);
-    finger(SDL_EVENT_FINGER_UP, 45, 0.5f, 0.625f);
-    guest_pointer_step();
-    CHECK(guest_row == 1 && guest_focus_changes == 2 && guest_event == N64C_MENU_CONFIRM &&
-          guest_presses == 2 && guest_releases == 2);
-    /* A tap outside the menu activates nothing, and the touch zones never play in the menu. */
-    finger(SDL_EVENT_FINGER_DOWN, 46, -0.1f, 0.5f);
-    finger(SDL_EVENT_FINGER_UP, 46, -0.1f, 0.5f);
-    N64cMenuPointer outside;
-    CHECK(!n64c_menu_pointer_take(&outside));
-    CHECK(n64c_touch_active_zones() == 0);
-    check_neutral(sample());
-
-    n64c_menu_context(0, -1);
-    n64c_menu_configure(&opts, 0, &caps);
-    n64c_input_stop();
-}
-
 static void gamepad_weapon_wheel_and_face_cycle(void)
 {
     /* Verify factory pad defaults and scheme 2 defaults have WEST = prev weapon, EAST = next weapon,
@@ -6128,17 +5931,14 @@ int main(void)
     kbm_peer_ordering_and_lifecycle();
 #endif
     android_back_and_escape_routing();
-    mobile_menu_touch_disabled(); /* touch_seen persists after the first gameplay touch */
-#if RAGE_NATIVE_SETTINGS
-    android_pure_touch();
-#endif
+    mobile_skips_pointer_capture_and_ignores_fingers();
     background_lifecycle_clears_inputs();
     default_n64_prompts_and_mobile_kbm_policy();
     android_gamesir_binds_player_one();
     select_players_player_first();
     rebinding();
     no_f10_or_back_overlay();
-    controls_seam(); touch(); rumble();
+    controls_seam(); rumble();
 #if RAGE_NATIVE_SETTINGS
     guest_menu_pointer();
     menu_axis_state_per_pad();
@@ -6172,7 +5972,7 @@ int main(void)
     press_timing(SDL_SCANCODE_Q, N64C_PAD_RIGHT, 2, 70000);
 #endif
     CHECK(inits - 1 == quits); /* exactly one unsuccessful init */
-    printf("input_sdl: %d checks, %d failures (binds, mapping, SI, deadzone, policy, focus, 4-port hotplug, mouse, rebinding, page, controls seam, touch)\n",
+    printf("input_sdl: %d checks, %d failures (binds, mapping, SI, deadzone, policy, focus, 4-port hotplug, mouse, rebinding, page, controls seam)\n",
            checks, failures);
     return failures ? 1 : 0;
 }

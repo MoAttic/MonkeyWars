@@ -1922,7 +1922,7 @@ if(RAGE_NATIVE_SETTINGS)
     endif()
 endif()
 
-# The touch zones drawn into a real desktop-GL and a real OpenGL ES context on SDL's offscreen video driver
+# The frame layer drawn into a real desktop-GL and a real OpenGL ES context on SDL's offscreen video driver
 # (software GL), pixels read back and GL state checked.
 add_executable(n64c_test_frame_layer "${fast3d_dir}/../tests/test_frame_layer.cpp" "${fast3d_dir}/f3d_frame_layer.cpp")
 target_include_directories(n64c_test_frame_layer PRIVATE "${fast3d_dir}/..")

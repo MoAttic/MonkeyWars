@@ -22,8 +22,6 @@ int n64c_menu_host_bound_locked(void);
 N64cPresentationCaps n64c_menu_window_caps_locked(void);
 
 /* ---- what the edition gives the core ---- */
-/* Extra screens that suppress gameplay touches on a mobile window. */
-int n64c_menu_ed_touch_disabled(void);
 /* The edition's own starting options, over the shared defaults. */
 void n64c_menu_ed_default_options(N64cOptions *o);
 /* A host unbound. Locked. */

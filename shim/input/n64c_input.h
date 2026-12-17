@@ -129,8 +129,6 @@ bool n64c_input_refresh_devices(void);
 bool n64c_input_assign_plug(const char *id, int on, char *error, size_t capacity);
 /* SET DEFAULT BINDINGS of an input: the factory bindings of the player it plays for. Refused while it is not plugged in. */
 bool n64c_input_assign_defaults(const char *id, char *error, size_t capacity);
-/* Touch zones (n64c_touch.h): edit mode on/off. The layout lives for the run; no file keeps it. */
-void n64c_input_touch_edit(int editing);
 /* A NULL window and a headless window (the host made it with no display) disable live
  * input. A headless window still loads the archived tuning the guest menus read. */
 int n64c_input_start(SDL_Window *window, int headless);
@@ -165,7 +163,7 @@ void n64c_bind_label(const N64cBind *bind, char *out, size_t cap);
  * step_event is a short human-readable event description or NULL for a snapshot-only refresh. */
 typedef void (*N64cInputEventHook)(const char *step_event);
 void n64c_input_set_event_hook(N64cInputEventHook hook);
-/* Format connected input peripherals (keyboard/mouse, gamepads with player/type/VID:PID, touch). */
+/* Format connected input peripherals (keyboard/mouse, gamepads with player/type/VID:PID). */
 size_t n64c_input_format_peripherals(char *out, size_t cap);
 #ifdef __cplusplus
 }

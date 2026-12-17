@@ -1333,6 +1333,9 @@ int main(int argc,char **argv)
 {
     const int elsewhere=n64c_host_process_start(argc,argv);
     if (elsewhere>=0) return elsewhere;
+    /* The guest thread stacks are held before SDL, OpenGL, Vulkan or an audio driver loads and allocates: a driver that
+     * takes 0x60000000 later no longer meets a free range there. A band with no room is named once the log is open. */
+    (void)n64c_host_guest_stack_reserve(N64C_GUEST_STACK_SLOT);
     n64c_debug_boot();
     return n64c_host_run(program,argc,argv);
 }

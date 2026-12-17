@@ -2,7 +2,8 @@
 /* Windows/i386 backend of the host seam (os/n64c_host.h), built with mingw-w64 (i686-w64-mingw32).
  *
  * Address windows: one pagefile-backed section (CreateFileMapping) holds RDRAM, the cartridge and the register
- * pages; every window is a MapViewOfFileEx at its fixed address, never over an existing allocation. Faults come
+ * pages; every window is a view at its fixed address, never over an existing allocation. RDRAM's KSEG0 and KSEG1 windows
+ * replace the placeholders the process start reserved (MapViewOfFile3); the others are a MapViewOfFileEx. Faults come
  * through a vectored exception handler. A fault on a register page is serviced like the Linux backend does it: the
  * handler copies the thread's CONTEXT, points the live one at the generic dispatch on a TLS stack, and the dispatch
  * ends in NtContinue of an OS-sized copy, including extended XState. The x87/SSE state is saved with fxsave when the handler is entered and
@@ -22,6 +23,7 @@
 #include "win_context.h"
 #include "n64c_host.h"
 #include "win_space.h"
+#include "stack_place.h"
 #include "../core/n64c_memory.h"
 #include "../debug/n64c_diag.h"
 #include <fcntl.h>
@@ -39,6 +41,9 @@ enum { PAGE=4096, GRANULE=65536, FRAMES=2048 /* 8 MiB of RDRAM */, KSEG0=0x80000
  * placeholders before anything else allocates (n64c_host_process_start); a TLB mapping replaces the placeholders it covers
  * and gives them back when it ends. A range outside the zones, or one the start could not reserve, is mapped directly. */
 static N64cSpace space;
+/* RDRAM's KSEG0 and KSEG1 windows, held the same way from the process start (win_space.h). A test that runs without the
+ * launcher holds none and maps them directly. */
+static N64cKseg kseg;
 
 static HANDLE section;
 static PVOID veh_handle;
@@ -103,14 +108,24 @@ static DWORD native_protection(int protection)
 {
     return protection==N64C_PROT_RW ? PAGE_READWRITE : protection==N64C_PROT_READ ? PAGE_READONLY : PAGE_NOACCESS;
 }
+static void unmap_view(void *view)
+{
+    if (!n64c_space_kseg_view_end(&kseg,(uintptr_t)view)) UnmapViewOfFile(view);
+}
 void *n64c_host_map(uintptr_t address,size_t bytes,size_t offset,int protection)
 {
-    void *view=MapViewOfFileEx(section,FILE_MAP_WRITE,(DWORD)((uint64_t)offset>>32),(DWORD)offset,bytes,(void *)address);
-    if (!view) return NULL;
-    if (view!=(void *)address) { UnmapViewOfFile(view);return NULL; }
+    void *view;
+    const int held=offset<=UINT32_MAX ? n64c_space_kseg_view(&kseg,address,bytes,(uint32_t)offset) : 0;
+    if (held<0) return NULL;
+    if (held) view=(void *)address; /* the view replaced the window's placeholder */
+    else {
+        view=MapViewOfFileEx(section,FILE_MAP_WRITE,(DWORD)((uint64_t)offset>>32),(DWORD)offset,bytes,(void *)address);
+        if (!view) return NULL;
+        if (view!=(void *)address) { UnmapViewOfFile(view);return NULL; }
+    }
     DWORD old;
     if (protection!=N64C_PROT_RW && !VirtualProtect(view,bytes,native_protection(protection),&old)) {
-        UnmapViewOfFile(view);
+        unmap_view(view);
         return NULL;
     }
     return view;
@@ -134,7 +149,13 @@ int n64c_host_protect(void *base,size_t bytes,int protection)
     DWORD old;
     return VirtualProtect(base,bytes,native_protection(protection),&old) ? 0 : -1;
 }
-int n64c_host_unmap(void *base,size_t bytes) { (void)bytes;return UnmapViewOfFile(base) ? 0 : -1; }
+int n64c_host_unmap(void *base,size_t bytes)
+{
+    (void)bytes;
+    const int held=n64c_space_kseg_view_end(&kseg,(uintptr_t)base); /* a held window becomes its placeholder again */
+    if (held) return held>0 ? 0 : -1;
+    return UnmapViewOfFile(base) ? 0 : -1;
+}
 
 /* ---- software-coherent TLB pages ---- */
 typedef struct DsmPage {
@@ -462,6 +483,8 @@ static void adopt_zones(void)
         snprintf(why,sizeof why,"%u guest address chunks were not reserved at start",missing);
         address_space_stop(why);
     }
+    /* RDRAM's windows: one the start could not hold is mapped directly when memory opens, and named there if it is taken. */
+    (void)n64c_space_kseg_adopt(&kseg,&ops);
 }
 static wchar_t *mb_to_wide_alloc(const char *src)
 {
@@ -595,6 +618,12 @@ int n64c_host_process_start(int argc,char **argv)
     free(line);
     const N64cSpaceOps ops=space_ops(child.hProcess);
     n64c_space_reserve(&ops);
+    (void)n64c_space_kseg_reserve(&ops); /* KSEG0 and KSEG1, 8 MiB each, before any driver or overlay can take them */
+#if defined(__x86_64__)
+    /* The guest thread stacks' preferred range too, before the loader, an injected overlay or a driver can take it; the
+     * program takes it over (os_win32_proc.c). Where it is held already, the program places its stacks in a free range. */
+    (void)VirtualAllocEx(child.hProcess,(void *)N64C_STACK_PREFERRED,N64C_GUEST_STACK_TOTAL,MEM_RESERVE,PAGE_NOACCESS);
+#endif
     ResumeThread(child.hThread);
     WaitForSingleObject(child.hProcess,INFINITE);
     GetExitCodeProcess(child.hProcess,&code);

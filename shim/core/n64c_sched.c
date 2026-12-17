@@ -129,12 +129,13 @@ static HostThread *self(void) { pthread_once(&key_once, key_init); return pthrea
 /* The guest-visible context holds slot + 1 (0: never created), never a host pointer, so guest RAM is the same
  * every run. */
 static HostThread *hostof(OSThread *t) { u32 slot; memcpy(&slot, t->context, sizeof slot); return slot ? all_threads[slot - 1] : NULL; }
-/* Each slot runs on its own stack at a fixed host address where the OS allows (os/n64c_host.h), so host addresses
- * the game stores in guest RAM (pointers to its locals) do not depend on host allocation order or ASLR. */
-#define STACK_BYTES (1u << 20)
-#define STACK_SLOT (STACK_BYTES + 0x10000u)
+/* Each slot runs on its own stack in one range below the guest windows where the OS allows (os/n64c_host.h), so host
+ * addresses the game stores in guest RAM (pointers to its locals) are guest words and do not depend on host allocation
+ * order or ASLR. main reserves the range before any driver loads (n64c_host_guest_stack_reserve). */
+#define STACK_BYTES N64C_GUEST_STACK_BYTES
+#define STACK_SLOT N64C_GUEST_STACK_SLOT
 
-static void *slot_stack(int slot) { return n64c_host_guest_stack(slot, STACK_BYTES, STACK_SLOT, 0x10000u); }
+static void *slot_stack(int slot) { return n64c_host_guest_stack(slot, STACK_BYTES, STACK_SLOT, N64C_GUEST_STACK_GUARD); }
 static void trace(const char *what, OSThread *t)
 {
     if (!trace_sink)

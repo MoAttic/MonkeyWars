@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shim tests live beside the shim: N64 names are allowed here and nowhere else outside the shim and the port's boundary directory.
-foreach(t sched scsched interrupts si_timing clock gu pi_cont si_pfs cpak cpak_share pakfmt dl audio vi_dp rnc memory memory_win memory64 guest_stack guest_stack_word guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_thread fpu_native fpcr host_fpu alctl tas reach menu menu_grade assign padproc fov_projection physics_sacred)
+foreach(t sched scsched interrupts si_timing clock gu pi_cont si_pfs cpak cpak_share pakfmt dl audio vi_dp rnc memory memory_win kseg_win memory64 guest_stack guest_stack_word guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_thread fpu_native fpcr host_fpu alctl tas reach menu menu_grade assign padproc fov_projection physics_sacred)
     if(RAGE_NO_SDK_AUDIO AND t STREQUAL "audio")
         continue()
     endif()
@@ -418,6 +418,10 @@ add_test(NAME n64c_win_context COMMAND n64c_test_win_context)
 set_tests_properties(n64c_win_context PROPERTIES LABELS unit)
 
 # The guest's placeholder ranges over a model of the Win32 rules; the module is OS-free, so it runs on every host.
+add_executable(n64c_test_stack_place test_stack_place.c ../os/stack_place.c)
+target_compile_options(n64c_test_stack_place PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME n64c_stack_place COMMAND n64c_test_stack_place)
+set_tests_properties(n64c_stack_place PROPERTIES LABELS unit)
 add_executable(n64c_test_win_space test_win_space.c ../os/win_space.c)
 target_compile_options(n64c_test_win_space PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME n64c_win_space COMMAND n64c_test_win_space)

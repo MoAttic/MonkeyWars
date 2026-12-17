@@ -137,7 +137,9 @@ static int m_query(void *context,uintptr_t address,N64cSpaceRegion *out)
 static void m_log(void *context,const char *line)
 {
     (void)context;
-    strncat(logbuf,line,sizeof logbuf-strlen(logbuf)-2);
+    const size_t used=strlen(logbuf);
+    if (used+2>=sizeof logbuf) return; /* a full log keeps its start: the room left must never count below zero */
+    strncat(logbuf,line,sizeof logbuf-used-2);
     strcat(logbuf,"\n");
 }
 static const N64cSpaceOps ops={NULL,m_reserve,m_release,m_coalesce,m_map,m_unmap,m_alloc,m_query,m_log};
@@ -236,6 +238,52 @@ int main(void)
     CHECK(strstr(logbuf,"base 0x6f0000 size 0x10000 state 0x10000 type 0 allocation base 0 module (none)"));
     CHECK(strstr(logbuf,"base 0x700000 size 0x10000 state 0x1000 type 0x1000000 allocation base 0x700000 module mesa.dll"));
     CHECK(strstr(logbuf,"base 0x710000 size 0x10000 state 0x10000"));
+
+    /* RDRAM's KSEG0 and KSEG1 windows: the start reserves each as one 8 MiB placeholder, the program adopts both */
+    N64cKseg kseg;
+    const uintptr_t k0=n64c_space_kseg_base(0),k1=n64c_space_kseg_base(1);
+    const size_t kb=N64C_SPACE_KSEG_BYTES;
+    CHECK(k0==0x80000000u && k1==0xA0000000u && n64c_space_kseg_base(2)==0);
+    reset();
+    CHECK(n64c_space_kseg_reserve(&ops)==0 && calls_reserve==2 && region_count==2);
+    CHECK(find(k0)->kind==PLACEHOLDER && find(k0)->size==kb && find(k1)->kind==PLACEHOLDER && find(k1)->size==kb);
+    CHECK(n64c_space_kseg_adopt(&kseg,&ops)==0 && kseg.held[0] && kseg.held[1]);
+    /* 8 MiB of RDRAM: each view replaces its whole placeholder at offset 0; ending it gives the one placeholder back */
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb,0)==1 && n64c_space_kseg_view(&kseg,k1,kb,0)==1);
+    CHECK(find(k0)->kind==VIEW && find(k0)->size==kb && find(k1)->kind==VIEW && calls_release==0 && calls_map==2);
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb,0)==-1);   /* no second view over a live one */
+    CHECK(n64c_space_kseg_view_end(&kseg,k0)==1 && n64c_space_kseg_view_end(&kseg,k1)==1);
+    CHECK(find(k0)->kind==PLACEHOLDER && find(k0)->size==kb && find(k1)->kind==PLACEHOLDER && region_count==2);
+    CHECK(n64c_space_kseg_view_end(&kseg,k0)==0);     /* nothing to end */
+    /* 4 MiB of RDRAM: the placeholder is split, the view takes the low half, and ending it joins the halves again */
+    calls_release=calls_coalesce=0;
+    CHECK(n64c_space_kseg_view(&kseg,k1,kb/2,0)==1);
+    CHECK(calls_release==1 && find(k1)->kind==VIEW && find(k1)->size==kb/2 && find(k1+kb/2)->kind==PLACEHOLDER);
+    CHECK(n64c_space_kseg_view_end(&kseg,k1)==1 && calls_coalesce==1 && find(k1)->kind==PLACEHOLDER && find(k1)->size==kb);
+    /* the windows reopen after a close, as a second boot of the store does */
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb,0)==1 && n64c_space_kseg_view_end(&kseg,k0)==1);
+    /* a map that fails leaves the window one placeholder, split or not */
+    fail_map=1;logbuf[0]=0;
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb/2,0)==-1 && find(k0)->kind==PLACEHOLDER && find(k0)->size==kb);
+    CHECK(strstr(logbuf,"cannot map the RDRAM window") && kseg.held[0]);
+    fail_map=0;
+    /* a size the window cannot take is refused without a call; other addresses are not held and map directly */
+    calls_map=calls_release=0;
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb+G,0)==-1 && n64c_space_kseg_view(&kseg,k0,0x1000,0)==-1);
+    CHECK(n64c_space_kseg_view(&kseg,0x90000000u,G,0)==0 && n64c_space_kseg_view(&kseg,k0+G,G,0)==0);
+    CHECK(n64c_space_kseg_view_end(&kseg,0x90000000u)==0 && calls_map==0 && calls_release==0);
+    /* a process the launcher did not start (a unit test) holds nothing: every window maps directly */
+    reset();
+    CHECK(n64c_space_kseg_adopt(&kseg,&ops)==2 && !kseg.held[0] && !kseg.held[1]);
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb,0)==0 && calls_map==0);
+    /* something took KSEG1 before the start: it is named, and KSEG0 alone is held */
+    reset();
+    insert((Region){k1,G,FOREIGN,0,"nvoglv64.dll"});
+    logbuf[0]=0;
+    CHECK(n64c_space_kseg_reserve(&ops)==1 && strstr(logbuf,"cannot reserve the RDRAM window 0xa0000000"));
+    CHECK(strstr(logbuf,"module nvoglv64.dll"));
+    CHECK(n64c_space_kseg_adopt(&kseg,&ops)==1 && kseg.held[0] && !kseg.held[1]);
+    CHECK(n64c_space_kseg_view(&kseg,k0,kb,0)==1 && n64c_space_kseg_view(&kseg,k1,kb,0)==0);
     printf("win_space: %d checks passed\n",checks);
     return 0;
 }

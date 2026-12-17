@@ -57,4 +57,30 @@ int n64c_space_block_end(N64cSpace *space, uintptr_t address);
 /* Say on ops->log what occupies [address, address+bytes): base, size, state, type, allocation base and owner of each region. */
 void n64c_space_report(const N64cSpaceOps *ops, uintptr_t address, size_t bytes, const char *what);
 
+/* RDRAM's two windows, KSEG0 at 0x80000000 and KSEG1 at 0xA0000000, 8 MiB each (the expansion pak's size), held the same way:
+ * the process start reserves each as one placeholder before the loader, a driver or an overlay can take it, and the program
+ * adopts them. Opening the windows replaces a placeholder with a view of the store (split first when RDRAM is 4 MiB); closing
+ * them turns the view back into the one placeholder. A window that is not held is mapped directly by the caller. */
+enum { N64C_SPACE_KSEGS=2, N64C_SPACE_KSEG_BYTES=0x800000 };
+typedef struct {
+    N64cSpaceOps ops;
+    unsigned char held[N64C_SPACE_KSEGS];   /* 1 when the window is this process's placeholder (or a view replacing it) */
+    size_t view[N64C_SPACE_KSEGS];          /* the bytes of the view in place, 0 when the window is the placeholder */
+} N64cKseg;
+/* The base of KSEG window i (0 or 1). */
+uintptr_t n64c_space_kseg_base(unsigned i);
+/* Reserve both windows as placeholders through ops (which may address another process). Returns the number not reserved,
+ * each reported. */
+unsigned n64c_space_kseg_reserve(const N64cSpaceOps *ops);
+/* Hold the windows that are reserved placeholders of exactly N64C_SPACE_KSEG_BYTES in this process. Returns the number that
+ * are not; those are mapped directly. */
+unsigned n64c_space_kseg_adopt(N64cKseg *kseg, const N64cSpaceOps *ops);
+/* A view of the store at offset over [address, address+bytes): address is a held window's base, bytes a granule multiple of at
+ * most N64C_SPACE_KSEG_BYTES. 1 mapped; 0 when address is no held window (the caller maps it directly); -1 when the held
+ * window could not be mapped (reported; the window stays one placeholder). */
+int n64c_space_kseg_view(N64cKseg *kseg, uintptr_t address, size_t bytes, uint32_t offset);
+/* End the view at address. 1 when the window is one placeholder again; 0 when address is no held view; -1 when the view could
+ * not be ended (reported). */
+int n64c_space_kseg_view_end(N64cKseg *kseg, uintptr_t address);
+
 #endif

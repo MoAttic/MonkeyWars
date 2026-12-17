@@ -5,6 +5,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "n64c_host.h"
+#include "stack_place.h"
 #include <fcntl.h>
 #include <io.h>
 #include <pthread.h>
@@ -59,28 +60,96 @@ void n64c_host_sleep_until(const struct timespec *due)
 }
 
 #if defined(__x86_64__)
-/* Each slot runs on its own stack at a fixed host address, the same layout as Linux (os_posix_proc.c), so the pointers to its
- * locals the game stores in guest records have guest words, and the same words on every run. winpthreads takes only a stack
- * size, so a guest thread starts on the stack the system gives it and enters its slot stack through call_on_stack. */
-#define STACK_BASE ((uintptr_t)0x60000000u) /* below the guest windows at 0x80000000, above the image at 0x10000000 */
+/* Each slot runs on its own stack in one range below the guest windows, the same layout as Linux (os_posix_proc.c), so the
+ * pointers to its locals the game stores in guest records have guest words. The range is at 0x60000000 (below the guest
+ * windows at 0x80000000, above the image at 0x10000000) when it is free: the launching process reserves it in the suspended
+ * program before its loader runs (os_win32.c), and main reserves it again before SDL, OpenGL or an audio driver loads. A
+ * driver, overlay or DLL that holds 0x60000000 anyway (error 487) moves the range to the nearest free one (os/stack_place.h).
+ * winpthreads takes only a stack size, so a guest thread starts on the stack the system gives it and enters its slot stack
+ * through call_on_stack. */
 static unsigned char *guest_stacks;
 static size_t guest_stacks_bytes;
+static char stack_moved[512]; /* the line that names a moved range, written by the first n64c_host_guest_stack */
+static int stack_take(void *context,uintptr_t at,size_t bytes)
+{
+    (void)context;
+    void *got=VirtualAlloc((void *)at,bytes,MEM_RESERVE,PAGE_NOACCESS);
+    if (got && got!=(void *)at) { VirtualFree(got,0,MEM_RELEASE);return 0; }
+    return got!=NULL;
+}
+/* The first region VirtualQuery finds in use in [at, at+bytes), which is the lowest. */
+static int stack_busy(void *context,uintptr_t at,size_t bytes,uintptr_t *lo,uintptr_t *hi)
+{
+    (void)context;
+    MEMORY_BASIC_INFORMATION info;
+    for (uintptr_t p=at;p<at+bytes;p=(uintptr_t)info.BaseAddress+info.RegionSize) {
+        if (!VirtualQuery((void *)p,&info,sizeof info) || !info.RegionSize) return 0;
+        if (info.State!=MEM_FREE) {
+            *lo=(uintptr_t)info.BaseAddress;
+            *hi=*lo+info.RegionSize;
+            return 1;
+        }
+    }
+    return 0;
+}
+/* The launching process reserved exactly the stacks' range at 0x60000000 in this one before its loader ran: take it over. */
+static int stack_adopt(size_t total)
+{
+    if (!getenv("N64C_LAUNCHED")) return 0;
+    MEMORY_BASIC_INFORMATION info;
+    return VirtualQuery((void *)N64C_STACK_PREFERRED,&info,sizeof info) && info.State==MEM_RESERVE && info.Type==MEM_PRIVATE &&
+           (uintptr_t)info.AllocationBase==N64C_STACK_PREFERRED && (uintptr_t)info.BaseAddress==N64C_STACK_PREFERRED &&
+           info.RegionSize==total;
+}
+int n64c_host_guest_stack_reserve(size_t slot_bytes)
+{
+    if (guest_stacks) return 1;
+    const size_t total=((size_t)N64C_GUEST_STACK_SLOTS*slot_bytes+N64C_STACK_GRANULE-1)&~(size_t)(N64C_STACK_GRANULE-1);
+    uintptr_t at=N64C_STACK_PREFERRED;
+    if (!stack_adopt(total)) {
+        const N64cStackPlaceOps ops={NULL,stack_take,stack_busy};
+        at=n64c_stack_place(&ops,total);
+        if (!at) return 0;
+    }
+    guest_stacks=(unsigned char *)at;
+    guest_stacks_bytes=total;
+    if (at!=N64C_STACK_PREFERRED) {
+        /* Name what holds 0x60000000: its region and, for an image, the module (a driver's DLL). */
+        MEMORY_BASIC_INFORMATION info={0};
+        char owner[MAX_PATH]="";
+        uintptr_t lo=0,hi=0;
+        const int found=stack_busy(NULL,N64C_STACK_PREFERRED,total,&lo,&hi) && VirtualQuery((void *)lo,&info,sizeof info);
+        HMODULE module;
+        if (found && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                        (const char *)info.AllocationBase,&module))
+            GetModuleFileNameA(module,owner,sizeof owner);
+        if (found)
+            snprintf(stack_moved,sizeof stack_moved,"guest-stack: 0x%08lx is taken (%#llx-%#llx state 0x%lx type 0x%lx%s%s), "
+                     "the guest thread stacks are at 0x%08lx",(unsigned long)N64C_STACK_PREFERRED,(unsigned long long)lo,
+                     (unsigned long long)hi,(unsigned long)info.State,(unsigned long)info.Type,owner[0] ? " " : "",owner,
+                     (unsigned long)at);
+        else
+            snprintf(stack_moved,sizeof stack_moved,"guest-stack: 0x%08lx is taken, the guest thread stacks are at 0x%08lx",
+                     (unsigned long)N64C_STACK_PREFERRED,(unsigned long)at);
+    }
+    return 1;
+}
 void *n64c_host_guest_stack(int slot,size_t bytes,size_t slot_bytes,size_t guard_bytes)
 {
-    if (!guest_stacks) {
-        const size_t total=64u*slot_bytes;
-        void *at=VirtualAlloc((void *)STACK_BASE,total,MEM_RESERVE,PAGE_NOACCESS);
-        if (at!=(void *)STACK_BASE) {
-            /* The game keeps pointers to its stack locals in guest RAM, so a stack anywhere else would make every run
-             * differ. A taken address is a launch error, named, never a run that only looks the same. */
-            fprintf(stderr,"boot-missing: guest-stack-address (0x%08lx is taken: error %lu)\n",(unsigned long)STACK_BASE,
-                    (unsigned long)GetLastError());
-            fflush(stderr);
-            _Exit(78);
-        }
-        guest_stacks=at;
-        guest_stacks_bytes=total;
+    if (!guest_stacks && !n64c_host_guest_stack_reserve(slot_bytes)) {
+        /* Every range of the band is held in part: there is no place where the stack locals have guest words. */
+        fprintf(stderr,"boot-missing: guest-stack-address (no free %lu MiB range between 0x%08lx and 0x%08lx)\n",
+                (unsigned long)((size_t)N64C_GUEST_STACK_SLOTS*slot_bytes>>20),(unsigned long)N64C_STACK_FLOOR,
+                (unsigned long)N64C_STACK_CEILING);
+        fflush(stderr);
+        _Exit(78);
     }
+    if (stack_moved[0]) {
+        fprintf(stderr,"%s\n",stack_moved);
+        fflush(stderr);
+        stack_moved[0]=0;
+    }
+    if (slot<0 || (size_t)slot*slot_bytes+guard_bytes+bytes>guest_stacks_bytes) abort();
     unsigned char *base=guest_stacks+(size_t)slot*slot_bytes+guard_bytes; /* the guard below stays reserved: an overflow faults */
     if (VirtualAlloc(base,bytes,MEM_COMMIT,PAGE_READWRITE)!=base) abort();
     return base;
@@ -157,6 +226,7 @@ int n64c_host_guest_thread(pthread_t *thread,void *stack,size_t bytes,void *(*en
     return status;
 }
 #else
+int n64c_host_guest_stack_reserve(size_t slot_bytes) { (void)slot_bytes; return 1; } /* the system places i386 stacks */
 void *n64c_host_guest_stack(int slot,size_t bytes,size_t slot_bytes,size_t guard_bytes)
 {
     (void)slot;(void)bytes;(void)slot_bytes;(void)guard_bytes;

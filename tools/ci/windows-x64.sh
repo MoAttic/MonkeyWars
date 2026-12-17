@@ -59,10 +59,13 @@ if [ "$install_tests" = ON ]; then
     ctest --test-dir "$b" -R '^install_(module|game2|vfs)(_clean)?$' --no-tests=error --output-on-failure
     stage_end
     stage_begin shim-tests
-    # The guest FCSR boundary the game crosses at osInitialize and the guest words of guest thread locals, run under wine
+    # The guest FCSR boundary the game crosses at osInitialize, the guest words of guest thread locals, the guest stacks
+    # placed around a taken 0x60000000, and RDRAM's KSEG0 and KSEG1 windows over the launcher's placeholders, run under wine
     # (the toolchain's crossing emulator).
-    nice cmake --build "$b" --parallel "$JOBS" --target n64c_test_fpu_native n64c_test_fpcr n64c_test_guest_stack_word
-    ctest --test-dir "$b" -R '^n64c_(fpu_native|fpcr|guest_stack_word)$' --no-tests=error --output-on-failure
+    nice cmake --build "$b" --parallel "$JOBS" --target n64c_test_fpu_native n64c_test_fpcr n64c_test_guest_stack_word \
+        n64c_test_guest_stack n64c_test_stack_place n64c_test_kseg_win n64c_test_win_space
+    ctest --test-dir "$b" -R '^n64c_(fpu_native|fpcr|guest_stack_word|guest_stack|stack_place|kseg_win|win_space)$' \
+        --no-tests=error --output-on-failure
     stage_end
 fi
 stage_begin package

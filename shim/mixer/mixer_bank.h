@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Native mixer, bank side: every wave table of a loaded sound bank decoded to host-order 16-bit PCM once, at load, so
+ * playback never decodes per frame. The input is the bank as the game loads it: the control container (the bytes
+ * n64c_alctl.c walks, in ROM byte order) and the wave table image the containers' wave bases index. The decoder is
+ * the codebook predictor (order 2) over 9-byte frames of 16 samples; its arithmetic is the one the audio
+ * command-list interpreter in audio_abi uses, which the unit test compares against sample for sample. */
+#ifndef MIXER_BANK_H
+#define MIXER_BANK_H
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    uint32_t id;           /* byte offset of the wave record in the control container (n64c_al_ctl_waves .offset) */
+    int16_t *pcm;          /* count host-order samples, decoded from the first sample of the wave */
+    uint32_t count;
+    uint32_t loopStart;    /* sample range of the loop, loopCount 0 = not looped, 0xFFFFFFFF = forever */
+    uint32_t loopEnd;
+    uint32_t loopCount;
+    int16_t *loopPcm;      /* ADPCM only: loopEnd - loopStart samples decoded from the record's loop state, which is
+                              what playback reads after each wrap; NULL unless the wave loops. A raw wave loops in pcm. */
+#ifdef RAGE_NO_SDK_AUDIO
+    int16_t (*read_sample)(uint32_t index);
+#endif
+} MixerWave;
+
+typedef struct MixerBank MixerBank;
+
+/* Decodes every wave table of the container. Returns NULL (nothing allocated) when the container is malformed, a wave
+ * lies outside tbl, an ADPCM frame names a predictor the book lacks, a book is not order 2, or a loop leaves its wave. */
+MixerBank *mixer_bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, size_t tblLen);
+void mixer_bank_free(MixerBank *bank);
+size_t mixer_bank_count(const MixerBank *bank);
+/* The n-th wave, ascending by id; NULL when n is out of range. */
+const MixerWave *mixer_bank_wave(const MixerBank *bank, size_t n);
+/* The wave whose record sits at byte offset id of the container; NULL when there is none. */
+const MixerWave *mixer_bank_find(const MixerBank *bank, uint32_t id);
+/* The program tables of the same container (mixer_tree.h): banks, instruments, sounds, envelopes, key maps. Owned by
+ * the bank and freed with it; mixer_bank_load fails when they do not decode. */
+typedef struct MixerTree MixerTree;
+const MixerTree *mixer_bank_tree(const MixerBank *bank);
+
+/* The two decoders, exposed for the unit test and for loaders of other containers. Both return 0 on success. */
+/* frames 9-byte frames at src to frames * 16 samples. book is npredictors * 16 host-order halfwords (order 2); state
+ * is the 16 samples preceding the first frame (NULL = silence). Fails when a frame names a predictor >= npredictors. */
+int mixer_adpcm_decode(const uint8_t *src, size_t frames, const int16_t *book, int npredictors, const int16_t *state,
+                       int16_t *out);
+/* bytes/2 big-endian halfwords at src to host order. */
+void mixer_raw16_decode(const uint8_t *src, size_t samples, int16_t *out);
+#endif

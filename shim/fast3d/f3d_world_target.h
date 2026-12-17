@@ -24,14 +24,35 @@ namespace N64c {
 // cannot draw, is drawn straight into the game's surface and sealed there (SealInPlace). The in place seal reads the
 // surface's own colour and depth textures, shades only the clip and copies only the clip back: no pixel of the surface
 // is copied out first, and a split screen view costs its own area, not the whole surface.
+struct F3dWorldGlState {
+    GLuint draw_fbo = 0;
+    GLuint program = 0;
+    GLuint vao = 0;
+    GLuint tex0 = 0;
+    GLuint tex1 = 0;
+    GLenum active_unit = GL_TEXTURE0;
+    GLint viewport[4] = {0, 0, 0, 0};
+    GLint scissor[4] = {0, 0, 0, 0};
+    bool blend = false;
+    bool depth = false;
+    bool cull = false;
+    bool scissor_enabled = false;
+};
+
 class F3dWorldTarget final : public F3dWorldPass {
   public:
+    using GlStateReader = bool (*)(void*, F3dWorldGlState*);
     bool Warmup() { return PrepareSealProgram() && PrepareAreaProgram(); }
     bool Begin(uint32_t width, uint32_t height, bool area) override;
     void Bind() const override { glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer); }
     void End(int target_width, int target_height, F3dWorldRect clip, bool area) override;
     void SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip) override;
     void SetSmooth(bool enabled) { smooth = enabled; }
+    void SetGlStateReader(GlStateReader reader, void* user)
+    {
+        gl_state_reader = reader;
+        gl_state_user = user;
+    }
     void Destroy();
 
   private:
@@ -39,13 +60,13 @@ class F3dWorldTarget final : public F3dWorldPass {
     // back as it was, with target bound for drawing and reading.
     class KeepState {
       public:
-        explicit KeepState(GLuint target);
+        explicit KeepState(GLuint target, const F3dWorldGlState* tracked = nullptr);
         ~KeepState();
 
       private:
         GLuint target;
         GLint scissor_box[4], viewport[4], program, vao, unit, texture[2], sampler[2];
-        bool scissor, blend, depth_test, cull;
+        bool scissor, blend, depth_test, cull, from_tracked;
     };
     // One colour (RGBA8) or depth (DEPTH24_STENCIL8) image of width x height, the size the caller keeps for it.
     struct Image {
@@ -71,6 +92,8 @@ class F3dWorldTarget final : public F3dWorldPass {
     int reported_native_width = 0, reported_native_height = 0;
     int reported_width = 0, reported_height = 0;
     bool reported_smooth = false;
+    GlStateReader gl_state_reader = nullptr;
+    void* gl_state_user = nullptr;
 };
 
 inline const char* WorldShaderVersion()
@@ -107,8 +130,30 @@ inline F3dWorldRect ScaleWorldRect(F3dWorldRect r, int from_width, int from_heig
     return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
 }
 
-inline F3dWorldTarget::KeepState::KeepState(GLuint target) : target(target)
+inline F3dWorldTarget::KeepState::KeepState(GLuint target, const F3dWorldGlState* tracked)
+    : target(target), from_tracked(tracked != nullptr)
 {
+    if (tracked) {
+        for (int i = 0; i < 4; ++i) {
+            scissor_box[i] = tracked->scissor[i];
+            viewport[i] = tracked->viewport[i];
+        }
+        scissor = tracked->scissor_enabled;
+        blend = tracked->blend;
+        depth_test = tracked->depth;
+        cull = tracked->cull;
+        program = (GLint)tracked->program;
+        vao = (GLint)tracked->vao;
+        unit = (GLint)tracked->active_unit;
+        texture[0] = (GLint)tracked->tex0;
+        texture[1] = (GLint)tracked->tex1;
+        sampler[0] = sampler[1] = 0;
+        if (scissor) glDisable(GL_SCISSOR_TEST);
+        if (blend) glDisable(GL_BLEND);
+        if (depth_test) glDisable(GL_DEPTH_TEST);
+        if (cull) glDisable(GL_CULL_FACE);
+        return;
+    }
     glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
     scissor = glIsEnabled(GL_SCISSOR_TEST);
     blend = glIsEnabled(GL_BLEND);
@@ -140,7 +185,8 @@ inline F3dWorldTarget::KeepState::~KeepState()
     for (GLuint i = 0; i < 2; ++i) {
         glActiveTexture(GL_TEXTURE0 + i);
         glBindTexture(GL_TEXTURE_2D, texture[i]);
-        glBindSampler(i, sampler[i]);
+        if (!from_tracked || sampler[i] != 0)
+            glBindSampler(i, sampler[i]);
     }
     glActiveTexture(unit);
     glBindFramebuffer(GL_FRAMEBUFFER, target);
@@ -397,7 +443,11 @@ inline bool F3dWorldTarget::Begin(uint32_t w, uint32_t h, bool area)
     if (w > INT32_MAX || h > INT32_MAX || !PrepareSealProgram() || (area && !PrepareAreaProgram()) ||
         !PrepareTarget((int)w, (int)h) || !PrepareSealed((int)w, (int)h))
         return false;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &native_framebuffer);
+    F3dWorldGlState tracked;
+    if (gl_state_reader && gl_state_reader(gl_state_user, &tracked))
+        native_framebuffer = (GLint)tracked.draw_fbo;
+    else
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &native_framebuffer);
     return native_framebuffer != 0;
 }
 
@@ -443,7 +493,9 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
         reported_smooth = smooth;
     }
     {
-        KeepState keep(native);
+        F3dWorldGlState tracked;
+        const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
+        KeepState keep(native, has_tracked ? &tracked : nullptr);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, target.framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
         glBlitFramebuffer(0, 0, width, height, 0, 0, tw, th, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
@@ -473,17 +525,23 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
 // alone is copied back. Every pixel the seal leaves comes back unchanged and no pixel outside the clip is touched.
 inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip)
 {
-    GLint bound = 0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
     const F3dWorldRect region = IntersectRect(clip, {0, 0, surface.width, surface.height});
-    if (bound == 0 || region.width <= 0 || region.height <= 0) return;
+    if (region.width <= 0 || region.height <= 0) return;
     if (!surface.color || !surface.depth) {
         ReportWorldImage("surface", surface.width, surface.height, "has no colour or depth texture to seal");
         return;
     }
+    F3dWorldGlState tracked;
+    const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
+    GLint bound = 0;
+    if (has_tracked)
+        bound = (GLint)tracked.draw_fbo;
+    else
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
+    if (bound == 0) return;
     if (!PrepareSealProgram() || !PrepareSealed(surface.width, surface.height)) return;
     const GLuint native = (GLuint)bound;
-    KeepState keep(native);
+    KeepState keep(native, has_tracked ? &tracked : nullptr);
     Seal(surface.color, surface.depth, clip, region);
     glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, sealed.framebuffer);

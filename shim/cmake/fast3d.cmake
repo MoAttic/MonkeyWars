@@ -932,7 +932,10 @@ if(RAGE_NATIVE_SETTINGS)
         "struct TextureInfo {\n    uint16_t width;\n    uint16_t height;\n    uint16_t filtering;\n    GLint cached_filter = -1;\n    GLint cached_wrap_s = -1;\n    GLint cached_wrap_t = -1;\n};")
     fast3d_header_patch(fast_opengl_header
         "    GLuint mOpenglVbo = 0;"
-        "    GLuint mOpenglVbo = 0;\n    size_t mVboCapacity = 0;\n    size_t mVboOffset = 0;")
+        "    GLuint mOpenglVbo = 0;\n    size_t mVboCapacity = 0;\n    size_t mVboOffset = 0;\n    GLint mTrackedViewport[4] = {0, 0, 0, 0};\n    GLint mTrackedScissor[4] = {0, 0, 0, 0};")
+    fast3d_header_patch(fast_opengl_header
+        "    ImTextureID GetTextureById(int id) override;"
+        "    ImTextureID GetTextureById(int id) override;\n    struct TrackedGlState {\n        GLuint draw_fbo;\n        GLuint program;\n        GLuint vao;\n        GLuint tex0;\n        GLuint tex1;\n        GLenum active_unit;\n        GLint viewport[4];\n        GLint scissor[4];\n        bool blend;\n        bool depth;\n        bool scissor_enabled;\n    };\n    TrackedGlState GetTrackedGlState() const;")
 endif()
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/interpreter.h" CONTENT "${fast_interpreter_header}" @ONLY)
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/backends/gfx_opengl.h" CONTENT "${fast_opengl_header}" @ONLY)
@@ -1736,6 +1739,12 @@ void GfxRenderingAPIOGL::CopyFramebuffer(int fb_dst_id, int fb_src_id, int srcX0
     glDrawArrays(GL_TRIANGLES, first_vertex, (GLsizei)(3 * buf_vbo_num_tris));
     mVboOffset = aligned + bytes;
 ]=] fast3d_opengl "${fast3d_opengl}")
+    string(REPLACE "void GfxRenderingAPIOGL::SetViewport(int x, int y, int width, int height) {\n    glViewport(x, y, width, height);\n}"
+        "void GfxRenderingAPIOGL::SetViewport(int x, int y, int width, int height) {\n    mTrackedViewport[0] = x;\n    mTrackedViewport[1] = y;\n    mTrackedViewport[2] = width;\n    mTrackedViewport[3] = height;\n    glViewport(x, y, width, height);\n}"
+        fast3d_opengl "${fast3d_opengl}")
+    string(REPLACE "void GfxRenderingAPIOGL::SetScissor(int x, int y, int width, int height) {\n    glScissor(x, y, width, height);\n}"
+        "void GfxRenderingAPIOGL::SetScissor(int x, int y, int width, int height) {\n    mTrackedScissor[0] = x;\n    mTrackedScissor[1] = y;\n    mTrackedScissor[2] = width;\n    mTrackedScissor[3] = height;\n    glScissor(x, y, width, height);\n}\n\nGfxRenderingAPIOGL::TrackedGlState GfxRenderingAPIOGL::GetTrackedGlState() const {\n    TrackedGlState s = {};\n    s.draw_fbo = mCurrentFrameBuffer < mFrameBuffers.size() ? mFrameBuffers[mCurrentFrameBuffer].fbo : 0;\n    if (mLastLoadedShader && mLastLoadedShader->active_variant >= 0) {\n        s.program = mLastLoadedShader->variants[mLastLoadedShader->active_variant].openglProgramId;\n    } else if (mCurrentShaderProgram) {\n        s.program = mCurrentShaderProgram->openglProgramId;\n    }\n#if defined(__APPLE__) || defined(USE_OPENGLES)\n    s.vao = mOpenglVao;\n#else\n    s.vao = 0;\n#endif\n    s.tex0 = mLastBoundTextures[0];\n    s.tex1 = mLastBoundTextures[1];\n    const int unit = mLastActiveTexture >= 0 ? mLastActiveTexture : (int)mCurrentTile;\n    s.active_unit = (GLenum)(GL_TEXTURE0 + unit);\n    for (int i = 0; i < 4; ++i) {\n        s.viewport[i] = mTrackedViewport[i];\n        s.scissor[i] = mTrackedScissor[i];\n    }\n    s.blend = mLastBlendEnabled == 1;\n    s.depth = mLastDepthTest == 1 || mLastDepthMask == 1;\n    s.scissor_enabled = mLastScissorEnabled == 1;\n    return s;\n}"
+        fast3d_opengl "${fast3d_opengl}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${fast3d_opengl_source}")
     list(REMOVE_ITEM fast3d_sources "${fast3d_opengl_source}")
     set(fast3d_opengl_source "${CMAKE_CURRENT_BINARY_DIR}/fast3d-generated/gfx_opengl.cpp")
@@ -1892,6 +1901,25 @@ if(RAGE_NATIVE_SETTINGS)
     add_test(NAME n64c_f3d_interp64 COMMAND n64c_test_f3d_interp64 "${CMAKE_CURRENT_BINARY_DIR}/f3d-interp64.json")
     set_tests_properties(n64c_f3d_interp64 PROPERTIES LABELS image)
     set_tests_properties(n64c_f3d_interp64 PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
+        add_executable(n64c_test_f3d_clean_render "${fast3d_dir}/../tests/test_f3d_clean_render.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+        target_include_directories(n64c_test_f3d_clean_render PRIVATE "${fast3d_dir}/..")
+        target_link_libraries(n64c_test_f3d_clean_render PRIVATE n64c_fast3d)
+        target_compile_definitions(n64c_test_f3d_clean_render PRIVATE RAGE_NATIVE_SETTINGS=1)
+        target_compile_options(n64c_test_f3d_clean_render PRIVATE -Wall -Wextra -Werror)
+        target_link_options(n64c_test_f3d_clean_render PRIVATE
+            -Wl,--wrap=SDL_GL_MakeCurrent
+            -Wl,--wrap=glGetIntegerv
+            -Wl,--wrap=glIsEnabled
+            -Wl,--wrap=glGetFloatv
+            -Wl,--wrap=glBlitFramebuffer
+            -Wl,--wrap=glDrawArrays
+            -Wl,--wrap=n64c_dl_translate)
+        add_test(NAME n64c_f3d_clean_render COMMAND n64c_test_f3d_clean_render "${CMAKE_CURRENT_BINARY_DIR}/f3d-clean-render.json")
+        set_tests_properties(n64c_f3d_clean_render PROPERTIES LABELS "unit;image")
+        set_tests_properties(n64c_f3d_clean_render PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+    endif()
 endif()
 
 # The touch zones drawn into a real desktop-GL and a real OpenGL ES context on SDL's offscreen video driver

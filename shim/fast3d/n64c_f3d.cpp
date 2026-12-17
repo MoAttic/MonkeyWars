@@ -165,6 +165,8 @@ struct ReplayPicture {
     // The held weapon's matrices of the two game frames, blended with the projection (see N64c::WeaponMatrices).
     std::vector<MtxRec> previous_weapon, current_weapon;
     bool blend_weapon = false;
+    // False while a moving unlocked tick deferred its full-res live render into f3d->surfaces until needed.
+    bool surface_rendered = true;
 };
 #endif
 struct N64cF3d {
@@ -193,9 +195,39 @@ struct N64cF3d {
     bool drew_native_raster = false;
     bool snapshot_possible = false;
     bool has_snapshot_textures = false;
+    bool pending_deferred = false;
+    bool needs_live_warm = false;
+    bool in_materialize = false;
     uint64_t texture_epoch = 0;
     std::vector<uint64_t> snap_pages;
     size_t snap_page_count = 0;
+    struct SubCache {
+        uint64_t serial = 0;
+        const uint8_t* snapshot_ptr = nullptr;
+        uint32_t drawable_w = 0, drawable_h = 0;
+        int render_scale = 0;
+        unsigned advanced_video = 0;
+        bool widescreen = false, hud_corners = false;
+        const uintptr_t* root = nullptr;
+        N64cDlStats stats = {};
+        uint32_t sub_surface = 0;
+        N64c::WidePanelTable panels{};
+        N64c::MenuBackdrop rock{};
+        N64c::MenuFrameEdges frame_edges{};
+        uint64_t rock_dl_hash = 0;
+        float menu_zoom = 1.0f;
+        bool extend_frame = false;
+        bool title_backdrop = false;
+        bool world_candidate = false;
+        bool world_ineligible = false;
+        int world_id = -1;
+        uint32_t world_color = 0;
+        std::set<uint32_t> world_textures;
+        std::array<int, 2> cursor{{-1, -1}};
+        const int32_t* replay_projection = nullptr;
+        std::vector<const int32_t*> seen;
+        std::vector<uint8_t> weapon;
+    } sub_cache;
 #endif
 #if !RAGE_NATIVE_SETTINGS
     uint64_t group_serial = 0; // counts the groups the 1:1 edition can draw again (n64c_f3d_interp_select)
@@ -297,6 +329,7 @@ static std::map<int, SurfaceView> g_surface_views;
 // The surfaces the running task has bound, latched with its presentation when the task finishes drawing.
 #if RAGE_NATIVE_SETTINGS
 static std::set<int> g_drawn_surfaces;
+static thread_local Fast::GfxRenderingAPIOGL* g_wide_renderer = nullptr;
 #endif
 static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
 {
@@ -330,9 +363,19 @@ static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
     const GLsizei margin = (GLsizei)std::floor(N64c::WideVerticalMargin((float)height, k));
     if (pillar <= 0 && margin <= 0)
         return;
-    GLint box[4];
-    glGetIntegerv(GL_SCISSOR_BOX, box);
-    const GLboolean scissoring = glIsEnabled(GL_SCISSOR_TEST);
+    GLint box[4] = {0, 0, 0, 0};
+    GLboolean scissoring = GL_FALSE;
+#if RAGE_NATIVE_SETTINGS
+    if (g_wide_renderer) {
+        const auto gl = g_wide_renderer->GetTrackedGlState();
+        for (int i = 0; i < 4; ++i) box[i] = gl.scissor[i];
+        scissoring = gl.scissor_enabled ? GL_TRUE : GL_FALSE;
+    } else
+#endif
+    {
+        glGetIntegerv(GL_SCISSOR_BOX, box);
+        scissoring = glIsEnabled(GL_SCISSOR_TEST);
+    }
     glEnable(GL_SCISSOR_TEST);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     if (pillar > 0) {
@@ -360,7 +403,7 @@ static int color_image(void* user, uint32_t phys, uint32_t width, uint32_t heigh
 {
     auto* f3d = static_cast<N64cF3d*>(user);
 #if RAGE_NATIVE_SETTINGS
-    if (!f3d->in_sub && f3d->unlock)
+    if (!f3d->in_sub && !f3d->in_materialize && f3d->unlock)
         f3d->replays.Invalidate(phys);
 #endif
     const int fb = N64c::ColorImageSurface(*f3d->interpreter, *f3d->target_sync,
@@ -474,7 +517,7 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
     FpMasked fp_masked;
     if (!config || !config->window_w || !config->window_h || !config->fb_w || !config->fb_h)
         return nullptr;
-    N64c::F3dContextScope context; // Init creates a context; release it before a guest task runs.
+    N64c::F3dContextScope context; // Restore prior context on early error; keep bound on the host thread on success.
     auto f3d = std::make_unique<N64cF3d>();
     f3d->config = *config;
 #if RAGE_NATIVE_SETTINGS
@@ -527,6 +570,26 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
         return complete;
     };
     f3d->target_sync = new N64c::F3dTargetSync(*f3d->renderer, create_color_target, color_target_complete);
+    f3d->world_target.SetGlStateReader(
+        [](void* user, N64c::F3dWorldGlState* out) -> bool {
+            const auto gl = static_cast<Fast::GfxRenderingAPIOGL*>(user)->GetTrackedGlState();
+            out->draw_fbo = gl.draw_fbo;
+            out->program = gl.program;
+            out->vao = gl.vao;
+            out->tex0 = gl.tex0;
+            out->tex1 = gl.tex1;
+            out->active_unit = gl.active_unit;
+            for (int i = 0; i < 4; ++i) {
+                out->viewport[i] = gl.viewport[i];
+                out->scissor[i] = gl.scissor[i];
+            }
+            out->blend = gl.blend;
+            out->depth = gl.depth;
+            out->cull = false;
+            out->scissor_enabled = gl.scissor_enabled;
+            return true;
+        },
+        f3d->renderer);
 #else
     f3d->target_sync = new N64c::F3dTargetSync(*f3d->renderer);
 #endif
@@ -551,6 +614,7 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
         (void)f3d->world_target.Warmup();
 #endif
     }
+    context.Keep();
     return f3d.release();
 }
 
@@ -563,6 +627,9 @@ struct SubPlan {
     const Group *prev, *cur;
 #endif
     float alpha;
+#if RAGE_NATIVE_SETTINGS
+    bool to_game_surface = false;
+#endif
 };
 // A failed GL call leaves only its error flag: name the stage that raised it. Each stage and error is reported once, never
 // one line per frame, and a new fault always speaks whatever came before it.
@@ -876,6 +943,7 @@ struct MenuCoverDraw {
     bool solid = false;                    // the page declares N64C_NEEDS_SOLID_BACKDROP
     bool title_backdrop = false;           // CropOriginalPage: capture clean rock into the cover's texture only
     N64c::DrawContext* context = nullptr; // what the task's own draws found so far (panel_3d, whole_view_3d, cover_fade)
+    uint64_t rock_dl_hash = 0;            // FNV-1a hash of the guest rock display-list bytes [first, layer_end)
 };
 
 static void draw_menu_cover(const MenuCoverDraw& draw);
@@ -965,8 +1033,24 @@ struct RunScope {
         N64c::g_wide_panels = {};
         N64c::g_wide_panel = {};
         N64c::g_wide_hud_panel = false;
+        g_wide_renderer = nullptr;
     }
 };
+static uint64_t fnv1a_bytes(const void* data, size_t size, uint64_t hash = 14695981039346656037ull)
+{
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    for (size_t i = 0; i < size; ++i) {
+        hash ^= bytes[i];
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+template <typename T>
+static uint64_t fnv1a_value(const T& v, uint64_t hash)
+{
+    return fnv1a_bytes(&v, sizeof v, hash);
+}
+static bool materialize_replay(N64cF3d* f3d, ReplayPicture& picture);
 #endif
 
 #if RAGE_NATIVE_SETTINGS
@@ -989,7 +1073,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                   const SubPlan* plan
 #if RAGE_NATIVE_SETTINGS
                   , const HudSections& hud, const HudSections& world, const HudSections& menu,
-                  const HudSections& full_wide, const HudSections& menu_font, N64c::Preset21RasterPass* shadow
+                  const HudSections& full_wide, const HudSections& menu_font, N64c::Preset21RasterPass* shadow,
+                  bool* deferred_out = nullptr
 #endif
                   )
 {
@@ -1000,182 +1085,338 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
 #if RAGE_NATIVE_SETTINGS
     apply_video_for_draw(f3d);
     g_drawn_surfaces.clear();
-    // The view spans the game declared: a HUD element moves to its pillar (or its panel's edge) only on a widescreen
-    // target with the corner layout, a view border's edge mask moves whatever the layout, and a split screen's panels
-    // spread over the target on a widescreen target. Each panel begin takes the next slot of the run's panel table.
-    HudSections spans;
-    N64c::WidePanelTable panels;
-    for (const HudSection& span : hud) {
-        if (span.panel != HudSection::Panel::None) {
-            if (!f3d->widescreen)
-                continue;
-            if (span.panel == HudSection::Panel::Begin) {
-                if (panels.count >= N64c::kPanelSlots)
-                    continue;
-                spans.push_back(span);
-                spans.back().begin_marker = spans.back().end_marker = N64c::kPanelBeginBase + panels.count;
-                panels.panel[panels.count++] = span.panel_span;
-                continue;
-            }
-            spans.push_back(span);
-            continue;
-        }
-        // A whole view overlay (the hurt flash) stretches edge to edge on every widescreen HUD layout.
-        if (N64c::IsBorderBegin(span.begin_marker) || (f3d->widescreen && n64c_hud_corners()) ||
-            (f3d->widescreen && span.begin_marker == N64c::kHudStretchBegin))
-            spans.push_back(span);
-    }
-    auto markers = draw_markers(mem, dl, spans, 0, 0);
     const int scale = f3d->window->RenderScale();
-    f3d->world_candidate = false;
-    f3d->world_ineligible = false;
-    f3d->world_id = -1;
-    f3d->world_textures.clear();
-    f3d->drew_native_raster = false;
-    // Every 3D view is bracketed at every scale: its seams are sealed where it was drawn (F3dTargetSync::EndWorld). Only a
-    // view at another scale is a candidate for the world target, which draws it at that scale.
-    const auto views = draw_markers(mem, dl, world, N64c::kWorldBegin, N64c::kWorldEnd);
-    f3d->world_candidate = scale != 100 && !views.empty();
-    if (!views.empty()) {
-        markers.insert(markers.end(), views.begin(), views.end());
-        std::stable_sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {
-            return a.phys < b.phys;
-        });
-    }
     const auto presentation = plan ? plan->picture.menu_presentation : n64c_menu_presentation();
     if (!plan)
         f3d->pending.menu_presentation = presentation;
     const auto& menu_config = N64c::MenuConfig(presentation.context, presentation.owner);
     if (!plan)
         trace_menu_config(f3d, presentation, menu_config);
-    f3d->cursor = {{-1, -1}};
-    bool tagged_menu = false;
+
+    N64c::WidePanelTable panels;
     N64c::MenuBackdrop rock;
     N64c::MenuFrameEdges frame_edges;
+    uint64_t rock_dl_hash = 0;
     bool extend_frame = false;
-    // A Rock page always paints its own frame, Enhanced Menus on or off (FillMenuFrame): the rock is zoomed over
-    // the whole surface so the VI overscan rows and the unpainted last column are never a black border.
-    const bool title_backdrop = presentation.enhanced && N64c::CropOriginalPage(menu_config);
-    const bool cover = N64c::FillMenuBackdrop(menu_config, presentation.enhanced, presentation.remastered_look,
-                                              f3d->widescreen) ||
-                       N64c::FillOriginalPage(menu_config, presentation.enhanced, presentation.remastered_look,
-                                              f3d->widescreen) ||
-                       title_backdrop ||
-                       N64c::FillMenuFrame(menu_config, presentation.enhanced) ||
-                       (presentation.enhanced && f3d->widescreen && presentation.context == N64C_MENU_MAIN &&
-                        !menu_config.registered);
+    bool title_backdrop = false;
     float menu_zoom = 1.0f;
-    std::vector<N64cDlMarker> sections;
-    std::vector<N64cDlMarker> pak_marks; // the Controller Pak page's parts, each named by the game (n64c_pak_part.h)
-    if (presentation.enhanced) {
-        for (const auto& section : menu)
-            frame_edges.Merge(section.frame_edges);
-        sections = draw_markers(mem, dl, menu, N64C_DL_MENU_BEGIN, N64C_DL_MENU_END, &pak_marks);
-        // The menu code publishes the selected choice's position (n64c_f3d_menu_cursor).
-        if (f3d->trace_cursor)
-            for (const auto& section : menu)
-                if (section.cursor_x >= 0) {
-                    f3d->cursor = {{section.cursor_x, section.cursor_y}};
-                    break;
+    const uintptr_t* root = nullptr;
+    const bool use_sub_cache = plan && !plan->to_game_surface && plan->picture.serial != 0;
+    const bool hud_corners_now = n64c_hud_corners() != 0;
+    const unsigned advanced_video_now = f3d->advanced_video.load(std::memory_order_relaxed);
+    const bool sub_cache_hit =
+        use_sub_cache && f3d->sub_cache.serial == plan->picture.serial && f3d->sub_cache.root != nullptr &&
+        f3d->sub_cache.snapshot_ptr == plan->picture.snapshot.data() &&
+        f3d->sub_cache.drawable_w == gfx.mCurDimensions.width &&
+        f3d->sub_cache.drawable_h == gfx.mCurDimensions.height && f3d->sub_cache.render_scale == scale &&
+        f3d->sub_cache.advanced_video == advanced_video_now &&
+        f3d->sub_cache.widescreen == f3d->widescreen && f3d->sub_cache.hud_corners == hud_corners_now;
+
+    f3d->drew_native_raster = false;
+    const auto inherited = f3d->surfaces.find(f3d->surface);
+
+    if (sub_cache_hit) {
+        const auto& c = f3d->sub_cache;
+        root = c.root;
+        *stats = c.stats;
+        f3d->sub_surface = c.sub_surface;
+        panels = c.panels;
+        rock = c.rock;
+        frame_edges = c.frame_edges;
+        rock_dl_hash = c.rock_dl_hash;
+        menu_zoom = c.menu_zoom;
+        extend_frame = c.extend_frame;
+        title_backdrop = c.title_backdrop;
+        f3d->world_candidate = c.world_candidate;
+        f3d->world_ineligible = c.world_ineligible;
+        f3d->world_id = c.world_id;
+        f3d->world_color = c.world_color;
+        f3d->world_textures = c.world_textures;
+        f3d->cursor = c.cursor;
+        f3d->replay_projection = c.replay_projection;
+        f3d->sub_seen = c.seen;
+        f3d->sub_weapon = c.weapon;
+        N64c::BeginDynamicLightFrame();
+    } else {
+        if (use_sub_cache) {
+            f3d->sub_cache.serial = 0;
+            f3d->sub_cache.root = nullptr;
+            n64c_dl_arena_reset(arena);
+            const auto& task = plan->picture.task;
+            arena->other_mode_h = task.other_mode_h;
+            arena->scissor_lry = task.scissor_lry;
+            arena->zimg_phys = task.zimg_phys;
+            arena->zimg_known = task.zimg_known;
+        }
+        // The view spans the game declared: a HUD element moves to its pillar (or its panel's edge) only on a
+        // widescreen target with the corner layout, a view border's edge mask moves whatever the layout, and a split
+        // screen's panels spread over the target on a widescreen target. Each panel begin takes the next slot of the
+        // run's panel table.
+        HudSections spans;
+        for (const HudSection& span : hud) {
+            if (span.panel != HudSection::Panel::None) {
+                if (!f3d->widescreen)
+                    continue;
+                if (span.panel == HudSection::Panel::Begin) {
+                    if (panels.count >= N64c::kPanelSlots)
+                        continue;
+                    spans.push_back(span);
+                    spans.back().begin_marker = spans.back().end_marker = N64c::kPanelBeginBase + panels.count;
+                    panels.panel[panels.count++] = span.panel_span;
+                    continue;
                 }
-        if (!sections.empty()) {
-            tagged_menu = true;
-            if (!f3d->in_sub) f3d->frame_menu = true;
-            markers.insert(markers.end(), pak_marks.begin(), pak_marks.end());
-            // The pause root is drawn larger, inside the menu section only (f3d_menu_theme.h).
-            menu_zoom = N64c::PauseRootZoom(menu_config, true);
-            if (menu_zoom != 1.0f) {
-                const auto zoom_marks = draw_markers(mem, dl, menu, N64c::kMenuZoomBegin, N64c::kMenuZoomEnd);
-                markers.insert(markers.end(), zoom_marks.begin(), zoom_marks.end());
+                spans.push_back(span);
+                continue;
+            }
+            // A whole view overlay (the hurt flash) stretches edge to edge on every widescreen HUD layout.
+            if (N64c::IsBorderBegin(span.begin_marker) || (f3d->widescreen && hud_corners_now) ||
+                (f3d->widescreen && span.begin_marker == N64c::kHudStretchBegin))
+                spans.push_back(span);
+        }
+        auto markers = draw_markers(mem, dl, spans, 0, 0);
+        f3d->world_candidate = false;
+        f3d->world_ineligible = false;
+        f3d->world_id = -1;
+        f3d->world_textures.clear();
+        // Every 3D view is bracketed at every scale: its seams are sealed where it was drawn (F3dTargetSync::EndWorld).
+        // Only a view at another scale is a candidate for the world target, which draws it at that scale.
+        const auto views = draw_markers(mem, dl, world, N64c::kWorldBegin, N64c::kWorldEnd);
+        f3d->world_candidate = scale != 100 && !views.empty();
+        if (!views.empty()) {
+            markers.insert(markers.end(), views.begin(), views.end());
+            std::stable_sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {
+                return a.phys < b.phys;
+            });
+        }
+        f3d->cursor = {{-1, -1}};
+        bool tagged_menu = false;
+        // A Rock page always paints its own frame, Enhanced Menus on or off (FillMenuFrame): the rock is zoomed over
+        // the whole surface so the VI overscan rows and the unpainted last column are never a black border.
+        title_backdrop = presentation.enhanced && N64c::CropOriginalPage(menu_config);
+        const bool cover = N64c::FillMenuBackdrop(menu_config, presentation.enhanced, presentation.remastered_look,
+                                                  f3d->widescreen) ||
+                           N64c::FillOriginalPage(menu_config, presentation.enhanced, presentation.remastered_look,
+                                                  f3d->widescreen) ||
+                           title_backdrop ||
+                           N64c::FillMenuFrame(menu_config, presentation.enhanced) ||
+                           (presentation.enhanced && f3d->widescreen && presentation.context == N64C_MENU_MAIN &&
+                            !menu_config.registered);
+        std::vector<N64cDlMarker> sections;
+        std::vector<N64cDlMarker> pak_marks; // the Controller Pak page's parts, each named by the game (n64c_pak_part.h)
+        if (presentation.enhanced) {
+            for (const auto& section : menu)
+                frame_edges.Merge(section.frame_edges);
+            sections = draw_markers(mem, dl, menu, N64C_DL_MENU_BEGIN, N64C_DL_MENU_END, &pak_marks);
+            // The menu code publishes the selected choice's position (n64c_f3d_menu_cursor).
+            if (f3d->trace_cursor)
+                for (const auto& section : menu)
+                    if (section.cursor_x >= 0) {
+                        f3d->cursor = {{section.cursor_x, section.cursor_y}};
+                        break;
+                    }
+            if (!sections.empty()) {
+                tagged_menu = true;
+                if (!f3d->in_sub && !plan) f3d->frame_menu = true;
+                markers.insert(markers.end(), pak_marks.begin(), pak_marks.end());
+                // The pause root is drawn larger, inside the menu section only (f3d_menu_theme.h).
+                menu_zoom = N64c::PauseRootZoom(menu_config, true);
+                if (menu_zoom != 1.0f) {
+                    const auto zoom_marks = draw_markers(mem, dl, menu, N64c::kMenuZoomBegin, N64c::kMenuZoomEnd);
+                    markers.insert(markers.end(), zoom_marks.begin(), zoom_marks.end());
+                }
             }
         }
-    }
-    if (!f3d->world_candidate && cover && mem->base && (dl & 0x00ffffffu) <= mem->mask) {
-        const uint32_t phys = dl & 0x00ffffffu;
-        // The menu code tagged the rock and its inset (n64c_f3d_menu_art).
-        const auto art = menu_art_tags(mem, dl, menu);
-        rock = N64c::MenuBackdropFromArt(art);
-        if (rock && f3d->menu_cover.Warmup()) {
-            // Zoom the rock behind the widgets. Fast3D flushes the rock before the callback.
-            frame_edges.DropBefore(rock.layer_end * 8);
-            if (presentation.enhanced && (menu_config.needs & N64C_NEEDS_SOLID_BACKDROP))
-                rock = N64c::SolidBackdrop(rock, frame_edges);
-            if (f3d->trace_cursor)
-                std::fprintf(stderr, "boot-gl: menu cover owner=%d art=%zu top=%u bottom=%u plugged=%d pane=%d\n",
-                             presentation.owner, art.size(), rock.top, rock.bottom, (int)rock.plugged,
-                             (int)rock.console_pane);
-            markers.push_back({phys + (uint32_t)rock.layer_end * 8,
-                               N64c::kHudMarker, N64c::kMenuCoverBegin});
-        } else {
-            rock = {};
+        if (!f3d->world_candidate && cover && mem->base && (dl & 0x00ffffffu) <= mem->mask) {
+            const uint32_t phys = dl & 0x00ffffffu;
+            // The menu code tagged the rock and its inset (n64c_f3d_menu_art).
+            const auto art = menu_art_tags(mem, dl, menu);
+            rock = N64c::MenuBackdropFromArt(art);
+            if (rock && f3d->menu_cover.Warmup()) {
+                // Zoom the rock behind the widgets. Fast3D flushes the rock before the callback.
+                frame_edges.DropBefore(rock.layer_end * 8);
+                if (presentation.enhanced && (menu_config.needs & N64C_NEEDS_SOLID_BACKDROP))
+                    rock = N64c::SolidBackdrop(rock, frame_edges);
+                if (f3d->trace_cursor)
+                    std::fprintf(stderr, "boot-gl: menu cover owner=%d art=%zu top=%u bottom=%u plugged=%d pane=%d\n",
+                                 presentation.owner, art.size(), rock.top, rock.bottom, (int)rock.plugged,
+                                 (int)rock.console_pane);
+                const size_t rock_start_off = (size_t)phys + rock.first * 8;
+                const size_t rock_end_off = (size_t)phys + rock.layer_end * 8;
+                const size_t mem_bytes = (size_t)mem->mask + 1;
+                if (rock_end_off > rock_start_off && rock_end_off <= mem_bytes) {
+                    rock_dl_hash = fnv1a_bytes(mem->base + rock_start_off, rock_end_off - rock_start_off);
+                    if (!rock_dl_hash) rock_dl_hash = 1;
+                }
+                markers.push_back({phys + (uint32_t)rock.layer_end * 8,
+                                   N64c::kHudMarker, N64c::kMenuCoverBegin});
+            } else {
+                rock = {};
+            }
+        }
+        if (tagged_menu && !f3d->world_candidate && f3d->widescreen && frame_edges.Any() && full_wide.empty() &&
+            f3d->menu_cover.Warmup()) {
+            extend_frame = true;
+            markers.push_back({sections.back().phys, N64c::kHudMarker, N64c::kMenuCoverEnd});
+        }
+        if (!full_wide.empty()) {
+            auto wide_marks = draw_markers(mem, dl, full_wide, N64c::kFullWideBegin, N64c::kFullWideEnd);
+            markers.insert(markers.end(), wide_marks.begin(), wide_marks.end());
+        }
+        if (!menu_font.empty()) {
+            auto font_marks = draw_markers(mem, dl, menu_font, N64c::kMenuFontBegin, N64c::kMenuFontEnd);
+            markers.insert(markers.end(), font_marks.begin(), font_marks.end());
+        }
+        N64c::BeginDynamicLightFrame();
+        f3d->walk_weapon = 0;
+        if (markers.size() > 1) {
+            std::stable_sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {
+                return a.phys < b.phys;
+            });
+        }
+        uint64_t* touched_pages = nullptr;
+        size_t touched_page_count = 0;
+        if (!plan && f3d->unlock && mem->base && !mem->replay) {
+            const size_t snap_bytes = (size_t)mem->mask + 1;
+            touched_page_count = (snap_bytes + 4095u) >> 12;
+            f3d->snap_page_count = touched_page_count;
+            f3d->snap_pages.assign((touched_page_count + 63u) >> 6, 0);
+            touched_pages = f3d->snap_pages.data();
+        }
+        const N64cDlHooks hooks = {color_image, f3d, matrix_seen, list_called, markers.data(), markers.size(),
+                                   f3d->world_candidate ? world_dependency : nullptr, nullptr, 0, nullptr,
+                                   &f3d->walk_weapon, touched_pages, touched_page_count};
+        f3d->capture_projection = f3d->replay_projection = nullptr;
+        if ((f3d->capture || (plan && !plan->to_game_surface && plan->picture.blend_projection)) && mem->base &&
+            !mem->replay && world.size() == 1) {
+            const auto& section = world.front();
+            const uintptr_t guest_base = plan ? plan->picture.guest_base : reinterpret_cast<uintptr_t>(mem->base);
+            const uint32_t proj_phys = resolve_guest_offset(section.projection, guest_base, mem->mask);
+            const size_t begin = (dl & 0x00ffffffu) + section.begin;
+            if (proj_phys && proj_phys <= mem->mask && mem->mask - proj_phys >= 63 &&
+                begin <= mem->mask &&
+                section.source.size() <= (size_t)mem->mask - begin + 1 &&
+                std::memcmp(mem->base + begin, section.source.data(), section.source.size()) == 0) {
+                f3d->capture_projection = reinterpret_cast<const int32_t*>(mem->base + proj_phys);
+                f3d->capture_camera = section.camera;
+                f3d->capture_cut = section.cut;
+            }
+        }
+        f3d->sub_seen.clear();
+        f3d->sub_weapon.clear();
+        root = n64c_dl_translate(mem, dl, arena, stats, &hooks);
+        if (!root)
+            return -1;
+        if (use_sub_cache && !stats->bad && !stats->unknown && stats->commands > 0) {
+            auto& c = f3d->sub_cache;
+            c.serial = plan->picture.serial;
+            c.snapshot_ptr = plan->picture.snapshot.data();
+            c.drawable_w = gfx.mCurDimensions.width;
+            c.drawable_h = gfx.mCurDimensions.height;
+            c.render_scale = scale;
+            c.advanced_video = advanced_video_now;
+            c.widescreen = f3d->widescreen;
+            c.hud_corners = hud_corners_now;
+            c.root = root;
+            c.stats = *stats;
+            c.sub_surface = f3d->sub_surface;
+            c.panels = panels;
+            c.rock = rock;
+            c.frame_edges = frame_edges;
+            c.rock_dl_hash = rock_dl_hash;
+            c.menu_zoom = menu_zoom;
+            c.extend_frame = extend_frame;
+            c.title_backdrop = title_backdrop;
+            c.world_candidate = f3d->world_candidate;
+            c.world_ineligible = f3d->world_ineligible;
+            c.world_id = f3d->world_id;
+            c.world_color = f3d->world_color;
+            c.world_textures = f3d->world_textures;
+            c.cursor = f3d->cursor;
+            c.replay_projection = f3d->replay_projection;
+            c.seen = f3d->sub_seen;
+            c.weapon = f3d->sub_weapon;
         }
     }
-    if (tagged_menu && !f3d->world_candidate && f3d->widescreen && frame_edges.Any() && full_wide.empty() &&
-        f3d->menu_cover.Warmup()) {
-        extend_frame = true;
-        markers.push_back({sections.back().phys, N64c::kHudMarker, N64c::kMenuCoverEnd});
+    // Moving unlocked 3D menu or world tick: defer the throwaway full-res live GPU render into f3d->surfaces.
+    // The interpolated sub-frames render directly into sub_surfaces, and alpha 1.0 / present / read / check
+    // materialize f3d->surfaces lazily on demand.
+    if (deferred_out && !plan && !stats->bad && !stats->unknown && stats->commands > 0 &&
+        !stats->draws_before_color_image && !stats->writes_inherited_color && !title_backdrop && f3d->surface) {
+        bool can_defer = false;
+        if (f3d->frame_menu) {
+            const auto& pm = f3d->cur.menu_presentation;
+            const auto& cm = f3d->pending.menu_presentation;
+            const bool same_menu = f3d->last_menu && pm.context == cm.context && pm.owner == cm.owner;
+            can_defer = same_menu && f3d->cur.tasks.front().commands == stats->commands &&
+                        f3d->cur.tasks.front().lists == stats->lists &&
+                        N64c::SameMatrixKinds(f3d->cur.mtx, f3d->pending.mtx) &&
+                        !mtx_list_equal(f3d->cur.mtx, f3d->pending.mtx);
+        } else if (f3d->pending.camera && !f3d->cur.tasks.front().writes_inherited_color &&
+                   N64c::CanBlendProjection(f3d->cur.camera, f3d->pending.camera, f3d->pending.cut)) {
+            can_defer = !matrices_equal(f3d->cur.projection, f3d->pending.projection);
+            if (!can_defer) {
+                const auto wb = N64c::WeaponMatrices(f3d->cur.mtx);
+                const auto wa = N64c::WeaponMatrices(f3d->pending.mtx);
+                can_defer = N64c::CanBlendWeapon(wb, wa) && !mtx_list_equal(wb, wa);
+            }
+        }
+        if (can_defer) {
+            *deferred_out = true;
+            return (int)stats->commands;
+        }
     }
-    if (!full_wide.empty()) {
-        auto wide_marks = draw_markers(mem, dl, full_wide, N64c::kFullWideBegin, N64c::kFullWideEnd);
-        markers.insert(markers.end(), wide_marks.begin(), wide_marks.end());
-    }
-    if (!menu_font.empty()) {
-        auto font_marks = draw_markers(mem, dl, menu_font, N64c::kMenuFontBegin, N64c::kMenuFontEnd);
-        markers.insert(markers.end(), font_marks.begin(), font_marks.end());
-    }
-    N64c::BeginDynamicLightFrame();
-    f3d->walk_weapon = 0;
-    if (markers.size() > 1) {
-        std::stable_sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {
-            return a.phys < b.phys;
-        });
-    }
-    uint64_t* touched_pages = nullptr;
-    size_t touched_page_count = 0;
-    if (!plan && f3d->unlock && mem->base && !mem->replay) {
-        const size_t snap_bytes = (size_t)mem->mask + 1;
-        touched_page_count = (snap_bytes + 4095u) >> 12;
-        f3d->snap_page_count = touched_page_count;
-        f3d->snap_pages.assign((touched_page_count + 63u) >> 6, 0);
-        touched_pages = f3d->snap_pages.data();
-    }
-    const N64cDlHooks hooks = {color_image, f3d, matrix_seen, list_called, markers.data(), markers.size(),
-                               f3d->world_candidate ? world_dependency : nullptr, nullptr, 0, nullptr,
-                               &f3d->walk_weapon, touched_pages, touched_page_count};
-    f3d->capture_projection = f3d->replay_projection = nullptr;
-    if ((f3d->capture || (plan && plan->picture.blend_projection)) && mem->base && !mem->replay && world.size() == 1) {
-        const auto& section = world.front();
-        const uintptr_t guest_base = plan ? plan->picture.guest_base : reinterpret_cast<uintptr_t>(mem->base);
-        const uint32_t proj_phys = resolve_guest_offset(section.projection, guest_base, mem->mask);
-        const size_t begin = (dl & 0x00ffffffu) + section.begin;
-        if (proj_phys && proj_phys <= mem->mask && mem->mask - proj_phys >= 63 &&
-            begin <= mem->mask &&
-            section.source.size() <= (size_t)mem->mask - begin + 1 &&
-            std::memcmp(mem->base + begin, section.source.data(), section.source.size()) == 0) {
-            f3d->capture_projection = reinterpret_cast<const int32_t*>(mem->base + proj_phys);
-            f3d->capture_camera = section.camera;
-            f3d->capture_cut = section.cut;
+    // If a live task draws onto an inherited color image whose previous unlocked tick was deferred,
+    // materialize that surface first so the inherited pixels are present on the GPU.
+    if (!plan && stats->draws_before_color_image && inherited != f3d->surfaces.end()) {
+        if (auto* prev_pic = f3d->replays.Find(inherited->first); prev_pic && !prev_pic->surface_rendered) {
+            const auto saved_world_candidate = f3d->world_candidate;
+            const auto saved_world_ineligible = f3d->world_ineligible;
+            const auto saved_world_id = f3d->world_id;
+            const auto saved_world_color = f3d->world_color;
+            auto saved_world_textures = std::move(f3d->world_textures);
+            const auto saved_cursor = f3d->cursor;
+            const auto saved_capture_projection = f3d->capture_projection;
+            const auto saved_capture_camera = f3d->capture_camera;
+            const auto saved_capture_cut = f3d->capture_cut;
+            auto saved_sub_seen = std::move(f3d->sub_seen);
+            auto saved_sub_weapon = std::move(f3d->sub_weapon);
+            const auto saved_walk_weapon = f3d->walk_weapon;
+            (void)materialize_replay(f3d, *prev_pic);
+            f3d->world_candidate = saved_world_candidate;
+            f3d->world_ineligible = saved_world_ineligible;
+            f3d->world_id = saved_world_id;
+            f3d->world_color = saved_world_color;
+            f3d->world_textures = std::move(saved_world_textures);
+            f3d->cursor = saved_cursor;
+            f3d->capture_projection = saved_capture_projection;
+            f3d->capture_camera = saved_capture_camera;
+            f3d->capture_cut = saved_capture_cut;
+            f3d->sub_seen = std::move(saved_sub_seen);
+            f3d->sub_weapon = std::move(saved_sub_weapon);
+            f3d->walk_weapon = saved_walk_weapon;
+            g_drawn_surfaces.clear();
+            f3d->drew_native_raster = false;
         }
     }
 #else
     const N64cDlHooks hooks = { color_image, f3d, matrix_seen, list_called };
-#endif
     f3d->sub_seen.clear();
     f3d->sub_weapon.clear();
     const auto inherited = f3d->surfaces.find(f3d->surface);
     const uintptr_t* root = n64c_dl_translate(mem, dl, arena, stats, &hooks);
     if (!root)
         return -1;
+#endif
     std::unordered_map<Mtx*, MtxF> replacements;
 #if RAGE_NATIVE_SETTINGS
-    if (plan && plan->picture.blend_projection) {
+    if (plan && !plan->to_game_surface && plan->picture.blend_projection) {
         if (!f3d->replay_projection)
             return replay_refused("the camera's projection matrix was not loaded by the list");
         replacements.emplace((Mtx*)f3d->replay_projection,
                              N64c::LerpProjection(plan->picture.previous_projection, plan->picture.projection, plan->alpha));
     }
-    if (plan) f3d->weapon_blended = 0;
-    if (plan && plan->picture.blend_weapon) {
+    if (plan && !plan->to_game_surface) f3d->weapon_blended = 0;
+    if (plan && !plan->to_game_surface && plan->picture.blend_weapon) {
         // The held weapon's own matrices move with the projection, never behind it.
         const auto& before = plan->picture.previous_weapon;
         const auto& after = plan->picture.current_weapon;
@@ -1191,7 +1432,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             return replay_refused("the held weapon loads fewer matrices than the two game frames captured");
         f3d->weapon_blended = next;
     }
-    if (plan && plan->picture.blend_matrices) {
+    if (plan && !plan->to_game_surface && plan->picture.blend_matrices) {
         const auto& before = plan->picture.previous_mtx;
         const auto& after = plan->picture.current_mtx;
         if (f3d->sub_seen.size() != after.size() || before.size() != after.size())
@@ -1213,7 +1454,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     // onto the image the frame before left on the RDP. That image is the sub-draw's own copy of the previous group's
     // last surface, made at the size of the game's, so the game's colour images stay exactly as it drew them.
     int sub_inherited = -1;
-    if (plan && stats->draws_before_color_image) {
+    if (plan
+#if RAGE_NATIVE_SETTINGS
+        && !plan->to_game_surface
+#endif
+        && stats->draws_before_color_image) {
 #if RAGE_NATIVE_SETTINGS
         const uint32_t inherited_surface = plan->picture.task.inherited_surface;
 #else
@@ -1276,10 +1521,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     world_target_sync = f3d->target_sync;
     N64c::g_world_boundary = draw_world_boundary;
     N64c::g_menu_boundary = nullptr;
+    g_wide_renderer = f3d->renderer;
     if ((rock || extend_frame) && !stats->bad) {
         menu_cover_draw = {f3d, rock, extend_frame ? frame_edges : N64c::MenuFrameEdges{},
                            presentation.owner, presentation.enhanced != 0,
-                           (menu_config.needs & N64C_NEEDS_SOLID_BACKDROP) != 0, title_backdrop, &draw};
+                           (menu_config.needs & N64C_NEEDS_SOLID_BACKDROP) != 0, title_backdrop, &draw, rock_dl_hash};
         N64c::g_menu_boundary = draw_menu_boundary;
     }
 #endif
@@ -1289,6 +1535,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         gfx.mN64cTexMemLo = lo;
         gfx.mN64cTexMemHi = lo + (size_t)mem->mask + 1;
         gfx.mN64cTexTaskSerial = ++f3d->texture_task_serial;
+#if RAGE_NATIVE_SETTINGS
+        f3d->needs_live_warm = false;
+#endif
     } else {
         gfx.mN64cTexTaskSerial = 0;
     }
@@ -1314,8 +1563,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         ++f3d->texture_epoch;
     cover_fb = draw.cover_fb;
     cover_fade = draw.cover_fade;
-    if (plan && (!reuse_live_textures || draw.inserted_snapshot_texture))
+    if (plan && (!reuse_live_textures || draw.inserted_snapshot_texture)) {
         f3d->has_snapshot_textures = true;
+        if (draw.inserted_snapshot_texture)
+            f3d->needs_live_warm = true;
+    }
 #else
     gfx.Run((Gfx*)f3d->wrapper, replacements);
     gfx.mN64cTexTaskSerial = 0;
@@ -1454,10 +1706,39 @@ extern "C" int n64c_f3d_run(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N6
         f3d->rsp_start = *f3d->interpreter->mRsp;
     }
 #if RAGE_NATIVE_SETTINGS
+    // If a second task arrives in the same group after the first task deferred its live GPU render,
+    // materialize the deferred first task now so the multi-task group has its complete surface.
+    if (!first && f3d->pending_deferred && !f3d->pending.tasks.empty() && f3d->snapshot_mem.base) {
+        f3d->pending_deferred = false;
+        ReplayPicture tmp{};
+        tmp.surface = f3d->surface;
+        tmp.texture_epoch = f3d->texture_epoch;
+        tmp.guest_base = f3d->snapshot_guest_base;
+        tmp.task = f3d->pending.tasks.front();
+        tmp.has_snapshot = true;
+        tmp.snapshot.swap(f3d->snapshot);
+        tmp.hud = f3d->snapshot_hud;
+        tmp.world = f3d->snapshot_world;
+        tmp.menu = f3d->snapshot_menu;
+        tmp.full_wide = f3d->snapshot_full_wide;
+        tmp.menu_font = f3d->snapshot_menu_font;
+        tmp.menu_presentation = f3d->pending.menu_presentation;
+        tmp.rdp = f3d->rdp_start;
+        tmp.rsp = f3d->rsp_start;
+        tmp.surface_rendered = false;
+        (void)materialize_replay(f3d, tmp);
+        tmp.snapshot.swap(f3d->snapshot);
+        f3d->snapshot_mem = {f3d->snapshot.data(), mem->mask, 0};
+    }
     HudSections hud = take_sections(hud_sections, mem, dl), world = take_sections(world_sections, mem, dl);
     HudSections menu = take_sections(menu_sections, mem, dl), full_wide = take_sections(full_wide_sections, mem, dl);
     HudSections menu_font = take_sections(menu_font_sections, mem, dl);
-    const int commands = render(f3d, mem, dl, &f3d->arena, stats, nullptr, hud, world, menu, full_wide, menu_font, shadow);
+    bool deferred = false;
+    const bool allow_defer = f3d->unlock && first && !shadow && mem->base && !mem->replay && !f3d->needs_live_warm &&
+                             f3d->have_cur && f3d->cur.Single();
+    const int commands = render(f3d, mem, dl, &f3d->arena, stats, nullptr, hud, world, menu, full_wide, menu_font,
+                                shadow, allow_defer ? &deferred : nullptr);
+    if (first) f3d->pending_deferred = deferred;
 #else
     const int commands = render(f3d, mem, dl, &f3d->arena, stats, nullptr);
 #endif
@@ -1593,7 +1874,11 @@ extern "C" void n64c_f3d_unlock(N64cF3d* f3d, int on)
     ++f3d->texture_epoch;
     f3d->active_replay = nullptr;
     f3d->replays.Clear();
+    f3d->sub_cache = {};
+    f3d->pending_deferred = false;
+    f3d->needs_live_warm = false;
     f3d->frame_menu = f3d->last_menu = false;
+    f3d->menu_cover.InvalidateCache();
 #endif
 }
 // Remove one texture cache entry and unbind it, so its next use decodes its source again.
@@ -1634,6 +1919,9 @@ extern "C" void n64c_f3d_group_begin(N64cF3d* f3d)
 {
     FpMasked fp_masked;
     f3d->pending = {};
+#if RAGE_NATIVE_SETTINGS
+    f3d->pending_deferred = false;
+#endif
     if (f3d->unlock) {
         auto context = f3d->window->TryUseContext();
         if (context)
@@ -1729,6 +2017,8 @@ extern "C" int n64c_f3d_group_end(N64cF3d* f3d)
         picture.blend_projection = blend_projection;
         picture.blend_matrices = blend_matrices;
         picture.blend_weapon = blend_weapon;
+        picture.surface_rendered = !f3d->pending_deferred;
+        f3d->pending_deferred = false;
         picture.previous_weapon = std::move(weapon_before);
         picture.current_weapon = std::move(weapon_after);
         if (blend_matrices) {
@@ -1738,6 +2028,28 @@ extern "C" int n64c_f3d_group_end(N64cF3d* f3d)
             picture.previous_mtx.clear();
             picture.current_mtx.clear();
         }
+    } else if (f3d->pending_deferred && cur.surface && f3d->snapshot_mem.base) {
+        f3d->pending_deferred = false;
+        ReplayPicture tmp{};
+        tmp.surface = cur.surface;
+        tmp.texture_epoch = f3d->texture_epoch;
+        tmp.guest_base = f3d->snapshot_guest_base;
+        tmp.task = cur.tasks.front();
+        tmp.has_snapshot = true;
+        tmp.snapshot.swap(f3d->snapshot);
+        tmp.hud = std::move(f3d->snapshot_hud);
+        tmp.world = std::move(f3d->snapshot_world);
+        tmp.menu = std::move(f3d->snapshot_menu);
+        tmp.full_wide = std::move(f3d->snapshot_full_wide);
+        tmp.menu_font = std::move(f3d->snapshot_menu_font);
+        tmp.menu_presentation = current_menu;
+        tmp.rdp = f3d->rdp_start;
+        tmp.rsp = f3d->rsp_start;
+        tmp.surface_rendered = false;
+        (void)materialize_replay(f3d, tmp);
+        tmp.snapshot.swap(f3d->snapshot);
+    } else {
+        f3d->pending_deferred = false;
     }
     f3d->last_menu = f3d->frame_menu;
     f3d->frame_menu = false;
@@ -1766,6 +2078,73 @@ extern "C" unsigned n64c_f3d_interp_weapon_blended(const N64cF3d* f3d)
     return (unsigned)f3d->weapon_blended;
 }
 #endif
+#if RAGE_NATIVE_SETTINGS
+static bool materialize_replay(N64cF3d* f3d, ReplayPicture& picture)
+{
+    if (picture.surface_rendered)
+        return true;
+    if (!picture.has_snapshot || picture.snapshot.empty())
+        return false;
+    auto context = f3d->window->TryUseContext();
+    if (!context)
+        return false;
+    const auto& task = picture.task;
+    const bool prev_in_sub = f3d->in_sub;
+    const bool prev_in_materialize = f3d->in_materialize;
+    const uint32_t prev_surface = f3d->surface;
+    const N64c::ScopedSetting no_capture(f3d->capture, static_cast<decltype(f3d->capture)>(nullptr));
+    f3d->in_sub = false;
+    f3d->in_materialize = true;
+    f3d->sub_cache.serial = 0;
+    f3d->sub_cache.root = nullptr;
+    n64c_dl_arena_reset(&f3d->sub_arena);
+    f3d->sub_arena.other_mode_h = task.other_mode_h;
+    f3d->sub_arena.scissor_lry = task.scissor_lry;
+    f3d->sub_arena.zimg_phys = task.zimg_phys;
+    f3d->sub_arena.zimg_known = task.zimg_known;
+    N64cDlStats stats = {};
+    const SubPlan plan = {picture, 1.0f, true};
+    auto& rdp = *f3d->interpreter->mRdp;
+    auto& rsp = *f3d->interpreter->mRsp;
+    const N64cGfxMem memory = {picture.snapshot.data(), (uint32_t)(picture.snapshot.size() - 1), 0};
+    const auto snapshot_address = [&](const uint8_t* address) {
+        const auto offset = reinterpret_cast<uintptr_t>(address) - picture.guest_base;
+        return offset < picture.snapshot.size() ? memory.base + offset : address;
+    };
+    const auto prev_tex0 = f3d->interpreter->mRenderingState.mTextures[0];
+    const auto prev_tex1 = f3d->interpreter->mRenderingState.mTextures[1];
+    const bool reuse_live = picture.texture_epoch == f3d->texture_epoch && picture.guest_base != 0;
+    int drawn = 0;
+    {
+        const N64c::ScopedSetting picture_rdp(rdp, picture.rdp);
+        const N64c::ScopedSetting picture_rsp(rsp, picture.rsp);
+        rdp.texture_to_load.addr = snapshot_address(rdp.texture_to_load.addr);
+        for (unsigned i = 0; i < 2; ++i) {
+            const uint8_t* orig_addr = rdp.loaded_texture[i].addr;
+            rdp.loaded_texture[i].addr = snapshot_address(orig_addr);
+            rdp.palette_dram_addr[i] = snapshot_address(rdp.palette_dram_addr[i]);
+            const auto* bound = f3d->interpreter->mRenderingState.mTextures[i];
+            if (orig_addr && (!reuse_live || !bound || bound->first.texture_addr != orig_addr))
+                rdp.textures_changed[i] = true;
+        }
+        drawn = render(f3d, &memory, task.dl, &f3d->sub_arena, &stats, &plan, picture.hud, picture.world, picture.menu,
+                       picture.full_wide, picture.menu_font, nullptr);
+    }
+    if (f3d->interpreter->mRenderingState.mTextures[0] != prev_tex0)
+        rdp.textures_changed[0] = true;
+    if (f3d->interpreter->mRenderingState.mTextures[1] != prev_tex1)
+        rdp.textures_changed[1] = true;
+    f3d->in_sub = prev_in_sub;
+    f3d->in_materialize = prev_in_materialize;
+    f3d->surface = prev_surface;
+    if (drawn > 0 && !stats.bad && !stats.unknown) {
+        picture.surface_rendered = true;
+        return true;
+    }
+    return false;
+}
+#endif
+
 static int interp_draw_render(N64cF3d* f3d, float alpha)
 {
 #if RAGE_NATIVE_SETTINGS
@@ -1786,14 +2165,16 @@ static int interp_draw_render(N64cF3d* f3d, float alpha)
 #endif
     f3d->in_sub = true;
     f3d->sub_surface = 0;
+#if !RAGE_NATIVE_SETTINGS
     n64c_dl_arena_reset(&f3d->sub_arena);
     f3d->sub_arena.other_mode_h = task.other_mode_h;
     f3d->sub_arena.scissor_lry = task.scissor_lry;
     f3d->sub_arena.zimg_phys = task.zimg_phys;
     f3d->sub_arena.zimg_known = task.zimg_known;
+#endif
     N64cDlStats stats = {};
 #if RAGE_NATIVE_SETTINGS
-    const SubPlan plan = { *picture, alpha };
+    const SubPlan plan = { *picture, alpha, false };
     auto& rdp = *f3d->interpreter->mRdp;
     auto& rsp = *f3d->interpreter->mRsp;
     const N64cGfxMem memory = {picture->snapshot.data(), (uint32_t)(picture->snapshot.size() - 1), 0};
@@ -1801,6 +2182,9 @@ static int interp_draw_render(N64cF3d* f3d, float alpha)
         const auto offset = reinterpret_cast<uintptr_t>(address) - picture->guest_base;
         return offset < picture->snapshot.size() ? memory.base + offset : address;
     };
+    const auto prev_tex0 = f3d->interpreter->mRenderingState.mTextures[0];
+    const auto prev_tex1 = f3d->interpreter->mRenderingState.mTextures[1];
+    const bool reuse_live = picture->texture_epoch == f3d->texture_epoch && picture->guest_base != 0;
     int drawn;
     {
         // The interpreter draws the picture from the RDP and RSP state it had then. The live state is back when the
@@ -1809,14 +2193,20 @@ static int interp_draw_render(N64cF3d* f3d, float alpha)
         const N64c::ScopedSetting picture_rsp(rsp, picture->rsp);
         rdp.texture_to_load.addr = snapshot_address(rdp.texture_to_load.addr);
         for (unsigned i = 0; i < 2; ++i) {
-            rdp.loaded_texture[i].addr = snapshot_address(rdp.loaded_texture[i].addr);
+            const uint8_t* orig_addr = rdp.loaded_texture[i].addr;
+            rdp.loaded_texture[i].addr = snapshot_address(orig_addr);
             rdp.palette_dram_addr[i] = snapshot_address(rdp.palette_dram_addr[i]);
-            rdp.textures_changed[i] = true;
+            const auto* bound = f3d->interpreter->mRenderingState.mTextures[i];
+            if (orig_addr && (!reuse_live || !bound || bound->first.texture_addr != orig_addr))
+                rdp.textures_changed[i] = true;
         }
         drawn = render(f3d, &memory, task.dl, &f3d->sub_arena, &stats, &plan,
                        picture->hud, picture->world, picture->menu, picture->full_wide, picture->menu_font, nullptr);
     }
-    rdp.textures_changed[0] = rdp.textures_changed[1] = true;
+    if (f3d->interpreter->mRenderingState.mTextures[0] != prev_tex0)
+        rdp.textures_changed[0] = true;
+    if (f3d->interpreter->mRenderingState.mTextures[1] != prev_tex1)
+        rdp.textures_changed[1] = true;
     f3d->in_sub = false;
     const char* cause = drawn <= 0 ? "the replay drew nothing"
                         : stats.bad ? "the display list has a command the translation marked bad"
@@ -1824,6 +2214,10 @@ static int interp_draw_render(N64cF3d* f3d, float alpha)
                         : f3d->sub_surface != picture->surface ? "the replay drew into another colour image than the game's"
                         : nullptr;
     if (cause) {
+        if (f3d->sub_cache.serial == picture->serial) {
+            f3d->sub_cache.serial = 0;
+            f3d->sub_cache.root = nullptr;
+        }
         picture->serial = 0;
         replay_refused(cause);
     }
@@ -1846,8 +2240,10 @@ extern "C" int n64c_f3d_interp_draw(N64cF3d* f3d, float alpha)
     auto* picture = f3d->active_replay;
     if (!picture || !picture->serial) return 0;
     // At alpha >= 1.0 (or when every blended matrix matches the prior frame), the interpolated
-    // picture is identical to the game's already-rendered surface: reuse it without re-rendering.
+    // picture is identical to the game's unblended surface: materialize it lazily if deferred, then reuse it.
     if ((alpha >= 1.0f || replay_is_static(*picture)) && f3d->surfaces.count(picture->surface) > 0) {
+        if (!picture->surface_rendered && !materialize_replay(f3d, *picture))
+            return 0;
         f3d->interp_uses_game_surface = true;
         f3d->sub_surface = picture->surface;
         f3d->weapon_blended = picture->blend_weapon ? picture->current_weapon.size() : 0;
@@ -1962,6 +2358,10 @@ static int read_scanout(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, u
 extern "C" int n64c_f3d_read(N64cF3d* f3d, uint32_t phys, uint32_t* rgba, uint32_t w, uint32_t h, uint32_t rows)
 {
     FpMasked fp_masked;
+#if RAGE_NATIVE_SETTINGS
+    if (auto* picture = f3d->replays.Find(phys); picture && !picture->surface_rendered)
+        (void)materialize_replay(f3d, *picture);
+#endif
     return read_scanout(f3d, f3d->surfaces, phys, rgba, w, h, rows);
 }
 // Debug check: the interpolated draw at alpha 1 must be the game's own picture of the same frame.
@@ -1970,6 +2370,8 @@ extern "C" int n64c_f3d_interp_check(N64cF3d* f3d, uint32_t w, uint32_t h, uint3
     FpMasked fp_masked;
 #if RAGE_NATIVE_SETTINGS
     const uint32_t game_surface = f3d->active_replay ? f3d->active_replay->surface : 0;
+    if (f3d->active_replay && !f3d->active_replay->surface_rendered && !materialize_replay(f3d, *f3d->active_replay))
+        return -1;
     if (f3d->interp_uses_game_surface && f3d->active_replay && f3d->active_replay->has_snapshot &&
         !f3d->active_replay->snapshot.empty()) {
         if (!interp_draw_render(f3d, 1.0f))
@@ -2628,7 +3030,55 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
         if (draw.title_backdrop)
             draw.context->cover_fade.mul = draw.rock.alpha;
     }
-    f3d->menu_cover.Draw(pass, draw.title_backdrop);
+    uint64_t cache_key = 0;
+    const bool cacheable = draw.rock_dl_hash != 0 && (draw.rock.alpha >= 1.0f || draw.title_backdrop);
+    if (cacheable) {
+        uint64_t h = draw.rock_dl_hash;
+        h = fnv1a_value(f3d->texture_epoch, h);
+        h = fnv1a_value(f3d->interpreter->mN64cTexEpoch, h);
+        const int filter = (int)f3d->renderer->GetTextureFilter();
+        h = fnv1a_value(filter, h);
+        const unsigned adv = f3d->advanced_video.load(std::memory_order_relaxed);
+        h = fnv1a_value(adv, h);
+        h = fnv1a_value(width, h);
+        h = fnv1a_value(height, h);
+        h = fnv1a_value(k, h);
+        h = fnv1a_value(pass.area.x, h);
+        h = fnv1a_value(pass.area.y, h);
+        h = fnv1a_value(pass.area.width, h);
+        h = fnv1a_value(pass.area.height, h);
+        h = fnv1a_value(draw.rock.top, h);
+        h = fnv1a_value(draw.rock.bottom, h);
+        h = fnv1a_value(draw.rock.inset, h);
+        h = fnv1a_value(draw.rock.plugged, h);
+        h = fnv1a_value(draw.rock.console_pane, h);
+        h = fnv1a_value(draw.solid, h);
+        h = fnv1a_value(draw.enhanced, h);
+        h = fnv1a_value(draw.title_backdrop, h);
+        const auto& rdp = *f3d->interpreter->mRdp;
+        h = fnv1a_value(rdp.prim_color, h);
+        h = fnv1a_value(rdp.env_color, h);
+        h = fnv1a_value(rdp.fill_color, h);
+        cache_key = h ? h : 1;
+    }
+    const auto gl = f3d->renderer->GetTrackedGlState();
+    N64c::F3dMenuCoverState state;
+    state.draw_fbo = gl.draw_fbo;
+    state.read_fbo = gl.draw_fbo;
+    state.program = gl.program;
+    state.vao = gl.vao;
+    state.tex0 = gl.tex0;
+    state.sampler0 = 0;
+    state.active_unit = gl.active_unit;
+    for (int i = 0; i < 4; ++i) {
+        state.viewport[i] = gl.viewport[i];
+        state.scissor[i] = gl.scissor[i];
+    }
+    state.blend = gl.blend;
+    state.depth = gl.depth;
+    state.cull = false;
+    state.scissor_enabled = gl.scissor_enabled;
+    f3d->menu_cover.Draw(pass, draw.title_backdrop, cache_key, &state);
 }
 
 // The side assets (shim/assets/menu_frame), decoded once and kept as textures. A bar is drawn as a plain
@@ -2654,8 +3104,7 @@ static GLuint menu_side_texture(N64cF3d* f3d, N64c::MenuFrameAsset asset)
         stbi_image_free(pixels);
         return 0;
     }
-    GLint texture;
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    const GLuint prior_tex = f3d->renderer->GetTrackedGlState().tex0;
     glGenTextures(1, &f3d->menu_side_texture[index]);
     glBindTexture(GL_TEXTURE_2D, f3d->menu_side_texture[index]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -2664,7 +3113,7 @@ static GLuint menu_side_texture(N64cF3d* f3d, N64c::MenuFrameAsset asset)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glBindTexture(GL_TEXTURE_2D, texture);
+    glBindTexture(GL_TEXTURE_2D, prior_tex);
     stbi_image_free(pixels);
     return f3d->menu_side_texture[index];
 }
@@ -2731,25 +3180,11 @@ static void draw_menu_frame_sides(const MenuCoverDraw& draw)
     if (!sides || !prepare_menu_sides(f3d))
         return;
 
-    GLint program, vao, viewport[4], unit, texture, sampler, scissor[4], src_rgb, dst_rgb, src_a, dst_a;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    glGetIntegerv(GL_SCISSOR_BOX, scissor);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    const auto gl = f3d->renderer->GetTrackedGlState();
     glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
-    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &src_rgb);
-    glGetIntegerv(GL_BLEND_DST_RGB, &dst_rgb);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &src_a);
-    glGetIntegerv(GL_BLEND_DST_ALPHA, &dst_a);
-    const bool blend = glIsEnabled(GL_BLEND), depth = glIsEnabled(GL_DEPTH_TEST);
-    const bool cull = glIsEnabled(GL_CULL_FACE), clipped = glIsEnabled(GL_SCISSOR_TEST);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glEnable(GL_SCISSOR_TEST);
-    glEnable(GL_BLEND);
+    if (gl.depth) glDisable(GL_DEPTH_TEST);
+    if (!gl.scissor_enabled) glEnable(GL_SCISSOR_TEST);
+    if (!gl.blend) glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBindSampler(0, 0);
     glViewport(0, 0, width, height);
@@ -2772,43 +3207,36 @@ static void draw_menu_frame_sides(const MenuCoverDraw& draw)
         glDrawArrays(GL_TRIANGLES, 0, 3);
     }
 
-    glBindVertexArray(vao);
-    glUseProgram(program);
-    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
-    glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
-    glBindSampler(0, sampler);
-    glBindTexture(GL_TEXTURE_2D, texture);
-    glActiveTexture(unit);
-    glBlendFuncSeparate(src_rgb, dst_rgb, src_a, dst_a);
-    if (!clipped) glDisable(GL_SCISSOR_TEST);
-    if (!blend) glDisable(GL_BLEND);
-    if (depth) glEnable(GL_DEPTH_TEST);
-    if (cull) glEnable(GL_CULL_FACE);
+    glBindVertexArray(gl.vao);
+    glUseProgram(gl.program);
+    glViewport(gl.viewport[0], gl.viewport[1], gl.viewport[2], gl.viewport[3]);
+    glScissor(gl.scissor[0], gl.scissor[1], gl.scissor[2], gl.scissor[3]);
+    glBindTexture(GL_TEXTURE_2D, gl.tex0);
+    glActiveTexture(gl.active_unit);
+    if (!gl.scissor_enabled) glDisable(GL_SCISSOR_TEST);
+    if (!gl.blend) glDisable(GL_BLEND);
+    if (gl.depth) glEnable(GL_DEPTH_TEST);
 }
 #endif
 
 #if RAGE_NATIVE_SETTINGS
 // Quake 3 style refresh: clear the whole drawable colour buffer with scissor test and colour mask undone, so
-// no stale scissor or viewport from the game's last draw leaves part of the window unpainted. State is restored.
-static void clear_whole_window(uint32_t ww, uint32_t wh)
+// no stale scissor or viewport from the game's last draw leaves part of the window unpainted. State is restored
+// from Fast3D's tracked GL state without synchronous glGet* readbacks.
+static void clear_whole_window(N64cF3d* f3d, uint32_t ww, uint32_t wh)
 {
     const auto box = N64c::FullWindowClear(ww, wh);
-    GLint viewport[4], scissor_box[4];
-    GLboolean mask[4];
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
-    glGetBooleanv(GL_COLOR_WRITEMASK, mask);
-    const GLboolean scissoring = glIsEnabled(GL_SCISSOR_TEST);
+    const auto gl = f3d->renderer->GetTrackedGlState();
     glViewport((GLint)box.x, (GLint)box.y, (GLsizei)box.width, (GLsizei)box.height);
-    glDisable(GL_SCISSOR_TEST);
+    if (gl.scissor_enabled)
+        glDisable(GL_SCISSOR_TEST);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-    glColorMask(mask[0], mask[1], mask[2], mask[3]);
-    glScissor(scissor_box[0], scissor_box[1], scissor_box[2], scissor_box[3]);
-    if (scissoring)
+    glScissor(gl.scissor[0], gl.scissor[1], gl.scissor[2], gl.scissor[3]);
+    if (gl.scissor_enabled)
         glEnable(GL_SCISSOR_TEST);
-    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glViewport(gl.viewport[0], gl.viewport[1], gl.viewport[2], gl.viewport[3]);
 }
 #endif
 
@@ -2835,7 +3263,7 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
         if (window_cleared) return;
         window_cleared = true;
 #if RAGE_NATIVE_SETTINGS
-        clear_whole_window(ww, wh);
+        clear_whole_window(f3d, ww, wh);
 #else
         f3d->renderer->ClearFramebuffer(true, false);
 #endif
@@ -3024,8 +3452,13 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
 #endif
             if (!copied && vi && dw && dh && (restore || N64c::NeedsAreaAverage(sw, sh, dw, dh))) {
                 const auto texture = (GLuint)(uintptr_t)f3d->target_sync->GetFramebufferTextureId(it->second);
+#if RAGE_NATIVE_SETTINGS
+                const bool scissor = f3d->renderer->GetTrackedGlState().scissor_enabled;
+#else
                 const bool scissor = glIsEnabled(GL_SCISSOR_TEST);
-                glDisable(GL_SCISSOR_TEST);
+#endif
+                if (scissor)
+                    glDisable(GL_SCISSOR_TEST);
                 copied = f3d->scanout_area.Draw(texture, {(GLint)sx, (GLint)sy, (GLint)sw, (GLint)sh},
                                                 {(GLint)dx, (GLint)dy, (GLint)dw, (GLint)dh}, true,
                                                 restore,
@@ -3038,8 +3471,9 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
 #if RAGE_NATIVE_SETTINGS
             if (!copied && dw && dh && brightness_gamma != 1.0f) {
                 const auto texture = (GLuint)(uintptr_t)f3d->target_sync->GetFramebufferTextureId(it->second);
-                const bool scissor = glIsEnabled(GL_SCISSOR_TEST);
-                glDisable(GL_SCISSOR_TEST);
+                const bool scissor = f3d->renderer->GetTrackedGlState().scissor_enabled;
+                if (scissor)
+                    glDisable(GL_SCISSOR_TEST);
                 copied = f3d->brightness_blit.Draw(texture, fb.applied_width, fb.applied_height,
                                                    {(GLint)sx, (GLint)sy, (GLint)sw, (GLint)sh},
                                                    {(GLint)dx, (GLint)dy, (GLint)dw, (GLint)dh}, true,
@@ -3092,6 +3526,8 @@ extern "C" int n64c_f3d_present(N64cF3d* f3d, uint32_t phys)
     FpMasked fp_masked;
     __atomic_add_fetch(&g_presents, 1, __ATOMIC_RELAXED);
 #if RAGE_NATIVE_SETTINGS
+    if (auto* picture = f3d->replays.Find(phys); picture && !picture->surface_rendered)
+        (void)materialize_replay(f3d, *picture);
     if (f3d->trace_cursor) {
         const auto found = f3d->surface_cursors.find(phys);
         f3d->shown_cursor = found == f3d->surface_cursors.end() ? std::array<int, 2>{{-1, -1}} : found->second;
@@ -3133,6 +3569,10 @@ extern "C" int n64c_f3d_events(N64cF3d* f3d)
 extern "C" int n64c_f3d_present_text(N64cF3d* f3d, uint32_t phys, const char* text)
 {
     FpMasked fp_masked;
+#if RAGE_NATIVE_SETTINGS
+    if (auto* picture = f3d->replays.Find(phys); picture && !picture->surface_rendered)
+        (void)materialize_replay(f3d, *picture);
+#endif
     return present(f3d, f3d->surfaces, phys, text ? text : "", true);
 }
 extern "C" void n64c_f3d_overlay(N64cF3d* f3d, const char* text, int selected_line, int max_scale)
@@ -3270,6 +3710,9 @@ extern "C" void n64c_f3d_close(N64cF3d* f3d)
     if (!f3d)
         return;
     auto context = f3d->window->TryUseContext();
+#if RAGE_NATIVE_SETTINGS
+    f3d->sub_cache = {};
+#endif
     n64c_dl_arena_free(&f3d->arena);
     n64c_dl_arena_free(&f3d->sub_arena);
     if (context) {

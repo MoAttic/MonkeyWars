@@ -48,6 +48,11 @@ static int quitting;
 static int preempting;             /* the baton moves because a thread outranks the runner: that is not the host's turn */
 static int frame_due;              /* a retrace fired inside guest time: the host owes the window a present before the guest runs on */
 static int halted;                 /* a guest thread stopped the run: nothing is dispatched any more */
+static struct {
+    void (*fn)(void *);
+    void *arg;
+    HostThread *waiter;
+} host_call;                       /* synchronous host-thread trampoline requested by the running guest thread */
 static pthread_key_t self_key;
 static pthread_once_t key_once = PTHREAD_ONCE_INIT;
 static struct { OSMesgQueue *mq; OSMesg msg; } events[OS_NUM_EVENTS];
@@ -975,14 +980,49 @@ void n64c_clock_advance_to(OSTime t)
     }
 }
 /* ---- host side ---- */
+void n64c_sched_run_on_host(void (*fn)(void *), void *arg)
+{
+    if (!fn)
+        return;
+    HostThread *cur = self();
+    if (!cur) {
+        fn(arg);
+        return;
+    }
+    pthread_mutex_lock(&big);
+    host_call.fn = fn;
+    host_call.arg = arg;
+    host_call.waiter = cur;
+    baton = NULL;
+    pthread_cond_signal(&host_cv);
+    wait_baton(cur);
+    pthread_mutex_unlock(&big);
+}
 void n64c_sched_run_idle(void)
 {
     pthread_mutex_lock(&big);
     frame_due = 0;
     while (runq && !halted && !frame_due && !n64c_wake_requested()) {
         dispatch();
-        while (baton != NULL)
+        while (baton != NULL || host_call.fn != NULL) {
+            if (host_call.fn) {
+                void (*fn)(void *) = host_call.fn;
+                void *arg = host_call.arg;
+                HostThread *waiter = host_call.waiter;
+                host_call.fn = NULL;
+                host_call.arg = NULL;
+                host_call.waiter = NULL;
+                pthread_mutex_unlock(&big);
+                fn(arg);
+                pthread_mutex_lock(&big);
+                if (!quitting && !halted && waiter) {
+                    baton = waiter;
+                    pthread_cond_signal(&waiter->cv);
+                }
+                continue;
+            }
             pthread_cond_wait(&host_cv, &big);
+        }
     }
     pthread_mutex_unlock(&big);
 }
@@ -1057,6 +1097,9 @@ void n64c_sched_reset(void)
     halted = 0;
     runq = NULL;
     baton = NULL;
+    host_call.fn = NULL;
+    host_call.arg = NULL;
+    host_call.waiter = NULL;
     memset(timer_pool, 0, sizeof timer_pool);
     timers = NULL;
     clock_now = 0;

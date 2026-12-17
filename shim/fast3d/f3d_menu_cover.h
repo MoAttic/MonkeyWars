@@ -13,16 +13,37 @@
 #include <string>
 
 namespace N64c {
+// Caller-tracked GL state to save/restore around F3dMenuCover::Draw without synchronous glGet* readbacks.
+struct F3dMenuCoverState {
+    GLuint draw_fbo = 0;
+    GLuint read_fbo = 0;
+    GLuint program = 0;
+    GLuint vao = 0;
+    GLuint tex0 = 0;
+    GLuint sampler0 = 0;
+    GLenum active_unit = GL_TEXTURE0;
+    GLint viewport[4] = {0, 0, 0, 0};
+    GLint scissor[4] = {0, 0, 0, 0};
+    bool blend = false;
+    bool depth = false;
+    bool cull = false;
+    bool scissor_enabled = false;
+};
+
 // Draws a planned cover (PlanMenuCover in f3d_menu_theme.h).
 class F3dMenuCover {
   public:
     bool Warmup() { return Prepare(); }
-    // Copies pass.area out of the bound draw framebuffer. With capture_only (the Title's clean rock) the surface is then
-    // cleared to black. Otherwise the copy is drawn back over the whole surface at the cover zoom, around the kept
-    // panel, and the console pane is painted over it. Every GL state it touches is put back.
-    void Draw(const MenuCoverPass& pass, bool capture_only);
+    // Copies pass.area out of the bound draw framebuffer (or reuses the cached rock texture when cache_key != 0
+    // matches the last capture of the same area and seam parameters). With capture_only (the Title's clean rock) the
+    // surface is then cleared to black. Otherwise the copy is drawn back over the whole surface at the cover zoom,
+    // around the kept panel, and the console pane is painted over it. When tracked_state is non-null, GL state is
+    // restored from it with zero glGet*/glIsEnabled readbacks.
+    void Draw(const MenuCoverPass& pass, bool capture_only, uint64_t cache_key = 0,
+              const F3dMenuCoverState* tracked_state = nullptr);
     // The copied rock, for the Title compose. 0 until a cover was drawn.
     GLuint Texture() const { return copy_width && copy_height ? texture : 0; }
+    void InvalidateCache() { cached_key = 0; }
     void Destroy();
 
   private:
@@ -36,6 +57,9 @@ class F3dMenuCover {
     GLint shadow_extent_loc = -1, shadow_shape_loc = -1, simple_shadow_extent_loc = -1, simple_shadow_shape_loc = -1;
     GLint pane_rows_loc = -1, pane_lit_loc = -1, pane_dark_loc = -1, seam_box_loc = -1, seam_band_loc = -1;
     uint32_t copy_width = 0, copy_height = 0, raw_width = 0, raw_height = 0;
+    uint64_t cached_key = 0;
+    bool cached_bridge = false;
+    int32_t cached_seam_x0 = 0, cached_seam_y0 = 0, cached_seam_x1 = 0, cached_seam_y1 = 0, cached_seam_band = 0;
 };
 
 inline bool F3dMenuCover::Prepare()
@@ -242,62 +266,114 @@ inline void F3dMenuCover::Allocate(GLuint name, GLuint framebuffer, uint32_t w, 
     height = h;
 }
 
-inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only)
+inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uint64_t cache_key,
+                               const F3dMenuCoverState* tracked_state)
 {
     if (!pass || !Prepare())
         return;
     const MenuArea& area = pass.area;
-    GLint prior_program, prior_vao, read_target, draw_target, viewport[4], scissor_box[4], unit, prior_texture, sampler;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &prior_program);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prior_vao);
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_target);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_target);
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
-    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_texture);
-    glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
-    const bool blend = glIsEnabled(GL_BLEND), depth = glIsEnabled(GL_DEPTH_TEST);
-    const bool cull = glIsEnabled(GL_CULL_FACE), clipped = glIsEnabled(GL_SCISSOR_TEST);
-    glDisable(GL_BLEND);
-    glDisable(GL_DEPTH_TEST);
-    glDisable(GL_CULL_FACE);
-    glDisable(GL_SCISSOR_TEST);
+    GLint prior_program = 0, prior_vao = 0, read_target = 0, draw_target = 0;
+    GLint viewport[4] = {0, 0, 0, 0}, scissor_box[4] = {0, 0, 0, 0};
+    GLint unit = GL_TEXTURE0, prior_texture = 0, sampler = 0;
+    bool blend = false, depth = false, cull = false, clipped = false;
+    if (tracked_state) {
+        prior_program = (GLint)tracked_state->program;
+        prior_vao = (GLint)tracked_state->vao;
+        read_target = (GLint)tracked_state->read_fbo;
+        draw_target = (GLint)tracked_state->draw_fbo;
+        for (int i = 0; i < 4; ++i) {
+            viewport[i] = tracked_state->viewport[i];
+            scissor_box[i] = tracked_state->scissor[i];
+        }
+        unit = (GLint)tracked_state->active_unit;
+        prior_texture = (GLint)tracked_state->tex0;
+        sampler = (GLint)tracked_state->sampler0;
+        blend = tracked_state->blend;
+        depth = tracked_state->depth;
+        cull = tracked_state->cull;
+        clipped = tracked_state->scissor_enabled;
+        glActiveTexture(GL_TEXTURE0);
+    } else {
+        glGetIntegerv(GL_CURRENT_PROGRAM, &prior_program);
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prior_vao);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_target);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_target);
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_texture);
+        glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+        blend = glIsEnabled(GL_BLEND);
+        depth = glIsEnabled(GL_DEPTH_TEST);
+        cull = glIsEnabled(GL_CULL_FACE);
+        clipped = glIsEnabled(GL_SCISSOR_TEST);
+    }
+    if (blend || !tracked_state)
+        glDisable(GL_BLEND);
+    if (depth || !tracked_state)
+        glDisable(GL_DEPTH_TEST);
+    if (cull || !tracked_state)
+        glDisable(GL_CULL_FACE);
+    if (clipped || !tracked_state)
+        glDisable(GL_SCISSOR_TEST);
 
     // A blit between equal rectangles also resolves a multisampled surface. With a seam to bridge the copy lands in
-    // `raw` and the bridge draws it into `texture`.
+    // `raw` and the bridge draws it into `texture`. When the caller supplies a matching non-zero cache_key for the
+    // same area and seam parameters, reuse `texture` in place and avoid breaking the active FBO render pass.
     const bool bridge = !pass.seam.Empty() && pass.seam_band > 0;
-    if (bridge)
-        Allocate(raw, raw_target, area.width, area.height, raw_width, raw_height);
-    else
-        Allocate(texture, target, area.width, area.height, copy_width, copy_height);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)draw_target);
-    glBlitFramebuffer((GLint)area.x, (GLint)area.y, (GLint)(area.x + area.width), (GLint)(area.y + area.height), 0, 0,
-                      (GLint)area.width, (GLint)area.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    if (bridge) {
-        Allocate(texture, target, area.width, area.height, copy_width, copy_height);
-        glBindTexture(GL_TEXTURE_2D, raw);
-        glBindSampler(0, 0);
-        glViewport(0, 0, (GLsizei)area.width, (GLsizei)area.height);
-        glUseProgram(seam_program);
-        glUniform4i(seam_box_loc, pass.seam.x0, pass.seam.y0, pass.seam.x1, pass.seam.y1);
-        glUniform1i(seam_band_loc, pass.seam_band);
-        glBindVertexArray(vao);
-        glDrawArrays(GL_TRIANGLES, 0, 3);
+    const bool cache_hit = cache_key != 0 && cache_key == cached_key && copy_width == area.width &&
+                           copy_height == area.height && cached_bridge == bridge &&
+                           (!bridge || (cached_seam_x0 == pass.seam.x0 && cached_seam_y0 == pass.seam.y0 &&
+                                        cached_seam_x1 == pass.seam.x1 && cached_seam_y1 == pass.seam.y1 &&
+                                        cached_seam_band == pass.seam_band));
+    if (!cache_hit) {
+        if (bridge)
+            Allocate(raw, raw_target, area.width, area.height, raw_width, raw_height);
+        else
+            Allocate(texture, target, area.width, area.height, copy_width, copy_height);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)draw_target);
+        glBlitFramebuffer((GLint)area.x, (GLint)area.y, (GLint)(area.x + area.width), (GLint)(area.y + area.height), 0,
+                          0, (GLint)area.width, (GLint)area.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        if (bridge) {
+            Allocate(texture, target, area.width, area.height, copy_width, copy_height);
+            glBindTexture(GL_TEXTURE_2D, raw);
+            glBindSampler(0, 0);
+            glViewport(0, 0, (GLsizei)area.width, (GLsizei)area.height);
+            glUseProgram(seam_program);
+            glUniform4i(seam_box_loc, pass.seam.x0, pass.seam.y0, pass.seam.x1, pass.seam.y1);
+            glUniform1i(seam_band_loc, pass.seam_band);
+            glBindVertexArray(vao);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindTexture(GL_TEXTURE_2D, texture);
+        }
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_target);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_target);
+        glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+        cached_key = cache_key;
+        cached_bridge = bridge;
+        cached_seam_x0 = pass.seam.x0;
+        cached_seam_y0 = pass.seam.y0;
+        cached_seam_x1 = pass.seam.x1;
+        cached_seam_y1 = pass.seam.y1;
+        cached_seam_band = pass.seam_band;
+    } else if (!capture_only) {
         glBindTexture(GL_TEXTURE_2D, texture);
     }
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_target);
-    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
 
     if (capture_only) {
         // Clear the synthetic full-opacity rock capture from the Title framebuffer so the Title image widget
         // blends against black (matching original N64 and avoiding double-blend against zoomed rock when fading).
-        GLfloat clear_color[4];
-        glGetFloatv(GL_COLOR_CLEAR_VALUE, clear_color);
-        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glClearColor(clear_color[0], clear_color[1], clear_color[2], clear_color[3]);
+        if (tracked_state) {
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+        } else {
+            GLfloat clear_color[4];
+            glGetFloatv(GL_COLOR_CLEAR_VALUE, clear_color);
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glClearColor(clear_color[0], clear_color[1], clear_color[2], clear_color[3]);
+        }
     } else {
         const MenuCover& visible = pass.window.visible;
         const MenuCover& center = pass.window.center;
@@ -369,8 +445,10 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only)
     glUseProgram((GLuint)prior_program);
     glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     glScissor(scissor_box[0], scissor_box[1], scissor_box[2], scissor_box[3]);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_target);
-    glBindSampler(0, (GLuint)sampler);
+    if (!cache_hit)
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_target);
+    if (sampler != 0 || !tracked_state)
+        glBindSampler(0, (GLuint)sampler);
     glBindTexture(GL_TEXTURE_2D, (GLuint)prior_texture);
     glActiveTexture((GLenum)unit);
     if (clipped)
@@ -405,5 +483,8 @@ inline void F3dMenuCover::Destroy()
             glDeleteTextures(1, name);
     program = simple_program = pane_program = seam_program = vao = texture = target = raw = raw_target = 0;
     copy_width = copy_height = raw_width = raw_height = 0;
+    cached_key = 0;
+    cached_bridge = false;
+    cached_seam_x0 = cached_seam_y0 = cached_seam_x1 = cached_seam_y1 = cached_seam_band = 0;
 }
 } // namespace N64c

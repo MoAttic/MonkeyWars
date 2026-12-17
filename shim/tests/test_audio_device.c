@@ -64,7 +64,7 @@ SDL_Thread *SDLCALL SDL_CreateThreadRuntime(SDL_ThreadFunction fn, const char *n
 void SDLCALL SDL_DetachThread(SDL_Thread *thread) { assert(thread == &worker); }
 
 /* Faked hint seams. */
-static char hint_app[64], hint_stream[64];
+static char hint_app[64], hint_stream[64], hint_frames[64];
 static bool hints_before_init = true;
 static SDL_AudioDeviceID opened_id;
 
@@ -72,7 +72,14 @@ bool SDLCALL SDL_SetHint(const char *name, const char *value)
 {
     if (!strcmp(name, SDL_HINT_APP_NAME)) snprintf(hint_app, sizeof hint_app, "%s", value);
     if (!strcmp(name, SDL_HINT_AUDIO_DEVICE_STREAM_NAME)) snprintf(hint_stream, sizeof hint_stream, "%s", value);
+    if (!strcmp(name, SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES)) snprintf(hint_frames, sizeof hint_frames, "%s", value);
     return true;
+}
+
+bool SDLCALL SDL_SetHintWithPriority(const char *name, const char *value, SDL_HintPriority priority)
+{
+    (void)priority;
+    return SDL_SetHint(name, value);
 }
 
 const char *SDLCALL SDL_GetError(void) { return "fake"; }
@@ -80,7 +87,8 @@ const char *SDLCALL SDL_GetError(void) { return "fake"; }
 bool SDLCALL SDL_InitSubSystem(SDL_InitFlags flags)
 {
     assert(flags == SDL_INIT_AUDIO);
-    if (strcmp(hint_app, "MonkeyWars") || strcmp(hint_stream, "MonkeyWars")) hints_before_init = false;
+    if (strcmp(hint_app, "MonkeyWars") || strcmp(hint_stream, "MonkeyWars") || strcmp(hint_frames, "512"))
+        hints_before_init = false;
     ++inits;
     return true;
 }

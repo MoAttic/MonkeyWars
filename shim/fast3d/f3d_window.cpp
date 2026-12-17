@@ -273,10 +273,7 @@ bool F3dWindow::RebindGl(void* user)
     self->PublishDrawable();
     if (auto viewport = reinterpret_cast<decltype(&glViewport)>(SDL_GL_GetProcAddress("glViewport")))
         viewport(0, 0, pixelW, pixelH);
-    if (prevContext == self->mContext)
-        (void)SDL_GL_MakeCurrent(nullptr, nullptr);
-    else
-        (void)SDL_GL_MakeCurrent(prevWindow, prevContext);
+    // Keep the rebound context current on the host thread so steady-state frames avoid per-tick MakeCurrent ping-pong.
     return true;
 }
 

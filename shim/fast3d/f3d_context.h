@@ -37,6 +37,8 @@ class F3dContextScope final {
     F3dContextScope& operator=(const F3dContextScope&) = delete;
     bool Active() const { return active; }
     explicit operator bool() const { return active; }
+    // Keep the newly bound context active on the calling thread instead of restoring the previous one on scope exit.
+    void Keep() { active = false; }
     // Closing the renderer must not restore a context it just destroyed.
     void Retire()
     {

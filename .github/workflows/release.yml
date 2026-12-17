@@ -38,6 +38,13 @@ jobs:
           fetch-depth: 0
       - name: Check repository layout
         run: sh tools/ci/format-check.sh --strict
+      - name: Check commit message
+        run: |
+          set -eu
+          tmp=$(mktemp)
+          trap 'rm -f -- "$tmp"' EXIT
+          git log -1 --format=%B HEAD > "$tmp"
+          sh .githooks/commit-msg "$tmp"
       - name: Resolve release tag
         id: tag
         env:
@@ -455,10 +462,10 @@ jobs:
             --repo "$PWD" \
             --release-dir dist \
             --tag "$RELEASE_TAG" \
+            --prev-tag "$PREV_TAG" \
             --receipt "$RUNNER_TEMP/clamscan.txt" \
             --run-url "$run_url" \
             --repo-url "$repo_url" \
-            --fallback-summary "Release ${RELEASE_VERSION}." \
             --out "$RUNNER_TEMP/release-notes.md"
           if [ "$SINGLE_RELEASE" = "true" ]; then
             while IFS= read -r old_rel; do

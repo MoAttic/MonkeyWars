@@ -1,0 +1,371 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Game glue for the clean n64c scheduler. The original scheduler bodies mixed the scheduling contract (which the
+ * port gets from n64c_scsched.c) with work that belongs to the game: the retrace-time frame ring and its
+ * counters, the timing statistics shown by the profiler, the screen-mode and controller-pak checks, and the
+ * fade after the pre-reset interrupt. That work is done here by calling the game's own functions and data, and
+ * is attached to the scheduler through its hooks. Each piece cites the RW source that states what it does:
+ *   EACC = Sched_HandleRetrace (sdk/libultra/sched/sched_handleretrace.CPP, one retrace)
+ *   EDA0 = Sched_HandleRspCompletion (8028DF6C_6.CPP, RSP finished)   F278 = Sched_HandleRdpCompletion (8028DF6C_6.CPP, RDP finished)
+ *   FA60 = Sched_StartSelectedTasks (8028DF6C_7.CPP, task start)     E930 = Sched_RunEventLoop (8028DF6C_3.CPP, the loop)
+ *   FBF0 = Sched_HandleTaskCommands (sdk/libultra/sched/sched_handletaskcommands.CPP, the command message)
+ * Game symbols are plain externs; the link binds them. Game data is addressed only through its own names. */
+#include "sched_glue.h"
+#include "core/n64c_memory.h"
+#include "ui/n64c_menu.h"
+#include <stddef.h>
+
+union Gfx;
+
+/* Every record and global the glue reads is the game's own, in the guest layout: a field that holds an address is a 32-bit
+ * guest word (u32), whatever the host pointer width, so the offsets and sizes below hold on i386, LP64 and LLP64 alike
+ * (unconditional asserts). A word becomes a host pointer only through n64c_guest_pointer and back through n64c_guest_word
+ * (n64c_memory.h): the identity where a pointer is 32 bits, the checked RDRAM conversion on a 64-bit host. */
+
+/* One of the game's three frame descriptors (g_gameSession): the fields the scheduler reads, at the offsets RW's
+ * SchedulerFrame (COMMON/WORLDSORTENTRY.H:410) and FrameSchedule (:195) give them. */
+typedef struct GameFrame {
+    char pad0[0x110];
+    u32 buffer;     /* 0x110: guest address of the frame buffer */
+    u32 commands;   /* 0x114: guest address of the display list */
+    char pad118[0x0C];
+    u32 duration;   /* 0x124: retraces this frame is shown at least */
+    char pad128[0x18];
+} GameFrame;
+_Static_assert(offsetof(GameFrame, buffer) == 0x110, "frame buffer offset");
+_Static_assert(offsetof(GameFrame, commands) == 0x114, "frame commands offset");
+_Static_assert(offsetof(GameFrame, duration) == 0x124, "frame duration offset");
+_Static_assert(sizeof(GameFrame) == 0x140, "frame descriptor size");
+
+/* The game's three frame descriptors. A 64-bit host reaches game data through the RDRAM arena, so a test or a port that
+ * places them elsewhere names where by defining N64C_GAME_SESSION (an lvalue array of three GameFrame) before this file. */
+#ifndef N64C_GAME_SESSION
+extern GameFrame g_gameSession[3];
+#define N64C_GAME_SESSION g_gameSession
+#endif
+/* COMMON/OBJRECAT20V1.H; keep the game's void-pointer ABI. */
+extern void SetN64_OnFrameComplete(void *schedule);
+/* The screen manager's head (COMMON/INTEGERSTATE530.H ScreenManager): `current` is the open screen's index, -1 when none. */
+typedef struct GameScreens {
+    u32 callback;
+    s32 current;
+} GameScreens;
+_Static_assert(sizeof(GameScreens) == 8, "screen manager head size");
+_Static_assert(offsetof(GameScreens, current) == 4, "screen manager head layout");
+#if RAGE_NATIVE_SETTINGS
+/* ScreenManager and ScreenEntry prefixes from COMMON/INTEGERSTATE530.H. The
+ * scheduler uses the guest ABI, including the 28-byte entry stride. */
+typedef struct GameScreenEntry {
+    u32 primary;
+    s32 owner;
+    char rest[20];
+} GameScreenEntry;
+typedef struct GameScreenStack {
+    GameScreens head;
+    s32 lowIndex;
+    u32 screens;    /* guest address of the entry array */
+} GameScreenStack;
+_Static_assert(offsetof(GameScreenStack, screens) == 0x0c, "screen entries offset");
+_Static_assert(offsetof(GameScreenEntry, owner) == 4, "screen entry owner offset");
+_Static_assert(sizeof(GameScreenEntry) == 28, "screen entry layout");
+#endif
+#if RAGE_NATIVE_SETTINGS
+extern int SetN64_IsModeThirteen(void); /* the session is in its gameplay mode: a match is on, the pause menu included */
+#endif
+extern u32 g_screenManager;     /* guest address of the GameScreens head, 0 when none */
+extern u32 g_pauseMenuState; /* Frontend_CreatePauseMenu allocates it, Frontend_DestroyPauseMenu clears it: set exactly while the pause menu is up */
+extern u32 g_schedulerFramebufferSchedule[];       /* ring of frames (guest addresses) waiting for their retrace */
+extern u32 g_renderFrameBufferCount;                /* ring length */
+extern u32 g_schedulerFrameQueueReadIndex;                /* ring read index (retrace side) */
+extern u32 g_schedulerFrameQueueWriteIndex;                /* ring write index (RDP-done side) */
+extern s32 g_schedulerQueuedFrameCount;                /* frames waiting in the ring */
+extern s32 g_schedulerSwapPending;                /* a frame was shown since the last retrace */
+extern u32 g_schedulerRetracesSinceSwap;                /* retraces since the last shown frame */
+extern u32 g_schedulerPendingFramebuffer;                /* the buffer last given to the VI */
+extern u32 g_displayedFramebufferAndRefreshRate;                /* the buffer shown before it */
+extern u32 g_previousFrameRetraceCount, g_secondPreviousFrameRetraceCount, g_thirdPreviousFrameRetraceCount, g_lastFrameRetraceCount; /* last four frame lengths, newest g_lastFrameRetraceCount */
+extern u32 g_displayListBufferOne;   /* guest address of the display list buffer the alternate frame builds in */
+extern s32 g_resourceLoadPriorityBoost;                /* retraces until a thread priority is restored */
+extern s32 g_resourceLoadIdlePriority;             /* that priority */
+extern s32 g_resourceLoadBusyPriority;             /* the priority a boost gives it */
+extern OSThread g_resourceCacheWorker;           /* that thread */
+extern s32 g_schedulerShutdownPending, g_schedulerFrameCountdown;    /* pre-reset fade: running, retraces left */
+extern f32 g_schedulerVideoYScale;             /* VI y-scale the fade ends on */
+extern f32 g_schedulerAudioFirstDurationScale, g_schedulerAudioSecondDurationScale, g_schedulerTaskFirstDurationScale, g_schedulerTaskSecondDurationScale, g_schedulerElapsedDurationScale; /* tick to ms scales */
+extern f32 g_schedulerAccumulatedGraphicsRspDuration;                /* accumulated RSP time of the frame */
+extern u64 g_schedulerAudioTaskStartTime, g_schedulerGraphicsTaskStartTime;    /* start of the audio task / of the frame's RSP work */
+extern s64 g_schedulerRdpTaskStartTime, g_schedulerGraphicsFirstStartTime;    /* start of the frame's RDP work / of the frame */
+extern f32 g_schedulerTaskDuration, g_schedulerAudioDuration, g_schedulerElapsedFrameDuration; /* audio, RSP and RDP milliseconds shown by the profiler */
+extern s32 g_schedulerRetraceCount;                /* retraces since a graphics task finished */
+
+extern void Control_PollControllerPaks(void);       /* controller pak poll (RENDER/80263760_5.CPP:34) */
+extern void Frontend_UpdateScreenMode(void);       /* screen mode check (FRONTEND/8040B45C_22.CPP:87) */
+extern void Cache_SendCompletionMessage(s32 a, s32 b); /* frame finished notice, as EDA0 calls it */
+extern void SoundElement_FadeOutMusic(void);       /* the three sound shutdown calls the pre-reset message makes */
+extern void SoundElement_StopAudioExceptKey(s32 arg);
+extern void SoundVoicePool_StopAll(void *arg);
+extern void *SoundVoicePool_GetGlobalState(void);
+
+/* Original ticks to the unit the profiler constants scale: ((now - start) << 6) / 3 (EDA0, F278). */
+static f32 span(u64 since)
+{
+    return (f32)(((osGetTime() - since) << 6) / 3);
+}
+
+/* Before the scheduler's own retrace work: EACC lines 37-40 (priority timer), E930 event 0x29A (fade), EACC
+ * lines 44-65 (frame ring). Returns non-zero when the fade has ended: the original thread then never ran
+ * another retrace, so neither does the scheduler. */
+int n64c_game_pre_retrace(void)
+{
+    if (g_schedulerShutdownPending != 0) {
+        g_schedulerFrameCountdown--;
+        if (g_schedulerFrameCountdown <= 0) {
+            osViSetYScale(g_schedulerVideoYScale);
+            osViBlack(1);
+            return 1;
+        }
+    }
+    if (g_resourceLoadPriorityBoost != 0) {
+        g_resourceLoadPriorityBoost--;
+        if (g_resourceLoadPriorityBoost == 0)
+            osSetThreadPri(&g_resourceCacheWorker, g_resourceLoadIdlePriority);
+    }
+    g_schedulerRetracesSinceSwap++;
+    if (g_schedulerSwapPending != 0) { /* a frame was shown last retrace: restart the count, remember its length */
+        g_schedulerRetracesSinceSwap = 0;
+        g_schedulerSwapPending = 0;
+        g_displayedFramebufferAndRefreshRate = g_schedulerPendingFramebuffer;
+        g_schedulerPendingFramebuffer = 0;
+    }
+    if (g_schedulerQueuedFrameCount != 0) { /* a queued frame is shown once it has been up long enough */
+        GameFrame *frame = n64c_guest_pointer(g_schedulerFramebufferSchedule[g_schedulerFrameQueueReadIndex]);
+        if (g_schedulerRetracesSinceSwap + 1 >= frame->duration) {
+            g_schedulerPendingFramebuffer = frame->buffer;
+            osViSwapBuffer(n64c_guest_pointer(frame->buffer));
+            g_schedulerQueuedFrameCount--;
+            g_schedulerSwapPending++;
+            g_schedulerFrameQueueReadIndex++;
+            if (g_schedulerFrameQueueReadIndex >= g_renderFrameBufferCount)
+                g_schedulerFrameQueueReadIndex = 0;
+        }
+    }
+    /* EACC's yielded-task recovery and its 1200-retrace hang trap are not carried: the native RSP never yields,
+     * and g_schedulerRetraceCount is only kept (EDA0 clears it) for whoever reads it. */
+    g_schedulerRetraceCount++;
+    return 0;
+}
+
+/* FBF0 lines 38-41, for each task the command message takes: a frame's last graphics task, while no boost runs, raises
+ * the resource load worker to its busy priority for the next two retraces (the timer n64c_game_pre_retrace counts down).
+ * Every frame task carries OS_SC_LAST_TASK (SETN64.c), so on the cartridge the worker (busy 14) outranks the game
+ * thread (13) for two retraces after each frame submission; without this the port's worker stayed at idle 11 between
+ * Cache_SubmitResourceLoadAndWait calls and the boost word read 0 where the oracle's reads 1 (sweep.md "load-boost
+ * class"). */
+#if __SIZEOF_POINTER__ > 4
+static int is_guest_task(const void *p) { return p && !n64c_record_is_host(p); } /* the layout it was tagged with (n64c_host_record) */
+static u32 glue_task_type(const OSScTask *t) { return is_guest_task(t) ? ((const N64cGuestScTask *)t)->list.type : t->list.type; }
+static u32 glue_task_flags(const OSScTask *t) { return is_guest_task(t) ? ((const N64cGuestScTask *)t)->flags : t->flags; }
+static u32 glue_task_fb_word(const OSScTask *t) { return is_guest_task(t) ? ((const N64cGuestScTask *)t)->framebuffer : n64c_guest_word(t->framebuffer); }
+#else
+static u32 glue_task_type(const OSScTask *t) { return t->list.type; }
+static u32 glue_task_flags(const OSScTask *t) { return t->flags; }
+static u32 glue_task_fb_word(const OSScTask *t) { return n64c_guest_word(t->framebuffer); }
+#endif
+
+void n64c_game_task_command(OSScTask *task)
+{
+    if (glue_task_type(task) == M_GFXTASK)
+        n64c_game_sync_menu_context();
+#if RAGE_NATIVE_SETTINGS
+    if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK)) {
+        extern void n64c_lights_finish_frame(void);
+        n64c_lights_finish_frame();
+    }
+#endif
+    if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK) && g_resourceLoadPriorityBoost == 0) {
+        g_resourceLoadPriorityBoost = 2;
+        osSetThreadPri(&g_resourceCacheWorker, g_resourceLoadBusyPriority);
+    }
+}
+
+/* E930's thread entry. E930 makes its first screen check only after a retrace (osRecvMesg, then EACC, then
+ * Frontend_UpdateScreenMode: n64c_game_retrace below), never at entry. The oracle's first retrace runs when every
+ * guest thread is blocked, as the host's does here. The game thread meanwhile runs Items_ResetGameOptions (resolution
+ * 0), which must come before the check's -1 branch stores the selected mode (1 with 8 MB) in that same byte
+ * (g_gameSettings+0x580): a check at entry ran first, and every match then used mode 0. */
+void n64c_game_scheduler_main(void *arg)
+{
+    n64c_sc_main(arg);
+}
+
+/* Which of the game's own menus is up, for the options screen (n64c_menu.h): the pause menu while it exists (in play no screen is
+ * open, so the screen index cannot tell it), else the frontend while a screen is open. Reads the game's data only. */
+unsigned n64c_game_menu_context(void)
+{
+#if __SIZEOF_POINTER__ > 4
+    const GameScreens *screens = n64c_guest_to_host(g_screenManager, sizeof *screens);
+#else
+    const GameScreens *screens = n64c_guest_pointer(g_screenManager);
+#endif
+    if (g_pauseMenuState) return N64C_MENU_PAUSE;
+    return screens && screens->current >= 0 ? N64C_MENU_MAIN : 0;
+}
+
+#if RAGE_NATIVE_SETTINGS
+/* Whether a match is on: the session runs its gameplay mode, or the pause menu, which only a match opens, is up. Both are
+ * the game's own state, so no menu transition is read as a match starting or ending. */
+int n64c_game_match_running(void)
+{
+    return SetN64_IsModeThirteen() != 0 || g_pauseMenuState != 0;
+}
+#endif
+
+/* Tells the options layer which menu and screen owner is up. Called at every retrace and at every graphics task, so a
+ * display list built right after a screen switch is drawn under the owner that produced it. */
+void n64c_game_sync_menu_context(void)
+{
+#if __SIZEOF_POINTER__ > 4
+    const GameScreens *head = n64c_guest_to_host(g_screenManager, sizeof *head);
+#else
+    const GameScreens *head = n64c_guest_pointer(g_screenManager);
+#endif
+#if RAGE_NATIVE_SETTINGS
+    const int screen = head ? head->current : -1;
+    const GameScreenStack *stack = (const GameScreenStack *)head;
+    const GameScreenEntry *entries = screen >= 0 ? n64c_guest_pointer(stack->screens) : NULL;
+    const int owner = entries ? entries[screen].owner : -1;
+    const int root_owner = entries ? entries[0].owner : -1;
+    n64c_menu_context_with_owner(n64c_game_menu_context(), screen, owner, root_owner);
+    extern s32 g_selectedLevelId;
+    const int playing = n64c_game_match_running();
+    n64c_menu_match(playing, playing ? g_selectedLevelId : -1);
+#else
+    n64c_menu_context(n64c_game_menu_context(), head ? head->current : -1);
+#endif
+}
+
+/* After the scheduler has told its clients about the retrace: EACC's last call, then E930's screen mode check. */
+void n64c_game_retrace(void)
+{
+    Control_PollControllerPaks();
+    Frontend_UpdateScreenMode();
+    n64c_game_sync_menu_context();
+}
+
+/* F544/F9C0 also exclude the previous and pending frame-ring buffers. The
+ * scheduler owns the common current/next VI checks; these extra owners belong
+ * to the game's retrace bookkeeping above. Without this check, synchronous
+ * task completion can resubmit frames forever without yielding to retrace. */
+int n64c_game_task_ready(const OSScTask *task)
+{
+    u32 buffer = glue_task_fb_word(task);
+    return buffer != g_displayedFramebufferAndRefreshRate && buffer != g_schedulerPendingFramebuffer;
+}
+
+/* The descriptor the task's frame buffer belongs to; the first when it matches none (EDA0, F278). The buffer is compared as
+ * the guest word the descriptors hold. */
+static GameFrame *frame_of(const OSScTask *t)
+{
+    const u32 buffer = glue_task_fb_word(t);
+    int i;
+    for (i = 1; i < 3; i++)
+        if (buffer != N64C_GAME_SESSION[0].buffer && buffer == N64C_GAME_SESSION[i].buffer)
+            return &N64C_GAME_SESSION[i];
+    return &N64C_GAME_SESSION[0];
+}
+
+/* FA60 (lines 8-10, 15-24 of the start), EDA0 (RSP done) and F278 (RDP done) as they touch game data. */
+void n64c_game_task_event(OSSched *sc, OSScTask *t, N64cScTaskEvent event)
+{
+    u32 kind = glue_task_type(t);
+    int last = kind == M_GFXTASK && (glue_task_flags(t) & OS_SC_LAST_TASK);
+    u64 now;
+    GameFrame *frame;
+    (void)sc;
+    switch (event) {
+    case N64C_SC_TASK_START: /* a task is never resumed here, so the "not yielded" tests of FA60 always hold */
+        if (last)
+            g_schedulerRdpTaskStartTime = (s64)osGetTime();
+        now = osGetTime();
+        if (kind == M_AUDTASK) {
+            g_schedulerAudioTaskStartTime = now;
+        } else if (last) {
+            g_schedulerGraphicsTaskStartTime = now;
+            g_schedulerGraphicsFirstStartTime = (s64)now;
+            g_schedulerAccumulatedGraphicsRspDuration = 0;
+        }
+        break;
+    case N64C_SC_RSP_DONE:
+        if (kind == M_GFXTASK) {
+            g_schedulerRetraceCount = 0;
+            if (last) {
+                g_schedulerAccumulatedGraphicsRspDuration += span(g_schedulerGraphicsTaskStartTime) * g_schedulerAudioSecondDurationScale;
+                g_schedulerAudioDuration = g_schedulerAccumulatedGraphicsRspDuration;
+                g_schedulerTaskDuration = span(g_schedulerAudioTaskStartTime) * g_schedulerTaskFirstDurationScale;
+                frame = frame_of(t);
+                Cache_SendCompletionMessage(0, frame->commands == g_displayListBufferOne);  /* guest words, as the game stores them */
+            }
+        } else {
+            g_schedulerTaskDuration = span(g_schedulerAudioTaskStartTime) * g_schedulerTaskSecondDurationScale;
+        }
+        break;
+    case N64C_SC_RDP_DONE:
+        if (!last)
+            break;
+        g_schedulerElapsedFrameDuration = span((u64)g_schedulerRdpTaskStartTime) * g_schedulerElapsedDurationScale;
+        frame = frame_of(t);
+        g_thirdPreviousFrameRetraceCount = g_secondPreviousFrameRetraceCount; /* shift the four-frame length history */
+        g_secondPreviousFrameRetraceCount = g_previousFrameRetraceCount;
+        g_previousFrameRetraceCount = g_lastFrameRetraceCount;
+        g_lastFrameRetraceCount = g_schedulerRetracesSinceSwap + 1;
+        if (g_lastFrameRetraceCount >= frame->duration && g_schedulerQueuedFrameCount == 0 && g_schedulerSwapPending == 0) {
+            g_schedulerPendingFramebuffer = frame->buffer; /* long enough already: show it now */
+            osViSwapBuffer(n64c_guest_pointer(frame->buffer));
+            g_schedulerSwapPending++;
+        } else { /* otherwise it waits in the ring for its retrace */
+            g_schedulerQueuedFrameCount++;
+            g_schedulerFramebufferSchedule[g_schedulerFrameQueueWriteIndex] = n64c_guest_word(frame);
+            g_schedulerFrameQueueWriteIndex++;
+            if (g_schedulerFrameQueueWriteIndex >= g_renderFrameBufferCount)
+                g_schedulerFrameQueueWriteIndex = 0;
+        }
+        SetN64_OnFrameComplete(frame);
+        break;
+    }
+}
+
+/* E930 event 0x29D: the game stops its sound, tells every client the reset is coming (the scheduler's own
+ * pre-reset record), and starts the fade that n64c_game_pre_retrace runs down. */
+void n64c_game_prenmi(OSSched *sc)
+{
+    SoundElement_FadeOutMusic();
+    SoundElement_StopAudioExceptKey(-1);
+    SoundVoicePool_StopAll(SoundVoicePool_GetGlobalState());
+    g_schedulerShutdownPending = 1;
+    g_schedulerFrameCountdown = 0x14;
+#if __SIZEOF_POINTER__ > 4
+    if (is_guest_task(sc)) {
+        N64cGuestSched *gsc = (N64cGuestSched *)sc;
+        for (u32 cw = gsc->clientList; cw; ) {
+            N64cGuestScClient *gc = (N64cGuestScClient *)n64c_guest_pointer(cw);
+            if (!gc) break;
+            cw = gc->next;
+            OSMesgQueue *q = (OSMesgQueue *)n64c_guest_pointer(gc->msgQ);
+            if (q) osSendMesg(q, (OSMesg){.ptr = &gsc->prenmiMsg}, OS_MESG_NOBLOCK);
+        }
+        return;
+    }
+#endif
+    OSScClient *c;
+    for (c = sc->clientList; c; c = c->next)
+        osSendMesg(c->msgQ, (OSMesg){.ptr = &sc->prenmiMsg}, OS_MESG_NOBLOCK);
+}
+
+void n64c_game_scheduler_attach(void)
+{
+    n64c_sc_set_pre_retrace_hook(n64c_game_pre_retrace);
+    n64c_sc_set_retrace_hook(n64c_game_retrace);
+    n64c_sc_set_task_hook(n64c_game_task_event);
+    n64c_sc_set_task_ready_hook(n64c_game_task_ready);
+    n64c_sc_set_prenmi_hook(n64c_game_prenmi);
+    n64c_sc_set_command_hook(n64c_game_task_command);
+}

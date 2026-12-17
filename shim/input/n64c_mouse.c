@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "n64c_mouse.h"
+#include "../core/n64c_ranges.h"
+
+#include <math.h>
+
+#define ACCEL_KNEE_SPEED 2000.0 /* counts per second that add the full strength to the gain */
+#define ACCEL_SPEED_CAP 2.0
+#define SMOOTH_FULL_WINDOW 0.050
+
+double n64c_mouse_sensitivity_scale(int sensitivity)
+{
+    if (sensitivity < N64C_RANGE_MOUSE_SENSITIVITY_MIN) sensitivity = N64C_RANGE_MOUSE_SENSITIVITY_MIN;
+    if (sensitivity > N64C_RANGE_MOUSE_SENSITIVITY_MAX) sensitivity = N64C_RANGE_MOUSE_SENSITIVITY_MAX;
+    return (double)sensitivity / (double)N64C_RANGE_MOUSE_SENSITIVITY_SCALE;
+}
+
+double n64c_mouse_accel_gain(int strength, double speed)
+{
+    if (strength <= 0 || !(speed > 0)) return 1.0;
+    double ratio = speed / ACCEL_KNEE_SPEED;
+    if (ratio > ACCEL_SPEED_CAP) ratio = ACCEL_SPEED_CAP;
+    return 1.0 + (double)strength / 100.0 * ratio;
+}
+
+double n64c_mouse_smooth_window(int percent)
+{
+    if (percent <= 0) return 0.0;
+    if (percent > 100) percent = 100;
+    return (double)percent / 100.0 * SMOOTH_FULL_WINDOW;
+}
+
+double n64c_mouse_frame_seconds(unsigned long long previous_ns, unsigned long long now_ns)
+{
+    return previous_ns && now_ns > previous_ns ? (double)(now_ns - previous_ns) / 1e9 : 0.0;
+}
+
+N64cMouseLook n64c_mouse_process(N64cMouseState *state, const N64cMouseTune *tune, double dx, double dy,
+                                 double seconds)
+{
+    if (tune->acceleration && seconds > 0) {
+        const double gain = n64c_mouse_accel_gain(tune->accel_strength, sqrt(dx * dx + dy * dy) / seconds);
+        dx *= gain;
+        dy *= gain;
+    }
+    const double window = n64c_mouse_smooth_window(tune->smoothing);
+    if (window > 0 && seconds > 0) {
+        const double alpha = 1.0 - exp(-seconds / window);
+        state->x += alpha * (dx - state->x);
+        state->y += alpha * (dy - state->y);
+        dx = state->x;
+        dy = state->y;
+    } else {
+        state->x = state->y = 0;
+    }
+    return (N64cMouseLook){dx, dy * (double)tune->vertical_ratio / 100.0};
+}

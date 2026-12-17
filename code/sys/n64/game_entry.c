@@ -1,0 +1,993 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "memory_config.h"
+#include "resolution_settings.h"
+#include "framerate_settings.h"
+#include "ui/binding_menu.h"
+#include "input/n64c_input.h"
+#include "ui/n64c_menu.h"
+#include "ui/n64c_notice.h"
+#include "update_check.h"
+#include "sys/sys_crash.h"
+#if RAGE_NATIVE_SETTINGS
+#include "ui/n64c_options.h"
+#include "native_settings_cvars.h"
+#include "native_settings.h"
+#include "native_controls_json.h"
+#include "quick_match_cvars.h"
+#include "mods.h"
+#include "debug_boot.h"
+#include <stdatomic.h>
+#include <stddef.h>
+#include <stdio.h>
+static Com_Context *mod_context;
+
+static void record_crash_settings(const Com_Context *common);
+
+/* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
+static bool save_archived(Com_Context *common, const char *name, const char *value) {
+    const Com_Cvar *var = Com_CvarFind(&common->cvars, name);
+    if (!var) {
+        Com_Print(common, "Cannot save a setting that does not exist.");
+        return false;
+    }
+    const char *kept = Com_CvarArchivedValue(&common->cvars, name);
+    char live_before[COM_VALUE], kept_before[COM_VALUE];
+    snprintf(live_before, sizeof live_before, "%s", var->value);
+    if (kept) snprintf(kept_before, sizeof kept_before, "%s", kept);
+    if (!Com_CvarSetArchived(&common->cvars, name, value)) return false;
+    if (Com_WriteConfig(common, COM_CONFIG)) {
+        record_crash_settings(common);
+        return true;
+    }
+    if (!Com_CvarRestore(&common->cvars, name, live_before, kept ? kept_before : NULL))
+        Com_Print(common, "Cannot put a setting back after a failed save.");
+    return false;
+}
+
+static bool save_mod(const char *name) {
+    if (save_archived(mod_context, "fs_game", name)) return true;
+    fprintf(stderr, "Cannot save mod settings to " RAGE_SETTINGS_FILE ".\n");
+    return false;
+}
+
+static void open_mods(Com_Context *common, const char *user) {
+    mod_context = common;
+    const char *mod = native_cvar_text(&common->cvars, "fs_game");
+    Mods_Open(user, mod ? mod : "", save_mod);
+}
+#endif
+#include "frame.h"
+#include "packaging/native/inst.h"
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_messagebox.h>
+#include <SDL3/SDL_stdinc.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int n64c_game_main(int argc, char **argv);
+#include "packaging/native/inst_shimmy.h"
+#if !defined(__ANDROID__)
+#include "shimmy/uninstall.h"
+#endif
+
+typedef struct {
+    CL_ResolutionSettings resolution;
+    CL_FramerateSettings framerate;
+    In_Bindings bindings;
+    In_BindingMenu binding_menu;
+    N64cBinds live;
+    N64cOptions effective;
+    bool observed;
+} EntrySettings;
+
+#if RAGE_NATIVE_SETTINGS
+static Com_Context *boot_pak_common;
+static atomic_uint boot_paks;
+static atomic_int boot_pak_reply;
+
+static void boot_pak_read(const Com_Cvars *vars) {
+    const Com_Cvar *card = Com_CvarFind(vars, COM_CONTROLLER_PAK);
+    const unsigned controller = (unsigned)(card && strcmp(card->value, "off") != 0) << N64C_PAK_CONTROLLER;
+    const unsigned expansion = (unsigned)(N64_RdramBytes(vars) == UINT32_C(0x800000)) << N64C_PAK_EXPANSION;
+    atomic_store(&boot_paks, controller | expansion);
+}
+
+static void SDLCALL boot_pak_save(void *request) {
+    const uintptr_t change = (uintptr_t)request;
+    const bool enabled = (change & 1u) != 0;
+    const bool controller = (change >> 1) == N64C_PAK_CONTROLLER;
+    Com_Context *common = boot_pak_common;
+    if (!common) return;
+    const char *name = controller ? COM_CONTROLLER_PAK : "com_expansionPak";
+    const char *value = controller ? (enabled ? "default" : "off") : (enabled ? "1" : "0");
+    /* Preserve an explicit card path if the saved setting is already on. */
+    if (n64c_boot_pak_enabled((N64cPak)(change >> 1)) == enabled) {
+        atomic_store(&boot_pak_reply, N64C_ASK_APPLIED);
+        return;
+    }
+    if (save_archived(common, name, value)) {
+        boot_pak_read(&common->cvars);
+        atomic_store(&boot_pak_reply, N64C_ASK_APPLIED);
+        return;
+    }
+    Com_Print(common, "Cannot save N64 Pak setting to " RAGE_SETTINGS_FILE ".");
+    atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
+}
+
+int n64c_boot_pak_enabled(N64cPak pak) {
+    return (atomic_load(&boot_paks) & (1u << pak)) != 0;
+}
+
+void n64c_boot_pak_ask(N64cPak pak, int enabled) {
+    if (atomic_exchange(&boot_pak_reply, N64C_ASK_PENDING) == N64C_ASK_PENDING) return;
+    const uintptr_t change = ((uintptr_t)pak << 1) | (enabled != 0);
+    if (!SDL_RunOnMainThread(boot_pak_save, (void *)change, false))
+        atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
+}
+
+int n64c_boot_pak_answer(void) {
+    return atomic_load(&boot_pak_reply);
+}
+#endif
+
+static void update_notice(void *context, const char *line) {
+    (void)context;
+    n64c_notice_set(line);
+}
+
+static void record_crash_settings(const Com_Context *common) {
+    if (!common)
+        return;
+    Sys_CrashRecordCvars(&common->cvars);
+#if RAGE_NATIVE_SETTINGS
+    N64cControlSettings ctl;
+    NativeControls_Get(&ctl);
+    /* Reuse the settings writer so per-pad overrides and bindings stay complete. */
+    NativeJson *document = NativeJson_Object();
+    char *extra = document && NativeControls_Write(document, &ctl)
+                      ? NativeJson_Dump(document, 2, NULL)
+                      : NULL;
+    Sys_CrashSetConfigExtra(extra ? extra : "(controls snapshot unavailable)");
+    free(extra);
+    NativeJson_Free(document);
+#endif
+}
+
+static void on_binding_settings_changed(void *context) {
+    record_crash_settings((const Com_Context *)context);
+}
+
+static bool save_settings(void *context, Com_Context *common, char *error, size_t capacity) {
+    (void)context;
+    if (Com_WriteConfig(common, COM_CONFIG)) {
+        record_crash_settings(common);
+        return true;
+    }
+#if RAGE_NATIVE_SETTINGS
+    snprintf(error, capacity, "Cannot save " RAGE_SETTINGS_FILE ".");
+#else
+    snprintf(error, capacity, "settings: cannot save " COM_CONFIG);
+#endif
+    return false;
+}
+
+static bool apply_framerate(void *context, int requested, int *effective, char *error, size_t capacity) {
+    EntrySettings *settings = context;
+    if (!settings->observed) {
+        snprintf(error, capacity, "settings: window not ready");
+        return false;
+    }
+    N64cPresentationSettings next = settings->effective.presentation, actual;
+    next.unlock = requested;
+    if (!n64c_presentation_apply(&next, &actual, error, capacity))
+        return false;
+    settings->effective.presentation = actual;
+    *effective = actual.unlock;
+    return true;
+}
+
+static bool apply_resolution(void *context, const CL_Resolution *requested,
+                             CL_Resolution *effective, char *error, size_t capacity) {
+    EntrySettings *settings = context;
+    if (!CL_ResolutionNativeApply(NULL, requested, effective, error, capacity))
+        return false;
+    settings->effective.display = (N64cDisplaySettings){.width = (u32)effective->width,
+        .height = (u32)effective->height, .fullscreen = effective->fullscreen,
+        .render_scale = effective->render_scale, .widescreen = effective->widescreen};
+    return true;
+}
+
+#if RAGE_NATIVE_SETTINGS
+/* Reads every native cvar the menu shows. They are all registered before the load, so one that is missing stops the load by name. */
+static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
+    static const struct { const char *name; size_t offset; } flags[] = {
+        {hud_cvar, offsetof(N64cOptions, hud_corners)},
+        {frag_tag_bug_cvar, offsetof(N64cOptions, frag_tag_bug)},
+        {skip_intro_cvar, offsetof(N64cOptions, skip_intro)},
+        {censored_models_cvar, offsetof(N64cOptions, censored_models)},
+        {enhanced_menus_cvar, offsetof(N64cOptions, enhanced_menus)},
+        {remastered_look_cvar, offsetof(N64cOptions, remastered_look)},
+        {show_fps_cvar, offsetof(N64cOptions, show_fps)},
+        {menu_cursor_cvar, offsetof(N64cOptions, menu_cursor)},
+        {enable_all_cheats_cvar, offsetof(N64cOptions, enable_all_cheats)},
+        {enable_all_unlocks_cvar, offsetof(N64cOptions, enable_all_unlocks)},
+    };
+    for (size_t i = 0; i < sizeof flags / sizeof *flags; ++i) {
+        const char *text = native_cvar_text(vars, flags[i].name);
+        if (!text) return false;
+        *(int *)((char *)options + flags[i].offset) = text[0] == '1';
+    }
+    const char *language = native_cvar_text(vars, frontend_language_cvar);
+    const char *base_version = native_cvar_text(vars, base_version_cvar);
+    const char *brightness = native_cvar_text(vars, brightness_cvar);
+    const char *weapon_models = native_cvar_text(vars, weapon_models_cvar);
+    const char *three_player_layout = native_cvar_text(vars, three_player_layout_cvar);
+    const char *renderer = native_cvar_text(vars, COM_CVAR_RENDERER);
+    const char *adapter = native_cvar_text(vars, COM_CVAR_ADAPTER);
+    const char *display = native_cvar_text(vars, COM_CVAR_DISPLAY);
+    const char *audio_device = native_cvar_text(vars, COM_CVAR_AUDIO_DEVICE);
+    const char *audio_channels = native_cvar_text(vars, COM_CVAR_AUDIO_CHANNELS);
+    const char *audio_spatial = native_cvar_text(vars, COM_CVAR_AUDIO_SPATIAL);
+    if (!renderer || !adapter || !display || !audio_device || !audio_channels || !audio_spatial) return false;
+    if (!language || !base_version || !brightness || !weapon_models || !three_player_layout) return false;
+    options->frontend_language = language[0] - '0';
+    options->base_version = n64c_base_version_index(base_version);
+    const long brightness_val = strtol(brightness, NULL, 10);
+    options->brightness = brightness_val < 0 ? 0
+                        : brightness_val > N64C_RANGE_PERCENT_MAX ? N64C_RANGE_PERCENT_MAX
+                        : (int)brightness_val;
+    const long weapon_models_val = strtol(weapon_models, NULL, 10);
+    options->weapon_models = weapon_models_val < 0 ? N64C_WEAPON_MODELS_HIGH
+                           : weapon_models_val > N64C_WEAPON_MODELS_MAX ? N64C_WEAPON_MODELS_MAX
+                           : (int)weapon_models_val;
+    /* The validator keeps the cvar in range: 0 is CENTRE, 1 is CLASSIC. */
+    options->three_player_layout = three_player_layout[0] == '1' ? N64C_THREE_PLAYER_CLASSIC : N64C_THREE_PLAYER_CENTRE;
+    for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
+        const char *text = native_cvar_text(vars, advanced_names[i]);
+        if (!text) return false;
+        options->advanced_video.value[i] = n64c_advanced_video_parse(i, text);
+    }
+    options->output.renderer = N64C_RENDERER_AUTO;
+    for (int i = 0; renderer_choices[i]; ++i)
+        if (!strcmp(renderer_choices[i], renderer))
+            options->output.renderer = i;
+    memset(options->output.adapter, 0, sizeof options->output.adapter);
+    if (strcmp(adapter, "auto"))
+        snprintf(options->output.adapter, sizeof options->output.adapter, "%s", adapter);
+    options->output.monitor = (int)strtol(display, NULL, 10);
+    memset(options->output.audio_device, 0, sizeof options->output.audio_device);
+    if (strcmp(audio_device, "auto"))
+        snprintf(options->output.audio_device, sizeof options->output.audio_device, "%s", audio_device);
+    options->output.speaker_layout = N64C_LAYOUT_AUTO;
+    for (int i = 0; audio_channel_choices[i]; ++i)
+        if (!strcmp(audio_channel_choices[i], audio_channels))
+            options->output.speaker_layout = i;
+    options->output.spatial = N64C_SPATIAL_OFF;
+    for (int i = 0; audio_spatial_choices[i]; ++i)
+        if (!strcmp(audio_spatial_choices[i], audio_spatial))
+            options->output.spatial = i;
+    /* The validator keeps each game setting empty or in its range: empty is a setting the player never chose. */
+    options->game = (N64cGameSettings){0};
+    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
+        const char *text = native_cvar_text(vars, game_setting_names[i]);
+        if (!text) return false;
+        if (!text[0]) continue;
+        options->game.value[i] = (int)strtol(text, NULL, 10);
+        options->game.chosen |= 1u << i;
+    }
+    return true;
+}
+
+/* The game settings of a request as their cvars hold them, refused when a chosen one is out of its range. */
+static bool game_values(const N64cGameSettings *game, char values[N64C_GAME_SETTINGS][COM_VALUE], char *error,
+                        size_t capacity) {
+    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
+        if ((game->chosen & (1u << i)) && (game->value[i] < 0 || game->value[i] > n64c_game_setting_max(i))) {
+            snprintf(error, capacity, "settings: invalid %s", game_setting_names[i]);
+            return false;
+        }
+        game_setting_text(game, i, values[i], COM_VALUE);
+    }
+    return true;
+}
+#endif
+
+static bool load_settings(void *context, N64cOptions *options) {
+    EntrySettings *settings = context;
+    CL_Resolution display;
+    if (!CL_ResolutionRead(&settings->resolution, &display) ||
+        !CL_FramerateReadDisplay(&settings->resolution.common->cvars, &options->presentation))
+        return false;
+    options->display = (N64cDisplaySettings){.width = (u32)display.width,
+        .height = (u32)display.height, .fullscreen = display.fullscreen,
+        .render_scale = display.render_scale, .widescreen = display.widescreen};
+#if RAGE_NATIVE_SETTINGS
+    /* The Pak and mod choices the Game Options rows show are read from the same cvars (an Options NO puts them back). */
+    boot_pak_read(&settings->resolution.common->cvars);
+    Mods_Follow(native_cvar_text(&settings->resolution.common->cvars, "fs_game"));
+    return read_native_options(&settings->resolution.common->cvars, options);
+#else
+    return true;
+#endif
+}
+
+static void observe_settings(void *context, const N64cOptions *realized) {
+    EntrySettings *settings = context;
+    CL_Resolution display = {(int)realized->display.width, (int)realized->display.height,
+        realized->display.fullscreen, realized->display.render_scale, realized->display.widescreen};
+    settings->observed = CL_ResolutionConfirm(&settings->resolution, &display);
+    settings->effective = *realized;
+    settings->framerate.effective = realized->presentation.unlock;
+    settings->framerate.effective_known = settings->observed;
+    record_crash_settings(settings->resolution.common);
+}
+
+/* Puts a cvar back after a refused change. A refusal is said once and the caller reports the failed restoration. */
+static bool put_back(Com_Context *common, const char *name, const char *value) {
+    if (Com_CvarSet(&common->cvars, name, value))
+        return true;
+    char line[COM_COMMAND_TEXT];
+    snprintf(line, sizeof line, "settings: cannot put %s back to \"%.64s\"", name, value);
+    Com_Print(common, line);
+    return false;
+}
+
+#if RAGE_NATIVE_SETTINGS
+static bool request_standard(void *context, const N64cOptions *requested,
+                             N64cOptions *effective, char *error, size_t capacity) {
+#else
+static bool request_settings(void *context, const N64cOptions *requested,
+                             N64cOptions *effective, char *error, size_t capacity) {
+#endif
+    EntrySettings *settings = context;
+    Com_Context *common = settings->resolution.common;
+    const N64cOptions prior = settings->effective;
+    if (!settings->observed || !settings->resolution.working_valid) {
+        snprintf(error, capacity, "settings: no confirmed display");
+        return false;
+    }
+    enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, WIDESCREEN, UNLOCK, CAP, VSYNC,
+#if RAGE_NATIVE_SETTINGS
+        HUD, FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
+        MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
+        THREE_PLAYER_LAYOUT,
+#endif
+        FIELDS };
+    static const char *const names[FIELDS] = {
+        "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_WIDESCREEN,
+        CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC,
+#if RAGE_NATIVE_SETTINGS
+        hud_cvar, frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
+        enhanced_menus_cvar,
+        remastered_look_cvar, menu_cursor_cvar, show_fps_cvar, skip_intro_cvar,
+        enable_all_cheats_cvar, enable_all_unlocks_cvar, brightness_cvar, weapon_models_cvar,
+        three_player_layout_cvar,
+#endif
+    };
+    char values[FIELDS][COM_VALUE], old[FIELDS][COM_VALUE];
+    snprintf(values[WIDTH], COM_VALUE, "%u", requested->display.width);
+    snprintf(values[HEIGHT], COM_VALUE, "%u", requested->display.height);
+    snprintf(values[FULLSCREEN], COM_VALUE, "%d", requested->display.fullscreen);
+    snprintf(values[SCALE], COM_VALUE, "%d", requested->display.render_scale);
+    snprintf(values[WIDESCREEN], COM_VALUE, "%d", requested->display.widescreen);
+    if (requested->presentation.unlock != 0 && requested->presentation.unlock != 1) {
+        snprintf(error, capacity, "settings: invalid %s", CL_FPS_UNLOCK);
+        return false;
+    }
+#if RAGE_NATIVE_SETTINGS
+    const struct { int wanted, current; } native[] = {
+        [HUD - HUD] = {requested->hud_corners, prior.hud_corners},
+        [FRAG_TAG_BUG - HUD] = {requested->frag_tag_bug, prior.frag_tag_bug},
+        [FRONTEND_LANGUAGE - HUD] = {requested->frontend_language, prior.frontend_language},
+        [CENSORED_MODELS - HUD] = {requested->censored_models, prior.censored_models},
+        [BASE_VERSION - HUD] = {requested->base_version, prior.base_version},
+        [ENHANCED_MENUS - HUD] = {requested->enhanced_menus, prior.enhanced_menus},
+        [REMASTERED_LOOK - HUD] = {requested->remastered_look, prior.remastered_look},
+        [SHOW_FPS - HUD] = {requested->show_fps, prior.show_fps},
+        [MENU_CURSOR - HUD] = {requested->menu_cursor, prior.menu_cursor},
+        [SKIP_INTRO - HUD] = {requested->skip_intro, prior.skip_intro},
+        [ENABLE_ALL_CHEATS - HUD] = {requested->enable_all_cheats, prior.enable_all_cheats},
+        [ENABLE_ALL_UNLOCKS - HUD] = {requested->enable_all_unlocks, prior.enable_all_unlocks},
+        [BRIGHTNESS - HUD] = {requested->brightness, prior.brightness},
+        [WEAPON_MODELS - HUD] = {requested->weapon_models, prior.weapon_models},
+        [THREE_PLAYER_LAYOUT - HUD] = {requested->three_player_layout, prior.three_player_layout},
+    };
+    bool native_changed = false;
+    for (size_t i = HUD; i < FIELDS; ++i) {
+        const int wanted = native[i - HUD].wanted;
+        const int maximum = i == FRONTEND_LANGUAGE ? N64C_FRONTEND_LANGUAGE_MAX
+                          : i == BRIGHTNESS ? N64C_RANGE_PERCENT_MAX
+                          : i == WEAPON_MODELS ? N64C_WEAPON_MODELS_MAX
+                          : i == THREE_PLAYER_LAYOUT ? N64C_THREE_PLAYER_MAX
+                          : N64C_RANGE_SWITCH_MAX;
+        if (i == BASE_VERSION) {
+            /* The cvar holds the cart id. A change of base is saved now and read by the next start. */
+            const char *id = n64c_base_version_id(wanted);
+            if (wanted == native[i - HUD].current || !n64c_base_version_count()) {
+                /* No change: keep the saved text, which may name a cart that is not installed now. */
+                const char *saved = native_cvar_text(&common->cvars, names[i]);
+                if (!saved) {
+                    snprintf(error, capacity, "settings: %s is not registered", names[i]);
+                    return false;
+                }
+                snprintf(values[i], COM_VALUE, "%s", saved);
+                continue;
+            }
+            if (!id) {
+                snprintf(error, capacity, "settings: invalid %s", names[i]);
+                return false;
+            }
+            snprintf(values[i], COM_VALUE, "%s", id);
+            native_changed = true;
+            continue;
+        }
+        if (wanted < 0 || wanted > maximum) {
+            snprintf(error, capacity, "settings: invalid %s", names[i]);
+            return false;
+        }
+        snprintf(values[i], COM_VALUE, "%d", wanted);
+        native_changed |= wanted != native[i - HUD].current;
+    }
+#endif
+    for (size_t i = 0; i < FIELDS; ++i) {
+        const Com_Cvar *var = Com_CvarFind(&common->cvars, names[i]);
+        if (!var) {
+            snprintf(error, capacity, "settings: %s is not registered", names[i]);
+            return false;
+        }
+        snprintf(old[i], COM_VALUE, "%s", var->value);
+        if (i <= WIDESCREEN && !CL_ResolutionValidate(names[i], values[i])) {
+            snprintf(error, capacity, "settings: invalid %s", names[i]);
+            return false;
+        }
+    }
+    bool apply_standard = true;
+#if RAGE_NATIVE_SETTINGS
+    char old_advanced[N64C_VIDEO_ADVANCED_FIELDS][COM_VALUE];
+    const bool advanced_changed = memcmp(&prior.advanced_video, &requested->advanced_video,
+                                         sizeof prior.advanced_video) != 0;
+    const bool output_changed = prior.output.renderer != requested->output.renderer ||
+                                prior.output.monitor != requested->output.monitor ||
+                                strcmp(prior.output.adapter, requested->output.adapter) != 0 ||
+                                prior.output.speaker_layout != requested->output.speaker_layout ||
+                                prior.output.spatial != requested->output.spatial ||
+                                strcmp(prior.output.audio_device, requested->output.audio_device) != 0;
+    char game_new[N64C_GAME_SETTINGS][COM_VALUE], game_old[N64C_GAME_SETTINGS][COM_VALUE];
+    if (!game_values(&requested->game, game_new, error, capacity))
+        return false;
+    bool game_changed = false;
+    for (int i = 0; i < N64C_GAME_SETTINGS; ++i) {
+        const char *saved = native_cvar_text(&common->cvars, game_setting_names[i]);
+        if (!saved) {
+            snprintf(error, capacity, "settings: %s is not registered", game_setting_names[i]);
+            return false;
+        }
+        snprintf(game_old[i], COM_VALUE, "%s", saved);
+        game_changed |= strcmp(game_old[i], game_new[i]) != 0;
+    }
+    if (advanced_changed || native_changed || output_changed || game_changed)
+        apply_standard = memcmp(&prior.display, &requested->display, sizeof prior.display) ||
+                         memcmp(&prior.presentation, &requested->presentation, sizeof prior.presentation);
+    if (advanced_changed) {
+        if (!n64c_advanced_video_validate(&requested->advanced_video, error, capacity))
+            return false;
+        for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
+            const char *saved = native_cvar_text(&common->cvars, advanced_names[i]);
+            if (!saved) {
+                snprintf(error, capacity, "settings: %s is not registered", advanced_names[i]);
+                return false;
+            }
+            snprintf(old_advanced[i], COM_VALUE, "%s", saved);
+        }
+    }
+#endif
+    N64cOptions actual = *requested;
+    if (apply_standard && !n64c_display_apply(&requested->display, &actual.display, error, capacity))
+        return false;
+    bool presented = !apply_standard ||
+                     n64c_presentation_apply(&requested->presentation, &actual.presentation, error, capacity);
+    if (presented) {
+        snprintf(values[WIDTH], COM_VALUE, "%u", actual.display.width);
+        snprintf(values[HEIGHT], COM_VALUE, "%u", actual.display.height);
+        snprintf(values[FULLSCREEN], COM_VALUE, "%d", actual.display.fullscreen);
+        snprintf(values[SCALE], COM_VALUE, "%d", actual.display.render_scale);
+        snprintf(values[UNLOCK], COM_VALUE, "%d", actual.presentation.unlock);
+        snprintf(values[WIDESCREEN], COM_VALUE, "%d", actual.display.widescreen);
+        CL_FramerateFormatCap(&actual.presentation, values[CAP], COM_VALUE);
+        snprintf(values[VSYNC], COM_VALUE, "%d", actual.presentation.vsync);
+        bool staged = true;
+        if (apply_standard)
+            for (size_t i = 0; i < FIELDS; ++i)
+                if (!Com_CvarSet(&common->cvars, names[i], values[i]))
+                    staged = false;
+#if RAGE_NATIVE_SETTINGS
+        if (!apply_standard)
+            for (size_t i = HUD; i < FIELDS; ++i)
+                if (native[i - HUD].wanted != native[i - HUD].current &&
+                    !Com_CvarSet(&common->cvars, names[i], values[i]))
+                    staged = false;
+        if (advanced_changed) {
+            for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
+                if (actual.advanced_video.value[i] == prior.advanced_video.value[i]) continue;
+                char value[COM_VALUE];
+                snprintf(value, sizeof value, "%d", actual.advanced_video.value[i]);
+                if (!Com_CvarSet(&common->cvars, advanced_names[i], value))
+                    staged = false;
+            }
+        }
+        if (game_changed)
+            for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
+                if (strcmp(game_old[i], game_new[i]) && !Com_CvarSet(&common->cvars, game_setting_names[i], game_new[i]))
+                    staged = false;
+#endif
+        if (staged && save_settings(settings, common, error, capacity)) {
+#if RAGE_NATIVE_SETTINGS
+            if (advanced_changed) n64c_advanced_video_commit(&actual.advanced_video);
+            if (actual.brightness != prior.brightness) n64c_brightness_commit(actual.brightness);
+#endif
+            observe_settings(settings, &actual);
+            snprintf(settings->framerate.committed, sizeof settings->framerate.committed, "%s", values[UNLOCK]);
+            *effective = actual;
+            return true;
+        }
+    }
+    bool cvars_restored = true;
+#if RAGE_NATIVE_SETTINGS
+    if (advanced_changed)
+        for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
+            cvars_restored &= put_back(common, advanced_names[i], old_advanced[i]);
+    if (game_changed)
+        for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
+            cvars_restored &= put_back(common, game_setting_names[i], game_old[i]);
+#endif
+    if (!apply_standard) {
+#if RAGE_NATIVE_SETTINGS
+        for (size_t i = HUD; i < FIELDS; ++i)
+            if (native[i - HUD].wanted != native[i - HUD].current)
+                cvars_restored &= put_back(common, names[i], old[i]);
+#endif
+        if (!cvars_restored)
+            snprintf(error, capacity, "settings: restoring the settings failed");
+        return false;
+    }
+    for (size_t i = 0; i < FIELDS; ++i)
+        cvars_restored &= put_back(common, names[i], old[i]);
+    N64cOptions restored = prior;
+    char restore_error[COM_COMMAND_TEXT];
+    bool display_restored = n64c_display_apply(&prior.display, &restored.display, restore_error, sizeof restore_error);
+    bool presentation_restored = !presented || n64c_presentation_apply(&prior.presentation,
+        &restored.presentation, restore_error, sizeof restore_error);
+    if (!display_restored || !presentation_restored || !cvars_restored) {
+        settings->observed = settings->resolution.working_valid = false;
+        settings->framerate.effective_known = false;
+        snprintf(error, capacity, !cvars_restored ? "settings: restoring the settings failed"
+                                                  : "settings: native restoration failed");
+    } else {
+        observe_settings(settings, &restored);
+    }
+    return false;
+}
+
+#if RAGE_NATIVE_SETTINGS
+/* r_renderer, r_adapter, r_display, s_device, s_channels and s_spatial as the cvars hold them for a request. */
+static bool output_values(const N64cOutputSettings *output, char values[6][COM_VALUE], char *error, size_t capacity) {
+    if (output->renderer < 0 || output->renderer >= N64C_RENDERERS || output->monitor < 0 ||
+        output->monitor >= N64C_TOPOLOGY_MAX || output->speaker_layout < 0 ||
+        output->speaker_layout >= N64C_LAYOUTS || output->spatial < 0 || output->spatial >= N64C_SPATIALS) {
+        snprintf(error, capacity, "settings: invalid output choice");
+        return false;
+    }
+    snprintf(values[0], COM_VALUE, "%s", renderer_choices[output->renderer]);
+    snprintf(values[1], COM_VALUE, "%s", output->adapter[0] ? output->adapter : "auto");
+    snprintf(values[2], COM_VALUE, "%d", output->monitor);
+    snprintf(values[3], COM_VALUE, "%s", output->audio_device[0] ? output->audio_device : "auto");
+    snprintf(values[4], COM_VALUE, "%s", audio_channel_choices[output->speaker_layout]);
+    snprintf(values[5], COM_VALUE, "%s", audio_spatial_choices[output->spatial]);
+    return true;
+}
+
+/* A change of video or audio output: monitor and audio reopen take at once, cvars are staged and the standard request
+ * saves them with the rest. A refusal puts the cvars, monitor and audio output back. */
+static bool request_settings(void *context, const N64cOptions *requested,
+                             N64cOptions *effective, char *error, size_t capacity) {
+    EntrySettings *settings = context;
+    Com_Context *common = settings->resolution.common;
+    const N64cOutputSettings prior = settings->effective.output;
+    if (prior.renderer == requested->output.renderer && prior.monitor == requested->output.monitor &&
+        !strcmp(prior.adapter, requested->output.adapter) &&
+        prior.speaker_layout == requested->output.speaker_layout &&
+        prior.spatial == requested->output.spatial &&
+        !strcmp(prior.audio_device, requested->output.audio_device))
+        return request_standard(context, requested, effective, error, capacity);
+    static const char *const names[6] = {COM_CVAR_RENDERER, COM_CVAR_ADAPTER, COM_CVAR_DISPLAY,
+                                         COM_CVAR_AUDIO_DEVICE, COM_CVAR_AUDIO_CHANNELS, COM_CVAR_AUDIO_SPATIAL};
+    char values[6][COM_VALUE], old[6][COM_VALUE];
+    if (!output_values(&requested->output, values, error, capacity) ||
+        !output_values(&prior, old, error, capacity))
+        return false;
+    N64cOutputSettings actual;
+    if (!n64c_output_apply(&requested->output, &actual, error, capacity))
+        return false;
+    bool staged = true;
+    for (int i = 0; i < 6; ++i)
+        staged = staged && Com_CvarSet(&common->cvars, names[i], values[i]);
+    N64cOptions merged = *requested;
+    merged.output = actual;
+    if (staged && request_standard(context, &merged, effective, error, capacity))
+        return true;
+    for (int i = 0; i < 6; ++i)
+        put_back(common, names[i], old[i]);
+    char restore_error[COM_COMMAND_TEXT];
+    N64cOutputSettings restored;
+    n64c_output_apply(&prior, &restored, restore_error, sizeof restore_error);
+    if (!staged)
+        snprintf(error, capacity, "settings: cannot stage the output choice");
+    return false;
+}
+
+/* Hands video and audio output cvars to the host before the window and audio stream open. */
+static void boot_output(const Com_Cvars *vars) {
+    const char *renderer = native_cvar_text(vars, COM_CVAR_RENDERER);
+    const char *adapter = native_cvar_text(vars, COM_CVAR_ADAPTER);
+    const char *audio_device = native_cvar_text(vars, COM_CVAR_AUDIO_DEVICE);
+    const char *audio_channels = native_cvar_text(vars, COM_CVAR_AUDIO_CHANNELS);
+    const char *audio_spatial = native_cvar_text(vars, COM_CVAR_AUDIO_SPATIAL);
+    n64c_boot_frame_output(renderer, adapter);
+    n64c_boot_frame_audio(audio_device, audio_channels, audio_spatial);
+}
+#endif
+
+static void execute_commands(Com_Context *common) {
+    Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
+#if RAGE_NATIVE_SETTINGS
+    const char *scheme = native_cvar_text(&common->cvars, control_scheme_cvar);
+    if (scheme) n64c_control_scheme_set(scheme[0] - '0');
+#endif
+}
+
+/* Event watches may also run on producer threads. Only the window thread owns
+ * common commands and the host settings adapters that register before startup. */
+static bool SDLCALL dispatch_commands(void *context, SDL_Event *event) {
+    (void)event;
+    Com_Context *common = context;
+    if (!SDL_IsMainThread() || !common->running || !common->commands.length)
+        return true;
+    execute_commands(common);
+    if (!common->running) {
+        SDL_Event quit = {.type = SDL_EVENT_QUIT};
+        if (!SDL_PushEvent(&quit)) {
+            fprintf(stderr, "quit: cannot queue runtime shutdown: %s\n", SDL_GetError());
+            common->quit_saved = false;
+        }
+    }
+    return true;
+}
+
+static int entry_main(int argc, char **argv, const Com_RunLine *runline);
+
+#if !defined(__ANDROID__)
+/* The crash reporter's folders for this run: the install mode's crash folder, and the session log in the user folder
+ * (--user-dir when given). Android installs its own (android_game.c). */
+typedef struct {
+    ShimmyPaths paths;
+    char log_path[INST_PATH];
+    Sys_CrashConfig config;
+} EntryCrash;
+
+static bool crash_config(const char *user_option, bool headless, EntryCrash *crash, char *err, size_t err_size) {
+    if (!inst_shimmy_paths(user_option, &crash->paths, err, err_size))
+        return false;
+    if (snprintf(crash->log_path, sizeof crash->log_path, "%s/logs/%s.log", crash->paths.user_dir, inst_game.game) >=
+        (int)sizeof crash->log_path) {
+        snprintf(err, err_size, "crash: session log path too long: %.400s", crash->paths.user_dir);
+        return false;
+    }
+    crash->config = (Sys_CrashConfig){
+        .game = inst_shimmy_game(),
+        .crash_dir = crash->paths.crash_dir,
+        .log_path = crash->log_path,
+        .headless = headless,
+        .show_pending = true,
+        .helper = !(user_option && user_option[0]),
+    };
+    return true;
+}
+
+/* Shows the last run's report and captures this one. A second call while installed does nothing. */
+static void install_crash_reporter(const char *user_option, bool headless) {
+    static EntryCrash crash;
+    char err[512];
+    if (Sys_CrashIsInstalled())
+        return;
+    if (!crash_config(user_option, headless, &crash, err, sizeof err)) {
+        fprintf(stderr, "crash: the capture is off: %s\n", err);
+        return;
+    }
+    (void)Sys_CrashInstall(&crash.config);
+}
+#endif
+
+#if !defined(__ANDROID__)
+/* Shimmy's uninstaller, except for the deb's folder (/usr/lib/games/monkeywars), which apt owns. */
+static int uninstall_main(int argc, char **argv) {
+    ShimmyUninstallArgs args;
+    char err[256];
+    if (!shimmy_uninstall_parse_args(argc, argv, &args, err, sizeof err) || !args.uninstall)
+        return shimmy_uninstall_main(inst_shimmy_game(), argc, argv);
+#ifndef _WIN32
+    const char *dir = args.install_dir[0] ? args.install_dir : SDL_GetBasePath();
+    static const char *const roots[] = {"/usr/", "/bin/", "/sbin/", "/lib/"};
+    for (size_t i = 0; dir && i < sizeof roots / sizeof roots[0]; ++i) {
+        if (!strncmp(dir, roots[i], strlen(roots[i]))) {
+            fprintf(stderr, "uninstall: %s belongs to the system package: run apt remove monkeywars\n", dir);
+            return 1;
+        }
+    }
+#endif
+    return shimmy_uninstall_main(inst_shimmy_game(), argc, argv);
+}
+#endif
+
+/* `+set` and `+exec` belong to the engine, so the game's own parser never sees them. */
+int main(int argc, char **argv) {
+#if !defined(__ANDROID__)
+    /* Shimmy's start order: the uninstaller, then the crash helper copy. The last run's report and this run's capture
+     * follow in entry_main, once the run's flags are read. */
+    const int uninstall = uninstall_main(argc, argv);
+    if (uninstall >= 0)
+        return uninstall;
+    if (argc > 1 && !strcmp(argv[1], SHIMMY_CRASH_HELPER_FLAG)) {
+        EntryCrash crash;
+        char err[512];
+        if (!crash_config(NULL, false, &crash, err, sizeof err)) {
+            fprintf(stderr, "crash: helper refused: %s\n", err);
+            return 1;
+        }
+        return Sys_CrashHelperMain(argc, argv, &crash.config);
+    }
+#endif
+    Com_RunLine runline;
+    char error[COM_COMMAND_TEXT];
+    char **rest = calloc((size_t)argc + 1, sizeof *rest);
+    int rest_argc = 0;
+    if (!rest)
+        return 1;
+#if RAGE_NATIVE_SETTINGS
+    RageDebug_Boot();
+#endif
+    if (!Com_RunLineParse(&runline, argc, argv, rest, &rest_argc, error, sizeof error)) {
+        fprintf(stderr, "%s\n", error);
+        free(rest);
+        return 2;
+    }
+    int result = entry_main(rest_argc, rest, &runline);
+    free(rest);
+    return result;
+}
+
+static void show_startup_error(bool headless, const char *detail, const char *user) {
+    if (headless)
+        return;
+    char msg[INST_PATH + 256];
+    if (user && user[0])
+        snprintf(msg, sizeof msg,
+                 "MonkeyWars could not start (%s).\n\nUser folder: %s\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.",
+                 detail, user);
+    else
+        snprintf(msg, sizeof msg,
+                 "MonkeyWars could not start (%s).\n\nCheck your shortcut arguments or re-run MonkeyWars Setup.",
+                 detail);
+    (void)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "MonkeyWars Startup Error", msg, NULL);
+}
+
+static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
+    const char *override = NULL;
+    bool explicit_pak = false, explicit_cpak = false;
+    bool refused = false;
+    bool extract_only = false;
+    bool no_dialog = false, offscreen = false, capture = false;
+    for (int i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "--version"))
+            return n64c_game_main(argc, argv);
+        if (!strcmp(argv[i], "--extract-only")) {
+            extract_only = true;
+            continue;
+        }
+        if ((!strcmp(argv[i], "--remove-cart") || !strcmp(argv[i], "--rom")) && i + 1 < argc) {
+            ++i;
+            continue;
+        }
+        if (!strcmp(argv[i], "--no-dialog"))
+            no_dialog = true;
+        if (!strcmp(argv[i], "--offscreen"))
+            offscreen = true;
+        if (!strcmp(argv[i], "--capture"))
+            capture = true;
+        if (!strcmp(argv[i], "--pak"))
+            explicit_pak = true;
+        /* The command line wins, and a capture run takes no card from a setting. The last word given decides. */
+        if (!strcmp(argv[i], "--capture") || !strcmp(argv[i], "--cpak"))
+            explicit_cpak = true;
+        if (!strcmp(argv[i], "--user-dir") && i + 1 < argc)
+            override = argv[++i];
+    }
+    const bool crash_headless = Sys_CrashDetectHeadless(no_dialog, offscreen, capture);
+    const char *base = SDL_GetBasePath();
+    char user[INST_PATH] = "", user_error[512] = "";
+    /* Resolve exactly the user root the shim uses: --user-dir, else the Standard or Portable user folder. */
+    if (!base) {
+        show_startup_error(crash_headless, "cannot locate program folder", NULL);
+        return 4;
+    }
+    if (inst_shimmy_user_dir(override, user, sizeof user, user_error, sizeof user_error)) {
+        show_startup_error(crash_headless, user_error, override);
+        Sys_CrashUninstall();
+        return 1;
+    }
+#if !defined(__ANDROID__)
+    install_crash_reporter(override, crash_headless);
+#endif
+    if (extract_only) {
+        int rc = n64c_game_main(argc, argv);
+        Sys_CrashUninstall();
+        return rc;
+    }
+    Com_Context *common = malloc(sizeof *common);
+    if (!common)
+        return 1;
+    bool ready = Com_InitWithDefaults(common, user, base, NULL, runline->count != 0);
+    EntrySettings settings = {0};
+    bool settings_bound = false, bindings_bound = false;
+    n64c_binds_defaults(&settings.live);
+    if (ready)
+        ready = CL_ResolutionInit(&settings.resolution, common, apply_resolution, &settings) &&
+            In_BindingsInit(&settings.bindings, common, &settings.live) &&
+            In_BindingMenuInit(&settings.binding_menu, &settings.bindings) &&
+            CL_FramerateInit(&settings.framerate, common, 0, NULL,
+                apply_framerate, save_settings, &settings) &&
+            CL_FramerateInitDisplay(&common->cvars);
+#if RAGE_NATIVE_SETTINGS
+    if (ready)
+        ready = register_native_settings(&common->cvars) && register_quick_match(&common->cvars) &&
+                Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE);
+#endif
+    if (ready)
+        ready = Update_Register(&common->cvars);
+    if (ready) {
+        settings_bound = n64c_settings_bind(&settings, load_settings, request_settings, observe_settings);
+#if RAGE_NATIVE_SETTINGS
+        if (settings_bound)
+            n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN | N64C_VIDEO_ADVANCED);
+#endif
+        bindings_bound = n64c_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
+        ready = settings_bound && bindings_bound;
+    }
+    if (ready) {
+        execute_commands(common);
+        ready = !common->commands.length;
+    }
+#if RAGE_NATIVE_SETTINGS
+    if (ready && common->running) {
+        ready = NativeSettings_Load(common) && Com_CommandAppend(&common->commands, "exec autoexec.cfg");
+        if (ready) {
+            execute_commands(common);
+            ready = !common->commands.length;
+        }
+    }
+#endif
+    if (ready && runline->count) {
+        /* After the startup configs, before the settings are read: for this run only, never archived. */
+        char line_error[COM_COMMAND_TEXT];
+        if (!Com_RunLineApply(common, runline, line_error, sizeof line_error)) {
+            fprintf(stderr, "%s\n", line_error);
+            refused = true;
+            goto failed;
+        }
+        execute_commands(common);
+        ready = !common->commands.length;
+    }
+    Com_FlushConsole(common);
+    if (ready) {
+#if RAGE_NATIVE_SETTINGS
+        ready = In_BindingMenuLoad(&settings.binding_menu, &settings.live);
+#else
+        ready = In_BindingsApply(&settings.bindings);
+#endif
+        const Com_Cvar *fps = Com_CvarFind(&common->cvars, CL_FPS_UNLOCK);
+        if (fps) {
+            snprintf(settings.framerate.committed, sizeof settings.framerate.committed, "%s", fps->value);
+        } else {
+            fprintf(stderr, "boot-config: cvar %s is not registered\n", CL_FPS_UNLOCK);
+            ready = false;
+        }
+#if RAGE_NATIVE_SETTINGS
+        QuickMatchChoices quick;
+        load_quick_match(&common->cvars, &quick);
+        QuickMatch_Remember(&quick);
+#endif
+    }
+    uint32_t bytes = ready ? N64_RdramBytes(&common->cvars) : 0;
+    if (!ready) {
+        fprintf(stderr, "boot-config: common config startup failed\n");
+        show_startup_error(crash_headless, "common config startup failed", user);
+        goto failed;
+    }
+    int result = common->quit_saved ? 0 : 1;
+    record_crash_settings(common);
+    In_BindingMenuSetChangeHook(on_binding_settings_changed, common);
+    /* Opt in and off by default: reads the two cvars once, then works on its own thread. Never blocks the start. */
+    (void)Update_Start(&common->cvars, inst_game.version, NULL, NULL, update_notice, NULL);
+    if (common->running) {
+#if RAGE_NATIVE_SETTINGS
+        open_mods(common, user);
+        boot_pak_common = common;
+        boot_pak_read(&common->cvars);
+        boot_output(&common->cvars);
+#endif
+        if (!SDL_AddEventWatch(dispatch_commands, common)) {
+            fprintf(stderr, "boot-config: cannot register command dispatch: %s\n", SDL_GetError());
+            goto failed;
+        }
+        /* The explicit command-line card takes precedence over the archived choice. */
+        const Com_Cvar *card = explicit_cpak ? NULL : Com_CvarFind(&common->cvars, COM_CONTROLLER_PAK);
+        const char *card_value = NULL;
+        if (!explicit_cpak && card)
+            card_value = card->value[0] ? card->value : "default";
+        size_t args_capacity = (size_t)argc + 8;
+        char **args = calloc(args_capacity, sizeof *args);
+        if (!args) {
+            SDL_RemoveEventWatch(dispatch_commands, common);
+            goto failed;
+        }
+        int args_count = argc;
+        memcpy(args, argv, (size_t)argc * sizeof *args);
+        if (!explicit_pak) {
+            args[args_count++] = "--pak";
+            args[args_count++] = bytes == UINT32_C(0x800000) ? "on" : "off";
+            fprintf(stderr, "boot-config: com_expansionPak=%d rdram_bytes=0x%08x\n",
+                    bytes == UINT32_C(0x800000), bytes);
+        }
+        if (card_value) {
+            args[args_count++] = "--cpak";
+            args[args_count++] = (char *)card_value;
+            fprintf(stderr, "boot-config: %s=%s\n", COM_CONTROLLER_PAK, card_value);
+        }
+        result = n64c_game_main(args_count, args);
+        free(args);
+        SDL_RemoveEventWatch(dispatch_commands, common);
+#if RAGE_NATIVE_SETTINGS
+        /* An Options menu the game left without Go Back still holds staged changes: the quit save writes them. */
+        (void)NativeSettings_Commit(common);
+#endif
+        /* Menu Quit and window close unwind through the shim's public game entry. */
+        if (!result && !Com_Quit(common))
+            result = 1;
+    }
+    goto cleanup;
+failed:
+    result = refused ? 2 : 1;
+cleanup:
+#if RAGE_NATIVE_SETTINGS
+    boot_pak_common = NULL;
+    Mods_Close();
+    mod_context = NULL;
+#endif
+    if (bindings_bound)
+        n64c_input_host_unbind();
+    In_BindingMenuSetChangeHook(NULL, NULL);
+    In_BindingMenuCancel(&settings.binding_menu);
+    if (settings_bound)
+        n64c_settings_unbind();
+    Com_Shutdown(common);
+#if RAGE_NATIVE_SETTINGS
+    /* Host settings saves are queued for the writer thread: the last ones reach the disk before the exit. */
+    (void)NativeSettings_Flush(); /* a failed save was already said on stderr by the writer */
+#endif
+    free(common);
+    Sys_CrashUninstall();
+    return result;
+}

@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Draws the touch zones (and, in the native build, the mod crosshair) over the finished frame. One small shader program
-// blends them over the window, so desktop GL and OpenGL ES (Android) take the same path. Every piece of GL state
-// touched is saved and restored around the draw, because the Fast3D backend caches its own.
+// Draws the mod crosshair (in the native build) and samples the presented frame rate over the finished frame. One small
+// shader program blends it over the window, so desktop GL and OpenGL ES (Android) take the same path. Every piece of GL
+// state touched is saved and restored around the draw, because the Fast3D backend caches its own.
 #include "f3d_frame_layer.h"
-#include "ui/n64c_menu.h"
 #if RAGE_NATIVE_SETTINGS
 #include "mods.h"
 #include "../debug/n64c_probe.h"
 #include "ui/n64c_hud.h"
+#include "ui/n64c_menu.h"
 #include "ui/n64c_menu_pointer.h"
-#endif
-#include "../input/n64c_touch.h"
 #include <SDL3/SDL_opengl.h>
 #include <cmath>
 #include <cstdio>
+#endif
 
 namespace N64c {
+#if RAGE_NATIVE_SETTINGS
 namespace {
-constexpr int kFanMax = 32;
 struct Gl {
     void (*genTextures)(GLsizei, GLuint *);
     void (*bindTexture)(GLenum, GLuint);
@@ -119,11 +118,7 @@ bool buildProgram()
 {
     int profile = 0;
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
-#if RAGE_NATIVE_SETTINGS
     const char *header = (profile & SDL_GL_CONTEXT_PROFILE_ES) ? "#version 300 es\nprecision highp float;\n" : "#version 330\n";
-#else
-    const char *header = (profile & SDL_GL_CONTEXT_PROFILE_ES) ? "#version 300 es\nprecision mediump float;\n" : "#version 330\n";
-#endif
     GLuint vs = 0, fs = 0;
     if (!compile(GL_VERTEX_SHADER, header, kVertex, vs) || !compile(GL_FRAGMENT_SHADER, header, kFragment, fs)) return false;
     program = gl.createProgram();
@@ -231,33 +226,8 @@ void fan(const float *verts, int count, float r, float g, float b, float a, bool
     gl.bufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(count * 4 * sizeof(float)), verts, GL_STREAM_DRAW);
     gl.drawArrays(GL_TRIANGLE_FAN, 0, count);
 }
-// The touch zones: translucent discs at their layout positions, brighter while pressed or dragged.
-void drawTouch(SDL_Window *window)
-{
-    int w = 0, h = 0;
-    SDL_GetWindowSizeInPixels(window, &w, &h);
-    if (w <= 0 || h <= 0) return;
-    enter(w, h);
-    const unsigned active = n64c_touch_active_zones();
-    const bool editing = n64c_touch_editing() != 0;
-    const N64cTouchLayout *layout = n64c_touch_layout();
-    const float aspect = (float)w / (float)h;
-    for (int i = 0; i < N64C_TOUCH_ZONES; ++i) {
-        const N64cTouchZone &z = layout->zone[i];
-        const float cx = z.x * 2.f - 1.f, cy = 1.f - z.y * 2.f, rx = z.r * 2.f, ry = rx * aspect;
-        float v[(kFanMax + 2) * 4] = {cx, cy, 0, 0};
-        for (int k = 0; k <= 24; ++k) {
-            v[(k + 1) * 4] = cx + rx * std::cos(k * 6.2831853f / 24.f);
-            v[(k + 1) * 4 + 1] = cy + ry * std::sin(k * 6.2831853f / 24.f);
-            v[(k + 1) * 4 + 2] = v[(k + 1) * 4 + 3] = 0;
-        }
-        fan(v, 26, 1.f, editing ? 0.8f : 1.f, editing ? 0.2f : 1.f, (active >> i) & 1 ? 0.55f : 0.22f, false);
-    }
-    leave();
-}
 } // namespace
 
-#if RAGE_NATIVE_SETTINGS
 static PresentedFrameRate g_frame_rate;
 
 void PresentedFrameRate::Reset()
@@ -332,7 +302,5 @@ void DrawFrameLayer(SDL_Window *window)
     // A rig that replays a movie sets a source that answers a fixed rate (n64c_probe.h); the player's is the measured one.
     n64c_hud_frame_rate_sample(n64c_rate_source ? n64c_rate_source() : g_frame_rate.Sample(SDL_GetTicksNS()));
 #endif
-    if (!n64c_touch_seen() || n64c_menu_touch_disabled() || !initGl()) return;
-    drawTouch(window);
 }
 } // namespace N64c

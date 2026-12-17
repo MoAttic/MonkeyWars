@@ -24,7 +24,7 @@ The shim is hand-written C with no third-party code. `cmake/fast3d_grey_headers.
 headers that are never linked.
 - `core/`: scheduler, VI/PI/MMIO/memory, RNC decompression, crash handler, FPU/FPCR, and frame glue (`n64c_sched.c`, `n64c_vi.c`, `n64c_pi.c`, `n64c_memory.c`, `n64compat_glue.c`).
 - `audio/`: AI output, SDL audio backend, DMA and audio control (`n64c_audio.c`, `n64c_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
-- `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, touch, bindings, and look (`n64c_input.c`, `n64c_cont.c`, `n64c_cpak.c`, `n64c_pfs.c`, `n64c_binds.c`).
+- `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, bindings, and look (`n64c_input.c`, `n64c_cont.c`, `n64c_cpak.c`, `n64c_pfs.c`, `n64c_binds.c`).
 - `gfx/`: display-list boundary, lights, and DL tracing (`n64c_dl.c`, `n64c_lights.c`, `n64c_particle_lights.c`).
 - `debug/`: debug switches, probes, TAS playback, and diagnostics (`n64c_debug_switches.c`, `n64c_probe.c`, `n64c_tas.c`).
 - `tests/`: unit goldens and the Fast3D replay tool (`n64c_f3d_replay`). Build: cmake -DRAGE_N64COMPAT_ONLY=ON [-DRAGE_N64COMPAT_M32=ON].

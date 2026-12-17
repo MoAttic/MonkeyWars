@@ -243,11 +243,6 @@ int n64c_menu_title_active(void)
     return active;
 }
 
-int n64c_menu_ed_touch_disabled(void)
-{
-    return n64c_menu_title_active() || n64c_menu_presentation().context == N64C_MENU_PAUSE;
-}
-
 void n64c_menu_title_press(unsigned serial)
 {
     pthread_mutex_lock(&n64c_menu_lock);

@@ -10,11 +10,6 @@
 
 N64cOptions n64c_menu_committed;
 
-int n64c_menu_ed_touch_disabled(void)
-{
-    return 0;
-}
-
 void n64c_menu_ed_default_options(N64cOptions *o)
 {
     (void)o;

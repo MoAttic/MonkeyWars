@@ -265,8 +265,6 @@ void n64c_menu_filter(OSContPad *pad, int hotkey);
 int n64c_menu_is_open(void);
 /* True on mobile targets (always 1 on Android, else the phone flag passed to n64c_menu_configure). */
 int n64c_menu_is_mobile(void);
-/* True while touch controls and touch overlay are suppressed (mobile frontend, title, pause, or options menus). */
-int n64c_menu_touch_disabled(void);
 /* The game menu the port last reported (N64C_MENU_*; 0 for neither). */
 unsigned n64c_menu_current(void);
 /* The game screen index the port last reported (-1 for none): a driver waits for it to change, never for a press count. */

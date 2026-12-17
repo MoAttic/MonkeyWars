@@ -284,22 +284,14 @@ unsigned n64c_menu_pointer_epoch(void)
     return epoch;
 }
 
-/* The mouse cursor starts hidden. Mouse motion shows it and arms clicks, touch arms clicks without a cursor, and any pad
- * or key input hides it and disarms clicks until the next motion. A click acts only while armed and inside the menu's own bounds. */
+/* The mouse cursor starts hidden. Mouse motion shows it and arms clicks, and any pad or key input hides it and disarms
+ * clicks until the next motion. A click acts only while armed and inside the menu's own bounds. */
 static int pointer_armed, pointer_cursor;
 
 void n64c_menu_pointer_motion(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     pointer_armed = pointer_cursor = 1;
-    pthread_mutex_unlock(&n64c_menu_lock);
-}
-
-void n64c_menu_pointer_touch(void)
-{
-    pthread_mutex_lock(&n64c_menu_lock);
-    pointer_armed = 1;
-    pointer_cursor = 0;
     pthread_mutex_unlock(&n64c_menu_lock);
 }
 
@@ -605,13 +597,6 @@ int n64c_menu_is_mobile(void)
     pthread_mutex_unlock(&n64c_menu_lock);
     return is_mobile;
 #endif
-}
-
-int n64c_menu_touch_disabled(void)
-{
-    if (!n64c_menu_is_mobile()) return 0;
-    if (n64c_menu_is_open() || n64c_menu_current()) return 1;
-    return n64c_menu_ed_touch_disabled();
 }
 
 unsigned n64c_menu_current(void)

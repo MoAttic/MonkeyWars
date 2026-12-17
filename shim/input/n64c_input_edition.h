@@ -13,9 +13,8 @@
 
 enum { STICK_MAX = 80, MAX_WHEEL_PENDING = 2, MAX_MENU_WHEEL_STEPS = 8 };
 enum { MENU_MIN_DRAG_PIXELS = 8 };
-/* A streaming client mirrors a touch tap as a mouse click on another device (and a mouse click as a tap). The mirror is
- * told by its source: an activation is dropped only when the one before it came from another device this close. Two
- * clicks of one device, a double click, are two activations. */
+/* A streaming client can mirror a click across two mouse devices. An activation is dropped only when the one before it
+ * came from another device this close. Two clicks of one device, a double click, are two activations. */
 enum { MENU_MIRROR_WINDOW_MS = 150 };
 /* How far a drag on a menu goes for one step, as a fraction of the menu's size, never less than MENU_MIN_DRAG_PIXELS so a
  * small window still tells a tap from a drag. A tuned value (2.5 percent), named once for both editions; it has no
@@ -71,7 +70,7 @@ typedef struct {
 extern N64cInputCore n64c_in;
 
 /* What the core did with a device event, for the edition's own chain after it. */
-enum { N64C_EVENT_OPEN, N64C_EVENT_TAKEN, N64C_EVENT_DONE };
+enum { N64C_EVENT_OPEN, N64C_EVENT_TAKEN };
 
 /* ---- the core's services to an edition ---- */
 void n64c_input_publish(int port, OSContPad pad, int is_present, bool accept_presses);
@@ -90,8 +89,8 @@ int n64c_input_send_menu_pointer(enum N64cPointerPage page, N64cMenuPointer poin
                                  int height, int steps);
 int n64c_input_name_entry_scancode(int code);
 int n64c_input_name_entry_offer_key(const SDL_Event *event);
-/* Pads and keyboard and mouse presence, the last pad's press and a finger: N64C_EVENT_TAKEN when the core took the event,
- * N64C_EVENT_DONE when the event is done with, N64C_EVENT_OPEN when it is the edition's. */
+/* Pads and keyboard and mouse presence and the last pad's press: N64C_EVENT_TAKEN when the core took the event,
+ * N64C_EVENT_OPEN when it is the edition's. */
 void n64c_input_note_kbm_event(const SDL_Event *event);
 bool n64c_input_is_android_back(const SDL_Event *event);
 bool n64c_input_is_system_key(const SDL_Event *event);

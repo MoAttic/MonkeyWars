@@ -54,10 +54,9 @@ float n64c_menu_wide_pak_extend_get(void);
 #endif
 N64cMenuPointer n64c_menu_pointer_map(enum N64cPointerPage page, N64cMenuPointer pointer, int width, int height);
 int n64c_menu_pointer_inside(N64cMenuPointer pointer);
-/* Cursor state machine. The cursor starts hidden. Motion shows it and arms clicks, a touch arms clicks with no cursor,
- * and pad, dpad, hat or stick input hides it until the next motion. */
+/* Cursor state machine. The cursor starts hidden. Motion shows it and arms clicks, and pad, dpad, hat or stick input
+ * hides it until the next motion. */
 void n64c_menu_pointer_motion(void);
-void n64c_menu_pointer_touch(void);
 void n64c_menu_pointer_pad_input(void);
 /* Pad axis motion. It hides the cursor only on a real push past the threshold, never on rest, drift or jitter. The state
  * of one axis of one pad belongs to the pad (zero when it connects); returns 1 on a push. */

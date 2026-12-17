@@ -16,6 +16,7 @@
 #include <SDL3/SDL_opengl.h>
 #endif
 #include <SDL3/SDL.h>
+#include "../fast3d/f3d_msaa_gl.h"
 #include "../fast3d/f3d_world_target.h"
 #include <array>
 #include <cmath>
@@ -311,6 +312,22 @@ bool reddish(Rgb c)
     return c[0] > 120 && c[0] > c[1] + 60 && c[0] > c[2] + 60;
 }
 
+// Any resolved pixel carrying fog red, down to one sample out of eight against any combination of the four scene
+// surfaces (every surface colour has R <= 60, G >= R + 30 and B >= R + 30).
+bool part_red(Rgb c)
+{
+    return c[0] > 62 || c[0] + 20 > c[1] || c[0] + 20 > c[2];
+}
+
+int part_red_below(const Picture& p, int rows)
+{
+    int count = 0;
+    for (int y = 0; y < rows; ++y)
+        for (int x = 0; x < p.width; ++x)
+            count += part_red(p.at(x, y)) ? 1 : 0;
+    return count;
+}
+
 int reddish_below(const Picture& p, int rows)
 {
     int count = 0;
@@ -463,6 +480,7 @@ void vm_seams_at_native_scale(N64c::F3dWorldTarget& world)
 struct PillarFrame {
     float edge;
     bool left, transpose;
+    float center = 100.5f;
 };
 PillarFrame pillar_frame;
 
@@ -475,7 +493,7 @@ void draw_pillar_scene(float gap)
     };
     const auto wall = [](float along) { return 0.985f + (along - 20.0f) * (0.005f / 160.0f); };
     const float seam = 0.05f * gap;
-    const float low = 100.5f - seam, high = 100.5f + seam;
+    const float low = f.center - seam, high = f.center + seam;
     fill(quad(at(20, 20, wall(20)), at(low, 20, wall(low)), at(low, 60, wall(low)), at(20, 60, wall(20))), kWall);
     fill(quad(at(high, 20, wall(high)), at(180, 20, wall(180)), at(180, 60, wall(180)), at(high, 60, wall(high))),
          kPanelLeft);
@@ -690,6 +708,214 @@ void split_screen_views_seal_in_place(N64c::F3dWorldTarget& world)
               "4-view quadrants");
 }
 
+struct MsaaTarget {
+    GLuint framebuffer = 0, color = 0, depth = 0;
+    int width = 0, height = 0, samples = 0;
+};
+
+MsaaTarget make_msaa_target(const N64c::F3dMsaaGl& msaa, int w, int h, int samples)
+{
+    MsaaTarget t;
+    t.width = w;
+    t.height = h;
+    t.samples = samples;
+    glGenTextures(1, &t.color);
+    msaa.AllocateTexture(t.color, samples, GL_RGBA8, w, h);
+    glGenTextures(1, &t.depth);
+    msaa.AllocateTexture(t.depth, samples, GL_DEPTH24_STENCIL8, w, h);
+    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0);
+    glGenFramebuffers(1, &t.framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D_MULTISAMPLE, t.color, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D_MULTISAMPLE, t.depth, 0);
+    check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE, "the MSAA target framebuffer is complete");
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    return t;
+}
+
+void free_msaa_target(MsaaTarget& t)
+{
+    glDeleteFramebuffers(1, &t.framebuffer);
+    glDeleteTextures(1, &t.color);
+    glDeleteTextures(1, &t.depth);
+}
+
+Picture resolve_msaa(const MsaaTarget& t)
+{
+    Target resolved = make_target(t.width, t.height);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, t.framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolved.framebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glBlitFramebuffer(0, 0, t.width, t.height, 0, 0, t.width, t.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, resolved.framebuffer);
+    Picture p = read(resolved);
+    free_target(resolved);
+    return p;
+}
+
+Picture raw_msaa_picture(const N64c::F3dMsaaGl& msaa, int samples, void (*scene)())
+{
+    MsaaTarget t = make_msaa_target(msaa, kW, kH, samples);
+    scene();
+    Picture p = resolve_msaa(t);
+    free_msaa_target(t);
+    return p;
+}
+
+Picture in_place_msaa(N64c::F3dWorldTarget& world, const N64c::F3dMsaaGl& msaa, int samples, void (*scene)(),
+                      N64c::F3dWorldRect clip)
+{
+    MsaaTarget surface = make_msaa_target(msaa, kW, kH, samples);
+    glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+    scene();
+    while (glGetError() != GL_NO_ERROR) {}
+    world.SealInPlace({surface.color, surface.depth, surface.width, surface.height, surface.samples}, clip);
+    check(glGetError() == GL_NO_ERROR, "the MSAA seal produces no GL error");
+    GLint bound = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+    check((GLuint)bound == surface.framebuffer, "the MSAA seal leaves the game surface bound");
+    Picture p = resolve_msaa(surface);
+    free_msaa_target(surface);
+    return p;
+}
+
+void msaa_version_probe_checks()
+{
+    check(N64c::F3dMsaaVersionSupported("3.2.0"), "OpenGL 3.2 supports multisample textures");
+    check(N64c::F3dMsaaVersionSupported("3.3.0 Mesa 24.0"), "OpenGL 3.3 supports multisample textures");
+    check(N64c::F3dMsaaVersionSupported("4.6.0 NVIDIA"), "OpenGL 4.6 supports multisample textures");
+    check(!N64c::F3dMsaaVersionSupported("3.1.0 Mesa"), "OpenGL 3.1 does not support multisample textures");
+    check(!N64c::F3dMsaaVersionSupported("3.0.0"), "OpenGL 3.0 does not support multisample textures");
+    check(N64c::F3dMsaaVersionSupported("OpenGL ES 3.1 Mesa 24.0"), "OpenGL ES 3.1 supports multisample textures");
+    check(N64c::F3dMsaaVersionSupported("OpenGL ES 3.2"), "OpenGL ES 3.2 supports multisample textures");
+    check(!N64c::F3dMsaaVersionSupported("OpenGL ES 3.0 Mesa"), "OpenGL ES 3.0 does not support multisample textures");
+    check(!N64c::F3dMsaaVersionSupported("OpenGL ES 2.0"), "OpenGL ES 2.0 does not support multisample textures");
+    check(!N64c::F3dMsaaVersionSupported(nullptr), "null version string does not support multisample textures");
+}
+
+// Multisampled scenes: sub-pixel cracks uncover part of a pixel's samples and resolve to part fog red pixels unless the
+// seal runs per sample index before the resolve.
+void msaa_seams_sealed_before_resolve(N64c::F3dWorldTarget& world)
+{
+    msaa_version_probe_checks();
+
+    N64c::F3dMsaaGl msaa;
+    check(msaa.Init(), "context supports multisample textures for MSAA seal testing");
+    if (!msaa.Init()) return;
+
+    int tested_levels = 0;
+    for (int samples : {2, 4, 8}) {
+        if (!msaa.Supported(samples)) continue;
+        ++tested_levels;
+
+        const Picture raw = raw_msaa_picture(msaa, samples, draw_seam_scene);
+        const int raw_part_red = part_red_below(raw, kTop);
+        std::printf("world_seal: MSAA %dx raw seam scene holds %d part fog red pixels\n", samples, raw_part_red);
+        check(raw_part_red >= 20, "MSAA raw seam scene reproduces part fog red pixels after resolve");
+
+        const Picture sealed = in_place_msaa(world, msaa, samples, draw_seam_scene, {0, 0, kW, kH});
+        const int sealed_part_red = part_red_below(sealed, kTop);
+        std::printf("world_seal: MSAA %dx sealed seam scene holds %d part fog red pixels\n", samples, sealed_part_red);
+        check(sealed_part_red == 0, "MSAA sealed seam scene holds zero part fog red pixels after resolve");
+
+        bool clear_kept = true;
+        for (int y = kTop + 1; y < kSlotY0 - 1; ++y)
+            for (int x = 0; x < kW; ++x)
+                clear_kept = clear_kept && same(sealed.at(x, y), kFog);
+        check(clear_kept, "MSAA seal keeps the clear where no mesh was drawn");
+
+        bool slot_kept = true;
+        for (int y = kSlotY0 + 2; y < kSlotY1 - 2; ++y)
+            for (int x = kSlotX; x < kSlotX + kSlotWidth; ++x)
+                slot_kept = slot_kept && same(sealed.at(x, y), kFog);
+        check(slot_kept, "MSAA seal keeps a gap three pixels wide");
+
+        const Picture vm_raw = raw_msaa_picture(msaa, samples, draw_vm_seams);
+        const Picture vm_joined = raw_msaa_picture(msaa, samples, draw_vm_joined);
+        const Picture vm_sealed = in_place_msaa(world, msaa, samples, draw_vm_seams, {0, 0, kW, kH});
+        int vm_raw_seams = 0, vm_sealed_red = 0, vm_lost_sky = 0;
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x) {
+                const bool sky = part_red(vm_joined.at(x, y));
+                vm_raw_seams += part_red(vm_raw.at(x, y)) && !sky;
+                vm_sealed_red += part_red(vm_sealed.at(x, y)) && !sky;
+                vm_lost_sky += sky && !same(vm_sealed.at(x, y), vm_raw.at(x, y));
+            }
+        std::printf("world_seal: MSAA %dx VM scene: %d raw seam pixels, %d red after seal, %d sky changed\n", samples,
+                    vm_raw_seams, vm_sealed_red, vm_lost_sky);
+        check(vm_raw_seams >= 30, "MSAA VM scene reproduces part red seam pixels");
+        check(vm_sealed_red == 0, "MSAA VM scene leaves zero part red seam pixels after resolve");
+        check(vm_lost_sky == 0, "MSAA VM scene keeps sky and anti-aliased sky edges");
+
+        const Picture vm_clipped = in_place_msaa(world, msaa, samples, draw_vm_seams, {0, 0, 200, kH});
+        int inside_red = 0, outside_changed = 0;
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x) {
+                if (x < 200) inside_red += part_red(vm_clipped.at(x, y)) && !part_red(vm_joined.at(x, y));
+                else outside_changed += !same(vm_clipped.at(x, y), vm_raw.at(x, y));
+            }
+        check(inside_red == 0, "MSAA clipped seal closes every seam inside the clip");
+        check(outside_changed == 0, "MSAA clipped seal touches no pixel outside the clip");
+
+        const Picture crease = in_place_msaa(world, msaa, samples, draw_crease_scene, {0, 0, kW, kH});
+        check(part_red_below(crease, kH) == 0, "MSAA concave crease holds no part fog red pixel");
+    }
+    check(tested_levels >= 1 && msaa.Supported(4), "MSAA 4x seal was tested");
+
+    if (msaa.Supported(4)) {
+        // Place the crack at 100.375 so it hits a 4x MSAA sample directly (0.375 on Mesa's rotated grid), proving the
+        // raw pillar frames carry part red seams and the MSAA seal removes every one.
+        int pillar_raw_red_frames = 0, pillar_red_frames = 0, pillar_frames = 0;
+        for (const bool transpose : {false, true})
+            for (const bool left : {true, false})
+                for (float edge = left ? 96.0f : 101.0f; left ? edge < 100.30f : edge <= 106.0f; edge += 0.5f) {
+                    pillar_frame = {edge, left, transpose, 100.375f};
+                    const Picture raw = raw_msaa_picture(msaa, 4, draw_pillar_seam);
+                    const Picture joined = raw_msaa_picture(msaa, 4, draw_pillar_joined);
+                    const Picture sealed = in_place_msaa(world, msaa, 4, draw_pillar_seam, {0, 0, kW, kH});
+                    int raw_red = 0, red = 0;
+                    for (int y = 0; y < kH; ++y)
+                        for (int x = 0; x < kW; ++x) {
+                            const bool sky = part_red(joined.at(x, y));
+                            raw_red += part_red(raw.at(x, y)) && !sky;
+                            red += part_red(sealed.at(x, y)) && !sky;
+                        }
+                    ++pillar_frames;
+                    pillar_raw_red_frames += raw_red > 0;
+                    pillar_red_frames += red > 0;
+                }
+        std::printf("world_seal: MSAA 4x pillar sweep: %d frames, %d raw red, %d with part red seam after seal\n",
+                    pillar_frames, pillar_raw_red_frames, pillar_red_frames);
+        check(pillar_raw_red_frames >= 20, "MSAA 4x pillar sweep reproduces part red seam frames before seal");
+        check(pillar_red_frames == 0, "MSAA 4x pillar sweep leaves zero part red seam frames");
+
+        // Fallback when MSAA textures are unsupported or absent: no GL errors, bound target preserved, pixels intact.
+        MsaaTarget surface = make_msaa_target(msaa, kW, kH, 4);
+        glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+        draw_seam_scene();
+        const Picture before = resolve_msaa(surface);
+        glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
+        while (glGetError() != GL_NO_ERROR) {}
+        world.ForceMsaaUnsupported();
+        world.SealInPlace({surface.color, surface.depth, surface.width, surface.height, surface.samples},
+                          {0, 0, kW, kH});
+        world.ResetMsaaCaps();
+        world.SealInPlace({0, 0, surface.width, surface.height, surface.samples}, {0, 0, kW, kH});
+        check(glGetError() == GL_NO_ERROR, "unsupported MSAA seal fallback produces no GL error");
+        GLint bound = 0;
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+        check((GLuint)bound == surface.framebuffer, "unsupported MSAA seal fallback leaves surface bound");
+        const Picture after = resolve_msaa(surface);
+        bool unchanged = true;
+        for (int y = 0; y < kH; ++y)
+            for (int x = 0; x < kW; ++x)
+                unchanged = unchanged && same(before.at(x, y), after.at(x, y));
+        check(unchanged, "unsupported MSAA seal fallback leaves surface pixels untouched");
+        free_msaa_target(surface);
+    }
+}
+
 void run()
 {
     prepare_scene();
@@ -771,6 +997,7 @@ void run()
     seam_beside_nearer_pillar(world);
     in_place_seal_touches_only_its_clip(world);
     split_screen_views_seal_in_place(world);
+    msaa_seams_sealed_before_resolve(world);
 
     world.Destroy();
     glDeleteProgram(scene_program);
@@ -804,7 +1031,8 @@ int main()
         SDL_Quit();
         return 1;
     }
-    std::printf("world_seal (%s): renderer %s\n", api_name, (const char*)glGetString(GL_RENDERER));
+    std::printf("world_seal (%s): renderer %s version %s\n", api_name, (const char*)glGetString(GL_RENDERER),
+                (const char*)glGetString(GL_VERSION));
     run();
     std::printf("world_seal (%s): %d checks, %d failures\n", api_name, checks, failures);
     SDL_GL_DestroyContext(ctx);

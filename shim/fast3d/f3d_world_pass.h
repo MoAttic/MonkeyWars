@@ -22,10 +22,12 @@ inline F3dWorldRect IntersectRect(const F3dWorldRect& a, const F3dWorldRect& b)
     const int x1 = std::min(a.x + a.width, b.x + b.width), y1 = std::min(a.y + a.height, b.y + b.height);
     return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
 }
-// A single sampled game surface as the seal reads it in place: its colour and depth texture names and its size.
+// A game surface as the seal reads it in place: its colour and depth texture names, its size, and its sample count
+// (1 for a single sampled GL_TEXTURE_2D surface; greater than 1 for a GL_TEXTURE_2D_MULTISAMPLE surface).
 struct F3dWorldSurface {
     uint32_t color, depth;
     int width, height;
+    int samples = 1;
 };
 class F3dWorldPass {
   public:

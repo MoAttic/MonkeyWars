@@ -141,6 +141,46 @@ static inline void f3d_gl_format_error(F3dGlStatus status, const char *renderer,
              windows ? " or install the Microsoft OpenCL and OpenGL Compatibility Pack from the Microsoft Store" : "");
 }
 
+// The OpenGL library a window opens: the system one (opengl32.dll from System32, libGL elsewhere) or the bundled
+// software one (Mesa llvmpipe; on Windows software\opengl32.dll beside the game, elsewhere LIBGL_ALWAYS_SOFTWARE).
+typedef enum { F3D_GL_LIBRARY_SYSTEM = 0, F3D_GL_LIBRARY_SOFTWARE } F3dGlLibrary;
+
+// The first library: the software one only when r_renderer software asks for it and it is there to load.
+static inline F3dGlLibrary f3d_gl_first_library(bool software_requested, bool software_available)
+{
+    return software_requested && software_available ? F3D_GL_LIBRARY_SOFTWARE : F3D_GL_LIBRARY_SYSTEM;
+}
+
+typedef enum { F3D_GL_STEP_RUN = 0, F3D_GL_STEP_RETRY_SOFTWARE, F3D_GL_STEP_REFUSE } F3dGlStep;
+
+// What follows opening a library: run on a context that passes f3d_gl_check. A system library that opened no context or
+// failed the check is replaced by the software one once, when it is there. Anything else is refused.
+static inline F3dGlStep f3d_gl_next_step(bool opened, F3dGlStatus status, F3dGlLibrary in_use, bool software_available)
+{
+    if (opened && status == F3D_GL_OK)
+        return F3D_GL_STEP_RUN;
+    if (in_use == F3D_GL_LIBRARY_SYSTEM && software_available)
+        return F3D_GL_STEP_RETRY_SOFTWARE;
+    return F3D_GL_STEP_REFUSE;
+}
+
+// The one log line of a move to the software library.
+static inline void f3d_gl_format_fallback(bool opened, const char *renderer, const char *version, const char *library,
+                                          char *out, size_t capacity)
+{
+    if (!out || !capacity)
+        return;
+    const char *path = library && *library ? library : "?";
+    if (!opened) {
+        snprintf(out, capacity, "boot-gl: the system OpenGL opened no context; using the software OpenGL %s", path);
+        return;
+    }
+    char label[160];
+    f3d_gl_driver_label(renderer, version, label, sizeof label);
+    snprintf(out, capacity, "boot-gl: the system OpenGL (%s) cannot run MonkeyWars; using the software OpenGL %s",
+             label, path);
+}
+
 // The one log line that names what was detected.
 static inline void f3d_gl_format_log(F3dGlStatus status, const char *renderer, const char *version, const char *missing,
                                      char *out, size_t capacity)

@@ -79,7 +79,14 @@ if(NOT fast3d_imgui_patched EQUAL 0)
 endif()
 
 find_package(Threads REQUIRED)
-if(WIN32)
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    # x86_64 imports no opengl32.dll (fast3d/f3d_gl_import.h): every export is a thunk the window binds to the OpenGL
+    # library SDL loaded, the system one or the bundled software one.
+    add_library(fast3d_gl_import STATIC "${fast3d_dir}/f3d_gl_import_win.c")
+    target_compile_options(fast3d_gl_import PRIVATE -Wall -Wextra -Werror)
+    add_library(OpenGL::GL INTERFACE IMPORTED)
+    target_link_libraries(OpenGL::GL INTERFACE fast3d_gl_import)
+elseif(WIN32)
     find_package(OpenGL REQUIRED)
 elseif(ANDROID)
     # The NDK has no system packages: the four libraries LUS uses are built from pinned sources, and the GL backend
@@ -1818,6 +1825,10 @@ else()
     target_compile_definitions(n64c_fast3d PRIVATE N64C_F3D_NO_EGL)
 endif()
 target_compile_options(n64c_fast3d PRIVATE -Wall -Wextra -Werror)
+if(TARGET fast3d_gl_import)
+    # The window opens the system OpenGL and falls back to software\opengl32.dll (fast3d/f3d_mesa_bundle.h).
+    target_compile_definitions(n64c_fast3d PRIVATE RAGE_GL_RUNTIME_IMPORT=1)
+endif()
 add_executable(n64c_f3d_replay "${fast3d_dir}/f3d_replay.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
 target_link_libraries(n64c_f3d_replay PRIVATE n64c_fast3d)
 target_compile_options(n64c_f3d_replay PRIVATE -Wall -Wextra -Werror)

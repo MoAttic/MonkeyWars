@@ -278,6 +278,25 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
         if (!write_file(path, files[i].bytes, files[i].size, false, err, err_cap))
             return false;
     }
+    if (!payload->software_count)
+        return true;
+    char software_dir[INST_PATH];
+    if (snprintf(software_dir, sizeof software_dir, "%s/%s", install_dir, INST_SHIMMY_SOFTWARE_DIR) >=
+        (int)sizeof software_dir) {
+        snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+        return false;
+    }
+    if (!shimmy_desktop_mkdir_p(software_dir, err, err_cap))
+        return false;
+    for (size_t i = 0; i < payload->software_count; i++) {
+        const InstShimmyFile *file = &payload->software[i];
+        if (snprintf(path, sizeof path, "%s/%s", software_dir, file->name) >= (int)sizeof path) {
+            snprintf(err, err_cap, "Install folder path too long: %.400s", install_dir);
+            return false;
+        }
+        if (!write_file(path, file->bytes, file->size, false, err, err_cap))
+            return false;
+    }
     return true;
 }
 

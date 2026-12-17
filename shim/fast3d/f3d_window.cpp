@@ -17,8 +17,12 @@
 #include <climits>
 #include <algorithm>
 #include <cstdlib>
+#include <string>
 #ifdef _WIN32
 #include <windows.h>
+#endif
+#if RAGE_GL_RUNTIME_IMPORT
+#include "f3d_gl_import.h"
 #endif
 
 static N64cF3dGlKnownHook g_gl_known_hook = nullptr;
@@ -39,8 +43,11 @@ static void gl_call_failed(const char* call)
 static bool file_exists(const char *path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES; }
 
 // Mesa's D3D12 driver _exit()s at the first draw when its sibling DLLs are absent: refuse before that, naming the file.
-static void require_mesa_bundle()
+// The bundled llvmpipe comes from a libgallium_wgl.dll too and needs none of them.
+static void require_mesa_bundle(const char *renderer)
 {
+    if (!f3d_mesa_is_d3d12(renderer))
+        return;
     HMODULE gallium = GetModuleHandleA("libgallium_wgl.dll");
     char path[MAX_PATH];
     if (!gallium || !GetModuleFileNameA(gallium, path, sizeof path))
@@ -53,6 +60,136 @@ static void require_mesa_bundle()
 }
 #endif
 static void* gl_loader(const char* name, void*) { return reinterpret_cast<void*>(SDL_GL_GetProcAddress(name)); }
+
+#if RAGE_GL_RUNTIME_IMPORT
+// The game's folder, where the software folder sits (SDL_GetBasePath ends in a separator).
+static const char* game_folder()
+{
+    const char* base = SDL_GetBasePath();
+    return base ? base : "";
+}
+
+// Whether the bundled software OpenGL is whole beside the game. A missing DLL is named once.
+static bool software_gl_bundled()
+{
+    const char* missing = f3d_mesa_software_missing(game_folder(), file_exists);
+    char path[1024];
+    if (missing && f3d_mesa_software_path(game_folder(), missing, path, sizeof path))
+        std::fprintf(stderr, "boot-gl: no bundled software OpenGL (%s is missing)\n", path);
+    return !missing;
+}
+
+// Each opengl32 export resolves in the module SDL loaded: the one wglMakeCurrent, a plain export no wglGetProcAddress
+// serves, comes from. GetProcAddress on that module, never wglGetProcAddress, whose misses some drivers return as small
+// nonzero values.
+static void* gl_import_resolve(const char* name, void* module)
+{
+    return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(module), name));
+}
+
+static bool bind_gl_imports()
+{
+    HMODULE module = nullptr;
+    const SDL_FunctionPointer make_current = SDL_GL_GetProcAddress("wglMakeCurrent");
+    if (!make_current ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(make_current), &module)) {
+        std::fprintf(stderr, "boot-gl: the loaded OpenGL library has no wglMakeCurrent to bind the GL entry points to\n");
+        return false;
+    }
+    char path[MAX_PATH] = "";
+    GetModuleFileNameA(module, path, MAX_PATH);
+    const size_t bound = f3d_gl_import_bind(gl_import_resolve, module);
+    std::fprintf(stderr, "boot-gl: bound %lu of %lu opengl32 entry points to %s\n", (unsigned long)bound,
+                 (unsigned long)f3d_gl_import_count(), path);
+    return true;
+}
+
+// Points SDL at the bundled software OpenGL. Its opengl32.dll is loaded here first with its own folder searched, so
+// the libgallium_wgl.dll it imports comes from the software folder too; SDL's later load of the same path takes this
+// module. llvmpipe is asked for by name (Mesa reads GALLIUM_DRIVER with GetEnvironmentVariableA), so the D3D12 driver
+// and its dxil.dll never load; a user's own GALLIUM_DRIVER stays.
+static bool use_software_gl(std::string& library)
+{
+    char path[1024];
+    if (!f3d_mesa_software_path(game_folder(), "opengl32.dll", path, sizeof path))
+        return false;
+    library = path;
+    if (!GetEnvironmentVariableA("GALLIUM_DRIVER", nullptr, 0))
+        SetEnvironmentVariableA("GALLIUM_DRIVER", "llvmpipe");
+    SetEnvironmentVariableA("LIBGL_ALWAYS_SOFTWARE", "1");
+    const int count = MultiByteToWideChar(CP_UTF8, 0, path, -1, nullptr, 0);
+    std::wstring wide(count > 0 ? (size_t)count : 1, L'\0');
+    if (count > 0)
+        MultiByteToWideChar(CP_UTF8, 0, path, -1, wide.data(), count);
+    // Held for the life of the process: the context and every bound entry point live in it.
+    if (!LoadLibraryExW(wide.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
+        std::fprintf(stderr, "boot-gl: cannot load %s (Windows error %lu)\n", path, (unsigned long)GetLastError());
+        return false;
+    }
+    return SDL_SetHint(SDL_HINT_OPENGL_LIBRARY, path);
+}
+#else
+static bool use_software_gl(std::string& library)
+{
+    library = "llvmpipe (LIBGL_ALWAYS_SOFTWARE=1)";
+    SDL_setenv_unsafe("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+    return true;
+}
+#endif
+
+// SDL's video subsystem, the window and its context, opened on the library SDL is pointed at. False with SDL's error
+// when any step fails; what opened stays for close_gl_window.
+static bool open_gl_window(const char* gameName, uint32_t width, uint32_t height, SDL_Window*& window,
+                           SDL_GLContext& context, bool& video, bool& fullScreen)
+{
+    if (!video) {
+        if (!SDL_Init(SDL_INIT_VIDEO))
+            return false;
+        video = true;
+    }
+    // Default (compatibility) context: the OpenGL backend draws without a vertex array object
+    // outside Apple/GLES builds, which a core profile rejects. Depth for the game's z-buffer.
+#ifdef __ANDROID__
+    // Android has OpenGL ES only (LUS USE_OPENGLES, shaders #version 300 es).
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#endif
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    fullScreen = false;
+#if defined(__ANDROID__) && RAGE_NATIVE_SETTINGS
+    // SDLActivity enters immersive mode and enables display cutouts on fullscreen creation.
+    window = SDL_CreateWindow(gameName, (int)width, (int)height, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN);
+    fullScreen = true;
+#else
+    window = SDL_CreateWindow(gameName, (int)width, (int)height,
+                              SDL_WINDOW_OPENGL | n64c_window_mode_flags(N64C_WIN_WINDOWED));
+#endif
+    if (window)
+        context = SDL_GL_CreateContext(window);
+    return window && context;
+}
+
+// Takes down what open_gl_window opened, the video subsystem last, so SDL unloads the OpenGL library and a reopen loads
+// the one it is pointed at next. A window takes one pixel format for its life, so the reopen makes a new window.
+static void close_gl_window(SDL_Window*& window, SDL_GLContext& context, bool& video)
+{
+    if (context) {
+        (void)SDL_GL_MakeCurrent(window, nullptr);
+        SDL_GL_DestroyContext(context);
+        context = nullptr;
+    }
+    if (window) {
+        SDL_DestroyWindow(window);
+        window = nullptr;
+    }
+    if (video) {
+        SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        video = false;
+    }
+}
 
 // The window and context are gone before the dialog, so the message is not hidden behind a black GL window.
 static void show_gl_error(const char* text, bool headless)
@@ -186,113 +323,120 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
     // that ends at the software rasterizer, which Mesa serves through the same GL path.
     f3d_registry_build(&mRegistry, f3d_gpu_system_probe());
     f3d_registry_resolve(&mRegistry, mRendererChoice.c_str(), mAdapterChoice.c_str(), &mSelection);
-    if (mSelection.renderer == F3D_RENDERER_SOFTWARE)
-        SDL_setenv_unsafe("LIBGL_ALWAYS_SOFTWARE", "1", 1);
     std::fprintf(stderr, "boot-gl: renderer choice %s adapter %s resolved to %s%s\n", mRendererChoice.c_str(),
                  mAdapterChoice.c_str(), f3d_renderer_name(mSelection.renderer),
                  mSelection.renderer_fell_back || mSelection.adapter_fell_back ? " (fell back)" : "");
-#endif
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::fprintf(stderr, "f3d window: SDL_Init: %s\n", SDL_GetError());
-        std::exit(1);
-    }
-    mVideo = true;
-    // Default (compatibility) context: the OpenGL backend draws without a vertex array object
-    // outside Apple/GLES builds, which a core profile rejects. Depth for the game's z-buffer.
-#ifdef __ANDROID__
-    // Android has OpenGL ES only (LUS USE_OPENGLES, shaders #version 300 es).
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-#endif
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    mFullScreen = false;
-#if defined(__ANDROID__) && RAGE_NATIVE_SETTINGS
-    // SDLActivity enters immersive mode and enables display cutouts on fullscreen creation.
-    mWindow = SDL_CreateWindow(gameName, (int)width, (int)height, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN);
-    mFullScreen = true;
+    const bool softwareRequested = mSelection.renderer == F3D_RENDERER_SOFTWARE;
 #else
-    mWindow = SDL_CreateWindow(gameName, (int)width, (int)height,
-                               SDL_WINDOW_OPENGL | n64c_window_mode_flags(N64C_WIN_WINDOWED));
+    const bool softwareRequested = false;
 #endif
-    if (mWindow)
-        mContext = SDL_GL_CreateContext(mWindow);
-#if RAGE_NATIVE_SETTINGS
-    if ((!mWindow || !mContext) && mSelection.renderer != F3D_RENDERER_SOFTWARE) {
-        std::fprintf(stderr, "boot-gl: hardware context failed (%s), falling back to software\n", SDL_GetError());
-        if (mWindow) {
-            SDL_DestroyWindow(mWindow);
-            mWindow = nullptr;
-        }
-        SDL_QuitSubSystem(SDL_INIT_VIDEO);
-        mVideo = false;
-        SDL_setenv_unsafe("LIBGL_ALWAYS_SOFTWARE", "1", 1);
-        mSelection.renderer = F3D_RENDERER_SOFTWARE;
-        mSelection.renderer_fell_back = true;
-        if (SDL_Init(SDL_INIT_VIDEO)) {
-            mVideo = true;
-#ifdef __ANDROID__
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    // The software OpenGL: on x86_64 Windows Mesa's opengl32.dll in the software folder beside the game, when it is
+    // there; on Linux and Android Mesa's llvmpipe through LIBGL_ALWAYS_SOFTWARE (RAGE_NATIVE_SETTINGS builds).
+#if RAGE_GL_RUNTIME_IMPORT
+    const bool softwareAvailable = software_gl_bundled();
+#elif RAGE_NATIVE_SETTINGS && !defined(_WIN32)
+    const bool softwareAvailable = true;
+#else
+    const bool softwareAvailable = false;
 #endif
-            SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
-            SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-            mWindow = SDL_CreateWindow(gameName, (int)width, (int)height,
-                                       SDL_WINDOW_OPENGL | n64c_window_mode_flags(N64C_WIN_WINDOWED));
-            if (mWindow)
-                mContext = SDL_GL_CreateContext(mWindow);
-        }
-    }
-#endif
-    if (!mWindow || !mContext) {
-        std::fprintf(stderr, "f3d window: %s\n", SDL_GetError());
-        std::exit(1);
-    }
-#ifdef _WIN32
-    require_mesa_bundle();
-#endif
-    if (!n64c_input_start(mWindow, mHeadless)) {
-        std::fprintf(stderr, "f3d input: %s\n", SDL_GetError());
-        std::exit(1);
-    }
-    if (!SDL_GL_MakeCurrent(mWindow, mContext))
-        gl_call_failed("SDL_GL_MakeCurrent");
-    // Which GPU or software rasterizer serves the picture is part of every run log (perf and bug reports need it).
+    // The system library opens first: a hardware driver is never replaced while it can run the renderer.
+    F3dGlLibrary library = f3d_gl_first_library(softwareRequested, softwareAvailable);
+    std::string softwareLibrary;
+    if (library == F3D_GL_LIBRARY_SOFTWARE && !use_software_gl(softwareLibrary))
+        library = F3D_GL_LIBRARY_SYSTEM;
+    // The driver's strings are copied: a library that fails is unloaded before its name goes to the log and the dialog.
+    std::string rendererText, versionText;
     const char *renderer = nullptr, *version = nullptr;
-    if (auto getString = reinterpret_cast<decltype(&glGetString)>(SDL_GL_GetProcAddress("glGetString"))) {
-        renderer = reinterpret_cast<const char *>(getString(0x1F01));
-        version = reinterpret_cast<const char *>(getString(0x1F02));
-        std::fprintf(stderr, "boot-gl: renderer=%s version=%s\n", renderer ? renderer : "?", version ? version : "?");
+    for (;;) {
+        const bool opened = open_gl_window(gameName, width, height, mWindow, mContext, mVideo, mFullScreen);
+        if (!opened && !mVideo) {
+            std::fprintf(stderr, "f3d window: SDL_Init: %s\n", SDL_GetError());
+            std::exit(1);
+        }
+        renderer = version = nullptr;
+        char missing[64] = "";
+        F3dGlStatus gl_status = F3D_GL_OLD_VERSION;
+        if (opened) {
+            if (!SDL_GL_MakeCurrent(mWindow, mContext))
+                gl_call_failed("SDL_GL_MakeCurrent");
+            // Which GPU or software rasterizer serves the picture is part of every run log (perf and bug reports need it).
+            if (auto getString = reinterpret_cast<decltype(&glGetString)>(SDL_GL_GetProcAddress("glGetString"))) {
+                const char *r = reinterpret_cast<const char *>(getString(0x1F01));
+                const char *v = reinterpret_cast<const char *>(getString(0x1F02));
+                rendererText = r ? r : "";
+                versionText = v ? v : "";
+                renderer = r ? rendererText.c_str() : nullptr;
+                version = v ? versionText.c_str() : nullptr;
+                std::fprintf(stderr, "boot-gl: renderer=%s version=%s\n", renderer ? renderer : "?",
+                             version ? version : "?");
+            }
+            // Refuse a host that cannot run the renderer before Fast3D makes its first GL call through a NULL pointer.
+            gl_status = f3d_gl_check(renderer, version, gl_loader, nullptr, missing, sizeof missing);
+        } else {
+            std::fprintf(stderr, "boot-gl: no OpenGL context: %s\n", SDL_GetError());
+        }
+        const F3dGlStep step = f3d_gl_next_step(opened, gl_status, library, softwareAvailable);
+        if (step == F3D_GL_STEP_RUN)
+            break;
+        if (step == F3D_GL_STEP_RETRY_SOFTWARE) {
+            close_gl_window(mWindow, mContext, mVideo);
+            if (use_software_gl(softwareLibrary)) {
+                char line[1536];
+                f3d_gl_format_fallback(opened, renderer, version, softwareLibrary.c_str(), line, sizeof line);
+                std::fprintf(stderr, "%s\n", line);
+                library = F3D_GL_LIBRARY_SOFTWARE;
 #if RAGE_NATIVE_SETTINGS
-        f3d_registry_note_active(&mRegistry, F3D_RENDERER_OPENGL, renderer);
+                mSelection.renderer = F3D_RENDERER_SOFTWARE;
+                mSelection.renderer_fell_back = true;
 #endif
-    }
-    // The crash report names the GPU from here on, whatever fails next.
-    if (g_gl_known_hook)
-        g_gl_known_hook(renderer ? renderer : "", version ? version : "");
-    if (const char *layer = f3d_gl_translation_layer(renderer, version))
-        std::fprintf(stderr, "boot-gl: OpenGL is served through %s\n", layer);
-    // Refuse a host that cannot run the renderer before Fast3D makes its first GL call through a NULL pointer.
-    char missing[64];
-    const F3dGlStatus gl_status = f3d_gl_check(renderer, version, gl_loader, nullptr, missing, sizeof missing);
-    if (gl_status != F3D_GL_OK) {
+                continue;
+            }
+            // The bundle would not load: the system driver's refusal stands.
+        }
+        if (!opened) {
+            std::fprintf(stderr, "f3d window: %s\n", SDL_GetError());
+            std::exit(1);
+        }
         char line[512], text[1024];
         f3d_gl_format_log(gl_status, renderer, version, missing, line, sizeof line);
         std::fprintf(stderr, "%s\n", line);
+        if (g_gl_known_hook)
+            g_gl_known_hook(renderer ? renderer : "", version ? version : "");
 #ifdef _WIN32
         constexpr bool windows = true;
 #else
         constexpr bool windows = false;
 #endif
         f3d_gl_format_error(gl_status, renderer, version, missing, windows, text, sizeof text);
-        SDL_GL_DestroyContext(mContext);
-        SDL_DestroyWindow(mWindow);
+        // The window and context go before the dialog; SDL's video stays up for its message box.
+        if (mContext)
+            SDL_GL_DestroyContext(mContext);
+        if (mWindow)
+            SDL_DestroyWindow(mWindow);
         mContext = nullptr;
         mWindow = nullptr;
         show_gl_error(text, mHeadless);
         std::fflush(stderr);
+        std::exit(1);
+    }
+#if RAGE_NATIVE_SETTINGS
+    f3d_registry_note_active(&mRegistry, F3D_RENDERER_OPENGL, renderer);
+#endif
+    // The crash report names the GPU from here on, whatever fails next.
+    if (g_gl_known_hook)
+        g_gl_known_hook(renderer ? renderer : "", version ? version : "");
+    if (const char *layer = f3d_gl_translation_layer(renderer, version))
+        std::fprintf(stderr, "boot-gl: OpenGL is served through %s\n", layer);
+#ifdef _WIN32
+    require_mesa_bundle(renderer);
+#endif
+#if RAGE_GL_RUNTIME_IMPORT
+    // Every GL call of the renderer and GLEW goes through these thunks: bound before the first one.
+    if (!bind_gl_imports())
+        std::exit(1);
+#endif
+    if (!n64c_input_start(mWindow, mHeadless)) {
+        std::fprintf(stderr, "f3d input: %s\n", SDL_GetError());
         std::exit(1);
     }
 #if RAGE_NATIVE_SETTINGS

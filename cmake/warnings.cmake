@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+include("${CMAKE_CURRENT_LIST_DIR}/win.cmake")
+function(rw_warnings target)
+    rage_win_compat(${target})
+    set_target_properties(${target} PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4 /WX)
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+endfunction()

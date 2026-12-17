@@ -1,0 +1,249 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Host-side release checks. Only live map sections and defined symbols count. */
+#define _POSIX_C_SOURCE 200809L
+#include <ctype.h>
+#include <fnmatch.h>
+#include <regex.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+typedef struct Rule {
+    struct Rule *next;
+    char *pattern;
+    bool reported;
+} Rule;
+
+static Rule *symbols, *objects;
+static bool denied;
+
+static void fail(const char *reason) {
+    fprintf(stderr, "release audit: %s\n", reason);
+    exit(2);
+}
+
+static FILE *open_input(const char *path) {
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        perror(path);
+        exit(2);
+    }
+    return file;
+}
+
+static void finish(FILE *file) {
+    if (ferror(file) || fclose(file)) fail("input read failed");
+}
+
+static void add(Rule **list, const char *pattern) {
+    Rule *item = calloc(1, sizeof *item);
+    if (!item || !(item->pattern = strdup(pattern))) fail("out of memory");
+    item->next = *list;
+    *list = item;
+}
+
+static Rule *read_rules(const char *path, bool sdk) {
+    FILE *file = open_input(path);
+    Rule *names = NULL;
+    char *line = NULL;
+    size_t cap = 0;
+    const char *ws = " \t\r\n";
+    while (getline(&line, &cap, file) >= 0) {
+        line[strcspn(line, "#")] = 0;
+        char *key = strtok(line, ws);
+        if (!key) continue;
+        char *value = strtok(NULL, ws);
+        if (!sdk) {
+            if (value) fail("expected one switch per line");
+            add(&names, key);
+        } else {
+            if (!value || strtok(NULL, ws)) fail("expected a rule type and glob");
+            if (!strcmp(key, "symbol")) add(&symbols, value);
+            else if (!strcmp(key, "object")) add(&objects, value);
+            else fail("unknown SDK rule type");
+        }
+    }
+    finish(file);
+    free(line);
+    if (sdk && !symbols) fail("no SDK symbol rules");
+    return names;
+}
+
+static void check(Rule *list, const char *name) {
+    for (Rule *r = list; r; r = r->next) {
+        if (!fnmatch(r->pattern, name, 0)) {
+            fprintf(stderr, "DENY %s %s (matched %s)\n", list == symbols ? "symbol" : "object",
+                    name, r->pattern);
+            denied = true;
+        }
+    }
+}
+
+static void symbol(char *name, bool pe) {
+    check(symbols, name);
+    if (!pe) return;
+    if (!strncmp(name, "__imp_", 6)) name += 6;
+    char *at = strrchr(name, '@');
+    if (at && at[1] && !at[1 + strspn(at + 1, "0123456789")]) *at = 0;
+    check(symbols, name);
+    if (*name == '_' || *name == '@') check(symbols, name + 1);
+}
+
+static void object(char *path) {
+    check(objects, path);
+    char *base = strrchr(path, '/');
+    if (base) check(objects, base + 1);
+}
+
+static void pattern(regex_t *re, const char *text) {
+    if (regcomp(re, text, REG_EXTENDED)) fail("invalid audit expression");
+}
+
+static void map(FILE *file, bool pe) {
+    regex_t sym, obj;
+    pattern(&sym, "^[[:space:]]+0x[[:xdigit:]]+[[:space:]]+([^[:space:]]+)([[:space:]]+=.*)?[[:space:]]*$");
+    pattern(&obj, "(^|[[:space:]])0x[[:xdigit:]]+[[:space:]]+0x[[:xdigit:]]+[[:space:]]+(.+\\.(o|obj|a)(\\([^()]+\\))?)[[:space:]]*$");
+    char *line = NULL;
+    size_t cap = 0;
+    bool memory = false, live = false, output = false, names = false, paths = false, end = false;
+    while (getline(&line, &cap, file) >= 0) {
+        if (strstr(line, "Linker script and memory map")) {
+            if (!memory || live) fail("expected a single final GNU ld map");
+            live = true;
+        }
+        if (!live && strstr(line, "Memory Configuration")) memory = true;
+        if (!live) continue;
+        if (!strncmp(line, "OUTPUT(", 7)) output = true;
+        if (!strncmp(line, "Cross Reference Table", 21)) end = true;
+        if (end) continue;
+        regmatch_t match[3];
+        if (!regexec(&sym, line, 2, match, 0)) {
+            line[match[1].rm_eo] = 0;
+            symbol(line + match[1].rm_so, pe);
+            names = true;
+        } else if (!regexec(&obj, line, 3, match, 0)) {
+            line[match[2].rm_eo] = 0;
+            char *path = line + match[2].rm_so;
+            for (char *p = path; *p; ++p) if (*p == '\\') *p = '/';
+            object(path);
+            size_t len = strlen(path);
+            char *member = strrchr(path, '(');
+            if (member && path[len - 1] == ')') {
+                path[len - 1] = 0;
+                *member++ = 0;
+                object(path);
+                object(member);
+            }
+            paths = true;
+        }
+    }
+    free(line);
+    regfree(&obj);
+    regfree(&sym);
+    if (!output || !names || !paths) fail("incomplete link map");
+}
+
+static void binary(const char *path, const char *nm, bool pe) {
+    FILE *rows = tmpfile(), *errors = tmpfile();
+    if (!rows || !errors) fail("cannot create symbol streams");
+    pid_t pid = fork();
+    if (pid < 0) fail("cannot start nm");
+    if (pid == 0) {
+        if (dup2(fileno(rows), 1) < 0 || dup2(fileno(errors), 2) < 0) _exit(126);
+        execlp(nm, nm, "--format=posix", "--defined-only", "--", path, (char *)NULL);
+        _exit(127);
+    }
+    int status;
+    if (waitpid(pid, &status, 0) != pid || !WIFEXITED(status) || WEXITSTATUS(status))
+        fail("nm failed");
+    rewind(errors);
+    if (fgetc(errors) != EOF) fail("nm emitted a warning");
+    finish(errors);
+    rewind(rows);
+    regex_t re;
+    pattern(&re, "^([^[:space:]]+)[[:space:]]+[A-Za-z?][[:space:]]+[[:xdigit:]]+([[:space:]]+[[:xdigit:]]+)?[[:space:]]*$");
+    size_t cap = 0;
+    char *line = NULL;
+    bool found = false;
+    while (getline(&line, &cap, rows) >= 0) {
+        regmatch_t match[2];
+        if (!line[strspn(line, " \t\r\n")]) continue;
+        if (regexec(&re, line, 2, match, 0)) fail("unrecognized nm output");
+        line[match[1].rm_eo] = 0;
+        symbol(line, pe);
+        found = true;
+    }
+    finish(rows);
+    free(line);
+    regfree(&re);
+    if (!found) fail("no defined symbols");
+}
+
+static Rule *lookup(Rule *list, const char *name) {
+    for (; list; list = list->next) if (!strcmp(list->pattern, name)) return list;
+    return NULL;
+}
+
+static void switches(FILE *file, Rule *census, Rule *keep) {
+    char *word = NULL;
+    size_t cap = 0, len = 0;
+    for (;;) {
+        int ch = fgetc(file);
+        if (ch == '_' || isalnum(ch)) {
+            if (len + 1 >= cap) {
+                cap = cap ? cap * 2 : 128;
+                word = realloc(word, cap);
+                if (!word) fail("out of memory");
+            }
+            word[len++] = (char)ch;
+            continue;
+        }
+        if (len) {
+            word[len] = 0;
+            bool prefixed = !strncmp(word, "RW_", 3) || !strncmp(word, "N64C_", 5) ||
+                            !strncmp(word, "RAGE_", 5);
+            if (prefixed) word[strspn(word, "ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")] = 0;
+            Rule *rule = lookup(census, word);
+            if ((prefixed || rule) && !lookup(keep, word) && (!rule || !rule->reported)) {
+                if (rule) {
+                    denied = true;
+                    rule->reported = true;
+                    fprintf(stderr, "Forbidden switch: %s\n", word);
+                } else {
+                    fprintf(stderr, "Unlisted switch: %s\n", word);
+                    add(&keep, word);
+                }
+            }
+            len = 0;
+        }
+        if (ch == EOF) break;
+    }
+}
+
+int main(int argc, char **argv) {
+    if (argc < 4) fail("expected mode, artifact and rules");
+    FILE *file = open_input(argv[2]);
+    if (!strcmp(argv[1], "switches") && argc == 5) {
+        Rule *census = read_rules(argv[3], false);
+        if (!census) fail("empty switch census");
+        switches(file, census, read_rules(argv[4], false));
+    } else if (!strcmp(argv[1], "sdk")) {
+        read_rules(argv[3], true);
+        unsigned char magic[4];
+        if (fread(magic, 1, 4, file) != 4) fail("truncated artifact");
+        rewind(file);
+        bool pe = !memcmp(magic, "MZ", 2);
+        if (pe || !memcmp(magic, "\177ELF", 4)) {
+            if (argc != 4 && !(argc == 6 && !strcmp(argv[4], "--nm"))) fail("expected --nm TOOL");
+            binary(argv[2], argc == 6 ? argv[5] : "nm", pe);
+        } else {
+            if (argc != 4 && !(argc == 5 && !strcmp(argv[4], "--pe-map"))) fail("expected --pe-map");
+            map(file, argc == 5);
+        }
+    } else fail("expected sdk or switches");
+    finish(file);
+    return denied ? 1 : 0;
+}

@@ -1,0 +1,129 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Keep port audit findings closed: no fake #line in shim/, no retired Fast3D/UI hacks,
+# clean edition split (I9), single frame pacing (B10), and no host Controls overlay.
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ROOT=$(CDPATH= cd -- "$HERE/.." && pwd -P)
+fail=0
+bad() { printf 'FAIL %s\n' "$*" >&2; fail=1; }
+
+# R21/I9/B10: no #line directives in shim/.
+hits=$(find "$ROOT/shim" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' -o -name '*.inc' \) -print0 |
+    xargs -0 grep -En '^[[:space:]]*#[[:space:]]*line[[:space:]]+[0-9]+' || true)
+[ -z "$hits" ] || bad "fake #line directive in shim/: $hits"
+
+# R22: no retired hacks in shim/fast3d.
+for tok in kNativeUiRetiredFast3dMenuHacks MenuOptionsLeftSideblock N64C_REPLAY_INHERITED_SURFACE \
+    N64C_REPLAY_GAME_SURFACE '(void)same_topology'; do
+    if grep -RqF -- "$tok" "$ROOT/shim/fast3d"; then
+        bad "R22: $tok is back in shim/fast3d"
+    fi
+done
+
+# O19: native options cleanup.
+for tok in OPT_LABEL_EDGE options_center_columns label_edge; do
+    if grep -Fq "$tok" "$ROOT"/code/ui/native_options*; then
+        bad "O19: $tok is back in native_options"
+    fi
+done
+[ "$(grep -Fh 'room += 2 * sizeof(OptImage)' "$ROOT"/code/ui/native_options* | wc -l | tr -d '[:space:]')" -eq 1 ] ||
+    bad "O19: room += 2 * sizeof(OptImage) count != 1"
+[ "$(grep -Fh '.measure = configure_measure_panel_width' "$ROOT"/code/ui/native_options* | wc -l | tr -d '[:space:]')" -eq 1 ] ||
+    bad "O19: configure_measure_panel_width registration count != 1"
+if grep -Fq 'configure_measure_panel_width(sample_cap' "$ROOT"/code/ui/native_options*; then
+    bad "O19: stray configure_measure_panel_width(sample_cap"
+fi
+if grep -Fq 'GAME_SKIP_INTRO_ROW' "$ROOT"/code/ui/native_options*; then
+    bad "O19: the unread GAME_SKIP_INTRO_ROW is back in native_options"
+fi
+
+# Menu, prompt and input leftovers of the second audit (G4, G16, N8, N9, R1, I8, I14).
+menu_hack() { # file, fixed text, finding
+    if grep -Fq -- "$2" "$ROOT/$1"; then bad "$3: '$2' is back in $1"; fi
+}
+menu_hack code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c 'spriteResource == 0x12D' G4
+menu_hack code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c '"PRESS ANY BUTTON"' G4
+menu_hack code/game/src/UI/SMOS/CONTROLLER/math_controller_events.c 'CONTROLLER_PAK_SCREEN' G16
+menu_hack code/game/src/FRONTEND/WIDGET/WIDGET_DRAWTEXTWIDGET.c 'memcmp(text, "BUTTON"' N8
+menu_hack code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_DISPATCHPLAYMODEEVENT.c 'TAIL_TICKS' N9
+menu_hack shim/fast3d/f3d_pak_wide.h 'kPakMenuOwner' R1
+menu_hack shim/fast3d/f3d_pak_wide.h 'y >= 200.0f' R1
+menu_hack shim/input/n64c_binds.c 'int s = 4;' I8
+menu_hack shim/input/n64c_padproc.h 'percent == 24' I14
+menu_hack shim/input/n64c_padproc.h 'percent == 50' I14
+
+# R21: frame layer reads no debug switch; HUD owns movie frame rate.
+if grep -Eq 'n64c_debug|N64cDebug' "$ROOT/shim/fast3d/f3d_frame_layer.cpp"; then
+    bad "R21: f3d_frame_layer.cpp reads a debug switch"
+fi
+grep -Fq 'n64c_hud_frame_rate_for' "$ROOT/code/ui/n64c_menu_native.c" ||
+    bad "R21: HUD no longer owns movie frame rate"
+
+# R14: shim/render contains only the 5 live files, and retired symbols stay gone.
+render_files=$(ls "$ROOT/shim/render" | LC_ALL=C sort | tr '\n' ' ')
+[ "$render_files" = "native_bind_caps.c native_bind_caps.h native_render.c native_render.h native_report.h " ] ||
+    bad "R14: unexpected shim/render contents: $render_files"
+for tok in n64c_native_ui_commit_frame n64c_native_ui_latch_frame n64c_native_ui_submit_ \
+    n64c_ui_emit_hud n64c_native_scene_ n64c_texcache_ compose_native_ui; do
+    if find "$ROOT/shim" "$ROOT/code/ui" "$ROOT/code/sys" "$ROOT/code/game/src" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) -print0 |
+        xargs -0 grep -Fq "$tok"; then
+        bad "R14: $tok is back"
+    fi
+done
+
+# R16: banned files and tokens stay gone.
+for gone in shim/fast3d/f3d_menu_motion.h shim/n64c_controls.c shim/n64c_controls.h \
+    shim/fast3d/f3d_controls_overlay.cpp shim/fast3d/f3d_controls_overlay.h shim/tests/test_controls_overlay.cpp; do
+    [ ! -e "$ROOT/$gone" ] || bad "banned file is back: $gone"
+done
+for tok in MenuMotion MenuTween MenuDifferences MenuSignature smooth_transitions; do
+    if find "$ROOT/shim" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) -print0 |
+        xargs -0 grep -Fq "$tok"; then
+        bad "R16: $tok is back in shim/"
+    fi
+done
+
+# I9: edition split for n64c_input and n64c_menu.
+for pair in "shim/input:n64c_input" "code/ui:n64c_menu"; do
+    folder=${pair%%:*}
+    stem=${pair#*:}
+    for rel in "$folder/$stem.c" "$folder/${stem}_edition.h"; do
+        if grep -Fq 'RAGE_NATIVE_SETTINGS' "$ROOT/$rel"; then
+            bad "I9: $rel knows an edition"
+        fi
+    done
+    for ed in native oracle; do
+        rel="$folder/${stem}_${ed}.c"
+        if grep -Eq '^[[:space:]]*#[[:space:]]*(if|ifdef|ifndef|elif)[^A-Za-z0-9_].*RAGE_NATIVE_SETTINGS' "$ROOT/$rel"; then
+            bad "I9: $rel branches on RAGE_NATIVE_SETTINGS"
+        fi
+    done
+    hooks=$(grep -Eo "${stem}_ed_[A-Za-z0-9_]+\(" "$ROOT/$folder/${stem}_edition.h" | sed 's/($//' | LC_ALL=C sort -u)
+    hcount=$(printf '%s\n' "$hooks" | grep -c .)
+    [ "$hcount" -ge 10 ] || bad "I9: ${stem}_edition.h declares only $hcount hooks"
+    for ed in native oracle; do
+        for h in $hooks; do
+            grep -Eq "${h}\(" "$ROOT/$folder/${stem}_${ed}.c" || bad "I9: ${stem}_${ed}.c missing $h"
+        done
+    done
+done
+grep -Fq 'n64c_input_native.c' "$ROOT/shim/cmake/n64compat.cmake" || bad "I9: missing native units in n64compat.cmake"
+grep -Fq 'n64c_input_oracle.c' "$ROOT/shim/cmake/n64compat.cmake" || bad "I9: missing oracle units in n64compat.cmake"
+
+# B10: single frame pacing in shim/boot/frame.c.
+frame="$ROOT/shim/boot/frame.c"
+for tok in fixed_gap last_flip have_flip; do
+    if grep -Fq "$tok" "$frame"; then
+        bad "B10: $tok is back in frame.c"
+    fi
+done
+for fn in flip_vi present unlock_configure unlock_rate_setup unlock_commit flip_interpolated \
+    present_decoupled render_pacer_reset render_pacer_unbind sleep_ns wait_swap menu_boost_sync; do
+    cnt=$(grep -Ec "^(static )?(int|void|long long) ${fn}\(" "$frame")
+    [ "$cnt" -eq 1 ] || bad "B10: $fn defined $cnt times in frame.c"
+done
+
+[ "$fail" -eq 0 ] || exit 1
+echo "port clean: ok"

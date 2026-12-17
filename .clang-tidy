@@ -1,0 +1,7 @@
+Checks: '-*,clang-analyzer-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,bugprone-*,portability-*'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '(^|/)(src|tests)/.*'
+CheckOptions:
+  bugprone-easily-swappable-parameters.MinimumLength: '4'
+
+# Optional Annex K APIs are unavailable on supported Linux C libraries.

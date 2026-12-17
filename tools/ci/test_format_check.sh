@@ -1,0 +1,84 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Unit tests for tools/ci/format-check.sh.
+set -eu
+
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd -P)
+SCRIPT="$HERE/format-check.sh"
+
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+make_repo() {
+    dir=$1
+    mkdir -p "$dir"
+    git -C "$dir" init -q
+    git -C "$dir" config user.name "mo"
+    git -C "$dir" config user.email "me@itsmo.me"
+    for rel in \
+        port.json code/sys/n64/keep code/qcommon/keep code/sys/keep \
+        code/renderer/keep code/client/keep code/ui/keep code/game/g_public.h \
+        shim/keep packaging/keep tests/iface/keep tests/install/keep \
+        cmake/shim.cmake tools/ci/check.sh; do
+        mkdir -p "$dir/$(dirname "$rel")"
+        if [ "$rel" = "port.json" ]; then
+            printf '{"format": 1}\n' > "$dir/$rel"
+        else
+            printf 'x\n' > "$dir/$rel"
+        fi
+    done
+    cp -- "$SCRIPT" "$dir/tools/ci/format-check.sh"
+}
+
+# 1. Rejects undeclared root entry while allowing examples.
+r1="$tmp/r1"
+make_repo "$r1"
+mkdir -p "$r1/examples/mods" "$r1/rogue_dir"
+printf 'x\n' > "$r1/examples/mods/keep"
+printf 'x\n' > "$r1/rogue_dir/file.txt"
+git -C "$r1" add .
+git -C "$r1" commit -q -m "init"
+rc=0
+err=$(cd "$r1" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -Fq "unexpected top-level entry rogue_dir"
+! printf '%s\n' "$err" | grep -Fq "unexpected top-level entry examples"
+
+# 2. Accepts standard GitHub workflows, rejects extra workflow.
+r2="$tmp/r2"
+make_repo "$r2"
+mkdir -p "$r2/.github/workflows"
+printf 'name: ci\n' > "$r2/.github/workflows/ci.yml"
+printf 'name: rel\n' > "$r2/.github/workflows/release.yml"
+git -C "$r2" add .
+git -C "$r2" commit -q -m "init"
+(cd "$r2" && sh tools/ci/format-check.sh --strict) | grep -Fq "format: ok"
+
+printf 'name: extra\n' > "$r2/.github/workflows/extra.yml"
+rc=0
+err=$(cd "$r2" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -Fq "extra workflow .github/workflows/extra.yml"
+
+# 3. Rejects tracked .py files and python shebangs.
+r3="$tmp/r3"
+make_repo "$r3"
+printf 'print(1)\n' > "$r3/tools/stray.py"
+git -C "$r3" add .
+git -C "$r3" commit -q -m "init"
+rc=0
+err=$(cd "$r3" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -iq "python"
+
+rm -f -- "$r3/tools/stray.py"
+printf '#!/usr/bin/env %s3\nprint(1)\n' python > "$r3/tools/stray"
+git -C "$r3" add -A
+git -C "$r3" commit -q -m "shebang"
+rc=0
+err=$(cd "$r3" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -iq "python"
+
+echo "test_format_check: ok"

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+cmake_minimum_required(VERSION 3.28)
+set(work "${CMAKE_CURRENT_BINARY_DIR}/prepare-errors")
+file(MAKE_DIRECTORY "${work}")
+set(base "${work}/sample")
+set(prepare "${PREPARE}" --compiler "${CC}" --source "${base}.C" --output "${base}.i"
+    --stubs "${base}.stubs.c" --inventory "${base}.json" --depfile "${base}.d" -- -DNON_MATCHING)
+file(WRITE "${base}.C" "#ifdef NON_MATCHING\n#error first\n#error second\n#else\nint fallback;\n#endif\n")
+file(REMOVE "${base}.i" "${base}.stubs.c" "${base}.json")
+execute_process(COMMAND ${prepare} RESULT_VARIABLE status ERROR_VARIABLE errors)
+if(status EQUAL 0 OR NOT errors MATCHES "first" OR NOT errors MATCHES "second"
+    OR EXISTS "${base}.i" OR EXISTS "${base}.stubs.c" OR EXISTS "${base}.json")
+    message(FATAL_ERROR "Invalid body produced output or lost diagnostics: ${errors}")
+endif()
+file(WRITE "${base}.C" "extern void n64c_missing_marker_z(void);\nextern void\n n64c_missing_marker_a (void);\nextern void n64c_missing_marker_z(void);\nextern char n64c_data_marker_x;\n")
+execute_process(COMMAND ${prepare} COMMAND_ERROR_IS_FATAL ANY)
+file(READ "${base}.json" inventory)
+string(JSON count LENGTH "${inventory}" missing)
+string(JSON first GET "${inventory}" missing 0)
+string(JSON data GET "${inventory}" data 0)
+if(NOT count EQUAL 2 OR NOT first STREQUAL "a" OR NOT data STREQUAL "x")
+    message(FATAL_ERROR "Marker inventory mismatch: ${inventory}")
+endif()

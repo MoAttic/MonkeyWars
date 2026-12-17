@@ -14,6 +14,9 @@
 #include "COMMON/TRIPLE.H"
 #include "RENDER/LINKED_BUILDCOLOREDRIBBONVERTICES.H"
 #include "LISTS/LISTS.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 
 /* Detaches an entity from linked effects while preserving their transforms and lifetimes; the unsigned offset-to-pointer cast preserves matrix-address scheduling and addition operand order. */
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
@@ -83,6 +86,11 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #endif
 #line 37
     edges = count - 1;
+#if RAGE_NATIVE_SETTINGS
+    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
+                                    (uintptr_t)&clock->matrix[g_lightingBufferIndex],
+                                    &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+#endif
 #if __SIZEOF_POINTER__ > 4
     gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &clock->matrix[g_lightingBufferIndex], G_MTX_LOAD);
 #else
@@ -104,6 +112,11 @@ void Fx_DrawColoredRibbon(VertexArena *pool, RibbonActor *actor, GameplayCamera 
 #else
 #line 43
         gSPVertex(g_displayListCursor++, vertices, count, 0);
+#endif
+#if RAGE_NATIVE_SETTINGS
+        R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
+                                        (uintptr_t)&next->matrix[g_lightingBufferIndex],
+                                        &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
 #endif
 #if __SIZEOF_POINTER__ > 4
         gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &next->matrix[g_lightingBufferIndex], G_MTX_LOAD);

@@ -19,6 +19,9 @@
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 
 _Static_assert(__builtin_offsetof(Shared_PosePartEntry, u.b.flags) == 0x65, "model part flag offset");
 
@@ -768,6 +771,23 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                 } else {
                     packMtx(out, *cur);
                 }
+#if RAGE_NATIVE_SETTINGS
+                {
+                    const PoseMatrix *src = scaled ? &m : cur;
+                    const float inv_fix = 1.0f / 65536.0f;
+                    float bone_f32[16];
+                    int r;
+                    for (r = 0; r < 4; ++r) {
+                        bone_f32[r * 4 + 0] = (*src)[r][0] * inv_fix;
+                        bone_f32[r * 4 + 1] = (*src)[r][1] * inv_fix;
+                        bone_f32[r * 4 + 2] = (*src)[r][2] * inv_fix;
+                        bone_f32[r * 4 + 3] = (r == 3) ? 1.0f : 0.0f;
+                    }
+                    R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_ACTOR_BONE, (uint32_t)i,
+                                         ((uint64_t)(uint32_t)actor->animationResourceId << 16) | (uint32_t)count,
+                                         (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
+                }
+#endif
             }
             dt = osGetCount() - g_actorPoseTiming.start;
             if (g_gameFrameCounter != g_actorPoseTiming.frame) {

@@ -29,12 +29,5 @@ struct DrawContext {
     // full-screen fill/fade transform drawn over it after capture.
     int cover_fb = -1;
     CoverFade cover_fade{};
-    // Interpolated replay texture cache reuse: when the live texture cache matches this snapshot's epoch,
-    // remap snapshot RDRAM pointers back to guest_lo before falling back to decoding from the snapshot.
-    const uint8_t* snapshot_lo = nullptr;
-    const uint8_t* snapshot_hi = nullptr;
-    const uint8_t* guest_lo = nullptr;
-    // Answered by the run: true if a replay draw missed the live cache and inserted a snapshot-backed texture.
-    bool inserted_snapshot_texture = false;
 };
 } // namespace N64c

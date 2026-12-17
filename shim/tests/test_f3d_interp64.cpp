@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// On 64-bit host-arena builds, display-list roots and projection matrices live at 64-bit host addresses
-// inside mem->base rather than at 32-bit KSEG0 addresses. Frame-unlock projection interpolation must match
-// n64c_f3d_world_range registrations against 32-bit guest display-list addresses and resolve the projection
-// matrix offset relative to mem->base so turning interpolates smoothly between game ticks.
+// End-to-end 64-bit host-arena test for engine-level frame-unlock interpolation across:
+// - 1P camera + held view weapon + actor transform
+// - Multi-viewport split screen (2P, 3P, 4P, and 32P) with zero hardcoded viewport limits
+// - Independent per-viewport camera cut/respawn snapping without stalling other viewports
 #include "../gfx/n64c_dl.h"
 #include "n64c_f3d.h"
+#include "renderer/r_interp.h"
 #include "ui/n64c_hud.h"
 #include <cmath>
 #include <cstdint>
@@ -27,13 +28,13 @@ static void write_cmd(uint8_t* base, uint32_t phys, uint32_t w0, uint32_t w1)
     std::memcpy(base + phys, pair, sizeof pair);
 }
 
-static void encode_mtx(uint8_t* base, uint32_t phys, const float mf[4][4])
+static void encode_mtx(uint8_t* base, uint32_t phys, const float mf[16])
 {
     int32_t words[16] = {};
     for (int i = 0; i < 4; ++i) {
         for (int j = 0; j < 4; j += 2) {
-            const int32_t a = static_cast<int32_t>(std::lround(mf[i][j] * 65536.0f));
-            const int32_t b = static_cast<int32_t>(std::lround(mf[i][j + 1] * 65536.0f));
+            const int32_t a = static_cast<int32_t>(std::lround(mf[i * 4 + j] * 65536.0f));
+            const int32_t b = static_cast<int32_t>(std::lround(mf[i * 4 + j + 1] * 65536.0f));
             words[i * 2 + j / 2] = static_cast<int32_t>((static_cast<uint32_t>(a) & 0xffff0000u) |
                                                         ((static_cast<uint32_t>(b) >> 16) & 0x0000ffffu));
             words[8 + i * 2 + j / 2] = static_cast<int32_t>(((static_cast<uint32_t>(a) & 0x0000ffffu) << 16) |
@@ -43,17 +44,26 @@ static void encode_mtx(uint8_t* base, uint32_t phys, const float mf[4][4])
     std::memcpy(base + phys, words, sizeof words);
 }
 
-static void yaw_projection(float degrees, float out[4][4])
+static void yaw_projection(float degrees, float out[16])
 {
     const float rad = degrees * 0.01745329252f;
     const float c = std::cos(rad), s = std::sin(rad);
     std::memset(out, 0, sizeof(float) * 16);
-    out[0][0] = c;
-    out[0][2] = -s;
-    out[1][1] = 1.0f;
-    out[2][0] = s;
-    out[2][2] = c;
-    out[3][3] = 1.0f;
+    out[0] = c;
+    out[2] = -s;
+    out[5] = 1.0f;
+    out[8] = s;
+    out[10] = c;
+    out[15] = 1.0f;
+}
+
+static void translation_mtx(float x, float y, float z, float out[16])
+{
+    std::memset(out, 0, sizeof(float) * 16);
+    out[0] = out[5] = out[10] = out[15] = 1.0f;
+    out[12] = x;
+    out[13] = y;
+    out[14] = z;
 }
 
 int main(int argc, char** argv)
@@ -64,8 +74,6 @@ int main(int argc, char** argv)
     check(f3d != nullptr, "open software offscreen renderer");
     n64c_f3d_unlock(f3d, 1);
 
-    // Offset base inside the heap allocation so (uintptr_t)base & 0x00ffffffu is guaranteed non-zero,
-    // matching 4 KiB-aligned 64-bit host arenas.
     constexpr uint32_t kRamSize = 0x100000u;
     constexpr uint32_t kOffset = 0x12340u;
     std::vector<uint8_t> backing(kRamSize + kOffset, 0);
@@ -73,82 +81,126 @@ int main(int argc, char** argv)
     const N64cGfxMem mem = {base, kRamSize - 1u, 0};
 
     constexpr uint32_t kDlPhys = 0x001000u;
-    constexpr uint32_t kMtxPhys = 0x002000u;
+    constexpr uint32_t kMtxBasePhys = 0x004000u;
     constexpr uint32_t kFbPhys1 = 0x040000u;
     constexpr uint32_t kFbPhys2 = 0x060000u;
     constexpr uint32_t kDlGuest = 0x80000000u | kDlPhys;
-    constexpr uint32_t kMtxGuest = 0x80000000u | kMtxPhys;
 
-    // F3DEX2: G_SETCIMG (320px RGBA16), G_MTX (projection | load | nopush -> params 0x06 ^ 0x01 = 0x07), G_ENDDL.
-    int dummy_camera = 0;
-    const auto run_frame = [&](uint32_t fb_phys, float yaw_deg) {
-        float proj[4][4];
+    // -------------------------------------------------------------------------
+    // 1. Single-player camera + held weapon + actor interpolation on 64-bit host arena
+    // -------------------------------------------------------------------------
+    R_InterpGlobalReset();
+    int cam0 = 0;
+    int weapon0 = 0;
+    const auto run_1p = [&](uint32_t fb_phys, float yaw_deg, bool with_weapon, float weapon_x) {
+        R_InterpGlobalBeginTick();
+        float proj[16];
         yaw_projection(yaw_deg, proj);
-        encode_mtx(base, kMtxPhys, proj);
-        write_cmd(base, kDlPhys + 0x00, 0xFF10013Fu, 0x80000000u | fb_phys);
-        write_cmd(base, kDlPhys + 0x08, 0xDA380007u, kMtxGuest);
-        write_cmd(base, kDlPhys + 0x10, 0xDF000000u, 0x00000000u);
-        n64c_f3d_world_range(base + kDlPhys, base + kDlPhys, base + kDlPhys + 0x18, &dummy_camera, base + kMtxPhys);
+        const uint32_t proj_phys = kMtxBasePhys;
+        const uint32_t wpn_phys = kMtxBasePhys + 0x40u;
+        encode_mtx(base, proj_phys, proj);
+        R_InterpGlobalRecord((uint64_t)(uintptr_t)&cam0, R_INTERP_CAMERA_PROJ, 0, 1,
+                             (uintptr_t)(base + proj_phys), proj, R_INTERP_FLAG_NONE);
+
+        uint32_t off = 0;
+        write_cmd(base, kDlPhys + off, 0xFF10013Fu, 0x80000000u | fb_phys); off += 8;
+        write_cmd(base, kDlPhys + off, 0xDA380007u, 0x80000000u | proj_phys); off += 8;
+        if (with_weapon) {
+            float wpn[16];
+            translation_mtx(weapon_x, 0.0f, 0.0f, wpn);
+            encode_mtx(base, wpn_phys, wpn);
+            R_InterpGlobalRecord((uint64_t)(uintptr_t)&weapon0, R_INTERP_ACTOR_BONE, 0, 7,
+                                 (uintptr_t)(base + wpn_phys), wpn, R_INTERP_FLAG_NONE);
+            write_cmd(base, kDlPhys + off, 0x00000000u, N64C_DL_TAG_WEAPON_BEGIN); off += 8;
+            write_cmd(base, kDlPhys + off, 0xDA380003u, 0x80000000u | wpn_phys); off += 8;
+            write_cmd(base, kDlPhys + off, 0x00000000u, N64C_DL_TAG_WEAPON_END); off += 8;
+        }
+        write_cmd(base, kDlPhys + off, 0xDF000000u, 0x00000000u); off += 8;
+        n64c_f3d_world_range(base + kDlPhys, base + kDlPhys, base + kDlPhys + off, &cam0, base + proj_phys);
 
         n64c_f3d_group_begin(f3d);
         N64cDlStats stats = {};
         const int cmds = n64c_f3d_run(f3d, &mem, kDlGuest, &stats);
-        check(cmds > 0 && !stats.bad && !stats.unknown, "run frame display list");
+        check(cmds > 0 && !stats.bad && !stats.unknown, "run 1P frame display list");
         return n64c_f3d_group_end(f3d);
     };
 
-    const int g1 = run_frame(kFbPhys1, 0.0f);
-    check(g1 == 1, "first frame records group without prior camera");
-
-    const int g2 = run_frame(kFbPhys2, 6.0f);
-    check(g2 == 3, "second frame with rotated projection activates interpolation on 64-bit host arena");
-
-    const uint64_t serial = n64c_f3d_interp_select(f3d, kFbPhys2, 0);
-    check(serial != 0, "interp_select finds replay for latched 64-bit surface");
+    check(run_1p(kFbPhys1, 0.0f, false, 0.0f) == 1, "first 1P tick records baseline without prior transform");
+    check(run_1p(kFbPhys2, 6.0f, false, 0.0f) == 3, "second 1P tick activates engine interpolation");
+    check(n64c_f3d_interp_select(f3d, kFbPhys2, 0) != 0, "interp_select finds 1P retained frame");
     check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "interp_draw succeeds at alpha 0.5");
+    check(n64c_f3d_interp_active_transforms(f3d) == 1, "1P camera alone interpolates 1 active transform");
     check(n64c_f3d_interp_draw(f3d, 1.0f) == 1, "interp_draw succeeds at alpha 1.0");
-    check(n64c_f3d_interp_weapon_blended(f3d) == 0, "a view with no held weapon blends no weapon matrix");
 
-    // A held weapon: its modelview matrix is rebuilt every game tick (bob, sway, recoil) and the camera projection it
-    // moves with is blended between ticks, so the weapon's matrix must be blended too or it swims against the world
-    // and snaps back at the next tick. The world draw tags the weapon's commands in its own list.
-    constexpr uint32_t kWeaponMtxPhys = 0x003000u;
-    constexpr uint32_t kWeaponCmd = kDlPhys + 0x18u;
-    const auto run_weapon_frame = [&](uint32_t fb_phys, float yaw_deg, float weapon_x) {
-        float proj[4][4];
-        yaw_projection(yaw_deg, proj);
-        encode_mtx(base, kMtxPhys, proj);
-        const float weapon[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {weapon_x, 0, 0, 1}};
-        encode_mtx(base, kWeaponMtxPhys, weapon);
-        write_cmd(base, kDlPhys + 0x00, 0xFF10013Fu, 0x80000000u | fb_phys);
-        write_cmd(base, kDlPhys + 0x08, 0xDA380007u, kMtxGuest);
-        write_cmd(base, kDlPhys + 0x10, 0x00000000u, N64C_DL_TAG_WEAPON_BEGIN);
-        write_cmd(base, kWeaponCmd, 0xDA380003u, 0x80000000u | kWeaponMtxPhys);
-        write_cmd(base, kDlPhys + 0x20, 0x00000000u, N64C_DL_TAG_WEAPON_END);
-        write_cmd(base, kDlPhys + 0x28, 0xDF000000u, 0x00000000u);
-        n64c_f3d_world_range(base + kDlPhys, base + kDlPhys, base + kDlPhys + 0x30, &dummy_camera, base + kMtxPhys);
-        n64c_f3d_group_begin(f3d);
-        N64cDlStats stats = {};
-        const int cmds = n64c_f3d_run(f3d, &mem, kDlGuest, &stats);
-        check(cmds > 0 && !stats.bad && !stats.unknown, "run weapon frame display list");
-        return n64c_f3d_group_end(f3d);
-    };
-    // The frame before this one drew no weapon, so there is nothing to pair its matrix with.
-    check(run_weapon_frame(kFbPhys1, 8.0f, 1.0f) == 3, "first weapon frame still blends the camera projection");
-    check(n64c_f3d_interp_select(f3d, kFbPhys1, 0) != 0, "interp_select finds the first weapon frame");
-    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "interp_draw of the first weapon frame");
-    check(n64c_f3d_interp_weapon_blended(f3d) == 0, "no weapon matrix pairs with a frame that drew none");
-    check(run_weapon_frame(kFbPhys2, 10.0f, 2.0f) == 3, "second weapon frame blends the camera projection");
-    check(n64c_f3d_interp_select(f3d, kFbPhys2, 0) != 0, "interp_select finds the second weapon frame");
-    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "interp_draw of the second weapon frame");
-    check(n64c_f3d_interp_weapon_blended(f3d) == 1, "the held weapon's matrix blends with the camera projection");
-    // Static frame (identical projection and weapon matrices): reuses the rendered game surface without snapshot replay.
-    check(run_weapon_frame(kFbPhys1, 10.0f, 2.0f) == 3, "static weapon frame still reports interpolatable group");
-    check(n64c_f3d_interp_select(f3d, kFbPhys1, 0) != 0, "interp_select finds static frame");
-    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "static frame reuses rendered game surface at intermediate alpha");
-    check(n64c_f3d_interp_weapon_blended(f3d) == 1, "static frame preserves weapon blended count");
+    // First tick introducing a held weapon: camera interpolates (1), weapon snaps cleanly on first appearance.
+    check(run_1p(kFbPhys1, 8.0f, true, 1.0f) == 3, "first weapon tick keeps camera interpolating");
+    check(n64c_f3d_interp_select(f3d, kFbPhys1, 0) != 0, "interp_select finds first weapon tick");
+    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "interp_draw succeeds on first weapon tick");
+    check(n64c_f3d_interp_active_transforms(f3d) == 1, "newly appeared weapon snaps while camera moves");
+
+    // Second weapon tick: both camera and weapon interpolate (2 active transforms).
+    check(run_1p(kFbPhys2, 10.0f, true, 2.0f) == 3, "second weapon tick interpolates camera and weapon");
+    check(n64c_f3d_interp_select(f3d, kFbPhys2, 0) != 0, "interp_select finds second weapon tick");
+    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "interp_draw succeeds on second weapon tick");
+    check(n64c_f3d_interp_active_transforms(f3d) == 2, "camera + held weapon interpolate 2 transforms");
+
+    // Static tick: identical transforms reuse game surface directly with 0 moved transforms.
+    check(run_1p(kFbPhys1, 10.0f, true, 2.0f) == 3, "static tick stays retained");
+    check(n64c_f3d_interp_select(f3d, kFbPhys1, 0) != 0, "interp_select finds static tick");
+    check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "static tick reuses game surface");
+    check(n64c_f3d_interp_active_transforms(f3d) == 0, "static tick reports 0 moving transforms");
+
+    // -------------------------------------------------------------------------
+    // 2. Multi-viewport split screen (2P, 3P, 4P, and 32P) + independent cut snapping
+    // -------------------------------------------------------------------------
+    const int view_counts[] = {2, 3, 4, 32};
+    for (int views : view_counts) {
+        R_InterpGlobalReset();
+        std::vector<int> cams((size_t)views, 0);
+        const auto run_split = [&](uint32_t fb_phys, float base_yaw, int cut_view) {
+            R_InterpGlobalBeginTick();
+            if (cut_view >= 0 && cut_view < views) {
+                n64c_f3d_camera_cut(&cams[(size_t)cut_view]);
+            }
+            uint32_t off = 0;
+            write_cmd(base, kDlPhys + off, 0xFF10013Fu, 0x80000000u | fb_phys); off += 8;
+            for (int v = 0; v < views; ++v) {
+                const uint32_t mtx_phys = kMtxBasePhys + (uint32_t)v * 0x40u;
+                float proj[16];
+                yaw_projection(base_yaw + (float)v * 3.0f, proj);
+                encode_mtx(base, mtx_phys, proj);
+                R_InterpGlobalRecord((uint64_t)(uintptr_t)&cams[(size_t)v], R_INTERP_CAMERA_PROJ, 0, 1,
+                                     (uintptr_t)(base + mtx_phys), proj, R_INTERP_FLAG_NONE);
+                const uint32_t view_start = off;
+                write_cmd(base, kDlPhys + off, 0xDA380007u, 0x80000000u | mtx_phys); off += 8;
+                n64c_f3d_world_range(base + kDlPhys, base + kDlPhys + view_start, base + kDlPhys + off,
+                                     &cams[(size_t)v], base + mtx_phys);
+            }
+            write_cmd(base, kDlPhys + off, 0xDF000000u, 0x00000000u); off += 8;
+
+            n64c_f3d_group_begin(f3d);
+            N64cDlStats stats = {};
+            const int cmds = n64c_f3d_run(f3d, &mem, kDlGuest, &stats);
+            check(cmds > 0 && !stats.bad && !stats.unknown, "run multi-viewport split frame");
+            return n64c_f3d_group_end(f3d);
+        };
+
+        check(run_split(kFbPhys1, 0.0f, -1) == 1, "split-screen tick 1 establishes baseline");
+        check(run_split(kFbPhys2, 5.0f, -1) == 3, "split-screen tick 2 activates interpolation across all views");
+        check(n64c_f3d_interp_select(f3d, kFbPhys2, 1) != 0, "split-screen sequence select accepts active cameras");
+        check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "split-screen interp_draw renders at alpha 0.5");
+        check(n64c_f3d_interp_active_transforms(f3d) == (unsigned)views,
+              "every active split-screen viewport camera interpolates");
+
+        // Cut viewport 0 (respawn/teleport) while viewports 1..views-1 continue moving smoothly.
+        check(run_split(kFbPhys1, 10.0f, 0) == 3, "single-viewport cut keeps remaining viewports interpolating");
+        check(n64c_f3d_interp_select(f3d, kFbPhys1, 0) != 0, "post-cut split frame selected");
+        check(n64c_f3d_interp_draw(f3d, 0.5f) == 1, "post-cut split frame draws cleanly");
+        check(n64c_f3d_interp_active_transforms(f3d) == (unsigned)(views - 1),
+              "cut viewport snaps while all other viewports keep interpolating");
+    }
 
     n64c_f3d_close(f3d);
-    std::puts("PASS: 64-bit host-arena projection interpolation");
+    std::puts("PASS: 64-bit host-arena engine interpolation (1P, 2P, 3P, 4P, 32P)");
     return 0;
 }

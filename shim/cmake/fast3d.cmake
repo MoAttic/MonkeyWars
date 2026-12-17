@@ -500,29 +500,6 @@ ${texture_resolve}")
 endif()
 if(RAGE_NATIVE_SETTINGS)
     # The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
-    fast3d_patch("bool Interpreter::TextureCacheLookup(int i, const TextureCacheKey& key) {\n    TextureCacheMap::iterator it = mTextureCache.map.find(key);"
-        "bool Interpreter::TextureCacheLookup(int i, const TextureCacheKey& key) {
-    TextureCacheMap::iterator it = mTextureCache.map.end();
-    const bool in_snapshot = mN64cDraw->snapshot_lo != nullptr && key.texture_addr >= mN64cDraw->snapshot_lo &&
-                             key.texture_addr < mN64cDraw->snapshot_hi;
-    if (in_snapshot) {
-        TextureCacheKey guest_key = key;
-        auto remap = [&](const uint8_t* p) -> const uint8_t* {
-            return (p >= mN64cDraw->snapshot_lo && p < mN64cDraw->snapshot_hi)
-                       ? mN64cDraw->guest_lo + (size_t)(p - mN64cDraw->snapshot_lo)
-                       : p;
-        };
-        guest_key.texture_addr = remap(key.texture_addr);
-        guest_key.palette_addrs[0] = remap(key.palette_addrs[0]);
-        guest_key.palette_addrs[1] = remap(key.palette_addrs[1]);
-        it = mTextureCache.map.find(guest_key);
-    }
-    if (it == mTextureCache.map.end()) {
-        it = mTextureCache.map.find(key);
-        if (it == mTextureCache.map.end() && in_snapshot) {
-            mN64cDraw->inserted_snapshot_texture = true;
-        }
-    }")
     fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
         "void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements,
                       N64c::DrawContext& draw) {
@@ -1987,6 +1964,9 @@ target_include_directories(n64c_fast3d PUBLIC "${fast3d_dir}")
 target_include_directories(n64c_fast3d PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/fast3d-sides")
 target_link_libraries(n64c_fast3d PRIVATE fast3d_stb)
 target_link_libraries(n64c_fast3d PUBLIC rage_fast3d n64compat)
+if(TARGET rw_renderer)
+    target_link_libraries(n64c_fast3d PUBLIC rw_renderer)
+endif()
 if(RAGE_NATIVE_SETTINGS)
     include("${CMAKE_CURRENT_LIST_DIR}/fast3d_native_shadow.cmake")
 endif()

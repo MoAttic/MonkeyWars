@@ -611,67 +611,26 @@ static void test_matrix_hook(void)
     n64c_dl_arena_free(&arena);
 }
 #if RAGE_NATIVE_SETTINGS
-/* The held weapon's matrices are the ones loaded between its begin and end markers in execution order, including
- * those a called list loads; the frame-rate unlock blends them with the camera projection. */
-static int weapon_flag;
-static int weapon_seen[8], weapon_seen_count;
-static void weapon_matrix_hook(void *user, const uintptr_t cmd[2])
-{
-    (void)user;
-    (void)cmd;
-    weapon_seen[weapon_seen_count++] = weapon_flag;
-}
-static void test_weapon_pass_marks_matrices(void)
-{
-    N64cGfxMem mem = begin(0);
-    at = 0x2000;
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3040); /* callee matrix, loaded inside the weapon range */
-    cmd(0xDFu << 24, 0);
-    at = 0x1000;
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000); /* before the range */
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3080); /* first in the range */
-    cmd(0xDEu << 24, 0x2000);                     /* G_DL push into the range */
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x30C0); /* after the range */
-    cmd(0xDFu << 24, 0);
-    const N64cDlMarker markers[] = {{0x1008, N64C_DL_MARKER, N64C_DL_WEAPON_BEGIN},
-                                    {0x1018, N64C_DL_MARKER, N64C_DL_WEAPON_END}};
-    N64cDlArena arena = {0};
-    N64cDlStats st;
-    weapon_flag = 1; /* a stale state from an earlier walk must not leak in */
-    weapon_seen_count = 0;
-    const N64cDlHooks hooks = {.matrix = weapon_matrix_hook, .markers = markers, .marker_count = 2,
-                               .weapon_pass = &weapon_flag};
-    CHECK(n64c_dl_translate(&mem, 0x1000, &arena, &st, &hooks) != NULL);
-    CHECK(weapon_seen_count == 4);
-    CHECK(weapon_seen[0] == 0 && weapon_seen[1] == 1 && weapon_seen[2] == 1 && weapon_seen[3] == 0);
-    n64c_dl_arena_free(&arena);
-}
-/* The game tags the weapon's commands in its own list, so no address list is needed. The tags mark the same
- * matrices, reach the renderer as the same markers, and a plain no-op passes as it was. */
+/* The game tags the weapon's commands in its own list so Fast3D enables viewmodel dynamic lighting. */
 static void test_weapon_tags_in_the_list(void)
 {
     N64cGfxMem mem = begin(0);
     at = 0x2000;
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3040); /* callee matrix, loaded inside the weapon range */
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3040);
     cmd(0xDFu << 24, 0);
     at = 0x1000;
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000); /* before the range */
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
     cmd(0x00000000u, N64C_DL_TAG_WEAPON_BEGIN);
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3080); /* first in the range */
-    cmd(0xDEu << 24, 0x2000);                     /* G_DL push into the range */
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3080);
+    cmd(0xDEu << 24, 0x2000);
     cmd(0x00000000u, N64C_DL_TAG_WEAPON_END);
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x30C0); /* after the range */
-    cmd(0x00000000u, 0x12345678u);                /* a no-op with another tag is left alone */
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x30C0);
+    cmd(0x00000000u, 0x12345678u); /* a no-op with another tag is left alone */
     cmd(0xDFu << 24, 0);
     N64cDlArena arena = {0};
     N64cDlStats st;
-    weapon_flag = 1; /* a stale state from an earlier walk must not leak in */
-    weapon_seen_count = 0;
-    const N64cDlHooks hooks = {.matrix = weapon_matrix_hook, .weapon_pass = &weapon_flag};
-    const uintptr_t *root = n64c_dl_translate(&mem, 0x1000, &arena, &st, &hooks);
-    CHECK(root != NULL);
-    CHECK(weapon_seen_count == 4);
-    CHECK(weapon_seen[0] == 0 && weapon_seen[1] == 1 && weapon_seen[2] == 1 && weapon_seen[3] == 0);
+    const uintptr_t *root = n64c_dl_translate(&mem, 0x1000, &arena, &st, NULL);
+    CHECK(root != NULL && st.bad == 0);
     if (root) {
         CHECK(root[2] == N64C_DL_MARKER && root[3] == N64C_DL_WEAPON_BEGIN);
         CHECK(root[8] == N64C_DL_MARKER && root[9] == N64C_DL_WEAPON_END);
@@ -1065,7 +1024,47 @@ static void test_menu_grade_whole_walk(void)
     n64c_dl_arena_free(&arena);
 }
 
-static void test_touched_pages(void)
+typedef struct {
+    uintptr_t guest[4];
+    uintptr_t target[4];
+    uint32_t mtx_count;
+    uintptr_t *fb_slot;
+    uint32_t fb_phys, fb_width, fb_height;
+    uint32_t fb_count;
+} CopyBindState;
+
+static void copy_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr)
+{
+    CopyBindState *s = user;
+    if (s->mtx_count < 4) {
+        s->guest[s->mtx_count] = guest_addr;
+        s->target[s->mtx_count] = cmd[1];
+    }
+    s->mtx_count++;
+}
+
+static void copy_color_slot(void *user, uintptr_t *fb_slot, uint32_t phys, uint32_t width, uint32_t height)
+{
+    CopyBindState *s = user;
+    s->fb_slot = fb_slot;
+    s->fb_phys = phys;
+    s->fb_width = width;
+    s->fb_height = height;
+    s->fb_count++;
+}
+
+static int copy_color_image(void *user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2])
+{
+    (void)user;
+    (void)phys;
+    (void)width;
+    (void)height;
+    extra[0] = 0x21u << 24;
+    extra[1] = 42;
+    return 1;
+}
+
+static void test_copy_operands_and_bindings(void)
 {
     static uint8_t big_ram[65536];
     memset(big_ram, 0, sizeof big_ram);
@@ -1075,25 +1074,40 @@ static void test_touched_pages(void)
     const uint32_t vtx_addr = 5u * 4096u;
     const uint32_t tex_addr = 7u * 4096u;
     const uint32_t cimg_addr = 11u * 4096u;
-    const uint32_t zimg_addr = 12u * 4096u;
+    big_ram[mtx_addr] = 0x5Au;
+    big_ram[vtx_addr] = 0xA5u;
     const uint32_t cmds[][2] = {
-        {0xFF10013Fu, 0x80000000u + cimg_addr},                   /* G_SETCIMG (page 11 must not be marked) */
-        {0xFE000000u, 0x80000000u + zimg_addr},                   /* G_SETZIMG (page 12 must not be marked) */
-        {0xDA380000u, 0x80000000u + mtx_addr},                    /* G_MTX (page 3) */
-        {0x01001000u, 0x80000000u + vtx_addr},                    /* G_VTX 1 vertex (page 5) */
-        {0xFD10000Fu, 0x80000000u + tex_addr},                    /* G_SETTIMG 16b width=16 */
-        {0xF3000000u, (0u << 24) | (63u << 12) | 0x200u},         /* G_LOADBLOCK 64 texels (page 7) */
-        {0xDF000000u, 0u},                                        /* G_ENDDL */
+        {0xFF10013Fu, 0x80000000u + cimg_addr},
+        {0xDA380007u, 0x80000000u + mtx_addr},
+        {0xDA380007u, 0x80000000u + mtx_addr},
+        {0x01001000u, 0x80000000u + vtx_addr},
+        {0xFD10000Fu, 0x80000000u + tex_addr},
+        {0xDF000000u, 0u},
     };
     memcpy(big_ram + dl_addr, cmds, sizeof cmds);
-    uint64_t pages[1] = {0};
+    CopyBindState state = {0};
     N64cDlArena arena = {0};
     N64cDlStats stats;
-    const N64cDlHooks hooks = {.touched_pages = pages, .touched_page_count = sizeof big_ram / 4096u};
+    const N64cDlHooks hooks = {.color_image = copy_color_image,
+                               .user = &state,
+                               .copy_operands = 1,
+                               .matrix_bound = copy_matrix_bound,
+                               .color_image_slot = copy_color_slot};
     const uintptr_t *root = n64c_dl_translate(&mem, 0x80000000u + dl_addr, &arena, &stats, &hooks);
     CHECK(root && stats.bad == 0);
-    const uint64_t expected = (UINT64_C(1) << 1) | (UINT64_C(1) << 3) | (UINT64_C(1) << 5) | (UINT64_C(1) << 7);
-    CHECK(pages[0] == expected);
+    CHECK(state.mtx_count == 2);
+    CHECK(state.guest[0] == (uintptr_t)(big_ram + mtx_addr));
+    CHECK(state.guest[1] == (uintptr_t)(big_ram + mtx_addr));
+    CHECK(state.target[0] != (uintptr_t)(big_ram + mtx_addr));
+    CHECK(state.target[0] == state.target[1]); /* deduplicated copy in arena */
+    CHECK(*(const uint8_t *)state.target[0] == 0x5Au);
+    CHECK(root[7] != (uintptr_t)(big_ram + vtx_addr) && *(const uint8_t *)root[7] == 0xA5u);
+    CHECK(root[9] == (uintptr_t)(big_ram + tex_addr)); /* textures stay on guest RDRAM */
+    CHECK(state.fb_count == 1 && state.fb_slot != NULL && *state.fb_slot == 42);
+    CHECK(state.fb_phys == cimg_addr && state.fb_width == 320);
+    *state.fb_slot = 99;
+    const uintptr_t *cimg_sub = (const uintptr_t *)root[1];
+    CHECK(cimg_sub && cimg_sub[3] == 99);
     n64c_dl_arena_free(&arena);
 }
 #endif
@@ -1104,7 +1118,7 @@ int main(void)
     test_menu_grade_sections();
     test_menu_grade_off_is_exact();
     test_menu_grade_whole_walk();
-    test_touched_pages();
+    test_copy_operands_and_bindings();
 #endif
     test_host_extension_boundary();
     test_draw_trace();
@@ -1116,7 +1130,6 @@ int main(void)
     test_inherited_color_image();
     test_matrix_hook();
 #if RAGE_NATIVE_SETTINGS
-    test_weapon_pass_marks_matrices();
     test_weapon_tags_in_the_list();
 #endif
     test_zero_dxt_golden();

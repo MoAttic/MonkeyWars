@@ -27,7 +27,7 @@ constexpr uintptr_t kMenuCoverBegin = 24, kMenuCoverEnd = 25;
 // The panel begin markers name a slot of the run's panel table above them.
 constexpr uintptr_t kPakPartFirst = 0x100;
 constexpr uintptr_t kPanelBeginBase = 0x200;
-constexpr unsigned kPanelSlots = 16;
+constexpr unsigned kPanelSlots = 64;
 
 // The span each payload opens or closes. The interpreter's marker handlers dispatch on it.
 enum class MarkerKind { None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart };

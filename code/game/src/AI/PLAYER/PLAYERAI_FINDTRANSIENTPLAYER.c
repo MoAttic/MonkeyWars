@@ -14,6 +14,9 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
    0x1640 (the first entry while Tsmos_IsFrontendActive reports a shared view, otherwise the entry for the current
@@ -254,6 +257,14 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
     s32 alpha;
 
     if (player->alive != 0) {
+#if RAGE_NATIVE_SETTINGS
+        {
+            const s32 marker_idx = Tsmos_IsFrontendActive() != 0 ? 0 : g_lightingBufferIndex;
+            R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 4, 0,
+                                            (uintptr_t)&player->markers[marker_idx], &player->markers[marker_idx],
+                                            R_INTERP_FLAG_NONE);
+        }
+#endif
         if (Tsmos_IsFrontendActive() != 0) {
 #if __SIZEOF_POINTER__ > 4
             gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &player->markers[0]), G_MTX_LOAD);

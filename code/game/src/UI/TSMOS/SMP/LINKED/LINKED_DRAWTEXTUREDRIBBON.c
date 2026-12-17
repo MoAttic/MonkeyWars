@@ -17,6 +17,9 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/RESIDENTSTATE.H"
 #include "RENDER/RIBBON_DRAW.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 extern f32 g_roundTimerStep; /* the simulation-time scale after g_frameElapsedTime (COMMON/OBJRECAT26DD8.H) */
 
 extern s32 Fx_AllocateRibbonSegment(struct ParticleActorListView *ribbonWorld, s32 ribbon);
@@ -945,6 +948,11 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
     Textload_LoadTextureFrame(&actor->model, model, frame, 0, 0xFFFF, 0xFFFF, 0, 0, 0);
 #endif
     edges = count - 1;
+#if RAGE_NATIVE_SETTINGS
+    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)clock, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
+                                    (uintptr_t)&clock->matrix[g_lightingBufferIndex],
+                                    &clock->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+#endif
 #if __SIZEOF_POINTER__ > 4
     gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &clock->matrix[g_lightingBufferIndex], G_MTX_LOAD);
 #else
@@ -968,6 +976,11 @@ void Linked_DrawTexturedRibbon(VertexArena *pool, RibbonActor *actor, GameplayCa
 #else
 #line 627
         gSPVertex(g_displayListCursor++, vertices, count, 0);
+#endif
+#if RAGE_NATIVE_SETTINGS
+        R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
+                                        (uintptr_t)&next->matrix[g_lightingBufferIndex],
+                                        &next->matrix[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
 #endif
 #if __SIZEOF_POINTER__ > 4
         gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &next->matrix[g_lightingBufferIndex], G_MTX_LOAD);

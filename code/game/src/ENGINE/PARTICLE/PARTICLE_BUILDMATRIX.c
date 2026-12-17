@@ -13,6 +13,9 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/AIPROFILE.H"
 #include "GREGION/GREGION.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 
 extern void BuildDirectionMatrix(void *matrix, CVector3 *direction);
 extern f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
@@ -491,6 +494,11 @@ void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, Gam
         final = world;
     }
     Graphu64_ConvertMatrixToFixed(final, out);
+#if RAGE_NATIVE_SETTINGS
+    R_InterpGlobalRecord((uint64_t)(uintptr_t)particle, R_INTERP_PARTICLE, (uint32_t)((uintptr_t)camera >> 3),
+                         (uint64_t)(uint32_t)particle->inst.type, (uintptr_t)out, (const float *)final,
+                         R_INTERP_FLAG_NONE);
+#endif
 }
 #if RAGE_NATIVE_SETTINGS
 void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth) {

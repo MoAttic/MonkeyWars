@@ -14,7 +14,7 @@ set_source_files_properties("${camera_unit}" PROPERTIES
     COMPILE_OPTIONS "-std=gnu89;-w;-include;${root}/shim/boot/native.h")
 set_source_files_properties(test_camera_border.c PROPERTIES
     COMPILE_OPTIONS "-Wno-incompatible-pointer-types;-include;${root}/shim/boot/native.h")
-add_executable(test_camera_border test_camera_border.c "${camera_unit}")
+add_executable(test_camera_border test_camera_border.c "${camera_unit}" "${root}/code/renderer/r_interp.c")
 target_include_directories(test_camera_border PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
 target_compile_definitions(test_camera_border PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
 target_compile_options(test_camera_border PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections

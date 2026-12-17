@@ -9,6 +9,9 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIPLE.H"
+#if RAGE_NATIVE_SETTINGS
+#include "renderer/r_interp.h"
+#endif
 extern f32 g_snapshotModeTransitionTimer;
 
 void SetN64_BeginModeTransition(GameSession *session, s32 targetMode) {
@@ -23,6 +26,9 @@ void SetN64_BeginModeTransition(GameSession *session, s32 targetMode) {
     if (Control_IsSnapshotActive() != 0) {
         session->timer = g_snapshotModeTransitionTimer;
     }
+#if RAGE_NATIVE_SETTINGS
+    R_InterpGlobalReset();
+#endif
 }
 
 /** Set the state byte and linked value in a large object. */

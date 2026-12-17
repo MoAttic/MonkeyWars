@@ -18,4 +18,10 @@ libgcc, libstdc++    GPL-3.0-or-later with the GCC Runtime Library Exception
 winpthreads          MIT/ZPL (mingw-w64)
 Pixel Sagas Turok    SIL OFL 1.1 (title wordmark artwork; font files not bundled)   https://www.pixelsagas.com/
 
-It loads opengl32.dll (and the Windows system DLLs) from the system at run time; it ships no driver.
+It loads opengl32.dll (and the Windows system DLLs) from the system at run time.
+
+The x86_64 Setup also lays Mesa's software OpenGL in the software folder, loaded only when the system OpenGL cannot run
+the game:
+Mesa 26.3.1 (mesa-dist-win release-mingw: software\opengl32.dll, software\libgallium_wgl.dll)   MIT
+    https://gitlab.freedesktop.org/mesa/mesa   https://github.com/pal1000/mesa-dist-win
+LLVM (linked into libgallium_wgl.dll)   Apache-2.0 WITH LLVM-exception   https://llvm.org

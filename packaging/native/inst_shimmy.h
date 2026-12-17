@@ -41,6 +41,16 @@ void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameD
 /* The descriptor of this build: inst_game at inst_build_version read as SemVer. */
 const ShimmyGameDescriptor *inst_shimmy_game(void);
 
+/* One named file of the payload. */
+typedef struct {
+    const char *name;
+    const uint8_t *bytes;
+    size_t size;
+} InstShimmyFile;
+
+/* The folder of the install folder that holds the software OpenGL (shim/fast3d/f3d_mesa_bundle.h). */
+#define INST_SHIMMY_SOFTWARE_DIR "software"
+
 /* The program files MonkeyWars Setup carries and writes into the install folder. */
 typedef struct {
     const uint8_t *game;     /* the clean game executable */
@@ -49,6 +59,11 @@ typedef struct {
     size_t shaders_size;
     const uint8_t *defaults; /* default.cfg, written beside the game */
     size_t defaults_size;
+    /* Windows: Mesa's software OpenGL (opengl32.dll, libgallium_wgl.dll), written into INST_SHIMMY_SOFTWARE_DIR and
+     * never beside the game, where it would hide the system opengl32.dll. The game loads it only when the system
+     * OpenGL cannot run it. */
+    const InstShimmyFile *software;
+    size_t software_count;
 } InstShimmyPayload;
 
 /* Adds the setup callbacks to `desc`: multi-media ROM selection, validation, extraction of the set, the game icon and,
@@ -69,7 +84,7 @@ bool inst_shimmy_extract_media_set(const char *const *paths, size_t path_count, 
 bool inst_shimmy_extract_icon(const char *path, uint8_t **rgba, int *width, int *height, void *userdata);
 
 /* ShimmyInstallBinaryFn: writes the payload's game, shaders and defaults (userdata, an InstShimmyPayload) into
- * install_dir, each through a temporary file renamed into place. */
+ * install_dir and its software files into install_dir/software, each through a temporary file renamed into place. */
 bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, const char *edition_key,
                                 char *err, size_t err_cap, void *userdata);
 

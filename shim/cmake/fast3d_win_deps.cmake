@@ -30,7 +30,24 @@ add_library(fast3d_glew STATIC "${win_glew_SOURCE_DIR}/src/glew.c")
 target_include_directories(fast3d_glew SYSTEM PUBLIC "${win_glew_SOURCE_DIR}/include")
 target_compile_definitions(fast3d_glew PUBLIC GLEW_STATIC)
 target_compile_options(fast3d_glew PRIVATE -w)
-target_link_libraries(fast3d_glew PUBLIC opengl32)
+target_link_libraries(fast3d_glew PUBLIC OpenGL::GL)
+
+# Mesa 26.3.1 from mesa-dist-win (MIT, with LLVM under Apache-2.0 WITH LLVM-exception linked in): the software OpenGL
+# the x86_64 game falls back to when the system OpenGL cannot run it (Windows' GDI Generic 1.1.0 on a VM without a GPU
+# driver). Only x64/opengl32.dll and x64/libgallium_wgl.dll ship, in the software folder beside the game.
+if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    n64c_dep_archive(win_mesa c7d8c39f43a248a06debb5523d39facb58d0e029e0334ed49bfd23273e4809cf
+        https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-mingw.7z
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR fetch-only)
+    FetchContent_MakeAvailable(win_mesa)
+    foreach(dll opengl32.dll libgallium_wgl.dll)
+        if(NOT EXISTS "${win_mesa_SOURCE_DIR}/x64/${dll}")
+            message(FATAL_ERROR "mesa-dist-win 26.3.1 holds no x64/${dll} in ${win_mesa_SOURCE_DIR}")
+        endif()
+    endforeach()
+    set_property(GLOBAL PROPERTY RAGE_SOFTWARE_GL_DIR "${win_mesa_SOURCE_DIR}/x64")
+endif()
 
 # nlohmann_json: header-only.
 add_library(nlohmann_json INTERFACE)

@@ -1691,7 +1691,7 @@ static void shimmy_setup(void) {
     const uint8_t shader_bytes[] = "shader-archive";
     const uint8_t default_bytes[] = "seta r_mode 1\n";
     const InstShimmyPayload payload = {game_bytes, sizeof game_bytes - 1, shader_bytes, sizeof shader_bytes - 1,
-                                       default_bytes, sizeof default_bytes - 1};
+                                       default_bytes, sizeof default_bytes - 1, NULL, 0};
     inst_shimmy_setup(&desc, &payload);
     Test_Check(desc.validate_media == inst_shimmy_validate_media &&
                    desc.extract_media_set == inst_shimmy_extract_media_set &&
@@ -1746,10 +1746,42 @@ static void shimmy_setup(void) {
     Test_Check(size == payload.defaults_size && !memcmp(bytes, default_bytes, size), "the default settings too");
     free(bytes);
     Test_Check(access(path(dir, "default.cfg.tmp"), F_OK) != 0, "no temporary file is left");
+    Test_Check(access(path(dir, "software"), F_OK) != 0, "a payload without the software OpenGL lays no software folder");
 #ifndef _WIN32
     struct stat st;
     Test_Check(!stat(binary, &st) && (st.st_mode & 0111) == 0111, "the game is executable");
 #endif
+
+    /* The Windows payload carries Mesa's software OpenGL, laid in the software folder and never beside the game, so
+     * the system opengl32.dll stays the one the game finds by name. */
+    const uint8_t gl_bytes[] = "mesa-opengl32";
+    const uint8_t driver_bytes[] = "mesa-gallium";
+    const InstShimmyFile software[] = {{"opengl32.dll", gl_bytes, sizeof gl_bytes - 1},
+                                       {"libgallium_wgl.dll", driver_bytes, sizeof driver_bytes - 1}};
+    InstShimmyPayload with_software = payload;
+    with_software.software = software;
+    with_software.software_count = sizeof software / sizeof software[0];
+    char software_dir[INST_PATH];
+    snprintf(software_dir, sizeof software_dir, "%s", path(dir, "software"));
+    Test_Check(shimmy_desktop_mkdir_p(software_dir, err, sizeof err), err);
+    spit(path(software_dir, "opengl32.dll"), "older mesa");
+    Test_Check(inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, (void *)&with_software), err);
+    bytes = slurp(path(software_dir, "opengl32.dll"), &size);
+    Test_Check(size == sizeof gl_bytes - 1 && !memcmp(bytes, gl_bytes, size), "the software OpenGL replaces the older one");
+    free(bytes);
+    bytes = slurp(path(software_dir, "libgallium_wgl.dll"), &size);
+    Test_Check(size == sizeof driver_bytes - 1 && !memcmp(bytes, driver_bytes, size), "its driver sits beside it");
+    free(bytes);
+    Test_Check(access(path(dir, "opengl32.dll"), F_OK) != 0 && access(path(dir, "libgallium_wgl.dll"), F_OK) != 0,
+               "nothing named opengl32.dll lies beside the game");
+    Test_Check(access(path(software_dir, "opengl32.dll.tmp"), F_OK) != 0, "no temporary software file is left");
+
+    char fresh[INST_PATH];
+    snprintf(fresh, sizeof fresh, "%s", path(work, "setup-install-fresh"));
+    Test_Check(shimmy_desktop_mkdir_p(fresh, err, sizeof err), err);
+    Test_Check(inst_shimmy_install_binary(&desc, fresh, NULL, err, sizeof err, (void *)&with_software), err);
+    Test_Check(access(path(path(fresh, "software"), "libgallium_wgl.dll"), F_OK) == 0,
+               "a fresh install folder gets its software folder");
     Test_Check(!inst_shimmy_install_binary(&desc, dir, NULL, err, sizeof err, NULL) && strstr(err, "no game program"),
                "a setup without a payload says so");
 }

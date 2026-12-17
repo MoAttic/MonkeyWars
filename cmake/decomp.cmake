@@ -878,9 +878,23 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         set(setup_section_begin ".pushsection .rodata")
         set(setup_section_end ".popsection")
     endif()
+    set(setup_blobs "game=$<TARGET_FILE:ragewars>" "shaders=${shader_archive}" "defaults=${setup_defaults}")
+    # x86_64 Windows: Mesa's software OpenGL (shim/cmake/fast3d_win_deps.cmake), laid by Setup in the software folder
+    # and copied there beside the built game, so a build tree runs the same fallback as an install.
+    get_property(setup_software_gl GLOBAL PROPERTY RAGE_SOFTWARE_GL_DIR)
+    set(setup_software_files)
+    if(WIN32 AND setup_software_gl)
+        list(APPEND setup_blobs "software_gl=${setup_software_gl}/opengl32.dll"
+            "software_driver=${setup_software_gl}/libgallium_wgl.dll")
+        set(setup_software_files "${setup_software_gl}/opengl32.dll" "${setup_software_gl}/libgallium_wgl.dll")
+        add_custom_command(TARGET ragewars POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:ragewars>/software"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${setup_software_files} "$<TARGET_FILE_DIR:ragewars>/software"
+            VERBATIM)
+    endif()
     set(setup_asm "${setup_section_begin}\\n")
-    foreach(blob "game=$<TARGET_FILE:ragewars>" "shaders=${shader_archive}" "defaults=${setup_defaults}")
-        string(REGEX MATCH "^([a-z]+)=(.*)$" unused "${blob}")
+    foreach(blob IN LISTS setup_blobs)
+        string(REGEX MATCH "^([a-z_]+)=(.*)$" unused "${blob}")
         string(APPEND setup_asm ".globl rage_setup_${CMAKE_MATCH_1},rage_setup_${CMAKE_MATCH_1}_end\\n"
             "rage_setup_${CMAKE_MATCH_1}:\\n.incbin \\\"${CMAKE_MATCH_2}\\\"\\nrage_setup_${CMAKE_MATCH_1}_end:\\n")
     endforeach()
@@ -890,9 +904,13 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
     add_custom_command(OUTPUT "${setup_payload}"
         COMMAND ${CMAKE_COMMAND} -E copy "${setup_payload_in}" "${setup_payload}"
         DEPENDS ragewars "$<TARGET_FILE:ragewars>" "${shader_archive}" "${setup_defaults}" "${setup_payload_in}"
+            ${setup_software_files}
         VERBATIM)
     add_executable(MonkeyWarsInstaller "${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c" "${setup_payload}")
     target_link_libraries(MonkeyWarsInstaller PRIVATE rage_install)
+    if(setup_software_files)
+        target_compile_definitions(MonkeyWarsInstaller PRIVATE RAGE_SETUP_SOFTWARE_GL=1)
+    endif()
     rw_warnings(MonkeyWarsInstaller)
     if(WIN32)
         target_link_options(MonkeyWarsInstaller PRIVATE -static -static-libgcc -mwindows)

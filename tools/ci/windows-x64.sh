@@ -3,7 +3,8 @@
 # windows-x64 job (ubuntu with mingw-w64 + wine, offline against RAGE_DEPS_DIR): x86_64 cross build of the game and of
 # MonkeyWars Setup (Shimmy's installer with the game embedded), the hosted MonkeyWars-VERSION-windows-x86_64.exe and
 # SHA256SUMS in $CI_OUT/windows-x64, PE32+ and asInvoker manifest verification, the install tests, the native FPU
-# boundary and guest stack word tests, and wine runs of ragewars.exe --version and Setup --version. Each stage's wall
+# boundary and guest stack word tests, the OpenGL import thunk tests, the check that the game imports no opengl32.dll
+# and carries Mesa's software OpenGL, and wine runs of ragewars.exe --version and Setup --version. Each stage's wall
 # seconds are printed and appended to $CI_OUT/windows-x64/stage-seconds.txt.
 set -eu
 . "$(dirname "$0")/common.sh"
@@ -48,6 +49,15 @@ for exe in ragewars.exe MonkeyWarsInstaller.exe; do
     x86_64-w64-mingw32-objdump -p "$b/$exe" | grep -Eq '^Magic[[:space:]].*020b'
 done
 "$b/host-tools/check_pe_manifest" --expect-level asInvoker "$b/ragewars.exe"
+# The game imports no opengl32.dll: SDL loads the system one or, when it cannot run the game, Mesa's from the software
+# folder (shim/fast3d/f3d_gl_import.h). A static import would bind GL to System32 before the fallback could choose.
+if x86_64-w64-mingw32-objdump -p "$b/ragewars.exe" | grep -qi 'DLL Name: opengl32'; then
+    echo "windows-x64: ragewars.exe imports opengl32.dll" >&2
+    exit 1
+fi
+for dll in opengl32.dll libgallium_wgl.dll; do
+    x86_64-w64-mingw32-objdump -f "$b/software/$dll" | grep -q "file format pei-x86-64"
+done
 # Shimmy installs per user and never elevates: Setup runs asInvoker like the game.
 "$b/host-tools/check_pe_manifest" --expect-level asInvoker --expect-icon "$b/MonkeyWarsInstaller.exe"
 audit_release_link "$b" ragewars.exe windows-x64
@@ -60,11 +70,13 @@ if [ "$install_tests" = ON ]; then
     stage_end
     stage_begin shim-tests
     # The guest FCSR boundary the game crosses at osInitialize, the guest words of guest thread locals, the guest stacks
-    # placed around a taken 0x60000000, and RDRAM's KSEG0 and KSEG1 windows over the launcher's placeholders, run under wine
-    # (the toolchain's crossing emulator).
+    # placed around a taken 0x60000000, RDRAM's KSEG0 and KSEG1 windows over the launcher's placeholders, and the OpenGL
+    # import thunks with the software OpenGL fallback rules, run under wine (the toolchain's crossing emulator).
     nice cmake --build "$b" --parallel "$JOBS" --target n64c_test_fpu_native n64c_test_fpcr n64c_test_guest_stack_word \
-        n64c_test_guest_stack n64c_test_stack_place n64c_test_kseg_win n64c_test_win_space
-    ctest --test-dir "$b" -R '^n64c_(fpu_native|fpcr|guest_stack_word|guest_stack|stack_place|kseg_win|win_space)$' \
+        n64c_test_guest_stack n64c_test_stack_place n64c_test_kseg_win n64c_test_win_space n64c_test_gl_import_win \
+        n64c_test_gl_caps n64c_test_mesa_bundle
+    ctest --test-dir "$b" \
+        -R '^n64c_(fpu_native|fpcr|guest_stack_word|guest_stack|stack_place|kseg_win|win_space|gl_import_win|gl_caps|mesa_bundle)$' \
         --no-tests=error --output-on-failure
     stage_end
 fi

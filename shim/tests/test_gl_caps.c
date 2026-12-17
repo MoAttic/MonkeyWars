@@ -131,11 +131,51 @@ static void message_cases(void)
     assert(strlen(small) == sizeof small - 1);
 }
 
+// The software fallback: the system library first, the bundled software library only when asked for or when the system
+// library cannot run the renderer, and never twice.
+static void fallback_cases(void)
+{
+    assert(f3d_gl_first_library(false, true) == F3D_GL_LIBRARY_SYSTEM);
+    assert(f3d_gl_first_library(false, false) == F3D_GL_LIBRARY_SYSTEM);
+    assert(f3d_gl_first_library(true, true) == F3D_GL_LIBRARY_SOFTWARE);
+    // r_renderer software without the bundle still opens the system library rather than nothing.
+    assert(f3d_gl_first_library(true, false) == F3D_GL_LIBRARY_SYSTEM);
+
+    // A system driver that passes is kept: a hardware GPU is never replaced by the software library.
+    assert(f3d_gl_next_step(true, F3D_GL_OK, F3D_GL_LIBRARY_SYSTEM, true) == F3D_GL_STEP_RUN);
+    assert(f3d_gl_next_step(true, F3D_GL_OK, F3D_GL_LIBRARY_SYSTEM, false) == F3D_GL_STEP_RUN);
+    assert(f3d_gl_next_step(true, F3D_GL_OK, F3D_GL_LIBRARY_SOFTWARE, true) == F3D_GL_STEP_RUN);
+    // GDI Generic 1.1.0, a missing entry point or no context at all moves to the bundled software library.
+    assert(f3d_gl_next_step(true, F3D_GL_OLD_VERSION, F3D_GL_LIBRARY_SYSTEM, true) == F3D_GL_STEP_RETRY_SOFTWARE);
+    assert(f3d_gl_next_step(true, F3D_GL_MISSING_PROC, F3D_GL_LIBRARY_SYSTEM, true) == F3D_GL_STEP_RETRY_SOFTWARE);
+    assert(f3d_gl_next_step(false, F3D_GL_OK, F3D_GL_LIBRARY_SYSTEM, true) == F3D_GL_STEP_RETRY_SOFTWARE);
+    // Without the bundle, or when the software library itself fails, the host is refused with the dialog.
+    assert(f3d_gl_next_step(true, F3D_GL_OLD_VERSION, F3D_GL_LIBRARY_SYSTEM, false) == F3D_GL_STEP_REFUSE);
+    assert(f3d_gl_next_step(false, F3D_GL_OK, F3D_GL_LIBRARY_SYSTEM, false) == F3D_GL_STEP_REFUSE);
+    assert(f3d_gl_next_step(true, F3D_GL_OLD_VERSION, F3D_GL_LIBRARY_SOFTWARE, true) == F3D_GL_STEP_REFUSE);
+    assert(f3d_gl_next_step(false, F3D_GL_OK, F3D_GL_LIBRARY_SOFTWARE, true) == F3D_GL_STEP_REFUSE);
+
+    char line[512];
+    f3d_gl_format_fallback(true, "GDI Generic", "1.1.0", "C:\\Games\\MonkeyWars\\software\\opengl32.dll", line,
+                           sizeof line);
+    assert(!strcmp(line, "boot-gl: the system OpenGL (GDI Generic 1.1.0) cannot run MonkeyWars; using the software "
+                         "OpenGL C:\\Games\\MonkeyWars\\software\\opengl32.dll"));
+    f3d_gl_format_fallback(false, NULL, NULL, "C:\\MW\\software\\opengl32.dll", line, sizeof line);
+    assert(!strcmp(line, "boot-gl: the system OpenGL opened no context; using the software OpenGL "
+                         "C:\\MW\\software\\opengl32.dll"));
+    f3d_gl_format_fallback(false, NULL, NULL, NULL, line, sizeof line);
+    assert(!strcmp(line, "boot-gl: the system OpenGL opened no context; using the software OpenGL ?"));
+    char small[12];
+    f3d_gl_format_fallback(true, "GDI Generic", "1.1.0", "x", small, sizeof small);
+    assert(strlen(small) == sizeof small - 1);
+}
+
 int main(void)
 {
     version_cases();
     check_cases();
     label_and_layers();
     message_cases();
+    fallback_cases();
     return 0;
 }

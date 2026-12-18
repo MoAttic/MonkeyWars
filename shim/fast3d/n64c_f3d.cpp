@@ -745,6 +745,11 @@ static void world_dependency(void* user, uint32_t phys, int conditional_branch)
     else f3d->world_textures.insert(phys);
 }
 
+// The native draws a list marker names (n64c_dl_tags.h) are drawn into the surface the guest draws are drawing into, at
+// the marker's place in the list. The run's task sets the frame it belongs to, RunScope clears it.
+static thread_local N64cF3d* native_draw_f3d = nullptr;
+static void draw_native_in_order(uint32_t count);
+
 static void draw_world_boundary(bool begin)
 {
     if (begin) {
@@ -1001,6 +1006,8 @@ struct RunScope {
         draw_world_boundary(false);
         N64c::g_world_boundary = nullptr;
         N64c::g_menu_boundary = nullptr;
+        N64c::g_native_draw = nullptr;
+        native_draw_f3d = nullptr;
         world_target_sync = nullptr;
         N64c::EndDynamicLightFrame();
         N64c::ResetDraw2DState();
@@ -1186,6 +1193,8 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
         world_target_sync = f3d->target_sync;
         N64c::g_world_boundary = draw_world_boundary;
         N64c::g_menu_boundary = nullptr;
+        native_draw_f3d = f3d;
+        N64c::g_native_draw = draw_native_in_order;
         g_wide_renderer = f3d->renderer;
         if ((frame.rock || frame.extend_frame) && !frame.stats.bad) {
             menu_cover_draw = {f3d, frame.rock, frame.extend_frame ? frame.frame_edges : N64c::MenuFrameEdges{},
@@ -1493,6 +1502,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     world_target_sync = f3d->target_sync;
     N64c::g_world_boundary = draw_world_boundary;
     N64c::g_menu_boundary = nullptr;
+    native_draw_f3d = f3d;
+    N64c::g_native_draw = draw_native_in_order;
     g_wide_renderer = f3d->renderer;
     if ((rock || extend_frame) && !stats->bad) {
         menu_cover_draw = {f3d, rock, extend_frame ? frame_edges : N64c::MenuFrameEdges{},
@@ -2219,11 +2230,23 @@ static GLuint bind_native_overlay_texture(N64cF3d* f3d, const R_Texture& tex, co
     return entry.id;
 }
 
-static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, const R_CommandList& list)
+// to_window draws over the window (the frame's last, after scanout). Otherwise the draw goes into the framebuffer the
+// guest draws are drawing into, which stays bound, and the blend function and colour mask put back are the ones the
+// interpreter had.
+static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, const R_CommandList& list,
+                                     bool to_window = true)
 {
     if (!prepare_native_overlay(f3d))
         return;
-    f3d->renderer->StartDrawToFramebuffer(0, 1);
+    if (to_window)
+        f3d->renderer->StartDrawToFramebuffer(0, 1);
+    GLint prev_blend_func[4] = {};
+    GLboolean prev_mask[4] = {};
+    glGetIntegerv(GL_BLEND_SRC_RGB, &prev_blend_func[0]);
+    glGetIntegerv(GL_BLEND_DST_RGB, &prev_blend_func[1]);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &prev_blend_func[2]);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &prev_blend_func[3]);
+    glGetBooleanv(GL_COLOR_WRITEMASK, prev_mask);
     GLint prev_prog = 0, prev_vao = 0, prev_array_buf = 0, prev_vp[4] = {}, prev_sc[4] = {};
     GLint prev_active_tex = GL_TEXTURE0, prev_tex0 = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &prev_prog);
@@ -2316,6 +2339,38 @@ static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, con
     glBindVertexArray((GLuint)prev_vao);
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_array_buf);
     glUseProgram((GLuint)prev_prog);
+    glBlendFuncSeparate((GLenum)prev_blend_func[0], (GLenum)prev_blend_func[1], (GLenum)prev_blend_func[2],
+                        (GLenum)prev_blend_func[3]);
+    glColorMask(prev_mask[0], prev_mask[1], prev_mask[2], prev_mask[3]);
+}
+
+// The marker handler: draws the next count queued native draws, in submit order, into the active surface at the place
+// the marker holds in the guest list. The interpreter has flushed its own draws; it re-applies its viewport and
+// scissor at its next draw, as the game's scissor decides which of its draws are cut.
+static void draw_native_in_order(uint32_t count)
+{
+    N64cF3d* f3d = native_draw_f3d;
+    if (!f3d || !count || !f3d->interpreter->mFbActive)
+        return;
+    const auto& surface = f3d->interpreter->mActiveFrameBuffer->second;
+    const uint32_t width = surface.applied_width, height = surface.applied_height;
+    if (!width || !height)
+        return;
+    N64cNativeRenderScratch scratch{};
+    R_CommandList list{};
+    R_RenderStats stats{};
+    size_t left = count;
+    while (left) {
+        size_t took = 0;
+        const bool built = n64c_native_render_consume_upto(width, height, left, &scratch, &list, &stats, &took);
+        if (!took)
+            break;
+        left -= took < left ? took : left;
+        if (built)
+            draw_native_command_list(f3d, width, height, list, false);
+    }
+    n64c_native_render_scratch_release(&scratch);
+    f3d->interpreter->mRdp->viewport_or_scissor_changed = true;
 }
 
 static void compose_native_overlays(N64cF3d* f3d, uint32_t ww, uint32_t wh)

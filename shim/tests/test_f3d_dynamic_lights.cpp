@@ -207,6 +207,12 @@ static void verify_light_reach_cull()
     N64c::g_weapon_pass = true;
     CHECK(reach(1000, 1000, 1000, 1001, 1000, 1000, 1000, 1001, 1000)); /* the weapon pass shades the gun regardless */
     N64c::g_weapon_pass = false;
+    /* The test run's switch: with the cull off every triangle takes the lit variant, as before the cull. */
+    CHECK(!reach(0, 4.0f * r, 0, 5, 4.2f * r, 0, 5, 4.4f * r, 5));
+    N64c::g_dyn_light_cull.store(false);
+    CHECK(reach(0, 4.0f * r, 0, 5, 4.2f * r, 0, 5, 4.4f * r, 5));
+    N64c::g_dyn_light_cull.store(true);
+    CHECK(!reach(0, 4.0f * r, 0, 5, 4.2f * r, 0, 5, 4.4f * r, 5));
     N64c::EndDynamicLightFrame();
 
     /* No light at all: nothing is lit. */

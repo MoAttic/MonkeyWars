@@ -49,9 +49,11 @@ struct F3dDrawCounts {
     uint64_t seal_pixels = 0;
     // The seals a range kept from an earlier frame stood in for: render passes the task did not make.
     uint32_t seal_hits = 0;
-    // The world ranges sealed in place, and how many of them differ from the range in the same place of the task before
-    // in their state calls, their vertices, or their light and 2D state.
-    uint32_t ranges_seen = 0, ranges_state_changed = 0, ranges_vertex_changed = 0, ranges_light_changed = 0;
+    // The world ranges sealed in place, and how many of them differ from the range in the same place of the task before,
+    // by part: the state calls by kind (shader, texture, sampler, depth, viewport, scissor, alpha, filter, prim depth,
+    // noise), then the vertices, then the light and 2D state.
+    uint32_t ranges_seen = 0;
+    uint32_t ranges_part_changed[12] = {};
     uint64_t gl_draw_ns = 0; // time inside the GL draw calls: what the driver spends before the call returns
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
@@ -85,7 +87,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void BeginWorld()
     {
         in_world = world_pass != nullptr;
-        range_hash.Reset();
+        for (F3dRangeHash& part : state_parts) part.Reset();
         vertex_hash.Reset();
         light_hash.Reset();
         seal_id = -1;
@@ -165,7 +167,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void LoadShader(Fast::ShaderProgram* p) override
     {
         changed |= kShaderChange;
-        MixRange(reinterpret_cast<uintptr_t>(p));
+        MixPart(kPartShader, reinterpret_cast<uintptr_t>(p));
         in.LoadShader(p);
     }
     void ClearShaderCache() override { in.ClearShaderCache(); }
@@ -181,8 +183,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         changed |= kTextureChange;
         selected.insert(id);
-        MixRange(tile);
-        MixRange(id);
+        MixPart(kPartTexture, tile);
+        MixPart(kPartTexture, id);
         in.SelectTexture(tile, id);
     }
     void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override
@@ -197,32 +199,32 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void SetSamplerParameters(int s, bool l, uint32_t a, uint32_t b) override
     {
         changed |= kTextureChange;
-        MixRange(s);
-        MixRange(l);
-        MixRange(a);
-        MixRange(b);
+        MixPart(kPartSampler, s);
+        MixPart(kPartSampler, l);
+        MixPart(kPartSampler, a);
+        MixPart(kPartSampler, b);
         in.SetSamplerParameters(s, l, a, b);
     }
     void SetDepthTestAndMask(bool t, bool m) override
     {
         changed |= kStateChange;
-        MixRange(t);
-        MixRange(m);
+        MixPart(kPartDepth, t);
+        MixPart(kPartDepth, m);
         in.SetDepthTestAndMask(t, m);
     }
     void SetZmodeDecal(bool d) override
     {
         changed |= kStateChange;
-        MixRange(d);
+        MixPart(kPartDepth, d);
         in.SetZmodeDecal(d);
     }
     void SetViewport(int x, int y, int w, int h) override
     {
         changed |= kViewportChange;
-        MixRange(x);
-        MixRange(y);
-        MixRange(w);
-        MixRange(h);
+        MixPart(kPartViewport, x);
+        MixPart(kPartViewport, y);
+        MixPart(kPartViewport, w);
+        MixPart(kPartViewport, h);
         viewport = {x, y, w, h};
         const auto area = MapWorldRect(viewport);
         in.SetViewport(area.x, area.y, area.width, area.height);
@@ -230,10 +232,10 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void SetScissor(int x, int y, int w, int h) override
     {
         changed |= kScissorChange;
-        MixRange(x);
-        MixRange(y);
-        MixRange(w);
-        MixRange(h);
+        MixPart(kPartScissor, x);
+        MixPart(kPartScissor, y);
+        MixPart(kPartScissor, w);
+        MixPart(kPartScissor, h);
         scissor = {x, y, w, h};
         const auto area = MapWorldRect(scissor);
         in.SetScissor(area.x, area.y, area.width, area.height);
@@ -241,7 +243,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void SetUseAlpha(bool a) override
     {
         changed |= kStateChange;
-        MixRange(a);
+        MixPart(kPartAlpha, a);
         in.SetUseAlpha(a);
     }
     void DrawTriangles(float b[], size_t n, size_t t) override
@@ -321,7 +323,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         // The target's name is not mixed in: the game draws into two colour images in turn, and a range that repeats
         // draws the same picture into either.
-        MixRange(noise);
+        MixPart(kPartNoise, noise);
         if (active_color != -1 && active_color != id) {
             if (active_dirty) {
                 in.ResolveMSAAColorBuffer(active_color, active_draw);
@@ -443,7 +445,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void DeleteTexture(uint32_t id) override { in.DeleteTexture(id); }
     void SetTextureFilter(Fast::FilteringMode m) override
     {
-        MixRange(m);
+        MixPart(kPartFilter, m);
         in.SetTextureFilter(m);
     }
     Fast::FilteringMode GetTextureFilter() override { return in.GetTextureFilter(); }
@@ -451,7 +453,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     ImTextureID GetTextureById(int id) override { return in.GetTextureById(id); }
     void SetCurrentPrimDepth(float d) override
     {
-        MixRange(d);
+        MixPart(kPartPrimDepth, d);
         in.SetCurrentPrimDepth(d);
     }
 
@@ -490,21 +492,22 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         SealedRange* kept = nullptr;
         // Which part of a range changed from the task before, by its place in the task: the log names what keeps a
         // picture that should stand still from repeating.
+        PartHashes parts{};
+        for (unsigned i = 0; i < kStateParts; ++i) parts[i] = state_parts[i].Value();
+        parts[kStateParts] = vertex_hash.Value();
+        parts[kStateParts + 1] = light_hash.Value();
         {
-            const std::array<uint64_t, 3> parts = {range_hash.Value(), vertex_hash.Value(), light_hash.Value()};
-            if (range_slot >= previous_parts.size()) previous_parts.resize(range_slot + 1, {0, 0, 0});
-            const std::array<uint64_t, 3>& before = previous_parts[range_slot];
+            if (range_slot >= previous_parts.size()) previous_parts.resize(range_slot + 1, PartHashes{});
+            const PartHashes& before = previous_parts[range_slot];
             ++counts.ranges_seen;
-            counts.ranges_state_changed += parts[0] != before[0];
-            counts.ranges_vertex_changed += parts[1] != before[1];
-            counts.ranges_light_changed += parts[2] != before[2];
+            for (unsigned i = 0; i < kStateParts + 2; ++i) counts.ranges_part_changed[i] += parts[i] != before[i];
             previous_parts[range_slot] = parts;
             ++range_slot;
         }
         if (cacheable) {
-            F3dRangeHash key = range_hash;
-            key.Mix(vertex_hash.Value());
-            key.Mix(light_hash.Value());
+            F3dRangeHash key;
+            key.Reset();
+            for (const uint64_t part : parts) key.Mix(part);
             key.Mix(sealed);
             key.Mix(width);
             key.Mix(height);
@@ -539,11 +542,11 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
     }
 
-    // What a world range has asked of the GL since BeginWorld, folded into range_hash: a draw's vertices and the light and
-    // 2D state it is drawn under, and every state call a draw depends on.
-    template <class T> void MixRange(const T& v)
+    // What a world range has asked of the GL since BeginWorld, folded into state_parts: every state call a draw depends
+    // on, by the kind of state it sets. The vertices and the light and 2D state of its draws have their own hashes.
+    template <class T> void MixPart(unsigned part, const T& v)
     {
-        if (in_world) range_hash.Mix(v);
+        if (in_world) state_parts[part].Mix(v);
     }
     void MixDraw(const float* b, size_t n, size_t t)
     {
@@ -648,12 +651,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     };
     bool seal_cache_on = true;
     uint64_t task_serial = 0;
-    // What a range asked of the GL in three parts: the state calls (range_hash), the vertices of its draws, and the light
-    // and 2D state they are drawn under. The key of a range joins the three.
-    F3dRangeHash range_hash, vertex_hash, light_hash;
-    // The three parts of each range of the task before, by the order the task drew them, so a range that does not repeat
-    // is told by the part that changed.
-    std::vector<std::array<uint64_t, 3>> previous_parts;
+    // What a range asked of the GL in parts: the state calls by kind, the vertices of its draws, and the light and 2D
+    // state they are drawn under. The key of a range joins them all.
+    enum : unsigned {
+        kPartShader = 0, kPartTexture, kPartSampler, kPartDepth, kPartViewport, kPartScissor, kPartAlpha, kPartFilter,
+        kPartPrimDepth, kPartNoise, kStateParts
+    };
+    static_assert(kStateParts + 2 == sizeof F3dDrawCounts::ranges_part_changed / sizeof(uint32_t),
+                  "a counter for each part of a range");
+    using PartHashes = std::array<uint64_t, kStateParts + 2>;
+    std::array<F3dRangeHash, kStateParts> state_parts;
+    F3dRangeHash vertex_hash, light_hash;
+    // The parts of each range of the task before, by the order the task drew them, so a range that does not repeat is
+    // told by the part that changed.
+    std::vector<PartHashes> previous_parts;
     size_t range_slot = 0;
     std::unordered_map<uint64_t, SealedRange> sealed_ranges;
     F3dWorldRect seal_clip{};

@@ -1726,7 +1726,8 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      "uploads=%.1f upload-texels=%.0f distinct-textures=%u scissor-mpix=%.2f "
                      "copies=%.1f clears=%.1f depth-clears=%.1f readbacks=%.1f resolves=%.1f reallocs=%.1f "
                      "largest-target-mpix=%.2f seal-mpix=%.3f seal-hits=%.1f "
-                     "ranges=%.1f ranges-state-changed=%.1f ranges-vertex-changed=%.1f ranges-light-changed=%.1f\n",
+                     "ranges=%.1f changed: shader=%.1f texture=%.1f sampler=%.1f depth=%.1f viewport=%.1f scissor=%.1f "
+                     "alpha=%.1f filter=%.1f prim-depth=%.1f noise=%.1f vertices=%.1f lights=%.1f\n",
                      tasks, wall, wall * 1000 / 300, osViGetRetraceCount(),
                      __atomic_load_n(&g_presents, __ATOMIC_RELAXED), g_task_cost.translate / 300,
                      g_task_cost.run / 300, g_task_cost.present / 300, counts.draws / 300.0, counts.binds / 300.0,
@@ -1738,8 +1739,12 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      counts.clears / 300.0, counts.depth_clears / 300.0, counts.readbacks / 300.0,
                      counts.resolves / 300.0, counts.reallocations / 300.0, counts.largest_target / 1e6,
                      counts.seal_pixels / 300.0 / 1e6, counts.seal_hits / 300.0, counts.ranges_seen / 300.0,
-                     counts.ranges_state_changed / 300.0, counts.ranges_vertex_changed / 300.0,
-                     counts.ranges_light_changed / 300.0);
+                     counts.ranges_part_changed[0] / 300.0, counts.ranges_part_changed[1] / 300.0,
+                     counts.ranges_part_changed[2] / 300.0, counts.ranges_part_changed[3] / 300.0,
+                     counts.ranges_part_changed[4] / 300.0, counts.ranges_part_changed[5] / 300.0,
+                     counts.ranges_part_changed[6] / 300.0, counts.ranges_part_changed[7] / 300.0,
+                     counts.ranges_part_changed[8] / 300.0, counts.ranges_part_changed[9] / 300.0,
+                     counts.ranges_part_changed[10] / 300.0, counts.ranges_part_changed[11] / 300.0);
         // Per task: the passes the timer saw, their GPU time (gpu) or the time their calls took to issue (wall).
         const auto passes = g_pass_timer.Take();
         const auto pass_ms = [&](F3dPass kind, bool gpu) {

@@ -117,6 +117,30 @@ static void no_gpu_timer_still_counts_the_passes_and_their_wall_time()
     CHECK(bare.Take().count[(int)F3dPass::Task] == 1);
 }
 
+// With the GPU stamps off (a played game) a pass with a working GPU timer takes no stamp at all and is still counted
+// with its wall time; turned on again, the next pass stamps as before.
+static void gpu_timing_off_takes_no_stamp_and_still_counts_the_pass()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    CHECK(timer.GpuTiming());
+    timer.SetGpuTiming(false);
+    {
+        F3dPassScope timed(&timer, F3dPass::Seal);
+    }
+    auto totals = timer.Take();
+    CHECK(!totals.gpu && totals.count[(int)F3dPass::Seal] == 1 && totals.gpu_ns[(int)F3dPass::Seal] == 0);
+    CHECK(backend.stamps.empty() && backend.next == 1);
+    timer.SetGpuTiming(true);
+    backend.now = 10;
+    auto seal = timer.Begin(F3dPass::Seal);
+    backend.now = 30;
+    timer.End(seal);
+    backend.GpuReaches(2);
+    totals = timer.Take();
+    CHECK(totals.gpu && totals.count[(int)F3dPass::Seal] == 1 && totals.gpu_ns[(int)F3dPass::Seal] == 20);
+}
+
 // The area filter of a world drawn above the native scale is a pass of its own, beside the seal that precedes it.
 static void the_area_filter_is_counted_apart_from_the_seal()
 {
@@ -195,6 +219,7 @@ int main()
     passes_are_counted_per_kind_in_order();
     a_disjoint_timer_voids_its_gpu_time_but_keeps_the_count();
     no_gpu_timer_still_counts_the_passes_and_their_wall_time();
+    gpu_timing_off_takes_no_stamp_and_still_counts_the_pass();
     lifetime_totals_survive_take_and_present_is_a_pass_of_its_own();
     the_menu_cover_is_counted_apart_from_the_task();
     std::printf("%d checks, %d failures\n", checks, failures);

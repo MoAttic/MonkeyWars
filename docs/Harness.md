@@ -58,6 +58,9 @@ Other commands:
   minimum and maximum FPS side by side.
 - The report's `gbi` entry counts the guest display lists the run interpreted: the graphics tasks, the GBI commands in
   them and the commands per task. A draw that moves to native submission lowers the commands per task of its screens.
+- The report's `passes` entry times the renderer's passes (the task, the world seal, the depth clear, the area filter,
+  the present, the menu cover and the replay) with GPU timestamp queries, which the harness turns on. A played game
+  takes no GPU stamp and times its passes on the CPU clock alone, unless it runs with `RAGE_PASS_TIMER=1`.
 
 ## The default set
 

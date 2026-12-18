@@ -307,6 +307,8 @@ static void pad_input(int port, OSContPad *pad, void *user)
                 }
             }
             if (!run.switches_applied && n64c_frame_f3d()) {
+                /* The report's pass times come from GPU stamps, which a played game does not take. */
+                n64c_f3d_time_passes(n64c_frame_f3d(), 1);
                 if (run.seal_skip) n64c_f3d_seal_tile_skip(n64c_frame_f3d(), run.seal_skip == 1);
                 if (run.light_cull) n64c_f3d_light_cull(n64c_frame_f3d(), run.light_cull == 1);
                 run.switches_applied = 1;

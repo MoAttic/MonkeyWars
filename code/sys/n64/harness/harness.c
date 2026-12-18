@@ -12,6 +12,7 @@
 #include "input/n64c_cont.h"
 #include "ui/n64c_menu.h"
 #include "ui/n64c_screens.h"
+#include "os/n64c_host.h"
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -226,6 +227,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         }
         else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
+        else if (!strcmp(in[i], "--harness-hang") && value) n64c_crash_hang_set((unsigned)strtoul(in[++i], NULL, 10));
         else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
         else if (!strcmp(in[i], "--harness-shots") && value) run.shots_dir = in[++i];
         else out[count++] = in[i];

@@ -41,7 +41,6 @@
 
 
 
-extern void osWritebackDCache(void *, s32);
 extern void Sound_LoadSoundAndSequenceTables(GameAudioContext *ctx);
 
 #if __SIZEOF_POINTER__ > 4
@@ -182,7 +181,6 @@ u32 Sound_GetCachedAudioBlockAddress(void *block, s32 size) {
             if (entry->size != size) {
                 entry->size = size;
                 Libc_CopyBytes(entry->data, block, size);
-                osWritebackDCache(entry->data, size);
             }
 #if __SIZEOF_POINTER__ > 4
             return n64c_memory_physical(entry->data);

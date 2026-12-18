@@ -34,6 +34,7 @@ int n64c_cont_accessory(OSMesgQueue *mq, int channel);
 /* Re-scan the controller ports (reset command on every channel, then the status poll) and fill status[4]. No
  * completion message is left behind. Returns 0. */
 s32 n64c_cont_rescan(OSMesgQueue *mq, OSContStatus *status);
+s32 n64c_cont_bus_reset(OSMesgQueue *mq, OSContStatus *status); /* the game's controller bus reset: the rescan */
 /* n64c_si.c: forget the lock (runs with n64c_cont_reset). */
 void n64c_si_reset(void);
 #ifdef __cplusplus

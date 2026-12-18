@@ -8,6 +8,8 @@
 #include "../gfx/n64c_lights.h"
 #include "n64c_f3d.h"
 #include "render/native_render.h"
+#include "render/native_extract.h"
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -397,6 +399,134 @@ int main(int argc, char** argv)
         check(after > before + 20, "a lit draw is brighter near the light");
         n64c_lights_reset();
         n64c_native_render_release_before(lit_id + 1);
+    }
+
+    // Extractor parity: a guest triangle list drawn by the interpreter, against the same list decoded once by
+    // n64c_extract_mesh and drawn from the stored native draws. Shading, cull and depth order must agree.
+    {
+        const uint32_t proj_phys = 0x2000u, view_phys = 0x2100u, vtx_phys = 0x2200u, vp_phys = 0x2600u,
+                       mesh_phys = 0x3000u;
+        auto fixed = [](int32_t* a, int i, int j, float value) {
+            const int32_t f = (int32_t)std::lround(value * 65536.0f);
+            const int hi = i * 2 + j / 2, lo = 8 + i * 2 + j / 2;
+            if (j % 2 == 0) {
+                a[hi] |= (int32_t)((uint32_t)f & 0xFFFF0000u);
+                a[lo] |= (int32_t)(((uint32_t)f & 0xFFFFu) << 16);
+            } else {
+                a[hi] |= (int32_t)((uint32_t)f >> 16 & 0xFFFFu);
+                a[lo] |= (int32_t)((uint32_t)f & 0xFFFFu);
+            }
+        };
+        int32_t proj[16] = {}, view[16] = {};
+        for (int i = 0; i < 3; ++i)
+            fixed(proj, i, i, 1.0f / 256.0f);
+        fixed(proj, 3, 3, 1.0f);
+        for (int i = 0; i < 4; ++i)
+            fixed(view, i, i, 1.0f);
+        std::memcpy(rig.ram.data() + proj_phys, proj, sizeof proj);
+        std::memcpy(rig.ram.data() + view_phys, view, sizeof view);
+        // Viewport over the whole 320 x 240 surface, in quarter pixels, depth 0 to 1023.
+        const int16_t viewport[8] = {640, 480, 511, 0, 640, 480, 511, 0};
+        std::memcpy(rig.ram.data() + vp_phys, viewport, sizeof viewport);
+
+        struct Vert {
+            int16_t x, y, z;
+            uint8_t r, g, b;
+        };
+        struct Cmd {
+            uint32_t w0, w1;
+        };
+        // The commands of one mesh list, ending with G_ENDDL. tris are index triples into the loaded vertices.
+        auto mesh_list = [&](const std::vector<Vert>& verts, const std::vector<std::array<int, 3>>& tris,
+                             uint32_t geometry = 0x1u | 0x4u | 0x400u) { // z buffer, shade, cull back
+            for (size_t i = 0; i < verts.size(); ++i) {
+                const Vert& v = verts[i];
+                const int16_t f[8] = {v.x, v.y, v.z, 0, 0, 0, 0, 0};
+                uint8_t* rec = rig.ram.data() + vtx_phys + i * 16;
+                std::memcpy(rec, f, sizeof f);
+                rec[12] = v.r;
+                rec[13] = v.g;
+                rec[14] = v.b;
+                rec[15] = 255;
+            }
+            const uint32_t n = (uint32_t)verts.size();
+            std::vector<Cmd> list;
+            list.push_back({0xDA380000u | ((0x06u ^ 1u) & 0xFFu), 0x80000000u | proj_phys});
+            // The mask keeps no bit, so each list sets its mode from nothing and no earlier list's cull carries over.
+            list.push_back({0xD9000000u, geometry});
+            list.push_back({0xEF000000u, 0x10u | 0x20u});                      // depth compare and update
+            list.push_back({0xFC000000u | 0xFFFFFFu, 0xFFFE793Cu});           // shade only
+            list.push_back({0xDA380000u | ((0x02u ^ 1u) & 0xFFu), 0x80000000u | view_phys});
+            list.push_back({0x01000000u | n << 12 | n << 1, 0x80000000u | vtx_phys});
+            for (const auto& t : tris)
+                list.push_back({0x05000000u | (uint32_t)t[0] * 2u << 16 | (uint32_t)t[1] * 2u << 8 | (uint32_t)t[2] * 2u, 0});
+            list.push_back({0xDF000000u, 0});
+            return list;
+        };
+        const unsigned mesh_allowance = 2 * edge_allowance;
+        const auto background = rig.run([&](ListWriter&) {});
+        // Draws the list as guest GBI, then as native draws from the extractor, and compares the two pictures.
+        auto parity_case = [&](const char* name, const std::vector<Cmd>& list) -> unsigned {
+            const auto guest = rig.run([&](ListWriter& w) {
+                w.cmd(0xDC080008u, 0x80000000u | vp_phys);
+                for (const Cmd& c : list)
+                    if ((c.w0 >> 24) != 0xDFu)
+                        w.cmd(c.w0, c.w1);
+            });
+            for (size_t i = 0; i < list.size(); ++i)
+                std::memcpy(rig.ram.data() + mesh_phys + i * 8, &list[i], sizeof(Cmd));
+            N64cDlArena arena = {};
+            N64cDlStats stats = {};
+            const uintptr_t* pairs = n64c_dl_translate(&rig.mem, 0x80000000u | mesh_phys, &arena, &stats, nullptr);
+            N64cExtractMesh mesh = {};
+            uint32_t refused = 0;
+            const bool extracted = pairs && n64c_extract_mesh(pairs, stats.commands, nullptr, &mesh, &refused);
+            if (!extracted)
+                std::fprintf(stderr, "native_mesh: %s refused at opcode %x\n", name, refused);
+            check(extracted, name);
+            std::vector<uint64_t> ids;
+            for (size_t i = 0; extracted && i < mesh.count; ++i)
+                ids.push_back(n64c_native_render_submit_draw(mesh.draws[i]));
+            const auto native = rig.run([&](ListWriter& w) {
+                for (uint64_t id : ids)
+                    w.native_draw(id);
+            });
+            unsigned over = 0;
+            const unsigned worst = worst_difference(guest, native, &over);
+            unsigned drawn = 0;
+            worst_difference(guest, background, &drawn);
+            std::printf("native_mesh: extracted %s worst channel difference %u, pixels over 3: %u, guest pixels drawn %u\n",
+                        name, worst, over, drawn);
+            check(over <= mesh_allowance, name);
+            if (!ids.empty())
+                n64c_native_render_release_before(ids.back() + 1);
+            n64c_extract_mesh_free(&mesh);
+            n64c_dl_arena_free(&arena);
+            return drawn;
+        };
+
+        // Gouraud triangle. Culling back faces keeps one winding, so the two orders tell front from back.
+        const std::vector<Vert> triangle = {{-120, -80, 0, 255, 0, 0}, {120, -80, 0, 0, 255, 0}, {0, 100, 0, 0, 0, 255}};
+        const unsigned first = parity_case("shaded triangle, first winding", mesh_list(triangle, {std::array<int, 3>{0, 1, 2}}));
+        const unsigned second =
+            parity_case("shaded triangle, second winding", mesh_list(triangle, {std::array<int, 3>{0, 2, 1}}));
+        check((first > 1000) != (second > 1000), "back face culling keeps exactly one winding of the guest triangle");
+        // With no cull both windings draw, in the guest and in the native draw.
+        const unsigned open_first = parity_case("no cull, first winding", mesh_list(triangle, {std::array<int, 3>{0, 1, 2}}, 0x1u | 0x4u));
+        const unsigned open_second = parity_case("no cull, second winding", mesh_list(triangle, {std::array<int, 3>{0, 2, 1}}, 0x1u | 0x4u));
+        check(open_first > 1000 && open_second > 1000, "without cull both windings draw in the guest");
+        const bool front_first = first > 1000;
+        auto wind = [&](int a, int b, int c) {
+            return front_first ? std::array<int, 3>{a, b, c} : std::array<int, 3>{a, c, b};
+        };
+
+        // Depth: a near red triangle and a far blue one overlap. Far drawn after near must not cover it, and far drawn
+        // before near must be covered by it.
+        const std::vector<Vert> layers = {{-120, -80, -100, 255, 0, 0}, {60, -80, -100, 255, 0, 0}, {-30, 100, -100, 255, 0, 0},
+                                          {-60, -100, 100, 0, 0, 255}, {120, -100, 100, 0, 0, 255}, {30, 80, 100, 0, 0, 255}};
+        const unsigned near_first = parity_case("depth, near then far", mesh_list(layers, {wind(0, 1, 2), wind(3, 4, 5)}));
+        const unsigned far_first = parity_case("depth, far then near", mesh_list(layers, {wind(3, 4, 5), wind(0, 1, 2)}));
+        check(near_first > 1000 && far_first > 1000, "both depth orders draw in the guest");
     }
 
     check(n64c_native_render_draw_count() == 0, "every draw was released");

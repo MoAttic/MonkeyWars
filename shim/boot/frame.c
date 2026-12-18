@@ -1124,6 +1124,7 @@ typedef struct {
     long long last_present_ns; /* monotonic wall time when the previous interpolated present completed */
     long long prior_present_ns; /* the same for the present before it */
     u32 unheld_hz;             /* under vsync: the slot rate once the swaps outran the cap, 0: the swap waits */
+    u32 outrun_streak;         /* swaps in a row that returned inside the cap's shortest period (pacing.h) */
 } RenderPacer;
 
 static void render_pacer_reset(RenderPacer *pacer)
@@ -1132,6 +1133,7 @@ static void render_pacer_reset(RenderPacer *pacer)
     pacer->last_present_ns=0;
     pacer->prior_present_ns=0;
     pacer->unheld_hz=0;
+    pacer->outrun_streak=0;
 }
 
 /* Present one interpolated picture on the slots slot_period_ns apart (pacing.h n64c_slot_plan): the vsync-off
@@ -1273,7 +1275,8 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
      * at once) unless the display outruns the cap twice over. From then on the pictures go on the slots of the cap held
      * to the refresh (n64c_vsync_unheld_hz). A display that refreshes faster than it reads (a phone that reads 60 Hz and
      * swaps at 120 Hz) still completes one picture a refresh and keeps its own rate. */
-    if (n64c_vsync_swap_unheld(present_now.vrr,cap_hz,prior_ns,after_ns)) {
+    pacer->outrun_streak=present_now.vrr ? 0 : n64c_swap_outrun_streak(pacer->outrun_streak,prior_ns,after_ns,cap_hz);
+    if (pacer->outrun_streak>=N64C_SWAP_OUTRUN_STREAK) {
         pacer->unheld_hz=unheld_hz;
         pacer->render_next_ns=0;
     }

@@ -18,18 +18,23 @@ MonkeyWars is a game preservation and modernization project for *Turok: Rage War
 Runs natively on **Linux**, **Windows**, and **Android**.
 
 **Modernization**
-* Widescreen, ultrawide, and custom resolution scaling
+* Widescreen and ultrawide support
+* Custom resolution and render scaling
 * Unlocked framerate with VSync and VRR support
-* Full keyboard and raw mouse support with clickable menus
-* 4 player gamepad support and per player control rebinding
-* Dynamic lighting, anti aliasing, and texture filtering
-* In game Options menus and native N64 memory card saves
+* Anti aliasing
+* Texture filtering
+* Keyboard and raw mouse support
+* Clickable menus
+* Full control rebinding
+* Native N64 memory card saves
+* Multi ROM support
+* Experimental mod support ([docs/Modding.md](docs/Modding.md))
 
 **Gameplay Enhancements**
-* Quickmatch mode for instant arena matches
+* Quickmatch
+* Enhanced menus
+* Dynamic lighting
 * High detail weapon models across all player counts
-* Multi ROM support with Expansion Pak enabled
-* Experimental mod support ([docs/Modding.md](docs/Modding.md))
 
 ## Install
 

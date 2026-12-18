@@ -214,6 +214,75 @@ int main(int argc, char** argv)
         n64c_native_render_release_before(id + 1);
     }
 
+    // A draw that asks for the guest matrices uses the model view and projection the guest list loaded before its tag
+    // and ignores its own. The guest loads an identity projection and a half scale, quarter shift model view, so the
+    // clip space quad covers x 120 to 280 and y 60 to 180. Its own matrices scale to nothing, so without the flag it
+    // draws nothing.
+    {
+        auto fixed = [](int32_t* a, int i, int j, float value) {
+            const int32_t f = (int32_t)std::lround(value * 65536.0f);
+            const int hi = i * 2 + j / 2, lo = 8 + i * 2 + j / 2;
+            if (j % 2 == 0) {
+                a[hi] |= (int32_t)((uint32_t)f & 0xFFFF0000u);
+                a[lo] |= (int32_t)(((uint32_t)f & 0xFFFFu) << 16);
+            } else {
+                a[hi] |= (int32_t)((uint32_t)f >> 16 & 0xFFFFu);
+                a[lo] |= (int32_t)((uint32_t)f & 0xFFFFu);
+            }
+        };
+        int32_t proj[16] = {}, view[16] = {};
+        for (int i = 0; i < 4; ++i)
+            fixed(proj, i, i, 1.0f);
+        fixed(view, 0, 0, 0.5f);
+        fixed(view, 1, 1, 0.5f);
+        fixed(view, 2, 2, 1.0f);
+        fixed(view, 3, 3, 1.0f);
+        fixed(view, 3, 0, 0.25f);
+        const uint32_t proj_phys = 0x2000u, view_phys = 0x2100u;
+        std::memcpy(rig.ram.data() + proj_phys, proj, sizeof proj);
+        std::memcpy(rig.ram.data() + view_phys, view, sizeof view);
+        const Rect q = {10, 200, 90, 255, 120, 60, 280, 180};
+        R_Vertex v[4] = {{{-1, -1, 0}, {q.r / 255.0f, q.g / 255.0f, q.b / 255.0f, 1}, {0, 0}},
+                         {{1, -1, 0}, {q.r / 255.0f, q.g / 255.0f, q.b / 255.0f, 1}, {1, 0}},
+                         {{1, 1, 0}, {q.r / 255.0f, q.g / 255.0f, q.b / 255.0f, 1}, {1, 1}},
+                         {{-1, 1, 0}, {q.r / 255.0f, q.g / 255.0f, q.b / 255.0f, 1}, {0, 1}}};
+        static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+        auto submit = [&](bool guest) {
+            R_NativeDraw draw;
+            R_NativeDrawInit(&draw);
+            draw.vertices = v;
+            draw.vertex_count = 4;
+            draw.indices = indices;
+            draw.index_count = 6;
+            draw.material = opaque;
+            draw.model[0] = 0.0f;
+            draw.model[5] = 0.0f;
+            draw.use_guest_matrices = guest;
+            return n64c_native_render_submit_draw(&draw);
+        };
+        const uint64_t with_id = submit(true), without_id = submit(false);
+        auto load_guest_matrices = [&](ListWriter& w) {
+            w.cmd(0xDA380000u | ((0x06u ^ 1u) & 0xFFu), 0x80000000u | proj_phys); // projection load
+            w.cmd(0xDA380000u | ((0x02u ^ 1u) & 0xFFu), 0x80000000u | view_phys); // model view load
+        };
+        const auto guest = rig.run([&](ListWriter& w) { w.guest_rect(q); });
+        const auto native = rig.run([&](ListWriter& w) {
+            load_guest_matrices(w);
+            w.native_draw(with_id);
+        });
+        const auto ignored = rig.run([&](ListWriter& w) {
+            load_guest_matrices(w);
+            w.native_draw(without_id);
+        });
+        const auto background = rig.run([&](ListWriter&) {});
+        unsigned over = 0;
+        const unsigned worst = worst_difference(guest, native, &over);
+        std::printf("native_mesh: guest matrices worst channel difference %u, pixels over 3: %u\n", worst, over);
+        check(over <= edge_allowance, "the guest model view and projection place the draw");
+        check(ignored == background, "without the flag the draw's own matrices apply, and they draw nothing");
+        n64c_native_render_release_before(without_id + 1);
+    }
+
     // A scissor cuts the draw: the scissored full screen quad equals a guest rectangle of the scissor.
     {
         const Rect full = {250, 120, 30, 255, 0, 0, 320, 240};

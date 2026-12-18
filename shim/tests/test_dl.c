@@ -656,6 +656,39 @@ static void test_native_fill_tags_become_markers(void)
     }
     n64c_dl_arena_free(&arena);
 }
+
+static uint32_t seen_build_ticks[4];
+static int seen_build_tick_count;
+static void build_tick_hook(void *user, uint32_t tick16)
+{
+    (void)user;
+    if (seen_build_tick_count < 4)
+        seen_build_ticks[seen_build_tick_count] = tick16;
+    ++seen_build_tick_count;
+}
+/* The game opens each list with the tick it built it on: the hook gets the low 16 bits, once per tag, and any other
+ * no-op leaves it alone. */
+static void test_build_tick_tag_reaches_the_hook(void)
+{
+    N64cGfxMem mem = begin(0);
+    at = 0x1000;
+    cmd(0x00000000u, N64C_DL_TAG_BUILD_TICK(0x1234Au));
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
+    cmd(0x00000000u, 0x12345678u);                /* another tag: not a build tick */
+    cmd(0x00000000u, N64C_DL_TAG_BUILD_TICK(7u)); /* a second list part of the same walk */
+    cmd(0xDFu << 24, 0);
+    N64cDlArena arena = {0};
+    N64cDlStats st;
+    seen_build_tick_count = 0;
+    const N64cDlHooks hooks = {.build_tick = build_tick_hook};
+    CHECK(n64c_dl_translate(&mem, 0x1000, &arena, &st, &hooks) != NULL && st.bad == 0);
+    CHECK(seen_build_tick_count == 2 && seen_build_ticks[0] == 0x234Au && seen_build_ticks[1] == 7u);
+    n64c_dl_arena_free(&arena);
+    N64cDlArena second = {0};
+    seen_build_tick_count = 0;
+    CHECK(n64c_dl_translate(&mem, 0x1000, &second, &st, NULL) != NULL && seen_build_tick_count == 0);
+    n64c_dl_arena_free(&second);
+}
 static void test_texrect_passthrough(void)
 {
     N64cGfxMem mem = begin(0);
@@ -1144,6 +1177,7 @@ int main(void)
     test_matrix_hook();
     test_weapon_tags_in_the_list();
     test_native_fill_tags_become_markers();
+    test_build_tick_tag_reaches_the_hook();
     test_zero_dxt_golden();
     test_zero_dxt_draw_state();
     test_zero_dxt_cache();

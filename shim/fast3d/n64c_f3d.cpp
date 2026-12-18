@@ -276,6 +276,8 @@ struct N64cF3d {
     RenderFrame pending_frame;
     RenderFrame* capture_frame = nullptr;
     std::unordered_set<const Mtx*> capture_targets;
+    uint32_t build_tick16 = 0;       // the low 16 bits of the game tick that built the list being translated
+    bool build_tick_known = false;   // set by the list's build tick tag, kept for a list that carries none
     // The guest display ring has three color images (COMMON/DISPLAY.H).
     N64c::F3dReplayRing<RenderFrame, 3> replays;
     RenderFrame* active_replay = nullptr;
@@ -490,6 +492,26 @@ static struct {
     unsigned loads = 0, no_capture = 0, no_address = 0, repeated = 0, unknown_address = 0, snapped = 0, tracked = 0;
 } g_matrix_why;
 
+static void build_tick_seen(void* user, uint32_t tick16)
+{
+    auto* f3d = static_cast<N64cF3d*>(user);
+    f3d->build_tick16 = tick16;
+    f3d->build_tick_known = true;
+}
+
+// The tick the list being translated was built on. The graphics work can run a tick behind the game, so this is the
+// current tick or the one before, whichever carries the list's 16 bit stamp.
+static uint64_t list_build_tick(const N64cF3d* f3d)
+{
+    const uint64_t now = R_InterpTick(R_InterpGlobal());
+    if (!f3d->build_tick_known)
+        return now;
+    uint64_t tick = (now & ~0xFFFFull) | f3d->build_tick16;
+    if (tick > now)
+        tick -= 0x10000ull;
+    return tick;
+}
+
 static void matrix_bound(void* user, const uintptr_t cmd[2], uintptr_t guest_addr)
 {
     auto* f3d = static_cast<N64cF3d*>(user);
@@ -508,7 +530,7 @@ static void matrix_bound(void* user, const uintptr_t cmd[2], uintptr_t guest_add
         return;
     }
     R_InterpSample sample{};
-    if (!R_InterpGlobalLookupAddr(guest_addr, &sample)) {
+    if (!R_InterpGlobalLookupAddrAt(guest_addr, list_build_tick(f3d), &sample)) {
         ++g_matrix_why.unknown_address;
         return;
     }
@@ -1441,7 +1463,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     const N64cDlHooks hooks = {color_image, f3d, nullptr, nullptr, markers.data(), markers.size(),
                                f3d->world_candidate ? world_dependency : nullptr, nullptr, 0, nullptr,
                                retain_frame ? 1 : 0, retain_frame ? matrix_bound : nullptr,
-                               retain_frame ? color_image_slot : nullptr};
+                               retain_frame ? color_image_slot : nullptr,
+                               retain_frame ? build_tick_seen : nullptr};
     const auto translate_start = std::chrono::steady_clock::now();
     const uintptr_t* root = n64c_dl_translate(mem, dl, arena, stats, &hooks);
     cost_add(StageTranslate, ms_since(translate_start));

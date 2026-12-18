@@ -230,6 +230,41 @@ static void test_quaternion_slerp_and_fixed_decode(void)
     R_InterpDestroy(st);
 }
 
+/* The camera buffer a display list loads alternates every tick, and the graphics work can translate that list one tick
+ * after the game built it. The sample of the list's own tick must still be there one tick on, with the values that
+ * tick recorded, and gone after two. */
+static void test_samples_of_the_tick_before_survive_one_tick(void)
+{
+    R_InterpState *st = R_InterpCreate();
+    const uintptr_t buffers[2] = {0x80145448u, 0x80145488u};
+    float m[16];
+    R_InterpSample s;
+    for (int tick = 0; tick < 8; ++tick) {
+        make_translation_yaw((float)tick * 4.0f, 0.0f, 0.0f, 0.0f, 1.0f, m);
+        R_InterpBeginTick(st);
+        const uint64_t now = R_InterpTick(st);
+        R_InterpRecord(st, 0xCA11u, R_INTERP_CAMERA_PROJ, 0, 1u, buffers[tick & 1], m, R_INTERP_FLAG_NONE);
+        CHECK(R_InterpLookupAddrAt(st, buffers[tick & 1], now, &s));
+        CHECK(!R_InterpLookupAddrAt(st, buffers[(tick + 1) & 1], now, &s));
+        if (tick >= 1) {
+            /* This tick's own record: continuous, moved, prev the tick before. */
+            CHECK(R_InterpLookupAddrAt(st, buffers[tick & 1], now, &s) && !s.snapped && s.moved);
+            CHECK(fabsf(s.curr[12] - (float)tick * 4.0f) < 1e-3f && fabsf(s.prev[12] - (float)(tick - 1) * 4.0f) < 1e-3f);
+            /* The tick before: its buffer, with the values that tick recorded, though the track has moved on. */
+            CHECK(R_InterpLookupAddrAt(st, buffers[(tick + 1) & 1], now - 1u, &s));
+            CHECK(fabsf(s.curr[12] - (float)(tick - 1) * 4.0f) < 1e-3f);
+            if (tick >= 2) {
+                CHECK(fabsf(s.prev[12] - (float)(tick - 2) * 4.0f) < 1e-3f && !s.snapped);
+            }
+            /* Not a buffer that tick recorded, and not a tick two back. */
+            CHECK(!R_InterpLookupAddrAt(st, buffers[tick & 1], now - 1u, &s));
+            if (now >= 2u) {
+                CHECK(!R_InterpLookupAddrAt(st, buffers[tick & 1], now - 2u, &s));
+            }
+        }
+    }
+    R_InterpDestroy(st);
+}
 static void test_same_tick_double_update_and_reclamation(void)
 {
     R_InterpState *st = R_InterpCreate();
@@ -267,6 +302,7 @@ int main(void)
     test_multi_viewport_scaling_1p_to_32p();
     test_cuts_respawns_model_swap_and_teleports();
     test_quaternion_slerp_and_fixed_decode();
+    test_samples_of_the_tick_before_survive_one_tick();
     test_same_tick_double_update_and_reclamation();
     printf("test_interp: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;

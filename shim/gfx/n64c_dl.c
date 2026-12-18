@@ -1047,6 +1047,8 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 cmd[1] = (uintptr_t)(n64c_dl_is_fill_color(w1) ? n64c_dl_fill_color_marker(w0, w1)
                                                                : n64c_dl_fill_rect_marker(w0, w1));
             }
+            if ((w1 & N64C_DL_TAG_BUILD_TICK_MASK) == N64C_DL_TAG_BUILD_TICK_BASE && c->hooks && c->hooks->build_tick)
+                c->hooks->build_tick(c->hooks->user, w1 & 0xFFFFu);
             break;
         case OP_POPMTX:
             for (uint32_t k = w1 / 64; k-- && c->geo.mv_size > 0;)

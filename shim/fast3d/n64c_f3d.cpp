@@ -1070,11 +1070,14 @@ static struct {
 
 // The same time since the run began, in nanoseconds with the number of timings, for the harness report
 // (n64c_f3d_stage_stats). The window above restarts every 300 tasks and these never do.
-enum F3dStage { StageTranslate, StageRun, StagePresent, StageCount };
+// Copy and swap are the two parts of the present that are timed on their own: the picture drawn into the window, and the
+// buffer swap. They are inside the present time, not beside it.
+enum F3dStage { StageTranslate, StageRun, StagePresent, StageCopy, StageSwap, StageCount };
 static uint64_t g_stage_ns[StageCount], g_stage_calls[StageCount];
 static void cost_add(F3dStage stage, double ms)
 {
-    (stage == StageTranslate ? g_task_cost.translate : stage == StageRun ? g_task_cost.run : g_task_cost.present) += ms;
+    if (stage <= StagePresent)
+        (stage == StageTranslate ? g_task_cost.translate : stage == StageRun ? g_task_cost.run : g_task_cost.present) += ms;
     __atomic_add_fetch(&g_stage_ns[stage], (uint64_t)(ms * 1e6), __ATOMIC_RELAXED);
     __atomic_add_fetch(&g_stage_calls[stage], 1, __ATOMIC_RELAXED);
 }
@@ -1868,6 +1871,8 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
     out->translate_ms = (double)__atomic_load_n(&g_stage_ns[StageTranslate], __ATOMIC_RELAXED) / 1e6;
     out->run_ms = (double)__atomic_load_n(&g_stage_ns[StageRun], __ATOMIC_RELAXED) / 1e6;
     out->present_ms = (double)__atomic_load_n(&g_stage_ns[StagePresent], __ATOMIC_RELAXED) / 1e6;
+    out->present_copy_ms = (double)__atomic_load_n(&g_stage_ns[StageCopy], __ATOMIC_RELAXED) / 1e6;
+    out->present_swap_ms = (double)__atomic_load_n(&g_stage_ns[StageSwap], __ATOMIC_RELAXED) / 1e6;
     out->runs = __atomic_load_n(&g_stage_calls[StageRun], __ATOMIC_RELAXED);
     out->presents = __atomic_load_n(&g_stage_calls[StagePresent], __ATOMIC_RELAXED);
     out->groups = __atomic_load_n(&g_groups_total, __ATOMIC_RELAXED);
@@ -3222,6 +3227,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
             const bool native_dither = latched != g_surface_views.end() && latched->second.native_dither;
             const bool restore = vi && (scanout.control & 0x10003u) == 0x10002u && native_dither;
             // Only clear the window when scanout leaves uncovered margins (letterbox/pillarbox).
+            const auto copy_start = std::chrono::steady_clock::now();
             if (dx != 0 || dy != 0 || dw != ww || dh != wh)
                 ensure_clear();
             const float brightness_gamma = N64c::BrightnessGamma(f3d->brightness.load(std::memory_order_relaxed));
@@ -3282,6 +3288,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 copied = true;
             }
             presented_surface = copied;
+            cost_add(StageCopy, ms_since(copy_start));
             if (presented_surface)
                 f3d->window->SetPresentedAlphaOpaque(opaque_scanout && !text && f3d->overlay.empty());
         }
@@ -3327,7 +3334,9 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                      f3d->window_shot.c_str(), render_width, render_height, ww, wh);
         write_window_shot(f3d->window_shot.c_str(), ww, wh), f3d->window_shot.clear();
     }
+    const auto swap_start = std::chrono::steady_clock::now();
     f3d->window->SwapBuffersBegin();
+    cost_add(StageSwap, ms_since(swap_start));
     gl_check_hot(f3d, "present SwapBuffers");
     if (f3d->gl_check_frames < 4) ++f3d->gl_check_frames;
     return f3d->window->IsRunning() ? 1 : 0;

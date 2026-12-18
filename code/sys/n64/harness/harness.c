@@ -463,6 +463,8 @@ static void write_report(void)
         stage.translate_ms = run.stage_end.translate_ms - run.stage_begin.translate_ms;
         stage.run_ms = run.stage_end.run_ms - run.stage_begin.run_ms;
         stage.present_ms = run.stage_end.present_ms - run.stage_begin.present_ms;
+        stage.present_copy_ms = run.stage_end.present_copy_ms - run.stage_begin.present_copy_ms;
+        stage.present_swap_ms = run.stage_end.present_swap_ms - run.stage_begin.present_swap_ms;
         stage.runs = run.stage_end.runs - run.stage_begin.runs;
         stage.presents = run.stage_end.presents - run.stage_begin.presents;
         stage.draws = run.stage_end.draws - run.stage_begin.draws;
@@ -475,12 +477,14 @@ static void write_report(void)
     fprintf(f, ",\n \"stages\": {\"translate_ms\": %.1f, \"run_ms\": %.1f, \"present_ms\": %.1f, \"runs\": %llu, "
                "\"presents\": %llu, \"draws\": %llu, \"target_binds\": %llu, \"world_seals\": %llu, "
                "\"groups\": %llu, \"interpolable_groups\": %llu, \"run_ms_per_picture\": %.2f, "
-               "\"present_ms_per_picture\": %.2f, \"draws_per_picture\": %.1f}",
+               "\"present_ms_per_picture\": %.2f, \"draws_per_picture\": %.1f, \"present_copy_ms_per_picture\": %.2f, "
+               "\"present_swap_ms_per_picture\": %.2f}",
             stage.translate_ms, stage.run_ms, stage.present_ms, (unsigned long long)stage.runs,
             (unsigned long long)stage.presents, (unsigned long long)stage.draws,
             (unsigned long long)stage.target_binds, (unsigned long long)stage.world_seals,
             (unsigned long long)stage.groups, (unsigned long long)stage.usable_groups, stage.run_ms / pictures,
-            stage.present_ms / pictures, (double)stage.draws / pictures);
+            stage.present_ms / pictures, (double)stage.draws / pictures, stage.present_copy_ms / pictures,
+            stage.present_swap_ms / pictures);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);

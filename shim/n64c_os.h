@@ -146,7 +146,6 @@ OSIntMask osSetIntMask(OSIntMask mask);
 /* Interrupt critical sections. */
 u32 __osDisableInt(void);
 void __osRestoreInt(u32 mask);
-void osMapTLBRdb(void);
 void osUnmapTLB(s32 index);
 void osUnmapTLBAll(void);
 /* One TLB entry: the even/odd page pair of size (pm|0x1FFF)+1 halves at vaddr onto RDRAM (paddr's low

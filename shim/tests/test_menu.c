@@ -134,6 +134,10 @@ static void presentation_report_tracks_screen_owner(void)
                "the same native owner can render over the pause world");
     Test_Check(!n64c_menu_solid_backdrop(),
                "pause Video options never forces a solid backdrop over the live 3D window");
+    Test_Check(n64c_menu_in_pause(), "a pause page draws no rock inset over its window view");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 3, 20002, 2);
+    Test_Check(!n64c_menu_in_pause(), "a frontend page keeps its rock inset");
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 3, 20002, 1);
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 22, 1);
     state = n64c_menu_presentation();
     Test_Check(state.context == N64C_MENU_PAUSE && state.owner == 22 && n64c_menu_current() == N64C_MENU_MAIN &&

@@ -34,6 +34,7 @@ extern Gfx *g_displayListCursor;
 extern int n64c_menu_pause_root(void);
 extern int n64c_menu_title_rock_backdrop(void);
 extern int n64c_menu_solid_backdrop(void);
+extern int n64c_menu_in_pause(void);
 extern int n64c_menu_rock_backdrop(void);
 extern int n64c_enhanced_menus(void);
 #include "ui/n64c_prompt_marks.h"
@@ -873,6 +874,11 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         menuRockAlpha = args.alpha;
     } else if (!drawingSelection && widget->image == N64C_MENU_ART_INSET_IMAGE && n64c_menu_solid_backdrop()) {
         args.alpha = menuRockAlpha;
+    } else if (!drawingSelection && widget->image == N64C_MENU_ART_INSET_IMAGE &&
+               n64c_menu_in_pause()) {
+        /* A pause page's console opening holds the paused level, drawn into it before the page: the inset would plug
+           the opening with rock over that picture. */
+        args.alpha = 0;
     }
     texture = Node_GetImageTexture(widget->image, 1);
     color = (args.alpha << 24) | 0xFFFFFF;

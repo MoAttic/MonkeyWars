@@ -82,8 +82,9 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
 /* The commands the display list walker made for the tasks (G_MODIFYVTX and lines become lists of their own). The
  * renderer runs them besides the commands the game wrote. */
 unsigned long long n64c_boot_frame_gbi_generated(void);
-/* The draws texture rectangles submitted by cause (n64c_f3d.h n64c_f3d_flush_causes), five of them. */
-void n64c_boot_frame_flush_causes(unsigned long long counts[5]);
+/* The draws by cause (n64c_f3d.h n64c_f3d_flush_causes), seventeen of them: counts for texture rectangles, all for
+ * every draw. */
+void n64c_boot_frame_flush_causes(unsigned long long counts[17], unsigned long long all[17]);
 /* The renderer's commands by slot (n64c_f3d.h n64c_f3d_opcode_times): the nanoseconds spent, the commands run, the
  * draws submitted and their triangles. All zero unless the environment sets N64C_OPCODE_TIMING before the renderer
  * opens. */

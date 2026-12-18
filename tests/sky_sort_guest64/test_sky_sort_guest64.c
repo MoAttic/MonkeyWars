@@ -81,6 +81,10 @@ f32 Visdata_GetPlaneSegmentFraction(f32 *plane, f32 *segmentStart, f32 *segmentE
 void Graphu64_SubtractVectors(CVector3 *a, CVector3 *b, CVector3 *c) {
     (void)a; (void)b; (void)c;
 }
+void *SetN64_GetPackSection(void *table, s32 index) {
+    (void)table; (void)index;
+    return 0;
+}
 void Textload_ReadTextureAnimationInfo(s32 **resource, void *info) {
     (void)resource;
     (void)info;

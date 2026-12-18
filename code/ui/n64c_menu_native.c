@@ -886,6 +886,14 @@ int n64c_menu_solid_backdrop(void)
     return on;
 }
 
+int n64c_menu_in_pause(void)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const int on = render_menu_context == N64C_MENU_PAUSE;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return on;
+}
+
 int n64c_menu_rock_backdrop(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);

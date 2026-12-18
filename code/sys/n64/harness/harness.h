@@ -5,7 +5,7 @@
  *   ragewars_harness --harness <scenario> [--harness-report <file.json>] [--harness-floors <file>] --rom <rom>
  *                    --user-dir <dir> --offscreen --no-dialog
  *                    [--harness-audio-wav <file.wav>]   the mixer's exact 16-bit stereo output, no playback device
- *   ragewars_harness --harness-list [default|all]    the scenario ids, one a line
+ *   ragewars_harness --harness-list [slice|permutation|all] [word]   the scenario ids, one a line, only those holding word
  *   ragewars_harness --harness-catalog                the demo and scenario catalog as JSON
  *   ragewars_harness --harness-summary <dir>          every <scenario>.json report of dir as one table and summary.json
  *

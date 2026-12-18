@@ -943,8 +943,10 @@ bool Interpreter::N64cPlaceNative2D(int32_t ulx, int32_t uly, int32_t lrx, int32
     if (fill.bottom || mN64cDraw->wide_menu_bottom)
         N64c::WideBottomRow(area, N64C_RDP_SCISSOR, ctx.invert_y, applied_h, fill.bottom ? 1.0f : N64C_WIDE_KY);
     ctx.menu_zoom = N64c::g_menu_zoom;
-    const N64c::PlacedRect placed =
-        N64c::PlaceRect(ulx, uly, lrx, lry, ctx, hud.shift, (float)(panel_viewport.x - whole_viewport.x));
+    // The edges in the interpreter's own float order, so an edge on a pixel centre falls where the guest's does.
+    const N64c::PlacedRect placed = N64c::PlaceRectExact(
+        ulx, uly, lrx, lry, ctx, hud.shift, (float)(panel_viewport.x - whole_viewport.x),
+        [&](float v) { return AdjXForAspectRatio(v); }, [&](float v) { return AdjYForAspectRatio(v); });
     rect[0] = placed.x0;
     rect[1] = placed.y0;
     rect[2] = placed.x1;

@@ -658,12 +658,14 @@ inline const char* WorldTileClean()
     return R"(
         uniform highp sampler2D tile_range;
         uniform int tile_skip;
-        bool clean_tile(ivec2 p) {
-            if (tile_skip == 0) return false;
-            vec2 range = texelFetch(tile_range, p >> 4, 0).rg;
+        bool clean_in_range(ivec2 p, vec2 range) {
             if (range.y < 1.0) return range.y - range.x < kGap;
             if (range.x < 1.0) return false;
             return !(p.x - bounds.x < 17 || bounds.z - p.x < 17 || p.y - bounds.y < 17 || bounds.w - p.y < 17);
+        }
+        bool clean_tile(ivec2 p) {
+            if (tile_skip == 0) return false;
+            return clean_in_range(p, texelFetch(tile_range, p >> 4, 0).rg);
         }
     )";
 }
@@ -685,7 +687,22 @@ inline bool F3dWorldTarget::PrepareAreaCleanProgram()
         uniform sampler2D source_pixels;
         uniform sampler2D raw_pixels;
     )") + WorldCleanPreamble() + WorldTileClean() + R"(
-        vec4 source_at(ivec2 p) { return clean_tile(p) ? texelFetch(raw_pixels, p, 0) : texelFetch(source_pixels, p, 0); }
+        // The composite of a destination pixel reads a block of source pixels, the 2 x 2 of an exact 2x reduction in the
+        // common case, and the block lies in one 16 x 16 tile (an even corner, an even tile). The tile's range is
+        // fetched once for the invocation and kept while the next pixel is in the same tile, in place of a fetch for
+        // each of the four. The test of each pixel is the one clean_tile makes.
+        ivec2 area_tile = ivec2(-1, -1);
+        vec2 area_range = vec2(0.0);
+        bool area_clean(ivec2 p) {
+            if (tile_skip == 0) return false;
+            ivec2 tile = p >> 4;
+            if (tile != area_tile) {
+                area_tile = tile;
+                area_range = texelFetch(tile_range, tile, 0).rg;
+            }
+            return clean_in_range(p, area_range);
+        }
+        vec4 source_at(ivec2 p) { return area_clean(p) ? texelFetch(raw_pixels, p, 0) : texelFetch(source_pixels, p, 0); }
     )" + WorldAreaBody();
     area_clean_program =
         BuildGlProgram("world composite clean", WorldShaderVersion(), WorldCoverVertex(), fragment.c_str());

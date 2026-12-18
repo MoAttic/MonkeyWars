@@ -12,14 +12,6 @@
 extern "C" {
 #endif
 
-enum {
-    N64C_NATIVE_MAX_OVERLAYS = 16,
-    N64C_NATIVE_MAX_VERTICES = N64C_NATIVE_MAX_OVERLAYS * 4,
-    N64C_NATIVE_MAX_INDICES = N64C_NATIVE_MAX_OVERLAYS * 6,
-    N64C_NATIVE_MAX_MATERIALS = N64C_NATIVE_MAX_OVERLAYS,
-    N64C_NATIVE_MAX_BATCHES = N64C_NATIVE_MAX_OVERLAYS
-};
-
 typedef struct {
     uint8_t r;
     uint8_t g;
@@ -33,15 +25,21 @@ typedef struct {
     int32_t ref_height;
 } N64cNativeOverlay;
 
+/* Build storage for one overlay list. It grows to the overlay count of the frame and holds the memory the built
+ * R_CommandList points into, so release it only after the list is drawn. Start it zeroed. */
 typedef struct {
-    R_Vertex vertices[N64C_NATIVE_MAX_VERTICES];
-    uint32_t indices[N64C_NATIVE_MAX_INDICES];
-    R_Material materials[N64C_NATIVE_MAX_MATERIALS];
-    R_Batch batches[N64C_NATIVE_MAX_BATCHES];
+    R_Vertex *vertices;
+    uint32_t *indices;
+    R_Material *materials;
+    R_Batch *batches;
+    size_t capacity; /* overlays the arrays hold */
     R_DrawState draw_states[1];
 } N64cNativeRenderScratch;
 
-/* Clears pending native overlays and resets last telemetry snapshot. */
+/* Frees the arrays of a scratch and leaves it zeroed, ready to be used again. */
+void n64c_native_render_scratch_release(N64cNativeRenderScratch *scratch);
+
+/* Clears pending native overlays and resets last telemetry snapshot. The queue has no fixed size (ruling 2143). */
 void n64c_native_render_reset(void);
 
 /* Game-facing seam for SCENE_DRAWTRANSITIONCOLOROVERLAY.c on native 64-bit builds.
@@ -54,7 +52,7 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
                                           int32_t top, int32_t right, int32_t bottom,
                                           int32_t ref_width, int32_t ref_height);
 
-/* Overlays dropped because the queue was full, and overlays refused for a reference size that is not positive. Each cause
+/* Overlays dropped because memory for the queue ran out, and overlays refused for a reference size that is not positive. Each cause
  * prints one error line the first time it happens (native_report.h) and counts after. */
 unsigned long n64c_native_render_dropped_count(void);
 unsigned long n64c_native_render_refused_count(void);

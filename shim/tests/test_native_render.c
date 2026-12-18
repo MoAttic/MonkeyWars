@@ -24,7 +24,7 @@ int main(void) {
     check(n64c_native_render_has_pending() && n64c_native_render_pending_count() == 1,
           "transition queued");
 
-    N64cNativeRenderScratch scratch;
+    N64cNativeRenderScratch scratch = {0};
     R_CommandList list;
     R_RenderStats stats;
     check(n64c_native_render_consume_command_list(1920, 1080, &scratch, &list, &stats),
@@ -77,11 +77,28 @@ int main(void) {
     check(n64c_native_render_refused_count() == 3 && n64c_native_render_dropped_count() == 0,
           "nothing to draw is not counted");
 
-    /* The queue holds N64C_NATIVE_MAX_OVERLAYS: the next overlay is dropped and counted, never lost silently. */
-    for (int i = 0; i < N64C_NATIVE_MAX_OVERLAYS + 2; ++i)
-        n64c_native_render_submit_color_rect(255, 255, 255, 255, 0, 0, 10, 10, 320, 240);
-    check(n64c_native_render_pending_count() == N64C_NATIVE_MAX_OVERLAYS, "the queue stops at its capacity");
-    check(n64c_native_render_dropped_count() == 2, "each overlay past the capacity is counted");
+    /* The queue has no fixed size (ruling 2143): a frame of thousands of overlays keeps every one, in order, and the
+     * list built from them draws every one. */
+    enum { MANY = 5000 };
+    for (int i = 0; i < MANY; ++i)
+        n64c_native_render_submit_color_rect(255, 255, 255, 255, i, 0, i + 1, 10, 8192, 240);
+    check(n64c_native_render_pending_count() == MANY, "every overlay of a large frame is queued");
+    check(n64c_native_render_dropped_count() == 0, "a large frame drops nothing");
+    check(n64c_native_render_consume_command_list(1920, 1080, &scratch, &list, &stats),
+          "consume a frame of thousands of overlays");
+    check(R_Validate(&list) && stats.triangle_count == MANY * 2 && stats.retired_gbi_commands == 0,
+          "the list holds two triangles per queued overlay");
+    check(scratch.capacity >= MANY && !n64c_native_render_has_pending(), "scratch grew and the queue drained");
+
+    /* The next frame reuses the grown storage and keeps working at a smaller size. */
+    for (int i = 0; i < 3; ++i)
+        n64c_native_render_submit_color_rect(10, 20, 30, 255, 0, 0, 10, 10, 320, 240);
+    check(n64c_native_render_pending_count() == 3, "the next frame starts empty");
+    check(n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats) &&
+              stats.triangle_count == 6,
+          "a small frame after a large one");
+    n64c_native_render_scratch_release(&scratch);
+    check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
     n64c_native_render_reset();
 
     puts("native_render: transition overlay seam and telemetry verified");

@@ -40,6 +40,12 @@ unsigned int n64c_guest_word(const void *host) {
 
 void Geometry_InvalidateMaterialKeys(void) {}
 
+/* This test reads the border spans of the guest commands, so the native outline never draws here. */
+int SetN64_DrawNativeOutline(float x, float y, float width, float height, const void *borderRoot) {
+    (void)x; (void)y; (void)width; (void)height; (void)borderRoot;
+    return 0;
+}
+
 /* The model of the border spans: each records the side declared and the commands written inside it. */
 enum { MAX_SPANS = 16 };
 static struct { int side; const Gfx *begin, *end; } spans[MAX_SPANS];

@@ -2280,6 +2280,11 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 }
 
 
+#if __SIZEOF_POINTER__ > 4
+#include <stdbool.h>
+extern bool SetN64_DrawNativeOutline(f32 x, f32 y, f32 width, f32 height, const void *borderRoot);
+#endif
+
 void Camera_DrawViewportBorder(RacerViewport *racer) {
     View *entity = (View *)racer;
     f32 x;
@@ -2292,6 +2297,12 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     y = entity->viewport[3];
     width = entity->viewport[0];
     height = entity->viewport[1];
+#if __SIZEOF_POINTER__ > 4
+    /* The renderer draws the one pixel black outline natively at this place in the list when its edges land alike. */
+    if (SetN64_DrawNativeOutline(x, y, width, height, HUD_LIST_ROOT())) {
+        return;
+    }
+#endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else

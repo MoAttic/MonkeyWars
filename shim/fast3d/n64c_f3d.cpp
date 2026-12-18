@@ -1738,11 +1738,13 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
         };
         std::fprintf(stderr,
                      "boot-f3d-passes: %u timer=%s task-gpu=%.2fms task-wall=%.2fms seal-n=%.1f seal-gpu=%.3fms "
-                     "seal-wall=%.3fms depth-clear-n=%.1f depth-clear-gpu=%.3fms depth-clear-wall=%.3fms\n",
+                     "seal-wall=%.3fms depth-clear-n=%.1f depth-clear-gpu=%.3fms depth-clear-wall=%.3fms "
+                     "area-n=%.1f area-gpu=%.3fms area-wall=%.3fms\n",
                      tasks, passes.gpu ? "gpu" : "wall", pass_ms(F3dPass::Task, true), pass_ms(F3dPass::Task, false),
                      passes.count[(int)F3dPass::Seal] / 300.0, pass_ms(F3dPass::Seal, true), pass_ms(F3dPass::Seal, false),
                      passes.count[(int)F3dPass::DepthClear] / 300.0, pass_ms(F3dPass::DepthClear, true),
-                     pass_ms(F3dPass::DepthClear, false));
+                     pass_ms(F3dPass::DepthClear, false), passes.count[(int)F3dPass::Area] / 300.0,
+                     pass_ms(F3dPass::Area, true), pass_ms(F3dPass::Area, false));
         g_task_cost = {};
         std::fflush(stderr);
     }

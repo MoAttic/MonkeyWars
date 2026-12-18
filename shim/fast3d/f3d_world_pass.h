@@ -82,9 +82,12 @@ inline F3dSealReach F3dSealReachFor(int height, int n64_width, int n64_height)
     };
     return {run((int64_t)height * 4, (int64_t)n64_width * 3), run(height, n64_height)};
 }
+class F3dPassTimer;
 class F3dWorldPass {
   public:
     virtual ~F3dWorldPass() = default;
+    // Times the seal and the area filter inside End, or none for a null timer.
+    virtual void SetPassTimer(F3dPassTimer*) {}
     virtual bool Begin(uint32_t width, uint32_t height, bool area) = 0;
     virtual void Bind() const = 0;
     virtual void End(int native_width, int native_height, F3dWorldRect clip, bool area) = 0;

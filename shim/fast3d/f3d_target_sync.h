@@ -23,6 +23,9 @@ struct F3dWorldResult {
 // menu font span was open, and small the draws of two triangles or fewer, which are single rectangles.
 struct F3dDrawCounts {
     uint32_t draws = 0, binds = 0, seals = 0, tris = 0, font = 0, small = 0;
+    // What changed since the draw before, so each draw is counted under every reason that set it apart: a texture, a
+    // shader, a scissor, a viewport, the depth or alpha state, or nothing the backend saw (a uniform or a full buffer).
+    uint32_t by_texture = 0, by_shader = 0, by_scissor = 0, by_viewport = 0, by_state = 0, by_none = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -80,30 +83,36 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int GetMaxTextureSize() override { return in.GetMaxTextureSize(); }
     Fast::GfxClipParameters GetClipParameters() override { return in.GetClipParameters(); }
     void UnloadShader(Fast::ShaderProgram* p) override { in.UnloadShader(p); }
-    void LoadShader(Fast::ShaderProgram* p) override { in.LoadShader(p); }
+    void LoadShader(Fast::ShaderProgram* p) override { changed |= kShaderChange; in.LoadShader(p); }
     void ClearShaderCache() override { in.ClearShaderCache(); }
     Fast::ShaderProgram* CreateAndLoadNewShader(uint64_t a, uint64_t b) override { return in.CreateAndLoadNewShader(a, b); }
     Fast::ShaderProgram* LookupShader(uint64_t a, uint64_t b) override { return in.LookupShader(a, b); }
     void ShaderGetInfo(Fast::ShaderProgram* p, uint8_t* n, bool u[2]) override { in.ShaderGetInfo(p, n, u); }
     uint32_t NewTexture() override { return in.NewTexture(); }
-    void SelectTexture(int tile, uint32_t id) override { in.SelectTexture(tile, id); }
-    void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override { in.UploadTexture(b, w, h); }
-    void SetSamplerParameters(int s, bool l, uint32_t a, uint32_t b) override { in.SetSamplerParameters(s, l, a, b); }
-    void SetDepthTestAndMask(bool t, bool m) override { in.SetDepthTestAndMask(t, m); }
-    void SetZmodeDecal(bool d) override { in.SetZmodeDecal(d); }
+    void SelectTexture(int tile, uint32_t id) override { changed |= kTextureChange; in.SelectTexture(tile, id); }
+    void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override { changed |= kTextureChange; in.UploadTexture(b, w, h); }
+    void SetSamplerParameters(int s, bool l, uint32_t a, uint32_t b) override
+    {
+        changed |= kTextureChange;
+        in.SetSamplerParameters(s, l, a, b);
+    }
+    void SetDepthTestAndMask(bool t, bool m) override { changed |= kStateChange; in.SetDepthTestAndMask(t, m); }
+    void SetZmodeDecal(bool d) override { changed |= kStateChange; in.SetZmodeDecal(d); }
     void SetViewport(int x, int y, int w, int h) override
     {
+        changed |= kViewportChange;
         viewport = {x, y, w, h};
         const auto area = MapWorldRect(viewport);
         in.SetViewport(area.x, area.y, area.width, area.height);
     }
     void SetScissor(int x, int y, int w, int h) override
     {
+        changed |= kScissorChange;
         scissor = {x, y, w, h};
         const auto area = MapWorldRect(scissor);
         in.SetScissor(area.x, area.y, area.width, area.height);
     }
-    void SetUseAlpha(bool a) override { in.SetUseAlpha(a); }
+    void SetUseAlpha(bool a) override { changed |= kStateChange; in.SetUseAlpha(a); }
     void DrawTriangles(float b[], size_t n, size_t t) override
     {
         // The composite covers what the world pass drew: the union of the scissors of its draws. It leaves the picture
@@ -128,6 +137,13 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         counts.tris += (uint32_t)t;
         if (g_menu_font) ++counts.font;
         if (t <= 2) ++counts.small;
+        counts.by_texture += (changed & kTextureChange) != 0;
+        counts.by_shader += (changed & kShaderChange) != 0;
+        counts.by_scissor += (changed & kScissorChange) != 0;
+        counts.by_viewport += (changed & kViewportChange) != 0;
+        counts.by_state += (changed & kStateChange) != 0;
+        counts.by_none += changed == 0;
+        changed = 0;
         in.DrawTriangles(b, n, t);
     }
     void Init() override { in.Init(); }
@@ -263,6 +279,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void* GetFramebufferDepthTextureId(int id) override { return in.GetFramebufferDepthTextureId(id); }
     void SelectTextureFb(int id) override
     {
+        changed |= kTextureChange;
         ResolveActiveColor(id);
         in.SelectTextureFb(id);
     }
@@ -354,6 +371,10 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int bound_id = 0; // the target the inner backend draws to (BindInner)
     bool active_dirty = false;
     F3dDrawCounts counts;
+    enum : unsigned {
+        kTextureChange = 1, kShaderChange = 2, kScissorChange = 4, kViewportChange = 8, kStateChange = 16
+    };
+    unsigned changed = 0; // the kinds of change the interpreter made since the last draw
     Fast::GfxRenderingAPI& in;
     std::function<int()> create_color_target;
     std::function<bool()> color_target_complete;

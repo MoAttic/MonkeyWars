@@ -1065,15 +1065,10 @@ int n64c_parse_pak(const char *text,u32 profile_bytes,u32 *ram)
     else return 0;
     return 1;
 }
-static void sleep_until(const struct timespec *due) { n64c_host_sleep_until(due); }
 /* A paused or closing window waits a host poll period for the next event, never a VI. A wake request ends it. */
 static void idle_poll_wait(void)
 {
-    struct timespec wake={0};
-    if (n64c_wake_requested()) return;
-    clock_gettime(CLOCK_MONOTONIC,&wake);
-    n64c_idle_poll_due(&wake,&wake);
-    sleep_until(&wake);
+    sleep_ns(n64c_idle_poll_due_ns((uint64_t)wall_ns()));
 }
 int n64c_unlock_rate(const char *text,u32 refresh_hz,u32 *hz)
 {

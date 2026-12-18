@@ -1,0 +1,257 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The host side mesh extractor (render/native_extract.h) on faked translated lists: one triangle becomes one native
+ * draw with the model and projection the list loaded, the state the list set splits draws, and a list the extractor
+ * does not model is refused by its opcode so the game keeps drawing it as guest GBI. */
+#include "render/native_extract.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures;
+
+static void check(int cond, const char *msg)
+{
+    if (!cond) {
+        fprintf(stderr, "FAIL: %s\n", msg);
+        failures++;
+    }
+}
+
+typedef struct {
+    uintptr_t words[256];
+    size_t count;
+} List;
+
+static void emit(List *l, uint32_t w0, uintptr_t w1)
+{
+    l->words[l->count * 2] = w0;
+    l->words[l->count * 2 + 1] = w1;
+    l->count++;
+}
+
+/* Fixed point Mtx as the walker hands it on: 16 words, integer halves first, fraction halves after. */
+static void fixed_set(int32_t a[16], int i, int j, float value)
+{
+    const int32_t f = (int32_t)lroundf(value * 65536.0f);
+    const int hi = i * 2 + j / 2, lo = 8 + i * 2 + j / 2;
+    if (j % 2 == 0) {
+        a[hi] |= (int32_t)((uint32_t)f & 0xFFFF0000u);
+        a[lo] |= (int32_t)(((uint32_t)f & 0xFFFFu) << 16);
+    } else {
+        a[hi] |= (int32_t)((uint32_t)f >> 16 & 0xFFFFu);
+        a[lo] |= (int32_t)((uint32_t)f & 0xFFFFu);
+    }
+}
+
+static void fixed_identity(int32_t a[16], float tx)
+{
+    memset(a, 0, 16 * sizeof a[0]);
+    for (int i = 0; i < 4; i++)
+        fixed_set(a, i, i, 1.0f);
+    fixed_set(a, 3, 0, tx);
+}
+
+static void vertex(unsigned char *rec, int16_t x, int16_t y, int16_t z, int16_t u, int16_t v, uint8_t r, uint8_t g,
+                   uint8_t b, uint8_t a)
+{
+    const int16_t f[8] = {x, y, z, 0, u, v, 0, 0};
+    memcpy(rec, f, sizeof f);
+    rec[12] = r;
+    rec[13] = g;
+    rec[14] = b;
+    rec[15] = a;
+}
+
+enum { GEO_Z_SHADE_CULL_BACK = 0x1 | 0x4 | 0x400 };
+/* G_MTX carries its parameter byte xor G_MTX_PUSH (F3DEX2). Load into the projection, load into the modelview. */
+enum { MTX_PROJECTION_LOAD = 0x06, MTX_MODELVIEW_LOAD = 0x02 };
+#define MTX(params) (0xDA000000u | (((params) ^ 1u) & 0xFFu))
+
+static void state(List *l, uint32_t geo, uint32_t combine_w0, uint32_t combine_w1)
+{
+    emit(l, 0xD9000000u | 0x00FFFFFFu, geo);
+    emit(l, 0xEF000000u, 0x10 | 0x20);
+    emit(l, 0xFC000000u | (combine_w0 & 0xFFFFFFu), combine_w1);
+}
+
+static uint32_t refused_op;
+static int resolves;
+
+static R_TextureHandle resolver(void *user, const N64cExtractTex *tex, uint32_t *w, uint32_t *h)
+{
+    uint8_t texels[8 * 8 * 4];
+    (void)user;
+    (void)tex;
+    resolves++;
+    memset(texels, 0x80, sizeof texels);
+    *w = 8;
+    *h = 8;
+    return R_RegisterTexture(8, 8, texels);
+}
+
+static void flat_triangle_becomes_one_draw(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 10.0f);
+    vertex(verts, 0, 0, 0, 0, 0, 255, 0, 0, 255);
+    vertex(verts + 16, 100, 0, 0, 0, 0, 0, 255, 0, 255);
+    vertex(verts + 32, 0, 100, 0, 0, 0, 0, 0, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 0u << 16 | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    refused_op = 0;
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op), "a flat triangle extracts");
+    if (mesh.count != 1)
+        return;
+    const R_NativeDraw *d = mesh.draws[0];
+    check(d->vertex_count == 3 && d->index_count == 3, "three vertices, three indices");
+    check(d->vertices[1].position[0] == 100.0f && d->vertices[2].position[1] == 100.0f, "object positions kept");
+    check(d->vertices[0].color[0] == 1.0f && d->vertices[1].color[1] == 1.0f, "vertex colours kept");
+    check(d->model[12] == 10.0f && d->model[0] == 1.0f, "the modelview is the model matrix");
+    check(d->projection[0] == 1.0f && d->projection[5] == 1.0f, "the projection is kept");
+    R_MaterialDef def;
+    check(R_MaterialFromHandle(d->material, &def), "the draw has a material");
+    check(def.texture == R_TEXTURE_NONE && def.state.combiner_mode == R_COMBINER_UNTEXTURED, "shade only is untextured");
+    check(def.state.depth_test && def.state.depth_write && def.state.cull_mode == R_CULL_BACK, "depth and cull follow the list");
+    n64c_extract_mesh_free(&mesh);
+}
+
+static void state_change_splits_the_draw(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 10), (int16_t)(i * 5), 0, 0, 0, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xD9000000u | 0x00FFFBFFu, 0); /* clear the back cull */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, NULL), "two runs extract");
+    check(mesh.count == 2, "a cull change starts a second draw");
+    R_MaterialDef a, b;
+    if (mesh.count == 2 && R_MaterialFromHandle(mesh.draws[0]->material, &a) && R_MaterialFromHandle(mesh.draws[1]->material, &b))
+        check(a.state.cull_mode == R_CULL_BACK && b.state.cull_mode == R_CULL_NONE, "each draw keeps its cull mode");
+    n64c_extract_mesh_free(&mesh);
+}
+
+static void textured_triangle_asks_the_resolver(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
+    vertex(verts + 16, 10, 0, 0, 256, 0, 255, 255, 255, 255);
+    vertex(verts + 32, 0, 10, 0, 0, 256, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC121824u, 0xFF33FFFFu);
+    emit(&l, 0xF5000000u, 0);                /* set tile 0 at tmem 0 */
+    emit(&l, 0xF3000000u, 0);                /* load block into tile 0 */
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu); /* tile 0 on, full scale */
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    resolves = 0;
+    check(n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op), "a textured triangle extracts");
+    check(resolves == 1, "the resolver is asked once for the run");
+    if (mesh.count == 1) {
+        R_MaterialDef def;
+        check(R_MaterialFromHandle(mesh.draws[0]->material, &def) && def.texture != R_TEXTURE_NONE &&
+                  def.state.combiner_mode == R_COMBINER_MODULATE,
+              "texel times shade is a textured modulate material");
+        check(fabsf(mesh.draws[0]->vertices[1].uv[0] - 1.0f) < 0.01f && fabsf(mesh.draws[0]->vertices[2].uv[1] - 1.0f) < 0.01f,
+              "texel coordinates become 0 to 1");
+    }
+    n64c_extract_mesh_free(&mesh);
+    /* No resolver: the textured list stays guest. */
+    check(!n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op) && refused_op == 0x101, "no resolver refuses a textured list");
+}
+
+static void lists_it_does_not_model_are_refused(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)i, 0, 0, 0, 0, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK | 0x20000u, 0xFCFFFFFFu, 0xFFFE793Cu); /* lighting on */
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    N64cExtractMesh mesh;
+    check(!n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op) && refused_op == 0x102 && mesh.count == 0,
+          "a lit triangle is refused by state");
+    List call = {0};
+    emit(&call, 0xDE000000u, 0x1234);
+    check(!n64c_extract_mesh(call.words, call.count, NULL, &mesh, &refused_op) && refused_op == 0xDE,
+          "a call into another list is refused by opcode");
+    List unknown = {0};
+    emit(&unknown, 0x05000000u | 2u << 8 | 4u, 0);
+    check(!n64c_extract_mesh(unknown.words, unknown.count, NULL, &mesh, &refused_op), "a triangle of unloaded vertices is refused");
+}
+
+static void a_thousand_triangles_have_no_cap(void)
+{
+    enum { N = 5000 };
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    uintptr_t *words = calloc((size_t)N * 2 * 2 + 64, sizeof *words);
+    List head = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)i, 0, 0, 0, 0, 255, 255, 255, 255);
+    emit(&head, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&head, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&head, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&head, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    size_t n = head.count;
+    memcpy(words, head.words, head.count * 2 * sizeof *words);
+    for (int i = 0; i < N; i++) {
+        words[n * 2] = 0x05000000u | 2u << 8 | 4u;
+        words[n * 2 + 1] = 0;
+        n++;
+    }
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(words, n, NULL, &mesh, NULL) && mesh.count == 1 && mesh.draws[0]->vertex_count == 3u * N,
+          "five thousand triangles make one draw of fifteen thousand vertices");
+    n64c_extract_mesh_free(&mesh);
+    free(words);
+}
+
+int main(void)
+{
+    R_RegistryClear();
+    flat_triangle_becomes_one_draw();
+    state_change_splits_the_draw();
+    textured_triangle_asks_the_resolver();
+    lists_it_does_not_model_are_refused();
+    a_thousand_triangles_have_no_cap();
+    if (failures)
+        return 1;
+    printf("native_extract: all checks passed\n");
+    return 0;
+}

@@ -9,6 +9,10 @@
 /* Draw the inset viewport border with black bands and a one-pixel outline. */
 void Geometry_InvalidateMaterialKeys(void);
 #if __SIZEOF_POINTER__ > 4
+#include <stdbool.h>
+extern bool SetN64_DrawNativeOutline(f32 x, f32 y, f32 width, f32 height, const void *borderRoot);
+extern bool n64c_native_render_fill_in_list_exact(s32 left, s32 top, s32 right, s32 bottom);
+extern void SetN64_EmitNativeFill(u8 red, u8 green, u8 blue, u8 alpha, s32 left, s32 top, s32 right, s32 bottom);
 extern N64cGuestPtr g_displayListCursor;
 #else
 #line 11
@@ -23,6 +27,13 @@ void Track_DrawLetterboxBorder(s32 inset) {
     Geometry_InvalidateMaterialKeys();
     left = 0.0f;
     top = (f32)inset;
+#if __SIZEOF_POINTER__ > 4
+    /* The renderer draws the one pixel black outline natively at this place in the list when its edges land alike. */
+    if (SetN64_DrawNativeOutline(left, top, (f32)g_hudReferenceViewportWidth,
+                                 (f32)(g_hudReferenceViewportHeight - inset * 2), 0)) {
+        return;
+    }
+#endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else
@@ -190,6 +201,22 @@ void Track_DrawLetterboxBands(void) {
         fade = 1.0f - fade;
     }
     height = height * fade;
+#if __SIZEOF_POINTER__ > 4
+    {
+        /* The renderer draws the two black bands natively at this place in the list when their edges land alike. */
+        const s32 bandWidth = MENU_CLAMP_PIXEL(g_hudReferenceViewportWidth);
+        const s32 topEnd = MENU_CLAMP_PIXEL((s32)height);
+        const s32 bottomStart = (s32)(u32)MENU_CLAMP_HEIGHT((f32)g_hudReferenceViewportHeight - height);
+        const s32 bottomEnd = MENU_CLAMP_PIXEL(g_hudReferenceViewportHeight);
+        if (n64c_native_render_fill_in_list_exact(0, 0, bandWidth, topEnd) &&
+            n64c_native_render_fill_in_list_exact(0, bottomStart, bandWidth, bottomEnd)) {
+            SetN64_EmitNativeFill(0, 0, 0, 255, 0, 0, bandWidth, topEnd);
+            SetN64_EmitNativeFill(0, 0, 0, 255, 0, bottomStart, bandWidth, bottomEnd);
+            Track_DrawLetterboxBorder((s32)height);
+            return;
+        }
+    }
+#endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else

@@ -3253,6 +3253,7 @@ extern "C" void n64c_f3d_hud_begin(int anchor, const void* root, const void* cur
 // view spans they hold. One view (viewport_count one or less) has no panel. A panel opened inside another, or closed
 // with none open, is a named stop.
 static thread_local bool panel_open;
+static thread_local bool panel_skipped; // the open panel was not declared: a pause page's window view (n64c_f3d_panel_begin_player)
 
 static void panel_point(const void* root, const void* cursor, HudSection::Panel kind, N64c::WidePanel span, int player)
 {
@@ -3279,6 +3280,14 @@ extern "C" void n64c_f3d_panel_begin_player(const void* root, const void* cursor
 {
     if (viewport_count <= 1)
         return;
+    // A pause page draws one world picture, into its door window. A panel is a split screen view's own share of the
+    // target: the window's span, taken as one, moves its picture about 390 px left of the window, into the pillar.
+    const auto menu = n64c_menu_presentation();
+    const N64cScreen* page = n64c_screen_find(menu.owner);
+    if (menu.context == N64C_MENU_PAUSE && page && page->pause == N64C_PAUSE_PAGE) {
+        panel_skipped = true;
+        return;
+    }
     if (panel_open)
         view_span_stop("a split screen panel opened inside another panel");
     panel_open = true;
@@ -3294,6 +3303,10 @@ extern "C" void n64c_f3d_panel_end(const void* root, const void* cursor, int vie
 {
     if (viewport_count <= 1 && !panel_open)
         return;
+    if (panel_skipped) {
+        panel_skipped = false;
+        return;
+    }
     if (!panel_open)
         view_span_stop("a split screen panel closed with none open");
     panel_open = false;

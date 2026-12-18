@@ -395,7 +395,6 @@ void Vhandler_UnmapResourcePage(ResourcePageMapping *mapping) {
 
 u64 osGetTime(void);
 void *Virtual_FindRegionForPage(u32);
-void osWritebackDCacheAll(void);
 void osSetIntMask(s32);
 
 static __inline__ void detachPage(ResourcePageMapping *mapping) {
@@ -613,7 +612,6 @@ void Vhandler_HandleResourcePageRequest(void) {
             duration = elapsed;
         } while (duration * scale < limit);
     }
-    osWritebackDCacheAll();
     osSetIntMask(1);
     ((void (*)(void))0x80000400)();
     g_pagerLastMappedSlot = -1;
@@ -842,8 +840,6 @@ void Vhandler_RunPagerDispatcher(void) {
     }
 }
 
-extern void osInvalDCache(void *addr, s32 size);
-extern void osInvalICache(void *addr, s32 size);
 
 /* Resource page reader thread: takes page jobs from the pending queue, reads the page from the cartridge
  * into its slot of the page array, writes the data cache back and invalidates the instruction cache, then
@@ -863,8 +859,6 @@ void Vhandler_RunPageLoadWorker(void *unused) {
                 s32 pageOff = GUEST_GET(job->mapping, ResourcePageMapping *)->index << 12;
                 Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, GUEST_GET_WORD(job->source), (s32)((job->size + 1) & ~1),
                                  (u8 *)&g_pagerPageStorage + pageOff);
-                osInvalDCache((u8 *)&g_pagerPageStorage + pageOff, 0x1000);
-                osInvalICache((u8 *)&g_pagerPageStorage + pageOff, 0x1000);
             }
             ((Request *)job)->type = 1;
         }
@@ -873,8 +867,6 @@ void Vhandler_RunPageLoadWorker(void *unused) {
         if (*((ResourcePageJob *)message)->slot == 0xFF) {
             Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, (u32)((ResourcePageJob *)message)->source, ((((ResourcePageJob *)message)->size + 1) & ~1),
                              (u8 *)&g_pagerPageStorage + (((ResourcePageJob *)message)->mapping->index << 12));
-            osInvalDCache(&g_pagerPageStorage + (((ResourcePageJob *)message)->mapping->index << 12), 0x1000);
-            osInvalICache(&g_pagerPageStorage + (((ResourcePageJob *)message)->mapping->index << 12), 0x1000);
         }
         ((Request *)message)->type = 1;
 #endif
@@ -1340,12 +1332,8 @@ void Virtual_FinishPageJob(ResourcePageJob *req) {
 #endif
 #line 705
 #if __SIZEOF_POINTER__ > 4
-        osInvalDCache(GUEST_PTR((req->page << 12), void *), 0x1000);
-        osInvalICache(GUEST_PTR((req->page << 12), void *), 0x1000);
 #else
 #line 705
-        osInvalDCache((void *)(req->page << 12), 0x1000);
-        osInvalICache((void *)(req->page << 12), 0x1000);
 #endif
 #line 707
     } else {

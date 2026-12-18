@@ -1,0 +1,57 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The scheduler determinism oracle. The game boots twice on the harness variant and runs to retrace 600. Each run prints the
+# hash of the guest thread event order. The two must be equal, and equal to the recorded golden, so a worker replaced by a
+# native step cannot move a thread or message without this test saying so. Run it with a user ROM:
+#   test_sched_oracle.sh --harness BIN --rom ROM --golden FILE --work DIR [--record]
+# --record writes the hash of this build as the new golden instead of comparing.
+set -eu
+
+BIN=""; ROM=""; GOLDEN=""; WORK=""; RECORD=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --harness) BIN=$2; shift 2 ;;
+        --rom) ROM=$2; shift 2 ;;
+        --golden) GOLDEN=$2; shift 2 ;;
+        --work) WORK=$2; shift 2 ;;
+        --record) RECORD=1; shift ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
+    esac
+done
+[ -n "$BIN" ] && [ -n "$ROM" ] && [ -n "$GOLDEN" ] && [ -n "$WORK" ] || {
+    echo "usage: test_sched_oracle.sh --harness BIN --rom ROM --golden FILE --work DIR [--record]" >&2
+    exit 2
+}
+
+mkdir -p "$WORK"
+run() {
+    tag=$1
+    rm -rf "$WORK/user-$tag"
+    mkdir -p "$WORK/user-$tag"
+    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$BIN" --rom "$ROM" --user-dir "$WORK/user-$tag" --no-dialog \
+        --window 1920x1080 --capture "$WORK/$tag.ppm" --retrace 600 --offscreen > "$WORK/$tag.out" 2> "$WORK/$tag.err" || {
+        tail -n 5 "$WORK/$tag.err" >&2
+        echo "FAIL: the capture run $tag did not finish" >&2
+        exit 1
+    }
+    grep -o 'sched trace retrace=600 hash=[0-9a-f]* lines=[0-9]*' "$WORK/$tag.err" | tail -n 1
+}
+
+first=$(run one)
+second=$(run two)
+[ -n "$first" ] || { echo "FAIL: no scheduler trace line in the first run" >&2; exit 1; }
+if [ "$first" != "$second" ]; then
+    echo "FAIL: two runs of the same build differ: [$first] and [$second]" >&2
+    exit 1
+fi
+if [ "$RECORD" -eq 1 ]; then
+    printf '%s\n' "$first" > "$GOLDEN"
+    echo "recorded: $first"
+    exit 0
+fi
+want=$(cat "$GOLDEN")
+if [ "$first" != "$want" ]; then
+    echo "FAIL: the guest thread order moved. golden [$want] got [$first]" >&2
+    exit 1
+fi
+echo "sched oracle ok: $first"

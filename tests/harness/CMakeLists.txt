@@ -60,6 +60,12 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_harness)
         set_tests_properties(permutation_${scenario} PROPERTIES LABELS "harness;permutation" RUN_SERIAL ON TIMEOUT 120
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED harness_work)
     endforeach()
+    # The guest thread order to retrace 600, twice, against the recorded golden (sched-oracle.txt).
+    add_test(NAME harness_sched_oracle COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_sched_oracle.sh"
+        --harness "$<TARGET_FILE:ragewars_harness>" --rom "${RAGE_DECOMP_ROM}"
+        --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle.txt" --work "${harness_work}/sched-oracle")
+    set_tests_properties(harness_sched_oracle PROPERTIES LABELS "harness;image" RUN_SERIAL ON TIMEOUT 180
+        FIXTURES_REQUIRED harness_work)
     # After every run, passed or not: the table and summary.json of their reports.
     add_test(NAME harness_summary COMMAND ragewars_harness --harness-summary "${harness_work}")
     set_tests_properties(harness_summary PROPERTIES LABELS "harness;image" TIMEOUT 10 RUN_SERIAL ON

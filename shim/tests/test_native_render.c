@@ -110,6 +110,21 @@ int main(void) {
     }
     check(lists == 2 && drawn == HUGE_FRAME && !n64c_native_render_has_pending(),
           "a frame past one list draws every overlay in two lists");
+    /* The in order seam takes the first overlays only: a marker's run in submit order, the rest stays queued. */
+    for (int i = 0; i < 5; ++i)
+        n64c_native_render_submit_color_rect(10, 20, 30, 255, i, 0, i + 10, 10, 320, 240);
+    size_t took = 0;
+    check(n64c_native_render_consume_upto(640, 480, 3, &scratch, &list, &stats, &took) && took == 3 &&
+              stats.triangle_count == 6 && n64c_native_render_pending_count() == 2,
+          "a run of three leaves the other two queued");
+    check(n64c_native_render_consume_upto(640, 480, 1, &scratch, &list, &stats, &took) && took == 1 &&
+              n64c_native_render_pending_count() == 1,
+          "a run of one leaves the last queued");
+    check(n64c_native_render_consume_upto(640, 480, 100, &scratch, &list, &stats, &took) && took == 1 &&
+              !n64c_native_render_has_pending(),
+          "a run past the queue takes what is there");
+    check(!n64c_native_render_consume_upto(640, 480, 1, &scratch, &list, &stats, &took) && took == 0,
+          "an empty queue takes nothing");
     n64c_native_render_scratch_release(&scratch);
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
     n64c_native_render_reset();

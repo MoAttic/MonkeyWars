@@ -247,6 +247,16 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
 bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t viewport_height,
                                              N64cNativeRenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats) {
+    size_t consumed = 0;
+    return n64c_native_render_consume_upto(viewport_width, viewport_height, SIZE_MAX, scratch, out_list, out_stats,
+                                           &consumed);
+}
+
+bool n64c_native_render_consume_upto(uint32_t viewport_width, uint32_t viewport_height, size_t limit,
+                                     N64cNativeRenderScratch *scratch, R_CommandList *out_list,
+                                     R_RenderStats *out_stats, size_t *consumed) {
+    if (consumed)
+        *consumed = 0;
     N64cNativeOverlay *taken = NULL;
     size_t count = 0, cap = 0;
     pthread_mutex_lock(&g_native_render_lock);
@@ -263,8 +273,11 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
         return false;
     R_RenderStats stats = {0};
     size_t used = 0;
-    const bool built = n64c_native_render_build_overlay_list(taken, count, viewport_width, viewport_height,
-                                                             scratch, out_list, &stats, &used);
+    /* Only the first limit overlays are built: the others wait at the head of the queue like those past one list. */
+    const bool built = n64c_native_render_build_overlay_list(taken, count < limit ? count : limit, viewport_width,
+                                                             viewport_height, scratch, out_list, &stats, &used);
+    if (consumed)
+        *consumed = used;
     pthread_mutex_lock(&g_native_render_lock);
     if (used > 0 && used < count) {
         /* The list was full: the rest waits at the head of the queue for the next call. */

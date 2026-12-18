@@ -62,8 +62,9 @@ enum class Mode { Guest, Native };
 
 int main(int argc, char** argv)
 {
-    // SETTINGS_JSON [wide]: wide runs a 16:9 window with the widescreen picture on. The game keeps its own fill there
-    // (n64c_native_render_fill_in_list_exact), so only the full screen fade is required to match and the others report.
+    // SETTINGS_JSON [wide]: wide runs a 16:9 window with the widescreen picture on. The game draws only a fill over
+    // the whole picture natively there (n64c_native_render_fill_in_list_exact), so only the full screen fade must
+    // match and the others report: their edges differ by a pixel.
     if (argc < 2 || argc > 3) {
         std::fprintf(stderr, "usage: test_f3d_native_seam SETTINGS_JSON [wide]\n");
         return EXIT_FAILURE;

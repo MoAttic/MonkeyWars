@@ -118,7 +118,10 @@ int main(void) {
               !n64c_native_render_fill_in_list_exact(10, 10, 10, 20) && !n64c_native_render_fill_in_list_exact(10, 10, 20, 5),
           "a fill past the list's 10 bits or with no area stays in guest commands");
     n64c_native_render_set_widescreen(true);
-    check(!n64c_native_render_fill_in_list_exact(0, 0, 320, 240), "a widescreen picture keeps the guest's fill");
+    check(n64c_native_render_fill_in_list_exact(0, 0, 320, 240) && n64c_native_render_fill_in_list_exact(0, 0, 500, 300),
+          "a fill over the whole widescreen picture is exact");
+    check(!n64c_native_render_fill_in_list_exact(10, 20, 30, 40) && !n64c_native_render_fill_in_list_exact(0, 0, 320, 200),
+          "a smaller fill on a widescreen picture keeps the guest's fill");
     n64c_native_render_set_widescreen(false);
     n64c_native_render_scratch_release(&scratch);
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");

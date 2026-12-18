@@ -223,6 +223,26 @@ function(fast3d_patch anchor replacement)
     string(REPLACE "${anchor}" "${replacement}" patched "${fast3d_interpreter}")
     set(fast3d_interpreter "${patched}" PARENT_SCOPE)
 endfunction()
+# The texture decode scratch image grows with the textures drawn (f3d_upload_buffer.h) in place of one 256 MiB block
+# sized for the largest image the GL takes.
+fast3d_patch("    if (mTexUploadBuffer == nullptr) {
+        // We cap texture max to 8k, because why would you need more?
+        int max_tex_size = std::min(8192, mRapi->GetMaxTextureSize());
+        mTexUploadBuffer = (uint8_t*)malloc(max_tex_size * max_tex_size * 4);
+    }
+" "")
+fast3d_patch("    free(mTexUploadBuffer);\n" "")
+fast3d_patch("        memcpy(mTexUploadBuffer + i, addr + j, safeLineSizeBytes);"
+    "        memcpy(mTexUploadBuffer.Span((size_t)i + safeLineSizeBytes) + i, addr + j, safeLineSizeBytes);")
+fast3d_patch("        memset(mTexUploadBuffer + resourceImageSizeBytes, 0, numLoadedBytes - resourceImageSizeBytes);"
+    "        memset(mTexUploadBuffer.Span(numLoadedBytes) + resourceImageSizeBytes, 0, numLoadedBytes - resourceImageSizeBytes);")
+string(REGEX REPLACE "UploadTexture\\(mTexUploadBuffer, ([^,]+), ([^)]+)\\)"
+    "UploadTexture(mTexUploadBuffer.Span((size_t)(\\1) * (size_t)(\\2) * 4), \\1, \\2)"
+    fast3d_interpreter "${fast3d_interpreter}")
+string(FIND "${fast3d_interpreter}" "UploadTexture(mTexUploadBuffer," fast3d_upload_left)
+if(NOT fast3d_upload_left LESS 0)
+    message(FATAL_ERROR "Fast3D texture upload contract changed; review the pinned source")
+endif()
 # Manual VI allocations still use the viewport and scissor ratios of their applied size.
 fast3d_patch("        if (mActiveFrameBuffer->second.resize) {
             area->width *= RATIO_X(mActiveFrameBuffer, mCurDimensions);"
@@ -856,9 +876,11 @@ fast3d_header_patch(fast_interpreter_header
     "struct LoadedVertex {\n    float x, y, z, w;\n    bool orthographic;")
 include("${CMAKE_CURRENT_LIST_DIR}/fast3d_tmem.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/fast3d_native_raster.cmake")
+fast3d_header_patch(fast_interpreter_header "    uint8_t* mTexUploadBuffer = nullptr;"
+    "    N64c::TexUploadBuffer mTexUploadBuffer;")
 # The run's draw context (f3d_draw_context.h): Run takes it, and the draws it makes read it from the interpreter.
 fast3d_header_patch(fast_interpreter_header "#include \"fast/lus_gbi.h\""
-        "#include \"fast/lus_gbi.h\"\n#include \"${fast3d_dir}/f3d_draw_context.h\"")
+        "#include \"fast/lus_gbi.h\"\n#include \"${fast3d_dir}/f3d_draw_context.h\"\n#include \"${fast3d_dir}/f3d_upload_buffer.h\"")
     fast3d_header_patch(fast_interpreter_header
         "    void Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements);"
         "    void Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements, N64c::DrawContext& draw);")
@@ -2219,6 +2241,12 @@ if(BUILD_TESTING)
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;LIBGL_ALWAYS_SOFTWARE=1" TIMEOUT 120)
     endif()
 endif()
+
+add_executable(n64c_test_f3d_upload_buffer "${fast3d_dir}/../tests/test_f3d_upload_buffer.cpp")
+target_include_directories(n64c_test_f3d_upload_buffer PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/../code")
+target_compile_options(n64c_test_f3d_upload_buffer PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_upload_buffer COMMAND n64c_test_f3d_upload_buffer)
+set_tests_properties(n64c_f3d_upload_buffer PROPERTIES LABELS unit)
 
 add_executable(n64c_test_f3d_widescreen "${fast3d_dir}/../tests/test_f3d_widescreen.cpp")
 target_include_directories(n64c_test_f3d_widescreen PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/../code")

@@ -177,8 +177,8 @@ int main(void) {
     n64c_native_render_set_widescreen(true);
     check(n64c_native_render_fill_in_list_exact(0, 0, 320, 240) && n64c_native_render_fill_in_list_exact(0, 0, 500, 300),
           "a fill over the whole widescreen picture is exact");
-    check(!n64c_native_render_fill_in_list_exact(10, 20, 30, 40) && !n64c_native_render_fill_in_list_exact(0, 0, 320, 200),
-          "a smaller fill on a widescreen picture keeps the guest's fill");
+    check(n64c_native_render_fill_in_list_exact(10, 20, 30, 40) && n64c_native_render_fill_in_list_exact(0, 0, 320, 200),
+          "a smaller fill on a widescreen picture is placed by the renderer");
     n64c_native_render_set_widescreen(false);
 
     /* Textures register once by content. */

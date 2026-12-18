@@ -306,6 +306,14 @@ struct N64cF3d {
     GLint native_overlay_use_tex = -1, native_overlay_tex_loc = -1, native_overlay_alpha_cutoff = -1;
     GLint native_overlay_flip_y = -1; // -1 for a game surface, whose rows the interpreter stores from the bottom
     std::unordered_map<const uint8_t*, NativeOverlayTex> native_overlay_textures;
+    // The native mesh draw (r_native.h): its program, uniform locations and buffers.
+    struct NativeMesh {
+        GLuint program = 0, vao = 0, vbo = 0, nbo = 0, ebo = 0;
+        GLint model = -1, view = -1, proj = -1, flip_y = -1, tex = -1, use_tex = -1, combiner = -1;
+        GLint alpha_compare = -1, alpha_cutoff = -1, fog_mode = -1, fog_color = -1, fog_range = -1;
+        GLint dyn_enabled = -1, dyn_count = -1, dyn_pos_rad = -1, dyn_col_int = -1, dyn_params = -1;
+        GLint dyn_caster_count = -1, dyn_casters = -1, dyn_camera = -1, dyn_weapon = -1;
+    } native_mesh;
     Group pending, cur, prev;
     std::map<uint32_t, int> sub_surfaces;       // reusable scratch framebuffer(s) for interpolated sub-frame draws
     uint32_t sub_surface = 0;
@@ -2569,6 +2577,307 @@ static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, con
     glColorMask(prev_mask[0], prev_mask[1], prev_mask[2], prev_mask[3]);
 }
 
+static bool prepare_native_mesh(N64cF3d* f3d)
+{
+    auto& m = f3d->native_mesh;
+    if (m.program)
+        return true;
+#ifdef USE_OPENGLES
+    const char* version = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
+#else
+    const char* version = "#version 330 core\n";
+#endif
+    const char* vertex = R"(
+        layout(location = 0) in vec3 position;
+        layout(location = 1) in vec4 color;
+        layout(location = 2) in vec2 uv;
+        layout(location = 3) in vec3 normal;
+        uniform mat4 u_model;
+        uniform mat4 u_view;
+        uniform mat4 u_proj;
+        uniform float u_flip_y;
+        out vec4 v_color;
+        out vec2 v_uv;
+        out vec3 vDynPos;
+        out vec3 vDynNrm;
+        out float v_depth01;
+        void main() {
+            vec4 world = u_model * vec4(position, 1.0);
+            vec4 clip = u_proj * (u_view * world);
+            v_depth01 = clip.w != 0.0 ? (clip.z / clip.w) * 0.5 + 0.5 : 0.5;
+            gl_Position = vec4(clip.x, clip.y * u_flip_y, clip.z, clip.w);
+            v_color = color;
+            v_uv = uv;
+            vDynPos = world.xyz;
+            vDynNrm = mat3(u_model) * normal;
+        }
+    )";
+    const std::string fragment = std::string(R"(
+        in vec4 v_color;
+        in vec2 v_uv;
+        in vec3 vDynPos;
+        in vec3 vDynNrm;
+        in float v_depth01;
+        uniform int u_use_tex;
+        uniform sampler2D u_tex;
+        uniform int u_combiner;
+        uniform int u_alpha_compare;
+        uniform float u_alpha_cutoff;
+        uniform int u_fog_mode;
+        uniform vec3 u_fog_color;
+        uniform vec2 u_fog_range;
+    )") + N64c::DynamicLightGlsl() + R"(
+        out vec4 color_out;
+        void main() {
+            vec4 vc = v_color;
+            float vertex_fog = vc.a;
+            if (u_fog_mode == 2)
+                vc.a = 1.0;
+            vec4 tex = u_use_tex != 0 ? texture(u_tex, v_uv) : vec4(1.0);
+            vec4 shaded;
+            if (u_combiner == 0)
+                shaded = tex * vc;
+            else if (u_combiner == 1)
+                shaded = vc;
+            else if (u_combiner == 2)
+                shaded = vec4(tex.rgb, tex.a * vc.a);
+            else
+                shaded = vec4(mix(vc.rgb, tex.rgb, tex.a), vc.a);
+            if (u_alpha_compare != 0 && shaded.a < u_alpha_cutoff)
+                discard;
+            shaded.rgb = n64cApplyDynamicLighting(shaded.rgb, vDynPos, vDynNrm);
+            if (u_fog_mode != 0) {
+                float factor = u_fog_mode == 2
+                                   ? clamp(vertex_fog, 0.0, 1.0)
+                                   : clamp((v_depth01 - u_fog_range.x) / max(u_fog_range.y - u_fog_range.x, 1e-6), 0.0, 1.0);
+                shaded.rgb = mix(shaded.rgb, u_fog_color, factor);
+            }
+            color_out = shaded;
+        }
+    )";
+    const GLuint program = N64c::BuildGlProgram("native mesh", version, vertex, fragment.c_str());
+    if (!program)
+        return false;
+    glGenVertexArrays(1, &m.vao);
+    glGenBuffers(1, &m.vbo);
+    glGenBuffers(1, &m.nbo);
+    glGenBuffers(1, &m.ebo);
+    m.program = program;
+    auto loc = [&](const char* name) { return glGetUniformLocation(program, name); };
+    m.model = loc("u_model");
+    m.view = loc("u_view");
+    m.proj = loc("u_proj");
+    m.flip_y = loc("u_flip_y");
+    m.tex = loc("u_tex");
+    m.use_tex = loc("u_use_tex");
+    m.combiner = loc("u_combiner");
+    m.alpha_compare = loc("u_alpha_compare");
+    m.alpha_cutoff = loc("u_alpha_cutoff");
+    m.fog_mode = loc("u_fog_mode");
+    m.fog_color = loc("u_fog_color");
+    m.fog_range = loc("u_fog_range");
+    m.dyn_enabled = loc("uDynEnabled");
+    m.dyn_count = loc("uDynLightCount");
+    m.dyn_pos_rad = loc("uDynLightPosRad");
+    m.dyn_col_int = loc("uDynLightColInt");
+    m.dyn_params = loc("uDynLightParams");
+    m.dyn_caster_count = loc("uDynCasterCount");
+    m.dyn_casters = loc("uDynCasters");
+    m.dyn_camera = loc("uDynCameraPos");
+    m.dyn_weapon = loc("uDynWeaponPass");
+    return true;
+}
+
+// Draws one stored native mesh or quad draw (r_native.h, held by the id a list marker names) into the active surface at
+// the place the marker holds in the guest list. The surface keeps its colour and depth attachments: the draw depth tests
+// and writes the depth the guest draws left, in the clip depth the guest's own draws write. Every GL state it changes is
+// put back, and the interpreter re-applies its viewport and scissor at its next draw.
+static void draw_native_mesh(N64cF3d* f3d, uint64_t id)
+{
+    if (!f3d->interpreter->mFbActive || !prepare_native_mesh(f3d))
+        return;
+    const R_NativeDraw* draw = n64c_native_render_draw_acquire(id);
+    if (!draw)
+        return;
+    R_MaterialDef def;
+    const auto& active = *f3d->interpreter->mActiveFrameBuffer;
+    const uint32_t width = active.second.applied_width, height = active.second.applied_height;
+    if (!width || !height || !R_MaterialFromHandle(draw->material, &def)) {
+        n64c_native_render_draw_put(id);
+        return;
+    }
+    const auto& m = f3d->native_mesh;
+    const R_DrawState& state = def.state;
+    const R_Texture* texture = def.texture == R_TEXTURE_NONE ? nullptr : R_TextureFromHandle(def.texture);
+
+    GLint prev_blend_func[4] = {}, prev_depth_func = GL_LESS, prev_front = GL_CCW, prev_cull_mode = GL_BACK;
+    GLint prev_prog = 0, prev_vao = 0, prev_array_buf = 0, prev_vp[4] = {}, prev_sc[4] = {};
+    GLint prev_active_tex = GL_TEXTURE0, prev_tex0 = 0;
+    GLboolean prev_mask[4] = {}, prev_depth_mask = GL_TRUE;
+    glGetIntegerv(GL_BLEND_SRC_RGB, &prev_blend_func[0]);
+    glGetIntegerv(GL_BLEND_DST_RGB, &prev_blend_func[1]);
+    glGetIntegerv(GL_BLEND_SRC_ALPHA, &prev_blend_func[2]);
+    glGetIntegerv(GL_BLEND_DST_ALPHA, &prev_blend_func[3]);
+    glGetIntegerv(GL_DEPTH_FUNC, &prev_depth_func);
+    glGetIntegerv(GL_FRONT_FACE, &prev_front);
+    glGetIntegerv(GL_CULL_FACE_MODE, &prev_cull_mode);
+    glGetBooleanv(GL_COLOR_WRITEMASK, prev_mask);
+    glGetBooleanv(GL_DEPTH_WRITEMASK, &prev_depth_mask);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &prev_prog);
+    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prev_vao);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &prev_array_buf);
+    glGetIntegerv(GL_VIEWPORT, prev_vp);
+    glGetIntegerv(GL_SCISSOR_BOX, prev_sc);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &prev_active_tex);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prev_tex0);
+    const GLboolean prev_scissor = glIsEnabled(GL_SCISSOR_TEST);
+    const GLboolean prev_blend = glIsEnabled(GL_BLEND);
+    const GLboolean prev_depth = glIsEnabled(GL_DEPTH_TEST);
+    const GLboolean prev_cull = glIsEnabled(GL_CULL_FACE);
+
+    glUseProgram(m.program);
+    glBindVertexArray(m.vao);
+    // A game surface stores its rows from the bottom, so the picture is flipped and the winding with it.
+    glUniform1f(m.flip_y, -1.0f);
+    glFrontFace(GL_CW);
+    glUniformMatrix4fv(m.model, 1, GL_FALSE, draw->model);
+    glUniformMatrix4fv(m.view, 1, GL_FALSE, draw->view);
+    glUniformMatrix4fv(m.proj, 1, GL_FALSE, draw->projection);
+
+    // Target rectangle. The design space scales to the surface. A game surface's row y is GL row y.
+    const float sx = draw->ref_width > 0.0f ? (float)width / draw->ref_width : 1.0f;
+    const float sy = draw->ref_height > 0.0f ? (float)height / draw->ref_height : 1.0f;
+    if (draw->viewport.enabled)
+        glViewport((GLint)std::lround(draw->viewport.x * sx), (GLint)std::lround(draw->viewport.y * sy),
+                   (GLsizei)std::lround(draw->viewport.width * sx), (GLsizei)std::lround(draw->viewport.height * sy));
+    else
+        glViewport(0, 0, (GLsizei)width, (GLsizei)height);
+    if (draw->scissor.enabled) {
+        const GLint x0 = (GLint)std::floor((float)draw->scissor.x * sx);
+        const GLint y0 = (GLint)std::floor((float)draw->scissor.y * sy);
+        const GLint x1 = (GLint)std::ceil((float)(draw->scissor.x + (int32_t)draw->scissor.width) * sx);
+        const GLint y1 = (GLint)std::ceil((float)(draw->scissor.y + (int32_t)draw->scissor.height) * sy);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(x0, y0, x1 - x0, y1 - y0);
+    } else {
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(0, 0, (GLsizei)width, (GLsizei)height);
+    }
+
+    // Pipeline state.
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    if (state.depth_test)
+        glEnable(GL_DEPTH_TEST);
+    else
+        glDisable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDepthMask(state.depth_write ? GL_TRUE : GL_FALSE);
+    if (state.cull_mode == R_CULL_NONE) {
+        glDisable(GL_CULL_FACE);
+    } else {
+        glEnable(GL_CULL_FACE);
+        glCullFace(state.cull_mode == R_CULL_FRONT ? GL_FRONT : GL_BACK);
+    }
+    switch (state.blend_mode) {
+    case R_BLEND_ALPHA:
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        break;
+    case R_BLEND_ADDITIVE:
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ONE, GL_ONE);
+        break;
+    case R_BLEND_PREMULTIPLIED:
+        glEnable(GL_BLEND);
+        glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        break;
+    default:
+        glDisable(GL_BLEND);
+        break;
+    }
+
+    // Material.
+    bool textured = false;
+    if (texture) {
+        const R_Material sampler = {R_TEXTURE_NONE, state.sampler.wrap_u, state.sampler.wrap_v, state.sampler.filter,
+                                    R_ALPHA_OPAQUE, 0.0f};
+        textured = bind_native_overlay_texture(f3d, *texture, sampler) != 0;
+    }
+    glUniform1i(m.tex, 0);
+    glUniform1i(m.use_tex, textured ? 1 : 0);
+    glUniform1i(m.combiner, (GLint)state.combiner_mode);
+    glUniform1i(m.alpha_compare, state.alpha_compare == R_ALPHA_COMPARE_THRESHOLD ? 1 : 0);
+    glUniform1f(m.alpha_cutoff, state.alpha_cutoff);
+    glUniform1i(m.fog_mode, !draw->fog.enabled ? 0 : (draw->fog.mode == R_FOG_VERTEX_FACTOR ? 2 : 1));
+    glUniform3f(m.fog_color, draw->fog.color[0], draw->fog.color[1], draw->fog.color[2]);
+    glUniform2f(m.fog_range, draw->fog.near_plane, draw->fog.far_plane);
+
+    // Lights: the frame's lights, the same snapshot and the same uniforms the interpreter's draws take.
+    const bool lit = draw->lit && draw->normals && N64c::DynamicLightEffectiveEnabled();
+    glUniform1i(m.dyn_enabled, lit ? 1 : 0);
+    if (lit) {
+        glUniform1i(m.dyn_count, N64c::DynamicLightCount(N64c::g_weapon_pass));
+        if (N64c::g_dyn_light_count > 0) {
+            glUniform4fv(m.dyn_pos_rad, N64c::g_dyn_light_count, N64c::g_dyn_pos_rad);
+            glUniform4fv(m.dyn_col_int, N64c::g_dyn_light_count, N64c::g_dyn_col_int);
+            if (m.dyn_params >= 0)
+                glUniform4fv(m.dyn_params, N64c::g_dyn_light_count, N64c::g_dyn_params);
+        }
+        glUniform1i(m.dyn_caster_count, N64c::g_dyn_caster_count);
+        if (N64c::g_dyn_caster_count > 0)
+            glUniform4fv(m.dyn_casters, N64c::g_dyn_caster_count, N64c::g_dyn_casters);
+        glUniform3fv(m.dyn_camera, 1, N64c::g_active_lights.camera_pos);
+        glUniform1i(m.dyn_weapon, N64c::g_weapon_pass ? 1 : 0);
+    }
+
+    // Geometry.
+    glBindBuffer(GL_ARRAY_BUFFER, m.vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(draw->vertex_count * sizeof(R_Vertex)), draw->vertices, GL_STREAM_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void*)offsetof(R_Vertex, position));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void*)offsetof(R_Vertex, color));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void*)offsetof(R_Vertex, uv));
+    if (draw->normals) {
+        glBindBuffer(GL_ARRAY_BUFFER, m.nbo);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(draw->vertex_count * 3 * sizeof(float)), draw->normals,
+                     GL_STREAM_DRAW);
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), nullptr);
+    } else {
+        glDisableVertexAttribArray(3);
+        glVertexAttrib3f(3, 0.0f, 0.0f, 0.0f);
+    }
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ebo);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(draw->index_count * sizeof(uint32_t)), draw->indices,
+                 GL_STREAM_DRAW);
+    glDrawElements(GL_TRIANGLES, (GLsizei)draw->index_count, GL_UNSIGNED_INT, nullptr);
+
+    // Put the interpreter's state back.
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)prev_tex0);
+    glActiveTexture((GLenum)prev_active_tex);
+    glViewport(prev_vp[0], prev_vp[1], prev_vp[2], prev_vp[3]);
+    glScissor(prev_sc[0], prev_sc[1], prev_sc[2], prev_sc[3]);
+    if (prev_scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (prev_blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+    if (prev_depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (prev_cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+    glCullFace((GLenum)prev_cull_mode);
+    glFrontFace((GLenum)prev_front);
+    glDepthFunc((GLenum)prev_depth_func);
+    glDepthMask(prev_depth_mask);
+    glBindVertexArray((GLuint)prev_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)prev_array_buf);
+    glUseProgram((GLuint)prev_prog);
+    glBlendFuncSeparate((GLenum)prev_blend_func[0], (GLenum)prev_blend_func[1], (GLenum)prev_blend_func[2],
+                        (GLenum)prev_blend_func[3]);
+    glColorMask(prev_mask[0], prev_mask[1], prev_mask[2], prev_mask[3]);
+    n64c_native_render_draw_put(id);
+}
+
 // The marker handler of a native colour fill (n64c_dl_tags.h). The colour half comes first and waits, the rectangle
 // half draws the fill into the active surface at the place the marker holds in the guest list. The fill is in the
 // list itself, so a replay of the list draws it again. The interpreter has flushed its own draws and re-applies its
@@ -2584,6 +2893,14 @@ static void draw_native_fill(uint64_t payload)
         bool have = false;
         uint8_t r = 0, g = 0, b = 0, a = 0;
     } color;
+    if ((payload & N64C_DL_DRAW_BITS) == N64C_DL_DRAW_BITS) {
+        // A native mesh or quad draw held by id: draw it here.
+        if (native_draw_f3d) {
+            draw_native_mesh(native_draw_f3d, n64c_dl_draw_marker_id(payload));
+            native_draw_f3d->interpreter->mRdp->viewport_or_scissor_changed = true;
+        }
+        return;
+    }
     if (payload & N64C_DL_FILL_COLOR_BIT) {
         color = {true, (uint8_t)(payload >> 24), (uint8_t)(payload >> 16), (uint8_t)(payload >> 8), (uint8_t)payload};
         return;
@@ -2617,6 +2934,7 @@ static void draw_native_fill(uint64_t payload)
     R_RenderStats stats{};
     if (n64c_native_render_build_overlay_list(&fill, 1, width, height, &held.scratch, &list, &stats, nullptr))
         draw_native_command_list(f3d, width, height, list, false);
+    R_Free(&list);
     f3d->interpreter->mRdp->viewport_or_scissor_changed = true;
 }
 
@@ -2630,6 +2948,7 @@ static void compose_native_overlays(N64cF3d* f3d, uint32_t ww, uint32_t wh)
         R_RenderStats stats{};
         while (n64c_native_render_consume_command_list(ww, wh, &scratch, &list, &stats))
             draw_native_command_list(f3d, ww, wh, list);
+        R_Free(&list);
         n64c_native_render_scratch_release(&scratch);
     }
 }
@@ -3683,6 +4002,19 @@ extern "C" void n64c_f3d_close(N64cF3d* f3d)
         f3d->scanout_area.Destroy();
         f3d->brightness_blit.Destroy();
         f3d->title_compose.Destroy();
+        if (f3d->native_mesh.program) {
+            glDeleteBuffers(1, &f3d->native_mesh.ebo);
+            glDeleteBuffers(1, &f3d->native_mesh.nbo);
+            glDeleteBuffers(1, &f3d->native_mesh.vbo);
+            glDeleteVertexArrays(1, &f3d->native_mesh.vao);
+            glDeleteProgram(f3d->native_mesh.program);
+        }
+        if (!f3d->native_overlay_program && !f3d->native_overlay_textures.empty()) {
+            for (const auto& [ptr, tex] : f3d->native_overlay_textures)
+                if (tex.id)
+                    glDeleteTextures(1, &tex.id);
+            f3d->native_overlay_textures.clear();
+        }
         if (f3d->native_overlay_program) {
             for (const auto& [ptr, tex] : f3d->native_overlay_textures) {
                 if (tex.id)

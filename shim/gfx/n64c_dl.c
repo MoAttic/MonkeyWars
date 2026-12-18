@@ -1091,6 +1091,11 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
                 cmd[1] = (uintptr_t)(n64c_dl_is_fill_color(w1) ? n64c_dl_fill_color_marker(w0, w1)
                                                                : n64c_dl_fill_rect_marker(w0, w1));
             }
+            if (sizeof(uintptr_t) >= 8 && n64c_dl_is_draw(w1)) {
+                /* A native draw held by id: the renderer draws it here. */
+                cmd[0] = N64C_DL_MARKER;
+                cmd[1] = (uintptr_t)n64c_dl_draw_marker(w0, w1);
+            }
             if ((w1 & N64C_DL_TAG_BUILD_TICK_MASK) == N64C_DL_TAG_BUILD_TICK_BASE && c->hooks && c->hooks->build_tick)
                 c->hooks->build_tick(c->hooks->user, w1 & 0xFFFFu);
             break;

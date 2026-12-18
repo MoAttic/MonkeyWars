@@ -22,8 +22,6 @@ extern unsigned char g_resourceActivityState[];
 void Cache_RunCompactionPasses(s32 unused) {
     s32 pendingPasses;
     s32 remainingPasses;
-    u32 mask;
-    u32 interruptMask;
     s32 passIndex;
     ResourceManagerState *resourceManager;
     void *queueAddress;
@@ -36,11 +34,9 @@ void Cache_RunCompactionPasses(s32 unused) {
         resourceManager->active--;
     }
     resourceManager->count++;
-    mask = __osDisableInt();
     pendingPasses = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = pendingPasses;
     if (pendingPasses != 1) {
-        __osRestoreInt(mask);
         queueAddress = (char *)resourceManager - (((char *)&((struct ResMgr *)0)->reservedWordC1C - (char *)0) - ((char *)&((struct ResMgr *)0)->heapLockQueue - (char *)0));
         receive = queueAddress;
         osRecvMesg(receive, 0, 1);
@@ -48,33 +44,27 @@ void Cache_RunCompactionPasses(s32 unused) {
     passIndex = 1;
     resourceManager->active = passIndex;
     resourceManager->count += passIndex;
-    mask = __osDisableInt();
     pendingPasses = g_resourceHeapLockUsers + passIndex;
     g_resourceHeapLockUsers = pendingPasses;
     if (pendingPasses != passIndex) {
-        __osRestoreInt(mask);
         queueAddress = (char *)resourceManager - (((char *)&((struct ResMgr *)0)->reservedWordC1C - (char *)0) - ((char *)&((struct ResMgr *)0)->heapLockQueue - (char *)0));
         receive = queueAddress;
         osRecvMesg(receive, 0, passIndex);
 #endif
         passIndex = 0;
     } else {
-        __osRestoreInt(mask);
         passIndex = 0;
     }
     do {
         Cache_CompactResourceHeap(0, 0);
         passIndex++;
     } while (passIndex < 10);
-    interruptMask = __osDisableInt();
     remainingPasses = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = remainingPasses;
     if (remainingPasses != 0) {
-        __osRestoreInt(interruptMask);
         queueAddress = &g_resourceHeapLockQueue;
         send = queueAddress;
         osSendMesg(send, 0, 1);
     } else {
-        __osRestoreInt(interruptMask);
     }
 }

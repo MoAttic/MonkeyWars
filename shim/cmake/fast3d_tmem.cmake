@@ -101,7 +101,14 @@ fast3d_patch([=[    TextureCacheNode** n = &mRenderingState.mTextures[i];
     if (it != mTextureCache.map.end()) {
         mN64cTexUseRecord = N64c::FoldTextureUse(mN64cTexUseRecord, it->first, it->second.n64c_has_hash,
                                                  {it->second.n64c_hash_lo, it->second.n64c_hash_hi});
-        mRapi->SelectTexture(i, it->second.texture_id);
+        // The draw under way goes out only when this slot selects another GL texture. A tile set again to the texture
+        // it holds draws on in the same batch.
+        if (mN64cSelectedTexture[i] != it->second.texture_id) {
+            N64c::g_flush_cause = N64c::FlushTextureImport;
+            Flush();
+            mRapi->SelectTexture(i, it->second.texture_id);
+            mN64cSelectedTexture[i] = it->second.texture_id;
+        }
         *n = &*it;
         mTextureCache.lru.splice(mTextureCache.lru.end(), mTextureCache.lru,
                                  it->second.lru_location); // move to back

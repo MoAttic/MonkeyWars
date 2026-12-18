@@ -122,6 +122,7 @@ void n64c_f3d_tile_hashes(const N64cF3d *f3d, uint64_t *out);
 typedef struct {
     double translate_ms, run_ms, present_ms;
     double present_copy_ms, present_swap_ms; /* the parts of present_ms spent drawing the picture and swapping buffers */
+    double gl_draw_ms; /* inside run_ms: the time in the GL draw calls, which return before a software rasteriser is done */
     uint64_t runs, presents, draws, target_binds, world_seals, groups, usable_groups;
 } N64cF3dStageStats;
 void n64c_f3d_stage_stats(const N64cF3d *f3d, N64cF3dStageStats *out);

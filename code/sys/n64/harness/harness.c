@@ -495,6 +495,7 @@ static void write_report(void)
         stage.translate_ms = run.stage_end.translate_ms - run.stage_begin.translate_ms;
         stage.run_ms = run.stage_end.run_ms - run.stage_begin.run_ms;
         stage.present_ms = run.stage_end.present_ms - run.stage_begin.present_ms;
+        stage.gl_draw_ms = run.stage_end.gl_draw_ms - run.stage_begin.gl_draw_ms;
         stage.present_copy_ms = run.stage_end.present_copy_ms - run.stage_begin.present_copy_ms;
         stage.present_swap_ms = run.stage_end.present_swap_ms - run.stage_begin.present_swap_ms;
         stage.runs = run.stage_end.runs - run.stage_begin.runs;
@@ -510,13 +511,13 @@ static void write_report(void)
                "\"presents\": %llu, \"draws\": %llu, \"target_binds\": %llu, \"world_seals\": %llu, "
                "\"groups\": %llu, \"interpolable_groups\": %llu, \"run_ms_per_picture\": %.2f, "
                "\"present_ms_per_picture\": %.2f, \"draws_per_picture\": %.1f, \"present_copy_ms_per_picture\": %.2f, "
-               "\"present_swap_ms_per_picture\": %.2f}",
+               "\"present_swap_ms_per_picture\": %.2f, \"gl_draw_ms\": %.1f, \"gl_draw_ms_per_run\": %.2f}",
             stage.translate_ms, stage.run_ms, stage.present_ms, (unsigned long long)stage.runs,
             (unsigned long long)stage.presents, (unsigned long long)stage.draws,
             (unsigned long long)stage.target_binds, (unsigned long long)stage.world_seals,
             (unsigned long long)stage.groups, (unsigned long long)stage.usable_groups, stage.run_ms / pictures,
             stage.present_ms / pictures, (double)stage.draws / pictures, stage.present_copy_ms / pictures,
-            stage.present_swap_ms / pictures);
+            stage.present_swap_ms / pictures, stage.gl_draw_ms, stage.runs ? stage.gl_draw_ms / (double)stage.runs : 0.0);
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
     const double cpu_ms = run.stage_began ? run.cpu_end - run.cpu_begin : 0.0;

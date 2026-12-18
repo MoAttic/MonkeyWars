@@ -10,6 +10,7 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "COMMON/LENS_FLARE.H"
+#include "render/native_sky_data.h"
 
 /* 80233920_10.CPP */
 /* Clears effect state and initializes its scalar, vector and resource defaults. */
@@ -55,13 +56,13 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
     FlareColors colors = k_lensFlareColors;
-    f32 dx, dy, distance, nx, ny;
-    f32 bottom, right, left, top, edge, width, half, alpha;
+    N64cSkyFlareInput input;
+    N64cSkyFlareQuad quads[N64C_SKY_FLARE_MAX_QUADS];
+    size_t quadCount;
+    size_t quadIndex;
     Gfx *gfx;
     s32 i;
     if (intensity == 0.0f || actor->hidden) return;
-    dx = g_hudReferenceViewportWidth / 2 - x;
-    dy = g_hudReferenceViewportHeight / 2 - y;
 #if __SIZEOF_POINTER__ > 4
     gfx = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
 #else
@@ -69,69 +70,28 @@ void Sky_DrawLensFlare(FlareActor *actor, f32 x, f32 y, f32 intensity, s32 speci
     gfx = g_displayListCursor++;
 #endif
     gDPSetTextureFilter(gfx, G_TF_BILERP);
-    distance = Gu_Sqrtf(dx * dx + dy * dy);
-    if (!special) {
-        edge = distance / Gu_Sqrtf((f32)(g_hudReferenceViewportWidth * g_hudReferenceViewportWidth) * 0.25f + (f32)(g_hudReferenceViewportHeight * g_hudReferenceViewportHeight) * 0.25f);
-        if (edge > 1.0f) intensity = 0.0f;
-        else intensity *= 1.0f - edge;
-    }
-    distance *= 0.4f;
-    if ((dx < 0.0f ? -dx : dx) > (dy < 0.0f ? -dy : dy)) {
-        nx = -1.0f;
-        if (dx > 0.0f) nx = 1.0f;
-        ny = dy / (dx < 0.0f ? -dx : dx);
-    } else {
-        nx = dx / (dy < 0.0f ? -dy : dy);
-        ny = -1.0f;
-        if (dy > 0.0f) ny = 1.0f;
-    }
-    if (special) {
-        half = 35.2f;
-        bottom = (f32)g_hudReferenceViewportHeight + half;
-        right = (f32)g_hudReferenceViewportWidth + half - x;
-        left = x + half;
-        top = y + half;
-        edge = bottom - y;
-        if (!(edge <= right)) edge = right;
-        if (!(edge <= top)) edge = top;
-        if (!(edge <= left)) edge = left;
-        if (!(edge <= half)) edge = half;
-        if (edge < 0.0f) intensity = 0.0f;
-        else {
-            alpha = bottom - y;
-            if (!(alpha <= right)) alpha = right;
-            if (!(alpha <= top)) alpha = top;
-            if (!(alpha <= left)) alpha = left;
-            if (!(alpha <= half)) alpha = half;
-            intensity *= alpha / half;
-        }
-        intensity = intensity > 1.0f || !(intensity < 0.0f) ? (intensity > 1.0f ? 1.0f : intensity) : 0.0f;
-    }
+    input.x = x;
+    input.y = y;
+    input.intensity = intensity;
+    input.special = special;
+    input.view_width = g_hudReferenceViewportWidth;
+    input.view_height = g_hudReferenceViewportHeight;
     for (i = 0; i < 7; i++) {
-        x += nx * distance;
-        y += ny * distance;
-        if (special && i == 0) width = 2.0f;
-        else width = radii.value[i] * 0.03125f;
-        width *= 0.55f;
-        half = width * 16.0f;
-        if (!(x > -half && x < g_hudReferenceViewportWidth + half && y > (top = -half) && y < g_hudReferenceViewportHeight + half)) return;
-        if (special && i == 0) {
+        input.radii[i] = radii.value[i];
+        input.alphas[i] = alphas.value[i];
+    }
+    for (i = 0; i < 21; i++) {
+        input.colors[i] = colors.value[i];
+    }
+    quadCount = n64c_sky_flare_build(&input, quads);
+    for (quadIndex = 0; quadIndex < quadCount; quadIndex++) {
 #if __SIZEOF_POINTER__ > 4
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, 255, intensity * 255.0f);
+        gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), quads[quadIndex].env[0], quads[quadIndex].env[1], quads[quadIndex].env[2], quads[quadIndex].env_alpha);
 #else
 #line 107
-            gDPSetEnvColor(g_displayListCursor++, 255, 255, 255, intensity * 255.0f);
+        gDPSetEnvColor(g_displayListCursor++, quads[quadIndex].env[0], quads[quadIndex].env[1], quads[quadIndex].env[2], quads[quadIndex].env_alpha);
 #endif
-            OnScreen_DrawSpriteResource(600, 0, (s16)(s32)(x - half), (s16)(s32)(y - half), width, width, 1);
-        } else {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), colors.value[i * 3], colors.value[i * 3 + 1], colors.value[i * 3 + 2], alphas.value[i] * intensity);
-#else
-#line 110
-            gDPSetEnvColor(g_displayListCursor++, colors.value[i * 3], colors.value[i * 3 + 1], colors.value[i * 3 + 2], alphas.value[i] * intensity);
-#endif
-            OnScreen_DrawSpriteResource(601, 0, (s16)(s32)(x - half), (s16)(s32)(y - half), width, width, 1);
-        }
+        OnScreen_DrawSpriteResource(quads[quadIndex].resource, 0, quads[quadIndex].x, quads[quadIndex].y, quads[quadIndex].size, quads[quadIndex].size, 1);
     }
 }
 

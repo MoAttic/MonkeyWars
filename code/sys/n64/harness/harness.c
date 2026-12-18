@@ -43,6 +43,10 @@ static struct {
     /* --harness-pixel-check DIR: compare each picture drawn at alpha 1 with the game's own, keep the first pairs */
     int pixel_on;
     const char *pixel_dir;
+    /* --harness-frame-hashes FILE: one line per game frame, the hash of the game's own picture, so two builds of the
+     * same scenario can be compared picture for picture. */
+    FILE *hash_file;
+    unsigned long long hash_frames;
     unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
     /* crossing threads */
@@ -211,6 +215,11 @@ int RageHarness_Boot(int *argc, char ***argv)
         if (!strcmp(in[i], "--harness") && value) scenario = in[++i];
         else if (!strcmp(in[i], "--harness-report") && value) run.report_path = in[++i];
         else if (!strcmp(in[i], "--harness-pixel-check") && value) run.pixel_dir = in[++i], run.pixel_on = 1;
+        else if (!strcmp(in[i], "--harness-frame-hashes") && value) {
+            run.hash_file = fopen(in[++i], "w");
+            if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
+            else fprintf(stderr, "harness: cannot write %s\n", in[i]);
+        }
         else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
         else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
@@ -675,10 +684,25 @@ static void write_ppm(const char *path, const uint32_t *pixels, int width, int h
     fclose(f);
 }
 
+/* The game's own picture of the frame, hashed (FNV-1a over the pixels read at the size of the pixel check). */
+static void hash_game_picture(N64cF3d *f3d)
+{
+    static uint32_t picture[PIXEL_W * PIXEL_H];
+    if (!n64c_f3d_read(f3d, n64c_f3d_surface(f3d), picture, PIXEL_W, PIXEL_H, 0)) return;
+    unsigned long long hash = 1469598103934665603ull;
+    for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
+        hash ^= picture[i];
+        hash *= 1099511628211ull;
+    }
+    fprintf(run.hash_file, "%llu %016llx\n", run.hash_frames++, hash);
+}
+
 void n64c_frame_rig_unlock_check(int live)
 {
-    N64cF3d *f3d = run.pixel_on && live ? n64c_frame_f3d() : NULL;
-    if (!f3d || !n64c_f3d_interp_draw(f3d, 1.0f)) return;
+    N64cF3d *f3d = (run.pixel_on || run.hash_file) && live ? n64c_frame_f3d() : NULL;
+    if (!f3d || !n64c_f3d_interp_draw(f3d, 1.0f)) return; /* at alpha 1 the game's picture is drawn, deferred or not */
+    if (run.hash_file) hash_game_picture(f3d);
+    if (!run.pixel_on) return;
     static uint32_t drawn[PIXEL_W * PIXEL_H], game[PIXEL_W * PIXEL_H];
     const int bad = n64c_f3d_interp_check(f3d, PIXEL_W, PIXEL_H, drawn, game);
     if (bad == -2) ++run.pixel_static; /* shown from the game's own picture, nothing replayed */

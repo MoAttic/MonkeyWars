@@ -151,7 +151,7 @@ int main(int argc, char** argv)
     options.enhanced_menus = 1;
     options.remastered_look = 1;
 
-    check(n64c_boot_frame_start(kNativeW, kNativeH, ram_bytes, -1, options.display.width, options.display.height) != 0,
+    check(n64c_boot_frame_start(kNativeW, kNativeH, ram_bytes, options.display.width, options.display.height) != 0,
           "start offscreen capture window at requested WxH");
     n64c_boot_frame_options(&options);
     n64c_host_record(&gfx_task);

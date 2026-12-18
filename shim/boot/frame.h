@@ -5,7 +5,6 @@
 #include "ui/n64c_menu.h"
 #include <stdbool.h>
 #include <stdint.h>
-/* audio_abi: N64aFlavour of the game's audio microcode, or -1 to refuse audio tasks. */
 /* window_width/height 0: offscreen software rendering at width x height; otherwise a window of window_width x
  * window_height (offscreen software when n64c_boot_frame_host set offscreen, else visible). */
 /* Program and user files for the renderer (shader archive, settings file; NULL: beside the executable) and an
@@ -56,14 +55,11 @@ bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *e
  * realized (read back: its drawable size and the render scale the target really has, which borderless and fullscreen make
  * differ from the request); on failure false with the reason in error and the window back as it was. */
 bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings *effective,char *error,size_t capacity);
-/* The byte-order question of the audio list's buffer loads (n64a_abi_set_transport): transport(ram) is 1 when the RAM
- * byte holds cartridge bytes in the ROM's order (the boot passes n64c_pi_transport). None: every source is word data. */
-void n64c_boot_frame_transport(int (*transport)(const void *ram));
-int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 window_width,u32 window_height);
+int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u32 window_height);
 /* Run the original threads at the VI rate, showing every presentation, until the window closes (1) or
  * no original thread is left (0). Original stops exit the process. */
 /* The debug flavour's rig watches and steers the loop at the points named in frame_rig.h: N64C_VIEW, N64C_VIEW_FPS,
- * N64C_RELEASE_AUDIO_CAPTURE (see n64c_audio_tap), N64C_SPEED. A run that live input takes over (n64c_tas.h) drops to
+ * N64C_SPEED. A run that live input takes over (n64c_tas.h) drops to
  * speed 1 from that retrace on; the guest's clock is per retrace, so its timing is unchanged. */
 int n64c_boot_frame_live(void);
 /* Wall-clock pacing only: N64C_SPEED=k (default 1) makes retrace n due n*1001/(60000*k) s after start, 0 never

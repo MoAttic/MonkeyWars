@@ -7,9 +7,8 @@ retain their original notices and licenses. See PROVENANCE.md for data origin.
 | Component | Version / scope | License and retained notice |
 |---|---|---|
 | monkeywars engine, platform adapters, tests, tools, CMake and shaders | Project-owned source | GPL-3.0-or-later, LICENSE and source SPDX headers |
-| Rage Wars decomp audio library | RageWarsDecomp a80567951; 46 units in code/game/src/LIBAUDIO and the generated code/game/include/LIBAUDIO/libaudio.h (parity builds only, see PROVENANCE.md "Audio library") | The decomp's own terms, as for the game source fork in code/game (PROVENANCE.md "Game source fork") |
+| Rage Wars decomp audio library | RageWarsDecomp a80567951; 46 units in code/game/src/LIBAUDIO and the generated code/game/include/LIBAUDIO/libaudio.h (not built, see PROVENANCE.md "Audio library") | The decomp's own terms, as for the game source fork in code/game (PROVENANCE.md "Game source fork") |
 | Native release mixer and tests | Project-owned shim/mixer and synthetic fixtures in shim/tests | GPL-3.0-or-later, LICENSE and source SPDX headers |
-| Mupen64Plus-rsp-hle primitives | 8a7a472a7172eb2c8725b305eae26818ed7b51a2; 14 unmodified C/header files for legacy parity and tests | GPL-2.0-or-later; shim/audio_abi/vendor/m64p-rsp-hle/LICENSES and individual headers; UPSTREAM records the pin |
 | SDL3 | 7f3ae3d57459e59943a4ecfefc8f6277ec6bf540, fetched by CMake | zlib, upstream LICENSE.txt |
 | SDL3 HIDAPI and yuv2rgb | Included in the SDL pin | BSD-3-Clause option for HIDAPI (src/hidapi/LICENSE-bsd.txt); yuv2rgb src/video/yuv2rgb/LICENSE |
 | SDL3 Khronos headers, stb_image, X11 helpers and filesystem helper | Included in the SDL pin | Apache-2.0 or MIT as identified by their retained headers; stb_image uses its MIT option |
@@ -30,14 +29,13 @@ media and fonts are neither linked nor shipped here (the upstream test notices
 include public-domain/permissive test code, OFL-1.1 font data, and separately
 licensed sample media). These are not part of the project's GPL grant.
 
-The 32-bit original-source build (`linux-gcc-fl`) fetches, never copies:
+The 32-bit original-source build (`linux-gcc-game-release`) fetches, never copies:
 libultraship c6ecfdb (MIT; only its Fast3D renderer, MIT, is built, against the
 port's own clean headers), ImGui v1.91.9b-docking (MIT), thread-pool v4.1.0
 (MIT), Monocypher 0d85f98 (BSD-2-Clause or CC0), stb 0bc88af (MIT or public
 domain) and prism-processor 1de0544. The game source itself is owned code in
 code/game (PROVENANCE.md). The
-audio-specific origin record is in shim/audio_abi/SOURCES.md and
-PROVENANCE.md.
+audio origin record is in PROVENANCE.md.
 
 The native raster shadow uses cxd4 `2a4a300` to run the graphics microcode and
 SoftRDP `8444c31` to replay RDP commands. The renderer uses the shadow only when

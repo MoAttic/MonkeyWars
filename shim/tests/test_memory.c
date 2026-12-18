@@ -3,7 +3,6 @@
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
 #include "../input/n64c_cont.h"
-#include "../audio/n64c_audio.h"
 #include "../core/n64c_internal.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>
@@ -21,17 +20,10 @@ static int checks;
 
 static volatile u32 *const pi=(volatile u32 *)(uintptr_t)0xA4600000u;
 static volatile u32 *const vi=(volatile u32 *)(uintptr_t)0xA4400000u;
-#ifndef RAGE_NO_SDK_AUDIO
-static volatile u32 *const ai=(volatile u32 *)(uintptr_t)0xA4500000u;
-#endif
 static volatile u32 *const si=(volatile u32 *)(uintptr_t)0xA4800000u;
 static OSMesgQueue events;
 static OSMesg slots[8];
 static unsigned input_reads,order;
-#ifndef RAGE_NO_SDK_AUDIO
-static unsigned samples;
-static u32 sample_rate;
-#endif
 
 static void input(int port,OSContPad *pad,void *user)
 {
@@ -42,19 +34,6 @@ static void input(int port,OSContPad *pad,void *user)
     pad->stick_x=-5;
     pad->stick_y=7;
 }
-#ifndef RAGE_NO_SDK_AUDIO
-static void audio(void *user,const int16_t *frames,size_t count,u32 rate)
-{
-    (void)user;
-    CHECK(frames!=NULL);
-    sigset_t mask;
-    CHECK(sigprocmask(SIG_SETMASK,NULL,&mask)==0);
-    CHECK(!sigismember(&mask,SIGSEGV) && !sigismember(&mask,SIGTRAP) &&
-        !sigismember(&mask,SIGUSR2));
-    samples+=(unsigned)count;
-    sample_rate=rate;
-}
-#endif
 static void expect_event(u32 expected)
 {
     OSMesg message;
@@ -392,18 +371,6 @@ int main(void)
     CHECK(n64c_frame()==0 && osViGetCurrentFramebuffer()==n64c_memory_ram(0x800,1));
     CHECK(vi[1]==0x800);
 
-#ifndef RAGE_NO_SDK_AUDIO
-    n64c_set_audio_sink(audio,NULL);
-    message.data32=12;
-    osSetEventMesg(OS_EVENT_AI,&events,message);
-    ai[0]=0x100;
-    ai[4]=1520;
-    ai[1]=16;
-    /* The submitted buffer plays on the virtual clock: AI_STATUS reads DMA busy (one of two FIFO entries held). */
-    CHECK(samples==4 && sample_rate==48681812u/1521u && ai[1]==0 && ai[3]==AI_STATUS_DMA_BUSY);
-    n64c_clock_advance_to(n64c_clock_now()+100000); /* the AI interrupt follows the buffer's playing time */
-    expect_event(12);
-#endif
     n64c_cont_set_input(input,NULL);
     message.data32=13;
     osSetEventMesg(OS_EVENT_SI,&events,message);

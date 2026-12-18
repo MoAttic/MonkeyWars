@@ -4,7 +4,6 @@
 #include "../debug/n64c_prof.h"
 #include "n64c_internal.h"
 #include "../debug/n64c_diag.h"
-#include "../audio/n64c_audio.h"
 #include "n64c_memory.h"
 #include "n64c_system.h"
 #include "n64c_host_fpu.h"
@@ -83,9 +82,6 @@ void n64c_init(const N64cConfig *cfg)
     n64c_sched_reset();
     n64c_system_reset();
     n64c_memory_close();
-#ifndef RAGE_NO_SDK_AUDIO
-    n64c_audio_reset();
-#endif
     n64c_vi_reset();
     n64c_pi_close();
     n64c_cont_reset(cfg);
@@ -100,9 +96,6 @@ void n64c_shutdown(void)
     n64c_sched_reset();
     n64c_system_reset();
     n64c_memory_close();
-#ifndef RAGE_NO_SDK_AUDIO
-    n64c_audio_reset();
-#endif
     n64c_pi_close();
     n64c_cont_close();
 }

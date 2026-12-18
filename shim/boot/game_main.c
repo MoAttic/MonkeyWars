@@ -846,14 +846,13 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         if (o->fps_unlock) options.presentation.unlock=1;
         n64c_frame_rig_unlock(&options.presentation);
     }
-    if (!n64c_boot_frame_start(o->fb_w,o->fb_h,ram_bytes,n64c_boot_audio_abi,
+    if (!n64c_boot_frame_start(o->fb_w,o->fb_h,ram_bytes,
                                options.display.width,options.display.height)) {
         fprintf(stderr,"boot-input: cannot configure native frame capture\n");
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
     Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),n64c_f3d_last_renderer());
-    n64c_boot_frame_transport(n64c_pi_transport);
     n64c_boot_frame_presentation(&options.presentation);
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);

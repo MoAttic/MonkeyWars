@@ -18,7 +18,7 @@ if [ -n "$rig_hits" ]; then
 fi
 
 # 2. No product source reads a debug switch.
-UNITS="debug/n64c_debug_boot debug/n64c_tas gfx/n64c_dltrace input/n64c_input_rig audio/n64c_audio_tap os/os_crash_hang os/os_fault_frame boot/frame_rig boot/replay_boot"
+UNITS="debug/n64c_debug_boot debug/n64c_tas gfx/n64c_dltrace input/n64c_input_rig os/os_crash_hang os/os_fault_frame boot/frame_rig boot/replay_boot"
 
 is_allowed_switch_file() {
     rel=$1
@@ -68,7 +68,7 @@ END {
 # 4. Product files hold no rig code.
 for rel in \
     shim/mixer/release_audio_runtime.c shim/mixer/mixer_reverb.c shim/mixer/mixer_reverb.h \
-    shim/audio/n64c_audio.c shim/input/n64c_input.c shim/input/n64c_input_native.c \
+    shim/input/n64c_input.c shim/input/n64c_input_native.c \
     shim/assets/ui_archive_host.c; do
     if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|N64cDebugKeyScript|now_ms\(' "$ROOT/$rel"; then
         echo "FAIL: $rel holds banned rig token" >&2

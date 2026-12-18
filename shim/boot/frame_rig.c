@@ -2,7 +2,7 @@
 /* The frame loop's test rig (frame_rig.h, n64c_debug.h): what the live loop and its presentation do for a test and no
  * player asks for. A picture of the poll a movie reached, a viewer's picture of the run, a per-picture frame time trace,
  * the first display list written to a file, the options screen driven by a script, a check that the unlock machinery at
- * alpha 1 draws the game's own picture, the run's speed and the audio tap. Linked only when RAGE_DEBUG_SWITCHES is on, in
+ * alpha 1 draws the game's own picture, and the run's speed. Linked only when RAGE_DEBUG_SWITCHES is on, in
  * place of frame_rig_off.c. It reads the loop only through the n64c_frame_* functions of frame.c. */
 #include "frame.h"
 #include "frame_rig.h"
@@ -11,7 +11,6 @@
 #include "ui/n64c_menu.h"
 #include "../core/n64c_memory.h"
 #include "../debug/n64c_tas.h"
-#include "../audio/n64c_audio.h"
 #include "os/n64c_host.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -251,11 +250,6 @@ void n64c_frame_rig_unlock(N64cPresentationSettings *presentation)
 void n64c_frame_rig_live_open(void)
 {
     view_open();
-#ifndef RAGE_NO_SDK_AUDIO
-    const char *audio_out=n64c_debug_env(N64cDebugReleaseAudioCapture);
-    if (audio_out && *audio_out && !n64c_audio_tap(audio_out))
-        fprintf(stderr,"boot-frame: cannot write release audio capture %s\n",audio_out);
-#endif
     checked=mismatched=0;worst=0;
     check_on=n64c_debug_env(N64cDebugFpsUnlockCheck) && *n64c_debug_env(N64cDebugFpsUnlockCheck) && strcmp(n64c_debug_env(N64cDebugFpsUnlockCheck),"0");
     const char *trace_path=n64c_debug_env(N64cDebugFpsTrace);

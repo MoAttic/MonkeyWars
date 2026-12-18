@@ -26,7 +26,6 @@ static int checks;
     } while (0)
 
 void n64c_diag_rendered_frame(void) {}
-int n64c_audio_tap(const char *path) { (void)path; return 1; }
 
 static pthread_t host_thread;
 static int renderer;
@@ -216,7 +215,7 @@ int main(void)
     const u32 ram_bytes = n64c_memory_ram_size();
     uint8_t *ram = n64c_memory_ram(0, ram_bytes);
     CHECK(ram != NULL && ram_bytes >= 0x1000);
-    CHECK(n64c_boot_frame_start(320, 240, ram_bytes, -1, 640, 480));
+    CHECK(n64c_boot_frame_start(320, 240, ram_bytes, 640, 480));
     n64c_host_record(&gfx_task);
 
     char error[128] = {0};

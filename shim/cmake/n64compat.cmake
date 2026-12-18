@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Hand-written gfx/OS shim; audio links the vendored core (audio_abi/SOURCES.md).
+# Hand-written gfx/OS shim. Audio is the native mixer (shim/mixer).
 # Consumer contract: N64C_M32 (build -m32), an SDL3::SDL3-static target when the window/input/audio backends are wanted.
 get_filename_component(N64C_SHIM_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 get_filename_component(N64C_CODE_DIR "${N64C_SHIM_DIR}/../code" ABSOLUTE)
@@ -12,12 +12,9 @@ if(TARGET rw_renderer)
     file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.c")
     list(APPEND n64compat_sources ${n64compat_render_sources})
 endif()
-if(RAGE_NO_SDK_AUDIO)
-    list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/audio/n64c_audio.c")
-endif()
 # The debug flavour (n64c_debug.h): RAGE_DEBUG_SWITCHES links the units that carry the test rig, and its absence links their
 # empty stand-ins. No other unit changes with the flag.
-set(n64c_debug_units debug/n64c_debug_boot debug/n64c_tas gfx/n64c_dltrace input/n64c_input_rig audio/n64c_audio_tap os/os_crash_hang os/os_fault_frame)
+set(n64c_debug_units debug/n64c_debug_boot debug/n64c_tas gfx/n64c_dltrace input/n64c_input_rig os/os_crash_hang os/os_fault_frame)
 foreach(unit IN LISTS n64c_debug_units)
     if(RAGE_DEBUG_SWITCHES)
         list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/${unit}_off.c")
@@ -36,11 +33,7 @@ target_link_libraries(n64compat PUBLIC rw_afile Threads::Threads m ${CMAKE_DL_LI
 if(TARGET rw_renderer)
     target_link_libraries(n64compat PUBLIC rw_renderer)
 endif()
-if(RAGE_NO_SDK_AUDIO)
-    target_compile_definitions(n64compat PRIVATE RAGE_NO_SDK_AUDIO=1)
-else()
-    target_link_libraries(n64compat PUBLIC n64compat_audio)
-endif()
+target_compile_definitions(n64compat PRIVATE RAGE_NO_SDK_AUDIO=1)
 # The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and
 # symbols, so a consumer links the shim without the game build.
 if(TARGET rw_native_controls)

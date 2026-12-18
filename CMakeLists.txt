@@ -25,6 +25,9 @@ option(RAGE_NATIVE_RELEASE_AUDIO "Enable native game audio with legacy startup f
 if(RAGE_NO_SDK_AUDIO AND NOT RAGE_NATIVE_RELEASE_AUDIO)
     message(FATAL_ERROR "RAGE_NO_SDK_AUDIO requires RAGE_NATIVE_RELEASE_AUDIO")
 endif()
+if(RAGE_DECOMP_SRC AND NOT RAGE_NO_SDK_AUDIO)
+    message(FATAL_ERROR "The original-C game needs RAGE_NO_SDK_AUDIO=ON: the RSP audio path is removed")
+endif()
 if(RAGE_NATIVE_RELEASE_AUDIO AND NOT RAGE_DECOMP_SRC)
     message(FATAL_ERROR "RAGE_NATIVE_RELEASE_AUDIO requires the original-C game")
 endif()
@@ -420,7 +423,6 @@ if(RAGE_N64COMPAT_ONLY)
             set_tests_properties(renderer_native PROPERTIES LABELS unit)
         endif()
     endif()
-    include("${N64C_SHIM_DIR}/cmake/n64compat_audio.cmake")
     include("${N64C_SHIM_DIR}/cmake/n64compat.cmake")
     include(cmake/port_tests.cmake)
     # The original-C boot renders its graphics tasks with Fast3D.
@@ -517,13 +519,12 @@ if(RAGE_ANDROID)
     if(RAGE_DECOMP_SRC) # the real game: shim, Fast3D (GLES) and the original C, linked into the same library
         # The shim and Fast3D link SDL3::SDL3-static; on Android the one SDL is the shared libSDL3.so the activity loads.
         add_library(SDL3::SDL3-static ALIAS SDL3-shared)
-        include("${N64C_SHIM_DIR}/cmake/n64compat_audio.cmake")
         include("${N64C_SHIM_DIR}/cmake/n64compat.cmake")
         include("${N64C_SHIM_DIR}/cmake/fast3d.cmake")
         # The guest runs with invalid-operation traps on (osSetFpcCsr). clang vectorizes loops and adjacent scalar
         # ops with divides over lanes the scalar code never reaches (0/0 there), which traps; gcc, which the Linux
         # game is built with, does not. Every Android NDK clang target linked into the game disables vectorization.
-        foreach(target n64compat n64compat_audio n64compat_audio_vendor n64c_fast3d rage_fast3d
+        foreach(target n64compat n64c_fast3d rage_fast3d
                 n64c_raster_shadow fast3d_imgui fast3d_stb fast3d_monocypher
                 rage_install rage_vfs rage_sha256 rw_native_controls rw_afile rw_renderer)
             if(TARGET ${target})
@@ -547,7 +548,6 @@ target_include_directories(rw_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINA
 target_link_libraries(rw_platform PUBLIC rage_options PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
 rw_warnings(rw_platform)
 rage_add_crash_library(SDL3::SDL3-static)
-include("${N64C_SHIM_DIR}/cmake/n64compat_audio.cmake")
 option(RAGE_N64COMPAT "Build the N64 compat shim target" OFF)
 if(RAGE_DECOMP_SRC)
     set(RAGE_N64COMPAT ON)

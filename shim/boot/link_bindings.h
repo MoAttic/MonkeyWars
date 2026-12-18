@@ -457,19 +457,6 @@ static void system_fields(FILE *c) {
                 "};\nconst u32 n64c_boot_tv_type = %uu;\nconst u32 n64c_boot_reset_type = %uu;\n",
                 tv, reset);
     }
-    Json *audio = member(project, "audio_abi");
-    int abi = -1;
-    if (!NativeJson_IsNull(audio)) {
-        require_note(audio, "evidence");
-        const char *flavour = str(member(audio, "flavour"));
-        const char *names[] = {"audio", "audio_ge", "audio_bc", "naudio"};
-        for (int i = 0; i < 4; i++)
-            if (!strcmp(names[i], flavour))
-                abi = i;
-        if (abi < 0)
-            fail("unknown audio ABI", flavour);
-    }
-    fprintf(c, "const int n64c_boot_audio_abi = %d;\n", abi);
 }
 static void sanitize_sources(void) {
     Json *list = member(project, "sources"), *stops = member(project, "stops"),

@@ -62,10 +62,10 @@ s32 n64c_pfs_check_id(OSPfs *pfs);
 #if __SIZEOF_POINTER__ > 4
 void n64c_pfs_set_queue(OSPfs *pfs, OSMesgQueue *mq);
 #endif
-/* Rumble Pak. osMotorStart and osMotorStop are the public macros over one access routine; they are functions here. */
-s32 osMotorInit(OSMesgQueue *mq, OSPfs *pfs, int channel);
-s32 osMotorStart(OSPfs *pfs);
-s32 osMotorStop(OSPfs *pfs);
+/* Rumble Pak. n64c_motor_start and n64c_motor_stop are the public macros over one access routine; they are functions here. */
+s32 n64c_motor_init(OSMesgQueue *mq, OSPfs *pfs, int channel);
+s32 n64c_motor_start(OSPfs *pfs);
+s32 n64c_motor_stop(OSPfs *pfs);
 #ifdef __cplusplus
 }
 #endif

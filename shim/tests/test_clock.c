@@ -13,7 +13,7 @@ static OSMesgQueue q;
 static OSMesg slot[2];
 static OSTimer timer;
 
-/* libultra's osContInit as events on the clock: the 500 ms settle timer (to Count 23437500), then the SI write and
+/* libultra's n64c_cont_init as events on the clock: the 500 ms settle timer (to Count 23437500), then the SI write and
  * read exchanges; once per boot, so a repeat costs nothing. */
 enum { SETTLE = 23437500, SI_WRITE = 3000, SI_READ = 12000, SI_PORT = 15000 }; /* 64 us, 256 us, 320 us of Count */
 static OSMesgQueue siq;
@@ -26,9 +26,9 @@ static void controller(void *arg)
     (void)arg;
     u8 bits;
     OSContStatus st[MAXCONTROLLERS];
-    osContInit(&siq, &bits, st);
+    n64c_cont_init(&siq, &bits, st);
     cont_done = n64c_clock_now();
-    osContInit(&siq, &bits, st);
+    n64c_cont_init(&siq, &bits, st);
     cont_again = n64c_clock_now();
     cont_finished = 1;
 }

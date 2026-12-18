@@ -63,21 +63,21 @@ s32 Note_NeedsIdRepair(s32 index) {
     return g_controllerPakChannelStatuses[index] == -4;
 }
 
-/* Marks the given controller port's 0x70-byte pak record in g_controllerPakChannelRecords present when the port's g_controllerReadStatusBytes status byte is clear and osMotorInit initialises the pak block at offset 8 of the record through g_controllerSiMessageQueue without error, clearing the mark otherwise, and returns the mark.
+/* Marks the given controller port's 0x70-byte pak record in g_controllerPakChannelRecords present when the port's g_controllerReadStatusBytes status byte is clear and n64c_motor_init initialises the pak block at offset 8 of the record through g_controllerSiMessageQueue without error, clearing the mark otherwise, and returns the mark.
    Adapted from Scene_GetModelRecordByIndexPointer with the record reached by port index, the status byte guard and the initialisation result stored as a byte flag changed. */
 
 
 
 extern char g_controllerSiMessageQueue[];
 extern PakRecord g_controllerPakChannelRecords[];
-extern s32 osMotorInit(void *queue, void *pak, s32 channel);
+extern s32 n64c_motor_init(void *queue, void *pak, s32 channel);
 
 s32 Note_ProbeAccessoryPresence(s32 channel) {
     PakRecord *record = &g_controllerPakChannelRecords[channel];
     s32 result;
 
     if (g_controllerReadStatusBytes[channel * 4] == 0) {
-        record->present = osMotorInit(g_controllerSiMessageQueue, record->pak, channel) == 0;
+        record->present = n64c_motor_init(g_controllerSiMessageQueue, record->pak, channel) == 0;
         result = record->present;
     } else {
         record->present = 0;

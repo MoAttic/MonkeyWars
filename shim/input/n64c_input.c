@@ -1100,7 +1100,7 @@ int n64c_input_start(SDL_Window *window, int headless)
     n64c_input_ed_start_before_devices();
     discover();
     n64c_input_ed_start_after_devices();
-    n64c_input_refresh_presence(); /* pads already plugged in at launch are present for the game's first osContInit */
+    n64c_input_refresh_presence(); /* pads already plugged in at launch are present for the game's first n64c_cont_init */
     n64c_name_entry_tick(n64c_assign_kbm_port(&n64c_in.assign));
     n64c_cont_set_presence(port_present, NULL);
     n64c_cont_set_input(read_pad, NULL);

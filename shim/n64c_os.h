@@ -228,11 +228,11 @@ typedef struct OSContPad {
     s8 stick_x, stick_y;
     u8 errno_;
 } OSContPad;
-s32 osContInit(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status);
-s32 osContStartQuery(OSMesgQueue *mq);
-void osContGetQuery(OSContStatus *status);
-s32 osContStartReadData(OSMesgQueue *mq);
-void osContGetReadData(OSContPad *pad);
+s32 n64c_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status);
+s32 n64c_cont_start_query(OSMesgQueue *mq);
+void n64c_cont_get_query(OSContStatus *status);
+s32 n64c_cont_start_read_data(OSMesgQueue *mq);
+void n64c_cont_get_read_data(OSContPad *pad);
 s32 osEepromProbe(OSMesgQueue *mq);
 s32 osEepromLongRead(OSMesgQueue *mq, u8 block, u8 *buf, int n);
 s32 osEepromLongWrite(OSMesgQueue *mq, u8 block, u8 *buf, int n);

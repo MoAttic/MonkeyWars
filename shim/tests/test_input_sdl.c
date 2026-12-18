@@ -379,7 +379,7 @@ void n64c_clock_arm_si(OSTime t, void (*due)(void)) { (void)t; (void)due; }
 int n64c_clock_si_armed(void) { return 0; }
 void n64c_clock_advance_to(OSTime t) { (void)t; }
 int n64c_sched_on_guest(void) { return 0; }
-OSTime osGetTime(void) { return 0; } /* osContInit's settle and SI exchanges run only on a guest thread */
+OSTime osGetTime(void) { return 0; } /* n64c_cont_init's settle and SI exchanges run only on a guest thread */
 void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *buf, s32 count) { (void)mq; (void)buf; (void)count; }
 void osSetTimer(OSTimer *t, OSTime countdown, OSTime interval, OSMesgQueue *mq, OSMesg msg)
 {
@@ -401,8 +401,8 @@ static OSContPad poll_port(int port)
 {
     OSContPad pads[MAXCONTROLLERS];
     OSMesgQueue mq = {0};
-    CHECK(osContStartReadData(&mq) == 0);
-    osContGetReadData(pads);
+    CHECK(n64c_cont_start_read_data(&mq) == 0);
+    n64c_cont_get_read_data(pads);
     return pads[port];
 }
 static OSContPad read_port(int port, int *errno_out)
@@ -424,7 +424,7 @@ static int port_errno(int port) { int e; read_port(port, &e); return e; }
 static u8 present_bits(void)
 {
     u8 bits = 0; OSContStatus status[MAXCONTROLLERS];
-    CHECK(osContInit(NULL, &bits, status) == 0);
+    CHECK(n64c_cont_init(NULL, &bits, status) == 0);
     for (int i = 0; i < MAXCONTROLLERS; ++i) CHECK((status[i].errno_ == 0) == ((bits >> i) & 1));
     return bits;
 }
@@ -566,7 +566,7 @@ static void mapping(void)
     fresh();
     CHECK(n64c_input_start(window, 0));
     OSContStatus status[MAXCONTROLLERS]; u8 bits = 0;
-    CHECK(osContInit(NULL, &bits, status) == 0 && bits == 1);
+    CHECK(n64c_cont_init(NULL, &bits, status) == 0 && bits == 1);
     CHECK(status[0].type == 5 && status[0].errno_ == 0 && status[0].status == CONT_CARD_PULL);
     for (int i = 1; i < MAXCONTROLLERS; ++i) CHECK(status[i].errno_ == CONT_ERR_NO_CONTROLLER && port_errno(i));
     /* Independent expected wire bits; a transposed default must fail. */
@@ -2535,7 +2535,7 @@ static void two_players_offered(void)
      * answered then, and the page offers 2 as soon as the adapter is up. */
     fresh();
     stored_assignment(1, 2, -1);
-    CHECK(osContInit(NULL, &bits, guest) == 0 && bits == 0x1);
+    CHECK(n64c_cont_init(NULL, &bits, guest) == 0 && bits == 0x1);
     start_virtual(1, NULL);
     CHECK(players_offered() == 2);
     end_virtual(NULL);
@@ -2545,11 +2545,11 @@ static void two_players_offered(void)
      * the guest's earlier copy intact. */
     fresh();
     start_virtual(1, NULL);
-    CHECK(osContInit(NULL, &bits, guest) == 0 && bits == 0x3 && guest[1].errno_ == 0);
+    CHECK(n64c_cont_init(NULL, &bits, guest) == 0 && bits == 0x3 && guest[1].errno_ == 0);
     CHECK(players_offered() == 2);
     CHECK(n64c_input_assign_set("pad:11:1", 0, err, sizeof err));
     CHECK(players_offered() == 1);
-    CHECK(osContInit(NULL, &bits, guest) == 0 && bits == 0x1 && guest[1].errno_ != 0);
+    CHECK(n64c_cont_init(NULL, &bits, guest) == 0 && bits == 0x1 && guest[1].errno_ != 0);
     CHECK(n64c_input_assign_set("pad:11:1", 2, err, sizeof err));
     CHECK(guest[1].errno_ != 0); /* nothing wrote the guest's copy */
     CHECK(players_offered() == 2);
@@ -2840,40 +2840,40 @@ static void rumble(void)
     n64c_input_update();
     OSPfs pfs;
     OSContStatus status[MAXCONTROLLERS]; u8 bits;
-    CHECK(osContInit(NULL, &bits, status) == 0);
+    CHECK(n64c_cont_init(NULL, &bits, status) == 0);
     CHECK(status[1].status & CONT_CARD_ON);
     CHECK(!(status[0].status & CONT_CARD_ON));
     CHECK(__osPfsGetStatus(NULL, 1) == 0);
-    CHECK(osMotorInit(NULL, &pfs, 1) == 0 && pfs.channel == 1 && pfs.activebank == 0x80);
+    CHECK(n64c_motor_init(NULL, &pfs, 1) == 0 && pfs.channel == 1 && pfs.activebank == 0x80);
     int start_count = plays, stop_count = stops;
-    CHECK(osMotorStart(&pfs) == 0 && plays == start_count + 1 && last_haptic == 1);
-    CHECK(osMotorStop(&pfs) == 0 && stops == stop_count + 1 && last_haptic == 1);
-    CHECK(osMotorStart(&pfs) == 0);
+    CHECK(n64c_motor_start(&pfs) == 0 && plays == start_count + 1 && last_haptic == 1);
+    CHECK(n64c_motor_stop(&pfs) == 0 && stops == stop_count + 1 && last_haptic == 1);
+    CHECK(n64c_motor_start(&pfs) == 0);
     test_controls.gamepad_default.vibration = 0;
     stop_count = stops;
     n64c_input_update();
     CHECK(stops == stop_count + 1);
     start_count = plays;
-    CHECK(osMotorStart(&pfs) == 0 && plays == start_count);
+    CHECK(n64c_motor_start(&pfs) == 0 && plays == start_count);
     test_controls.gamepad_default.vibration = 1;
     n64c_input_update();
     rumble_ok = false;
-    CHECK(osMotorStart(&pfs) == PFS_ERR_CONTRFAIL);
-    CHECK(osMotorStop(&pfs) == PFS_ERR_CONTRFAIL);
+    CHECK(n64c_motor_start(&pfs) == PFS_ERR_CONTRFAIL);
+    CHECK(n64c_motor_stop(&pfs) == PFS_ERR_CONTRFAIL);
     rumble_ok = true;
     CHECK(osPfsInitPak(NULL, &pfs, 1) == PFS_ERR_NOPACK); /* rumble is not save storage */
-    CHECK(osMotorInit(NULL, &pfs, 0) == PFS_ERR_NOPACK);
+    CHECK(n64c_motor_init(NULL, &pfs, 0) == PFS_ERR_NOPACK);
     start_count = plays; stop_count = stops;
-    CHECK(osMotorStart(&pfs) == 0 && osMotorStop(&pfs) == 0);
+    CHECK(n64c_motor_start(&pfs) == 0 && n64c_motor_stop(&pfs) == 0);
     CHECK(plays == start_count && stops == stop_count);
-    CHECK(osMotorInit(NULL, &pfs, 1) == 0);
+    CHECK(n64c_motor_init(NULL, &pfs, 1) == 0);
     devices[1].connected = false;
     event(SDL_EVENT_GAMEPAD_REMOVED, devices[1].id);
     CHECK(!n64c_cont_rumble_present(1));
-    CHECK(osMotorStart(&pfs) == 0 && osMotorStop(&pfs) == 0);
-    CHECK(osMotorStart(NULL) == PFS_ERR_INVALID && osMotorStop(NULL) == PFS_ERR_INVALID);
-    pfs.channel = -1; CHECK(osMotorStart(&pfs) == PFS_ERR_INVALID);
-    pfs.channel = MAXCONTROLLERS; CHECK(osMotorStop(&pfs) == PFS_ERR_INVALID);
+    CHECK(n64c_motor_start(&pfs) == 0 && n64c_motor_stop(&pfs) == 0);
+    CHECK(n64c_motor_start(NULL) == PFS_ERR_INVALID && n64c_motor_stop(NULL) == PFS_ERR_INVALID);
+    pfs.channel = -1; CHECK(n64c_motor_start(&pfs) == PFS_ERR_INVALID);
+    pfs.channel = MAXCONTROLLERS; CHECK(n64c_motor_stop(&pfs) == PFS_ERR_INVALID);
     n64c_input_stop();
     CHECK(haptic_opens == haptic_closes);
     /* Each unsupported/unavailable backend leaves a usable non-rumbling controller. */
@@ -2883,8 +2883,8 @@ static void rumble(void)
         rumble_supported = failure != 2; rumble_init_ok = failure != 3;
         CHECK(n64c_input_start(window, 0)); n64c_input_update();
         CHECK(!n64c_cont_rumble_present(0));
-        CHECK(osMotorInit(NULL, &pfs, 0) == PFS_ERR_NOPACK);
-        CHECK(osMotorStart(&pfs) == 0 && osMotorStop(&pfs) == 0);
+        CHECK(n64c_motor_init(NULL, &pfs, 0) == PFS_ERR_NOPACK);
+        CHECK(n64c_motor_start(&pfs) == 0 && n64c_motor_stop(&pfs) == 0);
         n64c_input_stop();
     }
     haptic_init_ok = haptic_open_ok = rumble_supported = rumble_init_ok = true;
@@ -2900,11 +2900,11 @@ static void rumble(void)
     plug_in_pads();
     n64c_input_update();
     CHECK(n64c_cont_rumble_present(0));
-    CHECK(osMotorInit(NULL, &pfs, 0) == 0 && pfs.channel == 0 && pfs.activebank == 0x80);
+    CHECK(n64c_motor_init(NULL, &pfs, 0) == 0 && pfs.channel == 0 && pfs.activebank == 0x80);
     {
         const int base = rumble_asks;
-        CHECK(osMotorStart(&pfs) == 0 && rumble_asks == base + 1 && rumble_pad == 0 && rumble_ms > 0 && rumble_ms <= 500);
-        CHECK(osMotorStop(&pfs) == 0 && rumble_asks == base + 2 && rumble_pad == 0 && rumble_ms == 0);
+        CHECK(n64c_motor_start(&pfs) == 0 && rumble_asks == base + 1 && rumble_pad == 0 && rumble_ms > 0 && rumble_ms <= 500);
+        CHECK(n64c_motor_stop(&pfs) == 0 && rumble_asks == base + 2 && rumble_pad == 0 && rumble_ms == 0);
         /* Proportional level API: repeated 0.0 sends nothing when already stopped, active level scales magnitude with
          * bounded duration and rate-limits identical repeats, and stop sends exactly one packet. */
         const int lvl_base = rumble_asks;

@@ -76,7 +76,7 @@ static void pfs_queue_word(void)
     mq = n64c_memory_ram(0x00100000u, sizeof *mq);
     CHECK(mq != NULL);
     osCreateMesgQueue(mq, buf, 4);
-    (void)osMotorInit(mq, &pfs, 0); /* the slot answer is no part of this test: the handle is bound before any packet */
+    (void)n64c_motor_init(mq, &pfs, 0); /* the slot answer is no part of this test: the handle is bound before any packet */
     word = n64c_guest_word(mq);
 #if __SIZEOF_POINTER__ > 4
     CHECK(pfs.queue == word && word >= 0x80000000u);
@@ -84,7 +84,7 @@ static void pfs_queue_word(void)
     CHECK((u32)(uintptr_t)pfs.queue == word);
 #endif
     osCreateMesgQueue(&host_mq, buf, 4);
-    (void)osMotorInit(&host_mq, &other, 0);
+    (void)n64c_motor_init(&host_mq, &other, 0);
 #if __SIZEOF_POINTER__ > 4
     CHECK(other.queue != 0 && other.queue < 0x80000000u);
 #endif

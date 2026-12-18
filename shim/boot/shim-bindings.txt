@@ -24,15 +24,14 @@ Sched_GetInterruptQueueAddress osScGetCmdQ src/ENGINE/SCHED/SCHED_SENDSCHEDULERT
 osScAddClient osScAddClient src/ENGINE/SETN64.c:28 (sched, client record, queue): links the client at the head under interrupt disable
 __scAppendList n64c_sc_append task list append: audio list for type 2 (sets the audio flag), graphics list otherwise, state = flags & 3
 __scYield n64c_sc_yield yield request; the native RSP runs a task to completion so there is nothing in flight
-func_802B74B0_de osContStartQuery sdk/libultra/os/contquery.CPP:12-26 status-request command (0) packed for every channel, one SI write, one read, last-command cache
-func_802B7538_de osContGetQuery sdk/libultra/os/contquery.CPP:29-32 unpacks the reply block into the caller's status array
-func_802B7560_de osContStartReadData sdk/libultra/os/controller.CPP:11-26 read-buttons command (1) for every channel, one SI write, one read; caller's queue gets the completion
-func_802B75F4_de osContGetReadData sdk/libultra/os/controller.CPP:17-31 per channel button, stick_x, stick_y or the error nibble from the reply block
+func_802B74B0_de n64c_cont_start_query sdk/libultra/os/contquery.CPP:12-26 status-request command (0) packed for every channel, one SI write, one read, last-command cache
+func_802B7538_de n64c_cont_get_query sdk/libultra/os/contquery.CPP:29-32 unpacks the reply block into the caller's status array
+func_802B7560_de n64c_cont_start_read_data sdk/libultra/os/controller.CPP:11-26 read-buttons command (1) for every channel, one SI write, one read; caller's queue gets the completion
+func_802B75F4_de n64c_cont_get_read_data sdk/libultra/os/controller.CPP:17-31 per channel button, stick_x, stick_y or the error nibble from the reply block
 func_802B7740_de n64c_cont_rescan sdk/libultra/os/controller.CPP:66-90 controller reset command (0xFF) on every channel then the status poll into the caller's array; RENDER/80263760_5.CPP:308 case 3
-func_802B7880_de osContInit sdk/libultra/os/controller.CPP:19-45 one-time init guard, 4 channels, status poll, bitpattern; OVLGAME/8044BAC0.CPP:44
-Control_StopMotorEuX osMotorStop sdk/libultra/os/control_updatecontrollerrumble_data.CPP:15-50 rumble-pak packet from the all-zero buffer checked against its CRC, (handle with queue +4, channel +8); returns 5 when the motor never initialised
-Control_StartMotorEuX osMotorStart sdk/libultra/os/control_updatecontrollerrumble_data.CPP:52-90 same exchange from the all-ones buffer
-osMotorInit osMotorInit src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:158 (queue, handle, channel): bank select 0xFE then 0x80, 0x80 read back marks a rumble pak, else 0xB; sdk/libultra/os/osmotorinit.CPP
+func_802B7880_de n64c_cont_init sdk/libultra/os/controller.CPP:19-45 one-time init guard, 4 channels, status poll, bitpattern; OVLGAME/8044BAC0.CPP:44
+Control_StopMotorEuX n64c_motor_stop sdk/libultra/os/control_updatecontrollerrumble_data.CPP:15-50 rumble-pak packet from the all-zero buffer checked against its CRC, (handle with queue +4, channel +8); returns 5 when the motor never initialised
+Control_StartMotorEuX n64c_motor_start sdk/libultra/os/control_updatecontrollerrumble_data.CPP:52-90 same exchange from the all-ones buffer
 __osSiGetAccess __osSiGetAccess sdk/libultra/os/siaccess/siaccess.CPP one-slot queue created on first use, then a blocking receive; every SI exchange in OS_2 and PFS brackets with it
 __osSiRelAccess __osSiRelAccess sdk/libultra/os/siaccess.CPP non-blocking send of the token back to the SI access queue
 osPfsInitPak osPfsInitPak src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:116 (queue, handle, channel) result 0 or a PFS error; sdk/libultra/pfs/ospfschecker.CPP:34

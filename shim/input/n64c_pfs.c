@@ -3,7 +3,7 @@
  * layout). With no card in the slot every call answers what the hardware reports then:
  *  - an empty slot answers PFS_ERR_NOPACK to the probe, exactly as the hardware reports an empty slot;
  *  - every file call on a handle that never initialised answers PFS_ERR_INVALID, the documented result;
- *  - a memory-only card answers PFS_ERR_DEVICE to osMotorInit; host haptics supply the Rumble Pak.
+ *  - a memory-only card answers PFS_ERR_DEVICE to n64c_motor_init; host haptics supply the Rumble Pak.
  * Files are chains of 256-byte pages named by the index table; a note names a file by company code, game code,
  * game name and extension. The card is the user's save: nothing is ever invented. */
 #include "n64c_pfs.h"
@@ -430,13 +430,13 @@ s32 n64c_pfs_check_id(OSPfs *pfs)
     return 0;
 }
 /* ---- Rumble Pak ---- */
-/* libultra's osMotorInit probes the accessory area with four packets: it writes 0xFE to 0x400 and reads it back, then
+/* libultra's n64c_motor_init probes the accessory area with four packets: it writes 0xFE to 0x400 and reads it back, then
  * 0x80. A memory card ignores the area and answers zeros, so the probe ends with PFS_ERR_DEVICE; an empty slot or a
  * silent channel ends at the first packet with PFS_ERR_NOPACK. */
-s32 osMotorInit(OSMesgQueue *mq, OSPfs *pfs, int channel)
+s32 n64c_motor_init(OSMesgQueue *mq, OSPfs *pfs, int channel)
 {
     bind(pfs, mq, channel);
-    /* The cartridge's osMotorInit (us-rev1 0x802BD0A8, the libultra before __osPfsSelectBank) stores queue, channel,
+    /* The cartridge's n64c_motor_init (us-rev1 0x802BD0A8, the libultra before __osPfsSelectBank) stores queue, channel,
      * status 0 and activebank 0x80 (sb 0x80, 0x65) on entry, before any packet: the Rumble Pak's bank, whatever the slot
      * answers. Later pfs calls read activebank (osPfsRepairId selects bank 0 unless it is 0). */
     pfs->activebank = 0x80;
@@ -448,12 +448,12 @@ s32 osMotorInit(OSMesgQueue *mq, OSPfs *pfs, int channel)
     return n64c_cont_rumble_present(channel) ? 0 : PFS_ERR_DEVICE;
 }
 /* A host without rumble accepts motor commands without an effect. SDL failures remain visible. */
-s32 osMotorStart(OSPfs *pfs)
+s32 n64c_motor_start(OSPfs *pfs)
 {
     if (!pfs || pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS) return PFS_ERR_INVALID;
     return n64c_cont_rumble(pfs->channel, 1) ? 0 : PFS_ERR_CONTRFAIL;
 }
-s32 osMotorStop(OSPfs *pfs)
+s32 n64c_motor_stop(OSPfs *pfs)
 {
     if (!pfs || pfs->channel < 0 || pfs->channel >= MAXCONTROLLERS) return PFS_ERR_INVALID;
     return n64c_cont_rumble(pfs->channel, 0) ? 0 : PFS_ERR_CONTRFAIL;

@@ -422,6 +422,22 @@ static void native_scale_world_is_sealed_in_place(Recorder& inner)
     CHECK(log == sealed);
     CHECK(inner.scissor.x == 100 && inner.scissor.width == 200);
 
+    // The cartridge clears the depth of a full view before it draws the weapon: the world is sealed before that clear, and
+    // the weapon is a range of its own, sealed over what it drew.
+    log.clear();
+    sync.ConfigureWorldPass(&world, 3, 100, false);
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.SetScissor(0, 0, 1280, 800);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.ClearFramebuffer(false, true);
+    sync.SetScissor(10, 20, 30, 40);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    const std::vector<std::string> weapon = {"target 3", "draw", "seal 1280x800 color 103 depth 203", "clear", "draw",
+                                             "seal 1280x800 color 103 depth 203"};
+    CHECK(log == weapon);
+
     // A scaled pass the world target refuses is sealed in place too.
     log.clear();
     world.drawable = false;

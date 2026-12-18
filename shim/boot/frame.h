@@ -82,6 +82,9 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
 /* The commands the display list walker made for the tasks (G_MODIFYVTX and lines become lists of their own). The
  * renderer runs them besides the commands the game wrote. */
 unsigned long long n64c_boot_frame_gbi_generated(void);
+/* The nanoseconds the renderer spent in each opcode and how many it ran. All zero unless the environment sets
+ * N64C_OPCODE_TIMING before the renderer opens. */
+void n64c_boot_frame_gbi_times(unsigned long long ns[256],unsigned long long calls[256]);
 /* The same commands by opcode, as the game wrote them: what a slice that converts a draw lowers. */
 void n64c_boot_frame_gbi_ops(unsigned long long ops[256]);
 void n64c_boot_frame_close(void);

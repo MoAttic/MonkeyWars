@@ -488,6 +488,16 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
+    unsigned long long gbi_ns[256], gbi_calls[256];
+    n64c_boot_frame_gbi_times(gbi_ns, gbi_calls);
+    fprintf(f, ",\n \"gbi_ns\": {");
+    for (int op = 0, first = 1; op < 256; ++op) {
+        if (!gbi_calls[op])
+            continue;
+        fprintf(f, "%s\"0x%02x\": [%llu, %llu]", first ? "" : ", ", op, gbi_ns[op], gbi_calls[op]);
+        first = 0;
+    }
+    fprintf(f, "}");
     /* Where the graphics time went over the measured window, beside the picture times above: one object every
      * environment writes the same way. Times are totals in ms, the per picture figures divide by the pictures measured. */
     N64cF3dStageStats stage = {0};

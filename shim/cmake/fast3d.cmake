@@ -522,6 +522,22 @@ ${texture_resolve}")
             mBufVbo[mBufVboLen++] = 0.0f;
         }
         // struct RGBA *color = &v_arr[i]->color;")
+# The time of each opcode of a run, when the harness asks for it (f3d_widescreen.h g_opcode_timing).
+fast3d_patch("        gfx_step();\n    }\n\n    Flush();\n    mGfxFrameBuffer = 0;\n"
+    "        if (N64c::g_opcode_timing) {
+            const unsigned n64c_opcode = (unsigned)(cmd->words.w0 >> 24) & 0xffu;
+            const auto n64c_begin = std::chrono::steady_clock::now();
+            gfx_step();
+            N64c::g_opcode_ns[n64c_opcode] += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - n64c_begin).count();
+            N64c::g_opcode_calls[n64c_opcode]++;
+        } else {
+            gfx_step();
+        }
+    }
+
+    Flush();
+    mGfxFrameBuffer = 0;\n")
 # The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
 fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
         "void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements,

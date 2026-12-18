@@ -3,6 +3,7 @@
 #include "f3d_fit.h"
 #include "f3d_markers.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 
@@ -798,6 +799,11 @@ extern thread_local bool g_wide_full_rect;
 // The renderer's handler for a native fill marker (n64c_dl_tags.h): takes the marker's payload, draws a fill at the
 // marker's place in the list once both halves have come.
 inline thread_local void (*g_native_fill)(uint64_t payload) = nullptr;
+// The time the interpreter spends in each opcode of the commands it runs, in nanoseconds, and how many it ran. Only
+// kept while g_opcode_timing is set (N64C_OPCODE_TIMING), as the clock read costs about as much as a small command.
+inline bool g_opcode_timing = false;
+inline uint64_t g_opcode_ns[256] = {};
+inline uint64_t g_opcode_calls[256] = {};
 // A panel span (n64c_f3d_panel_begin): the begin marker names the panel's slot in the run's panel table (g_wide_panels,
 // filled from the task's panel spans before the run), the end marker closes it. A HUD span declared inside a split
 // screen panel names its edge with the panel HUD markers: it moves by the panel's pillar, and only while a panel is

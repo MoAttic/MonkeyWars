@@ -1299,6 +1299,15 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
     if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
     if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
 }
+void n64c_boot_frame_gbi_times(unsigned long long ns[256],unsigned long long calls[256])
+{
+    uint64_t n[256],c[256];
+    n64c_f3d_opcode_times(n,c);
+    for (int op=0;op<256;op++) {
+        ns[op]=n[op];
+        calls[op]=c[op];
+    }
+}
 unsigned long long n64c_boot_frame_gbi_generated(void)
 {
     return __atomic_load_n(&frame.generated,__ATOMIC_RELAXED);

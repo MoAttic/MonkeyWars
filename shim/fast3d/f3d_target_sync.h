@@ -460,6 +460,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void ClearFramebuffer(bool c, bool d) override
     {
         if (bound_id == 0) return;
+        // A range drawn in place is sealed from its depth. The cartridge clears the depth of a full view before it draws the
+        // weapon, so the world must be sealed before that clear takes its depth away (the gaps of the walls show red
+        // under a red fog otherwise). What is drawn after the clear is a range of its own, sealed at the end of the world.
+        if (d && in_world && !world_bound && seal_drawn) {
+            SealInPlace();
+            for (F3dRangeHash& part : state_parts) part.Reset();
+            vertex_hash.Reset();
+            light_hash.Reset();
+            seal_id = -1;
+            seal_fb = -1;
+            seal_samples = 0;
+            seal_clip = {};
+            seal_drawn = seal_mixed = seal_has_clip = false;
+        }
         if (active_color != -1 && c) active_dirty = true;
         ++counts.clears;
         in.ClearFramebuffer(c, d);

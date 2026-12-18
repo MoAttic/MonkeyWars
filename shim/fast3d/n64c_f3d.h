@@ -185,9 +185,12 @@ int n64c_f3d_display(N64cF3d *f3d, int mode, uint32_t width, uint32_t height, in
 void n64c_f3d_sizes(const N64cF3d *f3d, uint32_t *window_w, uint32_t *window_h, uint32_t *render_w, uint32_t *render_h);
 /* Maximum surface and viewport dimensions supported by the active graphics device (0 when unavailable). */
 void n64c_f3d_max_dimensions(const N64cF3d *f3d, uint32_t *max_w, uint32_t *max_h);
-/* The buffer swap waits for the display (on) or not, with the window's context current; returns the swap interval the
- * context really has afterwards, 1 or 0 (0 when the window cannot wait, whatever was asked). */
-int n64c_f3d_vsync(N64cF3d *f3d, int on);
+/* The buffer swap mode with the window's context current: 0 does not wait for the display, 1 waits, 2 waits adaptively
+ * (swap interval -1, for a variable refresh display, falling back to 1 where the driver refuses). Returns the mode the
+ * context really has afterwards (0 when the window cannot wait, whatever was asked; 1 when adaptive was refused). */
+int n64c_f3d_vsync(N64cF3d *f3d, int mode);
+/* The driver offers adaptive vsync. Asks only: the swap interval is never touched. */
+int n64c_f3d_vrr_available(const N64cF3d *f3d);
 /* The window's driver can make the swap wait for the display. Asks only: the swap interval is never touched. */
 int n64c_f3d_vsync_available(const N64cF3d *f3d);
 void n64c_f3d_quit(N64cF3d *f3d);

@@ -443,7 +443,12 @@ static void adjust(int row, int delta)
     } else if (row == N64C_ROW_VSYNC) {
         if (!caps.vsync_available) snprintf(menu_error, sizeof menu_error, "this window cannot wait for the display");
         else {
-            opts.presentation.vsync = !opts.presentation.vsync;
+            /* off, on, then adaptive where the window offers it */
+            const int modes = caps.vrr_available ? 3 : 2;
+            const int mode = opts.presentation.vsync ? (opts.presentation.vrr ? 2 : 1) : 0;
+            const int next = (mode + (delta < 0 ? modes - 1 : 1)) % modes;
+            opts.presentation.vsync = next != 0;
+            opts.presentation.vrr = next == 2;
             changed(N64C_DO_PRESENTATION);
         }
     } else if (row == N64C_ROW_CAP) {
@@ -646,7 +651,7 @@ size_t n64c_menu_text(char *buf, size_t cap, int *selected_line, int *scale)
             if (render_width != 0 && render_height != 0) snprintf(tail, sizeof tail, " %uX%u", render_width, render_height);
             break;
         case N64C_ROW_UNLOCK: label = "FRAMERATE UNLOCK"; snprintf(choice, sizeof choice, "%s", opts.presentation.unlock ? "ON" : "OFF"); break;
-        case N64C_ROW_VSYNC: label = "VSYNC"; snprintf(choice, sizeof choice, "%s", opts.presentation.vsync ? "ON" : "OFF"); break;
+        case N64C_ROW_VSYNC: label = "VSYNC"; snprintf(choice, sizeof choice, "%s", !opts.presentation.vsync ? "OFF" : opts.presentation.vrr ? "ADAPTIVE" : "ON"); break;
         case N64C_ROW_CAP:
             label = "FRAME CAP";
             if (opts.presentation.cap_policy == N64C_CAP_FIXED) snprintf(choice, sizeof choice, "%u FPS", (unsigned)opts.presentation.cap_hz);

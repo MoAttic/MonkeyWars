@@ -120,6 +120,58 @@ static inline uint32_t n64c_vsync_unheld_hz(uint32_t cap_hz,uint32_t refresh_hz)
     return cap_hz<refresh_hz ? cap_hz : refresh_hz;
 }
 
+/* Variable refresh. A VRR display refreshes when a picture arrives, anywhere between its lowest rate and its maximum
+ * refresh, so pictures are paced on their own slots and not on refresh steps, and they stay a little under the maximum:
+ * a picture that lands at the maximum can wait for the next refresh and leave the VRR window. The margin is the port's
+ * policy, in whole Hz, and applies from a refresh of N64C_VRR_MARGIN_MIN_REFRESH_HZ. A lower refresh is not stepped
+ * down (3 Hz from 30 would be a tenth of it). Nothing here bounds the refresh itself. */
+enum { N64C_VRR_MARGIN_HZ=3, N64C_VRR_MARGIN_MIN_REFRESH_HZ=60 };
+
+/* The highest rate pictures take under VRR for a display of refresh_hz (the window's whole-Hz query, 0 when unknown):
+ * the refresh less the margin, or the refresh itself below N64C_VRR_MARGIN_MIN_REFRESH_HZ. 0 is no bound known. */
+static inline uint32_t n64c_vrr_ceiling_hz(uint32_t refresh_hz)
+{
+    return refresh_hz>=N64C_VRR_MARGIN_MIN_REFRESH_HZ ? refresh_hz-N64C_VRR_MARGIN_HZ : refresh_hz;
+}
+
+/* The rate VRR pictures are paced at: the cap (0: no cap) held to the ceiling. 0 when neither bounds it. */
+static inline uint32_t n64c_vrr_pace_hz(uint32_t cap_hz,uint32_t refresh_hz)
+{
+    const uint32_t ceiling=n64c_vrr_ceiling_hz(refresh_hz);
+    if (!cap_hz) return ceiling;
+    if (!ceiling) return cap_hz;
+    return cap_hz<ceiling ? cap_hz : ceiling;
+}
+
+/* Half a refresh: how far before its slot's end a vsync swap is held so it lands on the refresh nearest the slot. A VRR
+ * swap lands when it is issued, so it is held for nothing. */
+static inline long long n64c_vsync_snap_ns(int vrr,long long display_ns)
+{
+    return vrr ? 0 : display_ns/2;
+}
+
+/* Whether two completed swaps, prior_ns and after_ns apart on the monotonic clock (prior_ns 0: no earlier swap), show
+ * the swap does not wait for the display: closer than the shortest period the whole-Hz cap stands for. Under VRR a
+ * swap returns when the picture is taken, at any spacing the pacing chose, so it never shows this. */
+static inline int n64c_vsync_swap_unheld(int vrr,uint32_t cap_hz,long long prior_ns,long long after_ns)
+{
+    if (vrr || !cap_hz || prior_ns<=0) return 0;
+    return after_ns-prior_ns<n64c_rate_period_min_ns(cap_hz);
+}
+
+/* The wall time a picture drawn now and shown on the slot at slot_ns reaches the display under VRR: the slot, or now
+ * when the draw ran past it. The display then refreshes at that time, so this is the picture's actual time. */
+static inline long long n64c_vrr_present_ns(long long now_ns,long long slot_ns)
+{
+    return now_ns>=slot_ns ? now_ns : slot_ns;
+}
+
+/* Guest VIs (at the run's speed >= 1) from the simulation's last tick to a wall time ahead_ns later. */
+static inline double n64c_lead_vis(uint64_t ahead_ns,uint32_t speed)
+{
+    return (double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)speed/(double)(1000000000ull*(uint64_t)OS_VI_NTSC_HZ_DEN);
+}
+
 /* The last picture of a game frame shows alpha 1 (the game's own picture, which Fast3D reuses without a replay) when
  * its estimated alpha falls short of 1 by no more than the estimate can be off. The estimate counts lead_hz pictures,
  * whole Hz, toward the frame's end, and a whole-Hz rate stands for any true rate below lead_hz+1 (n64c_rate_period_min_ns):

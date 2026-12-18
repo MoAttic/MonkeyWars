@@ -25,6 +25,8 @@ bool CL_FramerateRead(const Com_Cvars *vars, int *unlock) {
 static bool read_option(const char *name, const char *value, N64cPresentationSettings *p) {
     if (!strcmp(name, CL_VSYNC))
         return parse_unlock(value, &p->vsync);
+    if (!strcmp(name, CL_VRR))
+        return parse_unlock(value, &p->vrr);
     if (!value || !*value || strcmp(name, CL_FPS_CAP))
         return false;
     if (!strcmp(value, "auto") || !strcmp(value, "max")) {
@@ -48,8 +50,8 @@ static bool validate_option(void *context, const char *value) {
 }
 
 bool CL_FramerateInitDisplay(Com_Cvars *vars) {
-    const char *names[] = {CL_FPS_CAP, CL_VSYNC};
-    const char *defaults[] = {"auto", "1"};
+    const char *names[] = {CL_FPS_CAP, CL_VSYNC, CL_VRR};
+    const char *defaults[] = {"auto", "1", "0"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         Com_Cvar *var = Com_CvarRegister(vars, names[i], defaults[i], COM_CVAR_ARCHIVE);
         if (!var || (var->flags & COM_CVAR_READONLY) ||
@@ -63,10 +65,12 @@ bool CL_FramerateInitDisplay(Com_Cvars *vars) {
 bool CL_FramerateReadDisplay(const Com_Cvars *vars, N64cPresentationSettings *presentation) {
     const Com_Cvar *cap = Com_CvarFind(vars, CL_FPS_CAP);
     const Com_Cvar *vsync = Com_CvarFind(vars, CL_VSYNC);
+    const Com_Cvar *vrr = Com_CvarFind(vars, CL_VRR);
     N64cPresentationSettings out = {0};
-    if (!cap || !vsync || !CL_FramerateRead(vars, &out.unlock) ||
+    if (!cap || !vsync || !vrr || !CL_FramerateRead(vars, &out.unlock) ||
         !read_option(CL_FPS_CAP, cap->value, &out) ||
-        !read_option(CL_VSYNC, vsync->value, &out))
+        !read_option(CL_VSYNC, vsync->value, &out) ||
+        !read_option(CL_VRR, vrr->value, &out))
         return false;
     *presentation = out;
     return true;

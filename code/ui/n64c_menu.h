@@ -68,6 +68,7 @@ enum { N64C_CAP_AUTO, N64C_CAP_MAX, N64C_CAP_FIXED, N64C_CAP_HZ_MIN = 2, N64C_CA
 typedef struct {
     int unlock;          /* 0/1: draw extra pictures between game frames */
     int vsync;           /* 0/1: the window's buffer swap waits for the display */
+    int vrr;             /* 0/1: with vsync, the display is variable refresh: adaptive swap, pictures paced on real frame times */
     int cap_policy;      /* N64C_CAP_* */
     u32 cap_hz;
 } N64cPresentationSettings;
@@ -75,6 +76,7 @@ typedef struct {
 typedef struct {
     int unlock_available, vsync_available;
     u32 refresh_hz;      /* the display's rate (the AUTO policy's base) */
+    int vrr_available;   /* the swap can be adaptive (a variable refresh display's) */
 } N64cPresentationCaps;
 typedef enum { N64C_TEXTURE_FILTER, N64C_MSAA, N64C_FOV, N64C_WORLD_SMOOTH, N64C_DYNAMIC_LIGHTING, N64C_VIDEO_ADVANCED_FIELDS } N64cAdvancedVideoField;
 enum { N64C_FILTER_THREE_POINT, N64C_FILTER_BILINEAR, N64C_FILTER_NEAREST };

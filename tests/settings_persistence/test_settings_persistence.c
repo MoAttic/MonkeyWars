@@ -495,7 +495,7 @@ static void video_page(void)
     Persist_Frame(); /* the Monitor row follows the mode in force: live in a borderless window */
     list_row("MONITOR:", MOVE_TO, 1, (const char *const[]){COM_CVAR_DISPLAY}, 1);
     list_row("FRAME RATE:", MOVE_TO, 1, (const char *const[]){"r_fpsUnlock", "r_fpsCap"}, 2);
-    list_row("VSYNC:", MOVE_NEXT, 0, (const char *const[]){"r_vsync"}, 1);
+    list_row("VSYNC:", MOVE_NEXT, 0, (const char *const[]){"r_vsync", "r_vrr"}, 2);
     slider_row("BRIGHTNESS:", 73, "r_brightness");
     list_row("TEXTURE FILTER:", MOVE_TO, 2, (const char *const[]){"r_textureFilter"}, 1);
     list_row("ANTI-ALIASING:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_msaa"}, 1);

@@ -7,6 +7,7 @@
 #define CL_FPS_UNLOCK "r_fpsUnlock"
 #define CL_FPS_CAP "r_fpsCap"
 #define CL_VSYNC "r_vsync"
+#define CL_VRR "r_vrr" /* 0/1: with vsync, adaptive swap and pacing on real frame times (variable refresh display) */
 typedef enum {
     CL_FPS_OK,
     CL_FPS_INVALID,
@@ -51,7 +52,8 @@ typedef struct {
 bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
                       int observed_unlock, const int *native_unlock, CL_FramerateApplyFn apply,
                       CL_FramerateSaveFn save, void *context);
-/* Register the cap and vsync archives before executing startup configs. */
+/* Register the cap, vsync and vrr archives before executing startup configs. r_vrr defaults to 0, so an archive
+ * written before it existed reads as plain vsync; the effective value the window honoured is what gets archived. */
 bool CL_FramerateInitDisplay(Com_Cvars *vars);
 bool CL_FramerateReadDisplay(const Com_Cvars *vars, N64cPresentationSettings *presentation);
 void CL_FramerateFormatCap(const N64cPresentationSettings *presentation, char *value, size_t capacity);

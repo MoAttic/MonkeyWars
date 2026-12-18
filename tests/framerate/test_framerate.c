@@ -230,6 +230,13 @@ static void display_archive(void) {
         CL_FramerateFormatCap(&presentation, formatted, sizeof formatted);
         Test_Check(!strcmp(formatted, limits[i]), "effective cap writes the same policy");
     }
+    Test_Check(presentation.vrr == 0 && Com_CvarSet(&common.cvars, CL_VRR, "1") &&
+                   CL_FramerateReadDisplay(&common.cvars, &presentation) && presentation.vrr == 1 &&
+                   !Com_CvarSet(&common.cvars, CL_VRR, "2") && !Com_CvarSet(&common.cvars, CL_VRR, "adaptive") &&
+                   CL_FramerateReadDisplay(&common.cvars, &presentation) && presentation.vrr == 1 &&
+                   Com_CvarSet(&common.cvars, CL_VRR, "0") &&
+                   CL_FramerateReadDisplay(&common.cvars, &presentation) && presentation.vrr == 0,
+               "vrr archives 0 or 1, defaults to 0 and refuses anything else");
     Test_Check(!Com_CvarSet(&common.cvars, CL_FPS_CAP, "100001") &&
                    !Com_CvarSet(&common.cvars, CL_FPS_CAP, "60hz") &&
                    !Com_CvarSet(&common.cvars, CL_VSYNC, "2") &&

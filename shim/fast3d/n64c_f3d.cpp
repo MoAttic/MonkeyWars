@@ -4036,13 +4036,15 @@ extern "C" void n64c_f3d_max_dimensions(const N64cF3d* f3d, uint32_t* max_w, uin
     if (max_w) *max_w = f3d ? f3d->max_surface_w : 0u;
     if (max_h) *max_h = f3d ? f3d->max_surface_h : 0u;
 }
-extern "C" int n64c_f3d_vsync(N64cF3d* f3d, int on)
+extern "C" int n64c_f3d_vsync(N64cF3d* f3d, int mode)
 {
     auto context = f3d->window->TryUseContext();
     if (!context)
         return 0;
-    return f3d->window->SetVsync(on != 0);
+    return f3d->window->SetVsync(mode != 0, mode == 2);
 }
+// Adaptive swap offered by the driver, as Init read it back once.
+extern "C" int n64c_f3d_vrr_available(const N64cF3d* f3d) { return f3d->window->AdaptiveAvailable() ? 1 : 0; }
 extern "C" int n64c_f3d_vsync_available(const N64cF3d* f3d) { return f3d->window->VsyncAvailable() ? 1 : 0; }
 extern "C" void n64c_f3d_quit(N64cF3d* f3d) { f3d->window->Close(); }
 extern "C" void n64c_f3d_set_lifecycle_hook(N64cF3d* f3d, N64cF3dLifecycleHook hook, void* user)

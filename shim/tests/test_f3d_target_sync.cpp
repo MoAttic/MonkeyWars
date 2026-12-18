@@ -197,6 +197,65 @@ static void a_repeated_range_restores_its_kept_seal(Recorder& inner)
     inner.log = nullptr;
 }
 
+// The pause menu's world cycles through a few pictures of one texture, one per task, so a range comes back after as many
+// tasks as there are pictures. Its seal is kept after three comebacks at the same gap and goes back in every task from
+// then on, with nothing sealed again. A range that comes back at no steady gap is never kept, and a kept seal goes once
+// its range stays away longer than the gap it kept.
+static void a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 1280, 800);
+    sync.SetViewport(0, 0, 1280, 800);
+    sync.ConfigureWorldPass(&world, 3, 100, false);
+    float vertices[84] = {};
+    const float xs[6] = {-1, 1, 1, -1, 1, -1}, ys[6] = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f};
+    for (int i = 0; i < 6; ++i) {
+        vertices[i * 14 + 0] = xs[i];
+        vertices[i * 14 + 1] = ys[i];
+        vertices[i * 14 + 3] = 2.0f;
+    }
+    const auto task = [&](uint32_t picture) {
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(3, 1);
+        sync.SelectTexture(0, picture);
+        sync.SetScissor(0, 0, 1280, 800);
+        sync.DrawTriangles(vertices, 84, 2);
+        sync.EndWorld();
+        sync.EndTask();
+    };
+    const uint32_t pictures[4] = {409, 429, 430, 431};
+    // Three rounds of four pictures: every picture is sealed each time it comes, and the third sighting is kept.
+    for (int i = 0; i < 12; ++i) task(pictures[i % 4]);
+    CHECK(count_calls(log, "seal") == 12 && count_calls(log, "save") == 4);
+    // From the fourth round on every task restores and nothing is sealed.
+    for (int i = 12; i < 24; ++i) task(pictures[i % 4]);
+    CHECK(count_calls(log, "seal") == 12 && count_calls(log, "restore") == 12);
+    CHECK(sync.TakeCounts().seal_hits == 12);
+    // A picture that stays away longer than the gap it kept is released, the others stay.
+    task(pictures[0]);
+    task(pictures[1]);
+    task(pictures[2]);
+    task(pictures[0]);
+    task(pictures[0]);
+    CHECK(count_calls(log, "drop") >= 1);
+    // A range that comes back at gaps that never settle is not kept.
+    log.clear();
+    sync.SetSealCache(false);
+    sync.SetSealCache(true);
+    const uint32_t gaps[12] = {7, 1, 2, 3, 5, 8, 9, 11, 13, 14, 15, 17};
+    uint32_t next = 1000;
+    for (int i = 0; i < 12; ++i) {
+        task(next);
+        for (uint32_t g = 0; g < gaps[i]; ++g) task(next += 1);
+        task(7);
+    }
+    CHECK(count_calls(log, "save") == 0);
+    inner.log = nullptr;
+}
+
 // The counts a boot log line reports: every draw, its triangles, the draws made while the menu font span is open, and
 // the draws of two triangles or fewer. Taking them clears them.
 static void draw_counts_name_triangles_font_and_small_draws()
@@ -867,6 +926,7 @@ int main()
     native_scale_world_is_sealed_in_place(inner);
     seal_covers_what_the_triangles_reach(inner);
     a_repeated_range_restores_its_kept_seal(inner);
+    a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(inner);
     split_screen_views_seal_in_place_per_clip(inner);
     new_images_start_cleared(inner);
     seal_reach_follows_the_n64_scale(inner);

@@ -1165,8 +1165,8 @@ void solid_pause_options_page_keeps_no_3d_box()
     check(n64c_screen_find(20002)->needs & N64C_NEEDS_SOLID_BACKDROP, "Video options is a solid backdrop");
     check(!(n64c_screen_find(25)->needs & N64C_NEEDS_SOLID_BACKDROP),
           "Screen 25 leaves underlying Multiplayer and Trials 3D setup previews uncovered");
-    check(n64c_screen_find(22)->needs & N64C_NEEDS_SOLID_BACKDROP,
-          "Screen 22 covers the paused 3D scene with a solid rock backdrop so no 3D strip peeks through its left cutout");
+    check(!(n64c_screen_find(22)->needs & N64C_NEEDS_SOLID_BACKDROP),
+          "Screen 22 shows the paused level through its door windows, as the cartridge does");
     check(!(n64c_screen_find(20)->needs & N64C_NEEDS_SOLID_BACKDROP) &&
               !(n64c_screen_find(13)->needs & N64C_NEEDS_SOLID_BACKDROP) &&
               !(n64c_screen_find(10)->needs & N64C_NEEDS_SOLID_BACKDROP),
@@ -1270,8 +1270,8 @@ void pause_options_frames_cleanly_at_every_aspect()
     const auto rock = N64c::SolidBackdrop(drawn, console_after(drawn.layer_end * 8, true));
     check(rock && rock.inset && rock.plugged && rock.layer_end == 1040,
           "a solid page's cover copies the rock with the inset that plugs it");
-    check(n64c_screen_find(22)->pause == N64C_PAUSE_PAGE && (n64c_screen_find(22)->needs & N64C_NEEDS_SOLID_BACKDROP),
-          "the pause Tabbed options page is a solid pause page");
+    check(n64c_screen_find(22)->pause == N64C_PAUSE_PAGE && !(n64c_screen_find(22)->needs & N64C_NEEDS_SOLID_BACKDROP),
+          "the pause Tabbed options page is a pause page that leaves the paused level in view");
     struct Window {
         uint32_t w, h;
         const char* name;

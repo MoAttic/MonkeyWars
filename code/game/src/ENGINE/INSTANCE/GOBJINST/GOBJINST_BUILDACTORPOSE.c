@@ -393,7 +393,6 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
     s32 i;
     PoseMatrix *cur;
     s32 flags;
-    u32 dt;
 #if __SIZEOF_POINTER__ > 4
     u32 mtx_pin = 0;
 #endif
@@ -587,7 +586,6 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
 #endif
 #line 402
             i = 0;
-            g_actorPoseTiming.start = osGetCount();
             cur = &mtx[1];
             for (; i < count; cur++, out += 16, i++) {
                 Shared_PosePartEntry *entry;
@@ -748,20 +746,6 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                                          (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
                 }
             }
-            dt = osGetCount() - g_actorPoseTiming.start;
-            if (g_gameFrameCounter != g_actorPoseTiming.frame) {
-                f32 last = g_actorPoseTiming.cur;
-                s32 n = g_actorPoseTiming.count;
-
-                g_actorPoseTiming.frame = g_gameFrameCounter;
-                g_actorPoseTiming.cur = 0.0f;
-                g_actorPoseTiming.count = 0;
-                g_actorPoseTiming.prev = last;
-                g_actorPoseTiming.prevCount = n;
-                g_actorPoseTiming.avg = g_actorPoseTiming.avg * 0.97f + last * 0.03f;
-            }
-            g_actorPoseTiming.cur += (f32)(((u64)dt * 64) / 3000);
-            g_actorPoseTiming.count++;
             if (f.blend) {
                 Gastate_ReleaseAnimationResource(animB);
             }

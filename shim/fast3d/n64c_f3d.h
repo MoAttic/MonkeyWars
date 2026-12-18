@@ -136,6 +136,11 @@ typedef struct {
     uint64_t runs, presents, draws, target_binds, world_seals, groups, usable_groups;
 } N64cF3dStageStats;
 void n64c_f3d_stage_stats(const N64cF3d *f3d, N64cF3dStageStats *out);
+/* Two optimisations that change no pixel, switched for a test run so one build can be timed both ways (both on by
+ * default): the seal skips the pixels whose neighbourhood is empty sky, and a triangle no light reaches stays on the
+ * unlit shader variant. */
+void n64c_f3d_seal_tile_skip(N64cF3d *f3d, int on);
+void n64c_f3d_light_cull(N64cF3d *f3d, int on);
 int n64c_f3d_render_scale(N64cF3d *f3d, int percent, char *error, size_t capacity);
 /* Mode, size and scale together: all take, or the window is back at the mode, size and scale it had. On success
  * *effective_scale is the scale the render target really has against the window's pixels. */

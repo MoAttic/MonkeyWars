@@ -5,6 +5,7 @@
 
 
 #include "../gfx/n64c_lights.h"
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +14,9 @@
 
 namespace N64c {
 
+// Whether a triangle no light reaches may stay on the unlit variant (DynamicLightsReachBox). On by default. The test
+// harness turns it off to time the same build both ways, from a thread that is not the one that draws.
+inline std::atomic<bool> g_dyn_light_cull{true};
 inline thread_local bool g_weapon_pass = false;
 inline thread_local bool g_dyn_draw_active = false;
 inline thread_local N64cLightFrame g_active_lights = {};
@@ -105,7 +109,7 @@ inline int DynamicLightCount(bool weapon_pass)
 // than the shader's, so a pixel on a light's edge is never left out.
 inline bool DynamicLightsReachBox(const float lo[3], const float hi[3])
 {
-    if (g_weapon_pass) return true;
+    if (g_weapon_pass || !g_dyn_light_cull.load(std::memory_order_relaxed)) return true;
     for (int li = 0; li < g_dyn_world_light_count; ++li) {
         const float *pos = &g_dyn_pos_rad[li * 4];
         const float reach = g_dyn_pos_rad[li * 4 + 3];

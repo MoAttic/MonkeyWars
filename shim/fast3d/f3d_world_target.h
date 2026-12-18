@@ -6,6 +6,7 @@
 #include "f3d_shader_gl.h"
 #include "f3d_world_pass.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -177,7 +178,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     GLint destination_size = -1, seal_color = -1, seal_depth = -1, seal_bounds = -1, seal_runs = -1, seal_origin = -1;
     GLint seal_tile_flags = -1, seal_tile_skip = -1;
     F3dPassTimer* pass_timer = nullptr;
-    bool tile_skip_enabled = true;
+    std::atomic<bool> tile_skip_enabled{true}; // set from the harness thread, read where the seal is drawn
     GLuint tile_program = 0, tile_framebuffer = 0, tile_texture = 0;
     GLint tile_depth = -1, tile_surface = -1;
     int tile_width = 0, tile_height = 0;

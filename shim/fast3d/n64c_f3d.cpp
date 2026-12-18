@@ -1914,6 +1914,16 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
     }
 }
 
+extern "C" void n64c_f3d_seal_tile_skip(N64cF3d* f3d, int on)
+{
+    if (f3d) f3d->world_target.SetSealTileSkip(on != 0);
+}
+
+extern "C" void n64c_f3d_light_cull(N64cF3d*, int on)
+{
+    N64c::g_dyn_light_cull.store(on != 0, std::memory_order_relaxed);
+}
+
 extern "C" unsigned n64c_f3d_interp_active_transforms(const N64cF3d* f3d)
 {
     return f3d ? (unsigned)f3d->active_interp_transforms : 0;

@@ -1070,6 +1070,7 @@ struct RunScope {
         N64c::g_menu_zoom = 1.0f;
         menu_cover_draw = {};
         N64c::g_texture_seen.clear();
+        N64c::g_task_draws = 0;
         N64c::g_texture_prev_hashed = false;
         draw_world_boundary(false);
         N64c::g_world_boundary = nullptr;
@@ -3014,9 +3015,9 @@ extern "C" void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES], uint64
     }
 }
 
-extern "C" void n64c_f3d_texture_switches(uint64_t out[4])
+extern "C" void n64c_f3d_texture_switches(uint64_t out[6])
 {
-    for (unsigned k = 0; k < 4; ++k)
+    for (unsigned k = 0; k < 6; ++k)
         out[k] = N64c::g_texture_switch[k];
 }
 

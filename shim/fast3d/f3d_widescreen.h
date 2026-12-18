@@ -825,7 +825,10 @@ inline uint64_t g_flush_cause_all[FlushCauses] = {};
 // The texture switches that cut a batch of slot 0 (only kept while g_opcode_timing is set): the switches, those to a
 // picture whose bytes equal the one left (another name for the same content), those to a name already drawn in this
 // task, and the names a task drew, added up over tasks. RunScope ends a task.
-inline uint64_t g_texture_switch[4] = {};
+// Slots 4 and 5: the tasks that drew a menu cover, and the draws those tasks submitted before the cover's marker
+// (the rock the cover then covers whole). g_task_draws counts a task's draws so far.
+inline uint64_t g_texture_switch[6] = {};
+inline uint64_t g_task_draws = 0;
 inline std::unordered_set<uint32_t> g_texture_seen;
 inline bool g_texture_prev_hashed = false;
 inline uint64_t g_texture_prev_lo = 0, g_texture_prev_hi = 0;

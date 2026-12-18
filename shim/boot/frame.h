@@ -86,7 +86,7 @@ unsigned long long n64c_boot_frame_gbi_generated(void);
  * every draw. */
 void n64c_boot_frame_flush_causes(unsigned long long counts[17], unsigned long long all[17]);
 /* The texture switches that cut a batch (n64c_f3d.h n64c_f3d_texture_switches). */
-void n64c_boot_frame_texture_switches(unsigned long long out[4]);
+void n64c_boot_frame_texture_switches(unsigned long long out[6]);
 /* The renderer's commands by slot (n64c_f3d.h n64c_f3d_opcode_times): the nanoseconds spent, the commands run, the
  * draws submitted and their triangles. All zero unless the environment sets N64C_OPCODE_TIMING before the renderer
  * opens. */

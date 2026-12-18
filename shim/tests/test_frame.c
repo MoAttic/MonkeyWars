@@ -308,9 +308,9 @@ void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES],uint64_t all[N64C_
 {
     for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) counts[cause]=all[cause]=0;
 }
-void n64c_f3d_texture_switches(uint64_t out[4])
+void n64c_f3d_texture_switches(uint64_t out[6])
 {
-    for (int k=0;k<4;k++) out[k]=0;
+    for (int k=0;k<6;k++) out[k]=0;
 }
 void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS],uint64_t calls[N64C_OPCODE_SLOTS],
                            uint64_t flushes[N64C_OPCODE_SLOTS],uint64_t flush_tris[N64C_OPCODE_SLOTS])

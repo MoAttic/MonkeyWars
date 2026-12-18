@@ -1320,11 +1320,11 @@ void n64c_boot_frame_flush_causes(unsigned long long counts[N64C_FLUSH_CAUSES],u
     n64c_f3d_flush_causes(c,a);
     for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) { counts[cause]=c[cause]; all[cause]=a[cause]; }
 }
-void n64c_boot_frame_texture_switches(unsigned long long out[4])
+void n64c_boot_frame_texture_switches(unsigned long long out[6])
 {
-    uint64_t t[4];
+    uint64_t t[6];
     n64c_f3d_texture_switches(t);
-    for (int k=0;k<4;k++) out[k]=t[k];
+    for (int k=0;k<6;k++) out[k]=t[k];
 }
 void n64c_boot_frame_gbi_times(unsigned long long ns[N64C_OPCODE_SLOTS],unsigned long long calls[N64C_OPCODE_SLOTS],
                                unsigned long long flushes[N64C_OPCODE_SLOTS],unsigned long long flush_tris[N64C_OPCODE_SLOTS])

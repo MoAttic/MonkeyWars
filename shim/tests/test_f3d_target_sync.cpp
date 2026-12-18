@@ -133,6 +133,17 @@ static void draw_counts_name_triangles_font_and_small_draws()
     const auto why = sync.TakeCounts();
     CHECK(why.draws == 3 && why.by_texture == 1 && why.by_scissor == 1 && why.by_state == 1 && why.by_none == 1);
     CHECK(why.by_shader == 0 && why.by_viewport == 0);
+    // The textures the draws used: two selects of one id and one of another are two distinct textures, and each upload
+    // and its texels are counted.
+    const uint8_t texels[16] = {};
+    sync.SelectTexture(0, 7);
+    sync.SelectTexture(1, 7);
+    sync.SelectTexture(0, 9);
+    sync.UploadTexture(texels, 2, 2);
+    sync.UploadTexture(texels, 4, 4);
+    const auto used = sync.TakeCounts();
+    CHECK(used.distinct == 2 && used.uploads == 2 && used.upload_texels == 20);
+    CHECK(sync.TakeCounts().distinct == 0);
 }
 
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on

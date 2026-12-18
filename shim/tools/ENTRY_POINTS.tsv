@@ -98,7 +98,7 @@ func_8044DB70_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	
 Ovlgame_InitializeSceneEffectPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 Ovlgame_InitializeDynamicLightPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 osSetTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
-Libultra_RunDebugLinkCommands	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
+Libultra_RunDebugLinkCommands	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 Audio_FadeOutMusic	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
 func_802B7400_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802AD4C0_de	func	audio lib (al*, CPU)	n64c_pi.c (n64c_pi_rnc1_unpack over n64c_rnc1_unpack)	snd_ voice mixer	port-fork	removed

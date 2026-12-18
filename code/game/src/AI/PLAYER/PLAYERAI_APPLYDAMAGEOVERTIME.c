@@ -31,9 +31,7 @@ extern void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 m
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
-#endif
 
 
 
@@ -160,11 +158,7 @@ void Playerai_UpdateHeldWeaponModel(Player *actor) {
             goto after;
         }
     }
-#if RAGE_NATIVE_SETTINGS
     modelOffset = n64c_use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
-#else
-    modelOffset = (g_playerWeaponClassMode == 1) ? 0 : 23;
-#endif
 after:
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &actor->weaponModel,
 #if __SIZEOF_POINTER__ > 4

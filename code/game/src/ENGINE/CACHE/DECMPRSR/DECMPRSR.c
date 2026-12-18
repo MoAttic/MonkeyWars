@@ -1,5 +1,5 @@
 #include "n64c_guest_os.h"
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
 #include "core/n64c_completion_queue.h"
 #endif
 #include "include_asm.h"
@@ -69,9 +69,7 @@ s32 Cache_SubmitResourceLoadAndWait(ResourceLoadWorker *worker, ResourceLoadRequ
 #line 46
 #if __SIZEOF_POINTER__ > 4
     { OSMesg completedMsg; osRecvMesg(&completionQueue, &completedMsg, 1); completedRequest = GUEST_PTR(completedMsg, void *); (void)completedRequest; }
-#if RAGE_NATIVE_SETTINGS
     n64c_guest_release_queue(&completionQueue);
-#endif
     n64c_guest_unpin(qpin);
 #else
 #line 46

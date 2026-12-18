@@ -4,10 +4,8 @@
 // returned, and the options screen shows that reason and keeps the prior options. The host's apply here is the real
 // n64c_f3d_display; only its config is a variable.
 #include "n64c_f3d.h"
-#if RAGE_NATIVE_SETTINGS
 #include "fast3d/f3d_menu_theme.h"
 #include "ui/n64c_hud.h"
-#endif
 #include "ui/n64c_menu.h"
 #include "ui/n64c_menu_pointer.h"
 #include <cmath>
@@ -131,14 +129,10 @@ static void present_solid(uint32_t width, uint32_t height, const std::string& sh
     std::memcpy(ram.data() + dl, commands, sizeof commands);
     const N64cGfxMem mem{ram.data(), (uint32_t)ram.size() - 1, 0};
     N64cDlStats stats{};
-#if RAGE_NATIVE_SETTINGS
     if (menu)
         n64c_menu_context_with_owner(N64C_MENU_MAIN, 24, 24, 24);
     else
         n64c_menu_context(N64C_MENU_PAUSE, -1);
-#else
-    n64c_menu_context(menu ? N64C_MENU_MAIN : N64C_MENU_PAUSE, menu ? 24 : -1);
-#endif
     n64c_f3d_vi_scanout(f3d, {200, 10, 200, 240, 5, native_width, 3, {40, 600, 20 * 1024, 512}});
     n64c_f3d_widescreen(f3d, wide);
     check(n64c_f3d_run(f3d, &mem, dl, &stats) > 0 && !stats.bad, "draw the solid picture");
@@ -154,11 +148,7 @@ static void present_solid(uint32_t width, uint32_t height, const std::string& sh
     std::remove(shot.c_str());
     const auto red = [&](unsigned x, unsigned y) { return pixels[((size_t)y * w + x) * 3] > 200; };
     check(red(w / 2, h / 2), "the picture contains the solid fill");
-#if RAGE_NATIVE_SETTINGS
     const bool fill = wide;
-#else
-    const bool fill = false;
-#endif
     for (unsigned x = 0; x < w; ++x)
         check(red(x, 0) == fill && red(x, h - 1) == fill, "top and bottom follow the VI presentation mode");
     for (unsigned y = 0; y < h; ++y)
@@ -179,7 +169,6 @@ static void present_solid(uint32_t width, uint32_t height, const std::string& sh
           "CPU readback still has all of its VI margins");
 }
 
-#if RAGE_NATIVE_SETTINGS
 // Draws the solid frontend picture into the surface at address, with the screen owner set first.
 static void draw_menu_surface(uint32_t address, int owner)
 {
@@ -410,7 +399,6 @@ static void title_fade_pipeline(const char* settings, uint32_t width, uint32_t h
 
     n64c_f3d_close(f3d);
 }
-#endif
 
 static void display_events()
 {
@@ -451,10 +439,8 @@ static void presentation(const char* settings, uint32_t height)
     const std::string shot = std::string(settings) + ".ppm";
     present_solid(1920, height, shot, true);
     present_solid(1920, height, shot, false);
-#if RAGE_NATIVE_SETTINGS
     present_solid(1920, height, shot, true, true);
     latched_presentation(shot);
-#endif
     n64c_f3d_close(f3d);
 }
 #endif
@@ -561,10 +547,8 @@ int main(int argc, char** argv)
 #ifdef N64C_TEST_WINDOW_PLACEMENT
     presentation(argv[1], 1080);
     presentation(argv[1], 936);
-#if RAGE_NATIVE_SETTINGS
     title_fade_pipeline(argv[1], 2400, 1080);
     title_fade_pipeline(argv[1], 540, 960);
-#endif
 #endif
     std::puts("display ok");
     return 0;

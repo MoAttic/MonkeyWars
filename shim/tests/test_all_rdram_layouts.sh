@@ -59,7 +59,7 @@ find "$WORK" -maxdepth 1 -name 'layout_*.c' | LC_ALL=C sort |
         # shellcheck disable=SC2086
         if ! "$cc" $flags -fsyntax-only -w \
             -Wno-incompatible-pointer-types -Wno-implicit-function-declaration -Wno-int-conversion \
-            -DRAGE_NATIVE_SETTINGS=0 -DNON_MATCHING -DVERSION_US_REV1 -D_LANGUAGE_C -DF3DEX_GBI_2 \
+            -DNON_MATCHING -DVERSION_US_REV1 -D_LANGUAGE_C -DF3DEX_GBI_2 \
             -include "$root/shim/boot/native.h" \
             -I"$root/shim/boot" -I"$root/code/game/include" -I"$root/shim" -I"$root/code" \
             "$src" 2>"$src.err"; then

@@ -14,10 +14,8 @@ enum N64cPointerAction {
     N64C_POINTER_WHEEL_DOWN,
     N64C_POINTER_STEP_LEFT,
     N64C_POINTER_STEP_RIGHT,
-#if RAGE_NATIVE_SETTINGS
     N64C_POINTER_STEP_UP,
     N64C_POINTER_STEP_DOWN,
-#endif
 };
 
 typedef struct {
@@ -37,7 +35,6 @@ void n64c_menu_pointer_view(enum N64cPointerPage page, N64cMenuRect rect, int wi
                             enum N64cPointerRaster raster);
 /* The page's rectangle as fractions of the window from its top left corner, all zero when the renderer set none. */
 N64cMenuRect n64c_menu_pointer_rect(enum N64cPointerPage page);
-#if RAGE_NATIVE_SETTINGS
 /* The zoom the renderer drew the game page's menu section with (1: none). The next game page view is the rectangle the
  * game's own coordinates cover, so the zoomed picture of a widget maps back to where the game placed it. */
 void n64c_menu_pointer_zoom(float zoom);
@@ -51,7 +48,6 @@ float n64c_menu_pointer_pak_extend_get(void);
  * so the first frame of a Controller Pak open slide knows the wide pillar extent without a one-frame present lag). */
 void n64c_menu_wide_pak_extend(float extend);
 float n64c_menu_wide_pak_extend_get(void);
-#endif
 N64cMenuPointer n64c_menu_pointer_map(enum N64cPointerPage page, N64cMenuPointer pointer, int width, int height);
 int n64c_menu_pointer_inside(N64cMenuPointer pointer);
 /* Cursor state machine. The cursor starts hidden. Motion shows it and arms clicks, and pad, dpad, hat or stick input
@@ -84,7 +80,6 @@ enum N64cMenuEvent {
 };
 typedef void (*N64cPointerFocus)(int row);
 typedef void (*N64cPointerRoute)(void *target, int event, int pressed);
-#if RAGE_NATIVE_SETTINGS
 enum N64cPointerAxis { N64C_POINTER_LIST, N64C_POINTER_HORIZONTAL, N64C_POINTER_VERTICAL };
 /* Both rectangles are in draw coordinates. The clip never changes the position within the widget. */
 int n64c_menu_pointer_hit(float x, float y, N64cMenuRect widget, N64cMenuRect clip, float *across);
@@ -92,10 +87,6 @@ enum N64cPointerAction n64c_menu_pointer_value_click(float across);
 int n64c_menu_pointer_direction(enum N64cPointerAction action, enum N64cPointerAxis axis);
 void n64c_menu_pointer_dispatch(enum N64cPointerAction action, int hit, int focused, enum N64cPointerAxis axis,
                                 N64cPointerFocus focus, N64cPointerRoute route, void *target);
-#else
-void n64c_menu_pointer_dispatch(enum N64cPointerAction action, int hit, int focused, int value_row,
-                                N64cPointerFocus focus, N64cPointerRoute route, void *target);
-#endif
 
 #ifdef __cplusplus
 }

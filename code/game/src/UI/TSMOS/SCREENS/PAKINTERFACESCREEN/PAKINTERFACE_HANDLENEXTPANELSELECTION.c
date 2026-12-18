@@ -483,7 +483,6 @@ s32 PAKInterface_HandlePlayerPanelBack(void *unused0, void *unused1, u16 player)
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* Physical keyboard typing on the name entry, player state 12 (shim/n64c_name_entry.h). Each key edits the name record
    the gamepad picker edits, and moves the cursor through the picker's own steps, so the keyboard and the picker work on
    one buffer at once with no mode switch. Enter confirms through the panel's own action and Escape answers the
@@ -615,4 +614,3 @@ void PAKInterface_TypeNameKeys(void) {
 void PAKInterface_ClearNameEntry(void) {
     n64c_name_entry_set_active(0);
 }
-#endif

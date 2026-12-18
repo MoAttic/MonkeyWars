@@ -198,17 +198,12 @@ void n64c_steel_cap_for_prompt(N64cInputFamily family, N64cPromptGlyph glyph, N6
 
 /* The menu action each prompt glyph stands for, or -1 where the game's text names a pad button with no menu action. */
 static int menu_action_for_glyph(N64cPromptGlyph glyph) {
-#if RAGE_NATIVE_SETTINGS
     switch (glyph) {
     case N64C_PROMPT_CONFIRM: return N64C_ACT_MENU_CONFIRM;
     case N64C_PROMPT_BACK: return N64C_ACT_MENU_BACK;
     case N64C_PROMPT_START: return N64C_ACT_MENU_PAUSE;
     default: return -1;
     }
-#else
-    (void)glyph;
-    return -1;
-#endif
 }
 
 int n64c_steel_cap_for_player(int present, N64cInputFamily family, N64cPromptGlyph glyph,

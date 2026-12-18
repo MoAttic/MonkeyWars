@@ -94,7 +94,6 @@ void Note_ProbeStatus(s32 kind)
         ready = cur[0];
     }
 
-#ifdef RAGE_NATIVE_SETTINGS
     if (Note_UpdateStatus(kind) != 0) {
         g_controllerPakChannelStates[kind] = 3;
     } else if (ready != 0) {
@@ -102,15 +101,6 @@ void Note_ProbeStatus(s32 kind)
     } else {
         g_controllerPakChannelStates[kind] = 1;
     }
-#else
-    if (ready != 0) {
-        g_controllerPakChannelStates[kind] = 2;
-    } else if (Note_UpdateStatus(kind) != 0) {
-        g_controllerPakChannelStates[kind] = 3;
-    } else {
-        g_controllerPakChannelStates[kind] = 1;
-    }
-#endif
     Control_ReleasePakLock();
 }
 

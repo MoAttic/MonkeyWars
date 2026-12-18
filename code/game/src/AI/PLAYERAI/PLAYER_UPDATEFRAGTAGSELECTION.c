@@ -1,8 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 #include "PORT/NATIVE_HARNESS.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/OBJRECV5.H"
@@ -834,11 +832,7 @@ s32 Player_CheckScoreLimit(Round *round) {
     u32 slot;
     u8 mode;
     if (Cinema_IsSequenceActive() || Cinema_IsSequenceInWindow()
-#if RAGE_NATIVE_SETTINGS
         || (gameStatus()->mode == 0 && (gameStatus()->teams || !NativeOptions_FragTagBug()))
-#elif !defined(VERSION_US)
-        || gameStatus()->mode == 0
-#endif
     ) {
         return 0;
     }

@@ -21,22 +21,10 @@ void PAKInterface_PulseIdlePanelLabels(s32 index) {
     f = Math_Cosf((float)index + (float)g_pakProfileScreenState->selected[index] * g_pakPanelPulsePhaseScale[0])
 #endif
         * (g_pakPanelPulsePhaseScale[1]) + g_pakPanelPulseUnsignedThreshold[0];
-#if RAGE_NATIVE_SETTINGS
     {
         extern u32 n64c_f32_to_u32(f32);
         alpha = n64c_f32_to_u32(f);
     }
-#else
-    if (f >= (g_pakPanelPulseUnsignedThreshold[1])) {
-        goto large;
-    }
-    alpha = (s32)f;
-    goto converted;
-large:
-    alpha = (s32)(f - (g_pakPanelPulseUnsignedThreshold[1]));
-    alpha |= 0x80000000;
-converted:
-#endif
 #if __SIZEOF_POINTER__ > 4
     entry = (struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)GUEST_GET(g_pakProfileScreenState, struct PakMenuController *) + index * sizeof(PakProfilePanelState));
 #else

@@ -43,10 +43,8 @@ function(rage_install_release_audit component)
 endfunction()
 
 function(rage_install_mod_example prog component)
-    if(RAGE_NATIVE_SETTINGS)
-        install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/Arcade"
-            DESTINATION "${prog}/examples/mods" COMPONENT ${component})
-    endif()
+    install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/examples/mods/Arcade"
+        DESTINATION "${prog}/examples/mods" COMPONENT ${component})
 endfunction()
 
 function(rage_install_raster_licenses destination component)
@@ -129,9 +127,7 @@ install(CODE "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games
         GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
     file(CREATE_LINK \"../${prog_deb}/${RAGE_GAME}\" \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/games/${RAGE_GAME}\" SYMBOLIC)"
     COMPONENT deb)
-if(RAGE_NATIVE_SETTINGS)
-    install(FILES "${package_dir}/default.cfg" DESTINATION "${prog_deb}" COMPONENT deb)
-endif()
+install(FILES "${package_dir}/default.cfg" DESTINATION "${prog_deb}" COMPONENT deb)
 install(PROGRAMS "${package_dir}/launch" DESTINATION "${prog_deb}" COMPONENT deb)
 install(FILES "${package_dir}/${RAGE_PACKAGE}.desktop" DESTINATION share/applications COMPONENT deb)
 install(FILES "${package_dir}/${RAGE_PACKAGE}.png" DESTINATION share/icons/hicolor/256x256/apps COMPONENT deb)

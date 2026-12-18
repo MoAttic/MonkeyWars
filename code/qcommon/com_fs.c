@@ -219,7 +219,6 @@ void *Com_FsReadAll(const Com_FsSearch *search, const char *relative, size_t max
     return bytes;
 }
 
-#if RAGE_NATIVE_SETTINGS
 bool Com_FsSearchInitBase(Com_FsSearch *search, const char *user, const char *fs_game, const char *base) {
     *search = (Com_FsSearch){0};
     if (!user || !*user || !base || !is_dir(base))
@@ -238,4 +237,3 @@ bool Com_FsSearchInitBase(Com_FsSearch *search, const char *user, const char *fs
     }
     return true;
 }
-#endif

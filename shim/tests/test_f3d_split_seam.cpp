@@ -551,7 +551,6 @@ int main(int argc, char** argv)
     for (const char* name : {"1p", "2p-horizontal", "2p-vertical", "3p-centre", "3p-classic", "4p"})
         check_split_frame_cost(f3d.get(), mem, ram, find_layout(name));
 
-#if RAGE_NATIVE_SETTINGS
     // End-to-end MSAA 4x and 2x through GfxRenderingAPIOGL multisample textures, F3dTargetSync, and per-sample
     // F3dWorldTarget::SealInPlace before resolve: single view (scale 100 and 50), 2-view (horizontal and vertical),
     // 3-view, and 4-view split screen, plus full wide movement + held-weapon depth clear coverage, followed by
@@ -574,7 +573,6 @@ int main(int argc, char** argv)
     }
     n64c_f3d_advanced_video(f3d.get(), 0, 0, 0);
     check_layout(f3d.get(), mem, ram, find_layout("1p"), 100, 0);
-#endif
 
     std::printf("f3d_split_seam: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;

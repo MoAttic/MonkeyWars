@@ -76,10 +76,8 @@ static inline SceneEffect *spawn_effect(struct CAnimPool *scene, s32 id, s32 var
     Gobjinst_DispatchActorTypeUpdate(effect);
     return effect;
 }
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/CENSORED_EFFECTS.H"
 extern int n64c_censored_models_active(void);
-#endif
 #if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
@@ -97,12 +95,10 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     s32 count;
     s32 size;
     s32 clip;
-#if RAGE_NATIVE_SETTINGS
     /* The German live model directory omits these four attachment effects. */
     if (Censored_IsAnimationVariant(variant) && n64c_censored_models_active()) {
         return 0;
     }
-#endif
     effect = 0;
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {
@@ -138,12 +134,10 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
     s32 count;
     s32 size;
     s32 clip;
-#if RAGE_NATIVE_SETTINGS
     /* The German live model directory omits these four attachment effects. */
     if (Censored_IsAnimationVariant(variant) && n64c_censored_models_active()) {
         return 0;
     }
-#endif
     effect = 0;
     id = Scene_FindModelIdIndex(&g_world, variant);
     if (id != -1) {

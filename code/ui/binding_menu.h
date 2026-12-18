@@ -29,9 +29,7 @@ bool In_BindingMenuApply(In_BindingMenu *menu);
 bool In_BindingMenuUnbind(In_BindingMenu *menu, int player, int action, int slot);
 typedef void (*In_BindingMenuNotifyFn)(void *context);
 void In_BindingMenuSetChangeHook(In_BindingMenuNotifyFn fn, void *context);
-#if RAGE_NATIVE_SETTINGS
 #include "sys/n64/native_controls.h"
 /* Sets every tuning of binds from the controls store, each checked. False names the first setting the archive refuses. */
 bool In_BindingsTuningFromStore(N64cBinds *binds, const N64cControlSettings *store, char *error, size_t capacity);
-#endif
 #endif

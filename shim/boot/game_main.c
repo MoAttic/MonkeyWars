@@ -16,10 +16,8 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_shimmy.h"
-#if RAGE_NATIVE_SETTINGS
 #include "mods.h"
 #include "native_settings.h"
-#endif
 #ifdef RAGE_NO_SDK_AUDIO
 #include "qcommon/com_fs.h"
 #include "qcommon/com_sha256.h"
@@ -533,7 +531,6 @@ static int pack_range(void *context,size_t index,u32 *offset,u32 *bytes)
     return 1;
 }
 
-#if RAGE_NATIVE_SETTINGS
 typedef struct { N64cResKind kind; const char *fields; } ResourceLayout;
 static bool mod_fits_layout(const void *bytes,uint32_t size,void *context)
 {
@@ -548,9 +545,6 @@ static int register_mod_resource(const char *label,u32 lo,u32 hi,N64cResKind kin
     Mods_AddCartAsset(label,lo,hi-lo,mod_fits_layout,(void *)&layout);
     return n64c_pi_register(lo,hi,kind,fields);
 }
-#else
-#define register_mod_resource(label,lo,hi,kind,fields) n64c_pi_register(lo,hi,kind,fields)
-#endif
 
 static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
                                    const PackResource *ranges,size_t range_count)
@@ -588,7 +582,6 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *base,
                 const char *user,const char *shader_file)
 {
-#if RAGE_NATIVE_SETTINGS
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
     n64c_frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
     n64c_frontend_cart_set(base_cart.dump->id);
@@ -609,7 +602,6 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         const char *id=base_cart.dump->id,*label=boot_cart(base_cart.dump)->label;
         n64c_base_versions_set(&id,&label,1,0);
     }
-#endif
     if (pack) {
         fprintf(stderr,"boot-base: %s of",inst_ragewars_pack_dump(pack)->id);
         for (size_t i=0;i<o->cart_count;i++) fprintf(stderr," %s",o->carts[i]->id);
@@ -675,9 +667,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_pi_set_reader(read_pack,pack_range,pack);
         n64c_pi_set_cart_layout((u32)graphics_bytes+1,(u32)audio_table);
     }
-#if RAGE_NATIVE_SETTINGS
     n64c_pi_set_overlay(Mods_ApplyCartAssets);
-#endif
     const size_t descriptor_counts[]={n64c_boot_load_count,n64c_boot_resource_count,
                                       n64c_boot_packed_count,n64c_boot_rom_image_count};
     size_t descriptors=0;
@@ -857,10 +847,8 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),n64c_f3d_last_renderer());
     n64c_boot_frame_transport(n64c_pi_transport);
     n64c_boot_frame_presentation(&options.presentation);
-#if RAGE_NATIVE_SETTINGS
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);
-#endif
     n64c_boot_frame_options(&options);
     {
         static const char *const modes[]={"windowed","borderless","fullscreen"};
@@ -1004,7 +992,6 @@ static int read_pack_set(const char *folder,PackEntry entries[PACK_SET_LIMIT],si
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* The installer's locale as the menu's translation: the string and where the locale cart keeps it. */
 static bool menu_translation(const void *locale,int language,int string_id,N64cTranslatedString *out)
 {
@@ -1016,7 +1003,6 @@ static bool menu_translation(const void *locale,int language,int string_id,N64cT
     out->string=served.string;
     return true;
 }
-#endif
 
 static int read_menu_locale(const char *dir,const InstCartPlan *plan,const InstPack *base,
                             InstMenuLocale **locale)
@@ -1121,9 +1107,7 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
     o->has_german=inst_cart_censored_models(plan.target,plan.count);
     o->cart_count=0;
     for (size_t i=0;i<plan.count;i++) o->carts[o->cart_count++]=plan.target[i].dump;
-#if RAGE_NATIVE_SETTINGS
     (void)NativeSettings_BaseVersion(user,o->base_choice,sizeof o->base_choice);
-#endif
     const InstDump *const want=inst_cart_base(plan.target,plan.count,o->base_choice);
     o->languages=inst_cart_menu_languages(plan.target,plan.count,want);
     if (plan.count && (rom_count || o->remove_count)) {
@@ -1160,9 +1144,7 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
         rc=EXIT_USER;
         goto done;
     }
-#if RAGE_NATIVE_SETTINGS
     if (*pack && !o->extract_only && !o->verify_assets) Mods_Mount(w->dir);
-#endif
     rc=0;
 done:
     for (size_t i=0;i<rom_count;i++) inst_rom_free(&w->roms[i]);
@@ -1252,9 +1234,7 @@ static int program(int argc,char **argv)
             rc=install_result;
             goto out;
         }
-#if RAGE_NATIVE_SETTINGS
         if (st->o.menu_locale) n64c_frontend_translation_set(menu_translation,st->o.menu_locale);
-#endif
     } else {
         InstAssetsStatus status=inst_assets_check(&st->assets,&inst_game,st->user,base);
         if (st->assets.repaired) fprintf(stderr,"assets: %s\n",st->assets.message);
@@ -1295,18 +1275,14 @@ static int program(int argc,char **argv)
                 rc=install_result;
                 goto out;
             }
-#if RAGE_NATIVE_SETTINGS
             if (st->o.menu_locale) n64c_frontend_translation_set(menu_translation,st->o.menu_locale);
-#endif
         } else {
             if (st->o.extract_only) {
                 fprintf(stderr,"assets: ok %s %s\n",st->assets.dump->id,st->assets.dir);
                 rc=0;
                 goto out;
             }
-#if RAGE_NATIVE_SETTINGS
             Mods_Mount(st->assets.dir);
-#endif
         }
     }
     /* SIGTERM and SIGINT end the run the way closing the window does, whatever it waits on (n64c_wake.h). SDL's own handler
@@ -1320,9 +1296,7 @@ static int program(int argc,char **argv)
     const bool own_host=n64c_settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
     const bool own_controls=n64c_input_host_bind(NULL,boot_controls_load,boot_controls_request);
     rc=boot(&st->o,&st->assets,pack,base,st->user,shader_file);
-#if RAGE_NATIVE_SETTINGS
     if (st->o.menu_locale) n64c_frontend_translation_set(NULL,NULL);
-#endif
     inst_ragewars_menu_locale_free(st->o.menu_locale);
     inst_pack_close(pack);
     if (own_controls) n64c_input_host_unbind();

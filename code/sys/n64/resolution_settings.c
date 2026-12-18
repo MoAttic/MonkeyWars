@@ -14,19 +14,11 @@ static const char *const names[] = {
 /* The display fields, in the order of names. */
 enum { FIELD_WIDTH, FIELD_HEIGHT, FIELD_FULLSCREEN, FIELD_RENDER_SCALE, FIELD_WIDESCREEN, DISPLAY_FIELDS };
 _Static_assert(DISPLAY_FIELDS == sizeof names / sizeof names[0], "a name for each display field");
-#if RAGE_NATIVE_SETTINGS
 static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 1, [FIELD_FULLSCREEN] = N64C_WIN_WINDOWED,
                                             [FIELD_RENDER_SCALE] = 0, [FIELD_WIDESCREEN] = 0};
 static const int maximum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = INT_MAX, [FIELD_HEIGHT] = INT_MAX,
                                             [FIELD_FULLSCREEN] = N64C_WIN_FULLSCREEN,
                                             [FIELD_RENDER_SCALE] = N64C_RANGE_RENDER_SCALE_MAX, [FIELD_WIDESCREEN] = 1};
-#else
-static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 1, [FIELD_FULLSCREEN] = N64C_WIN_WINDOWED,
-                                            [FIELD_RENDER_SCALE] = 25, [FIELD_WIDESCREEN] = 0};
-static const int maximum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = INT_MAX, [FIELD_HEIGHT] = INT_MAX,
-                                            [FIELD_FULLSCREEN] = N64C_WIN_FULLSCREEN,
-                                            [FIELD_RENDER_SCALE] = 100, [FIELD_WIDESCREEN] = 1};
-#endif
 
 /* Decimal integers only: no whitespace, signs, trailing text, NaN or overflow. */
 static bool integer(const char *text, size_t field, int *result) {
@@ -40,13 +32,11 @@ static bool integer(const char *text, size_t field, int *result) {
     }
     if (value < minimum[field] || value > maximum[field])
         return false;
-#if RAGE_NATIVE_SETTINGS
     /* An older profile may hold 25 or 0 (Original): it loads as the nearest choice. */
     if (field == FIELD_RENDER_SCALE && !n64c_world_scale_valid(value) && !n64c_world_scale_legacy(value))
         return false;
     if (field == FIELD_RENDER_SCALE)
         value = n64c_world_scale_migrate(value);
-#endif
     *result = value;
     return true;
 }
@@ -72,11 +62,7 @@ static bool valid(const CL_Resolution *value) {
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i)
         if (fields[i] < minimum[i] || fields[i] > maximum[i])
             return false;
-#if RAGE_NATIVE_SETTINGS
     return n64c_world_scale_valid(value->render_scale);
-#else
-    return true;
-#endif
 }
 
 /* Mode is a semantic choice; drawable dimensions and scale are host readbacks. */
@@ -226,11 +212,7 @@ bool CL_ResolutionInit(CL_ResolutionSettings *settings, Com_Context *common,
                        CL_ResolutionApplyFn apply, void *context) {
     *settings = (CL_ResolutionSettings){.common = common,
                                         .apply = apply, .context = context};
-#if RAGE_NATIVE_SETTINGS
     static const char *const defaults[] = {"640", "480", "2", "100", "1"};
-#else
-    static const char *const defaults[] = {"640", "480", "0", "100", "1"};
-#endif
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         Com_Cvar *var = Com_CvarRegister(&common->cvars, names[i], defaults[i], COM_CVAR_ARCHIVE);
         if (!var || (var->flags & COM_CVAR_READONLY) ||

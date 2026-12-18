@@ -83,9 +83,7 @@ static int render_task(N64cF3d *f,const N64cGfxMem *m,uint32_t address,N64cDlSta
 }
 int n64c_f3d_run(N64cF3d *f,const N64cGfxMem *m,uint32_t address,N64cDlStats *st)
 {
-#if RAGE_NATIVE_SETTINGS
     CHECK(window_mode && !shot_dir);
-#endif
     return render_task(f,m,address,st);
 }
 int n64c_f3d_run_task(N64cF3d *f,const N64cGfxMem *m,uint32_t address,uint32_t task,N64cDlStats *st)
@@ -170,11 +168,9 @@ static int group_result=3,game_30hz;
 static unsigned final_alpha_hits;
 static float last_alpha;
 static unsigned rate_retraces; /* scenario 17: the loop runs this many retraces, then the window closes */
-#if RAGE_NATIVE_SETTINGS
 static uint32_t ownership_swaps[32];
 static unsigned ownership_count;
 static const uint32_t ownership_vi[]={0x300,0x600,0,0x900,0xb00,0xb00};
-#endif
 void n64c_f3d_unlock(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);unlocked=(unsigned)on; }
 static void (*in_first_group)(void); /* runs once, inside the first picture group (the settings screen applies there) */
 void n64c_f3d_group_begin(N64cF3d *f)
@@ -193,13 +189,11 @@ int n64c_f3d_group_end(N64cF3d *f)
 uint64_t n64c_f3d_interp_select(N64cF3d *f,uint32_t physical,int sequence)
 {
     CHECK(f==(N64cF3d *)&renderer);
-#if RAGE_NATIVE_SETTINGS
     if (scenario==18) { /* the replays here blend no camera, so a sequence shows none of them */
         CHECK(physical==ownership_vi[retraces-1] && sequence==(retraces>=5));
         const uint32_t captured[]={0x600,0x600,0x600,0x900,0xb00,0xb00};
         return physical && !sequence && physical==captured[retraces-1] ? retraces : 0;
     }
-#endif
     if (game_30hz) return !sequence && physical && retraces>=2 ? retraces/2 : 0;
     return !sequence && group_result==3 && physical && (scenario!=0 || retraces>1) ? retraces : 0;
 }
@@ -216,12 +210,10 @@ int n64c_f3d_interp_draw(N64cF3d *f,float alpha)
 int n64c_f3d_interp_present(N64cF3d *f)
 {
     CHECK(f==(N64cF3d *)&renderer);interp_presents++;
-#if RAGE_NATIVE_SETTINGS
     if (scenario==18) {
         CHECK(retraces==4 && ownership_count<sizeof ownership_swaps/sizeof *ownership_swaps);
         ownership_swaps[ownership_count++]=0x900|1;
     }
-#endif
 #ifdef N64C_FRAME_TEST_CLOCK
     if (test_clock_active) {
         record_present();
@@ -291,9 +283,7 @@ int n64c_f3d_events(N64cF3d *f)
         return polls<=13;
     }
 #endif
-#if RAGE_NATIVE_SETTINGS
     if (scenario==18) return ++polls<=sizeof ownership_vi/sizeof *ownership_vi;
-#endif
     ++polls;
     return !unlocked || group_result!=3 || retraces<3;
 }
@@ -314,7 +304,6 @@ int n64c_f3d_last_deferred(const N64cF3d *f)
 }
 static N64cF3dScanout last_scanout;
 void n64c_f3d_widescreen(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);wide_now=on; }
-#if RAGE_NATIVE_SETTINGS
 static int current_filter, current_samples, current_brightness;
 int n64c_f3d_msaa_supported(N64cF3d *f,int samples)
 {
@@ -346,7 +335,6 @@ void n64c_f3d_topology(const N64cF3d *f,N64cOutputTopology *topology)
     CHECK(f==(const N64cF3d *)&renderer);
     memset(topology,0,sizeof *topology);
 }
-#endif
 void n64c_f3d_vi_scanout(N64cF3d *f,N64cF3dScanout scanout) { CHECK(f==(N64cF3d *)&renderer);last_scanout=scanout; }
 static uint32_t realized_w=1920,realized_h=1080,realized_render_w=960,realized_render_h=540;
 int n64c_f3d_display(N64cF3d *f,int mode,uint32_t width,uint32_t height,int percent,int *effective,char *error,size_t capacity)
@@ -399,14 +387,12 @@ int n64c_f3d_window_capture_read(N64cF3d *f,uint32_t phys,uint32_t *out,uint32_t
     for (uint32_t i=0;i<w*h;i++) out[i]=0xff0000ff;
     return 1;
 }
-#if RAGE_NATIVE_SETTINGS
 void n64c_f3d_shown_cursor(const N64cF3d *f,int *x,int *y) { (void)f;*x=*y=-1; }
 void n64c_f3d_tile_hashes(const N64cF3d *f,uint64_t *out)
 {
     (void)f;
     for (unsigned i=0;i<N64C_TRACE_TILES_X*N64C_TRACE_TILES_Y;i++) out[i]=0;
 }
-#endif
 void n64c_f3d_set_lifecycle_hook(N64cF3d *f, N64cF3dLifecycleHook hook, void *user)
 {
     CHECK(f == (N64cF3d *)&renderer);
@@ -424,12 +410,8 @@ uint64_t n64c_f3d_lifecycle_epoch(const N64cF3d *f)
     return f3d_epoch;
 }
 void n64c_f3d_quit(N64cF3d *f) { (void)f; }
-#if defined(RAGE_NATIVE_RELEASE_AUDIO) || RAGE_NATIVE_SETTINGS
 static N64cF3dAudioDeviceHook audio_device_hook;
 void n64c_f3d_set_audio_device_hook(N64cF3dAudioDeviceHook hook) { audio_device_hook=hook; }
-#else
-void n64c_f3d_set_audio_device_hook(N64cF3dAudioDeviceHook hook) { (void)hook; }
-#endif
 /* Window stand-in: records what the VI showed; a live window is closed by its third presentation. */
 int n64c_f3d_present(N64cF3d *f,uint32_t phys)
 {
@@ -446,13 +428,11 @@ int n64c_f3d_present(N64cF3d *f,uint32_t phys)
 #ifdef N64C_FRAME_TEST_CLOCK
     record_present();
 #endif
-#if RAGE_NATIVE_SETTINGS
     if (scenario==18) {
         CHECK(ownership_count<sizeof ownership_swaps/sizeof *ownership_swaps);
         ownership_swaps[ownership_count++]=phys;
         return 1;
     }
-#endif
     return !(window_mode && presents>=3 && scenario!=16 && scenario!=17 && scenario!=19);
 }
 /* Status frames go to a pipe: the stop ends the (forked) process, the parent reads what was shown. */
@@ -523,14 +503,12 @@ int n64c_frame(void)
         n64c_menu_filter(&pad,0);n64c_menu_filter(&pad,1);
     }
     if (shot_dir && retraces==1) shot_due=7;
-#if RAGE_NATIVE_SETTINGS
     if (scenario==18) {
         const u32 physical=ownership_vi[retraces-1];
         if (retraces==5) n64c_menu_sequence_begin();
         presenter(physical ? (void *)(uintptr_t)(0xa0000000u|physical) : NULL,NULL);
         return 1;
     }
-#endif
     presenter(scenario==3 ? NULL : (void *)(uintptr_t)0xa0000300,NULL);
     return scenario!=1;
 }
@@ -548,9 +526,7 @@ static void start(int mode)
 {
     scenario=mode;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
     CHECK(n64c_boot_frame_start(2,2,sizeof ram,mode==8 ? -1 : 0,window_mode ? 4 : 0,window_mode ? 3 : 0));
-#if RAGE_NATIVE_SETTINGS
     n64c_menu_sequence_end();
-#endif
 }
 /* Observed state handed to the settings host at startup. */
 static struct { unsigned loads,requests,observes;N64cOptions observed; } host;
@@ -579,7 +555,6 @@ static void apply_inside_group(void)
     inside_ok=n64c_presentation_apply(&want,&got,error,sizeof error) && got.unlock==0 && got.cap_hz==0;
     inside_unlocked_at_apply=(int)unlocked; /* still the old state: the group is open */
 }
-#if RAGE_NATIVE_SETTINGS
 static void advanced_video_test(void)
 {
     N64cAdvancedVideoSettings video={{N64C_FILTER_BILINEAR,8,100}};
@@ -603,7 +578,6 @@ static void advanced_video_test(void)
     n64c_boot_frame_close();
     CHECK(!n64c_gu_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
 }
-#endif
 static void letterbox_test(void)
 {
     OSViMode mode={.comRegs={.width=480,.vSync=524},.fldRegs={{.yScale=1560,.vStart=(123u<<16)|435}}};
@@ -617,7 +591,6 @@ static void letterbox_test(void)
           last_scanout.active==362 && last_scanout.total==502);
     mode.comRegs.vSync=524;mode.fldRegs[0].yScale=1675;mode.fldRegs[0].vStart=(58u<<16)|495;
     CHECK(n64c_frame() && last_scanout.total==0); /* HIREZ clears the letterbox */
-#if RAGE_NATIVE_SETTINGS
     mode.comRegs.width=284;mode.comRegs.vSync=525;mode.comRegs.ctrl=0x3006;
     vi_control=0x13006;
     mode.fldRegs[0].yScale=1024;mode.fldRegs[0].vStart=(57u<<16)|498;
@@ -648,7 +621,6 @@ static void letterbox_test(void)
     CHECK(n64c_display_apply(&display,&effective,error,sizeof error) && !wide_now);
     CHECK(n64c_frame() && !memcmp(&last_scanout,&raster,sizeof raster));
     vi_scale=1.0f;
-#endif
     vi_mode=NULL;vi_rows=221;vi_control=0;
 }
 /* Presentation and display: what the window realized is what is reported; unlock and cap take effect at the frame
@@ -735,11 +707,7 @@ static void presentation_tests(void)
     realized_w=1000;realized_h=700;realized_render_w=250;realized_render_h=175; /* the window manager clamped it */
     ask=(N64cDisplaySettings){.fullscreen=N64C_WIN_WINDOWED,.width=4000,.height=3000,.render_scale=100};
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.width==1000 && real.height==700);
-#if RAGE_NATIVE_SETTINGS
     CHECK(real.render_scale==100);
-#else
-    CHECK(real.render_scale==25);
-#endif
     display_refuse=1;
     CHECK(!n64c_display_apply(&ask,&real,error,sizeof error) && strstr(error,"4000x3000"));
     display_refuse=0;
@@ -786,7 +754,6 @@ static void presentation_tests(void)
     CHECK(host.observes==2 && host.observed.display.fullscreen==N64C_WIN_FULLSCREEN &&
           host.observed.display.width==1280 && host.observed.display.height==720 &&
           host.observed.display.render_scale==100 && host.observed.display.widescreen==1 && wide_now==1);
-#if RAGE_NATIVE_SETTINGS
     CHECK(now.hud_corners==1 && n64c_hud_corners()==1);
     /* offscreen startup skips fullscreen display switches while still wiring widescreen and HUD corners */
     const int offscreen_display_calls=display_calls;
@@ -800,7 +767,6 @@ static void presentation_tests(void)
     n64c_boot_frame_options(&now);
     CHECK(display_calls==offscreen_display_calls && wide_now==1 && n64c_hud_corners()==1);
     n64c_boot_frame_host(NULL,NULL,0);
-#endif
     CHECK(host.requests==0 && host.loads==2);
     n64c_settings_unbind();
     const unsigned observes_before_unbind=host.observes;
@@ -1155,7 +1121,6 @@ int main(int argc,char **argv)
     CHECK(n64c_boot_frame_live()==1 && retraces==3 && group_begins==3 && group_ends==3);
     CHECK(presents==1 && polls==4); /* Three game steps followed by the close event. */
     CHECK(interp_draws>=2 && interp_presents==interp_draws && last_alpha>0);
-#if RAGE_NATIVE_SETTINGS
     start(18);
     ownership_count=0;
     CHECK(n64c_presentation_apply(&unlock_want,&unlock_got,unlock_error,sizeof unlock_error));
@@ -1164,7 +1129,6 @@ int main(int argc,char **argv)
     CHECK(ownership_swaps[0]==0x300 && ownership_swaps[1]==0x600 && ownership_swaps[2]==0);
     for (unsigned i=3;i+2<ownership_count;++i) CHECK(ownership_swaps[i]==(0x900|1));
     CHECK(ownership_swaps[ownership_count-2]==0xb00 && ownership_swaps[ownership_count-1]==0xb00);
-#endif
 #ifdef N64C_FRAME_TEST_CLOCK
     test_clock_active=0;
 #endif
@@ -1275,21 +1239,17 @@ int main(int argc,char **argv)
     CHECK(n64c_parse_view_fps(NULL,&fps) && fps==15 && n64c_parse_view_fps("60",&fps) && fps==60);
     CHECK(!n64c_parse_view_fps("0",&fps) && !n64c_parse_view_fps("121",&fps) && !n64c_parse_view_fps("6x",&fps));
     presentation_tests();
-#if RAGE_NATIVE_SETTINGS
     advanced_video_test();
-#endif
     letterbox_test();
     start(1);CHECK(n64c_boot_frame_live()==0 && retraces==1);
     /* The options screen holds the guest: while it is open the loop presents without a retrace (no poll, no VI, no
      * clock), so a run with the screen opened mid-way reaches the same guest state at the same retrace. */
-#if RAGE_NATIVE_SETTINGS
     { /* Enhanced Menus Off is the cartridge timing: a game menu up changes nothing about how often pictures are shown */
         N64cOptions off;
         n64c_options_default(&off);
         off.enhanced_menus=0;
         n64c_menu_configure(&off,0,&(N64cPresentationCaps){1,1,60});
     }
-#endif
     held_frames=0;
     n64c_boot_frame_set_telemetry(&(N64cCrashTelemetryHooks){.set_activity=record_activity});
     start(15);CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !n64c_menu_is_open());
@@ -1344,7 +1304,6 @@ int main(int argc,char **argv)
     CHECK(n64c_frame()==1 && n64c_frame()==1 && n64c_frame()==1);
     CHECK(render_progress==2); /* a closed window produces no progress */
     n64c_boot_frame_close();CHECK(!tasks[1] && !tasks[2] && !presenter && !renderer);
-#if defined(RAGE_NATIVE_RELEASE_AUDIO) || RAGE_NATIVE_SETTINGS
     CHECK(!audio_device_hook);
     start(0);
     CHECK(audio_device_hook!=NULL);
@@ -1352,7 +1311,6 @@ int main(int argc,char **argv)
     audio_device_hook(0,101);
     n64c_boot_frame_close();
     CHECK(!audio_device_hook);
-#endif
     CHECK(rmdir(output)==0);
     printf("frame checks=%u\n",checks);
     return 0;

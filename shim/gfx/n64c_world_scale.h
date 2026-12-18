@@ -3,17 +3,11 @@
 #define N64C_WORLD_SCALE_H
 #include <stdint.h>
 
-#if RAGE_NATIVE_SETTINGS
 /* Render Scale runs from 50 to 200 percent. Older profiles saved 25 and 0 (the fixed 320 by 240 Original):
  * n64c_world_scale_migrate reads those as the nearest choice. */
 enum { N64C_WORLD_SCALE_CHOICES = 5, N64C_WORLD_SCALE_NATIVE = 2 };
 #define N64C_WORLD_SCALE_LABELS "0.5X", "0.75X", "1X NATIVE", "1.5X", "2X"
 #define N64C_WORLD_SCALE_LIST 50, 75, 100, 150, 200
-#else
-enum { N64C_WORLD_SCALE_CHOICES = 7, N64C_WORLD_SCALE_NATIVE = 3 };
-#define N64C_WORLD_SCALE_LABELS "0.25X", "0.5X", "0.75X", "1X NATIVE", "1.5X", "2X", "ORIGINAL"
-#define N64C_WORLD_SCALE_LIST 25, 50, 75, 100, 150, 200, 0
-#endif
 static inline int n64c_world_scale_choice(int index)
 {
     static const int scales[N64C_WORLD_SCALE_CHOICES] = {N64C_WORLD_SCALE_LIST};

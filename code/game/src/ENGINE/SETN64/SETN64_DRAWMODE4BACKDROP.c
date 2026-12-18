@@ -121,7 +121,6 @@ void SetN64_HandleMode7Transition(struct GameSession *session) {
     SetN64_CheckTimedSessionTransition(session, 20.0f, 9, 8);
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/INTEGERSTATE530.H"
 #include "PORT/BOOT_MODES.H"
 
@@ -152,17 +151,14 @@ void SetN64_AdvanceBootOnPress(GameSession *session) {
     }
     SetN64_SetTransitionTarget(session, next);
 }
-#endif
 #line 107
 void SetN64_InitializeMode8Scene(void *owner) {
     SetN64_ResetSessionPlayerPools(owner, 0, 0);
     Scene_LoadLevelResources(&g_world, 0, 0);
     g_gameSettings.counters.transitionActive = 0;
-#if RAGE_NATIVE_SETTINGS
     extern int n64c_menu_boot_skip(void);
     extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
     if (!n64c_menu_boot_skip()) n64c_menu_sequence_end();
-#endif
 #line 111
     SmXlate_SwitchScreen(24);
     SoundElement_SetMusicPlaybackEnabled(MUSIC_TRACK_MENU);

@@ -480,7 +480,6 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
 #endif
 #line 366
 }
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_lava_lights.h"
 /* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry
  * reads for the polygon an actor stands on): its flags word, whose N64C_LAVA_REGION_FLAG marks lava. */
@@ -548,7 +547,6 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     }
     n64c_lava_emit(x, y, z, n64c_lava_clock());
 }
-#endif
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
 #if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_ENGINE_SCENE_SCENE_DRAWTRANSPARENTOBJECTS_C.H")

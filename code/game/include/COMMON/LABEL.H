@@ -234,13 +234,8 @@ struct FrontendPanelTransitionView {
 /* The screen builder stores each panel slide step as a 32 bit word of the slot block. The cartridge reads the low
  * half of that word through the view above. The Enhanced edition reads the low half by meaning, so the step is the
  * same on every host. The Original build keeps the cartridge view. */
-#if RAGE_NATIVE_SETTINGS
 #define FRONTEND_PANEL_LEFT_STEP(block) ((u16) ((SlotSelectionMenuBlock *) (block))->round492)
 #define FRONTEND_PANEL_RIGHT_STEP(block) ((u16) ((SlotSelectionMenuBlock *) (block))->round491)
-#else
-#define FRONTEND_PANEL_LEFT_STEP(block) (((FrontendPanelTransitionView *) (block))->leftStep)
-#define FRONTEND_PANEL_RIGHT_STEP(block) (((FrontendPanelTransitionView *) (block))->rightStep)
-#endif
 
 extern void Focus_UpdateFocusCaption(void);
 

@@ -15,17 +15,11 @@ typedef enum {
     N64C_ACT_STICK_UP, N64C_ACT_STICK_DOWN, N64C_ACT_STICK_LEFT, N64C_ACT_STICK_RIGHT,
     N64C_ACT_LOOK_UP, N64C_ACT_LOOK_DOWN, N64C_ACT_LOOK_LEFT, N64C_ACT_LOOK_RIGHT, N64C_ACT_WALK,
     N64C_ACT_COUNT,
-#if RAGE_NATIVE_SETTINGS
     N64C_ACT_MENU_UP = N64C_ACT_COUNT, N64C_ACT_MENU_DOWN, N64C_ACT_MENU_LEFT, N64C_ACT_MENU_RIGHT,
     N64C_ACT_MENU_CONFIRM, N64C_ACT_MENU_BACK, N64C_ACT_MENU_PAUSE,
     N64C_ALL_ACT_COUNT
-#else
-    N64C_ALL_ACT_COUNT = N64C_ACT_COUNT
-#endif
 } N64cAction;
-#if RAGE_NATIVE_SETTINGS
 static inline int n64c_action_is_menu(int action) { return action >= N64C_ACT_MENU_UP; }
-#endif
 typedef enum {
     N64C_BIND_NONE, N64C_BIND_KEY /* code = scancode */, N64C_BIND_PAD_BUTTON /* code = button */,
     N64C_BIND_PAD_AXIS /* code = axis, dir = side */, N64C_BIND_MOUSE_BUTTON /* code = button 1.. */,
@@ -105,11 +99,9 @@ void n64c_binds_migrate_unversioned(N64cBinds *binds);
  * every other device. */
 void n64c_binds_player_effective(const N64cBinds *binds, int player, int scheme, N64cPlayerBinds *out);
 int n64c_binds_has_mouse(const N64cBinds *binds);
-#if RAGE_NATIVE_SETTINGS
 /* Back takes precedence over pause on a control they share (the rule n64c_binds_conflict states), so pause leaves that
  * control in the table a player is sampled from. */
 void n64c_binds_back_takes_pause(N64cPlayerBinds *table);
-#endif
 /* Whether the pad of this id has the Nintendo layout (SDL labels its east button A), asked of the input layer. It only
  * decides the factory menu confirm and back of a pad that has no scheme the player made. */
 int n64c_input_pad_label_swap(const char *pad_id);

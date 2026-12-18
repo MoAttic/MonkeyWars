@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The seam between the options screen (n64c_menu.c) and the edition that plays it. The core holds what both editions do:
- * the options model, the pointer queue and the pause-menu rows. An edition unit holds the rest and is the only place the
- * two differ: n64c_menu_native.c is linked for the Enhanced edition, n64c_menu_oracle.c for the 1:1 edition, never both.
- * This header is internal to those three files. A hook that says "locked" runs with the menu lock held and must not take
- * it again. */
+/* The seam between the options screen core (n64c_menu.c) and the native menu unit (n64c_menu_native.c). The core holds
+ * the options model, the pointer queue and the pause-menu rows; n64c_menu_native.c holds the rest. This header is
+ * internal to those two files. A hook that says "locked" runs with the menu lock held and must not take it again. */
 #ifndef N64C_MENU_EDITION_H
 #define N64C_MENU_EDITION_H
 

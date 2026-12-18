@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The one seam inside the native SDL3 input adapter. n64c_input.c is the shared core: devices, assignment, binds host,
- * rebinding, rumble, name entry and the pad table the guest reads. It knows no edition. Each edition completes it with
- * the sampling and the event handling of its own: the Enhanced edition in n64c_input_native.c and the 1:1 oracle in
- * n64c_input_oracle.c. Exactly one of the two is linked into a build (cmake/n64compat.cmake). Window thread only, unless
- * a hook says it runs with the snapshot lock held. */
+/* The seam inside the native SDL3 input adapter. n64c_input.c is the core: devices, assignment, binds host,
+ * rebinding, rumble, name entry and the pad table the guest reads. Native sampling and event handling live in
+ * n64c_input_native.c (cmake/n64compat.cmake). Window thread only, unless a hook says it runs with the snapshot lock
+ * held. */
 #ifndef N64C_INPUT_EDITION_H
 #define N64C_INPUT_EDITION_H
 #ifdef N64C_INPUT_SDL3

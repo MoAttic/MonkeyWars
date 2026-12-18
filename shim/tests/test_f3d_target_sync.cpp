@@ -4,11 +4,9 @@
 // PORT-PLAY-MATCH movie (Return at screen 1): two cleared targets, the 160-draw pass into the game framebuffer, then the
 // window. The world pass composites the union of its draws' scissors.
 #include "../fast3d/f3d_target_sync.h"
-#if RAGE_NATIVE_SETTINGS
 #include "../fast3d/f3d_native_raster.h"
 #include "../fast3d/f3d_widescreen.h"
 #include "fast/interpreter.h"
-#endif
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -58,14 +56,10 @@ struct Recorder final : Fast::GfxRenderingAPI {
                        " " + std::to_string(samples));
     }
     void StartDrawToFramebuffer(int id, float) override { log->push_back("target " + std::to_string(id)); }
-#if RAGE_NATIVE_SETTINGS
     void CopyFramebuffer(int, int, int, int, int, int, int, int, int, int, bool filtered) override
     {
         log->push_back(filtered ? "copy filtered" : "copy");
     }
-#else
-    void CopyFramebuffer(int, int, int, int, int, int, int, int, int, int) override { log->push_back("copy"); }
-#endif
     void ClearFramebuffer(bool, bool) override { log->push_back("clear"); }
     void ReadFramebufferToCPU(int, uint32_t, uint32_t, uint16_t*) override {}
     void ResolveMSAAColorBuffer(int d, int s) override
@@ -76,9 +70,7 @@ struct Recorder final : Fast::GfxRenderingAPI {
     GetPixelDepth(int, const std::set<std::pair<float, float>>&) override { return {}; }
     // Each image's colour and depth texture names are its id plus 100 and plus 200, so a call shows whose it read.
     void* GetFramebufferTextureId(int id) override { return (void*)(uintptr_t)(100 + id); }
-#if RAGE_NATIVE_SETTINGS
     void* GetFramebufferDepthTextureId(int id) override { return (void*)(uintptr_t)(200 + id); }
-#endif
     void SelectTextureFb(int) override {}
     void DeleteTexture(uint32_t) override {}
     void SetTextureFilter(Fast::FilteringMode) override {}
@@ -115,7 +107,6 @@ struct WorldRecorder final : N64c::F3dWorldPass {
     }
 };
 
-#if RAGE_NATIVE_SETTINGS
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on
 // any frame. Each range is sealed on the surface it drew into, over the union of its draws' scissors, live and under the
 // pause menu that draws after the range closes. The seal reads the surface's own colour and depth textures in place.
@@ -282,9 +273,7 @@ static void split_screen_views_seal_in_place_per_clip(Recorder& inner)
     run_views(four_views, 50);
     inner.log = nullptr;
 }
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 static void hud_rectangles_reach_the_vertex_buffer(Recorder& renderer)
 {
     Fast::Interpreter gfx;
@@ -419,7 +408,6 @@ static void hud_texrect_before_anchor_end_skips_native_preset21(Recorder& render
     CHECK(presents == 1);
     CHECK(gfx.mBufVboLen == 0);
 }
-#endif
 
 // The composite covers every draw of the world pass, whichever came first. A sky drawn first with a narrow scissor, then
 // the 3D view with a wider one, must not crop the world to the sky's rectangle; a draw with an empty scissor adds nothing.
@@ -445,7 +433,6 @@ static void world_clip_is_the_union_of_the_draws(Recorder& inner, WorldRecorder&
     log->clear();
 }
 
-#if RAGE_NATIVE_SETTINGS
 // The S21 Ultra's red slits: at 2400x1080 an N64 gap of 0.4 pixel is a run of 2 pixels, and the seal closed runs of 1.
 // Each pass seals with the reach of the picture it reads: one N64 pixel at that picture's scale (hor+ on every target),
 // the in place seal at the surface's size, the world target at the scaled size, and a run of 1 for a surface whose N64
@@ -540,7 +527,6 @@ static void new_images_start_cleared(Recorder& inner)
     sync.EndWorld();
     inner.log = nullptr;
 }
-#endif
 
 int main()
 {
@@ -576,13 +562,11 @@ int main()
     const std::vector<std::string> multisample = {"size 7 640x480 4", "target 7", "clear",
         "draw", "target 7", "resolve 7 to 3", "target 0", "copy"};
     CHECK(log == multisample);
-#if RAGE_NATIVE_SETTINGS
     // The VI copy says whether it interpolates in its own call, and the wrapper hands it on.
     log.clear();
     sync.CopyFramebuffer(0, 3, 0, 0, 640, 480, 0, 0, 1280, 720, true);
     sync.CopyFramebuffer(0, 3, 0, 0, 640, 480, 0, 0, 640, 480, false);
     CHECK(log.size() >= 2 && log[log.size() - 2] == "copy filtered" && log.back() == "copy");
-#endif
 
     log.clear();
     sync.UpdateFramebufferParameters(3, 800, 600, 1, true, true, true, true);
@@ -599,10 +583,8 @@ int main()
     sync.StartDrawToFramebuffer(3, 1);
     std::vector<std::string> resized = {"size 3 800x600 1", "size 7 800x600 4", "target 7",
         "clear", "resolve 7 to 3", "target 0", "target 7", "draw", "resolve 7 to 3", "copy", "target 0", "target 3"};
-#if RAGE_NATIVE_SETTINGS
     // The resized image is cleared where it was allocated, and the window is bound again (new_images_start_cleared).
     resized.insert(resized.begin() + 1, {"target 3", "clear", "target 0"});
-#endif
     CHECK(log == resized);
 
     log.clear();
@@ -647,7 +629,6 @@ int main()
     sync.EndWorld();
 
     world_clip_is_the_union_of_the_draws(inner, world);
-#if RAGE_NATIVE_SETTINGS
     native_scale_world_is_sealed_in_place(inner);
     split_screen_views_seal_in_place_per_clip(inner);
     new_images_start_cleared(inner);
@@ -655,7 +636,6 @@ int main()
     inner.log = &log;
     hud_rectangles_reach_the_vertex_buffer(inner);
     hud_texrect_before_anchor_end_skips_native_preset21(inner);
-#endif
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

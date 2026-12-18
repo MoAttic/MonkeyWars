@@ -16,10 +16,8 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_lights.h"
 #include "gfx/n64c_particle_lights.h"
-#endif
 
 
 
@@ -212,7 +210,6 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(&((Shared_ActorView *)player)->weapon, camera);
         Geometry_FlushModelBatch();
-#if RAGE_NATIVE_SETTINGS
         {
             /* The held weapon's light at the weapon's grip height. It lights the first person viewmodel alone
              * (N64C_LIGHT_VIEWMODEL), never the character holding it. */
@@ -226,6 +223,5 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
                                    wl->falloff, wl->wrap, wl->spec_scale, wl->flags);
             }
         }
-#endif
     }
 }

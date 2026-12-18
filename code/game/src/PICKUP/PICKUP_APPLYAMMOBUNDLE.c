@@ -175,19 +175,10 @@ s32 Pickup_ToggleEffectAndFlash(Shared_ActorView *actorView) {
 #endif
 #line 113
         value = Graphu64_RandomFloat(input);
-#if RAGE_NATIVE_SETTINGS
         {
             extern u32 n64c_f32_to_u32(f32);
             converted = (s32)n64c_f32_to_u32(value);
         }
-#else
-        threshold = k_pickupBonusSelectionConstants[1];
-        if (!(threshold <= value)) {
-            converted = (s32)value;
-        } else {
-            converted = (s32)(value - threshold) | 0x80000000;
-        }
-#endif
 #if __SIZEOF_POINTER__ > 4
         Gsky_StartFade(GUEST_GET(actorView->message, void *), 0xFF, 0xFF, 0xFF,
 #else

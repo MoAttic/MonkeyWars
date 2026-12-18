@@ -7,7 +7,6 @@
 #include "n64c_gu.h"
 #include <math.h>
 #include <string.h>
-#if RAGE_NATIVE_SETTINGS
 #include <stdatomic.h>
 
 static atomic_int gameplay_fov;
@@ -91,7 +90,6 @@ int n64c_gu_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *
     *half_y = y;
     return changed;
 }
-#endif
 void guMtxIdent(void *matrix)
 {
     const u32 identity[16] = {

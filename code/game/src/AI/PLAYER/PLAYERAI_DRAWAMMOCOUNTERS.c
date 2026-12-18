@@ -1,36 +1,23 @@
 #include "TYPES.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/SPLIT_TEXT_SCALE.H"
-#endif
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/TRIPLE.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "../debug/n64c_probe.h"
-#else
-#define N64C_AMMO_PROBE(slot, count) ((void)0)
-#line 7 /* Preserve the original OFF debug locations. */
-#endif
 
 void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
     f32 sx,sy,numberScale,offset,halfWidth,x,y;
-#if RAGE_NATIVE_SETTINGS
     /* The counters are placed from the view's left edge (player->a.x * sx + view->x). */
     HUD_ANCHOR_BEGIN(HUD_ANCHOR_LEFT);
-#else
-#line 10
-#endif
     sx=view->width/(f32)g_hudReferenceViewportWidth;
     sy=view->height/(f32)g_hudReferenceViewportHeight;
-#if RAGE_NATIVE_SETTINGS
     sx=sy=SplitText_Uniform(sx,sy);
-#endif
     if (Frontend_GetScreenMode()==0) {
         numberScale=g_playerAmmoNumberScaleStandard;
         offset=g_playerAmmoNumberOffsetStandard;
@@ -104,9 +91,5 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
             OnScreen_DrawSpriteNumber(player->third,x,y,sx*numberScale,sy,1,0,0);
         }
     }
-#if RAGE_NATIVE_SETTINGS
     HUD_ANCHOR_END();
-#else
-#line 67
-#endif
 }

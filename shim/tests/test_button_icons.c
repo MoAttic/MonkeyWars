@@ -221,7 +221,6 @@ static void test_player_prompt_caps(void) {
         check(noun == (family == N64C_INPUT_FAMILY_KBM ? N64C_PROMPT_NOUN_KEY : N64C_PROMPT_NOUN_BUTTON),
               "the family's own cap is a key on the keyboard and a button on a pad");
     }
-#if RAGE_NATIVE_SETTINGS
     const N64cBind key = {.kind = N64C_BIND_KEY, .code = 20 /* SDL_SCANCODE_Q */};
     const N64cBind second_key = {.kind = N64C_BIND_KEY, .code = 44 /* SDL_SCANCODE_SPACE */};
     const N64cBind mouse = {.kind = N64C_BIND_MOUSE_BUTTON, .code = 1};
@@ -258,7 +257,6 @@ static void test_player_prompt_caps(void) {
     check(n64c_steel_cap_for_player(1, N64C_INPUT_FAMILY_KBM, N64C_PROMPT_BACK, &binds, &cap, NULL) == 1 &&
               !strcmp(cap.icon, want.icon),
           "another action keeps its own key");
-#endif
 }
 
 static void test_blit_reports_an_icon_that_does_not_fit(void) {

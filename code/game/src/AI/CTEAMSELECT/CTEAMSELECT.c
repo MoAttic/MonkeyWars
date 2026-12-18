@@ -349,9 +349,7 @@ typedef struct WeaponWheelDraftState {
 
 int Weaponai_NextAvailableWeapon(void *);
 s32 Rumble_SetEffectOwnerSlot(void *, s32);
-#if RAGE_NATIVE_SETTINGS
 extern int ContPad_NativeWeaponWheelHeld(const void *);
-#endif
 void TeamSelect_UpdateDraftPanel(WeaponWheelDraftState *state, DraftPlayer17F4C *player, s32 unused2)
 {
     if ((u32)(player->type - 17) < 2) return;
@@ -364,10 +362,8 @@ void TeamSelect_UpdateDraftPanel(WeaponWheelDraftState *state, DraftPlayer17F4C 
 #line 293
     state->mode = player->config->mode == 1;
 #endif
-#if RAGE_NATIVE_SETTINGS
     const int nativeHeld = ContPad_NativeWeaponWheelHeld(player);
     if (!nativeHeld)
-#endif
     if (player->type == 14) {
         if (!player->enabled) return;
 #if __SIZEOF_POINTER__ > 4
@@ -425,9 +421,7 @@ void TeamSelect_UpdateDraftPanel(WeaponWheelDraftState *state, DraftPlayer17F4C 
         }
         break;
     case 2:
-#if RAGE_NATIVE_SETTINGS
         if (nativeHeld) break;
-#endif
         if (!TeamSelect_TryCloseWeaponWheel(state, player)) break;
         state->selection = -1; player->active = 0; state->state = 3;
     case 3:

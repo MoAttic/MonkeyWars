@@ -11,11 +11,9 @@
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
 #include "gbi.h"
 #include "TYPES.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/KILL_LINE.H"
 #include "PORT/SPLIT_TEXT_SCALE.H"
 extern int n64c_menu_suppress_team_wheels(int clock_paused);
-#endif
 #include "COMMON/MATH_HELPERS.H"
 #include "stddef.h"
 #include "COMMON/HOST_LIBC.H"
@@ -46,16 +44,11 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "AI/PLAYER_DRAWTINTEDPLAYER.H"
 #include "ENGINE/AUDIO/T2SOUNDELEMENT/SOUND_CONTEXT_CONTROL.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "input/n64c_look.h"
 #include "PORT/MOUSE_LOOK.H"
-#else
-#include "PORT/HUD_ANCHOR.H"
-#line 42 /* Preserve the original OFF debug locations. */
-#endif
 
 extern s32 Player_TryEnterHitReactionState(void *, void *);
 extern s32 Player_TryThrowSelectedActor(void *, void *, s32 *);
@@ -86,9 +79,7 @@ extern unsigned char g_actorParticleEffectSystem[];
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
-#endif
 #if __SIZEOF_POINTER__ > 4
 void TeamSelect_DrawWeaponWheelSprites(void *, void *, void *);
 #else
@@ -153,9 +144,6 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
     s32 w;
     s32 width;
     s32 level;
-#if !RAGE_NATIVE_SETTINGS
-#line 115
-#endif
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
         OnScreen_UpdateMoverScript(player->anim0);
         OnScreen_UpdateMoverScript(player->anim1);
@@ -170,9 +158,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         if (view->flags == 0) {
             Playerai_DrawAnimatedSprite(player->effect, view);
         }
-#if RAGE_NATIVE_SETTINGS
         if (!n64c_menu_suppress_team_wheels(g_gameSession.clockPaused)) {
-#endif
 #if __SIZEOF_POINTER__ > 4
         TeamSelect_DrawWeaponWheelSprites(player->strokes, view, player);
 #else
@@ -183,16 +169,12 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
 #else
         TeamSelect_DrawTeamWheelSprites(GUEST_WORD(int, player->trails), GUEST_WORD(int, view), GUEST_WORD(int, player));
 #endif
-#if RAGE_NATIVE_SETTINGS
         }
-#endif
         ItemMenu_DrawEntries(player->marks, player);
         Onscrn_SetupSpriteMode(g_gameSettings.hudFade);
         sx = view->width / (f32) g_hudReferenceViewportWidth;
         sy = view->height / (f32) g_hudReferenceViewportHeight;
-#if RAGE_NATIVE_SETTINGS
         sx = sy = SplitText_Uniform(sx, sy);
-#endif
         if (g_frontendCurrentVideoModeIndex == 0) {
             kx = ky = 1.0f;
         } else {
@@ -463,9 +445,7 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
 #line 349
                                 Libc_FormatString(text, s_hudPlayerNameFormat, player->names[i]->owner->name);
 #endif
-#if RAGE_NATIVE_SETTINGS
                                 Player_CollapseKillSpaces(text);
-#endif
 #line 350
                                 OnScreen_SetTextColors(0, 0, 0, 1, 1, 1);
                                 textScale = g_tutorialStatusBars.width * 0.5f * scaleX * OnScreen_GetGlyphWidth();
@@ -756,9 +736,6 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
         }
 #line 581
     }
-#if !RAGE_NATIVE_SETTINGS
-#line 581
-#endif
 }
 /* Aims a player's view camera and updates the player: with a view at 0x5DC, camera mode 1 at 0x5D0
    looks from the player's eye (the body position plus the eye offset at 0x73C, raised at least 40.96)
@@ -1030,18 +1007,10 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
 #if __SIZEOF_POINTER__ > 4
     Nav_UpdateComputerPlayerStatus(GUEST_PTR(player->views1454.view1454_0.aiController, struct Brain *));
 #else
-#if RAGE_NATIVE_SETTINGS
 #line 832
-#else
-#line 812
-#endif
     Nav_UpdateComputerPlayerStatus((struct Brain *)player->views1454.view1454_0.aiController);
 #endif
-#if RAGE_NATIVE_SETTINGS
 #line 833
-#else
-#line 813
-#endif
   }
   if (game->local != 0)
   {
@@ -1816,15 +1785,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player)
   }
   else
   {
-#if RAGE_NATIVE_SETTINGS
     offset = n64c_use_hd_weapon_models(g_playerWeaponClassMode) ? 0 : 23;
-#else
-    offset = 0;
-    if (g_playerWeaponClassMode != 1)
-    {
-      offset = 23;
-    }
-#endif
   }
 #if __SIZEOF_POINTER__ > 4
   ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, &player->views1C.view2E8_37.emitter, ((struct Shared_CharInfo *)GUEST_GET(g_weaponInfoByType[player->views5E8.view62E_17.character], void *))->sound + offset, GUEST_GET(player->views1C.view484_44.voice, struct Shared_Voice *)->bank);
@@ -2502,13 +2463,7 @@ const float g_playerThrowConstantsUsRev1[7] = {
 #endif
 void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
-#if !RAGE_NATIVE_SETTINGS
-#line 1942 /* Preserve the Original object's debug locations. */
-#endif
     f32 input;
-#if !RAGE_NATIVE_SETTINGS
-#line 1944
-#endif
     AiProfile *profile;
     SurfaceView *surface;
     if (player->locked != 0 || 0.0f < player->cooldown) return;
@@ -2520,7 +2475,6 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
     profile = player->profile;
 #endif
 #line 1950
-#if RAGE_NATIVE_SETTINGS
     if (profile->controlMode == 2) {
         const struct ControllerProfile *controller = GUEST_GET(((SharedPlayer *)player)->views5E8.view698_36.controller, const struct ControllerProfile *);
         const int port = Port_LocalControllerPort(controller);
@@ -2543,9 +2497,6 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
             return;
         }
     }
-#else
-#line 1956
-#endif
     sens = (f32)profile->yawSensitivity * 0.0078125f - 1.0f;
     yawSens = sens * 0.5f;
     damp = 1.0f - decay;
@@ -2568,21 +2519,12 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
             yawDelta = yawDelta * tuning->yawScale;
             yawDelta = yawDelta * 0.017453294f;
             Graphu64_EaseValueToward(&body->heading, body->heading + yawDelta, yawRate);
-#if !RAGE_NATIVE_SETTINGS
-#line 1982
-#endif
         }
     }
-#if !RAGE_NATIVE_SETTINGS
-#line 1991
-#endif
     input = -player->pitch * 80.0f;
     if (input < 0.0f) value = input * -0.71619713f * tuning->downScale;
     else value = input * 0.71619713f * tuning->upScale;
     value = value * 0.017453294f;
-#if !RAGE_NATIVE_SETTINGS
-#line 1996
-#endif
     Graphu64_EaseValueToward(&player->pitchOffset, value, pitchRate);
 }
 

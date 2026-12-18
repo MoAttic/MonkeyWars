@@ -6,7 +6,6 @@
 
 /* The cursor is a small grid of texels. Each texel becomes scale by scale screen pixels, so the stepped edges stay
  * sharp at every output size. HOT_COL and HOT_ROW name the texel whose top middle pixel is the hot spot. */
-#if RAGE_NATIVE_SETTINGS
 enum { N64C_CURSOR_COLS = 13, N64C_CURSOR_ROWS = 20, N64C_CURSOR_HOT_COL = 0, N64C_CURSOR_HOT_ROW = 0 };
 enum { N64C_CURSOR_MAX_SCALE = 8 };
 
@@ -52,55 +51,6 @@ static inline int n64c_cursor_scale(int window_height)
     if (scale > N64C_CURSOR_MAX_SCALE) scale = N64C_CURSOR_MAX_SCALE;
     return scale;
 }
-#else
-enum { N64C_CURSOR_COLS = 32, N64C_CURSOR_ROWS = 32, N64C_CURSOR_HOT_COL = 1, N64C_CURSOR_HOT_ROW = 1 };
-enum { N64C_CURSOR_MAX_SCALE = 1 };
-
-/* Top-left light on a bronze arrow. Spaces and unused pixels are transparent. */
-static const char n64c_cursor_art[N64C_CURSOR_ROWS][N64C_CURSOR_COLS + 1] = {
-    "",
-    " #",
-    " ##",
-    " #H#",
-    " #HL#",
-    " #HGL#",
-    " #HGGL#",
-    " #HLGGL#",
-    " #HLGGGL#",
-    " #HLGGBGL#",
-    " #HLGGGBGL#",
-    " #HLGGBBBGL#",
-    " #HLGGBBBBGL#",
-    " #HLGBBBBBBGL#",
-    " #HLGBBSSBBBSL#",
-    " #HLGBSSBBBBBSS#",
-    " #HLGBS##########",
-    " #HLB##GLBS#",
-    " #HL##LGBBSS#",
-    " #H# #LLGBBS#",
-    " ##   #LGBBSS#",
-    " #    #LLGBBS#",
-    "       #LGBBSS#",
-    "       #LLGBSS#",
-    "        #LBSS#",
-    "        #####",
-};
-
-static const struct { char symbol; unsigned char rgba[4]; } n64c_cursor_palette[] = {
-    {'#', { 28, 15, 12, 255}},
-    {'H', {255, 236, 167, 255}},
-    {'L', {255, 194,  90, 255}},
-    {'G', {221, 141,  48, 255}},
-    {'B', {151,  75,  29, 255}},
-    {'S', { 91,  43,  21, 255}},
-};
-
-static inline int n64c_cursor_scale(int window_height)
-{
-    (void)window_height;
-    return 1;
-}
-#endif
 
 static inline int n64c_cursor_width(int scale) { return N64C_CURSOR_COLS * scale; }
 static inline int n64c_cursor_height(int scale) { return N64C_CURSOR_ROWS * scale; }

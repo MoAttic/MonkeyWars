@@ -10,9 +10,6 @@ add_executable(test_framerate test_framerate.c
     "${framerate_root}/code/qcommon/com_main.c"
     "${framerate_root}/code/qcommon/com_cmd.c"
     "${framerate_root}/code/qcommon/com_cvar.c")
-if(RAGE_NATIVE_SETTINGS)
-    target_compile_definitions(test_framerate PRIVATE RAGE_NATIVE_SETTINGS=1)
-endif()
 target_include_directories(test_framerate PRIVATE "${framerate_root}/code" "${framerate_root}/shim")
 set_target_properties(test_framerate PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)
@@ -32,7 +29,7 @@ if(NOT MSVC)
         COMPILE_OPTIONS "-Wno-incompatible-pointer-types;-include;${framerate_root}/shim/boot/native.h")
     add_executable(test_framerate_hud test_framerate_hud.c "${framerate_hud_unit}")
     target_include_directories(test_framerate_hud PRIVATE "${framerate_root}/code" "${framerate_root}/shim" "${framerate_root}/shim/boot")
-    target_compile_definitions(test_framerate_hud PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
+    target_compile_definitions(test_framerate_hud PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
     target_compile_options(test_framerate_hud PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
         -Werror -UNDEBUG -idirafter "${framerate_root}/code/game/include")
     if(RAGE_N64COMPAT_M32)

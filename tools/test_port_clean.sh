@@ -85,32 +85,22 @@ for tok in MenuMotion MenuTween MenuDifferences MenuSignature smooth_transitions
     fi
 done
 
-# I9: edition split for n64c_input and n64c_menu.
+# I9: unified native n64c_input and n64c_menu units (no retired oracle units).
+for gone in shim/input/n64c_input_oracle.c code/ui/n64c_menu_oracle.c; do
+    [ ! -e "$ROOT/$gone" ] || bad "I9: retired oracle unit is back: $gone"
+done
 for pair in "shim/input:n64c_input" "code/ui:n64c_menu"; do
     folder=${pair%%:*}
     stem=${pair#*:}
-    for rel in "$folder/$stem.c" "$folder/${stem}_edition.h"; do
-        if grep -Fq 'RAGE_NATIVE_SETTINGS' "$ROOT/$rel"; then
-            bad "I9: $rel knows an edition"
-        fi
-    done
-    for ed in native oracle; do
-        rel="$folder/${stem}_${ed}.c"
-        if grep -Eq '^[[:space:]]*#[[:space:]]*(if|ifdef|ifndef|elif)[^A-Za-z0-9_].*RAGE_NATIVE_SETTINGS' "$ROOT/$rel"; then
-            bad "I9: $rel branches on RAGE_NATIVE_SETTINGS"
-        fi
-    done
     hooks=$(grep -Eo "${stem}_ed_[A-Za-z0-9_]+\(" "$ROOT/$folder/${stem}_edition.h" | sed 's/($//' | LC_ALL=C sort -u)
     hcount=$(printf '%s\n' "$hooks" | grep -c .)
     [ "$hcount" -ge 10 ] || bad "I9: ${stem}_edition.h declares only $hcount hooks"
-    for ed in native oracle; do
-        for h in $hooks; do
-            grep -Eq "${h}\(" "$ROOT/$folder/${stem}_${ed}.c" || bad "I9: ${stem}_${ed}.c missing $h"
-        done
+    for h in $hooks; do
+        grep -Eq "${h}\(" "$ROOT/$folder/${stem}_native.c" || bad "I9: ${stem}_native.c missing $h"
     done
 done
-grep -Fq 'n64c_input_native.c' "$ROOT/shim/cmake/n64compat.cmake" || bad "I9: missing native units in n64compat.cmake"
-grep -Fq 'n64c_input_oracle.c' "$ROOT/shim/cmake/n64compat.cmake" || bad "I9: missing oracle units in n64compat.cmake"
+[ -f "$ROOT/shim/input/n64c_input_native.c" ] || bad "I9: missing shim/input/n64c_input_native.c"
+[ -f "$ROOT/code/ui/n64c_menu_native.c" ] || bad "I9: missing code/ui/n64c_menu_native.c"
 
 # B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).
 frame="$ROOT/shim/boot/frame.c"

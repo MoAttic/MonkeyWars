@@ -66,7 +66,6 @@
 #define ID_35D 861
 #endif
 
-#if RAGE_NATIVE_SETTINGS
 #include "ACHIEVE/MODELPREVIEWSCREEN.H"
 #include "COMMON/CONTROL.H"
 #include "COMMON/INTEGERSTATE530.H"
@@ -136,9 +135,6 @@ int Frontend_ArenaPointerSelect(int index)
     }
     return N64C_MENU_CONFIRM;
 }
-#else
-#line 67
-#endif
 
 s32 CScenarioSetup_OpenScenarioSetupScreen(void *window) {
     SetupModelVector scale;

@@ -891,7 +891,6 @@ void XStdio_CloseStream(void);
 void Node_LoadLanguageStrings(s32 index);
 void Cache_FreeMemory(void *allocation);
 
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/DISABLED_TEXT.H"
 /* Glyphs keep their original indices, one-bit coverage and darker edge pixels. */
 static void buildDisabledGlyphPalette(u8 *out, const u8 *palettes, s32 count, s32 stride, s32 colors,
@@ -928,7 +927,6 @@ void Node_BuildDisabledGlyphPalette(u8 *out, const u8 *palettes, s32 count, s32 
     buildDisabledGlyphPalette(out, palettes, count, stride, colors,
                               enhanced ? DISABLED_TEXT_TINT_ENHANCED : DISABLED_TEXT_TINT_ORIGINAL);
 }
-#endif
 
 /* Loads the string table of resource archive section index: frees the previous string buffer and
  * pointer table, reads the section's bytes from the archive file into a fresh buffer (its size is the
@@ -1097,9 +1095,7 @@ void Node_OpenResourceArchive(u8 *name) {
     s32 i;
     s32 n;
     s32 j;
-#if RAGE_NATIVE_SETTINGS
     s32 archivePasses;
-#endif
 
     res = &g_frontendResourceState;
     handle = XStdio_OpenStream(name, &s_frontendResourceOpenMode);
@@ -1348,13 +1344,11 @@ void Node_OpenResourceArchive(u8 *name) {
             XStdio_SeekStream(res->In, g_frontendResourceState.Header.FontData + entry->glyphTableOffset, 0);
             XStdio_ReadStream(font->CharInfo, 8, 96, res->In);
 #endif
-#if RAGE_NATIVE_SETTINGS
             /* Keep both disabled styles cached so switching the setting never recolors a live glyph. */
             archivePasses = entry->bitmapCount;
             if (archivePasses > 0) {
                 entry->bitmapCount += 2;
             }
-#endif
 #if __SIZEOF_POINTER__ > 4
             GUEST_SET(font->Char, Cache_AllocateMemory(entry->bitmapCount * sizeof(N64cGuestPtr)));
 #else
@@ -1414,18 +1408,9 @@ void Node_OpenResourceArchive(u8 *name) {
 #else
                 XStdio_SeekStream(res->In, g_frontendResourceState.Header.CharData + clutOffsets[clut], 0);
 #endif
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
 #else
                 XStdio_ReadStream(font->Clut[0], archivePasses * stride, 1, res->In);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 723
-                XStdio_ReadStream(font->Clut[0], entry->bitmapCount * stride, 1, res->In);
-#endif
-#line 724
 #endif
                 for (j = 0; j < entry->bitmapCount; j++) {
 #if __SIZEOF_POINTER__ > 4
@@ -1439,7 +1424,6 @@ void Node_OpenResourceArchive(u8 *name) {
                 if (n < 0) {
                     stride = 0;
                 }
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
                 Node_BuildDisabledGlyphPalette(GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[archivePasses], u8 *), GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], u8 *), archivePasses,
                                                stride, entry->glyphWidth, 0);
@@ -1452,9 +1436,6 @@ void Node_OpenResourceArchive(u8 *name) {
                                                stride, entry->glyphWidth, 1);
 #endif
                 clut += archivePasses;
-#else
-                clut += entry->bitmapCount;
-#endif
             }
         }
         Cache_FreeMemory(clutOffsets);

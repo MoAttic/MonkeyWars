@@ -14,9 +14,7 @@
 #include "COMMON/SETTINGSRECAT24.H"
 #include "COMMON/ACTIVE.H"
 #include "TYPES.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/RENDERCOUNTERS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -214,11 +212,7 @@ void Frontend_ContinueCupOrOpenResults(void) {
     state->m_bCTFOn = 0;
     state->m_bFragTagOn = 0;
     if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
-#ifdef RAGE_NATIVE_SETTINGS
         SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(20));
-#else
-        SmXlate_SwitchScreen(20);
-#endif
     } else {
         Stage_StartConfiguredMatch();
     }
@@ -537,11 +531,7 @@ s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event
                     Stage_StartConfiguredMatch();
                     return 0;
                 }
-#ifdef RAGE_NATIVE_SETTINGS
                 next = Menu_ResolveMatchExitScreen(20);
-#else
-                next = 20;
-#endif
             } else {
                 g_resultReplayPending = 0;
                 g_resultExitPending = 0;

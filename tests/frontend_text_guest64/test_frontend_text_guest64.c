@@ -17,9 +17,7 @@
 #include "FRONTEND/WIDGET_DRAWTEXTWIDGET.H"
 #include "COMMON/TEXTURE.H"
 #include "ui/n64c_hud.h"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 #include "ui/n64c_prompt.h"
 #include "ui/n64c_prompt_marks.h"
 #include "ui/n64c_pak_part.h"

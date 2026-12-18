@@ -1,9 +1,7 @@
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
 #include "include_asm.h"
 #include "COMMON/PLAYERPROFILES.H"
-#if RAGE_NATIVE_SETTINGS
 extern void Frontend_PrepareProfileResetPrompt(void *widget);
-#endif
 
 #if defined(VERSION_EU_X)
 #include "COMMON/OBJECTRECAT28.H"
@@ -60,9 +58,7 @@ s32 Frontend_CreateProfileResetScreenExtended(MenuWidget *tree) {
 #line 44
     g_profileResetScreen->widget = Node_FindWidgetByResourceId(tree, 923);
 #endif
-#if RAGE_NATIVE_SETTINGS
     Frontend_PrepareProfileResetPrompt(Node_FindWidgetByResourceId(tree, 923));
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_profileResetScreen, Pulse *)->phase = 0;
 #else

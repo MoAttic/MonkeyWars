@@ -343,7 +343,7 @@ static void all_states_players_and_aspects_non_overlapping()
 
         for (const auto& st : states) {
             const bool menu_page = MenuFrontendPage(st.context, st.rock_drawn);
-            // Original 1:1 edition never enables PakWide regardless of state or aspect.
+            // PakWide stays disabled when native menu widening is off regardless of state or aspect.
             CHECK(!PakWideActive(false, true, menu_page, st.rock_drawn, st.owner));
             const bool active = PakWideActive(true, true, menu_page, st.rock_drawn, st.owner);
             CHECK(active == st.expect_pak_wide);

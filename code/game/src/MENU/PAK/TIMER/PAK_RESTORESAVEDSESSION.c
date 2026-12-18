@@ -101,14 +101,12 @@ void Pak_RestoreSavedSession(RestorePlayer *player) {
 #endif
     to = g_worldSnapshotNoteData;
     for (i = 0; i < world->noteCount; i++) *to++ = *from++;
-#if RAGE_NATIVE_SETTINGS
     /* The saved record replaced the volume, blood and split screen bytes too: the player's archived choices stand. The
        Controller Pak itself is only read here. */
     {
         extern void NativeOptions_RestoreGameSettings(void);
         NativeOptions_RestoreGameSettings();
     }
-#endif
 }
 
 /* 80409A88_3.CPP */

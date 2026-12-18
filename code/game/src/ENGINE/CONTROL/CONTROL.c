@@ -12,11 +12,9 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "n64c_guest_os.h"
-#if RAGE_NATIVE_SETTINGS
 extern float g_controllerInputScale;
 extern unsigned n64c_menu_input_serial(void);
 extern int n64c_cont_rumble_level(int channel, float level);
-#endif
 #include "TYPES.H"
 #include "n64c_guest_os.h"
 
@@ -70,7 +68,6 @@ reset:
 #line 67
         }
         if (profile->active != 0) {
-#if RAGE_NATIVE_SETTINGS
             {
                 f32 level = 0.0f;
                 if (profile->amount != 0.0f) {
@@ -85,7 +82,6 @@ reset:
                 n64c_cont_rumble_level(((OSPfs *)profile->status)->channel, level);
                 return;
             }
-#endif
             if (profile->amount != 0.0f) {
                 profile->timer += profile->amount;
                 if (profile->timer >= g_controllerRumbleUpdateInterval) {
@@ -283,13 +279,11 @@ int Control_IsButtonAPressed(struct ControllerProfile *controllerProfile) {
     return ((u8)(controllerProfile->pressedButtons >> 8)) >> 7;
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void Control_ClearInputSample(ControllerProfile *profile) {
     profile->stickX = profile->stickY = 0;
     profile->inputButtons = profile->inputPreviousButtons = profile->inputPressedButtons = 0;
     profile->inputHistory[0] = profile->inputHistory[1] = profile->inputHistory[2] = 0;
 }
-#endif
 
 void Control_CommitControllerInputs(void) {
     s32 i;
@@ -298,26 +292,20 @@ void Control_CommitControllerInputs(void) {
     s32 one;
 
     if (g_controllerInputReady != 0) {
-#if RAGE_NATIVE_SETTINGS
         static unsigned committed_context;
         const unsigned context = n64c_menu_input_serial();
         const int changed_context = context != committed_context;
         int x = 0, y = 0;
         committed_context = context;
-#endif
         i = 0;
         one = 1;
         p = g_controllerProfiles;
         for (; i < 4; i++, p += 1) {
-#if RAGE_NATIVE_SETTINGS
             if (changed_context || !p->connected) Control_ClearInputSample(p);
-#endif
             Control_CommitProfileInput(p);
-#if RAGE_NATIVE_SETTINGS
         if (changed_context) Control_ClearInputSample(&g_combinedControllerProfile);
             x += p->previousStickX;
             y += p->previousStickY;
-#endif
             if (p->connected != 0) {
                 n64c_cont_consume_buttons(i, (u16)p->buttons);
             }
@@ -330,14 +318,12 @@ void Control_CommitControllerInputs(void) {
             }
             Controller_DispatchControllerProfileChanges(p);
         }
-#if RAGE_NATIVE_SETTINGS
         /* The cartridge sums into signed bytes before scaling. Sum in wide
            locals so two deflected sticks cannot reverse the combined direction. */
         x = (int)(x * g_controllerInputScale);
         y = (int)(y * g_controllerInputScale);
         g_combinedControllerProfile.stickX = x < -80 ? -80 : x > 80 ? 80 : x;
         g_combinedControllerProfile.stickY = y < -80 ? -80 : y > 80 ? 80 : y;
-#endif
         Control_CommitProfileInput(&g_combinedControllerProfile);
     }
 }
@@ -345,13 +331,8 @@ void Control_CommitControllerInputs(void) {
 /** Shift the trailing state-history slots down and clear the newest slot. */
 void Control_CommitProfileInput(void *controllerProfile) {
     ControllerProfile *o = controllerProfile;
-#if RAGE_NATIVE_SETTINGS
     s8 t_c4;
     s8 t_c5;
-#else
-    u8 t_c4;
-    u8 t_c5;
-#endif
     s32 t_b0;
     s32 t_18;
     u32 t_1c;

@@ -289,7 +289,6 @@ int main(void)
 #endif
     }
 
-#if RAGE_NATIVE_SETTINGS
     /* A match is reported from the game's own state: its session in the gameplay mode, or the pause menu up. The menu
      * that is up (a frontend screen, none) reports nothing about it. */
     {
@@ -313,7 +312,6 @@ int main(void)
         check("match_off_after_play", n64c_menu_match_running() == 0);
         check("match_level_cleared", n64c_menu_presentation().level == -1);
     }
-#endif
 
     /* fade after the pre-reset message (E930 0x29D, 0x29A) */
     {

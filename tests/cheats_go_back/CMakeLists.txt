@@ -27,7 +27,7 @@ foreach(ver IN ITEMS US US_REV1 EU EU_X DE)
     add_executable(${target} test_cheats_go_back.c ${game_sources})
     target_include_directories(${target} PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
     target_compile_definitions(${target} PRIVATE
-        NON_MATCHING "VERSION_${ver}" _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
+        NON_MATCHING "VERSION_${ver}" _LANGUAGE_C F3DEX_GBI_2)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
         -Werror -UNDEBUG -idirafter "${root}/code/game/include")
     if(RAGE_SANITIZERS)

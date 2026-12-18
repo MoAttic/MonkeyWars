@@ -25,7 +25,7 @@ set(target test_vector_param_abi_guest64)
 add_executable(${target} test_vector_param_abi_guest64.c "${player_src}" "${gdyn_src}" "${barrel_src}" "${reaction_src}")
 target_link_libraries(${target} PRIVATE m)
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
-target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
+target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -UNDEBUG -idirafter "${root}/code/game/include")
 if(RAGE_SANITIZERS)

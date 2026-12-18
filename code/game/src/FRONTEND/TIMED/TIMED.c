@@ -5,13 +5,9 @@
 #include "COMMON/RESERVED_SHARED_DECLARATIONS.H"
 #include "TYPES.H"
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 /* Quit Game on a multiplayer match opens the screen select, except after a Quickmatch match, which opens the main menu. */
 #define TIMED_MULTIPLAYER_EXIT_SCREEN() Menu_ResolveMatchExitScreen(20)
-#else
-#define TIMED_MULTIPLAYER_EXIT_SCREEN() 20
-#endif
 
 /* Handles the menu message Menu_GetFocusedElementId reports after MarkMenuEventHandled: 0x3D5 waits 1 through
    SmXlate_SwitchScreen; 0x3D3 plays cue 0x34 through SoundElement_SetMusicPlaybackEnabled when SoundElement_GetMusicPlaybackEnabled reports sound on,

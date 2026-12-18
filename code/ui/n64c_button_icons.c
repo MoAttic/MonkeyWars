@@ -143,14 +143,12 @@ N64cPromptGlyph n64c_button_icon_glyph_for_action(int action) {
         return N64C_PROMPT_BUMPER_L;
     case N64C_ACT_R:
         return N64C_PROMPT_BUMPER_R;
-#if RAGE_NATIVE_SETTINGS
     case N64C_ACT_MENU_CONFIRM:
         return N64C_PROMPT_CONFIRM;
     case N64C_ACT_MENU_BACK:
         return N64C_PROMPT_BACK;
     case N64C_ACT_MENU_PAUSE:
         return N64C_PROMPT_START;
-#endif
     default:
         return N64C_PROMPT_CONFIRM;
     }

@@ -175,7 +175,6 @@ extern f32 PLAYER_SECOND_LIGHT_RADIUS;
 #define PLAYER_MODE_LIGHT_PATTERN g_playerModeLightPatternUsRev1
 #endif
 extern char PLAYER_EFFECT_LIGHT_PATTERN[], g_playerSecondaryLightPattern[], PLAYER_MODE_LIGHT_PATTERN[], g_playerAlternateModeLightPattern[];
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_particle_lights.h"
 /* The kind of a g_dynamicLightPool light, named by the descriptor it was allocated with: the range light patterns
  * (rangeNodes 0 and 1) and the mode light patterns (rangeNodes 2) below are the player's own, every other descriptor
@@ -189,7 +188,6 @@ s32 Player_EffectLightKind(const void *pattern) {
     }
     return N64C_WORLD_LIGHT_EFFECT;
 }
-#endif
 #line 162
 extern void *Gdynlight_AllocateLightNode(void *, void *);
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"

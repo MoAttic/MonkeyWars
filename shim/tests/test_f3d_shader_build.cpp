@@ -3,10 +3,8 @@
 // message and never hidden behind earlier ones. The dynamic lights patch refuses a shader text without its anchors.
 // No renderer or display required.
 #include "../fast3d/f3d_shader_build.h"
-#if RAGE_NATIVE_SETTINGS
 #include "../fast3d/f3d_dynamic_lights.h"
 #include "../fast3d/f3d_2d_enhance.h"
-#endif
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -87,7 +85,6 @@ static void EachMessageSpeaksOnceAndNoFaultIsHiddenByAnEarlierOne()
     CHECK(reported.Count("never raised") == 0);
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void LightsPatchRefusesATextWithoutItsAnchors()
 {
     std::string vertex = "attribute vec4 aVtxPos;\nvoid main() {\n    gl_Position = aVtxPos;\n}\n";
@@ -141,17 +138,14 @@ static void Enhance2DPatchRefusesATextWithoutItsAnchors()
     CHECK(!N64c::PatchFragmentShader2DEnhance(missing_hook, true, true, false));
     CHECK(missing_hook == missing_before);
 }
-#endif
 
 int main()
 {
     StageFailureIsNamedWithTheDriversLog();
     LinkFailureIsNamedAndTheProgramDropped();
     EachMessageSpeaksOnceAndNoFaultIsHiddenByAnEarlierOne();
-#if RAGE_NATIVE_SETTINGS
     LightsPatchRefusesATextWithoutItsAnchors();
     Enhance2DPatchRefusesATextWithoutItsAnchors();
-#endif
     std::printf("f3d_shader_build: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

@@ -8,9 +8,7 @@
 #include "MATH/math_controller_events.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
 #include "RESMGR/resmgr_string_memory.H"
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_screens.h"
-#endif
 
 extern s32 Smos_GetControlRepeatLimit(void);
 extern s32 GetMenuScreenOwner(void);
@@ -231,7 +229,6 @@ void Controller_DispatchControllerProfileChanges(char *controllerProfile) {
     s32 previous;
     current = ((struct ControllerProfile *)(controllerProfile))->buttons;
     previous = ((struct ControllerProfile *)(controllerProfile))->previousButtons;
-#if RAGE_NATIVE_SETTINGS
     const struct ControllerProfile *profile = (const struct ControllerProfile *)controllerProfile;
     s32 stickX = profile->stickX;
     s32 stickY = profile->stickY;
@@ -249,11 +246,6 @@ void Controller_DispatchControllerProfileChanges(char *controllerProfile) {
         previous &= ~directions;
     }
     Controller_SendControllerStickEvent(profile->port, stickX, stickY);
-#else
-#line 205
-    Controller_SendControllerStickEvent(((struct ControllerProfile *)(controllerProfile))->port, ((struct ControllerProfile *)(controllerProfile))->stickX,
-                  ((struct ControllerProfile *)(controllerProfile))->stickY);
-#endif
 #line 207
     if (current == previous) {
         return;

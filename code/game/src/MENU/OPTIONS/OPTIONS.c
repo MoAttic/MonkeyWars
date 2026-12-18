@@ -271,46 +271,16 @@ extern void Widget_SetWidgetFlag100(void *, s32);
 extern void Tsmos_DeactivateControllerState(void);
 extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 s32 Options_OpenOptionsScreen(void *node) {
     Shared_Game *settings;
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 121
-#endif
-    MenuWidget *handle;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 122
-#endif
     MenuWidget *marker;
     MenuWidget *header;
     MenuWidget *rumble;
     MenuWidget *pak;
     MenuWidget *prompt;
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 127
-#endif
-    MenuListWidget *firstListHandle;
-#if !RAGE_NATIVE_SETTINGS
-#line 129
-#endif
-    MenuListWidget *secondListHandle;
-#endif
     void *slider;
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 132
-#endif
-    s32 i;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 133
-#endif
     s32 rem;
 
 #if __SIZEOF_POINTER__ > 4
@@ -374,7 +344,6 @@ s32 Options_OpenOptionsScreen(void *node) {
 #line 147
     g_optionsShortcutScreen->leftTab->x += rem;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     {
         MenuWidget *tabIcon = Node_FindWidgetByResourceId(
 #if __SIZEOF_POINTER__ > 4
@@ -387,7 +356,6 @@ s32 Options_OpenOptionsScreen(void *node) {
             Widget_SetWidgetFlag08(tabIcon, 0);
         }
     }
-#endif
 #line 148
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab, Node_FindWidgetByResourceId(node, 904));
@@ -477,7 +445,6 @@ s32 Options_OpenOptionsScreen(void *node) {
 #line 168
     Widget_SetWidgetFlag08(pak, 0);
     SmpButton_WrapButtonWidget(887);
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_WrapGatewayRows(GAME_PAGE_TAB_OPTIONS);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET_WORD(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, 0);
@@ -494,55 +461,6 @@ s32 Options_OpenOptionsScreen(void *node) {
 #endif
 #line 174
     settings = &g_gameSettings;
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 173
-#endif
-    SmpButton_WrapButtonWidget(892);
-#if !RAGE_NATIVE_SETTINGS
-#line 175
-#endif
-    firstListHandle = SmpButton_CreateListWidget(885, 886);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, firstListHandle);
-    SmpButton_AppendListText(firstListHandle, GUEST_GET(g_toggleListClearLabel[0], u8 *));
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, void *), GUEST_GET(g_optionsFirstListPrimaryLabel, u8 *));
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, void *), GUEST_GET(g_optionsFirstListSecondaryLabel, u8 *));
-    settings = &g_gameSettings;
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->firstList, void *), settings->bloodMode);
-#else
-#line 177
-    g_optionsShortcutScreen->firstList = firstListHandle;
-    SmpButton_AppendListText(firstListHandle, g_toggleListClearLabel[0]);
-    SmpButton_AppendListText(g_optionsShortcutScreen->firstList, g_optionsFirstListPrimaryLabel);
-    SmpButton_AppendListText(g_optionsShortcutScreen->firstList, g_optionsFirstListSecondaryLabel);
-    settings = &g_gameSettings;
-    SmpButton_SelectListEntry(g_optionsShortcutScreen->firstList, settings->bloodMode);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 183
-#endif
-    secondListHandle = SmpButton_CreateListWidget(888, 889);
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, secondListHandle);
-    SmpButton_AppendListText(secondListHandle, GUEST_GET(g_optionsResolutionFirstChoiceLabels[0], u8 *));
-    if (Defs_GetMemorySize() != 0x400000) {
-        SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, void *), GUEST_GET(g_optionsResolutionSecondChoiceLabels, u8 *));
-        SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, void *), GUEST_GET(g_optionsResolutionThirdChoiceLabels, u8 *));
-    }
-    SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->secondList, void *), settings->slots[7].secondListMode);
-#else
-#line 185
-    g_optionsShortcutScreen->secondList = secondListHandle;
-    SmpButton_AppendListText(secondListHandle, g_optionsResolutionFirstChoiceLabels[0]);
-    if (Defs_GetMemorySize() != 0x400000) {
-        SmpButton_AppendListText(g_optionsShortcutScreen->secondList, g_optionsResolutionSecondChoiceLabels);
-        SmpButton_AppendListText(g_optionsShortcutScreen->secondList, g_optionsResolutionThirdChoiceLabels);
-    }
-    SmpButton_SelectListEntry(g_optionsShortcutScreen->secondList, settings->slots[7].secondListMode);
-#endif
-#line 192
-#endif
     slider = SmpSlider_CreateSliderWidget(890, 891, 128);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->slider, slider);
@@ -558,48 +476,14 @@ s32 Options_OpenOptionsScreen(void *node) {
         if (ScenarioSetup_IsCupSelected() == 0) {
             Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(node, 894), 1);
         }
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 201
-#endif
-        handle = Node_FindWidgetByResourceId(node, 896);
-        Widget_SetWidgetFlag100(handle, 1);
-        for (i = 0; i < 8; i++) {
-            if (settings->slots[i].enabled == 1 && settings->slots[i].controller == 1) {
-                Widget_SetWidgetFlag100(handle, 0);
-                break;
-            }
-        }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 209
-#endif
         break;
     case 1:
     case 2:
     case 3:
     case 4:
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 214
-#endif
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(node, 896), 1);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 215
-#endif
         Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(node, 894), 1);
         break;
     }
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 218
-#endif
-    SmpButton_WrapButtonWidget(896);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 219
-#endif
     SmpButton_WrapButtonWidget(893);
     SmpButton_WrapButtonWidget(894);
     SmpButton_WrapButtonWidget(895);
@@ -647,12 +531,8 @@ s32 Options_OpenOptionsScreen(void *node) {
     g_optionsShortcutScreen->prompt = prompt;
 #endif
 #line 236
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
-#else
-    Widget_SetWidgetFlag08(prompt, 1);
-#endif
     return 0;
 }
 
@@ -705,9 +585,7 @@ extern s32 ScenarioSetup_IsCupSelected(void);
 extern void Tsmos_DeactivateControllerState(void);
 extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 /* German Options_OpenOptionsScreen: the same options screen without the first (blood) list; the
    widget resource ids are 6..0x14 lower and settings is first taken after the memory-mode labels. */
 s32 Menu_OpenGameOptionsScreen(void *node) {
@@ -780,7 +658,6 @@ s32 Menu_OpenGameOptionsScreen(void *node) {
 #line 576
     g_optionsShortcutScreen->leftTab->x += rem;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     {
         MenuWidget *tabIcon = Node_FindWidgetByResourceId(
 #if __SIZEOF_POINTER__ > 4
@@ -793,7 +670,6 @@ s32 Menu_OpenGameOptionsScreen(void *node) {
             Widget_SetWidgetFlag08(tabIcon, 0);
         }
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab = Node_FindWidgetByResourceId(node, 898);
 #else
@@ -984,12 +860,8 @@ s32 Menu_OpenGameOptionsScreen(void *node) {
 #line 651
     g_optionsShortcutScreen->prompt = prompt;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
-#else
-    Widget_SetWidgetFlag08(prompt, 1);
-#endif
     return 0;
 }
 #endif

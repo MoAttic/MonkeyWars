@@ -33,9 +33,7 @@
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "RENDER/PLAYER_SPAWN_PLACEMENT.H"
 #include "COMMON/SHAREDPLAYER.H"
-#if RAGE_NATIVE_SETTINGS
 #include "renderer/r_interp.h"
-#endif
 #include "COMMON/INTEGERSTATE2C.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -1301,9 +1299,7 @@ void Playerai_InitializeMovementAndAim(void *playerObject) {
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
-#endif
 CQuatern Gobjinst_BuildActorAimQuaternion(void *actor);
 int Playerai_GetWeaponFireMode(AimPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
@@ -1366,20 +1362,12 @@ void Playerai_DispatchWeaponFireEffect(AimPlayer *aimPlayer, s32 effect) {
 #endif
 #if __SIZEOF_POINTER__ > 4
         N64cGuestPtr *gentries;
-#if RAGE_NATIVE_SETTINGS
         if (!aimPlayer->controlled && n64c_use_hd_weapon_models(g_playerWeaponClassMode)) gentries=&table->weaponClass;
-#else
-        if (!aimPlayer->controlled && g_playerWeaponClassMode == 1) gentries=&table->weaponClass;
-#endif
         else gentries=table->computerClasses;
         if (containsFire(gentries,effect)) goto fire;
 #else
 #line 879
-#if RAGE_NATIVE_SETTINGS
         if (!aimPlayer->controlled && n64c_use_hd_weapon_models(g_playerWeaponClassMode)) entries=&table->weaponClass;
-#else
-        if (!aimPlayer->controlled && g_playerWeaponClassMode == 1) entries=&table->weaponClass;
-#endif
         else entries=table->computerClasses;
         if (containsFire(entries,effect)) goto fire;
 #endif
@@ -1700,7 +1688,6 @@ void Player_PlacePlayerAtSpawnPoint(struct Player *player, s32 model, s32 scale,
 fallback:
     Scene_SetSelection(&g_world, model, scale);
 done:
-#if RAGE_NATIVE_SETTINGS
     {
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
         extern void n64c_f3d_camera_cut(const void *camera);
@@ -1712,7 +1699,6 @@ done:
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((Shared_ActorView *)player)->weapon);
     }
-#endif
     cell = Portal_FindNearestPointIndex(&g_navigationGraph, &((Shared_ActorView *)player)->position.vector);
 #if __SIZEOF_POINTER__ > 4
     (GUEST_GET(((Shared_ActorView *)player)->owner, AiController *))->current = cell;

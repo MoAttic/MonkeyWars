@@ -8,8 +8,8 @@ if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_sched_glue)
     add_test(NAME n64c_sched_glue COMMAND n64c_test_sched_glue)
     set_tests_properties(n64c_sched_glue PROPERTIES TIMEOUT 10 LABELS "unit;install")
 endif()
-# The Enhanced edition's options pages against mocked game menu code and the real settings seam.
-if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND NOT TARGET n64c_test_native_options)
+# The native options pages against mocked game menu code and the real settings seam.
+if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_native_options)
     add_executable(n64c_test_native_options tests/test_native_options.c code/ui/native_options_video_adv.c
         code/ui/native_options_sound.c)
     target_include_directories(n64c_test_native_options PRIVATE code code/ui code/sys/n64 tests "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
@@ -20,7 +20,7 @@ if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND NOT TARGET n6
 endif()
 # Every Options row through the pages, the real settings host of game_entry.c and settings.json on the disk, on change
 # and on Go Back, then read back by a fresh start (tests/settings_persistence).
-if(BUILD_TESTING AND RAGE_NATIVE_SETTINGS AND TARGET n64compat AND TARGET rw_native_settings AND TARGET shimmy
+if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET shimmy
    AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT TARGET test_settings_persistence)
     set(persist_dir "${PROJECT_SOURCE_DIR}/tests/settings_persistence")
     # The host and the pages each scenario runs on; the scenario unit names the target.
@@ -86,30 +86,23 @@ function(rage_settings_tests)
         target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}")
         target_link_libraries(test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(test_controls_store_v2)
-        if(RAGE_NATIVE_SETTINGS)
-            target_compile_definitions(test_controls_store_v2 PRIVATE RAGE_NATIVE_SETTINGS=1)
-            set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-native.txt")
-        else()
-            set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-classic.txt")
-        endif()
+        set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-native.txt")
         add_test(NAME controls_store_v2 COMMAND test_controls_store_v2
             "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2-settings.json" "${store_golden}")
         set_tests_properties(controls_store_v2 PROPERTIES LABELS unit)
-        if(RAGE_NATIVE_SETTINGS)
-            target_sources(test_bindings PRIVATE
-                "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
-                "${PROJECT_SOURCE_DIR}/code/sys/n64/framerate_settings.c"
-                "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c"
-                "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
-            if(WIN32)
-                target_link_libraries(test_bindings PRIVATE ws2_32)
-            endif()
-            target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}/boot")
-            target_compile_definitions(test_bindings PRIVATE RAGE_NATIVE_SETTINGS=1
-                RAGE_ENHANCED_DEFAULTS="${PROJECT_SOURCE_DIR}/packaging/linux/default.cfg")
+        target_sources(test_bindings PRIVATE
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/framerate_settings.c"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c"
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
+        if(WIN32)
+            target_link_libraries(test_bindings PRIVATE ws2_32)
         endif()
+        target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}/boot")
+        target_compile_definitions(test_bindings PRIVATE
+            RAGE_ENHANCED_DEFAULTS="${PROJECT_SOURCE_DIR}/packaging/linux/default.cfg")
     endif()
-    if(RAGE_NATIVE_SETTINGS AND NOT TARGET n64c_test_quick_match)
+    if(NOT TARGET n64c_test_quick_match)
         add_executable(n64c_test_quick_match "${PROJECT_SOURCE_DIR}/tests/common/test_quick_match.c"
             "${PROJECT_SOURCE_DIR}/code/sys/n64/quick_match.c")
         target_include_directories(n64c_test_quick_match PRIVATE "${PROJECT_SOURCE_DIR}/code"
@@ -119,7 +112,7 @@ function(rage_settings_tests)
         add_test(NAME n64c_quick_match COMMAND n64c_test_quick_match)
         set_tests_properties(n64c_quick_match PROPERTIES LABELS unit TIMEOUT 10)
     endif()
-    if(RAGE_NATIVE_SETTINGS AND NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
+    if(NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
         # The debug flavour's game layer start (debug_boot.c) with fakes of the two functions it sets and the switch reader.
         add_executable(n64c_test_debug_boot "${PROJECT_SOURCE_DIR}/tests/common/test_debug_boot.c"
             "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${N64C_SHIM_DIR}/debug/n64c_debug_switches.c")
@@ -130,16 +123,14 @@ function(rage_settings_tests)
         add_test(NAME n64c_debug_boot COMMAND n64c_test_debug_boot)
         set_tests_properties(n64c_debug_boot PROPERTIES LABELS unit TIMEOUT 10)
     endif()
-    if(RAGE_NATIVE_SETTINGS)
-        # Match the rig's unit-options target and test name conventions.
-        foreach(test IN ITEMS framerate bindings binding_menu)
-            if(TARGET test_${test} AND NOT TARGET n64c_test_${test})
-                add_custom_target(n64c_test_${test} DEPENDS test_${test})
-                add_test(NAME n64c_${test} COMMAND test_${test})
-                set_tests_properties(n64c_${test} PROPERTIES LABELS unit)
-            endif()
-        endforeach()
-    endif()
+    # Match the rig's unit-options target and test name conventions.
+    foreach(test IN ITEMS framerate bindings binding_menu)
+        if(TARGET test_${test} AND NOT TARGET n64c_test_${test})
+            add_custom_target(n64c_test_${test} DEPENDS test_${test})
+            add_test(NAME n64c_${test} COMMAND test_${test})
+            set_tests_properties(n64c_${test} PROPERTIES LABELS unit)
+        endif()
+    endforeach()
 endfunction()
 
 if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET test_model_bindings)

@@ -79,7 +79,15 @@ include(cmake/deps.cmake)
 include(cmake/shim.cmake)
 include(cmake/profile.cmake)
 include(cmake/warnings.cmake)
-include(cmake/native_settings.cmake)
+# The shim's input code reads the controls store through native_controls.h (NativeControls_Get). This library is
+# that store, so every consumer of the shim links it, with or without the game build.
+# It also holds the native JSON reader and writer (native_json.c) that the settings file and the mods read.
+include("${N64C_SHIM_DIR}/cmake/afile.cmake")
+add_library(rw_native_controls STATIC "${RAGE_PORT_DIR}/native_json.c" "${RAGE_PORT_DIR}/native_controls.c")
+target_include_directories(rw_native_controls PUBLIC "${RAGE_PORT_DIR}" PRIVATE "${N64C_SHIM_DIR}")
+target_link_libraries(rw_native_controls PRIVATE rw_afile Threads::Threads)
+rw_warnings(rw_native_controls)
+set_target_properties(rw_native_controls PROPERTIES C_STANDARD 11)
 if(BUILD_TESTING)
     set(RAGE_INSTALL_TEST_DEFAULT ON)
 else()

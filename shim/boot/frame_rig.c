@@ -35,14 +35,12 @@ void n64c_frame_rig_picture(int interpolated)
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC,&now);
     fprintf(fps_trace,"%ld,%lld,%d",n64c_tas_poll_count(),(long long)now.tv_sec*1000000000ll+now.tv_nsec,interpolated);
-#if RAGE_NATIVE_SETTINGS
     int x,y;
     n64c_f3d_shown_cursor(F3D,&x,&y);
     fprintf(fps_trace,",%d,%d",x,y);
     uint64_t tiles[N64C_TRACE_TILES_X*N64C_TRACE_TILES_Y];
     n64c_f3d_tile_hashes(F3D,tiles);
     for (unsigned i=0;i<N64C_TRACE_TILES_X*N64C_TRACE_TILES_Y;i++) fprintf(fps_trace,",%llx",(unsigned long long)tiles[i]);
-#endif
     fputc('\n',fps_trace);
 }
 void n64c_frame_rig_shot(void)
@@ -264,9 +262,7 @@ void n64c_frame_rig_live_open(void)
     if (fps_trace) { fclose(fps_trace);fps_trace=NULL; }
     if (trace_path && *trace_path && (fps_trace=fopen(trace_path,"w"))) {
         fputs("poll,monotonic_ns,interpolated",fps_trace);
-#if RAGE_NATIVE_SETTINGS
         fputs(",cursor_x_quarters,cursor_y_quarters",fps_trace);
-#endif
         fputc('\n',fps_trace);
     }
 }

@@ -4,9 +4,7 @@
 /* Maps an id from 1 to 33 to the address of its data block, returning 0 for any other id. */
 #include "TYPES.H"
 #include "MENU/EVENT.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 
 
@@ -77,11 +75,7 @@ void *Level_GetScreenEventTable(s32 id) {
     case 33:
         return g_Frontend_DispatchNodePairMenuEventAddress;
     default:
-#ifdef RAGE_NATIVE_SETTINGS
         return NativeOptions_PageDispatcher(id); /* 0 for an id that is no page of the port's either */
-#else
-        return 0;
-#endif
     }
 }
 #if VERSION_US

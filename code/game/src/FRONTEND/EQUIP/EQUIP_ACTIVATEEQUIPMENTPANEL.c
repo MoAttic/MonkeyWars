@@ -143,7 +143,6 @@ void Equip_MoveEquipmentColumn(s32 player, s32 direction) {
     }
     Frontend_SelectEquipmentColumn(player, column);
 }
-#if RAGE_NATIVE_SETTINGS
 /* Puts player p's column cursor on the given column in one step, as the pointer asks. It leaves the current column the
    way Equip_MoveEquipmentColumn does and selects the target through Frontend_SelectEquipmentColumn. */
 void Equip_SelectEquipmentColumn(s32 player, s32 column) {
@@ -162,7 +161,6 @@ void Equip_SelectEquipmentColumn(s32 player, s32 column) {
         Widget_SetWidgetFlag08(Node_FindWidgetByResourceId(window, g_equipmentPrimaryWidgetIds[player][current].value), 0);
     Frontend_SelectEquipmentColumn(player, column);
 }
-#endif
 #line 142
 
 /* Step an equipment choice, rejecting duplicates and the locked item 15. */

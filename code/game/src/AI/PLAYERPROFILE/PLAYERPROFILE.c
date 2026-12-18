@@ -323,21 +323,17 @@ extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_enable_all_unlocks(void);
-#endif
 void Player_SetAchievementFlag2F(Profile *player, s32 achievementIndex) {
     Defs_SetBitValue(player->unlockFlags, achievementIndex, 1);
 }
 
 s32 Player_HasProfileUnlockFlag(u8 *profileBytes, s32 unlockIndex)
 {
-#if RAGE_NATIVE_SETTINGS
   if (n64c_enable_all_unlocks())
   {
     return 1;
   }
-#endif
   if (unlockIndex == 16)
   {
     return 1;
@@ -380,11 +376,9 @@ s32 Player_GetProfileAchievementFlag(Profile *profile, s32 achievementIndex) {
     u8 *achievementBits;
     s32 index = achievementIndex;
 
-#if RAGE_NATIVE_SETTINGS
     if (n64c_enable_all_unlocks()) {
         return 1;
     }
-#endif
     switch (index) {
     case 16:
         achievementBits = &profile->achievementFlags[46];

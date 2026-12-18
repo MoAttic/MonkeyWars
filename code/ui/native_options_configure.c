@@ -9,7 +9,6 @@
  * When a gamepad is selected, TEST VIBRATION is the first selectable option under the two selectors, followed by gamepad
  * tuning options. When KEYBOARD AND MOUSE is selected, keyboard and mouse tuning options are shown without TEST VIBRATION.
  * All 0 to 100 percent options render as bar fill sliders with centered smaller menu font in an inverse shade. */
-#if RAGE_NATIVE_SETTINGS
 #ifndef CONFIGURE_RUNTIME
 
 enum {
@@ -554,4 +553,3 @@ static void configure_frame(OptLive *live)
 }
 
 #endif /* CONFIGURE_RUNTIME */
-#endif /* RAGE_NATIVE_SETTINGS */

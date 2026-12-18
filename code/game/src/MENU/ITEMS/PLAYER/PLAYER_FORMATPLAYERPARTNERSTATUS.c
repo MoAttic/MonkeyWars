@@ -71,9 +71,7 @@ s32 Player_RestoreControlsOrCreateMenu(void *first, void *second, void *third) {
 
 #include "MENU/PLAYER_STATUS_TEXT.H"
 #include "TYPES.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/KILL_LINE.H"
-#endif
 
 /* Formats a player's status line into a menu field's text through Libc_FormatString (sprintf): one message when the player is its own partner, otherwise a message chosen by the player's mode at 0x12F0 (0 to 6), naming the partner's character from 0x84 of its record at 0x5D8 when there is a partner. */
 #if __SIZEOF_POINTER__ > 4
@@ -163,16 +161,13 @@ s32 Player_FormatPlayerPartnerStatus(Item *item, Owner *owner) {
     if (player->partner == player) {
 #endif
         Libc_FormatString(text, playerStatusText0());
-#if RAGE_NATIVE_SETTINGS
         Player_CollapseKillSpaces(text);
-#endif
 #if __SIZEOF_POINTER__ > 4
     } else if (GUEST_GET(player->partner, struct StatusPlayer *) != 0) {
 #else
 #line 141
     } else if (player->partner != 0) {
 #endif
-#if RAGE_NATIVE_SETTINGS
         char partnerName[16];
         const char *format = NULL;
 #if __SIZEOF_POINTER__ > 4
@@ -195,52 +190,6 @@ s32 Player_FormatPlayerPartnerStatus(Item *item, Owner *owner) {
             Libc_FormatString(text, format, partnerName);
             Player_CollapseKillSpaces(text);
         }
-#else
-        switch (player->mode) {
-#if __SIZEOF_POINTER__ > 4
-        case 0: Libc_FormatString(text, playerStatusText1(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 143
-        case 0: Libc_FormatString(text, playerStatusText1(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        case 1: Libc_FormatString(text, playerStatusText2(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 144
-        case 1: Libc_FormatString(text, playerStatusText2(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        case 2: Libc_FormatString(text, playerStatusText3(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 145
-        case 2: Libc_FormatString(text, playerStatusText3(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        case 3: Libc_FormatString(text, playerStatusText4(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 146
-        case 3: Libc_FormatString(text, playerStatusText4(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        case 4: Libc_FormatString(text, playerStatusText5(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 147
-        case 4: Libc_FormatString(text, playerStatusText5(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        case 5: Libc_FormatString(text, playerStatusText6(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 148
-        case 5: Libc_FormatString(text, playerStatusText6(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-#if __SIZEOF_POINTER__ > 4
-        case 6: Libc_FormatString(text, playerStatusText7(), &((Shared_PlayerSettingsRecord *)GUEST_GET(GUEST_GET(player->partner, struct StatusPlayer *)->record, char *))->name); break;
-#else
-#line 149
-        case 6: Libc_FormatString(text, playerStatusText7(), &((Shared_PlayerSettingsRecord *)player->partner->record)->name); break;
-#endif
-        }
-#endif
     } else {
         switch (player->mode) {
         case 0: Libc_FormatString(text, playerStatusText8()); break;
@@ -251,9 +200,7 @@ s32 Player_FormatPlayerPartnerStatus(Item *item, Owner *owner) {
         case 5: Libc_FormatString(text, playerStatusText13()); break;
         case 6: Libc_FormatString(text, playerStatusText14()); break;
         }
-#if RAGE_NATIVE_SETTINGS
         Player_CollapseKillSpaces(text);
-#endif
     }
     return 0;
 }

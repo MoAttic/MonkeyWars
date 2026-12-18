@@ -12,14 +12,12 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
 /* 80265370.CPP */
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_lights.h"
 #include "gfx/n64c_particle_lights.h"
 /* The N64cWorldLightKind of a pool light descriptor (PLAYER_UPDATEPLAYEREFFECTLIGHTS.c). */
 extern s32 Player_EffectLightKind(const void *pattern);
 /* Adds the lava lights of a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
 extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
-#endif
 #line 14
 extern u32 osMemSize;
 #ifdef RAGE_NO_SDK_AUDIO
@@ -478,7 +476,6 @@ void Defs_SetupPointLights(char *view) {
     s32 i;
     s32 x;
 
-#if RAGE_NATIVE_SETTINGS
     {
         const GameplayCamera *cam = (const GameplayCamera *)view;
         n64c_lights_begin_frame();
@@ -487,9 +484,6 @@ void Defs_SetupPointLights(char *view) {
         /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, n64c_lava_lights.h). */
         Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
     }
-#else
-#line 398
-#endif
 #if __SIZEOF_POINTER__ > 4
     node = GUEST_PTR(Gdynlight_GetFirstLight(&g_dynamicLightPool), LightNode *);
 #else
@@ -538,7 +532,6 @@ void Defs_SetupPointLights(char *view) {
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = data->falloff;
             g_pointLightBuffer[i + g_pointLightBufferOffset].near = data->near;
             g_pointLightBuffer[i + g_pointLightBufferOffset].range = 32640;
-#if RAGE_NATIVE_SETTINGS
             {
                 /* The sphere that holds the light's own reach: Gdynlight_AccumulateLightDirections lights an actor
                  * whose summed axis distance is under the falloff, a diamond inside the sphere of that radius. The
@@ -551,9 +544,6 @@ void Defs_SetupPointLights(char *view) {
                                       (f32)data->color[1] * (1.0f / 255.0f), (f32)data->color[2] * (1.0f / 255.0f),
                                       node->intensity, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);
             }
-#else
-#line 423
-#endif
         } else {
             g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = -0x8000;
         }

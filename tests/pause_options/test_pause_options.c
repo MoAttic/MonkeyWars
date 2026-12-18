@@ -22,10 +22,8 @@ extern s32 Menu_AnimateTabOptionsMenu(void);
 extern s32 Frontend_ActivateCompactOptionsPage(void);
 extern s32 Frontend_ConsumeTabOptionsEvent(void);
 extern void Menu_SetFocusedElement(s32 id);
-#if RAGE_NATIVE_SETTINGS
 extern s32 Menu_UpdateSoundOptionsScreen(void);
 extern void Menu_SyncDrawViewportBounds(void);
-#endif
 
 Shared_MenuReply g_selectionMessageReply;
 s32 g_selectionMessageStage;
@@ -121,7 +119,6 @@ static Element restored_focus = {.id = TAB_FOCUS, .kind = FOCUS_KIND};
 static Element *expected_leave = &initial_focus;
 static Element *expected_enter = &restored_focus;
 static MenuWidget pak_icon, header, prompt, footer, rumble_icon;
-#if RAGE_NATIVE_SETTINGS
 static MenuWidget marker, left_tab, right_tab;
 static int enhanced_menus = 1;
 static int cinema_in_window;
@@ -173,7 +170,6 @@ void Node_SetDisplayClipBounds(s32 width, s32 height)
     g_frontendViewportWidth = width - 1;
     g_frontendViewportHeight = height - 1;
 }
-#endif
 static int leave_count, enter_count, activation_count;
 
 void *Node_GetScreenData(s32 owner)
@@ -199,30 +195,16 @@ s32 Frontend_GetMenuImageState(Shared_OptionsScreen *state) { assert(state == &t
 void Tsmos_ActivateControllerState(void) { ++activation_count; }
 
 /* These operations belong to screen loading, rendering, or transitions outside this fixture. */
-#if RAGE_NATIVE_SETTINGS
 int Cinema_IsSequenceInWindow(void) { return cinema_in_window; }
-#else
-int Cinema_IsSequenceInWindow(void) { abort(); }
-#endif
-#if RAGE_NATIVE_SETTINGS
 void SmpFlicker_StartFlicker(void *title, int count) { assert(title == &title_token && count == 4); ++flicker_starts; }
 s32 SmpFlicker_IsFlickerIdle(struct FlickerActivityView *title) { assert(title == (void *)&title_token); return 1; }
 void SmpFlicker_RestoreFlickerValue(struct FlickerRestoreView *title) { assert(title == (void *)&title_token); ++flicker_restores; }
-#else
-void SmpFlicker_StartFlicker(void *title, int count) { (void)title; (void)count; abort(); }
-s32 SmpFlicker_IsFlickerIdle(struct FlickerActivityView *title) { (void)title; abort(); }
-void SmpFlicker_RestoreFlickerValue(struct FlickerRestoreView *title) { (void)title; abort(); }
-#endif
 void Cache_SetResourceActivityState(unsigned int state) { (void)state; abort(); }
 int Cache_GetResourceActivityState(void) { abort(); }
 void Pools_ResetActorPools(void *actor, s32 reset) { (void)actor; (void)reset; abort(); }
 void Player_InitializePlayerPool(void *actor, s32 a, s32 b) { (void)actor; (void)a; (void)b; abort(); }
 void Scene_LoadLevelResources(void *world, s32 a, s32 b) { (void)world; (void)a; (void)b; abort(); }
-#if RAGE_NATIVE_SETTINGS
 s32 SoundElement_PlayFlatSound(s32 id) { ++flat_sounds; last_flat_sound = id; return 0; }
-#else
-s32 SoundElement_PlayFlatSound(s32 id) { (void)id; abort(); }
-#endif
 void Smos_DispatchDescendantScreenEvent(struct ScreenEventTreeNode *node, s32 event,
                                         s32 value, s32 argument, s32 context, s32 recurse)
 {
@@ -242,14 +224,12 @@ void SmXlate_SwitchScreen(s32 owner)
         ++pause_switches;
         return;
     }
-#if RAGE_NATIVE_SETTINGS
     if (screens[0].owner == GAME_PAGE_TAB_OPTIONS && manager.current == 0 &&
         (NativeOptions_IsTabSubmenuTransition(owner) || owner == 13)) {
         ++submenu_switches;
         last_submenu_switch = owner;
         return;
     }
-#endif
     assert(owner == screens[0].owner);
     assert(manager.current == 1);
     manager.screenChangePending = 1;
@@ -309,9 +289,7 @@ static void check_tab_restored(void)
     assert(g_selectionMessageReply.ready == 0);
     assert((pak_icon.flags & VISIBLE) != 0);
     assert((header.flags & VISIBLE) != 0);
-#if RAGE_NATIVE_SETTINGS
     assert((prompt.flags & VISIBLE) == 0 && (parent_root.flags & VISIBLE) != 0);
-#endif
     assert(GUEST_GET(screens[0].focus, Element *) == &restored_focus);
     assert(leave_count == 1 && enter_count == 1);
 }
@@ -334,7 +312,6 @@ static void compact_active(void)
     assert((parent_root.flags & VISIBLE) != 0 && GUEST_GET(screens[0].focus, Element *) == &initial_focus);
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* The dispatch callback runs ahead of the screen range. Publish the child's close there so the
  * parent sees a ready reply in this pass while widget lookup is still scoped to the child. */
 static s32 close_child(s32 event, s32 value, s32 argument, s32 context)
@@ -639,14 +616,12 @@ static void tab_draw_viewport_sync(void)
     assert(display_clip_updates == 2 && g_screenDrawWidth == 480 && g_screenDrawHeight == 240 &&
            g_frontendViewportWidth == 479 && g_frontendViewportHeight == 239);
 }
-#endif
 
 int main(int argc, char **argv)
 {
     assert(argc == 2);
     if (strcmp(argv[1], "tab_active") == 0) tab_active();
     else if (strcmp(argv[1], "compact_active") == 0) compact_active();
-#if RAGE_NATIVE_SETTINGS
     else if (strcmp(argv[1], "tab_video") == 0) gateway_return(GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO);
     else if (strcmp(argv[1], "tab_game") == 0) gateway_return(GAME_PAGE_TAB_OPTIONS, OPT_PAGE_GAME);
     else if (strcmp(argv[1], "compact_video") == 0) gateway_return(GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO);
@@ -657,7 +632,6 @@ int main(int argc, char **argv)
     else if (strcmp(argv[1], "tab_sound_submenu_transition") == 0) tab_sound_submenu_transition();
     else if (strcmp(argv[1], "tab_return_focus_preserved") == 0) tab_return_focus_preserved();
     else if (strcmp(argv[1], "tab_draw_viewport_sync") == 0) tab_draw_viewport_sync();
-#endif
     else abort();
     return 0;
 }

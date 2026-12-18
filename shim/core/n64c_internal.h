@@ -29,10 +29,8 @@ int n64c_pi_open(const char *rom_path);
 typedef int (*N64cPiReader)(void *context, u32 offset, void *out, u32 bytes);
 typedef int (*N64cPiRange)(void *context, size_t index, u32 *offset, u32 *bytes);
 void n64c_pi_set_reader(N64cPiReader reader, N64cPiRange range, void *context);
-#if RAGE_NATIVE_SETTINGS
 typedef void (*N64cPiOverlay)(u32 offset, void *out, u32 bytes);
 void n64c_pi_set_overlay(N64cPiOverlay overlay);
-#endif
 void n64c_pi_set_cart_layout(u32 menu_bytes, u32 audio_table);
 u32 n64c_pi_cart_menu_bytes(u32 compiled);
 u32 n64c_pi_cart_audio_table(u32 compiled);

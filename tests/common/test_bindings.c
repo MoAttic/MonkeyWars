@@ -2,13 +2,11 @@
 #include "client/in_bindings.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_menu.h"
 #include "sys/n64/framerate_settings.h"
 #include "sys/n64/native_settings_cvars.h"
 #include "sys/n64/resolution_settings.h"
 #include "sys/n64/update_check.h"
-#endif
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_gamepad.h>
 #include <SDL3/SDL_mouse.h>
@@ -164,7 +162,6 @@ static void persistence(void) {
           "native request round trips through real archive startup and load callback");
     Com_Shutdown(&common);
 }
-#if RAGE_NATIVE_SETTINGS
 bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySettings *effective,
                         char *error, size_t capacity) {
     (void)requested;
@@ -414,7 +411,6 @@ static void binding_contexts(void) {
     check(In_BindingsApply(&host) && !memcmp(&defaults, &map, sizeof map), "factory settings return after restart");
     Com_Shutdown(&common);
 }
-#endif
 
 /* Per input scheme bindings: one scheme for each pad, the keyboard and mouse slots of player 1 for the keyboard and mouse. */
 /* LOOK is a binding of its own: the pad holds the right stick on the look actions beside the C buttons, the PC layout
@@ -850,12 +846,10 @@ int main(void) {
     store_migration();
     pad_schemes();
     pad_look();
-#if RAGE_NATIVE_SETTINGS
     enhanced_defaults();
     binding_contexts();
     binding_pages();
     menu_preferences_persist();
-#endif
     printf("bindings: %u checks; 23 invalid commands; real archive and restart; mock file/log only\n", checks);
     return 0;
 }

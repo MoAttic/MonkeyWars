@@ -21,7 +21,6 @@ extern char g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
 extern void osContGetQuery(void *);
 extern void osContReset(void *, void *);
-#if RAGE_NATIVE_SETTINGS
 extern s32 n64c_cont_rescan(void *, void *);
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
@@ -39,7 +38,6 @@ static void Control_FollowPortPresence(void) {
         g_controllerProfiles[i].mode = mode;
     }
 }
-#endif
 void Control_ReadControllerStates(void) {
     ControllerProfile *summary;
     s32 i;
@@ -49,9 +47,7 @@ void Control_ReadControllerStates(void) {
     case 0:
         osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
         osContGetReadData(g_controllerPadData);
-#if RAGE_NATIVE_SETTINGS
         Control_FollowPortPresence();
-#endif
         g_combinedControllerProfile.port = -1;
         g_combinedControllerProfile.connected = 0;
         g_combinedControllerProfile.stickX = 0;

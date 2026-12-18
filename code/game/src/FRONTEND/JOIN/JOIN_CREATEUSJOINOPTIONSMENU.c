@@ -1,9 +1,5 @@
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 #define FromTabBotOptions(owner) NativeOptions_IsTabBotParent(owner)
-#else
-#define FromTabBotOptions(owner) owner == 22
-#endif
 #include "COMMON/SCREEN.H"
 #include "include_asm.h"
 

@@ -18,7 +18,6 @@ void guLookAt(void *mtx, f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32 zAt
 /* fovy in degrees. perspNorm (may be NULL) receives 65536 * 2 / (near + far) as a u16 (0xFFFF when near + far <= 2). */
 void guPerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
 void guPerspective(void *mtx, u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
-#if RAGE_NATIVE_SETTINGS
 void n64c_gu_set_fov(int degrees);
 /* How much wider or taller than the cartridge's 4:3 picture the window is (1 or more). The gameplay camera culls its
  * frustum across that full picture (Hor+ horizontally, Vert+ vertically) so no visible edge pops geometry early. */
@@ -34,7 +33,6 @@ f32 n64c_gu_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_s
  * grow to hold the projected far face (far_plane, fovy and aspect, the lens the camera draws with), then by the window's
  * Hor+ and Vert+ widening so no visible edge pops geometry early. Returns 1 when either extent changed, else 0. */
 int n64c_gu_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *half_y);
-#endif
 /* sinf and cosf bit for bit as the cartridge computes them (0 for |x| >= 2^28 and NaN), sqrtf from libm (exact). */
 f32 n64c_sinf(f32 x);
 f32 n64c_cosf(f32 x);

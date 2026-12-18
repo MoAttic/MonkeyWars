@@ -252,7 +252,6 @@ s32 Frontend_IncreasePlayerCount(void *a0, void *a1, void *a2, s32 press) {
         return 0;
     }
     MarkMenuEventHandled();
-#if RAGE_NATIVE_SETTINGS
     {
         s32 limit = Control_CountConnectedControllers();
 #if __SIZEOF_POINTER__ > 4
@@ -266,29 +265,6 @@ s32 Frontend_IncreasePlayerCount(void *a0, void *a1, void *a2, s32 press) {
             object->count = 1;
         }
     }
-#else
-#if __SIZEOF_POINTER__ > 4
-    if (Control_IsControllerConnected(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count) == press) {
-#else
-#line 166
-    if (Control_IsControllerConnected(g_playerCountScreen->count) == press) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        object = GUEST_GET(g_playerCountScreen, SettingsScreenState *);
-#else
-#line 167
-        object = g_playerCountScreen;
-#endif
-        if (object->count < Control_CountConnectedControllers()) {
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count++;
-#else
-#line 169
-            g_playerCountScreen->count++;
-#endif
-        }
-    }
-#endif
 #if __SIZEOF_POINTER__ > 4
     XStdio_FormatBuffer(GUEST_GET(g_playerCountScreen, SettingsScreenState *)->text, s_playerCountFormat, GUEST_GET(g_playerCountScreen, SettingsScreenState *)->count);
 #else

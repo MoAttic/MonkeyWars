@@ -40,12 +40,8 @@ extern void *SetN64_SpawnModelEffect(void *, void *, s32, CVector3, CVector3, s3
 #define SetN64_SpawnModelEffect(a, b, c, rotation, position, owner, lifetime) \
     SetN64_SpawnModelEffect(a, b, c, *(CVector3 *)&(rotation), *(CVector3 *)&(position), owner, lifetime)
 #line 33
-#if RAGE_NATIVE_SETTINGS || defined(VERSION_DE)
 #include "PORT/CENSORED_EFFECTS.H"
-#endif
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_censored_models_active(void);
-#endif
 
 #if __SIZEOF_POINTER__ > 4
 void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOwner *host, s32 unused, CVector3 position, Extra spawnParams) {
@@ -70,11 +66,9 @@ void Events_SpawnAttachedEffect(EffectSpawnSourceView *source, Shared_ParticleOw
         return;
     }
 #endif
-#if RAGE_NATIVE_SETTINGS
     if (Censored_IsAttachedEffect(spawn.kind) && n64c_censored_models_active()) {
         return;
     }
-#endif
     if (source->active == 0) {
         velocity.x = 0;
         velocity.y = 0;

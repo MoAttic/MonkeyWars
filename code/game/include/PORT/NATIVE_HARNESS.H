@@ -4,9 +4,8 @@
 /* The round end the harness asks for, each through the cartridge's own path: the clock runs out (the time limit path of
  * Playerai_UpdateRoundLimits), or the first human reaches the score limit (Player_CheckScoreLimit, the win a trial needs). */
 enum { NATIVE_HARNESS_END_NONE, NATIVE_HARNESS_END_TIME_UP, NATIVE_HARNESS_END_WIN };
-#if RAGE_NATIVE_SETTINGS
 int NativeHarness_TakeRoundEnd(int kind);
-/* One statement each, so a call sits on an existing source line and the 1:1 edition's lines stay where they are. */
+/* One statement each, so a call sits on an existing source line. */
 #define NATIVE_HARNESS_ROUND_CLOCK(time_limit) \
     do { \
         if ((time_limit) > 0.0f && NativeHarness_TakeRoundEnd(NATIVE_HARNESS_END_TIME_UP)) (time_limit) = 0.001f; \
@@ -18,15 +17,11 @@ int NativeHarness_TakeRoundEnd(int kind);
             return 1; \
         } \
     } while (0)
-#else
-#define NATIVE_HARNESS_ROUND_CLOCK(time_limit) ((void)0)
-#define NATIVE_HARNESS_SCORE_WIN(human_won) ((void)0)
-#endif
 
-/* Enhanced edition only (RAGE_NATIVE_SETTINGS). The scenario harness (code/sys/n64/harness) asks the game for a match
+/* The scenario harness (code/sys/n64/harness) asks the game for a match
  * through these calls, and the game answers them at the points where the cartridge itself starts one. The harness
  * variant of the program links harness.c; every other program links harness_off.c, whose calls answer 0, so a shipped
- * game never starts a match the player did not ask for. The 1:1 edition compiles none of the calls. Plain ints only:
+ * game never starts a match the player did not ask for. Plain ints only:
  * the game's units and the host's read the same struct. */
 
 enum {

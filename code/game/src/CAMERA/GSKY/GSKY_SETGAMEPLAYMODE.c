@@ -21,13 +21,11 @@ void Gsky_SetGameplayMode(void *gameplayCamera, s16 requestedMode) {
     ((GameplayCamera *)gameplayCamera)->elapsed = 0;
     ((GameplayCamera *)gameplayCamera)->state = 0;
     ((GameplayCamera *)gameplayCamera)->stateCounter = 0;
-#if RAGE_NATIVE_SETTINGS
     {
         /* A new camera mode starts from its own place: the picture before it is not a step toward this one. */
         extern void n64c_f3d_camera_cut(const void *camera);
         n64c_f3d_camera_cut(gameplayCamera);
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     fn = GUEST_GET_CB(g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0], FuncPtr);
 #else

@@ -9,9 +9,7 @@
 #include "TYPES.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "FRONTEND/FRONTEND_DISPATCHNODEPAIRMENUEVENT.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 #if defined(VERSION_EU_X)
 extern void SmpButton_WrapButtonWidget(int id);
@@ -41,11 +39,7 @@ s32 Frontend_UpdateTimedTransition(void) {
     case MENU_TIMED_TRANSITION_SWITCH_SCREEN:
         switch (g_gameSettings.controllerMode) {
         case 0:
-#ifdef RAGE_NATIVE_SETTINGS
             time = Menu_ResolveMatchExitScreen(20);
-#else
-            time = 20;
-#endif
             break;
         case 2:
             time = 15;

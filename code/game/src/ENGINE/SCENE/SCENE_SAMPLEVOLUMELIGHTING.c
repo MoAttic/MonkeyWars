@@ -17,9 +17,7 @@ extern _Bool n64c_pack_ram_records(const void *, int, unsigned int *, unsigned i
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "CINEMA/CINEMA.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* Collects up to 10 light volumes holding a point from the world sector whose x/z extent holds it, returning their
  * count through total (0 outside every sector). */
@@ -763,7 +761,6 @@ void Scene_ShowResultsGoal(void) {
     copyLevelName(&g_world, g_selectedLevelId, name, 63);
     Cinema_AddMessage(name);
     if (currentGame()->controllerMode == 0) {
-#ifdef RAGE_NATIVE_SETTINGS
         char modeLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];
         char descLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];
         char limitLine[NATIVE_QUICK_INTRO_LINE_CAPACITY];
@@ -772,7 +769,6 @@ void Scene_ShowResultsGoal(void) {
             Cinema_AddMessage(descLine);
             Cinema_AddMessage(limitLine);
         }
-#endif
         return;
     }
     levelGoal = &g_currentResultMode; /* kind (0 rounds, 1 laps, 2 single laps, 3 targets), then the target goal */

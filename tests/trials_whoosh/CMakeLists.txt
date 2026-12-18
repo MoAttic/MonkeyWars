@@ -16,7 +16,6 @@ add_executable(test_trials_whoosh test_trials_whoosh.c ${game_units})
 target_include_directories(test_trials_whoosh PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/shim/boot")
 target_compile_options(test_trials_whoosh PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_compile_definitions(test_trials_whoosh PRIVATE RAGE_NATIVE_SETTINGS=1)
 target_link_options(test_trials_whoosh PRIVATE "LINKER:--gc-sections")
 add_test(NAME trials_whoosh COMMAND test_trials_whoosh)
 set_tests_properties(trials_whoosh PROPERTIES LABELS unit)

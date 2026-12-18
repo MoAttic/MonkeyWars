@@ -3,7 +3,7 @@
  * three sides.
  *
  *  1. The game's movement, jump, swim, wade, gravity, drag and collision sources carry no port code (no
- *     RAGE_NATIVE_SETTINGS branch, no n64c_ call but the guest pointer helpers, no field of view or widescreen name), and
+ *     n64c_ call but the guest pointer helpers, no field of view or widescreen name), and
  *     the numeric literals of each, in order, still hash to the values recorded here. A physics constant, a motion curve
  *     or a formula term cannot change without this test failing. To record a deliberate change to the original sources
  *     (never a port change), run the test with --print and paste the lines.
@@ -122,7 +122,7 @@ static void fingerprint(const char *text, size_t size, unsigned *literals, uint6
  * record are the one exception, they move addresses and never a value. */
 static const char *port_name(const char *text, size_t size)
 {
-    static const char *const names[] = {"RAGE_NATIVE_SETTINGS", "WideScale", "WideClip", "cull_widening", "cull_heightening",
+    static const char *const names[] = {"WideScale", "WideClip", "cull_widening", "cull_heightening",
                                         "FieldOfView", "fovY", "fovy", "g_fov"};
     for (size_t n = 0; n < sizeof names / sizeof names[0]; ++n) if (strstr(text, names[n])) return names[n];
     for (size_t i = 0; i + 5 < size; ++i)

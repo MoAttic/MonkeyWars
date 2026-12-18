@@ -22,7 +22,6 @@
 #include <string.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "fov:%d: %s\n", __LINE__, #x); exit(1); } } while (0)
 
-#if RAGE_NATIVE_SETTINGS
 #define RADIANS_PER_DEGREE 0.017453292519943295
 static const double game_aspect = 1.333333;
 static const f32 far_plane = 7168.0f;
@@ -240,10 +239,3 @@ int main(void)
     puts("fov projection: Hor+ and Vert+ relations, camera effects, zoom, culling, ORIGINAL and layouts hold");
     return 0;
 }
-#else
-int main(void)
-{
-    puts("fov projection: skipped, the field of view belongs to RAGE_NATIVE_SETTINGS");
-    return 0;
-}
-#endif

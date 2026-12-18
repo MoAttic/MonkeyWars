@@ -70,9 +70,7 @@ extern unsigned char g_localPlayerProfiles[];
 extern void Defs_SetBitValue(u8 *, s32, s32);
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_enable_all_unlocks(void);
-#endif
 
 s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event) {
     s32 views;
@@ -295,7 +293,6 @@ void Results_LoadTrialCompletionFlags(void) {
         } while (i < 36);
         break;
     }
-#if RAGE_NATIVE_SETTINGS
     if (n64c_enable_all_unlocks()) {
         for (i = 0; i < 36; i++) {
 #if __SIZEOF_POINTER__ > 4
@@ -305,7 +302,6 @@ void Results_LoadTrialCompletionFlags(void) {
 #endif
         }
     }
-#endif
     Results_RefreshTrialCatalogueWidgets();
 }
 

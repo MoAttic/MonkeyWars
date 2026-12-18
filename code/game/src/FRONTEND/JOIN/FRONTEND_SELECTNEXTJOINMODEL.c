@@ -1,10 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 #define FromTabBotOptions(owner) NativeOptions_IsTabBotParent(owner)
-#else
-#define FromTabBotOptions(owner) owner == 22
-#endif
 #include "include_asm.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
@@ -54,9 +50,6 @@ char s_FrontendSelectnextjoinmodelIANIMGText[8] =
    g_joinRequestEntries, copies the name of the entry the found id selects in that variant row to 0x10, redraws through Join_UpdateJoinRequestDisplay and plays sound
    0xE81. Returns zero. */
 
-#if !RAGE_NATIVE_SETTINGS
-#line 49
-#endif
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_courseOptionsScreen;
 #else

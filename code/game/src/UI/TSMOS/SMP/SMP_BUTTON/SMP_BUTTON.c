@@ -161,7 +161,6 @@ void SmpButton_AppendListText(struct MenuListWidget *menu, u8 *text) {
     menu->count++;
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 extern void MarkMenuEventHandled(void);
 extern s32 SmpButton_SelectNextListEntry(struct MenuKeyListView *, void *, void *, s32);
@@ -213,12 +212,10 @@ static void SmpButton_NoteListMoved(struct MenuKeyListView *menu) {
         }
     }
 }
-#endif
 s32 SmpButton_DispatchListEvent(void *widget, s32 eventId, s32 eventData0, s32 eventData1, s32 eventData2) {
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_listButtonEventTable;
 
-#if RAGE_NATIVE_SETTINGS
     if (eventId == 1) {
         MarkMenuEventHandled();
         if ((((Shared_Item *)widget)->flags & 0x100) == 0) {
@@ -226,7 +223,6 @@ s32 SmpButton_DispatchListEvent(void *widget, s32 eventId, s32 eventData0, s32 e
         }
         return 0;
     }
-#endif
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(row->handler)!= 0) {
@@ -386,9 +382,7 @@ s32 SmpButton_SelectNextListEntry(struct MenuKeyListView *menu, void *second, vo
 #endif
 #line 251
         SoundElement_PlayFlatSound(3713);
-#if RAGE_NATIVE_SETTINGS
         SmpButton_NoteListMoved(menu);
-#endif
         return 0;
     }
     return 0;
@@ -416,18 +410,14 @@ s32 SmpButton_SelectPreviousListEntry(struct MenuKeyListView *menu, void *second
 #endif
 #line 266
         SoundElement_PlayFlatSound(3713);
-#if RAGE_NATIVE_SETTINGS
         SmpButton_NoteListMoved(menu);
-#endif
         return 0;
     }
     return 0;
 }
 
 s32 SmpButton_DestroyListController(void *allocation) {
-#if RAGE_NATIVE_SETTINGS
     SmpButton_ForgetList(allocation);
-#endif
     Cache_FreeMemory(allocation);
     return 0;
 }

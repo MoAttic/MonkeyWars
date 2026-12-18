@@ -4,7 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef RAGE_NATIVE_SETTINGS
 #include "core/n64c_ranges.h"
 #include "input/n64c_control_labels.h"
 #include "ui/n64c_menu.h"
@@ -24,7 +23,6 @@ static bool native_commit(const N64cBinds *candidate, char *error, size_t capaci
     *n64c_input_binds() = *candidate;
     return n64c_input_binds_commit(error, capacity);
 }
-#endif
 
 static In_BindingMenuNotifyFn change_hook_fn;
 static void *change_hook_context;
@@ -52,7 +50,6 @@ static bool target(int player, int action, int slot) {
     return player >= 0 && player < N64C_PLAYERS && action >= 0 && action < N64C_ALL_ACT_COUNT &&
            slot >= 0 && slot < N64C_SLOT_COUNT;
 }
-#if RAGE_NATIVE_SETTINGS
 enum {
     MENU_BIND_DIGITS = 3,
     MENU_BIND_TEXT = (N64C_ALL_ACT_COUNT - N64C_ACT_MENU_UP) * N64C_SLOT_COUNT * MENU_BIND_DIGITS,
@@ -258,24 +255,18 @@ static bool archive_menu(In_BindingMenu *menu, const N64cBinds *requested)
     bindings->unsaved = bindings->unsaved || host.unsaved;
     return true;
 }
-#endif
 
 bool In_BindingMenuInit(In_BindingMenu *menu, In_Bindings *bindings) {
     if (!menu || !bindings || !bindings->common || !bindings->live || !bindings->common->running)
         return false;
-#if RAGE_NATIVE_SETTINGS
     if (!register_menu_archive(bindings)) return false;
-#endif
     *menu = (In_BindingMenu){.bindings = bindings};
-#ifdef RAGE_NATIVE_SETTINGS
     native_register(menu);
-#endif
     return true;
 }
 bool In_BindingMenuLoad(void *context, N64cBinds *binds) {
     In_BindingMenu *menu = context;
     if (!active(menu) || !binds) return false;
-#if RAGE_NATIVE_SETTINGS
     In_Bindings host = *menu->bindings;
     N64cBinds loaded;
     if (!In_BindingsLoad(&host, &loaded)) return false;
@@ -288,9 +279,6 @@ bool In_BindingMenuLoad(void *context, N64cBinds *binds) {
     schemes_from_store(&loaded);
     *binds = menu->bindings->accepted = loaded;
     return true;
-#else
-    return In_BindingsLoad(menu->bindings, binds);
-#endif
 }
 bool In_BindingMenuRequest(void *context, const N64cBinds *requested, char *error, size_t capacity) {
     In_BindingMenu *menu = context;
@@ -299,11 +287,7 @@ bool In_BindingMenuRequest(void *context, const N64cBinds *requested, char *erro
     /* Keep the menu diagnostic even when the registered host supplies its own
      * error buffer. The binding owner publishes neither cvars nor its live map
      * until its atomic archive write succeeds. */
-#if RAGE_NATIVE_SETTINGS
     bool accepted = archive_menu(menu, requested);
-#else
-    bool accepted = In_BindingsRequest(menu->bindings, requested, menu->error, sizeof(menu->error));
-#endif
     if (error && capacity && error != menu->error)
         snprintf(error, capacity, "%s", menu->error);
     if (accepted)
@@ -318,7 +302,6 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, N64cBin
         return false;
     if (!target(player, action, slot))
         return refuse(menu->error, sizeof(menu->error), "bindings: unsupported target");
-#if RAGE_NATIVE_SETTINGS
     if (n64c_action_is_menu(action)) {
         N64cBinds candidate;
         if (!In_BindingMenuLoad(menu, &candidate) || !n64c_binds_set(&candidate, player, action, slot, bind))
@@ -326,7 +309,6 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, N64cBin
         if (menu == native_menu) return native_commit(&candidate, menu->error, sizeof(menu->error));
         return In_BindingMenuRequest(menu, &candidate, menu->error, sizeof(menu->error));
     }
-#endif
     static const char *const devices[] = {"keyboard", "gamepad", "mouse"};
     const char *device = devices[n64c_bind_slot_device(slot)];
     char control[32] = "";
@@ -366,9 +348,7 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, N64cBin
         Com_CommandExecute(&staged.commands, 1) != 1 ||
         !n64c_bind_equal(&candidate.player[player].slot[action][slot], &bind))
         return refuse(menu->error, sizeof(menu->error), "bindings: command refused replacement");
-#ifdef RAGE_NATIVE_SETTINGS
     if (menu == native_menu) return native_commit(&candidate, menu->error, sizeof(menu->error));
-#endif
     return In_BindingMenuRequest(menu, &candidate, menu->error, sizeof(menu->error));
 }
 bool In_BindingMenuCapture(In_BindingMenu *menu, int player, int action, int slot) {
@@ -400,9 +380,7 @@ int In_BindingMenuPoll(In_BindingMenu *menu) {
 void In_BindingMenuCancel(In_BindingMenu *menu) {
     if (!menu)
         return;
-#ifdef RAGE_NATIVE_SETTINGS
     if (menu == native_menu) native_unwatch(menu);
-#endif
     if (menu->capturing)
         n64c_input_capture_cancel();
     menu->capturing = menu->pending = false;
@@ -426,7 +404,6 @@ bool In_BindingMenuUnbind(In_BindingMenu *menu, int player, int action, int slot
     return edit(menu, player, action, slot, (N64cBind){0});
 }
 
-#ifdef RAGE_NATIVE_SETTINGS
 enum { CAP_IDLE, CAP_START, CAP_WAITING, CAP_READY, CAP_CANCELLED, CAP_FAILED, CAP_STOP };
 static pthread_mutex_t native_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct {
@@ -1255,4 +1232,3 @@ unsigned n64c_native_menu_take(N64cOptions *now)
     pthread_mutex_unlock(&native_lock);
     return effective;
 }
-#endif

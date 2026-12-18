@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_menu.h"
 #include "fast3d/f3d_display.h"
 #include "native_options_rows.h"
@@ -284,4 +283,3 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = cursor_read, .write = cursor_write},
     {.kind = ROW_BACK},
 };
-#endif

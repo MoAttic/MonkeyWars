@@ -124,16 +124,10 @@ void Scene_DrawOpaqueActors(SceneActorUpdateLists *scene, void *camera) {
 
 
 extern void Particle_DrawRenderList(void *world, void *view);
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/PARTICLE_PASS.H"
 extern void Particle_DrawRenderListPass(void *world, void *view, ParticlePass pass);
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 void Scene_DrawWorldParticlesPass(void *world, void *view, ParticlePass pass) {
-#else
-void Scene_DrawWorldParticles(void *world, void *view) {
-#endif
     Gfx *cmd;
 
 #if __SIZEOF_POINTER__ > 4
@@ -165,18 +159,12 @@ void Scene_DrawWorldParticles(void *world, void *view) {
 #endif
     gSPMoveWord(cmd, G_MW_CLIP, 28, 0xFFFF);
     Geometry_BeginModelBatch();
-#if RAGE_NATIVE_SETTINGS
     Particle_DrawRenderListPass((char *)world + 6920, view, pass);
-#else
-    Particle_DrawRenderList((char *)world + 6920, view);
-#endif
     Geometry_FlushModelBatch();
 }
-#if RAGE_NATIVE_SETTINGS
 void Scene_DrawWorldParticles(void *world, void *view) {
     Scene_DrawWorldParticlesPass(world, view, ParticlePass_All());
 }
-#endif
 
 s32 Scene_FindModelIdIndex(struct Shared_World *world, s32 modelId)
 {

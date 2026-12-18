@@ -7,9 +7,7 @@
 #include "TYPES.H"
 #include "stddef.h"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* Calls InitFrontendMenus and then SmXlate_SwitchScreen with 1. */
 #if defined(VERSION_EU)
@@ -54,7 +52,6 @@ enum { PAUSE_MENU_FLAGGED_WIDGET_ID = 62 };
 #elif defined(VERSION_EU_X)
 enum { PAUSE_MENU_FLAGGED_WIDGET_ID = 64 };
 #endif
-#if RAGE_NATIVE_SETTINGS
 /* The pause screen's panel: the group of its rows, whose gradient is the dim backdrop that darkens the match. The port
  * draws that gradient across the whole target, so the screen tags it. The id is the panel's place in the archive page
  * (read from the US rev 1 page; the other editions' ids follow it as their flagged row's id does). */
@@ -62,7 +59,6 @@ enum { PAUSE_MENU_FLAGGED_WIDGET_ID = 64 };
 enum { PAUSE_MENU_PANEL_ID = 61 };
 #else
 enum { PAUSE_MENU_PANEL_ID = 59 };
-#endif
 #endif
 s32 Frontend_CreatePauseMenu(MenuWidget *root) {
     s32 *pauseMenuState;
@@ -87,9 +83,7 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
         root->x = 105;
     }
     Tsmos_ActivateControllerState();
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_TagFullTargetBackdrop(root, PAUSE_MENU_PANEL_ID);
-#endif
     if ((g_gameSettings.controllerMode != 0) || (ScenarioSetup_IsCupSelected() == 0)) {
 #if __SIZEOF_POINTER__ > 4
         Widget_SetWidgetFlag100((struct Widget *)Node_FindWidgetByResourceId(root, PAUSE_MENU_FLAGGED_WIDGET_ID), 1);
@@ -98,9 +92,7 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
         Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(root, PAUSE_MENU_FLAGGED_WIDGET_ID), 1);
 #endif
 #line 57
-#if RAGE_NATIVE_SETTINGS
         NativeOptions_RemovePauseSkipMap(root);
-#endif
     }
     g_gameSession.clockPaused = 1;
     return 0;

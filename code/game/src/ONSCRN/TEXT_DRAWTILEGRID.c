@@ -21,7 +21,6 @@ void OnScreen_DrawIntensityTexture(void *pTexture, int XPos, int YPos, int Textu
 void OnScreen_DrawScaledMaskedImage(void *pTexture, void *pOpacity, float XPos, float YPos, int TextureWidth, int TextureHeight, float ScaleX, float ScaleY);
 void OnScreen_DrawTextureWithOpacity(void *pTexture, void *pOpacity, int XPos, int YPos, int TextureWidth, int TextureHeight);
 
-#if RAGE_NATIVE_SETTINGS
 void Text_DrawTileGrid(void *handle, s32 index, s32 initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled);
 void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled) {
     void *resource;
@@ -77,7 +76,6 @@ void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32
         }
     }
 }
-#endif
 #line 19
 void Text_DrawTileGrid(void *handle, s32 index, s32 initialX, s16 initialY, f32 scaleX, f32 scaleY, s32 scaled) {
     void *resource;

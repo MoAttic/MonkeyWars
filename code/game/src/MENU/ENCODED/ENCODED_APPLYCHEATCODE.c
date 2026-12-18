@@ -73,7 +73,6 @@ s32 Encoded_ApplyCheatCode(void)
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_HARNESS.H"
 /* Each stored code is kept with every character xored with its index, so the code a player types is that text xored back.
  * Every code goes through the same check the entry screen runs, one at a time, so each one sets its own flags. */
@@ -102,4 +101,3 @@ int Encoded_ApplyEveryCheatCode(int *flags) {
     *flags = g_gameSettings.second;
     return matched;
 }
-#endif

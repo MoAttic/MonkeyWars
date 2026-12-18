@@ -1,10 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 #define FromTabBotOptions(owner) NativeOptions_IsTabBotParent(owner)
-#else
-#define FromTabBotOptions(owner) owner == 22
-#endif
 #include "FRONTEND/JOIN_RANDOMIZEJOINREQUESTENTRIES.H"
 #include "COMMON/MENULISTSCREEN.H"
 #include "include_asm.h"
@@ -21,9 +17,6 @@
 
 /* Counts the four player records whose byte 0x78 is one and returns 3, 2 or 1 for one, two or three such players, otherwise zero. */
 
-#if !RAGE_NATIVE_SETTINGS
-#line 16
-#endif
 extern unsigned char g_playerSettings[];
 #define g_playerSettings STORAGE_VIEW(g_playerSettings, PlayerFrontendCountOpenPlayerSlots [])
 
@@ -407,7 +400,6 @@ s32 Join_SelectNextJoinRow(s32 unusedObject, s32 unusedEvent, s32 unusedEventDat
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/INTEGERSTATE530.H"
 #include "PORT/MENU_POINTER_IDS.H"
 static const MenuPointerIds k_pointer_ids = MENU_POINTER_IDS_RUNNING;
@@ -460,9 +452,6 @@ void Frontend_BotPointerSelect(int row)
     screen->timer = 0;
     SoundElement_PlayFlatSound(3712);
 }
-#else
-#line 261
-#endif
 
 s32 Join_CycleJoinRequestRank(s32 unused0, s32 unused1, u32 eventData, s32 eventValue) {
     s32 rowByteOffset;

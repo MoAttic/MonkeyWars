@@ -13,9 +13,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/AIPROFILE.H"
 #include "GREGION/GREGION.H"
-#if RAGE_NATIVE_SETTINGS
 #include "renderer/r_interp.h"
-#endif
 
 extern void BuildDirectionMatrix(void *matrix, CVector3 *direction);
 extern f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z);
@@ -238,11 +236,7 @@ extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 /* Builds a particle's display matrix: its size scaled for camera depth and field of view, the drawn-only part of its
  * sine wobble, its orientation (model particles) or roll and tilt (sprites), its placement for its alignment, and the
  * quiver of a stuck particle, then packs the result into the fixed-point matrix the display list loads. */
-#if RAGE_NATIVE_SETTINGS
 void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth, f32 fovY) {
-#else
-void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth) {
-#endif
     f32 orientation[16], basis[16], local[16], world[16], quivering[16];
     CVector3 position;
     CVector3 up;
@@ -283,11 +277,7 @@ void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, Gam
 #endif
 #line 236
     if (camera != 0) {
-#if RAGE_NATIVE_SETTINGS
         scale = particleFovScale(particle, depth, fovY);
-#else
-        scale = particleCameraScale(particle, depth, camera);
-#endif
     } else {
         scale = 1.0f;
     }
@@ -494,14 +484,10 @@ void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, Gam
         final = world;
     }
     Graphu64_ConvertMatrixToFixed(final, out);
-#if RAGE_NATIVE_SETTINGS
     R_InterpGlobalRecord((uint64_t)(uintptr_t)particle, R_INTERP_PARTICLE, (uint32_t)((uintptr_t)camera >> 3),
                          (uint64_t)(uint32_t)particle->inst.type, (uintptr_t)out, (const float *)final,
                          R_INTERP_FLAG_NONE);
-#endif
 }
-#if RAGE_NATIVE_SETTINGS
 void Particle_BuildMatrix(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth) {
     Particle_BuildMatrixFov(particle, out, camera, depth, camera != 0 ? camera->fovY : 0.0f);
 }
-#endif

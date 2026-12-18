@@ -1,10 +1,10 @@
 #ifndef PORT_NATIVE_OPTIONS_H
 #define PORT_NATIVE_OPTIONS_H
-/* Enhanced edition only (RAGE_NATIVE_SETTINGS): options pages the port builds in source instead of reading them
+/* Options pages the port builds in source instead of reading them
    from the menu archive. A page has a screen id above the archive's pages; the four places that index the archive
    by screen id ask here first (Node_AcquireArchiveEntry, Node_GetScreenData and Node_IsValidScreenIndex,
    Node_ReleaseReferencedBuffer, Level_GetScreenEventTable), and SmXlate_SwitchScreen asks which screen an id
-   opens. Defined in code/ui/native_options.c. The 1:1 build never includes this file. */
+   opens. Defined in code/ui/native_options.c. */
 int NativeOptions_IsPage(int id);          /* 1 when id is one of the port's pages */
 void NativeOptions_AcquirePage(int id);    /* counts a use; the first use builds the page's nodes */
 void *NativeOptions_PageData(int id);      /* the page's root node, 0 while it is not acquired */
@@ -189,7 +189,7 @@ void NativeOptions_DetachSoundPercentLabels(void);
 /* Pause Menu (screen 1): take Skip Map out and lay the other rows out in menu order in Enhanced mode. */
 void NativeOptions_RemovePauseSkipMap(void *root);
 
-#if RAGE_NATIVE_SETTINGS && defined(N64C_DECOMP_NATIVE_H)
+#if defined(N64C_DECOMP_NATIVE_H)
 #define NativeOptions_Gateway NativeControlOptions_Gateway
 #endif
 

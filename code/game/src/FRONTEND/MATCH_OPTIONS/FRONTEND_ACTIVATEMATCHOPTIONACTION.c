@@ -23,9 +23,7 @@ extern struct MatchOptionsScreen *g_matchOptionsScreen;
 extern s32 SmpButton_GetListSelection(void *);
 extern s32 N64Eng_GetNumericWidgetValue(void *);
 extern s32 Frontend_GetMenuImageState(void *);
-#ifdef RAGE_NATIVE_SETTINGS
 extern void ScenarioSetup_HideOptionsCue(void);
-#endif
 
 /* Refreshes the option block g_gameSettings from the menu g_matchOptionsScreen points to: the bytes at 0x24 to
    0x27 from the values N64Eng_GetNumericWidgetValue reports for its items at 0x28, 0x24, 0x2C and 0x30, and the
@@ -422,9 +420,7 @@ s32 Frontend_ActivateMatchOptionAction(void) {
         Frontend_StoreMatchOptionWidgets();
         Frontend_SyncMatchJoinSlots(0);
         Join_SeatJoinRequests();
-#ifdef RAGE_NATIVE_SETTINGS
         ScenarioSetup_HideOptionsCue();
-#endif
         Random_SetMenuChoiceResult(25);
         Menu_ReturnToPreviousScreen();
         Tsmos_DeactivateControllerState();

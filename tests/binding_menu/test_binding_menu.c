@@ -818,6 +818,120 @@ static N64cInputLoadFn registered_load;
 static N64cInputRequestFn registered_request;
 static bool refuse_registration;
 static unsigned games, unbinds, watches;
+static N64cBinds window_binds;
+static In_BindingMenu *window_menu;
+static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
+N64cBinds *n64c_input_binds(void) { return &window_binds; }
+int n64c_input_pad_label_swap(const char *pad_id) { (void)pad_id; return 0; }
+const char *n64c_input_port_pad_id(int port) { (void)port; return ""; }
+bool n64c_input_binds_commit(char *error, size_t capacity) {
+    if (In_BindingMenuRequest(window_menu, &window_binds, error, capacity)) return true;
+    window_binds = window_menu->bindings->accepted;
+    return false;
+}
+void n64c_bind_label(const N64cBind *bind, char *out, size_t capacity) { (void)bind; (void)out; (void)capacity; }
+int n64c_look_current_scheme(int player) { (void)player; return 2; }
+unsigned n64c_menu_take(N64cOptions *now) { (void)now; return 0; }
+N64cMenuPresentation n64c_menu_presentation(void) { return (N64cMenuPresentation){0}; }
+unsigned n64c_menu_current(void) { return 0; }
+int n64c_menu_match_running(void) { return 0; }
+bool n64c_input_assign_bind(void *context, N64cInputAssignLoadFn load, N64cInputAssignRequestFn request) {
+    (void)context; (void)load; (void)request; return true;
+}
+void n64c_input_match_lock(int locked) { (void)locked; }
+int n64c_input_devices(N64cInputDevice *out, int capacity) { (void)out; (void)capacity; return 0; }
+int n64c_input_assign_is_auto(void) { return 1; }
+unsigned n64c_input_last_pad_serial(void) { return 0; }
+const char *n64c_input_last_pad(void) { return ""; }
+bool n64c_input_assign_set(const char *id, int player, char *error, size_t capacity) {
+    (void)id; (void)player; (void)error; (void)capacity; return true;
+}
+bool n64c_input_assign_auto(char *error, size_t capacity) { (void)error; (void)capacity; return true; }
+int n64c_input_identify(const char *id) { (void)id; return 1; }
+void n64c_input_configure_pulse_player(int player) { (void)player; }
+void n64c_input_focus_heartbeat(const char *id, int player) { (void)id; (void)player; }
+bool n64c_input_assign_player_plug(int player, bool on, char *error, size_t capacity) {
+    (void)player; (void)on; (void)error; (void)capacity; return true;
+}
+bool n64c_input_assign_player_give(int player, const char *id, char *error, size_t capacity) {
+    (void)player; (void)id; (void)error; (void)capacity; return true;
+}
+void n64c_input_assign_stage(bool staged) { (void)staged; }
+bool n64c_input_assign_save(char *error, size_t capacity) { (void)error; (void)capacity; return true; }
+bool n64c_input_refresh_devices(void) { return true; }
+bool n64c_input_assign_plug(const char *id, int on, char *error, size_t capacity) {
+    (void)id; (void)on; (void)error; (void)capacity; return true;
+}
+bool n64c_input_assign_defaults(const char *id, char *error, size_t capacity) {
+    (void)id; (void)error; (void)capacity; return true;
+}
+void NativeControls_Get(N64cControlSettings *out) { *out = controls_store; }
+bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity) {
+    (void)why; (void)capacity; controls_store = *settings; return true;
+}
+bool NativeControls_Write(NativeJson *document, const N64cControlSettings *settings) {
+    (void)document; (void)settings; return false;
+}
+N64cStoredPad *N64cControls_FindPad(N64cControlSettings *settings, const char *id) {
+    for (int i = 0; i < settings->pad_count; ++i)
+        if (!strcmp(settings->pads[i].id, id)) return &settings->pads[i];
+    return NULL;
+}
+N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *id) {
+    for (int i = 0; i < settings->pad_count; ++i)
+        if (!strcmp(settings->pads[i].id, id)) return &settings->pads[i];
+    N64cStoredPad *pad = &settings->pads[settings->pad_count++];
+    snprintf(pad->id, sizeof pad->id, "%s", id);
+    pad->player = N64C_CTL_UNSET;
+    return pad;
+}
+NativeJson *NativeJson_Object(void) { return NULL; }
+char *NativeJson_Dump(const NativeJson *value, int indent, size_t *length) {
+    (void)value; (void)indent; (void)length; return NULL;
+}
+void NativeJson_Free(NativeJson *value) { (void)value; }
+void Mods_Open(const char *user, const char *fs_game, ModSave save) { (void)user; (void)fs_game; (void)save; }
+void Mods_Close(void) {}
+void Mods_Follow(const char *fs_game) { (void)fs_game; }
+bool NativeSettings_Load(Com_Context *common) { (void)common; return true; }
+bool NativeSettings_Flush(void) { return true; }
+void NativeSettings_Stage(void) {}
+void NativeSettings_Keep(Com_Context *common) { (void)common; }
+bool NativeSettings_Dirty(Com_Context *common) { (void)common; return false; }
+bool NativeSettings_Restore(Com_Context *common) { (void)common; return false; }
+bool NativeSettings_Commit(Com_Context *common) { (void)common; return true; }
+void NativeSettings_Discard(Com_Context *common) { (void)common; }
+bool n64c_options_reload(void) { return true; }
+size_t n64c_base_version_count(void) { return 0; }
+const char *n64c_base_version_id(int index) { (void)index; return NULL; }
+int n64c_base_version_index(const char *id) { (void)id; return 0; }
+int n64c_advanced_video_parse(N64cAdvancedVideoField field, const char *text) {
+    (void)field; return text ? (int)strtol(text, NULL, 10) : 0;
+}
+bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested, char *error, size_t capacity) {
+    (void)requested; (void)error; (void)capacity; return true;
+}
+void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings) { (void)settings; }
+void n64c_brightness_commit(int brightness) { (void)brightness; }
+bool n64c_output_apply(const N64cOutputSettings *requested, N64cOutputSettings *effective,
+                       char *error, size_t capacity) {
+    (void)error; (void)capacity; *effective = *requested; return true;
+}
+void n64c_boot_frame_output(const char *renderer, const char *adapter) { (void)renderer; (void)adapter; }
+void n64c_boot_frame_audio(const char *device, const char *channels, const char *spatial) {
+    (void)device; (void)channels; (void)spatial;
+}
+void n64c_control_scheme_set(int scheme) { (void)scheme; }
+void n64c_settings_video_caps(unsigned available) { (void)available; }
+bool SDL_GetEventFilter(SDL_EventFilter *filter, void **context) {
+    *filter = NULL; *context = NULL; return false;
+}
+void SDL_SetEventFilter(SDL_EventFilter filter, void *context) { (void)filter; (void)context; }
+SDL_Keymod SDL_GetModState(void) { return 0; }
+Uint64 SDL_GetTicks(void) { return 0; }
+bool SDL_RunOnMainThread(SDL_MainThreadCallback callback, void *userdata, bool wait_complete) {
+    (void)callback; (void)userdata; (void)wait_complete; return true;
+}
 const InstGame inst_game = {.package = "test"};
 bool Sys_CrashInstall(const Sys_CrashConfig *config) { (void)config; return true; }
 bool Sys_CrashIsInstalled(void) { return false; }
@@ -954,6 +1068,7 @@ bool n64c_input_host_bind(void *context, N64cInputLoadFn load, N64cInputRequestF
         return false;
     check(!registered_context, "single registered context");
     registered_context = context;
+    window_menu = context;
     registered_load = load;
     registered_request = request;
     return true;
@@ -962,6 +1077,7 @@ void n64c_input_host_unbind(void) {
     In_BindingMenu *menu = registered_context;
     check(menu && menu->bindings->common->files.root[0], "unbind precedes common teardown");
     registered_context = NULL;
+    window_menu = NULL;
     registered_load = NULL;
     registered_request = NULL;
     ++unbinds;
@@ -1013,7 +1129,8 @@ static void display_archive_round_trip(void) {
         check(Com_Init(&common, "user", "user") &&
               CL_ResolutionInit(&settings.resolution, &common, NULL, NULL) &&
               CL_FramerateInit(&settings.framerate, &common, 0, NULL, NULL, NULL, NULL) &&
-              CL_FramerateInitDisplay(&common.cvars), "open display archive through the entry's adapters");
+              CL_FramerateInitDisplay(&common.cvars) &&
+              register_native_settings(&common.cvars), "open display archive through the entry's adapters");
         Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
         check(load_settings(&settings, &options), "the entry loads the display archive");
         if (restarting) {
@@ -1050,11 +1167,12 @@ int main(void) {
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "host init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingMenuInit(&menu, &host), "adapter init");
+    window_menu = &menu;
     check(!In_BindingMenuInit(NULL, &host) && !In_BindingMenuInit(&menu, NULL), "invalid init");
     check(In_BindingMenuLoad(&menu, &loaded) && !memcmp(&live, &loaded, sizeof(live)), "load callback");
     check(!In_BindingMenuApply(&menu) && menu.error[0], "apply needs replacement");
     check(!In_BindingMenuCapture(&menu, -1, 0, 0) && !In_BindingMenuCapture(&menu, 4, 0, 0) &&
-          !In_BindingMenuCapture(&menu, 0, N64C_ACT_COUNT, 0), "target bounds");
+          !In_BindingMenuCapture(&menu, 0, N64C_ALL_ACT_COUNT, 0), "target bounds");
     capture_available = false;
     check(!In_BindingMenuCapture(&menu, 0, 0, 0) && !menu.capturing, "unavailable capture");
     capture_available = true;

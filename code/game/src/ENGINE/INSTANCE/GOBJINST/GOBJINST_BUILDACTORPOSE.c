@@ -19,9 +19,7 @@
 #include "FX/ACTOR_POSE_ANGLE_TABLE.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
-#if RAGE_NATIVE_SETTINGS
 #include "renderer/r_interp.h"
-#endif
 
 _Static_assert(__builtin_offsetof(Shared_PosePartEntry, u.b.flags) == 0x65, "model part flag offset");
 
@@ -319,15 +317,12 @@ static inline void quatToMtx(PoseMatrix m, CQuatern *q, CVector3 *t) {
 }
 
 static inline void packMtx(u32 *out, PoseMatrix m) {
-#if RAGE_NATIVE_SETTINGS
     extern u32 n64c_f32_to_u32(f32);
-#endif
     u32 *hi = out;
     u32 *lo = out + 8;
     u32 e1;
     u32 e2;
 
-#if RAGE_NATIVE_SETTINGS
         e1 = n64c_f32_to_u32(m[0][0]);
         e2 = n64c_f32_to_u32(m[0][1]);
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
@@ -360,40 +355,6 @@ static inline void packMtx(u32 *out, PoseMatrix m) {
         e2 = 65536;
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-#else
-        e1 = (u32)m[0][0];
-        e2 = (u32)m[0][1];
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[0][2];
-        e2 = 0;
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[1][0];
-        e2 = (u32)m[1][1];
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[1][2];
-        e2 = 0;
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[2][0];
-        e2 = (u32)m[2][1];
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[2][2];
-        e2 = 0;
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[3][0];
-        e2 = (u32)m[3][1];
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-        e1 = (u32)m[3][2];
-        e2 = 65536;
-        *hi++ = (e1 & 0xFFFF0000) | (e2 >> 16);
-        *lo++ = (e1 << 16) | (e2 & 0xFFFF);
-#endif
 
 }
 
@@ -771,7 +732,6 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                 } else {
                     packMtx(out, *cur);
                 }
-#if RAGE_NATIVE_SETTINGS
                 {
                     const PoseMatrix *src = scaled ? &m : cur;
                     const float inv_fix = 1.0f / 65536.0f;
@@ -787,7 +747,6 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
                                          ((uint64_t)(uint32_t)actor->animationResourceId << 16) | (uint32_t)count,
                                          (uintptr_t)out, bone_f32, R_INTERP_FLAG_NONE);
                 }
-#endif
             }
             dt = osGetCount() - g_actorPoseTiming.start;
             if (g_gameFrameCounter != g_actorPoseTiming.frame) {

@@ -1,12 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "../mixer/audio_game_players.h"
 #include "COMMON/ALBANK_S.H"
+#include "COMMON/SOUNDVOICEPOOL.H"
+#include "mods.h"
 
 #undef NDEBUG
 #include <assert.h>
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
+
+const AudioPlaybackContextView g_soundElementContext;
+float *Mods_LoadMusic(unsigned id, unsigned rate, size_t *frames)
+{
+    (void)id;
+    (void)rate;
+    (void)frames;
+    return NULL;
+}
+void Mods_FreeMusic(float *samples) { (void)samples; }
 
 extern void rw_audio_csp_new(void *, const void *);
 extern void rw_audio_cseq_new(void *, const void *, const uint32_t *, int);

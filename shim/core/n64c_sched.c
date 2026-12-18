@@ -286,7 +286,6 @@ static GuestMqWait *guest_mq_wait_for(void *mq, int create)
     for (int i = 0; i < guest_mq_wait_count; i++)
         if (guest_mq_waits[i].mq == mq) return &guest_mq_waits[i];
     if (!create) return NULL;
-#if RAGE_NATIVE_SETTINGS
     /* Sleeping threads keep pointers into this array. Reuse holes without moving a live queue. */
     for (int i = 0; i < guest_mq_wait_count; ++i) {
         if (!guest_mq_waits[i].mq) {
@@ -294,7 +293,6 @@ static GuestMqWait *guest_mq_wait_for(void *mq, int create)
             return &guest_mq_waits[i];
         }
     }
-#endif
     if (guest_mq_wait_count == GUEST_MQ_CAP) n64c_memory_stop("mesg-wait-table-full");
     GuestMqWait *w = &guest_mq_waits[guest_mq_wait_count++];
     w->mq = mq;
@@ -303,7 +301,6 @@ static GuestMqWait *guest_mq_wait_for(void *mq, int create)
     w->fullqueue = NULL;
     return w;
 }
-#if RAGE_NATIVE_SETTINGS
 void n64c_guest_release_queue(void *mq)
 {
     pthread_mutex_lock(&big);
@@ -314,7 +311,6 @@ void n64c_guest_release_queue(void *mq)
     }
     pthread_mutex_unlock(&big);
 }
-#endif
 static int is_guest_mq(const void *mq)
 {
     return mq != NULL && guest_mq_wait_for((void *)mq, 0) != NULL;
@@ -356,17 +352,7 @@ void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *buf, s32 count)
 #if __SIZEOF_POINTER__ > 4
     /* A host layout queue: the game creates its own through n64c_guest_osCreateMesgQueue. A guest queue that stood at this
      * address (a stack the guest has left) is gone, and its record with it. */
-#if RAGE_NATIVE_SETTINGS
     n64c_guest_release_queue(mq);
-#else
-    pthread_mutex_lock(&big);
-    for (int i = 0; i < guest_mq_wait_count; i++)
-        if (guest_mq_waits[i].mq == (void *)mq) {
-            guest_mq_waits[i] = guest_mq_waits[--guest_mq_wait_count];
-            break;
-        }
-    pthread_mutex_unlock(&big);
-#endif
 #endif
     memset(mq, 0, sizeof *mq);
     mq->msgCount = count;

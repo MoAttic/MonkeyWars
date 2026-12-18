@@ -139,10 +139,6 @@ s32 Selection_CancelCharacterConfirmation(s32 unused0, s32 unused1, s32 entryId)
     confirmationState = selectionEntry->confirmationState;
     switch (confirmationState) {
     case 1:
-#if !RAGE_NATIVE_SETTINGS
-#line 132
-        if (g_gameSettings.controllerMode != 1) {
-#endif
 #if __SIZEOF_POINTER__ > 4
             GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase = 5;
 #else
@@ -160,10 +156,6 @@ s32 Selection_CancelCharacterConfirmation(s32 unused0, s32 unused1, s32 entryId)
 #else
 #line 135
             g_characterSelectionMenu->result = 3;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 136
-        }
 #endif
         break;
     case 3:

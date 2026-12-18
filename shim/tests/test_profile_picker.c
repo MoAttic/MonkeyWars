@@ -66,13 +66,8 @@ int main(void)
     for (size_t i = 0; i < sizeof moves / sizeof moves[0]; ++i) {
         owner = PROFILE_PICKER;
         sample(moves[i].button, 0, 0, 0);
-#if RAGE_NATIVE_SETTINGS
         CHECK(event_count == 1);
         check_event(0, moves[i].event, 1, moves[i].magnitude);
-#else
-        CHECK(event_count == 4);
-        check_event(0, moves[i].event, 1, 10000);
-#endif
         sample(moves[i].button, moves[i].button, 0, 0);
         CHECK(event_count == 0);
         sample(0, moves[i].button, 0, 0);
@@ -85,14 +80,12 @@ int main(void)
     }
 
     owner = PROFILE_PICKER;
-#if RAGE_NATIVE_SETTINGS
     sample(PAD_LEFT | PAD_RIGHT, 0, 0, 0);
     CHECK(event_count == 0);
     sample(PAD_RIGHT, 0, -67, 0);
     CHECK(event_count == 1);
     check_event(0, LEFT, 1, -6700);
     sample(0, PAD_RIGHT, 0, 0);
-#endif
     sample(PAD_A, 0, 0, 0);
     CHECK(event_count == 3);
     check_event(0, 1, 11, 0);

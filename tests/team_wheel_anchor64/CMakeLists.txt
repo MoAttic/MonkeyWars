@@ -22,7 +22,7 @@ set_source_files_properties(test_team_wheel_anchor64.c PROPERTIES
 set(target test_team_wheel_anchor64)
 add_executable(${target} test_team_wheel_anchor64.c "${wheel}")
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
-target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
+target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")
 if(RAGE_SANITIZERS)

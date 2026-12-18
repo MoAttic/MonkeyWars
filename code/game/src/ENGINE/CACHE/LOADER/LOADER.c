@@ -1,5 +1,5 @@
 #include "n64c_guest_os.h"
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
 #include "core/n64c_completion_queue.h"
 #endif
 #include "COMMON/CARTRIDGEREADWORKER.H"
@@ -104,9 +104,7 @@ void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *cartridgeReadWorker
         remaining -= length;
     } while (remaining != 0);
 #if __SIZEOF_POINTER__ > 4
-#if RAGE_NATIVE_SETTINGS
     n64c_guest_release_queue(queue);
-#endif
     n64c_guest_unpin(queue_pin);
 #endif
 }

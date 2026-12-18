@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Enhanced edition's options pages (RAGE_NATIVE_SETTINGS; the 1:1 build never compiles this file). A page is
+/* The native options pages. A page is
  * written here as a list of rows and is run by the game's own menu machinery: its nodes are a private copy of one
  * of the game's archive pages (the look: frame, fade, title flicker, focus bar, font), whose own option rows are
  * taken out and replaced by one copy of the archive's button row or list row per row of the list. The game's

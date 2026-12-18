@@ -418,7 +418,6 @@ s32 Frontend_DispatchEquipmentEvent(void *eventTarget, s32 eventId, s32 eventCod
 #include "COMMON/TRIPLE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "COMMON/WIDGETRECAT1A.H"
@@ -429,7 +428,6 @@ extern s32 g_frontendViewportHeight;
 extern void Combine_BindImageTexture(void *texture);
 extern void N64Eng_GetClipBounds(s32 *left, s32 *top, s32 *right, s32 *bottom);
 extern void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 width, f32 height, s32 c0, s32 c1, s32 c2, s32 c3);
-#endif
 #undef g_fallbackScreenMessageEmitter
 extern unsigned char g_fallbackScreenMessageEmitter[];
 #define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, float [])
@@ -449,7 +447,6 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
     float *screen;
     if (menu->shown == 1) {
         frame = menu->frame;
-#if RAGE_NATIVE_SETTINGS
         /* Sprite 103 has 12 frames (0..11). Frame 12 (the final whoosh tick and the Quit/Back hold frame) would wrap
          * via 12 % 12 in OnScreen_GetImageEntry back to the nearly transparent frame 0, flashing the menu before exit.
          * Cover the entire viewport in solid opaque color stretched edge-to-edge instead. */
@@ -488,7 +485,6 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
 #endif
             return;
         }
-#endif
         screen = g_fallbackScreenMessageEmitter;
         OnScreen_SetupTextRendering();
         Geometry_SetModePreset(21);
@@ -519,7 +515,6 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
 #line 342
         gDPSetPrimColor(g_displayListCursor++, 0, 0, 0xE0, 0, 0, 0xFF);
 #endif
-#if RAGE_NATIVE_SETTINGS
         {
 #if __SIZEOF_POINTER__ > 4
             const void *wideBegin = GUEST_GET(g_displayListCursor, const void *);
@@ -539,10 +534,6 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             }
 #endif
         }
-#else
-        OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
-                         a * 9.0f, b * 4.0f, 1);
-#endif
     }
 }
 

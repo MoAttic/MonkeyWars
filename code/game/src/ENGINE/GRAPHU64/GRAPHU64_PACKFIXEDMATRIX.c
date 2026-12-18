@@ -244,30 +244,13 @@ void Graphu64_MultiplyMatrices(f32 *out, f32 *left, f32 *right)
 }
 
 void GraphU64_PackFixedMatrix(f32 *src, PackedMatrixWords *dst) {
-#if RAGE_NATIVE_SETTINGS
     /* Use the same bounded signed 16.16 conversion as the other host matrices.
      * The guest enables invalid-operation traps, including for float-to-int. */
     extern void guMtxF2L(f32 [4][4], void *);
     guMtxF2L((f32 (*)[4])src, dst);
-#else
-    u32 *upper = dst->upper;
-    u32 *lower = dst->lower;
-    f32 value;
-    s32 a;
-    s32 b;
-    value = (src[(0) * 2]) * (g_fullFixedMatrixElement0ConversionConstants[0]); if (!(g_fullFixedMatrixElement0ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement0ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(0) * 2 + 1]) * (g_fullFixedMatrixElement1ConversionConstants[0]); if (!(g_fullFixedMatrixElement1ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement1ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(1) * 2]) * (g_fullFixedMatrixElement2ConversionConstants[0]); if (!(g_fullFixedMatrixElement2ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement2ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(1) * 2 + 1]) * (g_fullFixedMatrixElement3ConversionConstants[0]); if (!(g_fullFixedMatrixElement3ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement3ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(2) * 2]) * (g_fullFixedMatrixElement4ConversionConstants[0]); if (!(g_fullFixedMatrixElement4ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement4ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(2) * 2 + 1]) * (g_fullFixedMatrixElement5ConversionConstants[0]); if (!(g_fullFixedMatrixElement5ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement5ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(3) * 2]) * (g_fullFixedMatrixElement6ConversionConstants[0]); if (!(g_fullFixedMatrixElement6ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement6ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(3) * 2 + 1]) * (g_fullFixedMatrixElement7ConversionConstants[0]); if (!(g_fullFixedMatrixElement7ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement7ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(4) * 2]) * (g_fullFixedMatrixElement8ConversionConstants[0]); if (!(g_fullFixedMatrixElement8ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement8ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(4) * 2 + 1]) * (g_fullFixedMatrixElement9ConversionConstants[0]); if (!(g_fullFixedMatrixElement9ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement9ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(5) * 2]) * (g_fullFixedMatrixElement10ConversionConstants[0]); if (!(g_fullFixedMatrixElement10ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement10ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(5) * 2 + 1]) * (g_fullFixedMatrixElement11ConversionConstants[0]); if (!(g_fullFixedMatrixElement11ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement11ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(6) * 2]) * (g_fullFixedMatrixElement12ConversionConstants[0]); if (!(g_fullFixedMatrixElement12ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement12ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(6) * 2 + 1]) * (g_fullFixedMatrixElement13ConversionConstants[0]); if (!(g_fullFixedMatrixElement13ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement13ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-    value = (src[(7) * 2]) * (g_fullFixedMatrixElement14ConversionConstants[0]); if (!(g_fullFixedMatrixElement14ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_fullFixedMatrixElement14ConversionConstants[1]); (a) |= 0x80000000; }; value = (src[(7) * 2 + 1]) * (g_fullFixedMatrixElement15ConversionConstants[0]); if (!(g_fullFixedMatrixElement15ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_fullFixedMatrixElement15ConversionConstants[1]); (b) |= 0x80000000; }; *upper = (a & 0xFFFF0000) | ((u32)b >> 16); *lower = (a << 16) | (b & 0xFFFF); upper++; lower++;
-#endif
 }
 
 void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
-#if RAGE_NATIVE_SETTINGS
     /* Use bounded signed 16.16 conversion with affine column 3 fixed to (0, 0, 0, 1). */
     extern void guMtxF2L(f32 [4][4], void *);
     f32 affine[4][4];
@@ -288,62 +271,6 @@ void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
     affine[3][2] = src[14];
     affine[3][3] = 1.0f;
     guMtxF2L(affine, dst);
-#else
-    u32 *upper = dst->upper;
-    u32 *lower = dst->lower;
-    f32 value;
-    s32 a;
-    s32 b;
-    value = (src[0]) * (g_affineFixedMatrixElement0ConversionConstants[0]); if (!(g_affineFixedMatrixElement0ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement0ConversionConstants[1]); (a) |= 0x80000000; };
-    value = (src[1]) * (g_affineFixedMatrixElement1ConversionConstants[0]); if (!(g_affineFixedMatrixElement1ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_affineFixedMatrixElement1ConversionConstants[1]); (b) |= 0x80000000; };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-
-    value = (src[2]) * (g_affineFixedMatrixElement2ConversionConstants[0]); if (!(g_affineFixedMatrixElement2ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement2ConversionConstants[1]); (a) |= 0x80000000; };
-    *upper = a & 0xFFFF0000;
-    *lower = a << 16;
-    upper++;
-    lower++;
-
-    value = (src[4]) * (g_affineFixedMatrixElement4ConversionConstants[0]); if (!(g_affineFixedMatrixElement4ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement4ConversionConstants[1]); (a) |= 0x80000000; };
-    value = (src[5]) * (g_affineFixedMatrixElement5ConversionConstants[0]); if (!(g_affineFixedMatrixElement5ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_affineFixedMatrixElement5ConversionConstants[1]); (b) |= 0x80000000; };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-
-    value = (src[6]) * (g_affineFixedMatrixElement6ConversionConstants[0]); if (!(g_affineFixedMatrixElement6ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement6ConversionConstants[1]); (a) |= 0x80000000; };
-    *upper = a & 0xFFFF0000;
-    *lower = a << 16;
-    upper++;
-    lower++;
-
-    value = (src[8]) * (g_affineFixedMatrixElement8ConversionConstants[0]); if (!(g_affineFixedMatrixElement8ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement8ConversionConstants[1]); (a) |= 0x80000000; };
-    value = (src[9]) * (g_affineFixedMatrixElement9ConversionConstants[0]); if (!(g_affineFixedMatrixElement9ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_affineFixedMatrixElement9ConversionConstants[1]); (b) |= 0x80000000; };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-
-    value = (src[10]) * (g_affineFixedMatrixElement10ConversionConstants[0]); if (!(g_affineFixedMatrixElement10ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement10ConversionConstants[1]); (a) |= 0x80000000; };
-    *upper = a & 0xFFFF0000;
-    *lower = a << 16;
-    upper++;
-    lower++;
-
-    value = (src[12]) * (g_affineFixedMatrixElement12ConversionConstants[0]); if (!(g_affineFixedMatrixElement12ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement12ConversionConstants[1]); (a) |= 0x80000000; };
-    value = (src[13]) * (g_affineFixedMatrixElement13ConversionConstants[0]); if (!(g_affineFixedMatrixElement13ConversionConstants[1] <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - g_affineFixedMatrixElement13ConversionConstants[1]); (b) |= 0x80000000; };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-
-    value = (src[14]) * (g_affineFixedMatrixElement14ConversionConstants[0]); if (!(g_affineFixedMatrixElement14ConversionConstants[1] <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - g_affineFixedMatrixElement14ConversionConstants[1]); (a) |= 0x80000000; };
-    *upper = (a & 0xFFFF0000) | 1;
-    *lower = a << 16;
-#endif
 }
 
 void Graphu64_UnpackFixedMatrix(f32 *dst, PackedMatrixWords *src) {

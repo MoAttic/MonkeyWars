@@ -24,16 +24,13 @@ extern s32 Node_ClampRectToClip(struct CacheResourceBlockView *rect, struct Cach
 
 #include "COMMON/WIDGETRECAT1A.H"
 extern void Widget_DrawVisibleSiblings(void *, DrawArgsFrontendDrawVisibleWidgetClipped);
-#if RAGE_NATIVE_SETTINGS
 extern void MarkMenuEventHandled(void);
 extern void N64Eng_ClickNumericWidget(void *widgetStorage);
-#endif
 
 s32 N64Eng_DispatchNumericWidgetEvent(struct Tree *eventTarget, s32 eventId, s32 eventCode, s32 eventValue, s32 repeatCount) {
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_numericWidgetEventTable;
 
-#if RAGE_NATIVE_SETTINGS
     if (eventId == 1) {
         MarkMenuEventHandled();
         if ((((Widget *)eventTarget)->flags & 0x100) == 0) {
@@ -42,7 +39,6 @@ s32 N64Eng_DispatchNumericWidgetEvent(struct Tree *eventTarget, s32 eventId, s32
         }
         return 0;
     }
-#endif
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(row->handler)!= 0) {
@@ -178,7 +174,6 @@ void N64Eng_IncrementNumericWidget(void *widgetStorage)
   }
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* A click steps a numeric the way it steps a list: past the last value it comes round to the first, so a pointer with
  * one button reaches every value. The cartridge's own step (N64Eng_IncrementNumericWidget: a held right arrow, which
  * clamps unless the widget declares it wraps) is not changed. */
@@ -192,7 +187,6 @@ void N64Eng_ClickNumericWidget(void *widgetStorage)
         N64Eng_IncrementNumericWidget(object);
     }
 }
-#endif
 
 /** Reset the object state and mark non-type-eight linked records. */
 int N64Eng_SetLinkedCommand100(struct CommandListController *object) {

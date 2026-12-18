@@ -298,6 +298,13 @@ char *Match_GetResultText(s32 m) { (void)m; return 0; }
 char *Match_UpdateRankText(s32 p) { (void)p; return (char *)n64c_guest_pointer(rank_title_guest.gword); }
 void Achieve_UpdateUnlockTiers(s32 p) { (void)p; }
 s32 Achieve_AwardCharacterCompletionUnlock(s32 p) { (void)p; return 0; }
+int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity) {
+    (void)mode_line;
+    (void)desc_line;
+    (void)limit_line;
+    (void)capacity;
+    return 0;
+}
 void Widget_SetWidgetFlag08(MenuWidget *w, s32 v) { (void)w; (void)v; }
 void Widget_SetWidgetFlag100(MenuWidget *w, s32 v) { (void)w; (void)v; }
 void Scene_CopyLevelName(Shared_World *w, s32 l, char *out, s32 lim) { (void)w; (void)l; (void)lim; strcpy(out, "ARENA"); }

@@ -88,7 +88,6 @@ int SoundElement_PlayFlatInstrument(int index) {
     return playbackResult;
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/MENU_WHOOSH_SOUND.H"
 /* Whether a voice of the sound element context still sounds `sound`. A voice holds its sound id from its start until
  * the channel update finds it silent and clears the slot (primary key and sound id back to -1), the same reading the
@@ -120,7 +119,6 @@ static void SoundElement_PostSoundEnd(void) {
         Frontend_OnSoundEnded(sound);
     }
 }
-#endif
 
 /* 8025DE50_6.CPP */
 /* Return the existing owner-count result to callers that test it. */
@@ -168,7 +166,5 @@ void SoundElement_StopAudioExceptKey(s32 retainedKey) {
 
 void SoundElement_UpdateContext(void) {
     Sound_UpdateAudioContext(&g_soundElementContext);
-#if RAGE_NATIVE_SETTINGS
     SoundElement_PostSoundEnd();
-#endif
 }

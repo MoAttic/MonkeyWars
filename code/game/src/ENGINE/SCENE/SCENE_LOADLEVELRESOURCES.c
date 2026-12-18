@@ -367,7 +367,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     if ((((struct SceneResourceStateView *)(table))->levelSelection) != -1) {
         Scene_FreeSceneResources(table);
     }
-#ifdef RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navPointSet), 0);
     GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navLinkSet), 0);
@@ -380,7 +379,6 @@ void Scene_LoadLevelResources(void *table, s32 target, s32 allowTransition) {
     (((struct SceneResourceStateView *)(table))->navPointCount) = 0;
     (((struct SceneResourceStateView *)(table))->navLinkCount) = 0;
     (((struct SceneResourceStateView *)(table))->navVisionCount) = 0;
-#endif
     Cache_DrainAndCompactResources(0);
     g_gameLoopFrameCount = 0;
     Cache_SetResourceActivityState(8);
@@ -770,7 +768,6 @@ scene_size_done:
         (((struct SceneResourceStateView *)(table))->navPointsResourceHandle) = navigationPointsHandle;
 #endif
 #line 488
-#ifdef RAGE_NATIVE_SETTINGS
         if (navigationPointsHandle != 0) {
 #if __SIZEOF_POINTER__ > 4
             navigationPoints = GUEST_GET(*(N64cGuestPtr *)navigationPointsHandle, struct SceneResourceKeyedHeaderView *);
@@ -789,24 +786,6 @@ scene_size_done:
 #endif
             (((struct SceneResourceStateView *)(table))->navPointCount) = 0;
         }
-#else
-#if __SIZEOF_POINTER__ > 4
-        navigationPoints = GUEST_GET(*(N64cGuestPtr *)navigationPointsHandle, struct SceneResourceKeyedHeaderView *);
-#else
-#line 488
-        navigationPoints = *navigationPointsHandle;
-#endif
-#line 489
-#if __SIZEOF_POINTER__ > 4
-        /* The set keeps the node's data word, a handle on the native path, never a pinned host pointer. */
-        GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navPointSet), GUEST_GET_WORD(*(N64cGuestPtr *)navigationPointsHandle));
-#else
-#line 489
-        (((struct SceneResourceStateView *)(table))->navPointSet) = navigationPoints;
-#endif
-#line 490
-        (((struct SceneResourceStateView *)(table))->navPointCount) = (s32) navigationPoints->key;
-#endif
 #if __SIZEOF_POINTER__ > 4
         navigationLinksHandle = Cache_RequestLevelSection((GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 10, resourceKey, table, &g_cResource_UnpackRequestEntry, &g_navigationLinksResourceName);
 #else
@@ -821,7 +800,6 @@ scene_size_done:
         (((struct SceneResourceStateView *)(table))->navLinksResourceHandle) = navigationLinksHandle;
 #endif
 #line 493
-#ifdef RAGE_NATIVE_SETTINGS
         if (navigationLinksHandle != 0) {
 #if __SIZEOF_POINTER__ > 4
             navigationLinks = GUEST_GET(*(N64cGuestPtr *)navigationLinksHandle, struct SceneResourceKeyedHeaderView *);
@@ -840,23 +818,6 @@ scene_size_done:
 #endif
             (((struct SceneResourceStateView *)(table))->navLinkCount) = 0;
         }
-#else
-#if __SIZEOF_POINTER__ > 4
-        navigationLinks = GUEST_GET(*(N64cGuestPtr *)navigationLinksHandle, struct SceneResourceKeyedHeaderView *);
-#else
-#line 493
-        navigationLinks = *navigationLinksHandle;
-#endif
-#line 494
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navLinkSet), GUEST_GET_WORD(*(N64cGuestPtr *)navigationLinksHandle));
-#else
-#line 494
-        (((struct SceneResourceStateView *)(table))->navLinkSet) = navigationLinks;
-#endif
-#line 495
-        (((struct SceneResourceStateView *)(table))->navLinkCount) = (s32) navigationLinks->key;
-#endif
         List_InitializeIntrusive(&((struct SceneResourceStateView *)table)->navigationSearchNodes, 12, 16);
         navigationPointCount = (((struct SceneResourceStateView *)(table))->navPointCount);
         if (navigationPointCount > 0) {
@@ -893,7 +854,6 @@ scene_size_done:
         (((struct SceneResourceStateView *)(table))->navVisionResourceHandle) = navigationVisionHandle;
 #endif
 #line 514
-#ifdef RAGE_NATIVE_SETTINGS
         if (navigationVisionHandle != 0) {
 #if __SIZEOF_POINTER__ > 4
             navigationVision = GUEST_GET(*(N64cGuestPtr *)navigationVisionHandle, struct SceneResourceKeyedHeaderView *);
@@ -912,23 +872,6 @@ scene_size_done:
 #endif
             (((struct SceneResourceStateView *)(table))->navVisionCount) = 0;
         }
-#else
-#if __SIZEOF_POINTER__ > 4
-        navigationVision = GUEST_GET(*(N64cGuestPtr *)navigationVisionHandle, struct SceneResourceKeyedHeaderView *);
-#else
-#line 514
-        navigationVision = *navigationVisionHandle;
-#endif
-#line 515
-#if __SIZEOF_POINTER__ > 4
-        GUEST_SET_WORD((((struct SceneResourceStateView *)(table))->navVisionSet), GUEST_GET_WORD(*(N64cGuestPtr *)navigationVisionHandle));
-#else
-#line 515
-        (((struct SceneResourceStateView *)(table))->navVisionSet) = navigationVision;
-#endif
-#line 516
-        (((struct SceneResourceStateView *)(table))->navVisionCount) = (s32) navigationVision->key;
-#endif
     }
 #if __SIZEOF_POINTER__ > 4
     skyLayersHandle = Cache_RequestPackSection(0, (GUEST_GET(((struct SceneResourceStateView *)(table))->sceneResources, void *)), 6, resourceKey, table, &g_cResource_UnpackRequestEntry, &s_skyLayersText);

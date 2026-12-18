@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Included by native_options.c to share its private archive node and row types. */
 
-#if RAGE_NATIVE_SETTINGS
 
 enum { GAME_PAGE_BOTS = 23, GAME_BOT_ROW = 2 };
 enum { GAME_PAGE_PLAYER_COUNT = 26 };
@@ -556,5 +555,3 @@ void NativeOptions_ConfigureMainRows(void *screen, int panel_id, int pattern_id,
     root->focus = opt_node_set(rows[0]);
     SmpButton_WrapButtonWidget(MAIN_EXIT_ROW);
 }
-
-#endif

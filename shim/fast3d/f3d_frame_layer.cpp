@@ -3,7 +3,6 @@
 // shader program blends it over the window, so desktop GL and OpenGL ES (Android) take the same path. Every piece of GL
 // state touched is saved and restored around the draw, because the Fast3D backend caches its own.
 #include "f3d_frame_layer.h"
-#if RAGE_NATIVE_SETTINGS
 #include "mods.h"
 #include "../debug/n64c_probe.h"
 #include "ui/n64c_hud.h"
@@ -12,10 +11,8 @@
 #include <SDL3/SDL_opengl.h>
 #include <cmath>
 #include <cstdio>
-#endif
 
 namespace N64c {
-#if RAGE_NATIVE_SETTINGS
 namespace {
 struct Gl {
     void (*genTextures)(GLsizei, GLuint *);
@@ -258,19 +255,15 @@ int PresentedFrameRate::Sample(Uint64 now)
     }
     return rate;
 }
-#endif
 
 void ResetFrameLayerTiming()
 {
-#if RAGE_NATIVE_SETTINGS
     g_frame_rate.Reset();
-#endif
 }
 
 void DrawFrameLayer(SDL_Window *window)
 {
     if (!window) return;
-#if RAGE_NATIVE_SETTINGS
     const ModCrosshair sight = Mods_Crosshair();
     const N64cMenuRect picture = n64c_menu_pointer_rect(N64C_POINTER_GAME);
     const ModCrosshairPlace place = Mods_CrosshairPlace(n64c_menu_current() != 0 || n64c_menu_is_open() != 0,
@@ -301,6 +294,5 @@ void DrawFrameLayer(SDL_Window *window)
     // The counter is drawn by the game's own HUD text path in a match (Onscrn_DrawFrameRate); the host only measures it.
     // A rig that replays a movie sets a source that answers a fixed rate (n64c_probe.h); the player's is the measured one.
     n64c_hud_frame_rate_sample(n64c_rate_source ? n64c_rate_source() : g_frame_rate.Sample(SDL_GetTicksNS()));
-#endif
 }
 } // namespace N64c

@@ -11,7 +11,6 @@
 #include "COMMON/MENU_ITEM_METRICS.H"
 #include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "COMMON/FONT_STYLE_AND_GLYPH_OPERATIONS.H"
-#if RAGE_NATIVE_SETTINGS
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
 #include "COMMON/LONE/G_LANGUAGEINDEX.H"
 #endif
@@ -28,7 +27,6 @@ extern const char *n64c_frontend_any_button_prompt(void);
    bright as its style's colours. */
 enum { RESPAWN_PROMPT_STYLE = 5 };
 #define RESPAWN_PROMPT_COLOR_SCALE 1.25f
-#endif
 
 extern void Player_PlacePlayerForRound(void *player);
 /* Forwards menuState's word at 0x1C to Player_PlacePlayerForRound and always reports success. */
@@ -103,12 +101,6 @@ s32 Player_RespawnItemPlayer(void *unused0, PlayerRespawnMenuContext *menuState)
 void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo *caption, s32 unusedEventKind, MenuStyle *menuStyle) {
     s32 phase;
     s32 amount;
-#if !RAGE_NATIVE_SETTINGS
-    s32 drop;
-    s16 x, y;
-    f32 scale;
-    f32 sx;
-#endif
     phase = spriteState->pulsePhase = (spriteState->pulsePhase + 20) % 512;
     if (phase >= 256) {
         amount = (s32) ((f32) (512 - phase) * menuStyle->alpha * menuStyle->fade);
@@ -116,7 +108,6 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
         amount = (s32) ((f32) phase * menuStyle->alpha * menuStyle->fade);
     }
     Onscrn_SetupSpriteMode(amount);
-#if RAGE_NATIVE_SETTINGS
     {
         /* Every pulsing menu sprite is the killed by screen's respawn prompt (the respawn entries of the object data
            are its only users): the port draws it as words that take any button, in the menu's language
@@ -189,16 +180,6 @@ void Player_DrawPulsingMenuSprite(PulsingMenuSpriteView *spriteState, CItemInfo 
         Onscrn_DrawText(prompt, centerX, textTop, Player_RespawnPromptAlpha(amount), 1,
                         (s32)fontInfo->shadowOffset, 1.0f, 1.0f);
     }
-#else
-    drop = 80;
-    if (g_frontendCurrentVideoModeIndex == 0) {
-        drop = 45;
-    }
-    sx = caption->m_ScaleX;
-    scale = k_playerMenuSpriteScaleConstants[1];
-    Player_GetPulsingMenuSpritePosition(caption, drop, &x, &y);
-    OnScreen_DrawSpriteResource(spriteState->spriteResource, 0, x, y, sx * scale, caption->m_ScaleY * scale, 1);
-#endif
 }
 
 int Player_ResumePlayerFromMenu(int unused, PlayerMenuResumeContext *player) {
@@ -257,7 +238,6 @@ s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
             return 1;
         }
     }
-#if RAGE_NATIVE_SETTINGS
     {
         /* The callback gets the PakMenu: input at 0x20 is the owning player's controller profile, state at 0x28 is 2
            once the panel is open. Any pad button, not only A, respawns that player. */
@@ -286,7 +266,6 @@ s32 Player_UpdatePlayerRespawnDelay(PlayerRespawnMenuContext *menuState) {
             return 1;
         }
     }
-#endif
     roundFinished = 0;
     state = &g_gameSettings.counters;
     if (state->round || state->elapsed || state->state) roundFinished = 1;

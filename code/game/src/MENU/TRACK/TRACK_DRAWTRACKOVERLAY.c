@@ -19,13 +19,9 @@
 
 extern void SetN64_DrawColorRectangle(void *,u8 *,s32,s32,s32,s32);
 static inline u32 toUnsigned(f32 v,f32 limit) {
-#if RAGE_NATIVE_SETTINGS
     extern u32 n64c_f32_to_u32(f32);
     (void)limit;
     return n64c_f32_to_u32(v);
-#else
-    u32 result; if(!(limit<=v)) result=(u32)(s32)v; else { v-=limit; result=(u32)(s32)v; result|=0x80000000; } return result;
-#endif
 }
 static inline f32 unsignedWidth(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayWidthUnsignedBias; return (f32)d; }
 static inline f32 unsignedHeight(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayHeightUnsignedBias; return (f32)d; }
@@ -40,25 +36,10 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
 #line 29
     if(g_cinemaSequenceState->active) {
 #endif
-#if RAGE_NATIVE_SETTINGS
         width = toUnsigned(rectangle->width, 0.0f);
         height = toUnsigned(rectangle->height, 0.0f);
         right = toUnsigned(unsignedWidth(width) + rectangle->x, 0.0f);
         bottom = toUnsigned(unsignedHeight(height) + rectangle->y, 0.0f);
-#else
-        value=rectangle->width;
-        if(!(((f32 *)&g_trackOverlayHeightUnsignedThreshold)[-1]<=value)) width=(u32)(s32)value;
-        else {value-=((f32 *)&g_trackOverlayHeightUnsignedThreshold)[-1]; width=(u32)(s32)value; width|=0x80000000;}
-        value=rectangle->height;
-        if(!(g_trackOverlayHeightUnsignedThreshold<=value)) height=(u32)(s32)value;
-        else {value-=g_trackOverlayHeightUnsignedThreshold; height=(u32)(s32)value; height|=0x80000000;}
-        value=unsignedWidth(width)+rectangle->x;
-        if(!(((f32 *)&g_trackOverlayWidthUnsignedBias)[2]<=value)) right=(u32)(s32)value;
-        else {value-=((f32 *)&g_trackOverlayWidthUnsignedBias)[2]; right=(u32)(s32)value; right|=0x80000000;}
-        value=unsignedHeight(height)+rectangle->y;
-        if(!(g_trackOverlayBottomUnsignedThreshold<=value)) bottom=(u32)(s32)value;
-        else {value-=g_trackOverlayBottomUnsignedThreshold; bottom=(u32)(s32)value; bottom|=0x80000000;}
-#endif
 #if __SIZEOF_POINTER__ > 4
         baseColor=Track_EvaluateTrackColor(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time);
 #else
@@ -107,7 +88,6 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
         if(!(0.0f<=value))value=0.0f;
         rgba[3]=(u8)toUnsigned(value,((f32 *)&g_trackOverlayAlphaAndColorScales)[8]);
         value=0.0f;
-#if RAGE_NATIVE_SETTINGS
         {
             extern s32 Cinema_IsSequenceInWindow(void);
             extern void CCinema_DrawMessages(void);
@@ -119,7 +99,6 @@ void Track_DrawTrackOverlay(ScreenRectangle *rectangle) {
                 CCinema_DrawMessages();
             }
         }
-#endif
         SetN64_DrawColorRectangle(&g_gameSession,rgba,width,height,right,bottom);
     }
 #if __SIZEOF_POINTER__ > 4

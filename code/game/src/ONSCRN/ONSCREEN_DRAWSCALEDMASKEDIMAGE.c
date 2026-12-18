@@ -18,7 +18,6 @@ extern Gfx *g_displayListCursor;
 #endif
 extern f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing);
 
-#if RAGE_NATIVE_SETTINGS
 static inline s32 onscrn_u10_2_round(f32 value) {
     if (value <= 0.0f) {
         return 0;
@@ -174,107 +173,6 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
     g_tutorialStatusBars = savedStyle;
     g_creditsTextDrawingEnabled = savedLang;
 }
-#else
-#line 16
-void Onscrn_DrawText(void * text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
-    FontStyle *style;
-    f32 sizeFactor;
-    f32 spacing;
-    f32 size;
-    f32 width;
-    f32 limit;
-    f32 ratio;
-    f32 fx;
-    f32 fy;
-    f32 w;
-    f32 h;
-    s32 language;
-
-    style = &g_tutorialStatusBars;
-    if (centred) {
-        switch (g_creditsTextDrawingEnabled) {
-        case 0:
-            sizeFactor = 24.0f;
-            break;
-        case 1:
-            sizeFactor = 12.0f;
-            break;
-        case 3:
-            sizeFactor = 6.0f;
-            break;
-        case 4:
-        case 5:
-            sizeFactor = 16.0f;
-            break;
-        case 2:
-        case 6:
-            sizeFactor = 8.0f;
-            break;
-        default:
-            sizeFactor = 1.0f;
-            break;
-        }
-        size = style->width * scaleX * sizeFactor;
-        switch (g_creditsTextDrawingEnabled) {
-        case 0:
-            spacing = 24.0f;
-            break;
-        case 1:
-            spacing = 12.0f;
-            break;
-        case 3:
-            spacing = 6.0f;
-            break;
-        case 4:
-        case 5:
-            spacing = 16.0f;
-            break;
-        case 2:
-        case 6:
-            spacing = 8.0f;
-            break;
-        default:
-            spacing = 1.0f;
-            break;
-        }
-        width = Menu_MeasureLine(text, size, spacing);
-        limit = g_hudReferenceViewportWidth - 44;
-        if (limit < width) {
-            ratio = limit / width;
-            scaleX *= ratio;
-            width *= ratio;
-        }
-        x -= (s32)(width * 0.5f);
-    }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 86
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetEnvColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (u32)((style->envR)), (u32)((style->envG)), (u32)((style->envB)), (u32)((alpha)));
-#else
-#line 87
-    gDPSetEnvColor(g_displayListCursor++, (u32)((style->envR)), (u32)((style->envG)), (u32)((style->envB)), (u32)((alpha)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (u32)((style->primR)), (u32)((style->primG)), (u32)((style->primB)), 255);
-#else
-#line 88
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, (u32)((style->primR)), (u32)((style->primG)), (u32)((style->primB)), 255);
-#endif
-    fx = x;
-    w = style->width * scaleX;
-    h = style->height * scaleY;
-    language = g_creditsTextDrawingEnabled;
-    fy = y;
-    if (shadow) {
-        OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 1, alpha, language);
-    }
-    OnScreen_DrawTextGlyphs(text, fx, fy, w, h, 0, alpha, language);
-}
-#endif
 #line 99
 
 /* Emits the render-state display-list prologue for a flat colour pass: pipeline sync, one-cycle
@@ -455,18 +353,10 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     if (ScaleY != 0.0f) {
         dtdy = dtdy / ScaleY;
     }
-#if RAGE_NATIVE_SETTINGS
     xl = onscrn_u10_2_round(XPos * g_maskedImageRectangleCoordinateScale);
     xh = onscrn_u10_2_round((XPos + TextureWidth * ScaleX) * g_maskedImageRectangleCoordinateScale);
     yl = onscrn_u10_2_round(YPos * g_maskedImageRectangleCoordinateScale);
     yh = onscrn_u10_2_round((YPos + TextureHeight * ScaleY) * g_maskedImageRectangleCoordinateScale);
-#else
-#line 194
-    xl = XPos * g_maskedImageRectangleCoordinateScale;
-    xh = (XPos + TextureWidth * ScaleX) * g_maskedImageRectangleCoordinateScale;
-    yl = YPos * g_maskedImageRectangleCoordinateScale;
-    yh = (YPos + TextureHeight * ScaleY) * g_maskedImageRectangleCoordinateScale;
-#endif
 #line 198
 #if __SIZEOF_POINTER__ > 4
     { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }

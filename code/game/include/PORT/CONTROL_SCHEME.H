@@ -6,7 +6,6 @@
 
 enum { PC_CONTROL_SCHEME = 2 };
 
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_control_scheme(void);
 extern int n64c_look_current_scheme(int player);
 extern int n64c_look_scheme(int player, int scheme);
@@ -29,6 +28,5 @@ static inline void Port_StoreProfileScheme(int player, int scheme) {
     if (n64c_control_scheme() >= 0)
         n64c_look_scheme(player, scheme);
 }
-#endif
 
 #endif

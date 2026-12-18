@@ -15,7 +15,7 @@ endif()
 
 function(guest_layout_add name target)
     target_include_directories(${target} PRIVATE "${GUEST_LAYOUT_GAME}/include" "${root}/code" "${root}/shim" "${root}/shim/boot")
-    target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1)
+    target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
     target_compile_options(${target} PRIVATE -std=gnu89 -fno-strict-aliasing -w -include "${root}/shim/boot/native.h")
     add_test(NAME ${name} COMMAND ${target})
     set_tests_properties(${name} PROPERTIES LABELS unit)

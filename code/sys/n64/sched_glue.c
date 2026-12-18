@@ -51,7 +51,6 @@ typedef struct GameScreens {
 } GameScreens;
 _Static_assert(sizeof(GameScreens) == 8, "screen manager head size");
 _Static_assert(offsetof(GameScreens, current) == 4, "screen manager head layout");
-#if RAGE_NATIVE_SETTINGS
 /* ScreenManager and ScreenEntry prefixes from COMMON/INTEGERSTATE530.H. The
  * scheduler uses the guest ABI, including the 28-byte entry stride. */
 typedef struct GameScreenEntry {
@@ -67,10 +66,7 @@ typedef struct GameScreenStack {
 _Static_assert(offsetof(GameScreenStack, screens) == 0x0c, "screen entries offset");
 _Static_assert(offsetof(GameScreenEntry, owner) == 4, "screen entry owner offset");
 _Static_assert(sizeof(GameScreenEntry) == 28, "screen entry layout");
-#endif
-#if RAGE_NATIVE_SETTINGS
 extern int SetN64_IsModeThirteen(void); /* the session is in its gameplay mode: a match is on, the pause menu included */
-#endif
 extern u32 g_screenManager;     /* guest address of the GameScreens head, 0 when none */
 extern u32 g_pauseMenuState; /* Frontend_CreatePauseMenu allocates it, Frontend_DestroyPauseMenu clears it: set exactly while the pause menu is up */
 extern u32 g_schedulerFramebufferSchedule[];       /* ring of frames (guest addresses) waiting for their retrace */
@@ -175,12 +171,10 @@ void n64c_game_task_command(OSScTask *task)
 {
     if (glue_task_type(task) == M_GFXTASK)
         n64c_game_sync_menu_context();
-#if RAGE_NATIVE_SETTINGS
     if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK)) {
         extern void n64c_lights_finish_frame(void);
         n64c_lights_finish_frame();
     }
-#endif
     if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK) && g_resourceLoadPriorityBoost == 0) {
         g_resourceLoadPriorityBoost = 2;
         osSetThreadPri(&g_resourceCacheWorker, g_resourceLoadBusyPriority);
@@ -210,14 +204,12 @@ unsigned n64c_game_menu_context(void)
     return screens && screens->current >= 0 ? N64C_MENU_MAIN : 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* Whether a match is on: the session runs its gameplay mode, or the pause menu, which only a match opens, is up. Both are
  * the game's own state, so no menu transition is read as a match starting or ending. */
 int n64c_game_match_running(void)
 {
     return SetN64_IsModeThirteen() != 0 || g_pauseMenuState != 0;
 }
-#endif
 
 /* Tells the options layer which menu and screen owner is up. Called at every retrace and at every graphics task, so a
  * display list built right after a screen switch is drawn under the owner that produced it. */
@@ -228,7 +220,6 @@ void n64c_game_sync_menu_context(void)
 #else
     const GameScreens *head = n64c_guest_pointer(g_screenManager);
 #endif
-#if RAGE_NATIVE_SETTINGS
     const int screen = head ? head->current : -1;
     const GameScreenStack *stack = (const GameScreenStack *)head;
     const GameScreenEntry *entries = screen >= 0 ? n64c_guest_pointer(stack->screens) : NULL;
@@ -238,9 +229,6 @@ void n64c_game_sync_menu_context(void)
     extern s32 g_selectedLevelId;
     const int playing = n64c_game_match_running();
     n64c_menu_match(playing, playing ? g_selectedLevelId : -1);
-#else
-    n64c_menu_context(n64c_game_menu_context(), head ? head->current : -1);
-#endif
 }
 
 /* After the scheduler has told its clients about the retrace: EACC's last call, then E930's screen mode check. */

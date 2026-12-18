@@ -1,7 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "include_asm.h"
@@ -101,15 +99,6 @@ extern void Tsmos_DeactivateControllerState(void);
 s32 Frontend_CreateGameOptionsScreen(void) {
 
     SliderSettings *settings;
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 77
-#endif
-    s32 list;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 78
-#endif
     s32 slider;
 
 #if __SIZEOF_POINTER__ > 4
@@ -119,7 +108,6 @@ s32 Frontend_CreateGameOptionsScreen(void) {
     g_gameOptionsScreenState = Cache_AllocateMemory(16);
 #endif
     SmpButton_WrapButtonWidget((445 - OPTIONS_RESOURCE_SHIFT));
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_WrapGatewayRows(GAME_PAGE_COMPACT_OPTIONS);
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list = 0;
@@ -134,92 +122,6 @@ s32 Frontend_CreateGameOptionsScreen(void) {
     g_gameOptionsScreenState->second_list = 0;
 #endif
     settings = &g_gameSettings;
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 86
-#endif
-    SmpButton_WrapButtonWidget((450 - OPTIONS_RESOURCE_SHIFT));
-#if !RAGE_NATIVE_SETTINGS
-#line 88
-#endif
-    if (OPTIONS_HAS_FIRST_LIST) {
-    list = GUEST_WORD(int, SmpButton_CreateListWidget(443, 444));
-#if __SIZEOF_POINTER__ > 4
-    {s32 *handle = &GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list; *handle = list;}
-#else
-#line 91
-    {s32 *handle = &g_gameOptionsScreenState->first_list; *handle = list;}
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list, void *), gameOptionsLabel(0));
-#else
-#line 92
-    SmpButton_AppendListText(GUEST_PTR(g_gameOptionsScreenState->first_list, void *), gameOptionsLabel(0));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list, void *), gameOptionsLabel(1));
-#else
-#line 93
-    SmpButton_AppendListText(GUEST_PTR(g_gameOptionsScreenState->first_list, void *), gameOptionsLabel(1));
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list, void *), gameOptionsLabel(2));
-#else
-#line 94
-    SmpButton_AppendListText(GUEST_PTR(g_gameOptionsScreenState->first_list, void *), gameOptionsLabel(2));
-#endif
-    settings = &g_gameSettings;
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->first_list, void *), settings->first);
-#else
-#line 96
-    SmpButton_SelectListEntry(GUEST_PTR(g_gameOptionsScreenState->first_list, void *), settings->first);
-#endif
-    }
-#if !RAGE_NATIVE_SETTINGS
-#line 98
-#endif
-    list = GUEST_WORD(int, SmpButton_CreateListWidget((446 - OPTIONS_RESOURCE_SHIFT), (447 - OPTIONS_RESOURCE_SHIFT)));
-#if __SIZEOF_POINTER__ > 4
-    {s32 *handle = &GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->second_list; *handle = list;}
-#else
-#line 100
-    {s32 *handle = &g_gameOptionsScreenState->second_list; *handle = list;}
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->second_list, void *), gameOptionsLabel(3));
-#else
-#line 101
-    SmpButton_AppendListText(GUEST_PTR(g_gameOptionsScreenState->second_list, void *), gameOptionsLabel(3));
-#endif
-    if (Defs_GetMemorySize() != 0x400000) {
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->second_list, void *), gameOptionsLabel(4));
-#else
-#line 103
-        SmpButton_AppendListText(GUEST_PTR(g_gameOptionsScreenState->second_list, void *), gameOptionsLabel(4));
-#endif
-#if __SIZEOF_POINTER__ > 4
-        SmpButton_AppendListText(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->second_list, void *), gameOptionsLabel(5));
-#else
-#line 104
-        SmpButton_AppendListText(GUEST_PTR(g_gameOptionsScreenState->second_list, void *), gameOptionsLabel(5));
-#endif
-    }
-#if !RAGE_NATIVE_SETTINGS
-#line 106
-#endif
-    if (!OPTIONS_HAS_FIRST_LIST) settings = &g_gameSettings;
-#if !RAGE_NATIVE_SETTINGS
-#line 108
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_SelectListEntry(GUEST_PTR(GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->second_list, void *), settings->second);
-#else
-#line 109
-    SmpButton_SelectListEntry(GUEST_PTR(g_gameOptionsScreenState->second_list, void *), settings->second);
-#endif
-#endif
     slider = GUEST_WORD(int, SmpSlider_CreateSliderWidget((448 - OPTIONS_RESOURCE_SHIFT), (449 - OPTIONS_RESOURCE_SHIFT), 128));
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_gameOptionsScreenState, struct SliderScreen *)->slider = slider;

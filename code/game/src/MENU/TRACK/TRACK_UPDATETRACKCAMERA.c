@@ -96,17 +96,6 @@ void Track_UpdateTrackCamera(SharedTrackCamera *camera) {
 #endif
         return;
     }
-#if !RAGE_NATIVE_SETTINGS
-#line 79
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->messageCount > 0) {
-#else
-#line 79
-    if (g_cinemaSequenceState->messageCount > 0) {
-#endif
-        CCinema_DrawMessages();
-    }
-#endif
 #line 82
 #if __SIZEOF_POINTER__ > 4
     eye = Track_GetTrackEyePosition(GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->time);

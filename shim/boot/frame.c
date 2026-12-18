@@ -13,9 +13,7 @@
 #include "n64c_f3d.h"
 #include "ui/n64c_menu.h"
 #include "ui/n64c_screens.h"
-#if RAGE_NATIVE_SETTINGS
 #include "../gfx/n64c_lights.h"
-#endif
 #include "ui/n64c_notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
@@ -123,7 +121,6 @@ static void graphics_on_host(void *arg)
     FILE *draw_trace=n64c_tas_draw_trace();
     if (draw_trace) n64c_dltrace_begin(draw_trace);
     N64C_ZONE(zg,"gfx-submit");
-#if RAGE_NATIVE_SETTINGS
     /* Offscreen and scripted captures use ordered RDP reads for cartridge pixel parity.
      * Interactive windows draw the same rectangles through Fast3D with the rest of the task. */
     const u32 dl=dl_word;
@@ -131,9 +128,6 @@ static void graphics_on_host(void *arg)
     int commands=!frame.window || (capture_dir && *capture_dir)
         ? n64c_f3d_run_task(frame.f3d,&frame.memory,dl,n64c_memory_physical(task),&stats)
         : n64c_f3d_run(frame.f3d,&frame.memory,dl,&stats);
-#else
-    int commands=n64c_f3d_run(frame.f3d,&frame.memory,dl_word,&stats);
-#endif
     N64C_ZONE_END(zg);
     if (draw_trace) {
         n64c_dltrace_begin(NULL);
@@ -339,7 +333,6 @@ static void menu_update(void)
         shown=context;
         shown_screen=screen;
     }
-#if RAGE_NATIVE_SETTINGS
     static int shown_owner=-2;
     static int was_match=-1;
     static int last_tele_context=-1,last_tele_owner=-2,last_tele_match=-1,last_level=-1;
@@ -391,24 +384,7 @@ static void menu_update(void)
         if (act[0]) telemetry_set_activity(act);
         if (step[0]) telemetry_record_step(step);
     }
-#else
-    static int last_tele_context=-1;
-    if (!was_open && (closed || last_tele_context!=(int)context)) {
-        last_tele_context=(int)context;
-        if (context==N64C_MENU_PAUSE) {
-            telemetry_set_activity("in Pause menu");
-            telemetry_record_step("Opened Pause menu");
-        } else if (context==N64C_MENU_MAIN) {
-            telemetry_set_activity("in Main menu");
-            telemetry_record_step("Entered Main menu");
-        } else {
-            telemetry_set_activity("in gameplay");
-            telemetry_record_step("Entered gameplay");
-        }
-    }
-#endif
 }
-#if RAGE_NATIVE_SETTINGS
 static N64cF3dScanout vi_raster(const OSViMode *mode)
 {
     const u32 width=mode->comRegs.width,format=mode->comRegs.ctrl%4,sync=mode->comRegs.vSync%1024;
@@ -456,17 +432,14 @@ static N64cF3dScanout vi_raster(const OSViMode *mode)
                            .top=(u32)top,.active=(u32)(bottom-top),.total=(u32)total,
                            .source_top=source_top,.source_width=width};
 }
-#endif
 
 /* The legacy letterbox maps the cartridge's HPF1 timings relative to HIREZ. */
 static N64cF3dScanout vi_scanout(void)
 {
     const OSViMode *mode=n64c_vi_mode();
     if (!mode) return (N64cF3dScanout){0};
-#if RAGE_NATIVE_SETTINGS
     const N64cF3dScanout raster=vi_raster(mode);
     if (raster.total) return raster;
-#endif
     if (mode->comRegs.width!=480) return (N64cF3dScanout){0};
     enum { NTSC_MPAL_VSYNC=524, PAL_VSYNC=624 };
     u32 scale,first,last;
@@ -549,17 +522,14 @@ static void live_stop(const char *symbol)
 static struct {
     const char *shaders,*settings;
     int offscreen;
-#if RAGE_NATIVE_SETTINGS
     char renderer[16],adapter[N64C_TOPOLOGY_NAME]; /* r_renderer and r_adapter, read once before the window opens */
     char audio_device[N64C_TOPOLOGY_NAME],audio_channels[16],audio_spatial[16];
     int audio_set;
-#endif
 } host;
 void n64c_boot_frame_host(const char *shaders,const char *settings,int offscreen)
 {
     host.shaders=shaders;host.settings=settings;host.offscreen=offscreen;
 }
-#if RAGE_NATIVE_SETTINGS
 void n64c_boot_frame_output(const char *renderer,const char *adapter)
 {
     snprintf(host.renderer,sizeof host.renderer,"%s",renderer ? renderer : "auto");
@@ -628,7 +598,6 @@ bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *e
     *effective=*requested;
     return true;
 }
-#endif
 static void on_lifecycle_pause(void *user,int paused)
 {
     (void)user;
@@ -649,7 +618,6 @@ static void on_lifecycle_pause(void *user,int paused)
     telemetry_refresh_peripherals();
 }
 
-#if defined(RAGE_NATIVE_RELEASE_AUDIO) || RAGE_NATIVE_SETTINGS
 static void on_audio_device_event(int added,uint32_t device_id)
 {
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
@@ -659,11 +627,8 @@ static void on_audio_device_event(int added,uint32_t device_id)
     (void)added;
     (void)device_id;
 #endif
-#if RAGE_NATIVE_SETTINGS
     if (frame.f3d) publish_topology();
-#endif
 }
-#endif
 static int dims_valid(u32 width,u32 height)
 {
     return width>0 && height>0 && width<=(u32)INT_MAX && height<=(u32)INT_MAX &&
@@ -679,7 +644,6 @@ static int fits_gpu_limits(const N64cF3d *f3d,u32 width,u32 height)
     if (max_h && height>max_h) return 0;
     return 1;
 }
-
 int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 window_width,u32 window_height)
 {
     if (!window_width!=!window_height) return 0;
@@ -703,9 +667,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 w
                                 .fb_w=width,.fb_h=height,.software=!live || host.offscreen,
                                 .offscreen=!live || host.offscreen,.shaders=host.shaders,.settings=host.settings,
                                 .trace_cursor=n64c_frame_rig_traces_cursor(),
-#if RAGE_NATIVE_SETTINGS
                                 .renderer=host.renderer,.adapter=host.adapter
-#endif
                                 };
     if (!(frame.f3d=n64c_f3d_open(&config))) { n64c_boot_frame_close();return 0; }
     const u32 target_w=live ? window_width : width,target_h=live ? window_height : height;
@@ -718,9 +680,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 w
         return 0;
     }
     n64c_f3d_set_lifecycle_hook(frame.f3d,on_lifecycle_pause,NULL);
-#if defined(RAGE_NATIVE_RELEASE_AUDIO) || RAGE_NATIVE_SETTINGS
     n64c_f3d_set_audio_device_hook(on_audio_device_event);
-#endif
     frame.memory=(N64cGfxMem){base,ram_bytes-1,0};
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
 #ifdef RAGE_NO_SDK_AUDIO
@@ -732,7 +692,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 w
     unlock.on=0;unlock.live=0;unlock.hz=0;menu_boost=0;
     present_now=present_next=(N64cPresentationSettings){.cap_policy=N64C_CAP_AUTO};
     present_pending=live_running=0;display_mode=N64C_WIN_WINDOWED;display_widescreen=1;display_scale=100;
-#if defined(__ANDROID__) && RAGE_NATIVE_SETTINGS
+#if defined(__ANDROID__)
     display_mode=N64C_WIN_FULLSCREEN;
 #endif
     n64c_f3d_unlock(frame.f3d,0);
@@ -748,13 +708,8 @@ static void display_realized(N64cDisplaySettings *out,int fallback_scale)
     n64c_f3d_sizes(frame.f3d,&window_w,&window_h,&render_w,&render_h);
     out->fullscreen=display_mode;out->widescreen=display_widescreen;
     out->width=window_w;out->height=window_h;
-#if RAGE_NATIVE_SETTINGS
     (void)fallback_scale;
     out->render_scale=display_scale;
-#else
-    const u32 scale=window_w ? (u32)(((unsigned long long)render_w*100+window_w/2)/window_w) : (u32)fallback_scale;
-    out->render_scale=scale<1 ? 1 : scale>100 ? 100 : (int)scale;
-#endif
 }
 /* The window the display settings last took (what a failed apply goes back to is the window's own, in n64c_f3d_display).
  * *effective is what the window realized afterwards, not what was asked. */
@@ -781,9 +736,7 @@ bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings
         pacing.refresh=n64c_f3d_refresh_hz(frame.f3d);
     }
     display_realized(effective,scale);
-#if RAGE_NATIVE_SETTINGS
     publish_topology();
-#endif
     {
         static const char *const modes[]={"windowed","borderless","fullscreen"};
         char step[128];
@@ -850,23 +803,14 @@ static void present_commit(u32 n)
     present_now=present_next;present_pending=0;
     unlock_configure(n);
 }
-/* The Enhanced edition's own menus and title prompt. The 1:1 edition has neither, so the shared frame loop asks these
- * two and the answer there is no. */
+/* Native menus and title prompt state queried by the frame loop. */
 static int menu_wants_boost(void)
 {
-#if RAGE_NATIVE_SETTINGS
     return n64c_enhanced_menus() && n64c_menu_current()!=0;
-#else
-    return 0;
-#endif
 }
 static int title_prompt_up(void)
 {
-#if RAGE_NATIVE_SETTINGS
     return n64c_menu_title_active();
-#else
-    return 0;
-#endif
 }
 /* Between two frames: follow the game menu and the option. A user who already unlocked keeps the settings as they are. */
 static void menu_boost_sync(u32 n)
@@ -916,7 +860,6 @@ void n64c_boot_frame_presentation(const N64cPresentationSettings *start)
             fprintf(stderr,"boot-options: start presentation refused: %s\n",error);
     }
 }
-#if RAGE_NATIVE_SETTINGS
 bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,char *error,size_t capacity)
 {
     for (int i=0;i<N64C_VIDEO_ADVANCED_FIELDS;i++) {
@@ -959,7 +902,6 @@ void n64c_brightness_commit(int brightness)
 {
     n64c_f3d_brightness(frame.f3d,brightness);
 }
-#endif
 
 void n64c_boot_frame_options(const N64cOptions *now)
 {
@@ -972,13 +914,11 @@ void n64c_boot_frame_options(const N64cOptions *now)
         apply_display=apply_display || now->display.fullscreen!=N64C_WIN_WINDOWED;
 #endif
     static const char *const modes[]={"windowed","borderless","fullscreen"};
-#if RAGE_NATIVE_SETTINGS
     if (!host.offscreen) {
         char error[256];
         if (!n64c_f3d_monitor(frame.f3d,now->output.monitor,error,sizeof error))
             fprintf(stderr,"boot-options: start monitor refused: %s\n",error);
     }
-#endif
     if (apply_display) {
         char error[256];
         N64cDisplaySettings effective;
@@ -988,7 +928,6 @@ void n64c_boot_frame_options(const N64cOptions *now)
         display_widescreen=now->display.widescreen;
         n64c_f3d_widescreen(frame.f3d,display_widescreen);
     }
-#if RAGE_NATIVE_SETTINGS
     if (n64c_options_video_features() & N64C_VIDEO_ADVANCED) {
         unsigned levels=0;
         if (n64c_f3d_msaa_supported(frame.f3d,2)) levels|=N64C_VIDEO_MSAA_2X;
@@ -996,7 +935,6 @@ void n64c_boot_frame_options(const N64cOptions *now)
         if (n64c_f3d_msaa_supported(frame.f3d,8)) levels|=N64C_VIDEO_MSAA_8X;
         n64c_settings_video_msaa_caps(levels);
     }
-#endif
     /* what the window really is now, whatever was asked, goes to the host and the screen */
     N64cOptions realized=*now;
     display_realized(&realized.display,100);
@@ -1007,9 +945,7 @@ void n64c_boot_frame_options(const N64cOptions *now)
     N64cPresentationCaps caps;
     n64c_presentation_caps(&caps);
     n64c_settings_observe(&realized);
-#if RAGE_NATIVE_SETTINGS
     publish_topology();
-#endif
     n64c_menu_configure(&realized,mobile,&caps);
     telemetry_refresh_peripherals();
 }
@@ -1592,9 +1528,7 @@ int n64c_boot_frame_live(void)
 }
 void n64c_boot_frame_close(void)
 {
-#if defined(RAGE_NATIVE_RELEASE_AUDIO) || RAGE_NATIVE_SETTINGS
     n64c_f3d_set_audio_device_hook(NULL);
-#endif
     n64c_boot_stop_hook=NULL;
     n64c_set_present(NULL,NULL);
     n64c_set_task_handler(M_GFXTASK,NULL,NULL);
@@ -1608,9 +1542,7 @@ void n64c_boot_frame_close(void)
     n64a_abi_destroy(frame.audio);
 #endif
     n64c_f3d_close(frame.f3d);
-#if RAGE_NATIVE_SETTINGS
     n64c_gu_set_fov(N64C_FOV_ORIGINAL);
-#endif
     frame=(typeof(frame)){0};
     live_running=0;
 }

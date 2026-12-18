@@ -283,19 +283,10 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
             color[2] = entry->blue;
             alpha = (world->selectionTimer * g_transitionAlphaScaleTable[1]) /
                     entry->value;
-#if RAGE_NATIVE_SETTINGS
             {
                 extern u32 n64c_f32_to_u32(f32);
                 converted = (s32)n64c_f32_to_u32(alpha);
             }
-#else
-            if (!(g_transitionAlphaUnsignedConversionBase <= alpha)) {
-                converted = (s32)alpha;
-            } else {
-                converted = (s32)(alpha - g_transitionAlphaUnsignedConversionBase);
-                converted |= 0x80000000;
-            }
-#endif
             color[3] = converted;
 #if __SIZEOF_POINTER__ > 4
             n64c_native_render_submit_transition_overlay((u8)color[0], (u8)color[1], (u8)color[2],

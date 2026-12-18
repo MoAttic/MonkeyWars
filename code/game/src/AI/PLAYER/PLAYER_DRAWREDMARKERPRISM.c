@@ -5,9 +5,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
-#if RAGE_NATIVE_SETTINGS
 #include "renderer/r_interp.h"
-#endif
 
 /* Draws a player's marker when it is enabled at 0x1214: loads the player's matrix for the current view
    g_lightingBufferIndex from its table at 0x1500, sets the render and geometry modes, fills the eight vertices of
@@ -34,11 +32,9 @@ void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
     s32 high;
 
     if (player->marker != 0) {
-#if RAGE_NATIVE_SETTINGS
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 0, 0,
                                         (uintptr_t)&player->views[g_lightingBufferIndex],
                                         &player->views[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#endif
 #if __SIZEOF_POINTER__ > 4
         gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &player->views[g_lightingBufferIndex], G_MTX_LOAD);
 #else
@@ -205,11 +201,9 @@ void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
         gSP1Triangle(g_displayListCursor++, 0, 7, 4, 0);
 #endif
         if (player->second != 0) {
-#if RAGE_NATIVE_SETTINGS
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 1, 0,
                                             (uintptr_t)&player->markers[g_lightingBufferIndex],
                                             &player->markers[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#endif
             Fx_DrawRedParticleQuad(GUEST_WORD(u32, &player->markers[g_lightingBufferIndex]));
         }
     }

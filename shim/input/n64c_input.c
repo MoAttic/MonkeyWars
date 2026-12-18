@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Original native SDL3 adapter, using only SDL's public device API. This is the shared core: devices, assignment, the
- * binds host, rebinding, rumble, name entry and the pad table the guest reads. The sampling and the event handling of an
- * edition are n64c_input_native.c and n64c_input_oracle.c, joined to this file by n64c_input_edition.h. */
+ * binds host, rebinding, rumble, name entry and the pad table the guest reads. Native sampling and event handling live
+ * in n64c_input_native.c, joined to this file by n64c_input_edition.h. */
 #ifdef N64C_INPUT_SDL3
 #include "n64c_input.h"
 #include "n64c_input_edition.h"

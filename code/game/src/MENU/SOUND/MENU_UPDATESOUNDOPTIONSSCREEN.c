@@ -14,11 +14,9 @@ extern GUEST_PTR_FIELD(void *) g_soundOptionsScreen;
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 extern s32 Menu_GetPreviousScreenOwner(s32);
 extern void Random_SetMenuChoiceResult(s32);
-#endif
 
 /* Releases the object g_soundOptionsScreen holds through Cache_FreeMemory, clears g_soundOptionsScreen and returns zero. */
 
@@ -102,12 +100,10 @@ s32 Menu_UpdateSoundOptionsScreen(void) {
 #endif
             return 0;
         }
-#if RAGE_NATIVE_SETTINGS
         if (Menu_GetPreviousScreenOwner(0) == GAME_PAGE_TAB_OPTIONS ||
             Menu_GetPreviousScreenOwner(0) == GAME_PAGE_COMPACT_OPTIONS) {
             Random_SetMenuChoiceResult(-1);
         }
-#endif
         Menu_ReturnToPreviousScreen();
         return 0;
     }
@@ -172,7 +168,6 @@ s32 Menu_ConfirmSoundOptionsScreen(void) {
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* The native Sound Options bars: the same bytes and the same live effects as the cartridge's volume screen above. */
 int NativeOptions_GetVolume(int which) {
     return g_gameSettings.volume[which ? 1 : 0];
@@ -197,4 +192,3 @@ void NativeOptions_SetVolume(int which, int value) {
 void NativeOptions_RestoreVolume(int which, int value) {
     g_gameSettings.volume[which ? 1 : 0] = (u8)(value < 0 ? 0 : value > 255 ? 255 : value);
 }
-#endif

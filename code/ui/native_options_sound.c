@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_menu.h"
 #include "native_options_rows.h"
 #include "../game/include/PORT/NATIVE_OPTIONS.H"
@@ -107,4 +106,3 @@ const OptRow k_sound_output_rows[OPT_SOUND_OUTPUT_ROWS] = {
      .read = spatial_read, .write = spatial_write},
     {.kind = ROW_BACK},
 };
-#endif

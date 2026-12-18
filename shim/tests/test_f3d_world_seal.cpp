@@ -746,18 +746,27 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach, i
     Picture raw;
     const Picture with_tiles = sealed(true, &draws_on, &raw);
     const Picture without_tiles = sealed(false, &draws_off, nullptr);
+    // The tile grid drawn by the fragment shader (the compute seal off) is the other way the tiles are sealed.
+    world.SetSealCompute(false);
+    size_t draws_grid = 0;
+    const Picture with_grid = sealed(true, &draws_grid, nullptr);
+    world.SetSealCompute(true);
     world.SetSealTileSkip(true);
-    int differing = 0, changed = 0;
+    int differing = 0, changed = 0, grid_differing = 0;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             differing += !same(with_tiles.at(x, y), without_tiles.at(x, y));
+            grid_differing += !same(with_grid.at(x, y), without_tiles.at(x, y));
             changed += !same(with_tiles.at(x, y), raw.at(x, y));
         }
+    check(grid_differing == 0, "the tile grid drawn by the fragment shader matches the seal without the tile flags");
     std::printf("world_seal: tile skip variant %d at reach %d x %d: on %zu draws, off %zu draws, %d pixels differ, %d pixels sealed\n",
                 variant, reach.x, reach.y, draws_on, draws_off, differing, changed);
     // The three range passes and the clean copy back are four more draws, and only when on. A GL that cannot draw to
     // float colour takes none of them and must still match.
-    check((draws_on == 5 || draws_on == 1) && draws_off == 1, "the tile ranges are four more draws, and only when on");
+    // With the compute seal (OpenGL 4.3) the seal is a dispatch, not a draw: the three range passes and the copy back.
+    check((draws_on == 5 || draws_on == 4 || draws_on == 1) && draws_off == 1,
+          "the tile ranges are four more draws, or three and the compute seal, and only when on");
     if (draws_on == 1) std::fprintf(stderr, "world_seal: this GL draws no float colour, the tile ranges were not taken\n");
     check(differing == 0, "the seal with the tile flags matches the seal without them pixel for pixel");
     check(changed > 0, "the seal closed the seams of the scene, so the comparison is not of two untouched pictures");
@@ -799,7 +808,8 @@ void tile_skip_area_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach rea
             for (int x = 0; x < size[0]; ++x) differing += !same(with_tiles.at(x, y), without_tiles.at(x, y));
         std::printf("world_seal: area composite variant %d at %d x %d, reach %d x %d: on %zu draws, off %zu draws, %d pixels differ\n",
                     variant, size[0], size[1], reach.x, reach.y, draws_on, draws_off, differing);
-        check((draws_on == 5 || draws_on == 2) && draws_off == 2, "the tile ranges are three more draws, and only when on");
+        check((draws_on == 5 || draws_on == 4 || draws_on == 2) && draws_off == 2,
+              "the tile ranges are three more draws, or two and the compute seal, and only when on");
         check(differing == 0, "the area composite with the tile ranges matches the one without them pixel for pixel");
     }
     world.SetSealTileSkip(true);

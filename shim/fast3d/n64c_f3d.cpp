@@ -2009,6 +2009,11 @@ extern "C" int n64c_f3d_draw_log(const char* path, unsigned skip, unsigned frame
     return 1;
 }
 
+extern "C" void n64c_f3d_seal_compute(N64cF3d* f3d, int on)
+{
+    if (f3d) f3d->world_target.SetSealCompute(on != 0);
+}
+
 extern "C" void n64c_f3d_replay_skip(N64cF3d*, int on)
 {
     g_replay_skip_on.store(on != 0, std::memory_order_relaxed);

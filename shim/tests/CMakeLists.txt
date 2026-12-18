@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shim tests live beside the shim: N64 names are allowed here and nowhere else outside the shim and the port's boundary directory.
-foreach(t sched scsched interrupts si_timing clock gu pi_cont si_pfs cpak cpak_share pakfmt dl audio vi_dp rnc memory memory_win kseg_win memory64 guest_stack guest_stack_word guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_thread fpu_native fpcr host_fpu alctl tas reach menu menu_grade assign padproc fov_projection physics_sacred)
+foreach(t sched scsched interrupts si_timing clock gu pi_cont si_pfs cpak cpak_share pakfmt dl audio vi_dp rnc memory memory_win kseg_win memory64 guest_stack guest_stack_word guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_thread fpu_native fpcr host_fpu alctl tas reach menu menu_grade assign padproc fov_projection physics_sacred guest_wait)
     if(RAGE_NO_SDK_AUDIO AND t STREQUAL "audio")
         continue()
     endif()

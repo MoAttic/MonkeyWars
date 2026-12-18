@@ -109,8 +109,8 @@ void *osViGetCurrentFramebuffer(void) { return vi.current; }
 void *osViGetNextFramebuffer(void) { return vi.swap_pending ? vi.next : vi.current; }
 u32 osViGetRetraceCount(void) { return vi.retraces; }
 void *n64c_vi_current_fb(void) { return vi.black ? NULL : vi.current; }
-/* Absolute time of retrace number n (1-based): (n - 1) / 60 s, exact in Count ticks. */
-static OSTime retrace_time(u32 n) { return (OSTime)(n - 1) * (OS_CPU_COUNTER / 60u); }
+/* Absolute time of retrace number n (1-based): (n - 1) / OS_VI_GUEST_HZ s, exact in Count ticks. */
+static OSTime retrace_time(u32 n) { return (OSTime)(n - 1) * (OS_CPU_COUNTER / OS_VI_GUEST_HZ); }
 OSTime n64c_vi_next_retrace_time(void) { return retrace_time(vi.retraces + 1); }
 /* The next retrace is armed before this one runs: the message it sends can move the baton to another guest thread. */
 static void vi_due(void)

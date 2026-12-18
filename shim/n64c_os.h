@@ -162,6 +162,7 @@ u32 n64c_probe_tlb(const void *pointer);
 /* Packed 4x4 signed 16.16 matrix, in host word order (64 bytes). */
 void guMtxIdent(void *matrix);
 /* VI (n64c_vi.c) */
+#include "vi_rate.h" /* OS_VI_GUEST_HZ: the guest clock's retraces per guest second */
 #define OS_VI_NTSC_HZ_NUM 60000u /* 60000/1001 retraces per second */
 #define OS_VI_NTSC_HZ_DEN 1001u
 void osCreateViManager(OSPri priority);

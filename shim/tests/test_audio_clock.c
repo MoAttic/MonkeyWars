@@ -35,7 +35,9 @@ static void test_derived_budget(void)
         }
         CHECK(sum >= target);
     }
-    CHECK((unsigned)S_GUEST_VI_HZ == (unsigned)N64C_GUEST_VI_HZ);
+    /* One definition of the guest retrace rate (vi_rate.h) feeds the audio, the pacing and the guest clock. */
+    CHECK((unsigned)S_GUEST_VI_HZ == (unsigned)OS_VI_GUEST_HZ && (unsigned)N64C_GUEST_VI_HZ == (unsigned)OS_VI_GUEST_HZ);
+    CHECK(OS_VI_GUEST_HZ == 60u);
     CHECK(fabs(n64c_audio_nominal_ratio() - 1000.0 / 1001.0) < 1e-12);
 }
 

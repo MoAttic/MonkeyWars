@@ -118,11 +118,11 @@ static unsigned long dev_seq;
  *
  * Each loop pass of a guest clock wait costs N64C_SPIN_STEP_TICKS Count ticks (48 ticks = 96 R4300i CPU cycles =
  * 1024 ns exact in ns_floor/count_of arithmetic). Once a baton holder performs a full VI retrace worth of
- * uninterrupted clock reads at a frozen clock (N64C_SPIN_POLL_BUDGET = (OS_CPU_COUNTER / 60) / N64C_SPIN_STEP_TICKS),
+ * uninterrupted clock reads at a frozen clock (N64C_SPIN_POLL_BUDGET = (OS_CPU_COUNTER / OS_VI_GUEST_HZ) / N64C_SPIN_STEP_TICKS),
  * it is spinning on the clock and each further read advances Count by N64C_SPIN_STEP_TICKS so due timers fire. */
 enum {
     N64C_SPIN_STEP_TICKS = 48,
-    N64C_SPIN_POLL_BUDGET = (OS_CPU_COUNTER / 60u) / N64C_SPIN_STEP_TICKS
+    N64C_SPIN_POLL_BUDGET = (OS_CPU_COUNTER / OS_VI_GUEST_HZ) / N64C_SPIN_STEP_TICKS
 };
 static unsigned clock_polls;       /* uninterrupted clock reads by the baton holder at a frozen clock */
 static int clock_spinning;         /* 1 once the baton holder reached N64C_SPIN_POLL_BUDGET without progress */

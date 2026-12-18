@@ -37,9 +37,7 @@ enum {
     /* The tick rate the audio follows, a ratio. The cartridge loop still ticks once a guest VI (60/1). A loop on the
      * native simulation tick passes its own ratio here and nothing else in the audio changes. */
     TICK_NUM = N64C_GUEST_VI_HZ,
-    TICK_DEN = 1,
-    /* The most frames one tick owes, from the same ratio. */
-    VI_MAX_FRAMES = (RATE * TICK_DEN + TICK_NUM - 1) / TICK_NUM
+    TICK_DEN = 1
 };
 /* Strict lock order: device_lock before pcm_lock. pull_pcm only takes pcm_lock and mixout_sdl_* never runs while
  * pcm_lock is held, preventing any deadlock with SDL's audio thread teardown. */
@@ -69,6 +67,10 @@ static struct {
     OSMesgQueue queue;
     OSMesg message;
     S_SampleClock clock;    /* frames owed per simulation tick, exact for any tick ratio */
+#ifdef RAGE_NO_SDK_AUDIO
+    float *mix;             /* one tick's stereo frames, grown to what a tick owes and never cut short */
+    size_t mix_frames;
+#endif
     unsigned dropped;       /* voices the engine could not start, each named in the log */
     char stopped[192];      /* why the engine cannot go on, empty while it can */
     S_PcmRing pcm;
@@ -512,10 +514,17 @@ static void audio_worker(void *context)
         size_t frames = message.data32;
 #ifdef RAGE_NO_SDK_AUDIO
         if (audio.stopped[0]) continue;
-        if (frames > VI_MAX_FRAMES) frames = VI_MAX_FRAMES;
-        float pcm[VI_MAX_FRAMES * 2];
-        audio_game_players_step(pcm, frames);
-        if (frames) publish(pcm, frames);
+        if (frames > audio.mix_frames) {
+            float *grown = realloc(audio.mix, frames * 2 * sizeof *grown);
+            if (!grown) {
+                stop("no memory for %zu audio frames", frames);
+                continue;
+            }
+            audio.mix = grown;
+            audio.mix_frames = frames;
+        }
+        audio_game_players_step(audio.mix, frames);
+        if (frames) publish(audio.mix, frames);
 #else
         while (frames && audio.synth && !audio.stopped[0]) {
             size_t count = frames > BLOCK ? BLOCK : frames;
@@ -620,6 +629,9 @@ int release_audio_close(void)
     }
 #ifdef RAGE_NO_SDK_AUDIO
     if (audio.started) audio_game_players_close();
+    free(audio.mix);
+    audio.mix = NULL;
+    audio.mix_frames = 0;
 #if __SIZEOF_POINTER__ > 4
     audio_game_heap_close(); /* the heap's objects outlive the players that name them, not the audio */
 #endif

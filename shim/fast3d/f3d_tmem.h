@@ -158,6 +158,67 @@ inline std::array<uint8_t, 4> DecodeTlutEntry(const uint8_t* entry, bool ia)
     return {expand(color >> 11), expand(color >> 6 & 31), expand(color >> 1 & 31), uint8_t((color & 1) * 255)};
 }
 
+struct LoadTileMetrics {
+    uint32_t offset_x_bytes;
+    uint32_t tile_line_bytes;
+    uint32_t full_image_line_bytes;
+    uint32_t size_bytes;
+    uint32_t start_offset_bytes;
+    bool operator==(const LoadTileMetrics&) const = default;
+};
+
+// Byte offsets and strides for G_LOADTILE from 10.2 tile coordinates and the SetTextureImage width and size code.
+// G_IM_SIZ_4b packs two texels per byte; 8b, 16b and 32b occupy 1, 2 and 4 bytes per texel.
+inline LoadTileMetrics ComputeLoadTileMetrics(uint32_t siz, uint32_t uls, uint32_t ult, uint32_t lrs, uint32_t lrt,
+                                              uint32_t full_image_width)
+{
+    uint32_t full_image_line_bytes = 0;
+    switch (siz) {
+    case 0: // G_IM_SIZ_4b
+        full_image_line_bytes = (full_image_width + 1u) >> 1u;
+        break;
+    case 2: // G_IM_SIZ_16b
+        full_image_line_bytes = full_image_width << 1u;
+        break;
+    case 3: // G_IM_SIZ_32b
+        full_image_line_bytes = full_image_width << 2u;
+        break;
+    default: // G_IM_SIZ_8b
+        full_image_line_bytes = full_image_width;
+        break;
+    }
+    if (lrs < uls || lrt < ult)
+        return {0u, 0u, full_image_line_bytes, 0u, 0u};
+
+    const uint32_t offset_x = uls >> 2u;
+    const uint32_t offset_y = ult >> 2u;
+    const uint32_t tile_width = ((lrs - uls) >> 2u) + 1u;
+    const uint32_t tile_height = ((lrt - ult) >> 2u) + 1u;
+    uint32_t offset_x_bytes = 0;
+    uint32_t tile_line_bytes = 0;
+    switch (siz) {
+    case 0: // G_IM_SIZ_4b
+        offset_x_bytes = offset_x >> 1u;
+        tile_line_bytes = (tile_width + 1u) >> 1u;
+        break;
+    case 2: // G_IM_SIZ_16b
+        offset_x_bytes = offset_x << 1u;
+        tile_line_bytes = tile_width << 1u;
+        break;
+    case 3: // G_IM_SIZ_32b
+        offset_x_bytes = offset_x << 2u;
+        tile_line_bytes = tile_width << 2u;
+        break;
+    default: // G_IM_SIZ_8b
+        offset_x_bytes = offset_x;
+        tile_line_bytes = tile_width;
+        break;
+    }
+    const uint32_t size_bytes = tile_line_bytes * tile_height;
+    const uint32_t start_offset_bytes = full_image_line_bytes * offset_y + offset_x_bytes;
+    return {offset_x_bytes, tile_line_bytes, full_image_line_bytes, size_bytes, start_offset_bytes};
+}
+
 inline void DecodeCi8(const uint8_t* source, uint32_t pitch, TextureExtent extent, const uint8_t* const* palettes,
                       bool ia, uint8_t* destination)
 {
@@ -167,6 +228,95 @@ inline void DecodeCi8(const uint8_t* source, uint32_t pitch, TextureExtent exten
             const auto rgba = DecodeTlutEntry(palettes[index / 128] + (index % 128) * 2, ia);
             for (const uint8_t channel : rgba)
                 *destination++ = channel;
+        }
+    }
+}
+
+inline void DecodeCi4(const uint8_t* source, uint32_t pitch, TextureExtent extent, const uint8_t* palette, bool ia,
+                      uint8_t* destination)
+{
+    for (uint32_t y = 0; y < extent.height; ++y) {
+        const uint8_t* row = source + (size_t)y * pitch;
+        for (uint32_t x = 0; x < extent.width; ++x) {
+            const uint8_t index = (row[x >> 1] >> (4u - ((x & 1u) << 2))) & 0xfu;
+            const auto rgba = DecodeTlutEntry(palette + index * 2, ia);
+            for (const uint8_t channel : rgba)
+                *destination++ = channel;
+        }
+    }
+}
+
+inline void DecodeIa4(const uint8_t* source, uint32_t pitch, TextureExtent extent, uint8_t* destination)
+{
+    for (uint32_t y = 0; y < extent.height; ++y) {
+        const uint8_t* row = source + (size_t)y * pitch;
+        for (uint32_t x = 0; x < extent.width; ++x) {
+            const uint8_t part = (row[x >> 1] >> (4u - ((x & 1u) << 2))) & 0xfu;
+            const uint8_t intensity = uint8_t((part >> 1) * 0x24u);
+            const uint8_t alpha = (part & 1u) ? 255u : 0u;
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = alpha;
+        }
+    }
+}
+
+inline void DecodeIa8(const uint8_t* source, uint32_t pitch, TextureExtent extent, uint8_t* destination)
+{
+    for (uint32_t y = 0; y < extent.height; ++y) {
+        const uint8_t* row = source + (size_t)y * pitch;
+        for (uint32_t x = 0; x < extent.width; ++x) {
+            const uint8_t byte = row[x];
+            const uint8_t intensity = uint8_t((byte >> 4) * 0x11u);
+            const uint8_t alpha = uint8_t((byte & 0xfu) * 0x11u);
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = alpha;
+        }
+    }
+}
+
+inline void DecodeIa16(const uint8_t* source, uint32_t pitch, TextureExtent extent, uint8_t* destination)
+{
+    for (uint32_t y = 0; y < extent.height; ++y) {
+        const uint8_t* row = source + (size_t)y * pitch;
+        for (uint32_t x = 0; x < extent.width; ++x) {
+            const uint8_t intensity = row[(size_t)x * 2];
+            const uint8_t alpha = row[(size_t)x * 2 + 1];
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = alpha;
+        }
+    }
+}
+
+inline void DecodeI4(const uint8_t* source, uint32_t pitch, TextureExtent extent, uint8_t* destination)
+{
+    for (uint32_t y = 0; y < extent.height; ++y) {
+        const uint8_t* row = source + (size_t)y * pitch;
+        for (uint32_t x = 0; x < extent.width; ++x) {
+            const uint8_t intensity = uint8_t(((row[x >> 1] >> (4u - ((x & 1u) << 2))) & 0xfu) * 0x11u);
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
+        }
+    }
+}
+
+inline void DecodeI8(const uint8_t* source, uint32_t pitch, TextureExtent extent, uint8_t* destination)
+{
+    for (uint32_t y = 0; y < extent.height; ++y) {
+        const uint8_t* row = source + (size_t)y * pitch;
+        for (uint32_t x = 0; x < extent.width; ++x) {
+            const uint8_t intensity = row[x];
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
+            *destination++ = intensity;
         }
     }
 }

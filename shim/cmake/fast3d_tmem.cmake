@@ -307,7 +307,246 @@ fast3d_patch([=[    uint32_t widthBytes = GetEffectiveLineSize(line_size_bytes, 
     height = extent.height;
     full_image_line_size_bytes = N64c::TextureSourcePitch(full_image_line_size_bytes, size_bytes, widthBytes);]=])
 
-# Decode the CI8 window directly into the tightly packed upload.
+# Decode the IA4, IA8, IA16, I4, I8, CI4 and CI8 windows directly into the tightly packed upload, cropping to the
+# base tile on mip pyramids or clamped axes while preserving the pre-crop source pitch.
+fast3d_patch([=[    uint32_t widthBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                               mRdp->texture_tile[tile].line_size_bytes);
+    uint32_t width = widthBytes * 2;
+    uint32_t height = widthBytes > 0 ? sizeBytes / widthBytes : 0;
+
+    if (fullImageLineSizeBytes == sizeBytes) {
+        fullImageLineSizeBytes = widthBytes;
+    }
+
+    uint32_t i = 0;
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            uint32_t srcPixelIdx = y * (fullImageLineSizeBytes * 2) + x;
+            uint8_t byte = addr[srcPixelIdx / 2];
+            uint8_t part = (byte >> (4 - (srcPixelIdx % 2) * 4)) & 0xf;
+            uint8_t intensity = part >> 1;
+            uint8_t alpha = part & 1;
+            mTexUploadBuffer[4 * i + 0] = SCALE_3_8(intensity);
+            mTexUploadBuffer[4 * i + 1] = SCALE_3_8(intensity);
+            mTexUploadBuffer[4 * i + 2] = SCALE_3_8(intensity);
+            mTexUploadBuffer[4 * i + 3] = alpha ? 255 : 0;
+            i++;
+        }
+    }
+]=] [=[    const uint32_t widthBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                                     mRdp->texture_tile[tile].line_size_bytes);
+    const uint32_t pitch = N64c::TextureSourcePitch(fullImageLineSizeBytes, sizeBytes, widthBytes);
+    const auto extent = N64c::CropTexture({widthBytes * 2, widthBytes > 0 ? sizeBytes / widthBytes : 0},
+                                          N64c::TileExtent(mRdp->texture_tile[tile]),
+                                          mRdp->texture_tile[tile].cms & G_TX_CLAMP,
+                                          mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+    const auto [width, height] = extent;
+    N64c::DecodeIa4(addr, pitch, extent, mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
+]=])
+fast3d_patch([=[    uint32_t width = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                          mRdp->texture_tile[tile].line_size_bytes);
+    uint32_t height = width > 0 ? sizeBytes / width : 0;
+
+    if (fullImageLineSizeBytes == sizeBytes) {
+        fullImageLineSizeBytes = width;
+    }
+
+    uint32_t i = 0;
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            uint32_t srcIdx = y * fullImageLineSizeBytes + x;
+            uint8_t intensity = addr[srcIdx] >> 4;
+            uint8_t alpha = addr[srcIdx] & 0xf;
+            mTexUploadBuffer[4 * i + 0] = SCALE_4_8(intensity);
+            mTexUploadBuffer[4 * i + 1] = SCALE_4_8(intensity);
+            mTexUploadBuffer[4 * i + 2] = SCALE_4_8(intensity);
+            mTexUploadBuffer[4 * i + 3] = SCALE_4_8(alpha);
+            i++;
+        }
+    }
+]=] [=[    const uint32_t widthBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                                     mRdp->texture_tile[tile].line_size_bytes);
+    const uint32_t pitch = N64c::TextureSourcePitch(fullImageLineSizeBytes, sizeBytes, widthBytes);
+    const auto extent = N64c::CropTexture({widthBytes, widthBytes > 0 ? sizeBytes / widthBytes : 0},
+                                          N64c::TileExtent(mRdp->texture_tile[tile]),
+                                          mRdp->texture_tile[tile].cms & G_TX_CLAMP,
+                                          mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+    const auto [width, height] = extent;
+    N64c::DecodeIa8(addr, pitch, extent, mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
+]=])
+fast3d_patch([=[    uint32_t widthBytes = GetEffectiveLineSize(line_size_bytes, full_image_line_size_bytes, size_bytes,
+                                               mRdp->texture_tile[tile].line_size_bytes);
+    uint32_t width = widthBytes / 2;
+    uint32_t height = widthBytes > 0 ? size_bytes / widthBytes : 0;
+
+    // A single line of pixels should not equal the entire image (height == 1 non-withstanding)
+    if (full_image_line_size_bytes == size_bytes) {
+        full_image_line_size_bytes = width * 2;
+    }
+
+    uint32_t i = 0;
+
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            uint32_t clrIdx = (y * (full_image_line_size_bytes / 2)) + (x);
+
+            uint8_t intensity = addr[2 * clrIdx];
+            uint8_t alpha = addr[2 * clrIdx + 1];
+            uint8_t r = intensity;
+            uint8_t g = intensity;
+            uint8_t b = intensity;
+            mTexUploadBuffer[4 * i + 0] = r;
+            mTexUploadBuffer[4 * i + 1] = g;
+            mTexUploadBuffer[4 * i + 2] = b;
+            mTexUploadBuffer[4 * i + 3] = alpha;
+
+            i++;
+        }
+    }
+]=] [=[    const uint32_t widthBytes = GetEffectiveLineSize(line_size_bytes, full_image_line_size_bytes, size_bytes,
+                                                     mRdp->texture_tile[tile].line_size_bytes);
+    const uint32_t pitch = N64c::TextureSourcePitch(full_image_line_size_bytes, size_bytes, widthBytes);
+    const auto extent = N64c::CropTexture({widthBytes / 2, widthBytes > 0 ? size_bytes / widthBytes : 0},
+                                          N64c::TileExtent(mRdp->texture_tile[tile]),
+                                          mRdp->texture_tile[tile].cms & G_TX_CLAMP,
+                                          mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+    const auto [width, height] = extent;
+    N64c::DecodeIa16(addr, pitch, extent, mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
+]=])
+fast3d_patch([=[    uint32_t widthBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                               mRdp->texture_tile[tile].line_size_bytes);
+    uint32_t width = widthBytes * 2;
+    uint32_t height = widthBytes > 0 ? sizeBytes / widthBytes : 0;
+
+    // A single line of pixels should not equal the entire image (height == 1 non-withstanding)
+    if (fullImageLineSizeBytes == sizeBytes) {
+        fullImageLineSizeBytes = width / 2;
+    }
+
+    uint32_t i = 0;
+
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            uint32_t clrIdx = (y * (fullImageLineSizeBytes * 2)) + (x);
+
+            uint8_t byte = addr[clrIdx / 2];
+            uint8_t part = (byte >> (4 - (clrIdx % 2) * 4)) & 0xf;
+            uint8_t intensity = part;
+            uint8_t r = intensity;
+            uint8_t g = intensity;
+            uint8_t b = intensity;
+            uint8_t a = intensity;
+            mTexUploadBuffer[4 * i + 0] = SCALE_4_8(r);
+            mTexUploadBuffer[4 * i + 1] = SCALE_4_8(g);
+            mTexUploadBuffer[4 * i + 2] = SCALE_4_8(b);
+            mTexUploadBuffer[4 * i + 3] = SCALE_4_8(a);
+
+            i++;
+        }
+    }
+]=] [=[    const uint32_t widthBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                                     mRdp->texture_tile[tile].line_size_bytes);
+    const uint32_t pitch = N64c::TextureSourcePitch(fullImageLineSizeBytes, sizeBytes, widthBytes);
+    const auto extent = N64c::CropTexture({widthBytes * 2, widthBytes > 0 ? sizeBytes / widthBytes : 0},
+                                          N64c::TileExtent(mRdp->texture_tile[tile]),
+                                          mRdp->texture_tile[tile].cms & G_TX_CLAMP,
+                                          mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+    const auto [width, height] = extent;
+    N64c::DecodeI4(addr, pitch, extent, mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
+]=])
+fast3d_patch([=[    uint32_t width = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                          mRdp->texture_tile[tile].line_size_bytes);
+    uint32_t height = width > 0 ? sizeBytes / width : 0;
+
+    if (fullImageLineSizeBytes == sizeBytes) {
+        fullImageLineSizeBytes = width;
+    }
+
+    uint32_t i = 0;
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            uint8_t intensity = addr[y * fullImageLineSizeBytes + x];
+            mTexUploadBuffer[4 * i + 0] = intensity;
+            mTexUploadBuffer[4 * i + 1] = intensity;
+            mTexUploadBuffer[4 * i + 2] = intensity;
+            mTexUploadBuffer[4 * i + 3] = intensity;
+            i++;
+        }
+    }
+]=] [=[    const uint32_t widthBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                                     mRdp->texture_tile[tile].line_size_bytes);
+    const uint32_t pitch = N64c::TextureSourcePitch(fullImageLineSizeBytes, sizeBytes, widthBytes);
+    const auto extent = N64c::CropTexture({widthBytes, widthBytes > 0 ? sizeBytes / widthBytes : 0},
+                                          N64c::TileExtent(mRdp->texture_tile[tile]),
+                                          mRdp->texture_tile[tile].cms & G_TX_CLAMP,
+                                          mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+    const auto [width, height] = extent;
+    N64c::DecodeI8(addr, pitch, extent, mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
+]=])
+fast3d_patch([=[    uint32_t baseLineSizeBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                                      mRdp->texture_tile[tile].line_size_bytes);
+    uint32_t resultLineSizeBytes = baseLineSizeBytes;
+
+    if (metadata->h_byte_scale != 1) {
+        resultLineSizeBytes *= metadata->h_byte_scale;
+    }
+
+    // CI4: 2 pixels per byte
+    uint32_t width = resultLineSizeBytes * 2;
+    uint32_t height = resultLineSizeBytes > 0 ? sizeBytes / resultLineSizeBytes : 0;
+
+    // Clamp to the rendered region only when the loaded buffer is ~1.33x of it (mipmap
+    // pyramid signature). Window-scrolling tiles have loaded ≈ rendered or loaded >> rendered;
+    // skip both. CLAMP wrap mode always opts in.
+    uint32_t tile_w = (uint32_t)((mRdp->texture_tile[tile].lrs - mRdp->texture_tile[tile].uls + 4) / 4);
+    uint32_t tile_h = (uint32_t)((mRdp->texture_tile[tile].lrt - mRdp->texture_tile[tile].ult + 4) / 4);
+    uint32_t loadedPixels = width * height;
+    uint32_t renderedPixels = tile_w * tile_h;
+    bool pyramidLike = renderedPixels > 0 && loadedPixels > renderedPixels && loadedPixels * 8 < renderedPixels * 13;
+    bool clampS = (mRdp->texture_tile[tile].cms & G_TX_CLAMP) != 0;
+    bool clampT = (mRdp->texture_tile[tile].cmt & G_TX_CLAMP) != 0;
+    if ((pyramidLike || clampS) && tile_w > 0 && tile_w < width) {
+        width = tile_w;
+    }
+    if ((pyramidLike || clampT) && tile_h > 0 && tile_h < height) {
+        height = tile_h;
+    }
+
+    if (fullImageLineSizeBytes == sizeBytes) {
+        fullImageLineSizeBytes = resultLineSizeBytes;
+    }
+
+    uint32_t i = 0;
+    for (uint32_t y = 0; y < height; y++) {
+        for (uint32_t x = 0; x < width; x++) {
+            uint32_t srcPixelIdx = y * (fullImageLineSizeBytes * 2) + x;
+            uint8_t byte = addr[srcPixelIdx / 2];
+            uint8_t idx = (byte >> (4 - (srcPixelIdx % 2) * 4)) & 0xf;
+            uint16_t col16 = (palette[idx * 2] << 8) | palette[idx * 2 + 1]; // Big endian load
+            uint8_t a = col16 & 1;
+            uint8_t r = col16 >> 11;
+            uint8_t g = (col16 >> 6) & 0x1f;
+            uint8_t b = (col16 >> 1) & 0x1f;
+            mTexUploadBuffer[4 * i + 0] = SCALE_5_8(r);
+            mTexUploadBuffer[4 * i + 1] = SCALE_5_8(g);
+            mTexUploadBuffer[4 * i + 2] = SCALE_5_8(b);
+            mTexUploadBuffer[4 * i + 3] = a ? 255 : 0;
+            i++;
+        }
+    }
+]=] [=[    const uint32_t baseLineSizeBytes = GetEffectiveLineSize(lineSizeBytes, fullImageLineSizeBytes, sizeBytes,
+                                                            mRdp->texture_tile[tile].line_size_bytes);
+    const uint32_t rowBytes = baseLineSizeBytes * metadata->h_byte_scale;
+    const uint32_t pitch = N64c::TextureSourcePitch(fullImageLineSizeBytes, sizeBytes, rowBytes);
+    const auto extent = N64c::CropTexture({rowBytes * 2, rowBytes > 0 ? sizeBytes / rowBytes : 0},
+                                          N64c::TileExtent(mRdp->texture_tile[tile]),
+                                          mRdp->texture_tile[tile].cms & G_TX_CLAMP,
+                                          mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+    const auto [width, height] = extent;
+    const bool ia = (mRdp->other_mode_h & (3U << G_MDSFT_TEXTLUT)) == G_TT_IA16;
+    N64c::DecodeCi4(addr, pitch, extent, palette, ia,
+                    mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
+]=])
 fast3d_patch([=[    for (uint32_t i = 0, j = 0; i < sizeBytes; j += fullImageLineSizeBytes - lineSizeBytes) {
         for (uint32_t k = 0; k < lineSizeBytes; i++, k++, j++) {
             uint8_t idx = addr[j];
@@ -365,19 +604,68 @@ fast3d_patch([=[    for (uint32_t i = 0, j = 0; i < sizeBytes; j += fullImageLin
                     mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
 
 ]=])
-fast3d_patch([=[            uint16_t col16 = (palette[idx * 2] << 8) | palette[idx * 2 + 1]; // Big endian load
-            uint8_t a = col16 & 1;
-            uint8_t r = col16 >> 11;
-            uint8_t g = (col16 >> 6) & 0x1f;
-            uint8_t b = (col16 >> 1) & 0x1f;
-            mTexUploadBuffer[4 * i + 0] = SCALE_5_8(r);
-            mTexUploadBuffer[4 * i + 1] = SCALE_5_8(g);
-            mTexUploadBuffer[4 * i + 2] = SCALE_5_8(b);
-            mTexUploadBuffer[4 * i + 3] = a ? 255 : 0;
-            i++;]=] [=[            const bool ia = (mRdp->other_mode_h & (3U << G_MDSFT_TEXTLUT)) == G_TT_IA16;
-            const auto rgba = N64c::DecodeTlutEntry(palette + idx * 2, ia);
-            std::copy(rgba.begin(), rgba.end(), mTexUploadBuffer.Span(4 * ((size_t)i + 1)) + 4 * i);
-            i++;]=])
+
+# Match GfxSpTri1 UV normalization to the importer's exact CropTexture rule (mip_levels, never ratio heuristics).
+fast3d_patch([=[            tex_width2[i] = (uint32_t)(int32_t)((mRdp->texture_tile[tile].lrs - mRdp->texture_tile[tile].uls + 4) / 4);
+            tex_height2[i] = (uint32_t)(int32_t)((mRdp->texture_tile[tile].lrt - mRdp->texture_tile[tile].ult + 4) / 4);
+
+            // Same pyramid-like ratio gate as ImportTexture: only clamp when loaded pixels
+            // are close to rendered pixels (mipmap), not when much bigger (window scroll).
+            uint32_t loadedPx = tex_width[i] * tex_height[i];
+            uint32_t renderedPx = tex_width2[i] * tex_height2[i];
+            bool pyrLike = renderedPx > 0 && loadedPx > renderedPx && loadedPx * 8 < renderedPx * 13;
+            if ((pyrLike || (cms & G_TX_CLAMP)) && tex_width2[i] > 0 && tex_width2[i] < tex_width[i]) {
+                tex_width[i] = tex_width2[i];
+            }
+            if ((pyrLike || (cmt & G_TX_CLAMP)) && tex_height2[i] > 0 && tex_height2[i] < tex_height[i]) {
+                tex_height[i] = tex_height2[i];
+            }]=] [=[            const auto n64c_tile = N64c::TileExtent(mRdp->texture_tile[tile]);
+            tex_width2[i] = n64c_tile.width;
+            tex_height2[i] = n64c_tile.height;
+            const auto n64c_extent = N64c::CropTexture({tex_width[i], tex_height[i]}, n64c_tile, cms & G_TX_CLAMP,
+                                                       cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
+            tex_width[i] = n64c_extent.width;
+            tex_height[i] = n64c_extent.height;]=])
+
+# G_LOADTILE with G_IM_SIZ_4b packs two texels per byte; compute byte offsets and strides via ComputeLoadTileMetrics.
+fast3d_patch([=[    uint32_t word_size_shift = 0;
+    switch (mRdp->texture_to_load.siz) {
+        case G_IM_SIZ_4b:
+            word_size_shift = 0;
+            break;
+        case G_IM_SIZ_8b:
+            word_size_shift = 0;
+            break;
+        case G_IM_SIZ_16b:
+            word_size_shift = 1;
+            break;
+        case G_IM_SIZ_32b:
+            word_size_shift = 2;
+            break;
+    }
+
+    uint32_t offset_x = uls >> G_TEXTURE_IMAGE_FRAC;
+    uint32_t offset_y = ult >> G_TEXTURE_IMAGE_FRAC;
+    uint32_t tile_width = ((lrs - uls) >> G_TEXTURE_IMAGE_FRAC) + 1;
+    uint32_t tile_height = ((lrt - ult) >> G_TEXTURE_IMAGE_FRAC) + 1;
+    uint32_t full_image_width = mRdp->texture_to_load.width;
+
+    uint32_t offset_x_in_bytes = offset_x << word_size_shift;
+    uint32_t tile_line_size_bytes = tile_width << word_size_shift;
+    uint32_t full_image_line_size_bytes = full_image_width << word_size_shift;
+
+    uint32_t orig_size_bytes = tile_line_size_bytes * tile_height;
+    uint32_t size_bytes = orig_size_bytes;
+    uint32_t start_offset_bytes = full_image_line_size_bytes * offset_y + offset_x_in_bytes;]=] [=[    const uint32_t offset_y = ult >> G_TEXTURE_IMAGE_FRAC;
+    const auto n64c_tile = N64c::ComputeLoadTileMetrics(mRdp->texture_to_load.siz, uls, ult, lrs, lrt,
+                                                        mRdp->texture_to_load.width);
+    const uint32_t offset_x_in_bytes = n64c_tile.offset_x_bytes;
+    uint32_t tile_line_size_bytes = n64c_tile.tile_line_bytes;
+    uint32_t full_image_line_size_bytes = n64c_tile.full_image_line_bytes;
+
+    const uint32_t orig_size_bytes = n64c_tile.size_bytes;
+    uint32_t size_bytes = orig_size_bytes;
+    uint32_t start_offset_bytes = n64c_tile.start_offset_bytes;]=])
 
 # Use the same row dimensions for UVs as the importer, ahead of the shaped-load stride.
 fast3d_patch([=[            uint32_t loaded_line_size = mRdp->loaded_texture[mRdp->texture_tile[tile].tmem_index].line_size_bytes;

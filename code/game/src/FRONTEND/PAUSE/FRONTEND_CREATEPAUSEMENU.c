@@ -84,7 +84,9 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
     }
     Tsmos_ActivateControllerState();
     NativeOptions_TagFullTargetBackdrop(root, PAUSE_MENU_PANEL_ID);
-    if ((g_gameSettings.controllerMode != 0) || (ScenarioSetup_IsCupSelected() == 0)) {
+    /* Skip Map ends the map for the next one of its series: an Arcade cup, or a Quickmatch match. Every other match
+     * has no series, so the row is disabled and left out. */
+    if ((g_gameSettings.controllerMode != 0) || ((ScenarioSetup_IsCupSelected() == 0) && (Menu_IsQuickmatchMatch() == 0))) {
 #if __SIZEOF_POINTER__ > 4
         Widget_SetWidgetFlag100((struct Widget *)Node_FindWidgetByResourceId(root, PAUSE_MENU_FLAGGED_WIDGET_ID), 1);
 #else

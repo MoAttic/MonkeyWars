@@ -8,6 +8,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "FRONTEND/FRONTEND_DISPATCHRESIDENTACTOREVENT.H"
+#include "PORT/NATIVE_OPTIONS.H"
 
 /* 8042E080_91.CPP */
 /* Returns zero. Nothing in the cartridge image calls it or stores its address as a word, so it is
@@ -30,6 +31,7 @@ s32 Frontend_AcknowledgePage67Event(void) {
 extern GUEST_FIELD(void *) g_residentChoiceScreen;
 extern void Tsmos_DeactivateControllerState(void);
 extern s32 ScenarioSetup_StartRandomCupStage(void);
+extern s32 ScenarioSetup_IsCupSelected(void);
 extern void Frontend_StartMenuImageTransition(s32 *record);
 extern void SmXlate_SwitchScreen(s32);
 
@@ -50,7 +52,9 @@ s32 Frontend_HandlePage67Choice(void) {
     case MENU_PAGE67_START_RANDOM_CUP_STAGE:
         g_gameSession.clockPaused = 0;
         Tsmos_DeactivateControllerState();
-        if (ScenarioSetup_StartRandomCupStage() == 0) {
+        /* A Quickmatch match has no cup: Skip Map steps it to the next map of its series instead. */
+        if (!(Menu_IsQuickmatchMatch() && ScenarioSetup_IsCupSelected() == 0 && Frontend_StartQuickmatchNextMap()) &&
+            ScenarioSetup_StartRandomCupStage() == 0) {
             Frontend_RequestScreenMode(0);
             SmXlate_SwitchScreen(20);
         } else {

@@ -43,6 +43,11 @@ static void remember_match_origin(void) {
     s_quickmatchOrigin = s_quickplayOptionsTransition;
 }
 
+/* Whether the running match was started by Quickmatch: the pause menu and the results screen read it. */
+int Menu_IsQuickmatchMatch(void) {
+    return s_quickmatchOrigin != 0;
+}
+
 /* Every match exit that would open the multiplayer screen select (screen 20) goes through here. A Quickmatch match
  * returns to the main menu (screen 3) and clears the origin, any other match keeps its screen. */
 s32 Menu_ResolveMatchExitScreen(s32 screen) {

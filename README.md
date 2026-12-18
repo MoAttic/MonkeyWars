@@ -2,12 +2,6 @@
   <a href="https://ko-fi.com/moalawi">
     <img src="https://img.shields.io/badge/Support%20me%20on%20Ko--fi-f57873?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support me on Ko-fi">
   </a>
-  <a href="https://recomplauncher.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg">
-      <img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48">
-    </picture>
-  </a>
 </p>
 
 <p align="center">

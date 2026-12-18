@@ -54,6 +54,7 @@ static struct {
     /* --harness-seal-tile-skip 0|1 and --harness-light-cull 0|1: 0 is unset, 1 is on, 2 is off. Both are on without them. */
     int seal_skip, light_cull, switches_applied;
     int replay_skip; /* --harness-replay-skip 0|1, set the same way: 1 on, 2 off, both on without it */
+    char draw_log[1024]; /* --harness-draw-log FILE,SKIP,FRAMES, empty without it */
     unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
     /* crossing threads */
@@ -231,6 +232,10 @@ int RageHarness_Boot(int *argc, char ***argv)
         else if (!strcmp(in[i], "--harness-seal-tile-skip") && value) run.seal_skip = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-light-cull") && value) run.light_cull = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-replay-skip") && value) run.replay_skip = atoi(in[++i]) ? 1 : 2;
+        else if (!strcmp(in[i], "--harness-draw-log") && value) {
+            /* FILE,SKIP,FRAMES: one line a draw for FRAMES frames after the first SKIP, to measure overdraw offline */
+            snprintf(run.draw_log, sizeof run.draw_log, "%s", in[++i]);
+        }
         else if (!strcmp(in[i], "--harness-frame-hashes") && value) {
             run.hash_file = fopen(in[++i], "w");
             if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
@@ -331,6 +336,15 @@ static void pad_input(int port, OSContPad *pad, void *user)
                 if (run.seal_skip) n64c_f3d_seal_tile_skip(n64c_frame_f3d(), run.seal_skip == 1);
                 if (run.light_cull) n64c_f3d_light_cull(n64c_frame_f3d(), run.light_cull == 1);
                 if (run.replay_skip) n64c_f3d_replay_skip(n64c_frame_f3d(), run.replay_skip == 1);
+                if (run.draw_log[0]) {
+                    char *skip_text = strchr(run.draw_log, ','), *frames_text = NULL;
+                    if (skip_text) *skip_text++ = 0;
+                    if (skip_text && (frames_text = strchr(skip_text, ','))) *frames_text++ = 0;
+                    if (!n64c_f3d_draw_log(run.draw_log, skip_text ? (unsigned)atoi(skip_text) : 0,
+                                           frames_text ? (unsigned)atoi(frames_text) : 1))
+                        fprintf(stderr, "harness: cannot write the draw log %s\n", run.draw_log);
+                    run.draw_log[0] = 0;
+                }
                 run.switches_applied = 1;
             }
             /* The graphics totals at both ends of the measured window, so the stage report covers only it. */

@@ -1997,6 +1997,18 @@ extern "C" void n64c_f3d_time_passes(N64cF3d* f3d, int on)
     if (f3d) g_pass_timer.SetGpuTiming(on != 0);
 }
 
+extern "C" int n64c_f3d_draw_log(const char* path, unsigned skip, unsigned frames)
+{
+    FILE* file = std::fopen(path, "w");
+    if (!file)
+        return 0;
+    N64c::g_draw_log.skip = skip;
+    N64c::g_draw_log.frames = frames;
+    N64c::g_draw_log.seen = 0;
+    N64c::g_draw_log.file.store(file, std::memory_order_release);
+    return 1;
+}
+
 extern "C" void n64c_f3d_replay_skip(N64cF3d*, int on)
 {
     g_replay_skip_on.store(on != 0, std::memory_order_relaxed);

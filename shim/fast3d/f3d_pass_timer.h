@@ -15,8 +15,9 @@
 #include <utility>
 
 namespace N64c {
-enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2 };
-inline constexpr int kF3dPassKinds = 3;
+// Area is the box filter that brings a world target drawn above the native scale down to the picture (F3dWorldTarget::End).
+enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3 };
+inline constexpr int kF3dPassKinds = 4;
 
 // What the passes cost since the totals were last taken: per kind, the passes counted, their GPU time (zero without
 // timer queries or after a disjoint timer) and their CPU wall time.

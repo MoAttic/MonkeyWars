@@ -66,6 +66,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void ConfigureWorldPass(F3dWorldPass* pass, int id, int scale, bool redirect)
     {
         world_pass = pass;
+        if (world_pass) world_pass->SetPassTimer(pass_timer);
         world_id = redirect && color_samples <= 1 ? id : -1;
         world_scale = scale;
     }
@@ -93,7 +94,11 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     }
     bool WorldBound() const { return world_bound; }
     // Times the seals and depth region clears into timer, or none for a null timer.
-    void SetPassTimer(F3dPassTimer* timer) { pass_timer = timer; }
+    void SetPassTimer(F3dPassTimer* timer)
+    {
+        pass_timer = timer;
+        if (world_pass) world_pass->SetPassTimer(timer);
+    }
     F3dDrawCounts TakeCounts()
     {
         counts.distinct = (uint32_t)selected.size();

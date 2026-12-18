@@ -117,8 +117,29 @@ static void no_gpu_timer_still_counts_the_passes_and_their_wall_time()
     CHECK(bare.Take().count[(int)F3dPass::Task] == 1);
 }
 
+// The area filter of a world drawn above the native scale is a pass of its own, beside the seal that precedes it.
+static void the_area_filter_is_counted_apart_from_the_seal()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    backend.now = 100;
+    auto seal = timer.Begin(F3dPass::Seal);
+    backend.now = 600;
+    timer.End(seal);
+    auto area = timer.Begin(F3dPass::Area);
+    backend.now = 1500;
+    timer.End(area);
+    backend.GpuReaches(2);
+    backend.GpuReaches(4);
+    const auto totals = timer.Take();
+    CHECK(totals.count[(int)F3dPass::Seal] == 1 && totals.gpu_ns[(int)F3dPass::Seal] == 500);
+    CHECK(totals.count[(int)F3dPass::Area] == 1 && totals.gpu_ns[(int)F3dPass::Area] == 900);
+    CHECK(totals.count[(int)F3dPass::DepthClear] == 0);
+}
+
 int main()
 {
+    the_area_filter_is_counted_apart_from_the_seal();
     gpu_time_is_the_gap_between_the_stamps();
     passes_are_counted_per_kind_in_order();
     a_disjoint_timer_voids_its_gpu_time_but_keeps_the_count();

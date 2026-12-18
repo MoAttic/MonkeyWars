@@ -677,6 +677,68 @@ void in_place_seal_touches_only_its_clip(N64c::F3dWorldTarget& world)
     free_target(surface);
 }
 
+void set_reach(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach);
+
+// The seal skips a pixel whose 3 x 3 tiles of 16 x 16 hold nothing drawn (the sky around the meshes). A surface of 1000 x
+// 600 holds two seamed meshes in two corners and the depth clear everywhere else: the seal with the tile flags on must
+// leave every pixel as the seal with them off does, and it must have sealed the seams (the picture changes).
+void tile_skip_is_exact(N64c::F3dWorldTarget& world)
+{
+    const int w = 1000, h = 600;
+    const auto draw_scene = [&](Target& t) {
+        glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
+        glClearColor(kFog[0] / 255.0f, kFog[1] / 255.0f, kFog[2] / 255.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LESS);
+        glDepthMask(GL_TRUE);
+        glViewport(0, 0, w, h);
+        glUseProgram(scene_program);
+        glUniform2f(scene_size, (float)w, (float)h);
+        glBindVertexArray(scene_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+        fill(quad({0, 0, 0.5f}, {450, 0, 0.5f}, {450, 300, 0.5f}, {0, 300, 0.5f}), kWall);
+        fill(quad({0, 300 + kGap, 0.5f}, {450, 300 + kGap, 0.5f}, {450, 600, 0.5f}, {0, 600, 0.5f}), kWall);
+        fill(quad({800, 60, 0.4f}, {900, 60, 0.4f}, {900, 300, 0.4f}, {800, 300, 0.4f}), kFloor);
+        fill(quad({800, 300 + kGap, 0.4f}, {900, 300 + kGap, 0.4f}, {900, 540, 0.4f}, {800, 540, 0.4f}), kFloor);
+        glDisable(GL_DEPTH_TEST);
+    };
+    set_reach(world, {2, 2});
+    const auto sealed = [&](bool tiles, size_t* seal_draws, Picture* raw_out) {
+        Target surface = make_target(w, h, true);
+        draw_scene(surface);
+        if (raw_out) *raw_out = read(surface);
+        world.SetSealTileSkip(tiles);
+        draws.clear();
+        recording = true;
+        world.SealInPlace(surface_of(surface), {0, 0, w, h});
+        recording = false;
+        *seal_draws = draws.size();
+        check(glGetError() == GL_NO_ERROR, "the seal with or without the tile flags raises no GL error");
+        const Picture picture = read(surface);
+        free_target(surface);
+        return picture;
+    };
+    size_t draws_on = 0, draws_off = 0;
+    Picture raw;
+    const Picture with_tiles = sealed(true, &draws_on, &raw);
+    const Picture without_tiles = sealed(false, &draws_off, nullptr);
+    world.SetSealTileSkip(true);
+    int differing = 0, changed = 0;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            differing += !same(with_tiles.at(x, y), without_tiles.at(x, y));
+            changed += !same(with_tiles.at(x, y), raw.at(x, y));
+        }
+    std::printf("world_seal: tile skip on %zu draws, off %zu draws, %d pixels differ, %d pixels sealed\n", draws_on,
+                draws_off, differing, changed);
+    check(draws_on == 2 && draws_off == 1, "the tile flags are one more draw, and only when on");
+    check(differing == 0, "the seal with the tile flags matches the seal without them pixel for pixel");
+    check(changed > 0, "the seal closed the seams of the scene, so the comparison is not of two untouched pictures");
+}
+
 // A two-view and a four-view split screen frame drawn onto one game surface: each view clears its own viewport/scissor
 // to fog red, draws two wall quads separated by a sub-pixel seam, and seals in place over its own clip. Every view must
 // seal cleanly with zero pixels altered outside its clip.
@@ -1599,6 +1661,7 @@ void run()
     vm_seams_at_native_scale(world);
     seam_beside_nearer_pillar(world);
     in_place_seal_touches_only_its_clip(world);
+    tile_skip_is_exact(world);
     split_screen_views_seal_in_place(world);
     msaa_seams_sealed_before_resolve(world);
     native_diagonal_and_grazing_seams(world);

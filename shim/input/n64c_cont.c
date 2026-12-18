@@ -42,6 +42,8 @@ static u8 last_cmd = CMD_NONE;
 static int cont_initialized; /* libultra's __osContinitialized: the settle and SI exchange run once per boot */
 static u8 pak_ram[N64C_CPAK_BYTES];
 static int pak_loaded, pak_ok;
+static u8 pak_dex_header[N64C_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
+static int pak_dex;                              /* the file is a DexDrive .n64 container */
 static int pak_on(int channel);
 static int pak_dirty;       /* the card in memory is newer than the file */
 static unsigned pak_gen;    /* counts the changes to the card in memory */
@@ -103,7 +105,14 @@ int n64c_cont_pak_flush(int force)
         return 0;
     if (!n64c_cont_pak_save_due(pak_failing, pak_gen, pak_failed, force))
         return -1;
-    pak_job = n64c_afile_submit(pak_path, pak_ram, sizeof pak_ram, NULL, 0, N64C_AFILE_UNCHECKED, n64c_afile_replace);
+    if (pak_dex) {
+        /* the writer takes its own copy, so the joined file can sit in a static buffer */
+        static u8 joined[N64C_CPAK_DEX_BYTES];
+        memcpy(joined, pak_dex_header, N64C_CPAK_DEX_HEADER);
+        memcpy(joined + N64C_CPAK_DEX_HEADER, pak_ram, sizeof pak_ram);
+        pak_job = n64c_afile_submit(pak_path, joined, sizeof joined, NULL, 0, N64C_AFILE_UNCHECKED, n64c_afile_replace);
+    } else
+        pak_job = n64c_afile_submit(pak_path, pak_ram, sizeof pak_ram, NULL, 0, N64C_AFILE_UNCHECKED, n64c_afile_replace);
     pak_sent = pak_gen;
     if (!pak_job) /* no memory for the copy: the card stays dirty and the next poll tries again */
         return -1;
@@ -120,10 +129,22 @@ static void pak_open(void)
     FILE *f = fopen(pak_path, "rb");
     pak_loaded = 1;
     if (f) {
-        size_t got = fread(pak_ram, 1, sizeof pak_ram, f);
+        /* a raw .mpk is exactly 32 KiB; a DexDrive .n64 is its magic, a 4160 byte header and the same 32 KiB */
+        static u8 file[N64C_CPAK_DEX_BYTES];
+        size_t got = fread(file, 1, sizeof file, f);
         int more = fgetc(f);
         int bad = ferror(f);
         fclose(f);
+        pak_dex = !bad && got == sizeof file && more == EOF &&
+                  !memcmp(file, N64C_CPAK_DEX_MAGIC, N64C_CPAK_DEX_MAGIC_BYTES);
+        if (pak_dex) {
+            memcpy(pak_dex_header, file, N64C_CPAK_DEX_HEADER);
+            memcpy(pak_ram, file + N64C_CPAK_DEX_HEADER, sizeof pak_ram);
+            pak_ok = 1;
+            return;
+        }
+        if (!bad && got == sizeof pak_ram && more == EOF)
+            memcpy(pak_ram, file, sizeof pak_ram);
         if (bad || got != sizeof pak_ram || more != EOF) {
             fprintf(stderr, bad ? "n64c: cannot read the Controller Pak %s; the slot stays empty\n"
                                 : "n64c: Controller Pak %s is not a 32 KiB image; the slot stays empty\n", pak_path);
@@ -178,6 +199,7 @@ void n64c_cont_reset(const N64cConfig *cfg)
     eeprom_path[0] = pak_path[0] = 0;
     pak_loaded = 0;
     pak_ok = 0;
+    pak_dex = 0;
     if (eeprom_present)
         snprintf(eeprom_path, sizeof eeprom_path, "%s", cfg->eeprom_path);
     if (cfg && cfg->pak_path) {

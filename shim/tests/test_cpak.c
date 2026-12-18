@@ -217,6 +217,61 @@ static void five_regions_roundtrip(void)
         n64c_shutdown();
     }
 }
+/* A DexDrive .n64 container (synthetic header, no third party data) loads as its 32 KiB card and saves back with its
+ * 4160 byte header in front; a truncated one is refused and a raw .mpk stays exactly 32 KiB. */
+static void dexdrive(void)
+{
+    static u8 file[N64C_CPAK_DEX_BYTES], back[N64C_CPAK_DEX_BYTES + 1];
+    const char *dex_path = "n64c_test_cpak_dex.n64";
+    N64cConfig cfg = {.pak_path = dex_path};
+    OSMesgQueue mq; OSMesg buf[4]; OSPfs pfs; OSPfsState st;
+    u8 name[16] = "DEXNOTE", ext[4] = {'A'}, payload[3 * 256], got[3 * 256];
+    s32 n = -1;
+    size_t len;
+    FILE *f;
+
+    memset(file, 0xA5, N64C_CPAK_DEX_HEADER);
+    memcpy(file, N64C_CPAK_DEX_MAGIC, N64C_CPAK_DEX_MAGIC_BYTES);
+    for (unsigned i = N64C_CPAK_DEX_MAGIC_BYTES; i < N64C_CPAK_DEX_HEADER; i++)
+        file[i] = (u8)(i * 7u + 3u);
+    n64c_cpak_format(file + N64C_CPAK_DEX_HEADER);
+    f = fopen(dex_path, "wb"); fwrite(file, 1, sizeof file, f); fclose(f);
+
+    n64c_init(&cfg);
+    CHECK(n64c_cont_pak_present(0));
+    CHECK(!memcmp(n64c_cont_pak_image(0), file + N64C_CPAK_DEX_HEADER, N64C_CPAK_BYTES));
+    osCreateMesgQueue(&mq, buf, 4);
+    CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
+    for (size_t i = 0; i < sizeof payload; i++)
+        payload[i] = (u8)(i * 11u + 5u);
+    CHECK(osPfsAllocateFile(&pfs, 0x3531, 0x4E525745, name, ext, sizeof payload, &n) == 0);
+    CHECK(osPfsReadWriteFile(&pfs, n, 1, 0, sizeof payload, payload) == 0);
+    n64c_shutdown();
+
+    f = fopen(dex_path, "rb");
+    len = f ? fread(back, 1, sizeof back, f) : 0;
+    if (f)
+        fclose(f);
+    CHECK(len == N64C_CPAK_DEX_BYTES);
+    CHECK(!memcmp(back, file, N64C_CPAK_DEX_HEADER));
+    CHECK(memcmp(back + N64C_CPAK_DEX_HEADER, file + N64C_CPAK_DEX_HEADER, N64C_CPAK_BYTES) != 0);
+    CHECK(n64c_cpak_id_ok(back + N64C_CPAK_DEX_HEADER + 0x20));
+
+    n64c_init(&cfg);
+    osCreateMesgQueue(&mq, buf, 4);
+    CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
+    CHECK(osPfsFindFile(&pfs, 0x3531, 0x4E525745, name, ext, &n) == 0);
+    CHECK(osPfsFileState(&pfs, n, &st) == 0 && st.file_size == sizeof payload);
+    CHECK(osPfsReadWriteFile(&pfs, n, 0, 0, sizeof got, got) == 0 && !memcmp(got, payload, sizeof got));
+    n64c_shutdown();
+
+    /* the magic with a wrong total size is not a card */
+    f = fopen(dex_path, "wb"); fwrite(file, 1, sizeof file - 1, f); fclose(f);
+    n64c_init(&cfg);
+    CHECK(!n64c_cont_pak_present(0));
+    n64c_shutdown();
+    remove(dex_path);
+}
 static void serial(void)
 {
     N64cConfig cfg = {.pak_path = path};
@@ -264,6 +319,7 @@ int main(void)
 #endif
     run();
     five_regions_roundtrip();
+    dexdrive();
     pfs_queue_word();
     serial();
     /* a file that is not a whole card is refused; the slot stays empty */

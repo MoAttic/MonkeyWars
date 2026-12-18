@@ -131,8 +131,8 @@ static void usage(FILE *out, const char *name)
             "   render scale for the run; nothing is kept between runs)\n"
             "  --fps-unlock      draw extra pictures between game frames (matrices interpolated) and present as fast as the host\n"
             "                    allows; the game's timing, audio and input are unchanged\n"
-            "  --cpak off|default|PATH   Canonical 32 KiB Controller Pak file (default: controller-pak.mpk in the user folder beside settings.json,\n"
-            "                    off with --capture); off disables it\n"
+            "  --cpak off|default|PATH   Controller Pak file, a 32 KiB .mpk or a DexDrive .n64 (default: controller-pak.mpk in the user folder\n"
+            "                    beside settings.json, or controller-pak.n64 there when only that exists; off with --capture); off disables it\n"
             "  --pak on|off      Expansion Pak: 8 MB RDRAM (on) or the 4 MB console (off); default is the version's own\n"
             "exit: 0 ok, 1 runtime failure, 2 usage, 3 game data missing or ROM refused, 4 broken install\n",
             name);
@@ -655,6 +655,11 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             return EXIT_RUNTIME;
         }
         cpak_path=cpak;
+        /* A DexDrive controller-pak.n64 beside the settings is used when no .mpk is there. */
+        char dex[INST_PATH];
+        if (access(cpak,F_OK) && snprintf(dex,sizeof dex,"%s/controller-pak.n64",user)<(int)sizeof dex && !access(dex,R_OK)) {
+            memcpy(cpak,dex,strlen(dex)+1);
+        }
     } else if (strcmp(cpak_choice,"off")) cpak_path=cpak_choice;
     size_t audio_table=0;
     N64cConfig config={.rom_path=cart_path,.pak_path=cpak_path};

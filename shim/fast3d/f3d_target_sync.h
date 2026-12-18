@@ -118,16 +118,16 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         if (!enabled) DropSealedRanges();
         seal_cache_on = enabled;
     }
-    // Ends a task: a kept seal is released once its range stays away longer than the gap it was last seen to keep, so
-    // the kept colour never outgrows what a frame draws. A range that cycles through a few pictures comes back after
-    // that many tasks, and its seal waits for it.
+    // Ends a task: a kept seal is released once its range stays away longer than the longest gap it was seen to keep,
+    // so the kept colour never outgrows what a frame draws. A range that cycles through pictures comes back after as
+    // many tasks as the cycle has, and its seal waits for it.
     void EndTask()
     {
         ++task_serial;
         range_slot = 0;
         for (size_t i = 0; i < saved_keys.size();) {
             const auto at = sealed_ranges.find(saved_keys[i]);
-            if (at != sealed_ranges.end() && at->second.last_seen + at->second.gap >= task_serial) {
+            if (at != sealed_ranges.end() && at->second.last_seen + at->second.span >= task_serial) {
                 ++i;
                 continue;
             }
@@ -530,7 +530,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
                 F3dPassScope timed(pass_timer, F3dPass::Seal);
                 world_pass->RestoreSealed(kept->saved, sealed);
                 ++counts.seal_hits;
-                if (kept->last_seen != task_serial) kept->gap = task_serial - kept->last_seen;
+                if (kept->last_seen != task_serial) kept->span = std::max(kept->span, task_serial - kept->last_seen);
                 kept->last_seen = task_serial;
                 SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
                 SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
@@ -545,14 +545,14 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         ++counts.seals;
         counts.seal_pixels += (uint64_t)sealed.width * (uint64_t)sealed.height;
         if (kept) {
-            // The sightings in a row that came back after the same gap. The first sighting has no gap, a second one
-            // after a new gap restarts the count, and a range drawn twice in one task keeps its count.
+            // The tasks that drew this range, whatever the gaps between them: a range whose whole key comes back is a
+            // picture that repeats, at a gap that may differ from one comeback to the next. A range drawn twice in one
+            // task counts once.
             if (kept->last_seen == kNeverSeen) {
                 kept->run = 1;
             } else if (kept->last_seen != task_serial) {
-                const uint64_t gap = task_serial - kept->last_seen;
-                kept->run = gap == kept->gap ? kept->run + 1 : 2;
-                kept->gap = gap;
+                ++kept->run;
+                kept->span = std::max(kept->span, task_serial - kept->last_seen);
             }
             kept->last_seen = task_serial;
             if (kept->run >= kSealedRepeats) {
@@ -684,15 +684,15 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
     uint32_t drawing_samples = 0, seal_samples = 0;
     bool seal_drawn = false, seal_mixed = false, seal_has_clip = false;
-    // A range's seal is kept after it has come back this many times in a row after the same gap. The seal is the one
-    // thing the kept colour replaces, and a range that settles needs a few frames to reach its steady colour.
+    // A range's seal is kept after its whole key has been drawn this many times. The seal is the one thing the kept
+    // colour replaces, and a range that settles needs a few frames to reach its steady colour.
     static constexpr unsigned kSealedRepeats = 3;
     static constexpr uint64_t kNeverSeen = ~0ull;
     struct SealedRange {
         uint32_t saved = 0;      // the world pass's handle for the kept colour, or zero
         uint64_t last_seen = kNeverSeen; // the task that last drew this range
-        unsigned run = 0;        // the sightings in a row that came back after the same gap
-        uint64_t gap = 0;        // the tasks between its last two sightings
+        unsigned run = 0;        // the tasks that drew it
+        uint64_t span = 0;       // the longest gap in tasks between two sightings of it
         uint64_t sightings = 0;  // its entries in the history of sightings
     };
     std::vector<uint64_t> saved_keys; // the keys that hold a kept seal

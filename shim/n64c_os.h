@@ -143,13 +143,9 @@ OSThread *n64c_running_thread(void);
 /* The thread the last CPU fault stopped (public libultra contract): NULL before any fault. */
 OSThread *osGetCurrFaultedThread(void);
 OSIntMask osSetIntMask(OSIntMask mask);
-/* Interrupt critical sections; cache operations need no host emulation. */
+/* Interrupt critical sections. */
 u32 __osDisableInt(void);
 void __osRestoreInt(u32 mask);
-void osWritebackDCache(void *p, size_t n);
-void osWritebackDCacheAll(void);
-void osInvalDCache(void *p, size_t n);
-void osInvalICache(void *p, size_t n);
 void osMapTLBRdb(void);
 void osUnmapTLB(s32 index);
 void osUnmapTLBAll(void);

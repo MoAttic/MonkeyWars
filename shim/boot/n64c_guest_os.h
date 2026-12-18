@@ -34,7 +34,6 @@ int __osSiRawWriteIo(unsigned int address, unsigned int value);
 void osYieldThread(void);
 unsigned int osVirtualToPhysical(void *address);
 void osUnmapTLBAll(void);
-void osWritebackDCacheAll(void);
 void osSpTaskYield(void);
 void osViBlack(int enabled);
 void *osViGetCurrentFramebuffer(void);

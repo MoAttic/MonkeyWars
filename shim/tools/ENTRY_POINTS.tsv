@@ -26,13 +26,13 @@ func_802BC558_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task disca
 osJamMesg	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
 func_802B2D80_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 osMapTLB	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
-osWritebackDCache	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+osWritebackDCache	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 osViSetSpecialFeatures	func	OS VI	n64c_vi.c (osViSetSpecialFeatures: VI control bits)	Sys_ present + Com_ tick	port-fork	open
 __osEnqueueAndYield	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
 func_802BC508_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
-osInvalDCache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
-osInvalICache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
-osWritebackDCacheAll	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
+osInvalDCache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
+osInvalICache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
+osWritebackDCacheAll	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 alSndpDeallocate	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 __osSpDeviceBusy	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	open
 Pfs_ReadWriteFile	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open

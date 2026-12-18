@@ -61,17 +61,12 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
     s32 counter2;
     s32 count;
     struct CacheResourceBlockView *node;
-    u32 token;
-    u32 token2;
 
-    token = __osDisableInt();
     counter = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 
 #if __SIZEOF_POINTER__ > 4
@@ -113,37 +108,29 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
     *handle = replacement;
 #endif
 
-    token2 = __osDisableInt();
     counter2 = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = counter2;
     if (counter2 != 0) {
-        __osRestoreInt(token2);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         return;
     }
-    __osRestoreInt(token2);
 }
 
 void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourcePair, CacheResourceNode *replacementResource) {
     extern OSMesgQueue g_resourceHeapLockQueue;
     s32 lockClaimCount;
     s32 lockReleaseCount;
-    u32 mask;
-    u32 releaseInterruptMask;
     ResourceNodePair *pairToUpdate;
     CacheResourceNode *newFirstResource;
     CacheResourceNode *node;
 
     pairToUpdate = resourcePair;
     newFirstResource = replacementResource;
-    mask = __osDisableInt();
     lockClaimCount = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 
 #if __SIZEOF_POINTER__ > 4
@@ -180,35 +167,27 @@ void Cache_ReplaceResourcePairFirst(s32 unusedCache, ResourceNodePair *resourceP
 #endif
 #line 132
 
-    releaseInterruptMask = __osDisableInt();
     lockReleaseCount = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = lockReleaseCount;
     if (lockReleaseCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         return;
     }
-    __osRestoreInt(releaseInterruptMask);
 }
 
 void Cache_TouchResourceByKey(s32 unusedCache, s32 resourceKey) {
     extern OSMesgQueue g_resourceHeapLockQueue;
     s32 lockClaimCount;
     s32 lockReleaseCount;
-    u32 mask;
-    u32 releaseInterruptMask;
     HashNode *node;
     void *value;
     void **out;
 
-    mask = __osDisableInt();
     lockClaimCount = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 
     out = &value;
@@ -281,15 +260,12 @@ found:
 #line 195
     }
 
-    releaseInterruptMask = __osDisableInt();
     lockReleaseCount = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = lockReleaseCount;
     if (lockReleaseCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         return;
     }
-    __osRestoreInt(releaseInterruptMask);
 }
 
 void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, s32 resourceKey, void *loadTag, s32 direct) {
@@ -298,8 +274,6 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
     s32 size;
     s32 counter;
     s32 counter2;
-    u32 token;
-    u32 token2;
 
     resource = Cache_RequestResource(0, resourceKey, resourceKey, 4, 0, 0, 0, &s_headerText, direct);
     if (resource != 0) {
@@ -310,24 +284,18 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
         size = **(s32 **)resource;
 #endif
 #line 271
-        token = __osDisableInt();
         counter = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = counter;
         if (counter != 1) {
-            __osRestoreInt(token);
             osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
         } else {
-            __osRestoreInt(token);
         }
         Cache_ReleaseResourceCompletely(0, resource);
-        token2 = __osDisableInt();
         counter2 = g_resourceHeapLockUsers - 1;
         g_resourceHeapLockUsers = counter2;
         if (counter2 != 0) {
-            __osRestoreInt(token2);
             osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         } else {
-            __osRestoreInt(token2);
         }
         resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7,
                                  0, 0, 0, loadTag, direct);
@@ -351,8 +319,6 @@ s32 Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 r
     s32 size;
     s32 counter;
     s32 counter2;
-    u32 token;
-    u32 token2;
     s32 one = 1;
 
     resource = Cache_RequestResource(0, resourceKey, resourceKey, 4, 27, 0, 0, &s_headerText, one);
@@ -363,24 +329,18 @@ s32 Cache_RequestWordCountedResourcePinned(s32 unusedCache, void **handle, s32 r
     size = **(s32 **)resource;
 #endif
 #line 312
-    token = __osDisableInt();
     counter = g_resourceHeapLockUsers + one;
     g_resourceHeapLockUsers = counter;
     if (counter != one) {
-        __osRestoreInt(token);
         osRecvMesg(&g_resourceHeapLockQueue, 0, one);
     } else {
-        __osRestoreInt(token);
     }
     Cache_ReleaseResourceCompletely(0, resource);
-    token2 = __osDisableInt();
     counter2 = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = counter2;
     if (counter2 != 0) {
-        __osRestoreInt(token2);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token2);
     }
     resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7, 27, 0, 0, loadTag, 1);
 #if __SIZEOF_POINTER__ > 4

@@ -852,7 +852,7 @@ int n64c_menu_solid_backdrop(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     const N64cScreen *screen = n64c_screen_find(screen_owner);
-    const int on = n64c_menu_committed.enhanced_menus && render_menu_context != 0 && screen &&
+    const int on = n64c_menu_committed.enhanced_menus && render_menu_context == N64C_MENU_MAIN && screen &&
                    screen->backdrop == N64C_BACKDROP_ROCK && (screen->needs & N64C_NEEDS_SOLID_BACKDROP);
     pthread_mutex_unlock(&n64c_menu_lock);
     return on;

@@ -294,6 +294,7 @@ struct N64cF3d {
     std::map<uint32_t, std::array<int, 2>> surface_cursors;
     // The rock cover fill (draw_menu_cover): the rock copied out of the surface, then zoomed back over all of it.
     N64c::F3dMenuCover menu_cover;
+    uint64_t cover_last_rock_hash = 0, cover_last_key = 0;
     // The console's side assets (draw_menu_frame_sides): the program and one texture per asset.
     GLuint menu_side_program = 0, menu_side_vao = 0, menu_side_texture[3] = {};
     GLint menu_side_rect = -1, menu_side_fill = -1, menu_side_fill_alpha = -1, menu_side_alpha = -1;
@@ -1007,8 +1008,6 @@ struct MenuCoverDraw {
 static void draw_menu_cover(const MenuCoverDraw& draw);
 static void draw_menu_frame_sides(const MenuCoverDraw& draw);
 static thread_local MenuCoverDraw menu_cover_draw;
-// The rock and key of the cover last drawn, to tell whether the next picture's rock can be held back.
-static uint64_t g_cover_last_rock_hash = 0, g_cover_last_key = 0;
 
 static void draw_menu_boundary(bool begin)
 {
@@ -1472,8 +1471,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             }
             // The picture before copied this very rock and its copy is still held: the rock's draws wait for the
             // cover, which checks the copy against the full key and plays the rock again when it differs.
-            if (rock_dl_hash && !title_backdrop && rock.alpha >= 1.0f && g_cover_last_key &&
-                g_cover_last_rock_hash == rock_dl_hash && f3d->menu_cover.CachedKey() == g_cover_last_key)
+            if (rock_dl_hash && !title_backdrop && rock.alpha >= 1.0f && f3d->cover_last_key &&
+                f3d->cover_last_rock_hash == rock_dl_hash && f3d->menu_cover.CachedKey() == f3d->cover_last_key)
                 markers.push_back({phys + (uint32_t)rock.first * 8, N64c::kHudMarker, N64c::kRockSkipBegin});
             markers.push_back({phys + (uint32_t)rock.layer_end * 8,
                                N64c::kHudMarker, N64c::kMenuCoverBegin});
@@ -1888,6 +1887,8 @@ extern "C" void n64c_f3d_unlock(N64cF3d* f3d, int on)
     f3d->pending_deferred = false;
     f3d->active_interp_transforms = 0;
     f3d->menu_cover.InvalidateCache();
+    f3d->cover_last_rock_hash = 0;
+    f3d->cover_last_key = 0;
 }
 
 extern "C" void n64c_f3d_group_begin(N64cF3d* f3d)
@@ -3410,8 +3411,8 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     }
     f3d->menu_cover.Draw(pass, draw.title_backdrop, cache_key, &state);
     if (cacheable && !draw.title_backdrop) {
-        g_cover_last_rock_hash = draw.rock_dl_hash;
-        g_cover_last_key = f3d->menu_cover.CachedKey();
+        f3d->cover_last_rock_hash = draw.rock_dl_hash;
+        f3d->cover_last_key = f3d->menu_cover.CachedKey();
     }
 }
 
@@ -4085,6 +4086,8 @@ extern "C" void n64c_f3d_close(N64cF3d* f3d)
     if (context) {
         f3d->world_target.Destroy();
         f3d->menu_cover.Destroy();
+        f3d->cover_last_rock_hash = 0;
+        f3d->cover_last_key = 0;
         if (f3d->menu_side_vao)
             glDeleteVertexArrays(1, &f3d->menu_side_vao);
         f3d->scanout_area.Destroy();

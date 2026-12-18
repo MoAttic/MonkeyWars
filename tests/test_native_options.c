@@ -315,6 +315,18 @@ int NativeOptions_GetTwoPlayerLayout(void) { return two_player_layout; }
 void NativeOptions_SetTwoPlayerLayout(int value) { two_player_layout = value; }
 int NativeOptions_GameMode(void) { return controller_mode; }
 int NativeOptions_IsBotSeated(int slot) { return bot_seats[slot]; }
+static int pause_loadout_portrait = -1;
+static int pause_loadout_weapons[5];
+static int pause_loadout_count;
+int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons)
+{
+    if (portrait_out) *portrait_out = pause_loadout_portrait;
+    int n = pause_loadout_count < max_weapons ? pause_loadout_count : max_weapons;
+    if (n < 0) n = 0;
+    for (int i = 0; i < n; ++i)
+        if (weapons_out) weapons_out[i] = pause_loadout_weapons[i];
+    return n;
+}
 static s32 owner; /* the open screen */
 static OptRoot *gateway_root;
 void *Node_GetScreenData(s32 id)
@@ -5697,6 +5709,11 @@ static void cart_gateway_tests(const OptCart *cart)
             inset_label->string_id = 42;
             opt_set_text(inset_label, "....");
         }
+        pause_loadout_portrait = 22;
+        pause_loadout_weapons[0] = 153;
+        pause_loadout_weapons[1] = 162;
+        pause_loadout_weapons[2] = 179;
+        pause_loadout_count = 3;
         game_wraps_button(g->sound); /* the game's own wrap, before it asks the port for the gateway rows */
         wrap_count = 0;
         NativeOptions_WrapGatewayRows(page);
@@ -5709,13 +5726,25 @@ static void cart_gateway_tests(const OptCart *cart)
                   caption_is(g->back, "GO BACK", 180, ALIGN_CENTRE),
               "each cart's gateway rows are found by its table and get the canonical captions");
         if (!compact) {
+            OptNode *portrait_node = find(inset_header, TAB_LOADOUT_PORTRAIT_ID);
+            OptNode *w0 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID);
+            OptNode *w1 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID + 1);
+            OptNode *w2 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID + 2);
             check(inset_header && inset_header->alpha == 255 && (inset_header->flags & NODE_VISIBLE) &&
-                      inset_label && inset_label->string_id == -1 && inset_label->text &&
-                      strcmp((const char *)opt_text_get(inset_label->text), "OPTIONS") == 0 &&
-                      (inset_label->align & 0x0F) == (ALIGN_CENTRE | 4) &&
-                      inset_label->node.scale_x > 0.0f && inset_label->node.scale_x <= 1.0f,
-                  "Screen 22 upper-left inset replaces placeholder dots with a clean centered OPTIONS label");
+                      inset_header->x == 16 && inset_header->y == 13 && inset_header->w == 66 && inset_header->h == 80 &&
+                      inset_label && !(inset_label->node.flags & NODE_VISIBLE) &&
+                      portrait_node && portrait_node->kind == KIND_IMAGE && (portrait_node->flags & NODE_VISIBLE) &&
+                      ((const OptImage *)(const void *)portrait_node)->image == 22 &&
+                      portrait_node->x + portrait_node->w <= 33 &&
+                      w0 && w1 && w2 &&
+                      ((const OptImage *)(const void *)w0)->image == 153 &&
+                      ((const OptImage *)(const void *)w1)->image == 162 &&
+                      ((const OptImage *)(const void *)w2)->image == 179 &&
+                      w0->x >= 34 && w0->y + w0->h < w1->y && w1->y + w1->h < w2->y,
+                  "Screen 22 upper-left console shows character/weapon loadout split with placeholder text hidden");
         }
+        pause_loadout_portrait = -1;
+        pause_loadout_count = 0;
         check(!on_page(g->video_value) && (!g->blood || !on_page(g->blood_value)) && (!g->bot || !on_page(g->bot)) &&
                   !(row_node(g->gamma)->node.flags & (NODE_VISIBLE | NODE_LINKED)) &&
                   (row_node(g->quit)->node.flags & NODE_DISABLED) &&

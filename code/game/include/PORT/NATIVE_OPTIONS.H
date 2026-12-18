@@ -158,6 +158,10 @@ int NativeOptions_PointerCell(int owner, int row, float across, int action);
 int NativeOptions_PointerValueRow(int owner, int row);
 int NativeOptions_PointerFocusLocked(int owner);
 int NativeOptions_IsBotSeated(int slot);
+/* Active player's character portrait image id and up to max_weapons equipped weapon icon image ids for the
+ * Pause Options upper-left console loadout split. Writes *portrait_out >= 0 when available (else -1) and
+ * returns the number of weapon icons written (0..max_weapons). */
+int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons);
 
 /* Page 23 uses the parent to choose between editing live bots and editing a match setup. */
 static inline int NativeOptions_IsTabBotParent(int owner) {

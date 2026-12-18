@@ -586,6 +586,69 @@ void run()
             }
         }
 
+    // S21 Ultra 20:9 (2400x1080) resize cache-miss redo check: caching a rock cover at 2268x1080 (before nav bar
+    // hides) then resizing to 2400x1080 must miss the cache (WouldHit == false), redraw cleanly with matching rock
+    // and inset across the bottom-left opening, and hit the cache on the next 2400x1080 frame.
+    {
+        N64c::F3dMenuCover s21_cover;
+        check(s21_cover.Warmup(), "S21 20:9 cover warmup");
+        const Aspect before{"20:9 pre-immersive", "20x9_pre", 2268, 1080};
+        const Aspect after{"20:9 S21", "20x9_s21", 2400, 1080};
+        const auto run_s21 = [&](const Aspect& a, uint64_t key, bool expect_hit) {
+            const float k = N64c::WideScaleX(a.w, a.h);
+            N64c::MenuBackdrop rock;
+            rock.first = 1;
+            rock.end = 10;
+            rock.layer_end = 15;
+            rock.top = kRockTop * 4u;
+            rock.bottom = (kRockTop + kRockRows) * 4u;
+            rock.inset = true;
+            rock.opening_left = (unsigned)kOpening.left;
+            rock.opening_top = (unsigned)kOpening.top;
+            rock.opening_right = (unsigned)kOpening.right;
+            rock.opening_bottom = (unsigned)kOpening.bottom;
+            rock = N64c::SolidBackdrop(rock, {});
+            const auto target = N64c::MenuCoverTarget(true, a.w, a.h, a.w, a.h, true);
+            const auto pass = N64c::PlanMenuCover(rock, a.w, a.h, k, target, {{}, false, true});
+            check(s21_cover.WouldHit(pass, key) == expect_hit,
+                  std::string("S21 20:9 WouldHit matches expected for ") + a.name);
+            GLuint fb = 0, color = 0;
+            glGenTextures(1, &color);
+            glBindTexture(GL_TEXTURE_2D, color);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)a.w, (GLsizei)a.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glGenFramebuffers(1, &fb);
+            glBindFramebuffer(GL_FRAMEBUFFER, fb);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color, 0);
+            glViewport(0, 0, (GLsizei)a.w, (GLsizei)a.h);
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            scene.paint.Begin(a.w, a.h);
+            scene.paint.Draw(menu_box({0, (float)kRockTop, (float)kRockColumns, (float)(kRockTop + kRockRows)}, a.w,
+                                      a.h, k),
+                             scene.rock, {255, 255, 255}, 1.0f);
+            scene.paint.Draw(menu_box(kOpening, a.w, a.h, k), scene.inset, {255, 255, 255}, 1.0f);
+            s21_cover.Draw(pass, false, key);
+            Picture pic{a.w, a.h, std::vector<uint8_t>((size_t)a.w * a.h * 4u)};
+            glReadPixels(0, 0, (GLsizei)a.w, (GLsizei)a.h, GL_RGBA, GL_UNSIGNED_BYTE, pic.rgba.data());
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glDeleteFramebuffers(1, &fb);
+            glDeleteTextures(1, &color);
+            return pic;
+        };
+        (void)run_s21(before, 0x1111ull, false);
+        const Picture after_redo = run_s21(after, 0x2222ull, false);
+        const Picture after_hit = run_s21(after, 0x2222ull, true);
+        check(after_redo.rgba == after_hit.rgba, "S21 20:9 cached cover matches redrawn cover identically");
+        size_t non_rock = 0;
+        for (uint32_t y = 520; y < 1040; y += 8)
+            for (uint32_t x = 80; x < 800; x += 8)
+                if (!is_rock(after_redo.at(x, y)))
+                    ++non_rock;
+        check(non_rock == 0, "S21 20:9 bottom-left rock+inset region after resize redo is uniform clean rock");
+        s21_cover.Destroy();
+    }
+
     scene.cover.Destroy();
     glDeleteTextures(1, &scene.rock);
     glDeleteTextures(1, &scene.inset);

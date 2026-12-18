@@ -201,6 +201,36 @@ static void sha1_known_answers(void) {
                "SHA-1 of abc");
 }
 
+/* SHA-256 fed in parts gives the digest of the joined bytes, whatever the cut: a pack member is checked this way without
+ * sitting in memory whole. */
+static void sha256_in_parts(void) {
+    char digest[65];
+    Com_SHA256("abc", 3, digest);
+    Test_Check(strcmp(digest, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0,
+               "SHA-256 of abc");
+    uint8_t bytes[300];
+    for (size_t i = 0; i < sizeof bytes; ++i)
+        bytes[i] = (uint8_t)(i * 7 + 3);
+    char whole[65];
+    Com_SHA256(bytes, sizeof bytes, whole);
+    const size_t cuts[] = {1, 55, 56, 63, 64, 65, 120, 128, 299};
+    for (size_t c = 0; c < sizeof cuts / sizeof cuts[0]; ++c) {
+        ComSHA256 state;
+        Com_SHA256Begin(&state);
+        Com_SHA256Update(&state, bytes, cuts[c]);
+        Com_SHA256Update(&state, bytes + cuts[c], 0);
+        Com_SHA256Update(&state, bytes + cuts[c], sizeof bytes - cuts[c]);
+        Com_SHA256End(&state, digest);
+        Test_Check(strcmp(digest, whole) == 0, "SHA-256 in two parts equals one pass");
+    }
+    ComSHA256 state;
+    Com_SHA256Begin(&state);
+    for (size_t i = 0; i < sizeof bytes; ++i)
+        Com_SHA256Update(&state, bytes + i, 1);
+    Com_SHA256End(&state, digest);
+    Test_Check(strcmp(digest, whole) == 0, "SHA-256 a byte at a time equals one pass");
+}
+
 static void menu_dword(uint8_t *field, uint32_t value);
 
 /* A two-pixel texture and one raw wave in the same tables as the game. */
@@ -1882,6 +1912,7 @@ int main(int argc, char **argv) {
     all_variants_all_byte_orders();
     zipped();
     sha1_known_answers();
+    sha256_in_parts();
     identity();
     extracted_slices();
     cart_plan();

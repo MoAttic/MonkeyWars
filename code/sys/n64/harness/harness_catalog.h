@@ -104,7 +104,8 @@ typedef struct {
 typedef enum { HARNESS_SUITE_DEMO, HARNESS_SUITE_MENU, HARNESS_SUITE_GAMEPLAY } HarnessSuite;
 
 typedef struct {
-    const char *id;
+    const char *id;       /* the stable key: file names, command lines and reports are keyed by it */
+    const char *name;     /* the plain name a player or a reader sees, in title case */
     const char *title;
     HarnessSuite suite;
     int speed;            /* the run's pacing: 1 real time, 0 unpaced (as fast as the host runs it) */

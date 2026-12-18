@@ -6,6 +6,8 @@
 #pragma once
 #include "fast/backends/gfx_rendering_api.h"
 #include <chrono>
+#include <deque>
+#include <vector>
 #include <functional>
 #include <map>
 #include <set>
@@ -116,19 +118,26 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         if (!enabled) DropSealedRanges();
         seal_cache_on = enabled;
     }
-    // Ends a task: a kept seal not used by the task that ended is released, so the kept colour never outgrows what a
-    // frame draws.
+    // Ends a task: a kept seal is released once its range stays away longer than the gap it was last seen to keep, so
+    // the kept colour never outgrows what a frame draws. A range that cycles through a few pictures comes back after
+    // that many tasks, and its seal waits for it.
     void EndTask()
     {
         ++task_serial;
         range_slot = 0;
-        for (auto at = sealed_ranges.begin(); at != sealed_ranges.end();) {
-            if (at->second.last_seen + 1 < task_serial) {
-                if (at->second.saved && world_pass) world_pass->DropSealed(at->second.saved);
-                at = sealed_ranges.erase(at);
-            } else {
-                ++at;
+        for (size_t i = 0; i < saved_keys.size();) {
+            const auto at = sealed_ranges.find(saved_keys[i]);
+            if (at != sealed_ranges.end() && at->second.last_seen + at->second.gap >= task_serial) {
+                ++i;
+                continue;
             }
+            if (at != sealed_ranges.end()) {
+                if (at->second.saved && world_pass) world_pass->DropSealed(at->second.saved);
+                at->second.saved = 0;
+                if (!at->second.sightings) sealed_ranges.erase(at);
+            }
+            saved_keys[i] = saved_keys.back();
+            saved_keys.pop_back();
         }
     }
     // Times the seals and depth region clears into timer, or none for a null timer.
@@ -490,6 +499,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         // place. A range is kept once it has repeated kSealedRepeats tasks, so a picture that moves pays only for the hash.
         const bool cacheable = seal_cache_on && textures.samples == 1 && sealed.width > 0 && sealed.height > 0;
         SealedRange* kept = nullptr;
+        uint64_t kept_key = 0;
         // Which part of a range changed from the task before, by its place in the task: the log names what keeps a
         // picture that should stand still from repeating.
         PartHashes parts{};
@@ -511,19 +521,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             key.Mix(sealed);
             key.Mix(width);
             key.Mix(height);
-            kept = &sealed_ranges[key.Value()];
-            if (kept->saved && kept->last_seen + 1 >= task_serial) {
+            kept_key = key.Value();
+            kept = &sealed_ranges[kept_key];
+            Remember(kept_key, (uint64_t)width * (uint64_t)height);
+            // A kept seal is released by EndTask once its range is overdue, so one still held is the colour this
+            // range seals to.
+            if (kept->saved) {
                 F3dPassScope timed(pass_timer, F3dPass::Seal);
                 world_pass->RestoreSealed(kept->saved, sealed);
                 ++counts.seal_hits;
+                if (kept->last_seen != task_serial) kept->gap = task_serial - kept->last_seen;
                 kept->last_seen = task_serial;
                 SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
                 SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
                 return;
-            }
-            if (kept->saved) {
-                world_pass->DropSealed(kept->saved);
-                kept->saved = 0;
             }
         }
         world_pass->SetSealReach(ReachOf(seal_id, height));
@@ -534,9 +545,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         ++counts.seals;
         counts.seal_pixels += (uint64_t)sealed.width * (uint64_t)sealed.height;
         if (kept) {
-            kept->run = kept->last_seen != kNeverSeen && kept->last_seen + 1 == task_serial ? kept->run + 1 : 1;
+            // The sightings in a row that came back after the same gap. The first sighting has no gap, a second one
+            // after a new gap restarts the count, and a range drawn twice in one task keeps its count.
+            if (kept->last_seen == kNeverSeen) {
+                kept->run = 1;
+            } else if (kept->last_seen != task_serial) {
+                const uint64_t gap = task_serial - kept->last_seen;
+                kept->run = gap == kept->gap ? kept->run + 1 : 2;
+                kept->gap = gap;
+            }
             kept->last_seen = task_serial;
-            if (kept->run >= kSealedRepeats) kept->saved = world_pass->SaveSealed(textures, sealed);
+            if (kept->run >= kSealedRepeats) {
+                kept->saved = world_pass->SaveSealed(textures, sealed);
+                if (kept->saved) saved_keys.push_back(kept_key);
+            }
         }
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
@@ -573,6 +595,28 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         for (auto& entry : sealed_ranges)
             if (entry.second.saved && world_pass) world_pass->DropSealed(entry.second.saved);
         sealed_ranges.clear();
+        saved_keys.clear();
+        sightings.clear();
+    }
+
+    // Notes a sighting of a range key. A range that has not repeated yet is remembered by its key alone, so a picture
+    // that comes back after several tasks is told from one that never does. The keys remembered weigh no more than one
+    // colour image of the surface they were drawn on, so what is held scales with the screen and not with a count.
+    // Past that the oldest sighting goes, and a key with no sighting left and no kept seal is forgotten.
+    void Remember(uint64_t key, uint64_t surface_pixels)
+    {
+        constexpr uint64_t kImageBytesPerPixel = 4;
+        constexpr uint64_t kBytesPerSighting = sizeof(SealedRange) + 3 * sizeof(uint64_t);
+        remember_budget = std::max(remember_budget, surface_pixels * kImageBytesPerPixel / kBytesPerSighting);
+        sealed_ranges[key].sightings++;
+        sightings.push_back(key);
+        while (sightings.size() > remember_budget) {
+            const auto at = sealed_ranges.find(sightings.front());
+            sightings.pop_front();
+            if (at == sealed_ranges.end()) continue;
+            if (at->second.sightings) --at->second.sightings;
+            if (!at->second.sightings && !at->second.saved) sealed_ranges.erase(at);
+        }
     }
 
     // Every target the inner backend draws to is bound here, so a clear of a new image can bind it back.
@@ -640,15 +684,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
     uint32_t drawing_samples = 0, seal_samples = 0;
     bool seal_drawn = false, seal_mixed = false, seal_has_clip = false;
-    // A range's seal is kept after it has repeated this many tasks in a row. The seal is the one thing the kept colour
-    // replaces, and a range that settles needs a few frames to reach its steady colour.
+    // A range's seal is kept after it has come back this many times in a row after the same gap. The seal is the one
+    // thing the kept colour replaces, and a range that settles needs a few frames to reach its steady colour.
     static constexpr unsigned kSealedRepeats = 3;
     static constexpr uint64_t kNeverSeen = ~0ull;
     struct SealedRange {
         uint32_t saved = 0;      // the world pass's handle for the kept colour, or zero
         uint64_t last_seen = kNeverSeen; // the task that last drew this range
-        unsigned run = 0;        // the tasks in a row that drew it
+        unsigned run = 0;        // the sightings in a row that came back after the same gap
+        uint64_t gap = 0;        // the tasks between its last two sightings
+        uint64_t sightings = 0;  // its entries in the history of sightings
     };
+    std::vector<uint64_t> saved_keys; // the keys that hold a kept seal
+    std::deque<uint64_t> sightings;   // every key sighted, oldest first, while the budget holds them
+    uint64_t remember_budget = 0;     // the sightings the history holds
     bool seal_cache_on = true;
     uint64_t task_serial = 0;
     // What a range asked of the GL in parts: the state calls by kind, the vertices of its draws, and the light and 2D

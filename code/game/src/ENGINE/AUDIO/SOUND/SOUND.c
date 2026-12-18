@@ -372,21 +372,15 @@ extern s32 g_audioWorkerThreadPriority;
 extern s32 g_audioFxConfigParams;
 void *Vhandler_AllocateVirtualRegion(s32 byteCount, s32 arg1_unused, s32 allocationMode);
 static inline void LockEnter(MenuRules *lock) {
-    u32 mask = __osDisableInt();
     if (++lock->locked != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(lock, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 }
 static inline void LockLeave(MenuRules *lock) {
-    u32 mask = __osDisableInt();
     if (--lock->locked != 0) {
-        __osRestoreInt(mask);
         osSendMesg(lock, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 }
 
@@ -806,8 +800,6 @@ s32 Sound_StopSoundsByIdentifier(void *context, s32 id) {
     void *contextLock;
     void *channelSet;
     s32 lockClaimCount;
-    u32 mask;
-    u32 releaseInterruptMask;
     s32 found;
     s32 i;
     Voice *voice;
@@ -817,15 +809,12 @@ s32 Sound_StopSoundsByIdentifier(void *context, s32 id) {
         return found;
     }
     contextLock = &((GameAudioContext *)(context))->lock;
-    mask = __osDisableInt();
     lockClaimCount = ((MenuRules *)(contextLock))->locked + 1;
     ((MenuRules *)(contextLock))->locked = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(contextLock, 0, 1);
         channelSet = &((GameAudioContext *)(context))->view[0];
     } else {
-        __osRestoreInt(mask);
         channelSet = &((GameAudioContext *)(context))->view[0];
     }
     AudioWorld_RecyclePendingSoundsByIdentifier(channelSet, id);
@@ -857,14 +846,11 @@ s32 Sound_StopSoundsByIdentifier(void *context, s32 id) {
         }
     }
     contextLock = &((GameAudioContext *)(context))->lock;
-    releaseInterruptMask = __osDisableInt();
     lockClaimCount = ((MenuRules *)(contextLock))->locked - 1;
     ((MenuRules *)(contextLock))->locked = lockClaimCount;
     if (lockClaimCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(contextLock, 0, 1);
     } else {
-        __osRestoreInt(releaseInterruptMask);
     }
     return found;
 }
@@ -960,26 +946,20 @@ s32 Sound_StartSoundRecord(void *context, Item57BD4 *soundRecord, CVector3 *posi
 }
 
 static inline void soundAcquireLock(MenuRules *lock) {
-    u32 mask = __osDisableInt();
     s32 held = lock->locked + 1;
     lock->locked = held;
     if (held != 1) {
-        __osRestoreInt(mask);
         osRecvMesg((OSMesgQueue *)lock, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 }
 
 static inline void soundReleaseLock(MenuRules *lock) {
-    u32 mask = __osDisableInt();
     s32 held = lock->locked - 1;
     lock->locked = held;
     if (held != 0) {
-        __osRestoreInt(mask);
         osSendMesg((OSMesgQueue *)lock, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 }
 

@@ -530,6 +530,11 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
+    unsigned long long tex_switch[4];
+    n64c_boot_frame_texture_switches(tex_switch);
+    fprintf(f, ",\n \"texture_switches\": {\"switches\": %llu, \"same_content\": %llu, \"revisits\": %llu, "
+               "\"names_per_task_sum\": %llu}",
+            tex_switch[0], tex_switch[1], tex_switch[2], tex_switch[3]);
     unsigned long long gbi_ns[512], gbi_calls[512], gbi_flushes[512], gbi_flush_tris[512];
     n64c_boot_frame_gbi_times(gbi_ns, gbi_calls, gbi_flushes, gbi_flush_tris);
     /* Per slot: [nanoseconds, commands, draws submitted, their triangles]. A slot is an opcode, or 256 plus the kind of

@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <unordered_set>
 
 // The game's picture on a target wider than 4:3. Fast3D (interpreter.cpp AdjXForAspectRatio) compresses every vertex's
 // clip x and every rectangle's x by 1/k, k = (target width / height) / (4 / 3), so the cartridge's 4:3 picture lands in
@@ -821,6 +822,26 @@ enum FlushCause : unsigned {
 inline unsigned g_flush_cause = FlushOther;
 inline uint64_t g_flush_cause_count[FlushCauses] = {};
 inline uint64_t g_flush_cause_all[FlushCauses] = {};
+// The texture switches that cut a batch of slot 0 (only kept while g_opcode_timing is set): the switches, those to a
+// picture whose bytes equal the one left (another name for the same content), those to a name already drawn in this
+// task, and the names a task drew, added up over tasks. RunScope ends a task.
+inline uint64_t g_texture_switch[4] = {};
+inline std::unordered_set<uint32_t> g_texture_seen;
+inline bool g_texture_prev_hashed = false;
+inline uint64_t g_texture_prev_lo = 0, g_texture_prev_hi = 0;
+inline void CountTextureSwitch(uint32_t name, bool hashed, uint64_t lo, uint64_t hi)
+{
+    ++g_texture_switch[0];
+    if (hashed && g_texture_prev_hashed && lo == g_texture_prev_lo && hi == g_texture_prev_hi)
+        ++g_texture_switch[1];
+    if (!g_texture_seen.insert(name).second)
+        ++g_texture_switch[2];
+    else
+        ++g_texture_switch[3];
+    g_texture_prev_hashed = hashed;
+    g_texture_prev_lo = lo;
+    g_texture_prev_hi = hi;
+}
 // A panel span (n64c_f3d_panel_begin): the begin marker names the panel's slot in the run's panel table (g_wide_panels,
 // filled from the task's panel spans before the run), the end marker closes it. A HUD span declared inside a split
 // screen panel names its edge with the panel HUD markers: it moves by the panel's pillar, and only while a panel is

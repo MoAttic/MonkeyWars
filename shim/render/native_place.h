@@ -11,6 +11,9 @@
 #ifndef N64C_NATIVE_PLACE_H
 #define N64C_NATIVE_PLACE_H
 
+#include <cmath>
+#include <cstdint>
+
 #include "../fast3d/f3d_widescreen.h"
 
 namespace N64c {
@@ -124,6 +127,89 @@ inline PlacedRect PlaceRect(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, 
     r.x1 = (cx1 + 1.0f) * 0.5f * c.target_w + viewport_dx;
     r.y0 = (1.0f - cy0) * 0.5f * c.target_h;
     r.y1 = (1.0f - cy1) * 0.5f * c.target_h;
+    return r;
+}
+
+// The edges of a rectangle as the renderer's overlay builder will turn them into clip space again: it computes
+// x0 = 2 * x / W - 1 and x1 = 2 * (x + (right - left)) / W - 1 (and 1 - 2 * y / H for rows, with the same sum). The
+// interpreter's own rectangle has clip edges it computed in its own order. An edge that lies on a pixel centre falls on one
+// side or the other by the last bit, so the pixel edges here are searched, a few last bits either way, until the builder's
+// formula gives the interpreter's clip value bit for bit. `flip` is the row formula.
+inline float BuilderEdge(float first, float second, float extent, bool flip)
+{
+    const float span = second - first;
+    return flip ? 1.0f - 2.0f * (first + span) / extent : 2.0f * (first + span) / extent - 1.0f;
+}
+
+inline float BuilderFirst(float first, float extent, bool flip)
+{
+    return flip ? 1.0f - 2.0f * first / extent : 2.0f * first / extent - 1.0f;
+}
+
+// The pixel value nearest to `guess` (up to 24 last bits either way, the nearest first) for which value(pixel) is `want`.
+// The guess itself when none is.
+template <class Value>
+inline float NearestGivingValue(float guess, float want, Value value)
+{
+    if (value(guess) == want)
+        return guess;
+    float down = guess, up = guess;
+    for (int step = 0; step < 24; ++step) {
+        down = std::nextafter(down, -INFINITY);
+        up = std::nextafter(up, INFINITY);
+        if (value(down) == want)
+            return down;
+        if (value(up) == want)
+            return up;
+    }
+    return guess;
+}
+
+inline void SolveBuilderEdges(float clip_first, float clip_second, float extent, bool flip, float& first, float& second)
+{
+    const auto to_pixels = [&](float clip) {
+        return flip ? (float)((1.0 - (double)clip) * (double)extent * 0.5)
+                    : (float)(((double)clip + 1.0) * (double)extent * 0.5);
+    };
+    first = NearestGivingValue(to_pixels(clip_first), clip_first, [&](float v) { return BuilderFirst(v, extent, flip); });
+    const float origin = first;
+    second = NearestGivingValue(to_pixels(clip_second), clip_second,
+                                [&](float v) { return BuilderEdge(origin, v, extent, flip); });
+}
+
+// PlaceRect, with the clip edges taken in the interpreter's own float order (AdjX and AdjY are its aspect functions) and
+// the pixel edges solved so the builder reproduces them. `native_w` is twice HALF_SCREEN_WIDTH, `viewport_w` the width of
+// the viewport the rectangle is drawn under.
+template <class AdjX, class AdjY>
+inline PlacedRect PlaceRectExact(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, const PlaceContext& c, float hud_shift,
+                                 float viewport_dx, AdjX adj_x, AdjY adj_y)
+{
+    const float half_w = (float)(c.native_w / 2u), half_h = (float)(c.native_h / 2u);
+    float ulxf = (float)ulx, ulyf = (float)uly, lrxf = (float)lrx, lryf = (float)lry;
+    ulxf = ulxf / (4.0f * half_w) - 1.0f;
+    ulyf = -(ulyf / (4.0f * half_h)) + 1.0f;
+    lrxf = lrxf / (4.0f * half_w) - 1.0f;
+    lryf = -(lryf / (4.0f * half_h)) + 1.0f;
+    ulxf = adj_x(ulxf);
+    lrxf = adj_x(lrxf);
+    ulyf = adj_y(ulyf);
+    lryf = adj_y(lryf);
+    if (hud_shift != 0.0f) {
+        const float clip_dx = 2.0f * hud_shift / (float)(uint32_t)c.target_w;
+        ulxf += clip_dx;
+        lrxf += clip_dx;
+    }
+    if (c.menu_zoom != 1.0f) {
+        ulxf *= c.menu_zoom;
+        lrxf *= c.menu_zoom;
+        ulyf *= c.menu_zoom;
+        lryf *= c.menu_zoom;
+    }
+    PlacedRect r;
+    SolveBuilderEdges(ulxf, lrxf, c.target_w, false, r.x0, r.x1);
+    SolveBuilderEdges(ulyf, lryf, c.target_h, true, r.y0, r.y1);
+    r.x0 += viewport_dx;
+    r.x1 += viewport_dx;
     return r;
 }
 

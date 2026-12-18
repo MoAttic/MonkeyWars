@@ -181,7 +181,6 @@ s32 Gastate_IsAnimationResourceRetained(void *a) { (void)a; return 1; }
 void Gastate_PrepareAnimationFrames(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
 void Gastate_ReleaseAnimationResource(void *a) { (void)a; }
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
-u32 osGetCount(void) { return 0; }
 void CopyMatrix(void *dst, void *src) { (void)dst; (void)src; }
 void Fx_AddActorRibbonSamples(void *a, s32 b, void *c) { (void)a; (void)b; (void)c; }
 void Ghot_DispatchAttachmentEffects(void *a, s32 b, void *c, void *d, void *e)

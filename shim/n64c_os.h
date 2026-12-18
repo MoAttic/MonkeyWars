@@ -134,8 +134,6 @@ void osYieldThread(void);
 void osSetTimer(OSTimer *t, OSTime countdown, OSTime interval, OSMesgQueue *mq, OSMesg msg);
 s32 osStopTimer(OSTimer *t);
 OSTime osGetTime(void);
-u32 osGetCount(void);
-void __osSetCompare(u32 value);
 /* Native scheduler extension: current guest identity, NULL on the host. This is not a public libultra name. */
 OSThread *n64c_running_thread(void);
 /* The thread the last CPU fault stopped (public libultra contract): NULL before any fault. */

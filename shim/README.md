@@ -105,18 +105,10 @@ while direct RDRAM and native host pointer handling keep their existing roles.
 Contracts: [VI manager](https://ultra64.ca/files/documentation/online-manuals/man-v5-2/allman52/n64man/os/osCreateViManager.htm),
 [identity matrix](https://ultra64.ca/files/documentation/online-manuals/man-v5-2/allman52/n64man/gu/guMtxIdent.htm).
 
-`__osSetCompare` schedules one counter interrupt at the programmed32-bit Count
-value in the native virtual clock. Unsigned distance handles wraparound; an
-already-equal Count is serviced on the next clock advance. Reprogramming clears
-the pending Compare event and replaces its deadline. It does not cancel native
-software timers. The event uses the same CPU mask and deferred delivery as other
-interrupts; no original timer-manager thread is imported. Contract:
-[R4000 User's Manual, Compare register(11), p104](https://www.eecg.utoronto.ca/~moshovos/ACA/R4000.pdf#page=134).
-
 The virtual clock moves when the host advances it (frames, idle), and a guest
 thread holding the CPU keeps the host from running. So a thread that waits on
 the clock in a loop (a delay, or a fault handler's watchdog before it resets)
-would never see time pass: past 1024 `osGetTime`/`osGetCount` reads in one hold
+would never see time pass: past 1024 `osGetTime` reads in one hold
 of the CPU, each read advances Count by 48 (about a microsecond, one loop pass)
 and timers that come due fire and preempt as on the console. A TLB miss the guest's
 fault service maps (a pager, such as the audio control bank demand-paged at

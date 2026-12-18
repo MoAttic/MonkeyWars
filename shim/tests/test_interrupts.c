@@ -10,8 +10,6 @@ static OSMesgQueue q;
 static OSMesg slots[8];
 static OSThread high, low;
 static int order;
-static OSThread compare_thread;
-static OSTime compare_seen[2];
 static void receive(u32 value)
 {
     OSMesg m;
@@ -38,16 +36,6 @@ static void low_entry(void *arg)
     CHECK(osSetIntMask(old)==OS_IM_NONE);
     CHECK(order==2 && n64c_running_thread()==&low);
     order=3;
-}
-static void compare_entry(void *arg)
-{
-    (void)arg;
-    OSMesg m;
-    CHECK(osRecvMesg(&q,&m,OS_MESG_BLOCK)==0 && m.data32==90);
-    compare_seen[0]=n64c_clock_now();
-    __osSetCompare((u32)n64c_clock_now()+3);
-    CHECK(osRecvMesg(&q,&m,OS_MESG_BLOCK)==0 && m.data32==90);
-    compare_seen[1]=n64c_clock_now();
 }
 int main(void)
 {
@@ -123,46 +111,12 @@ int main(void)
     CHECK(repeat.value==36);
     CHECK(n64c_clock_now()==25 && osGetTime()==24 && osStopTimer(&repeat)==0);
 
-    /* Programmed Compare uses Count equality, replacement and wrapping. */
-    osSetEventMesg(OS_EVENT_COUNTER,&q,(OSMesg){.data32=90});
-    __osSetCompare(30);
-    n64c_clock_advance_to(29); empty();
-    n64c_clock_advance_to(30); receive(90); empty();
-    n64c_clock_advance_to(40); empty();
-    __osSetCompare(45); __osSetCompare(47);
-    n64c_clock_advance_to(46); empty();
-    n64c_clock_advance_to(47); receive(90); empty();
-    osSetIntMask(OS_IM_NONE);
-    __osSetCompare(50);
-    n64c_clock_advance_to(55); empty();
-    __osSetCompare(60); /* writing Compare acknowledges the masked old event */
-    osSetIntMask(OS_IM_COUNTER); empty();
-    n64c_clock_advance_to(60); receive(90); empty();
+    /* A timer that falls due while the Counter is masked waits and is served once when the mask lifts. */
     osSetIntMask(OS_IM_NONE);
     osSetTimer(&once,2,0,&q,(OSMesg){.data32=62});
-    __osSetCompare(61);
-    n64c_clock_advance_to(65); empty();
-    __osSetCompare(70); /* acknowledge Compare without losing a due host timer */
+    n64c_clock_advance_to(n64c_clock_now()+5); empty();
     osSetIntMask(OS_IM_COUNTER);
-    receive(62); receive(90); empty();
-    n64c_clock_advance_to(70); receive(90); empty();
-    n64c_clock_advance_to(0xfffffffeULL); empty();
-    __osSetCompare(1);
-    n64c_clock_advance_to(0x100000000ULL); empty();
-    CHECK((u32)n64c_clock_now()==0);
-    n64c_clock_advance_to(0x100000001ULL); receive(90); empty();
-    CHECK((u32)n64c_clock_now()==1);
-    __osSetCompare((u32)n64c_clock_now());
-    n64c_clock_advance_to(n64c_clock_now()); receive(90); empty();
-    OSTime start=n64c_clock_now();
-    osCreateThread(&compare_thread,3,compare_entry,NULL,NULL,30);
-    osStartThread(&compare_thread);
-    n64c_run_idle();
-    __osSetCompare((u32)n64c_clock_now()+2);
-    n64c_clock_advance_to(start+10);
-    CHECK(compare_seen[0]==start+2 && compare_seen[1]==start+5);
-    empty();
-    osSetEventMesg(OS_EVENT_COUNTER,NULL,(OSMesg){0});
+    receive(62); empty();
 
     osSetIntMask(OS_IM_ALL);
     osSetEventMesg(OS_EVENT_PI,&q,(OSMesg){.data32=77});
@@ -173,15 +127,12 @@ int main(void)
     CHECK(order==3 && n64c_running_thread()==NULL);
     osSetIntMask(OS_IM_NONE);
     n64c_event_post(OS_EVENT_PI);
-    __osSetCompare((u32)n64c_clock_now()+1);
     n64c_shutdown();
     n64c_init(&cfg);
     osCreateMesgQueue(&q,slots,8);
     osSetEventMesg(OS_EVENT_PI,&q,(OSMesg){.data32=88});
     CHECK(osSetIntMask(OS_IM_ALL)==OS_IM_ALL);
     empty(); /* shutdown discarded pending events */
-    osSetEventMesg(OS_EVENT_COUNTER,&q,(OSMesg){.data32=90});
-    n64c_clock_advance_to(2); empty(); /* shutdown discarded the Compare deadline */
     n64c_event_post(OS_EVENT_PI); receive(88);
     n64c_shutdown();
     printf("interrupts: %u checks passed\n",checks);

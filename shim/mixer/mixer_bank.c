@@ -5,11 +5,26 @@
 #include "mixer_ctl.h"
 #include "mixer_tree.h"
 #include <stdlib.h>
+#include <string.h>
+
+/* The source of one ADPCM wave of a lazy bank: the bank whose containers hold it and the wave's record. */
+typedef struct {
+    MixerLazy head; /* first, so a wave's lazy pointer is the LazyWave */
+    const struct MixerBank *bank;
+    N64cAlWave src;
+} LazyWave;
+
+static const int16_t *lazy_ready(const void *wave);
 
 struct MixerBank {
     MixerWave *waves;
     size_t count;
     MixerTree *tree;
+    /* A lazy bank keeps its own copy of the containers (one block, control then wave table) and the waves' sources. */
+    uint8_t *owned;
+    const uint8_t *ctl, *tbl;
+    size_t ctlLen;
+    LazyWave *lazy;
 };
 
 enum { FRAME_BYTES = 9, FRAME_SAMPLES = 16 };
@@ -62,6 +77,22 @@ static int load_adpcm(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, con
     return bad ? -1 : 0;
 }
 
+/* What load_adpcm checks and sets before any frame is decoded: the book, the length and the loop record. */
+static int adpcm_header(const uint8_t *ctl, size_t ctlLen, const N64cAlWave *src, MixerWave *w)
+{
+    s32 order = 0, np = 0;
+    if (!src->book || src->len % FRAME_BYTES) return -1;
+    if (!n64c_al_ctl_book(ctl, (s32)ctlLen, src->book, &order, &np, NULL, 0) || order != 2 || np < 1) return -1;
+    w->count = (uint32_t)((src->len / FRAME_BYTES) * FRAME_SAMPLES);
+    if (src->loop) {
+        N64cAlLoop lp;
+        if (!n64c_al_ctl_loop(ctl, (s32)ctlLen, src->loop, &lp, NULL)) return -1;
+        w->loopStart = lp.start; w->loopEnd = lp.end; w->loopCount = lp.count;
+        if (lp.count && (lp.start >= lp.end || lp.end > w->count)) return -1;
+    }
+    return 0;
+}
+
 static int load_raw(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const N64cAlWave *src, MixerWave *w)
 {
     if (src->len & 1) return -1;
@@ -78,7 +109,16 @@ static int load_raw(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, const
     return 0;
 }
 
-MixerBank *mixer_bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, size_t tblLen)
+static void free_bank(MixerBank *b)
+{
+    free_waves(b->waves, b->count);
+    mixer_tree_free(b->tree);
+    free(b->lazy);
+    free(b->owned);
+    free(b);
+}
+
+static MixerBank *bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, size_t tblLen, int lazy)
 {
     if (!ctl || !tbl || ctlLen > 0x7FFFFFFFu) return NULL;
     s32 n = n64c_al_ctl_waves(ctl, (s32)ctlLen, NULL, 0);
@@ -87,11 +127,28 @@ MixerBank *mixer_bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl
     MixerBank *b = calloc(1, sizeof *b);
     if (b) b->waves = calloc((size_t)n + 1, sizeof *b->waves);
     if (!src || !b || !b->waves || n64c_al_ctl_waves(ctl, (s32)ctlLen, src, n) != n) goto fail;
+    if (lazy) {
+        /* The caller frees its containers once the bank is loaded: the bank keeps the bytes the waves decode from. */
+        b->owned = malloc(ctlLen + tblLen);
+        b->lazy = calloc((size_t)n + 1, sizeof *b->lazy);
+        if (!b->owned || !b->lazy) goto fail;
+        memcpy(b->owned, ctl, ctlLen);
+        memcpy(b->owned + ctlLen, tbl, tblLen);
+        b->ctl = b->owned;
+        b->tbl = b->owned + ctlLen;
+        b->ctlLen = ctlLen;
+    }
     qsort(src, (size_t)n, sizeof *src, by_id);
     for (s32 i = 0; i < n; i++, b->count++) {
         MixerWave *w = &b->waves[i];
         w->id = src[i].offset;
         if (src[i].base > tblLen || src[i].len > tblLen - src[i].base) goto fail;
+        if (lazy && src[i].type == N64C_AL_ADPCM_WAVE) {
+            b->lazy[i] = (LazyWave){{lazy_ready}, b, src[i]};
+            w->lazy = &b->lazy[i].head;
+            if (adpcm_header(ctl, ctlLen, &src[i], w)) { b->count++; goto fail; }
+            continue;
+        }
         if ((src[i].type == N64C_AL_ADPCM_WAVE ? load_adpcm : load_raw)(ctl, ctlLen, tbl, &src[i], w)) { b->count++; goto fail; }
     }
     free(src);
@@ -101,16 +158,49 @@ MixerBank *mixer_bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl
     return b;
 fail:
     free(src);
-    if (b) { free_waves(b->waves, b->count); mixer_tree_free(b->tree); free(b); }
+    if (b) free_bank(b);
     return NULL;
+}
+
+MixerBank *mixer_bank_load(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, size_t tblLen)
+{
+    return bank_load(ctl, ctlLen, tbl, tblLen, 0);
+}
+
+MixerBank *mixer_bank_load_lazy(const uint8_t *ctl, size_t ctlLen, const uint8_t *tbl, size_t tblLen)
+{
+    return bank_load(ctl, ctlLen, tbl, tblLen, 1);
+}
+
+const int16_t *mixer_wave_ready(const MixerWave *wave)
+{
+    if (!wave) return NULL;
+    if (wave->pcm || !wave->lazy) return wave->pcm;
+    return wave->lazy->ready(wave);
+}
+
+static const int16_t *lazy_ready(const void *given)
+{
+    const MixerWave *wave = given;
+    if (wave->pcm) return wave->pcm;
+    const LazyWave *lazy = (const LazyWave *)wave->lazy;
+    MixerWave decoded = *wave;
+    decoded.pcm = decoded.loopPcm = NULL;
+    if (load_adpcm(lazy->bank->ctl, lazy->bank->ctlLen, lazy->bank->tbl, &lazy->src, &decoded)) {
+        free(decoded.pcm);
+        free(decoded.loopPcm);
+        return NULL;
+    }
+    MixerWave *own = (MixerWave *)wave; /* the bank owns every wave it hands out */
+    own->loopPcm = decoded.loopPcm;
+    own->pcm = decoded.pcm;
+    return own->pcm;
 }
 
 void mixer_bank_free(MixerBank *bank)
 {
     if (!bank) return;
-    free_waves(bank->waves, bank->count);
-    mixer_tree_free(bank->tree);
-    free(bank);
+    free_bank(bank);
 }
 const MixerTree *mixer_bank_tree(const MixerBank *bank) { return bank ? bank->tree : NULL; }
 size_t mixer_bank_count(const MixerBank *bank) { return bank ? bank->count : 0; }

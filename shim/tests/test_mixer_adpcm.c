@@ -47,6 +47,47 @@ static void build(uint8_t *c, uint8_t *tbl)
     tbl[9] = 0xC0; tbl[10] = 0x1F; tbl[11] = 0x78; memset(tbl + 12, 0, 6);
     for (int i = 0; i < 4; i++) { tbl[18 + 2 * i] = (uint8_t)(0xFF - i); tbl[19 + 2 * i] = (uint8_t)(0x10 * i + 1); } /* big endian halfwords */
 }
+/* A lazy bank holds an ADPCM wave undecoded until it is first played, then gives the same samples as the eager bank, and
+ * owns its containers: they may be changed or freed after the load. */
+static void lazy_bank(void)
+{
+    uint8_t c[LEN], tbl[26], copy_c[LEN], copy_tbl[26];
+    build(c, tbl);
+    MixerBank *eager = mixer_bank_load(c, LEN, tbl, sizeof tbl);
+    memcpy(copy_c, c, sizeof c);
+    memcpy(copy_tbl, tbl, sizeof tbl);
+    MixerBank *lazy = mixer_bank_load_lazy(copy_c, LEN, copy_tbl, sizeof copy_tbl);
+    memset(copy_c, 0xEE, sizeof copy_c); /* the caller's containers are gone */
+    memset(copy_tbl, 0xEE, sizeof copy_tbl);
+    CHECK(eager && lazy && mixer_bank_count(lazy) == mixer_bank_count(eager));
+    if (eager && lazy) {
+        const MixerWave *ea = mixer_bank_find(eager, WAVE0), *la = mixer_bank_find(lazy, WAVE0);
+        const MixerWave *er = mixer_bank_find(eager, WAVE1), *lr = mixer_bank_find(lazy, WAVE1);
+        CHECK(ea && la && er && lr);
+        CHECK(la && !la->pcm && !la->loopPcm && la->lazy && la->count == 32 && la->loopStart == 16 && la->loopEnd == 32 &&
+              la->loopCount == 2);
+        CHECK(lr && lr->pcm && !lr->lazy); /* a raw wave is decoded at load */
+        CHECK(la && ea && mixer_wave_ready(la) == la->pcm && la->pcm && la->loopPcm);
+        CHECK(la && ea && same(la->pcm, ea->pcm, 32, "lazy wave", WAVE0));
+        CHECK(la && ea && la->loopPcm && same(la->loopPcm, ea->loopPcm, 16, "lazy loop", WAVE0));
+        const int16_t *again = la ? la->pcm : NULL;
+        CHECK(la && mixer_wave_ready(la) == again); /* a second ask decodes nothing */
+        CHECK(lr && mixer_wave_ready(lr) == lr->pcm);
+        CHECK(!mixer_wave_ready(NULL));
+    }
+    mixer_bank_free(eager);
+    mixer_bank_free(lazy);
+    /* a wave that does not decode is found when played, and nothing is left behind */
+    build(c, tbl);
+    tbl[0] = 0x21; /* predictor 1 of a one-predictor book */
+    MixerBank *bad = mixer_bank_load_lazy(c, LEN, tbl, sizeof tbl);
+    CHECK(bad);
+    if (bad) {
+        const MixerWave *w = mixer_bank_find(bad, WAVE0);
+        CHECK(w && !mixer_wave_ready(w) && !w->pcm);
+        mixer_bank_free(bad);
+    }
+}
 static void synthetic(void)
 {
     uint8_t c[LEN], tbl[26];
@@ -90,6 +131,7 @@ static void synthetic(void)
 int main(void)
 {
     synthetic();
+    lazy_bank();
     if (fails) { printf("%d failure(s)\n", fails); return 1; }
     puts("mixer_adpcm ok");
     return 0;

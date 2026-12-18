@@ -370,7 +370,6 @@ void SetN64_BeginFrameDisplayList(void *world) {
 /* rspboot text is 0xD0 bytes: it ends where the first graphics microcode text (g_graphicsMicrocodeText) starts. */
 extern u64 rspbootTextStart[], rspbootTextEnd[], g_graphicsMicrocodeText[], g_graphicsMicrocodeData[], g_alternateGraphicsMicrocodeText[], g_alternateGraphicsMicrocodeData[], g_graphicsTaskYieldBuffer[];
 extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
-extern void osWritebackDCacheAll(void);
 #if __SIZEOF_POINTER__ > 4
 extern void Sched_SendSchedulerTask(void *, void *);
 #else
@@ -519,7 +518,6 @@ void SetN64_SubmitFrameTasks(Display *display, Frame *frame)
 #line 344
         task->framebuffer = frame->colorImage;
     }
-    osWritebackDCacheAll();
 #if __SIZEOF_POINTER__ > 4
     Sched_SendSchedulerTask(&g_systemScheduler, &frame->task);
 #else

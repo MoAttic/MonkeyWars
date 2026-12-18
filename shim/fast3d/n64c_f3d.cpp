@@ -2159,9 +2159,23 @@ extern "C" int n64c_f3d_interp_check(N64cF3d* f3d, uint32_t w, uint32_t h, uint3
                 differing++;
                 break;
             }
-    if (differing)
-        std::fprintf(stderr, "f3d-check: differing=%d game surface 0x%08x drawn surface 0x%08x tasks=%zu matrices=%zu\n",
-                     differing, game_surface, f3d->sub_surface, (size_t)f3d->cur.task_count, f3d->cur.mtx.size());
+    if (differing) {
+        // What the retained frame holds, so a differing picture names its own cause: the matrices it substitutes
+        // (moved ones), whether the task drew native raster pixels, and the commands and depth it ran.
+        size_t slots = 0, moved = 0;
+        const auto* replay = f3d->active_replay;
+        if (replay) {
+            slots = replay->interp_slots.size();
+            for (const auto& slot : replay->interp_slots)
+                moved += slot.moved ? 1 : 0;
+        }
+        std::fprintf(stderr,
+                     "f3d-check: differing=%d game surface 0x%08x drawn surface 0x%08x tasks=%zu slots=%zu moved=%zu "
+                     "native_raster=%d commands=%u world_candidate=%d\n",
+                     differing, game_surface, f3d->sub_surface, (size_t)f3d->cur.task_count, slots, moved,
+                     f3d->drew_native_raster ? 1 : 0, replay ? (unsigned)replay->stats.commands : 0u,
+                     f3d->world_candidate ? 1 : 0);
+    }
     return differing;
 }
 extern "C" uint32_t n64c_f3d_refresh_hz(N64cF3d* f3d)

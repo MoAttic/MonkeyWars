@@ -1049,6 +1049,13 @@ static struct {
     double translate = 0, run = 0, present = 0;
 } g_task_cost;
 
+// How the frame groups ended between two boot-f3d-tasks lines: shown interpolated (usable) or the first condition that
+// kept a group from it (n64c_f3d_group_end).
+static struct {
+    unsigned groups = 0, usable = 0, multi_task = 0, no_frame = 0, bad_commands = 0, inherited_colour = 0,
+             no_track = 0, no_surface = 0;
+} g_interp_why;
+
 static double ms_since(std::chrono::steady_clock::time_point start)
 {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -1678,6 +1685,13 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      passes.count[(int)F3dPass::DepthClear] / 300.0, pass_ms(F3dPass::DepthClear, true),
                      pass_ms(F3dPass::DepthClear, false));
         g_task_cost = {};
+        std::fprintf(stderr,
+                     "boot-f3d-interp: groups=%u usable=%u multi_task=%u no_frame=%u bad_commands=%u "
+                     "inherited_colour=%u no_track=%u no_surface=%u\n",
+                     g_interp_why.groups, g_interp_why.usable, g_interp_why.multi_task, g_interp_why.no_frame,
+                     g_interp_why.bad_commands, g_interp_why.inherited_colour, g_interp_why.no_track,
+                     g_interp_why.no_surface);
+        g_interp_why = {};
         std::fflush(stderr);
     }
     N64c::F3dPassScope task_timed(&g_pass_timer, N64c::F3dPass::Task);
@@ -1770,6 +1784,15 @@ extern "C" int n64c_f3d_group_end(N64cF3d* f3d)
                         !f3d->pending_frame.stats.writes_inherited_color &&
                         f3d->pending_frame.has_continuous_track && cur.surface != 0;
     f3d->interp = usable;
+    // Why a group could not be shown interpolated: the first failed condition of the test above.
+    ++g_interp_why.groups;
+    if (usable) ++g_interp_why.usable;
+    else if (!cur.Single()) ++g_interp_why.multi_task;
+    else if (!f3d->pending_frame.root) ++g_interp_why.no_frame;
+    else if (f3d->pending_frame.stats.bad || f3d->pending_frame.stats.unknown) ++g_interp_why.bad_commands;
+    else if (f3d->pending_frame.stats.writes_inherited_color) ++g_interp_why.inherited_colour;
+    else if (!f3d->pending_frame.has_continuous_track) ++g_interp_why.no_track;
+    else ++g_interp_why.no_surface;
     if (usable) {
         auto& slot = f3d->replays.Replace(cur.surface);
         slot.SwapWith(f3d->pending_frame);

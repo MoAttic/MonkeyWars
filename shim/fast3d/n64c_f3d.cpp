@@ -1436,7 +1436,10 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             }
         }
     }
-    if (!f3d->world_candidate && cover && mem->base && (dl & 0x00ffffffu) <= mem->mask) {
+    // A pause page keeps what the cartridge draws: its own rock panel inside the frame and black outside it. The
+    // window wide rock cover is a frontend's.
+    if (!f3d->world_candidate && cover && presentation.context != N64C_MENU_PAUSE && mem->base &&
+        (dl & 0x00ffffffu) <= mem->mask) {
         const uint32_t phys = dl & 0x00ffffffu;
         const auto art = menu_art_tags(mem, dl, menu);
         rock = N64c::MenuBackdropFromArt(art);

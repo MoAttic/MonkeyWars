@@ -44,6 +44,19 @@ class F3dMenuCover {
     // The copied rock, for the Title compose. 0 until a cover was drawn.
     GLuint Texture() const { return copy_width && copy_height ? texture : 0; }
     void InvalidateCache() { cached_key = 0; }
+    // Whether Draw would reuse the kept copy for this pass and key without reading the surface.
+    bool WouldHit(const MenuCoverPass& pass, uint64_t cache_key) const
+    {
+        if (!pass || !program)
+            return false;
+        const bool bridge = !pass.seam.Empty() && pass.seam_band > 0;
+        return cache_key != 0 && cache_key == cached_key && copy_width == pass.area.width &&
+               copy_height == pass.area.height && cached_bridge == bridge &&
+               (!bridge || (cached_seam_x0 == pass.seam.x0 && cached_seam_y0 == pass.seam.y0 &&
+                            cached_seam_x1 == pass.seam.x1 && cached_seam_y1 == pass.seam.y1 &&
+                            cached_seam_band == pass.seam_band));
+    }
+    uint64_t CachedKey() const { return cached_key; }
     // Called once for every picture shown. The cover images hold memory the size of the rock area only while a page
     // that draws the cover is up: after kIdleFrames pictures without one they are given back, and the next cover
     // draw allocates them again at the size it needs.

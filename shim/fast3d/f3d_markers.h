@@ -22,6 +22,9 @@ constexpr uintptr_t kPanelEnd = 19, kHudPanelLeftBegin = 20, kHudPanelRightBegin
 constexpr uintptr_t kMenuFontBegin = 22, kMenuFontEnd = 23;
 // The menu cover's rock (at its begin) and frame sides (at its end), apart from the world spans that seal the 3D view.
 constexpr uintptr_t kMenuCoverBegin = 24, kMenuCoverEnd = 25;
+// The start of a rock whose cover the last picture already copied. The draws of the rock are held back to the cover's
+// begin marker, which draws the kept copy when it still matches and otherwise plays the rock again.
+constexpr uintptr_t kRockSkipBegin = 26;
 
 // The Controller Pak part markers (N64C_PAK_PART_MARKER in n64c_pak_part.h) own [kPakPartFirst, kPanelBeginBase).
 // The panel begin markers name a slot of the run's panel table above them.
@@ -32,7 +35,9 @@ constexpr unsigned kPanelSlots = 64;
 // The span each payload opens or closes. The interpreter's marker handlers dispatch on it. A NativeFill marker is one of
 // the two halves of a colour fill the game tagged in its list (n64c_dl_tags.h): the top two bits of its payload name the
 // half, so the payload sits above every other one on a 64 bit host and no span shares a value with it.
-enum class MarkerKind { None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart, NativeFill };
+enum class MarkerKind {
+    None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart, NativeFill, RockSkip
+};
 
 struct MarkerPayload {
     uintptr_t value;
@@ -52,7 +57,7 @@ constexpr MarkerPayload kMarkerPayloads[] = {
     {kMenuZoomBegin, MarkerKind::MenuZoom},    {kMenuZoomEnd, MarkerKind::MenuZoom},
     {kPanelEnd, MarkerKind::Panel},            {kMenuFontBegin, MarkerKind::MenuFont},
     {kMenuFontEnd, MarkerKind::MenuFont},      {kMenuCoverBegin, MarkerKind::MenuCover},
-    {kMenuCoverEnd, MarkerKind::MenuCover},
+    {kMenuCoverEnd, MarkerKind::MenuCover},    {kRockSkipBegin, MarkerKind::RockSkip},
 };
 
 constexpr bool IsPanelBegin(uintptr_t marker)
@@ -82,7 +87,8 @@ constexpr MarkerKind MarkerKindOf(uintptr_t marker)
 // cuts the batch itself, so their markers leave it whole. The native fill flushes only when a handler is set.
 constexpr bool MarkerFlushesBatch(MarkerKind kind)
 {
-    return kind == MarkerKind::World || kind == MarkerKind::MenuCover || kind == MarkerKind::Weapon;
+    return kind == MarkerKind::World || kind == MarkerKind::MenuCover || kind == MarkerKind::Weapon ||
+           kind == MarkerKind::RockSkip;
 }
 
 constexpr bool IsBorderBegin(uintptr_t marker)

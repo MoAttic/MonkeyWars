@@ -63,8 +63,9 @@ void n64c_f3d_widescreen(N64cF3d *f3d, int on);
 void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES], uint64_t all[N64C_FLUSH_CAUSES]);
 /* The texture switches that cut a batch: switches, to equal bytes under another name, to a name drawn before in the
  * task, and names drawn by tasks summed, then the tasks that drew a menu cover and the draws they made before its
- * marker. Zero unless N64C_OPCODE_TIMING is set. */
-void n64c_f3d_texture_switches(uint64_t out[6]);
+ * marker, then the rocks held back for a kept cover copy and the ones played again. The first six are zero unless
+ * N64C_OPCODE_TIMING is set. */
+void n64c_f3d_texture_switches(uint64_t out[8]);
 #define N64C_OPCODE_SLOTS 512
 void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
                            uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS]);

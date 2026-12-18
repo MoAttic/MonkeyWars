@@ -31,6 +31,11 @@ bool Com_RollbackHas(const Com_Rollback *rb, uint64_t tick);
  * ticks. The previous state, the one the presentation interpolates from, is the state before tick - 1 when it is held,
  * else the same state. False, and nothing changed, for a tick that is no longer held or was never reached. */
 bool Com_RollbackRestore(Com_Rollback *rb, uint64_t tick);
+/* Client prediction: the server's state before `tick` replaces what the sim predicted there. The sim is at `tick` with
+ * that state, every saved state of that tick and later is dropped, and the replay (Com_RollbackResim) then runs the
+ * ticks the client has already predicted on top of it. Works for a tick behind or ahead of the sim. False for a NULL
+ * state. The state is state_size bytes. */
+bool Com_RollbackAuthority(Com_Rollback *rb, uint64_t tick, const void *state);
 /* Runs ticks until the sim is at `target` and saves each. Returns the ticks run, 0 for a target not ahead. */
 uint64_t Com_RollbackResim(Com_Rollback *rb, uint64_t target);
 #endif

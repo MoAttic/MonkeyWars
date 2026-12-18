@@ -62,6 +62,25 @@ bool Com_RollbackRestore(Com_Rollback *rb, uint64_t tick) {
     return true;
 }
 
+bool Com_RollbackAuthority(Com_Rollback *rb, uint64_t tick, const void *state) {
+    Com_Sim *sim = rb->sim;
+    if (!state)
+        return false;
+    const size_t size = sim->config.state_size;
+    const bool has_before = tick && Com_RollbackHas(rb, tick - 1);
+    if (has_before)
+        memcpy(sim->previous, Slot(rb, tick - 1), size);
+    else
+        memcpy(sim->previous, state, size);
+    memcpy(sim->current, state, size);
+    for (size_t i = 0; i < rb->depth; ++i)
+        if (rb->held[i] && rb->ticks[i] >= tick)
+            rb->held[i] = 0;
+    sim->tick = tick;
+    Save(rb);
+    return true;
+}
+
 uint64_t Com_RollbackResim(Com_Rollback *rb, uint64_t target) {
     uint64_t ran = 0;
     while (rb->sim->tick < target) {

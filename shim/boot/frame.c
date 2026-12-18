@@ -1299,6 +1299,12 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
     if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
     if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
 }
+void n64c_boot_frame_flush_causes(unsigned long long counts[N64C_FLUSH_CAUSES])
+{
+    uint64_t c[N64C_FLUSH_CAUSES];
+    n64c_f3d_flush_causes(c);
+    for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) counts[cause]=c[cause];
+}
 void n64c_boot_frame_gbi_times(unsigned long long ns[N64C_OPCODE_SLOTS],unsigned long long calls[N64C_OPCODE_SLOTS],
                                unsigned long long flushes[N64C_OPCODE_SLOTS],unsigned long long flush_tris[N64C_OPCODE_SLOTS])
 {

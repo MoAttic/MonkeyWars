@@ -2631,6 +2631,13 @@ extern "C" void n64c_f3d_tile_hashes(const N64cF3d* f3d, uint64_t* out)
 }
 extern "C" void n64c_f3d_vi_scanout(N64cF3d* f3d, N64cF3dScanout scanout) { f3d->scanout = scanout; }
 static_assert(N64C_OPCODE_SLOTS == N64c::kOpcodeSlots, "the slots of the C header and the interpreter agree");
+static_assert(N64C_FLUSH_CAUSES == N64c::FlushCauses, "the flush causes of the C header and the interpreter agree");
+
+extern "C" void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES])
+{
+    for (unsigned cause = 0; cause < N64c::FlushCauses; ++cause)
+        counts[cause] = N64c::g_flush_cause_count[cause];
+}
 
 extern "C" void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
                                       uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS])

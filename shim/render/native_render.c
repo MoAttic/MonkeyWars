@@ -256,6 +256,32 @@ bool n64c_native_render_has_pending(void) {
     return pending;
 }
 
+bool n64c_native_render_take_overlays(N64cNativeOverlay **out, size_t *count) {
+    if (!out || !count)
+        return false;
+    *out = NULL;
+    *count = 0;
+    pthread_mutex_lock(&g_native_render_lock);
+    const size_t pending = g_pending_count;
+    N64cNativeOverlay *copy = NULL;
+    if (pending > 0 && pending <= SIZE_MAX / sizeof(*copy)) {
+        copy = malloc(pending * sizeof(*copy));
+        if (copy) {
+            memcpy(copy, g_pending_overlays, pending * sizeof(*copy));
+            g_pending_count = 0;
+        }
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+    if (!copy) {
+        if (pending > 0)
+            n64c_report_cause(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
+        return false;
+    }
+    *out = copy;
+    *count = pending;
+    return true;
+}
+
 size_t n64c_native_render_pending_count(void) {
     pthread_mutex_lock(&g_native_render_lock);
     const size_t count = g_pending_count;

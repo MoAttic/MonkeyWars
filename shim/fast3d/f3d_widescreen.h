@@ -79,6 +79,29 @@ inline constexpr int kAspect16x9 = 2;
 inline constexpr int kAspect16x10 = 3;
 inline constexpr int kAspect21x9 = 4;
 
+// The extent a native fill's edges are laid out against: the guest colour image's own size (its original width or
+// height), or the fallback when the image reports none.
+inline int32_t NativeFillReference(uint32_t original, int32_t fallback)
+{
+    return original > 0 && original <= 4096u ? (int32_t)original : fallback;
+}
+
+// The aspect mode a game surface is shown under. A surface was drawn under one mode (its aspect scale, its pillars, its
+// menu frame all follow it) and the VI ring holds several such surfaces, so the mode swapped live reaches each of them
+// only when the game next draws into it. Showing a surface under the live mode before then pairs its old picture with
+// the new destination: a stretched frame between correct ones on every retrace that lands on a stale surface, the
+// flicker of a live Display Aspect Ratio swap. A surface drawn under a mode is shown under that mode (a negative latch
+// is a surface no draw has latched yet and follows the live mode).
+inline int PresentAspectMode(int latched_mode, int live_mode)
+{
+    return latched_mode >= kAspectAuto && latched_mode <= kAspect21x9 ? latched_mode : live_mode;
+}
+
+// Presents after an aspect swap whose whole window is cleared: every image of the swapchain (triple buffered on the
+// Galaxy S21 Ultra, with one more for the picture on screen) shows no sliver of what an earlier shape left outside the
+// new one.
+inline constexpr int kAspectSwapClearPresents = 4;
+
 inline PresentRect FitAspectRect(uint32_t width, uint32_t height, int aspect_mode)
 {
     if (!width || !height || aspect_mode == kAspectAuto)

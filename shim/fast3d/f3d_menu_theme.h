@@ -264,6 +264,21 @@ static_assert(kTitleLogoBox.y1 <= kTitlePromptBox.y0 && kTitlePromptBox.y1 <= kT
 // The luminance of the prompt's ink at the top of its blink (194 of 255 on the live splash). The lift reads how much
 // of the ink covers each menu pixel from it, so the blink comes through as the game draws it.
 inline constexpr float kTitlePromptInkLevel = 0.76f;
+// How much of the lifted logo, prompt and shadows a fade frame shows. The lift undoes the fade (divides the surface by
+// the fade's multiplier), and an 8-bit surface at a small multiplier holds a few steps of the splash: one step is
+// 1/(255 * mul) of the splash, so coverage decided by a threshold swings from frame to frame as the multiplier moves.
+// That was the shimmer of the logo and the prompt on the first frames of the Title's fade in. Below kTitleLiftFloor
+// the sprites are not shown, above kTitleLiftFull they are whole, and between them they rise by a smoothstep, so no
+// frame decides coverage from a handful of steps and no frame pops. The rock and its vignette are not lifted and fade
+// proportionally from the first frame. kTitleSpriteGainGlsl is the GLSL twin.
+inline constexpr float kTitleLiftFloor = 0.04f;
+inline constexpr float kTitleLiftFull = 0.18f;
+inline float TitleSpriteGain(float mul)
+{
+    const float t = std::clamp((mul - kTitleLiftFloor) / (kTitleLiftFull - kTitleLiftFloor), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 // The splash's baked ring darkens whole rows evenly, edge to edge: to 0.1 at the art's top row, clear from row 48 to
 // row 142, and to 0.1 again at its bottom. Its strength on a row is the ratio of the splash to the clean rock in four
 // columns of pure rock beside a sprite. The columns keep clear of the inset seam the cover bridges in its copy

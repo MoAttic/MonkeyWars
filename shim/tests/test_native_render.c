@@ -59,7 +59,63 @@ int main(void) {
               stats.retired_gbi_commands == 0,
           "640x480 multi-overlay stats exact");
 
+    /* The boot fade is a whole picture fill: at every window of every aspect (4:3, 16:10, 16:9, 20:9, 21:9, and the
+     * square and portrait ones) it lays one pass whose viewport is the whole window and whose scissor, when on, is the
+     * whole window too, so no part of the picture is left out of the fade. */
+    static const uint32_t sizes[][2] = {{640, 480},   {1280, 960},  {1440, 1080}, {1280, 800},  {1920, 1080},
+                                        {2400, 1080}, {2560, 1080}, {3840, 1080}, {1080, 1080}, {1080, 2400}};
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i) {
+        n64c_native_render_reset();
+        n64c_native_render_submit_transition_overlay(0, 0, 0, 128, 320, 240);
+        check(n64c_native_render_consume_command_list(sizes[i][0], sizes[i][1], &scratch, &list, &stats),
+              "the boot fade lists at every window size");
+        check(R_Validate(&list) && list.pass_count == 1 && list.passes[0].has_mesh, "one fade pass");
+        check(list.passes[0].viewport.enabled && list.passes[0].viewport.x == 0.0f &&
+                  list.passes[0].viewport.y == 0.0f && list.passes[0].viewport.width == (float)sizes[i][0] &&
+                  list.passes[0].viewport.height == (float)sizes[i][1],
+              "the fade viewport is the whole window");
+        check(!list.passes[0].scissor.enabled ||
+                  (list.passes[0].scissor.x == 0 && list.passes[0].scissor.y == 0 &&
+                   list.passes[0].scissor.width >= sizes[i][0] && list.passes[0].scissor.height >= sizes[i][1]),
+              "the fade scissor leaves no part of the window out");
+        /* Taken and shown again as the renderer's hold does on every retrace of the frame, the list is the same. */
+        n64c_native_render_submit_transition_overlay(0, 0, 0, 128, 320, 240);
+        N64cNativeOverlay *again = NULL;
+        size_t again_count = 0;
+        check(n64c_native_render_take_overlays(&again, &again_count) && again_count == 1, "the fade is held");
+        for (int retrace = 0; retrace < 4; ++retrace) {
+            size_t used = 0;
+            check(n64c_native_render_build_overlay_list(again, again_count, sizes[i][0], sizes[i][1], &scratch, &list,
+                                                        &stats, &used) &&
+                      used == 1 && list.passes[0].viewport.width == (float)sizes[i][0],
+                  "each of four retraces rebuilds the same whole window fade");
+        }
+        free(again);
+    }
+
+    /* The queue is taken whole as a copy the renderer holds for every present of the frame, and left empty. */
+    n64c_native_render_reset();
+    check(!n64c_native_render_take_overlays(NULL, NULL), "take refuses no destination");
+    N64cNativeOverlay *taken = NULL;
+    size_t taken_count = 7;
+    check(!n64c_native_render_take_overlays(&taken, &taken_count) && !taken && taken_count == 0,
+          "take on an empty queue returns nothing");
+    n64c_native_render_submit_transition_overlay(10, 20, 30, 40, 320, 240);
+    n64c_native_render_submit_transition_overlay(50, 60, 70, 80, 320, 240);
+    check(n64c_native_render_take_overlays(&taken, &taken_count) && taken && taken_count == 2, "take two overlays");
+    check(taken[0].r == 10 && taken[0].a == 40 && taken[1].g == 60 && taken[1].a == 80 &&
+              taken[1].right == 320 && taken[1].bottom == 240,
+          "take keeps the order and the fields");
+    check(!n64c_native_render_has_pending(), "queue empty after take");
+    free(taken);
+    taken = NULL;
+    n64c_native_render_submit_transition_overlay(1, 2, 3, 200, 320, 240);
+    check(n64c_native_render_take_overlays(&taken, &taken_count) && taken_count == 1 && taken[0].a == 200,
+          "the queue takes new overlays after a take");
+    free(taken);
+
     /* Empty consume returns false cleanly. */
+    n64c_native_render_reset();
     check(!n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats),
           "empty consume returns false");
 

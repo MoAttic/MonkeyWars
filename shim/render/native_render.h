@@ -76,6 +76,11 @@ unsigned long n64c_native_render_refused_count(void);
 bool n64c_native_render_has_pending(void);
 size_t n64c_native_render_pending_count(void);
 
+/* Takes the queued overlays whole as a malloc'd copy the caller frees, and empties the queue. False when none were
+ * queued. The renderer keeps the copy for every picture of the same game frame (f3d_overlay_hold.h): the queue itself
+ * serves one picture only, so a retrace that shows the frame again would show it without its fade. */
+bool n64c_native_render_take_overlays(N64cNativeOverlay **out, size_t *count);
+
 /* Builds a validated R_CommandList from the first overlays that fit one list (the renderer bounds a list's vertices),
  * using R_UIBuilder. used, when given, gets the number of records taken, skipped ones included. */
 bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, size_t overlay_count,

@@ -177,7 +177,6 @@ s32 Audiomgr_RenderAudioFrame(Work56EC8 *audioTask, u32 unused)
     audioTask->offset = ((((s32) item) - ((s32) g_audioCommandBuffers[g_audioCommandBufferIndex])) >> 3) << 3;
 #endif
 #line 114
-    osWritebackDCacheAll();
 #if __SIZEOF_POINTER__ > 4
     Sched_SendSchedulerTask(&g_systemScheduler, audioTask->payload);
 #else

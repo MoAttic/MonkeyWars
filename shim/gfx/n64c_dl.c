@@ -742,20 +742,28 @@ static const uintptr_t *ndc_end(Ctx *c, Emit *e)
     return e->out;
 }
 
-/* G_MODIFYVTX (ST stays with the renderer): reload the slot at its new position and colour. */
-static const uintptr_t *modify_list(Ctx *c, uint32_t w0, uint32_t w1)
+/* G_MODIFYVTX (ST stays with the renderer): sets what the command changes in its slot. Returns the slot when the
+ * slot needs reloading, VERTICES when there is nothing to load (ST, a slot past the game's, a depth with no viewport). */
+static uint32_t modify_apply(Ctx *c, uint32_t w0, uint32_t w1)
 {
     Geo *g = &c->geo;
     const uint32_t where = w0 >> 16 & 0xFF, slot = (w0 & 0xFFFF) / 2;
-    if (slot >= LINE_SLOT)
-        return NULL;
+    if (where == MWO_ST) { /* the renderer keeps texture coordinates itself */
+        if (slot < VERTICES) {
+            g->vtx[slot].st = w1;
+            g->vtx[slot].st_set = 1;
+        }
+        return VERTICES;
+    }
+    if ((where != MWO_RGBA && where != MWO_XYSCREEN && where != MWO_ZSCREEN) || slot >= LINE_SLOT)
+        return VERTICES;
     Slot *v = &g->vtx[slot];
     if (where == MWO_RGBA) {
         v->rgba = w1;
         v->rgba_set = 1;
     } else if (where == MWO_ZSCREEN) { /* 16.16 screen depth in viewport z units */
         if (g->vp_scale[2] == 0)
-            return NULL;
+            return VERTICES;
         v->zndc = ((float)(int32_t)w1 / 65536.0f - g->vp_trans[2]) / g->vp_scale[2];
         v->z_set = 1;
     } else { /* XYSCREEN: s13.2 x in the high half, y in the low half */
@@ -763,20 +771,55 @@ static const uintptr_t *modify_list(Ctx *c, uint32_t w0, uint32_t w1)
         v->screen[1] = (float)(int16_t)(w1 & 0xFFFF) / 4.0f;
         v->screen_set = 1;
     }
-    float p[4];
+    return slot;
+}
+
+/* The list that reloads the slots in touched (one bit each) at the position and colour they hold, one load per slot.
+ * A run of G_MODIFYVTX with no draw between them needs no more: the loads between were never drawn. Slots with a colour
+ * load with lighting lifted, the others as they are. NULL when no slot can be loaded. */
+static const uintptr_t *modify_run_list(Ctx *c, uint64_t touched, uint64_t *loaded_slots)
+{
+    Geo *g = &c->geo;
+    *loaded_slots = 0;
+    if (!g->vp_known)
+        return NULL;
+    uint32_t count = 0;
+    int coloured = 0;
+    for (uint32_t s = 0; s < LINE_SLOT; s++)
+        if (touched >> s & 1) {
+            count++;
+            coloured |= g->vtx[s].rgba_set;
+        }
     Emit e;
-    unsigned char *rec = arena_alloc(c->arena, 16);
-    if (!rec) {
+    if (!count || !ndc_begin(c, &e, 2 * count + 1, coloured ? LIGHTING : 0))
+        return NULL;
+    unsigned char *recs = arena_alloc(c->arena, 16 * (size_t)count);
+    if (!recs) {
         c->failed = 1;
         return NULL;
     }
-    if (!g->vp_known || !slot_clip(g, v, p) || p[3] <= 1e-6f || !ndc_begin(c, &e, 2, v->rgba_set ? LIGHTING : 0))
-        return NULL;
-    ndc_record(rec, v, p[0] / p[3], p[1] / p[3], p[2] / p[3]);
-    emit(&e, (uint32_t)OP_VTX << 24 | 1u << 12 | (slot + 1) << 1, (uintptr_t)rec);
-    if (v->st_set)
-        emit(&e, (uint32_t)OP_MODIFYVTX << 24 | (uint32_t)MWO_ST << 16 | slot * 2, v->st);
-    return ndc_end(c, &e);
+    uint32_t loaded = 0, next = 0;
+    int lighting_back = 0;
+    for (int pass = 0; pass < 2; pass++) { /* the coloured slots under the lifted lighting, then the others */
+        if (pass == 1 && e.lift && !lighting_back) {
+            emit(&e, (uint32_t)OP_GEOMETRYMODE << 24 | 0xFFFFFF, e.lift);
+            lighting_back = 1;
+        }
+        for (uint32_t s = 0; s < LINE_SLOT; s++) {
+            Slot *v = &g->vtx[s];
+            float p[4];
+            if (!(touched >> s & 1) || (pass == 0) != (v->rgba_set != 0) || !slot_clip(g, v, p) || p[3] <= 1e-6f)
+                continue;
+            unsigned char *rec = recs + 16 * (size_t)next++;
+            ndc_record(rec, v, p[0] / p[3], p[1] / p[3], p[2] / p[3]);
+            emit(&e, (uint32_t)OP_VTX << 24 | 1u << 12 | (s + 1) << 1, (uintptr_t)rec);
+            if (v->st_set)
+                emit(&e, (uint32_t)OP_MODIFYVTX << 24 | (uint32_t)MWO_ST << 16 | s * 2, v->st);
+            *loaded_slots |= UINT64_C(1) << s;
+            loaded++;
+        }
+    }
+    return loaded ? ndc_end(c, &e) : NULL;
 }
 
 /* The two-triangle list that draws G_LINE3D w0, or NULL (line dropped). */
@@ -982,7 +1025,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         return NULL;
     }
     c->stats->lists++;
-    uint32_t i = 0;
+    uint32_t i = 0, modify_skip = 0;
     for (; i < n && !c->failed; i++) {
         uint32_t w0 = word_at(c, phys + i * 8), w1 = word_at(c, phys + i * 8 + 4);
         uintptr_t *cmd = out + i * 2;
@@ -1060,19 +1103,41 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             c->geo.mode_known |= (~w0 & 0xFFFFFF) | w1;
             break;
         case OP_MODIFYVTX: {
-            const uint32_t where = w0 >> 16 & 0xFF, slot = (w0 & 0xFFFF) / 2;
-            if (where == MWO_ST) { /* the renderer keeps texture coordinates itself */
-                if (slot < VERTICES) {
-                    c->geo.vtx[slot].st = w1;
-                    c->geo.vtx[slot].st_set = 1;
-                }
+            if (modify_skip) { /* part of the run the first command reloaded */
+                modify_skip--;
+                cmd[0] = (uintptr_t)OP_NOOP << 24;
+                cmd[1] = 0;
                 break;
             }
-            const uintptr_t *list = where == MWO_RGBA || where == MWO_XYSCREEN || where == MWO_ZSCREEN ? modify_list(c, w0, w1) : NULL;
+            /* A run of G_MODIFYVTX with no draw between them reloads each slot once, as the last of them left it. A
+             * menu grade changes the colours of the commands after this one, so a graded walk goes one by one. */
+            const int graded = c->grading && c->hooks && c->hooks->menu_command;
+            uint32_t run = 1;
+            while (!graded && i + run < n && (word_at(c, phys + (i + run) * 8) >> 24) == OP_MODIFYVTX)
+                run++;
+            uint64_t touched = 0, wanted = 0;
+            for (uint32_t k = 0; k < run; k++) {
+                const uint32_t rw0 = k ? word_at(c, phys + (i + k) * 8) : w0;
+                const uint32_t rw1 = k ? word_at(c, phys + (i + k) * 8 + 4) : w1;
+                const uint32_t slot = modify_apply(c, rw0, rw1);
+                if (slot < VERTICES)
+                    touched |= UINT64_C(1) << slot;
+                if ((rw0 >> 16 & 0xFF) != MWO_ST) /* ST is the renderer's own and counts for neither */
+                    wanted += 1;
+            }
+            uint64_t loaded_slots = 0;
+            const uintptr_t *list = modify_run_list(c, touched, &loaded_slots);
             cmd[0] = (uintptr_t)(list ? OP_DL : OP_NOOP) << 24;
             cmd[1] = (uintptr_t)list;
-            c->stats->modifies += list != NULL;
-            c->stats->modifies_dropped += list == NULL;
+            uint64_t done = 0;
+            for (uint32_t k = 0; k < run; k++) {
+                const uint32_t rw0 = k ? word_at(c, phys + (i + k) * 8) : w0;
+                const uint32_t slot = (rw0 & 0xFFFF) / 2;
+                done += (rw0 >> 16 & 0xFF) != MWO_ST && slot < VERTICES && (loaded_slots >> slot & 1);
+            }
+            c->stats->modifies += (uint32_t)done;
+            c->stats->modifies_dropped += (uint32_t)(wanted - done);
+            modify_skip = run - 1;
             break;
         }
         case OP_LINE3D: {

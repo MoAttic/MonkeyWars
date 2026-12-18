@@ -47,6 +47,23 @@ static int mem_contains(const uint8_t *hay, size_t hlen, const char *needle) {
     return 0;
 }
 
+/* The version attribute of the Shimmy.* assemblyIdentity, which carries the exe's four part version. */
+static int identity_version_is(const uint8_t *hay, size_t hlen, const char *want) {
+    static const char key[] = "name=\"Shimmy.";
+    static const char attr[] = "version=\"";
+    size_t klen = sizeof key - 1, alen = sizeof attr - 1, wlen = strlen(want);
+    for (size_t i = 0; i + klen <= hlen; i++) {
+        if (memcmp(hay + i, key, klen) != 0) continue;
+        for (size_t j = i + klen; j + alen + wlen + 1 <= hlen; j++) {
+            if (hay[j] == '>') return 0;
+            if (memcmp(hay + j, attr, alen) == 0) {
+                return memcmp(hay + j + alen, want, wlen) == 0 && hay[j + alen + wlen] == '"';
+            }
+        }
+    }
+    return 0;
+}
+
 static const char *base_name(const char *path) {
     const char *slash = strrchr(path, '/');
     const char *bslash = strrchr(path, '\\');
@@ -57,11 +74,14 @@ static const char *base_name(const char *path) {
 int main(int argc, char **argv) {
     const char *pe_path = NULL;
     const char *expect_level = NULL;
+    const char *expect_version = NULL;
     int expect_icon = 0;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--expect-level") == 0 && i + 1 < argc) {
             expect_level = argv[++i];
+        } else if (strcmp(argv[i], "--expect-version") == 0 && i + 1 < argc) {
+            expect_version = argv[++i];
         } else if (strcmp(argv[i], "--expect-icon") == 0) {
             expect_icon = 1;
         } else if (argv[i][0] == '-') {
@@ -251,6 +271,9 @@ int main(int argc, char **argv) {
                    !mem_contains(manifest_data, manifest_len, "6.0.0.0") ||
                    !mem_contains(manifest_data, manifest_len, "dpiAware")) {
             fprintf(stderr, "FAIL: %s manifest missing required Common-Controls / dpiAware tokens\n", pe_path);
+            rc = 1;
+        } else if (expect_version && !identity_version_is(manifest_data, manifest_len, expect_version)) {
+            fprintf(stderr, "FAIL: %s manifest assemblyIdentity version is not %s\n", pe_path, expect_version);
             rc = 1;
         }
     }

@@ -836,7 +836,14 @@ if(ANDROID)
 endif()
 rage_game(ragewars rage_install)
 # Windows: Shimmy's asInvoker manifest (ComCtl32 v6, PerMonitorV2, long paths, UTF-8), version and the M icon.
-shimmy_add_win32_manifest_and_icon(TARGET ragewars TITLE "${RAGE_PRODUCT}" VERSION "${RAGE_VERSION}"
+# The version identity is the package version of the build (the release tag's version, or <version>+<count>.g<sha7>),
+# so the exe of release 1.0.18 reads 1.0.18.0 and not the project version of the source tree.
+set(RAGE_WIN_VERSION "${RAGE_VERSION}")
+if(WIN32)
+    include("${CMAKE_CURRENT_LIST_DIR}/package_version.cmake")
+    rage_package_version(RAGE_WIN_VERSION "${RAGE_VERSION}" "${CMAKE_CURRENT_SOURCE_DIR}" "${RAGE_PACKAGE_VERSION}")
+endif()
+shimmy_add_win32_manifest_and_icon(TARGET ragewars TITLE "${RAGE_PRODUCT}" VERSION "${RAGE_WIN_VERSION}"
     ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND BUILD_TESTING)
     add_executable(n64c_test_boot_input
@@ -918,7 +925,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
     if(WIN32)
         target_link_options(MonkeyWarsInstaller PRIVATE -static -static-libgcc -mwindows)
     endif()
-    shimmy_add_win32_manifest_and_icon(TARGET MonkeyWarsInstaller TITLE "${RAGE_PRODUCT} Setup" VERSION "${RAGE_VERSION}"
+    shimmy_add_win32_manifest_and_icon(TARGET MonkeyWarsInstaller TITLE "${RAGE_PRODUCT} Setup" VERSION "${RAGE_WIN_VERSION}"
         ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")
 endif()
 

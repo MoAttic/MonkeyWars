@@ -48,7 +48,13 @@ for exe in ragewars.exe MonkeyWarsInstaller.exe; do
     x86_64-w64-mingw32-objdump -f "$b/$exe" | grep -q "file format pei-x86-64"
     x86_64-w64-mingw32-objdump -p "$b/$exe" | grep -Eq '^Magic[[:space:]].*020b'
 done
-"$b/host-tools/check_pe_manifest" --expect-level asInvoker "$b/ragewars.exe"
+# The exe version identity is the first four numbers of the package version (1.0.18 reads 1.0.18.0).
+pkg_version=$(cat "$b/package-version.txt")
+exe_version=$(printf '%s\n' "$pkg_version" | awk '{ n = split($0, p, /[^0-9]+/); k = 0
+    for (i = 1; i <= n; i++) if (p[i] != "") v[++k] = p[i]
+    while (k < 4) v[++k] = 0
+    print v[1] "." v[2] "." v[3] "." v[4] }')
+"$b/host-tools/check_pe_manifest" --expect-level asInvoker --expect-version "$exe_version" "$b/ragewars.exe"
 # The game imports no opengl32.dll: SDL loads the system one or, when it cannot run the game, Mesa's from the software
 # folder (shim/fast3d/f3d_gl_import.h). A static import would bind GL to System32 before the fallback could choose.
 if x86_64-w64-mingw32-objdump -p "$b/ragewars.exe" | grep -qi 'DLL Name: opengl32'; then
@@ -59,7 +65,7 @@ for dll in opengl32.dll libgallium_wgl.dll; do
     x86_64-w64-mingw32-objdump -f "$b/software/$dll" | grep -q "file format pei-x86-64"
 done
 # Shimmy installs per user and never elevates: Setup runs asInvoker like the game.
-"$b/host-tools/check_pe_manifest" --expect-level asInvoker --expect-icon "$b/MonkeyWarsInstaller.exe"
+"$b/host-tools/check_pe_manifest" --expect-level asInvoker --expect-version "$exe_version" --expect-icon "$b/MonkeyWarsInstaller.exe"
 audit_release_link "$b" ragewars.exe windows-x64
 "$b/host-tools/release_audit" sdk "$b/MonkeyWarsInstaller.exe" tools/ci/sdk-deny.txt --nm x86_64-w64-mingw32-nm
 stage_end

@@ -75,6 +75,13 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
                                              N64cNativeRenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats);
 
+/* The same for the first limit queued overlays only, in submit order: the in order seam draws the run a list marker
+ * names (n64c_dl_tags.h) and leaves the later overlays queued for their own markers. consumed gets the number of
+ * records taken, also when the list is not drawn. Call again while consumed is below the run and not zero. */
+bool n64c_native_render_consume_upto(uint32_t viewport_width, uint32_t viewport_height, size_t limit,
+                                     N64cNativeRenderScratch *scratch, R_CommandList *out_list,
+                                     R_RenderStats *out_stats, size_t *consumed);
+
 void n64c_native_render_record_stats(const R_RenderStats *stats);
 bool n64c_native_render_last_stats(R_RenderStats *out_stats);
 

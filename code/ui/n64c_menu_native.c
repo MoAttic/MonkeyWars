@@ -269,6 +269,22 @@ int n64c_menu_title_take(void)
     return pending;
 }
 
+static atomic_int screen_leaving;
+
+void n64c_menu_screen_leave(int leaving)
+{
+    if (leaving) {
+        atomic_fetch_add(&screen_leaving, 1);
+    } else if (atomic_load(&screen_leaving) > 0) {
+        atomic_fetch_sub(&screen_leaving, 1);
+    }
+}
+
+int n64c_menu_focus_tick_audible(void)
+{
+    return atomic_load(&screen_leaving) == 0;
+}
+
 void n64c_menu_ed_default_options(N64cOptions *o)
 {
     o->hud_corners = 1;

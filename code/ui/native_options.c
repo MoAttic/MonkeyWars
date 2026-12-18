@@ -508,7 +508,9 @@ struct OptLive {
     bool compact;
     OptImage stripes[OPT_EXTRA_STRIPES];
     OptNode *hidden_parent;
+    OptLive *hidden_owner; /* the page whose panel hidden_parent is: its release lets go of the panel, so nothing writes to it later */
     OptLive *parent_live;
+    int confirm_answer; /* a confirmation closing: the answer it gives once its fade has closed (CONFIRM_ANSWER_*) */
     int closing;  /* close requested on a page */
     int unseen;   /* made again under APPLY CHANGES? NO: it stays hidden and leaves with no fade of its own */
     void *fade;    /* set from create to destroy */
@@ -3011,6 +3013,10 @@ static s32 page_create(const OptPage *page, OptLive *live)
     live->unseen = 0;
     if (!look) {
         const OptLook *confirm_look = resolve_look(page, &k_main_look);
+        /* A question opens as every page does, with the panel's fade (its opening animation and opening sound), and it
+         * closes with that fade too (confirm_frame): one opening and one closing sound each, and never a panel that
+         * pops on or off with none. */
+        live->fade = SmpFade_CreateFadeWidget(confirm_look->panel, confirm_look->fade_item);
         SmpButton_WrapButtonWidget(CONFIRM_YES);
         SmpButton_WrapButtonWidget(CONFIRM_NO);
         SmpFlicker_CreateFlickerWidget(confirm_look->flicker, confirm_look->flicker_alpha);
@@ -3300,13 +3306,35 @@ static int page_settling(const OptPage *page, OptLive *live)
     return page->hooks && page->hooks->settling && page->hooks->settling();
 }
 
+/* A confirmation that was answered closes its fade, then gives its answer and returns to the screen before it. */
+static s32 confirm_frame(const OptPage *page, OptLive *live)
+{
+    if (!live->closing || (live->fade && SmpSlider_GetTransitionMode(live->fade) != FADE_CLOSED)) return 0;
+    const int answer = live->confirm_answer;
+    live->closing = 0;
+    MarkMenuEventHandled();
+    if (answer == CONFIRM_ANSWER_YES && page->hooks && page->hooks->confirmed) page->hooks->confirmed();
+    if (page->hooks && page->hooks->answered) page->hooks->answered(answer);
+    Menu_ReturnToPreviousScreen();
+    return 0;
+}
+
+/* A confirmation takes its answer once: it starts closing and the frame gives the answer when the fade has closed. */
+static void confirm_close(OptLive *live, int answer)
+{
+    if (live->closing) return;
+    live->confirm_answer = answer;
+    live->closing = 1;
+    if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
+}
+
 /* The frame event (Frontend_UpdateOptionsPageExit): when the closing fade has ended, go where A or B said. The
  * switch destroys this page, so nothing of it is read afterwards. */
 static s32 page_frame(const OptPage *page, OptLive *live)
 {
     const int asked = live->asked;
     int i;
-    if (!live->look) return 0;
+    if (!live->look) return confirm_frame(page, live);
     if (page->hooks && page->hooks->gate && !page->hooks->gate(live)) return 0;
     /* An open page keeps the session going: a page under one that ended it (YES or NO) starts the next one. */
     if (!live->leave.ending && live->leave.state != BACK_GONE) {
@@ -3377,10 +3405,7 @@ static s32 page_accept(const OptPage *page, OptLive *live)
     int i;
     MarkMenuEventHandled();
     if (!live->look) {
-        const int yes = Menu_GetFocusedElementId() == CONFIRM_YES;
-        if (yes && page->hooks && page->hooks->confirmed) page->hooks->confirmed();
-        if (page->hooks && page->hooks->answered) page->hooks->answered(yes ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
-        Menu_ReturnToPreviousScreen();
+        confirm_close(live, Menu_GetFocusedElementId() == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
         return 0;
     }
     if (Menu_GetFocusedElementId() == SECTION_ROW && live->sections.spec) {
@@ -3435,8 +3460,7 @@ static s32 page_back(const OptPage *page, OptLive *live)
 {
     MarkMenuEventHandled();
     if (!live->look) {
-        if (page->hooks && page->hooks->answered) page->hooks->answered(CONFIRM_ANSWER_BACK);
-        Menu_ReturnToPreviousScreen();
+        confirm_close(live, CONFIRM_ANSWER_BACK);
         return 0;
     }
     if (page->hooks && page->hooks->back && page->hooks->back(live)) return 0;
@@ -3677,6 +3701,7 @@ void NativeOptions_AcquirePage(s32 id)
         live->compact = true;
         if (above->root->node.flags & NODE_VISIBLE) {
             live->hidden_parent = &above->root->node;
+            live->hidden_owner = above;
             live->parent_live = above;
             above->root->node.flags &= (u16)~NODE_VISIBLE;
         }
@@ -3695,6 +3720,7 @@ void NativeOptions_AcquirePage(s32 id)
         if (!target && asker) target = &asker->node;
         if (target && (target->flags & NODE_VISIBLE)) {
             live->hidden_parent = target;
+            live->hidden_owner = asker_page ? &s_live[asker_page - k_pages] : NULL;
             target->flags &= (u16)~NODE_VISIBLE;
         }
     }
@@ -3721,6 +3747,7 @@ void NativeOptions_ReleasePage(s32 id)
                                   (s_apply_answer == CONFIRM_ANSWER_YES || s_apply_answer == CONFIRM_ANSWER_NO);
         if (!apply_leaving) live->hidden_parent->flags |= NODE_VISIBLE;
         live->hidden_parent = NULL;
+        live->hidden_owner = NULL;
     }
     if (live->parent_live) {
         OptLive *parent_live = live->parent_live;
@@ -3731,6 +3758,13 @@ void NativeOptions_ReleasePage(s32 id)
             parent_live->fade && SmpSlider_GetTransitionMode(parent_live->fade) == FADE_CLOSED) {
             SmpSlider_SetTransitionMode(parent_live->fade, FADE_OPENING);
         }
+    }
+    /* The game releases the asking page after the question opened, so a question that hid its panel must not touch it
+     * once it is freed: the page it asks again is made fresh and visible. */
+    for (size_t j = 0; j < OPT_PAGES; j++) {
+        if (s_live[j].hidden_owner != live) continue;
+        s_live[j].hidden_parent = NULL;
+        s_live[j].hidden_owner = NULL;
     }
     if (live->sections.archive) {
         Cache_FreeMemory(live->sections.archive);

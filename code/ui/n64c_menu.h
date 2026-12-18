@@ -282,6 +282,12 @@ int n64c_menu_sequence_enter_take(void);
 /* The SDL event thread posts one press. The frontend takes it once on the game thread. */
 void n64c_menu_title_press(unsigned serial);
 int n64c_menu_title_take(void);
+/* A screen leaves the stack: the screen manager sends its focused widget the focus leave event, and the button and list
+ * widgets answer that event with the cursor tick of a moved focus. Nothing moved, so that tick has no meaning and it
+ * played beside the opening sound of the screen behind. The screen manager brackets the event with 1 and 0 (calls
+ * nest), and a widget that would tick asks whether it may. */
+void n64c_menu_screen_leave(int leaving);
+int n64c_menu_focus_tick_audible(void);
 /* One input sample (the window owner's cadence): pad as read from the devices, hotkey the keyboard's open key held.
  * Opens on hotkey or L+R inside a game menu; while open the pad is cleared and the keys steer the screen. */
 void n64c_menu_filter(OSContPad *pad, int hotkey);

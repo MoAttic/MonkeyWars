@@ -111,6 +111,7 @@ void SmSmngr_InitializeCurrentScreen(void) {
 #line 77
 }
 
+extern void n64c_menu_screen_leave(int leaving); /* the focus leave of a screen on its way out ticks nothing */
 int SmSmngr_DeactivateCurrentScreen(int screenOwner) {
  int index,event,result; MenuActorInputView *item; int (*callback)(int,int,int,int);
  index=g_screenManager->current;
@@ -122,7 +123,7 @@ int SmSmngr_DeactivateCurrentScreen(int screenOwner) {
  item=(MenuActorInputView *)g_screenManager->screens[index].focus;
 #endif
 #line 84
- if(item) Menu_RouteElementEvent(item->input,16,0,0,0);
+ if(item) { n64c_menu_screen_leave(1); Menu_RouteElementEvent(item->input,16,0,0,0); n64c_menu_screen_leave(0); }
  event=screenOwner;
  Stream_DrainResourceWork();
  if(g_screenManager->current != -1) {

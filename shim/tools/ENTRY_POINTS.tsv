@@ -155,19 +155,19 @@ gDPLoadBlock	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the
 gSP1Triangle	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
 gSPMoveMem	macro	GBI	n64c_dl.c + fast3d/n64c_f3d.cpp (pinned Fast3D behind the display-list boundary)	R_ batches per draw path	port-fork	open
 gSPLine3D	macro	GBI	n64c_dl.c (L3DEX2 line as two F3DEX2 triangles)	R_ batches per draw path	port-fork	open
-aSetBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aClearBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aMix	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aLoadBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aDMEMMove	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aSetBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aClearBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aMix	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aLoadBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aDMEMMove	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aSetVolume	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aSaveBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aResample	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aLoadADPCM	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aEnvMixer	macro	audio ABI	n64compat audio_abi (own envelope mixer, oracle-derived)	snd_ voice mixer	port-fork	open
-aSegment	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aInterleave	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
-aADPCMdec	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aSaveBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aResample	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aLoadADPCM	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aEnvMixer	macro	audio ABI	n64compat audio_abi (own envelope mixer, oracle-derived)	snd_ voice mixer	port-fork	removed
+aSegment	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aInterleave	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
+aADPCMdec	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 Sched_RunEventLoop	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
 Sched_HandleRetrace	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
 Sched_HandleRspCompletion	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed

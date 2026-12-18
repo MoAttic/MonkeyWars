@@ -37,6 +37,8 @@ static struct {
     NativeHarnessMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
+    N64cF3dStageStats stage_begin, stage_end;
+    int stage_began, stage_ended;
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
     atomic_int shot_wanted; /* the shot number plus 1 while the window thread owes its picture, else 0 */
@@ -281,6 +283,15 @@ static void pad_input(int port, OSContPad *pad, void *user)
                     run.script.shot_requested = 0;
                 }
             }
+            /* The graphics totals at both ends of the measured window, so the stage report covers only it. */
+            if (run.script.measuring && !run.stage_began) {
+                n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_begin);
+                run.stage_began = 1;
+            }
+            if (run.script.status != HARNESS_RUNNING && run.stage_began && !run.stage_ended) {
+                n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
+                run.stage_ended = 1;
+            }
             atomic_store(&run.measuring, run.script.measuring);
             if (run.script.status != HARNESS_RUNNING) atomic_store(&run.ended, 1);
         } else {
@@ -444,6 +455,32 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
+    /* Where the graphics time went over the measured window, beside the picture times above: one object every
+     * environment writes the same way. Times are totals in ms, the per picture figures divide by the pictures measured. */
+    N64cF3dStageStats stage = {0};
+    if (run.stage_began) {
+        if (!run.stage_ended) n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
+        stage.translate_ms = run.stage_end.translate_ms - run.stage_begin.translate_ms;
+        stage.run_ms = run.stage_end.run_ms - run.stage_begin.run_ms;
+        stage.present_ms = run.stage_end.present_ms - run.stage_begin.present_ms;
+        stage.runs = run.stage_end.runs - run.stage_begin.runs;
+        stage.presents = run.stage_end.presents - run.stage_begin.presents;
+        stage.draws = run.stage_end.draws - run.stage_begin.draws;
+        stage.target_binds = run.stage_end.target_binds - run.stage_begin.target_binds;
+        stage.world_seals = run.stage_end.world_seals - run.stage_begin.world_seals;
+        stage.groups = run.stage_end.groups - run.stage_begin.groups;
+        stage.usable_groups = run.stage_end.usable_groups - run.stage_begin.usable_groups;
+    }
+    const double pictures = stats.frames ? (double)stats.frames : 1.0;
+    fprintf(f, ",\n \"stages\": {\"translate_ms\": %.1f, \"run_ms\": %.1f, \"present_ms\": %.1f, \"runs\": %llu, "
+               "\"presents\": %llu, \"draws\": %llu, \"target_binds\": %llu, \"world_seals\": %llu, "
+               "\"groups\": %llu, \"interpolable_groups\": %llu, \"run_ms_per_picture\": %.2f, "
+               "\"present_ms_per_picture\": %.2f, \"draws_per_picture\": %.1f}",
+            stage.translate_ms, stage.run_ms, stage.present_ms, (unsigned long long)stage.runs,
+            (unsigned long long)stage.presents, (unsigned long long)stage.draws,
+            (unsigned long long)stage.target_binds, (unsigned long long)stage.world_seals,
+            (unsigned long long)stage.groups, (unsigned long long)stage.usable_groups, stage.run_ms / pictures,
+            stage.present_ms / pictures, (double)stage.draws / pictures);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);

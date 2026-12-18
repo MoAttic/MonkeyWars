@@ -98,7 +98,19 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         selected.clear();
         for (const auto& entry : color_surfaces)
             counts.largest_target = std::max(counts.largest_target, (uint64_t)entry.second.width * entry.second.height);
+        total.draws += counts.draws;
+        total.binds += counts.binds;
+        total.seals += counts.seals;
         return std::exchange(counts, {});
+    }
+    // Every count since the backend opened: the counts already taken plus the ones still open.
+    F3dDrawCounts Totals() const
+    {
+        F3dDrawCounts out{};
+        out.draws = total.draws + counts.draws;
+        out.binds = total.binds + counts.binds;
+        out.seals = total.seals + counts.seals;
+        return out;
     }
 
     const char* GetName() override { return in.GetName(); }
@@ -433,6 +445,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     F3dPassTimer* pass_timer = nullptr;
     std::set<uint32_t> selected; // the texture ids selected since the counts were taken
     unsigned changed = 0; // the kinds of change the interpreter made since the last draw
+    F3dDrawCounts total;
     Fast::GfxRenderingAPI& in;
     std::function<int()> create_color_target;
     std::function<bool()> color_target_complete;

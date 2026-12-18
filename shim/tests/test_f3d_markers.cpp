@@ -199,10 +199,33 @@ void native_fill_markers_never_cross_other_payloads()
     check((rect >> 30 & 0x3ff) == 5 && (rect >> 20 & 0x3ff) == 6 && (rect >> 10 & 0x3ff) == 7 && (rect & 0x3ff) == 8,
           "the rectangle reads back");
 }
+
+// Only the markers whose state is read when the batch draws, or that call out to the host, cut the batch. The states
+// read when a triangle is added keep it whole, so a menu page of font spans draws in as few batches as its state allows.
+void only_draw_time_markers_cut_the_batch()
+{
+    using N64c::MarkerKind;
+    check(N64c::MarkerFlushesBatch(MarkerKind::World), "a world boundary cuts the batch");
+    check(N64c::MarkerFlushesBatch(MarkerKind::MenuCover), "a cover boundary cuts the batch");
+    check(N64c::MarkerFlushesBatch(MarkerKind::Weapon), "the weapon pass is read when the batch draws");
+    check(!N64c::MarkerFlushesBatch(MarkerKind::MenuFont), "a font span keeps the batch");
+    check(!N64c::MarkerFlushesBatch(MarkerKind::MenuZoom), "a zoom span keeps the batch");
+    check(!N64c::MarkerFlushesBatch(MarkerKind::FullWide), "a full wide span keeps the batch");
+    check(!N64c::MarkerFlushesBatch(MarkerKind::PakPart), "a Pak part keeps the batch");
+    check(!N64c::MarkerFlushesBatch(MarkerKind::Hud) && !N64c::MarkerFlushesBatch(MarkerKind::Border) &&
+              !N64c::MarkerFlushesBatch(MarkerKind::Panel) && !N64c::MarkerFlushesBatch(MarkerKind::None),
+          "the anchor markers never cut the batch");
+    for (const N64c::MarkerPayload& payload : N64c::kMarkerPayloads)
+        check(N64c::MarkerFlushesBatch(N64c::MarkerKindOf(payload.value)) ==
+                  (payload.kind == MarkerKind::World || payload.kind == MarkerKind::MenuCover ||
+                   payload.kind == MarkerKind::Weapon),
+              "each payload cuts the batch by its kind");
+}
 } // namespace
 
 int main()
 {
+    only_draw_time_markers_cut_the_batch();
     native_fill_markers_never_cross_other_payloads();
     every_payload_is_unique_and_reserved();
     menu_font_and_border_payloads_never_cross();

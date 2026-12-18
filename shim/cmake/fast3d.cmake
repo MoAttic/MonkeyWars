@@ -297,7 +297,9 @@ fast3d_patch("        d->z = z;
 # Each marker payload has exactly one kind (f3d_markers.h), so one switch routes it to exactly one handler.
 fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
         const uintptr_t n64c_marker = cmd->words.w1;
-        switch (N64c::MarkerKindOf(n64c_marker)) {
+        const N64c::MarkerKind n64c_kind = N64c::MarkerKindOf(n64c_marker);
+        if (N64c::MarkerFlushesBatch(n64c_kind)) gfx->Flush();
+        switch (n64c_kind) {
         case N64c::MarkerKind::Hud:
             N64c::g_wide_hud_anchor =
                 n64c_marker == N64c::kHudLeftBegin || n64c_marker == N64c::kHudPanelLeftBegin ? N64c::WideLeft
@@ -321,34 +323,27 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
                                   : n64c_marker == N64c::kBorderBottomBegin ? N64c::WideBottom : N64c::WideNone;
             return false;
         case N64c::MarkerKind::World:
-            gfx->Flush();
             if (N64c::g_world_boundary) N64c::g_world_boundary(n64c_marker == N64c::kWorldBegin);
             return false;
         case N64c::MarkerKind::MenuCover:
-            gfx->Flush();
             if (N64c::g_menu_boundary) N64c::g_menu_boundary(n64c_marker == N64c::kMenuCoverBegin);
             return false;
         case N64c::MarkerKind::Weapon:
-            gfx->Flush();
             N64c::g_weapon_pass = (n64c_marker == N64c::kWeaponBegin);
             return false;
         case N64c::MarkerKind::FullWide:
-            gfx->Flush();
             N64c::g_wide_full_rect = (n64c_marker == N64c::kFullWideBegin);
             return false;
         case N64c::MarkerKind::MenuZoom:
-            gfx->Flush();
             N64c::g_menu_zoom = (n64c_marker == N64c::kMenuZoomBegin) ? gfx->mN64cDraw->menu_zoom_factor : 1.0f;
             return false;
         case N64c::MarkerKind::MenuFont:
-            gfx->Flush();
             N64c::g_menu_font = (n64c_marker == N64c::kMenuFontBegin);
             return false;
         case N64c::MarkerKind::PakPart: {
             const uint32_t pak_raw = (uint32_t)(n64c_marker - N64C_PAK_PART_MARKER);
             const uint32_t pak_id = pak_raw & ~N64C_PAK_PART_BIASED_FLAG;
             if (pak_id < N64C_PAK_COUNT) {
-                gfx->Flush();
                 N64c::g_pak_part = (N64cPakPart)pak_id;
                 N64c::g_pak_biased = (pak_raw & N64C_PAK_PART_BIASED_FLAG) != 0;
                 return false;

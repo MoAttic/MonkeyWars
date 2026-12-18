@@ -29,7 +29,6 @@ static inline f32 distanceToNode(RumbleSpatialEffectNode *node, CVector3 from) {
  * source's two curves), clamped to 0..1; the pool is read with interrupts disabled. */
 f32 Rumble_GetSpatialEffectLevel(RumbleSpatialPoolView *pool, CVector3 position) {
     f32 value = pool->baseLevel;
-    s32 mask = __osDisableInt();
     RumbleSpatialEffectNode *node;
     f32 distance, amount, first, second, limit;
     if (g_gameSettings.counters.transitionActive == 1 || Cinema_IsSequenceInWindow() != 0) {
@@ -64,7 +63,6 @@ f32 Rumble_GetSpatialEffectLevel(RumbleSpatialPoolView *pool, CVector3 position)
 #line 53
         }
     }
-    __osRestoreInt(mask);
     limit = 1.0f;
     if (!(limit < value) && value < 0.0f) {
         return 0.0f;
@@ -232,10 +230,8 @@ void Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCount) {
 
     s32 i;
     RumbleEffectNode *p;
-    u32 saved;
 
     p = nodeStorage;
-    saved = __osDisableInt();
     List_InitializeIntrusive(effectPool, 0, 4);
     List_InitializeIntrusive(&((RumbleNodePoolView *)effectPool)->active, 0, 4);
     i = 0;
@@ -247,15 +243,12 @@ void Rumble_InitPoolNodes(void *effectPool, void *nodeStorage, s32 nodeCount) {
         } while (i < nodeCount);
     }
     ((RumbleNodePoolView *)effectPool)->baseLevel = 0;
-    __osRestoreInt(saved);
 }
 
 RumbleEffectNode *Rumble_AllocatePoolNode(RumbleNodePoolView *pool, Clip *key, CVector3 position, f32 value0, f32 value1, RumbleEffectNode **owner) {
 
-    s32 mask;
     RumbleEffectNode *node;
 
-    mask = __osDisableInt();
 #if __SIZEOF_POINTER__ > 4
     node = GUEST_GET(pool->free.head, RumbleEffectNode *);
 #else
@@ -268,7 +261,6 @@ RumbleEffectNode *Rumble_AllocatePoolNode(RumbleNodePoolView *pool, Clip *key, C
         List_AppendIntrusive(&pool->active, node);
         init(node, key, position, value0, value1, owner);
     }
-    __osRestoreInt(mask);
     return node;
 }
 
@@ -277,10 +269,8 @@ void Rumble_RecycleFinishedEffectNodes(void *pool) {
     RumbleEffectNode *node;
     RumbleEffectNode *next;
     s32 flag;
-    u32 saved;
     RumbleEffectNode **inner;
 
-    saved = __osDisableInt();
 #if __SIZEOF_POINTER__ > 4
     for (node = GUEST_GET((*active_list(pool)).head, RumbleEffectNode *); node != 0; node = next) {
 #else
@@ -319,16 +309,13 @@ void Rumble_RecycleFinishedEffectNodes(void *pool) {
         List_RemoveIntrusive(&(*active_list(pool)), node);
         List_AppendIntrusive(pool, node);
     }
-    __osRestoreInt(saved);
 }
 
 void Rumble_FreeAllPoolNodes(void *effectPool) {
 
     void *node;
     void *next;
-    s32 saved;
 
-    saved = __osDisableInt();
 #if __SIZEOF_POINTER__ > 4
     node = GUEST_GET(((RumbleNodePoolView *)effectPool)->active.head, void *);
 #else
@@ -351,7 +338,6 @@ void Rumble_FreeAllPoolNodes(void *effectPool) {
         } while (node != 0);
     }
     ((RumbleNodePoolView *)effectPool)->baseLevel = 0;
-    __osRestoreInt(saved);
 }
 
 

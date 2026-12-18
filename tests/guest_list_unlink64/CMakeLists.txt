@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Regression test for 64 bit guest doubly linked list unlinks in SETN64, LISTS, VHANDLER and LIBAUDIO.
+# Regression test for 64 bit guest doubly linked list unlinks in SETN64, LISTS and VHANDLER.
 cmake_minimum_required(VERSION 3.28)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(RageGuestListUnlink64Tests LANGUAGES C)
@@ -11,7 +11,6 @@ set(game_sources
     "${root}/code/game/src/ENGINE/SETN64/SETN64.c"
     "${root}/code/game/src/ENGINE/LISTS/LISTS.c"
     "${root}/code/game/src/ENGINE/VIRTUAL/VHANDLER/VHANDLER.c"
-    "${root}/code/game/src/LIBAUDIO/audio/sl.c"
 )
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"

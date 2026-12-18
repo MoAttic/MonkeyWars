@@ -7,7 +7,7 @@ retain their original notices and licenses. See PROVENANCE.md for data origin.
 | Component | Version / scope | License and retained notice |
 |---|---|---|
 | monkeywars engine, platform adapters, tests, tools, CMake and shaders | Project-owned source | GPL-3.0-or-later, LICENSE and source SPDX headers |
-| Rage Wars decomp audio library | RageWarsDecomp a80567951; 46 units in code/game/src/LIBAUDIO and the generated code/game/include/LIBAUDIO/libaudio.h (not built, see PROVENANCE.md "Audio library") | The decomp's own terms, as for the game source fork in code/game (PROVENANCE.md "Game source fork") |
+| Rage Wars decomp audio library | RageWarsDecomp a80567951; the generated code/game/include/LIBAUDIO/libaudio.h (the 46 library units are deleted, see PROVENANCE.md "Audio library") | The decomp's own terms, as for the game source fork in code/game (PROVENANCE.md "Game source fork") |
 | Native release mixer and tests | Project-owned shim/mixer and synthetic fixtures in shim/tests | GPL-3.0-or-later, LICENSE and source SPDX headers |
 | SDL3 | 7f3ae3d57459e59943a4ecfefc8f6277ec6bf540, fetched by CMake | zlib, upstream LICENSE.txt |
 | SDL3 HIDAPI and yuv2rgb | Included in the SDL pin | BSD-3-Clause option for HIDAPI (src/hidapi/LICENSE-bsd.txt); yuv2rgb src/video/yuv2rgb/LICENSE |

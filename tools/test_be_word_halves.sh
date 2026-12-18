@@ -26,10 +26,10 @@ grep -Fq 'baseFloatBits = (s32) ((u32) packedRange & 0xFFFF0000);' "$GAME/src/EN
 grep -Fq 'opcode = (u8)(commands[0] >> 24);' "$GAME/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c"
 [ "$(grep -Fc '(u8)field->value;' "$GAME/src/MENU/PAK/OPTION/OPTION.c")" -eq 8 ]
 
-# 2. Source gate over code/game excluding src/LIBAUDIO.
+# 2. Source gate over code/game.
 tmp=$(mktemp)
 trap 'rm -f -- "$tmp"' EXIT
-find "$GAME" -path "$GAME/src/LIBAUDIO" -prune -o -type f \( -name '*.c' -o -name '*.C' -o -name '*.h' -o -name '*.H' \) -print > "$tmp"
+find "$GAME" -type f \( -name '*.c' -o -name '*.C' -o -name '*.h' -o -name '*.H' \) -print > "$tmp"
 
 bo=$(xargs grep -Fl '__BYTE_ORDER__' < "$tmp" || true)
 if [ -n "$bo" ]; then

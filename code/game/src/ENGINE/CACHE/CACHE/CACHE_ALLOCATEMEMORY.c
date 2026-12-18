@@ -29,75 +29,53 @@ void *Cache_AllocateMemory(s32 size) {
     s32 counter4;
     s32 payload;
     void *result;
-    u32 token;
-    u32 token2;
-    u32 token3;
-    u32 token4;
 
     allocation_size = size + 16;
-    token = __osDisableInt();
     counter = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
     node = Cache_AllocateResourceNodeStorage(0, allocation_size, 51U);
-    token2 = __osDisableInt();
     counter2 = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = counter2;
     if (counter2 != 0) {
-        __osRestoreInt(token2);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         current = node;
     } else {
-        __osRestoreInt(token2);
         current = node;
     }
     if (current == 0) {
-        token3 = __osDisableInt();
         counter3 = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = counter3;
         if (counter3 != 1) {
-            __osRestoreInt(token3);
             osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
         } else {
-            __osRestoreInt(token3);
         }
         Cache_WaitForResourceSlotRelease();
         do {
         } while (Cache_SelectAllocationCandidate(0, 0, 0) != 0);
         Cache_CompactResourceHeap(0, 1);
-        token4 = __osDisableInt();
         counter4 = g_resourceHeapLockUsers - 1;
         g_resourceHeapLockUsers = counter4;
         if (counter4 != 0) {
-            __osRestoreInt(token4);
             osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         } else {
-            __osRestoreInt(token4);
         }
-        token3 = __osDisableInt();
         counter3 = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = counter3;
         if (counter3 != 1) {
-            __osRestoreInt(token3);
             osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
         } else {
-            __osRestoreInt(token3);
         }
         node = Cache_AllocateResourceNodeStorage(0, allocation_size, 51U);
-        token2 = __osDisableInt();
         counter2 = g_resourceHeapLockUsers - 1;
         g_resourceHeapLockUsers = counter2;
         if (counter2 != 0) {
-            __osRestoreInt(token2);
             osSendMesg(&g_resourceHeapLockQueue, 0, 1);
             current = node;
         } else {
-            __osRestoreInt(token2);
             current = node;
         }
     }

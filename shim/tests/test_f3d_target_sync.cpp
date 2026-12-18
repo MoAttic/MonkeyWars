@@ -136,7 +136,9 @@ static void a_repeated_range_restores_its_kept_seal(Recorder& inner)
     inner.log = &log;
     WorldRecorder world(&log);
     N64c::F3dTargetSync sync(inner);
+    // The game draws into two colour images in turn: a repeated range is the same range on either.
     sync.TrackColorSurface(3, 1280, 800);
+    sync.TrackColorSurface(5, 1280, 800);
     sync.SetViewport(0, 0, 1280, 800);
     sync.ConfigureWorldPass(&world, 3, 100, false);
     float vertices[84] = {};
@@ -146,9 +148,10 @@ static void a_repeated_range_restores_its_kept_seal(Recorder& inner)
         vertices[i * 14 + 1] = ys[i];
         vertices[i * 14 + 3] = 2.0f;
     }
+    int turn = 0;
     const auto task = [&]() {
         sync.BeginWorld();
-        sync.StartDrawToFramebuffer(3, 1);
+        sync.StartDrawToFramebuffer(turn++ % 2 ? 5 : 3, 1);
         sync.SetScissor(0, 0, 1280, 800);
         sync.DrawTriangles(vertices, 84, 2);
         sync.EndWorld();

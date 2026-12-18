@@ -312,7 +312,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     }
     void StartDrawToFramebuffer(int id, float noise) override
     {
-        MixRange(id);
+        // The target's name is not mixed in: the game draws into two colour images in turn, and a range that repeats
+        // draws the same picture into either.
         MixRange(noise);
         if (active_color != -1 && active_color != id) {
             if (active_dirty) {
@@ -485,7 +486,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             key.Mix(sealed);
             key.Mix(width);
             key.Mix(height);
-            key.Mix(seal_id);
             kept = &sealed_ranges[key.Value()];
             if (kept->saved && kept->last_seen + 1 >= task_serial) {
                 F3dPassScope timed(pass_timer, F3dPass::Seal);

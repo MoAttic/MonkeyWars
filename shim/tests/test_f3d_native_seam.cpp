@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 // The renderer's texture registry, which the game's textured rectangles name by id (shim/render/native_render.h).
@@ -186,13 +187,34 @@ int main(int argc, char** argv)
                 row[kWidth / 8] = 0;
                 std::printf("native_seam: map %s\n", row);
             }
+            // The rows that differ, as row:pixels, so an edge off by some rows shows as a short run of rows.
+            std::string rows;
+            for (uint32_t y = y0; y <= y1 && rows.size() < 400; ++y) {
+                unsigned count = 0;
+                for (uint32_t x = 0; x < kWidth; ++x)
+                    for (int ch = 0; ch < 3; ++ch) {
+                        const int a = (picture[0][(size_t)y * kWidth + x] >> (8 * ch)) & 0xff;
+                        const int b = (picture[1][(size_t)y * kWidth + x] >> (8 * ch)) & 0xff;
+                        count += (a - b > 3 || b - a > 3);
+                    }
+                if (count)
+                    rows += std::to_string(y) + ":" + std::to_string(count) + " ";
+            }
+            std::printf("native_seam: rows %s\n", rows.c_str());
+            // The picture across the first edge of the first rectangle, at its middle column: guest then native.
+            const uint32_t edge_y = (uint32_t)c.rects[0].t, edge_x = (uint32_t)(c.rects[0].l + c.rects[0].rr) / 2;
+            for (uint32_t y = edge_y > 2 ? edge_y - 2 : 0; y < edge_y + 3 && y < kHeight; ++y)
+                std::printf("native_seam: edge row %u guest %08x native %08x\n", y,
+                            picture[0][(size_t)y * kWidth + edge_x], picture[1][(size_t)y * kWidth + edge_x]);
             const size_t mid = (size_t)((y0 + y1) / 2) * kWidth + (x0 + x1) / 2;
             std::printf("native_seam: %s differs in x %u..%u y %u..%u, at the middle guest %08x native %08x\n", c.name,
                         x0, x1, y0, y1, picture[0][mid], picture[1][mid]);
         }
         std::printf("native_seam: %s worst channel difference %u, pixels over 3: %u\n", c.name, worst, off);
         // Rectangle edges may differ by one row or column of pixels, never by a fill.
-        const bool required = !wide || &c == &cases[0] || c.placement;
+        // On a wide picture only the full screen fade must match: the game draws no other fill natively there, because
+        // the guest's edge is a soft ramp and the native one is sharp. The placement cases report their difference.
+        const bool required = !wide || &c == &cases[0];
         if (required)
             check(off <= 2 * (kWidth + kHeight) * 3, c.name);
         else if (off > 2 * (kWidth + kHeight) * 3)

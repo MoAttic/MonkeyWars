@@ -107,6 +107,24 @@ struct WorldRecorder final : N64c::F3dWorldPass {
     }
 };
 
+// The counts a boot log line reports: every draw, its triangles, the draws made while the menu font span is open, and
+// the draws of two triangles or fewer. Taking them clears them.
+static void draw_counts_name_triangles_font_and_small_draws(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    float vertices[84] = {};
+    N64c::F3dTargetSync sync(inner);
+    sync.DrawTriangles(vertices, 84, 2);
+    N64c::g_menu_font = true;
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.DrawTriangles(vertices, 84, 40);
+    N64c::g_menu_font = false;
+    const auto counts = sync.TakeCounts();
+    CHECK(counts.draws == 3 && counts.tris == 44 && counts.font == 2 && counts.small == 2);
+    CHECK(sync.TakeCounts().draws == 0);
+}
+
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on
 // any frame. Each range is sealed on the surface it drew into, over the union of its draws' scissors, live and under the
 // pause menu that draws after the range closes. The seal reads the surface's own colour and depth textures in place.
@@ -641,6 +659,7 @@ int main()
     CHECK(inner.viewport.x == 8);
     sync.EndWorld();
 
+    draw_counts_name_triangles_font_and_small_draws(inner);
     world_clip_is_the_union_of_the_draws(inner, world);
     native_scale_world_is_sealed_in_place(inner);
     split_screen_views_seal_in_place_per_clip(inner);

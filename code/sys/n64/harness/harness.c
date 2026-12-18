@@ -24,7 +24,7 @@
 #include <sys/resource.h>
 #endif
 
-enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256 };
+enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 256, PIXEL_W = 284, PIXEL_H = 222 };
 
 static struct {
     const HarnessScenario *scenario;
@@ -39,6 +39,12 @@ static struct {
     int cheats_matched, cheat_flags, cheats_known;
     N64cF3dStageStats stage_begin, stage_end;
     int stage_began, stage_ended;
+    double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
+    /* --harness-pixel-check DIR: compare each picture drawn at alpha 1 with the game's own, keep the first pairs */
+    int pixel_on;
+    const char *pixel_dir;
+    unsigned long long pixel_compared, pixel_differing;
+    int pixel_worst;
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
     atomic_int shot_wanted; /* the shot number plus 1 while the window thread owes its picture, else 0 */
@@ -50,6 +56,7 @@ static struct {
 } run = {.speed = -1};
 
 static uint32_t frame_storage[FRAME_CAPACITY];
+static double process_cpu_ms(void);
 
 /* ---- options */
 
@@ -203,6 +210,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         const char *value = i + 1 < n ? in[i + 1] : NULL;
         if (!strcmp(in[i], "--harness") && value) scenario = in[++i];
         else if (!strcmp(in[i], "--harness-report") && value) run.report_path = in[++i];
+        else if (!strcmp(in[i], "--harness-pixel-check") && value) run.pixel_dir = in[++i], run.pixel_on = 1;
         else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
         else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
@@ -286,10 +294,12 @@ static void pad_input(int port, OSContPad *pad, void *user)
             /* The graphics totals at both ends of the measured window, so the stage report covers only it. */
             if (run.script.measuring && !run.stage_began) {
                 n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_begin);
+                run.cpu_begin = process_cpu_ms();
                 run.stage_began = 1;
             }
             if (run.script.status != HARNESS_RUNNING && run.stage_began && !run.stage_ended) {
                 n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
+                run.cpu_end = process_cpu_ms();
                 run.stage_ended = 1;
             }
             atomic_store(&run.measuring, run.script.measuring);
@@ -384,6 +394,25 @@ static long peak_rss_kib(void)
 #endif
 }
 
+/* CPU time of the whole process (every thread, the rasteriser's workers included) in ms. Unlike the wall time of a
+ * picture it does not grow when other work shares the host, so it compares runs taken under different load. */
+static double process_cpu_ms(void)
+{
+#if defined(_WIN32)
+    FILETIME created, exited, kernel, user;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0.0;
+    ULARGE_INTEGER k, u;
+    k.LowPart = kernel.dwLowDateTime, k.HighPart = kernel.dwHighDateTime;
+    u.LowPart = user.dwLowDateTime, u.HighPart = user.dwHighDateTime;
+    return (double)(k.QuadPart + u.QuadPart) / 10000.0; /* 100 ns units */
+#else
+    struct rusage usage;
+    if (getrusage(RUSAGE_SELF, &usage)) return 0.0;
+    return (double)(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) * 1e3 +
+           (double)(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e3;
+#endif
+}
+
 static void write_report(void)
 {
     const HarnessScript *script = &run.script;
@@ -459,7 +488,10 @@ static void write_report(void)
      * environment writes the same way. Times are totals in ms, the per picture figures divide by the pictures measured. */
     N64cF3dStageStats stage = {0};
     if (run.stage_began) {
-        if (!run.stage_ended) n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
+        if (!run.stage_ended) {
+            n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
+            run.cpu_end = process_cpu_ms();
+        }
         stage.translate_ms = run.stage_end.translate_ms - run.stage_begin.translate_ms;
         stage.run_ms = run.stage_end.run_ms - run.stage_begin.run_ms;
         stage.present_ms = run.stage_end.present_ms - run.stage_begin.present_ms;
@@ -485,6 +517,17 @@ static void write_report(void)
             (unsigned long long)stage.groups, (unsigned long long)stage.usable_groups, stage.run_ms / pictures,
             stage.present_ms / pictures, (double)stage.draws / pictures, stage.present_copy_ms / pictures,
             stage.present_swap_ms / pictures);
+    /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
+     * does not move with the load on the host. */
+    const double cpu_ms = run.stage_began ? run.cpu_end - run.cpu_begin : 0.0;
+    fprintf(f, ",\n \"cpu\": {\"ms\": %.1f, \"ms_per_picture\": %.2f, \"ms_per_game_frame\": %.2f, "
+               "\"game_frames\": %llu}",
+            cpu_ms, cpu_ms / pictures, stage.groups ? cpu_ms / (double)stage.groups : 0.0,
+            (unsigned long long)stage.groups);
+    if (run.pixel_on)
+        fprintf(f, ",\n \"pixel_check\": {\"compared\": %llu, \"differing\": %llu, \"worst_pixels\": %d, "
+                   "\"width\": %d, \"height\": %d}",
+                run.pixel_compared, run.pixel_differing, run.pixel_worst, PIXEL_W, PIXEL_H);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);
@@ -599,7 +642,40 @@ void n64c_frame_rig_shot(void)
 }
 void n64c_frame_rig_view(int force) { (void)force; }
 int n64c_frame_rig_traces_cursor(void) { return 0; }
-void n64c_frame_rig_unlock_check(int live) { (void)live; }
+/* The alpha 1 check, as the frame rig does it for a debug run: with --harness-pixel-check, each picture the unlock
+ * machinery draws at alpha 1 is compared with the game's own, and the first differing pairs go to the directory. */
+static void write_ppm(const char *path, const uint32_t *pixels, int width, int height)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    fprintf(f, "P6\n%d %d\n255\n", width, height);
+    for (int i = 0; i < width * height; ++i) {
+        const unsigned char rgb[3] = {(unsigned char)(pixels[i] & 255u), (unsigned char)(pixels[i] >> 8 & 255u),
+                                      (unsigned char)(pixels[i] >> 16 & 255u)};
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+}
+
+void n64c_frame_rig_unlock_check(int live)
+{
+    N64cF3d *f3d = run.pixel_on && live ? n64c_frame_f3d() : NULL;
+    if (!f3d || !n64c_f3d_interp_draw(f3d, 1.0f)) return;
+    static uint32_t drawn[PIXEL_W * PIXEL_H], game[PIXEL_W * PIXEL_H];
+    const int bad = n64c_f3d_interp_check(f3d, PIXEL_W, PIXEL_H, drawn, game);
+    if (bad < 0) return;
+    ++run.pixel_compared;
+    if (!bad) return;
+    ++run.pixel_differing;
+    if (bad > run.pixel_worst) run.pixel_worst = bad;
+    if (run.pixel_dir && run.pixel_differing <= 12) {
+        char path[1100];
+        snprintf(path, sizeof path, "%s/drawn-%03llu.ppm", run.pixel_dir, run.pixel_differing);
+        write_ppm(path, drawn, PIXEL_W, PIXEL_H);
+        snprintf(path, sizeof path, "%s/game-%03llu.ppm", run.pixel_dir, run.pixel_differing);
+        write_ppm(path, game, PIXEL_W, PIXEL_H);
+    }
+}
 void n64c_frame_rig_report(void) {}
 void n64c_frame_rig_flush(void) {}
 

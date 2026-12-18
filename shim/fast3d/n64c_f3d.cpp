@@ -2133,6 +2133,10 @@ extern "C" int n64c_f3d_read(N64cF3d* f3d, uint32_t phys, uint32_t* rgba, uint32
 extern "C" int n64c_f3d_interp_check(N64cF3d* f3d, uint32_t w, uint32_t h, uint32_t* drawn_out, uint32_t* game_out)
 {
     FpMasked fp_masked;
+    // A frame no tracked matrix moved in is shown from the game's own picture at every alpha (n64c_f3d_interp_draw),
+    // so there is no replay to compare.
+    if (f3d->active_replay && !f3d->active_replay->has_motion)
+        return -2;
     const uint32_t game_surface = f3d->active_replay ? f3d->active_replay->surface : 0;
     if (f3d->active_replay && !f3d->active_replay->surface_rendered && !materialize_replay(f3d, *f3d->active_replay))
         return -1;

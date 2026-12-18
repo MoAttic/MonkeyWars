@@ -43,7 +43,7 @@ static struct {
     /* --harness-pixel-check DIR: compare each picture drawn at alpha 1 with the game's own, keep the first pairs */
     int pixel_on;
     const char *pixel_dir;
-    unsigned long long pixel_compared, pixel_differing;
+    unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
@@ -526,8 +526,8 @@ static void write_report(void)
             (unsigned long long)stage.groups);
     if (run.pixel_on)
         fprintf(f, ",\n \"pixel_check\": {\"compared\": %llu, \"differing\": %llu, \"worst_pixels\": %d, "
-                   "\"width\": %d, \"height\": %d}",
-                run.pixel_compared, run.pixel_differing, run.pixel_worst, PIXEL_W, PIXEL_H);
+                   "\"skipped_static\": %llu, \"width\": %d, \"height\": %d}",
+                run.pixel_compared, run.pixel_differing, run.pixel_worst, run.pixel_static, PIXEL_W, PIXEL_H);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);
@@ -663,6 +663,7 @@ void n64c_frame_rig_unlock_check(int live)
     if (!f3d || !n64c_f3d_interp_draw(f3d, 1.0f)) return;
     static uint32_t drawn[PIXEL_W * PIXEL_H], game[PIXEL_W * PIXEL_H];
     const int bad = n64c_f3d_interp_check(f3d, PIXEL_W, PIXEL_H, drawn, game);
+    if (bad == -2) ++run.pixel_static; /* shown from the game's own picture, nothing replayed */
     if (bad < 0) return;
     ++run.pixel_compared;
     if (!bad) return;

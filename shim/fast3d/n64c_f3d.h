@@ -141,8 +141,10 @@ int n64c_f3d_vsync(N64cF3d *f3d, int on);
 int n64c_f3d_vsync_available(const N64cF3d *f3d);
 void n64c_f3d_quit(N64cF3d *f3d);
 /* Pixels (of w x h) where the interpolated draw differs from the game's own picture of the same frame: meaningful at
- * alpha 1 only; -1 when either picture is missing. The refresh rate of the display the window is on (60 when unknown). */
+ * alpha 1 only; -1 when either picture is missing, -2 when no tracked matrix moved in the frame (it is shown from the
+ * game's own picture at every alpha, so nothing is replayed to compare). */
 int n64c_f3d_interp_check(N64cF3d *f3d, uint32_t w, uint32_t h, uint32_t *drawn, uint32_t *game);
+/* The refresh rate of the display the window is on (60 when unknown). */
 uint32_t n64c_f3d_refresh_hz(N64cF3d *f3d);
 const char *n64c_f3d_renderer(const N64cF3d *f3d);
 const char *n64c_f3d_last_renderer(void);

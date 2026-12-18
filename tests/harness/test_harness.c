@@ -50,6 +50,14 @@ static void test_catalog(void)
             ++seen_default;
         }
         CHECK(harness_scenario_steps(s) > 0, "%s has steps", s->id);
+        /* A plain display name, apart from the stable key: words a player reads, in title case, and none shared. */
+        CHECK(s->name != NULL, "%s has a name", s->id);
+        if (!s->name) continue;
+        CHECK((s->name[0] >= 'A' && s->name[0] <= 'Z') || (s->name[0] >= '0' && s->name[0] <= '9'),
+              "%s has a name that starts with a capital or a number", s->id);
+        CHECK(strchr(s->name, ' ') && !strchr(s->name, '-') && strcmp(s->name, s->id), "%s name is plain words", s->id);
+        for (size_t other = 0; other < i; ++other)
+            CHECK(strcmp(harness_scenario(other)->name, s->name), "%s name is its own", s->id);
         CHECK(s->speed == 0 || s->speed == 1, "%s speed", s->id);
         const NativeHarnessMatch *m = &s->match;
         CHECK(harness_level_name(m->level) != NULL, "%s level", s->id);

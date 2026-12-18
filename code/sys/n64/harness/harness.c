@@ -112,9 +112,10 @@ static void print_catalog(void)
     printf("  ],\n  \"scenarios\": [\n");
     for (size_t i = 0; i < harness_scenario_count(); ++i) {
         const HarnessScenario *s = harness_scenario(i);
-        printf("    {\"id\": \"%s\", \"suite\": \"%s\", \"default\": %s, \"gated\": %s, \"speed\": %d, \"steps\": %zu, "
-               "\"title\": ",
-               s->id, suite_name(s->suite), s->priority == 1 ? "true" : "false", s->gated ? "true" : "false", s->speed,
+        printf("    {\"id\": \"%s\", \"name\": ", s->id);
+        harness_json_string(stdout, s->name);
+        printf(", \"suite\": \"%s\", \"default\": %s, \"gated\": %s, \"speed\": %d, \"steps\": %zu, \"title\": ",
+               suite_name(s->suite), s->priority == 1 ? "true" : "false", s->gated ? "true" : "false", s->speed,
                harness_scenario_steps(s));
         harness_json_string(stdout, s->title);
         printf(", \"covers\": ");
@@ -169,8 +170,8 @@ static int summarize(const char *dir)
     }
     int failed = 0, ran = 0;
     fprintf(out, "{\"scenarios\": [");
-    printf("%-26s %-6s %8s %8s %8s %8s %8s %8s %8s %8s %8s\n", "scenario", "result", "min fps", "max fps", "p1", "p5",
-           "median", "mean", "p99 ms", "frames", "rss MiB");
+    printf("%-26s %-48s %-6s %8s %8s %8s %8s %8s %8s %8s %8s %8s\n", "scenario", "name", "result", "min fps", "max fps",
+           "p1", "p5", "median", "mean", "p99 ms", "frames", "rss MiB");
     for (size_t i = 0; i < harness_scenario_count(); ++i) {
         const HarnessScenario *s = harness_scenario(i);
         snprintf(path, sizeof path, "%s/%s.json", dir, s->id);
@@ -187,8 +188,8 @@ static int summarize(const char *dir)
         (void)report_number(text, "p99_ms", &p99);
         (void)report_number(text, "frames", &frames);
         (void)report_number(text, "peak_rss_kib", &rss);
-        printf("%-26s %-6s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %8.2f %8.0f %8.1f\n", s->id, passed ? "pass" : "FAIL", min,
-               max, p1, p5, median, mean, p99, frames, rss / 1024.0);
+        printf("%-26s %-48s %-6s %8.1f %8.1f %8.1f %8.1f %8.1f %8.1f %8.2f %8.0f %8.1f\n", s->id, s->name,
+               passed ? "pass" : "FAIL", min, max, p1, p5, median, mean, p99, frames, rss / 1024.0);
         fprintf(out, "%s%s", ran ? ",\n" : "\n", text);
         free(text);
         ++ran;
@@ -286,7 +287,8 @@ int RageHarness_Boot(int *argc, char ***argv)
     harness_series_init(&run.gpu_series, gpu_series_storage, FRAME_CAPACITY);
     harness_script_begin(&run.script, run.scenario);
     atomic_store(&run.status, 1);
-    fprintf(stderr, "harness: scenario %s (%s), speed %d\n", run.scenario->id, run.scenario->title, run.speed);
+    fprintf(stderr, "harness: scenario %s, %s (%s), speed %d\n", run.scenario->id, run.scenario->name,
+            run.scenario->title, run.speed);
     return -1;
 }
 
@@ -498,7 +500,9 @@ static void write_report(void)
         atomic_store(&run.status, 1);
         return;
     }
-    fprintf(f, "{\"scenario\": \"%s\", \"title\": ", run.scenario->id);
+    fprintf(f, "{\"scenario\": \"%s\", \"name\": ", run.scenario->id);
+    harness_json_string(f, run.scenario->name);
+    fputs(", \"title\": ", f);
     harness_json_string(f, run.scenario->title);
     fprintf(f, ", \"suite\": \"%s\", \"status\": \"%s\", \"failure\": ", suite_name(run.scenario->suite),
             passed ? "passed" : "failed");

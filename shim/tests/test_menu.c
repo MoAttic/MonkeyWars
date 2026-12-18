@@ -47,7 +47,7 @@ static void screen_registry_declares_kinds_and_needs(void)
 {
     const int owners[] = {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
                           25, 26, 27, 28, 29, 30, 31, 32, 33, 20001, 20002, 20003, 20004, 20005, 20007, 20013,
-                          20017, 20018, 20020, 20021, 20022, 20023, 20027, 20028, 20030};
+                          20017, 20018, 20020, 20021, 20022, 20023, 20027, 20028, 20030, 20031};
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
         const N64cScreen *screen = n64c_screen_find(owners[i]);
         Test_Check(screen && screen->owner == owners[i] && screen->name && *screen->name,
@@ -629,6 +629,15 @@ static void hud_round_trip_tests(void)
     n64c_options_ask(&options, N64C_DO_HUD);
     Test_Check(n64c_menu_take(&now) == N64C_DO_HUD && host.stored.hud_corners == 1 &&
                n64c_hud_corners() == 1, "CORNERS round trips as 1");
+    options.player_hud_corners[0] = 1;
+    options.player_hud_corners[1] = 0;
+    options.player_hud_corners[2] = 1;
+    options.player_hud_corners[3] = 0;
+    n64c_options_ask(&options, N64C_DO_HUD);
+    Test_Check(n64c_menu_take(&now) == N64C_DO_HUD && n64c_hud_corners_for(0) == 1 &&
+                   n64c_hud_corners_for(1) == 0 && n64c_hud_corners_for(2) == 1 && n64c_hud_corners_for(3) == 0 &&
+                   n64c_hud_corners_for(-1) == 1 && n64c_hud_corners_for(4) == 1,
+               "per-player HUD layout stores independently per port with P1 fallback");
     n64c_settings_unbind();
     n64c_options_ask(NULL, N64C_DO_QUIT);
     Test_Check(n64c_menu_take(&now) == N64C_DO_QUIT && n64c_menu_take(&now) == 0,

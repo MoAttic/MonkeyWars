@@ -94,12 +94,37 @@ void n64c_settings_observe(const N64cOptions *realized)
     if (h.observe) h.observe(h.context, realized);
 }
 
+static void sync_player_from_scalar(N64cOptions *o)
+{
+    int same_hud = 1, same_fov = 1;
+    for (int p = 1; p < N64C_PLAYER_SLOTS; ++p) {
+        if (o->player_hud_corners[p] != o->player_hud_corners[0]) same_hud = 0;
+        if (o->player_fov[p] != o->player_fov[0]) same_fov = 0;
+    }
+    if (o->hud_corners != o->player_hud_corners[0]) {
+        if (same_hud) {
+            for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) o->player_hud_corners[p] = o->hud_corners;
+        } else {
+            o->hud_corners = o->player_hud_corners[0];
+        }
+    }
+    if (o->advanced_video.value[N64C_FOV] != o->player_fov[0]) {
+        if (same_fov) {
+            for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) o->player_fov[p] = o->advanced_video.value[N64C_FOV];
+        } else {
+            o->advanced_video.value[N64C_FOV] = o->player_fov[0];
+        }
+    }
+}
+
 void n64c_menu_configure(const N64cOptions *now, int phone, const N64cPresentationCaps *window)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     caps = *window;
-    opts = n64c_menu_committed = *now;
-    opts.enhanced_menus = n64c_menu_committed.enhanced_menus = 1;
+    opts = *now;
+    opts.enhanced_menus = 1;
+    sync_player_from_scalar(&opts);
+    n64c_menu_committed = opts;
     render_width = render_height = 0;
     menu_error[0] = 0;
     changes = 0;
@@ -162,6 +187,16 @@ void (n64c_options_ask)(const N64cOptions *wanted, unsigned what)
         return;
     }
     opts = *wanted;
+    if (opts.hud_corners != n64c_menu_committed.hud_corners &&
+        !memcmp(opts.player_hud_corners, n64c_menu_committed.player_hud_corners, sizeof opts.player_hud_corners))
+        opts.player_hud_corners[0] = opts.hud_corners;
+    else
+        opts.hud_corners = opts.player_hud_corners[0];
+    if (opts.advanced_video.value[N64C_FOV] != n64c_menu_committed.advanced_video.value[N64C_FOV] &&
+        !memcmp(opts.player_fov, n64c_menu_committed.player_fov, sizeof opts.player_fov))
+        opts.player_fov[0] = opts.advanced_video.value[N64C_FOV];
+    else
+        opts.advanced_video.value[N64C_FOV] = opts.player_fov[0];
     menu_error[0] = 0;
     changes |= what;
     ask_state = N64C_ASK_PENDING;
@@ -720,6 +755,8 @@ unsigned n64c_menu_take(N64cOptions *now)
         pthread_mutex_lock(&n64c_menu_lock);
         if (ok) { /* the host applied and saved; what is really in force is what the screen keeps */
             effective.enhanced_menus = 1;
+            effective.hud_corners = effective.player_hud_corners[0];
+            effective.advanced_video.value[N64C_FOV] = effective.player_fov[0];
             n64c_menu_committed = effective;
             if (!memcmp(&opts, &requested, sizeof opts)) opts = effective; /* none made meanwhile */
             menu_error[0] = 0;

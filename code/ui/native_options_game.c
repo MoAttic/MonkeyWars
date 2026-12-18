@@ -85,7 +85,6 @@ void NativeOptions_OpenTrials(void)
 
 static const char *const k_blood_colors[] = {"OFF", "RED", "GREEN", NULL};
 static const char *const k_two_player_layouts[] = {"HORIZONTAL", "VERTICAL", NULL};
-static const char *const k_weapon_models[] = {"HIGH", "ORIGINAL", "LOW", NULL};
 static const char *const k_three_player_layouts[] = {"CENTRE", "CLASSIC", NULL}; /* N64C_THREE_PLAYER_* order */
 
 static int blood_read(const N64cOptions *options)
@@ -154,15 +153,6 @@ static int censored_models_read(const N64cOptions *options) {
 static void censored_models_write(N64cOptions *options, int value) { options->censored_models = value; }
 static int base_version_read(const N64cOptions *options) { return options->base_version; }
 static void base_version_write(N64cOptions *options, int value) { options->base_version = value; }
-static int weapon_models_read(const N64cOptions *options)
-{
-    return options->weapon_models >= 0 && options->weapon_models <= N64C_WEAPON_MODELS_MAX ?
-        options->weapon_models : N64C_WEAPON_MODELS_HIGH;
-}
-static void weapon_models_write(N64cOptions *options, int value)
-{
-    options->weapon_models = value >= 0 && value <= N64C_WEAPON_MODELS_MAX ? value : N64C_WEAPON_MODELS_HIGH;
-}
 static int three_player_read(const N64cOptions *options)
 {
     return options->three_player_layout == N64C_THREE_PLAYER_CLASSIC ? N64C_THREE_PLAYER_CLASSIC
@@ -181,7 +171,9 @@ static void three_player_write(N64cOptions *options, int value)
      .what = N64C_DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = N64C_GAME_TWO_PLAYER_LAYOUT}, \
     {.kind = ROW_LIST, .section = 0, .caption = "3 PLAYER LAYOUT:", .values = k_three_player_layouts, \
      .what = N64C_DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
-    {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}
+    {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}, \
+    {.kind = ROW_LIST, .section = 0, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
+     .read = frag_tag_bug_read, .write = frag_tag_bug_write}
 
 #define GAME_SKIP_INTRO_OPTION \
     {.kind = ROW_LIST, .section = 1, .caption = "SKIP INTRO:", .values = k_toggles, .what = N64C_DO_SKIP_INTRO, \
@@ -205,11 +197,7 @@ static void three_player_write(N64cOptions *options, int value)
 
 #define GAME_N64_ROWS \
     {.kind = ROW_PAK, .section = 2, .caption = "CONTROLLER PAK:", .values = k_toggles, .what = N64C_PAK_CONTROLLER}, \
-    {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = N64C_PAK_EXPANSION}, \
-    {.kind = ROW_LIST, .section = 3, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
-     .read = frag_tag_bug_read, .write = frag_tag_bug_write}, \
-    {.kind = ROW_LIST, .section = 3, .caption = "WEAPON DETAIL:", .values = k_weapon_models, .what = N64C_DO_WEAPON_MODELS, \
-     .read = weapon_models_read, .write = weapon_models_write}
+    {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = N64C_PAK_EXPANSION}
 
 static const OptRow k_game_rows[] = {
     GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}

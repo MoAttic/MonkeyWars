@@ -19,6 +19,7 @@ void guLookAt(void *mtx, f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32 zAt
 void guPerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
 void guPerspective(void *mtx, u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
 void n64c_gu_set_fov(int degrees);
+void n64c_gu_set_player_fov(int player, int degrees);
 /* How much wider or taller than the cartridge's 4:3 picture the window is (1 or more). The gameplay camera culls its
  * frustum across that full picture (Hor+ horizontally, Vert+ vertically) so no visible edge pops geometry early. */
 void n64c_gu_set_cull_widening(f32 widening);
@@ -27,6 +28,7 @@ void n64c_gu_set_cull_heightening(f32 heightening);
 f32 n64c_gu_cull_heightening(void);
 /* For the gameplay camera call site. ORIGINAL returns zero and leaves *fovy untouched. */
 int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy);
+int n64c_gu_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy);
 /* Retarget the neutral lens and retain camera effects and the cartridge culling margin. */
 f32 n64c_gu_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope);
 /* The gameplay camera's culling frustum: half_x and half_y are the far face's half extents the cartridge culls with. They

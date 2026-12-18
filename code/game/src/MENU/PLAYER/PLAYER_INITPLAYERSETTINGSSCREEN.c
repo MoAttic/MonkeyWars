@@ -386,22 +386,30 @@ s32 Player_RefreshControlLookSpring(void) {
 #if __SIZEOF_POINTER__ > 4
     void *a = GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *);
     void *b = GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->b, void *);
-    s32 pc = SmpButton_GetListSelection(a) == 2;
+    void *e = GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->e, void *);
+#else
+    void *a = g_playerSettingsScreen->a;
+    void *b = g_playerSettingsScreen->b;
+    void *e = g_playerSettingsScreen->e;
+#endif
+    s32 native_modern = n64c_control_scheme() >= 0;
+    s32 pc = native_modern || SmpButton_GetListSelection(a) == 2;
+    if (native_modern && SmpButton_GetListSelection(a) != 2) {
+        SmpButton_SelectListEntry(a, 2);
+    }
+    Widget_SetWidgetFlag100(a, native_modern);
+    ((WidgetLayout *)a)->alpha = native_modern ? 128 : 255;
     if (pc && SmpButton_GetListSelection(b) != 0) {
         SmpButton_SelectListEntry(b, 0);
     }
     Widget_SetWidgetFlag100(b, pc);
     ((WidgetLayout *)b)->alpha = pc ? 128 : 255;
-    return pc;
-#else
-    s32 pc = SmpButton_GetListSelection(g_playerSettingsScreen->a) == 2;
-    if (pc && SmpButton_GetListSelection(g_playerSettingsScreen->b) != 0) {
-        SmpButton_SelectListEntry(g_playerSettingsScreen->b, 0);
+    if (native_modern && SmpButton_GetListSelection(e) != 0) {
+        SmpButton_SelectListEntry(e, 0);
     }
-    Widget_SetWidgetFlag100(g_playerSettingsScreen->b, pc);
-    ((WidgetLayout *)g_playerSettingsScreen->b)->alpha = pc ? 128 : 255;
+    Widget_SetWidgetFlag100(e, native_modern);
+    ((WidgetLayout *)e)->alpha = native_modern ? 128 : 255;
     return pc;
-#endif
 }
 
 void *Player_ControlSettingsFade(void) {
@@ -504,6 +512,11 @@ void Player_StorePlayerSettingsEntry(s32 entryIndex) {
 #endif
 #line 144
     } while (0);
+    if (n64c_control_scheme() >= 0) {
+        g_profileSlotSettingsByte7B[entryIndex * 400] = PC_CONTROL_SCHEME;
+        g_profileSlotSettingsByte7D[entryIndex * 400] = 0;
+        g_profileSlotSettingsByte82[entryIndex * 400] = 0;
+    }
     config[123] = g_profileSlotSettingsByte7B[entryIndex * 400];
     config[125] = g_profileSlotSettingsByte7D[entryIndex * 400];
     config[121] = g_profileSlotSettingsByte79[entryIndex * 400];

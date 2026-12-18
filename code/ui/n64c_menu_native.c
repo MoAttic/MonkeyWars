@@ -272,6 +272,10 @@ int n64c_menu_title_take(void)
 void n64c_menu_ed_default_options(N64cOptions *o)
 {
     o->hud_corners = 1;
+    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
+        o->player_fov[p] = N64C_FOV_ORIGINAL;
+        o->player_hud_corners[p] = 1;
+    }
     o->show_fps = 0;
     o->enhanced_menus = 1;
     o->remastered_look = 1;
@@ -427,12 +431,18 @@ int n64c_frag_tag_fix_available(void)
     return available;
 }
 
-int n64c_hud_corners(void)
+int n64c_hud_corners_for(int player)
 {
+    const int slot = player >= 0 && player < N64C_PLAYER_SLOTS ? player : 0;
     pthread_mutex_lock(&n64c_menu_lock);
-    const int corners = n64c_menu_committed.hud_corners;
+    const int corners = n64c_menu_committed.player_hud_corners[slot];
     pthread_mutex_unlock(&n64c_menu_lock);
     return corners;
+}
+
+int n64c_hud_corners(void)
+{
+    return n64c_hud_corners_for(0);
 }
 
 int n64c_show_fps(void)

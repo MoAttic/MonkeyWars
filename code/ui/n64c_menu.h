@@ -139,10 +139,13 @@ void n64c_options_output_topology(N64cOutputTopology *topology);
 /* Signed decimal config values. Invalid text uses the original value (0). */
 int n64c_advanced_video_parse(N64cAdvancedVideoField field, const char *text);
 int n64c_advanced_video_clamp(N64cAdvancedVideoField field, long value);
+enum { N64C_PLAYER_SLOTS = 4 };
 typedef struct {
     N64cDisplaySettings display;
     N64cPresentationSettings presentation;
     int hud_corners, show_fps;
+    int player_fov[N64C_PLAYER_SLOTS];         /* r_fov1..4: per-player Field of View (0 = ORIGINAL, 60..110 step 5) */
+    int player_hud_corners[N64C_PLAYER_SLOTS]; /* r_hudCorners1..4: per-player HUD layout (1 CORNERS, 0 CENTRE) */
     int frag_tag_bug;
     int skip_intro;
     int frontend_language;
@@ -309,7 +312,8 @@ int n64c_options_answer(char *error, size_t capacity);
 /* The options the bound host loads from its settings are put in force at once through its request, as a change of
  * every setting. The window thread calls it after the settings were put back. False when the host loads or applies none. */
 bool n64c_options_reload(void);
-int n64c_hud_corners(void); /* committed r_hudCorners: 1 CORNERS, 0 CENTRE */
+int n64c_hud_corners(void); /* committed r_hudCorners (Player 1): 1 CORNERS, 0 CENTRE */
+int n64c_hud_corners_for(int player); /* committed per-player HUD layout (0..3): 1 CORNERS, 0 CENTRE */
 int n64c_enhanced_menus(void); /* whether the current screen can use the committed ui_enhancedMenus setting */
 int n64c_menu_cursor_stylized(void);
 int n64c_show_fps(void);
@@ -337,7 +341,8 @@ enum { N64C_DO_ASPECT_RATIO = 32, N64C_DO_HUD = 64, N64C_DO_ADVANCED_VIDEO = 1u 
        N64C_DO_SKIP_INTRO = 1u << 17, N64C_DO_ENABLE_ALL_CHEATS = 1u << 18,
        N64C_DO_ENABLE_ALL_UNLOCKS = 1u << 19, N64C_DO_BASE_VERSION = 1u << 20,
        N64C_DO_BRIGHTNESS = 1u << 21, N64C_DO_OUTPUT = 1u << 22, N64C_DO_WEAPON_MODELS = 1u << 23,
-       N64C_DO_THREE_PLAYER_LAYOUT = 1u << 24, N64C_DO_GAME_SETTINGS = 1u << 25 };
+       N64C_DO_THREE_PLAYER_LAYOUT = 1u << 24, N64C_DO_GAME_SETTINGS = 1u << 25,
+       N64C_DO_PLAYER_FOV = 1u << 26 };
 /* HIDDEN: no cart pack. NEED_DE: shown locked off, no de cart. AVAILABLE: a de cart is present, the player switches it.
  * BASE: the de cart is the base version, whose models are the censored ones, shown locked on. */
 enum { N64C_CENSORED_HIDDEN = -1, N64C_CENSORED_NEED_DE, N64C_CENSORED_AVAILABLE, N64C_CENSORED_BASE };

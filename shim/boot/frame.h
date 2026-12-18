@@ -53,6 +53,8 @@ void n64c_boot_frame_audio(const char *device,const char *channels,const char *s
 /* Monitor and audio output choices. Monitor moves Fullscreen and Borderless Window now, and audio changes reopen the
  * SDL3 playback stream live. Renderer and adapter take at the next start. On false (reason in error) output stays as it was. */
 bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *effective,char *error,size_t capacity);
+/* Commit per-player gameplay FOV angles (ORIGINAL = 0 or 60..110 step 5) to the live camera seam. */
+void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS]);
 /* The real window and render target: mode, size, render scale and widescreen together. On success *effective holds what the window
  * realized (read back: its drawable size and the render scale the target really has, which borderless and fullscreen make
  * differ from the request); on failure false with the reason in error and the window back as it was. */

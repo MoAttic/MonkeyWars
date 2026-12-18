@@ -33,6 +33,18 @@ static void gameplay_fov_tests(void)
     CHECK(n64c_gu_gameplay_fovy(0.0f, 3.0f, &fovy) && fovy == 110.0f);
     CHECK(n64c_gu_gameplay_fovy(0.5f, 3.0f, &fovy) && fovy == 56.5f);
     CHECK(n64c_gu_gameplay_fovy(1.0f, 3.0f, &fovy) && fovy == 3.0f);
+    /* Per-player FOVs are independent across ports 0..3 with P1 fallback for out-of-range indices. */
+    n64c_gu_set_player_fov(0, 90);
+    n64c_gu_set_player_fov(1, 0);
+    n64c_gu_set_player_fov(2, 105);
+    n64c_gu_set_player_fov(3, 75);
+    CHECK(n64c_gu_gameplay_fovy_for(0, 0.0f, 3.0f, &fovy) && fovy == 90.0f);
+    CHECK(!n64c_gu_gameplay_fovy_for(1, 0.0f, 3.0f, &fovy));
+    CHECK(n64c_gu_gameplay_fovy_for(2, 0.0f, 3.0f, &fovy) && fovy == 105.0f);
+    CHECK(n64c_gu_gameplay_fovy_for(3, 0.0f, 3.0f, &fovy) && fovy == 75.0f);
+    CHECK(n64c_gu_gameplay_fovy_for(-1, 0.0f, 3.0f, &fovy) && fovy == 90.0f);
+    CHECK(n64c_gu_gameplay_fovy_for(4, 0.0f, 3.0f, &fovy) && fovy == 90.0f);
+    n64c_gu_set_fov(110);
     const f32 neutral = 3.58075f;
     f32 vertical = neutral;
     f32 horizontal = neutral * 1.333333f;

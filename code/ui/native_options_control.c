@@ -5,14 +5,14 @@
 #include "../game/include/TYPES.H"
 #include "../game/include/PORT/NATIVE_OPTIONS.H"
 
-enum { COMPACT_PLAYER_RESULT = 12 };
+enum { FRONTEND_PLAYER_SCREEN = 5, COMPACT_PLAYER_RESULT = 12 };
 
 static int selected_player;
 
 int NativeControlOptions_Gateway(int id)
 {
-    /* The pause and trials handlers still post 12; the switch resolves that archive page here. */
-    if (id == COMPACT_PLAYER_RESULT) return OPT_PAGE_CONTROL;
+    /* The pause, trials, and archive handlers still post 5 or 12; route both superseded N64 control screens to Player Options. */
+    if (id == COMPACT_PLAYER_RESULT || id == FRONTEND_PLAYER_SCREEN) return OPT_PAGE_CONTROL;
     return NativeOptions_Gateway(id);
 }
 

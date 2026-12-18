@@ -23,10 +23,11 @@ void SmpButton_ObserveList(void *list, SmpButtonListMoved moved, void *context);
 enum {
     OPT_PAGE_ROOT = 20001,
     OPT_PAGE_VIDEO = 20002,
-    OPT_PAGE_CONTROL = 20004,       /* Control Options: its three entries */
+    OPT_PAGE_CONTROL = 20004,       /* Player Options: Select Players, Player Settings, Game Bindings, Input Devices */
     OPT_PAGE_GAME = 20005,
     OPT_PAGE_CONTROL_ASSIGN = 20022,   /* Setup inputs */
-    OPT_PAGE_CONTROL_SETTINGS = 20023, /* Control settings (the archive player screen until its own page replaces it) */
+    OPT_PAGE_CONTROL_SETTINGS = 20023, /* Input Devices */
+    OPT_PAGE_PLAYER_SETTINGS = 20031,  /* Player Settings: per-player Field of View and HUD Layout */
     OPT_PAGE_QUICKPLAY_PLAYERS = 20027, /* Quickplay human player count menu */
     OPT_PAGE_SOUND = 20028,         /* Sound Options: the music and sound volume bars, and the way into the output page */
     OPT_PAGE_SOUND_OUTPUT = 20029,  /* Audio Output: device, speaker layout, spatial audio */

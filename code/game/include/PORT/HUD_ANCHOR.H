@@ -43,5 +43,7 @@
    left and width the view's x span in colour image pixels. */
 #define HUD_PANEL_BEGIN(views, left, width) \
     n64c_f3d_panel_begin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width))
+#define HUD_PANEL_BEGIN_PLAYER(views, player, left, width) \
+    n64c_f3d_panel_begin_player(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width))
 #define HUD_PANEL_END(views) n64c_f3d_panel_end(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views))
 #endif

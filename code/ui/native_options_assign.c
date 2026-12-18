@@ -56,11 +56,12 @@ static const OptRow k_assign_rows[ASSIGN_ROW_COUNT] = {
     [ASSIGN_BACK_ROW] = {.kind = ROW_BACK},
 };
 
-/* The three entries of Control Options. */
+/* The four entries of Player Options. */
 static const OptRow k_control_rows[] = {
     {.kind = ROW_OPEN, .caption = "SELECT PLAYERS", .opens = OPT_PAGE_CONTROL_ASSIGN},
-    {.kind = ROW_OPEN, .caption = "CONFIGURE INPUT DEVICES", .opens = OPT_PAGE_CONTROL_SETTINGS},
+    {.kind = ROW_OPEN, .caption = "PLAYER SETTINGS", .opens = OPT_PAGE_PLAYER_SETTINGS},
     {.kind = ROW_OPEN, .caption = "GAME BINDINGS", .opens = OPT_PAGE_BINDINGS},
+    {.kind = ROW_OPEN, .caption = "INPUT DEVICES", .opens = OPT_PAGE_CONTROL_SETTINGS},
     {.kind = ROW_BACK},
 };
 

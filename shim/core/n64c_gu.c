@@ -9,7 +9,8 @@
 #include <string.h>
 #include <stdatomic.h>
 
-static atomic_int gameplay_fov;
+enum { N64C_GU_PLAYERS = 4 };
+static atomic_int gameplay_fov[N64C_GU_PLAYERS];
 static _Atomic(float) cull_widening = 1.0f;
 static _Atomic(float) cull_heightening = 1.0f;
 
@@ -36,16 +37,29 @@ f32 n64c_gu_cull_heightening(void)
 
 void n64c_gu_set_fov(int degrees)
 {
-    atomic_store_explicit(&gameplay_fov, degrees, memory_order_relaxed);
+    for (int i = 0; i < N64C_GU_PLAYERS; ++i)
+        atomic_store_explicit(&gameplay_fov[i], degrees, memory_order_relaxed);
 }
 
-int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy)
+void n64c_gu_set_player_fov(int player, int degrees)
 {
-    const int degrees = atomic_load_explicit(&gameplay_fov, memory_order_relaxed);
+    if (player < 0 || player >= N64C_GU_PLAYERS) return;
+    atomic_store_explicit(&gameplay_fov[player], degrees, memory_order_relaxed);
+}
+
+int n64c_gu_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy)
+{
+    const int slot = player >= 0 && player < N64C_GU_PLAYERS ? player : 0;
+    const int degrees = atomic_load_explicit(&gameplay_fov[slot], memory_order_relaxed);
     if (!degrees) return 0;
     const f32 blended = (f32)degrees + zoom_blend * (zoom_fov - (f32)degrees);
     *fovy = fminf(179.0f, fmaxf(1.0f, blended));
     return 1;
+}
+
+int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy)
+{
+    return n64c_gu_gameplay_fovy_for(0, zoom_blend, zoom_fov, fovy);
 }
 
 /* The game passes atan(slope) to guPerspectiveF, which halves its input. */

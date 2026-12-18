@@ -45,6 +45,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/FRAME_RATE_HUD.H"
+#include "PORT/MOUSE_LOOK.H"
 #line 48
 #include "COMMON/OBJB.H"
 #include "SYSTEM/LIST.H"
@@ -200,6 +201,19 @@ static inline SharedPlayer *find_owner(View *entity) {
         }
     }
     return 0;
+}
+
+static int camera_owner_port(const void *owner) {
+    const struct ControllerProfile *controller;
+    int port;
+    if (!owner) return 0;
+#if __SIZEOF_POINTER__ > 4
+    controller = GUEST_GET(((const SharedPlayer *)owner)->views5E8.view698_36.controller, const struct ControllerProfile *);
+#else
+    controller = ((const SharedPlayer *)owner)->views5E8.view698_36.controller;
+#endif
+    port = Port_LocalControllerPort(controller);
+    return port >= 0 && port < 4 ? port : 0;
 }
 
 void Camera_DrawViewportOverlays(View *entity) {
@@ -825,6 +839,7 @@ int Tsmos_GetModeOneFlag(void);
 
 void guPerspectiveF(float *, u16 *, float, float, float, float, float);
 extern int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy);
+extern int n64c_gu_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy);
 extern f32 n64c_gu_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope);
 extern s32 g_lightingBufferIndex;
 extern s32 Map_ReserveEntries(void *, s32);
@@ -1085,7 +1100,7 @@ actor_found:
     const int custom_fov = cameraOwner != 0 &&
                            (Tsmos_IsFrontendActive() == 0 || g_gameSession.clockPaused != 0) &&
                            Cinema_IsSequenceInWindow() == 0 && Cinema_IsSequenceActive() == 0 &&
-                           n64c_gu_gameplay_fovy(zoomBlend, initial_zoom, &custom_fovy);
+                           n64c_gu_gameplay_fovy_for(camera_owner_port(cameraOwner), zoomBlend, initial_zoom, &custom_fovy);
     CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
     if (weaponProjection != 0) {
         if (custom_fov) {
@@ -2205,7 +2220,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #line 1687
         Gfx *world_begin = g_displayListCursor;
 #endif
-        HUD_PANEL_BEGIN(race->header.views.count, racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
+        HUD_PANEL_BEGIN_PLAYER(race->header.views.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
 #if __SIZEOF_POINTER__ > 4
         Camera_DrawWorldViewLayers((char *) racer, GUEST_PTR(world, char *));
 #else
@@ -2231,7 +2246,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
         Camera_DrawViewportOverlays((View *) racer);
         Camera_DrawAndAdvanceMessages(race, racer);
         HUD_PANEL_END(race->header.views.count); Menu_DispatchMenuListCallback(racer->sound); /* menus outside the panel */
-        HUD_PANEL_BEGIN(race->header.views.count, racer->viewportX, racer->viewportWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(race->header.views.count);
+        HUD_PANEL_BEGIN_PLAYER(race->header.views.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_DrawViewportBorder(racer); HUD_PANEL_END(race->header.views.count);
         if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
             racer = 0;
         } else {

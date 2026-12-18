@@ -53,6 +53,7 @@ static struct {
     const char *dump_dir;
     /* --harness-seal-tile-skip 0|1 and --harness-light-cull 0|1: 0 is unset, 1 is on, 2 is off. Both are on without them. */
     int seal_skip, light_cull, switches_applied;
+    int replay_skip; /* --harness-replay-skip 0|1, set the same way: 1 on, 2 off, both on without it */
     unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
     /* crossing threads */
@@ -229,6 +230,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         else if (!strcmp(in[i], "--harness-pixel-check") && value) run.pixel_dir = in[++i], run.pixel_on = 1;
         else if (!strcmp(in[i], "--harness-seal-tile-skip") && value) run.seal_skip = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-light-cull") && value) run.light_cull = atoi(in[++i]) ? 1 : 2;
+        else if (!strcmp(in[i], "--harness-replay-skip") && value) run.replay_skip = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-frame-hashes") && value) {
             run.hash_file = fopen(in[++i], "w");
             if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
@@ -328,6 +330,7 @@ static void pad_input(int port, OSContPad *pad, void *user)
                 n64c_f3d_time_passes(n64c_frame_f3d(), 1);
                 if (run.seal_skip) n64c_f3d_seal_tile_skip(n64c_frame_f3d(), run.seal_skip == 1);
                 if (run.light_cull) n64c_f3d_light_cull(n64c_frame_f3d(), run.light_cull == 1);
+                if (run.replay_skip) n64c_f3d_replay_skip(n64c_frame_f3d(), run.replay_skip == 1);
                 run.switches_applied = 1;
             }
             /* The graphics totals at both ends of the measured window, so the stage report covers only it. */
@@ -629,6 +632,9 @@ static void write_report(void)
                "\"game_frames\": %llu}",
             cpu_ms, cpu_ms / pictures, stage.groups ? cpu_ms / (double)stage.groups : 0.0,
             (unsigned long long)stage.groups);
+    /* The interpolated pictures not drawn because they repeated the last one: the replay skip's hits over the window. */
+    fprintf(f, ",\n \"replay_skip\": {\"skipped\": %llu, \"pictures\": %llu}",
+            (unsigned long long)(run.stage_end.replay_skips - run.stage_begin.replay_skips), (unsigned long long)stats.frames);
     if (run.pixel_on)
         fprintf(f, ",\n \"pixel_check\": {\"compared\": %llu, \"differing\": %llu, \"worst_pixels\": %d, "
                    "\"skipped_static\": %llu, \"width\": %d, \"height\": %d}",

@@ -3,7 +3,9 @@
 # Hosted release names of MonkeyWars under Playbook Releases.
 #
 # Tags: vMAJOR.MINOR.PATCH, vMAJOR.MINOR.PATCH-CHANNEL.N, nightly and nightly-YYYYMMDD publish with Prerelease false.
-# The title is the product and the tag without its v. Installers are <Product>-<Version>-<Platform>-<Arch>.<Extension>.
+# The title is the product and the tag without its v. Assets are <Product>-<Version>-<Platform>-<Arch>.<Extension>.
+# Portable: windows-x64.zip, linux-x86_64.tar.gz, linux-x86_64.AppImage, android-universal.apk.
+# Standalone Shimmy setup: windows-x86_64.exe and linux-x86_64.run. A release may carry both kinds.
 #
 # Usage:
 #   release_names.sh version TAG
@@ -152,21 +154,27 @@ check_set() {
         }
         norm_arch = (arch == "x64" ? "x86_64" : arch)
         key = platform "\t" norm_arch
-        # One installer per platform and arch. The one pair allowed is the linux portable tarball with its AppImage.
-        if (key in seen) {
-            pair = (platform == "linux" && count[key] == 1 && ((seen[key] == "tar.gz" && ext == "AppImage") || (seen[key] == "AppImage" && ext == "tar.gz")))
-            if (!pair) {
-                printf "release_names: two %s %s assets at version %s\n", platform, norm_arch, want_ver > "/dev/stderr"
-                exit 2
-            }
-        } else {
-            seen[key] = ext
+        # One asset per slot. A slot is the portable tarball, the AppImage, the portable zip, the standalone setup
+        # (.run, .exe or .msi) or the apk, so the portable archives and the standalone setup of a system ship together.
+        slot = (ext == "run" || ext == "exe" || ext == "msi") ? "standalone" : ext
+        if ((key SUBSEP slot) in seen) {
+            printf "release_names: two %s %s %s assets at version %s\n", platform, norm_arch, slot, want_ver > "/dev/stderr"
+            exit 2
         }
-        count[key]++
+        seen[key, slot] = 1
+        keys[key] = 1
+        plat_of[key] = platform
         has_plat[platform] = 1
         out[++n] = platform "\t" arch "\t" name
     }
     END {
+        # The AppImage falls back to its tarball when it cannot unpack, so it never ships without one.
+        for (k in keys) {
+            if (plat_of[k] == "linux" && ((k SUBSEP "AppImage") in seen) && !((k SUBSEP "tar.gz") in seen)) {
+                printf "release_names: the linux AppImage needs its tar.gz beside it\n" > "/dev/stderr"
+                exit 2
+            }
+        }
         req[1] = "linux"; req[2] = "windows"; req[3] = "android"
         for (i = 1; i <= 3; i++) {
             if (!(req[i] in has_plat)) {

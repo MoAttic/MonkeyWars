@@ -1290,6 +1290,11 @@ void n64c_boot_run_ended(void)
 {
     fps_report("ended",live_speed);
 }
+void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
+{
+    if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
+    if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
+}
 int n64c_boot_frame_live(void)
 {
     u32 speed;

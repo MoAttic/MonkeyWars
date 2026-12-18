@@ -86,6 +86,10 @@ typedef enum {
     HARNESS_STEP_ADVANCE,   /* tap the buttons every HARNESS_TAP_POLLS until the owner is arg, at most polls: the
                                prompts a saved profile or an empty Controller Pak adds on the way are answered */
     HARNESS_STEP_LEVEL,     /* wait until a match is running on level id arg, at most polls */
+    HARNESS_STEP_SCREEN_MARK, /* remember the size of the game's screen (its video mode) as the view shows it */
+    HARNESS_STEP_SCREEN_SAME, /* wait until the game's screen has the remembered size again, at most polls: a menu that
+                                 leaves another video mode behind draws everything after it at another scale */
+    HARNESS_STEP_SHOT,      /* ask for the window's picture as shot number arg, and wait until it was taken */
 } HarnessStepKind;
 
 typedef struct {

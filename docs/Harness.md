@@ -30,6 +30,11 @@ Other commands:
 - `--harness-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
 - `--harness-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
   author a new script without a rebuild. The words are listed in `harness_script.h`.
+  `mark` keeps the game's screen size, `same` fails unless the size is the marked one again, and `shot=N` asks for a
+  picture.
+- `--harness-shots <dir>` writes each `shot=N` picture as `<dir>/shot-NNN.ppm`. The run logs every change of the
+  game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video mode that leaks past the tabbed
+  options.
 - `--harness-speed 0` runs a scenario unpaced, as fast as the host runs it.
 
 ## What a run does

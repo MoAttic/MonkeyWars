@@ -229,6 +229,9 @@ void n64c_game_sync_menu_context(void)
     extern s32 g_selectedLevelId;
     const int playing = n64c_game_match_running();
     n64c_menu_match(playing, playing ? g_selectedLevelId : -1);
+    /* The screen size Frontend_ApplyVideoMode stored for the mode in force (N64Eng_GetScreenSize reads the same pair). */
+    extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
+    n64c_menu_game_screen(g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
 }
 
 /* After the scheduler has told its clients about the retrace: EACC's last call, then E930's screen mode check. */

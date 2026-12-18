@@ -373,6 +373,8 @@ s32 n64c_cont_rescan(OSMesgQueue *mq, OSContStatus *status)
         memcpy(status, last_status, sizeof last_status);
     return 0;
 }
+/* The game's controller bus reset: the same reset and status poll as the rescan. */
+s32 n64c_cont_bus_reset(OSMesgQueue *mq, OSContStatus *status) { return n64c_cont_rescan(mq, status); }
 /* libultra's n64c_cont_start_query: the status request of every port, its answer the message the game's next poll waits
  * for. A host caller with no queue gets the status at once, with no bus time. */
 s32 n64c_cont_start_query(OSMesgQueue *mq)

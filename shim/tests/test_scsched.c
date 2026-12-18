@@ -214,13 +214,11 @@ int main(void)
     expect("retrace_drains_commands", "g");
     check("retrace_task_done", drain_done() == 101);
 
-    osScRemoveClient(&sc, &client2);
     while (osRecvMesg(&cq, &m, OS_MESG_NOBLOCK) == 0) {}
     while (osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == 0) {}
     n64c_frame();
-    check("removed_client_silent", osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == -1);
-    check("remaining_client_hears", osRecvMesg(&cq, &m, OS_MESG_NOBLOCK) == 0);
-    check("list_after_remove", sc.clientList == &client && client.next == NULL);
+    check("both_clients_hear", osRecvMesg(&cq2, &m, OS_MESG_NOBLOCK) == 0 && osRecvMesg(&cq, &m, OS_MESG_NOBLOCK) == 0);
+    check("list_has_both", sc.clientList == &client2 && client2.next == &client && client.next == NULL);
     /* The original's admission query excludes current, not next, VI ownership.
      * A game's pending ring ownership is enforced by its task-ready hook. */
     char fbc[4];

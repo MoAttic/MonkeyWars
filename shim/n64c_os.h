@@ -361,7 +361,6 @@ _Static_assert(offsetof(N64cGuestSched, doAudio) == 0x300, "guest doAudio at 0x3
 #endif
 void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 numFields);
 void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ);
-void osScRemoveClient(OSSched *sc, OSScClient *client);
 OSMesgQueue *osScGetCmdQ(OSSched *sc);
 void n64c_sc_main(void *sc);
 /* The scheduler thread's handlers, one per interrupt-queue message, and its task-list helpers. */

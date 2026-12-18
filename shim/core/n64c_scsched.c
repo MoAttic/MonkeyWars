@@ -157,34 +157,6 @@ void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ)
     n64c_int_restore(mask);
 }
 
-void osScRemoveClient(OSSched *sc, OSScClient *client)
-{
-    u32 mask = n64c_int_disable();
-#if __SIZEOF_POINTER__ > 4
-    if (is_guest_ptr(sc)) {
-        N64cGuestSched *gsc = (N64cGuestSched *)sc;
-        u32 target = n64c_guest_word(client);
-        u32 *link = &gsc->clientList;
-        while (*link && *link != target) {
-            N64cGuestScClient *gc = (N64cGuestScClient *)n64c_guest_pointer(*link);
-            if (!gc) break;
-            link = &gc->next;
-        }
-        if (*link == target) {
-            N64cGuestScClient *gc = (N64cGuestScClient *)client;
-            *link = gc->next;
-        }
-        n64c_int_restore(mask);
-        return;
-    }
-#endif
-    OSScClient **link = &sc->clientList;
-    while (*link && *link != client)
-        link = &(*link)->next;
-    if (*link)
-        *link = client->next;
-    n64c_int_restore(mask);
-}
 
 /* The queue a client posts to: submitted tasks wake the scheduler thread through it. */
 OSMesgQueue *osScGetCmdQ(OSSched *sc) { return sched_intq(sc); }

@@ -427,7 +427,6 @@
     "Sched_HandleRdpCompletion": "n64c_sc_dp_done",
     "Sched_HandleTaskCommands": "n64c_sc_command",
     "Sched_GetInterruptQueueAddress": "osScGetCmdQ",
-    "func_8028F8BC_de": "osScRemoveClient",
     "__scAppendList": "n64c_sc_append",
     "__scYield": "n64c_sc_yield",
     "g_SetN64_RunBootstrapThreadPackedAddress24": "SetN64_RunBootstrapThread",

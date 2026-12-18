@@ -192,14 +192,18 @@ static void verify_light_reach_cull()
         const float a[3] = {x0, y0, z0}, b[3] = {x1, y1, z1}, c[3] = {x2, y2, z2};
         return N64c::DynamicLightsReachTriangle(a, b, c);
     };
-    CHECK(reach(-1, -1, -1, 1, 1, 1, 0, 2, 0));                   /* around the light */
-    CHECK(reach(40, 0, 0, 45, 5, 0, 45, -5, 3));                  /* inside the radius */
-    CHECK(reach(50, 0, 0, 80, 10, 0, 90, -10, 5));                /* a corner of the box on the radius */
-    CHECK(!reach(60, 0, 0, 90, 10, 0, 90, -10, 5));               /* 60 away: out of reach */
-    CHECK(!reach(0, 200, 0, 5, 210, 0, 5, 220, 5));               /* far along y */
-    CHECK(reach(-100, -1, -1, 100, 1, 1, 0, 0, 1));               /* a long triangle through the light's sphere */
-    CHECK(!reach(-100, 60, -1, 100, 61, 1, 0, 60, 1));            /* the same long triangle passing 60 away */
-    CHECK(reach(30, 30, 0, 40, 40, 0, 35, 35, 0) == (std::sqrt(30.0f * 30.0f + 30.0f * 30.0f) < 50.0f)); /* a diagonal corner */
+    /* The radius the light is stored with (the library boosts and clamps what it is given): the packing holds its inverse. */
+    const float r = 1.0f / N64c::g_dyn_pos_rad[3];
+    CHECK(r > 2.0f);
+    CHECK(reach(-1, -1, -1, 1, 1, 1, 0, 2, 0));                                 /* around the light */
+    CHECK(reach(0.8f * r, 0, 0, 0.9f * r, 5, 0, 0.9f * r, -5, 3));              /* inside the radius */
+    CHECK(reach(r, 0, 0, 1.6f * r, 10, 0, 1.8f * r, -10, 5));                   /* a corner of the box on the radius */
+    CHECK(!reach(1.2f * r, 0, 0, 1.8f * r, 10, 0, 1.8f * r, -10, 5));           /* 1.2 radii away: out of reach */
+    CHECK(!reach(0, 4.0f * r, 0, 5, 4.2f * r, 0, 5, 4.4f * r, 5));              /* far along y */
+    CHECK(reach(-2.0f * r, -1, -1, 2.0f * r, 1, 1, 0, 0, 1));                   /* a long triangle through the light's sphere */
+    CHECK(!reach(-2.0f * r, 1.2f * r, -1, 2.0f * r, 1.3f * r, 1, 0, 1.2f * r, 1)); /* the same triangle passing 1.2 radii away */
+    CHECK(reach(0.5f * r, 0.5f * r, 0, 0.6f * r, 0.6f * r, 0, 0.55f * r, 0.55f * r, 0)); /* a diagonal corner at 0.71 radii */
+    CHECK(!reach(0.75f * r, 0.75f * r, 0, 0.8f * r, 0.8f * r, 0, 0.78f * r, 0.78f * r, 0)); /* a diagonal corner at 1.06 radii */
     N64c::g_weapon_pass = true;
     CHECK(reach(1000, 1000, 1000, 1001, 1000, 1000, 1000, 1001, 1000)); /* the weapon pass shades the gun regardless */
     N64c::g_weapon_pass = false;

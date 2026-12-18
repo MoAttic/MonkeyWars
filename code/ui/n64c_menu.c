@@ -53,7 +53,7 @@ static unsigned ask_serial;       /* counts n64c_options_ask calls: a take answe
 void n64c_options_default(N64cOptions *o)
 {
     *o = (N64cOptions){.display = {.fullscreen = N64C_WIN_WINDOWED, .width = 640, .height = 480, .render_scale = 100, .widescreen = 1},
-                       .presentation = {.unlock = 0, .vsync = 0, .cap_policy = N64C_CAP_AUTO, .cap_hz = 0}};
+                       .presentation = {.unlock = 1, .vsync = 1, .cap_policy = N64C_CAP_AUTO, .cap_hz = 0}};
     n64c_menu_ed_default_options(o);
 }
 

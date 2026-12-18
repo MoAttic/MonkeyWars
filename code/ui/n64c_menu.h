@@ -153,7 +153,7 @@ typedef struct {
     N64cGameSettings game;
 } N64cOptions;
 
-void n64c_options_default(N64cOptions *o); /* windowed 640x480 at 100%; widescreen on, unlock off, vsync off, cap AUTO */
+void n64c_options_default(N64cOptions *o); /* windowed 640x480 at 100%; widescreen on, unlock on, vsync on, cap AUTO, dynamic lighting on */
 
 /* The settings seam. The host program binds a context with three callbacks and owns its config file and its lifecycle: the
  * shim reads and writes no options file (the host saves in its own exit path, after the game's main returns), and

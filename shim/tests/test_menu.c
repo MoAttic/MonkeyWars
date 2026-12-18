@@ -1118,8 +1118,28 @@ static void three_player_layout_selection_tests(void)
     n64c_settings_unbind();
 }
 
+/* The launch defaults: the enhanced settings are on out of the box. Framerate unlock, vsync and the
+ * automatic cap, widescreen, enhanced menus, the remastered look, HUD corners, dynamic lighting and the high weapon
+ * models are all on in a fresh options record. A headless run turns unlock and vsync off in the host
+ * (shim/boot/game_main.c), not here. The Expansion Pak default is asserted in tests/common/test_expansion_pak.c and
+ * the mouse defaults, raw input on and acceleration off, in tests/common/test_native_schema.c. */
+static void launch_defaults_tests(void)
+{
+    N64cOptions fresh;
+    n64c_options_default(&fresh);
+    Test_Check(fresh.presentation.unlock == 1 && fresh.presentation.vsync == 1 &&
+                   fresh.presentation.cap_policy == N64C_CAP_AUTO && fresh.presentation.cap_hz == 0,
+               "launch defaults: framerate unlock on, vsync on, automatic cap");
+    Test_Check(fresh.display.widescreen == 1, "launch defaults: widescreen on");
+    Test_Check(fresh.enhanced_menus == 1 && fresh.remastered_look == 1 && fresh.hud_corners == 1,
+               "launch defaults: enhanced menus, remastered look and HUD corners on");
+    Test_Check(fresh.advanced_video.value[N64C_DYNAMIC_LIGHTING] == 1, "launch defaults: dynamic lighting on");
+    Test_Check(fresh.weapon_models == N64C_WEAPON_MODELS_HIGH, "launch defaults: high weapon models");
+}
+
 int main(void)
 {
+    launch_defaults_tests();
     cursor_state_machine();
     axis_noise_immunity();
     hud_frame_rate_follows_the_movie();

@@ -134,6 +134,7 @@ static const HarnessStep pause_steps[] = {
     PRESS(P1, HARNESS_START, "pause"),
     OWNER(HARNESS_OWNER_PAUSE_ROOT, "Pause Menu"),
     IDLE(40),
+    MEASURE(0, 300),
     SCREEN_MARK("the match's screen size under the first Pause Menu"),
     PRESS(P1, HARNESS_A, "Resume"),
     MATCH_ON("play resumes"),

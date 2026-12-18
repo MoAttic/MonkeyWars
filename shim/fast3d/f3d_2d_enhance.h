@@ -390,6 +390,10 @@ inline bool PatchFragmentShader2DEnhance(std::string& fs, bool has_tex0, bool ha
         "    vec2 t11 = (i0 + vec2(1.5)) / texSize;\n"
         "    if (b.z >= b.x) { t00.x = clamp(t00.x, b.x, b.z); t11.x = clamp(t11.x, b.x, b.z); }\n"
         "    if (b.w >= b.y) { t00.y = clamp(t00.y, b.y, b.w); t11.y = clamp(t11.y, b.y, b.w); }\n"
+        // As in n64cSample2DClean: where both weights are 0 or 1 the four coverage reads weigh 0 or 1 and the mixes pick one,
+        // so that one read at level 0 gives the same coverage. A shadow has two taps, so this saves up to six reads.
+        "    if ((w.x == 0.0 || w.x == 1.0) && (w.y == 0.0 || w.y == 1.0))\n"
+        "        return textureLod(tex, vec2(w.x == 0.0 ? t00.x : t11.x, w.y == 0.0 ? t00.y : t11.y), 0.0).a;\n"
         "    float a00 = " + std::string(tex_fn) + "(tex, vec2(t00.x, t00.y)).a;\n"
         "    float a10 = " + std::string(tex_fn) + "(tex, vec2(t11.x, t00.y)).a;\n"
         "    float a01 = " + std::string(tex_fn) + "(tex, vec2(t00.x, t11.y)).a;\n"

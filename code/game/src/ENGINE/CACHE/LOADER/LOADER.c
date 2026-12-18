@@ -208,9 +208,7 @@ void Cartridge_SubmitReadChunks(struct CartridgeReadWorker *worker, u32 source, 
 extern void osSetTimer(void *, u64, u64, void *, void *);
 extern int TextLoad_IsArtsendTexturePreviewEnabled(void);
 extern void Libultra_RunDebugLinkCommands(void);
-extern void osWritebackDCache(void *, s32);
 extern s32 __osPiRawStartDma(s32, u32, void *, u32);
-extern void osInvalDCache(void *, s32);
 extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
 
 
@@ -232,10 +230,8 @@ void Cartridge_RunReadWorkerRev1(struct CartridgeReadWorker *worker) {
             }
         } else {
             request = GUEST_PTR(msg, struct CartridgeReadRequest *);
-            osWritebackDCache(GUEST_GET(request->buffer, void *), request->size);
             __osPiRawStartDma(0, request->devAddr, GUEST_GET(request->buffer, void *), request->size);
             osRecvMesg(&worker->completionQueueStorage, &done, 1);
-            osInvalDCache(GUEST_GET(request->buffer, void *), request->size);
             if (GUEST_GET_WORD(request->replyQueue) != 0) {
                 osSendMesg(GUEST_GET(request->replyQueue, struct OSMesgQueue *), (OSMesg)GUEST_GET_WORD(request->replyMsg), 1);
             }
@@ -259,10 +255,8 @@ void Cartridge_RunReadWorkerRev1(s32 cartridgeReadWorker) {
                 Libultra_RunDebugLinkCommands();
             }
         } else {
-            osWritebackDCache(request->buffer, request->size);
             __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
             osRecvMesg(&((struct CartridgeReadWorker *)(cartridgeReadWorker))->completionQueueStorage, &done, 1);
-            osInvalDCache(request->buffer, request->size);
             if (request->replyQueue != 0) {
                 osSendMesg(request->replyQueue, request->replyMsg, 1);
             }
@@ -278,9 +272,7 @@ void Cartridge_RunReadWorkerRev1(s32 cartridgeReadWorker) {
 /* Receives read requests, transfers and acknowledges each one. The timer-message
  * handling belongs to the separate US-rev1 routine, which this item does not contain. */
 
-extern void osWritebackDCache(void *, s32);
 extern s32 __osPiRawStartDma(s32, u32, void *, u32);
-extern void osInvalDCache(void *, s32);
 extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
 
 void Cartridge_RunReadWorker(CartridgeReadWorker *worker) {
@@ -289,10 +281,8 @@ void Cartridge_RunReadWorker(CartridgeReadWorker *worker) {
 
     for (;;) {
         osRecvMesg(&worker->requestQueueStorage, &request, 1);
-        osWritebackDCache(request->buffer, request->size);
         __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
         osRecvMesg(&worker->completionQueueStorage, &done, 1);
-        osInvalDCache(request->buffer, request->size);
         if (request->replyQueue != 0) {
             osSendMesg(request->replyQueue, request->replyMsg, 1);
         }

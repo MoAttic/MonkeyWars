@@ -22,6 +22,55 @@ void harness_frames_add(HarnessFrames *frames, uint64_t interval_ns)
     frames->us[frames->count++] = us > UINT32_MAX ? UINT32_MAX : us ? (uint32_t)us : 1;
 }
 
+void harness_series_init(HarnessSeries *series, float *storage, size_t capacity)
+{
+    series->ms = storage;
+    series->count = 0;
+    series->capacity = capacity;
+    series->dropped = 0;
+}
+
+void harness_series_add(HarnessSeries *series, double ms)
+{
+    if (series->count >= series->capacity) {
+        ++series->dropped;
+        return;
+    }
+    series->ms[series->count++] = ms > 0.0 ? (float)ms : 0.0f;
+}
+
+static int by_float(const void *a, const void *b)
+{
+    const float x = *(const float *)a, y = *(const float *)b;
+    return x < y ? -1 : x > y;
+}
+
+int harness_series_compute(HarnessSeries *series, HarnessSeriesStats *stats)
+{
+    memset(stats, 0, sizeof *stats);
+    if (!series->count) return 0;
+    qsort(series->ms, series->count, sizeof *series->ms, by_float);
+    double total = 0.0;
+    for (size_t i = 0; i < series->count; ++i) total += series->ms[i];
+    size_t at = (size_t)(0.99 * (double)series->count);
+    if (at >= series->count) at = series->count - 1;
+    stats->frames = series->count;
+    stats->max_ms = series->ms[series->count - 1];
+    stats->p99_ms = series->ms[at];
+    stats->mean_ms = total / (double)series->count;
+    return 1;
+}
+
+void harness_json_series(FILE *f, HarnessSeries *series)
+{
+    fputs("{\"values\": [", f);
+    for (size_t i = 0; i < series->count; ++i) fprintf(f, "%s%.3f", i ? ", " : "", (double)series->ms[i]);
+    HarnessSeriesStats stats;
+    (void)harness_series_compute(series, &stats);
+    fprintf(f, "], \"frames\": %zu, \"max_ms\": %.3f, \"p99_ms\": %.3f, \"mean_ms\": %.3f}", stats.frames, stats.max_ms,
+            stats.p99_ms, stats.mean_ms);
+}
+
 static int by_value(const void *a, const void *b)
 {
     const uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;

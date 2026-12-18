@@ -34,6 +34,25 @@ typedef struct {
     double p90_ms, p95_ms, p99_ms, max_ms;
 } HarnessStats;
 
+/* A per frame series in milliseconds (the CPU or the GPU time of each picture), in a fixed buffer the caller owns. */
+typedef struct {
+    float *ms;
+    size_t count, capacity;
+    uint64_t dropped; /* values past the capacity */
+} HarnessSeries;
+
+typedef struct {
+    size_t frames;
+    double max_ms, p99_ms, mean_ms; /* p99 is the nearest rank, as the frame times' */
+} HarnessSeriesStats;
+
+void harness_series_init(HarnessSeries *series, float *storage, size_t capacity);
+void harness_series_add(HarnessSeries *series, double ms);
+/* Sorts the series in place. Answers 0 with no values. */
+int harness_series_compute(HarnessSeries *series, HarnessSeriesStats *stats);
+/* The series as a JSON object to f: its values in picture order, then max_ms, p99_ms and mean_ms. Sorts the series. */
+void harness_json_series(FILE *f, HarnessSeries *series);
+
 /* Sorts the frame times in place. Answers 0 with no frames. */
 int harness_stats_compute(HarnessFrames *frames, HarnessStats *stats);
 

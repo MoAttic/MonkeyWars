@@ -48,6 +48,8 @@ Other commands:
   FPS first, then the 1 percent low, 5 percent low, median and mean FPS, the 95th and 99th percentile and longest frame
   times, the peak resident memory and every screen the run showed. The run's last line and the summary table show the
   minimum and maximum FPS side by side.
+- The report's `gbi` entry counts the guest display lists the run interpreted: the graphics tasks, the GBI commands in
+  them and the commands per task. A draw that moves to native submission lowers the commands per task of its screens.
 
 ## The default set
 

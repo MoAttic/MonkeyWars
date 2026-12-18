@@ -408,6 +408,10 @@ static void write_report(void)
                "\"peak_rss_kib\": %ld, \"dropped_frames\": %llu,\n \"fps\": ",
             run.speed, wall, script->poll, rss, (unsigned long long)run.frames.dropped);
     harness_json_stats(f, &stats);
+    unsigned long long gbi_tasks = 0, gbi_commands = 0;
+    n64c_boot_frame_gbi(&gbi_tasks, &gbi_commands);
+    fprintf(f, ",\n \"gbi\": {\"tasks\": %llu, \"commands\": %llu, \"commands_per_task\": %.1f}", gbi_tasks, gbi_commands,
+            gbi_tasks ? (double)gbi_commands / (double)gbi_tasks : 0.0);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);

@@ -122,7 +122,8 @@ int n64c_cont_pak_flush(int force)
     return pak_dirty ? -1 : 0;
 }
 /* The card in the slot is the file. A file that is not there (and only that) is a new card, formatted and saved at
- * once. An existing one must be a whole 32 KiB image. Any other trouble, such as a share that answers with an error,
+ * once. An existing one must be a whole 32 KiB image or a whole DexDrive .n64 container (its 4160 byte header is kept
+ * in front of the card on every save). Any other trouble, such as a share that answers with an error,
  * leaves the slot empty with the reason on stderr and the file untouched: it is never replaced by a blank card. */
 static void pak_open(void)
 {
@@ -147,7 +148,7 @@ static void pak_open(void)
             memcpy(pak_ram, file, sizeof pak_ram);
         if (bad || got != sizeof pak_ram || more != EOF) {
             fprintf(stderr, bad ? "n64c: cannot read the Controller Pak %s; the slot stays empty\n"
-                                : "n64c: Controller Pak %s is not a 32 KiB image; the slot stays empty\n", pak_path);
+                                : "n64c: Controller Pak %s is not a 32 KiB image or a DexDrive .n64 file; the slot stays empty\n", pak_path);
             pak_path[0] = 0;
             return;
         }

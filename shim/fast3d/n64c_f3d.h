@@ -115,6 +115,15 @@ void n64c_f3d_shown_cursor(const N64cF3d *f3d, int *x, int *y);
 #define N64C_TRACE_TILES_X 16
 #define N64C_TRACE_TILES_Y 9
 void n64c_f3d_tile_hashes(const N64cF3d *f3d, uint64_t *out);
+/* Where the graphics work went since the run began, for the harness report: host time translating the lists, running
+ * the interpreter (every run, replays of interpolated pictures included) and presenting, with how many of each ran, the
+ * draw calls, target changes and world seals the interpreter made, and the frame groups that ended with how many of
+ * them could be shown interpolated. */
+typedef struct {
+    double translate_ms, run_ms, present_ms;
+    uint64_t runs, presents, draws, target_binds, world_seals, groups, usable_groups;
+} N64cF3dStageStats;
+void n64c_f3d_stage_stats(const N64cF3d *f3d, N64cF3dStageStats *out);
 int n64c_f3d_render_scale(N64cF3d *f3d, int percent, char *error, size_t capacity);
 /* Mode, size and scale together: all take, or the window is back at the mode, size and scale it had. On success
  * *effective_scale is the scale the render target really has against the window's pixels. */

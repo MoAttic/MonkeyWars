@@ -1068,12 +1068,24 @@ static struct {
     double translate = 0, run = 0, present = 0;
 } g_task_cost;
 
+// The same time since the run began, in nanoseconds with the number of timings, for the harness report
+// (n64c_f3d_stage_stats). The window above restarts every 300 tasks and these never do.
+enum F3dStage { StageTranslate, StageRun, StagePresent, StageCount };
+static uint64_t g_stage_ns[StageCount], g_stage_calls[StageCount];
+static void cost_add(F3dStage stage, double ms)
+{
+    (stage == StageTranslate ? g_task_cost.translate : stage == StageRun ? g_task_cost.run : g_task_cost.present) += ms;
+    __atomic_add_fetch(&g_stage_ns[stage], (uint64_t)(ms * 1e6), __ATOMIC_RELAXED);
+    __atomic_add_fetch(&g_stage_calls[stage], 1, __ATOMIC_RELAXED);
+}
+
 // How the frame groups ended between two boot-f3d-tasks lines: shown interpolated (usable) or the first condition that
 // kept a group from it (n64c_f3d_group_end).
 static struct {
     unsigned groups = 0, usable = 0, multi_task = 0, no_frame = 0, bad_commands = 0, inherited_colour = 0,
              no_track = 0, no_surface = 0;
 } g_interp_why;
+static unsigned g_groups_total, g_usable_total; // the same two counts since the run began, never reset
 
 static double ms_since(std::chrono::steady_clock::time_point start)
 {
@@ -1254,7 +1266,7 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
         draw.shadow = nullptr;
         const auto run_start = std::chrono::steady_clock::now();
         gfx.Run((Gfx*)f3d->wrapper, replacements, draw);
-        g_task_cost.run += ms_since(run_start);
+        cost_add(StageRun, ms_since(run_start));
         gfx.mN64cTexTaskSerial = 0;
         cover_fb = draw.cover_fb;
         cover_fade = draw.cover_fade;
@@ -1429,7 +1441,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                                retain_frame ? color_image_slot : nullptr};
     const auto translate_start = std::chrono::steady_clock::now();
     const uintptr_t* root = n64c_dl_translate(mem, dl, arena, stats, &hooks);
-    g_task_cost.translate += ms_since(translate_start);
+    cost_add(StageTranslate, ms_since(translate_start));
     f3d->capture_frame = nullptr;
     f3d->capture_targets.clear();
     if (!root)
@@ -1560,7 +1572,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     draw.shadow = shadow;
     const auto run_start = std::chrono::steady_clock::now();
     gfx.Run((Gfx*)f3d->wrapper, replacements, draw);
-    g_task_cost.run += ms_since(run_start);
+    cost_add(StageRun, ms_since(run_start));
     gfx.mN64cTexTaskSerial = 0;
     cover_fb = draw.cover_fb;
     cover_fade = draw.cover_fade;
@@ -1815,6 +1827,8 @@ extern "C" int n64c_f3d_group_end(N64cF3d* f3d)
     f3d->interp = usable;
     // Why a group could not be shown interpolated: the first failed condition of the test above.
     ++g_interp_why.groups;
+    __atomic_add_fetch(&g_groups_total, 1, __ATOMIC_RELAXED);
+    if (usable) __atomic_add_fetch(&g_usable_total, 1, __ATOMIC_RELAXED);
     if (usable) ++g_interp_why.usable;
     else if (!cur.Single()) ++g_interp_why.multi_task;
     else if (!f3d->pending_frame.root) ++g_interp_why.no_frame;
@@ -1846,6 +1860,24 @@ extern "C" uint64_t n64c_f3d_interp_select([[maybe_unused]] N64cF3d* f3d, [[mayb
 {
     f3d->active_replay = N64c::ReplayToShow(f3d->replays, physical, sequence != 0);
     return f3d->active_replay ? f3d->active_replay->serial : 0;
+}
+
+extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
+{
+    *out = {};
+    out->translate_ms = (double)__atomic_load_n(&g_stage_ns[StageTranslate], __ATOMIC_RELAXED) / 1e6;
+    out->run_ms = (double)__atomic_load_n(&g_stage_ns[StageRun], __ATOMIC_RELAXED) / 1e6;
+    out->present_ms = (double)__atomic_load_n(&g_stage_ns[StagePresent], __ATOMIC_RELAXED) / 1e6;
+    out->runs = __atomic_load_n(&g_stage_calls[StageRun], __ATOMIC_RELAXED);
+    out->presents = __atomic_load_n(&g_stage_calls[StagePresent], __ATOMIC_RELAXED);
+    out->groups = __atomic_load_n(&g_groups_total, __ATOMIC_RELAXED);
+    out->usable_groups = __atomic_load_n(&g_usable_total, __ATOMIC_RELAXED);
+    if (f3d && f3d->target_sync) {
+        const auto totals = f3d->target_sync->Totals();
+        out->draws = totals.draws;
+        out->target_binds = totals.binds;
+        out->world_seals = totals.seals;
+    }
 }
 
 extern "C" unsigned n64c_f3d_interp_active_transforms(const N64cF3d* f3d)
@@ -3016,7 +3048,7 @@ static int present(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces, uint32
 {
     const auto start = std::chrono::steady_clock::now();
     const int shown = present_picture(f3d, surfaces, phys, text, events);
-    g_task_cost.present += ms_since(start);
+    cost_add(StagePresent, ms_since(start));
     return shown;
 }
 

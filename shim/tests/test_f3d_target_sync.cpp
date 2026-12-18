@@ -686,6 +686,16 @@ int main()
     CHECK((log == std::vector<std::string>{"target 0", "target 3", "clear", "target 0"}));
     log.clear();
     CHECK(std::string(sync.GetName()) == "recorder");
+    // The totals the harness report reads keep counting across the windows the periodic log takes.
+    const auto before_totals = sync.Totals();
+    for (int i = 0; i < 3; i++)
+        sync.DrawTriangles(vertices, 84, 2);
+    CHECK(sync.TakeCounts().draws >= 3);
+    for (int i = 0; i < 2; i++)
+        sync.DrawTriangles(vertices, 84, 2);
+    CHECK(sync.Totals().draws == before_totals.draws + 5);
+    CHECK(sync.TakeCounts().draws == 2);
+    CHECK(sync.Totals().draws == before_totals.draws + 5);
     log.clear();
     sync.SetColorSamples(4);
     sync.StartDrawToFramebuffer(3, 1);

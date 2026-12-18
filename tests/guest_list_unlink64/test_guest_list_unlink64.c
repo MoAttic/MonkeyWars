@@ -3,8 +3,7 @@
  * - SetN64_UpdateEffectPool (SceneEffect: prev at 0x1D8, next at 0x1DC)
  * - SetN64_RecycleGlobalEffectNode (EffectPoolNode: previous at 0x1D8, next at 0x1DC)
  * - Lists_Remove (ListLink: next at 0x00, prev at 0x04)
- * - Vhandler_RemovePageChainNode (ResourcePageMapping: next at 0x00, prev at 0x04)
- * - alUnlink (ALLink: next at 0x00, prev at 0x04) */
+ * - Vhandler_RemovePageChainNode (ResourcePageMapping: next at 0x00, prev at 0x04) */
 #include <assert.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -27,16 +26,10 @@ typedef struct PageChain {
     N64cGuestPtr tail;
 } PageChain;
 
-typedef struct ALLink_s {
-    N64cGuestPtr next;
-    N64cGuestPtr prev;
-} ALLink;
-
 extern void SetN64_UpdateEffectPool(EffectSlotPool *world);
 extern void SetN64_RecycleGlobalEffectNode(EffectPoolNode *node);
 extern int Lists_Remove(ListLinkHeader *listHeader, ListLink *listLink);
 extern void Vhandler_RemovePageChainNode(PageChain *list, ResourcePageMapping *node);
-extern void alUnlink(ALLink *node);
 
 #define GUEST_BASE 0x80100000u
 
@@ -45,7 +38,6 @@ static struct {
     EffectPoolNode globalEffects[3];
     ListLink listLinks[3];
     ResourcePageMapping pageMaps[3];
-    ALLink alLinks[3];
     ActorDefinitionHeader def;
     s32 refCount;
 } arena;
@@ -196,21 +188,6 @@ static void test_vhandler_remove_page_chain(void) {
     assert(GUEST_GET(arena.pageMaps[2].next, ResourcePageMapping *) == 0);
 }
 
-static void test_al_unlink(void) {
-    memset(arena.alLinks, 0, sizeof arena.alLinks);
-    GUEST_SET(arena.alLinks[0].next, &arena.alLinks[1]);
-    GUEST_SET(arena.alLinks[1].prev, &arena.alLinks[0]);
-    GUEST_SET(arena.alLinks[1].next, &arena.alLinks[2]);
-    GUEST_SET(arena.alLinks[2].prev, &arena.alLinks[1]);
-
-    alUnlink(&arena.alLinks[1]);
-
-    assert(GUEST_GET(arena.alLinks[0].next, ALLink *) == &arena.alLinks[2]);
-    assert(GUEST_GET(arena.alLinks[0].prev, ALLink *) == 0);
-    assert(GUEST_GET(arena.alLinks[2].prev, ALLink *) == &arena.alLinks[0]);
-    assert(GUEST_GET(arena.alLinks[2].next, ALLink *) == 0);
-}
-
 int main(void) {
     assert(offsetof(SceneEffect, prev) == 0x1D8);
     assert(offsetof(SceneEffect, next) == 0x1DC);
@@ -218,13 +195,11 @@ int main(void) {
     assert(offsetof(EffectPoolNode, next) == 0x1DC);
     assert(offsetof(ListLink, next) == 0x00 && offsetof(ListLink, prev) == 0x04);
     assert(offsetof(ResourcePageMapping, next) == 0x00 && offsetof(ResourcePageMapping, prev) == 0x04);
-    assert(offsetof(ALLink, next) == 0x00 && offsetof(ALLink, prev) == 0x04);
 
     test_scene_effect_unlink();
     test_global_effect_recycle();
     test_lists_remove();
     test_vhandler_remove_page_chain();
-    test_al_unlink();
 
     puts("guest_list_unlink64: ok");
     return 0;

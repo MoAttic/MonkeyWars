@@ -168,9 +168,9 @@ void harness_combat_pad(int pad, long poll, HarnessPad *out)
     const long t = poll + 37L * pad;
     memset(out, 0, sizeof *out);
     out->x = (int8_t)triangle(t, 90 + 14 * pad, 60);      /* turn back and forth */
-    out->y = 0; /* the stick's Y pitches the camera in Turok's default controls: held level, the view keeps the horizon */
-    out->buttons |= HARNESS_CU;                            /* move forward on the C buttons */
-    if ((t / 150) % 5 == 4) out->buttons |= HARNESS_CD;    /* back off now and then */
+    /* The stick walks (Y forward and back) and turns (X). C up and C down look up and down, so a held C up pitches the
+     * view into the ceiling: no combat pad presses either. */
+    out->y = (int8_t)((t / 150) % 5 == 4 ? -50 : 70);      /* run forward, back off now and then */
     if ((t / 40) % 3 == 1) out->buttons |= HARNESS_CL;     /* strafe left */
     if ((t / 55) % 4 == 2) out->buttons |= HARNESS_CR;     /* strafe right */
     if (t % 30 < 22) out->buttons |= HARNESS_Z;            /* fire in bursts */

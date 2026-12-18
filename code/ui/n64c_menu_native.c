@@ -278,6 +278,7 @@ void n64c_menu_ed_default_options(N64cOptions *o)
     o->menu_cursor = 1;
     o->brightness = N64C_BRIGHTNESS_DEFAULT;
     o->weapon_models = N64C_WEAPON_MODELS_HIGH;
+    o->advanced_video.value[N64C_DYNAMIC_LIGHTING] = 1;
     o->three_player_layout = N64C_THREE_PLAYER_CENTRE;
     o->base_version = n64c_base_version_running();
 }

@@ -843,7 +843,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         ready = CL_ResolutionInit(&settings.resolution, common, apply_resolution, &settings) &&
             In_BindingsInit(&settings.bindings, common, &settings.live) &&
             In_BindingMenuInit(&settings.binding_menu, &settings.bindings) &&
-            CL_FramerateInit(&settings.framerate, common, 0, NULL,
+            CL_FramerateInit(&settings.framerate, common, 1, NULL,
                 apply_framerate, save_settings, &settings) &&
             CL_FramerateInitDisplay(&common->cvars);
     if (ready)

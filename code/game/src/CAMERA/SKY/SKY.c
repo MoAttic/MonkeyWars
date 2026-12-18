@@ -22,6 +22,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
+#include "render/native_sky_data.h"
 
 /* 8023A284_4.CPP */
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -31,22 +32,15 @@ extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
     AnimationInfo animation;
     CVector3 points[5];
-    f32 red[5], green[5], blue[5], alpha[5];
-    CVector3 triangle[3];
-    CVector3 texcoord[3];
-    f32 triRed[3], triGreen[3], triBlue[3], triAlpha[3];
-    CVector3 edge0, edge1, normal;
     u8 center[3], rim[3];
-    s32 below;
     void *resource;
     CROMSkyLayer *descriptor;
     s32 frameIndex, scaleS, scaleT;
     u8 *frame;
     f32 phase, fadeRange, fadeOffset;
     s32 format;
-    s32 i, face, first, second, third;
-    f32 scale, texturePeriod, wrapPeriod, distance, fade, depth, t;
-    f32 maxS, minS, maxT, minT, shiftS, shiftT, factor;
+    s32 i, face;
+    f32 scale, distance, fade, depth, t;
     UnitVtx *vertex;
 
     resource = Textload_RequestTextureVariation(object->texture, -1);
@@ -85,8 +79,6 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
 #endif
                 frameIndex, 0,
                 scaleS, scaleT, 0, 0, 15);
-            texturePeriod = 5120.0f;
-            wrapPeriod = 10240.0f;
 #if __SIZEOF_POINTER__ > 4
             frame = GUEST_GET(animation.frames, u8 *);
 #else
@@ -118,9 +110,7 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 rim[0] = 255; rim[1] = 255; rim[2] = 255;
                 break;
             }
-            below = 1;
             depth = object->depth;
-            if (!(view->fan[0].y < (view->fan[1].y + view->fan[2].y + view->fan[3].y + view->fan[4].y) * 0.25f)) below = 0;
             distance = view->fan[0].y - depth;
             fade = descriptor->alpha;
             if (distance < 0.0f) distance = -distance;
@@ -135,10 +125,6 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                 points[i].x = view->fan[i].x;
                 points[i].y = depth;
                 points[i].z = view->fan[i].z;
-                red[i] = i == 0 ? center[0] : rim[0];
-                green[i] = i == 0 ? center[1] : rim[1];
-                blue[i] = i == 0 ? center[2] : rim[2];
-                alpha[i] = i == 0 ? fade : 0.0f;
             }
             for (i = 1; i < 5; i++) {
                 t = Visdata_GetPlaneSegmentFraction(view->clipPlane, &points[0].x, &points[i].x);
@@ -147,83 +133,54 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     points[i].z = points[0].z + t * (points[i].z - points[0].z);
                 }
             }
-            for (face = 0; face < 4; face++) {
-                switch (face) {
-                case 0:
-                default: first = 0; second = 1; third = 3; break;
-                case 1: first = 0; second = 3; third = 4; break;
-                case 2: first = 0; second = 4; third = 2; break;
-                case 3: first = 0; second = 2; third = 1; break;
+            {
+                N64cSkyFanInput fanInput;
+                N64cSkyVertex built[3 * N64C_SKY_FAN_MAX_TRIANGLES];
+                uint8_t builtFace[N64C_SKY_FAN_MAX_TRIANGLES];
+                size_t built_triangles;
+                size_t triangleIndex;
+                for (i = 0; i < 5; i++) {
+                    fanInput.points[i].x = points[i].x;
+                    fanInput.points[i].y = points[i].y;
+                    fanInput.points[i].z = points[i].z;
                 }
-                triangle[0] = points[first];
-                triangle[1] = points[second];
-                triangle[2] = points[third];
-                Graphu64_SubtractVectors(&edge0, &triangle[1], &triangle[0]);
-                Graphu64_SubtractVectors(&edge1, &triangle[2], &triangle[1]);
-                Graphu64_CrossVectors(&normal, &edge0, &edge1);
-                if (normal.y <= 0.0f) {
-                    if (below != 1) goto draw_face;
-                } else {
-                    if (below != 0) {
-draw_face:
-                        triRed[0] = red[first]; triRed[1] = red[second]; triRed[2] = red[third];
-                        triGreen[0] = green[first]; triGreen[1] = green[second]; triGreen[2] = green[third];
-                        triBlue[0] = blue[first]; triBlue[1] = blue[second]; triBlue[2] = blue[third];
-                        triAlpha[0] = alpha[first]; triAlpha[1] = alpha[second]; triAlpha[2] = alpha[third];
-                        texcoord[0] = points[first];
-                        texcoord[1] = points[second];
-                        texcoord[2] = points[third];
-                        for (i = 0; i < 3; i++) {
-                            texcoord[i].x -= triangle[0].x * 0.5f;
-                            texcoord[i].z -= triangle[0].z * 0.5f;
-                            texcoord[i].x += object->offsetS;
-                            texcoord[i].z += object->offsetT;
-                        }
-                        maxS = texcoord[2].x;
-                        if (!(texcoord[1].x <= maxS)) maxS = texcoord[1].x;
-                        if (!(texcoord[0].x <= maxS)) maxS = texcoord[0].x;
-                        minS = texcoord[2].x;
-                        if (!(minS <= texcoord[1].x)) minS = texcoord[1].x;
-                        if (!(minS <= texcoord[0].x)) minS = texcoord[0].x;
-                        maxT = texcoord[2].z;
-                        if (!(texcoord[1].z <= maxT)) maxT = texcoord[1].z;
-                        if (!(texcoord[0].z <= maxT)) maxT = texcoord[0].z;
-                        minT = texcoord[2].z;
-                        if (!(minT <= texcoord[1].z)) minT = texcoord[1].z;
-                        if (!(minT <= texcoord[0].z)) minT = texcoord[0].z;
-                        if (wrapPeriod <= maxS) shiftS = (s32)(maxS / wrapPeriod) * -wrapPeriod;
-                        else if (minS <= -wrapPeriod) shiftS = (s32)(minS / wrapPeriod) * wrapPeriod;
-                        else shiftS = 0.0f;
-                        if (wrapPeriod <= maxT) shiftT = (s32)(maxT / wrapPeriod) * -wrapPeriod;
-                        else if (minT <= -wrapPeriod) shiftT = (s32)(minT / wrapPeriod) * wrapPeriod;
-                        else shiftT = 0.0f;
-                        for (i = 0; i < 3; i++) {
-                            vertex = i + &object->vertices[g_lightingBufferIndex][face * 3];
-                            vertex->flag = 0;
-                            vertex->x = (s32)triangle[i].x;
-                            vertex->y = (s32)triangle[i].y;
-                            vertex->z = (s32)triangle[i].z;
-                            factor = 16384.0f / texturePeriod;
-                            vertex->s = (s32)((texcoord[i].x + shiftS) * factor);
-                            vertex->t = (s32)((texcoord[i].z + shiftT) * factor);
-                            vertex->r = (u32)triRed[i];
-                            vertex->g = (u32)triGreen[i];
-                            vertex->b = (u32)triBlue[i];
-                            vertex->a = (u32)triAlpha[i];
-                        }
+                fanInput.fan_centre_y = view->fan[0].y;
+                fanInput.fan_rim_y_sum = view->fan[1].y + view->fan[2].y + view->fan[3].y + view->fan[4].y;
+                for (i = 0; i < 3; i++) {
+                    fanInput.centre[i] = center[i];
+                    fanInput.rim[i] = rim[i];
+                }
+                fanInput.fade = fade;
+                fanInput.offset_s = object->offsetS;
+                fanInput.offset_t = object->offsetT;
+                built_triangles = n64c_sky_fan_build(&fanInput, built, builtFace);
+                for (triangleIndex = 0; triangleIndex < built_triangles; triangleIndex++) {
+                    face = builtFace[triangleIndex];
+                    for (i = 0; i < 3; i++) {
+                        vertex = i + &object->vertices[g_lightingBufferIndex][face * 3];
+                        vertex->flag = 0;
+                        vertex->x = built[triangleIndex * 3 + i].x;
+                        vertex->y = built[triangleIndex * 3 + i].y;
+                        vertex->z = built[triangleIndex * 3 + i].z;
+                        vertex->s = built[triangleIndex * 3 + i].s;
+                        vertex->t = built[triangleIndex * 3 + i].t;
+                        vertex->r = built[triangleIndex * 3 + i].r;
+                        vertex->g = built[triangleIndex * 3 + i].g;
+                        vertex->b = built[triangleIndex * 3 + i].b;
+                        vertex->a = built[triangleIndex * 3 + i].a;
+                    }
 #if __SIZEOF_POINTER__ > 4
-                        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
+                    gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
 #else
 #line 186
-                        gSPVertex(g_displayListCursor++, &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
+                    gSPVertex(g_displayListCursor++, &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
 #endif
 #if __SIZEOF_POINTER__ > 4
-                        gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0);
+                    gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0);
 #else
 #line 187
-                        gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
+                    gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
 #endif
-                    }
                 }
             }
         }

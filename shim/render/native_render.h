@@ -18,10 +18,10 @@ typedef struct {
     uint8_t g;
     uint8_t b;
     uint8_t a;
-    int32_t left;
-    int32_t top;
-    int32_t right;
-    int32_t bottom;
+    float left; /* in the reference space, whole numbers for a queued overlay, any value for a placed fill */
+    float top;
+    float right;
+    float bottom;
     int32_t ref_width;
     int32_t ref_height;
 } N64cNativeOverlay;
@@ -35,10 +35,45 @@ typedef struct {
     R_Batch *batches;
     size_t capacity; /* overlays the arrays hold */
     R_DrawState draw_states[1];
+    R_Texture textures[1]; /* the texture of a sprite list, which the built mesh points to until the scratch is reused */
 } N64cNativeRenderScratch;
 
 /* Frees the arrays of a scratch and leaves it zeroed, ready to be used again. */
 void n64c_native_render_scratch_release(N64cNativeRenderScratch *scratch);
+
+/* Native textures. A texture is registered once by its content: the same width, height and RGBA8 bytes give the same id
+ * on every call, and the registry holds one immutable copy for as long as the process runs, so the pointer in an
+ * R_Texture it hands out stays valid and a draw can name the texture by its id (24 bits). The registry grows as needed. */
+#define N64C_NATIVE_TEXTURE_MAX_ID 0xffffffu
+
+/* Registers a texture and returns its id (1 or more), or 0 when the size is empty or past the renderer's bounds or memory
+ * ran out. The pixels are copied, rows top to bottom, 4 bytes a pixel. */
+uint32_t n64c_native_texture_register(uint32_t width, uint32_t height, const uint8_t *rgba8);
+
+/* The registered texture of an id. False for an id that was never handed out. */
+bool n64c_native_texture_get(uint32_t id, R_Texture *out);
+
+/* How many distinct textures are registered. */
+size_t n64c_native_texture_count(void);
+
+/* One textured rectangle of a draw, in the guest's reference space (N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT). The
+ * texture area u0,v0 to u1,v1 is in texels of the registered texture and is drawn modulated by the colour. */
+typedef struct {
+    uint32_t texture;
+    float left, top, right, bottom;
+    float u0, v0, u1, v1;
+    uint8_t r, g, b, a;
+    bool linear;
+    int32_t ref_width;
+    int32_t ref_height;
+} N64cNativeSprite;
+
+/* Builds the R_CommandList of one textured rectangle on a viewport, as n64c_native_render_build_overlay_list builds a
+ * fill. False when the texture is unknown, the rectangle or texture area is empty, or the texture area lies outside the
+ * texture. */
+bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32_t viewport_width,
+                                          uint32_t viewport_height, N64cNativeRenderScratch *scratch,
+                                          R_CommandList *out_list, R_RenderStats *out_stats);
 
 /* Clears pending native overlays and resets last telemetry snapshot. The queue has no fixed size (ruling 2143). */
 void n64c_native_render_reset(void);

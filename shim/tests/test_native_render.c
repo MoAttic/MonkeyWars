@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void check(int cond, const char *msg) {
     if (!cond) {
@@ -176,9 +177,73 @@ int main(void) {
     n64c_native_render_set_widescreen(true);
     check(n64c_native_render_fill_in_list_exact(0, 0, 320, 240) && n64c_native_render_fill_in_list_exact(0, 0, 500, 300),
           "a fill over the whole widescreen picture is exact");
-    check(!n64c_native_render_fill_in_list_exact(10, 20, 30, 40) && !n64c_native_render_fill_in_list_exact(0, 0, 320, 200),
-          "a smaller fill on a widescreen picture keeps the guest's fill");
+    check(n64c_native_render_fill_in_list_exact(10, 20, 30, 40) && n64c_native_render_fill_in_list_exact(0, 0, 320, 200),
+          "a smaller fill on a widescreen picture is placed by the renderer");
     n64c_native_render_set_widescreen(false);
+
+    /* Textures register once by content. */
+    {
+        uint8_t red[4 * 4 * 4], blue[4 * 4 * 4];
+        for (int i = 0; i < 16; ++i) {
+            red[i * 4 + 0] = 255, red[i * 4 + 1] = 0, red[i * 4 + 2] = 0, red[i * 4 + 3] = 255;
+            blue[i * 4 + 0] = 0, blue[i * 4 + 1] = 0, blue[i * 4 + 2] = 255, blue[i * 4 + 3] = 255;
+        }
+        const size_t before = n64c_native_texture_count();
+        const uint32_t a = n64c_native_texture_register(4, 4, red);
+        check(a != 0 && n64c_native_texture_count() == before + 1, "a texture registers");
+        check(n64c_native_texture_register(4, 4, red) == a && n64c_native_texture_count() == before + 1,
+              "the same content gives the same id and no new texture");
+        const uint32_t b = n64c_native_texture_register(4, 4, blue);
+        check(b != 0 && b != a && n64c_native_texture_count() == before + 2, "other content gets another id");
+        check(n64c_native_texture_register(2, 8, red) != a, "the same bytes at another size are another texture");
+        check(n64c_native_texture_register(0, 4, red) == 0 && n64c_native_texture_register(4, 4, NULL) == 0 &&
+                  n64c_native_texture_register(UINT32_MAX, UINT32_MAX, red) == 0,
+              "an empty texture or one whose byte count overflows is refused");
+        R_Texture first;
+        check(n64c_native_texture_get(a, &first) && first.width == 4 && first.height == 4 &&
+                  first.rgba8 != red && !memcmp(first.rgba8, red, sizeof(red)),
+              "the registry holds its own copy");
+        check(!n64c_native_texture_get(0, &first) && !n64c_native_texture_get(0xffffffu, &first),
+              "an id never handed out is unknown");
+        /* Thousands of textures: no fixed limit, every id keeps its pixels and its place. */
+        uint8_t unique[2 * 2 * 4] = {0};
+        uint32_t ids[3000];
+        for (uint32_t i = 0; i < 3000; ++i) {
+            memcpy(unique, &i, sizeof(i));
+            unique[7] = 255;
+            ids[i] = n64c_native_texture_register(2, 2, unique);
+            check(ids[i] != 0, "a large set of textures keeps registering");
+        }
+        R_Texture again;
+        check(n64c_native_texture_get(a, &again) && again.rgba8 == first.rgba8,
+              "a texture does not move while the registry grows");
+        for (uint32_t i = 0; i < 3000; i += 499) {
+            memcpy(unique, &i, sizeof(i));
+            unique[7] = 255;
+            check(n64c_native_texture_register(2, 2, unique) == ids[i], "a grown registry finds its textures");
+        }
+
+        /* A sprite builds one textured quad with no guest commands. */
+        N64cNativeSprite sprite = {.texture = a, .left = 10, .top = 20, .right = 30, .bottom = 40, .u0 = 0, .v0 = 0,
+                                   .u1 = 4, .v1 = 4, .r = 255, .g = 255, .b = 255, .a = 255, .linear = false,
+                                   .ref_width = 320, .ref_height = 240};
+        R_RenderStats sprite_stats;
+        check(n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, &sprite_stats) &&
+                  R_Validate(&list) && sprite_stats.triangle_count == 2 && sprite_stats.retired_gbi_commands == 0 &&
+                  list.passes[0].mesh.texture_count == 1 &&
+                  list.passes[0].mesh.textures[0].rgba8 == first.rgba8,
+              "a sprite builds a one quad list that names the registered texture");
+        check(list.passes[0].mesh.vertices[0].position[0] == 2.0f * 20.0f / 640.0f - 1.0f &&
+                  list.passes[0].mesh.vertices[0].uv[0] == 0.0f && list.passes[0].mesh.vertices[2].uv[0] == 1.0f,
+              "the quad lands at the scaled rectangle and spans the texture area");
+        sprite.u1 = 5;
+        check(!n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, NULL),
+              "a texture area outside the texture is refused");
+        sprite.u1 = 4;
+        sprite.texture = 0;
+        check(!n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, NULL),
+              "an unknown texture is refused");
+    }
     R_Free(&list);
     n64c_native_render_scratch_release(&scratch);
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");

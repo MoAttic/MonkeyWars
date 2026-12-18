@@ -234,10 +234,9 @@ bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t ri
     const int32_t most = 1023; /* the list holds each edge in 10 bits */
     if (left < 0 || top < 0 || right > most || bottom > most || right <= left || bottom <= top)
         return false;
-    /* A fill over the whole picture lands the same on a widescreen picture, which the interpreter widens to the whole
-     * window (test_f3d_native_seam wide). A smaller one is placed by its own rules there and its edges differ. */
-    const bool whole = left <= 0 && top <= 0 && right >= N64C_NATIVE_REF_WIDTH && bottom >= N64C_NATIVE_REF_HEIGHT;
-    return whole || !atomic_load(&g_widescreen);
+    /* On a widescreen picture the renderer places the fill by the interpreter's own rules (native_place.h), so a fill of
+     * any size lands where the guest's would (test_f3d_native_seam placement cases). */
+    return true;
 }
 
 void n64c_native_render_submit_transition_overlay(uint8_t r, uint8_t g, uint8_t b, uint8_t a,
@@ -428,6 +427,187 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
     if (used)
         *used = next;
     if (!added || !R_Validate(out_list))
+        return false;
+    if (out_stats)
+        R_ComputeStats(out_list, out_stats);
+    return true;
+}
+
+/* The texture registry. Entries hold their pixels apart from the entry array, so growing the array never moves a texture
+ * a draw may still read. Slots is an open addressed table of entry numbers plus one (0 is empty) that doubles with the
+ * count. Both live under the render lock. */
+typedef struct {
+    uint64_t hash;
+    uint32_t width;
+    uint32_t height;
+    uint8_t *rgba8;
+} NativeTexture;
+static NativeTexture *g_textures;
+static size_t g_texture_count, g_texture_cap;
+static uint32_t *g_texture_slots;
+static size_t g_texture_slot_cap;
+static uint64_t g_texture_bytes;
+
+static uint64_t texture_hash(uint32_t width, uint32_t height, const uint8_t *rgba8, size_t bytes) {
+    uint64_t hash = UINT64_C(1469598103934665603);
+    const uint32_t dims[2] = {width, height};
+    const uint8_t *dim_bytes = (const uint8_t *)dims;
+    for (size_t i = 0; i < sizeof(dims); ++i)
+        hash = (hash ^ dim_bytes[i]) * UINT64_C(1099511628211);
+    for (size_t i = 0; i < bytes; ++i)
+        hash = (hash ^ rgba8[i]) * UINT64_C(1099511628211);
+    return hash;
+}
+
+/* Rebuilds the slot table for at least count entries. Call with the lock held. False when memory ran out. */
+static bool texture_slots_grow(size_t count) {
+    size_t cap = g_texture_slot_cap ? g_texture_slot_cap : 256;
+    while (cap < count * 2 + 2) {
+        if (cap > SIZE_MAX / 4)
+            return false;
+        cap *= 2;
+    }
+    if (cap == g_texture_slot_cap)
+        return true;
+    uint32_t *slots = calloc(cap, sizeof(*slots));
+    if (!slots)
+        return false;
+    for (size_t i = 0; i < g_texture_count; ++i) {
+        size_t at = (size_t)g_textures[i].hash & (cap - 1);
+        while (slots[at])
+            at = (at + 1) & (cap - 1);
+        slots[at] = (uint32_t)(i + 1);
+    }
+    free(g_texture_slots);
+    g_texture_slots = slots;
+    g_texture_slot_cap = cap;
+    return true;
+}
+
+uint32_t n64c_native_texture_register(uint32_t width, uint32_t height, const uint8_t *rgba8) {
+    if (!rgba8 || !width || !height || (size_t)width > SIZE_MAX / 4u / height)
+        return 0; /* no fixed size: only a texture whose byte count overflows is refused */
+    const size_t bytes = (size_t)width * height * 4u;
+    const uint64_t hash = texture_hash(width, height, rgba8, bytes);
+    uint32_t id = 0;
+    pthread_mutex_lock(&g_native_render_lock);
+    if (g_texture_slot_cap) {
+        size_t at = (size_t)hash & (g_texture_slot_cap - 1);
+        while (g_texture_slots[at]) {
+            const NativeTexture *entry = &g_textures[g_texture_slots[at] - 1];
+            if (entry->hash == hash && entry->width == width && entry->height == height &&
+                !memcmp(entry->rgba8, rgba8, bytes)) {
+                id = g_texture_slots[at];
+                break;
+            }
+            at = (at + 1) & (g_texture_slot_cap - 1);
+        }
+    }
+    if (!id && g_texture_count < N64C_NATIVE_TEXTURE_MAX_ID && texture_slots_grow(g_texture_count + 1)) {
+        uint8_t *copy = malloc(bytes);
+        bool room = copy != NULL;
+        if (room && g_texture_count == g_texture_cap) {
+            const size_t cap = g_texture_cap ? g_texture_cap * 2 : 64;
+            NativeTexture *grown = cap > g_texture_cap && cap <= SIZE_MAX / sizeof(*grown)
+                                       ? realloc(g_textures, cap * sizeof(*grown))
+                                       : NULL;
+            if (grown) {
+                g_textures = grown;
+                g_texture_cap = cap;
+            } else {
+                room = false;
+            }
+        }
+        if (room) {
+            memcpy(copy, rgba8, bytes);
+            g_textures[g_texture_count] = (NativeTexture){hash, width, height, copy};
+            size_t at = (size_t)hash & (g_texture_slot_cap - 1);
+            while (g_texture_slots[at])
+                at = (at + 1) & (g_texture_slot_cap - 1);
+            id = (uint32_t)++g_texture_count;
+            g_texture_slots[at] = id;
+            g_texture_bytes += bytes;
+        } else {
+            free(copy);
+        }
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+    return id;
+}
+
+bool n64c_native_texture_get(uint32_t id, R_Texture *out) {
+    bool found = false;
+    pthread_mutex_lock(&g_native_render_lock);
+    if (id && id <= g_texture_count) {
+        const NativeTexture *entry = &g_textures[id - 1];
+        if (out)
+            *out = (R_Texture){.width = entry->width, .height = entry->height, .rgba8 = entry->rgba8};
+        found = true;
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+    return found;
+}
+
+size_t n64c_native_texture_count(void) {
+    pthread_mutex_lock(&g_native_render_lock);
+    const size_t count = g_texture_count;
+    pthread_mutex_unlock(&g_native_render_lock);
+    return count;
+}
+
+bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32_t viewport_width,
+                                          uint32_t viewport_height, N64cNativeRenderScratch *scratch,
+                                          R_CommandList *out_list, R_RenderStats *out_stats) {
+    R_Texture image;
+    if (!sprite || !scratch || !out_list || !viewport_width || !viewport_height || sprite->ref_width <= 0 ||
+        sprite->ref_height <= 0 || sprite->right <= sprite->left || sprite->bottom <= sprite->top ||
+        sprite->u1 <= sprite->u0 || sprite->v1 <= sprite->v0 || !n64c_native_texture_get(sprite->texture, &image) ||
+        !scratch_reserve(scratch, 1))
+        return false;
+    scratch->draw_states[0] = (R_DrawState){.depth_test = false,
+                                            .depth_write = false,
+                                            .cull_mode = R_CULL_NONE,
+                                            .blend_mode = R_BLEND_ALPHA,
+                                            .alpha_compare = R_ALPHA_COMPARE_NONE,
+                                            .alpha_cutoff = 0.0f,
+                                            .sampler = {.wrap_u = R_WRAP_CLAMP,
+                                                        .wrap_v = R_WRAP_CLAMP,
+                                                        .filter = sprite->linear ? R_FILTER_LINEAR : R_FILTER_NEAREST}};
+    const float clear_zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    R_Begin(out_list, clear_zero);
+    out_list->retired_gbi_commands = 0;
+    const float sx = (float)viewport_width / (float)sprite->ref_width;
+    const float sy = (float)viewport_height / (float)sprite->ref_height;
+    const R_UIRect dst = {.x = sprite->left * sx,
+                          .y = sprite->top * sy,
+                          .width = (sprite->right - sprite->left) * sx,
+                          .height = (sprite->bottom - sprite->top) * sy};
+    const R_UIRect src = {.x = sprite->u0,
+                          .y = sprite->v0,
+                          .width = sprite->u1 - sprite->u0,
+                          .height = sprite->v1 - sprite->v0};
+    const R_UIPaint paint = {.rgba = {(float)sprite->r / 255.0f, (float)sprite->g / 255.0f,
+                                      (float)sprite->b / 255.0f, (float)sprite->a / 255.0f},
+                             .wrap_u = R_WRAP_CLAMP,
+                             .wrap_v = R_WRAP_CLAMP,
+                             .filter = sprite->linear ? R_FILTER_LINEAR : R_FILTER_NEAREST,
+                             .alpha_mode = R_ALPHA_BLEND,
+                             .alpha_cutoff = 0.0f};
+    const R_UIBuffers buffers = {.vertices = scratch->vertices,
+                                 .vertex_capacity = 4,
+                                 .indices = scratch->indices,
+                                 .index_capacity = 6,
+                                 .materials = scratch->materials,
+                                 .material_capacity = 1,
+                                 .batches = scratch->batches,
+                                 .batch_capacity = 1};
+    R_UIBuilder builder;
+    R_Mesh mesh;
+    scratch->textures[0] = image; /* the mesh keeps a pointer to its textures, so they live in the scratch, not here */
+    if (!R_UIBegin(&builder, &buffers, scratch->textures, 1, (float)viewport_width, (float)viewport_height) ||
+        !R_UIAddQuad(&builder, 0, dst, src, &paint) || !R_UIFinish(&builder, &mesh) ||
+        !submit_overlay_pass(out_list, &mesh, scratch->draw_states, viewport_width, viewport_height) ||
+        !R_Validate(out_list))
         return false;
     if (out_stats)
         R_ComputeStats(out_list, out_stats);

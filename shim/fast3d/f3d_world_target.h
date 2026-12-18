@@ -283,7 +283,8 @@ inline const char* WorldCoverVertex()
 // (first tile x and y, columns, rows). A tile whose every pixel the seal would leave unwritten (WorldTileClean's test
 // made for the whole tile, and the tile wholly inside bounds) collapses to a point, so the rasterizer draws no pixel
 // of it. The other tiles run the seal's fragment shader, which makes the exact per pixel test. The shared uniforms
-// (tile_range, bounds, origin) are the seal fragment shader's own.
+// (tile_range, bounds, origin) are the seal fragment shader's own, declared with the same type and precision. The
+// tiles are the dilated flag texture's, which SealTileFlags fills for exactly the tiles of the seal's bounds.
 inline const char* WorldSealGridVertex()
 {
     return R"(

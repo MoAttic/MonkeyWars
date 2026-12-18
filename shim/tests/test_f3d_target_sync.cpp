@@ -158,6 +158,76 @@ static void draw_counts_name_triangles_font_and_small_draws()
     CHECK(timer.Take().count[(int)N64c::F3dPass::DepthClear] == 1);
 }
 
+// A range drawn in place is sealed over the pixels its triangles reach, not over the whole scissor they were drawn
+// under: a small view in a full screen scissor costs a small seal. A draw whose vertices cannot be bounded keeps the
+// whole scissor, and a draw whose triangles lie outside the scissor seals nothing.
+static void seal_covers_what_the_triangles_reach(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 1280, 800);
+    sync.SetViewport(0, 0, 1280, 800);
+    sync.ConfigureWorldPass(&world, 3, 100, false);
+    // Six vertices of 14 floats, clip positions spanning x -0.5 to 0.5 and y -0.25 to 0.25 at w 2.
+    float vertices[84] = {};
+    const float xs[6] = {-1, 1, 1, -1, 1, -1}, ys[6] = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f};
+    for (int i = 0; i < 6; ++i) {
+        vertices[i * 14 + 0] = xs[i];
+        vertices[i * 14 + 1] = ys[i];
+        vertices[i * 14 + 3] = 2.0f;
+    }
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.SetScissor(0, 0, 1280, 800);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    // x 320 to 960 and y 300 to 500, each side grown by the widest seal reach and a pixel.
+    CHECK(world.clip.x == 303 && world.clip.y == 283 && world.clip.width == 674 && world.clip.height == 234);
+    CHECK(sync.TakeCounts().seal_pixels == 674u * 234u);
+
+    // A second draw in the range grows the sealed area to the union of both boxes.
+    for (int i = 0; i < 6; ++i) vertices[i * 14 + 0] += 1.0f;
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.DrawTriangles(vertices, 84, 2);
+    for (int i = 0; i < 6; ++i) vertices[i * 14 + 0] -= 2.0f;
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    CHECK(world.clip.x == 0 && world.clip.width == 1280 - 0 && world.clip.y == 283 && world.clip.height == 234);
+
+    // A vertex behind the eye leaves the whole scissor, as does a buffer of no whole vertices.
+    vertices[3] = -1.0f;
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    CHECK(world.clip.x == 0 && world.clip.y == 0 && world.clip.width == 1280 && world.clip.height == 800);
+    log.clear();
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.DrawTriangles(vertices, 83, 2);
+    sync.EndWorld();
+    CHECK(world.clip.width == 1280 && world.clip.height == 800);
+
+    // Triangles wholly outside the scissor leave nothing to seal.
+    for (int i = 0; i < 6; ++i) {
+        vertices[i * 14 + 0] = xs[i];
+        vertices[i * 14 + 3] = 2.0f;
+    }
+    sync.SetScissor(1000, 0, 280, 800);
+    log.clear();
+    sync.BeginWorld();
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.SetScissor(0, 0, 100, 800);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.EndWorld();
+    for (const std::string& call : log) CHECK(call.rfind("seal", 0) != 0);
+    inner.log = nullptr;
+}
+
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on
 // any frame. Each range is sealed on the surface it drew into, over the union of its draws' scissors, live and under the
 // pause menu that draws after the range closes. The seal reads the surface's own colour and depth textures in place.
@@ -695,6 +765,7 @@ int main()
     draw_counts_name_triangles_font_and_small_draws();
     world_clip_is_the_union_of_the_draws(inner, world);
     native_scale_world_is_sealed_in_place(inner);
+    seal_covers_what_the_triangles_reach(inner);
     split_screen_views_seal_in_place_per_clip(inner);
     new_images_start_cleared(inner);
     seal_reach_follows_the_n64_scale(inner);

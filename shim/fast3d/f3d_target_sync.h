@@ -37,6 +37,8 @@ struct F3dDrawCounts {
     // CPU, multisample resolves, and target (re)allocations. The largest tracked colour target is in pixels.
     uint32_t copies = 0, clears = 0, depth_clears = 0, readbacks = 0, resolves = 0, reallocations = 0;
     uint64_t largest_target = 0;
+    // The pixels the world seals covered, each clipped to its surface.
+    uint64_t seal_pixels = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -72,7 +74,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         seal_fb = -1;
         seal_samples = 0;
         seal_clip = {};
-        seal_drawn = seal_mixed = false;
+        seal_drawn = seal_mixed = seal_has_clip = false;
     }
     F3dWorldResult EndWorld()
     {
@@ -152,9 +154,15 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             world_clip = world_drawn ? UnionRect(world_clip, scissor) : scissor;
             world_drawn = true;
         }
-        // A range drawn in place is sealed on its one surface, over the union of its draws' scissors.
+        // A range drawn in place is sealed on its one surface, over the union of the pixels its draws reach: the box of
+        // each draw's triangles, grown by the widest gap the seal closes, inside the draw's scissor. A draw whose
+        // triangles cannot be bounded reaches its whole scissor, as before.
         if (in_world && !world_bound && scissor.width > 0 && scissor.height > 0) {
-            seal_clip = seal_drawn ? UnionRect(seal_clip, scissor) : scissor;
+            const F3dWorldRect drawn = F3dDrawnRect(b, n, t, viewport, scissor, kMaxSealReach + 1);
+            if (drawn.width > 0 && drawn.height > 0) {
+                seal_clip = seal_has_clip ? UnionRect(seal_clip, drawn) : drawn;
+                seal_has_clip = true;
+            }
             if (!seal_drawn) {
                 seal_id = drawing_id;
                 seal_fb = drawing_fb;
@@ -351,7 +359,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     // seal reads that surface's colour and depth textures in place (before MSAA resolve when multisampled).
     void SealInPlace()
     {
-        if (!seal_drawn || seal_mixed || bound_id != seal_fb || bound_id <= 0) return;
+        if (!seal_drawn || !seal_has_clip || seal_mixed || bound_id != seal_fb || bound_id <= 0) return;
         const auto surface = color_surfaces.find(seal_id);
         if (surface == color_surfaces.end()) return;
         const bool msaa = seal_fb == surface->second.draw && seal_samples > 1;
@@ -366,6 +374,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             world_pass->SealInPlace(textures, seal_clip);
         }
         ++counts.seals;
+        const F3dWorldRect sealed = IntersectRect(seal_clip, {0, 0, width, height});
+        counts.seal_pixels += (uint64_t)sealed.width * (uint64_t)sealed.height;
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
     }
@@ -433,7 +443,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     F3dWorldRect viewport{}, scissor{}, world_clip{};
     int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
     uint32_t drawing_samples = 0, seal_samples = 0;
-    bool seal_drawn = false, seal_mixed = false;
+    bool seal_drawn = false, seal_mixed = false, seal_has_clip = false;
     F3dWorldRect seal_clip{};
     std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far
 };

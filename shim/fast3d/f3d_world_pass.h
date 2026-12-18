@@ -2,6 +2,8 @@
 // The world pass contract between F3dTargetSync (which drives it) and F3dWorldTarget (which draws it).
 #pragma once
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 namespace N64c {
@@ -21,6 +23,35 @@ inline F3dWorldRect IntersectRect(const F3dWorldRect& a, const F3dWorldRect& b)
     const int x0 = std::max(a.x, b.x), y0 = std::max(a.y, b.y);
     const int x1 = std::min(a.x + a.width, b.x + b.width), y1 = std::min(a.y + a.height, b.y + b.height);
     return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
+}
+// The pixels of the render target the triangles of one draw can reach: the box of their vertices through the viewport,
+// grown by pad pixels on every side and cut to within. A vertex holds its clip position (x, y, z, w) first, and the
+// vertex count of the buffer is 3 * triangles. A buffer that does not divide into whole vertices, or a vertex at or
+// behind the eye plane (whose projection is unbounded), leaves the whole of within.
+inline F3dWorldRect F3dDrawnRect(const float* vertices, size_t floats, size_t triangles, const F3dWorldRect& viewport,
+                                 const F3dWorldRect& within, int pad)
+{
+    if (!vertices || triangles == 0 || viewport.width <= 0 || viewport.height <= 0 || floats % (3 * triangles) != 0)
+        return within;
+    const size_t stride = floats / (3 * triangles);
+    if (stride < 4) return within;
+    float low_x = 1.0f, low_y = 1.0f, high_x = -1.0f, high_y = -1.0f;
+    for (size_t i = 0; i < 3 * triangles; ++i) {
+        const float* vertex = vertices + i * stride;
+        const float w = vertex[3];
+        if (!(w > 1e-6f)) return within;
+        const float x = std::clamp(vertex[0] / w, -1.0f, 1.0f), y = std::clamp(vertex[1] / w, -1.0f, 1.0f);
+        low_x = std::min(low_x, x), high_x = std::max(high_x, x);
+        low_y = std::min(low_y, y), high_y = std::max(high_y, y);
+    }
+    const auto to_pixel = [](float ndc, int origin, int extent) {
+        return (float)origin + (ndc + 1.0f) * 0.5f * (float)extent;
+    };
+    const int x0 = (int)std::floor(to_pixel(low_x, viewport.x, viewport.width)) - pad;
+    const int y0 = (int)std::floor(to_pixel(low_y, viewport.y, viewport.height)) - pad;
+    const int x1 = (int)std::ceil(to_pixel(high_x, viewport.x, viewport.width)) + pad;
+    const int y1 = (int)std::ceil(to_pixel(high_y, viewport.y, viewport.height)) + pad;
+    return IntersectRect({x0, y0, x1 - x0, y1 - y0}, within);
 }
 // A game surface as the seal reads it in place: its colour and depth texture names, its size, and its sample count
 // (1 for a single sampled GL_TEXTURE_2D surface; greater than 1 for a GL_TEXTURE_2D_MULTISAMPLE surface).

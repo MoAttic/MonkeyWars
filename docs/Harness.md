@@ -90,7 +90,8 @@ sampler, shader, blend, depth, decal, viewport, scissor, dynamic_light, draw_2d_
 fill, buffer_full, combiner and frame_end. The counts run from the start of the process, so a cause's share of
 `draws_per_picture` is its count over their sum. `texture_switches` splits the texture import draws of slot 0: all
 switches, those to equal bytes under another name, those to a name already drawn in the task, and the names a task
-drew summed over tasks.
+drew summed over tasks. `cover_tasks` and `draws_before_cover` count the tasks that drew a menu cover and the draws
+they submitted before its marker.
 
 ## The attract demo
 

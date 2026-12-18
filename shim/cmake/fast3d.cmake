@@ -329,6 +329,10 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
             if (N64c::g_world_boundary) N64c::g_world_boundary(n64c_marker == N64c::kWorldBegin);
             return false;
         case N64c::MarkerKind::MenuCover:
+            if (N64c::g_opcode_timing && n64c_marker == N64c::kMenuCoverBegin) {
+                N64c::g_texture_switch[4]++;
+                N64c::g_texture_switch[5] += N64c::g_task_draws;
+            }
             if (N64c::g_menu_boundary) N64c::g_menu_boundary(n64c_marker == N64c::kMenuCoverBegin);
             return false;
         case N64c::MarkerKind::Weapon:
@@ -560,6 +564,7 @@ fast3d_patch("    if (mBufVboLen > 0) {\n        mRapi->SetCurrentPrimDepth((flo
             N64c::g_opcode_flushes[N64c::g_opcode_slot]++;
             N64c::g_opcode_flush_tris[N64c::g_opcode_slot] += (uint64_t)mBufVboNumTris;
             N64c::g_flush_cause_all[N64c::g_flush_cause]++;
+            N64c::g_task_draws++;
             if (N64c::g_opcode_slot == 0xE4u)
                 N64c::g_flush_cause_count[N64c::g_flush_cause]++;
         }

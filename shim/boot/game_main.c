@@ -184,11 +184,18 @@ static int parse(int argc,char **argv,Options *o)
         else if (!strcmp(arg,"--play")) o->play=true;
         else if (!strcmp(arg,"--rom") && value && o->rom_count<sizeof o->roms/sizeof o->roms[0])
             { o->rom=value;o->roms[o->rom_count++]=value;i++; }
+        else if (!strncmp(arg,"--rom=",6) && arg[6] && o->rom_count<sizeof o->roms/sizeof o->roms[0])
+            { o->rom=arg+6;o->roms[o->rom_count++]=arg+6; }
         else if (!strcmp(arg,"--remove-cart") && value && o->remove_count<sizeof o->remove_carts/sizeof o->remove_carts[0])
             { o->remove_carts[o->remove_count++]=value;i++; }
+        else if (!strncmp(arg,"--remove-cart=",14) && arg[14] && o->remove_count<sizeof o->remove_carts/sizeof o->remove_carts[0])
+            { o->remove_carts[o->remove_count++]=arg+14; }
         else if (!strcmp(arg,"--user-dir") && value) { o->user_dir=value;i++; }
+        else if (!strncmp(arg,"--user-dir=",11) && arg[11]) { o->user_dir=arg+11; }
         else if (!strcmp(arg,"--pak") && value) { o->pak=value;i++; }
+        else if (!strncmp(arg,"--pak=",6) && arg[6]) { o->pak=arg+6; }
         else if (!strcmp(arg,"--cpak") && value) { o->cpak=value;i++; }
+        else if (!strncmp(arg,"--cpak=",7) && arg[7]) { o->cpak=arg+7; }
         else if (!strcmp(arg,"--capture") && value) { o->capture=value;i++; }
         else if (!strcmp(arg,"--retrace") && value) {
             if (!count(value,&o->retrace)) {
@@ -1200,6 +1207,17 @@ static int program(int argc,char **argv)
         rc=EXIT_RUNTIME;
         goto out;
     }
+    const char *rl_data=getenv("RECOMPLAUNCHER_DATA");
+    const bool rl_managed=(!st->o.user_dir || !st->o.user_dir[0]) && rl_data && rl_data[0];
+    if (rl_managed) {
+        char cache_dir[INST_PATH];
+        if (snprintf(cache_dir,sizeof cache_dir,"%s/cache",st->user)<(int)sizeof cache_dir) {
+            (void)SDL_setenv_unsafe("MESA_SHADER_CACHE_DIR",cache_dir,0);
+#if defined(__linux__)
+            (void)SDL_setenv_unsafe("XDG_CACHE_HOME",cache_dir,0);
+#endif
+        }
+    }
     InstPack *pack=NULL;
     const char *shader_file=NULL;
     tee_log(st->user,inst_game.game);
@@ -1207,8 +1225,9 @@ static int program(int argc,char **argv)
     const char *assets=st->user;
 #ifndef __ANDROID__
     /* Explicit imports retain the CLI user tree. Only an explicit extraction
-     * without ROMs upgrades an old profile into the executable's base. */
-    if (!st->o.rom_count && !inst_program_base(st->program_base,sizeof st->program_base,base,false)) {
+     * without ROMs upgrades an old profile into the executable's base. Under
+     * RECOMPLAUNCHER_DATA, keep all game data strictly inside {data}. */
+    if (!st->o.rom_count && !rl_managed && !inst_program_base(st->program_base,sizeof st->program_base,base,false)) {
         if (!inst_layout_recorded(st->program_base) && st->o.extract_only && !st->o.verify_assets &&
             !st->o.remove_count && inst_layout_exists(st->user)) {
             char upgrade_error[1024];

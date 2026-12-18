@@ -22,6 +22,19 @@ static bool linux_path(char *path, const char *variable, const char *fallback,
 }
 #endif
 bool Sys_PathsInit(const char *application_id) {
+    const char *launcher_data = SDL_getenv("RECOMPLAUNCHER_DATA");
+    if (launcher_data && launcher_data[0]) {
+        size_t len = strlen(launcher_data);
+        while (len > 1 && (launcher_data[len - 1] == '/' || launcher_data[len - 1] == '\\')) {
+            if (len == 3 && launcher_data[1] == ':')
+                break;
+            --len;
+        }
+        int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%.*s", (int)len, launcher_data);
+        int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%.*s/config", (int)len, launcher_data);
+        return data > 0 && data < SYS_PATH_SIZE && config > 0 && config < SYS_PATH_SIZE &&
+               SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+    }
 #if defined(__linux__)
     if (!linux_path(paths[SYS_PATH_CONFIG], "XDG_CONFIG_HOME", ".config", application_id) ||
         !linux_path(paths[SYS_PATH_DATA], "XDG_DATA_HOME", ".local/share", application_id))

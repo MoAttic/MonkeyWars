@@ -776,24 +776,28 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             ++i;
             continue;
         }
+        if (!strncmp(argv[i], "--remove-cart=", 14) || !strncmp(argv[i], "--rom=", 6))
+            continue;
         if (!strcmp(argv[i], "--no-dialog"))
             no_dialog = true;
         if (!strcmp(argv[i], "--offscreen"))
             offscreen = true;
         if (!strcmp(argv[i], "--capture"))
             capture = true;
-        if (!strcmp(argv[i], "--pak"))
+        if (!strcmp(argv[i], "--pak") || !strncmp(argv[i], "--pak=", 6))
             explicit_pak = true;
         /* The command line wins, and a capture run takes no card from a setting. The last word given decides. */
-        if (!strcmp(argv[i], "--capture") || !strcmp(argv[i], "--cpak"))
+        if (!strcmp(argv[i], "--capture") || !strcmp(argv[i], "--cpak") || !strncmp(argv[i], "--cpak=", 7))
             explicit_cpak = true;
         if (!strcmp(argv[i], "--user-dir") && i + 1 < argc)
             override = argv[++i];
+        else if (!strncmp(argv[i], "--user-dir=", 11) && argv[i][11])
+            override = argv[i] + 11;
     }
     const bool crash_headless = Sys_CrashDetectHeadless(no_dialog, offscreen, capture);
     const char *base = SDL_GetBasePath();
     char user[INST_PATH] = "", user_error[512] = "";
-    /* Resolve exactly the user root the shim uses: --user-dir, else the Standard or Portable user folder. */
+    /* Resolve exactly the user root the shim uses: --user-dir, RECOMPLAUNCHER_DATA, else Standard or Portable. */
     if (!base) {
         show_startup_error(crash_headless, "cannot locate program folder", NULL);
         return 4;
@@ -809,6 +813,15 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         show_startup_error(crash_headless, prepare_error, user);
         Sys_CrashUninstall();
         return 1;
+    }
+    if ((!override || !override[0]) && getenv("RECOMPLAUNCHER_DATA") && getenv("RECOMPLAUNCHER_DATA")[0]) {
+        char cache_dir[INST_PATH];
+        if (snprintf(cache_dir, sizeof cache_dir, "%s/cache", user) < (int)sizeof cache_dir) {
+            (void)SDL_setenv_unsafe("MESA_SHADER_CACHE_DIR", cache_dir, 0);
+#if defined(__linux__)
+            (void)SDL_setenv_unsafe("XDG_CACHE_HOME", cache_dir, 0);
+#endif
+        }
     }
 #if !defined(__ANDROID__)
     install_crash_reporter(override, crash_headless);

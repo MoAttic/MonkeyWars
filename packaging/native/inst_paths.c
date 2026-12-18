@@ -109,7 +109,7 @@ int inst_program_base(char *out, size_t capacity, const char *program, bool prep
 }
 
 int inst_user_prepare(const char *user) {
-    static const char *const children[] = {"saves", "config", "logs"};
+    static const char *const children[] = {"saves", "config", "logs", "cache"};
     if (make_dirs(user))
         return -1;
     for (size_t i = 0; i < sizeof children / sizeof children[0]; i++) {

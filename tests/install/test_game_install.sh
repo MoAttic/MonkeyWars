@@ -176,18 +176,38 @@ printf '%s\n' "$err" | grep -Fq "does not include any game data"
 printf '%s\n' "$err" | grep -Fq "Setup"
 printf '%s\n' "$err" | grep -Fq -- "--rom /path/to/rom.z64"
 
-# 11. XDG_DATA_HOME and portable.txt resolution.
+# 11. XDG_DATA_HOME, portable.txt, RECOMPLAUNCHER_DATA, and --rom= / --user-dir= resolution.
 rm -rf -- "$WORK/tree"
-mkdir -p "$WORK/tree/xdg" "$WORK/tree/prog"
+mkdir -p "$WORK/tree/xdg" "$WORK/tree/prog" "$WORK/tree/rldata" "$WORK/tree/clioverride"
 rc=0
 XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen "$BINARY" --verify-assets >/dev/null 2>&1 || rc=$?
 [ "$rc" -eq 3 ]
 [ -d "$WORK/tree/xdg/monkeywars/logs" ]
+[ -d "$WORK/tree/xdg/monkeywars/cache" ]
 ln "$BINARY" "$WORK/tree/prog/$(basename "$BINARY")" 2>/dev/null || cp -- "$BINARY" "$WORK/tree/prog/$(basename "$BINARY")"
 : > "$WORK/tree/prog/portable.txt"
 XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen \
     "$WORK/tree/prog/$(basename "$BINARY")" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
 [ -f "$WORK/tree/prog/user/base/MANIFEST" ]
+
+# RECOMPLAUNCHER_DATA overrides portable.txt and XDG, accepts --rom=PATH, and prepares cache/logs/saves/config.
+rm -rf -- "$WORK/tree/prog/user" "$WORK/tree/prog/base"
+RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen \
+    "$WORK/tree/prog/$(basename "$BINARY")" "--rom=$FIXTURES/good.z64" --no-dialog --extract-only
+[ -f "$WORK/tree/rldata/base/MANIFEST" ]
+[ -d "$WORK/tree/rldata/cache" ]
+[ -d "$WORK/tree/rldata/logs" ]
+[ -d "$WORK/tree/rldata/saves" ]
+[ -d "$WORK/tree/rldata/config" ]
+[ ! -e "$WORK/tree/prog/user" ]
+[ ! -e "$WORK/tree/prog/base" ]
+
+# Explicit --user-dir=PATH overrides RECOMPLAUNCHER_DATA.
+RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" SDL_VIDEODRIVER=offscreen \
+    "$WORK/tree/prog/$(basename "$BINARY")" "--user-dir=$WORK/tree/clioverride" "--rom=$FIXTURES/good.z64" \
+    --no-dialog --extract-only
+[ -f "$WORK/tree/clioverride/base/MANIFEST" ]
+[ -d "$WORK/tree/clioverride/cache" ]
 
 # 12. Command line parsing and --version.
 u="$WORK/cli/user"

@@ -31,11 +31,12 @@ make_repo() {
     cp -- "$SCRIPT" "$dir/tools/ci/format-check.sh"
 }
 
-# 1. Rejects undeclared root entry while allowing examples.
+# 1. Rejects undeclared root entry while allowing examples and recomplauncher.json.
 r1="$tmp/r1"
 make_repo "$r1"
 mkdir -p "$r1/examples/mods" "$r1/rogue_dir"
 printf 'x\n' > "$r1/examples/mods/keep"
+printf '{"format": 1}\n' > "$r1/recomplauncher.json"
 printf 'x\n' > "$r1/rogue_dir/file.txt"
 git -C "$r1" add .
 git -C "$r1" commit -q -m "init"
@@ -44,6 +45,7 @@ err=$(cd "$r1" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
 [ "$rc" -ne 0 ]
 printf '%s\n' "$err" | grep -Fq "unexpected top-level entry rogue_dir"
 ! printf '%s\n' "$err" | grep -Fq "unexpected top-level entry examples"
+! printf '%s\n' "$err" | grep -Fq "unexpected top-level entry recomplauncher.json"
 
 # 2. Accepts standard GitHub workflows, rejects extra workflow.
 r2="$tmp/r2"

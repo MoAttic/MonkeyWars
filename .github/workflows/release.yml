@@ -16,6 +16,7 @@ on:
       - 'CMakeLists.txt'
       - 'CMakePresets.json'
       - 'port.json'
+      - 'recomplauncher.json'
   workflow_dispatch:
     inputs:
       tag:
@@ -181,7 +182,7 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
             libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
-      - name: Build and test Linux installer
+      - name: Build, test, and pack Linux portable archive
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
@@ -197,15 +198,15 @@ jobs:
           mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
           sh tools/ci/linux-x86_64.sh
           ccache -s -v
-          p="$RAGE_PACKAGE_VERSION"
           version="$RELEASE_VERSION"
-          cp -- "$CI_OUT/linux-x86_64/MonkeyWars-$p-linux-x86_64.run" "dist/MonkeyWars-$version-linux-x86_64.run"
-          chmod 0755 "dist/MonkeyWars-$version-linux-x86_64.run"
+          sh tools/ci/pack-portable.sh linux \
+            "$CI_OUT/linux-x86_64/unpacked/usr/lib/games/monkeywars" \
+            "dist/MonkeyWars-$version-linux-x86_64.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: installer-linux
           path: |
-            dist/MonkeyWars-*-linux-x86_64.run
+            dist/MonkeyWars-*-linux-x86_64.tar.gz
           retention-days: 1
           if-no-files-found: error
 
@@ -238,7 +239,7 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             cmake ninja-build gcc g++ gcc-multilib gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
             pkg-config jq unzip
-      - name: Build and test Windows installer
+      - name: Build, test, and pack Windows portable zip
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
@@ -255,14 +256,15 @@ jobs:
           mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR" "$CI_OUT" dist
           sh tools/ci/windows-x64.sh
           ccache -s -v
-          p="$RAGE_PACKAGE_VERSION"
           version="$RELEASE_VERSION"
-          cp -- "$CI_OUT/windows-x64/MonkeyWars-$p-windows-x86_64.exe" "dist/MonkeyWars-$version-windows-x86_64.exe"
+          sh tools/ci/pack-portable.sh windows \
+            "build/ci/win64" \
+            "dist/MonkeyWars-$version-windows-x64.zip"
       - uses: actions/upload-artifact@v7
         with:
           name: installer-windows
           path: |
-            dist/MonkeyWars-*-windows-x86_64.exe
+            dist/MonkeyWars-*-windows-x64.zip
           retention-days: 1
           if-no-files-found: error
 
@@ -458,16 +460,15 @@ jobs:
           pattern: installer-*
           merge-multiple: true
           path: dist
-      - name: Verify installers and generate SHA256SUMS
+      - name: Verify release assets and generate SHA256SUMS
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -eu
           version="$RELEASE_VERSION"
-          chmod 0755 "dist/MonkeyWars-$version-linux-x86_64.run"
           for f in \
-            "dist/MonkeyWars-$version-linux-x86_64.run" \
-            "dist/MonkeyWars-$version-windows-x86_64.exe" \
+            "dist/MonkeyWars-$version-linux-x86_64.tar.gz" \
+            "dist/MonkeyWars-$version-windows-x64.zip" \
             "dist/MonkeyWars-$version-android-universal.apk"; do
             [ -s "$f" ] || { echo "Missing release asset: $f" >&2; exit 1; }
           done
@@ -528,4 +529,4 @@ jobs:
           gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --latest \
             --title "MonkeyWars ${RELEASE_VERSION}" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
-            dist/MonkeyWars-*.exe dist/MonkeyWars-*.run dist/MonkeyWars-*.apk dist/SHA256SUMS
+            dist/MonkeyWars-*.zip dist/MonkeyWars-*.tar.gz dist/MonkeyWars-*.apk dist/SHA256SUMS

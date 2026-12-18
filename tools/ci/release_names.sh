@@ -72,10 +72,10 @@ check_set() {
     printf '%s\n' "$@" | LC_ALL=C sort | awk -v product="$PRODUCT" -v want_ver="$version" '
     function allowed(platform, arch, ext) {
         if (platform == "linux") {
-            return (arch == "x86_64" || arch == "arm64") && (ext == "run" || ext == "AppImage")
+            return (arch == "x86_64" || arch == "x64" || arch == "arm64") && (ext == "run" || ext == "AppImage" || ext == "tar.gz" || ext == "zip")
         }
         if (platform == "windows") {
-            return (arch == "x86_64" || arch == "arm64") && (ext == "exe" || ext == "msi")
+            return (arch == "x86_64" || arch == "x64" || arch == "arm64") && (ext == "exe" || ext == "msi" || ext == "zip")
         }
         if (platform == "android") {
             return (arch == "universal" || arch == "arm64" || arch == "x86_64") && (ext == "apk")
@@ -90,22 +90,27 @@ check_set() {
             exit 2
         }
         rest = substr(name, length(prefix) + 1)
-        dot = 0
-        for (i = length(rest); i >= 1; i--) {
-            if (substr(rest, i, 1) == ".") {
-                dot = i
-                break
+        if (length(rest) > 7 && substr(rest, length(rest) - 6) == ".tar.gz") {
+            ext = "tar.gz"
+            stem = substr(rest, 1, length(rest) - 7)
+        } else {
+            dot = 0
+            for (i = length(rest); i >= 1; i--) {
+                if (substr(rest, i, 1) == ".") {
+                    dot = i
+                    break
+                }
             }
-        }
-        if (dot == 0) {
-            printf "release_names: %s is not a %s-<Version>-<Platform>-<Arch>.<Extension> asset\n", name, product > "/dev/stderr"
-            exit 2
-        }
-        ext = substr(rest, dot + 1)
-        stem = substr(rest, 1, dot - 1)
-        if (ext !~ /^[A-Za-z]+$/) {
-            printf "release_names: %s is not a %s-<Version>-<Platform>-<Arch>.<Extension> asset\n", name, product > "/dev/stderr"
-            exit 2
+            if (dot == 0) {
+                printf "release_names: %s is not a %s-<Version>-<Platform>-<Arch>.<Extension> asset\n", name, product > "/dev/stderr"
+                exit 2
+            }
+            ext = substr(rest, dot + 1)
+            stem = substr(rest, 1, dot - 1)
+            if (ext !~ /^[A-Za-z]+$/) {
+                printf "release_names: %s is not a %s-<Version>-<Platform>-<Arch>.<Extension> asset\n", name, product > "/dev/stderr"
+                exit 2
+            }
         }
         d2 = 0
         for (i = length(stem); i >= 1; i--) {
@@ -145,9 +150,10 @@ check_set() {
             printf "release_names: %s is not version %s\n", name, want_ver > "/dev/stderr"
             exit 2
         }
-        key = platform "\t" arch
+        norm_arch = (arch == "x64" ? "x86_64" : arch)
+        key = platform "\t" norm_arch
         if (key in seen) {
-            printf "release_names: two %s %s assets at version %s\n", platform, arch, want_ver > "/dev/stderr"
+            printf "release_names: two %s %s assets at version %s\n", platform, norm_arch, want_ver > "/dev/stderr"
             exit 2
         }
         seen[key] = 1

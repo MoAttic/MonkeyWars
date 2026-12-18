@@ -827,6 +827,15 @@ inline uint64_t g_flush_cause_all[FlushCauses] = {};
 // task, and the names a task drew, added up over tasks. RunScope ends a task.
 // Slots 4 and 5: the tasks that drew a menu cover, and the draws those tasks submitted before the cover's marker
 // (the rock the cover then covers whole). g_task_draws counts a task's draws so far.
+// A rock whose cover the last picture copied holds its draws back (kRockSkipBegin) until the cover's begin marker. Redo
+// is set until the cover confirms its kept copy matches. Resume is the first command of the rock, Depth the call depth
+// there, Record the textures drawn so far, kept to be put back when the rock plays again.
+inline bool g_rock_suppress = false;
+inline bool g_rock_redo = false;
+inline void* g_rock_resume = nullptr;
+inline size_t g_rock_depth = 0;
+inline uint64_t g_rock_record = 0;
+inline uint64_t g_rock_skips = 0, g_rock_redos = 0;
 inline uint64_t g_texture_switch[6] = {};
 inline uint64_t g_task_draws = 0;
 inline std::unordered_set<uint32_t> g_texture_seen;

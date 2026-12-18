@@ -91,7 +91,8 @@ fill, buffer_full, combiner and frame_end. The counts run from the start of the 
 `draws_per_picture` is its count over their sum. `texture_switches` splits the texture import draws of slot 0: all
 switches, those to equal bytes under another name, those to a name already drawn in the task, and the names a task
 drew summed over tasks. `cover_tasks` and `draws_before_cover` count the tasks that drew a menu cover and the draws
-they submitted before its marker.
+they submitted before its marker. `rocks_held_back` counts the covers that took the kept copy of the rock instead of
+the rock's draws, and `rocks_played_again` the ones whose copy did not match, so the rock drew after all.
 
 ## The attract demo
 

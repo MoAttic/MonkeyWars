@@ -218,8 +218,13 @@ void only_draw_time_markers_cut_the_batch()
     for (const N64c::MarkerPayload& payload : N64c::kMarkerPayloads)
         check(N64c::MarkerFlushesBatch(N64c::MarkerKindOf(payload.value)) ==
                   (payload.kind == MarkerKind::World || payload.kind == MarkerKind::MenuCover ||
-                   payload.kind == MarkerKind::Weapon),
+                   payload.kind == MarkerKind::Weapon || payload.kind == MarkerKind::RockSkip),
               "each payload cuts the batch by its kind");
+    check(N64c::MarkerKindOf(N64c::kRockSkipBegin) == MarkerKind::RockSkip &&
+              N64c::MarkerFlushesBatch(MarkerKind::RockSkip),
+          "the rock skip marker cuts the batch and has its own kind");
+    check(N64c::kRockSkipBegin != N64c::kMenuCoverBegin && N64c::kRockSkipBegin != N64c::kMenuCoverEnd,
+          "the rock skip marker is no cover marker");
 }
 } // namespace
 

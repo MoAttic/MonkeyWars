@@ -1002,6 +1002,8 @@ struct MenuCoverDraw {
 static void draw_menu_cover(const MenuCoverDraw& draw);
 static void draw_menu_frame_sides(const MenuCoverDraw& draw);
 static thread_local MenuCoverDraw menu_cover_draw;
+// The rock and key of the cover last drawn, to tell whether the next picture's rock can be held back.
+static uint64_t g_cover_last_rock_hash = 0, g_cover_last_key = 0;
 
 static void draw_menu_boundary(bool begin)
 {
@@ -1071,6 +1073,8 @@ struct RunScope {
         menu_cover_draw = {};
         N64c::g_texture_seen.clear();
         N64c::g_task_draws = 0;
+        N64c::g_rock_suppress = false;
+        N64c::g_rock_redo = false;
         N64c::g_texture_prev_hashed = false;
         draw_world_boundary(false);
         N64c::g_world_boundary = nullptr;
@@ -1451,6 +1455,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                 rock_dl_hash = fnv1a_bytes(mem->base + rock_start_off, rock_end_off - rock_start_off);
                 if (!rock_dl_hash) rock_dl_hash = 1;
             }
+            // The picture before copied this very rock and its copy is still held: the rock's draws wait for the
+            // cover, which checks the copy against the full key and plays the rock again when it differs.
+            if (rock_dl_hash && !title_backdrop && rock.alpha >= 1.0f && g_cover_last_key &&
+                g_cover_last_rock_hash == rock_dl_hash && f3d->menu_cover.CachedKey() == g_cover_last_key)
+                markers.push_back({phys + (uint32_t)rock.first * 8, N64c::kHudMarker, N64c::kRockSkipBegin});
             markers.push_back({phys + (uint32_t)rock.layer_end * 8,
                                N64c::kHudMarker, N64c::kMenuCoverBegin});
         } else {
@@ -3015,10 +3024,12 @@ extern "C" void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES], uint64
     }
 }
 
-extern "C" void n64c_f3d_texture_switches(uint64_t out[6])
+extern "C" void n64c_f3d_texture_switches(uint64_t out[8])
 {
     for (unsigned k = 0; k < 6; ++k)
         out[k] = N64c::g_texture_switch[k];
+    out[6] = N64c::g_rock_skips;
+    out[7] = N64c::g_rock_redos;
 }
 
 extern "C" void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
@@ -3265,7 +3276,7 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     const auto& [id, surface] = *f3d->interpreter->mActiveFrameBuffer;
     const uint32_t width = surface.applied_width, height = surface.applied_height;
     if (!width || !height)
-        return;
+        return; // a rock held back stays redo: nothing covered it
     N64c::F3dPassScope cover_timed(&g_pass_timer, N64c::F3dPass::Cover);
     const auto view = g_surface_views.find(id);
     const float k = view != g_surface_views.end() ? view->second.aspect_scale : 1.0f;
@@ -3337,7 +3348,17 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     state.depth = gl.depth;
     state.cull = false;
     state.scissor_enabled = gl.scissor_enabled;
+    if (N64c::g_rock_suppress || N64c::g_rock_redo) {
+        // The rock was held back. The kept copy stands in for it only when it matches this key exactly.
+        if (!cacheable || draw.title_backdrop || !f3d->menu_cover.WouldHit(pass, cache_key))
+            return; // g_rock_redo stays set: the rock plays again
+        N64c::g_rock_redo = false;
+    }
     f3d->menu_cover.Draw(pass, draw.title_backdrop, cache_key, &state);
+    if (cacheable && !draw.title_backdrop) {
+        g_cover_last_rock_hash = draw.rock_dl_hash;
+        g_cover_last_key = f3d->menu_cover.CachedKey();
+    }
 }
 
 // The side assets (shim/assets/menu_frame), decoded once and kept as textures. A bar is drawn as a plain

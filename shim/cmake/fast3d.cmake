@@ -333,7 +333,32 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
                 N64c::g_texture_switch[4]++;
                 N64c::g_texture_switch[5] += N64c::g_task_draws;
             }
+            if (N64c::g_rock_suppress && n64c_marker == N64c::kMenuCoverBegin) {
+                // The rock's draws were held back. The cover clears g_rock_redo when its kept copy matches. When it
+                // does not, the rock plays again from its first command with the textures record put back.
+                N64c::g_rock_suppress = false;
+                N64c::g_rock_redo = true;
+                if (N64c::g_menu_boundary) N64c::g_menu_boundary(true);
+                if (!N64c::g_rock_redo) {
+                    N64c::g_rock_skips++;
+                    return false;
+                }
+                N64c::g_rock_redo = false;
+                N64c::g_rock_redos++;
+                if (g_exec_stack.cmd_stack.size() == N64c::g_rock_depth && N64c::g_rock_resume) {
+                    gfx->mN64cTexUseRecord = N64c::g_rock_record;
+                    *cmd0 = (F3DGfx*)N64c::g_rock_resume;
+                    return true;
+                }
+                return false;
+            }
             if (N64c::g_menu_boundary) N64c::g_menu_boundary(n64c_marker == N64c::kMenuCoverBegin);
+            return false;
+        case N64c::MarkerKind::RockSkip:
+            N64c::g_rock_suppress = true;
+            N64c::g_rock_resume = (void*)(cmd + 1);
+            N64c::g_rock_depth = g_exec_stack.cmd_stack.size();
+            N64c::g_rock_record = gfx->mN64cTexUseRecord;
             return false;
         case N64c::MarkerKind::Weapon:
             N64c::g_weapon_pass = (n64c_marker == N64c::kWeaponBegin);
@@ -417,7 +442,10 @@ ${texture_resolve}")
             }
             int lightidx = offset / 24 - 2;")
     fast3d_patch("    struct ShaderProgram* prg = comb->prg[tm];"
-        "    bool dyn_3d = !is_rect && !screen_layer && N64c::DynamicLightEffectiveEnabled();
+        "    // A rock held back for its cover (kRockSkipBegin) imports its textures, so the cover's key still records them,
+    // and draws nothing.
+    if (N64c::g_rock_suppress) return;
+    bool dyn_3d = !is_rect && !screen_layer && N64c::DynamicLightEffectiveEnabled();
     // A triangle no light reaches is shaded the same by either variant. It keeps the lit variant only while lit
     // triangles wait in the buffer, so the cull never adds a flush: the only switch is to lit.
     if (dyn_3d) {

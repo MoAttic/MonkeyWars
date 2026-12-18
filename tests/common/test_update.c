@@ -8,6 +8,7 @@
 #include <SDL3/SDL_mutex.h>
 #include <SDL3/SDL_thread.h>
 #include <SDL3/SDL_timer.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef _WIN32
 #include <arpa/inet.h>
@@ -171,6 +172,36 @@ static void start(void) {
     Test_Check(started("1", "http://h/VERSION", &fake, 300) && fake.calls == 3 && !notices, "older: no line");
     fake.reachable = false;
     Test_Check(started("1", "http://h/VERSION", &fake, 300) && fake.calls == 4 && !notices, "unreachable: no line");
+    {
+        const char *prev = getenv("RECOMPLAUNCHER");
+        char saved[64] = "";
+        if (prev)
+            snprintf(saved, sizeof saved, "%s", prev);
+        fake.reachable = true;
+        fake.body = "monkeywars 2.0.0 d e\n";
+#ifdef _WIN32
+        _putenv_s("RECOMPLAUNCHER", "1");
+#else
+        setenv("RECOMPLAUNCHER", "1", 1);
+#endif
+        Test_Check(!started("1", "http://h/VERSION", &fake, 50) && fake.calls == 4 && !notices,
+                   "RECOMPLAUNCHER=1 suppresses update checks completely");
+#ifdef _WIN32
+        _putenv_s("RECOMPLAUNCHER", "0");
+#else
+        setenv("RECOMPLAUNCHER", "0", 1);
+#endif
+        Test_Check(started("1", "http://h/VERSION", &fake, 3000) && fake.calls == 5 && notices == 1,
+                   "RECOMPLAUNCHER=0 allows opt-in update checks");
+#ifdef _WIN32
+        _putenv_s("RECOMPLAUNCHER", prev ? saved : "");
+#else
+        if (prev)
+            setenv("RECOMPLAUNCHER", saved, 1);
+        else
+            unsetenv("RECOMPLAUNCHER");
+#endif
+    }
     SDL_DestroySemaphore(fake.fetched);
     SDL_DestroySemaphore(noticed);
 }

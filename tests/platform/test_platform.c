@@ -39,7 +39,8 @@ int main(void) {
                    snprintf(data_path, sizeof(data_path), "%s/data/%s", root, app_id) > 0 &&
                    snprintf(file_path, sizeof(file_path), "%s/state.txt", data_path) > 0,
                "format isolated paths");
-    Test_Check(setenv("XDG_CONFIG_HOME", config_home, 1) == 0 &&
+    Test_Check(unsetenv("RECOMPLAUNCHER_DATA") == 0 &&
+                   setenv("XDG_CONFIG_HOME", config_home, 1) == 0 &&
                    setenv("XDG_DATA_HOME", data_home, 1) == 0,
                "set isolated XDG paths");
     Sys_Config config = {.application_id = app_id,
@@ -110,6 +111,21 @@ int main(void) {
                "shutdown clears user paths");
     Test_Check(Sys_Init(&config), "reinitialize after shutdown");
     Sys_Shutdown();
+    char rl_home[SYS_PATH_SIZE], rl_config[SYS_PATH_SIZE], rl_trailing[SYS_PATH_SIZE];
+    Test_Check(snprintf(rl_home, sizeof(rl_home), "%s/recomp-data", root) > 0 &&
+                   snprintf(rl_config, sizeof(rl_config), "%s/recomp-data/config", root) > 0 &&
+                   snprintf(rl_trailing, sizeof(rl_trailing), "%s/recomp-data/", root) > 0 &&
+                   setenv("RECOMPLAUNCHER_DATA", rl_trailing, 1) == 0,
+               "configure RECOMPLAUNCHER_DATA override");
+    Test_Check(Sys_Init(&config), "initialize with RECOMPLAUNCHER_DATA");
+    Test_Check(strcmp(Sys_UserPath(SYS_PATH_DATA), rl_home) == 0 &&
+                   strcmp(Sys_UserPath(SYS_PATH_CONFIG), rl_config) == 0 &&
+                   access(rl_home, F_OK) == 0 && access(rl_config, F_OK) == 0,
+               "RECOMPLAUNCHER_DATA overrides XDG data and config paths");
+    Sys_Shutdown();
+    Test_Check(unsetenv("RECOMPLAUNCHER_DATA") == 0 &&
+                   rmdir(rl_config) == 0 && rmdir(rl_home) == 0,
+               "cleanup RECOMPLAUNCHER_DATA test directories");
     for (size_t i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i) {
         Test_Check(signal_handler_is_preserved(signals[i]),
                    "shutdown preserves fatal signal handler");

@@ -18,7 +18,7 @@ grep -q '"format": *1' port.json 2>/dev/null || bad "port.json: no \"format\": 1
 # Top level: only the format's entries (plus dotfiles and the usual root files).
 for entry in $(git ls-tree --name-only HEAD); do
     case "$entry" in
-        .*|port.json|shim|code|packaging|tests|tools|recordings|examples|cmake|ci|docs|Documentation|CMakeLists.txt|CMakePresets.json|LICENSE|README.md|ROADMAP.md|SOURCES.md|PROVENANCE.md) ;;
+        .*|port.json|recomplauncher.json|shim|code|packaging|tests|tools|recordings|examples|cmake|ci|docs|Documentation|CMakeLists.txt|CMakePresets.json|LICENSE|README.md|ROADMAP.md|SOURCES.md|PROVENANCE.md) ;;
         *) if pending "$entry"; then
                [ "$strict" = 1 ] && bad "pending move not done: $entry ($(grep "^$entry " tools/ci/format-pending | cut -d' ' -f2-))"
                echo "format: pending $entry ($(grep "^$entry " tools/ci/format-pending | cut -d' ' -f2-))" >&2

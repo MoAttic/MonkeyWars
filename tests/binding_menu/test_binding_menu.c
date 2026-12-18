@@ -990,6 +990,12 @@ int inst_user_prepare(const char *user) {
     return 0;
 }
 const char *SDL_GetBasePath(void) { return "base"; }
+int SDL_setenv_unsafe(const char *name, const char *value, int overwrite) {
+    (void)name;
+    (void)value;
+    (void)overwrite;
+    return 0;
+}
 char *SDL_GetPrefPath(const char *org, const char *app) {
     (void)org;
     (void)app;

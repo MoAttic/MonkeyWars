@@ -246,6 +246,9 @@ static int SDLCALL update_worker(void *data) {
 
 bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context) {
+    const char *recomp_launcher = getenv("RECOMPLAUNCHER");
+    if (recomp_launcher && recomp_launcher[0] && strcmp(recomp_launcher, "0"))
+        return false;
     const Com_Cvar *enable = Com_CvarFind(vars, UPDATE_ENABLE_CVAR), *url = Com_CvarFind(vars, UPDATE_URL_CVAR);
     if (!enable || !url || strcmp(enable->value, "1") || !url->value[0] || !local)
         return false;

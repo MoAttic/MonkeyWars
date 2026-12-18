@@ -297,11 +297,19 @@ const ShimmyGameDescriptor *inst_shimmy_game(void) {
     return &desc;
 }
 
+static const char *effective_user_override(const char *option) {
+    if (option && option[0])
+        return option;
+    const char *launcher_data = getenv("RECOMPLAUNCHER_DATA");
+    return (launcher_data && launcher_data[0]) ? launcher_data : NULL;
+}
+
 int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *err, size_t err_size) {
-    if (option && option[0]) {
-        if (!inst_user_dir(out, capacity, option, NULL))
+    const char *effective = effective_user_override(option);
+    if (effective) {
+        if (!inst_user_dir(out, capacity, effective, NULL))
             return 0;
-        snprintf(err, err_size, "user folder refused: %s: give a shorter folder", option);
+        snprintf(err, err_size, "user folder refused: %s: give a shorter folder", effective);
         return -1;
     }
     ShimmyPaths paths;
@@ -314,16 +322,20 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
 }
 
 bool inst_shimmy_paths(const char *option, ShimmyPaths *paths, char *err, size_t err_size) {
-    if (!shimmy_paths_resolve(inst_shimmy_game(), paths, err, err_size))
-        return false;
-    if (!option || !option[0])
+    const char *effective = effective_user_override(option);
+    if (!shimmy_paths_resolve(inst_shimmy_game(), paths, err, err_size)) {
+        if (!effective)
+            return false;
+        memset(paths, 0, sizeof *paths);
+    }
+    if (!effective)
         return true;
     char user[INST_PATH];
-    if (inst_user_dir(user, sizeof user, option, NULL) ||
+    if (inst_user_dir(user, sizeof user, effective, NULL) ||
         snprintf(paths->user_dir, sizeof paths->user_dir, "%s", user) >= (int)sizeof paths->user_dir ||
         snprintf(paths->crash_dir, sizeof paths->crash_dir, "%s/" SHIMMY_CRASH_DIR_NAME, user) >=
             (int)sizeof paths->crash_dir) {
-        snprintf(err, err_size, "user folder refused: %s: give a shorter folder", option);
+        snprintf(err, err_size, "user folder refused: %s: give a shorter folder", effective);
         return false;
     }
     return true;

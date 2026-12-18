@@ -912,6 +912,52 @@ static void user_tree(void) {
     Test_Check(!inst_shimmy_user_dir("/x/y/", out, sizeof out, err, sizeof err) && !strcmp(out, "/x/y"),
                "inst_shimmy_user_dir takes --user-dir over the install mode");
 
+    /* RECOMPLAUNCHER_DATA routes user data and crashes cleanly when --user-dir is omitted,
+     * and --user-dir still takes precedence over RECOMPLAUNCHER_DATA. */
+    {
+        const char *prev_rl = getenv("RECOMPLAUNCHER_DATA");
+        char saved_rl[INST_PATH] = "";
+        if (prev_rl)
+            snprintf(saved_rl, sizeof saved_rl, "%s", prev_rl);
+#ifdef _WIN32
+        _putenv_s("RECOMPLAUNCHER_DATA", "C:\\Launcher\\MonkeyWars\\data\\");
+#else
+        setenv("RECOMPLAUNCHER_DATA", "/launcher/monkeywars/data/", 1);
+#endif
+        Test_Check(!inst_shimmy_user_dir(NULL, out, sizeof out, err, sizeof err) &&
+#ifdef _WIN32
+                       !strcmp(out, "C:\\Launcher\\MonkeyWars\\data"),
+#else
+                       !strcmp(out, "/launcher/monkeywars/data"),
+#endif
+                   "inst_shimmy_user_dir routes to RECOMPLAUNCHER_DATA when --user-dir is absent");
+        Test_Check(!inst_shimmy_user_dir("/cli/override/", out, sizeof out, err, sizeof err) &&
+                       !strcmp(out, "/cli/override"),
+                   "--user-dir overrides RECOMPLAUNCHER_DATA");
+        ShimmyPaths rl_paths;
+        Test_Check(inst_shimmy_paths(NULL, &rl_paths, err, sizeof err) &&
+#ifdef _WIN32
+                       !strcmp(rl_paths.user_dir, "C:\\Launcher\\MonkeyWars\\data") &&
+                       !strcmp(rl_paths.crash_dir, "C:\\Launcher\\MonkeyWars\\data/crashes"),
+#else
+                       !strcmp(rl_paths.user_dir, "/launcher/monkeywars/data") &&
+                       !strcmp(rl_paths.crash_dir, "/launcher/monkeywars/data/crashes"),
+#endif
+                   "inst_shimmy_paths routes user_dir and crash_dir into RECOMPLAUNCHER_DATA");
+        Test_Check(inst_shimmy_paths("/cli/override", &rl_paths, err, sizeof err) &&
+                       !strcmp(rl_paths.user_dir, "/cli/override") &&
+                       !strcmp(rl_paths.crash_dir, "/cli/override/crashes"),
+                   "inst_shimmy_paths prefers --user-dir over RECOMPLAUNCHER_DATA");
+#ifdef _WIN32
+        _putenv_s("RECOMPLAUNCHER_DATA", prev_rl ? saved_rl : "");
+#else
+        if (prev_rl)
+            setenv("RECOMPLAUNCHER_DATA", saved_rl, 1);
+        else
+            unsetenv("RECOMPLAUNCHER_DATA");
+#endif
+    }
+
     /* Shimmy's install modes for this game: Standard folders under OS profile, Portable keeps everything in user/. */
     const ShimmyPathEnv env = {
         .home = "/home/player",
@@ -948,8 +994,9 @@ static void user_tree(void) {
     char user[INST_PATH];
     strcpy(user, path(work, "deep/user/tree"));
     Test_Check(!inst_user_prepare(user) && !access(path(user, "saves"), F_OK) &&
-                   !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK),
-               "user tree created");
+                   !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK) &&
+                   !access(path(user, "cache"), F_OK),
+               "user tree created including cache");
     char logs[INST_PATH];
     strcpy(logs, path(user, "logs"));
     for (int i = 0; i < 8; i++) {

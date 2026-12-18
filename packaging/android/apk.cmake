@@ -58,12 +58,20 @@ else()
     message(FATAL_ERROR "apk.cmake: SIGN is debug or release, not ${SIGN}")
 endif()
 # Android versionName is SemVer: a Debian "~" prerelease reads as "-".
+# Derive a monotonically increasing versionCode from MAJOR.MINOR.PATCH so updates install cleanly over older releases.
 string(REPLACE "~" "-" version_name "${VERSION}")
+set(version_code 1)
+if(version_name MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+    math(EXPR version_code "${CMAKE_MATCH_1} * 10000 + ${CMAKE_MATCH_2} * 100 + ${CMAKE_MATCH_3}")
+    if(version_code LESS 1)
+        set(version_code 1)
+    endif()
+endif()
 set(glow "${shared}/monkeywars_glow_icon.png")
 
 shimmy_android_apk(
     WORK_DIR "${work}" OUTPUT "${OUT}"
-    VERSION_NAME "${version_name}" VERSION_CODE 1
+    VERSION_NAME "${version_name}" VERSION_CODE "${version_code}"
     GAME_ID monkeywars TITLE MonkeyWars PACKAGE_ID org.monkeywars.game
     ACCENT_RGB 0xC76B12 MEDIA_LABEL "N64 ROM" MEDIA_EXTENSIONS .z64 .n64 .v64 .zip MULTI_MEDIA
     LOGO_PNG "${glow}" ICON_PNG "${glow}"
@@ -74,6 +82,7 @@ shimmy_android_apk(
     GAME_ASSET_DIRS ${asset_dirs}
     GAME_FEATURES_XML "<uses-feature android:glEsVersion=\"0x00030000\" android:required=\"true\" />
     <uses-feature android:name=\"android.hardware.touchscreen\" android:required=\"false\" />
-    <uses-feature android:name=\"android.hardware.gamepad\" android:required=\"false\" />"
+    <uses-feature android:name=\"android.hardware.gamepad\" android:required=\"false\" />
+    <uses-feature android:name=\"android.software.leanback\" android:required=\"false\" />"
     ${signing}
     ABI "${first}" MIN_SDK 26 TARGET_SDK 35)

@@ -32,6 +32,10 @@ struct F3dDrawCounts {
     uint32_t uploads = 0, upload_texels = 0, distinct = 0;
     // The pixels of the scissors the draws were made under. It bounds the fill a screen asks of the GPU.
     uint64_t scissor_pixels = 0;
+    // The whole target passes of the task: copies between targets, colour clears, depth region clears, readbacks to the
+    // CPU, multisample resolves, and target (re)allocations. The largest tracked colour target is in pixels.
+    uint32_t copies = 0, clears = 0, depth_clears = 0, readbacks = 0, resolves = 0, reallocations = 0;
+    uint64_t largest_target = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -87,6 +91,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         counts.distinct = (uint32_t)selected.size();
         selected.clear();
+        for (const auto& entry : color_surfaces)
+            counts.largest_target = std::max(counts.largest_target, (uint64_t)entry.second.width * entry.second.height);
         return std::exchange(counts, {});
     }
 
@@ -180,6 +186,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
                                      bool extract) override
     {
         in.UpdateFramebufferParameters(id, w, h, msaa, invert, target, depth, extract);
+        ++counts.reallocations;
         if (auto surface = color_surfaces.find(id); surface != color_surfaces.end()) {
             surface->second.width = w;
             surface->second.height = h;
@@ -270,6 +277,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void CopyFramebuffer(int d, int s, int a, int b, int c, int e, int f, int g, int h, int i, bool filtered = false) override
     {
         ResolveActiveColor(s);
+        ++counts.copies;
         in.CopyFramebuffer(d, s, a, b, c, e, f, g, h, i, filtered);
     }
     // The window (target 0) is no task's canvas: a task draws into its colour images, and every presentation paints
@@ -280,19 +288,26 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         if (bound_id == 0) return;
         if (active_color != -1 && c) active_dirty = true;
+        ++counts.clears;
         in.ClearFramebuffer(c, d);
     }
     void ClearDepthRegion(int x, int y, int w, int h) override
     {
+        ++counts.depth_clears;
         const auto area = MapWorldRect({x, y, w, h});
         in.ClearDepthRegion(area.x, area.y, area.width, area.height);
     }
     void ReadFramebufferToCPU(int id, uint32_t w, uint32_t h, uint16_t* b) override
     {
         ResolveActiveColor(id);
+        ++counts.readbacks;
         in.ReadFramebufferToCPU(id, w, h, b);
     }
-    void ResolveMSAAColorBuffer(int t, int s) override { in.ResolveMSAAColorBuffer(t, s); }
+    void ResolveMSAAColorBuffer(int t, int s) override
+    {
+        ++counts.resolves;
+        in.ResolveMSAAColorBuffer(t, s);
+    }
     std::unordered_map<std::pair<float, float>, uint16_t, Fast::hash_pair_ff>
     GetPixelDepth(int id, const std::set<std::pair<float, float>>& c) override { return in.GetPixelDepth(id, c); }
     void* GetFramebufferTextureId(int id) override

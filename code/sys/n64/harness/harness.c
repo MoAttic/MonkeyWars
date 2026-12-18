@@ -472,8 +472,12 @@ static void write_report(void)
     harness_json_stats(f, &stats);
     unsigned long long gbi_tasks = 0, gbi_commands = 0;
     n64c_boot_frame_gbi(&gbi_tasks, &gbi_commands);
-    fprintf(f, ",\n \"gbi\": {\"tasks\": %llu, \"commands\": %llu, \"commands_per_task\": %.1f}", gbi_tasks, gbi_commands,
-            gbi_tasks ? (double)gbi_commands / (double)gbi_tasks : 0.0);
+    const unsigned long long gbi_generated = n64c_boot_frame_gbi_generated();
+    fprintf(f,
+            ",\n \"gbi\": {\"tasks\": %llu, \"commands\": %llu, \"commands_per_task\": %.1f, \"generated\": %llu, "
+            "\"run_per_task\": %.1f}",
+            gbi_tasks, gbi_commands, gbi_tasks ? (double)gbi_commands / (double)gbi_tasks : 0.0, gbi_generated,
+            gbi_tasks ? (double)(gbi_commands + gbi_generated) / (double)gbi_tasks : 0.0);
     unsigned long long gbi_ops[256];
     n64c_boot_frame_gbi_ops(gbi_ops);
     fprintf(f, ",\n \"gbi_ops\": {");

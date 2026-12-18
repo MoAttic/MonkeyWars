@@ -54,6 +54,7 @@ static struct {
     int closed,window; /* window: a live run with a visible window (vsync means something there) */
     u64 commands;
     u64 ops[256]; /* the commands of every graphics task, by opcode */
+    u64 generated; /* the commands the walker made for the tasks (n64c_dl.h), which the renderer also runs */
     void *presented;
     uint8_t *ram;
 #ifndef RAGE_NO_SDK_AUDIO
@@ -150,6 +151,7 @@ static void graphics_on_host(void *arg)
     frame.tasks++;
     frame.commands+=(u32)commands;
     for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
+    __atomic_fetch_add(&frame.generated,stats.generated,__ATOMIC_RELAXED);
 }
 static void graphics(OSTask *task,void *user)
 {
@@ -1296,6 +1298,10 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
 {
     if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
     if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
+}
+unsigned long long n64c_boot_frame_gbi_generated(void)
+{
+    return __atomic_load_n(&frame.generated,__ATOMIC_RELAXED);
 }
 void n64c_boot_frame_gbi_ops(unsigned long long ops[256])
 {

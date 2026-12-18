@@ -17,9 +17,9 @@
 namespace N64c {
 // Area is the box filter that brings a world target drawn above the native scale down to the picture (F3dWorldTarget::End).
 // Present is the picture composed into the window, from the copy of the game surface to the last overlay, before the
-// buffer swap.
-enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3, Present = 4 };
-inline constexpr int kF3dPassKinds = 5;
+// buffer swap. Cover is the menu cover: the copy of the rock and the zoomed draw over the surface (draw_menu_cover).
+enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3, Present = 4, Cover = 5 };
+inline constexpr int kF3dPassKinds = 6;
 
 // What the passes cost since the totals were last taken: per kind, the passes counted, their GPU time (zero without
 // timer queries or after a disjoint timer) and their CPU wall time.

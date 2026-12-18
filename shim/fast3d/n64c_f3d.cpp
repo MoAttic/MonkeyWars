@@ -1917,7 +1917,8 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
     static_assert(N64C_F3D_PASS_TASK == (int)N64c::F3dPass::Task && N64C_F3D_PASS_SEAL == (int)N64c::F3dPass::Seal &&
                       N64C_F3D_PASS_DEPTH_CLEAR == (int)N64c::F3dPass::DepthClear &&
                       N64C_F3D_PASS_AREA == (int)N64c::F3dPass::Area &&
-                      N64C_F3D_PASS_PRESENT == (int)N64c::F3dPass::Present,
+                      N64C_F3D_PASS_PRESENT == (int)N64c::F3dPass::Present &&
+                      N64C_F3D_PASS_COVER == (int)N64c::F3dPass::Cover,
                   "the pass kind numbers of the C header and the timer agree");
     const auto passes = g_pass_timer.Lifetime();
     for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind) {
@@ -2915,6 +2916,7 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     const uint32_t width = surface.applied_width, height = surface.applied_height;
     if (!width || !height)
         return;
+    N64c::F3dPassScope cover_timed(&g_pass_timer, N64c::F3dPass::Cover);
     const auto view = g_surface_views.find(id);
     const float k = view != g_surface_views.end() ? view->second.aspect_scale : 1.0f;
     // The surface is presented to the window with its own stretch (1920x1110 to 1920x1080, 1440x1110 to 1440x1080),

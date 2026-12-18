@@ -167,6 +167,26 @@ static void lifetime_totals_survive_take_and_present_is_a_pass_of_its_own()
     CHECK(after.count[(int)F3dPass::Present] == 1 && after.gpu_ns[(int)F3dPass::Present] == 700);
 }
 
+// The menu cover is a pass of its own, counted apart from the task that holds it.
+static void the_menu_cover_is_counted_apart_from_the_task()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    backend.now = 0;
+    auto task = timer.Begin(F3dPass::Task);
+    backend.now = 100;
+    {
+        N64c::F3dPassScope cover(&timer, F3dPass::Cover);
+        backend.now = 350;
+    }
+    backend.now = 1000;
+    timer.End(task);
+    backend.GpuReaches(4);
+    const auto totals = timer.Take();
+    CHECK(totals.count[(int)F3dPass::Cover] == 1 && totals.gpu_ns[(int)F3dPass::Cover] == 250);
+    CHECK(totals.count[(int)F3dPass::Task] == 1 && totals.gpu_ns[(int)F3dPass::Task] == 1000);
+}
+
 int main()
 {
     the_area_filter_is_counted_apart_from_the_seal();
@@ -175,6 +195,7 @@ int main()
     a_disjoint_timer_voids_its_gpu_time_but_keeps_the_count();
     no_gpu_timer_still_counts_the_passes_and_their_wall_time();
     lifetime_totals_survive_take_and_present_is_a_pass_of_its_own();
+    the_menu_cover_is_counted_apart_from_the_task();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

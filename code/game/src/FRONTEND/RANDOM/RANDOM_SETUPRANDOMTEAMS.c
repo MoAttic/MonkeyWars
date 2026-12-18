@@ -185,6 +185,31 @@ static s32 Random_UnseatedDemoCharacter(const s32 *demoCharacters, s32 seat) {
     return demoCharacters[seat];
 }
 
+/* The weapon each player settings slot is pinned to by the last harness match, -1 for none. */
+static s32 harnessPinnedWeapon[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+
+int NativeHarness_PinnedWeapon(const void *record) {
+    s32 i;
+
+    for (i = 0; i < 8; i++) {
+        if ((const void *)&g_gameSettings.playerSettings[i] == record) {
+            return harnessPinnedWeapon[i];
+        }
+    }
+    return -1;
+}
+
+void Random_NoteHarnessWeapon(const void *record, int selected, const char *name) {
+    s32 i;
+
+    for (i = 0; i < 8; i++) {
+        if ((const void *)&g_gameSettings.playerSettings[i] == record) {
+            NativeHarness_NoteWeapon(i, harnessPinnedWeapon[i], selected, name);
+            return;
+        }
+    }
+}
+
 /* The cartridge's demo seating runs first, so the demo starts from the same state an idle title leaves (its draws, the
  * transition flag, the sequence). Then the request replaces the three draws: the bot count, each seat's character (-1
  * keeps the draw, or the cartridge's demo character for a seat the draw left empty) and the level. A seat the draw left
@@ -214,8 +239,15 @@ void Random_SetupHarnessTeams(const NativeHarnessMatch *match, NativeHarnessMatc
         if (match->characters[i] >= 0) {
             player->character = match->characters[i];
         }
+        if (match->viewports > 0) {
+            /* A seat with its own view is one the cartridge renders in the split screen. */
+            player->locked = i < match->viewports ? 0 : 1;
+        }
         Random_NameHarnessSeat(player);
         seated->characters[i] = player->character;
+    }
+    for (i = 0; i < 8; i++) {
+        harnessPinnedWeapon[i] = i >= 4 && match->loadouts[i - 4] >= 0 ? match->loadouts[i - 4] : -1;
     }
     g_currentResultMode.kind = match->kind;
     g_currentResultMode.goal = match->level;

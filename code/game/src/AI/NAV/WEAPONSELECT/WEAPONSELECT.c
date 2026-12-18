@@ -6,6 +6,8 @@
 #include "GAME/WEAPONSELECT.H"
 #include "TYPES.H"
 #include "COMMON/SELF.H"
+#include "COMMON/GAMEPLAY_TRANSITION.H"
+#include "PORT/NATIVE_HARNESS.H"
 
 /* Picks a computer player's next weapon: in state 14 defers to Nav_RequestRandomArmedWeapon; otherwise gathers the loaded weapons it carries (slot kinds from 0x4C3, with ammunition and allowed by Nav_IsWeaponAllowed_de), filtering the specials by the record's weapon mode (mode 0 or an unknown mode, reset to 0, skips class-1 weapons and treats kind 6 as 5; modes 0 and 1 skip class-2 weapons; mode 2 allows all), and unless it already holds one of them and should keep it (holding kind 4 in gear 2, Particle_CountOwnerListOneEffects reporting a threat, or a 79 percent roll through Nav_RollRandom_de) chooses one at random into 0x770, clearing the brain's switch timer at 0x2E4 when it changes. */
 
@@ -36,6 +38,58 @@ extern s32 Particle_CountOwnerListOneEffects(char *, SharedPlayer *);
 
 extern void Nav_SelectAvailableWeapon(WeaponSelectBrain *, s32 *);
 
+/* A harness match can pin a seat to one weapon (NativeHarness_PinnedWeapon): the seat owns it, keeps it supplied with
+ * ammunition and always selects it. Answers 1 for a pinned seat, which the callers then leave alone. */
+int Weapon_HoldPinned(void *player) {
+    Shared_ActorView *actor = (Shared_ActorView *)player;
+    const void *record;
+    const char *name;
+    s32 weapon;
+    s32 i;
+
+#if __SIZEOF_POINTER__ > 4
+    record = GUEST_GET(actor->controls, void *);
+#else
+    record = actor->controls;
+#endif
+    weapon = NativeHarness_PinnedWeapon(record);
+    if (weapon < 0 || weapon >= 22) {
+        return 0;
+    }
+    actor->actions[weapon].kind = 1;
+    actor->actions[weapon].category = 0;
+    for (i = 0; i < 3; i++) {
+        if (actor->ammo[i] < 100) {
+            actor->ammo[i] = 100;
+        }
+    }
+    actor->nextWeapon = (s16)weapon;
+#if __SIZEOF_POINTER__ > 4
+    name = GUEST_GET(*GUEST_GET(*GUEST_GET(g_weaponInfoByType[weapon], N64cGuestPtr *), N64cGuestPtr *), const char *);
+#else
+    name = (const char *)*(void **)*(void **)g_weaponInfoByType[weapon];
+#endif
+    Random_NoteHarnessWeapon(record, actor->selectedAction, name);
+    return 1;
+}
+
+int Nav_HoldPinnedWeapon(WeaponSelectBrain *brain) {
+    Shared_ActorView *actor;
+
+#if __SIZEOF_POINTER__ > 4
+    actor = (Shared_ActorView *)GUEST_GET(brain->player, SharedPlayer *);
+#else
+    actor = (Shared_ActorView *)brain->player;
+#endif
+    if (!Weapon_HoldPinned(actor)) {
+        return 0;
+    }
+    if (actor->selectedAction != actor->nextWeapon) {
+        brain->switchTimer = 0;
+    }
+    return 1;
+}
+
 void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
     s32 choices[8];
     u32 count;
@@ -51,6 +105,9 @@ void Nav_SelectAvailableWeapon(WeaponSelectBrain *brain, s32 *ammo) {
     if (brain->player->views1450.view1450_1.computer == 0) {
 #endif
 #line 41
+        return;
+    }
+    if (Nav_HoldPinnedWeapon(brain)) {
         return;
     }
 #if __SIZEOF_POINTER__ > 4

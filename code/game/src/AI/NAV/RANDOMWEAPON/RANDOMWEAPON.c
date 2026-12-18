@@ -6,10 +6,15 @@
 #include "COMMON/NAVIGATION_ACTOR_SEARCH_VIEWS.H"
 #include "COMMON/SELF.H"
 
+extern int Nav_HoldPinnedWeapon(void *brain);
+
 void Nav_RequestRandomArmedWeapon(void *brain) {
     AiController *controller = brain;
     s32 chosenWeapon;
 
+    if (Nav_HoldPinnedWeapon(brain)) {
+        return;
+    }
     if ((Graphu64_NextRandom() % 100) < 21) {
         do {
 #if __SIZEOF_POINTER__ > 4

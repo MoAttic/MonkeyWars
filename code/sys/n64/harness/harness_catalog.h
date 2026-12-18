@@ -15,6 +15,7 @@ extern "C" {
 enum {
     HARNESS_LEVELS = 36,      /* level ids 0 to 35 */
     HARNESS_PADS = 4,
+    HARNESS_CHARACTERS = 19,  /* character ids 0 to 18, as Random_AddStageOpponent seats them (19 is its random pick) */
     HARNESS_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the results preview */
     HARNESS_LEVEL_HOPELESS = 27,
     /* The cartridge's idle demo (Random_SetupRandomTeams): 2 to 4 bots from these characters on these levels. */
@@ -130,6 +131,24 @@ size_t harness_demo_count(void);
 const HarnessDemo *harness_demo(size_t index);
 int harness_demo_level(int index);     /* the cartridge's demo level list, index 0..3 */
 int harness_demo_character(int index); /* the cartridge's demo character list, index 0..3 */
+/* The cartridge's weapons by id (the index of Shared_PlayerSettingsRecord.weapons, 0..21) and their command line names.
+ * harness_weapon_find takes a slug ("minigun"), a name ("Cerebral Bore") or a decimal id; -1 when none matches. */
+enum { HARNESS_WEAPONS = 22 };
+const char *harness_weapon_name(int weapon);
+int harness_weapon_find(const char *text);
+/* The seed options, shared by every command line flag that seeds a match (--harness-bots, --harness-arena,
+ * --harness-characters, --harness-loadouts, --harness-viewports): each parses its value into the match. Lists are
+ * comma separated, one entry per seat, and an entry of "-" or "random" keeps the cartridge's own pick. The arena is a
+ * level id or name. Answers 0 and fills err (when given) with the reason for a value that is no seed. */
+typedef enum {
+    HARNESS_SEED_BOTS,
+    HARNESS_SEED_ARENA,
+    HARNESS_SEED_CHARACTERS,
+    HARNESS_SEED_LOADOUTS,
+    HARNESS_SEED_VIEWPORTS,
+    HARNESS_SEED_KINDS
+} HarnessSeedKind;
+int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const char *value, char *err, size_t err_size);
 /* The scenarios, default set first. */
 size_t harness_scenario_count(void);
 const HarnessScenario *harness_scenario(size_t index);

@@ -1161,6 +1161,7 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
 {
     if (!frame.root || frame.stats.bad || frame.stats.unknown || frame.stats.commands == 0)
         return false;
+    N64c::F3dPassScope replay_timed(&g_pass_timer, N64c::F3dPass::Replay);
     auto& gfx = *f3d->interpreter;
     update_drawable(f3d);
     apply_video_for_draw(f3d);
@@ -1918,7 +1919,8 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
                       N64C_F3D_PASS_DEPTH_CLEAR == (int)N64c::F3dPass::DepthClear &&
                       N64C_F3D_PASS_AREA == (int)N64c::F3dPass::Area &&
                       N64C_F3D_PASS_PRESENT == (int)N64c::F3dPass::Present &&
-                      N64C_F3D_PASS_COVER == (int)N64c::F3dPass::Cover,
+                      N64C_F3D_PASS_COVER == (int)N64c::F3dPass::Cover &&
+                      N64C_F3D_PASS_REPLAY == (int)N64c::F3dPass::Replay,
                   "the pass kind numbers of the C header and the timer agree");
     const auto passes = g_pass_timer.Lifetime();
     for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind) {

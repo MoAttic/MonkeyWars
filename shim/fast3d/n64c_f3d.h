@@ -125,14 +125,15 @@ void n64c_f3d_shown_cursor(const N64cF3d *f3d, int *x, int *y);
 #define N64C_TRACE_TILES_X 16
 #define N64C_TRACE_TILES_Y 9
 void n64c_f3d_tile_hashes(const N64cF3d *f3d, uint64_t *out);
-#define N64C_F3D_PASS_KINDS 6
+#define N64C_F3D_PASS_KINDS 7
 enum {
     N64C_F3D_PASS_TASK,
     N64C_F3D_PASS_SEAL,
     N64C_F3D_PASS_DEPTH_CLEAR,
     N64C_F3D_PASS_AREA,
     N64C_F3D_PASS_PRESENT,
-    N64C_F3D_PASS_COVER
+    N64C_F3D_PASS_COVER,
+    N64C_F3D_PASS_REPLAY
 };
 /* Where the graphics work went since the run began, for the harness report: host time translating the lists, running
  * the interpreter (every run, replays of interpolated pictures included) and presenting, with how many of each ran, the

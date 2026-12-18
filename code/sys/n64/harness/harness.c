@@ -488,13 +488,16 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
-    unsigned long long gbi_ns[256], gbi_calls[256];
-    n64c_boot_frame_gbi_times(gbi_ns, gbi_calls);
+    unsigned long long gbi_ns[512], gbi_calls[512], gbi_flushes[512], gbi_flush_tris[512];
+    n64c_boot_frame_gbi_times(gbi_ns, gbi_calls, gbi_flushes, gbi_flush_tris);
+    /* Per slot: [nanoseconds, commands, draws submitted, their triangles]. A slot is an opcode, or 256 plus the kind of
+     * a host marker, which all share opcode 0xFD. */
     fprintf(f, ",\n \"gbi_ns\": {");
-    for (int op = 0, first = 1; op < 256; ++op) {
-        if (!gbi_calls[op])
+    for (int slot = 0, first = 1; slot < 512; ++slot) {
+        if (!gbi_calls[slot])
             continue;
-        fprintf(f, "%s\"0x%02x\": [%llu, %llu]", first ? "" : ", ", op, gbi_ns[op], gbi_calls[op]);
+        fprintf(f, "%s\"%s0x%02x\": [%llu, %llu, %llu, %llu]", first ? "" : ", ", slot >= 256 ? "marker" : "",
+                slot & 0xff, gbi_ns[slot], gbi_calls[slot], gbi_flushes[slot], gbi_flush_tris[slot]);
         first = 0;
     }
     fprintf(f, "}");

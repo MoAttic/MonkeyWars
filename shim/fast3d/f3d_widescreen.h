@@ -801,9 +801,15 @@ extern thread_local bool g_wide_full_rect;
 inline thread_local void (*g_native_fill)(uint64_t payload) = nullptr;
 // The time the interpreter spends in each opcode of the commands it runs, in nanoseconds, and how many it ran. Only
 // kept while g_opcode_timing is set (N64C_OPCODE_TIMING), as the clock read costs about as much as a small command.
+// A slot is an opcode, or 256 plus the kind of a host marker (f3d_markers.h MarkerKind), whose commands all share
+// opcode 0xFD. The flushes are the draws the interpreter submitted while the slot's command ran, and their triangles.
+constexpr unsigned kOpcodeSlots = 512;
 inline bool g_opcode_timing = false;
-inline uint64_t g_opcode_ns[256] = {};
-inline uint64_t g_opcode_calls[256] = {};
+inline unsigned g_opcode_slot = 0;
+inline uint64_t g_opcode_ns[kOpcodeSlots] = {};
+inline uint64_t g_opcode_calls[kOpcodeSlots] = {};
+inline uint64_t g_opcode_flushes[kOpcodeSlots] = {};
+inline uint64_t g_opcode_flush_tris[kOpcodeSlots] = {};
 // A panel span (n64c_f3d_panel_begin): the begin marker names the panel's slot in the run's panel table (g_wide_panels,
 // filled from the task's panel spans before the run), the end marker closes it. A HUD span declared inside a split
 // screen panel names its edge with the panel HUD markers: it moves by the panel's pillar, and only while a panel is

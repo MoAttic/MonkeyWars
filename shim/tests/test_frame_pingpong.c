@@ -104,10 +104,11 @@ void n64c_f3d_overlay(N64cF3d *f, const char *text, int selected_line, int max_s
 int n64c_f3d_is_software(const N64cF3d *f) { (void)f; return 0; }
 int n64c_f3d_last_deferred(const N64cF3d *f) { (void)f; return 0; }
 void n64c_f3d_widescreen(N64cF3d *f, int on) { (void)f; (void)on; }
-void n64c_f3d_opcode_times(uint64_t ns[256], uint64_t calls[256])
+void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
+                           uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS])
 {
-    for (int op = 0; op < 256; op++)
-        ns[op] = calls[op] = 0;
+    for (int slot = 0; slot < N64C_OPCODE_SLOTS; slot++)
+        ns[slot] = calls[slot] = flushes[slot] = flush_tris[slot] = 0;
 }
 int n64c_f3d_msaa_supported(N64cF3d *f, int samples) { (void)f; (void)samples; return 0; }
 void n64c_f3d_advanced_video(N64cF3d *f, int filter, int samples, int upscale_smooth)

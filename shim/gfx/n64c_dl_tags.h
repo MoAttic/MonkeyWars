@@ -61,6 +61,112 @@ static inline uint64_t n64c_dl_fill_rect_marker(uint32_t w0, uint32_t w1)
            (uint64_t)(w1 >> 10 & 0x3ff) << 10 | (w1 & 0x3ff);
 }
 
+/* A textured rectangle the renderer draws natively at its place in the list, from a texture registered by content
+ * (n64c_native_texture_register). Four no-op commands carry one packet, so the draw lives in the list and a replay of the
+ * list draws it again. Each no-op holds 44 bits: the low 24 bits of word 0 and the low 20 bits of word 1. The top 12 bits
+ * of word 1 name the part (N64C_DL_TEXRECT_TAG + part). The packet is the fields below in this order, packed low bit
+ * first across the four parts. The rectangle is in the RDP's native screen in quarter pixels (10.2), the texture start in
+ * texels with 5 fraction bits (s10.5) and the texture step per pixel with 10 fraction bits (s5.10), as a texture
+ * rectangle of the RDP holds them. The colour is red, green, blue, alpha in the byte order of that name. */
+enum { N64C_DL_TEXRECT_TAG = 0x4EC, N64C_DL_TEXRECT_PARTS = 4, N64C_DL_TEXRECT_FILTER_LINEAR = 1 };
+
+typedef struct {
+    uint32_t texture; /* id from n64c_native_texture_register, 24 bits */
+    uint32_t left, top, right, bottom; /* 12 bits each, quarter pixels */
+    int32_t s, t, dsdx, dtdy; /* 16 bits each */
+    uint32_t rgba;
+    uint32_t flags; /* N64C_DL_TEXRECT_FILTER_LINEAR, 4 bits */
+} N64cDlTexRect;
+
+#define N64C_DL_TEXRECT_PART_BITS 44u
+
+static inline void n64c_dl_texrect_put(uint64_t part[N64C_DL_TEXRECT_PARTS], unsigned *at, uint64_t value, unsigned bits)
+{
+    unsigned done = 0;
+    while (done < bits) {
+        const unsigned slot = *at / N64C_DL_TEXRECT_PART_BITS, shift = *at % N64C_DL_TEXRECT_PART_BITS;
+        unsigned take = N64C_DL_TEXRECT_PART_BITS - shift;
+        take = take < bits - done ? take : bits - done;
+        part[slot] |=((value >> done) & ((UINT64_C(1) << take) - 1)) << shift;
+        *at += take;
+        done += take;
+    }
+}
+
+static inline uint64_t n64c_dl_texrect_get(const uint64_t part[N64C_DL_TEXRECT_PARTS], unsigned *at, unsigned bits)
+{
+    uint64_t value = 0;
+    unsigned done = 0;
+    while (done < bits) {
+        const unsigned slot = *at / N64C_DL_TEXRECT_PART_BITS, shift = *at % N64C_DL_TEXRECT_PART_BITS;
+        unsigned take = N64C_DL_TEXRECT_PART_BITS - shift;
+        take = take < bits - done ? take : bits - done;
+        value |= ((part[slot] >> shift) & ((UINT64_C(1) << take) - 1)) << done;
+        *at += take;
+        done += take;
+    }
+    return value;
+}
+
+/* Packs a texture rectangle into the 44 bit payloads of its four parts. */
+static inline void n64c_dl_texrect_pack(const N64cDlTexRect *r, uint64_t part[N64C_DL_TEXRECT_PARTS])
+{
+    unsigned at = 0;
+    part[0] = part[1] = part[2] = part[3] = 0;
+    n64c_dl_texrect_put(part, &at, r->texture, 24);
+    n64c_dl_texrect_put(part, &at, r->left, 12);
+    n64c_dl_texrect_put(part, &at, r->top, 12);
+    n64c_dl_texrect_put(part, &at, r->right, 12);
+    n64c_dl_texrect_put(part, &at, r->bottom, 12);
+    n64c_dl_texrect_put(part, &at, (uint32_t)r->s & 0xffffu, 16);
+    n64c_dl_texrect_put(part, &at, (uint32_t)r->t & 0xffffu, 16);
+    n64c_dl_texrect_put(part, &at, (uint32_t)r->dsdx & 0xffffu, 16);
+    n64c_dl_texrect_put(part, &at, (uint32_t)r->dtdy & 0xffffu, 16);
+    n64c_dl_texrect_put(part, &at, r->rgba, 32);
+    n64c_dl_texrect_put(part, &at, r->flags, 4);
+}
+
+static inline N64cDlTexRect n64c_dl_texrect_unpack(const uint64_t part[N64C_DL_TEXRECT_PARTS])
+{
+    unsigned at = 0;
+    N64cDlTexRect r;
+    r.texture = (uint32_t)n64c_dl_texrect_get(part, &at, 24);
+    r.left = (uint32_t)n64c_dl_texrect_get(part, &at, 12);
+    r.top = (uint32_t)n64c_dl_texrect_get(part, &at, 12);
+    r.right = (uint32_t)n64c_dl_texrect_get(part, &at, 12);
+    r.bottom = (uint32_t)n64c_dl_texrect_get(part, &at, 12);
+    r.s = (int16_t)n64c_dl_texrect_get(part, &at, 16);
+    r.t = (int16_t)n64c_dl_texrect_get(part, &at, 16);
+    r.dsdx = (int16_t)n64c_dl_texrect_get(part, &at, 16);
+    r.dtdy = (int16_t)n64c_dl_texrect_get(part, &at, 16);
+    r.rgba = (uint32_t)n64c_dl_texrect_get(part, &at, 32);
+    r.flags = (uint32_t)n64c_dl_texrect_get(part, &at, 4);
+    return r;
+}
+
+/* The two words of one part of a packet, and what names them. */
+static inline uint32_t n64c_dl_texrect_w0(uint64_t payload) { return (uint32_t)(payload & 0xffffffu); }
+static inline uint32_t n64c_dl_texrect_w1(unsigned part, uint64_t payload)
+{
+    return (uint32_t)(N64C_DL_TEXRECT_TAG + part) << 20 | (uint32_t)(payload >> 24 & 0xfffffu);
+}
+static inline int n64c_dl_is_texrect(uint32_t w1)
+{
+    return (w1 >> 20) >= N64C_DL_TEXRECT_TAG && (w1 >> 20) < N64C_DL_TEXRECT_TAG + N64C_DL_TEXRECT_PARTS;
+}
+
+/* The marker of a part: the top three bits set. A native draw by id holds only the top two with its 44 bit id, a fill half
+ * only one of them. The part number sits above the 44 payload bits. */
+#define N64C_DL_TEXRECT_MARKER_BITS (UINT64_C(7) << 61)
+static inline uint64_t n64c_dl_texrect_marker(uint32_t w0, uint32_t w1)
+{
+    const uint64_t part = (w1 >> 20) - N64C_DL_TEXRECT_TAG;
+    return N64C_DL_TEXRECT_MARKER_BITS | part << 44 | (uint64_t)(w1 & 0xfffffu) << 24 | (w0 & 0xffffffu);
+}
+static inline int n64c_dl_marker_is_texrect(uint64_t marker) { return (marker >> 61) == 7; }
+static inline unsigned n64c_dl_texrect_marker_part(uint64_t marker) { return (unsigned)(marker >> 44 & 3u); }
+static inline uint64_t n64c_dl_texrect_marker_payload(uint64_t marker) { return marker & ((UINT64_C(1) << 44) - 1); }
+
 /* The first command of each list the game builds names the game tick that built it (the interpolation tick of
  * r_interp.h, low 16 bits). The list is translated on a later tick when the graphics work runs behind the game, and the
  * translator asks the tracker for the matrices of the tick that wrote the list, not of the tick it runs on. */

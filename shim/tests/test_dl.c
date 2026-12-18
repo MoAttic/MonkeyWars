@@ -697,6 +697,39 @@ static void test_native_fill_tags_become_markers(void)
     n64c_dl_arena_free(&arena);
 }
 
+/* The four no-ops of a native textured rectangle become four markers, and the packet reads back as it was written. */
+static void test_native_texrect_tags_become_markers(void)
+{
+    const N64cDlTexRect want = {0xabcdefu, 4095, 1, 1280, 959, -32768, 32767, -1024, 1024, 0x11223344u, 1};
+    uint64_t parts[N64C_DL_TEXRECT_PARTS];
+    n64c_dl_texrect_pack(&want, parts);
+    N64cGfxMem mem = begin(0);
+    at = 0x1000;
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
+    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i)
+        cmd(n64c_dl_texrect_w0(parts[i]), n64c_dl_texrect_w1(i, parts[i]));
+    cmd(0xDFu << 24, 0);
+    N64cDlArena arena = {0};
+    N64cDlStats st;
+    const uintptr_t *root = n64c_dl_translate(&mem, 0x1000, &arena, &st, NULL);
+    CHECK(root != NULL && st.bad == 0);
+    if (root && sizeof(uintptr_t) >= 8) {
+        uint64_t got[N64C_DL_TEXRECT_PARTS];
+        for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
+            const uint64_t marker = (uint64_t)root[3 + 2 * i];
+            CHECK(root[2 + 2 * i] == N64C_DL_MARKER && n64c_dl_marker_is_texrect(marker));
+            CHECK(n64c_dl_texrect_marker_part(marker) == i);
+            got[i] = n64c_dl_texrect_marker_payload(marker);
+        }
+        const N64cDlTexRect have = n64c_dl_texrect_unpack(got);
+        CHECK(have.texture == want.texture && have.left == want.left && have.top == want.top &&
+              have.right == want.right && have.bottom == want.bottom && have.s == want.s && have.t == want.t &&
+              have.dsdx == want.dsdx && have.dtdy == want.dtdy && have.rgba == want.rgba && have.flags == want.flags);
+        CHECK(op(root + 10) == 0xDF);
+    }
+    n64c_dl_arena_free(&arena);
+}
+
 static uint32_t seen_build_ticks[4];
 static int seen_build_tick_count;
 static void build_tick_hook(void *user, uint32_t tick16)
@@ -1218,6 +1251,7 @@ int main(void)
     test_matrix_hook();
     test_weapon_tags_in_the_list();
     test_native_fill_tags_become_markers();
+    test_native_texrect_tags_become_markers();
     test_build_tick_tag_reaches_the_hook();
     test_zero_dxt_golden();
     test_zero_dxt_draw_state();

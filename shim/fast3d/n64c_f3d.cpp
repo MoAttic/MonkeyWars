@@ -3009,8 +3009,62 @@ struct NativeFillScratch {
     ~NativeFillScratch() { n64c_native_render_scratch_release(&scratch); }
 };
 
+// The marker handler of a native textured rectangle (n64c_dl_tags.h). The four parts of a packet arrive in order. The
+// last one draws the rectangle into the active surface at the place the marker holds in the guest list. The rectangle
+// takes the picture as its reference space: widescreen placement of a texture draw is not covered yet, so the game
+// writes this tag only where the picture is 4:3.
+static void draw_native_texrect(uint64_t payload)
+{
+    static thread_local uint64_t parts[N64C_DL_TEXRECT_PARTS];
+    static thread_local unsigned have = 0;
+    const unsigned part = n64c_dl_texrect_marker_part(payload);
+    if (part == 0)
+        have = 0;
+    parts[part] = n64c_dl_texrect_marker_payload(payload);
+    have |= 1u << part;
+    if (part != N64C_DL_TEXRECT_PARTS - 1 || have != (1u << N64C_DL_TEXRECT_PARTS) - 1)
+        return;
+    have = 0;
+    N64cF3d* f3d = native_draw_f3d;
+    if (!f3d || !f3d->interpreter->mFbActive)
+        return;
+    const N64cDlTexRect rect = n64c_dl_texrect_unpack(parts);
+    N64cNativeSprite sprite{};
+    sprite.texture = rect.texture;
+    sprite.left = (float)rect.left / 4.0f;
+    sprite.top = (float)rect.top / 4.0f;
+    sprite.right = (float)rect.right / 4.0f;
+    sprite.bottom = (float)rect.bottom / 4.0f;
+    sprite.u0 = (float)rect.s / 32.0f;
+    sprite.v0 = (float)rect.t / 32.0f;
+    sprite.u1 = sprite.u0 + (float)rect.dsdx / 1024.0f * (sprite.right - sprite.left);
+    sprite.v1 = sprite.v0 + (float)rect.dtdy / 1024.0f * (sprite.bottom - sprite.top);
+    sprite.r = (uint8_t)(rect.rgba >> 24);
+    sprite.g = (uint8_t)(rect.rgba >> 16);
+    sprite.b = (uint8_t)(rect.rgba >> 8);
+    sprite.a = (uint8_t)rect.rgba;
+    sprite.linear = (rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR) != 0;
+    sprite.ref_width = N64C_NATIVE_REF_WIDTH;
+    sprite.ref_height = N64C_NATIVE_REF_HEIGHT;
+    const auto& active = *f3d->interpreter->mActiveFrameBuffer;
+    const uint32_t width = active.second.applied_width, height = active.second.applied_height;
+    if (!width || !height)
+        return;
+    static thread_local NativeFillScratch held;
+    R_CommandList list{};
+    R_RenderStats stats{};
+    if (n64c_native_render_build_sprite_list(&sprite, width, height, &held.scratch, &list, &stats))
+        draw_native_command_list(f3d, width, height, list, false);
+    R_Free(&list);
+    f3d->interpreter->mRdp->viewport_or_scissor_changed = true;
+}
+
 static void draw_native_fill(uint64_t payload)
 {
+    if (n64c_dl_marker_is_texrect(payload)) {
+        draw_native_texrect(payload);
+        return;
+    }
     static thread_local struct {
         bool have = false;
         uint8_t r = 0, g = 0, b = 0, a = 0;
@@ -3034,31 +3088,50 @@ static void draw_native_fill(uint64_t payload)
     // The fill's edges are in the coordinates of the colour image the guest is drawing (G_FILLRECT's own space): 320x240
     // on the usual screens and 480x360 on the high resolution boot screens. Laying them out against a fixed 320x240
     // drew a boot fade 1.5 times too large there, and took a fill of 320 by 240 for a whole picture fill.
+    const int32_t left = (int32_t)(payload >> 30 & 0x3ff), top = (int32_t)(payload >> 20 & 0x3ff);
+    const int32_t right = (int32_t)(payload >> 10 & 0x3ff), bottom = (int32_t)(payload & 0x3ff);
     const auto& active = *f3d->interpreter->mActiveFrameBuffer;
+    const int32_t ref_w = N64c::NativeFillReference(active.second.orig_width, N64C_NATIVE_REF_WIDTH);
+    const int32_t ref_h = N64c::NativeFillReference(active.second.orig_height, N64C_NATIVE_REF_HEIGHT);
+    const uint32_t width = active.second.applied_width, height = active.second.applied_height;
+    if (!width || !height)
+        return;
+    // The fill lands where the interpreter's own fill of that rectangle lands on this picture (native_place.h): the
+    // widescreen frame, the HUD and panel shift, the zoom and the scissor. A draw that placement does not cover keeps
+    // the active framebuffer's guest size as the reference space.
+    float placed[4] = {};
+    int32_t placed_scissor[4] = {};
+    const bool is_placed =
+        f3d->interpreter->N64cPlaceNative2D(left * 4, top * 4, right * 4, bottom * 4, placed, placed_scissor);
     N64cNativeOverlay fill{color.r,
                            color.g,
                            color.b,
                            color.a,
-                           (int32_t)(payload >> 30 & 0x3ff),
-                           (int32_t)(payload >> 20 & 0x3ff),
-                           (int32_t)(payload >> 10 & 0x3ff),
-                           (int32_t)(payload & 0x3ff),
-                           N64c::NativeFillReference(active.second.orig_width, N64C_NATIVE_REF_WIDTH),
-                           N64c::NativeFillReference(active.second.orig_height, N64C_NATIVE_REF_HEIGHT)};
-    const uint32_t width = active.second.applied_width, height = active.second.applied_height;
-    if (!width || !height)
-        return;
+                           is_placed ? placed[0] : (float)left,
+                           is_placed ? placed[1] : (float)top,
+                           is_placed ? placed[2] : (float)right,
+                           is_placed ? placed[3] : (float)bottom,
+                           is_placed ? (int32_t)width : ref_w,
+                           is_placed ? (int32_t)height : ref_h};
     // A fill that covers the whole picture also changes the menu cover's backdrop, as the guest's full screen fill does
     // (ApplyRdpFullFillFade): the same blend, in the same order.
     N64c::DrawContext* context = f3d->interpreter->mN64cDraw;
-    if (context && active.first == context->cover_fb && fill.left <= 0 && fill.top <= 0 &&
-        fill.right >= fill.ref_width && fill.bottom >= fill.ref_height)
+    if (context && active.first == context->cover_fb && left <= 0 && top <= 0 && right >= ref_w && bottom >= ref_h)
         context->cover_fade.ApplyBlend(fill.r / 255.0f, fill.g / 255.0f, fill.b / 255.0f, fill.a / 255.0f);
     static thread_local NativeFillScratch held;
     R_CommandList list{};
     R_RenderStats stats{};
-    if (n64c_native_render_build_overlay_list(&fill, 1, width, height, &held.scratch, &list, &stats, nullptr))
+    if (n64c_native_render_build_overlay_list(&fill, 1, width, height, &held.scratch, &list, &stats, nullptr)) {
+        if (is_placed && list.pass_count > 0) {
+            R_Scissor& clip = list.passes[0].scissor;
+            clip.x = placed_scissor[0];
+            clip.y = placed_scissor[1];
+            clip.width = placed_scissor[2] > 0 ? (uint32_t)placed_scissor[2] : 0;
+            clip.height = placed_scissor[3] > 0 ? (uint32_t)placed_scissor[3] : 0;
+            clip.enabled = true;
+        }
         draw_native_command_list(f3d, width, height, list, false);
+    }
     R_Free(&list);
     f3d->interpreter->mRdp->viewport_or_scissor_changed = true;
 }

@@ -730,36 +730,17 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
     HudVertex hud_vertices[3];
     // Inside a split screen panel the viewport carries the panel shift; a HUD element and a view border on the panel's
     // side move on by the panel pillar. A HUD element declared inside a panel moves only while a panel is open.
-    const N64c::WidePanelPlace n64c_panel = N64C_WIDE_PANEL_PLACE;
-    const unsigned n64c_fill_x = n64c_wide_fill & (N64c::WideBoth | N64c::WideWhole);
-    const unsigned n64c_panel_side =
-        !n64c_panel.spread || !screen_layer ? N64c::WideNone
-        : N64c::g_wide_hud_anchor != N64c::WideNone ? N64c::g_wide_hud_anchor
-        : is_rect && (n64c_fill_x == N64c::WideLeft || n64c_fill_x == N64c::WideRight) ? n64c_fill_x
-        : N64c::WideNone;
-    if (n64c_panel.spread) {
-        if (n64c_panel_side != N64c::WideNone && mRdp->viewport.width != 0) {
-            hud_shift = N64c::WideHudShift(n64c_panel_side, n64c_panel.pillar);
-            const float clip_dx = 2.0f * hud_shift / mRdp->viewport.width;
-            for (size_t i = 0; i < 3; ++i) {
-                hud_vertices[i] = *v_arr[i];
-                hud_vertices[i].x += clip_dx;
-                v_arr[i] = &hud_vertices[i];
-            }
-        }
-    } else if (N64c::g_wide_hud_anchor != N64c::WideNone && !N64c::g_wide_hud_panel && screen_layer &&
-               mRdp->viewport.width != 0) {
-        const float pillar = N64c::WidePillar(N64C_WIDE_TARGET_W, N64C_WIDE_K);
-        if (pillar > 0.0f) {
-            hud_shift = N64c::WideHudShift(N64c::g_wide_hud_anchor, pillar);
-            if (hud_shift != 0.0f) {
-                const float clip_dx = 2.0f * hud_shift / mRdp->viewport.width;
-                for (size_t i = 0; i < 3; ++i) {
-                    hud_vertices[i] = *v_arr[i];
-                    hud_vertices[i].x += clip_dx;
-                    v_arr[i] = &hud_vertices[i];
-                }
-            }
+    const N64c::PlaceContext n64c_place = N64C_PLACE_CONTEXT;
+    const N64c::WidePanelPlace n64c_panel = n64c_place.panel;
+    const N64c::HudPlace n64c_hud = N64c::PlaceHud(n64c_place, screen_layer, is_rect, n64c_wide_fill);
+    const unsigned n64c_panel_side = n64c_hud.panel_side;
+    if (n64c_hud.shift != 0.0f && mRdp->viewport.width != 0) {
+        hud_shift = n64c_hud.shift;
+        const float clip_dx = 2.0f * hud_shift / mRdp->viewport.width;
+        for (size_t i = 0; i < 3; ++i) {
+            hud_vertices[i] = *v_arr[i];
+            hud_vertices[i].x += clip_dx;
+            v_arr[i] = &hud_vertices[i];
         }
     }
     // A full-screen 2D screen-layer quad (pause dim backdrop) covers the whole target edge to edge without zoom.
@@ -823,19 +804,9 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
     }
     {
         const unsigned wide = is_rect ? n64c_wide_fill : screen_layer ? N64c::WideNone : N64c::WideWhole;
-        XYWidthHeight scissor =
-            n64c_panel.spread
-            ? N64c::WidePanelScissor(
-                  N64c::WideDrawScissorY(mRdp->scissor, wide, N64C_WIDE_TARGET_H, N64C_RDP_SCISSOR, N64C_WIDE_KY,
-                                         mRapi->GetClipParameters().invertY),
-                  n64c_panel, N64C_RDP_SCISSOR, N64c::g_wide_panel,
-                  n64c_panel_side != N64c::WideNone ? n64c_panel_side : wide)
-            : hud_shift != 0.0f
-            ? N64c::WideHudScissor(mRdp->scissor, hud_shift, N64C_WIDE_TARGET_W)
-            :
-            N64c::WideDrawScissorY(N64c::WideDrawScissor(mRdp->scissor, wide, N64C_WIDE_TARGET_W, N64C_RDP_SCISSOR),
-                                   wide, N64C_WIDE_TARGET_H, N64C_RDP_SCISSOR, N64C_WIDE_KY,
-                                   mRapi->GetClipParameters().invertY);
+        // The scissor the placement gives the draw (native_place.h). The zoom is taken below, after the notes that read it.
+        XYWidthHeight scissor = N64c::PlaceScissor(n64c_place, mRdp->scissor, N64C_RDP_SCISSOR, wide,
+                                                   N64c::HudPlace{hud_shift, n64c_panel_side}, 0.0f);
         if (wide == N64c::WideWhole) {
             N64c::NotePanelDraw(mN64cDraw->panel_3d, mRdp->scissor, scissor, N64C_RDP_SCISSOR);
             if (N64c::WholeViewDraw(mRdp->scissor, scissor, N64C_RDP_SCISSOR))
@@ -919,20 +890,11 @@ fast3d_patch("    if (ulx == 0 && uly == 0) {
             lry = 2048;
         }
     }
-" "    const bool n64c_full_fill = N64c::WideFillReachesBottom(ulx, uly, lrx, lry, 2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer),
-                                                            2 * HALF_SCREEN_HEIGHT(mActiveFrameBuffer));
+" "    // Where the fill lands on a widescreen target is the placement the native draw takes too (native_place.h).
+    const N64c::FillPlace n64c_fill_place = N64c::PlaceFill(ulx, uly, lrx, lry, N64C_PLACE_CONTEXT);
+    const bool n64c_full_fill = n64c_fill_place.bottom;
     n64c_wide_bottom = n64c_full_fill;
-    const unsigned wide_fill_x =
-        N64C_WIDE_PANEL_PLACE.spread
-            ? N64c::WidePanelFill(ulx, lrx, N64c::g_wide_panel, N64C_WIDE_K, N64c::g_wide_border,
-                                  N64c::g_wide_hud_anchor != N64c::WideNone) :
-        N64c::g_wide_hud_anchor != N64c::WideNone && N64c::WidePillar(N64C_WIDE_TARGET_W, N64C_WIDE_K) > 0.0f
-            ? N64c::WideNone :
-        N64c::WideFill(ulx, lrx, 2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer), N64C_WIDE_K,
-                       N64c::g_wide_border, mN64cDraw->wide_menu_page);
-    const unsigned wide_fill_y = N64c::WideFillY(uly, lry, 2 * HALF_SCREEN_HEIGHT(mActiveFrameBuffer), N64C_WIDE_KY,
-                                                 n64c_full_fill, N64c::g_wide_border, mN64cDraw->wide_menu_page);
-    const unsigned wide_fill = wide_fill_x | wide_fill_y;
+    const unsigned wide_fill = n64c_fill_place.flags();
 ")
 fast3d_patch("    GfxDrawRectangle(ulx, uly, lrx, lry);
     mRdp->combine_mode = saved_combine_mode;
@@ -953,6 +915,45 @@ void Interpreter::GfxDpSetZImage" "    n64c_wide_fill = wide_fill;
         }
     }
     mRdp->combine_mode = saved_combine_mode;
+}
+
+// Where a native 2D rectangle of the list lands: the placement the interpreter gives its own fill (native_place.h),
+// from the state the list has left in it. rect is left, top, right, bottom in pixels of the target surface from its
+// top left. scissor is x, y, width, height in the same pixels from the top left. False when the draw is not one the
+// placement covers (a Controller Pak part, a full screen quad, a viewport that is not the whole surface).
+bool Interpreter::N64cPlaceNative2D(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, float rect[4], int32_t scissor[4]) {
+    if (!mFbActive || mActiveFrameBuffer == mFrameBuffers.end() || N64c::g_pak_part != N64C_PAK_NONE ||
+        N64c::g_pak_biased || N64c::g_wide_full_rect)
+        return false;
+    N64c::PlaceContext ctx = N64C_PLACE_CONTEXT;
+    // A rectangle is drawn under a viewport over the whole surface, whatever the list set last, moved by its panel.
+    XYWidthHeight whole_viewport = mRdp->viewport;
+    whole_viewport.x = 0;
+    whole_viewport.y = 0;
+    whole_viewport.width = (uint32_t)ctx.target_w;
+    whole_viewport.height = (uint32_t)ctx.target_h;
+    const XYWidthHeight panel_viewport = N64c::WidePanelViewport(whole_viewport, ctx.panel);
+    const N64c::FillPlace fill = N64c::PlaceFill(ulx, uly, lrx, lry, ctx);
+    const N64c::HudPlace hud = N64c::PlaceHud(ctx, true, true, fill.flags());
+    const float zoom_target_h = 2.0f * HALF_SCREEN_HEIGHT(mActiveFrameBuffer) * RATIO_Y(mActiveFrameBuffer, mCurDimensions);
+    XYWidthHeight area = N64c::PlaceScissor(ctx, mRdp->scissor, N64C_RDP_SCISSOR, fill.flags(), hud, 0.0f);
+    if (N64c::g_menu_zoom != 1.0f)
+        N64c::MenuZoomScissor(area, N64c::g_menu_zoom, N64C_WIDE_TARGET_W, zoom_target_h);
+    const float applied_h = (float)mActiveFrameBuffer->second.applied_height;
+    if (fill.bottom || mN64cDraw->wide_menu_bottom)
+        N64c::WideBottomRow(area, N64C_RDP_SCISSOR, ctx.invert_y, applied_h, fill.bottom ? 1.0f : N64C_WIDE_KY);
+    ctx.menu_zoom = N64c::g_menu_zoom;
+    const N64c::PlacedRect placed =
+        N64c::PlaceRect(ulx, uly, lrx, lry, ctx, hud.shift, (float)(panel_viewport.x - whole_viewport.x));
+    rect[0] = placed.x0;
+    rect[1] = placed.y0;
+    rect[2] = placed.x1;
+    rect[3] = placed.y1;
+    scissor[0] = (int32_t)area.x;
+    scissor[1] = ctx.invert_y ? (int32_t)area.y : (int32_t)(ctx.target_h - (float)area.y - (float)area.height);
+    scissor[2] = (int32_t)area.width;
+    scissor[3] = (int32_t)area.height;
+    return true;
 }
 
 void Interpreter::GfxDpSetZImage")
@@ -991,7 +992,7 @@ fast3d_header_patch(fast_window_header "#include \"FastMouseStateManager.h\""
     "#include \"fast/FastMouseStateManager.h\"")
 fast3d_header_patch(fast_interpreter_header
     "    float AdjXForAspectRatio(float x) const;"
-    "    float AdjXForAspectRatio(float x) const;\n    float AdjYForAspectRatio(float y) const;")
+    "    float AdjXForAspectRatio(float x) const;\n    float AdjYForAspectRatio(float y) const;\n    bool N64cPlaceNative2D(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, float rect[4], int32_t scissor[4]);")
 # The cartridge's own scissor (ulx, uly, lrx, lry as gDPSetScissor gave them), beside Fast3D's scaled and truncated one.
 fast3d_header_patch(fast_interpreter_header
     "    struct XYWidthHeight viewport, scissor;\n    bool viewport_or_scissor_changed;"
@@ -1068,6 +1069,7 @@ file(CONFIGURE OUTPUT "${fast3d_headers}/fast/Fast3dWindow.h" CONTENT "${fast_wi
 # aspect), one native pixel in the frame, the target edges the fill being drawn reaches (set only around its
 # rectangle, WideFill), and the shim's hook for a game surface bound again (its pillars).
 set(fast3d_wide_prelude "#include \"${fast3d_dir}/f3d_widescreen.h\"
+#include \"${fast3d_dir}/../render/native_place.h\"
 #include <type_traits>
 #define N64C_WIDE_TARGET_W (2.0f * HALF_SCREEN_WIDTH(mActiveFrameBuffer) * RATIO_X(mActiveFrameBuffer, mCurDimensions))
 #define N64C_WIDE_TARGET_H (2.0f * HALF_SCREEN_HEIGHT(mActiveFrameBuffer) * RATIO_Y(mActiveFrameBuffer, mCurDimensions))
@@ -1090,6 +1092,26 @@ thread_local bool N64c::g_wide_hud_panel = false;
 #define N64C_WIDE_PANEL_PLACE \\
     N64c::WidePanelPlaceOf(N64c::g_wide_panel, 2.0f * HALF_SCREEN_WIDTH(mActiveFrameBuffer), N64C_WIDE_TARGET_W, \\
                            N64C_WIDE_K)
+// The facts the widescreen placement of a 2D draw reads (native_place.h), as this draw holds them. The menu zoom is not
+// in them: the caller sets it where the draw takes it.
+#define N64C_PLACE_CONTEXT \\
+    ([&]() { \\
+        N64c::PlaceContext n64c_place_ctx; \\
+        n64c_place_ctx.native_w = (uint32_t)(2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer)); \\
+        n64c_place_ctx.native_h = (uint32_t)(2 * HALF_SCREEN_HEIGHT(mActiveFrameBuffer)); \\
+        n64c_place_ctx.target_w = N64C_WIDE_TARGET_W; \\
+        n64c_place_ctx.target_h = N64C_WIDE_TARGET_H; \\
+        n64c_place_ctx.k = N64C_WIDE_K; \\
+        n64c_place_ctx.ky = N64C_WIDE_KY; \\
+        n64c_place_ctx.panel = N64C_WIDE_PANEL_PLACE; \\
+        n64c_place_ctx.wide_panel = N64c::g_wide_panel; \\
+        n64c_place_ctx.hud_anchor = N64c::g_wide_hud_anchor; \\
+        n64c_place_ctx.border = N64c::g_wide_border; \\
+        n64c_place_ctx.hud_panel = N64c::g_wide_hud_panel; \\
+        n64c_place_ctx.menu_page = mN64cDraw->wide_menu_page; \\
+        n64c_place_ctx.invert_y = mRapi->GetClipParameters().invertY; \\
+        return n64c_place_ctx; \\
+    }())
 thread_local bool N64c::g_wide_full_rect = false;
 thread_local bool N64c::g_pak_draw = false;
 thread_local N64cPakPart N64c::g_pak_part = N64C_PAK_NONE;

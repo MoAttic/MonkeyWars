@@ -16,8 +16,10 @@
 
 namespace N64c {
 // Area is the box filter that brings a world target drawn above the native scale down to the picture (F3dWorldTarget::End).
-enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3 };
-inline constexpr int kF3dPassKinds = 4;
+// Present is the picture composed into the window, from the copy of the game surface to the last overlay, before the
+// buffer swap.
+enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3, Present = 4 };
+inline constexpr int kF3dPassKinds = 5;
 
 // What the passes cost since the totals were last taken: per kind, the passes counted, their GPU time (zero without
 // timer queries or after a disjoint timer) and their CPU wall time.
@@ -82,6 +84,8 @@ class F3dPassTimer {
             const int kind = (int)front.kind;
             totals.count[kind] += 1;
             totals.cpu_ns[kind] += front.cpu_ns;
+            __atomic_add_fetch(&lifetime_count[kind], 1, __ATOMIC_RELAXED);
+            __atomic_add_fetch(&lifetime_cpu_ns[kind], front.cpu_ns, __ATOMIC_RELAXED);
             if (front.start) {
                 const uint64_t from = backend->Nanoseconds(front.start), to = backend->Nanoseconds(front.end);
                 read_gpu = true;
@@ -97,6 +101,8 @@ class F3dPassTimer {
             if (disturbed) continue;
             totals.gpu_ns[result.first] += result.second;
             totals.gpu = true;
+            __atomic_add_fetch(&lifetime_gpu_ns[result.first], result.second, __ATOMIC_RELAXED);
+            __atomic_store_n(&lifetime_gpu, true, __ATOMIC_RELAXED);
         }
         results.clear();
     }
@@ -105,6 +111,20 @@ class F3dPassTimer {
     {
         Collect();
         return std::exchange(totals, {});
+    }
+
+    // What every pass has cost since the timer began, which Take does not reset. Safe to read from another thread: it
+    // never reads a GPU result itself, so it lags the passes the graphics thread has not collected yet.
+    F3dPassTotals Lifetime() const
+    {
+        F3dPassTotals out;
+        for (int kind = 0; kind < kF3dPassKinds; ++kind) {
+            out.count[kind] = (uint32_t)__atomic_load_n(&lifetime_count[kind], __ATOMIC_RELAXED);
+            out.cpu_ns[kind] = __atomic_load_n(&lifetime_cpu_ns[kind], __ATOMIC_RELAXED);
+            out.gpu_ns[kind] = __atomic_load_n(&lifetime_gpu_ns[kind], __ATOMIC_RELAXED);
+        }
+        out.gpu = __atomic_load_n(&lifetime_gpu, __ATOMIC_RELAXED);
+        return out;
     }
 
     size_t Waiting() const { return pending.size(); }
@@ -119,6 +139,8 @@ class F3dPassTimer {
     std::deque<Pending> pending;
     std::deque<std::pair<int, uint64_t>> results;
     F3dPassTotals totals;
+    uint64_t lifetime_count[kF3dPassKinds] = {}, lifetime_cpu_ns[kF3dPassKinds] = {}, lifetime_gpu_ns[kF3dPassKinds] = {};
+    bool lifetime_gpu = false;
 };
 
 // Times the scope it is declared in. A null timer times nothing.
@@ -134,6 +156,28 @@ class F3dPassScope {
     }
     F3dPassScope(const F3dPassScope&) = delete;
     F3dPassScope& operator=(const F3dPassScope&) = delete;
+
+  private:
+    F3dPassTimer* timer;
+    F3dPassTimer::Mark mark;
+};
+
+// Times a stretch of one function that ends before the function does: End closes it, and leaving the scope closes it
+// if End has not.
+class F3dPassSpan {
+  public:
+    F3dPassSpan(F3dPassTimer* timer, F3dPass kind) : timer(timer)
+    {
+        if (timer) mark = timer->Begin(kind);
+    }
+    ~F3dPassSpan() { End(); }
+    void End()
+    {
+        if (timer) timer->End(mark);
+        timer = nullptr;
+    }
+    F3dPassSpan(const F3dPassSpan&) = delete;
+    F3dPassSpan& operator=(const F3dPassSpan&) = delete;
 
   private:
     F3dPassTimer* timer;

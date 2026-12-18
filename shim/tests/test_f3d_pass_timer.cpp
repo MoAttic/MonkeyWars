@@ -137,6 +137,36 @@ static void the_area_filter_is_counted_apart_from_the_seal()
     CHECK(totals.count[(int)F3dPass::DepthClear] == 0);
 }
 
+// The harness reads what every pass has cost since the run began, which the log line's Take does not reset. The present
+// span ends once, where the code ends it, and again at the end of its scope does nothing.
+static void lifetime_totals_survive_take_and_present_is_a_pass_of_its_own()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    backend.now = 0;
+    {
+        N64c::F3dPassSpan present(&timer, F3dPass::Present);
+        backend.now = 700;
+        present.End();
+        backend.now = 9000; // the buffer swap: after End, so not in the pass
+    }
+    backend.GpuReaches(2);
+    const auto taken = timer.Take();
+    CHECK(taken.count[(int)F3dPass::Present] == 1 && taken.gpu_ns[(int)F3dPass::Present] == 700);
+    const auto life = timer.Lifetime();
+    CHECK(life.count[(int)F3dPass::Present] == 1 && life.gpu_ns[(int)F3dPass::Present] == 700 && life.gpu);
+    CHECK(timer.Take().count[(int)F3dPass::Present] == 0 && timer.Lifetime().count[(int)F3dPass::Present] == 1);
+    backend.now = 9500;
+    auto task = timer.Begin(F3dPass::Task);
+    backend.now = 9800;
+    timer.End(task);
+    backend.GpuReaches(4);
+    timer.Collect();
+    const auto after = timer.Lifetime();
+    CHECK(after.count[(int)F3dPass::Task] == 1 && after.gpu_ns[(int)F3dPass::Task] == 300);
+    CHECK(after.count[(int)F3dPass::Present] == 1 && after.gpu_ns[(int)F3dPass::Present] == 700);
+}
+
 int main()
 {
     the_area_filter_is_counted_apart_from_the_seal();
@@ -144,6 +174,7 @@ int main()
     passes_are_counted_per_kind_in_order();
     a_disjoint_timer_voids_its_gpu_time_but_keeps_the_count();
     no_gpu_timer_still_counts_the_passes_and_their_wall_time();
+    lifetime_totals_survive_take_and_present_is_a_pass_of_its_own();
     std::printf("%d checks, %d failures\n", checks, failures);
     return failures != 0;
 }

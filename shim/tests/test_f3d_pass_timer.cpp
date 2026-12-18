@@ -181,6 +181,7 @@ static void the_menu_cover_is_counted_apart_from_the_task()
     }
     backend.now = 1000;
     timer.End(task);
+    backend.GpuReaches(3);
     backend.GpuReaches(4);
     const auto totals = timer.Take();
     CHECK(totals.count[(int)F3dPass::Cover] == 1 && totals.gpu_ns[(int)F3dPass::Cover] == 250);

@@ -463,23 +463,31 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         // A range drawn in place is sealed from its depth. The cartridge clears the depth of a full view before it draws the
         // weapon, so the world must be sealed before that clear takes its depth away (the gaps of the walls show red
         // under a red fog otherwise). What is drawn after the clear is a range of its own, sealed at the end of the world.
-        if (d && in_world && !world_bound && seal_drawn) {
-            SealInPlace();
-            for (F3dRangeHash& part : state_parts) part.Reset();
-            vertex_hash.Reset();
-            light_hash.Reset();
-            seal_id = -1;
-            seal_fb = -1;
-            seal_samples = 0;
-            seal_clip = {};
-            seal_drawn = seal_mixed = seal_has_clip = false;
-        }
+        if (d) SealBeforeDepthClear();
         if (active_color != -1 && c) active_dirty = true;
         ++counts.clears;
         in.ClearFramebuffer(c, d);
     }
+    // Seals the range drawn in place so far, before a clear takes its depth away, and starts the next range. A
+    // split screen view and a weapon clear the depth of a region of the surface (ClearDepthRegion), not the whole
+    // surface, and a region clear takes the depth of the world just as a whole clear does: without this the seal reads
+    // a depth that holds the weapon alone and every gap of the walls stays fog red.
+    void SealBeforeDepthClear()
+    {
+        if (!in_world || world_bound || !seal_drawn) return;
+        SealInPlace();
+        for (F3dRangeHash& part : state_parts) part.Reset();
+        vertex_hash.Reset();
+        light_hash.Reset();
+        seal_id = -1;
+        seal_fb = -1;
+        seal_samples = 0;
+        seal_clip = {};
+        seal_drawn = seal_mixed = seal_has_clip = false;
+    }
     void ClearDepthRegion(int x, int y, int w, int h) override
     {
+        SealBeforeDepthClear();
         ++counts.depth_clears;
         const auto area = MapWorldRect({x, y, w, h});
         F3dPassScope timed(pass_timer, F3dPass::DepthClear);

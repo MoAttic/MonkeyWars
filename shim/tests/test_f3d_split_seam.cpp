@@ -175,6 +175,9 @@ struct ViewStyle {
     uint32_t wall_right = kWallRight;
     bool held_weapon_depth_clear = false;
     bool full_camera_panels = false;
+    // The weapon's depth clear takes the whole view (the cartridge clears the depth of a full view before it draws the
+    // weapon), not the lower right sub-rect: the world must be sealed before it, or no depth is left to seal from.
+    bool full_view_weapon_clear = false;
 };
 
 // Draws one view: panel, viewport, scissor, depth clear, fog red colour clear, two depth-tested wide wall quads
@@ -242,10 +245,11 @@ void write_view(List& list, int views, int player, const Rect& v, int16_t half_g
     // Held weapon partial depth clear (Player_DrawHeldWeapon -> SetN64_ClearDepthRect): clears depth in the lower
     // right weapon sub-rect and restores gDPSetColorImage(kColor) inside the world range before kWorldEnd.
     if (style.held_weapon_depth_clear) {
-        const float wl = v.left + v.width * 0.65f;
-        const float wr = v.left + v.width * 0.90f;
-        const float wt = v.top + v.height * 0.65f;
-        const float wb = v.top + v.height * 0.90f;
+        const bool whole = style.full_view_weapon_clear;
+        const float wl = whole ? v.left : v.left + v.width * 0.65f;
+        const float wr = whole ? v.Right() - 1.0f : v.left + v.width * 0.90f;
+        const float wt = whole ? v.top : v.top + v.height * 0.65f;
+        const float wb = whole ? v.Bottom() - 1.0f : v.top + v.height * 0.90f;
         list.emit(0xe7000000u, 0);
         list.emit(0xff100000u | (kNativeW - 1u), kZBuf);
         list.emit(0xef300000u, 0x00000000u);
@@ -419,15 +423,16 @@ void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ra
 // mid-world SetN64_ClearDepthRect partial depth clear) across two movement frames without a full-screen clear
 // between frames, verifying every view renders and updates both outer widescreen wings outside 4:3 and stays sealed.
 void check_wide_movement_and_held_weapon(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ram,
-                                         const Layout& layout, int msaa, int scale = 100)
+                                         const Layout& layout, int msaa, int scale = 100, bool full_clear = false)
 {
     char err[128] = {};
+    const char* kind = full_clear ? " wide+full weapon clear" : " wide+weapon";
     check(n64c_f3d_render_scale(f3d, scale, err, sizeof err) != 0,
-          std::string(layout.name) + " wide+weapon: set scale " + std::to_string(scale));
-    const std::string prefix = std::string(layout.name) + " wide+weapon scale=" + std::to_string(scale) +
+          std::string(layout.name) + kind + ": set scale " + std::to_string(scale));
+    const std::string prefix = std::string(layout.name) + kind + " scale=" + std::to_string(scale) +
                                (msaa > 1 ? " msaa=" + std::to_string(msaa) : " msaa=1");
-    const ViewStyle frame1_style = {kWallLeft, kWallRight, true, true};
-    const ViewStyle frame2_style = {kWallLeftMoved, kWallRightMoved, true, true};
+    const ViewStyle frame1_style = {kWallLeft, kWallRight, true, true, full_clear};
+    const ViewStyle frame2_style = {kWallLeftMoved, kWallRightMoved, true, true, full_clear};
     const auto joined = run_and_read(f3d, mem, ram, layout, 0, false, prefix + " joined", frame1_style, true);
     const auto raw = run_and_read(f3d, mem, ram, layout, 1, false, prefix + " raw", frame1_style, true);
     const auto frame1 = run_and_read(f3d, mem, ram, layout, 1, true, prefix + " frame1", frame1_style, true);
@@ -569,6 +574,12 @@ int main(int argc, char** argv)
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("2p-horizontal"), 0, 100);
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("3p-centre"), 0, 100);
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("4p"), 0, 100);
+
+    // The weapon's depth clear takes the whole view: the world is sealed before it in every layout, so no wall seam
+    // stays fog red (the 4 player demo at 3200x1440 showed red lines down its walls with the seal reading no depth).
+    for (const char* name : {"1p", "2p-horizontal", "2p-vertical", "3p-centre", "3p-classic", "4p"})
+        check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout(name), 0, 100, true);
+    check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("4p"), 0, 50, true);
 
     // The GL cost of a steady frame of every layout at the native scale.
     for (const char* name : {"1p", "2p-horizontal", "2p-vertical", "3p-centre", "3p-classic", "4p"})

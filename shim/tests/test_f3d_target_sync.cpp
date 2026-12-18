@@ -61,6 +61,10 @@ struct Recorder final : Fast::GfxRenderingAPI {
         log->push_back(filtered ? "copy filtered" : "copy");
     }
     void ClearFramebuffer(bool, bool) override { log->push_back("clear"); }
+    void ClearDepthRegion(int, int, int, int) override
+    {
+        if (log) log->push_back("clear depth region");
+    }
     void ReadFramebufferToCPU(int, uint32_t, uint32_t, uint16_t*) override {}
     void ResolveMSAAColorBuffer(int d, int s) override
     {
@@ -572,6 +576,41 @@ static void split_screen_views_seal_in_place_per_clip(Recorder& inner)
     inner.log = nullptr;
 }
 
+// A split screen view clears the depth of its own region before the weapon (ClearDepthRegion), and a region clear takes
+// the depth of the world as a whole clear does. The world of the view is sealed before that clear, so the seal reads the
+// depth the walls were drawn with, and the weapon is a range of its own sealed after it. At every layout and scale.
+static void split_screen_world_is_sealed_before_a_region_depth_clear(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    float vertices[84] = {};
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 1280, 720);
+    sync.StartDrawToFramebuffer(3, 1);
+    const std::vector<N64c::F3dWorldRect> views = {{0, 0, 640, 360}, {640, 0, 640, 360}, {0, 360, 640, 360},
+                                                   {640, 360, 640, 360}};
+    for (const int scale : {100, 200}) {
+        for (const auto& view : views) {
+            log.clear();
+            sync.ConfigureWorldPass(&world, -1, scale, false);
+            sync.BeginWorld();
+            sync.SetViewport(view.x, view.y, view.width, view.height);
+            sync.SetScissor(view.x, view.y, view.width, view.height);
+            sync.ClearDepthRegion(view.x, view.y, view.width, view.height); // the view's own clear: nothing drawn yet
+            sync.StartDrawToFramebuffer(3, 1);
+            sync.DrawTriangles(vertices, 84, 2);                            // the world
+            sync.ClearDepthRegion(view.x, view.y, view.width, view.height); // the weapon's clear
+            sync.DrawTriangles(vertices, 84, 2);                            // the weapon
+            sync.EndWorld();
+            const std::string seal = "seal 1280x720 color 103 depth 203";
+            CHECK((log == std::vector<std::string>{"clear depth region", "target 3", "draw", seal, "clear depth region",
+                                                   "draw", seal}));
+        }
+    }
+    inner.log = nullptr;
+}
+
 static void hud_rectangles_reach_the_vertex_buffer(Recorder& renderer)
 {
     Fast::Interpreter gfx;
@@ -952,6 +991,7 @@ int main()
     draw_counts_name_triangles_font_and_small_draws();
     world_clip_is_the_union_of_the_draws(inner, world);
     native_scale_world_is_sealed_in_place(inner);
+    split_screen_world_is_sealed_before_a_region_depth_clear(inner);
     seal_covers_what_the_triangles_reach(inner);
     a_repeated_range_restores_its_kept_seal(inner);
     a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(inner);

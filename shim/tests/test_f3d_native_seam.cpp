@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Pixel parity of the in order native draw seam: a colour rectangle the game queued natively and tagged in its list must
+// land in the same pixels as the same rectangle drawn by guest GBI (pipe sync, 1 cycle, render mode 19, combine 25,
+// prim colour, fill rectangle), over a guest drawn background, and with a following guest draw covering part of it
+// (the order the old after scanout overlay could not keep). Widescreen is off and the scissor is the whole screen.
+#include "../gfx/n64c_dl.h"
+#include "n64c_f3d.h"
+#include "render/native_render.h"
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+static int failures = 0;
+
+static void check(bool ok, const char* what)
+{
+    if (!ok) {
+        std::fprintf(stderr, "FAIL: %s\n", what);
+        ++failures;
+    }
+}
+
+struct Rect {
+    uint8_t r, g, b, a;
+    int l, t, rr, bb;
+};
+
+class ListWriter {
+public:
+    ListWriter(uint8_t* base, uint32_t phys) : base_(base), phys_(phys) {}
+    void cmd(uint32_t w0, uint32_t w1)
+    {
+        const uint32_t pair[2] = {w0, w1};
+        std::memcpy(base_ + phys_ + off_, pair, sizeof pair);
+        off_ += 8;
+    }
+    // The commands SetN64_DrawColorRectangle writes.
+    void guest_rect(const Rect& q)
+    {
+        cmd(0xE7000000u, 0);                  // pipe sync
+        cmd(0xE3000A01u, 0);                  // 1 cycle
+        cmd(0xE200001Cu, 0x00504340u);        // render mode 19
+        cmd(0xFC000000u, 0x000186C3u);        // combine 25: prim colour
+        cmd(0xFA000000u | 0xFFFFu, (uint32_t)q.r << 24 | (uint32_t)q.g << 16 | (uint32_t)q.b << 8 | q.a);
+        cmd(0xF6000000u | (uint32_t)q.rr << 14 | (uint32_t)q.bb << 2, (uint32_t)q.l << 14 | (uint32_t)q.t << 2);
+    }
+    void native_rect(const Rect& q)
+    {
+        n64c_native_render_submit_color_rect(q.r, q.g, q.b, q.a, q.l, q.t, q.rr, q.bb, 320, 240);
+        cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+    }
+    uint32_t size() const { return off_; }
+
+private:
+    uint8_t* base_;
+    uint32_t phys_;
+    uint32_t off_ = 0;
+};
+
+enum class Mode { Guest, Native };
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: test_f3d_native_seam SETTINGS_JSON\n");
+        return EXIT_FAILURE;
+    }
+    const N64cF3dConfig cfg = {nullptr, argv[1], 320, 240, 320, 240, 1, 1, 0};
+    N64cF3d* f3d = n64c_f3d_open(&cfg);
+    check(f3d != nullptr, "open software offscreen renderer");
+    if (!f3d)
+        return EXIT_FAILURE;
+    n64c_f3d_unlock(f3d, 1);
+
+    constexpr uint32_t kRamSize = 0x100000u;
+    std::vector<uint8_t> ram(kRamSize, 0);
+    uint8_t* const base = ram.data();
+    const N64cGfxMem mem = {base, kRamSize - 1u, 0};
+    constexpr uint32_t kDlPhys = 0x001000u;
+    constexpr uint32_t kDlGuest = 0x80000000u | kDlPhys;
+    constexpr uint32_t kFbPhys[2] = {0x040000u, 0x060000u};
+    constexpr uint32_t kWidth = 320, kHeight = 240;
+
+    const Rect background = {40, 90, 160, 255, 0, 0, 320, 240};
+    struct Case {
+        const char* name;
+        std::vector<Rect> rects;
+        bool cover_after; // a guest rectangle drawn after the last one, over part of it
+    };
+    const std::vector<Case> cases = {
+        {"full screen fade", {{200, 50, 20, 128, 0, 0, 320, 240}}, false},
+        {"partial rectangle", {{255, 255, 255, 200, 40, 30, 200, 180}}, false},
+        {"run of three", {{255, 0, 0, 255, 10, 10, 100, 100}, {0, 255, 0, 128, 60, 60, 160, 160},
+                          {0, 0, 255, 64, 120, 20, 300, 220}}, false},
+        {"later guest draw covers it", {{250, 250, 0, 255, 20, 20, 300, 220}}, true},
+    };
+
+    for (const Case& c : cases) {
+        std::vector<uint32_t> picture[2];
+        for (int m = 0; m < 2; ++m) {
+            n64c_native_render_reset();
+            ListWriter w(base, kDlPhys);
+            w.cmd(0xFF10013Fu, 0x80000000u | kFbPhys[m]);          // colour image
+            w.cmd(0xED000000u, 320u << 14 | 240u << 2);            // scissor 0,0 to 320,240
+            w.guest_rect(background);
+            for (const Rect& q : c.rects)
+                m == 0 ? w.guest_rect(q) : w.native_rect(q);
+            if (c.cover_after)
+                w.guest_rect({10, 10, 10, 255, 150, 100, 250, 150});
+            w.cmd(0xDF000000u, 0);
+            N64cDlStats stats{};
+            n64c_f3d_group_begin(f3d);
+            check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0 && !stats.bad && !stats.unknown, "list runs");
+            n64c_f3d_group_end(f3d);
+            check(!n64c_native_render_has_pending() || m == 0, "the marker drew every native draw in the list");
+            picture[m].assign((size_t)kWidth * kHeight, 0);
+            check(n64c_f3d_read(f3d, kFbPhys[m], picture[m].data(), kWidth, kHeight, kHeight) == 1, "read picture");
+        }
+        unsigned worst = 0, off = 0;
+        uint32_t x0 = kWidth, y0 = kHeight, x1 = 0, y1 = 0;
+        for (size_t i = 0; i < picture[0].size(); ++i) {
+            bool differs = false;
+            for (int ch = 0; ch < 3; ++ch) {
+                const int a = (picture[0][i] >> (8 * ch)) & 0xff, b = (picture[1][i] >> (8 * ch)) & 0xff;
+                const unsigned d = (unsigned)(a > b ? a - b : b - a);
+                worst = d > worst ? d : worst;
+                off += d > 3;
+                differs |= d > 3;
+            }
+            if (differs) {
+                const uint32_t x = (uint32_t)(i % kWidth), y = (uint32_t)(i / kWidth);
+                x0 = x < x0 ? x : x0, y0 = y < y0 ? y : y0, x1 = x > x1 ? x : x1, y1 = y > y1 ? y : y1;
+            }
+        }
+        if (off) {
+            // Maps of 8x8 cells: 'g' guest changed it, 'n' native changed it, 'B' both did, '.' neither, with the
+            // background as what the first pixel of the picture holds.
+            for (uint32_t cy = 0; cy < kHeight; cy += 8) {
+                char row[kWidth / 8 + 1];
+                for (uint32_t cx = 0; cx < kWidth; cx += 8) {
+                    const size_t at = (size_t)(cy + 4) * kWidth + cx + 4;
+                    const bool g = picture[0][at] != 0xff000000u + (picture[0][0] & 0xffffffu);
+                    const bool n = picture[1][at] != 0xff000000u + (picture[1][0] & 0xffffffu);
+                    row[cx / 8] = g && n ? 'B' : g ? 'g' : n ? 'n' : '.';
+                }
+                row[kWidth / 8] = 0;
+                std::printf("native_seam: map %s\n", row);
+            }
+            const size_t mid = (size_t)((y0 + y1) / 2) * kWidth + (x0 + x1) / 2;
+            std::printf("native_seam: %s differs in x %u..%u y %u..%u, at the middle guest %08x native %08x\n", c.name,
+                        x0, x1, y0, y1, picture[0][mid], picture[1][mid]);
+        }
+        std::printf("native_seam: %s worst channel difference %u, pixels over 3: %u\n", c.name, worst, off);
+        // Rectangle edges may differ by one row or column of pixels, never by a fill.
+        check(off <= 2 * (kWidth + kHeight) * 3, c.name);
+    }
+    std::printf("native_seam: %d failures\n", failures);
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

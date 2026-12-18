@@ -2,11 +2,16 @@
 #include "native_render.h"
 #include "native_report.h"
 #include <pthread.h>
+#include <stdlib.h>
 #include <string.h>
 
 static pthread_mutex_t g_native_render_lock = PTHREAD_MUTEX_INITIALIZER;
-static N64cNativeOverlay g_pending_overlays[N64C_NATIVE_MAX_OVERLAYS];
-static size_t g_pending_count;
+/* The frame's overlays in submit order. The array grows by doubling and has no fixed size. The consumer
+ * takes it whole and hands it back as the spare, so a steady frame allocates nothing. */
+static N64cNativeOverlay *g_pending_overlays;
+static size_t g_pending_count, g_pending_cap;
+static N64cNativeOverlay *g_spare_overlays;
+static size_t g_spare_cap;
 static R_RenderStats g_last_stats;
 static bool g_has_stats;
 static N64cReportCause g_overlay_full, g_overlay_no_reference;
@@ -14,10 +19,31 @@ static N64cReportCause g_overlay_full, g_overlay_no_reference;
 void n64c_native_render_reset(void) {
     pthread_mutex_lock(&g_native_render_lock);
     g_pending_count = 0;
-    memset(g_pending_overlays, 0, sizeof(g_pending_overlays));
     g_last_stats = (R_RenderStats){0};
     g_has_stats = false;
     pthread_mutex_unlock(&g_native_render_lock);
+}
+
+/* Makes room for one more pending overlay. Call with the lock held. False when memory ran out. */
+static bool pending_grow(void) {
+    if (g_pending_count < g_pending_cap)
+        return true;
+    if (!g_pending_overlays && g_spare_overlays) {
+        g_pending_overlays = g_spare_overlays;
+        g_pending_cap = g_spare_cap;
+        g_spare_overlays = NULL;
+        g_spare_cap = 0;
+        return g_pending_cap > 0;
+    }
+    const size_t cap = g_pending_cap ? g_pending_cap * 2 : 64;
+    if (cap <= g_pending_cap || cap > SIZE_MAX / sizeof(*g_pending_overlays))
+        return false;
+    N64cNativeOverlay *grown = realloc(g_pending_overlays, cap * sizeof(*grown));
+    if (!grown)
+        return false;
+    g_pending_overlays = grown;
+    g_pending_cap = cap;
+    return true;
 }
 
 void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8_t a, int32_t left,
@@ -31,7 +57,7 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
     if (a == 0 || right <= left || bottom <= top)
         return; /* nothing to draw: not an error */
     pthread_mutex_lock(&g_native_render_lock);
-    const bool room = g_pending_count < N64C_NATIVE_MAX_OVERLAYS;
+    const bool room = pending_grow();
     if (room)
         g_pending_overlays[g_pending_count++] = (N64cNativeOverlay){.r = r,
                                                                     .g = g,
@@ -45,7 +71,7 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
                                                                     .ref_height = ref_height};
     pthread_mutex_unlock(&g_native_render_lock);
     if (!room)
-        n64c_report_cause(&g_overlay_full, "overlay dropped: the frame's overlay queue is full");
+        n64c_report_cause(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
 }
 
 void n64c_native_render_submit_transition_overlay(uint8_t r, uint8_t g, uint8_t b, uint8_t a,
@@ -71,23 +97,58 @@ size_t n64c_native_render_pending_count(void) {
     return count;
 }
 
+void n64c_native_render_scratch_release(N64cNativeRenderScratch *scratch) {
+    if (!scratch)
+        return;
+    free(scratch->vertices);
+    free(scratch->indices);
+    free(scratch->materials);
+    free(scratch->batches);
+    memset(scratch, 0, sizeof(*scratch));
+}
+
+/* Makes the scratch hold at least count overlays. False when the size overflows or memory runs out. */
+static bool scratch_reserve(N64cNativeRenderScratch *scratch, size_t count) {
+    if (scratch->capacity >= count)
+        return true;
+    if (count > UINT32_MAX / 6 || count > SIZE_MAX / (4 * sizeof(R_Vertex)) ||
+        count > SIZE_MAX / (6 * sizeof(uint32_t)) || count > SIZE_MAX / sizeof(R_Material) ||
+        count > SIZE_MAX / sizeof(R_Batch))
+        return false;
+    R_Vertex *vertices = realloc(scratch->vertices, count * 4 * sizeof(R_Vertex));
+    if (vertices)
+        scratch->vertices = vertices;
+    uint32_t *indices = vertices ? realloc(scratch->indices, count * 6 * sizeof(uint32_t)) : NULL;
+    if (indices)
+        scratch->indices = indices;
+    R_Material *materials = indices ? realloc(scratch->materials, count * sizeof(R_Material)) : NULL;
+    if (materials)
+        scratch->materials = materials;
+    R_Batch *batches = materials ? realloc(scratch->batches, count * sizeof(R_Batch)) : NULL;
+    if (!batches)
+        return false;
+    scratch->batches = batches;
+    scratch->capacity = count;
+    return true;
+}
+
 bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, size_t overlay_count,
                                            uint32_t viewport_width, uint32_t viewport_height,
                                            N64cNativeRenderScratch *scratch,
                                            R_CommandList *out_list, R_RenderStats *out_stats) {
-    if (!overlays || !overlay_count || overlay_count > N64C_NATIVE_MAX_OVERLAYS ||
-        !viewport_width || !viewport_height || viewport_width > R_MAX_TEXTURE_SIZE ||
-        viewport_height > R_MAX_TEXTURE_SIZE || !scratch || !out_list)
+    if (!overlays || !overlay_count || !viewport_width || !viewport_height ||
+        viewport_width > R_MAX_TEXTURE_SIZE || viewport_height > R_MAX_TEXTURE_SIZE || !scratch ||
+        !out_list || !scratch_reserve(scratch, overlay_count))
         return false;
 
     const R_UIBuffers buffers = {.vertices = scratch->vertices,
-                                 .vertex_capacity = N64C_NATIVE_MAX_VERTICES,
+                                 .vertex_capacity = (uint32_t)(scratch->capacity * 4),
                                  .indices = scratch->indices,
-                                 .index_capacity = N64C_NATIVE_MAX_INDICES,
+                                 .index_capacity = (uint32_t)(scratch->capacity * 6),
                                  .materials = scratch->materials,
-                                 .material_capacity = N64C_NATIVE_MAX_MATERIALS,
+                                 .material_capacity = (uint32_t)scratch->capacity,
                                  .batches = scratch->batches,
-                                 .batch_capacity = N64C_NATIVE_MAX_BATCHES};
+                                 .batch_capacity = (uint32_t)scratch->capacity};
     R_UIBuilder builder;
     if (!R_UIBegin(&builder, &buffers, NULL, 0, (float)viewport_width, (float)viewport_height))
         return false;
@@ -166,20 +227,34 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
 bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t viewport_height,
                                              N64cNativeRenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats) {
-    N64cNativeOverlay local[N64C_NATIVE_MAX_OVERLAYS];
-    size_t count = 0;
+    N64cNativeOverlay *taken = NULL;
+    size_t count = 0, cap = 0;
     pthread_mutex_lock(&g_native_render_lock);
-    count = g_pending_count;
-    if (count > 0) {
-        memcpy(local, g_pending_overlays, count * sizeof(local[0]));
+    if (g_pending_count > 0) {
+        taken = g_pending_overlays;
+        count = g_pending_count;
+        cap = g_pending_cap;
+        g_pending_overlays = NULL;
         g_pending_count = 0;
+        g_pending_cap = 0;
     }
     pthread_mutex_unlock(&g_native_render_lock);
     if (!count)
         return false;
     R_RenderStats stats = {0};
-    if (!n64c_native_render_build_overlay_list(local, count, viewport_width, viewport_height,
-                                               scratch, out_list, &stats))
+    const bool built = n64c_native_render_build_overlay_list(taken, count, viewport_width, viewport_height,
+                                                             scratch, out_list, &stats);
+    /* The array goes back as the spare, the larger of two kept. */
+    pthread_mutex_lock(&g_native_render_lock);
+    if (!g_spare_overlays || g_spare_cap < cap) {
+        N64cNativeOverlay *smaller = g_spare_overlays;
+        g_spare_overlays = taken;
+        g_spare_cap = cap;
+        taken = smaller;
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+    free(taken);
+    if (!built)
         return false;
     n64c_native_render_record_stats(&stats);
     if (out_stats)

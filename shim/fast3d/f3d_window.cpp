@@ -149,14 +149,17 @@ static bool open_gl_window(const char* gameName, uint32_t width, uint32_t height
         video = true;
     }
     // Default (compatibility) context: the OpenGL backend draws without a vertex array object
-    // outside Apple/GLES builds, which a core profile rejects. Depth for the game's z-buffer.
+    // outside Apple/GLES builds, which a core profile rejects.
 #ifdef __ANDROID__
     // Android has OpenGL ES only (LUS USE_OPENGLES, shaders #version 300 es).
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 #endif
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    // The game draws into framebuffers of its own, each with the depth image its draws need, and presents by drawing
+    // their colour into the window. The window itself carries colour only: no depth or stencil image of window size.
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     fullScreen = false;
 #if defined(__ANDROID__)

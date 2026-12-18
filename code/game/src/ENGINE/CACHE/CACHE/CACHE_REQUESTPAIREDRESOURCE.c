@@ -82,29 +82,23 @@ static inline void unref(CachedResource *node) {
 
 static inline void acquire(void) {
     extern Manager g_resourceRequestManager;
-    u32 token = __osDisableInt();
     s32 counter = g_resourceHeapLockUsers + 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 }
 
 static inline void release(void) {
     extern Manager g_resourceRequestManager;
-    u32 token = __osDisableInt();
     s32 counter = g_resourceHeapLockUsers - 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 0) {
-        __osRestoreInt(token);
         osSendMesg(g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 }
 
@@ -130,29 +124,23 @@ extern void Cache_ReleasePendingResourceEntry(s32 unused0, s32 entryAddress);
 
 static inline void lock(void) {
     extern Manager g_resourceRequestManager;
-    u32 token = __osDisableInt();
     s32 counter = g_resourceHeapLockUsers + 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 }
 
 static inline void unlock(void) {
     extern Manager g_resourceRequestManager;
-    u32 token = __osDisableInt();
     s32 counter = g_resourceHeapLockUsers - 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 0) {
-        __osRestoreInt(token);
         osSendMesg(g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 }
 

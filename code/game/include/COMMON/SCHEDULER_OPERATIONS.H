@@ -3,7 +3,6 @@
 #define COMMON_SCHEDULER_OPERATIONS_H
 #include "COMMON/WORLDSORTENTRY.H"
 void osScAddClient(OSSched *scheduler, OSScClientWork *client, OSMesgQueue *queue);
-void osScRemoveClient(struct OSSched *scheduler, void *client);
 extern OSSched g_systemScheduler;
 extern OSMesgQueue g_gameSchedulerMessageQueue;
 extern OSScClientWork g_gameSchedulerClient;

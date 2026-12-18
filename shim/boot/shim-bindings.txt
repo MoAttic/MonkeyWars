@@ -25,7 +25,6 @@ Sched_HandleRdpCompletion n64c_sc_dp_done RDP finished its task: release the RDP
 Sched_HandleTaskCommands n64c_sc_command task submitted: drain the command queue, start what can start
 Sched_GetInterruptQueueAddress osScGetCmdQ src/ENGINE/SCHED/SCHED_SENDSCHEDULERTASK.c:5-8 clients post tasks and the command message to the queue at scheduler offset 0x40
 osScAddClient osScAddClient src/ENGINE/SETN64.c:28 (sched, client record, queue): links the client at the head under interrupt disable
-func_8028F8BC_de osScRemoveClient unlinks one client record from the scheduler client list under interrupt disable
 __scAppendList n64c_sc_append task list append: audio list for type 2 (sets the audio flag), graphics list otherwise, state = flags & 3
 __scYield n64c_sc_yield yield request; the native RSP runs a task to completion so there is nothing in flight
 func_802B74B0_de osContStartQuery sdk/libultra/os/contquery.CPP:12-26 status-request command (0) packed for every channel, one SI write, one read, last-command cache

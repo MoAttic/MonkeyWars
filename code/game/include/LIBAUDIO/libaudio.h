@@ -770,7 +770,6 @@ struct AudioStopVoiceUpdate;
 typedef struct AudioStopVoiceUpdate AudioStopVoiceUpdate;
 struct AudioStopVoiceUpdate{ s32 next; char pad0[0x4-0x0-sizeof(s32)]; s32 delta; char pad4[0x8-0x4-sizeof(s32)]; s16 type; } ;
 struct ALSave{ ALFilter_s14 filter; s32 dramout; s32 first; } ;
-s32 alAuxBusParam(struct ALAuxBus_s*bus, s32 operation, s32 source);
 struct Buf16b;
 struct Buf16b{ s16 count; s16 _pad2; s16 value; s16 _pad6; s32 _pad8; s32 _padC; } ;
 struct Buf16c;

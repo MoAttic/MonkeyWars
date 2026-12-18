@@ -60,7 +60,7 @@ func_802AFF30_de	func	unidentified (libgultra_inferred)	identify first (F2)	afte
 func_802AFEB0_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 func_802BA6B0_de	func	OS VI	n64c_vi.c (osViSetMode: VI register set)	Sys_ present + Com_ tick	port-fork	removed
 __osSiRawStartDma	func	controller/pak (SI)	n64c_cont.c (controller, EEPROM and Pak files) + n64c_pi.c (PI DMA, typed endian fixup); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	In_ state; Sys_ save file	port-fork	open
-__osInsertTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
+__osInsertTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802BA910_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	removed
 alCSPNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
 alFxNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
@@ -108,7 +108,7 @@ func_802B7560_de	func	SI/controller	n64c_cont.c (osContStartReadData)	osContStar
 func_804491E8_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
 osUnmapTLBAll	func	OS TLB/cache	n64c_memory.c (native invalidates slots0..31; ROM invalidates0..30, preserving31)	reconcile reserved slot31 policy	port-fork	open
 func_80448EF4_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
-__osDispatchThread	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
+__osDispatchThread	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
 osSetIntMask	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
 func_802B3DB8_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 _collectPVoices	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
@@ -160,7 +160,7 @@ aClearBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)
 aMix	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aLoadBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aDMEMMove	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
-aSetVolume	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	open
+aSetVolume	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aSaveBuffer	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aResample	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
 aLoadADPCM	macro	audio ABI	n64compat audio_abi (vendored alist core + adapter)	snd_ voice mixer	port-fork	removed
@@ -177,5 +177,5 @@ Sched_GetInterruptQueueAddress	func	OS scheduler	n64c_scsched.c (clean scheduler
 func_8028F8BC_de	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
 __scAppendList	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
 __scYield	func	OS scheduler	n64c_scsched.c (clean scheduler thread, task lists, clients)	native scheduler on shim threads and VI (osCreateScheduler/osSc*)	port-fork	removed
-__osPopThread	func	OS threads/mesg/timers	MIPS assembly: one queue-head slot -> removed thread pointer; no direct native shim binding recorded	reconcile native activation/binding	port-fork	open
-__osEnqueueThread	func	OS threads/mesg/timers	MIPS assembly: queue-head slot plus thread pointer; signed priority insertion after equals; no direct native shim binding recorded	reconcile native activation/binding	port-fork	open
+__osPopThread	func	OS threads/mesg/timers	MIPS assembly: one queue-head slot -> removed thread pointer; no direct native shim binding recorded	reconcile native activation/binding	port-fork	removed
+__osEnqueueThread	func	OS threads/mesg/timers	MIPS assembly: queue-head slot plus thread pointer; signed priority insertion after equals; no direct native shim binding recorded	reconcile native activation/binding	port-fork	removed

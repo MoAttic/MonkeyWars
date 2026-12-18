@@ -17,8 +17,6 @@ void osCreateMesgQueue(struct OSMesgQueue *queue, OSMesg *storage, int count);
 int osSendMesg(struct OSMesgQueue *queue, OSMesg message, int flags);
 int osRecvMesg(struct OSMesgQueue *queue, OSMesg *message, int flags);
 int __osSiRawStartDma(int direction, void *buffer);
-void *__osPopThread(void *queue);
-void __osEnqueueThread(void *queue, void *thread);
 void osStartThread(void *thread);
 unsigned int osGetThreadId(void *thread);
 #if __SIZEOF_POINTER__ > 4

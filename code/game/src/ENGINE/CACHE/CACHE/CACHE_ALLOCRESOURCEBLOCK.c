@@ -27,18 +27,13 @@ struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *h
     s32 result;
     s32 counter;
     s32 counter2;
-    u32 token;
-    u32 token2;
     u32 flags;
 
-    token = __osDisableInt();
     counter = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
     flags = ((ResourceLoadRequest *)handle)->mode;
     node = Cache_AcquireResourceNodeWithEviction(0, flags);
@@ -66,14 +61,11 @@ struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *h
             node = 0;
         }
     }
-    token2 = __osDisableInt();
     counter2 = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = counter2;
     if (counter2 != 0) {
-        __osRestoreInt(token2);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token2);
     }
     return node;
 }
@@ -83,17 +75,12 @@ struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s3
     s32 result;
     s32 counter;
     s32 counter2;
-    u32 token;
-    u32 token2;
 
-    token = __osDisableInt();
     counter = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
     node = Cache_AcquireResourceNodeWithEviction(0, 34U);
     if (node != 0) {
@@ -120,14 +107,11 @@ struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s3
             node = 0;
         }
     }
-    token2 = __osDisableInt();
     counter2 = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = counter2;
     if (counter2 != 0) {
-        __osRestoreInt(token2);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(token2);
     }
     return node;
 }

@@ -1,0 +1,423 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "r_native.h"
+#include <math.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* The registry. Entries are allocated one by one so a pointer to a texture stays stable while the tables grow. A
+ * table of slots holds entry index plus one and doubles at half full, so lookups stay constant time with no cap. */
+
+typedef struct {
+    R_Texture texture; /* rgba8 points at the bytes after this struct */
+    uint64_t hash;
+} TextureEntry;
+typedef struct {
+    R_MaterialDef def;
+    uint64_t hash;
+} MaterialEntry;
+typedef struct {
+    uint32_t *slots;
+    size_t slot_count;
+    size_t used;
+} Index;
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static TextureEntry **textures;
+static size_t texture_count, texture_capacity;
+static Index texture_index;
+static MaterialEntry **materials;
+static size_t material_count, material_capacity;
+static Index material_index;
+
+static uint64_t fnv_bytes(uint64_t hash, const void *data, size_t size) {
+    const unsigned char *bytes = data;
+    for (size_t i = 0; i < size; ++i)
+        hash = (hash ^ bytes[i]) * 1099511628211ull;
+    return hash;
+}
+
+static uint64_t fnv_u32(uint64_t hash, uint32_t value) { return fnv_bytes(hash, &value, sizeof(value)); }
+
+static uint64_t fnv_float(uint64_t hash, float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return fnv_u32(hash, bits);
+}
+
+static void index_release(Index *index) {
+    free(index->slots);
+    *index = (Index){0};
+}
+
+/* Finds the slot where a probe for hash ends: the slot holding a match, or the first empty one. match(entry) tells a
+ * hit. Returns the slot position. */
+static size_t probe(const Index *index, uint64_t hash, bool (*match)(uint32_t entry, const void *key),
+                    const void *key) {
+    const size_t mask = index->slot_count - 1;
+    size_t at = (size_t)hash & mask;
+    while (index->slots[at]) {
+        if (match(index->slots[at] - 1, key))
+            return at;
+        at = (at + 1) & mask;
+    }
+    return at;
+}
+
+static bool rebuild(Index *index, size_t entry_count, uint64_t (*hash_of)(uint32_t entry)) {
+    const size_t slot_count = index->slot_count ? index->slot_count * 2 : 64;
+    uint32_t *slots = calloc(slot_count, sizeof(*slots));
+    if (!slots)
+        return false;
+    const size_t mask = slot_count - 1;
+    for (uint32_t i = 0; i < entry_count; ++i) {
+        size_t at = (size_t)hash_of(i) & mask;
+        while (slots[at])
+            at = (at + 1) & mask;
+        slots[at] = i + 1;
+    }
+    free(index->slots);
+    index->slots = slots;
+    index->slot_count = slot_count;
+    return true;
+}
+
+static uint64_t texture_hash_of(uint32_t entry) { return textures[entry]->hash; }
+static uint64_t material_hash_of(uint32_t entry) { return materials[entry]->hash; }
+
+typedef struct {
+    uint32_t width, height;
+    const uint8_t *rgba8;
+} TextureKey;
+
+static bool texture_match(uint32_t entry, const void *key_) {
+    const TextureKey *key = key_;
+    const R_Texture *texture = &textures[entry]->texture;
+    return texture->width == key->width && texture->height == key->height &&
+           !memcmp(texture->rgba8, key->rgba8, (size_t)key->width * key->height * 4u);
+}
+
+R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
+    if (!rgba8 || !width || !height || width > R_MAX_TEXTURE_SIZE || height > R_MAX_TEXTURE_SIZE)
+        return R_TEXTURE_NONE;
+    const size_t bytes = (size_t)width * height * 4u;
+    uint64_t hash = 1469598103934665603ull;
+    hash = fnv_u32(hash, width);
+    hash = fnv_u32(hash, height);
+    hash = fnv_bytes(hash, rgba8, bytes);
+    const TextureKey key = {width, height, rgba8};
+    pthread_mutex_lock(&lock);
+    R_TextureHandle handle = R_TEXTURE_NONE;
+    if (texture_index.slot_count) {
+        const size_t at = probe(&texture_index, hash, texture_match, &key);
+        if (texture_index.slots[at]) {
+            handle = texture_index.slots[at] - 1;
+            goto done;
+        }
+    }
+    if ((texture_index.used + 1) * 2 > texture_index.slot_count &&
+        !rebuild(&texture_index, texture_count, texture_hash_of))
+        goto done;
+    if (texture_count >= texture_capacity) {
+        const size_t capacity = texture_capacity ? texture_capacity * 2 : 64;
+        if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*textures))
+            goto done;
+        TextureEntry **grown = realloc(textures, capacity * sizeof(*grown));
+        if (!grown)
+            goto done;
+        textures = grown;
+        texture_capacity = capacity;
+    }
+    TextureEntry *entry = malloc(sizeof(*entry) + bytes);
+    if (!entry)
+        goto done;
+    uint8_t *copy = (uint8_t *)(entry + 1);
+    memcpy(copy, rgba8, bytes);
+    entry->texture = (R_Texture){.width = width, .height = height, .rgba8 = copy};
+    entry->hash = hash;
+    textures[texture_count] = entry;
+    const size_t at = probe(&texture_index, hash, texture_match, &key);
+    /* The probe matched the new entry's own bytes only if it were in the table: it is not, so it ends empty. */
+    texture_index.slots[at] = (uint32_t)texture_count + 1;
+    ++texture_index.used;
+    handle = (R_TextureHandle)texture_count++;
+done:
+    pthread_mutex_unlock(&lock);
+    return handle;
+}
+
+const R_Texture *R_TextureFromHandle(R_TextureHandle texture) {
+    const R_Texture *found = NULL;
+    pthread_mutex_lock(&lock);
+    if (texture < texture_count)
+        found = &textures[texture]->texture;
+    pthread_mutex_unlock(&lock);
+    return found;
+}
+
+R_MaterialDef R_MaterialDefault(R_TextureHandle texture) {
+    R_MaterialDef def = {.texture = texture};
+    def.state = R_DrawStateFromMaterial(&(R_Material){.texture_index = texture});
+    return def;
+}
+
+/* A definition hashed and compared field by field, so padding never matters. */
+static uint64_t material_hash(const R_MaterialDef *def) {
+    uint64_t hash = 1469598103934665603ull;
+    const R_DrawState *s = &def->state;
+    hash = fnv_u32(hash, def->texture);
+    hash = fnv_u32(hash, s->depth_test);
+    hash = fnv_u32(hash, s->depth_write);
+    hash = fnv_u32(hash, s->cull_mode);
+    hash = fnv_u32(hash, s->blend_mode);
+    hash = fnv_u32(hash, s->alpha_compare);
+    hash = fnv_float(hash, s->alpha_cutoff);
+    hash = fnv_u32(hash, s->combiner_mode);
+    hash = fnv_u32(hash, s->sampler.wrap_u);
+    hash = fnv_u32(hash, s->sampler.wrap_v);
+    hash = fnv_u32(hash, s->sampler.filter);
+    return hash;
+}
+
+static bool material_equal(const R_MaterialDef *a, const R_MaterialDef *b) {
+    return a->texture == b->texture && a->state.depth_test == b->state.depth_test &&
+           a->state.depth_write == b->state.depth_write && a->state.cull_mode == b->state.cull_mode &&
+           a->state.blend_mode == b->state.blend_mode &&
+           a->state.alpha_compare == b->state.alpha_compare &&
+           a->state.alpha_cutoff == b->state.alpha_cutoff &&
+           a->state.combiner_mode == b->state.combiner_mode &&
+           a->state.sampler.wrap_u == b->state.sampler.wrap_u &&
+           a->state.sampler.wrap_v == b->state.sampler.wrap_v &&
+           a->state.sampler.filter == b->state.sampler.filter;
+}
+
+static bool material_match(uint32_t entry, const void *key) {
+    return material_equal(&materials[entry]->def, key);
+}
+
+R_MaterialHandle R_RegisterMaterial(const R_MaterialDef *def) {
+    if (!def || !R_ValidateDrawState(&def->state))
+        return R_MATERIAL_NONE;
+    const uint64_t hash = material_hash(def);
+    pthread_mutex_lock(&lock);
+    R_MaterialHandle handle = R_MATERIAL_NONE;
+    if (def->texture != R_TEXTURE_NONE && def->texture >= texture_count)
+        goto done;
+    if (material_index.slot_count) {
+        const size_t at = probe(&material_index, hash, material_match, def);
+        if (material_index.slots[at]) {
+            handle = material_index.slots[at] - 1;
+            goto done;
+        }
+    }
+    if ((material_index.used + 1) * 2 > material_index.slot_count &&
+        !rebuild(&material_index, material_count, material_hash_of))
+        goto done;
+    if (material_count >= material_capacity) {
+        const size_t capacity = material_capacity ? material_capacity * 2 : 64;
+        if (capacity > UINT32_MAX - 1 || capacity > SIZE_MAX / sizeof(*materials))
+            goto done;
+        MaterialEntry **grown = realloc(materials, capacity * sizeof(*grown));
+        if (!grown)
+            goto done;
+        materials = grown;
+        material_capacity = capacity;
+    }
+    MaterialEntry *entry = malloc(sizeof(*entry));
+    if (!entry)
+        goto done;
+    entry->def = *def;
+    entry->hash = hash;
+    materials[material_count] = entry;
+    const size_t at = probe(&material_index, hash, material_match, def);
+    material_index.slots[at] = (uint32_t)material_count + 1;
+    ++material_index.used;
+    handle = (R_MaterialHandle)material_count++;
+done:
+    pthread_mutex_unlock(&lock);
+    return handle;
+}
+
+bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialDef *out) {
+    bool found = false;
+    pthread_mutex_lock(&lock);
+    if (material < material_count) {
+        if (out)
+            *out = materials[material]->def;
+        found = true;
+    }
+    pthread_mutex_unlock(&lock);
+    return found;
+}
+
+void R_RegistryClear(void) {
+    pthread_mutex_lock(&lock);
+    for (size_t i = 0; i < texture_count; ++i)
+        free(textures[i]);
+    for (size_t i = 0; i < material_count; ++i)
+        free(materials[i]);
+    free(textures);
+    free(materials);
+    textures = NULL;
+    materials = NULL;
+    texture_count = texture_capacity = material_count = material_capacity = 0;
+    index_release(&texture_index);
+    index_release(&material_index);
+    pthread_mutex_unlock(&lock);
+}
+
+size_t R_RegistryTextureCount(void) {
+    pthread_mutex_lock(&lock);
+    const size_t count = texture_count;
+    pthread_mutex_unlock(&lock);
+    return count;
+}
+
+size_t R_RegistryMaterialCount(void) {
+    pthread_mutex_lock(&lock);
+    const size_t count = material_count;
+    pthread_mutex_unlock(&lock);
+    return count;
+}
+
+void R_MatrixIdentity(float out[16]) {
+    memset(out, 0, 16 * sizeof(float));
+    out[0] = out[5] = out[10] = out[15] = 1.0f;
+}
+
+void R_MatrixMultiply(float out[16], const float a[16], const float b[16]) {
+    for (int col = 0; col < 4; ++col)
+        for (int row = 0; row < 4; ++row) {
+            float sum = 0.0f;
+            for (int k = 0; k < 4; ++k)
+                sum += a[k * 4 + row] * b[col * 4 + k];
+            out[col * 4 + row] = sum;
+        }
+}
+
+void R_NativeDrawInit(R_NativeDraw *draw) {
+    if (!draw)
+        return;
+    *draw = (R_NativeDraw){.material = R_MATERIAL_NONE};
+    R_MatrixIdentity(draw->model);
+    R_MatrixIdentity(draw->view);
+    R_MatrixIdentity(draw->projection);
+}
+
+static bool finite_all(const float *values, size_t count) {
+    for (size_t i = 0; i < count; ++i)
+        if (!isfinite(values[i]))
+            return false;
+    return true;
+}
+
+bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
+    if (!draw || !draw->vertices || !draw->indices || !draw->vertex_count || !draw->index_count ||
+        draw->index_count % 3 || (uint64_t)draw->vertex_count > UINT32_MAX ||
+        (uint64_t)draw->index_count > UINT32_MAX ||
+        (draw->lit && !draw->normals) || !finite_all(draw->model, 16) || !finite_all(draw->view, 16) ||
+        !finite_all(draw->projection, 16) || !R_MaterialFromHandle(draw->material, NULL) ||
+        !isfinite(draw->ref_width) || !isfinite(draw->ref_height) || draw->ref_width < 0.0f ||
+        draw->ref_height < 0.0f || (draw->ref_width > 0.0f) != (draw->ref_height > 0.0f) ||
+        !R_ValidateViewport(&draw->viewport) || !R_ValidateFog(&draw->fog))
+        return false;
+    if (draw->scissor.enabled && (!draw->scissor.width || !draw->scissor.height))
+        return false;
+    for (size_t i = 0; i < draw->vertex_count; ++i) {
+        const R_Vertex *v = &draw->vertices[i];
+        if (!finite_all(v->position, 3) || !finite_all(v->color, 4) || !finite_all(v->uv, 2))
+            return false;
+        if (draw->normals && !finite_all(draw->normals[i], 3))
+            return false;
+    }
+    for (size_t i = 0; i < draw->index_count; ++i)
+        if (draw->indices[i] >= draw->vertex_count)
+            return false;
+    return true;
+}
+
+R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
+    if (!R_ValidateNativeDraw(draw))
+        return NULL;
+    const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
+    const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
+    const size_t index_bytes = draw->index_count * sizeof(uint32_t);
+    if (draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
+        draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2)
+        return NULL;
+    /* One block: the draw, then vertices, normals and indices, each aligned for its type. */
+    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
+    unsigned char *block = malloc(head + vertex_bytes + normal_bytes + index_bytes);
+    if (!block)
+        return NULL;
+    R_NativeDraw *copy = (R_NativeDraw *)block;
+    *copy = *draw;
+    R_Vertex *vertices = (R_Vertex *)(block + head);
+    float(*normals)[3] = (float(*)[3])(block + head + vertex_bytes);
+    uint32_t *indices = (uint32_t *)(block + head + vertex_bytes + normal_bytes);
+    memcpy(vertices, draw->vertices, vertex_bytes);
+    if (draw->normals)
+        memcpy(normals, draw->normals, normal_bytes);
+    memcpy(indices, draw->indices, index_bytes);
+    copy->vertices = vertices;
+    copy->normals = draw->normals ? (const float(*)[3])normals : NULL;
+    copy->indices = indices;
+    return copy;
+}
+
+void R_NativeDrawFree(R_NativeDraw *draw) { free(draw); }
+
+R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+                                    float ref_width, float ref_height, const R_Scissor *scissor) {
+    R_MaterialDef def;
+    if (!quads || !count || count > SIZE_MAX / 4 / sizeof(R_Vertex) || count > UINT32_MAX / 6 ||
+        !isfinite(ref_width) || !isfinite(ref_height) || ref_width <= 0.0f || ref_height <= 0.0f ||
+        !R_MaterialFromHandle(material, &def))
+        return NULL;
+    const R_Texture *texture =
+        def.texture == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(def.texture);
+    const float tw = texture ? (float)texture->width : 1.0f;
+    const float th = texture ? (float)texture->height : 1.0f;
+    R_Vertex *vertices = malloc(count * 4 * sizeof(R_Vertex));
+    uint32_t *indices = malloc(count * 6 * sizeof(uint32_t));
+    R_NativeDraw *result = NULL;
+    if (vertices && indices) {
+        for (size_t i = 0; i < count; ++i) {
+            const R_Quad *q = &quads[i];
+            const float x0 = 2.0f * q->x / ref_width - 1.0f;
+            const float x1 = 2.0f * (q->x + q->width) / ref_width - 1.0f;
+            const float y0 = 1.0f - 2.0f * q->y / ref_height;
+            const float y1 = 1.0f - 2.0f * (q->y + q->height) / ref_height;
+            const float u0 = texture ? q->src_x / tw : 0.0f;
+            const float u1 = texture ? (q->src_x + q->src_width) / tw : 1.0f;
+            const float v0 = texture ? q->src_y / th : 0.0f;
+            const float v1 = texture ? (q->src_y + q->src_height) / th : 1.0f;
+            const float px[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+            const float uv[4][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+            for (size_t k = 0; k < 4; ++k) {
+                R_Vertex *out = &vertices[i * 4 + k];
+                *out = (R_Vertex){.position = {px[k][0], px[k][1], 0.0f}, .uv = {uv[k][0], uv[k][1]}};
+                memcpy(out->color, q->color, sizeof(out->color));
+            }
+            const uint32_t base = (uint32_t)(i * 4);
+            const uint32_t order[6] = {base, base + 1, base + 2, base, base + 2, base + 3};
+            memcpy(&indices[i * 6], order, sizeof(order));
+        }
+        R_NativeDraw draw;
+        R_NativeDrawInit(&draw);
+        draw.vertices = vertices;
+        draw.vertex_count = count * 4;
+        draw.indices = indices;
+        draw.index_count = count * 6;
+        draw.material = material;
+        draw.ref_width = ref_width;
+        draw.ref_height = ref_height;
+        if (scissor)
+            draw.scissor = *scissor;
+        result = R_NativeDrawClone(&draw);
+    }
+    free(vertices);
+    free(indices);
+    return result;
+}

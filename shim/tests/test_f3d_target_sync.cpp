@@ -198,9 +198,9 @@ static void a_repeated_range_restores_its_kept_seal(Recorder& inner)
 }
 
 // The pause menu's world cycles through a few pictures of one texture, one per task, so a range comes back after as many
-// tasks as there are pictures. Its seal is kept after three comebacks at the same gap and goes back in every task from
-// then on, with nothing sealed again. A range that comes back at no steady gap is never kept, and a kept seal goes once
-// its range stays away longer than the gap it kept.
+// tasks as there are pictures. Its seal is kept on its third sighting and goes back in every task from then on, with
+// nothing sealed again. A range that never comes back is never kept, and a kept seal goes once its range stays away
+// longer than the longest gap it kept.
 static void a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(Recorder& inner)
 {
     std::vector<std::string> log;
@@ -228,6 +228,7 @@ static void a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(Reco
     };
     const uint32_t pictures[4] = {409, 429, 430, 431};
     // Three rounds of four pictures: every picture is sealed each time it comes, and the third sighting is kept.
+    // The 4 pictures' seals are held for 4 tasks each.
     for (int i = 0; i < 12; ++i) task(pictures[i % 4]);
     CHECK(count_calls(log, "seal") == 12 && count_calls(log, "save") == 4);
     // From the fourth round on every task restores and nothing is sealed.
@@ -241,18 +242,29 @@ static void a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(Reco
     task(pictures[0]);
     task(pictures[0]);
     CHECK(count_calls(log, "drop") >= 1);
-    // A range that comes back at gaps that never settle is not kept.
+    // A range that never comes back is never kept.
     log.clear();
     sync.SetSealCache(false);
     sync.SetSealCache(true);
-    const uint32_t gaps[12] = {7, 1, 2, 3, 5, 8, 9, 11, 13, 14, 15, 17};
-    uint32_t next = 1000;
-    for (int i = 0; i < 12; ++i) {
-        task(next);
-        for (uint32_t g = 0; g < gaps[i]; ++g) task(next += 1);
-        task(7);
-    }
-    CHECK(count_calls(log, "save") == 0);
+    for (uint32_t i = 0; i < 40; ++i) task(2000 + i);
+    CHECK(count_calls(log, "save") == 0 && count_calls(log, "restore") == 0);
+    // A range that comes back at gaps that differ is kept on its third sighting, and held as long as its longest gap.
+    uint32_t next = 3000;
+    const auto away = [&](int tasks) {
+        for (int i = 0; i < tasks; ++i) task(next++);
+    };
+    task(7);
+    away(2);
+    task(7);
+    away(5);
+    task(7);
+    CHECK(count_calls(log, "save") == 1);
+    away(4);
+    task(7);
+    CHECK(count_calls(log, "restore") == 1);
+    away(6);
+    task(7);
+    CHECK(count_calls(log, "restore") == 1 && count_calls(log, "save") == 2);
     inner.log = nullptr;
 }
 

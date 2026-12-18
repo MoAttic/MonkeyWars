@@ -304,9 +304,10 @@ int n64c_f3d_last_deferred(const N64cF3d *f)
 }
 static N64cF3dScanout last_scanout;
 void n64c_f3d_widescreen(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);wide_now=on; }
-void n64c_f3d_opcode_times(uint64_t ns[256],uint64_t calls[256])
+void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS],uint64_t calls[N64C_OPCODE_SLOTS],
+                           uint64_t flushes[N64C_OPCODE_SLOTS],uint64_t flush_tris[N64C_OPCODE_SLOTS])
 {
-    for (int op=0;op<256;op++) ns[op]=calls[op]=0;
+    for (int slot=0;slot<N64C_OPCODE_SLOTS;slot++) ns[slot]=calls[slot]=flushes[slot]=flush_tris[slot]=0;
 }
 static int current_filter, current_samples, current_brightness;
 int n64c_f3d_msaa_supported(N64cF3d *f,int samples)

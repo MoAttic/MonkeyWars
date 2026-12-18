@@ -526,11 +526,14 @@ ${texture_resolve}")
 fast3d_patch("        gfx_step();\n    }\n\n    Flush();\n    mGfxFrameBuffer = 0;\n"
     "        if (N64c::g_opcode_timing) {
             const unsigned n64c_opcode = (unsigned)(cmd->words.w0 >> 24) & 0xffu;
+            const unsigned n64c_slot = cmd->words.w0 == N64c::kHudMarker
+                ? 256u + (unsigned)N64c::MarkerKindOf((uintptr_t)cmd->words.w1) : n64c_opcode;
+            N64c::g_opcode_slot = n64c_slot;
             const auto n64c_begin = std::chrono::steady_clock::now();
             gfx_step();
-            N64c::g_opcode_ns[n64c_opcode] += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+            N64c::g_opcode_ns[n64c_slot] += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
                 std::chrono::steady_clock::now() - n64c_begin).count();
-            N64c::g_opcode_calls[n64c_opcode]++;
+            N64c::g_opcode_calls[n64c_slot]++;
         } else {
             gfx_step();
         }
@@ -538,6 +541,14 @@ fast3d_patch("        gfx_step();\n    }\n\n    Flush();\n    mGfxFrameBuffer = 
 
     Flush();
     mGfxFrameBuffer = 0;\n")
+# The draws the interpreter submits, counted by the command that caused them (f3d_widescreen.h g_opcode_slot).
+fast3d_patch("    if (mBufVboLen > 0) {\n        mRapi->SetCurrentPrimDepth((float)mRdp->prim_depth / N64_PRIM_DEPTH_MAX);"
+    "    if (mBufVboLen > 0) {
+        if (N64c::g_opcode_timing) {
+            N64c::g_opcode_flushes[N64c::g_opcode_slot]++;
+            N64c::g_opcode_flush_tris[N64c::g_opcode_slot] += (uint64_t)mBufVboNumTris;
+        }
+        mRapi->SetCurrentPrimDepth((float)mRdp->prim_depth / N64_PRIM_DEPTH_MAX);")
 # The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
 fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
         "void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements,

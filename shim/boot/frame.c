@@ -1299,13 +1299,16 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
     if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
     if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
 }
-void n64c_boot_frame_gbi_times(unsigned long long ns[256],unsigned long long calls[256])
+void n64c_boot_frame_gbi_times(unsigned long long ns[N64C_OPCODE_SLOTS],unsigned long long calls[N64C_OPCODE_SLOTS],
+                               unsigned long long flushes[N64C_OPCODE_SLOTS],unsigned long long flush_tris[N64C_OPCODE_SLOTS])
 {
-    uint64_t n[256],c[256];
-    n64c_f3d_opcode_times(n,c);
-    for (int op=0;op<256;op++) {
-        ns[op]=n[op];
-        calls[op]=c[op];
+    uint64_t n[N64C_OPCODE_SLOTS],c[N64C_OPCODE_SLOTS],f[N64C_OPCODE_SLOTS],t[N64C_OPCODE_SLOTS];
+    n64c_f3d_opcode_times(n,c,f,t);
+    for (int slot=0;slot<N64C_OPCODE_SLOTS;slot++) {
+        ns[slot]=n[slot];
+        calls[slot]=c[slot];
+        flushes[slot]=f[slot];
+        flush_tris[slot]=t[slot];
     }
 }
 unsigned long long n64c_boot_frame_gbi_generated(void)

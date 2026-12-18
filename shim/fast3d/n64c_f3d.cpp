@@ -2627,11 +2627,16 @@ extern "C" void n64c_f3d_tile_hashes(const N64cF3d* f3d, uint64_t* out)
         out[i] = f3d->tile_hashes[i];
 }
 extern "C" void n64c_f3d_vi_scanout(N64cF3d* f3d, N64cF3dScanout scanout) { f3d->scanout = scanout; }
-extern "C" void n64c_f3d_opcode_times(uint64_t ns[256], uint64_t calls[256])
+static_assert(N64C_OPCODE_SLOTS == N64c::kOpcodeSlots, "the slots of the C header and the interpreter agree");
+
+extern "C" void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
+                                      uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS])
 {
-    for (int op = 0; op < 256; ++op) {
-        ns[op] = N64c::g_opcode_ns[op];
-        calls[op] = N64c::g_opcode_calls[op];
+    for (unsigned slot = 0; slot < N64c::kOpcodeSlots; ++slot) {
+        ns[slot] = N64c::g_opcode_ns[slot];
+        calls[slot] = N64c::g_opcode_calls[slot];
+        flushes[slot] = N64c::g_opcode_flushes[slot];
+        flush_tris[slot] = N64c::g_opcode_flush_tris[slot];
     }
 }
 

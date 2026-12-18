@@ -54,7 +54,8 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 - `lit` applies the frame's dynamic lights (`n64c_lights.c`) with the same shader text the interpreter uses. It
   needs normals and a model matrix that writes the space the lights are in.
 - Viewport and scissor are in surface pixels, or in the design space when `ref_width` is set.
-- The largest texture or viewport edge, `R_MAX_TEXTURE_SIZE`, is the one fixed value: it is the GPU size class.
+- No edge or count is capped here. A texture edge only has to be nonzero with a byte size that fits `size_t`, and a
+  viewport or scissor edge has to fit the signed pixel type. The GPU backend refuses what its device cannot make.
 
 ## Not done yet
 

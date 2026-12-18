@@ -6,7 +6,7 @@
 
 static bool valid_image(const R_Texture *image) {
     return image && image->rgba8 && image->width && image->height &&
-           image->width <= R_MAX_TEXTURE_SIZE && image->height <= R_MAX_TEXTURE_SIZE;
+           image->width <= SIZE_MAX / 4u / image->height;
 }
 
 static bool valid_rgba(const float rgba[4]) {

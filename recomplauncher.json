@@ -637,7 +637,6 @@
   ],
   "saves": [
     "{data}/controller-pak.mpk",
-    "{data}/saves",
     "{data}/settings.json"
   ],
   "folders": {

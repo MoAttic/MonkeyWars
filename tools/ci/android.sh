@@ -108,7 +108,11 @@ else
     cp "$out/build/MonkeyWars-debug.apk" "$final"
 fi
 stage zipalign "$bt/zipalign" -c -P 16 4 "$final"
-stage apksigner-verify "$bt/apksigner" verify --verbose --print-certs "$final"
+if [ "$sign" = release ]; then
+    stage apksigner-verify sh tools/ci/android_apk.sh verify "$final"
+else
+    stage apksigner-verify "$bt/apksigner" verify --verbose --print-certs "$final"
+fi
 
 if [ "$sign" = testkey ]; then
     echo "android: $final carries a throwaway key and has no SHA256SUMS entry" >&2

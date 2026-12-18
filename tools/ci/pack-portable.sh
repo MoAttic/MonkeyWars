@@ -56,6 +56,13 @@ case "$platform" in
         if [ -f "$ROOT/PROVENANCE.md" ]; then
             cp -- "$ROOT/PROVENANCE.md" "$stage/"
         fi
+        # The same VERSION and license texts the Linux tree carries, plus the Windows third party list.
+        [ -f "$src/generated/install/VERSION" ] || { echo "pack-portable: missing $src/generated/install/VERSION" >&2; exit 1; }
+        [ -d "$ROOT/packaging/linux/licenses" ] || { echo "pack-portable: missing $ROOT/packaging/linux/licenses" >&2; exit 1; }
+        cp -- "$src/generated/install/VERSION" "$stage/VERSION"
+        mkdir -p "$stage/licenses"
+        cp -R -- "$ROOT/packaging/linux/licenses/." "$stage/licenses/"
+        cp -- "$ROOT/packaging/windows/THIRD-PARTY.txt" "$stage/licenses/THIRD-PARTY.txt"
         if [ -d "$ROOT/examples/mods/Arcade" ]; then
             mkdir -p "$stage/examples/mods"
             cp -R -- "$ROOT/examples/mods/Arcade" "$stage/examples/mods/"
@@ -65,6 +72,8 @@ case "$platform" in
         list=$(cmake -E tar tf "$out_abs")
         printf '%s\n' "$list" | grep -Eq '^(\./)?monkeywars\.exe$' || { echo "pack-portable: monkeywars.exe missing at archive root" >&2; exit 1; }
         printf '%s\n' "$list" | grep -Eq '^(\./)?recomplauncher\.json$' || { echo "pack-portable: recomplauncher.json missing at archive root" >&2; exit 1; }
+        printf '%s\n' "$list" | grep -Eq '^(\./)?VERSION$' || { echo "pack-portable: VERSION missing at archive root" >&2; exit 1; }
+        printf '%s\n' "$list" | grep -Eq '^(\./)?licenses/sdl3/LICENSE$' || { echo "pack-portable: licenses missing from archive" >&2; exit 1; }
         ;;
     *)
         echo "pack-portable: unknown platform '$platform' (expected linux or windows)" >&2

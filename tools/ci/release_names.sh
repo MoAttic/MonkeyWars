@@ -152,11 +152,17 @@ check_set() {
         }
         norm_arch = (arch == "x64" ? "x86_64" : arch)
         key = platform "\t" norm_arch
+        # One installer per platform and arch. The one pair allowed is the linux portable tarball with its AppImage.
         if (key in seen) {
-            printf "release_names: two %s %s assets at version %s\n", platform, norm_arch, want_ver > "/dev/stderr"
-            exit 2
+            pair = (platform == "linux" && count[key] == 1 && ((seen[key] == "tar.gz" && ext == "AppImage") || (seen[key] == "AppImage" && ext == "tar.gz")))
+            if (!pair) {
+                printf "release_names: two %s %s assets at version %s\n", platform, norm_arch, want_ver > "/dev/stderr"
+                exit 2
+            }
+        } else {
+            seen[key] = ext
         }
-        seen[key] = 1
+        count[key]++
         has_plat[platform] = 1
         out[++n] = platform "\t" arch "\t" name
     }

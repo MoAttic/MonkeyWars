@@ -548,7 +548,7 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
                                           floors[i].scenario);
 }
 
-/* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
+    /* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
 static void test_seeds(void)
 {
     char err[128] = "";
@@ -603,6 +603,42 @@ static void test_seeds(void)
     CHECK(!harness_seed_apply(NULL, HARNESS_SEED_BOTS, "3", err, sizeof err), "no match");
 }
 
+/* Layer 3: the ids CMake registers are the catalog's permutation scenarios, in order, each a Quickplay match of one
+ * player count, level and kind, and none in the default set. */
+static void test_permutations(int argc, char **ids)
+{
+    int perms = 0;
+    for (size_t i = 0; i < harness_scenario_count(); ++i)
+        perms += harness_scenario_layer(harness_scenario(i)) == HARNESS_LAYER_PERMUTATION;
+    /* The three attract demos of the full demo space are permutations too. */
+    const int demos = 3;
+    CHECK(argc == perms - demos, "CMake lists %d permutations, the catalog has %d", argc, perms - demos);
+    int seen = 0;
+    for (int i = 0; i < argc; ++i) {
+        const HarnessScenario *s = harness_scenario_find(ids[i]);
+        CHECK(s != NULL, "permutation %s is in the catalog", ids[i]);
+        if (!s) continue;
+        ++seen;
+        CHECK(harness_scenario_layer(s) == HARNESS_LAYER_PERMUTATION && !s->gated, "%s is a permutation", ids[i]);
+        CHECK(s->match.start == NATIVE_HARNESS_QUICKPLAY && s->match.humans >= 1 && s->match.humans <= 4 &&
+                  (s->match.kind == 1 || s->match.kind == 2),
+              "%s match", ids[i]);
+        char want[32];
+        snprintf(want, sizeof want, "match-%dp", s->match.humans);
+        CHECK(!strncmp(ids[i], want, strlen(want)), "%s id names its player count", ids[i]);
+    }
+    CHECK(seen == argc, "every permutation id found");
+    /* Every level, player count and kind appears once. */
+    int combos[HARNESS_LEVELS][5][3] = {{{0}}};
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        if (harness_scenario_layer(s) == HARNESS_LAYER_PERMUTATION && !strncmp(s->id, "match-", 6)) ++combos[s->match.level][s->match.humans][s->match.kind];
+    }
+    for (int l = 0; l < HARNESS_LEVELS; ++l)
+        for (int h = 1; h <= 4; ++h)
+            for (int k = 1; k <= 2; ++k) CHECK(combos[l][h][k] == 1, "level %d, %d players, kind %d once", l, h, k);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -614,7 +650,11 @@ int main(int argc, char **argv)
     test_stats();
     test_script();
     test_pause_screen_size();
-    test_runner_list(argv[1], argc - 2, argv + 2);
+    int defaults = argc - 2;
+    for (int i = 2; i < argc; ++i)
+        if (!strcmp(argv[i], "--permutations")) defaults = i - 2;
+    test_runner_list(argv[1], defaults, argv + 2);
+    test_permutations(defaults + 3 <= argc ? argc - defaults - 3 : 0, argv + defaults + 3);
     if (failures) fprintf(stderr, "%d checks failed\n", failures);
     return failures != 0;
 }

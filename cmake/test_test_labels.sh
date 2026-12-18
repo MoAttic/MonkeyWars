@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Verify every CTest declared across CMake files carries a label run by tools/ci/check.sh.
+# Verify every CTest declared across CMake files carries a label run by tools/ci/check.sh, or one of the layer labels
+# slice and permutation, which the default gate does not run (tests/harness/CMakeLists.txt).
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
@@ -65,7 +66,7 @@ for rel in $(git -C "$ROOT" ls-files '*CMakeLists.txt' '*.cmake'); do
             ok = 0
             nl = split(lstr, la, ";")
             for (j = 1; j <= nl; j++) {
-                if (la[j] == "unit" || la[j] == "iface" || la[j] == "install" || la[j] == "image") ok = 1
+                if (la[j] == "unit" || la[j] == "iface" || la[j] == "install" || la[j] == "image" || la[j] == "slice" || la[j] == "permutation") ok = 1
             }
             if (!ok) continue
             nt = split(targets, ta, /[[:space:]]+/)

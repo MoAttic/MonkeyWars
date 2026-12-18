@@ -25,7 +25,10 @@ SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/ragewars_harness --harness 
 
 Other commands:
 
-- `--harness-list default` or `--harness-list all` names the scenarios.
+- `--harness-list slice`, `--harness-list permutation` or `--harness-list all` names the scenarios of a test layer.
+  A word after it keeps the ids that hold it, such as `--harness-list permutation 2p-hopeless`.
+- Layer 2 `slice` is the default set. Layer 3 `permutation` is every player count with every level and both
+  Quickplay kinds, ids like `match-2p-hopeless-bloodlust`. `ctest -L permutation -R match-2p` runs a piece of it.
 - `--harness-catalog` prints the demo and scenario catalog as JSON.
 - `--harness-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
 - `--harness-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or

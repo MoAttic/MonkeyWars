@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "harness_catalog.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -343,16 +344,80 @@ static const HarnessScenario scenarios[] = {
      ATTRACT(4, 1), demo_steps, "attract demo"},
 };
 
-size_t harness_scenario_count(void) { return sizeof scenarios / sizeof scenarios[0]; }
+/* ---- Layer 3, permutation: every player count with every level and both Quickplay kinds, built once from the level
+ * list. The id reads match-<humans>p-<level>-<kind>, such as match-2p-hopeless-bloodlust. */
+enum { PERM_KINDS = 2, PERM_PLAYERS = 4, PERM_TOTAL = HARNESS_LEVELS * PERM_KINDS * PERM_PLAYERS, PERM_TEXT = 128 };
+static const HarnessStep perm_steps[] = {
+    TO_MAIN_MENU,
+    START_QUICKPLAY("Quickplay match"),
+    COMBAT(ALL, 120, "active combat"),
+    END,
+};
+static HarnessScenario perm[PERM_TOTAL];
+static char perm_text[PERM_TOTAL][3][PERM_TEXT];
+static int perm_built;
+
+static void level_words(int level, char *slug, char *title, size_t size)
+{
+    const char *name = level_names[level];
+    size_t n = 0;
+    for (; name[n] && n + 1 < size; ++n) {
+        const int first = n == 0 || name[n - 1] == ' ';
+        slug[n] = name[n] == ' ' ? '-' : (char)tolower((unsigned char)name[n]);
+        title[n] = first ? name[n] : (char)tolower((unsigned char)name[n]);
+    }
+    slug[n] = title[n] = 0;
+}
+
+static void build_permutations(void)
+{
+    if (perm_built) return;
+    perm_built = 1;
+    size_t at = 0;
+    for (int level = 0; level < HARNESS_LEVELS; ++level) {
+        char slug[48], title[48];
+        level_words(level, slug, title, sizeof slug);
+        for (int kind = 1; kind <= PERM_KINDS; ++kind) {
+            const char *mode = kind == 1 ? "Frag Tag" : "Bloodlust";
+            for (int humans = 1; humans <= PERM_PLAYERS; ++humans, ++at) {
+                char(*t)[PERM_TEXT] = perm_text[at];
+                snprintf(t[0], PERM_TEXT, "match-%dp-%s-%s", humans, slug, kind == 1 ? "fragtag" : "bloodlust");
+                snprintf(t[1], PERM_TEXT, "%d Player %s on %s", humans, mode, title);
+                snprintf(t[2], PERM_TEXT, "%d players and %d bots, %s on %s", humans, 4 - humans, mode, title);
+                HarnessScenario *s = &perm[at];
+                s->id = t[0];
+                s->name = t[1];
+                s->title = t[2];
+                s->suite = HARNESS_SUITE_GAMEPLAY;
+                s->speed = 0;
+                s->gated = 0;
+                s->priority = 2;
+                s->match = (NativeHarnessMatch)QUICK(humans, level, NO_LIMIT, SEATS(-1, -1, -1, -1));
+                s->match.kind = kind;
+                s->steps = perm_steps;
+                s->covers = "Quickplay match with this player count, mode and level";
+            }
+        }
+    }
+}
+
+#define BASE_COUNT (sizeof scenarios / sizeof scenarios[0])
+size_t harness_scenario_count(void) { return BASE_COUNT + PERM_TOTAL; }
 const HarnessScenario *harness_scenario(size_t index)
 {
-    return index < harness_scenario_count() ? &scenarios[index] : NULL;
+    build_permutations();
+    if (index < BASE_COUNT) return &scenarios[index];
+    return index < harness_scenario_count() ? &perm[index - BASE_COUNT] : NULL;
 }
 const HarnessScenario *harness_scenario_find(const char *id)
 {
     for (size_t i = 0; id && i < harness_scenario_count(); ++i)
-        if (!strcmp(scenarios[i].id, id)) return &scenarios[i];
+        if (!strcmp(harness_scenario(i)->id, id)) return harness_scenario(i);
     return NULL;
+}
+int harness_scenario_layer(const HarnessScenario *scenario)
+{
+    return scenario && scenario->priority == 1 ? HARNESS_LAYER_SLICE : HARNESS_LAYER_PERMUTATION;
 }
 size_t harness_scenario_steps(const HarnessScenario *scenario)
 {

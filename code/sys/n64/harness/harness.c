@@ -79,12 +79,18 @@ static double process_cpu_ms(void);
 
 /* ---- options */
 
-static void print_list(const char *which)
+/* The ids of a layer: default or slice (the default set), permutation (the combination space), or all. A word after it
+ * keeps only the ids that hold it, so --harness-list permutation 3p-hopeless picks a piece of the matrix. */
+static void print_list(const char *which, const char *filter)
 {
     const int all = which && !strcmp(which, "all");
+    const int perm = which && !strcmp(which, "permutation");
     for (size_t i = 0; i < harness_scenario_count(); ++i) {
         const HarnessScenario *s = harness_scenario(i);
-        if (all || s->priority == 1) printf("%s\n", s->id);
+        const int layer = harness_scenario_layer(s);
+        if (!(all || (perm ? layer == HARNESS_LAYER_PERMUTATION : layer == HARNESS_LAYER_SLICE))) continue;
+        if (filter && !strstr(s->id, filter)) continue;
+        printf("%s\n", s->id);
     }
 }
 
@@ -217,7 +223,7 @@ int RageHarness_Boot(int *argc, char ***argv)
     for (int i = 1; i < n; ++i) {
         const char *value = i + 1 < n ? in[i + 1] : NULL;
         if (!strcmp(in[i], "--harness-list")) {
-            print_list(value);
+            print_list(value, i + 2 < n && strncmp(in[i + 2], "--", 2) ? in[i + 2] : NULL);
             return 0;
         }
         if (!strcmp(in[i], "--harness-catalog")) {

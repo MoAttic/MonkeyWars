@@ -102,6 +102,9 @@ typedef struct {
     const char *note; /* what the step reaches, for the report */
 } HarnessStep;
 
+/* The test layers a scenario belongs to. Layer 1 is the unit tests, which need no scenario. */
+enum { HARNESS_LAYER_SLICE = 2, HARNESS_LAYER_PERMUTATION = 3 };
+
 typedef enum { HARNESS_SUITE_DEMO, HARNESS_SUITE_MENU, HARNESS_SUITE_GAMEPLAY } HarnessSuite;
 
 typedef struct {
@@ -153,6 +156,8 @@ int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const ch
 size_t harness_scenario_count(void);
 const HarnessScenario *harness_scenario(size_t index);
 const HarnessScenario *harness_scenario_find(const char *id);
+/* HARNESS_LAYER_SLICE for the default set, HARNESS_LAYER_PERMUTATION for the rest of the combination space. */
+int harness_scenario_layer(const HarnessScenario *scenario);
 /* Total steps of a scenario before its END step (the END step itself excluded). */
 size_t harness_scenario_steps(const HarnessScenario *scenario);
 

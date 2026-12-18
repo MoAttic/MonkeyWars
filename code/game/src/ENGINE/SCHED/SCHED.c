@@ -58,7 +58,6 @@ void Sched_StartSelectedTasks(OSSched *view, OSScTask_s *current, OSScTask_s *ne
     }
     if (current != 0) {
         if (current->list.type == 2) {
-            osWritebackDCacheAll();
             g_schedulerAudioTaskStartTime = osGetTime();
         } else if (current->flags & 0x20) {
             now = osGetTime();

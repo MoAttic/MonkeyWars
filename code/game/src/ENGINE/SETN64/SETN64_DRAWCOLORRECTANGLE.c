@@ -15,7 +15,25 @@ void Pools_ResetActorPools(void *owner, s32 count);
 
 void Player_InitializePlayerPool(void *pool, s32 count, s32 force_active);
 
+#if __SIZEOF_POINTER__ > 4
+#include <stdbool.h>
+#include "gfx/n64c_dl_tags.h"
+extern bool n64c_native_render_fill_in_list_exact(s32 left, s32 top, s32 right, s32 bottom);
+#endif
+
 void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) {
+#if __SIZEOF_POINTER__ > 4
+    /* The renderer draws the fill natively at this place in the list: two tagged no-ops in place of the fill's commands. */
+    if (color[3] != 0 && n64c_native_render_fill_in_list_exact(left, top, right, bottom)) {
+        Gfx *colorCmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+        colorCmd->words.w0 = n64c_dl_fill_color_w0(color[0], color[1], color[2]);
+        colorCmd->words.w1 = n64c_dl_fill_color_w1(color[3]);
+        Gfx *rectCmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+        rectCmd->words.w0 = n64c_dl_fill_rect_w0(left, top);
+        rectCmd->words.w1 = n64c_dl_fill_rect_w1(right, bottom);
+        return;
+    }
+#endif
     if (color[3] != 0) {
 #if __SIZEOF_POINTER__ > 4
         gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));

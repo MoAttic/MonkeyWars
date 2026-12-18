@@ -1685,10 +1685,14 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      passes.count[(int)F3dPass::DepthClear] / 300.0, pass_ms(F3dPass::DepthClear, true),
                      pass_ms(F3dPass::DepthClear, false));
         g_task_cost = {};
+        std::fflush(stderr);
+    }
+    // Every 100 tasks so a short match shows its own groups apart from the boot and the menus before it.
+    if (tasks % 100 == 0) {
         std::fprintf(stderr,
-                     "boot-f3d-interp: groups=%u usable=%u multi_task=%u no_frame=%u bad_commands=%u "
+                     "boot-f3d-interp: tasks=%u groups=%u usable=%u multi_task=%u no_frame=%u bad_commands=%u "
                      "inherited_colour=%u no_track=%u no_surface=%u\n",
-                     g_interp_why.groups, g_interp_why.usable, g_interp_why.multi_task, g_interp_why.no_frame,
+                     tasks, g_interp_why.groups, g_interp_why.usable, g_interp_why.multi_task, g_interp_why.no_frame,
                      g_interp_why.bad_commands, g_interp_why.inherited_colour, g_interp_why.no_track,
                      g_interp_why.no_surface);
         g_interp_why = {};

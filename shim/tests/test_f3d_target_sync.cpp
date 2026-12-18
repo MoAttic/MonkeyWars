@@ -109,10 +109,10 @@ struct WorldRecorder final : N64c::F3dWorldPass {
 
 // The counts a boot log line reports: every draw, its triangles, the draws made while the menu font span is open, and
 // the draws of two triangles or fewer. Taking them clears them.
-static void draw_counts_name_triangles_font_and_small_draws(Recorder& inner)
+static void draw_counts_name_triangles_font_and_small_draws()
 {
     std::vector<std::string> log;
-    inner.log = &log;
+    Recorder inner(&log);
     float vertices[84] = {};
     N64c::F3dTargetSync sync(inner);
     sync.DrawTriangles(vertices, 84, 2);
@@ -659,7 +659,7 @@ int main()
     CHECK(inner.viewport.x == 8);
     sync.EndWorld();
 
-    draw_counts_name_triangles_font_and_small_draws(inner);
+    draw_counts_name_triangles_font_and_small_draws();
     world_clip_is_the_union_of_the_draws(inner, world);
     native_scale_world_is_sealed_in_place(inner);
     split_screen_views_seal_in_place_per_clip(inner);

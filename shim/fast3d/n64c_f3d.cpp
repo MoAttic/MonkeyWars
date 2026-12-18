@@ -593,6 +593,7 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
     N64c::F3dContextScope context; // Restore prior context on early error; keep bound on the host thread on success.
     auto f3d = std::make_unique<N64cF3d>();
     f3d->config = *config;
+    N64c::g_opcode_timing = std::getenv("N64C_OPCODE_TIMING") != nullptr;
     f3d->trace_cursor = config->trace_cursor != 0;
     std::string shaders = config->shaders ? config->shaders : "", settings = config->settings ? config->settings : "";
     try {
@@ -2626,6 +2627,14 @@ extern "C" void n64c_f3d_tile_hashes(const N64cF3d* f3d, uint64_t* out)
         out[i] = f3d->tile_hashes[i];
 }
 extern "C" void n64c_f3d_vi_scanout(N64cF3d* f3d, N64cF3dScanout scanout) { f3d->scanout = scanout; }
+extern "C" void n64c_f3d_opcode_times(uint64_t ns[256], uint64_t calls[256])
+{
+    for (int op = 0; op < 256; ++op) {
+        ns[op] = N64c::g_opcode_ns[op];
+        calls[op] = N64c::g_opcode_calls[op];
+    }
+}
+
 extern "C" void n64c_f3d_widescreen(N64cF3d* f3d, int on)
 {
     f3d->widescreen = on != 0;

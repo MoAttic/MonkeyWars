@@ -53,6 +53,9 @@ typedef struct {
 void n64c_f3d_vi_scanout(N64cF3d *f3d, N64cF3dScanout scanout);
 /* With widescreen off, show only the centered 4:3 region of a wide render target. */
 void n64c_f3d_widescreen(N64cF3d *f3d, int on);
+/* The nanoseconds the interpreter spent in each opcode and how many it ran, since the process began. All zero unless
+ * the environment sets N64C_OPCODE_TIMING when the renderer opens. */
+void n64c_f3d_opcode_times(uint64_t ns[256], uint64_t calls[256]);
 int n64c_f3d_msaa_supported(N64cF3d *f3d, int samples);
 void n64c_f3d_advanced_video(N64cF3d *f3d, int filter, int msaa, int upscale_smooth);
 void n64c_f3d_brightness(N64cF3d *f3d, int percent);

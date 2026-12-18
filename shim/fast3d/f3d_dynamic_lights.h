@@ -98,6 +98,38 @@ inline int DynamicLightCount(bool weapon_pass)
     return weapon_pass ? g_dyn_light_count : g_dyn_world_light_count;
 }
 
+// Whether any light a draw takes can reach the box of a triangle's world positions. A pixel of the triangle lies inside the
+// box, and the shader lights it only inside a light's radius (dot(toLight, toLight) * reach * reach < 1), so a box
+// farther than that from every light holds no lit pixel and the unlit variant shades the triangle the same. The first
+// person weapon shades the gun whatever the lights do, so it always takes the lit variant. The test is a hair wider
+// than the shader's, so a pixel on a light's edge is never left out.
+inline bool DynamicLightsReachBox(const float lo[3], const float hi[3])
+{
+    if (g_weapon_pass) return true;
+    for (int li = 0; li < g_dyn_world_light_count; ++li) {
+        const float *pos = &g_dyn_pos_rad[li * 4];
+        const float reach = g_dyn_pos_rad[li * 4 + 3];
+        float d2 = 0.0f;
+        for (int axis = 0; axis < 3; ++axis) {
+            const float over = pos[axis] < lo[axis] ? lo[axis] - pos[axis] : pos[axis] > hi[axis] ? pos[axis] - hi[axis] : 0.0f;
+            d2 += over * over;
+        }
+        if (d2 * reach * reach < 1.001f) return true;
+    }
+    return false;
+}
+
+// The same for the three corners of a triangle (x, y and z of each).
+inline bool DynamicLightsReachTriangle(const float a[3], const float b[3], const float c[3])
+{
+    float lo[3], hi[3];
+    for (int axis = 0; axis < 3; ++axis) {
+        lo[axis] = a[axis] < b[axis] ? (a[axis] < c[axis] ? a[axis] : c[axis]) : (b[axis] < c[axis] ? b[axis] : c[axis]);
+        hi[axis] = a[axis] > b[axis] ? (a[axis] > c[axis] ? a[axis] : c[axis]) : (b[axis] > c[axis] ? b[axis] : c[axis]);
+    }
+    return DynamicLightsReachBox(lo, hi);
+}
+
 inline void EndDynamicLightFrame()
 {
     g_weapon_pass = false;

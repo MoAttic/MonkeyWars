@@ -177,6 +177,43 @@ static void verify_begin_frame_packing()
     N64c::EndDynamicLightFrame();
 }
 
+/* A triangle is lit when a light the draw takes can reach the box of its corners. Beyond a light's radius the shader lights
+ * nothing, so such a triangle stays on the unlit variant; on the radius, inside it, or in the weapon pass it is lit. */
+static void verify_light_reach_cull()
+{
+    n64c_lights_reset();
+    n64c_lights_begin_frame();
+    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
+    n64c_lights_add_ex(0.0f, 0.0f, 0.0f, 50.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0u);
+    n64c_lights_commit_frame();
+    N64c::BeginDynamicLightFrame();
+    CHECK(N64c::g_dyn_world_light_count == 1);
+    const auto reach = [](float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2) {
+        const float a[3] = {x0, y0, z0}, b[3] = {x1, y1, z1}, c[3] = {x2, y2, z2};
+        return N64c::DynamicLightsReachTriangle(a, b, c);
+    };
+    CHECK(reach(-1, -1, -1, 1, 1, 1, 0, 2, 0));                   /* around the light */
+    CHECK(reach(40, 0, 0, 45, 5, 0, 45, -5, 3));                  /* inside the radius */
+    CHECK(reach(50, 0, 0, 80, 10, 0, 90, -10, 5));                /* a corner of the box on the radius */
+    CHECK(!reach(60, 0, 0, 90, 10, 0, 90, -10, 5));               /* 60 away: out of reach */
+    CHECK(!reach(0, 200, 0, 5, 210, 0, 5, 220, 5));               /* far along y */
+    CHECK(reach(-100, -1, -1, 100, 1, 1, 0, 0, 1));               /* a long triangle through the light's sphere */
+    CHECK(!reach(-100, 60, -1, 100, 61, 1, 0, 60, 1));            /* the same long triangle passing 60 away */
+    CHECK(reach(30, 30, 0, 40, 40, 0, 35, 35, 0) == (std::sqrt(30.0f * 30.0f + 30.0f * 30.0f) < 50.0f)); /* a diagonal corner */
+    N64c::g_weapon_pass = true;
+    CHECK(reach(1000, 1000, 1000, 1001, 1000, 1000, 1000, 1001, 1000)); /* the weapon pass shades the gun regardless */
+    N64c::g_weapon_pass = false;
+    N64c::EndDynamicLightFrame();
+
+    /* No light at all: nothing is lit. */
+    n64c_lights_reset();
+    n64c_lights_begin_frame();
+    n64c_lights_commit_frame();
+    N64c::BeginDynamicLightFrame();
+    CHECK(!reach(0, 0, 0, 1, 0, 0, 0, 1, 0));
+    N64c::EndDynamicLightFrame();
+}
+
 /* The red hammer glow (a viewmodel light) reaches the first person weapon pass and nothing else: the world, other
  * characters and the third person model of the player holding it take only the world lights. The viewmodel light is
  * added first and still packs after the world light, so the world draws' count stops before it. */
@@ -345,6 +382,7 @@ static void verify_opaque_alpha()
 int main()
 {
     verify_begin_frame_packing();
+    verify_light_reach_cull();
     verify_viewmodel_light_scope();
     verify_mag60_flash_scope();
     verify_lava_packing();

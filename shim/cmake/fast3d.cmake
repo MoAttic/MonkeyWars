@@ -415,7 +415,17 @@ ${texture_resolve}")
             }
             int lightidx = offset / 24 - 2;")
     fast3d_patch("    struct ShaderProgram* prg = comb->prg[tm];"
-        "    const bool dyn_3d = !is_rect && !screen_layer && N64c::DynamicLightEffectiveEnabled();
+        "    bool dyn_3d = !is_rect && !screen_layer && N64c::DynamicLightEffectiveEnabled();
+    // A triangle no light reaches is shaded the same by either variant. It keeps the lit variant only while lit
+    // triangles wait in the buffer, so the cull never adds a flush: the only switch is to lit.
+    if (dyn_3d) {
+        const float corner0[3] = { v_arr[0]->wx, v_arr[0]->wy, v_arr[0]->wz };
+        const float corner1[3] = { v_arr[1]->wx, v_arr[1]->wy, v_arr[1]->wz };
+        const float corner2[3] = { v_arr[2]->wx, v_arr[2]->wy, v_arr[2]->wz };
+        if (!N64c::DynamicLightsReachTriangle(corner0, corner1, corner2)) {
+            dyn_3d = N64c::g_dyn_draw_active && mBufVboLen > 0;
+        }
+    }
     if (dyn_3d != N64c::g_dyn_draw_active) {
         Flush();
         N64c::g_dyn_draw_active = dyn_3d;

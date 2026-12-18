@@ -94,8 +94,6 @@ static OSTime clock_ns;
 static OSTime ns_floor(OSTime t) { return t * 64 / 3; }
 static OSTime ns_ceil(OSTime t) { return (t * 64 + 2) / 3; }
 static OSTime count_of(OSTime ns) { return ns * 3 / 64; }
-static OSTime compare_deadline;
-static int compare_armed;
 /* Device events on the one clock, each fired once the clock reaches its time, earliest first (arming order breaks a
  * tie): each audio buffer finishing, the serial interface's DMA, the next VI retrace and the RSP tasks in flight.
  * The SI and the VI have a fixed slot (re-arming replaces); an AI buffer end and an RSP completion each take a free
@@ -792,26 +790,12 @@ static OSTime clock_read(void)
     return now;
 }
 OSTime osGetTime(void) { return clock_read(); }
-u32 osGetCount(void) { return (u32)clock_read(); }
 OSTime n64c_clock_now(void)
 {
     pthread_mutex_lock(&big);
     OSTime now = clock_now;
     pthread_mutex_unlock(&big);
     return now;
-}
-/* R4000 User's Manual, Compare register(11): Count equality raises IP7;
- * writing Compare clears that interrupt. Use the existing virtual Count and
- * interrupt delivery; no wall clock or original timer-manager code. */
-void __osSetCompare(u32 value)
-{
-    pthread_mutex_lock(&big);
-    compare_deadline = clock_now + (u32)(value - (u32)clock_now);
-    compare_armed = 1;
-    pending_events &= ~(1u << OS_EVENT_COUNTER);
-    /* Native software timers are independent of the guest Compare register. */
-    if (timers && timers->value <= clock_now) pending_events |= 1u << OS_EVENT_COUNTER;
-    pthread_mutex_unlock(&big);
 }
 /* An event started now and due d ticks on: the oracle schedules it at the start's nanosecond plus d's (lock held). */
 static OSTime ns_after_now(OSTime t) { return t >= clock_now ? clock_ns + ns_floor(t - clock_now) : ns_floor(t); }
@@ -869,7 +853,7 @@ void n64c_clock_advance_to(OSTime t)
             return;
         }
         HostTimer *due = timers && timers->value <= t ? timers : NULL;
-        /* A device event is due, earliest first. It runs before any timer or Compare that falls due later; at the same
+        /* A device event is due, earliest first. It runs before any timer that falls due later; at the same
          * tick the one armed first runs first, as the oracle's vclock_schedule orders by (time, arming order). */
         int best = -1;
         for (int i = 0; i < DEV_SLOTS; i++)
@@ -877,7 +861,7 @@ void n64c_clock_advance_to(OSTime t)
                 (best < 0 || devs[i].at < devs[best].at || (devs[i].at == devs[best].at && devs[i].seq < devs[best].seq)))
                 best = i;
         if (best >= 0 &&
-            (!due || devs[best].at < due->value || (devs[best].at == due->value && devs[best].seq < due->seq)) && (!compare_armed || devs[best].at <= compare_deadline)) {
+            (!due || devs[best].at < due->value || (devs[best].at == due->value && devs[best].seq < due->seq))) {
             DevEvent e = devs[best];
             devs[best].armed = 0;
             clock_jump_ns(e.at, e.at_ns);
@@ -885,15 +869,6 @@ void n64c_clock_advance_to(OSTime t)
              * Its entry budget must start at the event time, not the old clock. */
             pthread_mutex_unlock(&big);
             if (e.due) e.due(); else e.due_arg(e.arg);
-            if (!self()) n64c_sched_run_idle();
-            continue;
-        }
-        if (compare_armed && compare_deadline <= t &&
-            (!due || !interrupt_enabled(OS_EVENT_COUNTER) || compare_deadline <= due->value)) {
-            compare_armed = 0;
-            clock_jump(compare_deadline);
-            pthread_mutex_unlock(&big);
-            n64c_event_post(OS_EVENT_COUNTER);
             if (!self()) n64c_sched_run_idle();
             continue;
         }
@@ -1065,8 +1040,6 @@ void n64c_sched_reset(void)
     clock_ns = 0;
     clock_polls = 0;
     clock_spinning = 0;
-    compare_deadline = 0;
-    compare_armed = 0;
     memset(devs, 0, sizeof devs);
     interrupt_mask = OS_IM_ALL;
     pending_events = 0;

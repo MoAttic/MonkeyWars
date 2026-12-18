@@ -100,7 +100,7 @@ static void ai_events(void)
  * (ultramodern timer.cpp time_now). Real slice, pp-1p-match poll 12936: g_previousFrameSystemTime (0x80146960) holds
  * 0x289631389 on the oracle and held 0x28963138A on the port, which read the exact tick. */
 static int ai_count_ok;
-static void ai_at_end(void) { ai_count_ok = osGetCount() == 31; } /* tick 31: ns 662 reads 31 (a timer's ns 661 reads 30) */
+static void ai_at_end(void) { ai_count_ok = osGetTime() == 31; } /* tick 31: ns 662 reads 31 (a timer's ns 661 reads 30) */
 static void count_reads(void)
 {
     N64cConfig cfg = {0};
@@ -115,7 +115,7 @@ static void count_reads(void)
     n64c_init(&cfg);
     n64c_clock_arm_ai(31, ai_at_end); /* an AI buffer end runs at the first ns whose Count reaches it (tick_ns) */
     n64c_clock_advance_to(31);
-    CHECK(ai_count_ok && osGetCount() == 31);
+    CHECK(ai_count_ok && osGetTime() == 31);
     n64c_shutdown();
     n64c_init(&cfg);
     osCreateMesgQueue(&q, slot, 2);

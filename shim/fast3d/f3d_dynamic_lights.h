@@ -201,16 +201,12 @@ inline bool PatchVertexShaderDynamicLights(std::string &vs)
     std::abort();
 }
 
-inline bool PatchFragmentShaderDynamicLights(std::string &fs)
+// The lighting function the interpreter's fragment shader calls, and the uniforms it reads. The native mesh draw
+// compiles the same text, so a native draw is lit by the same math as a guest draw. A caller declares vDynPos and
+// vDynNrm (world position and normal of the fragment) before it.
+inline const char *DynamicLightGlsl()
 {
-#if defined(__APPLE__) || defined(USE_OPENGLES)
-    const char *in_kw = "in";
-#else
-    const char *in_kw = "varying";
-#endif
-    const std::string helper =
-        std::string(in_kw) + " vec3 vDynPos;\n" +
-        std::string(in_kw) + " vec3 vDynNrm;\n"
+    return
         "uniform int uDynEnabled;\n"
         "uniform int uDynLightCount;\n"
         "uniform vec4 uDynLightPosRad[16];\n"
@@ -337,6 +333,18 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "    }\n"
         "    return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);\n"
         "}\n";
+}
+
+inline bool PatchFragmentShaderDynamicLights(std::string &fs)
+{
+#if defined(__APPLE__) || defined(USE_OPENGLES)
+    const char *in_kw = "in";
+#else
+    const char *in_kw = "varying";
+#endif
+    const std::string helper =
+        std::string(in_kw) + " vec3 vDynPos;\n" +
+        std::string(in_kw) + " vec3 vDynNrm;\n" + DynamicLightGlsl();
     const size_t main_pos = fs.find("void main()");
     const std::string anchor = "texel = clamp(texel, 0.0, 1.0);";
     const size_t clamp_pos = fs.find(anchor);

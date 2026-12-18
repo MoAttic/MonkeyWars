@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The in order native mesh and quad draw: a draw the game stored and named with one tagged no-op must land in the colour
+// surface the guest draws are drawing into, at its place in the list. Flat draws are compared with the same picture drawn
+// by guest GBI (a fill rectangle). Matrices, scissor, textures, depth and dynamic lights are checked against the pixels
+// they must produce. Widescreen is off and the guest scissor is the whole screen.
+#include "../gfx/n64c_dl.h"
+#include "../gfx/n64c_dl_tags.h"
+#include "../gfx/n64c_lights.h"
+#include "n64c_f3d.h"
+#include "render/native_render.h"
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+static int failures = 0;
+
+static void check(bool ok, const char* what)
+{
+    if (!ok) {
+        std::fprintf(stderr, "FAIL: %s\n", what);
+        ++failures;
+    }
+}
+
+constexpr uint32_t kWidth = 320, kHeight = 240;
+
+struct Rect {
+    uint8_t r, g, b, a;
+    int l, t, rr, bb;
+};
+
+class ListWriter {
+public:
+    ListWriter(uint8_t* base, uint32_t phys) : base_(base), phys_(phys) {}
+    void cmd(uint32_t w0, uint32_t w1)
+    {
+        const uint32_t pair[2] = {w0, w1};
+        std::memcpy(base_ + phys_ + off_, pair, sizeof pair);
+        off_ += 8;
+    }
+    void guest_rect(const Rect& q)
+    {
+        cmd(0xE7000000u, 0);
+        cmd(0xE3000A01u, 0);
+        cmd(0xE200001Cu, 0x00504340u);
+        cmd(0xFC000000u, 0x000186C3u);
+        cmd(0xFA000000u | 0xFFFFu, (uint32_t)q.r << 24 | (uint32_t)q.g << 16 | (uint32_t)q.b << 8 | q.a);
+        cmd(0xF6000000u | (uint32_t)q.rr << 14 | (uint32_t)q.bb << 2, (uint32_t)q.l << 14 | (uint32_t)q.t << 2);
+    }
+    void native_draw(uint64_t id) { cmd(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)); }
+
+private:
+    uint8_t* base_;
+    uint32_t phys_;
+    uint32_t off_ = 0;
+};
+
+struct Rig {
+    N64cF3d* f3d = nullptr;
+    std::vector<uint8_t> ram = std::vector<uint8_t>(0x100000u, 0);
+    N64cGfxMem mem{};
+    static constexpr uint32_t kDlPhys = 0x001000u, kFbPhys = 0x040000u;
+    static constexpr uint32_t kDlGuest = 0x80000000u | kDlPhys;
+    uint32_t serial = 0;
+
+    // Runs the list the writer callback builds and returns the surface as 0xAABBGGRR pixels, rows top to bottom.
+    template <class F> std::vector<uint32_t> run(F&& build)
+    {
+        ListWriter w(ram.data(), kDlPhys);
+        w.cmd(0xFF10013Fu, 0x80000000u | kFbPhys);
+        w.cmd(0xED000000u, 320u << 14 | 240u << 2);
+        w.guest_rect({40, 90, 160, 255, 0, 0, 320, 240}); // the guest background every case draws over
+        build(w);
+        w.cmd(0xDF000000u, 0);
+        N64cDlStats stats{};
+        n64c_f3d_group_begin(f3d);
+        check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0 && !stats.bad && !stats.unknown, "list runs");
+        n64c_f3d_group_end(f3d);
+        std::vector<uint32_t> picture((size_t)kWidth * kHeight, 0);
+        check(n64c_f3d_read(f3d, kFbPhys, picture.data(), kWidth, kHeight, kHeight) == 1, "read picture");
+        return picture;
+    }
+};
+
+static unsigned worst_difference(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b, unsigned* over)
+{
+    unsigned worst = 0;
+    *over = 0;
+    for (size_t i = 0; i < a.size(); ++i)
+        for (int ch = 0; ch < 3; ++ch) {
+            const int x = (a[i] >> (8 * ch)) & 0xff, y = (b[i] >> (8 * ch)) & 0xff;
+            const unsigned d = (unsigned)(x > y ? x - y : y - x);
+            worst = d > worst ? d : worst;
+            *over += d > 3;
+        }
+    return worst;
+}
+
+static uint32_t at(const std::vector<uint32_t>& p, uint32_t x, uint32_t y) { return p[(size_t)y * kWidth + x] & 0xffffffu; }
+
+static R_MaterialHandle flat_material(bool blend, bool depth)
+{
+    R_MaterialDef def = R_MaterialDefault(R_TEXTURE_NONE);
+    def.state.depth_test = depth;
+    def.state.depth_write = depth;
+    def.state.blend_mode = blend ? R_BLEND_ALPHA : R_BLEND_NONE;
+    return R_RegisterMaterial(&def);
+}
+
+static uint64_t submit_rect_quad(const Rect& q, R_MaterialHandle material, const R_Scissor* scissor = nullptr)
+{
+    const R_Quad quad = {(float)q.l, (float)q.t, (float)(q.rr - q.l), (float)(q.bb - q.t), 0, 0, 1, 1,
+                         {q.r / 255.0f, q.g / 255.0f, q.b / 255.0f, q.a / 255.0f}};
+    return n64c_native_render_submit_quads(&quad, 1, material, 320.0f, 240.0f, scissor);
+}
+
+// The same rectangle as a mesh: a unit quad, scaled and moved by the model matrix, with a pixel to clip projection.
+static uint64_t submit_rect_mesh(const Rect& q, R_MaterialHandle material)
+{
+    static const R_Vertex vertices[4] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}},
+                                         {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}},
+                                         {{1, 1, 0}, {1, 1, 1, 1}, {1, 1}},
+                                         {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+    static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    R_Vertex colored[4];
+    std::memcpy(colored, vertices, sizeof colored);
+    for (auto& v : colored) {
+        v.color[0] = q.r / 255.0f;
+        v.color[1] = q.g / 255.0f;
+        v.color[2] = q.b / 255.0f;
+        v.color[3] = q.a / 255.0f;
+    }
+    R_NativeDraw draw;
+    R_NativeDrawInit(&draw);
+    draw.vertices = colored;
+    draw.vertex_count = 4;
+    draw.indices = indices;
+    draw.index_count = 6;
+    draw.material = material;
+    draw.model[0] = (float)(q.rr - q.l);
+    draw.model[5] = (float)(q.bb - q.t);
+    draw.model[12] = (float)q.l;
+    draw.model[13] = (float)q.t;
+    draw.projection[0] = 2.0f / 320.0f;
+    draw.projection[5] = -2.0f / 240.0f;
+    draw.projection[12] = -1.0f;
+    draw.projection[13] = 1.0f;
+    return n64c_native_render_submit_draw(&draw);
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: test_f3d_native_mesh SETTINGS_JSON\n");
+        return EXIT_FAILURE;
+    }
+    const N64cF3dConfig cfg = {nullptr, argv[1], 320, 240, 320u, 240u, 1, 1, 0};
+    Rig rig;
+    rig.f3d = n64c_f3d_open(&cfg);
+    check(rig.f3d != nullptr, "open software offscreen renderer");
+    if (!rig.f3d)
+        return EXIT_FAILURE;
+    n64c_f3d_unlock(rig.f3d, 1);
+    rig.mem = {rig.ram.data(), (uint32_t)rig.ram.size() - 1u, 0};
+
+    const R_MaterialHandle opaque = flat_material(false, false);
+    const R_MaterialHandle blended = flat_material(true, false);
+    check(opaque != R_MATERIAL_NONE && blended != R_MATERIAL_NONE, "register flat materials");
+
+    // Flat draws against the same picture drawn by guest commands. Edges may differ by a row or column.
+    const unsigned edge_allowance = 2 * (kWidth + kHeight) * 3;
+    struct Parity {
+        const char* name;
+        Rect rect;
+        bool mesh, cover_after;
+    };
+    const Parity parity[] = {
+        {"quad, alpha blended", {255, 255, 255, 200, 40, 30, 200, 180}, false, false},
+        {"quad, full screen fade", {200, 50, 20, 128, 0, 0, 320, 240}, false, false},
+        {"mesh through model view projection, opaque", {250, 20, 20, 255, 60, 50, 240, 200}, true, false},
+        {"mesh through model view projection, blended", {20, 250, 20, 128, 10, 10, 300, 220}, true, false},
+        {"later guest draw covers the native draw", {250, 250, 0, 255, 20, 20, 300, 220}, false, true},
+    };
+    for (const Parity& c : parity) {
+        const bool alpha = c.rect.a != 255;
+        const uint64_t id = c.mesh ? submit_rect_mesh(c.rect, alpha ? blended : opaque)
+                                   : submit_rect_quad(c.rect, alpha ? blended : opaque);
+        check(id != 0, "submit draw");
+        const Rect cover = {10, 10, 10, 255, 150, 100, 250, 150};
+        const auto guest = rig.run([&](ListWriter& w) {
+            w.guest_rect(c.rect);
+            if (c.cover_after)
+                w.guest_rect(cover);
+        });
+        const auto native = rig.run([&](ListWriter& w) {
+            w.native_draw(id);
+            if (c.cover_after)
+                w.guest_rect(cover);
+        });
+        unsigned over = 0;
+        const unsigned worst = worst_difference(guest, native, &over);
+        std::printf("native_mesh: %s worst channel difference %u, pixels over 3: %u\n", c.name, worst, over);
+        check(over <= edge_allowance, c.name);
+        // A replay of the list draws the same native draw again: the list names it by id.
+        const auto again = rig.run([&](ListWriter& w) {
+            w.native_draw(id);
+            if (c.cover_after)
+                w.guest_rect(cover);
+        });
+        check(again == native, "a replay of the list draws the draw again");
+        n64c_native_render_release_before(id + 1);
+    }
+
+    // A scissor cuts the draw: the scissored full screen quad equals a guest rectangle of the scissor.
+    {
+        const Rect full = {250, 120, 30, 255, 0, 0, 320, 240};
+        const Rect clipped = {250, 120, 30, 255, 40, 30, 140, 110};
+        const R_Scissor scissor = {40, 30, 100, 80, true};
+        const uint64_t id = submit_rect_quad(full, opaque, &scissor);
+        const auto guest = rig.run([&](ListWriter& w) { w.guest_rect(clipped); });
+        const auto native = rig.run([&](ListWriter& w) { w.native_draw(id); });
+        unsigned over = 0;
+        const unsigned worst = worst_difference(guest, native, &over);
+        std::printf("native_mesh: scissor worst channel difference %u, pixels over 3: %u\n", worst, over);
+        check(over <= edge_allowance, "scissor cuts the quad to its rectangle");
+        n64c_native_render_release_before(id + 1);
+    }
+
+    // A texture is named by content and drawn with its first row on top. Nearest sampling picks the texel.
+    {
+        const uint8_t texels[2 * 2 * 4] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+        const R_TextureHandle texture = R_RegisterTexture(2, 2, texels);
+        check(R_RegisterTexture(2, 2, texels) == texture, "the same texels register once");
+        R_MaterialDef def = R_MaterialDefault(texture);
+        def.state.depth_test = false;
+        def.state.depth_write = false;
+        def.state.sampler = {R_WRAP_CLAMP, R_WRAP_CLAMP, R_FILTER_NEAREST};
+        const R_MaterialHandle material = R_RegisterMaterial(&def);
+        const R_Quad quad = {0, 0, 320, 240, 0, 0, 2, 2, {1, 1, 1, 1}};
+        const uint64_t id = n64c_native_render_submit_quads(&quad, 1, material, 320.0f, 240.0f, nullptr);
+        const auto native = rig.run([&](ListWriter& w) { w.native_draw(id); });
+        check(at(native, 80, 60) == 0x0000ffu, "top left texel is red");
+        check(at(native, 240, 60) == 0x00ff00u, "top right texel is green");
+        check(at(native, 80, 180) == 0xff0000u, "bottom left texel is blue");
+        check(at(native, 240, 180) == 0x00ffffu, "bottom right texel is yellow");
+        n64c_native_render_release_before(id + 1);
+    }
+
+    // Depth: the draw tests against the depth the guest surface holds and writes its own. A near mesh drawn first hides
+    // a far one drawn after it where they overlap, and the far one shows where they do not.
+    {
+        const R_MaterialHandle solid = flat_material(false, true);
+        auto layer = [&](float z, const Rect& q) {
+            R_Vertex v[4] = {{{-1, -1, z}, {0, 0, 0, 1}, {0, 0}},
+                             {{1, -1, z}, {0, 0, 0, 1}, {1, 0}},
+                             {{1, 1, z}, {0, 0, 0, 1}, {1, 1}},
+                             {{-1, 1, z}, {0, 0, 0, 1}, {0, 1}}};
+            for (auto& vertex : v) {
+                vertex.color[0] = q.r / 255.0f;
+                vertex.color[1] = q.g / 255.0f;
+                vertex.color[2] = q.b / 255.0f;
+            }
+            static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+            R_NativeDraw draw;
+            R_NativeDrawInit(&draw);
+            draw.vertices = v;
+            draw.vertex_count = 4;
+            draw.indices = indices;
+            draw.index_count = 6;
+            draw.material = solid;
+            // Clip space left half or right half by the viewport rectangle in surface pixels.
+            draw.viewport = {(float)q.l, 0.0f, (float)(q.rr - q.l), 240.0f, 0.0f, 1.0f, true};
+            return n64c_native_render_submit_draw(&draw);
+        };
+        const uint64_t near_id = layer(-0.5f, {255, 0, 0, 255, 0, 0, 200, 0});
+        const uint64_t far_id = layer(0.5f, {0, 0, 255, 255, 100, 0, 320, 0});
+        const auto native = rig.run([&](ListWriter& w) {
+            w.native_draw(near_id);
+            w.native_draw(far_id);
+        });
+        check(at(native, 50, 120) == 0x0000ffu, "near draw alone on the left");
+        check(at(native, 150, 120) == 0x0000ffu, "near draw hides the far draw where they overlap");
+        check(at(native, 260, 120) == 0xff0000u, "far draw shows where the near draw is not");
+        n64c_native_render_release_before(far_id + 1);
+    }
+
+    // Lights: the frame's dynamic lights brighten a lit draw and leave an unlit one as it was.
+    {
+        const R_MaterialHandle material = flat_material(false, false);
+        R_Vertex v[4] = {{{0, 0, 0}, {0.4f, 0.4f, 0.4f, 1}, {0, 0}},
+                         {{1, 0, 0}, {0.4f, 0.4f, 0.4f, 1}, {1, 0}},
+                         {{1, 1, 0}, {0.4f, 0.4f, 0.4f, 1}, {1, 1}},
+                         {{0, 1, 0}, {0.4f, 0.4f, 0.4f, 1}, {0, 1}}};
+        const float normals[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+        static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+        auto submit = [&](bool lit) {
+            R_NativeDraw draw;
+            R_NativeDrawInit(&draw);
+            draw.vertices = v;
+            draw.vertex_count = 4;
+            draw.normals = normals;
+            draw.indices = indices;
+            draw.index_count = 6;
+            draw.material = material;
+            draw.lit = lit;
+            draw.model[0] = 320.0f;
+            draw.model[5] = 240.0f;
+            draw.projection[0] = 2.0f / 320.0f;
+            draw.projection[5] = -2.0f / 240.0f;
+            draw.projection[12] = -1.0f;
+            draw.projection[13] = 1.0f;
+            return n64c_native_render_submit_draw(&draw);
+        };
+        const uint64_t unlit_id = submit(false), lit_id = submit(true);
+        const auto dark = rig.run([&](ListWriter& w) { w.native_draw(unlit_id); });
+        n64c_lights_set_enabled(1);
+        n64c_lights_begin_frame();
+        n64c_lights_add(160.0f, 120.0f, 60.0f, 400.0f, 1.0f, 1.0f, 1.0f, 2.0f, N64C_LIGHT_WORLD);
+        n64c_lights_commit_frame();
+        const auto unlit_with_lights = rig.run([&](ListWriter& w) { w.native_draw(unlit_id); });
+        const auto lit = rig.run([&](ListWriter& w) { w.native_draw(lit_id); });
+        check(dark == unlit_with_lights, "an unlit draw ignores the lights");
+        const uint32_t before = at(dark, 160, 120) & 0xff, after = at(lit, 160, 120) & 0xff;
+        std::printf("native_mesh: light red channel %u -> %u\n", before, after);
+        check(after > before + 20, "a lit draw is brighter near the light");
+        n64c_lights_reset();
+        n64c_native_render_release_before(lit_id + 1);
+    }
+
+    check(n64c_native_render_draw_count() == 0, "every draw was released");
+    std::printf("native_mesh: %d failures\n", failures);
+    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+}

@@ -134,6 +134,8 @@ void mixer_voice_set_mix(MixerVoice *voice, float dry, float wet)
 bool mixer_voice_start(MixerVoice *voice, const MixerWave *wave, float pitch, float gain,
                        unsigned pan, float send, size_t attack_frames)
 {
+    /* A wave of a lazy bank is decoded the first time a voice plays it. */
+    if (wave && !wave->pcm && wave->lazy) (void)wave->lazy->ready(wave);
     if (!voice->allocated || !wave || !wave->count ||
 #ifdef RAGE_NO_SDK_AUDIO
         (!wave->pcm && !wave->read_sample) ||

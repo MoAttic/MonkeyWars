@@ -36,7 +36,8 @@ MixerBank *release_audio_load_reader(ReleaseAudioRead read, void *context, size_
     uint8_t *bytes = malloc(tbl_end - ctl);
     if (!bytes) return NULL;
     if (!read(context, ctl, bytes, tbl_end - ctl)) {
-        bank = mixer_bank_load(bytes, ctl_size, bytes + ctl_size, tbl_size);
+        /* Waves are decoded when first played: a bank holds its sounds as the 9 bytes per 16 samples the cartridge has. */
+        bank = mixer_bank_load_lazy(bytes, ctl_size, bytes + ctl_size, tbl_size);
         if (bank && mixer_bank_count(bank)) *extent = ctl_size;
         else {
             mixer_bank_free(bank);

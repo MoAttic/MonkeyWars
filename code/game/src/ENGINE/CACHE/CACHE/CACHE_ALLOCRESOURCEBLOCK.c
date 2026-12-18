@@ -184,8 +184,6 @@ extern void Cache_ReleaseResourceCompletely(void *, void *);
 void Cache_FreeMemory(void *allocation) {
     s32 lockUsers;
     s32 remainingLockUsers;
-    u32 mask;
-    u32 unlockInterruptMask;
     void *resource;
 
 #if __SIZEOF_POINTER__ > 4
@@ -194,25 +192,19 @@ void Cache_FreeMemory(void *allocation) {
 #line 186
     resource = ((void **)allocation)[-4];
 #endif
-    mask = __osDisableInt();
     lockUsers = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockUsers;
     if (lockUsers != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
     Cache_ReleaseResourceCompletely(0, resource);
-    unlockInterruptMask = __osDisableInt();
     remainingLockUsers = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = remainingLockUsers;
     if (remainingLockUsers != 0) {
-        __osRestoreInt(unlockInterruptMask);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         return;
     }
-    __osRestoreInt(unlockInterruptMask);
 }
 
 struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32 arg0_unused, s32 byteCount, u32 allocationFlags) {

@@ -47,6 +47,16 @@ if [ -n "$py_shebangs" ]; then
     bad "Python shebang tracked: $(printf '%s' "$py_shebangs" | tr '\n' ' ')"
 fi
 
+# One language family: C, C++, CMake and shell with awk. No second language beside them.
+foreign=$(git ls-files | grep -Ei '\.(java|kt|kts|gradle|groovy|js|mjs|cjs|ts|tsx|rb|pl|pm|lua|go|rs|php|cs|swift)$' || true)
+if [ -n "$foreign" ]; then
+    bad "foreign language file tracked: $(printf '%s' "$foreign" | tr '\n' ' ')"
+fi
+foreign_shebangs=$(git grep -l -I -E '^#!.*(node|ruby|perl|lua|php|deno|bun)' -- ':!tools/ci/format-check.sh' ':!tools/ci/test_format_check.sh' || true)
+if [ -n "$foreign_shebangs" ]; then
+    bad "foreign language shebang tracked: $(printf '%s' "$foreign_shebangs" | tr '\n' ' ')"
+fi
+
 [ "$strict" = 0 ] || [ ! -s tools/ci/format-pending ] || bad "tools/ci/format-pending is not empty"
 [ "$fail" = 0 ] && echo "format: ok (format 1)"
 exit "$fail"

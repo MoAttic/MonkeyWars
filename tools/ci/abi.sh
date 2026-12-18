@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Compare compiler types before LTO folds aliases or drops unreferenced declarations.
+# Usage: abi.sh <source> <work> <jobs> [unit-list-file]. Without a list every unit under <source>/src is scanned.
 set -eu
 source=$1
 work=$2
@@ -13,7 +14,12 @@ resource=$(clang -print-resource-dir)
 llvm="$resource/../../.."
 cc -std=c11 -Wall -Wextra -Werror -I"$llvm/include" "$here/abi.c" \
     -L"$llvm/lib" -lclang -o "$work/abi"
-find "$source/src" -type f -iname '*.c' -print0 > "$work/units"
+if [ $# -ge 4 ]; then
+    # An incremental scan: the fourth argument lists the game units to scan, one path per line.
+    tr '\n' '\0' < "$4" > "$work/units"
+else
+    find "$source/src" -type f -iname '*.c' -print0 > "$work/units"
+fi
 test -s "$work/units"
 for bits in 64 32; do
     out="$work/$bits"

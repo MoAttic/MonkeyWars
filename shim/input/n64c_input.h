@@ -145,6 +145,9 @@ N64cInputFamily n64c_input_player_family(int port);
 N64cInputFamily n64c_input_menu_family(void);
 /* Acknowledge the live button levels used by a game input frame. */
 void n64c_input_consume_buttons(int port, u16 buttons);
+/* The game frame number of a port: how many times the game has committed its input there (each consume call). It keys
+ * the port's recorded command stream; 0 for a port that does not exist. Thread-safe. */
+uint64_t n64c_input_game_frame(int port);
 /* Rebinding: wait for the next input of one device (N64C_DEV_*). Escape cancels. While waiting the game sees
  * neutral pads. poll returns 0 waiting, 1 captured (*out set), -1 cancelled
  * or idle. */

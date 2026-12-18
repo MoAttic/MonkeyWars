@@ -44,6 +44,10 @@ class F3dMenuCover {
     // The copied rock, for the Title compose. 0 until a cover was drawn.
     GLuint Texture() const { return copy_width && copy_height ? texture : 0; }
     void InvalidateCache() { cached_key = 0; }
+    // Called once for every picture shown. The cover images hold memory the size of the rock area only while a page
+    // that draws the cover is up: after kIdleFrames pictures without one they are given back, and the next cover
+    // draw allocates them again at the size it needs.
+    void EndFrame();
     void Destroy();
 
   private:
@@ -57,6 +61,10 @@ class F3dMenuCover {
     GLint shadow_extent_loc = -1, shadow_shape_loc = -1, simple_shadow_extent_loc = -1, simple_shadow_shape_loc = -1;
     GLint pane_rows_loc = -1, pane_lit_loc = -1, pane_dark_loc = -1, seam_box_loc = -1, seam_band_loc = -1;
     uint32_t copy_width = 0, copy_height = 0, raw_width = 0, raw_height = 0;
+    static constexpr uint32_t kIdleFrames = 30;
+    void Release();
+    uint32_t idle_frames = 0;
+    bool drawn_this_frame = false;
     uint64_t cached_key = 0;
     bool cached_bridge = false;
     int32_t cached_seam_x0 = 0, cached_seam_y0 = 0, cached_seam_x1 = 0, cached_seam_y1 = 0, cached_seam_band = 0;
@@ -271,6 +279,7 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
 {
     if (!pass || !Prepare())
         return;
+    drawn_this_frame = true;
     const MenuArea& area = pass.area;
     GLint prior_program = 0, prior_vao = 0, read_target = 0, draw_target = 0;
     GLint viewport[4] = {0, 0, 0, 0}, scissor_box[4] = {0, 0, 0, 0};
@@ -345,10 +354,8 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
             glUniform1i(seam_band_loc, pass.seam_band);
             glBindVertexArray(vao);
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            // Release the temporary raw copy once bridged into the cached rock texture.
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-            raw_width = 1;
-            raw_height = 1;
+            // The raw copy keeps its size for the next bridge of the same area: shrinking it after each bridge made
+            // every frame of a moving page allocate it anew. EndFrame gives it back once no cover is drawn.
             glBindTexture(GL_TEXTURE_2D, texture);
         }
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_target);
@@ -465,6 +472,39 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
         glEnable(GL_DEPTH_TEST);
     if (cull)
         glEnable(GL_CULL_FACE);
+}
+
+inline void F3dMenuCover::EndFrame()
+{
+    if (drawn_this_frame) {
+        drawn_this_frame = false;
+        idle_frames = 0;
+        return;
+    }
+    if (!copy_width && !copy_height && !raw_width && !raw_height)
+        return;
+    if (++idle_frames >= kIdleFrames)
+        Release();
+}
+
+// Gives the memory of both cover images back to the GL, leaving their names and framebuffers to be filled again.
+inline void F3dMenuCover::Release()
+{
+    GLint prior_texture = 0, unit = GL_TEXTURE0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_texture);
+    for (GLuint name : {texture, raw}) {
+        if (!name)
+            continue;
+        glBindTexture(GL_TEXTURE_2D, name);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
+    glBindTexture(GL_TEXTURE_2D, (GLuint)prior_texture);
+    glActiveTexture((GLenum)unit);
+    copy_width = copy_height = raw_width = raw_height = 0;
+    cached_key = 0;
+    idle_frames = 0;
 }
 
 inline void F3dMenuCover::Destroy()

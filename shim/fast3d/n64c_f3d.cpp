@@ -3394,7 +3394,9 @@ extern "C" int n64c_f3d_present(N64cF3d* f3d, uint32_t phys)
         const auto found = f3d->surface_cursors.find(phys);
         f3d->shown_cursor = found == f3d->surface_cursors.end() ? std::array<int, 2>{{-1, -1}} : found->second;
     }
-    return present(f3d, f3d->surfaces, phys, nullptr, false);
+    const int shown = present(f3d, f3d->surfaces, phys, nullptr, false);
+    f3d->menu_cover.EndFrame();
+    return shown;
 }
 // Interpolated pictures share the VI loop's pre-step event pump.
 extern "C" int n64c_f3d_interp_present(N64cF3d* f3d)
@@ -3404,7 +3406,9 @@ extern "C" int n64c_f3d_interp_present(N64cF3d* f3d)
     f3d->shown_cursor = f3d->cursor;
     const auto& map = f3d->interp_uses_game_surface ? f3d->surfaces : f3d->sub_surfaces;
     const uint32_t key = f3d->interp_uses_game_surface ? f3d->sub_surface : f3d->sub_surface_key;
-    return present(f3d, map, key, nullptr, false);
+    const int shown = present(f3d, map, key, nullptr, false);
+    f3d->menu_cover.EndFrame();
+    return shown;
 }
 extern "C" void n64c_f3d_context_bind(N64cF3d* f3d, int bind)
 {

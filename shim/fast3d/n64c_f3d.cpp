@@ -2849,9 +2849,23 @@ static void draw_native_mesh(N64cF3d* f3d, uint64_t id)
     // A game surface stores its rows from the bottom, so the picture is flipped and the winding with it.
     glUniform1f(m.flip_y, -1.0f);
     glFrontFace(GL_CW);
-    glUniformMatrix4fv(m.model, 1, GL_FALSE, draw->model);
-    glUniformMatrix4fv(m.view, 1, GL_FALSE, draw->view);
-    glUniformMatrix4fv(m.proj, 1, GL_FALSE, draw->projection);
+    if (draw->use_guest_matrices) {
+        // The interpreter's matrices are row vector (the N64 convention), so their row major arrays are the column
+        // major matrices the shader takes, as in the extractor.
+        const auto& rsp = *f3d->interpreter->mRsp;
+        float identity[16];
+        R_MatrixIdentity(identity);
+        const float* guest_model = rsp.modelview_matrix_stack_size > 0
+                                       ? &rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1][0][0]
+                                       : identity;
+        glUniformMatrix4fv(m.model, 1, GL_FALSE, guest_model);
+        glUniformMatrix4fv(m.view, 1, GL_FALSE, identity);
+        glUniformMatrix4fv(m.proj, 1, GL_FALSE, &rsp.P_matrix[0][0]);
+    } else {
+        glUniformMatrix4fv(m.model, 1, GL_FALSE, draw->model);
+        glUniformMatrix4fv(m.view, 1, GL_FALSE, draw->view);
+        glUniformMatrix4fv(m.proj, 1, GL_FALSE, draw->projection);
+    }
 
     // Target rectangle. The design space scales to the surface. A game surface's row y is GL row y.
     const float sx = draw->ref_width > 0.0f ? (float)width / draw->ref_width : 1.0f;

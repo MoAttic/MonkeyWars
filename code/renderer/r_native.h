@@ -44,6 +44,10 @@ typedef struct {
     float model[16];
     float view[16];
     float projection[16];
+    /* When set the interpreter draws with its own current model view and projection, the ones the guest list
+     * loaded before the draw's tag, and the three matrices above are ignored. For a draw that sits inside a guest
+     * view, such as the sky fan, which loads only its model view and keeps the camera projection. */
+    bool use_guest_matrices;
     const R_Vertex *vertices;
     size_t vertex_count;
     /* Optional model space normals, one per vertex. Needed only when lit. */

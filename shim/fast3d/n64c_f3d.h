@@ -150,6 +150,8 @@ typedef struct {
     double present_copy_ms, present_swap_ms; /* the parts of present_ms spent drawing the picture and swapping buffers */
     double gl_draw_ms; /* inside run_ms: the time in the GL draw calls, which return before a software rasteriser is done */
     uint64_t runs, presents, draws, target_binds, world_seals, groups, usable_groups;
+    /* Interpolated pictures not replayed because the sub surface already held the same retained frame at the same alpha. */
+    uint64_t replay_skips;
     /* The passes the graphics thread timed, by kind: task, world seal, depth clear, area filter, present (the picture
      * composed into the window, before the buffer swap). Their count, their GPU time (zero when the context has no
      * timer queries) and the CPU time their calls took. pass_gpu_timer is nonzero when the GPU timer answered. */
@@ -166,6 +168,9 @@ void n64c_f3d_light_cull(N64cF3d *f3d, int on);
 /* Whether the pass timer takes GPU stamps (off by default: a played game issues no timer query; the harness turns them
  * on so its report carries the GPU time of each pass). */
 void n64c_f3d_time_passes(N64cF3d *f3d, int on);
+/* The replay skip: an interpolated picture that repeats the last one (same retained frame, same alpha, no draw since)
+ * is not drawn again. On by default, switched for a test run so one build can be hashed both ways. */
+void n64c_f3d_replay_skip(N64cF3d *f3d, int on);
 int n64c_f3d_render_scale(N64cF3d *f3d, int percent, char *error, size_t capacity);
 /* Mode, size and scale together: all take, or the window is back at the mode, size and scale it had. On success
  * *effective_scale is the scale the render target really has against the window's pixels. */

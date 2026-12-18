@@ -282,6 +282,11 @@ struct N64cF3d {
     N64c::F3dReplayRing<RenderFrame, 3> replays;
     RenderFrame* active_replay = nullptr;
     uint64_t replay_serial = 0;
+    // The last interpolated picture drawn: the retained frame, its serial and alpha, and the draw epoch right after it.
+    // A picture asked for with the same three and no draw since is the picture already in the sub surface.
+    const RenderFrame* last_replay = nullptr;
+    uint64_t last_replay_serial = 0, last_replay_epoch = 0;
+    float last_replay_alpha = -1.0f;
     size_t active_interp_transforms = 0;
     bool trace_cursor = false;
     std::array<uint64_t, N64C_TRACE_TILES_X * N64C_TRACE_TILES_Y> tile_hashes{};
@@ -1136,6 +1141,11 @@ static struct {
              no_track = 0, no_surface = 0;
 } g_interp_why;
 static unsigned g_groups_total, g_usable_total; // the same two counts since the run began, never reset
+// The interpolated pictures not drawn because the sub surface already held them (n64c_f3d_interp_draw), and the count of
+// draws made so far, which a skip needs unchanged since the picture it repeats. The epoch is the graphics thread's alone.
+static unsigned long long g_replay_skips;
+static uint64_t g_draw_epoch;
+static std::atomic<bool> g_replay_skip_on{true};
 
 static double ms_since(std::chrono::steady_clock::time_point start)
 {
@@ -1182,6 +1192,7 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
     if (!frame.root || frame.stats.bad || frame.stats.unknown || frame.stats.commands == 0)
         return false;
     N64c::F3dPassScope replay_timed(&g_pass_timer, N64c::F3dPass::Replay);
+    ++g_draw_epoch;
     auto& gfx = *f3d->interpreter;
     update_drawable(f3d);
     apply_video_for_draw(f3d);
@@ -1346,6 +1357,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
                   RenderFrame* retain_frame = nullptr, bool allow_defer = false, bool* deferred_out = nullptr
                   )
 {
+    ++g_draw_epoch;
     auto& gfx = *f3d->interpreter;
     update_drawable(f3d);
     apply_video_for_draw(f3d);
@@ -1950,6 +1962,7 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
     out->presents = __atomic_load_n(&g_stage_calls[StagePresent], __ATOMIC_RELAXED);
     out->groups = __atomic_load_n(&g_groups_total, __ATOMIC_RELAXED);
     out->usable_groups = __atomic_load_n(&g_usable_total, __ATOMIC_RELAXED);
+    out->replay_skips = __atomic_load_n(&g_replay_skips, __ATOMIC_RELAXED);
     static_assert(N64C_F3D_PASS_KINDS == N64c::kF3dPassKinds, "the pass kinds of the C header and the timer agree");
     static_assert(N64C_F3D_PASS_TASK == (int)N64c::F3dPass::Task && N64C_F3D_PASS_SEAL == (int)N64c::F3dPass::Seal &&
                       N64C_F3D_PASS_DEPTH_CLEAR == (int)N64c::F3dPass::DepthClear &&
@@ -1982,6 +1995,11 @@ extern "C" void n64c_f3d_seal_tile_skip(N64cF3d* f3d, int on)
 extern "C" void n64c_f3d_time_passes(N64cF3d* f3d, int on)
 {
     if (f3d) g_pass_timer.SetGpuTiming(on != 0);
+}
+
+extern "C" void n64c_f3d_replay_skip(N64cF3d*, int on)
+{
+    g_replay_skip_on.store(on != 0, std::memory_order_relaxed);
 }
 
 extern "C" void n64c_f3d_light_cull(N64cF3d*, int on)
@@ -2094,6 +2112,7 @@ extern "C" int n64c_f3d_interp_draw(N64cF3d* f3d, float alpha)
             return 0;
         f3d->interp_uses_game_surface = true;
         f3d->sub_surface = frame->surface;
+        ++g_draw_epoch; // the sub surface state changed: a replay skip must not repeat the picture before this
         size_t active = 0;
         for (const auto& slot : frame->interp_slots)
             if (slot.moved)
@@ -2105,7 +2124,22 @@ extern "C" int n64c_f3d_interp_draw(N64cF3d* f3d, float alpha)
         }
         return 1;
     }
-    return interp_draw_render(f3d, alpha);
+    // The same retained frame at the same alpha with nothing drawn since is the picture the sub surface already holds:
+    // the replay would draw every pixel again as it was. Nothing else the replay leaves behind changes either.
+    if (g_replay_skip_on.load(std::memory_order_relaxed) && frame == f3d->last_replay &&
+        frame->serial == f3d->last_replay_serial && alpha == f3d->last_replay_alpha &&
+        g_draw_epoch == f3d->last_replay_epoch) {
+        ++g_replay_skips;
+        return 1;
+    }
+    const int drawn = interp_draw_render(f3d, alpha);
+    if (drawn) {
+        f3d->last_replay = frame;
+        f3d->last_replay_serial = frame->serial;
+        f3d->last_replay_alpha = alpha;
+        f3d->last_replay_epoch = g_draw_epoch;
+    }
+    return drawn;
 }
 extern "C" uint32_t n64c_f3d_surface(const N64cF3d* f3d) { return f3d->surface; }
 using N64c::ScaleExtent;

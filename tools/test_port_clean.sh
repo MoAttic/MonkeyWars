@@ -61,9 +61,9 @@ fi
 grep -Fq 'n64c_hud_frame_rate_for' "$ROOT/code/ui/n64c_menu_native.c" ||
     bad "R21: HUD no longer owns movie frame rate"
 
-# R14: shim/render contains only the 5 live files, and retired symbols stay gone.
+# R14: shim/render contains only the 8 live files, and retired symbols stay gone.
 render_files=$(ls "$ROOT/shim/render" | LC_ALL=C sort | tr '\n' ' ')
-[ "$render_files" = "native_bind_caps.c native_bind_caps.h native_render.c native_render.h native_report.h " ] ||
+[ "$render_files" = "native_bind_caps.c native_bind_caps.h native_render.c native_render.h native_report.h native_sky.c native_sky.h native_sky_data.h " ] ||
     bad "R14: unexpected shim/render contents: $render_files"
 for tok in n64c_native_ui_commit_frame n64c_native_ui_latch_frame n64c_native_ui_submit_ \
     n64c_ui_emit_hud n64c_native_scene_ n64c_texcache_ compose_native_ui; do

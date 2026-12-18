@@ -157,6 +157,9 @@ void n64c_f3d_stage_stats(const N64cF3d *f3d, N64cF3dStageStats *out);
  * unlit shader variant. */
 void n64c_f3d_seal_tile_skip(N64cF3d *f3d, int on);
 void n64c_f3d_light_cull(N64cF3d *f3d, int on);
+/* Whether the pass timer takes GPU stamps (off by default: a played game issues no timer query; the harness turns them
+ * on so its report carries the GPU time of each pass). */
+void n64c_f3d_time_passes(N64cF3d *f3d, int on);
 int n64c_f3d_render_scale(N64cF3d *f3d, int percent, char *error, size_t capacity);
 /* Mode, size and scale together: all take, or the window is back at the mode, size and scale it had. On success
  * *effective_scale is the scale the render target really has against the window's pixels. */

@@ -55,11 +55,16 @@ class F3dPassTimer {
 
     explicit F3dPassTimer(F3dTimerBackend* source = nullptr) : backend(source) {}
 
+    // Whether a pass takes GPU stamps. Off, every pass is timed on the CPU clock alone and the frame asks the GPU for
+    // no query: a measured run (the harness, a trace) turns the stamps on, a played game leaves them off.
+    void SetGpuTiming(bool on) { gpu_timing = on; }
+    bool GpuTiming() const { return gpu_timing; }
+
     Mark Begin(F3dPass kind)
     {
         Mark mark;
         mark.kind = kind;
-        mark.start = backend && backend->Gpu() ? backend->Stamp() : 0;
+        mark.start = gpu_timing && backend && backend->Gpu() ? backend->Stamp() : 0;
         mark.cpu = std::chrono::steady_clock::now();
         return mark;
     }
@@ -138,6 +143,7 @@ class F3dPassTimer {
         uint64_t cpu_ns;
     };
     F3dTimerBackend* backend;
+    bool gpu_timing = true;
     std::deque<Pending> pending;
     std::deque<std::pair<int, uint64_t>> results;
     F3dPassTotals totals;

@@ -640,6 +640,11 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
     };
     f3d->target_sync = new N64c::F3dTargetSync(*f3d->renderer, create_color_target, color_target_complete);
     f3d->target_sync->SetPassTimer(&g_pass_timer);
+    // The pass timer's GPU stamps are for a measured run: the harness turns them on (n64c_f3d_time_passes) and
+    // RAGE_PASS_TIMER=1 turns them on for a played game. Off, a frame issues no timer query and creates no query
+    // object, and the passes are timed on the CPU clock alone (boot-f3d-passes reports timer=wall).
+    const char* pass_timer = std::getenv("RAGE_PASS_TIMER");
+    g_pass_timer.SetGpuTiming(pass_timer && std::strcmp(pass_timer, "1") == 0);
     // RAGE_SEAL_CACHE=0 seals every range every frame, to compare the two on one build.
     const char* seal_cache = std::getenv("RAGE_SEAL_CACHE");
     f3d->target_sync->SetSealCache(!seal_cache || std::strcmp(seal_cache, "0") != 0);
@@ -1949,6 +1954,11 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
 extern "C" void n64c_f3d_seal_tile_skip(N64cF3d* f3d, int on)
 {
     if (f3d) f3d->world_target.SetSealTileSkip(on != 0);
+}
+
+extern "C" void n64c_f3d_time_passes(N64cF3d* f3d, int on)
+{
+    if (f3d) g_pass_timer.SetGpuTiming(on != 0);
 }
 
 extern "C" void n64c_f3d_light_cull(N64cF3d*, int on)

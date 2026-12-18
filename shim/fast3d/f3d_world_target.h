@@ -234,6 +234,11 @@ class F3dWorldTarget final : public F3dWorldPass {
     MemoryBarrierFn memory_barrier = nullptr;
     GLint cs_color = -1, cs_depth = -1, cs_tile_flags = -1, cs_tile_skip = -1, cs_bounds = -1, cs_runs = -1,
           cs_origin = -1, cs_tiles = -1;
+    // The composite of one view of a split screen back over its own clip (CompositeClip): it filters inside the view's
+    // pixels of the world target alone, since beside them the target holds the clear or another view.
+    bool PrepareClipCompositeProgram();
+    GLuint clip_program = 0;
+    GLint clip_source = -1, clip_src_rect = -1, clip_dst_rect = -1, clip_smooth = -1;
     GLuint seal_grid_program = 0;
     GLint grid_color = -1, grid_depth = -1, grid_bounds = -1, grid_runs = -1, grid_origin = -1, grid_tile_flags = -1,
           grid_tile_skip = -1, grid_clean_discard = -1, grid_tiles = -1, grid_view = -1;
@@ -1161,6 +1166,47 @@ inline bool F3dWorldTarget::UseSealCompute()
 #endif
 }
 
+// The scaled composite of a view that does not fill the target: each pixel of dst_rect takes the pixel of src_rect (a
+// rectangle of the world target) that the blit of src_rect onto dst_rect would, nearest or bilinear, but a read past the
+// rectangle's edge is clamped to the edge. A blit filters across it, and there the world target holds the clear colour
+// (the views of a split screen share one target and each clears it), so the view's border and the seams between views
+// took the clear's colour at a scale that magnifies, such as 50.
+inline bool F3dWorldTarget::PrepareClipCompositeProgram()
+{
+    if (clip_program) return true;
+    const char* fragment = R"(
+        uniform highp sampler2D source_pixels;
+        uniform ivec4 src_rect;
+        uniform ivec4 dst_rect;
+        uniform int smooth_filter;
+        out vec4 color_out;
+        vec4 texel(ivec2 p) {
+            return texelFetch(source_pixels, clamp(p, src_rect.xy, src_rect.xy + src_rect.zw - 1), 0);
+        }
+        void main() {
+            vec2 s = (gl_FragCoord.xy - vec2(dst_rect.xy)) * vec2(src_rect.zw) / vec2(dst_rect.zw);
+            if (smooth_filter == 0) {
+                color_out = texel(src_rect.xy + ivec2(floor(s)));
+                return;
+            }
+            vec2 f = s - 0.5;
+            ivec2 i0 = ivec2(floor(f));
+            vec2 w = f - vec2(i0);
+            ivec2 at = src_rect.xy + i0;
+            color_out = mix(mix(texel(at), texel(at + ivec2(1, 0)), w.x),
+                            mix(texel(at + ivec2(0, 1)), texel(at + ivec2(1, 1)), w.x), w.y);
+        }
+    )";
+    clip_program = BuildGlProgram("world composite clip", WorldShaderVersion(), WorldCoverVertex(), fragment);
+    if (!clip_program) return false;
+    clip_source = glGetUniformLocation(clip_program, "source_pixels");
+    clip_src_rect = glGetUniformLocation(clip_program, "src_rect");
+    clip_dst_rect = glGetUniformLocation(clip_program, "dst_rect");
+    clip_smooth = glGetUniformLocation(clip_program, "smooth_filter");
+    if (!vao) glGenVertexArrays(1, &vao);
+    return true;
+}
+
 // Draws the sealed image's pixel under each fragment: every sample a fragment covers takes it.
 inline bool F3dWorldTarget::PrepareCopyProgram()
 {
@@ -1609,7 +1655,21 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
         glEnable(GL_SCISSOR_TEST);
         glScissor(clip.x, clip.y, clip.width, clip.height);
-        if (!area) {
+        const bool whole_view = clip.x == 0 && clip.y == 0 && clip.width == tw && clip.height == th;
+        if (!area && !whole_view && scaled.width > 0 && scaled.height > 0 && PrepareClipCompositeProgram()) {
+            // A view of a split screen: filter inside its own pixels of the world target (see PrepareClipCompositeProgram).
+            glBindVertexArray(vao);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, source.texture);
+            glBindSampler(0, 0);
+            glViewport(0, 0, tw, th);
+            glUseProgram(clip_program);
+            glUniform1i(clip_source, 0);
+            glUniform4i(clip_src_rect, scaled.x, scaled.y, scaled.width, scaled.height);
+            glUniform4i(clip_dst_rect, clip.x, clip.y, clip.width, clip.height);
+            glUniform1i(clip_smooth, smooth ? 1 : 0);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        } else if (!area) {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, source.framebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, tw, th,
                               GL_COLOR_BUFFER_BIT, smooth ? GL_LINEAR : GL_NEAREST);

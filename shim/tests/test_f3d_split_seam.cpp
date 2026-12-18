@@ -369,6 +369,13 @@ void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ra
         int x0 = 0, x1 = 0, y0 = 0, y1 = 0;
         view_pixel_bounds(layout, i, x0, x1, y0, y1);
         int raw_seams = 0, sealed_seams = 0, sky_raw = 0, sky_kept = 0;
+        int bad[4] = {1 << 30, 1 << 30, -1, -1}; // the box of the pixels that are wrong in the sealed frame
+        const auto note_bad = [&bad](int x, int y) {
+            bad[0] = std::min(bad[0], x);
+            bad[1] = std::min(bad[1], y);
+            bad[2] = std::max(bad[2], x);
+            bad[3] = std::max(bad[3], y);
+        };
         for (int y = y0 + 2; y < y1 - 2; ++y) {
             for (int x = x0 + 2; x < x1 - 2; ++x) {
                 const bool is_sky = is_seam_red(rgb_at(joined, kWinW, x, y));
@@ -376,13 +383,22 @@ void check_layout(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uint32_t>& ra
                 const bool is_sealed_red = is_seam_red(rgb_at(sealed, kWinW, x, y));
                 if (is_sky) {
                     ++sky_raw;
-                    if (is_sealed_red) ++sky_kept;
+                    if (is_sealed_red)
+                        ++sky_kept;
+                    else
+                        note_bad(x, y);
                 } else {
                     if (is_raw_red) ++raw_seams;
-                    if (is_sealed_red) ++sealed_seams;
+                    if (is_sealed_red) {
+                        ++sealed_seams;
+                        note_bad(x, y);
+                    }
                 }
             }
         }
+        if (bad[2] >= 0)
+            std::printf("split_seam: %s view %d: wrong pixels in x %d..%d y %d..%d of view x %d..%d y %d..%d\n",
+                        prefix.c_str(), i + 1, bad[0], bad[2], bad[1], bad[3], x0, x1, y0, y1);
         const std::string vp = prefix + " view " + std::to_string(i + 1);
         const int mid_y = (y0 + y1) / 2;
         const int left_wing_x = x0 + 8;

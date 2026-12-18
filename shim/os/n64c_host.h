@@ -114,6 +114,9 @@ int n64c_host_traced(void);              /* a debugger is attached */
  * RAGE_CRASH_HANG (os_crash_hang.c, 0 turns the watchdog off). The product's stand-in (os_crash_hang_off.c) answers the
  * given seconds. */
 unsigned n64c_crash_hang_seconds(unsigned seconds);
+/* A run names its own hang watchdog seconds (0 turns the watchdog off), which n64c_crash_hang_seconds then answers. A
+ * test run on a host that draws a frame in more than the product's seconds uses it to measure the frames. */
+void n64c_crash_hang_set(unsigned seconds);
 /* 1 when a Linux /proc/<pid>/status snapshot names a non-zero TracerPid. */
 static inline int n64c_host_tracer_in_status(const char *text)
 {

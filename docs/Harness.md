@@ -36,6 +36,9 @@ Other commands:
   game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video mode that leaks past the tabbed
   options.
 - `--harness-speed 0` runs a scenario unpaced, as fast as the host runs it.
+- `--harness-hang <seconds>` sets the crash handler's hang watchdog for the run, 0 turns it off. The watchdog aborts a
+  run that draws no frame and finishes no draw call in 30 seconds. A host that needs longer for one frame, such as a
+  quarter of one core drawing at 1080p in software, names the seconds it needs and gets the frames measured.
 
 ## What a run does
 

@@ -320,22 +320,12 @@ s32 Results_AnimateResultsOptionsScreen(void *unused0, void *unused1, s32 delta)
         g_trialCatalogueScreen->clock = clock;
 #endif
         if (g_selectionMessageReply[0] == -1) {
-#if RAGE_NATIVE_SETTINGS
             /* A gentle lift over the classic pulse that keeps the selected node above the resting map. */
 #if __SIZEOF_POINTER__ > 4
             GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->pulse, struct MenuMarker *)->alpha = (u32)(Math_Cosf(clock * 0.005f) * 65.0f + 185.0f);
 #else
 #line 161
             GUEST_GET(g_trialCatalogueScreen->pulse, struct MenuMarker *)->alpha = (u32)(Math_Cosf(clock * 0.005f) * 65.0f + 185.0f);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-            GUEST_GET(GUEST_GET(g_trialCatalogueScreen, struct ScreenFrontendAnimateResultsOptionsScreen *)->pulse, struct MenuMarker *)->alpha = (u32)(Math_Cosf(clock * 0.005f) * 100.0f + 150.0f);
-#else
-#line 163
-            g_trialCatalogueScreen->pulse->alpha = (u32)(Math_Cosf(clock * 0.005f) * 100.0f + 150.0f);
-#endif
-#line 164
 #endif
         }
     }

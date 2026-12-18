@@ -7,10 +7,8 @@
 #include "ui/n64c_menu.h"
 #include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_name_entry.h"
-#if RAGE_NATIVE_SETTINGS
 #include "../input/n64c_look_host.h"
 #include "native_controls.h"
-#endif
 #include "../input/n64c_pfs.h"
 #include "ui/n64c_prompt.h"
 #include "../input/n64c_si.h"
@@ -40,24 +38,18 @@ struct SDL_Gamepad {
     Uint16 vendor, product;
     const char *custom_name;
     bool nintendo_face;
-#if RAGE_NATIVE_SETTINGS
     bool alias_triggers_to_right_stick;
-#endif
 };
 static struct SDL_Gamepad devices[5] = {{.id = 11}, {.id = 22}, {.id = 33}, {.id = 44}, {.id = 55}};
-#if RAGE_NATIVE_SETTINGS
 static char added_mappings[8][512];
 static int added_mapping_count;
-#endif
 static SDL_Window *window = (SDL_Window *)(uintptr_t)1, *focus, *mouse_focus;
 static bool keyboard[SDL_SCANCODE_COUNT];
 static const char *driver = "wayland";
 static Uint32 mouse_mask;
 static int relative_calls;
 static bool relative_on, cursor_visible;
-#if RAGE_NATIVE_SETTINGS
 static bool relative_allow = true;
-#endif
 static Uint64 clock_ns = SDL_MS_TO_NS(1000);
 static int window_width = 1600, window_height = 900;
 static int opens, closes, inits, quits, pumps, sends, gamepad_updates;
@@ -218,7 +210,6 @@ bool SDL_SetHint(const char *name, const char *value)
     }
     return true;
 }
-#if RAGE_NATIVE_SETTINGS
 /* The settings store as the input shim reads it. Tests edit this struct the way a menu page would. */
 static N64cControlSettings test_controls;
 void NativeControls_Get(N64cControlSettings *out) { *out = test_controls; }
@@ -239,21 +230,16 @@ static void reset_test_controls(void)
                                                           .trigger_threshold = 50, .vibration = 1,
                                                           .vibration_strength = 100};
 }
-#endif
 bool SDL_GetWindowSize(SDL_Window *w, int *wd, int *ht) { (void)w; *wd = window_width; *ht = window_height; return true; }
 bool SDL_SetWindowRelativeMouseMode(SDL_Window *w, bool on)
 {
     (void)w;
     ++relative_calls;
-#if RAGE_NATIVE_SETTINGS
     if (on && !relative_allow) return false;
-#endif
     relative_on = on;
     return true;
 }
-#if RAGE_NATIVE_SETTINGS
 bool SDL_GetWindowRelativeMouseMode(SDL_Window *w) { (void)w; return relative_on; }
-#endif
 bool SDL_CursorVisible(void) { return cursor_visible; }
 bool SDL_ShowCursor(void) { cursor_visible = true; return true; }
 bool SDL_HideCursor(void) { cursor_visible = false; return true; }
@@ -325,7 +311,6 @@ SDL_GamepadButtonLabel SDL_GetGamepadButtonLabel(SDL_Gamepad *p, SDL_GamepadButt
     if (b == SDL_GAMEPAD_BUTTON_NORTH) return SDL_GAMEPAD_BUTTON_LABEL_Y;
     return SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
 }
-#if RAGE_NATIVE_SETTINGS
 const char *SDL_GetError(void) { return "fake SDL has no error"; }
 int SDL_AddGamepadMapping(const char *mapping)
 {
@@ -372,7 +357,6 @@ SDL_GamepadBinding **SDL_GetGamepadBindings(SDL_Gamepad *p, int *count)
     if (count) *count = 4;
     return list;
 }
-#endif
 const char *SDL_GetScancodeName(SDL_Scancode c)
 {
     static char name[8][16]; static int next;
@@ -468,10 +452,8 @@ static void clear_devices(void)
     memset(guid_byte, 0x11, sizeof guid_byte);
     for (int i = 0; i < 5; ++i) { devices[i].connected = false; devices[i].haptic = false;
                                   devices[i].vendor = devices[i].product = 0;
-#if RAGE_NATIVE_SETTINGS
                                   devices[i].alias_triggers_to_right_stick = false;
                                   devices[i].nintendo_face = false;
-#endif
                                   memset(devices[i].buttons, 0, sizeof devices[i].buttons);
                                   memset(devices[i].axes, 0, sizeof devices[i].axes); }
     mouse_mask = 0;
@@ -523,7 +505,6 @@ static void fresh(void)
     n64c_input_assign_unbind();
     assign_reset_host();
     CHECK(n64c_input_assign_bind(&assign_host_state, assign_load, assign_request));
-#if RAGE_NATIVE_SETTINGS
     relative_allow = true;
     for (int p = 0; p < N64C_PLAYERS; ++p) n64c_look_scheme(p, 0);
     reset_test_controls();
@@ -531,7 +512,6 @@ static void fresh(void)
     relative_scale_sets = 0;
     relative_warp_hint[0] = 0;
     relative_warp_sets = 0;
-#endif
     n64c_menu_context(0, -1);
     n64c_input_host_unbind();
     memset(&controls_host, 0, sizeof controls_host);
@@ -553,7 +533,6 @@ static void policy(void)
     CHECK(n64c_input_start(window, 0));
     CHECK(inits == 2);
 }
-#if RAGE_NATIVE_SETTINGS
 static void offscreen_config(void)
 {
     fresh();
@@ -582,7 +561,6 @@ static void offscreen_config(void)
     n64c_input_stop();
     driver = "wayland";
 }
-#endif
 static void mapping(void)
 {
     fresh();
@@ -839,7 +817,6 @@ static void mouse(void)
     focus = window; n64c_input_update(); CHECK(relative_on);
     n64c_input_stop(); CHECK(!relative_on);
 }
-#if RAGE_NATIVE_SETTINGS
 /* A store from a release before the Tab wheel holds Return on the wheel action and the device override flag. The migration
  * of the store takes it back to the factory, so it opens the wheel on Tab, unless the player edited the keyboard slots. */
 static void old_store_wheel_key(void)
@@ -2009,7 +1986,6 @@ static void pause_options_input_at_title_depth(void)
     n64c_input_stop();
 }
 
-#endif
 
 static void rebinding(void)
 {
@@ -2026,13 +2002,9 @@ static void rebinding(void)
     CHECK(n64c_input_capture_poll(&got) == 1 && got.kind == N64C_BIND_KEY && got.code == SDL_SCANCODE_Q);
     CHECK(n64c_input_capture_poll(&got) == -1 && !n64c_input_capturing());
     CHECK(n64c_input_capture_begin(N64C_DEV_KEYBOARD));
-#if RAGE_NATIVE_SETTINGS
     key_event(SDL_SCANCODE_ESCAPE, false);
     CHECK(n64c_input_capture_poll(&got) == 1 && got.code == SDL_SCANCODE_ESCAPE);
     CHECK(n64c_input_capture_begin(N64C_DEV_KEYBOARD)); key_event(SDL_SCANCODE_F10, false);
-#else
-    key_event(SDL_SCANCODE_ESCAPE, false);
-#endif
     CHECK(n64c_input_capture_poll(&got) == -1);
     CHECK(n64c_input_capture_begin(N64C_DEV_GAMEPAD)); key_event(SDL_SCANCODE_Q, false);
     pad_button_event(SDL_GAMEPAD_BUTTON_WEST);
@@ -2079,12 +2051,6 @@ static void rebinding(void)
     CHECK(n64c_input_capture_poll(&got) == 1 && got.kind == N64C_BIND_MOUSE_LOOK && got.code == 1 && got.dir == -1);
     n64c_input_stop();
 }
-#if !RAGE_NATIVE_SETTINGS
-static void page_key(SDL_Scancode code)
-{
-    key_event(code, false);
-}
-#endif
 
 static void no_f10_or_back_overlay(void)
 {
@@ -2098,7 +2064,6 @@ static void no_f10_or_back_overlay(void)
     pad_button_event(SDL_GAMEPAD_BUTTON_BACK);
     CHECK(sample().button == N64C_PAD_A);
     keyboard[SDL_SCANCODE_X] = false;
-#if RAGE_NATIVE_SETTINGS
     /* Neither F1 nor L+R opens a host options overlay in Main or Pause menus. */
     const unsigned menus[] = {N64C_MENU_MAIN, N64C_MENU_PAUSE};
     for (size_t i = 0; i < sizeof menus / sizeof *menus; ++i) {
@@ -2115,7 +2080,6 @@ static void no_f10_or_back_overlay(void)
         devices[0].buttons[SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER] = false;
     }
     n64c_menu_context(0, -1);
-#endif
     n64c_input_stop();
 }
 /* The controls seam: bound before the input starts and across stop/start, load refused by the host leaves the table, a
@@ -2328,7 +2292,6 @@ static void virtual_hotplug(void)
     unsetenv("N64C_VPAD_SCRIPT");
     remove(path);
 }
-#if RAGE_NATIVE_SETTINGS
 /* Device registry and player assignment, driven with virtual pads. Every fake pad has the same GUID, so the ids are
  * pad:11:1 (the first connected) and pad:11:2. */
 static void stored_assignment(int kbm, int first, int second)
@@ -2866,7 +2829,6 @@ static void assignment(void)
     fake_keyboard_present = true;
     end_virtual(NULL);
 }
-#endif
 static void rumble(void)
 {
     fresh();
@@ -2886,7 +2848,6 @@ static void rumble(void)
     int start_count = plays, stop_count = stops;
     CHECK(osMotorStart(&pfs) == 0 && plays == start_count + 1 && last_haptic == 1);
     CHECK(osMotorStop(&pfs) == 0 && stops == stop_count + 1 && last_haptic == 1);
-#if RAGE_NATIVE_SETTINGS
     CHECK(osMotorStart(&pfs) == 0);
     test_controls.gamepad_default.vibration = 0;
     stop_count = stops;
@@ -2896,7 +2857,6 @@ static void rumble(void)
     CHECK(osMotorStart(&pfs) == 0 && plays == start_count);
     test_controls.gamepad_default.vibration = 1;
     n64c_input_update();
-#endif
     rumble_ok = false;
     CHECK(osMotorStart(&pfs) == PFS_ERR_CONTRFAIL);
     CHECK(osMotorStop(&pfs) == PFS_ERR_CONTRFAIL);
@@ -2986,7 +2946,6 @@ static void pointer_wheel(float x, float y, float delta, SDL_MouseWheelDirection
     n64c_input_event(&event);
 }
 
-#if RAGE_NATIVE_SETTINGS
 static int guest_row, guest_focus_changes, guest_presses, guest_releases, guest_event;
 static void guest_focus(int row)
 {
@@ -3484,18 +3443,11 @@ static void title_any_button(void)
     CHECK(!n64c_menu_pointer_take(&pointer));
     n64c_input_stop();
 }
-#endif
 
-/* The menu pointer in force: the native build on a game menu, the 1:1 build on its options screen. */
+/* Activate the menu pointer on the main game menu. */
 static void open_menu_pointer(void)
 {
     n64c_menu_context(N64C_MENU_MAIN, 3);
-#if !RAGE_NATIVE_SETTINGS
-    OSContPad hotkey = {0};
-    n64c_menu_filter(&hotkey, 1);
-    n64c_menu_filter(&hotkey, 0);
-    CHECK(n64c_menu_is_open());
-#endif
 }
 
 static void cursor_lifecycle(void)
@@ -3504,7 +3456,6 @@ static void cursor_lifecycle(void)
     const int created = cursor_creates, destroyed = cursor_destroys, surfaces = surface_destroys;
     CHECK(n64c_input_start(window, 0));
     CHECK(cursor_creates == created + 1 && surface_destroys == surfaces + 1);
-#if RAGE_NATIVE_SETTINGS
     /* The test window is 900 lines tall, so three pixels per texel. */
     CHECK(cursor_w == 39 && cursor_h == 60);
     CHECK(hotspot_x == 1 && hotspot_y == 0 && CURSOR_PX(hotspot_x, hotspot_y, 3) == 255);
@@ -3531,11 +3482,6 @@ static void cursor_lifecycle(void)
     for (int y = 0; y < cursor_h; ++y)
         for (int x = 0; x < cursor_w; ++x)
             CHECK(!memcmp(&CURSOR_PX(x, y, 0), &CURSOR_PX(x - x % 3, y - y % 3, 0), 4));
-#else
-    CHECK(hotspot_x == 1 && hotspot_y == 1 && CURSOR_PX(1, 1, 3) == 255);
-    CHECK(CURSOR_PX(0, 0, 3) == 0 && CURSOR_PX(31, 31, 3) == 0);
-    CHECK(CURSOR_PX(2, 4, 0) > CURSOR_PX(2, 4, 2) && CURSOR_PX(2, 4, 3) == 255);
-#endif
     CHECK(current_cursor == &default_cursor);
     open_menu_pointer();
     const int sets = cursor_sets;
@@ -3548,7 +3494,6 @@ static void cursor_lifecycle(void)
     CHECK(!cursor_visible);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
-#if RAGE_NATIVE_SETTINGS
     N64cOptions options;
     const N64cPresentationCaps caps = {1, 1, 60};
     n64c_options_default(&options);
@@ -3568,7 +3513,6 @@ static void cursor_lifecycle(void)
     n64c_menu_context(N64C_MENU_MAIN, 3);
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
-#endif
     n64c_input_stop();
     n64c_input_stop();
     CHECK(cursor_destroys == destroyed + 1 && current_cursor == &default_cursor);
@@ -3585,7 +3529,6 @@ static void cursor_lifecycle(void)
 
 static void cursor_scale_and_hot_spot(void)
 {
-#if RAGE_NATIVE_SETTINGS
     CHECK(n64c_cursor_scale(0) == 2 && n64c_cursor_scale(300) == 2 && n64c_cursor_scale(540) == 2);
     CHECK(n64c_cursor_scale(720) == 2 && n64c_cursor_scale(1080) == 3 && n64c_cursor_scale(1440) == 4);
     CHECK(n64c_cursor_scale(2160) == 6 && n64c_cursor_scale(100000) == N64C_CURSOR_MAX_SCALE);
@@ -3621,10 +3564,8 @@ static void cursor_scale_and_hot_spot(void)
     CHECK(cursor_creates == created + 2 && cursor_w == 52 && cursor_h == 80 && hotspot_x == 2);
     window_height = 900;
     n64c_input_stop();
-#endif
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* Back and pause are two actions. Where they hold different controls both fire together, as a player who bound them apart
  * asked; where they share a control (the factory Escape) back takes it. */
 static void menu_back_and_pause_keys(void)
@@ -3644,7 +3585,6 @@ static void menu_back_and_pause_keys(void)
     keyboard[SDL_SCANCODE_F8] = keyboard[SDL_SCANCODE_ESCAPE] = false;
     n64c_input_stop();
 }
-#endif
 
 static void backspace_navigation(void)
 {
@@ -3668,7 +3608,6 @@ static void backspace_navigation(void)
     CHECK(sample().button == 0);
 
     n64c_menu_context(N64C_MENU_MAIN, 3);
-#if RAGE_NATIVE_SETTINGS
     const int page = 0;
     N64cMenuPointer pointer;
     n64c_menu_pointer_target(3, &page, 0);
@@ -3697,16 +3636,6 @@ static void backspace_navigation(void)
     CHECK(sample().button == N64C_PAD_Z);
     mouse_mask = 0;
     n64c_cont_consume_buttons(0, N64C_PAD_Z);
-#else
-    n64c_menu_context(N64C_MENU_MAIN, 3);
-    OSContPad pad = {0};
-    n64c_menu_filter(&pad, 1);
-    n64c_menu_filter(&pad, 0);
-    CHECK(n64c_menu_is_open());
-    page_key(SDL_SCANCODE_BACKSPACE);
-    CHECK(!n64c_menu_is_open());
-    n64c_input_event(&release);
-#endif
 
     n64c_menu_context(0, -1);
     n64c_input_stop();
@@ -3770,9 +3699,7 @@ static void press_timing(SDL_Scancode key, u16 expected, int scheme, int duratio
 {
     fresh();
     CHECK(n64c_input_start(window, 0));
-#if RAGE_NATIVE_SETTINGS
     n64c_look_scheme(0, scheme);
-#endif
     enum { retrace = 16683, game_frame = 2 * retrace };
     const int pressed_at = 1;
     const int released_at = pressed_at + duration;
@@ -3838,14 +3765,10 @@ static void prompt_a_timing(int hold_updates)
 {
     fresh();
     CHECK(n64c_input_start(window, 0));
-#if RAGE_NATIVE_SETTINGS
     n64c_look_scheme(0, 2);
     n64c_menu_context(N64C_MENU_MAIN, 3);
     check_neutral(sample());
     const SDL_Scancode confirm = SDL_SCANCODE_RETURN;
-#else
-    const SDL_Scancode confirm = SDL_SCANCODE_X;
-#endif
     check_neutral(read_channel());
     key_event(confirm, false);
     SDL_Event release = {.type = SDL_EVENT_KEY_UP};
@@ -3877,7 +3800,6 @@ static void prompt_a_timing(int hold_updates)
     n64c_input_stop();
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void switch_magic_ns_and_aliased_trigger(void)
 {
     added_mapping_count = 0;
@@ -4089,9 +4011,7 @@ static void nintendo_swap_is_factory_only(void)
         n64c_input_stop();
     }
 }
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 /* Each pad plays its own scheme: an edit made for pad B changes pad B only, and a pad that moves ports keeps its scheme. */
 static void pad_schemes_per_pad(void)
 {
@@ -4233,9 +4153,7 @@ static void cheats_screen_menu_combo(void)
     n64c_menu_context(0, -1);
     n64c_input_stop();
 }
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 static int same_cap(const N64cSteelCap *a, const N64cSteelCap *b)
 {
     return !strcmp(a->icon, b->icon) && !strcmp(a->code, b->code);
@@ -4289,7 +4207,6 @@ static void menu_prompt_follows_binds(void)
     devices[0].custom_name = NULL;
     clear_devices();
 }
-#endif
 
 static void button_icon_families(void)
 {
@@ -4394,7 +4311,6 @@ static void family_ignores_names(void)
     clear_devices();
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* In peer mode, menu prompts always follow Player 1's assigned device. Pressing keyboard keys or clicking
  * while a gamepad holds Player 1 (and KBM holds another slot or is off) never overrides Player 1's prompts. */
 static void menu_prompts_follow_player_one(void)
@@ -4563,9 +4479,7 @@ static void peer_connect_order_prompts_and_owner19_confirm(void)
     fake_keyboard_present = fake_mouse_present = true;
     clear_devices();
 }
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 /* The host's scheme is applied once, when it changes: every player takes it, a player's own choice stands until the
  * host changes it, and the same scheme again changes nothing. */
 static void control_scheme_owner(void)
@@ -5004,7 +4918,6 @@ static void headless_wayland_kbm_event_connects(void)
     n64c_menu_context(0, -1);
     n64c_input_stop();
 }
-#endif
 
 static void android_back_and_escape_routing(void)
 {
@@ -5020,7 +4933,6 @@ static void android_back_and_escape_routing(void)
     const SDL_Event keycode_only_back_up = {.key = {.type = SDL_EVENT_KEY_UP,
                                                     .scancode = SDL_SCANCODE_UNKNOWN,
                                                     .key = SDLK_AC_BACK}};
-#if RAGE_NATIVE_SETTINGS
     N64cInputDevice rows[N64C_ASSIGN_DEVICES];
     N64cNameKey taken;
     N64cBind got = {0};
@@ -5156,47 +5068,6 @@ static void android_back_and_escape_routing(void)
     n64c_name_entry_reset();
     n64c_menu_context(0, -1);
     n64c_input_stop();
-#else
-    fresh();
-    fake_keyboard_present = fake_mouse_present = false;
-    devices[0].connected = true;
-    CHECK(n64c_input_start(window, 0));
-    CHECK(n64c_in.assign.dev[0].connected == 0);
-
-    n64c_menu_context(0, -1);
-    check_neutral(sample());
-    n64c_input_event(&back_down);
-    n64c_input_event(&back_up);
-    CHECK(sample().button == N64C_PAD_START);
-    CHECK(n64c_in.assign.dev[0].connected == 0);
-
-    n64c_menu_context(N64C_MENU_MAIN, 2);
-    check_neutral(sample());
-    n64c_input_event(&keycode_only_back_down);
-    n64c_input_event(&keycode_only_back_up);
-    CHECK(sample().button == N64C_PAD_B);
-    CHECK(n64c_in.assign.dev[0].connected == 0);
-
-    N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1};
-    n64c_options_default(&opts);
-    n64c_menu_configure(&opts, 1, &caps);
-    n64c_menu_context(N64C_MENU_MAIN, 2);
-    keyboard[SDL_SCANCODE_F1] = true;
-    check_neutral(sample());
-    keyboard[SDL_SCANCODE_F1] = false;
-    CHECK(n64c_menu_is_open());
-    n64c_input_event(&back_down);
-    n64c_input_event(&back_up);
-    check_neutral(sample());
-    CHECK(!n64c_menu_is_open());
-    CHECK((n64c_menu_take(&opts) & N64C_DO_QUIT) == 0);
-
-    fake_keyboard_present = fake_mouse_present = true;
-    n64c_menu_configure(&opts, 0, &caps);
-    n64c_menu_context(0, -1);
-    n64c_input_stop();
-#endif
 }
 
 static void background_lifecycle_clears_inputs(void)
@@ -5281,14 +5152,12 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
     for (int p = 0; p < N64C_PLAYERS; ++p)
         CHECK(n64c_input_player_family(p) == N64C_INPUT_FAMILY_N64);
-#if RAGE_NATIVE_SETTINGS
     {
         N64cSteelCap cap;
         N64cPromptNoun noun = N64C_PROMPT_NOUN_KEY;
         CHECK(n64c_input_menu_prompt_cap(N64C_PROMPT_CONFIRM, &cap, &noun) == 1);
         CHECK(!strcmp(cap.icon, "n64_a") && noun == N64C_PROMPT_NOUN_BUTTON);
     }
-#endif
     n64c_input_stop();
 
     /* Desktop with KBM present and no gamepads: port 0 is KBM, unassigned ports 1..3 are N64. */
@@ -5310,7 +5179,6 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_N64);
     n64c_input_stop();
 
-#if RAGE_NATIVE_SETTINGS
     /* Desktop with Xbox pad + keyboard: KBM starts on Player 1 and Xbox on Player 2 as peers; swapping Xbox to
      * Player 1 sets menu prompts to Xbox, pressing a key while KBM is Player 2 leaves them on Xbox, and unplugging
      * KBM keeps Xbox. */
@@ -5331,7 +5199,6 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(n64c_input_menu_family() == N64C_INPUT_FAMILY_XBOX);
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     n64c_input_stop();
-#endif
 
     /* Mobile with no controller, even if SDL_HasKeyboard/SDL_HasMouse return true (IME / virtual keyboard):
      * KBM stays absent and prompts default to N64. System/unknown keys and touch mouse events never latch KBM. */
@@ -5554,7 +5421,6 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
                                             .which = devices[0].id,
                                             .button = SDL_GAMEPAD_BUTTON_SOUTH}};
 
-#if RAGE_NATIVE_SETTINGS
     /* Mobile never requests desktop pointer capture when entering gameplay, gaining focus, or receiving a mouse click. */
     n64c_look_scheme(0, 2);
     n64c_menu_context(N64C_MENU_MAIN, 3);
@@ -5616,18 +5482,6 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     n64c_input_event(&pad_a_down);
     n64c_input_event(&pad_a_up);
     CHECK(sample().button == N64C_PAD_A);
-#else
-    n64c_menu_context(N64C_MENU_MAIN, 2);
-    n64c_menu_pointer_pad_input();
-    n64c_menu_pointer_clear();
-    finger(SDL_EVENT_FINGER_DOWN, 44, 0.5f, 0.5f);
-    finger(SDL_EVENT_FINGER_MOTION, 44, 0.51f, 0.5f);
-    finger(SDL_EVENT_FINGER_UP, 44, 0.51f, 0.5f);
-    CHECK(!n64c_menu_pointer_armed());
-    n64c_input_event(&pad_a_down);
-    n64c_input_event(&pad_a_up);
-    CHECK(sample().button == N64C_PAD_A);
-#endif
 
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     n64c_menu_context(0, -1);
@@ -5636,7 +5490,6 @@ static void mobile_skips_pointer_capture_and_ignores_fingers(void)
     n64c_input_stop();
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void gamepad_weapon_wheel_and_face_cycle(void)
 {
     /* Verify factory pad defaults and scheme 2 defaults have WEST = prev weapon, EAST = next weapon,
@@ -5899,13 +5752,11 @@ static void kbm_peer_ordering_and_lifecycle(void)
     n64c_input_stop();
     fake_keyboard_present = fake_mouse_present = true;
 }
-#endif
 
 int main(void)
 {
     n64c_cont_reset(NULL);
     policy(); binds_model(); mapping(); axes(); pad_defaults(); four_ports(); missed_removal_promotes_spare(); keyboard_on_player_four(); virtual_pads(); virtual_hotplug(); virtual_makes(); mouse();
-#if RAGE_NATIVE_SETTINGS
     four_mixed_virtual_pads();
     assignment();
     identify();
@@ -5929,7 +5780,6 @@ int main(void)
     menu_option_cup_shortcut();
     headless_wayland_kbm_event_connects();
     kbm_peer_ordering_and_lifecycle();
-#endif
     android_back_and_escape_routing();
     mobile_skips_pointer_capture_and_ignores_fingers();
     background_lifecycle_clears_inputs();
@@ -5939,7 +5789,6 @@ int main(void)
     rebinding();
     no_f10_or_back_overlay();
     controls_seam(); rumble();
-#if RAGE_NATIVE_SETTINGS
     guest_menu_pointer();
     menu_axis_state_per_pad();
     menu_axis_unknown_pad();
@@ -5947,30 +5796,23 @@ int main(void)
     wide_menu_hover();
     menu_arrangement_gestures();
     title_any_button();
-#endif
     shim_menu_pointer();
-#if RAGE_NATIVE_SETTINGS
     menu_back_and_pause_keys();
-#endif
     backspace_navigation();
     cursor_lifecycle();
     cursor_scale_and_hot_spot();
     button_icon_families();
     family_ignores_names();
-#if RAGE_NATIVE_SETTINGS
     menu_prompts_follow_player_one();
     peer_connect_order_prompts_and_owner19_confirm();
     menu_prompt_follows_binds();
-#endif
     gamepad_tap();
     prompt_a_timing(0);
     prompt_a_timing(6);
     press_timing(SDL_SCANCODE_RETURN, N64C_PAD_START, 0, 5000);
     press_timing(SDL_SCANCODE_X, N64C_PAD_A, 0, 22000);
-#if RAGE_NATIVE_SETTINGS
     press_timing(SDL_SCANCODE_ESCAPE, N64C_PAD_START, 2, 5000);
     press_timing(SDL_SCANCODE_Q, N64C_PAD_RIGHT, 2, 70000);
-#endif
     CHECK(inits - 1 == quits); /* exactly one unsuccessful init */
     printf("input_sdl: %d checks, %d failures (binds, mapping, SI, deadzone, policy, focus, 4-port hotplug, mouse, rebinding, page, controls seam)\n",
            checks, failures);

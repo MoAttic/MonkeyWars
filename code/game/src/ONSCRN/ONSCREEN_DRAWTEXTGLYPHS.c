@@ -14,9 +14,7 @@
 /* 802A8A94_2.CPP */
 extern int Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
 extern void Text_DrawTileGrid(CacheResourceNode *, s32, int, s16, f32, f32, s32);
-#if RAGE_NATIVE_SETTINGS
 extern void Text_DrawTileGridF(CacheResourceNode *, s32, f32, f32, f32, f32, s32);
-#endif
 #line 17
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 
@@ -132,12 +130,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
                 sy = g_hudReferenceViewportHeight * (1.0f / 222.0f);
             }
             if (glyph != 255) {
-#if RAGE_NATIVE_SETTINGS
                 Text_DrawTileGridF(font, glyph, x, y, sx, sy, 1);
-#else
-#line 106
-                Text_DrawTileGrid(font, glyph, (s16)x, (s16)y, sx, sy, 1);
-#endif
 #line 107
             }
             x += advance * sx;

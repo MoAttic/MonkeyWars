@@ -367,23 +367,11 @@ signed char Node_GetFontCharacterPhysicalWidth(int entry, int index) {
 #line 238
 }
 
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_enhanced_menus(void);
-#endif
 short Node_GetFontBitmapCount(int index) {
-#if RAGE_NATIVE_SETTINGS
     /* Disabled text uses count minus one as its style index. */
     short count = GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->bitmapCount;
     return count > 0 && !n64c_enhanced_menus() ? count - 1 : count;
-#else
-#if __SIZEOF_POINTER__ > 4
-    return GUEST_GET(GUEST_GET(g_frontendResourceState.Font, _sm_font *)[index].TableEntry, ArchiveFontRecord *)->bitmapCount;
-#else
-#line 249
-    return g_frontendResourceState.Font[index].TableEntry->bitmapCount;
-#endif
-#line 250
-#endif
 }
 
 short Node_GetFontLetterSpacing(int index) {
@@ -436,14 +424,10 @@ void Node_ReleaseAllChunkImages(void) {
     }
 }
 
-#if RAGE_NATIVE_SETTINGS
 extern const char *n64c_frontend_translation(int string_id);
-#endif
 char *Node_GetStringByIndex(s32 index) {
-#if RAGE_NATIVE_SETTINGS
     const char *translated = n64c_frontend_translation(index);
     if (translated != 0) return (char *)translated;
-#endif
 #if __SIZEOF_POINTER__ > 4
     return GUEST_GET(GUEST_GET(g_frontendResourceState.StringTable, N64cGuestPtr *)[index], char *);
 #else
@@ -466,13 +450,9 @@ void Node_LoadLanguageStringsIfAny(s32 languageIndex) {
     }
 }
 
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 void *Node_GetScreenData(s32 index) {
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_IsPage(index)) return NativeOptions_PageData(index);
-#endif
 #if __SIZEOF_POINTER__ > 4
     ArchiveMapEntry *entry = &GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[index];
     return n64c_guest_to_host(entry->data, entry->size);
@@ -484,9 +464,7 @@ void *Node_GetScreenData(s32 index) {
 }
 
 s32 Node_IsValidScreenIndex(s32 index) {
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_IsPage(index)) return 1;
-#endif
     if (index >= 0 && index < g_frontendResourceState.NScreens) {
         return 1;
     }
@@ -494,19 +472,16 @@ s32 Node_IsValidScreenIndex(s32 index) {
 }
 
 void Node_ReleaseReferencedBuffer(s32 i) {
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_IsPage(i)) { /* a page built in source: no archive entry to index */
         NativeOptions_ReleasePage(i);
         return;
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i]--;
 #else
 #line 336
     g_frontendResourceScreenCount.refs[i]--;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     if (i == 25 &&
 #if __SIZEOF_POINTER__ > 4
         GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i] == 0
@@ -516,7 +491,6 @@ void Node_ReleaseReferencedBuffer(s32 i) {
     ) {
         NativeOptions_ReleaseQuickmatchNotice();
     }
-#endif
 #line 337
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET(g_frontendResourceScreenCount.primary, FrontendResourceScreenEntryView *)[i].reservedPointer != 0 && GUEST_GET(g_frontendResourceScreenCount.refs, s16 *)[i] == 0) {

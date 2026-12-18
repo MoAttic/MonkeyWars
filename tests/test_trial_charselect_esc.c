@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* ESC maps to B (event 2) on the Trials character select screen, which dispatches to
- * Selection_CancelCharacterConfirmation. Under RAGE_NATIVE_SETTINGS, pressing B/ESC while browsing characters in
+ * Selection_CancelCharacterConfirmation. Pressing B/ESC while browsing characters in
  * 1 Player Trials (controllerMode 1) must begin the exit transition (phase 5, timer 4, result 3) instead of staying
  * stuck on owner 7. */
 #include "COMMON/CHARACTERSELECTIONROOT.H"

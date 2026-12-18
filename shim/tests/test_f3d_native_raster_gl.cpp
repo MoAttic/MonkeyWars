@@ -131,14 +131,10 @@ int main(int argc, char** argv)
     const N64cF3dConfig config{nullptr, argv[2], host_width, host_height, native_width, native_height, 1, 1, 0};
     const std::unique_ptr<N64cF3d, decltype(&n64c_f3d_close)> f3d(n64c_f3d_open(&config), n64c_f3d_close);
     check(bool(f3d), "cannot open offscreen Fast3D");
-#if RAGE_NATIVE_SETTINGS
     if (msaa > 1) {
         check(n64c_f3d_msaa_supported(f3d.get(), msaa), "requested MSAA unavailable");
         n64c_f3d_advanced_video(f3d.get(), 0, msaa, 0);
     }
-#else
-    check(msaa == 1, "MSAA test needs native settings");
-#endif
     std::vector<uint32_t> ram(1u << 18);
     const N64cGfxMem mem{reinterpret_cast<uint8_t*>(ram.data()), uint32_t(ram.size() * sizeof(uint32_t) - 1), 0};
     std::vector<uint32_t> baseline(host_width * host_height), actual(baseline.size());

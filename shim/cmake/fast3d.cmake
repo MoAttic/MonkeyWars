@@ -274,9 +274,8 @@ fast3d_patch("        d->z = z;
         d->orthographic = n64c_ortho;
 ")
 # Replay the HUD brackets from the host copy of the list, through the existing texture-image decoder.
-if(RAGE_NATIVE_SETTINGS)
-    # Each marker payload has exactly one kind (f3d_markers.h), so one switch routes it to exactly one handler.
-    fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
+# Each marker payload has exactly one kind (f3d_markers.h), so one switch routes it to exactly one handler.
+fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
         const uintptr_t n64c_marker = cmd->words.w1;
         switch (N64c::MarkerKindOf(n64c_marker)) {
         case N64c::MarkerKind::Hud:
@@ -497,10 +496,8 @@ ${texture_resolve}")
             mBufVbo[mBufVboLen++] = 0.0f;
         }
         // struct RGBA *color = &v_arr[i]->color;")
-endif()
-if(RAGE_NATIVE_SETTINGS)
-    # The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
-    fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
+# The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
+fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
         "void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements,
                       N64c::DrawContext& draw) {
     struct DrawScope {
@@ -554,7 +551,6 @@ if(RAGE_NATIVE_SETTINGS)
         }
     }
 ")
-endif()
 # gSPTexture's level field (the mip levels below the base) is what tells a load holding a pyramid from one that does
 # not (CropTexture). Fast3D reads it and drops it.
 fast3d_patch("    mRsp->texture_scaling_factor.t = tc;\n"
@@ -563,20 +559,18 @@ fast3d_patch("    AdjustVIewportOrScissor(&mRdp->viewport);\n"
     "    AdjustVIewportOrScissor(&mRdp->viewport);\n    N64c::WideViewport(mRdp->viewport, N64C_WIDE_TARGET_W, N64C_WIDE_K);\n    N64c::WideViewportY(mRdp->viewport, N64C_WIDE_TARGET_H, N64C_WIDE_KY);\n")
 fast3d_patch("    AdjustVIewportOrScissor(&mRdp->scissor);\n"
     "    AdjustVIewportOrScissor(&mRdp->scissor);\n    N64c::WideScissor(mRdp->scissor, N64C_WIDE_TARGET_W, N64C_WIDE_K);\n    N64c::WideScissorY(mRdp->scissor, N64C_WIDE_TARGET_H, N64C_WIDE_KY);\n    mRdp->n64c_scissor[0] = (int32_t)ulx;\n    mRdp->n64c_scissor[1] = (int32_t)uly;\n    mRdp->n64c_scissor[2] = (int32_t)lrx;\n    mRdp->n64c_scissor[3] = (int32_t)lry;\n")
-if(RAGE_NATIVE_SETTINGS)
-    # A split screen panel's draws go through the frame viewport moved by the panel shift (N64c::WidePanelViewport).
-    fast3d_patch("        if (memcmp(&mRdp->viewport, &mRenderingState.viewport, sizeof(mRdp->viewport)) != 0) {
+# A split screen panel's draws go through the frame viewport moved by the panel shift (N64c::WidePanelViewport).
+fast3d_patch("        if (memcmp(&mRdp->viewport, &mRenderingState.viewport, sizeof(mRdp->viewport)) != 0) {
             Flush();
             mRapi->SetViewport(mRdp->viewport.x, mRdp->viewport.y, mRdp->viewport.width, mRdp->viewport.height);
             mRenderingState.viewport = mRdp->viewport;
         }"
-        "        const XYWidthHeight n64c_viewport = N64c::WidePanelViewport(mRdp->viewport, N64C_WIDE_PANEL_PLACE);
+    "        const XYWidthHeight n64c_viewport = N64c::WidePanelViewport(mRdp->viewport, N64C_WIDE_PANEL_PLACE);
         if (memcmp(&n64c_viewport, &mRenderingState.viewport, sizeof(n64c_viewport)) != 0) {
             Flush();
             mRapi->SetViewport(n64c_viewport.x, n64c_viewport.y, n64c_viewport.width, n64c_viewport.height);
             mRenderingState.viewport = n64c_viewport;
         }")
-endif()
 fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeof(mRdp->scissor)) != 0) {
             Flush();
             mRapi->SetScissor(mRdp->scissor.x, mRdp->scissor.y, mRdp->scissor.width, mRdp->scissor.height);
@@ -587,7 +581,6 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
 " "        mRdp->viewport_or_scissor_changed = false;
     }
     const bool screen_layer = is_rect || N64c::WideScreenLayer(v1->orthographic, v2->orthographic, v3->orthographic);
-#if RAGE_NATIVE_SETTINGS
     float hud_shift = 0.0f;
     using HudVertex = std::remove_cv_t<std::remove_reference_t<decltype(*v1)>>;
     HudVertex hud_vertices[3];
@@ -684,11 +677,9 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
             v_arr[i] = &font_vertices[i];
         }
     }
-#endif
     {
         const unsigned wide = is_rect ? n64c_wide_fill : screen_layer ? N64c::WideNone : N64c::WideWhole;
         XYWidthHeight scissor =
-#if RAGE_NATIVE_SETTINGS
             n64c_panel.spread
             ? N64c::WidePanelScissor(
                   N64c::WideDrawScissorY(mRdp->scissor, wide, N64C_WIDE_TARGET_H, N64C_RDP_SCISSOR, N64C_WIDE_KY,
@@ -698,11 +689,9 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
             : hud_shift != 0.0f
             ? N64c::WideHudScissor(mRdp->scissor, hud_shift, N64C_WIDE_TARGET_W)
             :
-#endif
             N64c::WideDrawScissorY(N64c::WideDrawScissor(mRdp->scissor, wide, N64C_WIDE_TARGET_W, N64C_RDP_SCISSOR),
                                    wide, N64C_WIDE_TARGET_H, N64C_RDP_SCISSOR, N64C_WIDE_KY,
                                    mRapi->GetClipParameters().invertY);
-#if RAGE_NATIVE_SETTINGS
         if (wide == N64c::WideWhole) {
             N64c::NotePanelDraw(mN64cDraw->panel_3d, mRdp->scissor, scissor, N64C_RDP_SCISSOR);
             if (N64c::WholeViewDraw(mRdp->scissor, scissor, N64C_RDP_SCISSOR))
@@ -729,7 +718,6 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
             N64c::WideBottomRow(scissor, N64C_RDP_SCISSOR, mRapi->GetClipParameters().invertY,
                                  mFbActive ? (float)mActiveFrameBuffer->second.applied_height : (float)mCurDimensions.height,
                                  n64c_wide_bottom ? 1.0f : N64C_WIDE_KY);
-#endif
         if (memcmp(&scissor, &mRenderingState.scissor, sizeof(scissor)) != 0) {
             Flush();
             mRapi->SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
@@ -756,11 +744,10 @@ fast3d_patch("        AdjustVIewportOrScissor(&area);\n\n        mRapi->ClearDep
         const auto n64c_depth_native = N64C_NATIVE_SCISSOR(ulx, uly, lrx, lry);
         area = N64c::WideDrawScissor(area, N64c::WideWhole, N64C_WIDE_TARGET_W, n64c_depth_native);
         area = N64c::WideDrawScissorY(area, N64c::WideWhole, N64C_WIDE_TARGET_H, n64c_depth_native, N64C_WIDE_KY);
-#if RAGE_NATIVE_SETTINGS
         // A split screen panel's depth clear covers the whole panel, as its 3D does.
         if (const auto n64c_place = N64C_WIDE_PANEL_PLACE; n64c_place.spread)
             area = N64c::WidePanelScissor(area, n64c_place, n64c_depth_native, N64c::g_wide_panel, N64c::WideWhole);
-#endif\n\n        mRapi->ClearDepthRegion")
+\n\n        mRapi->ClearDepthRegion")
 fast3d_patch("        gfx->SetFrameBuffer((int32_t)cmd->words.w1, 1.0f);\n"
     "        const bool n64c_inherited = C0(0, 1) != 0;
         const bool n64c_same_fb = gfx->mFbActive && gfx->mActiveFrameBuffer != gfx->mFrameBuffers.end() &&
@@ -788,28 +775,17 @@ fast3d_patch("    if (ulx == 0 && uly == 0) {
     }
 " "    const bool n64c_full_fill = N64c::WideFillReachesBottom(ulx, uly, lrx, lry, 2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer),
                                                             2 * HALF_SCREEN_HEIGHT(mActiveFrameBuffer));
-#if RAGE_NATIVE_SETTINGS
     n64c_wide_bottom = n64c_full_fill;
-#endif
     const unsigned wide_fill_x =
-#if RAGE_NATIVE_SETTINGS
         N64C_WIDE_PANEL_PLACE.spread
             ? N64c::WidePanelFill(ulx, lrx, N64c::g_wide_panel, N64C_WIDE_K, N64c::g_wide_border,
                                   N64c::g_wide_hud_anchor != N64c::WideNone) :
         N64c::g_wide_hud_anchor != N64c::WideNone && N64c::WidePillar(N64C_WIDE_TARGET_W, N64C_WIDE_K) > 0.0f
             ? N64c::WideNone :
-#endif
-        N64c::WideFill(ulx, lrx, 2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer), N64C_WIDE_K
-#if RAGE_NATIVE_SETTINGS
-                       , N64c::g_wide_border, mN64cDraw->wide_menu_page
-#endif
-                       );
+        N64c::WideFill(ulx, lrx, 2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer), N64C_WIDE_K,
+                       N64c::g_wide_border, mN64cDraw->wide_menu_page);
     const unsigned wide_fill_y = N64c::WideFillY(uly, lry, 2 * HALF_SCREEN_HEIGHT(mActiveFrameBuffer), N64C_WIDE_KY,
-                                                 n64c_full_fill
-#if RAGE_NATIVE_SETTINGS
-                                                 , N64c::g_wide_border, mN64cDraw->wide_menu_page
-#endif
-                                                 );
+                                                 n64c_full_fill, N64c::g_wide_border, mN64cDraw->wide_menu_page);
     const unsigned wide_fill = wide_fill_x | wide_fill_y;
 ")
 fast3d_patch("    GfxDrawRectangle(ulx, uly, lrx, lry);
@@ -819,7 +795,6 @@ fast3d_patch("    GfxDrawRectangle(ulx, uly, lrx, lry);
 void Interpreter::GfxDpSetZImage" "    n64c_wide_fill = wide_fill;
     GfxDrawRectangle(ulx, uly, lrx, lry);
     n64c_wide_fill = N64c::WideNone;
-#if RAGE_NATIVE_SETTINGS
     n64c_wide_bottom = false;
     if (n64c_full_fill && mFbActive && mActiveFrameBuffer->first == mN64cDraw->cover_fb) {
         const auto n64c_fill_scissor = N64C_RDP_SCISSOR;
@@ -831,7 +806,6 @@ void Interpreter::GfxDpSetZImage" "    n64c_wide_fill = wide_fill;
                 {mRdp->fill_color.r, mRdp->fill_color.g, mRdp->fill_color.b, mRdp->fill_color.a});
         }
     }
-#endif
     mRdp->combine_mode = saved_combine_mode;
 }
 
@@ -881,10 +855,9 @@ fast3d_header_patch(fast_interpreter_header
     "struct LoadedVertex {\n    float x, y, z, w;"
     "struct LoadedVertex {\n    float x, y, z, w;\n    bool orthographic;")
 include("${CMAKE_CURRENT_LIST_DIR}/fast3d_tmem.cmake")
-if(RAGE_NATIVE_SETTINGS)
-    include("${CMAKE_CURRENT_LIST_DIR}/fast3d_native_raster.cmake")
-    # The run's draw context (f3d_draw_context.h): Run takes it, and the draws it makes read it from the interpreter.
-    fast3d_header_patch(fast_interpreter_header "#include \"fast/lus_gbi.h\""
+include("${CMAKE_CURRENT_LIST_DIR}/fast3d_native_raster.cmake")
+# The run's draw context (f3d_draw_context.h): Run takes it, and the draws it makes read it from the interpreter.
+fast3d_header_patch(fast_interpreter_header "#include \"fast/lus_gbi.h\""
         "#include \"fast/lus_gbi.h\"\n#include \"${fast3d_dir}/f3d_draw_context.h\"")
     fast3d_header_patch(fast_interpreter_header
         "    void Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements);"
@@ -936,7 +909,6 @@ if(RAGE_NATIVE_SETTINGS)
     fast3d_header_patch(fast_opengl_header
         "    ImTextureID GetTextureById(int id) override;"
         "    ImTextureID GetTextureById(int id) override;\n    struct TrackedGlState {\n        GLuint draw_fbo;\n        GLuint program;\n        GLuint vao;\n        GLuint tex0;\n        GLuint tex1;\n        GLenum active_unit;\n        GLint viewport[4];\n        GLint scissor[4];\n        bool blend;\n        bool depth;\n        bool scissor_enabled;\n    };\n    TrackedGlState GetTrackedGlState() const;\n    bool SwapFramebufferColorTexture(GLuint fbo, GLuint old_tex, GLuint new_tex, int samples);")
-endif()
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/interpreter.h" CONTENT "${fast_interpreter_header}" @ONLY)
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/backends/gfx_opengl.h" CONTENT "${fast_opengl_header}" @ONLY)
 file(CONFIGURE OUTPUT "${fast3d_headers}/fast/Fast3dWindow.h" CONTENT "${fast_window_header}" @ONLY)
@@ -956,7 +928,6 @@ set(fast3d_wide_prelude "#include \"${fast3d_dir}/f3d_widescreen.h\"
 #define N64C_RDP_SCISSOR \\
     N64C_NATIVE_SCISSOR(mRdp->n64c_scissor[0], mRdp->n64c_scissor[1], mRdp->n64c_scissor[2], mRdp->n64c_scissor[3])
 static unsigned n64c_wide_fill = N64c::WideNone;
-#if RAGE_NATIVE_SETTINGS
 static bool n64c_wide_bottom = false; // the fill being drawn spans the whole screen (WideFillReachesBottom)
 #include \"${fast3d_dir}/f3d_pak_wide.h\"
 thread_local unsigned N64c::g_wide_hud_anchor = N64c::WideNone;
@@ -973,7 +944,6 @@ thread_local N64cPakPart N64c::g_pak_part = N64C_PAK_NONE;
 thread_local bool N64c::g_pak_biased = false;
 thread_local float N64c::g_menu_zoom = 1.0f;
 thread_local void (*N64c::g_world_boundary)(bool) = nullptr;
-#endif
 thread_local bool N64c::g_menu_font = false;
 void (*N64c::g_wide_surface_begun)(int, uint32_t, uint32_t, float) = nullptr;")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fast3d-generated/interpreter.cpp.in"
@@ -983,10 +953,9 @@ configure_file("${CMAKE_CURRENT_BINARY_DIR}/fast3d-generated/interpreter.cpp.in"
 list(REMOVE_ITEM fast3d_sources "${lus_src}/fast/interpreter.cpp")
 list(APPEND fast3d_sources "${CMAKE_CURRENT_BINARY_DIR}/fast3d-generated/interpreter.cpp")
 set(fast3d_opengl_source "${lus_src}/fast/backends/gfx_opengl.cpp")
-if(RAGE_NATIVE_SETTINGS)
-    # Lazily specialize shaders on (dynamic lighting active, 3-point filtering active) so 2D/HUD/menu
-    # and bilinear/nearest draws compile minimal shaders with zero extra varyings or 3-point branches.
-    file(READ "${fast3d_opengl_source}" fast3d_opengl)
+# Lazily specialize shaders on (dynamic lighting active, 3-point filtering active) so 2D/HUD/menu
+# and bilinear/nearest draws compile minimal shaders with zero extra varyings or 3-point branches.
+file(READ "${fast3d_opengl_source}" fast3d_opengl)
     # Squared world distances and the noise hash overflow half precision on mobile GPUs.
     string(REPLACE "precision mediump float;" "precision highp float;" fast3d_opengl "${fast3d_opengl}")
     set(filter_define "{ \"o_three_point_filtering\", mCurrentFilterMode == FILTER_THREE_POINT }")
@@ -1930,7 +1899,6 @@ void GfxRenderingAPIOGL::CopyFramebuffer(int fb_dst_id, int fb_src_id, int srcX0
     file(WRITE "${fast3d_opengl_source}.in" "#include \"${fast3d_dir}/f3d_scanout_blit.h\"\n#include \"${fast3d_dir}/f3d_dynamic_lights.h\"\n#include \"${fast3d_dir}/f3d_2d_enhance.h\"\n${fast3d_opengl}")
     configure_file("${fast3d_opengl_source}.in" "${fast3d_opengl_source}" COPYONLY)
     list(APPEND fast3d_sources "${fast3d_opengl_source}")
-endif()
 configure_file("${lus_src}/ship/install_config.h.in" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-config/ship/install_config.h" @ONLY)
 include("${lus_SOURCE_DIR}/cmake/cvars.cmake")
 add_library(rage_fast3d STATIC ${fast3d_sources})
@@ -1952,9 +1920,6 @@ if(ANDROID)
 endif()
 target_compile_definitions(rage_fast3d PUBLIC ENABLE_OPENGL F3DEX_GBI_2
     LUS_VERSION_EPOCH=2 LUS_VERSION_MAJOR=0 LUS_VERSION_MINOR=0 LUS_VERSION_PATCH=0)
-if(RAGE_NATIVE_SETTINGS)
-    target_compile_definitions(rage_fast3d PRIVATE RAGE_NATIVE_SETTINGS=1)
-endif()
 target_compile_options(rage_fast3d PRIVATE -w)
 target_link_libraries(rage_fast3d PUBLIC fast3d_imgui prism fast3d_monocypher nlohmann_json::nlohmann_json
     tinyxml2::tinyxml2 spdlog::spdlog SDL3::SDL3-static ${FAST3D_OPENGL_TARGET} Threads::Threads
@@ -1995,11 +1960,9 @@ foreach(side left right_wide right_narrow)
 endforeach()
 file(WRITE "${menu_side_header}" "${menu_side_text}")
 add_library(n64c_fast3d STATIC "${fast3d_dir}/f3d_window.cpp" "${fast3d_dir}/f3d_frame_layer.cpp" "${fast3d_dir}/n64c_f3d.cpp")
-if(RAGE_NATIVE_SETTINGS)
-    # The renderer registry (Vulkan found by loading the loader at run time) and the SDL monitor list.
-    target_sources(n64c_fast3d PRIVATE "${fast3d_dir}/f3d_gpu_registry.c" "${fast3d_dir}/f3d_display_sdl.c")
-    target_link_libraries(n64c_fast3d PRIVATE ${CMAKE_DL_LIBS})
-endif()
+# The renderer registry (Vulkan found by loading the loader at run time) and the SDL monitor list.
+target_sources(n64c_fast3d PRIVATE "${fast3d_dir}/f3d_gpu_registry.c" "${fast3d_dir}/f3d_display_sdl.c")
+target_link_libraries(n64c_fast3d PRIVATE ${CMAKE_DL_LIBS})
 target_include_directories(n64c_fast3d PUBLIC "${fast3d_dir}")
 target_include_directories(n64c_fast3d PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/fast3d-sides")
 target_link_libraries(n64c_fast3d PRIVATE fast3d_stb)
@@ -2007,9 +1970,7 @@ target_link_libraries(n64c_fast3d PUBLIC rage_fast3d n64compat)
 if(TARGET rw_renderer)
     target_link_libraries(n64c_fast3d PUBLIC rw_renderer)
 endif()
-if(RAGE_NATIVE_SETTINGS)
-    include("${CMAKE_CURRENT_LIST_DIR}/fast3d_native_shadow.cmake")
-endif()
+include("${CMAKE_CURRENT_LIST_DIR}/fast3d_native_shadow.cmake")
 if(FAST3D_EGL_LIBRARY)
     target_link_libraries(n64c_fast3d PRIVATE ${FAST3D_EGL_LIBRARY})
 else()
@@ -2074,62 +2035,57 @@ add_test(NAME n64c_display COMMAND n64c_test_display "${CMAKE_CURRENT_BINARY_DIR
 set_tests_properties(n64c_display PROPERTIES LABELS image)
 set_tests_properties(n64c_display PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 
-if(RAGE_NATIVE_SETTINGS)
-    add_executable(n64c_test_f3d_tracked_gl_state "${fast3d_dir}/../tests/test_f3d_tracked_gl_state.cpp")
-    target_include_directories(n64c_test_f3d_tracked_gl_state PRIVATE "${fast3d_dir}/..")
-    target_link_libraries(n64c_test_f3d_tracked_gl_state PRIVATE n64c_fast3d)
-    target_compile_definitions(n64c_test_f3d_tracked_gl_state PRIVATE RAGE_NATIVE_SETTINGS=1)
-    target_compile_options(n64c_test_f3d_tracked_gl_state PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_f3d_tracked_gl_state COMMAND n64c_test_f3d_tracked_gl_state)
-    set_tests_properties(n64c_f3d_tracked_gl_state PROPERTIES LABELS unit TIMEOUT 30)
+add_executable(n64c_test_f3d_tracked_gl_state "${fast3d_dir}/../tests/test_f3d_tracked_gl_state.cpp")
+target_include_directories(n64c_test_f3d_tracked_gl_state PRIVATE "${fast3d_dir}/..")
+target_link_libraries(n64c_test_f3d_tracked_gl_state PRIVATE n64c_fast3d)
+target_compile_options(n64c_test_f3d_tracked_gl_state PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_tracked_gl_state COMMAND n64c_test_f3d_tracked_gl_state)
+set_tests_properties(n64c_f3d_tracked_gl_state PROPERTIES LABELS unit TIMEOUT 30)
 
-    add_executable(n64c_test_f3d_interp64 "${fast3d_dir}/../tests/test_f3d_interp64.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
-    target_include_directories(n64c_test_f3d_interp64 PRIVATE "${fast3d_dir}/..")
-    target_link_libraries(n64c_test_f3d_interp64 PRIVATE n64c_fast3d)
-    target_compile_definitions(n64c_test_f3d_interp64 PRIVATE RAGE_NATIVE_SETTINGS=1)
-    target_compile_options(n64c_test_f3d_interp64 PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_f3d_interp64 COMMAND n64c_test_f3d_interp64 "${CMAKE_CURRENT_BINARY_DIR}/f3d-interp64.json")
-    set_tests_properties(n64c_f3d_interp64 PROPERTIES LABELS image)
-    set_tests_properties(n64c_f3d_interp64 PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+add_executable(n64c_test_f3d_interp64 "${fast3d_dir}/../tests/test_f3d_interp64.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+target_include_directories(n64c_test_f3d_interp64 PRIVATE "${fast3d_dir}/..")
+target_link_libraries(n64c_test_f3d_interp64 PRIVATE n64c_fast3d)
+target_compile_options(n64c_test_f3d_interp64 PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_interp64 COMMAND n64c_test_f3d_interp64 "${CMAKE_CURRENT_BINARY_DIR}/f3d-interp64.json")
+set_tests_properties(n64c_f3d_interp64 PROPERTIES LABELS image)
+set_tests_properties(n64c_f3d_interp64 PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
-        add_executable(n64c_test_f3d_clean_render "${fast3d_dir}/../tests/test_f3d_clean_render.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
-        target_include_directories(n64c_test_f3d_clean_render PRIVATE "${fast3d_dir}/..")
-        target_link_libraries(n64c_test_f3d_clean_render PRIVATE n64c_fast3d)
-        target_compile_definitions(n64c_test_f3d_clean_render PRIVATE RAGE_NATIVE_SETTINGS=1)
-        target_compile_options(n64c_test_f3d_clean_render PRIVATE -Wall -Wextra -Werror)
-        target_link_options(n64c_test_f3d_clean_render PRIVATE
-            -Wl,--wrap=SDL_GL_MakeCurrent
-            -Wl,--wrap=glGetIntegerv
-            -Wl,--wrap=glIsEnabled
-            -Wl,--wrap=glGetFloatv
-            -Wl,--wrap=glBlitFramebuffer
-            -Wl,--wrap=glDrawArrays
-            -Wl,--wrap=glTexImage2D
-            -Wl,--wrap=glActiveTexture
-            -Wl,--wrap=glBindTexture
-            -Wl,--wrap=n64c_dl_translate)
-        add_test(NAME n64c_f3d_clean_render COMMAND n64c_test_f3d_clean_render "${CMAKE_CURRENT_BINARY_DIR}/f3d-clean-render.json")
-        set_tests_properties(n64c_f3d_clean_render PROPERTIES LABELS "unit;image")
-        set_tests_properties(n64c_f3d_clean_render PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(n64c_test_f3d_clean_render "${fast3d_dir}/../tests/test_f3d_clean_render.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+    target_include_directories(n64c_test_f3d_clean_render PRIVATE "${fast3d_dir}/..")
+    target_link_libraries(n64c_test_f3d_clean_render PRIVATE n64c_fast3d)
+    target_compile_options(n64c_test_f3d_clean_render PRIVATE -Wall -Wextra -Werror)
+    target_link_options(n64c_test_f3d_clean_render PRIVATE
+        -Wl,--wrap=SDL_GL_MakeCurrent
+        -Wl,--wrap=glGetIntegerv
+        -Wl,--wrap=glIsEnabled
+        -Wl,--wrap=glGetFloatv
+        -Wl,--wrap=glBlitFramebuffer
+        -Wl,--wrap=glDrawArrays
+        -Wl,--wrap=glTexImage2D
+        -Wl,--wrap=glActiveTexture
+        -Wl,--wrap=glBindTexture
+        -Wl,--wrap=n64c_dl_translate)
+    add_test(NAME n64c_f3d_clean_render COMMAND n64c_test_f3d_clean_render "${CMAKE_CURRENT_BINARY_DIR}/f3d-clean-render.json")
+    set_tests_properties(n64c_f3d_clean_render PROPERTIES LABELS "unit;image")
+    set_tests_properties(n64c_f3d_clean_render PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 
-        add_executable(n64c_test_capture_composed
-            "${fast3d_dir}/../tests/test_capture_composed.cpp"
-            "${fast3d_dir}/../boot/frame.c"
-            "${fast3d_dir}/../boot/frame_rig_off.c"
-            "${fast3d_dir}/../boot/missing.c"
-            "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
-        target_include_directories(n64c_test_capture_composed PRIVATE "${fast3d_dir}/.." "${fast3d_dir}")
-        target_link_libraries(n64c_test_capture_composed PRIVATE n64c_fast3d Threads::Threads)
-        target_compile_definitions(n64c_test_capture_composed PRIVATE RAGE_NATIVE_SETTINGS=1 RAGE_NO_SDK_AUDIO=1)
-        target_compile_options(n64c_test_capture_composed PRIVATE -Wall -Wextra -Werror)
-        if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32)
-            target_link_options(n64c_test_capture_composed PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
-        endif()
-        add_test(NAME n64c_capture_composed COMMAND n64c_test_capture_composed "${CMAKE_CURRENT_BINARY_DIR}/capture-composed")
-        set_tests_properties(n64c_capture_composed PROPERTIES LABELS "unit;image")
-        set_tests_properties(n64c_capture_composed PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+    add_executable(n64c_test_capture_composed
+        "${fast3d_dir}/../tests/test_capture_composed.cpp"
+        "${fast3d_dir}/../boot/frame.c"
+        "${fast3d_dir}/../boot/frame_rig_off.c"
+        "${fast3d_dir}/../boot/missing.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+    target_include_directories(n64c_test_capture_composed PRIVATE "${fast3d_dir}/.." "${fast3d_dir}")
+    target_link_libraries(n64c_test_capture_composed PRIVATE n64c_fast3d Threads::Threads)
+    target_compile_definitions(n64c_test_capture_composed PRIVATE RAGE_NO_SDK_AUDIO=1)
+    target_compile_options(n64c_test_capture_composed PRIVATE -Wall -Wextra -Werror)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32)
+        target_link_options(n64c_test_capture_composed PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
     endif()
+    add_test(NAME n64c_capture_composed COMMAND n64c_test_capture_composed "${CMAKE_CURRENT_BINARY_DIR}/capture-composed")
+    set_tests_properties(n64c_capture_composed PROPERTIES LABELS "unit;image")
+    set_tests_properties(n64c_capture_composed PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 endif()
 
 # The frame layer drawn into a real desktop-GL and a real OpenGL ES context on SDL's offscreen video driver
@@ -2144,11 +2100,11 @@ foreach(api gl es)
     set_tests_properties(n64c_frame_layer_${api} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 30)
 endforeach()
 
-if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(n64c_test_f3d_gles3_model "${fast3d_dir}/../tests/test_f3d_gles3_model.cpp")
     target_include_directories(n64c_test_f3d_gles3_model PRIVATE "${N64C_SHIM_DIR}")
     target_link_libraries(n64c_test_f3d_gles3_model PRIVATE n64compat SDL3::SDL3-static)
-    target_compile_definitions(n64c_test_f3d_gles3_model PRIVATE RAGE_NATIVE_SETTINGS=1 USE_OPENGLES=1)
+    target_compile_definitions(n64c_test_f3d_gles3_model PRIVATE USE_OPENGLES=1)
     target_compile_options(n64c_test_f3d_gles3_model PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_gles3_model COMMAND n64c_test_f3d_gles3_model)
     set_tests_properties(n64c_f3d_gles3_model PROPERTIES LABELS image)
@@ -2157,7 +2113,6 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(n64c_test_f3d_dynamic_lights_gl "${fast3d_dir}/../tests/test_f3d_dynamic_lights.cpp")
     target_include_directories(n64c_test_f3d_dynamic_lights_gl PRIVATE "${N64C_SHIM_DIR}")
     target_link_libraries(n64c_test_f3d_dynamic_lights_gl PRIVATE n64compat SDL3::SDL3-static)
-    target_compile_definitions(n64c_test_f3d_dynamic_lights_gl PRIVATE RAGE_NATIVE_SETTINGS=1)
     target_compile_options(n64c_test_f3d_dynamic_lights_gl PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_dynamic_lights_gl COMMAND n64c_test_f3d_dynamic_lights_gl)
     set_tests_properties(n64c_f3d_dynamic_lights_gl PROPERTIES LABELS unit)
@@ -2166,7 +2121,7 @@ if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(n64c_test_f3d_dynamic_lights_gles3 "${fast3d_dir}/../tests/test_f3d_dynamic_lights.cpp")
     target_include_directories(n64c_test_f3d_dynamic_lights_gles3 PRIVATE "${N64C_SHIM_DIR}")
     target_link_libraries(n64c_test_f3d_dynamic_lights_gles3 PRIVATE n64compat SDL3::SDL3-static)
-    target_compile_definitions(n64c_test_f3d_dynamic_lights_gles3 PRIVATE RAGE_NATIVE_SETTINGS=1 USE_OPENGLES=1)
+    target_compile_definitions(n64c_test_f3d_dynamic_lights_gles3 PRIVATE USE_OPENGLES=1)
     target_compile_options(n64c_test_f3d_dynamic_lights_gles3 PRIVATE -Wall -Wextra -Werror)
     add_test(NAME n64c_f3d_dynamic_lights_gles3 COMMAND n64c_test_f3d_dynamic_lights_gles3)
     set_tests_properties(n64c_f3d_dynamic_lights_gles3 PROPERTIES LABELS unit)
@@ -2196,9 +2151,6 @@ set_tests_properties(n64c_f3d_pak_wide PROPERTIES LABELS unit)
 # The render-target sync backend forwards to a recorder; no renderer or display required.
 add_executable(n64c_test_f3d_target_sync "${fast3d_dir}/../tests/test_f3d_target_sync.cpp")
 target_link_libraries(n64c_test_f3d_target_sync PRIVATE rage_fast3d)
-if(RAGE_NATIVE_SETTINGS)
-    target_compile_definitions(n64c_test_f3d_target_sync PRIVATE RAGE_NATIVE_SETTINGS=1)
-endif()
 target_compile_options(n64c_test_f3d_target_sync PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_target_sync COMMAND n64c_test_f3d_target_sync)
 set_tests_properties(n64c_f3d_target_sync PROPERTIES LABELS unit)
@@ -2206,9 +2158,6 @@ set_tests_properties(n64c_f3d_target_sync PROPERTIES LABELS unit)
 # A shader that fails to compile or link is reported, and the lights patch refuses a text without its anchors.
 add_executable(n64c_test_f3d_shader_build "${fast3d_dir}/../tests/test_f3d_shader_build.cpp")
 target_include_directories(n64c_test_f3d_shader_build PRIVATE "${N64C_SHIM_DIR}")
-if(RAGE_NATIVE_SETTINGS)
-    target_compile_definitions(n64c_test_f3d_shader_build PRIVATE RAGE_NATIVE_SETTINGS=1)
-endif()
 target_compile_options(n64c_test_f3d_shader_build PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_shader_build COMMAND n64c_test_f3d_shader_build)
 set_tests_properties(n64c_f3d_shader_build PROPERTIES LABELS unit)
@@ -2236,7 +2185,7 @@ if(BUILD_TESTING)
         add_test(NAME n64c_f3d_native_raster_${destination} COMMAND n64c_test_f3d_native_raster ${destination})
         set_tests_properties(n64c_f3d_native_raster_${destination} PROPERTIES LABELS unit)
     endforeach()
-    if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_executable(n64c_test_f3d_native_raster_gl "${fast3d_dir}/../tests/test_f3d_native_raster_gl.cpp"
             "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
         target_link_libraries(n64c_test_f3d_native_raster_gl PRIVATE n64c_fast3d)
@@ -2288,29 +2237,27 @@ target_compile_options(n64c_test_f3d_fit PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_fit COMMAND n64c_test_f3d_fit)
 set_tests_properties(n64c_f3d_fit PROPERTIES LABELS unit)
 
-if(RAGE_NATIVE_SETTINGS)
-    # The monitor model and the renderer registry: pure rules, then the live SDL list on the offscreen driver.
-    add_executable(n64c_test_f3d_display_model "${fast3d_dir}/../tests/test_f3d_display_model.cpp")
-    target_compile_options(n64c_test_f3d_display_model PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_f3d_display_model COMMAND n64c_test_f3d_display_model)
-    set_tests_properties(n64c_f3d_display_model PROPERTIES LABELS unit)
+# The monitor model and the renderer registry: pure rules, then the live SDL list on the offscreen driver.
+add_executable(n64c_test_f3d_display_model "${fast3d_dir}/../tests/test_f3d_display_model.cpp")
+target_compile_options(n64c_test_f3d_display_model PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_display_model COMMAND n64c_test_f3d_display_model)
+set_tests_properties(n64c_f3d_display_model PROPERTIES LABELS unit)
 
-    add_executable(n64c_test_f3d_gpu_registry "${fast3d_dir}/../tests/test_f3d_gpu_registry.cpp"
-                   "${fast3d_dir}/f3d_gpu_registry.c")
-    target_include_directories(n64c_test_f3d_gpu_registry PRIVATE "${fast3d_dir}")
-    target_link_libraries(n64c_test_f3d_gpu_registry PRIVATE ${CMAKE_DL_LIBS})
-    target_compile_options(n64c_test_f3d_gpu_registry PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_f3d_gpu_registry COMMAND n64c_test_f3d_gpu_registry)
-    set_tests_properties(n64c_f3d_gpu_registry PROPERTIES LABELS unit)
+add_executable(n64c_test_f3d_gpu_registry "${fast3d_dir}/../tests/test_f3d_gpu_registry.cpp"
+               "${fast3d_dir}/f3d_gpu_registry.c")
+target_include_directories(n64c_test_f3d_gpu_registry PRIVATE "${fast3d_dir}")
+target_link_libraries(n64c_test_f3d_gpu_registry PRIVATE ${CMAKE_DL_LIBS})
+target_compile_options(n64c_test_f3d_gpu_registry PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_gpu_registry COMMAND n64c_test_f3d_gpu_registry)
+set_tests_properties(n64c_f3d_gpu_registry PROPERTIES LABELS unit)
 
-    add_executable(n64c_test_f3d_display_sdl "${fast3d_dir}/../tests/test_f3d_display_sdl.cpp"
-                   "${fast3d_dir}/f3d_display_sdl.c")
-    target_include_directories(n64c_test_f3d_display_sdl PRIVATE "${fast3d_dir}")
-    target_link_libraries(n64c_test_f3d_display_sdl PRIVATE SDL3::SDL3-static)
-    target_compile_options(n64c_test_f3d_display_sdl PRIVATE -Wall -Wextra -Werror)
-    add_test(NAME n64c_f3d_display_sdl COMMAND n64c_test_f3d_display_sdl)
-    set_tests_properties(n64c_f3d_display_sdl PROPERTIES LABELS unit ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
-endif()
+add_executable(n64c_test_f3d_display_sdl "${fast3d_dir}/../tests/test_f3d_display_sdl.cpp"
+               "${fast3d_dir}/f3d_display_sdl.c")
+target_include_directories(n64c_test_f3d_display_sdl PRIVATE "${fast3d_dir}")
+target_link_libraries(n64c_test_f3d_display_sdl PRIVATE SDL3::SDL3-static)
+target_compile_options(n64c_test_f3d_display_sdl PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_display_sdl COMMAND n64c_test_f3d_display_sdl)
+set_tests_properties(n64c_f3d_display_sdl PROPERTIES LABELS unit ENVIRONMENT "SDL_VIDEODRIVER=offscreen")
 
 add_executable(n64c_test_f3d_tmem "${fast3d_dir}/../tests/test_f3d_tmem.cpp")
 target_compile_options(n64c_test_f3d_tmem PRIVATE -Wall -Wextra -Werror)
@@ -2344,7 +2291,7 @@ target_compile_options(n64c_test_f3d_brightness PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_brightness COMMAND n64c_test_f3d_brightness)
 set_tests_properties(n64c_f3d_brightness PROPERTIES LABELS unit)
 
-if(RAGE_NATIVE_SETTINGS AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     add_executable(n64c_test_f3d_title_fade_gl "${fast3d_dir}/../tests/test_f3d_title_fade.cpp")
     target_include_directories(n64c_test_f3d_title_fade_gl PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code")
     target_link_libraries(n64c_test_f3d_title_fade_gl PRIVATE ${FAST3D_OPENGL_TARGET} SDL3::SDL3-static)

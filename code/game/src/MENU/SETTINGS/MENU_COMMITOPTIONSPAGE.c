@@ -106,7 +106,6 @@ void Menu_CommitOptionsPage(void) {
 }
 
 void Menu_CommitCompactOptionsPage(void) {
-#ifdef RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_gameOptionsScreenState, CompactOptionsCommitContext *)->gammaSlider, void *));
 #else
@@ -114,53 +113,9 @@ void Menu_CommitCompactOptionsPage(void) {
     g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(g_gameOptionsScreenState->gammaSlider);
 #endif
 #line 65
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 62
-#endif
-    Shared_Game *options;
-    s32 value;
-
-#if __SIZEOF_POINTER__ > 4
-#if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_gameOptionsScreenState, CompactOptionsCommitContext *)->resolutionList, void *));
-    options = &g_gameSettings;
-    options->resolution = value;
-#else
-    value = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_gameOptionsScreenState, CompactOptionsCommitContext *)->bloodModeList, void *));
-    options = &g_gameSettings;
-    options->bloodMode = value;
-    options->resolution = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_gameOptionsScreenState, CompactOptionsCommitContext *)->resolutionList, void *));
-#endif
-    options->lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_gameOptionsScreenState, CompactOptionsCommitContext *)->gammaSlider, void *));
-#else
-#line 66
-#if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(g_gameOptionsScreenState->resolutionList);
-    options = &g_gameSettings;
-    options->resolution = value;
-#else
-    value = SmpButton_GetListSelection(g_gameOptionsScreenState->bloodModeList);
-    options = &g_gameSettings;
-    options->bloodMode = value;
-#if !RAGE_NATIVE_SETTINGS
-#line 78
-#endif
-    options->resolution = SmpButton_GetListSelection(g_gameOptionsScreenState->resolutionList);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 81
-#endif
-    options->lightingGamma = SmpSlider_GetSliderItem(g_gameOptionsScreenState->gammaSlider);
-#endif
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 82
-#endif
 }
 
 void Menu_CommitTabOptionsPage(void) {
-#ifdef RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, TabOptionsCommitContext *)->gammaSlider, void *));
 #else
@@ -168,51 +123,7 @@ void Menu_CommitTabOptionsPage(void) {
     g_gameSettings.lightingGamma = SmpSlider_GetSliderItem(g_optionsShortcutScreen->gammaSlider);
 #endif
 #line 88
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 85
-#endif
-    Shared_Game *options;
-    s32 value;
-
-#if __SIZEOF_POINTER__ > 4
-#if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, TabOptionsCommitContext *)->resolutionList, void *));
-    options = &g_gameSettings;
-    options->resolution = value;
-#else
-    value = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, TabOptionsCommitContext *)->bloodModeList, void *));
-    options = &g_gameSettings;
-    options->bloodMode = value;
-    options->resolution = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, TabOptionsCommitContext *)->resolutionList, void *));
-#endif
-    options->lightingGamma = SmpSlider_GetSliderItem(GUEST_GET(GUEST_GET(g_optionsShortcutScreen, TabOptionsCommitContext *)->gammaSlider, void *));
-#else
-#line 89
-#if defined(VERSION_DE)
-    value = SmpButton_GetListSelection(g_optionsShortcutScreen->resolutionList);
-    options = &g_gameSettings;
-    options->resolution = value;
-#else
-    value = SmpButton_GetListSelection(g_optionsShortcutScreen->bloodModeList);
-    options = &g_gameSettings;
-    options->bloodMode = value;
-#if !RAGE_NATIVE_SETTINGS
-#line 101
-#endif
-    options->resolution = SmpButton_GetListSelection(g_optionsShortcutScreen->resolutionList);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 104
-#endif
-    options->lightingGamma = SmpSlider_GetSliderItem(g_optionsShortcutScreen->gammaSlider);
-#endif
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 105
-#endif
 }
-#if RAGE_NATIVE_SETTINGS
 
 #include "PORT/NATIVE_OPTIONS.H"
 
@@ -239,4 +150,3 @@ int NativeOptions_GameMode(void) {
 int NativeOptions_IsBotSeated(int slot) {
     return g_gameSettings.slots[slot].enabled == 1 && g_gameSettings.slots[slot].controller == 1;
 }
-#endif

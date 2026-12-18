@@ -135,10 +135,8 @@ void Random_SetupRandomTeams(void) {
         }
     }
     g_gameSettings.counters.transitionActive = 1;
-#if RAGE_NATIVE_SETTINGS
     extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
     n64c_menu_sequence_begin();
-#endif
 #line 138
     game->local = 1;
     game->mode1E = 8;
@@ -150,7 +148,6 @@ void Random_SetupRandomTeams(void) {
     levelGoal->goal = arenas[Graphu64_NextRandom() % 4];
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_HARNESS.H"
 /* The seat's name as the cartridge names a joining player of that character and costume (Random_AddStageOpponent). */
 static void Random_NameHarnessSeat(Shared_PlayerSettingsRecord *player) {
@@ -223,4 +220,3 @@ void Random_SetupHarnessTeams(const NativeHarnessMatch *match, NativeHarnessMatc
     g_currentResultMode.kind = match->kind;
     g_currentResultMode.goal = match->level;
 }
-#endif

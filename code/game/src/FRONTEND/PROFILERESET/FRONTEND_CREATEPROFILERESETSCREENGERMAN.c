@@ -9,16 +9,13 @@
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_DISPATCHPROFILERESETEVENT.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if RAGE_NATIVE_SETTINGS
 #include "FRONTEND/TEXT_RENDER.H"
 extern int n64c_menu_title_take(void);
 extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
 extern s32 Frontend_HandleProfileResetConfirm(void *, void *, u32, s32);
-#endif
 #line 17
 
 /* 80408AC4_37.CPP */
-#if RAGE_NATIVE_SETTINGS
 /* The screen asks for the start button. The port takes any button, so the prompt says so. It is set once, when the
    screen builds its widget. */
 void Frontend_PrepareProfileResetPrompt(void *widgetNode) {
@@ -42,7 +39,6 @@ void Frontend_PrepareProfileResetPrompt(void *widgetNode) {
     widget->x = 0;
     widget->width = width;
 }
-#endif
 #if defined(VERSION_DE)
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
@@ -98,9 +94,7 @@ s32 Frontend_CreateProfileResetScreenGerman(MenuWidget *tree) {
 #line 60
     g_profileResetScreen->widget = Node_FindWidgetByResourceId(tree, 913);
 #endif
-#if RAGE_NATIVE_SETTINGS
     Frontend_PrepareProfileResetPrompt(Node_FindWidgetByResourceId(tree, 913));
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_profileResetScreen, Pulse *)->phase = 0;
 #else
@@ -158,12 +152,10 @@ s32 Frontend_PulseProfileResetWidget(s32 unused0, s32 unused1, s32 phaseStep) {
 #line 92
     extern Pulse *g_profileResetScreen;
 #endif
-#if RAGE_NATIVE_SETTINGS
     if (n64c_menu_title_take()) {
         enum { CONTROLLER_INPUT = 3 << 16, START_BUTTON = 13 };
         return Frontend_HandleProfileResetConfirm(0, 0, CONTROLLER_INPUT, START_BUTTON);
     }
-#endif
 #line 91
     if (g_selectionMessageStage >= 2) {
         return 0;
@@ -190,9 +182,7 @@ s32 Frontend_HandleProfileResetConfirm(void *first, void *second, u32 event, s32
         if (value != 13) {
             return 0;
         }
-#if RAGE_NATIVE_SETTINGS
         n64c_menu_sequence_end();
-#endif
 #line 123
         MarkMenuEventHandled();
         SmXlate_SwitchScreen(3);

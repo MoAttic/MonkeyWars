@@ -5,13 +5,9 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "COMMON/SHARED_MENUREPLY.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/REQUESTRECAT10.H"
 #include "PORT/NATIVE_OPTIONS.H"
 extern int n64c_enhanced_menus(void);
-#else
-#line 7
-#endif
 
 /* Resource ids of this screen are numbered per version: de -10, eu-x 4 relative to us. */
 static inline s32 tabRes(s32 id) {
@@ -40,7 +36,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
     Shared_OptionsScreen *finish;
     s32 *ready;
 
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *) == 0) {
 #else
@@ -49,10 +44,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
 #endif
         return 0;
     }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 35
-#endif
     if (g_selectionMessageStage <= 0) {
 #if __SIZEOF_POINTER__ > 4
         if ((Frontend_GetMenuImageState(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)) != 1) && ((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->state) == 0)) {
@@ -69,24 +60,11 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             Tsmos_ActivateControllerState();
             return 0;
         }
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
         cinemaState = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *) ? GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C : 0;
 #else
 #line 43
         cinemaState = g_cinemaSequenceState ? g_cinemaSequenceState->state3C : 0;
-#endif
-#else
-#line 42
-#if __SIZEOF_POINTER__ > 4
-        cinemaState = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *)->state3C;
-#else
-#line 42
-        cinemaState = g_cinemaSequenceState->state3C;
-#endif
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 42
 #endif
         if ((cinemaState == 1) && (Cinema_IsSequenceInWindow() == cinemaState)) {
 #if __SIZEOF_POINTER__ > 4
@@ -96,7 +74,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
 #endif
 #line 45
-#if RAGE_NATIVE_SETTINGS
             if (!n64c_enhanced_menus()) {
 #if __SIZEOF_POINTER__ > 4
                 Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->footer, SlotSelectionWidget *)), 0);
@@ -104,14 +81,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                 Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->footer), 0);
 #endif
             }
-#else
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->footer, SlotSelectionWidget *)), 0);
-#else
-#line 45
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->footer), 0);
-#endif
-#endif
 #line 46
 #if __SIZEOF_POINTER__ > 4
             Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->rumbleIcon, SlotSelectionWidget *)), 0);
@@ -127,7 +96,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             g_cinemaSequenceState->state3C = 0;
 #endif
         }
-#if RAGE_NATIVE_SETTINGS
         if (NativeOptions_TabSubmenuTransitionActive()) {
             s32 target;
 #if __SIZEOF_POINTER__ > 4
@@ -148,9 +116,7 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             }
             return 0;
         }
-#endif
         ready = &g_selectionMessageReply.ready;
-#if RAGE_NATIVE_SETTINGS
         /* Range events also reach this page while another screen covers it. */
         if (*ready == 1 && Menu_GetPreviousScreenOwner(-1) == GAME_PAGE_TAB_OPTIONS &&
             GetMenuScreenOwner() == GAME_PAGE_TAB_OPTIONS) {
@@ -170,13 +136,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             hasTabs = (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->leftTab) != 0 &&
                       (((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rightTab) != 0;
 #endif
-#else
-#line 50
-        if (*ready == 1) {
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 50
-#endif
             *ready = 0;
             if (g_selectionMessageReply.value != -1) {
 #if __SIZEOF_POINTER__ > 4
@@ -193,7 +152,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                 Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header), 0);
 #endif
 #line 55
-#if RAGE_NATIVE_SETTINGS
                 /* The pause rows and the TAB prompt stay hidden while an Options page covers this screen. */
                 NativeOptions_NoteTabSubmenuFocus(Menu_GetFocusedElementId());
 #if __SIZEOF_POINTER__ > 4
@@ -215,12 +173,10 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                     return 0;
                 }
                 NativeOptions_TabOptionsFrame(g_selectionMessageReply.value);
-#endif
                 MarkMenuEventHandled();
                 SmXlate_SwitchScreen(g_selectionMessageReply.value);
                 return 0;
             }
-#if RAGE_NATIVE_SETTINGS
             if (NativeOptions_TakeTabSubmenuReturn(hasTabs)) {
 #if __SIZEOF_POINTER__ > 4
                 Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 0);
@@ -245,7 +201,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
                 finish->pages = 4;
                 goto block_11;
             }
-#endif
 #if __SIZEOF_POINTER__ > 4
             Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->pakIcon, SlotSelectionWidget *)), 1);
 #else
@@ -260,7 +215,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
             Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->header), 1);
 #endif
 #line 61
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
             Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
 #else
@@ -268,9 +222,6 @@ s32 Menu_AnimateTabOptionsMenu(void) {
 #endif
             NativeOptions_TabOptionsFrame(-1);
             Menu_SetFocusedElement(NativeOptions_TabSubmenuReturnFocus(tabRes(893)));
-#else
-            Menu_SetFocusedElement(tabRes(893));
-#endif
             goto block_11;
         }
 block_11:
@@ -485,19 +436,10 @@ block_11:
             Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->rumbleIcon), 1);
 #endif
 #line 128
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
             Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 0);
 #else
             Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 0);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-            Widget_SetWidgetFlag08((GUEST_GET(((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->prompt, SlotSelectionWidget *)), 1);
-#else
-#line 128
-            Widget_SetWidgetFlag08((((Shared_OptionsScreen *)(g_optionsShortcutScreen))->prompt), 1);
-#endif
 #endif
 #line 129
 #if __SIZEOF_POINTER__ > 4

@@ -8,9 +8,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/AIPROFILE.H"
 #include "FRONTEND/FRONTEND_DISPATCHPAUSEMENUEVENT.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* 8042E080_78.CPP */
 #if defined(VERSION_EU_X)
@@ -117,14 +115,12 @@ extern void Tsmos_ActivateControllerState(void);
 extern void Frontend_InitMenuImage(struct MenuRules *, s32, s32, s32, s32);
 extern s32 Frontend_GetScreenMode(void);
 
-#if RAGE_NATIVE_SETTINGS
 #if defined(VERSION_DE)
 enum { PAUSE_QUIT_PANEL_ID = 972 };
 #elif defined(VERSION_EU_X)
 enum { PAUSE_QUIT_PANEL_ID = 982 };
 #else
 enum { PAUSE_QUIT_PANEL_ID = 978 };
-#endif
 #endif
 
 s32 Frontend_CreatePauseConfirmation(struct Pair14 *window) {
@@ -153,8 +149,6 @@ s32 Frontend_CreatePauseConfirmation(struct Pair14 *window) {
     } else if (Frontend_GetScreenMode() == 2) {
         window->first = 105;
     }
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_TagFullTargetBackdrop(window, PAUSE_QUIT_PANEL_ID);
-#endif
     return 0;
 }

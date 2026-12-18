@@ -21,9 +21,6 @@ nice cmake --build "$b/game" -j"$JOBS"
 ctest --test-dir "$b/game" -L unit --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L install --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L image --parallel "$JOBS" --output-on-failure
-# The 1:1 flavour (RAGE_NATIVE_SETTINGS off) must keep building: its window code is built here, warnings as errors.
-cmake --preset linux-gcc-seat -B "$b/seat" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
-nice cmake --build "$b/seat" --target n64c_fast3d -j"$JOBS"
 cmake --preset windows-i686-release -B "$b/win" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/win" --target ragewars -j"$JOBS"
 test -s "$b/win/ragewars.exe"

@@ -9,7 +9,6 @@
 #include "FRONTEND/FRONTEND_DISPATCHPAKPROFILEEVENT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
-#if RAGE_NATIVE_SETTINGS
 extern void PAKInterface_RelabelSlotRows(s32 player);
 extern void PAKInterface_UpdatePlayerControlRows(s32 player);
 
@@ -25,9 +24,6 @@ void Frontend_PakPointerRefresh(void)
     case 27: PAKInterface_UpdatePlayerControlRows(0); break;
     }
 }
-#else
-#line 10
-#endif
 
 /* 8042E080_64.CPP */
 /* Fills entry i of the 12-byte records at offset 0x2DF8 of the object g_pakProfileScreenState points to with

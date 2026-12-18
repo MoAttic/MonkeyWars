@@ -9,9 +9,7 @@
  * Each camera then takes the N64C_LAVA_MAX_LIGHTS clusters closest to it in one linear pass over the clusters
  * (n64c_lava_emit). The cost does not grow with the player count beyond one pass per camera, and no pair of clusters
  * or players is ever compared. The lights are N64C_LIGHT_LAVA, which a full frame gives up first, so lava never takes a
- * slot from combat. They go through the dynamic light sidecar, so the 1:1 mode (Dynamic Lighting off) shows none.
- *
- * Compiled only under RAGE_NATIVE_SETTINGS so Original builds stay byte-identical. */
+ * slot from combat. They go through the dynamic light sidecar, so turning Dynamic Lighting off shows none. */
 #ifndef N64C_LAVA_LIGHTS_H
 #define N64C_LAVA_LIGHTS_H
 

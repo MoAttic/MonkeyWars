@@ -69,11 +69,7 @@ void SetN64_DrawCreditsLines(void) {
                 OnScreen_DrawTextWithShadow(GUEST_WORD(s32, text),
 #endif
                               (f32)(g_hudReferenceViewportWidth * HUD_CREDITS_LEFT_MARGIN / HUD_REF_W),
-#if RAGE_NATIVE_SETTINGS
                               y,
-#else
-                              (f32)(s32)y,
-#endif
                               g_hudReferenceViewportWidth * HUD_PER_CREDITS_GRID_W, g_hudReferenceViewportHeight * HUD_PER_REF_H, 1, alpha,
                               g_creditsTextDrawingEnabled);
 #line 56

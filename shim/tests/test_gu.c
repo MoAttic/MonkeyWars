@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"gu:%d: %s\n",__LINE__,#x); exit(1); } } while (0)
-#if RAGE_NATIVE_SETTINGS
 static void gameplay_fov_tests(void)
 {
     struct GuestProjection {
@@ -168,15 +167,12 @@ static void cull_widening_tests(void)
     n64c_gu_set_cull_heightening(1.0f);
     CHECK(n64c_gu_cull_widening() == 1.0f && n64c_gu_cull_heightening() == 1.0f);
 }
-#endif
 
 int main(void)
 {
-#if RAGE_NATIVE_SETTINGS
     gameplay_fov_tests();
     viewmodel_fov_tests();
     cull_widening_tests();
-#endif
     struct { u32 before; u32 matrix[16]; u32 after; } out;
     memset(&out,0xA5,sizeof out);
     guMtxIdent(out.matrix);

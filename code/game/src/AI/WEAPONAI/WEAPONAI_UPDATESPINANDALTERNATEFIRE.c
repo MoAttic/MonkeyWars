@@ -107,9 +107,7 @@ extern short Playerai_GetWeaponAmmo(void *actor, int weaponId);
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, s32)
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
-#endif
 
 
 extern s32 SoundElement_PlaySoundAtPosition(s16, CVector3, int, s32);
@@ -295,11 +293,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
     attack->cueTimer -= g_frameElapsedTime;
     if (attack->cueTimer <= 0.0f) {
         attack->cueTimer += g_weaponAlternateChargeCueInterval;
-#if RAGE_NATIVE_SETTINGS
         if (((Shared_ActorView *)player)->remote == 0 && n64c_use_hd_weapon_models(g_playerWeaponClassMode)) {
-#else
-        if (((Shared_ActorView *)player)->remote == 0 && g_playerWeaponClassMode == 1) {
-#endif
 #if __SIZEOF_POINTER__ > 4
             Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->controller, struct AimPlayer *), 1017);
 #else

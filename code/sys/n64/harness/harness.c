@@ -253,12 +253,10 @@ static void pad_input(int port, OSContPad *pad, void *user)
     (void)user;
     if (port == 0) {
         HarnessView view = {HARNESS_OWNER_NONE, 0, -1};
-#if RAGE_NATIVE_SETTINGS
         const N64cMenuPresentation shown = n64c_menu_presentation();
         view.owner = shown.owner;
         view.match = shown.in_match;
         view.level = shown.in_match ? shown.level : -1;
-#endif
         if (run.script.status == HARNESS_RUNNING) {
             harness_script_poll(&run.script, &view, run.pads);
             atomic_store(&run.measuring, run.script.measuring);

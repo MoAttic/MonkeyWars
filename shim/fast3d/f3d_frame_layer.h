@@ -8,7 +8,6 @@ void DrawFrameLayer(SDL_Window* window);
 void ResetFrameLayerTiming();
 } // namespace N64c
 
-#if RAGE_NATIVE_SETTINGS
 namespace N64c {
 // Average two overlapping quarter-second samples of actual window swaps.
 class PresentedFrameRate {
@@ -23,4 +22,3 @@ private:
     int rate = -1;
 };
 } // namespace N64c
-#endif

@@ -159,7 +159,7 @@ static bool open_gl_window(const char* gameName, uint32_t width, uint32_t height
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     fullScreen = false;
-#if defined(__ANDROID__) && RAGE_NATIVE_SETTINGS
+#if defined(__ANDROID__)
     // SDLActivity enters immersive mode and enables display cutouts on fullscreen creation.
     window = SDL_CreateWindow(gameName, (int)width, (int)height, SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN);
     fullScreen = true;
@@ -315,7 +315,6 @@ void F3dWindow::OnContextBindFailure(void* user)
 void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, uint32_t width, uint32_t height,
                      int32_t, int32_t)
 {
-#if RAGE_NATIVE_SETTINGS
     // r_renderer and r_adapter: the registry lists what the machine offers and the choice resolves with a fallback
     // that ends at the software rasterizer, which Mesa serves through the same GL path.
     f3d_registry_build(&mRegistry, f3d_gpu_system_probe());
@@ -324,14 +323,11 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
                  mAdapterChoice.c_str(), f3d_renderer_name(mSelection.renderer),
                  mSelection.renderer_fell_back || mSelection.adapter_fell_back ? " (fell back)" : "");
     const bool softwareRequested = mSelection.renderer == F3D_RENDERER_SOFTWARE;
-#else
-    const bool softwareRequested = false;
-#endif
     // The software OpenGL: on x86_64 Windows Mesa's opengl32.dll in the software folder beside the game, when it is
-    // there; on Linux and Android Mesa's llvmpipe through LIBGL_ALWAYS_SOFTWARE (RAGE_NATIVE_SETTINGS builds).
+    // there; on Linux and Android Mesa's llvmpipe through LIBGL_ALWAYS_SOFTWARE.
 #if RAGE_GL_RUNTIME_IMPORT
     const bool softwareAvailable = software_gl_bundled();
-#elif RAGE_NATIVE_SETTINGS && !defined(_WIN32)
+#elif !defined(_WIN32)
     const bool softwareAvailable = true;
 #else
     const bool softwareAvailable = false;
@@ -382,10 +378,8 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
                 f3d_gl_format_fallback(opened, renderer, version, softwareLibrary.c_str(), line, sizeof line);
                 std::fprintf(stderr, "%s\n", line);
                 library = F3D_GL_LIBRARY_SOFTWARE;
-#if RAGE_NATIVE_SETTINGS
                 mSelection.renderer = F3D_RENDERER_SOFTWARE;
                 mSelection.renderer_fell_back = true;
-#endif
                 continue;
             }
             // The bundle would not load: the system driver's refusal stands.
@@ -416,9 +410,7 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
         std::fflush(stderr);
         std::exit(1);
     }
-#if RAGE_NATIVE_SETTINGS
     f3d_registry_note_active(&mRegistry, F3D_RENDERER_OPENGL, renderer);
-#endif
     // The crash report names the GPU from here on, whatever fails next.
     if (g_gl_known_hook)
         g_gl_known_hook(renderer ? renderer : "", version ? version : "");
@@ -436,9 +428,7 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
         std::fprintf(stderr, "f3d input: %s\n", SDL_GetError());
         std::exit(1);
     }
-#if RAGE_NATIVE_SETTINGS
     RefreshDisplays();
-#endif
     // Whether the swap can wait for the display at all is learned once here, while the interval is still ours to set
     // (the read-back is the truth: a driver without it fails the request). Nothing asks the driver again.
     int interval = 0;
@@ -517,18 +507,12 @@ void F3dWindow::GetOutputDimensions(uint32_t* width, uint32_t* height) const
 void F3dWindow::GetDimensions(uint32_t* width, uint32_t* height, int32_t* posX, int32_t* posY)
 {
     GetOutputDimensions(width, height);
-#if defined(__ANDROID__) || RAGE_NATIVE_SETTINGS
     // Render at the full output drawable across every aspect ratio (Hor+ wide, Vert+ portrait) with zero black bars.
     const FitSize fit = FitRenderSize(*width, *height);
     *width = fit.width;
     *height = fit.height;
-#endif
     *width = std::max<uint32_t>(1, *width);
     *height = std::max<uint32_t>(1, *height);
-#if !RAGE_NATIVE_SETTINGS
-    *width = std::max<uint32_t>(1, *width * (uint32_t)mRenderScale / 100);
-    *height = std::max<uint32_t>(1, *height * (uint32_t)mRenderScale / 100);
-#endif
     *posX = *posY = 0;
 }
 static bool Step(bool ok, const char* what, std::string& error)
@@ -694,11 +678,7 @@ bool F3dWindow::SetMode(int mode, uint32_t width, uint32_t height, std::string& 
 }
 bool F3dWindow::SetRenderScale(int percent, std::string& error)
 {
-#if RAGE_NATIVE_SETTINGS
     const bool supported = n64c_world_scale_valid(percent);
-#else
-    const bool supported = percent >= 25 && percent <= 100;
-#endif
     if (!supported) {
         error = "render scale " + std::to_string(percent) + "% is unsupported";
         return false;
@@ -749,28 +729,22 @@ Ship::WindowRect F3dWindow::GetPrimaryMonitorRect()
 }
 void F3dWindow::RefreshDisplays()
 {
-#if RAGE_NATIVE_SETTINGS
     f3d_display_enumerate(&mDisplays);
     const int index = f3d_display_resolve(&mDisplays, mMonitor);
     if (index >= 0)
         f3d_display_modes(mDisplays.display[index].id, &mModes);
     else
         mModes = F3dModeList{};
-#endif
 }
 
 SDL_DisplayID F3dWindow::TargetDisplay(int mode, SDL_DisplayID current)
 {
-#if RAGE_NATIVE_SETTINGS
     if (mode == N64C_WIN_WINDOWED)
         return current;
     RefreshDisplays();
     const int index = f3d_display_resolve(&mDisplays, mMonitor);
     if (index >= 0)
         return (SDL_DisplayID)mDisplays.display[index].id;
-#else
-    (void)mode;
-#endif
     return current;
 }
 

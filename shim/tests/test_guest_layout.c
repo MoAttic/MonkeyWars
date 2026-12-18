@@ -79,7 +79,6 @@ int main(void)
     CHECK(run_child(untagged_record,text,sizeof text)==78 && strstr(text,"boot-missing: record-layout-untagged"));
     CHECK(run_child(tag_until_full,text,sizeof text)==78 && strstr(text,"boot-missing: host-record-table-full"));
     CHECK(run_child(create_queues_until_full,text,sizeof text)==78 && strstr(text,"boot-missing: mesg-wait-table-full"));
-#if RAGE_NATIVE_SETTINGS
     /* Synchronous loads use different stack addresses across match starts.
      * Keep one queue live as more than a table of completion queues come and go. */
     n64c_guest_osCreateMesgQueue(queue_cells,queue_slots,1);
@@ -91,7 +90,6 @@ int main(void)
         CHECK(!n64c_mesg_queue_is_guest(queue) && n64c_mesg_queue_is_guest(queue_cells));
     }
     n64c_guest_release_queue(queue_cells);
-#endif
     CHECK(run_child(send_wide_host_pointer,text,sizeof text)==78 && strstr(text,"boot-missing: mesg-host-pointer"));
     /* a record is the layout it was tagged with: NULL is none, a tagged one is host until released */
     char local=0;

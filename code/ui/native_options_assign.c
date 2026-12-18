@@ -16,7 +16,6 @@
  * plays at once and stays in the Options session until Go Back asks APPLY CHANGES? as every page does. The value rows
  * are button rows whose value text this page writes itself, as the bindings page does, so a name is never cut by the
  * widget's 19 character list entries. */
-#if RAGE_NATIVE_SETTINGS
 #ifndef ASSIGN_RUNTIME
 
 enum { ASSIGN_SELECT_ROW, ASSIGN_PLUG_ROW, ASSIGN_INPUT_ROW, ASSIGN_REFRESH_ROW, ASSIGN_BACK_ROW,
@@ -324,4 +323,3 @@ static void assign_frame(OptLive *live)
 }
 
 #endif /* ASSIGN_RUNTIME */
-#endif /* RAGE_NATIVE_SETTINGS */

@@ -282,10 +282,8 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *moti
     motionState->table = &g_movingMotionDispatchTable;
 #endif
 #line 233
-#if __SIZEOF_POINTER__ > 4 && defined(RAGE_NATIVE_SETTINGS)
+#if __SIZEOF_POINTER__ > 4
     GUEST_SET_CB(motionState->update, &g_movingCallbackRomEntry);
-#elif __SIZEOF_POINTER__ > 4
-    GUEST_SET(motionState->update, &g_movingCallbackRomEntry);
 #else
 #line 233
     motionState->update = &g_movingCallbackRomEntry;
@@ -300,10 +298,8 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, ActorMotionState *moti
         actor->flags = flags2 | 0x10000000;
     }
     if ((actor->type == 1107) && (Cinema_GetSequenceRequest() == 111)) {
-#if __SIZEOF_POINTER__ > 4 && defined(RAGE_NATIVE_SETTINGS)
+#if __SIZEOF_POINTER__ > 4
         GUEST_SET_CB(motionState->secondaryUpdate, &g_triggeredVariantDrawRomEntry);
-#elif __SIZEOF_POINTER__ > 4
-        GUEST_SET(motionState->secondaryUpdate, &g_triggeredVariantDrawRomEntry);
 #else
 #line 243
         motionState->secondaryUpdate = &g_triggeredVariantDrawRomEntry;

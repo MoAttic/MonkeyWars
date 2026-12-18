@@ -26,8 +26,7 @@ set_source_files_properties(pak_name_entry_stubs.c PROPERTIES COMPILE_OPTIONS "-
 add_executable(test_pak_name_entry test_pak_name_entry.c pak_name_entry_stubs.c "${root}/code/ui/n64c_name_entry.c"
     ${game_files})
 target_include_directories(test_pak_name_entry PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
-target_compile_definitions(test_pak_name_entry PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2
-    RAGE_NATIVE_SETTINGS=1)
+target_compile_definitions(test_pak_name_entry PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(test_pak_name_entry PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -UNDEBUG -idirafter "${root}/code/game/include")
 target_link_options(test_pak_name_entry PRIVATE -Wl,--gc-sections)

@@ -13,7 +13,6 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/ALAUXBUS_S.H"
 #include "FRONTEND/SCREEN.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/MENU_INITIALIZEOPTIONSSCENE.H"
@@ -29,11 +28,7 @@ extern void Scene_CopyLevelName(Shared_World *, s32, char *, s32);
 extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
 extern void Stage_StartConfiguredMatch(void);
 extern s32 SmpSlider_GetTransitionMode(void *);
-#endif
 
-#if !RAGE_NATIVE_SETTINGS
-#line 15
-#endif
 extern GUEST_PTR_FIELD(void *) g_currentStagePreset;
 #define g_currentStagePreset STORAGE_VIEW(g_currentStagePreset, GUEST_FIELD(unsigned char *))
 
@@ -88,9 +83,7 @@ extern GUEST_PTR_FIELD(void *) g_playModeMenuState;
 
 extern s8 g_profileSlotEnabledFlags[];
 extern u8 g_profileUnlockGroupFlags[];
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_enable_all_unlocks(void);
-#endif
 extern void ScenarioSetup_SetCupCategory(int);
 extern void Random_SetSelectedStage(s32, s32);
 extern void Tsmos_SetIdleTimer(f32);
@@ -144,15 +137,8 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
     s32 groupA;
     s32 groupB;
     s32 groupC;
-#if !RAGE_NATIVE_SETTINGS
-#line 103
-    s32 mode;
-#line 103
-#endif
 
-#ifdef RAGE_NATIVE_SETTINGS
     Frontend_ResetMainMenuWhoosh();
-#endif
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(0, 0);
     counters->humanWon = 0;
@@ -193,13 +179,11 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         groupC = 1;
         groupB = 1;
     }
-#if RAGE_NATIVE_SETTINGS
     if (n64c_enable_all_unlocks()) {
         groupA = 1;
         groupB = 1;
         groupC = 1;
     }
-#endif
     layout = 0;
     if (groupC == 1) {
         layout = 3;
@@ -233,21 +217,7 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
         title->height = 104;
         break;
     }
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_ConfigureMainRows(menu, WID_42, WID_44, WID_46, WID_45, WID_4C, WID_47);
-#else
-#line 173
-    i = -1;
-    Focus_AdvanceActiveSlot(&i);
-    if (i < 0) {
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(menu, WID_4C), 1);
-    }
-    mode = Control_IsControllerConnected(0);
-    if (mode != 1 || Control_IsControllerConnected(1) != mode) {
-        Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(menu, WID_49), 1);
-    }
-#line 181
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, SmpFade_CreateFadeWidget(WID_42, 36));
 #else
@@ -262,15 +232,7 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
 #endif
     SmpButton_WrapButtonWidget(WID_45);
     SmpButton_WrapButtonWidget(WID_46);
-#if RAGE_NATIVE_SETTINGS
     SmpButton_WrapButtonWidget(WID_4C);
-#else
-#line 186
-    SmpButton_WrapButtonWidget(WID_49);
-    SmpButton_WrapButtonWidget(WID_4B);
-    SmpButton_WrapButtonWidget(WID_4C);
-#line 188
-#endif
     SmpButton_WrapButtonWidget(WID_47);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->title, Node_FindWidgetByResourceId(menu, WID_43));
@@ -315,7 +277,6 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
     return 0;
 }
 
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/QUICKPLAY.H"
 extern void Menu_SetQuickplayOptionsTransition(s32 active);
 extern void Join_ApplyQuickplayBotCharacters(const int *characters, s32 count);
@@ -402,9 +363,7 @@ void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, i
     for (i = 0; i < 9; i++) {
         g_gameSettings.menuToggles[i] = setup.weapons[i + 1];
     }
-#ifdef RAGE_NATIVE_SETTINGS
     Frontend_ResetMainMenuWhoosh();
-#endif
     ScenarioSetup_SetCupCategory(-1);
     Random_SetSelectedStage(setup.kind,
                             level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
@@ -520,23 +479,13 @@ void Frontend_PrepareTwoPlayerTrials(void) {
         if (g_localPlayerProfiles[i].player < 0) Player_InitializeProfileSlot(i);
     }
 }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 249
-#endif
 
 s32 Frontend_ApplyModeChoice(void) {
     Shared_PlayerSettingsRecord *status;
-#if !RAGE_NATIVE_SETTINGS
-#line 253
-    Shared_Game *settings;
-#line 253
-#endif
 
     s32 i;
 
     MarkMenuEventHandled();
-#ifdef RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     if (Frontend_MainMenuWhooshActive() ||
         SmpSlider_GetTransitionMode(GUEST_GET(GUEST_GET(g_playModeMenuState, OptionsScreen *)->music, void *)) == 2 ||
@@ -552,12 +501,7 @@ s32 Frontend_ApplyModeChoice(void) {
     if (Menu_GetFocusedElementId() == WID_4C) {
         Frontend_EnsureStatsProfile();
     }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 257
-#endif
     switch (Menu_GetFocusedElementId()) {
-#ifdef RAGE_NATIVE_SETTINGS
     case WID_45:
 #if __SIZEOF_POINTER__ > 4
         GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = OPT_PAGE_MULTIPLAYER;
@@ -577,66 +521,6 @@ s32 Frontend_ApplyModeChoice(void) {
     case MAIN_EXIT_ROW:
         Frontend_RequestMainMenuQuit();
         return 0;
-#else
-    #if defined(VERSION_EU_X)
-    case 71:
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 213
-#endif
-    case 69:
-#endif
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 26;
-#else
-#line 216
-        g_playModeMenuState->nextScreen = 26;
-#endif
-        g_gameSettings.controllerMode = 0;
-        break;
-#line 219
-    #if defined(VERSION_EU_X)
-    case 76:
-#else
-    case 73:
-#endif
-        settings = &g_gameSettings;
-        status = settings->playerSettings;
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 7;
-#else
-#line 226
-        g_playModeMenuState->nextScreen = 7;
-#endif
-        settings->controllerMode = 2;
-        for (i = 0; i < 2; i++) {
-            status[i].enabled = 1;
-            status[i].slot = i;
-            if (g_localPlayerProfiles[i].player < 0) {
-                Player_InitializeProfileSlot(i);
-            }
-        }
-        break;
-    #if defined(VERSION_EU_X)
-    case 72:
-#else
-    case 70:
-#endif
-        status = g_gameSettings.playerSettings;
-        status->enabled = 1;
-        status[0].slot = 0;
-        Player_InitializeProfile((char *)g_localPlayerProfiles);
-        PAKInterface_SetScreenPhase(7);
-#if __SIZEOF_POINTER__ > 4
-        GUEST_GET(g_playModeMenuState, OptionsScreen *)->nextScreen = 19;
-#else
-#line 246
-        g_playModeMenuState->nextScreen = 19;
-#endif
-        g_gameSettings.controllerMode = 1;
-        break;
-#line 248
-#endif
     #if defined(VERSION_EU_X)
     case 73:
 #else
@@ -728,9 +612,7 @@ s32 Frontend_ApplyModeChoice(void) {
 }
 
 s32 Frontend_DestroyPlayModeMenu(void) {
-#ifdef RAGE_NATIVE_SETTINGS
     Frontend_ResetMainMenuWhoosh();
-#endif
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_playModeMenuState, OptionsScreen *));
 #else
@@ -746,11 +628,9 @@ s32 Frontend_DestroyPlayModeMenu(void) {
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 void Frontend_PrepareCustomGame(void) {
     g_gameSettings.controllerMode = 0;
 }
-#endif
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)
 #if __has_include("../../../include/PORT/GUEST_CHECKS/SRC_FRONTEND_MENU_CHOICE_FRONTEND_INITPLAYMODEMENU_C.H")

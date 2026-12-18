@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The options screen (n64c_menu.h): model, settings file and pad steering. Host layer only; no SDL, no guest state. What
- * the Enhanced and the 1:1 edition do differently is in n64c_menu_native.c and n64c_menu_oracle.c, behind the hooks of
- * n64c_menu_edition.h. */
+/* The options screen (n64c_menu.h): model, settings file and pad steering. Host layer only; no SDL, no guest state.
+ * The native menu hooks live in n64c_menu_native.c behind n64c_menu_edition.h. */
 #include "n64c_menu_edition.h"
 #include "n64c_menu_pointer.h"
 #include "gfx/n64c_world_scale.h"

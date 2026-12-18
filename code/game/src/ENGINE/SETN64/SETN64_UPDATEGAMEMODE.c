@@ -9,9 +9,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/TRIPLE.H"
-#if RAGE_NATIVE_SETTINGS
 #include "renderer/r_interp.h"
-#endif
 extern f32 g_snapshotModeTransitionTimer;
 
 void SetN64_BeginModeTransition(GameSession *session, s32 targetMode) {
@@ -26,9 +24,7 @@ void SetN64_BeginModeTransition(GameSession *session, s32 targetMode) {
     if (Control_IsSnapshotActive() != 0) {
         session->timer = g_snapshotModeTransitionTimer;
     }
-#if RAGE_NATIVE_SETTINGS
     R_InterpGlobalReset();
-#endif
 }
 
 /** Set the state byte and linked value in a large object. */
@@ -42,7 +38,6 @@ typedef void (*SessionUpdateHandler)(void *);
 
 extern void SetN64_UpdateFrameTiming(void *world);
 
-#if RAGE_NATIVE_SETTINGS
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
@@ -101,7 +96,6 @@ static void SetN64_UpdateArenaSequence(s32 mode) {
     }
     n64c_menu_sequence_end();
 }
-#endif
 
 
 
@@ -123,7 +117,6 @@ void SetN64_UpdateGameMode(void *session) {
     fn = ((SessionHandlerRow *)g_sessionUpdateHandlers)[field].update;
 #endif
 #line 54
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_BootGameSettings();
     if (SetN64_SkipBootSequence(session)) {
         fn = 0;
@@ -133,16 +126,13 @@ void SetN64_UpdateGameMode(void *session) {
         SetN64_AdvanceBootOnPress(session);
         if (phase_before != 2 && ((GameSession *)session)->phase == 2) fn = 0;
     }
-#endif
 #line 54
     if (fn != 0) {
         fn(session);
         field = ((GameSession *)session)->mode;
     }
-#if RAGE_NATIVE_SETTINGS
     if (field >= 13 && field < 20 && !g_attractTimeoutEnabled && !g_gameSettings.counters.transitionActive)
         SetN64_UpdateArenaSequence(field);
-#endif
 #line 58
     if (field != 20 && g_gameModeTransitionFrames != 0) {
         g_gameModeTransitionFrames -= 1;

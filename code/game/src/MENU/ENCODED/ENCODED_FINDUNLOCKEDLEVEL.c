@@ -13,9 +13,7 @@
 extern u32 g_encodedCheatCharacterIndex;
 extern MenuPointerEntry g_encodedCheatLabelTable[];
 extern GUEST_FIELD(unsigned char *) g_unlockedLevelResultLabel;
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_enable_all_cheats(void);
-#endif
 
 s32 Encoded_SetTextEntryResultLabel(MenuLabelPointerView *labelItem) {
     if (g_encodedCheatCharacterIndex < 12) {
@@ -86,11 +84,7 @@ s32 Encoded_FindUnlockedLevel(s32 index, s32 step, s32 mode) {
             break;
         }
         flags = &g_gameSettings.unlockedLevels;
-#if RAGE_NATIVE_SETTINGS
         if ((*flags & mask) || n64c_enable_all_cheats()) {
-#else
-        if (*flags & mask) {
-#endif
             return index;
         }
         if (mode != 0) {

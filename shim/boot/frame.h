@@ -40,7 +40,6 @@ void n64c_boot_frame_presentation(const N64cPresentationSettings *start);
  * mode, render scale and widescreen, learns the display's sizes, reads back what the window really is and hands that, with the
  * presentation in force, to the settings host (n64c_settings_observe), then configures the screen with it. */
 void n64c_boot_frame_options(const N64cOptions *now);
-#if RAGE_NATIVE_SETTINGS
 /* Validate before staging the config. Publish to the camera and renderer after a successful save. */
 bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,char *error,size_t capacity);
 void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings);
@@ -53,7 +52,6 @@ void n64c_boot_frame_audio(const char *device,const char *channels,const char *s
 /* Monitor and audio output choices. Monitor moves Fullscreen and Borderless Window now, and audio changes reopen the
  * SDL3 playback stream live. Renderer and adapter take at the next start. On false (reason in error) output stays as it was. */
 bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *effective,char *error,size_t capacity);
-#endif
 /* The real window and render target: mode, size, render scale and widescreen together. On success *effective holds what the window
  * realized (read back: its drawable size and the render scale the target really has, which borderless and fullscreen make
  * differ from the request); on failure false with the reason in error and the window back as it was. */

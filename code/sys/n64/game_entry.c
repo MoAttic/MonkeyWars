@@ -9,7 +9,6 @@
 #include "update_check.h"
 #include "sys/sys_cpu_budget.h"
 #include "sys/sys_crash.h"
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_options.h"
 #include "native_settings_cvars.h"
 #include "native_settings.h"
@@ -57,7 +56,6 @@ static void open_mods(Com_Context *common, const char *user) {
     const char *mod = native_cvar_text(&common->cvars, "fs_game");
     Mods_Open(user, mod ? mod : "", save_mod);
 }
-#endif
 #include "frame.h"
 #include "os/n64c_host.h"
 #include "packaging/native/inst.h"
@@ -87,7 +85,6 @@ typedef struct {
     bool observed;
 } EntrySettings;
 
-#if RAGE_NATIVE_SETTINGS
 static Com_Context *boot_pak_common;
 static atomic_uint boot_paks;
 static atomic_int boot_pak_reply;
@@ -135,7 +132,6 @@ void n64c_boot_pak_ask(N64cPak pak, int enabled) {
 int n64c_boot_pak_answer(void) {
     return atomic_load(&boot_pak_reply);
 }
-#endif
 
 static void update_notice(void *context, const char *line) {
     (void)context;
@@ -146,7 +142,6 @@ static void record_crash_settings(const Com_Context *common) {
     if (!common)
         return;
     Sys_CrashRecordCvars(&common->cvars);
-#if RAGE_NATIVE_SETTINGS
     N64cControlSettings ctl;
     NativeControls_Get(&ctl);
     /* Reuse the settings writer so per-pad overrides and bindings stay complete. */
@@ -157,7 +152,6 @@ static void record_crash_settings(const Com_Context *common) {
     Sys_CrashSetConfigExtra(extra ? extra : "(controls snapshot unavailable)");
     free(extra);
     NativeJson_Free(document);
-#endif
 }
 
 static void on_binding_settings_changed(void *context) {
@@ -170,11 +164,7 @@ static bool save_settings(void *context, Com_Context *common, char *error, size_
         record_crash_settings(common);
         return true;
     }
-#if RAGE_NATIVE_SETTINGS
     snprintf(error, capacity, "Cannot save " RAGE_SETTINGS_FILE ".");
-#else
-    snprintf(error, capacity, "settings: cannot save " COM_CONFIG);
-#endif
     return false;
 }
 
@@ -204,7 +194,6 @@ static bool apply_resolution(void *context, const CL_Resolution *requested,
     return true;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* Reads every native cvar the menu shows. They are all registered before the load, so one that is missing stops the load by name. */
 static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
     static const struct { const char *name; size_t offset; } flags[] = {
@@ -260,11 +249,13 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
             options->output.renderer = i;
     memset(options->output.adapter, 0, sizeof options->output.adapter);
     if (strcmp(adapter, "auto"))
-        snprintf(options->output.adapter, sizeof options->output.adapter, "%s", adapter);
+        snprintf(options->output.adapter, sizeof options->output.adapter, "%.*s",
+                 (int)(sizeof options->output.adapter - 1), adapter);
     options->output.monitor = (int)strtol(display, NULL, 10);
     memset(options->output.audio_device, 0, sizeof options->output.audio_device);
     if (strcmp(audio_device, "auto"))
-        snprintf(options->output.audio_device, sizeof options->output.audio_device, "%s", audio_device);
+        snprintf(options->output.audio_device, sizeof options->output.audio_device, "%.*s",
+                 (int)(sizeof options->output.audio_device - 1), audio_device);
     options->output.speaker_layout = N64C_LAYOUT_AUTO;
     for (int i = 0; audio_channel_choices[i]; ++i)
         if (!strcmp(audio_channel_choices[i], audio_channels))
@@ -297,7 +288,6 @@ static bool game_values(const N64cGameSettings *game, char values[N64C_GAME_SETT
     }
     return true;
 }
-#endif
 
 static bool load_settings(void *context, N64cOptions *options) {
     EntrySettings *settings = context;
@@ -308,14 +298,10 @@ static bool load_settings(void *context, N64cOptions *options) {
     options->display = (N64cDisplaySettings){.width = (u32)display.width,
         .height = (u32)display.height, .fullscreen = display.fullscreen,
         .render_scale = display.render_scale, .widescreen = display.widescreen};
-#if RAGE_NATIVE_SETTINGS
     /* The Pak and mod choices the Game Options rows show are read from the same cvars (an Options NO puts them back). */
     boot_pak_read(&settings->resolution.common->cvars);
     Mods_Follow(native_cvar_text(&settings->resolution.common->cvars, "fs_game"));
     return read_native_options(&settings->resolution.common->cvars, options);
-#else
-    return true;
-#endif
 }
 
 static void observe_settings(void *context, const N64cOptions *realized) {
@@ -339,13 +325,8 @@ static bool put_back(Com_Context *common, const char *name, const char *value) {
     return false;
 }
 
-#if RAGE_NATIVE_SETTINGS
 static bool request_standard(void *context, const N64cOptions *requested,
                              N64cOptions *effective, char *error, size_t capacity) {
-#else
-static bool request_settings(void *context, const N64cOptions *requested,
-                             N64cOptions *effective, char *error, size_t capacity) {
-#endif
     EntrySettings *settings = context;
     Com_Context *common = settings->resolution.common;
     const N64cOptions prior = settings->effective;
@@ -354,22 +335,18 @@ static bool request_settings(void *context, const N64cOptions *requested,
         return false;
     }
     enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, WIDESCREEN, UNLOCK, CAP, VSYNC,
-#if RAGE_NATIVE_SETTINGS
         HUD, FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
         MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
         THREE_PLAYER_LAYOUT,
-#endif
         FIELDS };
     static const char *const names[FIELDS] = {
         "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_WIDESCREEN,
         CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC,
-#if RAGE_NATIVE_SETTINGS
         hud_cvar, frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
         enhanced_menus_cvar,
         remastered_look_cvar, menu_cursor_cvar, show_fps_cvar, skip_intro_cvar,
         enable_all_cheats_cvar, enable_all_unlocks_cvar, brightness_cvar, weapon_models_cvar,
         three_player_layout_cvar,
-#endif
     };
     char values[FIELDS][COM_VALUE], old[FIELDS][COM_VALUE];
     snprintf(values[WIDTH], COM_VALUE, "%u", requested->display.width);
@@ -381,7 +358,6 @@ static bool request_settings(void *context, const N64cOptions *requested,
         snprintf(error, capacity, "settings: invalid %s", CL_FPS_UNLOCK);
         return false;
     }
-#if RAGE_NATIVE_SETTINGS
     const struct { int wanted, current; } native[] = {
         [HUD - HUD] = {requested->hud_corners, prior.hud_corners},
         [FRAG_TAG_BUG - HUD] = {requested->frag_tag_bug, prior.frag_tag_bug},
@@ -435,7 +411,6 @@ static bool request_settings(void *context, const N64cOptions *requested,
         snprintf(values[i], COM_VALUE, "%d", wanted);
         native_changed |= wanted != native[i - HUD].current;
     }
-#endif
     for (size_t i = 0; i < FIELDS; ++i) {
         const Com_Cvar *var = Com_CvarFind(&common->cvars, names[i]);
         if (!var) {
@@ -449,7 +424,6 @@ static bool request_settings(void *context, const N64cOptions *requested,
         }
     }
     bool apply_standard = true;
-#if RAGE_NATIVE_SETTINGS
     char old_advanced[N64C_VIDEO_ADVANCED_FIELDS][COM_VALUE];
     const bool advanced_changed = memcmp(&prior.advanced_video, &requested->advanced_video,
                                          sizeof prior.advanced_video) != 0;
@@ -487,7 +461,6 @@ static bool request_settings(void *context, const N64cOptions *requested,
             snprintf(old_advanced[i], COM_VALUE, "%s", saved);
         }
     }
-#endif
     N64cOptions actual = *requested;
     if (apply_standard && !n64c_display_apply(&requested->display, &actual.display, error, capacity))
         return false;
@@ -507,7 +480,6 @@ static bool request_settings(void *context, const N64cOptions *requested,
             for (size_t i = 0; i < FIELDS; ++i)
                 if (!Com_CvarSet(&common->cvars, names[i], values[i]))
                     staged = false;
-#if RAGE_NATIVE_SETTINGS
         if (!apply_standard)
             for (size_t i = HUD; i < FIELDS; ++i)
                 if (native[i - HUD].wanted != native[i - HUD].current &&
@@ -526,12 +498,9 @@ static bool request_settings(void *context, const N64cOptions *requested,
             for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
                 if (strcmp(game_old[i], game_new[i]) && !Com_CvarSet(&common->cvars, game_setting_names[i], game_new[i]))
                     staged = false;
-#endif
         if (staged && save_settings(settings, common, error, capacity)) {
-#if RAGE_NATIVE_SETTINGS
             if (advanced_changed) n64c_advanced_video_commit(&actual.advanced_video);
             if (actual.brightness != prior.brightness) n64c_brightness_commit(actual.brightness);
-#endif
             observe_settings(settings, &actual);
             snprintf(settings->framerate.committed, sizeof settings->framerate.committed, "%s", values[UNLOCK]);
             *effective = actual;
@@ -539,20 +508,16 @@ static bool request_settings(void *context, const N64cOptions *requested,
         }
     }
     bool cvars_restored = true;
-#if RAGE_NATIVE_SETTINGS
     if (advanced_changed)
         for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
             cvars_restored &= put_back(common, advanced_names[i], old_advanced[i]);
     if (game_changed)
         for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
             cvars_restored &= put_back(common, game_setting_names[i], game_old[i]);
-#endif
     if (!apply_standard) {
-#if RAGE_NATIVE_SETTINGS
         for (size_t i = HUD; i < FIELDS; ++i)
             if (native[i - HUD].wanted != native[i - HUD].current)
                 cvars_restored &= put_back(common, names[i], old[i]);
-#endif
         if (!cvars_restored)
             snprintf(error, capacity, "settings: restoring the settings failed");
         return false;
@@ -575,7 +540,6 @@ static bool request_settings(void *context, const N64cOptions *requested,
     return false;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* r_renderer, r_adapter, r_display, s_device, s_channels and s_spatial as the cvars hold them for a request. */
 static bool output_values(const N64cOutputSettings *output, char values[6][COM_VALUE], char *error, size_t capacity) {
     if (output->renderer < 0 || output->renderer >= N64C_RENDERERS || output->monitor < 0 ||
@@ -642,14 +606,11 @@ static void boot_output(const Com_Cvars *vars) {
     n64c_boot_frame_output(renderer, adapter);
     n64c_boot_frame_audio(audio_device, audio_channels, audio_spatial);
 }
-#endif
 
 static void execute_commands(Com_Context *common) {
     Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
-#if RAGE_NATIVE_SETTINGS
     const char *scheme = native_cvar_text(&common->cvars, control_scheme_cvar);
     if (scheme) n64c_control_scheme_set(scheme[0] - '0');
-#endif
 }
 
 /* Event watches may also run on producer threads. Only the window thread owns
@@ -763,13 +724,11 @@ int main(int argc, char **argv) {
     (void)Sys_ApplyCpuBudgetHints(NULL);
     Com_RunLine runline;
     char error[COM_COMMAND_TEXT];
-#if RAGE_NATIVE_SETTINGS
     RageDebug_Boot();
     /* The harness variant reads its scenario options here and adds its settings to the run line (harness/harness.h). */
     const int harness = RageHarness_Boot(&argc, &argv);
     if (harness >= 0)
         return harness;
-#endif
     char **rest = calloc((size_t)argc + 1, sizeof *rest);
     int rest_argc = 0;
     if (!rest)
@@ -781,9 +740,7 @@ int main(int argc, char **argv) {
     }
     int result = entry_main(rest_argc, rest, &runline);
     free(rest);
-#if RAGE_NATIVE_SETTINGS
     result = RageHarness_Exit(result);
-#endif
     return result;
 }
 
@@ -875,19 +832,15 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             CL_FramerateInit(&settings.framerate, common, 0, NULL,
                 apply_framerate, save_settings, &settings) &&
             CL_FramerateInitDisplay(&common->cvars);
-#if RAGE_NATIVE_SETTINGS
     if (ready)
         ready = register_native_settings(&common->cvars) && register_quick_match(&common->cvars) &&
                 Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE);
-#endif
     if (ready)
         ready = Update_Register(&common->cvars);
     if (ready) {
         settings_bound = n64c_settings_bind(&settings, load_settings, request_settings, observe_settings);
-#if RAGE_NATIVE_SETTINGS
         if (settings_bound)
             n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN | N64C_VIDEO_ADVANCED);
-#endif
         bindings_bound = n64c_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
         ready = settings_bound && bindings_bound;
     }
@@ -895,7 +848,6 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         execute_commands(common);
         ready = !common->commands.length;
     }
-#if RAGE_NATIVE_SETTINGS
     if (ready && common->running) {
         ready = NativeSettings_Load(common) && Com_CommandAppend(&common->commands, "exec autoexec.cfg");
         if (ready) {
@@ -903,7 +855,6 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             ready = !common->commands.length;
         }
     }
-#endif
     if (ready && runline->count) {
         /* After the startup configs, before the settings are read: for this run only, never archived. */
         char line_error[COM_COMMAND_TEXT];
@@ -917,11 +868,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     }
     Com_FlushConsole(common);
     if (ready) {
-#if RAGE_NATIVE_SETTINGS
         ready = In_BindingMenuLoad(&settings.binding_menu, &settings.live);
-#else
-        ready = In_BindingsApply(&settings.bindings);
-#endif
         const Com_Cvar *fps = Com_CvarFind(&common->cvars, CL_FPS_UNLOCK);
         if (fps) {
             snprintf(settings.framerate.committed, sizeof settings.framerate.committed, "%s", fps->value);
@@ -929,11 +876,9 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             fprintf(stderr, "boot-config: cvar %s is not registered\n", CL_FPS_UNLOCK);
             ready = false;
         }
-#if RAGE_NATIVE_SETTINGS
         QuickMatchChoices quick;
         load_quick_match(&common->cvars, &quick);
         QuickMatch_Remember(&quick);
-#endif
     }
     uint32_t bytes = ready ? N64_RdramBytes(&common->cvars) : 0;
     if (!ready) {
@@ -947,12 +892,10 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     /* Opt in and off by default: reads the two cvars once, then works on its own thread. Never blocks the start. */
     (void)Update_Start(&common->cvars, inst_game.version, NULL, NULL, update_notice, NULL);
     if (common->running) {
-#if RAGE_NATIVE_SETTINGS
         open_mods(common, user);
         boot_pak_common = common;
         boot_pak_read(&common->cvars);
         boot_output(&common->cvars);
-#endif
         /* Hold SDL_INIT_EVENTS while dispatch_commands is watched so a video subsystem restart during software OpenGL
          * fallback does not tear down the event loop and drop the watch. */
         if (!SDL_InitSubSystem(SDL_INIT_EVENTS)) {
@@ -993,10 +936,8 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         free(args);
         SDL_RemoveEventWatch(dispatch_commands, common);
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
-#if RAGE_NATIVE_SETTINGS
         /* An Options menu the game left without Go Back still holds staged changes: the quit save writes them. */
         (void)NativeSettings_Commit(common);
-#endif
         /* Menu Quit and window close unwind through the shim's public game entry. */
         if (!result && !Com_Quit(common))
             result = 1;
@@ -1005,11 +946,9 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
 failed:
     result = refused ? 2 : 1;
 cleanup:
-#if RAGE_NATIVE_SETTINGS
     boot_pak_common = NULL;
     Mods_Close();
     mod_context = NULL;
-#endif
     if (bindings_bound)
         n64c_input_host_unbind();
     In_BindingMenuSetChangeHook(NULL, NULL);
@@ -1017,10 +956,8 @@ cleanup:
     if (settings_bound)
         n64c_settings_unbind();
     Com_Shutdown(common);
-#if RAGE_NATIVE_SETTINGS
     /* Host settings saves are queued for the writer thread: the last ones reach the disk before the exit. */
     (void)NativeSettings_Flush(); /* a failed save was already said on stderr by the writer */
-#endif
     free(common);
     Sys_CrashUninstall();
     return result;

@@ -104,7 +104,6 @@ void n64c_f3d_overlay(N64cF3d *f, const char *text, int selected_line, int max_s
 int n64c_f3d_is_software(const N64cF3d *f) { (void)f; return 0; }
 int n64c_f3d_last_deferred(const N64cF3d *f) { (void)f; return 0; }
 void n64c_f3d_widescreen(N64cF3d *f, int on) { (void)f; (void)on; }
-#if RAGE_NATIVE_SETTINGS
 int n64c_f3d_msaa_supported(N64cF3d *f, int samples) { (void)f; (void)samples; return 0; }
 void n64c_f3d_advanced_video(N64cF3d *f, int filter, int samples, int upscale_smooth)
 {
@@ -127,7 +126,6 @@ void n64c_f3d_tile_hashes(const N64cF3d *f, uint64_t *out)
     (void)f;
     for (unsigned i = 0; i < N64C_TRACE_TILES_X * N64C_TRACE_TILES_Y; i++) out[i] = 0;
 }
-#endif
 void n64c_f3d_vi_scanout(N64cF3d *f, N64cF3dScanout scanout) { (void)f; (void)scanout; }
 int n64c_f3d_display(N64cF3d *f, int mode, uint32_t width, uint32_t height, int percent, int *effective, char *error,
                      size_t capacity)

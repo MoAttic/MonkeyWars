@@ -524,7 +524,6 @@ void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 unusedDepth, f32 width,
             mode = 1;
         }
         Combine_SetCombineMode(mode);
-#if RAGE_NATIVE_SETTINGS
         if (g_combineImageRequiresChunks == 0 && rectangleWidth > 0.0f && rectangleHeight > 0.0f &&
             rightU >= leftU && bottomV >= topV) {
             extern void Rect_EmitTextureRectF(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1, f32 v1);
@@ -564,7 +563,6 @@ void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 unusedDepth, f32 width,
             }
             return;
         }
-#endif
 #line 261
         left = (s32) rectangleX;
         top = (s32) rectangleY;
@@ -654,10 +652,8 @@ void Combine_DrawTextureRectangleChunks(s32 x0, s32 y0, s32 x1, s32 y1, f32 u0, 
     u32 data;
     f32 fh;
     s32 intH;
-#if RAGE_NATIVE_SETTINGS
     s32 loadRows;
     s32 tileRows;
-#endif
 
     started = 0;
 #if __SIZEOF_POINTER__ > 4
@@ -797,27 +793,19 @@ void Combine_DrawTextureRectangleChunks(s32 x0, s32 y0, s32 x1, s32 y1, f32 u0, 
 #endif
     sStart = (s32)(u0 * (f32)w * g_textureRectangleCoordinateScales[1]);
     y = 0;
-#if RAGE_NATIVE_SETTINGS
     tileRows = chunk;
-#endif
     if (rows >= 0) {
         do {
-#if RAGE_NATIVE_SETTINGS
             if (y >= rows) {
                 break;
             }
             loadRows = (rows - y) < chunk ? (rows - y) : chunk;
             yNext = y + loadRows;
-#else
-            yNext = y + chunk;
-#endif
             yTop = y0 + (scale * (y * 0x400 - vOff) >> 10);
             yBot = y0 + (scale * (yNext * 0x400 - vOff) >> 10) - 0x400;
-#if RAGE_NATIVE_SETTINGS
             if (yNext >= rows && v1 >= v0 && yBot < y1) {
                 yBot = y1;
             }
-#endif
 #if __SIZEOF_POINTER__ > 4
             data = GUEST_GET(g_combineBoundImage, Texture *)->data + y * rowBytes;
 #else
@@ -830,11 +818,7 @@ void Combine_DrawTextureRectangleChunks(s32 x0, s32 y0, s32 x1, s32 y1, f32 u0, 
                 tOff = yTop;
                 yTop = yBot;
                 yBot = tOff;
-#if RAGE_NATIVE_SETTINGS
                 tOff = (loadRows - 1) * 0x400;
-#else
-                tOff = (chunk - 1) * 0x400;
-#endif
             }
             if (yTop <= y1 && y0 <= yBot) {
                 if (yTop < y0) {
@@ -844,13 +828,8 @@ void Combine_DrawTextureRectangleChunks(s32 x0, s32 y0, s32 x1, s32 y1, f32 u0, 
                 if (y1 < yBot) {
                     yBot = y1;
                 }
-#if RAGE_NATIVE_SETTINGS
                 {
                     s32 activeRows = loadRows;
-#else
-                {
-                    s32 activeRows = chunk;
-#endif
                 if (g_combineImageRequiresChunks == 0) {
                     switch (bpp) {
                     case 4:
@@ -1033,7 +1012,6 @@ void Combine_DrawTextureRectangleChunks(s32 x0, s32 y0, s32 x1, s32 y1, f32 u0, 
 #endif
                         break;
                     case 8:
-#if RAGE_NATIVE_SETTINGS
                         if (!started || tileRows != activeRows) {
                             if (!started) {
                                 started = 1;
@@ -1060,35 +1038,6 @@ void Combine_DrawTextureRectangleChunks(s32 x0, s32 y0, s32 x1, s32 y1, f32 u0, 
 #endif
                             tileRows = activeRows;
                         }
-#else
-                        if (!started) {
-                            started = 1;
-#if __SIZEOF_POINTER__ > 4
-                            gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_CI, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#else
-#line 479
-                            gDPSetTile(g_displayListCursor++, G_IM_FMT_CI, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                            gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_CI, G_IM_SIZ_8b, (stride + 7) >> 3, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#else
-#line 480
-                            gDPSetTile(g_displayListCursor++, G_IM_FMT_CI, G_IM_SIZ_8b, (stride + 7) >> 3, 0, G_TX_RENDERTILE, 0, G_TX_CLAMP, 0, 0, G_TX_CLAMP, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                            gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (stride - 1) * 4, (activeRows - 1) * 4);
-#else
-#line 481
-                            gDPSetTileSize(g_displayListCursor++, G_TX_RENDERTILE, 0, 0, (stride - 1) * 4, (activeRows - 1) * 4);
-#endif
-#if __SIZEOF_POINTER__ > 4
-                            gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 482
-                            gDPPipeSync(g_displayListCursor++);
-#endif
-                        }
-#endif
 #if __SIZEOF_POINTER__ > 4
                         gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else

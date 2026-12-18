@@ -85,9 +85,7 @@ static void route_stderr_to_logcat(void) {
 }
 
 static int run_game(int argc, char **argv) {
-#if RAGE_NATIVE_SETTINGS
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
-#endif
     const int result = rage_game_main(argc, argv);
     SDL_Log("game: exit %d", result);
     return result;

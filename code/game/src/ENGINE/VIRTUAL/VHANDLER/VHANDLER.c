@@ -1,6 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "n64c_guest_os.h"
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
 #include "core/n64c_completion_queue.h"
 #endif
 #include "COMMON/OWNERRECAT8V2.H"
@@ -725,9 +725,7 @@ void *Vhandler_AllocateVirtualRegion(s32 sourceAddress, s32 unusedArgument, s32 
       unusedPointer = (void *)(__UINTPTR_TYPE__)replyMsg;
     }
     n64c_guest_unpin(bpin);
-#if RAGE_NATIVE_SETTINGS
     n64c_guest_release_queue(completionQueueStorage);
-#endif
     n64c_guest_unpin(qpin);
     return unusedPointer;
   }
@@ -773,9 +771,7 @@ void Vhandler_FreeVirtualRegion(s32 regionHandle) {
         osRecvMesg(completionQueueStorage, &replyMsg, 1);
         unusedPointer = GUEST_PTR(replyMsg, void *);
         n64c_guest_unpin(bpin);
-#if RAGE_NATIVE_SETTINGS
         n64c_guest_release_queue(completionQueueStorage);
-#endif
         n64c_guest_unpin(qpin);
         Cache_ReleaseResource(0, GUEST_GET(((Draw *)(unusedPointer))->model, void *));
     }

@@ -25,7 +25,6 @@ static N64cGfxMem begin(int word_order)
     return (N64cGfxMem){ram, sizeof ram - 1, word_order};
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void test_hud_markers_after_root_branch(void)
 {
     N64cGfxMem mem = begin(0);
@@ -123,7 +122,6 @@ static void test_markers_of_many_views(void)
     }
     n64c_dl_arena_free(&arena);
 }
-#endif
 
 static N64cGfxMem make_replay_records(int word_order)
 {
@@ -509,9 +507,7 @@ static void test_inherited_color_image(void)
     const uintptr_t *root = n64c_dl_translate(mem, 0x1100, arena, stats, hooks);
     CHECK(root != NULL);
     CHECK(stats->draws_before_color_image);
-#if RAGE_NATIVE_SETTINGS
     CHECK(stats->writes_inherited_color);
-#endif
     if (root) {
         CHECK(op(root) == 0xE4);
         CHECK(op(root + 6) == 0xFF);
@@ -519,7 +515,6 @@ static void test_inherited_color_image(void)
     }
     CHECK(seen[0] == 2);
     CHECK(seen[1] == 0xD000);
-#if RAGE_NATIVE_SETTINGS
     n64c_dl_arena_reset(arena);
     at = 0x1200;
     cmd(0xFE000000u, 0x80008000);
@@ -530,7 +525,6 @@ static void test_inherited_color_image(void)
     CHECK(n64c_dl_translate(mem, 0x1200, arena, stats, hooks) != NULL);
     CHECK(stats->draws_before_color_image);
     CHECK(!stats->writes_inherited_color);
-#endif
     n64c_dl_arena_free(arena);
 }
 
@@ -610,7 +604,6 @@ static void test_matrix_hook(void)
     CHECK((seen_cmd[0][0] & 0xFF) == 0x3 && (seen_cmd[1][0] & 0xFF) == 0x1 && (seen_cmd[2][0] & 0xFF) == 0x2);
     n64c_dl_arena_free(&arena);
 }
-#if RAGE_NATIVE_SETTINGS
 /* The game tags the weapon's commands in its own list so Fast3D enables viewmodel dynamic lighting. */
 static void test_weapon_tags_in_the_list(void)
 {
@@ -638,7 +631,6 @@ static void test_weapon_tags_in_the_list(void)
     }
     n64c_dl_arena_free(&arena);
 }
-#endif
 static void test_texrect_passthrough(void)
 {
     N64cGfxMem mem = begin(0);
@@ -922,7 +914,6 @@ static void test_zero_dxt_cache(void)
     CHECK(!arena.textures && !arena.blocks);
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* Enhanced Menus: the grade reaches only the draws between a menu begin and a menu end marker. */
 enum { BROWN_RGBA = 0x8A5A2AFFu, PRIM = 0xFA, ENV = 0xFB, FILL = 0xF7 };
 static uintptr_t menu_marker_word(void) { return N64C_DL_MARKER; }
@@ -1110,16 +1101,13 @@ static void test_copy_operands_and_bindings(void)
     CHECK(cimg_sub && cimg_sub[3] == 99);
     n64c_dl_arena_free(&arena);
 }
-#endif
 
 int main(void)
 {
-#if RAGE_NATIVE_SETTINGS
     test_menu_grade_sections();
     test_menu_grade_off_is_exact();
     test_menu_grade_whole_walk();
     test_copy_operands_and_bindings();
-#endif
     test_host_extension_boundary();
     test_draw_trace();
     test_draw_trace_precision();
@@ -1129,9 +1117,7 @@ int main(void)
     test_color_image_hook();
     test_inherited_color_image();
     test_matrix_hook();
-#if RAGE_NATIVE_SETTINGS
     test_weapon_tags_in_the_list();
-#endif
     test_zero_dxt_golden();
     test_zero_dxt_draw_state();
     test_zero_dxt_cache();
@@ -1139,11 +1125,9 @@ int main(void)
     test_replay_records();
     test_native_branch_z();
     test_branch_path_leaves_no_rdp_state();
-#if RAGE_NATIVE_SETTINGS
     test_hud_markers_after_root_branch();
     test_stale_marker_inside_texrect_does_not_wedge();
     test_markers_of_many_views();
-#endif
     test_cut_list();
     if (fails)
         return 1;

@@ -134,7 +134,6 @@ extern unsigned char g_trialCatalogueStages[];
    word+2 (the table symbol g_trialCatalogueStageIdLowHalves) is only its low half on big-endian MIPS. */
 #define entryWindowKey(index) ((u16)g_trialCatalogueStages[index].id)
 
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/INTEGERSTATE530.H"
 enum { TRIAL_CATALOGUE_COUNT = 36, TRIAL_COMPACT_OPTIONS = TRIAL_CATALOGUE_COUNT };
 
@@ -189,9 +188,6 @@ int Frontend_TrialPointerSelect(int index)
     SoundElement_PlayFlatSound(3709);
     return 1;
 }
-#else
-#line 127
-#endif
 
 extern void Random_SetSelectedStage(s32, s32);
 
@@ -624,14 +620,12 @@ s32 CTrialCatalogue_ConfirmTrialStage(void) {
     selection = g_trialCatalogueScreen->selection;
 #endif
     Random_SetSelectedStage(g_trialCatalogueStages[selection].first, g_trialCatalogueStages[selection].second);
-#ifdef RAGE_NATIVE_SETTINGS
     /* Screen 25 confirms the trial over the catalogue and takes no options shortcut. The Enhanced edition hides the
      * OPTIONS cue the catalogue keeps, which the cartridge leaves under the prompt. */
 #if __SIZEOF_POINTER__ > 4
     Widget_SetWidgetFlag08(GUEST_GET(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->item, void *), 0);
 #else
     Widget_SetWidgetFlag08(g_trialCatalogueScreen->item, 0);
-#endif
 #endif
     Random_SetMenuChoiceResult(25);
     return 0;

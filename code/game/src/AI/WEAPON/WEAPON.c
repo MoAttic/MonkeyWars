@@ -43,9 +43,7 @@ extern void Player_ReleaseObjectHandles(void *);
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, struct WeaponGlobalRuntimeView)
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_use_hd_weapon_models(int player_weapon_class_mode);
-#endif
 
 /* 80231F5C_5.CPP */
 void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect) {
@@ -639,11 +637,7 @@ void Weapon_ApplyScaledSideYaw(void *obj, Event *event) {
 #endif
 #line 458
 
-#if RAGE_NATIVE_SETTINGS
     if (n64c_use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
-#else
-    if (g_playerWeaponClassMode.classMode == 1) {
-#endif
         if (event->side == 2) {
             YawMatrixLocal(obj, -v);
         }
@@ -692,11 +686,7 @@ void Weapon_InitializeChargeAndStartupCues(Shared_ActorView *actorView, WeaponFi
 #line 494
     fireState->cueTimer = 0;
     if ((cueOwner->remote == 0) &&
-#if RAGE_NATIVE_SETTINGS
         n64c_use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
-#else
-        (g_playerWeaponClassMode.classMode == 1)) {
-#endif
 #if __SIZEOF_POINTER__ > 4
         Playerai_DispatchWeaponFireEffect(GUEST_GET(actorView->self, struct AimPlayer *), 1017);
 #else
@@ -750,11 +740,7 @@ void Weapon_ApplySideDependentYaw(void *object, Event *event) {
 #endif
 #line 520
     mode = g_playerWeaponClassMode.classMode;
-#if RAGE_NATIVE_SETTINGS
     if (n64c_use_hd_weapon_models(mode)) {
-#else
-    if (mode == 1) {
-#endif
         switch (event->side) {
         case 1:
             YawMatrixLocal(object, -speed);
@@ -799,11 +785,7 @@ void Weapon_EnterChargeStateWithCues(Shared_ActorView *actor, WeaponFireState *f
     } else {
         fireState->cueTimer = g_weaponChargeEntryCueAndRate[0];
         if ((((Shared_ActorView *)player)->remote == 0) &&
-#if RAGE_NATIVE_SETTINGS
             n64c_use_hd_weapon_models(g_playerWeaponClassMode.classMode)) {
-#else
-            (g_playerWeaponClassMode.classMode == 1)) {
-#endif
 #if __SIZEOF_POINTER__ > 4
             Playerai_DispatchWeaponFireEffect(GUEST_GET(actor->self, struct AimPlayer *), 1019);
 #else

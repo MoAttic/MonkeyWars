@@ -12,13 +12,6 @@ if(TARGET rw_renderer)
     file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.c")
     list(APPEND n64compat_sources ${n64compat_render_sources})
 endif()
-list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/input/n64c_look.c" "${N64C_SHIM_DIR}/gfx/n64c_lights.c"
-    "${N64C_SHIM_DIR}/gfx/n64c_particle_lights.c" "${N64C_SHIM_DIR}/gfx/n64c_lava_lights.c"
-    "${N64C_SHIM_DIR}/input/n64c_mouse.c")
-# The input adapter and the options screen are a shared core and one unit per edition (n64c_input_edition.h and
-# n64c_menu_edition.h): exactly one edition unit of each joins the build, and the core knows no edition.
-list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/input/n64c_input_native.c" "${N64C_SHIM_DIR}/input/n64c_input_oracle.c"
-    "${N64C_CODE_DIR}/ui/n64c_menu_native.c" "${N64C_CODE_DIR}/ui/n64c_menu_oracle.c")
 if(RAGE_NO_SDK_AUDIO)
     list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/audio/n64c_audio.c")
 endif()
@@ -33,11 +26,6 @@ foreach(unit IN LISTS n64c_debug_units)
     endif()
 endforeach()
 include("${CMAKE_CURRENT_LIST_DIR}/afile.cmake")
-if(RAGE_NATIVE_SETTINGS)
-    list(APPEND n64compat_sources "${N64C_SHIM_DIR}/input/n64c_input_native.c" "${N64C_CODE_DIR}/ui/n64c_menu_native.c")
-else()
-    list(APPEND n64compat_sources "${N64C_SHIM_DIR}/input/n64c_input_oracle.c" "${N64C_CODE_DIR}/ui/n64c_menu_oracle.c")
-endif()
 add_library(n64compat STATIC ${n64compat_sources})
 if(RAGE_DEBUG_SWITCHES)
     set_property(SOURCE "${N64C_SHIM_DIR}/debug/n64c_debug_switches.c" APPEND
@@ -53,17 +41,10 @@ if(RAGE_NO_SDK_AUDIO)
 else()
     target_link_libraries(n64compat PUBLIC n64compat_audio)
 endif()
-if(RAGE_NATIVE_SETTINGS)
-    target_sources(n64compat PRIVATE "${N64C_SHIM_DIR}/input/n64c_look.c" "${N64C_SHIM_DIR}/gfx/n64c_lights.c"
-        "${N64C_SHIM_DIR}/gfx/n64c_particle_lights.c" "${N64C_SHIM_DIR}/gfx/n64c_lava_lights.c"
-        "${N64C_SHIM_DIR}/input/n64c_mouse.c")
-    # The options structs cross the seam between the shim, the game and its tests.
-    target_compile_definitions(n64compat PUBLIC RAGE_NATIVE_SETTINGS=1)
-    # The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and
-    # symbols, so a consumer links the shim without the game build.
-    if(TARGET rw_native_controls)
-        target_link_libraries(n64compat PRIVATE rw_native_controls)
-    endif()
+# The shim reads the controls store through native_controls.h: the port's rw_native_controls provides it, headers and
+# symbols, so a consumer links the shim without the game build.
+if(TARGET rw_native_controls)
+    target_link_libraries(n64compat PRIVATE rw_native_controls)
 endif()
 if(TARGET SDL3::SDL3-static)
     target_link_libraries(n64compat PRIVATE SDL3::SDL3-static)

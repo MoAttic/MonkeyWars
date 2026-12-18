@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Fast3D OpenGL/GLES3 clean subtle 2D/text upscaling with half-texel UV clamping,
  * premultiplied-alpha edge interpolation, and dynamic procedural drop shadow pass.
- * Compiled under RAGE_NATIVE_SETTINGS for runtime Fast3D rendering; pure math and
+ * Used for runtime Fast3D rendering; pure math and
  * shader-patching helpers remain available for unit and offscreen GPU tests. */
 #ifndef N64C_F3D_2D_ENHANCE_H
 #define N64C_F3D_2D_ENHANCE_H

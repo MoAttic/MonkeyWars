@@ -84,19 +84,10 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     Graphu64_SubtractVectors(&cameraOffset, &camera->position,
                   &owner->position);
     distanceSquared = cameraOffset.x * cameraOffset.x + cameraOffset.y * cameraOffset.y + cameraOffset.z * cameraOffset.z;
-#if RAGE_NATIVE_SETTINGS
     {
         extern u32 n64c_f32_to_u32(f32);
         unsignedDistanceSquared = (s32)n64c_f32_to_u32(distanceSquared);
     }
-#else
-    threshold = g_staticObjectFadeThresholdAndAlpha[0];
-    if (!(threshold <= distanceSquared)) {
-        unsignedDistanceSquared = (s32)distanceSquared;
-    } else {
-        unsignedDistanceSquared = (s32)(distanceSquared - threshold) | 0x80000000;
-    }
-#endif
 #if __SIZEOF_POINTER__ > 4
     descriptor = GUEST_GET(owner->descriptor, StaticModelAnimationDescriptor *);
 #else

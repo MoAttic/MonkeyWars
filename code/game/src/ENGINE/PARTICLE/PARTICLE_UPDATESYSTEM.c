@@ -498,7 +498,6 @@ extern void Geometry_SetColorDither(s32 ditherMode);
 extern s32 Visdata_TestBoxAgainstFrustum(CQuatern *planes, Box *box);
 extern void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view);
 extern void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_lights.h"
 #include "gfx/n64c_particle_lights.h"
 #include "PORT/PARTICLE_PASS.H"
@@ -531,11 +530,6 @@ static s32 particle_is_shot_by_view(const Shared_Particle *particle, const Gamep
     return GUEST_GET(GUEST_GET(owner->player, const struct Player *)->camera, const GameplayCamera *) == view;
 }
 void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view, ParticlePass pass) {
-#else
-#define PARTICLE_BUILD_FOR_PASS(particle, out, camera, depth) Particle_BuildMatrix((particle), (out), (camera), (depth))
-#line 306
-void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
-#endif
     Box box;
     CVector3 transformed;
     DrawParticle *node;
@@ -584,7 +578,6 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
         for (node = world->render.head; node != 0; node = node->next) {
 #endif
 #line 324
-#if RAGE_NATIVE_SETTINGS
             /* Deployed mines, traps and waiting napalm gel shine no dynamic light, seen or not: the pool light the
              * game allocated for one is dropped from the frame Defs_SetupPointLights built. */
             if (node->particle.handle != 0 && n64c_particle_light_dark((unsigned)node->particle.inst.type)) {
@@ -594,9 +587,6 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
                                               particle_is_view_weapon_effect(&node->particle, view))) {
                 continue;
             }
-#else
-#line 323
-#endif
             visible = 0;
             built = node->particle.flags & 0x100000;
             if (node->particle.inst.region == 0) {
@@ -663,7 +653,6 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
 #endif
 #line 371
                     else Particle_DrawSprite(&node->particle, view);
-#if RAGE_NATIVE_SETTINGS
                     {
                         /* Art-directed per-use-case particle lighting: blend particle RGB with each effect's
                          * artistic color temperature, falloff curve, wall-wrap diffuse, and shadow flag.
@@ -719,9 +708,6 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
                             }
                         }
                     }
-#else
-#line 371
-#endif
 #if __SIZEOF_POINTER__ > 4
                     if (GUEST_GET(node->particle.desc, struct Shared_ParticleDesc *)->flags & 0x100000) {
 #else
@@ -791,11 +777,9 @@ void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
 #endif
     }
 }
-#if RAGE_NATIVE_SETTINGS
 void Particle_DrawRenderList(ParticleDrawWorld *world, GameplayCamera *view) {
     Particle_DrawRenderListPass(world, view, ParticlePass_All());
 }
-#endif
 
 #include "TYPES.H"
 #include "COMMON/SHAREDPLAYER.H"

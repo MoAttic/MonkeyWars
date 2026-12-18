@@ -404,21 +404,17 @@ fast3d_patch([=[    GfxDrawRectangle(ulx, uly, lrx, lry);
     mRdp->first_tile_index = saved_tile;
     mRdp->combine_mode = saved_combine_mode;
 }
-]=] [=[#if RAGE_NATIVE_SETTINGS
-    unsigned n64c_wide_tex = N64c::WideNone;
+]=] [=[    unsigned n64c_wide_tex = N64c::WideNone;
     if (N64c::g_wide_full_rect) {
         n64c_wide_tex |= N64c::WideFullTexRect(ulx, lrx, dsdx, 2 * HALF_SCREEN_WIDTH(mActiveFrameBuffer), N64C_WIDE_K);
         n64c_wide_tex |= N64c::WideFullTexRect(uly, lry, dtdy, 2 * HALF_SCREEN_HEIGHT(mActiveFrameBuffer), N64C_WIDE_KY);
     }
     n64c_wide_fill = n64c_wide_tex;
-#endif
     const N64c::RectSampling n64c_sampling{ulx, uly, uls, ult, dsdx, dtdy};
     N64c::active_rect_sampling = &n64c_sampling;
     GfxDrawRectangle(ulx, uly, lrx, lry);
     N64c::active_rect_sampling = nullptr;
-#if RAGE_NATIVE_SETTINGS
     n64c_wide_fill = N64c::WideNone;
-#endif
     if (saved_tile != tile) {
         mRdp->textures_changed[0] = true;
         mRdp->textures_changed[1] = true;

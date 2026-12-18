@@ -425,18 +425,10 @@ s32 Menu_AdvanceFadeMeter(struct Meter *meter, s32 step) {
                 bar = meter->bar;
 #endif
 #line 290
-#if RAGE_NATIVE_SETTINGS
                 {
                     extern u32 n64c_f32_to_u32(f32);
                     level = (s32)n64c_f32_to_u32(value);
                 }
-#else
-                if (!(value >= k_menuFadeInConstants[1])) {
-                    level = (s32)value;
-                } else {
-                    level = (s32)(value - k_menuFadeInConstants[1]) | 0x80000000;
-                }
-#endif
                 bar->value = level;
             } else {
 #if __SIZEOF_POINTER__ > 4
@@ -460,18 +452,10 @@ s32 Menu_AdvanceFadeMeter(struct Meter *meter, s32 step) {
                 bar = meter->bar;
 #endif
 #line 306
-#if RAGE_NATIVE_SETTINGS
                 {
                     extern u32 n64c_f32_to_u32(f32);
                     level = (s32)n64c_f32_to_u32(value);
                 }
-#else
-                if (!(value >= k_menuFadeOutConstants[1])) {
-                    level = (s32)value;
-                } else {
-                    level = (s32)(value - k_menuFadeOutConstants[1]) | 0x80000000;
-                }
-#endif
                 bar->value = level;
             } else {
 #if __SIZEOF_POINTER__ > 4

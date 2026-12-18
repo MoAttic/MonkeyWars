@@ -49,11 +49,7 @@ static bool validate_option(void *context, const char *value) {
 
 bool CL_FramerateInitDisplay(Com_Cvars *vars) {
     const char *names[] = {CL_FPS_CAP, CL_VSYNC};
-#if RAGE_NATIVE_SETTINGS
     const char *defaults[] = {"auto", "1"};
-#else
-    const char *defaults[] = {"auto", "0"};
-#endif
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
         Com_Cvar *var = Com_CvarRegister(vars, names[i], defaults[i], COM_CVAR_ARCHIVE);
         if (!var || (var->flags & COM_CVAR_READONLY) ||

@@ -448,7 +448,6 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
 
 /* Converts the twelve used entries of a 4x4 float matrix to unsigned integers, splitting each pair into the high and low halfword arrays of a packed matrix and setting the final high word's low bit. Adapted from Graphu64_ConvertMatrixToFixed with the per-entry scale multiplies removed, the converted value scoped to each conversion block, and the g_affinePackUnsignedThresholdsRowZero thresholds changed. */
 void Gobjinst_PackAffineMatrixWords(f32 *src, PackedMatrixWords *dst) {
-#if RAGE_NATIVE_SETTINGS
     extern u32 n64c_f32_to_u32(f32);
     u32 *upper = dst->upper;
     u32 *lower = dst->lower;
@@ -482,52 +481,4 @@ void Gobjinst_PackAffineMatrixWords(f32 *src, PackedMatrixWords *dst) {
     a = n64c_f32_to_u32(src[14]);
     upper[7] = (a & 0xFFFF0000u) | 1u;
     lower[7] = a << 16;
-#else
-    u32 *upper = dst->upper;
-    u32 *lower = dst->lower;
-    s32 a;
-    s32 b;
-    { f32 value = (src[0]); if (!((g_affinePackUnsignedThresholdsRowZero[0]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsRowZero[0])); (a) |= 0x80000000; } };
-    { f32 value = (src[1]); if (!((g_affinePackUnsignedThresholdsRowZero[1]) <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - (g_affinePackUnsignedThresholdsRowZero[1])); (b) |= 0x80000000; } };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-    { f32 value = (src[2]); if (!((g_affinePackUnsignedThresholdsRowOne[0]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsRowOne[0])); (a) |= 0x80000000; } };
-    *upper = a & 0xFFFF0000;
-    *lower = a << 16;
-    upper++;
-    lower++;
-    { f32 value = (src[4]); if (!((g_affinePackUnsignedThresholdsRowOne[1]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsRowOne[1])); (a) |= 0x80000000; } };
-    { f32 value = (src[5]); if (!((g_affinePackUnsignedThresholdsRowTwo[0]) <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - (g_affinePackUnsignedThresholdsRowTwo[0])); (b) |= 0x80000000; } };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-    { f32 value = (src[6]); if (!((g_affinePackUnsignedThresholdsRowTwo[1]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsRowTwo[1])); (a) |= 0x80000000; } };
-    *upper = a & 0xFFFF0000;
-    *lower = a << 16;
-    upper++;
-    lower++;
-    { f32 value = (src[8]); if (!((g_affinePackUnsignedThresholdsRowThree[0]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsRowThree[0])); (a) |= 0x80000000; } };
-    { f32 value = (src[9]); if (!((g_affinePackUnsignedThresholdsRowThree[1]) <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - (g_affinePackUnsignedThresholdsRowThree[1])); (b) |= 0x80000000; } };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-    { f32 value = (src[10]); if (!((g_affinePackUnsignedThresholdsTranslationXY[0]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsTranslationXY[0])); (a) |= 0x80000000; } };
-    *upper = a & 0xFFFF0000;
-    *lower = a << 16;
-    upper++;
-    lower++;
-    { f32 value = (src[12]); if (!((g_affinePackUnsignedThresholdsTranslationXY[1]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsTranslationXY[1])); (a) |= 0x80000000; } };
-    { f32 value = (src[13]); if (!((g_affinePackUnsignedThresholdsTranslationZ[0]) <= value)) { (b) = (s32)value; } else { (b) = (s32)(value - (g_affinePackUnsignedThresholdsTranslationZ[0])); (b) |= 0x80000000; } };
-    *upper = (a & 0xFFFF0000) | ((u32)b >> 16);
-    *lower = (a << 16) | (b & 0xFFFF);
-    upper++;
-    lower++;
-    { f32 value = (src[14]); if (!((g_affinePackUnsignedThresholdsTranslationZ[1]) <= value)) { (a) = (s32)value; } else { (a) = (s32)(value - (g_affinePackUnsignedThresholdsTranslationZ[1])); (a) |= 0x80000000; } };
-    *upper = (a & 0xFFFF0000) | 1;
-    *lower = a << 16;
-#endif
 }

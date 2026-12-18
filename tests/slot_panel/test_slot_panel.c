@@ -25,18 +25,11 @@ int main(void) {
     screen.block.round491 = 27;
     assert((char *)&screen.view.state - screen.bytes == (char *)&screen.block.menuPhase - screen.bytes);
     assert((char *)&screen.view.timer - screen.bytes == (char *)&screen.block.reservedWord - screen.bytes);
-#if RAGE_NATIVE_SETTINGS
     assert(FRONTEND_PANEL_LEFT_STEP(&screen.block) == 26);
     assert(FRONTEND_PANEL_RIGHT_STEP(&screen.block) == 27);
     screen.block.round492 = 0x00050003;
     screen.block.round491 = 0x00070004;
     assert(FRONTEND_PANEL_LEFT_STEP(&screen.block) == 3);
     assert(FRONTEND_PANEL_RIGHT_STEP(&screen.block) == 4);
-#else
-    /* The cartridge views sit at +2 of the word. */
-    assert((char *)&screen.view.leftStep == (char *)&screen.block.round492 + 2);
-    assert((char *)&screen.view.rightStep == (char *)&screen.block.round491 + 2);
-    assert(&FRONTEND_PANEL_LEFT_STEP(&screen.block) == &screen.view.leftStep);
-#endif
     return 0;
 }

@@ -2,7 +2,7 @@
 /* Regression test for Quit Game / whoosh solid black hold (Frontend_DrawMenuImage).
  * Sprite 103 has 12 frames (0..11). Frame 12 (the 13th whoosh frame and the Quit/Back hold frame)
  * would wrap via 12 % 12 back to the nearly transparent frame 0 and flash the menu back in.
- * In Enhanced (RAGE_NATIVE_SETTINGS=1), Frontend_DrawMenuImage must draw a full-screen solid
+ * Frontend_DrawMenuImage must draw a full-screen solid
  * opaque rectangle wrapped in n64c_f3d_full_wide_range instead of calling OnScreen_DrawSpriteResource. */
 #include <assert.h>
 #include <stdint.h>

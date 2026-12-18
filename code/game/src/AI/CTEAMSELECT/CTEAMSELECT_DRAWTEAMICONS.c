@@ -9,9 +9,7 @@
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "GFX/TEXT/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
 #include "ONSCRN/ONSCRN.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/SPLIT_TEXT_SCALE.H"
-#endif
 
 
 
@@ -95,9 +93,7 @@ void Cteamselect_DrawTeamIcons(struct TeamMenu *menu, TeamMenuIconView *items, s
     }
     scaleY = titleView->viewport[1] / g_hudReferenceViewportHeight;
     scaleX = titleView->viewport[0] / g_hudReferenceViewportWidth;
-#if RAGE_NATIVE_SETTINGS
     scaleX = scaleY = SplitText_Uniform(scaleX, scaleY);
-#endif
     OnScreen_SetupTextRendering();
     OnScreen_SetTextScale(0.6f, 0.6f);
     OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 200, 200, 200);

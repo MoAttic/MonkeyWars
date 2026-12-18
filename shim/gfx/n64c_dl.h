@@ -94,9 +94,7 @@ typedef struct N64cDlStats {
     uint32_t unknown;    /* commands outside the F3DEX2/L3DEX2 and RDP opcode ranges */
     uint32_t unknown_op; /* opcode of the first of them */
     int draws_before_color_image; /* the RDP uses the preceding task's color image */
-#if RAGE_NATIVE_SETTINGS
     int writes_inherited_color; /* color writes, excluding depth clears before the first color target */
-#endif
 } N64cDlStats;
 /* Renderer extension point: called for each G_SETCIMG that does not target the current depth image,
  * with its physical address, width in pixels and height in rows (0 while no G_SETSCISSOR has been
@@ -104,12 +102,10 @@ typedef struct N64cDlStats {
  * rows down to the scissor's lower edge, rounded up to an even count (games pass the last row or the
  * height; colour images have an even number of rows). A nonzero return appends the command written
  * to extra (two pointer-width words) right after the G_SETCIMG. */
-#if RAGE_NATIVE_SETTINGS
 typedef struct N64cDlMarker {
     uint32_t phys;
     uintptr_t w0, w1;
 } N64cDlMarker;
-#endif
 typedef struct N64cDlHooks {
     int (*color_image)(void *user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2]);
     void *user;
@@ -119,7 +115,6 @@ typedef struct N64cDlHooks {
     /* Called for each G_DL (a call or a branch) the walk enters, in RSP execution order, with the physical address of
      * the list. May be NULL. */
     void (*list_call)(void *user, uint32_t phys);
-#if RAGE_NATIVE_SETTINGS
     /* Host-only commands inserted before their guest physical command slots, in ascending address order. */
     const N64cDlMarker *markers;
     size_t marker_count;
@@ -142,7 +137,6 @@ typedef struct N64cDlHooks {
     /* Called after color_image appends OTR_G_SETFB so the caller can rebind the target framebuffer slot
      * between game surfaces and interpolated sub-surfaces without re-translating the display list. */
     void (*color_image_slot)(void *user, uintptr_t *fb_slot, uint32_t phys, uint32_t width, uint32_t height);
-#endif
 } N64cDlHooks;
 /* Limit on commands per translation; a list that exceeds it is cut with G_ENDDL and counted in bad. */
 #define N64C_DL_MAX_COMMANDS (1u << 20)

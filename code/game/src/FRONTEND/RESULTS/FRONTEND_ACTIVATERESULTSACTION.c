@@ -16,9 +16,7 @@
 #include "FRONTEND/FRONTEND_DISPATCHRESULTSEVENT.H"
 #include "FRONTEND/PAKINTERFACE_SETSCREENPHASE.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_matchResultBadgeScreen;
 #else
@@ -135,11 +133,7 @@ s32 Frontend_ActivateResultsAction(void) {
             return 0;
         }
         if (((u8 *)paused)[-(((char *)&((Shared_MenuData *)0)->pause - (char *)0) - ((char *)&((Shared_MenuData *)0)->game.controllerMode - (char *)0))] == 0) {
-#ifdef RAGE_NATIVE_SETTINGS
             SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(20));
-#else
-            SmXlate_SwitchScreen(20);
-#endif
         } else {
             SmXlate_SwitchScreen(15);
         }

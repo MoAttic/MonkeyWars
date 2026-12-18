@@ -57,7 +57,6 @@
         "RAGE_NATIVE_RELEASE_AUDIO": "ON",
         "RAGE_NO_SDK_AUDIO": "ON",
         "RAGE_DEBUG_SWITCHES": "OFF",
-        "RAGE_NATIVE_SETTINGS": "ON",
         "RAGE_INSTALL_TEST": "ON"
       }
     },
@@ -75,7 +74,6 @@
         "RAGE_NATIVE_RELEASE_AUDIO": "OFF",
         "RAGE_NO_SDK_AUDIO": "OFF",
         "RAGE_DEBUG_SWITCHES": "ON",
-        "RAGE_NATIVE_SETTINGS": "OFF",
         "RAGE_DECOMP_TRACE": "ON"
       }
     },
@@ -183,7 +181,6 @@
         "RAGE_NATIVE_RELEASE_AUDIO": "ON",
         "RAGE_NO_SDK_AUDIO": "ON",
         "RAGE_DEBUG_SWITCHES": "OFF",
-        "RAGE_NATIVE_SETTINGS": "ON",
         "RAGE_FAST3D": "OFF",
         "RAGE_INSTALL_TEST": "ON"
       }
@@ -203,7 +200,6 @@
         "RAGE_NATIVE_RELEASE_AUDIO": "OFF",
         "RAGE_NO_SDK_AUDIO": "OFF",
         "RAGE_DEBUG_SWITCHES": "ON",
-        "RAGE_NATIVE_SETTINGS": "OFF",
         "RAGE_PROFILE": "ON"
       }
     }

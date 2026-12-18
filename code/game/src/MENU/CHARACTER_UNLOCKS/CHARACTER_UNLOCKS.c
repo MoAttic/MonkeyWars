@@ -55,9 +55,7 @@ extern unsigned char g_frontendKeyUnlockEntries[];
 
 
 extern s32 Player_TestAchievementFlag7(void *profile, s32 character);
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_enable_all_unlocks(void);
-#endif
 
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 
@@ -269,11 +267,9 @@ void Menu_RefreshCharacterUnlocks(void) {
                 found = 1;
             }
         }
-#if RAGE_NATIVE_SETTINGS
         if (n64c_enable_all_unlocks()) {
             found = 1;
         }
-#endif
         Defs_SetBitValue(bits, i, found);
     }
     if (g_gameSettings->trialKind == 1) {
@@ -353,7 +349,6 @@ void Menu_CyclePlayerCharacterVariant(s32 player) {
     g_characterSelectionMenu->players[player].choice = choice;
 #endif
 }
-#if RAGE_NATIVE_SETTINGS
 /* Puts player p's variant cursor on the given variant in one step, as the pointer asks. It leaves the current variant
    and shows the target the way Menu_CyclePlayerCharacterVariant does for one step. */
 void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice) {
@@ -372,7 +367,6 @@ void Menu_SelectPlayerCharacterVariant(s32 player, s32 choice) {
     item->alpha = 150;
     state->players[player].choice = choice;
 }
-#endif
 #line 265
 
 void Menu_ShowPlayerCharacterSelection(s32 player) {

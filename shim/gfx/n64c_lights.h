@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Per-frame dynamic point light and shadow caster sidecar.
- * Compiled only under RAGE_NATIVE_SETTINGS so Original builds stay byte-identical. */
+/* Per-frame dynamic point light and shadow caster sidecar. */
 #ifndef N64C_LIGHTS_H
 #define N64C_LIGHTS_H
 

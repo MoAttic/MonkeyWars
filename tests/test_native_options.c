@@ -3,10 +3,6 @@
  * the nodes a page is built of (rows copied from the look's archive page, placed, captioned and linked), the widgets
  * its create event asks the game for, where A and B lead, a list row's request and the host's answer, and the
  * gateway. The mocked archive page has the main options page's ids and row order. */
-#ifndef RAGE_NATIVE_SETTINGS
-#define RAGE_NATIVE_SETTINGS 1
-#endif
-#if RAGE_NATIVE_SETTINGS
 #define N64C_NATIVE_BINDING_TAKE 1
 #define N64C_OPT_HOST_PTRS 1
 #include "ui/native_options.c"
@@ -6866,4 +6862,3 @@ int main(void)
     n64c_settings_unbind();
     return fails ? 1 : 0;
 }
-#endif

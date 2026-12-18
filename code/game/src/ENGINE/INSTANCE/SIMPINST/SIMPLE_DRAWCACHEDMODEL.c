@@ -166,19 +166,16 @@ extern void SwapMatrixUpForward(MatrixF *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
 extern void Simpinst_SpawnModelEffect(StaticObject *, void **);
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_lights.h"
 #include "gfx/n64c_particle_lights.h"
 #include "renderer/r_interp.h"
 extern int InstHdr_GetActorType(void *prop);
-#endif
 
 void Simple_DrawCachedModel(StaticObject *obj) {
     MatrixF matrix;
     void **resource;
     Gfx *branch;
 
-#if RAGE_NATIVE_SETTINGS
     {
 #if __SIZEOF_POINTER__ > 4
         const s32 *obj_type = GUEST_GET(obj->type, const s32 *);
@@ -194,7 +191,6 @@ void Simple_DrawCachedModel(StaticObject *obj) {
             }
         }
     }
-#endif
 
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
@@ -205,12 +201,10 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     if (obj->cached != 0) {
 #endif
 #line 126
-#if RAGE_NATIVE_SETTINGS
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)obj, R_INTERP_SIMPLE, 0,
                                         (uint64_t)(uint32_t)obj->model,
                                         (uintptr_t)obj->matrices[g_lightingBufferIndex],
                                         obj->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#endif
 #if __SIZEOF_POINTER__ > 4
         gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((unsigned int)GUEST_GET_WORD(obj->cached)));
 #else
@@ -253,10 +247,8 @@ void Simple_DrawCachedModel(StaticObject *obj) {
     TranslateMatrix(&matrix, obj->position.x, obj->position.y + obj->height, obj->position.z);
     SwapMatrixUpForward(&matrix);
     Graphu64_ConvertMatrixToFixed(&matrix, obj->matrices[g_lightingBufferIndex]);
-#if RAGE_NATIVE_SETTINGS
     R_InterpGlobalRecord((uint64_t)(uintptr_t)obj, R_INTERP_SIMPLE, 0, (uint64_t)(uint32_t)obj->model,
                          (uintptr_t)obj->matrices[g_lightingBufferIndex], (const float *)&matrix, R_INTERP_FLAG_NONE);
-#endif
 #if __SIZEOF_POINTER__ > 4
     if (*GUEST_GET(obj->type, s32 *) != 12) {
 #else

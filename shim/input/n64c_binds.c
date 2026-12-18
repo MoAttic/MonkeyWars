@@ -9,9 +9,7 @@ static const char *const action_names[N64C_ALL_ACT_COUNT] = {
     "A", "B", "Z", "L", "R", "START", "C-UP", "C-DOWN", "C-LEFT", "C-RIGHT",
     "D-UP", "D-DOWN", "D-LEFT", "D-RIGHT", "STICK-UP", "STICK-DOWN", "STICK-LEFT", "STICK-RIGHT",
     "LOOK-UP", "LOOK-DOWN", "LOOK-LEFT", "LOOK-RIGHT", "WALK",
-#if RAGE_NATIVE_SETTINGS
     "MENU-UP", "MENU-DOWN", "MENU-LEFT", "MENU-RIGHT", "MENU-CONFIRM", "MENU-BACK", "MENU-PAUSE",
-#endif
 };
 const char *n64c_action_name(int action)
 {
@@ -111,12 +109,10 @@ int n64c_binds_conflict(const N64cBinds *binds, int player, int action, int slot
         if (device == N64C_DEV_GAMEPAD && p != player) continue;
         for (int a = 0; a < N64C_ALL_ACT_COUNT; ++a) {
             if (p == player && a == action) continue;
-#if RAGE_NATIVE_SETTINGS
             if (n64c_action_is_menu(a) != n64c_action_is_menu(action)) continue;
             /* Back takes precedence when both actions share the same control. */
             if (p == player && ((a == N64C_ACT_MENU_BACK && action == N64C_ACT_MENU_PAUSE) ||
                                 (a == N64C_ACT_MENU_PAUSE && action == N64C_ACT_MENU_BACK))) continue;
-#endif
             for (int s = device * N64C_SLOTS_PER_DEVICE; s < (device + 1) * N64C_SLOTS_PER_DEVICE; ++s)
                 if (n64c_bind_equal(mine, &binds->player[p].slot[a][s])) {
                     if (other_player) *other_player = p;
@@ -127,7 +123,6 @@ int n64c_binds_conflict(const N64cBinds *binds, int player, int action, int slot
     }
     return 0;
 }
-#if RAGE_NATIVE_SETTINGS
 void n64c_binds_back_takes_pause(N64cPlayerBinds *table)
 {
     for (int device = 0; device < N64C_DEV_COUNT; ++device) {
@@ -139,7 +134,6 @@ void n64c_binds_back_takes_pause(N64cPlayerBinds *table)
                     table->slot[N64C_ACT_MENU_PAUSE][pause] = (N64cBind){0};
     }
 }
-#endif
 const N64cPadScheme *n64c_binds_pad_find(const N64cBinds *binds, const char *id)
 {
     if (!binds || !id || !*id) return NULL;
@@ -155,11 +149,9 @@ int n64c_binds_pad_conflict(const N64cPadMap *map, int action, int slot, int *ot
     if (mine->kind == N64C_BIND_NONE) return 0;
     for (int a = 0; a < N64C_ALL_ACT_COUNT; ++a) {
         if (a == action) continue;
-#if RAGE_NATIVE_SETTINGS
         if (n64c_action_is_menu(a) != n64c_action_is_menu(action)) continue;
         if ((a == N64C_ACT_MENU_BACK && action == N64C_ACT_MENU_PAUSE) ||
             (a == N64C_ACT_MENU_PAUSE && action == N64C_ACT_MENU_BACK)) continue;
-#endif
         for (int s = 0; s < N64C_SLOTS_PER_DEVICE; ++s)
             if (n64c_bind_equal(mine, &map->slot[a][s])) {
                 if (other_action) *other_action = a;
@@ -178,11 +170,9 @@ int n64c_binds_kbm_conflict(const N64cPlayerBinds *kbm, int action, int slot, in
     if (mine->kind == N64C_BIND_NONE) return 0;
     for (int a = 0; a < N64C_ALL_ACT_COUNT; ++a) {
         if (a == action) continue;
-#if RAGE_NATIVE_SETTINGS
         if (n64c_action_is_menu(a) != n64c_action_is_menu(action)) continue;
         if ((a == N64C_ACT_MENU_BACK && action == N64C_ACT_MENU_PAUSE) ||
             (a == N64C_ACT_MENU_PAUSE && action == N64C_ACT_MENU_BACK)) continue;
-#endif
         for (int s = device * N64C_SLOTS_PER_DEVICE; s < (device + 1) * N64C_SLOTS_PER_DEVICE; ++s)
             if (n64c_bind_equal(mine, &kbm->slot[a][s])) {
                 if (other_action) *other_action = a;

@@ -473,10 +473,8 @@ static const char *setup(int physical_voices, unsigned effect_type, const int32_
     release_audio_rig_mixer(audio.mixer);
     audio.handles = mixer_handles_create(audio.mixer, voices, STEAL_HANDOFF_FRAMES, STEAL_FADE_FRAMES);
     if (!audio.handles) return "no memory for the voice table";
-#if RAGE_NATIVE_SETTINGS
     /* Enhanced: a sound that just took a voice (a menu whoosh over music) is not the next one taken. */
     mixer_handles_age_stolen_slots(audio.handles, true);
-#endif
 #ifndef RAGE_NO_SDK_AUDIO
     audio.scheduler = mixer_scheduler_create(RATE, PLAYERS, render, audio.mixer);
     if (!audio.scheduler) return "no memory for the player scheduler";

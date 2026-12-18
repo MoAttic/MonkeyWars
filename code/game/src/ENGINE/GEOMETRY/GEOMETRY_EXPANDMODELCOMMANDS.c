@@ -136,7 +136,6 @@ void Geometry_SetupIntensityPass(void) {
     Geometry_SetModePreset(29);
 }
 
-#if RAGE_NATIVE_SETTINGS
 extern u32 Mods_ModelOverrideSize(u32 rom_offset, s32 extra, s32 sentinel,
                                   u32 len1, u32 len3, u32 len4, u32 len5, u32 bone_count);
 extern s32 Mods_ModelOverrideBuild(u32 rom_offset, void *dst, u32 dst_size,
@@ -146,7 +145,6 @@ extern s32 Mods_ModelOverrideBuild(u32 rom_offset, void *dst, u32 dst_size,
                                    const void *sec3, u32 len3,
                                    const void *sec4, u32 len4,
                                    const void *sec5, u32 len5, u32 bone_count);
-#endif
 #line 136
 /* Expand packed geometry commands into display lists while rebuilding resource offsets. */
 void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **res, s32 extra, s32 sentinel) {
@@ -175,7 +173,6 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
     void *dstData;
     void *copySource4, *copySource5, *copySource3, *copySource2, *copySource1, *copySource0;
     if (Ppdecom_UnpackResource(res, 1) != 0) {
-#if RAGE_NATIVE_SETTINGS
         {
             u32 mod_rom_key = 0;
             s32 mod_len0 = 0, mod_len1 = 0, mod_len3 = 0, mod_len4 = 0, mod_len5 = 0;
@@ -241,7 +238,6 @@ void Geometry_ExpandModelCommands(s32 unused, struct CacheResourceBlockView **re
                 }
             }
         }
-#endif
 #line 163
         parts = 6;
         if (extra == 0) {

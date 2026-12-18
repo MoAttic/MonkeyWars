@@ -14,9 +14,7 @@
 #include "COMMON/LEGACY_COLLISION_ACTOR.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
-#if RAGE_NATIVE_SETTINGS
 #include "renderer/r_interp.h"
-#endif
 
 /* GOBJINST_12.CPP */
 /* Draws an actor's attached model: when the actor has one, allocates a matrix from the pool g_actorMatrixPool,
@@ -73,11 +71,9 @@ void Gobjinst_DrawModelWithProjection(void *actor, Camera *camera, f32 *transfor
 #line 51
             GraphU64_PackFixedMatrix(mf, GUEST_PTR(mtx, void *));
 #endif
-#if RAGE_NATIVE_SETTINGS
             R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_ATTACHED,
                                  (uint32_t)((uintptr_t)camera >> 3) ^ ((uint32_t)layer << 24), (uint64_t)layer,
                                  (uintptr_t)GUEST_PTR(mtx, void *), mf, R_INTERP_FLAG_NONE);
-#endif
 #line 52
 #if __SIZEOF_POINTER__ > 4
             gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mtx, G_MTX_LOAD | G_MTX_PROJECTION);

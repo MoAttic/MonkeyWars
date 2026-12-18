@@ -1454,7 +1454,6 @@ s32 ScenarioSetup_ReturnSetupEventZero(void) {
 }
 
 void ScenarioSetup_ResetSelectionIndicators(void) {
-#ifdef RAGE_NATIVE_SETTINGS
     extern long long n64c_boot_missing(const char *symbol);
 #if __SIZEOF_POINTER__ > 4
     if (!GUEST_GET(g_setupScreen, SetupScreen *)) {
@@ -1464,7 +1463,6 @@ void ScenarioSetup_ResetSelectionIndicators(void) {
         n64c_boot_missing("selection indicators require scenario setup");
         return;
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(GUEST_GET(g_setupScreen, SetupScreen *)->widget308, MenuWidget *)->alpha = 0xFF;
 #else
@@ -1501,7 +1499,6 @@ void ScenarioSetup_ResetSelectionIndicators(void) {
 #endif
 }
 
-#ifdef RAGE_NATIVE_SETTINGS
 /* Screen 25 confirms the match over setup and takes no options shortcut. The cartridge only dims the OPTIONS cue under it
  * (alpha 90). The Enhanced edition hides the cue, so the prompt offers no input it does not take. */
 void ScenarioSetup_HideOptionsCue(void) {
@@ -1518,7 +1515,6 @@ void ScenarioSetup_HideOptionsCue(void) {
     }
     Widget_SetWidgetFlag08(cue, 0);
 }
-#endif
 
 extern void Defs_SetBitValue(void *, s32, s32);
 

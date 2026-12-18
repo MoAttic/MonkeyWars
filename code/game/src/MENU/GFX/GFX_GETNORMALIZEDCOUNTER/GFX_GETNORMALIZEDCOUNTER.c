@@ -9,9 +9,7 @@
 #include "COMMON/STATEPAIR.H"
 #include "RESMGR/TSMOS_SETIDLETIMER.H"
 #include "COMMON/PLAYERPROFILES.H"
-#if RAGE_NATIVE_SETTINGS
 extern void Frontend_PrepareProfileResetPrompt(void *widget);
-#endif
 
 /* 80408AC4_16.CPP */
 /* 80408AC4_16.CPP */
@@ -64,9 +62,7 @@ s32 Frontend_CreateProfileResetScreen(MenuWidget *tree) {
 #line 48
     g_profileResetScreen->widget = Node_FindWidgetByResourceId(tree, 919);
 #endif
-#if RAGE_NATIVE_SETTINGS
     Frontend_PrepareProfileResetPrompt(Node_FindWidgetByResourceId(tree, 919));
-#endif
 #line 49
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_profileResetScreen, Pulse *)->phase = 0;

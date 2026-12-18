@@ -69,7 +69,7 @@ END {
 for rel in \
     shim/mixer/release_audio_runtime.c shim/mixer/mixer_reverb.c shim/mixer/mixer_reverb.h \
     shim/audio/n64c_audio.c shim/input/n64c_input.c shim/input/n64c_input_native.c \
-    shim/input/n64c_input_oracle.c shim/assets/ui_archive_host.c; do
+    shim/assets/ui_archive_host.c; do
     if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|N64cDebugKeyScript|now_ms\(' "$ROOT/$rel"; then
         echo "FAIL: $rel holds banned rig token" >&2
         exit 1

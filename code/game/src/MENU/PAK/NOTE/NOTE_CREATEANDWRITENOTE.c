@@ -210,15 +210,9 @@ void Note_ProbeAllChannels(void) {
             record->present = osMotorInit(g_controllerSiMessageQueue, record->pak, channel) == 0;
             present = record->present;
         }
-#ifdef RAGE_NATIVE_SETTINGS
         if (Note_UpdateStatus(channel) != 0) g_controllerPakChannelStates[channel] = 3;
         else if (present) g_controllerPakChannelStates[channel] = 2;
         else g_controllerPakChannelStates[channel] = 1;
-#else
-        if (present) g_controllerPakChannelStates[channel] = 2;
-        else if (Note_UpdateStatus(channel) != 0) g_controllerPakChannelStates[channel] = 3;
-        else g_controllerPakChannelStates[channel] = 1;
-#endif
     }
     Control_ReleasePakLock();
 }

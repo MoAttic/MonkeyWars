@@ -203,7 +203,6 @@ void Rect_SetPackedColor(u32 color) {
     gDPSetPrimColor(gfx, 0, 0, color >> 16, (color & 0xFF00) >> 8, color, color >> 24);
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* A screen coordinate in the 10.2 fixed point of a texture rectangle edge, rounded to the nearest quarter pixel. The
  * emitter clips the rectangle to the screen's left and top edges first, so the value is never negative. */
 static inline s32 rect_u10_2_round(f32 value) {
@@ -296,7 +295,6 @@ void Rect_EmitTextureRectF(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u
     gDPHalf2(g_displayListCursor++, (dsdx << 16) | (dtdy & 0xFFFF));
 #endif
 }
-#endif
 #line 155
 void Rect_EmitTextureRect(s32 left, s32 top, s32 right, s32 bottom, f32 u0, f32 v0, f32 u1, f32 v1) {
     f32 scaleU;

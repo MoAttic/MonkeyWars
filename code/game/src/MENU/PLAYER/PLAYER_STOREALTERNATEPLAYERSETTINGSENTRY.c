@@ -19,9 +19,7 @@ extern GUEST_PTR_FIELD(void *) g_playerSettingsScreen;
 #include "MENU/PLAYER_INITPLAYERSETTINGSSCREEN.H"
 #include "MENU/PLAYER_STOREALTERNATEPLAYERSETTINGSENTRY.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/CONTROL_SCHEME.H"
-#endif
 
 /* Stores entryIndex into its own g_playerSettingsSlotByteBase entry and pushes the five settings of slot entryIndex of the g_profileSlotSettingsByte7B table into the objects g_alternatePlayerSettingsScreen holds through SmpButton_SelectListEntry_PlayerInitplayersettingsscreen and SmpSlider_SetSliderItem. Adapted from Player_SelectPlayerSettingsEntry_PlayerStorealternateplayersettingsentry with g_playerSettingsScreen changed to g_alternatePlayerSettingsScreen and the object fields moved down by eight bytes. */
 
@@ -75,9 +73,7 @@ extern s32 SmpSlider_GetTransitionMode(void *);
 void Player_SelectAlternatePlayerSettingsEntry(s32 entryIndex) {
     u8 *slot = &g_gameSettings.playerSettings[entryIndex].slot;
 
-#if RAGE_NATIVE_SETTINGS
     Port_ShowProfileScheme(&g_profileSlotSettingsByte7B[entryIndex * 400], &g_profileSlotSettingsByte7D[entryIndex * 400], entryIndex);
-#endif
     *slot = entryIndex;
 #if __SIZEOF_POINTER__ > 4
     SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_alternatePlayerSettingsScreen, struct StateMenuSelectAlternatePlayerSettingsEntry *)->a, void *), g_profileSlotSettingsByte7B[entryIndex * 400]);
@@ -162,9 +158,7 @@ void Player_StoreAlternatePlayerSettingsEntry(s32 entryIndex) {
     config[121] = g_profileSlotSettingsByte79[entryIndex * 400];
     config[122] = g_profileSlotSettingsByte7A[entryIndex * 400];
     config[130] = g_profileSlotSettingsByte82[entryIndex * 400];
-#if RAGE_NATIVE_SETTINGS
     Port_StoreProfileScheme(entryIndex, g_profileSlotSettingsByte7B[entryIndex * 400]);
-#endif
 }
 
 s32 Player_FreePlayerSettingsScreen(void) {

@@ -213,11 +213,7 @@ static void display_archive(void) {
     init(&common, &settings, &native, "seta r_fpsUnlock 1\n");
     Test_Check(CL_FramerateInitDisplay(&common.cvars), "cap and vsync archive registration");
     N64cPresentationSettings presentation;
-#if RAGE_NATIVE_SETTINGS
     const int initial_vsync = 1;
-#else
-    const int initial_vsync = 0;
-#endif
     Test_Check(CL_FramerateReadDisplay(&common.cvars, &presentation) && presentation.unlock == 1 &&
                    presentation.cap_policy == N64C_CAP_AUTO && presentation.vsync == initial_vsync,
                "old config keeps automatic cap and vsync off");

@@ -4,9 +4,7 @@
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "TYPES.H"
 #include "MENU/MENU_REFRESHEXTRAOPTIONLOCKS.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* Opens the options screen: allocates its 0x3C-byte state into g_extraOptionsScreen for window window, builds
    its title, heading and the four toggle buttons 0x3B4, 0x3B1, 0x3AD and 0x3AF set from bits of
@@ -239,8 +237,6 @@ s32 Menu_OpenRuleToggleScreen(void *window) {
 #endif
 #line 108
     Menu_RefreshExtraOptionLocks();
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_AttachCheatsRows(window);
-#endif
     return 0;
 }

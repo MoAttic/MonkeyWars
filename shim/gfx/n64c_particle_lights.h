@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Art-directed per-use-case dynamic light profiles across particles, held weapons, pickups, and pool light kinds.
- * Compiled only under RAGE_NATIVE_SETTINGS so Original builds stay byte-identical. */
+/* Art-directed per-use-case dynamic light profiles across particles, held weapons, pickups, and pool light kinds. */
 #ifndef N64C_PARTICLE_LIGHTS_H
 #define N64C_PARTICLE_LIGHTS_H
 

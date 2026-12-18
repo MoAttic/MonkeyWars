@@ -12,13 +12,11 @@
 #include "TRIAL_MAP_OPACITY.h"
 #include "ui/n64c_hud.h"
 #include "ui/n64c_prompt_marks.h"
-#if RAGE_NATIVE_SETTINGS
 #include "FRONTEND/PAKMENU.H"
 #include "PORT/NATIVE_OPTIONS.H"
 #include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_pak_part.h"
 #include "ui/n64c_prompt.h"
-#endif
 
 enum { VISIBLE = 8, FOCUSED = 0x40, DISABLED = 0x100 };
 
@@ -34,7 +32,6 @@ Gfx *g_displayListCursor;
 Frame *g_currentTaskFrame;
 static f32 gradX, gradY, gradW, gradH;
 static s32 gradDrawCount;
-#if RAGE_NATIVE_SETTINGS
 enum { GRAD_RECORDS = 128 };
 static f32 gradRectX[GRAD_RECORDS], gradRectY[GRAD_RECORDS], gradRectW[GRAD_RECORDS], gradRectH[GRAD_RECORDS];
 static u32 gradColors[GRAD_RECORDS], gradBottomColors[GRAD_RECORDS], gradCorners[GRAD_RECORDS][4];
@@ -46,7 +43,6 @@ static Gfx taskCmds[4];
 static int fullWideCount;
 static int menuFontCount;
 static int edgeCalls, edgeSide, edgeX, edgeAlpha;
-#endif
 
 static GlyphBuffer font;
 static TextSprite queued[2];
@@ -130,9 +126,7 @@ void *Node_GetBankTileTexture(u8 glyph, s32 fontId, s32 style) {
 
 void Rect_DrawRect(f32 x, f32 y, f32 depth, f32 width, f32 height, u32 color) {
     if (depth == 0.0f) {
-#if RAGE_NATIVE_SETTINGS
         imgRectY = y; imgRectH = height;
-#endif
         return;
     }
     assert(x == 1 && y == 2 && depth == 10 && width == 6 && height == 8);
@@ -142,7 +136,6 @@ void Rect_DrawRect(f32 x, f32 y, f32 depth, f32 width, f32 height, u32 color) {
 
 void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 c0, s32 c1, s32 c2, s32 c3) {
     (void)z; (void)c0; (void)c1; (void)c2; (void)c3;
-#if RAGE_NATIVE_SETTINGS
     if (gradDrawCount < GRAD_RECORDS) {
         s32 l, t, r, b;
         N64Eng_GetClipBounds(&l, &t, &r, &b);
@@ -158,7 +151,6 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 
         gradCorners[gradDrawCount][3] = (u32)c3;
         gradClipWhole[gradDrawCount] = l == 0 && t == 0 && r == g_frontendViewportWidth && b == g_frontendViewportHeight;
     }
-#endif
     gradX = x; gradY = y; gradW = width; gradH = height;
     gradDrawCount++;
 }
@@ -168,11 +160,7 @@ void n64c_f3d_menu_item(const void *first, const void *last, const void *widget,
     (void)widget; /* the selected choice's draws carry no widget (the rows share it) */
     lastItemPak = pak;
     assert(first == last && (part == 0 || part == 1 || part == 2 + 'A' - 32));
-#if RAGE_NATIVE_SETTINGS
     if (!g_pakProfileScreenState) assert(pak == 0);
-#else
-    assert(pak == 0);
-#endif
 }
 
 static int artCalls, artImage, artTop, artBottom, artAlpha;
@@ -193,7 +181,6 @@ void n64c_f3d_menu_cursor(int x, int y) {
     cursorY = y;
 }
 
-#if RAGE_NATIVE_SETTINGS
 void n64c_f3d_full_wide_range(const void *root, const void *begin, const void *end) {
     (void)root; (void)begin; (void)end;
     fullWideCount++;
@@ -208,19 +195,12 @@ int n64c_input_player_prompt_cap(int port, int glyph, N64cSteelCap *out, N64cPro
     (void)port; (void)glyph; (void)out; (void)noun;
     return 0;
 }
-#endif
 
 void n64c_f3d_menu_frame_edge(int right_side, int native_x, int alpha) {
-#if RAGE_NATIVE_SETTINGS
     edgeCalls++;
     edgeSide = right_side;
     edgeX = native_x;
     edgeAlpha = alpha;
-#else
-    (void)right_side;
-    (void)native_x;
-    (void)alpha;
-#endif
 }
 
 static WidgetLayout layout(u8 alpha, u16 flags) {
@@ -258,7 +238,6 @@ static void verify_map_alpha(u8 localAlpha, u8 pageAlpha, u8 expected) {
     assert(args.alpha == expected);
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "FRONTEND/FRONTEND_OPENRESOURCEARCHIVE.H"
 
 static int enhancedMenus;
@@ -530,14 +509,12 @@ static void verify_panel_shadow_draw(void) {
     g_frontendViewportWidth = savedW;
     g_frontendViewportHeight = savedH;
 }
-#endif
 
 int main(void) {
     font.glyphs['A' - 32].width = 6;
     font.glyphs['A' - 32].height = 8;
     paint(0, 255, 255, 0);
     paint(FOCUSED, 255, 255, 1);
-#if RAGE_NATIVE_SETTINGS
     verify_palette();
     verify_panel_shadow_geometry();
     verify_panel_shadow_draw();
@@ -759,14 +736,6 @@ int main(void) {
         Widget_DrawImageWidget(&w.img, args);
         assert(artCalls == 5 && artAlpha == 64);
     }
-#else
-    paint(DISABLED, 255, 255, 2);
-    paint(DISABLED | FOCUSED, 128, 128, 2);
-    verify_map_alpha(TRIAL_MAP_INACTIVE, 255, 20);
-    verify_map_alpha(TRIAL_MAP_INACTIVE, 128, 10);
-    verify_map_alpha(TRIAL_MAP_PENDING, 255, 70);
-    verify_map_alpha(TRIAL_MAP_OWNED, 255, 170);
-#endif
     paint(DISABLED, 0, 0, 0);
     verify_map_alpha(TRIAL_MAP_INACTIVE, 0, 0);
     return 0;

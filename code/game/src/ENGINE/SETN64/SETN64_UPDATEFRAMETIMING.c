@@ -12,9 +12,7 @@
 #include "RENDER/SETN64_BUILDANDSUBMITSESSIONFRAME.H"
 #include "RENDER/SETN64_UPDATEFADETRANSITION.H"
 #include "SCENE/CACHE_RUNCOMPACTIONPASSES.H"
-#if RAGE_NATIVE_SETTINGS
 #include "core/n64c_frame_timing.h"
-#endif
 #line 15
 
 
@@ -106,12 +104,7 @@ block_10:
  if((u32)(world->currentMode-16)<2 && g_hudReferenceViewportHeight<223) {
  g_frameTimingTicks=averageFour()>1 ? averageFour():2;
  } else {
-#if RAGE_NATIVE_SETTINGS
  g_frameTimingTicks=n64c_cinema_frame_ticks(averageFour());
-#else
-#line 105
- g_frameTimingTicks=averageFour()>3 ? averageFour():4;
-#endif
 #line 106
  }
  }

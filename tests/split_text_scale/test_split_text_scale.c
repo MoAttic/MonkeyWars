@@ -48,7 +48,7 @@ int main(void) {
     Test_Check(near_f(SplitText_Uniform(0.5f, 1.0f), 0.5f), "2P vertical takes the narrow axis");
     Test_Check(near_f(SplitText_Uniform(1.0f, 0.5f), 0.5f), "2P horizontal takes the short axis");
 
-    /* The sites use it under RAGE_NATIVE_SETTINGS. */
+    /* Verify the call sites use the uniform scale helper. */
     Test_Check(source_has(SRC_ROOT "/code/game/src/CAMERA/CAMERA/CAMERA.c", "SplitText_Uniform") == 1,
                "camera messages use the uniform scale");
     Test_Check(source_has(SRC_ROOT "/code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c",

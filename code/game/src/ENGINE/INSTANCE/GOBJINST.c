@@ -9,12 +9,10 @@
 #include "COMMON/MATH_HELPERS.H"
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/PROBE.H"
 #include "gfx/n64c_lights.h"
 #include "renderer/r_interp.h"
 extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
-#endif
 #line 12
 /* Draws an object's cast shadow: objects without shadow flag 0x10000000 get the blob shadow of
  * GameObject_DrawBlobShadow; otherwise, once per frame the shadow model from Map_ReserveEntries is built for an object above
@@ -51,16 +49,12 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
     if (((struct LevelActor *)(obj))->model == 0 || InstHdr_CanActorCastShadow(obj) == 0 || (((struct LevelActor *)(obj))->flags & 0x200000)) {
         return;
     }
-#if RAGE_NATIVE_SETTINGS
     /* The caster is the actor's own body: its centre is half the height of its eye above its feet, and its
      * radius is the radius the game draws its blob shadow with. */
     n64c_lights_add_caster(((struct LevelActor *)(obj))->position0.x,
                            ((struct LevelActor *)(obj))->position0.y + ((struct LevelActor *)(obj))->eyeHeight * 0.5f,
                            ((struct LevelActor *)(obj))->position0.z,
                            InstHdr_GetActorShadowRadius((Actor_u1 *)(obj)));
-#else
-#line 46
-#endif
     if (((struct LevelActor *)(obj))->flags & 0x10000000) {
 #if __SIZEOF_POINTER__ > 4
         if (GUEST_GET_WORD(((struct LevelActor *)(obj))->shadow)== 0) {
@@ -221,10 +215,8 @@ void GameObject_DrawBlobShadow(struct LevelActor *actor, CVector3 *offset, s32 r
         ScaleMatrixLocal(matrix, scale, 1.0f, scale);
         TranslateMatrix((s8 *) matrix, position.x, position.y, position.z);
         Graphu64_ConvertMatrixToFixed(matrix, (PackedMatrixWords *) packed);
-#if RAGE_NATIVE_SETTINGS
         R_InterpGlobalRecord((uint64_t)(uintptr_t)actor, R_INTERP_SIMPLE, 1, (uint64_t)(uint32_t)raised,
                              (uintptr_t)packed, matrix, R_INTERP_FLAG_NONE);
-#endif
         opacity = 200.0f - (height * 1.2207031f);
         targetAlpha = 0xFF;
         if (!(255.0f < opacity)) {

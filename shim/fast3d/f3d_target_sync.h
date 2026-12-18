@@ -52,19 +52,15 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void BeginWorld()
     {
         in_world = world_pass != nullptr;
-#if RAGE_NATIVE_SETTINGS
         seal_id = -1;
         seal_fb = -1;
         seal_samples = 0;
         seal_clip = {};
         seal_drawn = seal_mixed = false;
-#endif
     }
     F3dWorldResult EndWorld()
     {
-#if RAGE_NATIVE_SETTINGS
         if (in_world && !world_bound) SealInPlace();
-#endif
         in_world = false;
         if (!world_bound) return {-1, 0, 0};
         world_pass->SetSealReach(ReachOf(world_id, world_height));
@@ -114,7 +110,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             world_clip = world_drawn ? UnionRect(world_clip, scissor) : scissor;
             world_drawn = true;
         }
-#if RAGE_NATIVE_SETTINGS
         // A range drawn in place is sealed on its one surface, over the union of its draws' scissors.
         if (in_world && !world_bound && scissor.width > 0 && scissor.height > 0) {
             seal_clip = seal_drawn ? UnionRect(seal_clip, scissor) : scissor;
@@ -126,7 +121,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             seal_drawn = true;
             seal_mixed = seal_mixed || drawing_fb == -1 || drawing_fb != seal_fb;
         }
-#endif
         if (active_color != -1) active_dirty = true;
         ++counts.draws;
         in.DrawTriangles(b, n, t);
@@ -145,7 +139,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             surface->second.width = w;
             surface->second.height = h;
         }
-#if RAGE_NATIVE_SETTINGS
         // A render target the GL (re)allocates holds undefined texels until something draws them: whatever the memory
         // last held on NVIDIA, zeros on Mesa. The in place seal reads a view's depth across its whole clip, a replay
         // draws onto a sub-surface it never cleared, and the present shows the colour, so the same frame came out
@@ -157,7 +150,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             in.StartDrawToFramebuffer(bound_id, 0.0f);
             if (world_bound) world_pass->Bind();
         }
-#endif
     }
     void StartDrawToFramebuffer(int id, float noise) override
     {
@@ -170,11 +162,9 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         }
         auto entry = color_surfaces.find(id);
         if (entry == color_surfaces.end() || color_samples <= 1) {
-#if RAGE_NATIVE_SETTINGS
             drawing_id = entry != color_surfaces.end() ? id : -1;
             drawing_fb = drawing_id;
             drawing_samples = entry != color_surfaces.end() ? 1u : 0u;
-#endif
             if (entry != color_surfaces.end()) entry->second.samples = 0;
             BindInner(id, noise);
             if (in_world && id == world_id && entry != color_surfaces.end()) {
@@ -215,40 +205,28 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         }
         if (!surface.complete) {
             active_color = -1;
-#if RAGE_NATIVE_SETTINGS
             drawing_id = id;
             drawing_fb = id;
             drawing_samples = 1u;
-#endif
             BindInner(id, noise);
             return;
         }
         active_color = id;
         active_draw = surface.draw;
-#if RAGE_NATIVE_SETTINGS
         drawing_id = id;
         drawing_fb = active_draw;
         drawing_samples = surface.samples;
-#endif
         BindInner(active_draw, noise);
         if (reallocate) {
             in.ClearFramebuffer(true, true);
             active_dirty = true;
         }
     }
-#if RAGE_NATIVE_SETTINGS
     void CopyFramebuffer(int d, int s, int a, int b, int c, int e, int f, int g, int h, int i, bool filtered = false) override
     {
         ResolveActiveColor(s);
         in.CopyFramebuffer(d, s, a, b, c, e, f, g, h, i, filtered);
     }
-#else
-    void CopyFramebuffer(int d, int s, int a, int b, int c, int e, int f, int g, int h, int i) override
-    {
-        ResolveActiveColor(s);
-        in.CopyFramebuffer(d, s, a, b, c, e, f, g, h, i);
-    }
-#endif
     void ClearFramebuffer(bool c, bool d) override
     {
         if (active_color != -1 && c) active_dirty = true;
@@ -272,9 +250,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         ResolveActiveColor(id);
         return in.GetFramebufferTextureId(id);
     }
-#if RAGE_NATIVE_SETTINGS
     void* GetFramebufferDepthTextureId(int id) override { return in.GetFramebufferDepthTextureId(id); }
-#endif
     void SelectTextureFb(int id) override
     {
         ResolveActiveColor(id);
@@ -301,7 +277,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         return {x0, y0, std::max(0, x1 - x0), std::max(0, y1 - y0)};
     }
 
-#if RAGE_NATIVE_SETTINGS
     // The surface the range drew into is still bound: Fast3D switches targets only through StartDrawToFramebuffer. The
     // seal reads that surface's colour and depth textures in place (before MSAA resolve when multisampled).
     void SealInPlace()
@@ -321,7 +296,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
     }
-#endif
 
     // Every target the inner backend draws to is bound here, so a clear of a new image can bind it back.
     void BindInner(int id, float noise)
@@ -330,7 +304,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         bound_id = id;
         in.StartDrawToFramebuffer(id, noise);
     }
-#if RAGE_NATIVE_SETTINGS
     // Whether the inner backend gave id a new single sampled image of w x h just now: the first allocation, or a size
     // other than the one it held.
     bool Allocated(int id, uint32_t w, uint32_t h)
@@ -341,7 +314,6 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         held->second = {w, h};
         return true;
     }
-#endif
 
     // The seal reach for a picture height pixels tall of colour surface id.
     F3dSealReach ReachOf(int id, int height) const
@@ -380,12 +352,10 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int native_width = 0, native_height = 0, world_width = 0, world_height = 0;
     bool in_world = false, world_bound = false, world_drawn = false;
     F3dWorldRect viewport{}, scissor{}, world_clip{};
-#if RAGE_NATIVE_SETTINGS
     int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
     uint32_t drawing_samples = 0, seal_samples = 0;
     bool seal_drawn = false, seal_mixed = false;
     F3dWorldRect seal_clip{};
     std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far
-#endif
 };
 } // namespace N64c

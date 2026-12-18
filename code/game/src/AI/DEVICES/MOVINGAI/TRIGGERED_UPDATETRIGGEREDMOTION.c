@@ -651,19 +651,15 @@ void Triggered_InitializeMotionState(void *object, void *state)
     motionState->table = &g_triggeredMotionDispatchTable;
 #endif
 #line 562
-#if __SIZEOF_POINTER__ > 4 && defined(RAGE_NATIVE_SETTINGS)
+#if __SIZEOF_POINTER__ > 4
     GUEST_SET_CB(motionState->update, &g_triggeredUpdateRomEntry);
-#elif __SIZEOF_POINTER__ > 4
-    GUEST_SET(motionState->update, &g_triggeredUpdateRomEntry);
 #else
 #line 562
     motionState->update = &g_triggeredUpdateRomEntry;
 #endif
 #line 563
-#if __SIZEOF_POINTER__ > 4 && defined(RAGE_NATIVE_SETTINGS)
+#if __SIZEOF_POINTER__ > 4
     GUEST_SET_CB(motionState->transform, &g_triggeredTransformRomEntry);
-#elif __SIZEOF_POINTER__ > 4
-    GUEST_SET(motionState->transform, &g_triggeredTransformRomEntry);
 #else
 #line 563
     motionState->transform = &g_triggeredTransformRomEntry;

@@ -4,9 +4,7 @@
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_MENUREPLY.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* Runs the screen g_playModeMenuState each frame: past stage 1 of g_selectionMessageStage it only calls Tsmos_DeactivateControllerState;
    otherwise it calls Tsmos_ActivateControllerState and, while the opening delay at 0xC runs, counts it down and
@@ -41,11 +39,9 @@ s32 Frontend_UpdatePlayModeMenu(void) {
         Tsmos_DeactivateControllerState();
         return 0;
     }
-#if RAGE_NATIVE_SETTINGS
     if (Frontend_UpdateMainMenuWhoosh()) {
         return 0;
     }
-#endif
     Tsmos_ActivateControllerState();
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET(g_playModeMenuState, struct StateFrontendUpdatePlayModeMenu *)->opening > 0) {

@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Fast3D OpenGL/GLES3 dynamic point lighting and analytic shadow pass.
- * Compiled only under RAGE_NATIVE_SETTINGS so Original builds stay byte-identical. */
+/* Fast3D OpenGL/GLES3 dynamic point lighting and analytic shadow pass. */
 #ifndef N64C_F3D_DYNAMIC_LIGHTS_H
 #define N64C_F3D_DYNAMIC_LIGHTS_H
 
-#if RAGE_NATIVE_SETTINGS
 
 #include "../gfx/n64c_lights.h"
 #include <cmath>
@@ -298,6 +296,5 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
 
 } // namespace N64c
 
-#endif /* RAGE_NATIVE_SETTINGS */
 
 #endif /* N64C_F3D_DYNAMIC_LIGHTS_H */

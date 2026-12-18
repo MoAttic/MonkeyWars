@@ -63,7 +63,6 @@ static inline f32 particleCameraScale(Shared_Particle *particle, f32 distFromCam
     fov = camera->fovY;
     return scale * ((fov + (47.5f - fov) / 4.0f) / 47.5f);
 }
-#if RAGE_NATIVE_SETTINGS
 /* The same size scale for a lens given by its vertical field of view in degrees instead of a camera: the held weapon
  * is drawn through a narrower lens than the world, and its effects are sized for it. The text of particleCameraScale
  * above is pinned to the original's debug bytes, so this is its formula written once more, with the lens a value. */
@@ -86,5 +85,4 @@ static inline f32 particleFovScale(Shared_Particle *particle, f32 distFromCamera
     }
     return scale * ((fov + (47.5f - fov) / 4.0f) / 47.5f);
 }
-#endif
 #endif

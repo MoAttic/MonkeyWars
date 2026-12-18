@@ -149,7 +149,6 @@ void Join_SeatJoinRequests(void) {
     } while (i < 3);
 }
 
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/QUICKPLAY.H"
 /* Gives a human the model and costume of the first join request. The request dealer only deals models the game offers. */
 void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
@@ -189,4 +188,3 @@ void Join_ApplyQuickplayBotCharacters(const int *characters, s32 count) {
 #endif
     }
 }
-#endif

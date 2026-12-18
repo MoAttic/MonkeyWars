@@ -8,9 +8,7 @@
 #include "COMMON/HOST_LIBC.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "COMMON/CHANNEL.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/KILL_LINE.H"
-#endif
 
 /** Start the actor effect and attach optional source-specific resources; the European cartridges pick
     each resource from a per-language table. */
@@ -204,9 +202,7 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
 #line 106
                   source->controls->pad84);
 #endif
-#if RAGE_NATIVE_SETTINGS
     Player_CollapseKillSpaces((char *)payload);
-#endif
 #line 107
 #if defined(VERSION_EU) || defined(VERSION_EU_X)
     Camera_PostScreenMessage(game, state->message, payload);

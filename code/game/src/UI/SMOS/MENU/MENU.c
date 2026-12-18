@@ -22,7 +22,6 @@
 #include "MATH/MENU.H"
 #include "COMMON/OBJRECAT3CV2.H"
 #include "include_asm.h"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/ANIMATION.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
 #include "PORT/NATIVE_OPTIONS.H"
@@ -35,9 +34,6 @@
 #include "MENU/CHARACTER_SELECTION_IDS.H"
 #include "MENU/SCROLL.H"
 #include "ui/n64c_hud.h"
-#else
-#line 31
-#endif
 
 extern int SmSmngr_DeactivateCurrentScreen(s32 screenOwner);
 
@@ -121,9 +117,7 @@ s32 SmXlate_SwitchScreen(s32);
 
 void Menu_PopScreen(void) {
     s32 index;
-#if RAGE_NATIVE_SETTINGS
     n64c_menu_pointer_clear();
-#endif
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].primary)!= 0) {
@@ -185,7 +179,6 @@ void Menu_PopScreen(void) {
     }
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/MENU_WIDGET_KINDS.H"
 #include "PORT/MENU_POINTER_IDS.H"
 static const MenuPointerIds k_pointer_ids = MENU_POINTER_IDS_RUNNING;
@@ -644,11 +637,7 @@ static void finish_pointer(MenuPointerTarget *target)
     }
     update_pointer_target();
 }
-#else
-#line 213
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 void Menu_SyncDrawViewportBounds(void) {
     /* SmSmngr_InitializeScreenManager caches the video mode active when the frontend opened
      * (480x360 on Pause with Expansion Pak). Screen 22 then switches to 284x222 via
@@ -666,7 +655,6 @@ void Menu_SyncDrawViewportBounds(void) {
         }
     }
 }
-#endif
 
 void Menu_DrawScreenStack(void) {
     MenuDrawEventArgs args;
@@ -677,9 +665,7 @@ void Menu_DrawScreenStack(void) {
     s32 offset;
     s32 now;
 
-#if RAGE_NATIVE_SETTINGS
     Menu_SyncDrawViewportBounds();
-#endif
     args.word0 = g_screenManager->eventArgument0;
     args.word4 = g_screenManager->eventArgument1;
     args.byte14 = 0xFF;
@@ -701,7 +687,6 @@ void Menu_DrawScreenStack(void) {
     DispatchScreenRangeEvent(0, 3594, 0, &args, delta);
 
     index = g_screenManager->lowIndex;
-#if RAGE_NATIVE_SETTINGS
     MenuPointerTarget target = update_pointer_target();
     const s32 pointerReady = target.root && target.index >= index && n64c_menu_pointer_take(&menuPointer);
     if (pointerReady) {
@@ -722,15 +707,11 @@ void Menu_DrawScreenStack(void) {
 #line 260
     n64c_f3d_menu_section(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 1);
 #endif
-#else
-#line 259
-#endif
     if (g_screenManager->current >= index) {
         offset = index * 28;
         do {
             index++;
             N64Eng_RenderNoop();
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
             n64c_f3d_menu_page(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, Gfx *));
 #else
@@ -739,65 +720,41 @@ void Menu_DrawScreenStack(void) {
 #endif
             pointerTracking = pointerReady && index - 1 == target.index
                 && menuPointer.action != N64C_POINTER_BACK && n64c_menu_pointer_inside(menuPointer);
-#endif
 #if __SIZEOF_POINTER__ > 4
             Widget_DrawVisibleWidgetClipped(GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #else
-#if RAGE_NATIVE_SETTINGS
 #line 559
-#else
-#line 269
-#endif
             Widget_DrawVisibleWidgetClipped(*(void **)(offset + (s32)g_screenManager->screens), VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #endif
-#if RAGE_NATIVE_SETTINGS
 #line 560
-#else
-#line 270
-#endif
-#if RAGE_NATIVE_SETTINGS
             pointerTracking = 0;
-#endif
             Widget_ResetTextClipBounds();
             N64Eng_ResetRenderState();
             Widget_ComputeWidgetBounds(&first, &basis,
 #if __SIZEOF_POINTER__ > 4
                           GUEST_GET(*GUEST_PTR((offset + GUEST_GET_WORD(g_screenManager->screens)), N64cGuestPtr *), void *), &args);
 #else
-#if RAGE_NATIVE_SETTINGS
 #line 566
-#else
-#line 276
-#endif
                           *(void **)(offset + (s32)g_screenManager->screens), &args);
 #endif
-#if RAGE_NATIVE_SETTINGS
 #line 567
-#else
-#line 277
-#endif
             offset += 28;
         } while (g_screenManager->current >= index);
     }
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     n64c_f3d_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);
 #else
 #line 282
     n64c_f3d_menu_section(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 0);
 #endif
-#endif
     DispatchScreenRangeEvent(0, 3594, 1, 0, delta);
     g_menuElementLoadCount = 0;
-#if RAGE_NATIVE_SETTINGS
     if (pointerReady) finish_pointer(&target);
-#endif
 }
 
 void Menu_SetFocusedElement(s32 id) {
     Element *previous;
 
-#if RAGE_NATIVE_SETTINGS
     ScreenManager *manager = g_screenManager;
     if (manager == 0 || manager->current < 0) {
         return;
@@ -827,33 +784,6 @@ void Menu_SetFocusedElement(s32 id) {
     }
     GUEST_SET(screen->focus, element);
     send_event(id, 15,0,0,0);
-#else
-#line 284
-    if (FindKindHandler(FindMenuElement(id)->kind) == 0) {
-        return;
-    }
-#if __SIZEOF_POINTER__ > 4
-    previous = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Element *);
-#else
-#line 287
-    previous = g_screenManager->screens[g_screenManager->current].focus;
-#endif
-#line 288
-    if (previous != 0) {
-        send_event(previous->id, 16,0,0,0);
-    }
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, FindMenuElement(id));
-#else
-#line 291
-    g_screenManager->screens[g_screenManager->current].focus = FindMenuElement(id);
-#endif
-#line 292
-    send_event(id, 15,0,0,0);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 292
-#endif
 }
 
 void Menu_DestroyScreenManager(void) {
@@ -913,18 +843,10 @@ void Menu_DestroyScreenManager(void) {
 /* manual-region: screen-manager-clear */
     g_screenManagerWord = 0;
 #else
-#if RAGE_NATIVE_SETTINGS
 #line 653
-#else
-#line 317
-#endif
     g_screenManager = 0;
 #endif
-#if RAGE_NATIVE_SETTINGS
 #line 654
-#else
-#line 318
-#endif
     Controller_FreeControllerContext();
     Node_NoOperation();
     Node_ClearResourceInitializationFlag();

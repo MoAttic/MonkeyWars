@@ -14,14 +14,11 @@
 #include "COMMON/NUMBERPADSCREEN.H"
 #include "MENU/OPTIONTRANSITION.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 extern s32 Frontend_GetMenuImageState(s32 *record);
 extern void *Cache_AllocateMemory(s32 size);
 extern void Frontend_InitMenuImage(s32 *, s32, s32, s32, s32);
 
-#ifdef RAGE_NATIVE_SETTINGS
 extern void *Node_GetScreenData(s32 index);
 static s32 s_quickplayOptionsTransition;
 /* Set when the running match was started by Quickmatch, read once by the match exit, cleared by that read and by every
@@ -55,7 +52,6 @@ s32 Menu_ResolveMatchExitScreen(s32 screen) {
     }
     return screen;
 }
-#endif
 
 s32 Menu_CreateOptionsImageTransition(void) {
     s32 *record = Cache_AllocateMemory(36);
@@ -68,13 +64,11 @@ s32 Menu_CreateOptionsImageTransition(void) {
     record[7] = 0;
     record[8] = 0;
     Frontend_InitMenuImage(record, 103, 0, 0, 0);
-#ifdef RAGE_NATIVE_SETTINGS
     /* Quickmatch opens Screen 25 from the main menu, where no setup frame lies under it. Multiplayer, Trials, and
      * every other entry path keep the cartridge's standard UI over their setup scene. */
     if (s_quickplayOptionsTransition) {
         NativeOptions_LayoutQuickmatchNotice(Node_GetScreenData(SCREEN_MATCH_START));
     }
-#endif
     return 0;
 }
 
@@ -150,9 +144,7 @@ s32 Menu_DestroyOptionsImageTransition(void) {
 #line 90
     g_optionsImageTransition = 0;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     s_quickplayOptionsTransition = 0;
-#endif
     return 0;
 }
 
@@ -186,10 +178,8 @@ s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event) {
 #endif
             return 0;
         }
-#ifdef RAGE_NATIVE_SETTINGS
         if (options_scene_open()) {
             NativeQuickMatch_ClearIntroOverlay();
-#endif
 #if defined(VERSION_DE)
         Menu_ReleaseOptionsScene();
 #else
@@ -201,11 +191,9 @@ Menu_ReleaseOptionsScene_Optiontransition
 #endif
 ();
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
         }
         remember_match_origin();
         s_quickplayOptionsTransition = 0;
-#endif
         Stage_StartConfiguredMatch();
         Control_SetControllerMode(1);
     }
@@ -233,11 +221,7 @@ s32 Menu_StartOptionsImageTransition(void) {
         return 0;
     }
     Tsmos_DeactivateControllerState();
-#ifdef RAGE_NATIVE_SETTINGS
     if (g_gameSettings.controllerMode == 0 && options_scene_open()) {
-#else
-    if (g_gameSettings.controllerMode == 0) {
-#endif
         Cinema_ReleaseSequenceContext();
         ScenarioSetup_ResetSelectionIndicators();
     }

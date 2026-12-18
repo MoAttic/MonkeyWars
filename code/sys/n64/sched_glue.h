@@ -14,10 +14,8 @@ void n64c_game_retrace(void);
 void n64c_game_sync_menu_context(void);
 /* The game menu that is up, N64C_MENU_MAIN or N64C_MENU_PAUSE (n64c_menu.h), 0 for neither. */
 unsigned n64c_game_menu_context(void);
-#if RAGE_NATIVE_SETTINGS
 /* Whether a match is on: the session is in its gameplay mode or the pause menu is up. */
 int n64c_game_match_running(void);
-#endif
 int n64c_game_task_ready(const OSScTask *task);
 void n64c_game_task_event(OSSched *sc, OSScTask *task, N64cScTaskEvent event);
 void n64c_game_prenmi(OSSched *sc);

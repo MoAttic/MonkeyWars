@@ -9,7 +9,6 @@ function(rage_screen25_test name source)
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/shim/boot")
     target_compile_options(${name} PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections
         -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-    target_compile_definitions(${name} PRIVATE RAGE_NATIVE_SETTINGS=1)
     target_link_options(${name} PRIVATE "LINKER:--gc-sections")
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES LABELS unit)

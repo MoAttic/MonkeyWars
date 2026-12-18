@@ -16,7 +16,7 @@ if [ -z "${RAGE_DEPS_DIR:-}" ] || [ ! -d "$shimmy/include" ]; then
     git -C "$shimmy" -c advice.detachedHead=false checkout --quiet "$2"
 fi
 # Give the app's base-path override a private name when linking against static host SDL.
-${CC:-cc} -std=c2x -Wall -Wextra -Wpedantic -Werror -DRAGE_NATIVE_SETTINGS=1 -DN64C_PROFILE \
+${CC:-cc} -std=c2x -Wall -Wextra -Wpedantic -Werror -DN64C_PROFILE \
     -DSDL_GetBasePath=AndroidTest_GetBasePath \
     -I"$root" -I"$root/code" -I"$shimmy/include" "$root/packaging/android/tests/android_game_test.c" \
     "$root/code/sys/android/android_game.c" "$root/packaging/native/inst_paths.c" "$root/packaging/native/inst_manifest.c" \

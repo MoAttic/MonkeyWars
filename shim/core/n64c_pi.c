@@ -122,7 +122,6 @@ u32 n64c_pi_cart_audio_table(u32 compiled)
     return cart_audio_table ? cart_audio_table : compiled;
 }
 
-#if RAGE_NATIVE_SETTINGS
 static N64cPiOverlay cart_overlay;
 
 void n64c_pi_set_overlay(N64cPiOverlay overlay)
@@ -131,9 +130,6 @@ void n64c_pi_set_overlay(N64cPiOverlay overlay)
 }
 
 static int read_cartridge(u32 offset, void *out, u32 bytes)
-#else
-static int cart_read(u32 offset, void *out, u32 bytes)
-#endif
 {
     if (cart_reader)
         return cart_reader(cart_context, offset, out, bytes);
@@ -143,20 +139,16 @@ static int cart_read(u32 offset, void *out, u32 bytes)
     return fread(out, 1, bytes, rom) == bytes ? 0 : -1;
 }
 
-#if RAGE_NATIVE_SETTINGS
 static int cart_read(u32 offset, void *out, u32 bytes)
 {
     const int result = read_cartridge(offset, out, bytes);
     if (!result && cart_overlay) cart_overlay(offset, out, bytes);
     return result;
 }
-#endif
 
 void n64c_pi_close(void)
 {
-#if RAGE_NATIVE_SETTINGS
     cart_overlay = NULL;
-#endif
     n64c_pi_open(NULL);
     n64c_pi_set_cart_layout(0, 0);
     free(nested);

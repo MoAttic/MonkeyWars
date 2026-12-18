@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Enhanced edition of the options screen (n64c_menu_edition.h): the game's own menu pages, the pause session, the
- * title press, the frontend translation and the PC settings the host applies. Linked only when RAGE_NATIVE_SETTINGS is
- * on; the 1:1 edition links n64c_menu_oracle.c in its place. */
+/* The native options screen (n64c_menu_edition.h): the game's own menu pages, the pause session, the
+ * title press, the frontend translation and the PC settings the host applies. */
 #include "n64c_menu_edition.h"
 #include "core/n64c_ranges.h"
 #include "n64c_button_icons.h"

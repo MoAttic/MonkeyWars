@@ -354,9 +354,7 @@ extern void Widget_SetWidgetFlag08(void *, s32);
 extern void Widget_SetWidgetFlag100(void *, s32);
 extern void Frontend_InitMenuImage(Shared_OptionsScreen *, s32, s32, s32, s32);
 extern void Frontend_StartMenuImageTransition(Shared_OptionsScreen *);
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 /* PAL Options_OpenOptionsScreen: the list labels come from the per-language tables. */
 s32 Menu_OpenLocalizedGameOptions(void *node) {
     Shared_Game *settings;
@@ -429,7 +427,6 @@ s32 Menu_OpenLocalizedGameOptions(void *node) {
 #line 188
     g_optionsShortcutScreen->leftTab->x += rem;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     {
         MenuWidget *tabIcon = Node_FindWidgetByResourceId(
 #if __SIZEOF_POINTER__ > 4
@@ -442,7 +439,6 @@ s32 Menu_OpenLocalizedGameOptions(void *node) {
             Widget_SetWidgetFlag08(tabIcon, 0);
         }
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->rightTab = Node_FindWidgetByResourceId(node, MENU_RESOURCE_ID(904));
 #else
@@ -660,12 +656,8 @@ s32 Menu_OpenLocalizedGameOptions(void *node) {
 #line 270
     g_optionsShortcutScreen->prompt = prompt;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_ResetTabSubmenuTransition();
     Widget_SetWidgetFlag08(prompt, 0);
-#else
-    Widget_SetWidgetFlag08(prompt, 1);
-#endif
     return 0;
 }
 #endif

@@ -6,7 +6,6 @@
 enum { BIND_NORMAL, BIND_ARCADE, BIND_PC };
 enum { N64C_EDIT_BINDINGS_PAGE = 20003 };
 
-#if RAGE_NATIVE_SETTINGS
 enum {
     BIND_MOVEMENT,
     BIND_COMBAT,
@@ -51,7 +50,6 @@ _Static_assert(sizeof n64c_binding_display_order == N64C_ALL_ACT_COUNT, "the dis
 /* Rows on a bindings page: the most actions any category of any layout lists. The bindings unit test holds it equal to
  * that count, so a category that grows past it fails the build and one that shrinks leaves no empty row. */
 enum { N64C_BINDING_PAGE_ROWS = 6 };
-#endif
 
 /* Presentation names follow the actions of each layout. Archive keys stay in n64c_binds.c. */
 static inline const char *n64c_control_action_label(int layout, int action)
@@ -64,12 +62,10 @@ static inline const char *n64c_control_action_label(int layout, int action)
     static const char *const aim[] = {"LOOK DOWN", "LOOK UP", "TURN LEFT", "TURN RIGHT"};
     static const char *const move[] = {"MOVE FORWARD", "MOVE BACK", "STRAFE LEFT", "STRAFE RIGHT"};
     static const char *const digital_look[] = {"LOOK UP STEP", "LOOK DOWN STEP", "TURN LEFT STEP", "TURN RIGHT STEP"};
-#if RAGE_NATIVE_SETTINGS
     if (layout == BIND_PC) {
         if (action == N64C_ACT_L || action == N64C_ACT_DUP) return NULL;
         if (action == N64C_ACT_DDOWN) return "USE ITEM";
     }
-#endif
     if (action >= N64C_ACT_A && action <= N64C_ACT_START)
         return common[action - N64C_ACT_A];
     if (action >= N64C_ACT_CUP && action <= N64C_ACT_CRIGHT) {

@@ -6,7 +6,6 @@
 #include "TYPES.H"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
 #include "MENU/PLAYER_INITPLAYERSETTINGSSCREEN.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/WIDGETRECAT1A.H"
 #include "PORT/CONTROL_SCHEME.H"
 #include "input/n64c_look.h"
@@ -17,16 +16,12 @@ extern void Widget_SetWidgetFlag100(void *, s32);
 static int control_settings_overlay(const void *root) {
     return ((const WidgetLayout *)root)->flags & 0x1000;
 }
-#endif
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 #if defined(VERSION_DE)
 #define PLAYER_SETTINGS_ID(id) ((id) - 2)
 #else
 #define PLAYER_SETTINGS_ID(id) (id)
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 13
 #endif
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_playerSettingsScreen;
@@ -102,7 +97,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
 #line 49
     g_playerSettingsScreen = (struct StateMenuSelectPlayerSettingsEntry *)Cache_AllocateMemory(100);
 #endif
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET_WORD(((N64cGuestPtr *)GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *))[0], 0);
     if (!control_settings_overlay(root))
@@ -112,19 +106,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
     if (!control_settings_overlay(root))
         ST[0] = SmpFade_CreateFadeWidget(PLAYER_SETTINGS_ID(91), PLAYER_SETTINGS_ID(92));
 #endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((N64cGuestPtr *)GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *))[0], SmpFade_CreateFadeWidget(PLAYER_SETTINGS_ID(91), PLAYER_SETTINGS_ID(92)));
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 33
-#endif
-    ST[0] = SmpFade_CreateFadeWidget(PLAYER_SETTINGS_ID(91), PLAYER_SETTINGS_ID(92));
-#endif
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 34
-#endif
     SmpButton_WrapButtonWidget(PLAYER_SETTINGS_ID(94));
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, SmpButton_CreateListWidget(PLAYER_SETTINGS_ID(100), PLAYER_SETTINGS_ID(101)));
@@ -133,7 +114,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
     g_playerSettingsScreen->a = SmpButton_CreateListWidget(PLAYER_SETTINGS_ID(100), PLAYER_SETTINGS_ID(101));
 #endif
 #line 37
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), s_classicControlLabel);
     SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), s_arcadeControlLabel);
@@ -142,25 +122,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
     SmpButton_AppendListText(g_playerSettingsScreen->a, s_classicControlLabel);
     SmpButton_AppendListText(g_playerSettingsScreen->a, s_arcadeControlLabel);
     SmpButton_AppendListText(g_playerSettingsScreen->a, s_pcControlLabel);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), GUEST_GET(g_matchOptionsCursorLabelThird[0], char *));
-#else
-#line 42
-    SmpButton_AppendListText(g_playerSettingsScreen->a, g_matchOptionsCursorLabelThird[0]);
-#endif
-#line 43
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), GUEST_GET(g_playerSettingsPrimaryListLabels[0], char *));
-#else
-#line 43
-    SmpButton_AppendListText(g_playerSettingsScreen->a, g_playerSettingsPrimaryListLabels[0]);
-#endif
-#line 44
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 38
 #endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->b, SmpButton_CreateListWidget(PLAYER_SETTINGS_ID(97), PLAYER_SETTINGS_ID(99)));
@@ -226,7 +187,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
 #endif
 #line 48
     SmpButton_WrapButtonWidget(PLAYER_SETTINGS_ID(96));
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET_WORD(((N64cGuestPtr *)GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *))[1], 0);
     if (!control_settings_overlay(root))
@@ -235,19 +195,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
     ST[1] = 0;
     if (!control_settings_overlay(root))
         ST[1] = SmpFlicker_CreateFlickerWidget(PLAYER_SETTINGS_ID(93), 110);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(((N64cGuestPtr *)GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *))[1], SmpFlicker_CreateFlickerWidget(PLAYER_SETTINGS_ID(93), 110));
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 48
-#endif
-    ST[1] = SmpFlicker_CreateFlickerWidget(PLAYER_SETTINGS_ID(93), 110);
-#endif
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 49
 #endif
 #if __SIZEOF_POINTER__ > 4
     ((s32 *)GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *))[9] = 3;
@@ -316,13 +263,9 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
 #line 233
     g_playerSettingsScreen = (struct StateMenuSelectPlayerSettingsEntry *)Cache_AllocateMemory(100);
 #endif
-#if RAGE_NATIVE_SETTINGS
     ST[0] = 0;
     if (!control_settings_overlay(root))
         ST[0] = SmpFade_CreateFadeWidget(EU_ID(91, 95), EU_ID(92, 96));
-#else
-    ST[0] = SmpFade_CreateFadeWidget(EU_ID(91, 95), EU_ID(92, 96));
-#endif
     SmpButton_WrapButtonWidget(EU_ID(94, 98));
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a = SmpButton_CreateListWidget(EU_ID(100, 104), EU_ID(101, 105));
@@ -330,7 +273,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
 #line 242
     g_playerSettingsScreen->a = SmpButton_CreateListWidget(EU_ID(100, 104), EU_ID(101, 105));
 #endif
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), s_classicControlLabel);
     SmpButton_AppendListText(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), s_arcadeControlLabel);
@@ -339,20 +281,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
     SmpButton_AppendListText(g_playerSettingsScreen->a, s_classicControlLabel);
     SmpButton_AppendListText(g_playerSettingsScreen->a, s_arcadeControlLabel);
     SmpButton_AppendListText(g_playerSettingsScreen->a, s_pcControlLabel);
-#endif
-#else
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, GUEST_GET(g_matchOptionsCursorLabelThirdByLanguage[settings[1409]], char *));
-#else
-#line 248
-    SmpButton_AppendListText(g_playerSettingsScreen->a, g_matchOptionsCursorLabelThirdByLanguage[settings[1409]]);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    SmpButton_AppendListText(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, GUEST_GET(g_alternateSettingsModeLabels[settings[1409]], char *));
-#else
-#line 249
-    SmpButton_AppendListText(g_playerSettingsScreen->a, g_alternateSettingsModeLabels[settings[1409]]);
-#endif
 #endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->b = SmpButton_CreateListWidget(EU_ID(97, 101), EU_ID(99, 102));
@@ -409,13 +337,9 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
     SmpButton_AppendListText(g_playerSettingsScreen->e, g_alternateSettingsFinalChoiceLabelsEuX[settings[1409]]);
 #endif
     SmpButton_WrapButtonWidget(EU_ID(96, 100));
-#if RAGE_NATIVE_SETTINGS
     ST[1] = 0;
     if (!control_settings_overlay(root))
         ST[1] = SmpFlicker_CreateFlickerWidget(EU_ID(93, 97), 110);
-#else
-    ST[1] = SmpFlicker_CreateFlickerWidget(EU_ID(93, 97), 110);
-#endif
 #if __SIZEOF_POINTER__ > 4
     ((s32 *)GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *))[9] = 3;
 #else
@@ -445,9 +369,6 @@ s32 Player_InitPlayerSettingsScreen(void *root) {
 /* Stores entryIndex into its own g_playerSettingsSlotByteBase entry and pushes the five settings of slot entryIndex of the g_profileSlotSettingsByte7B table into the objects g_playerSettingsScreen holds through SmpButton_SelectListEntry_PlayerInitplayersettingsscreen and SmpSlider_SetSliderItem. */
 
 
-#if !RAGE_NATIVE_SETTINGS
-#line 110
-#endif
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_playerSettingsScreen;
 #else
@@ -459,7 +380,6 @@ extern GUEST_PTR_FIELD(void *) g_playerSettingsScreen;
 extern s8 g_profileSlotSettingsByte7B[];
 extern void SmpButton_SelectListEntry(void *, s32);
 extern void SmpSlider_SetSliderItem(void *, s32);
-#if RAGE_NATIVE_SETTINGS
 extern s32 SmpButton_GetListSelection(void *);
 
 s32 Player_RefreshControlLookSpring(void) {
@@ -491,17 +411,11 @@ void *Player_ControlSettingsFade(void) {
     return ((void **)g_playerSettingsScreen)[0];
 #endif
 }
-#endif
 
-#if !RAGE_NATIVE_SETTINGS
-#line 115
-#endif
 void Player_SelectPlayerSettingsEntry(s32 entryIndex) {
     u8 *slot = &g_gameSettings.playerSettings[entryIndex].slot;
 
-#if RAGE_NATIVE_SETTINGS
     Port_ShowProfileScheme(&g_profileSlotSettingsByte7B[entryIndex * 400], &g_profileSlotSettingsByte7D[entryIndex * 400], entryIndex);
-#endif
     *slot = entryIndex;
 #if __SIZEOF_POINTER__ > 4
     SmpButton_SelectListEntry(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *), g_profileSlotSettingsByte7B[entryIndex * 400]);
@@ -538,12 +452,7 @@ void Player_SelectPlayerSettingsEntry(s32 entryIndex) {
     SmpButton_SelectListEntry(g_playerSettingsScreen->e, g_profileSlotSettingsByte82[entryIndex * 400]);
 #endif
 #line 128
-#if RAGE_NATIVE_SETTINGS
     Player_RefreshControlLookSpring();
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 124
-#endif
 }
 
 /* Reads five settings from the objects g_playerSettingsScreen holds through SmpButton_GetListSelection and SmpSlider_GetSliderItem into slot entryIndex of the g_profileSlotSettingsByte7B table and copies them into the matching bytes of the entryIndex entry of g_playerSettings_Achieve. */
@@ -556,12 +465,7 @@ extern s32 SmpSlider_GetSliderItem(void *);
 void Player_StorePlayerSettingsEntry(s32 entryIndex) {
     u8 *config;
 
-#if RAGE_NATIVE_SETTINGS
     Player_RefreshControlLookSpring();
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 136
-#endif
     config = g_playerSettings + entryIndex * sizeof(Shared_PlayerSettingsRecord);
 #if __SIZEOF_POINTER__ > 4
     g_profileSlotSettingsByte7B[entryIndex * 400] = SmpButton_GetListSelection(GUEST_GET(GUEST_GET(g_playerSettingsScreen, struct StateMenuSelectPlayerSettingsEntry *)->a, void *));
@@ -605,7 +509,5 @@ void Player_StorePlayerSettingsEntry(s32 entryIndex) {
     config[121] = g_profileSlotSettingsByte79[entryIndex * 400];
     config[122] = g_profileSlotSettingsByte7A[entryIndex * 400];
     config[130] = g_profileSlotSettingsByte82[entryIndex * 400];
-#if RAGE_NATIVE_SETTINGS
     Port_StoreProfileScheme(entryIndex, g_profileSlotSettingsByte7B[entryIndex * 400]);
-#endif
 }

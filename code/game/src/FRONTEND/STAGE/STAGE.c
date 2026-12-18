@@ -61,10 +61,8 @@ void Stage_StartConfiguredMatch(void) {
     s32 first;
     CGameStatus *match;
 
-#if RAGE_NATIVE_SETTINGS
     extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
     n64c_menu_sequence_begin();
-#endif
 #line 56
     MarkMenuEventHandled();
     SmXlate_SwitchScreen(2);

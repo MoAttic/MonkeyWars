@@ -16,9 +16,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#if RAGE_NATIVE_SETTINGS
 #include "../code/game/src/ENGINE/CONTPAD/n64c_weapon_select.h"
-#endif
 int n64c_input_rumble_present(int port);
 int n64c_input_rumble(int port, int on);
 int n64c_input_rumble_level(int port, float level);

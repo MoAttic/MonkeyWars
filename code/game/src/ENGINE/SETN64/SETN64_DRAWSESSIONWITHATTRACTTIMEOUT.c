@@ -16,19 +16,16 @@
 
 extern s32 Cinema_IsSequenceIdle(void);
 
-#if RAGE_NATIVE_SETTINGS
 extern void n64c_menu_sequence_begin(void); extern void n64c_menu_sequence_end(void);
 extern int n64c_menu_sequence_take(void);
 extern int n64c_menu_sequence_enter_take(void);
 extern void n64c_menu_boot_start(void);
 extern void SetN64_BeginModeTransition(GameSession *session, s32 targetMode);
-#endif
 #line 19
 void SetN64_HandleSessionTransitionInput(GameSession *session, s32 cancelTarget, s32 target) {
     s32 pending;
     s32 *flags;
 
-#if RAGE_NATIVE_SETTINGS
     if ((session->mode == 11 || session->mode == 12) &&
         !g_attractTimeoutEnabled && !g_gameSettings.counters.transitionActive) {
         if (n64c_menu_sequence_enter_take()) {
@@ -36,7 +33,6 @@ void SetN64_HandleSessionTransitionInput(GameSession *session, s32 cancelTarget,
             return;
         }
     }
-#endif
 #line 23
     flags = (s32 *)&g_combinedControllerProfile.pressedButtons;
     pending = *flags & 0x1000;
@@ -73,7 +69,6 @@ extern void SetN64_BeginModeTransition(GameSession *session, s32 targetMode);
 extern void Gsky_DrawPlayerListNoOp(void);
 extern void SetN64_DrawSessionFade(struct GameSession *session);
 
-#if RAGE_NATIVE_SETTINGS
 static void SetN64_ReturnFromAttract(GameSession *session) {
     n64c_menu_sequence_end();
     stopRoundPlatform();
@@ -81,7 +76,6 @@ static void SetN64_ReturnFromAttract(GameSession *session) {
     SetN64_BeginModeTransition(session, 8);
     session->transitionTime = 0;
 }
-#endif
 
 
 
@@ -91,21 +85,17 @@ void SetN64_DrawSessionWithAttractTimeout(void *session) {
     f32 value;
 
     state = session;
-#if RAGE_NATIVE_SETTINGS
     if (g_attractTimeoutEnabled == 1 && n64c_menu_sequence_take()) {
         g_attractTimeoutEnabled = 0;
         SetN64_ReturnFromAttract(state);
     }
-#endif
 #line 67
     if (g_attractTimeoutEnabled == 1) {
         value = state->transitionTime;
         if (g_attractTimeoutBegin < value) {
             if (g_attractTimeoutFinish < value) {
                 g_attractTimeoutEnabled = 0;
-#if RAGE_NATIVE_SETTINGS
                 n64c_menu_boot_start();
-#endif
 #line 72
 
 #if defined(VERSION_EU)
@@ -188,21 +178,17 @@ extern void SetN64_DrawSessionFade(GameSession *);
 void SetN64_DrawSessionWithRoundTimeout(GameSession *session) {
     CGameStatus *counters = &g_gameSettings.counters;
     f32 time;
-#if RAGE_NATIVE_SETTINGS
     if (counters->transitionActive == 1 && n64c_menu_sequence_take()) {
         counters->transitionActive = 0;
         SetN64_ReturnFromAttract(session);
     }
-#endif
 #line 153
     if (counters->transitionActive == 1) {
         time = session->transitionTime;
         if (g_roundTimeoutBegin < time) {
             if (g_roundTimeoutFinish < time) {
                 counters->transitionActive = 0;
-#if RAGE_NATIVE_SETTINGS
                 n64c_menu_boot_start();
-#endif
 #line 158
                 stopRoundPlatform();
                 SmXlate_SwitchScreen(2);

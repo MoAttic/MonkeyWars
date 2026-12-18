@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef RAGE_NATIVE_SETTINGS_H
-#define RAGE_NATIVE_SETTINGS_H
+#ifndef RW_NATIVE_SETTINGS_H
+#define RW_NATIVE_SETTINGS_H
 #define RAGE_SETTINGS_FILE "settings.json"
 
 #ifdef __cplusplus

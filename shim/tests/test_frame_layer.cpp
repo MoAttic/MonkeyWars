@@ -74,7 +74,6 @@ int main(int argc, char **argv)
     activeTexture(GL_TEXTURE0); viewport(0, 0, kW, kH); disable(GL_DEPTH_TEST);
     CHECK(count(closed, [](const unsigned char *p) { return p[0] != 0 || p[1] < 120 || p[1] > 135 || p[2] != 0; }) == 0);
 
-#if RAGE_NATIVE_SETTINGS
     N64c::PresentedFrameRate rate;
     CHECK(rate.Sample(0) == -1);
     for (unsigned i = 1; i < 15; ++i)
@@ -84,7 +83,6 @@ int main(int argc, char **argv)
         const int actual = rate.Sample(SDL_NS_PER_SECOND / 4 + i * SDL_NS_PER_SECOND / 20);
         CHECK(actual == (i == 5 ? 40 : 60));
     }
-#endif
 
     std::printf("%s: %d checks, %d failures\n", es ? "es" : "gl", checks, failures);
     SDL_GL_DestroyContext(context);

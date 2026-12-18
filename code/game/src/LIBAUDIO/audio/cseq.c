@@ -398,19 +398,10 @@ u32 alCSeqSecToTicks(ALCSeq *sequenceHandle, f32 seconds, s32 microsecondsPerQua
         div += g_compressedSecondsToTicksTempoUnsignedBias;
     }
     value = scaled / (f32)div;
-#if RAGE_NATIVE_SETTINGS
     {
         extern u32 n64c_f32_to_u32(f32);
         converted = n64c_f32_to_u32(value);
     }
-#else
-    if (!(g_compressedSecondsToTicksSignedLimit <= value)) {
-        converted = (s32)value;
-    } else {
-        converted = (s32)(value - g_compressedSecondsToTicksSignedLimit);
-        converted |= 0x80000000;
-    }
-#endif
     return converted;
 }
 

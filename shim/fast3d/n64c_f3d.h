@@ -10,9 +10,7 @@
 #include <stdint.h>
 #include "f3d_vi_horizontal.h"
 #include "../gfx/n64c_dl.h"
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_menu.h"
-#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,14 +23,12 @@ typedef struct N64cF3dConfig {
     int software;            /* nonzero: render on Mesa's software EGL device when present */
     int offscreen;           /* nonzero: no visible window (SDL's offscreen video driver) */
     int trace_cursor;        /* nonzero: record the cursor tiles of each picture for the frame time trace (the debug flavour asks) */
-#if RAGE_NATIVE_SETTINGS
 #ifdef __cplusplus
     const char *renderer = nullptr;    /* r_renderer: auto, opengl, vulkan or software; NULL is auto */
     const char *adapter = nullptr;     /* r_adapter: auto or an adapter's name; NULL is auto */
 #else
     const char *renderer;    /* r_renderer: auto, opengl, vulkan or software; NULL is auto */
     const char *adapter;     /* r_adapter: auto or an adapter's name; NULL is auto */
-#endif
 #endif
 } N64cF3dConfig;
 /* NULL when the window, GL context or shader archive cannot be opened (reason on stderr). */
@@ -57,11 +53,9 @@ typedef struct {
 void n64c_f3d_vi_scanout(N64cF3d *f3d, N64cF3dScanout scanout);
 /* With widescreen off, show only the centered 4:3 region of a wide render target. */
 void n64c_f3d_widescreen(N64cF3d *f3d, int on);
-#if RAGE_NATIVE_SETTINGS
 int n64c_f3d_msaa_supported(N64cF3d *f3d, int samples);
 void n64c_f3d_advanced_video(N64cF3d *f3d, int filter, int msaa, int upscale_smooth);
 void n64c_f3d_brightness(N64cF3d *f3d, int percent);
-#endif
 /* Show the colour image at physical address phys on the window using the current presentation area, and
  * flip. phys 0, or an address no run has drawn, shows black. Returns 0 once the window has been closed. */
 int n64c_f3d_present(N64cF3d *f3d, uint32_t phys);
@@ -84,10 +78,8 @@ int n64c_f3d_group_end(N64cF3d *f3d);
  * While a title prompt or cartridge sequence is up (sequence non-zero), only a frame with an active
  * interpolated 3D camera is selected. */
 uint64_t n64c_f3d_interp_select(N64cF3d *f3d, uint32_t physical, int sequence);
-#if RAGE_NATIVE_SETTINGS
 /* Count of moving engine-published transforms interpolated in the last sub-frame draw. */
 unsigned n64c_f3d_interp_active_transforms(const N64cF3d *f3d);
-#endif
 int n64c_f3d_interp_draw(N64cF3d *f3d, float alpha);
 int n64c_f3d_interp_present(N64cF3d *f3d);
 /* Hold the renderer's GL context on the calling thread across a contiguous burst of draw/present calls (bind != 0),
@@ -101,14 +93,12 @@ int n64c_f3d_events(N64cF3d *f3d);
 void n64c_f3d_overlay(N64cF3d *f3d, const char *text, int selected_line, int max_scale);
 /* Each setter returns 1 on success; 0 with the reason in error (capacity bytes) and the window as it was. */
 int n64c_f3d_window_mode(N64cF3d *f3d, int mode, uint32_t width, uint32_t height, char *error, size_t capacity);
-#if RAGE_NATIVE_SETTINGS
 /* r_display: the monitor Fullscreen and Borderless Window cover (0 is the primary; one that is not connected falls back to
  * the primary). Windowed mode ignores it. In either of those modes the window moves onto the monitor now. 1 on success,
  * else 0 with the reason in error. */
 int n64c_f3d_monitor(N64cF3d *f3d, int index, char *error, size_t capacity);
 /* The monitors, the renderers the machine offers and the adapters they list, for the options screen. */
 void n64c_f3d_topology(const N64cF3d *f3d, N64cOutputTopology *topology);
-#endif
 /* Writes the next presented window picture, overlay included, to path as a PPM (evidence). */
 void n64c_f3d_window_shot(N64cF3d *f3d, const char *path);
 int n64c_f3d_window_shot_pending(const N64cF3d *f3d);
@@ -118,7 +108,6 @@ void n64c_f3d_window_capture_arm(N64cF3d *f3d);
  * top row first) at w x h, then clear the retained buffer. Returns 0 when no picture was retained, phys was never
  * rendered, or the window output dimensions do not match w x h. */
 int n64c_f3d_window_capture_read(N64cF3d *f3d, uint32_t phys, uint32_t *rgba, uint32_t w, uint32_t h);
-#if RAGE_NATIVE_SETTINGS
 /* Final screen command of the displayed selection in quarter pixels. Negative when absent. */
 void n64c_f3d_shown_cursor(const N64cF3d *f3d, int *x, int *y);
 /* N64C_FPS_TRACE: the window picture is cut into N64C_TRACE_TILES_X by N64C_TRACE_TILES_Y tiles and each tile's hash is
@@ -126,7 +115,6 @@ void n64c_f3d_shown_cursor(const N64cF3d *f3d, int *x, int *y);
 #define N64C_TRACE_TILES_X 16
 #define N64C_TRACE_TILES_Y 9
 void n64c_f3d_tile_hashes(const N64cF3d *f3d, uint64_t *out);
-#endif
 int n64c_f3d_render_scale(N64cF3d *f3d, int percent, char *error, size_t capacity);
 /* Mode, size and scale together: all take, or the window is back at the mode, size and scale it had. On success
  * *effective_scale is the scale the render target really has against the window's pixels. */

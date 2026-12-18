@@ -4,11 +4,9 @@
 #include "audio_release_assets.h"
 #include "../core/n64c_host_fpu.h"
 #include "COMMON/ALBANK_S.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/SOUNDVOICEPOOL.H"
 #include "mods.h"
 extern const AudioPlaybackContextView g_soundElementContext;
-#endif
 #include "PORT/GUEST_ADDRESS.H"
 #include "assets/asset_handle.h"
 #if __SIZEOF_POINTER__ > 4
@@ -25,10 +23,8 @@ typedef struct MusicPlayer {
     void *guest;
     void *sequence_data;
     AudioMusic music;
-#if RAGE_NATIVE_SETTINGS
     float *replacement;
     size_t replacement_frames, position;
-#endif
     bool reported; /* its sequence failed and the log says so */
 } MusicPlayer;
 
@@ -353,32 +349,24 @@ void rw_audio_csp_new(void *guest, const void *config)
 typedef struct {
     const void *data;
     size_t size;
-#if RAGE_NATIVE_SETTINGS
     unsigned id;
-#endif
 } SequenceView;
 
 void rw_audio_cseq_new(void *sequence, const void *data, const uint32_t *pack, int count)
 {
     SequenceView view = {0};
-#if RAGE_NATIVE_SETTINGS
     view.id = UINT32_MAX;
     /* Sound_LoadSoundAndSequenceTables installs these together in the game's audio context. */
     const AudioPlaybackContextView *context = &g_soundElementContext;
     const s32 *ids = (uintptr_t)pack == (u32)context->songs && count == context->resourceIndexCount
                     ? (const s32 *)(uintptr_t)(u32)context->resourceIndexTable : NULL;
-#endif
     uintptr_t base = (uintptr_t)pack, address = (uintptr_t)data;
     AudioReleaseSequenceTable table;
     if (pack && address >= base && address - base <= UINT32_MAX &&
         audio_release_sequence_table_decode(&table, pack, 2 + 2 * (size_t)(count > 0 ? count : 0), count)) {
         const AudioReleaseSequenceSpan *span = audio_release_sequence_table_find(&table, (uint32_t)(address - base));
         if (span) {
-#if RAGE_NATIVE_SETTINGS
             view = (SequenceView){data, span->end - span->start, ids ? (unsigned)ids[span - table.span] : UINT32_MAX};
-#else
-            view = (SequenceView){data, span->end - span->start};
-#endif
         }
     }
     memcpy(sequence, &view, sizeof view);
@@ -405,7 +393,6 @@ void rw_audio_csp_set_seq(void *guest, const void *sequence)
     } else {
         p->reported = false;
     }
-#if RAGE_NATIVE_SETTINGS
     Mods_FreeMusic(p->replacement);
     p->replacement = NULL;
     p->replacement_frames = p->position = 0;
@@ -414,7 +401,6 @@ void rw_audio_csp_set_seq(void *guest, const void *sequence)
         p->replacement = Mods_LoadMusic(view.id, clock_state.rate, &p->replacement_frames);
     }
     p->music.muted = p->replacement != NULL;
-#endif
 }
 
 void rw_audio_csp_set_bank(void *guest, const void *bank)
@@ -426,9 +412,7 @@ void rw_audio_csp_set_bank(void *guest, const void *bank)
 void rw_audio_csp_play(void *guest)
 {
     MusicPlayer *p = find_music(guest);
-#if RAGE_NATIVE_SETTINGS
     if (p && !p->music.playing) p->position = 0;
-#endif
     if (p) audio_music_start(&clock_state, &p->music);
 }
 
@@ -682,7 +666,6 @@ void audio_game_players_render(float *pcm, size_t frames)
             }
             mixer_synth_forget_wave(clock_state.synth, &dialogue_wave);
         }
-#if RAGE_NATIVE_SETTINGS
         float left = 0.f, right = 0.f;
         bool replacement_playing = false;
         for (MusicPlayer *p = music_players; p; p = p->next) {
@@ -696,7 +679,6 @@ void audio_game_players_render(float *pcm, size_t frames)
             pcm[2 * i] = fmaxf(-1.f, fminf(1.f, pcm[2 * i] + left));
             pcm[2 * i + 1] = fmaxf(-1.f, fminf(1.f, pcm[2 * i + 1] + right));
         }
-#endif
         clock_state.now++;
     }
 }
@@ -725,9 +707,7 @@ void audio_game_players_close(void)
         music_players = p->next;
         for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++)
             audio_voice_clear(&clock_state, &p->music.notes[i].voice);
-#if RAGE_NATIVE_SETTINGS
         Mods_FreeMusic(p->replacement);
-#endif
         free(p->sequence_data);
         free(p);
     }

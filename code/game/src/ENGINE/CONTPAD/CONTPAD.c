@@ -9,7 +9,6 @@
 #include "stddef.h"
 #include "COMMON/PAKQUEUESTATE.H"
 #include "CONTPAD/CONTPAD.H"
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/VECTOR4F.H"
@@ -269,9 +268,6 @@ static int apply_modern_actions(Player *player, ControllerInput *input, int port
     }
     return selecting;
 }
-#else
-#line 11
-#endif
 
 extern void ContPad_ClearControllerInput(void *object);
 
@@ -325,7 +321,6 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
     controller = input->controller;
 #endif
 #line 53
-#if RAGE_NATIVE_SETTINGS
     const int nativePort = Port_LocalControllerPort(controller);
     if (apply_native_control_scheme(profile, nativePort) && n64c_menu_current()) {
         /* The menu shares the raw pad. Keep input neutral while preserving
@@ -334,7 +329,6 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
         GUEST_SET(input->controller, controller);
         return;
     }
-#endif
     pitchStep = (f32)profile->sensitivity * 0.0078125f - 1.0f;
     pitchStep = pitchStep * 0.75f + 1.0f;
     pitchStep *= g_frameElapsedTime * (sensitivity * 0.1f);
@@ -388,9 +382,6 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
         input->buttonState = controller->buttonState;
     }
     controlMode = profile->controlMode;
-#if !RAGE_NATIVE_SETTINGS
-#line 105
-#endif
     switch (controlMode) {
     case 0:
         strafeButtons = input->buttons;
@@ -468,7 +459,6 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
             }
         }
         break;
-#if RAGE_NATIVE_SETTINGS
     case 2: {
         s32 buttons = input->buttons;
 
@@ -521,9 +511,6 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
         }
         break;
     }
-#else
-#line 182
-#endif
     }
     strafe = input->strafe;
     strafeSquared = strafe * strafe;
@@ -547,15 +534,11 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
         input->shapedForward = input->forward;
         input->shapedPitch = input->pitch;
     }
-#if RAGE_NATIVE_SETTINGS
     if (controlMode == 2) {
         input->shapedForward = input->forward * input->forward * input->forward;
         /* PC pad look retains its linear response. */
         input->shapedTurn = input->turn;
     }
-#else
-#line 205
-#endif
 }
 
 void ContPad_InitControllerInput(void *input, s32 attributes) {

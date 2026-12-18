@@ -1,5 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -13,9 +12,6 @@ extern s32 g_frontendActiveVideoModeIndex;
 extern s32 g_selectionMessageStage;
 extern u32 Defs_GetMemorySize(void);
 extern int n64c_match_video_mode(int resolution, int human_players, int expansion_pak);
-#else
-#line 5
-#endif
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/SCREEN.H"
 #include "include_asm.h"
@@ -138,106 +134,28 @@ s32 Frontend_ActivateCompactOptionsPage(void) {
     struct CompactOptionsPageView *state = g_gameOptionsScreenState;
 #endif
 
-#if RAGE_NATIVE_SETTINGS
     if (state == 0) {
         return 0;
     }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 100
-#endif
     if (state->flagWord == 0) {
         state->flagWord = 1;
         Tsmos_ActivateControllerState();
     }
-#ifdef RAGE_NATIVE_SETTINGS
     if (Menu_GetPreviousScreenOwner(-1) == GAME_PAGE_COMPACT_OPTIONS) {
         NativeOptions_CompactOptionsFrame(g_selectionMessageReply.value, &g_selectionMessageReply.ready);
     }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 107
-#endif
     return 0;
 }
 
 s32 Frontend_HandleCompactOptionsShortcut(void) {
-#ifdef RAGE_NATIVE_SETTINGS
     s32 choice;
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 111
-#endif
-    s32 handled;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 112
-#endif
     MarkMenuEventHandled();
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_GatewayChoice(GAME_PAGE_COMPACT_OPTIONS, Menu_GetFocusedElementId(), &choice)) {
         Random_SetMenuChoiceResult(choice);
         Menu_CommitCompactOptionsPage();
         if (!NativeOptions_IsPauseOptionsChoice(choice))
             Menu_ReturnToPreviousScreen();
     }
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 113
-#endif
-    handled = 1;
-    switch (Menu_GetFocusedElementId()) {
-#if defined(VERSION_DE)
-    case 447:
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-#if !RAGE_NATIVE_SETTINGS
-#line 124
-#endif
-    case 451:
-#elif defined(VERSION_EU_X)
-    case 455:
-#endif
-        Random_SetMenuChoiceResult(-1);
-        break;
-#if defined(VERSION_DE)
-    case 441:
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    case 445:
-#elif defined(VERSION_EU_X)
-    case 449:
-#endif
-        Random_SetMenuChoiceResult(13);
-        break;
-#if defined(VERSION_DE)
-    case 446:
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    case 450:
-#elif defined(VERSION_EU_X)
-    case 454:
-#endif
-        Random_SetMenuChoiceResult(12);
-        break;
-#if defined(VERSION_DE)
-    case 448:
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-    case 452:
-#elif defined(VERSION_EU_X)
-    case 456:
-#endif
-        Random_SetMenuChoiceResult(14);
-        break;
-    default:
-        handled = 0;
-        break;
-    }
-    if (handled == 1) {
-        Menu_CommitCompactOptionsPage();
-        Menu_ReturnToPreviousScreen();
-    }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 165
-#endif
     return 0;
 }
 
@@ -288,9 +206,7 @@ s32 Frontend_DispatchCompactOptionsEvent(void *menuActor, s32 eventKind, s32 eve
 }
 
 s32 Frontend_DestroyTabOptionsPage(void) {
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_ResetTabSubmenuTransition();
-#endif
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *));
 #else
@@ -312,13 +228,10 @@ s32 Frontend_HandleTabOptionsShortcut(void) {
     s32 handled;
     u32 message;
     MarkMenuEventHandled();
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_TabSubmenuTransitionActive()) {
         return 0;
     }
-#endif
     handled = 1;
-#ifdef RAGE_NATIVE_SETTINGS
     {
         s32 choice;
         s32 focused = Menu_GetFocusedElementId();
@@ -328,10 +241,6 @@ s32 Frontend_HandleTabOptionsShortcut(void) {
             goto done;
         }
     }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 215
-#endif
     message = Menu_GetFocusedElementId() -
 #if defined(VERSION_DE)
         883;
@@ -360,28 +269,9 @@ s32 Frontend_HandleTabOptionsShortcut(void) {
         case 6: goto code_13;
         case 7: goto code_12;
 #else
-#ifdef RAGE_NATIVE_SETTINGS
         case 6: goto reopen;
         case 7: goto retry;
         default: goto other;
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 243
-#endif
-        case 0: goto code_13;
-        case 1: goto other;
-        case 2: goto other;
-        case 3: goto other;
-        case 4: goto other;
-        case 5: goto code_12;
-        case 6: goto reopen;
-        case 7: goto retry;
-        case 8: goto code_14;
-        case 9: goto code_17;
-#endif
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 254
 #endif
         }
 reopen:
@@ -420,17 +310,6 @@ reopen:
 #line 263
     Cinema_ReleaseSequenceContext();
     goto done;
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 264
-#endif
-code_17:
-    Random_SetMenuChoiceResult(23);
-    goto done;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 267
-#endif
 retry:
     Tsmos_DeactivateControllerState();
     if (ScenarioSetup_StartRandomCupStage() == 0) {
@@ -473,23 +352,6 @@ retry:
 #endif
     }
     goto done;
-#ifndef RAGE_NATIVE_SETTINGS
-#if !RAGE_NATIVE_SETTINGS
-#line 279
-#endif
-code_13:
-    Random_SetMenuChoiceResult(13);
-    goto done;
-code_12:
-    Random_SetMenuChoiceResult(12);
-    goto done;
-code_14:
-    Random_SetMenuChoiceResult(14);
-    goto done;
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 288
-#endif
 other:
     handled = 0;
 done:
@@ -499,19 +361,16 @@ done:
     return 0;
 }
 
-#ifdef RAGE_NATIVE_SETTINGS
 /* The pause menu (Frontend_OpenGameplayFrontend switches to it). Its OPTIONS row opens this page with a switch to
    screen 22 (Menu_RequestOptionsScreen22), as QUIT opens its confirmation with a switch to screen 31. */
 enum { PAUSE_MENU_SCREEN = 1 };
 extern void SmXlate_SwitchScreen(s32);
-#endif
 
 /* Every cartridge binds B on this page here, and the cartridge only consumes it. The native edition goes back to the
    pause menu, as the pause menu's confirmations do (Frontend_HandlePage67Choice, Timed_UpdateTimedScreen). GO BACK
    keeps the cartridge's closing transition, which resumes the match. */
 s32 Frontend_ConsumeTabOptionsEvent(void) {
     MarkMenuEventHandled();
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_TabSubmenuTransitionActive()) {
         return 0;
     }
@@ -549,7 +408,6 @@ s32 Frontend_ConsumeTabOptionsEvent(void) {
         g_frontendActiveVideoModeIndex = mode;
     }
     SmXlate_SwitchScreen(PAUSE_MENU_SCREEN);
-#endif
     return 0;
 }
 

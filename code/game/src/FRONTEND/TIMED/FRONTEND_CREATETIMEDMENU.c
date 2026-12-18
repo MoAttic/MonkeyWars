@@ -5,9 +5,7 @@
 #include "TYPES.H"
 #include "FRONTEND/FRONTEND_DISPATCHCONFIRMATIONEVENT.H"
 #include "COMMON/LONE/RESIDENT_CHOICE_SCREEN.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* 8042E080_86.CPP */
 /* Dispatches event eventId through this file's 12-byte handler table, whose rows hold an event at g_confirmationMenuEventIds, an actor kind at g_confirmationMenuEventActorKinds and a handler at g_confirmationMenuEventHandlers: the first row whose event equals eventId and whose kind equals the actor's halfword kind at 0xC, or is the wildcard 0x7530, receives all five arguments and its result is returned; with no such row, or an empty table, the result is zero. Adapted from N64Eng_DispatchNumericWidgetEvent. */
@@ -66,14 +64,12 @@ extern void Tsmos_ActivateControllerState(void);
 extern void Frontend_InitMenuImage(void *, s32, s32, s32, s32);
 extern s32 Frontend_GetScreenMode(void);
 
-#if RAGE_NATIVE_SETTINGS
 #if defined(VERSION_DE)
 enum { PAUSE_RESTART_PANEL_ID = 977 };
 #elif defined(VERSION_EU_X)
 enum { PAUSE_RESTART_PANEL_ID = 987 };
 #else
 enum { PAUSE_RESTART_PANEL_ID = 983 };
-#endif
 #endif
 
 s32 Frontend_CreateTimedMenu(struct Pair14 *window) {
@@ -96,8 +92,6 @@ s32 Frontend_CreateTimedMenu(struct Pair14 *window) {
     } else if (Frontend_GetScreenMode() == 2) {
         window->first = 105;
     }
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_TagFullTargetBackdrop(window, PAUSE_RESTART_PANEL_ID);
-#endif
     return 0;
 }

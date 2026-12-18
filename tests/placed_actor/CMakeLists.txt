@@ -17,7 +17,7 @@ set_source_files_properties(test_placed_actor.c PROPERTIES
 set(target test_placed_actor)
 add_executable(${target} test_placed_actor.c ${game_sources})
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
-target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2 RAGE_NATIVE_SETTINGS=1
+target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2
     "SOURCE_ROOT=\"${root}\"")
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")

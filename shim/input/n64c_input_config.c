@@ -13,7 +13,6 @@ static void put(N64cBinds *binds, int player, int action, int slot, N64cBind bin
 {
     n64c_binds_set(binds, player, action, slot, bind);
 }
-#if RAGE_NATIVE_SETTINGS
 static void menu_defaults(N64cBinds *binds, int player)
 {
     static const SDL_Scancode keys[][2] = {
@@ -43,7 +42,6 @@ static void menu_defaults(N64cBinds *binds, int player)
     put(binds, player, N64C_ACT_MENU_UP, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, N64C_MOUSE_WHEEL_UP});
     put(binds, player, N64C_ACT_MENU_DOWN, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, N64C_MOUSE_WHEEL_DOWN});
 }
-#endif
 void n64c_binds_player_scheme_defaults(N64cBinds *binds, int player, int scheme)
 {
     memset(&binds->player[player], 0, sizeof binds->player[player]);
@@ -53,12 +51,8 @@ void n64c_binds_player_scheme_defaults(N64cBinds *binds, int player, int scheme)
             {N64C_ACT_STICK_UP, SDL_SCANCODE_W}, {N64C_ACT_STICK_DOWN, SDL_SCANCODE_S},
             {N64C_ACT_STICK_LEFT, SDL_SCANCODE_A}, {N64C_ACT_STICK_RIGHT, SDL_SCANCODE_D},
             {N64C_ACT_R, SDL_SCANCODE_SPACE},
-#if RAGE_NATIVE_SETTINGS
             {N64C_ACT_A, SDL_SCANCODE_TAB}, {N64C_ACT_DRIGHT, SDL_SCANCODE_Q},
             {N64C_ACT_DDOWN, SDL_SCANCODE_E},
-#else
-            {N64C_ACT_A, SDL_SCANCODE_RETURN}, {N64C_ACT_B, SDL_SCANCODE_E},
-#endif
             {N64C_ACT_START, SDL_SCANCODE_ESCAPE}, {N64C_ACT_WALK, SDL_SCANCODE_LSHIFT},
         };
         for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i)
@@ -68,17 +62,12 @@ void n64c_binds_player_scheme_defaults(N64cBinds *binds, int player, int scheme)
         put(binds, player, N64C_ACT_LOOK_LEFT, 4, (N64cBind){N64C_BIND_MOUSE_LOOK, -1, 0});
         put(binds, player, N64C_ACT_LOOK_RIGHT, 4, (N64cBind){N64C_BIND_MOUSE_LOOK, 1, 0});
         put(binds, player, N64C_ACT_Z, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_LEFT});
-#if RAGE_NATIVE_SETTINGS
         put(binds, player, N64C_ACT_DLEFT, 1, key(SDL_SCANCODE_F));
         /* Fire is on the left button and on Left Ctrl, the usual shooter key for it. */
         put(binds, player, N64C_ACT_Z, 1, key(SDL_SCANCODE_LCTRL));
         put(binds, player, N64C_ACT_B, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_RIGHT});
         put(binds, player, N64C_ACT_DLEFT, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, N64C_MOUSE_WHEEL_UP});
         put(binds, player, N64C_ACT_DRIGHT, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, N64C_MOUSE_WHEEL_DOWN});
-#else
-        put(binds, player, N64C_ACT_A, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, N64C_MOUSE_WHEEL_UP});
-        put(binds, player, N64C_ACT_DLEFT, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, N64C_MOUSE_WHEEL_DOWN});
-#endif
     } else if (player == 0) { /* the keyboard belongs to player 1 until another player binds keys */
         static const struct { int action, slot; SDL_Scancode code; } keys[] = {
             {N64C_ACT_STICK_LEFT, 0, SDL_SCANCODE_LEFT}, {N64C_ACT_STICK_RIGHT, 0, SDL_SCANCODE_RIGHT},
@@ -114,7 +103,6 @@ void n64c_binds_player_scheme_defaults(N64cBinds *binds, int player, int scheme)
     put(binds, player, N64C_ACT_STICK_DOWN, 2, axis(SDL_GAMEPAD_AXIS_LEFTY, 1));
     put(binds, player, N64C_ACT_STICK_LEFT, 2, axis(SDL_GAMEPAD_AXIS_LEFTX, -1));
     put(binds, player, N64C_ACT_STICK_RIGHT, 2, axis(SDL_GAMEPAD_AXIS_LEFTX, 1));
-#if RAGE_NATIVE_SETTINGS
     if (scheme == 2) {
         put(binds, player, N64C_ACT_A, 2, axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 1));
         put(binds, player, N64C_ACT_A, 3, (N64cBind){0});
@@ -134,12 +122,10 @@ void n64c_binds_player_scheme_defaults(N64cBinds *binds, int player, int scheme)
         put(binds, player, N64C_ACT_DRIGHT, 3, btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
     }
     menu_defaults(binds, player);
-#endif
 }
 void n64c_binds_player_defaults(N64cBinds *binds, int player)
 {
     n64c_binds_player_scheme_defaults(binds, player, 0);
-#if RAGE_NATIVE_SETTINGS
     /* A first run plays the Modern scheme, so the stored mouse default is its mouse group and fire is on the left
      * button. The classic table has no mouse slot to store that. */
     if (player != 0) return;
@@ -153,7 +139,6 @@ void n64c_binds_player_defaults(N64cBinds *binds, int player)
             binds->player[player].slot[action][at] = modern->player[player].slot[action][at];
         }
     free(modern);
-#endif
 }
 
 /* The default of a pad, by button position and the same for every layout. Jump is L1 and South (the N64 R button), fire
@@ -214,7 +199,6 @@ void n64c_binds_pad_base(const N64cBinds *binds, int port, N64cPadMap *out)
     if (binds && binds->has_template) *out = binds->pad_template;
     else n64c_binds_pad_defaults(out);
 }
-#if RAGE_NATIVE_SETTINGS
 /* The factory menu confirm and back sit on the south and east buttons, the positions of an Xbox pad. On a pad whose east
  * button SDL labels A (n64c_input_pad_label_swap) the factory table trades them: confirm on east, back on south. */
 static void swap_menu_face(N64cPadMap *map)
@@ -229,10 +213,6 @@ static void swap_menu_face(N64cPadMap *map)
         }
 }
 static int labelled(const char *id) { return id && *id && n64c_input_pad_label_swap(id); }
-#else
-static void swap_menu_face(N64cPadMap *map) { (void)map; }
-static int labelled(const char *id) { (void)id; return 0; }
-#endif
 /* What a pad with no scheme of its own plays: the base, and when that base is the factory table (no edited legacy slots, no
  * template of an older build) and the pad is label swapped, the factory of that pad. A table the player made is never
  * touched. */
@@ -388,7 +368,6 @@ static int device_matches(const N64cPlayerBinds *stored, const N64cPlayerBinds *
     return 1;
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* The keyboard group a release before the Tab wheel wrote for the Modern scheme: the Modern factory with Return on the
  * wheel action, Left Ctrl on L and no F key. That release flagged it as edited too. It is no edit: it takes the current
  * factory, and the wheel key is Tab again. */
@@ -401,29 +380,22 @@ static int is_old_modern_keyboard(const N64cPlayerBinds *stored, const N64cPlaye
     old.slot[N64C_ACT_Z][1] = (N64cBind){0};
     return device_matches(stored, &old, N64C_DEV_KEYBOARD, N64C_ACT_WALK);
 }
-#endif
 
 void n64c_binds_migrate_unversioned(N64cBinds *binds)
 {
     N64cBinds normal, classic;
-#if RAGE_NATIVE_SETTINGS
     N64cBinds modern;
-#endif
     for (int player = 0; player < N64C_PLAYERS; ++player) {
         n64c_binds_player_defaults(&normal, player);
         n64c_binds_player_scheme_defaults(&classic, player, 0);
-#if RAGE_NATIVE_SETTINGS
         n64c_binds_player_scheme_defaults(&modern, player, 2);
-#endif
         const N64cPlayerBinds *stored = &binds->player[player];
         for (int device = 0; device < N64C_DEV_COUNT; ++device) {
             int unedited;
-#if RAGE_NATIVE_SETTINGS
             if (player == 0 && device == N64C_DEV_KEYBOARD && is_old_modern_keyboard(stored, &modern.player[player])) {
                 binds->device_override[player] &= ~(1u << device);
                 continue;
             }
-#endif
             if (binds->device_override[player] & (1u << device)) continue;
             if (device == N64C_DEV_GAMEPAD) /* the gamepad slots hold every action, menu actions included */
                 unedited = device_matches(stored, &normal.player[player], device, N64C_ALL_ACT_COUNT - 1);

@@ -24,9 +24,7 @@ extern void **g_soundOptionSliders;
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 /* Calls MarkMenuEventHandled, then sets the word at offset 0x14 of the object g_soundOptionsScreen points to to -1 and
    calls SmpSlider_SetTransitionMode on the object's first word with 2, returning zero. */
@@ -175,20 +173,16 @@ s32 Menu_CreateSoundSliders(void) {
 #elif defined(VERSION_EU_X)
     SmpButton_WrapButtonWidget(476);
 #endif
-#if RAGE_NATIVE_SETTINGS
     {
         const int vals[2] = {options[0], options[1]};
         NativeOptions_AttachSoundPercentLabels(13);
         NativeOptions_UpdateSoundPercentLabels(vals, 2);
     }
-#endif
     return 0;
 }
 
 s32 Menu_FreeSoundSliders(void) {
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_DetachSoundPercentLabels();
-#endif
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_soundOptionSliders, void *));
     GUEST_SET_WORD(g_soundOptionSliders, 0u);
@@ -225,20 +219,16 @@ int Menu_ApplySoundSliders(void) {
 #line 143
  value=SmpSlider_GetSliderItem(g_soundOptionSliders[0]);
 #endif
-#if RAGE_NATIVE_SETTINGS
  {
   const int vals[2] = {options[-1], options[0]};
   NativeOptions_UpdateSoundPercentLabels(vals, 2);
  }
-#endif
  if(value!=options[-1]){
   options[-1]=value;
-#if RAGE_NATIVE_SETTINGS
   {
    const int vals[2] = {options[-1], options[0]};
    NativeOptions_UpdateSoundPercentLabels(vals, 2);
   }
-#endif
   if((unsigned char)value<5) sound=0;
   else {if(SoundElement_GetMusicPlaybackEnabled()!=0)goto end; sound=MUSIC_TRACK_MENU;}
   SoundElement_SetMusicPlaybackEnabled(sound);

@@ -345,18 +345,12 @@ void Lighting_AccumulateVertexLighting(SceneLightVolume **lights, s32 lightCount
             }
             if (mode == 2) {
                 pattern = 0;
-#if RAGE_NATIVE_SETTINGS
                 {
                     extern u32 n64c_f32_to_u32(f32);
                     pattern += n64c_f32_to_u32(worldPosition.x) / 10;
                     pattern += n64c_f32_to_u32(worldPosition.y) / 10;
                     pattern += n64c_f32_to_u32(worldPosition.z) / 10;
                 }
-#else
-                pattern += (u32)worldPosition.x / 10;
-                pattern += (u32)worldPosition.y / 10;
-                pattern += (u32)worldPosition.z / 10;
-#endif
                 pattern = pattern % 7 + 1;
                 vertex->flags = (vertex->flags & 0xFF8F) |
                                 ((pattern << 4) & 0x70);

@@ -817,19 +817,10 @@ void __CSPHandleMIDIMsg(void *object, ALEvent *message)
                 }
             }
             tremeloSlot = &vstate->tremelo;
-#if RAGE_NATIVE_SETTINGS
             {
                 extern u32 n64c_f32_to_u32(f32);
                 tremelo = (s32)n64c_f32_to_u32(oscValue);
             }
-#else
-            if (!(oscValue >= g_compressedSequenceOscillatorMinimum)) {
-                tremelo = (s32)oscValue;
-            } else {
-                tremelo = (s32)(oscValue - g_compressedSequenceOscillatorMinimum);
-                tremelo |= 0x80000000;
-            }
-#endif
             initialOscValue = g_compressedSequenceFallbackOscillatorValue;
             *tremeloSlot = tremelo;
             oscValue = initialOscValue;

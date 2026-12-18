@@ -49,11 +49,8 @@ extern N64cGuestPtr g_screenDefaultFocus;
 #line 32
 extern Shared_MenuDefinition *g_screenDefaultFocus;
 #endif
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
-#ifdef RAGE_NATIVE_SETTINGS
 /* The game's switch. The game's options entries open the port's OPTIONS page in place of the game's own, so the id goes
  * through the gateway first. A switch that means the game's own screen calls SmXlate_SwitchScreenLiteral. */
 void SmXlate_SwitchScreen(s32 index) {
@@ -62,9 +59,6 @@ void SmXlate_SwitchScreen(s32 index) {
 
 /* A switch to the screen the id names, never to a port page in its place. */
 void SmXlate_SwitchScreenLiteral(s32 index) {
-#else
-void SmXlate_SwitchScreen(s32 index) {
-#endif
     s32 (*pushBeginCallback)(s32, s32, s32, s32);
     s32 (*pushOwnerCallback)(s32, s32, s32, s32);
     s32 (*replaceLoadCallback)(s32, s32, s32, s32);
@@ -340,9 +334,7 @@ after_found_callback:
     }
 block_not_found:
     Node_AcquireArchiveEntry(index);
-#ifdef RAGE_NATIVE_SETTINGS
     NativeOptions_ConfigureAcquiredScreen(index, Node_GetScreenData(index));
-#endif
     if (((u16) (((Shared_MenuDefinition *)(Node_GetScreenData(index)))->flags) >> 12) & 1) {
 #if __SIZEOF_POINTER__ > 4
         focus = GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[g_screenManager->current].focus, Shared_MenuDefinition *);

@@ -13,7 +13,6 @@
 #include "input/n64c_control_labels.h"
 static inline const char *n64c_binding_action_label(int layout, int action)
 {
-#if RAGE_NATIVE_SETTINGS
     static const char *const menu[] = {
         "MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", "MENU CONFIRM", "MENU BACK", "MENU PAUSE",
     };
@@ -24,10 +23,8 @@ static inline const char *n64c_binding_action_label(int layout, int action)
         if (action == N64C_ACT_DLEFT) return "PREVIOUS WEAPON";
         if (action == N64C_ACT_DRIGHT) return "NEXT WEAPON";
     }
-#endif
     return n64c_control_action_label(layout, action);
 }
-#if RAGE_NATIVE_SETTINGS
 /* The labelled actions of one category, in display order. Returns how many, or -1 when the page holds fewer than the
  * category lists: a page never drops an action. */
 static inline int n64c_binding_page(int layout, int category, int *actions, int capacity)
@@ -41,7 +38,6 @@ static inline int n64c_binding_page(int layout, int category, int *actions, int 
     }
     return count;
 }
-#endif
 static inline void n64c_binding_hide_inactive(N64cPlayerBinds *binds, int layout)
 {
     const N64cBind empty = {0};
@@ -80,7 +76,6 @@ typedef struct {
     int unlock_available, vsync_available;
     u32 refresh_hz;      /* the display's rate (the AUTO policy's base) */
 } N64cPresentationCaps;
-#if RAGE_NATIVE_SETTINGS
 typedef enum { N64C_TEXTURE_FILTER, N64C_MSAA, N64C_FOV, N64C_WORLD_SMOOTH, N64C_DYNAMIC_LIGHTING, N64C_VIDEO_ADVANCED_FIELDS } N64cAdvancedVideoField;
 enum { N64C_FILTER_THREE_POINT, N64C_FILTER_BILINEAR, N64C_FILTER_NEAREST };
 enum { N64C_FOV_ORIGINAL = 0, N64C_FOV_MIN = 60, N64C_FOV_MAX = 110, N64C_FOV_STEP = 5 };
@@ -134,11 +129,9 @@ void n64c_options_output_topology(N64cOutputTopology *topology);
 /* Signed decimal config values. Invalid text uses the original value (0). */
 int n64c_advanced_video_parse(N64cAdvancedVideoField field, const char *text);
 int n64c_advanced_video_clamp(N64cAdvancedVideoField field, long value);
-#endif
 typedef struct {
     N64cDisplaySettings display;
     N64cPresentationSettings presentation;
-#if RAGE_NATIVE_SETTINGS
     int hud_corners, show_fps;
     int frag_tag_bug;
     int skip_intro;
@@ -156,7 +149,6 @@ typedef struct {
     N64cAdvancedVideoSettings advanced_video;
     N64cOutputSettings output;
     N64cGameSettings game;
-#endif
 } N64cOptions;
 
 void n64c_options_default(N64cOptions *o); /* windowed 640x480 at 100%; widescreen on, unlock off, vsync off, cap AUTO */
@@ -215,7 +207,6 @@ int n64c_menu_position(N64cMenuRow row);
 /* The port reports, every retrace, which game menu is up (N64C_MENU_*; 0 for neither) and the game's own screen index
  * (-1 for none). The options screen opens only inside a game menu. */
 void n64c_menu_context(unsigned menus, int screen);
-#if RAGE_NATIVE_SETTINGS
 typedef struct {
     unsigned context;
     int owner;
@@ -274,7 +265,6 @@ int n64c_menu_sequence_enter_take(void);
 /* The SDL event thread posts one press. The frontend takes it once on the game thread. */
 void n64c_menu_title_press(unsigned serial);
 int n64c_menu_title_take(void);
-#endif
 /* One input sample (the window owner's cadence): pad as read from the devices, hotkey the keyboard's open key held.
  * Opens on hotkey or L+R inside a game menu; while open the pad is cleared and the keys steer the screen. */
 void n64c_menu_filter(OSContPad *pad, int hotkey);
@@ -305,7 +295,6 @@ int n64c_options_answer(char *error, size_t capacity);
 /* The options the bound host loads from its settings are put in force at once through its request, as a change of
  * every setting. The window thread calls it after the settings were put back. False when the host loads or applies none. */
 bool n64c_options_reload(void);
-#if RAGE_NATIVE_SETTINGS
 int n64c_hud_corners(void); /* committed r_hudCorners: 1 CORNERS, 0 CENTRE */
 int n64c_enhanced_menus(void); /* whether the current screen can use the committed ui_enhancedMenus setting */
 int n64c_menu_cursor_stylized(void);
@@ -384,8 +373,7 @@ unsigned n64c_options_video_features(void);
 void n64c_settings_video_msaa_caps(unsigned levels);
 /* The bound host advertises settings it can apply and save. Defaults to none on each bind. */
 void n64c_settings_video_caps(unsigned available);
-#endif
-#if defined(RAGE_NATIVE_SETTINGS) && !defined(__cplusplus)
+#if !defined(__cplusplus)
 /* The native guest posts a slot edit to the window owner with N64C_DO_CONTROLS. */
 enum { N64C_CONTROL_BIND, N64C_CONTROL_CLEAR, N64C_CONTROL_RESET, N64C_CONTROL_TUNE };
 typedef struct {

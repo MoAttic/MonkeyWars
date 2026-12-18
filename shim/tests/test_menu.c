@@ -37,7 +37,6 @@ static void start(int mobile)
     n64c_menu_pointer_motion(); /* the pointer tests below run with the mouse already moved */
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* Each screen declares its kind and needs once, in the registry. */
 static void screen_registry_declares_kinds_and_needs(void)
 {
@@ -208,7 +207,6 @@ static void presentation_report_tracks_screen_owner(void)
     state = n64c_menu_presentation();
     Test_Check(state.enhanced && !state.remastered_look, "the console can be disabled independently");
 }
-#endif
 
 /* The host: its own config (recorded only by a successful request), and a way to refuse or to get a different scale. */
 typedef struct {
@@ -543,7 +541,6 @@ static void ask_tests(void)
     n64c_settings_unbind();
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void hud_round_trip_tests(void)
 {
     N64cOptions options, now;
@@ -599,9 +596,7 @@ static void hud_round_trip_tests(void)
     Test_Check(n64c_menu_take(&now) == N64C_DO_QUIT && n64c_menu_take(&now) == 0,
                "quit is a one-shot action independent of the config host");
 }
-#endif
 
-#if RAGE_NATIVE_SETTINGS
 static void advanced_video_parse_tests(void)
 {
     N64cOptions options;
@@ -624,7 +619,6 @@ static void advanced_video_parse_tests(void)
         Test_Check(n64c_advanced_video_parse(cases[i].field, cases[i].text) == cases[i].expected,
                    "advanced config values parse, clamp and snap to an available menu value");
 }
-#endif
 
 static void pointer_queue_transitions(void)
 {
@@ -670,7 +664,6 @@ static void pointer_queue_transitions(void)
     Test_Check(!n64c_menu_pointer_take(&received), "a replacement at the same stack index also clears the queue");
 }
 
-#if RAGE_NATIVE_SETTINGS
 static void input_context_transitions(void)
 {
     start(0);
@@ -916,7 +909,6 @@ static void pak_wide_pointer_bounds(void)
     Test_Check(!n64c_menu_pointer_inside(left_pillar), "clearing pak extend restores 4:3 bounds");
     n64c_menu_pointer_pad_input();
 }
-#endif
 
 /* The cursor is hidden at start, shown by mouse motion and hidden at once by pad input. It runs before any test arms it. */
 static void cursor_state_machine(void)
@@ -1030,7 +1022,6 @@ static void options_pointer_rules(void)
     Test_Check(!n64c_menu_is_open(), "a back click inside the page while visible closes it");
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* The counter the match HUD draws is the measured rate, and a playing movie fixes it so the movie's display list does not
  * follow the wall clock. The renderer only measures. */
 static void hud_frame_rate_follows_the_movie(void)
@@ -1101,13 +1092,11 @@ static void three_player_layout_selection_tests(void)
                "CENTRE 3 player layout commits back through the options seam");
     n64c_settings_unbind();
 }
-#endif
 
 int main(void)
 {
     cursor_state_machine();
     axis_noise_immunity();
-#if RAGE_NATIVE_SETTINGS
     hud_frame_rate_follows_the_movie();
     Test_Check(n64c_menu_title_active(), "the first host event already belongs to boot");
     n64c_menu_sequence_begin();
@@ -1118,7 +1107,6 @@ int main(void)
     title_context_transitions();
     sequence_context_transitions();
     hover_after_activation();
-#endif
     host = (Host){0};
     Test_Check(n64c_settings_bind(&host, host_load, host_request, host_observe), "the host binds");
     N64cOptions now;
@@ -1166,21 +1154,13 @@ int main(void)
     tap(DOWN);
     tap(RIGHT);
     what = n64c_menu_take(&now);
-#if RAGE_NATIVE_SETTINGS
     Test_Check((what & N64C_DO_SCALE) && now.display.render_scale == 150, "right on Native selects 1.5X");
-#else
-    Test_Check((what & N64C_DO_SCALE) && now.display.render_scale == 100, "right on render scale at its top stays there");
-#endif
     tap(LEFT);
     what = n64c_menu_take(&now);
-#if RAGE_NATIVE_SETTINGS
     Test_Check((what & N64C_DO_SCALE) && now.display.render_scale == 100, "left on 1.5X returns to Native");
     n64c_menu_render_size(3840, 2160);
     n64c_menu_text(text, sizeof text, &line, &scale);
     Test_Check(strstr(text, "1X NATIVE > 3840X2160") != NULL, "the fallback video menu displays actual render dimensions");
-#else
-    Test_Check((what & N64C_DO_SCALE) && now.display.render_scale == 75, "left on render scale lowers it a step on the desktop too");
-#endif
     tap(DOWN);
     tap(A);
     what = n64c_menu_take(&now);
@@ -1250,7 +1230,6 @@ int main(void)
     window_mode_tests();
     ask_tests();
     pointer_queue_transitions();
-#if RAGE_NATIVE_SETTINGS
     hud_round_trip_tests();
     screen_registry_declares_kinds_and_needs();
     pause_session_follows_the_registry();
@@ -1260,7 +1239,6 @@ int main(void)
     pak_wide_pointer_bounds();
     weapon_models_selection_tests();
     three_player_layout_selection_tests();
-#endif
     pointer_bounds_and_visibility();
     options_pointer_rules();
     puts("menu ok");

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_public.h"
 #include "sys/sys_public.h"
-#if RAGE_NATIVE_SETTINGS && defined(RAGE_NATIVE_CONFIG_IO)
+#if defined(RAGE_NATIVE_CONFIG_IO)
 #include "native_settings.h"
 #endif
 #include <stdio.h>
@@ -129,7 +129,7 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
     Com_Print(common, "Com_CommandRegister: echo, set, seta, exec, writeconfig, quit registered");
     /* Quake III start order: the shipped defaults, then the user's archived config, then autoexec. */
     const char *startup_defaults = embedded_defaults ? embedded_defaults : "exec default.cfg";
-#if RAGE_NATIVE_SETTINGS && defined(RAGE_NATIVE_CONFIG_IO)
+#if defined(RAGE_NATIVE_CONFIG_IO)
     if (!Com_CommandAppend(&common->commands, startup_defaults)) {
 #else
     if (!Com_CommandAppend(&common->commands, startup_defaults) ||
@@ -141,7 +141,7 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
     return true;
 }
 bool Com_WriteConfig(Com_Context *common, const char *name) {
-#if RAGE_NATIVE_SETTINGS && defined(RAGE_NATIVE_CONFIG_IO)
+#if defined(RAGE_NATIVE_CONFIG_IO)
     if (name && (!strcmp(name, COM_CONFIG) || !strcmp(name, RAGE_SETTINGS_FILE)))
         return NativeSettings_Save(common);
 #endif
@@ -261,7 +261,7 @@ bool Com_Quit(Com_Context *common) {
     if (!common->running)
         return common->quit_saved;
     common->quit_saved = Com_WriteConfig(common, COM_CONFIG);
-#if RAGE_NATIVE_SETTINGS && defined(RAGE_NATIVE_CONFIG_IO)
+#if defined(RAGE_NATIVE_CONFIG_IO)
     Com_Print(common, common->quit_saved ? "quit: archived settings saved to " RAGE_SETTINGS_FILE
                                         : "quit: failed to write " RAGE_SETTINGS_FILE);
 #else

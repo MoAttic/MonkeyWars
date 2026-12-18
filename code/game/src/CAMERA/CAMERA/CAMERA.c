@@ -8,10 +8,8 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/LIGHTDATA.H"
 #include "TYPES.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/SPLIT_TEXT_SCALE.H"
 #include "renderer/r_interp.h"
-#endif
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
@@ -305,18 +303,12 @@ void Camera_AnimateViewColorsAndLight(View *actor) {
     direction.x *= 120.0f;
     direction.y *= 120.0f;
     direction.z *= 120.0f;
-#if RAGE_NATIVE_SETTINGS
     {
         extern u32 n64c_f32_to_u32(f32);
         g_playerModelLighting[0].direction[0] = n64c_f32_to_u32(direction.x);
         g_playerModelLighting[0].direction[1] = n64c_f32_to_u32(direction.y);
         g_playerModelLighting[0].direction[2] = n64c_f32_to_u32(direction.z);
     }
-#else
-    g_playerModelLighting[0].direction[0] = (u32)direction.x;
-    g_playerModelLighting[0].direction[1] = (u32)direction.y;
-    g_playerModelLighting[0].direction[2] = (u32)direction.z;
-#endif
     red = (Gu_Sinf(2.0f * (phaseScale * (f32) g_gameLoopFrameCount) * 0.06981317698955536f) * 64.0f) + 128.0f;
     redByte = (u32)red & 0xF8;
     actor->color[0] = redByte;
@@ -714,17 +706,7 @@ extern void Region_ComputePointBounds(void *, s32, CVector3 *);
 
 
 
-#if RAGE_NATIVE_SETTINGS
 static void camera_update_frustum_bounds(GameplayCamera *camera, int custom_fov) {
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 637
-#endif
-void Camera_UpdateFrustumBounds(GameplayCamera *camera) {
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 638
-#endif
     CVector3 pts[5];
     CVector3 *out;
     f32 radius;
@@ -733,17 +715,7 @@ void Camera_UpdateFrustumBounds(GameplayCamera *camera) {
     if (camera->dirty == 0) {
         return;
     }
-#if RAGE_NATIVE_SETTINGS
     if (g_gameSettings.local == 0 && !custom_fov) {
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 646
-#endif
-    if (g_gameSettings.local == 0) {
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 647
-#endif
         radius = camera->farPlane /
                  Math_Cosf(camera->verticalFieldOfView * camera->aspect * g_cameraFrustumAngleConstants[0]);
         pts[0].x = 0.0f;
@@ -765,20 +737,9 @@ void Camera_UpdateFrustumBounds(GameplayCamera *camera) {
         pts[0].x = 0.0f;
         pts[0].y = 0.0f;
         pts[0].z = 0.0f;
-#if RAGE_NATIVE_SETTINGS
         const f32 extent_scale = g_cameraFrustumAngleConstants[1];
         pts[1].x = camera->farHalfWidth * extent_scale;
         pts[1].y = camera->farHalfHeight * extent_scale;
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 668
-#endif
-        pts[1].x = camera->farHalfWidth * g_cameraFrustumAngleConstants[1];
-        pts[1].y = camera->farHalfHeight * g_cameraFrustumAngleConstants[1];
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 670
-#endif
         pts[1].z = -camera->farPlane;
         pts[2].x = -pts[1].x;
         pts[2].y = pts[1].y;
@@ -791,7 +752,6 @@ void Camera_UpdateFrustumBounds(GameplayCamera *camera) {
         pts[4].z = pts[1].z;
         radius = Gu_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
     }
-#if RAGE_NATIVE_SETTINGS
     {
         /* A window wider than 4:3 shows more world at its sides (Hor+); a narrower window shows more above and below
            (Vert+). Cull for that full picture so no visible edge pops geometry early. */
@@ -806,9 +766,6 @@ void Camera_UpdateFrustumBounds(GameplayCamera *camera) {
             radius = Gu_Sqrtf(pts[1].x * pts[1].x + pts[1].y * pts[1].y + pts[1].z * pts[1].z);
         }
     }
-#else
-#line 682
-#endif
     out = &camera->corners[0];
     Graphu64_TransformPoints(camera->viewOrient, pts, out, 5);
     Visdata_BuildFrustumPlanes(camera->clipPlanes, out, out + 1, out + 2, out + 3, out + 4);
@@ -822,12 +779,10 @@ void Camera_UpdateFrustumBounds(GameplayCamera *camera) {
     camera->volumeBounds[1].z = camera->corners[0].z + radius;
 }
 
-#if RAGE_NATIVE_SETTINGS
 void Camera_UpdateFrustumBounds(GameplayCamera *camera)
 {
     camera_update_frustum_bounds(camera, 0);
 }
-#endif
 
 /* 800C82F0.CPP */
 #if !(defined(VERSION_US_REV1))
@@ -838,9 +793,6 @@ const float k_CameraEncodedWordsBlock1[3] = {
 
 #if defined(VERSION_US_REV1)
 /* ROM-grounded data: src/k_CameraEncodedWordsBlock8_Camera.c */
-#if !RAGE_NATIVE_SETTINGS
-#line 704
-#endif
 const float k_CameraEncodedWordsBlock8[3] = {
     0.008726647f, 0.5f, 1.5f,
 };
@@ -872,7 +824,6 @@ int Tsmos_IsFrontendActive(void);
 int Tsmos_GetModeOneFlag(void);
 
 void guPerspectiveF(float *, u16 *, float, float, float, float, float);
-#if RAGE_NATIVE_SETTINGS
 extern int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy);
 extern f32 n64c_gu_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope);
 extern s32 g_lightingBufferIndex;
@@ -900,11 +851,7 @@ static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *
     }
     return &weaponProjections[g_lightingBufferIndex][camera->index];
 }
-#endif
 
-#if !RAGE_NATIVE_SETTINGS
-#line 736
-#endif
 f32 Gu_Sqrtf(f32);
 void Menu_UpdateDialogList(void *);
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
@@ -957,9 +904,7 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     f32 farPlaneDistance;
     f32 projectionOrFloorScale;
     f32 baseHorizontalSlope;
-#if RAGE_NATIVE_SETTINGS
     f32 neutralVerticalSlope;
-#endif
     f32 div_stage;
     f32 horizontalSlope;
     f32 floorSampleZ;
@@ -1086,18 +1031,10 @@ actor_found:
     if (previousKickStep != kickStepOperand) {
         camera->stretchY = (f32) (((f32) (kickStepOperand - previousKickStep) * 0.08f) + 1.0f);
         kickStepDelta = g_frameElapsedTime * 10.0f;
-#if RAGE_NATIVE_SETTINGS
         {
             extern u32 n64c_f32_to_u32(f32);
             kickStepOperand = (s32)n64c_f32_to_u32(kickStepDelta);
         }
-#else
-        if (!(kickStepDelta >= 2.1474836e9f)) {
-            kickStepOperand = (s32) kickStepDelta;
-        } else {
-            kickStepOperand = (s32) (kickStepDelta - 2.1474836e9f) | 0x80000000;
-        }
-#endif
         advancedKickStep = camera->kickStep + kickStepOperand;
         clampedKickStep = advancedKickStep;
         camera->kickStep = advancedKickStep;
@@ -1133,9 +1070,7 @@ actor_found:
     verticalSlope = fovSine / Math_Cosf(fovy);
     baseHorizontalSlope = verticalSlope * 1.2792794f;
     verticalSlope = baseHorizontalSlope / aspect;
-#if RAGE_NATIVE_SETTINGS
     neutralVerticalSlope = verticalSlope;
-#endif
     verticalSlope = verticalSlope / camera->stretchY;
     horizontalSlope = baseHorizontalSlope / camera->stretchX;
     projectionOrFloorScale = 1.0f;
@@ -1143,7 +1078,6 @@ actor_found:
     fovy = fovy * 57.295776f;
     farPlaneDistance = camera->farPlane;
     aspect = horizontalSlope / verticalSlope;
-#if RAGE_NATIVE_SETTINGS
     /* Only actor-owned world cameras, in play and behind the pause menu (the pause frontend
        is active while the paused world keeps drawing). Menus and the separate HUD projection
        use the original angle, and a cinematic owns its lens for the whole sequence. */
@@ -1171,10 +1105,6 @@ actor_found:
     if (custom_fov) {
         fovy = n64c_gu_apply_camera_fov(custom_fovy, neutralVerticalSlope, &verticalSlope, &horizontalSlope);
     }
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 935
-#endif
     camera->aspect = aspect;
     camera->fovY = fovy;
     camera->farHalfWidth = (f32) (farPlaneDistance * horizontalSlope);
@@ -1192,11 +1122,9 @@ actor_found:
     Graphu64_MultiplyMatrices((f32 *) viewProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
     Graphu64_ClampMatrixToFixedRange((f32 *) viewProjectionMatrix);
     GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
-#if RAGE_NATIVE_SETTINGS
     R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0, (uint64_t)(uint32_t)camera->mode,
                          (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
-#endif
     CopyMatrix(matrix, worldToViewMatrix);
     state = &g_playerWeaponClassMode.state;
     if (state->mode == 4) {
@@ -1250,17 +1178,7 @@ actor_found:
     frameLights->light1CopyG = 128;
     frameLights->light1CopyB = 0;
     frameLights->light1PadB = 0;
-#if RAGE_NATIVE_SETTINGS
     camera_update_frustum_bounds(camera, custom_fov);
-#else
-#if !RAGE_NATIVE_SETTINGS
-#line 1005
-#endif
-    Camera_UpdateFrustumBounds(camera);
-#endif
-#if !RAGE_NATIVE_SETTINGS
-#line 1006
-#endif
     MatrixFromQuaternion(&camera->billboardQuaternion, camera->faceScreen);
     BuildYawMatrix(camera->faceScreenUpright, camera->roll);
     if (g_playerWeaponClassMode.alternateViewEnabled != 0) {
@@ -1271,11 +1189,9 @@ actor_found:
         Graphu64_MultiplyMatrices(hudProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
         Graphu64_ClampMatrixToFixedRange(hudProjectionMatrix);
         GraphU64_PackFixedMatrix(hudProjectionMatrix, camera->hudProjection[g_lightingBufferIndex]);
-#if RAGE_NATIVE_SETTINGS
         R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_HUD_PROJ, 0, 0,
                              (uintptr_t)camera->hudProjection[g_lightingBufferIndex], hudProjectionMatrix,
                              R_INTERP_FLAG_NONE);
-#endif
     }
     Sky_UpdateSceneEffects(&camera->sceneEffects, camera);
     Menu_UpdateDialogList(&camera->messageList);
@@ -1336,10 +1252,8 @@ extern void SetN64_ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
 extern void Geometry_SetColorDither(s32);
-#if RAGE_NATIVE_SETTINGS
 #include "gfx/n64c_dl_tags.h"
 #include "gfx/n64c_lights.h"
-#endif
 #line 1204
 extern void Defs_SetupPointLights(void *);
 /* Splits a 0x00BBGGRR fade color into its three fog/fill channels. */
@@ -1598,10 +1512,8 @@ extern void Scene_DrawTransparentObjects(char *, char *);
 extern void Playerai_DrawPlayerModelsForView(GamePlayerListView *, char *);
 extern void Sky_DrawDepthSortedSceneEffects(char *, char *);
 extern void Scene_DrawWorldParticles(char *, char *);
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/PARTICLE_PASS.H"
 extern void Scene_DrawWorldParticlesPass(char *, char *, ParticlePass);
-#endif
 extern void Fx_DrawLinkedGeometry(void *, char *);
 extern void Gsky_DrawObjectFlares(char *);
 extern void Playerai_DrawViewPlayer(void *, char *);
@@ -1631,7 +1543,6 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
     Scene_DrawTransparentObjects(world, view);
     Playerai_DrawPlayerModelsForView(&g_playerViewRenderContext, view);
     Sky_DrawDepthSortedSceneEffects((char *)&((GameplayCamera *)view)->sceneEffects, view);
-#if RAGE_NATIVE_SETTINGS
     const GameplayCamera *particleCamera = (const GameplayCamera *)view;
     CameraWeaponProjection *particleWeaponProj =
         (Cinema_IsSequenceInWindow() == 0 && SetN64_IsModeThirteen() != 0)
@@ -1643,15 +1554,9 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
         worldPass.kind = PARTICLE_PASS_WORLD;
     }
     Scene_DrawWorldParticlesPass(world, view, worldPass);
-#else
-#line 1230
-    Scene_DrawWorldParticles(world, view);
-#line 1231
-#endif
     Fx_DrawLinkedGeometry(&g_actorParticleScene, view);
     Gsky_DrawObjectFlares(view);
     if (Cinema_IsSequenceInWindow() == 0 && SetN64_IsModeThirteen() != 0) {
-#if RAGE_NATIVE_SETTINGS
         const GameplayCamera *camera = (const GameplayCamera *)view;
         CameraWeaponProjection *weaponProjection = Camera_GetWeaponProjection(camera);
         s32 weaponMatrix = 0;
@@ -1678,11 +1583,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
 #else
         gDPNoOpTag(g_displayListCursor++, N64C_DL_TAG_WEAPON_BEGIN);
 #endif
-#else
-#line 1234
-#endif
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
         gDPNoOpTag(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), N64C_DL_TAG_WEAPON_END);
 #else
@@ -1698,9 +1599,6 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
             gSPMatrix(g_displayListCursor++, camera->projection[g_lightingBufferIndex], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
 #endif
         }
-#else
-#line 1235
-#endif
     }
     if (g_gameSettings.flags & 0x200) {
 #if __SIZEOF_POINTER__ > 4
@@ -1746,11 +1644,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
 #endif
         }
     }
-#if RAGE_NATIVE_SETTINGS
     n64c_lights_commit_frame();
-#else
-#line 1249
-#endif
 }
 
 /* 800C83C4.CPP */
@@ -1882,18 +1776,10 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
 #if __SIZEOF_POINTER__ > 4
     effect = GUEST_PTR(g_cameraShakeEffectList, CShake *);
 #else
-#if RAGE_NATIVE_SETTINGS
 #line 1517
-#else
-#line 1378
-#endif
     effect = GUEST_PTR(g_cameraShakeEffectList, void *);
 #endif
-#if RAGE_NATIVE_SETTINGS
 #line 1518
-#else
-#line 1379
-#endif
     view = &state->self;
     if (effect != 0) {
         do {
@@ -1976,7 +1862,6 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
             }
             break;
         case 3:
-#if RAGE_NATIVE_SETTINGS
             /* The 3 PLAYER LAYOUT option (n64c_three_player_centred). CENTRE: the first two views keep the top left
              * and top right panels and the third view is centred horizontally on the bottom half, whichever slots
              * are enabled. CLASSIC: the cartridge's layout, each enabled slot in its own quadrant (slot 0 top left,
@@ -2011,91 +1896,6 @@ void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *state) {
                 }
             }
             break;
-#else
-            layout = &g_gameSettings.counters;
-            if (layout->transitionActive == 0) {
-            settings = &g_gameSettings;
-            if (settings->slots[0].enabled == 1) {
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                view->viewLeft = left;
-                view->viewTop = top;
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1446
-                view = view->next;
-#endif
-#line 1447
-            }
-            if (settings->slots[1].enabled == 1) {
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                    view->viewTop = top;
-                view->viewLeft = (f32) (left + halfWidth);
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1453
-                view = view->next;
-#endif
-#line 1454
-            }
-            if (settings->slots[2].enabled == 1) {
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                view->viewLeft = left;
-                view->viewTop = (f32) (top + halfHeight);
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1460
-                view = view->next;
-#endif
-#line 1461
-            }
-            if (settings->slots[3].enabled == 1) {
-                splitX = left + halfWidth;
-                splitY = top + halfHeight;
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                view->viewLeft = splitX;
-                view->viewTop = splitY;
-                break;
-            }
-
-            } else {
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                view->viewLeft = left;
-                view->viewTop = top;
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1477
-                view = view->next;
-#endif
-#line 1478
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                    view->viewTop = top;
-                view->viewLeft = (f32) (left + halfWidth);
-#if __SIZEOF_POINTER__ > 4
-                view = GUEST_GET(view->next, GameplayCamera *);
-#else
-#line 1482
-                view = view->next;
-#endif
-#line 1483
-                splitY = top + halfHeight;
-                view->viewWidth = halfWidth;
-                view->viewHeight = halfHeight;
-                view->viewLeft = left;
-                view->viewTop = splitY;
-                break;
-            }
-            break;
-#endif
         case 4:
             view->viewWidth = halfWidth;
             view->viewHeight = halfHeight;
@@ -2399,31 +2199,20 @@ void Camera_DrawActiveViews(Race *race, s32 world)
     for (racer = race->header.views.head; racer != 0;) {
 #endif
 #line 1686
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
         Gfx *world_begin = GUEST_GET(g_displayListCursor, Gfx *);
 #else
 #line 1687
         Gfx *world_begin = g_displayListCursor;
 #endif
-#endif
         HUD_PANEL_BEGIN(race->header.views.count, racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
 #if __SIZEOF_POINTER__ > 4
         Camera_DrawWorldViewLayers((char *) racer, GUEST_PTR(world, char *));
 #else
-#if RAGE_NATIVE_SETTINGS
 #line 1828
-#else
-#line 1689
-#endif
         Camera_DrawWorldViewLayers((char *) racer, (char *) world);
 #endif
-#if RAGE_NATIVE_SETTINGS
 #line 1829
-#else
-#line 1690
-#endif
-#if RAGE_NATIVE_SETTINGS
         /* Ordinary views clear their own colour and depth; the menu preview
          * can reuse both. Single views keep the world target and glide, while
          * split views seal in place over each view's own viewport and scissor. */
@@ -2435,9 +2224,6 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #line 1696
             n64c_f3d_world_range(GUEST_PTR(g_currentTaskFrame->commands, const void *), world_begin, g_displayListCursor,
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
-#endif
-#else
-#line 1697
 #endif
         if (racer->effect != 0) {
             Gsky_DrawViewportEffectNoOp();
@@ -2751,9 +2537,7 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, struct S
 }
 
 extern void Onscrn_DrawText(void *text, s32 x, s32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
-#if RAGE_NATIVE_SETTINGS
 extern void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY);
-#endif
 #line 2092
 void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct ScreenMessagePool *pool) {
     f32 spacing;
@@ -2793,18 +2577,7 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, struct Screen
         for (msg = pool->freeMessages.tail; msg != 0; msg = msg->prev) {
 #endif
 #line 2112
-#if RAGE_NATIVE_SETTINGS
             Onscrn_DrawTextF(GUEST_GET(msg->text, void *), msg->x, msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
-#else
-#line 2112
-#if __SIZEOF_POINTER__ > 4
-            Onscrn_DrawText(GUEST_GET(msg->text, void *), (s32)msg->x, (s32)msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
-#else
-#line 2112
-            Onscrn_DrawText(msg->text, (s32)msg->x, (s32)msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
-#endif
-#line 2113
-#endif
 #line 2113
         }
 #if __SIZEOF_POINTER__ > 4
@@ -2922,9 +2695,7 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
     y = racer->viewportY;
     scaleY = height / (f32)g_hudReferenceViewportHeight;
     scaleX = width / (f32)g_hudReferenceViewportWidth;
-#if RAGE_NATIVE_SETTINGS
     scaleX = scaleY = SplitText_Uniform(scaleX, scaleY);
-#endif
     small = 1;
     if (!(scaleX < scale) && !(scaleY < scale)) {
         small = 0;
@@ -2955,28 +2726,13 @@ void Camera_DrawAndAdvanceMessages(Race *race, RacerViewport *racer) {
                 if (g_frontendCurrentVideoModeIndex == 0) {
                     scale = g_cameraMessageSmallTextScale;
                 }
-#if !RAGE_NATIVE_SETTINGS
-                scaleY = g_cameraMessageVerticalScale;
-#endif
                 centered = 1;
             } else {
                 scale = g_cameraMessageDefaultScale;
                 centered = 1;
             }
-#if RAGE_NATIVE_SETTINGS
             Onscrn_DrawTextF(GUEST_GET(message->text, void *), offsetXf, offsetY, message->m_nAlpha, centered, centered,
                              message->alpha * scaleX * scale, message->alpha * scaleY * scale);
-#else
-#line 2229
-#if __SIZEOF_POINTER__ > 4
-            Onscrn_DrawText(GUEST_GET(message->text, void *), (s32)offsetXf, (s32)offsetY, message->m_nAlpha, centered, centered,
-#else
-#line 2229
-            Onscrn_DrawText(message->text, (s32)offsetXf, (s32)offsetY, message->m_nAlpha, centered, centered,
-#endif
-#line 2230
-                             message->alpha * scaleX * scale, message->alpha * scaleY * scale);
-#endif
 #line 2231
             switch (message->kind) {
             case 2:

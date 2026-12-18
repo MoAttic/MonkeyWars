@@ -81,10 +81,8 @@ extern void Widget_DrawVisibleSiblings(void *, DrawArgsFrontendDrawVisibleWidget
 
 
 extern void SmpSlider_SetSliderItem(struct Scroll *, s32);
-#if RAGE_NATIVE_SETTINGS
 extern void MarkMenuEventHandled(void);
 extern void SmpSlider_IncrementSliderItem(struct Scroll *);
-#endif
 
 void SmpSlider_SetTransitionMode(struct SliderTransitionView *object, s32 mode) {
     object->modeState = mode;
@@ -246,7 +244,6 @@ s32 SmpSlider_DispatchSliderEvent(void *widget, s32 eventId, s32 eventData0, s32
     s32 actor_kind;
     const ResidentEventHandlerEntry *row = g_sliderWidgetEventTable;
 
-#if RAGE_NATIVE_SETTINGS
     if (eventId == 1) {
         MarkMenuEventHandled();
         if ((((UiWidget *)widget)->flags & 0x100) == 0) {
@@ -254,7 +251,6 @@ s32 SmpSlider_DispatchSliderEvent(void *widget, s32 eventId, s32 eventData0, s32
         }
         return 0;
     }
-#endif
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(row->handler)!= 0) {

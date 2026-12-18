@@ -134,20 +134,10 @@ u32 alSeqSecToTicks(ALSeq *seq, f32 sec, u32 tempo)
         t = t + g_sequenceSecondsToTicksUnsignedBias;
     }
     q = ticks / (f32)t;
-#if RAGE_NATIVE_SETTINGS
     {
         extern u32 n64c_f32_to_u32(f32);
         result = n64c_f32_to_u32(q);
     }
-#else
-    if (!(q >= g_sequenceSignedTickConversionLimit)) {
-        result = (s32)q;
-    } else {
-        q = q - g_sequenceSignedTickConversionLimit;
-        result = (s32)q;
-        result |= 0x80000000;
-    }
-#endif
     return result;
 }
 

@@ -3,9 +3,6 @@
  * pages it copies, the widgets it asks the game for and the screen stack). The settings seam, the host behind it and
  * the controls mailboxes are the real ones (persist_host.c). The guest's own options record (volume, blood colour and
  * split screen bytes) is a byte array here, as the game keeps it in g_gameSettings. */
-#ifndef RAGE_NATIVE_SETTINGS
-#define RAGE_NATIVE_SETTINGS 1
-#endif
 #define N64C_OPT_HOST_PTRS 1
 #include "ui/native_options.c"
 #include "persist.h"

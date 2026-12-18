@@ -17,10 +17,8 @@ extern void SmpFlicker_RestoreFlickerValue(void *);
 extern void SmpFlicker_StartFlicker(void *, s32);
 
 extern s32 SmpFlicker_IsFlickerIdle(void *);
-#if RAGE_NATIVE_SETTINGS
 extern void PAKInterface_TypeNameKeys(void);
 extern void PAKInterface_ClearNameEntry(void);
-#endif
 s32 Frontend_UpdatePakScreenPanels(s32 unused0, s32 unused1, s32 event) {
     s32 readyState;
     s32 openFramesLeft;
@@ -213,7 +211,6 @@ s32 Frontend_UpdatePakScreenPanels(s32 unused0, s32 unused1, s32 event) {
 #endif
             break;
         }
-#if RAGE_NATIVE_SETTINGS
         /* Keys typed on the name entry land before the panels animate, so the frame draws them. */
 #if __SIZEOF_POINTER__ > 4
         if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->ready == 3) {
@@ -227,7 +224,6 @@ s32 Frontend_UpdatePakScreenPanels(s32 unused0, s32 unused1, s32 event) {
         } else {
             PAKInterface_ClearNameEntry();
         }
-#endif
 #endif
 #if __SIZEOF_POINTER__ > 4
         if (GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->ready == 3) PAKInterface_UpdatePlayerPanelAnimations(event);

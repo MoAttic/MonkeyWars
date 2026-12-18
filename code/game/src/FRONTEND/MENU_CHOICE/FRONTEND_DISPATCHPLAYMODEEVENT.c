@@ -28,18 +28,14 @@ extern void SmpSlider_SetTransitionMode(void *, s32);
 typedef s32 (*PlayModeEventHandler)(void *, s32, s32, s32, s32);
 
 extern PlayModeEventHandler g_playModeEventHandlers;
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 
 s32 Frontend_HandlePlayModeShortcut(void *first, void *second, u32 event, s32 value) {
     struct StateFrontendHandlePlayModeShortcut *state;
 
-#if RAGE_NATIVE_SETTINGS
     if (Frontend_MainMenuWhooshActive()) {
         return 0;
     }
-#endif
     if ((event >> 16) == 3 && value == 10) {
         MarkMenuEventHandled();
 #if __SIZEOF_POINTER__ > 4
@@ -60,7 +56,6 @@ s32 Frontend_HandlePlayModeShortcut(void *first, void *second, u32 event, s32 va
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "COMMON/GAME_SESSION.H"
 #include "FRONTEND/MENUIMAGE.H"
 #include "PORT/MENU_WHOOSH_SOUND.H"
@@ -238,13 +233,10 @@ s32 Frontend_UpdateMainMenuWhoosh(void) {
     }
     return 1;
 }
-#endif
 
 s32 Frontend_ConsumePlayModeEvent(void) {
     MarkMenuEventHandled();
-#if RAGE_NATIVE_SETTINGS
     Frontend_RequestMainMenuBack();
-#endif
     return 0;
 }
 
@@ -253,13 +245,11 @@ s32 Frontend_DispatchPlayModeEvent(void *eventTarget, s32 event, s32 itemId, s32
     MenuActorInputView *actor;
     const ResidentEventHandlerEntry *row = g_playModeEventTable;
 
-#if RAGE_NATIVE_SETTINGS
     if (event == MAIN_MENU_DRAW_EVENT && itemId == 1 && eventTarget != 0 &&
         ((MenuActorInputView *)eventTarget)->input == 3 &&
         Frontend_DrawMainMenuWhoosh()) {
         return 0;
     }
-#endif
 
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(row->handler)!= 0) {

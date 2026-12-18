@@ -112,7 +112,6 @@ extern void XStdio_CloseStream(void);
    already loaded is restored from its saved copy and rebased; otherwise an entry not yet loaded is
    read from the archive file into a new buffer (and copied into a second buffer when copies are
    kept) and rebased. */
-#ifdef RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
 /* Enhanced edition: the read and rebase of the load below, into a buffer of the caller's own. The archive's tables
    (use count, data pointer, saved copy) are not touched, so the entry itself loads and frees as without this. */
@@ -145,17 +144,12 @@ void *Node_ReadArchiveEntryCopy(s32 index) {
 #endif
 }
 
-#else
-#line 78
-#endif
 void Node_AcquireArchiveEntry(s32 index) {
     void *data;
-#ifdef RAGE_NATIVE_SETTINGS
     if (NativeOptions_IsPage(index)) { /* a page built in source: no archive entry to index */
         NativeOptions_AcquirePage(index);
         return;
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     {
         ArchiveMapEntry *screens = GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *);
@@ -169,9 +163,7 @@ void Node_AcquireArchiveEntry(s32 index) {
             if (g_frontendResourceState.NeverFreeResources == 1) {
                 /* a fresh page from the pristine descriptor tree */
                 Node_BuildArchiveScreen(index, data, entry->size);
-#if RAGE_NATIVE_SETTINGS
                 NativeOptions_ApplyArchiveBackCaptions(data, index);
-#endif
             }
             refCount[index]++;
             return;
@@ -185,9 +177,7 @@ void Node_AcquireArchiveEntry(s32 index) {
         entry->data = address;
         refCount[index]++;
         Node_BuildArchiveScreen(index, data, entry->size);
-#if RAGE_NATIVE_SETTINGS
         NativeOptions_ApplyArchiveBackCaptions(data, index);
-#endif
     }
 #else
 #line 87
@@ -197,11 +187,7 @@ void Node_AcquireArchiveEntry(s32 index) {
         XPlus_CopyBytes(g_frontendResourceState.Screen[index].data, g_frontendResourceState.ScreenOriginal[index].data, g_frontendResourceState.Screen[index].size);
         data = g_frontendResourceState.Screen[index].data;
         Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-#if RAGE_NATIVE_SETTINGS
         NativeOptions_ApplyArchiveBackCaptions(data, index);
-#else
-#line 92
-#endif
     }
     if (g_frontendResourceState.Screen[index].data != 0) return;
 load:
@@ -218,11 +204,7 @@ load:
     g_frontendResourceState.In = 0;
     data = g_frontendResourceState.Screen[index].data;
     Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_ApplyArchiveBackCaptions(data, index);
-#else
-#line 108
-#endif
 #endif
 #line 109
     N64Eng_GetTimeSeconds();

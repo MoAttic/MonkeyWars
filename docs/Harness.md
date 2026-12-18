@@ -3,7 +3,7 @@
 The scenario harness plays the game on four scripted pads and measures its frame times. It lives in
 `code/sys/n64/harness` and builds into `ragewars_harness`, a test variant of the game that is never installed or
 packaged. Every other program links `harness_off.c`, so a shipped game reads no harness option and starts no match on
-its own. The 1:1 edition compiles none of its hooks.
+its own.
 
 ## Running it
 

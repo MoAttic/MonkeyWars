@@ -7,9 +7,7 @@
 #include "MENU/MENU_REFRESHEXTRAOPTIONLOCKS.H"
 #include "MENU/MENU_SCROLLOPTIONSKEYPAD.H"
 #include "SCENE/CACHE_FREEMEMORY.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/NATIVE_OPTIONS.H"
-#endif
 extern MenuWidget *Node_FindWidgetByResourceId(void *, s32);
 
 /* Calls Widget_SetWidgetFlag08_EquipActivateequipmentpanel with zero on the object at offset 0x20 of the structure g_extraOptionsScreen points
@@ -45,10 +43,8 @@ extern s32 SmpSlider_GetTransitionMode(void *);
 
 
 extern void SmXlate_SwitchScreen(s32);
-#if RAGE_NATIVE_SETTINGS
 extern s32 Menu_GetPreviousScreenOwner(s32);
 extern void Menu_ReturnToPreviousScreen(void);
-#endif
 
 void Menu_ShowExtraOptionsPanel(void) {
 #if __SIZEOF_POINTER__ > 4
@@ -151,9 +147,7 @@ void Menu_ScrollOptionsKeypad(void) {
 }
 
 s32 Menu_DestroyExtraOptionsMenu(void) {
-#if RAGE_NATIVE_SETTINGS
     NativeOptions_DetachCheatsRows();
-#endif
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *));
 #else
@@ -186,12 +180,10 @@ s32 Menu_UpdateExtraOptionsMenu(void) {
             Menu_ScrollOptionsKeypad();
             return 0;
         }
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
         NativeOptions_UpdateCheatsRows(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->title, void *));
 #else
         NativeOptions_UpdateCheatsRows(GUEST_PTR(g_extraOptionsScreen->dialog, void *));
-#endif
 #endif
         if (g_combinedControllerProfile.buttons != 0x433) {
             return 0;
@@ -206,7 +198,6 @@ s32 Menu_UpdateExtraOptionsMenu(void) {
         return 0;
     case 4:
         MarkMenuEventHandled();
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
         if (NativeOptions_HoldCheatsLeave(GUEST_GET(GUEST_GET(g_extraOptionsScreen, struct NumberPadScreen *)->title, void *)))
             return 0;
@@ -218,7 +209,6 @@ s32 Menu_UpdateExtraOptionsMenu(void) {
             Menu_ReturnToPreviousScreen();
             return 0;
         }
-#endif
         SmXlate_SwitchScreen(3);
         return 0;
     }

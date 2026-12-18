@@ -7,9 +7,7 @@
 #include "FRONTEND/WIDGET_FINDWIDGETATPOINT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/CALLBACK.H"
-#if RAGE_NATIVE_SETTINGS
 #include "PORT/MENU_WIDGET_KINDS.H"
-#endif
 
 /* 800CA60C_5.CPP */
 /* ROM-grounded us-rev1 data; explicit withholding in other holders. */
@@ -253,7 +251,6 @@ s32 DispatchElementEvent(s32 id, s32 event, s32 value, s32 argument, s32 context
 
     previous = *handled;
     *handled = 0;
-#if RAGE_NATIVE_SETTINGS
     if (!direct && event == 1 && kindHandler && (element->flags & 0x100) == 0 &&
         (element->kind == MENU_KIND_SLIDER || element->kind == MENU_KIND_LIST || element->kind == MENU_KIND_NUMERIC)) {
         result = kindHandler(element, event, value, argument, context);
@@ -262,7 +259,6 @@ s32 DispatchElementEvent(s32 id, s32 event, s32 value, s32 argument, s32 context
             return result;
         }
     }
-#endif
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(owner->handler)) result = GUEST_GET_CB(owner->handler, MenuElementHandler)(element, event, value, argument, context);
 #else

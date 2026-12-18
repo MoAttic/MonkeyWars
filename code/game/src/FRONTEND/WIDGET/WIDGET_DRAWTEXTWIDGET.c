@@ -20,11 +20,8 @@
 #include "MATH/N64_ENG.H"
 #include "MATH/SMOS_INVOKEWIDGETCALLBACK.H"
 #include "FRONTEND/NODE_GETIMAGETEXTURE.H"
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_hud.h"
-#if RAGE_NATIVE_SETTINGS
 #include "ui/n64c_textmeasure.h"
-#endif
 #include "ui/n64c_menu_pointer.h"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/GFX.H"
@@ -50,9 +47,6 @@ static const void *textOwner[16]; /* one owner per batch through the glyph sort 
 static u8 textPart[16]; /* the Controller Pak page part of each batch's widget (n64c_pak_part.h), selection included */
 static N64cPakPart choicePakPart; /* inherited Controller Pak part while drawing a Choice widget's template child */
 static u8 menuRockAlpha = 255; /* the opacity of the last rock art drawn: its inset plugs it (Widget_DrawImageWidget) */
-#else
-#line 29
-#endif
 
 extern BatchRec g_textBatches[];
 extern struct CacheResourceBlockView g_frontendClipBounds;
@@ -103,7 +97,6 @@ static inline s32 Widget_OverlapsTextBatchForClear(struct CacheResourceBlockView
     return 0;
 }
 
-#if RAGE_NATIVE_SETTINGS
 #include "FRONTEND/PAKMENU.H"
 #include "ui/n64c_prompt.h"
 #include "ui/n64c_steel_caps.h"
@@ -335,9 +328,8 @@ static s32 pakSlideBeginDraw(N64cPakPart part, f32 x0, f32 x1, struct CacheResou
     }
     return 0;
 }
-#endif
 
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
 #include <string.h>
 extern int n64c_native_ui_bind_cap_get(const void *widget, N64cSteelCap *cap);
 extern int n64c_native_ui_bind_focus_get(const void *widget, int *extend);
@@ -484,12 +476,10 @@ void Widget_FlushTextBatches(void) {
         }
         last = page;
     }
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     Gfx *fontBatchStart = GUEST_GET(g_displayListCursor, Gfx *);
 #else
     Gfx *fontBatchStart = g_displayListCursor;
-#endif
 #endif
     for (current = first; current <= last; current++) {
         loaded = 0;
@@ -518,7 +508,6 @@ void Widget_FlushTextBatches(void) {
                     Combine_BindImageTexture(texture);
                     loaded = 1;
                 }
-#if RAGE_NATIVE_SETTINGS
                 {
                     struct CacheResourceBlockView slideClip;
                     f32 slideBias;
@@ -545,9 +534,6 @@ void Widget_FlushTextBatches(void) {
                     n64c_f3d_menu_item(firstCommand, g_displayListCursor, textOwner[i], 2u + sprite->glyph, slideTag);
 #endif
                 }
-#else
-                Rect_DrawRect(sprite->x, sprite->y, 10.0f, sprite->width, sprite->height, sprite->color);
-#endif
 #if __SIZEOF_POINTER__ > 4
                 ((TextSprite *)n64c_guest_postinc(&(batch->cursor), (long)sizeof(TextSprite)));
 #else
@@ -559,7 +545,6 @@ void Widget_FlushTextBatches(void) {
             }
         }
     }
-#if RAGE_NATIVE_SETTINGS
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(g_currentTaskFrame)) {
         n64c_f3d_menu_font_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
@@ -571,12 +556,11 @@ void Widget_FlushTextBatches(void) {
                                  fontBatchStart, g_displayListCursor);
     }
 #endif
-#endif
     Widget_RestoreClipBounds(&clip);
     g_textBatchCount = 0;
 }
 
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
 /* The prompt pixels use the low bit of RGBA5551 for coverage. */
 s32 Widget_PromptCapFormat(void) {
     static s32 format = -2;
@@ -819,7 +803,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     if (Widget_ComputeWidgetBounds(&area, &box, widget, &args) == 0) {
         return;
     }
-#if RAGE_NATIVE_SETTINGS
     s32 fullFrameBar = n64c_enhanced_menus() && g_frontendViewportHeight > 0 &&
                        (widget->image == N64C_MENU_FRAME_IMAGE_LEFT ||
                         widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE ||
@@ -844,21 +827,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         clipped = 1;
         N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
-#else
-    if (widget->flags & 0x200) {
-        N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
-        clip = saved;
-        if (Node_ClampRectToClip(&clip, &box) == 0) {
-            return;
-        }
-        clipped = 1;
-        N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
-    }
-#endif
     if (Widget_OverlapsTextBatchForClear(&area)) {
         Widget_FlushTextBatches();
     }
-#if RAGE_NATIVE_SETTINGS
     /* The yellow N64 C-UP glyph of the metallic divider bar is an image of the archive (one for each side of the bar):
        it is drawn as the option prompt of the menu's device, in the box of the glyph's own widget. */
     if (widget->image == N64C_MENU_IMAGE_CUP_LEFT || widget->image == N64C_MENU_IMAGE_CUP_RIGHT) {
@@ -894,8 +865,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         return;
     }
 #endif
-#endif
-#if RAGE_NATIVE_SETTINGS
     /* The inset is the piece of rock art that plugs the console hole the rock leaves open for a 3D view. A page whose
        rock covers everything drawn before it (Enhanced Menus, N64C_NEEDS_SOLID_BACKDROP) shows no 3D view there, so its
        inset is drawn at the opacity of the rock it plugs: the rock the renderer zooms over the window is whole, and no
@@ -905,7 +874,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     } else if (!drawingSelection && widget->image == N64C_MENU_ART_INSET_IMAGE && n64c_menu_solid_backdrop()) {
         args.alpha = menuRockAlpha;
     }
-#endif
     texture = Node_GetImageTexture(widget->image, 1);
     color = (args.alpha << 24) | 0xFFFFFF;
     if (g_widgetTextBatchMode != 0x53333 || g_frontendRenderStateInitialized == 0) {
@@ -913,7 +881,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         Combine_ConfigurePrimitiveRenderFlags(0x53333);
         g_frontendRenderStateInitialized = 1;
     }
-#if RAGE_NATIVE_SETTINGS
     if (!drawingSelection && widget->image != N64C_MENU_ART_ROCK_IMAGE &&
         (area.second - area.first + 1) >= 280 && (area.fourth - area.third + 1) >= 180 &&
         n64c_menu_title_rock_backdrop()) {
@@ -955,9 +922,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             texture = Node_GetImageTexture(widget->image, 1);
         }
     }
-#endif
     Combine_BindImageTexture(GUEST_PTR(texture, void *));
-#if RAGE_NATIVE_SETTINGS
     {
         struct CacheResourceBlockView slideClip;
         f32 slideBias;
@@ -988,15 +953,10 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
                           area.second + 1, (int)(u8)args.alpha);
 #endif
     }
-#else
-    Rect_DrawRect(area.first, area.third, 0.0f, area.second - area.first + 1, area.fourth - area.third + 1, color);
-#endif
-#if RAGE_NATIVE_SETTINGS
     if (widget->image == N64C_MENU_FRAME_IMAGE_LEFT)
         n64c_f3d_menu_frame_edge(0, area.first > 0 ? area.first : 0, (int)(u8)args.alpha);
     else if (widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE || widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW)
         n64c_f3d_menu_frame_edge(1, area.second + 1 < 282 ? area.second + 1 : 282, (int)(u8)args.alpha);
-#endif
     if (clipped) {
         N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     }
@@ -1008,11 +968,9 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
     struct CacheResourceBlockView saved;
     struct CacheResourceBlockView clip;
     s32 clipped;
-#if RAGE_NATIVE_SETTINGS
     struct CacheResourceBlockView panelArea;
     s32 pauseBackdrop;
     s32 fullBottomBar;
-#endif
 
     clipped = 0;
     if (Widget_ComputeWidgetBounds(&area, &box, widget, &args) == 0) {
@@ -1022,7 +980,6 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
          (u8)(widget->colors[3] >> 24)) == 0) {
         return;
     }
-#if RAGE_NATIVE_SETTINGS
     panelArea = area;
     pauseBackdrop = !drawingSelection && (widget->flags & WIDGET_FLAG_FULL_TARGET) && n64c_enhanced_menus();
     fullBottomBar = !drawingSelection && !pauseBackdrop && n64c_enhanced_menus() && g_frontendViewportHeight > 0 &&
@@ -1062,17 +1019,6 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         clipped = 1;
         N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
-#else
-    if (widget->flags & 0x200) {
-        N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
-        clip = saved;
-        if (Node_ClampRectToClip(&clip, &box) == 0) {
-            return;
-        }
-        clipped = 1;
-        N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
-    }
-#endif
     if (Widget_OverlapsTextBatchForDraw(&area)) {
         Widget_FlushTextBatches();
     }
@@ -1082,7 +1028,6 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         g_frontendRenderStateInitialized = 1;
     }
     Combine_BindImageTexture(0);
-#if RAGE_NATIVE_SETTINGS
     {
         struct CacheResourceBlockView slideClip;
         f32 slideBias;
@@ -1126,14 +1071,6 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         n64c_f3d_menu_item(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 1, slideTag);
 #endif
     }
-#else
-    Rect_DrawGradientRectangle(area.first, area.third, 0.0f, area.second - area.first + 1, area.fourth - area.third + 1,
-                  (widget->colors[0] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[0] >> 24) / 255) << 24),
-                  (widget->colors[1] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[1] >> 24) / 255) << 24),
-                  (widget->colors[2] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[2] >> 24) / 255) << 24),
-                  (widget->colors[3] & 0xFFFFFF) | ((args.alpha * (u8)(widget->colors[3] >> 24) / 255) << 24));
-#endif
-#if RAGE_NATIVE_SETTINGS
     if (pauseBackdrop && panelArea.second > panelArea.first && panelArea.fourth > panelArea.third &&
         (panelArea.first > 0 || panelArea.third > 0 || panelArea.second < g_frontendViewportWidth ||
          panelArea.fourth < g_frontendViewportHeight)) {
@@ -1157,7 +1094,6 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         n64c_f3d_menu_item(backingCommand, g_displayListCursor, widget, 1, 0);
 #endif
     }
-#endif
     if (clipped) {
         N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     }
@@ -1173,12 +1109,10 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     TextSprite *sprites, *sprite;
     sm_font_char *glyph;
     u32 color; s16 glyphId;
-#if RAGE_NATIVE_SETTINGS
     N64cPromptMark mark;
     s32 slideMinX;
     s32 slideMaxX;
-#endif
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
     s32 capFrom = 0, capTo = 0, capSeat = -1;
     N64cPromptGlyph capGlyph = N64C_PROMPT_CONFIRM;
     N64cPromptNoun capNoun = N64C_PROMPT_NOUN_BUTTON;
@@ -1200,7 +1134,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     }
     text=resolved;
     if (!Widget_ComputeWidgetBounds(&area, &box, widget, &args)) return;
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
     /* The focused Game Bindings cell wears the Player Stats brackets, outside any clip of its own. */
     {
         int extend = 0;
@@ -1211,14 +1145,12 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     if (widget->flags & 0x200) {
         N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
-#if RAGE_NATIVE_SETTINGS
         pakSlideWidenClip(widget, &clip);
-#endif
         if (!Node_ClampRectToClip(&clip, &box)) return;
         clipped = 1;
         N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
     }
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
     /* A Game Bindings cell with a steel cap draws the cap in place of its words. */
     {
         N64cSteelCap bound;
@@ -1240,7 +1172,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     }
 #endif
     length = XPlus_StringLength(text);
-#if RAGE_NATIVE_SETTINGS
     /* The port marks the text where it comes from (n64c_prompt_marks.h), by the widget's string id. A connector is a
        "=" that joined the words to a glyph the menu draws as a cap, and is left out. A prompt is the words that name an
        input: they are left blank and a steel cap is drawn. A span that does not lie in the text is a stop. */
@@ -1287,17 +1218,14 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         }
 #endif
     }
-#endif
     if (args.flags & 0x100) { font=widget->fontSelected; style=widget->styleSelected; }
     else if (args.flags & 0x40) { font=widget->fontAlt; style=widget->styleAlt; }
     else { font=widget->font; style=widget->style; }
     if ((s8)font == -1) font=widget->font;
     if ((s8)style == -1) style=widget->style;
-#if RAGE_NATIVE_SETTINGS
     if (args.flags & 0x100) {
         font = widget->font; style = widget->style;
     }
-#endif
     if (g_textBatchCount) {
         N64Eng_GetClipBounds(&current.first, &current.third, &current.second, &current.fourth);
         mismatch = textClipChanged(&current);
@@ -1306,7 +1234,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             textBegin(font, style);
         }
     } else textBegin(font, style);
-#if RAGE_NATIVE_SETTINGS
     {
         const f32 originalWidth = Node_MeasureTextPrefix((s8)font, text, length) * args.XScale;
         f32 textWidth = originalWidth;
@@ -1348,25 +1275,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         }
         y = (f32)n64c_text_snap_pixel(y);
     }
-#else
-#line 342
-    width = Node_MeasureTextPrefix((s8)font, text, length) * args.XScale;
-    x = 0.0f;
-    switch (widget->align & 3) {
-        case 0: x=area.first; break;
-        case 1: x=(area.first+area.second)/2-width/2; break;
-        case 2: {s32 edge=area.second; ++edge; x=edge-width;} break;
-    }
-    y = 0.0f;
-    switch (widget->align & 12) {
-        case 0: y=area.third; y-=g_textVerticalOffset*args.YScale; break;
-        case 4:
-            y=(area.third+area.fourth)/2; y-=g_textVerticalOffset*args.YScale; y-=(g_textLineHeight/2)*args.YScale; break;
-        case 8:
-            sub=(g_textLineHeight+g_textVerticalOffset)*args.YScale;
-            y=area.fourth; y-=sub; break;
-    }
-#endif
 #line 358
     batch=&g_textBatches[g_textBatchCount];
     tempX=x; batch->area.first=tempX; batch->area.second=tempX+width;
@@ -1377,17 +1285,14 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     if (textOverlaps(batch)) { Widget_FlushTextBatches(); textBegin(font, style); }
     sprite=ESmem_AllocateFrameHeapHigh(length*sizeof(TextSprite));
     sprites=sprite;
-#if RAGE_NATIVE_SETTINGS
     textOwner[g_textBatchCount] = drawingSelection ? 0 : widget;
     textPart[g_textBatchCount] = pakPartOfWidget(widget);
-#endif
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(g_textBatches[g_textBatchCount].cursor, sprites);
 #else
 #line 370
     g_textBatches[g_textBatchCount].cursor=sprites;
 #endif
-#if RAGE_NATIVE_SETTINGS
     {
         u32 alpha = args.alpha;
         u32 rgb = 0xFFFFFFu;
@@ -1404,15 +1309,9 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         }
         color = (alpha << 24) | rgb;
     }
-#else
-#line 371
-    color=((u32)args.alpha<<24)|0xFFFFFF;
-#endif
 #line 372
     count=0;
-#if RAGE_NATIVE_SETTINGS
     pakSlideXBounds(widget, &slideMinX, &slideMaxX);
-#endif
 
     for (i=0; i<length; i++) {
         glyphId=*text-32;
@@ -1429,7 +1328,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
         sprite->width=glyph->width*args.XScale;
         sprite->height=glyph->height*args.YScale;
         text++;
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
         if (i == capFrom && capTo > capFrom) {
             capX = x;
             x += capW + g_textGlyphSpacing*args.XScale + capTrailGap;
@@ -1441,14 +1340,10 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             continue; /* the cap took the room of these words */
         }
 #endif
-#if RAGE_NATIVE_SETTINGS
         if (sprite->x < (f32)slideMaxX && sprite->x + sprite->width > (f32)slideMinX) { sprite++; count++; }
-#else
-        if (sprite->x<g_frontendViewportWidth && sprite->x+sprite->width>0.0f) { sprite++; count++; }
-#endif
         x+=glyph->width*args.XScale; x+=g_textGlyphSpacing*args.XScale;
     }
-#if __SIZEOF_POINTER__ > 4 && RAGE_NATIVE_SETTINGS
+#if __SIZEOF_POINTER__ > 4
     if (capTo > capFrom) {
         Widget_DrawSteelCap(capX, (f32)tempY, capW, g_textLineHeight*args.YScale, &promptCap, (u8)args.alpha, widget);
     }
@@ -1542,7 +1437,6 @@ static inline void drawWidgetChoice(DraftWidget *widget, sm_dldc args) {
             if (child) {
                 args.x -= (s32)(child->x * args.XScale);
                 args.y -= (s32)(child->y * args.YScale);
-#if RAGE_NATIVE_SETTINGS
                 int wasSelection = drawingSelection;
                 const N64cPakPart savedPakPart = choicePakPart;
                 if (choicePakPart == N64C_PAK_NONE) {
@@ -1556,12 +1450,9 @@ static inline void drawWidgetChoice(DraftWidget *widget, sm_dldc args) {
                 /* The choice that has the selection says where it is: its top left in menu pixels (trace evidence). */
                 if (drawingSelection && !wasSelection)
                     n64c_f3d_menu_cursor(area.first, area.third);
-#endif
                 Widget_DrawWidget(child, args);
-#if RAGE_NATIVE_SETTINGS
                 choicePakPart = savedPakPart;
                 drawingSelection = wasSelection;
-#endif
             }
         }
 }
@@ -1578,9 +1469,7 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
             if (widget->flags & 0x200) {
                 N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
                 clip = saved;
-#if RAGE_NATIVE_SETTINGS
                 pakSlideWidenClip(widget, &clip);
-#endif
                 if (!Node_ClampRectToClip(&clip, &box)) return;
                 clipped = 1;
                 N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
@@ -1595,7 +1484,6 @@ static inline void drawWidgetResetGroup(DraftWidget *widget, sm_dldc args) {
         }
 }
 
-#if RAGE_NATIVE_SETTINGS
 /* The soft drop shadow of an Enhanced Menus floating box (WIDGET_FLAG_PANEL_SHADOW), drawn on the backdrop around the
    rectangle the box shows before the box sets its own clip, so its children's clip never cuts it. The box shows its
    draw rectangle cut to the clip box of a group that clips (box, or 0 for none): the open and close fade draws the
@@ -1658,7 +1546,6 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
     n64c_f3d_menu_item(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
 #endif
 }
-#endif
 
 static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         struct CacheResourceBlockView box;
@@ -1668,17 +1555,13 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         s32 clipped;
         clipped = 0;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
-#if RAGE_NATIVE_SETTINGS
             if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
                 drawPanelShadow(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
-#endif
             if (widget->flags & 0x200) {
                 N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
                 clip = saved;
-#if RAGE_NATIVE_SETTINGS
                 pakSlideWidenClip(widget, &clip);
-#endif
                 if (!Node_ClampRectToClip(&clip, &box)) return;
                 clipped = 1;
                 N64Eng_SetClipBounds(clip.first, clip.third, clip.second, clip.fourth);
@@ -1693,7 +1576,6 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         }
 }
 
-#if RAGE_NATIVE_SETTINGS
 extern s32 Menu_PointerDrawPoint(float *x, float *y);
 extern void Menu_PointerDrawHit(Element *element, float across);
 
@@ -1739,12 +1621,8 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
     if (n64c_menu_pointer_hit(x, y, bounds, clip, &across))
         Menu_PointerDrawHit(element, across);
 }
-#else
-#line 504
-#endif
 
 void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {
-#if RAGE_NATIVE_SETTINGS
     pointer_draw_widget(widget, args);
     if (pakIdlePanelOfUnpluggedSeat(widget)) {
         return;
@@ -1770,7 +1648,6 @@ void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {
             }
         }
     }
-#endif
 #endif
     switch (widget->type) {
     case 3:
@@ -1888,7 +1765,6 @@ s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *draw, struct Cache
         hit->second = centreX + halfW + widget->offsetX + ctx->x;
         hit->fourth = centreY + halfH + widget->offsetY + ctx->y;
     }
-#if RAGE_NATIVE_SETTINGS
     {
         s32 minX;
         s32 maxX;
@@ -1905,19 +1781,6 @@ s32 Widget_ComputeWidgetBounds(struct CacheResourceBlockView *draw, struct Cache
             hit->second = maxX;
         }
     }
-#else
-    if (hit->first < 0) {
-        hit->first = 0;
-    } else if (hit->first > g_frontendViewportWidth) {
-        return 0;
-    }
-    if (hit->second < 0) {
-        return 0;
-    }
-    if (hit->second > g_frontendViewportWidth) {
-        hit->second = g_frontendViewportWidth;
-    }
-#endif
     if (hit->third < 0) {
         hit->third = 0;
     } else if (hit->third > g_frontendViewportHeight) {

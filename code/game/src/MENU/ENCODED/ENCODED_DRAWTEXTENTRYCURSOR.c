@@ -43,16 +43,11 @@ void Encoded_DrawTextEntryCursor(void *menu, MenuLocalizedTextItemView *item, vo
         g_multiplayerItemRenderState = -1;
         alpha = style->alpha * (style->fade * (128.0f));
         OnScreen_SetupFillMode();
-#if RAGE_NATIVE_SETTINGS
         {
             extern u32 n64c_f32_to_u32(f32);
             bits = n64c_f32_to_u32(alpha);
             OnScreen_DrawBevelBox(x, item->y, (f32)x + width, item->y + 2, 0, 0, 0xFF, 0xFF, 0xFF, (u8)bits);
         }
-#else
-        bits = !((2147483648.0f) <= alpha) ? (unsigned int)(s32)alpha : ((unsigned int)(s32)(alpha - (2147483648.0f)) | 0x80000000u);
-        OnScreen_DrawBevelBox(x, item->y, (f32)x + width, item->y + 2, 0, 0, 0xFF, 0xFF, 0xFF, (u8)bits);
-#endif
     }
     Menu_DrawLocalizedMenuItemText(menu, GUEST_WORD(int, item), GUEST_WORD(int, third), GUEST_WORD(int, style));
 }

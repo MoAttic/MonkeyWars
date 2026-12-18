@@ -548,9 +548,22 @@ int main()
 
     std::vector<std::string> expected = { "target 3", "clear", "target 3", "clear", "target 1" };
     expected.insert(expected.end(), 160, "draw");
-    for (const char* call : { "copy", "target 0", "clear" })
+    for (const char* call : { "copy", "target 0" })
         expected.push_back(call);
-    CHECK(log == expected); // the interpreter's calls in order, nothing added between them
+    // The interpreter's calls in order, nothing added between them. The clear of the window is the one call that stops
+    // here: the presentation paints the window whole, so the fill would show nowhere.
+    CHECK(log == expected);
+    // A run opens on the window and clears it before it binds its first colour image: no fill reaches the GL, and the
+    // clear of the colour image after it does.
+    log.clear();
+    sync.StartDrawToFramebuffer(0, 1);
+    sync.ClearFramebuffer(true, true);
+    sync.ClearFramebuffer(false, true);
+    sync.StartDrawToFramebuffer(3, 1);
+    sync.ClearFramebuffer(true, true);
+    sync.StartDrawToFramebuffer(0, 1);
+    CHECK((log == std::vector<std::string>{"target 0", "target 3", "clear", "target 0"}));
+    log.clear();
     CHECK(std::string(sync.GetName()) == "recorder");
     log.clear();
     sync.SetColorSamples(4);

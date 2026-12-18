@@ -227,8 +227,13 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         ResolveActiveColor(s);
         in.CopyFramebuffer(d, s, a, b, c, e, f, g, h, i, filtered);
     }
+    // The window (target 0) is no task's canvas: a task draws into its colour images, and every presentation paints
+    // the window whole and never reads its depth. The interpreter still opens each run by binding the window and
+    // clearing its colour and depth. That clear shows nowhere, and it costs a software rasteriser two window sized
+    // fills a picture (66 MiB of writes at 3840x2160) and keeps the window's depth image in memory, so it stops here.
     void ClearFramebuffer(bool c, bool d) override
     {
+        if (bound_id == 0) return;
         if (active_color != -1 && c) active_dirty = true;
         in.ClearFramebuffer(c, d);
     }

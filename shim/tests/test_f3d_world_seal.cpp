@@ -682,30 +682,46 @@ void set_reach(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach);
 // The seal skips a pixel whose 3 x 3 tiles of 16 x 16 hold nothing drawn (the sky around the meshes). A surface of 1000 x
 // 600 holds two seamed meshes in two corners and the depth clear everywhere else: the seal with the tile flags on must
 // leave every pixel as the seal with them off does, and it must have sealed the seams (the picture changes).
-void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach)
+// The scene of the tile skip tests, drawn into the framebuffer bound at w x h. Variant 0 is two flat seamed meshes in
+// two corners. Variant 1 adds what the drawn pixel skip must tell apart: a flat seamed mesh in the middle (its tiles
+// span far less than kGap), a plane whose depth slopes by more than kGap per tile, and a nearer block standing on it.
+void draw_tile_scene(int w, int h, int variant)
+{
+    glClearColor(kFog[0] / 255.0f, kFog[1] / 255.0f, kFog[2] / 255.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glViewport(0, 0, w, h);
+    glUseProgram(scene_program);
+    glUniform2f(scene_size, (float)w, (float)h);
+    glBindVertexArray(scene_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+    // Each pair of quads leaves a slit that covers the pixel centres of one row (y 300.5): the two edges sit either
+    // side of it, so that row holds the clear and the seal has a gap to close.
+    fill(quad({0, 0, 0.5f}, {450, 0, 0.5f}, {450, 300.45f, 0.5f}, {0, 300.45f, 0.5f}), kWall);
+    fill(quad({0, 300.65f, 0.5f}, {450, 300.65f, 0.5f}, {450, 600, 0.5f}, {0, 600, 0.5f}), kWall);
+    fill(quad({800, 60, 0.4f}, {900, 60, 0.4f}, {900, 300.45f, 0.4f}, {800, 300.45f, 0.4f}), kFloor);
+    fill(quad({800, 300.65f, 0.4f}, {900, 300.65f, 0.4f}, {900, 540, 0.4f}, {800, 540, 0.4f}), kFloor);
+    if (variant >= 1) {
+        // A flat mesh with a slit at y 480.5, its depth the same in every tile around it.
+        fill(quad({500, 400, 0.3f}, {700, 400, 0.3f}, {700, 480.45f, 0.3f}, {500, 480.45f, 0.3f}), kPanelLeft);
+        fill(quad({500, 480.65f, 0.3f}, {700, 480.65f, 0.3f}, {700, 560, 0.3f}, {500, 560, 0.3f}), kPanelLeft);
+        // A plane receding 0.06 over 200 rows (3e-4 a row, far over kGap in a tile), with a nearer block on it.
+        fill(quad({500, 100, 0.2f}, {700, 100, 0.2f}, {700, 300, 0.26f}, {500, 300, 0.26f}), kPanelRight);
+        fill(quad({580, 150, 0.15f}, {620, 150, 0.15f}, {620, 250, 0.15f}, {580, 250, 0.15f}), kFloor);
+    }
+    glDisable(GL_DEPTH_TEST);
+}
+
+void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach, int variant)
 {
     const int w = 1000, h = 600;
     const auto draw_scene = [&](Target& t) {
         glBindFramebuffer(GL_FRAMEBUFFER, t.framebuffer);
-        glClearColor(kFog[0] / 255.0f, kFog[1] / 255.0f, kFog[2] / 255.0f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LESS);
-        glDepthMask(GL_TRUE);
-        glViewport(0, 0, w, h);
-        glUseProgram(scene_program);
-        glUniform2f(scene_size, (float)w, (float)h);
-        glBindVertexArray(scene_vao);
-        glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
-        // Each pair of quads leaves a slit that covers the pixel centres of one row (y 300.5): the two edges sit either
-        // side of it, so that row holds the clear and the seal has a gap to close.
-        fill(quad({0, 0, 0.5f}, {450, 0, 0.5f}, {450, 300.45f, 0.5f}, {0, 300.45f, 0.5f}), kWall);
-        fill(quad({0, 300.65f, 0.5f}, {450, 300.65f, 0.5f}, {450, 600, 0.5f}, {0, 600, 0.5f}), kWall);
-        fill(quad({800, 60, 0.4f}, {900, 60, 0.4f}, {900, 300.45f, 0.4f}, {800, 300.45f, 0.4f}), kFloor);
-        fill(quad({800, 300.65f, 0.4f}, {900, 300.65f, 0.4f}, {900, 540, 0.4f}, {800, 540, 0.4f}), kFloor);
-        glDisable(GL_DEPTH_TEST);
+        draw_tile_scene(w, h, variant);
     };
     set_reach(world, reach);
     const auto sealed = [&](bool tiles, size_t* seal_draws, Picture* raw_out) {
@@ -714,10 +730,13 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach)
         if (raw_out) *raw_out = read(surface);
         world.SetSealTileSkip(tiles);
         draws.clear();
+        blits.clear();
         recording = true;
         world.SealInPlace(surface_of(surface), {0, 0, w, h});
         recording = false;
         *seal_draws = draws.size();
+        if (tiles && draws.size() > 1)
+            check(blits.empty(), "a seal with the tile ranges copies back by a draw that skips the clean pixels");
         check(glGetError() == GL_NO_ERROR, "the seal with or without the tile flags raises no GL error");
         const Picture picture = read(surface);
         free_target(surface);
@@ -734,12 +753,57 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach)
             differing += !same(with_tiles.at(x, y), without_tiles.at(x, y));
             changed += !same(with_tiles.at(x, y), raw.at(x, y));
         }
-    std::printf("world_seal: tile skip at reach %d x %d: on %zu draws, off %zu draws, %d pixels differ, %d pixels sealed\n",
-                reach.x, reach.y, draws_on, draws_off, differing, changed);
-    check(draws_on == 4 && draws_off == 1, "the tile flags are three more draws, and only when on");
+    std::printf("world_seal: tile skip variant %d at reach %d x %d: on %zu draws, off %zu draws, %d pixels differ, %d pixels sealed\n",
+                variant, reach.x, reach.y, draws_on, draws_off, differing, changed);
+    // The three range passes and the clean copy back are four more draws, and only when on. A GL that cannot draw to
+    // float colour takes none of them and must still match.
+    check((draws_on == 5 || draws_on == 1) && draws_off == 1, "the tile ranges are four more draws, and only when on");
+    if (draws_on == 1) std::fprintf(stderr, "world_seal: this GL draws no float colour, the tile ranges were not taken\n");
     check(differing == 0, "the seal with the tile flags matches the seal without them pixel for pixel");
     check(changed > 0, "the seal closed the seams of the scene, so the comparison is not of two untouched pictures");
     set_reach(world, {1, 1}); // the reach every later scene of this test is written for
+}
+
+// The area composite of a world target takes the sealed pixels of the dirty tiles and the unsealed colour of the clean
+// ones. Its picture must match the composite of a seal with the tile ranges off, pixel for pixel, for the exact 2x
+// reduction and for a ratio that takes the general loop.
+void tile_skip_area_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach, int variant)
+{
+    const int w = 1000, h = 600;
+    set_reach(world, reach);
+    const auto composed = [&](bool tiles, int tw, int th, size_t* area_draws) {
+        Target native = make_target(tw, th);
+        glBindFramebuffer(GL_FRAMEBUFFER, native.framebuffer);
+        world.SetSmooth(false);
+        world.SetSealTileSkip(tiles);
+        check(world.Begin(w, h, true), "the world pass begins");
+        world.Bind();
+        draw_tile_scene(w, h, variant);
+        draws.clear();
+        recording = true;
+        world.End(tw, th, {0, 0, tw, th}, true);
+        recording = false;
+        *area_draws = draws.size();
+        check(glGetError() == GL_NO_ERROR, "the area composite with or without the tile ranges raises no GL error");
+        const Picture picture = read(native);
+        free_target(native);
+        return picture;
+    };
+    const int sizes[][2] = {{w / 2, h / 2}, {w * 2 / 5, h * 2 / 5}};
+    for (const auto& size : sizes) {
+        size_t draws_on = 0, draws_off = 0;
+        const Picture with_tiles = composed(true, size[0], size[1], &draws_on);
+        const Picture without_tiles = composed(false, size[0], size[1], &draws_off);
+        int differing = 0;
+        for (int y = 0; y < size[1]; ++y)
+            for (int x = 0; x < size[0]; ++x) differing += !same(with_tiles.at(x, y), without_tiles.at(x, y));
+        std::printf("world_seal: area composite variant %d at %d x %d, reach %d x %d: on %zu draws, off %zu draws, %d pixels differ\n",
+                    variant, size[0], size[1], reach.x, reach.y, draws_on, draws_off, differing);
+        check((draws_on == 5 || draws_on == 2) && draws_off == 2, "the tile ranges are three more draws, and only when on");
+        check(differing == 0, "the area composite with the tile ranges matches the one without them pixel for pixel");
+    }
+    world.SetSealTileSkip(true);
+    set_reach(world, {1, 1});
 }
 
 // A two-view and a four-view split screen frame drawn onto one game surface: each view clears its own viewport/scissor
@@ -1664,8 +1728,12 @@ void run()
     vm_seams_at_native_scale(world);
     seam_beside_nearer_pillar(world);
     in_place_seal_touches_only_its_clip(world);
-    tile_skip_is_exact(world, {2, 2});
-    tile_skip_is_exact(world, {N64c::kMaxSealReach, N64c::kMaxSealReach}); // the widest reach the seal takes (8K)
+    for (int variant = 0; variant < 2; ++variant) {
+        tile_skip_is_exact(world, {2, 2}, variant);
+        tile_skip_is_exact(world, {N64c::kMaxSealReach, N64c::kMaxSealReach}, variant); // the widest reach (8K)
+        tile_skip_area_is_exact(world, {2, 2}, variant);
+        tile_skip_area_is_exact(world, {N64c::kMaxSealReach, N64c::kMaxSealReach}, variant);
+    }
     split_screen_views_seal_in_place(world);
     msaa_seams_sealed_before_resolve(world);
     native_diagonal_and_grazing_seams(world);

@@ -28,6 +28,27 @@ const int QuickMatch_Characters[QUICK_MATCH_CHARACTERS] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18,
 };
 
+static int (*character_melee_only)(int character);
+
+void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character))
+{
+    character_melee_only = melee_only;
+}
+
+void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*melee_only)(int character))
+{
+    int i;
+    for (i = 0; i < QUICK_MATCH_CHARACTERS; ++i)
+        weights[i] = melee_only && melee_only(QuickMatch_Characters[i]) ? QUICK_MATCH_WEIGHT_MELEE_ONLY
+                                                                        : QUICK_MATCH_WEIGHT_FULL;
+}
+
+int QuickMatch_NextArena(int arena, int count)
+{
+    if (count < 1) return 0;
+    return arena >= 1 && arena < count ? arena + 1 : 1;
+}
+
 static QuickMatchChoices remembered;
 static bool have_remembered;
 static NativeQuickMatchSetup active_intro_setup;
@@ -105,6 +126,7 @@ bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices,
     const QuickMatchRule *rule = pick_weighted_rule(random);
     const int arenas = arena_count(rule->kind);
     int pool[QUICK_MATCH_CHARACTERS];
+    int weights[QUICK_MATCH_CHARACTERS];
     int arena, i;
     if (arenas < 1) return false;
     if (arenas > 1 && random->last_arena >= 1 && random->last_arena <= arenas) {
@@ -123,11 +145,28 @@ bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices,
     setup->bots = QUICK_MATCH_BOTS;
     setup->skill = choices->skill;
     memcpy(pool, QuickMatch_Characters, sizeof pool);
+    QuickMatch_CharacterWeights(weights, character_melee_only);
     for (i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
-        int pick = i + (int)QuickMatchRandom_Below(random, (uint32_t)(QUICK_MATCH_CHARACTERS - i));
-        int chosen = pool[pick];
-        pool[pick] = pool[i];
-        setup->characters[i] = chosen;
+        /* A weighted draw without replacement over the characters not yet seated. */
+        uint32_t total = 0, ticket;
+        int pick = i, k;
+        for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) total += (uint32_t)weights[k];
+        ticket = QuickMatchRandom_Below(random, total);
+        for (k = i; k < QUICK_MATCH_CHARACTERS; ++k) {
+            if (ticket < (uint32_t)weights[k]) {
+                pick = k;
+                break;
+            }
+            ticket -= (uint32_t)weights[k];
+        }
+        {
+            const int chosen = pool[pick];
+            const int chosen_weight = weights[pick];
+            pool[pick] = pool[i];
+            weights[pick] = weights[i];
+            weights[i] = chosen_weight;
+            setup->characters[i] = chosen;
+        }
     }
     memset(setup->weapons, 1, sizeof setup->weapons);
     snprintf(setup->rule, sizeof setup->rule, "%s", rule->label);
@@ -171,6 +210,18 @@ int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int k
     active_intro_enabled = true;
     fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind, setup->arena,
             setup->bots, setup->skill);
+    return 1;
+}
+
+int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena)
+{
+    int next;
+    if (!active_intro_enabled) return 0;
+    next = QuickMatch_NextArena(active_intro_setup.arena, arena_count(active_intro_setup.kind));
+    if (next < 1) return 0;
+    active_intro_setup.arena = next;
+    *kind = active_intro_setup.kind;
+    *arena = next;
     return 1;
 }
 

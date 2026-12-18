@@ -19,6 +19,22 @@ static inline s32 Weapon_IndexOfModelId(s32 id)
     return id >= WEAPON_MODEL_ID_BASE && id - WEAPON_MODEL_ID_BASE < WEAPON_COUNT ? id - WEAPON_MODEL_ID_BASE : -1;
 }
 
+/* Weapon flags 0 to 2 are the melee weapons: the war hammer, the raptor claw and the mite bite. */
+#define WEAPON_LAST_MELEE_INDEX 2
+
+/* Whether a model's eight weapon slots hold melee weapons alone: at least one weapon, and none past the melee flags. */
+static inline int Weapon_SlotsAreMeleeOnly(const s32 *slots, int count)
+{
+    int weapons = 0, i;
+    for (i = 0; i < count; ++i) {
+        const s32 weapon = Weapon_IndexOfModelId(slots[i]);
+        if (weapon < 0) continue;
+        if (weapon > WEAPON_LAST_MELEE_INDEX) return 0;
+        ++weapons;
+    }
+    return weapons > 0;
+}
+
 /* The human count of a Quickplay match, 1 to QUICKPLAY_PLAYERS. Anything else is a caller fault: the run stops with
  * its name. Returns 0 only from a run-on diagnostic boot, which records the stop and goes on. */
 static inline int Quickplay_HumansOrStop(int humans)

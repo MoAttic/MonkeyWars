@@ -20,7 +20,9 @@ enum {
     QUICK_MATCH_KIND_FRAG_TAG = 1, /* g_currentResultMode.kind, as Stage_StartConfiguredMatch switches on it */
     QUICK_MATCH_KIND_INDIVIDUAL = 2,
     QUICK_MATCH_KIND_TEAM = 3,
-    QUICK_MATCH_RULES = 10
+    QUICK_MATCH_RULES = 10,
+    QUICK_MATCH_WEIGHT_FULL = 4,      /* a character that carries a ranged weapon */
+    QUICK_MATCH_WEIGHT_MELEE_ONLY = 1 /* a character whose weapon slots hold melee weapons alone */
 };
 
 typedef struct QuickMatchChoices {
@@ -48,6 +50,13 @@ typedef struct QuickMatchRandom {
 void QuickMatchRandom_Seed(QuickMatchRandom *random, uint32_t seed);
 /* A number in 0 to count - 1. */
 uint32_t QuickMatchRandom_Below(QuickMatchRandom *random, uint32_t count);
+
+/* The weight table, one entry per QuickMatch_Characters entry, read from the character data through melee_only (nonzero
+ * for a character whose weapon slots hold melee weapons alone). A NULL reader weighs every character the same. There is
+ * no cap: a weight only sets how often the character is drawn. */
+void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*melee_only)(int character));
+/* The map after arena in the type's series of count arenas, wrapping to the first. 0 when the series is empty. */
+int QuickMatch_NextArena(int arena, int count);
 
 void QuickMatch_Defaults(QuickMatchChoices *choices);
 /* Whole decimal numbers only, inside lo..hi. */

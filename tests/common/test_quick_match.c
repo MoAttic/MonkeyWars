@@ -27,6 +27,16 @@ static int one_arena(int kind) {
     return 1;
 }
 
+/* The character data: ids 17 and 18 and 2 hold melee weapons alone, as the raptor does. */
+static int fake_melee_only(int id) {
+    return id == 2 || id == 17 || id == 18;
+}
+
+static int all_melee_only(int id) {
+    (void)id;
+    return 1;
+}
+
 static int character_roster_index(int id) {
     int i;
     for (i = 0; i < QUICK_MATCH_CHARACTERS; ++i)
@@ -265,6 +275,79 @@ int main(void) {
                    "a single-arena list still rolls cleanly");
         QuickMatchRandom_Seed(&random, 0);
         Test_Check(QuickMatchRandom_Below(&random, 10) < 10, "a zero seed still draws");
+    }
+
+    /* Melee only characters are drawn less often. The weight table is read from the character data through a reader (the
+     * game reads each model's weapon slots), with no cap on how many may seat in one match. */
+    {
+        QuickMatchRandom random;
+        NativeQuickMatchSetup setup;
+        int weights[QUICK_MATCH_CHARACTERS];
+        int plain_seats = 0, weighted_seats = 0, all_melee_ok = 1, i, s, seats = 0;
+        QuickMatch_CharacterWeights(weights, NULL);
+        for (i = 0; i < QUICK_MATCH_CHARACTERS; ++i)
+            Test_Check(weights[i] == QUICK_MATCH_WEIGHT_FULL, "without character data every character weighs the same");
+        QuickMatch_CharacterWeights(weights, fake_melee_only);
+        for (i = 0; i < QUICK_MATCH_CHARACTERS; ++i)
+            Test_Check(weights[i] == (fake_melee_only(QuickMatch_Characters[i]) ? QUICK_MATCH_WEIGHT_MELEE_ONLY
+                                                                              : QUICK_MATCH_WEIGHT_FULL),
+                       "the weight table follows the character data");
+        Test_Check(QUICK_MATCH_WEIGHT_MELEE_ONLY > 0 && QUICK_MATCH_WEIGHT_MELEE_ONLY < QUICK_MATCH_WEIGHT_FULL,
+                   "a melee only character keeps a positive weight below the full weight");
+
+        NativeQuickMatch_SetCharacterData(NULL);
+        QuickMatchRandom_Seed(&random, 20261218u);
+        for (i = 0; i < 20000; ++i) {
+            Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &setup), "an unweighted roll succeeds");
+            for (s = 0; s < QUICK_MATCH_COMBATANTS; ++s) plain_seats += fake_melee_only(setup.characters[s]);
+        }
+        NativeQuickMatch_SetCharacterData(fake_melee_only);
+        QuickMatchRandom_Seed(&random, 20261218u);
+        for (i = 0; i < 20000; ++i) {
+            Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &setup), "a weighted roll succeeds");
+            check_setup(&setup);
+            for (s = 0; s < QUICK_MATCH_COMBATANTS; ++s) {
+                weighted_seats += fake_melee_only(setup.characters[s]);
+                ++seats;
+            }
+        }
+        /* 3 of 17 characters are melee only: about 17.6 percent of the seats unweighted, about 5 percent weighted. */
+        Test_Check(plain_seats > 0 && weighted_seats > 0, "melee only characters are still drawn");
+        Test_Check(plain_seats * 100 / seats >= 16 && plain_seats * 100 / seats <= 19,
+                   "unweighted, melee only characters take about 17.6 percent of the seats");
+        Test_Check(weighted_seats * 100 / seats >= 3 && weighted_seats * 100 / seats <= 7,
+                   "weighted, melee only characters take about 5 percent of the seats");
+        Test_Check(weighted_seats * 2 < plain_seats, "the weights cut the melee only rate to under half");
+
+        /* No cap: when every character is melee only, four still seat and all four are melee only. */
+        NativeQuickMatch_SetCharacterData(all_melee_only);
+        QuickMatchRandom_Seed(&random, 7u);
+        for (i = 0; i < 200; ++i) {
+            Test_Check(QuickMatch_Roll(&random, &choices, fake_arena_count, &setup), "an all melee roster still rolls");
+            check_setup(&setup);
+            for (s = 0; s < QUICK_MATCH_COMBATANTS; ++s) all_melee_ok &= all_melee_only(setup.characters[s]);
+        }
+        Test_Check(all_melee_ok, "no fixed cap keeps a melee only character from seating");
+        NativeQuickMatch_SetCharacterData(NULL);
+    }
+
+    /* Skip Map in Quickmatch steps to the next map of the series and wraps. */
+    {
+        Test_Check(QuickMatch_NextArena(1, 16) == 2 && QuickMatch_NextArena(15, 16) == 16, "the next map follows the series");
+        Test_Check(QuickMatch_NextArena(16, 16) == 1 && QuickMatch_NextArena(6, 6) == 1, "the last map wraps to the first");
+        Test_Check(QuickMatch_NextArena(0, 16) == 1 && QuickMatch_NextArena(99, 16) == 1, "an unknown arena starts the series");
+        Test_Check(QuickMatch_NextArena(1, 0) == 0, "an empty series has no next map");
+        {
+            int kind = -1, arena = -1;
+            NativeQuickMatchSetup setup;
+            NativeQuickMatch_ClearIntroOverlay();
+            Test_Check(!NativeQuickMatch_NextMap(fake_arena_count, &kind, &arena), "no Quickmatch match, no next map");
+            Test_Check(NativeQuickMatch_Roll(&setup, fake_arena_count) == 1, "a Quickmatch match rolls");
+            Test_Check(NativeQuickMatch_NextMap(fake_arena_count, &kind, &arena) && kind == setup.kind &&
+                           arena == QuickMatch_NextArena(setup.arena, fake_arena_count(setup.kind)),
+                       "Skip Map moves a Quickmatch match to the next map of its own type");
+            NativeQuickMatch_ClearIntroOverlay();
+        }
     }
 
     /* Intro fly-through three-line overlay formatting across all rules and modes. */

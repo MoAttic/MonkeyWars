@@ -18,6 +18,11 @@ extern "C" {
 #define N64C_CPAK_FIRST_DATA_PAGE 5u
 #define N64C_CPAK_NOTES 16u
 #define N64C_CPAK_NOTE_BYTES 32u
+/* DexDrive .n64 container: the ASCII magic at offset 0, a 4160 byte header, then the 32 KiB card image. */
+#define N64C_CPAK_DEX_MAGIC "123-456-STD"
+#define N64C_CPAK_DEX_MAGIC_BYTES 11u
+#define N64C_CPAK_DEX_HEADER 4160u
+#define N64C_CPAK_DEX_BYTES (N64C_CPAK_DEX_HEADER + N64C_CPAK_BYTES)
 #define N64C_CPAK_INDEX_END 0x0001u  /* last page of a file */
 #define N64C_CPAK_INDEX_FREE 0x0003u /* unused page */
 /* Fill a blank card: fixed serial (replays must start from identical bytes), valid id blocks, all data pages free. */

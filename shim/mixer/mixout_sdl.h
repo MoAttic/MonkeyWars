@@ -46,7 +46,9 @@ bool mixout_sdl_owns_device(const MixoutSdl *device, uint32_t device_id);
 
 typedef struct {
     char device_name[MIXOUT_DEVICE_NAME];
-    int sample_rate;
+    int sample_rate;   /* the rate the mixer makes and the stream was opened at */
+    int device_rate;   /* the rate the sound server's device runs, 0 when SDL does not say */
+    char driver[48];   /* SDL's audio driver (pipewire, pulseaudio, wasapi, ...) */
     int channels;
     MixoutLayout layout;
     MixoutSpatial spatial;

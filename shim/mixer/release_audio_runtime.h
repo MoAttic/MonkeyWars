@@ -17,6 +17,12 @@ bool release_audio_hotplug_removed(uint32_t device_id);
 size_t release_audio_devices(char (*names)[MIXOUT_DEVICE_NAME], size_t capacity);
 /* Format active audio output device, sample rate, channels, routing/HRTF, and status for crash reports. */
 size_t release_audio_format_status(char *out, size_t cap);
+/* The mixer blocks made so far, whatever took them (device, capture or silence): the boot log's audio= count. */
+unsigned release_audio_blocks_mixed(void);
+/* Capture the mixer to a 16-bit stereo WAV at path in place of a playback device (the harness's --harness-audio-wav).
+ * Call before the audio is prepared. The file is written per simulation tick, so a run captures the same samples every
+ * time, and its sizes are patched in at the close. False for an empty or too long path. */
+bool release_audio_capture_wav(const char *path);
 
 /* The boot thread calls prepare, service and close. The guest registers the
  * live control mapping before constructing the sequence and sound players. */

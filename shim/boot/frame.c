@@ -59,6 +59,17 @@ static struct {
     N64cGfxMem memory;
 } frame;
 
+/* The audio the boot log counts. The original's audio tasks never run when the native mixer plays, so the count that
+ * means something there is the mixer blocks made; without the native mixer it stays the audio tasks. */
+static u32 audio_count(void)
+{
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    return (u32)release_audio_blocks_mixed();
+#else
+    return frame.audio_tasks;
+#endif
+}
+
 /* A task the native handlers refuse ends the boot; run-on (the walk's diagnostic boot) records it and drops the task. */
 static void task_stop(const char *subject,const char *message)
 {
@@ -98,7 +109,7 @@ static void first_graphics(const OSTask *task)
     void *data_ptr = NULL;
     task_data(task, &dl_word, &data_ptr, &data_size);
     fprintf(stderr,"boot-gfx: first submit seq=%u retrace=%u data=0x%08x bytes=%u audio_before=%u\n",
-            frame.submitted,osViGetRetraceCount(),dl_word,data_size,frame.audio_tasks);
+            frame.submitted,osViGetRetraceCount(),dl_word,data_size,audio_count());
     if (n64c_trace_event) n64c_trace_event("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
@@ -503,6 +514,15 @@ void n64c_boot_frame_audio(const char *device,const char *channels,const char *s
     host.audio_set=1;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     (void)release_audio_output(host.audio_device,host.audio_channels,host.audio_spatial);
+#endif
+}
+bool n64c_boot_frame_audio_wav(const char *path)
+{
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    return release_audio_capture_wav(path);
+#else
+    (void)path;
+    return false;
 #endif
 }
 /* The topology the options screen lists: monitors, renderers, adapters and live audio playback devices. */
@@ -1002,7 +1022,7 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
     if (!write_window_capture(path,width,height)) return 0;
     u32 physical=n64c_memory_physical(frame.presented);
     fprintf(stderr,"boot-frame: retrace=%u tasks=%u audio=%u commands=%llu surface=0x%08x\n",
-            retrace,frame.tasks,frame.audio_tasks,(unsigned long long)frame.commands,physical);
+            retrace,frame.tasks,audio_count(),(unsigned long long)frame.commands,physical);
     return 1;
 }
 int n64c_retrace_due(const struct timespec *start,u32 n,u32 speed,struct timespec *due)
@@ -1491,7 +1511,7 @@ int n64c_boot_frame_live(void)
             if (sim_n%600==0) {
                 fps_report("running",speed);
                 fprintf(stderr,"boot-step: retrace=%u tasks=%u audio=%u commands=%llu\n",osViGetRetraceCount(),
-                        frame.tasks,frame.audio_tasks,(unsigned long long)frame.commands);
+                        frame.tasks,audio_count(),(unsigned long long)frame.commands);
             }
             ran_sim_tick=1;
             /* If Options opened or closed mid-burst, stop stepping so the new hold policy takes effect cleanly. */

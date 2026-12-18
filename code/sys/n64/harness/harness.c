@@ -9,6 +9,7 @@
 #include "harness_script.h"
 #include "harness_stats.h"
 #include "frame_rig.h"
+#include "frame.h"
 #include "input/n64c_cont.h"
 #include "ui/n64c_menu.h"
 #include "ui/n64c_screens.h"
@@ -206,7 +207,7 @@ static int summarize(const char *dir)
 
 int RageHarness_Boot(int *argc, char ***argv)
 {
-    const char *scenario = NULL, *steps_text = NULL;
+    const char *scenario = NULL, *steps_text = NULL, *audio_wav = NULL;
     char **in = *argv;
     int n = *argc;
     for (int i = 1; i < n; ++i) {
@@ -229,6 +230,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         const char *value = i + 1 < n ? in[i + 1] : NULL;
         if (!strcmp(in[i], "--harness") && value) scenario = in[++i];
         else if (!strcmp(in[i], "--harness-report") && value) run.report_path = in[++i];
+        else if (!strcmp(in[i], "--harness-audio-wav") && value) audio_wav = in[++i];
         else if (!strcmp(in[i], "--harness-pixel-check") && value) run.pixel_dir = in[++i], run.pixel_on = 1;
         else if (!strcmp(in[i], "--harness-seal-tile-skip") && value) run.seal_skip = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-light-cull") && value) run.light_cull = atoi(in[++i]) ? 1 : 2;
@@ -279,6 +281,12 @@ int RageHarness_Boot(int *argc, char ***argv)
         scripted.steps = steps;
         scripted.gated = 0;
         run.scenario = &scripted;
+    }
+    if (audio_wav && !n64c_boot_frame_audio_wav(audio_wav)) {
+        /* No device is opened for a capture, so the file holds exactly the mixer's blocks, tick for tick. */
+        fprintf(stderr, "harness: --harness-audio-wav needs the native mixer build and a usable path\n");
+        free(out);
+        return 2;
     }
     if (run.speed < 0 || run.speed > 1000) run.speed = run.scenario->speed;
     static char *const settings[] = {

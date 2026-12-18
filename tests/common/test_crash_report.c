@@ -92,8 +92,13 @@ static void test_cvars(void) {
     CHECK(Com_CvarRegister(&vars, "r_windowWidth", "1280", COM_CVAR_ARCHIVE) != NULL);
     CHECK(Com_CvarRegister(&vars, "auth_token", "do_not_leak", COM_CVAR_ARCHIVE) != NULL);
     CHECK(Com_CvarRegister(&vars, "cl_runOnly", "1", COM_CVAR_NONE) != NULL);
+    /* A game setting the player never chose is empty: it reads as the cartridge default, never as nothing. */
+    CHECK(Com_CvarRegister(&vars, "s_musicVolume", "", COM_CVAR_ARCHIVE) != NULL);
+    CHECK(Com_CvarRegister(&vars, "s_soundVolume", "", COM_CVAR_ARCHIVE) != NULL);
     char out[1024];
     CHECK(Sys_CrashFormatCvars(&vars, out, sizeof out) > 0);
+    CHECK(strstr(out, "s_musicVolume = <default>\n") != NULL);
+    CHECK(strstr(out, "s_soundVolume = <default>\n") != NULL);
     CHECK(strstr(out, "r_windowWidth = 1280\n") != NULL);
     CHECK(strstr(out, "auth_token = <REDACTED>\n") != NULL);
     CHECK(strstr(out, "do_not_leak") == NULL);

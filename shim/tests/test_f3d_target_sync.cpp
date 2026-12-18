@@ -144,6 +144,11 @@ static void draw_counts_name_triangles_font_and_small_draws()
     const auto used = sync.TakeCounts();
     CHECK(used.distinct == 2 && used.uploads == 2 && used.upload_texels == 20);
     CHECK(sync.TakeCounts().distinct == 0);
+    // The scissor pixels add up per draw, so two draws under a 10 by 20 scissor ask for 400 pixels.
+    sync.SetScissor(0, 0, 10, 20);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.DrawTriangles(vertices, 84, 2);
+    CHECK(sync.TakeCounts().scissor_pixels == 400);
 }
 
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on

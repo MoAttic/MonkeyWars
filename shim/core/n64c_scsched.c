@@ -139,7 +139,7 @@ void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 num
 
 void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ)
 {
-    u32 mask = __osDisableInt();
+    u32 mask = n64c_int_disable();
 #if __SIZEOF_POINTER__ > 4
     if (is_guest_ptr(sc)) {
         N64cGuestSched *gsc = (N64cGuestSched *)sc;
@@ -147,19 +147,19 @@ void osScAddClient(OSSched *sc, OSScClient *client, OSMesgQueue *msgQ)
         gc->msgQ = n64c_guest_word(msgQ);
         gc->next = gsc->clientList;
         gsc->clientList = n64c_guest_word(client);
-        __osRestoreInt(mask);
+        n64c_int_restore(mask);
         return;
     }
 #endif
     client->msgQ = msgQ;
     client->next = sc->clientList;
     sc->clientList = client;
-    __osRestoreInt(mask);
+    n64c_int_restore(mask);
 }
 
 void osScRemoveClient(OSSched *sc, OSScClient *client)
 {
-    u32 mask = __osDisableInt();
+    u32 mask = n64c_int_disable();
 #if __SIZEOF_POINTER__ > 4
     if (is_guest_ptr(sc)) {
         N64cGuestSched *gsc = (N64cGuestSched *)sc;
@@ -174,7 +174,7 @@ void osScRemoveClient(OSSched *sc, OSScClient *client)
             N64cGuestScClient *gc = (N64cGuestScClient *)client;
             *link = gc->next;
         }
-        __osRestoreInt(mask);
+        n64c_int_restore(mask);
         return;
     }
 #endif
@@ -183,7 +183,7 @@ void osScRemoveClient(OSSched *sc, OSScClient *client)
         link = &(*link)->next;
     if (*link)
         *link = client->next;
-    __osRestoreInt(mask);
+    n64c_int_restore(mask);
 }
 
 /* The queue a client posts to: submitted tasks wake the scheduler thread through it. */

@@ -17,6 +17,8 @@ void n64c_clock_arm_vi(OSTime t, void (*due)(void)); /* same, one slot: the next
 void n64c_clock_schedule(OSTime t, void (*due)(void *), void *arg); /* same, any free slot: an RSP task in flight */
 OSTime n64c_clock_now_ns(void);                      /* the virtual clock in nanoseconds */
 int n64c_clock_si_armed(void);                       /* a serial interface DMA is running (its completion not yet delivered) */
+u32 n64c_int_disable(void);                          /* clear the global interrupt enable bit and return its prior state */
+void n64c_int_restore(u32 mask);                     /* set the bit from a prior state, then deliver what came due while it was clear */
 void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 /* n64c_vi.c */
 void n64c_vi_reset(void);

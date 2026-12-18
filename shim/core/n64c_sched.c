@@ -1104,7 +1104,7 @@ void n64c_sched_reset(void)
 #endif
     trace_sink = NULL;
 }
-u32 __osDisableInt(void)
+u32 n64c_int_disable(void)
 {
     pthread_mutex_lock(&big);
     u32 previous = interrupt_mask & 1u;
@@ -1112,13 +1112,16 @@ u32 __osDisableInt(void)
     pthread_mutex_unlock(&big);
     return previous;
 }
-void __osRestoreInt(u32 mask)
+void n64c_int_restore(u32 mask)
 {
     pthread_mutex_lock(&big);
     interrupt_mask = (interrupt_mask & ~1u) | (mask & 1u);
     pthread_mutex_unlock(&big);
     deliver_pending();
 }
+/* The libultra names the game's critical sections call. They are the shim's own pair, unchanged. */
+u32 __osDisableInt(void) { return n64c_int_disable(); }
+void __osRestoreInt(u32 mask) { n64c_int_restore(mask); }
 /* Cache operations need no host emulation. */
 void osWritebackDCache(void *p, size_t n) { (void)p; (void)n; }
 void osWritebackDCacheAll(void) {}

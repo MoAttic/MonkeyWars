@@ -195,6 +195,11 @@ class F3dWorldTarget final : public F3dWorldPass {
     GLuint seal_ms_sample_program = 0, copy_ms_sample_program = 0;
     GLint destination_size = -1, seal_color = -1, seal_depth = -1, seal_bounds = -1, seal_runs = -1, seal_origin = -1;
     GLint seal_tile_flags = -1, seal_tile_skip = -1, seal_clean_discard = -1;
+    // The same seal drawn as a grid of 16 x 16 pixel tiles that a vertex shader drops where the tile ranges call the whole
+    // tile clean (WorldSealGridVertex), for a seal that leaves its clean pixels unwritten. Zero when it did not build.
+    GLuint seal_grid_program = 0;
+    GLint grid_color = -1, grid_depth = -1, grid_bounds = -1, grid_runs = -1, grid_origin = -1, grid_tile_flags = -1,
+          grid_tile_skip = -1, grid_clean_discard = -1, grid_tiles = -1, grid_view = -1;
     // The area composite and the copy back that read a clean pixel from the unsealed colour (see Seal), and the bounds
     // of the last seal, which they test the tile ranges with.
     GLuint area_clean_program = 0, copy_clean_program = 0;
@@ -270,6 +275,45 @@ inline const char* WorldCoverVertex()
         void main() {
             gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0,
                                gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+        }
+    )";
+}
+
+// The seal's tiles of 16 x 16 pixels as two triangles each, six vertices a tile in row order over the grid tiles
+// (first tile x and y, columns, rows). A tile whose every pixel the seal would leave unwritten (WorldTileClean's test
+// made for the whole tile, and the tile wholly inside bounds) collapses to a point, so the rasterizer draws no pixel
+// of it. The other tiles run the seal's fragment shader, which makes the exact per pixel test. The shared uniforms
+// (tile_range, bounds, origin) are the seal fragment shader's own.
+inline const char* WorldSealGridVertex()
+{
+    return R"(
+        uniform highp sampler2D tile_range;
+        uniform ivec4 bounds;
+        uniform ivec2 origin;
+        uniform ivec4 tiles;
+        uniform ivec2 view;
+        const float kGap = 1.0 / 65536.0;
+        void main() {
+            int tile = gl_VertexID / 6;
+            int corner = gl_VertexID - tile * 6;
+            ivec2 t = ivec2(tiles.x + tile % tiles.z, tiles.y + tile / tiles.z);
+            vec2 range = texelFetch(tile_range, t, 0).rg;
+            ivec2 low = t * 16;
+            ivec2 high = low + 15;
+            bool inside_bounds = all(greaterThanEqual(low, bounds.xy)) && all(lessThanEqual(high, bounds.zw));
+            bool clean;
+            if (range.y < 1.0) clean = range.y - range.x < kGap && inside_bounds;
+            else if (range.x < 1.0) clean = false;
+            else clean = low.x - bounds.x >= 17 && bounds.z - high.x >= 17 && low.y - bounds.y >= 17 &&
+                         bounds.w - high.y >= 17;
+            if (clean) {
+                gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
+                return;
+            }
+            int cx = (corner == 1 || corner == 3 || corner == 4) ? 1 : 0;
+            int cy = (corner == 2 || corner == 4 || corner == 5) ? 1 : 0;
+            ivec2 pixel = low + ivec2(cx, cy) * 16 - origin;
+            gl_Position = vec4(vec2(pixel) * 2.0 / vec2(view) - 1.0, 0.0, 1.0);
         }
     )";
 }
@@ -916,6 +960,20 @@ inline bool F3dWorldTarget::PrepareSealProgram()
     seal_bounds = glGetUniformLocation(seal_program, "bounds");
     seal_runs = glGetUniformLocation(seal_program, "reach");
     seal_origin = glGetUniformLocation(seal_program, "origin");
+    // The grid seal is an extra: without it the seal draws its one triangle over the whole image as before.
+    seal_grid_program = BuildGlProgram("world seal grid", WorldShaderVersion(), WorldSealGridVertex(), fragment.c_str());
+    if (seal_grid_program) {
+        grid_color = glGetUniformLocation(seal_grid_program, "world_color");
+        grid_depth = glGetUniformLocation(seal_grid_program, "world_depth");
+        grid_tile_flags = glGetUniformLocation(seal_grid_program, "tile_range");
+        grid_tile_skip = glGetUniformLocation(seal_grid_program, "tile_skip");
+        grid_clean_discard = glGetUniformLocation(seal_grid_program, "clean_discard");
+        grid_bounds = glGetUniformLocation(seal_grid_program, "bounds");
+        grid_runs = glGetUniformLocation(seal_grid_program, "reach");
+        grid_origin = glGetUniformLocation(seal_grid_program, "origin");
+        grid_tiles = glGetUniformLocation(seal_grid_program, "tiles");
+        grid_view = glGetUniformLocation(seal_grid_program, "view");
+    }
     if (!vao) glGenVertexArrays(1, &vao);
     return true;
 }
@@ -1128,16 +1186,35 @@ inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint 
     glBindTexture(GL_TEXTURE_2D, color_texture);
     glBindSampler(0, 0);
     glBindVertexArray(vao);
-    glUseProgram(seal_program);
-    glUniform1i(seal_color, 0);
-    glUniform1i(seal_depth, 1);
-    glUniform1i(seal_tile_flags, 2);
-    glUniform1i(seal_tile_skip, tiled ? 1 : 0);
-    glUniform1i(seal_clean_discard, tiled && discard_clean ? 1 : 0);
-    glUniform4i(seal_bounds, x0, y0, x1, y1);
-    glUniform2i(seal_runs, seal_reach.x, seal_reach.y);
-    glUniform2i(seal_origin, shade.x, shade.y);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    if (tiled && discard_clean && seal_grid_program) {
+        // The clean pixels are left unwritten and nothing reads them from this image, so only the tiles that may hold a
+        // pixel to seal are drawn: a sky or a flat wall costs one vertex fetch of its tile in place of a fragment per pixel.
+        const int first_tile_x = x0 >> 4, first_tile_y = y0 >> 4;
+        const int columns = (x1 >> 4) - first_tile_x + 1, rows = (y1 >> 4) - first_tile_y + 1;
+        glUseProgram(seal_grid_program);
+        glUniform1i(grid_color, 0);
+        glUniform1i(grid_depth, 1);
+        glUniform1i(grid_tile_flags, 2);
+        glUniform1i(grid_tile_skip, 1);
+        glUniform1i(grid_clean_discard, 1);
+        glUniform4i(grid_bounds, x0, y0, x1, y1);
+        glUniform2i(grid_runs, seal_reach.x, seal_reach.y);
+        glUniform2i(grid_origin, shade.x, shade.y);
+        glUniform4i(grid_tiles, first_tile_x, first_tile_y, columns, rows);
+        glUniform2i(grid_view, shade.width, shade.height);
+        glDrawArrays(GL_TRIANGLES, 0, 6 * columns * rows);
+    } else {
+        glUseProgram(seal_program);
+        glUniform1i(seal_color, 0);
+        glUniform1i(seal_depth, 1);
+        glUniform1i(seal_tile_flags, 2);
+        glUniform1i(seal_tile_skip, tiled ? 1 : 0);
+        glUniform1i(seal_clean_discard, tiled && discard_clean ? 1 : 0);
+        glUniform4i(seal_bounds, x0, y0, x1, y1);
+        glUniform2i(seal_runs, seal_reach.x, seal_reach.y);
+        glUniform2i(seal_origin, shade.x, shade.y);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+    }
     if (tiled) {
         glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, 0);

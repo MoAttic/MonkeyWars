@@ -211,6 +211,10 @@ void Frontend_ContinueCupOrOpenResults(void) {
 
     state->m_bCTFOn = 0;
     state->m_bFragTagOn = 0;
+    if (Menu_IsQuickmatchMatch()) {
+        Frontend_StartNextQuickmatch();
+        return;
+    }
     if (ScenarioSetup_IsCupSelected() == 0 || ScenarioSetup_StartRandomCupStage() == 0) {
         SmXlate_SwitchScreen(Menu_ResolveMatchExitScreen(20));
     } else {
@@ -527,6 +531,10 @@ s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event
             if (g_gameSettings.controllerMode == 0) {
                 g_resultReplayPending = 0;
                 g_resultExitPending = 0;
+                if (Menu_IsQuickmatchMatch()) {
+                    Frontend_StartNextQuickmatch();
+                    return 0;
+                }
                 if (ScenarioSetup_IsCupSelected() != 0 && ScenarioSetup_StartRandomCupStage() != 0) {
                     Stage_StartConfiguredMatch();
                     return 0;

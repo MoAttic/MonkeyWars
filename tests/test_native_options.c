@@ -5412,6 +5412,47 @@ static void dec8_options_polish_tests(void)
               "inapplicable Pause Menu Skip Map is hidden, unlinked, and compacted cleanly");
         Cache_FreeMemory(pause_root);
     }
+
+    /* 6. The Quickmatch results screen keeps Next Match and Quit, centered with even spacing. */
+    {
+        OptRoot *results_root = Cache_AllocateMemory(8192);
+        page_at = (u8 *)results_root;
+        add(NULL, KIND_ROOT, 17, sizeof(OptRoot), 0, 0, 284, 222);
+        OptElement *r_continue = add_row(&results_root->node, 563, 0, 100, 0, 0);
+        OptElement *r_save = add_row(&results_root->node, 564, 0, 70, 0, 0);
+        OptElement *r_quit = add_row(&results_root->node, 568, 0, 130, 0, 0);
+        OptElement *rows3[3] = {r_continue, r_save, r_quit};
+        for (int i = 0; i < 3; ++i) {
+            rows3[i]->node.flags |= NODE_VISIBLE | NODE_LINKED;
+            rows3[i]->node.w = 100;
+            rows3[i]->node.h = 14;
+            rows3[i]->node.x = 5;
+        }
+        r_save->node.y = 70;
+        r_continue->node.y = 100;
+        r_quit->node.y = 130;
+        results_root->focus = &r_save->node;
+        NativeOptions_LayoutQuickmatchResults(results_root, 563, 564, 568);
+        const int above = r_continue->node.y - 70;
+        const int between = r_quit->node.y - (r_continue->node.y + r_continue->node.h);
+        const int below = (130 + 14) - (r_quit->node.y + r_quit->node.h);
+        check(!(r_save->node.flags & (NODE_VISIBLE | NODE_LINKED)) && (r_save->node.flags & NODE_DISABLED) &&
+                  results_root->focus == &r_continue->node,
+              "the Quickmatch results screen drops the Save row and focuses Next Match");
+        {
+            OptText *next_caption = row_caption(&r_continue->node);
+            check(r_continue->node.x == ((int)opt_parent(&r_continue->node)->w - 100) / 2 && next_caption &&
+                      next_caption->text && !strcmp((const char *)next_caption->text, "NEXT MATCH") &&
+                      next_caption->align == ALIGN_CENTRE,
+                  "Next Match is centered across its parent and reads NEXT MATCH");
+        }
+        check(r_quit->node.x == r_continue->node.x && r_continue->links[1] == &r_quit->node &&
+                  r_quit->links[0] == &r_continue->node,
+              "Quit sits under Next Match in the same column and the two rows link to each other");
+        check(above > 0 && between > 0 && below > 0 && abs(above - between) <= 1 && abs(between - below) <= 2,
+              "the two rows have even spacing above, between and below");
+        Cache_FreeMemory(results_root);
+    }
 }
 
 static void main_menu_hover_and_click_tests(void)

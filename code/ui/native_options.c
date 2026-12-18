@@ -4241,3 +4241,39 @@ void NativeOptions_RemovePauseSkipMap(void *root_ptr)
     if (opt_node_get(root->focus) == skip) root->focus = opt_node_set(rows[0]);
     fit_pause_panel_backdrop(panel);
 }
+
+/* The Quickmatch results screen (screen 17) keeps two rows, Next Match and Quit. Save leaves the screen, Continue reads
+ * Next Match, and the two rows are centered across their parent with even spacing: the same space above the first, between
+ * the two and below the second, inside the band the three rows held. Every other mode never calls this. */
+void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save_id, int quit_id)
+{
+    if (!n64c_enhanced_menus() || !root_ptr) return;
+    OptRoot *root = (OptRoot *)root_ptr;
+    OptNode *next = find(opt_child(&root->node), next_id);
+    OptNode *save = find(opt_child(&root->node), save_id);
+    OptNode *quit = find(opt_child(&root->node), quit_id);
+    if (!next || !save || !quit) {
+        fprintf(stderr, "boot-options: results screen refused: no Next Match, Save or Quit row\n");
+        abort();
+    }
+    OptNode *parent = opt_parent(next);
+    OptNode *rows[2] = {next, quit};
+    int top = next->y, bottom = next->y + next->h;
+    OptNode *all[3] = {next, save, quit};
+    for (size_t i = 1; i < 3; ++i) {
+        if (all[i]->y < top) top = all[i]->y;
+        if (all[i]->y + all[i]->h > bottom) bottom = all[i]->y + all[i]->h;
+    }
+    int slot = next->h > quit->h ? next->h : quit->h;
+    int space = (bottom - top - 2 * slot) / 3;
+    if (space < OPT_ROW_GAP) space = OPT_ROW_GAP;
+    save->flags = (u16)((save->flags | NODE_DISABLED) & ~(NODE_VISIBLE | NODE_LINKED));
+    if (opt_node_get(root->focus) == save) root->focus = opt_node_set(next);
+    set_button_caption(button_caption("results screen", next), "NEXT MATCH", next->w);
+    for (size_t i = 0; i < 2; ++i) {
+        rows[i]->x = (s16)((parent->w - rows[i]->w) / 2);
+        rows[i]->offset_x = 0;
+        rows[i]->y = (s16)(top + space + (int)i * (slot + space) + (slot - rows[i]->h) / 2);
+    }
+    link_vertical(rows, 2);
+}

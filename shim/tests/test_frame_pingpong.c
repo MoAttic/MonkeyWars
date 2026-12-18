@@ -160,7 +160,8 @@ void n64c_f3d_max_dimensions(const N64cF3d *f, uint32_t *mw, uint32_t *mh)
     if (mw) *mw = 16384;
     if (mh) *mh = 16384;
 }
-int n64c_f3d_vsync(N64cF3d *f, int on) { (void)f; return on != 0; }
+int n64c_f3d_vsync(N64cF3d *f, int mode) { (void)f; return mode; }
+int n64c_f3d_vrr_available(const N64cF3d *f) { (void)f; return 1; }
 int n64c_f3d_vsync_available(const N64cF3d *f) { (void)f; return 1; }
 void n64c_f3d_window_shot(N64cF3d *f, const char *path) { (void)f; (void)path; }
 int n64c_f3d_window_shot_pending(const N64cF3d *f) { (void)f; return 0; }

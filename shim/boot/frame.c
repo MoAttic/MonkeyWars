@@ -719,6 +719,7 @@ void n64c_presentation_caps(N64cPresentationCaps *caps)
     caps->unlock_available=1;
     caps->refresh_hz=n64c_f3d_refresh_hz(frame.f3d);
     caps->vsync_available=frame.window && n64c_f3d_vsync_available(frame.f3d); /* can the swap wait for the display */
+    caps->vrr_available=caps->vsync_available && n64c_f3d_vrr_available(frame.f3d); /* ... adaptively */
 }
 static void unlock_rate_setup(void)
 {
@@ -768,8 +769,10 @@ static void menu_boost_sync(u32 n)
 bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPresentationSettings *effective,char *error,size_t capacity)
 {
     if (!frame.f3d) { snprintf(error,capacity,"the window is not open");return false; }
-    if ((requested->unlock!=0 && requested->unlock!=1) || (requested->vsync!=0 && requested->vsync!=1)) {
-        snprintf(error,capacity,"unlock %d and vsync %d are not 0 or 1",requested->unlock,requested->vsync);
+    if ((requested->unlock!=0 && requested->unlock!=1) || (requested->vsync!=0 && requested->vsync!=1) ||
+        (requested->vrr!=0 && requested->vrr!=1)) {
+        snprintf(error,capacity,"unlock %d, vsync %d and vrr %d are not 0 or 1",requested->unlock,requested->vsync,
+                 requested->vrr);
         return false;
     }
     if (requested->cap_policy<N64C_CAP_AUTO || requested->cap_policy>N64C_CAP_FIXED ||
@@ -779,11 +782,16 @@ bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPrese
         return false;
     }
     N64cPresentationSettings out=*requested;
-    const int vsync=frame.window ? n64c_f3d_vsync(frame.f3d,requested->vsync) : 0;
-    if (vsync!=requested->vsync) {
+    /* The swap mode: 0 off, 1 vsync, 2 adaptive. A window without adaptive vsync honours it as plain vsync (the
+     * fallback), so the effective vrr reads 0 there and the pictures keep the vsync pacing. */
+    const int mode=requested->vsync ? (requested->vrr ? 2 : 1) : 0;
+    const int swap=frame.window ? n64c_f3d_vsync(frame.f3d,mode) : 0;
+    if ((swap!=0)!=(requested->vsync!=0)) {
         snprintf(error,capacity,"Unsupported: cap/vsync settings");
         return false;
     }
+    out.vsync=swap!=0;
+    out.vrr=swap==2;
     out.cap_hz=cap_rate(&out);
     present_next=out;present_pending=1;
     if (!live_running) present_commit(1); /* before the loop there is no frame to wait for */
@@ -1113,10 +1121,12 @@ static int present_on_slots(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,R
         N64C_ZONE_END(zw);
         return 0;
     }
-    if (now>=pacer->render_next_ns) pacer->render_next_ns=now;
+    /* A draw that ran past its slot is shown when it is done, and its alpha counts from that actual time (under VRR the
+     * display refreshes then): the slots never push a late picture back onto a fixed step. */
+    pacer->render_next_ns=n64c_vrr_present_ns(now,pacer->render_next_ns);
     const uint64_t ahead_ns=(uint64_t)pacer->render_next_ns>sim->last_ns
                                 ? (uint64_t)pacer->render_next_ns-sim->last_ns : 0;
-    const double lead_vis=(double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)pace/(double)n64c_sim_clock_unit();
+    const double lead_vis=n64c_lead_vis(ahead_ns,pace);
     const float alpha=n64c_sim_interp_alpha(sim->tick.ticks,n64c_loop_clock_alpha(sim),
                                             unlock.commit_tick,unlock.period,lead_vis);
     pacing.swap=pacer->render_next_ns;
@@ -1161,6 +1171,18 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
         return 1;
     }
 
+    /* Variable refresh: the display refreshes when a picture arrives, so the pictures go on slots of the cap held a few Hz
+     * under the display's maximum (n64c_vrr_pace_hz), each shown at its actual time. There is no refresh to snap to and
+     * no swap to read for a wait: the swap returns when the picture is taken. */
+    if (present_now.vrr) {
+        N64cSlotPlan vrr;
+        const u32 pace_hz=n64c_vrr_pace_hz(cap_hz,pacing.refresh);
+        if (pace_hz && n64c_slot_plan(pace_hz,pace,&vrr)) {
+            pacer->unheld_hz=0;
+            return present_on_slots(sim,pace,ran_sim_tick,pacer,vrr.period_ns,next_sim_ns);
+        }
+    }
+
     /* Hardware vsync: the swap waits for the display, and the display paces the pictures. The display's refresh is
      * the window's whole-Hz query (pacing.h n64c_display_period_ns), never measured from the swaps. */
     const u32 refresh=pacing.refresh;
@@ -1177,7 +1199,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
     /* A fixed cap below the display's refresh: the swap alone would show a picture every refresh. Wait so the swap
      * lands on the refresh nearest the cap's slot, half a refresh before the slot's end. */
     if (present_now.cap_policy==N64C_CAP_FIXED && refresh>cap_hz && slot_period_ns>0 && pacer->last_present_ns>0) {
-        const long long target=pacer->last_present_ns+slot_period_ns-display_ns/2;
+        const long long target=pacer->last_present_ns+slot_period_ns-n64c_vsync_snap_ns(present_now.vrr,display_ns);
         const long long now=wall_ns();
         if (now<target) {
             if (!ran_sim_tick && (uint64_t)target>next_sim_ns && next_sim_ns>(uint64_t)now) {
@@ -1224,7 +1246,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
      * at once) unless the display outruns the cap twice over. From then on the pictures go on the slots of the cap held
      * to the refresh (n64c_vsync_unheld_hz). A display that refreshes faster than it reads (a phone that reads 60 Hz and
      * swaps at 120 Hz) still completes one picture a refresh and keeps its own rate. */
-    if (cap_hz && prior_ns>0 && after_ns-prior_ns<n64c_rate_period_min_ns(cap_hz)) {
+    if (n64c_vsync_swap_unheld(present_now.vrr,cap_hz,prior_ns,after_ns)) {
         pacer->unheld_hz=unheld_hz;
         pacer->render_next_ns=0;
     }

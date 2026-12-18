@@ -85,6 +85,50 @@ int main(void)
     CHECK(n64c_interp_alpha_snap(2.0f/3.0f,90)==2.0f/3.0f && n64c_interp_alpha_snap(0.5f,240)==0.5f);
     /* no rate is no snap, and 1 stays 1 */
     CHECK(n64c_interp_alpha_snap(0.999f,0)==0.999f && n64c_interp_alpha_snap(1.0f,60)==1.0f);
+    /* VRR ceiling: a few Hz under the maximum refresh from 60 Hz up, the refresh itself below, nothing when unknown */
+    CHECK(N64C_VRR_MARGIN_HZ==3 && N64C_VRR_MARGIN_MIN_REFRESH_HZ==60);
+    CHECK(n64c_vrr_ceiling_hz(60)==57 && n64c_vrr_ceiling_hz(120)==117 && n64c_vrr_ceiling_hz(144)==141);
+    CHECK(n64c_vrr_ceiling_hz(240)==237 && n64c_vrr_ceiling_hz(360)==357 && n64c_vrr_ceiling_hz(1000)==997);
+    CHECK(n64c_vrr_ceiling_hz(59)==59 && n64c_vrr_ceiling_hz(48)==48 && n64c_vrr_ceiling_hz(0)==0);
+    for (uint32_t refresh=60;refresh<2000;refresh++) CHECK(n64c_vrr_ceiling_hz(refresh)==refresh-3);
+    /* the pace: the cap held to the ceiling; an AUTO cap (the 120 floor or the refresh) cannot reach the maximum */
+    CHECK(n64c_vrr_pace_hz(0,144)==141 && n64c_vrr_pace_hz(1000,144)==141 && n64c_vrr_pace_hz(60,144)==60);
+    CHECK(n64c_vrr_pace_hz(n64c_unlock_default_hz(144),144)==141 && n64c_vrr_pace_hz(n64c_unlock_default_hz(60),60)==57);
+    CHECK(n64c_vrr_pace_hz(n64c_unlock_default_hz(240),240)==237);
+    CHECK(n64c_vrr_pace_hz(120,0)==120 && n64c_vrr_pace_hz(0,0)==0 && n64c_vrr_pace_hz(57,60)==57 && n64c_vrr_pace_hz(58,60)==57);
+    CHECK(n64c_slot_plan(n64c_vrr_pace_hz(0,144),1,&p) && p.period_ns==1000000000ll/141 && p.period_ns>n64c_rate_period_ns(144));
+    /* no half refresh snap under VRR, and the swap is never read as unheld there */
+    CHECK(n64c_vsync_snap_ns(0,6944444)==3472222 && n64c_vsync_snap_ns(1,6944444)==0);
+    {
+        const long long period=n64c_rate_period_ns(141);
+        /* two swaps one 141 Hz slot apart or even back to back after a hitch: unheld only off VRR */
+        CHECK(n64c_vsync_swap_unheld(0,60,1000000000,1000000000+1000000));
+        CHECK(!n64c_vsync_swap_unheld(1,60,1000000000,1000000000+1000000));
+        CHECK(!n64c_vsync_swap_unheld(1,141,1000000000,1000000000+period/4));
+        CHECK(!n64c_vsync_swap_unheld(0,141,1000000000,1000000000+period));
+        /* no earlier swap and no cap are no evidence */
+        CHECK(!n64c_vsync_swap_unheld(0,60,0,5) && !n64c_vsync_swap_unheld(0,0,1000,1001));
+    }
+    /* actual frame timing: a picture drawn late is shown at the actual time, not on a fixed 1/refresh step */
+    CHECK(n64c_vrr_present_ns(1000,5000)==5000 && n64c_vrr_present_ns(7000,5000)==7000 && n64c_vrr_present_ns(5000,5000)==5000);
+    {
+        const uint64_t vi=n64c_vi_elapsed_ns(1,1);
+        CHECK(n64c_lead_vis(0,1)==0.0 && fabs(n64c_lead_vis(vi,1)-1.0)<1e-6 && fabs(n64c_lead_vis(vi,4)-4.0)<1e-6);
+        CHECK(fabs(n64c_lead_vis(vi/2,1)-0.5)<1e-6);
+        /* a 30 Hz game frame (period 2 VIs) committed at tick 10 shown at three actual times: on slot, late, very late */
+        const long long slot=n64c_rate_period_ns(141);
+        const float on_time=n64c_sim_interp_alpha(10,0.0,10,2,n64c_lead_vis((uint64_t)slot,1));
+        const float late=n64c_sim_interp_alpha(10,0.0,10,2,n64c_lead_vis((uint64_t)(slot*3),1));
+        const float later=n64c_sim_interp_alpha(10,0.0,10,2,n64c_lead_vis((uint64_t)(slot*9),1));
+        CHECK(on_time>0.0f && late>on_time && later>late);
+        CHECK(fabs((double)(late-on_time)-(double)(2*slot)/(double)vi/2.0)<1e-4);
+        /* consecutive VRR slots step alpha by the slot, not by a refresh of the display */
+        const float a0=n64c_sim_interp_alpha(10,0.0,10,2,n64c_lead_vis(0,1));
+        const float a1=n64c_sim_interp_alpha(10,0.0,10,2,n64c_lead_vis((uint64_t)slot,1));
+        CHECK(fabs((double)(a1-a0)-(double)slot/(double)vi/2.0)<1e-5);
+        /* the last picture of the frame reaches 1 and stays there */
+        CHECK(n64c_sim_interp_alpha(10,0.0,10,2,n64c_lead_vis(vi*2+1000,1))==1.0f && n64c_sim_interp_alpha(12,0.5,10,2,0.0)==1.0f);
+    }
     /* unlocked catch-up yield: never yields on deferred/fast ticks or final step or uncapped pace;
      * yields immediately after a slow non-deferred live GPU frame (>= 1 VI) so 4 unpresented GPU frames
      * never stack in a death spiral, and drop_steps keeps sim.tick.ticks exact. */

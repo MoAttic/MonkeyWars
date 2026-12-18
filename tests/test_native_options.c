@@ -1048,7 +1048,7 @@ static void root_tests(void)
     int i, ok;
 
     n64c_options_default(&defaults);
-    n64c_menu_configure(&defaults, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&defaults, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     check(NativeOptions_IsPage(OPT_PAGE_ROOT) && NativeOptions_IsPage(OPT_PAGE_VIDEO) &&
               NativeOptions_IsPage(OPT_PAGE_SOUND) && NativeOptions_IsPage(OPT_PAGE_SOUND_OUTPUT) &&
               NativeOptions_IsPage(OPT_PAGE_BINDINGS) && (int)OPT_PAGE_SOUND != (int)OPT_PAGE_SOUND_OUTPUT &&
@@ -1168,7 +1168,7 @@ static void video_tests(void)
 
     host.applies = 0;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     row = row_node(3000);
@@ -1298,7 +1298,7 @@ static void pak_tests(void)
     now.enable_all_cheats = 0;
     now.enable_all_unlocks = 0;
     now.brightness = 80;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_WIDESCREEN);
     n64c_frag_tag_fix_set(1);
     for (int i = 0; i < 2; ++i)
@@ -1517,7 +1517,7 @@ static void resolution_tests(void)
     now.display.width = 1920;
     now.display.height = 1080;
     now.display.render_scale = 75;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     MockList *list = list_at(VIDEO_RESOLUTION);
@@ -1577,7 +1577,7 @@ static void resolution_tests(void)
     n64c_options_default(&now);
     check(n64c_settings_load(&now) && now.display.width == 1280 && now.display.height == 720,
           "reloading through the settings host returns the accepted resolution");
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     list = list_at(VIDEO_RESOLUTION);
@@ -1598,7 +1598,8 @@ static int video_value_is(int row, int index, const N64cOptions *now)
                               now->presentation.cap_hz == 0;
         return now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_FIXED &&
                now->presentation.cap_hz == (index == 1 ? 60u : 120u);
-    case VIDEO_VSYNC: return now->presentation.vsync == index;
+    case VIDEO_VSYNC:
+        return now->presentation.vsync == (index != 0) && now->presentation.vrr == (index == 2);
     }
     return 0;
 }
@@ -1612,14 +1613,14 @@ static void video_value_tests(void)
         const char *labels[7];
     } rows[] = {
         {"FRAME RATE", N64C_DO_PRESENTATION, VIDEO_RATE, 0, 4, {"30 FPS (ORIGINAL)", "60 FPS", "120 FPS", "UNLIMITED"}},
-        {"VSYNC", N64C_DO_PRESENTATION, VIDEO_VSYNC, 0, 2, {"OFF", "ON"}},
+        {"VSYNC", N64C_DO_PRESENTATION, VIDEO_VSYNC, 0, 3, {"OFF", "ON", "ADAPTIVE (VRR)"}},
     };
     const unsigned features = N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC;
     N64cOptions now;
     int i, hardware_caps = 1;
 
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     check(!disabled(VIDEO_RESOLUTION), "RESOLUTION is readable without display modes");
@@ -1637,14 +1638,14 @@ static void video_value_tests(void)
 
     n64c_settings_video_caps(features);
     for (i = 0; i <= 1; i++) {
-        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){i, !i, 60});
+        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){i, !i, 60, 0});
         open_page(OPT_PAGE_VIDEO);
         hardware_caps &= disabled(VIDEO_RATE) == !i && disabled(VIDEO_VSYNC) == i;
         close_page(OPT_PAGE_VIDEO);
     }
     check(hardware_caps, "window caps can independently veto FRAME RATE and VSYNC");
 
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     open_page(OPT_PAGE_VIDEO);
     for (i = 0; i < (int)(sizeof rows / sizeof rows[0]); i++) {
         const int row = rows[i].row;
@@ -1722,7 +1723,7 @@ static void monitor_row_tests(void)
     snprintf(topology.adapter[1], sizeof topology.adapter[1], "Software Rasterizer");
 
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_output_topology(&topology);
     open_page(OPT_PAGE_VIDEO);
     frame();
@@ -1828,7 +1829,7 @@ static void sound_volume_tests(void)
 {
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     volume[0] = 200;
     volume[1] = 100;
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
@@ -1922,7 +1923,7 @@ static void sound_options_tests(void)
     sound_volume_tests();
 
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, 0);
     open_page(OPT_PAGE_SOUND_OUTPUT);
     check(NativeOptions_IsPage(OPT_PAGE_SOUND_OUTPUT) && panel_fits(page_of(OPT_PAGE_SOUND_OUTPUT)),
@@ -2039,7 +2040,7 @@ static void list_event_tests(void)
 {
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -2067,7 +2068,7 @@ static void list_event_tests(void)
 static void frame_rate_other_tests(void)
 {
     N64cOptions now;
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
     for (int automatic = 0; automatic <= 1; ++automatic) {
         n64c_options_default(&now);
@@ -2092,6 +2093,34 @@ static void frame_rate_other_tests(void)
         close_page(OPT_PAGE_VIDEO);
     }
     n64c_settings_video_caps(0);
+}
+
+/* The VSYNC row is one mode list over two settings: off, on, adaptive (vsync plus vrr). Every mode reads back to
+ * itself, and a mode never leaves vrr set without vsync. */
+static void vsync_mode_tests(void)
+{
+    const OptRow *row = NULL;
+    N64cOptions now;
+    for (size_t i = 0; i < OPT_VIDEO_ROWS; ++i)
+        if (k_video_rows[i].caption && !strcmp(k_video_rows[i].caption, "VSYNC:")) row = &k_video_rows[i];
+    check(row != NULL, "the video page has a vsync row");
+    int names = 0;
+    while (row->values[names]) ++names;
+    check(names == 3 && !strcmp(row->values[0], "OFF") && !strcmp(row->values[1], "ON") &&
+              strstr(row->values[2], "ADAPTIVE") != NULL,
+          "the vsync row lists off, on and adaptive");
+    n64c_options_default(&now);
+    int round_trip = 1, coupled = 1;
+    for (int mode = 0; mode < names; ++mode) {
+        row->write(&now, mode);
+        round_trip &= row->read(&now) == mode;
+        coupled &= now.presentation.vsync == (mode != 0) && now.presentation.vrr == (mode == 2);
+    }
+    check(round_trip, "each vsync mode reads back to its own entry");
+    check(coupled, "adaptive is vsync plus vrr and no other mode sets vrr");
+    now.presentation.vsync = 0;
+    now.presentation.vrr = 1;
+    check(row->read(&now) == 0, "a stale vrr without vsync shows as off");
 }
 
 /* The field of view entries come from one list: each entry's name is the angle it writes, and each angle reads back to
@@ -2131,7 +2160,7 @@ static void brightness_tests(void)
     n64c_options_default(&now);
     check(now.brightness == N64C_BRIGHTNESS_DEFAULT && N64C_BRIGHTNESS_DEFAULT == 50,
           "fresh default brightness is 50 percent neutral picture");
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, GAME_PAGE_TAB_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 3, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
@@ -2418,7 +2447,7 @@ static void unsquished_text_tests(void)
     int squeezed = 0, outside = 0, values = 0;
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
     for (size_t p = 0; p < sizeof pages / sizeof *pages; ++p) {
         const OptPage *page = page_of(pages[p]);
@@ -2448,7 +2477,7 @@ static void advanced_video_tests(void)
 {
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED);
     n64c_settings_video_msaa_caps(N64C_VIDEO_MSAA_4X);
 
@@ -2511,7 +2540,7 @@ static void advanced_video_tests(void)
     close_page(OPT_PAGE_VIDEO);
 
     now.advanced_video.value[N64C_FOV] = 65;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(2, 10, GAME_PAGE_COMPACT_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO, 0);
@@ -2538,7 +2567,7 @@ static void advanced_video_tests(void)
 
 static void interface_video_tests(void)
 {
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     N64cOptions now;
     n64c_options_default(&now);
     check(now.show_fps == 0, "FPS counter defaults to OFF");
@@ -3788,7 +3817,7 @@ static void main_menu_tests(void)
             OptElement *first;
             int tagged_elsewhere = 0;
             now.enhanced_menus = enhanced[i];
-            n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+            n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
             OptRoot *root = build_main_menu(6, 60, 104, &panel, &pattern, &first);
             for (OptNode *node = panel->child; node; node = node->next)
                 tagged_elsewhere |= (node->flags & WIDGET_FLAG_PANEL_SHADOW) != 0;
@@ -4026,7 +4055,7 @@ static void gateway_tests(void)
 {
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "the main menu's switch to page 4 opens the options page");
     check(NativeOptions_Gateway(6) == 6 && NativeOptions_Gateway(OPT_PAGE_VIDEO) == OPT_PAGE_VIDEO && NativeOptions_Gateway(-1) == -1,
@@ -4038,12 +4067,12 @@ static void gateway_tests(void)
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "a switch to page 4 from the options page that is not its own goes to the options page");
     now.enhanced_menus = 0;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(NativeOptions_Gateway(4) == 4, "classic mode does not intercept GAME_PAGE_OPTIONS");
     check(NativeOptions_Gateway(GAME_PAGE_CHEATS) == GAME_PAGE_CHEATS, "classic mode leaves screen 28 intact");
     now.enhanced_menus = 1;
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
 }
 
 static const char *row_text(int id)
@@ -4955,7 +4984,7 @@ static void horizontal_centering_tests(void)
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
 
     for (size_t g = 0; g < sizeof test_glyphs / sizeof *test_glyphs; ++g) {
@@ -5063,7 +5092,7 @@ static void click_accept_wrap_tests(void)
         n64c_options_default(&now);
         now.display.fullscreen = N64C_WIN_FULLSCREEN;
         now.brightness = BRIGHTNESS_MAX;
-        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+        n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
         n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
         open_page(OPT_PAGE_VIDEO);
 
@@ -5295,7 +5324,7 @@ static void dec8_options_polish_tests(void)
     {
         N64cOptions bright_now;
         n64c_options_default(&bright_now);
-        n64c_menu_configure(&bright_now, 0, &(N64cPresentationCaps){1, 1, 60});
+        n64c_menu_configure(&bright_now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     }
     open_page(OPT_PAGE_VIDEO);
     OptText *bright_pct = (OptText *)(void *)on_page(OPT_SLIDER_TEXT_ID + OPT_VIDEO_GRAPHICS_FIRST);
@@ -6035,7 +6064,7 @@ static void widescreen_frame_tests(void)
     const int saved_glyph = glyph_width;
     N64cOptions now;
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
     for (int glyph = 5; glyph <= 12; glyph += 7) {
         glyph_width = glyph;
@@ -6418,7 +6447,7 @@ static void long_name_layout_tests(void)
     }
     check(strlen(forty_eight) == 48, "the stress name is 48 characters");
     n64c_options_default(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
     n64c_settings_output_topology(&topology);
 
@@ -6749,7 +6778,7 @@ static void options_submenus_back_audit_tests(void)
     N64cOptions options;
     n64c_options_default(&options);
     options.enhanced_menus = 1;
-    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){1, 1, 60});
+    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){1, 1, 60, 0});
 
     /* 1. Every archive screen's Back rows in k_carts resolve both unwrapped (acquire) and wrapped in KIND_BUTTON. */
     for (size_t c = 0; c < OPT_COUNT(k_carts); ++c) {
@@ -6874,6 +6903,7 @@ int main(void)
     sound_options_tests();
     long_name_layout_tests();    list_event_tests();
     frame_rate_other_tests();
+    vsync_mode_tests();
     fov_entry_tests();
     brightness_tests();
     advanced_video_tests();

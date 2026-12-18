@@ -366,7 +366,9 @@ void n64c_f3d_max_dimensions(const N64cF3d *f,uint32_t *mw,uint32_t *mh)
     if (mw) *mw=mock_max_w;
     if (mh) *mh=mock_max_h;
 }
-int n64c_f3d_vsync(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);vsync_calls++;if (vsync_can) vsync_now=on!=0;return vsync_now; }
+static int vrr_can;
+int n64c_f3d_vsync(N64cF3d *f,int mode) { CHECK(f==(N64cF3d *)&renderer);vsync_calls++;if (vsync_can) vsync_now=mode==2 && !vrr_can ? 1 : mode;return vsync_now; }
+int n64c_f3d_vrr_available(const N64cF3d *f) { CHECK(f==(const N64cF3d *)&renderer);return vrr_can; }
 int n64c_f3d_vsync_available(const N64cF3d *f) { CHECK(f==(const N64cF3d *)&renderer);return vsync_can; }
 static int shot_pending;
 void n64c_f3d_window_shot(N64cF3d *f,const char *path)
@@ -687,6 +689,22 @@ static void presentation_tests(void)
     want.vsync=0;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.vsync==0);
     vsync_can=1;
+    /* adaptive: a window that offers it honours vrr; one that does not falls back to plain vsync and says so in the
+     * effective result; vrr without vsync is nothing; a bad vrr value is refused */
+    vrr_can=1;
+    want=(N64cPresentationSettings){.unlock=1,.vsync=1,.vrr=1,.cap_policy=N64C_CAP_AUTO};
+    CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.vsync==1 && got.vrr==1 && vsync_now==2);
+    n64c_presentation_caps(&caps);CHECK(caps.vrr_available==1);
+    vrr_can=0;
+    CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.vsync==1 && got.vrr==0 && vsync_now==1);
+    n64c_presentation_caps(&caps);CHECK(caps.vrr_available==0 && caps.vsync_available==1);
+    vrr_can=1;
+    want.vsync=0;
+    CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.vsync==0 && got.vrr==0 && vsync_now==0);
+    vsync_can=0;n64c_presentation_caps(&caps);CHECK(caps.vrr_available==0);vsync_can=1;
+    want.vsync=1;want.vrr=2;
+    CHECK(!n64c_presentation_apply(&want,&got,error,sizeof error) && strstr(error,"vrr"));
+    vrr_can=0;
     /* before the loop a request is in force at once; in the loop it waits for the frame boundary: applied inside the
      * first picture group it changes nothing until the next frame, and the guest's retraces are those of a locked run */
     start(0);
@@ -1250,7 +1268,7 @@ int main(int argc,char **argv)
         N64cOptions off;
         n64c_options_default(&off);
         off.enhanced_menus=0;
-        n64c_menu_configure(&off,0,&(N64cPresentationCaps){1,1,60});
+        n64c_menu_configure(&off,0,&(N64cPresentationCaps){1,1,60,0});
     }
     held_frames=0;
     n64c_boot_frame_set_telemetry(&(N64cCrashTelemetryHooks){.set_activity=record_activity});

@@ -368,6 +368,31 @@ static void presentation_tests(void)
     what = n64c_menu_take(&now);
     Test_Check((what & N64C_DO_PRESENTATION) && now.presentation.vsync == 1 && host.stored.presentation.vsync == 1, "A on vsync switches it on");
 
+    /* a window with adaptive vsync adds a third mode: off, on, adaptive, then off again; without it, only off and on */
+    caps.vrr_available = 1;
+    start(0);
+    open_screen();
+    for (int i = 0; i < 6; i++) tap(DOWN); /* vsync */
+    tap(A);
+    what = n64c_menu_take(&now);
+    Test_Check(now.presentation.vsync == 1 && now.presentation.vrr == 0, "A on vsync with adaptive offered: on");
+    tap(A);
+    what = n64c_menu_take(&now);
+    Test_Check((what & N64C_DO_PRESENTATION) && now.presentation.vsync == 1 && now.presentation.vrr == 1 &&
+                   n64c_menu_text(text, sizeof text, &line, &scale) > 0 && strstr(text, "ADAPTIVE") != NULL,
+               "the next step is adaptive and the screen shows it");
+    tap(A);
+    what = n64c_menu_take(&now);
+    Test_Check(now.presentation.vsync == 0 && now.presentation.vrr == 0, "and the step after is off, vrr cleared");
+    caps.vrr_available = 0;
+    start(0);
+    open_screen();
+    for (int i = 0; i < 6; i++) tap(DOWN);
+    tap(A);
+    tap(A);
+    what = n64c_menu_take(&now);
+    Test_Check(now.presentation.vsync == 0 && now.presentation.vrr == 0, "without adaptive vsync the modes are off and on only");
+
     /* a window that cannot wait or draw extra pictures refuses on the screen, and the host never hears of it */
     caps.vsync_available = 0;
     caps.unlock_available = 0;

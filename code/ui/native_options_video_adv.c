@@ -96,8 +96,20 @@ static const char *const k_window_modes[] = {"WINDOWED", "BORDERLESS", "FULLSCRE
 
 static const char *const k_hud_layouts[] = {"CORNERS", "CENTRE", NULL};
 static const char *const k_cursor_styles[] = {"SYSTEM", "STYLIZED", NULL};
-static int vsync_read(const N64cOptions *options) { return options->presentation.vsync != 0; }
-static void vsync_write(N64cOptions *options, int value) { options->presentation.vsync = value; }
+/* The swap's three modes in one row: off, vsync, and adaptive (the variable refresh display's swap, with pacing on real
+ * frame times). Adaptive is vsync plus the vrr flag, so an archive without r_vrr reads as ON or OFF as before. */
+enum { SYNC_OFF, SYNC_ON, SYNC_ADAPTIVE };
+static const char *const k_sync_modes[] = {"OFF", "ON", "ADAPTIVE (VRR)", NULL};
+static int vsync_read(const N64cOptions *options)
+{
+    if (!options->presentation.vsync) return SYNC_OFF;
+    return options->presentation.vrr ? SYNC_ADAPTIVE : SYNC_ON;
+}
+static void vsync_write(N64cOptions *options, int value)
+{
+    options->presentation.vsync = value != SYNC_OFF;
+    options->presentation.vrr = value == SYNC_ADAPTIVE;
+}
 static int hud_read(const N64cOptions *options) { return !options->hud_corners; }
 static void hud_write(N64cOptions *options, int value) { options->hud_corners = !value; }
 static int fps_read(const N64cOptions *options) { return options->show_fps; }
@@ -258,7 +270,7 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
     {.kind = ROW_RESOLUTION, .section = 0, .caption = "RESOLUTION:", .what = N64C_DO_WINDOW},
     {.kind = ROW_LIST, .section = 0, .caption = "FRAME RATE:", .values = k_frame_rates, .what = N64C_DO_PRESENTATION,
      .read = rate_read, .write = rate_write, .requires = N64C_VIDEO_FRAME_RATE, .other_label = rate_other_label},
-    {.kind = ROW_LIST, .section = 0, .caption = "VSYNC:", .values = k_toggles, .what = N64C_DO_PRESENTATION,
+    {.kind = ROW_LIST, .section = 0, .caption = "VSYNC:", .values = k_sync_modes, .what = N64C_DO_PRESENTATION,
      .read = vsync_read, .write = vsync_write, .requires = N64C_VIDEO_VSYNC},
     {.kind = ROW_LIST, .section = 0, .caption = "MONITOR:", .values = s_monitor_values, .what = N64C_DO_OUTPUT,
      .read = monitor_read, .write = monitor_write},

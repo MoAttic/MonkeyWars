@@ -334,14 +334,14 @@ static bool request_standard(void *context, const N64cOptions *requested,
         snprintf(error, capacity, "settings: no confirmed display");
         return false;
     }
-    enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, WIDESCREEN, UNLOCK, CAP, VSYNC,
+    enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, WIDESCREEN, UNLOCK, CAP, VSYNC, VRR,
         HUD, FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
         MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
         THREE_PLAYER_LAYOUT,
         FIELDS };
     static const char *const names[FIELDS] = {
         "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_WIDESCREEN,
-        CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC,
+        CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC, CL_VRR,
         hud_cvar, frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
         enhanced_menus_cvar,
         remastered_look_cvar, menu_cursor_cvar, show_fps_cvar, skip_intro_cvar,
@@ -475,6 +475,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         snprintf(values[WIDESCREEN], COM_VALUE, "%d", actual.display.widescreen);
         CL_FramerateFormatCap(&actual.presentation, values[CAP], COM_VALUE);
         snprintf(values[VSYNC], COM_VALUE, "%d", actual.presentation.vsync);
+        snprintf(values[VRR], COM_VALUE, "%d", actual.presentation.vrr);
         bool staged = true;
         if (apply_standard)
             for (size_t i = 0; i < FIELDS; ++i)

@@ -25,7 +25,9 @@ int n64c_unlock_rate(const char *text,u32 refresh_hz,u32 *hz);
 /* The cap text of N64C_FPS_UNLOCK / a config: "", "1" or "auto" -> AUTO, "max" -> MAX, 2..100000 -> FIXED (*hz). False
  * for anything else (*policy untouched). */
 bool n64c_cap_parse(const char *text,int *policy,u32 *hz);
-/* What this window can present: unlock always, vsync only where the context's swap can wait for the display. */
+/* What this window can present: unlock always, vsync only where the context's swap can wait for the display, vrr only
+ * where that swap can be adaptive (interval -1). The vrr setting paces pictures on real frame times a few Hz under the
+ * display's maximum (pacing.h n64c_vrr_pace_hz) and falls back to plain vsync where adaptive is not offered. */
 void n64c_presentation_caps(N64cPresentationCaps *caps);
 /* The presentation settings: validates, applies and reports in *effective what the window honours (vsync as the context
  * really has it, the cap resolved to its rate in cap_hz). On false (reason in error) nothing

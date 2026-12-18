@@ -260,7 +260,7 @@ bool F3dWindow::RebindGl(void* user)
             return false;
         }
     }
-    (void)SDL_GL_SetSwapInterval(self->mVsyncEnabled ? 1 : 0);
+    (void)SDL_GL_SetSwapInterval(self->mSwapInterval);
     int pixelW = 0, pixelH = 0;
     if (!SDL_GetWindowSizeInPixels(self->mWindow, &pixelW, &pixelH) || pixelW <= 0 || pixelH <= 0) {
         if (prevContext == self->mContext)
@@ -437,12 +437,15 @@ void F3dWindow::Init(const char* gameName, const char*, bool startFullScreen, ui
     int interval = 0;
     SDL_GL_SetSwapInterval(1);
     mVsyncAvailable = SDL_GL_GetSwapInterval(&interval) && interval != 0;
+    // Adaptive vsync (interval -1) is the swap a variable refresh display wants: learned the same way, once.
+    mAdaptiveAvailable = SDL_GL_SetSwapInterval(-1) && SDL_GL_GetSwapInterval(&interval) && interval == -1;
     int profile_mask = 0;
     const bool is_es = SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile_mask) &&
                        profile_mask == SDL_GL_CONTEXT_PROFILE_ES;
     mSealWindowAlpha = is_es || ((SDL_GetWindowFlags(mWindow) & SDL_WINDOW_TRANSPARENT) != 0);
     // The port's VI paces presentation; a vsync wait per flip would hold back the guest clock.
     mVsyncEnabled = false;
+    mSwapInterval = 0;
     if (!SDL_GL_SetSwapInterval(0))
         gl_call_failed("SDL_GL_SetSwapInterval");
     mWidth = width;
@@ -874,14 +877,25 @@ void F3dWindow::SetTargetFps(int fps) { mTargetFps = (uint32_t)fps; }
 void F3dWindow::SetMaxFrameLatency(int) {}
 const char* F3dWindow::GetKeyName(int scancode) { return SDL_GetScancodeName((SDL_Scancode)scancode); }
 bool F3dWindow::CanDisableVsync() { return true; }
-int F3dWindow::SetVsync(bool on)
+int F3dWindow::SetVsync(bool on, bool adaptive)
 {
     if (!mWindow || (on && !mVsyncAvailable))
         return 0;
-    SDL_GL_SetSwapInterval(on ? 1 : 0);
     int interval = 0;
-    mVsyncEnabled = SDL_GL_GetSwapInterval(&interval) && interval != 0;
-    return mVsyncEnabled ? 1 : 0;
+    if (on && adaptive && mAdaptiveAvailable) {
+        // Adaptive first; a driver that refuses it at this moment still waits for the display.
+        SDL_GL_SetSwapInterval(-1);
+        if (!SDL_GL_GetSwapInterval(&interval) || interval != -1)
+            SDL_GL_SetSwapInterval(1);
+    } else {
+        SDL_GL_SetSwapInterval(on ? 1 : 0);
+    }
+    interval = 0;
+    if (!SDL_GL_GetSwapInterval(&interval))
+        interval = 0;
+    mSwapInterval = interval < 0 ? -1 : interval != 0 ? 1 : 0;
+    mVsyncEnabled = mSwapInterval != 0;
+    return mSwapInterval == -1 ? 2 : mSwapInterval;
 }
 bool F3dWindow::IsRunning() { return mIsRunning; }
 void F3dWindow::Destroy()

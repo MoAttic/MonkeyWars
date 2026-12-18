@@ -842,6 +842,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         options.display.fullscreen=N64C_WIN_WINDOWED;
         options.presentation.unlock=0;
         options.presentation.vsync=0;
+        options.presentation.vrr=0;
     } else {
         if (o->fps_unlock) options.presentation.unlock=1;
         n64c_frame_rig_unlock(&options.presentation);

@@ -3495,7 +3495,7 @@ static void cursor_lifecycle(void)
     pointer_motion(500, 400);
     CHECK(cursor_visible && current_cursor == &color_cursor);
     N64cOptions options;
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_options_default(&options);
     options.menu_cursor = 0;
     n64c_menu_configure(&options, 0, &caps);
@@ -5140,7 +5140,7 @@ static void background_lifecycle_clears_inputs(void)
 static void default_n64_prompts_and_mobile_kbm_policy(void)
 {
     N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_options_default(&opts);
 
     /* Desktop with zero input devices: every port and menu default to N64. */
@@ -5264,7 +5264,7 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
 static void android_gamesir_binds_player_one(void)
 {
     N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_options_default(&opts);
 
     /* The hint: Android turns HIDAPI off, a desktop leaves SDL's choice. */
@@ -5403,7 +5403,7 @@ static void select_players_player_first(void)
 static void mobile_skips_pointer_capture_and_ignores_fingers(void)
 {
     N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_options_default(&opts);
 
     fresh();
@@ -5657,7 +5657,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
 static void kbm_peer_ordering_and_lifecycle(void)
 {
     N64cOptions opts;
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     N64cInputDevice rows[N64C_ASSIGN_DEVICES];
     char err[160];
     n64c_options_default(&opts);

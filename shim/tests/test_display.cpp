@@ -488,7 +488,7 @@ int main(int argc, char** argv)
     check(n64c_settings_bind(nullptr, host_load, host_request, host_observe), "the host binds");
     N64cOptions options;
     n64c_options_default(&options);
-    const N64cPresentationCaps caps = {1, 1, 60};
+    const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_menu_configure(&options, 0, &caps);
     n64c_menu_context(N64C_MENU_PAUSE, -1);
     OSContPad pad = {};

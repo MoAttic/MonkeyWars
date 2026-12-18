@@ -96,8 +96,11 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     const F3dSelection& Selection() const { return mSelection; }
     // The selected world scale, stored separately from drawable dimensions.
     int EffectiveRenderScale() const;
-    // The buffer swap waits for the display (on) or not; returns the interval the context really has afterwards (0 or 1).
-    int SetVsync(bool on);
+    // The buffer swap waits for the display (on) or not, adaptively when asked and the driver has it (interval -1, else
+    // 1). Returns the mode the context really has afterwards: 0 off, 1 vsync, 2 adaptive.
+    int SetVsync(bool on, bool adaptive);
+    // The driver offers adaptive vsync (a variable refresh display's swap): learned once in Init.
+    bool AdaptiveAvailable() const { return mAdaptiveAvailable; }
     // The driver can make the swap wait for the display: learned once in Init, never by changing the interval again.
     bool VsyncAvailable() const { return mVsyncAvailable; }
     void GetOutputDimensions(uint32_t* width, uint32_t* height) const; // the window's own pixels, whatever the scale
@@ -136,7 +139,9 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     SDL_GLContext mContext = nullptr;
     bool mHeadless = false;
     bool mVideo = false;                          // Init started SDL's video subsystem
-    bool mVsyncAvailable = false;                 // the driver can wait for the display (read back in Init)
+    bool mAdaptiveAvailable = false;              // the driver took swap interval -1 and read it back in Init
+    int mSwapInterval = 0;                        // the interval the context has: 0, 1 or -1
+    bool mVsyncAvailable = false;                // the driver can wait for the display (read back in Init)
     bool mSealWindowAlpha = false;                // true on composited RGBA surfaces (GLES / transparent window)
     bool mPresentedAlphaOpaque = false;           // true when the frame's scanout already wrote alpha 1 across FBO 0
     uint32_t mWidth = 0, mHeight = 0;

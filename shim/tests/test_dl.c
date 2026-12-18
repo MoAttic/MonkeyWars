@@ -424,6 +424,44 @@ static void test_modify_vertex(void)
     CHECK(op(root + 18) == 0xDE && ((const int16_t *)z[5])[2] == -16416 && op(root + 20) == 0x00);
     n64c_dl_arena_free(&arena);
 }
+/* G_MWO_POINT_ST is the model's own texture coordinate override on a vertex the guest loaded. The walker must leave it
+ * in the list: standalone, and inside a modify run when the run's list does not load its slot. Dropping it skews the
+ * texture mapping of every model that sets the coordinates of a seam vertex (the first person Minigun). */
+static void test_modify_vertex_st_kept(void)
+{
+    N64cGfxMem mem = begin(0);
+    const float scale[4][4] = {{1.0f / 128, 0, 0, 0}, {0, 1.0f / 128, 0, 0}, {0, 0, 1.0f / 128, 0}, {0, 0, 0, 1}};
+    put_mtx(0x3000, scale);
+    const int16_t vp[8] = {640, 480, 511, 0, 640, 480, 511, 0};
+    for (int i = 0; i < 8; i++)
+        put16(0x2000 + (uint32_t)i * 2, (uint16_t)vp[i]);
+    at = 0x1000;
+    cmd(0xDCu << 24 | (16 / 8 - 1) << 19 | 8, 0x2000);
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x7, 0x3000);
+    cmd(0x02u << 24 | 0x14u << 16 | 5 * 2, 0x00300050);                         /* 3: standalone ST of slot 5 */
+    cmd(0x02u << 24 | 0x18u << 16 | 7 * 2, (uint32_t)(100 * 4) << 16 | 50 * 4); /* 4: slot 7 position, starts a run */
+    cmd(0x02u << 24 | 0x14u << 16 | 9 * 2, 0x00110022);                         /* 5: ST of slot 9, which the run does not load */
+    cmd(0x02u << 24 | 0x14u << 16 | 7 * 2, 0x00330044);                         /* 6: ST of slot 7, which the run loads */
+    cmd(0x02u << 24 | 0x10u << 16 | 7 * 2, 0xAABBCCDD);                         /* 7: slot 7 colour */
+    cmd(0xDFu << 24, 0);
+    N64cDlArena arena = {0};
+    N64cDlStats st;
+    const uintptr_t *root = n64c_dl_translate(&mem, 0x1000, &arena, &st, NULL);
+    CHECK(root && st.modifies == 2 && st.modifies_dropped == 0);
+    if (!root)
+        return;
+    CHECK(op(root + 6) == 0x02 && root[6] == (0x02u << 24 | 0x14u << 16 | 5 * 2) && root[7] == 0x00300050); /* kept as is */
+    CHECK(op(root + 8) == 0xDE);                                                                              /* the run's list */
+    CHECK(op(root + 10) == 0x02 && root[10] == (0x02u << 24 | 0x14u << 16 | 9 * 2) && root[11] == 0x00110022);
+    CHECK(op(root + 12) == 0x00 && op(root + 14) == 0x00); /* slot 7 is reloaded with its last ST by the list */
+    const uintptr_t *m = (const uintptr_t *)root[9];
+    int st7 = 0;
+    for (int k = 0; k < 40 && op(m + 2 * k) != 0xDF; k++)
+        st7 += op(m + 2 * k) == 0x02 && m[2 * k] == (0x02u << 24 | 0x14u << 16 | 7 * 2) && m[2 * k + 1] == 0x00330044;
+    CHECK(st7 == 1);
+    n64c_dl_arena_free(&arena);
+}
 /* Unknown N64 opcodes overlap host-only renderer extensions. A malformed child must end
  * before its pointer-like operands reach the host, while its caller can continue. */
 static void test_host_extension_boundary(void)
@@ -1174,6 +1212,7 @@ int main(void)
     test_texrect_passthrough();
     test_line();
     test_modify_vertex();
+    test_modify_vertex_st_kept();
     test_color_image_hook();
     test_inherited_color_image();
     test_matrix_hook();

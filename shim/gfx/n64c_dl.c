@@ -1026,6 +1026,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
     }
     c->stats->lists++;
     uint32_t i = 0, modify_skip = 0;
+    uint64_t run_loaded = 0; /* the slots the list of the current modify run loads */
     for (; i < n && !c->failed; i++) {
         uint32_t w0 = word_at(c, phys + i * 8), w1 = word_at(c, phys + i * 8 + 4);
         uintptr_t *cmd = out + i * 2;
@@ -1108,10 +1109,18 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             c->geo.mode_known |= (~w0 & 0xFFFFFF) | w1;
             break;
         case OP_MODIFYVTX: {
+            const uint32_t where = w0 >> 16 & 0xFF, slot_of = (w0 & 0xFFFF) / 2;
+            const int st_only = where == MWO_ST && !(slot_of < VERTICES && (run_loaded >> slot_of & 1));
             if (modify_skip) { /* part of the run the first command reloaded */
                 modify_skip--;
+                if (st_only) /* the run's list did not load this slot, so its texture coordinates stay in the list */
+                    break;
                 cmd[0] = (uintptr_t)OP_NOOP << 24;
                 cmd[1] = 0;
+                break;
+            }
+            if (where == MWO_ST) { /* at the start of a run: kept for the renderer, which sets it on the loaded vertex */
+                modify_apply(c, w0, w1);
                 break;
             }
             /* A run of G_MODIFYVTX with no draw between them reloads each slot once, as the last of them left it. A
@@ -1143,6 +1152,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             c->stats->modifies += (uint32_t)done;
             c->stats->modifies_dropped += (uint32_t)(wanted - done);
             modify_skip = run - 1;
+            run_loaded = loaded_slots;
             break;
         }
         case OP_LINE3D: {

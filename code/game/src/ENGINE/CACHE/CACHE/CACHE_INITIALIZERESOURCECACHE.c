@@ -65,18 +65,13 @@ extern Manager g_resourceRequestManager;
 extern struct ResMgr g_resourceCacheManager;
 
 void Cache_InitializeResourceCache(s32 unused, s32 count) {
-    u32 mask;
-    u32 unlockMask;
     u32 i;
     void *thread;
     Mutex_InitializeQueueLock(&g_resourceHeapLockQueue);
-    mask = __osDisableInt();
     g_resourceHeapLockUsers += 1;
     if (g_resourceHeapLockUsers != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 #if __SIZEOF_POINTER__ > 4
     n64c_scene_assets_reset(); /* the node pool starts empty: no handle outlives the nodes that held them */
@@ -147,13 +142,10 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     }
     HashTable_InitializeResourceTable(g_resourceCacheNodeCapacity);
     osCreateMesgQueue(&g_resourceRequestManager.requests, g_resourceRequestManager.requestMessages, 64);
-    unlockMask = __osDisableInt();
     g_resourceHeapLockUsers -= 1;
     if (g_resourceHeapLockUsers != 0) {
-        __osRestoreInt(unlockMask);
         osSendMesg((OSMesgQueue *)g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(unlockMask);
     }
     /* thread block g_resourceCompletionWorkerStack - 0x348 followed by its 0x800-byte stack at g_resourceCompletionWorkerStack */
     XPlus_FillMemory(&g_resourceCompletionWorkerStack, count, 0x800);
@@ -269,8 +261,6 @@ void Cache_WaitForResourceSlotRelease(void) {
     s32 slotCursor;
     s32 i;
     s32 pendingReleaseCount;
-    u32 reacquireInterruptMask;
-    u32 mask;
 
     pendingReleaseCount = 0;
     slotCursor = 0;
@@ -290,15 +280,12 @@ block_7:
         }
     } while (slotCursor < 2);
     if (pendingReleaseCount != 0) {
-        mask = __osDisableInt();
         lockReleaseCount = g_resourceHeapLockUsers - 1;
         g_resourceHeapLockUsers = lockReleaseCount;
         if (lockReleaseCount != 0) {
-            __osRestoreInt(mask);
             osSendMesg(&g_resourceHeapLockQueue, 0, 1);
             i = 0;
         } else {
-            __osRestoreInt(mask);
             i = 0;
         }
         if (pendingReleaseCount > 0) {
@@ -307,15 +294,12 @@ block_7:
                 i += 1;
             } while (i < pendingReleaseCount);
         }
-        reacquireInterruptMask = __osDisableInt();
         lockClaimCount = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = lockClaimCount;
         if (lockClaimCount != 1) {
-            __osRestoreInt(reacquireInterruptMask);
             osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
             return;
         }
-        __osRestoreInt(reacquireInterruptMask);
     }
 }
 
@@ -501,21 +485,16 @@ drain:
 void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
     s32 lockClaimCount;
     s32 lockReleaseCount;
-    u32 mask;
-    u32 releaseInterruptMask;
     HashNode *node;
     void *value;
     void **out;
     struct IntrusiveList *object;
 
-    mask = __osDisableInt();
     lockClaimCount = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 
     out = &value;
@@ -591,14 +570,11 @@ found:
 #line 417
     }
 
-    releaseInterruptMask = __osDisableInt();
     lockReleaseCount = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = lockReleaseCount;
     if (lockReleaseCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(releaseInterruptMask);
     }
     return object;
 }

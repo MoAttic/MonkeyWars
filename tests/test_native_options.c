@@ -5475,6 +5475,12 @@ static void dec8_options_polish_tests(void)
                       next_caption->align == ALIGN_CENTRE,
                   "Next Match is centered across its parent and reads NEXT MATCH");
         }
+        {
+            OptText *quit_caption = row_caption(&r_quit->node);
+            check(quit_caption && quit_caption->align == ALIGN_CENTRE && quit_caption->node.x == 0 &&
+                      quit_caption->node.w == r_quit->node.w,
+                  "the Quit caption is centered across its row like Next Match");
+        }
         check(r_quit->node.x == r_continue->node.x && r_continue->links[1] == &r_quit->node &&
                   r_quit->links[0] == &r_continue->node,
               "Quit sits under Next Match in the same column and the two rows link to each other");

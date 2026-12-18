@@ -71,6 +71,11 @@ void n64c_gu_set_cull_heightening(float heightening);
 #include <vector>
 #include "f3d_world_target.h"
 static thread_local N64c::F3dTargetSync* world_target_sync = nullptr;
+// The passes of a task timed on the GPU where the context has timer queries (f3d_pass_timer.h), reported with the
+// boot-f3d-tasks line. The graphics thread alone touches it.
+using N64c::F3dPass;
+static N64c::F3dGlTimerBackend g_pass_timer_backend;
+static N64c::F3dPassTimer g_pass_timer(&g_pass_timer_backend);
 
 namespace Fast {
 void GfxSetInstance(std::shared_ptr<Interpreter> gfx);
@@ -592,6 +597,7 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
         return complete;
     };
     f3d->target_sync = new N64c::F3dTargetSync(*f3d->renderer, create_color_target, color_target_complete);
+    f3d->target_sync->SetPassTimer(&g_pass_timer);
     f3d->world_target.SetGlStateReader(
         [](void* user, N64c::F3dWorldGlState* out) -> bool {
             const auto gl = static_cast<Fast::GfxRenderingAPIOGL*>(user)->GetTrackedGlState();
@@ -1628,7 +1634,12 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
     FpMasked fp_masked;
     // A stalled graphics thread stops this count: a boot log that ends on an old count names the hang.
     static unsigned tasks = 0;
-    if (++tasks % 300 == 0) {
+    const bool report_tasks = ++tasks % 300 == 0;
+    // The timer queries are read with the context current, so the report waits for it.
+    auto context = f3d->window->TryUseContext();
+    if (!context)
+        return 0;
+    if (report_tasks) {
         static auto last = std::chrono::steady_clock::now();
         const auto now = std::chrono::steady_clock::now();
         const double wall = std::chrono::duration<double>(now - last).count();
@@ -1652,12 +1663,23 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      counts.upload_texels / 300.0, counts.distinct, counts.scissor_pixels / 300.0 / 1e6, counts.copies / 300.0,
                      counts.clears / 300.0, counts.depth_clears / 300.0, counts.readbacks / 300.0,
                      counts.resolves / 300.0, counts.reallocations / 300.0, counts.largest_target / 1e6);
+        // Per task: the passes the timer saw, their GPU time (gpu) or the time their calls took to issue (wall).
+        const auto passes = g_pass_timer.Take();
+        const auto pass_ms = [&](F3dPass kind, bool gpu) {
+            const int k = (int)kind;
+            return (gpu ? passes.gpu_ns[k] : passes.cpu_ns[k]) / 300.0 / 1e6;
+        };
+        std::fprintf(stderr,
+                     "boot-f3d-passes: %u timer=%s task-gpu=%.2fms task-wall=%.2fms seal-n=%.1f seal-gpu=%.3fms "
+                     "seal-wall=%.3fms depth-clear-n=%.1f depth-clear-gpu=%.3fms depth-clear-wall=%.3fms\n",
+                     tasks, passes.gpu ? "gpu" : "wall", pass_ms(F3dPass::Task, true), pass_ms(F3dPass::Task, false),
+                     passes.count[(int)F3dPass::Seal] / 300.0, pass_ms(F3dPass::Seal, true), pass_ms(F3dPass::Seal, false),
+                     passes.count[(int)F3dPass::DepthClear] / 300.0, pass_ms(F3dPass::DepthClear, true),
+                     pass_ms(F3dPass::DepthClear, false));
         g_task_cost = {};
         std::fflush(stderr);
     }
-    auto context = f3d->window->TryUseContext();
-    if (!context)
-        return 0;
+    N64c::F3dPassScope task_timed(&g_pass_timer, N64c::F3dPass::Task);
     n64c_dl_arena_reset(&f3d->arena);
     f3d->in_sub = false;
     TaskRec task = { dl, f3d->arena.other_mode_h, f3d->arena.scissor_lry,

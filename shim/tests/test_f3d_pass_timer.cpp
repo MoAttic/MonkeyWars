@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The pass timer adds the GPU time of each pass kind from two stamps, waits for the end stamp without stalling, drops the
+// results of a disjoint timer, and still counts the passes and their wall time with no GPU timer at all.
+#include "../fast3d/f3d_pass_timer.h"
+#include <cstdio>
+#include <map>
+
+using N64c::F3dPass;
+using N64c::F3dPassScope;
+using N64c::F3dPassTimer;
+
+static int failures, checks;
+#define CHECK(c) do { ++checks; if (!(c)) { ++failures; std::fprintf(stderr, "FAIL %d: %s\n", __LINE__, #c); } } while (0)
+
+namespace {
+// A clock the test steps: each stamp is the time then, and an end stamp is ready once the test says the GPU got there.
+class FakeBackend final : public N64c::F3dTimerBackend {
+  public:
+    bool gpu = true, disjoint = false;
+    uint64_t now = 0;
+    uint32_t next = 1;
+    std::map<uint32_t, uint64_t> stamps;
+    std::map<uint32_t, bool> ready;
+    int released = 0;
+    bool Gpu() override { return gpu; }
+    uint32_t Stamp() override
+    {
+        stamps[next] = now;
+        ready[next] = false;
+        return next++;
+    }
+    bool Ready(uint32_t id) override { return ready[id]; }
+    uint64_t Nanoseconds(uint32_t id) override { return stamps[id]; }
+    bool Disjoint() override { return disjoint; }
+    void Release(uint32_t id) override
+    {
+        ++released;
+        stamps.erase(id);
+        ready.erase(id);
+    }
+    void GpuReaches(uint32_t id) { ready[id] = true; }
+};
+} // namespace
+
+static void gpu_time_is_the_gap_between_the_stamps()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    backend.now = 1000;
+    auto seal = timer.Begin(F3dPass::Seal);
+    backend.now = 4000;
+    timer.End(seal);
+    // The end stamp is not reached yet: nothing is counted and nothing waits.
+    CHECK(timer.Waiting() == 1);
+    backend.GpuReaches(2);
+    auto totals = timer.Take();
+    CHECK(timer.Waiting() == 0);
+    CHECK(totals.gpu && totals.count[(int)F3dPass::Seal] == 1 && totals.gpu_ns[(int)F3dPass::Seal] == 3000);
+    CHECK(totals.count[(int)F3dPass::Task] == 0 && backend.released == 2);
+    CHECK(timer.Take().count[(int)F3dPass::Seal] == 0);
+}
+
+static void passes_are_counted_per_kind_in_order()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    backend.now = 0;
+    auto task = timer.Begin(F3dPass::Task);
+    backend.now = 100;
+    auto clear = timer.Begin(F3dPass::DepthClear);
+    backend.now = 150;
+    timer.End(clear);
+    backend.now = 400;
+    timer.End(task);
+    // The second pass is ready but the first is not: they are taken in order, so neither counts yet.
+    backend.GpuReaches(4);
+    CHECK(timer.Take().count[(int)F3dPass::DepthClear] == 0);
+    backend.GpuReaches(3);
+    const auto totals = timer.Take();
+    CHECK(totals.count[(int)F3dPass::DepthClear] == 1 && totals.gpu_ns[(int)F3dPass::DepthClear] == 50);
+    CHECK(totals.count[(int)F3dPass::Task] == 1 && totals.gpu_ns[(int)F3dPass::Task] == 400);
+}
+
+static void a_disjoint_timer_voids_its_gpu_time_but_keeps_the_count()
+{
+    FakeBackend backend;
+    F3dPassTimer timer(&backend);
+    auto seal = timer.Begin(F3dPass::Seal);
+    backend.now = 500;
+    timer.End(seal);
+    backend.GpuReaches(2);
+    backend.disjoint = true;
+    const auto totals = timer.Take();
+    CHECK(totals.count[(int)F3dPass::Seal] == 1 && totals.gpu_ns[(int)F3dPass::Seal] == 0 && !totals.gpu);
+}
+
+static void no_gpu_timer_still_counts_the_passes_and_their_wall_time()
+{
+    FakeBackend backend;
+    backend.gpu = false;
+    F3dPassTimer timer(&backend);
+    {
+        F3dPassScope timed(&timer, F3dPass::Seal);
+    }
+    {
+        F3dPassScope timed(&timer, F3dPass::Seal);
+    }
+    const auto totals = timer.Take();
+    CHECK(!totals.gpu && totals.count[(int)F3dPass::Seal] == 2 && totals.gpu_ns[(int)F3dPass::Seal] == 0);
+    CHECK(backend.stamps.empty());
+    // A timer with no backend and a null timer do nothing and do not fail.
+    F3dPassTimer bare;
+    {
+        F3dPassScope timed(&bare, F3dPass::Task);
+        F3dPassScope none(nullptr, F3dPass::Task);
+    }
+    CHECK(bare.Take().count[(int)F3dPass::Task] == 1);
+}
+
+int main()
+{
+    gpu_time_is_the_gap_between_the_stamps();
+    passes_are_counted_per_kind_in_order();
+    a_disjoint_timer_voids_its_gpu_time_but_keeps_the_count();
+    no_gpu_timer_still_counts_the_passes_and_their_wall_time();
+    std::printf("%d checks, %d failures\n", checks, failures);
+    return failures != 0;
+}

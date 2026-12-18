@@ -149,6 +149,13 @@ static void draw_counts_name_triangles_font_and_small_draws()
     sync.DrawTriangles(vertices, 84, 2);
     sync.DrawTriangles(vertices, 84, 2);
     CHECK(sync.TakeCounts().scissor_pixels == 400);
+    // A depth region clear is timed as its own pass when the sync backend has a pass timer.
+    N64c::F3dPassTimer timer;
+    sync.SetPassTimer(&timer);
+    sync.ClearDepthRegion(0, 0, 4, 4);
+    sync.SetPassTimer(nullptr);
+    sync.ClearDepthRegion(0, 0, 4, 4);
+    CHECK(timer.Take().count[(int)N64c::F3dPass::DepthClear] == 1);
 }
 
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on

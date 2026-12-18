@@ -232,7 +232,7 @@ int RageHarness_Boot(int *argc, char ***argv)
     static char *const settings[] = {
         "+set", "g_skipIntro", "1", "+set", "g_enableAllCheats", "1", "+set", "g_enableAllUnlocks", "1",
         "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
-        "+set", "com_updateCheck", "0",
+        "+set", "com_updateCheck", "0", "+set", "r_msaa", "0",
     };
     for (size_t i = 0; i < sizeof settings / sizeof settings[0]; ++i) out[count++] = settings[i];
     out[count] = NULL;

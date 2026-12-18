@@ -70,17 +70,13 @@ void Audio_StopAudioByKey(GameAudioContext *context, s32 matchValue) {
     {
         s32 *contextLock;
         s32 lockClaimCount;
-        u32 mask;
 
         contextLock = &context->lock;
-        mask = __osDisableInt();
         lockClaimCount = ((MenuRules *)(contextLock))->locked + 1;
         ((MenuRules *)(contextLock))->locked = lockClaimCount;
         if (lockClaimCount != 1) {
-            __osRestoreInt(mask);
             osRecvMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(mask);
         }
     }
     Audio_StopVoicesByKey(&context->menu[0], matchValue);
@@ -88,17 +84,13 @@ void Audio_StopAudioByKey(GameAudioContext *context, s32 matchValue) {
     {
         s32 *contextLock;
         s32 lockClaimCount;
-        u32 releaseInterruptMask;
 
         contextLock = &context->lock;
-        releaseInterruptMask = __osDisableInt();
         lockClaimCount = ((MenuRules *)(contextLock))->locked - 1;
         ((MenuRules *)(contextLock))->locked = lockClaimCount;
         if (lockClaimCount != 0) {
-            __osRestoreInt(releaseInterruptMask);
             osSendMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(releaseInterruptMask);
         }
     }
 }
@@ -107,66 +99,50 @@ void Audio_StopAudioBySecondaryValue(GameAudioContext *context, s32 matchValue) 
     void *contextLock;
     void *record;
     s32 lockClaimCount;
-    u32 mask;
-    u32 releaseInterruptMask;
 
     contextLock = &context->lock;
-    mask = __osDisableInt();
     lockClaimCount = ((MenuRules *)(contextLock))->locked + 1;
     ((MenuRules *)(contextLock))->locked = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(contextLock, 0, 1);
         record = &context->menu[0];
     } else {
-        __osRestoreInt(mask);
         record = &context->menu[0];
     }
     Audio_StopVoicesBySecondaryValue(record, matchValue);
     AudioWorld_RecyclePendingSoundsByTrack(&context->view[0], matchValue);
     contextLock = &context->lock;
-    releaseInterruptMask = __osDisableInt();
     lockClaimCount = ((MenuRules *)(contextLock))->locked - 1;
     ((MenuRules *)(contextLock))->locked = lockClaimCount;
     if (lockClaimCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(contextLock, 0, 1);
         return;
     }
-    __osRestoreInt(releaseInterruptMask);
 }
 
 void Audio_StopAudioByMask(GameAudioContext *context, s32 matchMask) {
     void *contextLock;
     void *record;
     s32 lockClaimCount;
-    u32 mask;
-    u32 releaseInterruptMask;
 
     contextLock = &context->lock;
-    mask = __osDisableInt();
     lockClaimCount = ((MenuRules *)(contextLock))->locked + 1;
     ((MenuRules *)(contextLock))->locked = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(contextLock, 0, 1);
         record = &context->menu[0];
     } else {
-        __osRestoreInt(mask);
         record = &context->menu[0];
     }
     Audio_StopVoicesByFlags(record, matchMask);
     AudioWorld_RecyclePendingSoundsByFlags(&context->view[0], matchMask);
     contextLock = &context->lock;
-    releaseInterruptMask = __osDisableInt();
     lockClaimCount = ((MenuRules *)(contextLock))->locked - 1;
     ((MenuRules *)(contextLock))->locked = lockClaimCount;
     if (lockClaimCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(contextLock, 0, 1);
         return;
     }
-    __osRestoreInt(releaseInterruptMask);
 }
 
 s32 Audio_PlayPositionedSoundWithScale(GameAudioContext *context, s32 track, CVector3 position, s32 spatialMode, s32 owner, f32 volumeScale) {
@@ -255,17 +231,13 @@ void Audio_StopAudioExceptKey(void *context, s32 matchValue) {
     {
         s32 *contextLock;
         s32 lockClaimCount;
-        u32 mask;
 
         contextLock = &((GameAudioContext *)(context))->lock;
-        mask = __osDisableInt();
         lockClaimCount = ((MenuRules *)(contextLock))->locked + 1;
         ((MenuRules *)(contextLock))->locked = lockClaimCount;
         if (lockClaimCount != 1) {
-            __osRestoreInt(mask);
             osRecvMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(mask);
         }
     }
     Audio_StopVoicesExceptKey(&((GameAudioContext *)(context))->menu[0], matchValue);
@@ -273,18 +245,14 @@ void Audio_StopAudioExceptKey(void *context, s32 matchValue) {
     {
         s32 *contextLock;
         s32 lockClaimCount;
-        u32 releaseInterruptMask;
 
         contextLock = &((GameAudioContext *)(context))->lock;
         ((GameAudioContext *)(context))->effectMixOffset = 0;
-        releaseInterruptMask = __osDisableInt();
         lockClaimCount = ((MenuRules *)(contextLock))->locked - 1;
         ((MenuRules *)(contextLock))->locked = lockClaimCount;
         if (lockClaimCount != 0) {
-            __osRestoreInt(releaseInterruptMask);
             osSendMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(releaseInterruptMask);
         }
     }
     Audio_StopDialogPlayer((char *)&((GameAudioContext *)context)->dialog);
@@ -354,17 +322,13 @@ s32 Audio_CountSoundVoices(char *obj, s32 owner)
     {
         s32 *contextLock;
         s32 lockDepth;
-        u32 savedInterruptMask;
 
         contextLock = &((GameAudioContext *)(obj))->lock;
-        savedInterruptMask = __osDisableInt();
         lockDepth = ((MenuRules *)(contextLock))->locked + 1;
         ((MenuRules *)(contextLock))->locked = lockDepth;
         if (lockDepth != 1) {
-            __osRestoreInt(savedInterruptMask);
             osRecvMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(savedInterruptMask);
         }
     }
     for (i = 0; i < 17; i++) {
@@ -375,17 +339,13 @@ s32 Audio_CountSoundVoices(char *obj, s32 owner)
     {
         s32 *contextLock;
         s32 lockDepth;
-        u32 savedInterruptMask;
 
         contextLock = &((GameAudioContext *)(obj))->lock;
-        savedInterruptMask = __osDisableInt();
         lockDepth = ((MenuRules *)(contextLock))->locked - 1;
         ((MenuRules *)(contextLock))->locked = lockDepth;
         if (lockDepth != 0) {
-            __osRestoreInt(savedInterruptMask);
             osSendMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(savedInterruptMask);
         }
     }
     return count;

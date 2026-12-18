@@ -233,28 +233,22 @@ static inline struct Heap *mainHeap(void) {
 #define BRIGHTEN(c) ((((c) * 3) >> 1) > 0xFF ? 0xFF : (((c) * 3) >> 1))
 
 static inline void lock(void) {
-    u32 token = __osDisableInt();
     s32 counter = g_resourceHeapLockUsers + 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 1) {
-        __osRestoreInt(token);
         osRecvMesg(g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 }
 
 static inline void unlock(void) {
-    u32 token = __osDisableInt();
     s32 counter = g_resourceHeapLockUsers - 1;
 
     g_resourceHeapLockUsers = counter;
     if (counter != 0) {
-        __osRestoreInt(token);
         osSendMesg(g_resourceRequestManager.lock, 0, 1);
     } else {
-        __osRestoreInt(token);
     }
 }
 

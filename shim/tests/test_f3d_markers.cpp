@@ -5,6 +5,7 @@
 // kBorderBottomBegin, so every menu font span opened a border span and menu text never point sampled.
 #include "../fast3d/f3d_markers.h"
 #include "../fast3d/f3d_pak_wide.h"
+#include "../gfx/n64c_dl_tags.h"
 #include "ui/n64c_pak_part.h"
 #include <cstddef>
 #include <cstdint>
@@ -179,24 +180,30 @@ void menu_cover_and_world_payloads_never_cross()
     check(!frame.world, "the world span is closed at the end of the frame");
 }
 
-// A run of native draws is one marker above every other payload: its length reads back and no other span reaches it.
-void native_draw_runs_never_cross_other_payloads()
+// A native fill marker holds the top two bits of its payload: the walker's packing reads back as a fill marker on a 64 bit
+// host and no span payload reaches it.
+void native_fill_markers_never_cross_other_payloads()
 {
-    check(N64c::MarkerKindOf(N64c::kNativeDrawBase) == N64c::MarkerKind::None, "a run of no draws is no marker");
-    for (uintptr_t run : {(uintptr_t)1, (uintptr_t)2, (uintptr_t)764, (uintptr_t)0x10000, (uintptr_t)0x3fffffff}) {
-        const uintptr_t marker = N64c::kNativeDrawBase + run;
-        check(N64c::MarkerKindOf(marker) == N64c::MarkerKind::NativeDraw, "a native draw run is a native draw marker");
-        check(marker - N64c::kNativeDrawBase == run, "the run length reads back from the payload");
-    }
-    check(N64c::MarkerKindOf(N64c::kNativeDrawLast + 1) == N64c::MarkerKind::None, "a payload past the runs is no marker");
     for (uintptr_t marker = 0; marker < kPayloadSweepEnd; ++marker)
-        check(N64c::MarkerKindOf(marker) != N64c::MarkerKind::NativeDraw, "no span payload is a native draw run");
+        check(N64c::MarkerKindOf(marker) != N64c::MarkerKind::NativeFill, "no span payload is a native fill");
+    if (sizeof(uintptr_t) < 8)
+        return;
+    const uint64_t color = n64c_dl_fill_color_marker(n64c_dl_fill_color_w0(1, 2, 3), n64c_dl_fill_color_w1(4));
+    const uint64_t rect = n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0(5, 6), n64c_dl_fill_rect_w1(7, 8));
+    check(N64c::MarkerKindOf((uintptr_t)color) == N64c::MarkerKind::NativeFill, "the colour half is a native fill");
+    check(N64c::MarkerKindOf((uintptr_t)rect) == N64c::MarkerKind::NativeFill, "the rectangle half is a native fill");
+    check((color & N64C_DL_FILL_COLOR_BIT) && !(color & N64C_DL_FILL_RECT_BIT), "the colour half names itself");
+    check((rect & N64C_DL_FILL_RECT_BIT) && !(rect & N64C_DL_FILL_COLOR_BIT), "the rectangle half names itself");
+    check((color >> 24 & 0xff) == 1 && (color >> 16 & 0xff) == 2 && (color >> 8 & 0xff) == 3 && (color & 0xff) == 4,
+          "the colour reads back");
+    check((rect >> 30 & 0x3ff) == 5 && (rect >> 20 & 0x3ff) == 6 && (rect >> 10 & 0x3ff) == 7 && (rect & 0x3ff) == 8,
+          "the rectangle reads back");
 }
 } // namespace
 
 int main()
 {
-    native_draw_runs_never_cross_other_payloads();
+    native_fill_markers_never_cross_other_payloads();
     every_payload_is_unique_and_reserved();
     menu_font_and_border_payloads_never_cross();
     interpreter_switch_keeps_spans_apart();

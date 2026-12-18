@@ -5,7 +5,6 @@
 // (the order the old after scanout overlay could not keep). Widescreen is off and the scissor is the whole screen.
 #include "../gfx/n64c_dl.h"
 #include "n64c_f3d.h"
-#include "render/native_render.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -48,8 +47,8 @@ public:
     }
     void native_rect(const Rect& q)
     {
-        n64c_native_render_submit_color_rect(q.r, q.g, q.b, q.a, q.l, q.t, q.rr, q.bb, 320, 240);
-        cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+        cmd(n64c_dl_fill_color_w0(q.r, q.g, q.b), n64c_dl_fill_color_w1(q.a));
+        cmd(n64c_dl_fill_rect_w0((uint32_t)q.l, (uint32_t)q.t), n64c_dl_fill_rect_w1((uint32_t)q.rr, (uint32_t)q.bb));
     }
     uint32_t size() const { return off_; }
 
@@ -63,15 +62,20 @@ enum class Mode { Guest, Native };
 
 int main(int argc, char** argv)
 {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: test_f3d_native_seam SETTINGS_JSON\n");
+    // SETTINGS_JSON [wide]: wide runs a 16:9 window with the widescreen picture on. The game keeps its own fill there
+    // (n64c_native_render_fill_in_list_exact), so only the full screen fade is required to match and the others report.
+    if (argc < 2 || argc > 3) {
+        std::fprintf(stderr, "usage: test_f3d_native_seam SETTINGS_JSON [wide]\n");
         return EXIT_FAILURE;
     }
-    const N64cF3dConfig cfg = {nullptr, argv[1], 320, 240, 320, 240, 1, 1, 0};
+    const bool wide = argc == 3;
+    const N64cF3dConfig cfg = {nullptr, argv[1], 320, 240, wide ? 640u : 320u, wide ? 360u : 240u, 1, 1, 0};
     N64cF3d* f3d = n64c_f3d_open(&cfg);
     check(f3d != nullptr, "open software offscreen renderer");
     if (!f3d)
         return EXIT_FAILURE;
+    if (wide)
+        n64c_f3d_widescreen(f3d, 1);
     n64c_f3d_unlock(f3d, 1);
 
     constexpr uint32_t kRamSize = 0x100000u;
@@ -100,7 +104,6 @@ int main(int argc, char** argv)
     for (const Case& c : cases) {
         std::vector<uint32_t> picture[2];
         for (int m = 0; m < 2; ++m) {
-            n64c_native_render_reset();
             ListWriter w(base, kDlPhys);
             w.cmd(0xFF10013Fu, 0x80000000u | kFbPhys[m]);          // colour image
             w.cmd(0xED000000u, 320u << 14 | 240u << 2);            // scissor 0,0 to 320,240
@@ -114,7 +117,6 @@ int main(int argc, char** argv)
             n64c_f3d_group_begin(f3d);
             check(n64c_f3d_run(f3d, &mem, kDlGuest, &stats) > 0 && !stats.bad && !stats.unknown, "list runs");
             n64c_f3d_group_end(f3d);
-            check(!n64c_native_render_has_pending() || m == 0, "the marker drew every native draw in the list");
             picture[m].assign((size_t)kWidth * kHeight, 0);
             check(n64c_f3d_read(f3d, kFbPhys[m], picture[m].data(), kWidth, kHeight, kHeight) == 1, "read picture");
         }
@@ -154,7 +156,11 @@ int main(int argc, char** argv)
         }
         std::printf("native_seam: %s worst channel difference %u, pixels over 3: %u\n", c.name, worst, off);
         // Rectangle edges may differ by one row or column of pixels, never by a fill.
-        check(off <= 2 * (kWidth + kHeight) * 3, c.name);
+        const bool required = !wide || &c == &cases[0];
+        if (required)
+            check(off <= 2 * (kWidth + kHeight) * 3, c.name);
+        else if (off > 2 * (kWidth + kHeight) * 3)
+            std::printf("native_seam: widescreen %s differs, so the game keeps the guest's fill there\n", c.name);
     }
     std::printf("native_seam: %d failures\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

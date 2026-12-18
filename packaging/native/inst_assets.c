@@ -8,6 +8,7 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_media.h"
 #ifdef _WIN32
+#include <io.h>
 #include <windows.h>
 #endif
 #include <dirent.h>
@@ -243,6 +244,8 @@ typedef struct {
     uint8_t *index;
     InstPackSegment *segments;
     size_t segment_count;
+    int fd; /* a product file kept open for the pack's life: the game reads the pack all through a run */
+    bool has_fd;
 } InstPackMember;
 
 struct InstPack {
@@ -260,6 +263,8 @@ void inst_pack_close(InstPack *pack) {
         free(pack->members[i].data);
         free(pack->members[i].index);
         free(pack->members[i].segments);
+        if (pack->members[i].has_fd)
+            close(pack->members[i].fd);
     }
     free(pack);
 }
@@ -269,13 +274,45 @@ static int segment_path(char *out, size_t capacity, const InstPackMember *member
     return n < 0 || (size_t)n >= capacity ? -1 : 0;
 }
 
-/* Reads size bytes of a file from offset. 0 on success. */
+#ifndef _WIN32
+#define OPEN_READ_FLAGS (O_RDONLY | O_CLOEXEC)
+#else
+#define OPEN_READ_FLAGS (O_RDONLY | O_BINARY)
+#endif
+
+/* Reads size bytes at offset from an open file without moving a file position, so threads may read one file at once.
+ * 0 on success. */
+static int fd_read_at(int fd, uint64_t offset, uint8_t *out, size_t size) {
+    while (size) {
+#ifndef _WIN32
+        ssize_t n = pread(fd, out, size, (off_t)offset);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0)
+            return -1;
+#else
+        OVERLAPPED at;
+        memset(&at, 0, sizeof at);
+        at.Offset = (DWORD)(offset & 0xffffffffu);
+        at.OffsetHigh = (DWORD)(offset >> 32);
+        DWORD n = 0;
+        if (!ReadFile((HANDLE)_get_osfhandle(fd), out, (DWORD)(size < CHUNK ? size : CHUNK), &n, &at) || !n)
+            return -1;
+#endif
+        out += n;
+        offset += (uint64_t)n;
+        size -= (size_t)n;
+    }
+    return 0;
+}
+
+/* Reads size bytes of a file from offset, opening it for the one read. 0 on success. */
 static int file_part(const char *path, size_t offset, uint8_t *out, size_t size) {
-    FILE *f = fopen(path, "rb");
-    if (!f)
+    int fd = open(path, OPEN_READ_FLAGS);
+    if (fd < 0)
         return -1;
-    int rc = fseek(f, (long)offset, SEEK_SET) || fread(out, 1, size, f) != size ? -1 : 0;
-    fclose(f);
+    int rc = fd_read_at(fd, offset, out, size);
+    close(fd);
     return rc;
 }
 
@@ -288,7 +325,8 @@ static int member_read(const InstPackMember *member, size_t within, uint8_t *out
         return 0;
     }
     if (!member->segments)
-        return size ? file_part(member->path, within, out, size) : 0;
+        return !size ? 0 : member->has_fd ? fd_read_at(member->fd, within, out, size)
+                                           : file_part(member->path, within, out, size);
     for (size_t i = 0; i < member->segment_count && size; ++i) {
         const InstPackSegment *segment = &member->segments[i];
         if (within >= segment->start + segment->size)
@@ -364,6 +402,9 @@ static int member_file(const char *path, size_t size, InstPackMember *member) {
         return -1;
     member->size = size;
     strcpy(member->path, path);
+    /* Kept open when the system allows it; a member that cannot hold a descriptor opens its file for each read. */
+    member->fd = open(path, OPEN_READ_FLAGS);
+    member->has_fd = member->fd >= 0;
     return 0;
 }
 

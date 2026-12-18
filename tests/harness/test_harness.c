@@ -385,6 +385,8 @@ static void test_pause_screen_size(void)
     const HarnessScenario *pause = harness_scenario_find("pause-4p");
     CHECK(pause && pause->priority == 1, "pause scenario in the default set");
     if (!pause) return;
+    /* Its pictures are timed, and a run paced as fast as the host runs it presents almost none. */
+    CHECK(pause->speed == 1, "pause paced in real time, speed %d", pause->speed);
     HarnessScript script;
     HarnessPad pads[HARNESS_PADS];
 

@@ -325,7 +325,7 @@ static const HarnessScenario scenarios[] = {
     {"trials-1p-cathedral-preview", "1 Player Trials won on CATHEDRAL, its Results model preview", HARNESS_SUITE_GAMEPLAY,
      0, 0, 1, QUICK(1, HARNESS_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_cathedral_steps,
      "trial catalog row 4, CATHEDRAL win, Results model preview with its reward model and badge after the match ends"},
-    {"pause-4p", "4 player match, pause, resume, tabbed options and the confirmation", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+    {"pause-4p", "4 player match, pause, resume, tabbed options and the confirmation", HARNESS_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Tabbed Options, confirmation"},
     {"cheats-4p-random", "Every cheat code, 4 random characters", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(4, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,

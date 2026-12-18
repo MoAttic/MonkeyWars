@@ -297,6 +297,7 @@ struct N64cF3d {
     };
     GLuint native_overlay_program = 0, native_overlay_vao = 0, native_overlay_vbo = 0, native_overlay_ebo = 0;
     GLint native_overlay_use_tex = -1, native_overlay_tex_loc = -1, native_overlay_alpha_cutoff = -1;
+    GLint native_overlay_flip_y = -1; // -1 for a game surface, whose rows the interpreter stores from the bottom
     std::unordered_map<const uint8_t*, NativeOverlayTex> native_overlay_textures;
     Group pending, cur, prev;
     std::map<uint32_t, int> sub_surfaces;       // reusable scratch framebuffer(s) for interpolated sub-frame draws
@@ -2146,8 +2147,9 @@ static bool prepare_native_overlay(N64cF3d* f3d)
         layout(location = 2) in vec2 uv;
         out vec4 v_color;
         out vec2 v_uv;
+        uniform float u_flip_y;
         void main() {
-            gl_Position = vec4(position.xy, 0.0, 1.0);
+            gl_Position = vec4(position.x, position.y * u_flip_y, 0.0, 1.0);
             v_color = color;
             v_uv = uv;
         }
@@ -2180,6 +2182,7 @@ static bool prepare_native_overlay(N64cF3d* f3d)
     f3d->native_overlay_use_tex = glGetUniformLocation(program, "u_use_tex");
     f3d->native_overlay_tex_loc = glGetUniformLocation(program, "u_tex");
     f3d->native_overlay_alpha_cutoff = glGetUniformLocation(program, "u_alpha_cutoff");
+    f3d->native_overlay_flip_y = glGetUniformLocation(program, "u_flip_y");
     return true;
 }
 
@@ -2266,6 +2269,8 @@ static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, con
     if (f3d->native_overlay_tex_loc >= 0)
         glUniform1i(f3d->native_overlay_tex_loc, 0);
     glBindVertexArray(f3d->native_overlay_vao);
+    if (f3d->native_overlay_flip_y >= 0)
+        glUniform1f(f3d->native_overlay_flip_y, to_window ? 1.0f : -1.0f);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

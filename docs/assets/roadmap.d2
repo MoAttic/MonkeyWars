@@ -4,16 +4,6 @@ style.fill: transparent
 classes: {
   phase_done: {
     style: {
-      fill: "#6e7681"
-      stroke: "#484f58"
-      stroke-width: 2
-      font-color: "#ffffff"
-      bold: true
-      border-radius: 8
-    }
-  }
-  phase_active: {
-    style: {
       fill: "#2da44e"
       stroke: "#1a7f37"
       stroke-width: 2
@@ -22,7 +12,7 @@ classes: {
       border-radius: 8
     }
   }
-  phase_planned: {
+  phase_active: {
     style: {
       fill: "#0969da"
       stroke: "#0550ae"
@@ -32,16 +22,17 @@ classes: {
       border-radius: 8
     }
   }
-  row_done: {
+  phase_planned: {
     style: {
-      fill: transparent
-      stroke: "#6e7681"
-      stroke-width: 1
-      stroke-dash: 4
-      border-radius: 10
+      fill: "#6e7681"
+      stroke: "#484f58"
+      stroke-width: 2
+      font-color: "#ffffff"
+      bold: true
+      border-radius: 8
     }
   }
-  row_active: {
+  row_done: {
     style: {
       fill: transparent
       stroke: "#2da44e"
@@ -49,11 +40,20 @@ classes: {
       border-radius: 10
     }
   }
-  row_planned: {
+  row_active: {
     style: {
       fill: transparent
       stroke: "#0969da"
+      stroke-width: 2
+      border-radius: 10
+    }
+  }
+  row_planned: {
+    style: {
+      fill: transparent
+      stroke: "#6e7681"
       stroke-width: 1
+      stroke-dash: 4
       border-radius: 10
     }
   }
@@ -81,14 +81,14 @@ p1: "" {
   grid-columns: 2
   grid-gap: 20
 
-  badge: "Phase 1: Recompilation and Installers" {
+  badge: "Phase 1: Regional Decompilation" {
     class: phase_done
     width: 310
   }
   items: |md
-    - Portable C game code over N64 hardware shim
-    - Matching decompilation of all 5 regional ROMs
-    - Linux, Windows, and Android cartridge installers
+    - Matching C decompilation of all 5 regional ROMs
+    - Portable 64-bit game code over N64 hardware shim
+    - Automated ABI, UB, and lockstep parity verification
   | {
     class: bullets
     width: 480
@@ -100,42 +100,60 @@ p2: "" {
   grid-columns: 2
   grid-gap: 20
 
-  badge: "Phase 2: 1.0 Native Port" {
+  badge: "Phase 2: Cross-Platform Packaging" {
     class: phase_done
     width: 310
   }
   items: |md
-    - 64-bit native port, widescreen, unlocked framerate, render scale
-    - Mouse, keyboard, 4-player gamepads, native Options menus
-    - 1080p 60 FPS low-power optimization and codebase cleanup
-    - Shared crash reporter, uninstaller, and portable mode
+    - Linux, Windows, and Android installers plus portable archives
+    - Built-in crash reporter, uninstaller, and ROM setup flow
+    - Quiver Launcher and RecompLauncher onboarding
   | {
     class: bullets
     width: 480
   }
 }
 
-rehaul: "Fixes & Rehaul" {
+p3: "" {
+  class: row_done
+  grid-columns: 2
+  grid-gap: 20
+
+  badge: "Phase 3: 1.0 Native Port Launch" {
+    class: phase_done
+    width: 310
+  }
+  items: |md
+    - Widescreen, ultrawide, unlocked framerate, VRR, render scale
+    - Mouse, keyboard, 4-player gamepads, and native Options menus
+    - Dynamic weapon and lava lighting plus public 1.0 launch
+  | {
+    class: bullets
+    width: 480
+  }
+}
+
+rehaul: "Engine Rehaul & Shim Purge" {
   class: track_box
   grid-columns: 1
-  grid-gap: 18
+  grid-gap: 16
 
   r1: "" {
     class: row_active
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Bugfixes & Cleanup" {
+    badge: "Post-Launch Fixes & Polish" {
       class: phase_active
-      width: 260
+      width: 270
     }
     items: |md
-      - Live bugfixes, rendering polish, and regression sweeps
-      - 1080p 60 FPS low-power optimization and profiling
-      - Hardware, Steam Deck, Android, and controller verification
+      - Immediate GitHub issue triage and regression fixes
+      - Remaining 3D geometry seam and weapon viewmodel fixes
+      - Desktop, Steam Deck, Android, and controller verification
     | {
       class: bullets
-      width: 430
+      width: 440
     }
   }
 
@@ -144,71 +162,73 @@ rehaul: "Fixes & Rehaul" {
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Renderer Shim Replacement" {
+    badge: "Test Pyramid & Fast CI" {
       class: phase_active
-      width: 260
+      width: 270
     }
     items: |md
-      - Replace fast3d, gfx, and render shims
-      - Direct native mesh, material, and light draw
-      - Move HUD, menus, and effects off N64 display lists
+      - Layer 1 unit tests under 100ms run on every build
+      - Layer 2 vertical slices for graphics, FPS, audio, and menus
+      - Layer 3 state, mode, 1P/2P trial, weapon, and level matrix
     | {
       class: bullets
-      width: 430
+      width: 440
     }
   }
 
   r3: "" {
-    class: row_planned
+    class: row_active
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Asset Shim Replacement" {
-      class: phase_planned
-      width: 260
+    badge: "120 FPS & Low-End Tuning" {
+      class: phase_active
+      width: 270
     }
     items: |md
-      - Replace assets and afile shims
-      - Load extracted packs directly through layered VFS
+      - 120 FPS minimum target across 1080p, 4K, and 8K (AA off)
+      - 256 MiB RAM footprint cuts: lazy ADPCM and surface reuse
+      - Split-screen render scale and world seal GPU optimizations
     | {
       class: bullets
-      width: 430
+      width: 440
     }
   }
 
   r4: "" {
-    class: row_planned
+    class: row_active
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Input Shim Replacement" {
-      class: phase_planned
-      width: 260
+    badge: "UI & HUD Shim Removal" {
+      class: phase_active
+      width: 270
     }
     items: |md
-      - Replace input shim and N64 controller translation
-      - Native mouse, keyboard, and gamepad actions
+      - Move 2D fills, borders, menus, fonts, and HUD off Fast3D
+      - Unified native widescreen placement across all screens
     | {
       class: bullets
-      width: 430
+      width: 440
     }
   }
 
   r5: "" {
-    class: row_planned
+    class: row_active
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Audio Shim Replacement" {
-      class: phase_planned
-      width: 260
+    badge: "Fast3D Graphics Shim Purge" {
+      class: phase_active
+      width: 270
     }
     items: |md
-      - Replace audio, audio_abi, and mixer shims
-      - Direct host-clock native audio mixer
+      - Native renderer seam for meshes, textures, combiner, fog
+      - Move sky, static rooms, actors, and effects off display lists
+      - Delete fast3d and gfx shims in full
     | {
       class: bullets
-      width: 430
+      width: 440
     }
   }
 
@@ -217,61 +237,134 @@ rehaul: "Fixes & Rehaul" {
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Core & OS Shim Replacement" {
+    badge: "Lighting & Dynamic Shadows" {
       class: phase_planned
-      width: 260
+      width: 270
     }
     items: |md
-      - Replace core, os, boot, and debug shims
-      - Drop guest RDRAM, pin tables, and MMIO/PI/SI/VI queues
-      - Fixed native simulation tick and delete shim/
+      - Real geometric shadow maps after Fast3D purge completes
+      - Level lights, explosions, muzzle flashes, lava, and FPS gun
+      - Configurable Off, Low, and High shadow quality tiers
     | {
       class: bullets
-      width: 430
+      width: 440
+    }
+  }
+
+  r7: "" {
+    class: row_active
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Audio Shim Removal" {
+      class: phase_active
+      width: 270
+    }
+    items: |md
+      - Retire RSP audio HLE and dead SDK audio library
+      - Host-clock native mixer with soft limiter and rate telemetry
+      - Deterministic WAV capture hook for audio regression checks
+    | {
+      class: bullets
+      width: 440
+    }
+  }
+
+  r8: "" {
+    class: row_active
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "OS & Scheduler Shim Removal" {
+      class: phase_active
+      width: 270
+    }
+    items: |md
+      - Retire interrupt pairs, cache stubs, and dead N64 OS calls
+      - Replace guest threads, queues, timers, and VI event hooks
+      - Fixed native simulation tick across gameplay and menus
+    | {
+      class: bullets
+      width: 440
+    }
+  }
+
+  r9: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Asset & Input Shim Removal" {
+      class: phase_planned
+      width: 270
+    }
+    items: |md
+      - Replace asset and afile shims with layered native VFS
+      - Retire N64 controller translation for direct native input
+    | {
+      class: bullets
+      width: 440
+    }
+  }
+
+  r10: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Pure Native Engine" {
+      class: phase_planned
+      width: 270
+    }
+    items: |md
+      - Remove fixed 32-bit RDRAM, TLB, and guest stack arenas
+      - Delete shim/ directory completely and run full permutations
+    | {
+      class: bullets
+      width: 440
     }
   }
 }
 
-features: "Features" {
+features: "Features & Post-1.0" {
   class: track_box
   grid-columns: 1
-  grid-gap: 18
+  grid-gap: 16
 
   f1: "" {
     class: row_active
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Enhancements & Additions" {
+    badge: "Saves, AA & QoL Additions" {
       class: phase_active
-      width: 260
+      width: 270
     }
     items: |md
-      - Visual, audio, HUD, Enhanced AI, and QoL upgrades
-      - In-game options, profiles, and modern input polish
-      - Platform installers, crash reporting, and launcher polish
+      - Direct DexDrive .n64 and raw Controller Pak save parity
+      - Generic anti-aliasing (Off, MSAA, FXAA, SMAA, TAA)
+      - Unrestricted attract demo seeding and Quickmatch polish
     | {
       class: bullets
-      width: 390
+      width: 410
     }
   }
 
   f2: "" {
-    class: row_active
+    class: row_planned
     grid-columns: 2
     grid-gap: 16
 
-    badge: "Mod Support" {
-      class: phase_active
-      width: 260
+    badge: "Enhanced Bot AI" {
+      class: phase_planned
+      width: 270
     }
     items: |md
-      - Layered pack VFS overriding maps, assets, and rules
-      - Declarative weapon, arena, and mode registries
-      - Sandboxed mod VM for custom gameplay logic
+      - Weapon selection hysteresis and melee reach improvements
+      - Mode-aware bot behavior across arena and team objectives
     | {
       class: bullets
-      width: 390
+      width: 410
     }
   }
 
@@ -280,21 +373,59 @@ features: "Features" {
     grid-columns: 2
     grid-gap: 16
 
+    badge: "Layered Pack VFS & Registries" {
+      class: phase_planned
+      width: 270
+    }
+    items: |md
+      - Layered pack overrides for maps, textures, audio, and rules
+      - Declarative weapon, arena, character, and mode registries
+    | {
+      class: bullets
+      width: 410
+    }
+  }
+
+  f4: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
+    badge: "Sandboxed Mod VM" {
+      class: phase_planned
+      width: 270
+    }
+    items: |md
+      - Sandboxed mod runtime for custom gameplay logic
+      - Custom weapons, mutators, and community game modes
+    | {
+      class: bullets
+      width: 410
+    }
+  }
+
+  f5: "" {
+    class: row_planned
+    grid-columns: 2
+    grid-gap: 16
+
     badge: "Online Multiplayer" {
       class: phase_planned
-      width: 260
+      width: 270
     }
     items: |md
       - Listen and dedicated servers over UDP
-      - Input prediction, rollback netcode, and snapshots
+      - Input prediction, rollback netcode, and state snapshots
       - Native in-game server browser and lobbies
     | {
       class: bullets
-      width: 390
+      width: 410
     }
   }
 }
 
-p1 -> p2: {style: {stroke: "#8c959f"; stroke-width: 2}}
-p2 -> features: {style: {stroke: "#8c959f"; stroke-width: 2}}
-p2 -> rehaul: {style: {stroke: "#8c959f"; stroke-width: 2}}
+p1 -> p2: {style: {stroke: "#2da44e"; stroke-width: 2}}
+p2 -> p3: {style: {stroke: "#2da44e"; stroke-width: 2}}
+p3 -> rehaul: {style: {stroke: "#8c959f"; stroke-width: 2}}
+p3 -> features: {style: {stroke: "#8c959f"; stroke-width: 2}}
+rehaul.r5 -> rehaul.r6: {style: {stroke: "#8c959f"; stroke-width: 2}}

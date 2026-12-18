@@ -1,1 +1,925 @@
-<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" data-d2-version="v0.11.0" preserveAspectRatio="xMinYMin meet" viewBox="0 0 1632 1247"><svg class="d2-934061494 d2-svg" width="1632" height="1247" viewBox="-25 -25 1632 1247"><rect x="-25" y="-25" width="1632" height="1247" fill="transparent" stroke-width="0"/><style>.d2-934061494 .text{font-family:d2-934061494-font-regular}@font-face{font-family:d2-934061494-font-regular;src:url(data:font/woff2;base64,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)}.d2-934061494 .text-bold{font-family:d2-934061494-font-bold}@font-face{font-family:d2-934061494-font-bold;src:url(data:font/woff2;base64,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)}.shape{shape-rendering:geometricPrecision;stroke-linejoin:round}.connection{stroke-linecap:round;stroke-linejoin:round}.d2-934061494 .fill-N1{fill:#CDD6F4}.d2-934061494 .stroke-B2{stroke:#CBA6f7}.appendix text.text{fill:#CDD6F4}.md{--color-fg-default:#CDD6F4;--color-fg-muted:#BAC2DE;--color-fg-subtle:#A6ADC8;--color-canvas-default:#1E1E2E;--color-canvas-subtle:#313244;--color-border-default:#CBA6f7;--color-border-muted:#CBA6f7;--color-neutral-muted:#313244;--color-accent-fg:#CBA6f7;--color-accent-emphasis:#CBA6f7;--color-attention-subtle:#BAC2DE;--color-danger-fg:red}</style><g class="cDE= row_done"><g class="shape"><rect x="373" y="0" width="850" height="120" rx="10" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4,4;"/></g></g><g class="cDI= row_done"><g class="shape"><rect x="373" y="220" width="850" height="148" rx="10" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4,4;"/></g></g><g class="cmVoYXVs track_box"><g class="shape"><rect x="0" y="468" width="774" height="729" rx="12" stroke="#8c959f" fill="transparent" style="stroke-width:1;stroke-dasharray:5,5;"/></g><text x="387" y="491" fill="#CDD6F4" class="text-bold fill-N1" style="text-anchor:middle;font-size:18px">Fixes &amp; Rehaul</text></g><g class="ZmVhdHVyZXM= track_box"><g class="shape"><rect x="834" y="621" width="748" height="423" rx="12" stroke="#8c959f" fill="transparent" style="stroke-width:1;stroke-dasharray:5,5;"/></g><text x="1208" y="644" fill="#CDD6F4" class="text-bold fill-N1" style="text-anchor:middle;font-size:18px">Features</text></g><g class="cDEuYmFkZ2U= phase_done"><g class="shape"><rect x="393" y="20" width="310" height="80" rx="8" stroke="#484f58" fill="#6e7681" style="stroke-width:2;"/></g><text x="548" y="65.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Phase 1: Recompilation and Installers</text></g><g class="cDEuaXRlbXM= bullets"><g class="shape"></g><svg x="785.5" y="20" width="355" height="80" viewBox="0 0 355 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Portable C game code over N64 hardware shim</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Matching decompilation of all 5 regional ROMs</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Linux, Windows, and Android cartridge installers</text></g></svg></g><g class="cDIuYmFkZ2U= phase_done"><g class="shape"><rect x="393" y="240" width="310" height="108" rx="8" stroke="#484f58" fill="#6e7681" style="stroke-width:2;"/></g><text x="548" y="299.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Phase 2: 1.0 Native Port</text></g><g class="cDIuaXRlbXM= bullets"><g class="shape"></g><svg x="733" y="240" width="460" height="108" viewBox="0 0 460 108" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">64-bit native port, widescreen, unlocked framerate, render scale</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Mouse, keyboard, 4-player gamepads, native Options menus</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">1080p 60 FPS low-power optimization and codebase cleanup</text><rect x="15" y="95" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="102" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Shared crash reporter, uninstaller, and portable mode</text></g></svg></g><g class="cmVoYXVsLnIx row_active"><g class="shape"><rect x="18" y="501" width="738" height="112" rx="10" stroke="#2da44e" fill="transparent" style="stroke-width:2;"/></g></g><g class="cmVoYXVsLnIy row_active"><g class="shape"><rect x="18" y="631" width="738" height="112" rx="10" stroke="#2da44e" fill="transparent" style="stroke-width:2;"/></g></g><g class="cmVoYXVsLnIz row_planned"><g class="shape"><rect x="18" y="761" width="738" height="84" rx="10" stroke="#0969da" fill="transparent" style="stroke-width:1;"/></g></g><g class="cmVoYXVsLnI0 row_planned"><g class="shape"><rect x="18" y="863" width="738" height="84" rx="10" stroke="#0969da" fill="transparent" style="stroke-width:1;"/></g></g><g class="cmVoYXVsLnI1 row_planned"><g class="shape"><rect x="18" y="965" width="738" height="84" rx="10" stroke="#0969da" fill="transparent" style="stroke-width:1;"/></g></g><g class="cmVoYXVsLnI2 row_planned"><g class="shape"><rect x="18" y="1067" width="738" height="112" rx="10" stroke="#0969da" fill="transparent" style="stroke-width:1;"/></g></g><g class="ZmVhdHVyZXMuZjE= row_active"><g class="shape"><rect x="852" y="654" width="712" height="112" rx="10" stroke="#2da44e" fill="transparent" style="stroke-width:2;"/></g></g><g class="ZmVhdHVyZXMuZjI= row_active"><g class="shape"><rect x="852" y="784" width="712" height="112" rx="10" stroke="#2da44e" fill="transparent" style="stroke-width:2;"/></g></g><g class="ZmVhdHVyZXMuZjM= row_planned"><g class="shape"><rect x="852" y="914" width="712" height="112" rx="10" stroke="#0969da" fill="transparent" style="stroke-width:1;"/></g></g><g class="cmVoYXVsLnIxLmJhZGdl phase_active"><g class="shape"><rect x="34" y="517" width="260" height="80" rx="8" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;"/></g><text x="164" y="562.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Bugfixes &amp; Cleanup</text></g><g class="cmVoYXVsLnIxLml0ZW1z bullets"><g class="shape"></g><svg x="312" y="517" width="426" height="80" viewBox="0 0 426 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Live bugfixes, rendering polish, and regression sweeps</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">1080p 60 FPS low-power optimization and profiling</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Hardware, Steam Deck, Android, and controller verification</text></g></svg></g><g class="cmVoYXVsLnIyLmJhZGdl phase_active"><g class="shape"><rect x="34" y="647" width="260" height="80" rx="8" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;"/></g><text x="164" y="692.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Renderer Shim Replacement</text></g><g class="cmVoYXVsLnIyLml0ZW1z bullets"><g class="shape"></g><svg x="341.5" y="647" width="367" height="80" viewBox="0 0 367 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Replace fast3d, gfx, and render shims</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Direct native mesh, material, and light draw</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Move HUD, menus, and effects off N64 display lists</text></g></svg></g><g class="cmVoYXVsLnIzLmJhZGdl phase_planned"><g class="shape"><rect x="34" y="777" width="260" height="52" rx="8" stroke="#0550ae" fill="#0969da" style="stroke-width:2;"/></g><text x="164" y="808.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Asset Shim Replacement</text></g><g class="cmVoYXVsLnIzLml0ZW1z bullets"><g class="shape"></g><svg x="341.5" y="777" width="367" height="52" viewBox="0 0 367 52" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Replace assets and afile shims</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Load extracted packs directly through layered VFS</text></g></svg></g><g class="cmVoYXVsLnI0LmJhZGdl phase_planned"><g class="shape"><rect x="34" y="879" width="260" height="52" rx="8" stroke="#0550ae" fill="#0969da" style="stroke-width:2;"/></g><text x="164" y="910.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Input Shim Replacement</text></g><g class="cmVoYXVsLnI0Lml0ZW1z bullets"><g class="shape"></g><svg x="342.5" y="879" width="365" height="52" viewBox="0 0 365 52" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Replace input shim and N64 controller translation</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Native mouse, keyboard, and gamepad actions</text></g></svg></g><g class="cmVoYXVsLnI1LmJhZGdl phase_planned"><g class="shape"><rect x="34" y="981" width="260" height="52" rx="8" stroke="#0550ae" fill="#0969da" style="stroke-width:2;"/></g><text x="164" y="1012.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Audio Shim Replacement</text></g><g class="cmVoYXVsLnI1Lml0ZW1z bullets"><g class="shape"></g><svg x="366" y="981" width="318" height="52" viewBox="0 0 318 52" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Replace audio, audio_abi, and mixer shims</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Direct host-clock native audio mixer</text></g></svg></g><g class="cmVoYXVsLnI2LmJhZGdl phase_planned"><g class="shape"><rect x="34" y="1083" width="260" height="80" rx="8" stroke="#0550ae" fill="#0969da" style="stroke-width:2;"/></g><text x="164" y="1128.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Core &amp; OS Shim Replacement</text></g><g class="cmVoYXVsLnI2Lml0ZW1z bullets"><g class="shape"></g><svg x="319" y="1083" width="412" height="80" viewBox="0 0 412 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Replace core, os, boot, and debug shims</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Drop guest RDRAM, pin tables, and MMIO/PI/SI/VI queues</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Fixed native simulation tick and delete shim/</text></g></svg></g><g class="ZmVhdHVyZXMuZjEuYmFkZ2U= phase_active"><g class="shape"><rect x="868" y="670" width="260" height="80" rx="8" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;"/></g><text x="998" y="715.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Enhancements &amp; Additions</text></g><g class="ZmVhdHVyZXMuZjEuaXRlbXM= bullets"><g class="shape"></g><svg x="1144" y="670" width="404" height="80" viewBox="0 0 404 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Visual, audio, HUD, Enhanced AI, and QoL upgrades</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">In-game options, profiles, and modern input polish</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Platform installers, crash reporting, and launcher polish</text></g></svg></g><g class="ZmVhdHVyZXMuZjIuYmFkZ2U= phase_active"><g class="shape"><rect x="868" y="800" width="260" height="80" rx="8" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;"/></g><text x="998" y="845.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Mod Support</text></g><g class="ZmVhdHVyZXMuZjIuaXRlbXM= bullets"><g class="shape"></g><svg x="1149.5" y="800" width="379" height="80" viewBox="0 0 379 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Layered pack VFS overriding maps, assets, and rules</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Declarative weapon, arena, and mode registries</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Sandboxed mod VM for custom gameplay logic</text></g></svg></g><g class="ZmVhdHVyZXMuZjMuYmFkZ2U= phase_planned"><g class="shape"><rect x="868" y="930" width="260" height="80" rx="8" stroke="#0550ae" fill="#0969da" style="stroke-width:2;"/></g><text x="998" y="975.5" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Online Multiplayer</text></g><g class="ZmVhdHVyZXMuZjMuaXRlbXM= bullets"><g class="shape"></g><svg x="1156" y="930" width="366" height="80" viewBox="0 0 366 80" overflow="hidden"><g class="md md-native"><rect x="15" y="11" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="18" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Listen and dedicated servers over UDP</text><rect x="15" y="39" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="46" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Input prediction, rollback netcode, and snapshots</text><rect x="15" y="67" width="5" height="5" rx="2.5" class="fill-N1" fill="#CDD6F4"/><text x="32" y="74" class="md-text text fill-N1" fill="#CDD6F4" font-size="16" xml:space="preserve">Native in-game server browser and lobbies</text></g></svg></g><g class="KHAxIC0mZ3Q7IHAyKVswXQ=="><marker id="mk-934061494-1yw0eo4_" markerWidth="10" markerHeight="12" refX="7" refY="6" viewBox="0 0 10 12" orient="auto" markerUnits="userSpaceOnUse"><polygon points="0,0 10,6 0,12" fill="#8c959f" class="connection" stroke-width="2"/></marker><path d="M 797.5 121.5 C 797.5 160 797.5 180 797.5 216.5" stroke="#8c959f" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-934061494-1yw0eo4_)" mask="url(#d2-934061494)"/></g><g class="KHAyIC0mZ3Q7IGZlYXR1cmVzKVswXQ=="><path d="M 1043.436262 368.432609 C 1174.800049 408 1208 458.600006 1208 617.5" stroke="#8c959f" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-934061494-1yw0eo4_)" mask="url(#d2-934061494)"/></g><g class="KHAyIC0mZ3Q7IHJlaGF1bClbMF0="><path d="M 551.563738 368.432609 C 420.200012 408 387 428 387 464.5" stroke="#8c959f" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-934061494-1yw0eo4_)" mask="url(#d2-934061494)"/></g><mask id="d2-934061494" maskUnits="userSpaceOnUse" x="-25" y="-25" width="1632" height="1247"><rect x="-25" y="-25" width="1632" height="1247" fill="white"/></mask></svg></svg>
+<?xml version="1.0" encoding="utf-8"?><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-d2-version="v0.7.1-HEAD" preserveAspectRatio="xMinYMin meet" viewBox="0 0 1689 1968"><svg class="d2-793049942 d2-svg" width="1689" height="1968" viewBox="-26 -26 1689 1968"><rect x="-26.000000" y="-26.000000" width="1689.000000" height="1968.000000" rx="0.000000" fill="transparent" stroke-width="0" /><style type="text/css"><![CDATA[
+.d2-793049942 .text {
+	font-family: "d2-793049942-font-regular";
+}
+@font-face {
+	font-family: d2-793049942-font-regular;
+	src: url("data:application/font-woff;base64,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");
+}
+@font-face {
+	font-family: d2-793049942-font-semibold;
+	src: url("data:application/font-woff;base64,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");
+}
+.d2-793049942 .text-bold {
+	font-family: "d2-793049942-font-bold";
+}
+@font-face {
+	font-family: d2-793049942-font-bold;
+	src: url("data:application/font-woff;base64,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");
+}]]></style><style type="text/css"><![CDATA[.shape {
+  shape-rendering: geometricPrecision;
+  stroke-linejoin: round;
+}
+.connection {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.blend {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+
+		.d2-793049942 .fill-N1{fill:#CDD6F4;}
+		.d2-793049942 .fill-N2{fill:#BAC2DE;}
+		.d2-793049942 .fill-N3{fill:#A6ADC8;}
+		.d2-793049942 .fill-N4{fill:#585B70;}
+		.d2-793049942 .fill-N5{fill:#45475A;}
+		.d2-793049942 .fill-N6{fill:#313244;}
+		.d2-793049942 .fill-N7{fill:#1E1E2E;}
+		.d2-793049942 .fill-B1{fill:#CBA6f7;}
+		.d2-793049942 .fill-B2{fill:#CBA6f7;}
+		.d2-793049942 .fill-B3{fill:#6C7086;}
+		.d2-793049942 .fill-B4{fill:#585B70;}
+		.d2-793049942 .fill-B5{fill:#45475A;}
+		.d2-793049942 .fill-B6{fill:#313244;}
+		.d2-793049942 .fill-AA2{fill:#f38BA8;}
+		.d2-793049942 .fill-AA4{fill:#45475A;}
+		.d2-793049942 .fill-AA5{fill:#313244;}
+		.d2-793049942 .fill-AB4{fill:#45475A;}
+		.d2-793049942 .fill-AB5{fill:#313244;}
+		.d2-793049942 .stroke-N1{stroke:#CDD6F4;}
+		.d2-793049942 .stroke-N2{stroke:#BAC2DE;}
+		.d2-793049942 .stroke-N3{stroke:#A6ADC8;}
+		.d2-793049942 .stroke-N4{stroke:#585B70;}
+		.d2-793049942 .stroke-N5{stroke:#45475A;}
+		.d2-793049942 .stroke-N6{stroke:#313244;}
+		.d2-793049942 .stroke-N7{stroke:#1E1E2E;}
+		.d2-793049942 .stroke-B1{stroke:#CBA6f7;}
+		.d2-793049942 .stroke-B2{stroke:#CBA6f7;}
+		.d2-793049942 .stroke-B3{stroke:#6C7086;}
+		.d2-793049942 .stroke-B4{stroke:#585B70;}
+		.d2-793049942 .stroke-B5{stroke:#45475A;}
+		.d2-793049942 .stroke-B6{stroke:#313244;}
+		.d2-793049942 .stroke-AA2{stroke:#f38BA8;}
+		.d2-793049942 .stroke-AA4{stroke:#45475A;}
+		.d2-793049942 .stroke-AA5{stroke:#313244;}
+		.d2-793049942 .stroke-AB4{stroke:#45475A;}
+		.d2-793049942 .stroke-AB5{stroke:#313244;}
+		.d2-793049942 .background-color-N1{background-color:#CDD6F4;}
+		.d2-793049942 .background-color-N2{background-color:#BAC2DE;}
+		.d2-793049942 .background-color-N3{background-color:#A6ADC8;}
+		.d2-793049942 .background-color-N4{background-color:#585B70;}
+		.d2-793049942 .background-color-N5{background-color:#45475A;}
+		.d2-793049942 .background-color-N6{background-color:#313244;}
+		.d2-793049942 .background-color-N7{background-color:#1E1E2E;}
+		.d2-793049942 .background-color-B1{background-color:#CBA6f7;}
+		.d2-793049942 .background-color-B2{background-color:#CBA6f7;}
+		.d2-793049942 .background-color-B3{background-color:#6C7086;}
+		.d2-793049942 .background-color-B4{background-color:#585B70;}
+		.d2-793049942 .background-color-B5{background-color:#45475A;}
+		.d2-793049942 .background-color-B6{background-color:#313244;}
+		.d2-793049942 .background-color-AA2{background-color:#f38BA8;}
+		.d2-793049942 .background-color-AA4{background-color:#45475A;}
+		.d2-793049942 .background-color-AA5{background-color:#313244;}
+		.d2-793049942 .background-color-AB4{background-color:#45475A;}
+		.d2-793049942 .background-color-AB5{background-color:#313244;}
+		.d2-793049942 .color-N1{color:#CDD6F4;}
+		.d2-793049942 .color-N2{color:#BAC2DE;}
+		.d2-793049942 .color-N3{color:#A6ADC8;}
+		.d2-793049942 .color-N4{color:#585B70;}
+		.d2-793049942 .color-N5{color:#45475A;}
+		.d2-793049942 .color-N6{color:#313244;}
+		.d2-793049942 .color-N7{color:#1E1E2E;}
+		.d2-793049942 .color-B1{color:#CBA6f7;}
+		.d2-793049942 .color-B2{color:#CBA6f7;}
+		.d2-793049942 .color-B3{color:#6C7086;}
+		.d2-793049942 .color-B4{color:#585B70;}
+		.d2-793049942 .color-B5{color:#45475A;}
+		.d2-793049942 .color-B6{color:#313244;}
+		.d2-793049942 .color-AA2{color:#f38BA8;}
+		.d2-793049942 .color-AA4{color:#45475A;}
+		.d2-793049942 .color-AA5{color:#313244;}
+		.d2-793049942 .color-AB4{color:#45475A;}
+		.d2-793049942 .color-AB5{color:#313244;}.appendix text.text{fill:#CDD6F4}.md{--color-fg-default:#CDD6F4;--color-fg-muted:#BAC2DE;--color-fg-subtle:#A6ADC8;--color-canvas-default:#1E1E2E;--color-canvas-subtle:#313244;--color-border-default:#CBA6f7;--color-border-muted:#CBA6f7;--color-neutral-muted:#313244;--color-accent-fg:#CBA6f7;--color-accent-emphasis:#CBA6f7;--color-attention-subtle:#BAC2DE;--color-danger-fg:red;}.sketch-overlay-B1{fill:url(#streaks-normal-d2-793049942);mix-blend-mode:color-burn}.sketch-overlay-B2{fill:url(#streaks-normal-d2-793049942);mix-blend-mode:color-burn}.sketch-overlay-B3{fill:url(#streaks-dark-d2-793049942);mix-blend-mode:overlay}.sketch-overlay-B4{fill:url(#streaks-dark-d2-793049942);mix-blend-mode:overlay}.sketch-overlay-B5{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-B6{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-AA2{fill:url(#streaks-normal-d2-793049942);mix-blend-mode:color-burn}.sketch-overlay-AA4{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-AA5{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-AB4{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-AB5{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-N1{fill:url(#streaks-normal-d2-793049942);mix-blend-mode:color-burn}.sketch-overlay-N2{fill:url(#streaks-normal-d2-793049942);mix-blend-mode:color-burn}.sketch-overlay-N3{fill:url(#streaks-normal-d2-793049942);mix-blend-mode:color-burn}.sketch-overlay-N4{fill:url(#streaks-dark-d2-793049942);mix-blend-mode:overlay}.sketch-overlay-N5{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-N6{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.sketch-overlay-N7{fill:url(#streaks-darker-d2-793049942);mix-blend-mode:lighten}.light-code{display: none}.dark-code{display: block}]]></style><style type="text/css">.d2-793049942 .md em,
+.d2-793049942 .md dfn {
+  font-family: "d2-793049942-font-italic";
+}
+
+.d2-793049942 .md b,
+.d2-793049942 .md strong {
+  font-family: "d2-793049942-font-bold";
+}
+
+.d2-793049942 .md code,
+.d2-793049942 .md kbd,
+.d2-793049942 .md pre,
+.d2-793049942 .md samp {
+  font-family: "d2-793049942-font-mono";
+  font-size: 1em;
+}
+
+.d2-793049942 .md {
+  tab-size: 4;
+}
+
+/* variables are provided in d2renderers/d2svg/d2svg.go */
+
+.d2-793049942 .md {
+  -ms-text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  margin: 0;
+  background-color: transparent; /* we don't want to define the background color */
+  font-family: "d2-793049942-font-regular";
+  font-size: 16px;
+  line-height: 1.5;
+  word-wrap: break-word;
+}
+
+.d2-793049942 .md details,
+.d2-793049942 .md figcaption,
+.d2-793049942 .md figure {
+  display: block;
+}
+
+.d2-793049942 .md summary {
+  display: list-item;
+}
+
+.d2-793049942 .md [hidden] {
+  display: none !important;
+}
+
+.d2-793049942 .md a {
+  background-color: transparent;
+  color: var(--color-accent-fg);
+  text-decoration: none;
+}
+
+.d2-793049942 .md a:active,
+.d2-793049942 .md a:hover {
+  outline-width: 0;
+}
+
+.d2-793049942 .md abbr[title] {
+  border-bottom: none;
+  text-decoration: underline dotted;
+}
+
+.d2-793049942 .md dfn {
+  font-style: italic;
+}
+
+.d2-793049942 .md h1 {
+  margin: 0.67em 0;
+  padding-bottom: 0.3em;
+  font-size: 2em;
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+.d2-793049942 .md mark {
+  background-color: var(--color-attention-subtle);
+  color: var(--color-text-primary);
+}
+
+.d2-793049942 .md small {
+  font-size: 90%;
+}
+
+.d2-793049942 .md sub,
+.d2-793049942 .md sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+.d2-793049942 .md sub {
+  bottom: -0.25em;
+}
+
+.d2-793049942 .md sup {
+  top: -0.5em;
+}
+
+.d2-793049942 .md img {
+  border-style: none;
+  max-width: 100%;
+  box-sizing: content-box;
+  background-color: var(--color-canvas-default);
+}
+
+.d2-793049942 .md figure {
+  margin: 1em 40px;
+}
+
+.d2-793049942 .md hr {
+  box-sizing: content-box;
+  overflow: hidden;
+  background: transparent;
+  border-bottom: 1px solid var(--color-border-muted);
+  height: 0.25em;
+  padding: 0;
+  margin: 24px 0;
+  background-color: var(--color-border-default);
+  border: 0;
+}
+
+.d2-793049942 .md input {
+  font: inherit;
+  margin: 0;
+  overflow: visible;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.d2-793049942 .md [type="button"],
+.d2-793049942 .md [type="reset"],
+.d2-793049942 .md [type="submit"] {
+  -webkit-appearance: button;
+}
+
+.d2-793049942 .md [type="button"]::-moz-focus-inner,
+.d2-793049942 .md [type="reset"]::-moz-focus-inner,
+.d2-793049942 .md [type="submit"]::-moz-focus-inner {
+  border-style: none;
+  padding: 0;
+}
+
+.d2-793049942 .md [type="button"]:-moz-focusring,
+.d2-793049942 .md [type="reset"]:-moz-focusring,
+.d2-793049942 .md [type="submit"]:-moz-focusring {
+  outline: 1px dotted ButtonText;
+}
+
+.d2-793049942 .md [type="checkbox"],
+.d2-793049942 .md [type="radio"] {
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.d2-793049942 .md [type="number"]::-webkit-inner-spin-button,
+.d2-793049942 .md [type="number"]::-webkit-outer-spin-button {
+  height: auto;
+}
+
+.d2-793049942 .md [type="search"] {
+  -webkit-appearance: textfield;
+  outline-offset: -2px;
+}
+
+.d2-793049942 .md [type="search"]::-webkit-search-cancel-button,
+.d2-793049942 .md [type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+.d2-793049942 .md ::-webkit-input-placeholder {
+  color: inherit;
+  opacity: 0.54;
+}
+
+.d2-793049942 .md ::-webkit-file-upload-button {
+  -webkit-appearance: button;
+  font: inherit;
+}
+
+.d2-793049942 .md a:hover {
+  text-decoration: underline;
+}
+
+.d2-793049942 .md hr::before {
+  display: table;
+  content: "";
+}
+
+.d2-793049942 .md hr::after {
+  display: table;
+  clear: both;
+  content: "";
+}
+
+.d2-793049942 .md table {
+  border-spacing: 0;
+  border-collapse: collapse;
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+}
+
+.d2-793049942 .md td,
+.d2-793049942 .md th {
+  padding: 0;
+}
+
+.d2-793049942 .md details summary {
+  cursor: pointer;
+}
+
+.d2-793049942 .md details:not([open]) > *:not(summary) {
+  display: none !important;
+}
+
+.d2-793049942 .md kbd {
+  display: inline-block;
+  padding: 3px 5px;
+  color: var(--color-fg-default);
+  vertical-align: middle;
+  background-color: var(--color-canvas-subtle);
+  border: solid 1px var(--color-neutral-muted);
+  border-bottom-color: var(--color-neutral-muted);
+  border-radius: 6px;
+  box-shadow: inset 0 -1px 0 var(--color-neutral-muted);
+}
+
+.d2-793049942 .md h1,
+.d2-793049942 .md h2,
+.d2-793049942 .md h3,
+.d2-793049942 .md h4,
+.d2-793049942 .md h5,
+.d2-793049942 .md h6 {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-weight: 400;
+  line-height: 1.25;
+  font-family: "d2-793049942-font-semibold";
+}
+
+.d2-793049942 .md h2 {
+  padding-bottom: 0.3em;
+  font-size: 1.5em;
+  border-bottom: 1px solid var(--color-border-muted);
+}
+
+.d2-793049942 .md h3 {
+  font-size: 1.25em;
+}
+
+.d2-793049942 .md h4 {
+  font-size: 1em;
+}
+
+.d2-793049942 .md h5 {
+  font-size: 0.875em;
+}
+
+.d2-793049942 .md h6 {
+  font-size: 0.85em;
+  color: var(--color-fg-muted);
+}
+
+.d2-793049942 .md p {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.d2-793049942 .md blockquote {
+  margin: 0;
+  padding: 0 1em;
+  color: var(--color-fg-muted);
+  border-left: 0.25em solid var(--color-border-default);
+}
+
+.d2-793049942 .md ul,
+.d2-793049942 .md ol {
+  margin-top: 0;
+  margin-bottom: 0;
+  padding-left: 2em;
+}
+
+.d2-793049942 .md ol ol,
+.d2-793049942 .md ul ol {
+  list-style-type: lower-roman;
+}
+
+.d2-793049942 .md ul ul ol,
+.d2-793049942 .md ul ol ol,
+.d2-793049942 .md ol ul ol,
+.d2-793049942 .md ol ol ol {
+  list-style-type: lower-alpha;
+}
+
+.d2-793049942 .md dd {
+  margin-left: 0;
+}
+
+.d2-793049942 .md pre {
+  margin-top: 0;
+  margin-bottom: 0;
+  word-wrap: normal;
+}
+
+.d2-793049942 .md ::placeholder {
+  color: var(--color-fg-subtle);
+  opacity: 1;
+}
+
+.d2-793049942 .md input::-webkit-outer-spin-button,
+.d2-793049942 .md input::-webkit-inner-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.d2-793049942 .md::before {
+  display: table;
+  content: "";
+}
+
+.d2-793049942 .md::after {
+  display: table;
+  clear: both;
+  content: "";
+}
+
+.d2-793049942 .md > *:first-child {
+  margin-top: 0 !important;
+}
+
+.d2-793049942 .md > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+.d2-793049942 .md a:not([href]) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.d2-793049942 .md .absent {
+  color: var(--color-danger-fg);
+}
+
+.d2-793049942 .md .anchor {
+  float: left;
+  padding-right: 4px;
+  margin-left: -20px;
+  line-height: 1;
+}
+
+.d2-793049942 .md .anchor:focus {
+  outline: none;
+}
+
+.d2-793049942 .md p,
+.d2-793049942 .md blockquote,
+.d2-793049942 .md ul,
+.d2-793049942 .md ol,
+.d2-793049942 .md dl,
+.d2-793049942 .md table,
+.d2-793049942 .md pre,
+.d2-793049942 .md details {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.d2-793049942 .md blockquote > :first-child {
+  margin-top: 0;
+}
+
+.d2-793049942 .md blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.d2-793049942 .md sup > a::before {
+  content: "[";
+}
+
+.d2-793049942 .md sup > a::after {
+  content: "]";
+}
+
+.d2-793049942 .md h1:hover .anchor,
+.d2-793049942 .md h2:hover .anchor,
+.d2-793049942 .md h3:hover .anchor,
+.d2-793049942 .md h4:hover .anchor,
+.d2-793049942 .md h5:hover .anchor,
+.d2-793049942 .md h6:hover .anchor {
+  text-decoration: none;
+}
+
+.d2-793049942 .md h1 tt,
+.d2-793049942 .md h1 code,
+.d2-793049942 .md h2 tt,
+.d2-793049942 .md h2 code,
+.d2-793049942 .md h3 tt,
+.d2-793049942 .md h3 code,
+.d2-793049942 .md h4 tt,
+.d2-793049942 .md h4 code,
+.d2-793049942 .md h5 tt,
+.d2-793049942 .md h5 code,
+.d2-793049942 .md h6 tt,
+.d2-793049942 .md h6 code {
+  padding: 0 0.2em;
+  font-size: inherit;
+}
+
+.d2-793049942 .md ul.no-list,
+.d2-793049942 .md ol.no-list {
+  padding: 0;
+  list-style-type: none;
+}
+
+.d2-793049942 .md ol[type="1"] {
+  list-style-type: decimal;
+}
+
+.d2-793049942 .md ol[type="a"] {
+  list-style-type: lower-alpha;
+}
+
+.d2-793049942 .md ol[type="i"] {
+  list-style-type: lower-roman;
+}
+
+.d2-793049942 .md div > ol:not([type]) {
+  list-style-type: decimal;
+}
+
+.d2-793049942 .md ul ul,
+.d2-793049942 .md ul ol,
+.d2-793049942 .md ol ol,
+.d2-793049942 .md ol ul {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.d2-793049942 .md li > p {
+  margin-top: 16px;
+}
+
+.d2-793049942 .md li + li {
+  margin-top: 0.25em;
+}
+
+.d2-793049942 .md dl {
+  padding: 0;
+}
+
+.d2-793049942 .md dl dt {
+  padding: 0;
+  margin-top: 16px;
+  font-size: 1em;
+  font-style: italic;
+  font-family: "d2-793049942-font-semibold";
+}
+
+.d2-793049942 .md dl dd {
+  padding: 0 16px;
+  margin-bottom: 16px;
+}
+
+.d2-793049942 .md table th {
+  font-family: "d2-793049942-font-semibold";
+}
+
+.d2-793049942 .md table th,
+.d2-793049942 .md table td {
+  padding: 6px 13px;
+  border: 1px solid var(--color-border-default);
+}
+
+.d2-793049942 .md table tr {
+  background-color: var(--color-canvas-default);
+  border-top: 1px solid var(--color-border-muted);
+}
+
+.d2-793049942 .md table tr:nth-child(2n) {
+  background-color: var(--color-canvas-subtle);
+}
+
+.d2-793049942 .md table img {
+  background-color: transparent;
+}
+
+.d2-793049942 .md img[align="right"] {
+  padding-left: 20px;
+}
+
+.d2-793049942 .md img[align="left"] {
+  padding-right: 20px;
+}
+
+.d2-793049942 .md span.frame {
+  display: block;
+  overflow: hidden;
+}
+
+.d2-793049942 .md span.frame > span {
+  display: block;
+  float: left;
+  width: auto;
+  padding: 7px;
+  margin: 13px 0 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-default);
+}
+
+.d2-793049942 .md span.frame span img {
+  display: block;
+  float: left;
+}
+
+.d2-793049942 .md span.frame span span {
+  display: block;
+  padding: 5px 0 0;
+  clear: both;
+  color: var(--color-fg-default);
+}
+
+.d2-793049942 .md span.align-center {
+  display: block;
+  overflow: hidden;
+  clear: both;
+}
+
+.d2-793049942 .md span.align-center > span {
+  display: block;
+  margin: 13px auto 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+.d2-793049942 .md span.align-center span img {
+  margin: 0 auto;
+  text-align: center;
+}
+
+.d2-793049942 .md span.align-right {
+  display: block;
+  overflow: hidden;
+  clear: both;
+}
+
+.d2-793049942 .md span.align-right > span {
+  display: block;
+  margin: 13px 0 0;
+  overflow: hidden;
+  text-align: right;
+}
+
+.d2-793049942 .md span.align-right span img {
+  margin: 0;
+  text-align: right;
+}
+
+.d2-793049942 .md span.float-left {
+  display: block;
+  float: left;
+  margin-right: 13px;
+  overflow: hidden;
+}
+
+.d2-793049942 .md span.float-left span {
+  margin: 13px 0 0;
+}
+
+.d2-793049942 .md span.float-right {
+  display: block;
+  float: right;
+  margin-left: 13px;
+  overflow: hidden;
+}
+
+.d2-793049942 .md span.float-right > span {
+  display: block;
+  margin: 13px auto 0;
+  overflow: hidden;
+  text-align: right;
+}
+
+.d2-793049942 .md code,
+.d2-793049942 .md tt {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  background-color: var(--color-neutral-muted);
+  border-radius: 6px;
+}
+
+.d2-793049942 .md code br,
+.d2-793049942 .md tt br {
+  display: none;
+}
+
+.d2-793049942 .md del code {
+  text-decoration: inherit;
+}
+
+.d2-793049942 .md pre code {
+  font-size: 100%;
+}
+
+.d2-793049942 .md pre > code {
+  padding: 0;
+  margin: 0;
+  word-break: normal;
+  white-space: pre;
+  background: transparent;
+  border: 0;
+}
+
+.d2-793049942 .md .highlight {
+  margin-bottom: 16px;
+}
+
+.d2-793049942 .md .highlight pre {
+  margin-bottom: 0;
+  word-break: normal;
+}
+
+.d2-793049942 .md .highlight pre,
+.d2-793049942 .md pre {
+  padding: 16px;
+  overflow: auto;
+  font-size: 85%;
+  line-height: 1.45;
+  background-color: var(--color-canvas-subtle);
+  border-radius: 6px;
+}
+
+.d2-793049942 .md pre code,
+.d2-793049942 .md pre tt {
+  display: inline;
+  max-width: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  line-height: inherit;
+  word-wrap: normal;
+  background-color: transparent;
+  border: 0;
+}
+
+.d2-793049942 .md .csv-data td,
+.d2-793049942 .md .csv-data th {
+  padding: 5px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.d2-793049942 .md .csv-data .blob-num {
+  padding: 10px 8px 9px;
+  text-align: right;
+  background: var(--color-canvas-default);
+  border: 0;
+}
+
+.d2-793049942 .md .csv-data tr {
+  border-top: 0;
+}
+
+.d2-793049942 .md .csv-data th {
+  font-family: "d2-793049942-font-semibold";
+  background: var(--color-canvas-subtle);
+  border-top: 0;
+}
+
+.d2-793049942 .md .footnotes {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  border-top: 1px solid var(--color-border-default);
+}
+
+.d2-793049942 .md .footnotes ol {
+  padding-left: 16px;
+}
+
+.d2-793049942 .md .footnotes li {
+  position: relative;
+}
+
+.d2-793049942 .md .footnotes li:target::before {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  bottom: -8px;
+  left: -24px;
+  pointer-events: none;
+  content: "";
+  border: 2px solid var(--color-accent-emphasis);
+  border-radius: 6px;
+}
+
+.d2-793049942 .md .footnotes li:target {
+  color: var(--color-fg-default);
+}
+
+.d2-793049942 .md .task-list-item {
+  list-style-type: none;
+}
+
+.d2-793049942 .md .task-list-item label {
+  font-weight: 400;
+}
+
+.d2-793049942 .md .task-list-item.enabled label {
+  cursor: pointer;
+}
+
+.d2-793049942 .md .task-list-item + .task-list-item {
+  margin-top: 3px;
+}
+
+.d2-793049942 .md .task-list-item .handle {
+  display: none;
+}
+
+.d2-793049942 .md .task-list-item-checkbox {
+  margin: 0 0.2em 0.25em -1.6em;
+  vertical-align: middle;
+}
+
+.d2-793049942 .md .contains-task-list:dir(rtl) .task-list-item-checkbox {
+  margin: 0 -1.6em 0.25em 0.2em;
+}
+</style><g class="cDE= row_done"><g class="shape" ><rect x="394.000000" y="0.000000" width="850.000000" height="120.000000" rx="10.000000" stroke="#2da44e" fill="transparent" style="stroke-width:2;" /></g></g><g class="cDI= row_done"><g class="shape" ><rect x="394.000000" y="220.000000" width="850.000000" height="120.000000" rx="10.000000" stroke="#2da44e" fill="transparent" style="stroke-width:2;" /></g></g><g class="cDM= row_done"><g class="shape" ><rect x="394.000000" y="440.000000" width="850.000000" height="120.000000" rx="10.000000" stroke="#2da44e" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVs track_box"><g class="shape" ><rect x="0.000000" y="660.000000" width="790.000000" height="1256.000000" rx="12.000000" stroke="#8c959f" fill="transparent" style="stroke-width:1;stroke-dasharray:5.000000,5.000000;" /></g><text x="395.000000" y="683.000000" fill="#CDD6F4" class="text-bold fill-N1" style="text-anchor:middle;font-size:18px">Engine Rehaul &amp; Shim Purge</text></g><g class="ZmVhdHVyZXM= track_box"><g class="shape" ><rect x="850.000000" y="980.000000" width="787.000000" height="616.000000" rx="12.000000" stroke="#8c959f" fill="transparent" style="stroke-width:1;stroke-dasharray:5.000000,5.000000;" /></g><text x="1243.500000" y="1003.000000" fill="#CDD6F4" class="text-bold fill-N1" style="text-anchor:middle;font-size:18px">Features &amp; Post-1.0</text></g><g class="cDEuYmFkZ2U= phase_done"><g class="shape" ><rect x="414.000000" y="20.000000" width="310.000000" height="80.000000" rx="8.000000" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;" /></g><text x="569.000000" y="65.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Phase 1: Regional Decompilation</text></g><g class="cDEuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="797.000000" y="20.000000" width="374" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Matching C decompilation of all 5 regional ROMs</li>
+<li>Portable 64-bit game code over N64 hardware shim</li>
+<li>Automated ABI, UB, and lockstep parity verification</li>
+</ul>
+</div></foreignObject></g></g><g class="cDIuYmFkZ2U= phase_done"><g class="shape" ><rect x="414.000000" y="240.000000" width="310.000000" height="80.000000" rx="8.000000" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;" /></g><text x="569.000000" y="285.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Phase 2: Cross-Platform Packaging</text></g><g class="cDIuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="763.000000" y="240.000000" width="442" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Linux, Windows, and Android installers plus portable archives</li>
+<li>Built-in crash reporter, uninstaller, and ROM setup flow</li>
+<li>Quiver Launcher and RecompLauncher onboarding</li>
+</ul>
+</div></foreignObject></g></g><g class="cDMuYmFkZ2U= phase_done"><g class="shape" ><rect x="414.000000" y="460.000000" width="310.000000" height="80.000000" rx="8.000000" stroke="#1a7f37" fill="#2da44e" style="stroke-width:2;" /></g><text x="569.000000" y="505.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Phase 3: 1.0 Native Port Launch</text></g><g class="cDMuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="752.000000" y="460.000000" width="464" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Widescreen, ultrawide, unlocked framerate, VRR, render scale</li>
+<li>Mouse, keyboard, 4-player gamepads, and native Options menus</li>
+<li>Dynamic weapon and lava lighting plus public 1.0 launch</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnIx row_active"><g class="shape" ><rect x="16.000000" y="693.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnIy row_active"><g class="shape" ><rect x="16.000000" y="821.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnIz row_active"><g class="shape" ><rect x="16.000000" y="949.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnI0 row_active"><g class="shape" ><rect x="16.000000" y="1077.000000" width="758.000000" height="93.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnI1 row_active"><g class="shape" ><rect x="16.000000" y="1186.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnI2 row_planned"><g class="shape" ><rect x="16.000000" y="1314.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="cmVoYXVsLnI3 row_active"><g class="shape" ><rect x="16.000000" y="1442.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnI4 row_active"><g class="shape" ><rect x="16.000000" y="1570.000000" width="758.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="cmVoYXVsLnI5 row_planned"><g class="shape" ><rect x="16.000000" y="1698.000000" width="758.000000" height="93.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="cmVoYXVsLnIxMA== row_planned"><g class="shape" ><rect x="16.000000" y="1807.000000" width="758.000000" height="93.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="ZmVhdHVyZXMuZjE= row_active"><g class="shape" ><rect x="866.000000" y="1013.000000" width="755.000000" height="112.000000" rx="10.000000" stroke="#0969da" fill="transparent" style="stroke-width:2;" /></g></g><g class="ZmVhdHVyZXMuZjI= row_planned"><g class="shape" ><rect x="866.000000" y="1141.000000" width="755.000000" height="93.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="ZmVhdHVyZXMuZjM= row_planned"><g class="shape" ><rect x="866.000000" y="1250.000000" width="755.000000" height="93.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="ZmVhdHVyZXMuZjQ= row_planned"><g class="shape" ><rect x="866.000000" y="1359.000000" width="755.000000" height="93.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="ZmVhdHVyZXMuZjU= row_planned"><g class="shape" ><rect x="866.000000" y="1468.000000" width="755.000000" height="112.000000" rx="10.000000" stroke="#6e7681" fill="transparent" style="stroke-width:1;stroke-dasharray:4.000000,4.000000;" /></g></g><g class="cmVoYXVsLnIxLmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="709.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="754.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Post-Launch Fixes &amp; Polish</text></g><g class="cmVoYXVsLnIxLml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="323.500000" y="709.000000" width="429" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Immediate GitHub issue triage and regression fixes</li>
+<li>Remaining 3D geometry seam and weapon viewmodel fixes</li>
+<li>Desktop, Steam Deck, Android, and controller verification</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnIyLmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="837.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="882.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Test Pyramid &amp; Fast CI</text></g><g class="cmVoYXVsLnIyLml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="330.000000" y="837.000000" width="416" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Layer 1 unit tests under 100ms run on every build</li>
+<li>Layer 2 vertical slices for graphics, FPS, audio, and menus</li>
+<li>Layer 3 state, mode, 1P/2P trial, weapon, and level matrix</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnIzLmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="965.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="1010.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">120 FPS &amp; Low-End Tuning</text></g><g class="cmVoYXVsLnIzLml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="324.500000" y="965.000000" width="427" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>120 FPS minimum target across 1080p, 4K, and 8K (AA off)</li>
+<li>256 MiB RAM footprint cuts: lazy ADPCM and surface reuse</li>
+<li>Split-screen render scale and world seal GPU optimizations</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnI0LmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="1093.000000" width="270.000000" height="61.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="1129.000000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">UI &amp; HUD Shim Removal</text></g><g class="cmVoYXVsLnI0Lml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="335.000000" y="1097.500000" width="406" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Move 2D fills, borders, menus, fonts, and HUD off Fast3D</li>
+<li>Unified native widescreen placement across all screens</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnI1LmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="1202.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="1247.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Fast3D Graphics Shim Purge</text></g><g class="cmVoYXVsLnI1Lml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="330.000000" y="1202.000000" width="416" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Native renderer seam for meshes, textures, combiner, fog</li>
+<li>Move sky, static rooms, actors, and effects off display lists</li>
+<li>Delete fast3d and gfx shims in full</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnI2LmJhZGdl phase_planned"><g class="shape" ><rect x="32.000000" y="1330.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="167.000000" y="1375.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Lighting &amp; Dynamic Shadows</text></g><g class="cmVoYXVsLnI2Lml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="323.500000" y="1330.000000" width="429" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Real geometric shadow maps after Fast3D purge completes</li>
+<li>Level lights, explosions, muzzle flashes, lava, and FPS gun</li>
+<li>Configurable Off, Low, and High shadow quality tiers</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnI3LmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="1458.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="1503.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Audio Shim Removal</text></g><g class="cmVoYXVsLnI3Lml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="321.500000" y="1458.000000" width="433" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Retire RSP audio HLE and dead SDK audio library</li>
+<li>Host-clock native mixer with soft limiter and rate telemetry</li>
+<li>Deterministic WAV capture hook for audio regression checks</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnI4LmJhZGdl phase_active"><g class="shape" ><rect x="32.000000" y="1586.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="167.000000" y="1631.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">OS &amp; Scheduler Shim Removal</text></g><g class="cmVoYXVsLnI4Lml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="328.000000" y="1586.000000" width="420" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Retire interrupt pairs, cache stubs, and dead N64 OS calls</li>
+<li>Replace guest threads, queues, timers, and VI event hooks</li>
+<li>Fixed native simulation tick across gameplay and menus</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnI5LmJhZGdl phase_planned"><g class="shape" ><rect x="32.000000" y="1714.000000" width="270.000000" height="61.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="167.000000" y="1750.000000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Asset &amp; Input Shim Removal</text></g><g class="cmVoYXVsLnI5Lml0ZW1z bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="340.000000" y="1718.500000" width="396" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Replace asset and afile shims with layered native VFS</li>
+<li>Retire N64 controller translation for direct native input</li>
+</ul>
+</div></foreignObject></g></g><g class="cmVoYXVsLnIxMC5iYWRnZQ== phase_planned"><g class="shape" ><rect x="32.000000" y="1823.000000" width="270.000000" height="61.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="167.000000" y="1859.000000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Pure Native Engine</text></g><g class="cmVoYXVsLnIxMC5pdGVtcw== bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="321.000000" y="1827.500000" width="434" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Remove fixed 32-bit RDRAM, TLB, and guest stack arenas</li>
+<li>Delete shim/ directory completely and run full permutations</li>
+</ul>
+</div></foreignObject></g></g><g class="ZmVhdHVyZXMuZjEuYmFkZ2U= phase_active"><g class="shape" ><rect x="882.000000" y="1029.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#0550ae" fill="#0969da" style="stroke-width:2;" /></g><text x="1017.000000" y="1074.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Saves, AA &amp; QoL Additions</text></g><g class="ZmVhdHVyZXMuZjEuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="1168.000000" y="1029.000000" width="419" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Direct DexDrive .n64 and raw Controller Pak save parity</li>
+<li>Generic anti-aliasing (Off, MSAA, FXAA, SMAA, TAA)</li>
+<li>Unrestricted attract demo seeding and Quickmatch polish</li>
+</ul>
+</div></foreignObject></g></g><g class="ZmVhdHVyZXMuZjIuYmFkZ2U= phase_planned"><g class="shape" ><rect x="882.000000" y="1157.000000" width="270.000000" height="61.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="1017.000000" y="1193.000000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Enhanced Bot AI</text></g><g class="ZmVhdHVyZXMuZjIuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="1168.000000" y="1161.500000" width="437" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Weapon selection hysteresis and melee reach improvements</li>
+<li>Mode-aware bot behavior across arena and team objectives</li>
+</ul>
+</div></foreignObject></g></g><g class="ZmVhdHVyZXMuZjMuYmFkZ2U= phase_planned"><g class="shape" ><rect x="882.000000" y="1266.000000" width="270.000000" height="61.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="1017.000000" y="1302.000000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Layered Pack VFS &amp; Registries</text></g><g class="ZmVhdHVyZXMuZjMuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="1168.000000" y="1270.500000" width="426" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Layered pack overrides for maps, textures, audio, and rules</li>
+<li>Declarative weapon, arena, character, and mode registries</li>
+</ul>
+</div></foreignObject></g></g><g class="ZmVhdHVyZXMuZjQuYmFkZ2U= phase_planned"><g class="shape" ><rect x="882.000000" y="1375.000000" width="270.000000" height="61.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="1017.000000" y="1411.000000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Sandboxed Mod VM</text></g><g class="ZmVhdHVyZXMuZjQuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="1168.000000" y="1379.500000" width="419" height="52"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Sandboxed mod runtime for custom gameplay logic</li>
+<li>Custom weapons, mutators, and community game modes</li>
+</ul>
+</div></foreignObject></g></g><g class="ZmVhdHVyZXMuZjUuYmFkZ2U= phase_planned"><g class="shape" ><rect x="882.000000" y="1484.000000" width="270.000000" height="80.000000" rx="8.000000" stroke="#484f58" fill="#6e7681" style="stroke-width:2;" /></g><text x="1017.000000" y="1529.500000" fill="#ffffff" class="text-bold" style="text-anchor:middle;font-size:16px">Online Multiplayer</text></g><g class="ZmVhdHVyZXMuZjUuaXRlbXM= bullets"><g class="shape" ></g><g><foreignObject requiredFeatures="http://www.w3.org/TR/SVG11/feature#Extensibility" x="1172.000000" y="1484.000000" width="402" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="md color-N1"><ul>
+<li>Listen and dedicated servers over UDP</li>
+<li>Input prediction, rollback netcode, and state snapshots</li>
+<li>Native in-game server browser and lobbies</li>
+</ul>
+</div></foreignObject></g></g><g class="KHAxIC0mZ3Q7IHAyKVswXQ=="><marker id="mk-d2-793049942-3858990816" markerWidth="10.000000" markerHeight="12.000000" refX="7.000000" refY="6.000000" viewBox="0.000000 0.000000 10.000000 12.000000" orient="auto" markerUnits="userSpaceOnUse"> <polygon points="0.000000,0.000000 10.000000,6.000000 0.000000,12.000000" fill="#2da44e" class="connection" stroke-width="2" /> </marker><path d="M 819.250000 122.000000 C 819.250000 160.000000 819.250000 180.000000 819.250000 216.000000" stroke="#2da44e" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-d2-793049942-3858990816)" mask="url(#d2-793049942)" /></g><g class="KHAyIC0mZ3Q7IHAzKVswXQ=="><path d="M 819.250000 342.000000 C 819.250000 380.000000 819.250000 400.000000 819.250000 436.000000" stroke="#2da44e" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-d2-793049942-3858990816)" mask="url(#d2-793049942)" /></g><g class="KHAzIC0mZ3Q7IHJlaGF1bClbMF0="><marker id="mk-d2-793049942-4286399044" markerWidth="10.000000" markerHeight="12.000000" refX="7.000000" refY="6.000000" viewBox="0.000000 0.000000 10.000000 12.000000" orient="auto" markerUnits="userSpaceOnUse"> <polygon points="0.000000,0.000000 10.000000,6.000000 0.000000,12.000000" fill="#8c959f" class="connection" stroke-width="2" /> </marker><path d="M 586.063916 560.501576 C 433.600006 600.000000 395.000000 620.000000 395.000000 656.500000" stroke="#8c959f" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-d2-793049942-4286399044)" mask="url(#d2-793049942)" /></g><g class="KHAzIC0mZ3Q7IGZlYXR1cmVzKVswXQ=="><path d="M 1052.436084 560.501576 C 1204.900024 600.000000 1243.500000 684.000000 1243.500000 976.500000" stroke="#8c959f" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-d2-793049942-4286399044)" mask="url(#d2-793049942)" /></g><g class="cmVoYXVsLihyNSAtJmd0OyByNilbMF0="><path d="M 395.000000 1300.000000 L 395.000000 1310.500000" stroke="#8c959f" fill="none" class="connection" style="stroke-width:2;" marker-end="url(#mk-d2-793049942-4286399044)" mask="url(#d2-793049942)" /></g><mask id="d2-793049942" maskUnits="userSpaceOnUse" x="-26" y="-26" width="1689" height="1968">
+<rect x="-26" y="-26" width="1689" height="1968" fill="white"></rect>
+
+</mask></svg></svg>

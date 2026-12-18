@@ -29,8 +29,13 @@ constexpr uintptr_t kPakPartFirst = 0x100;
 constexpr uintptr_t kPanelBeginBase = 0x200;
 constexpr unsigned kPanelSlots = 64;
 
+// A run of native draws the game queued (n64c_dl_tags.h) is one marker: this base plus the run's length, which the
+// handler draws in list order. The base sits above every other payload, so no two spans share a value.
+constexpr uintptr_t kNativeDrawBase = 0x40000000u;
+constexpr uintptr_t kNativeDrawLast = kNativeDrawBase + 0x3fffffffu;
+
 // The span each payload opens or closes. The interpreter's marker handlers dispatch on it.
-enum class MarkerKind { None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart };
+enum class MarkerKind { None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart, NativeDraw };
 
 struct MarkerPayload {
     uintptr_t value;
@@ -67,6 +72,8 @@ constexpr MarkerKind MarkerKindOf(uintptr_t marker)
         return MarkerKind::Panel;
     if (marker >= kPakPartFirst && marker < kPanelBeginBase)
         return MarkerKind::PakPart;
+    if (marker > kNativeDrawBase && marker <= kNativeDrawLast)
+        return MarkerKind::NativeDraw;
     return MarkerKind::None;
 }
 
@@ -89,6 +96,9 @@ constexpr bool MarkerPayloadsAreDistinct()
 }
 
 static_assert(MarkerPayloadsAreDistinct(), "every marker payload is nonzero, unique and below the Pak part markers");
+static_assert(kPanelBeginBase + kPanelSlots < kNativeDrawBase, "the native draw markers sit above every other payload");
+static_assert(MarkerKindOf(kNativeDrawBase + 1) == MarkerKind::NativeDraw && MarkerKindOf(kNativeDrawBase) == MarkerKind::None,
+              "a native draw marker names at least one draw");
 static_assert(kPakPartFirst < kPanelBeginBase, "the Pak part markers sit below the panel begin markers");
 static_assert(kMenuFontBegin != kBorderTopBegin && kMenuFontEnd != kBorderBottomBegin,
               "menu font markers never share a value with border markers");

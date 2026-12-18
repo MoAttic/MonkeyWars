@@ -355,6 +355,11 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
             }
             break;
         }
+        case N64c::MarkerKind::NativeDraw:
+            gfx->Flush();
+            if (N64c::g_native_draw)
+                N64c::g_native_draw((uint32_t)(n64c_marker - N64c::kNativeDrawBase));
+            return false;
         case N64c::MarkerKind::None:
             break;
         }

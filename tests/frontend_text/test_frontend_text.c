@@ -114,7 +114,12 @@ void XPlus_SortArray(char *array, s32 count, s32 size, s32 (*compare)(char *, ch
 s32 Node_CompareRecordShortValuesRomEntry(char *a, char *b) { return a != b; }
 
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags) { assert(flags == 0x53333 || flags == 0x53533); }
-void Combine_BindImageTexture(void *texture) { assert(texture == (void *)1 || texture == 0); }
+void Combine_BindImageTexture(void *texture) {
+    assert(texture == (void *)1 || texture == 0);
+    if (texture && g_displayListCursor) {
+        g_displayListCursor++;
+    }
+}
 s32 Node_GetImageTexture(s32 id, s32 mode) { (void)id; (void)mode; return 1; }
 
 void *Node_GetBankTileTexture(u8 glyph, s32 fontId, s32 style) {
@@ -155,19 +160,23 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 
     gradDrawCount++;
 }
 
+static const void *lastItemFirst;
 static unsigned lastItemPak;
 void n64c_f3d_menu_item(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
     (void)widget; /* the selected choice's draws carry no widget (the rows share it) */
+    lastItemFirst = first;
     lastItemPak = pak;
     assert(first == last && (part == 0 || part == 1 || part == 2 + 'A' - 32));
     if (!g_pakProfileScreenState) assert(pak == 0);
 }
 
 static int artCalls, artImage, artTop, artBottom, artAlpha;
+static const void *lastArtFirst;
 void n64c_f3d_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                        int alpha) {
-    (void)first; (void)last; (void)left; (void)right;
+    (void)last; (void)left; (void)right;
     artCalls++;
+    lastArtFirst = first;
     artImage = image;
     artTop = top;
     artBottom = bottom;
@@ -702,11 +711,14 @@ int main(void) {
                     .width = 284, .height = 183, .scaleX = 1, .scaleY = 1}
         };
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
+        static Gfx artCmds[16];
+        g_displayListCursor = artCmds;
         artCalls = 0;
         w.img.image = N64C_MENU_ART_ROCK_IMAGE;
         Widget_DrawImageWidget(&w.img, args);
         assert(artCalls == 1 && artImage == N64C_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
                artAlpha == 255);
+        assert(lastArtFirst < lastItemFirst); /* rock art tag starts before Combine_BindImageTexture TLUT load */
         args.alpha = 128;
         w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
         w.img.image = N64C_MENU_ART_INSET_IMAGE;

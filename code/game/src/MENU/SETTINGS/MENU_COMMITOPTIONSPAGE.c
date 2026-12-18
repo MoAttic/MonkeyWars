@@ -126,6 +126,16 @@ void Menu_CommitTabOptionsPage(void) {
 }
 
 #include "PORT/NATIVE_OPTIONS.H"
+#include "COMMON/WORLD.H"
+#include "COMMON/SHAREDPLAYER.H"
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "COMMON/REQUESTRECAT10.H"
+#include "FRONTEND/RESULTS_GETWEAPONICONVALUE.H"
+
+extern struct PlayerSettingsOptionRow g_characterPortraitRecords[];
+extern struct Model *Scene_FindActorDefinition(Shared_World *, s32, s32);
+extern s32 Player_HasProfileUnlockFlag(char *, s32);
+extern unsigned char g_localPlayerProfiles[];
 
 int NativeOptions_GetBloodColor(void) {
     return g_gameSettings.bloodMode;
@@ -149,4 +159,80 @@ int NativeOptions_GameMode(void) {
 
 int NativeOptions_IsBotSeated(int slot) {
     return g_gameSettings.slots[slot].enabled == 1 && g_gameSettings.slots[slot].controller == 1;
+}
+
+static int pause_loadout_append_icon(int *weapons_out, int count, int max_weapons, int icon) {
+    int i;
+    if (icon < 0 || count >= max_weapons) {
+        return count;
+    }
+    for (i = 0; i < count; i++) {
+        if (weapons_out[i] == icon) {
+            return count;
+        }
+    }
+    weapons_out[count] = icon;
+    return count + 1;
+}
+
+int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+    int player = -1;
+    int i;
+    int count = 0;
+    s32 character;
+    s32 row;
+
+    if (portrait_out) {
+        *portrait_out = -1;
+    }
+    if (max_weapons < 0) {
+        max_weapons = 0;
+    }
+    for (i = 0; i < 8; i++) {
+        if (g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.slots[i].controller == 0) {
+            player = i;
+            break;
+        }
+    }
+    if (player < 0) {
+        for (i = 0; i < 8; i++) {
+            if (g_gameSettings.playerSettings[i].enabled == 1) {
+                player = i;
+                break;
+            }
+        }
+    }
+    if (player < 0) {
+        player = 0;
+    }
+    character = (s32)g_gameSettings.playerSettings[player].character;
+    row = Key_FindKeyIndex(character);
+    if (portrait_out && row >= 0) {
+        *portrait_out = g_characterPortraitRecords[row].portrait;
+    }
+    if (!weapons_out || max_weapons == 0) {
+        return 0;
+    }
+    for (i = 1; i < 22 && count < max_weapons; i++) {
+        if (g_gameSettings.playerSettings[player].weapons[i] == 1) {
+            count = pause_loadout_append_icon(weapons_out, count, max_weapons, Results_GetWeaponIconValue(i));
+        }
+    }
+    if (count == 0) {
+        struct Model *model = Scene_FindActorDefinition(&g_world, 11, character);
+        if (model) {
+            for (i = 0; i < 8 && count < max_weapons; i++) {
+                s32 id = model->slots[i];
+                if (id >= 1219) {
+                    id -= 1219;
+                    if (id > 0 && (g_gameSettings.controllerMode != 1 ||
+                                   Player_HasProfileUnlockFlag((char *)&g_localPlayerProfiles[player * 400], id) == 1)) {
+                        count = pause_loadout_append_icon(weapons_out, count, max_weapons,
+                                                          Results_GetWeaponIconValue(id));
+                    }
+                }
+            }
+        }
+    }
+    return count;
 }

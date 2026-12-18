@@ -341,6 +341,13 @@ int NativeOptions_IsBotSeated(int slot)
     (void)slot;
     return 0;
 }
+int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons)
+{
+    (void)weapons_out;
+    (void)max_weapons;
+    if (portrait_out) *portrait_out = -1;
+    return 0;
+}
 s32 Control_IsControllerConnected(s32 port) { return port == 0; }
 void Frontend_StartQuickplay(void) {}
 void Frontend_StartQuickplayPlayers(int humans) { (void)humans; }

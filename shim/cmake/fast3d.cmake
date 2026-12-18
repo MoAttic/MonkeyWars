@@ -346,6 +346,10 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
                 N64c::g_rock_redo = false;
                 N64c::g_rock_redos++;
                 if (g_exec_stack.cmd_stack.size() == N64c::g_rock_depth && N64c::g_rock_resume) {
+                    *gfx->mRdp = gfx->mN64cRockSavedRdp;
+                    gfx->mRdp->textures_changed[0] = true;
+                    gfx->mRdp->textures_changed[1] = true;
+                    gfx->mRdp->viewport_or_scissor_changed = true;
                     gfx->mN64cTexUseRecord = N64c::g_rock_record;
                     *cmd0 = (F3DGfx*)N64c::g_rock_resume;
                     return true;
@@ -355,6 +359,8 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
             if (N64c::g_menu_boundary) N64c::g_menu_boundary(n64c_marker == N64c::kMenuCoverBegin);
             return false;
         case N64c::MarkerKind::RockSkip:
+            gfx->Flush();
+            gfx->mN64cRockSavedRdp = *gfx->mRdp;
             N64c::g_rock_suppress = true;
             N64c::g_rock_resume = (void*)(cmd + 1);
             N64c::g_rock_depth = g_exec_stack.cmd_stack.size();
@@ -1008,7 +1014,9 @@ fast3d_header_patch(fast_interpreter_header "#include \"fast/lus_gbi.h\""
         "    const std::unordered_map<Mtx*, MtxF>* mCurMtxReplacements;"
         "    const std::unordered_map<Mtx*, MtxF>* mCurMtxReplacements;\n    N64c::DrawContext mN64cNoDraw;\n    N64c::DrawContext* mN64cDraw = &mN64cNoDraw;
     // The GL texture each slot has selected, UINT32_MAX when unknown (a framebuffer texture or a new run).
-    uint32_t mN64cSelectedTexture[SHADER_MAX_TEXTURES] = {};")
+    uint32_t mN64cSelectedTexture[SHADER_MAX_TEXTURES] = {};
+    // RDP state snapshot at kRockSkipBegin so a cover cache miss replays the rock with its original TLUT and tiles.
+    RDP mN64cRockSavedRdp{};")
     # The final VI copy says whether it interpolates: a parameter of the copy, not a flag set around it.
     fast3d_header_read(fast_api_header fast/backends/gfx_rendering_api.h)
     fast3d_header_patch(fast_api_header

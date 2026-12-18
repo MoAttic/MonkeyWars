@@ -121,6 +121,8 @@ static void presentation_report_tracks_screen_owner(void)
     Test_Check(state.context == N64C_MENU_MAIN && state.owner == 20002 && n64c_menu_screen() == 3 &&
                !n64c_menu_title_rock_backdrop(),
                "switching pages at the same depth reports the new native owner");
+    Test_Check(n64c_menu_solid_backdrop() == (n64c_enhanced_menus() != 0),
+               "frontend Video options is a solid backdrop exactly when Enhanced Menus is on");
     n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
     Test_Check(n64c_menu_pause_root() && !n64c_menu_title_rock_backdrop(),
                "the pause root is reported on owner 1 without the title rock backdrop");
@@ -130,13 +132,15 @@ static void presentation_report_tracks_screen_owner(void)
     state = n64c_menu_presentation();
     Test_Check(state.context == N64C_MENU_PAUSE && state.owner == 20002 && !n64c_menu_pause_root(),
                "the same native owner can render over the pause world");
+    Test_Check(!n64c_menu_solid_backdrop(),
+               "pause Video options never forces a solid backdrop over the live 3D window");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 22, 1);
     state = n64c_menu_presentation();
     Test_Check(state.context == N64C_MENU_PAUSE && state.owner == 22 && n64c_menu_current() == N64C_MENU_MAIN &&
                !n64c_menu_pause_root(),
                "the pause ancestor preserves live world presentation after releasing the root widgets");
-    Test_Check(n64c_menu_solid_backdrop() == (n64c_enhanced_menus() != 0),
-               "the pause Tabbed options page is a solid backdrop exactly when Enhanced Menus is on");
+    Test_Check(!n64c_menu_solid_backdrop(),
+               "the pause Tabbed options page never forces a solid backdrop over the live 3D window");
     Test_Check(n64c_menu_rock_backdrop() == (n64c_enhanced_menus() != 0),
                "the pause Tabbed options page is also a rock backdrop when Enhanced Menus is on");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 20, 1);

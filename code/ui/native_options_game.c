@@ -380,49 +380,111 @@ static OptNode *gateway_game_row(const OptCart *cart, const OptGatewayIds *ids, 
     return &copy->row.node;
 }
 
-/* Replace the Screen 22 upper-left metallic inset placeholder with a clean centered OPTIONS label (or hide a
- * non-text placeholder header so no stray dots render). */
-static void polish_tab_inset_header(OptNode *top, const OptGatewayIds *ids, const OptText *ref)
+enum { TAB_LOADOUT_MAX_WEAPONS = 5, TAB_LOADOUT_PORTRAIT_ID = 3230, TAB_LOADOUT_WEAPON_BASE_ID = 3231 };
+
+typedef struct {
+    OptGradient portrait_bg;
+    OptImage portrait;
+    OptGradient weapon_bg[TAB_LOADOUT_MAX_WEAPONS];
+    OptImage weapon[TAB_LOADOUT_MAX_WEAPONS];
+} TabLoadoutWidgets;
+
+static void init_loadout_gradient(OptGradient *g, s16 x, s16 y, s16 w, s16 h, u32 top, u32 bottom)
 {
-    static const char k_title[] = "OPTIONS";
+    memset(g, 0, sizeof *g);
+    g->node.id = -1;
+    g->node.kind = KIND_GRADIENT;
+    g->node.alpha = 255;
+    g->node.flags = NODE_VISIBLE | 4;
+    g->node.x = x;
+    g->node.y = y;
+    g->node.w = w;
+    g->node.h = h;
+    g->node.scale_x = 1.0f;
+    g->node.scale_y = 1.0f;
+    g->colors[0] = top;
+    g->colors[1] = top;
+    g->colors[2] = bottom;
+    g->colors[3] = bottom;
+}
+
+static void init_loadout_image(OptImage *img, s16 id, s16 x, s16 y, s16 w, s16 h, u8 alpha, s32 image_id)
+{
+    memset(img, 0, sizeof *img);
+    img->node.id = id;
+    img->node.kind = KIND_IMAGE;
+    img->node.alpha = alpha;
+    img->node.flags = NODE_VISIBLE | 4 | 2;
+    img->node.x = x;
+    img->node.y = y;
+    img->node.w = w;
+    img->node.h = h;
+    img->node.scale_x = 1.0f;
+    img->node.scale_y = 1.0f;
+    img->image = image_id;
+}
+
+/* Populate the Screen 22 upper-left console opening (matching sibling 902 at x=16, y=13, w=66, h=80) with the
+ * active player's character portrait on the left and stacked weapon loadout icons on the right. Hides the
+ * placeholder header cleanly when no loadout is available. */
+static void populate_tab_loadout_header(OptNode *top, const OptGatewayIds *ids)
+{
+    static TabLoadoutWidgets loadout;
     OptNode *header = ids->header ? find(top, ids->header) : NULL;
     if (!header) return;
-    OptText *label = NULL;
-    for (OptNode *child = opt_child(header); child; child = opt_next(child)) {
-        if (child->kind != KIND_TEXT) continue;
-        if (!label) label = (OptText *)(void *)child;
-        else child->flags &= (u16)~NODE_VISIBLE;
-    }
-    if (!label) {
-        header->flags &= (u16)~NODE_VISIBLE;
-        for (OptNode *child = opt_child(header); child; child = opt_next(child))
+
+    /* Detach any previously linked static loadout widgets and hide the archive's placeholder children. */
+    OptNode *prev = NULL;
+    for (OptNode *child = opt_child(header); child;) {
+        OptNode *next = opt_next(child);
+        const int is_static = (uintptr_t)child >= (uintptr_t)&loadout &&
+                              (uintptr_t)child < (uintptr_t)(&loadout + 1);
+        if (is_static) {
+            if (prev) opt_set_next(prev, next);
+            else opt_set_child(header, next);
+            opt_set_parent(child, NULL);
+            opt_set_next(child, NULL);
+        } else {
             child->flags &= (u16)~NODE_VISIBLE;
+            prev = child;
+        }
+        child = next;
+    }
+
+    int portrait = -1;
+    int weapons[TAB_LOADOUT_MAX_WEAPONS];
+    const int weapon_count = NativeOptions_GetPauseLoadout(&portrait, weapons, TAB_LOADOUT_MAX_WEAPONS);
+    if (portrait < 0 && weapon_count <= 0) {
+        header->flags &= (u16)~NODE_VISIBLE;
         return;
     }
-    label->string_id = -1;
-    opt_set_text(label, k_title);
-    label->font = ref->font;
-    label->style = ref->style;
-    label->focus_font = ref->focus_font;
-    label->focus_style = ref->focus_style;
-    label->off_font = ref->off_font;
-    label->off_style = ref->off_style;
-    if (header->w > 0 && (label->node.w <= 0 || label->node.w < header->w)) {
-        label->node.x = 0;
-        label->node.w = header->w;
-    }
-    if (label->node.h <= 0 && header->h > 0) label->node.h = header->h;
-    label->node.offset_x = 0;
-    label->node.offset_y = 0;
-    label->align = (u8)((label->align & ~0x0F) | ALIGN_CENTRE | 4);
-    const int box_w = label->node.w > 0 ? label->node.w : header->w;
-    const int measured = Node_MeasureTextPrefix((s8)label->font, (u8 *)k_title, (s32)(sizeof k_title - 1)) + 2;
-    const float fit_scale = n64c_tab_header_fit_scale(box_w, measured);
-    label->node.scale_x = fit_scale;
-    label->node.scale_y = fit_scale;
-    label->node.flags |= NODE_VISIBLE;
+
+    header->x = 16;
+    header->y = 13;
+    header->w = 66;
+    header->h = 80;
+    header->offset_x = 0;
+    header->offset_y = 0;
+    header->scale_x = 1.0f;
+    header->scale_y = 1.0f;
     header->alpha = 255;
     header->flags |= NODE_VISIBLE;
+
+    if (portrait >= 0) {
+        init_loadout_gradient(&loadout.portrait_bg, 2, 4, 30, 72, 0x980A120Au, 0xB8040806u);
+        put_last(header, &loadout.portrait_bg.node);
+        init_loadout_image(&loadout.portrait, TAB_LOADOUT_PORTRAIT_ID, 3, 24, 28, 32, 245, portrait);
+        put_last(header, &loadout.portrait.node);
+    }
+    const int shown = weapon_count > TAB_LOADOUT_MAX_WEAPONS ? TAB_LOADOUT_MAX_WEAPONS : weapon_count;
+    for (int i = 0; i < shown; ++i) {
+        const s16 slot_y = (s16)(4 + i * 14);
+        init_loadout_gradient(&loadout.weapon_bg[i], 34, slot_y, 30, 12, 0xA80C180Cu, 0xC0060E06u);
+        put_last(header, &loadout.weapon_bg[i].node);
+        init_loadout_image(&loadout.weapon[i], (s16)(TAB_LOADOUT_WEAPON_BASE_ID + i), 36, (s16)(slot_y + 1), 26, 10,
+                           235, weapons[i]);
+        put_last(header, &loadout.weapon[i].node);
+    }
 }
 
 static void merge_game_gateway(OptRoot *root, s32 page, const OptCart *cart, const OptGatewayIds *ids, OptNode *game)
@@ -473,7 +535,7 @@ static void merge_game_gateway(OptRoot *root, s32 page, const OptCart *cart, con
     options_layout_slots(panel, NULL, NULL, rows, count, slot);
     link_vertical(rows, count);
     root->focus = opt_node_set(rows[0]);
-    if (!compact) polish_tab_inset_header(top, ids, ref);
+    if (!compact) populate_tab_loadout_header(top, ids);
     SmpButton_WrapButtonWidget(game->id);
 }
 

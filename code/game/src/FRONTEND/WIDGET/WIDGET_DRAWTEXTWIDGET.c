@@ -922,17 +922,24 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             texture = Node_GetImageTexture(widget->image, 1);
         }
     }
-    Combine_BindImageTexture(GUEST_PTR(texture, void *));
     {
         struct CacheResourceBlockView slideClip;
         f32 slideBias;
         unsigned slideTag;
         s32 slideActive;
 #if __SIZEOF_POINTER__ > 4
-        Gfx *firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+        Gfx *artFirstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+        Gfx *firstCommand;
+#else
+        Gfx *artFirstCommand = g_displayListCursor;
+        Gfx *firstCommand;
+#endif
+        Combine_BindImageTexture(GUEST_PTR(texture, void *));
+#if __SIZEOF_POINTER__ > 4
+        firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
 #else
 #line 235
-        Gfx *firstCommand = g_displayListCursor;
+        firstCommand = g_displayListCursor;
 #endif
         slideActive = pakSlideBeginDraw(pakPartOfWidget(widget), (f32)area.first, (f32)(area.second + 1), &slideClip,
                                         &slideBias, &slideTag);
@@ -944,12 +951,12 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
 #if __SIZEOF_POINTER__ > 4
         n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 0,
                            slideTag);
-        n64c_f3d_menu_art(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget->image, area.third,
+        n64c_f3d_menu_art(artFirstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget->image, area.third,
                           area.fourth + 1, area.first, area.second + 1, (int)(u8)args.alpha);
 #else
 #line 239
         n64c_f3d_menu_item(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 0, slideTag);
-        n64c_f3d_menu_art(firstCommand, g_displayListCursor, widget->image, area.third, area.fourth + 1, area.first,
+        n64c_f3d_menu_art(artFirstCommand, g_displayListCursor, widget->image, area.third, area.fourth + 1, area.first,
                           area.second + 1, (int)(u8)args.alpha);
 #endif
     }

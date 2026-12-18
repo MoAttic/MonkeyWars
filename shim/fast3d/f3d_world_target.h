@@ -753,7 +753,7 @@ inline const char* WorldSealNoSkip()
 
 // The single sampled seal, with a flag per 16 x 16 tile of the surface that holds a drawn pixel (SealTileFlags). A
 // pixel whose 3 x 3 tiles hold none is a cleared pixel with nothing drawn within 16 pixels of it in any direction, and
-// at least 17 pixels inside the seal's bounds. The seal reads no further than reach <= 15 pixels from a cleared pixel
+// at least 17 pixels inside the seal's bounds. The seal reads no further than reach <= 16 pixels from a cleared pixel
 // until it has met a drawn one, finds none, and returns the pixel's own colour: so does this, in nine reads of the tile
 // flags in place of the dozens of depth reads.
 inline const char* WorldSealTileSkip()
@@ -974,8 +974,10 @@ inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint 
     const int x1 = std::min(bounds.x + bounds.width, width) - 1;
     const int y1 = std::min(bounds.y + bounds.height, height) - 1;
     // The tile flags pay for themselves on a seal over a large area: one read of the depth in place of the dozens a
-    // pixel of an empty sky takes. A reach over 15 pixels is further than a tile's margin covers.
-    const bool tiled = tile_skip_enabled && seal_reach.x <= 15 && seal_reach.y <= 15 && x1 >= x0 && y1 >= y0 &&
+    // pixel of an empty sky takes. The seal reads at most reach <= kMaxSealReach (16) pixels from a pixel before it
+    // meets a drawn one, and the 3 x 3 tiles of 16 x 16 reach 16 pixels past any pixel of the middle tile.
+    const bool tiled = tile_skip_enabled && seal_reach.x <= kMaxSealReach && seal_reach.y <= kMaxSealReach &&
+                       x1 >= x0 && y1 >= y0 &&
                        (int64_t)(x1 - x0 + 1) * (y1 - y0 + 1) >= (int64_t)kTileSkipMinPixels &&
                        SealTileFlags(depth_texture, width, height, x0, y0, x1, y1);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, image->framebuffer);

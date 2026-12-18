@@ -186,6 +186,23 @@ inline bool PatchFragmentShaderDynamicLights(std::string &fs)
         "uniform int uDynWeaponPass;\n"
         "vec3 n64cApplyDynamicLighting(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {\n"
         "    if (uDynEnabled == 0) return baseColor;\n"
+        // A pixel no light reaches keeps its colour: no light adds anything, and no shadow darkens it, outside a light's
+        // radius. The reach test is the one the loop below makes, so only the first pass over the lights is spent, not
+        // the normal, the loop body and its pow. The weapon pass shades the gun whatever the lights do, so it keeps
+        // the full path.
+        "    if (uDynWeaponPass == 0) {\n"
+        "        bool reached = false;\n"
+        "        for (int i = 0; i < 16; ++i) {\n"
+        "            if (i >= uDynLightCount) break;\n"
+        "            vec3 toLight = uDynLightPosRad[i].xyz - worldPos;\n"
+        "            float reach = uDynLightPosRad[i].w;\n"
+        "            if (dot(toLight, toLight) * reach * reach < 1.0) {\n"
+        "                reached = true;\n"
+        "                break;\n"
+        "            }\n"
+        "        }\n"
+        "        if (!reached) return baseColor;\n"
+        "    }\n"
         "    float nlen2 = dot(worldNrm, worldNrm);\n"
         "    if (nlen2 < 0.01) return baseColor;\n"
         "    vec3 N = worldNrm * inversesqrt(nlen2);\n"

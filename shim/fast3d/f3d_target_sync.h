@@ -10,8 +10,12 @@
 #include <map>
 #include <set>
 #include <algorithm>
+#include <unordered_map>
 #include <utility>
 #include "../gfx/n64c_world_scale.h"
+#include "f3d_2d_enhance.h"
+#include "f3d_dynamic_lights.h"
+#include "f3d_range_hash.h"
 #include "f3d_world_pass.h"
 #include "f3d_menu_font.h"
 #include "f3d_pass_timer.h"
@@ -42,6 +46,8 @@ struct F3dDrawCounts {
     uint64_t largest_target = 0;
     // The pixels the world seals covered, each clipped to its surface.
     uint64_t seal_pixels = 0;
+    // The seals a range kept from an earlier frame stood in for: render passes the task did not make.
+    uint32_t seal_hits = 0;
     uint64_t gl_draw_ns = 0; // time inside the GL draw calls: what the driver spends before the call returns
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
@@ -75,6 +81,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void BeginWorld()
     {
         in_world = world_pass != nullptr;
+        range_hash.Reset();
         seal_id = -1;
         seal_fb = -1;
         seal_samples = 0;
@@ -95,6 +102,26 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         return {world_id, (uint32_t)world_width, (uint32_t)world_height};
     }
     bool WorldBound() const { return world_bound; }
+    // Puts the sealed colour of a range that repeats from one task to the next back in place of sealing it again.
+    void SetSealCache(bool enabled)
+    {
+        if (!enabled) DropSealedRanges();
+        seal_cache_on = enabled;
+    }
+    // Ends a task: a kept seal not used by the task that ended is released, so the kept colour never outgrows what a
+    // frame draws.
+    void EndTask()
+    {
+        ++task_serial;
+        for (auto at = sealed_ranges.begin(); at != sealed_ranges.end();) {
+            if (at->second.last_seen + 1 < task_serial) {
+                if (at->second.saved && world_pass) world_pass->DropSealed(at->second.saved);
+                at = sealed_ranges.erase(at);
+            } else {
+                ++at;
+            }
+        }
+    }
     // Times the seals and depth region clears into timer, or none for a null timer.
     void SetPassTimer(F3dPassTimer* timer)
     {
@@ -128,16 +155,27 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int GetMaxTextureSize() override { return in.GetMaxTextureSize(); }
     Fast::GfxClipParameters GetClipParameters() override { return in.GetClipParameters(); }
     void UnloadShader(Fast::ShaderProgram* p) override { in.UnloadShader(p); }
-    void LoadShader(Fast::ShaderProgram* p) override { changed |= kShaderChange; in.LoadShader(p); }
+    void LoadShader(Fast::ShaderProgram* p) override
+    {
+        changed |= kShaderChange;
+        MixRange(reinterpret_cast<uintptr_t>(p));
+        in.LoadShader(p);
+    }
     void ClearShaderCache() override { in.ClearShaderCache(); }
     Fast::ShaderProgram* CreateAndLoadNewShader(uint64_t a, uint64_t b) override { return in.CreateAndLoadNewShader(a, b); }
     Fast::ShaderProgram* LookupShader(uint64_t a, uint64_t b) override { return in.LookupShader(a, b); }
     void ShaderGetInfo(Fast::ShaderProgram* p, uint8_t* n, bool u[2]) override { in.ShaderGetInfo(p, n, u); }
-    uint32_t NewTexture() override { return in.NewTexture(); }
+    uint32_t NewTexture() override
+    {
+        DropSealedRanges();
+        return in.NewTexture();
+    }
     void SelectTexture(int tile, uint32_t id) override
     {
         changed |= kTextureChange;
         selected.insert(id);
+        MixRange(tile);
+        MixRange(id);
         in.SelectTexture(tile, id);
     }
     void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override
@@ -145,18 +183,39 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         changed |= kTextureChange;
         ++counts.uploads;
         counts.upload_texels += w * h;
+        // A texture put on the GPU may hold new texels under a name a range used before: no kept seal is trusted past it.
+        DropSealedRanges();
         in.UploadTexture(b, w, h);
     }
     void SetSamplerParameters(int s, bool l, uint32_t a, uint32_t b) override
     {
         changed |= kTextureChange;
+        MixRange(s);
+        MixRange(l);
+        MixRange(a);
+        MixRange(b);
         in.SetSamplerParameters(s, l, a, b);
     }
-    void SetDepthTestAndMask(bool t, bool m) override { changed |= kStateChange; in.SetDepthTestAndMask(t, m); }
-    void SetZmodeDecal(bool d) override { changed |= kStateChange; in.SetZmodeDecal(d); }
+    void SetDepthTestAndMask(bool t, bool m) override
+    {
+        changed |= kStateChange;
+        MixRange(t);
+        MixRange(m);
+        in.SetDepthTestAndMask(t, m);
+    }
+    void SetZmodeDecal(bool d) override
+    {
+        changed |= kStateChange;
+        MixRange(d);
+        in.SetZmodeDecal(d);
+    }
     void SetViewport(int x, int y, int w, int h) override
     {
         changed |= kViewportChange;
+        MixRange(x);
+        MixRange(y);
+        MixRange(w);
+        MixRange(h);
         viewport = {x, y, w, h};
         const auto area = MapWorldRect(viewport);
         in.SetViewport(area.x, area.y, area.width, area.height);
@@ -164,13 +223,23 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void SetScissor(int x, int y, int w, int h) override
     {
         changed |= kScissorChange;
+        MixRange(x);
+        MixRange(y);
+        MixRange(w);
+        MixRange(h);
         scissor = {x, y, w, h};
         const auto area = MapWorldRect(scissor);
         in.SetScissor(area.x, area.y, area.width, area.height);
     }
-    void SetUseAlpha(bool a) override { changed |= kStateChange; in.SetUseAlpha(a); }
+    void SetUseAlpha(bool a) override
+    {
+        changed |= kStateChange;
+        MixRange(a);
+        in.SetUseAlpha(a);
+    }
     void DrawTriangles(float b[], size_t n, size_t t) override
     {
+        MixDraw(b, n, t);
         // The composite covers what the world pass drew: the union of the scissors of its draws. It leaves the picture
         // behind the pass intact outside that area, whichever draw comes first.
         if (world_bound && scissor.width > 0 && scissor.height > 0) {
@@ -243,6 +312,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     }
     void StartDrawToFramebuffer(int id, float noise) override
     {
+        MixRange(id);
+        MixRange(noise);
         if (active_color != -1 && active_color != id) {
             if (active_dirty) {
                 in.ResolveMSAAColorBuffer(active_color, active_draw);
@@ -362,11 +433,19 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         in.SelectTextureFb(id);
     }
     void DeleteTexture(uint32_t id) override { in.DeleteTexture(id); }
-    void SetTextureFilter(Fast::FilteringMode m) override { in.SetTextureFilter(m); }
+    void SetTextureFilter(Fast::FilteringMode m) override
+    {
+        MixRange(m);
+        in.SetTextureFilter(m);
+    }
     Fast::FilteringMode GetTextureFilter() override { return in.GetTextureFilter(); }
     void SetSrgbMode() override { in.SetSrgbMode(); }
     ImTextureID GetTextureById(int id) override { return in.GetTextureById(id); }
-    void SetCurrentPrimDepth(float d) override { in.SetCurrentPrimDepth(d); }
+    void SetCurrentPrimDepth(float d) override
+    {
+        MixRange(d);
+        in.SetCurrentPrimDepth(d);
+    }
 
   private:
     F3dWorldRect MapWorldRect(F3dWorldRect r) const
@@ -395,16 +474,80 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         const F3dWorldSurface textures{(uint32_t)(uintptr_t)in.GetFramebufferTextureId(seal_fb),
                                        (uint32_t)(uintptr_t)in.GetFramebufferDepthTextureId(seal_fb),
                                        width, height, msaa ? (int)seal_samples : 1};
+        const F3dWorldRect sealed = IntersectRect(seal_clip, {0, 0, width, height});
+        // A range that draws exactly what it drew in the frame before, over the same pixels, seals to the same colour,
+        // since the seal reads nothing but what the range drew. The colour kept from an earlier seal goes back in its
+        // place. A range is kept once it has repeated twice, so a picture that moves pays only for the hash.
+        const bool cacheable = seal_cache_on && textures.samples == 1 && sealed.width > 0 && sealed.height > 0;
+        SealedRange* kept = nullptr;
+        if (cacheable) {
+            F3dRangeHash key = range_hash;
+            key.Mix(sealed);
+            key.Mix(width);
+            key.Mix(height);
+            key.Mix(seal_id);
+            kept = &sealed_ranges[key.Value()];
+            if (kept->saved && kept->last_seen + 1 >= task_serial) {
+                F3dPassScope timed(pass_timer, F3dPass::Seal);
+                world_pass->RestoreSealed(kept->saved, sealed);
+                ++counts.seal_hits;
+                kept->last_seen = task_serial;
+                SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+                SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
+                return;
+            }
+            if (kept->saved) {
+                world_pass->DropSealed(kept->saved);
+                kept->saved = 0;
+            }
+        }
         world_pass->SetSealReach(ReachOf(seal_id, height));
         {
             F3dPassScope timed(pass_timer, F3dPass::Seal);
             world_pass->SealInPlace(textures, seal_clip);
         }
         ++counts.seals;
-        const F3dWorldRect sealed = IntersectRect(seal_clip, {0, 0, width, height});
         counts.seal_pixels += (uint64_t)sealed.width * (uint64_t)sealed.height;
+        if (kept) {
+            kept->run = kept->last_seen != kNeverSeen && kept->last_seen + 1 == task_serial ? kept->run + 1 : 1;
+            kept->last_seen = task_serial;
+            if (kept->run >= kSealedRepeats) kept->saved = world_pass->SaveSealed(textures, sealed);
+        }
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
+    }
+
+    // What a world range has asked of the GL since BeginWorld, folded into range_hash: a draw's vertices and the light and
+    // 2D state it is drawn under, and every state call a draw depends on.
+    template <class T> void MixRange(const T& v)
+    {
+        if (in_world) range_hash.Mix(v);
+    }
+    void MixDraw(const float* b, size_t n, size_t t)
+    {
+        if (!in_world) return;
+        range_hash.Mix(t);
+        range_hash.MixBytes(b, n * sizeof(float));
+        range_hash.Mix(g_menu_font);
+        range_hash.Mix(g_weapon_pass);
+        range_hash.Mix(g_dyn_light_count);
+        range_hash.Mix(g_dyn_world_light_count);
+        range_hash.Mix(g_dyn_caster_count);
+        const size_t lights = (size_t)std::max(g_dyn_light_count, 0) * 4 * sizeof(float);
+        range_hash.MixBytes(g_dyn_pos_rad, lights);
+        range_hash.MixBytes(g_dyn_col_int, lights);
+        range_hash.MixBytes(g_dyn_params, lights);
+        range_hash.MixBytes(g_dyn_casters, (size_t)std::max(g_dyn_caster_count, 0) * 4 * sizeof(float));
+        range_hash.MixBytes(g_active_lights.camera_pos, sizeof g_active_lights.camera_pos);
+        range_hash.Mix(g_2d_state);
+    }
+
+    // Releases every kept seal: texture contents may have changed under the names a range used.
+    void DropSealedRanges()
+    {
+        for (auto& entry : sealed_ranges)
+            if (entry.second.saved && world_pass) world_pass->DropSealed(entry.second.saved);
+        sealed_ranges.clear();
     }
 
     // Every target the inner backend draws to is bound here, so a clear of a new image can bind it back.
@@ -472,6 +615,19 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
     uint32_t drawing_samples = 0, seal_samples = 0;
     bool seal_drawn = false, seal_mixed = false, seal_has_clip = false;
+    // A range's seal is kept after it has repeated this many tasks in a row. The seal is the one thing the kept colour
+    // replaces, and a range that settles needs a few frames to reach its steady colour.
+    static constexpr unsigned kSealedRepeats = 3;
+    static constexpr uint64_t kNeverSeen = ~0ull;
+    struct SealedRange {
+        uint32_t saved = 0;      // the world pass's handle for the kept colour, or zero
+        uint64_t last_seen = kNeverSeen; // the task that last drew this range
+        unsigned run = 0;        // the tasks in a row that drew it
+    };
+    bool seal_cache_on = true;
+    uint64_t task_serial = 0;
+    F3dRangeHash range_hash;
+    std::unordered_map<uint64_t, SealedRange> sealed_ranges;
     F3dWorldRect seal_clip{};
     std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far
 };

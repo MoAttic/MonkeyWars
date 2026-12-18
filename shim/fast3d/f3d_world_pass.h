@@ -93,6 +93,23 @@ class F3dWorldPass {
     virtual void End(int native_width, int native_height, F3dWorldRect clip, bool area) = 0;
     // Seals a range drawn straight into the bound surface, inside clip, where no world target drew it.
     virtual void SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip) = 0;
+    // Keeps the sealed colour inside region of the bound single sampled surface and answers a handle for it, or zero
+    // when the pass cannot keep it. A later frame that draws the same range again puts the colour back in place of
+    // sealing, since the seal changes nothing but colour and depends on nothing but what the range drew.
+    virtual uint32_t SaveSealed(const F3dWorldSurface& surface, F3dWorldRect region)
+    {
+        (void)surface;
+        (void)region;
+        return 0;
+    }
+    // Writes the colour kept under handle over region of the bound surface.
+    virtual void RestoreSealed(uint32_t handle, F3dWorldRect region)
+    {
+        (void)handle;
+        (void)region;
+    }
+    // Releases what SaveSealed kept.
+    virtual void DropSealed(uint32_t handle) { (void)handle; }
     // The reach the next End or SealInPlace seals with: the caller sets it for the picture that pass reads.
     void SetSealReach(F3dSealReach reach) { seal_reach = reach; }
     F3dSealReach SealReach() const { return seal_reach; }

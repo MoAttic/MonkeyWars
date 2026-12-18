@@ -640,6 +640,9 @@ extern "C" N64cF3d* n64c_f3d_open(const N64cF3dConfig* config)
     };
     f3d->target_sync = new N64c::F3dTargetSync(*f3d->renderer, create_color_target, color_target_complete);
     f3d->target_sync->SetPassTimer(&g_pass_timer);
+    // RAGE_SEAL_CACHE=0 seals every range every frame, to compare the two on one build.
+    const char* seal_cache = std::getenv("RAGE_SEAL_CACHE");
+    f3d->target_sync->SetSealCache(!seal_cache || std::strcmp(seal_cache, "0") != 0);
     f3d->world_target.SetGlStateReader(
         [](void* user, N64c::F3dWorldGlState* out) -> bool {
             const auto gl = static_cast<Fast::GfxRenderingAPIOGL*>(user)->GetTrackedGlState();
@@ -1293,6 +1296,7 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
         draw.shadow = nullptr;
         const auto run_start = std::chrono::steady_clock::now();
         gfx.Run((Gfx*)f3d->wrapper, replacements, draw);
+        f3d->target_sync->EndTask();
         cost_add(StageRun, ms_since(run_start));
         gfx.mN64cTexTaskSerial = 0;
         cover_fb = draw.cover_fb;
@@ -1600,6 +1604,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     draw.shadow = shadow;
     const auto run_start = std::chrono::steady_clock::now();
     gfx.Run((Gfx*)f3d->wrapper, replacements, draw);
+    f3d->target_sync->EndTask();
     cost_add(StageRun, ms_since(run_start));
     gfx.mN64cTexTaskSerial = 0;
     cover_fb = draw.cover_fb;
@@ -1719,7 +1724,7 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      "by-texture=%.1f by-shader=%.1f by-scissor=%.1f by-viewport=%.1f by-state=%.1f by-none=%.1f "
                      "uploads=%.1f upload-texels=%.0f distinct-textures=%u scissor-mpix=%.2f "
                      "copies=%.1f clears=%.1f depth-clears=%.1f readbacks=%.1f resolves=%.1f reallocs=%.1f "
-                     "largest-target-mpix=%.2f seal-mpix=%.3f\n",
+                     "largest-target-mpix=%.2f seal-mpix=%.3f seal-hits=%.1f\n",
                      tasks, wall, wall * 1000 / 300, osViGetRetraceCount(),
                      __atomic_load_n(&g_presents, __ATOMIC_RELAXED), g_task_cost.translate / 300,
                      g_task_cost.run / 300, g_task_cost.present / 300, counts.draws / 300.0, counts.binds / 300.0,
@@ -1730,7 +1735,7 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      counts.upload_texels / 300.0, counts.distinct, counts.scissor_pixels / 300.0 / 1e6, counts.copies / 300.0,
                      counts.clears / 300.0, counts.depth_clears / 300.0, counts.readbacks / 300.0,
                      counts.resolves / 300.0, counts.reallocations / 300.0, counts.largest_target / 1e6,
-                     counts.seal_pixels / 300.0 / 1e6);
+                     counts.seal_pixels / 300.0 / 1e6, counts.seal_hits / 300.0);
         // Per task: the passes the timer saw, their GPU time (gpu) or the time their calls took to issue (wall).
         const auto passes = g_pass_timer.Take();
         const auto pass_ms = [&](F3dPass kind, bool gpu) {

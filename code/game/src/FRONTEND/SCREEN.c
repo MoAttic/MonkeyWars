@@ -66,9 +66,9 @@ void Frontend_ApplyVideoMode(void) {
         if (g_frontendViDitherFilterEnabled != 0) {
             featureCommands = 64;
         }
-        osViSetSpecialFeatures(featureCommands);
-        osViSetSpecialFeatures(32);
-        osViSetSpecialFeatures(2);
+        n64c_vi_set_special_features(featureCommands);
+        n64c_vi_set_special_features(32);
+        n64c_vi_set_special_features(2);
     }
 }
 

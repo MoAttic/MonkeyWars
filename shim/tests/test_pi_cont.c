@@ -133,11 +133,11 @@ int main(void)
     CHECK(spq.validCount == 2 && dpq.validCount == 1);
     /* VI swap latches at the next retrace */
     char fb1[1], fb2[1];
-    osViSwapBuffer(fb1);
+    n64c_vi_swap_buffer(fb1);
     CHECK(osViGetCurrentFramebuffer() == NULL);
     n64c_frame();
     CHECK(osViGetCurrentFramebuffer() == fb1);
-    osViSwapBuffer(fb2);
+    n64c_vi_swap_buffer(fb2);
     CHECK(osViGetCurrentFramebuffer() == fb1 && osViGetNextFramebuffer() == fb2);
     n64c_frame();
     CHECK(osViGetCurrentFramebuffer() == fb2);

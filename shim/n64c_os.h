@@ -156,9 +156,9 @@ void guMtxIdent(void *matrix);
 #define OS_VI_NTSC_HZ_DEN 1001u
 void osCreateViManager(OSPri priority);
 void osViSetEvent(OSMesgQueue *mq, OSMesg msg, u32 retraceCount);
-void osViSwapBuffer(void *frameBuf);
-void osViBlack(u8 active);
-void osViSetYScale(f32 y);
+void n64c_vi_swap_buffer(void *frameBuf);
+void n64c_vi_black(u8 active);
+void n64c_vi_set_y_scale(f32 y);
 void *osViGetCurrentFramebuffer(void);
 void *osViGetNextFramebuffer(void);
 u32 osViGetRetraceCount(void);
@@ -190,14 +190,14 @@ void osViSetMode(OSViMode *mode);
 #define VI_CTRL_DIVOT_ON 0x00010u
 #define VI_CTRL_DITHER_FILTER_ON 0x10000u
 #define VI_CTRL_ANTIALIAS_MASK 0x00300u
-void osViSetSpecialFeatures(u32 func);
+void n64c_vi_set_special_features(u32 func);
 /* Native extensions for presentation: the mode last set (NULL before any) and the VI control word. */
 const OSViMode *n64c_vi_mode(void);
 u32 n64c_vi_control(void);
 /* The live factor applied to the mode's vertical sample step. */
 f32 n64c_vi_y_scale(void);
 /* Rows of the colour image the VI shows: field 0's line window (vStart: first and last half-line) times its y
- * scale (2.10, times osViSetYScale), rounded up; 0 before any mode. */
+ * scale (2.10, times n64c_vi_set_y_scale), rounded up; 0 before any mode. */
 u32 n64c_vi_rows(void);
 /* PI DMA from the ROM file (n64c_pi.c) */
 typedef struct OSIoMesg {

@@ -115,8 +115,8 @@ int n64c_game_pre_retrace(void)
     if (g_schedulerShutdownPending != 0) {
         g_schedulerFrameCountdown--;
         if (g_schedulerFrameCountdown <= 0) {
-            osViSetYScale(g_schedulerVideoYScale);
-            osViBlack(1);
+            n64c_vi_set_y_scale(g_schedulerVideoYScale);
+            n64c_vi_black(1);
             return 1;
         }
     }
@@ -136,7 +136,7 @@ int n64c_game_pre_retrace(void)
         GameFrame *frame = n64c_guest_pointer(g_schedulerFramebufferSchedule[g_schedulerFrameQueueReadIndex]);
         if (g_schedulerRetracesSinceSwap + 1 >= frame->duration) {
             g_schedulerPendingFramebuffer = frame->buffer;
-            osViSwapBuffer(n64c_guest_pointer(frame->buffer));
+            n64c_vi_swap_buffer(n64c_guest_pointer(frame->buffer));
             g_schedulerQueuedFrameCount--;
             g_schedulerSwapPending++;
             g_schedulerFrameQueueReadIndex++;
@@ -310,7 +310,7 @@ void n64c_game_task_event(OSSched *sc, OSScTask *t, N64cScTaskEvent event)
         g_lastFrameRetraceCount = g_schedulerRetracesSinceSwap + 1;
         if (g_lastFrameRetraceCount >= frame->duration && g_schedulerQueuedFrameCount == 0 && g_schedulerSwapPending == 0) {
             g_schedulerPendingFramebuffer = frame->buffer; /* long enough already: show it now */
-            osViSwapBuffer(n64c_guest_pointer(frame->buffer));
+            n64c_vi_swap_buffer(n64c_guest_pointer(frame->buffer));
             g_schedulerSwapPending++;
         } else { /* otherwise it waits in the ring for its retrace */
             g_schedulerQueuedFrameCount++;

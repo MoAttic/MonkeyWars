@@ -44,9 +44,9 @@ int n64c_mmio_write(u32 physical,u32 value)
         if (offset==4) {
             void *ram=n64c_memory_ram(value&0x00FFFFFFu,1);
             if (!ram) return 0;
-            osViSwapBuffer(ram);
+            n64c_vi_swap_buffer(ram);
         }
-        if (offset==0) osViBlack((u8)((value&3u)==0));
+        if (offset==0) n64c_vi_black((u8)((value&3u)==0));
         vi[offset/4]=value;
         return 1;
     }

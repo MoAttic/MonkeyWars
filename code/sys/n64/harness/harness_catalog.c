@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "harness_catalog.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The level ids in the cartridge's own order: the order of its "ACHIEVEMENT ON <level>" lines, which the results screen
@@ -294,8 +296,8 @@ static const HarnessStep menu_steps[] = {
 
 #define NO_LIMIT 0
 #define SEATS(a, b, c, d) {a, b, c, d}
-#define ATTRACT(bots, level) {NATIVE_HARNESS_ATTRACT, 0, bots, level, HARNESS_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1)}
-#define QUICK(humans, level, minutes, chars) {NATIVE_HARNESS_QUICKPLAY, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars}
+#define ATTRACT(bots, level) {NATIVE_HARNESS_ATTRACT, 0, bots, level, HARNESS_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
+#define QUICK(humans, level, minutes, chars) {NATIVE_HARNESS_QUICKPLAY, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
 
 static const HarnessScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */
@@ -357,4 +359,155 @@ size_t harness_scenario_steps(const HarnessScenario *scenario)
     size_t n = 0;
     while (scenario && scenario->steps[n].kind != HARNESS_STEP_END) ++n;
     return n;
+}
+
+/* ---- seeds: weapons by id and the flags that seed a match */
+
+static const char *const weapon_names[HARNESS_WEAPONS] = {
+    "Warhammer", "Razor Wind", "Tek Crossbow", "Mag 60", "Shotgun", "Assault Rifle", "Minigun", "Plasma Rifle",
+    "Freeze Gun", "Flare Gun", "Grenade Launcher", "Scorpion", "Napalm Gel", "Emaciator", "Inflator", "Chest Burster",
+    "Raptor Claw", "Mite Bite", "Cerebral Bore", "PFM Mine", "Iron Claw", "Sentry Turret",
+};
+
+/* Other names the cartridge uses for a weapon. */
+static const struct {
+    const char *slug;
+    int weapon;
+} weapon_aliases[] = {{"boomerang", 1}, {"grenades", 10}, {"tek-bow", 2}, {"crossbow", 2}};
+
+const char *harness_weapon_name(int weapon)
+{
+    return weapon >= 0 && weapon < HARNESS_WEAPONS ? weapon_names[weapon] : NULL;
+}
+
+/* Lower case, with runs of spaces and underscores as one dash: "Cerebral Bore" is "cerebral-bore". */
+static void slugify(const char *text, char *out, size_t size)
+{
+    size_t n = 0;
+    for (; *text && n + 1 < size; ++text) {
+        char c = *text;
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        if (c == ' ' || c == '_') c = '-';
+        if (c == '-' && n > 0 && out[n - 1] == '-') continue;
+        out[n++] = c;
+    }
+    out[n] = 0;
+}
+
+int harness_weapon_find(const char *text)
+{
+    char slug[48], other[48];
+    if (!text || !*text) return -1;
+    char *end;
+    long id = strtol(text, &end, 10);
+    if (!*end) return id >= 0 && id < HARNESS_WEAPONS ? (int)id : -1;
+    slugify(text, slug, sizeof slug);
+    for (int i = 0; i < HARNESS_WEAPONS; ++i) {
+        slugify(weapon_names[i], other, sizeof other);
+        if (!strcmp(slug, other)) return i;
+    }
+    for (size_t i = 0; i < sizeof weapon_aliases / sizeof weapon_aliases[0]; ++i)
+        if (!strcmp(slug, weapon_aliases[i].slug)) return weapon_aliases[i].weapon;
+    return -1;
+}
+
+static void seed_fail(char *err, size_t size, const char *what, const char *value)
+{
+    if (err && size) snprintf(err, size, "%s: \"%s\"", what, value);
+}
+
+/* One list entry: -1 for "-" or "random", else the entry through find. */
+static int seed_entry(const char *entry, int (*find)(const char *), int *out)
+{
+    if (!strcmp(entry, "-") || !strcmp(entry, "random")) {
+        *out = -1;
+        return 1;
+    }
+    *out = find(entry);
+    return *out >= 0;
+}
+
+static int find_character(const char *text)
+{
+    char *end;
+    long id = strtol(text, &end, 10);
+    return *text && !*end && id >= 0 && id < HARNESS_CHARACTERS ? (int)id : -1;
+}
+
+static int find_level(const char *text)
+{
+    char *end;
+    long id = strtol(text, &end, 10);
+    if (*text && !*end) return id >= 0 && id < HARNESS_LEVELS ? (int)id : -1;
+    char slug[48], other[48];
+    slugify(text, slug, sizeof slug);
+    for (int i = 0; i < HARNESS_LEVELS; ++i) {
+        slugify(level_names[i], other, sizeof other);
+        if (!strcmp(slug, other)) return i;
+    }
+    return -1;
+}
+
+/* A comma separated list of up to one entry per seat into out; seats the list leaves out keep their value. */
+static int seed_list(const char *value, int (*find)(const char *), int *out, const char *what, char *err, size_t err_size)
+{
+    int parsed[NATIVE_HARNESS_SEATS];
+    int count = 0;
+    const char *p = value;
+    while (1) {
+        char entry[48];
+        size_t n = 0;
+        while (*p && *p != ',' && n + 1 < sizeof entry) entry[n++] = *p++;
+        entry[n] = 0;
+        if (*p && *p != ',') {
+            seed_fail(err, err_size, what, value);
+            return 0;
+        }
+        if (count == NATIVE_HARNESS_SEATS || !seed_entry(entry, find, &parsed[count])) {
+            seed_fail(err, err_size, what, value);
+            return 0;
+        }
+        ++count;
+        if (!*p) break;
+        ++p;
+    }
+    for (int i = 0; i < count; ++i) out[i] = parsed[i];
+    return 1;
+}
+
+int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const char *value, char *err, size_t err_size)
+{
+    char *end;
+    long n;
+    if (!match || !value || !*value) {
+        seed_fail(err, err_size, "empty seed", value ? value : "");
+        return 0;
+    }
+    switch (kind) {
+    case HARNESS_SEED_BOTS:
+    case HARNESS_SEED_VIEWPORTS:
+        n = strtol(value, &end, 10);
+        if (*end || n < (kind == HARNESS_SEED_BOTS ? HARNESS_DEMO_BOTS_MIN : 0) || n > NATIVE_HARNESS_SEATS) {
+            seed_fail(err, err_size, kind == HARNESS_SEED_BOTS ? "bots take 2 to 4" : "viewports take 0 to 4", value);
+            return 0;
+        }
+        if (kind == HARNESS_SEED_BOTS) match->bots = (int)n;
+        else match->viewports = (int)n;
+        return 1;
+    case HARNESS_SEED_ARENA:
+        n = find_level(value);
+        if (n < 0) {
+            seed_fail(err, err_size, "no such arena", value);
+            return 0;
+        }
+        match->level = (int)n;
+        return 1;
+    case HARNESS_SEED_CHARACTERS:
+        return seed_list(value, find_character, match->characters, "no such character list", err, err_size);
+    case HARNESS_SEED_LOADOUTS:
+        return seed_list(value, harness_weapon_find, match->loadouts, "no such weapon list", err, err_size);
+    case HARNESS_SEED_KINDS:
+        break;
+    }
+    return 0;
 }

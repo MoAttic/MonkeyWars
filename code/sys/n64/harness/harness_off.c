@@ -25,6 +25,13 @@ int NativeHarness_TakeRoundEnd(int kind)
     return 0;
 }
 void NativeHarness_NoteMatch(const NativeHarnessMatch *seated) { (void)seated; }
+void NativeHarness_NoteWeapon(int seat, int pinned, int selected, const char *name)
+{
+    (void)name;
+    (void)seat;
+    (void)pinned;
+    (void)selected;
+}
 void NativeHarness_NoteCheats(int matched, int flags)
 {
     (void)matched;

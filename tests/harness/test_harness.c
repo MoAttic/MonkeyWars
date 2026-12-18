@@ -548,6 +548,61 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
                                           floors[i].scenario);
 }
 
+/* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
+static void test_seeds(void)
+{
+    char err[128] = "";
+    NativeHarnessMatch m = harness_scenario_find("demo-4bot-hopeless")->match;
+    CHECK(m.viewports == 0, "a catalog demo asks for no extra views");
+    for (int i = 0; i < NATIVE_HARNESS_SEATS; ++i) CHECK(m.loadouts[i] == -1, "catalog loadout %d is unpinned", i);
+
+    /* The ids the cartridge's own weapon names give, read from the running game. */
+    CHECK(harness_weapon_find("minigun") == 6 && harness_weapon_find("Minigun") == 6, "minigun by name");
+    CHECK(harness_weapon_find("cerebral-bore") == 18 && harness_weapon_find("Cerebral Bore") == 18, "cerebral bore");
+    CHECK(harness_weapon_find("razor wind") == 1 && harness_weapon_find("boomerang") == 1, "razor wind");
+    CHECK(harness_weapon_find("grenade_launcher") == 10 && harness_weapon_find("grenades") == 10, "grenade launcher");
+    CHECK(harness_weapon_find("5") == 5 && harness_weapon_find("21") == 21, "weapon by id");
+    CHECK(harness_weapon_find("22") == -1 && harness_weapon_find("-3") == -1, "weapon id range");
+    CHECK(harness_weapon_find("no such gun") == -1 && harness_weapon_find("") == -1 && harness_weapon_find(NULL) == -1,
+          "unknown weapon");
+    for (int w = 0; w < HARNESS_WEAPONS; ++w)
+        CHECK(harness_weapon_name(w) && harness_weapon_find(harness_weapon_name(w)) == w, "weapon %d round trips", w);
+    CHECK(!harness_weapon_name(-1) && !harness_weapon_name(HARNESS_WEAPONS), "weapon outside");
+
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_LOADOUTS, "grenade-launcher,cerebral-bore,minigun,razor-wind", err, sizeof err),
+          "loadouts: %s", err);
+    CHECK(m.loadouts[0] == 10 && m.loadouts[1] == 18 && m.loadouts[2] == 6 && m.loadouts[3] == 1, "loadouts seated in order");
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_LOADOUTS, "minigun,-", err, sizeof err), "partial loadouts: %s", err);
+    CHECK(m.loadouts[0] == 6 && m.loadouts[1] == -1 && m.loadouts[2] == 6 && m.loadouts[3] == 1,
+          "a short list leaves the later seats");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_LOADOUTS, "minigun,nothing", err, sizeof err) && strstr(err, "nothing"),
+          "a bad weapon is refused and named: %s", err);
+    CHECK(m.loadouts[0] == 6 && m.loadouts[1] == -1, "a refused list changes nothing");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_LOADOUTS, "1,2,3,4,5", err, sizeof err), "five seats are too many");
+
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_CHARACTERS, "0,3,random,5", err, sizeof err), "characters: %s", err);
+    CHECK(m.characters[0] == 0 && m.characters[1] == 3 && m.characters[2] == -1 && m.characters[3] == 5, "characters");
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_CHARACTERS, "18,1,2,17", err, sizeof err) && m.characters[0] == 18,
+          "any valid character id seats");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_CHARACTERS, "0,19", err, sizeof err), "character 19 is the random pick");
+
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_ARENA, "hopeless", err, sizeof err) && m.level == 27, "arena by name");
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_ARENA, "Proving Grounds", err, sizeof err) && m.level == 0, "arena two words");
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_ARENA, "35", err, sizeof err) && m.level == 35, "arena by id");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_ARENA, "36", err, sizeof err) && m.level == 35, "arena id range");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_ARENA, "nowhere", err, sizeof err), "unknown arena");
+
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_BOTS, "3", err, sizeof err) && m.bots == 3, "bots");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_BOTS, "1", err, sizeof err) && m.bots == 3, "bots below the demo's two");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_BOTS, "5", err, sizeof err), "bots above four");
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_VIEWPORTS, "4", err, sizeof err) && m.viewports == 4, "viewports");
+    CHECK(harness_seed_apply(&m, HARNESS_SEED_VIEWPORTS, "0", err, sizeof err) && m.viewports == 0, "viewports back to the draw");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_VIEWPORTS, "5", err, sizeof err), "viewports above four");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_VIEWPORTS, "x", err, sizeof err), "viewports not a number");
+    CHECK(!harness_seed_apply(&m, HARNESS_SEED_BOTS, "", err, sizeof err), "an empty seed");
+    CHECK(!harness_seed_apply(NULL, HARNESS_SEED_BOTS, "3", err, sizeof err), "no match");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -555,6 +610,7 @@ int main(int argc, char **argv)
         return 2;
     }
     test_catalog();
+    test_seeds();
     test_stats();
     test_script();
     test_pause_screen_size();

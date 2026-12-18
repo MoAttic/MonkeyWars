@@ -41,7 +41,21 @@ typedef struct NativeHarnessMatch {
     int frag_limit, tag_limit; /* 0 for none */
     int skill;   /* the Quickplay bot rank, 0 easiest to 4 hardest */
     int characters[NATIVE_HARNESS_SEATS]; /* one per seat, humans first; -1 asks the cartridge's random pick */
+    int viewports; /* attract: how many seats get their own split screen view, 0 keeps the cartridge's draw */
+    int loadouts[NATIVE_HARNESS_SEATS]; /* one per seat: the weapon id the seat starts with and keeps, -1 for the cartridge's own */
 } NativeHarnessMatch;
+
+/* The weapon id a computer seat is pinned to, or -1. record is the seat's player settings record. Only a harness match
+ * pins a seat, so every other program answers -1. */
+int NativeHarness_PinnedWeapon(const void *record);
+/* Game side (WEAPONSELECT.c): for a pinned player (a Shared_ActorView) owns the pinned weapon, keeps its ammunition up
+ * and makes it the next weapon. Answers 1 for a pinned player, 0 for every other. */
+int Weapon_HoldPinned(void *player);
+/* Game side (RANDOM_SETUPRANDOMTEAMS.c): tells the harness which weapon a pinned seat holds. */
+void Random_NoteHarnessWeapon(const void *record, int selected, const char *name);
+/* The harness records it (seat 0..7 of the player settings, the pinned weapon with the name the cartridge gives it, and
+ * the weapon the seat has selected). */
+void NativeHarness_NoteWeapon(int seat, int pinned, int selected, const char *name);
 
 /* The frontend (Tsmos_UpdateFrontend) asks once per frame while the screen owner is one an idle attract demo may start
  * from. Answers 1 once per request with the match to start and fills *match. */

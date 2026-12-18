@@ -93,8 +93,10 @@ static void print_match(FILE *f, const NativeHarnessMatch *m)
     fprintf(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
             m->start == NATIVE_HARNESS_ATTRACT ? "attract" : "quickplay", m->humans, m->bots, m->level);
     harness_json_string(f, harness_level_name(m->level));
-    fprintf(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]}", m->kind, m->minutes,
+    fprintf(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]", m->kind, m->minutes,
             m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
+    fprintf(f, ", \"viewports\": %d, \"loadouts\": [%d, %d, %d, %d]}", m->viewports, m->loadouts[0], m->loadouts[1],
+            m->loadouts[2], m->loadouts[3]);
 }
 
 static const char *suite_name(HarnessSuite suite)
@@ -208,6 +210,8 @@ static int summarize(const char *dir)
 int RageHarness_Boot(int *argc, char ***argv)
 {
     const char *scenario = NULL, *steps_text = NULL, *audio_wav = NULL;
+    const char *seeds[HARNESS_SEED_KINDS] = {NULL};
+    int seeded = 0;
     char **in = *argv;
     int n = *argc;
     for (int i = 1; i < n; ++i) {
@@ -255,6 +259,11 @@ int RageHarness_Boot(int *argc, char ***argv)
         else if (!strcmp(in[i], "--harness-hang") && value) n64c_crash_hang_set((unsigned)strtoul(in[++i], NULL, 10));
         else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
         else if (!strcmp(in[i], "--harness-shots") && value) run.shots_dir = in[++i];
+        else if (!strcmp(in[i], "--harness-bots") && value) seeds[HARNESS_SEED_BOTS] = in[++i], seeded = 1;
+        else if (!strcmp(in[i], "--harness-arena") && value) seeds[HARNESS_SEED_ARENA] = in[++i], seeded = 1;
+        else if (!strcmp(in[i], "--harness-characters") && value) seeds[HARNESS_SEED_CHARACTERS] = in[++i], seeded = 1;
+        else if (!strcmp(in[i], "--harness-loadouts") && value) seeds[HARNESS_SEED_LOADOUTS] = in[++i], seeded = 1;
+        else if (!strcmp(in[i], "--harness-viewports") && value) seeds[HARNESS_SEED_VIEWPORTS] = in[++i], seeded = 1;
         else out[count++] = in[i];
     }
     if (!scenario) {
@@ -287,6 +296,21 @@ int RageHarness_Boot(int *argc, char ***argv)
         fprintf(stderr, "harness: --harness-audio-wav needs the native mixer build and a usable path\n");
         free(out);
         return 2;
+    }
+    if (seeded) {
+        /* The scenario's match with the seeds the command line gives: a demo seated as asked, not a floor reference. */
+        static HarnessScenario seed_scenario;
+        char err[128] = "";
+        seed_scenario = *run.scenario;
+        seed_scenario.gated = 0;
+        for (int kind = 0; kind < HARNESS_SEED_KINDS; ++kind) {
+            if (seeds[kind] && !harness_seed_apply(&seed_scenario.match, (HarnessSeedKind)kind, seeds[kind], err, sizeof err)) {
+                fprintf(stderr, "harness: %s\n", err);
+                free(out);
+                return 2;
+            }
+        }
+        run.scenario = &seed_scenario;
     }
     if (run.speed < 0 || run.speed > 1000) run.speed = run.scenario->speed;
     static char *const settings[] = {
@@ -428,9 +452,21 @@ void NativeHarness_NoteMatch(const NativeHarnessMatch *seated)
 {
     run.seated = *seated;
     run.seated_known = 1;
-    fprintf(stderr, "harness: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d\n", seated->humans,
-            seated->bots, seated->level, harness_level_name(seated->level) ? harness_level_name(seated->level) : "?",
-            seated->characters[0], seated->characters[1], seated->characters[2], seated->characters[3]);
+    fprintf(stderr, "harness: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d, %d viewports, loadouts %d %d %d %d\n",
+            seated->humans, seated->bots, seated->level,
+            harness_level_name(seated->level) ? harness_level_name(seated->level) : "?", seated->characters[0],
+            seated->characters[1], seated->characters[2], seated->characters[3], seated->viewports, seated->loadouts[0],
+            seated->loadouts[1], seated->loadouts[2], seated->loadouts[3]);
+}
+
+/* A pinned seat's weapon, logged when the one it has selected changes. */
+void NativeHarness_NoteWeapon(int seat, int pinned, int selected, const char *name)
+{
+    static int last[8] = {-2, -2, -2, -2, -2, -2, -2, -2};
+    if (seat < 0 || seat >= 8 || last[seat] == selected) return;
+    last[seat] = selected;
+    fprintf(stderr, "harness: seat %d pinned to weapon %d (%.24s), has %d selected\n", seat, pinned, name ? name : "?",
+            selected);
 }
 
 void NativeHarness_NoteCheats(int matched, int flags)

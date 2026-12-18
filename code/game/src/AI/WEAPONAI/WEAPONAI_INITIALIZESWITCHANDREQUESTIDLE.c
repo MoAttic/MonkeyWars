@@ -12,6 +12,7 @@
 #include "TYPES.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/CHANNEL.H"
+#include "PORT/NATIVE_HARNESS.H"
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern s32 g_gameLoopFrameCount;
@@ -32,6 +33,7 @@ void Weaponai_InitializeSwitchAndRequestIdle(void *actor, void *weaponFireState)
     state = ((Shared_ActorView *)actor)->self;
 #endif
 #line 28
+    Weapon_HoldPinned(state);
     index = ((Shared_ActorView *)state)->nextWeapon;
     unsigned_index = (u16)((Shared_ActorView *)state)->nextWeapon;
     if ((((Shared_ActorView *)state)->selectedAction != index) || (g_world.mode != 4)) {
@@ -92,6 +94,7 @@ void Weaponai_InitializeSwitchForSingleRound(void *actor, WeaponFireState *fireS
     player = ((Shared_ActorView *)actor)->self;
 #endif
 #line 61
+    Weapon_HoldPinned(player);
     nextWeapon = ((Shared_ActorView *)player)->nextWeapon;
     nextWeaponUnsigned = (u16)((Shared_ActorView *)player)->nextWeapon;
     if ((((Shared_ActorView *)player)->selectedAction != nextWeapon) || (g_world.mode != 4)) {

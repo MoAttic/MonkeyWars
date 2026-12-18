@@ -568,15 +568,6 @@ fast3d_patch("    if (mBufVboLen > 0) {\n        mRapi->SetCurrentPrimDepth((flo
 # before it selects or uploads one. A tile set again to the texture it already holds draws on in the same batch.
 fast3d_patch("                Flush();\n                ImportTexture(i, tile, false);"
     "                ImportTexture(i, tile, false);")
-fast3d_patch("    if (it != mTextureCache.map.end()) {\n        mRapi->SelectTexture(i, it->second.texture_id);\n        *n = &*it;"
-    "    if (it != mTextureCache.map.end()) {
-        if (mN64cSelectedTexture[i] != it->second.texture_id) {
-            N64c::g_flush_cause = N64c::FlushTextureImport;
-            Flush();
-            mRapi->SelectTexture(i, it->second.texture_id);
-            mN64cSelectedTexture[i] = it->second.texture_id;
-        }
-        *n = &*it;")
 fast3d_patch("    if (mTextureCache.map.size() >= TEXTURE_CACHE_MAX_SIZE) {\n        // Remove the texture that was least recently used"
     "    N64c::g_flush_cause = N64c::FlushTextureImport;\n    Flush();
     if (mTextureCache.map.size() >= TEXTURE_CACHE_MAX_SIZE) {\n        // Remove the texture that was least recently used")

@@ -7,6 +7,7 @@
 #include "fast/backends/gfx_rendering_api.h"
 #include <functional>
 #include <map>
+#include <set>
 #include <algorithm>
 #include <utility>
 #include "../gfx/n64c_world_scale.h"
@@ -26,6 +27,9 @@ struct F3dDrawCounts {
     // What changed since the draw before, so each draw is counted under every reason that set it apart: a texture, a
     // shader, a scissor, a viewport, the depth or alpha state, or nothing the backend saw (a uniform or a full buffer).
     uint32_t by_texture = 0, by_shader = 0, by_scissor = 0, by_viewport = 0, by_state = 0, by_none = 0;
+    // The textures put on the GPU (uploads, and their texels) and the distinct textures the draws selected. A draw that
+    // changes the texture to one the frame used before shows as a texture change with no upload.
+    uint32_t uploads = 0, upload_texels = 0, distinct = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -77,7 +81,12 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         return {world_id, (uint32_t)world_width, (uint32_t)world_height};
     }
     bool WorldBound() const { return world_bound; }
-    F3dDrawCounts TakeCounts() { return std::exchange(counts, {}); }
+    F3dDrawCounts TakeCounts()
+    {
+        counts.distinct = (uint32_t)selected.size();
+        selected.clear();
+        return std::exchange(counts, {});
+    }
 
     const char* GetName() override { return in.GetName(); }
     int GetMaxTextureSize() override { return in.GetMaxTextureSize(); }
@@ -89,8 +98,19 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     Fast::ShaderProgram* LookupShader(uint64_t a, uint64_t b) override { return in.LookupShader(a, b); }
     void ShaderGetInfo(Fast::ShaderProgram* p, uint8_t* n, bool u[2]) override { in.ShaderGetInfo(p, n, u); }
     uint32_t NewTexture() override { return in.NewTexture(); }
-    void SelectTexture(int tile, uint32_t id) override { changed |= kTextureChange; in.SelectTexture(tile, id); }
-    void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override { changed |= kTextureChange; in.UploadTexture(b, w, h); }
+    void SelectTexture(int tile, uint32_t id) override
+    {
+        changed |= kTextureChange;
+        selected.insert(id);
+        in.SelectTexture(tile, id);
+    }
+    void UploadTexture(const uint8_t* b, uint32_t w, uint32_t h) override
+    {
+        changed |= kTextureChange;
+        ++counts.uploads;
+        counts.upload_texels += w * h;
+        in.UploadTexture(b, w, h);
+    }
     void SetSamplerParameters(int s, bool l, uint32_t a, uint32_t b) override
     {
         changed |= kTextureChange;
@@ -374,6 +394,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     enum : unsigned {
         kTextureChange = 1, kShaderChange = 2, kScissorChange = 4, kViewportChange = 8, kStateChange = 16
     };
+    std::set<uint32_t> selected; // the texture ids selected since the counts were taken
     unsigned changed = 0; // the kinds of change the interpreter made since the last draw
     Fast::GfxRenderingAPI& in;
     std::function<int()> create_color_target;

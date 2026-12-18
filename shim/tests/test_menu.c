@@ -33,6 +33,11 @@ static void start(int mobile)
 {
     N64cOptions o;
     n64c_options_default(&o);
+    /* The screens below step each switch from off to on, so each press is a visible change. They start with framerate
+     * unlock, vsync and dynamic lighting off. launch_defaults_tests asserts the launch defaults, which have them on. */
+    o.presentation.unlock = 0;
+    o.presentation.vsync = 0;
+    o.advanced_video.value[N64C_DYNAMIC_LIGHTING] = 0;
     n64c_menu_configure(&o, mobile, &caps);
     n64c_menu_pointer_motion(); /* the pointer tests below run with the mouse already moved */
 }
@@ -343,8 +348,11 @@ static void presentation_tests(void)
     n64c_settings_unbind();
     Test_Check(n64c_settings_bind(&host, host_load, host_request, host_observe), "the host binds");
     n64c_options_default(&o);
-    Test_Check(o.presentation.unlock == 0 && o.presentation.vsync == 0 && o.presentation.cap_policy == N64C_CAP_AUTO,
-               "the presentation defaults are unlock off, vsync off, cap auto");
+    Test_Check(o.presentation.unlock == 1 && o.presentation.vsync == 1 && o.presentation.cap_policy == N64C_CAP_AUTO,
+               "the presentation defaults are unlock on, vsync on, cap auto");
+    /* The steps below press each switch from off to on, so they start with unlock and vsync off. */
+    o.presentation.unlock = 0;
+    o.presentation.vsync = 0;
 
     /* the cap row steps auto, 30, 60, 120, 144, 240, max and wraps; every step reaches the host with its policy */
     start(0);

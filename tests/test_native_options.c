@@ -27,6 +27,17 @@ static void check(int ok, const char *name)
     printf("%s %s\n", ok ? "ok  " : "FAIL", name);
 }
 
+/* The page tests step each switch from off to on and back, so each press is a visible change. They start from the
+ * options with framerate unlock, vsync and dynamic lighting off. The launch defaults, which have them on, are asserted
+ * in shim/tests/test_menu.c launch_defaults_tests. */
+static void options_all_off(N64cOptions *o)
+{
+    n64c_options_default(o);
+    o->presentation.unlock = 0;
+    o->presentation.vsync = 0;
+    o->advanced_video.value[N64C_DYNAMIC_LIGHTING] = 0;
+}
+
 /* The game's memory: every block is counted, so a page that leaks one shows. */
 static int blocks, allocation_size;
 void *Cache_AllocateMemory(s32 size)
@@ -1167,7 +1178,7 @@ static void video_tests(void)
     int i, linked = 1;
 
     host.applies = 0;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -1281,7 +1292,7 @@ static void pak_tests(void)
     static const char *const cvars[2] = {COM_CONTROLLER_PAK, "com_expansionPak"};
     static const N64cPak paks[2] = {N64C_PAK_CONTROLLER, N64C_PAK_EXPANSION};
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     now.display.widescreen = 1;
     now.presentation.unlock = 1;
     now.presentation.cap_policy = N64C_CAP_FIXED;
@@ -1512,7 +1523,7 @@ static void pak_tests(void)
 static void resolution_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     now.display.fullscreen = N64C_WIN_BORDERLESS;
     now.display.width = 1920;
     now.display.height = 1080;
@@ -1574,7 +1585,7 @@ static void resolution_tests(void)
     host.refuse = false;
     close_page(OPT_PAGE_VIDEO);
 
-    n64c_options_default(&now);
+    options_all_off(&now);
     check(n64c_settings_load(&now) && now.display.width == 1280 && now.display.height == 720,
           "reloading through the settings host returns the accepted resolution");
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
@@ -1619,7 +1630,7 @@ static void video_value_tests(void)
     N64cOptions now;
     int i, hardware_caps = 1;
 
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
@@ -1722,7 +1733,7 @@ static void monitor_row_tests(void)
     snprintf(topology.adapter[0], sizeof topology.adapter[0], "Discrete GPU 9000");
     snprintf(topology.adapter[1], sizeof topology.adapter[1], "Software Rasterizer");
 
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_output_topology(&topology);
     open_page(OPT_PAGE_VIDEO);
@@ -1828,7 +1839,7 @@ static const char *percent_text(int id)
 static void sound_volume_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     volume[0] = 200;
     volume[1] = 100;
@@ -1922,7 +1933,7 @@ static void sound_options_tests(void)
     n64c_settings_output_topology(&topology);
     sound_volume_tests();
 
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(3, 3, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, 0);
     open_page(OPT_PAGE_SOUND_OUTPUT);
@@ -2039,7 +2050,7 @@ static void sound_options_tests(void)
 static void list_event_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
@@ -2071,7 +2082,7 @@ static void frame_rate_other_tests(void)
     const N64cPresentationCaps caps = {1, 1, 60, 0};
     n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
     for (int automatic = 0; automatic <= 1; ++automatic) {
-        n64c_options_default(&now);
+        options_all_off(&now);
         now.presentation.unlock = 1;
         now.presentation.cap_policy = automatic ? N64C_CAP_AUTO : N64C_CAP_FIXED;
         now.presentation.cap_hz = automatic ? 0 : 75;
@@ -2136,7 +2147,7 @@ static void fov_entry_tests(void)
     while (row->values[names]) ++names;
     check(names == (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 2, "every angle of the seam's grid has an entry, and ORIGINAL");
     int named = 1, round_trip = 1, grid = 1;
-    n64c_options_default(&now);
+    options_all_off(&now);
     for (int entry = 0; entry < names; ++entry) {
         char degrees[8];
         row->write(&now, entry);
@@ -2157,7 +2168,7 @@ static void fov_entry_tests(void)
 static void brightness_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     check(now.brightness == N64C_BRIGHTNESS_DEFAULT && N64C_BRIGHTNESS_DEFAULT == 50,
           "fresh default brightness is 50 percent neutral picture");
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
@@ -2446,7 +2457,7 @@ static void unsquished_text_tests(void)
     static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME, OPT_PAGE_ROOT, OPT_PAGE_MULTIPLAYER, OPT_PAGE_TRIALS};
     int squeezed = 0, outside = 0, values = 0;
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC);
     for (size_t p = 0; p < sizeof pages / sizeof *pages; ++p) {
@@ -2476,7 +2487,7 @@ static void unsquished_text_tests(void)
 static void advanced_video_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED);
     n64c_settings_video_msaa_caps(N64C_VIDEO_MSAA_4X);
@@ -2569,7 +2580,7 @@ static void interface_video_tests(void)
 {
     const N64cPresentationCaps caps = {1, 1, 60, 0};
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     check(now.show_fps == 0, "FPS counter defaults to OFF");
     n64c_menu_configure(&now, 0, &caps);
     check(!n64c_show_fps(), "committed FPS counter starts OFF");
@@ -3811,7 +3822,7 @@ static void main_menu_tests(void)
      * The draw keeps classic menus shadowless (tests/frontend_text). */
     {
         static const int enhanced[] = {1, 0, 1};
-        n64c_options_default(&now);
+        options_all_off(&now);
         for (i = 0; i < sizeof enhanced / sizeof *enhanced; ++i) {
             OptNode *panel, *pattern;
             OptElement *first;
@@ -4054,7 +4065,7 @@ static void trials_tests(void)
 static void gateway_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
     check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "the main menu's switch to page 4 opens the options page");
@@ -4983,7 +4994,7 @@ static void horizontal_centering_tests(void)
     const int saved_glyph = glyph_width;
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
 
@@ -5089,7 +5100,7 @@ static void click_accept_wrap_tests(void)
     /* Video Options: SECTION_ROW accept wrap, ROW_LIST accept wrap, ROW_SLIDER brightness wrap 100 -> 0. */
     {
         N64cOptions now;
-        n64c_options_default(&now);
+        options_all_off(&now);
         now.display.fullscreen = N64C_WIN_FULLSCREEN;
         now.brightness = BRIGHTNESS_MAX;
         n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
@@ -5340,7 +5351,7 @@ static void dec8_options_polish_tests(void)
     /* 4. Cheats menu (screen 28) hosts ENABLE ALL CHEATS and ENABLE ALL UNLOCKS with live lock refresh. */
     {
         N64cOptions now;
-        n64c_options_default(&now);
+        options_all_off(&now);
         now.enhanced_menus = 1;
         n64c_menu_configure(&now, 0, &(N64cPresentationCaps){0});
         OptRoot *cheats_root = Cache_AllocateMemory(16384);
@@ -5889,7 +5900,7 @@ static void cart_selector_tests(const OptCart *cart)
 static void cart_table_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     now.enhanced_menus = 1;
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){0});
     for (size_t i = 0; i < OPT_COUNT(k_carts); ++i) {
@@ -5951,7 +5962,7 @@ static OptRoot *build_real_screen_28(OptNode **panel_out, OptNode **group_out)
 static void cheats_real_screen_28_padding_tests(void)
 {
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     now.enhanced_menus = 1;
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){0});
     OptNode *panel, *group;
@@ -6069,7 +6080,7 @@ static void widescreen_frame_tests(void)
     static const s32 pages[] = {OPT_PAGE_VIDEO, OPT_PAGE_GAME, OPT_PAGE_ROOT, OPT_PAGE_MULTIPLAYER, OPT_PAGE_TRIALS};
     const int saved_glyph = glyph_width;
     N64cOptions now;
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
     for (int glyph = 5; glyph <= 12; glyph += 7) {
@@ -6452,7 +6463,7 @@ static void long_name_layout_tests(void)
         snprintf(topology.audio_device[i], sizeof topology.audio_device[i], "%s", forty_eight);
     }
     check(strlen(forty_eight) == 48, "the stress name is 48 characters");
-    n64c_options_default(&now);
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
     n64c_settings_output_topology(&topology);

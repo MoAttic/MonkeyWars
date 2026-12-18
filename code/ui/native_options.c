@@ -4270,6 +4270,12 @@ void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save
     save->flags = (u16)((save->flags | NODE_DISABLED) & ~(NODE_VISIBLE | NODE_LINKED));
     if (opt_node_get(root->focus) == save) root->focus = opt_node_set(next);
     set_button_caption(button_caption("results screen", next), "NEXT MATCH", next->w);
+    /* Quit keeps its own text, centered across its row the way Next Match is, so the two captions share one center. */
+    OptText *quit_caption = button_caption("results screen", quit);
+    quit_caption->node.offset_x = 0;
+    quit_caption->node.x = 0;
+    quit_caption->node.w = quit->w;
+    quit_caption->align = (u8)((quit_caption->align & ~ALIGN_MASK) | ALIGN_CENTRE);
     for (size_t i = 0; i < 2; ++i) {
         rows[i]->x = (s16)((parent->w - rows[i]->w) / 2);
         rows[i]->offset_x = 0;

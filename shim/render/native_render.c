@@ -234,9 +234,12 @@ bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t ri
     const int32_t most = 1023; /* the list holds each edge in 10 bits */
     if (left < 0 || top < 0 || right > most || bottom > most || right <= left || bottom <= top)
         return false;
-    /* On a widescreen picture the renderer places the fill by the interpreter's own rules (native_place.h), so a fill of
-     * any size lands where the guest's would (test_f3d_native_seam placement cases). */
-    return true;
+    /* A fill over the whole picture lands the same on a widescreen picture, which the interpreter widens to the whole
+     * window (test_f3d_native_seam wide). A smaller one is placed by the same rules (native_place.h), but the guest's
+     * edge there is a soft ramp over two rows and the native edge is sharp, which differs by up to 144 in a channel on
+     * those rows (the wide seam test reports it). So it stays in guest commands until the edge matches. */
+    const bool whole = left <= 0 && top <= 0 && right >= N64C_NATIVE_REF_WIDTH && bottom >= N64C_NATIVE_REF_HEIGHT;
+    return whole || !atomic_load(&g_widescreen);
 }
 
 void n64c_native_render_submit_transition_overlay(uint8_t r, uint8_t g, uint8_t b, uint8_t a,

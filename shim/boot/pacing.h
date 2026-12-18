@@ -103,6 +103,16 @@ static inline long long n64c_rate_period_min_ns(uint32_t hz)
     return 1000000000ll/((long long)hz+1);
 }
 
+/* One swap that returns inside the shortest period of the cap proves nothing: a queued swap after a stall, or the first
+ * ones after the app returns to the front, return at once while the display still paces the rest. The swaps outrun the
+ * cap only when this many in a row did, and any swap that waited starts the count again. */
+enum { N64C_SWAP_OUTRUN_STREAK = 8 };
+static inline uint32_t n64c_swap_outrun_streak(uint32_t streak,long long prior_ns,long long after_ns,uint32_t cap_hz)
+{
+    const int quick=cap_hz && prior_ns>0 && after_ns-prior_ns<n64c_rate_period_min_ns(cap_hz);
+    return quick ? streak+1 : 0;
+}
+
 /* The display's refresh as the vsync presentation estimates it: the window's whole-Hz refresh query, or one VI at the
  * run's speed (speed >= 1) when the window reads none. It is never measured from the swaps. */
 static inline long long n64c_display_period_ns(uint32_t refresh_hz,uint32_t speed)

@@ -150,6 +150,18 @@ int main(void)
         CHECK(n64c_idle_poll_due_ns(0)==idle_ns && n64c_idle_poll_due_ns(1000000000ull-1)==1000000000ull-1+idle_ns);
         CHECK(idle_ns>0 && idle_ns<n64c_vi_elapsed_ns(1,1)*2);
     }
+    /* one quick swap pair latches nothing: only a streak of them does, and a swap that waited ends it */
+    {
+        const long long slot=n64c_rate_period_ns(60);
+        uint32_t streak=0;
+        CHECK(n64c_swap_outrun_streak(0,0,slot,60)==0); /* no prior swap: no gap to judge */
+        CHECK(n64c_swap_outrun_streak(0,slot,slot+slot/4,60)==1);
+        for (int i=0;i<N64C_SWAP_OUTRUN_STREAK-1;i++) streak=n64c_swap_outrun_streak(streak,slot,slot+slot/4,60);
+        CHECK(streak==N64C_SWAP_OUTRUN_STREAK-1);
+        CHECK(n64c_swap_outrun_streak(streak,slot,slot+slot,60)==0);      /* a swap that waited a period */
+        CHECK(n64c_swap_outrun_streak(streak,slot,slot+slot/4,0)==0);     /* no cap, no bound to outrun */
+        CHECK(n64c_swap_outrun_streak(streak,slot,slot+slot/4,60)==N64C_SWAP_OUTRUN_STREAK);
+    }
     printf("pacing: ok\n");
     return 0;
 }

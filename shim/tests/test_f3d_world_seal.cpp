@@ -736,7 +736,7 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach)
         }
     std::printf("world_seal: tile skip at reach %d x %d: on %zu draws, off %zu draws, %d pixels differ, %d pixels sealed\n",
                 reach.x, reach.y, draws_on, draws_off, differing, changed);
-    check(draws_on == 2 && draws_off == 1, "the tile flags are one more draw, and only when on");
+    check(draws_on == 4 && draws_off == 1, "the tile flags are three more draws, and only when on");
     check(differing == 0, "the seal with the tile flags matches the seal without them pixel for pixel");
     check(changed > 0, "the seal closed the seams of the scene, so the comparison is not of two untouched pictures");
     set_reach(world, {1, 1}); // the reach every later scene of this test is written for

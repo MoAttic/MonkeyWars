@@ -527,7 +527,6 @@
     "g_audioDmaInitializerEntry": "Audiomgr_InitializeDmaState",
     "osMotorInit": "osMotorInit",
     "func_802BA6B0_de": "osViSetMode",
-    "osViSetSpecialFeatures": "osViSetSpecialFeatures",
     "g_sound_GetSampleDmaWindowAddressEntry": "Sound_GetSampleDmaWindowAddress",
     "osVirtualToPhysical": "osVirtualToPhysical",
     "Math_Cosf": "n64c_cosf",

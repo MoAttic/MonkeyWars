@@ -280,7 +280,7 @@ static void finish(OSSched *sc, OSScTask *t)
         if (!(task_flags(t) & OS_SC_LAST_TASK))
             return;
         if (task_flags(t) & OS_SC_SWAPBUFFER)
-            osViSwapBuffer(task_fb(t));
+            n64c_vi_swap_buffer(task_fb(t));
     }
 }
 

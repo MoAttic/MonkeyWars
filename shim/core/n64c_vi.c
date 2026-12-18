@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* n64c_vi: video interface timing. Retraces are events on the virtual clock at 60 Hz of guest time, retrace 1 at
  * time 0, like the oracle's (hosts/n64recomp/RUNTIME.md "Virtual guest time");
- * osViSwapBuffer takes effect at the next retrace, like the hardware latching the origin register. */
+ * n64c_vi_swap_buffer takes effect at the next retrace, like the hardware latching the origin register. */
 #include "n64c_internal.h"
 #include "../debug/n64c_diag.h"
 #include <math.h>
@@ -51,7 +51,7 @@ static _Noreturn void stop(const char *what, u32 value)
     _Exit(78);
 }
 /* The mode's register set replaces the current one and its control word becomes the VI control; special
- * features set afterwards adjust that control word (osViSetSpecialFeatures). */
+ * features set afterwards adjust that control word (n64c_vi_set_special_features). */
 void osViSetMode(OSViMode *mode)
 {
     if (!mode) stop("mode", 0);
@@ -59,7 +59,7 @@ void osViSetMode(OSViMode *mode)
     vi.mode_set = 1;
     vi.control = mode->comRegs.ctrl;
 }
-void osViSetSpecialFeatures(u32 func)
+void n64c_vi_set_special_features(u32 func)
 {
     static const struct { u32 on, off, bit; } features[] = {
         {OS_VI_GAMMA_ON, OS_VI_GAMMA_OFF, VI_CTRL_GAMMA_ON},
@@ -98,13 +98,13 @@ void osViSetEvent(OSMesgQueue *mq, OSMesg msg, u32 retraceCount)
     vi.msg = msg;
     vi.every = retraceCount ? retraceCount : 1;
 }
-void osViSwapBuffer(void *fb)
+void n64c_vi_swap_buffer(void *fb)
 {
     vi.next = fb;
     vi.swap_pending = 1;
 }
-void osViBlack(u8 active) { vi.black = active; }
-void osViSetYScale(f32 y) { vi.yscale = y; }
+void n64c_vi_black(u8 active) { vi.black = active; }
+void n64c_vi_set_y_scale(f32 y) { vi.yscale = y; }
 void *osViGetCurrentFramebuffer(void) { return vi.current; }
 void *osViGetNextFramebuffer(void) { return vi.swap_pending ? vi.next : vi.current; }
 u32 osViGetRetraceCount(void) { return vi.retraces; }

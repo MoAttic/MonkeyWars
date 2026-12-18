@@ -64,7 +64,7 @@ static void guest_worker(void* arg)
     mode.fldRegs[0].vStart = (54u << 16) | 454u;
     mode.fldRegs[1] = mode.fldRegs[0];
     osViSetMode(&mode);
-    osViBlack(0);
+    n64c_vi_black(0);
     osViSetEvent(&vi_q, OSMesg{.data32 = 1}, 1);
 
     std::vector<uint32_t> cmds;
@@ -109,7 +109,7 @@ static void guest_worker(void* arg)
         gfx_task.data_ptr = reinterpret_cast<u64*>(ram + kDlOffset);
         gfx_task.data_size = dl_bytes;
         osSpTaskStartGo(&gfx_task);
-        osViSwapBuffer(ram + kFbOffset);
+        n64c_vi_swap_buffer(ram + kFbOffset);
     }
 }
 

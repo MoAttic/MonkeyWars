@@ -27,7 +27,7 @@ osJamMesg	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restor
 func_802B2D80_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 osMapTLB	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	open
 osWritebackDCache	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
-osViSetSpecialFeatures	func	OS VI	n64c_vi.c (osViSetSpecialFeatures: VI control bits)	Sys_ present + Com_ tick	port-fork	open
+osViSetSpecialFeatures	func	OS VI	n64c_vi.c (osViSetSpecialFeatures: VI control bits)	Sys_ present + Com_ tick	port-fork	removed
 __osEnqueueAndYield	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
 func_802BC508_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	removed
 osInvalDCache	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
@@ -36,7 +36,7 @@ osWritebackDCacheAll	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete cal
 alSndpDeallocate	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 __osSpDeviceBusy	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	removed
 Pfs_ReadWriteFile	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
-osViBlack	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	open
+osViBlack	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	removed
 func_802023C4_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 func_802023D0_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 func_802B2450_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
@@ -91,7 +91,7 @@ func_802BEAA4_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task disca
 func_802B450C_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 func_802B45DC_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 alAuxBusParam	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
-osViSwapBuffer	func	OS VI	n64c_vi.c (VI timing, buffer swap); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	Sys_ present + Com_ tick	port-fork	open
+osViSwapBuffer	func	OS VI	n64c_vi.c (VI timing, buffer swap); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	Sys_ present + Com_ tick	port-fork	removed
 Player_ResetMenuPool	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 Ovlgame_InitializeControllerSession	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 func_8044DB70_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
@@ -120,7 +120,7 @@ func_8020238C_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	po
 func_802023A8_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 osPfsAllocateFile	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 func_80449970_us_rev1	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
-osViSetYScale	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	open
+osViSetYScale	func	OS VI	n64c_vi.c (VI timing, buffer swap)	Sys_ present + Com_ tick	port-fork	removed
 __osSiGetAccess	func	SI access	n64c_si.c (__osSiGetAccess)	__osSiGetAccess	port-fork	open
 __osPfsRequestData	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
 __osContGetInitData_pfs	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open

@@ -249,7 +249,7 @@ extern float Gu_Sinf(float x);
 
 extern unsigned int Control_StopMotorEu(void *motorContext);
 
-extern void osViSwapBuffer(s32 framebuffer);
+extern void n64c_vi_swap_buffer(s32 framebuffer);
 
 typedef struct OSMesgQueue OSMesgQueue;
 

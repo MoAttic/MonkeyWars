@@ -196,7 +196,7 @@ static void guest_worker(void *arg)
         gfx_task.data_ptr = (u64 *)(ram + 0x100);
         gfx_task.data_size = 32;
         osSpTaskStartGo(&gfx_task);
-        osViSwapBuffer(ram + 0x400);
+        n64c_vi_swap_buffer(ram + 0x400);
     }
 }
 

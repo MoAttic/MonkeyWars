@@ -124,7 +124,7 @@ extern s32 g_schedulerPendingFramebuffer;
 extern char addrLow_Tengine_QueryArtsendOverride[];
 extern void Libultra_SetDebugLinkCallback(void *segment);
 #endif
-extern void osViBlack(s32 active);
+extern void n64c_vi_black(s32 active);
 extern void Pools_ResetPlayers(void *players);
 extern void Player_ResetMenuPool(void *menu);
 extern void CCollision_Initialize(void);
@@ -153,7 +153,7 @@ void SetN64_RunGameLoop(GameSession *session) {
 #else
     System_CreateVideoManager(254);
 #endif
-    osViBlack(1);
+    n64c_vi_black(1);
 #if defined(VERSION_US) || defined(VERSION_US_REV1)
     if (g_consoleTvType != 1 && g_consoleTvType != 2) {
 #else
@@ -165,13 +165,13 @@ void SetN64_RunGameLoop(GameSession *session) {
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
 #if __SIZEOF_POINTER__ > 4
-    osViSwapBuffer(GUEST_WORD(s32, GUEST_GET(g_colorImageBuffers[0], void *)));
+    n64c_vi_swap_buffer(GUEST_WORD(s32, GUEST_GET(g_colorImageBuffers[0], void *)));
 #else
 #line 148
-    osViSwapBuffer((s32)g_colorImageBuffers[0]);
+    n64c_vi_swap_buffer((s32)g_colorImageBuffers[0]);
 #endif
 #line 149
-    osViBlack(0);
+    n64c_vi_black(0);
     if (g_consoleTvType == 0) {
         g_displayedFramebufferAndRefreshRate[1] = 50.0f;
     } else {

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* VI mode and special features (public osViSetMode/osViSetSpecialFeatures contract) and the RDP buffer handoff. */
+/* VI mode and special features (public osViSetMode/n64c_vi_set_special_features contract) and the RDP buffer handoff. */
 #define _GNU_SOURCE
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
@@ -26,7 +26,7 @@ static int child_status(void (*fn)(void))
     waitpid(pid, &status, 0);
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
-static void bad_features(void) { osViSetSpecialFeatures(0x100); }
+static void bad_features(void) { n64c_vi_set_special_features(0x100); }
 static void null_mode(void) { osViSetMode(NULL); }
 static u64 foreign[4];
 static void foreign_buffer(void) { osDpSetNextBuffer(foreign, sizeof foreign); }
@@ -119,18 +119,18 @@ int main(void)
     mode.comRegs.width = 1; /* the VI keeps its own copy */
     CHECK(n64c_vi_mode() && n64c_vi_mode()->comRegs.width == 320 && n64c_vi_mode()->fldRegs[1].origin == 640);
     CHECK(n64c_vi_control() == 0x311Eu);
-    osViSetSpecialFeatures(OS_VI_DITHER_FILTER_ON);
+    n64c_vi_set_special_features(OS_VI_DITHER_FILTER_ON);
     CHECK(n64c_vi_control() == 0x1301Eu); /* dither filter selects anti-alias mode 0 */
-    osViSetSpecialFeatures(OS_VI_DIVOT_OFF);
-    osViSetSpecialFeatures(OS_VI_GAMMA_OFF);
+    n64c_vi_set_special_features(OS_VI_DIVOT_OFF);
+    n64c_vi_set_special_features(OS_VI_GAMMA_OFF);
     CHECK(n64c_vi_control() == 0x13006u);
-    osViSetSpecialFeatures(OS_VI_DITHER_FILTER_OFF);
+    n64c_vi_set_special_features(OS_VI_DITHER_FILTER_OFF);
     CHECK(n64c_vi_control() == 0x3106u); /* the mode's own anti-alias mode comes back */
-    osViSetSpecialFeatures(OS_VI_GAMMA_ON | OS_VI_GAMMA_OFF | OS_VI_DIVOT_ON);
+    n64c_vi_set_special_features(OS_VI_GAMMA_ON | OS_VI_GAMMA_OFF | OS_VI_DIVOT_ON);
     CHECK(n64c_vi_control() == 0x3116u); /* OFF wins over ON in one call */
     CHECK(n64c_vi_mode()->comRegs.ctrl == 0x311Eu);
     /* Rows shown: half-lines 57..498 at scale 1.0 are 220.5 lines (221 rows); the hi-res field at scale 0x68B shows
-     * 218.5 lines x 1.636 (358 rows); osViSetYScale multiplies. */
+     * 218.5 lines x 1.636 (358 rows); n64c_vi_set_y_scale multiplies. */
     CHECK(n64c_vi_rows() == 0);
     mode.fldRegs[0].vStart = 57u << 16 | 498u;
     mode.fldRegs[0].yScale = 0x400u;
@@ -140,9 +140,9 @@ int main(void)
     mode.fldRegs[0].yScale = 0x0200068Bu;
     osViSetMode(&mode);
     CHECK(n64c_vi_rows() == 358);
-    osViSetYScale(0.5f);
+    n64c_vi_set_y_scale(0.5f);
     CHECK(n64c_vi_rows() == 179);
-    osViSetYScale(1.0f);
+    n64c_vi_set_y_scale(1.0f);
     CHECK(child_status(bad_features) == 78);
     CHECK(child_status(null_mode) == 78);
 

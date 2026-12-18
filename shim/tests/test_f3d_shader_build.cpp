@@ -120,6 +120,9 @@ static void Enhance2DPatchRefusesATextWithoutItsAnchors()
     CHECK(fs.find("n64cSample2DClean(id, tex, uv, texSize)") != std::string::npos);
     CHECK(fs.find("n64cSample2DDropShadow(uTex0") != std::string::npos);
     CHECK(fs.find("texture2D(tex,") != std::string::npos);
+    // The one read path comes before the four reads of the blend, and reads at level 0.
+    CHECK(fs.find("textureLod(tex, vec2(w.x == 0.0 ? t00.x : t11.x, w.y == 0.0 ? t00.y : t11.y), 0.0)") <
+          fs.find("vec4 c00 = texture2D(tex,"));
 
     std::string cutout =
         "vec4 hookTexture2D(in int id, sampler2D tex, in vec2 uv, in vec2 texSize) {\n"

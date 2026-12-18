@@ -114,6 +114,9 @@ int Menu_ResolveMatchExitScreen(int screen) {
     }
     return screen;
 }
+int Menu_IsQuickmatchMatch(void) { return mock_quickmatch_origin; }
+static int next_quickmatches;
+void Frontend_StartNextQuickmatch(void) { ++next_quickmatches; }
 void SoundElement_PlayFlatSound(s32 id) { (void)id; flat_sound_calls++; }
 void Frontend_DrawMenuImage(void *img) { (void)img; draw_image_calls++; }
 void Frontend_RequestScreenMode(s32 mode) { (void)mode; }
@@ -225,10 +228,14 @@ static s32 continue_after_match(void) {
 /* Quickmatch leaves a finished match for the main menu (screen 3) and a normal multiplayer match for the screen select
    (screen 20). Both exits that open the screen select are covered: the CONTINUE transition and the direct action. */
 static void test_quickmatch_exit_guest64(void) {
+    /* Next Match (the CONTINUE row) starts the next Quickmatch match and leaves no screen switch behind. */
     mock_quickmatch_origin = 1;
-    assert(continue_after_match() == 3);
-    assert(mock_quickmatch_origin == 0);
+    next_quickmatches = 0;
+    assert(continue_after_match() != 3 && continue_after_match() != 20);
+    assert(next_quickmatches == 2);
+    mock_quickmatch_origin = 0;
     assert(continue_after_match() == 20);
+    assert(next_quickmatches == 2);
 
     mock_quickmatch_origin = 1;
     memset(&g_menuArena, 0, sizeof g_menuArena);
@@ -243,11 +250,12 @@ static void test_quickmatch_exit_guest64(void) {
 
     mock_quickmatch_origin = 1;
     switched_screen = -1;
+    next_quickmatches = 0;
     Frontend_ContinueCupOrOpenResults();
-    assert(switched_screen == 3);
-    switched_screen = -1;
+    assert(switched_screen == -1 && next_quickmatches == 1);
+    mock_quickmatch_origin = 0;
     Frontend_ContinueCupOrOpenResults();
-    assert(switched_screen == 20);
+    assert(switched_screen == 20 && next_quickmatches == 1);
 }
 
 int main(void) {

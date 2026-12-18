@@ -29,6 +29,7 @@
 #include "DATA/SCENARIO_SETUP/SCENARIOSETUPSCREEN.H"
 #include "FRONTEND/PREVIEW_MODEL_IMAGE.H"
 #include "SCENARIOSETUPSCREEN/SCENARIOSETUPSCREEN.H"
+#include "PORT/NATIVE_OPTIONS.H"
 
 void ScenarioSetup_SetCupCategory(s32);
 
@@ -2194,6 +2195,10 @@ s32 ScenarioSetup_OpenResultsScreen(void *root) {
     SmpButton_WrapButtonWidget(567 + RESULTS_MENU_SHIFT);
     SmpButton_WrapButtonWidget(568 + RESULTS_MENU_SHIFT);
     SmpButton_WrapButtonWidget(572 + RESULTS_MENU_SHIFT);
+    if (Menu_IsQuickmatchMatch()) {
+        /* Quickmatch alone: Next Match and Quit, centered with even spacing. Every other mode keeps all three rows. */
+        NativeOptions_LayoutQuickmatchResults(root, 567 + RESULTS_MENU_SHIFT, 568 + RESULTS_MENU_SHIFT, 572 + RESULTS_MENU_SHIFT);
+    }
     Widget_SetWidgetFlag100(Node_FindWidgetByResourceId(root, 568 + RESULTS_MENU_SHIFT), 1);
     i = 0;
     offset = 0;

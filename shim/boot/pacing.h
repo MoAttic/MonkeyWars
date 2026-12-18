@@ -123,104 +123,16 @@ static inline float n64c_interp_alpha_snap(float alpha,uint32_t lead_hz)
     return (1.0-(double)alpha)*((double)lead_hz+1.0)<=1.0 ? 1.0f : alpha;
 }
 
-/* Quake 3 style fixed-timestep simulation clock driven strictly by monotonic wall nanoseconds at the
- * canonical NTSC VI rate (OS_VI_NTSC_HZ_NUM * speed / OS_VI_NTSC_HZ_DEN Hz). Display refresh rates,
- * fast vsync swaps, and triple-buffered swaps never re-anchor or advance this clock faster than 1.0x. */
+/* The loop's tick clock is boot/loop_clock.h. These are its bounds: a stall past 250 ms is clamped (a spiral-of-death
+ * guard) and one pass runs at most this many ticks. The units of its accumulator are 1 / (1e9 * OS_VI_NTSC_HZ_DEN). */
 enum {
-    N64C_SIM_MAX_ELAPSED_NS=250000000ull, /* 250 ms spiral-of-death clamp */
+    N64C_SIM_MAX_ELAPSED_NS=250000000ull,
     N64C_SIM_MAX_STEPS_DEFAULT=8
 };
-
-typedef struct {
-    uint64_t accumulator; /* fractional VI ticks in units of 1 / (1e9 * OS_VI_NTSC_HZ_DEN) */
-    uint64_t ticks;       /* total simulation VI ticks stepped */
-    uint64_t last_ns;     /* last monotonic wall timestamp observed */
-    uint32_t speed;       /* wall-clock speed multiplier (1 = real time, 0 = uncapped/no wall pacing) */
-    int started;          /* 1 once anchored to a monotonic wall timestamp */
-} N64cSimClock;
-
-typedef struct {
-    uint32_t steps;       /* whole simulation ticks due on this pass (0..max_steps) */
-    double alpha;         /* fractional progress [0, 1) toward the next simulation tick */
-    uint64_t elapsed_ns;  /* clamped wall elapsed nanoseconds applied to the accumulator */
-    uint64_t dropped_ns;  /* wall nanoseconds clamped by spiral-of-death or max_steps budget */
-} N64cSimStep;
 
 static inline uint64_t n64c_sim_clock_unit(void)
 {
     return 1000000000ull*(uint64_t)OS_VI_NTSC_HZ_DEN;
-}
-
-static inline void n64c_sim_clock_reset(N64cSimClock *clock,uint32_t speed,uint64_t now_ns)
-{
-    clock->accumulator=0;
-    clock->last_ns=now_ns;
-    clock->speed=speed;
-    clock->started=1;
-}
-
-static inline void n64c_sim_clock_init(N64cSimClock *clock,uint32_t speed,uint64_t now_ns)
-{
-    clock->ticks=0;
-    n64c_sim_clock_reset(clock,speed,now_ns);
-}
-
-/* Prime the accumulator with one ready simulation tick so start or resume runs the first tick immediately. */
-static inline void n64c_sim_clock_prime(N64cSimClock *clock)
-{
-    if (clock->speed) clock->accumulator=n64c_sim_clock_unit();
-}
-
-static inline double n64c_sim_clock_alpha(const N64cSimClock *clock)
-{
-    if (!clock->speed) return 0.0;
-    return (double)clock->accumulator/(double)n64c_sim_clock_unit();
-}
-
-/* Advance the simulation clock to monotonic wall time now_ns, returning 0..max_steps whole simulation ticks due
- * and the fractional remainder alpha in [0, 1). Backwards timestamps clamp to 0; stalls clamp to 250 ms. */
-static inline N64cSimStep n64c_sim_clock_advance(N64cSimClock *clock,uint64_t now_ns,uint32_t max_steps)
-{
-    N64cSimStep out={0};
-    if (!clock->started) {
-        clock->last_ns=now_ns;
-        clock->started=1;
-    }
-    const uint64_t delta=now_ns>clock->last_ns ? now_ns-clock->last_ns : 0;
-    clock->last_ns=now_ns;
-    if (!clock->speed) {
-        out.steps=max_steps ? 1u : 0u;
-        out.elapsed_ns=delta;
-        clock->ticks+=out.steps;
-        return out;
-    }
-    uint64_t clamped=delta;
-    if (clamped>N64C_SIM_MAX_ELAPSED_NS) {
-        out.dropped_ns=clamped-N64C_SIM_MAX_ELAPSED_NS;
-        clamped=N64C_SIM_MAX_ELAPSED_NS;
-    }
-    out.elapsed_ns=clamped;
-    const uint64_t unit=n64c_sim_clock_unit();
-    const uint64_t rate_num=(uint64_t)OS_VI_NTSC_HZ_NUM*(uint64_t)clock->speed;
-    clock->accumulator+=clamped*rate_num;
-    const uint64_t available=clock->accumulator/unit;
-    out.steps=available>max_steps ? max_steps : (uint32_t)available;
-    if (available>out.steps) out.dropped_ns+=((available-out.steps)*unit)/rate_num;
-    clock->accumulator%=unit;
-    clock->ticks+=out.steps;
-    out.alpha=(double)clock->accumulator/(double)unit;
-    return out;
-}
-
-/* Wall nanoseconds remaining until the next simulation tick is due (0 when uncapped or a tick is already ready). */
-static inline uint64_t n64c_sim_clock_next_ns(const N64cSimClock *clock)
-{
-    if (!clock->speed) return 0;
-    const uint64_t unit=n64c_sim_clock_unit();
-    if (clock->accumulator>=unit) return 0;
-    const uint64_t rate_num=(uint64_t)OS_VI_NTSC_HZ_NUM*(uint64_t)clock->speed;
-    const uint64_t rem=unit-clock->accumulator;
-    return (rem+rate_num-1)/rate_num;
 }
 
 /* Interpolation alpha in [0, 1] for a game frame committed at commit_tick spanning period VIs (1..N64C_UNLOCK_PERIOD_MAX),
@@ -234,17 +146,6 @@ static inline float n64c_sim_interp_alpha(uint64_t sim_ticks,double sim_alpha,ui
     if (progress<=0.0) return 0.0f;
     if (progress>=1.0) return 1.0f;
     return (float)progress;
-}
-
-/* Drop unrun catch-up ticks from a burst (e.g. when a slow non-deferred GPU render already exceeded one VI in
- * unlocked mode), keeping sim->ticks equal to the ticks actually simulated and discarding excess backlog so
- * presentation never starves behind multiple unpresented GPU frames. */
-static inline void n64c_sim_clock_drop_steps(N64cSimClock *clock,uint32_t unrun)
-{
-    if (!unrun) return;
-    if (unrun>clock->ticks) unrun=(uint32_t)clock->ticks;
-    clock->ticks-=unrun;
-    clock->accumulator=0;
 }
 
 /* Whether a paced unlocked simulation burst should yield to present immediately rather than stacking another

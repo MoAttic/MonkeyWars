@@ -355,6 +355,16 @@ inline bool PatchFragmentShader2DEnhance(std::string& fs, bool has_tex0, bool ha
         "    vec2 t11 = (i0 + vec2(1.5)) / safeSize;\n"
         "    if (b.z >= b.x) { t00.x = clamp(t00.x, b.x, b.z); t11.x = clamp(t11.x, b.x, b.z); }\n"
         "    if (b.w >= b.y) { t00.y = clamp(t00.y, b.y, b.w); t11.y = clamp(t11.y, b.y, b.w); }\n"
+        // Where both blend weights are 0 or 1 (inside a texel the picture magnifies, the most of a menu at 4K and up) the
+        // four reads weigh 0 or 1 and the mixes below pick one of them whole: one read of that texel gives the same
+        // colour and coverage. The read is explicit (textureLod 0) because the branch is not uniform and the texture has
+        // one filter for both magnification and minification and no mip levels, so the level changes no value.
+        "    if ((w.x == 0.0 || w.x == 1.0) && (w.y == 0.0 || w.y == 1.0)) {\n"
+        "        vec4 one = textureLod(tex, vec2(w.x == 0.0 ? t00.x : t11.x, w.y == 0.0 ? t00.y : t11.y), 0.0);\n"
+        "        float one_a = one.a;\n"
+        "        vec3 one_rgb = (one_a > 1e-4) ? clamp((one.rgb * one.a) / one_a, 0.0, 1.0) : vec3(0.0);\n"
+        "        return vec4(one_rgb, clamp(one_a, 0.0, 1.0));\n"
+        "    }\n"
         "    vec4 c00 = " + std::string(tex_fn) + "(tex, vec2(t00.x, t00.y));\n"
         "    vec4 c10 = " + std::string(tex_fn) + "(tex, vec2(t11.x, t00.y));\n"
         "    vec4 c01 = " + std::string(tex_fn) + "(tex, vec2(t00.x, t11.y));\n"

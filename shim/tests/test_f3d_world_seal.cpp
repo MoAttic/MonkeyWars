@@ -739,6 +739,7 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach)
     check(draws_on == 2 && draws_off == 1, "the tile flags are one more draw, and only when on");
     check(differing == 0, "the seal with the tile flags matches the seal without them pixel for pixel");
     check(changed > 0, "the seal closed the seams of the scene, so the comparison is not of two untouched pictures");
+    set_reach(world, {1, 1}); // the reach every later scene of this test is written for
 }
 
 // A two-view and a four-view split screen frame drawn onto one game surface: each view clears its own viewport/scissor

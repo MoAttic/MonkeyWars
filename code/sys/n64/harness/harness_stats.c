@@ -52,6 +52,8 @@ int harness_stats_compute(HarnessFrames *frames, HarnessStats *stats)
     stats->max_fps = fps_of(frames->us[0]);
     stats->p99_ms = rank(frames, 0.99) / 1000.0;
     stats->p95_ms = rank(frames, 0.95) / 1000.0;
+    stats->p90_ms = rank(frames, 0.90) / 1000.0;
+    stats->p10_fps = fps_of(rank(frames, 0.90));
     stats->p1_fps = fps_of(rank(frames, 0.99));
     stats->p5_fps = fps_of(rank(frames, 0.95));
     stats->median_fps = fps_of(rank(frames, 0.50));
@@ -114,8 +116,8 @@ void harness_json_stats(FILE *f, const HarnessStats *s)
 {
     fprintf(f,
             "{\"frames\": %zu, \"seconds\": %.3f, \"min_fps\": %.2f, \"p1_fps\": %.2f, \"p5_fps\": %.2f, "
-            "\"median_fps\": %.2f, \"mean_fps\": %.2f, \"max_fps\": %.2f, \"p95_ms\": %.3f, \"p99_ms\": %.3f, "
-            "\"max_ms\": %.3f}",
-            s->frames, s->seconds, s->min_fps, s->p1_fps, s->p5_fps, s->median_fps, s->mean_fps, s->max_fps, s->p95_ms,
-            s->p99_ms, s->max_ms);
+            "\"p10_fps\": %.2f, \"median_fps\": %.2f, \"mean_fps\": %.2f, \"max_fps\": %.2f, \"p90_ms\": %.3f, "
+            "\"p95_ms\": %.3f, \"p99_ms\": %.3f, \"max_ms\": %.3f}",
+            s->frames, s->seconds, s->min_fps, s->p1_fps, s->p5_fps, s->p10_fps, s->median_fps, s->mean_fps,
+            s->max_fps, s->p90_ms, s->p95_ms, s->p99_ms, s->max_ms);
 }

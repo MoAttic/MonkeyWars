@@ -27,10 +27,11 @@ typedef struct {
     double min_fps;     /* 1 / the longest frame */
     double p1_fps;      /* the FPS the slowest 1 percent of frames stay under: 1 / the 99th percentile frame time */
     double p5_fps;
+    double p10_fps;     /* 10 percent low FPS: 1 / the frame time at rank 0.90 */
     double median_fps;
     double mean_fps;    /* frames / seconds */
     double max_fps;
-    double p95_ms, p99_ms, max_ms;
+    double p90_ms, p95_ms, p99_ms, max_ms;
 } HarnessStats;
 
 /* Sorts the frame times in place. Answers 0 with no frames. */

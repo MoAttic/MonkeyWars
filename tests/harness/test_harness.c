@@ -96,6 +96,30 @@ static void test_stats(void)
     CHECK(stats.seconds > 10.29 && stats.seconds < 10.31, "seconds %f", stats.seconds);
     CHECK(stats.mean_fps > 97.0 && stats.mean_fps < 97.2, "mean %f", stats.mean_fps);
     CHECK(stats.p99_ms > 39.99 && stats.p95_ms < 10.01, "p99 %f p95 %f", stats.p99_ms, stats.p95_ms);
+    CHECK(stats.p10_fps > 99.9 && stats.p10_fps < 100.1 && stats.p90_ms > 9.99 && stats.p90_ms < 10.01,
+          "p10 %f p90 %f", stats.p10_fps, stats.p90_ms);
+
+    /* 80 frames of 10 ms and 20 of 40 ms: the slowest 10 percent are 40 ms, so p90 is 40 ms and p10 is 25 FPS. */
+    uint32_t slow_storage[100];
+    HarnessFrames slow;
+    HarnessStats slow_stats;
+    harness_frames_init(&slow, slow_storage, 100);
+    for (int i = 0; i < 100; ++i) harness_frames_add(&slow, i % 5 == 0 ? 40000000ull : 10000000ull);
+    CHECK(harness_stats_compute(&slow, &slow_stats), "slow stats");
+    CHECK(slow_stats.p10_fps > 24.99 && slow_stats.p10_fps < 25.01 && slow_stats.p90_ms > 39.99 &&
+              slow_stats.p90_ms < 40.01,
+          "slow p10 %f p90 %f", slow_stats.p10_fps, slow_stats.p90_ms);
+    char json[1024] = {0};
+    FILE *memory = tmpfile();
+    CHECK(memory != NULL, "tmpfile");
+    if (memory) {
+        harness_json_stats(memory, &slow_stats);
+        rewind(memory);
+        (void)fread(json, 1, sizeof json - 1, memory);
+        fclose(memory);
+        CHECK(strstr(json, "\"p10_fps\": 25.00") && strstr(json, "\"p90_ms\": 40.000") && strstr(json, "\"min_fps\""),
+              "json %s", json);
+    }
 
     HarnessFloor floors[4];
     int bad = 0;

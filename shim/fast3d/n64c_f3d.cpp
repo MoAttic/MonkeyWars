@@ -54,10 +54,12 @@ void n64c_gu_set_cull_heightening(float heightening);
 #include "f3d_brightness_blit.h"
 #include "f3d_title_compose.h"
 #include "f3d_menu_cover.h"
+#include "f3d_overlay_hold.h"
 #include "render/native_render.h"
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -337,7 +339,11 @@ struct N64cF3d {
     N64c::F3dBrightnessBlit brightness_blit;
     N64c::F3dTitleCompose title_compose;
     GLuint native_raster_texture = 0;
-    std::string overlay;                        // the options screen's text, drawn over every presented picture
+    // The window overlays (transition fade) of the game frame on screen, drawn over every present of it.
+    N64c::OverlayHold<N64cNativeOverlay> overlay_hold;
+    // Presents left whose whole window is cleared after an aspect swap (every swapchain image).
+    int aspect_swap_clears = 0;
+    std::string overlay;                       // the options screen's text, drawn over every presented picture
     int overlay_selected = -1, overlay_scale = 3;
     std::string window_shot;                    // a file the next presented window picture (overlay included) is written to
     bool window_capture_armed = false;          // retain the next presented window picture for readback
@@ -370,7 +376,12 @@ struct SurfaceView {
     N64c::CoverFade cover_fade{};
     // The last draw into this surface uploaded RGB5551 dithered pixels from the native raster shadow pass.
     bool native_dither = false;
+    // The aspect mode the last draw into this surface ran under (N64C_ASPECT_*, negative before any): present shows the
+    // surface under that mode, not under a mode swapped since (PresentAspectMode).
+    int aspect_mode = -1;
 };
+// The aspect mode of the drawable the running task draws for, set with it (update_drawable).
+static int g_render_aspect_mode = -1;
 static std::map<int, SurfaceView> g_surface_views;
 // The surfaces the running task has bound, latched with its presentation when the task finishes drawing.
 static std::set<int> g_drawn_surfaces;
@@ -382,6 +393,7 @@ static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
     auto& view = g_surface_views[fb];
     const bool resized = view.width != width || view.height != height;
     view.aspect_scale = k;
+    view.aspect_mode = g_render_aspect_mode;
     if (!presented && !resized && !native_resized)
         return;
     const auto presentation = view.presentation;
@@ -395,6 +407,7 @@ static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
     view.menu_zoom = zoom;
     view.rock_page = rock_page;
     view.cover_fade = cover_fade;
+    view.aspect_mode = g_render_aspect_mode;
     // The scratch target was cleared as it was bound. This callback otherwise
     // uses drawable coordinates directly against the GL framebuffer.
     if (world_target_sync && world_target_sync->WorldBound()) return;
@@ -1059,6 +1072,8 @@ static void update_drawable(N64cF3d* f3d)
     auto& size = f3d->interpreter->mCurDimensions;
     int32_t x, y;
     f3d->window->GetDimensions(&size.width, &size.height, &x, &y);
+    // The mode the dimensions were fitted under: every surface this task draws is latched with it.
+    g_render_aspect_mode = f3d->window->AspectRatio();
     // The game's picture is the whole drawable: the port presents its colour images itself (present) and has no GUI
     // around them. With the viewport matching the render size Fast3D draws no window sized game framebuffer of its
     // own, which would cost every task a full clear of colour and depth that nothing ever shows.
@@ -1374,6 +1389,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
 {
     ++g_draw_epoch;
     auto& gfx = *f3d->interpreter;
+    // A game frame that queued no window overlay ends the fade the held ones draw (f3d_overlay_hold.h).
+    f3d->overlay_hold.FrameBegan(n64c_native_render_has_pending());
     update_drawable(f3d);
     apply_video_for_draw(f3d);
     g_drawn_surfaces.clear();
@@ -3000,6 +3017,10 @@ static void draw_native_fill(uint64_t payload)
     if (!f3d || !color.have || !f3d->interpreter->mFbActive)
         return;
     color.have = false;
+    // The fill's edges are in the coordinates of the colour image the guest is drawing (G_FILLRECT's own space): 320x240
+    // on the usual screens and 480x360 on the high resolution boot screens. Laying them out against a fixed 320x240
+    // drew a boot fade 1.5 times too large there, and took a fill of 320 by 240 for a whole picture fill.
+    const auto& active = *f3d->interpreter->mActiveFrameBuffer;
     N64cNativeOverlay fill{color.r,
                            color.g,
                            color.b,
@@ -3008,9 +3029,8 @@ static void draw_native_fill(uint64_t payload)
                            (int32_t)(payload >> 20 & 0x3ff),
                            (int32_t)(payload >> 10 & 0x3ff),
                            (int32_t)(payload & 0x3ff),
-                           N64C_NATIVE_REF_WIDTH,
-                           N64C_NATIVE_REF_HEIGHT};
-    const auto& active = *f3d->interpreter->mActiveFrameBuffer;
+                           N64c::NativeFillReference(active.second.orig_width, N64C_NATIVE_REF_WIDTH),
+                           N64c::NativeFillReference(active.second.orig_height, N64C_NATIVE_REF_HEIGHT)};
     const uint32_t width = active.second.applied_width, height = active.second.applied_height;
     if (!width || !height)
         return;
@@ -3033,15 +3053,37 @@ static void compose_native_overlays(N64cF3d* f3d, uint32_t ww, uint32_t wh)
 {
     if (!ww || !wh)
         return;
-    if (n64c_native_render_has_pending()) {
-        N64cNativeRenderScratch scratch{};
-        R_CommandList list{};
-        R_RenderStats stats{};
-        while (n64c_native_render_consume_command_list(ww, wh, &scratch, &list, &stats))
-            draw_native_command_list(f3d, ww, wh, list);
-        R_Free(&list);
-        n64c_native_render_scratch_release(&scratch);
+    // The queue serves one present. The hold gives the same overlays to every present of the game frame, so a retrace
+    // that shows the frame again shows it under its fade too.
+    std::vector<N64cNativeOverlay> taken;
+    {
+        N64cNativeOverlay* queued = nullptr;
+        size_t count = 0;
+        if (n64c_native_render_take_overlays(&queued, &count)) {
+            taken.assign(queued, queued + count);
+            std::free(queued);
+        }
     }
+    const auto& overlays = f3d->overlay_hold.Present(std::move(taken));
+    if (overlays.empty())
+        return;
+    N64cNativeRenderScratch scratch{};
+    R_CommandList list{};
+    R_RenderStats stats{};
+    size_t first = 0;
+    while (first < overlays.size()) {
+        size_t used = 0;
+        if (n64c_native_render_build_overlay_list(overlays.data() + first, overlays.size() - first, ww, wh, &scratch,
+                                                  &list, &stats, &used)) {
+            n64c_native_render_record_stats(&stats);
+            draw_native_command_list(f3d, ww, wh, list);
+        }
+        if (!used)
+            break;
+        first += used;
+    }
+    R_Free(&list);
+    n64c_native_render_scratch_release(&scratch);
 }
 
 static std::vector<uint8_t> read_window_rgba(uint32_t w, uint32_t h, const char* label)
@@ -3129,8 +3171,12 @@ extern "C" void n64c_f3d_aspect_ratio(N64cF3d* f3d, int mode)
     if (mode < N64C_ASPECT_AUTO || mode > N64C_ASPECT_MAX)
         mode = N64C_ASPECT_AUTO;
     if (f3d->aspect_ratio != mode) {
+        // The kept rock copy was taken under the old shape: it is not reused, and no held-back rock stands in for it.
         f3d->cover_last_key = 0;
         f3d->cover_last_rock_hash = 0;
+        f3d->menu_cover.InvalidateCache();
+        // Every image of the swapchain is cleared whole, so none shows a sliver of the old shape.
+        f3d->aspect_swap_clears = N64c::kAspectSwapClearPresents;
     }
     f3d->aspect_ratio = mode;
     f3d->widescreen = mode != N64C_ASPECT_4_3;
@@ -3413,6 +3459,9 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
         h = fnv1a_value(width, h);
         h = fnv1a_value(height, h);
         h = fnv1a_value(k, h);
+        // The shape the rock was covered for: a copy kept across an aspect swap never stands in for the new shape.
+        const int cover_shape = f3d->window->AspectRatio();
+        h = fnv1a_value(cover_shape, h);
         h = fnv1a_value(pass.area.x, h);
         h = fnv1a_value(pass.area.y, h);
         h = fnv1a_value(pass.area.width, h);
@@ -3654,6 +3703,11 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
         window_cleared = true;
         clear_whole_window(f3d, ww, wh);
     };
+    // After an aspect swap every swapchain image is cleared whole, whatever the shape of the picture over it.
+    if (f3d->aspect_swap_clears > 0) {
+        --f3d->aspect_swap_clears;
+        ensure_clear();
+    }
     n64c_menu_pointer_view(N64C_POINTER_GAME, {}, ww, wh, N64C_RASTER_PICTURE);
     n64c_menu_pointer_view(N64C_POINTER_OPTIONS, {}, ww, wh, N64C_RASTER_PICTURE);
     const auto it = phys ? surfaces.find(phys) : surfaces.end();
@@ -3665,13 +3719,17 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
         if (info != f3d->interpreter->mFrameBuffers.end() && ww && wh) {
             const auto& fb = info->second;
             uint32_t sx = 0, sy = 0, sw = fb.applied_width, sh = fb.applied_height;
-            const bool fill = f3d->widescreen;
             const auto latched = g_surface_views.find(it->second);
+            // The surface is shown under the aspect mode it was drawn under (PresentAspectMode), the live mode only
+            // for a surface no draw has latched: a live swap never pairs an old picture with the new shape.
+            const int shape_mode = N64c::PresentAspectMode(
+                latched != g_surface_views.end() ? latched->second.aspect_mode : -1, f3d->aspect_ratio);
+            const bool fill = shape_mode != N64C_ASPECT_4_3;
             const auto presentation = latched != g_surface_views.end() && latched->second.has_presentation
                 ? latched->second.presentation : n64c_menu_presentation();
             const bool rock_page = latched != g_surface_views.end() && latched->second.rock_page;
             const bool frontend = N64c::MenuFrontendPage(presentation.context, rock_page);
-            const auto fit = N64c::FitAspectRect(ww, wh, f3d->aspect_ratio);
+            const auto fit = N64c::FitAspectRect(ww, wh, shape_mode);
             auto dest = fit;
             {
                 // One line per change of the picture's shape: the backend, the drawable, the game surface, the render
@@ -3679,7 +3737,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 static uint64_t reported_shape = 0;
                 const uint64_t shape = ((uint64_t)ww << 48) ^ ((uint64_t)wh << 32) ^ ((uint64_t)fb.applied_width << 16) ^
                                        (uint64_t)fb.applied_height ^ ((uint64_t)f3d->window->RenderScale() << 40) ^
-                                       ((uint64_t)(unsigned)f3d->aspect_ratio << 59);
+                                       ((uint64_t)(unsigned)shape_mode << 59);
                 if (shape != reported_shape) {
                     reported_shape = shape;
                     const char* backend = n64c_f3d_last_renderer();
@@ -3687,7 +3745,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                                  "boot-present: renderer=%s drawable=%ux%u surface=%ux%u render_scale=%d aspect=%d "
                                  "fill=%d k=%.4f dest=%u,%u %ux%u\n",
                                  backend && backend[0] ? backend : "unknown", ww, wh, fb.applied_width, fb.applied_height,
-                                 f3d->window->RenderScale(), f3d->aspect_ratio, fill ? 1 : 0,
+                                 f3d->window->RenderScale(), shape_mode, fill ? 1 : 0,
                                  N64c::WideScaleX(fit.width, fit.height), dest.x, dest.y, dest.width, dest.height);
                 }
             }
@@ -3739,7 +3797,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 const auto& config = N64c::MenuConfig(presentation.context, presentation.owner);
                 const auto frame = N64c::FrameMenuInRect(fit, fb.applied_width, fb.applied_height, menu,
                                                          presentation.enhanced &&
-                                                             (f3d->widescreen || config.registered));
+                                                             (fill || config.registered));
                 sx = frame.source.x;
                 sy = frame.source.y;
                 sw = frame.source.width;
@@ -3747,7 +3805,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 dest = frame.destination;
                 if (N64c::CropOriginalPage(config)) {
                     const bool cover = N64c::FillOriginalPage(config, presentation.enhanced,
-                                                              presentation.remastered_look, f3d->widescreen);
+                                                              presentation.remastered_look, fill);
                     N64c::MenuBackdrop wallpaper;
                     wallpaper.top = N64c::kMenuWallpaperTop;
                     wallpaper.bottom = N64c::kMenuWallpaperBottom;

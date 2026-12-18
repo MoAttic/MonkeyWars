@@ -31,6 +31,7 @@
 #endif
 #include <SDL3/SDL.h>
 #include "../fast3d/f3d_title_compose.h"
+#include "../fast3d/f3d_widescreen.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -957,6 +958,183 @@ void check_scene(const Compose& c, Target& t, const Scene& scene, const std::vec
     check(full > 0.0 && half / full >= 0.35 && half / full <= 0.65, name + ": a half strength blink shows at half");
 }
 
+// The sum of the green channel over a window rectangle (x, y, width, height from the top left), clipped to the target.
+double region_sum(const Target& t, const N64c::TitleSprite& r)
+{
+    const int x0 = std::max(0, (int)std::floor(r.x)), y0 = std::max(0, (int)std::floor(r.y));
+    const int x1 = std::min((int)t.width, (int)std::ceil(r.x + r.w)), y1 = std::min((int)t.height, (int)std::ceil(r.y + r.h));
+    double sum = 0.0;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x)
+            sum += t.at((uint32_t)x, (uint32_t)y)[1];
+    return sum;
+}
+
+// The Title's fade in as the 8-bit surface holds it, one frame per step of the fade. The lift divides the surface by the
+// fade's multiplier, so a dark frame decides the logo's and the prompt's coverage from a few steps of the splash and
+// the sprites shimmered from frame to frame on the first frames of the fade in (the intro flicker of the report). The
+// sprites are now hidden below kTitleLiftFloor, whole from kTitleLiftFull and rise smoothly between, so over the sweep:
+//   - below the floor only the rock shows, in proportion to the fade (nothing is decided from a few steps);
+//   - from the full level the sprites are whole and proportional to the fade;
+//   - no frame differs from the one before it by more than a step of the ramp, and the picture never dims as it fades in.
+void check_fade_in_sweep(const Compose& c, Target& t, const std::vector<Rgb>& splash)
+{
+    const std::string name = t.label;
+    const N64c::TitleLayout layout = N64c::PlanTitleLayout(t.width, t.height);
+    const N64c::TitleSprite regions[2] = {layout.logo, layout.prompt};
+    const char* labels[2] = {"logo", "prompt"};
+    const std::vector<Rgb> black(splash.size(), {0.0f, 0.0f, 0.0f});
+    const GLuint dark = make_texture(kSurfaceW, kSurfaceH, black);
+    check(draw(c, t, dark, 1.0f, {}), name + ": rock only frame draws");
+    double rock[2], whole[2];
+    for (int i = 0; i < 2; ++i)
+        rock[i] = region_sum(t, regions[i]);
+    glDeleteTextures(1, &dark);
+    const GLuint full = make_texture(kSurfaceW, kSurfaceH, splash);
+    check(draw(c, t, full, 1.0f, {}), name + ": whole frame draws");
+    for (int i = 0; i < 2; ++i) {
+        whole[i] = region_sum(t, regions[i]);
+        // The logo's matte grade and its shadow can leave its box darker than the bare rock: it differs either way.
+        check(std::fabs(whole[i] - rock[i]) > rock[i] * 0.02,
+              name + ": the " + labels[i] + " shows over the rock at full light");
+    }
+    glDeleteTextures(1, &full);
+    double previous[2] = {0.0, 0.0};
+    double worst_step = 0.0, worst_dip = 0.0, worst_floor = 0.0, worst_prop = 0.0;
+    for (int step = 1; step <= 50; ++step) {
+        const float level = step / 50.0f;
+        const GLuint tex = make_texture(kSurfaceW, kSurfaceH, splash, level);
+        N64c::CoverFade fade;
+        fade.ApplyBlend(0.0f, 0.0f, 0.0f, 1.0f - level);
+        check(draw(c, t, tex, 1.0f, fade), name + ": fade in frame draws");
+        glDeleteTextures(1, &tex);
+        for (int i = 0; i < 2; ++i) {
+            const double sum = region_sum(t, regions[i]);
+            const double span = std::max(whole[i], 1.0);
+            if (level <= N64c::kTitleLiftFloor)
+                worst_floor = std::max(worst_floor, std::fabs(sum - rock[i] * level) / span);
+            if (level >= N64c::kTitleLiftFull)
+                worst_prop = std::max(worst_prop, std::fabs(sum - whole[i] * level) / span);
+            if (step > 1) {
+                worst_step = std::max(worst_step, std::fabs(sum - previous[i]) / span);
+                worst_dip = std::max(worst_dip, (previous[i] - sum) / span);
+            }
+            previous[i] = sum;
+        }
+    }
+    std::printf("  %-22s fade in: floor %.4f proportional %.4f step %.4f dip %.4f of the whole region\n", t.label,
+                worst_floor, worst_prop, worst_step, worst_dip);
+    check(worst_floor <= 0.012, name + ": below the lift floor only the rock shows, in proportion to the fade");
+    check(worst_prop <= 0.06, name + ": from the full level the sprites are whole and proportional to the fade");
+    check(worst_step <= 0.06, name + ": no fade in frame differs from the one before by more than a step of the ramp");
+    check(worst_dip <= 0.012, name + ": the picture never dims as it fades in");
+}
+
+// A live Display Aspect Ratio swap on a triple buffered swapchain (the phone's 20:9 window). Three game surfaces rotate
+// through the VI, and the game redraws each under the live mode two presents after the swap, so for a few presents the
+// picture on screen is a surface drawn under the old mode while the live mode is the new one. Every presented image
+// must hold exactly one correct shape: the Title composed whole inside the rectangle of the mode its surface was drawn
+// under (PresentAspectMode), and pure black over the rest of the window, with nothing left from the swapchain image's
+// earlier shape (the images start as garbage and rotate through full width and pillarboxed shapes).
+void check_aspect_swap_chain(const Compose& c, const std::vector<Rgb>& splash)
+{
+    constexpr uint32_t kW = 2400, kH = 1080;
+    const GLuint tex = make_texture(kSurfaceW, kSurfaceH, splash);
+    Target images[3] = {{"swap image 0", kW, kH}, {"swap image 1", kW, kH}, {"swap image 2", kW, kH}};
+    for (Target& image : images) {
+        make_target(image);
+        glBindFramebuffer(GL_FRAMEBUFFER, image.fbo);
+        glClearColor(0.9f, 0.2f, 0.7f, 1.0f); // what an earlier shape left behind
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    // The shape of each mode's reference picture, drawn alone on a clean target.
+    struct Reference {
+        int mode;
+        N64c::PresentRect rect;
+        Target target;
+    };
+    std::vector<Reference> references;
+    const auto reference_for = [&](int mode) -> Reference& {
+        for (Reference& r : references)
+            if (r.mode == mode)
+                return r;
+        const N64c::PresentRect rect = N64c::FitAspectRect(kW, kH, mode);
+        references.push_back({mode, rect, {"reference", rect.width, rect.height}});
+        make_target(references.back().target);
+        check(draw(c, references.back().target, tex, 1.0f, {}), "reference shape draws");
+        return references.back();
+    };
+    struct View {
+        int mode;
+    } views[3] = {{N64c::kAspect4x3}, {N64c::kAspect4x3}, {N64c::kAspect4x3}};
+    int live = N64c::kAspect4x3;
+    int swapped_at = -100;
+    int clears = 0;
+    const struct {
+        int present, mode;
+    } swaps[] = {{4, N64c::kAspectAuto}, {10, N64c::kAspect4x3}, {16, N64c::kAspectAuto}};
+    int worst_outside = 0, worst_inside = 0, mismatched = 0, stale = 0;
+    for (int present = 0; present < 22; ++present) {
+        for (const auto& swap : swaps)
+            if (present == swap.present) {
+                live = swap.mode;
+                swapped_at = present;
+                clears = N64c::kAspectSwapClearPresents;
+            }
+        const int s = present % 3;
+        if (present >= swapped_at + 2)
+            views[s].mode = live; // the game drew this surface under the live mode
+        const int shape = N64c::PresentAspectMode(views[s].mode, live);
+        if (shape != views[s].mode)
+            ++mismatched;
+        if (views[s].mode != live)
+            ++stale;
+        const N64c::PresentRect dest = N64c::FitAspectRect(kW, kH, shape);
+        Target& image = images[present % 3];
+        glBindFramebuffer(GL_FRAMEBUFFER, image.fbo);
+        if (clears > 0 || dest.width != kW || dest.height != kH) {
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+        }
+        if (clears > 0)
+            --clears;
+        const N64c::TitleComposeSource source{tex, kSurfaceW, kSurfaceH, c.surface.art, c.rock_tex};
+        check(c.compose.Draw(source, dest.width, dest.height, 1.0f, {}, (int32_t)dest.x, (int32_t)dest.y),
+              "swap chain frame draws");
+        read_target(image);
+        const Reference& ref = reference_for(shape);
+        for (uint32_t y = 0; y < kH; ++y)
+            for (uint32_t x = 0; x < kW; ++x) {
+                const uint32_t top = kH - (dest.y + dest.height);
+                const bool inside = x >= dest.x && x < dest.x + dest.width && y >= top && y < top + dest.height;
+                const uint8_t* p = image.at(x, y);
+                if (!inside) {
+                    worst_outside = std::max({worst_outside, (int)p[0], (int)p[1], (int)p[2]});
+                    continue;
+                }
+                const uint8_t* q = ref.target.at(x - dest.x, y - top);
+                for (int ch = 0; ch < 3; ++ch)
+                    worst_inside = std::max(worst_inside, std::abs((int)p[ch] - (int)q[ch]));
+            }
+    }
+    std::printf("  swap chain: outside worst %d, inside worst %d, %d presents of a surface older than the live mode\n",
+                worst_outside, worst_inside, stale);
+    check(stale > 0, "the swap sequence presents surfaces drawn under the old mode");
+    check(mismatched == 0, "a surface drawn under one mode is never shown under another");
+    check(worst_outside == 0, "every swapchain image is exact black outside the picture across the live swaps");
+    check(worst_inside <= 2, "every swapchain image holds the picture whole in the shape of its surface's mode");
+    for (Target& image : images) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(1, &image.fbo);
+        glDeleteTextures(1, &image.tex);
+    }
+    for (Reference& r : references) {
+        glDeleteFramebuffers(1, &r.target.fbo);
+        glDeleteTextures(1, &r.target.tex);
+    }
+    glDeleteTextures(1, &tex);
+}
+
 // The flat grey of the flat scene's rock after the rock grade.
 Rgb flat_stone()
 {
@@ -1230,6 +1408,9 @@ void run(const char* sheet_path)
         sheet.place(index++, t);
         check_flat({compose, surface, flat_rock}, t, flat_splash);
         check_flash_gamma({compose, surface, flat_rock}, t, flat_splash);
+        // The sweep draws a frame per step of the fade: the phone's 20:9 window, a 16:9 window and the small 4:3 one.
+        if (t.width == 2400 || t.width == 1920 || t.width == 640)
+            check_fade_in_sweep({compose, surface, rock_tex}, t, make_splash(surface, 1.0f));
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glDeleteFramebuffers(1, &t.fbo);
         glDeleteTextures(1, &t.tex);
@@ -1240,6 +1421,7 @@ void run(const char* sheet_path)
         if (written)
             std::printf("contact sheet: %s (%ux%u)\n", sheet_path, sheet.width, sheet.height);
     }
+    check_aspect_swap_chain({compose, surface, rock_tex}, make_splash(surface, 1.0f));
     glDeleteTextures(1, &rock_tex);
     glDeleteTextures(1, &flat_rock);
     glDeleteTextures(1, &scene.splash);

@@ -2441,6 +2441,14 @@ target_compile_options(n64c_test_f3d_fit PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_fit COMMAND n64c_test_f3d_fit)
 set_tests_properties(n64c_f3d_fit PROPERTIES LABELS unit)
 
+# The two flickers of the Galaxy S21 Ultra report: the intro fade in (overlay hold, sprite lift gain) and the live
+# Display Aspect Ratio swap (a surface shown under the mode it was drawn under).
+add_executable(n64c_test_f3d_s21_flicker "${fast3d_dir}/../tests/test_f3d_s21_flicker.cpp")
+target_include_directories(n64c_test_f3d_s21_flicker PRIVATE "${fast3d_dir}/.." "${N64C_SHIM_DIR}/../code")
+target_compile_options(n64c_test_f3d_s21_flicker PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_s21_flicker COMMAND n64c_test_f3d_s21_flicker)
+set_tests_properties(n64c_f3d_s21_flicker PROPERTIES LABELS unit)
+
 # The monitor model and the renderer registry: pure rules, then the live SDL list on the offscreen driver.
 add_executable(n64c_test_f3d_display_model "${fast3d_dir}/../tests/test_f3d_display_model.cpp")
 target_compile_options(n64c_test_f3d_display_model PRIVATE -Wall -Wextra -Werror)

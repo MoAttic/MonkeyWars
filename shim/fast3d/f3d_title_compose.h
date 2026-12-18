@@ -20,7 +20,9 @@ namespace N64c {
 // from its mips.
 //
 // The fade the cartridge applies over the Title (CoverFade) is undone before the lift and applied again to the whole
-// composed scene, so a fade stays uniform and proportional over the window, logo and prompt included. A half step of
+// composed scene, so a fade stays uniform and proportional over the window, logo and prompt included. The lift of the
+// logo and the prompt is shown by TitleSpriteGain: hidden below kTitleLiftFloor, whole from kTitleLiftFull, so a dark
+// fade frame never decides coverage from a few 8-bit steps (the shimmer of the fade in on the phone). A half step of
 // ordered dither before the 8-bit store keeps the bands free of steps in dark fade frames. Exact black stays exact black.
 struct TitleComposeSource {
     GLuint fb_texture = 0; // the Title surface
@@ -51,7 +53,8 @@ class F3dTitleCompose {
     GLint fade_loc = -1, radial_loc = -1, rock_grade_loc = -1, rock_tint_loc = -1, logo_grade_loc = -1;
     GLint prompt_tint_loc = -1, logo_dst_loc = -1, logo_at_loc = -1, logo_shadow_loc = -1;
     GLint prompt_dst_loc = -1, prompt_at_loc = -1, prompt_shadow_loc = -1;
-    GLint sheet_size_loc = -1, gamma_loc = -1, bg_mul_loc = -1, bg_add_loc = -1;
+    GLint sheet_size_loc = -1, gamma_loc = -1, bg_mul_loc = -1, bg_add_loc = -1,
+        gain_loc = -1;
 };
 
 inline bool F3dTitleCompose::Prepare()
@@ -59,7 +62,11 @@ inline bool F3dTitleCompose::Prepare()
     if (program)
         return true;
 #ifdef USE_OPENGLES
-    const char* version = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
+    // A fragment shader's sampler2D is lowp by default on ES, and the lift reads 8-bit steps of a dark fade frame and
+    // divides them by a small multiplier: lowp (fixed point, or half float on some mobile GPUs) rounds those steps and
+    // moves the coverage from frame to frame. Every sampler is highp.
+    const char* version =
+        "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2D;\n";
 #else
     const char* version = "#version 330 core\n";
 #endif
@@ -168,6 +175,7 @@ inline bool F3dTitleCompose::Prepare()
         uniform float brightness_gamma;
         uniform float bg_mul;
         uniform vec3 bg_add;
+        uniform float sprite_gain;
         in vec2 v_win;
         in vec2 v_cover;
         out vec4 color_out;
@@ -213,13 +221,13 @@ inline bool F3dTitleCompose::Prepare()
             vec2 p = v_win * window_size;
             vec3 scene = title_grade(stone(v_cover * stone_scale), rock_grade, rock_tint) *
                          title_shade(v_win, window_size, fade, radial);
-            scene *= 1.0 - shadow(p, logo_dst, logo_at, logo_shadow);
-            vec4 logo = sprite(p, logo_dst, logo_at);
+            scene *= 1.0 - sprite_gain * shadow(p, logo_dst, logo_at, logo_shadow);
+            vec4 logo = sprite(p, logo_dst, logo_at) * sprite_gain;
             if (logo.a > 0.0)
                 logo.rgb = title_grade(logo.rgb / logo.a, logo_grade, vec3(1.0)) * logo.a;
             scene = scene * (1.0 - logo.a) + logo.rgb;
-            scene *= 1.0 - shadow(p, prompt_dst, prompt_at, prompt_shadow);
-            vec4 prompt = sprite(p, prompt_dst, prompt_at);
+            scene *= 1.0 - sprite_gain * shadow(p, prompt_dst, prompt_at, prompt_shadow);
+            vec4 prompt = sprite(p, prompt_dst, prompt_at) * sprite_gain;
             scene = scene * (1.0 - prompt.a) + prompt.rgb * prompt_tint;
             vec3 rgb = clamp(scene * bg_mul + bg_add, 0.0, 1.0);
             if (brightness_gamma != 1.0)
@@ -271,6 +279,7 @@ inline bool F3dTitleCompose::Prepare()
     gamma_loc = glGetUniformLocation(program, "brightness_gamma");
     bg_mul_loc = glGetUniformLocation(program, "bg_mul");
     bg_add_loc = glGetUniformLocation(program, "bg_add");
+    gain_loc = glGetUniformLocation(program, "sprite_gain");
     glGenVertexArrays(1, std::addressof(vao));
     glGenSamplers(1, std::addressof(sampler));
     glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -429,6 +438,7 @@ inline bool F3dTitleCompose::Draw(const TitleComposeSource& source, uint32_t ww,
     glUniform1f(gamma_loc, brightness_gamma);
     glUniform1f(bg_mul_loc, cover_fade.mul);
     glUniform3f(bg_add_loc, cover_fade.add_r, cover_fade.add_g, cover_fade.add_b);
+    glUniform1f(gain_loc, TitleSpriteGain(cover_fade.mul));
     glDrawArrays(GL_TRIANGLES, 0, 3);
 
     glUseProgram(prior_program);

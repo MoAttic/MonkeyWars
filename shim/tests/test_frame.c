@@ -524,6 +524,8 @@ int n64c_frame(void)
 }
 /* A held retrace: only the picture, no guest work; the first one closes the screen again. */
 static int held_frames;
+/* The scheduler is mocked here, so the capture's trace hook has nothing to listen to. */
+void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user) { (void)sink; (void)user; }
 int n64c_frame_held(void)
 {
     held_frames++;

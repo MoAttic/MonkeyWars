@@ -17,6 +17,8 @@
 #include "ui/n64c_notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
+#include "../core/n64c_trace_hash.h"
+void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 #include "../debug/n64c_diag.h"
 #include "../debug/n64c_tas.h"
 #include "../core/n64c_wake.h"
@@ -1004,16 +1006,25 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
 {
     if (!path || !retrace || !frame.f3d || !fits_gpu_limits(frame.f3d,width,height)) return 0;
     frame.capture_retrace=retrace;
+    /* The order of guest thread events from here to the capture retrace, as a hash: the determinism oracle that keeps
+     * the thread and message order fixed while workers are replaced. */
+    N64cTraceHash sched_hash;
+    n64c_trace_hash_reset(&sched_hash);
+    n64c_sched_trace(n64c_trace_hash_sink,&sched_hash);
     while (n64c_vi_retrace_count()<retrace && !n64c_wake_requested()) {
         const int alive=run_guest_tick(0);
-        if (alive<0) { frame.capture_retrace=0;return 0; }
+        if (alive<0) { n64c_sched_trace(NULL,NULL);frame.capture_retrace=0;return 0; }
         if (!alive) {
+            n64c_sched_trace(NULL,NULL);
             frame.capture_retrace=0;
             fprintf(stderr,"boot-frame: no live original threads\n");
             return 0;
         }
         telemetry_frame_done();
     }
+    n64c_sched_trace(NULL,NULL);
+    fprintf(stderr,"boot-frame: sched trace retrace=%u hash=%016llx lines=%llu\n",retrace,
+            (unsigned long long)sched_hash.value,(unsigned long long)sched_hash.lines);
     frame.capture_retrace=0;
     if (n64c_vi_retrace_count()!=retrace || !frame.tasks || !frame.presented) {
         fprintf(stderr,"boot-frame: no accepted presentation at retrace %u\n",retrace);

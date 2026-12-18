@@ -115,9 +115,10 @@ static void test_stats(void)
     if (memory) {
         harness_json_stats(memory, &slow_stats);
         rewind(memory);
-        (void)fread(json, 1, sizeof json - 1, memory);
+        const size_t n = fread(json, 1, sizeof json - 1, memory);
         fclose(memory);
-        CHECK(strstr(json, "\"p10_fps\": 25.00") && strstr(json, "\"p90_ms\": 40.000") && strstr(json, "\"min_fps\""),
+        CHECK(n > 0 && strstr(json, "\"p10_fps\": 25.00") && strstr(json, "\"p90_ms\": 40.000") &&
+                  strstr(json, "\"min_fps\""),
               "json %s", json);
     }
 

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "../boot/frame.h"
 #include "../boot/frame_rig.h"
+#include "../boot/pacing.h"
 #include "../boot/start_options.h"
 #include "../boot/stop.h"
 #include "../fast3d/n64c_f3d.h"
@@ -934,7 +935,8 @@ static void vsync_pacing_tests(void)
 
     /* Non-blocking swap (driver overrode vsync off): falls back to wall-clock sleep instead of running uncapped. */
     const long long noblock_elapsed=vsync_display_run(50000000ll,3,60,120,0,0,0);
-    CHECK(interp_presents>=120 && interp_presents<=123); /* the first three presents run before two swaps outrun the cap */
+    /* the first three presents run before two swaps outrun the cap, and a streak of quick swaps must follow it */
+    CHECK(interp_presents>=120 && interp_presents<=123+(N64C_SWAP_OUTRUN_STREAK-1));
     CHECK(noblock_elapsed>=119*16683333ll);
 
     /* TAS playback keeps exact 59.94006 Hz NTSC wall time even under vsync on a 60.000 Hz display. */

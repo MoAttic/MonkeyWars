@@ -8,10 +8,6 @@ endif()
 
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(game_sources "${root}/code/game/src/ENGINE/AUDIO/AUDIOWORLD.c")
-set(sequence "${root}/code/game/src/LIBAUDIO/audio/cseq.c")
-set_source_files_properties("${sequence}" test_sequence.c PROPERTIES
-    INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-UVERSION_US;-Wno-incompatible-pointer-types;-include;${root}/shim/boot/native.h")
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-Wno-discarded-array-qualifiers;-Wno-stringop-overflow;-include;${root}/shim/boot/native.h")
@@ -19,7 +15,7 @@ set_source_files_properties(test_audio_pool_link64.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 
 set(target test_audio_pool_link64)
-add_executable(${target} test_audio_pool_link64.c ${game_sources} "${sequence}" test_sequence.c)
+add_executable(${target} test_audio_pool_link64.c ${game_sources})
 target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections

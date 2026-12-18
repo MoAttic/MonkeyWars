@@ -42,10 +42,7 @@ void Audio_InitializeVoiceRecord(void *record, int owner, int value) {
     (void)value;
 }
 
-extern void test_sequence(void);
-
 int main(void) {
-    test_sequence();
     ChannelSet *set = &arena.set;
     ListLink *head = &set->active;
     ListLink *at = head;

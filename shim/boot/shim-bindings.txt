@@ -6,12 +6,9 @@ osSetEventMesg osSetEventMesg sdk/libultra/os/seteventmesg/seteventmesg.c:8-18 e
 __osDisableInt __osDisableInt include/sdk/os.h; native n64c_sched.c saves bit0, disables it under mutex, and returns prior state (not a no-op)
 osJamMesg osJamMesg sdk/libultra/os/jammesg.c:17-39 inserts at first=(first+msgCount-1)%msgCount
 __osPiRawStartDma osPiRawStartDma sdk/libultra/io/pirawdma.c:9-31 PI_DRAM/CART/WR_LEN register program
-osWritebackDCache osWritebackDCache src/ENGINE/CACHE/LOADER/LOADER.c:170 cache writeback before PI DMA is a no-op on coherent host memory
-osInvalDCache osInvalDCache src/ENGINE/CACHE/LOADER/LOADER.c:173 cache invalidation after PI DMA is a no-op on coherent host memory
 osSetTimer osSetTimer src/ENGINE/CACHE/LOADER/LOADER.c:37 (timer, 0, 0x393870, queue, 0xDEADBEEF)
 osMapTLB osMapTLB src/sdk/libgultra/osMapTLB.s EntryHi/EntryLo0/1/PageMask + tlbwi
 osGetTime osGetTime sdk/libultra/os/gettime.c:10-20 __osDisableInt, osGetCount - __osBaseCounter + __osCurrentTime (base time), __osRestoreInt
-osInvalICache osInvalICache src/sdk/libgultra/osInvalICache.s cache 0x10 (Hit_Invalidate_I) over [a0,a0+a1) by 32-byte lines, whole cache when a1 >= 0x4000
 osSetIntMask osSetIntMask ROM 0xC2E60 (us-rev1 0x802C2260): mfc0 SR, __OSGlobalIntMask 0x800D9288, MI_INTR_MASK 0xA430000C via __osRcpImTable 0x800CCCC0, returns the old mask
 __osGetCurrFaultedThread osGetCurrFaultedThread us-rev1 0x802BFE60 returns __osFaultedThread, which the exception handler (System_ExceptionEntryUsRev1 asm at 0x802C1328) sets to the faulting thread before stopping it, while __osRunningThread (0x800D92A0) is __osRunningThread; its only caller, the pager SCHED/8023A284_15.CPP:190, reads the thread's cause (+0x120) and badvaddr (+0x124) after OS_EVENT_FAULT (SCHED/8023A284_11.CPP:90)
 osUnmapTLB osUnmapTLB pinned us-rev1 0x802B24C0: invalidate both pages at the requested TLB index (public osMapTLB family contract)
@@ -71,7 +68,6 @@ Libc_StringLength n64c_string_length sdk/libultra/libc/sprintf.c:35-42 counts by
 __assert n64c_assert sdk/libultra/debug/assert.c:9-10 (us-rev1 0x802BFD40) empty body (jr ra; nop) in the cartridge of us, us-rev1, eu, eu-x and de: a failed assert of the audio library (code/game/src/LIBAUDIO) returns; the shim logs one line and returns
 Rnc_UnpackMethod1 n64c_pi_rnc1_unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:53 and include/sdk/libgultra/RNC_UNPACKMETHOD1.H:5 (src, dst, packedSize, unpackedSize) RNC method 1 unpack, hand-written asm in the original; through n64c_pi so the unpacked bytes of a stream the PI layer traces (blob facts) get their layout
 __osRestoreInt __osRestoreInt include/sdk/os.h; native n64c_sched.c sets bit0 from mask then delivers pending events; ROM ORs mask into Status, paired-call invariant requires reconciliation
-osWritebackDCacheAll osWritebackDCacheAll src/game/SCHED/8023A284_15.CPP:251 whole data cache written back before the RSP reads; host memory is coherent
 osCreateMesgQueue osCreateMesgQueue include/sdk/os.h:8 (mq, msg buffer, count); src/OVLGAME/CONTROLLER/CONTROLLER.c:41-42 one-slot queues
 osViBlack osViBlack include/sdk/libgultra/viblack.h:4; src/ENGINE/SETN64.c:124 osViBlack(1) blanks the screen before the first swap
 __osSiRawStartDma __osSiRawStartDma include/sdk/os.h:9 (direction, dram); sdk/libultra/io/controller.c:30-32 write (1) then read (0) of the PIF block

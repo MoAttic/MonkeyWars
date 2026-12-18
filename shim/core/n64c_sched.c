@@ -1122,10 +1122,5 @@ void n64c_int_restore(u32 mask)
 /* The libultra names the game's critical sections call. They are the shim's own pair, unchanged. */
 u32 __osDisableInt(void) { return n64c_int_disable(); }
 void __osRestoreInt(u32 mask) { n64c_int_restore(mask); }
-/* Cache operations need no host emulation. */
-void osWritebackDCache(void *p, size_t n) { (void)p; (void)n; }
-void osWritebackDCacheAll(void) {}
-void osInvalDCache(void *p, size_t n) { (void)p; (void)n; }
-void osInvalICache(void *p, size_t n) { (void)p; (void)n; }
 void osMapTLBRdb(void) {}
 u32 osVirtualToPhysical(void *p) { return n64c_memory_physical(p); }

@@ -1638,11 +1638,14 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
         const auto counts = f3d->target_sync->TakeCounts();
         std::fprintf(stderr,
                      "boot-f3d-tasks: %u wall=%.2fs per-task=%.2fms retrace=%u presents=%u translate=%.2fms run=%.2fms "
-                     "present=%.2fms draws=%.1f binds=%.1f seals=%.1f tris=%.1f font=%.1f small=%.1f\n",
+                     "present=%.2fms draws=%.1f binds=%.1f seals=%.1f tris=%.1f font=%.1f small=%.1f "
+                     "by-texture=%.1f by-shader=%.1f by-scissor=%.1f by-viewport=%.1f by-state=%.1f by-none=%.1f\n",
                      tasks, wall, wall * 1000 / 300, osViGetRetraceCount(),
                      __atomic_load_n(&g_presents, __ATOMIC_RELAXED), g_task_cost.translate / 300,
                      g_task_cost.run / 300, g_task_cost.present / 300, counts.draws / 300.0, counts.binds / 300.0,
-                     counts.seals / 300.0, counts.tris / 300.0, counts.font / 300.0, counts.small / 300.0);
+                     counts.seals / 300.0, counts.tris / 300.0, counts.font / 300.0, counts.small / 300.0,
+                     counts.by_texture / 300.0, counts.by_shader / 300.0, counts.by_scissor / 300.0,
+                     counts.by_viewport / 300.0, counts.by_state / 300.0, counts.by_none / 300.0);
         g_task_cost = {};
         std::fflush(stderr);
     }

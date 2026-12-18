@@ -123,6 +123,16 @@ static void draw_counts_name_triangles_font_and_small_draws()
     const auto counts = sync.TakeCounts();
     CHECK(counts.draws == 3 && counts.tris == 44 && counts.font == 2 && counts.small == 2);
     CHECK(sync.TakeCounts().draws == 0);
+    // Each draw is counted under what changed since the draw before it.
+    sync.SelectTexture(0, 1);
+    sync.SetScissor(0, 0, 8, 8);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.DrawTriangles(vertices, 84, 2);
+    sync.SetUseAlpha(true);
+    sync.DrawTriangles(vertices, 84, 2);
+    const auto why = sync.TakeCounts();
+    CHECK(why.draws == 3 && why.by_texture == 1 && why.by_scissor == 1 && why.by_state == 1 && why.by_none == 1);
+    CHECK(why.by_shader == 0 && why.by_viewport == 0);
 }
 
 // The VM's case: the default render scale of 100 never redirects the world, and before the in-place seal no seal ran on

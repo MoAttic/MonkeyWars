@@ -913,14 +913,11 @@ s32 Sound_StartSoundRecord(void *context, Item57BD4 *soundRecord, CVector3 *posi
 
     {
         char *queue = &((GameAudioContext *)(context))->lock;
-        u32 token = __osDisableInt();
         s32 count = ((MenuRules *)(queue))->locked + 1;
         ((MenuRules *)(queue))->locked = count;
         if (count != 1) {
-            __osRestoreInt(token);
             osRecvMesg(queue, 0, 1);
         } else {
-            __osRestoreInt(token);
         }
     }
 #if __SIZEOF_POINTER__ > 4
@@ -932,14 +929,11 @@ s32 Sound_StartSoundRecord(void *context, Item57BD4 *soundRecord, CVector3 *posi
 #line 542
     {
         char *queue = &((GameAudioContext *)(context))->lock;
-        u32 token = __osDisableInt();
         s32 count = ((MenuRules *)(queue))->locked - 1;
         ((MenuRules *)(queue))->locked = count;
         if (count != 0) {
-            __osRestoreInt(token);
             osSendMesg(queue, 0, 1);
         } else {
-            __osRestoreInt(token);
         }
     }
     return 0;

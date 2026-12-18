@@ -227,9 +227,22 @@ int inst_pack_extract_slices(const InstRom *rom, const char *stage, const InstPa
     return extract_slices(rom, stage, slices, count, files, false);
 }
 
+/* One run of a member's bytes: bytes of the member's index file (a gap between payloads), or one payload file. */
+typedef struct {
+    size_t start, size;
+    size_t gap; /* where in the index file the gap's bytes begin */
+    const char *kind; /* the payload file's extension, NULL for a gap */
+} InstPackSegment;
+
+/* A member's bytes live on disk and are read when asked for: a whole file (path), or the gaps of an index file with
+ * the payload files between them (segments). Only a member that a fix up or a retain wrote into memory holds data. */
 typedef struct {
     size_t offset, size;
     uint8_t *data;
+    char path[INST_PATH]; /* the product file, or the media folder holding index and payloads */
+    uint8_t *index;
+    InstPackSegment *segments;
+    size_t segment_count;
 } InstPackMember;
 
 struct InstPack {
@@ -243,9 +256,160 @@ struct InstPack {
 void inst_pack_close(InstPack *pack) {
     if (!pack)
         return;
-    for (size_t i = 0; i < pack->count; ++i)
+    for (size_t i = 0; i < pack->count; ++i) {
         free(pack->members[i].data);
+        free(pack->members[i].index);
+        free(pack->members[i].segments);
+    }
     free(pack);
+}
+
+static int segment_path(char *out, size_t capacity, const InstPackMember *member, const InstPackSegment *segment) {
+    int n = snprintf(out, capacity, "%s/%08x.%s", member->path, (unsigned)segment->start, segment->kind);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+/* Reads size bytes of a file from offset. 0 on success. */
+static int file_part(const char *path, size_t offset, uint8_t *out, size_t size) {
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return -1;
+    int rc = fseek(f, (long)offset, SEEK_SET) || fread(out, 1, size, f) != size ? -1 : 0;
+    fclose(f);
+    return rc;
+}
+
+/* Copies size bytes of a member starting within it, from memory or from the files behind it. */
+static int member_read(const InstPackMember *member, size_t within, uint8_t *out, size_t size) {
+    if (within > member->size || size > member->size - within)
+        return -1;
+    if (member->data) {
+        memcpy(out, member->data + within, size);
+        return 0;
+    }
+    if (!member->segments)
+        return size ? file_part(member->path, within, out, size) : 0;
+    for (size_t i = 0; i < member->segment_count && size; ++i) {
+        const InstPackSegment *segment = &member->segments[i];
+        if (within >= segment->start + segment->size)
+            continue;
+        size_t skip = within - segment->start;
+        size_t part = segment->size - skip;
+        if (part > size)
+            part = size;
+        if (segment->kind) {
+            char path[INST_PATH];
+            if (segment_path(path, sizeof path, member, segment) || file_part(path, skip, out, part))
+                return -1;
+        } else {
+            memcpy(out, member->index + segment->gap + skip, part);
+        }
+        out += part;
+        within += part;
+        size -= part;
+    }
+    return size ? -1 : 0;
+}
+
+/* Brings a member's bytes into memory, for a fix up that changes them. */
+static int member_resident(InstPackMember *member) {
+    if (member->data)
+        return 0;
+    uint8_t *bytes = malloc(member->size);
+    if (!bytes || member_read(member, 0, bytes, member->size)) {
+        free(bytes);
+        return -1;
+    }
+    member->data = bytes;
+    return 0;
+}
+
+/* The member's bytes whole, for a writer: the resident copy, or a fresh one the caller frees. */
+static const uint8_t *member_bytes(const InstPackMember *member, uint8_t **owned) {
+    *owned = NULL;
+    if (member->data)
+        return member->data;
+    uint8_t *bytes = malloc(member->size);
+    if (!bytes || member_read(member, 0, bytes, member->size)) {
+        free(bytes);
+        return NULL;
+    }
+    *owned = bytes;
+    return bytes;
+}
+
+/* The digest of a member, read through in chunks so the member never has to sit in memory whole. */
+static int member_digest(const InstPackMember *member, char digest[65]) {
+    uint8_t *chunk = malloc(CHUNK);
+    if (!chunk)
+        return -1;
+    ComSHA256 state;
+    Com_SHA256Begin(&state);
+    int rc = 0;
+    for (size_t done = 0; done < member->size && !rc;) {
+        size_t part = member->size - done < CHUNK ? member->size - done : CHUNK;
+        rc = member_read(member, done, chunk, part);
+        Com_SHA256Update(&state, chunk, part);
+        done += part;
+    }
+    free(chunk);
+    Com_SHA256End(&state, digest);
+    return rc;
+}
+
+/* A product file of exactly size bytes becomes a member read from the file. */
+static int member_file(const char *path, size_t size, InstPackMember *member) {
+    struct stat st;
+    if (stat(path, &st) || !S_ISREG(st.st_mode) || (uint64_t)st.st_size != size || strlen(path) >= sizeof member->path)
+        return -1;
+    member->size = size;
+    strcpy(member->path, path);
+    return 0;
+}
+
+/* A media slice becomes a member of the gaps in its index file and the payload files between them. */
+static int member_media(const char *dir, const InstPackSlice *slice, InstPackMember *member) {
+    char index_path[INST_PATH];
+    if (join(member->path, sizeof member->path, dir, media_dir(slice)) ||
+        join(index_path, sizeof index_path, member->path, "index"))
+        return -1;
+    size_t available = slice->size, count = 0, pos = 0, used = 0;
+    member->index = read_all(index_path, available, &available);
+    if (!member->index)
+        return -1;
+    InstPayload *list = inst_payloads(slice, member->index, available, &count);
+    if (!list) {
+        errno = EINVAL;
+        return -1;
+    }
+    member->segments = calloc(2 * count + 1, sizeof *member->segments);
+    int result = -1;
+    for (size_t i = 0; member->segments && i <= count; ++i) {
+        size_t next = i == count ? slice->size : list[i].start;
+        size_t gap = next - pos;
+        if (next < pos || gap > available - used)
+            goto done;
+        if (gap) {
+            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL};
+            used += gap;
+        }
+        if (i == count)
+            break;
+        struct stat st;
+        InstPackSegment payload = {next, list[i].size, 0, list[i].kind};
+        char path[INST_PATH];
+        if (segment_path(path, sizeof path, member, &payload) || stat(path, &st) || !S_ISREG(st.st_mode) ||
+            (uint64_t)st.st_size != list[i].size)
+            goto done;
+        member->segments[member->segment_count++] = payload;
+        pos = next + list[i].size;
+    }
+    if (used == available)
+        result = 0;
+done:
+    free(list);
+    member->size = slice->size;
+    return result;
 }
 
 static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
@@ -269,17 +433,12 @@ static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
             goto fail;
         member->offset = slice->offset;
         if (split && media_dir(slice)) {
-            member->size = slice->size;
-            member->data = malloc(member->size);
-            if (!member->data || media_files(dir, slice, NULL, member->data))
+            if (member_media(dir, slice, member))
                 goto fail;
-        } else {
-            member->data = read_all(path, slice->size, &member->size);
-        }
-        if (!member->data || member->size != slice->size)
+        } else if (member_file(path, slice->size, member)) {
             goto fail;
-        Com_SHA256(member->data, member->size, digest);
-        if (strcmp(digest, files[i].sha256))
+        }
+        if (member->size != slice->size || member_digest(member, digest) || strcmp(digest, files[i].sha256))
             goto fail;
         for (size_t j = 0; j < i; ++j) {
             const InstPackMember *other = &pack->members[j];
@@ -337,7 +496,8 @@ int inst_pack_read(const InstPack *pack, size_t offset, void *out, size_t size) 
         size_t part = member->size - within;
         if (part > end - offset)
             part = end - offset;
-        memcpy(dest, member->data + within, part);
+        if (member_read(member, within, dest, part))
+            return -1;
         dest += part;
         offset += part;
     }
@@ -741,7 +901,7 @@ InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir) {
         InstPackMember *boot = &pack->members[0];
         /* Existing packs retain the original US fields in their boot product.
          * Apply their mapping in memory after verifying the on-disk digest. */
-        if (!map_us_weapon_fields(boot->data, boot->data, boot->size)) {
+        if (member_resident(boot) || !map_us_weapon_fields(boot->data, boot->data, boot->size)) {
             inst_pack_close(pack);
             return NULL;
         }
@@ -750,7 +910,7 @@ InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir) {
         InstPackMember *boot = &pack->members[0];
         /* Existing packs retain the original EU-X catalogue tables in their boot product.
          * Apply their widget-id shift in memory after verifying the on-disk digest. */
-        if (!map_eu_x_catalogue_fields(boot->data, boot->data, boot->size)) {
+        if (member_resident(boot) || !map_eu_x_catalogue_fields(boot->data, boot->data, boot->size)) {
             inst_pack_close(pack);
             return NULL;
         }
@@ -898,9 +1058,13 @@ int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const ch
         const InstPackSlice *slice = &recipe->layout[i];
         if (media_dir(slice)) {
             char path[INST_PATH];
-            if (split_media ? media_files(stage, slice, pack->members[i].data, NULL)
-                            : (join(path, sizeof path, stage, slice->name) ||
-                               write_product(path, pack->members[i].data, slice->size)))
+            uint8_t *owned;
+            const uint8_t *bytes = member_bytes(&pack->members[i], &owned);
+            int bad = !bytes || (split_media ? media_files(stage, slice, bytes, NULL)
+                                             : (join(path, sizeof path, stage, slice->name) ||
+                                                write_product(path, bytes, slice->size)));
+            free(owned);
+            if (bad)
                 return -1;
             continue;
         }

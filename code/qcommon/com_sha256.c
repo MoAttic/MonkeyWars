@@ -52,30 +52,59 @@ static void block(uint32_t h[8], const uint8_t bytes[64]) {
     h[6] += g;
     h[7] += v;
 }
-void Com_SHA256(const void *data, size_t size, char output[65]) {
+void Com_SHA256Begin(ComSHA256 *state) {
+    static const uint32_t start[8] = {1779033703u, 3144134277u, 1013904242u, 2773480762u,
+                                      1359893119u, 2600822924u, 528734635u,  1541459225u};
+    memcpy(state->h, start, sizeof start);
+    state->filled = 0;
+    state->total = 0;
+}
+void Com_SHA256Update(ComSHA256 *state, const void *data, size_t size) {
     const uint8_t *bytes = data;
-    uint32_t h[8] = {1779033703u, 3144134277u, 1013904242u, 2773480762u,
-                     1359893119u, 2600822924u, 528734635u,  1541459225u};
-    size_t full = size / 64;
-    for (size_t i = 0; i < full; ++i)
-        block(h, bytes + i * 64);
+    state->total += size;
+    if (state->filled) {
+        size_t take = 64 - state->filled;
+        if (take > size)
+            take = size;
+        memcpy(state->pending + state->filled, bytes, take);
+        state->filled += take;
+        bytes += take;
+        size -= take;
+        if (state->filled < 64)
+            return;
+        block(state->h, state->pending);
+        state->filled = 0;
+    }
+    for (; size >= 64; bytes += 64, size -= 64)
+        block(state->h, bytes);
+    if (size) {
+        memcpy(state->pending, bytes, size);
+        state->filled = size;
+    }
+}
+void Com_SHA256End(ComSHA256 *state, char output[65]) {
     uint8_t tail[128] = {0};
-    size_t rest = size % 64;
-    if (rest)
-        memcpy(tail, bytes + full * 64, rest);
+    size_t rest = state->filled;
+    memcpy(tail, state->pending, rest);
     tail[rest] = 128u;
     size_t n = rest < 56 ? 64 : 128;
-    uint64_t bits = (uint64_t)size * 8;
+    uint64_t bits = state->total * 8;
     for (size_t i = 0; i < 8; ++i)
         tail[n - 1 - i] = (uint8_t)(bits >> (i * 8));
-    block(h, tail);
+    block(state->h, tail);
     if (n == 128)
-        block(h, tail + 64);
+        block(state->h, tail + 64);
     static const char hex[] = "0123456789abcdef";
     for (size_t i = 0; i < 32; ++i) {
-        uint8_t b = (uint8_t)(h[i / 4] >> (24 - (i % 4) * 8));
+        uint8_t b = (uint8_t)(state->h[i / 4] >> (24 - (i % 4) * 8));
         output[i * 2] = hex[b >> 4];
         output[i * 2 + 1] = hex[b & 15];
     }
     output[64] = 0;
+}
+void Com_SHA256(const void *data, size_t size, char output[65]) {
+    ComSHA256 state;
+    Com_SHA256Begin(&state);
+    Com_SHA256Update(&state, data, size);
+    Com_SHA256End(&state, output);
 }

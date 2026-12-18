@@ -38,6 +38,5 @@ void osSpTaskYield(void);
 void osViBlack(int enabled);
 void *osViGetCurrentFramebuffer(void);
 void osViSetSpecialFeatures(int features);
-unsigned int osAiGetStatus(void);
 int osPfsInitPak(void *queue, struct OSPfs *pak, int channel);
 #endif

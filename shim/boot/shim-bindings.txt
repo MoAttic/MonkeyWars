@@ -80,11 +80,8 @@ osStartThread osStartThread include/sdk/thread_queue.h; pointer-valued opaque th
 osSetThreadPri osSetThreadPri sdk/libultra/io/VIMGR/VIMGR.CPP:18,46 (thread, priority); NULL selects the running thread
 osGetThreadId osGetThreadId sdk/libultra/os/getthreadid.c:18-24 (thread) NULL selects the running thread, returns the word at 0x14 (OSThread.id)
 osPiStartDma osPiStartDma sdk/libultra/io/pidma.c:16 and IO/80200500_3.CPP:18 (io message, priority, direction, cart address, dram, size, queue)
-osAiSetFrequency osAiSetFrequency src/ENGINE/AUDIO/AUDIOMGR/AUDIOMGR.c:75,89 (u32 requested rate) -> s32 rate stored as the synth output frequency
-func_802B7400_de osAiSetNextBuffer src/ENGINE/AUDIO/AUDIOMGR/AUDIOMGR_WORKER_DMA_AND_FRAME.c:47,118 (buffer, samples << 2 bytes) after the audio task, once per frame
 func_802BA6B0_de osViSetMode src/FRONTEND/SCREEN.c:123 (OSViMode *, 0x50-byte register set copied from g_videoModeLabels); body sdk/libultra/io/visetmode.c stores the mode in the next VI context and takes its control word (us-rev1 0x802BF7A0)
 osViSetSpecialFeatures osViSetSpecialFeatures src/FRONTEND/SCREEN.c:68-70 (0x80/0x40 dither filter, 0x20 divot off, 2 gamma off); body sdk/libultra/audio/visetmode.CPP sets/clears VI control bits 8/4/0x10/0x10000 per ON/OFF pair (us-rev1 0x802BF7F0)
-osAiGetStatus osAiGetStatus src/ENGINE/AUDIO/AUDIOMGR/AUDIOMGR_WORKER_DMA_AND_FRAME.c:72 loop submits buffers until bit31 (FIFO full); body src/sdk/lib_802BB630/802BC390.CPP reads AI_STATUS 0xA450000C (us-rev1 0x802BC390)
 func_802B7B90_de osDpSetNextBuffer src/ENGINE/SCHED/SCHED.c:74 (task output_buff, *output_buff_size); body sdk/libultra/os/dpsetnextbuf.CPP: -1 when DP busy, else DPC_START/END = physical(buf), +size (us-rev1 0x802BCC60)
 osInitialize n64c_system_initialize src/ITEMMENU/ITEMMENU.c:370 boot call; body sdk/libultra/os/initialize.c:82 (__osFinalrom, SR CU1, FPCSR, clock/TV globals, NMI buffer): the port's native initializer (us_rev1.json bindings)
 Rnc_UnpackMethod2 n64c_pi_rnc2_unpack src/ENGINE/PPDECOM/PPDECOM_UNPACKRESOURCE.c:65 (header, dst, header packed size, header unpacked size): RNC header method byte 2 selects it, method 1 goes to func_802AD4C0_de n64c_pi_rnc1_unpack (us-rev1 0x802B2A10)

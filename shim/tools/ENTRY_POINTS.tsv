@@ -79,8 +79,8 @@ __osSetSR	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restor
 Audio_GetDecodeFramesRemaining	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
 Audio_ClearDecodeFramesRemaining	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
 Audio_InitDecodeStream	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
-osAiGetStatus	func	OS AI	n64c_audio.c (osAiGetStatus: two-entry DMA FIFO on the virtual clock)	snd_ voice mixer	port-fork	open
-osAiSetFrequency	func	libm	none (host libm)	<math.h>	port-fork	open
+osAiGetStatus	func	OS AI	n64c_audio.c (osAiGetStatus: two-entry DMA FIFO on the virtual clock)	snd_ voice mixer	port-fork	removed
+osAiSetFrequency	func	libm	none (host libm)	<math.h>	port-fork	removed
 osGetThreadPri	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	open
 func_802BA210_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	open
 func_802B468C_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open

@@ -3,6 +3,7 @@
 // imported through Fast3D's line size rule (interpreter.cpp GetEffectiveLineSize, ImportTextureI4), and a texture
 // rectangle drawn at its own size sampled at the target's pixels.
 #include "../fast3d/f3d_tmem.h"
+#include "../fast3d/f3d_upload_buffer.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -198,6 +199,167 @@ void indexed_rows_use_the_active_palette_format()
           "IA16 TLUT entries use both bytes for independent intensity and alpha");
     check(N64c::DecodeTlutEntry(upper.data() + 254, true) == std::array<uint8_t, 4>{255, 255, 255, 254},
           "CI4 uses the same IA decode at the end of palette 15");
+
+    // CI4 with cropped odd width (3 of 4 loaded texels per row) and pitched rows (stride 4 bytes = 8 texels).
+    std::array<uint8_t, 32> ci4_pal{};
+    // entry 0: red (0xf801), entry 1: green (0x07c1), entry 2: blue (0x003f), entry 15: white transparent (0xfffe)
+    ci4_pal[0] = 0xf8; ci4_pal[1] = 0x01;
+    ci4_pal[2] = 0x07; ci4_pal[3] = 0xc1;
+    ci4_pal[4] = 0x00; ci4_pal[5] = 0x3f;
+    ci4_pal[30] = 0xff; ci4_pal[31] = 0xfe;
+    // Two rows with pitch 4 bytes; bytes 2..3 of each row are padding outside the cropped 3x2 window.
+    const uint8_t ci4_src[] = {
+        0x01, 0x2f, 0xaa, 0xbb,
+        0xf2, 0x10, 0xcc, 0xdd,
+    };
+    const auto ci4_extent = N64c::CropTexture({8, 4}, {3, 2}, true, true, 0);
+    check(ci4_extent == N64c::TextureExtent{3, 2}, "CI4 clamped crop removes odd-width and row padding");
+    check(N64c::CropTexture({16, 7}, {16, 4}, false, false, 2) == N64c::TextureExtent{16, 4},
+          "CI4 mip pyramid crops to base tile regardless of ratio");
+    std::array<uint8_t, 25> ci4_out{};
+    ci4_out.back() = 0x5a;
+    N64c::DecodeCi4(ci4_src, N64c::TextureSourcePitch(4, 16, 2), ci4_extent, ci4_pal.data(), false, ci4_out.data());
+    check(ci4_out == std::array<uint8_t, 25>{
+                         255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255,
+                         255, 255, 255, 0, 0, 0, 255, 255, 0, 255, 0, 255, 0x5a},
+          "CI4 decodes cropped pitched RGBA16 palette rows without touching padding or sentinel");
+
+    // IA16 palette mode on CI4.
+    N64c::DecodeCi4(ci4_src, 4, {2, 1}, ci4_pal.data(), true, ci4_out.data());
+    check(ci4_out[0] == 248 && ci4_out[1] == 248 && ci4_out[2] == 248 && ci4_out[3] == 1 &&
+              ci4_out[4] == 7 && ci4_out[5] == 7 && ci4_out[6] == 7 && ci4_out[7] == 193,
+          "CI4 IA16 palette mode decodes intensity and alpha bytes");
+}
+
+void intensity_importers_crop_preserve_pitch_and_grow_upload_buffer()
+{
+    // IA4: 2 texels per byte (3-bit intensity * 0x24, 1-bit alpha).
+    // Padded LoadBlock: 4 bytes/row (8 texels), 3 rows (12 bytes total), clamped crop to 3x2.
+    const uint8_t ia4_src[] = {
+        0xf0, 0x9e, 0x55, 0x66, // row 0: (7,1), (0,0), (4,1), [skip (7,0) + padding]
+        0x3a, 0x21, 0x77, 0x88, // row 1: (1,1), (5,0), (1,0), [skip (0,1) + padding]
+        0xff, 0xff, 0xff, 0xff, // row 2: cropped out
+    };
+    const uint32_t ia4_pitch = N64c::TextureSourcePitch(12, 12, 4);
+    check(ia4_pitch == 4, "IA4 LoadBlock preserves pre-crop row pitch");
+    const auto ia4_extent = N64c::CropTexture({8, 3}, {3, 2}, true, true, 0);
+    std::array<uint8_t, 25> ia4_out{};
+    ia4_out.back() = 0xa5;
+    N64c::DecodeIa4(ia4_src, ia4_pitch, ia4_extent, ia4_out.data());
+    check(ia4_out == std::array<uint8_t, 25>{
+                         252, 252, 252, 255, 0, 0, 0, 0, 144, 144, 144, 255,
+                         36, 36, 36, 255, 180, 180, 180, 0, 36, 36, 36, 0, 0xa5},
+          "IA4 crops width/height and preserves source pitch");
+
+    // IA8: 1 byte per texel (4-bit intensity * 0x11, 4-bit alpha * 0x11), pitched LoadTile stride 4, crop 2x2.
+    const uint8_t ia8_src[] = {
+        0xf0, 0x8a, 0x11, 0x22,
+        0x0f, 0x3c, 0x33, 0x44,
+        0xee, 0xee, 0xee, 0xee,
+    };
+    const uint32_t ia8_pitch = N64c::TextureSourcePitch(4, 9, 3);
+    check(ia8_pitch == 4, "IA8 LoadTile preserves source image stride");
+    const auto ia8_extent = N64c::CropTexture({3, 3}, {2, 2}, false, false, 1);
+    std::array<uint8_t, 17> ia8_out{};
+    ia8_out.back() = 0xb6;
+    N64c::DecodeIa8(ia8_src, ia8_pitch, ia8_extent, ia8_out.data());
+    check(ia8_out == std::array<uint8_t, 17>{
+                         0xff, 0xff, 0xff, 0x00, 0x88, 0x88, 0x88, 0xaa,
+                         0x00, 0x00, 0x00, 0xff, 0x33, 0x33, 0x33, 0xcc, 0xb6},
+          "IA8 mip-pyramid crop preserves LoadTile stride");
+
+    // IA16: 2 bytes per texel (intensity, alpha), LoadBlock full == size (24 bytes, 8 bytes/row = 4 texels), crop 2x2.
+    const uint8_t ia16_src[] = {
+        10, 20, 30, 40, 99, 99, 99, 99,
+        50, 60, 70, 80, 88, 88, 88, 88,
+        11, 12, 13, 14, 15, 16, 17, 18,
+    };
+    const uint32_t ia16_pitch = N64c::TextureSourcePitch(24, 24, 8);
+    check(ia16_pitch == 8, "IA16 LoadBlock preserves pre-crop byte pitch");
+    const auto ia16_extent = N64c::CropTexture({4, 3}, {2, 2}, true, true, 0);
+    std::array<uint8_t, 17> ia16_out{};
+    ia16_out.back() = 0xc7;
+    N64c::DecodeIa16(ia16_src, ia16_pitch, ia16_extent, ia16_out.data());
+    check(ia16_out == std::array<uint8_t, 17>{
+                          10, 10, 10, 20, 30, 30, 30, 40,
+                          50, 50, 50, 60, 70, 70, 70, 80, 0xc7},
+          "IA16 crops cleanly without skewing rows");
+
+    // I4: 2 texels per byte (4-bit intensity replicated to RGBA), LoadTile stride 4, crop 3x2.
+    const uint8_t i4_src[] = {
+        0x1f, 0x80, 0xaa, 0xbb,
+        0x07, 0xc3, 0xcc, 0xdd,
+    };
+    const auto i4_extent = N64c::CropTexture({6, 2}, {3, 2}, true, false, 0);
+    std::array<uint8_t, 25> i4_out{};
+    i4_out.back() = 0xd8;
+    N64c::DecodeI4(i4_src, N64c::TextureSourcePitch(4, 6, 3), i4_extent, i4_out.data());
+    check(i4_out == std::array<uint8_t, 25>{
+                        0x11, 0x11, 0x11, 0x11, 0xff, 0xff, 0xff, 0xff, 0x88, 0x88, 0x88, 0x88,
+                        0x00, 0x00, 0x00, 0x00, 0x77, 0x77, 0x77, 0x77, 0xcc, 0xcc, 0xcc, 0xcc, 0xd8},
+          "I4 crops odd width with pitched LoadTile rows");
+
+    // I8: 1 byte per texel (intensity replicated to RGBA), LoadBlock 6 bytes/row * 3 rows, crop 2x2.
+    const uint8_t i8_src[] = {
+        12, 34, 99, 99, 99, 99,
+        56, 78, 88, 88, 88, 88,
+        90, 91, 92, 93, 94, 95,
+    };
+    const auto i8_extent = N64c::CropTexture({6, 3}, {2, 2}, true, true, 0);
+    std::array<uint8_t, 17> i8_out{};
+    i8_out.back() = 0xe9;
+    N64c::DecodeI8(i8_src, N64c::TextureSourcePitch(18, 18, 6), i8_extent, i8_out.data());
+    check(i8_out == std::array<uint8_t, 17>{
+                        12, 12, 12, 12, 34, 34, 34, 34,
+                        56, 56, 56, 56, 78, 78, 78, 78, 0xe9},
+          "I8 crops cleanly and preserves pre-crop pitch");
+
+    // TexUploadBuffer::Span grows dynamically for oversized I/IA uploads (beyond a single 4 KiB page).
+    N64c::TexUploadBuffer buf;
+    const uint32_t big_w = 128, big_h = 64;
+    std::vector<uint8_t> big_i8(big_w * big_h, 0xab);
+    uint8_t* dst = buf.Span((size_t)big_w * big_h * 4);
+    N64c::DecodeI8(big_i8.data(), big_w, {big_w, big_h}, dst);
+    check(buf.Size() >= (size_t)big_w * big_h * 4 &&
+              dst[((size_t)big_w * big_h - 1) * 4 + 3] == 0xab,
+          "TexUploadBuffer::Span grows cleanly for oversized I/IA decodes");
+}
+
+void load_tile_computes_4b_and_wide_byte_metrics()
+{
+    // G_IM_SIZ_4b: 64-texel-wide source image (32 bytes/row), loading 32x16 sub-tile at (16, 8).
+    // RDP byte start: ((8 * 64 + 16) << 0) >> 1 = 264.
+    const auto m4 = N64c::ComputeLoadTileMetrics(0, 16u << 2, 8u << 2, 47u << 2, 23u << 2, 64);
+    check(m4 == N64c::LoadTileMetrics{8, 16, 32, 256, 264},
+          "G_LOADTILE G_IM_SIZ_4b halves texel offsets, row width and full image stride");
+
+    // G_IM_SIZ_4b odd tile width (13 texels -> 7 bytes) and 1x1 edge case (never zero).
+    const auto m4_odd = N64c::ComputeLoadTileMetrics(0, 0, 0, 12u << 2, 7u << 2, 32);
+    check(m4_odd == N64c::LoadTileMetrics{0, 7, 16, 56, 0},
+          "G_LOADTILE G_IM_SIZ_4b rounds odd tile widths up to whole bytes");
+    const auto m4_one = N64c::ComputeLoadTileMetrics(0, 0, 0, 0, 0, 1);
+    check(m4_one == N64c::LoadTileMetrics{0, 1, 1, 1, 0},
+          "G_LOADTILE G_IM_SIZ_4b 1x1 tile keeps non-zero byte stride");
+
+    // G_IM_SIZ_8b (also used by gDPLoadTextureTile_4b with pre-halved coordinates and width).
+    const auto m8 = N64c::ComputeLoadTileMetrics(1, 8u << 2, 4u << 2, 23u << 2, 11u << 2, 32);
+    check(m8 == N64c::LoadTileMetrics{8, 16, 32, 128, 136},
+          "G_LOADTILE G_IM_SIZ_8b keeps 1 byte per texel");
+
+    // G_IM_SIZ_16b: 2 bytes per texel.
+    const auto m16 = N64c::ComputeLoadTileMetrics(2, 4u << 2, 2u << 2, 11u << 2, 5u << 2, 16);
+    check(m16 == N64c::LoadTileMetrics{8, 16, 32, 64, 72},
+          "G_LOADTILE G_IM_SIZ_16b doubles texel offsets and strides");
+
+    // G_IM_SIZ_32b: 4 bytes per texel.
+    const auto m32 = N64c::ComputeLoadTileMetrics(3, 2u << 2, 1u << 2, 5u << 2, 4u << 2, 8);
+    check(m32 == N64c::LoadTileMetrics{8, 16, 32, 64, 40},
+          "G_LOADTILE G_IM_SIZ_32b quadruples texel offsets and strides");
+
+    // Inverted bounds produce an empty load rather than unsigned wraparound.
+    const auto inverted = N64c::ComputeLoadTileMetrics(0, 16u << 2, 0, 8u << 2, 4u << 2, 64);
+    check(inverted.size_bytes == 0 && inverted.tile_line_bytes == 0,
+          "G_LOADTILE inverted bounds return an empty load");
 }
 
 // Sampling one row of texels (alpha, black where transparent) the way each side does.
@@ -278,6 +440,8 @@ int main()
     crop_preserves_source_pitch();
     texture_content_hash_detects_in_place_writes();
     indexed_rows_use_the_active_palette_format();
+    intensity_importers_crop_preserve_pitch_and_grow_upload_buffer();
+    load_tile_computes_4b_and_wide_byte_metrics();
     own_size_rectangle_samples_whole_texels();
     if (failures)
         return 1;

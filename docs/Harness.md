@@ -82,6 +82,14 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.
 
+## Draws by cause
+
+With `N64C_OPCODE_TIMING` set, the report counts every draw the renderer submitted by the state change that forced it.
+`draw_causes` counts all commands, `texrect_draw_causes` only texture rectangles. The causes are other, texture_import,
+sampler, shader, blend, depth, decal, viewport, scissor, dynamic_light, draw_2d_state, marker, framebuffer_texture,
+fill, buffer_full, combiner and frame_end. The counts run from the start of the process, so a cause's share of
+`draws_per_picture` is its count over their sum.
+
 ## The attract demo
 
 The cartridge starts its demo after an idle wait on Press Any Button (20 seconds) or on the main menu (300 seconds). It

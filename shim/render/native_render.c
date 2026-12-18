@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_render.h"
 #include "native_report.h"
+#include "native_sky.h"
 #include "gfx/n64c_dl_tags.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -681,6 +682,65 @@ void n64c_native_render_record_stats(const R_RenderStats *stats) {
     g_last_stats = *stats;
     g_has_stats = true;
     pthread_mutex_unlock(&g_native_render_lock);
+}
+
+/* A sky fan as a native draw. The fan's vertices are the guest's own, in the space its model view matrix takes, so the
+ * draw uses the matrices the list loaded (use_guest_matrices) and the game gives no matrix. */
+static uint64_t sky_fan_submit(const N64cSkyFanSubmit *fan) {
+    if (!fan || !fan->triangles || !fan->texels)
+        return 0;
+    if (fan->log2_width < 0 || fan->log2_height < 0 || fan->log2_width > N64C_SKY_FRAME_MAX_LOG2 ||
+        fan->log2_height > N64C_SKY_FRAME_MAX_LOG2)
+        return 0;
+    const uint32_t width = 1u << fan->log2_width;
+    const uint32_t height = 1u << fan->log2_height;
+    uint8_t *rgba = malloc((size_t)width * height * 4u);
+    if (!rgba)
+        return 0;
+    if (!n64c_sky_decode_frame(fan->format, fan->log2_width, fan->log2_height, fan->texels, fan->palette, rgba)) {
+        free(rgba);
+        return 0;
+    }
+    const R_TextureHandle texture = R_RegisterTexture(width, height, rgba);
+    free(rgba);
+    if (texture == R_TEXTURE_NONE)
+        return 0;
+    N64cSkyFanMesh mesh;
+    n64c_sky_fan_to_mesh(fan->vertices, fan->triangles, width, height, &mesh);
+    for (size_t i = 0; i < mesh.vertex_count; i++) {
+        mesh.vertices[i].uv[0] *= fan->scale_s;
+        mesh.vertices[i].uv[1] *= fan->scale_t;
+        if (fan->combine == 32) {
+            for (int c = 0; c < 3; c++)
+                mesh.vertices[i].color[c] *= (float)fan->env[c] / 255.0f;
+        }
+    }
+    R_MaterialDef def = R_MaterialDefault(texture);
+    def.state.depth_test = true;
+    def.state.depth_write = false;
+    def.state.cull_mode = R_CULL_NONE;
+    def.state.blend_mode = R_BLEND_ALPHA;
+    def.state.combiner_mode = R_COMBINER_MODULATE;
+    def.state.sampler.wrap_u = R_WRAP_REPEAT;
+    def.state.sampler.wrap_v = R_WRAP_REPEAT;
+    def.state.sampler.filter = R_FILTER_LINEAR;
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    if (material == R_MATERIAL_NONE)
+        return 0;
+    R_NativeDraw draw;
+    R_NativeDrawInit(&draw);
+    draw.vertices = mesh.vertices;
+    draw.vertex_count = mesh.vertex_count;
+    draw.indices = mesh.indices;
+    draw.index_count = mesh.index_count;
+    draw.material = material;
+    draw.use_guest_matrices = true;
+    return n64c_native_render_submit_draw(&draw);
+}
+
+/* The game finds the sky fan submit through a pointer, so its own unit tests link without the renderer. */
+__attribute__((constructor)) static void install_sky_fan_submit(void) {
+    n64c_sky_fan_native_submit = sky_fan_submit;
 }
 
 bool n64c_native_render_last_stats(R_RenderStats *out_stats) {

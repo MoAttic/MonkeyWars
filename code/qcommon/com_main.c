@@ -117,6 +117,12 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
         Com_Print(common, "Com_CvarRegister: failed (com_expansionPak)");
         return false;
     }
+    /* r_nativeWorld: 0 keeps the guest's world draws, 1 adds the native draws after them, 2 draws the native ones in
+     * place of the guest's (to diff the two pictures). */
+    if (!Com_CvarRegister(&common->cvars, "r_nativeWorld", "0", COM_CVAR_ARCHIVE)) {
+        Com_Print(common, "Com_CvarRegister: failed (r_nativeWorld)");
+        return false;
+    }
     if (!Com_CommandRegister(&common->commands, "echo", echo_command, common) ||
         !Com_CommandRegister(&common->commands, "set", set_command, common) ||
         !Com_CommandRegister(&common->commands, "seta", seta_command, common) ||

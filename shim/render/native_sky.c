@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+int n64c_native_world_mode;
+uint64_t (*n64c_sky_fan_native_submit)(const N64cSkyFanSubmit *fan);
+
 int n64c_sky_fan_below(float fan_centre_y, float fan_rim_y_sum) {
     return fan_centre_y < fan_rim_y_sum * 0.25f;
 }

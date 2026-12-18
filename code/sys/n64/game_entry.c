@@ -23,6 +23,7 @@
 static Com_Context *mod_context;
 
 static void record_crash_settings(const Com_Context *common);
+extern int n64c_native_world_mode; /* shim/render/native_sky_data.h: the r_nativeWorld setting */
 
 /* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
 static bool save_archived(Com_Context *common, const char *name, const char *value) {
@@ -1001,6 +1002,15 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             args[args_count++] = "--cpak";
             args[args_count++] = (char *)card_value;
             fprintf(stderr, "boot-config: %s=%s\n", COM_CONTROLLER_PAK, card_value);
+        }
+        {
+            /* r_nativeWorld (com_main.c): 0 guest draws, 1 adds the native draws, 2 draws the native ones instead. */
+            const char *native_env = getenv("N64C_NATIVE_WORLD"); /* the harness runs set it, as it keeps no config */
+            const float native_world = native_env && *native_env ? (float)atoi(native_env)
+                                                                  : Com_CvarNumber(&common->cvars, "r_nativeWorld");
+            n64c_native_world_mode = native_world >= 2.0f ? 2 : native_world >= 1.0f ? 1 : 0;
+            if (n64c_native_world_mode)
+                fprintf(stderr, "boot-config: r_nativeWorld=%d\n", n64c_native_world_mode);
         }
         result = n64c_game_main(args_count, args);
         free(args);

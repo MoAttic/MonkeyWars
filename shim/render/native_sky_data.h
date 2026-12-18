@@ -116,6 +116,32 @@ enum { N64C_SKY_FLARE_MAX_QUADS = 7 };
 /* Returns the number of sprites, 0 to 7. */
 size_t n64c_sky_flare_build(const N64cSkyFlareInput *in, N64cSkyFlareQuad out[N64C_SKY_FLARE_MAX_QUADS]);
 
+/* The native draw of the sky owners, behind the r_nativeWorld setting (n64c_native_world_mode).
+ * 0 keeps the guest draws alone, which is the picture the hashes cover.
+ * 1 also submits the native draw after the guest's.
+ * 2 draws the native one in place of the guest's, to diff the two pictures. */
+extern int n64c_native_world_mode;
+
+/* One sky fan: the triangles the guest drew and the frame the guest loaded for them. The texels and palette point at
+ * the cartridge's bytes in the order it stores them (n64c_sky_decode_frame). scale_s and scale_t are the gSPTexture
+ * scales over 65536. The submit function returns the id of a stored draw, or 0 when it drew nothing. It is set by the
+ * renderer when it opens and is null in the game's own unit tests. */
+typedef struct {
+    const N64cSkyVertex *vertices;
+    size_t triangles;
+    const uint8_t *texels;
+    const uint8_t *palette;
+    int format;
+    int log2_width;
+    int log2_height;
+    float scale_s;
+    float scale_t;
+    uint32_t combine; /* 32 uses the env colour, 33 does not */
+    uint8_t env[3];
+} N64cSkyFanSubmit;
+
+extern uint64_t (*n64c_sky_fan_native_submit)(const N64cSkyFanSubmit *fan);
+
 #ifdef __cplusplus
 }
 #endif

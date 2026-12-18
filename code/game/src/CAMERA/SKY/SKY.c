@@ -23,6 +23,10 @@
 #include "SYSTEM/LIST.H"
 #include "GSKY/SKY.H"
 #include "render/native_sky_data.h"
+#include "RENDER/SETN64_GETPACKSECTION.H"
+#if __SIZEOF_POINTER__ > 4
+#include "gfx/n64c_dl_tags.h"
+#endif
 
 /* 8023A284_4.CPP */
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -170,6 +174,9 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                         vertex->a = built[triangleIndex * 3 + i].a;
                     }
 #if __SIZEOF_POINTER__ > 4
+                    /* r_nativeWorld 2 draws the fan natively in place of these commands. */
+                    if (n64c_native_world_mode == 2 && n64c_sky_fan_native_submit)
+                        continue;
                     gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &object->vertices[g_lightingBufferIndex][face * 3], 3, 0);
 #else
 #line 186
@@ -182,6 +189,36 @@ void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, ClipView *view) {
                     gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
 #endif
                 }
+#if __SIZEOF_POINTER__ > 4
+                /* r_nativeWorld 1 or 2: the same fan as one native mesh draw on the matrices the list loaded, placed
+                 * here in the list. The texels come from the frame pack the guest loaded them from. */
+                if (n64c_native_world_mode != 0 && n64c_sky_fan_native_submit && built_triangles != 0) {
+                    void *pack = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+                    void *textures = SetN64_GetPackSection(pack, 1);
+                    void *entries = SetN64_GetPackSection(pack, 2);
+                    N64cSkyFanSubmit native;
+                    uint64_t nativeId;
+                    native.vertices = built;
+                    native.triangles = built_triangles;
+                    native.texels = (const uint8_t *)SetN64_GetPackSection(textures, frameIndex);
+                    native.palette = *(s32 *)entries != 0 ? (const uint8_t *)SetN64_GetPackSection(entries, 0) : 0;
+                    native.format = frame[0];
+                    native.log2_width = frame[2];
+                    native.log2_height = frame[3];
+                    native.scale_s = (float)((u32)scaleS & 0xFFFFu) / 65536.0f;
+                    native.scale_t = (float)((u32)scaleT & 0xFFFFu) / 65536.0f;
+                    native.combine = format == 2 ? 32 : 33;
+                    native.env[0] = descriptor->envRed;
+                    native.env[1] = descriptor->envGreen;
+                    native.env[2] = descriptor->envBlue;
+                    nativeId = n64c_sky_fan_native_submit(&native);
+                    if (nativeId != 0) {
+                        Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+                        tag->words.w0 = n64c_dl_draw_w0(nativeId);
+                        tag->words.w1 = n64c_dl_draw_w1(nativeId);
+                    }
+                }
+#endif
             }
         }
         Cache_UnlockResource(0, resource);

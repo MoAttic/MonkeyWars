@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_render.h"
+#include "render/native_sky_data.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -247,6 +248,40 @@ int main(void) {
     R_Free(&list);
     n64c_native_render_scratch_release(&scratch);
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
+    n64c_native_render_reset();
+
+    /* A sky fan the game hands over becomes one stored mesh draw on the guest's own matrices. */
+    check(n64c_sky_fan_native_submit != NULL, "the renderer installs the sky fan submit");
+    {
+        static const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255};
+        N64cSkyVertex tri[3] = {{0, 0, 0, 0, 0, 255, 255, 255, 128},
+                                {64, 0, 0, 64, 0, 255, 255, 255, 128},
+                                {0, 64, 0, 0, 64, 255, 255, 255, 0}};
+        N64cSkyFanSubmit fan = {0};
+        fan.vertices = tri;
+        fan.triangles = 1;
+        fan.texels = texels;
+        fan.format = 2;
+        fan.log2_width = 1;
+        fan.log2_height = 1;
+        fan.scale_s = 0.5f;
+        fan.scale_t = 1.0f;
+        fan.combine = 33;
+        const uint64_t id = n64c_sky_fan_native_submit(&fan);
+        check(id != 0, "a sky fan is stored as a draw");
+        const R_NativeDraw *stored = n64c_native_render_draw_acquire(id);
+        check(stored != NULL && stored->use_guest_matrices, "the fan draws on the guest's matrices");
+        check(stored->vertex_count == 3 && stored->index_count == 3, "one triangle is three vertices");
+        /* s of 64 over a 2 texel image at 32 per texel is 1.0, times the 0.5 gSPTexture scale */
+        check(fabsf(stored->vertices[1].uv[0] - 0.5f) < 1e-5f && fabsf(stored->vertices[2].uv[1] - 1.0f) < 1e-5f,
+              "the uv carries the texel size and the gSPTexture scale");
+        check(fabsf(stored->vertices[2].color[3]) < 1e-6f && fabsf(stored->vertices[0].color[3] - 128.0f / 255.0f) < 1e-5f,
+              "the vertex alpha is kept");
+        n64c_native_render_draw_put(id);
+        fan.texels = NULL;
+        check(n64c_sky_fan_native_submit(&fan) == 0, "a fan without texels draws nothing");
+        n64c_native_render_release_before(id + 1);
+    }
     n64c_native_render_reset();
 
     puts("native_render: transition overlay seam and telemetry verified");

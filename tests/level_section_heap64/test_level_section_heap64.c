@@ -48,8 +48,6 @@ void *Cache_AcquireResourceNodeWithEviction(s32 a, s32 b) {
     return 0;
 }
 
-unsigned int __osDisableInt(void) { return 0; }
-void __osRestoreInt(unsigned int token) { (void)token; }
 void osRecvMesg(void) {}
 void osSendMesg(void) {}
 

@@ -5,7 +5,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 
 
-extern u32 __osDisableInt(void);
 
 
 extern u32 osGetCount(void);

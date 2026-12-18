@@ -83,12 +83,12 @@ int main(void)
     empty();
     osSetIntMask(OS_IM_PI);
     receive(55);
-    u32 outer=__osDisableInt(), inner=__osDisableInt();
+    u32 outer=n64c_int_disable(), inner=n64c_int_disable();
     CHECK(outer==1 && inner==0);
     n64c_event_post(OS_EVENT_PI);
-    __osRestoreInt(inner);
+    n64c_int_restore(inner);
     empty();
-    __osRestoreInt(outer);
+    n64c_int_restore(outer);
     receive(55);
     CHECK(osSetIntMask(OS_IM_ALL)==OS_IM_PI);
     for (int i=0;i<8;i++) CHECK(osSendMesg(&q,(OSMesg){.data32=8},OS_MESG_NOBLOCK)==0);

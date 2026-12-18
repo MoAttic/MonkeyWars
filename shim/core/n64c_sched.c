@@ -1119,7 +1119,4 @@ void n64c_int_restore(u32 mask)
     pthread_mutex_unlock(&big);
     deliver_pending();
 }
-/* The libultra names the game's critical sections call. They are the shim's own pair, unchanged. */
-u32 __osDisableInt(void) { return n64c_int_disable(); }
-void __osRestoreInt(u32 mask) { n64c_int_restore(mask); }
 u32 osVirtualToPhysical(void *p) { return n64c_memory_physical(p); }

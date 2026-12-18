@@ -13,8 +13,6 @@ typedef unsigned int OSMesg;
 typedef void *OSMesg;
 #endif
 typedef unsigned int OSIntMask;
-OSIntMask __osDisableInt(void);
-void __osRestoreInt(OSIntMask mask);
 void osCreateMesgQueue(struct OSMesgQueue *queue, OSMesg *storage, int count);
 int osSendMesg(struct OSMesgQueue *queue, OSMesg message, int flags);
 int osRecvMesg(struct OSMesgQueue *queue, OSMesg *message, int flags);

@@ -45,13 +45,6 @@ int main(void)
     n64c_int_restore(outer);
     take(7);
     CHECK(drained());
-    /* the libultra names are the same pair */
-    outer = __osDisableInt();
-    n64c_event_post(OS_EVENT_PI);
-    CHECK(drained());
-    __osRestoreInt(outer);
-    take(7);
-    CHECK(drained());
     /* an event posted with the bit set is delivered at once, once */
     n64c_event_post(OS_EVENT_PI);
     take(7);

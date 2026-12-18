@@ -476,7 +476,6 @@
     "g_sceneGeometrySectionTag": "Scene_ScaleDefinitionFields",
     "g_sceneLevelPathsLoaderEntry": "Scene_ResolveFrameItemReferences",
     "osSetEventMesg": "osSetEventMesg",
-    "__osDisableInt": "__osDisableInt",
     "g_Cartridge_RunReadWorkerPackedAddress24": "Cartridge_RunReadWorkerRev1",
     "osRecvMesg": "osRecvMesg",
     "osSendMesg": "osSendMesg",

@@ -1,8 +1,8 @@
 symbol	kind	subsystem	shim_component	native_replacement	removal_lane	status
-__osRestoreInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery); n64c_system.c (initial OS globals/FPU; osInitialize mapped to native system_initialize)	preserve calls; paired enable-bit contract	port-fork	open
+__osRestoreInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery); n64c_system.c (initial OS globals/FPU; osInitialize mapped to native system_initialize)	preserve calls; paired enable-bit contract	port-fork	removed
 Gu_Sqrtf	func	libm	n64c_gu.c (n64c_sqrtf, host sqrtf)	<math.h>	port-fork	open
 Gu_Sinf	func	libm	n64c_gu.c (n64c_sinf, host sinf)	<math.h>	port-fork	open
-__osDisableInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	preserve calls; paired enable-bit contract	port-fork	open
+__osDisableInt	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	preserve calls; paired enable-bit contract	port-fork	removed
 Math_Cosf	func	libm	n64c_gu.c (n64c_cosf, host cosf)	<math.h>	port-fork	open
 alSndpSetSound	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 osCreateMesgQueue	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open

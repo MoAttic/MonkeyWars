@@ -30,6 +30,8 @@ struct F3dDrawCounts {
     // The textures put on the GPU (uploads, and their texels) and the distinct textures the draws selected. A draw that
     // changes the texture to one the frame used before shows as a texture change with no upload.
     uint32_t uploads = 0, upload_texels = 0, distinct = 0;
+    // The pixels of the scissors the draws were made under. It bounds the fill a screen asks of the GPU.
+    uint64_t scissor_pixels = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -155,6 +157,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         if (active_color != -1) active_dirty = true;
         ++counts.draws;
         counts.tris += (uint32_t)t;
+        if (scissor.width > 0 && scissor.height > 0)
+            counts.scissor_pixels += (uint64_t)scissor.width * (uint64_t)scissor.height;
         if (g_menu_font) ++counts.font;
         if (t <= 2) ++counts.small;
         counts.by_texture += (changed & kTextureChange) != 0;

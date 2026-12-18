@@ -20,7 +20,7 @@ Runs natively on **Linux**, **Windows**, and **Android**.
 **Modernization**
 * Widescreen and ultrawide support
 * Custom resolution and render scaling
-* Unlocked framerate with VSync and VRR support
+* Unlocked framerate and VRR support
 * Anti aliasing
 * Texture filtering
 * Keyboard and raw mouse support
@@ -33,8 +33,8 @@ Runs natively on **Linux**, **Windows**, and **Android**.
 **Gameplay Enhancements**
 * Quickmatch
 * Enhanced menus
-* Dynamic lighting
-* High detail weapon models across all player counts
+* Optional dynamic weapon lighting
+* High detail weapon models in split screen
 
 ## Install
 

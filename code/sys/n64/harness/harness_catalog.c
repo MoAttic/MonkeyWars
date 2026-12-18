@@ -342,6 +342,15 @@ static const HarnessScenario scenarios[] = {
      ATTRACT(3, 3), demo_steps, "attract demo"},
     {"demo-4bot-basic-training", "Attract Demo with 4 Bots on Basic Training", "Cartridge attract demo, 4 bots on BASIC TRAINING", HARNESS_SUITE_DEMO, 1, 1, 2,
      ATTRACT(4, 1), demo_steps, "attract demo"},
+    /* Levels with open sky, for the native sky parity runs. */
+    {"demo-4bot-crossroads", "Attract Demo with 4 Bots on Crossroads", "Cartridge attract demo, 4 bots on CROSSROADS", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(4, 2), demo_steps, "attract demo"},
+    {"demo-4bot-fallout", "Attract Demo with 4 Bots on Fallout", "Cartridge attract demo, 4 bots on FALLOUT", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(4, 5), demo_steps, "attract demo"},
+    {"demo-4bot-dire-straight", "Attract Demo with 4 Bots on Dire Straight", "Cartridge attract demo, 4 bots on DIRE STRAIGHT", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(4, 7), demo_steps, "attract demo"},
+    {"demo-4bot-prey", "Attract Demo with 4 Bots on Prey", "Cartridge attract demo, 4 bots on PREY", HARNESS_SUITE_DEMO, 1, 1, 2,
+     ATTRACT(4, 8), demo_steps, "attract demo"},
 };
 
 /* ---- Layer 3, permutation: every player count with every level and both Quickplay kinds, built once from the level

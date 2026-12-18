@@ -5,6 +5,7 @@
 #include "gfx/n64c_dl_tags.h"
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -735,7 +736,15 @@ static uint64_t sky_fan_submit(const N64cSkyFanSubmit *fan) {
     draw.index_count = mesh.index_count;
     draw.material = material;
     draw.use_guest_matrices = true;
-    return n64c_native_render_submit_draw(&draw);
+    const uint64_t id = n64c_native_render_submit_draw(&draw);
+    if (id != 0) {
+        /* A scene that draws a sky fan is found by this line, so the parity runs can pick it. */
+        static atomic_ullong fans;
+        const unsigned long long count = atomic_fetch_add(&fans, 1) + 1;
+        if (count == 1 || count % 1000 == 0)
+            fprintf(stderr, "native-sky: fan draws submitted %llu\n", count);
+    }
+    return id;
 }
 
 /* The game finds the sky fan submit through a pointer, so its own unit tests link without the renderer. */

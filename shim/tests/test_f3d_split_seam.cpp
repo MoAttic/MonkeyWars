@@ -2,8 +2,8 @@
 // End-to-end regression test through n64c_f3d_run for split screen wall seams: 2-view (stacked and side by side),
 // 3-view (centre and classic), and 4-view split screen frames where every view clears to fog red and draws two
 // depth-tested wall quads with a sub-pixel gap between them. Without world ranges the raw picture shows fog red pixels
-// along every view's seam; with n64c_f3d_world_range registered for every view, every view seals cleanly in place over
-// its own clip at both scale 100 and non-100 render scales while single views keep the dedicated world target.
+// along every view's seam; with n64c_f3d_world_range registered for every view, every view seals cleanly over its own
+// clip: in place at scale 100, and through the world target at the render scale (as a single view does) at any other.
 // The cost of a split screen frame is checked at the GL seam (the test links with --wrap for the calls it counts).
 #define GL_GLEXT_PROTOTYPES
 #include <SDL3/SDL_opengl.h>

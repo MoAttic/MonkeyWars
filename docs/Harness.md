@@ -61,6 +61,10 @@ Other commands:
 - The report's `passes` entry times the renderer's passes (the task, the world seal, the depth clear, the area filter,
   the present, the menu cover and the replay) with GPU timestamp queries, which the harness turns on. A played game
   takes no GPU stamp and times its passes on the CPU clock alone, unless it runs with `RAGE_PASS_TIMER=1`.
+- `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
+  screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single
+  view at 2X draws, seals and filters four times the pixels of the native picture, and so does each view of a split
+  screen, which is why a scaled run costs the same per picture whatever the view count.
 
 ## The default set
 

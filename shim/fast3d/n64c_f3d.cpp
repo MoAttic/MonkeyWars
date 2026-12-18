@@ -1412,11 +1412,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     const auto inherited = f3d->surfaces.find(f3d->surface);
 
     HudSections spans;
-    bool has_split_panel = false;
     int active_panel_player = -1;
     for (const HudSection& span : hud) {
         if (span.panel != HudSection::Panel::None) {
-            has_split_panel = true;
             if (span.panel == HudSection::Panel::Begin) {
                 active_panel_player = span.panel_player >= 0 ? span.panel_player : (int)panels.count;
             } else {
@@ -1446,9 +1444,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     f3d->world_id = -1;
     f3d->world_color = 0;
     f3d->world_textures.clear();
+    // Every 3D view is bracketed at every scale: its seams are sealed where it was drawn (F3dTargetSync::EndWorld).
+    // At a render scale other than native every view, alone or in a split screen, is drawn into the world target at
+    // that scale and composited back over its own clip: the scale is one setting and means the same for every layout.
     const auto views = draw_markers(mem, dl, world, N64c::kWorldBegin, N64c::kWorldEnd);
-    const bool single_world_view = views.size() == 2 && !has_split_panel;
-    f3d->world_candidate = scale != 100 && single_world_view;
+    f3d->world_candidate = scale != 100 && !views.empty();
     if (!views.empty()) {
         markers.insert(markers.end(), views.begin(), views.end());
         std::stable_sort(markers.begin(), markers.end(), [](const auto& a, const auto& b) {

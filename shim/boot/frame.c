@@ -53,6 +53,7 @@ static struct {
     u32 submitted,gfx_submitted,progress_tasks,capture_retrace;
     int closed,window; /* window: a live run with a visible window (vsync means something there) */
     u64 commands;
+    u64 ops[256]; /* the commands of every graphics task, by opcode */
     void *presented;
     uint8_t *ram;
 #ifndef RAGE_NO_SDK_AUDIO
@@ -148,6 +149,7 @@ static void graphics_on_host(void *arg)
     if (!frame.tasks && n64c_trace_event) n64c_trace_event("first graphics task");
     frame.tasks++;
     frame.commands+=(u32)commands;
+    for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
 }
 static void graphics(OSTask *task,void *user)
 {
@@ -1294,6 +1296,10 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
 {
     if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
     if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
+}
+void n64c_boot_frame_gbi_ops(unsigned long long ops[256])
+{
+    for (int op=0;op<256;op++) ops[op]=__atomic_load_n(&frame.ops[op],__ATOMIC_RELAXED);
 }
 int n64c_boot_frame_live(void)
 {

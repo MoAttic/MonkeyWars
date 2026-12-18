@@ -17,6 +17,7 @@
 #include "mixout_sdl.h"
 #include "release_audio_bank.h"
 #include "release_audio_bridge.h"
+#include "../audio/sample_clock.h"
 #include "../audio/snd_dma.h"
 
 
@@ -32,8 +33,13 @@
 enum {
     RATE = 22050,
     BLOCK = 512,
-    VI_MAX_FRAMES = (RATE + N64C_GUEST_VI_HZ - 1) / N64C_GUEST_VI_HZ,
-    PLAYERS = 16
+    PLAYERS = 16,
+    /* The tick rate the audio follows, a ratio. The cartridge loop still ticks once a guest VI (60/1). A loop on the
+     * native simulation tick passes its own ratio here and nothing else in the audio changes. */
+    TICK_NUM = N64C_GUEST_VI_HZ,
+    TICK_DEN = 1,
+    /* The most frames one tick owes, from the same ratio. */
+    VI_MAX_FRAMES = (RATE * TICK_DEN + TICK_NUM - 1) / TICK_NUM
 };
 /* Strict lock order: device_lock before pcm_lock. pull_pcm only takes pcm_lock and mixout_sdl_* never runs while
  * pcm_lock is held, preventing any deadlock with SDL's audio thread teardown. */
@@ -62,7 +68,7 @@ static struct {
     OSThread worker;
     OSMesgQueue queue;
     OSMesg message;
-    unsigned fraction;
+    S_SampleClock clock;    /* frames owed per simulation tick, exact for any tick ratio */
     unsigned dropped;       /* voices the engine could not start, each named in the log */
     char stopped[192];      /* why the engine cannot go on, empty while it can */
     S_PcmRing pcm;
@@ -544,11 +550,9 @@ int release_audio_service(void)
 #else
     if (!audio.synth || !audio.control) return 1;
 #endif
-    /* Every service call advances audio by one guest VI (1/60 guest second) regardless of whether output is
+    /* Every service call advances audio by one simulation tick (sample_clock.h) regardless of whether output is
      * live SDL, capture, or silent; the ring resamples from the guest clock to the audio device clock. */
-    audio.fraction += RATE;
-    const unsigned frames = audio.fraction / N64C_GUEST_VI_HZ;
-    audio.fraction %= N64C_GUEST_VI_HZ;
+    const unsigned frames = (unsigned)S_SampleClockStep(&audio.clock, RATE, TICK_NUM, TICK_DEN);
     if (osSendMesg(&audio.queue, (OSMesg){.data32 = frames}, OS_MESG_NOBLOCK) != 0 && audio.capturing) {
         stop("the capture worker missed a simulation step");
         return 0;

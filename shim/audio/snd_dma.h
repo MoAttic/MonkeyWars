@@ -6,7 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Audio latency budget derived from the one pacing model (60 Hz guest VI rate):
+/* Frames per simulation tick come from sample_clock.h, which takes the tick rate as a ratio.
+ * Audio latency budget derived from the one pacing model (60 Hz guest VI rate):
  * - Target fill (prefill and PI controller setpoint): 3 guest VIs (50 ms) covers one producer VI, one consumer
  *   callback cadence, and one VI of OS scheduling jitter. This alone sets the steady-state latency.
  * - Catch-up headroom: 8 guest VIs, the most simulation ticks one loop pass runs after a stall (boot/pacing.h

@@ -109,6 +109,7 @@ int main(int argc, char** argv)
         // must match. On a wide picture the placement cases and the full screen fade must match, the rest report.
         int hud_anchor = 0, border_side = 0;
         uint32_t scissor_right = 320;
+        uint32_t scissor_top = 0, scissor_bottom = 240;
         bool placement = false;
     };
     const std::vector<Case> cases = {
@@ -117,10 +118,11 @@ int main(int argc, char** argv)
         {"run of three", {{255, 0, 0, 255, 10, 10, 100, 100}, {0, 255, 0, 128, 60, 60, 160, 160},
                           {0, 0, 255, 64, 120, 20, 300, 220}}, false},
         {"later guest draw covers it", {{250, 250, 0, 255, 20, 20, 300, 220}}, true},
-        {"hud anchored right", {{255, 220, 0, 255, 250, 20, 310, 60}}, false, 2, 0, 320, true},
-        {"hud anchored left", {{0, 220, 255, 255, 10, 180, 70, 230}}, false, 1, 0, 320, true},
-        {"left view border", {{0, 0, 0, 255, 0, 10, 2, 230}}, false, 0, 1, 320, true},
-        {"narrow scissor", {{255, 0, 255, 200, 20, 20, 300, 220}}, false, 0, 0, 200, true},
+        {"hud anchored right", {{255, 220, 0, 255, 250, 20, 310, 60}}, false, 2, 0, 320, 0, 240, true},
+        {"hud anchored left", {{0, 220, 255, 255, 10, 180, 70, 230}}, false, 1, 0, 320, 0, 240, true},
+        {"left view border", {{0, 0, 0, 255, 0, 10, 2, 230}}, false, 0, 1, 320, 0, 240, true},
+        {"narrow scissor", {{255, 0, 255, 200, 20, 20, 300, 220}}, false, 0, 0, 200, 0, 240, true},
+        {"short scissor", {{255, 128, 0, 200, 10, 10, 310, 230}}, false, 0, 0, 320, 40, 190, true},
     };
 
     for (const Case& c : cases) {
@@ -130,8 +132,8 @@ int main(int argc, char** argv)
             w.cmd(0xFF10013Fu, 0x80000000u | kFbPhys[m]);          // colour image
             w.cmd(0xED000000u, 320u << 14 | 240u << 2);            // scissor 0,0 to 320,240
             w.guest_rect(background);
-            if (c.scissor_right != 320)
-                w.cmd(0xED000000u, c.scissor_right << 14 | 240u << 2); // scissor 0,0 to the right edge
+            if (c.scissor_right != 320 || c.scissor_top != 0 || c.scissor_bottom != 240)
+                w.cmd(0xED000000u | c.scissor_top << 2, c.scissor_right << 14 | c.scissor_bottom << 2); // the list's scissor
             // The game declares the span in a side table keyed by the list's host address, not in the list.
             const void* const root = base + kDlPhys;
             if (c.hud_anchor)

@@ -2624,7 +2624,10 @@ static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, con
             glViewport(0, 0, (GLsizei)ww, (GLsizei)wh);
         if (pass.scissor.enabled) {
             glEnable(GL_SCISSOR_TEST);
-            glScissor(pass.scissor.x, (GLint)wh - pass.scissor.y - (GLint)pass.scissor.height,
+            // The window counts rows from the bottom. A game surface is drawn upside down (flip_y above), so its
+            // GL rows already run from the picture's top: the scissor, given from the top, is used as it is.
+            glScissor(pass.scissor.x,
+                      to_window ? (GLint)wh - pass.scissor.y - (GLint)pass.scissor.height : pass.scissor.y,
                       (GLsizei)pass.scissor.width, (GLsizei)pass.scissor.height);
         } else {
             glDisable(GL_SCISSOR_TEST);

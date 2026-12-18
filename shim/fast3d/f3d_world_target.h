@@ -1583,20 +1583,25 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
         F3dWorldGlState tracked;
         const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
         KeepState keep(native, has_tracked ? &tracked : nullptr);
+        // The view's depth goes back to the surface over the clip alone. The views of a split screen share the target
+        // one after another, each cleared before it draws, so the depth outside this view's clip is the clear, not a
+        // view: written over the surface it would wipe the depth of the views sealed before it.
+        const F3dWorldRect scaled = ScaleWorldRect(clip, tw, th, width, height);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, target.framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
-        glBlitFramebuffer(0, 0, width, height, 0, 0, tw, th, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-        // The world target holds this view alone: its edges are the clip's, at the world scale. The scaled composite
-        // filters across the clip's edge, so every pixel of the sealed image is drawn. Without a sealed image the
-        // view is composited unsealed.
+        glBlitFramebuffer(scaled.x, scaled.y, scaled.x + scaled.width, scaled.y + scaled.height, clip.x, clip.y,
+                          clip.x + clip.width, clip.y + clip.height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        // The world target holds one view at a time: its edges are the clip's, at the world scale. The scaled
+        // composite filters across the clip's edge, so every pixel of the sealed image is drawn. Without a sealed
+        // image the view is composited unsealed.
         const Image* image;
         // A sealed image only the composite reads: with the area composite, the pixels the tile ranges call clean are
         // left unwritten and read from the unsealed colour, so a clean tile moves no sealed pixel in or out.
         bool clean_read = false;
         {
             F3dPassScope timed(pass_timer, F3dPass::Seal);
-            image = Seal(target.texture, depth, width, height, ScaleWorldRect(clip, tw, th, width, height),
-                         {0, 0, width, height}, area && area_clean_program != 0, &clean_read);
+            image = Seal(target.texture, depth, width, height, scaled, {0, 0, width, height},
+                         area && area_clean_program != 0, &clean_read);
             clean_read = clean_read && area && area_clean_program != 0;
         }
         const Image& source = image ? *image : target;

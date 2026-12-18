@@ -51,6 +51,8 @@ static int parse_step(const char *word, HarnessStep *step)
         else if (!strcmp(key, "cheats")) step->kind = HARNESS_STEP_CHEATS;
         else if (!strcmp(key, "timeup")) step->kind = HARNESS_STEP_END_ROUND, step->arg = NATIVE_HARNESS_END_TIME_UP;
         else if (!strcmp(key, "win")) step->kind = HARNESS_STEP_END_ROUND, step->arg = NATIVE_HARNESS_END_WIN;
+        else if (!strcmp(key, "mark")) step->kind = HARNESS_STEP_SCREEN_MARK;
+        else if (!strcmp(key, "same")) step->kind = HARNESS_STEP_SCREEN_SAME, step->polls = 240;
         else return 0;
         return 1;
     }
@@ -80,6 +82,8 @@ static int parse_step(const char *word, HarnessStep *step)
         step->kind = HARNESS_STEP_MATCH, step->arg = (int32_t)a, step->polls = 6000;
     } else if (!strcmp(key, "level") && a >= 0 && a < HARNESS_LEVELS) {
         step->kind = HARNESS_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
+    } else if (!strcmp(key, "shot") && a >= 0 && a < 1000) {
+        step->kind = HARNESS_STEP_SHOT, step->arg = (int32_t)a, step->polls = 600;
     } else if (a <= 0) {
         return 0;
     } else if (!strcmp(key, "idle")) {
@@ -141,8 +145,9 @@ int harness_script_visited(const HarnessScript *script, int owner)
 
 static void observe(HarnessScript *script, const HarnessView *view)
 {
-    if (view->owner == script->last.owner && view->match == script->last.match) return;
-    script->last = *view;
+    const int same_screen = view->owner == script->last.owner && view->match == script->last.match;
+    script->last = *view; /* the level and the screen size change under one screen: kept, not traced */
+    if (same_screen) return;
     if (script->traced < HARNESS_TRACE_MAX)
         script->trace[script->traced++] = (HarnessTraceEntry){script->poll, view->owner, view->match, (int)script->step};
     if (view->owner >= 0 && !harness_script_visited(script, view->owner) && script->visited_count < HARNESS_VISITED_MAX)
@@ -245,6 +250,37 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
             if (++script->step_poll > step->polls) fail(script, step, view, "timed out");
             return;
         }
+        case HARNESS_STEP_SCREEN_MARK:
+            script->marked_w = view->screen_w;
+            script->marked_h = view->screen_h;
+            next(script);
+            continue;
+        case HARNESS_STEP_SCREEN_SAME:
+            if (view->screen_w == script->marked_w && view->screen_h == script->marked_h) {
+                next(script);
+                continue;
+            }
+            if (++script->step_poll > step->polls) {
+                char why[96];
+                snprintf(why, sizeof why, "the game's screen is %dx%d, not the marked %dx%d,", view->screen_w,
+                         view->screen_h, script->marked_w, script->marked_h);
+                fail(script, step, view, why);
+            }
+            return;
+        case HARNESS_STEP_SHOT:
+            /* The first poll asks; the taker clears the request once the picture is written (or no shots are kept). */
+            if (script->step_poll == 0) {
+                script->shot_number = step->arg;
+                script->shot_requested = 1;
+            } else if (!script->shot_requested) {
+                next(script);
+                continue;
+            }
+            if (++script->step_poll > step->polls) {
+                script->shot_requested = 0;
+                fail(script, step, view, "the shot was not taken,");
+            }
+            return;
         case HARNESS_STEP_PRESS:
             if (script->step_poll < step->polls) {
                 for (int p = 0; p < HARNESS_PADS; ++p)

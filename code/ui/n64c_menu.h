@@ -213,6 +213,7 @@ typedef struct {
     int enhanced;
     int remastered_look;
     int in_match, level;
+    int screen_width, screen_height; /* the game's screen in its own pixels (n64c_menu_game_screen), 0 while unknown */
 } N64cMenuPresentation;
 void n64c_menu_context_with_owner(unsigned menus, int screen, int owner, int root_owner);
 N64cMenuPresentation n64c_menu_presentation(void);
@@ -220,6 +221,9 @@ N64cMenuPresentation n64c_menu_presentation(void);
  * side reports it at every retrace, next to the menu context; the input roster is fixed while it is on. */
 void n64c_menu_match(int running, int level);
 int n64c_menu_match_running(void);
+/* The size of the game's screen in its own pixels, which its video mode sets (the cartridge's menus run in a smaller
+ * mode than an Expansion Pak match). The game side reports it next to the menu context. */
+void n64c_menu_game_screen(int width, int height);
 int n64c_menu_pause_root(void);
 int n64c_menu_title_rock_backdrop(void);
 /* Enhanced Menus on a page whose rock covers everything drawn before it (N64C_NEEDS_SOLID_BACKDROP in n64c_screens.h). */

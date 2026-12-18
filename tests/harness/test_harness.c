@@ -235,7 +235,7 @@ static void test_script(void)
     };
     HarnessScenario advance = *results;
     advance.steps = advance_steps;
-    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1};
+    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1, 0, 0};
     unsigned held = 0;
     int taps = 0, after = 0;
     harness_script_begin(&script, &advance);
@@ -281,7 +281,7 @@ static void test_script(void)
     };
     HarnessScenario level = *results;
     level.steps = level_steps;
-    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0};
+    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0, 0, 0};
     harness_script_begin(&script, &level);
     for (int i = 0; i < 10; ++i) harness_script_poll(&script, &playing, pads);
     CHECK(script.status == HARNESS_RUNNING, "another level waits");
@@ -328,6 +328,149 @@ static void test_script(void)
     CHECK(fire > 1000 && start == 0 && differ > 1000, "combat fire %d start %d differ %d", fire, start, differ);
 }
 
+/* A fake match with the cartridge's pause screens and video modes: an Expansion Pak match runs at 480x360, the tabbed
+ * options switch to the frontend's 284x222, and a game that leaks leaves that mode behind when B goes back to the Pause
+ * Menu, so the pause panel, the resumed match and every later pause are drawn at the small mode's scale. */
+typedef struct {
+    HarnessView view;
+    unsigned held;
+    int row;    /* the Pause Menu's focused row, 1 based: Resume, Options, the confirmation */
+    int leaks;  /* B out of the tabbed options keeps the small mode */
+    int opened; /* times the tabbed options opened */
+} FakePause;
+
+static void fake_pause_step(FakePause *g, HarnessScript *s, const HarnessPad pads[HARNESS_PADS])
+{
+    const unsigned pressed = pads[0].buttons & ~g->held;
+    g->held = pads[0].buttons;
+    if (!g->view.match) {
+        if (s->match_requested && g->view.owner == HARNESS_OWNER_MAIN_MENU) {
+            s->match_requested = 0;
+            g->view.owner = HARNESS_OWNER_OPTIONS_TRANSITION;
+        } else if (g->view.owner == HARNESS_OWNER_OPTIONS_TRANSITION && (pressed & HARNESS_A)) {
+            g->view = (HarnessView){HARNESS_OWNER_NONE, 1, 3, 480, 360};
+        }
+        return;
+    }
+    switch (g->view.owner) {
+    case HARNESS_OWNER_NONE:
+        if (pressed & HARNESS_START) g->view.owner = HARNESS_OWNER_PAUSE_ROOT, g->row = 1;
+        break;
+    case HARNESS_OWNER_PAUSE_ROOT:
+        if (pressed & HARNESS_DD) ++g->row;
+        if ((pressed & HARNESS_A) && g->row == 1) g->view.owner = HARNESS_OWNER_NONE;
+        if ((pressed & HARNESS_A) && g->row == 2) {
+            g->view.owner = HARNESS_OWNER_TABBED_OPTIONS;
+            g->view.screen_w = 284, g->view.screen_h = 222;
+            ++g->opened;
+        }
+        if ((pressed & HARNESS_A) && g->row == 3) g->view.owner = HARNESS_OWNER_CONFIRM;
+        break;
+    case HARNESS_OWNER_TABBED_OPTIONS:
+        if (pressed & HARNESS_B) {
+            g->view.owner = HARNESS_OWNER_PAUSE_ROOT, g->row = 1;
+            if (!g->leaks) g->view.screen_w = 480, g->view.screen_h = 360;
+        }
+        break;
+    case HARNESS_OWNER_CONFIRM:
+        if (pressed & HARNESS_A) g->view.owner = HARNESS_OWNER_NONE;
+        break;
+    default:
+        break;
+    }
+}
+
+static void test_pause_screen_size(void)
+{
+    const HarnessScenario *pause = harness_scenario_find("pause-4p");
+    CHECK(pause && pause->priority == 1, "pause scenario in the default set");
+    if (!pause) return;
+    HarnessScript script;
+    HarnessPad pads[HARNESS_PADS];
+
+    /* A game that restores the match's video mode passes, through the tabbed options, a resume and a third pause. */
+    FakePause sound = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 284, 222}};
+    harness_script_begin(&script, pause);
+    for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
+        harness_script_poll(&script, &sound.view, pads);
+        fake_pause_step(&sound, &script, pads);
+    }
+    CHECK(script.status == HARNESS_PASSED, "pause with the mode restored: %s", script.failure);
+    CHECK(sound.opened == 1 && harness_script_visited(&script, HARNESS_OWNER_TABBED_OPTIONS) &&
+              harness_script_visited(&script, HARNESS_OWNER_CONFIRM),
+          "tabbed options opened %d", sound.opened);
+    CHECK(script.marked_w == 480 && script.marked_h == 360, "marked %dx%d", script.marked_w, script.marked_h);
+
+    /* A game that leaves the small mode behind fails on the Pause Menu it returns to, and the failure names both sizes. */
+    FakePause leaky = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 284, 222}, .leaks = 1};
+    harness_script_begin(&script, pause);
+    for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
+        harness_script_poll(&script, &leaky.view, pads);
+        fake_pause_step(&leaky, &script, pads);
+    }
+    CHECK(script.status == HARNESS_FAILED && leaky.opened == 1, "a leaked mode fails the scenario");
+    CHECK(strstr(script.failure, "284x222") && strstr(script.failure, "480x360") &&
+              strstr(script.failure, "after its tabbed options"),
+          "leak failure: %s", script.failure);
+    CHECK(leaky.view.owner == HARNESS_OWNER_PAUSE_ROOT, "it fails on the Pause Menu, owner %d", leaky.view.owner);
+
+    /* The scenario checks the size on the returned Pause Menu, in the resumed match and on the pause after it. */
+    int marks = 0, sames = 0, after_tabs = 0, tabs_seen = 0;
+    for (size_t k = 0; k < harness_scenario_steps(pause); ++k) {
+        const HarnessStep *st = &pause->steps[k];
+        tabs_seen += st->kind == HARNESS_STEP_OWNER && st->arg == HARNESS_OWNER_TABBED_OPTIONS;
+        marks += st->kind == HARNESS_STEP_SCREEN_MARK && !tabs_seen;
+        sames += st->kind == HARNESS_STEP_SCREEN_SAME;
+        after_tabs += st->kind == HARNESS_STEP_SCREEN_SAME && tabs_seen;
+    }
+    CHECK(marks == 1 && sames == 3 && after_tabs == 3, "marks %d, sames %d, after the tabs %d", marks, sames, after_tabs);
+
+    /* A late restore inside the step's bound passes: the cartridge's own mode switch takes 20 frames. */
+    static const HarnessStep late_steps[] = {
+        {HARNESS_STEP_SCREEN_MARK, 1, 0, 0, 0, "mark"},
+        {HARNESS_STEP_IDLE, 1, 0, 0, 5, "settle"},
+        {HARNESS_STEP_SCREEN_SAME, 1, 0, 0, 30, "same"},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    HarnessScenario late = *pause;
+    late.steps = late_steps;
+    HarnessView view = {HARNESS_OWNER_PAUSE_ROOT, 1, 3, 480, 360};
+    harness_script_begin(&script, &late);
+    for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) {
+        view.screen_w = i >= 2 && i < 25 ? 284 : 480;
+        view.screen_h = i >= 2 && i < 25 ? 222 : 360;
+        harness_script_poll(&script, &view, pads);
+    }
+    CHECK(script.status == HARNESS_PASSED && script.poll >= 25, "late restore: %s at poll %ld", script.failure, script.poll);
+
+    /* A shot step raises its request with its number and waits for the taker; a shot nobody takes fails the step. */
+    static const HarnessStep shot_steps[] = {
+        {HARNESS_STEP_SHOT, 1, 0, 7, 20, "shot"},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    HarnessScenario shot = *pause;
+    shot.steps = shot_steps;
+    harness_script_begin(&script, &shot);
+    for (int i = 0; i < 5; ++i) harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_RUNNING && script.shot_requested && script.shot_number == 7, "shot asked");
+    script.shot_requested = 0;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_PASSED, "shot taken: %s", script.failure);
+    harness_script_begin(&script, &shot);
+    for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "shot was not taken") && !script.shot_requested,
+          "shot timeout: %s", script.failure);
+
+    HarnessStep steps[8];
+    int bad = -1;
+    CHECK(harness_steps_parse("mark same shot=12", steps, 8, &bad) == 3 && steps[0].kind == HARNESS_STEP_SCREEN_MARK &&
+              steps[1].kind == HARNESS_STEP_SCREEN_SAME && steps[1].polls > 20 && steps[2].kind == HARNESS_STEP_SHOT &&
+              steps[2].arg == 12 && steps[2].polls > 0,
+          "screen and shot words (bad %d)", bad);
+    CHECK(harness_steps_parse("shot=-1", steps, 8, &bad) == -1 && harness_steps_parse("mark=1", steps, 8, &bad) == -1,
+          "bad screen and shot words");
+}
+
 static void test_runner_list(const char *floors_path, int argc, char **ids)
 {
     int defaults = 0;
@@ -365,6 +508,7 @@ int main(int argc, char **argv)
     test_catalog();
     test_stats();
     test_script();
+    test_pause_screen_size();
     test_runner_list(argv[1], argc - 2, argv + 2);
     if (failures) fprintf(stderr, "%d checks failed\n", failures);
     return failures != 0;

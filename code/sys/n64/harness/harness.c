@@ -28,17 +28,20 @@ enum { FRAME_CAPACITY = 1u << 18, FLOORS_MAX = 64, ARGS_EXTRA = 24, STEPS_MAX = 
 
 static struct {
     const HarnessScenario *scenario;
-    const char *report_path, *floors_path;
+    const char *report_path, *floors_path, *shots_dir;
     int speed;
     /* game thread */
     HarnessScript script;
+    int shot_asked; /* the script's shot request was handed to the window thread */
     HarnessPad pads[HARNESS_PADS];
     NativeHarnessMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
+    atomic_int shot_wanted; /* the shot number plus 1 while the window thread owes its picture, else 0 */
     /* window thread */
+    int shot_pictures; /* presentations since the shot was asked for */
     uint64_t last_picture_ns, start_ns;
     HarnessFrames frames;
     char **argv;
@@ -201,6 +204,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
         else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
+        else if (!strcmp(in[i], "--harness-shots") && value) run.shots_dir = in[++i];
         else out[count++] = in[i];
     }
     if (!scenario) {
@@ -252,13 +256,31 @@ static void pad_input(int port, OSContPad *pad, void *user)
 {
     (void)user;
     if (port == 0) {
-        HarnessView view = {HARNESS_OWNER_NONE, 0, -1};
+        HarnessView view = {HARNESS_OWNER_NONE, 0, -1, 0, 0};
         const N64cMenuPresentation shown = n64c_menu_presentation();
         view.owner = shown.owner;
         view.match = shown.in_match;
         view.level = shown.in_match ? shown.level : -1;
+        view.screen_w = shown.screen_width;
+        view.screen_h = shown.screen_height;
         if (run.script.status == HARNESS_RUNNING) {
+            if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
+                fprintf(stderr, "harness: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w,
+                        view.screen_h, run.script.poll, view.owner);
             harness_script_poll(&run.script, &view, run.pads);
+            /* A shot crosses to the window thread, which owns the picture, and the step waits until it is written. A run
+             * that keeps no shots (no --harness-shots) passes the step at once. */
+            if (run.script.shot_requested) {
+                if (!run.shots_dir) {
+                    run.script.shot_requested = 0;
+                } else if (!run.shot_asked) {
+                    atomic_store(&run.shot_wanted, run.script.shot_number + 1);
+                    run.shot_asked = 1;
+                } else if (!atomic_load(&run.shot_wanted)) {
+                    run.shot_asked = 0;
+                    run.script.shot_requested = 0;
+                }
+            }
             atomic_store(&run.measuring, run.script.measuring);
             if (run.script.status != HARNESS_RUNNING) atomic_store(&run.ended, 1);
         } else {
@@ -506,7 +528,34 @@ void n64c_frame_rig_first_gfx(void *data_ptr, u32 data_size)
     (void)data_ptr;
     (void)data_size;
 }
-void n64c_frame_rig_shot(void) {}
+/* At each presentation: the shot a step asked for, once the pictures drawn before the request have left the window. */
+void n64c_frame_rig_shot(void)
+{
+    enum { SHOT_SETTLE_PICTURES = 3 };
+    const int wanted = atomic_load(&run.shot_wanted);
+    if (!wanted) {
+        run.shot_pictures = 0;
+        return;
+    }
+    if (++run.shot_pictures < SHOT_SETTLE_PICTURES) return;
+    uint32_t width = 0, height = 0, render_w = 0, render_h = 0;
+    n64c_f3d_sizes(n64c_frame_f3d(), &width, &height, &render_w, &render_h);
+    char path[1024];
+    snprintf(path, sizeof path, "%s/shot-%03d.ppm", run.shots_dir, wanted - 1);
+    uint32_t *pixels = width && height ? n64c_frame_read_presented(width, height, 0, 1) : NULL;
+    FILE *out = pixels ? fopen(path, "wb") : NULL;
+    int ok = out && fprintf(out, "P6\n%u %u\n255\n", (unsigned)width, (unsigned)height) > 0;
+    for (size_t i = 0; ok && i < (size_t)width * height; ++i) {
+        const unsigned char rgb[3] = {(unsigned char)pixels[i], (unsigned char)(pixels[i] >> 8),
+                                      (unsigned char)(pixels[i] >> 16)};
+        ok = fwrite(rgb, 1, 3, out) == 3;
+    }
+    if (out && fclose(out)) ok = 0;
+    free(pixels);
+    fprintf(stderr, "harness: shot %d %s %s (%ux%u)\n", wanted - 1, ok ? "written to" : "NOT written to", path,
+            (unsigned)width, (unsigned)height);
+    atomic_store(&run.shot_wanted, 0);
+}
 void n64c_frame_rig_view(int force) { (void)force; }
 int n64c_frame_rig_traces_cursor(void) { return 0; }
 void n64c_frame_rig_unlock_check(int live) { (void)live; }

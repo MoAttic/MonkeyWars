@@ -58,6 +58,10 @@ const HarnessDemo *harness_demo(size_t index) { return index < harness_demo_coun
 #define START_MATCH(note) {HARNESS_STEP_START, P1, 0, 0, 0, note}
 #define CHEATS {HARNESS_STEP_CHEATS, P1, 0, 0, 0, "every cartridge cheat code"}
 #define END {HARNESS_STEP_END, 0, 0, 0, 0, "end"}
+/* The size of the game's screen, remembered and then required again. The cartridge has a video mode switch of 20 frames,
+ * so a screen that restores the mode through it has that long and a settle to be back. */
+#define SCREEN_MARK(note) {HARNESS_STEP_SCREEN_MARK, P1, 0, 0, 0, note}
+#define SCREEN_SAME(note) {HARNESS_STEP_SCREEN_SAME, P1, 0, 0, 240, note}
 
 /* The skipped intro boots straight to the main menu; its rows take input once its whoosh has played. */
 #define TO_MAIN_MENU                                                              \
@@ -120,7 +124,9 @@ static const HarnessStep results_steps[] = {
 };
 
 /* Pause, resume from the pause menu, pause again into its tabbed options and back, then the confirmation it guards, whose
- * default answer keeps the match. The pause rows are Resume, Options and the confirmation. */
+ * default answer keeps the match. The pause rows are Resume, Options and the confirmation. The tabbed options run in the
+ * frontend's small video mode: the Pause Menu they return to, the match resumed from it and the next pause must all be
+ * back at the match's screen size, or the pause panel and the match are drawn blown up. */
 static const HarnessStep pause_steps[] = {
     TO_MAIN_MENU,
     START_QUICKPLAY("Quickplay match"),
@@ -128,6 +134,7 @@ static const HarnessStep pause_steps[] = {
     PRESS(P1, HARNESS_START, "pause"),
     OWNER(HARNESS_OWNER_PAUSE_ROOT, "Pause Menu"),
     IDLE(40),
+    SCREEN_MARK("the match's screen size under the first Pause Menu"),
     PRESS(P1, HARNESS_A, "Resume"),
     MATCH_ON("play resumes"),
     COMBAT(ALL, 200, "active combat after resume"),
@@ -141,6 +148,15 @@ static const HarnessStep pause_steps[] = {
     PRESS(P1, HARNESS_R, "next tab"),
     IDLE(30),
     OPEN(HARNESS_B, HARNESS_OWNER_PAUSE_ROOT, "back to the Pause Menu"),
+    SCREEN_SAME("the Pause Menu after its tabbed options, at the match's screen size"),
+    PRESS(P1, HARNESS_A, "Resume"),
+    OWNER(HARNESS_OWNER_NONE, "play resumes after the tabbed options"),
+    COMBAT(ALL, 200, "active combat after the tabbed options"),
+    SCREEN_SAME("the resumed match, at its own screen size"),
+    PRESS(P1, HARNESS_START, "pause a third time"),
+    OWNER(HARNESS_OWNER_PAUSE_ROOT, "Pause Menu"),
+    IDLE(40),
+    SCREEN_SAME("the next Pause Menu, at the match's screen size"),
     DOWN, DOWN,
     OPEN(HARNESS_A, HARNESS_OWNER_CONFIRM, "the pause menu confirmation"),
     PRESS(P1, HARNESS_A, "its default answer keeps the match"),

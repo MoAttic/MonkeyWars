@@ -29,6 +29,7 @@ static unsigned render_menu_context;
 static int pause_session_active;
 static int match_running; /* the game's session is in play: reported by n64c_menu_match */
 static int match_level = -1;
+static int game_screen_width, game_screen_height; /* reported by n64c_menu_game_screen */
 /* The live pause picture, stored relative to the fitted 4:3 frame. */
 static N64cMenuRect pointer_pause_frame;
 static float pointer_pak_extend;
@@ -796,9 +797,18 @@ N64cMenuPresentation n64c_menu_presentation(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     const N64cMenuPresentation result = {render_menu_context, screen_owner, n64c_menu_committed.enhanced_menus,
-                                         n64c_menu_committed.remastered_look, match_running, match_level};
+                                         n64c_menu_committed.remastered_look, match_running, match_level,
+                                         game_screen_width, game_screen_height};
     pthread_mutex_unlock(&n64c_menu_lock);
     return result;
+}
+
+void n64c_menu_game_screen(int width, int height)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    game_screen_width = width;
+    game_screen_height = height;
+    pthread_mutex_unlock(&n64c_menu_lock);
 }
 
 void n64c_menu_match(int running, int level)

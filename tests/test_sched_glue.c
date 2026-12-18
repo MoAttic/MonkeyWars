@@ -34,6 +34,7 @@ int SetN64_IsModeThirteen(void) { return mode_thirteen; }
 u32 g_screenManager;
 u32 g_pauseMenuState;
 s32 g_selectedLevelId = 12;
+s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight;
 u32 g_schedulerFramebufferSchedule[4];
 u32 g_renderFrameBufferCount = 4, g_schedulerFrameQueueReadIndex, g_schedulerFrameQueueWriteIndex;
 s32 g_schedulerQueuedFrameCount, g_schedulerSwapPending;
@@ -311,6 +312,17 @@ int main(void)
         n64c_game_sync_menu_context();
         check("match_off_after_play", n64c_menu_match_running() == 0);
         check("match_level_cleared", n64c_menu_presentation().level == -1);
+        /* The game's screen size follows its video mode at every report: the match's mode, then the menus' small one. */
+        g_hudReferenceViewportWidth = 480;
+        g_hudReferenceViewportHeight = 360;
+        n64c_game_sync_menu_context();
+        check("game_screen_of_the_match_mode",
+              n64c_menu_presentation().screen_width == 480 && n64c_menu_presentation().screen_height == 360);
+        g_hudReferenceViewportWidth = 284;
+        g_hudReferenceViewportHeight = 222;
+        n64c_game_sync_menu_context();
+        check("game_screen_of_the_menu_mode",
+              n64c_menu_presentation().screen_width == 284 && n64c_menu_presentation().screen_height == 222);
     }
 
     /* fade after the pre-reset message (E930 0x29D, 0x29A) */

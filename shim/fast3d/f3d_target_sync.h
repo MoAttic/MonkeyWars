@@ -10,6 +10,7 @@
 #include <map>
 #include <set>
 #include <algorithm>
+#include <array>
 #include <unordered_map>
 #include <utility>
 #include "../gfx/n64c_world_scale.h"
@@ -48,6 +49,9 @@ struct F3dDrawCounts {
     uint64_t seal_pixels = 0;
     // The seals a range kept from an earlier frame stood in for: render passes the task did not make.
     uint32_t seal_hits = 0;
+    // The world ranges sealed in place, and how many of them differ from the range in the same place of the task before
+    // in their state calls, their vertices, or their light and 2D state.
+    uint32_t ranges_seen = 0, ranges_state_changed = 0, ranges_vertex_changed = 0, ranges_light_changed = 0;
     uint64_t gl_draw_ns = 0; // time inside the GL draw calls: what the driver spends before the call returns
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
@@ -82,6 +86,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         in_world = world_pass != nullptr;
         range_hash.Reset();
+        vertex_hash.Reset();
+        light_hash.Reset();
         seal_id = -1;
         seal_fb = -1;
         seal_samples = 0;
@@ -113,6 +119,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void EndTask()
     {
         ++task_serial;
+        range_slot = 0;
         for (auto at = sealed_ranges.begin(); at != sealed_ranges.end();) {
             if (at->second.last_seen + 1 < task_serial) {
                 if (at->second.saved && world_pass) world_pass->DropSealed(at->second.saved);
@@ -478,11 +485,26 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         const F3dWorldRect sealed = IntersectRect(seal_clip, {0, 0, width, height});
         // A range that draws exactly what it drew in the frame before, over the same pixels, seals to the same colour,
         // since the seal reads nothing but what the range drew. The colour kept from an earlier seal goes back in its
-        // place. A range is kept once it has repeated twice, so a picture that moves pays only for the hash.
+        // place. A range is kept once it has repeated kSealedRepeats tasks, so a picture that moves pays only for the hash.
         const bool cacheable = seal_cache_on && textures.samples == 1 && sealed.width > 0 && sealed.height > 0;
         SealedRange* kept = nullptr;
+        // Which part of a range changed from the task before, by its place in the task: the log names what keeps a
+        // picture that should stand still from repeating.
+        {
+            const std::array<uint64_t, 3> parts = {range_hash.Value(), vertex_hash.Value(), light_hash.Value()};
+            if (range_slot >= previous_parts.size()) previous_parts.resize(range_slot + 1, {0, 0, 0});
+            const std::array<uint64_t, 3>& before = previous_parts[range_slot];
+            ++counts.ranges_seen;
+            counts.ranges_state_changed += parts[0] != before[0];
+            counts.ranges_vertex_changed += parts[1] != before[1];
+            counts.ranges_light_changed += parts[2] != before[2];
+            previous_parts[range_slot] = parts;
+            ++range_slot;
+        }
         if (cacheable) {
             F3dRangeHash key = range_hash;
+            key.Mix(vertex_hash.Value());
+            key.Mix(light_hash.Value());
             key.Mix(sealed);
             key.Mix(width);
             key.Mix(height);
@@ -526,20 +548,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     void MixDraw(const float* b, size_t n, size_t t)
     {
         if (!in_world) return;
-        range_hash.Mix(t);
-        range_hash.MixBytes(b, n * sizeof(float));
-        range_hash.Mix(g_menu_font);
-        range_hash.Mix(g_weapon_pass);
-        range_hash.Mix(g_dyn_light_count);
-        range_hash.Mix(g_dyn_world_light_count);
-        range_hash.Mix(g_dyn_caster_count);
+        vertex_hash.Mix(t);
+        vertex_hash.MixBytes(b, n * sizeof(float));
+        light_hash.Mix(g_menu_font);
+        light_hash.Mix(g_weapon_pass);
+        light_hash.Mix(g_dyn_light_count);
+        light_hash.Mix(g_dyn_world_light_count);
+        light_hash.Mix(g_dyn_caster_count);
         const size_t lights = (size_t)std::max(g_dyn_light_count, 0) * 4 * sizeof(float);
-        range_hash.MixBytes(g_dyn_pos_rad, lights);
-        range_hash.MixBytes(g_dyn_col_int, lights);
-        range_hash.MixBytes(g_dyn_params, lights);
-        range_hash.MixBytes(g_dyn_casters, (size_t)std::max(g_dyn_caster_count, 0) * 4 * sizeof(float));
-        range_hash.MixBytes(g_active_lights.camera_pos, sizeof g_active_lights.camera_pos);
-        range_hash.Mix(g_2d_state);
+        light_hash.MixBytes(g_dyn_pos_rad, lights);
+        light_hash.MixBytes(g_dyn_col_int, lights);
+        light_hash.MixBytes(g_dyn_params, lights);
+        light_hash.MixBytes(g_dyn_casters, (size_t)std::max(g_dyn_caster_count, 0) * 4 * sizeof(float));
+        light_hash.MixBytes(g_active_lights.camera_pos, sizeof g_active_lights.camera_pos);
+        light_hash.Mix(g_2d_state);
     }
 
     // Releases every kept seal: texture contents may have changed under the names a range used.
@@ -626,7 +648,13 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     };
     bool seal_cache_on = true;
     uint64_t task_serial = 0;
-    F3dRangeHash range_hash;
+    // What a range asked of the GL in three parts: the state calls (range_hash), the vertices of its draws, and the light
+    // and 2D state they are drawn under. The key of a range joins the three.
+    F3dRangeHash range_hash, vertex_hash, light_hash;
+    // The three parts of each range of the task before, by the order the task drew them, so a range that does not repeat
+    // is told by the part that changed.
+    std::vector<std::array<uint64_t, 3>> previous_parts;
+    size_t range_slot = 0;
     std::unordered_map<uint64_t, SealedRange> sealed_ranges;
     F3dWorldRect seal_clip{};
     std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far

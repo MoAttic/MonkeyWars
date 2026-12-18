@@ -1725,7 +1725,8 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      "by-texture=%.1f by-shader=%.1f by-scissor=%.1f by-viewport=%.1f by-state=%.1f by-none=%.1f "
                      "uploads=%.1f upload-texels=%.0f distinct-textures=%u scissor-mpix=%.2f "
                      "copies=%.1f clears=%.1f depth-clears=%.1f readbacks=%.1f resolves=%.1f reallocs=%.1f "
-                     "largest-target-mpix=%.2f seal-mpix=%.3f seal-hits=%.1f\n",
+                     "largest-target-mpix=%.2f seal-mpix=%.3f seal-hits=%.1f "
+                     "ranges=%.1f ranges-state-changed=%.1f ranges-vertex-changed=%.1f ranges-light-changed=%.1f\n",
                      tasks, wall, wall * 1000 / 300, osViGetRetraceCount(),
                      __atomic_load_n(&g_presents, __ATOMIC_RELAXED), g_task_cost.translate / 300,
                      g_task_cost.run / 300, g_task_cost.present / 300, counts.draws / 300.0, counts.binds / 300.0,
@@ -1736,7 +1737,9 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      counts.upload_texels / 300.0, counts.distinct, counts.scissor_pixels / 300.0 / 1e6, counts.copies / 300.0,
                      counts.clears / 300.0, counts.depth_clears / 300.0, counts.readbacks / 300.0,
                      counts.resolves / 300.0, counts.reallocations / 300.0, counts.largest_target / 1e6,
-                     counts.seal_pixels / 300.0 / 1e6, counts.seal_hits / 300.0);
+                     counts.seal_pixels / 300.0 / 1e6, counts.seal_hits / 300.0, counts.ranges_seen / 300.0,
+                     counts.ranges_state_changed / 300.0, counts.ranges_vertex_changed / 300.0,
+                     counts.ranges_light_changed / 300.0);
         // Per task: the passes the timer saw, their GPU time (gpu) or the time their calls took to issue (wall).
         const auto passes = g_pass_timer.Take();
         const auto pass_ms = [&](F3dPass kind, bool gpu) {

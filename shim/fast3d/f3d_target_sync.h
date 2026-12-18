@@ -13,6 +13,7 @@
 #include "../gfx/n64c_world_scale.h"
 #include "f3d_world_pass.h"
 #include "f3d_menu_font.h"
+#include "f3d_pass_timer.h"
 
 namespace N64c {
 struct F3dWorldResult {
@@ -87,6 +88,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         return {world_id, (uint32_t)world_width, (uint32_t)world_height};
     }
     bool WorldBound() const { return world_bound; }
+    // Times the seals and depth region clears into timer, or none for a null timer.
+    void SetPassTimer(F3dPassTimer* timer) { pass_timer = timer; }
     F3dDrawCounts TakeCounts()
     {
         counts.distinct = (uint32_t)selected.size();
@@ -295,6 +298,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         ++counts.depth_clears;
         const auto area = MapWorldRect({x, y, w, h});
+        F3dPassScope timed(pass_timer, F3dPass::DepthClear);
         in.ClearDepthRegion(area.x, area.y, area.width, area.height);
     }
     void ReadFramebufferToCPU(int id, uint32_t w, uint32_t h, uint16_t* b) override
@@ -357,7 +361,10 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
                                        (uint32_t)(uintptr_t)in.GetFramebufferDepthTextureId(seal_fb),
                                        width, height, msaa ? (int)seal_samples : 1};
         world_pass->SetSealReach(ReachOf(seal_id, height));
-        world_pass->SealInPlace(textures, seal_clip);
+        {
+            F3dPassScope timed(pass_timer, F3dPass::Seal);
+            world_pass->SealInPlace(textures, seal_clip);
+        }
         ++counts.seals;
         SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
         SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
@@ -413,6 +420,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     enum : unsigned {
         kTextureChange = 1, kShaderChange = 2, kScissorChange = 4, kViewportChange = 8, kStateChange = 16
     };
+    F3dPassTimer* pass_timer = nullptr;
     std::set<uint32_t> selected; // the texture ids selected since the counts were taken
     unsigned changed = 0; // the kinds of change the interpreter made since the last draw
     Fast::GfxRenderingAPI& in;

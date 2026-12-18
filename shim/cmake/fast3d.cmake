@@ -2194,6 +2194,13 @@ target_compile_options(n64c_test_f3d_target_sync PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_target_sync COMMAND n64c_test_f3d_target_sync)
 set_tests_properties(n64c_f3d_target_sync PROPERTIES LABELS unit)
 
+# The pass timer adds GPU stamps per pass kind and falls back to wall time; a fake timestamp source stands in for GL.
+add_executable(n64c_test_f3d_pass_timer "${fast3d_dir}/../tests/test_f3d_pass_timer.cpp")
+target_link_libraries(n64c_test_f3d_pass_timer PRIVATE SDL3::SDL3-static)
+target_compile_options(n64c_test_f3d_pass_timer PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_pass_timer COMMAND n64c_test_f3d_pass_timer)
+set_tests_properties(n64c_f3d_pass_timer PROPERTIES LABELS unit)
+
 # A shader that fails to compile or link is reported, and the lights patch refuses a text without its anchors.
 add_executable(n64c_test_f3d_shader_build "${fast3d_dir}/../tests/test_f3d_shader_build.cpp")
 target_include_directories(n64c_test_f3d_shader_build PRIVATE "${N64C_SHIM_DIR}")

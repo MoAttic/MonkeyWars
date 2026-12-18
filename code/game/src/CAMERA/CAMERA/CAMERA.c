@@ -2358,14 +2358,6 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
                     (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    /* The first pass above stays the guest's: the renderer darkens the rows under it, so it is not a pass without a
-     * picture. The one pixel black outline of the second pass is drawn natively at this place in the list when its
-     * edges land alike. */
-    if (SetN64_DrawNativeOutline(x, y, width, height, HUD_LIST_ROOT())) {
-        return;
-    }
-#endif
-#if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else
 #line 1750
@@ -2396,6 +2388,14 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
 #else
 #line 1755
     gDPSetFillColor(g_displayListCursor++, (1 << 16) | 1);
+#endif
+#if __SIZEOF_POINTER__ > 4
+    /* The first pass stays the guest's, and so do the state commands of this one: the renderer draws the first pass's
+     * rectangles when this pass changes the state, so they must change it as the guest does. Only the four rectangles
+     * of the one pixel black outline are drawn natively at this place in the list, when their edges land alike. */
+    if (SetN64_DrawNativeOutline(x, y, width, height, HUD_LIST_ROOT())) {
+        return;
+    }
 #endif
 #if __SIZEOF_POINTER__ > 4
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y); HUD_BORDER_END();

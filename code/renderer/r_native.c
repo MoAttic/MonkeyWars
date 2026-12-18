@@ -99,7 +99,7 @@ static bool texture_match(uint32_t entry, const void *key_) {
 }
 
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8) {
-    if (!rgba8 || !width || !height || width > R_MAX_TEXTURE_SIZE || height > R_MAX_TEXTURE_SIZE)
+    if (!rgba8 || !width || !height || width > SIZE_MAX / 4u / height)
         return R_TEXTURE_NONE;
     const size_t bytes = (size_t)width * height * 4u;
     uint64_t hash = 1469598103934665603ull;

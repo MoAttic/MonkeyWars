@@ -26,6 +26,19 @@ int main(void) {
     Test_Check(R_RegisterTexture(2, 8, copy) != ta, "same bytes with another size is another texture");
     Test_Check(R_RegisterTexture(0, 4, a) == R_TEXTURE_NONE && R_RegisterTexture(4, 4, NULL) == R_TEXTURE_NONE,
                "empty textures refused");
+    {
+        /* No fixed edge cap (ruling 2143): a strip wider than the old 16384 size class registers. A byte size that
+         * overflows size_t is refused before any texel is read. */
+        const uint32_t wide = 20000;
+        uint8_t *strip = calloc((size_t)wide * 4u, 1);
+        Test_Check(strip && R_RegisterTexture(wide, 1, strip) != R_TEXTURE_NONE, "a texture wider than 16384 registers");
+        free(strip);
+        Test_Check(R_RegisterTexture(UINT32_MAX, UINT32_MAX, a) == R_TEXTURE_NONE, "a size that overflows is refused");
+        const R_Scissor wide_scissor = {.enabled = true, .x = 0, .y = 0, .width = 20000, .height = 20000};
+        const R_Scissor huge_scissor = {.enabled = true, .x = 8, .y = 0, .width = (uint32_t)INT32_MAX, .height = 4};
+        Test_Check(R_ValidateScissor(&wide_scissor), "a scissor larger than 16384 is valid");
+        Test_Check(!R_ValidateScissor(&huge_scissor), "a scissor the signed pixel type cannot hold is refused");
+    }
     const R_Texture *held = R_TextureFromHandle(ta);
     Test_Check(held && held->width == 4 && held->height == 4 && held->rgba8 != a &&
                    !memcmp(held->rgba8, a, sizeof(a)),
@@ -48,7 +61,7 @@ int main(void) {
         memcpy(texels, &i, sizeof(i));
         Test_Check(R_RegisterTexture(2, 2, texels) == handles[i], "many textures found again");
     }
-    Test_Check(R_RegistryTextureCount() == MANY + 3, "only distinct content is stored");
+    Test_Check(R_RegistryTextureCount() == MANY + 4, "only distinct content is stored");
     free(handles);
 
     R_MaterialDef def = R_MaterialDefault(ta);

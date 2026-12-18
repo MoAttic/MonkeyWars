@@ -83,7 +83,7 @@ bool R_PartitionSplitScreen(uint32_t target_width, uint32_t target_height, uint3
                             uint32_t player_index, R_Viewport *out_viewport,
                             R_Scissor *out_scissor) {
     if (!out_viewport || !out_scissor || !target_width || !target_height ||
-        target_width > R_MAX_TEXTURE_SIZE || target_height > R_MAX_TEXTURE_SIZE)
+        target_width > (uint32_t)INT32_MAX || target_height > (uint32_t)INT32_MAX)
         return false;
     if (player_count != 1u && player_count != 2u && player_count != 4u)
         return false;

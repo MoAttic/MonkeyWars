@@ -327,7 +327,7 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
     if (used)
         *used = 0;
     if (!overlays || !overlay_count || !viewport_width || !viewport_height ||
-        viewport_width > R_MAX_TEXTURE_SIZE || viewport_height > R_MAX_TEXTURE_SIZE || !scratch ||
+        viewport_width > (uint32_t)INT32_MAX || viewport_height > (uint32_t)INT32_MAX || !scratch ||
         !out_list || !scratch_reserve(scratch, overlay_count))
         return false;
 

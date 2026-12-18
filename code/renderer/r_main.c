@@ -53,7 +53,6 @@ bool R_ValidateMesh(const R_Mesh *mesh) {
     for (size_t i = 0; i < mesh->texture_count; ++i) {
         const R_Texture *texture = &mesh->textures[i];
         if (!texture->rgba8 || !texture->width || !texture->height ||
-            texture->width > R_MAX_TEXTURE_SIZE || texture->height > R_MAX_TEXTURE_SIZE ||
             texture->width > (SIZE_MAX - total_bytes) / ((size_t)4 * texture->height))
             return false;
         total_bytes += (size_t)texture->width * texture->height * 4u;
@@ -155,8 +154,7 @@ bool R_ValidateViewport(const R_Viewport *viewport) {
     return isfinite(viewport->x) && isfinite(viewport->y) && isfinite(viewport->width) &&
            isfinite(viewport->height) && isfinite(viewport->min_depth) &&
            isfinite(viewport->max_depth) && viewport->x >= 0.0f && viewport->y >= 0.0f &&
-           viewport->width > 0.0f && viewport->width <= (float)R_MAX_TEXTURE_SIZE &&
-           viewport->height > 0.0f && viewport->height <= (float)R_MAX_TEXTURE_SIZE &&
+           viewport->width > 0.0f && viewport->height > 0.0f &&
            viewport->min_depth >= 0.0f && viewport->min_depth <= 1.0f &&
            viewport->max_depth >= 0.0f && viewport->max_depth <= 1.0f &&
            viewport->min_depth <= viewport->max_depth;
@@ -168,7 +166,8 @@ bool R_ValidateScissor(const R_Scissor *scissor) {
     if (!scissor->enabled)
         return true;
     return scissor->x >= 0 && scissor->y >= 0 && scissor->width > 0 && scissor->height > 0 &&
-           scissor->width <= R_MAX_TEXTURE_SIZE && scissor->height <= R_MAX_TEXTURE_SIZE;
+           scissor->width <= (uint32_t)INT32_MAX - (uint32_t)scissor->x &&
+           scissor->height <= (uint32_t)INT32_MAX - (uint32_t)scissor->y;
 }
 
 bool R_ValidateFog(const R_FogState *fog) {

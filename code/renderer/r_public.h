@@ -9,9 +9,9 @@
  * remain immutable until the next successful Sys_SetRenderResources or shutdown.
  * UV (0,0) addresses the top-left RGBA8 texel. Matrix depth is SDL_GPU 0..1. */
 /* Counts of vertices, indices, textures, materials, batches, passes and draw states have no fixed bound (ruling
- * 2143). Storage grows with the frame. The one fixed value is the largest texture or viewport edge, the size class
- * the GPU backends take. */
-enum { R_MAX_TEXTURE_SIZE = 16384 };
+ * 2143). Storage grows with the frame. A texture, viewport or scissor edge has no fixed bound either: the checks only
+ * refuse an empty edge, a byte size that overflows size_t and an edge the signed pixel types cannot hold. The GPU
+ * backend refuses what its device cannot make. */
 #define R_TEXTURE_NONE UINT32_MAX
 
 typedef enum { R_WRAP_REPEAT = 0, R_WRAP_CLAMP = 1, R_WRAP_MIRROR = 2 } R_Wrap;

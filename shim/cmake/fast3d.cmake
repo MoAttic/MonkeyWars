@@ -2077,6 +2077,14 @@ add_test(NAME n64c_f3d_interp64 COMMAND n64c_test_f3d_interp64 "${CMAKE_CURRENT_
 set_tests_properties(n64c_f3d_interp64 PROPERTIES LABELS image)
 set_tests_properties(n64c_f3d_interp64 PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 
+add_executable(n64c_test_f3d_native_seam "${fast3d_dir}/../tests/test_f3d_native_seam.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+target_include_directories(n64c_test_f3d_native_seam PRIVATE "${fast3d_dir}/..")
+target_link_libraries(n64c_test_f3d_native_seam PRIVATE n64c_fast3d)
+target_compile_options(n64c_test_f3d_native_seam PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_native_seam COMMAND n64c_test_f3d_native_seam "${CMAKE_CURRENT_BINARY_DIR}/f3d-native-seam.json")
+set_tests_properties(n64c_f3d_native_seam PROPERTIES LABELS "unit;image")
+set_tests_properties(n64c_f3d_native_seam PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
     add_executable(n64c_test_f3d_clean_render "${fast3d_dir}/../tests/test_f3d_clean_render.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
     target_include_directories(n64c_test_f3d_clean_render PRIVATE "${fast3d_dir}/..")

@@ -19,6 +19,8 @@
 #include "release_audio_bridge.h"
 #include "../audio/sample_clock.h"
 #include "../audio/snd_dma.h"
+#include "../../code/sys/audio_dsp.h"
+#include <stdatomic.h>
 
 
 #ifdef RAGE_NO_SDK_AUDIO
@@ -131,6 +133,45 @@ static struct {
     MixoutLayout layout;
     MixoutSpatial spatial;
 } output = {.device = "auto", .layout = MIXOUT_STEREO, .spatial = MIXOUT_SPATIAL_OFF};
+
+/* The mixer blocks published so far, to a device, a capture or the silent sink: what the boot log's audio= counts, for the
+ * native mixer makes no audio tasks of its own. */
+static atomic_uint blocks_mixed;
+
+unsigned release_audio_blocks_mixed(void)
+{
+    return atomic_load(&blocks_mixed);
+}
+
+/* The deterministic WAV capture (--harness-audio-wav): the mixer's output as the device would get it, written per
+ * simulation tick with no device in the way. */
+static struct {
+    char path[1024];
+    AudioWav file;
+    bool open;
+} wav_capture;
+
+bool release_audio_capture_wav(const char *path)
+{
+    if (!path || !path[0] || strlen(path) >= sizeof wav_capture.path) return false;
+    snprintf(wav_capture.path, sizeof wav_capture.path, "%s", path);
+    return true;
+}
+
+static bool wav_publish(const float *pcm, size_t frames)
+{
+    for (size_t at = 0; at < frames;) {
+        float block[BLOCK * 2];
+        const size_t count = frames - at < BLOCK ? frames - at : BLOCK;
+        for (size_t i = 0; i < count * 2; ++i) {
+            if (!isfinite(pcm[at * 2 + i])) return false;
+            block[i] = Audio_SoftLimit(pcm[at * 2 + i]);
+        }
+        if (!AudioWav_Write(&wav_capture.file, block, count)) return false;
+        at += count;
+    }
+    return true;
+}
 
 static void reset_pcm_locked(void)
 {
@@ -319,9 +360,11 @@ size_t release_audio_format_status(char *out, size_t cap)
             const char *status = info.paused ? "muted/paused"
                                : info.fallback ? "fallback (default stereo)"
                                : "active";
-            n = snprintf(out, cap, "  Device: %s | %d Hz | %s (%dch) | routing=%s | status=%s\n",
-                         info.device_name, info.sample_rate, audio_layout_label(info.layout),
-                         info.channels, routing, status);
+            char rates[96];
+            (void)Audio_FormatRates(rates, sizeof rates, info.sample_rate, info.device_rate);
+            n = snprintf(out, cap, "  Device: %s (%s) | %s | %s (%dch) | routing=%s | status=%s\n",
+                         info.device_name, info.driver[0] ? info.driver : "no driver", rates,
+                         audio_layout_label(info.layout), info.channels, routing, status);
         }
     } else if (audio.capturing) {
         n = snprintf(out, cap, "  Device: capture sink | %d Hz | stereo (2ch) | routing=direct | status=capturing\n",
@@ -340,14 +383,35 @@ size_t release_audio_format_status(char *out, size_t cap)
     return n > 0 ? ((size_t)n < cap ? (size_t)n : cap - 1) : 0;
 }
 
+/* "mixer 22050 Hz, device 44100 Hz (resampled)": the rates of the stream that is live now, for the log. */
+static void rates_text(char *out, size_t cap)
+{
+    int device_rate = 0;
+    pthread_mutex_lock(&device_lock);
+    MixoutSdlInfo info;
+    if (audio.device && mixout_sdl_info(audio.device, &info)) device_rate = info.device_rate;
+    pthread_mutex_unlock(&device_lock);
+    (void)Audio_FormatRates(out, cap, RATE, device_rate);
+}
+
 static void prepare_output(void)
 {
-    const int capture = release_audio_rig_wanted();
+    const int wav = wav_capture.path[0] != '\0';
+    const int capture = wav || release_audio_rig_wanted();
     pthread_mutex_lock(&device_lock);
     if (audio.bank) {
         audio.prepared = true;
         if (capture) {
-            audio.capturing = release_audio_rig_open(RATE) > 0;
+            if (wav) {
+                wav_capture.open = AudioWav_Open(&wav_capture.file, wav_capture.path, RATE, 2);
+                if (!wav_capture.open) {
+                    fprintf(stderr, "release-audio: cannot write the WAV capture %s\n", wav_capture.path);
+                    _Exit(78);
+                }
+                fprintf(stderr, "release-audio: capturing the mixer to %s (%d Hz, 16-bit stereo), no device\n",
+                        wav_capture.path, RATE);
+            }
+            audio.capturing = wav || release_audio_rig_open(RATE) > 0;
             if (audio.capturing) {
                 pthread_mutex_unlock(&device_lock);
                 return;
@@ -492,8 +556,10 @@ static const char *setup(int physical_voices, unsigned effect_type, const int32_
 
 static void publish(const float *pcm, size_t frames)
 {
+    atomic_fetch_add(&blocks_mixed, 1u);
     if (audio.capturing) {
-        if (!release_audio_rig_write(pcm, frames)) stop("the capture file cannot be written or the mixer produced a non-finite sample");
+        const bool written = wav_capture.open ? wav_publish(pcm, frames) : release_audio_rig_write(pcm, frames);
+        if (!written) stop("the capture file cannot be written or the mixer produced a non-finite sample");
         return;
     }
     pthread_mutex_lock(&device_lock);
@@ -623,7 +689,13 @@ int release_audio_close(void)
         audio.sdl_audio_inited = false;
     }
     pthread_mutex_unlock(&device_lock);
-    if (audio.capturing && !release_audio_rig_close()) {
+    if (wav_capture.open) {
+        wav_capture.open = false;
+        if (!AudioWav_Close(&wav_capture.file)) {
+            fprintf(stderr, "release-audio: WAV capture close failed\n");
+            ok = 0;
+        }
+    } else if (audio.capturing && !release_audio_rig_close()) {
         fprintf(stderr, "release-audio: capture close failed\n");
         ok = 0;
     }
@@ -678,7 +750,9 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
     pthread_mutex_lock(&device_lock);
     const char *mode = audio.capturing ? "capture" : audio.device ? "SDL" : "silent";
     pthread_mutex_unlock(&device_lock);
-    fprintf(stderr, "release-audio: native stereo %d Hz (%s)\n", RATE, mode);
+    char rates[96];
+    rates_text(rates, sizeof rates);
+    fprintf(stderr, "release-audio: native stereo, %s (%s)\n", rates, mode);
 }
 #else
 void __wrap_Audiomgr_InitializeAudioWorker(ALSynConfig *config, s32 priority, void *timing)
@@ -691,8 +765,9 @@ void __wrap_Audiomgr_InitializeAudioWorker(ALSynConfig *config, s32 priority, vo
         osCreateMesgQueue(&audio.queue, &audio.message, 1);
         osCreateThread(&audio.worker, 8, audio_worker, NULL, NULL, priority);
         osStartThread(&audio.worker);
-        fprintf(stderr, "release-audio: native stereo %d Hz (%s)\n",
-                RATE, audio.capturing ? "capture" : "SDL");
+        char rates[96];
+        rates_text(rates, sizeof rates);
+        fprintf(stderr, "release-audio: native stereo, %s (%s)\n", rates, audio.capturing ? "capture" : "SDL");
         return;
     }
     if (audio.bank) {

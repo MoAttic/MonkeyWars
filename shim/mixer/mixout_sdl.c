@@ -4,6 +4,7 @@
 #include "mixout_route.h"
 #include "../audio/audio_sink.h"
 #include "../audio/snd_sdl.h"
+#include "../../code/sys/audio_dsp.h"
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -27,6 +28,7 @@ struct MixoutSdl {
     bool routed;
     bool paused;
     bool fallback;
+    AudioOpenInfo opened;          /* the driver, bound device and formats the stream came up with */
 };
 
 static bool audio_subsystem_ready;
@@ -55,11 +57,6 @@ void mixout_sdl_quit(void)
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
-static float limit(float x)
-{
-    return x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x == x ? x : 0.0f;
-}
-
 static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int additional, int total)
 {
     (void)total;
@@ -80,8 +77,9 @@ static void SDLCALL pull_audio(void *userdata, SDL_AudioStream *stream, int addi
             mixout_route_process(&device->route, source, processed, count);
             samples = processed;
         }
-        if (samples == processed)
-            for (size_t i = 0; i < count * device->output_channels; ++i) processed[i] = limit(processed[i]);
+        /* Every path ends in the soft limiter (unity below its knee), so a loud mix of voices bends toward full scale
+         * instead of the device's converter clipping it flat. */
+        Audio_SoftLimitBlock(samples, count * device->output_channels);
         if (!SDL_PutAudioStreamData(stream, samples, bytes)) break;
         frames -= count;
     }
@@ -123,7 +121,19 @@ static SDL_AudioDeviceID pick_device(const char *wanted, SDL_AudioDeviceID *fall
     const char *names[MIXOUT_DEVICES_MAX];
     int listed = 0;
     for (; ids && listed < count && listed < MIXOUT_DEVICES_MAX; ++listed) names[listed] = SDL_GetAudioDeviceName(ids[listed]);
-    const int index = mixout_pick_device(names, listed, wanted);
+    /* A device named in the environment (MONKEYWARS_AUDIO_DEVICE) wins over the saved one and may be written loosely;
+     * the saved name stays an exact match. When neither finds a listed device the system default plays. */
+    const char *requested = Audio_EnvDevice();
+    int index = requested ? Audio_MatchDevice(names, listed, requested) : -1;
+    if (index < 0) {
+        index = mixout_pick_device(names, listed, wanted);
+        if (index >= 0 || !requested) requested = wanted;
+    }
+    if (requested && requested[0] && strcmp(requested, "auto")) {
+        if (index >= 0)
+            fprintf(stderr, "audio: playback device \"%s\" matched \"%s\"\n", requested, names[index] ? names[index] : "");
+        else fprintf(stderr, "audio: playback device \"%s\" is not listed, using the system default\n", requested);
+    }
     if (index >= 0) {
         chosen = ids[index];
         *is_explicit = true;
@@ -174,6 +184,20 @@ static MixoutResult build(MixoutSdl *device, SDL_AudioDeviceID id)
     if (!actual || !actual[0]) actual = SDL_GetAudioDeviceName(id);
     snprintf(device->active_name, sizeof device->active_name, "%s",
              (actual && actual[0]) ? actual : (device->name[0] ? device->name : "system default"));
+    /* The stream is opened at the mixer's rate and the sound server runs its own: record both, they are what the log says. */
+    AudioOpenInfo *info = &device->opened;
+    memset(info, 0, sizeof *info);
+    Audio_Copy(info->driver, sizeof info->driver, SDL_GetCurrentAudioDriver());
+    Audio_Copy(info->device, sizeof info->device, device->active_name);
+    info->stream_rate = spec.freq;
+    info->stream_channels = spec.channels;
+    Audio_Copy(info->stream_format, sizeof info->stream_format, SDL_GetAudioFormatName(spec.format));
+    SDL_AudioSpec hardware;
+    if ((dev_id && SDL_GetAudioDeviceFormat(dev_id, &hardware, NULL)) || SDL_GetAudioDeviceFormat(id, &hardware, NULL)) {
+        info->device_rate = hardware.freq;
+        info->device_channels = hardware.channels;
+        Audio_Copy(info->device_format, sizeof info->device_format, SDL_GetAudioFormatName(hardware.format));
+    }
     return MIXOUT_OK;
 }
 
@@ -215,6 +239,9 @@ MixoutResult mixout_sdl_open(const MixoutConfig *config, MixoutSdl **out)
     device->physical_id = chosen;
     device->stream_id = SDL_GetAudioStreamDevice(device->stream);
     device->explicit_device = is_explicit;
+    char line[512];
+    (void)Audio_FormatOpen(line, sizeof line, &device->opened);
+    fprintf(stderr, "%s\n", line);
     *out = device;
     return MIXOUT_OK;
 }
@@ -292,6 +319,8 @@ bool mixout_sdl_info(const MixoutSdl *device, MixoutSdlInfo *out)
     snprintf(out->device_name, sizeof out->device_name, "%s",
              device->active_name[0] ? device->active_name : (device->name[0] ? device->name : "system default"));
     out->sample_rate = device->config.rate;
+    out->device_rate = device->opened.device_rate;
+    snprintf(out->driver, sizeof out->driver, "%s", device->opened.driver);
     out->channels = (int)device->output_channels;
     out->layout = device->output;
     out->spatial = device->config.spatial;

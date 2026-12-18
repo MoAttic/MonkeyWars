@@ -291,8 +291,10 @@ size_t Sys_CrashFormatCvars(const Com_Cvars *vars, char *output, size_t capacity
         const Com_Cvar *var = &vars->entries[i];
         if (!var->name[0] || !(var->flags & COM_CVAR_ARCHIVE))
             continue;
-        const int n = snprintf(output + used, capacity - used, "%s = %s\n", var->name,
-                               secret_name(var->name) ? "<REDACTED>" : var->value);
+        /* An empty archived value is a setting the player never chose (s_musicVolume, s_soundVolume and the other game
+         * settings): the cartridge's own value plays, so say that rather than print nothing. */
+        const char *shown = secret_name(var->name) ? "<REDACTED>" : var->value[0] ? var->value : "<default>";
+        const int n = snprintf(output + used, capacity - used, "%s = %s\n", var->name, shown);
         if (n < 0 || (size_t)n >= capacity - used) {
             output[used] = '\0';
             break;

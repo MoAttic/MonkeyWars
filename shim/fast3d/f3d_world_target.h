@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <unordered_map>
 
 namespace N64c {
 // Temporary colour and depth attachments. Fast3D retains the original surface ID.
@@ -60,6 +61,9 @@ class F3dWorldTarget final : public F3dWorldPass {
     void Bind() const override { glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer); }
     void End(int target_width, int target_height, F3dWorldRect clip, bool area) override;
     void SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip) override;
+    uint32_t SaveSealed(const F3dWorldSurface& surface, F3dWorldRect region) override;
+    void RestoreSealed(uint32_t handle, F3dWorldRect region) override;
+    void DropSealed(uint32_t handle) override;
     void SetSmooth(bool enabled) { smooth = enabled; }
     void SetPassTimer(F3dPassTimer* timer) override { pass_timer = timer; }
     // The seal skips a pixel whose whole neighbourhood is the depth clear, by a flag per 16 x 16 tile of the depth
@@ -156,6 +160,10 @@ class F3dWorldTarget final : public F3dWorldPass {
     void SealInPlaceMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region);
     void SealResolvedMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region, GLuint native,
                           const F3dWorldGlState* tracked);
+    // The sealed colour kept for a range that repeats from one frame to the next, by handle: an RGBA8 image the size
+    // of the range's region, copied from and back to the surface by blit.
+    std::unordered_map<uint32_t, Image> saved_sealed;
+    uint32_t next_saved_sealed = 1;
     GLint native_framebuffer = 0;
     bool smooth = false;
     // The world target at the render scale: its framebuffer, colour and depth. The in place seal never allocates it.
@@ -1259,6 +1267,76 @@ inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorld
     const int sx1 = sx0 + region.width, sy1 = sy0 + region.height;
     const int x1 = region.x + region.width, y1 = region.y + region.height;
     glBlitFramebuffer(sx0, sy0, sx1, sy1, region.x, region.y, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
+// Copies the colour of region of the bound surface into an image of its own. The copy is a blit between two single
+// sampled colour images, so it reads what the seal left and writes nothing on the surface.
+inline uint32_t F3dWorldTarget::SaveSealed(const F3dWorldSurface& surface, F3dWorldRect region)
+{
+    if (surface.samples > 1 || region.width <= 0 || region.height <= 0 || !WorldImageFits(region.width, region.height))
+        return 0;
+    F3dWorldGlState tracked;
+    const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
+    GLint bound = 0;
+    if (has_tracked)
+        bound = (GLint)tracked.draw_fbo;
+    else
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
+    if (bound == 0) return 0;
+    const GLuint native = (GLuint)bound;
+    KeepState keep(native, has_tracked ? &tracked : nullptr);
+    Image image;
+    glGenFramebuffers(1, &image.framebuffer);
+    glGenTextures(1, &image.texture);
+    WorldImageAttach(image.framebuffer, GL_COLOR_ATTACHMENT0, image.texture, GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE,
+                     region.width, region.height);
+    image.complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    image.width = region.width;
+    image.height = region.height;
+    if (!image.complete) {
+        glDeleteFramebuffers(1, &image.framebuffer);
+        glDeleteTextures(1, &image.texture);
+        return 0;
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, native);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, image.framebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glBlitFramebuffer(region.x, region.y, region.x + region.width, region.y + region.height, 0, 0, region.width,
+                      region.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    const uint32_t handle = next_saved_sealed++;
+    saved_sealed[handle] = image;
+    return handle;
+}
+
+inline void F3dWorldTarget::RestoreSealed(uint32_t handle, F3dWorldRect region)
+{
+    const auto found = saved_sealed.find(handle);
+    if (found == saved_sealed.end() || found->second.width != region.width || found->second.height != region.height)
+        return;
+    F3dWorldGlState tracked;
+    const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
+    GLint bound = 0;
+    if (has_tracked)
+        bound = (GLint)tracked.draw_fbo;
+    else
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &bound);
+    if (bound == 0) return;
+    const GLuint native = (GLuint)bound;
+    KeepState keep(native, has_tracked ? &tracked : nullptr);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, found->second.framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
+    glDisable(GL_SCISSOR_TEST);
+    glBlitFramebuffer(0, 0, region.width, region.height, region.x, region.y, region.x + region.width,
+                      region.y + region.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
+inline void F3dWorldTarget::DropSealed(uint32_t handle)
+{
+    const auto found = saved_sealed.find(handle);
+    if (found == saved_sealed.end()) return;
+    glDeleteFramebuffers(1, &found->second.framebuffer);
+    glDeleteTextures(1, &found->second.texture);
+    saved_sealed.erase(found);
 }
 
 // Seals a multisampled surface per sample index into sealed_ms, then copies sealed samples back into the bound

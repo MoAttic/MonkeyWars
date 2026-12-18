@@ -105,7 +105,94 @@ struct WorldRecorder final : N64c::F3dWorldPass {
                        std::to_string(surface.color) + " depth " + std::to_string(surface.depth) +
                        (surface.samples > 1 ? " msaa " + std::to_string(surface.samples) : ""));
     }
+    uint32_t saved = 0;
+    uint32_t SaveSealed(const N64c::F3dWorldSurface&, N64c::F3dWorldRect region) override
+    {
+        log->push_back("save " + std::to_string(region.width) + "x" + std::to_string(region.height));
+        return ++saved;
+    }
+    void RestoreSealed(uint32_t handle, N64c::F3dWorldRect region) override
+    {
+        log->push_back("restore " + std::to_string(handle) + " " + std::to_string(region.width) + "x" +
+                       std::to_string(region.height));
+    }
+    void DropSealed(uint32_t handle) override { log->push_back("drop " + std::to_string(handle)); }
 };
+
+static int count_calls(const std::vector<std::string>& log, const char* prefix)
+{
+    int found = 0;
+    for (const std::string& call : log)
+        if (call.rfind(prefix, 0) == 0) ++found;
+    return found;
+}
+
+// A range that draws what it drew the frame before is not sealed again: the colour its seal kept goes back in. The seal
+// is kept once the range has repeated three tasks in a row, a range that changes is sealed as ever, and a kept seal goes
+// when its range is not drawn, or when a texture is put on the GPU.
+static void a_repeated_range_restores_its_kept_seal(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 1280, 800);
+    sync.SetViewport(0, 0, 1280, 800);
+    sync.ConfigureWorldPass(&world, 3, 100, false);
+    float vertices[84] = {};
+    const float xs[6] = {-1, 1, 1, -1, 1, -1}, ys[6] = {-0.5f, -0.5f, 0.5f, -0.5f, 0.5f, 0.5f};
+    for (int i = 0; i < 6; ++i) {
+        vertices[i * 14 + 0] = xs[i];
+        vertices[i * 14 + 1] = ys[i];
+        vertices[i * 14 + 3] = 2.0f;
+    }
+    const auto task = [&]() {
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(3, 1);
+        sync.SetScissor(0, 0, 1280, 800);
+        sync.DrawTriangles(vertices, 84, 2);
+        sync.EndWorld();
+        sync.EndTask();
+    };
+    task();
+    task();
+    CHECK(count_calls(log, "seal") == 2 && count_calls(log, "save") == 0);
+    task();
+    CHECK(count_calls(log, "seal") == 3 && count_calls(log, "save 674x234") == 1);
+    task();
+    task();
+    CHECK(count_calls(log, "seal") == 3 && count_calls(log, "restore 1 674x234") == 2);
+    CHECK(sync.TakeCounts().seal_hits == 2);
+
+    // A range that changes is sealed on its own, and the kept seal of the one that is gone is dropped.
+    vertices[0] += 0.25f;
+    task();
+    CHECK(count_calls(log, "seal") == 4 && count_calls(log, "drop 1") == 1);
+
+    // A texture put on the GPU drops what is kept.
+    vertices[0] -= 0.25f;
+    task();
+    task();
+    task();
+    task();
+    const int kept = count_calls(log, "restore");
+    CHECK(kept >= 1);
+    const uint8_t texels[4] = {};
+    sync.UploadTexture(texels, 1, 1);
+    CHECK(count_calls(log, "drop") >= 2);
+    task();
+    CHECK(count_calls(log, "restore") == kept);
+
+    // With the cache off every range is sealed every task.
+    log.clear();
+    sync.SetSealCache(false);
+    task();
+    task();
+    task();
+    task();
+    CHECK(count_calls(log, "seal") == 4 && count_calls(log, "save") == 0 && count_calls(log, "restore") == 0);
+    inner.log = nullptr;
+}
 
 // The counts a boot log line reports: every draw, its triangles, the draws made while the menu font span is open, and
 // the draws of two triangles or fewer. Taking them clears them.
@@ -776,6 +863,7 @@ int main()
     world_clip_is_the_union_of_the_draws(inner, world);
     native_scale_world_is_sealed_in_place(inner);
     seal_covers_what_the_triangles_reach(inner);
+    a_repeated_range_restores_its_kept_seal(inner);
     split_screen_views_seal_in_place_per_clip(inner);
     new_images_start_cleared(inner);
     seal_reach_follows_the_n64_scale(inner);

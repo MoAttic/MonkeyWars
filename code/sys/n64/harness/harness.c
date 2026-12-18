@@ -55,6 +55,7 @@ static struct {
     int seal_skip, light_cull, switches_applied;
     int replay_skip; /* --harness-replay-skip 0|1, set the same way: 1 on, 2 off, both on without it */
     char draw_log[1024]; /* --harness-draw-log FILE,SKIP,FRAMES, empty without it */
+    int seal_compute;    /* --harness-seal-compute 0|1: 1 on, 2 off, on without it */
     unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
     /* crossing threads */
@@ -232,6 +233,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         else if (!strcmp(in[i], "--harness-seal-tile-skip") && value) run.seal_skip = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-light-cull") && value) run.light_cull = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-replay-skip") && value) run.replay_skip = atoi(in[++i]) ? 1 : 2;
+        else if (!strcmp(in[i], "--harness-seal-compute") && value) run.seal_compute = atoi(in[++i]) ? 1 : 2;
         else if (!strcmp(in[i], "--harness-draw-log") && value) {
             /* FILE,SKIP,FRAMES: one line a draw for FRAMES frames after the first SKIP, to measure overdraw offline */
             snprintf(run.draw_log, sizeof run.draw_log, "%s", in[++i]);
@@ -336,6 +338,7 @@ static void pad_input(int port, OSContPad *pad, void *user)
                 if (run.seal_skip) n64c_f3d_seal_tile_skip(n64c_frame_f3d(), run.seal_skip == 1);
                 if (run.light_cull) n64c_f3d_light_cull(n64c_frame_f3d(), run.light_cull == 1);
                 if (run.replay_skip) n64c_f3d_replay_skip(n64c_frame_f3d(), run.replay_skip == 1);
+                if (run.seal_compute) n64c_f3d_seal_compute(n64c_frame_f3d(), run.seal_compute == 1);
                 if (run.draw_log[0]) {
                     char *skip_text = strchr(run.draw_log, ','), *frames_text = NULL;
                     if (skip_text) *skip_text++ = 0;

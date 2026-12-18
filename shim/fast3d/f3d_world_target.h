@@ -9,6 +9,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <unordered_map>
 
@@ -45,6 +46,22 @@ struct F3dWorldGlState {
     bool scissor_enabled = false;
 };
 
+#ifndef GL_COMPUTE_SHADER
+#define GL_COMPUTE_SHADER 0x91B9
+#endif
+#ifndef GL_SHADER_IMAGE_ACCESS_BARRIER_BIT
+#define GL_SHADER_IMAGE_ACCESS_BARRIER_BIT 0x00000020
+#endif
+#ifndef GL_TEXTURE_FETCH_BARRIER_BIT
+#define GL_TEXTURE_FETCH_BARRIER_BIT 0x00000008
+#endif
+#ifndef GL_FRAMEBUFFER_BARRIER_BIT
+#define GL_FRAMEBUFFER_BARRIER_BIT 0x00000400
+#endif
+#ifndef GL_TEXTURE_UPDATE_BARRIER_BIT
+#define GL_TEXTURE_UPDATE_BARRIER_BIT 0x00000100
+#endif
+
 class F3dWorldTarget final : public F3dWorldPass {
   public:
     using GlStateReader = bool (*)(void*, F3dWorldGlState*);
@@ -71,6 +88,9 @@ class F3dWorldTarget final : public F3dWorldPass {
     // The seal skips a pixel whose neighbourhood cannot change it, by the depth range of each 16 x 16 tile of the depth
     // (SealTileFlags). The result of every pixel is the same with it off; the switch is for the test and the A/B run.
     void SetSealTileSkip(bool enabled) { tile_skip_enabled = enabled; }
+    // Whether the seal of the dirty tiles runs as a compute shader that loads each tile's depth once into shared memory
+    // (OpenGL 4.3 and later). The result of every pixel is the same with it off; the switch is for the test and the A/B run.
+    void SetSealCompute(bool enabled) { compute_enabled = enabled; }
     void ForceMsaaUnsupported() { msaa_gl.ForceUnsupported(); }
     void ForceMsaaSampleShadingUnsupported() { msaa_gl.ForceSampleShadingUnsupported(); }
     void ForceInvalidateUnsupported()
@@ -197,6 +217,20 @@ class F3dWorldTarget final : public F3dWorldPass {
     GLint seal_tile_flags = -1, seal_tile_skip = -1, seal_clean_discard = -1;
     // The same seal drawn as a grid of 16 x 16 pixel tiles that a vertex shader drops where the tile ranges call the whole
     // tile clean (WorldSealGridVertex), for a seal that leaves its clean pixels unwritten. Zero when it did not build.
+    // The compute seal: its program, entry points (loaded once) and uniforms. Zero when this GL cannot run it, and the
+    // seal then draws the tile grid.
+    using DispatchComputeFn = void(N64C_MSAA_GL_CALL*)(GLuint, GLuint, GLuint);
+    using BindImageTextureFn = void(N64C_MSAA_GL_CALL*)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum);
+    using MemoryBarrierFn = void(N64C_MSAA_GL_CALL*)(GLbitfield);
+    bool UseSealCompute();
+    std::atomic<bool> compute_enabled{true};
+    bool compute_probed = false;
+    GLuint seal_compute_program = 0;
+    DispatchComputeFn dispatch_compute = nullptr;
+    BindImageTextureFn bind_image_texture = nullptr;
+    MemoryBarrierFn memory_barrier = nullptr;
+    GLint cs_color = -1, cs_depth = -1, cs_tile_flags = -1, cs_tile_skip = -1, cs_bounds = -1, cs_runs = -1,
+          cs_origin = -1, cs_tiles = -1;
     GLuint seal_grid_program = 0;
     GLint grid_color = -1, grid_depth = -1, grid_bounds = -1, grid_runs = -1, grid_origin = -1, grid_tile_flags = -1,
           grid_tile_skip = -1, grid_clean_discard = -1, grid_tiles = -1, grid_view = -1;
@@ -979,6 +1013,134 @@ inline bool F3dWorldTarget::PrepareSealProgram()
     return true;
 }
 
+// The seal's pixel function with its output and input made over for a compute shader: no fragment output, and the pixel
+// taken from g_pixel in place of the fragment's coordinate. Nothing else of the body changes.
+inline std::string WorldSealComputeBody()
+{
+    std::string body = WorldSealFragmentBody();
+    const auto replace_once = [&body](const char* from, const char* to) {
+        const size_t at = body.find(from);
+        if (at != std::string::npos) body.replace(at, std::strlen(from), to);
+    };
+    replace_once("out vec4 color_out;", "vec4 color_out;");
+    replace_once("void main() {", "void seal_pixel() {");
+    replace_once("ivec2(gl_FragCoord.xy)", "g_pixel");
+    return body;
+}
+
+// The seal of the dirty tiles as one workgroup of 16 x 16 invocations a tile (the tile of the flags, tiles.xy and up). A
+// tile the ranges call clean in whole is left unwritten, as the grid's vertex shader drops it. The workgroup loads the
+// 18 x 18 depth texels around its tile once into shared memory, and depth_at reads them from there (a read past that
+// window, the long scans of a gap run, fetches from the texture as before). The pixel function is the fragment seal's
+// own, so a pixel takes the colour it takes there.
+inline std::string WorldSealComputeSource()
+{
+    return std::string(R"(
+        layout(local_size_x = 16, local_size_y = 16) in;
+        uniform highp sampler2D world_color;
+        uniform highp sampler2D world_depth;
+        layout(rgba8, binding = 0) writeonly uniform highp image2D sealed;
+        uniform ivec4 tiles;
+        shared float tile_depth[18 * 18];
+        ivec2 tile_corner;
+        ivec2 g_pixel;
+        bool g_keep = false;
+        vec4 color_at(ivec2 p) { return texelFetch(world_color, p, 0); }
+        float depth_at(ivec2 p) {
+            ivec2 q = p - tile_corner;
+            if (q.x >= 0 && q.y >= 0 && q.x < 18 && q.y < 18) return tile_depth[q.y * 18 + q.x];
+            return texelFetch(world_depth, p, 0).r;
+        }
+    )") + WorldSealComputeBody() + WorldTileClean() + R"(
+        bool n64c_skip(ivec2 p) { return clean_tile(p); }
+        void n64c_keep(ivec2 p) { g_keep = true; }
+        void main() {
+            ivec2 tile = ivec2(tiles.x + int(gl_WorkGroupID.x), tiles.y + int(gl_WorkGroupID.y));
+            ivec2 low = tile * 16;
+            ivec2 high = low + 15;
+            vec2 range = texelFetch(tile_range, tile, 0).rg;
+            bool inside_bounds = all(greaterThanEqual(low, bounds.xy)) && all(lessThanEqual(high, bounds.zw));
+            bool clean;
+            if (range.y < 1.0) clean = range.y - range.x < kGap && inside_bounds;
+            else if (range.x < 1.0) clean = false;
+            else clean = low.x - bounds.x >= 17 && bounds.z - high.x >= 17 && low.y - bounds.y >= 17 &&
+                         bounds.w - high.y >= 17;
+            if (clean) return;
+            tile_corner = low - 1;
+            ivec2 size = textureSize(world_depth, 0);
+            for (int i = int(gl_LocalInvocationIndex); i < 18 * 18; i += 16 * 16) {
+                ivec2 a = tile_corner + ivec2(i % 18, i / 18);
+                tile_depth[i] = (all(greaterThanEqual(a, ivec2(0))) && all(lessThan(a, size))) ? texelFetch(world_depth, a, 0).r : 2.0;
+            }
+            barrier();
+            ivec2 p = low + ivec2(gl_LocalInvocationID.xy);
+            g_pixel = p - origin;
+            ivec2 image_size = imageSize(sealed);
+            if (any(lessThan(g_pixel, ivec2(0))) || any(greaterThanEqual(g_pixel, image_size))) return;
+            seal_pixel();
+            if (!g_keep) imageStore(sealed, g_pixel, color_out);
+        }
+    )";
+}
+
+// Whether the compute seal can run here, probed once: an OpenGL (not ES) context of 4.3 or later with the compute and
+// image entry points, and the shader building. ES waits on immutable sealed images, which image binding needs there.
+inline bool F3dWorldTarget::UseSealCompute()
+{
+    if (!compute_enabled.load(std::memory_order_relaxed)) return false;
+    if (compute_probed) return seal_compute_program != 0;
+    compute_probed = true;
+#ifdef USE_OPENGLES
+    return false;
+#else
+    int major = 0, minor = 0;
+    bool es = false;
+    if (!f3d_gl_parse_version(reinterpret_cast<const char*>(glGetString(GL_VERSION)), &major, &minor, &es) || es ||
+        !(major > 4 || (major == 4 && minor >= 3)))
+        return false;
+    dispatch_compute = reinterpret_cast<DispatchComputeFn>(SDL_GL_GetProcAddress("glDispatchCompute"));
+    bind_image_texture = reinterpret_cast<BindImageTextureFn>(SDL_GL_GetProcAddress("glBindImageTexture"));
+    memory_barrier = reinterpret_cast<MemoryBarrierFn>(SDL_GL_GetProcAddress("glMemoryBarrier"));
+    if (!dispatch_compute || !bind_image_texture || !memory_barrier) return false;
+    const std::string source = WorldSealComputeSource();
+    const char* parts[] = {"#version 430 core\n", source.c_str()};
+    const GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
+    glShaderSource(shader, 2, parts, nullptr);
+    glCompileShader(shader);
+    GLint ok = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char text[1024] = {};
+        glGetShaderInfoLog(shader, sizeof text, nullptr, text);
+        std::fprintf(stderr, "boot-gl: world seal compute shader failed: %s\n", text);
+        glDeleteShader(shader);
+        return false;
+    }
+    const GLuint program = glCreateProgram();
+    glAttachShader(program, shader);
+    glLinkProgram(program);
+    glDeleteShader(shader);
+    glGetProgramiv(program, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char text[1024] = {};
+        glGetProgramInfoLog(program, sizeof text, nullptr, text);
+        std::fprintf(stderr, "boot-gl: world seal compute program failed to link: %s\n", text);
+        glDeleteProgram(program);
+        return false;
+    }
+    seal_compute_program = program;
+    cs_color = glGetUniformLocation(program, "world_color");
+    cs_depth = glGetUniformLocation(program, "world_depth");
+    cs_tile_flags = glGetUniformLocation(program, "tile_range");
+    cs_tile_skip = glGetUniformLocation(program, "tile_skip");
+    cs_bounds = glGetUniformLocation(program, "bounds");
+    cs_runs = glGetUniformLocation(program, "reach");
+    cs_origin = glGetUniformLocation(program, "origin");
+    cs_tiles = glGetUniformLocation(program, "tiles");
+    return true;
+#endif
+}
+
 // Draws the sealed image's pixel under each fragment: every sample a fragment covers takes it.
 inline bool F3dWorldTarget::PrepareCopyProgram()
 {
@@ -1187,7 +1349,23 @@ inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint 
     glBindTexture(GL_TEXTURE_2D, color_texture);
     glBindSampler(0, 0);
     glBindVertexArray(vao);
-    if (tiled && discard_clean && seal_grid_program) {
+    if (tiled && discard_clean && UseSealCompute()) {
+        const int first_tile_x = x0 >> 4, first_tile_y = y0 >> 4;
+        const int columns = (x1 >> 4) - first_tile_x + 1, rows = (y1 >> 4) - first_tile_y + 1;
+        glUseProgram(seal_compute_program);
+        glUniform1i(cs_color, 0);
+        glUniform1i(cs_depth, 1);
+        glUniform1i(cs_tile_flags, 2);
+        glUniform1i(cs_tile_skip, 1);
+        glUniform4i(cs_bounds, x0, y0, x1, y1);
+        glUniform2i(cs_runs, seal_reach.x, seal_reach.y);
+        glUniform2i(cs_origin, shade.x, shade.y);
+        glUniform4i(cs_tiles, first_tile_x, first_tile_y, columns, rows);
+        bind_image_texture(0, image->texture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA8);
+        dispatch_compute((GLuint)columns, (GLuint)rows, 1);
+        memory_barrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT |
+                       GL_TEXTURE_UPDATE_BARRIER_BIT);
+    } else if (tiled && discard_clean && seal_grid_program) {
         // The clean pixels are left unwritten and nothing reads them from this image, so only the tiles that may hold a
         // pixel to seal are drawn: a sky or a flat wall costs one vertex fetch of its tile in place of a fragment per pixel.
         const int first_tile_x = x0 >> 4, first_tile_y = y0 >> 4;

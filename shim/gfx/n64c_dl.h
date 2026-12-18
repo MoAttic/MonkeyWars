@@ -137,6 +137,8 @@ typedef struct N64cDlHooks {
     /* Called after color_image appends OTR_G_SETFB so the caller can rebind the target framebuffer slot
      * between game surfaces and interpolated sub-surfaces without re-translating the display list. */
     void (*color_image_slot)(void *user, uintptr_t *fb_slot, uint32_t phys, uint32_t width, uint32_t height);
+    /* Called for the build tick tag (n64c_dl_tags.h) with the low 16 bits of the tick the game built the list on. */
+    void (*build_tick)(void *user, uint32_t tick16);
 } N64cDlHooks;
 /* Limit on commands per translation; a list that exceeds it is cut with G_ENDDL and counted in bad. */
 #define N64C_DL_MAX_COMMANDS (1u << 20)

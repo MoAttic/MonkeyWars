@@ -3,6 +3,7 @@
  * display list walker reads it. Only the Enhanced edition writes them, so the 1:1 edition's lists stay as the cartridge's. */
 #ifndef N64C_DL_TAGS_H
 #define N64C_DL_TAGS_H
+#include <stdint.h>
 
 #include <stdint.h>
 
@@ -38,5 +39,12 @@ static inline uint64_t n64c_dl_fill_rect_marker(uint32_t w0, uint32_t w1)
     return N64C_DL_FILL_RECT_BIT | (uint64_t)(w0 >> 12 & 0x3ff) << 30 | (uint64_t)(w0 & 0x3ff) << 20 |
            (uint64_t)(w1 >> 10 & 0x3ff) << 10 | (w1 & 0x3ff);
 }
+
+/* The first command of each list the game builds names the game tick that built it (the interpolation tick of
+ * r_interp.h, low 16 bits). The list is translated on a later tick when the graphics work runs behind the game, and the
+ * translator asks the tracker for the matrices of the tick that wrote the list, not of the tick it runs on. */
+#define N64C_DL_TAG_BUILD_TICK_BASE 0x4E540000u
+#define N64C_DL_TAG_BUILD_TICK_MASK 0xFFFF0000u
+#define N64C_DL_TAG_BUILD_TICK(tick) (N64C_DL_TAG_BUILD_TICK_BASE | ((uint32_t)(tick) & 0xFFFFu))
 
 #endif

@@ -71,6 +71,11 @@ void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t ki
 /* Look up the engine-published interpolation sample bound to matrix memory slot addr on the current tick. */
 bool R_InterpLookupAddr(const R_InterpState *state, uintptr_t addr, R_InterpSample *out);
 
+/* The sample the record of matrix memory slot addr left on tick, for the current tick or the one before it: the
+ * graphics work may translate a display list a tick after the game built it, and that list holds the matrices its own
+ * tick recorded. Any other tick has nothing. */
+bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t tick, R_InterpSample *out);
+
 uint64_t R_InterpTick(const R_InterpState *state);
 size_t R_InterpActiveCameraCount(const R_InterpState *state);
 size_t R_InterpBindingCount(const R_InterpState *state);
@@ -91,6 +96,7 @@ void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t 
 void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                                      uintptr_t addr, const void *packed_fixed_64b, uint32_t flags);
 bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out);
+bool R_InterpGlobalLookupAddrAt(uintptr_t addr, uint64_t tick, R_InterpSample *out);
 
 #ifdef __cplusplus
 }

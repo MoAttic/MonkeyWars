@@ -41,7 +41,34 @@ typedef struct {
     uint8_t consumed;
 } InterpCut;
 
+/* What one record left on its tick, by value and by address: the graphics work may translate a display list one tick
+ * after the game built it, and then the matrices to look up are those the list's own tick recorded. */
+typedef struct {
+    uintptr_t addr;
+    uint64_t owner;
+    uint32_t kind;
+    uint32_t sub;
+    float prev[16];
+    float curr[16];
+    uint8_t snapped;
+    uint8_t moved;
+} InterpSnap;
+
+typedef struct {
+    uintptr_t addr;
+    uint32_t slot_plus_one; /* 0: empty */
+} InterpSnapBind;
+
+typedef struct {
+    InterpSnap *items;
+    size_t count;
+    size_t cap;
+    InterpSnapBind *binds;
+    size_t bind_cap; /* a power of two, or 0 */
+} InterpTickSnap;
+
 struct R_InterpState {
+    InterpTickSnap snaps[2]; /* [tick & 1] is the current tick, the other one the tick before */
     uint64_t tick;
     uint32_t bind_gen;
     size_t track_cap;
@@ -135,11 +162,16 @@ R_InterpState *R_InterpCreate(void)
     return s;
 }
 
+static void snap_clear(InterpTickSnap *snap);
+static void snap_free(InterpTickSnap *snap);
+
 void R_InterpDestroy(R_InterpState *state)
 {
     if (!state) {
         return;
     }
+    snap_free(&state->snaps[0]);
+    snap_free(&state->snaps[1]);
     free(state->tracks);
     free(state->binds);
     free(state->cuts);
@@ -166,6 +198,8 @@ void R_InterpReset(R_InterpState *state)
     state->active_cameras = 0;
     state->bind_gen = 1u;
     state->tick++;
+    snap_clear(&state->snaps[0]);
+    snap_clear(&state->snaps[1]);
 }
 
 static bool rehash_cuts(R_InterpState *state, size_t new_cap, bool prune_consumed)
@@ -283,6 +317,7 @@ void R_InterpBeginTick(R_InterpState *state)
         return;
     }
     state->tick++;
+    snap_clear(&state->snaps[state->tick & 1u]); /* it held the tick before the last one */
     state->bind_count = 0;
     state->active_cameras = 0;
     state->bind_gen++;
@@ -376,6 +411,92 @@ static void bind_addr_to_track(R_InterpState *state, uintptr_t addr, uint32_t tr
     state->bind_count++;
 }
 
+static void snap_clear(InterpTickSnap *snap)
+{
+    snap->count = 0;
+    if (snap->binds && snap->bind_cap > 0) {
+        memset(snap->binds, 0, snap->bind_cap * sizeof(*snap->binds));
+    }
+}
+
+static void snap_free(InterpTickSnap *snap)
+{
+    free(snap->items);
+    free(snap->binds);
+    memset(snap, 0, sizeof(*snap));
+}
+
+static bool snap_grow_binds(InterpTickSnap *snap, size_t want)
+{
+    size_t cap = snap->bind_cap ? snap->bind_cap : 2048u;
+    while (cap < want * 2u) {
+        cap *= 2u;
+    }
+    if (cap == snap->bind_cap) {
+        return true;
+    }
+    InterpSnapBind *binds = calloc(cap, sizeof(*binds));
+    if (!binds) {
+        return false;
+    }
+    for (size_t i = 0; i < snap->count; ++i) {
+        size_t slot = (size_t)hash_addr(snap->items[i].addr) & (cap - 1u);
+        while (binds[slot].slot_plus_one) {
+            slot = (slot + 1u) & (cap - 1u);
+        }
+        binds[slot].addr = snap->items[i].addr;
+        binds[slot].slot_plus_one = (uint32_t)i + 1u;
+    }
+    free(snap->binds);
+    snap->binds = binds;
+    snap->bind_cap = cap;
+    return true;
+}
+
+/* The track as the record just left it, under its address. A second record of one address on the tick replaces the
+ * first. */
+static void snap_add(InterpTickSnap *snap, uintptr_t addr, const InterpTrack *track)
+{
+    if (!addr) {
+        return;
+    }
+    if (!snap_grow_binds(snap, snap->count + 1u)) {
+        return;
+    }
+    size_t slot = (size_t)hash_addr(addr) & (snap->bind_cap - 1u);
+    size_t index = snap->count;
+    while (snap->binds[slot].slot_plus_one) {
+        if (snap->binds[slot].addr == addr) {
+            index = snap->binds[slot].slot_plus_one - 1u;
+            break;
+        }
+        slot = (slot + 1u) & (snap->bind_cap - 1u);
+    }
+    if (index == snap->count) {
+        if (snap->count == snap->cap) {
+            const size_t cap = snap->cap ? snap->cap * 2u : 1024u;
+            InterpSnap *grown = realloc(snap->items, cap * sizeof(*grown));
+            if (!grown) {
+                return;
+            }
+            snap->items = grown;
+            snap->cap = cap;
+        }
+        snap->binds[slot].addr = addr;
+        snap->binds[slot].slot_plus_one = (uint32_t)index + 1u;
+        snap->count++;
+    }
+    InterpSnap *item = &snap->items[index];
+    item->addr = addr;
+    item->owner = track->owner;
+    item->kind = track->kind;
+    item->sub = track->sub;
+    memcpy(item->prev, track->prev, sizeof(item->prev));
+    memcpy(item->curr, track->curr, sizeof(item->curr));
+    item->snapped = track->snapped;
+    item->moved = track->moved;
+}
+
 void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                     uintptr_t addr, const float curr[16], uint32_t flags)
 {
@@ -453,6 +574,7 @@ void R_InterpRecord(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_
         }
     }
     bind_addr_to_track(state, addr, (uint32_t)slot);
+    snap_add(&state->snaps[state->tick & 1u], addr, &state->tracks[slot]);
 }
 
 void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
@@ -498,6 +620,36 @@ bool R_InterpLookupAddr(const R_InterpState *state, uintptr_t addr, R_InterpSamp
                 out->sub = t->sub;
                 out->snapped = t->snapped;
                 out->moved = t->moved;
+            }
+            return true;
+        }
+        slot = (slot + 1u) & mask;
+    }
+    return false;
+}
+
+bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t tick, R_InterpSample *out)
+{
+    if (!state || !addr || (tick != state->tick && tick + 1u != state->tick)) {
+        return false;
+    }
+    const InterpTickSnap *snap = &state->snaps[tick & 1u];
+    if (snap->count == 0 || snap->bind_cap == 0) {
+        return false;
+    }
+    const size_t mask = snap->bind_cap - 1u;
+    size_t slot = (size_t)hash_addr(addr) & mask;
+    while (snap->binds[slot].slot_plus_one) {
+        if (snap->binds[slot].addr == addr) {
+            const InterpSnap *item = &snap->items[snap->binds[slot].slot_plus_one - 1u];
+            if (out) {
+                memcpy(out->prev, item->prev, 16u * sizeof(float));
+                memcpy(out->curr, item->curr, 16u * sizeof(float));
+                out->owner = item->owner;
+                out->kind = item->kind;
+                out->sub = item->sub;
+                out->snapped = item->snapped;
+                out->moved = item->moved;
             }
             return true;
         }
@@ -728,4 +880,9 @@ void R_InterpGlobalRecordPackedFixed(uint64_t owner, uint32_t kind, uint32_t sub
 bool R_InterpGlobalLookupAddr(uintptr_t addr, R_InterpSample *out)
 {
     return R_InterpLookupAddr(R_InterpGlobal(), addr, out);
+}
+
+bool R_InterpGlobalLookupAddrAt(uintptr_t addr, uint64_t tick, R_InterpSample *out)
+{
+    return R_InterpLookupAddrAt(R_InterpGlobal(), addr, tick, out);
 }

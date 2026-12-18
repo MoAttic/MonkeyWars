@@ -18,8 +18,10 @@ namespace N64c {
 // Area is the box filter that brings a world target drawn above the native scale down to the picture (F3dWorldTarget::End).
 // Present is the picture composed into the window, from the copy of the game surface to the last overlay, before the
 // buffer swap. Cover is the menu cover: the copy of the rock and the zoomed draw over the surface (draw_menu_cover).
-enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3, Present = 4, Cover = 5 };
-inline constexpr int kF3dPassKinds = 6;
+// Replay is the retained frame the renderer draws after the task: the sub-frame draw of an interpolated picture and the
+// materialized game picture (execute_render_frame). A materialized frame inside a task is in the Task time too.
+enum class F3dPass { Task = 0, Seal = 1, DepthClear = 2, Area = 3, Present = 4, Cover = 5, Replay = 6 };
+inline constexpr int kF3dPassKinds = 7;
 
 // What the passes cost since the totals were last taken: per kind, the passes counted, their GPU time (zero without
 // timer queries or after a disjoint timer) and their CPU wall time.

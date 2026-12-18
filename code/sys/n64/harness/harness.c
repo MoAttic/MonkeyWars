@@ -569,7 +569,7 @@ static void write_report(void)
      * picture. Present is the picture composed into the window before the buffer swap, whose time is in the stages. */
     {
         static const char *const pass_names[N64C_F3D_PASS_KINDS] = {"task", "seal", "depth_clear", "area", "present",
-                                                                "menu_cover"};
+                                                                "menu_cover", "replay"};
         fprintf(f, ",\n \"passes\": {\"timer\": \"%s\"", stage.pass_gpu_timer ? "gpu" : "wall");
         for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind)
             fprintf(f, ", \"%s\": {\"n\": %llu, \"gpu_ms\": %.2f, \"wall_ms\": %.2f, \"gpu_ms_per_picture\": %.3f, "

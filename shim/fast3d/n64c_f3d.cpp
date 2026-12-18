@@ -1471,9 +1471,9 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             }
         }
     }
-    // A pause page keeps what the cartridge draws: its own rock panel inside the frame and black outside it. The
-    // window wide rock cover is a frontend's.
-    if (!f3d->world_candidate && cover && presentation.context != N64C_MENU_PAUSE && mem->base &&
+    // A pause page or metallic console page keeps what the cartridge draws: its own rock panel inside the metal frame
+    // and pure black outside it (matching native N64). The window wide rock cover is only for frameless menus.
+    if (!f3d->world_candidate && cover && presentation.context != N64C_MENU_PAUSE && !frame_edges.Any() && mem->base &&
         (dl & 0x00ffffffu) <= mem->mask) {
         const uint32_t phys = dl & 0x00ffffffu;
         const auto art = menu_art_tags(mem, dl, menu);
@@ -1504,7 +1504,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             rock = {};
         }
     }
-    if (tagged_menu && !f3d->world_candidate && f3d->widescreen && frame_edges.Any() && full_wide.empty() &&
+    if (rock && tagged_menu && !f3d->world_candidate && f3d->widescreen && frame_edges.Any() && full_wide.empty() &&
         f3d->menu_cover.Warmup()) {
         extend_frame = true;
         markers.push_back({sections.back().phys, N64c::kHudMarker, N64c::kMenuCoverEnd});
@@ -3128,8 +3128,10 @@ extern "C" void n64c_f3d_aspect_ratio(N64cF3d* f3d, int mode)
         return;
     if (mode < N64C_ASPECT_AUTO || mode > N64C_ASPECT_MAX)
         mode = N64C_ASPECT_AUTO;
-    if (f3d->aspect_ratio != mode)
-        g_cover_last_key = 0;
+    if (f3d->aspect_ratio != mode) {
+        f3d->cover_last_key = 0;
+        f3d->cover_last_rock_hash = 0;
+    }
     f3d->aspect_ratio = mode;
     f3d->widescreen = mode != N64C_ASPECT_4_3;
     if (f3d->window)

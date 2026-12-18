@@ -603,7 +603,7 @@ int main(int argc, char** argv)
     }
 
     // -------------------------------------------------------------------------
-    // Part D: Pause Tabbed Options (owner 22, N64C_NEEDS_SOLID_BACKDROP) over a 3D world
+    // Part D: a solid backdrop page (owner 20002, Video options, N64C_NEEDS_SOLID_BACKDROP) over a 3D world
     // range must skip SealInPlace on the completely occluded 3D world.
     // -------------------------------------------------------------------------
     const auto build_pause_tab_dl = [&](uint32_t fb_phys) {
@@ -637,7 +637,7 @@ int main(int argc, char** argv)
 
         std::memcpy(base + kDlPhys, cmds.data(), cmds.size() * sizeof(uint32_t));
         const uint8_t* root = base + kDlPhys;
-        n64c_menu_context_with_owner(N64C_MENU_PAUSE, 1, 22, 1);
+        n64c_menu_context_with_owner(N64C_MENU_PAUSE, 1, 20002, 1);
         n64c_f3d_world_range(root, root + world_begin_bytes, root + world_end_bytes, &dummy_camera, base + kMtxPhys);
         n64c_f3d_menu_section(root, root + menu_begin_bytes, 1);
         n64c_f3d_menu_art(root + rock_begin_bytes, root + rock_end_bytes, N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,

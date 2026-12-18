@@ -31,7 +31,7 @@ void osYieldThread(void);
 unsigned int osVirtualToPhysical(void *address);
 void osUnmapTLBAll(void);
 void n64c_vi_black(int enabled);
-void *osViGetCurrentFramebuffer(void);
+void *n64c_vi_current_framebuffer(void);
 void n64c_vi_set_special_features(int features);
 unsigned int osAiGetStatus(void);
 int osPfsInitPak(void *queue, struct OSPfs *pak, int channel);

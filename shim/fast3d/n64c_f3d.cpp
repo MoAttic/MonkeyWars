@@ -462,7 +462,7 @@ static void wide_surface_begun(int fb, uint32_t width, uint32_t height, float k)
 
 // n64c_dl hook: the framebuffer of this colour image, created on first use at the game's size (its
 // scissor's height; the configured one until the game has set a scissor).
-extern "C" unsigned osViGetRetraceCount(void);
+extern "C" unsigned n64c_vi_retrace_count(void);
 static unsigned g_presents = 0; // graphics-thread view of the host present count
 static constexpr uint32_t kSubScratchPrimary = 1u;
 static constexpr uint32_t kSubScratchInherited = 2u;
@@ -1808,7 +1808,7 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      "largest-target-mpix=%.2f seal-mpix=%.3f seal-hits=%.1f "
                      "ranges=%.1f changed: shader=%.1f texture=%.1f sampler=%.1f depth=%.1f viewport=%.1f scissor=%.1f "
                      "alpha=%.1f filter=%.1f prim-depth=%.1f noise=%.1f vertices=%.1f lights=%.1f\n",
-                     tasks, wall, wall * 1000 / 300, osViGetRetraceCount(),
+                     tasks, wall, wall * 1000 / 300, n64c_vi_retrace_count(),
                      __atomic_load_n(&g_presents, __ATOMIC_RELAXED), g_task_cost.translate / 300,
                      g_task_cost.run / 300, g_task_cost.present / 300, counts.draws / 300.0, counts.binds / 300.0,
                      counts.seals / 300.0, (double)counts.gl_draw_ns / 1e6 / 300.0, counts.tris / 300.0,

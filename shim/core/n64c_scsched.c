@@ -113,8 +113,8 @@ void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 num
         gsc->prenmiMsg = 4;
         n64c_guest_osCreateMesgQueue(gsc->interruptQueue, gsc->interruptSlots, 8);
         n64c_guest_osCreateMesgQueue(gsc->commandQueue, gsc->commandSlots, 8);
-        osCreateViManager(OS_PRIORITY_VIMGR);
-        osViSetEvent((OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_RETRACE_MSG), numFields);
+        n64c_vi_create_manager(OS_PRIORITY_VIMGR);
+        n64c_vi_set_event((OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_RETRACE_MSG), numFields);
         osSetEventMesg(OS_EVENT_SP, (OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_SP_DONE_MSG));
         osSetEventMesg(OS_EVENT_DP, (OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_DP_DONE_MSG));
         osSetEventMesg(OS_EVENT_PRENMI, (OSMesgQueue *)gsc->interruptQueue, N64C_MESG_WORD(N64C_SC_PRENMI_MSG));
@@ -128,8 +128,8 @@ void osCreateScheduler(OSSched *sc, void *stack, OSPri priority, u8 mode, u8 num
     sc->prenmiMsg = 4;
     osCreateMesgQueue(&sc->interruptQueue, sc->interruptSlots, 8);
     osCreateMesgQueue(&sc->commandQueue, sc->commandSlots, 8);
-    osCreateViManager(OS_PRIORITY_VIMGR);
-    osViSetEvent(&sc->interruptQueue, N64C_MESG_WORD(N64C_SC_RETRACE_MSG), numFields);
+    n64c_vi_create_manager(OS_PRIORITY_VIMGR);
+    n64c_vi_set_event(&sc->interruptQueue, N64C_MESG_WORD(N64C_SC_RETRACE_MSG), numFields);
     osSetEventMesg(OS_EVENT_SP, &sc->interruptQueue, N64C_MESG_WORD(N64C_SC_SP_DONE_MSG));
     osSetEventMesg(OS_EVENT_DP, &sc->interruptQueue, N64C_MESG_WORD(N64C_SC_DP_DONE_MSG));
     osSetEventMesg(OS_EVENT_PRENMI, &sc->interruptQueue, N64C_MESG_WORD(N64C_SC_PRENMI_MSG));
@@ -239,7 +239,7 @@ static OSScTask *pop_list(OSSched *sc, int audio)
 static int graphics_ready(const OSScTask *t)
 {
     void *fb = task_fb(t);
-    if (fb && fb == osViGetCurrentFramebuffer())
+    if (fb && fb == n64c_vi_current_framebuffer())
         return 0;
     return !task_ready_hook || task_ready_hook(t);
 }

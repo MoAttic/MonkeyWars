@@ -147,7 +147,7 @@ int main(void)
      * at scheduler entry. */
     n64c_game_scheduler_main(&cfg);
     check("startup_serves_queue_without_screen_check", !strcmp(logbuf, "s") && startup_arg == &cfg);
-    check("startup_does_not_tick_or_poll", osViGetRetraceCount() == 0 && g_schedulerRetracesSinceSwap == 0);
+    check("startup_does_not_tick_or_poll", n64c_vi_retrace_count() == 0 && g_schedulerRetracesSinceSwap == 0);
     resolution_byte = 0; /* Items_ResetGameOptions, on the game thread while the scheduler waits */
     n64c_game_retrace();
     check("first_retrace_polls_then_checks_screen", !strncmp(logbuf, "spm", 3));
@@ -201,7 +201,7 @@ int main(void)
     check("rsp_leaves_frame_callback_pending", completed_frames == 0);
     task_event(0, &t, N64C_SC_RDP_DONE);
     check("rdp_callback_after_bookkeeping", !strcmp(completion_order, "rdc"));
-    check("shown_now", osViGetNextFramebuffer() == fb1 && g_schedulerSwapPending == 1 && g_schedulerQueuedFrameCount == 0 && g_schedulerPendingFramebuffer == GW(fb1));
+    check("shown_now", n64c_vi_next_framebuffer() == fb1 && g_schedulerSwapPending == 1 && g_schedulerQueuedFrameCount == 0 && g_schedulerPendingFramebuffer == GW(fb1));
     check("length_history", g_lastFrameRetraceCount == 6 && g_previousFrameRetraceCount == 44 && g_secondPreviousFrameRetraceCount == 11 && g_thirdPreviousFrameRetraceCount == 22);
     check("shown_frame_completes_once", completed_frames == 1 && completed_frame == &g_gameSession[1]);
     /* a frame not yet long enough waits in the ring, then shows at its retrace */
@@ -214,11 +214,11 @@ int main(void)
     check("queued_frame_completes_once", completed_frames == 2 && completed_frame == &g_gameSession[2]);
     g_schedulerRetracesSinceSwap = 10;
     n64c_game_pre_retrace();
-    check("not_shown_early", g_schedulerQueuedFrameCount == 1 && osViGetNextFramebuffer() == fb1);
+    check("not_shown_early", g_schedulerQueuedFrameCount == 1 && n64c_vi_next_framebuffer() == fb1);
     g_schedulerRetracesSinceSwap = 98;
     n64c_game_pre_retrace();
     check("showing_queued_frame_does_not_complete_again", completed_frames == 2);
-    check("shown_at_retrace", g_schedulerQueuedFrameCount == 0 && g_schedulerSwapPending == 1 && osViGetNextFramebuffer() == fb2 && g_schedulerFrameQueueReadIndex == 0);
+    check("shown_at_retrace", g_schedulerQueuedFrameCount == 0 && g_schedulerSwapPending == 1 && n64c_vi_next_framebuffer() == fb2 && g_schedulerFrameQueueReadIndex == 0);
     /* a non-last graphics task leaves the ring alone */
     g_schedulerSwapPending = 0;
     t = gfx(0, fb0);

@@ -367,8 +367,8 @@ int main(void)
     osUnmapTLB(5);
     osSetEventMesg(OS_EVENT_FAULT,NULL,message);
     vi[0]=3;
-    CHECK(osViGetNextFramebuffer()==n64c_memory_ram(0x800,1));
-    CHECK(n64c_frame()==0 && osViGetCurrentFramebuffer()==n64c_memory_ram(0x800,1));
+    CHECK(n64c_vi_next_framebuffer()==n64c_memory_ram(0x800,1));
+    CHECK(n64c_frame()==0 && n64c_vi_current_framebuffer()==n64c_memory_ram(0x800,1));
     CHECK(vi[1]==0x800);
 
     n64c_cont_set_input(input,NULL);

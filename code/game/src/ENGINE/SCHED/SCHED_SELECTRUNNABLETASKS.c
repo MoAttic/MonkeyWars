@@ -32,7 +32,7 @@ extern float g_displayedFramebufferAndRefreshRate[2];
 
 extern void osSetEventMesg(s32 slot, char *row, s32 text);
 
-extern void osViSetEvent(char *row, s32 text, s32 style);
+extern void n64c_vi_set_event(char *row, s32 text, s32 style);
 
 extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 
@@ -100,7 +100,7 @@ s32 Sched_SelectRunnableTasks(OSSched *scheduler, OSScTask_s **rspTaskOut, OSScT
             runnableGraphicsTask = 0;
         } else if ((s32)gfxListHead->framebuffer == g_displayedFramebufferAndRefreshRate) {
             runnableGraphicsTask = 0;
-        } else if (gfxListHead->framebuffer == osViGetCurrentFramebuffer()) {
+        } else if (gfxListHead->framebuffer == n64c_vi_current_framebuffer()) {
             runnableGraphicsTask = 0;
         } else if ((s32)gfxListHead->framebuffer == g_schedulerPendingFramebuffer) {
             runnableGraphicsTask = 0;
@@ -236,7 +236,7 @@ void Sched_InitializeSchedulerThread(Panel *panel, s32 threadStack, s32 priority
     osSetEventMesg(4, panel->row0, 667);
     osSetEventMesg(9, panel->row0, 668);
     osSetEventMesg(14, panel->row0, 669);
-    osViSetEvent(panel->row0, 666, style);
+    n64c_vi_set_event(panel->row0, 666, style);
     osCreateThread(panel->elements, 7, &g_schedulerThreadEntryAddress, panel, GUEST_PTR(threadStack, void *), priority);
     osStartThread(panel->elements);
 }

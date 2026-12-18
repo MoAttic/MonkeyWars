@@ -52,7 +52,7 @@ static _Noreturn void stop(const char *what, u32 value)
 }
 /* The mode's register set replaces the current one and its control word becomes the VI control; special
  * features set afterwards adjust that control word (n64c_vi_set_special_features). */
-void osViSetMode(OSViMode *mode)
+void n64c_vi_set_mode(OSViMode *mode)
 {
     if (!mode) stop("mode", 0);
     vi.mode = *mode; /* comRegs.ctrl stays the mode's own control word */
@@ -91,8 +91,8 @@ u32 n64c_vi_rows(void)
 /* The native host driver already owns VI and timer servicing from n64c_init.
  * It runs between guest dispatches, so there is no manager guest thread to
  * assign a priority to. Creation is idempotent and must not reset live VI state. */
-void osCreateViManager(OSPri priority) { (void)priority; }
-void osViSetEvent(OSMesgQueue *mq, OSMesg msg, u32 retraceCount)
+void n64c_vi_create_manager(OSPri priority) { (void)priority; }
+void n64c_vi_set_event(OSMesgQueue *mq, OSMesg msg, u32 retraceCount)
 {
     vi.mq = mq;
     vi.msg = msg;
@@ -105,9 +105,9 @@ void n64c_vi_swap_buffer(void *fb)
 }
 void n64c_vi_black(u8 active) { vi.black = active; }
 void n64c_vi_set_y_scale(f32 y) { vi.yscale = y; }
-void *osViGetCurrentFramebuffer(void) { return vi.current; }
-void *osViGetNextFramebuffer(void) { return vi.swap_pending ? vi.next : vi.current; }
-u32 osViGetRetraceCount(void) { return vi.retraces; }
+void *n64c_vi_current_framebuffer(void) { return vi.current; }
+void *n64c_vi_next_framebuffer(void) { return vi.swap_pending ? vi.next : vi.current; }
+u32 n64c_vi_retrace_count(void) { return vi.retraces; }
 void *n64c_vi_current_fb(void) { return vi.black ? NULL : vi.current; }
 /* Absolute time of retrace number n (1-based): (n - 1) / OS_VI_GUEST_HZ s, exact in Count ticks. */
 static OSTime retrace_time(u32 n) { return (OSTime)(n - 1) * (OS_CPU_COUNTER / OS_VI_GUEST_HZ); }
@@ -125,7 +125,7 @@ void n64c_vi_retrace(void)
         vi.current = vi.next;
         vi.swap_pending = 0;
     }
-    /* osViSetEvent changes the period from the next delivery on, not the phase: count down, then reload. */
+    /* n64c_vi_set_event changes the period from the next delivery on, not the phase: count down, then reload. */
     if (--vi.remaining == 0) {
         vi.notify_pending = 1;
         vi.remaining = vi.every;

@@ -164,14 +164,14 @@ int main(void)
     expect("last_gfx_task_runs", "g");
     check("last_gfx_done_message", drain_done() == 101);
     check("task_owes_nothing", g.state == 0 && !sc.curRSPTask && !sc.curRDPTask);
-    check("swap_requested", osViGetNextFramebuffer() == fba);
+    check("swap_requested", n64c_vi_next_framebuffer() == fba);
 
     OSScTask first = task(M_GFXTASK, OS_SC_NEEDS_RSP | OS_SC_NEEDS_RDP, fbb);
     n64c_host_record(&first); n64c_host_record(&first.list);
     submit(&first);
     settle();
     expect("first_of_two_runs", "g");
-    check("first_of_two_silent", drain_done() == 0 && osViGetNextFramebuffer() == fba);
+    check("first_of_two_silent", drain_done() == 0 && n64c_vi_next_framebuffer() == fba);
 
     /* both queued behind one command: audio goes first, then graphics once the RSP frees */
     OSScTask g2 = task(M_GFXTASK, GFX_LAST, fbb), a = task(M_AUDTASK, OS_SC_NEEDS_RSP, 0);

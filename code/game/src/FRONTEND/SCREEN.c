@@ -76,7 +76,7 @@ extern unsigned short g_frontendVideoModeId;
 extern Modep g_frontendVideoMode;
 extern Modep g_videoModeLabels[];
 
-extern void osViSetMode(void *);
+extern void n64c_vi_set_mode(void *);
 /* VI start registers (hStart, vStart) hold the first pixel/line in the high half and the last in the low half. */
 /* Resizes the selected VI mode (table g_videoModeLabels[g_frontendVideoModeId], copied to g_frontendVideoMode) to width x height around its
  * horizontal and field centres moved by (x, y), shrinks the active area by the borders, rescales X and Y, clamps the
@@ -129,7 +129,7 @@ void Frontend_SetVideoViewport(s32 width, s32 height, s32 x, s32 y, s32 borderX,
     mode->comRegs.hStart = ((u32)hFirst << 16) | hLast;
     mode->fldRegs[0].vStart = ((u32)vFirst[0] << 16) | vLast[0];
     mode->fldRegs[1].vStart = ((u32)vFirst[1] << 16) | vLast[1];
-    osViSetMode(mode);
+    n64c_vi_set_mode(mode);
 }
 
 /* 8040B45C_22.CPP */

@@ -18,7 +18,7 @@ extern s32 g_frontendCurrentVideoModeIndex;
 extern char g_videoModeDefaultLabel[], g_videoModeLabels[];
 extern f32 g_Setn64Initializemode17creditsWords1;
 extern void *g_Setn64ConfigurevideoandentermodeusPointerWords1[];
-extern void osViSetMode(void *);
+extern void n64c_vi_set_mode(void *);
 extern void n64c_vi_set_y_scale(f32);
 extern void n64c_vi_set_special_features(s32);
 extern void Cinema_EndSequence(void);
@@ -32,7 +32,7 @@ void SetN64_ConfigureVideoAndEnterModeUs(char *state) {
         if (g_frontendCurrentVideoModeIndex == 0) {
             label = g_videoModeLabels;
         }
-        osViSetMode(label);
+        n64c_vi_set_mode(label);
         n64c_vi_set_y_scale(g_Setn64Initializemode17creditsWords1);
         n64c_vi_set_special_features(2);
     }

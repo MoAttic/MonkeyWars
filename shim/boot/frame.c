@@ -109,7 +109,7 @@ static void first_graphics(const OSTask *task)
     void *data_ptr = NULL;
     task_data(task, &dl_word, &data_ptr, &data_size);
     fprintf(stderr,"boot-gfx: first submit seq=%u retrace=%u data=0x%08x bytes=%u audio_before=%u\n",
-            frame.submitted,osViGetRetraceCount(),dl_word,data_size,audio_count());
+            frame.submitted,n64c_vi_retrace_count(),dl_word,data_size,audio_count());
     if (n64c_trace_event) n64c_trace_event("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
@@ -454,7 +454,7 @@ static void present(void *fb,void *user)
     n64c_f3d_vi_scanout(frame.f3d,scanout);
     if (live_running) n64c_frame_rig_shot();
     if (!live_running && !n64c_f3d_events(frame.f3d)) frame.closed=1;
-    if (frame.capture_retrace && osViGetRetraceCount()==frame.capture_retrace)
+    if (frame.capture_retrace && n64c_vi_retrace_count()==frame.capture_retrace)
         n64c_f3d_window_capture_arm(frame.f3d);
     /* Decide which picture to swap after all tasks and the VI latch have been observed. */
     if (!(live_running && unlock.on) && !flip_vi(physical)) frame.closed=1;
@@ -467,7 +467,7 @@ static void present(void *fb,void *user)
     }
     if (fb && frame.tasks && !frame.shown++)
         fprintf(stderr,"boot-step: first presentation retrace=%u surface=0x%08x tasks=%u\n",
-                osViGetRetraceCount(),physical,frame.tasks);
+                n64c_vi_retrace_count(),physical,frame.tasks);
 }
 /* What the window shows once the run has stopped: the VI's last image under the stop's own status text,
  * in both buffers of the double-buffered window, so it stays on screen while a debugger holds the process. */
@@ -475,7 +475,7 @@ static void show_stop(const char *symbol)
 {
     char text[256];
     snprintf(text,sizeof text,"BOOT STOP\n%s\nRETRACE %u TASKS %u",symbol ? symbol : "?",
-             osViGetRetraceCount(),frame.tasks);
+             n64c_vi_retrace_count(),frame.tasks);
     n64c_frame_rig_view(1);
     u32 physical=frame.presented ? n64c_memory_physical(frame.presented) : 0;
     for (int i=0;i<2;i++) (void)n64c_f3d_present_text(frame.f3d,physical,text);
@@ -1004,7 +1004,7 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
 {
     if (!path || !retrace || !frame.f3d || !fits_gpu_limits(frame.f3d,width,height)) return 0;
     frame.capture_retrace=retrace;
-    while (osViGetRetraceCount()<retrace && !n64c_wake_requested()) {
+    while (n64c_vi_retrace_count()<retrace && !n64c_wake_requested()) {
         const int alive=run_guest_tick(0);
         if (alive<0) { frame.capture_retrace=0;return 0; }
         if (!alive) {
@@ -1015,7 +1015,7 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
         telemetry_frame_done();
     }
     frame.capture_retrace=0;
-    if (osViGetRetraceCount()!=retrace || !frame.tasks || !frame.presented) {
+    if (n64c_vi_retrace_count()!=retrace || !frame.tasks || !frame.presented) {
         fprintf(stderr,"boot-frame: no accepted presentation at retrace %u\n",retrace);
         return 0;
     }
@@ -1295,7 +1295,7 @@ static void fps_report(const char *why,u32 speed)
     if (wall<=0) return;
     n64c_frame_rig_report();
     fprintf(stderr,"boot-fps: %s unlock=%d speed=%u retrace=%u wall=%.2f presented=%llu (%.1f/s) game=%llu (%.1f/s) interpolated=%llu\n",
-            why,unlock.on,speed,osViGetRetraceCount(),wall,unlock.flips,unlock.flips/wall,
+            why,unlock.on,speed,n64c_vi_retrace_count(),wall,unlock.flips,unlock.flips/wall,
             (unsigned long long)frame.tasks,frame.tasks/wall,unlock.interpolated);
 }
 void n64c_boot_run_ended(void)
@@ -1421,12 +1421,12 @@ int n64c_boot_frame_live(void)
 
         int clock_reanchored=0;
         if (speed!=1 && n64c_tas_live_taken()) {
-            fprintf(stderr,"boot-frame: live input: real time from retrace %u\n",osViGetRetraceCount());
+            fprintf(stderr,"boot-frame: live input: real time from retrace %u\n",n64c_vi_retrace_count());
             speed=live_speed=1;
             clock_reanchored=1;
         }
         if (speed!=run_speed && n64c_tas_live_released()) {
-            fprintf(stderr,"boot-frame: live input released: speed %u from retrace %u\n",run_speed,osViGetRetraceCount());
+            fprintf(stderr,"boot-frame: live input released: speed %u from retrace %u\n",run_speed,n64c_vi_retrace_count());
             speed=live_speed=run_speed;
             clock_reanchored=1;
         }
@@ -1507,7 +1507,7 @@ int n64c_boot_frame_live(void)
                 n64c_boot_stopped();
             }
             if (!alive) {
-                fprintf(stderr,"boot-frame: no live original threads at retrace %u\n",osViGetRetraceCount());
+                fprintf(stderr,"boot-frame: no live original threads at retrace %u\n",n64c_vi_retrace_count());
                 return 0;
             }
             N64C_ZONE(zv,"view-write");
@@ -1515,7 +1515,7 @@ int n64c_boot_frame_live(void)
             N64C_ZONE_END(zv);
             if (sim_n%600==0) {
                 fps_report("running",speed);
-                fprintf(stderr,"boot-step: retrace=%u tasks=%u audio=%u commands=%llu\n",osViGetRetraceCount(),
+                fprintf(stderr,"boot-step: retrace=%u tasks=%u audio=%u commands=%llu\n",n64c_vi_retrace_count(),
                         frame.tasks,audio_count(),(unsigned long long)frame.commands);
             }
             ran_sim_tick=1;
@@ -1563,7 +1563,7 @@ int n64c_boot_frame_live(void)
     live_running=0;
     fps_report("closed",speed);
     n64c_frame_rig_live_close();
-    fprintf(stderr,"boot-frame: window closed at retrace %u\n",osViGetRetraceCount());
+    fprintf(stderr,"boot-frame: window closed at retrace %u\n",n64c_vi_retrace_count());
     return 1;
 }
 void n64c_boot_frame_close(void)

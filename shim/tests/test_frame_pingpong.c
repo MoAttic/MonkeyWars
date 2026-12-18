@@ -189,7 +189,7 @@ static void guest_worker(void *arg)
 {
     uint8_t *ram = arg;
     OSMesg msg;
-    osViSetEvent(&vi_q, (OSMesg){.data32 = 1}, 1);
+    n64c_vi_set_event(&vi_q, (OSMesg){.data32 = 1}, 1);
     for (;;) {
         osRecvMesg(&vi_q, &msg, OS_MESG_BLOCK);
         gfx_task.type = M_GFXTASK;

@@ -58,7 +58,7 @@ func_802B3D10_de	func	unidentified (libgultra_inferred)	identify first (F2)	afte
 alCSeqNew	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	open
 func_802AFF30_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
 func_802AFEB0_de	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
-func_802BA6B0_de	func	OS VI	n64c_vi.c (osViSetMode: VI register set)	Sys_ present + Com_ tick	port-fork	removed
+func_802BA6B0_de	func	OS VI	n64c_vi.c (n64c_vi_set_mode: VI register set)	Sys_ present + Com_ tick	port-fork	removed
 __osSiRawStartDma	func	controller/pak (SI)	n64c_cont.c (controller, EEPROM and Pak files) + n64c_pi.c (PI DMA, typed endian fixup); n64c_memory.c/n64c_mmio.c (native KSEG windows, PI/VI/AI/SI register dispatch)	In_ state; Sys_ save file	port-fork	open
 __osInsertTimer	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802BA910_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	removed

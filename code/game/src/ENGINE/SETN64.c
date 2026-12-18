@@ -122,7 +122,6 @@ extern s32 g_schedulerFrameQueueReadIndex;
 extern s32 g_schedulerPendingFramebuffer;
 #if defined(VERSION_US_REV1)
 extern char addrLow_Tengine_QueryArtsendOverride[];
-extern char g_debugLinkNotificationQueue[];
 extern void Libultra_SetDebugLinkCallback(void *segment);
 #endif
 extern void osViBlack(s32 active);
@@ -199,7 +198,6 @@ void SetN64_RunGameLoop(GameSession *session) {
     SetN64_InitFrameRing((RenderState *)session);
 #if defined(VERSION_US_REV1)
     Libultra_SetDebugLinkCallback(addrLow_Tengine_QueryArtsendOverride);
-    osSendMesg((OSMesgQueue *)g_debugLinkNotificationQueue, (OSMesg)0xBEEFDEAD, 0);
 #endif
     for (i = 0; i < g_renderFrameBufferCount; i++) {
 #if __SIZEOF_POINTER__ > 4

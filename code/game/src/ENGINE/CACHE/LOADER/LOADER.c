@@ -195,19 +195,14 @@ void Cartridge_SubmitReadChunks(struct CartridgeReadWorker *worker, u32 source, 
 #include "COMMON/CARTRIDGEREADWORKER.H"
 #include "TYPES.H"
 #include "n64c_guest_os.h"
-/* Cartridge read thread loop: waits on the manager's request queue; a 0xBEEFDEAD message arms a
- * periodic timer that posts 0xDEADBEEF, a 0xDEADBEEF tick runs Libultra_RunDebugLinkCommands when TextLoad_IsArtsendTexturePreviewEnabled
- * reports work, and any other message is a read request whose buffer is invalidated, read from the
- * device through __osPiRawStartDma, awaited on the completion queue, flushed, acknowledged to its reply
+/* Cartridge read thread loop: waits on the manager's request queue; every message is a read request that is
+ * read from the device through __osPiRawStartDma, awaited on the completion queue, acknowledged to its reply
  * queue when one is given and finally retired through Cartridge_ReleaseReadRequest. */
 
 
 
 
 
-extern void osSetTimer(void *, u64, u64, void *, void *);
-extern int TextLoad_IsArtsendTexturePreviewEnabled(void);
-extern void Libultra_RunDebugLinkCommands(void);
 extern s32 __osPiRawStartDma(s32, u32, void *, u32);
 extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
 
@@ -215,53 +210,35 @@ extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
 
 #if __SIZEOF_POINTER__ > 4
 void Cartridge_RunReadWorkerRev1(struct CartridgeReadWorker *worker) {
-    struct OSTimer_s timer;
     struct CartridgeReadRequest *request;
     OSMesg msg;
     OSMesg done;
 
     for (;;) {
         osRecvMesg(&worker->requestQueueStorage, &msg, 1);
-        if (msg == 0xBEEFDEADu) {
-            osSetTimer(&timer, 0, 3750000, &worker->requestQueueStorage, (void *)0xDEADBEEFu);
-        } else if (msg == 0xDEADBEEFu) {
-            if (TextLoad_IsArtsendTexturePreviewEnabled() != 0) {
-                Libultra_RunDebugLinkCommands();
-            }
-        } else {
-            request = GUEST_PTR(msg, struct CartridgeReadRequest *);
-            __osPiRawStartDma(0, request->devAddr, GUEST_GET(request->buffer, void *), request->size);
-            osRecvMesg(&worker->completionQueueStorage, &done, 1);
-            if (GUEST_GET_WORD(request->replyQueue) != 0) {
-                osSendMesg(GUEST_GET(request->replyQueue, struct OSMesgQueue *), (OSMesg)GUEST_GET_WORD(request->replyMsg), 1);
-            }
-            Cartridge_ReleaseReadRequest(GUEST_WORD(s32, worker), request);
+        request = GUEST_PTR(msg, struct CartridgeReadRequest *);
+        __osPiRawStartDma(0, request->devAddr, GUEST_GET(request->buffer, void *), request->size);
+        osRecvMesg(&worker->completionQueueStorage, &done, 1);
+        if (GUEST_GET_WORD(request->replyQueue) != 0) {
+            osSendMesg(GUEST_GET(request->replyQueue, struct OSMesgQueue *), (OSMesg)GUEST_GET_WORD(request->replyMsg), 1);
         }
+        Cartridge_ReleaseReadRequest(GUEST_WORD(s32, worker), request);
     }
 }
 #else
 #line 156
 void Cartridge_RunReadWorkerRev1(s32 cartridgeReadWorker) {
-    struct OSTimer_s timer;
     struct CartridgeReadRequest *request;
     void *done;
 
     for (;;) {
         osRecvMesg(&((struct CartridgeReadWorker *)(cartridgeReadWorker))->requestQueueStorage, &request, 1);
-        if (request == (struct CartridgeReadRequest *)0xBEEFDEAD) {
-            osSetTimer(&timer, 0, 3750000, &((struct CartridgeReadWorker *)(cartridgeReadWorker))->requestQueueStorage, (void *)0xDEADBEEF);
-        } else if (request == (struct CartridgeReadRequest *)0xDEADBEEF) {
-            if (TextLoad_IsArtsendTexturePreviewEnabled() != 0) {
-                Libultra_RunDebugLinkCommands();
-            }
-        } else {
-            __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
-            osRecvMesg(&((struct CartridgeReadWorker *)(cartridgeReadWorker))->completionQueueStorage, &done, 1);
-            if (request->replyQueue != 0) {
-                osSendMesg(request->replyQueue, request->replyMsg, 1);
-            }
-            Cartridge_ReleaseReadRequest(cartridgeReadWorker, request);
+        __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
+        osRecvMesg(&((struct CartridgeReadWorker *)(cartridgeReadWorker))->completionQueueStorage, &done, 1);
+        if (request->replyQueue != 0) {
+            osSendMesg(request->replyQueue, request->replyMsg, 1);
         }
+        Cartridge_ReleaseReadRequest(cartridgeReadWorker, request);
     }
 }
 #endif

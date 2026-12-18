@@ -18,6 +18,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/QUICKPLAY.H"
 
 extern void Frontend_StartQuickplay(void);
 extern void Frontend_StartQuickplayPlayers(int humans);
@@ -113,6 +114,16 @@ void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMat
     (void)character; (void)variant; (void)setup;
 }
 void NativeQuickMatch_ClearIntroOverlay(void) { note("clear-quick-intro"); }
+static int (*registered_melee_reader)(int character);
+void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character)) { registered_melee_reader = melee_only; }
+static int next_map_arena;
+int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena)
+{
+    (void)arena_count;
+    *kind = 1;
+    *arena = ++next_map_arena;
+    return 1;
+}
 int ScenarioSetup_GetCategoryEntryCount(int index) { (void)index; return 5; }
 
 static int cup_category = 7;
@@ -249,6 +260,19 @@ int main(void)
     mock_enhanced_menus = 0;
     Frontend_StartQuickplay();
     assert(last_screen == 25);
+    /* The draw reads the character data: a model whose slots hold melee weapons alone is melee only. */
+    assert(registered_melee_reader != NULL && !registered_melee_reader(11) && !registered_melee_reader(99));
+    {
+        s32 saved[8];
+        memcpy(saved, quickplay_models[1].slots, sizeof saved);
+        memset(quickplay_models[1].slots, 0, sizeof saved);
+        assert(!registered_melee_reader(12)); /* no weapon at all is not melee only */
+        quickplay_models[1].slots[0] = WEAPON_MODEL_ID_BASE + 1; /* the raptor claw */
+        assert(registered_melee_reader(12));
+        quickplay_models[1].slots[2] = WEAPON_MODEL_ID_BASE + 5; /* and a ranged weapon */
+        assert(!registered_melee_reader(12));
+        memcpy(quickplay_models[1].slots, saved, sizeof saved);
+    }
     assert(!strcmp(call_log, "seat,stage,switch-25"));
     assert(cup_category == -1 && stage_kind == 1 && stage_arena == 102);
     assert(g_gameSettings.controllerMode == 0);

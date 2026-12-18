@@ -117,6 +117,20 @@ typedef struct NativeQuickMatchSetup {
 } NativeQuickMatchSetup;
 /* Draws a setup. arena_count(kind) is the number of entries in the kind's arena list. Returns 0 when it is refused. */
 int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int kind));
+/* Registers the reader of the character data the draw weighs: nonzero for a character whose weapon slots hold melee
+ * weapons alone. A melee only character is drawn less often. */
+void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character));
+/* Steps the running Quickmatch match to the next map of its type's series. Returns 1 with the type and the one based
+ * arena entry, 0 when no Quickmatch match runs. */
+int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena);
+/* Starts the next Quickmatch match, as the Quickmatch row does. */
+void Frontend_StartNextQuickmatch(void);
+/* Starts the running Quickmatch match's next map. Returns 1 when it started. */
+int Frontend_StartQuickmatchNextMap(void);
+/* Nonzero while the running match was started by Quickmatch. */
+int Menu_IsQuickmatchMatch(void);
+/* The Quickmatch results screen: Save leaves, Continue reads Next Match, and the two rows sit centered with even spacing. */
+void NativeOptions_LayoutQuickmatchResults(void *root, int next_id, int save_id, int quit_id);
 /* Writes the player's drawn model to the game log, with the rest of the setup. */
 void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup);
 /* Clears the active Quickplay intro overlay state when starting a non-Quickplay match. */

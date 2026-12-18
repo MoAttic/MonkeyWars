@@ -286,6 +286,13 @@ static int quickplay_arena_count(int kind) {
     return ScenarioSetup_GetCategoryEntryCount(kind) - 1;
 }
 
+/* The character data the draw weighs: the character's model lists its weapons by slot, and one whose slots hold melee
+ * weapons alone is drawn less often. A model the world does not hold counts as armed. */
+static int quickplay_character_is_melee_only(int character) {
+    const struct Model *model = Scene_FindActorDefinition(&g_world, 11, character);
+    return model != 0 && Weapon_SlotsAreMeleeOnly(model->slots, 8);
+}
+
 /* Quickplay builds the match a player would build in multiplayer, drawn at random (NativeQuickMatch_Roll): the type, a
  * discrete win condition of that type, the arena, 4 minus humans bots, every weapon switch on, and four deduplicated
  * characters drawn from all 17 playable models regardless of profile unlock state. The bots still draw their difficulty
@@ -296,10 +303,28 @@ static int quickplay_arena_count(int kind) {
 void Frontend_StartQuickplayPlayers(int humans) {
     NativeQuickMatchSetup setup;
 
+    NativeQuickMatch_SetCharacterData(quickplay_character_is_melee_only);
     if (!NativeQuickMatch_Roll(&setup, quickplay_arena_count)) {
         return;
     }
     Frontend_StartQuickplaySetup(humans, &setup, -1);
+}
+
+/* The next Quickmatch match after the results: a fresh draw for one player, as the Quickmatch row starts it. */
+void Frontend_StartNextQuickmatch(void) {
+    Frontend_StartQuickplayPlayers(1);
+}
+
+/* Skip Map in a Quickmatch match: the match ends and the next map of its type's arena series starts with the same
+ * rule, characters and limits. Returns 1 when it started. */
+int Frontend_StartQuickmatchNextMap(void) {
+    int kind, arena;
+
+    if (!NativeQuickMatch_NextMap(quickplay_arena_count, &kind, &arena)) {
+        return 0;
+    }
+    Random_SetSelectedStage(kind, ScenarioSetup_ResolveArenaFromSelection(kind, arena));
+    return 1;
 }
 
 /* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's

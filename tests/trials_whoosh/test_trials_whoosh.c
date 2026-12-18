@@ -160,6 +160,12 @@ void Cinema_ReleaseSequenceContext(void) {}
 void ScenarioSetup_ResetSelectionIndicators(void) {}
 void Menu_ReleaseOptionsScene(void) {}
 void NativeQuickMatch_ClearIntroOverlay(void) {}
+void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character)) { (void)melee_only; }
+int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena)
+{
+    (void)arena_count; (void)kind; (void)arena;
+    return 0;
+}
 void Stage_StartConfiguredMatch(void) { ++matches_started; }
 void Control_SetControllerMode(s32 mode) { mode_after_match = mode; }
 

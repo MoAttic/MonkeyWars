@@ -1275,6 +1275,8 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
      * at once) unless the display outruns the cap twice over. From then on the pictures go on the slots of the cap held
      * to the refresh (n64c_vsync_unheld_hz). A display that refreshes faster than it reads (a phone that reads 60 Hz and
      * swaps at 120 Hz) still completes one picture a refresh and keeps its own rate. */
+    /* One quick pair is not enough: a burst of queued swaps after a stall or a return to the front would latch the
+     * slot pacing for good. It takes N64C_SWAP_OUTRUN_STREAK quick pairs in a row. */
     pacer->outrun_streak=present_now.vrr ? 0 : n64c_swap_outrun_streak(pacer->outrun_streak,prior_ns,after_ns,cap_hz);
     if (pacer->outrun_streak>=N64C_SWAP_OUTRUN_STREAK) {
         pacer->unheld_hz=unheld_hz;

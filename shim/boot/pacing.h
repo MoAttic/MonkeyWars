@@ -105,8 +105,9 @@ static inline long long n64c_rate_period_min_ns(uint32_t hz)
 
 /* One swap that returns inside the shortest period of the cap proves nothing: a queued swap after a stall, or the first
  * ones after the app returns to the front, return at once while the display still paces the rest. The swaps outrun the
- * cap only when this many in a row did, and any swap that waited starts the count again. */
-enum { N64C_SWAP_OUTRUN_STREAK = 8 };
+ * cap only when this many pairs in a row did (a queue of two or three swaps clears in fewer), and any swap that waited
+ * starts the count again. */
+enum { N64C_SWAP_OUTRUN_STREAK = 4 };
 static inline uint32_t n64c_swap_outrun_streak(uint32_t streak,long long prior_ns,long long after_ns,uint32_t cap_hz)
 {
     const int quick=cap_hz && prior_ns>0 && after_ns-prior_ns<n64c_rate_period_min_ns(cap_hz);

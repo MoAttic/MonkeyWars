@@ -493,6 +493,13 @@ void check_split_frame_cost(N64cF3d* f3d, const N64cGfxMem& mem, std::vector<uin
 
 int main(int argc, char** argv)
 {
+    // This test prices the seal of a frame the same pictures were drawn before: the kept seal of a range that comes back
+    // has its own tests, and would turn a seal copy into a restore.
+#ifdef _WIN32
+    _putenv_s("RAGE_SEAL_CACHE", "0");
+#else
+    setenv("RAGE_SEAL_CACHE", "0", 1);
+#endif
     N64cF3dConfig config{};
     config.shaders = argc > 1 ? argv[1] : nullptr;
     config.settings = argc > 2 ? argv[2] : nullptr;

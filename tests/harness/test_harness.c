@@ -373,7 +373,7 @@ static void test_script(void)
 typedef struct {
     HarnessView view;
     unsigned held;
-    int row;    /* the Pause Menu's focused row, 1 based: Resume, Options, the confirmation */
+    int row;    /* the Pause Menu's focused row, 1 based: Resume, Options, Skip Map, the confirmation */
     int leaks;  /* B out of the tabbed options keeps the small mode */
     int opened; /* times the tabbed options opened */
 } FakePause;
@@ -403,7 +403,7 @@ static void fake_pause_step(FakePause *g, HarnessScript *s, const HarnessPad pad
             g->view.screen_w = 284, g->view.screen_h = 222;
             ++g->opened;
         }
-        if ((pressed & HARNESS_A) && g->row == 3) g->view.owner = HARNESS_OWNER_CONFIRM;
+        if ((pressed & HARNESS_A) && g->row == 4) g->view.owner = HARNESS_OWNER_CONFIRM;
         break;
     case HARNESS_OWNER_TABBED_OPTIONS:
         if (pressed & HARNESS_B) {

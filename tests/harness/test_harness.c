@@ -391,11 +391,19 @@ static void test_pause_screen_size(void)
     /* A game that restores the match's video mode passes, through the tabbed options, a resume and a third pause. */
     FakePause sound = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 284, 222}};
     harness_script_begin(&script, pause);
+    int measured_polls = 0, measured_owner = -1;
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
         harness_script_poll(&script, &sound.view, pads);
         fake_pause_step(&sound, &script, pads);
+        if (script.measuring) {
+            ++measured_polls;
+            measured_owner = sound.view.owner;
+        }
     }
     CHECK(script.status == HARNESS_PASSED, "pause with the mode restored: %s", script.failure);
+    /* The pause pictures are timed: a window opens while the Pause Menu holds. */
+    CHECK(measured_polls > 0 && measured_owner == HARNESS_OWNER_PAUSE_ROOT, "pause measured %d polls under owner %d",
+          measured_polls, measured_owner);
     CHECK(sound.opened == 1 && harness_script_visited(&script, HARNESS_OWNER_TABBED_OPTIONS) &&
               harness_script_visited(&script, HARNESS_OWNER_CONFIRM),
           "tabbed options opened %d", sound.opened);

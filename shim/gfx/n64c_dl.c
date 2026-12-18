@@ -738,6 +738,7 @@ static const uintptr_t *ndc_end(Ctx *c, Emit *e)
     for (int k = 0; k < g->p_count; k++)
         emit(e, g->p_cmds[k][0], g->p_cmds[k][1]);
     emit(e, (uint32_t)OP_ENDDL << 24, 0);
+    c->stats->generated += (uint32_t)e->n;
     return e->out;
 }
 

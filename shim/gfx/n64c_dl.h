@@ -63,6 +63,8 @@ extern "C" {
 #define N64C_DL_MARKER UINT32_C(0xFD000000)
 /* A tagged no-op the game writes into its own list (n64c_dl_tags.h) becomes the same marker for the renderer. */
 enum { N64C_DL_MENU_BEGIN = 5, N64C_DL_MENU_END = 6, N64C_DL_WEAPON_BEGIN = 7, N64C_DL_WEAPON_END = 8 };
+/* A run of native draw tags becomes one marker whose second word is this base plus the run's length. */
+#define N64C_DL_NATIVE_DRAW_BASE UINT32_C(0x40000000)
 typedef struct N64cGfxMem {
     const uint8_t *base;
     uint32_t mask;

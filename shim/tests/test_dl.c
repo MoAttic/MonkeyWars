@@ -631,6 +631,31 @@ static void test_weapon_tags_in_the_list(void)
     }
     n64c_dl_arena_free(&arena);
 }
+/* A run of adjacent native draw tags becomes one marker naming the run, at the run's first slot, in list order. */
+static void test_native_draw_tags_become_runs(void)
+{
+    N64cGfxMem mem = begin(0);
+    at = 0x1000;
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
+    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3040);
+    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+    cmd(0xDFu << 24, 0);
+    N64cDlArena arena = {0};
+    N64cDlStats st;
+    const uintptr_t *root = n64c_dl_translate(&mem, 0x1000, &arena, &st, NULL);
+    CHECK(root != NULL && st.bad == 0);
+    if (root) {
+        CHECK(root[2] == N64C_DL_MARKER && root[3] == N64C_DL_NATIVE_DRAW_BASE + 3);
+        CHECK(op(root + 4) == 0x00 && root[5] == 0 && op(root + 6) == 0x00 && root[7] == 0);
+        CHECK(op(root + 8) == 0xDA);
+        CHECK(root[10] == N64C_DL_MARKER && root[11] == N64C_DL_NATIVE_DRAW_BASE + 1);
+        CHECK(op(root + 12) == 0xDF);
+    }
+    n64c_dl_arena_free(&arena);
+}
 static void test_texrect_passthrough(void)
 {
     N64cGfxMem mem = begin(0);
@@ -1118,6 +1143,7 @@ int main(void)
     test_inherited_color_image();
     test_matrix_hook();
     test_weapon_tags_in_the_list();
+    test_native_draw_tags_become_runs();
     test_zero_dxt_golden();
     test_zero_dxt_draw_state();
     test_zero_dxt_cache();

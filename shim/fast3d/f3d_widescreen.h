@@ -795,6 +795,8 @@ extern thread_local unsigned g_wide_border;     // WideNone, or the side of the 
 extern thread_local void (*g_world_boundary)(bool begin);
 inline thread_local void (*g_menu_boundary)(bool begin) = nullptr; // the menu cover's rock and frame sides
 extern thread_local bool g_wide_full_rect;
+// The renderer's handler for a native draw marker: draws the next count queued native draws in list order.
+inline thread_local void (*g_native_draw)(uint32_t count) = nullptr;
 // A panel span (n64c_f3d_panel_begin): the begin marker names the panel's slot in the run's panel table (g_wide_panels,
 // filled from the task's panel spans before the run), the end marker closes it. A HUD span declared inside a split
 // screen panel names its edge with the panel HUD markers: it moves by the panel's pillar, and only while a panel is

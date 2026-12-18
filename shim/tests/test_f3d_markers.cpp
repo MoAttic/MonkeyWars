@@ -178,10 +178,25 @@ void menu_cover_and_world_payloads_never_cross()
     check(frame.rocks == 1 && frame.frame_sides == 1, "the menu cover draws its rock and its frame sides once");
     check(!frame.world, "the world span is closed at the end of the frame");
 }
+
+// A run of native draws is one marker above every other payload: its length reads back and no other span reaches it.
+void native_draw_runs_never_cross_other_payloads()
+{
+    check(N64c::MarkerKindOf(N64c::kNativeDrawBase) == N64c::MarkerKind::None, "a run of no draws is no marker");
+    for (uintptr_t run : {(uintptr_t)1, (uintptr_t)2, (uintptr_t)764, (uintptr_t)0x10000, (uintptr_t)0x3fffffff}) {
+        const uintptr_t marker = N64c::kNativeDrawBase + run;
+        check(N64c::MarkerKindOf(marker) == N64c::MarkerKind::NativeDraw, "a native draw run is a native draw marker");
+        check(marker - N64c::kNativeDrawBase == run, "the run length reads back from the payload");
+    }
+    check(N64c::MarkerKindOf(N64c::kNativeDrawLast + 1) == N64c::MarkerKind::None, "a payload past the runs is no marker");
+    for (uintptr_t marker = 0; marker < kPayloadSweepEnd; ++marker)
+        check(N64c::MarkerKindOf(marker) != N64c::MarkerKind::NativeDraw, "no span payload is a native draw run");
+}
 } // namespace
 
 int main()
 {
+    native_draw_runs_never_cross_other_payloads();
     every_payload_is_unique_and_reserved();
     menu_font_and_border_payloads_never_cross();
     interpreter_switch_keeps_spans_apart();

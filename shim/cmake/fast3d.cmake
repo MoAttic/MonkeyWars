@@ -298,7 +298,10 @@ fast3d_patch("        d->z = z;
 fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
         const uintptr_t n64c_marker = cmd->words.w1;
         const N64c::MarkerKind n64c_kind = N64c::MarkerKindOf(n64c_marker);
-        if (N64c::MarkerFlushesBatch(n64c_kind)) gfx->Flush();
+        if (N64c::MarkerFlushesBatch(n64c_kind)) {
+            N64c::g_flush_cause = N64c::FlushMarker;
+            gfx->Flush();
+        }
         switch (n64c_kind) {
         case N64c::MarkerKind::Hud:
             N64c::g_wide_hud_anchor =
@@ -422,6 +425,7 @@ ${texture_resolve}")
         }
     }
     if (dyn_3d != N64c::g_dyn_draw_active) {
+        N64c::g_flush_cause = N64c::FlushDynamicLight;
         Flush();
         N64c::g_dyn_draw_active = dyn_3d;
     }
@@ -456,6 +460,7 @@ ${texture_resolve}")
             rect_in_tile_s, rect_in_tile_t);
     }
     if (enhance_2d != N64c::g_2d_enhance_active || (enhance_2d && N64c::Draw2DStateChanged(next_2d))) {
+        N64c::g_flush_cause = N64c::FlushDraw2D;
         Flush();
         N64c::ApplyDraw2DState(enhance_2d, next_2d);
     }
@@ -545,6 +550,7 @@ fast3d_patch("        gfx_step();\n    }\n\n    Flush();\n    mGfxFrameBuffer = 
         }
     }
 
+    N64c::g_flush_cause = N64c::FlushFrameEnd;
     Flush();
     mGfxFrameBuffer = 0;\n")
 # The draws the interpreter submits, counted by the command that caused them (f3d_widescreen.h g_opcode_slot).
@@ -553,6 +559,7 @@ fast3d_patch("    if (mBufVboLen > 0) {\n        mRapi->SetCurrentPrimDepth((flo
         if (N64c::g_opcode_timing) {
             N64c::g_opcode_flushes[N64c::g_opcode_slot]++;
             N64c::g_opcode_flush_tris[N64c::g_opcode_slot] += (uint64_t)mBufVboNumTris;
+            N64c::g_flush_cause_all[N64c::g_flush_cause]++;
             if (N64c::g_opcode_slot == 0xE4u)
                 N64c::g_flush_cause_count[N64c::g_flush_cause]++;
         }
@@ -580,6 +587,16 @@ fast3d_patch("    if (prg != mRenderingState.mShaderProgram) {\n        Flush();
     "    if (prg != mRenderingState.mShaderProgram) {\n        N64c::g_flush_cause = N64c::FlushShader;\n        Flush();")
 fast3d_patch("    if (use_alpha != mRenderingState.alpha_blend) {\n        Flush();"
     "    if (use_alpha != mRenderingState.alpha_blend) {\n        N64c::g_flush_cause = N64c::FlushAlpha;\n        Flush();")
+fast3d_patch("    if (depth_test_and_mask != mRenderingState.depth_test_and_mask) {\n        Flush();"
+    "    if (depth_test_and_mask != mRenderingState.depth_test_and_mask) {\n        N64c::g_flush_cause = N64c::FlushDepth;\n        Flush();")
+fast3d_patch("    if (zmode_decal != mRenderingState.decal_mode) {\n        Flush();"
+    "    if (zmode_decal != mRenderingState.decal_mode) {\n        N64c::g_flush_cause = N64c::FlushDecal;\n        Flush();")
+fast3d_patch("    Flush();\n    mPrevCombiner = mColorCombinerPool.insert("
+    "    N64c::g_flush_cause = N64c::FlushCombiner;\n    Flush();\n    mPrevCombiner = mColorCombinerPool.insert(")
+fast3d_patch("            Flush();\n            mRapi->SelectTextureFb(fbIt->second);\n"
+    "            N64c::g_flush_cause = N64c::FlushFramebufferTexture;\n            Flush();\n            mRapi->SelectTextureFb(fbIt->second);\n")
+fast3d_patch("    if (++mBufVboNumTris == MAX_TRI_BUFFER) {\n        // if (++mBufVbo_num_tris == 1) {\n        Flush();"
+    "    if (++mBufVboNumTris == MAX_TRI_BUFFER) {\n        // if (++mBufVbo_num_tris == 1) {\n        N64c::g_flush_cause = N64c::FlushBufferFull;\n        Flush();")
 # The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
 fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
         "void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements,
@@ -654,6 +671,7 @@ fast3d_patch("        if (memcmp(&mRdp->viewport, &mRenderingState.viewport, siz
         }"
     "        const XYWidthHeight n64c_viewport = N64c::WidePanelViewport(mRdp->viewport, N64C_WIDE_PANEL_PLACE);
         if (memcmp(&n64c_viewport, &mRenderingState.viewport, sizeof(n64c_viewport)) != 0) {
+            N64c::g_flush_cause = N64c::FlushViewport;
             Flush();
             mRapi->SetViewport(n64c_viewport.x, n64c_viewport.y, n64c_viewport.width, n64c_viewport.height);
             mRenderingState.viewport = n64c_viewport;
@@ -806,6 +824,7 @@ fast3d_patch("        if (memcmp(&mRdp->scissor, &mRenderingState.scissor, sizeo
                                  mFbActive ? (float)mActiveFrameBuffer->second.applied_height : (float)mCurDimensions.height,
                                  n64c_wide_bottom ? 1.0f : N64C_WIDE_KY);
         if (memcmp(&scissor, &mRenderingState.scissor, sizeof(scissor)) != 0) {
+            N64c::g_flush_cause = N64c::FlushScissor;
             Flush();
             mRapi->SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
             mRenderingState.scissor = scissor;
@@ -820,6 +839,7 @@ fast3d_patch("        bool isFullScreen = (ulx <= 0 && uly <= 0 && lrx >= (int32
     "        bool isFullScreen = (ulx <= 0 && uly <= 0 && lrx >= (int32_t)(mNativeDimensions.width - 1) * 4 &&
                              lry >= (int32_t)(mNativeDimensions.height - 1) * 4);
         if (isFullScreen) {
+            N64c::g_flush_cause = N64c::FlushFill;
             Flush();
             mRapi->ClearFramebuffer(false, true);
             return;

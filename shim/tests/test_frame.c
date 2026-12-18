@@ -304,9 +304,9 @@ int n64c_f3d_last_deferred(const N64cF3d *f)
 }
 static N64cF3dScanout last_scanout;
 void n64c_f3d_widescreen(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);wide_now=on; }
-void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES])
+void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES],uint64_t all[N64C_FLUSH_CAUSES])
 {
-    for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) counts[cause]=0;
+    for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) counts[cause]=all[cause]=0;
 }
 void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS],uint64_t calls[N64C_OPCODE_SLOTS],
                            uint64_t flushes[N64C_OPCODE_SLOTS],uint64_t flush_tris[N64C_OPCODE_SLOTS])

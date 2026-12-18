@@ -104,10 +104,10 @@ void n64c_f3d_overlay(N64cF3d *f, const char *text, int selected_line, int max_s
 int n64c_f3d_is_software(const N64cF3d *f) { (void)f; return 0; }
 int n64c_f3d_last_deferred(const N64cF3d *f) { (void)f; return 0; }
 void n64c_f3d_widescreen(N64cF3d *f, int on) { (void)f; (void)on; }
-void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES])
+void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES], uint64_t all[N64C_FLUSH_CAUSES])
 {
     for (int cause = 0; cause < N64C_FLUSH_CAUSES; cause++)
-        counts[cause] = 0;
+        counts[cause] = all[cause] = 0;
 }
 void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
                            uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS])

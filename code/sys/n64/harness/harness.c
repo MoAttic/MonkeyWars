@@ -543,11 +543,20 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
-    unsigned long long flush_causes[5];
-    n64c_boot_frame_flush_causes(flush_causes);
-    fprintf(f, ",\n \"texrect_draw_causes\": {\"other\": %llu, \"texture_import\": %llu, \"sampler\": %llu, "
-               "\"shader\": %llu, \"blend\": %llu}",
-            flush_causes[0], flush_causes[1], flush_causes[2], flush_causes[3], flush_causes[4]);
+    unsigned long long flush_causes[17], all_causes[17];
+    n64c_boot_frame_flush_causes(flush_causes, all_causes);
+    /* Index order is f3d_widescreen.h FlushCause. */
+    static const char *const cause_names[17] = {
+        "other", "texture_import", "sampler", "shader", "blend", "depth", "decal", "viewport", "scissor",
+        "dynamic_light", "draw_2d_state", "marker", "framebuffer_texture", "fill", "buffer_full", "combiner",
+        "frame_end"};
+    fprintf(f, ",\n \"texrect_draw_causes\": {");
+    for (int c = 0; c < 17; ++c)
+        fprintf(f, "%s\"%s\": %llu", c ? ", " : "", cause_names[c], flush_causes[c]);
+    fprintf(f, "},\n \"draw_causes\": {");
+    for (int c = 0; c < 17; ++c)
+        fprintf(f, "%s\"%s\": %llu", c ? ", " : "", cause_names[c], all_causes[c]);
+    fprintf(f, "}");
     /* Where the graphics time went over the measured window, beside the picture times above: one object every
      * environment writes the same way. Times are totals in ms, the per picture figures divide by the pictures measured. */
     N64cF3dStageStats stage = {0};

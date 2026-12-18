@@ -9,6 +9,8 @@ a guest display list. Nothing here has a fixed count. Storage grows with the fra
 - `r_native.h` is the Quake 3 style API below. `r_native.c` holds the registry.
 - `r_ui.h` builds 2D meshes and text. `r_frame.h` prepares viewports, scissors and light for a view.
 - `shim/render/native_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
+- `shim/render/native_place.h` places a native 2D rectangle on a widescreen picture by the rules the interpreter uses
+  for its own rectangles, so a native fill lands where the guest fill would. Both call it.
 
 ## The API
 

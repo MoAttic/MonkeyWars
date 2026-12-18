@@ -564,8 +564,30 @@ fast3d_patch("    if (mBufVboLen > 0) {\n        mRapi->SetCurrentPrimDepth((flo
         N64c::g_flush_cause = N64c::FlushOther;
         mRapi->SetCurrentPrimDepth((float)mRdp->prim_depth / N64_PRIM_DEPTH_MAX);")
 # The cause of the draws that state changes force, kept for the harness (f3d_widescreen.h FlushCause).
+# A texture import submits the draw under way only when it selects another GL texture: TextureCacheLookup flushes
+# before it selects or uploads one. A tile set again to the texture it already holds draws on in the same batch.
 fast3d_patch("                Flush();\n                ImportTexture(i, tile, false);"
-    "                N64c::g_flush_cause = N64c::FlushTextureImport;\n                Flush();\n                ImportTexture(i, tile, false);")
+    "                ImportTexture(i, tile, false);")
+fast3d_patch("    if (it != mTextureCache.map.end()) {\n        mRapi->SelectTexture(i, it->second.texture_id);\n        *n = &*it;"
+    "    if (it != mTextureCache.map.end()) {
+        if (mN64cSelectedTexture[i] != it->second.texture_id) {
+            N64c::g_flush_cause = N64c::FlushTextureImport;
+            Flush();
+            mRapi->SelectTexture(i, it->second.texture_id);
+            mN64cSelectedTexture[i] = it->second.texture_id;
+        }
+        *n = &*it;")
+fast3d_patch("    if (mTextureCache.map.size() >= TEXTURE_CACHE_MAX_SIZE) {\n        // Remove the texture that was least recently used"
+    "    N64c::g_flush_cause = N64c::FlushTextureImport;\n    Flush();
+    if (mTextureCache.map.size() >= TEXTURE_CACHE_MAX_SIZE) {\n        // Remove the texture that was least recently used")
+fast3d_patch("    mRapi->SelectTexture(i, texture_id);\n    mRapi->SetSamplerParameters(i, false, 0, 0);\n    *n = node;"
+    "    mRapi->SelectTexture(i, texture_id);\n    mN64cSelectedTexture[i] = texture_id;\n    mRapi->SetSamplerParameters(i, false, 0, 0);\n    *n = node;")
+fast3d_patch("            mRapi->SelectTextureFb(fbIt->second);\n"
+    "            mRapi->SelectTextureFb(fbIt->second);\n            mN64cSelectedTexture[i] = UINT32_MAX;\n")
+fast3d_patch("    gfx->mRapi->SelectTextureFb((uint32_t)cmd->words.w1);\n"
+    "    gfx->mRapi->SelectTextureFb((uint32_t)cmd->words.w1);
+    for (uint32_t& selected : gfx->mN64cSelectedTexture)
+        selected = UINT32_MAX;\n")
 fast3d_patch("cmt != mRenderingState.mTextures[i]->second.cmt) {\n                Flush();"
     "cmt != mRenderingState.mTextures[i]->second.cmt) {\n                N64c::g_flush_cause = N64c::FlushSampler;\n                Flush();")
 fast3d_patch("    if (prg != mRenderingState.mShaderProgram) {\n        Flush();"
@@ -580,7 +602,10 @@ fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*
         Interpreter& interpreter;
         ~DrawScope() { interpreter.mN64cDraw = &interpreter.mN64cNoDraw; }
     } const draw_scope{*this};
-    mN64cDraw = &draw;\n")
+    mN64cDraw = &draw;
+    // Another user of the GL context may have bound other textures since the last run: select every slot again.
+    for (uint32_t& selected : mN64cSelectedTexture)
+        selected = UINT32_MAX;\n")
     fast3d_patch("void Interpreter::GfxDrawRectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {\n"
         "void Interpreter::GfxDrawRectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
     // The Controller Pak page on a wide window: the page places each rectangle by the part the game tagged it with
@@ -942,7 +967,9 @@ fast3d_header_patch(fast_interpreter_header "#include \"fast/lus_gbi.h\""
         "    void Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements, N64c::DrawContext& draw);")
     fast3d_header_patch(fast_interpreter_header
         "    const std::unordered_map<Mtx*, MtxF>* mCurMtxReplacements;"
-        "    const std::unordered_map<Mtx*, MtxF>* mCurMtxReplacements;\n    N64c::DrawContext mN64cNoDraw;\n    N64c::DrawContext* mN64cDraw = &mN64cNoDraw;")
+        "    const std::unordered_map<Mtx*, MtxF>* mCurMtxReplacements;\n    N64c::DrawContext mN64cNoDraw;\n    N64c::DrawContext* mN64cDraw = &mN64cNoDraw;
+    // The GL texture each slot has selected, UINT32_MAX when unknown (a framebuffer texture or a new run).
+    uint32_t mN64cSelectedTexture[SHADER_MAX_TEXTURES] = {};")
     # The final VI copy says whether it interpolates: a parameter of the copy, not a flag set around it.
     fast3d_header_read(fast_api_header fast/backends/gfx_rendering_api.h)
     fast3d_header_patch(fast_api_header
@@ -2142,6 +2169,13 @@ target_compile_options(n64c_test_f3d_modify_runs PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_modify_runs COMMAND n64c_test_f3d_modify_runs "${CMAKE_CURRENT_BINARY_DIR}/f3d-modify-runs.json")
 set_tests_properties(n64c_f3d_modify_runs PROPERTIES LABELS "unit;image")
 set_tests_properties(n64c_f3d_modify_runs PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+add_executable(n64c_test_f3d_texture_batches "${fast3d_dir}/../tests/test_f3d_texture_batches.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+target_include_directories(n64c_test_f3d_texture_batches PRIVATE "${fast3d_dir}/..")
+target_link_libraries(n64c_test_f3d_texture_batches PRIVATE n64c_fast3d)
+target_compile_options(n64c_test_f3d_texture_batches PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_f3d_texture_batches COMMAND n64c_test_f3d_texture_batches "${CMAKE_CURRENT_BINARY_DIR}/f3d-texture-batches.json")
+set_tests_properties(n64c_f3d_texture_batches PROPERTIES LABELS "unit;image")
+set_tests_properties(n64c_f3d_texture_batches PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 add_test(NAME n64c_f3d_native_seam_wide COMMAND n64c_test_f3d_native_seam "${CMAKE_CURRENT_BINARY_DIR}/f3d-native-seam-wide.json" wide)
 set_tests_properties(n64c_f3d_native_seam_wide PROPERTIES LABELS "unit;image")
 set_tests_properties(n64c_f3d_native_seam_wide PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)

@@ -53,6 +53,8 @@ class F3dWorldTarget final : public F3dWorldPass {
     bool Warmup()
     {
         const bool ok = PrepareSealProgram() && PrepareAreaProgram();
+        PrepareAreaCleanProgram(); // the clean tile paths fall back to the plain ones without them
+        PrepareCopyCleanProgram();
         if (!ok || !msaa_gl.Init()) return ok;
         if (msaa_gl.SampleShadingSupported() && PrepareMsaaSamplePrograms()) return true;
         return PrepareMsaaPrograms();
@@ -66,7 +68,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     void DropSealed(uint32_t handle) override;
     void SetSmooth(bool enabled) { smooth = enabled; }
     void SetPassTimer(F3dPassTimer* timer) override { pass_timer = timer; }
-    // The seal skips a pixel whose whole neighbourhood is the depth clear, by a flag per 16 x 16 tile of the depth
+    // The seal skips a pixel whose neighbourhood cannot change it, by the depth range of each 16 x 16 tile of the depth
     // (SealTileFlags). The result of every pixel is the same with it off; the switch is for the test and the A/B run.
     void SetSealTileSkip(bool enabled) { tile_skip_enabled = enabled; }
     void ForceMsaaUnsupported() { msaa_gl.ForceUnsupported(); }
@@ -140,6 +142,8 @@ class F3dWorldTarget final : public F3dWorldPass {
     MsaaImage* PrepareSealedMsaa(int width, int height, int samples);
     void DiscardColorTarget();
     bool PrepareAreaProgram();
+    bool PrepareAreaCleanProgram();
+    bool PrepareCopyCleanProgram();
     bool PrepareSealProgram();
     struct TileImage;
     bool PrepareTileProgram();
@@ -155,8 +159,10 @@ class F3dWorldTarget final : public F3dWorldPass {
     bool PrepareResolved(int width, int height, GLint format);
     // Seals color and depth (images of width x height) inside bounds into a sealed image the size of shade, which
     // takes the pixels of shade. Answers that image, or null when no image of that size can be had.
+    // With discard_clean, a seal that takes the tile ranges leaves the pixels the ranges call clean (WorldTileClean)
+    // unwritten and sets *tiled: the caller reads those from the unsealed colour instead.
     Image* Seal(GLuint color_texture, GLuint depth_texture, int width, int height, F3dWorldRect bounds,
-                F3dWorldRect shade);
+                F3dWorldRect shade, bool discard_clean = false, bool* tiled = nullptr);
     void SealInPlaceMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region);
     void SealResolvedMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region, GLuint native,
                           const F3dWorldGlState* tracked);
@@ -188,7 +194,16 @@ class F3dWorldTarget final : public F3dWorldPass {
     GLuint program = 0, vao = 0, seal_program = 0, seal_ms_program = 0, copy_ms_program = 0, copy_program = 0;
     GLuint seal_ms_sample_program = 0, copy_ms_sample_program = 0;
     GLint destination_size = -1, seal_color = -1, seal_depth = -1, seal_bounds = -1, seal_runs = -1, seal_origin = -1;
-    GLint seal_tile_flags = -1, seal_tile_skip = -1;
+    GLint seal_tile_flags = -1, seal_tile_skip = -1, seal_clean_discard = -1;
+    // The area composite and the copy back that read a clean pixel from the unsealed colour (see Seal), and the bounds
+    // of the last seal, which they test the tile ranges with.
+    GLuint area_clean_program = 0, copy_clean_program = 0;
+    GLint area_clean_sealed = -1, area_clean_raw = -1, area_clean_range = -1, area_clean_size = -1,
+          area_clean_bounds = -1, area_clean_skip = -1;
+    GLint copy_clean_color = -1, copy_clean_origin = -1, copy_clean_range = -1, copy_clean_bounds = -1,
+          copy_clean_skip = -1;
+    int last_seal_bounds[4] = {0, 0, -1, -1};
+    bool tile_float_unsupported = false;
     F3dPassTimer* pass_timer = nullptr;
     std::atomic<bool> tile_skip_enabled{true}; // set from the harness thread, read where the seal is drawn
     struct TileImage {
@@ -488,13 +503,13 @@ inline F3dWorldTarget::MsaaImage* F3dWorldTarget::PrepareSealedMsaa(int w, int h
     return sealed_ms[pick].complete ? &sealed_ms[pick] : nullptr;
 }
 
-inline bool F3dWorldTarget::PrepareAreaProgram()
+// The area composite's body over source_at(ivec2) and source_pixels, shared by the plain program and the one that reads
+// a clean pixel from the unsealed colour.
+inline const char* WorldAreaBody()
 {
-    if (program) return true;
     // Per-axis destination footprints and overlapping source texel areas,
     // expressed in integer units of one destination pixel width.
-    const char* fragment = R"(
-        uniform sampler2D source_pixels;
+    return R"(
         uniform ivec2 destination_size;
         out vec4 color_out;
         void main() {
@@ -506,10 +521,10 @@ inline bool F3dWorldTarget::PrepareAreaProgram()
                 ivec2 corner = ivec2(gl_FragCoord.xy) * 2;
                 float weight = float(destination_size.x) * float(destination_size.y);
                 vec4 total = vec4(0.0);
-                total += texelFetch(source_pixels, corner, 0) * weight;
-                total += texelFetch(source_pixels, corner + ivec2(1, 0), 0) * weight;
-                total += texelFetch(source_pixels, corner + ivec2(0, 1), 0) * weight;
-                total += texelFetch(source_pixels, corner + ivec2(1, 1), 0) * weight;
+                total += source_at(corner) * weight;
+                total += source_at(corner + ivec2(1, 0)) * weight;
+                total += source_at(corner + ivec2(0, 1)) * weight;
+                total += source_at(corner + ivec2(1, 1)) * weight;
                 color_out = total / (float(source_size.x) * float(source_size.y));
                 return;
             }
@@ -524,15 +539,111 @@ inline bool F3dWorldTarget::PrepareAreaProgram()
                 for (int x = first.x; x <= last.x; ++x) {
                     int wx = min((x + 1) * destination_size.x, end.x) -
                              max(x * destination_size.x, begin.x);
-                    sum += texelFetch(source_pixels, ivec2(x, y), 0) * (float(wx) * float(wy));
+                    sum += source_at(ivec2(x, y)) * (float(wx) * float(wy));
                 }
             }
             color_out = sum / (float(source_size.x) * float(source_size.y));
         }
     )";
-    program = BuildGlProgram("world composite", WorldShaderVersion(), WorldCoverVertex(), fragment);
+}
+
+inline bool F3dWorldTarget::PrepareAreaProgram()
+{
+    if (program) return true;
+    // Per-axis destination footprints and overlapping source texel areas,
+    // expressed in integer units of one destination pixel width.
+    const std::string fragment = std::string(R"(
+        uniform sampler2D source_pixels;
+        vec4 source_at(ivec2 p) { return texelFetch(source_pixels, p, 0); }
+    )") + WorldAreaBody();
+    program = BuildGlProgram("world composite", WorldShaderVersion(), WorldCoverVertex(), fragment.c_str());
     if (!program) return false;
     destination_size = glGetUniformLocation(program, "destination_size");
+    if (!vao) glGenVertexArrays(1, &vao);
+    return true;
+}
+
+// The tile test of a pixel that the seal leaves as drawn, shared by the seal and by what reads its image (shaders that
+// declare bounds and kGap first). The depth range of the 3 x 3 tiles of 16 x 16 around a pixel (tile_range: the
+// smallest depth in red, the largest in green) proves it with no depth read of the pixel:
+//  - Nothing drawn in them (the smallest is the clear) and the pixel 17 inside the seal's bounds: a cleared pixel with
+//    nothing drawn within the 16 pixels the seal reads from it, which finds no run and keeps the colour.
+//  - Everything drawn and the range under kGap: every branch the seal takes for a drawn pixel needs a neighbour at
+//    distance 1 nearer than the pixel by more than kGap (across_drawn, and ends_drawn which edge_drawn needs), and no
+//    neighbour is, so the pixel keeps its colour.
+inline const char* WorldTileClean()
+{
+    return R"(
+        uniform highp sampler2D tile_range;
+        uniform int tile_skip;
+        bool clean_tile(ivec2 p) {
+            if (tile_skip == 0) return false;
+            vec2 range = texelFetch(tile_range, p >> 4, 0).rg;
+            if (range.y < 1.0) return range.y - range.x < kGap;
+            if (range.x < 1.0) return false;
+            return !(p.x - bounds.x < 17 || bounds.z - p.x < 17 || p.y - bounds.y < 17 || bounds.w - p.y < 17);
+        }
+    )";
+}
+
+inline const char* WorldCleanPreamble()
+{
+    return R"(
+        uniform ivec4 bounds;
+        const float kGap = 1.0 / 65536.0;
+    )";
+}
+
+// The area composite of a seal that left its clean pixels unwritten: each source pixel is read from the sealed image
+// or, where the tile ranges call it clean, from the unsealed colour, which holds the colour the seal would have kept.
+inline bool F3dWorldTarget::PrepareAreaCleanProgram()
+{
+    if (area_clean_program) return true;
+    const std::string fragment = std::string(R"(
+        uniform sampler2D source_pixels;
+        uniform sampler2D raw_pixels;
+    )") + WorldCleanPreamble() + WorldTileClean() + R"(
+        vec4 source_at(ivec2 p) { return clean_tile(p) ? texelFetch(raw_pixels, p, 0) : texelFetch(source_pixels, p, 0); }
+    )" + WorldAreaBody();
+    area_clean_program =
+        BuildGlProgram("world composite clean", WorldShaderVersion(), WorldCoverVertex(), fragment.c_str());
+    if (!area_clean_program) return false;
+    area_clean_sealed = glGetUniformLocation(area_clean_program, "source_pixels");
+    area_clean_raw = glGetUniformLocation(area_clean_program, "raw_pixels");
+    area_clean_range = glGetUniformLocation(area_clean_program, "tile_range");
+    area_clean_size = glGetUniformLocation(area_clean_program, "destination_size");
+    area_clean_bounds = glGetUniformLocation(area_clean_program, "bounds");
+    area_clean_skip = glGetUniformLocation(area_clean_program, "tile_skip");
+    if (!vao) glGenVertexArrays(1, &vao);
+    return true;
+}
+
+// Draws the sealed image back over the surface except where the tile ranges call a pixel clean: the seal left those
+// unwritten, and the surface holds the colour it would have kept.
+inline bool F3dWorldTarget::PrepareCopyCleanProgram()
+{
+    if (copy_clean_program) return true;
+    const std::string fragment = std::string(R"(
+        uniform highp sampler2D world_color;
+        uniform ivec2 origin;
+        out vec4 color_out;
+    )") + WorldCleanPreamble() + WorldTileClean() + R"(
+        void main() {
+            ivec2 p = ivec2(gl_FragCoord.xy);
+            if (clean_tile(p)) discard;
+            ivec2 q = p - origin;
+            ivec2 sz = textureSize(world_color, 0);
+            if (q.x < 0 || q.y < 0 || q.x >= sz.x || q.y >= sz.y) discard;
+            color_out = texelFetch(world_color, q, 0);
+        }
+    )";
+    copy_clean_program = BuildGlProgram("world copy clean", WorldShaderVersion(), WorldCoverVertex(), fragment.c_str());
+    if (!copy_clean_program) return false;
+    copy_clean_color = glGetUniformLocation(copy_clean_program, "world_color");
+    copy_clean_origin = glGetUniformLocation(copy_clean_program, "origin");
+    copy_clean_range = glGetUniformLocation(copy_clean_program, "tile_range");
+    copy_clean_bounds = glGetUniformLocation(copy_clean_program, "bounds");
+    copy_clean_skip = glGetUniformLocation(copy_clean_program, "tile_skip");
     if (!vao) glGenVertexArrays(1, &vao);
     return true;
 }
@@ -557,8 +668,10 @@ inline const char* WorldSealFragmentBody()
         const int kNotch = 3;
         bool inside(ivec2 p) { return all(greaterThanEqual(p, bounds.xy)) && all(lessThanEqual(p, bounds.zw)); }
         bool cleared(float d) { return d >= 1.0; }
-        // Whether p is known to keep its colour without reading its neighbours: each program defines this after the body.
+        // Whether p is known to keep its colour without reading its neighbours, and what the pass writes for such a
+        // pixel: each program defines these after the body.
         bool n64c_skip(ivec2 p);
+        void n64c_keep(ivec2 p);
         int axis_room(ivec2 p, ivec2 s) {
             return s.x > 0 ? bounds.z - p.x : s.x < 0 ? p.x - bounds.x : s.y > 0 ? bounds.w - p.y : p.y - bounds.y;
         }
@@ -693,13 +806,11 @@ inline const char* WorldSealFragmentBody()
                 color_out = color_at(p);
                 return;
             }
-            float d = depth_at(p);
-            // A tile flag only speaks for a cleared pixel: a drawn pixel is never in a tile without one, and reads
-            // its neighbours whatever the flags say, so it takes no tile fetch.
-            if (cleared(d) && n64c_skip(p)) {
-                color_out = color_at(p);
+            if (n64c_skip(p)) {
+                n64c_keep(p);
                 return;
             }
+            float d = depth_at(p);
             vec4 sum = vec4(0.0);
             float count = 0.0;
             if (!cleared(d)) {
@@ -768,23 +879,20 @@ inline const char* WorldSealFragmentBody()
 // The multisampled seals read a depth per sample and have no tile flags: no pixel is skipped.
 inline const char* WorldSealNoSkip()
 {
-    return "\n        bool n64c_skip(ivec2 p) { return false; }\n";
+    return "\n        bool n64c_skip(ivec2 p) { return false; }\n        void n64c_keep(ivec2 p) { color_out = color_at(p); }\n";
 }
 
-// The single sampled seal, with a flag per 16 x 16 tile of the surface that holds a drawn pixel (SealTileFlags). A
-// pixel whose 3 x 3 tiles hold none is a cleared pixel with nothing drawn within 16 pixels of it in any direction, and
-// at least 17 pixels inside the seal's bounds. The seal reads no further than reach <= 16 pixels from a cleared pixel
-// until it has met a drawn one, finds none, and returns the pixel's own colour: so does this, in nine reads of the tile
-// flags in place of the dozens of depth reads.
-inline const char* WorldSealTileSkip()
+// The single sampled seal, with the depth range of each 16 x 16 tile of the surface dilated by one tile
+// (SealTileFlags). A pixel the range proves unchanged (WorldTileClean) takes one fetch of it in place of the dozens of
+// depth reads, and is left unwritten when the caller reads it from the unsealed colour (clean_discard).
+inline std::string WorldSealTileSkip()
 {
-    return R"(
-        uniform highp sampler2D tile_flags;
-        uniform int tile_skip;
-        bool n64c_skip(ivec2 p) {
-            if (tile_skip == 0) return false;
-            if (p.x - bounds.x < 17 || bounds.z - p.x < 17 || p.y - bounds.y < 17 || bounds.w - p.y < 17) return false;
-            return texelFetch(tile_flags, p >> 4, 0).r < 0.5; // the flag of the 3 x 3 tiles around, dilated once
+    return std::string(WorldTileClean()) + R"(
+        uniform int clean_discard;
+        bool n64c_skip(ivec2 p) { return clean_tile(p); }
+        void n64c_keep(ivec2 p) {
+            if (clean_discard != 0) discard;
+            color_out = color_at(p);
         }
     )";
 }
@@ -800,8 +908,9 @@ inline bool F3dWorldTarget::PrepareSealProgram()
     )") + WorldSealFragmentBody() + WorldSealTileSkip();
     seal_program = BuildGlProgram("world seal", WorldShaderVersion(), WorldCoverVertex(), fragment.c_str());
     if (!seal_program) return false;
-    seal_tile_flags = glGetUniformLocation(seal_program, "tile_flags");
+    seal_tile_flags = glGetUniformLocation(seal_program, "tile_range");
     seal_tile_skip = glGetUniformLocation(seal_program, "tile_skip");
+    seal_clean_discard = glGetUniformLocation(seal_program, "clean_discard");
     seal_color = glGetUniformLocation(seal_program, "world_color");
     seal_depth = glGetUniformLocation(seal_program, "world_depth");
     seal_bounds = glGetUniformLocation(seal_program, "bounds");
@@ -958,6 +1067,7 @@ inline bool F3dWorldTarget::Begin(uint32_t w, uint32_t h, bool area)
     if (w > INT32_MAX || h > INT32_MAX || !PrepareSealProgram() || (area && !PrepareAreaProgram()) ||
         !PrepareTarget((int)w, (int)h) || !PrepareSealed((int)w, (int)h))
         return false;
+    if (area) PrepareAreaCleanProgram(); // without it the composite reads the whole sealed image
     F3dWorldGlState tracked;
     if (gl_state_reader && gl_state_reader(gl_state_user, &tracked))
         native_framebuffer = (GLint)tracked.draw_fbo;
@@ -982,7 +1092,8 @@ inline void F3dWorldTarget::DiscardColorTarget()
 // pass so tile-based GPUs skip tile loads and desktop GPUs skip redundant clear writes. The caller keeps the GL state
 // it changes.
 inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint depth_texture, int width,
-                                                   int height, F3dWorldRect bounds, F3dWorldRect shade)
+                                                   int height, F3dWorldRect bounds, F3dWorldRect shade,
+                                                   bool discard_clean, bool* tiled_out)
 {
     Image* image = PrepareSealed(shade.width, shade.height);
     if (!image) return nullptr;
@@ -996,6 +1107,11 @@ inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint 
                        x1 >= x0 && y1 >= y0 &&
                        (int64_t)(x1 - x0 + 1) * (y1 - y0 + 1) >= (int64_t)kTileSkipMinPixels &&
                        SealTileFlags(depth_texture, width, height, x0, y0, x1, y1);
+    last_seal_bounds[0] = x0;
+    last_seal_bounds[1] = y0;
+    last_seal_bounds[2] = x1;
+    last_seal_bounds[3] = y1;
+    if (tiled_out) *tiled_out = tiled;
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, image->framebuffer);
     glViewport(0, 0, shade.width, shade.height);
     glDisable(GL_SCISSOR_TEST);
@@ -1017,6 +1133,7 @@ inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint 
     glUniform1i(seal_depth, 1);
     glUniform1i(seal_tile_flags, 2);
     glUniform1i(seal_tile_skip, tiled ? 1 : 0);
+    glUniform1i(seal_clean_discard, tiled && discard_clean ? 1 : 0);
     glUniform4i(seal_bounds, x0, y0, x1, y1);
     glUniform2i(seal_runs, seal_reach.x, seal_reach.y);
     glUniform2i(seal_origin, shade.x, shade.y);
@@ -1043,16 +1160,14 @@ inline bool F3dWorldTarget::PrepareTileProgram()
         void main() {
             ivec2 first = ivec2(gl_FragCoord.xy) * 4;
             ivec2 last = min(first + 4, surface_size);
-            float flag = 0.0;
-            for (int y = first.y; y < last.y && flag == 0.0; ++y) {
+            vec2 range = vec2(2.0, -1.0); // the smallest and the largest depth: empty until a texel is read
+            for (int y = first.y; y < last.y; ++y) {
                 for (int x = first.x; x < last.x; ++x) {
-                    if (texelFetch(world_depth, ivec2(x, y), 0).r < 1.0) {
-                        flag = 1.0;
-                        break;
-                    }
+                    float d = texelFetch(world_depth, ivec2(x, y), 0).r;
+                    range = vec2(min(range.x, d), max(range.y, d));
                 }
             }
-            color_out = vec4(flag);
+            color_out = vec4(range, 0.0, 0.0);
         }
     )";
         tile_program = BuildGlProgram("world seal blocks", WorldShaderVersion(), WorldCoverVertex(), fragment);
@@ -1061,7 +1176,7 @@ inline bool F3dWorldTarget::PrepareTileProgram()
         tile_surface = glGetUniformLocation(tile_program, "surface_size");
     }
     if (!tile_or_program) {
-        // A flag is 1 where any flag of span x span texels of the source from t * stride + base is 1.
+        // A range is the range of the span x span texels of the source from t * stride + base that lie inside it.
         const char* fragment = R"(
         uniform highp sampler2D flags;
         uniform ivec2 flags_size;
@@ -1071,18 +1186,17 @@ inline bool F3dWorldTarget::PrepareTileProgram()
         out vec4 color_out;
         void main() {
             ivec2 first = ivec2(gl_FragCoord.xy) * stride + base;
-            float flag = 0.0;
-            for (int y = 0; y < span && flag == 0.0; ++y) {
+            vec2 range = vec2(2.0, -1.0);
+            for (int y = 0; y < span; ++y) {
                 for (int x = 0; x < span; ++x) {
                     ivec2 q = first + ivec2(x, y);
-                    if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, flags_size)) &&
-                        texelFetch(flags, q, 0).r > 0.5) {
-                        flag = 1.0;
-                        break;
+                    if (all(greaterThanEqual(q, ivec2(0))) && all(lessThan(q, flags_size))) {
+                        vec2 r = texelFetch(flags, q, 0).rg;
+                        range = vec2(min(range.x, r.x), max(range.y, r.y));
                     }
                 }
             }
-            color_out = vec4(flag);
+            color_out = vec4(range, 0.0, 0.0);
         }
     )";
         tile_or_program = BuildGlProgram("world seal tile or", WorldShaderVersion(), WorldCoverVertex(), fragment);
@@ -1097,7 +1211,8 @@ inline bool F3dWorldTarget::PrepareTileProgram()
     return true;
 }
 
-// Makes image an R8 texture of w x h with a framebuffer on it. False when it is incomplete.
+// Makes image an RG32F texture of w x h (a depth range: exact, which no half float is) with a framebuffer on it. False
+// when it is incomplete, as on a GL that cannot draw to float colour: the seal then reads every depth.
 inline bool F3dWorldTarget::PrepareTileImage(TileImage& image, int w, int h)
 {
     if (image.texture && image.width == w && image.height == h) return true;
@@ -1109,7 +1224,7 @@ inline bool F3dWorldTarget::PrepareTileImage(TileImage& image, int w, int h)
     glBindTexture(GL_TEXTURE_2D, image.texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, w, h, 0, GL_RED, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RG32F, w, h, 0, GL_RG, GL_FLOAT, nullptr);
     glBindFramebuffer(GL_FRAMEBUFFER, image.framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, image.texture, 0);
     const bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
@@ -1143,11 +1258,13 @@ inline void F3dWorldTarget::TileOrPass(const TileImage& source, const TileImage&
 
 inline bool F3dWorldTarget::SealTileFlags(GLuint depth_texture, int width, int height, int x0, int y0, int x1, int y1)
 {
-    if (!PrepareTileProgram() || width <= 0 || height <= 0) return false;
+    if (tile_float_unsupported || !PrepareTileProgram() || width <= 0 || height <= 0) return false;
     const int tiles_x = (width + 15) / 16, tiles_y = (height + 15) / 16;
     if (!PrepareTileImage(tile_blocks, tiles_x * 4, tiles_y * 4) || !PrepareTileImage(tile_raw, tiles_x, tiles_y) ||
-        !PrepareTileImage(tile_dilated, tiles_x, tiles_y))
+        !PrepareTileImage(tile_dilated, tiles_x, tiles_y)) {
+        tile_float_unsupported = true;
         return false;
+    }
     tile_texture = tile_dilated.texture;
     // The seal reads the dilated flag of the tiles of its bounds, which reads the raw flags one tile around them.
     const int first_x = std::max(0, (x0 >> 4) - 1), first_y = std::max(0, (y0 >> 4) - 1);
@@ -1197,10 +1314,14 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
         // filters across the clip's edge, so every pixel of the sealed image is drawn. Without a sealed image the
         // view is composited unsealed.
         const Image* image;
+        // A sealed image only the composite reads: with the area composite, the pixels the tile ranges call clean are
+        // left unwritten and read from the unsealed colour, so a clean tile moves no sealed pixel in or out.
+        bool clean_read = false;
         {
             F3dPassScope timed(pass_timer, F3dPass::Seal);
             image = Seal(target.texture, depth, width, height, ScaleWorldRect(clip, tw, th, width, height),
-                         {0, 0, width, height});
+                         {0, 0, width, height}, area && area_clean_program != 0, &clean_read);
+            clean_read = clean_read && area && area_clean_program != 0;
         }
         const Image& source = image ? *image : target;
 
@@ -1211,6 +1332,32 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
             glBindFramebuffer(GL_READ_FRAMEBUFFER, source.framebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, tw, th,
                               GL_COLOR_BUFFER_BIT, smooth ? GL_LINEAR : GL_NEAREST);
+        } else if (clean_read && image) {
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, tile_texture);
+            glBindSampler(2, 0);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, target.texture);
+            glBindSampler(1, 0);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, source.texture);
+            glBindSampler(0, 0);
+            glViewport(0, 0, tw, th);
+            glUseProgram(area_clean_program);
+            glUniform1i(area_clean_sealed, 0);
+            glUniform1i(area_clean_raw, 1);
+            glUniform1i(area_clean_range, 2);
+            glUniform1i(area_clean_skip, 1);
+            glUniform4i(area_clean_bounds, last_seal_bounds[0], last_seal_bounds[1], last_seal_bounds[2],
+                        last_seal_bounds[3]);
+            glUniform2i(area_clean_size, tw, th);
+            {
+                F3dPassScope timed(pass_timer, F3dPass::Area);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glActiveTexture(GL_TEXTURE0);
         } else {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, source.texture);
@@ -1253,12 +1400,43 @@ inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorld
     const bool can_swap = color_swapper != nullptr &&
                           (int64_t)region.width * region.height * 4 >= (int64_t)surface.width * surface.height * 3;
     const F3dWorldRect shade = can_swap ? F3dWorldRect{0, 0, surface.width, surface.height} : region;
-    Image* image = Seal(surface.color, surface.depth, surface.width, surface.height, clip, shade);
+    // Copied back over the surface (no swap), a clean pixel is left unwritten by the seal and by the copy: the surface
+    // holds the colour the seal would have kept. A swap takes the whole sealed image, so it is written whole.
+    const bool copy_clean = !can_swap && PrepareCopyCleanProgram();
+    bool tiled = false;
+    Image* image = Seal(surface.color, surface.depth, surface.width, surface.height, clip, shade, copy_clean, &tiled);
     if (!image) return;
     if (can_swap && color_swapper(color_swap_user, native, surface.color, image->texture, 1)) {
         image->texture = surface.color;
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, image->framebuffer);
         glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, image->texture, 0);
+        return;
+    }
+    if (copy_clean && tiled) {
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, native);
+        glViewport(region.x, region.y, region.width, region.height);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(region.x, region.y, region.width, region.height);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, tile_texture);
+        glBindSampler(2, 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0); // the surface's own depth, which the draw's framebuffer holds
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, image->texture);
+        glBindSampler(0, 0);
+        glBindVertexArray(vao);
+        glUseProgram(copy_clean_program);
+        glUniform1i(copy_clean_color, 0);
+        glUniform1i(copy_clean_range, 2);
+        glUniform1i(copy_clean_skip, 1);
+        glUniform4i(copy_clean_bounds, last_seal_bounds[0], last_seal_bounds[1], last_seal_bounds[2],
+                    last_seal_bounds[3]);
+        glUniform2i(copy_clean_origin, shade.x, shade.y);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE0);
         return;
     }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, image->framebuffer);
@@ -1527,6 +1705,10 @@ inline void F3dWorldTarget::Destroy()
     if (copy_program) glDeleteProgram(copy_program);
     if (tile_program) glDeleteProgram(tile_program);
     if (tile_or_program) glDeleteProgram(tile_or_program);
+    if (area_clean_program) glDeleteProgram(area_clean_program);
+    if (copy_clean_program) glDeleteProgram(copy_clean_program);
+    area_clean_program = copy_clean_program = 0;
+    tile_float_unsupported = false;
     for (TileImage* image : {&tile_blocks, &tile_raw, &tile_dilated}) {
         if (image->texture) glDeleteTextures(1, &image->texture);
         if (image->framebuffer) glDeleteFramebuffers(1, &image->framebuffer);

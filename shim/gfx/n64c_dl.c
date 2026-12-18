@@ -1009,6 +1009,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         cmd[0] = w0;
         cmd[1] = w1;
         c->stats->commands++;
+        c->stats->by_op[w0 >> 24]++;
         const uint32_t op = w0 >> 24;
         if (!c->color_image_seen &&
             ((op >= OP_TRI1 && op <= OP_LINE3D) || op == OP_TEXRECT || op == OP_TEXRECTFLIP || op == OP_FILLRECT)) {

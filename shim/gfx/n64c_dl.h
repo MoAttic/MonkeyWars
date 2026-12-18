@@ -94,6 +94,7 @@ typedef struct N64cDlStats {
     uint32_t unknown_op; /* opcode of the first of them */
     int draws_before_color_image; /* the RDP uses the preceding task's color image */
     int writes_inherited_color; /* color writes, excluding depth clears before the first color target */
+    uint32_t by_op[256]; /* the commands copied, by opcode, as the game wrote them */
 } N64cDlStats;
 /* Renderer extension point: called for each G_SETCIMG that does not target the current depth image,
  * with its physical address, width in pixels and height in rows (0 while no G_SETSCISSOR has been

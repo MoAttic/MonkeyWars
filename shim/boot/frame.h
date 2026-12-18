@@ -79,6 +79,8 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height);
 /* The guest display lists the run has interpreted so far: the graphics tasks and the GBI commands in them. A draw that
  * leaves the guest display lists for native submission lowers the commands of each task. */
 void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands);
+/* The same commands by opcode, as the game wrote them: what a slice that converts a draw lowers. */
+void n64c_boot_frame_gbi_ops(unsigned long long ops[256]);
 void n64c_boot_frame_close(void);
 /* Optional crash telemetry hooks for activity, auto-generated repro steps, peripheral refreshes and the hang watchdog's
  * heartbeat (frame_done: one frame of the loop completed, held or played). */

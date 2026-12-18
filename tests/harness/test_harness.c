@@ -351,15 +351,20 @@ static void test_script(void)
 
     /* Combat pads move, fire and differ from pad to pad, and never press START. */
     HarnessPad a, b;
-    int fire = 0, start = 0, differ = 0;
+    int fire = 0, start = 0, differ = 0, pitch = 0, forward = 0;
     for (long t = 0; t < 2000; ++t) {
         harness_combat_pad(0, t, &a);
         harness_combat_pad(1, t, &b);
+        /* The stick's Y pitches the camera in Turok's default controls: a combat pad holds it level, so the view keeps
+         * the horizon, and walks on the C buttons. */
+        pitch += a.y != 0 || b.y != 0;
+        forward += (a.buttons & HARNESS_CU) != 0;
         fire += (a.buttons & HARNESS_Z) != 0;
         start += ((a.buttons | b.buttons) & HARNESS_START) != 0;
         differ += a.x != b.x || a.buttons != b.buttons;
     }
     CHECK(fire > 1000 && start == 0 && differ > 1000, "combat fire %d start %d differ %d", fire, start, differ);
+    CHECK(pitch == 0 && forward > 1000, "combat pitch polls %d, forward polls %d", pitch, forward);
 }
 
 /* A fake match with the cartridge's pause screens and video modes: an Expansion Pak match runs at 480x360, the tabbed

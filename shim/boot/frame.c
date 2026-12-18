@@ -1014,15 +1014,25 @@ static int write_window_capture(const char *path,u32 width,u32 height)
     return ok;
 }
 
+/* One guest tick, the same for a capture run and the live loop: the audio worker's share first, then the guest frame (a
+ * held frame runs no audio and no guest thread). Returns 1 while the guest lives, 0 when it has no live thread and -1
+ * when the audio worker failed. */
+static int run_guest_tick(int held)
+{
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    if (!held && !release_audio_service()) return -1;
+#endif
+    return held ? n64c_frame_held() : n64c_frame();
+}
+
 int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
 {
     if (!path || !retrace || !frame.f3d || !fits_gpu_limits(frame.f3d,width,height)) return 0;
     frame.capture_retrace=retrace;
     while (osViGetRetraceCount()<retrace && !n64c_wake_requested()) {
-#ifdef RAGE_NATIVE_RELEASE_AUDIO
-        if (!release_audio_service()) { frame.capture_retrace=0;return 0; }
-#endif
-        if (!n64c_frame()) {
+        const int alive=run_guest_tick(0);
+        if (alive<0) { frame.capture_retrace=0;return 0; }
+        if (!alive) {
             frame.capture_retrace=0;
             fprintf(stderr,"boot-frame: no live original threads\n");
             return 0;
@@ -1480,10 +1490,8 @@ int n64c_boot_frame_live(void)
             const u32 tasks_before=frame.tasks;
             if (unlock.on) n64c_f3d_group_begin(frame.f3d);
             N64C_ZONE(zf,"frame");
-#ifdef RAGE_NATIVE_RELEASE_AUDIO
-            if (!held && !release_audio_service()) return 0;
-#endif
-            const int alive=held ? n64c_frame_held() : n64c_frame();
+            const int alive=run_guest_tick(held);
+            if (alive<0) return 0;
             telemetry_frame_done(); /* a frame completed, held or played: the hang watchdog's beat */
             N64C_ZONE_END(zf);
             N64C_FRAME_MARK();

@@ -84,7 +84,7 @@ Interrupts use one active CPU/RCP mask in the cooperative native scheduler.
 deliver once when enabled. Ordinary messages still work while interrupts are
 disabled. VI notifications and timer servicing use the same mask. The mask is
 global in this native model; per-thread mask save/restore is not implemented.
-`__osDisableInt`/`__osRestoreInt` preserve the global-enable bit for nested
+`n64c_int_disable`/`n64c_int_restore` preserve the global-enable bit for nested
 critical sections. `n64c_running_thread` is a native extension returning the
 calling guest's OSThread, or NULL on the host. It supplies the observed
 running-thread getter without importing an original libultra body.

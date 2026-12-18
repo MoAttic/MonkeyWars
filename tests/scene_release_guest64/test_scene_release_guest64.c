@@ -66,14 +66,6 @@ unsigned int n64c_guest_word(const void *host) {
 s32 g_resourceHeapLockUsers = 0;
 OSMesgQueue g_resourceHeapLockQueue;
 
-u32 __osDisableInt(void) {
-    return 0;
-}
-
-void __osRestoreInt(u32 mask) {
-    (void)mask;
-}
-
 s32 n64c_guest_osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flags) {
     (void)mq;
     (void)msg;

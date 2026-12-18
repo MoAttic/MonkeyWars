@@ -49,7 +49,10 @@ inline MenuRenderConfig MenuConfig(unsigned context, int owner)
     if (context == N64C_MENU_PAUSE) {
         if (!screen || screen->pause == N64C_PAUSE_NONE)
             return {owner, "Unregistered pause page", LiveWorld, 0, 0.0f, false};
-        return {owner, screen->name, PauseRock, screen->needs, screen->pause_zoom, true};
+        // A solid backdrop is a frontend page's rock over whatever came before it. In a pause the level is what the
+        // cartridge shows behind every page, so no page of a pause covers it.
+        return {owner, screen->name, PauseRock, screen->needs & ~(unsigned)N64C_NEEDS_SOLID_BACKDROP, screen->pause_zoom,
+                true};
     }
     return {-1, "Gameplay", LiveWorld};
 }

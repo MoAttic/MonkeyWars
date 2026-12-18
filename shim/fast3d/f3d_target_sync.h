@@ -5,6 +5,7 @@
 // composited back (BeginWorld, EndWorld).
 #pragma once
 #include "fast/backends/gfx_rendering_api.h"
+#include <chrono>
 #include <functional>
 #include <map>
 #include <set>
@@ -39,6 +40,7 @@ struct F3dDrawCounts {
     uint64_t largest_target = 0;
     // The pixels the world seals covered, each clipped to its surface.
     uint64_t seal_pixels = 0;
+    uint64_t gl_draw_ns = 0; // time inside the GL draw calls: what the driver spends before the call returns
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -101,6 +103,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         total.draws += counts.draws;
         total.binds += counts.binds;
         total.seals += counts.seals;
+        total.gl_draw_ns += counts.gl_draw_ns;
         return std::exchange(counts, {});
     }
     // Every count since the backend opened: the counts already taken plus the ones still open.
@@ -110,6 +113,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         out.draws = total.draws + counts.draws;
         out.binds = total.binds + counts.binds;
         out.seals = total.seals + counts.seals;
+        out.gl_draw_ns = total.gl_draw_ns + counts.gl_draw_ns;
         return out;
     }
 
@@ -197,7 +201,10 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         counts.by_state += (changed & kStateChange) != 0;
         counts.by_none += changed == 0;
         changed = 0;
+        const auto gl_start = std::chrono::steady_clock::now();
         in.DrawTriangles(b, n, t);
+        counts.gl_draw_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                 std::chrono::steady_clock::now() - gl_start).count();
     }
     void Init() override { in.Init(); }
     void OnResize() override { in.OnResize(); }

@@ -26,45 +26,15 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
             libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
-      - name: Check repository layout
-        run: sh tools/ci/format-check.sh --strict
-      - name: Check commit messages
+      - name: Run the CI gate
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -eu
-          tmp=$(mktemp)
-          trap 'rm -f -- "$tmp"' EXIT
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE" ] && [ -n "$PR_HEAD" ]; then
-            commits=$(git rev-list --no-merges "${PR_BASE}..${PR_HEAD}")
-            if [ -z "$commits" ]; then
-              commits=$(git rev-parse "$PR_HEAD")
-            fi
-          else
-            commits=$(git rev-parse HEAD)
+            CI_COMMITS=$(git rev-list --no-merges "${PR_BASE}..${PR_HEAD}")
+            export CI_COMMITS
           fi
-          for sha in $commits; do
-            git log -1 --format=%B "$sha" > "$tmp"
-            sh .githooks/commit-msg "$tmp"
-          done
-      - name: Check game ABI and Clang diagnostics
-        run: |
-          sh tools/ci/test-abi.sh
-          export JOBS="$(nproc)" N64C_PORT_DIR=shim/boot
-          sh tools/ci/abi.sh code/game build/abi "$JOBS"
-      - name: Build and run unit and installer tests
-        run: |
-          set -eu
-          export JOBS="$(nproc)"
-          ver_arg=""
-          if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&1; then
-            base=$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-            cnt=$(git rev-list --count HEAD)
-            sha=$(git rev-parse --short=7 HEAD)
-            ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
-          fi
-          cmake --preset linux-x86_64-release -B build/ci-x86_64 -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg}
-          cmake --build build/ci-x86_64 --parallel "$JOBS"
-          ctest --test-dir build/ci-x86_64 -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
+          JOBS="$(nproc)" sh tools/ci/ci.sh

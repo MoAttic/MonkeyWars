@@ -5,7 +5,10 @@
 // composited back (BeginWorld, EndWorld).
 #pragma once
 #include "fast/backends/gfx_rendering_api.h"
+#include <array>
+#include <atomic>
 #include <chrono>
+#include <cstdio>
 #include <deque>
 #include <vector>
 #include <functional>
@@ -26,6 +29,13 @@
 namespace N64c {
 // Called after each draw call the GL finishes (n64c_f3d_set_progress_hook).
 inline void (*g_progress_hook)() = nullptr;
+// The harness's draw log (n64c_f3d_draw_log): one line a draw of the frames from `skip` for `frames` frames, so a task's
+// overdraw can be measured offline. Off (no file) it costs the one atomic read a draw already pays for its counts.
+struct F3dDrawLog {
+    std::atomic<FILE*> file{nullptr};
+    unsigned skip = 0, frames = 0, seen = 0;
+};
+inline F3dDrawLog g_draw_log;
 struct F3dWorldResult {
     int id;
     uint32_t width, height;
@@ -177,11 +187,22 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         changed |= kShaderChange;
         MixPart(kPartShader, reinterpret_cast<uintptr_t>(p));
+        log_shader = p;
         in.LoadShader(p);
     }
     void ClearShaderCache() override { in.ClearShaderCache(); }
-    Fast::ShaderProgram* CreateAndLoadNewShader(uint64_t a, uint64_t b) override { return in.CreateAndLoadNewShader(a, b); }
-    Fast::ShaderProgram* LookupShader(uint64_t a, uint64_t b) override { return in.LookupShader(a, b); }
+    Fast::ShaderProgram* CreateAndLoadNewShader(uint64_t a, uint64_t b) override
+    {
+        Fast::ShaderProgram* p = in.CreateAndLoadNewShader(a, b);
+        if (g_draw_log.file.load(std::memory_order_relaxed) && p) log_shader_ids[p] = {a, b};
+        return p;
+    }
+    Fast::ShaderProgram* LookupShader(uint64_t a, uint64_t b) override
+    {
+        Fast::ShaderProgram* p = in.LookupShader(a, b);
+        if (g_draw_log.file.load(std::memory_order_relaxed) && p) log_shader_ids[p] = {a, b};
+        return p;
+    }
     void ShaderGetInfo(Fast::ShaderProgram* p, uint8_t* n, bool u[2]) override { in.ShaderGetInfo(p, n, u); }
     uint32_t NewTexture() override
     {
@@ -219,6 +240,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         changed |= kStateChange;
         MixPart(kPartDepth, t);
         MixPart(kPartDepth, m);
+        log_depth_test = t;
+        log_depth_mask = m;
         in.SetDepthTestAndMask(t, m);
     }
     void SetZmodeDecal(bool d) override
@@ -253,10 +276,28 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     {
         changed |= kStateChange;
         MixPart(kPartAlpha, a);
+        log_alpha = a;
         in.SetUseAlpha(a);
+    }
+    // One line of the draw log: frame, target, the pixels the draw reaches (its triangles' box inside its scissor, in
+    // the target's pixels), blend, depth test and mask, the shader's two ids and the triangle count.
+    void LogDraw(float b[], size_t n, size_t t)
+    {
+        FILE* file = g_draw_log.file.load(std::memory_order_relaxed);
+        if (!file || g_draw_log.seen < g_draw_log.skip || g_draw_log.seen >= g_draw_log.skip + g_draw_log.frames) return;
+        const auto ids = log_shader_ids.find(log_shader);
+        const F3dWorldRect reach = scissor.width > 0 && scissor.height > 0
+                                       ? F3dDrawnRect(b, n, t, viewport, scissor, 0)
+                                       : F3dWorldRect{0, 0, 0, 0};
+        std::fprintf(file, "d %u %d %d %d %d %d %d %d %d %d %d %d %d %d %d %llx %llx %zu\n", g_draw_log.seen - g_draw_log.skip,
+                     active_color, reach.x, reach.y, reach.width, reach.height, scissor.x, scissor.y, scissor.width,
+                     scissor.height, log_alpha ? 1 : 0, log_depth_test ? 1 : 0, log_depth_mask ? 1 : 0, viewport.width,
+                     viewport.height, ids == log_shader_ids.end() ? 0ull : (unsigned long long)ids->second[0],
+                     ids == log_shader_ids.end() ? 0ull : (unsigned long long)ids->second[1], t);
     }
     void DrawTriangles(float b[], size_t n, size_t t) override
     {
+        LogDraw(b, n, t);
         MixDraw(b, n, t);
         // The composite covers what the world pass drew: the union of the scissors of its draws. It leaves the picture
         // behind the pass intact outside that area, whichever draw comes first.
@@ -303,7 +344,11 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     }
     void Init() override { in.Init(); }
     void OnResize() override { in.OnResize(); }
-    void StartFrame() override { in.StartFrame(); }
+    void StartFrame() override
+    {
+        if (g_draw_log.file.load(std::memory_order_relaxed)) ++g_draw_log.seen;
+        in.StartFrame();
+    }
     void EndFrame() override { in.EndFrame(); }
     void FinishRender() override { in.FinishRender(); }
     int CreateFramebuffer() override { return in.CreateFramebuffer(); }
@@ -681,6 +726,10 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int native_width = 0, native_height = 0, world_width = 0, world_height = 0;
     bool in_world = false, world_bound = false, world_drawn = false;
     F3dWorldRect viewport{}, scissor{}, world_clip{};
+    // What the draw log writes about a draw: the blend, depth state and shader in force, and each shader's two ids.
+    bool log_alpha = false, log_depth_test = false, log_depth_mask = false;
+    const Fast::ShaderProgram* log_shader = nullptr;
+    std::unordered_map<const void*, std::array<uint64_t, 2>> log_shader_ids;
     int drawing_id = -1, drawing_fb = -1, seal_id = -1, seal_fb = -1;
     uint32_t drawing_samples = 0, seal_samples = 0;
     bool seal_drawn = false, seal_mixed = false, seal_has_clip = false;

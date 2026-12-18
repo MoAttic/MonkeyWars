@@ -171,6 +171,9 @@ void n64c_f3d_time_passes(N64cF3d *f3d, int on);
 /* The replay skip: an interpolated picture that repeats the last one (same retained frame, same alpha, no draw since)
  * is not drawn again. On by default, switched for a test run so one build can be hashed both ways. */
 void n64c_f3d_replay_skip(N64cF3d *f3d, int on);
+/* The harness's draw log: one line per draw into path for `frames` frames after the first `skip`, for measuring a
+ * frame's overdraw offline. Answers 0 when the file cannot be written. */
+int n64c_f3d_draw_log(const char *path, unsigned skip, unsigned frames);
 int n64c_f3d_render_scale(N64cF3d *f3d, int percent, char *error, size_t capacity);
 /* Mode, size and scale together: all take, or the window is back at the mode, size and scale it had. On success
  * *effective_scale is the scale the render target really has against the window's pixels. */

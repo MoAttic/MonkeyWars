@@ -487,8 +487,11 @@ static inline void options_game_choose(N64cOptions *options, int setting, int va
     else options->game.chosen |= 1u << setting;
 }
 enum { OPT_VIDEO_DISPLAY_FIRST = 0, OPT_VIDEO_ASPECT = 2, OPT_VIDEO_MONITOR = 5, OPT_VIDEO_GRAPHICS_FIRST = 6,
-       OPT_VIDEO_INTERFACE_FIRST = 13, OPT_VIDEO_ROWS = 17 };
+       OPT_VIDEO_INTERFACE_FIRST = 13, OPT_VIDEO_ROWS = 16 };
 extern const OptRow k_video_rows[OPT_VIDEO_ROWS];
+/* Player Settings: per-player Field of View, HUD Layout, and Go Back under the PLAYER 1..4 top selector. */
+enum { OPT_PLAYER_FOV = 0, OPT_PLAYER_HUD = 1, OPT_PLAYER_SETTINGS_ROWS = 3 };
+extern const OptRow k_player_settings_rows[OPT_PLAYER_SETTINGS_ROWS];
 /* Sound Options: the music and sound bars, the way into Audio Output, Back. Audio Output: device, layout, spatial, Back. */
 enum { OPT_SOUND_MUSIC = 0, OPT_SOUND_EFFECTS = 1, OPT_SOUND_OUTPUT_OPEN = 2, OPT_SOUND_ROWS = 4 };
 enum { OPT_SOUND_DEVICE = 0, OPT_SOUND_OUTPUT_ROWS = 4 };

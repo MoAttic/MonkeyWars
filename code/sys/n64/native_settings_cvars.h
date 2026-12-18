@@ -158,9 +158,19 @@ static const char *const advanced_names[N64C_VIDEO_ADVANCED_FIELDS] = {
     [N64C_DYNAMIC_LIGHTING] = "r_dynamicLighting"
 };
 
+static const char *const player_fov_cvars[N64C_PLAYER_SLOTS] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
+static const char *const player_hud_cvars[N64C_PLAYER_SLOTS] = {
+    "r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4"
+};
+
 static inline bool register_native_settings(Com_Cvars *vars) {
     for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
         if (!Com_CvarRegister(vars, advanced_names[i], i == N64C_DYNAMIC_LIGHTING ? "1" : "0", COM_CVAR_ARCHIVE))
+            return false;
+    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p)
+        if (!Com_CvarRegister(vars, player_fov_cvars[p], "0", COM_CVAR_ARCHIVE) ||
+            !Com_CvarRegister(vars, player_hud_cvars[p], "1", COM_CVAR_ARCHIVE) ||
+            !Com_CvarSetValidator(vars, player_hud_cvars[p], validate_toggle, NULL))
             return false;
     if (!Com_CvarRegister(vars, hud_cvar, "1", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, hud_cvar, validate_toggle, NULL) ||

@@ -230,7 +230,7 @@ static const OptLook *resolve_look(const OptPage *page, const OptLook *base)
 static const OptRow k_root_rows[] = {
     {.kind = ROW_OPEN, .caption = "VIDEO OPTIONS", .opens = OPT_PAGE_VIDEO},
     {.kind = ROW_OPEN, .caption = "SOUND OPTIONS", .opens = OPT_PAGE_SOUND},
-    {.kind = ROW_OPEN, .caption = "CONTROL OPTIONS", .opens = OPT_PAGE_CONTROL},
+    {.kind = ROW_OPEN, .caption = "PLAYER OPTIONS", .opens = OPT_PAGE_CONTROL},
     {.kind = ROW_OPEN, .caption = "GAME OPTIONS", .opens = OPT_PAGE_GAME},
     {.kind = ROW_OPEN, .caption = "CHEATS", .opens = GAME_PAGE_CHEATS},
     {.kind = ROW_BACK},
@@ -393,10 +393,31 @@ static int video_row_shown(const OptSections *sections, int slot, int current)
     return 1;
 }
 
+static int player_settings_row_shown(const OptSections *sections, int slot, int current)
+{
+    (void)sections;
+    (void)slot;
+    (void)current;
+    return 1;
+}
+
+static int player_settings_max_rows(const OptSections *sections)
+{
+    (void)sections;
+    return OPT_PLAYER_SETTINGS_ROWS - 1;
+}
+
+static void player_settings_turned(OptLive *live, int player);
+
 static const SectionSpec k_video_sections = {.count = 3, .names = {"DISPLAY", "GRAPHICS", "INTERFACE"},
     .row_shown = video_row_shown};
-static const SectionSpec k_game_sections = {.count = 4, .names = {"MATCH", "GENERAL", "N64", "ENHANCED"},
+static const SectionSpec k_game_sections = {.count = 3, .names = {"MATCH", "GENERAL", "N64"},
     .row_shown = game_row_shown};
+static const SectionSpec k_player_settings_sections = {.count = 4,
+    .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
+    .initial = NativeControlOptions_SelectedPlayer,
+    .row_shown = player_settings_row_shown, .max_rows = player_settings_max_rows,
+    .turned = player_settings_turned};
 static const SectionSpec k_configure_sections = {.count = 4, .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
     .pinned_top = OPT_ROW_ID + CONFIGURE_DEVICE_ROW, .initial = NativeControlOptions_SelectedPlayer,
     .row_shown = configure_row_shown, .max_rows = configure_max_rows, .turned = configure_player_changed,
@@ -418,6 +439,7 @@ static const OptPageHooks k_video_hooks = {.overlay_child = 1, .sections = &k_vi
 static const OptPageHooks k_sound_hooks = {.overlay_child = 1};
 static const OptPageHooks k_sound_output_hooks = {.prepare = options_sound_prepare, .frame = sound_frame};
 static const OptPageHooks k_control_hooks = {.overlay_child = 1};
+static const OptPageHooks k_player_settings_hooks = {.sections = &k_player_settings_sections};
 static const OptPageHooks k_bindings_hooks = {.frame = bindings_frame, .accept = bindings_hook_accept,
     .back = bindings_hook_back, .direction = bindings_direction, .destroy = bindings_hook_destroy,
     .value_row = bindings_hook_value_row, .edge_arrows = bindings_hook_value_row, .pulses_controls = 1,
@@ -453,8 +475,9 @@ static const OptPage k_pages[] = {
     {OPT_PAGE_SOUND, "sound", &k_main_look, k_sound_rows, sizeof k_sound_rows / sizeof k_sound_rows[0], &k_sound_hooks},
     {OPT_PAGE_SOUND_OUTPUT, "audio output", &k_main_look, k_sound_output_rows, sizeof k_sound_output_rows / sizeof k_sound_output_rows[0], &k_sound_output_hooks},
     {OPT_PAGE_BINDINGS, "bindings", &k_main_look, k_bindings_rows, sizeof k_bindings_rows / sizeof k_bindings_rows[0], &k_bindings_hooks},
-    {OPT_PAGE_CONTROL, "control", &k_main_look, k_control_rows, sizeof k_control_rows / sizeof k_control_rows[0], &k_control_hooks},
+    {OPT_PAGE_CONTROL, "player", &k_main_look, k_control_rows, sizeof k_control_rows / sizeof k_control_rows[0], &k_control_hooks},
     {OPT_PAGE_CONTROL_ASSIGN, "assign", &k_main_look, k_assign_rows, ASSIGN_ROW_COUNT, &k_assign_hooks},
+    {OPT_PAGE_PLAYER_SETTINGS, "player settings", &k_main_look, k_player_settings_rows, OPT_PLAYER_SETTINGS_ROWS, &k_player_settings_hooks},
     {OPT_PAGE_CONTROL_SETTINGS, "configure", &k_main_look, k_configure_rows, CONFIGURE_ROW_COUNT, &k_configure_hooks},
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_rows, sizeof k_game_rows / sizeof k_game_rows[0], &k_game_hooks},
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_cart_rows, sizeof k_game_cart_rows / sizeof k_game_cart_rows[0], &k_game_hooks},
@@ -957,7 +980,7 @@ void NativeOptions_WrapGatewayRows(s32 page)
     OptNode *player_row = cart_need("pause gateway", cart, opt_child(&root->node), ids->control);
 
     set_button_caption(button_caption("pause gateway", video_row), "VIDEO OPTIONS", video_row->w);
-    set_button_caption(button_caption("pause gateway", player_row), "CONTROL OPTIONS", player_row->w);
+    set_button_caption(button_caption("pause gateway", player_row), "PLAYER OPTIONS", player_row->w);
     take_out(cart_need("pause gateway", cart, opt_child(video_row), ids->video_value));
     OptNode *game_row = gateway_game_row(cart, ids, root, video_row);
     SmpButton_WrapButtonWidget(ids->video);
@@ -2968,6 +2991,17 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
 }
 
 /* The create event (the game's Options_CreateOptionsPage): the fade, a widget per row in order, the title. */
+static void player_settings_turned(OptLive *live, int player)
+{
+    NativeControlOptions_SetSelectedPlayer(player);
+    const OptPage *page = page_of(OPT_PAGE_PLAYER_SETTINGS);
+    if (!page) return;
+    N64cOptions now;
+    n64c_options_now(&now);
+    for (int i = 0; i < page->row_count; ++i)
+        if (live->lists[i]) list_show(&page->rows[i], live, i, &now);
+}
+
 static s32 page_create(const OptPage *page, OptLive *live)
 {
     const OptLook *look = live->look;

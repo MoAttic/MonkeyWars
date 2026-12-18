@@ -23,12 +23,14 @@ void n64c_f3d_hud_end(const void *cursor);
  * keeps the panel's centred 4:3 inset (centre layout) or moves to the panel's edges (corner layout). One view has no
  * panel: both calls do nothing. A panel opened inside another, or closed with none open, is a named stop. */
 void n64c_f3d_panel_begin(const void *root, const void *cursor, int viewport_count, float left, float right);
+void n64c_f3d_panel_begin_player(const void *root, const void *cursor, int viewport_count, int player, float left, float right);
 void n64c_f3d_panel_end(const void *root, const void *cursor, int viewport_count);
 /* A view's border rectangle at its left or right side, written between begin and end. On a widescreen target it is
  * the edge mask: drawn over a native side edge it moves out to the target edge. Same one span at a time. */
 void n64c_f3d_border_begin(int side, const void *root, const void *cursor);
 void n64c_f3d_border_end(const void *cursor);
 int n64c_hud_corners(void);
+int n64c_hud_corners_for(int player);
 /* The presented frame rate the match HUD draws as one of its own items, or -1 while Options show_fps is off or the
  * rate is not yet measured. The window owner feeds it once per presented frame. */
 int n64c_hud_frame_rate(void);

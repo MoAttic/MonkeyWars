@@ -153,6 +153,11 @@ void Player_StoreAlternatePlayerSettingsEntry(s32 entryIndex) {
 #endif
 #line 79
     } while (0);
+    if (n64c_control_scheme() >= 0) {
+        g_profileSlotSettingsByte7B[entryIndex * 400] = PC_CONTROL_SCHEME;
+        g_profileSlotSettingsByte7D[entryIndex * 400] = 0;
+        g_profileSlotSettingsByte82[entryIndex * 400] = 0;
+    }
     config[123] = g_profileSlotSettingsByte7B[entryIndex * 400];
     config[125] = g_profileSlotSettingsByte7D[entryIndex * 400];
     config[121] = g_profileSlotSettingsByte79[entryIndex * 400];

@@ -500,11 +500,10 @@ static void video_page(void)
     slider_row("BRIGHTNESS:", 73, "r_brightness");
     list_row("TEXTURE FILTER:", MOVE_TO, 2, (const char *const[]){"r_textureFilter"}, 1);
     list_row("ANTI-ALIASING:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_msaa"}, 1);
-    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov"}, 1);
     list_row("DYNAMIC LIGHTING:", MOVE_NEXT, 0, (const char *const[]){"r_dynamicLighting"}, 1);
+    list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
     list_row("RENDERER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_RENDERER}, 1);
     list_row("GPU ADAPTER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_ADAPTER}, 1);
-    list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners"}, 1);
     list_row("FPS COUNTER:", MOVE_NEXT, 0, (const char *const[]){"r_showFps"}, 1);
     list_row("MENU CURSOR:", MOVE_NEXT, 0, (const char *const[]){"ui_menuCursor"}, 1);
     /* The last change, unanswered, then GO BACK. */
@@ -635,11 +634,11 @@ static void game_page(void)
     list_session("Game Options Match", OPT_PAGE_GAME, "BLOOD COLOR:");
     list_session("Game Options General", OPT_PAGE_GAME, "SKIP INTRO:");
     list_session("Game Options N64", OPT_PAGE_GAME, "EXPANSION PAK:");
-    list_session("Game Options Enhanced", OPT_PAGE_GAME, "WEAPON DETAIL:");
     open_page(OPT_PAGE_GAME);
     list_row("BLOOD COLOR:", MOVE_TO, 2, (const char *const[]){"g_bloodColor"}, 1);
     list_row("2 PLAYER LAYOUT:", MOVE_TO, 1, (const char *const[]){"g_twoPlayerLayout"}, 1);
     list_row("3 PLAYER LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"g_threePlayerLayout"}, 1);
+    list_row("FRAG TAG BUG:", MOVE_NEXT, 0, (const char *const[]){"g_fragTagBug"}, 1);
     Persist_Check(Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 2 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "Blood Color and 2 Player Layout write the game's own bytes live");
     list_row("SKIP INTRO:", MOVE_NEXT, 0, (const char *const[]){"g_skipIntro"}, 1);
@@ -649,8 +648,6 @@ static void game_page(void)
     list_row("MOD PACK:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"fs_game"}, 1);
     list_row("CONTROLLER PAK:", MOVE_TO, 0, (const char *const[]){COM_CONTROLLER_PAK}, 1);
     list_row("EXPANSION PAK:", MOVE_NEXT, 0, (const char *const[]){"com_expansionPak"}, 1);
-    list_row("FRAG TAG BUG:", MOVE_NEXT, 0, (const char *const[]){"g_fragTagBug"}, 1);
-    list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
 
     /* Blood Color again, unanswered, then B. */
     Persist_MoveList(Persist_RowOf("BLOOD COLOR:"), 0);
@@ -658,6 +655,21 @@ static void game_page(void)
     Persist_Check(raw_member_is("game", "mod", "\"arcade\"") && raw_member_is("n64", "controller_pak", "\"off\"") &&
                       raw_member_is("game", "two_player_layout", "1"),
                   "Game Options left with the mod, the Controller Pak and the split screen on the disk");
+
+    /* Player Settings: per-player FIELD OF VIEW and HUD LAYOUT persist cleanly across P1 and P2. */
+    Persist_SetSelectedPlayer(0);
+    list_session("Player Settings", OPT_PAGE_PLAYER_SETTINGS, "HUD LAYOUT:");
+    open_page(OPT_PAGE_PLAYER_SETTINGS);
+    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov1"}, 1);
+    list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners1"}, 1);
+    leave_after("Player Settings", false, "players", "p1_hud_corners",
+                !strcmp(live_value("r_hudCorners1"), "1") ? "true" : "false");
+    Persist_SetSelectedPlayer(1);
+    open_page(OPT_PAGE_PLAYER_SETTINGS);
+    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov2"}, 1);
+    list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners2"}, 1);
+    leave_after("Player Settings P2", false, "players", "p2_hud_corners",
+                !strcmp(live_value("r_hudCorners2"), "1") ? "true" : "false");
 }
 
 static void assign_page(void)

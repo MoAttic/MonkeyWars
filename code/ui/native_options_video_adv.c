@@ -70,7 +70,9 @@ static void msaa_write(N64cOptions *options, int choice)
  * no entry names is a defect of the seam: stop with its number. */
 static int fov_read(const N64cOptions *options)
 {
-    const int degrees = options->advanced_video.value[N64C_FOV];
+    const int p = NativeControlOptions_SelectedPlayer();
+    const int slot = p >= 0 && p < N64C_PLAYER_SLOTS ? p : 0;
+    const int degrees = options->player_fov[slot];
     for (int entry = 0; entry < FOV_ENTRIES; ++entry)
         if (fov_degrees[entry] == degrees) return entry;
     fprintf(stderr, "boot-options: FIELD OF VIEW refused: no entry shows %d degrees\n", degrees);
@@ -78,7 +80,10 @@ static int fov_read(const N64cOptions *options)
 }
 static void fov_write(N64cOptions *options, int choice)
 {
-    options->advanced_video.value[N64C_FOV] = fov_degrees[choice];
+    const int p = NativeControlOptions_SelectedPlayer();
+    const int slot = p >= 0 && p < N64C_PLAYER_SLOTS ? p : 0;
+    options->player_fov[slot] = fov_degrees[choice];
+    if (slot == 0) options->advanced_video.value[N64C_FOV] = fov_degrees[choice];
 }
 
 static int dyn_light_read(const N64cOptions *options)
@@ -88,6 +93,16 @@ static int dyn_light_read(const N64cOptions *options)
 static void dyn_light_write(N64cOptions *options, int choice)
 {
     options->advanced_video.value[N64C_DYNAMIC_LIGHTING] = choice ? 1 : 0;
+}
+static const char *const k_weapon_models[] = {"HIGH", "ORIGINAL", "LOW", NULL};
+static int weapon_models_read(const N64cOptions *options)
+{
+    return options->weapon_models >= 0 && options->weapon_models <= N64C_WEAPON_MODELS_MAX
+        ? options->weapon_models : N64C_WEAPON_MODELS_HIGH;
+}
+static void weapon_models_write(N64cOptions *options, int value)
+{
+    options->weapon_models = value >= 0 && value <= N64C_WEAPON_MODELS_MAX ? value : N64C_WEAPON_MODELS_HIGH;
 }
 
 static int window_read(const N64cOptions *options) { return options->display.fullscreen; }
@@ -121,8 +136,19 @@ static void vsync_write(N64cOptions *options, int value)
     options->presentation.vsync = value != SYNC_OFF;
     options->presentation.vrr = value == SYNC_ADAPTIVE;
 }
-static int hud_read(const N64cOptions *options) { return !options->hud_corners; }
-static void hud_write(N64cOptions *options, int value) { options->hud_corners = !value; }
+static int hud_read(const N64cOptions *options)
+{
+    const int p = NativeControlOptions_SelectedPlayer();
+    const int slot = p >= 0 && p < N64C_PLAYER_SLOTS ? p : 0;
+    return !options->player_hud_corners[slot];
+}
+static void hud_write(N64cOptions *options, int value)
+{
+    const int p = NativeControlOptions_SelectedPlayer();
+    const int slot = p >= 0 && p < N64C_PLAYER_SLOTS ? p : 0;
+    options->player_hud_corners[slot] = !value;
+    if (slot == 0) options->hud_corners = !value;
+}
 static int fps_read(const N64cOptions *options) { return options->show_fps; }
 static void fps_write(N64cOptions *options, int value) { options->show_fps = value; }
 static int cursor_read(const N64cOptions *options) { return options->menu_cursor; }
@@ -292,19 +318,25 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = texture_read, .write = texture_write, .requires = N64C_VIDEO_ADVANCED},
     {.kind = ROW_MSAA, .section = 1, .caption = "ANTI-ALIASING:", .values = msaa_names, .what = N64C_DO_ADVANCED_VIDEO,
      .read = msaa_read, .write = msaa_write, .requires = N64C_VIDEO_MSAA_LEVELS},
-    {.kind = ROW_LONG_LIST, .section = 1, .caption = "FIELD OF VIEW:", .values = fov_names, .what = N64C_DO_ADVANCED_VIDEO,
-     .read = fov_read, .write = fov_write, .requires = N64C_VIDEO_ADVANCED, .cycle_count = FOV_CHOICES},
     {.kind = ROW_LIST, .section = 1, .caption = "DYNAMIC LIGHTING:", .values = k_toggles, .what = N64C_DO_ADVANCED_VIDEO,
      .read = dyn_light_read, .write = dyn_light_write, .requires = N64C_VIDEO_ADVANCED},
+    {.kind = ROW_LIST, .section = 1, .caption = "WEAPON DETAIL:", .values = k_weapon_models,
+     .what = N64C_DO_WEAPON_MODELS, .read = weapon_models_read, .write = weapon_models_write},
     {.kind = ROW_LIST, .section = 1, .caption = "RENDERER:", .values = s_renderer_values, .what = N64C_DO_OUTPUT,
      .read = renderer_read, .write = renderer_write},
     {.kind = ROW_LIST, .section = 1, .caption = "GPU ADAPTER:", .values = s_adapter_values, .what = N64C_DO_OUTPUT,
      .read = adapter_read, .write = adapter_write},
-    {.kind = ROW_LIST, .section = 2, .caption = "HUD LAYOUT:", .values = k_hud_layouts, .what = N64C_DO_HUD,
-     .read = hud_read, .write = hud_write},
     {.kind = ROW_LIST, .section = 2, .caption = "FPS COUNTER:", .values = k_toggles, .what = N64C_DO_SHOW_FPS,
      .read = fps_read, .write = fps_write},
     {.kind = ROW_LIST, .section = 2, .caption = "MENU CURSOR:", .values = k_cursor_styles, .what = N64C_DO_MENU_CURSOR,
      .read = cursor_read, .write = cursor_write},
+    {.kind = ROW_BACK},
+};
+
+const OptRow k_player_settings_rows[OPT_PLAYER_SETTINGS_ROWS] = {
+    {.kind = ROW_LONG_LIST, .section = 0, .caption = "FIELD OF VIEW:", .values = fov_names, .what = N64C_DO_PLAYER_FOV,
+     .read = fov_read, .write = fov_write, .cycle_count = FOV_CHOICES},
+    {.kind = ROW_LIST, .section = 0, .caption = "HUD LAYOUT:", .values = k_hud_layouts, .what = N64C_DO_HUD,
+     .read = hud_read, .write = hud_write},
     {.kind = ROW_BACK},
 };

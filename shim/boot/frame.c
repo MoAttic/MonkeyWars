@@ -832,8 +832,14 @@ void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings)
 {
     n64c_f3d_advanced_video(frame.f3d,settings->value[N64C_TEXTURE_FILTER],settings->value[N64C_MSAA],
                             settings->value[N64C_WORLD_SMOOTH]);
-    n64c_gu_set_fov(settings->value[N64C_FOV]);
+    n64c_gu_set_player_fov(0,settings->value[N64C_FOV]);
     n64c_lights_set_enabled(settings->value[N64C_DYNAMIC_LIGHTING]);
+}
+
+void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS])
+{
+    for (int p=0;p<N64C_PLAYER_SLOTS;++p)
+        n64c_gu_set_player_fov(p,fov[p]);
 }
 
 void n64c_boot_frame_advanced_video(N64cAdvancedVideoSettings *settings)
@@ -887,6 +893,7 @@ void n64c_boot_frame_options(const N64cOptions *now)
         if (n64c_f3d_msaa_supported(frame.f3d,8)) levels|=N64C_VIDEO_MSAA_8X;
         n64c_settings_video_msaa_caps(levels);
     }
+    n64c_player_fov_commit(now->player_fov);
     /* what the window really is now, whatever was asked, goes to the host and the screen */
     N64cOptions realized=*now;
     display_realized(&realized.display,100);

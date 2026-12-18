@@ -90,7 +90,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {20001, "Options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20002, "Video options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20003, "Bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
-        {20004, "Control options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20004, "Player options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20005, "Game options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20007, "Advanced video", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20013, "Reset bindings confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
@@ -99,10 +99,11 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {20020, "Trials", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
         {20021, "Trials input notice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {20022, "Assign input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
-        {20023, "Configure input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20023, "Input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20027, "Quickplay player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {20028, "Sound options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20030, "Apply changes confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
+        {20031, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
     };
     unsigned i; /* declared apart: the decomp's C89 units read the registry too */
 #undef N64C_ZOOM

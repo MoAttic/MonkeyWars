@@ -120,6 +120,7 @@ struct HudSection {
     // carries the panel's x span in native pixels; the run's panel table gets it and the marker names its slot.
     enum class Panel : uint8_t { None, Begin, End } panel = Panel::None;
     N64c::WidePanel panel_span{};
+    int panel_player = -1;
     std::vector<N64c::MenuArtTag> art{}; // the tagged rock and inset draws, first and end in bytes from the section's start
 };
 using HudSections = std::vector<HudSection>;
@@ -151,7 +152,7 @@ struct RenderFrame {
     int render_scale = 0;
     unsigned advanced_video = 0;
     int aspect_ratio = N64C_ASPECT_AUTO;
-    bool hud_corners = false;
+    unsigned hud_corners_mask = 0;
     N64c::WidePanelTable panels{};
     N64c::MenuBackdrop rock{};
     N64c::MenuFrameEdges frame_edges{};
@@ -194,7 +195,7 @@ struct RenderFrame {
         render_scale = 0;
         advanced_video = 0;
         aspect_ratio = N64C_ASPECT_AUTO;
-        hud_corners = false;
+        hud_corners_mask = 0;
         panels = {};
         rock = {};
         frame_edges = {};
@@ -227,7 +228,7 @@ struct RenderFrame {
         std::swap(render_scale, other.render_scale);
         std::swap(advanced_video, other.advanced_video);
         std::swap(aspect_ratio, other.aspect_ratio);
-        std::swap(hud_corners, other.hud_corners);
+        std::swap(hud_corners_mask, other.hud_corners_mask);
         std::swap(panels, other.panels);
         std::swap(rock, other.rock);
         std::swap(frame_edges, other.frame_edges);
@@ -1192,6 +1193,15 @@ static void rebind_frame_surfaces(N64cF3d* f3d, const RenderFrame& frame, bool t
     }
 }
 
+static unsigned hud_corners_mask_now()
+{
+    unsigned mask = 0;
+    for (int p = 0; p < 4; ++p)
+        if (n64c_hud_corners_for(p) != 0)
+            mask |= 1u << p;
+    return mask;
+}
+
 static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, float alpha)
 {
     if (!frame.root || frame.stats.bad || frame.stats.unknown || frame.stats.commands == 0)
@@ -1202,11 +1212,11 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
     update_drawable(f3d);
     apply_video_for_draw(f3d);
     const int scale = f3d->window->RenderScale();
-    const bool hud_corners_now = n64c_hud_corners() != 0;
+    const unsigned hud_mask_now = hud_corners_mask_now();
     const unsigned advanced_video_now = f3d->advanced_video.load(std::memory_order_relaxed);
     if (to_sub && (frame.drawable_w != gfx.mCurDimensions.width || frame.drawable_h != gfx.mCurDimensions.height ||
                    frame.render_scale != scale || frame.advanced_video != advanced_video_now ||
-                   frame.aspect_ratio != f3d->aspect_ratio || frame.hud_corners != hud_corners_now)) {
+                   frame.aspect_ratio != f3d->aspect_ratio || frame.hud_corners_mask != hud_mask_now)) {
         return false;
     }
 
@@ -1379,16 +1389,22 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     bool extend_frame = false;
     bool title_backdrop = false;
     float menu_zoom = 1.0f;
-    const bool hud_corners_now = n64c_hud_corners() != 0;
+    const unsigned hud_mask_now = hud_corners_mask_now();
     const unsigned advanced_video_now = f3d->advanced_video.load(std::memory_order_relaxed);
     f3d->drew_native_raster = false;
     const auto inherited = f3d->surfaces.find(f3d->surface);
 
     HudSections spans;
     bool has_split_panel = false;
+    int active_panel_player = -1;
     for (const HudSection& span : hud) {
         if (span.panel != HudSection::Panel::None) {
             has_split_panel = true;
+            if (span.panel == HudSection::Panel::Begin) {
+                active_panel_player = span.panel_player >= 0 ? span.panel_player : (int)panels.count;
+            } else {
+                active_panel_player = -1;
+            }
             if (!f3d->widescreen)
                 continue;
             if (span.panel == HudSection::Panel::Begin) {
@@ -1402,6 +1418,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             spans.push_back(span);
             continue;
         }
+        const int hud_player = active_panel_player >= 0 && active_panel_player < 4 ? active_panel_player : 0;
+        const bool hud_corners_now = (hud_mask_now & (1u << hud_player)) != 0;
         if (N64c::IsBorderBegin(span.begin_marker) || (f3d->widescreen && hud_corners_now))
             spans.push_back(span);
     }
@@ -1536,7 +1554,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         retain_frame->render_scale = scale;
         retain_frame->advanced_video = advanced_video_now;
         retain_frame->aspect_ratio = f3d->aspect_ratio;
-        retain_frame->hud_corners = hud_corners_now;
+        retain_frame->hud_corners_mask = hud_mask_now;
         retain_frame->panels = panels;
         retain_frame->rock = rock;
         retain_frame->frame_edges = frame_edges;
@@ -3188,7 +3206,7 @@ extern "C" void n64c_f3d_hud_begin(int anchor, const void* root, const void* cur
 // with none open, is a named stop.
 static thread_local bool panel_open;
 
-static void panel_point(const void* root, const void* cursor, HudSection::Panel kind, N64c::WidePanel span)
+static void panel_point(const void* root, const void* cursor, HudSection::Panel kind, N64c::WidePanel span, int player)
 {
     const uintptr_t base = (uintptr_t)root, at = (uintptr_t)cursor;
     if (!base)
@@ -3198,6 +3216,7 @@ static void panel_point(const void* root, const void* cursor, HudSection::Panel 
     HudSection section = { at - base, {} };
     section.panel = kind;
     section.panel_span = span;
+    section.panel_player = player;
     section.begin_marker = section.end_marker =
         kind == HudSection::Panel::End ? N64c::kPanelEnd : N64c::kPanelBeginBase;
     std::lock_guard<std::mutex> lock(hud_sections_mutex);
@@ -3207,14 +3226,20 @@ static void panel_point(const void* root, const void* cursor, HudSection::Panel 
     sections.push_back(std::move(section));
 }
 
-extern "C" void n64c_f3d_panel_begin(const void* root, const void* cursor, int viewport_count, float left, float right)
+extern "C" void n64c_f3d_panel_begin_player(const void* root, const void* cursor, int viewport_count, int player,
+                                            float left, float right)
 {
     if (viewport_count <= 1)
         return;
     if (panel_open)
         view_span_stop("a split screen panel opened inside another panel");
     panel_open = true;
-    panel_point(root, cursor, HudSection::Panel::Begin, {left, right, true});
+    panel_point(root, cursor, HudSection::Panel::Begin, {left, right, true}, player);
+}
+
+extern "C" void n64c_f3d_panel_begin(const void* root, const void* cursor, int viewport_count, float left, float right)
+{
+    n64c_f3d_panel_begin_player(root, cursor, viewport_count, -1, left, right);
 }
 
 extern "C" void n64c_f3d_panel_end(const void* root, const void* cursor, int viewport_count)
@@ -3224,7 +3249,7 @@ extern "C" void n64c_f3d_panel_end(const void* root, const void* cursor, int vie
     if (!panel_open)
         view_span_stop("a split screen panel closed with none open");
     panel_open = false;
-    panel_point(root, cursor, HudSection::Panel::End, {});
+    panel_point(root, cursor, HudSection::Panel::End, {}, -1);
 }
 
 extern "C" void n64c_f3d_hud_end(const void* cursor) { view_span_end(cursor); }

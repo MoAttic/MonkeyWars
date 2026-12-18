@@ -630,9 +630,9 @@ void hud_scissors_open_toward_the_shift()
 void menu_catalog_uses_owner_and_context()
 {
     constexpr int native[] = {20001, 20002, 20003, 20004, 20005, 20007, 20013,
-                              20017, 20018, 20020, 20021, 20022, 20023, 20028};
+                              20017, 20018, 20020, 20021, 20022, 20023, 20028, 20031};
     constexpr int pause[] = {-1, 1, 4, 5, 6, 11, 12, 13, 14, 22, 23, 28, 29, 31, 32,
-                             20001, 20002, 20003, 20004, 20005, 20007, 20013, 20017, 20020, 20022, 20023, 20028};
+                             20001, 20002, 20003, 20004, 20005, 20007, 20013, 20017, 20020, 20022, 20023, 20028, 20031};
     for (int owner = 0; owner <= 33; ++owner) {
         const auto config = N64c::MenuConfig(N64C_MENU_MAIN, owner);
         check(config.registered && owner == config.owner && *config.name,

@@ -215,8 +215,18 @@ static void start(Com_Context *common, const char *user)
     Test_Check(Com_CvarRegister(&common->cvars, "g_enableAllCheats", "0", COM_CVAR_ARCHIVE) != NULL &&
                    Com_CvarRegister(&common->cvars, "g_enableAllUnlocks", "0", COM_CVAR_ARCHIVE) != NULL &&
                    Com_CvarRegister(&common->cvars, "g_weaponModels", "0", COM_CVAR_ARCHIVE) != NULL &&
-                   Com_CvarRegister(&common->cvars, "g_threePlayerLayout", "0", COM_CVAR_ARCHIVE) != NULL,
-               "register enable-all, weapon-models and 3 player layout options before loading");
+                   Com_CvarRegister(&common->cvars, "g_threePlayerLayout", "0", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_fov", "0", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_hudCorners", "1", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_fov1", "0", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_fov2", "0", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_fov3", "0", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_fov4", "0", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_hudCorners1", "1", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_hudCorners2", "1", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_hudCorners3", "1", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarRegister(&common->cvars, "r_hudCorners4", "1", COM_CVAR_ARCHIVE) != NULL,
+               "register enable-all, weapon-models, 3 player layout, and per-player options before loading");
     Test_Check(Com_CvarRegister(&common->cvars, COM_CONTROLLER_PAK, "default", COM_CVAR_ARCHIVE) != NULL,
                "register canonical controller pak default");
     Test_Check(Com_CvarRegister(&common->cvars, "in_bind1_keyboard", "keys", COM_CVAR_ARCHIVE) != NULL,
@@ -265,7 +275,8 @@ static void settings(const char *user)
                "migration writes typed members including canonical controller pak default");
     Test_Check(strstr(get(current), "\n  \"n64\": {\n") != NULL,
                "settings.json is formatted human-readable with indentation");
-    static const char *const keys[] = {"video", "audio", "controls", "bindings", "game", "hud", "menu", "n64", "graphics"};
+    static const char *const keys[] = {"video", "audio", "controls", "bindings", "game", "hud", "menu", "n64",
+                                       "graphics", "players"};
     for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i)
         Test_Check(NativeJson_IsObject(At(data, keys[i], NULL)), keys[i]);
 
@@ -338,6 +349,37 @@ static void settings(const char *user)
     Test_Check(!NativeJson_Write(current, stale, &previous) && !strcmp(get(current), through_other_writer),
                "a stale writer preserves an intervening update");
     NativeJson_TextFree(&previous);
+
+    /* Legacy scalar graphics.fov and hud.corners without per-player entries seed all 4 players cleanly. */
+    {
+        put(current, "{\"schema_version\":2,\"graphics\":{\"fov\":95},\"hud\":{\"corners\":false}}");
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "load legacy scalar fov and hud_corners");
+        expect(&common, "r_fov1", "95");
+        expect(&common, "r_fov2", "95");
+        expect(&common, "r_fov3", "95");
+        expect(&common, "r_fov4", "95");
+        expect(&common, "r_hudCorners1", "0");
+        expect(&common, "r_hudCorners2", "0");
+        expect(&common, "r_hudCorners3", "0");
+        expect(&common, "r_hudCorners4", "0");
+        Com_Shutdown(&common);
+        put(current,
+            "{\"schema_version\":2,\"graphics\":{\"fov\":95},\"hud\":{\"corners\":false},"
+            "\"players\":{\"p1_fov\":80,\"p2_fov\":105,\"p3_fov\":0,\"p4_fov\":70,"
+            "\"p1_hud_corners\":true,\"p2_hud_corners\":false,\"p3_hud_corners\":true,\"p4_hud_corners\":false}}");
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "load explicit per-player fov and hud_corners");
+        expect(&common, "r_fov1", "80");
+        expect(&common, "r_fov2", "105");
+        expect(&common, "r_fov3", "0");
+        expect(&common, "r_fov4", "70");
+        expect(&common, "r_hudCorners1", "1");
+        expect(&common, "r_hudCorners2", "0");
+        expect(&common, "r_hudCorners3", "1");
+        expect(&common, "r_hudCorners4", "0");
+        Com_Shutdown(&common);
+    }
 
     static const char *const invalids[] = {"{}", "{\"schema_version\":3}", "{\"schema_version\":0}",
                                            "{\"schema_version\":1.0}", "{\"schema_version\":\"1\"}", "{"};
@@ -412,7 +454,7 @@ static void save_config_separation(const char *root)
 {
     static const char *const regions[] = {"us-rev1", "us", "eu", "eu-x", "de"};
     static const char *const allowed[] = {"schema_version", "video", "audio", "controls", "bindings", "game",
-                                          "hud", "menu", "n64", "graphics", "archived_cvars"};
+                                          "hud", "menu", "n64", "graphics", "players", "archived_cvars"};
     static const char *const pak_modes[] = {"default", "off"};
     const char *user = Path(root, "separation");
     mkdir(user, 0777);

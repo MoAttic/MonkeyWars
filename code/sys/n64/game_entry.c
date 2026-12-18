@@ -244,6 +244,15 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
         if (!text) return false;
         options->advanced_video.value[i] = n64c_advanced_video_parse(i, text);
     }
+    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
+        const char *fov_text = native_cvar_text(vars, player_fov_cvars[p]);
+        const char *hud_text = native_cvar_text(vars, player_hud_cvars[p]);
+        if (!fov_text || !hud_text) return false;
+        options->player_fov[p] = n64c_advanced_video_parse(N64C_FOV, fov_text);
+        options->player_hud_corners[p] = hud_text[0] == '1';
+    }
+    options->advanced_video.value[N64C_FOV] = options->player_fov[0];
+    options->hud_corners = options->player_hud_corners[0];
     options->output.renderer = N64C_RENDERER_AUTO;
     for (int i = 0; renderer_choices[i]; ++i)
         if (!strcmp(renderer_choices[i], renderer))
@@ -336,14 +345,16 @@ static bool request_standard(void *context, const N64cOptions *requested,
         return false;
     }
     enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, ASPECT_RATIO, UNLOCK, CAP, VSYNC, VRR,
-        HUD, FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
+        HUD, HUD_P1, HUD_P2, HUD_P3, HUD_P4,
+        FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
         MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
         THREE_PLAYER_LAYOUT,
         FIELDS };
     static const char *const names[FIELDS] = {
         "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_ASPECT_RATIO,
         CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC, CL_VRR,
-        hud_cvar, frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
+        hud_cvar, "r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4",
+        frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
         enhanced_menus_cvar,
         remastered_look_cvar, menu_cursor_cvar, show_fps_cvar, skip_intro_cvar,
         enable_all_cheats_cvar, enable_all_unlocks_cvar, brightness_cvar, weapon_models_cvar,
@@ -360,7 +371,11 @@ static bool request_standard(void *context, const N64cOptions *requested,
         return false;
     }
     const struct { int wanted, current; } native[] = {
-        [HUD - HUD] = {requested->hud_corners, prior.hud_corners},
+        [HUD - HUD] = {requested->player_hud_corners[0], prior.player_hud_corners[0]},
+        [HUD_P1 - HUD] = {requested->player_hud_corners[0], prior.player_hud_corners[0]},
+        [HUD_P2 - HUD] = {requested->player_hud_corners[1], prior.player_hud_corners[1]},
+        [HUD_P3 - HUD] = {requested->player_hud_corners[2], prior.player_hud_corners[2]},
+        [HUD_P4 - HUD] = {requested->player_hud_corners[3], prior.player_hud_corners[3]},
         [FRAG_TAG_BUG - HUD] = {requested->frag_tag_bug, prior.frag_tag_bug},
         [FRONTEND_LANGUAGE - HUD] = {requested->frontend_language, prior.frontend_language},
         [CENSORED_MODELS - HUD] = {requested->censored_models, prior.censored_models},
@@ -426,8 +441,10 @@ static bool request_standard(void *context, const N64cOptions *requested,
     }
     bool apply_standard = true;
     char old_advanced[N64C_VIDEO_ADVANCED_FIELDS][COM_VALUE];
+    char old_player_fov[N64C_PLAYER_SLOTS][COM_VALUE];
     const bool advanced_changed = memcmp(&prior.advanced_video, &requested->advanced_video,
                                          sizeof prior.advanced_video) != 0;
+    const bool player_fov_changed = memcmp(prior.player_fov, requested->player_fov, sizeof prior.player_fov) != 0;
     const bool output_changed = prior.output.renderer != requested->output.renderer ||
                                 prior.output.monitor != requested->output.monitor ||
                                 strcmp(prior.output.adapter, requested->output.adapter) != 0 ||
@@ -447,9 +464,23 @@ static bool request_standard(void *context, const N64cOptions *requested,
         snprintf(game_old[i], COM_VALUE, "%s", saved);
         game_changed |= strcmp(game_old[i], game_new[i]) != 0;
     }
-    if (advanced_changed || native_changed || output_changed || game_changed)
+    if (advanced_changed || player_fov_changed || native_changed || output_changed || game_changed)
         apply_standard = memcmp(&prior.display, &requested->display, sizeof prior.display) ||
                          memcmp(&prior.presentation, &requested->presentation, sizeof prior.presentation);
+    if (player_fov_changed) {
+        for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
+            if (requested->player_fov[p] != n64c_advanced_video_clamp(N64C_FOV, requested->player_fov[p])) {
+                snprintf(error, capacity, "settings: invalid %s", player_fov_cvars[p]);
+                return false;
+            }
+            const char *saved = native_cvar_text(&common->cvars, player_fov_cvars[p]);
+            if (!saved) {
+                snprintf(error, capacity, "settings: %s is not registered", player_fov_cvars[p]);
+                return false;
+            }
+            snprintf(old_player_fov[p], COM_VALUE, "%s", saved);
+        }
+    }
     if (advanced_changed) {
         if (!n64c_advanced_video_validate(&requested->advanced_video, error, capacity))
             return false;
@@ -497,12 +528,28 @@ static bool request_standard(void *context, const N64cOptions *requested,
                     staged = false;
             }
         }
+        if (player_fov_changed) {
+            for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) {
+                if (actual.player_fov[p] == prior.player_fov[p]) continue;
+                char value[COM_VALUE];
+                snprintf(value, sizeof value, "%d", actual.player_fov[p]);
+                if (!Com_CvarSet(&common->cvars, player_fov_cvars[p], value))
+                    staged = false;
+            }
+            if (actual.player_fov[0] != prior.player_fov[0]) {
+                char value[COM_VALUE];
+                snprintf(value, sizeof value, "%d", actual.player_fov[0]);
+                if (!Com_CvarSet(&common->cvars, advanced_names[N64C_FOV], value))
+                    staged = false;
+            }
+        }
         if (game_changed)
             for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
                 if (strcmp(game_old[i], game_new[i]) && !Com_CvarSet(&common->cvars, game_setting_names[i], game_new[i]))
                     staged = false;
         if (staged && save_settings(settings, common, error, capacity)) {
             if (advanced_changed) n64c_advanced_video_commit(&actual.advanced_video);
+            if (player_fov_changed) n64c_player_fov_commit(actual.player_fov);
             if (actual.brightness != prior.brightness) n64c_brightness_commit(actual.brightness);
             observe_settings(settings, &actual);
             snprintf(settings->framerate.committed, sizeof settings->framerate.committed, "%s", values[UNLOCK]);
@@ -514,6 +561,12 @@ static bool request_standard(void *context, const N64cOptions *requested,
     if (advanced_changed)
         for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
             cvars_restored &= put_back(common, advanced_names[i], old_advanced[i]);
+    if (player_fov_changed) {
+        for (int p = 0; p < N64C_PLAYER_SLOTS; ++p)
+            cvars_restored &= put_back(common, player_fov_cvars[p], old_player_fov[p]);
+        if (!advanced_changed && requested->player_fov[0] != prior.player_fov[0])
+            cvars_restored &= put_back(common, advanced_names[N64C_FOV], old_player_fov[0]);
+    }
     if (game_changed)
         for (int i = 0; i < N64C_GAME_SETTINGS; ++i)
             cvars_restored &= put_back(common, game_setting_names[i], game_old[i]);
@@ -612,8 +665,8 @@ static void boot_output(const Com_Cvars *vars) {
 
 static void execute_commands(Com_Context *common) {
     Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
-    const char *scheme = native_cvar_text(&common->cvars, control_scheme_cvar);
-    if (scheme) n64c_control_scheme_set(scheme[0] - '0');
+    /* Native builds default every player cleanly to Modern (scheme 2, BIND_PC) so Game Bindings and Input Devices own controls. */
+    n64c_control_scheme_set(N64C_CONTROL_SCHEME_MAX);
 }
 
 /* Event watches may also run on producer threads. Only the window thread owns

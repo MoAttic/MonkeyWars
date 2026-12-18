@@ -87,9 +87,17 @@ static const Field fields[] = {
     {"r_renderScaleSmooth", "graphics", "render_scale_smooth", TYPE_SWITCH, 0, 0},
     {"r_dynamicLighting", "graphics", "dynamic_lighting", TYPE_SWITCH, 0, 0},
     {"r_screenFilter", "graphics", "screen_filter", TYPE_TEXT, 0, 0},
+    {"r_fov1", "players", "p1_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
+    {"r_fov2", "players", "p2_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
+    {"r_fov3", "players", "p3_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
+    {"r_fov4", "players", "p4_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
+    {"r_hudCorners1", "players", "p1_hud_corners", TYPE_SWITCH, 0, 0},
+    {"r_hudCorners2", "players", "p2_hud_corners", TYPE_SWITCH, 0, 0},
+    {"r_hudCorners3", "players", "p3_hud_corners", TYPE_SWITCH, 0, 0},
+    {"r_hudCorners4", "players", "p4_hud_corners", TYPE_SWITCH, 0, 0},
 };
 static const char *const sections[] = {"video", "audio", "controls", "bindings", "game", "hud", "menu", "n64",
-                                       "graphics", "archived_cvars"};
+                                       "graphics", "players", "archived_cvars"};
 #define COUNT(items) (sizeof(items) / sizeof *(items))
 enum { WHY = 1024 };
 
@@ -231,6 +239,31 @@ static void Apply(Com_Context *common, const NativeJson *document)
         const NativeJson *legacy_wide = NativeJson_Member(video, "widescreen");
         if (NativeJson_IsBool(legacy_wide))
             (void)Com_CvarSet(vars, "r_aspectRatio", NativeJson_GetBool(legacy_wide) ? "0" : "1");
+    }
+    const NativeJson *players = NativeJson_Member(document, "players");
+    {
+        static const char *const fov_keys[4] = {"p1_fov", "p2_fov", "p3_fov", "p4_fov"};
+        static const char *const fov_cvars[4] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
+        bool has_player_fov = false;
+        for (int p = 0; p < 4; ++p)
+            has_player_fov |= !NativeJson_IsNull(NativeJson_Member(players, fov_keys[p]));
+        if (!has_player_fov) {
+            const Com_Cvar *legacy_fov = Com_CvarFind(vars, "r_fov");
+            if (legacy_fov)
+                for (int p = 0; p < 4; ++p)
+                    if (Com_CvarFind(vars, fov_cvars[p])) (void)Com_CvarSet(vars, fov_cvars[p], legacy_fov->value);
+        }
+        static const char *const hud_keys[4] = {"p1_hud_corners", "p2_hud_corners", "p3_hud_corners", "p4_hud_corners"};
+        static const char *const hud_cvars[4] = {"r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4"};
+        bool has_player_hud = false;
+        for (int p = 0; p < 4; ++p)
+            has_player_hud |= !NativeJson_IsNull(NativeJson_Member(players, hud_keys[p]));
+        if (!has_player_hud) {
+            const Com_Cvar *legacy_hud = Com_CvarFind(vars, "r_hudCorners");
+            if (legacy_hud)
+                for (int p = 0; p < 4; ++p)
+                    if (Com_CvarFind(vars, hud_cvars[p])) (void)Com_CvarSet(vars, hud_cvars[p], legacy_hud->value);
+        }
     }
     for (size_t i = 0; i < vars->count; ++i) {
         const char *name = vars->entries[i].name;

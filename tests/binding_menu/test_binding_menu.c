@@ -917,6 +917,9 @@ bool n64c_options_reload(void) { return true; }
 size_t n64c_base_version_count(void) { return 0; }
 const char *n64c_base_version_id(int index) { (void)index; return NULL; }
 int n64c_base_version_index(const char *id) { (void)id; return 0; }
+int n64c_advanced_video_clamp(N64cAdvancedVideoField field, long value) {
+    (void)field; return (int)value;
+}
 int n64c_advanced_video_parse(N64cAdvancedVideoField field, const char *text) {
     (void)field; return text ? (int)strtol(text, NULL, 10) : 0;
 }
@@ -924,6 +927,7 @@ bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested, ch
     (void)requested; (void)error; (void)capacity; return true;
 }
 void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings) { (void)settings; }
+void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS]) { (void)fov; }
 void n64c_brightness_commit(int brightness) { (void)brightness; }
 bool n64c_output_apply(const N64cOutputSettings *requested, N64cOutputSettings *effective,
                        char *error, size_t capacity) {

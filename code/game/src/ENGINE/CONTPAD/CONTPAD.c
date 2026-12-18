@@ -30,11 +30,12 @@ extern unsigned n64c_menu_current(void);
 static int apply_native_control_scheme(AiProfile *profile, int port) {
     if (port < 0) return 0;
     if (n64c_control_scheme() >= 0) {
-        /* A Pak or match setup can replace the active actor's profile after
-           the menu records were reconciled. Controller mapping and the camera
-           both read this layout. */
-        profile->controlMode = n64c_look_current_scheme(port);
-        if (profile->controlMode == 2) profile->pitchMode = 0;
+        /* Native builds keep every player in Modern (scheme 2, BIND_PC) with N64 look-spring and button-remap off so
+           Player Options (Game Bindings + Input Devices) owns all controls cleanly. */
+        profile->controlMode = 2;
+        profile->pitchMode = 0;
+        profile->remap = 0;
+        n64c_look_scheme(port, 2);
     } else {
         n64c_look_scheme(port, profile->controlMode);
     }

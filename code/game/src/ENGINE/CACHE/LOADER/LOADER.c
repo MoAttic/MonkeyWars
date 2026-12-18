@@ -292,10 +292,8 @@ void Cartridge_RunReadWorker(CartridgeReadWorker *worker) {
 #endif
 
 void *Cartridge_AcquireReadRequest(CartridgeReadWorker *cartridgeReadWorker) {
-    u32 mask;
     void *head;
 
-    mask = __osDisableInt();
 #if __SIZEOF_POINTER__ > 4
     head = GUEST_GET(cartridgeReadWorker->available.head, void *);
 #else
@@ -308,7 +306,6 @@ void *Cartridge_AcquireReadRequest(CartridgeReadWorker *cartridgeReadWorker) {
         ((CartridgeReadRequest *)head)->active = 1;
         List_PrependIntrusive(&cartridgeReadWorker->pending, head);
     }
-    __osRestoreInt(mask);
     return head;
 }
 
@@ -319,9 +316,7 @@ void *Cartridge_AcquireReadRequest(CartridgeReadWorker *cartridgeReadWorker) {
 
 
 void Cartridge_ReleaseReadRequest(s32 worker, CartridgeReadRequest *request) {
-    u32 mask;
 
-    mask = __osDisableInt();
 #if __SIZEOF_POINTER__ > 4
     List_RemoveIntrusive(&(GUEST_PTR(worker, CartridgeReadWorker *))->pending, request);
     request->active = 0;
@@ -333,7 +328,6 @@ void Cartridge_ReleaseReadRequest(s32 worker, CartridgeReadRequest *request) {
     List_PrependIntrusive(&((CartridgeReadWorker *)worker)->available, request);
 #endif
 #line 238
-    __osRestoreInt(mask);
 }
 
 #if defined(VERSION_US)

@@ -31,9 +31,9 @@ MonkeyWars is a game preservation and modernization project for *Turok: Rage War
 
 ## Install
 
-1. Install through RecompLauncher or Quiver Launcher, or download the [portable release](https://github.com/MoAttic/MonkeyWars/releases) for Windows, Linux, or Android.
-2. Unpack (or install the APK) and supply your *Turok: Rage Wars* cartridge copy.
-3. Launch MonkeyWars and adjust **Options** in the game or launcher.
+1. Download the [installer](https://github.com/MoAttic/MonkeyWars/releases) for Windows, Linux, or Android.
+2. Run it and select your *Turok: Rage Wars* cartridge copy.
+3. Launch MonkeyWars and adjust **Options** in the game.
 
 For project milestones, see [ROADMAP.md](ROADMAP.md). For building from source, see [docs/Building.md](docs/Building.md).
 

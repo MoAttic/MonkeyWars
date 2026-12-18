@@ -48,6 +48,5 @@ extern const u32 n64c_boot_ram_bytes, n64c_boot_video_clock;
 extern const u32 n64c_boot_rom_bytes;
 extern const N64cSystemGlobals n64c_boot_system;
 extern const u32 n64c_boot_tv_type, n64c_boot_reset_type;
-extern const int n64c_boot_audio_abi; /* N64aFlavour, or -1: audio tasks are refused */
 int n64c_boot_entry(void);
 #endif

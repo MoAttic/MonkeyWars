@@ -33,18 +33,6 @@
       }
     },
     {
-      "name": "linux-gcc-fl",
-      "inherits": "base",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
-        "CMAKE_BUILD_TYPE": "Release",
-        "RAGE_N64COMPAT_M32": "ON",
-        "RAGE_N64COMPAT_ONLY": "ON",
-        "RAGE_DECOMP_SRC": "ON",
-        "RAGE_DECOMP_TRACE": "ON"
-      }
-    },
-    {
       "name": "linux-gcc-game-release",
       "inherits": "base",
       "cacheVariables": {
@@ -65,16 +53,6 @@
       "inherits": "linux-gcc-game-release",
       "cacheVariables": {
         "RAGE_N64COMPAT_M32": "OFF"
-      }
-    },
-    {
-      "name": "linux-gcc-seat",
-      "inherits": "linux-gcc-game-release",
-      "cacheVariables": {
-        "RAGE_NATIVE_RELEASE_AUDIO": "OFF",
-        "RAGE_NO_SDK_AUDIO": "OFF",
-        "RAGE_DEBUG_SWITCHES": "ON",
-        "RAGE_DECOMP_TRACE": "ON"
       }
     },
     {
@@ -154,21 +132,6 @@
       }
     },
     {
-      "name": "profile",
-      "inherits": "base",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
-        "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_C_FLAGS": "-g -fno-omit-frame-pointer",
-        "RAGE_N64COMPAT_M32": "ON",
-        "RAGE_N64COMPAT_ONLY": "ON",
-        "RAGE_DECOMP_SRC": "ON",
-        "RAGE_DECOMP_TRACE": "OFF",
-        "RAGE_INSTALL_TEST": "ON",
-        "RAGE_PROFILE": "ON"
-      }
-    },
-    {
       "name": "windows-i686-release",
       "inherits": "base",
       "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-i686.cmake",
@@ -192,16 +155,6 @@
       "cacheVariables": {
         "RAGE_N64COMPAT_M32": "OFF"
       }
-    },
-    {
-      "name": "windows-i686-profile",
-      "inherits": "windows-i686-release",
-      "cacheVariables": {
-        "RAGE_NATIVE_RELEASE_AUDIO": "OFF",
-        "RAGE_NO_SDK_AUDIO": "OFF",
-        "RAGE_DEBUG_SWITCHES": "ON",
-        "RAGE_PROFILE": "ON"
-      }
     }
   ],
   "buildPresets": [
@@ -220,10 +173,6 @@
     {
       "name": "linux-x86_64-release",
       "configurePreset": "linux-x86_64-release"
-    },
-    {
-      "name": "linux-gcc-seat",
-      "configurePreset": "linux-gcc-seat"
     },
     {
       "name": "linux-clang-debug",
@@ -262,10 +211,6 @@
       "configurePreset": "android-arm64-release"
     },
     {
-      "name": "profile",
-      "configurePreset": "profile"
-    },
-    {
       "name": "windows-i686-release",
       "configurePreset": "windows-i686-release",
       "targets": [
@@ -275,13 +220,6 @@
     {
       "name": "windows-x86_64-release",
       "configurePreset": "windows-x86_64-release",
-      "targets": [
-        "ragewars"
-      ]
-    },
-    {
-      "name": "windows-i686-profile",
-      "configurePreset": "windows-i686-profile",
       "targets": [
         "ragewars"
       ]

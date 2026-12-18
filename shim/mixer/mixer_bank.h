@@ -2,8 +2,8 @@
 /* Native mixer, bank side: every wave table of a loaded sound bank decoded to host-order 16-bit PCM once, at load, so
  * playback never decodes per frame. The input is the bank as the game loads it: the control container (the bytes
  * n64c_alctl.c walks, in ROM byte order) and the wave table image the containers' wave bases index. The decoder is
- * the codebook predictor (order 2) over 9-byte frames of 16 samples; its arithmetic is the one the audio
- * command-list interpreter in audio_abi uses, which the unit test compares against sample for sample. */
+ * the codebook predictor (order 2) over 9-byte frames of 16 samples; the unit test compares it against frozen
+ * vectors that the removed command-list interpreter produced. */
 #ifndef MIXER_BANK_H
 #define MIXER_BANK_H
 #include <stddef.h>

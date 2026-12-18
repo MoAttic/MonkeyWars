@@ -7,7 +7,6 @@
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
 #include "../input/n64c_cont.h"
-#include "../audio/n64c_audio.h"
 #include "../core/n64c_internal.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>

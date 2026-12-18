@@ -1,11 +1,10 @@
 # n64 shim
 The game-agnostic N64 compatibility layer for N64 ports: hand-written OS, display-list, audio, controller and
-ROM-DMA code (`n64c_*.c`), the Fast3D glue (`fast3d/`), the vendored RSP audio core (`audio_abi/`) and the boot
-tooling that links an original-C game against it (`boot/`). GPL-3.0-or-later; every file keeps its SPDX header,
-vendored code keeps its notices (`audio_abi/SOURCES.md`, `audio_abi/PROVENANCE.md`).
+ROM-DMA code (`n64c_*.c`), the Fast3D glue (`fast3d/`), the native mixer (`mixer/`) and the boot
+tooling that links an original-C game against it (`boot/`). GPL-3.0-or-later; every file keeps its SPDX header.
 It holds no game facts: a port owns those in its own repository and hands them over as below.
 
-- `cmake/`: `n64compat.cmake` (the `n64compat` target and its tests), `n64compat_audio.cmake`, `fast3d.cmake`,
+- `cmake/`: `n64compat.cmake` (the `n64compat` target and its tests), `fast3d.cmake`,
   `n64lint.cmake`. Consumer contract: set `N64C_M32` for a 32-bit build, provide an `SDL3::SDL3-static` target for the
   window/input/audio backends; Fast3D sources come through `n64c_dep(name repo pin [FetchContent_Declare options])`
   (`cmake/deps.cmake`, shared sources under `N64C_DEPS_DIR`; a consumer may define its own)
@@ -23,20 +22,16 @@ It holds no game facts: a port owns those in its own repository and hands them o
 The shim is hand-written C with no third-party code. `cmake/fast3d_grey_headers.txt` lists the pinned libultraship
 headers that are never linked.
 - `core/`: scheduler, VI/PI/MMIO/memory, RNC decompression, crash handler, FPU/FPCR, and frame glue (`n64c_sched.c`, `n64c_vi.c`, `n64c_pi.c`, `n64c_memory.c`, `n64compat_glue.c`).
-- `audio/`: AI output, SDL audio backend, DMA and audio control (`n64c_audio.c`, `n64c_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
+- `audio/`: SDL audio backend, DMA and audio control (`n64c_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
 - `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, bindings, and look (`n64c_input.c`, `n64c_cont.c`, `n64c_cpak.c`, `n64c_pfs.c`, `n64c_binds.c`).
 - `gfx/`: display-list boundary, lights, and DL tracing (`n64c_dl.c`, `n64c_lights.c`, `n64c_particle_lights.c`, `n64c_lava_lights.c`).
 - `debug/`: debug switches, probes, TAS playback, and diagnostics (`n64c_debug_switches.c`, `n64c_probe.c`, `n64c_tas.c`).
 - `tests/`: unit goldens and the Fast3D replay tool (`n64c_f3d_replay`). Build: cmake -DRAGE_N64COMPAT_ONLY=ON [-DRAGE_N64COMPAT_M32=ON].
 
-AI output: `osAiSetNextBuffer` forwards a word-swapped S16 stereo buffer through
-`n64a_ai_submit`. Full builds use SDL3; shim-only builds use a null sink. Tests
-can replace the same callback with `n64c_set_audio_sink`. Buffers are copied
-synchronously into a two-entry FIFO on the virtual clock; `OS_EVENT_AI` is posted
-when each buffer's playing time has elapsed (the game refills on it), and hardware
-rate-divider quantization is not emulated. SDL errors return -1.
+Audio: the native mixer in `mixer/` renders the game's sound and music data from the tick. There is no RSP audio
+path and no AI output emulation.
 `RAGE_N64COMPAT_M32` selects 32-bit compilation for the whole project, including
-SDL and the audio ABI, so every linked library has the same architecture.
+SDL, so every linked library has the same architecture.
 
 Crash handler: the player's one crash handler is the shared crash reporter, wrapped by `code/sys/sys_crash.h` (rw_crash)
 and installed by the program entry (`code/sys/n64/game_entry.c`, or `code/sys/android/android_game.c`). A host crash or abort

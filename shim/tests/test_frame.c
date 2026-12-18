@@ -27,9 +27,6 @@ void n64c_set_present(N64cPresentFn fn,void *user) { (void)user;presenter=fn; }
 void *n64c_memory_ram(u32 address,u32 size) { return ((!address && size==sizeof ram) || (address && address<=sizeof ram && size<=sizeof ram-address)) ? ram+address : NULL; }
 u32 n64c_memory_ram_size(void) { return sizeof ram; }
 u32 n64c_memory_physical(const void *p) { return (u32)(uintptr_t)p & 0x1fffffffu; }
-/* Audio tap stand-in: records what the live loop asked for (only at N64C_SPEED=1). */
-static const char *tapped;
-int n64c_audio_tap(const char *path) { tapped=path;return 1; }
 /* TAS seam stand-in: no movie, no live input, no shot or draw trace due. The real n64c_tas.c reads the scheduler clock,
  * which would link the real scheduler, VI, memory and audio over the stand-ins above. */
 FILE *n64c_tas_draw_trace(void) { return NULL; }
@@ -505,10 +502,6 @@ int n64c_frame(void)
         tasks[task.type](&task,NULL);
         if (scenario==13) { n64c_boot_stop_symbol="func_guest";halted=1; }
         if (scenario==14) n64c_boot_missing("func_host");
-        if (scenario==12) { /* a valid audio list (one no-op command) beside the graphics task */
-            OSTask sound={.type=M_AUDTASK,.data_ptr=(void *)(uintptr_t)0x200,.data_size=8};
-            tasks[M_AUDTASK](&sound,NULL);
-        }
     }
     if (scenario==15 && retraces==1) { /* the player opens the options screen inside a game menu */
         OSContPad pad={0};
@@ -538,7 +531,7 @@ int n64c_frame_held(void)
 static void start(int mode)
 {
     scenario=mode;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
-    CHECK(n64c_boot_frame_start(2,2,sizeof ram,mode==8 ? -1 : 0,window_mode ? 4 : 0,window_mode ? 3 : 0));
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,window_mode ? 4 : 0,window_mode ? 3 : 0));
     n64c_menu_sequence_end();
 }
 /* Observed state handed to the settings host at startup. */
@@ -1012,22 +1005,21 @@ int main(int argc,char **argv)
     CHECK(length>0 && (size_t)length<sizeof output && mkdtemp(output)!=NULL);
     char path[sizeof output+sizeof "/frame.ppm"];
     snprintf(path,sizeof path,"%s/frame.ppm",output);
-    CHECK(!n64c_boot_frame_start(0,2,sizeof ram,0,0,0));
+    CHECK(!n64c_boot_frame_start(0,2,sizeof ram,0,0));
     expected_fb_w=2;expected_fb_h=5000;
-    CHECK(!n64c_boot_frame_start(2,5000,sizeof ram,0,0,0));
+    CHECK(!n64c_boot_frame_start(2,5000,sizeof ram,0,0));
     CHECK(!renderer);
     expected_fb_w=expected_fb_h=0;
-    CHECK(!n64c_boot_frame_start(2,2,1,0,0,0));
-    CHECK(!n64c_boot_frame_start(2,2,sizeof ram,4,0,0));
-    CHECK(!n64c_boot_frame_start(2,2,sizeof ram,0,4,0));
+    CHECK(!n64c_boot_frame_start(2,2,1,0,0));
+    CHECK(!n64c_boot_frame_start(2,2,sizeof ram,4,0));
     n64c_boot_frame_host(NULL,NULL,1);
     expected_win_w=5000;expected_win_h=3;
-    CHECK(!n64c_boot_frame_start(2,2,sizeof ram,0,5000,3));
+    CHECK(!n64c_boot_frame_start(2,2,sizeof ram,5000,3));
     CHECK(!renderer);
     /* 8K (7680x4320) succeeds when the active device reports matching GPU limits and capture obeys the same limit. */
     mock_max_w=16384;mock_max_h=16384;
     expected_win_w=7680;expected_win_h=4320;
-    CHECK(n64c_boot_frame_start(2,2,sizeof ram,0,7680,4320));
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,7680,4320));
     CHECK(!n64c_boot_frame_capture(path,3,20000,4320));
     n64c_boot_frame_close();
     mock_max_w=4096;mock_max_h=4096;
@@ -1051,7 +1043,7 @@ int main(int argc,char **argv)
     n64c_boot_frame_host(NULL,NULL,1);
     expected_win_w=8;expected_win_h=6;
     scenario=0;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
-    CHECK(n64c_boot_frame_start(2,2,sizeof ram,0,8,6));
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,8,6));
     CHECK(!n64c_boot_stop_hook);
     CHECK(n64c_boot_frame_capture(path,3,8,6));
     f=fopen(path,"rb");CHECK(f!=NULL);
@@ -1060,7 +1052,7 @@ int main(int argc,char **argv)
     for (unsigned i=11;i<11+8*6*3;i+=3) CHECK(wide_data[i]==255 && wide_data[i+1]==0 && wide_data[i+2]==0);
     CHECK(unlink(path)==0);
     scenario=0;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
-    CHECK(n64c_boot_frame_start(2,2,sizeof ram,0,8,6));
+    CHECK(n64c_boot_frame_start(2,2,sizeof ram,8,6));
     CHECK(!n64c_boot_frame_capture(path,3,4,4)); /* mismatched capture dimensions fail cleanly */
     CHECK(access(path,F_OK)!=0);
     expected_win_w=expected_win_h=0;
@@ -1100,12 +1092,9 @@ int main(int argc,char **argv)
     CHECK(setenv("N64C_VIEW",viewpath,1)==0);
     start(0);CHECK(n64c_boot_frame_live()==1 && presents==3);
     CHECK(unsetenv("N64C_VIEW")==0);
-    CHECK(!tapped);
-    CHECK(setenv("N64C_RELEASE_AUDIO_CAPTURE","pcm-path",1)==0 && setenv("N64C_SPEED","0",1)==0);
-    start(0);CHECK(n64c_boot_frame_live()==1 && tapped && !strcmp(tapped,"pcm-path")); /* turbo taps too (paced) */
-    tapped=NULL;CHECK(unsetenv("N64C_SPEED")==0);
-    start(0);CHECK(n64c_boot_frame_live()==1 && tapped && !strcmp(tapped,"pcm-path"));
-    CHECK(unsetenv("N64C_RELEASE_AUDIO_CAPTURE")==0);
+    CHECK(setenv("N64C_SPEED","0",1)==0);
+    start(0);CHECK(n64c_boot_frame_live()==1);
+    CHECK(unsetenv("N64C_SPEED")==0);
     FILE *bmp=fopen(viewpath,"rb");CHECK(bmp!=NULL);
     static unsigned char image[54+960*240+1];size_t got=fread(image,1,sizeof image,bmp);fclose(bmp);
     CHECK(got==54+960*240 && image[0]=='B' && image[1]=='M' && image[18]==0x40 && image[19]==1 && image[22]==240 && image[28]==24);
@@ -1305,8 +1294,6 @@ int main(int argc,char **argv)
     tasks[M_GFXTASK](&more,NULL);
     CHECK(render_progress==1); /* rendering alone cannot release the watchdog */
     CHECK(n64c_frame()==1 && render_progress==2);
-    OSTask sound={.type=M_AUDTASK,.data_ptr=(void *)(uintptr_t)0x200,.data_size=8};
-    tasks[M_AUDTASK](&sound,NULL);
     presenter((void *)(uintptr_t)0xa0000300,NULL);
     CHECK(render_progress==2);
     start(2);

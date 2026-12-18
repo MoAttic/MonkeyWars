@@ -9,17 +9,9 @@
 #include <string.h>
 
 static u32 vi[14], pi[13], si_dram;
-#ifndef RAGE_NO_SDK_AUDIO
-static u32 video_clock, ai[6];
-#endif
 void n64c_mmio_reset(u32 clock)
 {
-#ifndef RAGE_NO_SDK_AUDIO
-    video_clock=clock;
-    memset(ai,0,sizeof ai);
-#else
     (void)clock;
-#endif
     memset(vi,0,sizeof vi);
     memset(pi,0,sizeof pi);
     si_dram=0;
@@ -34,12 +26,6 @@ int n64c_mmio_read(u32 physical,u32 *value)
         else *value=vi[offset/4];
         return 1;
     }
-#ifndef RAGE_NO_SDK_AUDIO
-    if (block==0x04500000u && offset<sizeof ai) {
-        *value=offset==4 ? osAiGetLength() : offset==0xC ? osAiGetStatus() : ai[offset/4];
-        return 1;
-    }
-#endif
     if (block==0x04600000u && offset<sizeof pi) {
         *value=offset==0x10 ? 0 : pi[offset/4];
         return 1;
@@ -64,19 +50,6 @@ int n64c_mmio_write(u32 physical,u32 value)
         vi[offset/4]=value;
         return 1;
     }
-#ifndef RAGE_NO_SDK_AUDIO
-    if (block==0x04500000u && offset<sizeof ai) {
-        if (offset==4) {
-            u32 bytes=value&0x3FFF8u;
-            void *ram=n64c_memory_ram(ai[0]&0x00FFFFF8u,bytes);
-            if (!ram || osAiSetNextBuffer(ram,bytes)!=0) return 0;
-        } else if (offset==0x10) {
-            if (osAiSetFrequency(video_clock/((value&0x3FFFu)+1))<0) return 0;
-        } else if (offset==0xC) return 1; /* acknowledge synchronous completion */
-        ai[offset/4]=value;
-        return 1;
-    }
-#endif
     if (block==0x04600000u && offset<sizeof pi) {
         if (offset==8) return 0; /* cartridge writes require a save-device owner */
         if (offset==0xC) {

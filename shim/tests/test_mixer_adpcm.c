@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Compare a synthetic bank with the vendored HLE reference at test time. */
+/* Compare a synthetic bank with vectors frozen from the removed RSP interpreter. */
 #include "../mixer/mixer_bank.h"
 #include "../mixer/mixer_ctl.h"
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 #include "../mixer/release_audio_bank.h"
 #endif
-#include "n64a_abi.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,50 +12,7 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-/* ---- the reference: the vendored interpreter ---- */
-enum { RAM = 1 << 20, LIST = 0x1000, STATE = 0x4000, BOOK = 0x4400, LOOPSTATE = 0x4800, SRC = 0x10000, DST = 0x80000 };
-enum { OP_ADPCM = 1, OP_LOAD = 4, OP_SAVE = 6, OP_SETBUF = 8, OP_LOADADPCM = 11, OP_SETLOOP = 15 };
-enum { F_INIT = 1, F_LOOP = 2, CHUNK = 48 /* frames per run: 432 bytes in, 1568 bytes out of the 4 KiB working memory */ };
-static uint8_t *ram;
-static uint32_t nwords;
-static void put_u8(uint32_t a, uint8_t v) { ram[a ^ 3u] = v; }
-static void put_s16(uint32_t a, int16_t v) { memcpy(ram + (a ^ 2u), &v, 2); }
-static void put_u32(uint32_t a, uint32_t v) { for (int i = 0; i < 4; i++) put_u8(a + (uint32_t)i, (uint8_t)(v >> (24 - 8 * i))); }
-static void cmd(unsigned op, unsigned flags, unsigned w1lo, uint32_t w2)
-{
-    put_u32(LIST + 8 * nwords, (op << 24) | (flags << 16) | (w1lo & 0xffff));
-    put_u32(LIST + 8 * nwords + 4, w2);
-    nwords++;
-}
-static void setbuff(unsigned in, unsigned out, unsigned count) { cmd(OP_SETBUF, 0, in, ((uint32_t)out << 16) | count); }
-static int transport_src(void *user, uint32_t addr) { (void)user; return addr >= SRC && addr < SRC + 0x1000; }
-
-/* Decodes frames 9-byte frames at src the way the game's audio library drives the interpreter: the book loaded once,
- * then runs of CHUNK frames, the decoder state carried through guest memory between runs. state NULL starts from
- * silence (A_INIT); otherwise the first run takes it as a loop state (A_LOOP at the A_SETLOOP address). */
-static void reference(const uint8_t *src, size_t frames, const int16_t *book, int np, const int16_t *state, int16_t *out)
-{
-    for (int i = 0; i < np * 16; i++) put_s16(BOOK + 2u * (uint32_t)i, book[i]);
-    if (state) for (int i = 0; i < 16; i++) put_s16(LOOPSTATE + 2u * (uint32_t)i, state[i]);
-    for (size_t f = 0; f < frames; f += CHUNK) {
-        size_t n = frames - f < CHUNK ? frames - f : CHUNK;
-        memcpy(ram + SRC, src + 9 * f, 9 * n);
-        nwords = 0;
-        cmd(OP_LOADADPCM, 0, (unsigned)np * 32, BOOK);
-        cmd(OP_SETLOOP, 0, 0, LOOPSTATE);
-        setbuff(0x000, 0x200, (unsigned)(9 * n + 7) & ~7u);
-        cmd(OP_LOAD, 0, 0, SRC);
-        setbuff(0x000, 0x200, (unsigned)(32 * n));
-        cmd(OP_ADPCM, f ? 0 : state ? F_LOOP : F_INIT, 0, STATE);
-        setbuff(0x200, 0x200, (unsigned)(32 + 32 * n));
-        cmd(OP_SAVE, 0, 0, DST);
-        N64aAbi *a = n64a_abi_create(N64A_FLAVOUR_AUDIO);
-        n64a_abi_set_transport(a, transport_src, NULL);
-        CHECK(a && n64a_abi_run(a, ram, LIST, 8 * nwords) == 0);
-        n64a_abi_destroy(a);
-        for (size_t i = 0; i < 16 * n; i++) out[16 * f + i] = n64a_ram_s16(ram, DST + 32 + 2u * (uint32_t)i);
-    }
-}
+#include "data/mixer_adpcm_vectors.inc"
 
 static int same(const int16_t *a, const int16_t *b, size_t n, const char *what, uint32_t id)
 {
@@ -109,17 +65,10 @@ static void synthetic(void)
         CHECK(!release_audio_wave(b, mapped, LEN, mapped + LEN));
         CHECK(!release_audio_wave(b, 0, LEN, WAVE0));
 #endif
-        int16_t book[16], state[16], expected[32], wrap[16];
-        for (int i = 0; i < 16; ++i) {
-            book[i] = i < 8 ? 128 : 256;
-            state[i] = 100 + i;
-        }
-        reference(tbl, 2, book, 1, NULL, expected);
-        reference(tbl + 9, 1, book, 1, state, wrap);
-        CHECK(a && a->count == 32 && same(a->pcm, expected, 32, "wave", WAVE0));
+        CHECK(a && a->count == 32 && same(a->pcm, vector_expected, 32, "wave", WAVE0));
         CHECK(a && a->loopStart == 16 && a->loopEnd == 32 && a->loopCount == 2 && a->loopPcm);
-        CHECK(a && a->loopPcm && same(a->loopPcm, wrap, 16, "loop", WAVE0));
-        CHECK(expected[16] != wrap[0]);
+        CHECK(a && a->loopPcm && same(a->loopPcm, vector_wrap, 16, "loop", WAVE0));
+        CHECK(vector_expected[16] != vector_wrap[0]);
         CHECK(r && r->count == 4 && r->pcm[0] == (int16_t)0xFF01 && r->pcm[1] == (int16_t)0xFE11 && r->pcm[2] == (int16_t)0xFD21 && r->pcm[3] == (int16_t)0xFC31);
         CHECK(r && r->loopStart == 1 && r->loopEnd == 3 && r->loopCount == 5 && r->loopPcm == NULL);
         mixer_bank_free(b);
@@ -140,10 +89,7 @@ static void synthetic(void)
 
 int main(void)
 {
-    ram = calloc(1, RAM);
-    if (!ram) return 1;
     synthetic();
-    free(ram);
     if (fails) { printf("%d failure(s)\n", fails); return 1; }
     puts("mixer_adpcm ok");
     return 0;

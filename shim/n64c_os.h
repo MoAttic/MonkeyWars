@@ -210,17 +210,6 @@ f32 n64c_vi_y_scale(void);
 /* Rows of the colour image the VI shows: field 0's line window (vStart: first and last half-line) times its y
  * scale (2.10, times osViSetYScale), rounded up; 0 before any mode. */
 u32 n64c_vi_rows(void);
-/* AI: word-swapped stereo S16 buffer copied synchronously to the host sink.
- * Rates are host sample rates (no AI divider quantization); AI event follows the copy. */
-s32 osAiSetFrequency(u32 frequency);
-s32 osAiSetNextBuffer(void *buffer, u32 bytes);
-u32 osAiGetLength(void);
-/* AI status register: the DMA FIFO holds the playing buffer and one queued buffer. A buffer stays in the FIFO
- * until its frames have played on the virtual clock (osGetTime) at the current rate; a third submission while
- * both are held is refused (-1), as the hardware refuses it. */
-#define AI_STATUS_FIFO_FULL 0x80000000u
-#define AI_STATUS_DMA_BUSY 0x40000000u
-u32 osAiGetStatus(void);
 /* PI DMA from the ROM file (n64c_pi.c) */
 typedef struct OSIoMesg {
     u16 type;

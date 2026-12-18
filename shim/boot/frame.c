@@ -23,9 +23,7 @@
 #include "../debug/n64c_hook.h"
 #include "../gfx/n64c_dltrace.h"
 #include "../debug/n64c_prof.h"
-#include "../audio/n64c_audio.h"
 #include "../audio/snd_sdl.h"
-#include "audio_abi/n64a_abi.h"
 #include "os/n64c_host.h"
 #include <limits.h>
 #include <stdio.h>
@@ -57,9 +55,6 @@ static struct {
     u64 generated; /* the commands the walker made for the tasks (n64c_dl.h), which the renderer also runs */
     void *presented;
     uint8_t *ram;
-#ifndef RAGE_NO_SDK_AUDIO
-    N64aAbi *audio;
-#endif
     N64cF3d *f3d;
     N64cGfxMem memory;
 } frame;
@@ -159,45 +154,6 @@ static void graphics(OSTask *task,void *user)
     /* Keep all GL rendering and presentation on the host thread to avoid per-tick MakeCurrent ping-pong. */
     n64c_sched_run_on_host(graphics_on_host,task);
 }
-#ifndef RAGE_NO_SDK_AUDIO
-/* A buffer load's source in transport order (n64c_boot_frame_transport): asked of the byte at frame.ram + addr. */
-static int (*ram_transport)(const void *ram);
-static int audio_transport(void *user,uint32_t addr)
-{
-    (void)user;
-    return ram_transport && addr<frame.ram_bytes && ram_transport(frame.ram+addr);
-}
-void n64c_boot_frame_transport(int (*transport)(const void *ram)) { ram_transport=transport; }
-/* The game's own audio C builds the command list; the open audio-ABI core runs it
- * against RDRAM and leaves PCM where the AI adapter reads it. Unknown commands refuse. */
-static void audio(OSTask *task,void *user)
-{
-    (void)user;
-    frame.submitted++;
-    u32 dl_word = 0, data_size = 0;
-    void *data_ptr = NULL;
-    task_data(task, &dl_word, &data_ptr, &data_size);
-    u32 list=data_ptr ? n64c_memory_physical(data_ptr) : 0;
-    if (!list || !data_size || data_size%8 || list>frame.ram_bytes ||
-        data_size>frame.ram_bytes-list) {
-        task_stop("audio-task-invalid","invalid audio task");
-        return;
-    }
-    unsigned before=n64a_abi_warnings(frame.audio);
-    N64C_ZONE(za,"audio-submit");
-    const int audio_rc=n64a_abi_run(frame.audio,frame.ram,list,data_size);
-    N64C_ZONE_END(za);
-    if (audio_rc!=0 ||
-        n64a_abi_warnings(frame.audio)!=before) {
-        task_stop("audio-task-refused","audio ABI refused task");
-        return;
-    }
-    if (!frame.audio_tasks && n64c_trace_event) n64c_trace_event("first audio task");
-    frame.audio_tasks++;
-}
-#else
-void n64c_boot_frame_transport(int (*transport)(const void *ram)) { (void)transport; }
-#endif
 static void unsupported_task(OSTask *task,void *user)
 {
     (void)user;
@@ -608,9 +564,6 @@ static void on_lifecycle_pause(void *user,int paused)
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     release_audio_pause(paused);
 #endif
-#ifndef RAGE_NO_SDK_AUDIO
-    S_SetPaused(paused);
-#endif
     if (paused) {
         snprintf(telemetry_pre_pause_activity,sizeof telemetry_pre_pause_activity,"%s",telemetry_last_activity);
         telemetry_set_activity("backgrounded (paused)");
@@ -648,24 +601,15 @@ static int fits_gpu_limits(const N64cF3d *f3d,u32 width,u32 height)
     if (max_h && height>max_h) return 0;
     return 1;
 }
-int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 window_width,u32 window_height)
+int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u32 window_height)
 {
     if (!window_width!=!window_height) return 0;
     if (!dims_valid(width,height)) return 0;
     if (window_width && !dims_valid(window_width,window_height)) return 0;
-#ifndef RAGE_NO_SDK_AUDIO
-    if (audio_abi<-1 || audio_abi>N64A_FLAVOUR_NAUDIO) return 0;
-#else
-    (void)audio_abi;
-#endif
     void *base=n64c_memory_ram(0,ram_bytes);
     if (!base || !ram_bytes) return 0;
     n64c_boot_frame_close();
     frame.ram=base;frame.ram_bytes=ram_bytes;
-#ifndef RAGE_NO_SDK_AUDIO
-    if (audio_abi>=0 && !(frame.audio=n64a_abi_create((N64aFlavour)audio_abi))) return 0;
-    if (frame.audio) n64a_abi_set_transport(frame.audio,audio_transport,NULL);
-#endif
     const int live=window_width!=0;
     const N64cF3dConfig config={.window_w=live ? window_width : width,.window_h=live ? window_height : height,
                                 .fb_w=width,.fb_h=height,.software=!live || host.offscreen,
@@ -687,11 +631,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,int audio_abi,u32 w
     n64c_f3d_set_audio_device_hook(on_audio_device_event);
     frame.memory=(N64cGfxMem){base,ram_bytes-1,0};
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
-#ifdef RAGE_NO_SDK_AUDIO
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
-#else
-    n64c_set_task_handler(M_AUDTASK,frame.audio ? audio : unsupported_task,NULL);
-#endif
     n64c_set_present(present,NULL);
     unlock.on=0;unlock.live=0;unlock.hz=0;menu_boost=0;
     present_now=present_next=(N64cPresentationSettings){.cap_policy=N64C_CAP_AUTO};
@@ -1582,10 +1522,6 @@ void n64c_boot_frame_close(void)
     if (frame.f3d) n64c_f3d_set_lifecycle_hook(frame.f3d,NULL,NULL);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     release_audio_pause(0);
-#endif
-#ifndef RAGE_NO_SDK_AUDIO
-    S_SetPaused(0);
-    n64a_abi_destroy(frame.audio);
 #endif
     n64c_f3d_close(frame.f3d);
     n64c_gu_set_fov(N64C_FOV_ORIGINAL);

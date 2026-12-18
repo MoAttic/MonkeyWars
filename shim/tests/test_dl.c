@@ -631,28 +631,28 @@ static void test_weapon_tags_in_the_list(void)
     }
     n64c_dl_arena_free(&arena);
 }
-/* A run of adjacent native draw tags becomes one marker naming the run, at the run's first slot, in list order. */
-static void test_native_draw_tags_become_runs(void)
+/* The two no-ops of a native colour fill become two markers at their own slots, holding the colour and the rectangle. */
+static void test_native_fill_tags_become_markers(void)
 {
     N64cGfxMem mem = begin(0);
     at = 0x1000;
     cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3000);
-    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
-    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
-    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
-    cmd(0xDAu << 24 | 0x38u << 16 | 0x3, 0x3040);
-    cmd(0x00000000u, N64C_DL_TAG_NATIVE_DRAW);
+    cmd(n64c_dl_fill_color_w0(200, 50, 20), n64c_dl_fill_color_w1(128));
+    cmd(n64c_dl_fill_rect_w0(40, 30), n64c_dl_fill_rect_w1(1023, 240));
     cmd(0xDFu << 24, 0);
     N64cDlArena arena = {0};
     N64cDlStats st;
     const uintptr_t *root = n64c_dl_translate(&mem, 0x1000, &arena, &st, NULL);
     CHECK(root != NULL && st.bad == 0);
-    if (root) {
-        CHECK(root[2] == N64C_DL_MARKER && root[3] == N64C_DL_NATIVE_DRAW_BASE + 3);
-        CHECK(op(root + 4) == 0x00 && root[5] == 0 && op(root + 6) == 0x00 && root[7] == 0);
-        CHECK(op(root + 8) == 0xDA);
-        CHECK(root[10] == N64C_DL_MARKER && root[11] == N64C_DL_NATIVE_DRAW_BASE + 1);
-        CHECK(op(root + 12) == 0xDF);
+    if (root && sizeof(uintptr_t) >= 8) {
+        const uint64_t color = (uint64_t)root[3], rect = (uint64_t)root[5];
+        CHECK(root[2] == N64C_DL_MARKER && (color & N64C_DL_FILL_COLOR_BIT) && !(color & N64C_DL_FILL_RECT_BIT));
+        CHECK((color >> 24 & 0xff) == 200 && (color >> 16 & 0xff) == 50 && (color >> 8 & 0xff) == 20 &&
+              (color & 0xff) == 128);
+        CHECK(root[4] == N64C_DL_MARKER && (rect & N64C_DL_FILL_RECT_BIT) && !(rect & N64C_DL_FILL_COLOR_BIT));
+        CHECK((rect >> 30 & 0x3ff) == 40 && (rect >> 20 & 0x3ff) == 30 && (rect >> 10 & 0x3ff) == 1023 &&
+              (rect & 0x3ff) == 240);
+        CHECK(op(root + 6) == 0xDF);
     }
     n64c_dl_arena_free(&arena);
 }
@@ -1143,7 +1143,7 @@ int main(void)
     test_inherited_color_image();
     test_matrix_hook();
     test_weapon_tags_in_the_list();
-    test_native_draw_tags_become_runs();
+    test_native_fill_tags_become_markers();
     test_zero_dxt_golden();
     test_zero_dxt_draw_state();
     test_zero_dxt_cache();

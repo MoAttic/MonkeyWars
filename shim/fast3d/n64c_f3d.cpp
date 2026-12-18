@@ -749,7 +749,7 @@ static void world_dependency(void* user, uint32_t phys, int conditional_branch)
 // The native draws a list marker names (n64c_dl_tags.h) are drawn into the surface the guest draws are drawing into, at
 // the marker's place in the list. The run's task sets the frame it belongs to, RunScope clears it.
 static thread_local N64cF3d* native_draw_f3d = nullptr;
-static void draw_native_in_order(uint32_t count);
+static void draw_native_fill(uint64_t payload);
 
 static void draw_world_boundary(bool begin)
 {
@@ -1007,7 +1007,7 @@ struct RunScope {
         draw_world_boundary(false);
         N64c::g_world_boundary = nullptr;
         N64c::g_menu_boundary = nullptr;
-        N64c::g_native_draw = nullptr;
+        N64c::g_native_fill = nullptr;
         native_draw_f3d = nullptr;
         world_target_sync = nullptr;
         N64c::EndDynamicLightFrame();
@@ -1195,7 +1195,7 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
         N64c::g_world_boundary = draw_world_boundary;
         N64c::g_menu_boundary = nullptr;
         native_draw_f3d = f3d;
-        N64c::g_native_draw = draw_native_in_order;
+        N64c::g_native_fill = draw_native_fill;
         g_wide_renderer = f3d->renderer;
         if ((frame.rock || frame.extend_frame) && !frame.stats.bad) {
             menu_cover_draw = {f3d, frame.rock, frame.extend_frame ? frame.frame_edges : N64c::MenuFrameEdges{},
@@ -1504,7 +1504,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
     N64c::g_world_boundary = draw_world_boundary;
     N64c::g_menu_boundary = nullptr;
     native_draw_f3d = f3d;
-    N64c::g_native_draw = draw_native_in_order;
+    N64c::g_native_fill = draw_native_fill;
     g_wide_renderer = f3d->renderer;
     if ((rock || extend_frame) && !stats->bad) {
         menu_cover_draw = {f3d, rock, extend_frame ? frame_edges : N64c::MenuFrameEdges{},
@@ -2349,32 +2349,54 @@ static void draw_native_command_list(N64cF3d* f3d, uint32_t ww, uint32_t wh, con
     glColorMask(prev_mask[0], prev_mask[1], prev_mask[2], prev_mask[3]);
 }
 
-// The marker handler: draws the next count queued native draws, in submit order, into the active surface at the place
-// the marker holds in the guest list. The interpreter has flushed its own draws; it re-applies its viewport and
-// scissor at its next draw, as the game's scissor decides which of its draws are cut.
-static void draw_native_in_order(uint32_t count)
+// The marker handler of a native colour fill (n64c_dl_tags.h). The colour half comes first and waits, the rectangle
+// half draws the fill into the active surface at the place the marker holds in the guest list. The fill is in the
+// list itself, so a replay of the list draws it again. The interpreter has flushed its own draws and re-applies its
+// viewport and scissor at its next draw.
+struct NativeFillScratch {
+    N64cNativeRenderScratch scratch{};
+    ~NativeFillScratch() { n64c_native_render_scratch_release(&scratch); }
+};
+
+static void draw_native_fill(uint64_t payload)
 {
-    N64cF3d* f3d = native_draw_f3d;
-    if (!f3d || !count || !f3d->interpreter->mFbActive)
+    static thread_local struct {
+        bool have = false;
+        uint8_t r = 0, g = 0, b = 0, a = 0;
+    } color;
+    if (payload & N64C_DL_FILL_COLOR_BIT) {
+        color = {true, (uint8_t)(payload >> 24), (uint8_t)(payload >> 16), (uint8_t)(payload >> 8), (uint8_t)payload};
         return;
-    const auto& surface = f3d->interpreter->mActiveFrameBuffer->second;
-    const uint32_t width = surface.applied_width, height = surface.applied_height;
+    }
+    N64cF3d* f3d = native_draw_f3d;
+    if (!f3d || !color.have || !f3d->interpreter->mFbActive)
+        return;
+    color.have = false;
+    N64cNativeOverlay fill{color.r,
+                           color.g,
+                           color.b,
+                           color.a,
+                           (int32_t)(payload >> 30 & 0x3ff),
+                           (int32_t)(payload >> 20 & 0x3ff),
+                           (int32_t)(payload >> 10 & 0x3ff),
+                           (int32_t)(payload & 0x3ff),
+                           N64C_NATIVE_REF_WIDTH,
+                           N64C_NATIVE_REF_HEIGHT};
+    const auto& active = *f3d->interpreter->mActiveFrameBuffer;
+    const uint32_t width = active.second.applied_width, height = active.second.applied_height;
     if (!width || !height)
         return;
-    N64cNativeRenderScratch scratch{};
+    // A fill that covers the whole picture also changes the menu cover's backdrop, as the guest's full screen fill does
+    // (ApplyRdpFullFillFade): the same blend, in the same order.
+    N64c::DrawContext* context = f3d->interpreter->mN64cDraw;
+    if (context && active.first == context->cover_fb && fill.left <= 0 && fill.top <= 0 &&
+        fill.right >= fill.ref_width && fill.bottom >= fill.ref_height)
+        context->cover_fade.ApplyBlend(fill.r / 255.0f, fill.g / 255.0f, fill.b / 255.0f, fill.a / 255.0f);
+    static thread_local NativeFillScratch held;
     R_CommandList list{};
     R_RenderStats stats{};
-    size_t left = count;
-    while (left) {
-        size_t took = 0;
-        const bool built = n64c_native_render_consume_upto(width, height, left, &scratch, &list, &stats, &took);
-        if (!took)
-            break;
-        left -= took < left ? took : left;
-        if (built)
-            draw_native_command_list(f3d, width, height, list, false);
-    }
-    n64c_native_render_scratch_release(&scratch);
+    if (n64c_native_render_build_overlay_list(&fill, 1, width, height, &held.scratch, &list, &stats, nullptr))
+        draw_native_command_list(f3d, width, height, list, false);
     f3d->interpreter->mRdp->viewport_or_scissor_changed = true;
 }
 
@@ -2443,6 +2465,7 @@ extern "C" void n64c_f3d_vi_scanout(N64cF3d* f3d, N64cF3dScanout scanout) { f3d-
 extern "C" void n64c_f3d_widescreen(N64cF3d* f3d, int on)
 {
     f3d->widescreen = on != 0;
+    n64c_native_render_set_widescreen(on != 0);
     if (f3d->interpreter) {
         const auto& size = f3d->interpreter->mCurDimensions;
         const float wide_k = f3d->widescreen ? N64c::WideScaleX(size.width, size.height) : 1.0f;

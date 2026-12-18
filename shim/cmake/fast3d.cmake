@@ -355,10 +355,11 @@ fast3d_patch("${texture_resolve}" "    if (cmd->words.w0 == N64c::kHudMarker) {
             }
             break;
         }
-        case N64c::MarkerKind::NativeDraw:
-            gfx->Flush();
-            if (N64c::g_native_draw)
-                N64c::g_native_draw((uint32_t)(n64c_marker - N64c::kNativeDrawBase));
+        case N64c::MarkerKind::NativeFill:
+            if (N64c::g_native_fill) {
+                gfx->Flush();
+                N64c::g_native_fill((uint64_t)n64c_marker);
+            }
             return false;
         case N64c::MarkerKind::None:
             break;
@@ -2084,6 +2085,9 @@ target_compile_options(n64c_test_f3d_native_seam PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_native_seam COMMAND n64c_test_f3d_native_seam "${CMAKE_CURRENT_BINARY_DIR}/f3d-native-seam.json")
 set_tests_properties(n64c_f3d_native_seam PROPERTIES LABELS "unit;image")
 set_tests_properties(n64c_f3d_native_seam PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
+add_test(NAME n64c_f3d_native_seam_wide COMMAND n64c_test_f3d_native_seam "${CMAKE_CURRENT_BINARY_DIR}/f3d-native-seam-wide.json" wide)
+set_tests_properties(n64c_f3d_native_seam_wide PROPERTIES LABELS "unit;image")
+set_tests_properties(n64c_f3d_native_seam_wide PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILING)
     add_executable(n64c_test_f3d_clean_render "${fast3d_dir}/../tests/test_f3d_clean_render.cpp" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")

@@ -981,7 +981,7 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
         return NULL;
     }
     c->stats->lists++;
-    uint32_t i = 0, native_skip = 0;
+    uint32_t i = 0;
     for (; i < n && !c->failed; i++) {
         uint32_t w0 = word_at(c, phys + i * 8), w1 = word_at(c, phys + i * 8 + 4);
         uintptr_t *cmd = out + i * 2;
@@ -1040,20 +1040,11 @@ static const uintptr_t *translate(Ctx *c, uint32_t dl, int depth)
             if (w1 == N64C_DL_TAG_WEAPON_BEGIN || w1 == N64C_DL_TAG_WEAPON_END) {
                 cmd[0] = N64C_DL_MARKER;
                 cmd[1] = w1 == N64C_DL_TAG_WEAPON_BEGIN ? N64C_DL_WEAPON_BEGIN : N64C_DL_WEAPON_END;
-            } else if (w1 == N64C_DL_TAG_NATIVE_DRAW) {
-                /* One marker names the whole run of adjacent tags: the renderer draws them as one batch. */
-                if (native_skip) {
-                    native_skip--;
-                    cmd[1] = 0;
-                } else {
-                    uint32_t run = 1;
-                    while (i + run < n && (word_at(c, phys + (i + run) * 8) >> 24) == OP_NOOP &&
-                           word_at(c, phys + (i + run) * 8 + 4) == N64C_DL_TAG_NATIVE_DRAW)
-                        run++;
-                    cmd[0] = N64C_DL_MARKER;
-                    cmd[1] = (uintptr_t)N64C_DL_NATIVE_DRAW_BASE + run;
-                    native_skip = run - 1;
-                }
+            } else if (sizeof(uintptr_t) >= 8 && (n64c_dl_is_fill_color(w1) || n64c_dl_is_fill_rect(w1))) {
+                /* A native colour fill: the renderer decodes its colour and rectangle from the two markers. */
+                cmd[0] = N64C_DL_MARKER;
+                cmd[1] = (uintptr_t)(n64c_dl_is_fill_color(w1) ? n64c_dl_fill_color_marker(w0, w1)
+                                                               : n64c_dl_fill_rect_marker(w0, w1));
             }
             break;
         case OP_POPMTX:

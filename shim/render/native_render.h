@@ -52,6 +52,21 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
                                           int32_t top, int32_t right, int32_t bottom,
                                           int32_t ref_width, int32_t ref_height);
 
+/* The guest's rectangle space: the RDP's native screen, which every fill rectangle is laid out on. */
+#define N64C_NATIVE_REF_WIDTH 320
+#define N64C_NATIVE_REF_HEIGHT 240
+
+/* The renderer tells the seam whether the picture is widescreen (n64c_f3d_widescreen), which changes where the
+ * interpreter places a fill. */
+void n64c_native_render_set_widescreen(bool on);
+
+/* Game-facing seam for a fill rectangle that must keep its place among the guest's draws (SetN64_DrawColorRectangle).
+ * The game writes the fill into its list as two tagged no-ops (n64c_dl_tags.h) and the renderer draws it there, in
+ * place of the fill's commands. True when that draw lands where the guest's fill would: the edges fit the list's 10 bits
+ * and the picture is not widescreen, where the interpreter places a fill by its own rules. When false the game writes the
+ * fill's guest commands. */
+bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t right, int32_t bottom);
+
 /* Overlays dropped because memory for the queue ran out, and overlays refused for a reference size that is not positive. Each cause
  * prints one error line the first time it happens (native_report.h) and counts after. */
 unsigned long n64c_native_render_dropped_count(void);
@@ -74,13 +89,6 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
 bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t viewport_height,
                                              N64cNativeRenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats);
-
-/* The same for the first limit queued overlays only, in submit order: the in order seam draws the run a list marker
- * names (n64c_dl_tags.h) and leaves the later overlays queued for their own markers. consumed gets the number of
- * records taken, also when the list is not drawn. Call again while consumed is below the run and not zero. */
-bool n64c_native_render_consume_upto(uint32_t viewport_width, uint32_t viewport_height, size_t limit,
-                                     N64cNativeRenderScratch *scratch, R_CommandList *out_list,
-                                     R_RenderStats *out_stats, size_t *consumed);
 
 void n64c_native_render_record_stats(const R_RenderStats *stats);
 bool n64c_native_render_last_stats(R_RenderStats *out_stats);

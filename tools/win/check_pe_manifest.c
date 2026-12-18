@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
         } else if (strcmp(argv[i], "--expect-icon") == 0) {
             expect_icon = 1;
         } else if (argv[i][0] == '-') {
-            fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-icon] PE\n");
+            fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-version A.B.C.D] [--expect-icon] PE\n");
             return 2;
         } else if (!pe_path) {
             pe_path = argv[i];
@@ -96,7 +96,7 @@ int main(int argc, char **argv) {
     }
     if (!pe_path || !expect_level ||
         (strcmp(expect_level, "asInvoker") != 0 && strcmp(expect_level, "requireAdministrator") != 0)) {
-        fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-icon] PE\n");
+        fprintf(stderr, "usage: check_pe_manifest --expect-level asInvoker|requireAdministrator [--expect-version A.B.C.D] [--expect-icon] PE\n");
         return 2;
     }
 

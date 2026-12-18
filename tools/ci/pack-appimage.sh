@@ -64,7 +64,11 @@ if command -v desktop-file-validate >/dev/null 2>&1; then
 fi
 
 rm -f -- "$out_abs"
-ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --no-appstream "$appdir" "$out_abs"
+set -- --no-appstream
+if [ -f "$APPIMAGETOOL.runtime" ]; then
+    set -- "$@" --runtime-file "$APPIMAGETOOL.runtime"
+fi
+ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" "$@" "$appdir" "$out_abs"
 [ -x "$out_abs" ] || { echo "pack-appimage: appimagetool wrote no executable $out_abs" >&2; exit 1; }
 magic=$(head -c 4 "$out_abs" | od -An -c | tr -d ' ')
 [ "$magic" = '177ELF' ] || { echo "pack-appimage: $out_abs is not an ELF AppImage" >&2; exit 1; }

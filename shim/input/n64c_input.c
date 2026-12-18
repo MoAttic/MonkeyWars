@@ -5,6 +5,7 @@
 #ifdef N64C_INPUT_SDL3
 #include "n64c_input.h"
 #include "n64c_input_edition.h"
+#include "n64c_press_latch.h"
 #include "n64c_input_rig.h"
 #include "ui/n64c_prompt.h"
 #include "../debug/n64c_tas.h"
@@ -198,8 +199,7 @@ typedef struct {
 } AssignHost;
 static AssignHost assign_host; /* request == NULL: none */
 static OSContPad snapshot[N64C_PLAYERS];
-static u16 pending_buttons[N64C_PLAYERS];
-static u16 sampled_buttons[N64C_PLAYERS];
+static N64cPressLatch press[N64C_PLAYERS]; /* presses kept until the game commits them (n64c_press_latch.h) */
 static N64cKeyboardSourceFn keyboard_source;
 
 void n64c_input_keyboard_source(N64cKeyboardSourceFn source) { keyboard_source = source; }
@@ -340,12 +340,7 @@ void n64c_input_publish(int port, OSContPad pad, int is_present, bool accept_pre
 {
     pthread_mutex_lock(&n64c_in.snapshot_mutex);
     /* Preserve a press until the game commits a sample containing it. */
-    if (accept_presses)
-        pending_buttons[port] |= pad.button & ~snapshot[port].button;
-    else {
-        pending_buttons[port] = 0;
-        sampled_buttons[port] = 0;
-    }
+    n64c_press_latch_publish(&press[port], snapshot[port].button, pad.button, accept_presses);
     snapshot[port] = pad;
     n64c_input_ed_stamp_snapshot(port);
     if (is_present >= 0) n64c_in.present[port] = is_present;
@@ -384,8 +379,7 @@ static void read_pad(int channel, OSContPad *pad, void *user)
         return;
     }
     *pad = snapshot[channel];
-    sampled_buttons[channel] = pending_buttons[channel];
-    pad->button |= sampled_buttons[channel];
+    pad->button |= n64c_press_latch_read(&press[channel]);
     if (!n64c_in.present[channel]) pad->errno_ = CONT_ERR_NO_CONTROLLER;
     pthread_mutex_unlock(&n64c_in.snapshot_mutex);
 }
@@ -394,10 +388,16 @@ void n64c_input_consume_buttons(int port, u16 buttons)
 {
     if (port < 0 || port >= N64C_PLAYERS) return;
     pthread_mutex_lock(&n64c_in.snapshot_mutex);
-    const u16 consumed = buttons & sampled_buttons[port];
-    pending_buttons[port] &= ~consumed;
-    sampled_buttons[port] &= ~consumed;
+    n64c_press_latch_consume(&press[port], buttons);
     pthread_mutex_unlock(&n64c_in.snapshot_mutex);
+}
+uint64_t n64c_input_game_frame(int port)
+{
+    if (port < 0 || port >= N64C_PLAYERS) return 0;
+    pthread_mutex_lock(&n64c_in.snapshot_mutex);
+    const uint64_t frame = press[port].frame;
+    pthread_mutex_unlock(&n64c_in.snapshot_mutex);
+    return frame;
 }
 const char *n64c_input_pad_name(int port)
 {

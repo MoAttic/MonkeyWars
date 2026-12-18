@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_render.h"
 #include "native_report.h"
+#include "gfx/n64c_dl_tags.h"
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdlib.h>
@@ -17,8 +18,158 @@ static R_RenderStats g_last_stats;
 static bool g_has_stats;
 static N64cReportCause g_overlay_full, g_overlay_no_reference;
 
+/* The stored mesh and quad draws, in id order. Ids rise by one, so the array is sorted and a lookup is a binary search.
+ * It grows by doubling with no fixed size. The head moves past released slots. */
+typedef struct {
+    uint64_t id;
+    R_NativeDraw *draw; /* NULL once freed */
+    uint32_t refs;
+    bool retired;
+} DrawSlot;
+static DrawSlot *g_slots;
+static size_t g_slot_head, g_slot_end, g_slot_cap;
+static uint64_t g_next_draw_id = 1;
+static N64cReportCause g_draw_refused;
+
+/* Call with the lock held. */
+static void slots_drop_front(void) {
+    while (g_slot_head < g_slot_end && !g_slots[g_slot_head].draw)
+        ++g_slot_head;
+    if (g_slot_head == g_slot_end) {
+        g_slot_head = g_slot_end = 0;
+        g_next_draw_id = 1; /* nothing is stored, so no list can name an old id */
+    } else if (g_slot_head > g_slot_cap / 2) {
+        memmove(g_slots, g_slots + g_slot_head, (g_slot_end - g_slot_head) * sizeof(*g_slots));
+        g_slot_end -= g_slot_head;
+        g_slot_head = 0;
+    }
+}
+
+static void slot_retire(DrawSlot *slot) {
+    slot->retired = true;
+    if (!slot->refs) {
+        R_NativeDrawFree(slot->draw);
+        slot->draw = NULL;
+    }
+}
+
+static DrawSlot *slot_find(uint64_t id) {
+    size_t lo = g_slot_head, hi = g_slot_end;
+    while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (g_slots[mid].id == id)
+            return &g_slots[mid];
+        if (g_slots[mid].id < id)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return NULL;
+}
+
+static uint64_t store_draw(R_NativeDraw *owned) {
+    if (!owned)
+        return 0;
+    pthread_mutex_lock(&g_native_render_lock);
+    uint64_t id = 0;
+    if (g_slot_end == g_slot_cap) {
+        const size_t cap = g_slot_cap ? g_slot_cap * 2 : 64;
+        DrawSlot *grown = cap > g_slot_cap && cap <= SIZE_MAX / sizeof(*grown)
+                              ? realloc(g_slots, cap * sizeof(*grown))
+                              : NULL;
+        if (grown) {
+            g_slots = grown;
+            g_slot_cap = cap;
+        }
+    }
+    if (g_slot_end < g_slot_cap && g_next_draw_id <= N64C_DL_DRAW_ID_MAX) {
+        id = g_next_draw_id++;
+        g_slots[g_slot_end++] = (DrawSlot){.id = id, .draw = owned};
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+    if (!id) {
+        R_NativeDrawFree(owned);
+        n64c_report_cause(&g_draw_refused, "native draw refused: memory for the draw store ran out");
+    }
+    return id;
+}
+
+uint64_t n64c_native_render_submit_draw(const R_NativeDraw *draw) {
+    R_NativeDraw *owned = R_NativeDrawClone(draw);
+    if (!owned) {
+        n64c_report_cause(&g_draw_refused, "native draw refused: the draw is not valid");
+        return 0;
+    }
+    return store_draw(owned);
+}
+
+uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+                                         float ref_width, float ref_height, const R_Scissor *scissor) {
+    R_NativeDraw *owned = R_NativeDrawFromQuads(quads, count, material, ref_width, ref_height, scissor);
+    if (!owned) {
+        n64c_report_cause(&g_draw_refused, "native draw refused: the quads are not valid");
+        return 0;
+    }
+    return store_draw(owned);
+}
+
+uint64_t n64c_native_render_next_draw_id(void) {
+    pthread_mutex_lock(&g_native_render_lock);
+    const uint64_t id = g_next_draw_id;
+    pthread_mutex_unlock(&g_native_render_lock);
+    return id;
+}
+
+void n64c_native_render_release_before(uint64_t id) {
+    pthread_mutex_lock(&g_native_render_lock);
+    for (size_t i = g_slot_head; i < g_slot_end && g_slots[i].id < id; ++i)
+        if (g_slots[i].draw && !g_slots[i].retired)
+            slot_retire(&g_slots[i]);
+    slots_drop_front();
+    pthread_mutex_unlock(&g_native_render_lock);
+}
+
+const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id) {
+    pthread_mutex_lock(&g_native_render_lock);
+    DrawSlot *slot = slot_find(id);
+    const R_NativeDraw *draw = NULL;
+    if (slot && slot->draw && !slot->retired) {
+        ++slot->refs;
+        draw = slot->draw;
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+    return draw;
+}
+
+void n64c_native_render_draw_put(uint64_t id) {
+    pthread_mutex_lock(&g_native_render_lock);
+    DrawSlot *slot = slot_find(id);
+    if (slot && slot->refs) {
+        --slot->refs;
+        if (slot->retired && !slot->refs) {
+            R_NativeDrawFree(slot->draw);
+            slot->draw = NULL;
+            slots_drop_front();
+        }
+    }
+    pthread_mutex_unlock(&g_native_render_lock);
+}
+
+size_t n64c_native_render_draw_count(void) {
+    pthread_mutex_lock(&g_native_render_lock);
+    size_t count = 0;
+    for (size_t i = g_slot_head; i < g_slot_end; ++i)
+        count += g_slots[i].draw && !g_slots[i].retired;
+    pthread_mutex_unlock(&g_native_render_lock);
+    return count;
+}
+
 void n64c_native_render_reset(void) {
     pthread_mutex_lock(&g_native_render_lock);
+    for (size_t i = g_slot_head; i < g_slot_end; ++i)
+        if (g_slots[i].draw && !g_slots[i].retired)
+            slot_retire(&g_slots[i]);
+    slots_drop_front();
     g_pending_count = 0;
     g_last_stats = (R_RenderStats){0};
     g_has_stats = false;
@@ -147,8 +298,6 @@ static bool scratch_reserve(N64cNativeRenderScratch *scratch, size_t count) {
     return true;
 }
 
-static size_t min_size(size_t a, size_t b) { return a < b ? a : b; }
-
 /* Adds the pass that draws one finished mesh over the whole viewport. */
 static bool submit_overlay_pass(R_CommandList *list, const R_Mesh *mesh, R_DrawState *draw_states,
                                 uint32_t viewport_width, uint32_t viewport_height) {
@@ -192,24 +341,24 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
                                                         .wrap_v = R_WRAP_CLAMP,
                                                         .filter = R_FILTER_NEAREST}};
     const float clear_zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    R_Free(out_list); /* a list the caller zeroed, or the one of the last call */
     R_Begin(out_list, clear_zero);
     out_list->retired_gbi_commands = 0;
 
-    /* One command list holds at most the renderer's vertex, index, material and batch bounds (r_main.c checks the
-     * whole list). A frame past them is built list by list: this call takes the overlays that fit, reports how many
-     * it took in used, and the caller asks again for the rest, so the overlay count never refuses a draw. */
+    /* The renderer bounds nothing, so one list takes every overlay and used is the whole count. The loop below still
+     * stops at a quad the builder refuses and reports how many it took, and the caller asks again for the rest. */
     const R_UIRect unit_src = {.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f};
     size_t added = 0, next = 0;
     {
         const size_t left = overlay_count;
         const R_UIBuffers buffers = {.vertices = scratch->vertices,
-                                     .vertex_capacity = (uint32_t)min_size(left * 4, R_MAX_VERTICES),
+                                     .vertex_capacity = left * 4,
                                      .indices = scratch->indices,
-                                     .index_capacity = (uint32_t)min_size(left * 6, R_MAX_INDICES),
+                                     .index_capacity = left * 6,
                                      .materials = scratch->materials,
-                                     .material_capacity = (uint32_t)min_size(left, R_MAX_MATERIALS),
+                                     .material_capacity = left,
                                      .batches = scratch->batches,
-                                     .batch_capacity = (uint32_t)min_size(left, R_MAX_BATCHES)};
+                                     .batch_capacity = left};
         R_UIBuilder builder;
         if (!R_UIBegin(&builder, &buffers, NULL, 0, (float)viewport_width, (float)viewport_height))
             return false;

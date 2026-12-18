@@ -1,9 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_public.h"
 #include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 static_assert(sizeof(R_Vertex) == 9 * sizeof(float), "vertex layout must be packed");
+
+void R_Free(R_CommandList *list) {
+    if (!list)
+        return;
+    free(list->passes);
+    *list = (R_CommandList){0};
+}
 
 static bool finite_array(const float *values, size_t count) {
     if (!values)
@@ -35,11 +44,9 @@ bool R_SetViewProjection(R_CommandList *list, const float matrix[16]) {
 
 bool R_ValidateMesh(const R_Mesh *mesh) {
     if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
-        mesh->vertex_count > R_MAX_VERTICES || mesh->index_count > R_MAX_INDICES ||
-        mesh->index_count % 3 || mesh->texture_count > R_MAX_TEXTURES ||
-        (mesh->texture_count && !mesh->textures) || !mesh->materials || !mesh->material_count ||
-        mesh->material_count > R_MAX_MATERIALS || !mesh->batches || !mesh->batch_count ||
-        mesh->batch_count > R_MAX_BATCHES)
+        (uint64_t)mesh->vertex_count > UINT32_MAX || (uint64_t)mesh->index_count > UINT32_MAX ||
+        mesh->index_count % 3 || (mesh->texture_count && !mesh->textures) || !mesh->materials ||
+        !mesh->material_count || !mesh->batches || !mesh->batch_count)
         return false;
 
     size_t total_bytes = 0;
@@ -47,7 +54,7 @@ bool R_ValidateMesh(const R_Mesh *mesh) {
         const R_Texture *texture = &mesh->textures[i];
         if (!texture->rgba8 || !texture->width || !texture->height ||
             texture->width > R_MAX_TEXTURE_SIZE || texture->height > R_MAX_TEXTURE_SIZE ||
-            texture->width > (R_MAX_TEXTURE_BYTES - total_bytes) / ((size_t)4 * texture->height))
+            texture->width > (SIZE_MAX - total_bytes) / ((size_t)4 * texture->height))
             return false;
         total_bytes += (size_t)texture->width * texture->height * 4u;
     }
@@ -204,7 +211,7 @@ bool R_ValidatePass(const R_Pass *pass) {
         !isfinite(pass->clear_depth) || pass->clear_depth < 0.0f || pass->clear_depth > 1.0f ||
         !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
         !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
-        !R_ValidateLight(&pass->lighting) || pass->draw_state_count > R_MAX_DRAW_STATES ||
+        !R_ValidateLight(&pass->lighting) ||
         (pass->draw_state_count > 0 && !pass->draw_states))
         return false;
     for (size_t i = 0; i < pass->draw_state_count; ++i)
@@ -227,8 +234,18 @@ bool R_ValidatePass(const R_Pass *pass) {
 }
 
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
-    if (!list || list->has_mesh || list->pass_count >= R_MAX_PASSES || !R_ValidatePass(pass))
+    if (!list || list->has_mesh || !R_ValidatePass(pass))
         return false;
+    if (list->pass_count >= list->pass_capacity) {
+        const size_t capacity = list->pass_capacity ? list->pass_capacity * 2 : 4;
+        if (capacity <= list->pass_capacity || capacity > SIZE_MAX / sizeof(R_Pass))
+            return false;
+        R_Pass *grown = realloc(list->passes, capacity * sizeof(R_Pass));
+        if (!grown)
+            return false;
+        list->passes = grown;
+        list->pass_capacity = capacity;
+    }
     list->passes[list->pass_count++] = *pass;
     return true;
 }
@@ -242,25 +259,15 @@ static size_t mesh_texture_bytes(const R_Mesh *mesh) {
 
 bool R_Validate(const R_CommandList *list) {
     if (!list || !finite_array(list->clear, 4) || !finite_array(list->view_projection, 16) ||
-        list->pass_count > R_MAX_PASSES)
+        (list->pass_count && !list->passes))
         return false;
     if (list->has_mesh && list->pass_count > 0)
         return false;
     if (list->has_mesh && !R_ValidateMesh(&list->mesh))
         return false;
-    size_t total_vertices = 0;
-    size_t total_indices = 0;
-    for (size_t i = 0; i < list->pass_count; ++i) {
+    for (size_t i = 0; i < list->pass_count; ++i)
         if (!R_ValidatePass(&list->passes[i]))
             return false;
-        if (list->passes[i].has_mesh) {
-            if (list->passes[i].mesh.vertex_count > R_MAX_VERTICES - total_vertices ||
-                list->passes[i].mesh.index_count > R_MAX_INDICES - total_indices)
-                return false;
-            total_vertices += list->passes[i].mesh.vertex_count;
-            total_indices += list->passes[i].mesh.index_count;
-        }
-    }
     return true;
 }
 

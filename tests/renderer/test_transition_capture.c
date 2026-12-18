@@ -115,6 +115,7 @@ static bool render_transition_capture(int width, int height, const char *path) {
                stats.batch_count, stats.triangle_count, (unsigned long long)stats.texture_bytes,
                (unsigned long long)stats.retired_gbi_commands);
     }
+    R_Free(&commands);
     Sys_Shutdown();
     return ok;
 }

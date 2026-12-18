@@ -2,6 +2,7 @@
 #ifndef N64C_NATIVE_RENDER_H
 #define N64C_NATIVE_RENDER_H
 
+#include "renderer/r_native.h"
 #include "renderer/r_public.h"
 #include "renderer/r_ui.h"
 #include <stdbool.h>
@@ -89,6 +90,27 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
 bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t viewport_height,
                                              N64cNativeRenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats);
+
+/* In order native mesh and quad draws (r_native.h). The game submits a draw, gets its id, and writes one tagged no-op
+ * with n64c_dl_draw_w0 and n64c_dl_draw_w1 (n64c_dl_tags.h) into its list at the place the draw belongs. The
+ * interpreter draws it there, into the colour surface and depth buffer the guest draws are drawing into, in list order
+ * with them. The list names the draw by id and not by value, so a replay of the list draws it again.
+ * The store keeps a draw until the game releases it. Release the draws of lists that no replay will run again,
+ * for example everything older than the frame before last, with n64c_native_render_release_before.
+ * Ids are never zero. Zero means the draw was refused (invalid, or memory ran out). */
+uint64_t n64c_native_render_submit_draw(const R_NativeDraw *draw);
+/* Builds count 2D quads under one material in a design space and submits them as one draw. scissor is in design pixels. */
+uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+                                         float ref_width, float ref_height, const R_Scissor *scissor);
+/* The id the next submitted draw gets. A caller keeps it as a release mark. */
+uint64_t n64c_native_render_next_draw_id(void);
+/* Frees every stored draw with an id below the given one. A draw being drawn is freed when its draw ends. */
+void n64c_native_render_release_before(uint64_t id);
+/* The renderer's side: holds a draw for drawing, then puts it back. NULL when the id is unknown or released. */
+const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id);
+void n64c_native_render_draw_put(uint64_t id);
+/* Stored draws now. */
+size_t n64c_native_render_draw_count(void);
 
 void n64c_native_render_record_stats(const R_RenderStats *stats);
 bool n64c_native_render_last_stats(R_RenderStats *out_stats);

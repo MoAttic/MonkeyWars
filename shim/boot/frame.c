@@ -1066,6 +1066,15 @@ int n64c_parse_pak(const char *text,u32 profile_bytes,u32 *ram)
     return 1;
 }
 static void sleep_until(const struct timespec *due) { n64c_host_sleep_until(due); }
+/* A paused or closing window waits a host poll period for the next event, never a VI. A wake request ends it. */
+static void idle_poll_wait(void)
+{
+    struct timespec wake={0};
+    if (n64c_wake_requested()) return;
+    clock_gettime(CLOCK_MONOTONIC,&wake);
+    n64c_idle_poll_due(&wake,&wake);
+    sleep_until(&wake);
+}
 int n64c_unlock_rate(const char *text,u32 refresh_hz,u32 *hz)
 {
     if (!text || !*text || !strcmp(text,"1")) { *hz=n64c_unlock_default_hz(refresh_hz);return 1; }
@@ -1359,11 +1368,7 @@ int n64c_boot_frame_live(void)
             }
             if (n64c_f3d_paused(frame.f3d)) {
                 telemetry_frame_done();
-                if (!n64c_wake_requested()) {
-                    struct timespec wake={0};
-                    clock_gettime(CLOCK_MONOTONIC,&wake);
-                    if (n64c_retrace_due(&wake,1,1,&wake)) sleep_until(&wake);
-                }
+                idle_poll_wait();
                 continue;
             }
             bg_seen=0;
@@ -1461,11 +1466,7 @@ int n64c_boot_frame_live(void)
                 render_pacer_reset(&pacer);
                 n64c_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
                 telemetry_frame_done();
-                if (!n64c_wake_requested()) {
-                    struct timespec wake={0};
-                    clock_gettime(CLOCK_MONOTONIC,&wake);
-                    if (n64c_retrace_due(&wake,1,1,&wake)) sleep_until(&wake);
-                }
+                idle_poll_wait();
                 break;
             }
             sim_n++;

@@ -28,13 +28,6 @@ void Track_DrawLetterboxBorder(s32 inset) {
     left = 0.0f;
     top = (f32)inset;
 #if __SIZEOF_POINTER__ > 4
-    /* The renderer draws the one pixel black outline natively at this place in the list when its edges land alike. */
-    if (SetN64_DrawNativeOutline(left, top, (f32)g_hudReferenceViewportWidth,
-                                 (f32)(g_hudReferenceViewportHeight - inset * 2), 0)) {
-        return;
-    }
-#endif
-#if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else
 #line 21
@@ -89,6 +82,14 @@ void Track_DrawLetterboxBorder(s32 inset) {
 #else
 #line 31
     gDPFillRectangle(g_displayListCursor++, ((left + width) - (2.0f)), top, ((left + width) - (1.0f)), ((top + height) - (1.0f)));
+#endif
+#if __SIZEOF_POINTER__ > 4
+    /* The first pass above stays the guest's: the renderer darkens the rows under it. The one pixel black outline of
+     * the second pass is drawn natively at this place in the list when its edges land alike. */
+    if (SetN64_DrawNativeOutline(left, top, (f32)g_hudReferenceViewportWidth,
+                                 (f32)(g_hudReferenceViewportHeight - inset * 2), 0)) {
+        return;
+    }
 #endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));

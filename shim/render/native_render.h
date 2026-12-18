@@ -60,14 +60,17 @@ unsigned long n64c_native_render_refused_count(void);
 bool n64c_native_render_has_pending(void);
 size_t n64c_native_render_pending_count(void);
 
-/* Builds a validated multi-pass R_CommandList from explicit overlay records using R_UIBuilder. */
+/* Builds a validated R_CommandList from the first overlays that fit one list (the renderer bounds a list's vertices),
+ * using R_UIBuilder. used, when given, gets the number of records taken, skipped ones included. */
 bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, size_t overlay_count,
                                            uint32_t viewport_width, uint32_t viewport_height,
                                            N64cNativeRenderScratch *scratch,
-                                           R_CommandList *out_list, R_RenderStats *out_stats);
+                                           R_CommandList *out_list, R_RenderStats *out_stats,
+                                           size_t *used);
 
-/* Consumes all queued native overlays for the current frame and builds a validated R_CommandList.
- * Returns false if no overlays were pending or building failed. */
+/* Consumes the queued native overlays for the current frame that fit one validated R_CommandList. A frame past one
+ * list keeps the rest queued, so call again until it returns false. Returns false if no overlays were pending or
+ * building failed. */
 bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t viewport_height,
                                              N64cNativeRenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats);

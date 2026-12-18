@@ -62,8 +62,13 @@ static struct {
     int shot_pictures; /* presentations since the shot was asked for */
     uint64_t last_picture_ns, start_ns;
     HarnessFrames frames;
+    /* The CPU and GPU milliseconds of each picture of the window, from the process CPU time and the sum of the timed
+     * passes (CPU wall time of a pass where the GPU timer did not answer) between one picture and the last. */
+    HarnessSeries cpu_series, gpu_series;
+    double last_cpu_ms, last_gpu_ms;
     char **argv;
 } run = {.speed = -1};
+static float cpu_series_storage[FRAME_CAPACITY], gpu_series_storage[FRAME_CAPACITY];
 
 static uint32_t frame_storage[FRAME_CAPACITY];
 static double process_cpu_ms(void);
@@ -277,6 +282,8 @@ int RageHarness_Boot(int *argc, char ***argv)
     *argc = count;
     *argv = out;
     harness_frames_init(&run.frames, frame_storage, FRAME_CAPACITY);
+    harness_series_init(&run.cpu_series, cpu_series_storage, FRAME_CAPACITY);
+    harness_series_init(&run.gpu_series, gpu_series_storage, FRAME_CAPACITY);
     harness_script_begin(&run.script, run.scenario);
     atomic_store(&run.status, 1);
     fprintf(stderr, "harness: scenario %s (%s), speed %d\n", run.scenario->id, run.scenario->title, run.speed);
@@ -500,6 +507,11 @@ static void write_report(void)
                "\"peak_rss_kib\": %ld, \"dropped_frames\": %llu,\n \"fps\": ",
             run.speed, wall, script->poll, rss, (unsigned long long)run.frames.dropped);
     harness_json_stats(f, &stats);
+    fputs(",\n \"frame_ms\": {\"cpu\": ", f);
+    harness_json_series(f, &run.cpu_series);
+    fputs(", \"gpu\": ", f);
+    harness_json_series(f, &run.gpu_series);
+    fputc('}', f);
     unsigned long long gbi_tasks = 0, gbi_commands = 0;
     n64c_boot_frame_gbi(&gbi_tasks, &gbi_commands);
     const unsigned long long gbi_generated = n64c_boot_frame_gbi_generated();
@@ -654,8 +666,23 @@ void n64c_frame_rig_picture(int interpolated)
     (void)interpolated;
     if (!run.scenario) return;
     const uint64_t now = SDL_GetTicksNS();
-    if (atomic_load(&run.measuring) && run.last_picture_ns) harness_frames_add(&run.frames, now - run.last_picture_ns);
+    const N64cF3d *f3d = n64c_frame_f3d();
+    double cpu_ms = process_cpu_ms(), gpu_ms = run.last_gpu_ms;
+    if (f3d) {
+        N64cF3dStageStats passes;
+        n64c_f3d_stage_stats(f3d, &passes);
+        gpu_ms = 0.0;
+        for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind)
+            gpu_ms += passes.pass_gpu_timer ? passes.pass_gpu_ms[kind] : passes.pass_wall_ms[kind];
+    }
+    if (atomic_load(&run.measuring) && run.last_picture_ns) {
+        harness_frames_add(&run.frames, now - run.last_picture_ns);
+        harness_series_add(&run.cpu_series, cpu_ms - run.last_cpu_ms);
+        harness_series_add(&run.gpu_series, gpu_ms - run.last_gpu_ms);
+    }
     run.last_picture_ns = now;
+    run.last_cpu_ms = cpu_ms;
+    run.last_gpu_ms = gpu_ms;
 }
 
 /* Before each frame: once the script ended, the report, then the window closes. */

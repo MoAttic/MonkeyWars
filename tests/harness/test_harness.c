@@ -122,6 +122,32 @@ static void test_stats(void)
               "json %s", json);
     }
 
+    /* 980 pictures of 2 ms and 20 of 10 ms: max 10, p99 at rank 990 is 10, mean 2.16. The JSON lists the values in
+     * picture order before the series is sorted for its numbers. */
+    float series_storage[1000];
+    HarnessSeries series;
+    HarnessSeriesStats series_stats;
+    harness_series_init(&series, series_storage, 1000);
+    CHECK(!harness_series_compute(&series, &series_stats) && series_stats.frames == 0, "no series values");
+    for (int i = 0; i < 1000; ++i) harness_series_add(&series, i % 50 == 3 ? 10.0 : 2.0);
+    harness_series_add(&series, 5.0);
+    CHECK(series.dropped == 1, "series capacity");
+    char series_json[16384] = {0};
+    FILE *series_memory = tmpfile();
+    CHECK(series_memory != NULL, "series tmpfile");
+    if (series_memory) {
+        harness_json_series(series_memory, &series);
+        rewind(series_memory);
+        const size_t n = fread(series_json, 1, sizeof series_json - 1, series_memory);
+        fclose(series_memory);
+        CHECK(n > 0 && strstr(series_json, "{\"values\": [2.000, 2.000, 2.000, 10.000, 2.000") &&
+                  strstr(series_json, "\"frames\": 1000, \"max_ms\": 10.000, \"p99_ms\": 10.000, \"mean_ms\": 2.160}"),
+              "series json tail %s", n > 120 ? series_json + n - 120 : series_json);
+    }
+    CHECK(harness_series_compute(&series, &series_stats) && series_stats.max_ms > 9.99 && series_stats.p99_ms > 9.99 &&
+              series_stats.mean_ms > 2.159 && series_stats.mean_ms < 2.161,
+          "series stats max %f p99 %f mean %f", series_stats.max_ms, series_stats.p99_ms, series_stats.mean_ms);
+
     HarnessFloor floors[4];
     int bad = 0;
     CHECK(harness_floors_parse("# policy\n\nsplit-4p-hopeless 20 24\n  demo-4bot-hopeless 30.5 31\n", floors, 4, &bad) == 2,

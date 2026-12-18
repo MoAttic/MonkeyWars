@@ -76,6 +76,15 @@ constexpr MarkerKind MarkerKindOf(uintptr_t marker)
     return MarkerKind::None;
 }
 
+// Whether a marker submits the draw batch under way before it takes effect. A world or cover boundary calls out to the
+// host, and the weapon pass is read when the batch draws, so those three cut the batch. The font, zoom, full wide and
+// Pak part states are read when a triangle or rectangle is added, and a change of the 2D state or the scissor they cause
+// cuts the batch itself, so their markers leave it whole. The native fill flushes only when a handler is set.
+constexpr bool MarkerFlushesBatch(MarkerKind kind)
+{
+    return kind == MarkerKind::World || kind == MarkerKind::MenuCover || kind == MarkerKind::Weapon;
+}
+
 constexpr bool IsBorderBegin(uintptr_t marker)
 {
     return MarkerKindOf(marker) == MarkerKind::Border && marker != kBorderEnd;

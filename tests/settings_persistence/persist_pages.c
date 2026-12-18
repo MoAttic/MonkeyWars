@@ -468,6 +468,8 @@ void Persist_Confirm(int page, int answer)
     send(page, NativeOptions_PageData(page), EVENT_CREATE, 1);
     focused = answer == PERSIST_YES ? CONFIRM_YES : CONFIRM_NO;
     send(page, NativeOptions_PageData(page), answer == PERSIST_B ? EVENT_BACK : EVENT_ACCEPT, 1);
+    fade.mode = FADE_CLOSED; /* the confirmation answers once its closing fade has closed */
+    send(page, NativeOptions_PageData(page), EVENT_FRAME, 1);
     send(page, NativeOptions_PageData(page), EVENT_DESTROY, 1);
     NativeOptions_ReleasePage(page);
     depth--;

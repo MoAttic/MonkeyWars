@@ -123,6 +123,8 @@ static MenuWidget marker, left_tab, right_tab;
 static int enhanced_menus = 1;
 static int cinema_in_window;
 int n64c_enhanced_menus(void) { return enhanced_menus; }
+/* The screen manager brackets the focus leave of a screen on its way out; no widget here ticks on it. */
+void n64c_menu_screen_leave(int leaving) { (void)leaving; }
 static int title_token;
 static int flicker_starts, flicker_restores, flat_sounds, last_flat_sound;
 static int submenu_switches, last_submenu_switch;

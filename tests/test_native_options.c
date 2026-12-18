@@ -290,6 +290,14 @@ void *Node_ReadArchiveEntryCopy(s32 index)
 
 /* The game's widgets: each records what the page asked for; a node it is given must be on the open page. */
 typedef struct { int mode; } MockFade;
+/* The sounds the game would play, in order: the fade widget plays 3703 as it opens and 3702 as it closes
+ * (SmpSlider_SetTransitionMode), and the rest is SoundElement_PlayFlatSound. The tick of a focus that moved (3700) is the
+ * button and list widgets' own and is covered where the screen manager runs (n64c_menu_screen_leave). */
+static int sfx_trace[256], sfx_count;
+static void sfx_play(s32 sound)
+{
+    if (sfx_count < (int)(sizeof sfx_trace / sizeof *sfx_trace)) sfx_trace[sfx_count++] = sound;
+}
 typedef struct {
     OptList widget;
     int row, value, selected, selects;
@@ -366,6 +374,7 @@ void *SmpFade_CreateFadeWidget(s32 frame, s32 item)
     fade_frame = placed(frame);
     fade_item = placed(item);
     fade.mode = 3;
+    sfx_play(3703); /* the real widget starts in mode 1, which is the opening sound */
     return &fade;
 }
 void *SmpFlicker_CreateFlickerWidget(s32 group, s32 alpha)
@@ -483,7 +492,12 @@ void NativeOptions_SetVolume(int which, int value)
 void NativeOptions_RestoreVolume(int which, int value) { volume[which] = value; }
 void SmpSlider_SetSliderItem(void *widget, s32 value) { ((MockSlider *)widget)->value = value; }
 s32 SmpSlider_GetSliderItem(void *widget) { return ((MockSlider *)widget)->value; }
-void SmpSlider_SetTransitionMode(void *widget, s32 mode) { ((MockFade *)widget)->mode = mode; }
+void SmpSlider_SetTransitionMode(void *widget, s32 mode)
+{
+    ((MockFade *)widget)->mode = mode;
+    if (mode == FADE_OPENING) sfx_play(3703);
+    else if (mode == FADE_CLOSING) sfx_play(3702);
+}
 s32 SmpSlider_GetTransitionMode(void *widget) { return ((MockFade *)widget)->mode; }
 
 static int glyph_width = 5; /* the width of one glyph, widened by the test of the assign names */
@@ -617,7 +631,11 @@ void Menu_SetFocusedElement(s32 id)
 }
 /* The mock pages do not replace a row with its widget, so the row is the widget. */
 void *Node_FindWidgetByResourceId(void *root, s32 id) { return on_page(id); }
-s32 SoundElement_PlayFlatSound(s32 sound) { return 0; }
+s32 SoundElement_PlayFlatSound(s32 sound)
+{
+    sfx_play(sound);
+    return 0;
+}
 void MarkMenuEventHandled(void) { handled++; }
 s16 Menu_GetFocusedElementId(void) { return focused; }
 void Menu_ReturnToPreviousScreen(void)
@@ -846,6 +864,13 @@ static void close_page(s32 page)
     NativeOptions_ReleasePage(page);
 }
 static void frame(void) { send(owner, NativeOptions_PageData(owner), EVENT_FRAME); }
+/* A confirmation takes its answer by closing its fade first: the answer and the return come once the fade has closed. */
+static void confirm_closes(void)
+{
+    check(fade.mode == FADE_CLOSING, "a confirmation closes its fade before it answers");
+    fade.mode = FADE_CLOSED;
+    frame();
+}
 /* A row by id: the element, or the game's button wrapper that holds it, which carries the row's links. */
 static OptElement *row_node(int id)
 {
@@ -3021,6 +3046,7 @@ static void binding_single_device_tests(void)
         } else {
             binding_input(CONFIRM_YES, EVENT_ACCEPT); /* Left from the NO it opens on, then Enter or A */
         }
+        confirm_closes();
         snprintf(message, sizeof message, "%s alone answers YES and resets the scheme", name);
         check(controls.edit.kind == N64C_CONTROL_RESET && !strcmp(controls.edit.scheme, pad ? "pad:p2:1" : "kbm"),
               message);
@@ -3290,6 +3316,7 @@ static void binding_tests(void)
     open_page(OPT_PAGE_BINDINGS_RESET);
     check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
+    confirm_closes();
     check(controls.edit.kind == N64C_CONTROL_RESET && !strcmp(controls.edit.scheme, "kbm"),
           "reset targets the focused kbm scheme");
     close_page(OPT_PAGE_BINDINGS_RESET);
@@ -3313,6 +3340,7 @@ static void binding_tests(void)
     open_page(OPT_PAGE_BINDINGS_RESET);
     check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "gamepad reset confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
+    confirm_closes();
     check(controls.edit.kind == N64C_CONTROL_RESET && !strcmp(controls.edit.scheme, "pad:p2:1"),
           "reset targets the focused gamepad scheme");
     close_page(OPT_PAGE_BINDINGS_RESET);
@@ -6623,11 +6651,90 @@ static void apply_changes_answer(s32 page, int row, int event)
     open_page(OPT_PAGE_APPLY_CHANGES);
     stack_is(4, 3, OPT_PAGE_ROOT, page, OPT_PAGE_APPLY_CHANGES);
     binding_input(row, event);
+    confirm_closes();
     check(returns == 1, "the APPLY CHANGES? confirmation returns to the page that asked it");
     close_page(OPT_PAGE_APPLY_CHANGES);
     stack_is(3, 3, OPT_PAGE_ROOT, page, 0);
     owner = page;
     returns = asked_returns;
+}
+
+/* APPLY CHANGES? opens and closes as every page does: the panel's fade with its one opening sound, then the closing
+ * fade with its one closing sound before the answer is given. A second press while it closes is ignored. The panel it hid
+ * is let go when the game frees the page that asked, so nothing is written to freed nodes. The page that asked is made
+ * again silent under YES and NO (it leaves at once) and opens with its one sound under B. */
+static void apply_changes_sfx_tests(void)
+{
+    N64cOptions options;
+    n64c_options_default(&options);
+    n64c_menu_configure(&options, 0, &(N64cPresentationCaps){0});
+    s_session.open = 0;
+    commit_host.hold = false;
+    commit_host.dirty = 0;
+    static const int answers[] = {CONFIRM_ANSWER_YES, CONFIRM_ANSWER_NO, CONFIRM_ANSWER_BACK};
+    for (size_t a = 0; a < sizeof answers / sizeof *answers; ++a) {
+        const int answer = answers[a];
+        const int row = answer == CONFIRM_ANSWER_YES ? CONFIRM_YES : CONFIRM_NO;
+        const int event = answer == CONFIRM_ANSWER_BACK ? EVENT_BACK : EVENT_ACCEPT;
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
+        open_page(OPT_PAGE_SOUND);
+        commit_host.dirty = 1;
+        take_frame(&options);
+        send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_BACK);
+        fade.mode = FADE_CLOSED;
+        take_frame(&options);
+        check(switches == 1 && switch_asked == OPT_PAGE_APPLY_CHANGES, "a dirty B asks APPLY CHANGES?");
+
+        /* The game opens the question while the asking page is still open, then frees the asking page. */
+        const OptLive *asker = &s_live[page_of(OPT_PAGE_SOUND) - k_pages];
+        const OptLive *ask = &s_live[page_of(OPT_PAGE_APPLY_CHANGES) - k_pages];
+        sfx_count = 0;
+        open_page(OPT_PAGE_APPLY_CHANGES);
+        check(sfx_count == 1 && sfx_trace[0] == 3703 && ask->fade == &fade,
+              "APPLY CHANGES? opens with its fade and the one opening sound of every page");
+        check(fade_frame == k_main_look.panel && fade_item == k_main_look.fade_item,
+              "its fade animates the panel the prompt and the answers sit on");
+        check(ask->hidden_parent != NULL && ask->hidden_owner == asker && !(ask->hidden_parent->flags & NODE_VISIBLE),
+              "it hides the panel of the page that asked");
+        close_page(OPT_PAGE_SOUND);
+        check(ask->hidden_parent == NULL && ask->hidden_owner == NULL,
+              "it lets go of the hidden panel when the game frees the page that asked");
+
+        owner = OPT_PAGE_APPLY_CHANGES;
+        stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, OPT_PAGE_APPLY_CHANGES);
+        sfx_count = 0;
+        returns = 0;
+        binding_input(row, event);
+        check(fade.mode == FADE_CLOSING && sfx_count == 1 && sfx_trace[0] == 3702 && returns == 0,
+              "the answer starts the closing fade with its one closing sound and returns nothing yet");
+        binding_input(row, event);
+        binding_input(CONFIRM_YES, EVENT_ACCEPT);
+        binding_input(CONFIRM_NO, EVENT_BACK);
+        frame();
+        check(sfx_count == 1 && returns == 0, "a press while it closes is ignored and it waits for the fade");
+        fade.mode = FADE_CLOSED;
+        frame();
+        check(returns == 1 && sfx_count == 1, "it returns once the fade has closed, with no other sound");
+        close_page(OPT_PAGE_APPLY_CHANGES);
+
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
+        sfx_count = 0;
+        open_page(OPT_PAGE_SOUND);
+        if (answer == CONFIRM_ANSWER_BACK) {
+            check(sfx_count == 1 && sfx_trace[0] == 3703, "the page asked again after B opens with its one opening sound");
+            commit_host.dirty = 0;
+            take_frame(&options);
+            send(OPT_PAGE_SOUND, NativeOptions_PageData(OPT_PAGE_SOUND), EVENT_BACK);
+            fade.mode = FADE_CLOSED;
+            take_frame(&options);
+        } else {
+            check(sfx_count == 0, "the page asked again under YES or NO makes no sound of its own");
+            take_frame(&options);
+            check(returns == 1 && sfx_count == 0, "and it leaves for the parent menu with none");
+        }
+        close_page(OPT_PAGE_SOUND);
+        commit_host.dirty = 0;
+    }
 }
 
 /* Every Options page shares one dirty and APPLY CHANGES? flow (the Options session of n64c_menu.h): GO BACK shows an
@@ -6815,6 +6922,7 @@ static void apply_changes_tests(void)
         stack_is(4, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, OPT_PAGE_APPLY_CHANGES);
         binding_input(answers[a] == CONFIRM_ANSWER_YES ? CONFIRM_YES : CONFIRM_NO,
                       answers[a] == CONFIRM_ANSWER_BACK ? EVENT_BACK : EVENT_ACCEPT);
+        confirm_closes();
         close_page(OPT_PAGE_APPLY_CHANGES);
         stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
         owner = OPT_PAGE_VIDEO;
@@ -7020,6 +7128,7 @@ int main(void)
     options_submenu_transition_tests();
     go_back_commit_tests();
     apply_changes_tests();
+    apply_changes_sfx_tests();
     options_submenus_back_audit_tests();
     n64c_settings_unbind();
     return fails ? 1 : 0;

@@ -1145,6 +1145,27 @@ static void three_player_layout_selection_tests(void)
  * models are all on in a fresh options record. A headless run turns unlock and vsync off in the host
  * (shim/boot/game_main.c), not here. The Expansion Pak default is asserted in tests/common/test_expansion_pak.c and
  * the mouse defaults, raw input on and acceleration off, in tests/common/test_native_schema.c. */
+/* Backing out of a page pops it, and the screen manager sends the page's focused widget the focus leave event. The
+ * button and list widgets tick on that event for a focus that moved. Nothing moved on a pop, so the tick must not play
+ * beside the opening sound of the screen behind (back to the Main Menu, YES or NO on APPLY CHANGES?). */
+static void screen_leave_silences_focus_tick(void)
+{
+    Test_Check(n64c_menu_focus_tick_audible(), "a focus that moves ticks");
+    n64c_menu_screen_leave(1);
+    Test_Check(!n64c_menu_focus_tick_audible(), "the focus leave of a screen on its way out ticks nothing");
+    n64c_menu_screen_leave(1);
+    n64c_menu_screen_leave(0);
+    Test_Check(!n64c_menu_focus_tick_audible(), "a leave inside a leave stays silent until the outer one ends");
+    n64c_menu_screen_leave(0);
+    Test_Check(n64c_menu_focus_tick_audible(), "the tick is back once the screen has left");
+    n64c_menu_screen_leave(0);
+    Test_Check(n64c_menu_focus_tick_audible(), "an end with no start never makes the tick count go negative");
+    n64c_menu_screen_leave(1);
+    Test_Check(!n64c_menu_focus_tick_audible(), "the next screen to leave is silent again");
+    n64c_menu_screen_leave(0);
+    Test_Check(n64c_menu_focus_tick_audible(), "and ticks return after it");
+}
+
 static void launch_defaults_tests(void)
 {
     N64cOptions fresh;
@@ -1308,6 +1329,7 @@ int main(void)
     three_player_layout_selection_tests();
     pointer_bounds_and_visibility();
     options_pointer_rules();
+    screen_leave_silences_focus_tick();
     puts("menu ok");
     return 0;
 }

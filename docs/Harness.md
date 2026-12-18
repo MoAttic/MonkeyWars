@@ -88,7 +88,9 @@ With `N64C_OPCODE_TIMING` set, the report counts every draw the renderer submitt
 `draw_causes` counts all commands, `texrect_draw_causes` only texture rectangles. The causes are other, texture_import,
 sampler, shader, blend, depth, decal, viewport, scissor, dynamic_light, draw_2d_state, marker, framebuffer_texture,
 fill, buffer_full, combiner and frame_end. The counts run from the start of the process, so a cause's share of
-`draws_per_picture` is its count over their sum.
+`draws_per_picture` is its count over their sum. `texture_switches` splits the texture import draws of slot 0: all
+switches, those to equal bytes under another name, those to a name already drawn in the task, and the names a task
+drew summed over tasks.
 
 ## The attract demo
 

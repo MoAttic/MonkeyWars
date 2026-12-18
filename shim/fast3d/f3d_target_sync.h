@@ -11,6 +11,7 @@
 #include <utility>
 #include "../gfx/n64c_world_scale.h"
 #include "f3d_world_pass.h"
+#include "f3d_menu_font.h"
 
 namespace N64c {
 struct F3dWorldResult {
@@ -18,9 +19,10 @@ struct F3dWorldResult {
     uint32_t width, height;
 };
 // What the interpreter asked of the GL through this backend since the counts were last taken: draw calls, changes of
-// the bound target, and world seals.
+// the bound target, and world seals. Tris counts the triangles of those draws. Font counts the draws made while the
+// menu font span was open, and small the draws of two triangles or fewer, which are single rectangles.
 struct F3dDrawCounts {
-    uint32_t draws = 0, binds = 0, seals = 0;
+    uint32_t draws = 0, binds = 0, seals = 0, tris = 0, font = 0, small = 0;
 };
 class F3dTargetSync final : public Fast::GfxRenderingAPI {
   public:
@@ -123,6 +125,9 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         }
         if (active_color != -1) active_dirty = true;
         ++counts.draws;
+        counts.tris += (uint32_t)t;
+        if (g_menu_font) ++counts.font;
+        if (t <= 2) ++counts.small;
         in.DrawTriangles(b, n, t);
     }
     void Init() override { in.Init(); }

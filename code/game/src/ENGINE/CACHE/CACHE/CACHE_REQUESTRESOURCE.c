@@ -37,22 +37,18 @@ extern void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *, u32, s32, 
 extern void Cartridge_SubmitReadChunks(struct CartridgeReadWorker *, u32, s32, void *, struct Queue *, s32, s32);
 
 static inline void acquire(void) {
-    u32 token = __osDisableInt();
     s32 count = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = count;
     if (count != 1) {
-        __osRestoreInt(token);
         osRecvMesg(g_resourceRequestManager.lock, 0, 1);
-    } else __osRestoreInt(token);
+    }
 }
 static inline void release(void) {
-    u32 token = __osDisableInt();
     s32 count = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = count;
     if (count != 0) {
-        __osRestoreInt(token);
         osSendMesg(g_resourceRequestManager.lock, 0, 1);
-    } else __osRestoreInt(token);
+    }
 }
 static inline void find(u32 key, ResourceLoadRequest **out) {
 #if __SIZEOF_POINTER__ > 4

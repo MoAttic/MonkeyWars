@@ -48,6 +48,9 @@ static struct {
      * same scenario can be compared picture for picture. */
     FILE *hash_file;
     unsigned long long hash_frames;
+    /* --harness-dump-frame N,DIR: write the game picture of frame N (the number the hash file counts) to DIR as a ppm */
+    long long dump_frame;
+    const char *dump_dir;
     /* --harness-seal-tile-skip 0|1 and --harness-light-cull 0|1: 0 is unset, 1 is on, 2 is off. Both are on without them. */
     int seal_skip, light_cull, switches_applied;
     unsigned long long pixel_compared, pixel_differing, pixel_static;
@@ -224,6 +227,11 @@ int RageHarness_Boot(int *argc, char ***argv)
             run.hash_file = fopen(in[++i], "w");
             if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
             else fprintf(stderr, "harness: cannot write %s\n", in[i]);
+        }
+        else if (!strcmp(in[i], "--harness-dump-frame") && value) {
+            char *comma = strchr(in[++i], ',');
+            run.dump_frame = comma ? atoll(in[i]) : -1;
+            run.dump_dir = comma ? comma + 1 : NULL;
         }
         else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
@@ -731,6 +739,11 @@ static void hash_game_picture(N64cF3d *f3d)
     for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
         hash ^= picture[i];
         hash *= 1099511628211ull;
+    }
+    if (run.dump_dir && (long long)run.hash_frames == run.dump_frame) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/frame-%lld.ppm", run.dump_dir, run.dump_frame);
+        write_ppm(path, picture, PIXEL_W, PIXEL_H);
     }
     fprintf(run.hash_file, "%llu %016llx\n", run.hash_frames++, hash);
 }

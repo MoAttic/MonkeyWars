@@ -43,6 +43,9 @@ void Sys_CrashArmThread(void);
 void Sys_CrashWatchHangs(unsigned seconds, int (*traced)(void));
 /* One frame of the frame loop completed, held or played. The calling thread is the one a hang aborts. */
 void Sys_CrashFrame(void);
+/* Work inside a frame finished (a draw call returned), so a frame that takes long is slow, not hung: the deadline moves
+ * as a frame does. It starts nothing: before the first frame it does nothing. Cheap enough for every draw. */
+void Sys_CrashProgress(void);
 
 /* The session context, written to stderr (the session log) as "crash: <field>: <value>" lines. A repeat of the last
  * value writes nothing. */

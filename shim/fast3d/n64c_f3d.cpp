@@ -733,6 +733,7 @@ static int replay_refused(const char* cause, int code = -2)
     return code;
 }
 extern "C" unsigned long n64c_f3d_replay_refusals(void) { return replay_refusal_total; }
+extern "C" void n64c_f3d_set_progress_hook(N64cF3dProgressHook hook) { N64c::g_progress_hook = hook; }
 
 // The scheduler consumes ranges when it submits their root list.
 static std::mutex hud_sections_mutex;

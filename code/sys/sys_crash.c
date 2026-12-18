@@ -162,6 +162,13 @@ void Sys_CrashWatchHangs(unsigned seconds, int (*traced)(void)) {
     }
 }
 
+void Sys_CrashProgress(void) {
+    if (!g_watch_thread || !atomic_load(&g_last_frame_ms))
+        return;
+    const uint64_t now = SDL_GetTicks();
+    atomic_store(&g_last_frame_ms, now ? now : 1);
+}
+
 void Sys_CrashFrame(void) {
     if (!g_watch_thread)
         return;

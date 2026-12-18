@@ -220,7 +220,8 @@ static int run_crash_child(const char *kind, const char *dir) {
     Sys_CrashSetActivity("in Pause > Video options");
     Sys_CrashRecordStep("Opened Video options (from Pause)");
 
-    const bool watchdog = strcmp(kind, "hang") == 0 || strcmp(kind, "beat") == 0;
+    const bool watchdog = strcmp(kind, "hang") == 0 || strcmp(kind, "beat") == 0 || strcmp(kind, "progress") == 0 ||
+                          strcmp(kind, "early-progress") == 0;
     if (watchdog)
         Sys_CrashWatchHangs(1, NULL);
     if (strcmp(kind, "segv-nofork") == 0 && !forbid_process_start())
@@ -241,6 +242,27 @@ static int run_crash_child(const char *kind, const char *dir) {
         Sys_CrashFrame();
         for (;;)
             pause();
+    }
+    if (strcmp(kind, "progress") == 0) {
+        /* One slow frame: two frames start the deadline, then only work inside the frame reports, every 100 ms for 2.5 s
+         * past the one second deadline. Progress counts as life, so the watchdog stays quiet. */
+        Sys_CrashFrame();
+        Sys_CrashFrame();
+        for (int i = 0; i < 25; ++i) {
+            Sys_CrashProgress();
+            sleep_ms(100);
+        }
+        Sys_CrashUninstall();
+        return 0;
+    }
+    if (strcmp(kind, "early-progress") == 0) {
+        /* Progress before the first frame starts no deadline: a slow start is the watchdog's wait with no limit. */
+        for (int i = 0; i < 25; ++i) {
+            Sys_CrashProgress();
+            sleep_ms(100);
+        }
+        Sys_CrashUninstall();
+        return 0;
     }
     if (strcmp(kind, "beat") == 0) {
         /* Frames every 100 ms for 2.5 s, past the one second deadline: the heartbeat keeps the watchdog quiet. */
@@ -401,6 +423,9 @@ static void test_child_crashes(const char *self) {
     verify_child(self, "hang", SIGABRT);
     /* Frames every 100 ms keep the watchdog quiet for 2.5 s: no record, exit 0. */
     verify_child(self, "beat", 0);
+    /* Work inside one long frame keeps the watchdog quiet, and before the first frame it starts nothing. */
+    verify_child(self, "progress", 0);
+    verify_child(self, "early-progress", 0);
     /* The desktop helper copy bundles the record the moment the game ends. */
     verify_child(self, "helper", SIGSEGV);
 }

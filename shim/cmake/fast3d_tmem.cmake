@@ -351,7 +351,8 @@ fast3d_patch([=[    for (uint32_t i = 0, j = 0; i < sizeBytes; j += fullImageLin
                                           mRdp->texture_tile[tile].cmt & G_TX_CLAMP, mRdp->n64c_mip_levels);
     const auto [width, height] = extent;
     const bool ia = (mRdp->other_mode_h & (3U << G_MDSFT_TEXTLUT)) == G_TT_IA16;
-    N64c::DecodeCi8(addr, pitch, extent, mRdp->palettes, ia, mTexUploadBuffer);
+    N64c::DecodeCi8(addr, pitch, extent, mRdp->palettes, ia,
+                    mTexUploadBuffer.Span((size_t)width * (size_t)height * 4));
 
 ]=])
 fast3d_patch([=[            uint16_t col16 = (palette[idx * 2] << 8) | palette[idx * 2 + 1]; // Big endian load
@@ -365,7 +366,7 @@ fast3d_patch([=[            uint16_t col16 = (palette[idx * 2] << 8) | palette[i
             mTexUploadBuffer[4 * i + 3] = a ? 255 : 0;
             i++;]=] [=[            const bool ia = (mRdp->other_mode_h & (3U << G_MDSFT_TEXTLUT)) == G_TT_IA16;
             const auto rgba = N64c::DecodeTlutEntry(palette + idx * 2, ia);
-            std::copy(rgba.begin(), rgba.end(), mTexUploadBuffer + 4 * i);
+            std::copy(rgba.begin(), rgba.end(), mTexUploadBuffer.Span(4 * ((size_t)i + 1)) + 4 * i);
             i++;]=])
 
 # Use the same row dimensions for UVs as the importer, ahead of the shaped-load stride.

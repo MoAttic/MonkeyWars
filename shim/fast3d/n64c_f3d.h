@@ -163,6 +163,11 @@ int n64c_f3d_last_deferred(const N64cF3d *f3d);
  * empty). The crash report's graphics line is recorded from it so a crash in the renderer's own init still names the GPU. */
 typedef void (*N64cF3dGlKnownHook)(const char *renderer, const char *version);
 void n64c_f3d_set_gl_known_hook(N64cF3dGlKnownHook hook);
+/* Called after every draw call the renderer finishes. A software renderer compiles a shader inside the first draw that
+ * uses it, which on a slow CPU takes longer than a frame should: the hook lets the hang watchdog tell a slow frame from
+ * a frame that is stuck. */
+typedef void (*N64cF3dProgressHook)(void);
+void n64c_f3d_set_progress_hook(N64cF3dProgressHook hook);
 /* Mobile lifecycle pause notifications and queries: paused is nonzero while the app is backgrounded
  * or its GL surface is unavailable, and epoch increments on every pause or resume transition. */
 typedef void (*N64cF3dLifecycleHook)(void *user, int paused);

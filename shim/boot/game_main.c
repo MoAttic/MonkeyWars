@@ -295,6 +295,7 @@ static void gl_known(const char *renderer,const char *version)
 static void crash_watch(const Options *o)
 {
     n64c_f3d_set_gl_known_hook(gl_known);
+    n64c_f3d_set_progress_hook(Sys_CrashProgress);
     const N64cCrashTelemetryHooks hooks={
         .set_activity=Sys_CrashSetActivity,
         .record_step=Sys_CrashRecordStep,

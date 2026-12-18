@@ -17,6 +17,8 @@
 #include "f3d_pass_timer.h"
 
 namespace N64c {
+// Called after each draw call the GL finishes (n64c_f3d_set_progress_hook).
+inline void (*g_progress_hook)() = nullptr;
 struct F3dWorldResult {
     int id;
     uint32_t width, height;
@@ -210,6 +212,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         in.DrawTriangles(b, n, t);
         counts.gl_draw_ns += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
                                  std::chrono::steady_clock::now() - gl_start).count();
+        if (g_progress_hook) g_progress_hook();
     }
     void Init() override { in.Init(); }
     void OnResize() override { in.OnResize(); }

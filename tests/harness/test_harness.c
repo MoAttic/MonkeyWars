@@ -548,7 +548,7 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
                                           floors[i].scenario);
 }
 
-    /* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
+/* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
 static void test_seeds(void)
 {
     char err[128] = "";

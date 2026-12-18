@@ -125,6 +125,8 @@ void n64c_f3d_shown_cursor(const N64cF3d *f3d, int *x, int *y);
 #define N64C_TRACE_TILES_X 16
 #define N64C_TRACE_TILES_Y 9
 void n64c_f3d_tile_hashes(const N64cF3d *f3d, uint64_t *out);
+#define N64C_F3D_PASS_KINDS 5
+enum { N64C_F3D_PASS_TASK, N64C_F3D_PASS_SEAL, N64C_F3D_PASS_DEPTH_CLEAR, N64C_F3D_PASS_AREA, N64C_F3D_PASS_PRESENT };
 /* Where the graphics work went since the run began, for the harness report: host time translating the lists, running
  * the interpreter (every run, replays of interpolated pictures included) and presenting, with how many of each ran, the
  * draw calls, target changes and world seals the interpreter made, and the frame groups that ended with how many of
@@ -134,6 +136,12 @@ typedef struct {
     double present_copy_ms, present_swap_ms; /* the parts of present_ms spent drawing the picture and swapping buffers */
     double gl_draw_ms; /* inside run_ms: the time in the GL draw calls, which return before a software rasteriser is done */
     uint64_t runs, presents, draws, target_binds, world_seals, groups, usable_groups;
+    /* The passes the graphics thread timed, by kind: task, world seal, depth clear, area filter, present (the picture
+     * composed into the window, before the buffer swap). Their count, their GPU time (zero when the context has no
+     * timer queries) and the CPU time their calls took. pass_gpu_timer is nonzero when the GPU timer answered. */
+    uint64_t pass_count[N64C_F3D_PASS_KINDS];
+    double pass_gpu_ms[N64C_F3D_PASS_KINDS], pass_wall_ms[N64C_F3D_PASS_KINDS];
+    int pass_gpu_timer;
 } N64cF3dStageStats;
 void n64c_f3d_stage_stats(const N64cF3d *f3d, N64cF3dStageStats *out);
 /* Two optimisations that change no pixel, switched for a test run so one build can be timed both ways (both on by

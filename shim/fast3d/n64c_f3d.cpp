@@ -1740,12 +1740,15 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
         std::fprintf(stderr,
                      "boot-f3d-passes: %u timer=%s task-gpu=%.2fms task-wall=%.2fms seal-n=%.1f seal-gpu=%.3fms "
                      "seal-wall=%.3fms depth-clear-n=%.1f depth-clear-gpu=%.3fms depth-clear-wall=%.3fms "
-                     "area-n=%.1f area-gpu=%.3fms area-wall=%.3fms\n",
+                     "area-n=%.1f area-gpu=%.3fms area-wall=%.3fms present-n=%.1f present-gpu=%.3fms "
+                     "present-wall=%.3fms\n",
                      tasks, passes.gpu ? "gpu" : "wall", pass_ms(F3dPass::Task, true), pass_ms(F3dPass::Task, false),
                      passes.count[(int)F3dPass::Seal] / 300.0, pass_ms(F3dPass::Seal, true), pass_ms(F3dPass::Seal, false),
                      passes.count[(int)F3dPass::DepthClear] / 300.0, pass_ms(F3dPass::DepthClear, true),
                      pass_ms(F3dPass::DepthClear, false), passes.count[(int)F3dPass::Area] / 300.0,
-                     pass_ms(F3dPass::Area, true), pass_ms(F3dPass::Area, false));
+                     pass_ms(F3dPass::Area, true), pass_ms(F3dPass::Area, false),
+                     passes.count[(int)F3dPass::Present] / 300.0, pass_ms(F3dPass::Present, true),
+                     pass_ms(F3dPass::Present, false));
         g_task_cost = {};
         std::fflush(stderr);
     }
@@ -1905,6 +1908,19 @@ extern "C" void n64c_f3d_stage_stats(const N64cF3d* f3d, N64cF3dStageStats* out)
     out->presents = __atomic_load_n(&g_stage_calls[StagePresent], __ATOMIC_RELAXED);
     out->groups = __atomic_load_n(&g_groups_total, __ATOMIC_RELAXED);
     out->usable_groups = __atomic_load_n(&g_usable_total, __ATOMIC_RELAXED);
+    static_assert(N64C_F3D_PASS_KINDS == N64c::kF3dPassKinds, "the pass kinds of the C header and the timer agree");
+    static_assert(N64C_F3D_PASS_TASK == (int)N64c::F3dPass::Task && N64C_F3D_PASS_SEAL == (int)N64c::F3dPass::Seal &&
+                      N64C_F3D_PASS_DEPTH_CLEAR == (int)N64c::F3dPass::DepthClear &&
+                      N64C_F3D_PASS_AREA == (int)N64c::F3dPass::Area &&
+                      N64C_F3D_PASS_PRESENT == (int)N64c::F3dPass::Present,
+                  "the pass kind numbers of the C header and the timer agree");
+    const auto passes = g_pass_timer.Lifetime();
+    for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind) {
+        out->pass_count[kind] = passes.count[kind];
+        out->pass_gpu_ms[kind] = (double)passes.gpu_ns[kind] / 1e6;
+        out->pass_wall_ms[kind] = (double)passes.cpu_ns[kind] / 1e6;
+    }
+    out->pass_gpu_timer = passes.gpu;
     if (f3d && f3d->target_sync) {
         const auto totals = f3d->target_sync->Totals();
         out->draws = totals.draws;
@@ -3147,6 +3163,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
     auto context = f3d->window->TryUseContext();
     if (!context)
         return f3d->window->IsRunning() ? 1 : 0;
+    N64c::F3dPassSpan present_pass(&g_pass_timer, N64c::F3dPass::Present);
     uint32_t ww = 0, wh = 0;
     f3d->window->GetOutputDimensions(&ww, &wh);
     if (!ww || !wh)
@@ -3411,6 +3428,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                      f3d->window_shot.c_str(), render_width, render_height, ww, wh);
         write_window_shot(f3d->window_shot.c_str(), ww, wh), f3d->window_shot.clear();
     }
+    present_pass.End();
     const auto swap_start = std::chrono::steady_clock::now();
     f3d->window->SwapBuffersBegin();
     cost_add(StageSwap, ms_since(swap_start));

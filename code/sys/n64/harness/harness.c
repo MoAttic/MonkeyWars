@@ -545,6 +545,12 @@ static void write_report(void)
         stage.world_seals = run.stage_end.world_seals - run.stage_begin.world_seals;
         stage.groups = run.stage_end.groups - run.stage_begin.groups;
         stage.usable_groups = run.stage_end.usable_groups - run.stage_begin.usable_groups;
+        for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind) {
+            stage.pass_count[kind] = run.stage_end.pass_count[kind] - run.stage_begin.pass_count[kind];
+            stage.pass_gpu_ms[kind] = run.stage_end.pass_gpu_ms[kind] - run.stage_begin.pass_gpu_ms[kind];
+            stage.pass_wall_ms[kind] = run.stage_end.pass_wall_ms[kind] - run.stage_begin.pass_wall_ms[kind];
+        }
+        stage.pass_gpu_timer = run.stage_end.pass_gpu_timer;
     }
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
     fprintf(f, ",\n \"stages\": {\"translate_ms\": %.1f, \"run_ms\": %.1f, \"present_ms\": %.1f, \"runs\": %llu, "
@@ -558,6 +564,19 @@ static void write_report(void)
             (unsigned long long)stage.groups, (unsigned long long)stage.usable_groups, stage.run_ms / pictures,
             stage.present_ms / pictures, (double)stage.draws / pictures, stage.present_copy_ms / pictures,
             stage.present_swap_ms / pictures, stage.gl_draw_ms, stage.runs ? stage.gl_draw_ms / (double)stage.runs : 0.0);
+    /* The passes the renderer timed over the same window: how many ran, their GPU time when the context has timer
+     * queries (timer "gpu", else "wall" and gpu_ms is zero) and the time their calls took to issue, in total and by
+     * picture. Present is the picture composed into the window before the buffer swap, whose time is in the stages. */
+    {
+        static const char *const pass_names[N64C_F3D_PASS_KINDS] = {"task", "seal", "depth_clear", "area", "present"};
+        fprintf(f, ",\n \"passes\": {\"timer\": \"%s\"", stage.pass_gpu_timer ? "gpu" : "wall");
+        for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind)
+            fprintf(f, ", \"%s\": {\"n\": %llu, \"gpu_ms\": %.2f, \"wall_ms\": %.2f, \"gpu_ms_per_picture\": %.3f, "
+                       "\"wall_ms_per_picture\": %.3f}",
+                    pass_names[kind], (unsigned long long)stage.pass_count[kind], stage.pass_gpu_ms[kind],
+                    stage.pass_wall_ms[kind], stage.pass_gpu_ms[kind] / pictures, stage.pass_wall_ms[kind] / pictures);
+        fprintf(f, "}");
+    }
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
     const double cpu_ms = run.stage_began ? run.cpu_end - run.cpu_begin : 0.0;

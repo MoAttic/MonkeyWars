@@ -44,8 +44,6 @@ struct CacheResourceBlockView *Cache_AllocateResource(s32 unusedCache, s32 byteC
     struct CacheResourceBlockView *resource;
     s32 lockUsers;
     s32 remainingLockUsers;
-    u32 mask;
-    u32 unlockInterruptMask;
     s32 requestedBytes;
     u32 requestedFlags;
     void *evictedResource;
@@ -53,24 +51,18 @@ struct CacheResourceBlockView *Cache_AllocateResource(s32 unusedCache, s32 byteC
     requestedBytes = byteCount;
     requestedFlags = allocationFlags;
     evictedResource = context;
-    mask = __osDisableInt();
     lockUsers = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockUsers;
     if (lockUsers != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
     resource = Cache_AllocateResourceNodeStorage(0, requestedBytes, requestedFlags);
-    unlockInterruptMask = __osDisableInt();
     remainingLockUsers = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = remainingLockUsers;
     if (remainingLockUsers != 0) {
-        __osRestoreInt(unlockInterruptMask);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(unlockInterruptMask);
     }
     return resource;
 }
@@ -81,17 +73,12 @@ struct CacheResourceBlockView *Cache_AllocateResourceAt(void *address, void *req
     s32 allocatedAddress;
     s32 lockClaimCount;
     s32 lockReleaseCount;
-    u32 mask;
-    u32 releaseInterruptMask;
 
-    mask = __osDisableInt();
     lockClaimCount = g_resourceHeapLockUsers + 1;
     g_resourceHeapLockUsers = lockClaimCount;
     if (lockClaimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
     allocatedResource = Cache_AcquireResourceNodeWithEviction(0, 0U);
     if (allocatedResource != 0) {
@@ -112,14 +99,11 @@ struct CacheResourceBlockView *Cache_AllocateResourceAt(void *address, void *req
             allocatedResource = 0;
         }
     }
-    releaseInterruptMask = __osDisableInt();
     lockReleaseCount = g_resourceHeapLockUsers - 1;
     g_resourceHeapLockUsers = lockReleaseCount;
     if (lockReleaseCount != 0) {
-        __osRestoreInt(releaseInterruptMask);
         osSendMesg(&g_resourceHeapLockQueue, 0, 1);
     } else {
-        __osRestoreInt(releaseInterruptMask);
     }
     return allocatedResource;
 }

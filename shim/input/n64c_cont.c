@@ -36,7 +36,7 @@ static char eeprom_path[512], pak_path[512];
 static int eeprom_present, eeprom_16k;
 /* libultra's __osContLastCmd: the request the PIF holds. A command equal to it is not written again, only its answer is
  * read. A one-channel request (status of one port, accessory packet) carries its channel and address, so it is always
- * written and leaves CMD_ONE, which no all-port command equals. The reset command (osContReset) is always written too. */
+ * written and leaves CMD_ONE, which no all-port command equals. The reset command (n64c_cont_bus_reset) is always written too. */
 enum { CMD_STATUS = 0x00, CMD_READ = 0x01, CMD_ONE = 0xFD, CMD_NONE = 0xFE, CMD_RESET = 0xFF };
 static u8 last_cmd = CMD_NONE;
 static int cont_initialized; /* libultra's __osContinitialized: the settle and SI exchange run once per boot */
@@ -326,12 +326,12 @@ static int talking_ports(void)
         talking += port_present(i) != 0;
     return talking;
 }
-/* libultra's osContInit: once per boot, it first lets the controllers settle until 500 ms after osInitialize (a
+/* libultra's n64c_cont_init: once per boot, it first lets the controllers settle until 500 ms after osInitialize (a
  * one-shot timer to Count 23437500, the ROM's own constant), then exchanges the status request with the PIF (a write
  * and a read, each ending in the SI interrupt on mq) and reports the status. A later call, or a host caller with no
  * queue, reports the status at once with no bus time. */
 enum { CONT_SETTLE_COUNT = 23437500 };
-s32 osContInit(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status)
+s32 n64c_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status)
 {
     if (!cont_initialized && mq && n64c_sched_on_guest()) {
         cont_initialized = 1;
@@ -357,7 +357,7 @@ s32 osContInit(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status)
     (void)mq;
     return 0;
 }
-/* libultra's osContReset (libreultra src/io/contreset.c): the reset command (0xFF) on every channel, always written, its
+/* libultra's n64c_cont_bus_reset (libreultra src/io/contreset.c): the reset command (0xFF) on every channel, always written, its
  * answer read like the status request's and both waited out; the PIF then holds the reset request, so the next read or
  * query writes its own again. The oracle's PIF answers 0xFF as a status (CakeTaste64 si_adapter.cpp execute). A host
  * caller with no queue gets the status at once, with no bus time. */
@@ -373,9 +373,9 @@ s32 n64c_cont_rescan(OSMesgQueue *mq, OSContStatus *status)
         memcpy(status, last_status, sizeof last_status);
     return 0;
 }
-/* libultra's osContStartQuery: the status request of every port, its answer the message the game's next poll waits
+/* libultra's n64c_cont_start_query: the status request of every port, its answer the message the game's next poll waits
  * for. A host caller with no queue gets the status at once, with no bus time. */
-s32 osContStartQuery(OSMesgQueue *mq)
+s32 n64c_cont_start_query(OSMesgQueue *mq)
 {
     query(last_status);
     if (!mq)
@@ -391,7 +391,7 @@ void n64c_cont_channel_exchange(OSMesgQueue *mq, int channel)
     if (mq)
         si_transfer(mq, CMD_ONE, port_present(channel) != 0, 1, NULL);
 }
-void osContGetQuery(OSContStatus *status) { memcpy(status, last_status, sizeof last_status); }
+void n64c_cont_get_query(OSContStatus *status) { memcpy(status, last_status, sizeof last_status); }
 /* The pad sample of one controller read: the live source or the recorded movie, one TAS poll. */
 static void sample_pads(void)
 {
@@ -406,13 +406,13 @@ static void sample_pads(void)
     n64c_tas_poll(&latched[0]);
     N64C_ZONE_END(zi);
 }
-/* libultra's osContStartReadData (RENDER controller poll: the game's SI queue is the one it passed to osSetEventMesg for
+/* libultra's n64c_cont_start_read_data (RENDER controller poll: the game's SI queue is the one it passed to osSetEventMesg for
  * OS_EVENT_SI). Unless the last exchange was already a read, the request is written first and the caller waits on the
  * queue for the write's interrupt; then the read starts, the pads are sampled as the PIF answers (the oracle's TAS poll
  * is at this same point), and the call returns with the exchange still running. Its SI interrupt, one read time later,
  * is the message the game's next poll waits for. A host caller with no queue (the serial adapter, tools) gets the sample
  * at once, with no bus time. */
-s32 osContStartReadData(OSMesgQueue *mq)
+s32 n64c_cont_start_read_data(OSMesgQueue *mq)
 {
     (void)n64c_cont_pak_flush(0);
     if (!mq) {
@@ -424,7 +424,7 @@ s32 osContStartReadData(OSMesgQueue *mq)
     __osSiRelAccess();
     return ret;
 }
-void osContGetReadData(OSContPad *pad) { memcpy(pad, latched, sizeof latched); }
+void n64c_cont_get_read_data(OSContPad *pad) { memcpy(pad, latched, sizeof latched); }
 void n64c_cont_consume_buttons(int port, u16 buttons)
 {
 #ifdef N64C_INPUT_SDL3
@@ -564,8 +564,8 @@ static int serial_execute(void)
             reply[1]=(u8)(status[channel].type>>8);
             reply[2]=(status[channel].status&CONT_CARD_ON) ? 1 : 2;
         } else if (command[0]==1 && tx==1 && rx==4) {
-            osContStartReadData(NULL);
-            osContGetReadData(pads);
+            n64c_cont_start_read_data(NULL);
+            n64c_cont_get_read_data(pads);
             reply[0]=(u8)(pads[channel].button>>8);
             reply[1]=(u8)pads[channel].button;
             reply[2]=(u8)pads[channel].stick_x;

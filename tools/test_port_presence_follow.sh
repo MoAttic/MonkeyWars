@@ -16,7 +16,7 @@ BEGIN {
     fn_body = ""
 }
 {
-    if (!read_line && index($0, "osContGetReadData(g_controllerPadData);")) read_line = NR
+    if (!read_line && index($0, "n64c_cont_get_read_data(g_controllerPadData);")) read_line = NR
     if (read_line && !follow_line && index($0, "Control_FollowPortPresence();")) follow_line = NR
     if (read_line && !update_line && index($0, "Control_UpdateControllerInput(")) update_line = NR
 

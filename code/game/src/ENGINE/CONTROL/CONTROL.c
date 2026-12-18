@@ -26,9 +26,9 @@ extern void n64c_cont_consume_buttons(int port, u16 buttons);
 #elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 extern unsigned int Control_StartMotorEuX(void *motorContext);
 #elif defined(VERSION_US)
-extern unsigned int osMotorStart(void *motorContext);
+extern unsigned int n64c_motor_start(void *motorContext);
 #else
-extern unsigned int osMotorStart(void *motorContext);
+extern unsigned int n64c_motor_start(void *motorContext);
 #endif
 #if defined(VERSION_EU)
 
@@ -92,9 +92,9 @@ Control_StartMotorEu
 #elif defined(VERSION_EU_X) || defined(VERSION_US_REV1)
 Control_StartMotorEuX
 #elif defined(VERSION_US)
-osMotorStart
+n64c_motor_start
 #else
-osMotorStart
+n64c_motor_start
 #endif
 ((void *)profile->status);
                     return;
@@ -111,9 +111,9 @@ Control_StopMotorEuX
 #endif
 #elif defined(VERSION_US)
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-osMotorStop
+n64c_motor_stop
 #elif defined(VERSION_US)
-((unsigned int (*)(void *))osMotorStop)
+((unsigned int (*)(void *))n64c_motor_stop)
 #endif
 #else
 #if defined(VERSION_DE)
@@ -138,7 +138,7 @@ extern char g_controllerSiMessageQueue;
 
 extern s32 Rumble_InitPoolNodes(void *, void *, s32);
 
-extern s32 osMotorInit(void *, void *, s32);
+extern s32 n64c_motor_init(void *, void *, s32);
 
 #if defined(VERSION_EU)
 
@@ -176,7 +176,7 @@ void Control_ResetControllerPak(ControllerProfile *pakProfile) {
         ((ControllerRumbleView *)o)->amount = 0;
         ((ControllerRumbleView *)o)->timer = 0;
         Rumble_InitPoolNodes(&((ControllerProfile *)o)->effectPool, &((ControllerProfile *)o)->effectNodes, 3);
-        osMotorInit(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port);
+        n64c_motor_init(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port);
 
 #if defined(VERSION_EU)
 Control_StopMotorEu
@@ -188,9 +188,9 @@ Control_StopMotorEuX
 #endif
 #elif defined(VERSION_US)
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-osMotorStop
+n64c_motor_stop
 #elif defined(VERSION_US)
-((u32 (*)(void *))osMotorStop)
+((u32 (*)(void *))n64c_motor_stop)
 #endif
 #else
 #if defined(VERSION_DE)
@@ -211,9 +211,9 @@ Control_StopMotorEuX
 #endif
 #elif defined(VERSION_US)
 #if defined(VERSION_EU) || defined(VERSION_EU_X) || defined(VERSION_US_REV1)
-osMotorStop
+n64c_motor_stop
 #elif defined(VERSION_US)
-((u32 (*)(void *))osMotorStop)
+((u32 (*)(void *))n64c_motor_stop)
 #endif
 #else
 #if defined(VERSION_DE)
@@ -223,7 +223,7 @@ Control_StopMotorDe
 #endif
 #endif
 (((ControllerRumbleView *)o)->status);
-        if (osMotorInit(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port) == 0) {
+        if (n64c_motor_init(&g_controllerSiMessageQueue, &((ControllerProfile *)o)->pak, pakProfile->port) == 0) {
             ((ControllerRumbleView *)o)->active = 1;
         }
         g_controllerPakFrontendState = 2;

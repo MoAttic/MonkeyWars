@@ -84,25 +84,25 @@ static void run_pak(const char *path)
         CHECK(!memcmp(&pfs, &before, sizeof pfs));
         /* the empty slot's bad CRC on the first packet, then its status request */
         t = osGetTime();
-        CHECK(osMotorInit(&mq, &pfs, 0) == PFS_ERR_NOPACK && osGetTime() - t == 2 * TALKING);
+        CHECK(n64c_motor_init(&mq, &pfs, 0) == PFS_ERR_NOPACK && osGetTime() - t == 2 * TALKING);
     } else {
         CHECK(__osPfsGetStatus(&mq, 0) == 0);
         CHECK(osPfsInitPak(&mq, &pfs, 0) == 0 && pfs.status == PFS_INITIALIZED && pfs.dir_size == 16);
         OSTime t = osGetTime();
-        CHECK(osMotorInit(&mq, &pfs, 0) == PFS_ERR_DEVICE && pfs.activebank == 0x80 && osGetTime() - t == 4 * TALKING); /* the four probe packets */
+        CHECK(n64c_motor_init(&mq, &pfs, 0) == PFS_ERR_DEVICE && pfs.activebank == 0x80 && osGetTime() - t == 4 * TALKING); /* the four probe packets */
         pfs_packets(&mq);
     }
     /* a silent channel: one packet nobody answers; a channel out of range: no exchange */
     OSTime t = osGetTime();
     pfs.activebank = 0xFF;
-    CHECK(osMotorInit(&mq, &pfs, 1) == PFS_ERR_NOPACK && osGetTime() - t == SILENT);
+    CHECK(n64c_motor_init(&mq, &pfs, 1) == PFS_ERR_NOPACK && osGetTime() - t == SILENT);
     CHECK(pfs.activebank == 0x80); /* stored on entry, before any packet (M10), whatever the slot answers */
     pfs.activebank = 0xFF;
-    CHECK(osMotorInit(&mq, &pfs, 7) == PFS_ERR_NOPACK && pfs.activebank == 0x80);
+    CHECK(n64c_motor_init(&mq, &pfs, 7) == PFS_ERR_NOPACK && pfs.activebank == 0x80);
     t = osGetTime();
     CHECK(__osPfsGetStatus(&mq, 1) == PFS_ERR_NOPACK && __osPfsGetStatus(&mq, 7) == PFS_ERR_NOPACK);
     CHECK(osGetTime() - t == SILENT);
-    CHECK(osPfsInitPak(&mq, &pfs, 3) == PFS_ERR_NOPACK && pfs.channel == 7); /* untouched: osMotorInit's 7 */
+    CHECK(osPfsInitPak(&mq, &pfs, 3) == PFS_ERR_NOPACK && pfs.channel == 7); /* untouched: n64c_motor_init's 7 */
     pfs.channel = 3;
     /* a handle that never initialised cannot name files, and the motor is not driven */
     pfs.status = 0;
@@ -112,7 +112,7 @@ static void run_pak(const char *path)
     CHECK(osPfsDeleteFile(&pfs, 1, 2, name, ext) == PFS_ERR_INVALID);
     CHECK(osPfsAllocateFile(&pfs, 1, 2, name, ext, 256, &n) == PFS_ERR_INVALID && n == 77);
     CHECK(osPfsFindFile(&pfs, 1, 2, name, ext, &n) == PFS_ERR_INVALID && n == 77);
-    CHECK(osMotorStart(&pfs) == 0 && osMotorStop(&pfs) == 0);
+    CHECK(n64c_motor_start(&pfs) == 0 && n64c_motor_stop(&pfs) == 0);
 #if __SIZEOF_POINTER__ > 4
     n64c_pfs_set_queue(&pfs, &mq);
 #else

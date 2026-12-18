@@ -19,8 +19,8 @@
 extern u8 g_controllerPakFrontendState;
 extern char g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
-extern void osContGetQuery(void *);
-extern void osContReset(void *, void *);
+extern void n64c_cont_get_query(void *);
+extern void n64c_cont_bus_reset(void *, void *);
 extern s32 n64c_cont_rescan(void *, void *);
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
@@ -46,7 +46,7 @@ void Control_ReadControllerStates(void) {
     switch (g_controllerPakFrontendState) {
     case 0:
         osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
-        osContGetReadData(g_controllerPadData);
+        n64c_cont_get_read_data(g_controllerPadData);
         Control_FollowPortPresence();
         g_combinedControllerProfile.port = -1;
         g_combinedControllerProfile.connected = 0;
@@ -95,7 +95,7 @@ void Control_ReadControllerStates(void) {
         break;
     case 1:
         osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
-        osContGetQuery(g_controllerQueryStatus);
+        n64c_cont_get_query(g_controllerQueryStatus);
         for (i = 0; i < 4; i++) {
             Control_RefreshControllerConnection(&g_controllerProfiles[i]);
         }
@@ -103,15 +103,15 @@ void Control_ReadControllerStates(void) {
     case 2:
         break;
     case 3:
-        osContReset(&g_controllerSiMessageQueue, g_controllerQueryStatus);
+        n64c_cont_bus_reset(&g_controllerSiMessageQueue, g_controllerQueryStatus);
         break;
     }
 }
 
 /* Polls the controller paks when they are enabled: after Rumble_RecycleFinishedEffectNodes it tries to take the pak lock
  * g_controllerReadMessageQueue without blocking and, holding it, refreshes the four pak entries through Control_UpdateControllerRumble and
- * advances the pak state (state 0 opens the pak through osContStartQuery once Control_IsAnyControllerPakEnabled detects it,
- * otherwise closes it through osContStartReadData; states 1 to 3 reset to 0 and close it), then releases the
+ * advances the pak state (state 0 opens the pak through n64c_cont_start_query once Control_IsAnyControllerPakEnabled detects it,
+ * otherwise closes it through n64c_cont_start_read_data; states 1 to 3 reset to 0 and close it), then releases the
  * lock. */
 
 extern u8 g_controllerInputReady;
@@ -119,8 +119,8 @@ extern char g_controllerRumblePool;
 
 
 extern void Control_UpdateControllerRumble(void *);
-extern void osContStartQuery(void *);
-extern void osContStartReadData(void *);
+extern void n64c_cont_start_query(void *);
+extern void n64c_cont_start_read_data(void *);
 
 void Control_PollControllerPaks(void) {
     s32 locked;
@@ -140,16 +140,16 @@ void Control_PollControllerPaks(void) {
             case 0:
                 if (Control_IsAnyControllerPakEnabled() != 0) {
                     g_controllerPakFrontendState = 1;
-                    osContStartQuery(&g_controllerSiMessageQueue);
+                    n64c_cont_start_query(&g_controllerSiMessageQueue);
                 } else {
-                    osContStartReadData(&g_controllerSiMessageQueue);
+                    n64c_cont_start_read_data(&g_controllerSiMessageQueue);
                 }
                 break;
             case 1:
             case 2:
             case 3:
                 g_controllerPakFrontendState = 0;
-                osContStartReadData(&g_controllerSiMessageQueue);
+                n64c_cont_start_read_data(&g_controllerSiMessageQueue);
                 break;
             }
             g_controllerAudioThreadId = -1;

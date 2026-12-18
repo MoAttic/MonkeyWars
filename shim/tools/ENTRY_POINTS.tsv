@@ -18,7 +18,7 @@ Util_ReadProcessorCount	func	OS interrupts	n64c_sched.c (stateful interrupt-enab
 func_802C0DA0_de	func	audio lib (al*, CPU)	none (keep game al* C; RSP task discarded)	snd_ voice mixer	port-fork	removed
 alSndpSetPan	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 func_80449870_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
-osMotorInit	func	Rumble Pak	n64c_pfs.c (osMotorInit: a memory Pak answers PFS_ERR_DEVICE, none PFS_ERR_NOPACK)	osMotorInit	port-fork	open
+osMotorInit	func	Rumble Pak	n64c_pfs.c (n64c_motor_init: a memory Pak answers PFS_ERR_DEVICE, none PFS_ERR_NOPACK)	n64c_motor_init	port-fork	removed
 __cmpdi2	func	compiler runtime	none (host libgcc)	native compiler	port-fork	removed
 Player_PlacePlayerForRound	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	open
 alSndpSetPitch	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
@@ -41,7 +41,7 @@ func_802023C4_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	po
 func_802023D0_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 func_802B2450_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 alSndpAllocate	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
-Control_StopMotorEuX	func	Rumble Pak	n64c_pfs.c (osMotorStop)	osMotorStop	port-fork	open
+Control_StopMotorEuX	func	Rumble Pak	n64c_pfs.c (n64c_motor_stop)	n64c_motor_stop	port-fork	open
 func_802B7B80_us	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 Control_StopMotorDe	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
 Control_StopMotorEu	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	open
@@ -71,7 +71,7 @@ alHeapInit	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio li
 func_802B2650_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 guLookAtF	func	libm	n64c_gu.c (guLookAtF)	<math.h>	port-fork	open
 osPfsInitPak	func	Controller Pak	n64c_pfs.c (Controller Pak file system over the card file; none answers PFS_ERR_NOPACK)	osPfsInitPak	port-fork	open
-func_802B75F4_de	func	SI/controller	n64c_cont.c (osContGetReadData)	osContGetReadData	port-fork	removed
+func_802B75F4_de	func	SI/controller	n64c_cont.c (n64c_cont_get_read_data)	n64c_cont_get_read_data	port-fork	removed
 func_802B7740_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802023DC_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 __osGetSREuX	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
@@ -103,8 +103,8 @@ Audio_FadeOutMusic	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg
 func_802B7400_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802AD4C0_de	func	audio lib (al*, CPU)	n64c_pi.c (n64c_pi_rnc1_unpack over n64c_rnc1_unpack)	snd_ voice mixer	port-fork	removed
 func_802B2A10_us_rev1	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
-func_802B74B0_de	func	SI/controller	n64c_cont.c (osContStartQuery)	osContStartQuery	port-fork	removed
-func_802B7560_de	func	SI/controller	n64c_cont.c (osContStartReadData)	osContStartReadData	port-fork	removed
+func_802B74B0_de	func	SI/controller	n64c_cont.c (n64c_cont_start_query)	n64c_cont_start_query	port-fork	removed
+func_802B7560_de	func	SI/controller	n64c_cont.c (n64c_cont_start_read_data)	n64c_cont_start_read_data	port-fork	removed
 func_804491E8_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
 osUnmapTLBAll	func	OS TLB/cache	n64c_memory.c (native invalidates slots0..31; ROM invalidates0..30, preserving31)	reconcile reserved slot31 policy	port-fork	open
 func_80448EF4_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed

@@ -81,11 +81,11 @@ s32 osSendMesg(void *mq, void *msg, s32 flag)
     locked = 0;
     return 0;
 }
-s32 osContStartReadData(void *mq) { (void)mq; ++running; return 0; }
-s32 osContStartQuery(void *mq) { (void)mq; ++running; return 0; }
-void osContReset(void *mq, void *status) { (void)mq; (void)status; fail("no reset is asked for"); }
-void osContGetReadData(void *pads) { (void)pads; }
-void osContGetQuery(void *status) { (void)status; ++queries; }
+s32 n64c_cont_start_read_data(void *mq) { (void)mq; ++running; return 0; }
+s32 n64c_cont_start_query(void *mq) { (void)mq; ++running; return 0; }
+void n64c_cont_bus_reset(void *mq, void *status) { (void)mq; (void)status; fail("no reset is asked for"); }
+void n64c_cont_get_read_data(void *pads) { (void)pads; }
+void n64c_cont_get_query(void *status) { (void)status; ++queries; }
 s32 n64c_cont_rescan(void *mq, void *status) { (void)mq; (void)status; return 0; }
 s32 osGetThreadId(void *thread) { (void)thread; return 1; }
 s32 Control_IsAnyControllerPakEnabled(void) { return 0; }
@@ -99,7 +99,7 @@ s32 Rumble_InitPoolNodes(void *pool, void *nodes, s32 count) { (void)pool; (void
 s32 Control_AcquireControllerLock(s32 block) { return osRecvMesg(g_controllerReadMessageQueue, 0, block) == 0; }
 void Control_ReleasePakLock(void) { osSendMesg(g_controllerReadMessageQueue, 0, 1); }
 /* A pak access answers each of its own exchanges before it returns. */
-s32 osMotorInit(void *mq, void *pfs, s32 channel) { (void)mq; (void)pfs; (void)channel; return 11; }
+s32 n64c_motor_init(void *mq, void *pfs, s32 channel) { (void)mq; (void)pfs; (void)channel; return 11; }
 s32 Note_UpdateStatus(s32 channel) { (void)channel; return 0; }
 
 /* The frontend screens around the update: owner 20 is scenario setup, no attract timer runs there. */

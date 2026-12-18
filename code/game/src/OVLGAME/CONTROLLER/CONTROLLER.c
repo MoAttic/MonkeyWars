@@ -19,7 +19,7 @@
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "n64c_guest_os.h"
 
-/* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, osCreateMesgQueue, osSetEventMesg_Controller, osContInit, osGetThreadId and osSendMesg_Mutex, then for slots 3 down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
+/* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, osCreateMesgQueue, osSetEventMesg_Controller, n64c_cont_init, osGetThreadId and osSendMesg_Mutex, then for slots 3 down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
 
 
 extern char g_controllerRumblePool;
@@ -33,7 +33,7 @@ extern signed char g_controllerInputReady;
 
 extern void Rumble_InitPoolNodes(char *, char *, s32);
 extern void osSetEventMesg(s32, char *, s32);
-extern void osContInit(char *, char *, char *);
+extern void n64c_cont_init(char *, char *, char *);
 extern void Control_DisableControllerPak(s32);
 
 /* The original resets "profile 4" after its loop through g_controllerProfiles[i], with i left at -1: the record it
@@ -50,7 +50,7 @@ s16 Ovlgame_InitializeControllerSession(void) {
     osCreateMesgQueue(g_controllerSiMessageQueue, g_controllerSiMessageBuffer, 1);
     osCreateMesgQueue(&g_controllerReadMessageQueue, g_controllerAccessMessages, 1);
     osSetEventMesg(5, g_controllerSiMessageQueue, 1);
-    osContInit(g_controllerSiMessageQueue, g_controllerPresenceBits, g_controllerQueryStatus);
+    n64c_cont_init(g_controllerSiMessageQueue, g_controllerPresenceBits, g_controllerQueryStatus);
     osGetThreadId(0);
     g_controllerAudioThreadId = -1;
     osSendMesg(&g_controllerReadMessageQueue, 0, 1);

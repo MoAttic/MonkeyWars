@@ -1,0 +1,95 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef R_NATIVE_H
+#define R_NATIVE_H
+#include "r_public.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The native submission API. The game registers textures and materials once, then submits draws that the renderer
+ * places in the frame in order with the guest's own draws. Nothing here has a fixed count: storage grows with use.
+ * Handles stay valid until R_RegistryClear. */
+
+typedef uint32_t R_TextureHandle;
+typedef uint32_t R_MaterialHandle;
+#define R_MATERIAL_NONE UINT32_MAX
+
+/* Registers RGBA8 texels (row 0 on top) and returns a handle. The texels are copied. The same content registers once:
+ * a second call with equal size and bytes returns the first handle, found by a 64 bit content hash and confirmed
+ * byte for byte. R_TEXTURE_NONE on a bad size or when memory ran out. Thread safe. */
+R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8);
+/* The registered image. The pointer and its texels stay stable until R_RegistryClear. NULL for a bad handle. */
+const R_Texture *R_TextureFromHandle(R_TextureHandle texture);
+
+/* A material is a texture and the draw state that shades it: combiner, blend, alpha compare, cull, depth and sampler
+ * (filter and wrap). Equal definitions register once. */
+typedef struct {
+    R_TextureHandle texture; /* R_TEXTURE_NONE draws untextured */
+    R_DrawState state;
+} R_MaterialDef;
+/* R_DrawState defaults for a material: depth tested and written, no cull, opaque, modulate. */
+R_MaterialDef R_MaterialDefault(R_TextureHandle texture);
+R_MaterialHandle R_RegisterMaterial(const R_MaterialDef *def);
+bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialDef *out);
+
+/* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
+void R_RegistryClear(void);
+size_t R_RegistryTextureCount(void);
+size_t R_RegistryMaterialCount(void);
+
+/* One mesh draw, borrowed by the caller until it is submitted. Matrices are column major (OpenGL). Clip depth is what
+ * the interpreter's own draws write, so native and guest draws depth test against each other in the guest surface.
+ * Positions run model, view, projection. Lighting and fog use the model space result. */
+typedef struct {
+    float model[16];
+    float view[16];
+    float projection[16];
+    const R_Vertex *vertices;
+    size_t vertex_count;
+    /* Optional model space normals, one per vertex. Needed only when lit. */
+    const float (*normals)[3];
+    const uint32_t *indices; /* triangle list */
+    size_t index_count;
+    R_MaterialHandle material;
+    /* Fog. Linear depth mode measures encoded depth 0..1 (clip depth * 0.5 + 0.5). Vertex factor mode takes the
+     * vertex colour alpha as the factor and draws alpha 1. */
+    R_FogState fog;
+    /* Applies the frame's dynamic point lights (n64c_lights.c) to the shaded colour, as the interpreter does. The
+     * lights are in the space the model matrix writes. Needs normals. */
+    bool lit;
+    /* Viewport and scissor in a design space of ref_width x ref_height with the origin at the top left, scaled to the
+     * target surface at draw time. With ref_width 0 they are in surface pixels. A disabled viewport covers the
+     * whole surface. */
+    float ref_width;
+    float ref_height;
+    R_Viewport viewport;
+    R_Scissor scissor;
+} R_NativeDraw;
+
+/* Identity matrices, no mesh, no fog, whole surface. */
+void R_NativeDrawInit(R_NativeDraw *draw);
+bool R_ValidateNativeDraw(const R_NativeDraw *draw);
+/* Deep copy into one block. Free with R_NativeDrawFree. NULL when the draw is invalid or memory ran out. */
+R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw);
+void R_NativeDrawFree(R_NativeDraw *draw);
+
+/* Column major 4x4 helpers: out = a * b. out may alias neither input. */
+void R_MatrixMultiply(float out[16], const float a[16], const float b[16]);
+void R_MatrixIdentity(float out[16]);
+
+/* A textured or flat 2D quad for UI and fonts, in design pixels (origin top left, y down). Source is in texels
+ * of the material's texture and ignored when it has none. */
+typedef struct {
+    float x, y, width, height;
+    float src_x, src_y, src_width, src_height;
+    float color[4];
+} R_Quad;
+/* Builds an owned draw of count quads in the design space ref_width x ref_height under one material. Depth is
+ * off in the draw's own state, so the material should be registered with depth_test false. Later quads cover earlier
+ * ones. scissor, when enabled, is in the same design pixels. NULL when invalid. */
+R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+                                    float ref_width, float ref_height, const R_Scissor *scissor);
+#ifdef __cplusplus
+}
+#endif
+#endif

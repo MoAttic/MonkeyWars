@@ -43,7 +43,6 @@ s32 Sound_UpdateAudioContext(void *context) {
     char *object = context;
     u8 *bytes = &g_gameSettings.volume[1];
     char *queue;
-    u32 mask;
     s32 count;
 
     ((struct GameAudioContext *)(object))->red = (f32)bytes[0] * g_audioContextGainScaleConstants;
@@ -51,28 +50,22 @@ s32 Sound_UpdateAudioContext(void *context) {
     ((struct GameAudioContext *)(object))->blue = (f32)bytes[1] * g_audioContextGainScaleConstants;
     queue = (char *)&((GameAudioContext *)object)->lock;
     ((struct GameAudioContext *)(object))->spatialPanMode = bytes[-2];
-    mask = __osDisableInt();
     count = ((MenuRules *)(queue))->locked + 1;
     ((MenuRules *)(queue))->locked = count;
     if (count != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(queue, 0, 1);
     } else {
-        __osRestoreInt(mask);
     }
 
     Audio_UpdateVoicePool(&((struct GameAudioContext *)(object))->menu[0]);
     {
         char *queue2 = (char *)&((GameAudioContext *)object)->lock;
-        u32 mask2 = __osDisableInt();
         s32 count2 = ((MenuRules *)(queue2))->locked - 1;
 
         ((MenuRules *)(queue2))->locked = count2;
         if (count2 != 0) {
-            __osRestoreInt(mask2);
             osSendMesg(queue2, 0, 1);
         } else {
-            __osRestoreInt(mask2);
         }
     }
 
@@ -114,67 +107,51 @@ s32 Sound_HasActiveOrPendingSound(struct GameAudioContext *context, s32 queryVal
     {
         MenuRules *contextLock;
         s32 lockClaimCount;
-        u32 mask;
 
         contextLock = &context->lock;
-        mask = __osDisableInt();
         lockClaimCount = contextLock->locked + 1;
         contextLock->locked = lockClaimCount;
         if (lockClaimCount != 1) {
-            __osRestoreInt(mask);
             osRecvMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(mask);
         }
     }
     if (Audio_HasVoiceOrReservedSlotWithKey(&context->menu[0], queryValue) != 0) {
         MenuRules *contextLock;
         s32 lockClaimCount;
-        u32 releaseInterruptMask;
 
         contextLock = &context->lock;
-        releaseInterruptMask = __osDisableInt();
         lockClaimCount = contextLock->locked - 1;
         contextLock->locked = lockClaimCount;
         if (lockClaimCount != 0) {
-            __osRestoreInt(releaseInterruptMask);
             osSendMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(releaseInterruptMask);
         }
         return 1;
     }
     if (AudioWorld_HasPendingSoundWithKey(&context->view[0], queryValue) != 0) {
         MenuRules *contextLock;
         s32 lockClaimCount;
-        u32 releaseInterruptMask;
 
         contextLock = &context->lock;
-        releaseInterruptMask = __osDisableInt();
         lockClaimCount = contextLock->locked - 1;
         contextLock->locked = lockClaimCount;
         if (lockClaimCount != 0) {
-            __osRestoreInt(releaseInterruptMask);
             osSendMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(releaseInterruptMask);
         }
         return 1;
     }
     {
         MenuRules *contextLock;
         s32 lockClaimCount;
-        u32 releaseInterruptMask;
 
         contextLock = &context->lock;
-        releaseInterruptMask = __osDisableInt();
         lockClaimCount = contextLock->locked - 1;
         contextLock->locked = lockClaimCount;
         if (lockClaimCount != 0) {
-            __osRestoreInt(releaseInterruptMask);
             osSendMesg(contextLock, 0, 1);
         } else {
-            __osRestoreInt(releaseInterruptMask);
         }
     }
     return 0;
@@ -189,18 +166,14 @@ s32 Sound_HasActiveOrPendingSound(struct GameAudioContext *context, s32 queryVal
 void Sound_AcquireContextLock(s32 *engine) {
     MenuRules *menuRules;
     s32 claimCount;
-    u32 mask;
 
     menuRules = &((struct GameAudioContext *)(engine))->lock;
-    mask = __osDisableInt();
     claimCount = menuRules->locked + 1;
     menuRules->locked = claimCount;
     if (claimCount != 1) {
-        __osRestoreInt(mask);
         osRecvMesg(menuRules, 0, 1);
         return;
     }
-    __osRestoreInt(mask);
 }
 
 
@@ -212,16 +185,12 @@ void Sound_AcquireContextLock(s32 *engine) {
 void Sound_ReleaseContextLock(s32 *engine) {
     MenuRules *menuRules;
     s32 remainingClaims;
-    u32 mask;
 
     menuRules = &((struct GameAudioContext *)(engine))->lock;
-    mask = __osDisableInt();
     remainingClaims = menuRules->locked - 1;
     menuRules->locked = remainingClaims;
     if (remainingClaims != 0) {
-        __osRestoreInt(mask);
         osSendMesg(menuRules, 0, 1);
         return;
     }
-    __osRestoreInt(mask);
 }

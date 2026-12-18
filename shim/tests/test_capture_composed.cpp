@@ -146,7 +146,7 @@ int main(int argc, char** argv)
     options.display.width = kCaptureW;
     options.display.height = kCaptureH;
     options.display.fullscreen = N64C_WIN_WINDOWED;
-    options.display.widescreen = 1;
+    options.display.aspect_ratio = N64C_ASPECT_AUTO;
     options.display.render_scale = 100;
     options.enhanced_menus = 1;
     options.remastered_look = 1;

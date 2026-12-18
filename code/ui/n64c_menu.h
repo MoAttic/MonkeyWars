@@ -53,12 +53,20 @@ extern "C" {
 enum { N64C_WIN_WINDOWED, N64C_WIN_BORDERLESS, N64C_WIN_FULLSCREEN };
 enum { N64C_MENU_MAIN = 1, N64C_MENU_PAUSE = 2 };                   /* n64c_menu_context: which game menu is up */
 enum { N64C_DO_WINDOW = 1, N64C_DO_PRESENTATION = 2, N64C_DO_SCALE = 4, N64C_DO_QUIT = 8, N64C_DO_CONTROLS = 16 }; /* n64c_menu_take */
+enum {
+    N64C_ASPECT_AUTO = 0,
+    N64C_ASPECT_4_3 = 1,
+    N64C_ASPECT_16_9 = 2,
+    N64C_ASPECT_16_10 = 3,
+    N64C_ASPECT_21_9 = 4,
+    N64C_ASPECT_MAX = N64C_ASPECT_21_9
+};
 /* The display half of the options: what the host program applies to its window and renderer. */
 typedef struct {
     int fullscreen;      /* N64C_WIN_*: 0 windowed, 1 borderless, 2 fullscreen */
     u32 width, height;   /* the current drawable size in pixels */
     int render_scale;    /* render scale percent, or 0 for the fixed original world target */
-    int widescreen;      /* 0: centered 4:3, 1: extend eligible perspective views */
+    int aspect_ratio;    /* N64C_ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
 } N64cDisplaySettings;
 /* The presentation half: how the window shows pictures, never what the guest does (its clock, VI, audio and input polls
  * run as without it). cap_policy picks the rate an unlocked run presents at: AUTO the display's refresh rate or 120,
@@ -153,7 +161,7 @@ typedef struct {
     N64cGameSettings game;
 } N64cOptions;
 
-void n64c_options_default(N64cOptions *o); /* windowed 640x480 at 100%; widescreen on, unlock on, vsync on, cap AUTO, dynamic lighting on */
+void n64c_options_default(N64cOptions *o); /* windowed 640x480 at 100%; aspect AUTO, unlock on, vsync on, cap AUTO, dynamic lighting on */
 
 /* The settings seam. The host program binds a context with three callbacks and owns its config file and its lifecycle: the
  * shim reads and writes no options file (the host saves in its own exit path, after the game's main returns), and
@@ -322,7 +330,7 @@ int n64c_frag_tag_fix_available(void);
 /* The host sends the validated cvar and the guest applies it on its game thread. */
 void n64c_control_scheme_set(int scheme);
 int n64c_control_scheme(void); /* -1 without a host value, otherwise 0 to 2 */
-enum { N64C_DO_WIDESCREEN = 32, N64C_DO_HUD = 64, N64C_DO_ADVANCED_VIDEO = 1u << 8,
+enum { N64C_DO_ASPECT_RATIO = 32, N64C_DO_HUD = 64, N64C_DO_ADVANCED_VIDEO = 1u << 8,
        N64C_DO_FRAG_TAG_BUG = 1u << 9, N64C_DO_FRONTEND_LANGUAGE = 1u << 10,
        N64C_DO_CENSORED_MODELS = 1u << 11, N64C_DO_ENHANCED_MENUS = 1u << 12, N64C_DO_REMASTERED_LOOK = 1u << 13,
        N64C_DO_MENU_CURSOR = 1u << 15, N64C_DO_SHOW_FPS = 1u << 16,
@@ -371,8 +379,8 @@ int n64c_frontend_mark(int string_id, N64cPromptMark *out);
 /* The words of a prompt that takes any button, in the menu's language: the words the carts' Expansion Pak screen shows
  * for the same press, by the language row's index. The running cart's English while no locale cart serves the menu. */
 const char *n64c_frontend_any_button_prompt(void);
-enum { N64C_VIDEO_FRAME_RATE = 1, N64C_VIDEO_VSYNC = 2, N64C_VIDEO_WIDESCREEN = 4,
-       N64C_VIDEO_ADVANCED = 1u << 8 };
+enum { N64C_VIDEO_FRAME_RATE = 1, N64C_VIDEO_VSYNC = 2, N64C_VIDEO_ASPECT_RATIO = 4,
+       N64C_VIDEO_ADVANCED = 1u << 8, N64C_VIDEO_NO_DISPLAY_MODE = 1u << 15 };
 enum { N64C_VIDEO_MSAA_2X = 1u << 12, N64C_VIDEO_MSAA_4X = 1u << 13, N64C_VIDEO_MSAA_8X = 1u << 14,
        N64C_VIDEO_MSAA_LEVELS = N64C_VIDEO_MSAA_2X | N64C_VIDEO_MSAA_4X | N64C_VIDEO_MSAA_8X };
 unsigned n64c_options_video_features(void);

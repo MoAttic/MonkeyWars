@@ -4,7 +4,7 @@ static void binding_action_names_test(void)
     static const char *const move_and_look[][4] = {
         {"MOVE FORWARD", "MOVE BACK", "LOOK DOWN", "LOOK UP"},
         {"LOOK DOWN", "LOOK UP", "MOVE FORWARD", "MOVE BACK"},
-        {"LOOK UP STEP", "LOOK DOWN STEP", "MOVE FORWARD", "MOVE BACK"},
+        {NULL, NULL, "MOVE FORWARD", "MOVE BACK"},
     };
     static const int directions[] = {N64C_ACT_CUP, N64C_ACT_CDOWN, N64C_ACT_STICK_UP, N64C_ACT_STICK_DOWN};
     static const char *const menu_names[] = {
@@ -12,12 +12,18 @@ static void binding_action_names_test(void)
     };
     check(N64C_ACT_MENU_UP == 23 && N64C_ALL_ACT_COUNT == 30, "archive action indices stay fixed");
     for (int scheme = BIND_NORMAL; scheme <= BIND_PC; ++scheme) {
-        for (size_t i = 0; i < sizeof directions / sizeof *directions; ++i)
-            check(!strcmp(n64c_binding_action_label(scheme, directions[i]), move_and_look[scheme][i]),
+        for (size_t i = 0; i < sizeof directions / sizeof *directions; ++i) {
+            const char *got = n64c_binding_action_label(scheme, directions[i]);
+            check(move_and_look[scheme][i] ? (got && !strcmp(got, move_and_look[scheme][i])) : got == NULL,
                   "action names follow the player's layout");
+        }
         if (scheme == BIND_PC) {
-            check(!n64c_binding_action_label(scheme, N64C_ACT_L) && !n64c_binding_action_label(scheme, N64C_ACT_DUP),
-                  "manual crouch and legacy menu up stay hidden in Modern");
+            check(!n64c_binding_action_label(scheme, N64C_ACT_L) && !n64c_binding_action_label(scheme, N64C_ACT_DUP) &&
+                      !n64c_binding_action_label(scheme, N64C_ACT_CUP) &&
+                      !n64c_binding_action_label(scheme, N64C_ACT_CDOWN) &&
+                      !n64c_binding_action_label(scheme, N64C_ACT_CLEFT) &&
+                      !n64c_binding_action_label(scheme, N64C_ACT_CRIGHT),
+                  "manual crouch, legacy menu up, and Digital Look C-buttons stay hidden in Modern");
         } else {
             check(!strcmp(n64c_binding_action_label(scheme, N64C_ACT_L), "ITEM MENU"),
                   "legacy item menu stays available");

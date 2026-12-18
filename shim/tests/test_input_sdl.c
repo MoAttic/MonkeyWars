@@ -1262,7 +1262,7 @@ static void pc_button_defaults(void)
     const struct { SDL_GamepadButton key; u16 button; } buttons[] = {
         /* The pad default is by button position and the same in every layout. */
         {SDL_GAMEPAD_BUTTON_SOUTH, N64C_PAD_R}, {SDL_GAMEPAD_BUTTON_EAST, N64C_PAD_RIGHT},
-        {SDL_GAMEPAD_BUTTON_WEST, N64C_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_NORTH, N64C_PAD_CUP},
+        {SDL_GAMEPAD_BUTTON_WEST, N64C_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_NORTH, 0},
         {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, N64C_PAD_R}, {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, N64C_PAD_Z},
         {SDL_GAMEPAD_BUTTON_DPAD_LEFT, N64C_PAD_LEFT}, {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, N64C_PAD_RIGHT},
         {SDL_GAMEPAD_BUTTON_DPAD_DOWN, N64C_PAD_L}, {SDL_GAMEPAD_BUTTON_DPAD_UP, 0},
@@ -3507,7 +3507,7 @@ static void cursor_lifecycle(void)
     n64c_menu_configure(&options, 0, &caps);
     n64c_menu_context(N64C_MENU_MAIN, 3);
     pointer_motion(500, 400);
-    CHECK(cursor_visible && current_cursor == &default_cursor);
+    CHECK(cursor_visible && current_cursor == &color_cursor);
     options.enhanced_menus = 1;
     n64c_menu_configure(&options, 0, &caps);
     n64c_menu_context(N64C_MENU_MAIN, 3);

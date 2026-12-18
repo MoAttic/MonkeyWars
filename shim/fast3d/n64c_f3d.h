@@ -51,7 +51,9 @@ typedef struct {
     N64cF3dViHorizontal horizontal;
 } N64cF3dScanout;
 void n64c_f3d_vi_scanout(N64cF3d *f3d, N64cF3dScanout scanout);
-/* With widescreen off, show only the centered 4:3 region of a wide render target. */
+/* Target aspect ratio mode (N64C_ASPECT_*: AUTO, 4:3, 16:9, 16:10, 21:9). */
+void n64c_f3d_aspect_ratio(N64cF3d *f3d, int mode);
+/* Legacy boolean wrapper: on != 0 selects AUTO, 0 selects 4:3. */
 void n64c_f3d_widescreen(N64cF3d *f3d, int on);
 /* The interpreter's commands by slot (512 of them: an opcode, or 256 plus the kind of a host marker), since the
  * process began: the nanoseconds spent, the commands run, and the draws submitted while they ran with their triangles.

@@ -9,16 +9,17 @@
 #include <string.h>
 
 static const char *const names[] = {
-    "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_WIDESCREEN
+    "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_ASPECT_RATIO
 };
 /* The display fields, in the order of names. */
-enum { FIELD_WIDTH, FIELD_HEIGHT, FIELD_FULLSCREEN, FIELD_RENDER_SCALE, FIELD_WIDESCREEN, DISPLAY_FIELDS };
+enum { FIELD_WIDTH, FIELD_HEIGHT, FIELD_FULLSCREEN, FIELD_RENDER_SCALE, FIELD_ASPECT_RATIO, DISPLAY_FIELDS };
 _Static_assert(DISPLAY_FIELDS == sizeof names / sizeof names[0], "a name for each display field");
 static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 1, [FIELD_FULLSCREEN] = N64C_WIN_WINDOWED,
-                                            [FIELD_RENDER_SCALE] = 0, [FIELD_WIDESCREEN] = 0};
+                                            [FIELD_RENDER_SCALE] = 0, [FIELD_ASPECT_RATIO] = N64C_ASPECT_AUTO};
 static const int maximum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = INT_MAX, [FIELD_HEIGHT] = INT_MAX,
                                             [FIELD_FULLSCREEN] = N64C_WIN_FULLSCREEN,
-                                            [FIELD_RENDER_SCALE] = N64C_RANGE_RENDER_SCALE_MAX, [FIELD_WIDESCREEN] = 1};
+                                            [FIELD_RENDER_SCALE] = N64C_RANGE_RENDER_SCALE_MAX,
+                                            [FIELD_ASPECT_RATIO] = N64C_ASPECT_MAX};
 
 /* Decimal integers only: no whitespace, signs, trailing text, NaN or overflow. */
 static bool integer(const char *text, size_t field, int *result) {
@@ -58,7 +59,7 @@ static bool validate_cvar(void *context, const char *value) {
 static bool valid(const CL_Resolution *value) {
     if (!value)
         return false;
-    const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->widescreen};
+    const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->aspect_ratio};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i)
         if (fields[i] < minimum[i] || fields[i] > maximum[i])
             return false;
@@ -68,7 +69,7 @@ static bool valid(const CL_Resolution *value) {
 /* Mode is a semantic choice; drawable dimensions and scale are host readbacks. */
 static bool realized(const CL_Resolution *requested, const CL_Resolution *effective) {
     return valid(effective) && effective->fullscreen == requested->fullscreen &&
-           effective->widescreen == requested->widescreen;
+           effective->aspect_ratio == requested->aspect_ratio;
 }
 
 static bool restored_display(const CL_Resolution *prior, const CL_Resolution *actual) {
@@ -86,7 +87,7 @@ bool CL_ResolutionNativeApply(void *context, const CL_Resolution *requested,
     }
     const N64cDisplaySettings native = {.width = (u32)requested->width,
         .height = (u32)requested->height, .fullscreen = requested->fullscreen,
-        .render_scale = requested->render_scale, .widescreen = requested->widescreen};
+        .render_scale = requested->render_scale, .aspect_ratio = requested->aspect_ratio};
     N64cDisplaySettings actual = {0};
     if (!n64c_display_apply(&native, &actual, error, capacity))
         return false;
@@ -95,7 +96,7 @@ bool CL_ResolutionNativeApply(void *context, const CL_Resolution *requested,
      * the failed-call contract (unchanged window). */
     *effective = (CL_Resolution){actual.width <= INT_MAX ? (int)actual.width : 0,
         actual.height <= INT_MAX ? (int)actual.height : 0,
-        actual.fullscreen, actual.render_scale, actual.widescreen};
+        actual.fullscreen, actual.render_scale, actual.aspect_ratio};
     return true;
 }
 
@@ -105,7 +106,7 @@ static void failure(CL_ResolutionSettings *settings, const char *message) {
 }
 
 static void archive(CL_ResolutionSettings *settings, const CL_Resolution *value) {
-    const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->widescreen};
+    const int fields[] = {value->width, value->height, value->fullscreen, value->render_scale, value->aspect_ratio};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         char text[16];
         snprintf(text, sizeof text, "%d", fields[i]);
@@ -212,7 +213,7 @@ bool CL_ResolutionInit(CL_ResolutionSettings *settings, Com_Context *common,
                        CL_ResolutionApplyFn apply, void *context) {
     *settings = (CL_ResolutionSettings){.common = common,
                                         .apply = apply, .context = context};
-    static const char *const defaults[] = {"640", "480", "2", "100", "1"};
+    static const char *const defaults[] = {"640", "480", "2", "100", "0"};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         Com_Cvar *var = Com_CvarRegister(&common->cvars, names[i], defaults[i], COM_CVAR_ARCHIVE);
         if (!var || (var->flags & COM_CVAR_READONLY) ||

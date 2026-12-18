@@ -300,7 +300,8 @@ int n64c_f3d_last_deferred(const N64cF3d *f)
     return 0;
 }
 static N64cF3dScanout last_scanout;
-void n64c_f3d_widescreen(N64cF3d *f,int on) { CHECK(f==(N64cF3d *)&renderer);wide_now=on; }
+void n64c_f3d_aspect_ratio(N64cF3d *f,int mode) { CHECK(f==(N64cF3d *)&renderer);wide_now=mode; }
+void n64c_f3d_widescreen(N64cF3d *f,int on) { n64c_f3d_aspect_ratio(f, on ? N64C_ASPECT_AUTO : N64C_ASPECT_4_3); }
 void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES],uint64_t all[N64C_FLUSH_CAUSES])
 {
     for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) counts[cause]=all[cause]=0;
@@ -719,15 +720,15 @@ static void presentation_tests(void)
     CHECK(n64c_boot_frame_live()==1 && retraces==3 && group_begins==0 && unlocked==0); /* off stays off: three retraces as ever */
     /* display: the size reported is what the window realized, not what was asked */
     start(0);
-    N64cDisplaySettings ask={.fullscreen=N64C_WIN_BORDERLESS,.width=800,.height=600,.render_scale=50,.widescreen=1},real;
+    N64cDisplaySettings ask={.fullscreen=N64C_WIN_BORDERLESS,.width=800,.height=600,.render_scale=50,.aspect_ratio=N64C_ASPECT_AUTO},real;
     realized_w=1920;realized_h=1080;realized_render_w=960;realized_render_h=540;
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error));
     CHECK(real.fullscreen==N64C_WIN_BORDERLESS && real.width==1920 && real.height==1080 && real.render_scale==50 && display_mode==N64C_WIN_BORDERLESS);
     const int before_resize=display_calls;
     realized_h=936;realized_render_h=468;
-    ask=real;ask.widescreen=0;
+    ask=real;ask.aspect_ratio=N64C_ASPECT_4_3;
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.width==1920 && real.height==936 &&
-          real.render_scale==50 && !real.widescreen && display_calls==before_resize);
+          real.render_scale==50 && real.aspect_ratio==N64C_ASPECT_4_3 && display_calls==before_resize);
     realized_w=1000;realized_h=700;realized_render_w=250;realized_render_h=175; /* the window manager clamped it */
     ask=(N64cDisplaySettings){.fullscreen=N64C_WIN_WINDOWED,.width=4000,.height=3000,.render_scale=100};
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.width==1000 && real.height==700);
@@ -735,14 +736,14 @@ static void presentation_tests(void)
     display_refuse=1;
     CHECK(!n64c_display_apply(&ask,&real,error,sizeof error) && strstr(error,"4000x3000"));
     display_refuse=0;
-    ask=real;ask.widescreen=1;
+    ask=real;ask.aspect_ratio=N64C_ASPECT_21_9;
     int prior_display_calls=display_calls;
-    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.widescreen==1 && wide_now==1);
-    ask.widescreen=0;
-    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.widescreen==0 && wide_now==0 &&
+    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.aspect_ratio==N64C_ASPECT_21_9 && wide_now==N64C_ASPECT_21_9);
+    ask.aspect_ratio=N64C_ASPECT_4_3;
+    CHECK(n64c_display_apply(&ask,&real,error,sizeof error) && real.aspect_ratio==N64C_ASPECT_4_3 && wide_now==N64C_ASPECT_4_3 &&
           display_calls==prior_display_calls);
-    ask.widescreen=2;
-    CHECK(!n64c_display_apply(&ask,&real,error,sizeof error) && wide_now==0 && strstr(error,"r_widescreen"));
+    ask.aspect_ratio=N64C_ASPECT_MAX+1;
+    CHECK(!n64c_display_apply(&ask,&real,error,sizeof error) && wide_now==N64C_ASPECT_4_3 && strstr(error,"r_aspectRatio"));
     /* startup: the options as the window realized them reach the bound host, display and presentation, never the defaults */
     N64cOptions now;
     /* a load that fails is reported to the caller and the command line size stands in for the saved one */
@@ -777,19 +778,20 @@ static void presentation_tests(void)
           "boot-options: start window=fullscreen 1280x720 unlock=0 scale=100%\n")==0);
     CHECK(host.observes==2 && host.observed.display.fullscreen==N64C_WIN_FULLSCREEN &&
           host.observed.display.width==1280 && host.observed.display.height==720 &&
-          host.observed.display.render_scale==100 && host.observed.display.widescreen==1 && wide_now==1);
+          host.observed.display.render_scale==100 && host.observed.display.aspect_ratio==N64C_ASPECT_AUTO &&
+          wide_now==N64C_ASPECT_AUTO);
     CHECK(now.hud_corners==1 && n64c_hud_corners()==1);
-    /* offscreen startup skips fullscreen display switches while still wiring widescreen and HUD corners */
+    /* offscreen startup skips fullscreen display switches while still wiring aspect ratio and HUD corners */
     const int offscreen_display_calls=display_calls;
     n64c_boot_frame_host(NULL,NULL,1);
     now.hud_corners=0;
-    now.display.widescreen=0;
+    now.display.aspect_ratio=N64C_ASPECT_4_3;
     n64c_boot_frame_options(&now);
-    CHECK(display_calls==offscreen_display_calls && wide_now==0 && n64c_hud_corners()==0);
+    CHECK(display_calls==offscreen_display_calls && wide_now==N64C_ASPECT_4_3 && n64c_hud_corners()==0);
     now.hud_corners=1;
-    now.display.widescreen=1;
+    now.display.aspect_ratio=N64C_ASPECT_AUTO;
     n64c_boot_frame_options(&now);
-    CHECK(display_calls==offscreen_display_calls && wide_now==1 && n64c_hud_corners()==1);
+    CHECK(display_calls==offscreen_display_calls && wide_now==N64C_ASPECT_AUTO && n64c_hud_corners()==1);
     n64c_boot_frame_host(NULL,NULL,0);
     CHECK(host.requests==0 && host.loads==2);
     n64c_settings_unbind();
@@ -1264,15 +1266,23 @@ int main(int argc,char **argv)
     start(1);CHECK(n64c_boot_frame_live()==0 && retraces==1);
     /* The options screen holds the guest: while it is open the loop presents without a retrace (no poll, no VI, no
      * clock), so a run with the screen opened mid-way reaches the same guest state at the same retrace. */
-    { /* Enhanced Menus Off is the cartridge timing: a game menu up changes nothing about how often pictures are shown */
+    { /* Enhanced Menus stays permanently ON even if legacy options carry 0; fix cap at 30 Hz here to exercise the
+       * direct-present held-frame path cleanly. */
         N64cOptions off;
         n64c_options_default(&off);
         off.enhanced_menus=0;
         n64c_menu_configure(&off,0,&(N64cPresentationCaps){1,1,60,0});
+        CHECK(n64c_enhanced_menus()==1);
     }
     held_frames=0;
     n64c_boot_frame_set_telemetry(&(N64cCrashTelemetryHooks){.set_activity=record_activity});
-    start(15);CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !n64c_menu_is_open());
+    start(15);
+    {
+        char cap_err[128];
+        N64cPresentationSettings cap30={.unlock=0,.cap_policy=N64C_CAP_FIXED,.cap_hz=30,.vsync=0},cap_got;
+        CHECK(n64c_presentation_apply(&cap30,&cap_got,cap_err,sizeof cap_err));
+    }
+    CHECK(n64c_boot_frame_live()==1 && held_frames==1 && retraces==2 && presents==3 && !n64c_menu_is_open());
     CHECK(!strcmp(activity,"in Pause menu"));
     n64c_boot_frame_set_telemetry(NULL);
     n64c_menu_context(0,0);

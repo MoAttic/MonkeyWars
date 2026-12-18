@@ -509,8 +509,7 @@ int n64c_enhanced_menus(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     /* Intro frames use the cartridge's render cadence while it drives the sequence. */
-    const int on = n64c_menu_committed.enhanced_menus &&
-                   (sequence_context == SEQUENCE_BOOTSTRAP || (!sequence_active() && !is_title_prompt()));
+    const int on = sequence_context == SEQUENCE_BOOTSTRAP || (!sequence_active() && !is_title_prompt());
     pthread_mutex_unlock(&n64c_menu_lock);
     return on;
 }
@@ -518,7 +517,7 @@ int n64c_enhanced_menus(void)
 int n64c_menu_cursor_stylized(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
-    const int stylized = n64c_menu_committed.enhanced_menus && n64c_menu_committed.menu_cursor;
+    const int stylized = n64c_menu_committed.menu_cursor != 0;
     pthread_mutex_unlock(&n64c_menu_lock);
     return stylized;
 }
@@ -586,6 +585,9 @@ unsigned n64c_options_video_features(void)
     unsigned available = host_video_caps;
     if (!window.unlock_available) available &= ~N64C_VIDEO_FRAME_RATE;
     if (!window.vsync_available) available &= ~N64C_VIDEO_VSYNC;
+#ifdef __ANDROID__
+    available |= N64C_VIDEO_NO_DISPLAY_MODE;
+#endif
     pthread_mutex_unlock(&n64c_menu_lock);
     return available;
 }
@@ -797,7 +799,7 @@ void n64c_menu_context(unsigned flags, int screen)
 N64cMenuPresentation n64c_menu_presentation(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
-    const N64cMenuPresentation result = {render_menu_context, screen_owner, n64c_menu_committed.enhanced_menus,
+    const N64cMenuPresentation result = {render_menu_context, screen_owner, 1,
                                          n64c_menu_committed.remastered_look, match_running, match_level,
                                          game_screen_width, game_screen_height};
     pthread_mutex_unlock(&n64c_menu_lock);
@@ -842,7 +844,7 @@ int n64c_menu_title_rock_backdrop(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     const N64cScreen *screen = n64c_screen_find(screen_owner);
-    const int on = n64c_menu_committed.enhanced_menus && render_menu_context == N64C_MENU_MAIN && screen &&
+    const int on = render_menu_context == N64C_MENU_MAIN && screen &&
                    screen->backdrop == N64C_BACKDROP_ORIGINAL && (screen->needs & N64C_NEEDS_BORDER_CROP);
     pthread_mutex_unlock(&n64c_menu_lock);
     return on;
@@ -852,7 +854,7 @@ int n64c_menu_solid_backdrop(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     const N64cScreen *screen = n64c_screen_find(screen_owner);
-    const int on = n64c_menu_committed.enhanced_menus && render_menu_context == N64C_MENU_MAIN && screen &&
+    const int on = render_menu_context == N64C_MENU_MAIN && screen &&
                    screen->backdrop == N64C_BACKDROP_ROCK && (screen->needs & N64C_NEEDS_SOLID_BACKDROP);
     pthread_mutex_unlock(&n64c_menu_lock);
     return on;
@@ -862,7 +864,7 @@ int n64c_menu_rock_backdrop(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     const N64cScreen *screen = n64c_screen_find(screen_owner);
-    const int on = n64c_menu_committed.enhanced_menus && render_menu_context != 0 && screen &&
+    const int on = render_menu_context != 0 && screen &&
                    screen->backdrop == N64C_BACKDROP_ROCK;
     pthread_mutex_unlock(&n64c_menu_lock);
     return on;

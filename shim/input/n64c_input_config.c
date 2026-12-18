@@ -114,6 +114,7 @@ void n64c_binds_player_scheme_defaults(N64cBinds *binds, int player, int scheme)
         put(binds, player, N64C_ACT_R, 3, btn(SDL_GAMEPAD_BUTTON_SOUTH));
         put(binds, player, N64C_ACT_L, 2, (N64cBind){0});
         put(binds, player, N64C_ACT_L, 3, (N64cBind){0});
+        put(binds, player, N64C_ACT_CUP, 3, (N64cBind){0});
         put(binds, player, N64C_ACT_CLEFT, 3, (N64cBind){0});
         put(binds, player, N64C_ACT_DUP, 2, (N64cBind){0});
         put(binds, player, N64C_ACT_DLEFT, 2, btn(SDL_GAMEPAD_BUTTON_WEST));
@@ -263,14 +264,15 @@ void n64c_binds_compose_pad(const N64cBinds *binds, const char *pad_id, int port
             for (int slot = 0; slot < N64C_SLOTS_PER_DEVICE; ++slot) out->slot[action][first + slot] = (N64cBind){0};
         return;
     }
-    /* The PC layout looks with the look actions, which the map holds as their own binds. A right stick axis on a C
-     * button is how the other layouts look, so the PC layout does not play it. A C button on the face or shoulder
-     * buttons stays what the scheme made it. */
+    /* The PC layout looks with the look actions, which the map holds as their own binds. Right stick axes on C buttons
+     * and the factory North/Y on C-Up belong to the N64 layouts, so the PC layout does not play them. */
     for (int c = 0; c < 4; ++c)
         for (int slot = 0; slot < N64C_SLOTS_PER_DEVICE; ++slot) {
             N64cBind *bind = &out->slot[N64C_ACT_CUP + c][first + slot];
             if (bind->kind == N64C_BIND_PAD_AXIS &&
                 (bind->code == SDL_GAMEPAD_AXIS_RIGHTX || bind->code == SDL_GAMEPAD_AXIS_RIGHTY))
+                *bind = (N64cBind){0};
+            if (c == 0 && bind->kind == N64C_BIND_PAD_BUTTON && bind->code == SDL_GAMEPAD_BUTTON_NORTH)
                 *bind = (N64cBind){0};
         }
 }

@@ -137,7 +137,7 @@ typedef struct OptPage {
 
 
 enum { OPT_PAGE_BINDINGS = N64C_EDIT_BINDINGS_PAGE, OPT_PAGE_BINDINGS_RESET = 20013,
-       OPT_PAGE_FIDELITY_RESET = 20016, OPT_PAGE_APPLY_CHANGES = 20030 };
+       OPT_PAGE_APPLY_CHANGES = 20030 };
 enum { BIND_CATEGORY, BIND_FIRST,
        BIND_VISIBLE = N64C_BINDING_PAGE_ROWS, BIND_RESET = BIND_FIRST + BIND_VISIBLE };
 /* Trials, Arcade Mode, and Main Menu Options are sized like the main menu: its panel width, row width and row slot. */
@@ -384,7 +384,17 @@ static size_t trial_input_room(const OptPage *page, const OptTemplates *template
 static void trial_input_nodes(const OptPage *page, OptLive *live, OptRoot *root, OptNode *panel, OptNode **layout,
                               size_t *slots, u8 **room);
 
-static const SectionSpec k_video_sections = {.count = 3, .names = {"DISPLAY", "GRAPHICS", "INTERFACE"}};
+static int video_row_shown(const OptSections *sections, int slot, int current)
+{
+    if (sections->slots[slot].section != current) return 0;
+    if (sections->slots[slot].id == OPT_ROW_ID + OPT_VIDEO_DISPLAY_FIRST &&
+        (n64c_options_video_features() & N64C_VIDEO_NO_DISPLAY_MODE))
+        return 0;
+    return 1;
+}
+
+static const SectionSpec k_video_sections = {.count = 3, .names = {"DISPLAY", "GRAPHICS", "INTERFACE"},
+    .row_shown = video_row_shown};
 static const SectionSpec k_game_sections = {.count = 4, .names = {"MATCH", "GENERAL", "N64", "ENHANCED"},
     .row_shown = game_row_shown};
 static const SectionSpec k_configure_sections = {.count = 4, .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
@@ -429,7 +439,6 @@ static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept
 static const OptPageHooks k_game_hooks = {.gate = game_hook_gate, .overlay_child = 1, .sections = &k_game_sections,
     .rows_now = game_rows_now, .row_locked = game_hook_row_locked};
 static const OptPageHooks k_bindings_reset_hooks = {.confirmed = bindings_reset_confirmed, .prompt = "RESET BINDINGS?"};
-static const OptPageHooks k_fidelity_reset_hooks = {.confirmed = reset_to_n64_fidelity, .prompt = "ARE YOU SURE?"};
 static void apply_changes_answered(int answer);
 static const OptPageHooks k_apply_changes_hooks = {.answered = apply_changes_answered, .prompt = "APPLY CHANGES?"};
 static const OptPage k_pages[] = {
@@ -453,7 +462,6 @@ static const OptPage k_pages[] = {
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_locale_rows, sizeof k_game_locale_rows / sizeof k_game_locale_rows[0], &k_game_hooks},
     {OPT_PAGE_GAME, "game", &k_main_look, k_game_locale_base_rows, sizeof k_game_locale_base_rows / sizeof k_game_locale_base_rows[0], &k_game_hooks},
     {OPT_PAGE_BINDINGS_RESET, "bindings reset", NULL, NULL, 0, &k_bindings_reset_hooks},
-    {OPT_PAGE_FIDELITY_RESET, "fidelity reset", NULL, NULL, 0, &k_fidelity_reset_hooks},
     {OPT_PAGE_APPLY_CHANGES, "apply changes", NULL, NULL, 0, &k_apply_changes_hooks},
 };
 enum { OPT_PAGES = sizeof k_pages / sizeof k_pages[0] };
@@ -911,6 +919,7 @@ void NativeOptions_ApplyArchiveBackCaptions(void *root, s32 screen)
 static void archive_back_show(void *root, s32 screen, const char *text)
 {
     const OptCart *cart = running_cart("archive back captions");
+    const int dirty = !strcmp(text, options_back_dirty_caption);
     for (size_t row = 0; row < cart->back_count; ++row) {
         if (cart->backs[row].screen != screen) continue;
         OptNode *node = find((OptNode *)root, cart->backs[row].row);
@@ -921,19 +930,7 @@ static void archive_back_show(void *root, s32 screen, const char *text)
                     cart->backs[row].row, cart->id);
             abort();
         }
-        int width = node->w;
-        const s8 fonts[] = {(s8)caption->font, (s8)caption->focus_font, (s8)caption->off_font};
-        for (size_t i = 0; i < sizeof fonts / sizeof *fonts; ++i) {
-            if (fonts[i] < 0) continue;
-            int measured = Node_MeasureTextPrefix(fonts[i], (u8 *)text, (s32)strlen(text));
-            if (measured + 2 > width) width = measured + 2;
-        }
-        options_set_back_caption(caption, (s16)width);
-        opt_set_text(caption, text);
-        if (width > node->w) {
-            caption->node.x = (s16)((node->w - width) / 2);
-            caption->node.scale_x = (float)(node->w - 2) / (float)width;
-        }
+        options_show_back_caption(caption, node->w, dirty);
     }
 }
 
@@ -2873,7 +2870,7 @@ static void back_show(OptLive *live, int dirty)
     if (back && back->kind == KIND_BUTTON) back = opt_child(back); /* the game's button wrapper holds the row */
     OptText *caption = back ? caption_of(back) : NULL;
     if (!caption) return;
-    opt_set_text(caption, dirty ? options_back_dirty_caption : options_back_caption);
+    options_show_back_caption(caption, back->w, dirty);
     live->back_dirty = dirty;
 }
 
@@ -2986,12 +2983,15 @@ static s32 page_create(const OptPage *page, OptLive *live)
         return 0;
     }
     memset(live->sliders, 0, sizeof live->sliders);
+    const int apply_leaving = options_apply_waiting(page->id);
     /* The menu saves only on Go Back: from here each change takes effect in memory and waits for it. */
-    options_session_stage();
+    if (!apply_leaving) options_session_stage();
     live->leave = (OptLeave){.screen = page->id};
     live->back_dirty = -1;
     n64c_options_now(&now);
-    live->fade = SmpFade_CreateFadeWidget(look->panel, look->fade_item);
+    /* Recreated only to finish APPLY CHANGES? YES or NO: skip creating a fade widget so no extra open/close
+     * sound or transition replays; hide the panel and let page_frame commit/discard and return immediately. */
+    live->fade = apply_leaving ? NULL : SmpFade_CreateFadeWidget(look->panel, look->fade_item);
     for (i = 0; i < page->row_count; i++) {
         const OptRow *row = &page->rows[i];
         live->lists[i] = NULL;
@@ -3025,22 +3025,16 @@ static s32 page_create(const OptPage *page, OptLive *live)
         show_section(&live->sections, initial);
     }
     if (page->hooks && page->hooks->create) page->hooks->create(page, live);
-    SmpFlicker_CreateFlickerWidget(look->flicker, look->flicker_alpha);
+    if (!apply_leaving) SmpFlicker_CreateFlickerWidget(look->flicker, look->flicker_alpha);
     live->asked = -1;
     live->leaves_to = -1;
-    if (options_apply_waiting(page->id)) { /* made again under APPLY CHANGES?: YES or NO takes it on its way out */
+    if (apply_leaving) { /* made again under APPLY CHANGES?: YES or NO leaves cleanly without re-fading */
         live->leave.state = BACK_ASKING;
         live->closing = 1;
         live->launch = NULL;
-        if (s_apply_answer == CONFIRM_ANSWER_NO) {
-            /* NO goes straight back to the parent menu: the dirty page never shows again. It discards and leaves
-             * once the discard is answered, with no fade of its own to wait for. */
-            OptNode *shown = live->root ? find(opt_child(&live->root->node), look->panel) : NULL;
-            if (shown) shown->flags &= (u16)~NODE_VISIBLE;
-            live->unseen = 1;
-        } else if (live->fade) {
-            SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
-        }
+        OptNode *shown = live->root ? find(opt_child(&live->root->node), look->panel) : NULL;
+        if (shown) shown->flags &= (u16)~NODE_VISIBLE;
+        live->unseen = 1;
     }
     return 0;
 }
@@ -3687,17 +3681,20 @@ void NativeOptions_ReleasePage(s32 id)
     live = &s_live[page - k_pages];
     if (live->uses == 0 || --live->uses > 0) return;
     if (live->hidden_parent) {
-        /* APPLY CHANGES? answered NO: the asking page discards and goes straight back to the parent menu, so its panel
-         * stays hidden instead of showing the dirty page again on its way out. */
-        if (page->id != OPT_PAGE_APPLY_CHANGES || s_apply_answer != CONFIRM_ANSWER_NO)
-            live->hidden_parent->flags |= NODE_VISIBLE;
+        /* APPLY CHANGES? answered YES or NO: the asking page commits/discards and returns straight to its parent menu,
+         * so its panel stays hidden instead of flashing back on screen. */
+        const int apply_leaving = page->id == OPT_PAGE_APPLY_CHANGES &&
+                                  (s_apply_answer == CONFIRM_ANSWER_YES || s_apply_answer == CONFIRM_ANSWER_NO);
+        if (!apply_leaving) live->hidden_parent->flags |= NODE_VISIBLE;
         live->hidden_parent = NULL;
     }
     if (live->parent_live) {
         OptLive *parent_live = live->parent_live;
         live->parent_live = NULL;
-        if (parent_live->uses > 0 && parent_live->fade &&
-            SmpSlider_GetTransitionMode(parent_live->fade) == FADE_CLOSED) {
+        /* APPLY CHANGES? leaves parent_live->fade at FADE_CLOSED so parent_live's page_frame enters options_leave_step
+         * (clearing closing and opening once on B, or committing/discarding and leaving on YES/NO) with zero stuck state. */
+        if (page->id != OPT_PAGE_APPLY_CHANGES && parent_live->uses > 0 && !parent_live->closing &&
+            parent_live->fade && SmpSlider_GetTransitionMode(parent_live->fade) == FADE_CLOSED) {
             SmpSlider_SetTransitionMode(parent_live->fade, FADE_OPENING);
         }
     }

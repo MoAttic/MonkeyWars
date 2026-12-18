@@ -70,6 +70,10 @@ void n64c_gu_set_cull_heightening(float heightening);
 #include <unordered_map>
 #include <vector>
 #include "f3d_world_target.h"
+static_assert(N64c::kAspectAuto == N64C_ASPECT_AUTO && N64c::kAspect4x3 == N64C_ASPECT_4_3 &&
+              N64c::kAspect16x9 == N64C_ASPECT_16_9 && N64c::kAspect16x10 == N64C_ASPECT_16_10 &&
+              N64c::kAspect21x9 == N64C_ASPECT_21_9,
+              "Fast3D aspect constants match N64C_ASPECT_*");
 static thread_local N64c::F3dTargetSync* world_target_sync = nullptr;
 // The passes of a task timed on the GPU where the context has timer queries (f3d_pass_timer.h), reported with the
 // boot-f3d-tasks line. The graphics thread alone touches it.
@@ -146,7 +150,7 @@ struct RenderFrame {
     uint32_t drawable_w = 0, drawable_h = 0;
     int render_scale = 0;
     unsigned advanced_video = 0;
-    bool widescreen = false;
+    int aspect_ratio = N64C_ASPECT_AUTO;
     bool hud_corners = false;
     N64c::WidePanelTable panels{};
     N64c::MenuBackdrop rock{};
@@ -189,7 +193,8 @@ struct RenderFrame {
         drawable_w = drawable_h = 0;
         render_scale = 0;
         advanced_video = 0;
-        widescreen = hud_corners = false;
+        aspect_ratio = N64C_ASPECT_AUTO;
+        hud_corners = false;
         panels = {};
         rock = {};
         frame_edges = {};
@@ -221,7 +226,7 @@ struct RenderFrame {
         std::swap(drawable_h, other.drawable_h);
         std::swap(render_scale, other.render_scale);
         std::swap(advanced_video, other.advanced_video);
-        std::swap(widescreen, other.widescreen);
+        std::swap(aspect_ratio, other.aspect_ratio);
         std::swap(hud_corners, other.hud_corners);
         std::swap(panels, other.panels);
         std::swap(rock, other.rock);
@@ -324,6 +329,7 @@ struct N64cF3d {
     std::map<uint32_t, int> sub_surfaces;       // reusable scratch framebuffer(s) for interpolated sub-frame draws
     uint32_t sub_surface = 0;
     uint32_t sub_surface_key = 0;
+    int aspect_ratio = N64C_ASPECT_AUTO;
     bool widescreen = true;
     N64cF3dScanout scanout = {};
     N64c::F3dAreaBlit scanout_area;
@@ -1200,7 +1206,7 @@ static bool execute_render_frame(N64cF3d* f3d, RenderFrame& frame, bool to_sub, 
     const unsigned advanced_video_now = f3d->advanced_video.load(std::memory_order_relaxed);
     if (to_sub && (frame.drawable_w != gfx.mCurDimensions.width || frame.drawable_h != gfx.mCurDimensions.height ||
                    frame.render_scale != scale || frame.advanced_video != advanced_video_now ||
-                   frame.widescreen != f3d->widescreen || frame.hud_corners != hud_corners_now)) {
+                   frame.aspect_ratio != f3d->aspect_ratio || frame.hud_corners != hud_corners_now)) {
         return false;
     }
 
@@ -1529,7 +1535,7 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
         retain_frame->drawable_h = gfx.mCurDimensions.height;
         retain_frame->render_scale = scale;
         retain_frame->advanced_video = advanced_video_now;
-        retain_frame->widescreen = f3d->widescreen;
+        retain_frame->aspect_ratio = f3d->aspect_ratio;
         retain_frame->hud_corners = hud_corners_now;
         retain_frame->panels = panels;
         retain_frame->rock = rock;
@@ -3098,15 +3104,26 @@ extern "C" void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t c
     }
 }
 
+extern "C" void n64c_f3d_aspect_ratio(N64cF3d* f3d, int mode)
+{
+    if (!f3d)
+        return;
+    if (mode < N64C_ASPECT_AUTO || mode > N64C_ASPECT_MAX)
+        mode = N64C_ASPECT_AUTO;
+    if (f3d->aspect_ratio != mode)
+        g_cover_last_key = 0;
+    f3d->aspect_ratio = mode;
+    f3d->widescreen = mode != N64C_ASPECT_4_3;
+    if (f3d->window)
+        f3d->window->SetAspectRatio(mode);
+    n64c_native_render_set_widescreen(f3d->widescreen);
+    if (f3d->interpreter)
+        update_drawable(f3d);
+}
+
 extern "C" void n64c_f3d_widescreen(N64cF3d* f3d, int on)
 {
-    f3d->widescreen = on != 0;
-    n64c_native_render_set_widescreen(on != 0);
-    if (f3d->interpreter) {
-        const auto& size = f3d->interpreter->mCurDimensions;
-        const float wide_k = f3d->widescreen ? N64c::WideScaleX(size.width, size.height) : 1.0f;
-        n64c_menu_wide_pak_extend(N64c::PakExtend(wide_k));
-    }
+    n64c_f3d_aspect_ratio(f3d, on ? N64C_ASPECT_AUTO : N64C_ASPECT_4_3);
 }
 
 // A view span is the display list the game writes for one HUD element or one view border rectangle (n64c_hud.h). One
@@ -3339,7 +3356,8 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     // so the zoom covers the presented destination aspect, as the Title's CoverSource does, not the surface's.
     uint32_t window_width = 0, window_height = 0;
     f3d->window->GetOutputDimensions(&window_width, &window_height);
-    const auto target = N64c::MenuCoverTarget(f3d->widescreen, window_width, window_height, width, height, draw.enhanced);
+    const auto fit = N64c::FitAspectRect(window_width, window_height, f3d->aspect_ratio);
+    const auto target = N64c::MenuCoverTarget(f3d->widescreen, fit.width, fit.height, width, height, draw.enhanced);
     N64c::MenuCoverBehind behind{{}, false, draw.solid};
     if (draw.context) {
         behind.noted = draw.context->panel_3d;
@@ -3626,29 +3644,34 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 ? latched->second.presentation : n64c_menu_presentation();
             const bool rock_page = latched != g_surface_views.end() && latched->second.rock_page;
             const bool frontend = N64c::MenuFrontendPage(presentation.context, rock_page);
-            const bool mobile = true;
-            auto dest = N64c::FitPresentation(ww, wh, f3d->widescreen, fill, mobile);
+            const auto fit = N64c::FitAspectRect(ww, wh, f3d->aspect_ratio);
+            auto dest = fit;
             {
                 // One line per change of the picture's shape: the backend, the drawable, the game surface, the render
-                // scale and the widescreen fill (on Android this reaches logcat, android_game.c).
+                // scale and the aspect ratio (on Android this reaches logcat, android_game.c).
                 static uint64_t reported_shape = 0;
                 const uint64_t shape = ((uint64_t)ww << 48) ^ ((uint64_t)wh << 32) ^ ((uint64_t)fb.applied_width << 16) ^
                                        (uint64_t)fb.applied_height ^ ((uint64_t)f3d->window->RenderScale() << 40) ^
-                                       (fill ? 1ull << 63 : 0);
+                                       ((uint64_t)(unsigned)f3d->aspect_ratio << 59);
                 if (shape != reported_shape) {
                     reported_shape = shape;
                     const char* backend = n64c_f3d_last_renderer();
                     std::fprintf(stderr,
-                                 "boot-present: renderer=%s drawable=%ux%u surface=%ux%u render_scale=%d widescreen=%d "
+                                 "boot-present: renderer=%s drawable=%ux%u surface=%ux%u render_scale=%d aspect=%d "
                                  "fill=%d k=%.4f dest=%u,%u %ux%u\n",
                                  backend && backend[0] ? backend : "unknown", ww, wh, fb.applied_width, fb.applied_height,
-                                 f3d->window->RenderScale(), f3d->widescreen ? 1 : 0, fill ? 1 : 0,
-                                 N64c::WideScaleX(ww, wh), dest.x, dest.y, dest.width, dest.height);
+                                 f3d->window->RenderScale(), f3d->aspect_ratio, fill ? 1 : 0,
+                                 N64c::WideScaleX(fit.width, fit.height), dest.x, dest.y, dest.width, dest.height);
                 }
             }
-            if (dest.width != ww && !f3d->widescreen) {
-                sw = std::max(1u, ScaleExtent(fb.applied_width, dest.width, ww));
-                sx = (fb.applied_width - sw) / 2;
+            if (!fill && latched != g_surface_views.end() && latched->second.aspect_scale > 1.01f) {
+                const auto centered = N64c::WideFrameSpan(0.0f, (float)fb.applied_width, (float)fb.applied_width,
+                                                          latched->second.aspect_scale);
+                const auto cx = (uint32_t)std::clamp(std::lround(centered.x), 0L, (long)fb.applied_width);
+                const auto cend = (uint32_t)std::clamp(std::lround(centered.x + centered.w), (long)cx,
+                                                       (long)fb.applied_width);
+                sx = cx;
+                sw = std::max(1u, cend - cx);
             }
             const auto& scanout = f3d->scanout;
             uint32_t left = 0, right = N64C_VI_TICKS, top = 0, bottom = dest.height;
@@ -3687,9 +3710,9 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                 const float width = (float)fb.applied_width;
                 const auto menu = N64c::WideFrameSpan(0.0f, width, width, k);
                 const auto& config = N64c::MenuConfig(presentation.context, presentation.owner);
-                const auto frame = N64c::FrameMenu(ww, wh, fb.applied_width, fb.applied_height, menu,
-                                                  presentation.enhanced &&
-                                                      (f3d->widescreen || config.registered));
+                const auto frame = N64c::FrameMenuInRect(fit, fb.applied_width, fb.applied_height, menu,
+                                                         presentation.enhanced &&
+                                                             (f3d->widescreen || config.registered));
                 sx = frame.source.x;
                 sy = frame.source.y;
                 sw = frame.source.width;
@@ -3708,7 +3731,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                         // rock's cover zoom on every covered page.
                         compose_title = rock_page && f3d->menu_cover.Texture();
                         title_art = art;
-                        dest = {0, 0, ww, wh};
+                        dest = fit;
                         const auto covered = N64c::CoverSource({art.x, art.y, art.width, art.height}, dest.width,
                                                                dest.height, N64c::kMenuWallpaperBias);
                         sx = covered.x;
@@ -3735,7 +3758,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
             N64cMenuRect pointer{};
             if (sw && sh) {
                 const auto span = N64c::PresentSpan(menu, sx, sw, dest);
-                const bool vertical_map = fill || ky > 1.0f;
+                const bool vertical_map = fill || frontend || ky > 1.0f;
                 const float scale = vertical_map ? (float)dh / sh : 1.0f;
                 const float menu_y = (float)(wh - dy - dh) + (vertical_map ? (vmenu.x - sy) * scale : 0.0f);
                 const float menu_height = vertical_map ? vmenu.w * scale : (float)dh;
@@ -3766,7 +3789,7 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
                     fb.applied_height, title_art, f3d->menu_cover.Texture()};
                 const auto cover_fade =
                     view != g_surface_views.end() ? view->second.cover_fade : N64c::CoverFade{};
-                copied = f3d->title_compose.Draw(source, ww, wh, brightness_gamma, cover_fade);
+                copied = f3d->title_compose.Draw(source, dw, dh, brightness_gamma, cover_fade, (int32_t)dx, (int32_t)dy);
                 opaque_scanout = copied;
             }
             if (!copied && vi && dw && dh && (restore || N64c::NeedsAreaAverage(sw, sh, dw, dh))) {

@@ -40,8 +40,7 @@ static bool supported(int device, N64cBind bind) {
     if (device != N64C_DEV_GAMEPAD)
         return false;
     if (bind.kind == N64C_BIND_PAD_BUTTON)
-        return bind.dir == 0 && bind.code >= 0 && bind.code < SDL_GAMEPAD_BUTTON_COUNT &&
-               bind.code != SDL_GAMEPAD_BUTTON_BACK;
+        return bind.dir == 0 && bind.code >= 0 && bind.code < SDL_GAMEPAD_BUTTON_COUNT;
     return bind.kind == N64C_BIND_PAD_AXIS && bind.code >= 0 &&
            bind.code < SDL_GAMEPAD_AXIS_COUNT && (bind.dir == -1 || bind.dir == 1);
 }

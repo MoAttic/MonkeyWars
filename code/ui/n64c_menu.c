@@ -52,7 +52,7 @@ static unsigned ask_serial;       /* counts n64c_options_ask calls: a take answe
 
 void n64c_options_default(N64cOptions *o)
 {
-    *o = (N64cOptions){.display = {.fullscreen = N64C_WIN_WINDOWED, .width = 640, .height = 480, .render_scale = 100, .widescreen = 1},
+    *o = (N64cOptions){.display = {.fullscreen = N64C_WIN_WINDOWED, .width = 640, .height = 480, .render_scale = 100, .aspect_ratio = N64C_ASPECT_AUTO},
                        .presentation = {.unlock = 1, .vsync = 1, .cap_policy = N64C_CAP_AUTO, .cap_hz = 0}};
     n64c_menu_ed_default_options(o);
 }
@@ -81,7 +81,9 @@ bool n64c_settings_load(N64cOptions *o)
     const N64cSettingsLoadFn load = host.load;
     void *const context = host.context;
     pthread_mutex_unlock(&n64c_menu_lock);
-    return load && load(context, o);
+    if (!load || !load(context, o)) return false;
+    o->enhanced_menus = 1;
+    return true;
 }
 
 void n64c_settings_observe(const N64cOptions *realized)
@@ -97,6 +99,7 @@ void n64c_menu_configure(const N64cOptions *now, int phone, const N64cPresentati
     pthread_mutex_lock(&n64c_menu_lock);
     caps = *window;
     opts = n64c_menu_committed = *now;
+    opts.enhanced_menus = n64c_menu_committed.enhanced_menus = 1;
     render_width = render_height = 0;
     menu_error[0] = 0;
     changes = 0;
@@ -716,6 +719,7 @@ unsigned n64c_menu_take(N64cOptions *now)
         if (!h.request) snprintf(error, sizeof error, "no options host is registered");
         pthread_mutex_lock(&n64c_menu_lock);
         if (ok) { /* the host applied and saved; what is really in force is what the screen keeps */
+            effective.enhanced_menus = 1;
             n64c_menu_committed = effective;
             if (!memcmp(&opts, &requested, sizeof opts)) opts = effective; /* none made meanwhile */
             menu_error[0] = 0;

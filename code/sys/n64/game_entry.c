@@ -190,7 +190,7 @@ static bool apply_resolution(void *context, const CL_Resolution *requested,
         return false;
     settings->effective.display = (N64cDisplaySettings){.width = (u32)effective->width,
         .height = (u32)effective->height, .fullscreen = effective->fullscreen,
-        .render_scale = effective->render_scale, .widescreen = effective->widescreen};
+        .render_scale = effective->render_scale, .aspect_ratio = effective->aspect_ratio};
     return true;
 }
 
@@ -213,6 +213,7 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
         if (!text) return false;
         *(int *)((char *)options + flags[i].offset) = text[0] == '1';
     }
+    options->enhanced_menus = 1;
     const char *language = native_cvar_text(vars, frontend_language_cvar);
     const char *base_version = native_cvar_text(vars, base_version_cvar);
     const char *brightness = native_cvar_text(vars, brightness_cvar);
@@ -297,7 +298,7 @@ static bool load_settings(void *context, N64cOptions *options) {
         return false;
     options->display = (N64cDisplaySettings){.width = (u32)display.width,
         .height = (u32)display.height, .fullscreen = display.fullscreen,
-        .render_scale = display.render_scale, .widescreen = display.widescreen};
+        .render_scale = display.render_scale, .aspect_ratio = display.aspect_ratio};
     /* The Pak and mod choices the Game Options rows show are read from the same cvars (an Options NO puts them back). */
     boot_pak_read(&settings->resolution.common->cvars);
     Mods_Follow(native_cvar_text(&settings->resolution.common->cvars, "fs_game"));
@@ -307,7 +308,7 @@ static bool load_settings(void *context, N64cOptions *options) {
 static void observe_settings(void *context, const N64cOptions *realized) {
     EntrySettings *settings = context;
     CL_Resolution display = {(int)realized->display.width, (int)realized->display.height,
-        realized->display.fullscreen, realized->display.render_scale, realized->display.widescreen};
+        realized->display.fullscreen, realized->display.render_scale, realized->display.aspect_ratio};
     settings->observed = CL_ResolutionConfirm(&settings->resolution, &display);
     settings->effective = *realized;
     settings->framerate.effective = realized->presentation.unlock;
@@ -334,13 +335,13 @@ static bool request_standard(void *context, const N64cOptions *requested,
         snprintf(error, capacity, "settings: no confirmed display");
         return false;
     }
-    enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, WIDESCREEN, UNLOCK, CAP, VSYNC, VRR,
+    enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, ASPECT_RATIO, UNLOCK, CAP, VSYNC, VRR,
         HUD, FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
         MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
         THREE_PLAYER_LAYOUT,
         FIELDS };
     static const char *const names[FIELDS] = {
-        "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_WIDESCREEN,
+        "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_ASPECT_RATIO,
         CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC, CL_VRR,
         hud_cvar, frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
         enhanced_menus_cvar,
@@ -353,7 +354,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
     snprintf(values[HEIGHT], COM_VALUE, "%u", requested->display.height);
     snprintf(values[FULLSCREEN], COM_VALUE, "%d", requested->display.fullscreen);
     snprintf(values[SCALE], COM_VALUE, "%d", requested->display.render_scale);
-    snprintf(values[WIDESCREEN], COM_VALUE, "%d", requested->display.widescreen);
+    snprintf(values[ASPECT_RATIO], COM_VALUE, "%d", requested->display.aspect_ratio);
     if (requested->presentation.unlock != 0 && requested->presentation.unlock != 1) {
         snprintf(error, capacity, "settings: invalid %s", CL_FPS_UNLOCK);
         return false;
@@ -364,7 +365,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         [FRONTEND_LANGUAGE - HUD] = {requested->frontend_language, prior.frontend_language},
         [CENSORED_MODELS - HUD] = {requested->censored_models, prior.censored_models},
         [BASE_VERSION - HUD] = {requested->base_version, prior.base_version},
-        [ENHANCED_MENUS - HUD] = {requested->enhanced_menus, prior.enhanced_menus},
+        [ENHANCED_MENUS - HUD] = {1, 1},
         [REMASTERED_LOOK - HUD] = {requested->remastered_look, prior.remastered_look},
         [SHOW_FPS - HUD] = {requested->show_fps, prior.show_fps},
         [MENU_CURSOR - HUD] = {requested->menu_cursor, prior.menu_cursor},
@@ -418,7 +419,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
             return false;
         }
         snprintf(old[i], COM_VALUE, "%s", var->value);
-        if (i <= WIDESCREEN && !CL_ResolutionValidate(names[i], values[i])) {
+        if (i <= ASPECT_RATIO && !CL_ResolutionValidate(names[i], values[i])) {
             snprintf(error, capacity, "settings: invalid %s", names[i]);
             return false;
         }
@@ -462,6 +463,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         }
     }
     N64cOptions actual = *requested;
+    actual.enhanced_menus = 1;
     if (apply_standard && !n64c_display_apply(&requested->display, &actual.display, error, capacity))
         return false;
     bool presented = !apply_standard ||
@@ -472,7 +474,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         snprintf(values[FULLSCREEN], COM_VALUE, "%d", actual.display.fullscreen);
         snprintf(values[SCALE], COM_VALUE, "%d", actual.display.render_scale);
         snprintf(values[UNLOCK], COM_VALUE, "%d", actual.presentation.unlock);
-        snprintf(values[WIDESCREEN], COM_VALUE, "%d", actual.display.widescreen);
+        snprintf(values[ASPECT_RATIO], COM_VALUE, "%d", actual.display.aspect_ratio);
         CL_FramerateFormatCap(&actual.presentation, values[CAP], COM_VALUE);
         snprintf(values[VSYNC], COM_VALUE, "%d", actual.presentation.vsync);
         snprintf(values[VRR], COM_VALUE, "%d", actual.presentation.vrr);
@@ -854,7 +856,8 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     if (ready) {
         settings_bound = n64c_settings_bind(&settings, load_settings, request_settings, observe_settings);
         if (settings_bound)
-            n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN | N64C_VIDEO_ADVANCED);
+            n64c_settings_video_caps(N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO |
+                                     N64C_VIDEO_ADVANCED);
         bindings_bound = n64c_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
         ready = settings_bound && bindings_bound;
     }

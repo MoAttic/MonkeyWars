@@ -174,7 +174,7 @@ bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySetting
 
 static void enhanced_defaults(void) {
     static const struct { const char *key, *value; } expected[] = {
-        {"com_expansionPak", "1"}, {"r_fullscreen", "2"}, {"r_renderScale", "100"}, {"r_widescreen", "1"},
+        {"com_expansionPak", "1"}, {"r_fullscreen", "2"}, {"r_renderScale", "100"}, {"r_aspectRatio", "0"},
         {"in_walkToggle", "0"}, {"in_rumble", "1"}, {"r_fpsUnlock", "1"}, {"r_fpsCap", "auto"},
         {"r_vsync", "1"}, {"r_hudCorners", "1"}, {"r_showFps", "0"}, {"r_textureFilter", "1"}, {"r_msaa", "0"},
         {"r_fov", "0"}, {"in_controlScheme", "2"}, {"com_updateCheck", "0"}
@@ -461,6 +461,21 @@ static void pad_schemes(void) {
     check(map.slot[N64C_ACT_DRIGHT][0].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_DRIGHT][0].code == SDL_GAMEPAD_BUTTON_EAST &&
               map.slot[N64C_ACT_DRIGHT][1].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_DRIGHT][1].code == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
           "East and D-Pad Right are next weapon");
+    check(map.slot[N64C_ACT_CUP][1].kind == N64C_BIND_PAD_BUTTON &&
+              map.slot[N64C_ACT_CUP][1].code == SDL_GAMEPAD_BUTTON_NORTH,
+          "C-Up secondary slot keeps North in shared pad base for Classic/Arcade");
+    {
+        N64cBinds defs;
+        N64cPlayerBinds modern_pad, classic_pad;
+        n64c_binds_defaults(&defs);
+        memset(&modern_pad, 0, sizeof modern_pad);
+        memset(&classic_pad, 0, sizeof classic_pad);
+        n64c_binds_compose_pad(&defs, "pad:a:1", 0, 2, &modern_pad);
+        n64c_binds_compose_pad(&defs, "pad:a:1", 0, 0, &classic_pad);
+        check(!modern_pad.slot[N64C_ACT_CUP][3].kind &&
+                  classic_pad.slot[N64C_ACT_CUP][3].code == SDL_GAMEPAD_BUTTON_NORTH,
+              "Modern Dual-Stick leaves Y unbound on C-Up while Classic keeps it");
+    }
     check(!map.slot[N64C_ACT_CLEFT][1].kind, "C-Left secondary slot is clear for West");
     check(!map.slot[N64C_ACT_L][0].kind && !map.slot[N64C_ACT_L][1].kind, "no default collides on L");
     check(map.slot[N64C_ACT_START][0].code == SDL_GAMEPAD_BUTTON_START &&
@@ -732,6 +747,9 @@ int main(void) {
     execute(&common, "bind 1 keyboard A 1 key:28");
     check(live.player[0].slot[N64C_ACT_A][0].code == SDL_SCANCODE_Y,
           "new key replaces old X in sampled table");
+    execute(&common, "bind 1 gamepad A 1 button:4");
+    check(live.player[0].slot[N64C_ACT_A][2].code == SDL_GAMEPAD_BUTTON_BACK,
+          "Back/View/Select button is a supported pad control");
     execute(&common, "bind 1 gamepad A 1 button:2");
     check(live.player[0].slot[N64C_ACT_A][2].code == SDL_GAMEPAD_BUTTON_WEST,
           "new pad button replaces south");
@@ -749,7 +767,7 @@ int main(void) {
         "bind 1 keyboard A 1 key:0", "bind 1 keyboard A 1 key:512",
         "bind 1 keyboard A 1 key:-1", "bind 1 keyboard A 1 key:4junk",
         "bind 1 keyboard A 1 key:67", "bind 1 keyboard A 1 button:0",
-        "bind 1 gamepad A 1 button:4", "bind 1 gamepad A 1 button:999",
+        "bind 1 gamepad A 1 button:-1", "bind 1 gamepad A 1 button:999",
         "bind 1 gamepad A 1 axis:6+", "bind 1 gamepad A 1 axis:0",
         "bind 1 gamepad A 1 axis:0+junk", "bind 1 keyboard A 1 key:4 extra",
         "unbind 1 gamepad UNKNOWN 1", "unbind 1 keyboard A 1 extra",

@@ -76,7 +76,7 @@ static bool pack_menu_bind(int slot, N64cBind bind, unsigned *value)
             !*SDL_GetScancodeName((SDL_Scancode)bind.code)) return false;
         break;
     case N64C_BIND_PAD_BUTTON:
-        if (bind.code >= SDL_GAMEPAD_BUTTON_COUNT || bind.code == SDL_GAMEPAD_BUTTON_BACK || bind.dir) return false;
+        if (bind.code < 0 || bind.code >= SDL_GAMEPAD_BUTTON_COUNT || bind.dir) return false;
         break;
     case N64C_BIND_PAD_AXIS:
         *value = MENU_AXIS_CODE + (unsigned)bind.code * 2u + (bind.dir > 0);
@@ -772,11 +772,18 @@ static bool native_apply_scheme(N64cBinds *candidate, const N64cControlEdit *edi
         N64cPlayerBinds effective;
         n64c_binds_player_effective(candidate, 0, layout, &effective);
         n64c_binding_hide_inactive(&effective, layout);
+        if (edit->kind == N64C_CONTROL_BIND)
+            effective.slot[edit->action][edit->slot] = bind;
         int other_action = 0;
-        if (n64c_binds_kbm_conflict(&effective, edit->action, edit->slot, &other_action)) {
-            const char *label = n64c_binding_action_label(layout, other_action);
-            snprintf(error, capacity, "bindings: conflict with %s", label ? label : "another action");
-            return false;
+        for (int guard = 0; guard < N64C_ALL_ACT_COUNT &&
+                            n64c_binds_kbm_conflict(&effective, edit->action, edit->slot, &other_action);
+             ++guard) {
+            for (int s = first; s < first + N64C_SLOTS_PER_DEVICE; ++s) {
+                if (n64c_bind_equal(&effective.slot[other_action][s], &bind)) {
+                    (void)n64c_binds_set(candidate, 0, other_action, s, (N64cBind){0});
+                    effective.slot[other_action][s] = (N64cBind){0};
+                }
+            }
         }
         return native_commit(candidate, error, capacity);
     }
@@ -796,15 +803,22 @@ static bool native_apply_scheme(N64cBinds *candidate, const N64cControlEdit *edi
     memset(&composed, 0, sizeof composed);
     n64c_binds_compose_pad(candidate, edit->scheme, port, layout, &composed);
     n64c_binding_hide_inactive(&composed, layout);
+    if (edit->kind == N64C_CONTROL_BIND)
+        composed.slot[edit->action][edit->slot] = bind;
     N64cPadMap effective_pad;
     for (int a = 0; a < N64C_ALL_ACT_COUNT; ++a)
         for (int s = 0; s < N64C_SLOTS_PER_DEVICE; ++s)
             effective_pad.slot[a][s] = composed.slot[a][first + s];
     int other_action = 0;
-    if (n64c_binds_pad_conflict(&effective_pad, edit->action, edit->slot - first, &other_action)) {
-        const char *label = n64c_binding_action_label(layout, other_action);
-        snprintf(error, capacity, "bindings: conflict with %s", label ? label : "another action");
-        return false;
+    for (int guard = 0; guard < N64C_ALL_ACT_COUNT &&
+                        n64c_binds_pad_conflict(&effective_pad, edit->action, edit->slot - first, &other_action);
+         ++guard) {
+        for (int s = 0; s < N64C_SLOTS_PER_DEVICE; ++s) {
+            if (n64c_bind_equal(&effective_pad.slot[other_action][s], &bind)) {
+                (void)n64c_binds_pad_set(candidate, edit->scheme, port, other_action, s, (N64cBind){0});
+                effective_pad.slot[other_action][s] = (N64cBind){0};
+            }
+        }
     }
     return native_commit(candidate, error, capacity);
 }
@@ -859,11 +873,30 @@ static bool native_apply(In_BindingMenu *menu, const N64cControlEdit *edit, char
             n64c_binds_compose_pad(&candidate, n64c_input_port_pad_id(p), p, 0,effective.player + p);
             n64c_binding_hide_inactive(effective.player + p, layout);
         }
+        if (edit->kind == N64C_CONTROL_BIND)
+            effective.player[edit->player].slot[edit->action][edit->slot] = bind;
         int player, action;
-        if (n64c_binds_conflict(&effective, edit->player, edit->action, edit->slot, &player, &action)) {
-            const char *label = n64c_binding_action_label(n64c_look_current_scheme(player), action);
-            snprintf(error, capacity, "bindings: conflict with P%d %s", player + 1, label ? label : "another action");
-            return false;
+        for (int guard = 0; guard < N64C_PLAYERS * N64C_ALL_ACT_COUNT &&
+                            n64c_binds_conflict(&effective, edit->player, edit->action, edit->slot, &player, &action);
+             ++guard) {
+            if (!pad_slot && !n64c_action_is_menu(action) && !(candidate.device_override[player] & (1u << device))) {
+                N64cPlayerBinds other_eff;
+                n64c_binds_player_effective(&candidate, player, n64c_look_current_scheme(player), &other_eff);
+                candidate.device_override[player] |= 1u << device;
+                for (int a = 0; a < N64C_ACT_MENU_UP; ++a)
+                    memcpy(&candidate.player[player].slot[a][first], &other_eff.slot[a][first],
+                           sizeof(N64cBind) * N64C_SLOTS_PER_DEVICE);
+            }
+            for (int s = first; s < first + N64C_SLOTS_PER_DEVICE; ++s) {
+                if (n64c_bind_equal(&effective.player[player].slot[action][s], &bind)) {
+                    if (pad_slot)
+                        (void)n64c_binds_pad_set(&candidate, n64c_input_port_pad_id(player), player, action, s - first,
+                                                 (N64cBind){0});
+                    else
+                        (void)n64c_binds_set(&candidate, player, action, s, (N64cBind){0});
+                    effective.player[player].slot[action][s] = (N64cBind){0};
+                }
+            }
         }
     } else {
         return refuse(error, capacity, "bindings: invalid request");

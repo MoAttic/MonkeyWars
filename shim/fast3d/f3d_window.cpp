@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "f3d_window.h"
 #include "f3d_fit.h"
+#include "f3d_widescreen.h"
 #include "f3d_window_mode.h"
 #include "f3d_display_sdl.h"
 #include "f3d_mesa_bundle.h"
@@ -513,12 +514,11 @@ void F3dWindow::GetOutputDimensions(uint32_t* width, uint32_t* height) const
 void F3dWindow::GetDimensions(uint32_t* width, uint32_t* height, int32_t* posX, int32_t* posY)
 {
     GetOutputDimensions(width, height);
-    // Render at the full output drawable across every aspect ratio (Hor+ wide, Vert+ portrait) with zero black bars.
-    const FitSize fit = FitRenderSize(*width, *height);
-    *width = fit.width;
-    *height = fit.height;
-    *width = std::max<uint32_t>(1, *width);
-    *height = std::max<uint32_t>(1, *height);
+    // Fit the render target to the chosen aspect ratio inside the window (AUTO uses the full drawable).
+    const FitSize base = FitRenderSize(*width, *height);
+    const PresentRect fit = FitAspectRect(base.width, base.height, mAspectRatio);
+    *width = std::max<uint32_t>(1, fit.width);
+    *height = std::max<uint32_t>(1, fit.height);
     *posX = *posY = 0;
 }
 static bool Step(bool ok, const char* what, std::string& error)

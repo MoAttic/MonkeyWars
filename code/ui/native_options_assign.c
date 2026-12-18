@@ -28,6 +28,7 @@ static struct {
     int pending, asked_kind;              /* an edit the window thread has not answered, and what was asked */
     int alpha;                            /* the alpha of an enabled row */
     unsigned press;
+    char last_focus[N64C_ASSIGNVIEW_ID];  /* pad that drove the last press so single-pad nav never bounces */
 } s_assign;
 
 static void assign_ask(int kind, const char *id, int player)
@@ -184,7 +185,36 @@ static OptText *assign_value(OptRoot *root, int row)
     return (OptText *)(void *)find(opt_child(&root->node), OPT_VALUE_ID + row);
 }
 
-/* A row is enabled or dimmed. A dimmed row still takes focus but its value does not change and it does nothing. */
+/* Relink vertical navigation across only enabled rows so Up/Down skips disabled rows cleanly. */
+static void assign_relink(OptLive *live, OptRoot *root)
+{
+    OptNode *nodes[ASSIGN_ROW_COUNT];
+    OptNode *enabled[ASSIGN_ROW_COUNT];
+    size_t enabled_count = 0;
+    for (int i = 0; i < ASSIGN_ROW_COUNT; ++i) {
+        const int id = i == ASSIGN_BACK_ROW ? live->look->back : OPT_ROW_ID + i;
+        nodes[i] = find(opt_child(&root->node), id);
+        if (nodes[i] && !(live->disabled_rows & (1u << i)))
+            enabled[enabled_count++] = nodes[i];
+    }
+    if (!enabled_count) return;
+    link_vertical(enabled, enabled_count);
+    for (int i = 0; i < ASSIGN_ROW_COUNT; ++i) {
+        if (!nodes[i] || !(live->disabled_rows & (1u << i))) continue;
+        OptNode *prev = NULL, *next = NULL;
+        for (int step = 1; step < ASSIGN_ROW_COUNT; ++step) {
+            const int up = (i - step + ASSIGN_ROW_COUNT) % ASSIGN_ROW_COUNT;
+            if (!prev && nodes[up] && !(live->disabled_rows & (1u << up))) prev = nodes[up];
+            const int down = (i + step) % ASSIGN_ROW_COUNT;
+            if (!next && nodes[down] && !(live->disabled_rows & (1u << down))) next = nodes[down];
+        }
+        OptElement *row = (OptElement *)(void *)nodes[i];
+        row->links[0] = opt_node_set(prev ? prev : enabled[enabled_count - 1]);
+        row->links[1] = opt_node_set(next ? next : enabled[0]);
+    }
+}
+
+/* A row is enabled or dimmed. Disabled rows are skipped by vertical links and do nothing. */
 static void assign_enable(OptLive *live, OptRoot *root, int row, int enabled)
 {
     OptNode *node = find(opt_child(&root->node), OPT_ROW_ID + row);
@@ -198,6 +228,7 @@ static void assign_enable(OptLive *live, OptRoot *root, int row, int enabled)
         node->flags |= NODE_DISABLED;
         node->alpha = 128;
     }
+    assign_relink(live, root);
 }
 
 /* Writes what the report says into the rows: the chosen player, whether it is plugged in and the input that plays it,
@@ -240,6 +271,7 @@ static void assign_build(OptLive *live, OptRoot *root, OptNode *panel, OptNode *
     s_assign.pending = 0;
     s_assign.asked_kind = 0;
     s_assign.press = s_assign.view.press;
+    snprintf(s_assign.last_focus, sizeof s_assign.last_focus, "%s", s_assign.view.focus);
     s_assign.alpha = rows[ASSIGN_SELECT_ROW]->node.alpha;
     memset(s_assign.text, 0, sizeof s_assign.text);
     live->disabled_rows = 0;
@@ -262,6 +294,8 @@ static void assign_direction(OptLive *live, s32 event, s32 press)
             const int next = (player - 1 + step * n + N64C_PLAYERS * N64C_PLAYERS) % N64C_PLAYERS + 1;
             if (!n64c_assign_player_selectable(assign_plugged(view), next)) continue;
             s_assign.player = next;
+            s_assign.press = view->press;
+            if (view->focus[0]) snprintf(s_assign.last_focus, sizeof s_assign.last_focus, "%s", view->focus);
             MarkMenuEventHandled();
             assign_show(live, live->root);
             return;
@@ -313,11 +347,18 @@ static void assign_frame(OptLive *live)
     assign_read(&s_assign.view);
     const N64cAssignView *view = &s_assign.view;
 
-    /* A button pressed on a pad shows the player that pad plays. */
+    /* Only auto-focus when multiple pads are connected and a DIFFERENT pad pressed than the one driving nav. */
     if (view->press != s_assign.press) {
         s_assign.press = view->press;
-        const int pressed = assign_find(view, view->focus);
-        if (pressed >= 0 && view->row[pressed].player >= 1) s_assign.player = view->row[pressed].player;
+        const int different_pad = view->focus[0] && strcmp(view->focus, s_assign.last_focus) != 0;
+        snprintf(s_assign.last_focus, sizeof s_assign.last_focus, "%s", view->focus);
+        int pad_count = 0;
+        for (int i = 0; i < view->count; ++i)
+            if (strcmp(view->row[i].id, "kbm") != 0) ++pad_count;
+        if (pad_count > 1 && different_pad) {
+            const int pressed = assign_find(view, view->focus);
+            if (pressed >= 0 && view->row[pressed].player >= 1) s_assign.player = view->row[pressed].player;
+        }
     }
     assign_show(live, root);
 }

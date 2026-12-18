@@ -498,7 +498,7 @@ static void display_restart(const char *root)
     const char *user = Path(root, "display");
     mkdir(user, 0777);
     static const char *const defaults =
-        "seta r_windowWidth 640;seta r_windowHeight 480;seta r_fullscreen 2;seta r_renderScale 100;seta r_widescreen 1;"
+        "seta r_windowWidth 640;seta r_windowHeight 480;seta r_fullscreen 2;seta r_renderScale 100;seta r_aspectRatio 0;"
         "seta r_brightness 50;seta r_renderer auto;seta r_adapter auto;seta r_display 0;"
         "seta s_device auto;seta s_channels auto;seta s_spatial off";
     Com_Context common;
@@ -549,6 +549,23 @@ static void display_restart(const char *root)
     expect(&common, "s_device", "USB Studio Headset");
     expect(&common, "s_channels", "5.1");
     expect(&common, "s_spatial", "hrtf");
+    Com_Shutdown(&common);
+    /* Backward-compatible migration: legacy video.widescreen=false loads as 4:3 (1), true as AUTO (0). */
+    const char *mig_dir = Path(root, "aspect_mig");
+    mkdir(mig_dir, 0777);
+    put(Path(mig_dir, "settings.json"),
+        "{\"schema_version\":2,\"video\":{\"widescreen\":false},\"menu\":{\"enhanced\":false}}\n");
+    Test_Check(Com_InitWithDefaults(&common, mig_dir, mig_dir, defaults, true), "legacy widescreen=false init");
+    Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
+    Test_Check(NativeSettings_Load(&common), "legacy widescreen=false load");
+    expect(&common, "r_aspectRatio", "1");
+    Com_Shutdown(&common);
+    put(Path(mig_dir, "settings.json"),
+        "{\"schema_version\":2,\"video\":{\"widescreen\":true}}\n");
+    Test_Check(Com_InitWithDefaults(&common, mig_dir, mig_dir, defaults, true), "legacy widescreen=true init");
+    Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
+    Test_Check(NativeSettings_Load(&common), "legacy widescreen=true load");
+    expect(&common, "r_aspectRatio", "0");
     Com_Shutdown(&common);
 
     /* Out-of-range brightness values clamp to 0..100 and invalid types keep default 50. */

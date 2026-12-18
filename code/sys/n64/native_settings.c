@@ -32,7 +32,7 @@ static const Field fields[] = {
     {"r_windowHeight", "video", "window_height", TYPE_INTEGER, 1, INT_MAX},
     {"r_fullscreen", "video", "fullscreen", TYPE_INTEGER, N64C_WIN_WINDOWED, N64C_WIN_FULLSCREEN},
     {"r_renderScale", "video", "render_scale", TYPE_SCALE, 0, N64C_RANGE_RENDER_SCALE_MAX},
-    {"r_widescreen", "video", "widescreen", TYPE_SWITCH, 0, 0},
+    {"r_aspectRatio", "video", "aspect_ratio", TYPE_INTEGER, N64C_ASPECT_AUTO, N64C_ASPECT_MAX},
     {"r_fpsUnlock", "video", "unlock_fps", TYPE_SWITCH, 0, 0},
     {"r_fpsCap", "video", "fps_cap", TYPE_FPS_CAP, N64C_CAP_HZ_MIN, N64C_CAP_HZ_MAX},
     {"r_vsync", "video", "vsync", TYPE_SWITCH, 0, 0},
@@ -77,7 +77,6 @@ static const Field fields[] = {
     {"com_updateUrl", "game", "update_url", TYPE_TEXT, 0, 0},
     {"r_hudCorners", "hud", "corners", TYPE_SWITCH, 0, 0},
     {"r_showFps", "hud", "show_fps", TYPE_SWITCH, 0, 0},
-    {"ui_enhancedMenus", "menu", "enhanced", TYPE_SWITCH, 0, 0},
     {"r_menuRemasteredLook", "menu", "remastered", TYPE_SWITCH, 0, 0},
     {"ui_menuCursor", "menu", "cursor", TYPE_SWITCH, 0, 0},
     {"com_expansionPak", "n64", "expansion_pak", TYPE_SWITCH, 0, 0},
@@ -227,6 +226,12 @@ static void Apply(Com_Context *common, const NativeJson *document)
         if (!Decode(field, member, value) || !Com_CvarSet(vars, field->cvar, value))
             Ignored(common, field->cvar, strlen(field->cvar));
     }
+    const NativeJson *video = NativeJson_Member(document, "video");
+    if (NativeJson_IsNull(NativeJson_Member(video, "aspect_ratio")) && Com_CvarFind(vars, "r_aspectRatio")) {
+        const NativeJson *legacy_wide = NativeJson_Member(video, "widescreen");
+        if (NativeJson_IsBool(legacy_wide))
+            (void)Com_CvarSet(vars, "r_aspectRatio", NativeJson_GetBool(legacy_wide) ? "0" : "1");
+    }
     for (size_t i = 0; i < vars->count; ++i) {
         const char *name = vars->entries[i].name;
         if (!Binding(name))
@@ -243,7 +248,7 @@ static void Apply(Com_Context *common, const NativeJson *document)
     for (size_t i = 0; i < NativeJson_Size(archived); ++i) {
         size_t name_length, length;
         const char *name = NativeJson_KeyAt(archived, i, &name_length);
-        if (FindField(name) || Binding(name))
+        if (FindField(name) || Binding(name) || !strcmp(name, "ui_enhancedMenus") || !strcmp(name, "r_widescreen"))
             continue;
         const char *text = NativeJson_GetString(NativeJson_At(archived, i), &length);
         if (memchr(name, '\0', name_length) || !text || !SafeValue(text, length)) {
@@ -274,7 +279,7 @@ static Captured Capture(const Com_Cvars *vars, NativeJson *document, char *why, 
             return NO_MEMORY;
     for (size_t i = 0; i < vars->count; ++i) {
         const Com_Cvar *var = &vars->entries[i];
-        if (!(var->flags & COM_CVAR_ARCHIVE))
+        if (!(var->flags & COM_CVAR_ARCHIVE) || !strcmp(var->name, "ui_enhancedMenus"))
             continue;
         const char *value = Com_CvarArchivedValue(vars, var->name);
         if (!value)

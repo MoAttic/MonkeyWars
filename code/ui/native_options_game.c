@@ -2,7 +2,7 @@
 /* Included by native_options.c to share its private archive node and row types. */
 
 
-enum { GAME_PAGE_BOTS = 23, GAME_BOT_ROW = 2 };
+enum { GAME_PAGE_BOTS = 23, GAME_BOT_ROW = 3 };
 enum { GAME_PAGE_PLAYER_COUNT = 26 };
 enum { GAME_PAGE_TRIAL_PROFILE = 19, GAME_PAGE_TRIAL_ARENAS = 7 };
 
@@ -154,10 +154,6 @@ static int censored_models_read(const N64cOptions *options) {
 static void censored_models_write(N64cOptions *options, int value) { options->censored_models = value; }
 static int base_version_read(const N64cOptions *options) { return options->base_version; }
 static void base_version_write(N64cOptions *options, int value) { options->base_version = value; }
-static int enhanced_read(const N64cOptions *options) { return options->enhanced_menus; }
-static void enhanced_write(N64cOptions *options, int value) { options->enhanced_menus = value; }
-static int wide_read(const N64cOptions *options) { return options->display.widescreen != 0; }
-static void wide_write(N64cOptions *options, int value) { options->display.widescreen = value; }
 static int weapon_models_read(const N64cOptions *options)
 {
     return options->weapon_models >= 0 && options->weapon_models <= N64C_WEAPON_MODELS_MAX ?
@@ -178,49 +174,13 @@ static void three_player_write(N64cOptions *options, int value)
                                                                       : N64C_THREE_PLAYER_CENTRE;
 }
 
-static void reset_to_n64_fidelity(void)
-{
-    N64cOptions wanted;
-    n64c_options_now(&wanted);
-    wanted.display.widescreen = 0;
-    wanted.presentation.unlock = 0;
-    wanted.presentation.cap_policy = N64C_CAP_AUTO;
-    wanted.presentation.cap_hz = 0;
-    wanted.advanced_video.value[N64C_TEXTURE_FILTER] = N64C_FILTER_THREE_POINT;
-    wanted.advanced_video.value[N64C_MSAA] = 0;
-    wanted.advanced_video.value[N64C_FOV] = N64C_FOV_ORIGINAL;
-    wanted.advanced_video.value[N64C_DYNAMIC_LIGHTING] = 0;
-    wanted.hud_corners = 0;
-    wanted.show_fps = 0;
-    wanted.enhanced_menus = 0;
-    wanted.remastered_look = 0;
-    wanted.skip_intro = 0;
-    wanted.enable_all_cheats = 0;
-    wanted.enable_all_unlocks = 0;
-    wanted.brightness = N64C_BRIGHTNESS_DEFAULT;
-    wanted.weapon_models = N64C_WEAPON_MODELS_ORIGINAL;
-    wanted.three_player_layout = N64C_THREE_PLAYER_CLASSIC;
-    unsigned what = N64C_DO_WIDESCREEN | N64C_DO_PRESENTATION | N64C_DO_ADVANCED_VIDEO |
-                    N64C_DO_HUD | N64C_DO_SHOW_FPS | N64C_DO_ENHANCED_MENUS |
-                    N64C_DO_REMASTERED_LOOK | N64C_DO_SKIP_INTRO |
-                    N64C_DO_ENABLE_ALL_CHEATS | N64C_DO_ENABLE_ALL_UNLOCKS | N64C_DO_BRIGHTNESS |
-                    N64C_DO_WEAPON_MODELS | N64C_DO_THREE_PLAYER_LAYOUT;
-    if (n64c_frag_tag_fix_available()) {
-        wanted.frag_tag_bug = 1;
-        what |= N64C_DO_FRAG_TAG_BUG;
-    }
-    n64c_options_ask(&wanted, what);
-    SoundElement_PlayFlatSound(3713);
-}
-
-/* RESET TO N64 FIDELITY asks first. YES on the confirm page runs reset_to_n64_fidelity. */
-static void ask_fidelity_reset(void) { SmXlate_SwitchScreen(OPT_PAGE_FIDELITY_RESET); }
-
 #define GAME_MATCH_ROWS \
     {.kind = ROW_LIST, .section = 0, .caption = "BLOOD COLOR:", .values = k_blood_colors, .what = N64C_DO_GAME_SETTINGS, \
      .read = blood_read, .write = blood_write, .game = N64C_GAME_BLOOD_COLOR}, \
     {.kind = ROW_LIST, .section = 0, .caption = "2 PLAYER LAYOUT:", .values = k_two_player_layouts, \
      .what = N64C_DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = N64C_GAME_TWO_PLAYER_LAYOUT}, \
+    {.kind = ROW_LIST, .section = 0, .caption = "3 PLAYER LAYOUT:", .values = k_three_player_layouts, \
+     .what = N64C_DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
     {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}
 
 #define GAME_SKIP_INTRO_OPTION \
@@ -246,17 +206,10 @@ static void ask_fidelity_reset(void) { SmXlate_SwitchScreen(OPT_PAGE_FIDELITY_RE
 #define GAME_N64_ROWS \
     {.kind = ROW_PAK, .section = 2, .caption = "CONTROLLER PAK:", .values = k_toggles, .what = N64C_PAK_CONTROLLER}, \
     {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = N64C_PAK_EXPANSION}, \
-    {.kind = ROW_LIST, .section = 3, .caption = "ENHANCED MENUS:", .values = k_toggles, .what = N64C_DO_ENHANCED_MENUS, \
-     .read = enhanced_read, .write = enhanced_write}, \
     {.kind = ROW_LIST, .section = 3, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
      .read = frag_tag_bug_read, .write = frag_tag_bug_write}, \
-    {.kind = ROW_LIST, .section = 3, .caption = "WIDESCREEN:", .values = k_toggles, .what = N64C_DO_WIDESCREEN, \
-     .read = wide_read, .write = wide_write, .requires = N64C_VIDEO_WIDESCREEN}, \
     {.kind = ROW_LIST, .section = 3, .caption = "WEAPON DETAIL:", .values = k_weapon_models, .what = N64C_DO_WEAPON_MODELS, \
-     .read = weapon_models_read, .write = weapon_models_write}, \
-    {.kind = ROW_LIST, .section = 3, .caption = "3 PLAYER LAYOUT:", .values = k_three_player_layouts, \
-     .what = N64C_DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
-    {.kind = ROW_OPEN, .section = 3, .caption = "RESET TO N64 FIDELITY", .activate = ask_fidelity_reset}
+     .read = weapon_models_read, .write = weapon_models_write}
 
 static const OptRow k_game_rows[] = {
     GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}

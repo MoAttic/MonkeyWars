@@ -13,7 +13,7 @@
  *  3. The input paths never scale a move past the cartridge's: for every pad tuning the move vector stays inside the unit
  *     circle, the default tuning reaches the full stick exactly, and the arena's full stick maps to the forward speed 1.0
  *     the cartridge's own stick path gives it. */
-#include "../boot/pacing.h"
+#include "../boot/loop_clock.h"
 #include "../input/n64c_look.h"
 #include "../input/n64c_padproc.h"
 #include <ctype.h>
@@ -165,8 +165,8 @@ static void simulation_ticks_do_not_follow_the_display(void)
     const uint64_t total_ns = seconds * 1000000000ull;
     uint64_t reference = 0;
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
-        N64cSimClock clock;
-        n64c_sim_clock_init(&clock, 1, 0);
+        N64cLoopClock clock;
+        n64c_loop_clock_init(&clock, 1, 0);
         uint64_t now = 0, seed = 12345u + (uint64_t)r;
         while (now < total_ns) {
             seed = seed * 6364136223846793005ull + 1442695040888963407ull;
@@ -175,15 +175,15 @@ static void simulation_ticks_do_not_follow_the_display(void)
             if (step < 1) step = 1;
             if (now + step > total_ns) step = total_ns - now;
             now += step;
-            const N64cSimStep out = n64c_sim_clock_advance(&clock, now, N64C_SIM_MAX_STEPS_DEFAULT);
+            const N64cLoopStep out = n64c_loop_clock_advance(&clock, now, N64C_SIM_MAX_STEPS_DEFAULT);
             CHECK(out.dropped_ns == 0);
             CHECK(out.alpha >= 0.0 && out.alpha < 1.0);
         }
         /* Exactly the NTSC rate times the wall time, whatever drew in between. */
         const uint64_t expected = total_ns * OS_VI_NTSC_HZ_NUM / n64c_sim_clock_unit();
-        CHECK(clock.ticks == expected);
-        if (!reference) reference = clock.ticks;
-        CHECK(clock.ticks == reference);
+        CHECK(clock.tick.ticks == expected);
+        if (!reference) reference = clock.tick.ticks;
+        CHECK(clock.tick.ticks == reference);
     }
     /* A tick is one VI retrace: the game clock moves 15 units a second whatever the display. The cartridge's own step is
      * retraces * 15 / 60 (SETN64_UPDATEFRAMETIMING.c). */
@@ -192,12 +192,12 @@ static void simulation_ticks_do_not_follow_the_display(void)
     const double per_second = (double)OS_VI_NTSC_HZ_NUM / (double)OS_VI_NTSC_HZ_DEN * 15.0 / 60.0;
     CHECK(fabs(per_second - 14.985014985) < 1e-6);
     /* A stall never speeds the clock up: a 5 s hitch is bounded, not caught up. */
-    N64cSimClock clock;
-    n64c_sim_clock_init(&clock, 1, 0);
-    const N64cSimStep stall = n64c_sim_clock_advance(&clock, 5000000000ull, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopClock clock;
+    n64c_loop_clock_init(&clock, 1, 0);
+    const N64cLoopStep stall = n64c_loop_clock_advance(&clock, 5000000000ull, N64C_SIM_MAX_STEPS_DEFAULT);
     CHECK(stall.steps <= N64C_SIM_MAX_STEPS_DEFAULT && stall.elapsed_ns == N64C_SIM_MAX_ELAPSED_NS);
     /* Time never runs backwards into extra ticks. */
-    const N64cSimStep back = n64c_sim_clock_advance(&clock, 1000, N64C_SIM_MAX_STEPS_DEFAULT);
+    const N64cLoopStep back = n64c_loop_clock_advance(&clock, 1000, N64C_SIM_MAX_STEPS_DEFAULT);
     CHECK(back.steps == 0 && back.elapsed_ns == 0);
 }
 

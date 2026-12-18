@@ -6,7 +6,7 @@
 #include "mixer/release_audio_runtime.h"
 #endif
 #include "frame.h"
-#include "pacing.h"
+#include "loop_clock.h"
 #include "frame_rig.h"
 #include "stop.h"
 #include "trace.h"
@@ -263,7 +263,7 @@ static void telemetry_frame_done(void)
 {
     if (telemetry.frame_done) telemetry.frame_done();
 }
-/* Presentation pacing state. Simulation ticks are driven exclusively by the monotonic N64cSimClock
+/* Presentation pacing state. Simulation ticks are driven exclusively by the monotonic N64cLoopClock
  * in n64c_boot_frame_live; render deadlines and display swaps never re-anchor or accelerate simulation. */
 static struct {
     long long end,swap;
@@ -1148,7 +1148,7 @@ static void render_pacer_reset(RenderPacer *pacer)
 /* Present one interpolated picture on the slots slot_period_ns apart (pacing.h n64c_slot_plan): the vsync-off
  * presentation at a rate, and a vsync presentation whose swap does not wait for the display. The picture is drawn,
  * then waits for its slot (wait_swap). Returns 1 if a frame was presented, 0 if it yielded to wait for the next tick. */
-static int present_on_slots(const N64cSimClock *sim,u32 pace,int ran_sim_tick,RenderPacer *pacer,
+static int present_on_slots(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,RenderPacer *pacer,
                             long long slot_period_ns,uint64_t next_sim_ns)
 {
     if (!pacer->render_next_ns) pacer->render_next_ns=(long long)sim->last_ns+slot_period_ns;
@@ -1163,7 +1163,7 @@ static int present_on_slots(const N64cSimClock *sim,u32 pace,int ran_sim_tick,Re
     const uint64_t ahead_ns=(uint64_t)pacer->render_next_ns>sim->last_ns
                                 ? (uint64_t)pacer->render_next_ns-sim->last_ns : 0;
     const double lead_vis=(double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)pace/(double)n64c_sim_clock_unit();
-    const float alpha=n64c_sim_interp_alpha(sim->ticks,n64c_sim_clock_alpha(sim),
+    const float alpha=n64c_sim_interp_alpha(sim->tick.ticks,n64c_loop_clock_alpha(sim),
                                             unlock.commit_tick,unlock.period,lead_vis);
     pacing.swap=pacer->render_next_ns;
     const int ok=flip_interpolated(alpha);
@@ -1176,10 +1176,10 @@ static int present_on_slots(const N64cSimClock *sim,u32 pace,int ran_sim_tick,Re
 
 /* Present one decoupled interpolated frame using the fixed-timestep simulation clock's continuous alpha.
  * Never modifies or re-anchors sim. Returns 1 if a frame was presented, 0 if it yielded to wait for the next tick. */
-static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,RenderPacer *pacer)
+static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,RenderPacer *pacer)
 {
     const uint64_t unit=n64c_sim_clock_unit();
-    const uint64_t next_sim_ns=sim->last_ns+n64c_sim_clock_next_ns(sim);
+    const uint64_t next_sim_ns=sim->last_ns+n64c_loop_clock_next_ns(sim);
     const u32 cap_hz=present_now.cap_policy==N64C_CAP_FIXED ? present_now.cap_hz
                     : present_now.cap_policy==N64C_CAP_MAX ? 0u : unlock.hz;
     N64cSlotPlan plan;
@@ -1198,7 +1198,7 @@ static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,R
         }
         const uint64_t ahead_ns=now>sim->last_ns ? now-sim->last_ns : 0;
         const double lead_vis=(double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)pace/(double)unit;
-        const float alpha=n64c_sim_interp_alpha(sim->ticks,n64c_sim_clock_alpha(sim),
+        const float alpha=n64c_sim_interp_alpha(sim->tick.ticks,n64c_loop_clock_alpha(sim),
                                                 unlock.commit_tick,unlock.period,lead_vis);
         pacing.swap=0;
         const int ok=flip_interpolated(alpha);
@@ -1253,7 +1253,7 @@ static int present_decoupled(const N64cSimClock *sim,u32 pace,int ran_sim_tick,R
     if (est_present_ns<t_now) est_present_ns=t_now;
     const uint64_t ahead_ns=est_present_ns>sim->last_ns ? est_present_ns-sim->last_ns : 0;
     const double lead_vis=(double)ahead_ns*(double)OS_VI_NTSC_HZ_NUM*(double)pace/(double)unit;
-    const float alpha=n64c_interp_alpha_snap(n64c_sim_interp_alpha(sim->ticks,n64c_sim_clock_alpha(sim),
+    const float alpha=n64c_interp_alpha_snap(n64c_sim_interp_alpha(sim->tick.ticks,n64c_loop_clock_alpha(sim),
                                                                    unlock.commit_tick,unlock.period,lead_vis),lead_hz);
 
     pacing.swap=0;
@@ -1325,10 +1325,10 @@ int n64c_boot_frame_live(void)
     int bg_seen=0; /* app is backgrounded or GL surface is paused: hold guest, audio, and clock */
     uint64_t lifecycle_epoch=n64c_f3d_lifecycle_epoch(frame.f3d);
 
-    N64cSimClock sim;
+    N64cLoopClock sim;
     const uint64_t start_ns=(uint64_t)start.tv_sec*1000000000ull+(uint64_t)start.tv_nsec;
-    n64c_sim_clock_init(&sim,speed,start_ns);
-    n64c_sim_clock_prime(&sim);
+    n64c_loop_clock_init(&sim,speed,start_ns);
+    n64c_loop_clock_prime(&sim);
     RenderPacer pacer={0};
     u32 sim_n=0;
 
@@ -1360,13 +1360,13 @@ int n64c_boot_frame_live(void)
             unlock.final_shown=0;
             unlock.last_n=sim_n;
             unlock.replay_serial=0;
-            unlock.commit_tick=sim.ticks;
+            unlock.commit_tick=sim.tick.ticks;
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
             const int held_now=n64c_menu_is_open();
             const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
-            n64c_sim_clock_reset(&sim,resume_pace,resume_ns);
-            n64c_sim_clock_prime(&sim);
+            n64c_loop_clock_reset(&sim,resume_pace,resume_ns);
+            n64c_loop_clock_prime(&sim);
         }
 
         const uint64_t epoch_now=n64c_f3d_lifecycle_epoch(frame.f3d);
@@ -1381,13 +1381,13 @@ int n64c_boot_frame_live(void)
             unlock.final_shown=0;
             unlock.last_n=sim_n;
             unlock.replay_serial=0;
-            unlock.commit_tick=sim.ticks;
+            unlock.commit_tick=sim.tick.ticks;
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
             const int held_now=n64c_menu_is_open();
             const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
-            n64c_sim_clock_reset(&sim,resume_pace,resume_ns);
-            n64c_sim_clock_prime(&sim);
+            n64c_loop_clock_reset(&sim,resume_pace,resume_ns);
+            n64c_loop_clock_prime(&sim);
         }
 
         int clock_reanchored=0;
@@ -1412,14 +1412,14 @@ int n64c_boot_frame_live(void)
         }
         const u32 pace=held ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
         if (clock_reanchored || pace!=sim.speed) {
-            n64c_sim_clock_reset(&sim,pace,(uint64_t)wall_ns());
-            n64c_sim_clock_prime(&sim);
+            n64c_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
+            n64c_loop_clock_prime(&sim);
             render_pacer_reset(&pacer);
         }
 
         /* Advance the monotonic fixed-timestep simulation clock (0..N ticks due). */
         const uint64_t now_ns=(uint64_t)wall_ns();
-        const N64cSimStep step=n64c_sim_clock_advance(&sim,now_ns,N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step=n64c_loop_clock_advance(&sim,now_ns,N64C_SIM_MAX_STEPS_DEFAULT);
 
         int ran_sim_tick=0;
         const uint64_t burst_start_ns=now_ns;
@@ -1441,7 +1441,7 @@ int n64c_boot_frame_live(void)
                 pacing.end=pacing.swap=0;
                 pacing.speed=0;
                 render_pacer_reset(&pacer);
-                n64c_sim_clock_reset(&sim,pace,(uint64_t)wall_ns());
+                n64c_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
                 telemetry_frame_done();
                 if (!n64c_wake_requested()) {
                     struct timespec wake={0};
@@ -1457,7 +1457,7 @@ int n64c_boot_frame_live(void)
                 render_pacer_reset(&pacer);
             }
             if (pace && s+1==step.steps && !present_now.vsync) {
-                pacing.end=(long long)(sim.last_ns+n64c_sim_clock_next_ns(&sim));
+                pacing.end=(long long)(sim.last_ns+n64c_loop_clock_next_ns(&sim));
             } else {
                 pacing.end=0;
             }
@@ -1474,7 +1474,7 @@ int n64c_boot_frame_live(void)
             N64C_ZONE_END(zf);
             N64C_FRAME_MARK();
             if (sim_n%60==0) N64C_PROFILE_MEMORY();
-            const uint64_t tick_now=sim.ticks-(uint64_t)(step.steps-1-s);
+            const uint64_t tick_now=sim.tick.ticks-(uint64_t)(step.steps-1-s);
             if (unlock.on) unlock_commit(sim_n,tick_now);
             if (frame.tasks!=tasks_before && !n64c_f3d_last_deferred(frame.f3d))
                 burst_live_gpu=1;
@@ -1498,7 +1498,7 @@ int n64c_boot_frame_live(void)
             ran_sim_tick=1;
             /* If Options opened or closed mid-burst, stop stepping so the new hold policy takes effect cleanly. */
             if (n64c_menu_is_open()!=held) {
-                n64c_sim_clock_drop_steps(&sim,step.steps-1-s);
+                n64c_loop_clock_drop_steps(&sim,step.steps-1-s);
                 break;
             }
             /* In paced unlocked mode, if a slow non-deferred live GPU render already exceeded one VI period,
@@ -1507,7 +1507,7 @@ int n64c_boot_frame_live(void)
                 const uint64_t burst_now=(uint64_t)wall_ns();
                 const uint64_t burst_elapsed=burst_now>burst_start_ns ? burst_now-burst_start_ns : 0;
                 if (n64c_sim_clock_burst_should_yield(burst_live_gpu,s,step.steps,burst_elapsed,pace)) {
-                    n64c_sim_clock_drop_steps(&sim,step.steps-1-s);
+                    n64c_loop_clock_drop_steps(&sim,step.steps-1-s);
                     break;
                 }
             }
@@ -1528,7 +1528,7 @@ int n64c_boot_frame_live(void)
             (void)present_decoupled(&sim,pace,ran_sim_tick,&pacer);
         } else {
             /* Locked mode, non-interpolatable frame, or Options hold: wait strictly for the next simulation tick. */
-            const uint64_t wait_ns=n64c_sim_clock_next_ns(&sim);
+            const uint64_t wait_ns=n64c_loop_clock_next_ns(&sim);
             const uint64_t due_ns=sim.last_ns+wait_ns;
             if (wait_ns>0 && due_ns>(uint64_t)wall_ns()) {
                 N64C_ZONE(zw,"retrace-wait");

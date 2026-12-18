@@ -3,10 +3,10 @@
    OS header and the game headers declare the same libultra names differently. */
 #include <stdint.h>
 
-#include "pacing.h"
+#include "loop_clock.h"
 #include "whoosh_pacing.h"
 
-static N64cSimClock clock;
+static N64cLoopClock clock;
 static uint64_t now, period, stall;
 static unsigned pictures;
 
@@ -15,11 +15,11 @@ void WhooshPacing_Start(unsigned hz, unsigned long long stall_ns) {
     period = 1000000000ull / hz;
     stall = stall_ns;
     pictures = 0;
-    n64c_sim_clock_init(&clock, 1, now);
+    n64c_loop_clock_init(&clock, 1, now);
 }
 
 unsigned WhooshPacing_NextPicture(void) {
     now += period + (pictures == 3 ? stall : 0);
     ++pictures;
-    return n64c_sim_clock_advance(&clock, now, N64C_SIM_MAX_STEPS_DEFAULT).steps;
+    return n64c_loop_clock_advance(&clock, now, N64C_SIM_MAX_STEPS_DEFAULT).steps;
 }

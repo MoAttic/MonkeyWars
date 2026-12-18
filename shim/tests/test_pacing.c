@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The slot arithmetic of the unlocked presentation (boot/pacing.h): the VI period and the picture spacing come from the
  * NTSC rate and the run's speed, never from a measured window. */
-#include "../boot/pacing.h"
+#include "../boot/loop_clock.h"
 #include "../core/n64c_frame_timing.h"
 #include <math.h>
 #include <stdio.h>
@@ -50,16 +50,16 @@ int main(void)
     CHECK(n64c_cinema_frame_ticks(0)==2 && n64c_cinema_frame_ticks(1)==2 && n64c_cinema_frame_ticks(2)==2);
     CHECK(n64c_cinema_frame_ticks(3)==3 && n64c_cinema_frame_ticks(4)==4 && n64c_cinema_frame_ticks(9)==9);
     /* fixed-timestep simulation clock: exact NTSC 60000/1001 Hz accumulator, zero drift, spiral-of-death clamp */
-    N64cSimClock sim;
-    n64c_sim_clock_init(&sim,1,0);
-    n64c_sim_clock_prime(&sim);
-    N64cSimStep st=n64c_sim_clock_advance(&sim,0,N64C_SIM_MAX_STEPS_DEFAULT);
-    CHECK(st.steps==1 && st.alpha==0.0 && sim.ticks==1);
-    st=n64c_sim_clock_advance(&sim,8333333ull,N64C_SIM_MAX_STEPS_DEFAULT);
-    CHECK(st.steps==0 && st.alpha>0.49 && st.alpha<0.51 && sim.ticks==1);
-    st=n64c_sim_clock_advance(&sim,16683334ull,N64C_SIM_MAX_STEPS_DEFAULT);
-    CHECK(st.steps==1 && st.alpha<0.001 && sim.ticks==2);
-    st=n64c_sim_clock_advance(&sim,16683334ull+1000000000ull,N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopClock sim;
+    n64c_loop_clock_init(&sim,1,0);
+    n64c_loop_clock_prime(&sim);
+    N64cLoopStep st=n64c_loop_clock_advance(&sim,0,N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(st.steps==1 && st.alpha==0.0 && sim.tick.ticks==1);
+    st=n64c_loop_clock_advance(&sim,8333333ull,N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(st.steps==0 && st.alpha>0.49 && st.alpha<0.51 && sim.tick.ticks==1);
+    st=n64c_loop_clock_advance(&sim,16683334ull,N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(st.steps==1 && st.alpha<0.001 && sim.tick.ticks==2);
+    st=n64c_loop_clock_advance(&sim,16683334ull+1000000000ull,N64C_SIM_MAX_STEPS_DEFAULT);
     CHECK(st.elapsed_ns==N64C_SIM_MAX_ELAPSED_NS && st.steps==N64C_SIM_MAX_STEPS_DEFAULT && st.dropped_ns>750000000ull);
     CHECK(fabsf(n64c_sim_interp_alpha(10,0.5,10,2,0.5)-0.5f)<1e-6f);
     CHECK(fabsf(n64c_sim_interp_alpha(11,0.5,10,2,0.5)-1.0f)<1e-6f);
@@ -87,7 +87,7 @@ int main(void)
     CHECK(n64c_interp_alpha_snap(0.999f,0)==0.999f && n64c_interp_alpha_snap(1.0f,60)==1.0f);
     /* unlocked catch-up yield: never yields on deferred/fast ticks or final step or uncapped pace;
      * yields immediately after a slow non-deferred live GPU frame (>= 1 VI) so 4 unpresented GPU frames
-     * never stack in a death spiral, and drop_steps keeps sim.ticks exact. */
+     * never stack in a death spiral, and drop_steps keeps sim.tick.ticks exact. */
     const uint64_t one_vi=n64c_vi_elapsed_ns(1,1);
     CHECK(!n64c_sim_clock_burst_should_yield(0,0,8,one_vi*4,1));
     CHECK(!n64c_sim_clock_burst_should_yield(1,0,8,one_vi-1,1));
@@ -95,11 +95,11 @@ int main(void)
     CHECK(!n64c_sim_clock_burst_should_yield(1,0,8,one_vi*4,0));
     CHECK(n64c_sim_clock_burst_should_yield(1,0,8,one_vi,1));
     CHECK(n64c_sim_clock_burst_should_yield(1,1,8,one_vi*4,1));
-    n64c_sim_clock_init(&sim,1,0);
-    st=n64c_sim_clock_advance(&sim,n64c_vi_elapsed_ns(8,1)+1,N64C_SIM_MAX_STEPS_DEFAULT);
-    CHECK(st.steps==8 && sim.ticks==8);
-    n64c_sim_clock_drop_steps(&sim,6);
-    CHECK(sim.ticks==2 && sim.accumulator==0);
+    n64c_loop_clock_init(&sim,1,0);
+    st=n64c_loop_clock_advance(&sim,n64c_vi_elapsed_ns(8,1)+1,N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(st.steps==8 && sim.tick.ticks==8);
+    n64c_loop_clock_drop_steps(&sim,6);
+    CHECK(sim.tick.ticks==2 && sim.tick.accumulator==0);
     printf("pacing: ok\n");
     return 0;
 }

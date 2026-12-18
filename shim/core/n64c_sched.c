@@ -628,32 +628,6 @@ void osStartThread(OSThread *t)
     }
     pthread_mutex_unlock(&big);
 }
-void osDestroyThread(OSThread *t)
-{
-    HostThread *h = t ? hostof(t) : self();
-    if (!t)
-        t = h->os;
-    pthread_mutex_lock(&big);
-    if (h->wqueue) {
-        for (OSThread **p = h->wqueue; *p; p = &hostof(*p)->qnext)
-            if (*p == t) {
-                *p = h->qnext;
-                break;
-            }
-        h->qnext = NULL;
-        h->wqueue = NULL;
-    }
-    runq_remove(h);
-    t->state = OS_STATE_STOPPED;
-    h->finished = 1;
-    if (h == self()) {
-        trace("destroy-self", t);
-        dispatch();
-        pthread_mutex_unlock(&big);
-        longjmp(h->exit, 1);
-    }
-    pthread_mutex_unlock(&big);
-}
 void osSetThreadPri(OSThread *t, OSPri pri)
 {
     HostThread *cur = self();
@@ -709,7 +683,6 @@ void osSetThreadPri(OSThread *t, OSPri pri)
     }
     pthread_mutex_unlock(&big);
 }
-OSPri osGetThreadPri(OSThread *t) { HostThread *c = self(); return t ? t->priority : (c ? c->os->priority : 0); }
 OSId osGetThreadId(OSThread *t) { HostThread *c = self(); return t ? t->id : (c ? c->os->id : 0); }
 void osYieldThread(void)
 {

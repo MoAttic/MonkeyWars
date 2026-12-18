@@ -64,7 +64,6 @@ void osSpTaskStartGo(OSTask *t)
     n64c_clock_schedule(n64c_clock_now() + (type == M_GFXTASK ? GFX_TASK_TICKS : RSP_TASK_TICKS), rsp_task_done,
                         type == M_GFXTASK ? (void *)t : NULL);
 }
-s32 osSpTaskYielded(OSTask *t) { (void)t; return 0; }
 s32 osDpSetNextBuffer(void *buffer, u64 size)
 {
     if (buffer && buffer == (void *)rendered_output) return 0;

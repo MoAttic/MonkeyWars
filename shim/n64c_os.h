@@ -128,9 +128,7 @@ s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
 void osSetEventMesg(u32 event, OSMesgQueue *mq, OSMesg msg);
 void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void *sp, OSPri pri);
 void osStartThread(OSThread *t);
-void osDestroyThread(OSThread *t);
 void osSetThreadPri(OSThread *t, OSPri pri);
-OSPri osGetThreadPri(OSThread *t);
 OSId osGetThreadId(OSThread *t);
 void osYieldThread(void);
 void osSetTimer(OSTimer *t, OSTime countdown, OSTime interval, OSMesgQueue *mq, OSMesg msg);
@@ -396,7 +394,6 @@ void n64c_set_task_handler(u32 type, N64cTaskFn fn, void *user);
 s32 __osSiRawStartDma(s32 direction,void *dram);
 void osSpTaskLoad(OSTask *t);
 void osSpTaskStartGo(OSTask *t);
-s32 osSpTaskYielded(OSTask *t);
 /* host driver (n64compat_glue.c) */
 typedef struct N64cConfig {
     const char *rom_path;     /* big-endian .z64 */

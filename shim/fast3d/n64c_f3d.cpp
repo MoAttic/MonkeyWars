@@ -484,17 +484,36 @@ static void color_image_slot(void* user, uintptr_t* fb_slot, uint32_t phys, uint
         {fb_slot, phys, width, height, width != 0 && width == f3d->scanout.source_width});
 }
 
+// Where matrix loads end between two boot-f3d-interp lines: the first test each one fails, or tracked when the
+// track is continuous.
+static struct {
+    unsigned loads = 0, no_capture = 0, no_address = 0, repeated = 0, unknown_address = 0, snapped = 0, tracked = 0;
+} g_matrix_why;
+
 static void matrix_bound(void* user, const uintptr_t cmd[2], uintptr_t guest_addr)
 {
     auto* f3d = static_cast<N64cF3d*>(user);
-    if (!f3d->capture_frame || !guest_addr || !cmd[1])
+    ++g_matrix_why.loads;
+    if (!f3d->capture_frame) {
+        ++g_matrix_why.no_capture;
         return;
+    }
+    if (!guest_addr || !cmd[1]) {
+        ++g_matrix_why.no_address;
+        return;
+    }
     const auto* target = reinterpret_cast<const Mtx*>(cmd[1]);
-    if (!f3d->capture_targets.insert(target).second)
+    if (!f3d->capture_targets.insert(target).second) {
+        ++g_matrix_why.repeated;
         return;
+    }
     R_InterpSample sample{};
-    if (!R_InterpGlobalLookupAddr(guest_addr, &sample))
+    if (!R_InterpGlobalLookupAddr(guest_addr, &sample)) {
+        ++g_matrix_why.unknown_address;
         return;
+    }
+    if (sample.snapped) ++g_matrix_why.snapped;
+    else ++g_matrix_why.tracked;
     RenderFrame::InterpSlot slot{};
     slot.target = target;
     std::memcpy(slot.prev, sample.prev, sizeof(slot.prev));
@@ -1695,6 +1714,12 @@ static int run_task(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlStat
                      tasks, g_interp_why.groups, g_interp_why.usable, g_interp_why.multi_task, g_interp_why.no_frame,
                      g_interp_why.bad_commands, g_interp_why.inherited_colour, g_interp_why.no_track,
                      g_interp_why.no_surface);
+        std::fprintf(stderr,
+                     "boot-f3d-matrix: tasks=%u loads=%u no_capture=%u no_address=%u repeated=%u unknown_address=%u "
+                     "snapped=%u tracked=%u\n",
+                     tasks, g_matrix_why.loads, g_matrix_why.no_capture, g_matrix_why.no_address,
+                     g_matrix_why.repeated, g_matrix_why.unknown_address, g_matrix_why.snapped, g_matrix_why.tracked);
+        g_matrix_why = {};
         g_interp_why = {};
         std::fflush(stderr);
     }

@@ -25,7 +25,7 @@ int main(void) {
           "transition queued");
 
     N64cNativeRenderScratch scratch = {0};
-    R_CommandList list;
+    R_CommandList list = {0};
     R_RenderStats stats;
     check(n64c_native_render_consume_command_list(1920, 1080, &scratch, &list, &stats),
           "consume 1920x1080 transition list");
@@ -97,8 +97,8 @@ int main(void) {
     check(n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats) &&
               stats.triangle_count == 6,
           "a small frame after a large one");
-    /* Past the renderer's bound for one list the rest stays queued and the next call draws it: no overlay is lost. */
-    enum { HUGE_FRAME = R_MAX_VERTICES / 4 + 1000 };
+    /* The renderer bounds nothing, so a huge frame is one list and no overlay is lost. */
+    enum { HUGE_FRAME = 251000 };
     for (int i = 0; i < HUGE_FRAME; ++i)
         n64c_native_render_submit_color_rect(1, 2, 3, 255, 0, 0, 10, 10, 320, 240);
     size_t drawn = 0;
@@ -108,8 +108,8 @@ int main(void) {
         drawn += stats.triangle_count / 2;
         ++lists;
     }
-    check(lists == 2 && drawn == HUGE_FRAME && !n64c_native_render_has_pending(),
-          "a frame past one list draws every overlay in two lists");
+    check(lists == 1 && drawn == HUGE_FRAME && !n64c_native_render_has_pending(),
+          "a huge frame draws every overlay in one list");
     /* A fill tagged in the list draws natively only where it lands where the guest's fill would. */
     n64c_native_render_set_widescreen(false);
     check(n64c_native_render_fill_in_list_exact(0, 0, 320, 240) && n64c_native_render_fill_in_list_exact(10, 20, 30, 40),
@@ -123,6 +123,7 @@ int main(void) {
     check(!n64c_native_render_fill_in_list_exact(10, 20, 30, 40) && !n64c_native_render_fill_in_list_exact(0, 0, 320, 200),
           "a smaller fill on a widescreen picture keeps the guest's fill");
     n64c_native_render_set_widescreen(false);
+    R_Free(&list);
     n64c_native_render_scratch_release(&scratch);
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
     n64c_native_render_reset();

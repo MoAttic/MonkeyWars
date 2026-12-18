@@ -8,17 +8,10 @@
 /* Mesh arrays remain caller-owned through Sys_Render. Resource image arrays
  * remain immutable until the next successful Sys_SetRenderResources or shutdown.
  * UV (0,0) addresses the top-left RGBA8 texel. Matrix depth is SDL_GPU 0..1. */
-enum {
-    R_MAX_VERTICES = 1048576,
-    R_MAX_INDICES = 3145728,
-    R_MAX_TEXTURES = 4096,
-    R_MAX_MATERIALS = 4096,
-    R_MAX_BATCHES = 65536,
-    R_MAX_PASSES = 64,
-    R_MAX_DRAW_STATES = 4096,
-    R_MAX_TEXTURE_SIZE = 16384,
-    R_MAX_TEXTURE_BYTES = 64 * 1024 * 1024
-};
+/* Counts of vertices, indices, textures, materials, batches, passes and draw states have no fixed bound (ruling
+ * 2143). Storage grows with the frame. The one fixed value is the largest texture or viewport edge, the size class
+ * the GPU backends take. */
+enum { R_MAX_TEXTURE_SIZE = 16384 };
 #define R_TEXTURE_NONE UINT32_MAX
 
 typedef enum { R_WRAP_REPEAT = 0, R_WRAP_CLAMP = 1, R_WRAP_MIRROR = 2 } R_Wrap;
@@ -159,12 +152,19 @@ typedef struct R_CommandList {
     float view_projection[16];
     R_Mesh mesh;
     bool has_mesh;
-    R_Pass passes[R_MAX_PASSES];
+    R_Pass *passes; /* grown by R_SubmitPass, released by R_Free */
     size_t pass_count;
+    size_t pass_capacity;
     uint64_t retired_gbi_commands;
 } R_CommandList;
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+/* A list starts zeroed. R_Begin resets and does not free: free a list that held passes first. */
 void R_Begin(R_CommandList *list, const float clear[4]);
+/* Releases the pass array and leaves the list zeroed. Mesh and image arrays stay the caller's. */
+void R_Free(R_CommandList *list);
 bool R_SetViewProjection(R_CommandList *list, const float matrix[16]);
 bool R_SubmitMesh(R_CommandList *list, const R_Mesh *mesh);
 void R_PassInit(R_Pass *pass);
@@ -179,4 +179,7 @@ bool R_ValidatePass(const R_Pass *pass);
 bool R_ValidateMesh(const R_Mesh *mesh);
 bool R_Validate(const R_CommandList *list);
 void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats);
+#ifdef __cplusplus
+}
+#endif
 #endif

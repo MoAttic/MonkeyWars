@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_ui.h"
 #include <math.h>
+#include <stdint.h>
 #include <string.h>
 
 static bool valid_image(const R_Texture *image) {
@@ -35,17 +36,16 @@ bool R_UIBegin(R_UIBuilder *builder, const R_UIBuffers *buffers, const R_Texture
                size_t image_count, float viewport_width, float viewport_height) {
     if (!builder || !buffers || !isfinite(viewport_width) || !isfinite(viewport_height) ||
         viewport_width <= 0 || viewport_height <= 0 || !buffers->vertices ||
-        buffers->vertex_capacity < 4 || buffers->vertex_capacity > R_MAX_VERTICES ||
+        buffers->vertex_capacity < 4 || (uint64_t)buffers->vertex_capacity > UINT32_MAX ||
         !buffers->indices || buffers->index_capacity < 6 ||
-        buffers->index_capacity > R_MAX_INDICES || !buffers->materials ||
-        !buffers->material_capacity || buffers->material_capacity > R_MAX_MATERIALS ||
-        !buffers->batches || !buffers->batch_capacity || buffers->batch_capacity > R_MAX_BATCHES ||
-        image_count > R_MAX_TEXTURES || (image_count && !images))
+        (uint64_t)buffers->index_capacity > UINT32_MAX || !buffers->materials ||
+        !buffers->material_capacity || !buffers->batches || !buffers->batch_capacity ||
+        (image_count && !images))
         return false;
     size_t image_bytes = 0;
     for (size_t i = 0; i < image_count; ++i) {
         if (!valid_image(&images[i]) ||
-            images[i].width > (R_MAX_TEXTURE_BYTES - image_bytes) / ((size_t)4 * images[i].height))
+            images[i].width > (SIZE_MAX - image_bytes) / ((size_t)4 * images[i].height))
             return false;
         image_bytes += (size_t)images[i].width * images[i].height * 4u;
     }
@@ -120,7 +120,7 @@ static bool add_quad_colors(R_UIBuilder *builder, uint32_t image_index, R_UIRect
     size_t index = builder->mesh.index_count;
     /* Later UI quads are closer so opaque backgrounds cannot hide text at
      * equal depth. The range leaves room on both ends of 0..1 clip depth. */
-    float depth = 0.9f - 0.8f * (float)vertex / (float)R_MAX_VERTICES;
+    float depth = 0.9f - 0.8f * (float)vertex / (float)builder->buffers.vertex_capacity;
     const float positions[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
     const float uvs[4][2] = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
     for (size_t i = 0; i < 4; ++i) {

@@ -480,18 +480,22 @@ float Sys_VideoAspect(void) {
 }
 
 static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
-                          uint32_t vertex_offsets[R_MAX_PASSES],
-                          uint32_t index_offsets[R_MAX_PASSES]) {
-    uint32_t total_vertex_bytes = 0;
-    uint32_t total_index_bytes = 0;
+                          uint32_t *vertex_offsets, uint32_t *index_offsets) {
+    uint64_t vertex_total = 0;
+    uint64_t index_total = 0;
     for (size_t p = 0; p < pass_count; ++p) {
-        vertex_offsets[p] = total_vertex_bytes;
-        index_offsets[p] = total_index_bytes;
+        vertex_offsets[p] = (uint32_t)vertex_total;
+        index_offsets[p] = (uint32_t)index_total;
         if (!passes[p].has_mesh)
             continue;
-        total_vertex_bytes += (uint32_t)(passes[p].mesh.vertex_count * sizeof(R_Vertex));
-        total_index_bytes += (uint32_t)(passes[p].mesh.index_count * sizeof(uint32_t));
+        vertex_total += (uint64_t)passes[p].mesh.vertex_count * sizeof(R_Vertex);
+        index_total += (uint64_t)passes[p].mesh.index_count * sizeof(uint32_t);
     }
+    /* SDL_GPU buffer sizes are 32 bit: a frame past 4 GiB of one kind cannot be uploaded as one buffer. */
+    if (vertex_total > UINT32_MAX || index_total > UINT32_MAX)
+        return video_fail("mesh upload larger than a GPU buffer");
+    const uint32_t total_vertex_bytes = (uint32_t)vertex_total;
+    const uint32_t total_index_bytes = (uint32_t)index_total;
     if (!total_vertex_bytes && !total_index_bytes)
         return true;
     if (!grow_pair(&vertex_buffer, &vertex_transfer, &vertex_capacity, total_vertex_bytes,
@@ -609,10 +613,15 @@ bool Sys_Render(const R_CommandList *commands) {
     }
     if (!ensure_target(width, height))
         return submit_after_acquire_failed(buffer, "prepare render targets");
-    uint32_t vertex_offsets[R_MAX_PASSES] = {0};
-    uint32_t index_offsets[R_MAX_PASSES] = {0};
-    if (!upload_passes(buffer, passes, pass_count, vertex_offsets, index_offsets))
+    uint32_t *offsets = (uint32_t *)SDL_calloc(pass_count * 2, sizeof(uint32_t));
+    if (!offsets)
+        return submit_after_acquire_failed(buffer, "allocate pass offsets");
+    uint32_t *vertex_offsets = offsets;
+    uint32_t *index_offsets = offsets + pass_count;
+    if (!upload_passes(buffer, passes, pass_count, vertex_offsets, index_offsets)) {
+        SDL_free(offsets);
         return submit_after_acquire_failed(buffer, "upload mesh");
+    }
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
         const bool clear_color = (p_desc->clear_flags & R_CLEAR_COLOR) != 0;
@@ -635,8 +644,10 @@ bool Sys_Render(const R_CommandList *commands) {
             .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
             .cycle = p == 0 && clear_depth};
         SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
-        if (!pass)
+        if (!pass) {
+            SDL_free(offsets);
             return submit_after_acquire_failed(buffer, "begin GPU render pass");
+        }
         const SDL_GPUViewport vp = p_desc->viewport.enabled
                                        ? (SDL_GPUViewport){.x = p_desc->viewport.x,
                                                            .y = p_desc->viewport.y,
@@ -683,6 +694,7 @@ bool Sys_Render(const R_CommandList *commands) {
                     state.depth_test, state.depth_write, state.cull_mode, state.blend_mode);
                 if (!pipeline) {
                     SDL_EndGPURenderPass(pass);
+                    SDL_free(offsets);
                     return submit_after_acquire_failed(buffer, "select material pipeline");
                 }
                 const float fog_mode_flag = !p_desc->fog.enabled
@@ -718,6 +730,7 @@ bool Sys_Render(const R_CommandList *commands) {
         }
         SDL_EndGPURenderPass(pass);
     }
+    SDL_free(offsets);
     const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = width, .h = height},
                                   .destination = {.texture = swapchain, .w = width, .h = height},
                                   .load_op = SDL_GPU_LOADOP_DONT_CARE,

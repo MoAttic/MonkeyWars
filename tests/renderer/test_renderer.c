@@ -57,12 +57,6 @@ int main(void) {
     Test_Check(!R_SubmitMesh(&list, &mesh), "only one mesh per frame");
 
     R_Begin(&list, clear);
-    mesh.index_count = R_MAX_INDICES + 1u;
-    Test_Check(!R_SubmitMesh(&list, &mesh), "oversized index count rejected before scanning");
-    mesh.index_count = 6;
-    mesh.vertex_count = R_MAX_VERTICES + 1u;
-    Test_Check(!R_SubmitMesh(&list, &mesh), "oversized vertex count rejected before scanning");
-    mesh.vertex_count = 3;
     indices[5] = 3;
     Test_Check(!R_ValidateMesh(&mesh), "out-of-range index rejected");
     indices[5] = 0;
@@ -86,7 +80,7 @@ int main(void) {
     vertices[0].uv[0] = 0;
     textures[0].height = 4097;
     textures[0].width = 4096;
-    Test_Check(!R_ValidateMesh(&mesh), "aggregate RGBA budget rejected");
+    Test_Check(R_ValidateMesh(&mesh), "large textures have no aggregate budget");
     textures[0].height = 2;
     textures[0].width = 2;
     Test_Check(R_SubmitMesh(&list, &mesh), "failed submissions leave list usable");
@@ -278,5 +272,16 @@ int main(void) {
                    fabsf(R_EncodeLinearFog(&fog, 0.5f) - 0.5f) < 1e-5f &&
                    R_EncodeLinearFog(&fog, 0.95f) == 1.0f,
                "linear fog factor clamps and interpolates across near..far");
+    /* No pass, vertex or batch bound: a list grows past any fixed size and R_Free releases it. */
+    R_Free(&list);
+    R_Begin(&list, clear);
+    R_Pass many;
+    R_PassInit(&many);
+    bool all_submitted = true;
+    for (size_t i = 0; i < 1000; ++i)
+        all_submitted = all_submitted && R_SubmitPass(&list, &many);
+    Test_Check(all_submitted && list.pass_count == 1000 && R_Validate(&list), "a thousand passes in one list");
+    R_Free(&list);
+    Test_Check(list.passes == NULL && list.pass_count == 0, "R_Free zeroes the list");
     return 0;
 }

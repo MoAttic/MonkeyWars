@@ -404,20 +404,22 @@ static void test_modify_vertex(void)
     CHECK(root && st.modifies == 4 && st.modifies_dropped == 1 && st.lines == 1);
     if (!root)
         return;
-    const uintptr_t *m = (const uintptr_t *)root[11]; /* the RGBA modify reloads with lighting lifted */
+    /* The four adjacent modifies (slot 3 position, colour and ST, slot 4 position) are one list that loads each slot
+     * once as the last of them left it: slot 3 with lighting lifted, then slot 4 with lighting as it was. */
+    const uintptr_t *m = (const uintptr_t *)root[9];
     check_ndc_transform(m);
-    CHECK(op(root + 8) == 0xDE && op(root + 10) == 0xDE && op(m + 4) == 0xD9 && m[4] == (0xD9u << 24 | (~0x20000u & 0xFFFFFF)));
+    CHECK(op(root + 8) == 0xDE && op(root + 10) == 0x00 && op(root + 12) == 0x00 && op(root + 14) == 0x00);
+    CHECK(op(m + 4) == 0xD9 && m[4] == (0xD9u << 24 | (~0x20000u & 0xFFFFFF)));
     CHECK(m[6] == (0x01u << 24 | 1u << 12 | 4u << 1));
     const int16_t *ob = (const int16_t *)m[7];
     CHECK(ob[0] == -6144 && ob[1] == 9557 && ((const uint8_t *)m[7])[12] == 0xAA && ((const uint8_t *)m[7])[15] == 0xDD);
-    CHECK(op(m + 8) == 0xD9 && m[9] == 0x20000 && op(m + 10) == 0xD8);
-    CHECK(op(root + 12) == 0x02 && root[13] == 0x00200040);
-    const uintptr_t *again = (const uintptr_t *)root[15]; /* slot 4 reload: no colour set, lighting stays */
-    CHECK(op(again + 4) == 0x01);
-    const uintptr_t *l = (const uintptr_t *)root[17];
-    const uint8_t *q = (const uint8_t *)l[7];
-    CHECK(op(l + 4) == 0xD9 && op(l + 6) == 0x01 && q[12] == 0xAA && q[16 + 12] == 0xAA);
-    CHECK(op(l + 8) == 0x02 && l[9] == 0x00200040 && op(l + 10) == 0x02 && l[8] == (0x02u << 24 | 0x14u << 16 | 60 * 2));
+    CHECK(op(m + 8) == 0x02 && m[9] == 0x00200040);                /* the ST of slot 3 */
+    CHECK(op(m + 10) == 0xD9 && m[11] == 0x20000);                 /* lighting back before the plain slot */
+    CHECK(m[12] == (0x01u << 24 | 1u << 12 | 5u << 1));
+    const int16_t *ob4 = (const int16_t *)m[13];
+    CHECK(ob4[0] == 4096 && ob4[1] == 9557 && op(m + 14) == 0xD9 && op(m + 16) == 0xD8);
+    CHECK(op(root + 16) == 0xDE); /* the line ends the run */
+    /* The two depth modifies are the next run: slot 40 was never loaded and is dropped, slot 4 is reloaded. */
     const uintptr_t *z = (const uintptr_t *)root[19];
     CHECK(op(root + 18) == 0xDE && ((const int16_t *)z[5])[2] == -16416 && op(root + 20) == 0x00);
     n64c_dl_arena_free(&arena);

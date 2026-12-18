@@ -83,4 +83,27 @@ err=$(cd "$r3" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
 [ "$rc" -ne 0 ]
 printf '%s\n' "$err" | grep -iq "python"
 
+# 4. Rejects a second language beside C, C++, CMake and shell. A shell script passes.
+r4="$tmp/r4"
+make_repo "$r4"
+printf '#!/bin/sh\nexit 0\n' > "$r4/tools/helper.sh"
+git -C "$r4" add .
+git -C "$r4" commit -q -m "init"
+(cd "$r4" && sh tools/ci/format-check.sh --strict >/dev/null 2>&1)
+printf 'class Stray {}\n' > "$r4/tools/Stray.java"
+git -C "$r4" add -A
+git -C "$r4" commit -q -m "java"
+rc=0
+err=$(cd "$r4" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -Fq "foreign language file tracked: tools/Stray.java"
+rm -f -- "$r4/tools/Stray.java"
+printf '#!/usr/bin/env %s\nprint 1;\n' perl > "$r4/tools/stray"
+git -C "$r4" add -A
+git -C "$r4" commit -q -m "shebang"
+rc=0
+err=$(cd "$r4" && sh tools/ci/format-check.sh --strict 2>&1) || rc=$?
+[ "$rc" -ne 0 ]
+printf '%s\n' "$err" | grep -Fq "foreign language shebang tracked: tools/stray"
+
 echo "test_format_check: ok"

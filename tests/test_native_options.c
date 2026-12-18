@@ -1199,15 +1199,15 @@ static void video_tests(void)
               on_page(3100) && on_page(3100)->parent == &row->node && on_page(3100)->kind == KIND_TEXT &&
               on_page(3100)->x <= OPT_VALUE_X && !on_page(90),
           "the list row uses the archive widgets and the shared video columns");
-    const int ids[] = {SECTION_ROW, 3000, 3001, 3002, 3003, 3004, 80};
-    for (i = 0; i < 7; i++) {
-        OptElement *above = row_node(ids[(i + 6) % 7]), *below = row_node(ids[i]);
+    const int ids[] = {SECTION_ROW, 3000, 3001, 3002, 3003, 3004, 3005, 80};
+    for (i = 0; i < 8; i++) {
+        OptElement *above = row_node(ids[(i + 7) % 8]), *below = row_node(ids[i]);
         linked &= above && below && above->links[1] == &below->node && below->links[0] == &above->node;
     }
     check(linked && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               ((OptRoot *)NativeOptions_PageData(OPT_PAGE_VIDEO))->focus == on_page(SECTION_ROW),
           "the Display tab rows fit and link both ways with Go Back last");
-    check(list_count == 14 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
+    check(list_count == 15 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
               !strcmp(list->widget.entries[0], "WINDOWED") && !strcmp(list->widget.entries[1], "BORDERLESS") &&
               !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == N64C_WIN_WINDOWED,
           "create makes the list with the three modes and selects the one in force");
@@ -1263,7 +1263,7 @@ static void video_tests(void)
 }
 
 enum {
-    VIDEO_MODE = 0, VIDEO_RESOLUTION, VIDEO_RATE, VIDEO_VSYNC,
+    VIDEO_MODE = 0, VIDEO_RESOLUTION, VIDEO_ASPECT, VIDEO_RATE, VIDEO_VSYNC,
     VIDEO_BRIGHTNESS = OPT_VIDEO_GRAPHICS_FIRST, ADV_TEXTURE, ADV_MSAA, ADV_FOV, ADV_DYN_LIGHT,
     VIDEO_HUD = OPT_VIDEO_INTERFACE_FIRST, VIDEO_FPS, VIDEO_CURSOR
 };
@@ -1305,7 +1305,7 @@ static void pak_tests(void)
     static const N64cPak paks[2] = {N64C_PAK_CONTROLLER, N64C_PAK_EXPANSION};
     N64cOptions now;
     options_all_off(&now);
-    now.display.widescreen = 1;
+    now.display.aspect_ratio = N64C_ASPECT_AUTO;
     now.presentation.unlock = 1;
     now.presentation.cap_policy = N64C_CAP_FIXED;
     now.presentation.cap_hz = 60;
@@ -1322,45 +1322,26 @@ static void pak_tests(void)
     now.enable_all_unlocks = 0;
     now.brightness = 80;
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_WIDESCREEN);
+    n64c_settings_video_caps(N64C_VIDEO_ASPECT_RATIO);
     n64c_frag_tag_fix_set(1);
     for (int i = 0; i < 2; ++i)
         check(Com_CvarRegister(&pak_host.vars, cvars[i], values[1][i], COM_CVAR_ARCHIVE) != NULL,
               "fresh profile archives the Pak setting");
 
-    /* Game Options < N64 > tab (section 2): CONTROLLER PAK, EXPANSION PAK.
-     * Game Options < ENHANCED > tab (section 3): ENHANCED MENUS, FRAG TAG BUG, WIDESCREEN, WEAPON DETAIL,
-     * 3 PLAYER LAYOUT, RESET TO N64 FIDELITY.
+    /* Game Options < MATCH > tab (section 0): BLOOD COLOR, 2 PLAYER LAYOUT, 3 PLAYER LAYOUT, BOT CONFIGURATION.
+     * Game Options < N64 > tab (section 2): CONTROLLER PAK, EXPANSION PAK.
+     * Game Options < ENHANCED > tab (section 3): FRAG TAG BUG, WEAPON DETAIL.
      * ENABLE ALL CHEATS and ENABLE ALL UNLOCKS live in the Cheats menu (screen 28). */
-    enum { GAME_N64_CPAK = 5, GAME_N64_EPAK = 6, GAME_N64_ENH = 7, GAME_N64_FRAG = 8, GAME_N64_WIDE = 9,
-           GAME_N64_WEAPON = 10, GAME_N64_THREE = 11, GAME_N64_RESET = 12 };
+    enum { GAME_MATCH_THREE = 2, GAME_N64_CPAK = 6, GAME_N64_EPAK = 7, GAME_N64_FRAG = 8, GAME_N64_WEAPON = 9 };
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
     open_page(OPT_PAGE_GAME);
-    focused = SECTION_ROW;
-    send(owner, NativeOptions_PageData(owner), EVENT_LEFT); /* wraps from MATCH (0) to ENHANCED (3) */
-    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "ENHANCED") &&
-              panel_fits(page_of(OPT_PAGE_GAME)) &&
-              (on_page(OPT_ROW_ID + GAME_N64_RESET)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_CPAK)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_EPAK)->flags & NODE_VISIBLE) &&
-              label_is(OPT_ROW_ID + GAME_N64_ENH, "ENHANCED MENUS:") &&
-              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
-              label_is(OPT_ROW_ID + GAME_N64_WIDE, "WIDESCREEN:") &&
-              label_is(OPT_ROW_ID + GAME_N64_WEAPON, "WEAPON DETAIL:") &&
-              label_is(OPT_ROW_ID + GAME_N64_THREE, "3 PLAYER LAYOUT:") &&
-              caption_is(OPT_ROW_ID + GAME_N64_RESET, "RESET TO N64 FIDELITY", 195, ALIGN_CENTRE) &&
-              on_page(OPT_ROW_ID + GAME_N64_WIDE)->y < on_page(OPT_ROW_ID + GAME_N64_WEAPON)->y &&
-              on_page(OPT_ROW_ID + GAME_N64_WEAPON)->y < on_page(OPT_ROW_ID + GAME_N64_THREE)->y &&
-              on_page(OPT_ROW_ID + GAME_N64_THREE)->y < on_page(OPT_ROW_ID + GAME_N64_RESET)->y &&
-              on_page(OPT_ROW_ID + GAME_N64_RESET)->y < on_page(80)->y &&
-              row_node(OPT_ROW_ID + GAME_N64_WIDE)->links[1] == on_page(OPT_ROW_ID + GAME_N64_WEAPON) &&
-              row_node(OPT_ROW_ID + GAME_N64_WEAPON)->links[1] == on_page(OPT_ROW_ID + GAME_N64_THREE) &&
-              row_node(OPT_ROW_ID + GAME_N64_THREE)->links[1] == on_page(OPT_ROW_ID + GAME_N64_RESET) &&
-              row_node(OPT_ROW_ID + GAME_N64_RESET)->links[1] == on_page(80) &&
-              caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
-          "Game Options < ENHANCED > tab puts Weapon Models and 3 Player Layout above Reset and Go Back");
+    check(label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
+              label_is(OPT_ROW_ID + GAME_MATCH_THREE, "3 PLAYER LAYOUT:") &&
+              on_page(OPT_ROW_ID + 1)->y < on_page(OPT_ROW_ID + GAME_MATCH_THREE)->y &&
+              row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + GAME_MATCH_THREE),
+          "3 PLAYER LAYOUT sits directly under 2 PLAYER LAYOUT in Match tab");
     {
-        MockList *three = list_at(GAME_N64_THREE);
+        MockList *three = list_at(GAME_MATCH_THREE);
         check(three->widget.count == 2 && !strcmp(three->widget.entries[0], "CENTRE") &&
                   !strcmp(three->widget.entries[1], "CLASSIC") && three->selected == N64C_THREE_PLAYER_CENTRE &&
                   n64c_three_player_centred(),
@@ -1377,6 +1358,21 @@ static void pak_tests(void)
               "stepping 3 PLAYER LAYOUT again wraps back to CENTRE");
         frame();
     }
+    focused = SECTION_ROW;
+    send(owner, NativeOptions_PageData(owner), EVENT_LEFT); /* wraps from MATCH (0) to ENHANCED (3) */
+    check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "ENHANCED") &&
+              panel_fits(page_of(OPT_PAGE_GAME)) &&
+              !(on_page(OPT_ROW_ID + GAME_N64_CPAK)->flags & NODE_VISIBLE) &&
+              !(on_page(OPT_ROW_ID + GAME_N64_EPAK)->flags & NODE_VISIBLE) &&
+              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
+              label_is(OPT_ROW_ID + GAME_N64_WEAPON, "WEAPON DETAIL:") &&
+              on_page(OPT_ROW_ID + GAME_N64_FRAG)->y < on_page(OPT_ROW_ID + GAME_N64_WEAPON)->y &&
+              on_page(OPT_ROW_ID + GAME_N64_WEAPON)->y < on_page(80)->y &&
+              row_node(OPT_ROW_ID + GAME_N64_FRAG)->links[1] == on_page(OPT_ROW_ID + GAME_N64_WEAPON) &&
+              row_node(OPT_ROW_ID + GAME_N64_WEAPON)->links[1] == on_page(80) &&
+              caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
+          "Game Options < ENHANCED > tab holds Frag Tag Bug and Weapon Detail with Widescreen, Enhanced Menus, and Fidelity Reset removed");
+    check(!NativeOptions_IsPage(20016), "RESET TO N64 FIDELITY confirmation page is completely removed");
     {
         MockList *wm = list_at(GAME_N64_WEAPON);
         check(wm->widget.count == 3 && !strcmp(wm->widget.entries[0], "HIGH") &&
@@ -1402,25 +1398,13 @@ static void pak_tests(void)
               "stepping WEAPON DETAIL wraps back to HIGH");
         frame();
     }
-    /* Turn ENABLE ALL CHEATS and ENABLE ALL UNLOCKS on before testing fidelity reset. */
-    n64c_options_now(&now);
-    now.enable_all_cheats = 1;
-    now.enable_all_unlocks = 1;
-    n64c_options_ask(&now, N64C_DO_ENABLE_ALL_CHEATS | N64C_DO_ENABLE_ALL_UNLOCKS);
-    n64c_menu_take(&now);
-    check(n64c_enable_all_cheats() == 1 && n64c_enable_all_unlocks() == 1,
-          "cheats and unlocks flags are active before fidelity reset");
     send(owner, NativeOptions_PageData(owner), EVENT_LEFT); /* ENHANCED (3) to N64 (2) */
     check(!strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "N64") &&
               panel_fits(page_of(OPT_PAGE_GAME)) &&
               (on_page(OPT_ROW_ID + GAME_N64_CPAK)->flags & NODE_VISIBLE) &&
               (on_page(OPT_ROW_ID + GAME_N64_EPAK)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_RESET)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_ENH)->flags & NODE_VISIBLE) &&
               !(on_page(OPT_ROW_ID + GAME_N64_FRAG)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_WIDE)->flags & NODE_VISIBLE) &&
               !(on_page(OPT_ROW_ID + GAME_N64_WEAPON)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_N64_THREE)->flags & NODE_VISIBLE) &&
               label_is(OPT_ROW_ID + GAME_N64_CPAK, "CONTROLLER PAK:") &&
               label_is(OPT_ROW_ID + GAME_N64_EPAK, "EXPANSION PAK:") &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
@@ -1447,87 +1431,6 @@ static void pak_tests(void)
     frame();
     check(list_at(GAME_N64_CPAK)->selected == 1, "a refused Pak write restores the archived selection");
     pak_archive_is(enabled);
-
-    /* RESET TO N64 FIDELITY opens ARE YOU SURE. NO and Back change nothing. YES commits authentic N64 fidelity. */
-    focused = SECTION_ROW;
-    send(owner, NativeOptions_PageData(owner), EVENT_RIGHT); /* N64 (2) to ENHANCED (3) */
-    (void)n64c_menu_take(&now);
-    focused = OPT_ROW_ID + GAME_N64_RESET;
-    send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
-    check(switch_opened == OPT_PAGE_FIDELITY_RESET && switches == 1 && n64c_menu_take(&now) == 0,
-          "RESET TO N64 FIDELITY opens the confirmation and asks nothing yet");
-    stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, OPT_PAGE_FIDELITY_RESET);
-    const int game_lists = list_count; /* open_page forgets the lists of the page underneath */
-    stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0); /* the confirm is acquired before it is pushed */
-    OptRoot *asker = NativeOptions_PageData(OPT_PAGE_GAME);
-    OptNode *asker_panel = asker ? find(opt_child(&asker->node), k_main_look.panel) : NULL;
-    check(asker && asker_panel && (asker->node.flags & NODE_VISIBLE) && (asker_panel->flags & NODE_VISIBLE),
-          "the ENHANCED panel and backdrop show before the confirmation");
-    open_page(OPT_PAGE_FIDELITY_RESET);
-    check((asker->node.flags & NODE_VISIBLE) && !(asker_panel->flags & NODE_VISIBLE),
-          "ARE YOU SURE hides the ENHANCED panel while keeping the backdrop root visible");
-    {
-        OptNode *cpanel = on_page(k_main_look.panel);
-        OptNode *cpat = on_page(k_main_look.flicker);
-        int has_grad = 0, stripes = 0;
-        OptText *prompt = NULL;
-        for (OptNode *c = cpanel ? cpanel->child : NULL; c; c = c->next) {
-            if (c->kind == KIND_GRADIENT) ++has_grad;
-            if (c->kind == KIND_TEXT) prompt = (OptText *)(void *)c;
-        }
-        for (OptNode *c = cpat ? cpat->child : NULL; c; c = c->next)
-            if (c->kind == KIND_IMAGE) ++stripes;
-        check(cpanel && cpanel->kind == KIND_GROUP && has_grad >= 1 && cpat && stripes > 0 &&
-                  prompt && prompt->text && !strcmp((const char *)prompt->text, "ARE YOU SURE?") &&
-                  (prompt->align & ALIGN_MASK) == ALIGN_CENTRE && prompt->node.w == cpanel->w &&
-                  caption_is(CONFIRM_YES, "YES", cpanel->w, ALIGN_CENTRE) &&
-                  caption_is(CONFIRM_NO, "NO", cpanel->w, ALIGN_CENTRE) && cpanel->w == MAIN_PANEL_WIDTH &&
-                  flicker_group == k_main_look.flicker,
-              "ARE YOU SURE uses the dark translucent scanline panel with centered prompt, YES and NO");
-    }
-    close_page(OPT_PAGE_FIDELITY_RESET);
-    check((asker->node.flags & NODE_VISIBLE) && (asker_panel->flags & NODE_VISIBLE),
-          "closing the confirmation shows the ENHANCED panel again");
-    open_page(OPT_PAGE_FIDELITY_RESET);
-    check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "the fidelity confirmation defaults to No");
-    binding_input(CONFIRM_NO, EVENT_ACCEPT);
-    check(returns == 1 && n64c_menu_take(&now) == 0, "NO returns and asks nothing");
-    close_page(OPT_PAGE_FIDELITY_RESET);
-    open_page(OPT_PAGE_FIDELITY_RESET);
-    binding_input(CONFIRM_YES, EVENT_BACK);
-    check(returns == 1 && n64c_menu_take(&now) == 0, "Back returns and asks nothing");
-    close_page(OPT_PAGE_FIDELITY_RESET);
-    open_page(OPT_PAGE_FIDELITY_RESET);
-    binding_input(CONFIRM_YES, EVENT_ACCEPT);
-    check(returns == 1, "YES returns");
-    close_page(OPT_PAGE_FIDELITY_RESET);
-    owner = OPT_PAGE_GAME;
-    list_count = game_lists;
-    stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
-    const unsigned took = n64c_menu_take(&now);
-    check((took & (N64C_DO_WIDESCREEN | N64C_DO_PRESENTATION | N64C_DO_ADVANCED_VIDEO | N64C_DO_HUD |
-                   N64C_DO_SHOW_FPS | N64C_DO_ENHANCED_MENUS | N64C_DO_REMASTERED_LOOK |
-                   N64C_DO_FRAG_TAG_BUG | N64C_DO_SKIP_INTRO |
-                   N64C_DO_ENABLE_ALL_CHEATS | N64C_DO_ENABLE_ALL_UNLOCKS | N64C_DO_BRIGHTNESS |
-                   N64C_DO_WEAPON_MODELS | N64C_DO_THREE_PLAYER_LAYOUT)) != 0 &&
-              now.display.widescreen == 0 && now.presentation.unlock == 0 &&
-              now.advanced_video.value[N64C_TEXTURE_FILTER] == N64C_FILTER_THREE_POINT &&
-              now.advanced_video.value[N64C_MSAA] == 0 && now.advanced_video.value[N64C_FOV] == N64C_FOV_ORIGINAL &&
-              now.hud_corners == 0 && now.show_fps == 0 && now.enhanced_menus == 0 &&
-              now.remastered_look == 0 && now.skip_intro == 0 && now.frag_tag_bug == 1 &&
-              now.enable_all_cheats == 0 && now.enable_all_unlocks == 0 &&
-              now.brightness == N64C_BRIGHTNESS_DEFAULT && n64c_brightness() == N64C_BRIGHTNESS_DEFAULT &&
-              now.weapon_models == N64C_WEAPON_MODELS_ORIGINAL &&
-              n64c_weapon_models() == N64C_WEAPON_MODELS_ORIGINAL &&
-              now.three_player_layout == N64C_THREE_PLAYER_CLASSIC && !n64c_three_player_centred() &&
-              !n64c_enable_all_cheats() && !n64c_enable_all_unlocks(),
-          "RESET TO N64 FIDELITY applies authentic 30 FPS 4:3 N64 defaults and clears cheats and unlocks in one click");
-    frame();
-    check(list_at(GAME_N64_FRAG)->selected == 1 && list_at(GAME_N64_ENH)->selected == 0 &&
-              list_at(GAME_N64_WIDE)->selected == 0 &&
-              list_at(GAME_N64_WEAPON)->selected == N64C_WEAPON_MODELS_ORIGINAL &&
-              list_at(GAME_N64_THREE)->selected == N64C_THREE_PLAYER_CLASSIC,
-          "ENHANCED tab lists refresh immediately after RESET TO N64 FIDELITY");
     close_page(OPT_PAGE_GAME);
     n64c_settings_video_caps(0);
 }
@@ -1545,7 +1448,7 @@ static void resolution_tests(void)
     open_page(OPT_PAGE_VIDEO);
     MockList *list = list_at(VIDEO_RESOLUTION);
     static const char *const captions[] = {
-        "DISPLAY MODE:", "RESOLUTION:", "FRAME RATE:", "VSYNC:",
+        "DISPLAY MODE:", "RESOLUTION:", "ASPECT RATIO:", "FRAME RATE:", "VSYNC:",
         "MONITOR:", "BRIGHTNESS:", "TEXTURE FILTER:", "ANTI-ALIASING:", "FIELD OF VIEW:", "DYNAMIC LIGHTING:",
         "RENDERER:", "GPU ADAPTER:",
         "HUD LAYOUT:", "FPS COUNTER:", "MENU CURSOR:"
@@ -1615,6 +1518,8 @@ static void resolution_tests(void)
 static int video_value_is(int row, int index, const N64cOptions *now)
 {
     switch (row) {
+    case VIDEO_ASPECT:
+        return now->display.aspect_ratio == index;
     case VIDEO_RATE:
         if (index == 0) return !now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_AUTO;
         if (index == 3) return now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_MAX &&
@@ -1647,6 +1552,10 @@ static void video_value_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     open_page(OPT_PAGE_VIDEO);
     check(!disabled(VIDEO_RESOLUTION), "RESOLUTION is readable without display modes");
+    check(!disabled(VIDEO_ASPECT) && label_is(OPT_ROW_ID + VIDEO_ASPECT, "ASPECT RATIO:") &&
+              on_page(OPT_ROW_ID + VIDEO_RESOLUTION)->y < on_page(OPT_ROW_ID + VIDEO_ASPECT)->y &&
+              row_node(OPT_ROW_ID + VIDEO_RESOLUTION)->links[1] == on_page(OPT_ROW_ID + VIDEO_ASPECT),
+          "ASPECT RATIO sits directly under RESOLUTION in Display tab");
     check(disabled(VIDEO_RATE), "FRAME RATE is dim until the host advertises cap support");
     check(disabled(VIDEO_VSYNC), "VSYNC is dim until the host advertises it");
     for (i = 0; i < (int)(sizeof rows / sizeof rows[0]); i++) {
@@ -1657,6 +1566,22 @@ static void video_value_tests(void)
     }
     check(n64c_options_answer(NULL, 0) == N64C_ASK_NONE && n64c_menu_take(&now) == 0,
           "dim rows never send a request");
+    {
+        MockList *ar = list_at(VIDEO_ASPECT);
+        static const char *const ar_labels[] = {"AUTO", "4:3", "16:9", "16:10", "21:9"};
+        int ok = ar->widget.count == 5 && ar->selected == N64C_ASPECT_AUTO;
+        for (int a = 0; a < 5; ++a)
+            ok &= !strcmp(ar->widget.entries[a], ar_labels[a]);
+        check(ok, "ASPECT RATIO lists AUTO, 4:3, 16:9, 16:10, 21:9 with AUTO default");
+        step(ar, 1);
+        check(n64c_menu_take(&now) == N64C_DO_ASPECT_RATIO && now.display.aspect_ratio == N64C_ASPECT_4_3,
+              "stepping ASPECT RATIO selects 4:3");
+        frame();
+        step(ar, -1);
+        check(n64c_menu_take(&now) == N64C_DO_ASPECT_RATIO && now.display.aspect_ratio == N64C_ASPECT_AUTO,
+              "stepping ASPECT RATIO back returns to AUTO");
+        frame();
+    }
     close_page(OPT_PAGE_VIDEO);
 
     n64c_settings_video_caps(features);
@@ -1712,6 +1637,14 @@ static void video_value_tests(void)
               video_value_is(VIDEO_VSYNC, 1, &now),
           "the waiting VSYNC request preserves the applied FRAME RATE");
     frame();
+    close_page(OPT_PAGE_VIDEO);
+    /* Android hides DISPLAY MODE: via N64C_VIDEO_NO_DISPLAY_MODE so Display starts at RESOLUTION:. */
+    n64c_settings_video_caps(features | N64C_VIDEO_NO_DISPLAY_MODE);
+    open_page(OPT_PAGE_VIDEO);
+    check(!(on_page(OPT_ROW_ID + VIDEO_MODE)->flags & NODE_VISIBLE) &&
+              (on_page(OPT_ROW_ID + VIDEO_RESOLUTION)->flags & NODE_VISIBLE) &&
+              row_node(SECTION_ROW)->links[1] == on_page(OPT_ROW_ID + VIDEO_RESOLUTION),
+          "N64C_VIDEO_NO_DISPLAY_MODE hides DISPLAY MODE so Android Display starts at RESOLUTION");
     close_page(OPT_PAGE_VIDEO);
     n64c_settings_video_caps(0);
 }
@@ -2380,7 +2313,7 @@ static void overlay_gateway_tests(s32 gateway)
               !return_row->node.next && slider.max == N64C_RANGE_PERCENT_MAX && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "both gateways use the shared panel and keep Back last in compact mode");
-    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 14 && lists[0].row == OPT_ROW_ID &&
+    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 15 && lists[0].row == OPT_ROW_ID &&
               lists[0].value == OPT_VALUE_ID && lists[0].widget.count == 3 && fade_frame == 77 && flicker_group == 79 &&
               on_page(79)->alpha == 110,
           "the compact overlay uses the shared list builder, back button, fade widget, and flicker widget");
@@ -2442,8 +2375,8 @@ static void overlay_gateway_tests(s32 gateway)
     stack_is(3, compact ? 10 : 1, gateway, OPT_PAGE_GAME, 0);
     return_row = row_node(80);
     check(read_index == GAME_PAGE_PLAYER && return_row && !return_row->node.next &&
-              return_row->links[0] == on_page(OPT_ROW_ID + 1) &&
-              wrap_count == 4 && list_count == 11, "GAME OPTIONS opens on Match tab in compact overlay");
+              return_row->links[0] == on_page(OPT_ROW_ID + 2) &&
+              wrap_count == 3 && list_count == 9, "GAME OPTIONS opens on Match tab in compact overlay");
     send(owner, NativeOptions_PageData(owner), EVENT_BACK);
     check(fade.mode == FADE_CLOSING, "B on compact GAME OPTIONS starts the closing fade");
     fade.mode = FADE_CLOSED;
@@ -2509,7 +2442,7 @@ static void advanced_video_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrap_count == 2 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 15 && wrap_count == 2 && wrapped[0] == 80 &&
               panel_fits(page_of(OPT_PAGE_VIDEO)), "Graphics tab fits brightness, four settings and Go Back");
     check(label_is(OPT_ROW_ID + ADV_TEXTURE, "TEXTURE FILTER:") &&
           label_is(OPT_ROW_ID + ADV_MSAA, "ANTI-ALIASING:") &&
@@ -2569,7 +2502,7 @@ static void advanced_video_tests(void)
     stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 15 && wrapped[0] == 80 &&
           panel_fits(page_of(OPT_PAGE_VIDEO)), "Pause has the same Graphics tab controls");
     fov = list_at(ADV_FOV);
     check(!strcmp(fov->widget.entries[fov->selected], "65"), "Advanced Video displays a previously saved angle of 65");
@@ -2697,7 +2630,7 @@ static void section_tests(void)
     } cases[] = {
         {OPT_PAGE_VIDEO, 3, {OPT_ROW_ID, OPT_ROW_ID + OPT_VIDEO_GRAPHICS_FIRST, OPT_ROW_ID + OPT_VIDEO_INTERFACE_FIRST}, 80,
          {"DISPLAY", "GRAPHICS", "INTERFACE"}},
-        {OPT_PAGE_GAME, 4, {OPT_ROW_ID, OPT_ROW_ID + 3, OPT_ROW_ID + 5, OPT_ROW_ID + 7}, 80,
+        {OPT_PAGE_GAME, 4, {OPT_ROW_ID, OPT_ROW_ID + 4, OPT_ROW_ID + 6, OPT_ROW_ID + 8}, 80,
          {"MATCH", "GENERAL", "N64", "ENHANCED"}},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
@@ -3435,7 +3368,7 @@ static void game_tests(void)
     static const struct { int mode, bot, enabled; } cases[] = {
         {0, 0, 0}, {0, 1, 1}, {1, 1, 0}, {2, 1, 0}, {3, 1, 0}, {4, 1, 0},
     };
-    enum { GAME_SKIP_INTRO_ROW = 3, GAME_MOD_ROW = 4, GAME_N64_FRAG_ROW = 8 };
+    enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_N64_FRAG_ROW = 8 };
     N64cOptions options;
     size_t i;
     int resume_choice;
@@ -3462,14 +3395,16 @@ static void game_tests(void)
     two_player_layout = 0;
     mod_selection = 0;
     open_page(OPT_PAGE_GAME);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 11 && wrap_count == 4 && wrapped[2] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 9 && wrap_count == 3 && wrapped[1] == 80 &&
               label_is(OPT_ROW_ID, "BLOOD COLOR:") &&
               label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
+              label_is(OPT_ROW_ID + 2, "3 PLAYER LAYOUT:") &&
               !(on_page(OPT_ROW_ID + GAME_BOT_ROW)->flags & NODE_VISIBLE) &&
               label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO:") &&
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
               label_is(OPT_ROW_ID + GAME_N64_FRAG_ROW, "FRAG TAG BUG:") &&
-              row_node(OPT_ROW_ID + 1)->links[1] == on_page(80),
+              row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + 2) &&
+              row_node(OPT_ROW_ID + 2)->links[1] == on_page(80),
           "page 20005 builds Match, General, N64, and Enhanced rows with inapplicable BOT CONFIGURATION hidden");
     check(list_at(0)->widget.count == 3 && list_at(0)->selected == 1 && !strcmp(list_at(0)->widget.entries[0], "OFF") &&
               !strcmp(list_at(0)->widget.entries[1], "RED") && !strcmp(list_at(0)->widget.entries[2], "GREEN") &&
@@ -3679,12 +3614,12 @@ static void language_row_tests(void)
         n64c_options_default(&options);
         n64c_menu_configure(&options, 0, &caps);
         open_page(OPT_PAGE_GAME);
-        const int listed = label_is(OPT_ROW_ID + 4, "LANGUAGE:");
+        const int listed = label_is(OPT_ROW_ID + 5, "LANGUAGE:");
         check(listed == (count > 0), "the language row shows with an EU cart and only then");
         if (count) {
-            check(list_at(4)->widget.count == (int)count && !strcmp(list_at(4)->widget.entries[0], "ENGLISH") &&
-                      (count < 2 || !strcmp(list_at(4)->widget.entries[1], "FRANCAIS")) &&
-                      (count < 3 || !strcmp(list_at(4)->widget.entries[2], "ITALIANO")),
+            check(list_at(5)->widget.count == (int)count && !strcmp(list_at(5)->widget.entries[0], "ENGLISH") &&
+                      (count < 2 || !strcmp(list_at(5)->widget.entries[1], "FRANCAIS")) &&
+                      (count < 3 || !strcmp(list_at(5)->widget.entries[2], "ITALIANO")),
                   "the language row lists each language of the EU carts, English first");
         }
         close_page(OPT_PAGE_GAME);
@@ -3699,7 +3634,7 @@ static void language_row_tests(void)
 /* The base version row lists the carts present, saves a choice through the host and is gone with one cart. */
 static void base_version_tests(void)
 {
-    enum { GAME_BASE_VERSION_ROW = 4 };
+    enum { GAME_BASE_VERSION_ROW = 5 };
     static const char *const ids[] = {"us-rev1", "us", "de"};
     static const char *const labels[] = {"USA V1.1", "USA", "GERMANY"};
     const N64cPresentationCaps caps = {0};
@@ -4092,8 +4027,8 @@ static void gateway_tests(void)
     now.enhanced_menus = 0;
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(1, 3, 0, 0, 0);
-    check(NativeOptions_Gateway(4) == 4, "classic mode does not intercept GAME_PAGE_OPTIONS");
-    check(NativeOptions_Gateway(GAME_PAGE_CHEATS) == GAME_PAGE_CHEATS, "classic mode leaves screen 28 intact");
+    check(NativeOptions_Gateway(4) == OPT_PAGE_ROOT, "Enhanced Menus stays permanently on for GAME_PAGE_OPTIONS");
+    check(NativeOptions_Gateway(GAME_PAGE_CHEATS) == GAME_PAGE_CHEATS, "screen 28 stays intact");
     now.enhanced_menus = 1;
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
 }
@@ -4227,10 +4162,10 @@ static void assign_tests(void)
           "Select Players wraps its five rows as buttons and has no list");
     check(panel_fits(page_of(owner)), "the rows fit the panel");
     check(!strcmp(row_text(select), ""), "the player selector has no caption");
-    check(row_node(select)->links[1] == &row_node(plug)->node && row_node(plug)->links[1] == &row_node(input)->node &&
-              row_node(input)->links[1] == &row_node(refresh)->node && row_node(refresh)->links[1] == &back->node &&
-              back->links[1] == &row_node(select)->node && row_node(select)->links[0] == &back->node,
-          "the five rows form a vertical ring");
+    check(row_node(select)->links[1] == &row_node(input)->node && row_node(input)->links[1] == &row_node(refresh)->node &&
+              row_node(refresh)->links[1] == &back->node && back->links[1] == &row_node(select)->node &&
+              row_node(select)->links[0] == &back->node && row_node(input)->links[0] == &row_node(select)->node,
+          "PLAYER 1 skips disabled PLUGGED IN in vertical links");
     check(!strcmp(row_text(plug), "PLUGGED IN") && !strcmp(row_text(input), "INPUT") &&
               !strcmp(row_text(refresh), "REFRESH INPUTS"),
           "the rows carry the player first captions");
@@ -4252,15 +4187,17 @@ static void assign_tests(void)
      * for PLAYER 3. */
     binding_input(select, EVENT_RIGHT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2") && !strcmp(value_text(ASSIGN_PLUG_ROW), "ON") &&
-              !strcmp(value_text(ASSIGN_INPUT_ROW), "PAD A") && !(row_node(plug)->node.flags & NODE_DISABLED),
-          "PLAYER 2 shows its pad and a working PLUGGED IN");
+              !strcmp(value_text(ASSIGN_INPUT_ROW), "PAD A") && !(row_node(plug)->node.flags & NODE_DISABLED) &&
+              row_node(select)->links[1] == &row_node(plug)->node && row_node(plug)->links[1] == &row_node(input)->node,
+          "PLAYER 2 shows its pad and relinks PLUGGED IN into the vertical ring");
     check(!strcmp(assign_host.pulse_id, "pad:aa:1") && assign_host.pulse_player == 2,
           "PLAYER 2's pad beats the cadence of player 2");
     binding_input(select, EVENT_RIGHT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 3") && !strcmp(value_text(ASSIGN_PLUG_ROW), "OFF") &&
               !strcmp(value_text(ASSIGN_INPUT_ROW), "NONE") && (row_node(input)->node.flags & NODE_DISABLED) &&
-              !strcmp(assign_host.pulse_id, ""),
-          "PLAYER 3 is not plugged in: INPUT reads NONE and is dimmed, and no pad beats");
+              row_node(plug)->links[1] == &row_node(refresh)->node &&
+              row_node(refresh)->links[0] == &row_node(plug)->node && !strcmp(assign_host.pulse_id, ""),
+          "PLAYER 3 is not plugged in: INPUT is skipped in vertical links, reads NONE and is dimmed, and no pad beats");
     binding_input(select, EVENT_RIGHT);
     check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 1"), "PLAYER 4 is skipped while PLAYER 3 is not plugged in");
     binding_input(select, EVENT_LEFT);
@@ -4321,7 +4258,29 @@ static void assign_tests(void)
     frame();
     binding_input(select, EVENT_LEFT);
     frame();
-    check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 1"), "the same press is not handled twice");
+    /* Same pad pressing again while navigating never bounces player back. */
+    assign_host.view.press = 6;
+    snprintf(assign_host.view.focus, sizeof assign_host.view.focus, "pad:aa:1");
+    frame();
+    check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 1"), "continued presses on the same pad do not bounce player");
+    /* Single-pad setup: pressing on the lone pad never overrides manual PLAYER 2 selection. */
+    {
+        N64cAssignView saved_view = assign_host.view;
+        assign_host.view.count = 1;
+        assign_device(0, "pad:solo:1", "Solo Pad", 1);
+        assign_host.view.press = 10;
+        snprintf(assign_host.view.focus, sizeof assign_host.view.focus, "pad:solo:1");
+        frame();
+        binding_input(select, EVENT_RIGHT);
+        check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2"), "single-pad user steps to PLAYER 2");
+        assign_host.view.press = 11;
+        frame();
+        check(!strcmp(value_text(ASSIGN_SELECT_ROW), "PLAYER 2"), "single-pad button press never bounces back to PLAYER 1");
+        assign_host.view = saved_view;
+        frame();
+        s_assign.player = 1;
+        frame();
+    }
 
     /* PLAYER 2's pad goes away while PLAYER 3 is shown: PLAYER 3 can no longer be chosen and the page shows PLAYER 2. */
     binding_input(select, EVENT_RIGHT);
@@ -4416,8 +4375,10 @@ static void assign_tests(void)
     s_assign.player = 2;
     open_page(page);
     check((row_node(plug)->node.flags & NODE_DISABLED) && (row_node(input)->node.flags & NODE_DISABLED) &&
-              !(row_node(select)->node.flags & NODE_DISABLED),
-          "inside a match PLUGGED IN and INPUT are dimmed");
+              !(row_node(select)->node.flags & NODE_DISABLED) &&
+              row_node(select)->links[1] == &row_node(refresh)->node &&
+              row_node(refresh)->links[0] == &row_node(select)->node,
+          "inside a match PLUGGED IN and INPUT are dimmed and skipped directly to REFRESH INPUTS");
     binding_input(plug, EVENT_RIGHT);
     binding_input(input, EVENT_RIGHT);
     check(assign_host.asks == 0, "inside a match no edit is asked");
@@ -5008,7 +4969,7 @@ static void horizontal_centering_tests(void)
     N64cOptions now;
     options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
+    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
 
     for (size_t g = 0; g < sizeof test_glyphs / sizeof *test_glyphs; ++g) {
         glyph_width = test_glyphs[g];
@@ -5116,7 +5077,7 @@ static void click_accept_wrap_tests(void)
         now.display.fullscreen = N64C_WIN_FULLSCREEN;
         now.brightness = BRIGHTNESS_MAX;
         n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-        n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
+        n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
         open_page(OPT_PAGE_VIDEO);
 
         /* SECTION_ROW accept cycles DISPLAY -> GRAPHICS -> INTERFACE -> DISPLAY. */
@@ -6111,7 +6072,7 @@ static void widescreen_frame_tests(void)
     N64cOptions now;
     options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
+    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
     for (int glyph = 5; glyph <= 12; glyph += 7) {
         glyph_width = glyph;
         int bad = 0, rows = 0;
@@ -6494,7 +6455,7 @@ static void long_name_layout_tests(void)
     check(strlen(forty_eight) == 48, "the stress name is 48 characters");
     options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_WIDESCREEN);
+    n64c_settings_video_caps(N64C_VIDEO_ADVANCED | N64C_VIDEO_FRAME_RATE | N64C_VIDEO_VSYNC | N64C_VIDEO_ASPECT_RATIO);
     n64c_settings_output_topology(&topology);
 
     char label[OPT_OUTPUT_LABEL];
@@ -6801,15 +6762,77 @@ static void apply_changes_tests(void)
                       !(on_page(k_main_look.panel)->flags & NODE_VISIBLE),
                   "the page made again under NO discards and goes straight to the parent menu");
         } else {
-            check(fade.mode == FADE_CLOSING, "the page made again under YES closes at once");
-            fade.mode = FADE_CLOSED;
+            /* Recreated under YES stays hidden with no fade widget (no double sound or close animation). */
+            check(!(on_page(k_main_look.panel)->flags & NODE_VISIBLE) &&
+                      s_live[page_of(OPT_PAGE_SOUND) - k_pages].fade == NULL,
+                  "the page made again under YES stays hidden with no extra fade or sound");
             take_frame(&options);
-            check(returns == 1 &&
-                      (answers[a] == CONFIRM_ANSWER_YES ? commit_host.commits == commits + 1
-                                                        : commit_host.discards == discards + 1),
-                  "the page made again takes YES or NO on its way out and leaves");
+            check(returns == 1 && commit_host.commits == commits + 1,
+                  "the page made again under YES commits and returns straight to the parent menu");
         }
         close_page(OPT_PAGE_SOUND);
+        commit_host.dirty = 0;
+    }
+
+    /* Overlay (Pause) APPLY CHANGES? on YES, NO, and B: never sticks closing=1 / PointerFocusLocked=1 and never replays
+     * extra opening fades on YES or NO. */
+    for (size_t a = 0; a < sizeof answers / sizeof *answers; ++a) {
+        const int commits = commit_host.commits, discards = commit_host.discards;
+        stack_is(2, 1, GAME_PAGE_TAB_OPTIONS, 0, 0);
+        open_page(OPT_PAGE_VIDEO);
+        stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
+        OptLive *v_live = &s_live[page_of(OPT_PAGE_VIDEO) - k_pages];
+        check(v_live->compact, "Video Options under Pause tab gateway opens as an overlay");
+        commit_host.dirty = 1;
+        take_frame(&options);
+        send(OPT_PAGE_VIDEO, NativeOptions_PageData(OPT_PAGE_VIDEO), EVENT_BACK);
+        fade.mode = FADE_CLOSED;
+        take_frame(&options);
+        check(switches == 1 && switch_asked == OPT_PAGE_APPLY_CHANGES, "overlay dirty Back asks APPLY CHANGES?");
+        open_page(OPT_PAGE_APPLY_CHANGES);
+        stack_is(4, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, OPT_PAGE_APPLY_CHANGES);
+        binding_input(answers[a] == CONFIRM_ANSWER_YES ? CONFIRM_YES : CONFIRM_NO,
+                      answers[a] == CONFIRM_ANSWER_BACK ? EVENT_BACK : EVENT_ACCEPT);
+        close_page(OPT_PAGE_APPLY_CHANGES);
+        stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
+        owner = OPT_PAGE_VIDEO;
+        returns = 0;
+        if (answers[a] == CONFIRM_ANSWER_BACK) {
+            check(fade.mode == FADE_CLOSED, "ReleasePage leaves overlay parent fade closed for page_frame to handle B");
+            take_frame(&options);
+            check(returns == 0 && !v_live->closing && !NativeOptions_PointerFocusLocked(OPT_PAGE_VIDEO) &&
+                      fade.mode == FADE_OPENING && commit_host.commits == commits && commit_host.discards == discards,
+                  "B on overlay APPLY CHANGES? unlocks focus, clears closing, and reopens once");
+        } else {
+            check(fade.mode == FADE_CLOSED && !(v_live->root->node.flags & NODE_VISIBLE),
+                  "YES/NO on overlay APPLY CHANGES? keeps parent hidden with no extra FADE_OPENING");
+            take_frame(&options);
+            check(returns == 1 && !v_live->closing && !NativeOptions_PointerFocusLocked(OPT_PAGE_VIDEO) &&
+                      (answers[a] == CONFIRM_ANSWER_YES ? commit_host.commits == commits + 1
+                                                        : commit_host.discards == discards + 1),
+                  "YES/NO on overlay APPLY CHANGES? commits/discards and returns cleanly without sticking");
+        }
+        close_page(OPT_PAGE_VIDEO);
+        commit_host.dirty = 0;
+    }
+
+    /* GO BACK* keeps "GO BACK" at its exact unstarred horizontal pixel without shifting left. */
+    {
+        stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
+        open_page(OPT_PAGE_VIDEO);
+        commit_host.dirty = 0;
+        take_frame(&options);
+        OptText *cap = row_caption(on_page(k_main_look.back));
+        const int clean_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK", 7);
+        const N64cRect clean_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
+        const int clean_left = n64c_text_left(&clean_area, clean_text_w, N64C_ALIGN_CENTER);
+        commit_host.dirty = 1;
+        take_frame(&options);
+        const int dirty_text_w = Node_MeasureTextPrefix(cap->font, (u8 *)"GO BACK*", 8);
+        const N64cRect dirty_area = {cap->node.x, cap->node.x + cap->node.w - 1, 0, 10};
+        const int dirty_left = n64c_text_left(&dirty_area, dirty_text_w, N64C_ALIGN_CENTER);
+        check(dirty_left == clean_left, "GO BACK* keeps GO BACK at its exact unstarred x coordinate");
+        close_page(OPT_PAGE_VIDEO);
         commit_host.dirty = 0;
     }
 }

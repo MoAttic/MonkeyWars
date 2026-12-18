@@ -491,6 +491,7 @@ static void video_page(void)
     /* The start is fullscreen: a window first, whose size the Resolution row then steps, then a borderless one. */
     list_row("DISPLAY MODE:", MOVE_TO, N64C_WIN_WINDOWED, (const char *const[]){"r_fullscreen"}, 1);
     list_row("RESOLUTION:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_windowWidth", "r_windowHeight"}, 2);
+    list_row("ASPECT RATIO:", MOVE_TO, N64C_ASPECT_16_9, (const char *const[]){"r_aspectRatio"}, 1);
     list_row("DISPLAY MODE:", MOVE_TO, N64C_WIN_BORDERLESS, (const char *const[]){"r_fullscreen"}, 1);
     Persist_Frame(); /* the Monitor row follows the mode in force: live in a borderless window */
     list_row("MONITOR:", MOVE_TO, 1, (const char *const[]){COM_CVAR_DISPLAY}, 1);
@@ -634,10 +635,11 @@ static void game_page(void)
     list_session("Game Options Match", OPT_PAGE_GAME, "BLOOD COLOR:");
     list_session("Game Options General", OPT_PAGE_GAME, "SKIP INTRO:");
     list_session("Game Options N64", OPT_PAGE_GAME, "EXPANSION PAK:");
-    list_session("Game Options Enhanced", OPT_PAGE_GAME, "WIDESCREEN:");
+    list_session("Game Options Enhanced", OPT_PAGE_GAME, "WEAPON DETAIL:");
     open_page(OPT_PAGE_GAME);
     list_row("BLOOD COLOR:", MOVE_TO, 2, (const char *const[]){"g_bloodColor"}, 1);
     list_row("2 PLAYER LAYOUT:", MOVE_TO, 1, (const char *const[]){"g_twoPlayerLayout"}, 1);
+    list_row("3 PLAYER LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"g_threePlayerLayout"}, 1);
     Persist_Check(Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 2 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "Blood Color and 2 Player Layout write the game's own bytes live");
     list_row("SKIP INTRO:", MOVE_NEXT, 0, (const char *const[]){"g_skipIntro"}, 1);
@@ -648,19 +650,7 @@ static void game_page(void)
     list_row("CONTROLLER PAK:", MOVE_TO, 0, (const char *const[]){COM_CONTROLLER_PAK}, 1);
     list_row("EXPANSION PAK:", MOVE_NEXT, 0, (const char *const[]){"com_expansionPak"}, 1);
     list_row("FRAG TAG BUG:", MOVE_NEXT, 0, (const char *const[]){"g_fragTagBug"}, 1);
-    list_row("WIDESCREEN:", MOVE_NEXT, 0, (const char *const[]){"r_widescreen"}, 1);
     list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
-    list_row("3 PLAYER LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"g_threePlayerLayout"}, 1);
-    list_row("ENHANCED MENUS:", MOVE_NEXT, 0, (const char *const[]){"ui_enhancedMenus"}, 1);
-
-    /* RESET TO N64 FIDELITY asks first; YES sets the whole set at once. */
-    Persist_Accept(Persist_RowOf("RESET TO N64 FIDELITY"));
-    Persist_ConfirmYes(PERSIST_PAGE_FIDELITY_RESET);
-    settle();
-    staged("RESET TO N64 FIDELITY",
-           !strcmp(live_value("r_widescreen"), "0") && !strcmp(live_value("g_weaponModels"), "1") &&
-               !strcmp(live_value("g_threePlayerLayout"), "1") && !strcmp(live_value("r_brightness"), "50"),
-           "the original look");
 
     /* Blood Color again, unanswered, then B. */
     Persist_MoveList(Persist_RowOf("BLOOD COLOR:"), 0);
@@ -817,14 +807,8 @@ static void guard_every_row(void)
         char what[200];
         /* Go Back, the binding rows (the bindings scenario) and the selectors hold no setting of their own. */
         if (row->kind == PERSIST_BACK || row->kind == PERSIST_BINDING || row->kind == PERSIST_SELECTOR) continue;
-        if (row->kind == PERSIST_ACTION) {
-            /* A row that opens a page or a screen holds no setting. The one that changes settings is checked. */
-            if (!strcmp(row->caption, "RESET TO N64 FIDELITY")) {
-                Persist_Check(was_checked(row->caption), "RESET TO N64 FIDELITY is checked for persistence");
-                settings++;
-            }
+        if (row->kind == PERSIST_ACTION)
             continue;
-        }
         settings++;
         snprintf(what, sizeof what, "page %d row %d (%s) is checked for persistence", row->page, row->row, row->caption);
         Persist_Check(was_checked(row->caption), what);

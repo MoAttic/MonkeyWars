@@ -94,7 +94,6 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {20005, "Game options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20007, "Advanced video", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20013, "Reset bindings confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
-        {20016, "Reset fidelity confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20017, "Menu bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, 0},
         {20018, "Multiplayer", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {20020, "Trials", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},

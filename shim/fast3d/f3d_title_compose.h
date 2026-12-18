@@ -33,7 +33,7 @@ class F3dTitleCompose {
   public:
     bool Warmup() { return Prepare(); }
     bool Draw(const TitleComposeSource& source, uint32_t ww, uint32_t wh, float brightness_gamma,
-              const CoverFade& cover_fade = {});
+              const CoverFade& cover_fade = {}, int32_t vx = 0, int32_t vy = 0);
     void Destroy();
 
   private:
@@ -320,7 +320,7 @@ inline void F3dTitleCompose::Lift(const TitleArtRect& from, const MenuArea& at, 
 }
 
 inline bool F3dTitleCompose::Draw(const TitleComposeSource& source, uint32_t ww, uint32_t wh, float brightness_gamma,
-                                  const CoverFade& cover_fade)
+                                  const CoverFade& cover_fade, int32_t vx, int32_t vy)
 {
     const MenuArea& art = source.art;
     if (!source.fb_texture || !source.rock_texture || !art.width || !art.height || art.x + art.width > source.fb_width ||
@@ -388,7 +388,7 @@ inline bool F3dTitleCompose::Draw(const TitleComposeSource& source, uint32_t ww,
 
     // Compose into the caller's framebuffer.
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)prior_fb);
-    glViewport(0, 0, (GLsizei)ww, (GLsizei)wh);
+    glViewport(vx, vy, (GLsizei)ww, (GLsizei)wh);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, stone);
     glActiveTexture(GL_TEXTURE1);

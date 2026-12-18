@@ -3,13 +3,13 @@
 #define CL_RESOLUTION_H
 #include "qcommon/com_public.h"
 
-#define CL_WIDESCREEN "r_widescreen"
+#define CL_ASPECT_RATIO "r_aspectRatio"
 
 typedef struct {
     int width, height;
     int fullscreen; /* 0 windowed, 1 borderless desktop, 2 desktop fullscreen */
     int render_scale; /* integer percent, or 0 for the fixed original world target */
-    int widescreen; /* 0 or 1 */
+    int aspect_ratio; /* N64C_ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
 } CL_Resolution;
 
 /* The window owner applies all fields together. On failure it leaves the working display intact

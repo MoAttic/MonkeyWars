@@ -185,7 +185,7 @@ static long long ns_since(const struct timespec *a,const struct timespec *b)
  * the live loop waits in present_next until the loop is between two frames (no picture group open). Nothing here is
  * read by the guest: its clock, the VI, audio and input polls run as without it. */
 static N64cPresentationSettings present_now,present_next;
-static int present_pending,live_running,display_mode,display_widescreen,display_scale;
+static int present_pending,live_running,display_mode,display_aspect_ratio,display_scale;
 static N64cCrashTelemetryHooks telemetry;
 static char telemetry_last_activity[128];
 static char telemetry_pre_pause_activity[128];
@@ -635,7 +635,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     n64c_set_present(present,NULL);
     unlock.on=0;unlock.live=0;unlock.hz=0;menu_boost=0;
     present_now=present_next=(N64cPresentationSettings){.cap_policy=N64C_CAP_AUTO};
-    present_pending=live_running=0;display_mode=N64C_WIN_WINDOWED;display_widescreen=1;display_scale=100;
+    present_pending=live_running=0;display_mode=N64C_WIN_WINDOWED;display_aspect_ratio=N64C_ASPECT_AUTO;display_scale=100;
 #if defined(__ANDROID__)
     display_mode=N64C_WIN_FULLSCREEN;
 #endif
@@ -650,7 +650,7 @@ static void display_realized(N64cDisplaySettings *out,int fallback_scale)
 {
     u32 window_w=0,window_h=0,render_w=0,render_h=0;
     n64c_f3d_sizes(frame.f3d,&window_w,&window_h,&render_w,&render_h);
-    out->fullscreen=display_mode;out->widescreen=display_widescreen;
+    out->fullscreen=display_mode;out->aspect_ratio=display_aspect_ratio;
     out->width=window_w;out->height=window_h;
     (void)fallback_scale;
     out->render_scale=display_scale;
@@ -660,8 +660,8 @@ static void display_realized(N64cDisplaySettings *out,int fallback_scale)
 bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings *effective,char *error,size_t capacity)
 {
     if (!frame.f3d) { snprintf(error,capacity,"the window is not open");return false; }
-    if (requested->widescreen!=0 && requested->widescreen!=1) {
-        snprintf(error,capacity,"settings: invalid r_widescreen");
+    if (requested->aspect_ratio<N64C_ASPECT_AUTO || requested->aspect_ratio>N64C_ASPECT_MAX) {
+        snprintf(error,capacity,"settings: invalid r_aspectRatio");
         return false;
     }
     int scale=requested->render_scale;
@@ -674,8 +674,8 @@ bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings
         return false;
     display_mode=requested->fullscreen;
     display_scale=scale;
-    display_widescreen=requested->widescreen;
-    n64c_f3d_widescreen(frame.f3d,display_widescreen);
+    display_aspect_ratio=requested->aspect_ratio;
+    n64c_f3d_aspect_ratio(frame.f3d,display_aspect_ratio);
     if (present_now.vsync) {
         pacing.refresh=n64c_f3d_refresh_hz(frame.f3d);
     }
@@ -877,8 +877,8 @@ void n64c_boot_frame_options(const N64cOptions *now)
         if (!n64c_display_apply(&now->display,&effective,error,sizeof error))
             fprintf(stderr,"boot-options: start display refused: %s\n",error);
     } else {
-        display_widescreen=now->display.widescreen;
-        n64c_f3d_widescreen(frame.f3d,display_widescreen);
+        display_aspect_ratio=now->display.aspect_ratio;
+        n64c_f3d_aspect_ratio(frame.f3d,display_aspect_ratio);
     }
     if (n64c_options_video_features() & N64C_VIDEO_ADVANCED) {
         unsigned levels=0;
@@ -1576,11 +1576,14 @@ size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
     }
     int n=0;
     if (win_w && win_h) {
+        static const char *const aspects[]={"auto","4:3","16:9","16:10","21:9"};
+        const int aspect_idx = (display_aspect_ratio >= 0 && display_aspect_ratio <= N64C_ASPECT_MAX)
+            ? display_aspect_ratio : 0;
         n=snprintf(out,cap,
                    "  GPU: %s\n"
-                   "  Display: %s %ux%u (render %ux%u, scale %d%%) | refresh=%u Hz | widescreen=%s | vsync=%s\n",
+                   "  Display: %s %ux%u (render %ux%u, scale %d%%) | refresh=%u Hz | aspect=%s | vsync=%s\n",
                    gpu,modes[display_mode%3],win_w,win_h,ren_w,ren_h,display_scale,hz,
-                   display_widescreen ? "on" : "off",present_now.vsync ? "on" : "off");
+                   aspects[aspect_idx],present_now.vsync ? "on" : "off");
     } else {
         n=snprintf(out,cap,"  GPU: %s\n  Display: not opened\n",gpu);
     }

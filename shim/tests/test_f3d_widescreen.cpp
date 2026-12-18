@@ -629,10 +629,10 @@ void hud_scissors_open_toward_the_shift()
 
 void menu_catalog_uses_owner_and_context()
 {
-    constexpr int native[] = {20001, 20002, 20003, 20004, 20005, 20007, 20013, 20016,
+    constexpr int native[] = {20001, 20002, 20003, 20004, 20005, 20007, 20013,
                               20017, 20018, 20020, 20021, 20022, 20023, 20028};
     constexpr int pause[] = {-1, 1, 4, 5, 6, 11, 12, 13, 14, 22, 23, 28, 29, 31, 32,
-                             20001, 20002, 20003, 20004, 20005, 20007, 20013, 20016, 20017, 20020, 20022, 20023, 20028};
+                             20001, 20002, 20003, 20004, 20005, 20007, 20013, 20017, 20020, 20022, 20023, 20028};
     for (int owner = 0; owner <= 33; ++owner) {
         const auto config = N64c::MenuConfig(N64C_MENU_MAIN, owner);
         check(config.registered && owner == config.owner && *config.name,
@@ -662,7 +662,7 @@ void menu_catalog_uses_owner_and_context()
     check(N64c::MenuConfig(0, 20002).owner == -1 && N64c::MenuConfig(0, 20002).backdrop == N64c::LiveWorld,
           "gameplay ignores a stale owner");
     for (unsigned context : {0u, (unsigned)N64C_MENU_MAIN, (unsigned)N64C_MENU_PAUSE}) {
-        for (int owner : {1, 3, 20002, 20005, 20016}) {
+        for (int owner : {1, 3, 20002, 20005, 20017}) {
             for (int enhanced : {0, 1}) {
                 for (int remastered : {0, 1}) {
                     for (int widescreen : {0, 1}) {
@@ -1687,8 +1687,35 @@ void menu_frame_side_alpha_propagates_with_widget_fade()
           "MenuBackdropFromArt propagates widget opacity for synchronized Title fade");
 }
 
+void aspect_ratio_fit_and_menu_frame_tests()
+{
+    using namespace N64c;
+    // AUTO matches full window on any aspect.
+    const auto a = FitAspectRect(1920, 1080, kAspectAuto);
+    check(a.x == 0 && a.y == 0 && a.width == 1920 && a.height == 1080, "AUTO fills full 16:9 window");
+    // 4:3 inside 16:9 -> pillarboxed 1440x1080 centered at x=240.
+    const auto b = FitAspectRect(1920, 1080, kAspect4x3);
+    check(b.x == 240 && b.y == 0 && b.width == 1440 && b.height == 1080, "4:3 pillarboxes cleanly inside 16:9");
+    // 21:9 inside 16:9 -> letterboxed 1920x823 centered vertically.
+    const auto c = FitAspectRect(1920, 1080, kAspect21x9);
+    check(c.x == 0 && c.width == 1920 && c.height == 823 && c.y == (1080 - 823) / 2,
+          "21:9 letterboxes cleanly inside 16:9");
+    // 16:10 inside 16:9 -> pillarboxed 1728x1080 centered at x=96.
+    const auto d = FitAspectRect(1920, 1080, kAspect16x10);
+    check(d.x == 96 && d.y == 0 && d.width == 1728 && d.height == 1080, "16:10 pillarboxes cleanly inside 16:9");
+    // 16:9 inside 4:3 -> letterboxed 1024x576 centered at y=96.
+    const auto e = FitAspectRect(1024, 768, kAspect16x9);
+    check(e.x == 0 && e.y == 96 && e.width == 1024 && e.height == 576, "16:9 letterboxes cleanly inside 4:3");
+    // FrameMenuInRect constrains menu destination to the chosen aspect rect.
+    const auto m = FrameMenuInRect(c, 1920, 888, WideFrameSpan(0.0f, 1920.0f, 1920.0f, WideScaleX(1920, 823)), true);
+    check(m.destination.x == c.x && m.destination.y == c.y && m.destination.width == c.width &&
+              m.destination.height == c.height,
+          "FrameMenuInRect places menu inside chosen aspect rect");
+}
+
 int main()
 {
+    aspect_ratio_fit_and_menu_frame_tests();
     title_cover_fade_tracks_full_screen_fills_and_blends();
     menu_frame_side_alpha_propagates_with_widget_fade();
     menu_page_frame_covers_top_and_bottom_edges_at_4_3_and_16_9();

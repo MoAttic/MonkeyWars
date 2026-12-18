@@ -37,7 +37,7 @@ void Persist_NextCapture(N64cBind bind);
 /* ---- the pages (persist_pages.c) ---- */
 enum { PERSIST_GO_BACK_ROW = -1 };
 /* The confirmation pages, as code/ui/native_options.c numbers them (asserted there). */
-enum { PERSIST_PAGE_BINDINGS = 20003, PERSIST_PAGE_BINDINGS_RESET = 20013, PERSIST_PAGE_FIDELITY_RESET = 20016 };
+enum { PERSIST_PAGE_BINDINGS = 20003, PERSIST_PAGE_BINDINGS_RESET = 20013 };
 /* What a row of a page is, for the guard that every setting row is checked:
  *   SETTING  a value the player changes (lists, bars, Pak and mod rows, the assignment's value rows)
  *   ACTION   a row that opens a page or a screen, or runs an action (checked by caption when it changes settings)

@@ -629,8 +629,10 @@ int main(void)
     check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 2, .action = N64C_ACT_CUP, .slot = 3, .bind = home}, error) == N64C_ASK_REFUSED,
           "a player with no pad has no gamepad scheme to edit");
     check(native_request((N64cControlEdit){.kind = N64C_CONTROL_BIND, .player = 1, .action = N64C_ACT_CLEFT, .slot = 2,
-                                           .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == N64C_ASK_REFUSED,
-          "a bind held twice in one pad scheme is refused");
+                                           .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == N64C_ASK_APPLIED &&
+              n64c_binds_pad_find(&window_binds, "pad:bb:1")->map.slot[N64C_ACT_CLEFT][0].code == SDL_GAMEPAD_BUTTON_TOUCHPAD &&
+              n64c_binds_pad_find(&window_binds, "pad:bb:1")->map.slot[N64C_ACT_Z][1].kind == N64C_BIND_NONE,
+          "rebinding a held pad button inside one pad scheme auto-clears the old slot");
     N64cBinds after_edit = window_binds;
     check(writes == staged_writes, "refused and accepted edits alike leave the disk alone while the page is open");
     In_NativeBindingMenuView(false);
@@ -669,12 +671,18 @@ int main(void)
           "scheme edit updates keyboard and mouse");
     N64cControlEdit kbm_dup = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 1,
                                .bind = {N64C_BIND_KEY, 0, SDL_SCANCODE_Y}, .scheme = "kbm"};
-    check(native_request(kbm_dup, error) == N64C_ASK_REFUSED && strstr(error, "conflict with"),
-          "conflict inside keyboard and mouse scheme is refused");
+    check(native_request(kbm_dup, error) == N64C_ASK_APPLIED &&
+              window_binds.player[0].slot[N64C_ACT_B][1].code == SDL_SCANCODE_Y &&
+              window_binds.player[0].slot[N64C_ACT_A][1].kind == N64C_BIND_NONE,
+          "conflict inside keyboard and mouse scheme auto-clears the prior action");
     N64cControlEdit kbm_wrong = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 2,
                                  .bind = home, .scheme = "kbm"};
     check(native_request(kbm_wrong, error) == N64C_ASK_REFUSED, "gamepad slot is refused on kbm scheme");
-    N64cControlEdit pad_a_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_CUP, .slot = 3,
+    N64cControlEdit pad_back_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 3,
+                                     .bind = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_BACK}, .scheme = "pad:aa:1"};
+    check(native_request(pad_back_edit, error) == N64C_ASK_APPLIED,
+          "SDL_GAMEPAD_BUTTON_BACK binds and serializes cleanly without invalid pad control");
+    N64cControlEdit pad_a_edit = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_Z, .slot = 3,
                                   .bind = home, .scheme = "pad:aa:1"};
     N64cControlEdit pad_b_edit = {.kind = N64C_CONTROL_BIND, .player = 1, .action = N64C_ACT_CDOWN, .slot = 3,
                                   .bind = home, .scheme = "pad:bb:1"};
@@ -684,10 +692,14 @@ int main(void)
               native_request(pad_b_edit, error) == N64C_ASK_APPLIED &&
               native_request(pad_off_edit, error) == N64C_ASK_APPLIED,
           "separate pad schemes including an unplugged pad accept the same button without cross scheme conflict");
-    N64cControlEdit pad_a_dup = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_CDOWN, .slot = 3,
+    N64cControlEdit pad_a_dup = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_B, .slot = 3,
                                  .bind = home, .scheme = "pad:aa:1"};
-    check(native_request(pad_a_dup, error) == N64C_ASK_REFUSED && strstr(error, "conflict with"),
-          "duplicate button inside one pad scheme is refused");
+    const N64cPadScheme *pad_a_after_dup;
+    check(native_request(pad_a_dup, error) == N64C_ASK_APPLIED &&
+              (pad_a_after_dup = n64c_binds_pad_find(&window_binds, "pad:aa:1")) != NULL &&
+              pad_a_after_dup->map.slot[N64C_ACT_B][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
+              pad_a_after_dup->map.slot[N64C_ACT_Z][1].kind == N64C_BIND_NONE,
+          "duplicate button inside one pad scheme auto-clears the prior action");
     N64cControlEdit pad_wrong = {.kind = N64C_CONTROL_BIND, .player = 0, .action = N64C_ACT_A, .slot = 0,
                                  .bind = {N64C_BIND_KEY, 0, SDL_SCANCODE_Y}, .scheme = "pad:aa:1"};
     check(native_request(pad_wrong, error) == N64C_ASK_REFUSED, "keyboard slot is refused on pad scheme");
@@ -697,12 +709,12 @@ int main(void)
     const N64cPadScheme *after_pad_reset_b = n64c_binds_pad_find(&window_binds, "pad:bb:1");
     check(after_pad_reset_a && !memcmp(&after_pad_reset_a->map, &position, sizeof position) &&
               after_pad_reset_b && after_pad_reset_b->map.slot[N64C_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1 &&
-              window_binds.player[0].slot[N64C_ACT_A][1].code == SDL_SCANCODE_Y,
+              window_binds.player[0].slot[N64C_ACT_B][1].code == SDL_SCANCODE_Y,
           "resetting pad A restores pad A only and leaves pad B and kbm untouched");
     N64cControlEdit kbm_reset = {.kind = N64C_CONTROL_RESET, .scheme = "kbm"};
     check(native_request(kbm_reset, error) == N64C_ASK_APPLIED, "focused kbm reset applies");
     after_pad_reset_b = n64c_binds_pad_find(&window_binds, "pad:bb:1");
-    check(window_binds.player[0].slot[N64C_ACT_A][1].kind == N64C_BIND_NONE &&
+    check(window_binds.player[0].slot[N64C_ACT_B][1].kind == N64C_BIND_NONE &&
               after_pad_reset_b && after_pad_reset_b->map.slot[N64C_ACT_CDOWN][1].code == SDL_GAMEPAD_BUTTON_MISC1,
           "resetting kbm restores kbm only and leaves pad schemes untouched");
 
@@ -1140,25 +1152,25 @@ static void display_archive_round_trip(void) {
         Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
         check(load_settings(&settings, &options), "the entry loads the display archive");
         if (restarting) {
-            check(options.display.widescreen == 0 && options.presentation.unlock == 1 &&
+            check(options.display.aspect_ratio == N64C_ASPECT_4_3 && options.presentation.unlock == 1 &&
                   options.presentation.cap_policy == N64C_CAP_FIXED && options.presentation.cap_hz == 120 &&
-                  options.presentation.vsync == 1, "fresh entry restores widescreen, cap and vsync");
+                  options.presentation.vsync == 1, "fresh entry restores aspect ratio, cap and vsync");
         } else {
-            check(options.display.widescreen == 1 && !Com_CvarSet(&common.cvars, CL_WIDESCREEN, "2"),
-                  "widescreen defaults on and accepts only 0 or 1");
+            check(options.display.aspect_ratio == N64C_ASPECT_AUTO && !Com_CvarSet(&common.cvars, CL_ASPECT_RATIO, "5"),
+                  "aspect ratio defaults to AUTO and accepts only 0..4");
             observe_settings(&settings, &options);
-            options.display.widescreen = 0;
+            options.display.aspect_ratio = N64C_ASPECT_4_3;
             options.presentation = (N64cPresentationSettings){.unlock = 1, .vsync = 1,
                 .cap_policy = N64C_CAP_FIXED, .cap_hz = 120};
             fail_write = true;
             check(!request_settings(&settings, &options, &effective, error, sizeof error) &&
-                  settings.effective.display.widescreen == 1 &&
-                  !strcmp(Com_CvarFind(&common.cvars, CL_WIDESCREEN)->value, "1"),
-                  "failed archive restores widescreen and its cvar");
+                  settings.effective.display.aspect_ratio == N64C_ASPECT_AUTO &&
+                  !strcmp(Com_CvarFind(&common.cvars, CL_ASPECT_RATIO)->value, "0"),
+                  "failed archive restores aspect ratio and its cvar");
             fail_write = false;
             check(request_settings(&settings, &options, &effective, error, sizeof error) &&
-                  effective.display.widescreen == 0 && strstr(disk, "seta r_widescreen \"0\""),
-                  "bound host saves effective widescreen off to monkeywars.cfg");
+                  effective.display.aspect_ratio == N64C_ASPECT_4_3 && strstr(disk, "seta r_aspectRatio \"1\""),
+                  "bound host saves effective aspect ratio 4:3 to monkeywars.cfg");
         }
         Com_Shutdown(&common);
     }

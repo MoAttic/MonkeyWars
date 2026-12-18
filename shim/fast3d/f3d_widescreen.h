@@ -73,6 +73,37 @@ struct PresentRect {
     uint32_t x, y, width, height; // GL bottom-left coordinates
 };
 
+inline constexpr int kAspectAuto = 0;
+inline constexpr int kAspect4x3 = 1;
+inline constexpr int kAspect16x9 = 2;
+inline constexpr int kAspect16x10 = 3;
+inline constexpr int kAspect21x9 = 4;
+
+inline PresentRect FitAspectRect(uint32_t width, uint32_t height, int aspect_mode)
+{
+    if (!width || !height || aspect_mode == kAspectAuto)
+        return {0, 0, width, height};
+    uint32_t num = 0, den = 0;
+    switch (aspect_mode) {
+    case kAspect4x3:   num = 4;  den = 3;  break;
+    case kAspect16x9:  num = 16; den = 9;  break;
+    case kAspect16x10: num = 16; den = 10; break;
+    case kAspect21x9:  num = 21; den = 9;  break;
+    default: return {0, 0, width, height};
+    }
+    const uint64_t lhs = (uint64_t)width * den;
+    const uint64_t rhs = (uint64_t)height * num;
+    if (lhs > rhs) {
+        const uint32_t fitted_w = std::max<uint32_t>(1, (uint32_t)((rhs + den / 2) / den));
+        return {(width - fitted_w) / 2, 0, fitted_w, height};
+    }
+    if (lhs < rhs) {
+        const uint32_t fitted_h = std::max<uint32_t>(1, (uint32_t)((lhs + num / 2) / num));
+        return {0, (height - fitted_h) / 2, width, fitted_h};
+    }
+    return {0, 0, width, height};
+}
+
 inline PresentRect FitPresentation(uint32_t width, uint32_t height, bool widescreen, bool fill, bool mobile)
 {
     if (fill)
@@ -129,6 +160,21 @@ inline MenuPresentation FrameMenu(uint32_t width, uint32_t height, uint32_t sour
     const auto x = (uint32_t)std::clamp(std::lround(art.x), 0L, (long)source_width);
     const auto end = (uint32_t)std::clamp(std::lround(art.x + art.w), (long)x, (long)source_width);
     return {{x, 0, end - x, source_height}, FitPresentation(width, height, false, false, true)};
+}
+
+// Frame a menu inside a target aspect viewport (FitAspectRect) so pillarboxed/letterboxed aspect ratios
+// constrain both menus and 3D gameplay cleanly inside the chosen box.
+inline MenuPresentation FrameMenuInRect(const PresentRect& viewport, uint32_t source_width, uint32_t source_height,
+                                        WideSpan art, bool full)
+{
+    if (full)
+        return {{0, 0, source_width, source_height}, viewport};
+    const auto x = (uint32_t)std::clamp(std::lround(art.x), 0L, (long)source_width);
+    const auto end = (uint32_t)std::clamp(std::lround(art.x + art.w), (long)x, (long)source_width);
+    PresentRect dest = FitPresentation(viewport.width, viewport.height, false, false, true);
+    dest.x += viewport.x;
+    dest.y += viewport.y;
+    return {{x, 0, end - x, source_height}, dest};
 }
 
 // The game draws a one-row black viewport outline into its color buffer.

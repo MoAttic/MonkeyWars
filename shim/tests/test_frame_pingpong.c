@@ -102,6 +102,7 @@ void n64c_f3d_overlay(N64cF3d *f, const char *text, int selected_line, int max_s
 }
 int n64c_f3d_is_software(const N64cF3d *f) { (void)f; return 0; }
 int n64c_f3d_last_deferred(const N64cF3d *f) { (void)f; return 0; }
+void n64c_f3d_aspect_ratio(N64cF3d *f, int mode) { (void)f; (void)mode; }
 void n64c_f3d_widescreen(N64cF3d *f, int on) { (void)f; (void)on; }
 void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES], uint64_t all[N64C_FLUSH_CAUSES])
 {

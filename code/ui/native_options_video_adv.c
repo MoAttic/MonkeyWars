@@ -93,6 +93,17 @@ static void dyn_light_write(N64cOptions *options, int choice)
 static int window_read(const N64cOptions *options) { return options->display.fullscreen; }
 static void window_write(N64cOptions *options, int value) { options->display.fullscreen = value; }
 static const char *const k_window_modes[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", NULL}; /* N64C_WIN_* order */
+static const char *const k_aspect_ratios[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", NULL}; /* N64C_ASPECT_* order */
+static int aspect_read(const N64cOptions *options)
+{
+    return options->display.aspect_ratio >= N64C_ASPECT_AUTO && options->display.aspect_ratio <= N64C_ASPECT_MAX
+        ? options->display.aspect_ratio : N64C_ASPECT_AUTO;
+}
+static void aspect_write(N64cOptions *options, int value)
+{
+    options->display.aspect_ratio = value >= N64C_ASPECT_AUTO && value <= N64C_ASPECT_MAX
+        ? value : N64C_ASPECT_AUTO;
+}
 
 static const char *const k_hud_layouts[] = {"CORNERS", "CENTRE", NULL};
 static const char *const k_cursor_styles[] = {"SYSTEM", "STYLIZED", NULL};
@@ -268,6 +279,8 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
     {.kind = ROW_LIST, .section = 0, .caption = "DISPLAY MODE:", .values = k_window_modes, .what = N64C_DO_WINDOW,
      .read = window_read, .write = window_write},
     {.kind = ROW_RESOLUTION, .section = 0, .caption = "RESOLUTION:", .what = N64C_DO_WINDOW},
+    {.kind = ROW_LIST, .section = 0, .caption = "ASPECT RATIO:", .values = k_aspect_ratios,
+     .what = N64C_DO_ASPECT_RATIO, .read = aspect_read, .write = aspect_write},
     {.kind = ROW_LIST, .section = 0, .caption = "FRAME RATE:", .values = k_frame_rates, .what = N64C_DO_PRESENTATION,
      .read = rate_read, .write = rate_write, .requires = N64C_VIDEO_FRAME_RATE, .other_label = rate_other_label},
     {.kind = ROW_LIST, .section = 0, .caption = "VSYNC:", .values = k_sync_modes, .what = N64C_DO_PRESENTATION,

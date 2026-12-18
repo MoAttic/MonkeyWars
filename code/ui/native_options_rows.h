@@ -5,8 +5,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ui/n64c_textmeasure.h"
 #include "../game/include/PORT/NATIVE_OPTIONS.H"
+extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 
 /* Every archive widget begins with this header. Coordinates are relative to the parent. */
 typedef struct OptNode OptNode;
@@ -312,6 +314,35 @@ static inline void options_set_back_caption(OptText *caption, s16 width)
     caption->align = (u8)((caption->align & ~ALIGN_MASK) | ALIGN_CENTRE);
 }
 
+/* Show GO BACK or GO BACK* without shifting "GO BACK" left when the asterisk toggles.
+ * Expanding the centred text box width by (dirty_w - clean_w) leaves n64c_text_left at the exact same pixel. */
+static inline void options_show_back_caption(OptText *caption, s16 button_w, int dirty)
+{
+    const char *text = dirty ? options_back_dirty_caption : options_back_caption;
+    int dirty_pad = 0;
+    const s8 base_font = (s8)caption->font;
+    if (dirty && base_font >= 0) {
+        const int clean_w = Node_MeasureTextPrefix(base_font, (u8 *)options_back_caption,
+                                                   (s32)strlen(options_back_caption));
+        const int dirty_w = Node_MeasureTextPrefix(base_font, (u8 *)options_back_dirty_caption,
+                                                   (s32)strlen(options_back_dirty_caption));
+        if (dirty_w > clean_w) dirty_pad = dirty_w - clean_w;
+    }
+    int needed = button_w;
+    const s8 fonts[] = {(s8)caption->font, (s8)caption->focus_font, (s8)caption->off_font};
+    for (size_t i = 0; i < sizeof fonts / sizeof *fonts; ++i) {
+        if (fonts[i] < 0) continue;
+        const int measured = Node_MeasureTextPrefix(fonts[i], (u8 *)text, (s32)strlen(text));
+        if (measured + 2 > needed) needed = measured + 2;
+    }
+    options_set_back_caption(caption, (s16)(needed > button_w ? needed : button_w + dirty_pad));
+    opt_set_text(caption, text);
+    if (needed > button_w) {
+        caption->node.x = (s16)((button_w - needed) / 2);
+        caption->node.scale_x = (float)(button_w - 2) / (float)needed;
+    }
+}
+
 typedef struct {
     int label_x;
     int label_w;
@@ -455,8 +486,8 @@ static inline void options_game_choose(N64cOptions *options, int setting, int va
     if (options_session_unchosen(setting, value)) options->game.chosen &= ~(1u << setting);
     else options->game.chosen |= 1u << setting;
 }
-enum { OPT_VIDEO_DISPLAY_FIRST = 0, OPT_VIDEO_MONITOR = 4, OPT_VIDEO_GRAPHICS_FIRST = 5, OPT_VIDEO_INTERFACE_FIRST = 12,
-       OPT_VIDEO_ROWS = 16 };
+enum { OPT_VIDEO_DISPLAY_FIRST = 0, OPT_VIDEO_ASPECT = 2, OPT_VIDEO_MONITOR = 5, OPT_VIDEO_GRAPHICS_FIRST = 6,
+       OPT_VIDEO_INTERFACE_FIRST = 13, OPT_VIDEO_ROWS = 17 };
 extern const OptRow k_video_rows[OPT_VIDEO_ROWS];
 /* Sound Options: the music and sound bars, the way into Audio Output, Back. Audio Output: device, layout, spatial, Back. */
 enum { OPT_SOUND_MUSIC = 0, OPT_SOUND_EFFECTS = 1, OPT_SOUND_OUTPUT_OPEN = 2, OPT_SOUND_ROWS = 4 };

@@ -79,6 +79,8 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     // Mode and scale together: both take, or the window is back at its prior mode, size and scale.
     bool SetDisplay(int mode, uint32_t width, uint32_t height, int percent, std::string& error);
     int RenderScale() const { return mRenderScale; }
+    void SetAspectRatio(int mode) { mAspectRatio = mode; }
+    int AspectRatio() const { return mAspectRatio; }
     // r_display: the monitor Fullscreen and Borderless Window cover. Windowed mode ignores it, so the window stays
     // wherever the user dragged it. A monitor that is not connected falls back to the primary. Switching while in
     // Fullscreen or Borderless Window moves the window onto the monitor and reads its modes again.
@@ -134,6 +136,7 @@ class F3dWindow final : public Fast::GfxWindowBackend {
     F3dRegistry mRegistry{};
     F3dSelection mSelection{};
     int mRenderScale = 100;
+    int mAspectRatio = 0;                         // N64C_ASPECT_* in force
     int mMode = 0;                                // N64C_WIN_* in force
     SDL_Window* mWindow = nullptr;
     SDL_GLContext mContext = nullptr;

@@ -63,7 +63,9 @@ static inline const char *n64c_control_action_label(int layout, int action)
     static const char *const move[] = {"MOVE FORWARD", "MOVE BACK", "STRAFE LEFT", "STRAFE RIGHT"};
     static const char *const digital_look[] = {"LOOK UP STEP", "LOOK DOWN STEP", "TURN LEFT STEP", "TURN RIGHT STEP"};
     if (layout == BIND_PC) {
-        if (action == N64C_ACT_L || action == N64C_ACT_DUP) return NULL;
+        if (action == N64C_ACT_L || action == N64C_ACT_DUP ||
+            (action >= N64C_ACT_CUP && action <= N64C_ACT_CRIGHT))
+            return NULL;
         if (action == N64C_ACT_DDOWN) return "USE ITEM";
     }
     if (action >= N64C_ACT_A && action <= N64C_ACT_START)

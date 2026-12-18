@@ -519,7 +519,6 @@ size_t Persist_ConfigureCaptions(const char **captions, size_t capacity)
 
 _Static_assert((int)PERSIST_PAGE_BINDINGS == (int)OPT_PAGE_BINDINGS &&
                    (int)PERSIST_PAGE_BINDINGS_RESET == (int)OPT_PAGE_BINDINGS_RESET &&
-                   (int)PERSIST_PAGE_FIDELITY_RESET == (int)OPT_PAGE_FIDELITY_RESET &&
                    (int)PERSIST_PAGE_APPLY_CHANGES == (int)OPT_PAGE_APPLY_CHANGES &&
                    (int)PERSIST_YES == (int)CONFIRM_ANSWER_YES && (int)PERSIST_NO == (int)CONFIRM_ANSWER_NO &&
                    (int)PERSIST_B == (int)CONFIRM_ANSWER_BACK,

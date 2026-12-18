@@ -46,7 +46,7 @@ static void start(int mobile)
 static void screen_registry_declares_kinds_and_needs(void)
 {
     const int owners[] = {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-                          25, 26, 27, 28, 29, 30, 31, 32, 33, 20001, 20002, 20003, 20004, 20005, 20007, 20013, 20016,
+                          25, 26, 27, 28, 29, 30, 31, 32, 33, 20001, 20002, 20003, 20004, 20005, 20007, 20013,
                           20017, 20018, 20020, 20021, 20022, 20023, 20027, 20028, 20030};
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
         const N64cScreen *screen = n64c_screen_find(owners[i]);
@@ -205,11 +205,11 @@ static void presentation_report_tracks_screen_owner(void)
     n64c_menu_configure(&options, 0, &caps);
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 3, 2);
     state = n64c_menu_presentation();
-    Test_Check(state.context == N64C_MENU_MAIN && state.owner == 3 && !state.enhanced,
-               "the report carries the applied Enhanced Menus setting");
+    Test_Check(state.context == N64C_MENU_MAIN && state.owner == 3 && state.enhanced,
+               "Enhanced Menus stays permanently on even if legacy options carried 0");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 20, 1);
-    Test_Check(!n64c_menu_rock_backdrop() && !n64c_menu_suppress_team_wheels(1),
-               "Enhanced Menus off keeps original overscan bars and original team wheel behavior");
+    Test_Check(n64c_menu_rock_backdrop() && n64c_menu_suppress_team_wheels(1),
+               "Enhanced Menus stays active on rock backdrops and team wheels");
     options.enhanced_menus = 1;
     options.remastered_look = 0;
     n64c_menu_configure(&options, 0, &caps);
@@ -281,7 +281,7 @@ static void seam_tests(void)
     Test_Check(!n64c_settings_load(&back) && host.loads == 1 && !memcmp(&back, &o, sizeof o),
                "the load callback is used at startup, and may have no config");
     host.stored = o;
-    host.stored.display = (N64cDisplaySettings){.fullscreen = N64C_WIN_BORDERLESS, .width = 1280, .height = 720, .render_scale = 50, .widescreen = 1};
+    host.stored.display = (N64cDisplaySettings){.fullscreen = N64C_WIN_BORDERLESS, .width = 1280, .height = 720, .render_scale = 50, .aspect_ratio = N64C_ASPECT_AUTO};
     host.stored.presentation.unlock = 1;
     host.has_config = 1;
     Test_Check(n64c_settings_load(&back) && host.loads == 2 && !memcmp(&back, &host.stored, sizeof back),
@@ -427,7 +427,7 @@ static void presentation_tests(void)
     caps.vsync_available = caps.unlock_available = 1;
 
     /* the startup readback: observe hands the host the realized options, and without a host it is nothing */
-    o.display = (N64cDisplaySettings){.fullscreen = N64C_WIN_BORDERLESS, .width = 1920, .height = 1080, .render_scale = 100, .widescreen = 1};
+    o.display = (N64cDisplaySettings){.fullscreen = N64C_WIN_BORDERLESS, .width = 1920, .height = 1080, .render_scale = 100, .aspect_ratio = N64C_ASPECT_AUTO};
     n64c_settings_observe(&o);
     Test_Check(host.observed == 1 && host.seen.display.width == 1920 && host.seen.display.fullscreen == N64C_WIN_BORDERLESS,
                "observe reaches the bound host with the realized options");
@@ -563,18 +563,19 @@ static void ask_tests(void)
                host.stored.display.width == priorWidth && host.stored.display.height == priorHeight,
                "refusal restores both applied and saved dimensions");
     host.refuse = false;
-    Test_Check(want.display.widescreen == 1, "widescreen is on by default");
-    want.display.widescreen = 0;
+    Test_Check(want.display.aspect_ratio == N64C_ASPECT_AUTO, "aspect ratio defaults to AUTO");
+    want.display.aspect_ratio = N64C_ASPECT_4_3;
     n64c_options_ask(&want, N64C_DO_WINDOW);
-    Test_Check((n64c_menu_take(&now) & N64C_DO_WINDOW) && now.display.widescreen == 0 &&
-                   n64c_options_answer(NULL, 0) == N64C_ASK_APPLIED, "widescreen off reaches the host");
+    Test_Check((n64c_menu_take(&now) & N64C_DO_WINDOW) && now.display.aspect_ratio == N64C_ASPECT_4_3 &&
+                   n64c_options_answer(NULL, 0) == N64C_ASK_APPLIED, "aspect ratio 4:3 reaches the host");
     n64c_options_default(&now);
-    Test_Check(n64c_settings_load(&now) && now.display.widescreen == 0, "reload keeps widescreen off");
-    want.display.widescreen = 1;
+    Test_Check(n64c_settings_load(&now) && now.display.aspect_ratio == N64C_ASPECT_4_3, "reload keeps 4:3 aspect ratio");
+    want.display.aspect_ratio = N64C_ASPECT_21_9;
     host.refuse = true;
     n64c_options_ask(&want, N64C_DO_WINDOW);
-    Test_Check(n64c_menu_take(&now) == 0 && now.display.widescreen == 0 && host.stored.display.widescreen == 0 &&
-                   n64c_options_answer(NULL, 0) == N64C_ASK_REFUSED, "refusal preserves applied and stored widescreen");
+    Test_Check(n64c_menu_take(&now) == 0 && now.display.aspect_ratio == N64C_ASPECT_4_3 &&
+                   host.stored.display.aspect_ratio == N64C_ASPECT_4_3 &&
+                   n64c_options_answer(NULL, 0) == N64C_ASK_REFUSED, "refusal preserves applied and stored aspect ratio");
     n64c_settings_unbind();
 }
 
@@ -1142,7 +1143,7 @@ static void launch_defaults_tests(void)
     Test_Check(fresh.presentation.unlock == 1 && fresh.presentation.vsync == 1 &&
                    fresh.presentation.cap_policy == N64C_CAP_AUTO && fresh.presentation.cap_hz == 0,
                "launch defaults: framerate unlock on, vsync on, automatic cap");
-    Test_Check(fresh.display.widescreen == 1, "launch defaults: widescreen on");
+    Test_Check(fresh.display.aspect_ratio == N64C_ASPECT_AUTO, "launch defaults: aspect ratio AUTO");
     Test_Check(fresh.enhanced_menus == 1 && fresh.remastered_look == 1 && fresh.hud_corners == 1,
                "launch defaults: enhanced menus, remastered look and HUD corners on");
     Test_Check(fresh.advanced_video.value[N64C_DYNAMIC_LIGHTING] == 1, "launch defaults: dynamic lighting on");

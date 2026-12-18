@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
 #include <vector>
 
 static int failures = 0;
@@ -148,5 +149,66 @@ int main(int argc, char** argv)
     std::printf("modify_runs: %u pixels drawn, %u differ between adjacent and separate modifies\n", drawn, differ);
     check(drawn > 10000, "the gradient quad is on the picture");
     check(differ == 0, "adjacent and separate modifies draw the same pixels");
+
+    // The walker's side of it, on a list of its own. A menu quad stays one list for its twelve modifies, with the
+    // texture coordinates (G_MWO_POINT_ST) of its loaded slots folded into it. A model's own G_MWO_POINT_ST, alone or in
+    // a run that does not load its slot, stays in the list for the renderer: dropped, it skewed the first person
+    // Minigun's texture mapping. Nothing is allocated for it beyond the list the run already has.
+    constexpr uint32_t kWalkPhys = 0x8000u;
+    const auto op = [](const uintptr_t* c) { return (uint32_t)(c[0] >> 24); };
+    const auto walk = [&](const std::function<void(ListWriter&)>& build, N64cDlStats& stats, N64cDlArena& arena) {
+        ListWriter w(base, kWalkPhys);
+        w.cmd(0xDCu << 24 | (16 / 8 - 1) << 19 | 8, kViewport);
+        w.cmd(0xDAu << 24 | 0x38u << 16 | 0x3, kMatrix);
+        w.cmd(0xDAu << 24 | 0x38u << 16 | 0x7, kMatrix);
+        build(w);
+        w.cmd(0xDFu << 24, 0);
+        std::memset(&stats, 0, sizeof stats);
+        std::memset(&arena, 0, sizeof arena);
+        return n64c_dl_translate(&mem, kWalkPhys, &arena, &stats, nullptr);
+    };
+    {
+        N64cDlStats stats;
+        N64cDlArena arena;
+        const uintptr_t* root = walk(
+            [&](ListWriter& w) {
+                for (uint32_t s = 0; s < 4; ++s) {
+                    w.cmd(0x02u << 24 | 0x18u << 16 | s * 2, (uint32_t)(corners[s].x * 4) << 16 | (uint32_t)(corners[s].y * 4));
+                    w.cmd(0x02u << 24 | 0x10u << 16 | s * 2, corners[s].rgba);
+                    w.cmd(0x02u << 24 | 0x14u << 16 | s * 2, 0);
+                }
+            },
+            stats, arena);
+        check(root && stats.modifies == 8 && stats.modifies_dropped == 0, "menu quad: eight modifies reload their slots");
+        unsigned lists = 0, kept = 0;
+        for (uint32_t i = 3; root && i < 3 + 12; ++i) {
+            lists += op(root + 2 * i) == 0xDE;
+            kept += op(root + 2 * i) == 0x02;
+        }
+        check(lists == 1 && kept == 0, "menu quad: one list for the twelve modifies, no texture coordinate left over");
+        std::printf("modify_runs: menu quad walks into %u generated commands\n", stats.generated);
+        check(stats.generated < 40, "menu quad: the batched list stays short");
+        n64c_dl_arena_free(&arena);
+    }
+    {
+        N64cDlStats stats;
+        N64cDlArena arena;
+        const uintptr_t* root = walk(
+            [&](ListWriter& w) {
+                w.cmd(0x02u << 24 | 0x14u << 16 | 5 * 2, 0x00300050u); // alone: no run, no slot reload
+                w.cmd(0x02u << 24 | 0x18u << 16 | 7 * 2, (uint32_t)(100 * 4) << 16 | 50 * 4);
+                w.cmd(0x02u << 24 | 0x14u << 16 | 9 * 2, 0x00110022u); // in the run, slot 9 not loaded by it
+                w.cmd(0x02u << 24 | 0x10u << 16 | 7 * 2, 0xAABBCCDDu);
+            },
+            stats, arena);
+        check(root != nullptr, "model ST: walks");
+        if (root) {
+            check(op(root + 6) == 0x02 && root[7] == 0x00300050u, "model ST: a standalone one is kept for the renderer");
+            check(op(root + 8) == 0xDE, "model ST: the position and colour modify of slot 7 are one list");
+            check(op(root + 10) == 0x02 && root[11] == 0x00110022u, "model ST: one on a slot the run does not load is kept");
+            check(op(root + 12) == 0x00, "model ST: the run's other modifies are still folded into its list");
+        }
+        n64c_dl_arena_free(&arena);
+    }
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

@@ -138,7 +138,7 @@ void *Node_ReadArchiveEntryCopy(s32 index) {
 #line 74
     XStdio_CloseStream();
 #line 75
-    Node_RelocateWidgetTree(data, data, g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
+    Node_RelocateWidgetTree(data, GUEST_WORD(int, data), g_frontendResourceState.Screen[index].offset - g_frontendResourceState.Screen[0].offset ENTRY_BYTES(index));
 #line 76
     return data;
 #endif

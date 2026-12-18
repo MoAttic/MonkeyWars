@@ -425,7 +425,7 @@ if(RAGE_N64COMPAT_ONLY)
     if(RAGE_DECOMP_SRC)
         # The original-C boot still needs archived engine config before selecting RDRAM.
         add_library(rw_common STATIC code/qcommon/com_main.c code/qcommon/com_cvar.c
-            code/qcommon/com_cmd.c code/qcommon/com_tick.c code/qcommon/com_sim.c code/qcommon/com_cmdstream.c code/qcommon/com_rollback.c code/qcommon/com_file.c)
+            code/qcommon/com_cmd.c code/qcommon/com_tick.c code/qcommon/com_sim.c code/qcommon/com_cmdstream.c code/qcommon/com_rollback.c code/qcommon/com_snapshot.c code/qcommon/com_file.c)
         target_include_directories(rw_common PUBLIC code)
         target_link_libraries(rw_common PUBLIC rage_vfs m)
         target_compile_features(rw_common PUBLIC c_std_23)
@@ -492,7 +492,7 @@ if(RAGE_SANITIZERS AND NOT MSVC)
     target_link_options(rage_options INTERFACE -fsanitize=address,undefined -no-pie)
 endif()
 add_library(rw_common STATIC code/qcommon/com_main.c code/qcommon/com_mem.c code/qcommon/com_cvar.c
-    code/qcommon/com_cmd.c code/qcommon/com_tick.c code/qcommon/com_sim.c code/qcommon/com_cmdstream.c code/qcommon/com_rollback.c code/qcommon/com_file.c code/qcommon/com_math.c
+    code/qcommon/com_cmd.c code/qcommon/com_tick.c code/qcommon/com_sim.c code/qcommon/com_cmdstream.c code/qcommon/com_rollback.c code/qcommon/com_snapshot.c code/qcommon/com_file.c code/qcommon/com_math.c
     code/qcommon/com_list.c)
 add_library(rw_renderer STATIC code/renderer/r_main.c code/renderer/r_frame.c code/renderer/r_ui.c code/renderer/r_interp.c)
 add_library(rw_sound STATIC code/client/snd_mix.c code/client/snd_commands.c code/client/snd_voices.c code/client/snd_emitters.c)

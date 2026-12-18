@@ -124,7 +124,8 @@ static const HarnessStep results_steps[] = {
 };
 
 /* Pause, resume from the pause menu, pause again into its tabbed options and back, then the confirmation it guards, whose
- * default answer keeps the match. The pause rows are Resume, Options and the confirmation. The tabbed options run in the
+ * default answer keeps the match. The pause rows are Resume, Options, Skip Map and the confirmation, because the Quickplay
+ * match is a Quickmatch match and keeps Skip Map. The tabbed options run in the
  * frontend's small video mode: the Pause Menu they return to, the match resumed from it and the next pause must all be
  * back at the match's screen size, or the pause panel and the match are drawn blown up. */
 static const HarnessStep pause_steps[] = {
@@ -158,7 +159,7 @@ static const HarnessStep pause_steps[] = {
     OWNER(HARNESS_OWNER_PAUSE_ROOT, "Pause Menu"),
     IDLE(40),
     SCREEN_SAME("the next Pause Menu, at the match's screen size"),
-    DOWN, DOWN,
+    DOWN, DOWN, DOWN,
     OPEN(HARNESS_A, HARNESS_OWNER_CONFIRM, "the pause menu confirmation"),
     PRESS(P1, HARNESS_A, "its default answer keeps the match"),
     MATCH_ON("still in the match"),

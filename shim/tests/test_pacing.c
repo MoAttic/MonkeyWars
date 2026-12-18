@@ -100,6 +100,16 @@ int main(void)
     CHECK(st.steps==8 && sim.tick.ticks==8);
     n64c_loop_clock_drop_steps(&sim,6);
     CHECK(sim.tick.ticks==2 && sim.tick.accumulator==0);
+    /* the idle poll period is a host constant: it carries no VI, tick or speed, and it carries into the next second */
+    {
+        struct timespec at={.tv_sec=5,.tv_nsec=100},due;
+        n64c_idle_poll_due(&at,&due);
+        CHECK(due.tv_sec==5 && due.tv_nsec==100+N64C_IDLE_POLL_NS);
+        at.tv_nsec=999999999;
+        n64c_idle_poll_due(&at,&due);
+        CHECK(due.tv_sec==6 && due.tv_nsec==N64C_IDLE_POLL_NS-1);
+        CHECK(N64C_IDLE_POLL_NS>0 && N64C_IDLE_POLL_NS<(int)n64c_vi_elapsed_ns(1,1)*2);
+    }
     printf("pacing: ok\n");
     return 0;
 }

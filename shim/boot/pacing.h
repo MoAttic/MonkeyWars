@@ -7,6 +7,18 @@
 #define N64C_BOOT_PACING_H
 #include "n64c_os.h"
 #include <stdint.h>
+#include <time.h>
+
+/* How long the loop sleeps between window event polls while the window is paused or closing and no guest or sim time
+ * runs. It is a host responsiveness period. It is not a VI, a tick or a speed multiple, so a change to the guest rate,
+ * the tick rate or the run speed never moves it. */
+enum { N64C_IDLE_POLL_NS = 16000000 };
+static inline void n64c_idle_poll_due(const struct timespec *start,struct timespec *due)
+{
+    const uint64_t ns=(uint64_t)start->tv_nsec+N64C_IDLE_POLL_NS;
+    due->tv_sec=start->tv_sec+(time_t)(ns/1000000000u);
+    due->tv_nsec=(long)(ns%1000000000u);
+}
 
 /* The guest virtual clock delivers retraces at exactly 60 Hz of guest time (core/n64c_vi.c), while the wall clock
  * paces them at OS_VI_NTSC_HZ_NUM/DEN (60000/1001 Hz). */

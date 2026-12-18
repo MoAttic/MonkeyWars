@@ -229,14 +229,14 @@ int main(void)
     osCreateThread(&th[1], 2, timer_waiter, 0, 0, 12);
     osStartThread(&th[0]); osStartThread(&th[1]);
     n64c_run_idle();
-    osViSetEvent(&q[0], m32(0), 1);
+    n64c_vi_set_event(&q[0], m32(0), 1);
     static OSTimer tm_once, tm_rep;
     /* one retrace is 781250 cycles (60 Hz), retrace 1 at time 0; a 1 000 000 cycle timer lands inside the 3rd
      * retrace period, the repeating one at 1.2M, 2.4M, 3.6M */
     osSetTimer(&tm_once, 1000000, 0, &q[1], m32(1));
     osSetTimer(&tm_rep, 1200000, 1200000, &q[1], m32(2));
     n64c_frame(); /* retrace 1 at 0: nothing due */
-    L("c%d ", (int)osViGetRetraceCount());
+    L("c%d ", (int)n64c_vi_retrace_count());
     n64c_frame(); /* retrace 2 at 781250: nothing due */
     n64c_frame(); /* retrace 3 at 1562500: T1 (1.0M), T2 (1.2M) fire first */
     n64c_frame(); /* retrace 4 at 2343750: nothing due */
@@ -255,10 +255,10 @@ int main(void)
     expect("zero_countdown_waits_one_interval", "V0 V0 V0 V0 T3 V0 ");
     /* A retrace count above 1 counts down from the last delivery (oracle events.cpp vi_event), not retraces % N:
      * after retrace 10, period 2 delivers at 11 and 13. */
-    osViSetEvent(&q[0], m32(0), 2);
+    n64c_vi_set_event(&q[0], m32(0), 2);
     for (int i = 0; i < 3; i++) n64c_frame();
     expect("vi_count_counts_down_from_last_delivery", "V0 V0 ");
-    osViSetEvent(&q[0], m32(0), 1);
+    n64c_vi_set_event(&q[0], m32(0), 1);
     /* F: normal clock reads never advance Count; a spinning thread exceeds the derived 1-VI read budget and advances
      * Count so a timer due inside the spin wakes a higher-priority waiter at once, and the spin then ends. */
     static OSThread bth;

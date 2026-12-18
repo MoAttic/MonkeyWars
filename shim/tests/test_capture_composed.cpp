@@ -63,9 +63,9 @@ static void guest_worker(void* arg)
     mode.fldRegs[0].yScale = 1024u;
     mode.fldRegs[0].vStart = (54u << 16) | 454u;
     mode.fldRegs[1] = mode.fldRegs[0];
-    osViSetMode(&mode);
+    n64c_vi_set_mode(&mode);
     n64c_vi_black(0);
-    osViSetEvent(&vi_q, OSMesg{.data32 = 1}, 1);
+    n64c_vi_set_event(&vi_q, OSMesg{.data32 = 1}, 1);
 
     std::vector<uint32_t> cmds;
     const auto push = [&](uint32_t w0, uint32_t w1) {

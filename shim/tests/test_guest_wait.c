@@ -40,7 +40,7 @@ int main(void)
     osStartThread(&game);
     n64c_run_idle();
     tag.data32 = 0;
-    osViSetEvent(&queue, tag, 1);
+    n64c_vi_set_event(&queue, tag, 1);
     /* blocked and idle: running the host scheduler any number of times moves neither the clock nor the thread */
     const OSTime before = n64c_clock_now();
     for (int i = 0; i < 1000; i++) n64c_run_idle();
@@ -49,7 +49,7 @@ int main(void)
     const long long wall_start = wall_ns();
     for (int i = 0; i < RETRACES; i++) n64c_frame();
     const long long wall_used = wall_ns() - wall_start;
-    CHECK(received == RETRACES && osViGetRetraceCount() == RETRACES);
+    CHECK(received == RETRACES && n64c_vi_retrace_count() == RETRACES);
     CHECK(n64c_clock_now() == (OSTime)(RETRACES - 1) * OS_CPU_COUNTER / OS_VI_GUEST_HZ);
     /* ten guest seconds of blocked waits took far under one wall second */
     CHECK(wall_used < 1000000000ll);

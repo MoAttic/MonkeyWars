@@ -471,7 +471,7 @@ unsigned int n64c_guest_word(const void *host) { (void)host; return 0; }
 int n64c_record_is_host(const void *record) { (void)record; return 1; } /* every task here is a host layout OSTask the test built */
 #endif
 #endif
-u32 osViGetRetraceCount(void) { return retraces; }
+u32 n64c_vi_retrace_count(void) { return retraces; }
 static const OSViMode *vi_mode;
 static u32 vi_rows=221;
 static u32 vi_control;

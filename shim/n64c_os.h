@@ -154,14 +154,14 @@ void guMtxIdent(void *matrix);
 #include "vi_rate.h" /* OS_VI_GUEST_HZ: the guest clock's retraces per guest second */
 #define OS_VI_NTSC_HZ_NUM 60000u /* 60000/1001 retraces per second */
 #define OS_VI_NTSC_HZ_DEN 1001u
-void osCreateViManager(OSPri priority);
-void osViSetEvent(OSMesgQueue *mq, OSMesg msg, u32 retraceCount);
+void n64c_vi_create_manager(OSPri priority);
+void n64c_vi_set_event(OSMesgQueue *mq, OSMesg msg, u32 retraceCount);
 void n64c_vi_swap_buffer(void *frameBuf);
 void n64c_vi_black(u8 active);
 void n64c_vi_set_y_scale(f32 y);
-void *osViGetCurrentFramebuffer(void);
-void *osViGetNextFramebuffer(void);
-u32 osViGetRetraceCount(void);
+void *n64c_vi_current_framebuffer(void);
+void *n64c_vi_next_framebuffer(void);
+u32 n64c_vi_retrace_count(void);
 /* VI mode: the public register-set layout (one common set, one per field). */
 typedef struct {
     u32 ctrl, width, burst, vSync, hSync, leap, hStart, xScale, vCurrent;
@@ -174,7 +174,7 @@ typedef struct {
     OSViCommonRegs comRegs;
     OSViFieldRegs fldRegs[2];
 } OSViMode;
-void osViSetMode(OSViMode *mode);
+void n64c_vi_set_mode(OSViMode *mode);
 /* Special features: each ON/OFF pair sets/clears one VI control bit. */
 #define OS_VI_GAMMA_ON 0x0001u
 #define OS_VI_GAMMA_OFF 0x0002u

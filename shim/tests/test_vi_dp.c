@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* VI mode and special features (public osViSetMode/n64c_vi_set_special_features contract) and the RDP buffer handoff. */
+/* VI mode and special features (public n64c_vi_set_mode/n64c_vi_set_special_features contract) and the RDP buffer handoff. */
 #define _GNU_SOURCE
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
@@ -27,7 +27,7 @@ static int child_status(void (*fn)(void))
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 static void bad_features(void) { n64c_vi_set_special_features(0x100); }
-static void null_mode(void) { osViSetMode(NULL); }
+static void null_mode(void) { n64c_vi_set_mode(NULL); }
 static u64 foreign[4];
 static void foreign_buffer(void) { osDpSetNextBuffer(foreign, sizeof foreign); }
 static int native_tasks, native_presentations;
@@ -115,7 +115,7 @@ int main(void)
     mode.comRegs.ctrl = 0x0000311Eu; /* 16-bit, gamma dither, gamma, divot, anti-alias mode 1 */
     mode.comRegs.width = 320;
     mode.fldRegs[1].origin = 640;
-    osViSetMode(&mode);
+    n64c_vi_set_mode(&mode);
     mode.comRegs.width = 1; /* the VI keeps its own copy */
     CHECK(n64c_vi_mode() && n64c_vi_mode()->comRegs.width == 320 && n64c_vi_mode()->fldRegs[1].origin == 640);
     CHECK(n64c_vi_control() == 0x311Eu);
@@ -134,11 +134,11 @@ int main(void)
     CHECK(n64c_vi_rows() == 0);
     mode.fldRegs[0].vStart = 57u << 16 | 498u;
     mode.fldRegs[0].yScale = 0x400u;
-    osViSetMode(&mode);
+    n64c_vi_set_mode(&mode);
     CHECK(n64c_vi_rows() == 221);
     mode.fldRegs[0].vStart = 58u << 16 | 495u;
     mode.fldRegs[0].yScale = 0x0200068Bu;
-    osViSetMode(&mode);
+    n64c_vi_set_mode(&mode);
     CHECK(n64c_vi_rows() == 358);
     n64c_vi_set_y_scale(0.5f);
     CHECK(n64c_vi_rows() == 179);

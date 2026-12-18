@@ -761,7 +761,7 @@ void n64c_tas_poll(OSContPad *pad)
     polls++;
     if (hash || dump_at >= 0) ram_state();
     if (state.nruns) state_poll();
-    if (trace) { fprintf(trace, "%ld %u\n", polls, (unsigned)osViGetRetraceCount()); fflush(trace); }
+    if (trace) { fprintf(trace, "%ld %u\n", polls, (unsigned)n64c_vi_retrace_count()); fflush(trace); }
     if ((shot_every > 0 && polls % shot_every == 0) || ts_wanted(&shot_at, polls)) atomic_store(&shot_due, polls);
     if (n64c_trace_reach_tick) n64c_trace_reach_tick(polls); /* the reach stream (boot/trace.c), if this build has one */
     if (record) {

@@ -21,7 +21,7 @@ int n64c_mmio_read(u32 physical,u32 *value)
     u32 block=physical&0xFFF00000u,offset=physical&0xFFFFFu;
     if (!value || (offset&3)) return 0;
     if (block==0x04400000u && offset<sizeof vi) {
-        if (offset==4) *value=n64c_memory_physical(osViGetCurrentFramebuffer());
+        if (offset==4) *value=n64c_memory_physical(n64c_vi_current_framebuffer());
         else if (offset==0x10) return 0; /* scanline clock is not modeled */
         else *value=vi[offset/4];
         return 1;

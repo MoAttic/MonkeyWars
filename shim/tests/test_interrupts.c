@@ -41,7 +41,7 @@ int main(void)
 {
     N64cConfig cfg={0};
     n64c_init(&cfg);
-    osCreateViManager(OS_PRIORITY_VIMGR);
+    n64c_vi_create_manager(OS_PRIORITY_VIMGR);
     osCreateMesgQueue(&q,slots,8);
     CHECK(n64c_running_thread()==NULL);
     const u32 events[]={OS_EVENT_SP,OS_EVENT_SI,OS_EVENT_AI,OS_EVENT_VI,OS_EVENT_PI,OS_EVENT_DP,
@@ -86,16 +86,16 @@ int main(void)
     empty();
 
     /* Masked VI still advances hardware retraces; notification is deferred and coalesced. */
-    osViSetEvent(&q,(OSMesg){.data32=66},1);
+    n64c_vi_set_event(&q,(OSMesg){.data32=66},1);
     osSetIntMask(OS_IM_NONE);
-    const u32 retraces=osViGetRetraceCount();
+    const u32 retraces=n64c_vi_retrace_count();
     n64c_vi_retrace(); n64c_vi_retrace();
-    osCreateViManager(OS_PRIORITY_VIMGR); /* creation cannot reset pending VI state */
-    CHECK(osViGetRetraceCount()==retraces+2);
+    n64c_vi_create_manager(OS_PRIORITY_VIMGR); /* creation cannot reset pending VI state */
+    CHECK(n64c_vi_retrace_count()==retraces+2);
     empty();
     osSetIntMask(OS_IM_VI);
     receive(66); empty();
-    osViSetEvent(NULL,(OSMesg){0},1);
+    n64c_vi_set_event(NULL,(OSMesg){0},1);
 
     /* Due timers survive masking and service at the current monotonic clock. */
     OSTimer once={0}, repeat={0};
@@ -104,7 +104,7 @@ int main(void)
     n64c_clock_advance_to(25);
     /* Count reads as the oracle's floor(ns * 3 / 64): tick 25 is ns 533, which reads 24. */
     CHECK(n64c_clock_now()==25 && osGetTime()==24); empty();
-    osCreateViManager(OS_PRIORITY_VIMGR); /* nor lose due timers or clock state */
+    n64c_vi_create_manager(OS_PRIORITY_VIMGR); /* nor lose due timers or clock state */
     osSetIntMask(OS_IM_COUNTER);
     receive(10); receive(12); receive(12); empty();
     /* Serviced late at 25, the periodic timer still reloads from each expiry's instant: 12 -> 24 -> 36, not 25 + 12. */

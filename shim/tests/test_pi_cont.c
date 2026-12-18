@@ -134,13 +134,13 @@ int main(void)
     /* VI swap latches at the next retrace */
     char fb1[1], fb2[1];
     n64c_vi_swap_buffer(fb1);
-    CHECK(osViGetCurrentFramebuffer() == NULL);
+    CHECK(n64c_vi_current_framebuffer() == NULL);
     n64c_frame();
-    CHECK(osViGetCurrentFramebuffer() == fb1);
+    CHECK(n64c_vi_current_framebuffer() == fb1);
     n64c_vi_swap_buffer(fb2);
-    CHECK(osViGetCurrentFramebuffer() == fb1 && osViGetNextFramebuffer() == fb2);
+    CHECK(n64c_vi_current_framebuffer() == fb1 && n64c_vi_next_framebuffer() == fb2);
     n64c_frame();
-    CHECK(osViGetCurrentFramebuffer() == fb2);
+    CHECK(n64c_vi_current_framebuffer() == fb2);
     n64c_shutdown();
     remove(rom); remove(ee); remove(pak);
     printf(fails ? "FAILED %d\n" : "all passed\n", fails);

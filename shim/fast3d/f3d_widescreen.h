@@ -810,6 +810,12 @@ inline uint64_t g_opcode_ns[kOpcodeSlots] = {};
 inline uint64_t g_opcode_calls[kOpcodeSlots] = {};
 inline uint64_t g_opcode_flushes[kOpcodeSlots] = {};
 inline uint64_t g_opcode_flush_tris[kOpcodeSlots] = {};
+// Why a draw was submitted: the state a command changed that the batch under way cannot carry. Zero is anything else
+// (depth, viewport, scissor, combiner, a full buffer, or a marker). Counted for texture rectangles, which are the
+// commands whose draws are the most frequent.
+enum FlushCause : unsigned { FlushOther, FlushTextureImport, FlushSampler, FlushShader, FlushAlpha, FlushCauses };
+inline unsigned g_flush_cause = FlushOther;
+inline uint64_t g_flush_cause_count[FlushCauses] = {};
 // A panel span (n64c_f3d_panel_begin): the begin marker names the panel's slot in the run's panel table (g_wide_panels,
 // filled from the task's panel spans before the run), the end marker closes it. A HUD span declared inside a split
 // screen panel names its edge with the panel HUD markers: it moves by the panel's pillar, and only while a panel is

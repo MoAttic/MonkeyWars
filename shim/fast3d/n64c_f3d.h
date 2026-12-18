@@ -56,6 +56,10 @@ void n64c_f3d_widescreen(N64cF3d *f3d, int on);
 /* The interpreter's commands by slot (512 of them: an opcode, or 256 plus the kind of a host marker), since the
  * process began: the nanoseconds spent, the commands run, and the draws submitted while they ran with their triangles.
  * All zero unless the environment sets N64C_OPCODE_TIMING when the renderer opens. */
+/* The draws texture rectangles submitted, by cause: anything else, a texture import, a sampler change, a shader
+ * change, a blend change. Zero unless N64C_OPCODE_TIMING is set. */
+#define N64C_FLUSH_CAUSES 5
+void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES]);
 #define N64C_OPCODE_SLOTS 512
 void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
                            uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS]);

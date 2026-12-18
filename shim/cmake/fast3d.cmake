@@ -539,6 +539,7 @@ fast3d_patch("        gfx_step();\n    }\n\n    Flush();\n    mGfxFrameBuffer = 
             const unsigned n64c_slot = cmd->words.w0 == N64c::kHudMarker
                 ? 256u + (unsigned)N64c::MarkerKindOf((uintptr_t)cmd->words.w1) : n64c_opcode;
             N64c::g_opcode_slot = n64c_slot;
+            N64c::g_flush_cause = N64c::FlushOther;
             const auto n64c_begin = std::chrono::steady_clock::now();
             gfx_step();
             N64c::g_opcode_ns[n64c_slot] += (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -557,8 +558,20 @@ fast3d_patch("    if (mBufVboLen > 0) {\n        mRapi->SetCurrentPrimDepth((flo
         if (N64c::g_opcode_timing) {
             N64c::g_opcode_flushes[N64c::g_opcode_slot]++;
             N64c::g_opcode_flush_tris[N64c::g_opcode_slot] += (uint64_t)mBufVboNumTris;
+            if (N64c::g_opcode_slot == 0xE4u)
+                N64c::g_flush_cause_count[N64c::g_flush_cause]++;
         }
+        N64c::g_flush_cause = N64c::FlushOther;
         mRapi->SetCurrentPrimDepth((float)mRdp->prim_depth / N64_PRIM_DEPTH_MAX);")
+# The cause of the draws that state changes force, kept for the harness (f3d_widescreen.h FlushCause).
+fast3d_patch("                Flush();\n                ImportTexture(i, tile, false);"
+    "                N64c::g_flush_cause = N64c::FlushTextureImport;\n                Flush();\n                ImportTexture(i, tile, false);")
+fast3d_patch("cmt != mRenderingState.mTextures[i]->second.cmt) {\n                Flush();"
+    "cmt != mRenderingState.mTextures[i]->second.cmt) {\n                N64c::g_flush_cause = N64c::FlushSampler;\n                Flush();")
+fast3d_patch("    if (prg != mRenderingState.mShaderProgram) {\n        Flush();"
+    "    if (prg != mRenderingState.mShaderProgram) {\n        N64c::g_flush_cause = N64c::FlushShader;\n        Flush();")
+fast3d_patch("    if (use_alpha != mRenderingState.alpha_blend) {\n        Flush();"
+    "    if (use_alpha != mRenderingState.alpha_blend) {\n        N64c::g_flush_cause = N64c::FlushAlpha;\n        Flush();")
 # The caller says how the task draws in one DrawContext (f3d_draw_context.h), held for the length of the run.
 fast3d_patch("void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {\n"
         "void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements,

@@ -510,6 +510,11 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
+    unsigned long long flush_causes[5];
+    n64c_boot_frame_flush_causes(flush_causes);
+    fprintf(f, ",\n \"texrect_draw_causes\": {\"other\": %llu, \"texture_import\": %llu, \"sampler\": %llu, "
+               "\"shader\": %llu, \"blend\": %llu}",
+            flush_causes[0], flush_causes[1], flush_causes[2], flush_causes[3], flush_causes[4]);
     /* Where the graphics time went over the measured window, beside the picture times above: one object every
      * environment writes the same way. Times are totals in ms, the per picture figures divide by the pictures measured. */
     N64cF3dStageStats stage = {0};

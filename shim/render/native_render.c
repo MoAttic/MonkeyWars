@@ -132,6 +132,29 @@ static bool scratch_reserve(N64cNativeRenderScratch *scratch, size_t count) {
     return true;
 }
 
+static size_t min_size(size_t a, size_t b) { return a < b ? a : b; }
+
+/* Adds the pass that draws one finished mesh over the whole viewport. */
+static bool submit_overlay_pass(R_CommandList *list, const R_Mesh *mesh, R_DrawState *draw_states,
+                                uint32_t viewport_width, uint32_t viewport_height) {
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.viewport = (R_Viewport){.x = 0.0f,
+                                 .y = 0.0f,
+                                 .width = (float)viewport_width,
+                                 .height = (float)viewport_height,
+                                 .min_depth = 0.0f,
+                                 .max_depth = 1.0f,
+                                 .enabled = true};
+    pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = viewport_width, .height = viewport_height, .enabled = true};
+    pass.clear_flags = R_CLEAR_NONE;
+    pass.mesh = *mesh;
+    pass.has_mesh = true;
+    pass.draw_states = draw_states;
+    pass.draw_state_count = 1;
+    return R_SubmitPass(list, &pass);
+}
+
 bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, size_t overlay_count,
                                            uint32_t viewport_width, uint32_t viewport_height,
                                            N64cNativeRenderScratch *scratch,
@@ -139,49 +162,6 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
     if (!overlays || !overlay_count || !viewport_width || !viewport_height ||
         viewport_width > R_MAX_TEXTURE_SIZE || viewport_height > R_MAX_TEXTURE_SIZE || !scratch ||
         !out_list || !scratch_reserve(scratch, overlay_count))
-        return false;
-
-    const R_UIBuffers buffers = {.vertices = scratch->vertices,
-                                 .vertex_capacity = (uint32_t)(scratch->capacity * 4),
-                                 .indices = scratch->indices,
-                                 .index_capacity = (uint32_t)(scratch->capacity * 6),
-                                 .materials = scratch->materials,
-                                 .material_capacity = (uint32_t)scratch->capacity,
-                                 .batches = scratch->batches,
-                                 .batch_capacity = (uint32_t)scratch->capacity};
-    R_UIBuilder builder;
-    if (!R_UIBegin(&builder, &buffers, NULL, 0, (float)viewport_width, (float)viewport_height))
-        return false;
-
-    const R_UIRect unit_src = {.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f};
-    size_t added = 0;
-    for (size_t i = 0; i < overlay_count; ++i) {
-        const N64cNativeOverlay *ov = &overlays[i];
-        if (ov->a == 0 || ov->right <= ov->left || ov->bottom <= ov->top || ov->ref_width <= 0 ||
-            ov->ref_height <= 0)
-            continue;
-        const float sx = (float)viewport_width / (float)ov->ref_width;
-        const float sy = (float)viewport_height / (float)ov->ref_height;
-        const R_UIRect dst = {.x = (float)ov->left * sx,
-                              .y = (float)ov->top * sy,
-                              .width = (float)(ov->right - ov->left) * sx,
-                              .height = (float)(ov->bottom - ov->top) * sy};
-        const R_UIPaint paint = {.rgba = {(float)ov->r / 255.0f, (float)ov->g / 255.0f,
-                                          (float)ov->b / 255.0f, (float)ov->a / 255.0f},
-                                 .wrap_u = R_WRAP_CLAMP,
-                                 .wrap_v = R_WRAP_CLAMP,
-                                 .filter = R_FILTER_NEAREST,
-                                 .alpha_mode = R_ALPHA_BLEND,
-                                 .alpha_cutoff = 0.0f};
-        if (!R_UIAddQuad(&builder, R_TEXTURE_NONE, dst, unit_src, &paint))
-            return false;
-        added++;
-    }
-    if (!added)
-        return false;
-
-    R_Mesh mesh;
-    if (!R_UIFinish(&builder, &mesh))
         return false;
 
     scratch->draw_states[0] = (R_DrawState){.depth_test = false,
@@ -193,31 +173,70 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
                                             .sampler = {.wrap_u = R_WRAP_CLAMP,
                                                         .wrap_v = R_WRAP_CLAMP,
                                                         .filter = R_FILTER_NEAREST}};
-
     const float clear_zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     R_Begin(out_list, clear_zero);
-    R_Pass pass;
-    R_PassInit(&pass);
-    pass.viewport = (R_Viewport){.x = 0.0f,
-                                 .y = 0.0f,
-                                 .width = (float)viewport_width,
-                                 .height = (float)viewport_height,
-                                 .min_depth = 0.0f,
-                                 .max_depth = 1.0f,
-                                 .enabled = true};
-    pass.scissor = (R_Scissor){.x = 0,
-                               .y = 0,
-                               .width = viewport_width,
-                               .height = viewport_height,
-                               .enabled = true};
-    pass.clear_flags = R_CLEAR_NONE;
-    pass.mesh = mesh;
-    pass.has_mesh = true;
-    pass.draw_states = scratch->draw_states;
-    pass.draw_state_count = 1;
     out_list->retired_gbi_commands = 0;
 
-    if (!R_SubmitPass(out_list, &pass) || !R_Validate(out_list))
+    /* One mesh holds at most the renderer's vertex, index, material and batch bounds. A frame past them goes on in
+     * the next mesh and the next pass, each over its own slice of the scratch, so the overlay count is never what
+     * refuses a draw. */
+    const R_UIRect unit_src = {.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f};
+    size_t added = 0, vbase = 0, ibase = 0, mbase = 0, bbase = 0, next = 0;
+    while (next < overlay_count) {
+        const size_t left = overlay_count - next;
+        const R_UIBuffers buffers = {.vertices = scratch->vertices + vbase,
+                                     .vertex_capacity = (uint32_t)min_size(left * 4, R_MAX_VERTICES),
+                                     .indices = scratch->indices + ibase,
+                                     .index_capacity = (uint32_t)min_size(left * 6, R_MAX_INDICES),
+                                     .materials = scratch->materials + mbase,
+                                     .material_capacity = (uint32_t)min_size(left, R_MAX_MATERIALS),
+                                     .batches = scratch->batches + bbase,
+                                     .batch_capacity = (uint32_t)min_size(left, R_MAX_BATCHES)};
+        R_UIBuilder builder;
+        if (!R_UIBegin(&builder, &buffers, NULL, 0, (float)viewport_width, (float)viewport_height))
+            return false;
+        size_t in_mesh = 0;
+        while (next < overlay_count) {
+            const N64cNativeOverlay *ov = &overlays[next];
+            if (ov->a == 0 || ov->right <= ov->left || ov->bottom <= ov->top || ov->ref_width <= 0 ||
+                ov->ref_height <= 0) {
+                ++next;
+                continue;
+            }
+            const float sx = (float)viewport_width / (float)ov->ref_width;
+            const float sy = (float)viewport_height / (float)ov->ref_height;
+            const R_UIRect dst = {.x = (float)ov->left * sx,
+                                  .y = (float)ov->top * sy,
+                                  .width = (float)(ov->right - ov->left) * sx,
+                                  .height = (float)(ov->bottom - ov->top) * sy};
+            const R_UIPaint paint = {.rgba = {(float)ov->r / 255.0f, (float)ov->g / 255.0f,
+                                              (float)ov->b / 255.0f, (float)ov->a / 255.0f},
+                                     .wrap_u = R_WRAP_CLAMP,
+                                     .wrap_v = R_WRAP_CLAMP,
+                                     .filter = R_FILTER_NEAREST,
+                                     .alpha_mode = R_ALPHA_BLEND,
+                                     .alpha_cutoff = 0.0f};
+            if (!R_UIAddQuad(&builder, R_TEXTURE_NONE, dst, unit_src, &paint)) {
+                if (!in_mesh)
+                    return false; /* an empty mesh refuses it: the overlay itself is bad */
+                break;            /* this mesh is full: the overlay opens the next one */
+            }
+            ++in_mesh;
+            ++next;
+        }
+        if (!in_mesh)
+            break;
+        R_Mesh mesh;
+        if (!R_UIFinish(&builder, &mesh) ||
+            !submit_overlay_pass(out_list, &mesh, scratch->draw_states, viewport_width, viewport_height))
+            return false;
+        added += in_mesh;
+        vbase += mesh.vertex_count;
+        ibase += mesh.index_count;
+        mbase += mesh.material_count;
+        bbase += mesh.batch_count;
+    }
+    if (!added || !R_Validate(out_list))
         return false;
     if (out_stats)
         R_ComputeStats(out_list, out_stats);

@@ -10,7 +10,7 @@
 
 /* The guest virtual clock delivers retraces at exactly 60 Hz of guest time (core/n64c_vi.c), while the wall clock
  * paces them at OS_VI_NTSC_HZ_NUM/DEN (60000/1001 Hz). */
-enum { N64C_GUEST_VI_HZ = 60 };
+enum { N64C_GUEST_VI_HZ = OS_VI_GUEST_HZ };
 
 /* Guest seconds elapsed per wall second at speed 1: 60000 / (60 * 1001) = 1000 / 1001. Audio resamples by this
  * nominal ratio (plus slow device-crystal trim) so the guest clock drives audio without periodic skips or silences. */

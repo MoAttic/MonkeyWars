@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "../vi_rate.h"
 
 /* Frames per simulation tick come from sample_clock.h, which takes the tick rate as a ratio.
  * Audio latency budget derived from the one pacing model (60 Hz guest VI rate):
@@ -25,7 +26,7 @@
  * with no skip and no audible pitch change. The 6 VI ring instead dropped the first k - 6 ticks of the burst and
  * still left 3 VIs (50 ms) to drain over 10 s. */
 enum {
-    S_GUEST_VI_HZ = 60,
+    S_GUEST_VI_HZ = OS_VI_GUEST_HZ,
     S_RECOVER_VIS = 1,
     S_TARGET_VIS = 3,
     S_CATCHUP_VIS = 8,

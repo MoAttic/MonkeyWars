@@ -2326,7 +2326,7 @@ static void compose_native_overlays(N64cF3d* f3d, uint32_t ww, uint32_t wh)
         N64cNativeRenderScratch scratch{};
         R_CommandList list{};
         R_RenderStats stats{};
-        if (n64c_native_render_consume_command_list(ww, wh, &scratch, &list, &stats))
+        while (n64c_native_render_consume_command_list(ww, wh, &scratch, &list, &stats))
             draw_native_command_list(f3d, ww, wh, list);
         n64c_native_render_scratch_release(&scratch);
     }

@@ -97,14 +97,19 @@ int main(void) {
     check(n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats) &&
               stats.triangle_count == 6,
           "a small frame after a large one");
-    /* Past the renderer's mesh bound the frame goes on in a second pass, and no overlay is lost. */
+    /* Past the renderer's bound for one list the rest stays queued and the next call draws it: no overlay is lost. */
     enum { HUGE_FRAME = R_MAX_VERTICES / 4 + 1000 };
     for (int i = 0; i < HUGE_FRAME; ++i)
         n64c_native_render_submit_color_rect(1, 2, 3, 255, 0, 0, 10, 10, 320, 240);
-    check(n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats),
-          "consume a frame past one mesh");
-    check(list.pass_count == 2 && stats.triangle_count == HUGE_FRAME * 2 && R_Validate(&list),
-          "the frame past one mesh draws every overlay in two passes");
+    size_t drawn = 0;
+    int lists = 0;
+    while (n64c_native_render_consume_command_list(640, 480, &scratch, &list, &stats)) {
+        check(R_Validate(&list), "each list of a huge frame is valid");
+        drawn += stats.triangle_count / 2;
+        ++lists;
+    }
+    check(lists == 2 && drawn == HUGE_FRAME && !n64c_native_render_has_pending(),
+          "a frame past one list draws every overlay in two lists");
     n64c_native_render_scratch_release(&scratch);
     check(scratch.capacity == 0 && !scratch.vertices, "release leaves the scratch zeroed");
     n64c_native_render_reset();

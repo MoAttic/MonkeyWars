@@ -158,7 +158,10 @@ static bool submit_overlay_pass(R_CommandList *list, const R_Mesh *mesh, R_DrawS
 bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, size_t overlay_count,
                                            uint32_t viewport_width, uint32_t viewport_height,
                                            N64cNativeRenderScratch *scratch,
-                                           R_CommandList *out_list, R_RenderStats *out_stats) {
+                                           R_CommandList *out_list, R_RenderStats *out_stats,
+                                           size_t *used) {
+    if (used)
+        *used = 0;
     if (!overlays || !overlay_count || !viewport_width || !viewport_height ||
         viewport_width > R_MAX_TEXTURE_SIZE || viewport_height > R_MAX_TEXTURE_SIZE || !scratch ||
         !out_list || !scratch_reserve(scratch, overlay_count))
@@ -177,20 +180,20 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
     R_Begin(out_list, clear_zero);
     out_list->retired_gbi_commands = 0;
 
-    /* One mesh holds at most the renderer's vertex, index, material and batch bounds. A frame past them goes on in
-     * the next mesh and the next pass, each over its own slice of the scratch, so the overlay count is never what
-     * refuses a draw. */
+    /* One command list holds at most the renderer's vertex, index, material and batch bounds (r_main.c checks the
+     * whole list). A frame past them is built list by list: this call takes the overlays that fit, reports how many
+     * it took in used, and the caller asks again for the rest, so the overlay count never refuses a draw. */
     const R_UIRect unit_src = {.x = 0.0f, .y = 0.0f, .width = 1.0f, .height = 1.0f};
-    size_t added = 0, vbase = 0, ibase = 0, mbase = 0, bbase = 0, next = 0;
-    while (next < overlay_count) {
-        const size_t left = overlay_count - next;
-        const R_UIBuffers buffers = {.vertices = scratch->vertices + vbase,
+    size_t added = 0, next = 0;
+    {
+        const size_t left = overlay_count;
+        const R_UIBuffers buffers = {.vertices = scratch->vertices,
                                      .vertex_capacity = (uint32_t)min_size(left * 4, R_MAX_VERTICES),
-                                     .indices = scratch->indices + ibase,
+                                     .indices = scratch->indices,
                                      .index_capacity = (uint32_t)min_size(left * 6, R_MAX_INDICES),
-                                     .materials = scratch->materials + mbase,
+                                     .materials = scratch->materials,
                                      .material_capacity = (uint32_t)min_size(left, R_MAX_MATERIALS),
-                                     .batches = scratch->batches + bbase,
+                                     .batches = scratch->batches,
                                      .batch_capacity = (uint32_t)min_size(left, R_MAX_BATCHES)};
         R_UIBuilder builder;
         if (!R_UIBegin(&builder, &buffers, NULL, 0, (float)viewport_width, (float)viewport_height))
@@ -219,23 +222,21 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
             if (!R_UIAddQuad(&builder, R_TEXTURE_NONE, dst, unit_src, &paint)) {
                 if (!in_mesh)
                     return false; /* an empty mesh refuses it: the overlay itself is bad */
-                break;            /* this mesh is full: the overlay opens the next one */
+                break;            /* the list is full: this overlay starts the next one */
             }
             ++in_mesh;
             ++next;
         }
-        if (!in_mesh)
-            break;
-        R_Mesh mesh;
-        if (!R_UIFinish(&builder, &mesh) ||
-            !submit_overlay_pass(out_list, &mesh, scratch->draw_states, viewport_width, viewport_height))
-            return false;
-        added += in_mesh;
-        vbase += mesh.vertex_count;
-        ibase += mesh.index_count;
-        mbase += mesh.material_count;
-        bbase += mesh.batch_count;
+        if (in_mesh) {
+            R_Mesh mesh;
+            if (!R_UIFinish(&builder, &mesh) ||
+                !submit_overlay_pass(out_list, &mesh, scratch->draw_states, viewport_width, viewport_height))
+                return false;
+            added = in_mesh;
+        }
     }
+    if (used)
+        *used = next;
     if (!added || !R_Validate(out_list))
         return false;
     if (out_stats)
@@ -261,10 +262,31 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
     if (!count)
         return false;
     R_RenderStats stats = {0};
+    size_t used = 0;
     const bool built = n64c_native_render_build_overlay_list(taken, count, viewport_width, viewport_height,
-                                                             scratch, out_list, &stats);
-    /* The array goes back as the spare, the larger of two kept. */
+                                                             scratch, out_list, &stats, &used);
     pthread_mutex_lock(&g_native_render_lock);
+    if (used > 0 && used < count) {
+        /* The list was full: the rest waits at the head of the queue for the next call. */
+        const size_t rest = count - used;
+        const size_t need = rest + g_pending_count;
+        if (need <= g_pending_cap || need <= SIZE_MAX / sizeof(*taken)) {
+            N64cNativeOverlay *queue = need <= g_pending_cap
+                                           ? g_pending_overlays
+                                           : realloc(g_pending_overlays, need * sizeof(*queue));
+            if (queue) {
+                if (need > g_pending_cap)
+                    g_pending_cap = need;
+                memmove(queue + rest, queue, g_pending_count * sizeof(*queue));
+                memcpy(queue, taken + used, rest * sizeof(*queue));
+                g_pending_overlays = queue;
+                g_pending_count = need;
+            } else {
+                n64c_report_cause(&g_overlay_full, "overlay dropped: memory for the frame's overlay queue ran out");
+            }
+        }
+    }
+    /* The array goes back as the spare, the larger of two kept. */
     if (!g_spare_overlays || g_spare_cap < cap) {
         N64cNativeOverlay *smaller = g_spare_overlays;
         g_spare_overlays = taken;

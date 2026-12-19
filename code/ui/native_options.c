@@ -4379,6 +4379,65 @@ void NativeOptions_RemovePauseSkipMap(void *root_ptr)
     fit_pause_panel_backdrop(panel);
 }
 
+static OptText *first_text(OptNode *node)
+{
+    for (OptNode *child = opt_child(node); child; child = opt_next(child)) {
+        OptText *deep = child->kind == KIND_TEXT ? (OptText *)(void *)child : first_text(child);
+        if (deep) return deep;
+    }
+    return NULL;
+}
+
+/* Writes text into a row's caption, centered across the row and squeezed to the row's width when the glyphs make it
+ * wider, so the label never leaves its row at 4:3 or widescreen. */
+static void fit_row_caption(OptText *caption, const OptNode *row, const char *text)
+{
+    const char *const labels[] = {text, NULL};
+    opt_set_text(caption, text);
+    caption->string_id = -1;
+    caption->align = (u8)((caption->align & ~ALIGN_MASK) | ALIGN_CENTRE);
+    caption->node.offset_x = 0;
+    caption->node.x = 0;
+    caption->node.scale_x = 1.0f;
+    if (row->w > 0) caption->node.w = row->w;
+    const int extent = widest_label(caption, labels);
+    if (caption->node.w > 0 && extent > caption->node.w) caption->node.scale_x = (float)caption->node.w / (float)extent;
+}
+
+/* The pause menu's Skip Map row in a Quickmatch match: the row reads NEXT MATCH, centered in its own row. The row keeps
+ * its id and its place, and every other match leaves the row's string alone. */
+void NativeOptions_LabelPauseSkipMap(void *root_ptr, int quickmatch)
+{
+    if (!quickmatch || !root_ptr) return;
+    const OptCart *cart = running_cart("pause menu label");
+    OptNode *row = find(opt_child(&((OptRoot *)root_ptr)->node), cart->pause_skip);
+    OptText *caption = row ? first_text(row) : NULL;
+    if (!caption) {
+        fprintf(stderr, "boot-options: pause menu refused: cart %s has no caption in its Skip Map row\n", cart->id);
+        abort();
+    }
+    fit_row_caption(caption, row, "NEXT MATCH");
+}
+
+/* The results screen's Next row in a Quickmatch match: its caption and row, kept for the countdown's per second label. */
+static struct {
+    OptText *caption;
+    const OptNode *row;
+    char text[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
+} s_results_next;
+
+void NativeOptions_SetQuickmatchResultsLabel(const char *text)
+{
+    if (!s_results_next.caption || !text) return;
+    snprintf(s_results_next.text, sizeof s_results_next.text, "%s", text);
+    fit_row_caption(s_results_next.caption, s_results_next.row, s_results_next.text);
+}
+
+void NativeOptions_ReleaseQuickmatchResults(void)
+{
+    memset(&s_results_next, 0, sizeof s_results_next);
+}
+
 /* The Quickmatch results screen (screen 17) keeps two rows, Next Match and Quit. Save leaves the screen, Continue reads
  * Next Match, and the two rows are centered across their parent with even spacing: the same space above the first, between
  * the two and below the second, inside the band the three rows held. Every other mode never calls this. */
@@ -4406,7 +4465,11 @@ void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save
     if (space < OPT_ROW_GAP) space = OPT_ROW_GAP;
     save->flags = (u16)((save->flags | NODE_DISABLED) & ~(NODE_VISIBLE | NODE_LINKED));
     if (opt_node_get(root->focus) == save) root->focus = opt_node_set(next);
-    set_button_caption(button_caption("results screen", next), "NEXT MATCH", next->w);
+    OptText *next_caption = button_caption("results screen", next);
+    set_button_caption(next_caption, "NEXT GAME (15)", next->w);
+    s_results_next.caption = next_caption;
+    s_results_next.row = next;
+    NativeOptions_SetQuickmatchResultsLabel("NEXT GAME (15)");
     /* Quit keeps its own text, centered across its row the way Next Match is, so the two captions share one center. */
     OptText *quit_caption = button_caption("results screen", quit);
     quit_caption->node.offset_x = 0;

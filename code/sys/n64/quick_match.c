@@ -43,16 +43,11 @@ void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*mele
                                                                         : QUICK_MATCH_WEIGHT_FULL;
 }
 
-int QuickMatch_NextArena(int arena, int count)
-{
-    if (count < 1) return 0;
-    return arena >= 1 && arena < count ? arena + 1 : 1;
-}
-
 static QuickMatchChoices remembered;
 static bool have_remembered;
 static NativeQuickMatchSetup active_intro_setup;
 static bool active_intro_enabled;
+static int active_humans = 1;
 
 void QuickMatchRandom_Seed(QuickMatchRandom *random, uint32_t seed)
 {
@@ -213,15 +208,75 @@ int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int k
     return 1;
 }
 
-int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena)
+static long long (*clock_ms)(void);
+static bool countdown_running;
+static long long countdown_start_ms;
+
+static long long host_now_ms(void)
 {
-    int next;
+    struct timespec now;
+    if (!timespec_get(&now, TIME_UTC)) return 0;
+    return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+static long long countdown_now(void)
+{
+    return clock_ms ? clock_ms() : host_now_ms();
+}
+
+void NativeQuickMatch_SetClock(long long (*now_ms)(void))
+{
+    clock_ms = now_ms;
+}
+
+void NativeQuickMatch_StartNextGameCountdown(void)
+{
+    countdown_start_ms = countdown_now();
+    countdown_running = true;
+}
+
+void NativeQuickMatch_StopNextGameCountdown(void)
+{
+    countdown_running = false;
+}
+
+int NativeQuickMatch_NextGameStep(char *label, int capacity)
+{
+    long long left_ms;
+    int seconds;
+    if (!countdown_running || !label || capacity < NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY) return NATIVE_QUICK_COUNTDOWN_IDLE;
+    left_ms = NATIVE_QUICK_NEXT_GAME_SECONDS * 1000LL - (countdown_now() - countdown_start_ms);
+    if (left_ms < 0) left_ms = 0;
+    if (left_ms > NATIVE_QUICK_NEXT_GAME_SECONDS * 1000LL) left_ms = NATIVE_QUICK_NEXT_GAME_SECONDS * 1000LL;
+    seconds = (int)((left_ms + 999) / 1000);
+    snprintf(label, (size_t)capacity, "NEXT GAME (%d)", seconds);
+    if (seconds > 0) return NATIVE_QUICK_COUNTDOWN_RUNNING;
+    countdown_running = false;
+    return NATIVE_QUICK_COUNTDOWN_LAUNCH;
+}
+
+void NativeQuickMatch_NoteHumans(int humans)
+{
+    if (humans >= 1 && humans <= QUICK_MATCH_COMBATANTS) active_humans = humans;
+}
+
+/* Redraws until the map or mode and the characters both differ from the running match, up to a fixed count of draws. A
+ * draw never repeats the last arena, so a map change nearly always lands on the first draw. */
+enum { QUICK_MATCH_SHUFFLE_DRAWS = 16 };
+int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
+{
+    const NativeQuickMatchSetup running = active_intro_setup;
+    int draw;
     if (!active_intro_enabled) return 0;
-    next = QuickMatch_NextArena(active_intro_setup.arena, arena_count(active_intro_setup.kind));
-    if (next < 1) return 0;
-    active_intro_setup.arena = next;
-    *kind = active_intro_setup.kind;
-    *arena = next;
+    for (draw = 0; draw < QUICK_MATCH_SHUFFLE_DRAWS; ++draw) {
+        if (!NativeQuickMatch_Roll(setup, arena_count)) return 0;
+        if ((setup->kind != running.kind || setup->arena != running.arena) &&
+            memcmp(setup->characters, running.characters, sizeof setup->characters) != 0)
+            break;
+    }
+    setup->bots = QUICK_MATCH_COMBATANTS - active_humans;
+    active_intro_setup = *setup;
+    *humans = active_humans;
     return 1;
 }
 

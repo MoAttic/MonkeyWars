@@ -315,28 +315,34 @@ void Frontend_StartNextQuickmatch(void) {
     Frontend_StartQuickplayPlayers(1);
 }
 
-/* Skip Map in a Quickmatch match: the match ends and the next map of its type's arena series starts with the same
- * rule, characters and limits. Returns 1 when it started. */
-int Frontend_StartQuickmatchNextMap(void) {
-    int kind, arena;
+static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int level);
 
-    if (!NativeQuickMatch_NextMap(quickplay_arena_count, &kind, &arena)) {
+/* Next Match on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
+ * Quickplay start draws them) is seated for the same number of humans. The caller then ends the running match through
+ * the pause menu's own transition, as Skip Map does, and the next match starts from the seated setup. Returns 1 when it
+ * is seated. */
+int Frontend_ShuffleQuickmatch(void) {
+    NativeQuickMatchSetup setup;
+    int humans;
+
+    NativeQuickMatch_SetCharacterData(quickplay_character_is_melee_only);
+    if (!NativeQuickMatch_Shuffle(&setup, quickplay_arena_count, &humans)) {
         return 0;
     }
-    Random_SetSelectedStage(kind, ScenarioSetup_ResolveArenaFromSelection(kind, arena));
-    return 1;
+    return quickplay_seat_setup(humans, &setup, -1);
 }
 
-/* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
- * list. The scenario harness gives its own setup and level; a player's Quickplay passes the draw. */
-void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, int level) {
+/* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry of
+ * its type's list. Returns 0 when the human count is refused. */
+static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int level) {
     NativeQuickMatchSetup setup = *setup_in;
     s32 i;
 
     humans = Quickplay_HumansOrStop(humans);
     if (humans == 0) {
-        return;
+        return 0;
     }
+    NativeQuickMatch_NoteHumans(humans);
     setup.bots = QUICKPLAY_PLAYERS - humans;
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
@@ -394,6 +400,15 @@ void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, i
                             level >= 0 ? level : ScenarioSetup_ResolveArenaFromSelection(setup.kind, setup.arena));
     NativeQuickMatch_LogPlayer(g_gameSettings.playerSettings[0].character,
                                g_gameSettings.playerSettings[0].variant, &setup);
+    return 1;
+}
+
+/* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
+ * list. The scenario harness gives its own setup and level; a player's Quickplay passes the draw. */
+void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, int level) {
+    if (!quickplay_seat_setup(humans, setup_in, level)) {
+        return;
+    }
     Menu_SetQuickplayOptionsTransition(1);
     SmXlate_SwitchScreen(25);
 }

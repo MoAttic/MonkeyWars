@@ -12,6 +12,7 @@
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
+#include "PORT/NATIVE_OPTIONS.H"
 
 #if __SIZEOF_POINTER__ <= 4
 #error "this test covers the 64 bit guest pointer path"
@@ -24,6 +25,7 @@ extern void Frontend_ContinueCupOrOpenResults(void);
 extern s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event);
 extern void Frontend_InitMenuImage(s32 *record, s32 first, s32 second, s32 third, s32 fourth);
 extern s32 Frontend_GetMenuImageState(s32 *record);
+extern s32 Frontend_DestroyMatchResults(void);
 
 #define GUEST_BASE 0x80100000u
 
@@ -117,6 +119,19 @@ int Menu_ResolveMatchExitScreen(int screen) {
 int Menu_IsQuickmatchMatch(void) { return mock_quickmatch_origin; }
 static int next_quickmatches;
 void Frontend_StartNextQuickmatch(void) { ++next_quickmatches; }
+/* The NEXT GAME countdown, which the real one keeps in quick_match.c: the step it reports, and what the screen took. */
+static int mock_countdown_step, mock_countdown_seconds, countdown_stops, countdown_releases;
+static char shown_label[24];
+int NativeQuickMatch_NextGameStep(char *label, int capacity) {
+    if (mock_countdown_step != NATIVE_QUICK_COUNTDOWN_IDLE) {
+        snprintf(label, (size_t)capacity, "NEXT GAME (%d)", mock_countdown_seconds);
+    }
+    return mock_countdown_step;
+}
+void NativeQuickMatch_StopNextGameCountdown(void) { ++countdown_stops; }
+void NativeOptions_SetQuickmatchResultsLabel(const char *text) { snprintf(shown_label, sizeof shown_label, "%s", text); }
+void NativeOptions_ReleaseQuickmatchResults(void) { ++countdown_releases; }
+void Cache_FreeMemory(void *block) { (void)block; }
 void SoundElement_PlayFlatSound(s32 id) { (void)id; flat_sound_calls++; }
 void Frontend_DrawMenuImage(void *img) { (void)img; draw_image_calls++; }
 void Frontend_RequestScreenMode(s32 mode) { (void)mode; }
@@ -258,6 +273,47 @@ static void test_quickmatch_exit_guest64(void) {
     assert(switched_screen == 20 && next_quickmatches == 1);
 }
 
+/* The Quickmatch results screen shows the countdown's seconds on the Next row and starts the next match once at 0. Any
+   other match shows nothing and starts nothing. */
+static void test_quickmatch_next_game_countdown_guest64(void) {
+    void *window = (void *)(uintptr_t)0x0000555512345678ULL;
+
+    memset(&g_arena, 0, sizeof g_arena);
+    memset(&g_menuArena, 0, sizeof g_menuArena);
+    g_matchResultBadgeScreen.gword = n64c_guest_word(&g_arena.scoreScreen);
+    mock_quickmatch_origin = 1;
+    next_quickmatches = 0;
+    shown_label[0] = 0;
+
+    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_RUNNING;
+    mock_countdown_seconds = 15;
+    Frontend_UpdateMatchResultsTransition(window, 0, 1);
+    assert(!strcmp(shown_label, "NEXT GAME (15)") && next_quickmatches == 0);
+    mock_countdown_seconds = 1;
+    Frontend_UpdateMatchResultsTransition(window, 0, 1);
+    assert(!strcmp(shown_label, "NEXT GAME (1)") && next_quickmatches == 0);
+
+    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_LAUNCH;
+    mock_countdown_seconds = 0;
+    Frontend_UpdateMatchResultsTransition(window, 0, 1);
+    assert(!strcmp(shown_label, "NEXT GAME (0)") && next_quickmatches == 1);
+
+    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_IDLE;
+    Frontend_UpdateMatchResultsTransition(window, 0, 1);
+    assert(next_quickmatches == 1);
+
+    mock_quickmatch_origin = 0;
+    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_LAUNCH;
+    shown_label[0] = 0;
+    Frontend_UpdateMatchResultsTransition(window, 0, 1);
+    assert(shown_label[0] == 0 && next_quickmatches == 1);
+
+    countdown_stops = countdown_releases = 0;
+    Frontend_DestroyMatchResults();
+    assert(countdown_stops == 1 && countdown_releases == 1);
+    mock_countdown_step = NATIVE_QUICK_COUNTDOWN_IDLE;
+}
+
 int main(void) {
     assert(sizeof(void *) == 8);
     assert((char *)&g_menuArena.game - (char *)&g_menuArena == 0x1288);
@@ -265,6 +321,7 @@ int main(void) {
     test_score_limit_guest64();
     test_results_confirm_and_continue_guest64();
     test_quickmatch_exit_guest64();
+    test_quickmatch_next_game_countdown_guest64();
     puts("creatematch_results_guest64: ok");
     return 0;
 }

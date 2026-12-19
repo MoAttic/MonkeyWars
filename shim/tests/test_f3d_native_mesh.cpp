@@ -448,6 +448,7 @@ int main(int argc, char** argv)
             uint32_t other_l = 0x10u | 0x20u;
             uint32_t combine_w0 = 0xFCFFFFFFu, combine_w1 = 0xFFFE793Cu;
             bool textured = false;
+            std::vector<Cmd> extra; // more state commands, written after the combiner
         };
         const uint32_t tex_phys = 0x2800u;
         // A 4 x 4 RGBA16 image in the order the RSP reads it: red, green on top, blue, yellow below, in 2 x 2 blocks.
@@ -501,6 +502,8 @@ int main(int argc, char** argv)
             list.push_back({0xD9000000u, style.geometry});
             list.push_back({0xEF000000u | style.other_h, style.other_l});
             list.push_back({style.combine_w0, style.combine_w1});
+            for (const Cmd& c : style.extra)
+                list.push_back(c);
             if (style.textured) {
                 list.push_back({0xFD100003u, 0x80000000u | tex_phys}); // G_SETIMG RGBA 16 bit, 4 wide
                 list.push_back({0xF5100000u, 0x07000000u});            // load tile 7 at TMEM 0
@@ -520,7 +523,7 @@ int main(int argc, char** argv)
         const auto background = rig.run([&](ListWriter&) {});
         // Draws the list as guest GBI, then as native draws from the extractor, and compares the two pictures.
         auto parity_case = [&](const char* name, const std::vector<Cmd>& list,
-                               const N64cExtractHooks* extract_hooks = nullptr) -> unsigned {
+                               const N64cExtractHooks* extract_hooks = nullptr, unsigned block_tolerance = 0) -> unsigned {
             const auto guest = rig.run([&](ListWriter& w) {
                 w.cmd(0xDC080008u, 0x80000000u | vp_phys);
                 for (const Cmd& c : list)
@@ -551,8 +554,26 @@ int main(int argc, char** argv)
             worst_difference(guest, background, &drawn);
             std::printf("native_mesh: extracted %s worst channel difference %u, pixels over 3: %u, guest pixels drawn %u\n",
                         name, worst, over, drawn);
-            check(over <= mesh_allowance / 4, name);
-            if (over > mesh_allowance / 4) {
+            // The mean colour of each 8 x 8 block. A filter that is sharper or softer than the other still agrees on the
+            // blocks when both place the texture the same, so a block tolerance checks the mapping and not the filter shape.
+            unsigned worst_block = 0;
+            for (uint32_t by = 0; by + 8 <= kHeight; by += 8)
+                for (uint32_t bx = 0; bx + 8 <= kWidth; bx += 8)
+                    for (int ch = 0; ch < 3; ++ch) {
+                        unsigned sum_guest = 0, sum_native = 0;
+                        for (uint32_t y = by; y < by + 8; ++y)
+                            for (uint32_t x = bx; x < bx + 8; ++x) {
+                                sum_guest += (guest[(size_t)y * kWidth + x] >> (8 * ch)) & 0xffu;
+                                sum_native += (native[(size_t)y * kWidth + x] >> (8 * ch)) & 0xffu;
+                            }
+                        const unsigned d = (sum_guest > sum_native ? sum_guest - sum_native : sum_native - sum_guest) / 64u;
+                        worst_block = d > worst_block ? d : worst_block;
+                    }
+            const bool agrees = block_tolerance ? worst_block <= block_tolerance : over <= mesh_allowance / 4;
+            if (block_tolerance)
+                std::printf("native_mesh: extracted %s worst 8 x 8 block mean difference %u\n", name, worst_block);
+            check(agrees, name);
+            if (!agrees) {
                 // Where the two pictures disagree: a grid of guest and native pixels over the middle of the surface.
                 for (uint32_t y = 85; y <= 160; y += 25)
                     for (uint32_t x = 100; x <= 220; x += 40)
@@ -630,7 +651,38 @@ int main(int argc, char** argv)
             n64c_extract_mesh_free(&mesh);
             n64c_dl_arena_free(&arena);
         }
+        // Filtering is not compared with the interpreter here. The standalone backend carries the N64's three point filter
+        // and its pixels are checked in tests/renderer/test_native_gpu.c, which needs no interpreter.
         n64c_f3d_advanced_video(rig.f3d, 0, 0, 0);
+
+        // Fog. The blender's first source is the fog colour and the vertex alpha is the fog factor, which the RSP makes
+        // from depth under G_FOG: factor = clamp(depth * mul + offset, 0, 255). Depth runs from the near vertex to the far one.
+        {
+            Style fogged;
+            fogged.geometry = 0x1u | 0x4u | 0x400u | 0x10000u;
+            fogged.other_l = 0xFA000000u | 0x10u | 0x20u; // G_RM_FOG_SHADE_A with depth compare and update
+            fogged.extra = {{0xDB08000Cu, 300u << 16 | 128u}, {0xF8000000u, 0x1EDC3CFFu}};
+            const std::vector<Vert> deep = {{-120, -80, -100, 255, 0, 0}, {120, -80, 0, 0, 255, 0}, {0, 100, 100, 0, 0, 255}};
+            const unsigned fog_drawn = parity_case("fogged triangle", mesh_list(deep, {wind(0, 1, 2)}, fogged));
+            check(fog_drawn > 1000, "the fogged triangle draws in the guest");
+            Style clear = fogged;
+            clear.geometry = 0x1u | 0x4u | 0x400u;
+            clear.other_l = 0x10u | 0x20u;
+            clear.extra.clear();
+            const auto plain_guest = rig.run([&](ListWriter& w) {
+                w.cmd(0xDC080008u, 0x80000000u | vp_phys);
+                for (const Cmd& c : mesh_list(deep, {wind(0, 1, 2)}, clear))
+                    if ((c.w0 >> 24) != 0xDFu)
+                        w.cmd(c.w0, c.w1);
+            });
+            const auto fog_guest = rig.run([&](ListWriter& w) {
+                w.cmd(0xDC080008u, 0x80000000u | vp_phys);
+                for (const Cmd& c : mesh_list(deep, {wind(0, 1, 2)}, fogged))
+                    if ((c.w0 >> 24) != 0xDFu)
+                        w.cmd(c.w0, c.w1);
+            });
+            check(fog_guest != plain_guest, "fog changes the picture in the guest");
+        }
 
         // Blend. Alpha 128 over the guest background under a translucent surface render mode (blend, depth compare only).
         Style translucent;
@@ -655,8 +707,8 @@ int main(int argc, char** argv)
         check(at(veil_guest, 160, 120) != at(solid_guest, 160, 120) && at(veil_guest, 160, 120) != at(background, 160, 120),
               "the translucent triangle lets the background through in the guest");
 
-        // Fog and lighting are not extracted yet. The extractor must refuse them, so the game keeps drawing the list as
-        // guest GBI, and it must hand back no draws.
+        // The fog geometry bit without the fog blender, and lighting, are not extracted yet. The extractor must refuse
+        // them, so the game keeps drawing the list as guest GBI, and it must hand back no draws.
         auto refused_state = [&](const char* name, uint32_t geometry) {
             Style style;
             style.geometry = geometry;
@@ -673,7 +725,7 @@ int main(int argc, char** argv)
             n64c_extract_mesh_free(&mesh);
             n64c_dl_arena_free(&arena);
         };
-        refused_state("a fogged list fails closed", 0x1u | 0x4u | 0x400u | 0x10000u);
+        refused_state("a fog bit without the fog blender fails closed", 0x1u | 0x4u | 0x400u | 0x10000u);
         refused_state("a lit list fails closed", 0x1u | 0x4u | 0x400u | 0x20000u);
     }
 

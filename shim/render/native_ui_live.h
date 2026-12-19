@@ -30,12 +30,12 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
     }();
     if (skip && (long)sprite->texture == skip)
         return false;
-    UiLive live;
+    Native::UiLive live;
     live.hud_anchor = g_wide_hud_anchor;
     live.hud_panel = g_wide_hud_panel;
-    live.panel = g_wide_panel;
+    live.panel = Native::WidePanel{g_wide_panel.left, g_wide_panel.right, g_wide_panel.active};
     live.menu_zoom = g_menu_zoom;
-    UiRect rect;
+    Native::UiRect rect;
     rect.left = sprite->left;
     rect.top = sprite->top;
     rect.right = sprite->right;
@@ -44,8 +44,8 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
     rect.v0 = sprite->v0;
     rect.u1 = sprite->u1;
     rect.v1 = sprite->v1;
-    const UiRect before = rect;
-    const bool placed = PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
+    const Native::UiRect before = rect;
+    const bool placed = Native::PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
                                     (float)viewport_height, live, rect);
     // N64C_NATIVE_UI_TRACE=1 names the first placements of a run, for a parity run to read.
     // 1 names the first 60 draws, 2 names every draw.
@@ -60,8 +60,8 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
                      "native ui place tex %u viewport %ux%u ref %dx%d k %.4f ky %.4f hud %u panel %d zoom %.3f in %.2f %.2f "
                      "%.2f %.2f out %.2f %.2f %.2f %.2f uv %.2f %.2f %.2f %.2f kept %d\n",
                      sprite->texture, viewport_width, viewport_height, sprite->ref_width, sprite->ref_height,
-                     UiScaleX((float)viewport_width, (float)viewport_height),
-                     UiScaleY((float)viewport_width, (float)viewport_height), live.hud_anchor, (int)live.panel.active,
+                     Native::UiScaleX((float)viewport_width, (float)viewport_height),
+                     Native::UiScaleY((float)viewport_width, (float)viewport_height), live.hud_anchor, (int)live.panel.active,
                      live.menu_zoom, before.left, before.top, before.right, before.bottom, rect.left, rect.top,
                      rect.right, rect.bottom, rect.u0, rect.v0, rect.u1, rect.v1, (int)placed);
     }
@@ -94,7 +94,7 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     const float ref_h = fill ? n64c_place_fill_ref_height(place) : 240.0f;
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
-    const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);
+    const float k = Native::UiScaleX(target_w, target_h), ky = Native::UiScaleY(target_w, target_h);
     const bool zoomed = place && place->menu_zoom && place->zoom > 0.0f && place->zoom != 1.0f;
     if (!place || place->full_wide || (k == 1.0f && ky == 1.0f && !zoomed)) {
         const float sx = target_w / ref_w, sy = target_h / ref_h;
@@ -104,10 +104,10 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
         rect[3] *= sy;
         return true;
     }
-    UiLive live;
-    live.hud_anchor = place->hud_anchor == N64C_PLACE_LEFT    ? (unsigned)WideLeft
-                      : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)WideRight
-                                                              : (unsigned)WideNone;
+    Native::UiLive live;
+    live.hud_anchor = place->hud_anchor == N64C_PLACE_LEFT    ? (unsigned)Native::WideLeft
+                      : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)Native::WideRight
+                                                              : (unsigned)Native::WideNone;
     live.hud_panel = place->hud_panel;
     if (place->panel_known) { // the split screen view's own span, which the game's panel tag carried
         live.panel.left = place->panel_left;
@@ -116,7 +116,7 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     }
     if (zoomed)
         live.menu_zoom = place->zoom;
-    UiRect r;
+    Native::UiRect r;
     r.left = rect[0];
     r.top = rect[1];
     r.right = rect[2];
@@ -129,14 +129,14 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     }
     bool placed;
     if (fill) {
-        const unsigned border = place->border == N64C_PLACE_LEFT     ? (unsigned)WideLeft
-                                : place->border == N64C_PLACE_RIGHT  ? (unsigned)WideRight
-                                : place->border == N64C_PLACE_TOP    ? (unsigned)WideTop
-                                : place->border == N64C_PLACE_BOTTOM ? (unsigned)WideBottom
-                                                                     : (unsigned)WideNone;
-        placed = PlaceUiFill(ref_w, ref_h, target_w, target_h, live, border, r);
+        const unsigned border = place->border == N64C_PLACE_LEFT     ? (unsigned)Native::WideLeft
+                                : place->border == N64C_PLACE_RIGHT  ? (unsigned)Native::WideRight
+                                : place->border == N64C_PLACE_TOP    ? (unsigned)Native::WideTop
+                                : place->border == N64C_PLACE_BOTTOM ? (unsigned)Native::WideBottom
+                                                                     : (unsigned)Native::WideNone;
+        placed = Native::PlaceUiFill(ref_w, ref_h, target_w, target_h, live, border, r);
     } else {
-        placed = PlaceUiRect(ref_w, ref_h, target_w, target_h, live, r);
+        placed = Native::PlaceUiRect(ref_w, ref_h, target_w, target_h, live, r);
     }
     if (!placed)
         return false;

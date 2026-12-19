@@ -5,7 +5,7 @@
 /* The placement state a native item was written under, and the hook that places it on a target of any shape.
  *
  * The game brackets a HUD element, a view border, a split screen panel, a full wide quad or a menu zoom section with
- * host markers in its list (the payloads below, the same values as shim/fast3d/f3d_markers.h, which the markers test
+ * host markers in its list (the payloads below, the same values as native_markers.h, which the markers test
  * checks). The interpreter keeps them as state while it draws. The native list walker keeps the same state while it
  * reads the list and stamps each item with it, so the standalone presenter places an item as the interpreter does,
  * with no interpreter in it. The state is plain integers: it names no resolution and no frame rate. */
@@ -17,7 +17,7 @@
 extern "C" {
 #endif
 
-/* The marker payloads of f3d_markers.h that carry placement. */
+/* The marker payloads of native_markers.h that carry placement. */
 enum {
     N64C_MARK_HUD_LEFT_BEGIN = 1,
     N64C_MARK_HUD_END = 2,

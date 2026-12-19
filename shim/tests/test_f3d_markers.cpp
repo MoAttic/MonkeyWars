@@ -7,6 +7,7 @@
 #include "../fast3d/f3d_pak_wide.h"
 #include "../gfx/n64c_dl_tags.h"
 #include "../render/native_item_place.h"
+#include "../render/native_markers.h"
 #include "ui/n64c_pak_part.h"
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +29,44 @@ static_assert(N64C_MARK_HUD_LEFT_BEGIN == N64c::kHudLeftBegin && N64C_MARK_HUD_E
                   N64C_MARK_HUD_PANEL_RIGHT_BEGIN == N64c::kHudPanelRightBegin &&
                   N64C_MARK_PANEL_BEGIN_BASE == N64c::kPanelBeginBase && N64C_MARK_PANEL_SLOTS == N64c::kPanelSlots,
               "the walker's placement payloads equal the interpreter's");
+
+// render/native_markers.h is the clean copy of the same constants and table. This is where it is held equal to the
+// interpreter's, so the native side can stand without it.
+#define N64C_MARKER_SAME(name) (N64c::Native::name == N64c::name)
+static_assert(N64C_MARKER_SAME(kHudMarker) && N64C_MARKER_SAME(kHudLeftBegin) && N64C_MARKER_SAME(kHudEnd) &&
+                  N64C_MARKER_SAME(kWorldBegin) && N64C_MARKER_SAME(kWorldEnd) && N64C_MARKER_SAME(kWeaponBegin) &&
+                  N64C_MARKER_SAME(kWeaponEnd) && N64C_MARKER_SAME(kFullWideBegin) &&
+                  N64C_MARKER_SAME(kFullWideEnd) && N64C_MARKER_SAME(kMenuZoomBegin) &&
+                  N64C_MARKER_SAME(kMenuZoomEnd) && N64C_MARKER_SAME(kHudRightBegin) &&
+                  N64C_MARKER_SAME(kBorderLeftBegin) && N64C_MARKER_SAME(kBorderRightBegin) &&
+                  N64C_MARKER_SAME(kBorderEnd) && N64C_MARKER_SAME(kBorderTopBegin) &&
+                  N64C_MARKER_SAME(kBorderBottomBegin) && N64C_MARKER_SAME(kPanelEnd) &&
+                  N64C_MARKER_SAME(kHudPanelLeftBegin) && N64C_MARKER_SAME(kHudPanelRightBegin) &&
+                  N64C_MARKER_SAME(kMenuFontBegin) && N64C_MARKER_SAME(kMenuFontEnd) &&
+                  N64C_MARKER_SAME(kMenuCoverBegin) && N64C_MARKER_SAME(kMenuCoverEnd) &&
+                  N64C_MARKER_SAME(kRockSkipBegin) && N64C_MARKER_SAME(kPakPartFirst) &&
+                  N64C_MARKER_SAME(kPanelBeginBase) && N64C_MARKER_SAME(kPanelSlots),
+              "the native marker constants equal the interpreter's");
+#undef N64C_MARKER_SAME
+
+constexpr bool NativeMarkerTableMatches()
+{
+    constexpr size_t count = sizeof(N64c::kMarkerPayloads) / sizeof(N64c::kMarkerPayloads[0]);
+    constexpr size_t native_count = sizeof(N64c::Native::kMarkerPayloads) / sizeof(N64c::Native::kMarkerPayloads[0]);
+    if (count != native_count)
+        return false;
+    for (size_t i = 0; i < count; ++i)
+        if (N64c::kMarkerPayloads[i].value != N64c::Native::kMarkerPayloads[i].value ||
+            (int)N64c::kMarkerPayloads[i].kind != (int)N64c::Native::kMarkerPayloads[i].kind)
+            return false;
+    for (uintptr_t marker = 0; marker < 0x300; ++marker)
+        if ((int)N64c::MarkerKindOf(marker) != (int)N64c::Native::MarkerKindOf(marker) ||
+            N64c::MarkerFlushesBatch(N64c::MarkerKindOf(marker)) !=
+                N64c::Native::MarkerFlushesBatch(N64c::Native::MarkerKindOf(marker)))
+            return false;
+    return true;
+}
+static_assert(NativeMarkerTableMatches(), "the native marker table and kinds equal the interpreter's");
 
 namespace {
 int failures = 0;

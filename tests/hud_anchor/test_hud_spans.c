@@ -27,7 +27,7 @@ static int count_in(const char *path, const char *needle) {
 #define AMMO_FILE SRC_ROOT "/code/game/src/AI/PLAYER/PLAYERAI_DRAWAMMOCOUNTERS.c"
 #define WHEEL_FILE SRC_ROOT "/code/game/src/AI/CTEAMSELECT/PLAYER_RESETPLAYERFORROUND_DATA.c"
 #define CAMERA_FILE SRC_ROOT "/code/game/src/CAMERA/CAMERA/CAMERA.c"
-#define WIDE_FILE SRC_ROOT "/shim/fast3d/f3d_widescreen.h"
+#define WIDE_FILE SRC_ROOT "/shim/render/native_widescreen.h"
 
 int main(void) {
     static const char *const sources[] = { HUD_FILE, AMMO_FILE, WHEEL_FILE, CAMERA_FILE };

@@ -7,7 +7,7 @@
  * Europe multi language read the same layout): the frame widgets have no resource id of their own, so each one is named
  * by its slot among the root's children, and each strip of the wood by its slot in the strip group. The game tags every
  * draw its widgets make with the part (n64c_f3d_menu_item), the display list carries the tag to the renderer, and the
- * widescreen placement (f3d_pak_wide.h) places by the tag alone.
+ * widescreen placement places by the tag alone.
  *
  * The page's drawn picture, from the root's children in slot order:
  *    0 the rock backdrop's own draw   1 a full gradient       2 a corner icon off the frame
@@ -136,7 +136,7 @@ static inline int n64c_pak_part_shift(N64cPakPart part, float extend, float *dx,
 }
 
 /* Coordinate bias (surface pixels) added to left quarter sliding draws whose native x < 0 so unsigned 12 bit U10.2
- * gDPTexRect coordinates carry off-4:3-frame left-pillar positions cleanly to Fast3D without clipping at x = 0. */
+ * gDPTexRect coordinates carry off-4:3-frame left-pillar positions cleanly to the renderer without clipping at x = 0. */
 #define N64C_PAK_SLIDE_BIAS 256.0f
 /* Bit OR'd into a Controller Pak part tag when the draw's x coordinates carry +N64C_PAK_SLIDE_BIAS. */
 #define N64C_PAK_PART_BIASED_FLAG UINT32_C(0x80)

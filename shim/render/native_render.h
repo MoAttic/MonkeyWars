@@ -85,8 +85,8 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
 #define N64C_NATIVE_REF_WIDTH 320
 #define N64C_NATIVE_REF_HEIGHT 240
 
-/* The renderer tells the seam whether the picture is widescreen (n64c_f3d_widescreen), which changes where the
- * interpreter places a fill. */
+/* The renderer tells the seam whether the picture is widescreen, which changes where the interpreter places a fill
+ * (the rules are in native_widescreen.h). */
 void n64c_native_render_set_widescreen(bool on);
 /* What the renderer last told the seam. */
 bool n64c_native_render_widescreen(void);
@@ -107,7 +107,7 @@ bool n64c_native_render_has_pending(void);
 size_t n64c_native_render_pending_count(void);
 
 /* Takes the queued overlays whole as a malloc'd copy the caller frees, and empties the queue. False when none were
- * queued. The renderer keeps the copy for every picture of the same game frame (f3d_overlay_hold.h): the queue itself
+ * queued. The renderer keeps the copy for every picture of the same game frame: the queue itself
  * serves one picture only, so a retrace that shows the frame again would show it without its fade. */
 bool n64c_native_render_take_overlays(N64cNativeOverlay **out, size_t *count);
 

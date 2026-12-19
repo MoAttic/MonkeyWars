@@ -6,6 +6,7 @@
 #include "../fast3d/f3d_fit.h"
 #include "../fast3d/f3d_pak_wide.h"
 #include "../fast3d/f3d_widescreen.h"
+#include "../render/native_widescreen.h"
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -1713,6 +1714,67 @@ void aspect_ratio_fit_and_menu_frame_tests()
           "FrameMenuInRect places menu inside chosen aspect rect");
 }
 
+// render/native_widescreen.h is the clean copy of the placement rules the native draw takes. Over a sweep of targets,
+// fills, scissors and panels it gives bit for bit what the interpreter's own rules (f3d_widescreen.h) give.
+void native_widescreen_equals_the_interpreters_rules()
+{
+    namespace Nat = N64c::Native;
+    static_assert((unsigned)Nat::WideLeft == (unsigned)N64c::WideLeft && (unsigned)Nat::WideRight == (unsigned)N64c::WideRight &&
+                      (unsigned)Nat::WideBoth == (unsigned)N64c::WideBoth &&
+                      (unsigned)Nat::WideWhole == (unsigned)N64c::WideWhole &&
+                      (unsigned)Nat::WideTop == (unsigned)N64c::WideTop &&
+                      (unsigned)Nat::WideBottom == (unsigned)N64c::WideBottom &&
+                      (unsigned)Nat::WideVertical == (unsigned)N64c::WideVertical &&
+                      Nat::kMaxAspectScale == N64c::kMaxAspectScale,
+                  "the native flags equal the interpreter's");
+    const uint32_t sizes[][2] = {{320, 240}, {1280, 720}, {1920, 1080}, {2560, 1080}, {800, 1280}, {1365, 1024}};
+    bool same = true;
+    for (const auto& size : sizes) {
+        const float tw = (float)size[0], th = (float)size[1];
+        const float k = N64c::WideScaleX(size[0], size[1]), ky = N64c::WideScaleY(size[0], size[1]);
+        same = same && k == Nat::WideScaleX(size[0], size[1]) && ky == Nat::WideScaleY(size[0], size[1]);
+        same = same && N64c::WidePillar(tw, k) == Nat::WidePillar(tw, k);
+        for (unsigned anchor : {0u, 1u, 2u})
+            same = same && N64c::WideHudShift(anchor, N64c::WidePillar(tw, k)) == Nat::WideHudShift(anchor, Nat::WidePillar(tw, k));
+        const int32_t spans[][2] = {{0, 1276}, {0, 40}, {1236, 1276}, {100, 900}, {-8, 1290}};
+        for (const auto& span : spans) {
+            for (unsigned border : {0u, 1u, 2u}) {
+                for (bool menu_page : {false, true}) {
+                    int32_t a0 = span[0], a1 = span[1], b0 = span[0], b1 = span[1];
+                    const unsigned fa = N64c::WideFill(a0, a1, 320, k, border, menu_page);
+                    const unsigned fb = Nat::WideFill(b0, b1, 320, k, border, menu_page);
+                    same = same && fa == fb && a0 == b0 && a1 == b1;
+                    int32_t ay0 = 0, ay1 = 956, by0 = 0, by1 = 956;
+                    const unsigned ya = N64c::WideFillY(ay0, ay1, 240, ky, span[0] <= 0, border, menu_page);
+                    const unsigned yb = Nat::WideFillY(by0, by1, 240, ky, span[0] <= 0, border, menu_page);
+                    same = same && ya == yb && ay0 == by0 && ay1 == by1;
+                }
+            }
+        }
+        const N64c::WidePanel panel{0.0f, 160.0f, true};
+        const Nat::WidePanel native_panel{0.0f, 160.0f, true};
+        const auto place = N64c::WidePanelPlaceOf(panel, 320.0f, tw, k);
+        const auto native_place = Nat::WidePanelPlaceOf(native_panel, 320.0f, tw, k);
+        same = same && place.shift == native_place.shift && place.pillar == native_place.pillar &&
+               place.x0 == native_place.x0 && place.x1 == native_place.x1 && place.spread == native_place.spread;
+        const Area frame{0, 0, size[0], size[1]};
+        const auto scissor = full_scissor(320, 240);
+        const Nat::NativeScissor native_scissor{scissor.ulx, scissor.uly, scissor.lrx, scissor.lry, 320, 240};
+        for (unsigned sides : {0u, 1u, 2u, 3u, 4u, 8u, 16u, 24u}) {
+            const Area a = N64c::WideDrawScissor(frame, sides, tw, scissor);
+            const Area b = Nat::WideDrawScissor(frame, sides, tw, native_scissor);
+            same = same && a.x == b.x && a.width == b.width;
+            const Area ay = N64c::WideDrawScissorY(frame, sides, th, scissor, ky);
+            const Area by = Nat::WideDrawScissorY(frame, sides, th, native_scissor, ky);
+            same = same && ay.y == by.y && ay.height == by.height;
+            const Area pa = N64c::WidePanelScissor(frame, place, scissor, panel, sides);
+            const Area pb = Nat::WidePanelScissor(frame, native_place, native_scissor, native_panel, sides);
+            same = same && pa.x == pb.x && pa.width == pb.width;
+        }
+    }
+    check(same, "the native widescreen rules equal the interpreter's");
+}
+
 int main()
 {
     aspect_ratio_fit_and_menu_frame_tests();
@@ -1766,6 +1828,7 @@ int main()
     main_menu_zoom_covers_the_presented_window_aspect();
     full_wide_texrect_covers_widescreen_without_seams();
     pause_root_zoom_reads_like_the_frontend_menus();
+    native_widescreen_equals_the_interpreters_rules();
     if (failures)
         return 1;
     std::puts("widescreen mapping contract: 16:9 projection, viewport, scissor, fill, edge mask and split-screen cases passed");

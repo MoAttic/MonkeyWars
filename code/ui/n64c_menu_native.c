@@ -847,7 +847,7 @@ N64cMenuPresentation n64c_menu_presentation(void)
 }
 
 /* The pause panel's zoom (the screen registry's pause_zoom) for the page being drawn, or 1. Only a pause page the registry
- * knows is zoomed, as the interpreter's menu config reads it (f3d_menu_theme.h MenuConfig and PauseRootZoom). */
+ * knows is zoomed, as the interpreter's menu config reads it (its MenuConfig and PauseRootZoom). */
 float n64c_native_menu_zoom(void)
 {
     const N64cMenuPresentation menu = n64c_menu_presentation();

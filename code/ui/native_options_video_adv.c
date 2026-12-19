@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "ui/n64c_menu.h"
-#include "fast3d/f3d_display.h"
+#include "render/native_display.h"
 #include "native_options_rows.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-_Static_assert((int)F3D_WINDOW_WINDOWED == (int)N64C_WIN_WINDOWED,
+_Static_assert((int)NATIVE_WINDOW_WINDOWED == (int)N64C_WIN_WINDOWED,
                "the monitor row reads the options screen's windowed mode");
-_Static_assert((int)F3D_WINDOW_BORDERLESS == (int)N64C_WIN_BORDERLESS,
+_Static_assert((int)NATIVE_WINDOW_BORDERLESS == (int)N64C_WIN_BORDERLESS,
                "the monitor row reads the options screen's borderless mode");
-_Static_assert((int)F3D_WINDOW_FULLSCREEN == (int)N64C_WIN_FULLSCREEN,
+_Static_assert((int)NATIVE_WINDOW_FULLSCREEN == (int)N64C_WIN_FULLSCREEN,
                "the monitor row reads the options screen's fullscreen mode");
 
 static const char *const texture_names[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", NULL};
@@ -256,8 +256,8 @@ void options_output_prepare(void)
  * and where the host cannot move windows, live in Borderless Window and Fullscreen. */
 int options_output_monitor_greyed(const N64cOptions *options, const N64cOutputTopology *topology)
 {
-    return f3d_monitor_row_state(options->display.fullscreen, topology->monitors, topology->monitor_select != 0) ==
-           F3D_MONITOR_GREYED;
+    return native_monitor_row_state(options->display.fullscreen, topology->monitors, topology->monitor_select != 0) ==
+           NATIVE_MONITOR_GREYED;
 }
 
 static int monitor_read(const N64cOptions *options)

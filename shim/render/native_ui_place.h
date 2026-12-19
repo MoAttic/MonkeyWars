@@ -6,7 +6,7 @@
 //
 // Everything here is plain float arithmetic over the target size it is handed. No resolution, frame rate or pixel count
 // is assumed or capped: a target of any width and height gives the same layout scaled to it, and nothing reads time.
-// The only limit is the aspect factor kMaxAspectScale of f3d_widescreen.h, which is a shape limit, not a size limit.
+// The only limit is the aspect factor kMaxAspectScale of native_widescreen.h, which is a shape limit, not a size limit.
 // Input rectangles and texel areas are in the cartridge's reference surface (native_w by native_h pixels) and the
 // output is in target pixels from the top left.
 #ifndef N64C_NATIVE_UI_PLACE_H
@@ -18,7 +18,7 @@
 
 #include "native_place.h"
 
-namespace N64c {
+namespace N64c::Native {
 
 // The facts of the draw that are not geometry: what the list has declared when the rectangle is drawn.
 struct UiLive {
@@ -35,7 +35,7 @@ struct UiRect {
     float u0 = 0, v0 = 0, u1 = 0, v1 = 0;
 };
 
-// The integer area the scissor rules fill in (Fast3D keeps 16 bit areas, this one does not).
+// The integer area the scissor rules fill in (the interpreter keeps 16 bit areas, this one does not).
 struct UiArea {
     int64_t x = 0, y = 0, width = 0, height = 0;
 };
@@ -162,6 +162,6 @@ inline bool PlaceUiFill(float native_w, float native_h, float target_w, float ta
     return true;
 }
 
-} // namespace N64c
+} // namespace N64c::Native
 
 #endif

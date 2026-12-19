@@ -445,7 +445,7 @@ static int load_file(InstI18nSet *set, const char *path, const char *code, bool 
     const size_t size = fread(bytes, 1, FILE_LIMIT + 1u, file);
     fclose(file);
     int rc = 1;
-    Lang strings = {{0}}, marks = {{0}};
+    Lang strings = {0}, marks = {0};
     char *name = NULL;
     Cursor cursor = {bytes, bytes + size, false, false};
     if (size <= FILE_LIMIT && read_document(&cursor, &strings, &marks, &name)) {

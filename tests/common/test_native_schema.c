@@ -705,8 +705,8 @@ static void controls(const char *root)
     snprintf(now.kbm_keyboard, sizeof now.kbm_keyboard, "vAAkb-_");
     snprintf(now.kbm_mouse, sizeof now.kbm_mouse, "vAAms");
     snprintf(now.pad_template, sizeof now.pad_template, "vAApad");
-    char why[256];
-    Test_Check(NativeControls_Set(&now, why, sizeof why), why);
+    char set_why[256];
+    Test_Check(NativeControls_Set(&now, set_why, sizeof set_why), set_why);
     now = stored();
     Test_Check(now.mouse.vertical_ratio == 100 && now.mouse.raw_input == 1 && now.mouse.acceleration == 0 &&
                    now.keyboard.walk_speed == 50 && now.keyboard.number_keys == 1 &&

@@ -951,16 +951,6 @@ int n64c_menu_solid_backdrop(void)
     return on;
 }
 
-int n64c_menu_rock_window_open(void)
-{
-    pthread_mutex_lock(&n64c_menu_lock);
-    const N64cScreen *screen = n64c_screen_find(screen_owner);
-    const int on = render_menu_context == N64C_MENU_PAUSE ||
-                   (render_menu_context != 0 && screen && (screen->needs & N64C_NEEDS_PREVIEW_WINDOW));
-    pthread_mutex_unlock(&n64c_menu_lock);
-    return on;
-}
-
 int n64c_menu_in_pause(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);

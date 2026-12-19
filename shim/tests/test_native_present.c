@@ -219,6 +219,39 @@ int main(void) {
         }
     }
 
+    /* The menu previews draw after the wallpaper: stable, only among the draws up to the wallpaper, and a no-op for a list
+     * with no wallpaper or no preview. */
+    {
+        R_NativeDraw d[6];
+        memset(d, 0, sizeof d);
+        const R_NativeDraw *order[6];
+        for (size_t i = 0; i < 6; ++i)
+            order[i] = &d[i];
+        d[0].fit_frame = true; /* a preview before the wallpaper */
+        d[2].fit_frame = true; /* another one */
+        d[4].fit_frame = true; /* a preview after the wallpaper stays where it is */
+        /* draws 0 and 2 are previews, 1 and 3 are not, and 3 is the wallpaper (4 draws up to it). */
+        check(n64c_native_present_previews_after_backdrop(order, 6, 4), "the previews are moved");
+        check(order[0] == &d[1] && order[1] == &d[3] && order[2] == &d[0] && order[3] == &d[2] && order[4] == &d[4] &&
+                  order[5] == &d[5],
+              "the previews follow the wallpaper in their own order and the rest keeps its order");
+        for (size_t i = 0; i < 6; ++i)
+            order[i] = &d[i];
+        check(n64c_native_present_previews_after_backdrop(order, 6, 0) && order[0] == &d[0] && order[3] == &d[3],
+              "no wallpaper changes nothing");
+        check(n64c_native_present_previews_after_backdrop(order, 6, 7) && order[0] == &d[0], "a wallpaper past the end changes nothing");
+        check(n64c_native_present_previews_after_backdrop(NULL, 6, 3), "no draws is accepted");
+        d[0].fit_frame = d[2].fit_frame = false;
+        check(n64c_native_present_previews_after_backdrop(order, 6, 4) && order[0] == &d[0] && order[2] == &d[2],
+              "no previews before the wallpaper changes nothing");
+        const float whole[4] = {0, 0, 640, 480}, near_whole[4] = {0.4f, 0.4f, 639.6f, 479.6f},
+                    part[4] = {0, 0, 640, 400}, offset[4] = {10, 0, 640, 480};
+        check(n64c_native_present_covers_target(whole, 640, 480) && n64c_native_present_covers_target(near_whole, 640, 480),
+              "a rectangle over the whole target, to half a pixel, covers it");
+        check(!n64c_native_present_covers_target(part, 640, 480) && !n64c_native_present_covers_target(offset, 640, 480),
+              "a rectangle short of an edge does not");
+    }
+
     n64c_native_present_close(present);
     n64c_native_present_close(NULL);
     n64c_native_render_reset();

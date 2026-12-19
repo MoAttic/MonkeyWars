@@ -162,8 +162,6 @@ int n64c_menu_pause_root(void) { return pauseRoot; }
 int n64c_menu_title_rock_backdrop(void) { return 0; }
 int n64c_menu_solid_backdrop(void) { return 0; }
 int n64c_menu_in_pause(void) { return 0; }
-static int windowOpen;
-int n64c_menu_rock_window_open(void) { return windowOpen; }
 int n64c_menu_rock_backdrop(void) { return 0; }
 int n64c_enhanced_menus(void) { return enhancedMenus; }
 
@@ -1269,13 +1267,6 @@ int main(void) {
                artAlpha == 255);
         /* The rock draw asks for the inset to fill its window at the window's texel, and the request ends with it. */
         assert(underlayEverOn == 1 && underlayNow == 0 && underlayX == 18 && underlayY == 110);
-        /* A page that draws a 3D preview into the window leaves it open: no inset is baked in. */
-        windowOpen = 1;
-        underlayEverOn = 0;
-        Widget_DrawImageWidget(&w.img, args);
-        assert(underlayEverOn == 0 && artCalls == 2);
-        windowOpen = 0;
-        artCalls = 1;
         /* The inset is baked into the rock: its own widget draws nothing, so the wallpaper is one image. */
         args.alpha = 128;
         w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;

@@ -122,6 +122,33 @@ void n64c_native_present_close(N64cNativePresent *present) {
     free(present);
 }
 
+bool n64c_native_present_covers_target(const float rect[4], float target_w, float target_h) {
+    return rect[0] <= 0.5f && rect[1] <= 0.5f && rect[2] >= target_w - 0.5f && rect[3] >= target_h - 0.5f;
+}
+
+bool n64c_native_present_previews_after_backdrop(const R_NativeDraw **draws, size_t count, size_t backdrop_end) {
+    if (!draws || backdrop_end == 0 || backdrop_end > count)
+        return true;
+    size_t previews = 0;
+    for (size_t i = 0; i < backdrop_end; ++i)
+        previews += draws[i]->fit_frame;
+    if (previews == 0)
+        return true;
+    const R_NativeDraw **moved = malloc(backdrop_end * sizeof *moved);
+    if (!moved)
+        return false;
+    size_t kept = 0, at = 0;
+    for (size_t i = 0; i < backdrop_end; ++i) {
+        if (draws[i]->fit_frame)
+            moved[backdrop_end - previews + at++] = draws[i];
+        else
+            moved[kept++] = draws[i];
+    }
+    memcpy(draws, moved, backdrop_end * sizeof *moved);
+    free(moved);
+    return true;
+}
+
 /* The draws of one frame: owned ones (made here from fills and rectangles) and borrowed ones (stored draws held for the
  * frame and put back when it is drawn). */
 typedef struct {
@@ -267,6 +294,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     FrameDraws frame;
     memset(&frame, 0, sizeof frame);
     bool ok = list_ok;
+    size_t backdrop_end = 0; /* the draws up to and including the first rectangle that covers the whole target */
     stats->items = list.count;
     stats->foreign = list.foreign;
     for (size_t i = 0; ok && i < list.count; ++i) {
@@ -435,8 +463,13 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             stats->texrects++;
             ok = add_owned(&frame, draw);
+            if (ok && backdrop_end == 0 && n64c_native_present_covers_target(rect, (float)target_width, (float)target_height))
+                backdrop_end = frame.count;
         }
     }
+    /* A menu's 3D preview is written before the page, so the page's wallpaper would paint over it: it draws just after the
+     * wallpaper instead, under the console frame and the rest of the page. */
+    n64c_native_present_previews_after_backdrop(frame.draws, frame.count, backdrop_end);
     bool drawn = false;
     FrameLights frame_lights;
     frame_lights_fill(&frame_lights);

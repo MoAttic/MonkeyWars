@@ -35,7 +35,6 @@ extern int n64c_menu_pause_root(void);
 extern int n64c_menu_title_rock_backdrop(void);
 extern int n64c_menu_solid_backdrop(void);
 extern int n64c_menu_in_pause(void);
-extern int n64c_menu_rock_window_open(void);
 extern int n64c_menu_rock_backdrop(void);
 extern int n64c_enhanced_menus(void);
 #include "ui/n64c_prompt_marks.h"
@@ -84,7 +83,7 @@ static void widgetFadeFrameEdges(int image) {
 }
 static void widgetBakeRockInset(int on) {
 #if __SIZEOF_POINTER__ > 4
-    s32 inset = on && !n64c_menu_rock_window_open() ? Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1) : 0;
+    s32 inset = on ? Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1) : 0;
     Combine_SetNativeImageUnderlay(inset ? GUEST_PTR(inset, void *) : 0, WIDGET_ROCK_WINDOW_X, WIDGET_ROCK_WINDOW_Y);
 #else
     (void)on;

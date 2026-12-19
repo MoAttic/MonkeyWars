@@ -69,6 +69,14 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list, 
 typedef R_NativeDraw *(*N64cPresentDrawFilter)(void *user, const R_NativeDraw *draw);
 void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user);
 
+/* Whether a placed rectangle (left, top, right, bottom in target pixels) covers the whole target, to half a pixel. */
+bool n64c_native_present_covers_target(const float rect[4], float target_w, float target_h);
+
+/* Moves the menu 3D previews (draws with fit_frame) among the first backdrop_end draws to just after them, keeping every
+ * other order, so the page's wallpaper, drawn last of those, does not paint over them. backdrop_end is the count of draws
+ * up to and including the wallpaper: 0 or past count changes nothing. False only when memory ran out (the order stays). */
+bool n64c_native_present_previews_after_backdrop(const R_NativeDraw **draws, size_t count, size_t backdrop_end);
+
 /* The last frame's picture to a file through the backend's capture. False when the backend has none or it failed. */
 bool n64c_native_present_capture(N64cNativePresent *present, const char *path);
 

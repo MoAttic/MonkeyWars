@@ -32,15 +32,13 @@ enum {
                                        port's options pages, over the live match when opened from the pause tabs) */
     N64C_NEEDS_DPAD_STICK = 64,     /* its pickers move on the stick alone: the d-pad steers them through the stick */
     N64C_NEEDS_PAK_QUARTERS = 128,  /* a Controller Pak page: on a wide window its wood and four quarters spread out */
-    N64C_NEEDS_PREVIEW_WINDOW = 256, /* a 3D preview is drawn before the page into the rock's lower left window: the
-                                        rock leaves the window open instead of filling it */
 };
 
 typedef struct {
     int owner;
     const char *name;
     unsigned char backdrop, pause;
-    unsigned short needs;
+    unsigned char needs;
     float pause_zoom;
 } N64cScreen;
 
@@ -62,12 +60,12 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {7, "Character select", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_WIDE_RIGHT_BAR, 0},
         {8, "Equipment and weapon select", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_WIDE_RIGHT_BAR, 0},
         {9, "Scrolling choice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
-        {10, "Trial catalog", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_PREVIEW_WINDOW, 0},
+        {10, "Trial catalog", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {11, "Compact options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_OVERLAY_CHILDREN, 0},
         {12, "Alternate player setup", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
         {13, "Volume sliders", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
         {14, "Match menu", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
-        {15, "Trial map and options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_PREVIEW_WINDOW, 0},
+        {15, "Trial map and options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {16, "Player stats and selection", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {17, "Post match results", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {18, "Results model preview", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
@@ -76,7 +74,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {20, "Scenario and arena setup", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {21, "Match options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, 0},
         {22, "Tabbed options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE,
-         N64C_NEEDS_OVERLAY_CHILDREN | N64C_NEEDS_SOLID_BACKDROP | N64C_NEEDS_PREVIEW_WINDOW, 0},
+         N64C_NEEDS_OVERLAY_CHILDREN | N64C_NEEDS_SOLID_BACKDROP, 0},
         {23, "Team setup and bot config", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, 0},
         {24, "Press any button", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE,
          N64C_NEEDS_TITLE_PRESS | N64C_NEEDS_BORDER_CROP, 0},

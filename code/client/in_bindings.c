@@ -425,9 +425,8 @@ refuse:
 bool In_BindingsInit(In_Bindings *bindings, Com_Context *common, N64cBinds *live) {
     if (!bindings || !common || !live)
         return false;
-    /* Preflight on copies: no partially registered feature on a capacity/name refusal. */
+    /* Preflight on a copy of the variables, and the commands last: no partially registered feature on a refusal. */
     Com_Cvars vars = common->cvars;
-    Com_CommandBuffer commands = common->commands;
     N64cBinds defaults;
     n64c_binds_defaults(&defaults);
     for (int player = 0; player < N64C_PLAYERS; ++player)
@@ -463,11 +462,14 @@ bool In_BindingsInit(In_Bindings *bindings, Com_Context *common, N64cBinds *live
         if (!Com_CvarSetValidator(&vars, rule->cvar, validate_tuning, (void *)rule))
             return false;
     }
-    if (!Com_CommandRegister(&commands, "bind", command, bindings) ||
-        !Com_CommandRegister(&commands, "unbind", command, bindings))
+    if (Com_CommandFind(&common->commands, "bind") || Com_CommandFind(&common->commands, "unbind") ||
+        !Com_CommandRegister(&common->commands, "bind", command, bindings))
         return false;
+    if (!Com_CommandRegister(&common->commands, "unbind", command, bindings)) {
+        (void)Com_CommandUnregister(&common->commands, "bind");
+        return false;
+    }
     common->cvars = vars;
-    common->commands = commands;
     *bindings = (In_Bindings){.common = common, .live = live, .accepted = *live};
     /* The configs are not read yet: the live map takes the registered fields, and the store is not brought to the current
      * version until In_BindingsApply runs after them. */

@@ -10,6 +10,7 @@ static void load_archive(Com_Cvars *vars, const char *config) {
         Test_Check(Com_ParseCommand(config, &command, &config) && command.argc == 3 &&
                        !strcmp(command.argv[0], "seta") && Com_CvarSet(vars, command.argv[1], command.argv[2]),
                    "reload the archived setting through the config parser");
+        Com_CommandRelease(&command);
     }
 }
 

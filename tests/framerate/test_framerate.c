@@ -129,9 +129,20 @@ static void registration_policy(void) {
     Test_Check(Com_CommandRegister(&common.commands, "fps_apply", unused_command, NULL),
                "another owner installs command");
     refused_init(&common);
+    Com_CommandBufferFree(&common.commands);
     common = (Com_Context){0};
-    common.commands.count = COM_COMMANDS - 1;
-    refused_init(&common);
+    /* The command registry has no count limit: a crowded one still takes the feature's two commands. */
+    for (int i = 0; i < 100; ++i) {
+        char name[16];
+        snprintf(name, sizeof name, "crowd%d", i);
+        Test_Check(Com_CommandRegister(&common.commands, name, unused_command, NULL), "crowd the registry");
+    }
+    CL_FramerateSettings crowded;
+    Test_Check(CL_FramerateInit(&crowded, &common, 0, NULL, NULL, NULL, NULL) &&
+                   common.commands.count == 102 && Com_CommandFind(&common.commands, "fps_apply") &&
+                   Com_CommandFind(&common.commands, "fps_settings"),
+               "a crowded registry still takes the feature");
+    Com_CommandBufferFree(&common.commands);
     common = (Com_Context){0};
     common.cvars.count = COM_CVARS;
     refused_init(&common);
@@ -163,6 +174,7 @@ static void startup_precedence(void) {
                 Test_Check(CL_FramerateRead(&common.cvars, &selected) && selected == expected &&
                                settings.effective == observed && settings.effective_known,
                            "explicit native zero/one wins; absent override retains archive or observed default");
+                Com_CommandBufferFree(&common.commands);
             }
         }
     }

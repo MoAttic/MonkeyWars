@@ -5,32 +5,68 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The level ids in the cartridge's own order: the order of its "ACHIEVEMENT ON <level>" lines, which the results screen
- * indexes by g_selectedLevelId. */
-static const char *const level_names[HARNESS_LEVELS] = {
-    "PROVING GROUNDS", "BASIC TRAINING", "CROSSROADS", "GRIM RETREAT", "CATHEDRAL", "FALLOUT", "BOXED SET",
-    "DIRE STRAIGHT", "PREY", "WAREHOUSE", "WATER TEMPLE", "BOMB SHELTER", "TEMPERED", "EARTH TEMPLE", "FIRE TEMPLE",
-    "MYSTIC", "BOTTLENECK", "TIGHTROPE", "THE PIT", "LEAP OF FAITH", "WICKED DANCE", "BUNKER", "AMPHITHEATER",
-    "FIRE WALKER", "CRYPTS", "BREAKDOWN", "RETALIATION", "HOPELESS", "MATRIX", "FATHOM", "THE PEDESTAL", "DEFCON 5",
-    "SPIRIT TEMPLE", "STRONGHOLD", "COURTYARD", "STARLIGHT",
-};
+/* The arena, weapon and demo tables and the seed parsers are the engine's (code/qcommon/com_matchspec.h): the harness
+ * and the console commands read one source. */
+_Static_assert((int)HARNESS_LEVELS == (int)COM_MATCH_LEVELS && (int)HARNESS_CHARACTERS == (int)COM_MATCH_CHARACTERS &&
+                   (int)HARNESS_WEAPONS == (int)COM_MATCH_WEAPONS && (int)HARNESS_PADS == (int)COM_MATCH_SEATS &&
+                   (int)HARNESS_DEMO_BOTS_MIN == (int)COM_MATCH_BOTS_MIN &&
+                   (int)HARNESS_DEMO_LEVELS == (int)COM_MATCH_DEMO_LEVELS &&
+                   (int)HARNESS_DEMO_CHARACTERS == (int)COM_MATCH_DEMO_CHARACTERS &&
+                   (int)HARNESS_DEMO_KIND == (int)COM_MATCH_MODE_INDIVIDUAL &&
+                   (int)NATIVE_HARNESS_SEATS == (int)COM_MATCH_SEATS,
+               "the harness catalog and the engine's match spec agree on the cartridge's counts");
 
 const char *harness_level_name(int level)
 {
-    return level >= 0 && level < HARNESS_LEVELS ? level_names[level] : NULL;
+    return Com_MatchLevelName(level);
 }
-
-/* Random_SetupRandomTeams: characters {0, 3, 8, 5} shuffled, levels {0, 3, 27, 1}, 2 + rand % 3 bots. */
-static const int demo_levels[HARNESS_DEMO_LEVELS] = {0, 3, 27, 1};
-static const int demo_characters[HARNESS_DEMO_CHARACTERS] = {0, 3, 8, 5};
 
 int harness_demo_level(int index)
 {
-    return index >= 0 && index < HARNESS_DEMO_LEVELS ? demo_levels[index] : -1;
+    Com_MatchSpec spec;
+    return index >= 0 && index < HARNESS_DEMO_LEVELS && Com_MatchSpecDemo((size_t)index, &spec) ? spec.map : -1;
 }
 int harness_demo_character(int index)
 {
-    return index >= 0 && index < HARNESS_DEMO_CHARACTERS ? demo_characters[index] : -1;
+    return Com_MatchDemoCharacter(index);
+}
+
+void harness_match_from_spec(NativeHarnessMatch *match, const Com_MatchSpec *spec)
+{
+    *match = (NativeHarnessMatch){
+        .start = spec->players ? NATIVE_HARNESS_QUICKPLAY : NATIVE_HARNESS_ATTRACT,
+        .humans = spec->players,
+        .bots = spec->bots,
+        .level = spec->map,
+        .kind = spec->mode,
+        .minutes = spec->minutes,
+        .frag_limit = spec->frag_limit,
+        .tag_limit = spec->tag_limit,
+        .skill = spec->difficulty,
+        .viewports = spec->viewports,
+    };
+    for (int i = 0; i < NATIVE_HARNESS_SEATS; ++i) {
+        match->characters[i] = spec->characters[i];
+        match->loadouts[i] = spec->weapons[i];
+    }
+}
+void harness_match_to_spec(Com_MatchSpec *spec, const NativeHarnessMatch *match)
+{
+    *spec = (Com_MatchSpec){
+        .map = match->level,
+        .mode = match->kind,
+        .players = match->humans,
+        .bots = match->bots,
+        .difficulty = match->skill,
+        .minutes = match->minutes,
+        .frag_limit = match->frag_limit,
+        .tag_limit = match->tag_limit,
+        .viewports = match->viewports,
+    };
+    for (int i = 0; i < NATIVE_HARNESS_SEATS; ++i) {
+        spec->characters[i] = match->characters[i];
+        spec->weapons[i] = match->loadouts[i];
+    }
 }
 
 /* Every demo the cartridge can draw, by bot count then by its level list. */
@@ -368,7 +404,7 @@ static int perm_built;
 
 static void level_words(int level, char *slug, char *title, size_t size)
 {
-    const char *name = level_names[level];
+    const char *name = Com_MatchLevelName(level);
     size_t n = 0;
     for (; name[n] && n + 1 < size; ++n) {
         const int first = n == 0 || name[n - 1] == ' ';
@@ -437,116 +473,18 @@ size_t harness_scenario_steps(const HarnessScenario *scenario)
 
 /* ---- seeds: weapons by id and the flags that seed a match */
 
-static const char *const weapon_names[HARNESS_WEAPONS] = {
-    "Warhammer", "Razor Wind", "Tek Crossbow", "Mag 60", "Shotgun", "Assault Rifle", "Minigun", "Plasma Rifle",
-    "Freeze Gun", "Flare Gun", "Grenade Launcher", "Scorpion", "Napalm Gel", "Emaciator", "Inflator", "Chest Burster",
-    "Raptor Claw", "Mite Bite", "Cerebral Bore", "PFM Mine", "Iron Claw", "Sentry Turret",
-};
-
-/* Other names the cartridge uses for a weapon. */
-static const struct {
-    const char *slug;
-    int weapon;
-} weapon_aliases[] = {{"boomerang", 1}, {"grenades", 10}, {"tek-bow", 2}, {"crossbow", 2}};
-
 const char *harness_weapon_name(int weapon)
 {
-    return weapon >= 0 && weapon < HARNESS_WEAPONS ? weapon_names[weapon] : NULL;
+    return Com_MatchWeaponName(weapon);
 }
-
-/* Lower case, with runs of spaces and underscores as one dash: "Cerebral Bore" is "cerebral-bore". */
-static void slugify(const char *text, char *out, size_t size)
-{
-    size_t n = 0;
-    for (; *text && n + 1 < size; ++text) {
-        char c = *text;
-        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
-        if (c == ' ' || c == '_') c = '-';
-        if (c == '-' && n > 0 && out[n - 1] == '-') continue;
-        out[n++] = c;
-    }
-    out[n] = 0;
-}
-
 int harness_weapon_find(const char *text)
 {
-    char slug[48], other[48];
-    if (!text || !*text) return -1;
-    char *end;
-    long id = strtol(text, &end, 10);
-    if (!*end) return id >= 0 && id < HARNESS_WEAPONS ? (int)id : -1;
-    slugify(text, slug, sizeof slug);
-    for (int i = 0; i < HARNESS_WEAPONS; ++i) {
-        slugify(weapon_names[i], other, sizeof other);
-        if (!strcmp(slug, other)) return i;
-    }
-    for (size_t i = 0; i < sizeof weapon_aliases / sizeof weapon_aliases[0]; ++i)
-        if (!strcmp(slug, weapon_aliases[i].slug)) return weapon_aliases[i].weapon;
-    return -1;
+    return Com_MatchWeaponFind(text);
 }
 
 static void seed_fail(char *err, size_t size, const char *what, const char *value)
 {
     if (err && size) snprintf(err, size, "%s: \"%s\"", what, value);
-}
-
-/* One list entry: -1 for "-" or "random", else the entry through find. */
-static int seed_entry(const char *entry, int (*find)(const char *), int *out)
-{
-    if (!strcmp(entry, "-") || !strcmp(entry, "random")) {
-        *out = -1;
-        return 1;
-    }
-    *out = find(entry);
-    return *out >= 0;
-}
-
-static int find_character(const char *text)
-{
-    char *end;
-    long id = strtol(text, &end, 10);
-    return *text && !*end && id >= 0 && id < HARNESS_CHARACTERS ? (int)id : -1;
-}
-
-static int find_level(const char *text)
-{
-    char *end;
-    long id = strtol(text, &end, 10);
-    if (*text && !*end) return id >= 0 && id < HARNESS_LEVELS ? (int)id : -1;
-    char slug[48], other[48];
-    slugify(text, slug, sizeof slug);
-    for (int i = 0; i < HARNESS_LEVELS; ++i) {
-        slugify(level_names[i], other, sizeof other);
-        if (!strcmp(slug, other)) return i;
-    }
-    return -1;
-}
-
-/* A comma separated list of up to one entry per seat into out; seats the list leaves out keep their value. */
-static int seed_list(const char *value, int (*find)(const char *), int *out, const char *what, char *err, size_t err_size)
-{
-    int parsed[NATIVE_HARNESS_SEATS];
-    int count = 0;
-    const char *p = value;
-    while (1) {
-        char entry[48];
-        size_t n = 0;
-        while (*p && *p != ',' && n + 1 < sizeof entry) entry[n++] = *p++;
-        entry[n] = 0;
-        if (*p && *p != ',') {
-            seed_fail(err, err_size, what, value);
-            return 0;
-        }
-        if (count == NATIVE_HARNESS_SEATS || !seed_entry(entry, find, &parsed[count])) {
-            seed_fail(err, err_size, what, value);
-            return 0;
-        }
-        ++count;
-        if (!*p) break;
-        ++p;
-    }
-    for (int i = 0; i < count; ++i) out[i] = parsed[i];
-    return 1;
 }
 
 int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const char *value, char *err, size_t err_size)
@@ -569,7 +507,7 @@ int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const ch
         else match->viewports = (int)n;
         return 1;
     case HARNESS_SEED_ARENA:
-        n = find_level(value);
+        n = Com_MatchLevelFind(value);
         if (n < 0) {
             seed_fail(err, err_size, "no such arena", value);
             return 0;
@@ -577,9 +515,10 @@ int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const ch
         match->level = (int)n;
         return 1;
     case HARNESS_SEED_CHARACTERS:
-        return seed_list(value, find_character, match->characters, "no such character list", err, err_size);
+        return Com_MatchParseSeats(value, Com_MatchCharacterFind, match->characters, "no such character list", err,
+                                   err_size);
     case HARNESS_SEED_LOADOUTS:
-        return seed_list(value, harness_weapon_find, match->loadouts, "no such weapon list", err, err_size);
+        return Com_MatchParseSeats(value, Com_MatchWeaponFind, match->loadouts, "no such weapon list", err, err_size);
     case HARNESS_SEED_KINDS:
         break;
     }

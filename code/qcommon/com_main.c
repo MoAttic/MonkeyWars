@@ -129,12 +129,17 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
         Com_Print(common, "Com_CvarRegister: failed (r_nativeGlyph)");
         return false;
     }
-    if (!Com_CommandRegister(&common->commands, "echo", echo_command, common) ||
-        !Com_CommandRegister(&common->commands, "set", set_command, common) ||
-        !Com_CommandRegister(&common->commands, "seta", seta_command, common) ||
-        !Com_CommandRegister(&common->commands, "exec", exec_command, common) ||
-        !Com_CommandRegister(&common->commands, "writeconfig", writeconfig_command, common) ||
-        !Com_CommandRegister(&common->commands, "quit", quit_command, common)) {
+    if (!Com_CommandRegisterHelp(&common->commands, "echo", "echo <text>: print each argument", echo_command, common) ||
+        !Com_CommandRegisterHelp(&common->commands, "set", "set <cvar> <value>: change a variable", set_command,
+                                 common) ||
+        !Com_CommandRegisterHelp(&common->commands, "seta", "seta <cvar> <value>: change a variable and archive it",
+                                 seta_command, common) ||
+        !Com_CommandRegisterHelp(&common->commands, "exec", "exec <file>: run the commands of a config file",
+                                 exec_command, common) ||
+        !Com_CommandRegisterHelp(&common->commands, "writeconfig", "writeconfig <file>: save the archived variables",
+                                 writeconfig_command, common) ||
+        !Com_CommandRegisterHelp(&common->commands, "quit", "quit: save the archived settings and exit",
+                                 quit_command, common)) {
         Com_Print(common, "Com_CommandRegister: failed (echo/set/seta/exec/writeconfig/quit)");
         return false;
     }
@@ -287,5 +292,6 @@ bool Com_Quit(Com_Context *common) {
 }
 void Com_Shutdown(Com_Context *common) {
     common->running = false;
+    Com_CommandBufferFree(&common->commands);
     Com_FSShutdown(&common->files);
 }

@@ -53,6 +53,7 @@ static void check_roundtrip(const char *value) {
     Test_Check(Com_ParseCommand(text, &parsed, &rest) && parsed.argc == 3 && !*rest &&
                !strcmp(parsed.argv[1], "test.option-1/path") && !strcmp(parsed.argv[2], value),
                "production archive/parser exact roundtrip");
+    Com_CommandRelease(&parsed);
     char exact[sizeof text];
     Test_Check(Com_CvarWriteArchive(&vars, exact, size + 1) == size && !strcmp(exact, text),
                "exact archive capacity accepted");

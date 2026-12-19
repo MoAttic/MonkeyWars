@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The deterministic match seed: one descriptor that names a match completely (arena, mode, player count, bots,
+ * difficulty, characters and weapon loadout), the parser and validator for it, and its one line text form. The
+ * scenario harness and the console commands map, mode, players, bots, weapons and demo all seed a match through it.
+ * Plain data and lookups with no game dependency, so a unit test reads it without the game. */
+#ifndef COM_MATCHSPEC_H
+#define COM_MATCHSPEC_H
+#include "com_public.h"
+
+enum {
+    COM_MATCH_LEVELS = 36,     /* arena ids 0 to 35 */
+    COM_MATCH_SEATS = 4,
+    COM_MATCH_CHARACTERS = 19, /* character ids 0 to 18; -1 asks the cartridge's random pick */
+    COM_MATCH_WEAPONS = 22,    /* weapon ids 0 to 21; -1 keeps the cartridge's own loadout */
+    COM_MATCH_BOTS_MIN = 2,    /* the bots of a demo with no human seat: 2 to 4 */
+    COM_MATCH_MODE_FRAG_TAG = 1,
+    COM_MATCH_MODE_INDIVIDUAL = 2, /* Blood Lust */
+    COM_MATCH_SKILL_MAX = 4,       /* difficulty 0 easiest to 4 hardest */
+    COM_MATCH_DEMO_LEVELS = 4,
+    COM_MATCH_DEMO_CHARACTERS = 4,
+    COM_MATCH_DEMOS = 12, /* 3 bot counts with each of the 4 demo levels, in the cartridge's demo order */
+    COM_MATCH_MINUTES_MAX = 120,
+    COM_MATCH_LIMIT_MAX = 999
+};
+
+typedef struct {
+    int map;        /* arena id 0..35 */
+    int mode;       /* COM_MATCH_MODE_FRAG_TAG or COM_MATCH_MODE_INDIVIDUAL */
+    int players;    /* human seats: 0 is the bots only demo, 1 to 4 a Quickplay match */
+    int bots;       /* demo: 2 to 4. Quickplay: 4 minus players */
+    int difficulty; /* bot rank 0..4 */
+    int minutes;    /* time limit, 0 for none */
+    int frag_limit, tag_limit; /* 0 for none */
+    int viewports;  /* demo: how many seats get their own split screen view, 0 keeps the cartridge's draw */
+    int characters[COM_MATCH_SEATS]; /* one per seat, humans first; -1 for the random pick */
+    int weapons[COM_MATCH_SEATS];    /* one per seat; -1 for the cartridge's own */
+} Com_MatchSpec;
+
+typedef enum {
+    COM_MATCH_FIELD_MAP,
+    COM_MATCH_FIELD_MODE,
+    COM_MATCH_FIELD_PLAYERS,
+    COM_MATCH_FIELD_BOTS,
+    COM_MATCH_FIELD_DIFFICULTY,
+    COM_MATCH_FIELD_MINUTES,
+    COM_MATCH_FIELD_FRAGS,
+    COM_MATCH_FIELD_TAGS,
+    COM_MATCH_FIELD_VIEWPORTS,
+    COM_MATCH_FIELD_CHARACTERS,
+    COM_MATCH_FIELD_WEAPONS,
+    COM_MATCH_FIELDS
+} Com_MatchField;
+
+/* The arena name of an id (the cartridge's level order), or NULL outside 0..35. */
+const char *Com_MatchLevelName(int level);
+/* An arena by decimal id or by name ("hopeless", "The Pit", "the-pit"); -1 when none matches. */
+int Com_MatchLevelFind(const char *text);
+/* The cartridge's weapons by id and their command line names; Find takes a slug, a name or a decimal id. */
+const char *Com_MatchWeaponName(int weapon);
+int Com_MatchWeaponFind(const char *text);
+/* A character id 0..18 by decimal text; -1 otherwise. */
+int Com_MatchCharacterFind(const char *text);
+/* A mode by 1, 2, "fragtag", "frag-tag", "bloodlust" or "individual"; 0 when none matches. */
+int Com_MatchModeFind(const char *text);
+const char *Com_MatchModeName(int mode);
+/* The whole decimal number text in lo..hi into *out; false otherwise. */
+bool Com_MatchParseInt(const char *text, int lo, int hi, int *out);
+/* A comma separated list of up to one entry per seat into out (COM_MATCH_SEATS ints); entries of "-" or "random" give
+ * -1, the others go through find. Seats the list leaves out keep their value, and a refusal changes nothing. On a
+ * refusal err (when given) holds `what: "value"`. */
+bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out, const char *what, char *err,
+                         size_t err_size);
+
+/* Seat ids as text, "-" for -1: "0,3,8,5". Returns the length, or 0 when it does not fit. */
+size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity);
+
+/* Quickplay with one human on arena 0, Frag Tag, three bots, difficulty 2 and the cartridge's own picks. */
+void Com_MatchSpecDefault(Com_MatchSpec *spec);
+/* The cartridge's idle demos, index 0..11: bots 2 + index / 4 on the demo level list {0, 3, 27, 1}. False outside. */
+bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec);
+int Com_MatchDemoCharacter(int index); /* the demo character list {0, 3, 8, 5}, index 0..3, -1 outside */
+/* Parses one field's text into spec without the cross field rules. False, with the reason in err, and spec unchanged. */
+bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size);
+/* The whole descriptor: every range and the seat rules (a demo seats 2 to 4 bots, Quickplay seats 4 minus players). */
+bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size);
+/* The one line text form, always every field in one order, so equal specs give equal bytes:
+ *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5 weapons=-,-,-,-
+ * Returns the length, or 0 when it does not fit. */
+size_t Com_MatchSpecFormat(const Com_MatchSpec *spec, char *out, size_t capacity);
+/* Reads that text form back, starting from the default spec so a short text may name some fields only. The result is
+ * validated; on any refusal spec is unchanged and err says why. */
+bool Com_MatchSpecParse(Com_MatchSpec *spec, const char *text, char *err, size_t err_size);
+
+/* The console: map, mode, players, bots, weapons, demo and matchspec commands over one pending spec. A command that
+ * names a match to run hands the validated spec to start; start answers false with a reason when it cannot. */
+typedef bool (*Com_MatchStartFn)(void *context, const Com_MatchSpec *spec, char *err, size_t err_size);
+typedef struct {
+    Com_Context *common;
+    Com_MatchSpec spec; /* the pending spec the commands edit */
+    Com_MatchStartFn start;
+    void *context;
+} Com_MatchConsole;
+/* Registers the commands on common's buffer. False, with none registered, when one name is taken or memory runs out. */
+bool Com_MatchConsoleInit(Com_MatchConsole *console, Com_Context *common, Com_MatchStartFn start, void *context);
+void Com_MatchConsoleShutdown(Com_MatchConsole *console);
+#endif

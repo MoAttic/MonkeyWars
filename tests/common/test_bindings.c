@@ -192,6 +192,7 @@ static void enhanced_defaults(void) {
         Test_Check(Com_ParseCommand(next, &command, &next) && command.argc == 3, "parse a defaults assignment");
         Test_Check(!strcmp(command.argv[0], "seta") && !strcmp(command.argv[1], expected[i].key) &&
                    !strcmp(command.argv[2], expected[i].value), "exact defaults assignment");
+        Com_CommandRelease(&command);
     }
     Test_Check(!*next, "defaults contain only the decided assignments");
 

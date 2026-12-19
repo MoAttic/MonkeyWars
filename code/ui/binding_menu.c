@@ -331,22 +331,24 @@ static bool edit(In_BindingMenu *menu, int player, int action, int slot, N64cBin
     host.common = &staged;
     host.live = &candidate;
     const char *verb = control[0] ? "bind" : "unbind";
-    for (size_t i = 0; i < menu->bindings->common->commands.count; ++i) {
-        const Com_CommandEntry *entry = &menu->bindings->common->commands.entries[i];
-        if (!strcmp(entry->name, verb) && entry->context == menu->bindings) {
-            if (!Com_CommandRegister(&staged.commands, verb, entry->function, &host))
-                return refuse(menu->error, sizeof(menu->error), "bindings: cannot stage command");
-            break;
-        }
+    const Com_CommandEntry *entry = Com_CommandFind(&menu->bindings->common->commands, verb);
+    if (entry && entry->context == menu->bindings &&
+        !Com_CommandRegister(&staged.commands, verb, entry->function, &host)) {
+        Com_CommandBufferFree(&staged.commands);
+        return refuse(menu->error, sizeof(menu->error), "bindings: cannot stage command");
     }
-    if (staged.commands.count != 1)
+    if (staged.commands.count != 1) {
+        Com_CommandBufferFree(&staged.commands);
         return refuse(menu->error, sizeof(menu->error), "bindings: command is not registered");
+    }
     char command[COM_COMMAND_TEXT];
     snprintf(command, sizeof(command), "%s %d %s %s %d %s", control[0] ? "bind" : "unbind",
              player + 1, device, n64c_action_name(action), slot % N64C_SLOTS_PER_DEVICE + 1, control);
-    if (!Com_CommandAppend(&staged.commands, command) ||
-        Com_CommandExecute(&staged.commands, 1) != 1 ||
-        !n64c_bind_equal(&candidate.player[player].slot[action][slot], &bind))
+    bool accepted = Com_CommandAppend(&staged.commands, command) &&
+                    Com_CommandExecute(&staged.commands, 1) == 1 &&
+                    n64c_bind_equal(&candidate.player[player].slot[action][slot], &bind);
+    Com_CommandBufferFree(&staged.commands);
+    if (!accepted)
         return refuse(menu->error, sizeof(menu->error), "bindings: command refused replacement");
     if (menu == native_menu) return native_commit(&candidate, menu->error, sizeof(menu->error));
     return In_BindingMenuRequest(menu, &candidate, menu->error, sizeof(menu->error));

@@ -6,6 +6,11 @@
 
 #define SHA "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089"
 
+/**
+ * Runs the pack manifest format checks.
+ *
+ * @return 0 when every check holds, the process exits at the first failure otherwise.
+ */
 int main(void)
 {
     char text[1024];

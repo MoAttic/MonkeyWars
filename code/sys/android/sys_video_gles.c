@@ -246,6 +246,12 @@ bool Sys_Render(const R_CommandList *commands) {
         Sys_Log("video: invalid render command list");
         return false;
     }
+    /* This backend draws the one mesh of a list and not render passes. A list of passes is refused, and not drawn as a
+     * cleared frame that reports success. Passes (native draws, fog, lights, the filters) need this backend to grow. */
+    if (commands->pass_count > 0) {
+        Sys_Log("video: the GLES backend does not draw render passes yet");
+        return false;
+    }
     if (commands->has_mesh &&
         (!resources_ready || commands->mesh.textures != source_textures ||
          commands->mesh.texture_count != texture_count)) {
@@ -336,32 +342,79 @@ bool Sys_GetRenderStats(R_RenderStats *stats) {
     *stats = last_stats;
     return true;
 }
-bool Sys_CaptureFrame(const char *path) {
-    if (sys_headless || !context || !has_frame || !path || !*path)
+/* The frame as tightly packed RGB rows from the top, in memory the caller frees with Sys_FreeCapture. */
+bool Sys_CaptureFrameToMemory(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    if (sys_headless || !context || !has_frame || !rgb || !width || !height || target_width < 1 || target_height < 1)
         return false;
     const size_t row = (size_t)target_width * 4u;
     unsigned char *rgba = SDL_malloc(row * (size_t)target_height);
-    if (!rgba)
+    unsigned char *packed = SDL_malloc((size_t)target_width * (size_t)target_height * 3u);
+    if (!rgba || !packed) {
+        SDL_free(rgba);
+        SDL_free(packed);
         return false;
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, target_width, target_height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    bool ok = glGetError() == GL_NO_ERROR;
-    FILE *out = ok ? fopen(path, "wb") : NULL;
-    if (!out || fprintf(out, "P6\n%d %d\n255\n", target_width, target_height) < 0) {
-        ok = false;
+    const bool ok = glGetError() == GL_NO_ERROR;
+    if (ok) {
+        size_t at = 0;
+        for (int y = target_height - 1; y >= 0; --y) /* GL rows run bottom-up */
+            for (int x = 0; x < target_width; ++x, at += 3u)
+                memcpy(packed + at, rgba + (size_t)y * row + (size_t)x * 4u, 3u);
+        *rgb = packed;
+        *width = (uint32_t)target_width;
+        *height = (uint32_t)target_height;
     } else {
-        for (int y = target_height - 1; ok && y >= 0; --y) /* GL rows run bottom-up */
-            for (int x = 0; x < target_width; ++x)
-                if (fwrite(rgba + (size_t)y * row + (size_t)x * 4u, 1, 3, out) != 3) {
-                    ok = false;
-                    break;
-                }
+        SDL_free(packed);
     }
-    if (out && fclose(out) != 0)
-        ok = false;
     SDL_free(rgba);
     return ok;
+}
+void Sys_FreeCapture(unsigned char *rgb) { SDL_free(rgb); }
+bool Sys_CaptureFrame(const char *path) {
+    if (!path || !*path)
+        return false;
+    unsigned char *rgb = NULL;
+    uint32_t width = 0, height = 0;
+    if (!Sys_CaptureFrameToMemory(&rgb, &width, &height))
+        return false;
+    FILE *out = fopen(path, "wb");
+    bool ok = out && fprintf(out, "P6\n%u %u\n255\n", width, height) >= 0 &&
+              fwrite(rgb, 3, (size_t)width * height, out) == (size_t)width * height;
+    if (out && fclose(out) != 0)
+        ok = false;
+    SDL_free(rgb);
+    return ok;
+}
+
+/* The context swaps at its swap interval: one waits for the display, zero does not. Mailbox is not an interval, so this
+ * backend does not offer it. */
+static Sys_PresentMode present_mode = SYS_PRESENT_VSYNC;
+bool Sys_PresentModeSupported(Sys_PresentMode mode) {
+    return !sys_headless && context && (mode == SYS_PRESENT_VSYNC || mode == SYS_PRESENT_IMMEDIATE);
+}
+bool Sys_SetPresentMode(Sys_PresentMode mode) {
+    if (!Sys_PresentModeSupported(mode) || !SDL_GL_SetSwapInterval(mode == SYS_PRESENT_VSYNC ? 1 : 0))
+        return false;
+    present_mode = mode;
+    return true;
+}
+Sys_PresentMode Sys_GetPresentMode(void) { return present_mode; }
+bool Sys_VideoSize(uint32_t *width, uint32_t *height) {
+    int w = 0, h = 0;
+    if (sys_headless || !sys_window || !width || !height || !SDL_GetWindowSizeInPixels(sys_window, &w, &h) || w < 1 ||
+        h < 1)
+        return false;
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+    return true;
+}
+bool Sys_SetWindowSize(uint32_t width, uint32_t height) {
+    if (sys_headless || !sys_window || !width || !height || width > INT32_MAX || height > INT32_MAX)
+        return false;
+    return SDL_SetWindowSize(sys_window, (int)width, (int)height) && SDL_SyncWindow(sys_window);
 }
 void Sys_VideoShutdown(void) {
     if (context) {

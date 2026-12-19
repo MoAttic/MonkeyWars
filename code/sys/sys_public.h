@@ -81,6 +81,24 @@ bool Sys_SetFullscreen(bool fullscreen);
 bool Sys_SetMouseCapture(bool captured);
 float Sys_VideoAspect(void);
 bool Sys_CaptureFrame(const char *path);
+/* The frame the last Sys_Render drew, as tightly packed 8 bit RGB rows from the top, in memory the caller frees with
+ * Sys_FreeCapture. It is the size of the render target, so it follows a resize. False when no frame was drawn. */
+bool Sys_CaptureFrameToMemory(unsigned char **rgb, uint32_t *width, uint32_t *height);
+void Sys_FreeCapture(unsigned char *rgb);
+/* How frames reach the screen. Vsync waits for the display's refresh and never tears. Mailbox keeps the newest finished
+ * frame for the next refresh: no tearing and the lowest latency without a cap. Immediate shows a frame as soon as it is
+ * ready. It tears on a fixed rate display and is what a variable refresh display follows, so a game that runs from a
+ * very low rate to a very high one asks for it there. Vsync is the default. A mode the window cannot present is not
+ * supported, and setting it fails and leaves the mode as it was. */
+typedef enum { SYS_PRESENT_VSYNC = 0, SYS_PRESENT_MAILBOX = 1, SYS_PRESENT_IMMEDIATE = 2 } Sys_PresentMode;
+bool Sys_PresentModeSupported(Sys_PresentMode mode);
+bool Sys_SetPresentMode(Sys_PresentMode mode);
+Sys_PresentMode Sys_GetPresentMode(void);
+/* The window's size in pixels, which is the size of the next frame's render target. A caller reads it each frame to
+ * build its passes, so nothing is fixed to a resolution. False with no window. */
+bool Sys_VideoSize(uint32_t *width, uint32_t *height);
+/* Asks the window for a size in pixels and waits for it to take effect. False when the window refuses. */
+bool Sys_SetWindowSize(uint32_t width, uint32_t height);
 bool Sys_Render(const struct R_CommandList *commands);
 bool Sys_GetRenderStats(struct R_RenderStats *stats);
 bool Sys_SetRenderResources(const struct R_Mesh *mesh);

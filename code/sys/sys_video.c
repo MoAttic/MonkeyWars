@@ -903,8 +903,10 @@ bool Sys_Render(const R_CommandList *commands) {
     has_stats = true;
     return true;
 }
-bool Sys_CaptureFrame(const char *path) {
-    if (sys_headless || !device || !has_frame || !path || !*path)
+/* Reads the render target back as tightly packed RGB rows from the top, in memory the caller frees with SDL_free. The
+ * download buffer is the API's 32 bit size, so a target past a billion pixels is refused and not cut. */
+static bool capture_rgb(unsigned char **out_rgb, uint32_t *out_w, uint32_t *out_h) {
+    if (sys_headless || !device || !has_frame || !out_rgb || !out_w || !out_h)
         return false;
     const size_t pixels = (size_t)target_width * target_height;
     if (!pixels || pixels > UINT32_MAX / 4u)
@@ -939,18 +941,16 @@ bool Sys_CaptureFrame(const char *path) {
         if (!rgba) {
             ok = false;
         } else {
-            FILE *out = fopen(path, "wb");
-            if (!out || fprintf(out, "P6\n%u %u\n255\n", target_width, target_height) < 0) {
+            unsigned char *rgb = SDL_malloc(pixels * 3u);
+            if (!rgb) {
                 ok = false;
             } else {
                 for (size_t i = 0; i < pixels; ++i)
-                    if (fwrite(rgba + i * 4u, 1, 3, out) != 3) {
-                        ok = false;
-                        break;
-                    }
+                    memcpy(rgb + i * 3u, rgba + i * 4u, 3u);
+                *out_rgb = rgb;
+                *out_w = target_width;
+                *out_h = target_height;
             }
-            if (out && fclose(out) != 0)
-                ok = false;
             SDL_UnmapGPUTransferBuffer(device, download);
         }
     }
@@ -958,6 +958,71 @@ bool Sys_CaptureFrame(const char *path) {
         SDL_ReleaseGPUFence(device, fence);
     SDL_ReleaseGPUTransferBuffer(device, download);
     return ok;
+}
+
+bool Sys_CaptureFrameToMemory(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    return capture_rgb(rgb, width, height);
+}
+
+void Sys_FreeCapture(unsigned char *rgb) { SDL_free(rgb); }
+
+bool Sys_CaptureFrame(const char *path) {
+    if (!path || !*path)
+        return false;
+    unsigned char *rgb = NULL;
+    uint32_t width = 0, height = 0;
+    if (!capture_rgb(&rgb, &width, &height))
+        return false;
+    FILE *out = fopen(path, "wb");
+    bool ok = out && fprintf(out, "P6\n%u %u\n255\n", width, height) >= 0 &&
+              fwrite(rgb, 3, (size_t)width * height, out) == (size_t)width * height;
+    if (out && fclose(out) != 0)
+        ok = false;
+    SDL_free(rgb);
+    return ok;
+}
+
+/* The mode the swapchain presents with. Vsync is what the swapchain starts with. */
+static Sys_PresentMode present_mode = SYS_PRESENT_VSYNC;
+
+static SDL_GPUPresentMode gpu_present_mode(Sys_PresentMode mode) {
+    return mode == SYS_PRESENT_MAILBOX ? SDL_GPU_PRESENTMODE_MAILBOX
+           : mode == SYS_PRESENT_IMMEDIATE ? SDL_GPU_PRESENTMODE_IMMEDIATE
+                                           : SDL_GPU_PRESENTMODE_VSYNC;
+}
+
+/* Only a window the device presents to has a mode to choose: an offscreen target has no swapchain. */
+bool Sys_PresentModeSupported(Sys_PresentMode mode) {
+    if (mode > SYS_PRESENT_IMMEDIATE || sys_headless || !device || !claimed || !sys_window)
+        return false;
+    return SDL_WindowSupportsGPUPresentMode(device, sys_window, gpu_present_mode(mode));
+}
+
+bool Sys_SetPresentMode(Sys_PresentMode mode) {
+    if (!Sys_PresentModeSupported(mode))
+        return false;
+    if (!SDL_SetGPUSwapchainParameters(device, sys_window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, gpu_present_mode(mode)))
+        return video_fail("set the present mode");
+    present_mode = mode;
+    return true;
+}
+
+Sys_PresentMode Sys_GetPresentMode(void) { return present_mode; }
+
+bool Sys_VideoSize(uint32_t *width, uint32_t *height) {
+    int w = 0, h = 0;
+    if (sys_headless || !sys_window || !width || !height || !SDL_GetWindowSizeInPixels(sys_window, &w, &h) || w < 1 ||
+        h < 1)
+        return false;
+    *width = (uint32_t)w;
+    *height = (uint32_t)h;
+    return true;
+}
+
+bool Sys_SetWindowSize(uint32_t width, uint32_t height) {
+    if (sys_headless || !sys_window || !width || !height || width > INT32_MAX || height > INT32_MAX)
+        return false;
+    return SDL_SetWindowSize(sys_window, (int)width, (int)height) && SDL_SyncWindow(sys_window);
 }
 
 void Sys_VideoShutdown(void) {
@@ -1041,6 +1106,7 @@ void Sys_VideoShutdown(void) {
     target_width = 0;
     target_height = 0;
     claimed = false;
+    present_mode = SYS_PRESENT_VSYNC;
     has_frame = false;
     last_stats = (R_RenderStats){0};
     has_stats = false;

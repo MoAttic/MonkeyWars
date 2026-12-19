@@ -40,12 +40,13 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
     const bool placed = PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
                                     (float)viewport_height, live, rect);
     // N64C_NATIVE_UI_TRACE=1 names the first placements of a run, for a parity run to read.
-    static const bool trace = [] {
+    // 1 names the first 60 draws, 2 names every draw.
+    static const int trace = [] {
         const char* on = std::getenv("N64C_NATIVE_UI_TRACE");
-        return on && on[0] == '1';
+        return on ? std::atoi(on) : 0;
     }();
     static unsigned traced = 0;
-    if (trace && traced < 60) {
+    if (trace > 0 && (trace > 1 || traced < 60)) {
         ++traced;
         std::fprintf(stderr,
                      "native ui place viewport %ux%u ref %dx%d k %.4f ky %.4f hud %u panel %d zoom %.3f in %.2f %.2f %.2f "

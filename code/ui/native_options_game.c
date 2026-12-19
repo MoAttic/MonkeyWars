@@ -321,7 +321,8 @@ static OptNode *gateway_game_row(const OptCart *cart, const OptGatewayIds *ids, 
     return &copy->row.node;
 }
 
-enum { TAB_LOADOUT_MAX_WEAPONS = 5, TAB_LOADOUT_WEAPON_BASE_ID = 3231 };
+/* The weapon icons stand in a column at this x inside the upper bay, and the character model takes the bay to its left. */
+enum { TAB_LOADOUT_MAX_WEAPONS = 5, TAB_LOADOUT_WEAPON_BASE_ID = 3231, TAB_LOADOUT_WEAPON_COLUMN_X = 34 };
 
 typedef struct {
     OptGradient weapon_bg[TAB_LOADOUT_MAX_WEAPONS];
@@ -362,6 +363,42 @@ static void init_loadout_image(OptImage *img, s16 id, s16 x, s16 y, s16 w, s16 h
     img->node.scale_y = 1.0f;
     img->image = image_id;
 }
+
+/* The console draws a solid gradient behind the upper bay, in the header's own rectangle, for the portrait to sit on. The
+ * live character model is drawn into the bay before the widgets, so that backing would hide it: it is hidden, and nothing
+ * else (a gradient of another place or size) is touched. Returns how many it hid. */
+static int open_bay_backing(const OptNode *header)
+{
+    int hidden = 0;
+    const OptNode *parent = opt_parent(header);
+    if (!parent) return 0;
+    for (OptNode *child = opt_child((OptNode *)parent); child; child = opt_next(child)) {
+        if (child == header || child->kind != KIND_GRADIENT) continue;
+        if (child->x != header->x || child->y != header->y || child->w != header->w || child->h < header->h - 1) continue;
+        child->flags &= (u16)~NODE_VISIBLE;
+        hidden++;
+    }
+    return hidden;
+}
+
+/* The upper bay as the page lays it out, in the page's own units. It is kept so the bay can be placed on any frame as
+ * fractions of the page, with no frame size written into the code. */
+static struct { int x, y, w, h, page_w, page_h; } s_bay;
+
+int NativeOptions_PauseBayRect(int frame_w, int frame_h, int out[4])
+{
+    if (!out || s_bay.w <= 0 || s_bay.h <= 0 || s_bay.page_w <= 0 || s_bay.page_h <= 0 || frame_w <= 0 || frame_h <= 0)
+        return 0;
+    /* Fractions of the page times the frame, in whole integers: the low edge rounds down and the high edge rounds up. */
+    const long long mw = s_bay.page_w, mh = s_bay.page_h;
+    out[0] = (int)(((long long)s_bay.x * frame_w) / mw);
+    out[1] = (int)(((long long)s_bay.y * frame_h) / mh);
+    out[2] = (int)((((long long)(s_bay.x + TAB_LOADOUT_WEAPON_COLUMN_X) * frame_w) + mw - 1) / mw);
+    out[3] = (int)((((long long)(s_bay.y + s_bay.h) * frame_h) + mh - 1) / mh);
+    return out[2] > out[0] && out[3] > out[1];
+}
+
+void NativeOptions_ResetPauseBay(void) { s_bay.x = s_bay.y = s_bay.w = s_bay.h = s_bay.page_w = s_bay.page_h = 0; }
 
 /* Populate the Screen 22 upper-left console opening (matching sibling 902 at x=16, y=13, w=66, h=80) with the
  * stacked weapon loadout icons beside the bay the live character model fills. Hides the placeholder header cleanly
@@ -408,13 +445,22 @@ static void populate_tab_loadout_header(OptNode *top, const OptGatewayIds *ids)
     header->scale_y = 1.0f;
     header->alpha = 255;
     header->flags |= NODE_VISIBLE;
+    s_bay.x = header->x;
+    s_bay.y = header->y;
+    s_bay.w = header->w;
+    s_bay.h = header->h;
+    { /* the page is the header's root: the bay is a fraction of it */
+        const OptNode *page = opt_parent(top);
+        s_bay.page_w = page ? page->w : 0;
+        s_bay.page_h = page ? page->h : 0;    }
+    open_bay_backing(header);
 
     /* The character is not a flat picture here: the guest draws the live breathing model into the bay behind this page
      * (Menu_FinishTabOptionsTransition), so no portrait image or backing goes over it. */
     const int shown = weapon_count > TAB_LOADOUT_MAX_WEAPONS ? TAB_LOADOUT_MAX_WEAPONS : weapon_count;
     for (int i = 0; i < shown; ++i) {
         const s16 slot_y = (s16)(4 + i * 14);
-        init_loadout_gradient(&loadout.weapon_bg[i], 34, slot_y, 30, 12, 0xA80C180Cu, 0xC0060E06u);
+        init_loadout_gradient(&loadout.weapon_bg[i], TAB_LOADOUT_WEAPON_COLUMN_X, slot_y, 30, 12, 0xA80C180Cu, 0xC0060E06u);
         put_last(header, &loadout.weapon_bg[i].node);
         init_loadout_image(&loadout.weapon[i], (s16)(TAB_LOADOUT_WEAPON_BASE_ID + i), 36, (s16)(slot_y + 1), 26, 10,
                            235, weapons[i]);

@@ -5942,7 +5942,15 @@ static void cart_gateway_tests(const OptCart *cart)
         }
         OptNode *inset_header = NULL;
         OptText *inset_label = NULL;
+        OptNode *bay_backing = NULL, *other_gradient = NULL, *tall_gradient = NULL;
+        NativeOptions_ResetPauseBay();
+        root->node.w = 284;
+        root->node.h = 222;
         if (!compact && g->header) {
+            /* The console's solid backing of the upper bay (the header's final rectangle) and two gradients that are not it. */
+            bay_backing = add(&root->node, KIND_GRADIENT, -1, sizeof(OptGradient), 16, 13, 66, 79);
+            other_gradient = add(&root->node, KIND_GRADIENT, -1, sizeof(OptGradient), 16, 126, 66, 80);
+            tall_gradient = add(&root->node, KIND_GRADIENT, -1, sizeof(OptGradient), 16, 13, 66, 40);
             inset_header = add(&root->node, KIND_GROUP, g->header, sizeof(OptNode), 18, 28, 67, 42);
             inset_header->alpha = 140;
             inset_label = (OptText *)(void *)add(inset_header, KIND_TEXT, -1, sizeof(OptText), 0, 12, 67, 16);
@@ -5970,6 +5978,28 @@ static void cart_gateway_tests(const OptCart *cart)
             OptNode *w0 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID);
             OptNode *w1 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID + 1);
             OptNode *w2 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID + 2);
+            int bay[4] = {0, 0, 0, 0};
+            /* The page here is 284 by 222 units, the bay 16, 13, 66, 80 in them, the model taking its first 34 units. */
+            check(NativeOptions_PauseBayRect(284, 222, bay) && bay[0] == 16 && bay[1] == 13 && bay[2] == 50 && bay[3] == 93,
+                  "the model's part of the bay on a frame of the page's own size is left of the weapon column");
+            check(NativeOptions_PauseBayRect(568, 444, bay) && bay[0] == 32 && bay[1] == 26 && bay[2] == 100 &&
+                      bay[3] == 186,
+                  "the model's part of the bay scales with the frame by fractions of the page");
+            check(NativeOptions_PauseBayRect(1920, 1080, bay) && bay[0] == 108 && bay[1] == 63 && bay[2] == 339 &&
+                      bay[3] == 453,
+                  "the model's part of the bay rounds its low edge down and its high edge up on any frame");
+            check(NativeOptions_PauseBayRect(480, 360, bay) && bay[0] == 27 && bay[1] == 21 && bay[2] == 85 && bay[3] == 151,
+                  "the model's part of the bay on the match's frame is the same fractions of it");
+            check(NativeOptions_PauseBayRect(1, 1, bay) && bay[0] == 0 && bay[1] == 0 && bay[2] == 1 && bay[3] == 1,
+                  "the bay on a one pixel frame is that pixel");
+            check(!NativeOptions_PauseBayRect(0, 360, bay) && !NativeOptions_PauseBayRect(480, 0, bay) &&
+                      !NativeOptions_PauseBayRect(480, 360, NULL),
+                  "the bay refuses a frame that is not positive and a missing result");
+            check(!(bay_backing->flags & NODE_VISIBLE) && (other_gradient->flags & NODE_VISIBLE) &&
+                      (tall_gradient->flags & NODE_VISIBLE),
+                  "Screen 22 opens its upper bay: the backing gradient of the bay's rectangle is hidden, others are kept");
+            NativeOptions_ResetPauseBay();
+            check(!NativeOptions_PauseBayRect(480, 360, bay), "a closed page has no bay");
             check(inset_header && inset_header->alpha == 255 && (inset_header->flags & NODE_VISIBLE) &&
                       inset_header->x == 16 && inset_header->y == 13 && inset_header->w == 66 && inset_header->h == 80 &&
                       inset_label && !(inset_label->node.flags & NODE_VISIBLE) &&

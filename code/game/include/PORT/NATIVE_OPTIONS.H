@@ -195,6 +195,12 @@ int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_w
 /* The active player's character for the live 3D model in the pause console's upper-left bay, or -1 when the character has
  * no portrait record. *row_out (may be NULL) receives its g_characterPortraitRecords row, or -1. */
 int NativeOptions_GetPauseCharacter(int *row_out);
+/* The part of the Pause Tabbed Options upper bay the character model fills, left of the weapon icon column, on a frame of
+ * frame_w by frame_h pixels: its rectangle as fractions of the page it was laid out in (its own units, whatever they are),
+ * projected onto the frame (left, top, right, bottom, right and bottom exclusive). Returns 1 with a non empty rectangle, 0 when the page has not placed its bay yet or a size is not
+ * positive. NativeOptions_ResetPauseBay forgets the bay when the page closes. */
+int NativeOptions_PauseBayRect(int frame_w, int frame_h, int out[4]);
+void NativeOptions_ResetPauseBay(void);
 
 /* Page 23 uses the parent to choose between editing live bots and editing a match setup. */
 static inline int NativeOptions_IsTabBotParent(int owner) {

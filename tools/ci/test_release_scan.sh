@@ -12,12 +12,14 @@ NL='
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 
-# The fake yr prints a match line for a file whose first line is MALWARE, and fails for one that says BROKEN.
+# The fake yr prints a match line for a file whose first line is MALWARE, fails for BROKEN, and writes a YARA-X
+# compiler warning on stderr for WARNING while exiting zero with empty stdout.
 cat > "$tmp/yr" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$FAKE_LOG"
 read -r c < "$3"
 [ "$c" != BROKEN ] || { echo "cannot read" >&2; exit 1; }
+[ "$c" != WARNING ] || { echo "warning[non_bool_expr]: non-boolean expression used as boolean" >&2; exit 0; }
 [ "$c" != MALWARE ] || echo "Forge_Test $3"
 exit 0
 EOF
@@ -69,14 +71,15 @@ printf 'windows installer\n' > win
 printf 'MALWARE\n' > mal
 printf 'BROKEN\n' > brk
 printf 'FORGED\n' > frg
-for l in $(sha256sum lin win mal brk frg | tr ' ' '_'); do
-    case $l in *__lin) H_LIN=${l%%__*} ;; *__win) H_WIN=${l%%__*} ;; *__mal) H_MAL=${l%%__*} ;; *__brk) H_BRK=${l%%__*} ;; *__frg) H_FRG=${l%%__*} ;; esac
+printf 'WARNING\n' > wrn
+for l in $(sha256sum lin win mal brk frg wrn | tr ' ' '_'); do
+    case $l in *__lin) H_LIN=${l%%__*} ;; *__win) H_WIN=${l%%__*} ;; *__mal) H_MAL=${l%%__*} ;; *__brk) H_BRK=${l%%__*} ;; *__frg) H_FRG=${l%%__*} ;; *__wrn) H_WRN=${l%%__*} ;; esac
 done
 cd "$rel"
 # Sets the windows installer to the first line $1 and lists the content of that first line in SHA256SUMS.
 setwin() {
     printf '%s\n' "$1" > "$WIN"
-    case $1 in MALWARE) h=$H_MAL ;; BROKEN) h=$H_BRK ;; FORGED) h=$H_FRG ;; *) h=$H_WIN ;; esac
+    case $1 in MALWARE) h=$H_MAL ;; BROKEN) h=$H_BRK ;; FORGED) h=$H_FRG ;; WARNING) h=$H_WRN ;; *) h=$H_WIN ;; esac
     printf '%s  %s\n%s  %s\n' "$H_LIN" "$LIN" "$h" "$WIN" > SHA256SUMS
 }
 setwin 'windows installer'
@@ -90,6 +93,14 @@ case $SLURP in *"  $LIN  clean${NL}"*"  $WIN  clean${NL}"*"  SHA256SUMS  clean${
 slurp "$FAKE_LOG"
 case $SLURP in "scan $tmp/core.yar $rel/$LIN${NL}scan $tmp/core.yar $rel/$WIN${NL}scan $tmp/core.yar $rel/SHA256SUMS${NL}") ;; *) fail "yr calls: $SLURP" ;; esac
 
+# 1b. Compiler warnings from yr on stderr with empty stdout and zero exit status still produce a clean receipt.
+rm -f "$tmp/yarax.txt"
+setwin WARNING
+sh "$SCRIPT" scan --release-dir "$rel" --rules "$tmp/core.yar" --receipt "$tmp/yarax.txt" --yr "$tmp/yr"
+slurp "$tmp/yarax.txt"
+case $SLURP in *"  $WIN  clean${NL}"*"  SHA256SUMS  clean${NL}Matches: 0${NL}Errors: 0${NL}") ;; *) fail "warning receipt: $SLURP" ;; esac
+setwin 'windows installer'
+
 # 2. A rule match, a scan failure and an empty rules file refuse and leave no receipt.
 rm -f "$tmp/yarax.txt"
 setwin MALWARE
@@ -97,7 +108,7 @@ err=$(sh "$SCRIPT" scan --release-dir "$rel" --rules "$tmp/core.yar" --receipt "
 case $err in *"matched $WIN"*) ;; *) fail "match: $err" ;; esac
 setwin BROKEN
 err=$(sh "$SCRIPT" scan --release-dir "$rel" --rules "$tmp/core.yar" --receipt "$tmp/yarax.txt" --yr "$tmp/yr" 2>&1) && fail "error passed"
-case $err in *"scan failed for $WIN"*) ;; *) fail "error: $err" ;; esac
+case $err in *"scan failed for $WIN"*"cannot read"*) ;; *) fail "error: $err" ;; esac
 : > "$tmp/empty.yar"
 sh "$SCRIPT" scan --release-dir "$rel" --rules "$tmp/empty.yar" --receipt "$tmp/yarax.txt" --yr "$tmp/yr" 2>/dev/null && fail "empty rules passed"
 [ ! -e "$tmp/yarax.txt" ] || fail "a refused scan left a receipt"

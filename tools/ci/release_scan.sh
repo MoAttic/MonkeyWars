@@ -114,14 +114,24 @@ cmd_scan() {
     [ -n "$rdir" ] && [ -n "$rules" ] && [ -n "$receipt" ] || die "usage: release_scan.sh scan --release-dir DIR --rules FILE --receipt FILE [--yr BIN]"
     [ -s "$rules" ] || die "missing or empty YARA-X rules file: $rules"
     release_assets "$rdir"
-    # Each file is scanned on its own so a match or an error names the file.
+    # Each file is scanned on its own so a match or an error names the file. Matches print on stdout; compiler
+    # warnings on stderr are kept separate so benign ruleset warnings do not masquerade as matches, while stderr
+    # is reported when yr exits non-zero.
+    errfile="${TMPDIR:-/tmp}/release_scan.$$.err"
+    trap 'rm -f -- "$errfile"' EXIT HUP INT TERM
     while IFS= read -r line; do
         name=${line#*  }
-        out=$("$yr" scan "$rules" "$RDIR/$name" 2>&1) || die "YARA-X scan failed for $name: $out"
-        [ -z "$out" ] || die "YARA-X rule matched $name: $out"
+        if ! out=$("$yr" scan "$rules" "$RDIR/$name" 2>"$errfile"); then
+            err=""
+            [ ! -s "$errfile" ] || err=$(cat "$errfile")
+            rm -f -- "$errfile"
+            die "YARA-X scan failed for $name: ${out}${out:+ }${err}"
+        fi
+        [ -z "$out" ] || { rm -f -- "$errfile"; die "YARA-X rule matched $name: $out"; }
     done <<EOF
 $ASSETS
 EOF
+    rm -f -- "$errfile"
     ruleset=$(sha256sum -- "$rules")
     receipt_lines clean
     write_receipt "$receipt" "Scanner: YARA-X

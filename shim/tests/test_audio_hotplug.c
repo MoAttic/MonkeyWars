@@ -694,8 +694,33 @@ static void test_concurrent_hotplug_and_switch(void)
     shutdown_runtime();
 }
 
+/* The output is closed before the platform ends, as the game's exit does: the stream is destroyed while SDL still owns the
+ * device, no device opens again from a hotplug, and the final close destroys nothing a second time. */
+static void test_stop_output_before_platform(void)
+{
+    reset_sdl_state();
+    add_fake_device(201, "Speakers", 2, true);
+    assert(release_audio_output("auto", "stereo", "off"));
+    boot_runtime();
+    assert(active_stream != NULL && streams_opened == 1 && streams_destroyed == 0);
+
+    release_audio_stop_output();
+    assert(active_stream == NULL && streams_destroyed == 1);
+    assert(audio_subsys_refcount == 0);
+
+    add_fake_device(202, "USB Headset", 2, false);
+    assert(!release_audio_hotplug_added(202));
+    assert(streams_opened == 1 && active_stream == NULL);
+
+    release_audio_stop_output(); /* a second stop frees nothing again */
+    assert(streams_destroyed == 1 && audio_subsys_refcount == 0);
+    shutdown_runtime();
+    assert(streams_destroyed == 1);
+}
+
 int main(void)
 {
+    test_stop_output_before_platform();
     test_muted_launch_auto_recover();
     test_muted_launch_menu_recover();
     test_explicit_unplug_fallback_and_reconnect();

@@ -61,6 +61,7 @@ static struct {
     ALSynth *synth;
 #endif
     bool prepared;
+    bool output_stopped;    /* the output went before the platform did: no device is opened again until the close */
     bool sdl_audio_inited;
     MixoutSdl *device;
     int capturing;          /* the rig takes the engine's output in place of a device (release_audio_rig.h) */
@@ -191,9 +192,9 @@ static void reset_pcm(void)
 static bool can_open_output_locked(void)
 {
 #ifdef RAGE_NO_SDK_AUDIO
-    return audio.prepared && audio.bank && !audio.capturing && !audio.synth_failed;
+    return audio.prepared && audio.bank && !audio.capturing && !audio.synth_failed && !audio.output_stopped;
 #else
-    return audio.prepared && audio.bank && !audio.capturing;
+    return audio.prepared && audio.bank && !audio.capturing && !audio.output_stopped;
 #endif
 }
 
@@ -677,6 +678,18 @@ static void release_synth(void)
     audio.handles = NULL;
     if (audio.mixer) mixer_synth_destroy(audio.mixer);
     audio.mixer = NULL;
+}
+
+void release_audio_stop_output(void)
+{
+    pthread_mutex_lock(&device_lock);
+    audio.output_stopped = true;
+    release_device_locked();
+    if (audio.sdl_audio_inited) {
+        mixout_sdl_quit();
+        audio.sdl_audio_inited = false;
+    }
+    pthread_mutex_unlock(&device_lock);
 }
 
 int release_audio_close(void)

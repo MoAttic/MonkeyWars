@@ -23,6 +23,7 @@
 #include "qcommon/com_sha256.h"
 #endif
 #include "sys/sys_crash.h"
+#include "sys/sys_public.h"
 #include "../input/n64c_input.h"
 #include "../core/n64c_internal.h"
 #include "ui/n64c_menu.h"
@@ -296,6 +297,7 @@ static void crash_watch(const Options *o)
         return;
     }
     Sys_CrashWatchHangs(n64c_crash_hang_seconds(30),n64c_host_traced);
+    Sys_CrashSetStage(Sys_VideoStage);
     n64c_system_set_thread_arm(Sys_CrashArmThread);
     Sys_CrashArmThread();
     Sys_CrashSetActivity("starting up");

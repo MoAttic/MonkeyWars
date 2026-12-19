@@ -1636,6 +1636,7 @@ void n64c_boot_frame_close(void)
     if (frame.host) n64c_native_host_lifecycle_hook(frame.host,NULL,NULL);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     release_audio_pause(0);
+    release_audio_stop_output(); /* the host close below ends SDL, which takes the audio device with it */
 #endif
     if (frame.input && input_hooks.stop) input_hooks.stop();
     n64c_native_host_close(frame.host);

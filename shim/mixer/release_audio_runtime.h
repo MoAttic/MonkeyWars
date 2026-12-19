@@ -32,6 +32,9 @@ void release_audio_register_control(const void *base, int size);
 int release_audio_service(void);
 void release_audio_pause(int paused);
 int release_audio_paused(void);
+/* Closes the playback device and gives its SDL audio subsystem back, and keeps a device from opening again. The platform
+ * (SDL_Quit) takes its audio down with it, so this runs before the platform closes. The close after it frees the rest. */
+void release_audio_stop_output(void);
 int release_audio_close(void);
 #ifdef RAGE_NO_SDK_AUDIO
 void release_audio_start_worker(int physical_voices, unsigned effect_type, const int32_t *params, int priority);

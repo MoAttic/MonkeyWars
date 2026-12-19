@@ -80,6 +80,9 @@ typedef struct {
     bool lit;
     /* A lit draw of the first person weapon: it is shaded by every light, with its own highlight. */
     bool weapon_pass;
+    /* A draw between the first person weapon's begin and end tags, lit or not. A weapon draw keeps its place at the
+     * right hand edge of the picture on any surface shape (R_NativeWeaponAnchor) instead of sliding toward the middle. */
+    bool weapon;
     /* A depth clear marker, not a mesh: the next draw's pass clears the depth buffer and keeps the colour (the game filled
      * the depth image mid frame, before the first person weapon or the next split screen panel). Every other field is
      * ignored. A marker with no draw after it clears nothing. Make one with R_NativeDrawDepthClear. */
@@ -133,6 +136,12 @@ float R_NativeReferenceAspect(const R_NativeDraw *draw);
  * vp_aspect (width over height). Hor+ scales clip x by ref/vp when vp is wider. Vert+ scales clip y by vp/ref when it is
  * taller. There is no cap. Writes identity and returns false for a non perspective projection or a bad aspect. */
 bool R_NativeAspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
+/* The same correction for the first person weapon, anchored to the hand: Hor+ scales clip x by ref/vp about the right edge
+ * of the picture (clip x of 1), so the gun keeps its distance from the right edge in square world pixels and never drifts
+ * toward the middle as the picture widens. Vert+ scales clip y by vp/ref about the bottom edge. The weapon lens never takes
+ * the field of view setting, so the placement holds for every setting. Writes identity and returns false for a non
+ * perspective projection or a bad aspect. */
+bool R_NativeWeaponAnchor(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
 
 /* A textured or flat 2D quad for UI and fonts, in design pixels (origin top left, y down). Source is in texels
  * of the material's texture and ignored when it has none. */

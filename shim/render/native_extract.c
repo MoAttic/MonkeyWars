@@ -851,6 +851,7 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.fog.near_plane = 0.0f;
             d.fog.far_plane = 1.0f;
         }
+        d.weapon = e->key.weapon;
         if (e->key.geo & GEO_LIGHTING) {
             d.normals = (const float(*)[3])e->normals;
             d.lit = true;

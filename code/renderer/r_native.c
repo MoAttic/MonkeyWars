@@ -596,6 +596,15 @@ bool R_NativeAspectCorrection(float out[16], const float projection[16], float r
     return true;
 }
 
+bool R_NativeWeaponAnchor(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
+    if (!R_NativeAspectCorrection(out, projection, ref_aspect, vp_aspect))
+        return false;
+    /* Column major: element 12 adds a multiple of w to clip x and 13 to clip y. x' = s x + (1 - s) w keeps x = w fixed. */
+    out[12] = 1.0f - out[0];
+    out[13] = out[5] - 1.0f;
+    return true;
+}
+
 /* The aspect the draw's matrices were built for: its design viewport, else its whole design surface, else 4:3. */
 float R_NativeReferenceAspect(const R_NativeDraw *draw) {
     if (draw && draw->ref_width > 0.0f && draw->ref_height > 0.0f) {
@@ -691,7 +700,10 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
          * on any surface and in any split screen panel. Orthographic draws are left to their own placement. */
         float aspect[16], corrected[16], clip_model[16];
         const float vp_aspect = vp_h > 0.0 ? (float)(vp_w / vp_h) : 0.0f;
-        if (R_NativeAspectCorrection(aspect, draw->projection, R_NativeReferenceAspect(draw), vp_aspect)) {
+        const float ref_aspect = R_NativeReferenceAspect(draw);
+        const bool corrected_ok = draw->weapon ? R_NativeWeaponAnchor(aspect, draw->projection, ref_aspect, vp_aspect)
+                                               : R_NativeAspectCorrection(aspect, draw->projection, ref_aspect, vp_aspect);
+        if (corrected_ok) {
             R_MatrixMultiply(corrected, aspect, proj_view_model);
             R_MatrixMultiply(clip_model, fix, corrected);
             memcpy(pass.projection.matrix, clip_model, sizeof(clip_model));

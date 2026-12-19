@@ -217,6 +217,8 @@ static void weapon_span(void)
         check(mesh.draws[0]->lit && !mesh.draws[0]->weapon_pass, "a lit draw before the weapon is a world draw");
         check(mesh.draws[1]->lit && mesh.draws[1]->weapon_pass, "a lit draw between the weapon tags takes the viewmodel lights");
         check(mesh.draws[2]->lit && !mesh.draws[2]->weapon_pass, "a lit draw after the weapon tag ends is a world draw");
+        check(!mesh.draws[0]->weapon && mesh.draws[1]->weapon && !mesh.draws[2]->weapon,
+              "only the draw between the weapon tags is anchored to the hand");
         check(mesh.draws[1]->vertices[0].color[0] > 0.2f, "the weapon keeps its vertex lighting and is not black");
     }
     n64c_extract_mesh_free(&mesh);

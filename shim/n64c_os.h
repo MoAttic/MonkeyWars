@@ -127,6 +127,11 @@ s32 osJamMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
 void osSetEventMesg(u32 event, OSMesgQueue *mq, OSMesg msg);
 void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void *sp, OSPri pri);
+/* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
+ * osStartThread and osSetThreadPri work on it as on a thread. step must not block. */
+void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(OSMesg, void *), void *arg);
+unsigned n64c_native_task_skips(void); /* host dispatches that passed a runnable native task over */
+unsigned n64c_native_task_steps(void); /* messages the native tasks have handled */
 void osStartThread(OSThread *t);
 void osSetThreadPri(OSThread *t, OSPri pri);
 OSId osGetThreadId(OSThread *t);

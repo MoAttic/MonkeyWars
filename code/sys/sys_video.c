@@ -2,7 +2,8 @@
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include "sys_frame_ring.h"
-#include "sys_prewarm_bar.h"
+#include "sys_pipeline_states.h"
+#include "sys_progress_bar.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
 #include "triangle_frag.h"
@@ -1427,18 +1428,19 @@ static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t 
 
 /* Makes the pipelines of the common draw states for the current sample count, and draws each once. A software Vulkan
  * builds a state's shader when it first runs it, which on a slow core is seconds for each new state and stalls a frame
- * mid game. The states are drawn in a few steps, a triangle of each winding on one pixel, and each step's frame shows
- * the loading bar (sys_prewarm_bar.h) on black, so a slow start shows progress. A last frame shows the full bar. */
+ * mid game. Each state is drawn in a frame of its own, a triangle of each winding on one pixel, and the frame shows the
+ * loading bar (sys_progress_bar.h) on black filled to the states drawn before it, so a slow start shows smooth progress.
+ * A last frame shows the full bar. */
 bool Sys_PrewarmPipelines(void) {
     if (sys_headless || !device || !sys_window)
         return false;
-    static const bool depth[3][2] = {{true, true}, {true, false}, {false, false}};
-    enum { kStates = 3 * 3 * kBlendModes };
-    for (uint32_t d = 0; d < 3; ++d)
-        for (uint32_t cull = 0; cull <= R_CULL_BACK; ++cull)
-            for (uint32_t blend = 0; blend <= R_BLEND_SCREEN; ++blend)
-                if (!get_pipeline(depth[d][0], depth[d][1], cull, blend))
-                    return false;
+    enum { kStates = SYS_PIPELINE_STATES };
+    _Static_assert((int)kBlendModes == (int)SYS_PIPELINE_BLEND_MODES,"the pipeline table has every blend mode");
+    for (uint32_t i = 0; i < kStates; ++i) {
+        SysPipelineState wanted;
+        if (!sys_pipeline_state(i, &wanted) || !get_pipeline(wanted.depth_test, wanted.depth_write, wanted.cull, wanted.blend))
+            return false;
+    }
     int window_w = 0, window_h = 0;
     uint32_t w = 0, h = 0;
     if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
@@ -1459,28 +1461,26 @@ bool Sys_PrewarmPipelines(void) {
     R_DrawState *states = SDL_calloc(kStates, sizeof(*states));
     if (!states)
         return video_fail("allocate prewarm states");
-    size_t made = 0;
-    for (uint32_t d = 0; d < 3; ++d)
-        for (uint32_t cull = 0; cull <= R_CULL_BACK; ++cull)
-            for (uint32_t blend = 0; blend <= R_BLEND_SCREEN; ++blend) {
-                R_DrawState *state = &states[made++];
-                *state = R_DrawStateFromMaterial(&material);
-                state->depth_test = depth[d][0];
-                state->depth_write = depth[d][1];
-                state->cull_mode = cull;
-                state->blend_mode = blend;
-            }
+    for (uint32_t i = 0; i < kStates; ++i) {
+        SysPipelineState wanted;
+        (void)sys_pipeline_state(i, &wanted);
+        states[i] = R_DrawStateFromMaterial(&material);
+        states[i].depth_test = wanted.depth_test;
+        states[i].depth_write = wanted.depth_write;
+        states[i].cull_mode = wanted.cull;
+        states[i].blend_mode = wanted.blend;
+    }
     R_DrawState flat = R_DrawStateFromMaterial(&material);
     flat.depth_test = false;
     flat.depth_write = false;
-    const uint32_t steps = sys_prewarm_steps(kStates);
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    for (uint32_t step = 0; ok && step <= steps; ++step) {
+    const SysBarRect track = sys_progress_boot_track(w, h);
+    for (uint32_t drawn = 0; ok && drawn <= kStates; ++drawn) {
         R_Vertex track_vertices[4], fill_vertices[4];
-        const SysPrewarmBar bar = sys_prewarm_bar(w, h, step, steps);
-        prewarm_quad(track_vertices, bar.track, w, h, sys_prewarm_track, sys_prewarm_track);
-        prewarm_quad(fill_vertices, bar.fill, w, h, sys_prewarm_gold, sys_prewarm_orange);
+        const SysProgressBar bar = sys_progress_bar(track, (float)drawn / (float)kStates);
+        prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
+        prewarm_quad(fill_vertices, bar.fill, w, h, sys_progress_gold, sys_progress_orange);
         R_CommandList commands;
         R_Begin(&commands, black);
         R_Pass clear;
@@ -1488,17 +1488,15 @@ bool Sys_PrewarmPipelines(void) {
         clear.clear_flags = R_CLEAR_ALL;
         memcpy(clear.clear_color, black, sizeof black);
         ok = R_SubmitPass(&commands, &clear);
-        uint32_t first = 0, count = 0;
-        sys_prewarm_step_range(kStates, steps, step, &first, &count);
-        for (uint32_t i = 0; ok && i < count; ++i) {
+        if (drawn < kStates) {
             R_Pass pass;
             R_PassInit(&pass);
             pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
             pass.mesh = mesh;
             pass.has_mesh = true;
-            pass.draw_states = &states[first + i];
+            pass.draw_states = &states[drawn];
             pass.draw_state_count = 1;
-            ok = R_SubmitPass(&commands, &pass);
+            ok = ok && R_SubmitPass(&commands, &pass);
         }
         const struct {
             R_Vertex *quad;

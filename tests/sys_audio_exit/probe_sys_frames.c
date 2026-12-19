@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen): the init prepares
- * every pipeline state, so the first draw of each of the 63 states afterwards must be fast. It prints the stage times. It
+ * every pipeline state, so the first draw of each of the 84 states afterwards must be fast. It prints the stage times. It
  * skips when no device opens. */
 #include "renderer/r_public.h"
+#include "sys/sys_pipeline_states.h"
 #include "sys/sys_public.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,15 +70,15 @@ int main(void) {
     /* The first draw of each pipeline state: a software device may build the state's shader when it first runs it. */
     uint64_t worst = 0, total = 0;
     unsigned drawn = 0;
-    for (unsigned d = 0; ok && d < 3; ++d)
-        for (unsigned cull = 0; ok && cull <= R_CULL_BACK; ++cull)
-            for (unsigned blend = 0; ok && blend <= R_BLEND_SCREEN; ++blend) {
-                static const bool depth[3][2] = {{true, true}, {true, false}, {false, false}};
+    for (unsigned index = 0; ok && index < SYS_PIPELINE_STATES; ++index) {
+        {
+                SysPipelineState wanted;
+                (void)sys_pipeline_state(index, &wanted);
                 R_DrawState state = R_DrawStateFromMaterial(&materials[0]);
-                state.depth_test = depth[d][0];
-                state.depth_write = depth[d][1];
-                state.cull_mode = cull;
-                state.blend_mode = blend;
+                state.depth_test = wanted.depth_test;
+                state.depth_write = wanted.depth_write;
+                state.cull_mode = wanted.cull;
+                state.blend_mode = wanted.blend;
                 R_CommandList commands;
                 const float black[] = {0, 0, 0, 1};
                 R_Begin(&commands, black);
@@ -99,7 +100,8 @@ int main(void) {
                     if (took > worst)
                         worst = took;
                 }
-            }
+        }
+    }
     printf("probe: %u states drawn, total %llu ms, worst %llu ms\n", drawn, (unsigned long long)(total / 1000000u),
            (unsigned long long)(worst / 1000000u));
     t0 = Sys_Nanoseconds();

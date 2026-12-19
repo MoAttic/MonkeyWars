@@ -5,11 +5,13 @@
 # native step cannot move a thread or message without this test saying so. Run it with a user ROM:
 #   test_sched_oracle.sh --harness BIN --rom ROM --golden FILE --work DIR [--record]
 # --record writes the hash of this build as the new golden instead of comparing.
+# --scenario NAME runs a harness scenario of the live loop to its end instead of the 600 retrace capture, and hashes the
+# whole run. Use one golden file per scenario.
 # --game-only compares only the game thread and scheduler thread hash and the capture checksum. A change that replaces a
 # worker thread moves the full hash by design and must keep those.
 set -eu
 
-BIN=""; ROM=""; GOLDEN=""; WORK=""; RECORD=0; GAME_ONLY=0
+BIN=""; ROM=""; GOLDEN=""; WORK=""; RECORD=0; GAME_ONLY=0; SCENARIO=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --harness) BIN=$2; shift 2 ;;
@@ -18,6 +20,7 @@ while [ "$#" -gt 0 ]; do
         --work) WORK=$2; shift 2 ;;
         --record) RECORD=1; shift ;;
         --game-only) GAME_ONLY=1; shift ;;
+        --scenario) SCENARIO=$2; shift 2 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -27,8 +30,23 @@ done
 }
 
 mkdir -p "$WORK"
+# A scenario run of the live loop: the harness plays its script to the end and prints the hashes at the window close.
+run_scenario() {
+    tag=$1
+    rm -rf "$WORK/user-$tag"
+    mkdir -p "$WORK/user-$tag"
+    SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$BIN" --harness "$SCENARIO" --harness-report "$WORK/$tag.json" \
+        --window 1920x1080 --rom "$ROM" --user-dir "$WORK/user-$tag" --offscreen --no-dialog \
+        > "$WORK/$tag.out" 2> "$WORK/$tag.err" || {
+        tail -n 5 "$WORK/$tag.err" >&2
+        echo "FAIL: the scenario run $tag did not finish" >&2
+        exit 1
+    }
+    grep -o 'sched trace live retrace=[0-9]* hash=[0-9a-f]* lines=[0-9]* game=[0-9a-f]* game_lines=[0-9]*' "$WORK/$tag.err" | tail -n 1
+}
 run() {
     tag=$1
+    if [ -n "$SCENARIO" ]; then run_scenario "$tag"; return; fi
     rm -f "$WORK/$tag.ppm"
     rm -rf "$WORK/user-$tag"
     mkdir -p "$WORK/user-$tag"

@@ -66,6 +66,14 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_harness)
         --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle.txt" --work "${harness_work}/sched-oracle")
     set_tests_properties(harness_sched_oracle PROPERTIES LABELS "harness;image" RUN_SERIAL ON TIMEOUT 180
         FIXTURES_REQUIRED harness_work)
+    # The same oracle over a whole scenario run of the live loop, where the resource workers load during play.
+    foreach(scenario split-1p-hopeless split-4p-hopeless)
+        add_test(NAME harness_sched_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_sched_oracle.sh"
+            --harness "$<TARGET_FILE:ragewars_harness>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
+            --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle-${scenario}.txt" --work "${harness_work}/sched-oracle-${scenario}")
+        set_tests_properties(harness_sched_oracle_${scenario} PROPERTIES LABELS "harness;image" RUN_SERIAL ON TIMEOUT 300
+            FIXTURES_REQUIRED harness_work)
+    endforeach()
     # After every run, passed or not: the table and summary.json of their reports.
     add_test(NAME harness_summary COMMAND ragewars_harness --harness-summary "${harness_work}")
     set_tests_properties(harness_summary PROPERTIES LABELS "harness;image" TIMEOUT 10 RUN_SERIAL ON

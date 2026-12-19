@@ -130,6 +130,13 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
 /* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
  * osStartThread and osSetThreadPri work on it as on a thread. step must not block. */
 void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg);
+int n64c_native_task_active(void);                 /* is a native task step running */
+int n64c_native_task_async(int on);                /* opt the running step in or out of no wait requests, returns the old state */
+int n64c_native_task_async_active(void);           /* is a step running that opted in */
+void n64c_native_task_miss(void);                  /* note a request issued without waiting */
+unsigned n64c_native_task_take_misses(void);       /* the noted requests since the last take, and clear */
+void n64c_native_task_restart(void);               /* the running step asks its task to park the message and run it again */
+int n64c_native_task_take_restart(void);           /* the task reads and clears the restart ask and the opt in */
 unsigned n64c_native_task_skips(void); /* host dispatches that passed a runnable native task over */
 unsigned n64c_native_task_steps(void); /* messages the native tasks have handled */
 void osStartThread(OSThread *t);

@@ -719,6 +719,37 @@ void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, v
         h->pin_token = n64c_guest_pin(t);
 #endif
 }
+/* Restartable decoders. A step may opt in with n64c_native_task_async(1). While it is on, a request for a resource the step would
+ * otherwise wait for is issued without waiting and noted with n64c_native_task_miss. The step then asks to be run again
+ * with n64c_native_task_restart, and its task parks the message until a completion resumes it. Only the stepping thread
+ * touches these, and no other guest thread runs while a step does. */
+static int native_async;
+static unsigned native_misses;
+static int native_restart;
+int n64c_native_task_active(void) { return native_active != NULL; }
+int n64c_native_task_async(int on)
+{
+    const int was = native_async;
+    native_async = native_active ? on : 0;
+    return was;
+}
+int n64c_native_task_async_active(void) { return native_active != NULL && native_async; }
+void n64c_native_task_miss(void) { native_misses++; }
+unsigned n64c_native_task_take_misses(void)
+{
+    const unsigned n = native_misses;
+    native_misses = 0;
+    return n;
+}
+void n64c_native_task_restart(void) { native_restart = 1; }
+int n64c_native_task_take_restart(void)
+{
+    const int r = native_restart;
+    native_restart = 0;
+    native_async = 0;
+    native_misses = 0;
+    return r;
+}
 unsigned n64c_native_task_skips(void)
 {
     pthread_mutex_lock(&big);

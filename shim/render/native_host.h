@@ -25,6 +25,11 @@ extern "C" {
  *
  * The Sys calls come through one table so the unit tests run the module on a fake platform. n64c_native_host_sys is the
  * table of the real platform (native_host_sys.c). */
+/* A platform event the window raised, handed on as the platform made it (an SDL event). */
+typedef void (*N64cHostEventHook)(void *context, const void *event);
+
+/* The platform calls the host needs. The first group is required. The ops after render are optional: a platform without
+ * one leaves it NULL and the host call for it returns false. */
 typedef struct {
     bool (*init)(const Sys_Config *config);
     void (*shutdown)(void);
@@ -48,6 +53,15 @@ typedef struct {
     bool (*render_target_size)(uint32_t *width, uint32_t *height);
     bool (*update_resources)(const R_Mesh *resources, size_t keep);
     bool (*render)(const R_CommandList *commands);
+    /* Optional. */
+    bool (*video_size)(uint32_t *width, uint32_t *height); /* the window's size in pixels */
+    bool (*msaa_supported)(uint32_t samples);
+    bool (*capture_pending)(void);
+    bool (*set_brightness)(int percent);
+    bool (*set_texture_filter)(int mode);
+    bool (*set_world_smooth)(int on);
+    bool (*set_window_mode)(int mode); /* 0 windowed, 1 borderless, 2 fullscreen */
+    void (*set_event_hook)(N64cHostEventHook hook, void *context);
 } N64cHostSys;
 
 /* The real platform's table. */
@@ -94,12 +108,14 @@ void n64c_native_host_lifecycle_hook(N64cNativeHost *host, N64cNativeHostLifecyc
 void n64c_native_host_group_begin(N64cNativeHost *host);
 int n64c_native_host_group_end(N64cNativeHost *host);
 
-/* Runs the task at dl in mem that drew the colour image at surface (a physical address): translates it, draws its native
- * items on the render target and hands it to the interpolation. Returns the commands translated, or 0 when the list could
- * not be translated or the renderer refused the frame. stats may be NULL. No guest command is drawn: those are counted in
- * n64c_native_host_foreign. */
-int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, uint32_t surface,
-                              N64cDlStats *stats);
+/* Runs the task at dl in mem: translates it, draws its native items on the render target and hands it to the
+ * interpolation. The colour image the task drew (the last G_SETCIMG that is not the depth image, as a physical address) is
+ * found while the list is translated and is the surface the task is remembered by. Returns the commands translated, or 0
+ * when the list could not be translated or the renderer refused the frame. stats may be NULL. No guest command is drawn:
+ * those are counted in n64c_native_host_foreign. */
+int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats);
+/* The colour image of the last task, 0 when it named none. */
+uint32_t n64c_native_host_surface(const N64cNativeHost *host);
 /* What the last task drew (the harness's diagnostics). False before the first task. */
 bool n64c_native_host_last(const N64cNativeHost *host, N64cPresentStats *stats);
 /* Guest commands and draws the native renderer left undrawn, summed over the tasks run. */
@@ -123,6 +139,26 @@ bool n64c_native_host_read(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uin
 bool n64c_native_host_capture_arm(N64cNativeHost *host);
 bool n64c_native_host_capture_read(N64cNativeHost *host, unsigned char **rgb, uint32_t *w, uint32_t *h);
 void n64c_native_host_free_capture(N64cNativeHost *host, unsigned char *rgb);
+
+/* The armed capture as w by h RGBA words (bytes red, green, blue, opaque), row 0 on top, scaled to the size asked. */
+bool n64c_native_host_capture_rgba(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h);
+bool n64c_native_host_capture_pending(N64cNativeHost *host);
+
+/* Sizes of the window and of the render target in pixels. False with no window. */
+bool n64c_native_host_sizes(N64cNativeHost *host, uint32_t *window_w, uint32_t *window_h, uint32_t *render_w,
+                            uint32_t *render_h);
+/* The largest render target edge the device makes, 0 when unknown. */
+bool n64c_native_host_max_dimensions(N64cNativeHost *host, uint32_t *width, uint32_t *height);
+bool n64c_native_host_msaa_supported(N64cNativeHost *host, uint32_t samples);
+
+/* Picture settings. False when the platform has no such call or refuses the value. */
+bool n64c_native_host_brightness(N64cNativeHost *host, int percent);
+bool n64c_native_host_texture_filter(N64cNativeHost *host, int mode);
+bool n64c_native_host_world_smooth(N64cNativeHost *host, int on);
+/* 0 windowed, 1 borderless, 2 fullscreen. */
+bool n64c_native_host_window_mode(N64cNativeHost *host, int mode);
+/* Window events as the platform raised them, on its thread. NULL removes the hook. */
+bool n64c_native_host_event_hook(N64cNativeHost *host, N64cHostEventHook hook, void *context);
 
 /* The stop screen. The text goes to stderr and is set as the overlay text, which the game draws in its canonical font
  * (native_overlay_text.h), and the last picture drawn is shown again. No font is drawn here. */

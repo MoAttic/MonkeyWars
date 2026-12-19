@@ -25,6 +25,11 @@ const N64cHostSys *n64c_native_host_sys(void) {
         .render_target_size = Sys_RenderTargetSize,
         .update_resources = Sys_UpdateRenderResources,
         .render = Sys_Render,
+        .video_size = Sys_VideoSize,
+        .msaa_supported = Sys_MsaaSupported,
+        .capture_pending = Sys_CapturePending,
+        /* The platform has no brightness, texture filter, world smooth, three state window mode or event hook call yet.
+         * Their ops stay NULL and the host calls for them return false until it does. */
     };
     return &sys;
 }

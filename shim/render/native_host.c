@@ -8,8 +8,17 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* What the translation's hooks share: the interpolation they feed and the colour image the list named. */
+typedef struct {
+    N64cNativeInterp *interp;
+    uint32_t surface;
+} TranslateContext;
+
 struct N64cNativeHost {
     N64cHostSys sys;
+    TranslateContext translate;
+    N64cHostEventHook event;
+    void *event_user;
     bool sys_open;
     bool quit;
     N64cNativePresent *present;
@@ -61,6 +70,28 @@ static void on_lifecycle(void *context, Sys_LifecycleEvent event, uint64_t epoch
         host->lifecycle(host->lifecycle_user, paused);
 }
 
+static int hook_color_image(void *user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2]) {
+    (void)width;
+    (void)height;
+    (void)extra;
+    ((TranslateContext *)user)->surface = phys;
+    return 0; /* nothing is added to the list */
+}
+
+static void hook_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
+    n64c_native_interp_matrix_bound(((TranslateContext *)user)->interp, cmd, guest_addr);
+}
+
+static void hook_build_tick(void *user, uint32_t tick16) {
+    n64c_native_interp_build_tick(((TranslateContext *)user)->interp, tick16);
+}
+
+static void on_event(void *context, const void *event) {
+    N64cNativeHost *host = context;
+    if (host->event)
+        host->event(host->event_user, event);
+}
+
 static bool sys_complete(const N64cHostSys *sys) {
     return sys && sys->init && sys->shutdown && sys->poll_input && sys->present && sys->capture_to_memory &&
            sys->free_capture && sys->render_target_size && sys->update_resources && sys->render;
@@ -95,6 +126,7 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys, const N64cNativeHo
         n64c_native_host_close(host);
         return NULL;
     }
+    host->translate.interp = host->interp;
     n64c_native_host_target(host, &host->target_w, &host->target_h);
     n64c_native_interp_set_target(host->interp, host->target_w, host->target_h);
     return host;
@@ -107,6 +139,8 @@ void n64c_native_host_close(N64cNativeHost *host) {
         host->sys.set_lifecycle_hook(NULL, NULL);
     if (host->sys_open && host->sys.set_audio_device_hook)
         host->sys.set_audio_device_hook(NULL, NULL);
+    if (host->sys_open && host->sys.set_event_hook)
+        host->sys.set_event_hook(NULL, NULL);
     n64c_native_interp_close(host->interp);
     n64c_native_present_close(host->present);
     n64c_dl_arena_free(&host->arena);
@@ -223,18 +257,21 @@ static bool remember_surface(N64cNativeHost *host, uint32_t surface) {
     return true;
 }
 
-int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, uint32_t surface,
-                              N64cDlStats *stats) {
+uint32_t n64c_native_host_surface(const N64cNativeHost *host) { return host ? host->translate.surface : 0; }
+
+int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats) {
     N64cDlStats local;
     memset(&local, 0, sizeof local);
     if (!host || !mem)
         return 0;
     n64c_dl_arena_reset(&host->arena);
+    host->translate.surface = 0;
     N64cDlHooks hooks;
     memset(&hooks, 0, sizeof hooks);
-    hooks.user = host->interp;
-    hooks.matrix_bound = n64c_native_interp_matrix_bound;
-    hooks.build_tick = n64c_native_interp_build_tick;
+    hooks.user = &host->translate;
+    hooks.color_image = hook_color_image;
+    hooks.matrix_bound = hook_matrix_bound;
+    hooks.build_tick = hook_build_tick;
     const uintptr_t *root = n64c_dl_translate(mem, dl, &host->arena, &local, &hooks);
     if (stats)
         *stats = local;
@@ -244,6 +281,7 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     if (!host->target_w || !host->target_h)
         return 0;
     n64c_native_interp_set_target(host->interp, host->target_w, host->target_h);
+    const uint32_t surface = host->translate.surface;
     n64c_native_interp_task(host->interp, root, surface);
     N64cPresentStats drawn;
     memset(&drawn, 0, sizeof drawn);
@@ -303,16 +341,8 @@ int n64c_native_host_interp_read(N64cNativeHost *host, uint32_t *rgba, uint32_t 
     return host ? n64c_native_interp_read(host->interp, rgba, w, h) : 0;
 }
 
-bool n64c_native_host_read(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h) {
-    if (!host || !rgba || !w || !h || !host->have_picture)
-        return false;
-    unsigned char *rgb = NULL;
-    uint32_t sw = 0, sh = 0;
-    if (!host->sys.capture_to_memory(&rgb, &sw, &sh) || !rgb || !sw || !sh) {
-        if (rgb)
-            host->sys.free_capture(rgb);
-        return false;
-    }
+/* Packs a capture of sw by sh bytes red, green, blue into w by h RGBA words, each taken from the nearest source pixel. */
+static void rgb_to_rgba(const unsigned char *rgb, uint32_t sw, uint32_t sh, uint32_t *rgba, uint32_t w, uint32_t h) {
     for (uint32_t y = 0; y < h; ++y) {
         const uint32_t sy = (uint32_t)((uint64_t)y * sh / h);
         for (uint32_t x = 0; x < w; ++x) {
@@ -323,7 +353,97 @@ bool n64c_native_host_read(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uin
             memcpy(&rgba[(size_t)y * w + x], out, 4);
         }
     }
+}
+
+bool n64c_native_host_read(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h) {
+    if (!host || !rgba || !w || !h || !host->have_picture)
+        return false;
+    unsigned char *rgb = NULL;
+    uint32_t sw = 0, sh = 0;
+    if (!host->sys.capture_to_memory(&rgb, &sw, &sh) || !rgb || !sw || !sh) {
+        if (rgb)
+            host->sys.free_capture(rgb);
+        return false;
+    }
+    rgb_to_rgba(rgb, sw, sh, rgba, w, h);
     host->sys.free_capture(rgb);
+    return true;
+}
+
+bool n64c_native_host_capture_rgba(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h) {
+    if (!host || !rgba || !w || !h || !host->sys.read_armed_capture)
+        return false;
+    unsigned char *rgb = NULL;
+    uint32_t sw = 0, sh = 0;
+    if (!host->sys.read_armed_capture(&rgb, &sw, &sh) || !rgb || !sw || !sh) {
+        if (rgb)
+            host->sys.free_capture(rgb);
+        return false;
+    }
+    rgb_to_rgba(rgb, sw, sh, rgba, w, h);
+    host->sys.free_capture(rgb);
+    return true;
+}
+
+bool n64c_native_host_capture_pending(N64cNativeHost *host) {
+    return host && host->sys.capture_pending && host->sys.capture_pending();
+}
+
+bool n64c_native_host_sizes(N64cNativeHost *host, uint32_t *window_w, uint32_t *window_h, uint32_t *render_w,
+                            uint32_t *render_h) {
+    uint32_t ww = 0, wh = 0, rw = 0, rh = 0;
+    const bool ok = host && host->sys.video_size && host->sys.video_size(&ww, &wh);
+    if (ok)
+        n64c_native_host_target(host, &rw, &rh);
+    else
+        ww = wh = 0;
+    if (window_w)
+        *window_w = ww;
+    if (window_h)
+        *window_h = wh;
+    if (render_w)
+        *render_w = rw;
+    if (render_h)
+        *render_h = rh;
+    return ok;
+}
+
+bool n64c_native_host_max_dimensions(N64cNativeHost *host, uint32_t *width, uint32_t *height) {
+    Sys_DisplayInfo info;
+    const bool ok = n64c_native_host_info(host, &info);
+    if (width)
+        *width = ok ? info.max_texture : 0;
+    if (height)
+        *height = ok ? info.max_texture : 0;
+    return ok;
+}
+
+bool n64c_native_host_msaa_supported(N64cNativeHost *host, uint32_t samples) {
+    return host && host->sys.msaa_supported && host->sys.msaa_supported(samples);
+}
+
+bool n64c_native_host_brightness(N64cNativeHost *host, int percent) {
+    return host && host->sys.set_brightness && host->sys.set_brightness(percent);
+}
+
+bool n64c_native_host_texture_filter(N64cNativeHost *host, int mode) {
+    return host && host->sys.set_texture_filter && host->sys.set_texture_filter(mode);
+}
+
+bool n64c_native_host_world_smooth(N64cNativeHost *host, int on) {
+    return host && host->sys.set_world_smooth && host->sys.set_world_smooth(on);
+}
+
+bool n64c_native_host_window_mode(N64cNativeHost *host, int mode) {
+    return host && mode >= 0 && mode <= 2 && host->sys.set_window_mode && host->sys.set_window_mode(mode);
+}
+
+bool n64c_native_host_event_hook(N64cNativeHost *host, N64cHostEventHook hook, void *context) {
+    if (!host || !host->sys.set_event_hook)
+        return false;
+    host->event = hook;
+    host->event_user = context;
+    host->sys.set_event_hook(hook ? on_event : NULL, hook ? host : NULL);
     return true;
 }
 

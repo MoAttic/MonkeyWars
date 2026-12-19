@@ -242,16 +242,50 @@ static struct {
     long long last_pres_ns; /* wall duration of the most recent interpolated present call */
 } pacing;
 
+/* The virtual clock (n64c_frame_virtual_clock): a run that must not depend on the host's speed steps time itself. Time
+ * moves only when a picture is drawn (by one step) and when the loop sleeps (to its deadline), so the pictures shown
+ * between two game ticks are the same on every host. Off: the monotonic clock. */
+static struct {
+    int on;
+    long long now_ns;
+    long long step_ns;
+} vclock;
+
+void n64c_frame_virtual_clock(u32 picture_hz)
+{
+    vclock.on=picture_hz>0;
+    vclock.now_ns=0;
+    vclock.step_ns=picture_hz ? 1000000000ll/(long long)picture_hz : 0;
+}
+
+static void clock_now(struct timespec *now)
+{
+    if (vclock.on) {
+        if (!vclock.now_ns) {
+            clock_gettime(CLOCK_MONOTONIC,now);
+            vclock.now_ns=(long long)now->tv_sec*1000000000ll+now->tv_nsec;
+        }
+        now->tv_sec=(time_t)(vclock.now_ns/1000000000ll);
+        now->tv_nsec=(long)(vclock.now_ns%1000000000ll);
+        return;
+    }
+    clock_gettime(CLOCK_MONOTONIC,now);
+}
+
 static long long wall_ns(void)
 {
     struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC,&now);
+    clock_now(&now);
     return (long long)now.tv_sec*1000000000ll+now.tv_nsec;
 }
 
 static void sleep_ns(uint64_t deadline_ns)
 {
     if (!deadline_ns || n64c_wake_requested()) return;
+    if (vclock.on) {
+        if ((long long)deadline_ns>vclock.now_ns) vclock.now_ns=(long long)deadline_ns;
+        return;
+    }
     struct timespec due={(time_t)(deadline_ns/1000000000ull),(long)(deadline_ns%1000000000ull)};
     n64c_host_sleep_until(&due);
 }
@@ -1130,6 +1164,7 @@ static int flip_interpolated(float alpha)
         if (!flip_vi(physical)) frame.closed=1;
         return 0;
     }
+    if (vclock.on) vclock.now_ns+=vclock.step_ns; /* the picture took one step of the virtual clock */
     const long long draw_ns=measure ? wall_ns()-t_draw : 0;
     unlock.drawn=1;
     wait_swap(pacing.swap);
@@ -1319,7 +1354,7 @@ static u32 live_speed;
 static void fps_report(const char *why,u32 speed)
 {
     struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC,&now);
+    clock_now(&now);
     double wall=(double)ns_since(&unlock.t0,&now)/1e9;
     n64c_frame_rig_flush();
     if (wall<=0) return;
@@ -1376,7 +1411,7 @@ int n64c_boot_frame_live(void)
     if (!n64c_frame_rig_speed(&speed)) return 0;
     n64c_frame_rig_live_open();
     struct timespec start;
-    clock_gettime(CLOCK_MONOTONIC,&start);
+    clock_now(&start);
     live_speed=speed;
     unlock.t0=start;unlock.flips=unlock.groups=unlock.interpolated=0;unlock.last_n=0;unlock.cost_ns=0;
     unlock.commit_tick=0;

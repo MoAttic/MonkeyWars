@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'wiki/**'
+      - '.github/workflows/wiki.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,7 +33,14 @@ jobs:
         run: |
           set -eu
           host=${SERVER#https://}
-          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@${host}/${REPO}.wiki.git" wiki-out
+          if ! git clone --depth 1 "https://x-access-token:${GH_TOKEN}@${host}/${REPO}.wiki.git" wiki-out 2>clone.err; then
+            if grep -qi "not found" clone.err; then
+              echo "::notice::GitHub Wiki repository is not initialized yet. Create the first wiki page once in the GitHub UI to enable mirroring."
+              exit 0
+            fi
+            cat clone.err >&2
+            exit 1
+          fi
           rsync -a --delete --exclude '.git' wiki/ wiki-out/
           cd wiki-out
           git config user.name "github-actions[bot]"

@@ -741,6 +741,9 @@ int main(int argc, char** argv)
                 style.textured = word.textured;
                 style.combine_w0 = word.w0;
                 style.combine_w1 = word.w1;
+                // The game runs these in two cycle mode, where the second cycle's equation counts. In one cycle mode the
+                // interpreter reads the first cycle alone.
+                style.other_h = 0x00100000u;
                 style.extra.push_back({0xFA000000u, 0xC87A3CFFu}); // primitive colour
                 style.extra.push_back({0xFB000000u, 0x2850B4C8u}); // environment colour
                 const unsigned before = (unsigned)R_RegistryTextureCount();

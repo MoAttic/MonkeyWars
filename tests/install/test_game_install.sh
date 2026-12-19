@@ -58,21 +58,28 @@ for kind in zip zipstored; do
     grep -Fq "source-order z64" "$u/base/MANIFEST"
 done
 
-# 4. Legacy assets/ tree migrates to base/.
-u="$WORK/migrate/user"
-rm -rf -- "$WORK/migrate"
-mkdir -p "$WORK/migrate"
+# 4. An older manifest format asks for the ROM again, and extracting it fresh keeps saves.
+u="$WORK/older/user"
+rm -rf -- "$WORK/older"
+mkdir -p "$WORK/older"
 run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-mv "$u/base" "$u/assets"
-mkdir -p "$u/assets/cart"
-mv "$u/assets/rom.z64" "$u/assets/cart/fake-good.z64"
-sed 's|file rom.z64|file cart/fake-good.z64|' "$u/assets/MANIFEST" > "$u/assets/MANIFEST.new"
-mv "$u/assets/MANIFEST.new" "$u/assets/MANIFEST"
+mkdir -p "$u/saves"
+printf 'kept save' > "$u/saves/slot1.sav"
+printf 'monkeywars-assets 1\n' > "$u/base/MANIFEST"
+rc=0
+err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
+[ "$rc" -eq 3 ]
+printf '%s\n' "$err" | grep -Fq "older"
+[ "$(cat "$u/base/MANIFEST")" = 'monkeywars-assets 1' ]
+run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
 run_game "$u" --verify-assets
-[ ! -e "$u/assets" ]
 cmp -s "$u/base/rom.z64" "$FIXTURES/good.z64"
-[ ! -e "$u/base/cart" ]
 grep -Fq "file rom.z64" "$u/base/MANIFEST"
+[ "$(cat "$u/saves/slot1.sav")" = 'kept save' ]
+# An assets/ tree of an earlier build is no longer renamed.
+mkdir -p "$u/assets"
+run_game "$u" --verify-assets
+[ -d "$u/assets" ]
 
 # 5. v64 and n64 byte orders extract identical cart bytes.
 for kind in v64 n64; do

@@ -97,6 +97,8 @@ typedef struct R_Mesh {
     size_t material_count;
     const R_Batch *batches;
     size_t batch_count;
+    /* Model space unit normals, one per vertex, for a lit pass. NULL for a mesh that is not lit. */
+    const float (*normals)[3];
 } R_Mesh;
 typedef struct {
     float x;
@@ -130,6 +132,33 @@ typedef struct {
     float diffuse_color[3];
     float diffuse_direction[3];
 } R_LightState;
+/* The frame's dynamic point lights and shadow casters. They have no fixed count: the GPU backend reads them from storage
+ * buffers. A light is packed the way the lighting shader reads it, three vec4 in a row. Position is in the space the
+ * pass's model matrix writes. The world lights come first and the viewmodel lights after them: a pass that is not the
+ * weapon pass is lit by the first world_light_count lights, and the weapon pass by all of them. */
+typedef struct {
+    float position[3];
+    float inv_radius; /* one over the sphere radius, at least one unit of radius */
+    float color[3];
+    float intensity;
+    float falloff;    /* the exponent of the linear attenuation, 2 by default */
+    float shadow;     /* 1 casts a shadow, plus 2 for a gun flash on the weapon pass */
+    float wrap;       /* the diffuse floor */
+    float spec_scale; /* weapon pass highlight scale */
+} R_PointLight;
+typedef struct {
+    float position[3];
+    float radius;
+} R_ShadowCaster;
+typedef struct {
+    const R_PointLight *lights;
+    size_t light_count;
+    size_t world_light_count; /* at most light_count */
+    const R_ShadowCaster *casters;
+    size_t caster_count;
+    float camera[3]; /* in the same space, for the weapon pass highlight */
+} R_LightSet;
+
 /* How a pass samples a material that asks for the linear filter. Zero is the hardware filter. The three point filter is
  * the N64's: it blends three texels and the texture is sampled by point. Point ignores the request. */
 typedef enum {
@@ -151,6 +180,13 @@ typedef struct R_Pass {
     const R_DrawState *draw_states;
     size_t draw_state_count;
     uint32_t texture_filter; /* R_TextureFilterMode */
+    /* A lit pass adds the frame's point lights to its shaded colour, as the interpreter does. It needs mesh.normals and
+     * lights. model is the matrix that writes the space the lights are in: the vertex position and normal go through it
+     * before the lights see them. weapon_pass shades the first person weapon by all the lights, with its own highlight. */
+    bool lit;
+    bool weapon_pass;
+    float model[16];
+    const R_LightSet *lights;
 } R_Pass;
 typedef struct R_RenderStats {
     uint64_t frame_us;

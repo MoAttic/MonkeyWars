@@ -105,6 +105,10 @@ void R_PassInit(R_Pass *pass) {
     pass->projection.matrix[5] = 1.0f;
     pass->projection.matrix[10] = 1.0f;
     pass->projection.matrix[15] = 1.0f;
+    pass->model[0] = 1.0f;
+    pass->model[5] = 1.0f;
+    pass->model[10] = 1.0f;
+    pass->model[15] = 1.0f;
 }
 
 R_DrawState R_DrawStateFromMaterial(const R_Material *material) {
@@ -217,6 +221,16 @@ bool R_ValidatePass(const R_Pass *pass) {
     for (size_t i = 0; i < pass->draw_state_count; ++i)
         if (!R_ValidateDrawState(&pass->draw_states[i]))
             return false;
+    if (pass->lit) {
+        const R_LightSet *set = pass->lights;
+        if (!set || !pass->has_mesh || !pass->mesh.normals || !finite_array(pass->model, 16) ||
+            set->world_light_count > set->light_count || (set->light_count && !set->lights) ||
+            (set->caster_count && !set->casters) || !finite_array(set->camera, 3))
+            return false;
+        for (size_t i = 0; i < pass->mesh.vertex_count; ++i)
+            if (!finite_array(pass->mesh.normals[i], 3))
+                return false;
+    }
     if (pass->has_mesh) {
         if (!R_ValidateMesh(&pass->mesh))
             return false;

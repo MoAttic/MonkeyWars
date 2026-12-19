@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Frame time of the native GPU backend for one to four players. Each player draws a grid of textured, depth tested,
+ * fogged quads into its own viewport of the frame, as a split screen does. It prints the frame rate over the run, at the
+ * 99th percentile and at the slowest frame (the p100 minimum), for the CPU cost of building and submitting a frame and
+ * for the whole run with the GPU drained at the end. It is a measurement, not a pass or fail test.
+ * usage: bench_native_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE] */
+#include "renderer/r_native.h"
+#include "sys/sys_public.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int compare_u64(const void *a, const void *b) {
+    const uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+int main(int argc, char **argv) {
+    if (argc < 4) {
+        fprintf(stderr, "usage: bench_native_frames PLAYERS QUADS_PER_PLAYER FRAMES [RENDER_SCALE]\n");
+        return EXIT_FAILURE;
+    }
+    const unsigned players = (unsigned)strtoul(argv[1], NULL, 10);
+    const size_t quads = (size_t)strtoull(argv[2], NULL, 10);
+    const size_t frames = (size_t)strtoull(argv[3], NULL, 10);
+    const float scale = argc > 4 ? strtof(argv[4], NULL) : 1.0f;
+    if (players < 1 || players > 4 || !quads || frames < 10)
+        return EXIT_FAILURE;
+    const Sys_Config config = {.application_id = "rage-renderer-bench", .window_title = "Native frame bench", .width = 1280,
+                               .height = 720};
+    if (!Sys_Init(&config) || !Sys_SetRenderScale(scale))
+        return EXIT_FAILURE;
+    R_RegistryClear();
+    uint8_t texels[64 * 64 * 4];
+    for (size_t i = 0; i < sizeof(texels); i += 4) {
+        texels[i] = (uint8_t)(i * 7u);
+        texels[i + 1] = (uint8_t)(i * 3u);
+        texels[i + 2] = (uint8_t)(i / 5u);
+        texels[i + 3] = 255;
+    }
+    const R_TextureHandle texture = R_RegisterTexture(64, 64, texels);
+    R_MaterialDef def = R_MaterialDefault(texture);
+    def.state.sampler.filter = R_FILTER_LINEAR;
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    /* One grid of quads shared by every player. Quad i covers a cell of a square grid, its depth stepping with i. */
+    R_Vertex *vertices = malloc(quads * 4u * sizeof(*vertices));
+    uint32_t *indices = malloc(quads * 6u * sizeof(*indices));
+    if (!vertices || !indices || texture == R_TEXTURE_NONE || material == R_MATERIAL_NONE)
+        return EXIT_FAILURE;
+    size_t side = 1;
+    while (side * side < quads)
+        ++side;
+    const float cell = 2.0f / (float)side;
+    for (size_t i = 0; i < quads; ++i) {
+        const float x = -1.0f + (float)(i % side) * cell, y = -1.0f + (float)(i / side) * cell;
+        const float z = -0.9f + 1.8f * (float)(i % 97u) / 97.0f;
+        const float px[4][2] = {{x, y + cell}, {x + cell, y + cell}, {x + cell, y}, {x, y}};
+        const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+        for (int k = 0; k < 4; ++k)
+            vertices[i * 4u + (size_t)k] = (R_Vertex){.position = {px[k][0], px[k][1], z},
+                                                      .color = {1, 1, 1, 1}, .uv = {uv[k][0], uv[k][1]}};
+        const uint32_t base = (uint32_t)(i * 4u), order[6] = {0, 1, 2, 0, 2, 3};
+        for (int k = 0; k < 6; ++k)
+            indices[i * 6u + (size_t)k] = base + order[k];
+    }
+    R_NativeDraw draws[4];
+    const R_NativeDraw *list_draws[4];
+    uint32_t w = 0, h = 0;
+    if (!Sys_RenderTargetSize(&w, &h))
+        return EXIT_FAILURE;
+    for (unsigned p = 0; p < players; ++p) {
+        R_NativeDrawInit(&draws[p]);
+        draws[p].vertices = vertices;
+        draws[p].vertex_count = quads * 4u;
+        draws[p].indices = indices;
+        draws[p].index_count = quads * 6u;
+        draws[p].material = material;
+        draws[p].fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0.3f, 0.3f, 0.4f, 1.0f},
+                                    .near_plane = 0.2f, .far_plane = 1.0f};
+        /* A player's share of the frame: the whole of it, halves or quarters, in design space so it scales. */
+        draws[p].ref_width = 2.0f;
+        draws[p].ref_height = 2.0f;
+        const float cols = players > 1 ? 2.0f : 1.0f, rows = players > 2 ? 2.0f : 1.0f;
+        const float vw = 2.0f / cols, vh = 2.0f / rows;
+        draws[p].viewport = (R_Viewport){.x = (float)(p % 2u) * vw, .y = (float)(p / 2u) * vh, .width = vw, .height = vh,
+                                         .min_depth = 0.0f, .max_depth = 1.0f, .enabled = true};
+        list_draws[p] = &draws[p];
+    }
+    R_NativeBuild build = {0};
+    uint64_t *cpu_ns = malloc(frames * sizeof(*cpu_ns));
+    if (!cpu_ns)
+        return EXIT_FAILURE;
+    const float clear[4] = {0, 0, 0, 1};
+    uint64_t run_start = 0;
+    for (size_t f = 0; f < frames + 5u; ++f) {
+        if (f == 5u)
+            run_start = Sys_Nanoseconds(); /* five warm up frames build pipelines and upload the texture */
+        const uint64_t start = Sys_Nanoseconds();
+        R_CommandList list = {0};
+        R_Begin(&list, clear);
+        bool ok = R_NativeBuildPasses(&list, &build, list_draws, players, w, h, clear, R_TEXFILTER_HARDWARE);
+        if (ok && build.table_changed) {
+            R_Mesh resources = R_NativeBuildResources(&build);
+            ok = Sys_UpdateRenderResources(&resources, build.first_new);
+        }
+        ok = ok && Sys_Render(&list);
+        R_Free(&list);
+        if (!ok) {
+            fprintf(stderr, "frame %zu failed\n", f);
+            return EXIT_FAILURE;
+        }
+        if (f >= 5u)
+            cpu_ns[f - 5u] = Sys_Nanoseconds() - start;
+    }
+    unsigned char *rgb = NULL;
+    uint32_t cw = 0, ch = 0;
+    (void)Sys_CaptureFrameToMemory(&rgb, &cw, &ch); /* waits for the GPU to finish the run */
+    const uint64_t total_ns = Sys_Nanoseconds() - run_start;
+    if (rgb)
+        Sys_FreeCapture(rgb);
+    uint64_t sum = 0, worst = 0;
+    for (size_t f = 0; f < frames; ++f) {
+        sum += cpu_ns[f];
+        if (cpu_ns[f] > worst)
+            worst = cpu_ns[f];
+    }
+    qsort(cpu_ns, frames, sizeof(*cpu_ns), compare_u64);
+    const uint64_t p99 = cpu_ns[(frames * 99u) / 100u];
+    printf("bench players=%u quads=%zu frames=%zu target=%ux%u\n", players, quads, frames, w, h);
+    printf("cpu submit fps: avg %.1f p99 %.1f min(p100) %.1f\n", 1e9 * (double)frames / (double)sum, 1e9 / (double)p99,
+           1e9 / (double)worst);
+    printf("whole run fps with the GPU drained: %.1f\n", 1e9 * (double)frames / (double)total_ns);
+    R_NativeBuildRelease(&build);
+    free(cpu_ns);
+    free(vertices);
+    free(indices);
+    Sys_Shutdown();
+    return EXIT_SUCCESS;
+}

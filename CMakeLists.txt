@@ -600,6 +600,17 @@ if(BUILD_TESTING)
     add_test(NAME renderer_native_gpu COMMAND test_native_gpu "${CMAKE_CURRENT_BINARY_DIR}/native-gpu")
     set_tests_properties(renderer_native_gpu PROPERTIES LABELS image
         ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
+    # Blends, alpha compare, tile shift, the N64 combiner, fog mix, render scale, MSAA and the armed capture, read back.
+    add_executable(test_native_modes tests/renderer/test_native_modes.c)
+    target_link_libraries(test_native_modes PRIVATE rw_renderer rw_platform)
+    rw_warnings(test_native_modes)
+    add_test(NAME renderer_native_modes COMMAND test_native_modes)
+    set_tests_properties(renderer_native_modes PROPERTIES LABELS image
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
+    # Frame time of the native backend for one to four players. A measurement tool, not a test.
+    add_executable(bench_native_frames tests/renderer/bench_native_frames.c)
+    target_link_libraries(bench_native_frames PRIVATE rw_renderer rw_platform)
+    rw_warnings(bench_native_frames)
     # The same backend against the pictures the interpreter drew, stored in tests/reference/native_mesh. It compiles the
     # extractor itself, so it needs no interpreter and no shim library.
     add_executable(test_native_reference tests/renderer/test_native_reference.c shim/render/native_extract.c)

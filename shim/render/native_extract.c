@@ -98,14 +98,27 @@ typedef struct {
     R_TextureHandle fade_texture; /* the overlay's texture: the source image with white rgb */
     bool fog;           /* the blender mixes toward the fog colour by the vertex alpha */
     float fog_color[3];
+    uint64_t model_factors, projection_factors; /* hashes of the engine tracked factors of the matrices, 0 when none move */
     bool n64;                /* R_COMBINER_N64 with the constants below */
     uint32_t prim, env;
 } Key;
+
+/* The factors a matrix is the product of, newest first (see R_NativeInterpFactor). */
+typedef struct {
+    R_NativeInterpFactor *f;
+    size_t n, cap;
+} FactorList;
 
 typedef struct {
     const N64cExtractHooks *hooks;
     Slot slots[32]; /* the RSP's vertex slots */
     M4 *mv;
+    FactorList *mvf; /* parallel to mv */
+    FactorList projf;
+    /* The factors the open draw was started with, kept for its close. open_moved is set when any of them moves. */
+    R_NativeInterpFactor *open_mf, *open_pf;
+    size_t open_mn, open_pn;
+    bool open_moved;
     bool *mv_known;
     size_t mv_count, mv_capacity;
     M4 proj;
@@ -160,6 +173,81 @@ typedef struct {
     uint32_t bad_combine_w0, bad_combine_w1;
     bool poisoned;
 } Ex;
+
+static bool fl_reserve(FactorList *l, size_t need)
+{
+    if (need <= l->cap)
+        return true;
+    size_t next = l->cap ? l->cap : 2;
+    while (next < need)
+        next *= 2;
+    R_NativeInterpFactor *grown = realloc(l->f, next * sizeof *grown);
+    if (!grown)
+        return false;
+    l->f = grown;
+    l->cap = next;
+    return true;
+}
+
+/* The list becomes the one factor f. */
+static bool fl_set(FactorList *l, const R_NativeInterpFactor *f)
+{
+    if (!fl_reserve(l, 1))
+        return false;
+    l->f[0] = *f;
+    l->n = 1;
+    return true;
+}
+
+/* f is multiplied on the left of what the list holds, as matrix_mul(r, m, cur) does. */
+static bool fl_prepend(FactorList *l, const R_NativeInterpFactor *f)
+{
+    if (!fl_reserve(l, l->n + 1))
+        return false;
+    memmove(l->f + 1, l->f, l->n * sizeof *l->f);
+    l->f[0] = *f;
+    l->n++;
+    return true;
+}
+
+static bool fl_copy(FactorList *dst, const FactorList *src)
+{
+    if (!fl_reserve(dst, src->n ? src->n : 1))
+        return false;
+    memcpy(dst->f, src->f, src->n * sizeof *src->f);
+    dst->n = src->n;
+    return true;
+}
+
+static bool fl_moved(const FactorList *l)
+{
+    for (size_t i = 0; i < l->n; i++)
+        if (l->f[i].moved)
+            return true;
+    return false;
+}
+
+static uint64_t fl_hash(const FactorList *l, uint64_t h)
+{
+    for (size_t i = 0; i < l->n; i++) {
+        const unsigned char *p = (const unsigned char *)&l->f[i];
+        for (size_t k = 0; k < sizeof l->f[i]; k++)
+            h = (h ^ p[k]) * 1099511628211ull;
+    }
+    return h;
+}
+
+/* The factor a matrix operand makes: the engine's published sample when the hook knows the matrix, else the matrix itself
+ * held still. */
+static void factor_of(const Ex *e, const void *operand, const M4 m, R_NativeInterpFactor *out)
+{
+    memset(out, 0, sizeof *out);
+    if (e->hooks && e->hooks->matrix_sample && e->hooks->matrix_sample(e->hooks->user, operand, out) && out->moved)
+        return;
+    memset(out, 0, sizeof *out);
+    memcpy(out->prev, m, sizeof out->prev);
+    memcpy(out->curr, m, sizeof out->curr);
+}
 
 /* The guest screen the scissor and viewport are measured on, in pixels. */
 static uint32_t screen_w(const Ex *e)
@@ -696,6 +784,12 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
         R_NativeDrawInit(&d);
         memcpy(d.model, e->key.model, sizeof d.model);
         memcpy(d.projection, e->key.projection, sizeof d.projection);
+        if (e->open_moved) {
+            d.model_factors = e->open_mf;
+            d.model_factor_count = e->open_mn;
+            d.projection_factors = e->open_pf;
+            d.projection_factor_count = e->open_pn;
+        }
         d.vertices = e->vertices;
         d.vertex_count = e->vertex_count;
         d.indices = e->indices;
@@ -1021,12 +1115,40 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     /* The N64 multiplies a row vector, so the row major arrays are the column major matrices of the native draw. */
     memcpy(key.model, e->mv[e->mv_count - 1], sizeof key.model);
     memcpy(key.projection, e->proj, sizeof key.projection);
+    const FactorList *model_list = &e->mvf[e->mv_count - 1];
+    const bool tracked_moved = fl_moved(model_list) || fl_moved(&e->projf);
+    if (tracked_moved) {
+        key.model_factors = fl_hash(model_list, 1469598103934665603ull);
+        key.projection_factors = fl_hash(&e->projf, 1469598103934665603ull);
+    }
     if (e->open && memcmp(&key, &e->key, sizeof key) != 0 && !close_draw(e, e->key.texture, e->key.combiner)) {
         e->detail = 9u; /* the draw before it could not be stored */
         *op_out = OP_REFUSED_STATE;
         return false;
     }
     if (!e->open) {
+        /* The factors the draw is built from are kept with it: the lists change as the list's own matrix commands run. */
+        R_NativeInterpFactor *mf = NULL, *pf = NULL;
+        if (tracked_moved) {
+            mf = malloc((model_list->n ? model_list->n : 1) * sizeof *mf);
+            pf = malloc((e->projf.n ? e->projf.n : 1) * sizeof *pf);
+            if (!mf || !pf) {
+                free(mf);
+                free(pf);
+                e->detail = 10u; /* memory ran out */
+                *op_out = OP_REFUSED_STATE;
+                return false;
+            }
+            memcpy(mf, model_list->f, model_list->n * sizeof *mf);
+            memcpy(pf, e->projf.f, e->projf.n * sizeof *pf);
+        }
+        free(e->open_mf);
+        free(e->open_pf);
+        e->open_mf = mf;
+        e->open_pf = pf;
+        e->open_mn = tracked_moved ? model_list->n : 0;
+        e->open_pn = tracked_moved ? e->projf.n : 0;
+        e->open_moved = tracked_moved;
         e->key = key;
         e->open = true;
     }
@@ -1171,7 +1293,8 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
     bool ok = grow((void **)&e->mv, &e->mv_capacity, 1, sizeof *e->mv);
     if (ok) {
         e->mv_known = calloc(e->mv_capacity, sizeof *e->mv_known);
-        ok = e->mv_known != NULL;
+        e->mvf = calloc(e->mv_capacity, sizeof *e->mvf);
+        ok = e->mv_known != NULL && e->mvf != NULL;
         e->mv_count = 1;
     }
     /* A call into another list pushes where to come back to. The pushed lists are the translator's own, each ends at its
@@ -1471,25 +1594,37 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                 break;
             }
             matrix_read(m, (const int32_t *)cur[i * 2 + 1]);
+            R_NativeInterpFactor factor;
+            factor_of(e, (const void *)cur[i * 2 + 1], m, &factor);
             if (params & MTX_PROJECTION) {
                 if (params & MTX_LOAD) {
                     memcpy(e->proj, m, sizeof m);
                     e->proj_known = true;
-                } else if (e->proj_known)
+                    ok = fl_set(&e->projf, &factor);
+                } else if (e->proj_known) {
                     matrix_mul(e->proj, m, e->proj);
-                else
+                    ok = fl_prepend(&e->projf, &factor);
+                } else
                     ok = false;
                 break;
             }
             if (params & MTX_PUSH) {
+                const size_t old_capacity = e->mv_capacity;
                 ok = grow((void **)&e->mv, &e->mv_capacity, e->mv_count + 1, sizeof *e->mv);
                 if (ok) {
                     bool *known = realloc(e->mv_known, e->mv_capacity * sizeof *known);
-                    ok = known != NULL;
-                    if (ok) {
+                    FactorList *lists = known ? realloc(e->mvf, e->mv_capacity * sizeof *lists) : NULL;
+                    ok = known != NULL && lists != NULL;
+                    if (known)
                         e->mv_known = known;
+                    if (lists)
+                        e->mvf = lists;
+                    if (ok) {
+                        /* Only the entries the growth added start empty: the ones a pop left keep their buffers. */
+                        memset(e->mvf + old_capacity, 0, (e->mv_capacity - old_capacity) * sizeof *e->mvf);
                         memcpy(e->mv[e->mv_count], e->mv[e->mv_count - 1], sizeof(M4));
                         e->mv_known[e->mv_count] = e->mv_known[e->mv_count - 1];
+                        ok = fl_copy(&e->mvf[e->mv_count], &e->mvf[e->mv_count - 1]);
                         e->mv_count++;
                     }
                 }
@@ -1499,9 +1634,11 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
             if (params & MTX_LOAD) {
                 memcpy(e->mv[e->mv_count - 1], m, sizeof m);
                 e->mv_known[e->mv_count - 1] = true;
-            } else if (e->mv_known[e->mv_count - 1])
+                ok = fl_set(&e->mvf[e->mv_count - 1], &factor);
+            } else if (e->mv_known[e->mv_count - 1]) {
                 matrix_mul(e->mv[e->mv_count - 1], m, e->mv[e->mv_count - 1]);
-            else
+                ok = fl_prepend(&e->mvf[e->mv_count - 1], &factor);
+            } else
                 ok = false;
             break;
         }
@@ -1602,6 +1739,12 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
     free(e->lights);
     free(e->mv);
     free(e->mv_known);
+    for (size_t k = 0; k < e->mv_capacity && e->mvf; k++)
+        free(e->mvf[k].f);
+    free(e->mvf);
+    free(e->projf.f);
+    free(e->open_mf);
+    free(e->open_pf);
     free(e);
     return ok;
 }

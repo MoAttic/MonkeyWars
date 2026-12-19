@@ -368,6 +368,15 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
         return false;
     if (draw->scissor.enabled && (!draw->scissor.width || !draw->scissor.height))
         return false;
+    if ((draw->model_factor_count && !draw->model_factors) ||
+        (draw->projection_factor_count && !draw->projection_factors))
+        return false;
+    for (size_t i = 0; i < draw->model_factor_count; ++i)
+        if (!finite_all(draw->model_factors[i].prev, 16) || !finite_all(draw->model_factors[i].curr, 16))
+            return false;
+    for (size_t i = 0; i < draw->projection_factor_count; ++i)
+        if (!finite_all(draw->projection_factors[i].prev, 16) || !finite_all(draw->projection_factors[i].curr, 16))
+            return false;
     for (size_t i = 0; i < draw->vertex_count; ++i) {
         const R_Vertex *v = &draw->vertices[i];
         if (!finite_all(v->position, 3) || !finite_all(v->color, 4) || !finite_all(v->uv, 2))
@@ -388,11 +397,16 @@ R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
     const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
     const size_t index_bytes = draw->index_count * sizeof(uint32_t);
     if (draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
-        draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2)
+        draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2 ||
+        draw->model_factor_count > SIZE_MAX / sizeof(R_NativeInterpFactor) / 4 ||
+        draw->projection_factor_count > SIZE_MAX / sizeof(R_NativeInterpFactor) / 4)
         return NULL;
-    /* One block: the draw, then vertices, normals and indices, each aligned for its type. */
+    const size_t model_bytes = draw->model_factor_count * sizeof(R_NativeInterpFactor);
+    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_NativeInterpFactor);
+    /* One block: the draw, then vertices, normals, indices and the interpolation factors, each aligned for its type. */
     const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
-    unsigned char *block = malloc(head + vertex_bytes + normal_bytes + index_bytes);
+    const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
+    unsigned char *block = malloc(factor_at + model_bytes + projection_bytes);
     if (!block)
         return NULL;
     R_NativeDraw *copy = (R_NativeDraw *)block;
@@ -407,6 +421,14 @@ R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
     copy->vertices = vertices;
     copy->normals = draw->normals ? (const float(*)[3])normals : NULL;
     copy->indices = indices;
+    R_NativeInterpFactor *model = (R_NativeInterpFactor *)(block + factor_at);
+    R_NativeInterpFactor *projection = (R_NativeInterpFactor *)(block + factor_at + model_bytes);
+    if (model_bytes)
+        memcpy(model, draw->model_factors, model_bytes);
+    if (projection_bytes)
+        memcpy(projection, draw->projection_factors, projection_bytes);
+    copy->model_factors = model_bytes ? model : NULL;
+    copy->projection_factors = projection_bytes ? projection : NULL;
     return copy;
 }
 

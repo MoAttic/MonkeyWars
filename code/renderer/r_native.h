@@ -41,6 +41,19 @@ uint64_t R_RegistryEpoch(void);
 size_t R_RegistryTextureCount(void);
 size_t R_RegistryMaterialCount(void);
 
+/* One factor of a draw's model or projection matrix that the engine moves between simulation ticks (code/renderer/r_interp.h):
+ * the matrix the previous tick and the current tick published, in the guest's row major layout, and its interpolation kind
+ * (R_InterpKind). A matrix the game builds from several loaded and multiplied matrices is the product of its factors, so
+ * the draw keeps each factor and the picture at alpha multiplies the factors evaluated at alpha, never the blend of the
+ * products. An untracked factor has prev equal to curr and moved false. */
+typedef struct {
+    float prev[16];
+    float curr[16];
+    uint32_t kind;
+    uint8_t moved;
+    uint8_t snapped;
+} R_NativeInterpFactor;
+
 /* One mesh draw, borrowed by the caller until it is submitted. Matrices are column major (OpenGL). Clip depth is what
  * the interpreter's own draws write, so native and guest draws depth test against each other in the guest surface.
  * Positions run model, view, projection. Lighting and fog use the model space result. */
@@ -82,6 +95,13 @@ typedef struct {
     float env_color[4];
     float tint_color[3];
     float tint_amount; /* 0 to 1 */
+    /* The engine tracked factors of the model and projection matrices, newest first: the matrix is the first factor times
+     * the second and so on (row vector order, as the guest multiplies). Counts of zero mean the matrices are fixed for
+     * the frame. Set only when some factor moves. The model and projection above are the current tick's product. */
+    const R_NativeInterpFactor *model_factors;
+    size_t model_factor_count;
+    const R_NativeInterpFactor *projection_factors;
+    size_t projection_factor_count;
 } R_NativeDraw;
 
 /* Identity matrices, no mesh, no fog, whole surface. */

@@ -1084,6 +1084,23 @@ static void print_combiners(void) {
     pthread_mutex_unlock(&g_combine_lock);
 }
 
+static _Atomic(bool (*)(void *, const void *, R_NativeInterpFactor *)) g_matrix_sample;
+static _Atomic(void *) g_matrix_sample_user;
+
+void n64c_native_render_set_matrix_sample(bool (*sample)(void *user, const void *matrix, R_NativeInterpFactor *out),
+                                          void *user) {
+    atomic_store(&g_matrix_sample_user, user);
+    atomic_store(&g_matrix_sample, sample);
+}
+
+/* The extractor's hook: the lookup is the one the frame interpolation set, with its own user pointer, so the texture
+ * resolver keeps the hooks' user for itself. */
+static bool matrix_sample_hook(void *unused, const void *matrix, R_NativeInterpFactor *out) {
+    (void)unused;
+    bool (*sample)(void *, const void *, R_NativeInterpFactor *) = atomic_load(&g_matrix_sample);
+    return sample && sample(atomic_load(&g_matrix_sample_user), matrix, out);
+}
+
 static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
 static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3], g_rw_kept_detail[16];
 
@@ -1109,6 +1126,7 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
         const N64cExtractRewrite rw = {rewrite_alloc, rewrite_submit, &state, note_combiner};
         N64cExtractHooks hooks = {0};
         hooks.resolve_texture = n64c_native_resolve_texture;
+        hooks.matrix_sample = matrix_sample_hook;
         hooks.screen_width = screen_width;
         hooks.screen_height = screen_height;
         rewritten = n64c_extract_rewrite(root, &hooks, &rw, &rs);

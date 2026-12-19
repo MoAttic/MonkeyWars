@@ -55,6 +55,11 @@ typedef struct {
      * viewport that covers it whole is no scissor or viewport, and one that does not keeps its fraction of it, so it
      * scales to any surface. */
     uint32_t screen_width, screen_height;
+    /* The engine's published sample (the previous and current tick matrices and kind) of the matrix operand a G_MTX holds,
+     * keyed by the host pointer of the command's operand. False, or a sample that did not move, means the matrix is
+     * fixed for the frame. NULL means no matrix moves. A draw built from moving matrices keeps their factors
+     * (R_NativeInterpFactor) so the picture can be drawn at any alpha between ticks. */
+    bool (*matrix_sample)(void *user, const void *matrix, R_NativeInterpFactor *out);
 } N64cExtractHooks;
 
 typedef struct {

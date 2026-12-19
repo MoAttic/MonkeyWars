@@ -91,7 +91,16 @@ struct N64cNativePresent {
     N64cPresentBackend backend;
     R_NativeBuild build;
     R_MaterialHandle flat; /* the untextured material of the fills */
+    N64cPresentDrawFilter filter;
+    void *filter_user;
 };
+
+void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user) {
+    if (!present)
+        return;
+    present->filter = filter;
+    present->filter_user = user;
+}
 
 N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend) {
     if (!backend || !backend->render || !backend->update_resources)
@@ -231,20 +240,31 @@ static void release_frame(FrameDraws *f) {
 
 bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root, uint32_t target_width,
                                uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
+    N64cList list;
+    memset(&list, 0, sizeof list);
+    const bool walked = n64c_native_list_walk(root, &list);
+    if (!walked && stats)
+        memset(stats, 0, sizeof *stats);
+    const bool drawn = n64c_native_present_list(present, &list, walked, target_width, target_height, clear, stats);
+    n64c_native_list_free(&list);
+    return drawn;
+}
+
+bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_in, bool list_ok, uint32_t target_width,
+                              uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
     N64cPresentStats none;
     if (!stats)
         stats = &none;
     memset(stats, 0, sizeof *stats);
-    if (!present || !target_width || !target_height)
+    if (!present || !list_in || !target_width || !target_height)
         return false;
     /* The registry may have been cleared since the last frame, so the fill material is looked up again (it is shared by
      * content, so this costs one lookup). */
     present->flat = R_MATERIAL_NONE;
-    N64cList list;
-    memset(&list, 0, sizeof list);
+    const N64cList list = *list_in; /* a view of the caller's items: they are not freed here */
     FrameDraws frame;
     memset(&frame, 0, sizeof frame);
-    bool ok = n64c_native_list_walk(root, &list);
+    bool ok = list_ok;
     stats->items = list.count;
     stats->foreign = list.foreign;
     for (size_t i = 0; ok && i < list.count; ++i) {
@@ -268,6 +288,21 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
                 n64c_native_render_draw_put(item->draw);
                 stats->draws++;
                 ok = add_owned(&frame, placed);
+                continue;
+            }
+            /* The filter may stand a changed copy in for the draw (the matrices of a picture between two ticks). The copy
+             * borrows the stored draw's vertices, so the stored draw stays held until the frame is released. */
+            R_NativeDraw *standin = present->filter ? present->filter(present->filter_user, draw) : NULL;
+            if (standin) {
+                if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
+                    R_NativeDrawFree(standin);
+                    n64c_native_render_draw_put(item->draw);
+                    ok = false;
+                    break;
+                }
+                frame.held[frame.held_count++] = item->draw;
+                stats->draws++;
+                ok = add_owned(&frame, standin);
                 continue;
             }
             if (!add_held(&frame, item->draw, draw)) {
@@ -372,7 +407,6 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
             ok = add_owned(&frame, draw);
         }
     }
-    n64c_native_list_free(&list);
     bool drawn = false;
     FrameLights frame_lights;
     frame_lights_fill(&frame_lights);

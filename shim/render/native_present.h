@@ -3,6 +3,7 @@
 #define N64C_NATIVE_PRESENT_H
 
 #include "native_item_place.h"
+#include "native_list.h"
 #include "renderer/r_native.h"
 #include "renderer/r_public.h"
 #include <stdbool.h>
@@ -53,6 +54,19 @@ void n64c_native_present_close(N64cNativePresent *present);
  * drawn as the clear colour. */
 bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root, uint32_t target_width,
                                uint32_t target_height, const float clear[4], N64cPresentStats *stats);
+
+/* Draws the items of a list the caller already holds (n64c_native_list_walk made it, or the frame interpolation kept it)
+ * as n64c_native_present_frame draws the items of a root. list_ok false is a list that could not be read in full and
+ * draws nothing. The list is only read: the caller frees it. */
+bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list, bool list_ok, uint32_t target_width,
+                              uint32_t target_height, const float clear[4], N64cPresentStats *stats);
+
+/* A hook run on every stored draw before it joins the frame. It may return a malloc'd copy of the draw (freed with
+ * R_NativeDrawFree) that the frame draws instead, and the copy may borrow the vertices, normals and indices of the
+ * original, which stays held until the frame is released. NULL keeps the draw as it is. Frame interpolation uses it to set
+ * the matrices of the tick in between. */
+typedef R_NativeDraw *(*N64cPresentDrawFilter)(void *user, const R_NativeDraw *draw);
+void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user);
 
 /* The last frame's picture to a file through the backend's capture. False when the backend has none or it failed. */
 bool n64c_native_present_capture(N64cNativePresent *present, const char *path);

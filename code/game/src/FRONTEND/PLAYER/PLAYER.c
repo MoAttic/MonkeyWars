@@ -640,16 +640,17 @@ extern void Preview_DrawMenuModelItem(char *);
 #endif
 extern unsigned int g_menuPlayerScissorRects[16];
 #define g_menuPlayerScissorRects STORAGE_VIEW(g_menuPlayerScissorRects, struct MenuPlayerScissorRect [])
-/* Draw callback of the four-player results screen: on draw event 1 in state 3 it resets the fill colour g_menuModelFillEnabled
+extern s32 Menu_IsDispatchingTopScreen(void);
+/* Draw callback of the four-player results screen:on draw event 1 in state 3 it resets the fill colour g_menuModelFillEnabled
    and the colour table g_menuModelFillColor, scissors the display list to each active panel rectangle in g_menuPlayerScissorRects and draws
    the panel, then clips to the full screen and draws the badge of every panel whose state is 1. Returns zero. */
 s32 Player_DrawFourPlayerResults(void *window, void *item, s32 event) {
     s32 i;
 #if __SIZEOF_POINTER__ > 4
-    if (event == 1 && GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->state == 3) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && GUEST_GET(g_equipmentAndResultsScreen, struct FourPlayerResultsScreen *)->state == 3) {
 #else
 #line 498
-    if (event == 1 && g_equipmentAndResultsScreen->state == 3) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && g_equipmentAndResultsScreen->state == 3) {
 #endif
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;

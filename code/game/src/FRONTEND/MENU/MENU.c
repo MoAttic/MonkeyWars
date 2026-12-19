@@ -76,15 +76,16 @@ extern N64cGuestPtr g_displayListCursor;
 extern Gfx *g_displayListCursor;
 #endif
 extern s32 g_hudReferenceViewportWidth;
-/* Draw callback of the menu block: on draw event 1 in state 3 it clears the fill mode g_menuModelFillEnabled, sets the fill
+extern s32 Menu_IsDispatchingTopScreen(void);
+/* Draw callback of the menu block:on draw event 1 in state 3 it clears the fill mode g_menuModelFillEnabled, sets the fill
  * colour g_menuModelFillColor to opaque white, scissors the display list to the full screen and, when the block record at
  * +0x08 holds a model, draws it once in fill mode 1 at alpha 210, then restores the fill state. Returns zero. */
 s32 Menu_DrawMenuBlockModel(void *window, void *item, s32 event) {
 #if __SIZEOF_POINTER__ > 4
-    if (event == 1 && GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->menuPhase == 3) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && GUEST_GET(g_profileStatisticsScreen, SlotSelectionMenuBlock *)->menuPhase == 3) {
 #else
 #line 63
-    if (event == 1 && g_profileStatisticsScreen->menuPhase == 3) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && g_profileStatisticsScreen->menuPhase == 3) {
 #endif
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;

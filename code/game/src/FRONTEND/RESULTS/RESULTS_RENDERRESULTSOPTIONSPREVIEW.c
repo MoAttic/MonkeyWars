@@ -51,6 +51,8 @@ extern s32 g_hudReferenceViewportWidth;
 
 extern void Preview_DrawModelPreview(char *);
 
+extern s32 Menu_IsDispatchingTopScreen(void);
+
 extern void Widget_SetWidgetFlag08(struct WidgetFlagsView *, s32);
 
 /* Loads the stage list of the results screen g_trialCatalogueScreen: clears its two 36-bit sets at 0xA74 and
@@ -79,10 +81,10 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
     s32 k;
 
 #if __SIZEOF_POINTER__ > 4
-    if (event == 1 && (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 3 || GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 8 || GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 9)) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 3|| GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 8 || GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 9)) {
 #else
 #line 71
-    if (event == 1 && (g_trialCatalogueScreen->state == 3 || g_trialCatalogueScreen->state == 8 || g_trialCatalogueScreen->state == 9)) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && (g_trialCatalogueScreen->state == 3|| g_trialCatalogueScreen->state == 8 || g_trialCatalogueScreen->state == 9)) {
 #endif
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;

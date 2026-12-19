@@ -164,15 +164,17 @@ extern s32 Widget_ListHasFlag100(void *widget);
 
 
 
-/* Draw callback of the four-player screen g_characterSelectionMenu: on draw event 1 in state 3 it clips the display list to each joined or ready player's viewport in g_menuPlayerScissorRects and draws that panel through Preview_DrawModelPreview, in the flash fill (mode 3) while the panel's flash counter runs down and in opaque white otherwise, then restores the full-screen clip and the white fill; returns zero. */
+extern s32 Menu_IsDispatchingTopScreen(void);
+
+/* Draw callback of the four-player screen g_characterSelectionMenu:on draw event 1 in state 3 it clips the display list to each joined or ready player's viewport in g_menuPlayerScissorRects and draws that panel through Preview_DrawModelPreview, in the flash fill (mode 3) while the panel's flash counter runs down and in opaque white otherwise, then restores the full-screen clip and the white fill; returns zero. */
 s32 Menu_RenderPlayerCharacterPreviews(void *unusedObject, void *unusedContext, s32 event)
 {
     s32 i;
 #if __SIZEOF_POINTER__ > 4
-    if (event == 1 && GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase == 3) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && GUEST_GET(g_characterSelectionMenu, SelectionScreenState *)->phase == 3) {
 #else
 #line 160
-    if (event == 1 && g_characterSelectionMenu->phase == 3) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && g_characterSelectionMenu->phase == 3) {
 #endif
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;

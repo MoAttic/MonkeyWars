@@ -434,6 +434,17 @@ s32 DispatchCurrentScreenEvent(s32 recurse, s32 event, s32 value, s32 argument, 
     return result;
 }
 
+/* The screen a range event is being handed to, -1 outside one. A host static, never guest memory, so the 32 bit and 64 bit
+ * builds keep the same RDRAM. */
+static s32 s_rangeDispatchScreen = -1;
+
+/* Whether the screen whose handler the range event is reaching is the top of the stack. A screen under an overlay (an
+ * Options page opened over the Trials catalogue) still gets every range event, and its 3D previews draw after every
+ * widget of the stack, so they would show through the page above. Such a draw asks first. */
+s32 Menu_IsDispatchingTopScreen(void) {
+    return s_rangeDispatchScreen < 0 || s_rangeDispatchScreen >= g_screenManager->current;
+}
+
 /* Sends an event to every screen from lowIndex to the current one: the menu callback first, then each screen's
  * primary element handler, its child trees (recurse) and the default actions, restoring the handled flags. */
 s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, s32 context) {
@@ -498,12 +509,14 @@ s32 DispatchScreenRangeEvent(s32 recurse, s32 event, s32 value, void *argument, 
         if (handler != 0) {
             saved = *handledFlag;
             *handledFlag = 0;
+            s_rangeDispatchScreen = first;
 #if __SIZEOF_POINTER__ > 4
             result = handler(element, event, value, GUEST_WORD(s32, argument), context);
 #else
 #line 353
             result = handler(element, event, value, (s32)argument, context);
 #endif
+            s_rangeDispatchScreen = -1;
 #line 354
             if (*handledFlag == 1) {
                 *handledFlag = saved;

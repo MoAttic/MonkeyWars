@@ -235,6 +235,9 @@ void CTrialCatalogue_ShowTrialOptionChildren(void) {
     }
 }
 
+extern void Menu_ReleaseOptionsScene(void);
+extern s32 Results_OptionsSceneInUse(void);
+
 s32 CTrialCatalogue_CloseTrialOptionsScreen(void) {
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *));
@@ -249,7 +252,14 @@ s32 CTrialCatalogue_CloseTrialOptionsScreen(void) {
 #line 172
     g_trialCatalogueScreen = 0;
 #endif
-    Cinema_ReleaseSequenceContext();
+    /* The match display Results_CreateResultsOptionsScreen opened (the selection scene, its actor pools and its
+       viewport) goes with the screen, as ScenarioSetup_CloseSetupScreen releases its own. Left open, its viewport kept
+       drawing over the main menu after Trials. */
+    if (Results_OptionsSceneInUse()) {
+        Menu_ReleaseOptionsScene();
+    } else {
+        Cinema_ReleaseSequenceContext();
+    }
     return 0;
 }
 

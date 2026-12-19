@@ -1039,6 +1039,17 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
     target_link_options(rage_test_trial_refresh PRIVATE ${decomp_unit_test_arch} -Wl,--gc-sections)
     add_test(NAME trial_refresh COMMAND rage_test_trial_refresh)
     set_tests_properties(trial_refresh PROPERTIES LABELS "image;unit" TIMEOUT 10)
+    # Closing the Trials catalogue releases the match display Results_CreateResultsOptionsScreen opened, in its modes only.
+    set(trial_exit_units
+        "${game_source_dir}/src/FRONTEND/RESULTS/CTRIALCATALOGUE_SHOWTRIALOPTIONCHILDREN.c"
+        "${game_source_dir}/src/FRONTEND/RESULTS/RESULTS_CREATERESULTSOPTIONSSCREEN.c")
+    add_executable(rage_test_trial_exit_teardown "${PROJECT_SOURCE_DIR}/tests/test_trial_exit_teardown.c" ${trial_exit_units})
+    set_source_files_properties(${trial_exit_units} TARGET_DIRECTORY rage_test_trial_exit_teardown PROPERTIES
+        COMPILE_OPTIONS "${decomp_flags};${decomp_preprocess};-w")
+    target_compile_options(rage_test_trial_exit_teardown PRIVATE ${decomp_unit_test_arch})
+    target_link_options(rage_test_trial_exit_teardown PRIVATE ${decomp_unit_test_arch} -Wl,--gc-sections)
+    add_test(NAME trial_exit_teardown COMMAND rage_test_trial_exit_teardown)
+    set_tests_properties(trial_exit_teardown PROPERTIES LABELS "image;unit" TIMEOUT 10)
     set(weapon_particles_units "${game_source_dir}/src/ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.c")
     add_executable(rage_test_weapon_particles "${PROJECT_SOURCE_DIR}/tests/test_weapon_particles.c" ${weapon_particles_units})
     target_compile_options(rage_test_weapon_particles PRIVATE ${decomp_unit_test_arch} ${decomp_preprocess})

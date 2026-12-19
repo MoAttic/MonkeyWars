@@ -19,6 +19,25 @@ extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 
 /* One request of the resource load worker, run as a native task step. The request's decoder runs, then the request is
  * posted to its reply queue. A step never blocks, so the worker needs no thread and no stack. */
+/* The requests whose decoder asked to be run again, each waiting for a read to land. The decoder of one level load is run
+ * at a time, so a few places are enough. A place holds the message exactly as the step got it. */
+#define PARKED_LOADS 8
+static OSMesg s_parkedLoad[PARKED_LOADS];
+static int s_parkedLoadCount;
+static ResourceLoadWorker *s_parkedWorker;
+
+/* Run the parked requests again: each goes back on its worker's queue, in the order it was parked. Called when a read has
+ * landed, by the completion worker. A request the queue has no room for stays parked. */
+void Cache_ResumeParkedLoads(void) {
+    int kept = 0;
+    int i;
+    for (i = 0; i < s_parkedLoadCount; i++) {
+        if (osSendMesg(&s_parkedWorker->requests, s_parkedLoad[i], 0) != 0)
+            s_parkedLoad[kept++] = s_parkedLoad[i];
+    }
+    s_parkedLoadCount = kept;
+}
+
 static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg) {
     ResourceLoadWorker *worker = arg;
     ResourceRequest *request;
@@ -29,12 +48,23 @@ static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg
     request = GUEST_PTR(guest_word, ResourceRequest *);
     worker->timestamp = g_gameFrameCounter;
     GUEST_GET_CB(request->dispatch, void (*)(s32, ResourceRequest *))(request->argument, request);
+    if (n64c_native_task_take_restart() && s_parkedLoadCount < PARKED_LOADS) {
+        /* The decoder issued the reads it needs and returned. It runs again when one lands. */
+        s_parkedWorker = worker;
+        s_parkedLoad[s_parkedLoadCount++] = guest_word;
+        return;
+    }
     osSendMesg(GUEST_GET(request->replyQueue, OSMesgQueue *), GUEST_WORD(OSMesg, request), 1);
 #else
     (void)guest_word;
     request = (ResourceRequest *)message;
     worker->timestamp = g_gameFrameCounter;
     request->dispatch(request->argument, request);
+    if (n64c_native_task_take_restart() && s_parkedLoadCount < PARKED_LOADS) {
+        s_parkedWorker = worker;
+        s_parkedLoad[s_parkedLoadCount++] = message;
+        return;
+    }
     osSendMesg(request->replyQueue, request, 1);
 #endif
 }

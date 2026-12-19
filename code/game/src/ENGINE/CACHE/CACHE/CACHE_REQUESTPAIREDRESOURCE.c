@@ -415,3 +415,75 @@ void Cache_RunResourceCompletionWorker(void *arg) {
         }
     }
 }
+
+extern void Cache_ResumeParkedLoads(void);
+
+/* One message of the resource completion worker, run as a native task step with no thread and no stack: the same work as one
+   turn of Cache_RunResourceCompletionWorker. After a message that completes a load, the loads parked for a read they
+   waited on are run again. */
+void Cache_ResourceCompletionStep(void *message, unsigned guest_word, void *arg) {
+    extern Manager g_resourceRequestManager;
+    RequestCacheRunResourceCompletionWorker *request;
+    NodeCacheRunResourceCompletionWorker *node;
+    s32 flags;
+
+    (void)arg;
+#if __SIZEOF_POINTER__ > 4
+    (void)message;
+    if (guest_word < 2u) {
+        lock();
+        Cache_AcknowledgeResourceSlotRelease(0, (s32)guest_word);
+        unlock();
+        return;
+    }
+    request = GUEST_PTR(guest_word, RequestCacheRunResourceCompletionWorker *);
+#else
+    (void)guest_word;
+    request = message;
+    if ((u32)request < 2) {
+        lock();
+        Cache_AcknowledgeResourceSlotRelease(0, GUEST_WORD(int, request));
+        unlock();
+        return;
+    }
+#endif
+    request->flags &= ~2;
+    flags = request->flags;
+    if (flags & 8) {
+        request->flags = flags & ~8;
+        if (Cache_TrySubmitResourceLoad(&g_resourceCacheWorker, request, &g_resourceRequestManager) == 0) {
+            lock();
+            List_RemoveIntrusive(&g_resourceRequestManager.active, request);
+            List_PrependIntrusive(&g_resourceRequestManager.pending, request);
+#if __SIZEOF_POINTER__ > 4
+            node = GUEST_GET(request->node, NodeCacheRunResourceCompletionWorker *);
+#else
+            node = request->node;
+#endif
+            node->flags &= ~2;
+            while (node->count != 0) {
+                do {
+                } while (--node->count != 0);
+                node->flags &= ~0x100;
+            }
+            if (!(node->flags & 0x702)) {
+                Cache_DetachResourceRequest(0, node);
+#if __SIZEOF_POINTER__ > 4
+                Heap_FreeAllocation(&g_runtimeHeap, GUEST_GET(node->data, void *));
+                Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
+#else
+                Heap_FreeAllocation(&g_runtimeHeap, node->data);
+                Cache_ReleasePendingResourceEntry(0, GUEST_WORD(int, node));
+#endif
+            }
+            Cache_RecycleLoadRequest(0, request);
+            unlock();
+        }
+    } else {
+        request->flags = flags & ~4;
+        lock();
+        Cache_FinalizeResourceLoad(0, request, 1);
+        unlock();
+        Cache_ResumeParkedLoads();
+    }
+}

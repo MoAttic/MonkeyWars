@@ -176,7 +176,15 @@ void *Cache_RequestResource(s32 unused, u32 key, u32 source, u32 size,
 #endif
 #line 109
     }
-    direct |= g_resourceRequestManager.mask;
+    /* Old N64 quirk erased: a direct request with no decoder waits on the cartridge worker thread. A native task step may
+       not wait, so a step that can be run again has the request issued without waiting, noted as a miss, and answers 0.
+       The step parks and runs again when the read lands. */
+    if(direct!=0 && tag==0 && n64c_native_task_async_active()) {
+        direct=0;
+        n64c_native_task_miss();
+    } else {
+        direct |= g_resourceRequestManager.mask;
+    }
     busy=0;
     if(direct!=0) allocated=Cache_AcquireLoadRequestWithEviction(0,mode);
     else {

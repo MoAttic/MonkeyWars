@@ -57,7 +57,7 @@ extern s32 Mutex_InitializeQueueLock(OSMesgQueue *);
 extern u32 Defs_GetMemorySize(void);
 extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 extern void HashTable_InitializeResourceTable(s32);
-extern s32 g_Cache_RunResourceCompletionWorkerPackedAddress24;
+#include "SCENE/CACHE_RUNRESOURCECOMPLETIONWORKER.H"
 extern s32 g_resourceCompletionWorkerPriority;
 extern s32 g_resourceCompletionWorkerStack;
 extern int g_resourceCacheNodeCapacity;
@@ -150,7 +150,7 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     /* thread block g_resourceCompletionWorkerStack - 0x348 followed by its 0x800-byte stack at g_resourceCompletionWorkerStack */
     XPlus_FillMemory(&g_resourceCompletionWorkerStack, count, 0x800);
     thread = (char *)&g_resourceCompletionWorkerStack - (((char *)&((struct ResMgr *)0)->completionWorkerStack - (char *)0) - ((char *)&((struct ResMgr *)0)->completionWorker - (char *)0));
-    osCreateThread(thread, count, &g_Cache_RunResourceCompletionWorkerPackedAddress24, 0, (char *)&g_resourceCompletionWorkerStack + sizeof(((struct ResMgr *)0)->completionWorkerStack), g_resourceCompletionWorkerPriority);
+    n64c_native_task_create(thread, count, g_resourceCompletionWorkerPriority, &g_resourceRequestManager, Cache_ResourceCompletionStep, 0);
     osStartThread(thread);
 }
 

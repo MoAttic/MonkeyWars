@@ -201,7 +201,7 @@ void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 c
 }
 
 #if __SIZEOF_POINTER__ > 4
-extern _Bool n64c_native_ui_active(void);
+extern _Bool n64c_native_ui_part(const char *name);
 extern _Bool n64c_native_render_widescreen(void);
 extern uint64_t n64c_native_render_submit_gradient(float left, float top, float right, float bottom,
                                                    const uint8_t rgba[4][4], float ref_width, float ref_height);
@@ -222,7 +222,7 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
     /* The corners in the order the mesh holds them: top left, top right, bottom right, bottom left. */
     static const int order[4] = {0, 1, 3, 2};
 
-    if (!n64c_native_ui_active() || n64c_native_render_widescreen() || g_combineRenderSwitches.y == 0 ||
+    if (!n64c_native_ui_part("gradient") || n64c_native_render_widescreen() || g_combineRenderSwitches.y == 0 ||
         g_combineRenderSwitches.x != 0) {
         return 0;
     }

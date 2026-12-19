@@ -1220,6 +1220,19 @@ static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
         return 0;
     if ((size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
         return 0;
+    /* N64C_NATIVE_GLYPH_TRACE=1 names the first 200 glyphs the game hands over: their size and first bytes, for a parity
+     * run to read. */
+    static int glyph_trace = -1;
+    static atomic_uint glyph_traced;
+    if (glyph_trace < 0) {
+        const char *env = getenv("N64C_NATIVE_GLYPH_TRACE");
+        glyph_trace = env && env[0] == '1';
+    }
+    if (glyph_trace && atomic_fetch_add(&glyph_traced, 1) < 200)
+        fprintf(stderr, "native-glyph: %dx%d rect %d %d %d %d step %d %d bytes %02x%02x%02x%02x%02x%02x%02x%02x\n",
+                glyph->width, glyph->height, glyph->xl, glyph->yl, glyph->xh, glyph->yh, glyph->dsdx, glyph->dtdy,
+                glyph->texels[0], glyph->texels[1], glyph->texels[2], glyph->texels[3], glyph->texels[4],
+                glyph->texels[5], glyph->texels[6], glyph->texels[7]);
     uint8_t *rgba = malloc((size_t)glyph->width * (size_t)glyph->height * 4u);
     if (!rgba)
         return 0;
@@ -1257,8 +1270,10 @@ static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
     quad.color[1] = (float)glyph->prim[1] / 255.0f;
     quad.color[2] = (float)glyph->prim[2] / 255.0f;
     quad.color[3] = (float)glyph->env_alpha / 255.0f;
-    const uint64_t id = n64c_native_render_submit_quads(&quad, 1, material, (float)N64C_NATIVE_REF_WIDTH,
-                                                        (float)N64C_NATIVE_REF_HEIGHT, NULL);
+    /* The rectangle is laid out on the colour image it was drawn on, 480 by 360 for a match and not 320 by 240. */
+    const float ref_w = glyph->ref_width > 0 ? (float)glyph->ref_width : (float)N64C_NATIVE_REF_WIDTH;
+    const float ref_h = glyph->ref_height > 0 ? (float)glyph->ref_height : (float)N64C_NATIVE_REF_HEIGHT;
+    const uint64_t id = n64c_native_render_submit_quads(&quad, 1, material, ref_w, ref_h, NULL);
     if (id != 0) {
         /* A scene that draws text natively is found by this line, so the parity runs can pick it. */
         static atomic_ullong glyphs;

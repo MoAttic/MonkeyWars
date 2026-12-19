@@ -18,6 +18,7 @@ extern void Text_DrawTileGridF(CacheResourceNode *, s32, f32, f32, f32, f32, s32
 #if __SIZEOF_POINTER__ > 4
 extern void OnScreen_SetNativeGlyphColors(int, int, int, int, int, int, int);
 extern void OnScreen_ClearNativeGlyphColors(void);
+extern void OnScreen_SetNativeGlyphKey(int language, int code);
 #endif
 #line 17
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
@@ -158,6 +159,11 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
                 sy = g_hudReferenceViewportHeight * (1.0f / 222.0f);
             }
             if (glyph != 255) {
+#if __SIZEOF_POINTER__ > 4
+                /* The first tile the grid draws is kept as this character's glyph in the host's font cache. */
+                if (!shadow)
+                    OnScreen_SetNativeGlyphKey(language, ch);
+#endif
                 Text_DrawTileGridF(font, glyph, glyphSnapX(x), y, sx, sy, 1);
 #line 107
             }

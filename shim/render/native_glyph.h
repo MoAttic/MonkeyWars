@@ -31,6 +31,7 @@ typedef struct {
     uint8_t prim[3];
     uint8_t env[3];
     uint8_t env_alpha;
+    int32_t ref_width, ref_height; /* the colour image the rectangle is in, in pixels (0 for the 320 by 240 screen) */
 } N64cGlyphSubmit;
 
 /* The renderer sets it when it opens. It is null in the game's own unit tests. The submit returns the id of a stored draw

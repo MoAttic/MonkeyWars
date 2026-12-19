@@ -23,8 +23,32 @@ bool n64c_native_ui_active(void) {
     return state == 1;
 }
 
+bool n64c_native_ui_part(const char *name) {
+    /* N64C_NATIVE_UI_OFF=glyph,masked names the parts of the native UI to leave to the guest's commands, for a parity run to
+     * find the part a difference comes from. */
+    static const char *off;
+    static int read;
+    if (!n64c_native_ui_active())
+        return false;
+    if (!read) {
+        off = getenv("N64C_NATIVE_UI_OFF");
+        read = 1;
+    }
+    if (!off || !name || !name[0])
+        return true;
+    const size_t length = strlen(name);
+    for (const char *at = off; *at;) {
+        const char *end = strchr(at, ',');
+        const size_t span = end ? (size_t)(end - at) : strlen(at);
+        if (span == length && !strncmp(at, name, length))
+            return false;
+        at += span + (end ? 1 : 0);
+    }
+    return true;
+}
+
 bool n64c_native_fill_wanted(int left, int top, int right, int bottom) {
-    return n64c_native_ui_active() && n64c_native_render_fill_in_list_exact(left, top, right, bottom);
+    return n64c_native_ui_part("fill") && n64c_native_render_fill_in_list_exact(left, top, right, bottom);
 }
 
 bool n64c_native_spans_wanted(void) { return n64c_native_ui_active() || n64c_native_shadow_active(); }

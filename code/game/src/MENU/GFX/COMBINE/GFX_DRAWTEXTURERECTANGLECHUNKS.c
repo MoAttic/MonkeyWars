@@ -427,7 +427,7 @@ void Combine_BindImageTexture(Texture *image) {
 }
 
 #if __SIZEOF_POINTER__ > 4
-extern _Bool n64c_native_ui_active(void);
+extern _Bool n64c_native_ui_part(const char *name);
 extern _Bool n64c_native_ui_image_packet(const void *image, u32 words[8]);
 
 /* The bound menu image and rectangle for the native seam; mirrors N64cUiImage in shim/render/native_ui.h. */
@@ -456,7 +456,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     int i;
     Texture *tex;
 
-    if (!n64c_native_ui_active() || g_combineBoundImage.gword == 0) {
+    if (!n64c_native_ui_part("image") || g_combineBoundImage.gword == 0) {
         return 0;
     }
     tex = GUEST_GET(g_combineBoundImage, Texture *);

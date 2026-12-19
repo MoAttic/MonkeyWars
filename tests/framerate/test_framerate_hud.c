@@ -47,6 +47,8 @@ uint64_t (*n64c_glyph_native_submit)(const void *glyph);
 /* The native menu switch is off here and the host draws no overlay text in the list (shim/render/native_ui.h,
  * native_overlay_text.h). */
 _Bool n64c_native_ui_active(void) { return 0; }
+_Bool n64c_native_ui_part(const char *name) { (void)name; return 0; }
+void n64c_native_font_remember(int language, unsigned code, const u8 *texels, int width, int height) { (void)language; (void)code; (void)texels; (void)width; (void)height; }
 u8 *n64c_native_ui_compose_masked(const u8 *colors, const u8 *opacity, int width, int height) { (void)colors; (void)opacity; (void)width; (void)height; return 0; }
 _Bool n64c_native_ui_image_packet(const void *image, unsigned int words[8]) { (void)image; (void)words; return 0; }
 _Bool n64c_native_overlay_text_wanted(void) { return 0; }

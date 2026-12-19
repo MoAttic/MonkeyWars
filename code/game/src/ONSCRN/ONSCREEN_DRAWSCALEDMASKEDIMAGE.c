@@ -11,6 +11,7 @@
 #include <string.h>
 #include "render/native_glyph.h"
 #include "render/native_ui.h"
+#include "render/native_font.h"
 #include "gfx/n64c_dl_tags.h"
 #endif
 
@@ -336,7 +337,7 @@ static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0,
     int ok;
     int i;
 
-    if (!n64c_native_ui_active() || colors == 0 || opacity == 0) {
+    if (!n64c_native_ui_part("masked") || colors == 0 || opacity == 0) {
         return 0;
     }
     rgba = n64c_native_ui_compose_masked((const uint8_t *)colors, (const uint8_t *)opacity, width, height);
@@ -569,6 +570,18 @@ void OnScreen_SetNativeGlyphColors(int primR, int primG, int primB, int envR, in
 void OnScreen_ClearNativeGlyphColors(void) {
     onscrn_glyphColorsSet = 0;
 }
+
+/* The character the next glyph tile belongs to: the first tile OnScreen_DrawScaledIntensityTexture draws after this is kept
+   in the host's font cache (render/native_font.h) as that character's glyph. */
+static int onscrn_glyphKeyValid;
+static int onscrn_glyphKeyLanguage;
+static int onscrn_glyphKeyCode;
+
+void OnScreen_SetNativeGlyphKey(int language, int code) {
+    onscrn_glyphKeyValid = 1;
+    onscrn_glyphKeyLanguage = language;
+    onscrn_glyphKeyCode = code;
+}
 #endif
 
 void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int TextureWidth, int TextureHeight, f32 ScaleX, f32 ScaleY) {
@@ -579,7 +592,13 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     uint64_t nativeId = 0;
     /* r_nativeGlyph asks for the mode. With the native menu switch on and no mode asked, a glyph is drawn natively in
        place of the guest's commands (mode 2), so the text of the frame is native like the rest of its UI. */
-    int glyphMode = n64c_native_glyph_mode != 0 ? n64c_native_glyph_mode : (n64c_native_ui_active() ? 2 : 0);
+    int glyphMode = n64c_native_glyph_mode != 0 ? n64c_native_glyph_mode : (n64c_native_ui_part("glyph") ? 2 : 0);
+
+    if (onscrn_glyphKeyValid) {
+        onscrn_glyphKeyValid = 0;
+        n64c_native_font_remember(onscrn_glyphKeyLanguage, (unsigned)onscrn_glyphKeyCode, (const uint8_t *)pTexture,
+                                  TextureWidth, TextureHeight);
+    }
 #endif
 
     dsdx = 1 << 10;
@@ -618,6 +637,9 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.yh = yh;
         glyph.dsdx = dsdx;
         glyph.dtdy = dtdy;
+        /* The rectangle is in the colour image's pixels (480 by 360 in a match, the menu grid in a menu). */
+        glyph.ref_width = (int32_t)g_hudReferenceViewportWidth;
+        glyph.ref_height = (int32_t)g_hudReferenceViewportHeight;
         glyph.prim[0] = onscrn_glyphPrim[0];
         glyph.prim[1] = onscrn_glyphPrim[1];
         glyph.prim[2] = onscrn_glyphPrim[2];

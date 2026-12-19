@@ -260,7 +260,13 @@ static bool combiner_of(const Ex *e, Combiner *out)
     const uint32_t b0 = w1 >> 28 & 15u, b1 = w1 >> 24 & 15u, aa1 = w1 >> 21 & 7u, ac1 = w1 >> 18 & 7u;
     const uint32_t d0 = w1 >> 15 & 7u, ab0 = w1 >> 12 & 7u, ad0 = w1 >> 9 & 7u;
     const uint32_t d1 = w1 >> 6 & 7u, ab1 = w1 >> 3 & 7u, ad1 = w1 & 7u;
-    if (a0 != a1 || b0 != b1 || c0 != c1 || d0 != d1 || aa0 != aa1 || ab0 != ab1 || ac0 != ac1 || ad0 != ad1)
+    /* One cycle lists repeat the equation in both cycles. Two cycle lists often put the equation in the first cycle
+     * and pass it on in the second: (zero - zero) * c + COMBINED, for rgb and for alpha. Either shape is one equation.
+     * A real second cycle (a blend of two equations) is not modelled. */
+    const bool same = a0 == a1 && b0 == b1 && c0 == c1 && d0 == d1 && aa0 == aa1 && ab0 == ab1 && ac0 == ac1 && ad0 == ad1;
+    const bool rgb_cancels = (a1 == b1 && a1 <= 6u) || (a1 >= 8u && b1 >= 8u);
+    const bool passes = rgb_cancels && d1 == 0u && aa1 == ab1 && ad1 == 0u;
+    if (!same && !passes)
         return false;
     Reduced rgb, al;
     if (!reduce(src_of(a0, 'a', false), src_of(b0, 'b', false), src_of(c0, 'c', false), src_of(d0, 'd', false), &rgb) ||

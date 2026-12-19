@@ -270,7 +270,7 @@ static void test_script(void)
     };
     HarnessScenario advance = *results;
     advance.steps = advance_steps;
-    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1, 0, 0};
+    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1, 0, 0, 0, 0, 0, 0, 0};
     unsigned held = 0;
     int taps = 0, after = 0;
     harness_script_begin(&script, &advance);
@@ -316,7 +316,7 @@ static void test_script(void)
     };
     HarnessScenario level = *results;
     level.steps = level_steps;
-    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0, 0, 0};
+    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0, 0, 0, 0, 0, 0, 0, 0};
     harness_script_begin(&script, &level);
     for (int i = 0; i < 10; ++i) harness_script_poll(&script, &playing, pads);
     CHECK(script.status == HARNESS_RUNNING, "another level waits");
@@ -388,7 +388,7 @@ static void fake_pause_step(FakePause *g, HarnessScript *s, const HarnessPad pad
             s->match_requested = 0;
             g->view.owner = HARNESS_OWNER_OPTIONS_TRANSITION;
         } else if (g->view.owner == HARNESS_OWNER_OPTIONS_TRANSITION && (pressed & HARNESS_A)) {
-            g->view = (HarnessView){HARNESS_OWNER_NONE, 1, 3, 480, 360};
+            g->view = (HarnessView){HARNESS_OWNER_NONE, 1, 3, 480, 360, 0, 0, 0, 0, 0};
         }
         return;
     }
@@ -484,7 +484,7 @@ static void test_pause_screen_size(void)
     };
     HarnessScenario late = *pause;
     late.steps = late_steps;
-    HarnessView view = {HARNESS_OWNER_PAUSE_ROOT, 1, 3, 480, 360};
+    HarnessView view = {HARNESS_OWNER_PAUSE_ROOT, 1, 3, 480, 360, 0, 0, 0, 0, 0};
     harness_script_begin(&script, &late);
     for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) {
         view.screen_w = i >= 2 && i < 25 ? 284 : 480;

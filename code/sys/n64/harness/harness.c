@@ -405,7 +405,7 @@ static void pad_input(int port, OSContPad *pad, void *user)
 {
     (void)user;
     if (port == 0) {
-        HarnessView view = {HARNESS_OWNER_NONE, 0, -1, 0, 0};
+        HarnessView view = {HARNESS_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0};
         const N64cMenuPresentation shown = n64c_menu_presentation();
         view.owner = shown.owner;
         atomic_store(&run.owner, shown.owner);

@@ -166,7 +166,7 @@ class F3dWorldTarget final : public F3dWorldPass {
         int width = 0, height = 0, requested = 0, actual = 0;
     };
     bool PrepareTarget(int width, int height);
-    Image* PrepareSealed(int width, int height);
+    Image* PrepareSealed(int width, int height, bool reuse_larger = false);
     MsaaImage* PrepareSealedMsaa(int width, int height, int samples);
     void DiscardColorTarget(bool leaves_pixels_unwritten = false);
     bool PrepareAreaProgram();
@@ -190,7 +190,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     // With discard_clean, a seal that takes the tile ranges leaves the pixels the ranges call clean (WorldTileClean)
     // unwritten and sets *tiled: the caller reads those from the unsealed colour instead.
     Image* Seal(GLuint color_texture, GLuint depth_texture, int width, int height, F3dWorldRect bounds,
-                F3dWorldRect shade, bool discard_clean = false, bool* tiled = nullptr);
+                F3dWorldRect shade, bool discard_clean = false, bool* tiled = nullptr, bool reuse_larger = false);
     void SealInPlaceMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region);
     void SealResolvedMsaa(const F3dWorldSurface& surface, F3dWorldRect clip, F3dWorldRect region, GLuint native,
                           const F3dWorldGlState* tracked);
@@ -510,11 +510,26 @@ inline bool F3dWorldTarget::PrepareTarget(int w, int h)
 
 // The sealed colour at w x h: the world target's size for the composite, the clip's for the in place seal. The image of
 // that size when there is one, else the image used least lately takes that size.
-inline F3dWorldTarget::Image* F3dWorldTarget::PrepareSealed(int w, int h)
+// The seal of a clip draws and reads only the first w x h pixels of its image, so with reuse_larger an image already
+// allocated at least that big and at most four times as large in pixels stands in for one of the exact size: the
+// views, weapon boxes and ranges of a split screen ask for many sizes, and an exact size each evicted and reallocated a
+// surface sized texture every task. An exact size is kept for what reads the whole image (the composite).
+inline F3dWorldTarget::Image* F3dWorldTarget::PrepareSealed(int w, int h, bool reuse_larger)
 {
     int pick = -1;
     for (int i = 0; i < kSealedImages && pick < 0; ++i)
         if (sealed[i].width == w && sealed[i].height == h) pick = i;
+    if (pick < 0 && reuse_larger) {
+        int64_t best = INT64_MAX;
+        for (int i = 0; i < kSealedImages; ++i) {
+            const int64_t area = (int64_t)sealed[i].width * sealed[i].height;
+            if (sealed[i].complete && sealed[i].width >= w && sealed[i].height >= h && area <= 4 * (int64_t)w * h &&
+                area < best) {
+                best = area;
+                pick = i;
+            }
+        }
+    }
     if (pick < 0) {
         if (!WorldImageFits(w, h)) {
             ReportWorldImage("sealed", w, h, "exceeds the GL limits");
@@ -1387,9 +1402,9 @@ inline void F3dWorldTarget::DiscardColorTarget(bool leaves_pixels_unwritten)
 // it changes.
 inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint depth_texture, int width,
                                                    int height, F3dWorldRect bounds, F3dWorldRect shade,
-                                                   bool discard_clean, bool* tiled_out)
+                                                   bool discard_clean, bool* tiled_out, bool reuse_larger)
 {
-    Image* image = PrepareSealed(shade.width, shade.height);
+    Image* image = PrepareSealed(shade.width, shade.height, reuse_larger);
     if (!image) return nullptr;
     const int x0 = std::max(bounds.x, 0), y0 = std::max(bounds.y, 0);
     const int x1 = std::min(bounds.x + bounds.width, width) - 1;
@@ -1733,8 +1748,39 @@ inline void F3dWorldTarget::SealBeforeClear(int native_width, int native_height,
     F3dWorldGlState tracked;
     const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
     KeepState keep(target.framebuffer, has_tracked ? &tracked : nullptr);
-    Image* image = Seal(target.texture, depth, target.width, target.height, region, region, false, nullptr);
+    // As the in place seal does: a pixel the tile ranges call clean is left unwritten by the seal and by the copy, so
+    // the world target keeps the colour the seal would have kept and only the dirty tiles are written back.
+    const bool copy_clean = PrepareCopyCleanProgram();
+    bool tiled = false;
+    Image* image = Seal(target.texture, depth, target.width, target.height, region, region, copy_clean, &tiled, true);
     if (!image) return;
+    if (copy_clean && tiled) {
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.framebuffer);
+        glViewport(region.x, region.y, region.width, region.height);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(region.x, region.y, region.width, region.height);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, tile_texture);
+        glBindSampler(2, 0);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, 0); // the target's own depth, which its framebuffer holds
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, image->texture);
+        glBindSampler(0, 0);
+        glBindVertexArray(vao);
+        glUseProgram(copy_clean_program);
+        glUniform1i(copy_clean_color, 0);
+        glUniform1i(copy_clean_range, 2);
+        glUniform1i(copy_clean_skip, 1);
+        glUniform4i(copy_clean_bounds, last_seal_bounds[0], last_seal_bounds[1], last_seal_bounds[2],
+                    last_seal_bounds[3]);
+        glUniform2i(copy_clean_origin, region.x, region.y);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glActiveTexture(GL_TEXTURE0);
+        return;
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, image->framebuffer);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.framebuffer);
     glDisable(GL_SCISSOR_TEST);
@@ -1775,7 +1821,9 @@ inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorld
     // holds the colour the seal would have kept. A swap takes the whole sealed image, so it is written whole.
     const bool copy_clean = !can_swap && PrepareCopyCleanProgram();
     bool tiled = false;
-    Image* image = Seal(surface.color, surface.depth, surface.width, surface.height, clip, shade, copy_clean, &tiled);
+    // A swap takes the whole sealed image for the surface's colour, so it needs the exact size.
+    Image* image = Seal(surface.color, surface.depth, surface.width, surface.height, clip, shade, copy_clean, &tiled,
+                        !can_swap);
     if (!image) return;
     if (can_swap && color_swapper(color_swap_user, native, surface.color, image->texture, 1)) {
         image->texture = surface.color;

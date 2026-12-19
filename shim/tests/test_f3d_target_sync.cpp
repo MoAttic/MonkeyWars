@@ -661,6 +661,60 @@ static void world_target_is_sealed_before_a_region_depth_clear(Recorder& inner)
     inner.log = nullptr;
 }
 
+// A clear seals only what it can take: a range with nothing drawn since the last seal before a clear is not sealed
+// again, and a range whose pixels, with the reach of the seal around them, lie outside the cleared region waits for
+// the clear that does reach it. In the world target and in place, and a clear that reaches the range still seals it.
+static void a_clear_seals_only_what_it_reaches(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    float vertices[84] = {};
+    {
+        WorldRecorder world(&log);
+        N64c::F3dTargetSync sync(inner);
+        sync.TrackColorSurface(3, 800, 600);
+        const auto seal_calls = [&] { return count_calls(log, "seal world before clear"); };
+        sync.ConfigureWorldPass(&world, 3, 200, true);
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(3, 1);
+        sync.SetViewport(0, 0, 200, 200);
+        sync.SetScissor(0, 0, 200, 200);
+        sync.DrawTriangles(vertices, 84, 2);
+        sync.ClearDepthRegion(600, 400, 100, 100); // far from the range and its reach: nothing to take
+        CHECK(seal_calls() == 0);
+        sync.ClearDepthRegion(100, 100, 50, 50);   // inside the range
+        CHECK(seal_calls() == 1);
+        sync.ClearDepthRegion(100, 100, 50, 50);   // nothing drawn since that seal
+        sync.ClearDepthRegion(0, 0, 800, 600);
+        CHECK(seal_calls() == 1);
+        sync.DrawTriangles(vertices, 84, 2);       // drawn again: the next clear that reaches it seals once more
+        sync.ClearDepthRegion(0, 0, 800, 600);
+        CHECK(seal_calls() == 2);
+        sync.EndWorld();
+    }
+    log.clear();
+    {
+        WorldRecorder world(&log);
+        N64c::F3dTargetSync sync(inner);
+        sync.TrackColorSurface(3, 1280, 720);
+        sync.StartDrawToFramebuffer(3, 1);
+        const auto seals = [&] { return count_calls(log, "seal 1280x720"); };
+        sync.ConfigureWorldPass(&world, -1, 100, false);
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(3, 1);
+        sync.SetViewport(0, 0, 400, 300);
+        sync.SetScissor(0, 0, 400, 300);
+        sync.DrawTriangles(vertices, 84, 2);
+        sync.ClearDepthRegion(800, 400, 200, 200); // another view's region: the range keeps its depth
+        CHECK(seals() == 0);
+        sync.ClearDepthRegion(0, 0, 400, 300);     // the range's own region
+        CHECK(seals() == 1);
+        sync.EndWorld();
+        CHECK(seals() == 1);
+    }
+    inner.log = nullptr;
+}
+
 static void hud_rectangles_reach_the_vertex_buffer(Recorder& renderer)
 {
     Fast::Interpreter gfx;
@@ -1043,6 +1097,7 @@ int main()
     native_scale_world_is_sealed_in_place(inner);
     split_screen_world_is_sealed_before_a_region_depth_clear(inner);
     world_target_is_sealed_before_a_region_depth_clear(inner);
+    a_clear_seals_only_what_it_reaches(inner);
     seal_covers_what_the_triangles_reach(inner);
     a_repeated_range_restores_its_kept_seal(inner);
     a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(inner);

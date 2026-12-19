@@ -350,6 +350,58 @@ int main(void) {
         }
     }
 
+    /* Shuffle Match in Quickmatch redraws the whole setup and keeps the human player count. */
+    {
+        int humans, h, i, s;
+        NativeQuickMatchSetup shuffled;
+        NativeQuickMatch_ClearIntroOverlay();
+        NativeQuickMatch_SetCharacterData(fake_melee_only);
+        Test_Check(!NativeQuickMatch_Shuffle(&shuffled, fake_arena_count, &humans), "no Quickmatch match, no shuffle");
+        for (h = 1; h <= QUICK_MATCH_COMBATANTS; ++h) {
+            NativeQuickMatchSetup prev;
+            int kinds[4] = {0}, arenas[32] = {0}, rules[QUICK_MATCH_RULES] = {0}, seen_char[19] = {0}, loadouts[16] = {0};
+            int n_kinds = 0, n_arenas = 0, n_rules = 0, n_chars = 0, n_loadouts = 0, moved = 1, reseated = 1;
+            Test_Check(NativeQuickMatch_Roll(&prev, fake_arena_count) == 1, "a Quickmatch match rolls");
+            NativeQuickMatch_NoteHumans(h);
+            for (i = 0; i < 300; ++i) {
+                int sig = 0, r = -1;
+                humans = -1;
+                Test_Check(NativeQuickMatch_Shuffle(&shuffled, fake_arena_count, &humans) == 1,
+                           "Shuffle Match draws a setup in a Quickmatch match");
+                Test_Check(humans == h, "Shuffle Match keeps the human player count");
+                Test_Check(shuffled.bots == QUICK_MATCH_COMBATANTS - h, "the bots fill every seat the humans leave");
+                for (s = 0; s < NATIVE_QUICK_WEAPON_BYTES; ++s)
+                    Test_Check(shuffled.weapons[s] == 1, "the shuffled loadout has every weapon switch on");
+                for (s = 0; s < QUICK_MATCH_RULES; ++s)
+                    if (!strcmp(shuffled.rule, QuickMatch_Rules[s].label)) r = s;
+                Test_Check(r >= 0 && shuffled.kind == QuickMatch_Rules[r].kind && shuffled.arena >= 1 &&
+                               shuffled.arena <= fake_arena_count(shuffled.kind),
+                           "the shuffled mode and map come from the fixed set");
+                moved &= shuffled.kind != prev.kind || shuffled.arena != prev.arena;
+                reseated &= memcmp(shuffled.characters, prev.characters, sizeof prev.characters) != 0;
+                for (s = 0; s < QUICK_MATCH_COMBATANTS; ++s) {
+                    int t;
+                    Test_Check(character_roster_index(shuffled.characters[s]) >= 0, "every shuffled combatant is on the roster");
+                    for (t = s + 1; t < QUICK_MATCH_COMBATANTS; ++t)
+                        Test_Check(shuffled.characters[s] != shuffled.characters[t], "shuffled combatants stay distinct");
+                    sig = sig * 2 + fake_melee_only(shuffled.characters[s]);
+                    if (!seen_char[shuffled.characters[s]]++) ++n_chars;
+                }
+                if (!kinds[shuffled.kind]++) ++n_kinds;
+                if (!arenas[shuffled.arena]++) ++n_arenas;
+                if (!rules[r]++) ++n_rules;
+                if (!loadouts[sig]++) ++n_loadouts;
+                prev = shuffled;
+            }
+            Test_Check(moved, "every shuffle moves to a different map or mode");
+            Test_Check(reseated, "every shuffle seats a different set of characters");
+            Test_Check(n_kinds == 2 && n_arenas >= 6 && n_rules >= 8 && n_chars >= 15 && n_loadouts >= 4,
+                       "shuffles reach both modes, many maps, many characters and different loadouts");
+        }
+        NativeQuickMatch_ClearIntroOverlay();
+        NativeQuickMatch_SetCharacterData(NULL);
+    }
+
     /* Intro fly-through three-line overlay formatting across all rules and modes. */
     {
         char mode[NATIVE_QUICK_INTRO_LINE_CAPACITY];

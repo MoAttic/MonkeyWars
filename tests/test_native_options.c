@@ -1245,7 +1245,7 @@ static void video_tests(void)
     check(linked && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               ((OptRoot *)NativeOptions_PageData(OPT_PAGE_VIDEO))->focus == on_page(SECTION_ROW),
           "the Display tab rows fit and link both ways with Go Back last");
-    check(list_count == 15 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
+    check(list_count == 14 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
               !strcmp(list->widget.entries[0], "WINDOWED") && !strcmp(list->widget.entries[1], "BORDERLESS") &&
               !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == N64C_WIN_WINDOWED,
           "create makes the list with the three modes and selects the one in force");
@@ -2167,27 +2167,46 @@ static void fov_entry_tests(void)
     for (size_t i = 0; i < OPT_PLAYER_SETTINGS_ROWS; ++i)
         check(!k_player_settings_rows[i].caption || strcmp(k_player_settings_rows[i].caption, "FIELD OF VIEW:"),
               "the player settings page keeps no field of view of its own");
-    int names = 0;
-    while (row->values[names]) ++names;
-    check(names == (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 2, "every angle of the seam's grid has an entry, and ORIGINAL");
-    int named = 1, round_trip = 1, grid = 1;
+    char text[16];
+    const int levels = (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 1;
+    check(row->kind == ROW_SLIDER && row->what == N64C_DO_PLAYER_FOV && row->level_max == levels && row->options_read &&
+              row->options_write && row->level_label && N64C_FOV_STEP == 1,
+          "the field of view row is a one degree slider of the host setting, ORIGINAL and every angle of the seam's range");
+    int labelled = 1, round_trip = 1, grid = 1, alike = 1;
     NativeControlOptions_SetSelectedPlayer(0);
     options_all_off(&now);
-    for (int entry = 0; entry < names; ++entry) {
-        char degrees[8];
-        row->write(&now, entry);
+    for (int level = 0; level <= levels; ++level) {
+        row->options_write(&now, level);
         const int angle = now.player_fov[0];
-        snprintf(degrees, sizeof degrees, "%d", angle);
-        named &= entry ? !strcmp(row->values[entry], degrees) : angle == N64C_FOV_ORIGINAL && !strcmp(row->values[0], "ORIGINAL");
-        round_trip &= row->read(&now) == entry;
+        row->level_label(level, text, sizeof text);
+        char want[16];
+        if (level) snprintf(want, sizeof want, "%d DEG", angle);
+        else snprintf(want, sizeof want, "ORIGINAL");
+        labelled &= !strcmp(text, want) && (level ? angle == N64C_FOV_MIN + level - 1 : angle == N64C_FOV_ORIGINAL);
+        round_trip &= row->options_read(&now) == level;
         grid &= !angle || (angle >= N64C_FOV_MIN && angle <= N64C_FOV_MAX && (angle - N64C_FOV_MIN) % N64C_FOV_STEP == 0);
+        for (int slot = 0; slot < N64C_PLAYER_SLOTS; ++slot) alike &= now.player_fov[slot] == angle;
+        alike &= now.advanced_video.value[N64C_FOV] == angle;
     }
-    check(named, "each field of view name is the angle its entry writes");
-    check(round_trip, "each angle reads back to its own entry");
-    check(grid, "every angle an entry writes is one the settings seam accepts");
-    check(row->cycle_count > 1 && row->cycle_count < names && row->read(&now) == names - 1 &&
-              now.player_fov[0] == N64C_FOV_MIN + N64C_FOV_STEP,
-          "a step cycles fewer entries than the row can show: the saved-only angles below the first");
+    check(labelled, "each level's label names the angle it writes, one degree a level");
+    check(round_trip, "each angle reads back to its own level");
+    check(grid, "every angle a level writes is one the settings seam accepts");
+    check(alike, "a level sets every player's angle and the advanced video value alike");
+    /* The edges: a level outside the bar is held to its ends, and an angle outside the range reads as its nearest end. */
+    row->options_write(&now, -4);
+    check(now.player_fov[0] == N64C_FOV_ORIGINAL && row->options_read(&now) == 0, "a level below the bar writes ORIGINAL");
+    row->options_write(&now, levels + 9);
+    check(now.player_fov[0] == N64C_FOV_MAX && row->options_read(&now) == levels, "a level past the bar writes the largest angle");
+    row->level_label(-1, text, sizeof text);
+    check(!strcmp(text, "ORIGINAL"), "a label below the bar is ORIGINAL");
+    row->level_label(levels + 5, text, sizeof text);
+    check(!strcmp(text, "110 DEG"), "a label past the bar is the largest angle");
+    now.player_fov[0] = N64C_FOV_MIN - 7;
+    check(row->options_read(&now) == 1, "an angle below the range reads as the first angle");
+    now.player_fov[0] = N64C_FOV_MAX + 7;
+    check(row->options_read(&now) == levels, "an angle above the range reads as the last angle");
+    now.player_fov[0] = 65;
+    check(row->options_read(&now) == 6, "a saved angle of 65 reads as its own level");
 }
 
 static void brightness_tests(void)
@@ -2393,7 +2412,7 @@ static void overlay_gateway_tests(s32 gateway)
               !return_row->node.next && slider.max == N64C_RANGE_PERCENT_MAX && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "both gateways use the shared panel and keep Back last in compact mode");
-    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 15 && lists[0].row == OPT_ROW_ID &&
+    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 14 && lists[0].row == OPT_ROW_ID &&
               lists[0].value == OPT_VALUE_ID && lists[0].widget.count == 3 && fade_frame == 77 && flicker_group == 79 &&
               on_page(79)->alpha == 110,
           "the compact overlay uses the shared list builder, back button, fade widget, and flicker widget");
@@ -2522,7 +2541,7 @@ static void advanced_video_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 15 && wrap_count == 2 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrap_count == 2 && wrapped[0] == 80 &&
               panel_fits(page_of(OPT_PAGE_VIDEO)), "Graphics tab fits brightness, six settings and Go Back");
     check(label_is(OPT_ROW_ID + ADV_TEXTURE, "TEXTURE FILTER:") &&
           label_is(OPT_ROW_ID + ADV_MSAA, "ANTI-ALIASING:") &&
@@ -2578,43 +2597,49 @@ static void advanced_video_tests(void)
           "stepping WEAPON DETAIL wraps back to HIGH");
     frame();
 
-    /* One shared FIELD OF VIEW (70..110 + saved-only 65) on the Video page: a step sets every player's angle. */
+    /* One shared FIELD OF VIEW slider on the Video page, one degree a level: moving it sets every player's angle. */
     check(label_is(OPT_ROW_ID + OPT_VIDEO_FOV, "FIELD OF VIEW:"), "Video Options shows Field of View");
-    MockList *fov = list_at(OPT_VIDEO_FOV);
-    check(!strcmp(fov->widget.entries[fov->selected], "ORIGINAL"), "Field of View defaults to ORIGINAL");
-    int all_fovs = fov->widget.count == 3;
-    for (int degrees = 70; degrees <= 110; degrees += 5) {
-        step(fov, 1);
-        all_fovs &= n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.advanced_video.value[N64C_FOV] == degrees;
-        for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) all_fovs &= now.player_fov[p] == degrees;
-        frame();
-    }
-    check(all_fovs, "Field of View steps through 70 to 110 and sets every player alike");
-    step(fov, 1);
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0,
-          "FOV wraps to ORIGINAL for every player");
+    check(slider_extra.row == OPT_ROW_ID + OPT_VIDEO_FOV && slider_extra.max == 51 && slider_extra.value == 0 &&
+              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
+          "Field of View is a slider that starts at ORIGINAL");
+    slider_extra.value = 11;
+    frame();
+    int all_fovs = n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.advanced_video.value[N64C_FOV] == 70;
+    for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) all_fovs &= now.player_fov[p] == 70;
+    check(all_fovs && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "70 DEG"),
+          "moving Field of View to level 11 sets every player to 70 degrees and labels it");
+    frame();
+    slider_extra.value = 12;
+    frame();
+    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 71 &&
+              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "71 DEG"),
+          "one level is one degree");
+    frame();
+    slider_extra.value = 0;
+    frame();
+    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0 &&
+              !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
+          "the bottom of the bar is ORIGINAL for every player");
     frame();
     host.refuse = true;
-    step(fov, -1);
+    slider_extra.value = 30;
+    frame();
     check(n64c_menu_take(&now) == 0 && now.player_fov[0] == 0, "a refused FOV request leaves the original in force");
     frame();
-    check(!strcmp(fov->widget.entries[fov->selected], "ORIGINAL"), "a refused FOV request restores the visible value");
+    check(slider_extra.value == 0 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "ORIGINAL"),
+          "a refused FOV request restores the bar and its label");
     host.refuse = false;
     close_page(OPT_PAGE_VIDEO);
 
-    /* A saved angle of 65 shows by its number, and the next step enters the stepped range. */
+    /* A saved angle of 65 shows on its own level. */
     now.player_fov[0] = 65;
     now.advanced_video.value[N64C_FOV] = 65;
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
-    fov = list_at(OPT_VIDEO_FOV);
-    check(!strcmp(fov->widget.entries[fov->selected], "65"), "Video Options displays a previously saved angle of 65");
-    step(fov, 1);
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 70,
-          "the next step from a saved angle of 65 enters the new range");
-    frame();
+    check(slider_extra.value == 6 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + OPT_VIDEO_FOV), "65 DEG"),
+          "Video Options shows a previously saved angle of 65 on its own level");
     close_page(OPT_PAGE_VIDEO);
     options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
@@ -2651,7 +2676,7 @@ static void advanced_video_tests(void)
     stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 15 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrapped[0] == 80 &&
           panel_fits(page_of(OPT_PAGE_VIDEO)), "Pause has the same Graphics tab controls");
     choice = OPT_PAGE_VIDEO;
     focused = 80;

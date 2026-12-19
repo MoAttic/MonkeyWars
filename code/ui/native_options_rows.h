@@ -474,6 +474,12 @@ typedef struct OptRow {
     int (*level_read)(void);
     void (*level_write)(int level);
     int game;
+    /* ROW_SLIDER of a host setting held in the options request (not the brightness): its level, 0 to level_max, is read
+     * from and written into the request, and asked of the host as `what`. */
+    int (*options_read)(const N64cOptions *options);
+    void (*options_write)(N64cOptions *options, int level);
+    /* The text on the bar for a level, in place of its percent. NULL keeps the percent. */
+    void (*level_label)(int level, char *text, size_t capacity);
 } OptRow;
 /* Nonzero when value is what the game's own record held as the Options session started, for a setting the player had
  * not chosen then: choosing it again is no choice (native_options.c). */

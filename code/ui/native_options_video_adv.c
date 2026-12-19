@@ -16,34 +16,9 @@ _Static_assert((int)NATIVE_WINDOW_FULLSCREEN == (int)N64C_WIN_FULLSCREEN,
 static const char *const texture_names[] = {"N64 3-POINT", "SMOOTH (BILINEAR)", "SHARP (NEAREST)", NULL};
 static const char *const msaa_names[] = {"OFF", "2X", "4X", "8X", NULL};
 static const int msaa_values[] = {0, 2, 4, 8};
-/* The field of view entries, listed once, in the order the row shows them. The menu steps ORIGINAL, then the degrees of
- * FOV_STEPPED from the first to N64C_FOV_MAX, then ORIGINAL again. The degrees of FOV_SAVED_ONLY lie below the first:
- * an archived angle in them is shown by its number and is never stepped to. The names, the degrees each entry writes and
- * the index each degree reads back are all taken from these two lists, and the assertions below tie them to the
- * range the settings seam accepts (N64C_FOV_MIN, N64C_FOV_STEP, N64C_FOV_MAX). */
-#define FOV_STEPPED(X) X(70) X(75) X(80) X(85) X(90) X(95) X(100) X(105) X(110)
-#define FOV_SAVED_ONLY(X) X(60) X(65)
-#define FOV_DEGREE(degrees) degrees,
-#define FOV_NAME(degrees) #degrees,
-#define FOV_COUNT(degrees) +1
-enum {
-    FOV_STEPPED_COUNT = 0 FOV_STEPPED(FOV_COUNT),
-    FOV_SAVED_ONLY_COUNT = 0 FOV_SAVED_ONLY(FOV_COUNT),
-    FOV_CHOICES = 1 + FOV_STEPPED_COUNT,                       /* ORIGINAL and the stepped degrees: what a step cycles */
-    FOV_ENTRIES = FOV_CHOICES + FOV_SAVED_ONLY_COUNT           /* and the saved-only ones: what the row can show */
-};
-static const int fov_degrees[FOV_ENTRIES] = {N64C_FOV_ORIGINAL, FOV_STEPPED(FOV_DEGREE) FOV_SAVED_ONLY(FOV_DEGREE)};
-static const char *const fov_names[FOV_ENTRIES + 1] = {"ORIGINAL", FOV_STEPPED(FOV_NAME) FOV_SAVED_ONLY(FOV_NAME) NULL};
-_Static_assert(FOV_ENTRIES == (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 2,
-               "the field of view entries are ORIGINAL and every step from N64C_FOV_MIN to N64C_FOV_MAX");
-_Static_assert(FOV_SAVED_ONLY_COUNT >= 1, "the saved-only field of view list is not empty");
-_Static_assert(FOV_STEPPED_COUNT >= 1, "the stepped field of view list is not empty");
-#define FOV_CHECK(degrees) \
-    _Static_assert((degrees) >= N64C_FOV_MIN && (degrees) <= N64C_FOV_MAX && \
-                       ((degrees) - N64C_FOV_MIN) % N64C_FOV_STEP == 0, \
-                   #degrees " is not an angle the settings seam accepts");
-FOV_STEPPED(FOV_CHECK)
-FOV_SAVED_ONLY(FOV_CHECK)
+/* The field of view bar. Level 0 is ORIGINAL, level n is the angle N64C_FOV_MIN + (n - 1) * N64C_FOV_STEP, up to
+ * N64C_FOV_MAX at FOV_LEVEL_MAX. The step is one degree, so the bar moves the angle smoothly. */
+enum { FOV_LEVEL_MAX = (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 1 };
 
 static int texture_read(const N64cOptions *options)
 {
@@ -66,22 +41,28 @@ static void msaa_write(N64cOptions *options, int choice)
     options->advanced_video.value[N64C_MSAA] = msaa_values[choice];
 }
 
-/* The entry that shows an angle. The settings seam only hands over ORIGINAL or an angle on its grid, so an angle that
- * no entry names is a defect of the seam: stop with its number. */
+/* The level that shows an angle: ORIGINAL is 0, and any other angle is the nearest level inside the bar's range. */
 static int fov_read(const N64cOptions *options)
 {
     /* One field of view for every player: the menu shows player 1's. Settings.json keeps a field per player for whoever
      * edits it by hand, and the menu writes the same angle to all of them (fov_write). */
     const int degrees = options->player_fov[0];
-    for (int entry = 0; entry < FOV_ENTRIES; ++entry)
-        if (fov_degrees[entry] == degrees) return entry;
-    fprintf(stderr, "boot-options: FIELD OF VIEW refused: no entry shows %d degrees\n", degrees);
-    abort();
+    if (degrees == N64C_FOV_ORIGINAL) return 0;
+    const int clamped = degrees < N64C_FOV_MIN ? N64C_FOV_MIN : degrees > N64C_FOV_MAX ? N64C_FOV_MAX : degrees;
+    return 1 + (clamped - N64C_FOV_MIN + N64C_FOV_STEP / 2) / N64C_FOV_STEP;
 }
-static void fov_write(N64cOptions *options, int choice)
+static void fov_write(N64cOptions *options, int level)
 {
-    for (int slot = 0; slot < N64C_PLAYER_SLOTS; ++slot) options->player_fov[slot] = fov_degrees[choice];
-    options->advanced_video.value[N64C_FOV] = fov_degrees[choice];
+    const int clamped = level < 0 ? 0 : level > FOV_LEVEL_MAX ? FOV_LEVEL_MAX : level;
+    const int degrees = clamped == 0 ? N64C_FOV_ORIGINAL : N64C_FOV_MIN + (clamped - 1) * N64C_FOV_STEP;
+    for (int slot = 0; slot < N64C_PLAYER_SLOTS; ++slot) options->player_fov[slot] = degrees;
+    options->advanced_video.value[N64C_FOV] = degrees;
+}
+static void fov_label(int level, char *text, size_t capacity)
+{
+    const int clamped = level < 0 ? 0 : level > FOV_LEVEL_MAX ? FOV_LEVEL_MAX : level;
+    if (clamped == 0) snprintf(text, capacity, "ORIGINAL");
+    else snprintf(text, capacity, "%d DEG", N64C_FOV_MIN + (clamped - 1) * N64C_FOV_STEP);
 }
 
 static int dyn_light_read(const N64cOptions *options)
@@ -324,8 +305,8 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = renderer_read, .write = renderer_write},
     {.kind = ROW_LIST, .section = 1, .caption = "GPU ADAPTER:", .values = s_adapter_values, .what = N64C_DO_OUTPUT,
      .read = adapter_read, .write = adapter_write},
-    {.kind = ROW_LONG_LIST, .section = 1, .caption = "FIELD OF VIEW:", .values = fov_names, .what = N64C_DO_PLAYER_FOV,
-     .read = fov_read, .write = fov_write, .cycle_count = FOV_CHOICES},
+    {.kind = ROW_SLIDER, .section = 1, .caption = "FIELD OF VIEW:", .what = N64C_DO_PLAYER_FOV,
+     .level_max = FOV_LEVEL_MAX, .options_read = fov_read, .options_write = fov_write, .level_label = fov_label},
     {.kind = ROW_LIST, .section = 2, .caption = "FPS COUNTER:", .values = k_toggles, .what = N64C_DO_SHOW_FPS,
      .read = fps_read, .write = fps_write},
     {.kind = ROW_LIST, .section = 2, .caption = "MENU CURSOR:", .values = k_cursor_styles, .what = N64C_DO_MENU_CURSOR,

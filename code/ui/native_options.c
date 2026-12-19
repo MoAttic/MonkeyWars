@@ -534,7 +534,7 @@ struct OptLive {
     u32 shown_width, shown_height;
     void *sliders[OPT_ROWS];    /* the widget of each slider row, NULL for any other row */
     int slider_level[OPT_ROWS]; /* the level each bar last showed */
-    char slider_text[OPT_ROWS][8];
+    char slider_text[OPT_ROWS][16];
     s32 leaves_to;       /* the screen the closing fade ends in, -1 for the one before */
     OptLeave leave;      /* Go Back (or B) on its way out of the Options session */
     int back_dirty;      /* what GO BACK shows: 1 with its asterisk, 0 without, -1 not shown yet */
@@ -1729,7 +1729,17 @@ enum { BRIGHTNESS_MAX = N64C_RANGE_PERCENT_MAX };
 /* A slider row is either the host's brightness (a percent, asked of the host) or a bar of the game's own state: one that
  * names its own maximum and its read and write, and is changed directly and live. */
 static int slider_direct(const OptRow *row) { return row->level_write != NULL; }
-static int slider_max(const OptRow *row) { return slider_direct(row) ? row->level_max : BRIGHTNESS_MAX; }
+/* A bar of a host setting held in the options request: its level is read from and written into the request. */
+static int slider_options(const OptRow *row) { return row->options_write != NULL; }
+static int slider_max(const OptRow *row)
+{
+    return slider_direct(row) || slider_options(row) ? row->level_max : BRIGHTNESS_MAX;
+}
+/* The level a bar of the options request shows: its own setting, or the brightness for the host's bar. */
+static int slider_level_of(const OptRow *row, const N64cOptions *options)
+{
+    return slider_options(row) ? row->options_read(options) : options->brightness;
+}
 static int slider_clamp(const OptRow *row, int level)
 {
     const int max = slider_max(row);
@@ -1745,7 +1755,10 @@ static void slider_show(const OptPage *page, OptLive *live, int row, int level)
     live->slider_level[row] = clamped;
     if (live->sliders[row]) SmpSlider_SetSliderItem(live->sliders[row], clamped);
     OptText *pct = (OptText *)(void *)find(opt_child(&live->root->node), OPT_SLIDER_TEXT_ID + row);
-    snprintf(live->slider_text[row], sizeof live->slider_text[row], "%d%%", (clamped * 100 + max / 2) / max);
+    if (spec->level_label)
+        spec->level_label(clamped, live->slider_text[row], sizeof live->slider_text[row]);
+    else
+        snprintf(live->slider_text[row], sizeof live->slider_text[row], "%d%%", (clamped * 100 + max / 2) / max);
     if (pct) opt_set_text(pct, live->slider_text[row]);
 }
 
@@ -3050,7 +3063,7 @@ static s32 page_create(const OptPage *page, OptLive *live)
             SmpButton_WrapButtonWidget(OPT_ROW_ID + i);
         } else if (row->kind == ROW_SLIDER) {
             live->sliders[i] = SmpSlider_CreateSliderWidget(OPT_ROW_ID + i, OPT_VALUE_ID + i, slider_max(row));
-            slider_show(page, live, i, slider_direct(row) ? row->level_read() : now.brightness);
+            slider_show(page, live, i, slider_direct(row) ? row->level_read() : slider_level_of(row, &now));
         } else if (row->kind == ROW_ASSIGN) {
             SmpButton_WrapButtonWidget(OPT_ROW_ID + i); /* the page writes the value text and takes left and right */
         } else {
@@ -3214,6 +3227,7 @@ static void slider_changed(const OptPage *page, OptLive *live, int row, int leve
     }
     n64c_options_now(&now);
     if (slider_direct(spec)) options_game_choose(&now, spec->game, clamped);
+    else if (slider_options(spec)) spec->options_write(&now, clamped);
     else now.brightness = clamped;
     n64c_options_ask(&now, spec->what ? spec->what : N64C_DO_BRIGHTNESS);
     live->asked = row;
@@ -3237,12 +3251,13 @@ static void slider_follow(const OptPage *page, OptLive *live, int row)
         return;
     }
     n64c_options_now(&now);
+    const int level = slider_level_of(&page->rows[row], &now);
     if (answer == N64C_ASK_REFUSED) {
-        slider_show(page, live, row, now.brightness);
+        slider_show(page, live, row, level);
         return;
     }
     if (answer == N64C_ASK_PENDING) return;
-    if (now.brightness != live->slider_level[row]) slider_show(page, live, row, now.brightness);
+    if (level != live->slider_level[row]) slider_show(page, live, row, level);
 }
 
 /* The Monitor row's own alpha is read once as the page opens, so ungreying restores the look it was built with. */

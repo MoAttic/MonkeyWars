@@ -427,7 +427,7 @@ static void light_record(unsigned char *rec, uint8_t r, uint8_t g, uint8_t b, in
 /* G_MOVEMEM of one light: slot n counted from 0, the ambient slot is the one after the last directional light. */
 static void emit_light(List *l, unsigned slot, const unsigned char *rec)
 {
-    emit(l, 0xDC000000u | 1u << 19 | ((slot * 24u + 24u) / 8u) << 8 | 0x0Au, (uintptr_t)rec);
+    emit(l, 0xDC000000u | 1u << 19 | ((slot * 24u + 48u) / 8u) << 8 | 0x0Au, (uintptr_t)rec);
 }
 
 static void emit_numlights(List *l, unsigned n)
@@ -640,10 +640,25 @@ static void viewport_movemem(void)
     check(n64c_extract_mesh(b.words, b.count, NULL, &mesh, &refused_op) && mesh.count == 1 && !mesh.draws[0]->viewport.enabled,
           "a whole screen viewport is no viewport");
     n64c_extract_mesh_free(&mesh);
-    const int16_t narrow[8] = {320, 240, 300, 0, 400, 300, 300, 0};
+    /* The real lists: depth scale 1023 and translate 0, on a guest screen of 284 by 222 that the caller names. */
+    const N64cExtractHooks screen = {NULL, NULL, 284u, 222u};
+    const int16_t real_full[8] = {568, 444, 1023, 0, 568, 444, 0, 0};
     List c = {0};
-    viewport_list(&c, narrow, proj, mv, verts);
-    check(!n64c_extract_mesh(c.words, c.count, NULL, &mesh, &refused_op) && refused_op == 0x102, "a reduced depth range is refused by state");
+    viewport_list(&c, real_full, proj, mv, verts);
+    check(n64c_extract_mesh(c.words, c.count, &screen, &mesh, &refused_op) && mesh.count == 1 && !mesh.draws[0]->viewport.enabled,
+          "a whole screen viewport with the real depth words is no viewport");
+    n64c_extract_mesh_free(&mesh);
+    const int16_t real_half[8] = {284, 444, 1023, 0, 852, 444, 0, 0}; /* the right half of the screen */
+    List d = {0};
+    viewport_list(&d, real_half, proj, mv, verts);
+    check(n64c_extract_mesh(d.words, d.count, &screen, &mesh, &refused_op) && mesh.count == 1, "a half screen viewport extracts");
+    if (mesh.count == 1) {
+        const R_NativeDraw *r = mesh.draws[0];
+        check(r->ref_width == 1136.0f && r->ref_height == 888.0f, "the design space is the named screen in quarter pixels");
+        check(r->viewport.enabled && r->viewport.x == 568.0f && r->viewport.width == 568.0f && r->viewport.height == 888.0f,
+              "the half screen box keeps its fraction of the screen");
+    }
+    n64c_extract_mesh_free(&mesh);
 }
 
 static void per_draw_scissor(void)

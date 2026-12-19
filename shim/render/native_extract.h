@@ -46,6 +46,10 @@ typedef struct {
      * height are the texel size of the image the tile shows. */
     R_TextureHandle (*resolve_texture)(void *user, const N64cExtractTex *tex, uint32_t *width, uint32_t *height);
     void *user;
+    /* The guest screen in pixels, the box a scissor and a viewport are measured on. 0 means 320 by 240. A scissor or
+     * viewport that covers it whole is no scissor or viewport, and one that does not keeps its fraction of it, so it
+     * scales to any surface. */
+    uint32_t screen_width, screen_height;
 } N64cExtractHooks;
 
 typedef struct {

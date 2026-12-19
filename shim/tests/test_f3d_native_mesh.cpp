@@ -11,12 +11,14 @@
 #include "n64c_f3d.h"
 #include "render/native_render.h"
 #include "render/native_extract.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 static int failures = 0;
@@ -30,6 +32,41 @@ static void check(bool ok, const char* what)
 }
 
 constexpr uint32_t kWidth = 320, kHeight = 240;
+
+// The interpreter's pictures of the extracted cases are the oracle the standalone backend is judged against after the
+// interpreter is gone. With a directory as the second argument each one is written there as a P6 file named for its
+// case, and manifest.txt lists the name, size and a 64 bit hash of the colour bytes.
+static const char* oracle_dir = nullptr;
+static std::FILE* oracle_manifest = nullptr;
+
+static void write_oracle(const char* name, const std::vector<uint32_t>& picture)
+{
+    if (!oracle_dir)
+        return;
+    std::string file;
+    for (const char* c = name; *c; ++c)
+        file += (*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') ? *c : (*c == ' ' ? '-' : '\0');
+    file.erase(std::remove(file.begin(), file.end(), '\0'), file.end());
+    const std::string path = std::string(oracle_dir) + "/" + file + ".ppm";
+    std::vector<uint8_t> bytes;
+    bytes.reserve(picture.size() * 3);
+    uint64_t hash = 1469598103934665603ull;
+    for (uint32_t pixel : picture)
+        for (int ch = 0; ch < 3; ++ch) {
+            const uint8_t value = (uint8_t)(pixel >> (8 * ch));
+            bytes.push_back(value);
+            hash = (hash ^ value) * 1099511628211ull;
+        }
+    std::FILE* out = std::fopen(path.c_str(), "wb");
+    check(out != nullptr, "open an oracle picture");
+    if (!out)
+        return;
+    std::fprintf(out, "P6\n%u %u\n255\n", kWidth, kHeight);
+    check(std::fwrite(bytes.data(), 1, bytes.size(), out) == bytes.size(), "write an oracle picture");
+    std::fclose(out);
+    if (oracle_manifest)
+        std::fprintf(oracle_manifest, "%s %u %u %016llx\n", file.c_str(), kWidth, kHeight, (unsigned long long)hash);
+}
 
 struct Rect {
     uint8_t r, g, b, a;
@@ -157,11 +194,16 @@ static uint64_t submit_rect_mesh(const Rect& q, R_MaterialHandle material)
 
 int main(int argc, char** argv)
 {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: test_f3d_native_mesh SETTINGS_JSON\n");
+    if (argc < 2 || argc > 3) {
+        std::fprintf(stderr, "usage: test_f3d_native_mesh SETTINGS_JSON [ORACLE_DIRECTORY]\n");
         return EXIT_FAILURE;
     }
     const N64cF3dConfig cfg = {nullptr, argv[1], 320, 240, 320u, 240u, 1, 1, 0};
+    if (argc == 3) {
+        oracle_dir = argv[2];
+        oracle_manifest = std::fopen((std::string(oracle_dir) + "/manifest.txt").c_str(), "wb");
+        check(oracle_manifest != nullptr, "open the oracle manifest");
+    }
     Rig rig;
     rig.f3d = n64c_f3d_open(&cfg);
     check(rig.f3d != nullptr, "open software offscreen renderer");
@@ -530,6 +572,7 @@ int main(int argc, char** argv)
                     if ((c.w0 >> 24) != 0xDFu)
                         w.cmd(c.w0, c.w1);
             });
+            write_oracle(name, guest);
             for (size_t i = 0; i < list.size(); ++i)
                 std::memcpy(rig.ram.data() + mesh_phys + i * 8, &list[i], sizeof(Cmd));
             N64cDlArena arena = {};
@@ -730,6 +773,8 @@ int main(int argc, char** argv)
     }
 
     check(n64c_native_render_draw_count() == 0, "every draw was released");
+    if (oracle_manifest)
+        std::fclose(oracle_manifest);
     std::printf("native_mesh: %d failures\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

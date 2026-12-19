@@ -580,6 +580,10 @@ int main(int argc, char** argv)
     for (const char* name : {"1p", "2p-horizontal", "2p-vertical", "3p-centre", "3p-classic", "4p"})
         check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout(name), 0, 100, true);
     check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout("4p"), 0, 50, true);
+    // The same at the render scales that draw each view in its own world target: below and above 100, one view to four.
+    for (const int scale : {50, 150, 200})
+        for (const char* name : {"1p", "2p-horizontal", "3p-centre", "4p"})
+            check_wide_movement_and_held_weapon(f3d.get(), mem, ram, find_layout(name), 0, scale, true);
 
     // The GL cost of a steady frame of every layout at the native scale.
     for (const char* name : {"1p", "2p-horizontal", "2p-vertical", "3p-centre", "3p-classic", "4p"})

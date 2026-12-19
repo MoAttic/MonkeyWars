@@ -472,8 +472,20 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     // split screen view and a weapon clear the depth of a region of the surface (ClearDepthRegion), not the whole
     // surface, and a region clear takes the depth of the world just as a whole clear does: without this the seal reads
     // a depth that holds the weapon alone and every gap of the walls stays fog red.
+    // A view drawn in the world target (a render scale other than 100) holds its depth in that target, and End seals
+    // it from what is left once the clear has run: the world target seals itself before the clear (SealBeforeClear)
+    // and End then seals what is drawn after it.
     void SealBeforeDepthClear()
     {
+        if (in_world && world_bound) {
+            if (!world_drawn || world_clip.width <= 0 || world_clip.height <= 0) return;
+            world_pass->SetSealReach(ReachOf(world_id, world_height));
+            world_pass->SealBeforeClear(native_width, native_height, world_clip);
+            world_pass->Bind();
+            SetViewport(viewport.x, viewport.y, viewport.width, viewport.height);
+            SetScissor(scissor.x, scissor.y, scissor.width, scissor.height);
+            return;
+        }
         if (!in_world || world_bound || !seal_drawn) return;
         SealInPlace();
         for (F3dRangeHash& part : state_parts) part.Reset();

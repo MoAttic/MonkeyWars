@@ -83,6 +83,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     void Bind() const override { glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer); }
     void End(int target_width, int target_height, F3dWorldRect clip, bool area) override;
     void SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip) override;
+    void SealBeforeClear(int native_width, int native_height, F3dWorldRect clip) override;
     uint32_t SaveSealed(const F3dWorldSurface& surface, F3dWorldRect region) override;
     void RestoreSealed(uint32_t handle, F3dWorldRect region) override;
     void DropSealed(uint32_t handle) override;
@@ -1710,6 +1711,29 @@ inline void F3dWorldTarget::End(int tw, int th, F3dWorldRect clip, bool area)
         }
     }
     native_framebuffer = 0;
+}
+
+// The world target holds the view alone, so its own colour and depth are a single sampled surface the in place seal reads
+// and writes: the clip, taken from the native picture to the world scale, is sealed where it stands. End then seals
+// what is drawn after the clear (the weapon), and finds the gaps of the walls already closed.
+inline void F3dWorldTarget::SealBeforeClear(int native_width, int native_height, F3dWorldRect clip)
+{
+    if (!target.complete || !depth || native_width <= 0 || native_height <= 0) return;
+    const F3dWorldRect region = IntersectRect(ScaleWorldRect(clip, native_width, native_height, target.width, target.height),
+                                              {0, 0, target.width, target.height});
+    if (region.width <= 0 || region.height <= 0 || !PrepareSealProgram()) return;
+    // The world target is bound with a plain glBindFramebuffer, so the draw framebuffer Fast3D tracks is still the game
+    // surface: the sealed colour is copied into the world target by name, and the state goes back as it was.
+    F3dWorldGlState tracked;
+    const bool has_tracked = gl_state_reader && gl_state_reader(gl_state_user, &tracked);
+    KeepState keep(target.framebuffer, has_tracked ? &tracked : nullptr);
+    Image* image = Seal(target.texture, depth, target.width, target.height, region, region, false, nullptr);
+    if (!image) return;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, image->framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target.framebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glBlitFramebuffer(0, 0, region.width, region.height, region.x, region.y, region.x + region.width,
+                      region.y + region.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 }
 
 // The seal reads the surface's colour and depth where they are and writes the clip into a sealed image of the clip's

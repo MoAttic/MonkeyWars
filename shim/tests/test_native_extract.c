@@ -636,6 +636,12 @@ static void more_combiners_extract(void)
     check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && c[0] == 0.0f && c[1] == 0.0f && c[2] == 0.0f &&
               fabsf(c[3] - 128.0f / 255.0f) < 0.01f,
           "black rgb with a texel alpha is modulate with black vertices");
+    /* Texel rgb with the texel alpha times primitive alpha, and a second cycle that multiplies the alpha by the
+     * environment alpha: texture only, with both constants multiplied into the vertex alpha. */
+    prim[3] = 128;
+    combiner_words(0xFCFF97FFu, 0xFF14FE3Fu, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_TEXTURE_ONLY && c[3] == 0.0f,
+          "texel with a primitive times environment alpha is texture only, the unset environment alpha makes it zero");
     /* TEXEL1 is not modelled and stays guest */
     combiner_words(0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u, 0xFFFFFFFFu, true, prim, &ok, &def, c);
     check(!ok && refused_op == 0x102, "a combiner reading texel one is refused by state");

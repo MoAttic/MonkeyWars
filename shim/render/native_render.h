@@ -139,6 +139,9 @@ uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_Ma
 uint64_t n64c_native_render_next_draw_id(void);
 /* Frees every stored draw with an id below the given one. A draw being drawn is freed when its draw ends. */
 void n64c_native_render_release_before(uint64_t id);
+/* Frees the one stored draw with this id (a list that named it no longer runs). A draw being drawn is freed when its draw
+ * ends. An unknown or freed id does nothing. */
+void n64c_native_render_release(uint64_t id);
 /* The renderer's side: holds a draw for drawing, then puts it back. NULL when the id is unknown or released. */
 const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id);
 void n64c_native_render_draw_put(uint64_t id);

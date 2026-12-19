@@ -3,6 +3,8 @@
  * draw with the model and projection the list loaded, the state the list set splits draws, and a list the extractor
  * does not model is refused by its opcode so the game keeps drawing it as guest GBI. */
 #include "render/native_extract.h"
+#include "gfx/n64c_dl.h"
+#include "gfx/n64c_dl_tags.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -296,6 +298,91 @@ static void calls_into_other_lists_are_followed(void)
           "an unmodelled command after a call refuses the list");
 }
 
+/* The ordered rewrite: modelled triangles become one native draw, the rest of the root stays, and the originals stay. */
+static void *rw_blocks[64];
+static size_t rw_blocks_used;
+static uint64_t rw_next_id = 1;
+static size_t rw_vertices;
+
+static void *rw_alloc(void *user, size_t bytes)
+{
+    (void)user;
+    void *p = malloc(bytes);
+    if (p && rw_blocks_used < 64)
+        rw_blocks[rw_blocks_used++] = p;
+    return p;
+}
+
+static uint64_t rw_submit(void *user, const R_NativeDraw *draw)
+{
+    (void)user;
+    rw_vertices += draw->vertex_count;
+    return rw_next_id++;
+}
+
+static void rewrite_swaps_modelled_triangles_and_keeps_the_rest(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List part = {0}, room = {0}, untouched = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)i, 0, 0, 0, 0, 255, 255, 255, 255);
+    emit(&part, 0x05000000u | 2u << 8 | 4u, 0); /* covered, inside a call */
+    emit(&part, 0xDF000000u, 0);
+    emit(&room, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&room, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&room, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&room, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    const size_t first_tri = room.count;
+    emit(&room, 0x05000000u | 2u << 8 | 4u, 0);          /* covered, first of the run */
+    const size_t rect = room.count;
+    emit(&room, 0xE4000000u, 0);                          /* a texture rectangle ends the run, covering goes on */
+    const size_t call = room.count;
+    emit(&room, 0xDE000000u, (uintptr_t)part.words);     /* a call of a list with a covered triangle */
+    emit(&room, 0xF6000000u, 0);                          /* a fill rectangle ends that run */
+    state(&room, GEO_Z_SHADE_CULL_BACK | 0x40000u, 0xFCFFFFFFu, 0xFFFE793Cu); /* texture generation: not modelled */
+    const size_t kept_tri = room.count;
+    emit(&room, 0x05000000u | 2u << 8 | 4u, 0);          /* refused, stays guest */
+    emit(&room, 0xDF000000u, 0);
+    memcpy(&untouched, &room, sizeof room);
+    List part_before = part;
+    rw_blocks_used = 0;
+    rw_next_id = 1;
+    rw_vertices = 0;
+    const N64cExtractRewrite rw = {rw_alloc, rw_submit, NULL};
+    N64cRewriteStats stats;
+    const uintptr_t *out = n64c_extract_rewrite(room.words, NULL, &rw, &stats);
+    check(out != NULL && out != room.words, "a root with modelled triangles is rewritten into a copy");
+    check(stats.draws == 2 && stats.covered == 2 && stats.kept == 1,
+          "two draws cover two triangle commands and one stays guest");
+    check(rw_vertices == 6, "each covered triangle is in a draw");
+    check(memcmp(&untouched, &room, sizeof room) == 0 && memcmp(&part_before, &part, sizeof part) == 0,
+          "the lists the guest wrote do not change");
+    if (out) {
+        check(out[first_tri * 2] == N64C_DL_MARKER && (out[first_tri * 2 + 1] & N64C_DL_DRAW_BITS) == N64C_DL_DRAW_BITS &&
+                  (out[first_tri * 2 + 1] & N64C_DL_DRAW_ID_MAX) == 1u,
+              "the first covered triangle becomes the tag of draw one");
+        const uintptr_t *callee = (const uintptr_t *)out[call * 2 + 1];
+        check(callee != NULL && callee != part.words, "a call points at a copy of its list");
+        check(callee && callee[0] == N64C_DL_MARKER && (callee[1] & N64C_DL_DRAW_ID_MAX) == 2u,
+              "the triangle inside the call is its own draw, since a texture rectangle ended the run before it");
+        check((uint32_t)(out[kept_tri * 2] >> 24) == 0x05u, "a triangle the extractor refuses stays a guest triangle");
+        check((uint32_t)(out[rect * 2] >> 24) == 0xE4u, "a texture rectangle stays in the list");
+    }
+    for (size_t i = 0; i < rw_blocks_used; i++)
+        free(rw_blocks[i]);
+    /* A list with no modelled triangle is left alone. */
+    List none = {0};
+    emit(&none, 0xE4000000u, 0);
+    emit(&none, 0xDF000000u, 0);
+    rw_blocks_used = 0;
+    check(n64c_extract_rewrite(none.words, NULL, &rw, &stats) == NULL && stats.draws == 0, "nothing to cover keeps the root");
+    for (size_t i = 0; i < rw_blocks_used; i++)
+        free(rw_blocks[i]);
+}
+
 static void a_thousand_triangles_have_no_cap(void)
 {
     enum { N = 5000 };
@@ -563,6 +650,7 @@ int main(void)
     modify_vertex_sets_texture_coordinates();
     lists_it_does_not_model_are_refused();
     calls_into_other_lists_are_followed();
+    rewrite_swaps_modelled_triangles_and_keeps_the_rest();
     a_thousand_triangles_have_no_cap();
     if (failures)
         return 1;

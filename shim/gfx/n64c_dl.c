@@ -156,8 +156,24 @@ static void *arena_alloc(N64cDlArena *a, size_t bytes)
     }
 }
 
+void *n64c_dl_arena_alloc(N64cDlArena *arena, size_t bytes)
+{
+    return arena_alloc(arena, bytes);
+}
+
+static void arena_release_owned(N64cDlArena *a)
+{
+    void (*release)(void *) = a->release;
+    void *user = a->release_user;
+    a->release = NULL;
+    a->release_user = NULL;
+    if (release)
+        release(user);
+}
+
 void n64c_dl_arena_reset(N64cDlArena *a)
 {
+    arena_release_owned(a);
     a->cur = a->blocks;
     if (a->cur)
         a->cur->used = 0;
@@ -170,6 +186,7 @@ void n64c_dl_arena_reset(N64cDlArena *a)
 
 void n64c_dl_arena_free(N64cDlArena *a)
 {
+    arena_release_owned(a);
     for (N64cDlBlock *b = a->blocks, *n; b; b = n) {
         n = b->next;
         free(b);
@@ -1363,7 +1380,7 @@ const uintptr_t *n64c_dl_translate(const N64cGfxMem *mem, uint32_t dl, N64cDlAre
 {
     const uintptr_t *root = translate_root(mem, dl, arena, stats, hooks, NULL);
     if (root && n64c_dl_root_observer) {
-        const uintptr_t *rewritten = n64c_dl_root_observer(root, stats);
+        const uintptr_t *rewritten = n64c_dl_root_observer(root, stats, arena);
         if (rewritten)
             root = rewritten;
     }

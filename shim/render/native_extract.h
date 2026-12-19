@@ -56,6 +56,36 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
                        uint32_t *unsupported_op);
 void n64c_extract_mesh_free(N64cExtractMesh *mesh);
 
+/* The ordered rewrite of a translated root. Where n64c_extract_mesh takes a whole list or none, this keeps the root as the
+ * guest wrote it and swaps in native draws where it can: every triangle command the extractor models becomes a no-op, and
+ * the first command of each run of them becomes a tag that draws the run's native draw in its place. Every other command
+ * stays, so the guest still runs its state, matrices and loads, and a triangle the extractor refuses stays a guest
+ * triangle, drawn after the native draw that came before it. The root and the lists it calls are copied first, because a
+ * list is called many times with different matrices and each call is covered on its own. The originals do not change.
+ * A command the extractor does not model that could change its state (an unknown opcode, a matrix it cannot follow, a
+ * viewport) stops all covering for the rest of the root. A command that only draws somewhere else (a texture rectangle,
+ * a fill, a new colour image) ends the open run and covering goes on. */
+typedef struct {
+    /* Memory for the copies. It must live as long as the rewritten root does. NULL refuses the rewrite. */
+    void *(*alloc)(void *user, size_t bytes);
+    /* Stores a draw and returns its id, or 0 to refuse it (its triangles then stay guest). */
+    uint64_t (*submit)(void *user, const R_NativeDraw *draw);
+    void *user;
+} N64cExtractRewrite;
+
+typedef struct {
+    size_t draws;     /* native draws submitted */
+    size_t covered;   /* triangle commands now drawn by them */
+    size_t kept;      /* triangle commands left to the guest */
+    uint32_t first_kept_state; /* 0 unless a kept triangle names a reason: 0x100 texture, 0x101 shift, 0x102 state */
+    bool poisoned;    /* covering stopped before the end of the root */
+    uint32_t poison_op; /* the opcode that stopped it */
+} N64cRewriteStats;
+
+/* Returns the rewritten root, or NULL when nothing was covered (the caller keeps the root it has). */
+const uintptr_t *n64c_extract_rewrite(const uintptr_t *root, const N64cExtractHooks *hooks, const N64cExtractRewrite *rw,
+                                      N64cRewriteStats *stats);
+
 #ifdef __cplusplus
 }
 #endif

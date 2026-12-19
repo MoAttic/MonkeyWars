@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_extract.h"
+#include "gfx/n64c_dl.h"
+#include "gfx/n64c_dl_tags.h"
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
@@ -114,6 +116,13 @@ typedef struct {
     float (*normals)[3];
     size_t vertex_count, vertex_capacity, index_capacity, normal_capacity;
     N64cExtractMesh *out;
+    /* The ordered rewrite (n64c_extract_rewrite): the copies' commands the open draw covers, in order. */
+    const N64cExtractRewrite *rw;
+    N64cRewriteStats *rstats;
+    uintptr_t **covered;
+    size_t covered_count, covered_capacity;
+    size_t appended; /* vertices ever appended, so a rollback can tell whether a triangle added any */
+    bool poisoned;
 } Ex;
 
 static void matrix_read(M4 m, const int32_t *a)
@@ -327,6 +336,7 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
     if (!e->open || !e->vertex_count) {
         e->open = false;
         e->vertex_count = 0;
+        e->covered_count = 0;
         return true;
     }
     R_MaterialDef def = R_MaterialDefault(texture);
@@ -376,18 +386,37 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.scissor.height = e->key.sy1 - e->key.sy0;
             d.scissor.enabled = true;
         }
-        R_NativeDraw *copy = R_NativeDrawClone(&d);
-        R_NativeDraw **grown = copy ? realloc(e->out->draws, (e->out->count + 1) * sizeof *grown) : NULL;
-        if (grown) {
-            e->out->draws = grown;
-            grown[e->out->count++] = copy;
+        if (e->rw) {
+            /* The first covered command becomes the tag of the draw, the others no-ops. A draw the store refuses leaves
+             * its commands to the guest. */
+            const uint64_t id = e->covered_count ? e->rw->submit(e->rw->user, &d) : 0;
+            if (id) {
+                e->covered[0][0] = N64C_DL_MARKER;
+                e->covered[0][1] = (uintptr_t)(N64C_DL_DRAW_BITS | (id & N64C_DL_DRAW_ID_MAX));
+                for (size_t k = 1; k < e->covered_count; k++) {
+                    e->covered[k][0] = (uintptr_t)OP_NOOP << 24;
+                    e->covered[k][1] = 0;
+                }
+                e->rstats->draws++;
+                e->rstats->covered += e->covered_count;
+            } else {
+                e->rstats->kept += e->covered_count;
+            }
         } else {
-            R_NativeDrawFree(copy);
-            ok = false;
+            R_NativeDraw *copy = R_NativeDrawClone(&d);
+            R_NativeDraw **grown = copy ? realloc(e->out->draws, (e->out->count + 1) * sizeof *grown) : NULL;
+            if (grown) {
+                e->out->draws = grown;
+                grown[e->out->count++] = copy;
+            } else {
+                R_NativeDrawFree(copy);
+                ok = false;
+            }
         }
     }
     e->open = false;
     e->vertex_count = 0;
+    e->covered_count = 0;
     return ok;
 }
 
@@ -530,6 +559,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t - ult + half) / (float)tex_h;
         e->indices[e->vertex_count] = (uint32_t)e->vertex_count;
         e->vertex_count++;
+        e->appended++;
     }
     return true;
 }
@@ -553,8 +583,54 @@ void n64c_extract_mesh_free(N64cExtractMesh *mesh)
     mesh->count = 0;
 }
 
-bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHooks *hooks, N64cExtractMesh *mesh,
-                       uint32_t *unsupported_op)
+/* A writable copy of the list at src, up to its end (a G_ENDDL or a branch). */
+static uintptr_t *copy_list(Ex *e, const uintptr_t *src)
+{
+    size_t n = 0;
+    for (;; n++) {
+        const uint32_t op = (uint32_t)(src[n * 2] >> 24) & 0xFFu;
+        if (op == OP_ENDDL || (op == OP_DL && (src[n * 2] >> 16 & 1u))) {
+            n++;
+            break;
+        }
+    }
+    uintptr_t *dst = e->rw->alloc(e->rw->user, n * 2 * sizeof *dst);
+    if (dst)
+        memcpy(dst, src, n * 2 * sizeof *dst);
+    return dst;
+}
+
+/* Ends the open draw so what follows draws after it: a command that draws or changes the target between native draws. */
+static void flush(Ex *e)
+{
+    if (e->open)
+        (void)close_draw(e, e->key.texture, e->key.combiner);
+}
+
+/* The command is a tag the game wrote (a fill, a texture rectangle, a sky fan, a flare) and not a G_SETTIMG. */
+static bool is_marker(uint32_t w0, uintptr_t w1)
+{
+    return sizeof(uintptr_t) >= 8 && w0 == 0xFD000000u && (uint64_t)w1 >> 61 != 0;
+}
+
+/* Commands that draw somewhere else or change where drawing goes and leave what the 3D draws depend on alone. */
+static bool draws_elsewhere(uint32_t op)
+{
+    switch (op) {
+    case 0xE1: case 0xF1: /* the halves of a texture rectangle or a branch */
+    case 0xE4: case 0xE5: /* texture rectangles */
+    case 0xF6:            /* fill rectangle */
+    case 0xFF: case 0xFE: /* colour and depth images */
+    case 0x21: case 0x22: /* the interpreter's frame buffer set and reset */
+        return true;
+    default:
+        return false;
+    }
+}
+
+static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks *hooks, N64cExtractMesh *mesh,
+                    uint32_t *unsupported_op, const N64cExtractRewrite *rw, N64cRewriteStats *rstats,
+                    const uintptr_t **new_root)
 {
     if (unsupported_op)
         *unsupported_op = 0;
@@ -570,6 +646,8 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
     e->hooks = hooks;
     e->out = mesh;
     e->geo = 0;
+    e->rw = rw;
+    e->rstats = rstats;
     uint32_t op = 0;
     bool ok = grow((void **)&e->mv, &e->mv_capacity, 1, sizeof *e->mv);
     if (ok) {
@@ -587,6 +665,14 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
     size_t call_count = 0, call_capacity = 0;
     const uintptr_t *cur = pairs;
     size_t cur_count = count;
+    if (e->rw) { /* every list the walk enters is a copy it may patch */
+        uintptr_t *root_copy = ok ? copy_list(e, pairs) : NULL;
+        ok = root_copy != NULL;
+        if (new_root)
+            *new_root = root_copy;
+        cur = root_copy;
+        cur_count = SIZE_MAX;
+    }
     for (size_t i = 0; ok; i++) {
         if (i >= cur_count || (uint32_t)(cur[i * 2] >> 24) == OP_ENDDL) {
             if (!call_count)
@@ -605,6 +691,17 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             if (!callee) {
                 ok = false;
                 break;
+            }
+            if (e->rw) {
+                /* Each call walks a copy of its own, so the covering of one call does not reach another call of the same
+                 * list. Without memory for the copy the call stays as the guest wrote it and covering stops. */
+                uintptr_t *callee_copy = copy_list(e, callee);
+                if (!callee_copy) {
+                    ok = false;
+                    break;
+                }
+                ((uintptr_t *)cur)[i * 2 + 1] = (uintptr_t)callee_copy;
+                callee = callee_copy;
             }
             if (!(w0 >> 16 & 1)) { /* a call comes back, a branch does not */
                 ok = grow((void **)&calls, &call_capacity, call_count + 1, sizeof *calls);
@@ -742,6 +839,44 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
         case OP_QUAD: {
             const uint32_t a[3] = {(w0 >> 16 & 0xFFu) / 2, (w0 >> 8 & 0xFFu) / 2, (w0 & 0xFFu) / 2};
             const uint32_t b[3] = {(w1 >> 16 & 0xFFu) / 2, (w1 >> 8 & 0xFFu) / 2, (w1 & 0xFFu) / 2};
+            if (e->rw) {
+                /* Cover the command when every triangle of it is modelled, else leave it to the guest after the native
+                 * draw that precedes it. A second triangle that is refused takes the first back out of the run. */
+                const uint32_t kind = op;
+                uint32_t why = 0;
+                bool good = !e->poisoned && loaded(e, a) && (kind == OP_TRI1 || loaded(e, b));
+                const size_t before = e->appended;
+                if (good)
+                    good = triangle(e, a, &why);
+                const bool added_a = e->appended != before;
+                if (good && kind != OP_TRI1) {
+                    good = triangle(e, b, &why);
+                    if (!good && added_a)
+                        e->vertex_count -= 3;
+                }
+                if (good) {
+                    if (e->open && e->covered_count == e->covered_capacity) {
+                        const size_t grown = e->covered_capacity ? e->covered_capacity * 2 : 64;
+                        uintptr_t **bigger = realloc(e->covered, grown * sizeof *bigger);
+                        if (!bigger) { /* no room to note it: the run ends and the command stays guest */
+                            e->vertex_count -= e->appended - before;
+                            good = false;
+                        } else {
+                            e->covered = bigger;
+                            e->covered_capacity = grown;
+                        }
+                    }
+                    if (good && e->open)
+                        e->covered[e->covered_count++] = (uintptr_t *)&cur[i * 2];
+                }
+                if (!good) {
+                    e->rstats->kept++;
+                    if (why && !e->rstats->first_kept_state)
+                        e->rstats->first_kept_state = why;
+                    flush(e);
+                }
+                break;
+            }
             if (!loaded(e, a) || (op != OP_TRI1 && !loaded(e, b))) {
                 ok = false;
                 break;
@@ -826,6 +961,10 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             e->combine_w1 = w1;
             break;
         case OP_SETTIMG:
+            if (e->rw && is_marker(w0, cur[i * 2 + 1])) { /* a tag the game wrote draws here, after the native draws before it */
+                flush(e);
+                break;
+            }
             e->timg_w0 = w0;
             e->timg_ptr = cur[i * 2 + 1];
             e->tex_cached = false;
@@ -852,9 +991,27 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             e->tlut_ptr = e->timg_ptr;
             e->tex_cached = false;
             break;
+        case 0x34: /* the walker's note that a texture changed */
+            e->tex_cached = false;
+            break;
         default:
+            if (e->rw && draws_elsewhere(op)) {
+                flush(e); /* what draws after it draws after the native draws before it */
+                break;
+            }
             ok = false;
             break;
+        }
+        if (!ok && e->rw) {
+            /* A command the extractor cannot follow may have changed what it tracks, so nothing after it is covered. The
+             * root goes on as the guest wrote it, and what is covered so far stays covered. */
+            if (!e->poisoned && e->rstats) {
+                e->rstats->poisoned = true;
+                e->rstats->poison_op = op;
+            }
+            e->poisoned = true;
+            ok = true;
+            flush(e);
         }
     }
     if (ok)
@@ -864,6 +1021,7 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             *unsupported_op = op;
         n64c_extract_mesh_free(mesh);
     }
+    free(e->covered);
     free(calls);
     free(e->vertices);
     free(e->indices);
@@ -873,4 +1031,26 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
     free(e->mv_known);
     free(e);
     return ok;
+}
+
+bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHooks *hooks, N64cExtractMesh *mesh,
+                       uint32_t *unsupported_op)
+{
+    return extract(pairs, count, hooks, mesh, unsupported_op, NULL, NULL, NULL);
+}
+
+const uintptr_t *n64c_extract_rewrite(const uintptr_t *root, const N64cExtractHooks *hooks, const N64cExtractRewrite *rw,
+                                      N64cRewriteStats *stats)
+{
+    N64cRewriteStats local;
+    if (!stats)
+        stats = &local;
+    *stats = (N64cRewriteStats){0};
+    if (!root || !rw || !rw->alloc || !rw->submit)
+        return NULL;
+    N64cExtractMesh unused;
+    const uintptr_t *rewritten = NULL;
+    if (!extract(root, SIZE_MAX, hooks, &unused, NULL, rw, stats, &rewritten))
+        return NULL;
+    return stats->draws ? rewritten : NULL;
 }

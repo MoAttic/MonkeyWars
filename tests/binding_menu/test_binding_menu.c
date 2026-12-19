@@ -915,6 +915,9 @@ bool NativeSettings_Restore(Com_Context *common) { (void)common; return false; }
 bool NativeSettings_Commit(Com_Context *common) { (void)common; return true; }
 void NativeSettings_Discard(Com_Context *common) { (void)common; }
 bool n64c_options_reload(void) { return true; }
+size_t n64c_language_count(void) { return 0; }
+const char *n64c_language_code(int index) { (void)index; return NULL; }
+int n64c_language_index(const char *code) { (void)code; return 0; }
 size_t n64c_base_version_count(void) { return 0; }
 const char *n64c_base_version_id(int index) { (void)index; return NULL; }
 int n64c_base_version_index(const char *id) { (void)id; return 0; }

@@ -342,7 +342,8 @@ static void rewrite_swaps_modelled_triangles_and_keeps_the_rest(void)
     const size_t call = room.count;
     emit(&room, 0xDE000000u, (uintptr_t)part.words);     /* a call of a list with a covered triangle */
     emit(&room, 0xF6000000u, 0);                          /* a fill rectangle ends that run */
-    state(&room, GEO_Z_SHADE_CULL_BACK | 0x40000u, 0xFCFFFFFFu, 0xFFFE793Cu); /* texture generation: not modelled */
+    /* a combiner that reads texel one: not modelled */
+    state(&room, GEO_Z_SHADE_CULL_BACK, 0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u, 0xFFFFFFFFu);
     const size_t kept_tri = room.count;
     emit(&room, 0x05000000u | 2u << 8 | 4u, 0);          /* refused, stays guest */
     emit(&room, 0xDF000000u, 0);
@@ -569,6 +570,51 @@ static void fog_bit_without_the_fog_blender(void)
     n64c_extract_mesh_free(&mesh);
 }
 
+/* The interpreter files a light by whole number division of its offset by 24, so a late light sent at offset 112 is light
+ * 2. Texture generation under lighting makes the coordinates from the normal against the two look at vectors. */
+static void lit_texgen_and_a_late_ambient(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48], amb[16], dir[16], off[16], lx[16], ly[16];
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractMesh mesh;
+    List l = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    light_record(off, 0, 0, 0, 0, 0, 0);
+    light_record(amb, 64, 64, 64, 0, 0, 0);
+    light_record(dir, 255, 128, 0, 0, 0, 127);
+    light_record(lx, 0, 0, 0, 127, 0, 0);
+    light_record(ly, 0, 0, 0, 0, 127, 0);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 4), 0, 0, 0, 0, 0, 0, 127, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK | 0x20000u | 0x40000u, 0xFC121824u, 0xFF33FFFFu);
+    emit(&l, 0xF5000000u, 0);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0x01000100u); /* tile 0 on, scale 0x100 in s and t */
+    emit(&l, 0xDC000000u | 1u << 19 | 0u << 8 | 0x0Au, (uintptr_t)lx);  /* look at X at offset 0 */
+    emit(&l, 0xDC000000u | 1u << 19 | 3u << 8 | 0x0Au, (uintptr_t)ly);  /* look at Y at offset 24 */
+    emit_numlights(&l, 2);
+    emit_light(&l, 0, dir);
+    emit_light(&l, 1, off);
+    emit(&l, 0xDC000000u | 1u << 19 | 14u << 8 | 0x0Au, (uintptr_t)amb); /* the ambient light at offset 112, slot 2 */
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    check(n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op), "a texture generating lit triangle extracts");
+    if (mesh.count == 1) {
+        const R_NativeDraw *d = mesh.draws[0];
+        check(fabsf(d->vertices[0].color[0] - 1.0f) < 0.01f && fabsf(d->vertices[0].color[1] - 192.0f / 255.0f) < 0.01f,
+              "the ambient light at offset 112 and the light before it light the vertex");
+        check(fabsf(d->vertices[0].uv[0] - 0.25f) < 0.01f && fabsf(d->vertices[0].uv[1] - 0.25f) < 0.01f,
+              "a normal square to both look at vectors maps to a quarter of the scaled texture");
+    } else
+        check(0, "one texture generating draw");
+    n64c_extract_mesh_free(&mesh);
+}
+
 static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t prim[4], bool *extracted, R_MaterialDef *def,
                            float color[4])
 {
@@ -749,6 +795,7 @@ int main(void)
     lit_actor_bakes_the_gbi_lights();
     lit_and_fogged();
     fog_bit_without_the_fog_blender();
+    lit_texgen_and_a_late_ambient();
     more_combiners_extract();
     viewport_movemem();
     per_draw_scissor();

@@ -142,6 +142,25 @@ typedef struct {
 
 extern uint64_t (*n64c_sky_fan_native_submit)(const N64cSkyFanSubmit *fan);
 
+/* One I4 intensity tile of a lens flare sprite and the texture rectangle the guest draws it as. The rectangle is in
+ * the RDP screen in quarter pixels, dsdx and dtdy are the texture steps with 10 fraction bits. The pixels are the
+ * tile's 4 bit intensities, high nibble first, width * height / 2 bytes. env is the guest's environment colour. The
+ * flare combiner is (env - prim) * texel + prim with alpha texel * env alpha. The game sets prim to black in the
+ * list when the native flare is on and passes no prim here, so the colour is env * texel. */
+typedef struct {
+    const uint8_t *pixels;
+    uint32_t width, height;
+    uint32_t left, top, right, bottom;
+    int32_t dsdx, dtdy;
+    uint8_t env[4];
+} N64cSkyFlareTile;
+
+/* With parts null, answers whether the renderer can draw the tile natively now (false on a widescreen picture, where
+ * the interpreter places a texture rectangle by its own rules, or for an empty tile). With parts set, registers the
+ * texture and fills the four packet parts of n64c_dl_tags.h (N64cDlTexRect) the game writes as tagged no-ops. Null in
+ * the game's own unit tests. */
+extern int (*n64c_sky_flare_native_tile)(const N64cSkyFlareTile *tile, uint64_t parts[4]);
+
 #ifdef __cplusplus
 }
 #endif

@@ -35,6 +35,18 @@ double n64c_mouse_frame_seconds(unsigned long long previous_ns, unsigned long lo
     return previous_ns && now_ns > previous_ns ? (double)(now_ns - previous_ns) / 1e9 : 0.0;
 }
 
+/* Raw input delivers fractional counts, often under one a frame at a high refresh rate. A cast to int drops every one of
+ * them, so a slow raw glide stood still and then lurched like a stick. The carry keeps the fraction until it adds up. */
+int n64c_mouse_whole_counts(double *remainder, double delta)
+{
+    const double sum = *remainder + delta;
+    const double whole = trunc(sum);
+    *remainder = sum - whole;
+    return (int)whole;
+}
+
+/* Feel kept: with acceleration off and smoothing 0 the look is the delta itself, 1 to 1 and linear. There is no clamp, no
+ * decay and no stick curve on this path. The N64 stick damping (state7EC, Graphu64_DecayToZero) is never applied to it. */
 N64cMouseLook n64c_mouse_process(N64cMouseState *state, const N64cMouseTune *tune, double dx, double dy,
                                  double seconds)
 {
@@ -53,5 +65,6 @@ N64cMouseLook n64c_mouse_process(N64cMouseState *state, const N64cMouseTune *tun
     } else {
         state->x = state->y = 0;
     }
-    return (N64cMouseLook){dx, dy * (double)tune->vertical_ratio / 100.0};
+    /* A ratio of 100 is the delta itself: multiplying and dividing by 100 would round it. */
+    return (N64cMouseLook){dx, tune->vertical_ratio == 100 ? dy : dy * (double)tune->vertical_ratio / 100.0};
 }

@@ -36,6 +36,10 @@ double n64c_mouse_smooth_window(int percent);
    not advance. A long frame keeps its real length: the smoothing window and the speed already scale with it. */
 double n64c_mouse_frame_seconds(unsigned long long previous_ns, unsigned long long now_ns);
 
+/* Whole counts of a fractional relative motion event for the integer stick path. The fraction a count has not yet
+   reached stays in *remainder, so no motion is lost. Sum of results plus the remainder equals the sum of deltas. */
+int n64c_mouse_whole_counts(double *remainder, double delta);
+
 /* One frame. dx and dy are the counts since the last frame, seconds is the frame time. The order is acceleration,
    smoothing, vertical ratio. A zero or negative frame time applies no acceleration and no smoothing. Sensitivity
    and invert belong to the caller. */

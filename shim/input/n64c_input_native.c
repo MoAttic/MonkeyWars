@@ -67,6 +67,7 @@ static struct {
     float x, y, step;
 } menu_gesture;
 static double look_pixels_x, look_pixels_y;
+static double mouse_carry_x, mouse_carry_y; /* the fraction of a count not yet handed to the integer path */
 /* look_pixels is the raw relative motion of the frame. look_moved is the same motion after the mouse processing of
    the Control Options design, section 6. mouse_cfg is the settings store read once per update. */
 static double look_moved_x, look_moved_y;
@@ -203,6 +204,7 @@ static int current_input_context(void)
 static void reset_mouse_motion_buffer(void)
 {
     n64c_in.mouse_dx = n64c_in.mouse_dy = 0;
+    mouse_carry_x = mouse_carry_y = 0;
     look_pixels_x = look_pixels_y = 0;
     look_moved_x = look_moved_y = 0;
     mouse_state = (N64cMouseState){0};
@@ -845,8 +847,9 @@ void n64c_input_event(const SDL_Event *event)
                 look_pixels_x += event->motion.xrel;
                 look_pixels_y += event->motion.yrel;
             }
-            n64c_in.mouse_dx += (int)event->motion.xrel;
-            n64c_in.mouse_dy += (int)event->motion.yrel;
+            /* Raw counts are fractional: carry the fraction, never truncate it away. */
+            n64c_in.mouse_dx += n64c_mouse_whole_counts(&mouse_carry_x, event->motion.xrel);
+            n64c_in.mouse_dy += n64c_mouse_whole_counts(&mouse_carry_y, event->motion.yrel);
         }
     }
     if (n64c_in.capture.state == 1) n64c_input_capture_event(event);

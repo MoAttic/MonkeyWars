@@ -87,6 +87,15 @@ static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
         p->panel_known = false;
         p->panel_left = p->panel_right = 0.0f;
         break;
+    case N64C_MARK_BACKDROP_BEGIN:
+        p->backdrop = true;
+        p->backdrop_top = (float)(data & 0xfffu);
+        p->backdrop_bottom = (float)(data >> 12 & 0xfffu);
+        break;
+    case N64C_MARK_BACKDROP_END:
+        p->backdrop = false;
+        p->backdrop_top = p->backdrop_bottom = 0.0f;
+        break;
     case N64C_MARK_FULL_WIDE_BEGIN: p->full_wide = true; break;
     case N64C_MARK_FULL_WIDE_END: p->full_wide = false; break;
     case N64C_MARK_MENU_ZOOM_BEGIN:

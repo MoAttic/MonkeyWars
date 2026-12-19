@@ -194,6 +194,41 @@ inline void UiCoverTarget(float target_w, float target_h, float rect[4], float u
     rect[3] = target_h;
 }
 
+// One piece of the menu's stone backdrop (the rock and the inset that plugs its lower left, which the game draws as
+// separate rectangles). Every piece goes through the same aspect cover, so the pieces keep their places in the rock: the
+// backdrop's menu rows top to bottom (of the 222 row menu surface, 284 wide) map to the reference's 240 rows and 320
+// columns, one uniform scale covers the target about the backdrop's centre, and each piece is cut to the target with its
+// texture area. Nothing stretches. False when nothing of the piece is left.
+inline bool UiPlaceBackdropPiece(float top_menu, float bottom_menu, float target_w, float target_h, float rect[4],
+                                 float uv[4])
+{
+    if (!(bottom_menu > top_menu)) {
+        top_menu = 0.0f;
+        bottom_menu = 222.0f;
+    }
+    const float top = top_menu * (240.0f / 222.0f), bottom = bottom_menu * (240.0f / 222.0f);
+    const float scale = std::max(target_w / 320.0f, target_h / (bottom - top));
+    const float cx = 160.0f, cy = (top + bottom) * 0.5f;
+    const float x0 = target_w * 0.5f + (rect[0] - cx) * scale, x1 = target_w * 0.5f + (rect[2] - cx) * scale;
+    const float y0 = target_h * 0.5f + (rect[1] - cy) * scale, y1 = target_h * 0.5f + (rect[3] - cy) * scale;
+    const float l = std::max(x0, 0.0f), r = std::min(x1, target_w), t = std::max(y0, 0.0f), b = std::min(y1, target_h);
+    if (!(x1 > x0) || !(y1 > y0) || !(r > l) || !(b > t))
+        return false;
+    if (uv) {
+        const float du = uv[2] - uv[0], dv = uv[3] - uv[1];
+        const float u0 = uv[0], v0 = uv[1];
+        uv[0] = u0 + du * (l - x0) / (x1 - x0);
+        uv[2] = u0 + du * (r - x0) / (x1 - x0);
+        uv[1] = v0 + dv * (t - y0) / (y1 - y0);
+        uv[3] = v0 + dv * (b - y0) / (y1 - y0);
+    }
+    rect[0] = l;
+    rect[1] = t;
+    rect[2] = r;
+    rect[3] = b;
+    return true;
+}
+
 // A HUD element anchored to the top or bottom view edge moves out into the margin that a narrow target leaves above and
 // below the centred 4:3 band, by the margin's height (the vertical counterpart of the left and right pillar shift), and
 // is cut to the target with its texture area. False when nothing is left.
@@ -231,6 +266,8 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
         return false;
     const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);
     const bool zoomed = place && place->menu_zoom && place->zoom > 0.0f && place->zoom != 1.0f;
+    if (place && place->backdrop && !fill)
+        return UiPlaceBackdropPiece(place->backdrop_top, place->backdrop_bottom, target_w, target_h, rect, uv);
     if (!place || place->full_wide || (k == 1.0f && ky == 1.0f && !zoomed)) {
         const float sx = target_w / ref_w, sy = target_h / ref_h;
         rect[0] *= sx;

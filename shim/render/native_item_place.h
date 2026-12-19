@@ -37,6 +37,8 @@ enum {
     N64C_MARK_HUD_PANEL_RIGHT_BEGIN = 21,
     N64C_MARK_HUD_TOP_BEGIN = 27,
     N64C_MARK_HUD_BOTTOM_BEGIN = 28,
+    N64C_MARK_BACKDROP_BEGIN = 29, /* data: the menu rows the backdrop covers, top in bits 0 to 11, bottom in 12 to 23 */
+    N64C_MARK_BACKDROP_END = 30,
     N64C_MARK_PANEL_BEGIN_BASE = 0x200,
     N64C_MARK_PANEL_SLOTS = 64
 };
@@ -50,6 +52,9 @@ typedef struct {
     bool hud_panel;      /* the HUD element was declared inside a split screen panel */
     bool full_wide;      /* a full screen quad, which keeps the whole picture as its reference */
     bool menu_zoom;      /* inside a menu zoom section */
+    bool backdrop;       /* inside a backdrop span: every piece is placed through one aspect cover */
+    float backdrop_top;  /* the menu rows (of 222) the backdrop's pieces together cover */
+    float backdrop_bottom;
     int16_t panel_slot;  /* the open panel's slot in the run's panel table, -1 when none */
     bool panel_known;    /* the open panel's span came with its begin tag */
     float panel_left;    /* the open panel's left and right edge in the colour image's pixels, when panel_known */

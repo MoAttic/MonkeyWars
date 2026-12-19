@@ -29,6 +29,8 @@ constexpr uintptr_t kMenuCoverBegin = 24, kMenuCoverEnd = 25;
 constexpr uintptr_t kRockSkipBegin = 26;
 // A HUD span anchored to the top or the bottom view edge (the vertical counterpart of kHudLeftBegin and kHudRightBegin).
 constexpr uintptr_t kHudTopBegin = 27, kHudBottomBegin = 28;
+// The pieces of the menu's stone backdrop, placed together through one aspect cover (native_ui_place.h).
+constexpr uintptr_t kBackdropBegin = 29, kBackdropEnd = 30;
 
 // The Controller Pak part markers (N64C_PAK_PART_MARKER in n64c_pak_part.h) own [kPakPartFirst, kPanelBeginBase).
 // The panel begin markers name a slot of the run's panel table above them.
@@ -40,7 +42,8 @@ constexpr unsigned kPanelSlots = 64;
 // the two halves of a colour fill the game tagged in its list (n64c_dl_tags.h): the top two bits of its payload name the
 // half, so the payload sits above every other one on a 64 bit host and no span shares a value with it.
 enum class MarkerKind {
-    None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart, NativeFill, RockSkip
+    None, Hud, Border, World, Weapon, FullWide, MenuZoom, Panel, MenuFont, MenuCover, PakPart, NativeFill, RockSkip,
+    Backdrop
 };
 
 struct MarkerPayload {
@@ -54,6 +57,7 @@ constexpr MarkerPayload kMarkerPayloads[] = {
     {kHudPanelLeftBegin, MarkerKind::Hud},     {kHudPanelRightBegin, MarkerKind::Hud},
     {kHudEnd, MarkerKind::Hud},                {kBorderLeftBegin, MarkerKind::Border},
     {kHudTopBegin, MarkerKind::Hud},           {kHudBottomBegin, MarkerKind::Hud},
+    {kBackdropBegin, MarkerKind::Backdrop},    {kBackdropEnd, MarkerKind::Backdrop},
     {kBorderRightBegin, MarkerKind::Border},   {kBorderTopBegin, MarkerKind::Border},
     {kBorderBottomBegin, MarkerKind::Border},  {kBorderEnd, MarkerKind::Border},
     {kWorldBegin, MarkerKind::World},          {kWorldEnd, MarkerKind::World},

@@ -41,6 +41,7 @@ extern int n64c_enhanced_menus(void);
 /* The mark of the string the menu serves for a string id (n64c_prompt_marks.h), 0 when it has none. */
 extern int n64c_frontend_mark(int string_id, N64cPromptMark *out);
 #include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/NATIVE_SPAN.H"
 #include "ui/n64c_pak_part.h"
 #include "ui/n64c_panel_shadow.h"
 static int drawingSelection;
@@ -897,6 +898,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
 #else
             Gfx *rockCommand = g_displayListCursor;
 #endif
+            /* The rock and its lower left inset are one backdrop: the span tells the native list to place both through
+               one aspect cover of the menu rows 18 to 201, so the inset stays on its place in the rock at any target. */
+            NATIVE_SPAN(N64C_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
             Combine_BindImageTexture(GUEST_PTR(rockTexture, void *));
             Rect_DrawRect(0.0f, 18.0f, 0.0f, 284.0f, 183.0f, 0xFFFFFFFFu);
 #if __SIZEOF_POINTER__ > 4
@@ -908,12 +912,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
 #endif
             {
                 s32 insetTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1);
-#if __SIZEOF_POINTER__ > 4
-                /* The cartridge plugs its console opening with this inset. The native rock covers the whole target, so
-                   there is no opening to plug, and the inset came out as a faint dark square in the lower left of the
-                   rock. It is not drawn. */
-                insetTexture = 0;
-#endif
                 if (insetTexture) {
 #if __SIZEOF_POINTER__ > 4
                     Gfx *insetCommand = GUEST_GET(g_displayListCursor, Gfx *);
@@ -931,6 +929,7 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
 #endif
                 }
             }
+            NATIVE_SPAN(N64C_MARK_BACKDROP_END, 0);
             texture = Node_GetImageTexture(widget->image, 1);
         }
     }

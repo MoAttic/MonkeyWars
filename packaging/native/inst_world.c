@@ -319,6 +319,306 @@ done:
     return result;
 }
 
+int inst_world_sprite_block(const uint8_t *world, size_t size, size_t index, uint8_t **owned, const uint8_t **bundle,
+                            size_t *bundle_size) {
+    const uint8_t *sprites, *entry;
+    size_t sprites_size, entry_size;
+    *owned = NULL;
+    if (section_count(world, size) <= INST_WORLD_GROUP_SPRITES ||
+        !section(world, size, INST_WORLD_GROUP_SPRITES, &sprites, &sprites_size) ||
+        !section(sprites, sprites_size, index, &entry, &entry_size) || !entry_size)
+        return -1;
+    *bundle = inst_rnc_unpack_block(entry, entry_size, owned, bundle_size);
+    return *bundle ? 0 : -1;
+}
+
+/* A sprite's tiles: columns of 32 pixels whose last is the rest of the width rounded up to 16, rows of 32 pixels whose
+ * last is the rest of the height. Every one of the 69 sprites of the cartridge is tiled so. */
+enum { SPRITE_TILE = 32, SPRITE_TILES = 64, SPRITE_FRAMES = 4096 };
+
+static size_t tile_widths(unsigned width, unsigned *out) {
+    size_t n = 0;
+    for (unsigned left = width; left;) {
+        unsigned take = left < SPRITE_TILE ? left : SPRITE_TILE;
+        if (n == SPRITE_TILES)
+            return 0;
+        out[n++] = (take + 15) / 16 * 16;
+        left -= take;
+    }
+    return n;
+}
+
+static size_t tile_heights(unsigned height, unsigned *out) {
+    size_t n = 0;
+    for (unsigned left = height; left;) {
+        unsigned take = left < SPRITE_TILE ? left : SPRITE_TILE;
+        if (n == SPRITE_TILES)
+            return 0;
+        out[n++] = take;
+        left -= take;
+    }
+    return n;
+}
+
+static unsigned half_word(const uint8_t *p) {
+    return (unsigned)p[0] << 8 | p[1];
+}
+
+/* One frame's grid: header, then each tile as its width, height, colour words (kind 0) and opacity nibbles. Returns the
+ * file of the frame and the position after the grid. */
+static int sprite_frame_export(const uint8_t *b, size_t n, size_t grid, unsigned tag, InstWorldFile *file, size_t *end) {
+    unsigned wd[SPRITE_TILES], ht[SPRITE_TILES];
+    if (grid > n || n - grid < 8)
+        return -1;
+    unsigned cols = half_word(b + grid), rows = half_word(b + grid + 2), width = half_word(b + grid + 4),
+             height = half_word(b + grid + 6);
+    size_t nc = tile_widths(width, wd), nr = tile_heights(height, ht);
+    if (!nc || !nr || nc != cols || nr != rows || width > INST_PNG_MAX_SIDE || height > INST_PNG_MAX_SIDE)
+        return -1;
+    size_t tiled = 0, pad_width, pad_unit = tag ? 1 : 3, pos = grid + 8, zero_count = 0, zero_cap = 0;
+    for (size_t c = 0; c < nc; ++c)
+        tiled += wd[c];
+    pad_width = tiled - width;
+    uint8_t *canvas = calloc((size_t)width * height, 4), *pad = calloc(pad_width * height * pad_unit + 1, 1);
+    uint32_t *zeros = NULL;
+    int result = -1;
+    bool padded = false;
+    if (!canvas || !pad)
+        goto done;
+    for (size_t r = 0; r < nr; ++r)
+        for (size_t c = 0; c < nc; ++c) {
+            if (n - pos < 8 || word(b + pos) != wd[c] || word(b + pos + 4) != ht[r])
+                goto done;
+            size_t area = (size_t)wd[c] * ht[r], bytes = tag ? area / 2 : area * 2 + area / 2;
+            if (bytes > n - pos - 8)
+                goto done;
+            const uint8_t *pixels = b + pos + 8, *opacity = pixels + (tag ? 0 : area * 2);
+            for (size_t k = 0; k < area; ++k) {
+                size_t x = c * SPRITE_TILE + k % wd[c], y = r * SPRITE_TILE + k / wd[c];
+                unsigned alpha = k & 1 ? opacity[k >> 1] & 15u : opacity[k >> 1] >> 4;
+                unsigned colour = tag ? 0 : half_word(pixels + 2 * k);
+                if (x < width) {
+                    uint8_t *px = canvas + (y * width + x) * 4;
+                    px[0] = tag ? 255 : widen(colour >> 11 & 31);
+                    px[1] = tag ? 255 : widen(colour >> 6 & 31);
+                    px[2] = tag ? 255 : widen(colour >> 1 & 31);
+                    px[3] = (uint8_t)(alpha * 17);
+                    if (!tag && !(colour & 1)) {
+                        if (zero_count == zero_cap) {
+                            zero_cap = zero_cap ? 2 * zero_cap : 64;
+                            uint32_t *more = realloc(zeros, zero_cap * sizeof *zeros);
+                            if (!more)
+                                goto done;
+                            zeros = more;
+                        }
+                        zeros[zero_count++] = (uint32_t)(y * width + x);
+                    }
+                } else {
+                    uint8_t *px = pad + (y * pad_width + (x - width)) * pad_unit;
+                    if (!tag) {
+                        px[0] = (uint8_t)(colour >> 8);
+                        px[1] = (uint8_t)colour;
+                    }
+                    px[pad_unit - 1] = (uint8_t)alpha;
+                    padded |= colour || alpha;
+                }
+            }
+            pos += 8 + bytes;
+        }
+    InstPng image = {.width = width, .height = height, .depth = 8, .type = INST_PNG_RGBA, .stride = 4 * (size_t)width,
+                     .rows = canvas};
+    uint8_t *extra = NULL;
+    if (zero_count || padded) {
+        image.extra_size = 4 + 4 * zero_count + (padded ? pad_width * height * pad_unit : 0);
+        extra = malloc(image.extra_size);
+        if (!extra)
+            goto done;
+        put32(extra, (uint32_t)zero_count);
+        for (size_t i = 0; i < zero_count; ++i)
+            put32(extra + 4 + 4 * i, zeros[i]);
+        if (padded)
+            memcpy(extra + 4 + 4 * zero_count, pad, pad_width * height * pad_unit);
+        image.extra = extra;
+    }
+    result = inst_png_write(&image, &file->data, &file->size);
+    free(extra);
+    *end = pos;
+done:
+    free(canvas);
+    free(pad);
+    free(zeros);
+    return result;
+}
+
+void inst_world_sprite_files_free(InstWorldSpriteFiles *files) {
+    for (size_t i = 0; files->file && i < files->frames; ++i)
+        free(files->file[i].data);
+    free(files->file);
+    free(files->tags);
+    *files = (InstWorldSpriteFiles){0};
+}
+
+int inst_world_sprite_export(const uint8_t *bundle, size_t size, InstWorldSpriteFiles *out) {
+    *out = (InstWorldSpriteFiles){0};
+    if (size < 8 || word(bundle + 4) || (size_t)half_word(bundle) == 0 || half_word(bundle) > SPRITE_FRAMES ||
+        size - 8 < 8 * (size_t)half_word(bundle))
+        return -1;
+    out->id = (uint16_t)half_word(bundle + 2);
+    size_t frames = half_word(bundle), pos = 8 + 8 * frames;
+    out->tags = calloc(frames, 1);
+    out->file = calloc(frames, sizeof *out->file);
+    if (!out->tags || !out->file)
+        goto fail;
+    out->frames = frames;
+    for (size_t f = 0; f < frames; ++f) {
+        const uint8_t *entry = bundle + 8 + 8 * f;
+        if (entry[4] > 1 || entry[5] || entry[6] || entry[7] || word(entry) != pos)
+            goto fail;
+        out->tags[f] = entry[4];
+        if (sprite_frame_export(bundle, size, pos, entry[4], &out->file[f], &pos))
+            goto fail;
+    }
+    if (pos != size)
+        goto fail;
+    return 0;
+fail:
+    inst_world_sprite_files_free(out);
+    return -1;
+}
+
+/* One frame's grid bytes from its PNG, in a new buffer. */
+static int sprite_frame_import(const InstWorldFile *file, unsigned tag, uint8_t **out, size_t *out_size) {
+    unsigned wd[SPRITE_TILES], ht[SPRITE_TILES];
+    InstPng image;
+    *out = NULL;
+    if (inst_png_read(file->data, file->size, &image))
+        return -1;
+    int result = -1;
+    uint8_t *flags = NULL, *grid = NULL;
+    unsigned width = image.width, height = image.height;
+    size_t nc = tile_widths(width, wd), nr = tile_heights(height, ht), tiled = 0;
+    if ((image.type != INST_PNG_RGBA && image.type != INST_PNG_RGB) || image.depth != 8 || !nc || !nr)
+        goto done;
+    for (size_t c = 0; c < nc; ++c)
+        tiled += wd[c];
+    size_t pad_width = tiled - width, pad_unit = tag ? 1 : 3, pad_bytes = pad_width * height * pad_unit, channels = image.type == INST_PNG_RGBA ? 4 : 3;
+    size_t zero_count = 0;
+    const uint8_t *pad = NULL;
+    flags = calloc((size_t)width * height / 8 + 1, 1);
+    if (!flags)
+        goto done;
+    if (image.extra) {
+        if (image.extra_size < 4 || (zero_count = word(image.extra)) > (image.extra_size - 4) / 4 ||
+            (tag && zero_count) || (image.extra_size - 4 - 4 * zero_count != 0 && image.extra_size - 4 - 4 * zero_count != pad_bytes))
+            goto done;
+        for (size_t i = 0; i < zero_count; ++i) {
+            size_t at = word(image.extra + 4 + 4 * i);
+            if (at >= (size_t)width * height)
+                goto done;
+            flags[at / 8] |= (uint8_t)(1u << (at % 8));
+        }
+        if (image.extra_size - 4 - 4 * zero_count == pad_bytes && pad_bytes)
+            pad = image.extra + 4 + 4 * zero_count;
+    }
+    size_t total = 8;
+    for (size_t r = 0; r < nr; ++r)
+        for (size_t c = 0; c < nc; ++c) {
+            size_t area = (size_t)wd[c] * ht[r];
+            total += 8 + (tag ? area / 2 : area * 2 + area / 2);
+        }
+    grid = malloc(total);
+    if (!grid)
+        goto done;
+    size_t pos = 8;
+    grid[0] = (uint8_t)(nc >> 8);
+    grid[1] = (uint8_t)nc;
+    grid[2] = (uint8_t)(nr >> 8);
+    grid[3] = (uint8_t)nr;
+    grid[4] = (uint8_t)(width >> 8);
+    grid[5] = (uint8_t)width;
+    grid[6] = (uint8_t)(height >> 8);
+    grid[7] = (uint8_t)height;
+    for (size_t r = 0; r < nr; ++r)
+        for (size_t c = 0; c < nc; ++c) {
+            size_t area = (size_t)wd[c] * ht[r];
+            put32(grid + pos, wd[c]);
+            put32(grid + pos + 4, ht[r]);
+            uint8_t *pixels = grid + pos + 8, *opacity = pixels + (tag ? 0 : area * 2);
+            memset(opacity, 0, area / 2);
+            for (size_t k = 0; k < area; ++k) {
+                size_t x = c * SPRITE_TILE + k % wd[c], y = r * SPRITE_TILE + k / wd[c];
+                unsigned colour = 0, alpha;
+                if (x < width) {
+                    const uint8_t *px = image.rows + (y * width + x) * channels;
+                    alpha = channels == 4 ? px[3] : 255;
+                    size_t at = y * width + x;
+                    colour = (unsigned)(px[0] >> 3) << 11 | (unsigned)(px[1] >> 3) << 6 | (unsigned)(px[2] >> 3) << 1 |
+                             ((flags[at / 8] >> (at % 8) & 1) ? 0u : 1u);
+                    alpha = (alpha + 8) / 17;
+                } else {
+                    const uint8_t *px = pad ? pad + (y * pad_width + (x - width)) * pad_unit : NULL;
+                    alpha = px ? px[pad_unit - 1] : 0;
+                    colour = px && !tag ? (unsigned)px[0] << 8 | px[1] : 0;
+                }
+                if (!tag) {
+                    pixels[2 * k] = (uint8_t)(colour >> 8);
+                    pixels[2 * k + 1] = (uint8_t)colour;
+                }
+                opacity[k >> 1] = (uint8_t)(opacity[k >> 1] | (k & 1 ? (alpha > 15 ? 15 : alpha) : (alpha > 15 ? 15 : alpha) << 4));
+            }
+            pos += 8 + (tag ? area / 2 : area * 2 + area / 2);
+        }
+    *out = grid;
+    *out_size = total;
+    grid = NULL;
+    result = 0;
+done:
+    free(flags);
+    free(grid);
+    inst_png_free(&image);
+    return result;
+}
+
+int inst_world_sprite_import(const InstWorldSpriteFiles *in, uint8_t **bundle, size_t *size) {
+    *bundle = NULL;
+    *size = 0;
+    if (!in->frames || in->frames > SPRITE_FRAMES || !in->file || !in->tags)
+        return -1;
+    uint8_t **grids = calloc(in->frames, sizeof *grids);
+    size_t *sizes = calloc(in->frames, sizeof *sizes), total = 8 + 8 * in->frames;
+    int result = -1;
+    if (!grids || !sizes)
+        goto done;
+    for (size_t f = 0; f < in->frames; ++f) {
+        if (in->tags[f] > 1 || sprite_frame_import(&in->file[f], in->tags[f], &grids[f], &sizes[f]))
+            goto done;
+        total += sizes[f];
+    }
+    uint8_t *out = calloc(total, 1);
+    if (!out)
+        goto done;
+    out[0] = (uint8_t)(in->frames >> 8);
+    out[1] = (uint8_t)in->frames;
+    out[2] = (uint8_t)(in->id >> 8);
+    out[3] = (uint8_t)in->id;
+    size_t pos = 8 + 8 * in->frames;
+    for (size_t f = 0; f < in->frames; ++f) {
+        put32(out + 8 + 8 * f, (uint32_t)pos);
+        out[8 + 8 * f + 4] = in->tags[f];
+        memcpy(out + pos, grids[f], sizes[f]);
+        pos += sizes[f];
+    }
+    *bundle = out;
+    *size = total;
+    result = 0;
+done:
+    for (size_t f = 0; grids && f < in->frames; ++f)
+        free(grids[f]);
+    free(grids);
+    free(sizes);
+    return result;
+}
+
 int inst_world_audit(const uint8_t *world, size_t size, InstWorldAudit *audit) {
     *audit = (InstWorldAudit){0};
     if (size < 8)

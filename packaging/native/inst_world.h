@@ -124,6 +124,59 @@ int inst_world_texture_import(const InstWorldTextureFiles *in, uint8_t **block, 
 void inst_world_texture_files_free(InstWorldTextureFiles *files);
 
 /**
+ * Gives the unpacked bytes of one entry of the world's sprite group.
+ *
+ * @param world The slice's bytes, big endian.
+ * @param size The slice's length.
+ * @param index The entry, 0 to the group's count.
+ * @param owned Receives a malloc'd buffer the caller frees, or NULL when the entry was no RNC stream.
+ * @param bundle Receives the entry's unpacked bytes.
+ * @param bundle_size Receives their length.
+ * @return 0 on success, -1 for an index or an entry that does not read.
+ */
+int inst_world_sprite_block(const uint8_t *world, size_t size, size_t index, uint8_t **owned, const uint8_t **bundle,
+                            size_t *bundle_size);
+
+/* A sprite bundle as the files that stand for it: one RGBA PNG for each frame, as wide and high as the picture is. The
+ * bundle's id, its frame count and the kind of each frame (0 colour with opacity, 1 opacity only) are kept as they are.
+ * What the picture does not show, the low bit of each colour and the padding columns of the tiles, rides in a private
+ * chunk of the PNG and is only there when it is not the usual. */
+typedef struct {
+    uint16_t id;
+    size_t frames;
+    uint8_t *tags;
+    InstWorldFile *file;
+} InstWorldSpriteFiles;
+
+/**
+ * Turns an unpacked sprite bundle into editable PNG files.
+ *
+ * @param bundle The unpacked bundle.
+ * @param size Its length.
+ * @param out Receives the files, released with inst_world_sprite_files_free.
+ * @return 0 on success, -1 for a bundle whose frames are not laid out back to back in the tiling the game's tool uses.
+ */
+int inst_world_sprite_export(const uint8_t *bundle, size_t size, InstWorldSpriteFiles *out);
+
+/**
+ * Builds the unpacked sprite bundle back from its files, whatever has been edited in them.
+ *
+ * @param in The files.
+ * @param bundle Receives the bundle, a malloc'd buffer the caller frees.
+ * @param size Receives its length.
+ * @return 0 on success, -1 when a file is damaged, is not RGB or RGBA of 8 bits, is wider or higher than a bundle holds
+ *         or carries a private chunk that does not fit its size.
+ */
+int inst_world_sprite_import(const InstWorldSpriteFiles *in, uint8_t **bundle, size_t *size);
+
+/**
+ * Releases exported sprite files.
+ *
+ * @param files The files, may be empty.
+ */
+void inst_world_sprite_files_free(InstWorldSpriteFiles *files);
+
+/**
  * Reads the shape of one unpacked texture resource.
  *
  * @param block The unpacked bytes.

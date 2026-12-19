@@ -290,6 +290,52 @@ int main(int argc, char **argv) {
         R_NativeDrawFree(back_draw);
         R_NativeDrawFree(glyph_draw);
     }
+    /* A lit quad. One point light 1 unit above the quad's middle, radius 2, falloff 2, over a grey surface of 0.4. At the
+     * pixel under x = -0.496 the light is 1.118 away and 0.894 along the normal: attenuation (1 - 1.118 / 2)^2 = 0.1945,
+     * diffuse 0.22 + 0.78 * 0.894 = 0.917, so the colour is 0.4 + (0.4 * 0.85 + 0.15) * 0.1945 * 0.917 = 0.487, which is 124.
+     * The unlit quad beside it stays 0.4, which is 102. */
+    const float grey[4] = {0.4f, 0.4f, 0.4f, 1.0f};
+    Quad lit_quad, plain_quad;
+    make_quad(&lit_quad, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, grey);
+    make_quad(&plain_quad, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, grey);
+    const float up[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    R_NativeDraw lit_draw, plain_draw;
+    fill_draw(&lit_draw, &lit_quad, flat);
+    fill_draw(&plain_draw, &plain_quad, flat);
+    lit_draw.normals = up;
+    lit_draw.lit = true;
+    /* The lights live in the space the model matrix writes. The quad is scaled by 100 into game sized units, the projection
+     * shrinks it back, and every distance below is the earlier one times 100. The shadow margins are in those units. */
+    lit_draw.model[0] = lit_draw.model[5] = lit_draw.model[10] = 100.0f;
+    lit_draw.projection[0] = lit_draw.projection[5] = lit_draw.projection[10] = 0.01f;
+    const R_PointLight lamp = {{0, 0, 100}, 0.005f, {1, 1, 1}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f};
+    const R_LightSet lamps = {.lights = &lamp, .light_count = 1, .world_light_count = 1};
+    R_NativeBuildSetLights(&build, &lamps);
+    const R_NativeDraw *lit_pair[2] = {&lit_draw, &plain_draw};
+    snprintf(path, sizeof(path), "%s-lit.ppm", argv[1]);
+    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        expect_pixel(pixels, w, 64, 128, 124, 124, 124, 3, "the lit quad is brighter near the light");
+        expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad beside it keeps its colour");
+        free(pixels);
+    }
+    /* A shadow caster between the light and the surface darkens a light that asks for shadows. */
+    const R_PointLight shadowing = {{0, 0, 100}, 0.005f, {1, 1, 1}, 1.0f, 2.0f, 1.0f, 0.22f, 0.42f};
+    /* A caster of radius 30 half way between the light and the pixel under x = -49.6, almost on the ray: it is inside the
+     * full shadow disc, so the light's share is cut to 0.22 and the colour falls from 124 to about 107. */
+    const R_ShadowCaster blocker = {{-25.0f, 0.0f, 50.0f}, 30.0f};
+    const R_LightSet shadowed = {.lights = &shadowing, .light_count = 1, .world_light_count = 1, .casters = &blocker,
+                                 .caster_count = 1};
+    R_NativeBuildSetLights(&build, &shadowed);
+    snprintf(path, sizeof(path), "%s-shadow.ppm", argv[1]);
+    pixels = render(&build, lit_pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    if (pixels) {
+        const unsigned char *under = pixels + ((size_t)128 * w + 64) * 3u;
+        check(under[0] >= 104 && under[0] <= 110, "a shadow caster cuts the light's share of the lit quad to about a fifth");
+        expect_pixel(pixels, w, 190, 128, 102, 102, 102, 2, "the unlit quad is not shadowed");
+        free(pixels);
+    }
+    R_NativeBuildSetLights(&build, NULL);
 
     R_NativeBuildRelease(&build);
     R_RegistryClear();

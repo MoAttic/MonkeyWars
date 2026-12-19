@@ -4,11 +4,24 @@ layout(location = 0) in vec4 vertex_color;
 layout(location = 1) in vec2 vertex_uv;
 layout(location = 2) in float vertex_depth;
 layout(location = 3) in float vertex_fog;
+layout(location = 4) in vec3 vertex_world;
+layout(location = 5) in vec3 vertex_normal;
 layout(set = 2, binding = 0) uniform sampler2D color_texture;
+/* The frame's point lights, three vec4 each (position and one over radius, colour and intensity, falloff and shadow flags
+ * and wrap and spec scale), and its shadow casters, one vec4 each (position and radius). Neither has a fixed count. */
+layout(set = 2, binding = 1, std430) readonly buffer Lights {
+    vec4 data[];
+} lights;
+layout(set = 2, binding = 2, std430) readonly buffer Casters {
+    vec4 data[];
+} casters;
 layout(set = 3, binding = 0, std140) uniform Material {
     vec4 parameters;
     vec4 fog_color;
     vec4 combiner;
+    vec4 light_info;  /* x lit, w weapon pass */
+    vec4 camera_pos;
+    vec4 counts;      /* the lights that shine on this pass, then the casters, each as low 16 bits then high bits */
 } material;
 layout(location = 0) out vec4 output_color;
 /* The N64's three point filter, as the interpreter has it. The sampler is by point when this runs. */
@@ -70,6 +83,124 @@ vec4 glyph_color() {
     float out_a = min(fg + shadow, 1.0);
     return vec4(vertex_color.rgb * fg, out_a);
 }
+/* The interpreter's dynamic light shading, the same maths on a count that has no limit. */
+vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
+    /* A count rides as its low and high 16 bits, each exact in a float, so a count is exact however large it is. */
+    int lightCount = int(material.counts.y) * 65536 + int(material.counts.x);
+    int casterCount = int(material.counts.w) * 65536 + int(material.counts.z);
+    bool weaponPass = material.light_info.w > 0.5;
+    if (!weaponPass) {
+        bool reached = false;
+        for (int i = 0; i < lightCount; ++i) {
+            vec4 posRad = lights.data[i * 3];
+            vec3 toLight = posRad.xyz - worldPos;
+            float reach = posRad.w;
+            if (dot(toLight, toLight) * reach * reach < 1.0) {
+                reached = true;
+                break;
+            }
+        }
+        if (!reached) return baseColor;
+    }
+    float nlen2 = dot(worldNrm, worldNrm);
+    if (nlen2 < 0.01) return baseColor;
+    vec3 N = worldNrm * inversesqrt(nlen2);
+    vec3 V = (weaponPass && lightCount > 0) ? normalize(material.camera_pos.xyz - worldPos) : vec3(0.0);
+    vec3 litAdd = vec3(0.0);
+    vec3 litFlash = vec3(0.0);
+    float backShadow = 1.0;
+    for (int i = 0; i < lightCount; ++i) {
+        vec4 posRad = lights.data[i * 3];
+        vec4 colInt = lights.data[i * 3 + 1];
+        vec4 lp = lights.data[i * 3 + 2];
+        vec3 Lvec = posRad.xyz - worldPos;
+        float invRad = posRad.w;
+        float dist2 = dot(Lvec, Lvec);
+        if (dist2 * invRad * invRad < 1.0) {
+            float invDist = inversesqrt(max(dist2, 1e-6));
+            float dist = dist2 * invDist;
+            vec3 L = Lvec * invDist;
+            float linAtt = max(1.0 - dist * invRad, 0.0);
+            float hasParams = step(0.01, lp.x);
+            float falloffExp = mix(2.0, lp.x, hasParams);
+            float castShadow = mix(1.0, mod(lp.y, 2.0), hasParams);
+            float gunFlash = (weaponPass && hasParams > 0.5 && lp.y > 1.5) ? 1.0 : 0.0;
+            float wrapFloor = mix(0.22, lp.z, hasParams);
+            float specScale = mix(0.42, lp.w, hasParams);
+            float att = (linAtt > 0.0) ? pow(max(linAtt, 1e-6), falloffExp) : 0.0;
+            float ndotl = dot(N, L);
+            if (ndotl > 0.0) {
+                float shadow = 1.0;
+                if (castShadow > 0.5 && !weaponPass && casterCount > 0) {
+                    for (int c = 0; c < casterCount; ++c) {
+                        vec4 caster = casters.data[c];
+                        vec3 oc = caster.xyz - worldPos;
+                        float proj = dot(oc, L);
+                        if (proj > 2.0 && proj < dist - 2.0) {
+                            float perp2 = max(dot(oc, oc) - proj * proj, 0.0);
+                            float cr = caster.w;
+                            float innerR = cr * 0.65;
+                            float softW = max(cr * 0.60, 1.0);
+                            float maxR = innerR + softW;
+                            if (perp2 < maxR * maxR) {
+                                if (perp2 <= innerR * innerR) {
+                                    shadow *= 0.22;
+                                } else {
+                                    float soft = clamp((sqrt(perp2) - innerR) / softW, 0.0, 1.0);
+                                    shadow *= mix(0.22, 1.0, soft);
+                                }
+                            }
+                        }
+                    }
+                }
+                float diff = wrapFloor + (1.0 - wrapFloor) * ndotl;
+                float diffScale = weaponPass ? mix(0.28, 0.62, gunFlash) : 1.0;
+                vec3 lit = colInt.rgb * (colInt.w * att * diff * shadow * diffScale);
+                if (weaponPass) {
+                    vec3 H = normalize(L + V);
+                    float nh = max(dot(N, H), 0.0);
+                    float nh2 = nh * nh;
+                    float nh4 = nh2 * nh2;
+                    float nh8 = nh4 * nh4;
+                    float specInt = min(colInt.w, 1.5);
+                    float spec = (nh8 * nh8) * specScale * 0.45 * att * specInt;
+                    lit += colInt.rgb * spec;
+                }
+                if (gunFlash > 0.5) litFlash += lit; else litAdd += lit;
+            } else {
+                if (wrapFloor > 0.5 && ndotl > -0.18) {
+                    float graze = clamp((ndotl + 0.18) / 0.18, 0.0, 1.0);
+                    float grazeScale = weaponPass ? mix(0.28, 0.62, gunFlash) : 1.0;
+                    vec3 grazeLit = colInt.rgb * (colInt.w * att * wrapFloor * 0.55 * graze * grazeScale);
+                    if (gunFlash > 0.5) litFlash += grazeLit; else litAdd += grazeLit;
+                } else if (castShadow > 0.5) {
+                    float darkScale = weaponPass ? 0.38 : 0.22;
+                    float dark = clamp((-ndotl) * att * colInt.w * darkScale, 0.0, 0.36);
+                    backShadow = min(backShadow, 1.0 - dark);
+                }
+            }
+        }
+    }
+    if (weaponPass) {
+        float gunKey = dot(N, vec3(0.350374, 0.820876, 0.450481));
+        float gunShade = mix(0.84, 1.08, clamp(gunKey * 0.5 + 0.5, 0.0, 1.0));
+        baseColor *= gunShade;
+        float wpPeak = max(litAdd.r, max(litAdd.g, litAdd.b));
+        if (wpPeak > 0.0001) {
+            float wpCap = 0.52;
+            float wpSoft = (wpPeak * wpCap) / (wpCap + wpPeak);
+            litAdd *= (wpSoft / wpPeak);
+        }
+        float flPeak = max(litFlash.r, max(litFlash.g, litFlash.b));
+        if (flPeak > 0.0001) {
+            float flCap = 0.46;
+            float flSoft = (flPeak * flCap) / (flCap + flPeak);
+            litFlash *= (flSoft / flPeak);
+        }
+        return clamp(baseColor * backShadow + (baseColor * 0.90 + vec3(0.08)) * (litAdd + litFlash), 0.0, 1.0);
+    }
+    return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);
+}
 void main() {
     if (material.combiner.x > 3.5) {
         /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
@@ -89,6 +220,8 @@ void main() {
     }
     if (material.parameters.y > 0.5 && shaded.a < material.parameters.x)
         discard;
+    if (material.light_info.x > 0.5)
+        shaded.rgb = apply_lights(shaded.rgb, vertex_world, vertex_normal);
     if (material.fog_color.a > 0.5) {
         float factor;
         if (material.fog_color.a > 1.5) {

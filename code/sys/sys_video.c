@@ -32,6 +32,17 @@ static SDL_GPUTransferBuffer *vertex_transfer;
 static SDL_GPUTransferBuffer *index_transfer;
 static uint32_t vertex_capacity;
 static uint32_t index_capacity;
+/* The lit passes' normals, and the frame's lights and shadow casters, as storage buffers. They always exist, a few bytes
+ * when nothing is lit, so every pass has something bound. None has a fixed count. */
+static SDL_GPUBuffer *normal_buffer;
+static SDL_GPUBuffer *light_buffer;
+static SDL_GPUBuffer *caster_buffer;
+static SDL_GPUTransferBuffer *normal_transfer;
+static SDL_GPUTransferBuffer *light_transfer;
+static SDL_GPUTransferBuffer *caster_transfer;
+static uint32_t normal_capacity;
+static uint32_t light_capacity;
+static uint32_t caster_capacity;
 static uint32_t target_width;
 static uint32_t target_height;
 static bool claimed;
@@ -55,14 +66,15 @@ static bool submit_after_acquire_failed(SDL_GPUCommandBuffer *buffer, const char
 
 static SDL_GPUShader *create_shader(const unsigned char *bytes, size_t size,
                                     SDL_GPUShaderStage stage, uint32_t uniforms,
-                                    uint32_t samplers_count) {
+                                    uint32_t samplers_count, uint32_t storage_buffers) {
     const SDL_GPUShaderCreateInfo info = {.code_size = size,
                                           .code = bytes,
                                           .entrypoint = "main",
                                           .format = SDL_GPU_SHADERFORMAT_SPIRV,
                                           .stage = stage,
                                           .num_uniform_buffers = uniforms,
-                                          .num_samplers = samplers_count};
+                                          .num_samplers = samplers_count,
+                                          .num_storage_buffers = storage_buffers};
     return SDL_CreateGPUShader(device, &info);
 }
 
@@ -456,9 +468,9 @@ bool Sys_VideoInit(const char *title, int width, int height) {
                        ? SDL_GPU_TEXTUREFORMAT_D32_FLOAT
                        : SDL_GPU_TEXTUREFORMAT_D24_UNORM;
     vertex_shader =
-        create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
+        create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
     fragment_shader =
-        create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+        create_shader(triangle_frag, sizeof(triangle_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 2);
     if (!vertex_shader || !fragment_shader) {
         (void)video_fail("create mesh shaders");
         if (vertex_shader) {
@@ -569,6 +581,90 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
     return true;
 }
 
+/* Uploads the frame's lighting: the normals of every lit pass back to back, and the one light set the lit passes share.
+ * normal_lo and normal_hi get each pass's first normal, in floats, as the low 16 bits and the rest, which the vertex
+ * shader puts back together, so no offset is held in a float that cannot count it. The buffers are the API's 32 bit
+ * size, so a frame past 4 GiB of one kind is refused. */
+static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count, uint32_t *normal_lo,
+                            uint32_t *normal_hi) {
+    const R_LightSet *set = NULL;
+    uint64_t normal_floats = 0;
+    for (size_t p = 0; p < pass_count; ++p) {
+        normal_lo[p] = 0;
+        normal_hi[p] = 0;
+        if (!passes[p].lit || !passes[p].has_mesh)
+            continue;
+        if (set && set != passes[p].lights)
+            return video_fail("the lit passes of one frame must share one light set");
+        set = passes[p].lights;
+        normal_lo[p] = (uint32_t)(normal_floats & 0xFFFFu);
+        normal_hi[p] = (uint32_t)(normal_floats >> 16);
+        normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
+    }
+    const uint64_t normal_bytes = normal_floats * sizeof(float);
+    const uint64_t light_bytes = set ? (uint64_t)set->light_count * sizeof(R_PointLight) : 0;
+    const uint64_t caster_bytes = set ? (uint64_t)set->caster_count * sizeof(R_ShadowCaster) : 0;
+    if (normal_bytes > UINT32_MAX || light_bytes > UINT32_MAX || caster_bytes > UINT32_MAX)
+        return video_fail("lighting upload larger than a GPU buffer");
+    /* A buffer is made even for nothing, so a pass that is not lit still has storage buffers to bind. */
+    if (!grow_pair(&normal_buffer, &normal_transfer, &normal_capacity,
+                   normal_bytes > 64u ? (uint32_t)normal_bytes : 64u, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
+        !grow_pair(&light_buffer, &light_transfer, &light_capacity, light_bytes > 64u ? (uint32_t)light_bytes : 64u,
+                   SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ) ||
+        !grow_pair(&caster_buffer, &caster_transfer, &caster_capacity,
+                   caster_bytes > 64u ? (uint32_t)caster_bytes : 64u, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ))
+        return false;
+    if (!normal_bytes && !light_bytes && !caster_bytes)
+        return true;
+    if (normal_bytes) {
+        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, normal_transfer, true);
+        if (!mapped)
+            return video_fail("map normal upload");
+        for (size_t p = 0, at = 0; p < pass_count; ++p) {
+            if (!passes[p].lit || !passes[p].has_mesh)
+                continue;
+            const size_t bytes = passes[p].mesh.vertex_count * 3u * sizeof(float);
+            memcpy(mapped + at, passes[p].mesh.normals, bytes);
+            at += bytes;
+        }
+        SDL_UnmapGPUTransferBuffer(device, normal_transfer);
+    }
+    if (light_bytes) {
+        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, light_transfer, true);
+        if (!mapped)
+            return video_fail("map light upload");
+        memcpy(mapped, set->lights, (size_t)light_bytes);
+        SDL_UnmapGPUTransferBuffer(device, light_transfer);
+    }
+    if (caster_bytes) {
+        unsigned char *mapped = SDL_MapGPUTransferBuffer(device, caster_transfer, true);
+        if (!mapped)
+            return video_fail("map caster upload");
+        memcpy(mapped, set->casters, (size_t)caster_bytes);
+        SDL_UnmapGPUTransferBuffer(device, caster_transfer);
+    }
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy)
+        return video_fail("begin lighting upload pass");
+    if (normal_bytes) {
+        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = normal_transfer};
+        const SDL_GPUBufferRegion to = {.buffer = normal_buffer, .size = (uint32_t)normal_bytes};
+        SDL_UploadToGPUBuffer(copy, &from, &to, true);
+    }
+    if (light_bytes) {
+        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = light_transfer};
+        const SDL_GPUBufferRegion to = {.buffer = light_buffer, .size = (uint32_t)light_bytes};
+        SDL_UploadToGPUBuffer(copy, &from, &to, true);
+    }
+    if (caster_bytes) {
+        const SDL_GPUTransferBufferLocation from = {.transfer_buffer = caster_transfer};
+        const SDL_GPUBufferRegion to = {.buffer = caster_buffer, .size = (uint32_t)caster_bytes};
+        SDL_UploadToGPUBuffer(copy, &from, &to, true);
+    }
+    SDL_EndGPUCopyPass(copy);
+    return true;
+}
+
 static bool pass_resources_ok(const R_Pass *passes, size_t pass_count) {
     for (size_t p = 0; p < pass_count; ++p) {
         if (!passes[p].has_mesh || passes[p].mesh.texture_count == 0)
@@ -646,14 +742,20 @@ bool Sys_Render(const R_CommandList *commands) {
     }
     if (!ensure_target(width, height))
         return submit_after_acquire_failed(buffer, "prepare render targets");
-    uint32_t *offsets = (uint32_t *)SDL_calloc(pass_count * 2, sizeof(uint32_t));
+    uint32_t *offsets = (uint32_t *)SDL_calloc(pass_count * 4, sizeof(uint32_t));
     if (!offsets)
         return submit_after_acquire_failed(buffer, "allocate pass offsets");
     uint32_t *vertex_offsets = offsets;
     uint32_t *index_offsets = offsets + pass_count;
+    uint32_t *normal_lo = offsets + pass_count * 2;
+    uint32_t *normal_hi = offsets + pass_count * 3;
     if (!upload_passes(buffer, passes, pass_count, vertex_offsets, index_offsets)) {
         SDL_free(offsets);
         return submit_after_acquire_failed(buffer, "upload mesh");
+    }
+    if (!upload_lighting(buffer, passes, pass_count, normal_lo, normal_hi)) {
+        SDL_free(offsets);
+        return submit_after_acquire_failed(buffer, "upload lighting");
     }
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
@@ -689,13 +791,26 @@ bool Sys_Render(const R_CommandList *commands) {
         SDL_SetGPUViewport(pass, &vp);
         const SDL_Rect sc = {.x = plan.scissor_x, .y = plan.scissor_y, .w = (int)plan.scissor_w, .h = (int)plan.scissor_h};
         SDL_SetGPUScissor(pass, &sc);
-        float camera_uniforms[20];
+        /* A lit pass: the light set it shares and how much of it shines on this pass. The weapon pass takes every light and
+         * the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
+        const R_LightSet *light_set = p_desc->lit && p_desc->has_mesh ? p_desc->lights : NULL;
+        const uint32_t lights_used =
+            light_set ? (uint32_t)(p_desc->weapon_pass ? light_set->light_count : light_set->world_light_count) : 0u;
+        const uint32_t casters_used = light_set ? (uint32_t)light_set->caster_count : 0u;
+        float camera_uniforms[40] = {0};
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));
         camera_uniforms[16] = p_desc->fog.near_plane;
         camera_uniforms[17] = p_desc->fog.far_plane;
         camera_uniforms[18] = p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
         camera_uniforms[19] = p_desc->fog.enabled ? 1.0f : 0.0f;
+        memcpy(camera_uniforms + 20, p_desc->model, sizeof(p_desc->model));
+        camera_uniforms[36] = light_set ? 1.0f : 0.0f;
+        camera_uniforms[37] = (float)normal_lo[p];
+        camera_uniforms[38] = (float)normal_hi[p];
         SDL_PushGPUVertexUniformData(buffer, 0, camera_uniforms, sizeof(camera_uniforms));
+        SDL_BindGPUVertexStorageBuffers(pass, 0, &normal_buffer, 1);
+        SDL_GPUBuffer *const light_bindings[2] = {light_buffer, caster_buffer};
+        SDL_BindGPUFragmentStorageBuffers(pass, 0, light_bindings, 2);
         if (p_desc->has_mesh) {
             const R_Mesh *mesh = &p_desc->mesh;
             const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer,
@@ -731,7 +846,7 @@ bool Sys_Render(const R_CommandList *commands) {
                 } else if (p_desc->texture_filter == R_TEXFILTER_POINT) {
                     sampler_filter = R_FILTER_NEAREST;
                 }
-                const float uniforms[12] = {
+                float uniforms[24] = {
                     state.alpha_cutoff,
                     state.alpha_compare == R_ALPHA_COMPARE_THRESHOLD ? 1.0f : 0.0f,
                     p_desc->fog.near_plane,
@@ -743,7 +858,19 @@ bool Sys_Render(const R_CommandList *commands) {
                     (float)state.combiner_mode,
                     three_point,
                     state.glyph_shadow_strength,
-                    0.0f};
+                    0.0f,
+                    light_set ? 1.0f : 0.0f,
+                    0.0f,
+                    0.0f,
+                    light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
+                    light_set ? light_set->camera[0] : 0.0f,
+                    light_set ? light_set->camera[1] : 0.0f,
+                    light_set ? light_set->camera[2] : 0.0f,
+                    0.0f,
+                    (float)(lights_used & 0xFFFFu),
+                    (float)(lights_used >> 16),
+                    (float)(casters_used & 0xFFFFu),
+                    (float)(casters_used >> 16)};
                 SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
                 SDL_BindGPUGraphicsPipeline(pass, pipeline);
                 SDL_GPUTexture *white_tex = resources.white ? resources.white : default_white;
@@ -845,6 +972,18 @@ void Sys_VideoShutdown(void) {
             SDL_ReleaseGPUBuffer(device, vertex_buffer);
         if (index_buffer)
             SDL_ReleaseGPUBuffer(device, index_buffer);
+        if (normal_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, normal_transfer);
+        if (light_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, light_transfer);
+        if (caster_transfer)
+            SDL_ReleaseGPUTransferBuffer(device, caster_transfer);
+        if (normal_buffer)
+            SDL_ReleaseGPUBuffer(device, normal_buffer);
+        if (light_buffer)
+            SDL_ReleaseGPUBuffer(device, light_buffer);
+        if (caster_buffer)
+            SDL_ReleaseGPUBuffer(device, caster_buffer);
         if (color_target)
             SDL_ReleaseGPUTexture(device, color_target);
         if (depth_target)
@@ -890,6 +1029,15 @@ void Sys_VideoShutdown(void) {
     sys_window = NULL;
     vertex_capacity = 0;
     index_capacity = 0;
+    normal_buffer = NULL;
+    light_buffer = NULL;
+    caster_buffer = NULL;
+    normal_transfer = NULL;
+    light_transfer = NULL;
+    caster_transfer = NULL;
+    normal_capacity = 0;
+    light_capacity = 0;
+    caster_capacity = 0;
     target_width = 0;
     target_height = 0;
     claimed = false;

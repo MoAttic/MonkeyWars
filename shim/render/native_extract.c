@@ -584,17 +584,20 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
             }
     /* Texture generation only acts under lighting, as in the interpreter. */
     const bool texgen = (e->geo & GEO_TEXGEN) && (e->geo & GEO_LIGHTING);
-    if (e->geo & GEO_LIGHTING)
-        for (int k = 0; k < 3; k++)
+    if (e->geo & GEO_LIGHTING) {
+        for (int k = 0; k < 3; k++) {
             if (!e->slots[pick[k] & 31u].has_normal) {
                 e->detail = 7u; /* lighting with a vertex that was loaded unlit */
                 *op_out = OP_REFUSED_STATE;
                 return false;
-            } else if (texgen && !e->slots[pick[k] & 31u].has_texgen) {
+            }
+            if (texgen && !e->slots[pick[k] & 31u].has_texgen) {
                 e->detail = 1u; /* texture generation with a vertex loaded without it, or without look at vectors */
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
+        }
+    }
     const uint32_t combiner = comb.mode;
     const bool textured = comb.mode != R_COMBINER_UNTEXTURED;
     R_TextureHandle texture = R_TEXTURE_NONE;

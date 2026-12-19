@@ -69,6 +69,9 @@ typedef struct {
     uint32_t other_l, other_h;
     uint32_t combiner;
     uint32_t scissor_on, sx0, sy0, sx1, sy1; /* quarter pixels of the 320 by 240 screen */
+    uint32_t viewport_on;
+    int32_t vx, vy;
+    uint32_t vw, vh; /* the viewport box in the same quarter pixels */
     R_TextureHandle texture;
     uint32_t tile_w1;
     float scale_s, scale_t;
@@ -88,6 +91,8 @@ typedef struct {
     uint32_t geo, other_l, other_h, combine_w0, combine_w1;
     uint32_t prim, env;
     bool scissor_set;
+    bool viewport_set;
+    int16_t vp[8]; /* G_MOVEMEM viewport: scale x y z w then translate x y z w, in quarter pixels */
     uint32_t scissor_w0, scissor_w1;
     Light *lights;
     size_t light_count, light_capacity;
@@ -375,6 +380,17 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.normals = (const float(*)[3])e->normals;
             d.lit = true;
         }
+        if (e->key.viewport_on) {
+            d.ref_width = 1280.0f;
+            d.ref_height = 960.0f;
+            d.viewport.x = (float)e->key.vx;
+            d.viewport.y = (float)e->key.vy;
+            d.viewport.width = (float)e->key.vw;
+            d.viewport.height = (float)e->key.vh;
+            d.viewport.min_depth = 0.0f;
+            d.viewport.max_depth = 1.0f;
+            d.viewport.enabled = true;
+        }
         if (e->key.scissor_on) {
             /* The N64 scissor is in quarter pixels of the 320 by 240 screen. The draw keeps it in that design space and
              * the backend scales it to the surface, so the clip is the same at any resolution. */
@@ -446,6 +462,27 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         if (!scissor_on)
             sx0 = sy0 = sx1 = sy1 = 0;
     }
+    /* The viewport box, in the same quarter pixel design space as the scissor. The y scale may be negative (the matrix
+     * flips). Only the full depth range is modelled, as native draws share depth with the guest. A box over the whole
+     * screen is no viewport. */
+    uint32_t viewport_on = 0;
+    int32_t vx = 0, vy = 0;
+    uint32_t vw = 0, vh = 0;
+    if (e->viewport_set) {
+        const int32_t sx = e->vp[0] < 0 ? -e->vp[0] : e->vp[0], sy = e->vp[1] < 0 ? -e->vp[1] : e->vp[1];
+        const int32_t sz = e->vp[2], tz = e->vp[6];
+        if (sx <= 0 || sy <= 0 || sz < 510 || sz > 512 || tz != sz) {
+            *op_out = OP_REFUSED_STATE;
+            return false;
+        }
+        vx = e->vp[4] - sx;
+        vy = e->vp[5] - sy;
+        vw = (uint32_t)(2 * sx);
+        vh = (uint32_t)(2 * sy);
+        viewport_on = !(vx == 0 && vy == 0 && vw == 1280u && vh == 960u);
+        if (!viewport_on)
+            vx = vy = 0, vw = vh = 0;
+    }
     /* Fog: the blender's first source is the fog colour (G_BL_CLR_FOG) and the vertex alpha is the factor, which is
      * the RSP's fog factor under G_FOG. A fog geometry bit without that blender, or the blend colour as the source, is
      * a state the native draw does not have. */
@@ -505,6 +542,11 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     Key key;
     memset(&key, 0, sizeof key);
     key.geo = e->geo & (GEO_ZBUFFER | GEO_CULL_FRONT | GEO_CULL_BACK | GEO_LIGHTING);
+    key.viewport_on = viewport_on;
+    key.vx = vx;
+    key.vy = vy;
+    key.vw = vw;
+    key.vh = vh;
     key.scissor_on = scissor_on;
     key.sx0 = sx0;
     key.sy0 = sy0;
@@ -749,6 +791,11 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
         case OP_MOVEMEM: {
             const uint32_t ofs = (w0 >> 8 & 0xFFu) * 8u;
             const unsigned char *rec = (const unsigned char *)cur[i * 2 + 1];
+            if ((w0 & 0xFFu) == 0x08u && rec && ofs == 0u) { /* G_MV_VIEWPORT */
+                memcpy(e->vp, rec, sizeof e->vp);
+                e->viewport_set = true;
+                break;
+            }
             if ((w0 & 0xFFu) != 0x0Au || !rec || (ofs >= 24u && (ofs - 24u) % 24u)) {
                 op = OP_REFUSED_STATE;
                 ok = false;

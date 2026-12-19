@@ -93,7 +93,11 @@ static void offscreen_release(void *context, void *fence) {
     (void)context;
     SDL_ReleaseGPUFence(device, fence);
 }
-static const SysFrameRingOps offscreen_ring_ops = {offscreen_wait, offscreen_release, NULL};
+static bool offscreen_signaled(void *context, void *fence) {
+    (void)context;
+    return SDL_QueryGPUFence(device, fence);
+}
+static const SysFrameRingOps offscreen_ring_ops = {offscreen_wait, offscreen_release, NULL, offscreen_signaled};
 static bool has_frame;
 static R_RenderStats last_stats;
 static bool has_stats;
@@ -923,6 +927,11 @@ static bool render_masked(const R_CommandList *commands) {
         return video_fail("render without GPU device");
     /* No swapchain makes an offscreen loop wait, so it waits here for the frame two submits back. */
     atomic_store(&video_stage, "wait for the frame in flight");
+    if (!claimed && prewarm_no_wait && !sys_frame_ring_ready(&offscreen_ring, &offscreen_ring_ops)) {
+        /* The GPU is still on a frame two submits back. The prewarm does not wait for it, it tries again. */
+        frame_skipped = true;
+        return true;
+    }
     if (!claimed && !sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
         return video_fail("wait for the offscreen frame in flight");
     const uint64_t waited_ns = Sys_Nanoseconds();
@@ -1636,10 +1645,11 @@ static bool prewarm_pipelines(void) {
             if (wait_start_ns == 0)
                 wait_start_ns = Sys_Nanoseconds();
             if (sys_prewarm_out_of_time(Sys_Nanoseconds(), wait_start_ns, SYS_PREWARM_WINDOW_NS)) {
-                Sys_Log("video: pipeline prewarm skipped, the window gave no image");
+                Sys_Log("video: pipeline prewarm stopped, the window or the GPU gave no room for a frame");
                 break;
             }
             SDL_Delay(5);
+            last = false; /* the last frame is drawn again too, the loop must not end on its skipped try */
             continue;
         }
         wait_start_ns = 0;

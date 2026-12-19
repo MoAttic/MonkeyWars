@@ -21,6 +21,12 @@ static bool wait_fence(void *context, void *fence) {
     waited[waits++] = fence;
     return !fail_wait;
 }
+static int done;
+static bool fence_done(void *context, void *fence) {
+    (void)context;
+    (void)fence;
+    return done != 0;
+}
 static void release_fence(void *context, void *fence) {
     (void)context;
     (void)fence;
@@ -29,7 +35,7 @@ static void release_fence(void *context, void *fence) {
 }
 
 int main(void) {
-    const SysFrameRingOps ops = {wait_fence, release_fence, NULL};
+    const SysFrameRingOps ops = {wait_fence, release_fence, NULL, NULL};
     SysFrameRing ring = {{NULL}, 0};
     int fences[8];
     for (int frame = 0; frame < 6; ++frame) {
@@ -63,6 +69,18 @@ int main(void) {
     const int released_before = releases;
     check(!sys_frame_ring_begin(&ring, &ops) && releases == released_before + 1, "a failed wait is reported and freed");
     fail_wait = 0;
+
+    /* readiness: an empty slot, a ring that cannot ask, an unfinished fence and a finished one */
+    SysFrameRing probe = {{NULL}, 0};
+    const SysFrameRingOps asking = {wait_fence, release_fence, NULL, fence_done};
+    check(sys_frame_ring_ready(&probe, &asking), "an empty slot is ready");
+    probe.slot[0] = &fences[0];
+    check(sys_frame_ring_ready(&probe, &ops), "a ring that cannot ask is always ready");
+    done = 0;
+    check(!sys_frame_ring_ready(&probe, &asking), "an unfinished fence is not ready");
+    done = 1;
+    check(sys_frame_ring_ready(&probe, &asking), "a finished fence is ready");
+    probe.slot[0] = NULL;
 
     sys_frame_ring_clear(&ring, &ops);
     check(live == 0, "a clear frees every fence still held");

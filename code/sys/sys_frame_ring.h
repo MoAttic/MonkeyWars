@@ -20,7 +20,15 @@ typedef struct {
     bool (*wait)(void *context, void *fence);
     void (*release)(void *context, void *fence);
     void *context;
+    bool (*signaled)(void *context, void *fence); /* whether the fence is done, without waiting; may be NULL */
 } SysFrameRingOps;
+
+/* Whether the next frame can begin without waiting: its slot holds no fence, or the fence is done. A ring whose ops cannot
+ * ask (no signaled) is always ready, and begin then waits as usual. */
+static inline bool sys_frame_ring_ready(const SysFrameRing *ring, const SysFrameRingOps *ops) {
+    const void *fence = ring->slot[ring->next];
+    return !fence || !ops->signaled || ops->signaled(ops->context, (void *)fence);
+}
 
 /* Before a frame: waits for the frame that used this slot last, then frees its fence. False when the wait failed. */
 static inline bool sys_frame_ring_begin(SysFrameRing *ring, const SysFrameRingOps *ops) {

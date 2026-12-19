@@ -18,6 +18,7 @@ build=${CI_BUILD_DIR:-build/ci-x86_64}
 
 echo "ci: repository layout"
 sh tools/ci/format-check.sh --strict
+sh tools/ci/test_wiki.sh
 
 echo "ci: commit messages"
 tmp=$(mktemp)

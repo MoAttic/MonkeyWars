@@ -4,6 +4,7 @@
  * shot the harness takes, and the log counts what the native renderer drew and what it left to guest commands. Without
  * the variable nothing is installed and the run is as it was. The window is the platform's own, opened on the first task.
  * It installs from a constructor, so the game's entry and the unit tests that build it need no change. */
+#include "core/n64c_host_fpu.h"
 #include "frame.h"
 #include "render/native_shadow.h"
 #include "sys/sys_public.h"
@@ -39,9 +40,17 @@ static bool shadow_capture(void *user, const char *path) {
     return Sys_CaptureFrame(path);
 }
 
-static void shadow_task(const void *gfx_mem, u32 dl) { n64c_native_shadow_task((const N64cGfxMem *)gfx_mem, dl); }
+/* The graphics task runs on a guest thread with the guest's FPU traps unmasked, and the window and the GPU driver do host
+ * float work that traps under them (SIGFPE in Sys_VideoInit). The whole shadow runs in the host FPU environment. */
+static void shadow_task(const void *gfx_mem, u32 dl) {
+    N64C_HOST_FPU_SCOPE();
+    n64c_native_shadow_task((const N64cGfxMem *)gfx_mem, dl);
+}
 
-static int shadow_shot(const char *shot_path) { return n64c_native_shadow_capture_beside(shot_path) ? 1 : 0; }
+static int shadow_shot(const char *shot_path) {
+    N64C_HOST_FPU_SCOPE();
+    return n64c_native_shadow_capture_beside(shot_path) ? 1 : 0;
+}
 
 __attribute__((constructor)) static void install_native_shadow(void) {
     const char *enabled = getenv("N64C_NATIVE_SHADOW");

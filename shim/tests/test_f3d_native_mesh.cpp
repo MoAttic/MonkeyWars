@@ -776,7 +776,8 @@ int main(int argc, char** argv)
             n64c_extract_mesh_free(&mesh);
             n64c_dl_arena_free(&arena);
         };
-        refused_state("a fog bit without the fog blender fails closed", 0x1u | 0x4u | 0x400u | 0x10000u);
+        // A fog bit with a blender that does not mix the fog colour is not refused any more: it draws unfogged
+        // (test_native_extract.c fog_bit_without_the_fog_blender).
         refused_state("a lit list fails closed", 0x1u | 0x4u | 0x400u | 0x20000u);
     }
 

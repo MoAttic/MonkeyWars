@@ -1361,6 +1361,7 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
 }
 /* One program and dynamic blend, depth and cull state: there is no pipeline to build per draw state. */
 bool Sys_PrewarmPipelines(void) { return !sys_headless && context != NULL; }
+const char *Sys_VideoStage(void) { return "idle"; }
 
 bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
     if (!info || sys_headless || !sys_window)

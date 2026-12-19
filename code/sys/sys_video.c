@@ -8,11 +8,15 @@
 #include "triangle_vert.h"
 #include <fenv.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
 SDL_Window *sys_window;
+/* What the GPU path is inside right now, for the hang report: a frame that never completes names its stage. */
+static _Atomic(const char *) video_stage = "idle";
+const char *Sys_VideoStage(void) { return atomic_load(&video_stage); }
 static SDL_GPUDevice *device;
 static SDL_GPUShader *vertex_shader;
 static SDL_GPUShader *fragment_shader;
@@ -259,7 +263,14 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) { return Sys_UpdateRenderResourc
 /* Replaces the texture set with mesh's textures. The first keep textures are the ones the current set already holds, in
  * the same order and unchanged, so they stay on the GPU and only the textures after them are created and uploaded. A
  * registry that only grows then costs the new textures, not the whole table. */
+static bool update_render_resources(const R_Mesh *mesh, size_t keep);
 bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
+    atomic_store(&video_stage, "texture upload");
+    const bool ok = update_render_resources(mesh, keep);
+    atomic_store(&video_stage, "idle");
+    return ok;
+}
+static bool update_render_resources(const R_Mesh *mesh, size_t keep) {
     if (!R_ValidateMesh(mesh)) {
         Sys_Log("video: invalid mesh resources");
         return false;
@@ -495,7 +506,10 @@ static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, 
                         .depth_stencil_format = depth_format,
                         .has_depth_stencil_target = true}};
     const uint64_t created_ns = Sys_Nanoseconds();
+    const char *const stage_before = atomic_load(&video_stage);
+    atomic_store(&video_stage, "create material pipeline");
     SDL_GPUGraphicsPipeline *pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    atomic_store(&video_stage, stage_before);
     if (!pipeline) {
         (void)video_fail("create material pipeline");
         return NULL;
@@ -892,8 +906,11 @@ static bool render_masked(const R_CommandList *commands) {
     if (!device)
         return video_fail("render without GPU device");
     /* No swapchain makes an offscreen loop wait, so it waits here for the frame two submits back. */
+    atomic_store(&video_stage, "wait for the frame in flight");
     if (!claimed && !sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
         return video_fail("wait for the offscreen frame in flight");
+    const uint64_t waited_ns = Sys_Nanoseconds();
+    atomic_store(&video_stage, "acquire command buffer and swapchain");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return video_fail("acquire GPU command buffer");
@@ -921,8 +938,11 @@ static bool render_masked(const R_CommandList *commands) {
     const uint32_t swap_width = width, swap_height = height;
     if (!render_size_for(swap_width, swap_height, &width, &height))
         return submit_after_acquire_failed(buffer, "render size from scale");
+    atomic_store(&video_stage, "prepare render targets");
     if (!ensure_target(width, height))
         return submit_after_acquire_failed(buffer, "prepare render targets");
+    const uint64_t targets_ns = Sys_Nanoseconds();
+    atomic_store(&video_stage, "encode passes");
     /* The pass arrays live across frames and grow, so a frame allocates nothing. */
     if (pass_count > SIZE_MAX / (4u * sizeof(uint32_t)))
         return submit_after_acquire_failed(buffer, "pass count overflows");
@@ -1162,6 +1182,8 @@ static bool render_masked(const R_CommandList *commands) {
         }
         armed_request = false;
     }
+    const uint64_t encoded_ns = Sys_Nanoseconds();
+    atomic_store(&video_stage, "submit");
     if (arm_download) {
         armed_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
         has_frame = armed_fence != NULL;
@@ -1187,6 +1209,20 @@ static bool render_masked(const R_CommandList *commands) {
     const uint64_t end_ns = Sys_Nanoseconds();
     last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
     has_stats = true;
+    /* A frame that takes over a second names the stage that took it, so a driver that compiles or stalls inside one
+     * call is told from a frame that is only large. */
+    if (end_ns - start_ns >= 1000u * 1000000u) {
+        char note[256];
+        (void)snprintf(note, sizeof note,
+                       "video: slow frame %llu ms: ring wait %llu, targets %llu, encode %llu, submit %llu, "
+                       "%zu passes, %ux%u",
+                       (unsigned long long)((end_ns - start_ns) / 1000000u),
+                       (unsigned long long)((waited_ns - start_ns) / 1000000u),
+                       (unsigned long long)((targets_ns - waited_ns) / 1000000u),
+                       (unsigned long long)((encoded_ns - targets_ns) / 1000000u),
+                       (unsigned long long)((end_ns - encoded_ns) / 1000000u), pass_count, width, height);
+        Sys_Log(note);
+    }
     return true;
 }
 /* Reads the render target back as tightly packed RGB rows from the top, in memory the caller frees with SDL_free. The
@@ -1727,6 +1763,7 @@ bool Sys_Render(const R_CommandList *commands) {
     fenv_t saved;
     const bool held = feholdexcept(&saved) == 0;
     const bool ok = render_masked(commands);
+    atomic_store(&video_stage, "idle");
     if (held)
         (void)fesetenv(&saved);
     return ok;

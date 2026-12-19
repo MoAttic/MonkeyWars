@@ -207,6 +207,8 @@ bool Sys_ArmCapture(void);
 bool Sys_CapturePending(void);
 bool Sys_ReadArmedCapture(unsigned char **rgb, uint32_t *width, uint32_t *height);
 bool Sys_Render(const struct R_CommandList *commands);
+/* What the GPU path is inside right now ("idle" between calls), readable from any thread. The hang report names it. */
+const char *Sys_VideoStage(void);
 bool Sys_GetRenderStats(struct R_RenderStats *stats);
 bool Sys_SetRenderResources(const struct R_Mesh *mesh);
 /* Like Sys_SetRenderResources, but the first keep textures are the ones the current set already holds, in order and

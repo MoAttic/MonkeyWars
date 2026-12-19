@@ -41,6 +41,8 @@ void Sys_CrashArmThread(void);
 /* The hang watchdog: a hang is no Sys_CrashFrame for `seconds` after the last one. The deadline starts at the first
  * frame. 0 stops it. `traced` answers nonzero while a debugger holds the process, which is then no hang. */
 void Sys_CrashWatchHangs(unsigned seconds, int (*traced)(void));
+/* Names what the frame loop was inside when a hang aborts it: `stage` answers a short text, or NULL for none. */
+void Sys_CrashSetStage(const char *(*stage)(void));
 /* One frame of the frame loop completed, held or played. The calling thread is the one a hang aborts. */
 void Sys_CrashFrame(void);
 /* Work inside a frame finished (a draw call returned), so a frame that takes long is slow, not hung: the deadline moves

@@ -88,8 +88,13 @@ static bool g_frame_thread_known;
 
 /* The frame loop stalled: Shimmy's SIGABRT capture writes the record. The frame thread takes the signal where one is
  * known, so the record names it. */
+static const char *(*g_stage)(void);
+void Sys_CrashSetStage(const char *(*stage)(void)) { g_stage = stage; }
+
 static void abort_hang(void) {
-    fprintf(stderr, "crash: hang: no frame completed for %u seconds\n", g_hang_seconds);
+    const char *stage = g_stage ? g_stage() : NULL;
+    fprintf(stderr, "crash: hang: no frame completed for %u seconds%s%s\n", g_hang_seconds,
+            stage ? ", the video path is in: " : "", stage ? stage : "");
 #if !defined(_WIN32)
     if (g_frame_thread_known && pthread_kill(g_frame_thread, SIGABRT) == 0)
         return;

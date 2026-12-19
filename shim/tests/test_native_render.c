@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_render.h"
 #include "render/native_sky_data.h"
+#include "gfx/n64c_dl_tags.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -281,6 +282,48 @@ int main(void) {
         fan.texels = NULL;
         check(n64c_sky_fan_native_submit(&fan) == 0, "a fan without texels draws nothing");
         n64c_native_render_release_before(id + 1);
+    }
+    n64c_native_render_reset();
+
+    /* A lens flare tile becomes a texture rectangle packet whose texture holds the intensity in every channel. */
+    check(n64c_sky_flare_native_tile != NULL, "the renderer installs the flare tile submit");
+    {
+        static const uint8_t i4[8] = {0x0f, 0x84, 0x12, 0xf0, 0xff, 0x00, 0x37, 0xc9}; /* 4 by 4 */
+        N64cSkyFlareTile tile = {0};
+        tile.pixels = i4;
+        tile.width = 4;
+        tile.height = 4;
+        tile.left = 40;
+        tile.top = 80;
+        tile.right = 56;
+        tile.bottom = 96;
+        tile.dsdx = 1024;
+        tile.dtdy = 512;
+        tile.env[0] = 255;
+        tile.env[1] = 128;
+        tile.env[2] = 64;
+        tile.env[3] = 200;
+        n64c_native_render_set_widescreen(false);
+        check(n64c_sky_flare_native_tile(&tile, NULL) == 1, "a flare tile is drawable on a 4:3 picture");
+        uint64_t parts[N64C_DL_TEXRECT_PARTS];
+        check(n64c_sky_flare_native_tile(&tile, parts) == 1, "a flare tile packs");
+        const N64cDlTexRect rect = n64c_dl_texrect_unpack(parts);
+        check(rect.left == 40 && rect.top == 80 && rect.right == 56 && rect.bottom == 96 && rect.dsdx == 1024 &&
+                  rect.dtdy == 512 && rect.rgba == 0xff8040c8u && (rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR),
+              "the packet keeps the rectangle, step and env colour");
+        R_Texture texture;
+        check(n64c_native_texture_get(rect.texture, &texture) && texture.width == 4 && texture.height == 4,
+              "the tile texture is registered");
+        const uint8_t *px = texture.rgba8;
+        check(px[0] == 0 && px[4] == 15 * 17 && px[8] == 8 * 17 && px[12] == 4 * 17 && px[24] == 15 * 17 &&
+                  px[28] == 0 && px[3] == 0 && px[7] == 255 && px[36] == 15 * 17 && px[40] == 0 &&
+                  px[60] == 9 * 17 && px[61] == 9 * 17,
+              "the nibbles become grey texels, high nibble first, in every channel");
+        n64c_native_render_set_widescreen(true);
+        check(n64c_sky_flare_native_tile(&tile, NULL) == 0, "a widescreen picture keeps the guest flare");
+        n64c_native_render_set_widescreen(false);
+        tile.pixels = NULL;
+        check(n64c_sky_flare_native_tile(&tile, NULL) == 0, "a tile without pixels is refused");
     }
     n64c_native_render_reset();
 

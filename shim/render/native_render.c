@@ -754,6 +754,55 @@ __attribute__((constructor)) static void install_sky_fan_submit(void) {
     n64c_sky_fan_native_submit = sky_fan_submit;
 }
 
+/* A lens flare tile as a native texture rectangle. The I4 intensity becomes a grey texture with the intensity in all four
+ * channels, which the rectangle's colour (env rgb and env alpha) multiplies: the guest combiner with a black prim. */
+static int flare_tile(const N64cSkyFlareTile *tile, uint64_t parts[4]) {
+    if (!tile || !tile->pixels || !tile->width || !tile->height || (tile->width & 1u))
+        return 0;
+    if (atomic_load(&g_widescreen))
+        return 0;
+    if (tile->right > 0xfffu || tile->bottom > 0xfffu || tile->left > 0xfffu || tile->top > 0xfffu ||
+        tile->width > 0x7fffu || tile->height > 0x7fffu)
+        return 0;
+    if (!parts)
+        return 1;
+    const size_t pixels = (size_t)tile->width * tile->height;
+    uint8_t *rgba = malloc(pixels * 4u);
+    if (!rgba)
+        return 0;
+    for (size_t i = 0; i < pixels; i++) {
+        const uint8_t byte = tile->pixels[i >> 1];
+        const uint8_t v = (uint8_t)(((i & 1u) ? (byte & 0xfu) : (byte >> 4)) * 17u);
+        rgba[i * 4 + 0] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = rgba[i * 4 + 3] = v;
+    }
+    const uint32_t texture = n64c_native_texture_register(tile->width, tile->height, rgba);
+    free(rgba);
+    if (!texture)
+        return 0;
+    N64cDlTexRect rect;
+    rect.texture = texture;
+    rect.left = tile->left;
+    rect.top = tile->top;
+    rect.right = tile->right;
+    rect.bottom = tile->bottom;
+    rect.s = 0;
+    rect.t = 0;
+    rect.dsdx = tile->dsdx;
+    rect.dtdy = tile->dtdy;
+    rect.rgba = (uint32_t)tile->env[0] << 24 | (uint32_t)tile->env[1] << 16 | (uint32_t)tile->env[2] << 8 | tile->env[3];
+    rect.flags = N64C_DL_TEXRECT_FILTER_LINEAR;
+    n64c_dl_texrect_pack(&rect, parts);
+    static atomic_ullong tiles;
+    const unsigned long long count = atomic_fetch_add(&tiles, 1) + 1;
+    if (count == 1 || count % 1000 == 0)
+        fprintf(stderr, "native-sky: flare tiles submitted %llu\n", count);
+    return 1;
+}
+
+__attribute__((constructor)) static void install_sky_flare_tile(void) {
+    n64c_sky_flare_native_tile = flare_tile;
+}
+
 bool n64c_native_render_last_stats(R_RenderStats *out_stats) {
     if (!out_stats)
         return false;

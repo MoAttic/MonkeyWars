@@ -26,6 +26,9 @@
 #include "GFX/TEXT/ONSCREEN_GETFONTTEXTURE.H"
 #include "COMMON/ENTRYRECATE.H"
 #include "ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.H"
+#include "GFX/TEXTURE_TILE_TYPES.H"
+#include "render/native_sky_data.h"
+#include "gfx/n64c_dl_tags.h"
 
 /* 802A8A94_4.CPP */
 s32 OnScreen_UpdateMoverScript(void *);
@@ -425,6 +428,88 @@ s32 OnScreen_DrawSpriteResource(s32 resourceId, s32 index, s16 x, s16 y, f32 sca
     Cache_UnlockResource(0, GUEST_PTR(resourceHandle, void *));
     return 1;
 }
+
+#if __SIZEOF_POINTER__ > 4
+/* The intensity sprite of OnScreen_DrawSpriteResource (index 0, scaled) as native texture rectangles, one per tile of
+ * its grid, written as tagged no-ops in the place of the guest's tile commands. env is the guest's environment colour.
+ * Returns 1 when drawn. It returns 0 and writes nothing when the sprite is not an intensity grid or the renderer cannot
+ * draw a tile, and the caller then draws the guest's commands. */
+extern float g_maskedImageRectangleCoordinateScale;
+static inline s32 onscrn_flare_round(f32 value) {
+    return value <= 0.0f ? 0 : (s32)(value + 0.5f);
+}
+s32 OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f32 scaleY, const u8 env[4]) {
+    s32 resourceHandle;
+    void *resource;
+    u8 intensity;
+    TextureTileGrid *grid;
+    TextureTileBlock *tile;
+    f32 px, py, column, row;
+    s32 done = 0;
+    int pass;
+
+    if (n64c_sky_flare_native_tile == 0 || g_screenImageResourcesEnabled == 0 ||
+        (resourceHandle = Scene_StartWorldEffect(&g_world, resourceId, 0, 1), resourceHandle == 0)) {
+        return 0;
+    }
+    OnScreen_GetImageEntry(GUEST_PTR((u32)resourceHandle, OnScreenImageTableView **), 0, &resource, &intensity);
+    grid = resource;
+    if (grid != 0 && intensity != 0) {
+        /* Pass 0 asks the renderer about every tile, pass 1 writes them, so a sprite is never half native. */
+        for (pass = 0; pass < 2; pass++) {
+            tile = (TextureTileBlock *)grid->blocks;
+            py = (f32)y;
+            row = (f32)grid->rows;
+            while (row-- != 0.0f) {
+                u32 height = 0;
+                column = (f32)grid->columns;
+                px = (f32)x;
+                while (column-- != 0.0f) {
+                    u32 width = tile->width;
+                    N64cSkyFlareTile native;
+                    height = tile->height;
+                    native.pixels = tile->pixels;
+                    native.width = width;
+                    native.height = height;
+                    native.left = (u32)onscrn_flare_round(px * g_maskedImageRectangleCoordinateScale);
+                    native.top = (u32)onscrn_flare_round(py * g_maskedImageRectangleCoordinateScale);
+                    native.right = (u32)onscrn_flare_round((px + width * scaleX) * g_maskedImageRectangleCoordinateScale);
+                    native.bottom = (u32)onscrn_flare_round((py + height * scaleY) * g_maskedImageRectangleCoordinateScale);
+                    native.dsdx = scaleX != 0.0f ? (s32)((f32)(1 << 10) / scaleX) : 1 << 10;
+                    native.dtdy = scaleY != 0.0f ? (s32)((f32)(1 << 10) / scaleY) : 1 << 10;
+                    native.env[0] = env[0];
+                    native.env[1] = env[1];
+                    native.env[2] = env[2];
+                    native.env[3] = env[3];
+                    if (pass == 0) {
+                        if (!n64c_sky_flare_native_tile(&native, 0)) { done = -1; break; }
+                    } else {
+                        u64 parts[N64C_DL_TEXRECT_PARTS];
+                        unsigned part;
+                        if (!n64c_sky_flare_native_tile(&native, parts)) { done = -1; break; }
+                        for (part = 0; part < N64C_DL_TEXRECT_PARTS; part++) {
+                            Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+                            tag->words.w0 = n64c_dl_texrect_w0(parts[part]);
+                            tag->words.w1 = n64c_dl_texrect_w1(part, parts[part]);
+                        }
+                        done = 1;
+                    }
+                    px += (f32)width * scaleX;
+                    tile = (TextureTileBlock *)((u8 *)tile + ((width * height >> 1)));
+                    tile++;
+                }
+                if (done < 0) break;
+                py += (f32)height * scaleY;
+            }
+            if (done < 0) break;
+        }
+    } else {
+        done = -1;
+    }
+    Cache_UnlockResource(0, GUEST_PTR(resourceHandle, void *));
+    return done > 0;
+}
+#endif
 
 extern u8 g_onScreenFontTextureStorage[144];
 

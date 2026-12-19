@@ -84,7 +84,9 @@ typedef struct {
     bool poisoned;    /* covering stopped before the end of the root */
     uint32_t poison_op; /* the opcode that stopped it */
     uint32_t poison_w0; /* its first word, for the form of the command */
-    size_t kept_detail[8];  /* kept triangles refused by state, by reason (native_extract.c triangle) */
+    size_t kept_detail[16]; /* kept triangles refused by state, by reason (native_extract.c triangle) */
+    int16_t bad_viewport[8]; /* the first viewport (scale then translate) that was not the plain form */
+    bool bad_viewport_known;
     uint32_t bad_combine_w0, bad_combine_w1; /* the first combiner word that was not modelled */
     uint32_t refusals[256]; /* every command the extractor could not follow, by opcode, also after the first */
 } N64cRewriteStats;

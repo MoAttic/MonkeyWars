@@ -128,6 +128,8 @@ typedef struct {
     size_t covered_count, covered_capacity;
     size_t appended; /* vertices ever appended, so a rollback can tell whether a triangle added any */
     uint32_t detail; /* why the last refused state was refused (see triangle) */
+    int16_t bad_viewport[8];
+    bool bad_viewport_known;
     uint32_t bad_combine_w0, bad_combine_w1;
     bool poisoned;
 } Ex;
@@ -474,6 +476,10 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         const int32_t sx = e->vp[0] < 0 ? -e->vp[0] : e->vp[0], sy = e->vp[1] < 0 ? -e->vp[1] : e->vp[1];
         const int32_t sz = e->vp[2], tz = e->vp[6];
         if (sx <= 0 || sy <= 0 || sz < 510 || sz > 512 || tz != sz) {
+            e->detail = 8u; /* a viewport that is not the plain scale and translate the native draw takes */
+            e->bad_viewport_known = true;
+            for (int c = 0; c < 8; c++)
+                e->bad_viewport[c] = (int16_t)e->vp[c];
             *op_out = OP_REFUSED_STATE;
             return false;
         }
@@ -583,6 +589,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     memcpy(key.model, e->mv[e->mv_count - 1], sizeof key.model);
     memcpy(key.projection, e->proj, sizeof key.projection);
     if (e->open && memcmp(&key, &e->key, sizeof key) != 0 && !close_draw(e, e->key.texture, e->key.combiner)) {
+        e->detail = 9u; /* the draw before it could not be stored */
         *op_out = OP_REFUSED_STATE;
         return false;
     }
@@ -593,6 +600,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     if (!grow((void **)&e->vertices, &e->vertex_capacity, e->vertex_count + 3, sizeof *e->vertices) ||
         !grow((void **)&e->indices, &e->index_capacity, e->vertex_count + 3, sizeof *e->indices) ||
         !grow((void **)&e->normals, &e->normal_capacity, e->vertex_count + 3, sizeof *e->normals)) {
+        e->detail = 10u; /* memory ran out */
         *op_out = OP_REFUSED_STATE;
         return false;
     }
@@ -942,8 +950,12 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                     e->rstats->kept++;
                     if (why && !e->rstats->first_kept_state)
                         e->rstats->first_kept_state = why;
-                    if (why == OP_REFUSED_STATE && e->detail < 8u) {
+                    if (why == OP_REFUSED_STATE && e->detail < 16u) {
                         e->rstats->kept_detail[e->detail]++;
+                        if (e->detail == 8u && e->bad_viewport_known && !e->rstats->bad_viewport_known) {
+                            memcpy(e->rstats->bad_viewport, e->bad_viewport, sizeof e->bad_viewport);
+                            e->rstats->bad_viewport_known = true;
+                        }
                         if (e->detail == 2u && !e->rstats->bad_combine_w1) {
                             e->rstats->bad_combine_w0 = e->bad_combine_w0;
                             e->rstats->bad_combine_w1 = e->bad_combine_w1;

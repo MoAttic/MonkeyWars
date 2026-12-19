@@ -3,6 +3,7 @@
 #define N64C_NATIVE_LIST_H
 
 #include "gfx/n64c_dl_tags.h"
+#include "native_item_place.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -30,6 +31,7 @@ typedef struct {
     uint8_t r, g, b, a;   /* N64C_LIST_FILL */
     int32_t left, top, right, bottom; /* N64C_LIST_FILL, whole pixels */
     N64cDlTexRect rect;   /* N64C_LIST_TEXRECT */
+    N64cListPlace place;  /* the HUD, border, panel and zoom spans the item was written inside (native_item_place.h) */
 } N64cListItem;
 
 typedef struct {

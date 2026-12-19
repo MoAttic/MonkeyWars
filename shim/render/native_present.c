@@ -4,8 +4,88 @@
 #include "native_render.h"
 #include "gfx/n64c_lights.h"
 
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The placement of an item on the target (native_item_place.h). With none set an item is the 320 by 240 reference
+ * scaled to the target. The math behind it is plain float arithmetic over the target size it is handed, so a target of
+ * any size, up to 100K a side, places the same layout scaled to it, and nothing in it reads time. */
+static _Atomic(N64cItemPlaceFn) g_item_place;
+
+void n64c_native_present_set_place(N64cItemPlaceFn place) { atomic_store(&g_item_place, place); }
+
+/* Rect is in the reference space on entry and in target pixels on return. uv (4 floats, may be NULL) is cut with it. */
+static bool place_rect(const N64cListPlace *place, bool fill, float target_w, float target_h, float rect[4],
+                       float uv[4]) {
+    N64cItemPlaceFn fn = atomic_load(&g_item_place);
+    if (fn)
+        return fn(place, fill, target_w, target_h, rect, uv);
+    const float sx = target_w / (float)N64C_NATIVE_REF_WIDTH, sy = target_h / (float)N64C_NATIVE_REF_HEIGHT;
+    rect[0] *= sx;
+    rect[1] *= sy;
+    rect[2] *= sx;
+    rect[3] *= sy;
+    return true;
+}
+
+/* Places the quads of a 2D draw (the glyphs and the quads of R_NativeDrawFromQuads: four vertices a quad, top left, top
+ * right, bottom right, bottom left, no depth, in the design space of the draw). Returns an owned copy laid out in target
+ * pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
+static R_NativeDraw *place_quad_draw(const R_NativeDraw *draw, const N64cListPlace *place, float target_w,
+                                     float target_h) {
+    R_MaterialDef def;
+    if (!atomic_load(&g_item_place) || draw->use_guest_matrices || draw->lit || draw->scissor.enabled ||
+        draw->viewport.enabled || draw->ref_width <= 0.0f ||
+        draw->ref_height <= 0.0f || !draw->vertices || !draw->indices || draw->vertex_count == 0 ||
+        draw->vertex_count % 4 != 0 || draw->index_count != draw->vertex_count / 4 * 6 ||
+        !R_MaterialFromHandle(draw->material, &def) || def.state.depth_test)
+        return NULL;
+    R_NativeDraw *copy = R_NativeDrawClone(draw);
+    if (!copy)
+        return NULL;
+    R_Vertex *vertices = (R_Vertex *)copy->vertices; /* the clone owns them */
+    bool placed_any = false;
+    for (size_t q = 0; q < copy->vertex_count / 4; ++q) {
+        R_Vertex *v = &vertices[q * 4];
+        float rect[4] = {(v[0].position[0] + 1.0f) * 0.5f * draw->ref_width,
+                         (1.0f - v[0].position[1]) * 0.5f * draw->ref_height,
+                         (v[2].position[0] + 1.0f) * 0.5f * draw->ref_width,
+                         (1.0f - v[2].position[1]) * 0.5f * draw->ref_height};
+        /* The design space of the draw is the reference of the rectangle. */
+        const float to_ref_x = (float)N64C_NATIVE_REF_WIDTH / draw->ref_width;
+        const float to_ref_y = (float)N64C_NATIVE_REF_HEIGHT / draw->ref_height;
+        rect[0] *= to_ref_x;
+        rect[2] *= to_ref_x;
+        rect[1] *= to_ref_y;
+        rect[3] *= to_ref_y;
+        float uv[4] = {v[0].uv[0], v[0].uv[1], v[2].uv[0], v[2].uv[1]};
+        if (!place_rect(place, false, target_w, target_h, rect, uv)) {
+            /* Nothing of the quad is left: collapse it so it draws nothing. */
+            for (int k = 0; k < 4; ++k)
+                v[k].position[0] = v[k].position[1] = 0.0f;
+            continue;
+        }
+        placed_any = true;
+        const float x0 = 2.0f * rect[0] / target_w - 1.0f, x1 = 2.0f * rect[2] / target_w - 1.0f;
+        const float y0 = 1.0f - 2.0f * rect[1] / target_h, y1 = 1.0f - 2.0f * rect[3] / target_h;
+        const float px[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+        const float tex[4][2] = {{uv[0], uv[1]}, {uv[2], uv[1]}, {uv[2], uv[3]}, {uv[0], uv[3]}};
+        for (int k = 0; k < 4; ++k) {
+            v[k].position[0] = px[k][0];
+            v[k].position[1] = px[k][1];
+            v[k].uv[0] = tex[k][0];
+            v[k].uv[1] = tex[k][1];
+        }
+    }
+    if (!placed_any) {
+        R_NativeDrawFree(copy);
+        return NULL;
+    }
+    copy->ref_width = target_w;
+    copy->ref_height = target_h;
+    return copy;
+}
 
 struct N64cNativePresent {
     N64cPresentBackend backend;
@@ -182,6 +262,14 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
                 stats->skipped_unsupported++;
                 continue;
             }
+            /* A 2D quad draw (a glyph) lands where the HUD, panel and zoom spans it was written in put it. */
+            R_NativeDraw *placed = place_quad_draw(draw, &item->place, (float)target_width, (float)target_height);
+            if (placed) {
+                n64c_native_render_draw_put(item->draw);
+                stats->draws++;
+                ok = add_owned(&frame, placed);
+                continue;
+            }
             if (!add_held(&frame, item->draw, draw)) {
                 n64c_native_render_draw_put(item->draw);
                 ok = false;
@@ -207,11 +295,20 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
             quad.color[2] = (float)item->b / 255.0f;
             quad.color[3] = (float)item->a / 255.0f;
             /* The tag holds a 10 bit span in whole pixels of the 320 by 240 screen, not quarter pixels: a fill is not
-             * fractional. */
+             * fractional. The fill is placed on the target (widened to its edges, moved by the HUD span it is in). */
+            float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
+            if (!place_rect(&item->place, true, (float)target_width, (float)target_height, rect, NULL)) {
+                stats->skipped_missing++;
+                continue;
+            }
+            quad.x = rect[0];
+            quad.y = rect[1];
+            quad.width = rect[2] - rect[0];
+            quad.height = rect[3] - rect[1];
             R_NativeDraw *draw = present->flat == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
-                                     : R_NativeDrawFromQuads(&quad, 1, present->flat, (float)N64C_NATIVE_REF_WIDTH,
-                                                             (float)N64C_NATIVE_REF_HEIGHT, NULL);
+                                     : R_NativeDrawFromQuads(&quad, 1, present->flat, (float)target_width,
+                                                             (float)target_height, NULL);
             if (!draw) {
                 stats->skipped_missing++;
                 continue;
@@ -249,10 +346,24 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
             quad.color[1] = (float)(item->rect.rgba >> 16 & 0xffu) / 255.0f;
             quad.color[2] = (float)(item->rect.rgba >> 8 & 0xffu) / 255.0f;
             quad.color[3] = (float)(item->rect.rgba & 0xffu) / 255.0f;
+            float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
+            float uv[4] = {quad.src_x, quad.src_y, quad.src_x + quad.src_width, quad.src_y + quad.src_height};
+            if (!place_rect(&item->place, false, (float)target_width, (float)target_height, rect, uv)) {
+                stats->skipped_missing++;
+                continue;
+            }
+            quad.x = rect[0];
+            quad.y = rect[1];
+            quad.width = rect[2] - rect[0];
+            quad.height = rect[3] - rect[1];
+            quad.src_x = uv[0];
+            quad.src_y = uv[1];
+            quad.src_width = uv[2] - uv[0];
+            quad.src_height = uv[3] - uv[1];
             R_NativeDraw *draw = material == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
-                                     : R_NativeDrawFromQuads(&quad, 1, material, (float)N64C_NATIVE_REF_WIDTH,
-                                                             (float)N64C_NATIVE_REF_HEIGHT, NULL);
+                                     : R_NativeDrawFromQuads(&quad, 1, material, (float)target_width,
+                                                             (float)target_height, NULL);
             if (!draw) {
                 stats->skipped_missing++;
                 continue;

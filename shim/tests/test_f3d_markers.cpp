@@ -6,12 +6,28 @@
 #include "../fast3d/f3d_markers.h"
 #include "../fast3d/f3d_pak_wide.h"
 #include "../gfx/n64c_dl_tags.h"
+#include "../render/native_item_place.h"
 #include "ui/n64c_pak_part.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <set>
 #include <vector>
+
+// The native list walker keeps its own copy of the placement payloads (render/native_item_place.h), so a standalone
+// build needs no interpreter header. This is where the two copies are held equal.
+static_assert(N64C_MARK_HUD_LEFT_BEGIN == N64c::kHudLeftBegin && N64C_MARK_HUD_END == N64c::kHudEnd &&
+                  N64C_MARK_FULL_WIDE_BEGIN == N64c::kFullWideBegin && N64C_MARK_FULL_WIDE_END == N64c::kFullWideEnd &&
+                  N64C_MARK_MENU_ZOOM_BEGIN == N64c::kMenuZoomBegin && N64C_MARK_MENU_ZOOM_END == N64c::kMenuZoomEnd &&
+                  N64C_MARK_HUD_RIGHT_BEGIN == N64c::kHudRightBegin &&
+                  N64C_MARK_BORDER_LEFT_BEGIN == N64c::kBorderLeftBegin &&
+                  N64C_MARK_BORDER_RIGHT_BEGIN == N64c::kBorderRightBegin && N64C_MARK_BORDER_END == N64c::kBorderEnd &&
+                  N64C_MARK_BORDER_TOP_BEGIN == N64c::kBorderTopBegin &&
+                  N64C_MARK_BORDER_BOTTOM_BEGIN == N64c::kBorderBottomBegin && N64C_MARK_PANEL_END == N64c::kPanelEnd &&
+                  N64C_MARK_HUD_PANEL_LEFT_BEGIN == N64c::kHudPanelLeftBegin &&
+                  N64C_MARK_HUD_PANEL_RIGHT_BEGIN == N64c::kHudPanelRightBegin &&
+                  N64C_MARK_PANEL_BEGIN_BASE == N64c::kPanelBeginBase && N64C_MARK_PANEL_SLOTS == N64c::kPanelSlots,
+              "the walker's placement payloads equal the interpreter's");
 
 namespace {
 int failures = 0;

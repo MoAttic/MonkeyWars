@@ -30,11 +30,50 @@ typedef struct {
     uint8_t r, g, b, a;
     uint64_t part[N64C_DL_TEXRECT_PARTS];
     unsigned parts; /* parts of the packet gathered so far, in order from 0 */
+    N64cListPlace place; /* the placement spans open now */
 } WalkState;
+
+/* A host marker of the list: the payload names the span it opens or closes. The ones that carry placement change the
+ * walk's placement state, the rest (world, weapon, menu cover and font) draw nothing and are passed over. */
+static void take_span(WalkState *w, uint64_t payload) {
+    N64cListPlace *p = &w->place;
+    if (payload >= N64C_MARK_PANEL_BEGIN_BASE && payload < N64C_MARK_PANEL_BEGIN_BASE + N64C_MARK_PANEL_SLOTS) {
+        p->panel_slot = (int16_t)(payload - N64C_MARK_PANEL_BEGIN_BASE);
+        return;
+    }
+    switch (payload) {
+    case N64C_MARK_HUD_LEFT_BEGIN:
+    case N64C_MARK_HUD_PANEL_LEFT_BEGIN:
+        p->hud_anchor = N64C_PLACE_LEFT;
+        p->hud_panel = payload == N64C_MARK_HUD_PANEL_LEFT_BEGIN;
+        break;
+    case N64C_MARK_HUD_RIGHT_BEGIN:
+    case N64C_MARK_HUD_PANEL_RIGHT_BEGIN:
+        p->hud_anchor = N64C_PLACE_RIGHT;
+        p->hud_panel = payload == N64C_MARK_HUD_PANEL_RIGHT_BEGIN;
+        break;
+    case N64C_MARK_HUD_END:
+        p->hud_anchor = N64C_PLACE_NONE;
+        p->hud_panel = false;
+        break;
+    case N64C_MARK_BORDER_LEFT_BEGIN: p->border = N64C_PLACE_LEFT; break;
+    case N64C_MARK_BORDER_RIGHT_BEGIN: p->border = N64C_PLACE_RIGHT; break;
+    case N64C_MARK_BORDER_TOP_BEGIN: p->border = N64C_PLACE_TOP; break;
+    case N64C_MARK_BORDER_BOTTOM_BEGIN: p->border = N64C_PLACE_BOTTOM; break;
+    case N64C_MARK_BORDER_END: p->border = N64C_PLACE_NONE; break;
+    case N64C_MARK_PANEL_END: p->panel_slot = -1; break;
+    case N64C_MARK_FULL_WIDE_BEGIN: p->full_wide = true; break;
+    case N64C_MARK_FULL_WIDE_END: p->full_wide = false; break;
+    case N64C_MARK_MENU_ZOOM_BEGIN: p->menu_zoom = true; break;
+    case N64C_MARK_MENU_ZOOM_END: p->menu_zoom = false; break;
+    default: break;
+    }
+}
 
 static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
     N64cListItem item;
     memset(&item, 0, sizeof item);
+    item.place = w->place;
     const unsigned top = (unsigned)(marker >> 61);
     if (top == 6u) { /* the top two bits and not the third: a draw by id (the third makes a texture rectangle part) */
         item.kind = N64C_LIST_DRAW;
@@ -87,7 +126,9 @@ static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
         list->tags++;
         return item_push(list, &item);
     }
-    return true; /* the walker's own markers (menu and weapon spans) draw nothing */
+    if (marker < 0x400u) /* a span marker: the placement ones change the state, the others draw nothing */
+        take_span(w, marker);
+    return true;
 }
 
 bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
@@ -100,6 +141,7 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
     size_t depth = 0, stack_capacity = 0;
     WalkState w;
     memset(&w, 0, sizeof w);
+    w.place.panel_slot = -1;
     const uintptr_t *at = root;
     bool ok = true;
     /* N64C_NATIVE_FOREIGN_TRACE=1 names, for the first walk and every 300th, how many guest commands of each opcode the

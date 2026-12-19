@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "native_item_place.h"
 #include "native_sprite.h"
 #include "native_ui_place.h"
 
@@ -78,6 +79,75 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
     sprite->ref_height = (int32_t)viewport_height;
     return true;
 }
+
+// Places an item of the native list on a target (native_item_place.h): the HUD span it was written in anchors it to a view
+// edge, a border span to a side, and the picture's aspect widens or centers the rest, as the interpreter places the same
+// item. A target of 4:3 and a full wide quad keep the whole reference picture stretched to the target. Split screen
+// panel slots and the menu zoom factor are not carried by the list yet, so an item inside a panel or a zoom section is
+// placed as if the panel were the whole view and the zoom 1.
+inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, float target_h, float rect[4],
+                        float uv[4])
+{
+    const float ref_w = 320.0f, ref_h = 240.0f; // the RDP's screen, N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT
+    if (!(target_w > 0.0f) || !(target_h > 0.0f))
+        return false;
+    const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);
+    if (!place || place->full_wide || (k == 1.0f && ky == 1.0f)) {
+        const float sx = target_w / ref_w, sy = target_h / ref_h;
+        rect[0] *= sx;
+        rect[1] *= sy;
+        rect[2] *= sx;
+        rect[3] *= sy;
+        return true;
+    }
+    UiLive live;
+    live.hud_anchor = place->hud_anchor == N64C_PLACE_LEFT    ? (unsigned)WideLeft
+                      : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)WideRight
+                                                              : (unsigned)WideNone;
+    live.hud_panel = place->hud_panel;
+    UiRect r;
+    r.left = rect[0];
+    r.top = rect[1];
+    r.right = rect[2];
+    r.bottom = rect[3];
+    if (uv) {
+        r.u0 = uv[0];
+        r.v0 = uv[1];
+        r.u1 = uv[2];
+        r.v1 = uv[3];
+    }
+    bool placed;
+    if (fill) {
+        const unsigned border = place->border == N64C_PLACE_LEFT     ? (unsigned)WideLeft
+                                : place->border == N64C_PLACE_RIGHT  ? (unsigned)WideRight
+                                : place->border == N64C_PLACE_TOP    ? (unsigned)WideTop
+                                : place->border == N64C_PLACE_BOTTOM ? (unsigned)WideBottom
+                                                                     : (unsigned)WideNone;
+        placed = PlaceUiFill(ref_w, ref_h, target_w, target_h, live, border, r);
+    } else {
+        placed = PlaceUiRect(ref_w, ref_h, target_w, target_h, live, r);
+    }
+    if (!placed)
+        return false;
+    rect[0] = r.left;
+    rect[1] = r.top;
+    rect[2] = r.right;
+    rect[3] = r.bottom;
+    if (uv) {
+        uv[0] = r.u0;
+        uv[1] = r.v0;
+        uv[2] = r.u1;
+        uv[3] = r.v1;
+    }
+    return true;
+}
+
+// Registers the item placement with the standalone presenter when this code is loaded. The reference is weak because a
+// build that links the interpreter without the presenter has nothing to register with.
+extern "C" __attribute__((weak)) void n64c_native_present_set_place(N64cItemPlaceFn place);
+
+inline const bool g_item_place_registered =
+    (n64c_native_present_set_place ? (n64c_native_present_set_place(&UiItemPlace), true) : false);
 
 // A build that links the interpreter without the sprite builder (a bare interpreter test) has nothing to register with,
 // so the reference is weak and the registration is skipped when it is absent.

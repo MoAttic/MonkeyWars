@@ -1,0 +1,69 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef N64C_NATIVE_ITEM_PLACE_H
+#define N64C_NATIVE_ITEM_PLACE_H
+
+/* The placement state a native item was written under, and the hook that places it on a target of any shape.
+ *
+ * The game brackets a HUD element, a view border, a split screen panel, a full wide quad or a menu zoom section with
+ * host markers in its list (the payloads below, the same values as shim/fast3d/f3d_markers.h, which the markers test
+ * checks). The interpreter keeps them as state while it draws. The native list walker keeps the same state while it
+ * reads the list and stamps each item with it, so the standalone presenter places an item as the interpreter does,
+ * with no interpreter in it. The state is plain integers: it names no resolution and no frame rate. */
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The marker payloads of f3d_markers.h that carry placement. */
+enum {
+    N64C_MARK_HUD_LEFT_BEGIN = 1,
+    N64C_MARK_HUD_END = 2,
+    N64C_MARK_FULL_WIDE_BEGIN = 9,
+    N64C_MARK_FULL_WIDE_END = 10,
+    N64C_MARK_MENU_ZOOM_BEGIN = 11,
+    N64C_MARK_MENU_ZOOM_END = 12,
+    N64C_MARK_HUD_RIGHT_BEGIN = 13,
+    N64C_MARK_BORDER_LEFT_BEGIN = 14,
+    N64C_MARK_BORDER_RIGHT_BEGIN = 15,
+    N64C_MARK_BORDER_END = 16,
+    N64C_MARK_BORDER_TOP_BEGIN = 17,
+    N64C_MARK_BORDER_BOTTOM_BEGIN = 18,
+    N64C_MARK_PANEL_END = 19,
+    N64C_MARK_HUD_PANEL_LEFT_BEGIN = 20,
+    N64C_MARK_HUD_PANEL_RIGHT_BEGIN = 21,
+    N64C_MARK_PANEL_BEGIN_BASE = 0x200,
+    N64C_MARK_PANEL_SLOTS = 64
+};
+
+/* The view edge a HUD element or a border is placed from. */
+enum { N64C_PLACE_NONE = 0, N64C_PLACE_LEFT = 1, N64C_PLACE_RIGHT = 2, N64C_PLACE_TOP = 3, N64C_PLACE_BOTTOM = 4 };
+
+typedef struct {
+    uint8_t hud_anchor;  /* N64C_PLACE_NONE, LEFT or RIGHT */
+    uint8_t border;      /* N64C_PLACE_NONE, LEFT, RIGHT, TOP or BOTTOM */
+    bool hud_panel;      /* the HUD element was declared inside a split screen panel */
+    bool full_wide;      /* a full screen quad, which keeps the whole picture as its reference */
+    bool menu_zoom;      /* inside a menu zoom section */
+    int16_t panel_slot;  /* the open panel's slot in the run's panel table, -1 when none */
+} N64cListPlace;
+
+/* Places one rectangle on the target. The rectangle is in the reference space (320 by 240) and comes back in target
+ * pixels from the top left. For a fill (fill true) the edges widen to the target edges as the interpreter widens a
+ * fill. uv, when given, is the texture area u0 v0 u1 v1 the rectangle shows, in the caller's units, and comes back cut
+ * to the part that stays inside the scissor. False when nothing of the rectangle is left to draw. A target of 4:3
+ * leaves the rectangle where it is. */
+typedef bool (*N64cItemPlaceFn)(const N64cListPlace *place, bool fill, float target_width, float target_height,
+                                float rect[4], float uv[4]);
+
+/* Registers the placement. The presenter calls it for every texture rectangle, fill and 2D quad draw. With none set
+ * an item is the reference space scaled to the target. */
+void n64c_native_present_set_place(N64cItemPlaceFn place);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

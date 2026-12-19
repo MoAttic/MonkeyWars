@@ -75,7 +75,7 @@ inline PlaceContext UiContext(float native_w, float native_h, float target_w, fl
 
 // The scissor a native rectangle takes: the cartridge's own scissor is the whole reference surface, placed as the
 // interpreter places a rectangle's scissor (frame, HUD shift, panel, zoom).
-inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom)
+inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom, unsigned fill_flags = WideNone)
 {
     UiArea frame;
     frame.width = (int64_t)std::llround(c.target_w);
@@ -89,7 +89,7 @@ inline UiArea UiScissor(const PlaceContext& c, const HudPlace& hud, float zoom)
     native.lry = (int32_t)(c.native_h * 4u);
     native.width = c.native_w;
     native.height = c.native_h;
-    UiArea area = PlaceScissor(c, frame, native, WideNone, hud, 0.0f);
+    UiArea area = PlaceScissor(c, frame, native, fill_flags, hud, 0.0f);
     if (zoom != 1.0f)
         MenuZoomScissor(area, zoom, c.target_w, c.target_h);
     return area;
@@ -128,6 +128,37 @@ inline bool PlaceUiRect(float native_w, float native_h, float target_w, float ta
     out.v0 = rect.v0 + dv * (y0 - placed.y0) / wy;
     out.v1 = rect.v0 + dv * (y1 - placed.y0) / wy;
     rect = out;
+    return true;
+}
+
+// Places a fill rectangle (reference pixels, whole numbers) the way the interpreter places a native fill: the edges
+// widen toward the target edges (PlaceFill), the HUD shift moves it, the scissor follows. `border` is the view edge a
+// border rectangle lies on. False when nothing of the fill is left.
+inline bool PlaceUiFill(float native_w, float native_h, float target_w, float target_h, const UiLive& live,
+                        unsigned border, UiRect& rect)
+{
+    PlaceContext c = UiContext(native_w, native_h, target_w, target_h, live);
+    c.border = border;
+    int32_t ulx = (int32_t)std::lround(rect.left * 4.0f), uly = (int32_t)std::lround(rect.top * 4.0f);
+    int32_t lrx = (int32_t)std::lround(rect.right * 4.0f), lry = (int32_t)std::lround(rect.bottom * 4.0f);
+    const FillPlace fill = PlaceFill(ulx, uly, lrx, lry, c);
+    const HudPlace hud = PlaceHud(c, true, true, fill.flags());
+    const UiArea scissor = UiScissor(c, hud, live.menu_zoom, fill.flags());
+    c.menu_zoom = live.menu_zoom;
+    const float viewport_dx = c.panel.spread ? (float)std::lround(c.panel.shift) : 0.0f;
+    const float k = c.k, ky = c.ky;
+    const PlacedRect placed = PlaceRectExact(
+        ulx, uly, lrx, lry, c, hud.shift, viewport_dx, [k](float v) { return v / k; }, [ky](float v) { return v / ky; });
+    const float sx0 = (float)scissor.x, sy0 = (float)scissor.y;
+    const float sx1 = sx0 + (float)scissor.width, sy1 = sy0 + (float)scissor.height;
+    const float x0 = std::max(placed.x0, sx0), x1 = std::min(placed.x1, sx1);
+    const float y0 = std::max(placed.y0, sy0), y1 = std::min(placed.y1, sy1);
+    if (!(x1 > x0) || !(y1 > y0))
+        return false;
+    rect.left = x0;
+    rect.right = x1;
+    rect.top = y0;
+    rect.bottom = y1;
     return true;
 }
 

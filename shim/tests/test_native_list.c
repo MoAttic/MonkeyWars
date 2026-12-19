@@ -156,6 +156,51 @@ int main(void) {
     free(deep);
     free(wide);
 
+    /* The placement spans: each item carries the HUD, border, panel and zoom spans it sits in. */
+    {
+        uintptr_t spans[48];
+        memset(spans, 0, sizeof spans);
+        size_t at = 0;
+        put_color(spans, at++, 1, 2, 3, 255);
+        put_rect(spans, at++, 0, 0, 10, 10); /* outside every span */
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_RIGHT_BEGIN);
+        put_color(spans, at++, 1, 2, 3, 255);
+        put_rect(spans, at++, 0, 0, 10, 10); /* a HUD element anchored right */
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_END);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_PANEL_LEFT_BEGIN);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_PANEL_BEGIN_BASE + 5);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_BORDER_TOP_BEGIN);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_MENU_ZOOM_BEGIN);
+        put_color(spans, at++, 1, 2, 3, 255);
+        put_rect(spans, at++, 0, 0, 10, 10); /* a panel HUD element, under a top border and a zoom */
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_MENU_ZOOM_END);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_BORDER_END);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_PANEL_END);
+        put(spans, at++, N64C_DL_MARKER, N64C_MARK_HUD_END);
+        put_color(spans, at++, 1, 2, 3, 255);
+        put_rect(spans, at++, 0, 0, 10, 10); /* every span closed again */
+        put(spans, at++, (uintptr_t)OP_ENDDL << 24, 0);
+        N64cList placed;
+        memset(&placed, 0, sizeof placed);
+        check(n64c_native_list_walk(spans, &placed) && placed.count == 4, "the span list walks to four fills");
+        if (placed.count == 4) {
+            check(placed.items[0].place.hud_anchor == N64C_PLACE_NONE && placed.items[0].place.panel_slot == -1 &&
+                      placed.items[0].place.border == N64C_PLACE_NONE && !placed.items[0].place.menu_zoom,
+                  "an item outside every span has no placement");
+            check(placed.items[1].place.hud_anchor == N64C_PLACE_RIGHT && !placed.items[1].place.hud_panel,
+                  "a HUD span names its edge");
+            check(placed.items[2].place.hud_anchor == N64C_PLACE_LEFT && placed.items[2].place.hud_panel &&
+                      placed.items[2].place.panel_slot == 5 && placed.items[2].place.border == N64C_PLACE_TOP &&
+                      placed.items[2].place.menu_zoom,
+                  "a panel HUD span, the panel slot, the border and the zoom are all carried");
+            check(placed.items[3].place.hud_anchor == N64C_PLACE_NONE && placed.items[3].place.panel_slot == -1 &&
+                      placed.items[3].place.border == N64C_PLACE_NONE && !placed.items[3].place.menu_zoom &&
+                      !placed.items[3].place.hud_panel,
+                  "closing the spans clears the placement");
+        }
+        n64c_native_list_free(&placed);
+    }
+
     if (failures) {
         fprintf(stderr, "native_list: %d failures\n", failures);
         return EXIT_FAILURE;

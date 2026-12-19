@@ -55,6 +55,25 @@ static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
     put(list, at, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
 }
 
+static int place_calls, place_fills;
+static float place_target_w, place_target_h;
+
+static bool test_place(const N64cListPlace *place, bool fill, float target_w, float target_h, float rect[4],
+                       float uv[4]) {
+    (void)place;
+    (void)uv;
+    ++place_calls;
+    place_target_w = target_w;
+    place_target_h = target_h;
+    if (fill) {
+        ++place_fills;
+        return false;
+    }
+    for (int i = 0; i < 4; ++i)
+        rect[i] += 10.0f;
+    return true;
+}
+
 int main(void) {
     Fake fake;
     memset(&fake, 0, sizeof fake);
@@ -142,6 +161,18 @@ int main(void) {
     fake.refuse_render = 0;
     check(!n64c_native_present_frame(present, list, 0, 480, NULL, &stats), "an empty target is refused");
     check(!n64c_native_present_frame(NULL, list, 640, 480, NULL, &stats), "no present is refused");
+
+    /* The placement hook: it is asked once for the fill and once for the rectangle with the target size, and what it
+     * answers is what is drawn. A hook that moves everything by 10 pixels and refuses the fill. */
+    place_calls = place_fills = 0;
+    n64c_native_present_set_place(test_place);
+    n64c_native_render_release_before(n64c_native_render_next_draw_id());
+    check(n64c_native_present_frame(present, list, 1280, 720, NULL, &stats), "a frame with a placement hook is presented");
+    check(place_calls == 2 && place_fills == 1 && place_target_w == 1280.0f && place_target_h == 720.0f,
+          "the hook is asked for the fill and the rectangle with the target size");
+    check(stats.fills == 0 && stats.texrects == 1 && stats.skipped_missing >= 1,
+          "a fill the hook refuses is not drawn and a rectangle it places is");
+    n64c_native_present_set_place(NULL);
 
     n64c_native_present_close(present);
     n64c_native_present_close(NULL);

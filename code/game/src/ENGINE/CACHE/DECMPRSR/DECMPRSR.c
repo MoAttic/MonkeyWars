@@ -17,11 +17,32 @@
 
 extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 
+/* One request of the resource load worker, run as a native task step. The request's decoder runs, then the request is
+ * posted to its reply queue. A step never blocks, so the worker needs no thread and no stack. */
+static void Cache_ResourceLoadStep(void *message, unsigned guest_word, void *arg) {
+    ResourceLoadWorker *worker = arg;
+    ResourceRequest *request;
+    extern s32 g_gameFrameCounter;
+
+#if __SIZEOF_POINTER__ > 4
+    (void)message;
+    request = GUEST_PTR(guest_word, ResourceRequest *);
+    worker->timestamp = g_gameFrameCounter;
+    GUEST_GET_CB(request->dispatch, void (*)(s32, ResourceRequest *))(request->argument, request);
+    osSendMesg(GUEST_GET(request->replyQueue, OSMesgQueue *), GUEST_WORD(OSMesg, request), 1);
+#else
+    (void)guest_word;
+    request = (ResourceRequest *)message;
+    worker->timestamp = g_gameFrameCounter;
+    request->dispatch(request->argument, request);
+    osSendMesg(request->replyQueue, request, 1);
+#endif
+}
+
 void Cache_StartResourceLoadWorker(ResourceLoadWorker *worker, s32 id) {
     osCreateMesgQueue(&worker->requests, worker->messages, 128);
     XPlus_FillMemory(worker->stack, id, 0x1000);
-    osCreateThread(worker, id, &g_Cache_RunResourceLoadWorkerPackedAddress24, worker,
-                     worker->stack + sizeof(worker->stack), g_resourceLoadIdlePriority);
+    n64c_native_task_create(worker, id, g_resourceLoadIdlePriority, &worker->requests, Cache_ResourceLoadStep, worker);
     osStartThread(worker);
 }
 

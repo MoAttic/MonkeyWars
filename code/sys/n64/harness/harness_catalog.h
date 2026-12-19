@@ -18,6 +18,9 @@ enum {
     HARNESS_PADS = 4,
     HARNESS_CHARACTERS = 19,  /* character ids 0 to 18, as Random_AddStageOpponent seats them (19 is its random pick) */
     HARNESS_LEVEL_CATHEDRAL = 4, /* trial row 4: a first win shows a reward model and badge 45 on the results preview */
+    HARNESS_LEVEL_WAREHOUSE = 9,      /* trial row 9: the Mantid boss trial */
+    HARNESS_LEVEL_AMPHITHEATER = 22,  /* trial row 22: the boss trial */
+    HARNESS_LEVEL_STARLIGHT = 35,     /* trial row 35: the Tal Set escort trial */
     HARNESS_LEVEL_HOPELESS = 27,
     /* The cartridge's idle demo (Random_SetupRandomTeams): 2 to 4 bots from these characters on these levels. */
     HARNESS_DEMO_BOTS_MIN = 2,
@@ -28,6 +31,17 @@ enum {
     HARNESS_DEMO_IDLE_MAIN_MENU = 300, /* idle seconds on the main menu (owner 3) before the demo, as the cartridge counts */
     HARNESS_DEMO_IDLE_TITLE = 20,      /* idle seconds on Press Any Button (owner 24) */
     HARNESS_DEMO_SECONDS = 45,         /* 675 ticks of 15 a second: the round timeout that ends the demo */
+};
+
+/* The stage opponent kinds of a trial preset that make a boss encounter (Stage_PlaceStageOpponents): the Bastille shield
+ * opponent, the Mantid, the boss and the Tal Set escort. */
+enum {
+    HARNESS_BOSS_KIND_FIRST = 12,
+    HARNESS_BOSS_BASTILLE = 12,
+    HARNESS_BOSS_MANTID = 13,
+    HARNESS_BOSS_BOSS = 14,
+    HARNESS_BOSS_TALSET = 15,
+    HARNESS_BOSS_KINDS = 4,
 };
 
 /* Owners of the screen registry (code/ui/n64c_screens.h) the scripts wait on. */
@@ -96,6 +110,7 @@ typedef enum {
                                the grave key again, all as window key and text events. Waits until the harness took it */
     HARNESS_STEP_SEATED,    /* wait until the game says it seated a match (at most polls), then require that match to be the
                                scenario's (level, humans, bots, and the mode of a Quickplay match) or fail naming both */
+    HARNESS_STEP_BOSS,      /* wait until the running match placed a stage opponent of kind arg (12 to 15), at most polls */
 } HarnessStepKind;
 
 typedef struct {

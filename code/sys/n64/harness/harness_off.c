@@ -32,6 +32,12 @@ void NativeHarness_NoteWeapon(int seat, int pinned, int selected, const char *na
     (void)pinned;
     (void)selected;
 }
+void NativeHarness_NoteStageOpponent(int kind, int control_mode, int shield)
+{
+    (void)kind;
+    (void)control_mode;
+    (void)shield;
+}
 void NativeHarness_NoteCheats(int matched, int flags)
 {
     (void)matched;

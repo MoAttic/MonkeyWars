@@ -39,6 +39,11 @@ static struct {
     NativeHarnessMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
+    /* The stage opponents of kinds 12 to 15 the match placed (NativeHarness_NoteStageOpponent), by kind, and the
+     * level the running match plays, so a report names the boss encounter it played. */
+    unsigned boss_kinds;
+    int boss_control[HARNESS_BOSS_KINDS], boss_shield[HARNESS_BOSS_KINDS], boss_count[HARNESS_BOSS_KINDS];
+    int match_was_running, match_level;
     N64cF3dStageStats stage_begin, stage_end;
     int stage_began, stage_ended;
     double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
@@ -405,7 +410,7 @@ static void pad_input(int port, OSContPad *pad, void *user)
 {
     (void)user;
     if (port == 0) {
-        HarnessView view = {HARNESS_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+        HarnessView view = {HARNESS_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
         const N64cMenuPresentation shown = n64c_menu_presentation();
         view.owner = shown.owner;
         atomic_store(&run.owner, shown.owner);
@@ -420,6 +425,17 @@ static void pad_input(int port, OSContPad *pad, void *user)
             view.seated_level = run.seated.level;
             view.seated_kind = run.seated.kind;
         }
+        if (run.match_was_running && !view.match) {
+            /* The match ended: its boss encounter went with it. */
+            run.boss_kinds = 0;
+        }
+        run.match_was_running = view.match;
+        if (view.match && view.level != run.match_level) {
+            run.match_level = view.level;
+            fprintf(stderr, "harness: match on level %d %s at poll %ld\n", view.level,
+                    harness_level_name(view.level) ? harness_level_name(view.level) : "?", run.script.poll);
+        }
+        view.boss_kinds = run.boss_kinds;
         if (run.script.status == HARNESS_RUNNING) {
             if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
                 fprintf(stderr, "harness: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w,
@@ -546,6 +562,19 @@ void NativeHarness_NoteWeapon(int seat, int pinned, int selected, const char *na
     last[seat] = selected;
     fprintf(stderr, "harness: seat %d pinned to weapon %d (%.24s), has %d selected\n", seat, pinned, name ? name : "?",
             selected);
+}
+
+void NativeHarness_NoteStageOpponent(int kind, int control_mode, int shield)
+{
+    if (!run.scenario) return;
+    const int bit = kind - HARNESS_BOSS_KIND_FIRST;
+    fprintf(stderr, "harness: stage opponent kind %d, control mode %d, bastille shield %d at poll %ld\n", kind,
+            control_mode, shield, run.script.poll);
+    if (bit < 0 || bit >= HARNESS_BOSS_KINDS) return;
+    run.boss_kinds |= 1u << bit;
+    run.boss_control[bit] = control_mode;
+    run.boss_shield[bit] = shield;
+    ++run.boss_count[bit];
 }
 
 void NativeHarness_NoteCheats(int matched, int flags)
@@ -792,6 +821,15 @@ static void write_report(void)
     }
     if (run.cheats_known)
         fprintf(f, ",\n \"cheats\": {\"matched\": %d, \"flags\": %d}", run.cheats_matched, run.cheat_flags);
+    /* The boss encounter the run placed: for each opponent kind 12 to 15, how many were placed, the control mode of the
+     * last and the Bastille shield the counters held after it. Empty for a run with no boss. */
+    fprintf(f, ",\n \"boss\": [");
+    for (int bit = 0, listed = 0; bit < HARNESS_BOSS_KINDS; ++bit) {
+        if (!run.boss_count[bit]) continue;
+        fprintf(f, "%s{\"kind\": %d, \"placed\": %d, \"control_mode\": %d, \"shield\": %d}", listed++ ? ", " : "",
+                HARNESS_BOSS_KIND_FIRST + bit, run.boss_count[bit], run.boss_control[bit], run.boss_shield[bit]);
+    }
+    fprintf(f, "],\n \"level\": %d", run.match_level);
     fprintf(f, ",\n \"covers\": ");
     harness_json_string(f, run.scenario->covers);
     fprintf(f, ",\n \"screens\": [");

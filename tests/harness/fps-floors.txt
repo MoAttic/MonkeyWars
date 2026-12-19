@@ -13,3 +13,7 @@ split-3p-hopeless 1 2
 split-4p-hopeless 0.5 1
 split-4p-stronghold 1 1.5
 charselect-4p-sweep 2 2.5
+trials-1p-boss-bastille 1 1
+trials-1p-boss-mantid 1 1
+trials-1p-boss-fight 1 1
+trials-1p-boss-talset 1 1

@@ -176,7 +176,7 @@ static const HarnessStep pause_steps[] = {
 
 /* One player Trials from the main menu through the profile (played without saving) and Character Select to the trial
  * catalog, whose rows are the level ids. */
-#define TO_TRIAL_CATALOG                                                                                           \
+#define TO_TRIAL_CHARACTER_SELECT                                                                                  \
     TO_MAIN_MENU,                                                                                                  \
     IDLE(30),                                                                                                      \
     OPEN(HARNESS_A, HARNESS_OWNER_TRIALS, "Trials"),                                                               \
@@ -191,8 +191,72 @@ static const HarnessStep pause_steps[] = {
     {HARNESS_STEP_ADVANCE, P1, HARNESS_A, HARNESS_OWNER_CHARACTER_SELECT, WAIT,                                    \
      "accept, and New Game when the Controller Pak holds a profile"},                                              \
     OWNER(HARNESS_OWNER_CHARACTER_SELECT, "Trials Character Select"),                                              \
-    IDLE(40),                                                                                                      \
+    IDLE(40)
+#define TO_TRIAL_CATALOG                                                                                           \
+    TO_TRIAL_CHARACTER_SELECT,                                                                                     \
     OPEN(HARNESS_A, HARNESS_OWNER_TRIAL_CATALOG, "Trial catalog")
+/* The boss trials are the presets of the second character on Trials Character Select: with the first character the
+ * rows 9 and 22 place no boss, so a boss scenario moves the cursor once before it accepts. */
+#define TO_BOSS_CATALOG                                                                                            \
+    TO_TRIAL_CHARACTER_SELECT,                                                                                     \
+    PRESS(P1, HARNESS_DR, "the second character"),                                                                 \
+    IDLE(20),                                                                                                      \
+    OPEN(HARNESS_A, HARNESS_OWNER_TRIAL_CATALOG, "Trial catalog")
+/* A step on the catalog map from one row to its neighbour (g_trialCatalogueStages): up, or the side of index 0 (right)
+ * or index 1 (left). */
+#define MAP(button, note) PRESS(P1, button, note), IDLE(20)
+/* A boss trial: the level starts, the preset's boss opponent kind is placed, the boss fight runs in measured combat,
+ * the first human wins through the score limit path and the trial results open, then the results are left. */
+#define BOSS_FIGHT(level, kind)                                                                                    \
+    {HARNESS_STEP_LEVEL, P1, 0, level, LOAD, "the boss trial in play"},                                            \
+    {HARNESS_STEP_BOSS, P1, 0, kind, WAIT, "the boss encounter's opponent was placed"},                            \
+    COMBAT(P1, 200, "active combat against the boss"),                                                             \
+    {HARNESS_STEP_MEASURE, P1, 0, HARNESS_MEASURE_COMBAT, 300, "frame times against the boss"},                    \
+    {HARNESS_STEP_END_ROUND, P1, 0, NATIVE_HARNESS_END_WIN, 0, "the first human reaches the score limit"},        \
+    {HARNESS_STEP_COMBAT, P1, 0, HARNESS_OWNER_TRIAL_RESULTS, LOAD, "until the win ends the trial"},               \
+    OWNER(HARNESS_OWNER_TRIAL_RESULTS, "Trial Results"),                                                           \
+    IDLE(60),                                                                                                      \
+    PRESS(P1, HARNESS_A, "leave the results"),                                                                     \
+    MATCH_OFF("back to the frontend"),                                                                             \
+    IDLE(120),                                                                                                     \
+    END
+
+/* CATHEDRAL (row 4): the Bastille shield opponent, kind 12. */
+static const HarnessStep boss_bastille_steps[] = {
+    TO_BOSS_CATALOG,
+    MAP(HARNESS_DU, "up to CROSSROADS"),
+    MAP(HARNESS_DU, "up to CATHEDRAL"),
+    PRESS(P1, HARNESS_A, "the CATHEDRAL trial"),
+    BOSS_FIGHT(HARNESS_LEVEL_CATHEDRAL, HARNESS_BOSS_BASTILLE),
+};
+
+/* WAREHOUSE (row 9): the Mantid, kind 13, five steps up from the first row. */
+static const HarnessStep boss_mantid_steps[] = {
+    TO_BOSS_CATALOG,
+    MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"),
+    MAP(HARNESS_DU, "up to WAREHOUSE"),
+    PRESS(P1, HARNESS_A, "the WAREHOUSE trial"),
+    BOSS_FIGHT(HARNESS_LEVEL_WAREHOUSE, HARNESS_BOSS_MANTID),
+};
+
+/* AMPHITHEATER (row 22): the boss, kind 14. The map leads up, up, left, up, right, up, up, left, up. */
+static const HarnessStep boss_boss_steps[] = {
+    TO_BOSS_CATALOG,
+    MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DL, "left"), MAP(HARNESS_DU, "up"),
+    MAP(HARNESS_DR, "right"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DL, "left"),
+    MAP(HARNESS_DU, "up to AMPHITHEATER"),
+    PRESS(P1, HARNESS_A, "the AMPHITHEATER trial"),
+    BOSS_FIGHT(HARNESS_LEVEL_AMPHITHEATER, HARNESS_BOSS_BOSS),
+};
+
+/* STARLIGHT (row 35): the Tal Set escort, kind 15. The map leads up, up, left, then up five times. */
+static const HarnessStep boss_talset_steps[] = {
+    TO_BOSS_CATALOG,
+    MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DL, "left"), MAP(HARNESS_DU, "up"),
+    MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up"), MAP(HARNESS_DU, "up to STARLIGHT"),
+    PRESS(P1, HARNESS_A, "the STARLIGHT trial"),
+    BOSS_FIGHT(HARNESS_LEVEL_STARLIGHT, HARNESS_BOSS_TALSET),
+};
 
 /* The trial match, which the first human wins through the cartridge's score limit path, and the trial results. */
 static const HarnessStep trials_steps[] = {
@@ -367,6 +431,22 @@ static const HarnessScenario scenarios[] = {
      "1 Player Trials won on CATHEDRAL, its Results model preview", HARNESS_SUITE_GAMEPLAY,
      0, 0, 1, QUICK(1, HARNESS_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(-1, -1, -1, -1)), trials_cathedral_steps,
      "trial catalog row 4, CATHEDRAL win, Results model preview with its reward model and badge after the match ends"},
+    {"trials-1p-boss-bastille", "1 Player Trials Boss Battle with the Bastille Shield on Cathedral",
+     "1 Player Trials CATHEDRAL, Bastille shield opponent (kind 12), boss combat and win", HARNESS_SUITE_GAMEPLAY, 1, 1, 1,
+     QUICK(1, HARNESS_LEVEL_CATHEDRAL, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_bastille_steps,
+     "trial catalog row 4, Bastille shield opponent, boss combat, trial win, Trial Results"},
+    {"trials-1p-boss-mantid", "1 Player Trials Boss Battle with the Mantid on Warehouse",
+     "1 Player Trials WAREHOUSE, Mantid opponent (kind 13), boss combat and win", HARNESS_SUITE_GAMEPLAY, 1, 1, 1,
+     QUICK(1, HARNESS_LEVEL_WAREHOUSE, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_mantid_steps,
+     "trial catalog row 9, Mantid opponent, boss combat, trial win, Trial Results"},
+    {"trials-1p-boss-fight", "1 Player Trials Boss Battle on Amphitheater",
+     "1 Player Trials AMPHITHEATER, boss opponent (kind 14), boss combat and win", HARNESS_SUITE_GAMEPLAY, 1, 1, 1,
+     QUICK(1, HARNESS_LEVEL_AMPHITHEATER, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_boss_steps,
+     "trial catalog row 22, boss opponent, boss combat, trial win, Trial Results"},
+    {"trials-1p-boss-talset", "1 Player Trials Boss Battle with the Tal Set Escort on Starlight",
+     "1 Player Trials STARLIGHT, Tal Set escort (kind 15), boss combat and win", HARNESS_SUITE_GAMEPLAY, 1, 1, 1,
+     QUICK(1, HARNESS_LEVEL_STARLIGHT, NO_LIMIT, SEATS(-1, -1, -1, -1)), boss_talset_steps,
+     "trial catalog row 35, Tal Set escort, boss combat, trial win, Trial Results"},
     {"pause-4p", "Pause Menu and Pause Options with 4 Players", "4 player match, pause, resume, tabbed options and the confirmation", HARNESS_SUITE_GAMEPLAY, 1, 0, 1,
      QUICK(4, 3, NO_LIMIT, SEATS(-1, -1, -1, -1)), pause_steps, "Pause Menu, Pause Tabbed Options, confirmation"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,

@@ -18,6 +18,11 @@ int NativeHarness_TakeRoundEnd(int kind);
         } \
     } while (0)
 
+/* Stage_PlaceStageOpponents tells the harness each stage opponent it places: the preset's opponent kind (12 Bastille
+ * shield, 13 Mantid, 14 boss, 15 Tal Set escort, 16 and others), the control mode it gave the slot and the Bastille
+ * shield the match counters hold after it. The harness answers nothing: it records what the trial's boss encounter was. */
+void NativeHarness_NoteStageOpponent(int kind, int control_mode, int shield);
+
 /* The scenario harness (code/sys/n64/harness) asks the game for a match
  * through these calls, and the game answers them at the points where the cartridge itself starts one. The harness
  * variant of the program links harness.c; every other program links harness_off.c, whose calls answer 0, so a shipped

@@ -2,7 +2,9 @@
 // The in order native mesh and quad draw: a draw the game stored and named with one tagged no-op must land in the colour
 // surface the guest draws are drawing into, at its place in the list. Flat draws are compared with the same picture drawn
 // by guest GBI (a fill rectangle). Matrices, scissor, textures, depth and dynamic lights are checked against the pixels
-// they must produce. Widescreen is off and the guest scissor is the whole screen.
+// they must produce. Guest triangle lists, textured, shaded and blended, are also extracted once and drawn from the
+// stored draws, and compared with the interpreter drawing the same list. Widescreen is off and the guest scissor is the
+// whole screen.
 #include "../gfx/n64c_dl.h"
 #include "../gfx/n64c_dl_tags.h"
 #include "../gfx/n64c_lights.h"
@@ -432,30 +434,81 @@ int main(int argc, char** argv)
         struct Vert {
             int16_t x, y, z;
             uint8_t r, g, b;
+            uint8_t a = 255;
+            int16_t u = 0, v = 0; // texture coordinates in texels times 32
         };
         struct Cmd {
             uint32_t w0, w1;
         };
+        // The state a list sets before its triangles. The defaults are a z buffered, shaded, back face culled list that
+        // compares and updates depth and shows the shade colour alone.
+        struct Style {
+            uint32_t geometry = 0x1u | 0x4u | 0x400u;
+            uint32_t other_h = 0;
+            uint32_t other_l = 0x10u | 0x20u;
+            uint32_t combine_w0 = 0xFCFFFFFFu, combine_w1 = 0xFFFE793Cu;
+            bool textured = false;
+        };
+        const uint32_t tex_phys = 0x2800u;
+        // A 4 x 4 RGBA16 image in the order the RSP reads it: red, green on top, blue, yellow below, in 2 x 2 blocks.
+        {
+            const uint8_t red[2] = {0xF8, 0x01}, green[2] = {0x07, 0xC1}, blue[2] = {0x00, 0x3F}, yellow[2] = {0xFF, 0xC1};
+            for (int y = 0; y < 4; ++y)
+                for (int x = 0; x < 4; ++x)
+                    std::memcpy(rig.ram.data() + tex_phys + (y * 4 + x) * 2,
+                                y < 2 ? (x < 2 ? red : green) : (x < 2 ? blue : yellow), 2);
+        }
+        // The resolver the extractor asks for the texture: decodes the RGBA16 image the tile names and registers it.
+        static unsigned resolves = 0;
+        resolves = 0;
+        const N64cExtractHooks hooks = {
+            +[](void*, const N64cExtractTex* tex, uint32_t* width, uint32_t* height) -> R_TextureHandle {
+                ++resolves;
+                if (tex->timg_w0 != 0xFD100003u || !tex->timg_ptr)
+                    return R_TEXTURE_NONE;
+                const uint8_t* src = reinterpret_cast<const uint8_t*>(tex->timg_ptr);
+                uint8_t rgba[4 * 4 * 4];
+                for (int i = 0; i < 16; ++i) {
+                    const unsigned v = (unsigned)src[i * 2] << 8 | src[i * 2 + 1];
+                    const unsigned r = v >> 11 & 31u, g = v >> 6 & 31u, b = v >> 1 & 31u;
+                    rgba[i * 4] = (uint8_t)(r << 3 | r >> 2);
+                    rgba[i * 4 + 1] = (uint8_t)(g << 3 | g >> 2);
+                    rgba[i * 4 + 2] = (uint8_t)(b << 3 | b >> 2);
+                    rgba[i * 4 + 3] = (v & 1u) ? 255 : 0;
+                }
+                *width = 4;
+                *height = 4;
+                return R_RegisterTexture(4, 4, rgba);
+            },
+            nullptr};
         // The commands of one mesh list, ending with G_ENDDL. tris are index triples into the loaded vertices.
         auto mesh_list = [&](const std::vector<Vert>& verts, const std::vector<std::array<int, 3>>& tris,
-                             uint32_t geometry = 0x1u | 0x4u | 0x400u) { // z buffer, shade, cull back
+                             const Style& style = Style()) {
             for (size_t i = 0; i < verts.size(); ++i) {
                 const Vert& v = verts[i];
-                const int16_t f[8] = {v.x, v.y, v.z, 0, 0, 0, 0, 0};
+                const int16_t f[8] = {v.x, v.y, v.z, 0, v.u, v.v, 0, 0};
                 uint8_t* rec = rig.ram.data() + vtx_phys + i * 16;
                 std::memcpy(rec, f, sizeof f);
                 rec[12] = v.r;
                 rec[13] = v.g;
                 rec[14] = v.b;
-                rec[15] = 255;
+                rec[15] = v.a;
             }
             const uint32_t n = (uint32_t)verts.size();
             std::vector<Cmd> list;
             list.push_back({0xDA380000u | ((0x06u ^ 1u) & 0xFFu), 0x80000000u | proj_phys});
             // The mask keeps no bit, so each list sets its mode from nothing and no earlier list's cull carries over.
-            list.push_back({0xD9000000u, geometry});
-            list.push_back({0xEF000000u, 0x10u | 0x20u});                      // depth compare and update
-            list.push_back({0xFC000000u | 0xFFFFFFu, 0xFFFE793Cu});           // shade only
+            list.push_back({0xD9000000u, style.geometry});
+            list.push_back({0xEF000000u | style.other_h, style.other_l});
+            list.push_back({style.combine_w0, style.combine_w1});
+            if (style.textured) {
+                list.push_back({0xFD100003u, 0x80000000u | tex_phys}); // G_SETIMG RGBA 16 bit, 4 wide
+                list.push_back({0xF5100000u, 0x07000000u});            // load tile 7 at TMEM 0
+                list.push_back({0xF3000000u, 0x0700F800u});            // G_LOADBLOCK 16 texels
+                list.push_back({0xF5100200u, 0x00008020u});            // render tile 0, line 1, mask 2 both ways
+                list.push_back({0xF2000000u, 0x0000C00Cu});            // G_SETTILESIZE 4 x 4
+                list.push_back({0xD7000002u, 0xFFFFFFFFu});            // G_TEXTURE on, tile 0, full scale
+            }
             list.push_back({0xDA380000u | ((0x02u ^ 1u) & 0xFFu), 0x80000000u | view_phys});
             list.push_back({0x01000000u | n << 12 | n << 1, 0x80000000u | vtx_phys});
             for (const auto& t : tris)
@@ -466,7 +519,8 @@ int main(int argc, char** argv)
         const unsigned mesh_allowance = 2 * edge_allowance;
         const auto background = rig.run([&](ListWriter&) {});
         // Draws the list as guest GBI, then as native draws from the extractor, and compares the two pictures.
-        auto parity_case = [&](const char* name, const std::vector<Cmd>& list) -> unsigned {
+        auto parity_case = [&](const char* name, const std::vector<Cmd>& list,
+                               const N64cExtractHooks* extract_hooks = nullptr) -> unsigned {
             const auto guest = rig.run([&](ListWriter& w) {
                 w.cmd(0xDC080008u, 0x80000000u | vp_phys);
                 for (const Cmd& c : list)
@@ -480,7 +534,7 @@ int main(int argc, char** argv)
             const uintptr_t* pairs = n64c_dl_translate(&rig.mem, 0x80000000u | mesh_phys, &arena, &stats, nullptr);
             N64cExtractMesh mesh = {};
             uint32_t refused = 0;
-            const bool extracted = pairs && n64c_extract_mesh(pairs, stats.commands, nullptr, &mesh, &refused);
+            const bool extracted = pairs && n64c_extract_mesh(pairs, stats.commands, extract_hooks, &mesh, &refused);
             if (!extracted)
                 std::fprintf(stderr, "native_mesh: %s refused at opcode %x\n", name, refused);
             check(extracted, name);
@@ -497,7 +551,13 @@ int main(int argc, char** argv)
             worst_difference(guest, background, &drawn);
             std::printf("native_mesh: extracted %s worst channel difference %u, pixels over 3: %u, guest pixels drawn %u\n",
                         name, worst, over, drawn);
-            check(over <= mesh_allowance, name);
+            check(over <= mesh_allowance / 4, name);
+            if (over > mesh_allowance / 4) {
+                // Where the two pictures disagree: a grid of guest and native pixels over the middle of the surface.
+                for (uint32_t y = 85; y <= 160; y += 25)
+                    for (uint32_t x = 100; x <= 220; x += 40)
+                        std::printf("native_mesh:   (%u,%u) guest %06x native %06x\n", x, y, at(guest, x, y), at(native, x, y));
+            }
             if (!ids.empty())
                 n64c_native_render_release_before(ids.back() + 1);
             n64c_extract_mesh_free(&mesh);
@@ -512,8 +572,10 @@ int main(int argc, char** argv)
             parity_case("shaded triangle, second winding", mesh_list(triangle, {std::array<int, 3>{0, 2, 1}}));
         check((first > 1000) != (second > 1000), "back face culling keeps exactly one winding of the guest triangle");
         // With no cull both windings draw, in the guest and in the native draw.
-        const unsigned open_first = parity_case("no cull, first winding", mesh_list(triangle, {std::array<int, 3>{0, 1, 2}}, 0x1u | 0x4u));
-        const unsigned open_second = parity_case("no cull, second winding", mesh_list(triangle, {std::array<int, 3>{0, 2, 1}}, 0x1u | 0x4u));
+        Style no_cull;
+        no_cull.geometry = 0x1u | 0x4u;
+        const unsigned open_first = parity_case("no cull, first winding", mesh_list(triangle, {std::array<int, 3>{0, 1, 2}}, no_cull));
+        const unsigned open_second = parity_case("no cull, second winding", mesh_list(triangle, {std::array<int, 3>{0, 2, 1}}, no_cull));
         check(open_first > 1000 && open_second > 1000, "without cull both windings draw in the guest");
         const bool front_first = first > 1000;
         auto wind = [&](int a, int b, int c) {
@@ -527,6 +589,92 @@ int main(int argc, char** argv)
         const unsigned near_first = parity_case("depth, near then far", mesh_list(layers, {wind(0, 1, 2), wind(3, 4, 5)}));
         const unsigned far_first = parity_case("depth, far then near", mesh_list(layers, {wind(3, 4, 5), wind(0, 1, 2)}));
         check(near_first > 1000 && far_first > 1000, "both depth orders draw in the guest");
+
+        // Textures. A quad of two triangles shows the 4 x 4 image: the texel colours must land in the same quadrants, under
+        // the texel times shade combiner and under texel alone, and the same image registers once however often it is
+        // extracted (textures by content hash).
+        const std::vector<Vert> quad = {{-100, -80, 0, 255, 255, 255, 255, 0, 0}, {100, -80, 0, 255, 255, 255, 255, 128, 0},
+                                        {100, 80, 0, 255, 255, 255, 255, 128, 128}, {-100, 80, 0, 255, 255, 255, 255, 0, 128}};
+        const std::vector<Vert> tinted = {{-100, -80, 0, 200, 120, 255, 255, 0, 0}, {100, -80, 0, 200, 120, 255, 255, 128, 0},
+                                          {100, 80, 0, 200, 120, 255, 255, 128, 128}, {-100, 80, 0, 200, 120, 255, 255, 0, 128}};
+        const std::vector<std::array<int, 3>> quad_tris = {wind(0, 1, 2), wind(0, 2, 3)};
+        Style modulate;
+        modulate.textured = true;
+        modulate.combine_w0 = 0xFC121824u;
+        modulate.combine_w1 = 0xFF33FFFFu;
+        // The interpreter's own smoothing is switched off so the texture is sampled by point, as the list asks.
+        n64c_f3d_advanced_video(rig.f3d, 2, 0, 0);
+        const unsigned textures_before = (unsigned)R_RegistryTextureCount();
+        const unsigned mod_drawn = parity_case("texel times shade", mesh_list(quad, quad_tris, modulate), &hooks);
+        const unsigned tint_drawn = parity_case("texel times tinted shade", mesh_list(tinted, quad_tris, modulate), &hooks);
+        check(mod_drawn > 1000 && tint_drawn > 1000, "the textured quads draw in the guest");
+        check(resolves == 2, "the resolver is asked once per extracted list");
+        check((unsigned)R_RegistryTextureCount() == textures_before + 1, "the same image registered once for two extractions");
+
+        // A combiner the extractor does not model is refused, so the list stays guest GBI. This word is texel rgb times
+        // shade rgb with the texel's alpha, which no native combiner mode draws.
+        {
+            Style other_combiner = modulate;
+            other_combiner.combine_w0 = 0xFC127E24u;
+            other_combiner.combine_w1 = 0xFFFFF3F9u;
+            const auto list = mesh_list(quad, quad_tris, other_combiner);
+            for (size_t i = 0; i < list.size(); ++i)
+                std::memcpy(rig.ram.data() + mesh_phys + i * 8, &list[i], sizeof(Cmd));
+            N64cDlArena arena = {};
+            N64cDlStats stats = {};
+            const uintptr_t* pairs = n64c_dl_translate(&rig.mem, 0x80000000u | mesh_phys, &arena, &stats, nullptr);
+            N64cExtractMesh mesh = {};
+            uint32_t refused = 0;
+            check(pairs && !n64c_extract_mesh(pairs, stats.commands, &hooks, &mesh, &refused) && mesh.count == 0,
+                  "a combiner that is not modelled fails closed");
+            n64c_extract_mesh_free(&mesh);
+            n64c_dl_arena_free(&arena);
+        }
+        n64c_f3d_advanced_video(rig.f3d, 0, 0, 0);
+
+        // Blend. Alpha 128 over the guest background under a translucent surface render mode (blend, depth compare only).
+        Style translucent;
+        translucent.other_l = 0x00504B50u;
+        const std::vector<Vert> veil = {{-120, -80, 0, 255, 60, 20, 128}, {120, -80, 0, 255, 60, 20, 128}, {0, 100, 0, 255, 60, 20, 128}};
+        const unsigned veil_drawn = parity_case("alpha blended triangle", mesh_list(veil, {wind(0, 1, 2)}, translucent));
+        check(veil_drawn > 1000, "the blended triangle draws in the guest");
+        Style opaque_style;
+        const std::vector<Vert> solid = {{-120, -80, 0, 255, 60, 20, 255}, {120, -80, 0, 255, 60, 20, 255}, {0, 100, 0, 255, 60, 20, 255}};
+        const auto solid_guest = rig.run([&](ListWriter& w) {
+            w.cmd(0xDC080008u, 0x80000000u | vp_phys);
+            for (const Cmd& c : mesh_list(solid, {wind(0, 1, 2)}, opaque_style))
+                if ((c.w0 >> 24) != 0xDFu)
+                    w.cmd(c.w0, c.w1);
+        });
+        const auto veil_guest = rig.run([&](ListWriter& w) {
+            w.cmd(0xDC080008u, 0x80000000u | vp_phys);
+            for (const Cmd& c : mesh_list(veil, {wind(0, 1, 2)}, translucent))
+                if ((c.w0 >> 24) != 0xDFu)
+                    w.cmd(c.w0, c.w1);
+        });
+        check(at(veil_guest, 160, 120) != at(solid_guest, 160, 120) && at(veil_guest, 160, 120) != at(background, 160, 120),
+              "the translucent triangle lets the background through in the guest");
+
+        // Fog and lighting are not extracted yet. The extractor must refuse them, so the game keeps drawing the list as
+        // guest GBI, and it must hand back no draws.
+        auto refused_state = [&](const char* name, uint32_t geometry) {
+            Style style;
+            style.geometry = geometry;
+            const auto list = mesh_list(triangle, {wind(0, 1, 2)}, style);
+            for (size_t i = 0; i < list.size(); ++i)
+                std::memcpy(rig.ram.data() + mesh_phys + i * 8, &list[i], sizeof(Cmd));
+            N64cDlArena arena = {};
+            N64cDlStats stats = {};
+            const uintptr_t* pairs = n64c_dl_translate(&rig.mem, 0x80000000u | mesh_phys, &arena, &stats, nullptr);
+            N64cExtractMesh mesh = {};
+            uint32_t refused = 0;
+            const bool extracted = pairs && n64c_extract_mesh(pairs, stats.commands, nullptr, &mesh, &refused);
+            check(!extracted && mesh.count == 0 && refused != 0, name);
+            n64c_extract_mesh_free(&mesh);
+            n64c_dl_arena_free(&arena);
+        };
+        refused_state("a fogged list fails closed", 0x1u | 0x4u | 0x400u | 0x10000u);
+        refused_state("a lit list fails closed", 0x1u | 0x4u | 0x400u | 0x20000u);
     }
 
     check(n64c_native_render_draw_count() == 0, "every draw was released");

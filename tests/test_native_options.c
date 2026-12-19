@@ -6737,6 +6737,8 @@ static void go_back_commit_tests(void)
     fade.mode = FADE_CLOSED;
     frame();
     check(returns == 0, "GO BACK waits while a mod choice is not saved yet");
+    check(!(((OptRoot *)NativeOptions_PageData(OPT_PAGE_GAME))->node.flags & NODE_VISIBLE),
+          "the faded out page shows none of its rows over the screen it returns to while it waits");
     mod_saving = false;
     frame();
     check(returns == 1, "GO BACK leaves once the mod choice is saved");

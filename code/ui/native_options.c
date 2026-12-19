@@ -3376,6 +3376,9 @@ static s32 page_frame(const OptPage *page, OptLive *live)
         }
     }
     if (live->closing && (live->unseen || !live->fade || SmpSlider_GetTransitionMode(live->fade) == FADE_CLOSED)) {
+        /* The panel has faded out, and the rows are not part of it: they would stay on screen, over the screen the page
+         * returns to, for as long as the page waits below. It is out of sight until it leaves or opens again. */
+        live->root->node.flags &= (u16)~NODE_VISIBLE;
         /* Every way out leaves only once each change the page made is answered, the ones that waited behind another
          * included. Go Back and B then end the session (options_leave_step) before they leave. */
         if (page_settling(page, live)) return 0;
@@ -3384,6 +3387,7 @@ static s32 page_frame(const OptPage *page, OptLive *live)
             if (step == LEAVE_WAIT) return 0;
             if (step == LEAVE_STAY) { /* the question was put away: the page opens again with its changes */
                 live->closing = 0;
+                live->root->node.flags |= NODE_VISIBLE;
                 if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_OPENING);
                 return 0;
             }
@@ -3619,7 +3623,7 @@ static int configure_hook_edge_arrows(int row) { return row == OPT_ROW_ID + CONF
 /* The Game page shows once the page before it is the Game page: it stays hidden while it is entered. */
 static int game_hook_gate(OptLive *live)
 {
-    if (live->root->node.flags & NODE_VISIBLE) return 1;
+    if ((live->root->node.flags & NODE_VISIBLE) || live->closing) return 1; /* a closing page is out of sight, not unentered */
     if (Menu_GetPreviousScreenOwner(-1) != OPT_PAGE_GAME) return 0;
     live->root->node.flags |= NODE_VISIBLE;
     return 1;

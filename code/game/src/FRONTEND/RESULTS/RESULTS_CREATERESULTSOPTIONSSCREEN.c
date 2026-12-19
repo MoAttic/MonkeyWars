@@ -52,6 +52,11 @@ struct GameOptions {
     u8 mode;
 };
 extern struct GameOptions g_gameOptions;
+/* Whether Results_CreateResultsOptionsScreen opened the match display (Menu_InitializeOptionsScene): the one player
+   modes 1, 3 and 4 do, the two player mode 2 does not. Closing the screen releases it in the same modes. */
+s32 Results_OptionsSceneInUse(void) {
+    return g_gameOptions.mode == 1 || g_gameOptions.mode == 3 || g_gameOptions.mode == 4;
+}
 /* Builds the results options screen into g_trialCatalogueScreen: slides its two side panels in over four frames,
    finds the first active player, clears the pending flags of the eight status records, and runs the
    per-mode setup selected by the option byte. Returns zero. */

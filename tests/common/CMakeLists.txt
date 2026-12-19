@@ -56,6 +56,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND RAGE_DECOMP_SRC
     add_subdirectory(../pause_options pause_options)
     add_subdirectory(../quickplay_screen25 quickplay_screen25)
     add_subdirectory(../trials_whoosh trials_whoosh)
+    add_subdirectory(../menu_stack_preview menu_stack_preview)
 endif()
 add_executable(test_sim_determinism test_sim_determinism.c)
 target_link_libraries(test_sim_determinism PRIVATE rw_common)

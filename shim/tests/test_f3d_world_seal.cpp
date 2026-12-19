@@ -731,12 +731,19 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach, i
         world.SetSealTileSkip(tiles);
         draws.clear();
         blits.clear();
+        clears.clear();
         recording = true;
         world.SealInPlace(surface_of(surface), {0, 0, w, h});
         recording = false;
         *seal_draws = draws.size();
-        if (tiles && draws.size() > 1)
+        if (tiles && draws.size() > 1) {
             check(blits.empty(), "a seal with the tile ranges copies back by a draw that skips the clean pixels");
+            // The seal leaves the clean pixels unwritten: an invalidated image would hand them back as stale tile
+            // memory on a tile GPU (Adreno, Mali), so it takes a defined clear instead.
+            bool cleared_color = false;
+            for (const GLbitfield mask : clears) cleared_color |= (mask & GL_COLOR_BUFFER_BIT) != 0;
+            check(cleared_color, "a seal that leaves clean pixels unwritten clears its image, never invalidates it");
+        }
         check(glGetError() == GL_NO_ERROR, "the seal with or without the tile flags raises no GL error");
         const Picture picture = read(surface);
         free_target(surface);

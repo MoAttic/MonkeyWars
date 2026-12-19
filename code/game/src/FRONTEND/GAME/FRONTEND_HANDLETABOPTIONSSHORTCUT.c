@@ -205,7 +205,10 @@ s32 Frontend_DispatchCompactOptionsEvent(void *menuActor, s32 eventKind, s32 eve
     return 0;
 }
 
+extern void Menu_ReleasePauseBayModel(void);
+
 s32 Frontend_DestroyTabOptionsPage(void) {
+    Menu_ReleasePauseBayModel();
     NativeOptions_ResetTabSubmenuTransition();
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_optionsShortcutScreen, struct MessageScreen *));

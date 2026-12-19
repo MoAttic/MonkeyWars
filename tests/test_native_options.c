@@ -5937,22 +5937,20 @@ static void cart_gateway_tests(const OptCart *cart)
                   caption_is(g->back, "GO BACK", 180, ALIGN_CENTRE),
               "each cart's gateway rows are found by its table and get the canonical captions");
         if (!compact) {
-            OptNode *portrait_node = find(inset_header, TAB_LOADOUT_PORTRAIT_ID);
+            OptNode *portrait_node = find(inset_header, 3230); /* the flat portrait's old id: the live model replaced it */
             OptNode *w0 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID);
             OptNode *w1 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID + 1);
             OptNode *w2 = find(inset_header, TAB_LOADOUT_WEAPON_BASE_ID + 2);
             check(inset_header && inset_header->alpha == 255 && (inset_header->flags & NODE_VISIBLE) &&
                       inset_header->x == 16 && inset_header->y == 13 && inset_header->w == 66 && inset_header->h == 80 &&
                       inset_label && !(inset_label->node.flags & NODE_VISIBLE) &&
-                      portrait_node && portrait_node->kind == KIND_IMAGE && (portrait_node->flags & NODE_VISIBLE) &&
-                      ((const OptImage *)(const void *)portrait_node)->image == 22 &&
-                      portrait_node->x + portrait_node->w <= 33 &&
+                      !portrait_node &&
                       w0 && w1 && w2 &&
                       ((const OptImage *)(const void *)w0)->image == 153 &&
                       ((const OptImage *)(const void *)w1)->image == 162 &&
                       ((const OptImage *)(const void *)w2)->image == 179 &&
                       w0->x >= 34 && w0->y + w0->h < w1->y && w1->y + w1->h < w2->y,
-                  "Screen 22 upper-left console shows character/weapon loadout split with placeholder text hidden");
+                  "Screen 22 upper-left console shows the weapon loadout, no flat portrait over the live model bay, placeholder text hidden");
         }
         pause_loadout_portrait = -1;
         pause_loadout_count = 0;

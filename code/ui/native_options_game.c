@@ -321,11 +321,9 @@ static OptNode *gateway_game_row(const OptCart *cart, const OptGatewayIds *ids, 
     return &copy->row.node;
 }
 
-enum { TAB_LOADOUT_MAX_WEAPONS = 5, TAB_LOADOUT_PORTRAIT_ID = 3230, TAB_LOADOUT_WEAPON_BASE_ID = 3231 };
+enum { TAB_LOADOUT_MAX_WEAPONS = 5, TAB_LOADOUT_WEAPON_BASE_ID = 3231 };
 
 typedef struct {
-    OptGradient portrait_bg;
-    OptImage portrait;
     OptGradient weapon_bg[TAB_LOADOUT_MAX_WEAPONS];
     OptImage weapon[TAB_LOADOUT_MAX_WEAPONS];
 } TabLoadoutWidgets;
@@ -366,8 +364,8 @@ static void init_loadout_image(OptImage *img, s16 id, s16 x, s16 y, s16 w, s16 h
 }
 
 /* Populate the Screen 22 upper-left console opening (matching sibling 902 at x=16, y=13, w=66, h=80) with the
- * active player's character portrait on the left and stacked weapon loadout icons on the right. Hides the
- * placeholder header cleanly when no loadout is available. */
+ * stacked weapon loadout icons beside the bay the live character model fills. Hides the placeholder header cleanly
+ * when no loadout is available. */
 static void populate_tab_loadout_header(OptNode *top, const OptGatewayIds *ids)
 {
     static TabLoadoutWidgets loadout;
@@ -411,12 +409,8 @@ static void populate_tab_loadout_header(OptNode *top, const OptGatewayIds *ids)
     header->alpha = 255;
     header->flags |= NODE_VISIBLE;
 
-    if (portrait >= 0) {
-        init_loadout_gradient(&loadout.portrait_bg, 2, 4, 30, 72, 0x980A120Au, 0xB8040806u);
-        put_last(header, &loadout.portrait_bg.node);
-        init_loadout_image(&loadout.portrait, TAB_LOADOUT_PORTRAIT_ID, 3, 24, 28, 32, 245, portrait);
-        put_last(header, &loadout.portrait.node);
-    }
+    /* The character is not a flat picture here: the guest draws the live breathing model into the bay behind this page
+     * (Menu_FinishTabOptionsTransition), so no portrait image or backing goes over it. */
     const int shown = weapon_count > TAB_LOADOUT_MAX_WEAPONS ? TAB_LOADOUT_MAX_WEAPONS : weapon_count;
     for (int i = 0; i < shown; ++i) {
         const s16 slot_y = (s16)(4 + i * 14);

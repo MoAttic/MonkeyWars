@@ -175,19 +175,11 @@ static int pause_loadout_append_icon(int *weapons_out, int count, int max_weapon
     return count + 1;
 }
 
-int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+/* The seat the pause page shows: the first enabled human, else the first enabled seat, else seat 0. */
+static int pause_loadout_player(void) {
     int player = -1;
     int i;
-    int count = 0;
-    s32 character;
-    s32 row;
 
-    if (portrait_out) {
-        *portrait_out = -1;
-    }
-    if (max_weapons < 0) {
-        max_weapons = 0;
-    }
     for (i = 0; i < 8; i++) {
         if (g_gameSettings.playerSettings[i].enabled == 1 && g_gameSettings.slots[i].controller == 0) {
             player = i;
@@ -204,6 +196,32 @@ int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_w
     }
     if (player < 0) {
         player = 0;
+    }
+    return player;
+}
+
+int NativeOptions_GetPauseCharacter(int *row_out) {
+    const int character = (int)g_gameSettings.playerSettings[pause_loadout_player()].character;
+    const int row = Key_FindKeyIndex(character);
+
+    if (row_out) {
+        *row_out = row;
+    }
+    return row >= 0 ? character : -1;
+}
+
+int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons) {
+    const int player = pause_loadout_player();
+    int i;
+    int count = 0;
+    s32 character;
+    s32 row;
+
+    if (portrait_out) {
+        *portrait_out = -1;
+    }
+    if (max_weapons < 0) {
+        max_weapons = 0;
     }
     character = (s32)g_gameSettings.playerSettings[player].character;
     row = Key_FindKeyIndex(character);

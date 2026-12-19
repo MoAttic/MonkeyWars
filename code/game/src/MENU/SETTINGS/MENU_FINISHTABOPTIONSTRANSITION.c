@@ -8,6 +8,106 @@
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "FRONTEND/MENUIMAGE.H"
 #include "FRONTEND/SCREEN.H"
+#include "COMMON/VIDEO_DIMENSIONS.H"
+#include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
+#include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
+#include "COMMON/ITEMRECAT20V1.H"
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
+#include "COMMON/GFX.H"
+#include "COMMON/SESSIONHANDLERROW.H"
+#include "COMMON/INTEGERSTATE530.H"
+#include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
+#include "SCENE/CACHE_FREEMEMORY.H"
+#include "RESMGR/X_PLUS.H"
+#include "PORT/NATIVE_OPTIONS.H"
+#include "gbi.h"
+
+extern s32 g_hudReferenceViewportWidth;
+extern void *Cache_AllocateMemory(s32 size);
+extern void Preview_DrawModelPreview(ModelPreview *);
+extern s32 Menu_IsDispatchingTopScreen(void);
+extern unsigned int g_menuPlayerScissorRects[16];
+#define g_menuPlayerScissorRects STORAGE_VIEW(g_menuPlayerScissorRects, struct MenuPlayerScissorRect [])
+
+/* The live breathing character in the pause console's upper-left bay, the model Character Select and the Trial Catalog
+ * show in theirs. It is a menu model preview in the guest heap, started when the page first draws and again when the
+ * seat's character changes, and drawn every frame the page is on top so its pose advances and the character breathes. */
+static void *s_bay_model;
+static int s_bay_character = -1;
+
+void Menu_ReleasePauseBayModel(void) {
+    if (s_bay_model != 0) {
+        Cache_FreeMemory(s_bay_model);
+        s_bay_model = 0;
+    }
+    s_bay_character = -1;
+}
+
+/* 1 when the page is the screen on top with no options page sliding over it, the only time its bay shows. */
+static int pause_bay_visible(void) {
+    return Menu_IsDispatchingTopScreen() != 0 && GetMenuScreenOwner() == GAME_PAGE_TAB_OPTIONS &&
+           NativeOptions_TabSubmenuTransitionActive() == 0;
+}
+
+static void pause_bay_start(ModelPreview *preview, int character, int row) {
+    CVector3 scale;
+    const struct PlayerSettingsOptionRow *record = &g_characterPortraitRecords[row];
+
+    scale.x = record->scale[0];
+    scale.y = record->scale[0];
+    scale.z = record->scale[0];
+    Preview_InitModelPreview(preview, 9, character + 911, 75, 24000, scale, record->position[0], record->distance[0],
+                             record->light[0]);
+    s_bay_character = character;
+}
+
+static void pause_bay_clip(s32 left, s32 top, s32 right, s32 bottom) {
+#if __SIZEOF_POINTER__ > 4
+    gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, left, top, right, bottom);
+#else
+    gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, left, top, right, bottom);
+#endif
+}
+
+static void draw_pause_bay_model(void) {
+    int row = -1;
+    int character;
+    ModelPreview *preview;
+
+    if (!pause_bay_visible()) {
+        return;
+    }
+    character = NativeOptions_GetPauseCharacter(&row);
+    if (character < 0) {
+        return;
+    }
+    if (s_bay_model == 0) {
+        s_bay_model = Cache_AllocateMemory((s32)sizeof(ModelPreview));
+        if (s_bay_model == 0) {
+            return;
+        }
+        XPlus_FillMemory(s_bay_model, 0, sizeof(ModelPreview));
+        s_bay_character = -1;
+    }
+    preview = (ModelPreview *)s_bay_model;
+    if (s_bay_character != character) {
+        pause_bay_start(preview, character, row);
+    }
+    g_menuModelFillEnabled = 0;
+    {
+        /* Volatile stores: guest storage is not 16 byte aligned, and the compiler would merge four plain stores into one
+         * aligned vector store. */
+        volatile f32 *fill = g_menuModelFillColor;
+        fill[0] = 255.0f;
+        fill[1] = 255.0f;
+        fill[2] = 255.0f;
+        fill[3] = 255.0f;
+    }
+    pause_bay_clip(g_menuPlayerScissorRects[0].left, g_menuPlayerScissorRects[0].top, g_menuPlayerScissorRects[0].right,
+                   g_menuPlayerScissorRects[0].bottom);
+    Preview_DrawModelPreview(preview);
+    pause_bay_clip(0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
+}
 
 /* Event callback for the match setup screen g_optionsShortcutScreen: on event 1 with the screen in state 1 it
    advances it, and once it reaches state 2 either goes back (choice 0: resets the mode, shows the
@@ -73,6 +173,7 @@ s32 Menu_FinishTabOptionsTransition(void *item, s32 unused1, s32 event) {
 #line 58
         Frontend_DrawMenuImage(g_optionsShortcutScreen);
 #endif
+        draw_pause_bay_model();
 #if __SIZEOF_POINTER__ > 4
         Frontend_AdvanceMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *));
 #else

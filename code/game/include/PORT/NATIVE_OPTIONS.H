@@ -192,6 +192,9 @@ int NativeOptions_IsBotSeated(int slot);
  * Pause Options upper-left console loadout split. Writes *portrait_out >= 0 when available (else -1) and
  * returns the number of weapon icons written (0..max_weapons). */
 int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_weapons);
+/* The active player's character for the live 3D model in the pause console's upper-left bay, or -1 when the character has
+ * no portrait record. *row_out (may be NULL) receives its g_characterPortraitRecords row, or -1. */
+int NativeOptions_GetPauseCharacter(int *row_out);
 
 /* Page 23 uses the parent to choose between editing live bots and editing a match setup. */
 static inline int NativeOptions_IsTabBotParent(int owner) {

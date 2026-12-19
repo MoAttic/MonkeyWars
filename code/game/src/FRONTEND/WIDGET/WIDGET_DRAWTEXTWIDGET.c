@@ -908,6 +908,12 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
 #endif
             {
                 s32 insetTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1);
+#if __SIZEOF_POINTER__ > 4
+                /* The cartridge plugs its console opening with this inset. The native rock covers the whole target, so
+                   there is no opening to plug, and the inset came out as a faint dark square in the lower left of the
+                   rock. It is not drawn. */
+                insetTexture = 0;
+#endif
                 if (insetTexture) {
 #if __SIZEOF_POINTER__ > 4
                     Gfx *insetCommand = GUEST_GET(g_displayListCursor, Gfx *);

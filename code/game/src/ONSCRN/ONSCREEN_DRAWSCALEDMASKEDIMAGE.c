@@ -9,6 +9,7 @@
 #if __SIZEOF_POINTER__ > 4
 #include <stdlib.h>
 #include <string.h>
+#include "render/native_item_place.h"
 #include "render/native_glyph.h"
 #include "render/native_ui.h"
 #include "render/native_font.h"
@@ -27,10 +28,15 @@ extern Gfx *g_displayListCursor;
 extern f32 Menu_MeasureLine(u8 *text, f32 size, f32 spacing);
 
 static inline s32 onscrn_u10_2_round(f32 value) {
+#if __SIZEOF_POINTER__ > 4
+    /* The native path keeps the sign: a sprite above its panel is cut by the scissor, not slid down by a clamp. */
+    return (s32)n64c_place_u10_2_round(value);
+#else
     if (value <= 0.0f) {
         return 0;
     }
     return (s32)(value + 0.5f);
+#endif
 }
 
 /* Rounds to the nearest U10.2 unit, half away from zero, keeping the sign so a rectangle left of or above the screen still clips. Truncating instead cut every edge toward zero by a varying fraction, so equal glyphs came out a quarter pixel wider or narrower depending on where they landed. */

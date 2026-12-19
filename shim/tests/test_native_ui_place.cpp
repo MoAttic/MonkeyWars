@@ -173,17 +173,26 @@ void test_backdrop_full_bleed()
 {
     const float sizes[][2] = {{1920, 1080}, {7680, 4320}, {3840, 540}, {100000, 56250}, {100000, 100000}, {1080, 3840}};
     for (const auto& s : sizes) {
-        const float refs[][2] = {{320, 240}, {284, 222}};
+        // The 320 by 240 screen, the 284 by 222 menu surface and the main menu rock (284 wide, rows 18 to 201).
+        const float refs[][4] = {{0, 0, 320, 240}, {0, 0, 284, 222}, {0, 18, 284, 201}};
         for (const auto& r : refs) {
             N64cListPlace place = {};
             place.panel_slot = -1;
-            float rect[4] = {0, 0, r[0], r[1]}, uv[4] = {0, 0, 1, 1};
+            float rect[4] = {r[0], r[1], r[2], r[3]}, uv[4] = {0, 0, 1, 1};
             char what[160];
-            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f places", s[0], s[1], r[0], r[1]);
+            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f places", s[0], s[1], r[2], r[3]);
             check(N64c::Native::UiItemPlace(&place, false, s[0], s[1], rect, uv), what);
-            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f fills the whole target", s[0], s[1], r[0], r[1]);
+            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f fills the whole target", s[0], s[1], r[2], r[3]);
             check(rect[0] == 0.0f && rect[1] == 0.0f && rect[2] == s[0] && rect[3] == s[1], what);
-            check(uv[0] == 0.0f && uv[1] == 0.0f && uv[2] == 1.0f && uv[3] == 1.0f, "wallpaper keeps its whole texture");
+            // Cover, never stretched: the part of the picture shown has the target's own shape, is centred and is part
+            // of the picture.
+            const float shown = ((uv[2] - uv[0]) * (r[2] - r[0])) / ((uv[3] - uv[1]) * (r[3] - r[1]));
+            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f keeps the picture's aspect", s[0], s[1], r[2], r[3]);
+            check(std::fabs(shown - s[0] / s[1]) <= 1e-3f * s[0] / s[1], what);
+            check(uv[0] >= 0.0f && uv[2] <= 1.0f && uv[1] >= 0.0f && uv[3] <= 1.0f &&
+                      std::fabs((uv[0] + uv[2]) * 0.5f - 0.5f) < 1e-5f && std::fabs((uv[1] + uv[3]) * 0.5f - 0.5f) < 1e-5f,
+                  "wallpaper is a centred part of the picture");
+            check((uv[2] - uv[0] > 0.999f) || (uv[3] - uv[1] > 0.999f), "wallpaper covers: one axis shows all of the picture");
         }
         N64cListPlace hud = {};
         hud.panel_slot = -1;
@@ -227,6 +236,28 @@ void test_vertical_anchor()
         check(near(down[1] - dbase[1], margin, h) && near(down[3] - dbase[3], margin, h),
               "bottom anchor moves down by the margin");
         check(down[3] <= h + 1.0f && up[1] >= -1.0f, "anchored items stay on the target");
+
+        // The game tags a corner element only left or right: on a narrow target the half of the reference its centre
+        // lies in names the corner. A lower left health element goes to the bottom, an upper right skull to the top.
+        N64cListPlace left = none, right = none;
+        left.hud_anchor = N64C_PLACE_LEFT;
+        right.hud_anchor = N64C_PLACE_RIGHT;
+        float health[4] = {8, 216, 48, 232}, health_plain[4] = {8, 216, 48, 232};
+        float skull[4] = {280, 8, 312, 24}, skull_plain[4] = {280, 8, 312, 24};
+        check(N64c::Native::UiItemPlace(&left, false, w, h, health, nullptr), "lower left element places");
+        check(N64c::Native::UiItemPlace(&bottom, false, w, h, health_plain, nullptr), "bottom tagged element places");
+        check(near(health[1], health_plain[1], h) && near(health[3], health_plain[3], h),
+              "a lower left element lands in the bottom corner");
+        check(N64c::Native::UiItemPlace(&right, false, w, h, skull, nullptr), "upper right element places");
+        check(N64c::Native::UiItemPlace(&top, false, w, h, skull_plain, nullptr), "top tagged element places");
+        check(near(skull[1], skull_plain[1], h) && near(skull[3], skull_plain[3], h),
+              "an upper right element lands in the top corner");
+        // A landscape target has no margin, so nothing moves vertically.
+        float wide[4] = {8, 216, 48, 232}, wide_plain[4] = {8, 216, 48, 232};
+        check(N64c::Native::UiItemPlace(&left, false, h * 2.0f, h, wide, nullptr) &&
+                  N64c::Native::UiItemPlace(&none, false, h * 2.0f, h, wide_plain, nullptr) &&
+                  near(wide[1], wide_plain[1], h),
+              "a landscape target moves nothing vertically");
     }
 }
 
@@ -248,9 +279,15 @@ void test_seam_seal()
 }
 
 // Iteration 3 (4): an icon inside a 4P split screen panel keeps its top rows: the placement cuts nothing of an item
-// that lies inside the target, at any size.
+// that lies inside the target, at any size. The game's own rounding of a sprite edge to U10.2 keeps the sign, so an
+// icon a little above its panel is cut by the scissor and is not slid down by a clamp to zero.
 void test_panel_icon_top()
 {
+    check(n64c_place_u10_2_round(-0.3f) == 0 && n64c_place_u10_2_round(-1.4f) == -1 && n64c_place_u10_2_round(-1.5f) == -2,
+          "negative edges round half away from zero");
+    check(n64c_place_u10_2_round(0.0f) == 0 && n64c_place_u10_2_round(2.5f) == 3 && n64c_place_u10_2_round(2.4f) == 2,
+          "positive edges round to the nearest unit");
+    check(n64c_place_u10_2_round(-4.0f) == -4, "an icon one pixel above its panel keeps that pixel");
     for (const float h : {1080.0f, 4320.0f, 540.0f, 100000.0f}) {
         for (const float w : {std::round(h * 16.0f / 9.0f), std::round(h * 64.0f / 9.0f)}) {
             N64cListPlace panel = {};

@@ -165,9 +165,33 @@ inline bool PlaceUiFill(float native_w, float native_h, float target_w, float ta
 
 // A rectangle that spans the whole menu surface or screen: its far corner is within one reference pixel of the 284 by 222
 // menu surface (the smaller of the two the game lays a page out on) and its near corner within one of the origin.
+// The rock of the main menu is drawn 284 wide and 183 tall (rows 18 to 201 of the menu surface), the other backdrops
+// the whole surface, so a backdrop is a rectangle across the whole width that is at least 180 rows tall.
 inline bool UiCoversScreen(const float rect[4])
 {
-    return rect[0] <= 1.0f && rect[1] <= 1.0f && rect[2] >= 283.0f && rect[3] >= 221.0f;
+    return rect[0] <= 1.0f && rect[2] >= 283.0f && rect[3] - rect[1] >= 180.0f && rect[1] <= 20.0f && rect[3] >= 199.0f;
+}
+
+// Covers the whole target with a backdrop at the aspect of the picture it shows: the rectangle becomes the target and
+// the texture area is cut about its centre to the part that fits the target's shape, so the picture is never stretched.
+// A wider target shows less of the picture's height, a taller one less of its width.
+inline void UiCoverTarget(float target_w, float target_h, float rect[4], float uv[4])
+{
+    const float rw = rect[2] - rect[0], rh = rect[3] - rect[1];
+    if (uv && rw > 0.0f && rh > 0.0f) {
+        const float scale = std::max(target_w / rw, target_h / rh); // target pixels per reference pixel that covers
+        const float keep_u = std::min(1.0f, target_w / scale / rw), keep_v = std::min(1.0f, target_h / scale / rh);
+        const float cu = (uv[0] + uv[2]) * 0.5f, cv = (uv[1] + uv[3]) * 0.5f;
+        const float hu = (uv[2] - uv[0]) * 0.5f * keep_u, hv = (uv[3] - uv[1]) * 0.5f * keep_v;
+        uv[0] = cu - hu;
+        uv[2] = cu + hu;
+        uv[1] = cv - hv;
+        uv[3] = cv + hv;
+    }
+    rect[0] = 0.0f;
+    rect[1] = 0.0f;
+    rect[2] = target_w;
+    rect[3] = target_h;
 }
 
 // A HUD element anchored to the top or bottom view edge moves out into the margin that a narrow target leaves above and
@@ -220,13 +244,18 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     // of sitting in the centred 4:3 frame with bars beside it.
     if (!fill && UiCoversScreen(rect) && place->hud_anchor == N64C_PLACE_NONE && !place->hud_panel &&
         !place->panel_known && !zoomed) {
-        rect[0] = 0.0f;
-        rect[1] = 0.0f;
-        rect[2] = target_w;
-        rect[3] = target_h;
+        UiCoverTarget(target_w, target_h, rect, uv);
         return true;
     }
-    const bool vertical_anchor = place->hud_anchor == N64C_PLACE_TOP || place->hud_anchor == N64C_PLACE_BOTTOM;
+    // A HUD element on a narrow target (ky > 1) snaps to the top or the bottom edge by the half of the reference its
+    // centre lies in: the game tags a corner element only left or right, so the half names the corner. A top or bottom
+    // tag names its edge itself.
+    unsigned vertical_anchor = place->hud_anchor == N64C_PLACE_TOP || place->hud_anchor == N64C_PLACE_BOTTOM
+                                   ? place->hud_anchor
+                                   : (unsigned)N64C_PLACE_NONE;
+    if (vertical_anchor == N64C_PLACE_NONE && ky > 1.0f &&
+        (place->hud_anchor == N64C_PLACE_LEFT || place->hud_anchor == N64C_PLACE_RIGHT))
+        vertical_anchor = (rect[1] + rect[3]) * 0.5f < ref_h * 0.5f ? (unsigned)N64C_PLACE_TOP : (unsigned)N64C_PLACE_BOTTOM;
     UiLive live;
     live.hud_anchor = place->hud_anchor == N64C_PLACE_LEFT    ? (unsigned)WideLeft
                       : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)WideRight
@@ -264,7 +293,7 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     }
     if (!placed)
         return false;
-    if (vertical_anchor && ky > 1.0f && !UiShiftVertical(place->hud_anchor == N64C_PLACE_TOP, target_h, ky, r))
+    if (vertical_anchor != N64C_PLACE_NONE && ky > 1.0f && !UiShiftVertical(vertical_anchor == N64C_PLACE_TOP, target_h, ky, r))
         return false;
     rect[0] = r.left;
     rect[1] = r.top;

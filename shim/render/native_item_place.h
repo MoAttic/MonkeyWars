@@ -84,6 +84,17 @@ static inline float n64c_place_span(float first, float second)
     return extent;
 }
 
+/* A coordinate in the RDP's U10.2 units, rounded to the nearest unit with halves away from zero and the sign kept. A
+ * rectangle a little above or left of the screen (a HUD icon of a split screen panel placed at its panel's edge) keeps
+ * its negative edge, so the placement cuts it at the scissor and the whole icon shows. Clamping the edge to zero instead
+ * left the far edge where it was and slid the sprite, which cut its top row. */
+static inline int n64c_place_u10_2_round(float value)
+{
+    if (value < 0.0f)
+        return -(int)(0.5f - value);
+    return (int)(value + 0.5f);
+}
+
 /* Places one rectangle on the target. The rectangle is in the reference space (320 by 240) and comes back in target
  * pixels from the top left. For a fill (fill true) the edges widen to the target edges as the interpreter widens a
  * fill. uv, when given, is the texture area u0 v0 u1 v1 the rectangle shows, in the caller's units, and comes back cut

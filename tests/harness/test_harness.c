@@ -608,10 +608,14 @@ static void test_seeds(void)
 static void test_permutations(int argc, char **ids)
 {
     int perms = 0;
-    for (size_t i = 0; i < harness_scenario_count(); ++i)
-        perms += harness_scenario_layer(harness_scenario(i)) == HARNESS_LAYER_PERMUTATION;
-    /* The three attract demos of the full demo space are permutations too. */
-    const int demos = 3;
+    int demos = 0;
+    for (size_t i = 0; i < harness_scenario_count(); ++i) {
+        const HarnessScenario *s = harness_scenario(i);
+        if (harness_scenario_layer(s) == HARNESS_LAYER_PERMUTATION) {
+            ++perms;
+            if (strncmp(s->id, "match-", 6) != 0) ++demos;
+        }
+    }
     CHECK(argc == perms - demos, "CMake lists %d permutations, the catalog has %d", argc, perms - demos);
     int seen = 0;
     for (int i = 0; i < argc; ++i) {

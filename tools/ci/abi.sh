@@ -10,10 +10,18 @@ here=$(dirname "$0")
 mkdir -p "$work"
 work=$(mktemp -d "$work/abi.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-resource=$(clang -print-resource-dir)
+# CLANG names the compiler whose libclang the scan uses (default clang on PATH). One LLVM release builds the scanner
+# and parses the game, so the headers, the library and the resource directory always match. The scanner links with
+# lld when that release ships it.
+clang=${CLANG:-clang}
+resource=$("$clang" -print-resource-dir)
 llvm="$resource/../../.."
-cc -std=c11 -Wall -Wextra -Werror -I"$llvm/include" "$here/abi.c" \
-    -L"$llvm/lib" -lclang -o "$work/abi"
+ld=
+if [ -x "$llvm/bin/ld.lld" ] || command -v ld.lld > /dev/null 2>&1; then
+    ld=-fuse-ld=lld
+fi
+"$clang" -std=c11 -Wall -Wextra -Werror $ld -I"$llvm/include" "$here/abi.c" \
+    -L"$llvm/lib" -Wl,-rpath,"$llvm/lib" -lclang -o "$work/abi"
 if [ $# -ge 4 ]; then
     # An incremental scan: the fourth argument lists the game units to scan, one path per line.
     tr '\n' '\0' < "$4" > "$work/units"

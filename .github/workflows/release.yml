@@ -465,6 +465,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v6
         with:
@@ -497,21 +499,67 @@ jobs:
             LC_ALL=C sha256sum -- $names > SHA256SUMS
             sha256sum --strict -c SHA256SUMS
           )
-      - name: Scan all release files with clamscan
+      - name: Install YARA-X and the YARA-Forge Core rules
+        env:
+          YARAX_VERSION: v1.25.0
+          YARAX_SHA256: d41f47bf8f22fd68c70ca4d72c1d26276a81b247b23afb48acc19944ac2a3cd8
+          FORGE_TAG: '20261213'
+          FORGE_SHA256: 798f55f48546b5ee37d05b5b848ac875260d4aabb245b4b1f02976df52f337a2
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clamav
-          sudo systemctl stop clamav-freshclam || true
-          sudo freshclam
-          sh tools/ci/virus_scan.sh scan --release-dir dist --receipt "$RUNNER_TEMP/clamscan.txt"
-      - uses: actions/upload-artifact@v7
+          mkdir -p "$RUNNER_TEMP/yarax" "$RUNNER_TEMP/forge"
+          curl -fsSL -o "$RUNNER_TEMP/yarax.tar.gz" \
+            "https://github.com/VirusTotal/yara-x/releases/download/${YARAX_VERSION}/yara-x-${YARAX_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${YARAX_SHA256}  $RUNNER_TEMP/yarax.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/yarax.tar.gz" -C "$RUNNER_TEMP/yarax"
+          sudo install -m 0755 "$RUNNER_TEMP/yarax/yr" /usr/local/bin/yr
+          curl -fsSL -o "$RUNNER_TEMP/forge.zip" \
+            "https://github.com/YARAHQ/yara-forge/releases/download/${FORGE_TAG}/yara-forge-rules-core.zip"
+          echo "${FORGE_SHA256}  $RUNNER_TEMP/forge.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/forge.zip" -d "$RUNNER_TEMP/forge"
+          cp "$RUNNER_TEMP/forge/packages/core/yara-rules-core.yar" "$RUNNER_TEMP/core.yar"
+          yr --version
+      - name: Build the Shimmy release tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=$(sed -n 's/^rage_dep(shimmy [^ ]* \([0-9a-f]\{40\}\).*/\1/p' cmake/install.cmake)
+          [ -n "$pin" ]
+          git init -q "$RUNNER_TEMP/shimmy"
+          git -C "$RUNNER_TEMP/shimmy" fetch -q --depth 1 https://github.com/MoAttic/Shimmy.git "$pin"
+          git -C "$RUNNER_TEMP/shimmy" checkout -q FETCH_HEAD
+          cmake -S "$RUNNER_TEMP/shimmy" -B "$RUNNER_TEMP/shimmy-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DSHIMMY_BUILD_GUI=OFF -DSHIMMY_BUILD_RUNTIME=OFF -DBUILD_TESTING=OFF
+          cmake --build "$RUNNER_TEMP/shimmy-build" --target shimmy_release
+      - name: Scan all release files with YARA-X
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tools/ci/release_scan.sh scan --release-dir dist --rules "$RUNNER_TEMP/core.yar" \
+            --receipt "$RUNNER_TEMP/yarax-receipt.txt"
+          sh tools/ci/release_scan.sh verify yarax --release-dir dist --receipt "$RUNNER_TEMP/yarax-receipt.txt" \
+            --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release"
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@v2
         with:
-          name: clamav-receipt
-          path: ${{ runner.temp }}/clamscan.txt
-          if-no-files-found: error
-      - name: Verify receipt and publish release
+          subject-path: |
+            dist/MonkeyWars-*
+            dist/SHA256SUMS
+      - name: Verify the attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTESTATION_ID: ${{ steps.attest.outputs.attestation-id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tools/ci/release_scan.sh attest --release-dir dist --receipt "$RUNNER_TEMP/attestation-receipt.txt" \
+            --repo "$GITHUB_REPOSITORY" --attestation-id "$ATTESTATION_ID"
+          sh tools/ci/release_scan.sh verify attestation --release-dir dist \
+            --receipt "$RUNNER_TEMP/attestation-receipt.txt" \
+            --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release"
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
@@ -521,18 +569,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-          run_url="${repo_url}/actions/runs/${GITHUB_RUN_ID}"
-          sh tools/ci/virus_scan.sh verify --release-dir dist --receipt "$RUNNER_TEMP/clamscan.txt"
           sh tools/ci/release_notes.sh \
             --markdown \
             --repo "$PWD" \
             --release-dir dist \
             --tag "$RELEASE_TAG" \
             --prev-tag "$PREV_TAG" \
-            --receipt "$RUNNER_TEMP/clamscan.txt" \
-            --run-url "$run_url" \
-            --repo-url "$repo_url" \
+            --yarax-receipt "$RUNNER_TEMP/yarax-receipt.txt" \
+            --attestation-receipt "$RUNNER_TEMP/attestation-receipt.txt" \
+            --shimmy-release "$RUNNER_TEMP/shimmy-build/shimmy_release" \
             --out "$RUNNER_TEMP/release-notes.md"
           if [ "$SINGLE_RELEASE" = "true" ]; then
             while IFS= read -r old_rel; do

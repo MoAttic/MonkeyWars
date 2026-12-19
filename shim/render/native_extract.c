@@ -971,6 +971,8 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                     e->rstats->kept++;
                     if (why && !e->rstats->first_kept_state)
                         e->rstats->first_kept_state = why;
+                    if (why == OP_REFUSED_STATE && e->detail == 2u && e->rw->combiner_refused)
+                        e->rw->combiner_refused(e->rw->user, e->bad_combine_w0, e->bad_combine_w1);
                     if (why == OP_REFUSED_STATE && e->detail < 16u) {
                         e->rstats->kept_detail[e->detail]++;
                         if (e->detail == 8u && e->bad_viewport_known && !e->rstats->bad_viewport_known) {

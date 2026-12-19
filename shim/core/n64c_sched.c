@@ -53,6 +53,9 @@ static int preempting;             /* the baton moves because a thread outranks 
 static int frame_due;              /* a retrace fired inside guest time: the host owes the window a present before the guest runs on */
 static int halted;                 /* a guest thread stopped the run: nothing is dispatched any more */
 static HostThread *native_active;  /* the native task whose step is running: nothing it calls may block */
+static int native_async;           /* the running step opted in to requests that do not wait */
+static unsigned native_misses;     /* the requests it issued without waiting */
+static int native_restart;         /* the step asked its task to park the message and run it again */
 static unsigned native_skips;      /* host dispatches that left a runnable native task for a guest thread to run */
 static unsigned native_steps;      /* messages native tasks have handled */
 static struct {
@@ -189,6 +192,8 @@ static void run_native_task(HostThread *n)
         const s32 got = recv_mesg_for(n, n->nqueue, &msg, &word, OS_MESG_BLOCK);
         if (got == 0) {
             n->nstep(msg.ptr, word, n->narg);
+            native_async = 0; /* the opt in lasts one step */
+            native_misses = 0;
             native_steps++;
         }
         pthread_mutex_lock(&big);
@@ -723,9 +728,6 @@ void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, v
  * otherwise wait for is issued without waiting and noted with n64c_native_task_miss. The step then asks to be run again
  * with n64c_native_task_restart, and its task parks the message until a completion resumes it. Only the stepping thread
  * touches these, and no other guest thread runs while a step does. */
-static int native_async;
-static unsigned native_misses;
-static int native_restart;
 int n64c_native_task_active(void) { return native_active != NULL; }
 int n64c_native_task_async(int on)
 {

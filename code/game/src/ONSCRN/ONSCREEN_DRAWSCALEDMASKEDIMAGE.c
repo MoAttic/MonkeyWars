@@ -7,9 +7,11 @@
 #include "gbi.h"
 #include "abi.h"
 #if __SIZEOF_POINTER__ > 4
+#include <stdlib.h>
+#include <string.h>
 #include "render/native_glyph.h"
+#include "render/native_ui.h"
 #include "gfx/n64c_dl_tags.h"
-extern _Bool n64c_native_ui_active(void);
 #endif
 
 /* 802A8A94_3.CPP */
@@ -317,7 +319,68 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
 extern void Geometry_SetCombineMode(u32 mode);
 extern s32 Geometry_SetModePreset(s32 tailEnum);
 
+#if __SIZEOF_POINTER__ > 4
+/* The opacity of the sprite pass in force (the environment alpha Onscrn_SetupSpriteMode set), for the native draw. */
+static s32 onscrn_spriteAlpha = 255;
+
+/* Draws a masked image (16 bit colour texels and a 4 bit opacity image of the same size, the pair the HUD's tile grids
+   hand the draw) as one native textured rectangle packet in the list, in place of the texture loads and the rectangle.
+   The rectangle is in the colour image's pixels, the surface the HUD lays out on. Returns 1 when it is written and 0 when the
+   guest's commands must draw it (the switch is off, an edge is off screen). N64 quirks erased: the texture memory
+   loads and the 8 byte row lines. Look kept: the opacity cut out and the sprite pass opacity. */
+static int onscrn_native_masked(const void *colors, const void *opacity, f32 x0, f32 y0, f32 x1, f32 y1, int width,
+                                int height) {
+    N64cUiImage image;
+    uint8_t *rgba;
+    uint32_t words[8];
+    int ok;
+    int i;
+
+    if (!n64c_native_ui_active() || colors == 0 || opacity == 0) {
+        return 0;
+    }
+    rgba = n64c_native_ui_compose_masked((const uint8_t *)colors, (const uint8_t *)opacity, width, height);
+    if (rgba == 0) {
+        return 0;
+    }
+    memset(&image, 0, sizeof(image));
+    image.pixels = rgba;
+    image.pixel_type = N64C_UI_RGBA8;
+    image.width = width;
+    image.height = height;
+    image.stride = width;
+    image.rows = height;
+    image.mask_component = 1;
+    image.prim_alpha = 1;
+    image.color = ((u32)(onscrn_spriteAlpha < 0 ? 0 : onscrn_spriteAlpha > 255 ? 255 : onscrn_spriteAlpha) << 24) | 0xFFFFFFu;
+    image.surface_w = (f32)g_hudReferenceViewportWidth;
+    image.surface_h = (f32)g_hudReferenceViewportHeight;
+    image.x0 = x0;
+    image.y0 = y0;
+    image.x1 = x1;
+    image.y1 = y1;
+    image.u0 = 0.0f;
+    image.v0 = 0.0f;
+    image.u1 = 1.0f;
+    image.v1 = 1.0f;
+    ok = n64c_native_ui_image_packet(&image, words);
+    free(rgba);
+    if (!ok) {
+        return 0;
+    }
+    for (i = 0; i < 8; i += 2) {
+        Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+        tag->words.w0 = words[i];
+        tag->words.w1 = words[i + 1];
+    }
+    return 1;
+}
+#endif
+
 void Onscrn_SetupSpriteMode(s32 color) {
+#if __SIZEOF_POINTER__ > 4
+    onscrn_spriteAlpha = color;
+#endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else
@@ -369,6 +432,11 @@ void Onscrn_SetupSpriteMode(s32 color) {
 
 void OnScreen_DrawTextureWithOpacity(void *pTexture, void *pOpacity, int XPos, int YPos, int TextureWidth, int TextureHeight) {
 #if __SIZEOF_POINTER__ > 4
+    if (onscrn_native_masked(pTexture, pOpacity, (f32)XPos, (f32)YPos, (f32)(XPos + TextureWidth), (f32)(YPos + TextureHeight), TextureWidth, TextureHeight)) {
+        return;
+    }
+#endif
+#if __SIZEOF_POINTER__ > 4
     { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pOpacity)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
     { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((TextureWidth*TextureHeight-1)<2047?(TextureWidth*TextureHeight-1):2047))), (u32)((((1<<11)+(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))-1)/(1>(TextureWidth*2/8)?1:(TextureWidth*2/8))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, (u32)((((TextureWidth*2)+7)>>3)), 0, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
 #else
@@ -399,6 +467,9 @@ void OnScreen_DrawTextureWithOpacity(void *pTexture, void *pOpacity, int XPos, i
 
 void OnScreen_DrawScaledMaskedImage(void *pTexture, void *pOpacity, float XPos, float YPos, int TextureWidth, int TextureHeight, float ScaleX, float ScaleY) {
  int dsdx=1024,dtdy; int xl,yl,xh,yh;
+#if __SIZEOF_POINTER__ > 4
+ if(onscrn_native_masked(pTexture, pOpacity, XPos, YPos, XPos+TextureWidth*ScaleX, YPos+TextureHeight*ScaleY, TextureWidth, TextureHeight)) return;
+#endif
  if(ScaleX!=0.0f) dsdx=dsdx/ScaleX;
  dtdy=1024;
  if(ScaleY!=0.0f) dtdy=dtdy/ScaleY;

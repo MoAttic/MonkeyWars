@@ -2344,28 +2344,28 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, 0, 0);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y + 2.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y + 2.0f)); HUD_BORDER_END();
 #else
 #line 1744
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(g_displayListCursor++, x, y, (x + width) - 1.0f, y + 2.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 2.0f,
-                    (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 2.0f,
+                    (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1745
     HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); gDPFillRectangle(g_displayListCursor++, x, (y + height) - 2.0f,
                     (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x + 2.0f, (y + height) - 1.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x + 2.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1747
     HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(g_displayListCursor++, x, y, x + 2.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 2.0f, y,
-                    (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 2.0f, y,
+                    (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1748
     HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); gDPFillRectangle(g_displayListCursor++, (x + width) - 2.0f, y,
@@ -2404,28 +2404,28 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     gDPSetFillColor(g_displayListCursor++, (1 << 16) | 1);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); NATIVE_FILL_BLACK_INCLUSIVE(x, y, (x + width) - 1.0f, y, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y)); HUD_BORDER_END();
 #else
 #line 1756
     HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(g_displayListCursor++, x, y, (x + width) - 1.0f, y); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 1.0f,
-                    (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); NATIVE_FILL_BLACK_INCLUSIVE(x, (y + height) - 1.0f, (x + width) - 1.0f, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 1.0f,
+                    (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1757
     HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); gDPFillRectangle(g_displayListCursor++, x, (y + height) - 1.0f,
                     (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x, (y + height) - 1.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); NATIVE_FILL_BLACK_INCLUSIVE(x, y, x, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1759
     HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(g_displayListCursor++, x, y, x, (y + height) - 1.0f); HUD_BORDER_END();
 #endif
 #if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 1.0f, y,
-                    x + width, (y + height) - 1.0f); HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); NATIVE_FILL_BLACK_INCLUSIVE((x + width) - 1.0f, y, x + width, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 1.0f, y,
+                    x + width, (y + height) - 1.0f)); HUD_BORDER_END();
 #else
 #line 1760
     HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); gDPFillRectangle(g_displayListCursor++, (x + width) - 1.0f, y,

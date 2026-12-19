@@ -57,25 +57,25 @@ void Track_DrawLetterboxBorder(s32 inset) {
 #endif
     height = (f32)(g_hudReferenceViewportHeight - inset * 2);
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, (width - 1.0f), (top + (2.0f)));
+    NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, (width - 1.0f), (top + (2.0f))));
 #else
 #line 28
     gDPFillRectangle(g_displayListCursor++, left, top, (width - 1.0f), (top + (2.0f)));
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, ((top + height) - (2.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)));
+    NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, ((top + height) - (2.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f))));
 #else
 #line 29
     gDPFillRectangle(g_displayListCursor++, left, ((top + height) - (2.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)));
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, (left + (2.0f)), ((top + height) - 1.0f));
+    NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, (left + (2.0f)), ((top + height) - 1.0f)));
 #else
 #line 30
     gDPFillRectangle(g_displayListCursor++, left, top, (left + (2.0f)), ((top + height) - 1.0f));
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((left + width) - (2.0f)), top, ((left + width) - (1.0f)), ((top + height) - (1.0f)));
+    NATIVE_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((left + width) - (2.0f)), top, ((left + width) - (1.0f)), ((top + height) - (1.0f))));
 #else
 #line 31
     gDPFillRectangle(g_displayListCursor++, ((left + width) - (2.0f)), top, ((left + width) - (1.0f)), ((top + height) - (1.0f)));
@@ -111,25 +111,25 @@ void Track_DrawLetterboxBorder(s32 inset) {
     gDPSetFillColor(g_displayListCursor++, 0x10001);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, ((left + width) - 1.0f), top);
+    NATIVE_FILL_BLACK_INCLUSIVE(left, top, ((left + width) - 1.0f), top, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, ((left + width) - 1.0f), top));
 #else
 #line 37
     gDPFillRectangle(g_displayListCursor++, left, top, ((left + width) - 1.0f), top);
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)));
+    NATIVE_FILL_BLACK_INCLUSIVE(left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)), gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f))));
 #else
 #line 38
     gDPFillRectangle(g_displayListCursor++, left, ((top + height) - (1.0f)), ((left + width) - (1.0f)), ((top + height) - (1.0f)));
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, left, ((top + height) - (1.0f)));
+    NATIVE_FILL_BLACK_INCLUSIVE(left, top, left, ((top + height) - (1.0f)), gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), left, top, left, ((top + height) - (1.0f))));
 #else
 #line 39
     gDPFillRectangle(g_displayListCursor++, left, top, left, ((top + height) - (1.0f)));
 #endif
 #if __SIZEOF_POINTER__ > 4
-    gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f)));
+    NATIVE_FILL_BLACK_INCLUSIVE(((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f)), gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f))));
 #else
 #line 40
     gDPFillRectangle(g_displayListCursor++, ((left + width) - (1.0f)), top, (left + width), ((top + height) - (1.0f)));

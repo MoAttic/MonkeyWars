@@ -55,6 +55,26 @@ extern _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
         native_fill_rect_->words.w0 = n64c_dl_fill_rect_w0((left_), (top_));                                          \
         native_fill_rect_->words.w1 = n64c_dl_fill_rect_w1((right_), (bottom_));                                      \
     } while (0)
+extern _Bool n64c_native_ui_active(void);
+/* A fill the game writes with an alpha of 0 (a view's edge mask in a blended pass): it changes no pixel, so with the native
+   menu switch on it is not written at all. guest_ is the fill's own statement. */
+#define NATIVE_FILL_INVISIBLE(guest_)                                                                                 \
+    do {                                                                                                              \
+        if (!n64c_native_ui_active()) {                                                                               \
+            guest_;                                                                                                   \
+        }                                                                                                             \
+    } while (0)
+/* An opaque black fill rectangle the guest writes in fill cycle (its right and bottom edge included): a native fill that
+   ends one past them, or guest_, the fill's own statement, when the native fill is not wanted. */
+#define NATIVE_FILL_BLACK_INCLUSIVE(x0_, y0_, x1_, y1_, guest_)                                                       \
+    do {                                                                                                              \
+        int nativeL_ = (int)(x0_), nativeT_ = (int)(y0_), nativeR_ = (int)(x1_) + 1, nativeB_ = (int)(y1_) + 1;       \
+        if (n64c_native_fill_wanted(nativeL_, nativeT_, nativeR_, nativeB_)) {                                        \
+            NATIVE_FILL_RECT(0, 0, 0, 255, nativeL_, nativeT_, nativeR_, nativeB_);                                   \
+        } else {                                                                                                      \
+            guest_;                                                                                                   \
+        }                                                                                                             \
+    } while (0)
 /* The 8 bit channel a 5551 colour word holds for an 8 bit channel value: the top 5 bits, widened by repeating them. */
 #define NATIVE_RGB5_TO_8(v_) ((((v_) >> 3) << 3) | (((v_) >> 3) >> 2))
 

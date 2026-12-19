@@ -31,7 +31,12 @@ bool n64c_native_spans_wanted(void);
 bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
 
 /* Pixel types of a menu image, as the game names them: 4 bit palette, 8 bit palette, 16 bit colour. */
-enum { N64C_UI_CI4 = 4, N64C_UI_CI8 = 8, N64C_UI_RGBA16 = 16 };
+enum { N64C_UI_CI4 = 4, N64C_UI_CI8 = 8, N64C_UI_RGBA16 = 16, N64C_UI_RGBA8 = 32 /* already decoded, 4 bytes a texel */ };
+
+/* A masked image of the HUD: 16 bit 5551 colour texels with a 4 bit opacity image beside them, width by height texels
+ * each, composed into RGBA8 (the opacity is the alpha, the colour of a clear texel is 0). Returns a malloc block for the
+ * caller to free, or NULL for a bad argument. Hand it to n64c_native_ui_image_packet as an N64C_UI_RGBA8 image. */
+uint8_t *n64c_native_ui_compose_masked(const uint8_t *colors, const uint8_t *opacity, int width, int height);
 
 /* Decodes the first width by height texels of an image whose rows are stride texels apart into RGBA8 (row 0 on top),
  * as the RDP reads them: a 4 bit palette index takes the high nibble first, palette entries and 16 bit colour are

@@ -84,6 +84,27 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
     return rgba;
 }
 
+uint8_t *n64c_native_ui_compose_masked(const uint8_t *colors, const uint8_t *opacity, int width, int height) {
+    if (!colors || !opacity || width <= 0 || height <= 0 || (size_t)width > SIZE_MAX / 4u / (size_t)height)
+        return NULL;
+    uint8_t *rgba = malloc((size_t)width * (size_t)height * 4u);
+    if (!rgba)
+        return NULL;
+    /* The colour image holds 16 bit texels packed row after row, and the opacity image 4 bit levels two a byte, the high
+     * nibble first, as one block. Quirk erased: the cartridge reads a width that is not a multiple of 16 at a row line
+     * that smears the rows. Here a row follows the row before it. The 5551 alpha bit is not read: the opacity image
+     * is the cut out. */
+    for (size_t i = 0; i < (size_t)width * (size_t)height; ++i) {
+        uint8_t *out = rgba + i * 4u;
+        put_5551(out, colors + i * 2u, false);
+        const uint8_t byte = opacity[i >> 1];
+        out[3] = (uint8_t)(((i & 1u) ? (byte & 0xfu) : (byte >> 4)) * 17u);
+        if (!out[3])
+            out[0] = out[1] = out[2] = 0;
+    }
+    return rgba;
+}
+
 uint32_t n64c_native_ui_tint(uint32_t color, bool prim_alpha) {
     const uint32_t a = prim_alpha ? color >> 24 & 0xffu : 255u;
     return (color >> 16 & 0xffu) << 24 | (color >> 8 & 0xffu) << 16 | (color & 0xffu) << 8 | a;
@@ -116,9 +137,19 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
     const float dtdy = (image->v1 - image->v0) * (float)image->height / span_y * 1024.0f;
     if (s < 0.0f || t < 0.0f || s > 32767.0f || t > 32767.0f || dsdx > 32767.0f || dtdy > 32767.0f)
         return false;
-    uint8_t *rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width,
-                                          image->height, image->stride, image->rows, image->mask_component,
-                                          image->swizzled);
+    uint8_t *rgba;
+    if (image->pixel_type == N64C_UI_RGBA8) {
+        /* Already decoded (a masked image the game composed): width by height texels, 4 bytes each, no row padding. */
+        const size_t bytes = (size_t)image->width * (size_t)image->height * 4u;
+        if (!image->pixels || (size_t)image->width > SIZE_MAX / 4u / (size_t)image->height)
+            return false;
+        rgba = malloc(bytes);
+        if (rgba)
+            memcpy(rgba, image->pixels, bytes);
+    } else {
+        rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
+                                     image->stride, image->rows, image->mask_component, image->swizzled);
+    }
     if (!rgba)
         return false;
     const size_t known = n64c_native_texture_count();

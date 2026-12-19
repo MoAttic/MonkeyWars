@@ -73,10 +73,8 @@ if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&
     sha=$(git rev-parse --short=7 HEAD)
     ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
 fi
-# Link with lld when it is installed (RAGE_LINKER=NAME picks another linker, RAGE_LINKER= keeps the default).
-linker=${RAGE_LINKER-$(command -v ld.lld > /dev/null 2>&1 && echo lld || true)}
-cmake --preset linux-x86_64-release -B "$build" -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} \
-    ${linker:+-DRAGE_LINKER=$linker} "$@"
+# The game image link keeps the default linker: lld rejects -Ttext-segment. Pass -DRAGE_LINKER=NAME to try another.
+cmake --preset linux-x86_64-release -B "$build" -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
 # Layer 2 slice tests (graphics, fps, audio, menus) leave the unit label. They run under --full, and when the

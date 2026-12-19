@@ -63,6 +63,7 @@ typedef struct {
     int rgb_src, alpha_src; /* what fills the vertex colour rgb and alpha */
     int alpha_mul;          /* a second constant the alpha is multiplied by (a second cycle), SRC_ONE when none */
     int bake;               /* BAKE_*: how the texture is rewritten before the draw */
+    bool n64;               /* the draw runs the programmable R_COMBINER_N64 (texel times shade faded toward env by env alpha) */
 } Combiner;
 
 typedef struct {
@@ -87,6 +88,8 @@ typedef struct {
     float model[16], projection[16];
     bool fog;           /* the blender mixes toward the fog colour by the vertex alpha */
     float fog_color[3];
+    bool n64;                /* R_COMBINER_N64 with the constants below */
+    uint32_t prim, env;
 } Key;
 
 typedef struct {
@@ -312,6 +315,17 @@ static bool combiner_of(const Ex *e, Combiner *out)
     out->alpha_mul = SRC_ONE;
     out->bake = BAKE_NONE;
     out->lerp = false;
+    out->n64 = false;
+    /* The actor and preview fade: (TEXEL * SHADE) mixed toward ENV by ENV alpha in the second cycle, alpha TEXEL * PRIM.
+     * One cycle of the programmable combiner cannot hold it, so it runs as R_COMBINER_N64 in two cycles. The texture is
+     * sampled as it is and the vertices carry the shade. Pure per pixel arithmetic: no frame or resolution term. */
+    if (w0 == 0xFC1216ACu && w1 == 0xF0FFFE38u) {
+        out->mode = R_COMBINER_N64;
+        out->rgb_src = SRC_SHADE;
+        out->alpha_src = SRC_ONE;
+        out->n64 = true;
+        return true;
+    }
     /* The environment to primitive lerp by the texel, (PRIM - ENV) * TEXEL + ENV for rgb and TEXEL * PRIM for alpha, in the
      * first cycle. The second cycle passes it on, repeats it, or multiplies the rgb by the shade. The texture is
      * rewritten to that result once (lerp is affine, so filtering the result equals the lerp of the filtered texel) and
@@ -525,6 +539,31 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
     R_MaterialDef def = R_MaterialDefault(texture);
     const bool zbuf = (e->key.geo & GEO_ZBUFFER) != 0;
     def.state.combiner_mode = combiner;
+    if (e->key.n64) {
+        for (int c = 0; c < 4; c++) {
+            def.state.prim_color[c] = (float)(e->key.prim >> (24 - 8 * c) & 0xFFu) / 255.0f;
+            def.state.env_color[c] = (float)(e->key.env >> (24 - 8 * c) & 0xFFu) / 255.0f;
+        }
+        def.state.two_cycle = true;
+        uint32_t *sel = def.state.combine;
+        /* Cycle 0 rgb TEXEL * SHADE, alpha TEXEL * PRIM. Cycle 1 rgb (ENV - COMBINED) * ENV alpha + COMBINED, alpha passes. */
+        sel[R_COMBINE_SLOT(0, 0, 0)] = R_CI_TEXEL;
+        sel[R_COMBINE_SLOT(0, 0, 1)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(0, 0, 2)] = R_CI_SHADE;
+        sel[R_COMBINE_SLOT(0, 0, 3)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(0, 1, 0)] = R_CI_TEXEL;
+        sel[R_COMBINE_SLOT(0, 1, 1)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(0, 1, 2)] = R_CI_PRIM;
+        sel[R_COMBINE_SLOT(0, 1, 3)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(1, 0, 0)] = R_CI_ENV;
+        sel[R_COMBINE_SLOT(1, 0, 1)] = R_CI_COMBINED;
+        sel[R_COMBINE_SLOT(1, 0, 2)] = R_CI_ENV_ALPHA;
+        sel[R_COMBINE_SLOT(1, 0, 3)] = R_CI_COMBINED;
+        sel[R_COMBINE_SLOT(1, 1, 0)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(1, 1, 1)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(1, 1, 2)] = R_CI_ZERO;
+        sel[R_COMBINE_SLOT(1, 1, 3)] = R_CI_COMBINED;
+    }
     def.state.depth_test = zbuf && (e->key.other_l & OML_Z_CMP);
     def.state.depth_write = zbuf && (e->key.other_l & OML_Z_UPD);
     def.state.cull_mode = (e->key.geo & GEO_CULL_BACK) ? R_CULL_BACK : (e->key.geo & GEO_CULL_FRONT) ? R_CULL_FRONT : R_CULL_NONE;
@@ -797,6 +836,11 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     key.other_l = e->other_l & (OML_Z_CMP | OML_Z_UPD | OML_FORCE_BL | 3u);
     key.other_h = e->other_h & (3u << 12);
     key.combiner = combiner;
+    key.n64 = comb.n64;
+    if (comb.n64) {
+        key.prim = e->prim;
+        key.env = e->env;
+    }
     key.texture = texture;
     key.tile_w1 = textured ? e->tile_w1[tile] : 0;
     key.scale_s = (float)e->tex_scale_s / 65536.0f;

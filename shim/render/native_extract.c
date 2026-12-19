@@ -4,7 +4,7 @@
 #include <string.h>
 
 enum {
-    OP_NOOP = 0x00, OP_VTX = 0x01, OP_TRI1 = 0x05, OP_TRI2 = 0x06, OP_QUAD = 0x07,
+    OP_NOOP = 0x00, OP_VTX = 0x01, OP_MODIFYVTX = 0x02, OP_TRI1 = 0x05, OP_TRI2 = 0x06, OP_QUAD = 0x07,
     OP_MOVEWORD = 0xDB, OP_TEXTURE = 0xD7, OP_POPMTX = 0xD8, OP_GEOMETRYMODE = 0xD9, OP_MTX = 0xDA, OP_DL = 0xDE,
     OP_ENDDL = 0xDF,
     OP_SETOTHERMODE_L = 0xE2, OP_SETOTHERMODE_H = 0xE3, OP_SETSCISSOR = 0xED, OP_RDPSETOTHERMODE = 0xEF,
@@ -451,6 +451,19 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
                     s->fog_known = true;
                 }
             }
+            break;
+        }
+        case OP_MODIFYVTX: {
+            /* The walker keeps one G_MODIFYVTX in the list: the texture coordinates a native vertex takes after its
+             * reload (G_MWO_POINT_ST 0x14, the slot times two in the low half, s then t in the operand). The walker
+             * turns the position and colour forms into vertex loads, so any other form here is not modelled. */
+            const uint32_t slot = (w0 & 0xFFFFu) / 2u;
+            if ((w0 >> 16 & 0xFFu) != 0x14u || slot >= 32u || !e->slots[slot].loaded) {
+                ok = false;
+                break;
+            }
+            e->slots[slot].uv[0] = (int16_t)(w1 >> 16);
+            e->slots[slot].uv[1] = (int16_t)(w1 & 0xFFFFu);
             break;
         }
         case OP_TRI1:

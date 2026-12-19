@@ -121,7 +121,7 @@ R_NativeDraw *R_NativeDrawDepthClear(void);
 void R_MatrixMultiply(float out[16], const float a[16], const float b[16]);
 void R_MatrixIdentity(float out[16]);
 
-/* True for a perspective projection (column major: element 11 nonzero, element 15 zero). */
+/* True for a perspective projection, also when it is P * V: any of the column major elements 3, 7 and 11 is nonzero. */
 bool R_NativeIsPerspective(const float projection[16]);
 /* The aspect the draw's matrices were authored for: its design viewport, else its design surface, else 4:3. */
 float R_NativeReferenceAspect(const R_NativeDraw *draw);

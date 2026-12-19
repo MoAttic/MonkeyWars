@@ -34,6 +34,21 @@ static void pixel_scale(const float *matrix, double vp_w, double vp_h, double *p
     *py = fabs(y[1] / y[3] - o[1] / o[3]) * vp_h * 0.5;
 }
 
+/* When set, the draw carries P * V as its projection, V a rotated and translated camera, and the draw's view is V inverse,
+ * so the folded matrix is still P and the pixel measure stays valid. */
+static bool g_camera;
+
+static void camera(float v[16], float vi[16]) {
+    const float c = cosf(0.5f), s = sinf(0.5f), tx = 3.0f, ty = -2.0f, tz = -7.0f;
+    memset(v, 0, 16 * sizeof(float));
+    memset(vi, 0, 16 * sizeof(float));
+    v[0] = c; v[2] = -s; v[5] = 1.0f; v[8] = s; v[10] = c; v[12] = tx; v[13] = ty; v[14] = tz; v[15] = 1.0f;
+    vi[0] = c; vi[2] = s; vi[5] = 1.0f; vi[8] = -s; vi[10] = c; vi[15] = 1.0f;
+    vi[12] = -(c * tx - s * tz);
+    vi[13] = -ty;
+    vi[14] = -(s * tx + c * tz);
+}
+
 static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_vp) {
     R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
     const uint32_t idx[3] = {0, 1, 2};
@@ -50,6 +65,15 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
         d.viewport = design_vp;
     const float ref_aspect = use_viewport ? design_vp.width / design_vp.height : (float)kRefWidth / kRefHeight;
     perspective(d.projection, ref_aspect);
+    if (g_camera) {
+        float p[16], v[16], vi[16];
+        memcpy(p, d.projection, sizeof(p));
+        camera(v, vi);
+        R_MatrixMultiply(d.projection, p, v);
+        memcpy(d.view, vi, sizeof(d.view));
+        if (d.projection[15] == 0.0f || !R_NativeIsPerspective(d.projection))
+            return false;
+    }
     const R_NativeDraw *ptrs[1] = {&d};
     R_CommandList list = {0};
     R_NativeBuild build = {0};
@@ -89,6 +113,16 @@ int main(void) {
     /* 2P split panels, one above the other and side by side, with their own authored aspect. */
     Test_Check(square(1920, 1080, true, (R_Viewport){0, 0, 320, 120, 0, 1, true}), "2P stacked panel is square");
     Test_Check(square(1920, 1080, true, (R_Viewport){0, 0, 160, 240, 0, 1, true}), "2P side by side panel is square");
+
+    /* The live camera: P * V with a rotated, translated V has a nonzero element 15 and must still be corrected. */
+    g_camera = true;
+    Test_Check(square(640, 480, false, none), "camera P*V 4:3 is square");
+    Test_Check(square(1920, 1080, false, none), "camera P*V 16:9 is square");
+    Test_Check(square(3840, 540, false, none), "camera P*V 64:9 is square");
+    Test_Check(square(400, 1422, false, none), "camera P*V 9:32 is square");
+    Test_Check(square(1024, 1024, false, none), "camera P*V 1:1 is square");
+    Test_Check(square(3840, 540, true, (R_Viewport){160, 120, 160, 120, 0, 1, true}), "camera P*V 4P panel on 64:9 is square");
+    g_camera = false;
 
     /* The correction itself: identity at the reference, Hor+ narrows x, Vert+ narrows y, no cap, no effect on ortho. */
     float p[16], a[16], ortho[16];

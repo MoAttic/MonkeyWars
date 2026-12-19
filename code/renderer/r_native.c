@@ -575,10 +575,11 @@ static void native_clip_fix(float out[16]) {
     out[14] = 0.5f;
 }
 
-/* The cartridge's perspective matrices are built for its own 4:3 picture. Column major, a perspective projection has -1 (or
- * any nonzero) in element [3][2], index 11, and 0 in [3][3], index 15. An orthographic one is the reverse. */
+/* The cartridge's perspective matrices are built for its own 4:3 picture. The game loads P * V (projection times camera view)
+ * as its projection, so element 15 is nonzero from the camera translation. What marks perspective is the w row's x, y and z
+ * terms (column major indices 3, 7 and 11), which hold the camera's forward vector. An orthographic matrix has them all 0. */
 bool R_NativeIsPerspective(const float projection[16]) {
-    return projection && projection[11] != 0.0f && projection[15] == 0.0f;
+    return projection && (fabsf(projection[3]) > 1e-6f || fabsf(projection[7]) > 1e-6f || fabsf(projection[11]) > 1e-6f);
 }
 
 bool R_NativeAspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {

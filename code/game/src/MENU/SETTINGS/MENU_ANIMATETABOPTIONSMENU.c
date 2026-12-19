@@ -20,6 +20,8 @@ static inline s32 tabRes(s32 id) {
 #endif
 }
 
+extern void Menu_DrawPauseBayModel(void);
+
 s32 Menu_AnimateTabOptionsMenu(void) {
     s32 cinemaState;
     s32 transitionState;
@@ -44,6 +46,8 @@ s32 Menu_AnimateTabOptionsMenu(void) {
 #endif
         return 0;
     }
+    /* The page's frame callback draws only while its image shows: the live bay model is drawn every frame the page is up. */
+    Menu_DrawPauseBayModel();
     if (g_selectionMessageStage <= 0) {
 #if __SIZEOF_POINTER__ > 4
         if ((Frontend_GetMenuImageState(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)) != 1) && ((((Shared_OptionsScreen *)(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)))->state) == 0)) {

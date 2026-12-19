@@ -26,17 +26,17 @@
 extern unsigned char g_fallbackScreenMessageEmitter[];
 #define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, MenuModelScreen [])
 extern s32 g_hudReferenceViewportWidth;
+extern void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 extern void *Cache_AllocateMemory(s32 size);
 extern void Preview_DrawModelPreview(ModelPreview *);
 extern s32 Menu_IsDispatchingTopScreen(void);
-extern unsigned int g_menuPlayerScissorRects[16];
-#define g_menuPlayerScissorRects STORAGE_VIEW(g_menuPlayerScissorRects, struct MenuPlayerScissorRect [])
 
 /* The live breathing character in the pause console's upper-left bay, the model Character Select and the Trial Catalog
  * show in theirs. It is a menu model preview in the guest heap, started when the page first draws and again when the
  * seat's character changes, and drawn every frame the page is on top so its pose advances and the character breathes. */
 static void *s_bay_model;
 static int s_bay_character = -1;
+static int s_bay_frame_width, s_bay_frame_height; /* the screen the model was started for */
 
 void Menu_ReleasePauseBayModel(void) {
     if (s_bay_model != 0) {
@@ -44,6 +44,7 @@ void Menu_ReleasePauseBayModel(void) {
         s_bay_model = 0;
     }
     s_bay_character = -1;
+    NativeOptions_ResetPauseBay();
 }
 
 /* 1 when the page is the screen on top with no options page sliding over it, the only time its bay shows. */
@@ -55,7 +56,6 @@ static int pause_bay_visible(void) {
 static void pause_bay_start(ModelPreview *preview, int character, int row) {
     CVector3 scale;
     const struct PlayerSettingsOptionRow *record = &g_characterPortraitRecords[row];
-
     MenuModelScreen *view = g_fallbackScreenMessageEmitter;
     const f32 viewWidth = view->width;
     const f32 viewHeight = view->height;
@@ -63,16 +63,17 @@ static void pause_bay_start(ModelPreview *preview, int character, int row) {
     scale.x = record->scale[0];
     scale.y = record->scale[0];
     scale.z = record->scale[0];
-    /* The menu camera keeps the size of the last view it served: in a match that is the 480 by 360 gameplay view, while the
-     * records place the model for the menu's own reference size. The preview scales its placement by view over reference,
-     * so it starts against a view of exactly the reference size and the camera is handed back as it was. */
-    view->width = (f32)g_hudReferenceViewportWidth;
-    view->height = (f32)g_hudReferenceViewportHeight;
+    /* The preview scales its placement by the menu camera's view size over the live screen size. The camera keeps the size
+     * of the last view it served (the match's), so it is told the live screen's size for the start and gets its own back. */
+    view->width = (f32)g_screenDrawWidth;
+    view->height = (f32)g_screenDrawHeight;
     Preview_InitModelPreview(preview, 9, character + 911, 75, 24000, scale, record->position[0], record->distance[0],
                              record->light[0]);
     view->width = viewWidth;
     view->height = viewHeight;
     s_bay_character = character;
+    s_bay_frame_width = g_screenDrawWidth;
+    s_bay_frame_height = g_screenDrawHeight;
 }
 
 static void pause_bay_clip(s32 left, s32 top, s32 right, s32 bottom) {
@@ -83,7 +84,8 @@ static void pause_bay_clip(s32 left, s32 top, s32 right, s32 bottom) {
 #endif
 }
 
-static void draw_pause_bay_model(void) {
+/* Draws the bay model for one frame. Menu_AnimateTabOptionsMenu calls it every frame the page is up. */
+void Menu_DrawPauseBayModel(void) {
     int row = -1;
     int character;
     ModelPreview *preview;
@@ -104,7 +106,7 @@ static void draw_pause_bay_model(void) {
         s_bay_character = -1;
     }
     preview = (ModelPreview *)s_bay_model;
-    if (s_bay_character != character) {
+    if (s_bay_character != character || s_bay_frame_width != g_screenDrawWidth || s_bay_frame_height != g_screenDrawHeight) {
         pause_bay_start(preview, character, row);
     }
     g_menuModelFillEnabled = 0;
@@ -117,8 +119,16 @@ static void draw_pause_bay_model(void) {
         fill[2] = 255.0f;
         fill[3] = 255.0f;
     }
-    pause_bay_clip(g_menuPlayerScissorRects[0].left, g_menuPlayerScissorRects[0].top, g_menuPlayerScissorRects[0].right,
-                   g_menuPlayerScissorRects[0].bottom);
+    {
+        /* The page is laid out in its own units while the list is drawn on the live frame: the bay is the page's rectangle as
+         * fractions of the page, put on the frame the list is drawn to. */
+        int bay[4];
+        if (!NativeOptions_PauseBayRect(g_screenDrawWidth, g_screenDrawHeight, bay)) {
+            return;
+        }
+        SetN64_ClearDepthRect(0, bay[0], bay[2], bay[1], bay[3], 0);
+        pause_bay_clip(bay[0], bay[1], bay[2], bay[3]);
+    }
     Preview_DrawModelPreview(preview);
     pause_bay_clip(0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
 }
@@ -187,7 +197,6 @@ s32 Menu_FinishTabOptionsTransition(void *item, s32 unused1, s32 event) {
 #line 58
         Frontend_DrawMenuImage(g_optionsShortcutScreen);
 #endif
-        draw_pause_bay_model();
 #if __SIZEOF_POINTER__ > 4
         Frontend_AdvanceMenuImageTransition(GUEST_GET(g_optionsShortcutScreen, struct ScreenMenuFinishTabOptionsTransition *));
 #else

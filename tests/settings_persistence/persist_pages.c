@@ -7,6 +7,10 @@
 #include "ui/native_options.c"
 #include "persist.h"
 
+/* The cinema viewport behind the options screens: these tests draw nothing, so a full screen page's hold is a no op. */
+void Cinema_SuspendViewport(void) {}
+void Cinema_ResumeViewport(void) {}
+
 /* ---- the game's memory and its archive ---- */
 static int blocks;
 void *Cache_AllocateMemory(s32 size)

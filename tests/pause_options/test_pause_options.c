@@ -201,6 +201,8 @@ int Cinema_IsSequenceInWindow(void) { return cinema_in_window; }
 void SmpFlicker_StartFlicker(void *title, int count) { assert(title == &title_token && count == 4); ++flicker_starts; }
 s32 SmpFlicker_IsFlickerIdle(struct FlickerActivityView *title) { assert(title == (void *)&title_token); return 1; }
 void SmpFlicker_RestoreFlickerValue(struct FlickerRestoreView *title) { assert(title == (void *)&title_token); ++flicker_restores; }
+void Cinema_SuspendViewport(void) {}
+void Cinema_ResumeViewport(void) {}
 void Cache_SetResourceActivityState(unsigned int state) { (void)state; abort(); }
 int Cache_GetResourceActivityState(void) { abort(); }
 void Pools_ResetActorPools(void *actor, s32 reset) { (void)actor; (void)reset; abort(); }

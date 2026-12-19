@@ -27,7 +27,7 @@ body:
     attributes:
       label: MonkeyWars Version
       description: Build version and commit hash (pre-filled automatically from the crash dialog).
-      placeholder: "e.g. monkeywars 1.0.3 abc1234"
+      placeholder: "e.g. monkeywars 1.1.0 abc1234"
     validations:
       required: true
 

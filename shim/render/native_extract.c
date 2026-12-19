@@ -509,6 +509,14 @@ static const Load *render_load(const Ex *e, uint32_t tile)
     return best;
 }
 
+/* The scale a G_SETTILE shift (4 bits) puts on a texture coordinate, applied before the tile origin is taken off: 0 to 10
+ * shift right by that many places, 11 to 15 shift left by 16 minus the value. Always a power of two, so exact in a float,
+ * and a pure ratio of coordinates, so frame rate and resolution never enter. */
+static float shift_scale(uint32_t shift)
+{
+    return shift <= 10u ? 1.0f / (float)(1u << shift) : (float)(1u << (16u - shift));
+}
+
 static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
 {
     Combiner comb;
@@ -602,12 +610,11 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     const bool textured = comb.mode != R_COMBINER_UNTEXTURED;
     R_TextureHandle texture = R_TEXTURE_NONE;
     uint32_t tex_w = 1, tex_h = 1;
-    float uls = 0.0f, ult = 0.0f;
+    float uls = 0.0f, ult = 0.0f, shift_s = 1.0f, shift_t = 1.0f;
     const uint32_t tile = e->tex_tile & 7u;
     if (textured) {
         const Load *load = render_load(e, tile);
-        /* A tile shift scales the coordinates by a power of two: not modelled, so the list stays guest. */
-        if (!load || !e->hooks || !e->hooks->resolve_texture || (e->tile_w1[tile] & 0xFu) || (e->tile_w1[tile] >> 10 & 0xFu)) {
+        if (!load || !e->hooks || !e->hooks->resolve_texture) {
             *op_out = OP_REFUSED_SHIFT;
             return false;
         }
@@ -631,6 +638,8 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         }
         uls = (float)(e->size_w0[tile] >> 12 & 0xFFFu) / 4.0f;
         ult = (float)(e->size_w0[tile] & 0xFFFu) / 4.0f;
+        shift_s = shift_scale(e->tile_w1[tile] & 0xFu);
+        shift_t = shift_scale(e->tile_w1[tile] >> 10 & 0xFu);
     }
     Key key;
     memset(&key, 0, sizeof key);
@@ -694,11 +703,11 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         const float half = (key.other_h >> 12 & 3u) ? 0.5f : 0.0f;
         if (texgen) {
             /* Generated coordinates already carry the texture scale, in the units of a loaded vertex. */
-            v->uv[0] = ((float)s->tg_s / 32.0f - uls + half) / (float)tex_w;
-            v->uv[1] = ((float)s->tg_t / 32.0f - ult + half) / (float)tex_h;
+            v->uv[0] = ((float)s->tg_s / 32.0f * shift_s - uls + half) / (float)tex_w;
+            v->uv[1] = ((float)s->tg_t / 32.0f * shift_t - ult + half) / (float)tex_h;
         } else {
-            v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s - uls + half) / (float)tex_w;
-            v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t - ult + half) / (float)tex_h;
+            v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s * shift_s - uls + half) / (float)tex_w;
+            v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t * shift_t - ult + half) / (float)tex_h;
         }
         e->indices[e->vertex_count] = (uint32_t)e->vertex_count;
         e->vertex_count++;
@@ -903,9 +912,19 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
              * are the two look at vectors (X then Y), then light n counted from zero sits at offset / 24 - 2 and the ambient
              * light is the one after the last directional light. A live list with one light sent offsets 0, 24, 48 and
              * 72, and a late light came at 112, which this division files under light 2. */
-            if ((w0 & 0xFFu) != 0x0Au || !rec) {
+            if ((w0 & 0xFFu) != 0x0Au) {
                 op = OP_REFUSED_STATE;
                 ok = false;
+                break;
+            }
+            if (!rec) {
+                /* A light whose record the translator could not resolve (an unset segment, as in the fallout list word
+                 * 0xDC080E0A): its data is unknown, so the light is forgotten. Unlit lists never read it, and a lit vertex
+                 * load refuses by state because the light is not set. */
+                if (ofs < 48u)
+                    e->lookat[ofs / 24u].set = false;
+                else if (ofs / 24u - 2u < e->light_count)
+                    e->lights[ofs / 24u - 2u].set = false;
                 break;
             }
             if (ofs < 48u) {

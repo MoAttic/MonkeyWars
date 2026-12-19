@@ -189,6 +189,80 @@ static void textured_triangle_asks_the_resolver(void)
     check(!n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op) && refused_op == 0x101, "no resolver refuses a textured list");
 }
 
+/* One textured triangle on an 8 by 8 texture whose tile carries the given G_SETTILE word 1. Vertex 1 sits at texel
+ * 8 across and vertex 2 at texel 8 down, so no shift reads 1.0 on each axis. */
+static bool shifted_uv(uint32_t tile_w1, float uv1[2], float uv2[2])
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
+    vertex(verts + 16, 10, 0, 0, 256, 0, 255, 255, 255, 255);
+    vertex(verts + 32, 0, 10, 0, 0, 256, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC121824u, 0xFF33FFFFu);
+    emit(&l, 0xF5000000u, tile_w1);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    refused_op = 0;
+    const bool ok = n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op) && mesh.count == 1;
+    if (ok) {
+        uv1[0] = mesh.draws[0]->vertices[1].uv[0];
+        uv1[1] = mesh.draws[0]->vertices[1].uv[1];
+        uv2[0] = mesh.draws[0]->vertices[2].uv[0];
+        uv2[1] = mesh.draws[0]->vertices[2].uv[1];
+    }
+    n64c_extract_mesh_free(&mesh);
+    return ok;
+}
+
+/* A tile shift scales the coordinate by a power of two before the tile origin: 0 to 10 shift right, 11 to 15 left. */
+static void tile_shift_scales_the_coordinates(void)
+{
+    float a[2], b[2];
+    check(shifted_uv(0, a, b) && fabsf(a[0] - 1.0f) < 0.001f && fabsf(b[1] - 1.0f) < 0.001f, "no shift keeps the coordinates");
+    check(shifted_uv(1u, a, b) && fabsf(a[0] - 0.5f) < 0.001f && fabsf(b[1] - 1.0f) < 0.001f, "shift s one halves s only");
+    check(shifted_uv(2u << 10, a, b) && fabsf(a[0] - 1.0f) < 0.001f && fabsf(b[1] - 0.25f) < 0.001f,
+          "shift t two quarters t only");
+    check(shifted_uv(15u, a, b) && fabsf(a[0] - 2.0f) < 0.001f, "shift s fifteen doubles s");
+    check(shifted_uv(11u | 14u << 10, a, b) && fabsf(a[0] - 32.0f) < 0.001f && fabsf(b[1] - 4.0f) < 0.001f,
+          "shift eleven is 32 times and shift fourteen is 4 times");
+    check(shifted_uv(10u | 10u << 10, a, b) && fabsf(a[0] - 1.0f / 1024.0f) < 0.00001f && fabsf(b[1] - 1.0f / 1024.0f) < 0.00001f,
+          "shift ten divides by 1024");
+}
+
+/* A light record the translator could not resolve is no reason to stop covering a list that does not use lights. */
+static void unresolved_light_record_is_skipped(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 8), 0, 0, 0, 0, 100, 150, 200, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&l, 0xDC080E0Au, 0); /* the fallout word, light slot two, no record */
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    refused_op = 0;
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op) && mesh.count == 1,
+          "a light move with no record leaves an unlit list covered");
+    n64c_extract_mesh_free(&mesh);
+}
+
 /* The one G_MODIFYVTX the walker leaves in a list sets the texture coordinates of a loaded vertex. */
 static void modify_vertex_sets_texture_coordinates(void)
 {
@@ -803,6 +877,8 @@ int main(void)
     state_change_splits_the_draw();
     textured_triangle_asks_the_resolver();
     modify_vertex_sets_texture_coordinates();
+    tile_shift_scales_the_coordinates();
+    unresolved_light_record_is_skipped();
     lists_it_does_not_model_are_refused();
     calls_into_other_lists_are_followed();
     rewrite_swaps_modelled_triangles_and_keeps_the_rest();

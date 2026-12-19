@@ -320,9 +320,9 @@ static bool combiner_of(const Ex *e, Combiner *out)
         const bool shades = a1 == 0u && b1 >= 8u && c1 == 4u && d1 == 7u && aa1 == ab1 && ad1 == 0u;
         if (!same && !passes && !shades)
             return false;
-        out->mode = shades ? R_COMBINER_MODULATE : R_COMBINER_TEXTURE_ONLY;
+        out->mode = R_COMBINER_MODULATE;
         out->rgb_src = shades ? SRC_SHADE : SRC_ONE;
-        out->alpha_src = SRC_ONE;
+        out->alpha_src = SRC_PRIM;
         out->bake = BAKE_LERP;
         return true;
     }
@@ -465,12 +465,14 @@ static R_Wrap wrap_of(uint32_t cm)
     return cm & 2u ? R_WRAP_CLAMP : cm & 1u ? R_WRAP_MIRROR : R_WRAP_REPEAT;
 }
 
-/* The texture a BAKE_* combiner draws with. BAKE_LERP: rgb is env + (prim - env) * texel and alpha is texel alpha times
- * primitive alpha, per texel, rounded. BAKE_WHITE: white rgb with the texel alpha. Registered by content, so the same
- * rewrite is one image however often it is made. R_TEXTURE_NONE when the source is gone or memory ran out. */
+/* The texture a BAKE_* combiner draws with. BAKE_LERP: rgb is env + (prim - env) * texel with texel alpha preserved
+ * so modulate carries primitive alpha in the vertices. BAKE_WHITE: white rgb with the texel alpha. Registered by
+ * content, so the same rewrite is one image however often it is made. R_TEXTURE_NONE when the source is gone or memory
+ * ran out. */
 static R_TextureHandle bake_texture(Ex *e, R_TextureHandle src, int kind)
 {
-    const uint32_t prim = kind == BAKE_LERP ? e->prim : 0u, env = kind == BAKE_LERP ? e->env : 0u;
+    const uint32_t prim = kind == BAKE_LERP ? (e->prim & 0xFFFFFF00u) : 0u;
+    const uint32_t env = kind == BAKE_LERP ? (e->env & 0xFFFFFF00u) : 0u;
     const size_t cache = sizeof e->bakes / sizeof e->bakes[0];
     for (size_t i = 0; i < cache; i++)
         if (e->bakes[i].used && e->bakes[i].src == src && e->bakes[i].kind == kind && e->bakes[i].prim == prim &&
@@ -491,7 +493,7 @@ static R_TextureHandle bake_texture(Ex *e, R_TextureHandle src, int kind)
                 const uint32_t p = prim >> (24 - 8 * c) & 0xFFu, v = env >> (24 - 8 * c) & 0xFFu;
                 o[c] = (uint8_t)((v * (255u - in[c]) + p * in[c] + 127u) / 255u);
             }
-            o[3] = (uint8_t)(((uint32_t)in[3] * (prim & 0xFFu) + 127u) / 255u);
+            o[3] = in[3];
         } else {
             o[0] = o[1] = o[2] = 255;
             o[3] = in[3];

@@ -1500,8 +1500,10 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
 
 /* Shows the last rendered target again, as a new swapchain frame, without drawing any pass. */
 static bool present_masked(void) {
-    if (sys_headless || !device || !claimed || !has_frame || !color_target)
+    if (sys_headless || !device || !has_frame || !color_target)
         return false;
+    if (!claimed)
+        return true; /* an offscreen target has no swapchain to blit to */
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return video_fail("acquire GPU command buffer for present");

@@ -214,12 +214,18 @@ static int update_weapon_gesture(Player *player, int port, N64cWeaponInput input
 
     const WeaponInventory inventory = available_weapons(actor);
     const int current = actor->selectedAction;
+    /* Cycling walks on from a switch still pending (selectedAction only changes once the weapon state machine reaches
+       its idle switch), so repeated taps advance instead of recomputing one target. Feel quirk kept: the wheel and the
+       equipped-weapon highlight still anchor on selectedAction. N64 control modes never reach here: native builds
+       force Modern, so the N64 button remap that moved NEXT and PREVIOUS is gone. */
+    const int pending = actor->nextWeapon;
+    const int anchor = pending != current && weapon_index(&inventory, pending) >= 0 ? pending : current;
     if (input.direct || cycle) {
         if (input.direct) {
             if ((unsigned)(input.direct - 1) < (unsigned)inventory.count)
                 actor->nextWeapon = inventory.weapon[input.direct - 1];
         } else {
-            actor->nextWeapon = cycle_weapon(&inventory, current, cycle);
+            actor->nextWeapon = cycle_weapon(&inventory, anchor, cycle);
         }
         if (gesture->open) close_native_wheel(barrel);
         gesture->blocked = input.held;

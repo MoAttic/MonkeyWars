@@ -764,6 +764,111 @@ static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t
     n64c_extract_mesh_free(&mesh);
 }
 
+/* The blend word with a primitive colour that moves one step per triangle through 250 values: the rewritten images a fade
+ * makes are bounded by the 32 levels, not by the steps, and asking again makes none. */
+static size_t fade_textures(unsigned pass)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 8), 0, 0, 0, 0, 100, 150, 200, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC309661u, 0x552EFF7Fu);
+    emit(&l, 0xF5000000u, 0);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    for (unsigned step = 0; step < 50; step++) {
+        emit(&l, 0xFA000000u, (uint32_t)(pass * 50u + step) << 24 | 0x00203080u);
+        emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    }
+    emit(&l, 0xDF000000u, 0);
+    const size_t before = R_RegistryTextureCount();
+    refused_op = 0;
+    check(n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op), "a fading blend extracts");
+    n64c_extract_mesh_free(&mesh);
+    return R_RegistryTextureCount() - before;
+}
+
+static void a_fading_colour_makes_a_bounded_set_of_textures(void)
+{
+    size_t total = 0;
+    for (unsigned pass = 0; pass < 5; pass++)
+        total += fade_textures(pass);
+    check(total > 8 && total <= 34, "a fade through 250 colours registers about 32 images, not 250");
+    size_t again = 0;
+    for (unsigned pass = 0; pass < 5; pass++)
+        again += fade_textures(pass);
+    check(again == 0, "the same fade again registers no image");
+}
+
+/* Texel times shade, then a second cycle that fades toward the environment colour by the environment alpha. At alpha zero
+ * the second cycle passes the first on and at 255 the result is the environment colour. In between the first pass draws
+ * texel times shade and a second pass blends the environment colour at that alpha over it. */
+static size_t fade_draws;
+static R_MaterialDef fade_over_def;
+static float fade_over_color[4];
+
+static bool fade_tail_extracts(uint32_t env, R_MaterialDef *def, float color[4])
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 8), 0, 0, 0, 0, 100, 150, 200, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    emit(&l, 0xFB000000u, env);
+    emit(&l, 0xFA000000u, 0xFFFFFFFFu);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC121EACu, 0xF0FFFE38u);
+    emit(&l, 0xF5000000u, 0);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    bool ok = n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op) && mesh.count >= 1;
+    fade_draws = ok ? mesh.count : 0;
+    if (ok) {
+        R_MaterialFromHandle(mesh.draws[0]->material, def);
+        memcpy(color, mesh.draws[0]->vertices[0].color, 4 * sizeof(float));
+    }
+    if (ok && mesh.count == 2) {
+        R_MaterialFromHandle(mesh.draws[1]->material, &fade_over_def);
+        memcpy(fade_over_color, mesh.draws[1]->vertices[0].color, sizeof fade_over_color);
+    }
+    n64c_extract_mesh_free(&mesh);
+    return ok;
+}
+
+static void a_fade_tail_extracts_at_its_ends(void)
+{
+    R_MaterialDef def;
+    float c[4];
+    check(fade_tail_extracts(0x112233FFu & ~0xFFu, &def, c) && def.state.combiner_mode == R_COMBINER_MODULATE &&
+              fabsf(c[0] - 100.0f / 255.0f) < 0.01f,
+          "a fade tail with environment alpha zero is texel times shade");
+    check(fade_tail_extracts(0x112233FFu, &def, c) && def.state.combiner_mode == R_COMBINER_MODULATE &&
+              fabsf(c[0] - 17.0f / 255.0f) < 0.01f && fabsf(c[2] - 51.0f / 255.0f) < 0.01f,
+          "a fade tail with environment alpha 255 draws the environment colour with the texel alpha");
+    check(fade_tail_extracts(0x11223380u, &def, c) && fade_draws == 2 && def.state.combiner_mode == R_COMBINER_MODULATE &&
+              def.state.blend_mode == R_BLEND_NONE && fabsf(c[0] - 100.0f / 255.0f * (1.0f - 128.0f / 255.0f)) < 0.01f,
+          "a fade tail with a middle environment alpha draws texel times shade scaled by one minus the alpha first");
+    check(fade_draws == 2 && fade_over_def.state.blend_mode == R_BLEND_ADDITIVE && !fade_over_def.state.depth_write &&
+              fabsf(fade_over_color[0] - 17.0f / 255.0f) < 0.01f && fabsf(fade_over_color[3] - 128.0f / 255.0f) < 0.01f,
+          "and a second pass adds the environment colour at the environment alpha");
+}
+
 static void more_combiners_extract(void)
 {
     uint8_t prim[4] = {255, 0, 51, 128};
@@ -922,6 +1027,8 @@ int main(void)
     fog_bit_without_the_fog_blender();
     lit_texgen_and_a_late_ambient();
     more_combiners_extract();
+    a_fading_colour_makes_a_bounded_set_of_textures();
+    a_fade_tail_extracts_at_its_ends();
     viewport_movemem();
     per_draw_scissor();
     flat_triangle_becomes_one_draw();

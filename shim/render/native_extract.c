@@ -2,6 +2,7 @@
 #include "render/native_extract.h"
 #include "gfx/n64c_dl.h"
 #include "gfx/n64c_dl_tags.h"
+#include <pthread.h>
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
@@ -64,6 +65,11 @@ typedef struct {
     int alpha_mul;          /* a second constant the alpha is multiplied by (a second cycle), SRC_ONE when none */
     int bake;               /* BAKE_*: how the texture is rewritten before the draw */
     bool n64;               /* the draw runs the programmable R_COMBINER_N64 (texel times shade faded toward env by env alpha) */
+    /* A second cycle that fades the first toward a constant by the constant's alpha, with a middle alpha: the first cycle
+     * draws as usual and a second pass over the same triangles blends the constant at that alpha. fade_rgba is the
+     * constant, 0xRRGGBBAA, its alpha the blend factor. */
+    bool fade;
+    uint32_t fade_rgba;
 } Combiner;
 
 typedef struct {
@@ -71,6 +77,8 @@ typedef struct {
     uint32_t tmem;
     uint32_t order;
     bool set;
+    uint32_t timg_w0;   /* the G_SETTIMG in effect when the load ran: later ones name other images */
+    uintptr_t timg_ptr;
 } Load;
 
 /* Everything that makes two triangles one draw. Zeroed before it is filled so memcmp compares it. */
@@ -86,6 +94,8 @@ typedef struct {
     uint32_t tile_w1;
     float scale_s, scale_t;
     float model[16], projection[16];
+    uint32_t fade_rgba;           /* the fade overlay's colour and factor, zero when the draw has none */
+    R_TextureHandle fade_texture; /* the overlay's texture: the source image with white rgb */
     bool fog;           /* the blender mixes toward the fog colour by the vertex alpha */
     float fog_color[3];
     bool n64;                /* R_COMBINER_N64 with the constants below */
@@ -126,14 +136,6 @@ typedef struct {
     bool tex_cached;
     uint32_t tex_cached_tile, tex_cached_w, tex_cached_h;
     R_TextureHandle tex_cached_handle;
-    /* Rewritten textures (BAKE_*), keyed by source image, kind and the colours the rewrite read. */
-    struct {
-        bool used;
-        int kind;
-        R_TextureHandle src, out;
-        uint32_t prim, env;
-    } bakes[4];
-    size_t bake_next;
     bool tex_cached_lerp;
     uint32_t tex_cached_hi, tex_cached_lo; /* the blend colours baked into the cached texture, 0xRRGGBB */
     /* The draw being built. */
@@ -142,6 +144,8 @@ typedef struct {
     R_Vertex *vertices;
     uint32_t *indices;
     float (*normals)[3];
+    R_Vertex *ov_vertices; /* the fade overlay's copy of the vertices, one per vertex, only while a fade draw is open */
+    size_t ov_capacity;
     size_t vertex_count, vertex_capacity, index_capacity, normal_capacity;
     N64cExtractMesh *out;
     /* The ordered rewrite (n64c_extract_rewrite): the copies' commands the open draw covers, in order. */
@@ -308,7 +312,16 @@ static bool combiner_of(const Ex *e, Combiner *out)
      * A real second cycle (a blend of two equations) is not modelled. */
     const bool same = a0 == a1 && b0 == b1 && c0 == c1 && d0 == d1 && aa0 == aa1 && ab0 == ab1 && ac0 == ac1 && ad0 == ad1;
     const bool rgb_cancels = (a1 == b1 && a1 <= 6u) || (a1 >= 8u && b1 >= 8u);
-    const bool passes = rgb_cancels && d1 == 0u && aa1 == ab1 && ad1 == 0u;
+    /* A second cycle that fades the first toward a constant by that constant's alpha, (CONST - COMBINED) * CONST_ALPHA +
+     * COMBINED for rgb, the alpha passed. With the alpha at zero it passes the first cycle on, and at 255 the result is
+     * the constant itself. Between, the constant would not be multiplied by the shade the way the first cycle is, so it
+     * is not one native equation and stays guest. */
+    const bool tail_env = a1 == 5u && c1 == 12u, tail_prim = a1 == 3u && c1 == 10u;
+    const bool fades = (tail_env || tail_prim) && b1 == 0u && d1 == 0u && aa1 == ab1 && ad1 == 0u;
+    const uint32_t fade_alpha = fades ? ((tail_env ? e->env : e->prim) & 0xFFu) : 0u;
+    const bool fade_none = fades && fade_alpha == 0u, fade_full = fades && fade_alpha == 255u;
+    const bool fade_mid = fades && !fade_none && !fade_full;
+    const bool passes = (rgb_cancels && d1 == 0u && aa1 == ab1 && ad1 == 0u) || fade_none || fade_full || fade_mid;
     /* A second cycle that passes the rgb and multiplies the first cycle's alpha by a constant: (COMBINED - 0) * C + 0
      * with C the shade, primitive or environment alpha. */
     const bool multiplies = rgb_cancels && d1 == 0u && aa1 == 0u && ab1 == 7u && ad1 == 7u && ac1 >= 3u && ac1 <= 5u;
@@ -316,6 +329,8 @@ static bool combiner_of(const Ex *e, Combiner *out)
     out->bake = BAKE_NONE;
     out->lerp = false;
     out->n64 = false;
+    out->fade = false;
+    out->fade_rgba = 0u;
     /* The actor and preview fade: (TEXEL * SHADE) mixed toward ENV by ENV alpha in the second cycle, alpha TEXEL * PRIM.
      * One cycle of the programmable combiner cannot hold it, so it runs as R_COMBINER_N64 in two cycles. The texture is
      * sampled as it is and the vertices carry the shade. Pure per pixel arithmetic: no frame or resolution term. */
@@ -326,6 +341,8 @@ static bool combiner_of(const Ex *e, Combiner *out)
         out->n64 = true;
         return true;
     }
+    out->fade = fade_mid;
+    out->fade_rgba = fade_mid ? (tail_env ? e->env : e->prim) : 0u;
     /* The environment to primitive lerp by the texel, (PRIM - ENV) * TEXEL + ENV for rgb and TEXEL * PRIM for alpha, in the
      * first cycle. The second cycle passes it on, repeats it, or multiplies the rgb by the shade. The texture is
      * rewritten to that result once (lerp is affine, so filtering the result equals the lerp of the filtered texel) and
@@ -345,8 +362,13 @@ static bool combiner_of(const Ex *e, Combiner *out)
     if (!same && !passes)
         out->alpha_mul = src_of(ac1, 'c', true);
     Reduced rgb, al;
-    if (!reduce(src_of(a0, 'a', false), src_of(b0, 'b', false), src_of(c0, 'c', false), src_of(d0, 'd', false), &rgb) ||
-        !reduce(src_of(aa0, 'a', true), src_of(ab0, 'b', true), src_of(ac0, 'c', true), src_of(ad0, 'd', true), &al) ||
+    if (fade_full) {
+        rgb = (Reduced){RK_V, tail_env ? SRC_ENV : SRC_PRIM, 0};
+    } else if (!reduce(src_of(a0, 'a', false), src_of(b0, 'b', false), src_of(c0, 'c', false), src_of(d0, 'd', false),
+                       &rgb)) {
+        return false;
+    }
+    if (!reduce(src_of(aa0, 'a', true), src_of(ab0, 'b', true), src_of(ac0, 'c', true), src_of(ad0, 'd', true), &al) ||
         al.kind == RK_DECAL || al.kind == RK_LERP)
         return false;
     out->lerp = false;
@@ -479,19 +501,118 @@ static R_Wrap wrap_of(uint32_t cm)
     return cm & 2u ? R_WRAP_CLAMP : cm & 1u ? R_WRAP_MIRROR : R_WRAP_REPEAT;
 }
 
+/* Every rewrite made so far, by source image, kind and colours, shared by all roots and all frames. A root asks for the
+ * same rewrite every frame, so it costs a table read and not a decode and a hash of the image. The registry keeps every
+ * texture until it is cleared, so a colour that moved a little every frame would add an image per frame without end.
+ * The colours the rewrite reads are therefore cut to 32 levels per channel (a step of at most 4 of 255, under the
+ * 8 of 255 the parity check allows), which bounds the images a smooth fade can make to the levels it passes through.
+ * Plain integer steps, so frame rate and resolution never enter. The table is dropped with the registry. */
+typedef struct {
+    R_TextureHandle src, out;
+    uint32_t prim, env, kind;
+    bool used;
+} BakeEntry;
+static pthread_mutex_t bake_lock = PTHREAD_MUTEX_INITIALIZER;
+static BakeEntry *bake_table;
+static size_t bake_slots, bake_used;
+static uint64_t bake_epoch;
+
+static uint32_t bake_level(uint32_t v)
+{
+    return ((v >> 3) * 255u + 15u) / 31u;
+}
+
+static uint32_t bake_color(uint32_t rgba)
+{
+    return bake_level(rgba >> 24 & 0xFFu) << 24 | bake_level(rgba >> 16 & 0xFFu) << 16 | bake_level(rgba >> 8 & 0xFFu) << 8;
+}
+
+static size_t bake_hash(const BakeEntry *k)
+{
+    uint64_t h = 1469598103934665603ull;
+    const uint32_t parts[4] = {k->src, k->prim, k->env, k->kind};
+    for (int i = 0; i < 4; i++)
+        h = (h ^ parts[i]) * 1099511628211ull;
+    return (size_t)(h ^ h >> 29);
+}
+
+static bool bake_same(const BakeEntry *a, const BakeEntry *b)
+{
+    return a->src == b->src && a->prim == b->prim && a->env == b->env && a->kind == b->kind;
+}
+
+/* The slot of key k, or of the free slot it would take. Caller holds the lock and the table is not full. */
+static size_t bake_find(const BakeEntry *k)
+{
+    size_t at = bake_hash(k) & (bake_slots - 1);
+    while (bake_table[at].used && !bake_same(&bake_table[at], k))
+        at = (at + 1) & (bake_slots - 1);
+    return at;
+}
+
+static void bake_reset_if_cleared(void)
+{
+    if (bake_epoch != R_RegistryEpoch()) {
+        free(bake_table);
+        bake_table = NULL;
+        bake_slots = bake_used = 0;
+        bake_epoch = R_RegistryEpoch();
+    }
+}
+
+static bool bake_lookup(const BakeEntry *k, R_TextureHandle *out)
+{
+    bool found = false;
+    pthread_mutex_lock(&bake_lock);
+    bake_reset_if_cleared();
+    if (bake_slots) {
+        const size_t at = bake_find(k);
+        if (bake_table[at].used) {
+            *out = bake_table[at].out;
+            found = true;
+        }
+    }
+    pthread_mutex_unlock(&bake_lock);
+    return found;
+}
+
+static void bake_store(BakeEntry k)
+{
+    pthread_mutex_lock(&bake_lock);
+    if (bake_epoch == R_RegistryEpoch() && k.out != R_TEXTURE_NONE) {
+        if ((bake_used + 1) * 2 > bake_slots) {
+            const size_t slots = bake_slots ? bake_slots * 2 : 64;
+            BakeEntry *old = bake_table, *fresh = calloc(slots, sizeof *fresh);
+            if (fresh) {
+                const size_t old_slots = bake_slots;
+                bake_table = fresh;
+                bake_slots = slots;
+                for (size_t i = 0; i < old_slots; i++)
+                    if (old[i].used)
+                        bake_table[bake_find(&old[i])] = old[i];
+                free(old);
+            }
+        }
+        if (bake_slots && (bake_used + 1) * 2 <= bake_slots) {
+            k.used = true;
+            bake_table[bake_find(&k)] = k;
+            bake_used++;
+        }
+    }
+    pthread_mutex_unlock(&bake_lock);
+}
+
 /* The texture a BAKE_* combiner draws with. BAKE_LERP: rgb is env + (prim - env) * texel with texel alpha preserved
  * so modulate carries primitive alpha in the vertices. BAKE_WHITE: white rgb with the texel alpha. Registered by
- * content, so the same rewrite is one image however often it is made. R_TEXTURE_NONE when the source is gone or memory
- * ran out. */
+ * content and remembered by source and colours. R_TEXTURE_NONE when the source is gone or memory ran out. */
 static R_TextureHandle bake_texture(Ex *e, R_TextureHandle src, int kind)
 {
-    const uint32_t prim = kind == BAKE_LERP ? (e->prim & 0xFFFFFF00u) : 0u;
-    const uint32_t env = kind == BAKE_LERP ? (e->env & 0xFFFFFF00u) : 0u;
-    const size_t cache = sizeof e->bakes / sizeof e->bakes[0];
-    for (size_t i = 0; i < cache; i++)
-        if (e->bakes[i].used && e->bakes[i].src == src && e->bakes[i].kind == kind && e->bakes[i].prim == prim &&
-            e->bakes[i].env == env)
-            return e->bakes[i].out;
+    const uint32_t prim = kind == BAKE_LERP ? bake_color(e->prim) : 0u;
+    const uint32_t env = kind == BAKE_LERP ? bake_color(e->env) : 0u;
+    const BakeEntry key = {src, R_TEXTURE_NONE, prim, env, (uint32_t)kind, false};
+    R_TextureHandle known;
+    if (bake_lookup(&key, &known))
+        return known;
     const R_Texture *t = R_TextureFromHandle(src);
     if (!t || !t->rgba8 || !t->width || !t->height)
         return R_TEXTURE_NONE;
@@ -515,15 +636,9 @@ static R_TextureHandle bake_texture(Ex *e, R_TextureHandle src, int kind)
     }
     const R_TextureHandle out = R_RegisterTexture(t->width, t->height, px);
     free(px);
-    if (out != R_TEXTURE_NONE) {
-        const size_t at = e->bake_next++ % cache;
-        e->bakes[at].used = true;
-        e->bakes[at].kind = kind;
-        e->bakes[at].src = src;
-        e->bakes[at].out = out;
-        e->bakes[at].prim = prim;
-        e->bakes[at].env = env;
-    }
+    BakeEntry made = key;
+    made.out = out;
+    bake_store(made);
     return out;
 }
 
@@ -620,11 +735,50 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.scissor.height = e->key.sy1 - e->key.sy0;
             d.scissor.enabled = true;
         }
-        if (e->rw) {
+        /* A fade draw has a second pass over the same triangles: the fade colour at the fade factor, blended over the first
+         * pass. It tests depth at equal depth and writes none. */
+        R_NativeDraw overlay = d;
+        bool has_overlay = false;
+        if (e->key.fade_rgba) {
+            R_MaterialDef odef = def;
+            odef.texture = e->key.fade_texture;
+            odef.state.combiner_mode = e->key.fade_texture == R_TEXTURE_NONE ? R_COMBINER_UNTEXTURED : R_COMBINER_MODULATE;
+            odef.state.depth_write = false;
+            odef.state.blend_mode = R_BLEND_ADDITIVE;
+            overlay.material = R_RegisterMaterial(&odef);
+            overlay.vertices = e->ov_vertices;
+            overlay.normals = NULL;
+            overlay.lit = false;
+            has_overlay = overlay.material != R_MATERIAL_NONE;
+            ok = has_overlay;
+        }
+        if (ok && e->rw) {
             /* The first covered command becomes the tag of the draw, the others no-ops. A draw the store refuses leaves
-             * its commands to the guest. */
+             * its commands to the guest. A fade draw has two tags, so its first command calls a list that holds both. */
+            uintptr_t *pair = has_overlay && e->covered_count ? e->rw->alloc(e->rw->user, 6 * sizeof *pair) : NULL;
             const uint64_t id = e->covered_count ? e->rw->submit(e->rw->user, &d) : 0;
-            if (id) {
+            if (id && has_overlay && pair) {
+                const uint64_t over = e->rw->submit(e->rw->user, &overlay);
+                pair[0] = N64C_DL_MARKER;
+                pair[1] = (uintptr_t)(N64C_DL_DRAW_BITS | (id & N64C_DL_DRAW_ID_MAX));
+                if (over) {
+                    pair[2] = N64C_DL_MARKER;
+                    pair[3] = (uintptr_t)(N64C_DL_DRAW_BITS | (over & N64C_DL_DRAW_ID_MAX));
+                    pair[4] = (uintptr_t)OP_ENDDL << 24;
+                    pair[5] = 0;
+                } else {
+                    pair[2] = (uintptr_t)OP_ENDDL << 24;
+                    pair[3] = 0;
+                }
+                e->covered[0][0] = (uintptr_t)OP_DL << 24;
+                e->covered[0][1] = (uintptr_t)pair;
+                for (size_t k = 1; k < e->covered_count; k++) {
+                    e->covered[k][0] = (uintptr_t)OP_NOOP << 24;
+                    e->covered[k][1] = 0;
+                }
+                e->rstats->draws += over ? 2u : 1u;
+                e->rstats->covered += e->covered_count;
+            } else if (id) {
                 e->covered[0][0] = N64C_DL_MARKER;
                 e->covered[0][1] = (uintptr_t)(N64C_DL_DRAW_BITS | (id & N64C_DL_DRAW_ID_MAX));
                 for (size_t k = 1; k < e->covered_count; k++) {
@@ -636,15 +790,17 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             } else {
                 e->rstats->kept += e->covered_count;
             }
-        } else {
-            R_NativeDraw *copy = R_NativeDrawClone(&d);
-            R_NativeDraw **grown = copy ? realloc(e->out->draws, (e->out->count + 1) * sizeof *grown) : NULL;
-            if (grown) {
-                e->out->draws = grown;
-                grown[e->out->count++] = copy;
-            } else {
-                R_NativeDrawFree(copy);
-                ok = false;
+        } else if (ok) {
+            for (int pass = 0; pass < (has_overlay ? 2 : 1) && ok; pass++) {
+                R_NativeDraw *copy = R_NativeDrawClone(pass ? &overlay : &d);
+                R_NativeDraw **grown = copy ? realloc(e->out->draws, (e->out->count + 1) * sizeof *grown) : NULL;
+                if (grown) {
+                    e->out->draws = grown;
+                    grown[e->out->count++] = copy;
+                } else {
+                    R_NativeDrawFree(copy);
+                    ok = false;
+                }
             }
         }
     }
@@ -724,6 +880,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
                 : !e->proj_known                                ? 3u
                 : !e->mv_known[e->mv_count - 1]                 ? 4u
                 : blend_source == 2u                            ? 5u
+                : (comb.fade && blend_source == 3u)             ? 2u /* the fade pass would fight the fog factor in alpha */
                                                                 : 0u;
     if (e->detail) {
         if (e->detail == 2u) {
@@ -764,7 +921,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     }
     const uint32_t combiner = comb.mode;
     const bool textured = comb.mode != R_COMBINER_UNTEXTURED;
-    R_TextureHandle texture = R_TEXTURE_NONE;
+    R_TextureHandle texture = R_TEXTURE_NONE, fade_texture = R_TEXTURE_NONE;
     uint32_t tex_w = 1, tex_h = 1;
     float uls = 0.0f, ult = 0.0f, shift_s = 1.0f, shift_t = 1.0f;
     const uint32_t tile = e->tex_tile & 7u;
@@ -776,7 +933,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
             return false;
         }
         N64cExtractTex tex = {e->tile_w0[tile], e->tile_w1[tile], e->size_w0[tile], e->size_w1[tile], load->w0, load->w1,
-                              e->timg_w0, e->timg_ptr, e->tlut_w0, e->tlut_ptr, e->tlut_w1, e->tlut_tmem, e->other_h, 0, {0}, {0}};
+                              load->timg_w0, load->timg_ptr, e->tlut_w0, e->tlut_ptr, e->tlut_w1, e->tlut_tmem, e->other_h, 0, {0}, {0}};
         uint32_t lerp_hi = 0, lerp_lo = 0;
         if (comb.lerp) {
             lerp_hi = (comb.lerp_hi == SRC_PRIM ? e->prim : e->env) >> 8 & 0xFFFFFFu;
@@ -807,6 +964,13 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
             e->tex_cached_lo = lerp_lo;
             e->tex_cached_w = tex_w;
             e->tex_cached_h = tex_h;
+        }
+        if (comb.fade) { /* the overlay shows the source image's shape (its alpha) in the fade colour */
+            fade_texture = bake_texture(e, texture, BAKE_WHITE);
+            if (fade_texture == R_TEXTURE_NONE) {
+                *op_out = OP_REFUSED_TEXTURE;
+                return false;
+            }
         }
         if (comb.bake != BAKE_NONE) {
             texture = bake_texture(e, texture, comb.bake);
@@ -845,6 +1009,10 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     key.tile_w1 = textured ? e->tile_w1[tile] : 0;
     key.scale_s = (float)e->tex_scale_s / 65536.0f;
     key.scale_t = (float)e->tex_scale_t / 65536.0f;
+    if (comb.fade) {
+        key.fade_rgba = comb.fade_rgba;
+        key.fade_texture = fade_texture;
+    }
     key.fog = blend_source == 3u;
     if (key.fog)
         for (int c = 0; c < 3; c++)
@@ -863,7 +1031,8 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     }
     if (!grow((void **)&e->vertices, &e->vertex_capacity, e->vertex_count + 3, sizeof *e->vertices) ||
         !grow((void **)&e->indices, &e->index_capacity, e->vertex_count + 3, sizeof *e->indices) ||
-        !grow((void **)&e->normals, &e->normal_capacity, e->vertex_count + 3, sizeof *e->normals)) {
+        !grow((void **)&e->normals, &e->normal_capacity, e->vertex_count + 3, sizeof *e->normals) ||
+        (comb.fade && !grow((void **)&e->ov_vertices, &e->ov_capacity, e->vertex_count + 3, sizeof *e->ov_vertices))) {
         e->detail = 10u; /* memory ran out */
         *op_out = OP_REFUSED_STATE;
         return false;
@@ -892,6 +1061,19 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         } else {
             v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s * shift_s - uls + half) / (float)tex_w;
             v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t * shift_t - ult + half) / (float)tex_h;
+        }
+        if (comb.fade) {
+            /* (CONST - C) * a + C is C * (1 - a) + CONST * a. The first pass draws C scaled by 1 - a. The overlay adds the
+             * constant at weight a, times the vertex alpha when the blender is on, since the blender then weighs the
+             * whole result by that alpha. Added over the first pass, at equal depth, it is the exact sum. */
+            const float a = (float)(comb.fade_rgba & 0xFFu) / 255.0f;
+            R_Vertex *o = &e->ov_vertices[e->vertex_count];
+            *o = *v;
+            for (int c = 0; c < 3; c++) {
+                o->color[c] = (float)(comb.fade_rgba >> (24 - 8 * c) & 0xFFu) / 255.0f;
+                v->color[c] *= 1.0f - a;
+            }
+            o->color[3] = (e->other_l & OML_FORCE_BL) ? a * v->color[3] : a;
         }
         e->indices[e->vertex_count] = (uint32_t)e->vertex_count;
         e->vertex_count++;
@@ -1366,7 +1548,7 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
         case OP_LOADBLOCK:
         case OP_LOADTILE: {
             const uint32_t tile = w1 >> 24 & 7u;
-            e->loads[tile] = (Load){w0, w1, e->tile_w0[tile] & 0x1FFu, ++e->load_order, true};
+            e->loads[tile] = (Load){w0, w1, e->tile_w0[tile] & 0x1FFu, ++e->load_order, true, e->timg_w0, e->timg_ptr};
             e->tex_cached = false;
             break;
         }
@@ -1412,6 +1594,7 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
     }
     free(e->covered);
     free(calls);
+    free(e->ov_vertices);
     free(e->vertices);
     free(e->indices);
     free(e->normals);

@@ -1170,6 +1170,8 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
                 fprintf(stderr, " %02x=%llu", i, c);
         }
         fprintf(stderr, "\n");
+        fprintf(stderr, "native-world: registry textures %zu materials %zu\n", R_RegistryTextureCount(),
+                R_RegistryMaterialCount());
         print_combiners();
         fprintf(stderr, "native-world: ops run by the roots so far:");
         for (unsigned i = 0; i < 256; i++) {

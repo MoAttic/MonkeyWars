@@ -74,4 +74,20 @@ fi
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
+# Layer 2 slice tests (graphics, fps, audio, menus) leave the unit label. They run under --full, and when the
+# change touches render, audio, ABI or layout code: anything under code, shim, cmake, tests or the top CMake file.
+slice=$full
+if [ "$slice" != 1 ]; then
+    if [ "$abi_base" = FULL ]; then
+        slice=1
+    elif [ -n "$(git diff --name-only --no-renames "$abi_base" -- code shim cmake tests CMakeLists.txt)" ]; then
+        slice=1
+    fi
+fi
+if [ "$slice" = 1 ]; then
+    echo "ci: slice tests"
+    ctest --test-dir "$build" -L '^slice$' --no-tests=ignore --output-on-failure -j "$JOBS"
+else
+    echo "ci: slice tests skipped, no render, audio, ABI or layout file changed"
+fi
 echo "ci: passed"

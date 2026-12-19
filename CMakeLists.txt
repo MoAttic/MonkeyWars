@@ -584,3 +584,5 @@ if(BUILD_TESTING)
     add_test(NAME n64lint COMMAND n64lint ${n64lint_args})
     set_tests_properties(n64lint PROPERTIES LABELS unit)
 endif()
+# Layer 2: after every add_test, the slice tests leave the unit label.
+include(cmake/test_layers.cmake OPTIONAL)

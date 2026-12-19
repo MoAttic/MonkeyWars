@@ -295,6 +295,26 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             /* The filter may stand a changed copy in for the draw (the matrices of a picture between two ticks). The copy
              * borrows the stored draw's vertices, so the stored draw stays held until the frame is released. */
             R_NativeDraw *standin = present->filter ? present->filter(present->filter_user, draw) : NULL;
+            /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
+             * Character Select and Trials previews). Its 2D panels sit in the centred 4:3 frame, so it maps into that
+             * frame too. A world view has neither, and a split screen panel is declared by its own span. */
+            const bool preview = draw->vertex_count != 0 && (draw->viewport.enabled || draw->scissor.enabled) &&
+                                 item->place.panel_slot < 0 && !item->place.panel_known;
+            if (preview && !standin) {
+                R_NativeDraw *framed = R_NativeDrawClone(draw);
+                if (!framed) {
+                    n64c_native_render_draw_put(item->draw);
+                    ok = false;
+                    break;
+                }
+                framed->fit_frame = true;
+                n64c_native_render_draw_put(item->draw);
+                stats->draws++;
+                ok = add_owned(&frame, framed);
+                continue;
+            }
+            if (standin)
+                standin->fit_frame = preview;
             if (standin) {
                 if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
                     R_NativeDrawFree(standin);

@@ -91,6 +91,10 @@ typedef struct {
     float ref_height;
     R_Viewport viewport;
     R_Scissor scissor;
+    /* The draw's own picture is the centred frame of the design aspect (ref_width by ref_height) that fits inside the
+     * target, as a menu's 2D panels are. Its viewport and scissor map into that frame instead of across the whole target,
+     * and a disabled viewport is the frame. For a menu's 3D preview, never for a world view or a split screen panel. */
+    bool fit_frame;
     /* Per draw colour constants for an animated combiner. With override_colors set they replace the material's primitive
      * colour, environment colour and tint for this draw only. They are not part of the material, so a colour that changes
      * every frame registers no new material. Keep the material's own values when the flag is clear. */

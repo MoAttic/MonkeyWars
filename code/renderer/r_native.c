@@ -657,17 +657,35 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         R_MatrixMultiply(view_model, draw->view, draw->model);
         R_MatrixMultiply(proj_view_model, draw->projection, view_model);
         /* Viewport and scissor are in a design space of ref_width by ref_height, or in surface pixels when it is 0. */
-        const float sx = draw->ref_width > 0.0f ? (float)target_width / draw->ref_width : 1.0f;
-        const float sy = draw->ref_height > 0.0f ? (float)target_height / draw->ref_height : 1.0f;
-        double vp_w = target_width, vp_h = target_height;
+        float sx = draw->ref_width > 0.0f ? (float)target_width / draw->ref_width : 1.0f;
+        float sy = draw->ref_height > 0.0f ? (float)target_height / draw->ref_height : 1.0f;
+        /* A menu preview lives in the centred frame of the design aspect: the largest such rectangle that fits the target,
+         * in any shape of target, with no cap. fx and fy are the frame's top left, fw and fh its size. */
+        float fx = 0.0f, fy = 0.0f, fw = (float)target_width, fh = (float)target_height;
+        const bool framed = draw->fit_frame && draw->ref_width > 0.0f && draw->ref_height > 0.0f;
+        if (framed) {
+            const double design = (double)draw->ref_width / draw->ref_height;
+            if ((double)target_width / target_height > design)
+                fw = (float)((double)target_height * design);
+            else
+                fh = (float)((double)target_width / design);
+            fx = ((float)target_width - fw) * 0.5f;
+            fy = ((float)target_height - fh) * 0.5f;
+            sx = fw / draw->ref_width;
+            sy = fh / draw->ref_height;
+        }
+        double vp_w = fw, vp_h = fh;
         if (draw->viewport.enabled) {
             pass.viewport = draw->viewport;
-            pass.viewport.x *= sx;
-            pass.viewport.y *= sy;
+            pass.viewport.x = pass.viewport.x * sx + fx;
+            pass.viewport.y = pass.viewport.y * sy + fy;
             pass.viewport.width *= sx;
             pass.viewport.height *= sy;
             vp_w = pass.viewport.width;
             vp_h = pass.viewport.height;
+        } else if (framed) {
+            pass.viewport = (R_Viewport){.x = fx, .y = fy, .width = fw, .height = fh, .min_depth = 0.0f, .max_depth = 1.0f,
+                                         .enabled = true};
         }
         /* A perspective draw is corrected to the pixel aspect of the viewport it really fills, so a world pixel is square
          * on any surface and in any split screen panel. Orthographic draws are left to their own placement. */
@@ -683,10 +701,10 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         if (draw->scissor.enabled) {
             /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not
              * overflow the signed pixel type, and one outside the surface is clipped by it anyway. */
-            const double x0 = scissor_pixel(floor((double)draw->scissor.x * sx)),
-                         y0 = scissor_pixel(floor((double)draw->scissor.y * sy));
-            const double x1 = scissor_pixel(ceil(((double)draw->scissor.x + draw->scissor.width) * sx)),
-                         y1 = scissor_pixel(ceil(((double)draw->scissor.y + draw->scissor.height) * sy));
+            const double x0 = scissor_pixel(floor((double)draw->scissor.x * sx + fx)),
+                         y0 = scissor_pixel(floor((double)draw->scissor.y * sy + fy));
+            const double x1 = scissor_pixel(ceil(((double)draw->scissor.x + draw->scissor.width) * sx + fx)),
+                         y1 = scissor_pixel(ceil(((double)draw->scissor.y + draw->scissor.height) * sy + fy));
             if (!(x1 > x0 && y1 > y0))
                 continue; /* the scissor lies outside the surface, so the draw shows nothing */
             pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),

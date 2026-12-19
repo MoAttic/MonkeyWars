@@ -89,9 +89,61 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
     return px > 0.0 && fabs(px / py - 1.0) < 1e-4;
 }
 
+/* A menu preview: a sub viewport and a scissor of the 320 by 240 design, fit into the centred 4:3 frame the menu's 2D panels
+ * sit in. Checks the pass puts both inside that frame at the frame's own scale, with square world pixels. */
+static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
+    R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+    const uint32_t idx[3] = {0, 1, 2};
+    R_NativeDraw d;
+    R_NativeDrawInit(&d);
+    d.vertices = v;
+    d.vertex_count = 3;
+    d.indices = idx;
+    d.index_count = 3;
+    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.ref_width = kRefWidth;
+    d.ref_height = kRefHeight;
+    d.fit_frame = true;
+    d.scissor = (R_Scissor){40, 30, 100, 120, true};
+    if (with_viewport)
+        d.viewport = (R_Viewport){40, 30, 100, 120, 0, 1, true};
+    perspective(d.projection, with_viewport ? 100.0f / 120.0f : 4.0f / 3.0f);
+    const R_NativeDraw *ptrs[1] = {&d};
+    R_CommandList list = {0};
+    R_NativeBuild build = {0};
+    R_Begin(&list, NULL);
+    if (!R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
+        return false;
+    const R_Pass *pass = &list.passes[0];
+    /* The frame is the largest 4:3 rectangle that fits, centred. */
+    const double design = (double)kRefWidth / kRefHeight;
+    const double fw = (double)w / h > design ? h * design : w, fh = (double)w / h > design ? h : w / design;
+    const double fx = (w - fw) * 0.5, fy = (h - fh) * 0.5, s = fw / kRefWidth;
+    const bool vp_ok = pass->viewport.enabled && fabs(pass->viewport.x - (fx + (with_viewport ? 40 : 0) * s)) < 0.01 * s + 1e-3 &&
+                       fabs(pass->viewport.y - (fy + (with_viewport ? 30 : 0) * s)) < 0.01 * s + 1e-3 &&
+                       fabs(pass->viewport.width - (with_viewport ? 100 : kRefWidth) * s) < 0.01 * s + 1e-3 &&
+                       fabs(pass->viewport.height - (with_viewport ? 120 : kRefHeight) * s) < 0.01 * s + 1e-3;
+    const bool sc_ok = pass->scissor.enabled && pass->scissor.x >= (int32_t)floor(fx) &&
+                       (double)pass->scissor.x + pass->scissor.width <= fx + fw + 1.0 &&
+                       pass->scissor.y >= (int32_t)floor(fy) && (double)pass->scissor.y + pass->scissor.height <= fy + fh + 1.0;
+    double px, py;
+    pixel_scale(pass->projection.matrix, pass->viewport.width, pass->viewport.height, &px, &py);
+    R_NativeBuildRelease(&build);
+    return vp_ok && sc_ok && px > 0.0 && fabs(px / py - 1.0) < 1e-4;
+}
+
 int main(void) {
     R_RegistryClear();
     const R_Viewport none = {0};
+    /* Menu previews map into the centred 4:3 frame on every shape of surface. */
+    for (int vp = 0; vp < 2; ++vp) {
+        Test_Check(framed(640, 480, vp), "framed preview 4:3");
+        Test_Check(framed(1920, 1080, vp), "framed preview 16:9 sits in the centred 4:3 frame");
+        Test_Check(framed(2520, 1080, vp), "framed preview 21:9");
+        Test_Check(framed(3840, 540, vp), "framed preview 64:9");
+        Test_Check(framed(1024, 1024, vp), "framed preview 1:1");
+        Test_Check(framed(400, 1422, vp), "framed preview 9:32 sits in the centred frame");
+    }
     /* Full view on every surface shape, 100K resolution included. */
     Test_Check(square(640, 480, false, none), "4:3 is square");
     Test_Check(square(1920, 1080, false, none), "16:9 is square");

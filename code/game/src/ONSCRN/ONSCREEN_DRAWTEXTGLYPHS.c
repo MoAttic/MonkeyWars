@@ -33,6 +33,23 @@ static inline f32 fontGlyphWidth(void)
     return result;
 }
 
+extern float g_maskedImageRectangleCoordinateScale;
+
+/* Puts a glyph origin on the rectangle coordinate grid. The pen keeps its exact fractional position so advances never
+   drift, but every glyph of a string is drawn from a grid point, so equal glyphs get equal rectangle extents wherever
+   the pen fell and the spacing between them stays even at any horizontal scale. */
+static inline f32 glyphSnapX(f32 x)
+{
+    f32 grid = g_maskedImageRectangleCoordinateScale;
+    s32 units;
+    if (grid <= 0.0f) {
+        return x;
+    }
+    x *= grid;
+    units = x < 0.0f ? -(s32)(0.5f - x) : (s32)(x + 0.5f);
+    return (f32)units / grid;
+}
+
 void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 shadow, s32 alpha, s32 language)
 {
     FontStyle *style = &g_tutorialStatusBars;
@@ -130,7 +147,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
                 sy = g_hudReferenceViewportHeight * (1.0f / 222.0f);
             }
             if (glyph != 255) {
-                Text_DrawTileGridF(font, glyph, x, y, sx, sy, 1);
+                Text_DrawTileGridF(font, glyph, glyphSnapX(x), y, sx, sy, 1);
 #line 107
             }
             x += advance * sx;

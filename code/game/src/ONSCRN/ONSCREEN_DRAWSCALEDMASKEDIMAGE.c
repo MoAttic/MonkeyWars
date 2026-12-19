@@ -25,6 +25,14 @@ static inline s32 onscrn_u10_2_round(f32 value) {
     return (s32)(value + 0.5f);
 }
 
+/* Rounds to the nearest U10.2 unit, half away from zero, keeping the sign so a rectangle left of or above the screen still clips. Truncating instead cut every edge toward zero by a varying fraction, so equal glyphs came out a quarter pixel wider or narrower depending on where they landed. */
+static inline s32 onscrn_u10_2_round_signed(f32 value) {
+    if (value < 0.0f) {
+        return -(s32)(0.5f - value);
+    }
+    return (s32)(value + 0.5f);
+}
+
 void Onscrn_DrawTextF(void * text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
     FontStyle *style;
     f32 sizeFactor;
@@ -51,7 +59,7 @@ void Onscrn_DrawTextF(void * text, f32 x, f32 y, s32 alpha, s32 centred, s32 sha
         default: sizeFactor = 1.0f; break;
         }
         size = style->width * scaleX * sizeFactor;
-        spacing = sizeFactor;
+        spacing = size; /* a fixed advance glyph steps size wide when drawn, so it measures the same */
         width = Menu_MeasureLine(text, size, spacing);
         limit = g_hudReferenceViewportWidth - 44;
         if (limit < width) {
@@ -268,8 +276,8 @@ void OnScreen_DrawScaledMaskedImage(void *pTexture, void *pOpacity, float XPos, 
  if(ScaleX!=0.0f) dsdx=dsdx/ScaleX;
  dtdy=1024;
  if(ScaleY!=0.0f) dtdy=dtdy/ScaleY;
- xl=XPos*g_maskedImageTextureCoordinateScale; xh=(XPos+TextureWidth*ScaleX)*g_maskedImageTextureCoordinateScale;
- yl=YPos*g_maskedImageTextureCoordinateScale; yh=(YPos+TextureHeight*ScaleY)*g_maskedImageTextureCoordinateScale;
+ xl=onscrn_u10_2_round_signed(XPos*g_maskedImageTextureCoordinateScale); xh=onscrn_u10_2_round_signed((XPos+TextureWidth*ScaleX)*g_maskedImageTextureCoordinateScale);
+ yl=onscrn_u10_2_round_signed(YPos*g_maskedImageTextureCoordinateScale); yh=onscrn_u10_2_round_signed((YPos+TextureHeight*ScaleY)*g_maskedImageTextureCoordinateScale);
 
 #if __SIZEOF_POINTER__ > 4
     { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pOpacity)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }

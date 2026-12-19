@@ -42,7 +42,7 @@ typedef struct {
     float pause_zoom;
 } N64cScreen;
 
-#define N64C_PAUSE_PANEL_ZOOM 1.75f /* the pause panel's rows sit about 1.7 times closer than the main menu's */
+#define N64C_PAUSE_PANEL_ZOOM 1.0f /* the pause panel's text stays at its own compact 1x scale inside the pause box */
 
 /* The screen with this owner id, or NULL when the registry does not know it. */
 static inline const N64cScreen *n64c_screen_find(int owner)

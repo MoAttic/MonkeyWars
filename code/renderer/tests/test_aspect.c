@@ -168,8 +168,110 @@ static bool edge_clip(uint32_t w, uint32_t h, bool weapon, float *cx, float *cy)
     return true;
 }
 
+/* A draw in the guest's quarter pixel design space (1280 by 960 for 320 by 240) with the given viewport and scissor, built
+ * into a pass on a w by h target. perspective false makes it an orthographic draw, fit true a menu preview. */
+typedef struct {
+    float vx, vy, vw, vh;
+    int32_t sx, sy;
+    uint32_t sw, sh;
+    bool perspective_draw, fit;
+} EdgeCase;
+
+static bool edge_pass(const EdgeCase *c, uint32_t w, uint32_t h, R_Pass *out) {
+    R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+    const uint32_t idx[3] = {0, 1, 2};
+    R_NativeDraw d;
+    R_NativeDrawInit(&d);
+    d.vertices = v;
+    d.vertex_count = 3;
+    d.indices = idx;
+    d.index_count = 3;
+    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.ref_width = 1280.0f;
+    d.ref_height = 960.0f;
+    d.fit_frame = c->fit;
+    if (c->vw > 0.0f)
+        d.viewport = (R_Viewport){c->vx, c->vy, c->vw, c->vh, 0, 1, true};
+    if (c->sw > 0)
+        d.scissor = (R_Scissor){c->sx, c->sy, c->sw, c->sh, true};
+    if (c->perspective_draw) {
+        perspective(d.projection, 4.0f / 3.0f);
+    } else {
+        R_MatrixIdentity(d.projection);
+    }
+    const R_NativeDraw *ptrs[1] = {&d};
+    R_CommandList list = {0};
+    R_NativeBuild build = {0};
+    R_Begin(&list, NULL);
+    const bool ok = R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) && list.pass_count == 1;
+    if (ok)
+        *out = list.passes[0];
+    R_NativeBuildRelease(&build);
+    R_Free(&list);
+    return ok;
+}
+
+/* The cartridge's viewport and scissor stop a guest pixel short of the screen: a world draw opens to the edge, no other
+ * draw does, and a menu preview's box rounds inward. */
+static void edge_tests(void) {
+    R_Pass p;
+    EdgeCase c = {.vx = 4, .vy = 4, .vw = 1272, .vh = 952, .sx = 4, .sy = 4, .sw = 1272, .sh = 952, .perspective_draw = true};
+    Test_Check(edge_pass(&c, 640, 480, &p) && p.viewport.x == 0.0f && p.viewport.y == 0.0f && p.viewport.width == 640.0f &&
+                   p.viewport.height == 480.0f,
+               "a world viewport within a guest pixel of every edge opens to the target's edges");
+    Test_Check(p.scissor.x == 0 && p.scissor.y == 0 && p.scissor.width == 640 && p.scissor.height == 480,
+               "a world scissor within a guest pixel of every edge opens to the target's edges");
+    c = (EdgeCase){.vx = 0, .vy = 0, .vw = 1280, .vh = 960, .sx = 0, .sy = 0, .sw = 1280, .sh = 960, .perspective_draw = true};
+    Test_Check(edge_pass(&c, 640, 480, &p) && p.viewport.x == 0.0f && p.viewport.width == 640.0f && p.scissor.width == 640,
+               "a viewport already at the edges stays");
+    c = (EdgeCase){.vx = 8, .vy = 8, .vw = 1300, .vh = 700, .sx = -8, .sy = 8, .sw = 1300, .sh = 700, .perspective_draw = true};
+    Test_Check(edge_pass(&c, 640, 480, &p) && p.viewport.x == 4.0f && p.viewport.y == 4.0f && p.viewport.width == 650.0f &&
+                   p.viewport.height == 350.0f && p.scissor.x == 0 && p.scissor.width == 646 && p.scissor.y == 4,
+               "an edge past the surface, before it or well inside it stays where it is");
+    c = (EdgeCase){.vx = 0, .vy = 0, .vw = 640, .vh = 480, .sx = 0, .sy = 0, .sw = 640, .sh = 480, .perspective_draw = true};
+    Test_Check(edge_pass(&c, 640, 480, &p) && p.viewport.width == 320.0f && p.viewport.height == 240.0f &&
+                   p.scissor.width == 320 && p.scissor.height == 240,
+               "a panel that stops short of the far edge stays a panel");
+    c = (EdgeCase){.vx = 4, .vy = 4, .vw = 1272, .vh = 952, .sx = 4, .sy = 4, .sw = 1272, .sh = 952, .perspective_draw = false};
+    Test_Check(edge_pass(&c, 640, 480, &p) && p.viewport.x == 2.0f && p.viewport.width == 636.0f && p.scissor.x == 2 &&
+                   p.scissor.width == 636,
+               "a draw that is no world is left to its own edges");
+    c = (EdgeCase){.vx = 0, .vy = 0, .vw = 0, .vh = 0, .sx = 0, .sy = 0, .sw = 0, .sh = 0, .perspective_draw = true};
+    Test_Check(edge_pass(&c, 640, 480, &p) && !p.viewport.enabled && !p.scissor.enabled,
+               "a world draw with no viewport and no scissor keeps neither");
+    c = (EdgeCase){.vx = 0, .vy = 0, .vw = 0, .vh = 0, .sx = 4, .sy = 4, .sw = 1272, .sh = 952, .perspective_draw = true};
+    Test_Check(edge_pass(&c, 640, 480, &p) && !p.viewport.enabled && p.scissor.enabled && p.scissor.x == 0 &&
+                   p.scissor.width == 640,
+               "a world scissor opens with no viewport named");
+    /* A menu preview rounds its box inward: on a 1001 by 751 target the bay edges are fractions of a pixel. */
+    c = (EdgeCase){.vx = 160, .vy = 120, .vw = 400, .vh = 480, .sx = 160, .sy = 120, .sw = 400, .sh = 480,
+                   .perspective_draw = true, .fit = true};
+    const uint32_t tw = 1001, th = 751;
+    const double design = 1280.0 / 960.0;
+    const bool target_wider = (double)tw / th > design;
+    const double fw = target_wider ? th * design : tw, fh = target_wider ? th : tw / design;
+    const double fx = (tw - fw) * 0.5, fy = (th - fh) * 0.5, s = fw / 1280.0, sv = fh / 960.0;
+    const double bx0 = fx + 160 * s, bx1 = fx + 560 * s, by0 = fy + 120 * sv, by1 = fy + 600 * sv;
+    Test_Check(edge_pass(&c, tw, th, &p) && (double)p.scissor.x >= bx0 && (double)p.scissor.x + p.scissor.width <= bx1 &&
+                   (double)p.scissor.y >= by0 && (double)p.scissor.y + p.scissor.height <= by1 &&
+                   (double)p.scissor.x - bx0 < 1.0 && bx1 - ((double)p.scissor.x + p.scissor.width) < 1.0,
+               "a menu preview's scissor rounds inward to the bay and loses less than a pixel");
+    c = (EdgeCase){.vx = 0, .vy = 0, .vw = 0, .vh = 0, .sx = 160, .sy = 120, .sw = 400, .sh = 480, .perspective_draw = true};
+    Test_Check(edge_pass(&c, tw, th, &p) && (double)p.scissor.x <= 160 * ((double)tw / 1280.0) &&
+                   (double)p.scissor.x + p.scissor.width >= 560 * ((double)tw / 1280.0),
+               "a draw that is no preview still rounds its scissor outward");
+    c = (EdgeCase){.vx = 0, .vy = 0, .vw = 0, .vh = 0, .sx = 160, .sy = 120, .sw = 1, .sh = 1, .perspective_draw = true, .fit = true};
+    Test_Check(!edge_pass(&c, 100, 75, &p), "a preview box that rounds to nothing draws nothing");
+    R_NativeDraw none;
+    R_NativeDrawInit(&none);
+    Test_Check(fabsf(R_NativeReferenceAspect(&none) - 4.0f / 3.0f) < 1e-6f &&
+                   fabsf(R_NativeReferenceAspect(NULL) - 4.0f / 3.0f) < 1e-6f,
+               "a draw naming no design surface has the cartridge's aspect");
+}
+
 int main(void) {
     R_RegistryClear();
+    edge_tests();
     /* Through the pass builder: the weapon's right edge stays on the surface's right edge on every shape, the world's does
      * not move off the middle frame. */
     const uint32_t surfaces[][2] = {{640, 480}, {1920, 1080}, {2560, 1080}, {3840, 540}, {7680, 4320}, {1024, 1024}};

@@ -93,6 +93,17 @@ static void pause_session_follows_the_registry(void)
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 3, 20023, 1);
     state = n64c_menu_presentation();
     Test_Check(state.context == N64C_MENU_PAUSE, "a pause session reaches Configure Input Devices");
+    /* The pause menu keeps its compact 1x font scale: no pause page is zoomed past its box, and a page outside the
+     * pause session is never zoomed. */
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    Test_Check(N64C_PAUSE_PANEL_ZOOM == 1.0f && n64c_native_menu_zoom() == 1.0f,
+               "the pause root draws at 1x font scale");
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 31, 1);
+    Test_Check(n64c_native_menu_zoom() == 1.0f, "the pause confirmation draws at 1x font scale");
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 4, 1);
+    Test_Check(n64c_native_menu_zoom() == 1.0f, "a pause options page, which declares no zoom, draws at 1x");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 3, 3, 1);
+    Test_Check(n64c_native_menu_zoom() == 1.0f, "a frontend page is never zoomed");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 3, 20018, 1);
     state = n64c_menu_presentation();
     Test_Check(state.context == N64C_MENU_MAIN, "a screen with no pause part ends the pause session");

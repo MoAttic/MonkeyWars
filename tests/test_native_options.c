@@ -5688,18 +5688,16 @@ static void dec8_options_polish_tests(void)
         r_quit->node.y = 130;
         results_root->focus = &r_save->node;
         NativeOptions_LayoutQuickmatchResults(results_root, 563, 564, 568);
-        const int above = r_continue->node.y - 70;
-        const int between = r_quit->node.y - (r_continue->node.y + r_continue->node.h);
-        const int below = (130 + 14) - (r_quit->node.y + r_quit->node.h);
+        const int pair_left = (284 - (100 + OPT_ROW_GAP + 100)) / 2;
         check(!(r_save->node.flags & (NODE_VISIBLE | NODE_LINKED)) && (r_save->node.flags & NODE_DISABLED) &&
                   results_root->focus == &r_continue->node,
               "the Quickmatch results screen drops the Save row and focuses Next Match");
         {
             OptText *next_caption = row_caption(&r_continue->node);
-            check(r_continue->node.x == ((int)opt_parent(&r_continue->node)->w - 100) / 2 && next_caption &&
+            check(r_continue->node.x == pair_left && next_caption &&
                       next_caption->text && !strcmp((const char *)next_caption->text, "NEXT GAME (15)") &&
                       next_caption->align == ALIGN_CENTRE,
-                  "Next Match is centered across its parent and reads NEXT GAME (15)");
+                  "Next Match is the left of the centered pair and reads NEXT GAME (15)");
             NativeOptions_SetQuickmatchResultsLabel("NEXT GAME (7)");
             check(!strcmp((const char *)next_caption->text, "NEXT GAME (7)") && next_caption->string_id == -1 &&
                       next_caption->node.w == r_continue->node.w,
@@ -5715,12 +5713,43 @@ static void dec8_options_polish_tests(void)
                       quit_caption->node.w == r_quit->node.w,
                   "the Quit caption is centered across its row like Next Match");
         }
-        check(r_quit->node.x == r_continue->node.x && r_continue->links[1] == &r_quit->node &&
-                  r_quit->links[0] == &r_continue->node,
-              "Quit sits under Next Match in the same column and the two rows link to each other");
-        check(above > 0 && between > 0 && below > 0 && abs(above - between) <= 1 && abs(between - below) <= 2,
-              "the two rows have even spacing above, between and below");
+        check(r_quit->node.x == pair_left + 100 + OPT_ROW_GAP && r_quit->node.y == r_continue->node.y &&
+                  r_continue->node.y == 70 + (144 - 70 - 14) / 2,
+              "Quit sits right of Next Match on one row centered in the band the three rows held");
+        check(r_continue->links[1] == &r_quit->node && r_quit->links[0] == &r_continue->node &&
+                  r_continue->links[2] == &r_quit->node && r_continue->links[3] == &r_quit->node &&
+                  r_quit->links[2] == &r_continue->node && r_quit->links[3] == &r_continue->node,
+              "the two rows link to each other up, down, left and right");
+        check(abs(r_continue->node.x + 100 + OPT_ROW_GAP + 100 + r_continue->node.x - 284) <= 1,
+              "the pair is centered across the parent");
         Cache_FreeMemory(results_root);
+    }
+
+    /* 6b. The pair plan covers every branch: refusals, fits, a pair too wide, a band too short. */
+    {
+        OptResultsPair p;
+        check(!options_results_row_plan(284, 0, 100, 50, 10, 50, 10, NULL) &&
+                  !options_results_row_plan(0, 0, 100, 50, 10, 50, 10, &p) &&
+                  !options_results_row_plan(284, 0, 100, 0, 10, 50, 10, &p) &&
+                  !options_results_row_plan(284, 0, 100, 50, 0, 50, 10, &p) &&
+                  !options_results_row_plan(284, 0, 100, 50, 10, 0, 10, &p) &&
+                  !options_results_row_plan(284, 0, 100, 50, 10, 50, 0, &p),
+              "the results pair plan refuses a missing output, parent or row size");
+        check(!options_results_row_plan(OPT_RESULTS_MARGIN * 2 + OPT_ROW_GAP + 1, 0, 100, 50, 10, 50, 10, &p),
+              "the results pair plan refuses a parent with no room for two rows");
+        check(options_results_row_plan(284, 0, 100, 60, 10, 80, 20, &p) && p.next_w == 60 && p.quit_w == 80 &&
+                  p.next_x == (284 - (60 + OPT_ROW_GAP + 80)) / 2 && p.quit_x == p.next_x + 60 + OPT_ROW_GAP &&
+                  p.next_y == 40 + 5 && p.quit_y == 40,
+              "rows that fit keep their widths and center on one line by their own heights");
+        check(options_results_row_plan(100, 0, 100, 90, 10, 30, 10, &p) &&
+                  p.next_w + OPT_ROW_GAP + p.quit_w == 100 - 2 * OPT_RESULTS_MARGIN && p.next_w == 63 &&
+                  p.quit_x + p.quit_w + p.next_x == 100,
+              "a pair too wide shares the room in proportion and stays centered");
+        check(options_results_row_plan(OPT_RESULTS_MARGIN * 2 + OPT_ROW_GAP + 2, 0, 100, 1, 10, 1000, 10, &p) &&
+                  p.next_w == 1 && p.quit_w == 1,
+              "a tiny share of the room still takes one pixel");
+        check(options_results_row_plan(284, 30, 36, 50, 10, 50, 10, &p) && p.next_y == 30 && p.quit_y == 30,
+              "a band shorter than the rows puts the line at the band's top");
     }
 }
 

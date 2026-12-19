@@ -4471,9 +4471,46 @@ void NativeOptions_ReleaseQuickmatchResults(void)
     s_results_next.row = NULL;
 }
 
+/* Where the Quickmatch results screen's two rows go: side by side on one horizontal row, the pair centered across the
+ * parent and the row centered in the band the rows held. The rows keep their widths while the pair and the gap fit the
+ * parent with a margin each side, and share the room in proportion to their widths when they do not, so the pair fits a
+ * parent of any width. 0 when the parent or a row has no size. */
+enum { OPT_RESULTS_MARGIN = 6 };
+typedef struct {
+    int next_x, quit_x; /* the left edge of each row in the parent */
+    int next_y, quit_y; /* the top of each row, each centered on the one row line */
+    int next_w, quit_w; /* the width each row takes */
+} OptResultsPair;
+
+int options_results_row_plan(int parent_w, int band_top, int band_bottom, int next_w, int next_h, int quit_w,
+                             int quit_h, OptResultsPair *out)
+{
+    if (!out || parent_w <= 0 || next_w <= 0 || next_h <= 0 || quit_w <= 0 || quit_h <= 0) return 0;
+    int nw = next_w, qw = quit_w;
+    const int room = parent_w - 2 * OPT_RESULTS_MARGIN - OPT_ROW_GAP;
+    if (nw + qw > room) {
+        if (room < 2) return 0;
+        nw = room * next_w / (next_w + quit_w);
+        if (nw < 1) nw = 1;
+        qw = room - nw;
+    }
+    const int left = (parent_w - (nw + OPT_ROW_GAP + qw)) / 2;
+    const int slot = next_h > quit_h ? next_h : quit_h;
+    const int band = band_bottom - band_top;
+    const int line = band > slot ? band_top + (band - slot) / 2 : band_top;
+    out->next_x = left;
+    out->quit_x = left + nw + OPT_ROW_GAP;
+    out->next_y = line + (slot - next_h) / 2;
+    out->quit_y = line + (slot - quit_h) / 2;
+    out->next_w = nw;
+    out->quit_w = qw;
+    return 1;
+}
+
 /* The Quickmatch results screen (screen 17) keeps two rows, Next Match and Quit. Save leaves the screen, Continue reads
- * Next Match, and the two rows are centered across their parent with even spacing: the same space above the first, between
- * the two and below the second, inside the band the three rows held. Every other mode never calls this. */
+ * Next Match, and the two rows sit side by side on one horizontal row, centered across their parent and centered in the
+ * band the three rows held (options_results_row_plan). Left and right move between them. Every other mode never calls
+ * this. */
 void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save_id, int quit_id)
 {
     if (!n64c_enhanced_menus() || !root_ptr) return;
@@ -4493,11 +4530,20 @@ void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save
         if (all[i]->y < top) top = all[i]->y;
         if (all[i]->y + all[i]->h > bottom) bottom = all[i]->y + all[i]->h;
     }
-    int slot = next->h > quit->h ? next->h : quit->h;
-    int space = (bottom - top - 2 * slot) / 3;
-    if (space < OPT_ROW_GAP) space = OPT_ROW_GAP;
+    OptResultsPair pair;
+    const int planned = options_results_row_plan(parent->w, top, bottom, next->w, next->h, quit->w, quit->h, &pair);
     save->flags = (u16)((save->flags | NODE_DISABLED) & ~(NODE_VISIBLE | NODE_LINKED));
     if (opt_node_get(root->focus) == save) root->focus = opt_node_set(next);
+    if (planned) {
+        widen_node_tree(next, next->w, (s16)pair.next_w);
+        widen_node_tree(quit, quit->w, (s16)pair.quit_w);
+        next->x = (s16)pair.next_x;
+        quit->x = (s16)pair.quit_x;
+        next->y = (s16)pair.next_y;
+        quit->y = (s16)pair.quit_y;
+    }
+    next->offset_x = 0;
+    quit->offset_x = 0;
     OptText *next_caption = button_caption("results screen", next);
     set_button_caption(next_caption, "NEXT GAME (15)", next->w);
     s_results_next.caption = next_caption;
@@ -4509,10 +4555,8 @@ void NativeOptions_LayoutQuickmatchResults(void *root_ptr, int next_id, int save
     quit_caption->node.x = 0;
     quit_caption->node.w = quit->w;
     quit_caption->align = (u8)((quit_caption->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-    for (size_t i = 0; i < 2; ++i) {
-        rows[i]->x = (s16)((parent->w - rows[i]->w) / 2);
-        rows[i]->offset_x = 0;
-        rows[i]->y = (s16)(top + space + (int)i * (slot + space) + (slot - rows[i]->h) / 2);
-    }
     link_vertical(rows, 2);
+    OptElement *next_row = (OptElement *)(void *)next, *quit_row = (OptElement *)(void *)quit;
+    next_row->links[2] = next_row->links[3] = opt_node_set(quit);
+    quit_row->links[2] = quit_row->links[3] = opt_node_set(next);
 }

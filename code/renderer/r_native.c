@@ -605,14 +605,39 @@ bool R_NativeWeaponAnchor(float out[16], const float projection[16], float ref_a
     return true;
 }
 
-/* The aspect the draw's matrices were built for: its design viewport, else its whole design surface, else 4:3. */
+/* The aspect the cartridge's own picture has when a draw names no design surface (its 320 by 240 and 480 by 360 screens). */
+#define R_NATIVE_FALLBACK_ASPECT (4.0f / 3.0f)
+
+/* The aspect the draw's matrices were built for: its design viewport, else its whole design surface, else the cartridge's. */
 float R_NativeReferenceAspect(const R_NativeDraw *draw) {
     if (draw && draw->ref_width > 0.0f && draw->ref_height > 0.0f) {
         if (draw->viewport.enabled && draw->viewport.width > 0.0f && draw->viewport.height > 0.0f)
             return draw->viewport.width / draw->viewport.height;
         return draw->ref_width / draw->ref_height;
     }
-    return 4.0f / 3.0f;
+    return R_NATIVE_FALLBACK_ASPECT;
+}
+
+/* One guest pixel in the quarter pixel design space the lists keep their viewports and scissors in. */
+#define R_NATIVE_UNITS_PER_PIXEL 4.0f
+
+/* Opens one axis of a viewport or scissor (pos and size in the design space of extent ref) to the edge of the surface it
+ * comes within a guest pixel of. An edge past the surface, or farther in, stays where it is. */
+static void native_open_edges(float *pos, float *size, float ref) {
+    float lo = *pos, hi = *pos + *size;
+    if (lo >= 0.0f && lo <= R_NATIVE_UNITS_PER_PIXEL)
+        lo = 0.0f;
+    if (hi < ref && hi >= ref - R_NATIVE_UNITS_PER_PIXEL)
+        hi = ref;
+    *pos = lo;
+    *size = hi - lo;
+}
+
+static void native_open_edges_i(int32_t *pos, uint32_t *size, float ref) {
+    float p = (float)*pos, s = (float)*size;
+    native_open_edges(&p, &s, ref);
+    *pos = (int32_t)p;
+    *size = (uint32_t)s;
 }
 
 static double scissor_pixel(double value) {
@@ -683,9 +708,24 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
             sx = fw / draw->ref_width;
             sy = fh / draw->ref_height;
         }
+        /* The cartridge's own viewport and scissor stop a guest pixel short of the screen on each side. A world draw
+         * (perspective, in the guest's quarter pixel design space) is opened to the screen edge it comes within a guest
+         * pixel of, so the clear colour never shows as a one pixel line down a side or along the top or bottom. */
+        R_Viewport view = draw->viewport;
+        R_Scissor clip = draw->scissor;
+        if (!framed && draw->ref_width > 0.0f && draw->ref_height > 0.0f && R_NativeIsPerspective(draw->projection)) {
+            if (view.enabled) {
+                native_open_edges(&view.x, &view.width, draw->ref_width);
+                native_open_edges(&view.y, &view.height, draw->ref_height);
+            }
+            if (clip.enabled) {
+                native_open_edges_i(&clip.x, &clip.width, draw->ref_width);
+                native_open_edges_i(&clip.y, &clip.height, draw->ref_height);
+            }
+        }
         double vp_w = fw, vp_h = fh;
-        if (draw->viewport.enabled) {
-            pass.viewport = draw->viewport;
+        if (view.enabled) {
+            pass.viewport = view;
             pass.viewport.x = pass.viewport.x * sx + fx;
             pass.viewport.y = pass.viewport.y * sy + fy;
             pass.viewport.width *= sx;
@@ -710,13 +750,17 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         } else {
             R_MatrixMultiply(pass.projection.matrix, fix, proj_view_model);
         }
-        if (draw->scissor.enabled) {
+        if (clip.enabled) {
             /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not
-             * overflow the signed pixel type, and one outside the surface is clipped by it anyway. */
-            const double x0 = scissor_pixel(floor((double)draw->scissor.x * sx + fx)),
-                         y0 = scissor_pixel(floor((double)draw->scissor.y * sy + fy));
-            const double x1 = scissor_pixel(ceil(((double)draw->scissor.x + draw->scissor.width) * sx + fx)),
-                         y1 = scissor_pixel(ceil(((double)draw->scissor.y + draw->scissor.height) * sy + fy));
+             * overflow the signed pixel type, and one outside the surface is clipped by it anyway. A menu preview's box
+             * rounds inward: its bay's own art covers the box exactly, so a pixel taken outward shows as a hairline box
+             * around the picture. Every other draw rounds outward so no pixel of it is lost. */
+            const double lo_x = (double)clip.x * sx + fx, lo_y = (double)clip.y * sy + fy;
+            const double hi_x = ((double)clip.x + clip.width) * sx + fx, hi_y = ((double)clip.y + clip.height) * sy + fy;
+            const double x0 = scissor_pixel(framed ? ceil(lo_x) : floor(lo_x)),
+                         y0 = scissor_pixel(framed ? ceil(lo_y) : floor(lo_y));
+            const double x1 = scissor_pixel(framed ? floor(hi_x) : ceil(hi_x)),
+                         y1 = scissor_pixel(framed ? floor(hi_y) : ceil(hi_y));
             if (!(x1 > x0 && y1 > y0))
                 continue; /* the scissor lies outside the surface, so the draw shows nothing */
             pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),

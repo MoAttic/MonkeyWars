@@ -408,7 +408,8 @@ s32 Options_OpenOptionsScreen(void *node) {
 #endif
 #line 156
     Widget_SetWidgetFlag08(marker, 0);
-    (Node_FindWidgetByResourceId(node, 902))->alpha = 110;
+    /* The upper left bay's backing is clear: the live character model is drawn into it before the widgets. */
+    (Node_FindWidgetByResourceId(node, 902))->alpha = 0;
     header = Node_FindWidgetByResourceId(node, 903);
 #if __SIZEOF_POINTER__ > 4
     GUEST_SET(GUEST_GET(g_optionsShortcutScreen, Shared_OptionsScreen *)->header, header);

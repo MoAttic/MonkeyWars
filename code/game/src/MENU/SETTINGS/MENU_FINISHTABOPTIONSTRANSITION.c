@@ -22,6 +22,9 @@
 #include "PORT/NATIVE_OPTIONS.H"
 #include "gbi.h"
 
+#undef g_fallbackScreenMessageEmitter
+extern unsigned char g_fallbackScreenMessageEmitter[];
+#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, MenuModelScreen [])
 extern s32 g_hudReferenceViewportWidth;
 extern void *Cache_AllocateMemory(s32 size);
 extern void Preview_DrawModelPreview(ModelPreview *);
@@ -53,11 +56,22 @@ static void pause_bay_start(ModelPreview *preview, int character, int row) {
     CVector3 scale;
     const struct PlayerSettingsOptionRow *record = &g_characterPortraitRecords[row];
 
+    MenuModelScreen *view = g_fallbackScreenMessageEmitter;
+    const f32 viewWidth = view->width;
+    const f32 viewHeight = view->height;
+
     scale.x = record->scale[0];
     scale.y = record->scale[0];
     scale.z = record->scale[0];
+    /* The menu camera keeps the size of the last view it served: in a match that is the 480 by 360 gameplay view, while the
+     * records place the model for the menu's own reference size. The preview scales its placement by view over reference,
+     * so it starts against a view of exactly the reference size and the camera is handed back as it was. */
+    view->width = (f32)g_hudReferenceViewportWidth;
+    view->height = (f32)g_hudReferenceViewportHeight;
     Preview_InitModelPreview(preview, 9, character + 911, 75, 24000, scale, record->position[0], record->distance[0],
                              record->light[0]);
+    view->width = viewWidth;
+    view->height = viewHeight;
     s_bay_character = character;
 }
 

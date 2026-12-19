@@ -157,7 +157,7 @@ static void textured_triangle_asks_the_resolver(void)
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);
     vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
@@ -195,7 +195,7 @@ static void modify_vertex_sets_texture_coordinates(void)
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);
     vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
@@ -546,7 +546,7 @@ static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
     N64cExtractMesh mesh;
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);

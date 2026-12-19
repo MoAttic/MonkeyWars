@@ -323,7 +323,36 @@ static void test_dpad_left_right_cycle_weapons(void) {
     assert(actor->nextWeapon == 7);
 }
 
+/* Card aJvRjLE089Rz: selectedAction only moves when the weapon state machine reaches its idle switch, so while a switch
+   is pending (or blocked) every tap anchored on selectedAction recomputed the same target and cycling never advanced
+   until the wheel set an absolute target. Taps must walk on from the pending nextWeapon. */
+static void test_cycle_walks_from_pending_switch(void) {
+    setup_player(4);
+    Shared_ActorView *actor = (Shared_ActorView *)&arena.player;
+
+    /* selectedAction stays 0 throughout: the switch never lands. */
+    g_controllerProfiles[0].pressedButtons = 0x0100;
+    step_frame();
+    assert(actor->nextWeapon == 3);
+    g_controllerProfiles[0].pressedButtons = 0x0100;
+    step_frame();
+    assert(actor->nextWeapon == 5);
+    g_controllerProfiles[0].pressedButtons = 0x0100;
+    step_frame();
+    assert(actor->nextWeapon == 7);
+    g_controllerProfiles[0].pressedButtons = 0x0200;
+    step_frame();
+    assert(actor->nextWeapon == 5);
+
+    /* A pending weapon that left the inventory falls back to the equipped weapon. */
+    actor->nextWeapon = 9;
+    g_controllerProfiles[0].pressedButtons = 0x0100;
+    step_frame();
+    assert(actor->nextWeapon == 3);
+}
+
 int main(void) {
+    test_cycle_walks_from_pending_switch();
     test_tab_hold_mouse_select_and_release();
     test_stick_highlight_and_cancel();
     test_dpad_left_right_cycle_weapons();

@@ -32,18 +32,19 @@ static OSThread worker, producer, consumer;
 static int use_native;
 
 /* the worker's one step: note the message and send it on to the reply queue. It never blocks. */
-static void step(OSMesg m, void *arg)
+static void step(void *message, unsigned word, void *arg)
 {
+    (void)message;
     (void)arg;
-    note("w", m.data32);
-    osSendMesg(&reply, m, OS_MESG_NOBLOCK);
+    note("w", word);
+    osSendMesg(&reply, (OSMesg){.data32 = word}, OS_MESG_NOBLOCK);
 }
 static void worker_thread(void *arg)
 {
     OSMesg m;
     for (;;) {
         osRecvMesg(&work, &m, OS_MESG_BLOCK);
-        step(m, arg);
+        step(m.ptr, m.data32, arg);
     }
 }
 static void consumer_thread(void *arg)
@@ -98,11 +99,12 @@ static void program(int native, char *out_events, char *out_trace)
 static OSThread task, high, low;
 static OSMesgQueue tq, hq;
 static OSMesg tslots[8], hslots[8];
-static void rule_step(OSMesg m, void *arg)
+static void rule_step(void *message, unsigned word, void *arg)
 {
+    (void)message;
     (void)arg;
-    note("t", m.data32);
-    if (m.data32 == 2) osSendMesg(&hq, m, OS_MESG_NOBLOCK); /* wakes the thread above the task */
+    note("t", word);
+    if (word == 2) osSendMesg(&hq, (OSMesg){.data32 = word}, OS_MESG_NOBLOCK); /* wakes the thread above the task */
 }
 static void high_thread(void *arg)
 {

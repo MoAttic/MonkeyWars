@@ -18,6 +18,10 @@ int osSendMesg(struct OSMesgQueue *queue, OSMesg message, int flags);
 int osRecvMesg(struct OSMesgQueue *queue, OSMesg *message, int flags);
 int __osSiRawStartDma(int direction, void *buffer);
 void osStartThread(void *thread);
+/* A thread whose whole body is "wait on queue, handle each message, loop", as a task with no thread and no stack. The step
+ * gets the message pointer, its guest word and arg, and must not block. */
+void n64c_native_task_create(void *thread, int id, int priority, void *queue,
+                             void (*step)(void *message, unsigned guest_word, void *arg), void *arg);
 unsigned int osGetThreadId(void *thread);
 #if __SIZEOF_POINTER__ > 4
 void *__osGetCurrFaultedThread(void);

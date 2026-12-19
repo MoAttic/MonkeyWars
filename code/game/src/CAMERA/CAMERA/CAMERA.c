@@ -1137,7 +1137,9 @@ actor_found:
     Graphu64_MultiplyMatrices((f32 *) viewProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
     Graphu64_ClampMatrixToFixedRange((f32 *) viewProjectionMatrix);
     GraphU64_PackFixedMatrix((f32 *) viewProjectionMatrix, camera->projection[g_lightingBufferIndex]);
-    R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0, (uint64_t)(uint32_t)camera->mode,
+    /* Entering or leaving a cinematic window is a cut: the tag carries the window bit so the track snaps. */
+    R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_PROJ, 0,
+                         (uint64_t)(uint32_t)camera->mode | ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
                          (uintptr_t)camera->projection[g_lightingBufferIndex], (const float *)viewProjectionMatrix,
                          R_INTERP_FLAG_NONE);
     CopyMatrix(matrix, worldToViewMatrix);
@@ -1581,7 +1583,8 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
             if (weaponMatrix != 0) {
                 GraphU64_PackFixedMatrix(weaponProjection->matrix, GUEST_PTR(weaponMatrix, void *));
                 R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_WEAPON_PROJ, 0,
-                                     (uint64_t)(uint32_t)camera->mode,
+                                     (uint64_t)(uint32_t)camera->mode |
+                                         ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
                                      (uintptr_t)GUEST_PTR(weaponMatrix, void *), weaponProjection->matrix,
                                      R_INTERP_FLAG_NONE);
 #if __SIZEOF_POINTER__ > 4

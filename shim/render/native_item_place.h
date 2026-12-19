@@ -48,6 +48,10 @@ typedef struct {
     bool full_wide;      /* a full screen quad, which keeps the whole picture as its reference */
     bool menu_zoom;      /* inside a menu zoom section */
     int16_t panel_slot;  /* the open panel's slot in the run's panel table, -1 when none */
+    bool panel_known;    /* the open panel's span came with its begin tag */
+    float panel_left;    /* the open panel's left and right edge in the colour image's pixels, when panel_known */
+    float panel_right;
+    float zoom;          /* the open menu zoom section's factor, 0 when it named none */
 } N64cListPlace;
 
 /* Places one rectangle on the target. The rectangle is in the reference space (320 by 240) and comes back in target

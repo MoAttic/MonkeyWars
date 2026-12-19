@@ -1,0 +1,64 @@
+#ifndef PORT_NATIVE_SPAN_H
+#define PORT_NATIVE_SPAN_H
+/* The placement spans the game writes into its own display list for the native list walker (shim/gfx/n64c_dl_tags.h):
+   a HUD element's anchor, a view border, a split screen panel with its span, a menu zoom section with its factor. Each
+   is one no-op command the interpreter skips. They are written only while a reader wants them (the native menu switch or
+   the native shadow, n64c_native_spans_wanted), so the cartridge's lists stay as they were otherwise.
+
+   Including files need Gfx, g_displayListCursor and n64c_guest_postinc, as HUD_ANCHOR.H does. */
+#if __SIZEOF_POINTER__ > 4
+#include <stdint.h>
+#include "gfx/n64c_dl_tags.h"
+#include "render/native_item_place.h"
+
+extern _Bool n64c_native_spans_wanted(void);
+
+/* A macro and not a function so it reads the includer's own g_displayListCursor and Gfx where it is used. */
+#define Native_SpanTag(kind_, data_)                                                                                  \
+    do {                                                                                                              \
+        if (n64c_native_spans_wanted()) {                                                                             \
+            Gfx *native_span_tag_ = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));           \
+            native_span_tag_->words.w0 = n64c_dl_span_w0((kind_), (data_));                                           \
+            native_span_tag_->words.w1 = n64c_dl_span_w1((kind_), (data_));                                           \
+        }                                                                                                             \
+    } while (0)
+
+/* A pixel position as the quarter pixels (12 bits) a panel tag holds. */
+static inline unsigned Native_SpanQuarter(float pixels) {
+    float quarters = pixels * 4.0f;
+
+    if (quarters < 0.0f) {
+        quarters = 0.0f;
+    }
+    if (quarters > 4095.0f) {
+        quarters = 4095.0f;
+    }
+    return (unsigned)(quarters + 0.5f);
+}
+
+/* A zoom factor as the 16.16 fixed point a zoom tag holds. */
+static inline unsigned Native_SpanFixed(float factor) {
+    return factor > 0.0f ? (unsigned)(factor * 65536.0f + 0.5f) : 0u;
+}
+
+#define NATIVE_SPAN(kind, data) Native_SpanTag((kind), (data))
+#define NATIVE_SPAN_HUD_BEGIN(anchor, in_panel)                                                                       \
+    Native_SpanTag((anchor) == 1 ? ((in_panel) ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)          \
+                   : (anchor) == 2 ? ((in_panel) ? N64C_MARK_HUD_PANEL_RIGHT_BEGIN : N64C_MARK_HUD_RIGHT_BEGIN)      \
+                                   : N64C_MARK_HUD_END,                                                              \
+                   0)
+#define NATIVE_SPAN_BORDER_BEGIN(side)                                                                                \
+    Native_SpanTag((side) == 1 ? N64C_MARK_BORDER_LEFT_BEGIN                                                         \
+                   : (side) == 2 ? N64C_MARK_BORDER_RIGHT_BEGIN                                                      \
+                   : (side) == 3 ? N64C_MARK_BORDER_TOP_BEGIN                                                        \
+                                 : N64C_MARK_BORDER_BOTTOM_BEGIN,                                                    \
+                   0)
+#define NATIVE_SPAN_PANEL_BEGIN(left, right) \
+    Native_SpanTag(N64C_MARK_PANEL_BEGIN_BASE, Native_SpanQuarter(left) | Native_SpanQuarter(right) << 12)
+#else
+#define NATIVE_SPAN(kind, data) ((void)0)
+#define NATIVE_SPAN_HUD_BEGIN(anchor, in_panel) ((void)0)
+#define NATIVE_SPAN_BORDER_BEGIN(side) ((void)0)
+#define NATIVE_SPAN_PANEL_BEGIN(left, right) ((void)0)
+#endif
+#endif

@@ -13,6 +13,10 @@
 #include "MENU/GFX/RECT.H"
 #include "MENU/GFX/IMAGE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#if __SIZEOF_POINTER__ > 4
+#include <stdint.h>
+#include "gfx/n64c_dl_tags.h"
+#endif
 
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
@@ -55,7 +59,19 @@ static inline void put_vertex(s32 index, s32 x, s32 y, u32 color) {
     gSPModifyVertex(g, index, G_MWO_POINT_ST, 0);
 }
 
-void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3) {
+/* The quad after the clip rectangle has cut it: its edges (right and bottom are one past the last pixel) and the colour
+   of each corner (top left, top right, bottom left, bottom right). */
+typedef struct {
+    f32 x;
+    f32 y;
+    f32 right;
+    f32 bottom;
+    u32 col[4];
+} GradientRect;
+
+/* Cuts the quad to the clip rectangle, taking each corner's colour along the cut edge. Returns 0 when nothing of the quad
+   is inside it. */
+static int gradient_clip(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3, GradientRect *out) {
     s32 left;
     s32 top;
     s32 right_edge;
@@ -73,7 +89,7 @@ void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 c
     bottom = (y + h) - 1.0f;
     N64Eng_GetClipBounds(&left, &top, &right_edge, &bottom_edge);
     if ((f32)right_edge < x || (f32)bottom_edge < y || right < (f32)left || bottom < (edge = (f32)top)) {
-        return;
+        return 0;
     }
     if (y < edge) {
         t = (bottom - edge) / h;
@@ -128,10 +144,27 @@ void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 c
     }
     right += 1.0f;
     bottom += 1.0f;
-    put_vertex(0, x, y, col0);
-    put_vertex(1, x, bottom, col2);
-    put_vertex(2, right, bottom, col3);
-    put_vertex(3, right, y, col1);
+    out->x = x;
+    out->y = y;
+    out->right = right;
+    out->bottom = bottom;
+    out->col[0] = col0;
+    out->col[1] = col1;
+    out->col[2] = col2;
+    out->col[3] = col3;
+    return 1;
+}
+
+void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3) {
+    GradientRect g;
+
+    if (!gradient_clip(x, y, w, h, col0, col1, col2, col3, &g)) {
+        return;
+    }
+    put_vertex(0, g.x, g.y, g.col[0]);
+    put_vertex(1, g.x, g.bottom, g.col[2]);
+    put_vertex(2, g.right, g.bottom, g.col[3]);
+    put_vertex(3, g.right, g.y, g.col[1]);
     if (g_combineRenderSwitches.y == 0) {
 #if __SIZEOF_POINTER__ > 4
         gSPLine3D(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 0);
@@ -166,6 +199,54 @@ void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 c
 #endif
     }
 }
+
+#if __SIZEOF_POINTER__ > 4
+extern _Bool n64c_native_ui_active(void);
+extern _Bool n64c_native_render_widescreen(void);
+extern uint64_t n64c_native_render_submit_gradient(float left, float top, float right, float bottom,
+                                                   const uint8_t rgba[4][4], float ref_width, float ref_height);
+
+/* Draws the gradient quad natively: one tagged mesh draw with a colour on each corner, in place of the commands that set
+   the render mode, the combiner, the matrix and four vertices and draw two triangles. Returns 1 when the quad is
+   drawn (or has nothing left inside the clip rectangle), so the caller writes none of the guest's commands, and 0 when the
+   guest commands must draw it: the switch is off, the picture is widescreen (the interpreter places the quad there), or
+   the render switches ask for the outline.
+   N64 quirks erased: the RSP's vertex and matrix set up and the pipeline state around it. Look kept: the quad's edges on
+   whole pixels and the linear blend of the four corner colours over the two triangles' shared diagonal. */
+int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col1, u32 col2, u32 col3) {
+    GradientRect g;
+    uint8_t rgba[4][4];
+    uint64_t id;
+    Gfx *tag;
+    int corner;
+    /* The corners in the order the mesh holds them: top left, top right, bottom right, bottom left. */
+    static const int order[4] = {0, 1, 3, 2};
+
+    if (!n64c_native_ui_active() || n64c_native_render_widescreen() || g_combineRenderSwitches.y == 0 ||
+        g_combineRenderSwitches.x != 0) {
+        return 0;
+    }
+    if (!gradient_clip(x, y, w, h, col0, col1, col2, col3, &g)) {
+        return 1;
+    }
+    for (corner = 0; corner < 4; corner++) {
+        u32 c = g.col[order[corner]];
+        rgba[corner][0] = (uint8_t)(c >> 16);
+        rgba[corner][1] = (uint8_t)(c >> 8);
+        rgba[corner][2] = (uint8_t)c;
+        rgba[corner][3] = (uint8_t)(c >> 24);
+    }
+    /* The quad is in the RDP's screen of 320 by 240, the space the draw is laid out in. */
+    id = n64c_native_render_submit_gradient(g.x, g.y, g.right, g.bottom, rgba, 320.0f, 240.0f);
+    if (id == 0) {
+        return 0;
+    }
+    tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+    tag->words.w0 = n64c_dl_draw_w0(id);
+    tag->words.w1 = n64c_dl_draw_w1(id);
+    return 1;
+}
+#endif
 
 /* Switches the graphics combiner and emits a pipeline sync once per frame. */
 extern int g_combineCachedCombineMode;

@@ -846,6 +846,28 @@ N64cMenuPresentation n64c_menu_presentation(void)
     return result;
 }
 
+/* The pause panel's zoom (the screen registry's pause_zoom) for the page being drawn, or 1. Only a pause page the registry
+ * knows is zoomed, as the interpreter's menu config reads it (f3d_menu_theme.h MenuConfig and PauseRootZoom). */
+float n64c_native_menu_zoom(void)
+{
+    const N64cMenuPresentation menu = n64c_menu_presentation();
+    if (menu.context != N64C_MENU_PAUSE || !menu.enhanced)
+        return 1.0f;
+    const N64cScreen *screen = n64c_screen_find(menu.owner);
+    if (!screen || screen->pause == N64C_PAUSE_NONE || !(screen->pause_zoom > 0.0f))
+        return 1.0f;
+    return screen->pause_zoom;
+}
+
+/* A pause page draws one world picture into its door window: that is no split screen panel
+ * (n64c_f3d_panel_begin_player skips it), so its span is not written. */
+int n64c_native_span_panel_skipped(void)
+{
+    const N64cMenuPresentation menu = n64c_menu_presentation();
+    const N64cScreen *page = n64c_screen_find(menu.owner);
+    return menu.context == N64C_MENU_PAUSE && page && page->pause == N64C_PAUSE_PAGE;
+}
+
 void n64c_menu_game_screen(int width, int height)
 {
     pthread_mutex_lock(&n64c_menu_lock);

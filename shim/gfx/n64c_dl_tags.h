@@ -167,6 +167,32 @@ static inline int n64c_dl_marker_is_texrect(uint64_t marker) { return (marker >>
 static inline unsigned n64c_dl_texrect_marker_part(uint64_t marker) { return (unsigned)(marker >> 44 & 3u); }
 static inline uint64_t n64c_dl_texrect_marker_payload(uint64_t marker) { return marker & ((UINT64_C(1) << 44) - 1); }
 
+/* A placement span the game opens or closes in its own list: a HUD element's anchor, a view border, a split screen panel
+ * with its span, a menu zoom section with its factor. One no-op carries it: 44 bits, the low 24 in word 0 and the next 20
+ * in the low bits of word 1 under the command name N64C_DL_SPAN_TAG. The low 12 bits of the payload name the span (the
+ * values of render/native_item_place.h, N64C_MARK_*) and the 32 above them are its data: a panel begin holds the view's
+ * left and right edge in quarter pixels (12 bits each), a zoom begin the factor in 16.16 fixed point. The translator
+ * leaves it a no-op (the interpreter skips it) and the walker reads it there, keeping the placement it names for the items
+ * after it. */
+enum { N64C_DL_SPAN_TAG = 0x4E9 };
+static inline uint64_t n64c_dl_span_payload(uint32_t kind, uint32_t data) { return (uint64_t)(kind & 0xfffu) | (uint64_t)data << 12; }
+static inline uint32_t n64c_dl_span_w0(uint32_t kind, uint32_t data)
+{
+    return (uint32_t)(n64c_dl_span_payload(kind, data) & 0xFFFFFFu);
+}
+static inline uint32_t n64c_dl_span_w1(uint32_t kind, uint32_t data)
+{
+    return (uint32_t)N64C_DL_SPAN_TAG << 20 | (uint32_t)(n64c_dl_span_payload(kind, data) >> 24 & 0xFFFFFu);
+}
+static inline int n64c_dl_is_span(uint32_t w1) { return (w1 >> 20) == N64C_DL_SPAN_TAG; }
+/* The 44 bit payload of a span no-op, from its two words. */
+static inline uint64_t n64c_dl_span_decode(uint32_t w0, uint32_t w1)
+{
+    return (uint64_t)(w1 & 0xfffffu) << 24 | (w0 & 0xffffffu);
+}
+static inline uint32_t n64c_dl_span_kind(uint64_t payload) { return (uint32_t)(payload & 0xfffu); }
+static inline uint32_t n64c_dl_span_data(uint64_t payload) { return (uint32_t)(payload >> 12 & 0xffffffffu); }
+
 /* The first command of each list the game builds names the game tick that built it (the interpolation tick of
  * r_interp.h, low 16 bits). The list is translated on a later tick when the graphics work runs behind the game, and the
  * translator asks the tracker for the matrices of the tick that wrote the list, not of the tick it runs on. */

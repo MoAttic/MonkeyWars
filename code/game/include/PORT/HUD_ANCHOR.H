@@ -10,6 +10,7 @@
    Including files need Frame, TimingWorld,
    g_currentTaskFrame, g_displayListCursor and g_gameSession. */
 #include "ui/n64c_hud.h"
+#include "PORT/NATIVE_SPAN.H"
 
 #if __SIZEOF_POINTER__ > 4
 #define HUD_LIST_ROOT() GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *)
@@ -30,20 +31,59 @@
 #define HUD_ANCHOR_FLASH_FROM_CENTRE(offset) ((offset) < 0.0f ? N64C_HUD_LEFT : N64C_HUD_RIGHT)
 
 /* An element of one player's view: a split screen keeps it in its panel. */
-#define HUD_ANCHOR_BEGIN(anchor) \
-    n64c_f3d_hud_begin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), ((TimingWorld *)&g_gameSession)->viewport.header.views.count)
+/* Each also writes the same span as a no-op tag of the game's own list (NATIVE_SPAN.H) while a native reader wants it, so
+   the native list walker places the draws inside it with no interpreter to read the span from. */
+#define HUD_ANCHOR_BEGIN(anchor)                                                                                      \
+    do {                                                                                                              \
+        int hudViews_ = ((TimingWorld *)&g_gameSession)->viewport.header.views.count;                                 \
+        n64c_f3d_hud_begin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), hudViews_);                                  \
+        NATIVE_SPAN_HUD_BEGIN((anchor), hudViews_ > 1);                                                               \
+    } while (0)
 /* An element of the whole screen, whatever the view count. */
-#define HUD_SCREEN_ANCHOR_BEGIN(anchor) n64c_f3d_hud_begin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), 1)
-#define HUD_ANCHOR_END() n64c_f3d_hud_end(HUD_LIST_CURSOR())
+#define HUD_SCREEN_ANCHOR_BEGIN(anchor)                                                                               \
+    do {                                                                                                              \
+        n64c_f3d_hud_begin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), 1);                                          \
+        NATIVE_SPAN_HUD_BEGIN((anchor), 0);                                                                           \
+    } while (0)
+#define HUD_ANCHOR_END()                                                                                              \
+    do {                                                                                                              \
+        n64c_f3d_hud_end(HUD_LIST_CURSOR());                                                                          \
+        NATIVE_SPAN(N64C_MARK_HUD_END, 0);                                                                            \
+    } while (0)
 
-#define HUD_BORDER_BEGIN(side) n64c_f3d_border_begin((side), HUD_LIST_ROOT(), HUD_LIST_CURSOR())
-#define HUD_BORDER_END() n64c_f3d_border_end(HUD_LIST_CURSOR())
+#define HUD_BORDER_BEGIN(side)                                                                                        \
+    do {                                                                                                              \
+        n64c_f3d_border_begin((side), HUD_LIST_ROOT(), HUD_LIST_CURSOR());                                            \
+        NATIVE_SPAN_BORDER_BEGIN(side);                                                                               \
+    } while (0)
+#define HUD_BORDER_END()                                                                                              \
+    do {                                                                                                              \
+        n64c_f3d_border_end(HUD_LIST_CURSOR());                                                                       \
+        NATIVE_SPAN(N64C_MARK_BORDER_END, 0);                                                                         \
+    } while (0)
 
 /* One player's view of a split screen, around the draws of that view: views is the view count (one view has no panel),
    left and width the view's x span in colour image pixels. */
-#define HUD_PANEL_BEGIN(views, left, width) \
-    n64c_f3d_panel_begin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width))
-#define HUD_PANEL_BEGIN_PLAYER(views, player, left, width) \
-    n64c_f3d_panel_begin_player(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width))
-#define HUD_PANEL_END(views) n64c_f3d_panel_end(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views))
+#define HUD_PANEL_BEGIN(views, left, width)                                                                           \
+    do {                                                                                                              \
+        n64c_f3d_panel_begin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width));                  \
+        if ((views) > 1) {                                                                                            \
+            NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
+        }                                                                                                             \
+    } while (0)
+/* A pause page's window view is no panel: the interpreter skips it, so the span is not written for it either. */
+#define HUD_PANEL_BEGIN_PLAYER(views, player, left, width)                                                            \
+    do {                                                                                                              \
+        n64c_f3d_panel_begin_player(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
+        if ((views) > 1 && !n64c_native_span_panel_skipped()) {                                                       \
+            NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
+        }                                                                                                             \
+    } while (0)
+#define HUD_PANEL_END(views)                                                                                          \
+    do {                                                                                                              \
+        n64c_f3d_panel_end(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views));                                              \
+        if ((views) > 1) {                                                                                            \
+            NATIVE_SPAN(N64C_MARK_PANEL_END, 0);                                                                      \
+        }                                                                                                             \
+    } while (0)
 #endif

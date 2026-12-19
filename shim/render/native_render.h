@@ -137,6 +137,11 @@ uint64_t n64c_native_render_submit_draw(const R_NativeDraw *draw);
 /* Builds count 2D quads under one material in a design space and submits them as one draw. scissor is in design pixels. */
 uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                          float ref_width, float ref_height, const R_Scissor *scissor);
+/* One 2D quad with a colour on each corner (top left, top right, bottom right, bottom left, red green blue alpha), in the
+ * design space ref_width by ref_height with the origin at the top left, as one draw. The colours blend linearly over the
+ * two triangles that split the quad on its top left to bottom right diagonal. Zero when the quad is empty. */
+uint64_t n64c_native_render_submit_gradient(float left, float top, float right, float bottom, const uint8_t rgba[4][4],
+                                            float ref_width, float ref_height);
 /* The id the next submitted draw gets. A caller keeps it as a release mark. */
 uint64_t n64c_native_render_next_draw_id(void);
 /* Frees every stored draw with an id below the given one. A draw being drawn is freed when its draw ends. */

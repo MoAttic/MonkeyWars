@@ -35,10 +35,15 @@ typedef struct {
 
 /* A host marker of the list: the payload names the span it opens or closes. The ones that carry placement change the
  * walk's placement state, the rest (world, weapon, menu cover and font) draw nothing and are passed over. */
-static void take_span(WalkState *w, uint64_t payload) {
+static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
     N64cListPlace *p = &w->place;
     if (payload >= N64C_MARK_PANEL_BEGIN_BASE && payload < N64C_MARK_PANEL_BEGIN_BASE + N64C_MARK_PANEL_SLOTS) {
         p->panel_slot = (int16_t)(payload - N64C_MARK_PANEL_BEGIN_BASE);
+        if (data) { /* the game's own tag names the view's span: left and right in quarter pixels, 12 bits each */
+            p->panel_known = true;
+            p->panel_left = (float)(data & 0xfffu) / 4.0f;
+            p->panel_right = (float)(data >> 12 & 0xfffu) / 4.0f;
+        }
         return;
     }
     switch (payload) {
@@ -61,11 +66,21 @@ static void take_span(WalkState *w, uint64_t payload) {
     case N64C_MARK_BORDER_TOP_BEGIN: p->border = N64C_PLACE_TOP; break;
     case N64C_MARK_BORDER_BOTTOM_BEGIN: p->border = N64C_PLACE_BOTTOM; break;
     case N64C_MARK_BORDER_END: p->border = N64C_PLACE_NONE; break;
-    case N64C_MARK_PANEL_END: p->panel_slot = -1; break;
+    case N64C_MARK_PANEL_END:
+        p->panel_slot = -1;
+        p->panel_known = false;
+        p->panel_left = p->panel_right = 0.0f;
+        break;
     case N64C_MARK_FULL_WIDE_BEGIN: p->full_wide = true; break;
     case N64C_MARK_FULL_WIDE_END: p->full_wide = false; break;
-    case N64C_MARK_MENU_ZOOM_BEGIN: p->menu_zoom = true; break;
-    case N64C_MARK_MENU_ZOOM_END: p->menu_zoom = false; break;
+    case N64C_MARK_MENU_ZOOM_BEGIN:
+        p->menu_zoom = true;
+        p->zoom = (float)data / 65536.0f; /* 16.16 fixed point, 0 when the section names none */
+        break;
+    case N64C_MARK_MENU_ZOOM_END:
+        p->menu_zoom = false;
+        p->zoom = 0.0f;
+        break;
     default: break;
     }
 }
@@ -127,7 +142,7 @@ static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
         return item_push(list, &item);
     }
     if (marker < 0x400u) /* a span marker: the placement ones change the state, the others draw nothing */
-        take_span(w, marker);
+        take_span(w, marker, 0);
     return true;
 }
 
@@ -197,7 +212,13 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
                 ok = false;
                 break;
             }
-        } else if (op != LIST_OP_NOOP) {
+        } else if (op == LIST_OP_NOOP) {
+            /* The game's own placement span (n64c_dl_tags.h): the interpreter skips the no-op, the walker keeps it. */
+            if (sizeof(uintptr_t) >= 8 && n64c_dl_is_span((uint32_t)w1)) {
+                const uint64_t span = n64c_dl_span_decode(word0, (uint32_t)w1);
+                take_span(&w, n64c_dl_span_kind(span), n64c_dl_span_data(span));
+            }
+        } else {
             out->foreign++;
             ops[op & 0xffu]++;
             if (word0 == 0xfd000000u)

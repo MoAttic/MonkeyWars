@@ -82,9 +82,10 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
 
 // Places an item of the native list on a target (native_item_place.h): the HUD span it was written in anchors it to a view
 // edge, a border span to a side, and the picture's aspect widens or centers the rest, as the interpreter places the same
-// item. A target of 4:3 and a full wide quad keep the whole reference picture stretched to the target. Split screen
-// panel slots and the menu zoom factor are not carried by the list yet, so an item inside a panel or a zoom section is
-// placed as if the panel were the whole view and the zoom 1.
+// item. A target of 4:3 with no menu zoom, and a full wide quad, keep the whole reference picture stretched to the
+// target. A split screen panel's span and a menu zoom section's factor come from the game's own span tags
+// (n64c_dl_tags.h), so an item inside them is placed within that panel and at that zoom. A panel or zoom the list names
+// no geometry for is placed as the whole view at zoom 1.
 inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, float target_h, float rect[4],
                         float uv[4])
 {
@@ -92,7 +93,8 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
     const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);
-    if (!place || place->full_wide || (k == 1.0f && ky == 1.0f)) {
+    const bool zoomed = place && place->menu_zoom && place->zoom > 0.0f && place->zoom != 1.0f;
+    if (!place || place->full_wide || (k == 1.0f && ky == 1.0f && !zoomed)) {
         const float sx = target_w / ref_w, sy = target_h / ref_h;
         rect[0] *= sx;
         rect[1] *= sy;
@@ -105,6 +107,13 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
                       : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)WideRight
                                                               : (unsigned)WideNone;
     live.hud_panel = place->hud_panel;
+    if (place->panel_known) { // the split screen view's own span, which the game's panel tag carried
+        live.panel.left = place->panel_left;
+        live.panel.right = place->panel_right;
+        live.panel.active = true;
+    }
+    if (zoomed)
+        live.menu_zoom = place->zoom;
     UiRect r;
     r.left = rect[0];
     r.top = rect[1];

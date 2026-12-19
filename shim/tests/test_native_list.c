@@ -201,6 +201,37 @@ int main(void) {
         n64c_native_list_free(&placed);
     }
 
+    /* The game's own span tags (no-ops in its list): a panel with its span and a zoom section with its factor. */
+    {
+        uintptr_t tagged[32];
+        memset(tagged, 0, sizeof tagged);
+        size_t at = 0;
+        const uint32_t panel_data = 80u * 4u | 400u * 4u << 12; /* left 80, right 400, in quarter pixels */
+        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_PANEL_BEGIN_BASE, panel_data),
+            n64c_dl_span_w1(N64C_MARK_PANEL_BEGIN_BASE, panel_data));
+        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_MENU_ZOOM_BEGIN, 0x1c000u), /* 1.75 in 16.16 */
+            n64c_dl_span_w1(N64C_MARK_MENU_ZOOM_BEGIN, 0x1c000u));
+        put_color(tagged, at++, 9, 9, 9, 255);
+        put_rect(tagged, at++, 1, 2, 3, 4);
+        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_MENU_ZOOM_END, 0), n64c_dl_span_w1(N64C_MARK_MENU_ZOOM_END, 0));
+        put(tagged, at++, n64c_dl_span_w0(N64C_MARK_PANEL_END, 0), n64c_dl_span_w1(N64C_MARK_PANEL_END, 0));
+        put_color(tagged, at++, 9, 9, 9, 255);
+        put_rect(tagged, at++, 1, 2, 3, 4);
+        put(tagged, at++, (uintptr_t)OP_ENDDL << 24, 0);
+        N64cList spans2;
+        memset(&spans2, 0, sizeof spans2);
+        check(n64c_native_list_walk(tagged, &spans2) && spans2.count == 2 && spans2.foreign == 0,
+              "span tags are read and are not guest commands");
+        if (spans2.count == 2) {
+            const N64cListPlace *in = &spans2.items[0].place, *out = &spans2.items[1].place;
+            check(in->panel_known && in->panel_left == 80.0f && in->panel_right == 400.0f,
+                  "a panel tag carries the view's span");
+            check(in->menu_zoom && in->zoom == 1.75f, "a zoom tag carries its factor");
+            check(!out->panel_known && !out->menu_zoom && out->zoom == 0.0f, "closing them clears both");
+        }
+        n64c_native_list_free(&spans2);
+    }
+
     if (failures) {
         fprintf(stderr, "native_list: %d failures\n", failures);
         return EXIT_FAILURE;

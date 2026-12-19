@@ -73,6 +73,11 @@ void Rect_DrawRect(f32 x, f32 y, f32 unused, f32 width, f32 height, u32 color) {
 void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 z, f32 a4, s32 a5, s32 a6, s32 a7, s32 a8) {
     g_combineTexturedRectangleState = 0;
     g_combinePipelineSyncPending = 0;
+#if __SIZEOF_POINTER__ > 4
+    if (Combine_DrawGradientQuadNative(x, y, z, a4, (u32)a5, (u32)a6, (u32)a7, (u32)a8)) {
+        return;
+    }
+#endif
     Combine_SetRenderMode(12);
     Combine_SetCombineMode(5);
     if (g_combineTextureTileMode != 7) {

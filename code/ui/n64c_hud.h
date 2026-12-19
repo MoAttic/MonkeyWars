@@ -53,6 +53,13 @@ void n64c_f3d_camera_cut(const void *camera);
 /* Enhanced Menus: the menu code brackets the display list it writes with begin 1 and begin 0, giving the root list and
  * the write cursor each time. The renderer grades the draws inside the bracket when the option is On. */
 void n64c_f3d_menu_section(const void *root, const void *cursor, int begin);
+/* The zoom the enhanced pause panel is drawn at (the factor a menu section of the pause root and its confirmation pages
+ * carries), 1 for every other page and for the 1:1 edition. The game writes it into its list with the section's begin
+ * (PORT/NATIVE_SPAN.H) so the native list walker needs no menu table. */
+float n64c_native_menu_zoom(void);
+/* Whether the panel a pause page's window view opens is no split screen panel: the interpreter skips it
+ * (n64c_f3d_panel_begin_player), so the game does not write its span either. */
+int n64c_native_span_panel_skipped(void);
 /* Identify a page and each emitted widget primitive within the menu bracket.
  * A null widget identifies the selected choice shared by the rows on that page. */
 void n64c_f3d_menu_page(const void *page, const void *cursor);

@@ -22,6 +22,10 @@ void n64c_native_ui_set_enabled(bool on);
  * target of any size and shape, so the picture shape does not gate it. */
 bool n64c_native_ui_active(void);
 
+/* Whether the game writes its placement span tags (n64c_dl_tags.h) into its list: while the native menu switch is on or the
+ * native shadow runs, the two readers of them. Off, the lists stay as the cartridge's. */
+bool n64c_native_spans_wanted(void);
+
 /* Pixel types of a menu image, as the game names them: 4 bit palette, 8 bit palette, 16 bit colour. */
 enum { N64C_UI_CI4 = 4, N64C_UI_CI8 = 8, N64C_UI_RGBA16 = 16 };
 

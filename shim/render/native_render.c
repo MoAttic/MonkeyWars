@@ -120,6 +120,41 @@ uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_Ma
     return store_draw(owned);
 }
 
+uint64_t n64c_native_render_submit_gradient(float left, float top, float right, float bottom, const uint8_t rgba[4][4],
+                                            float ref_width, float ref_height) {
+    if (!rgba || !(right > left) || !(bottom > top) || !(ref_width > 0.0f) || !(ref_height > 0.0f))
+        return 0;
+    R_MaterialDef def = R_MaterialDefault(R_TEXTURE_NONE);
+    def.state.depth_test = false;
+    def.state.depth_write = false;
+    def.state.blend_mode = R_BLEND_ALPHA;
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    if (material == R_MATERIAL_NONE)
+        return 0;
+    const float x0 = 2.0f * left / ref_width - 1.0f, x1 = 2.0f * right / ref_width - 1.0f;
+    const float y0 = 1.0f - 2.0f * top / ref_height, y1 = 1.0f - 2.0f * bottom / ref_height;
+    const float px[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    R_Vertex vertices[4];
+    for (int i = 0; i < 4; ++i) {
+        vertices[i] = (R_Vertex){.position = {px[i][0], px[i][1], 0.0f}, .uv = {0.0f, 0.0f}};
+        for (int c = 0; c < 4; ++c)
+            vertices[i].color[c] = (float)rgba[i][c] / 255.0f;
+    }
+    /* The split runs along the top left to bottom right diagonal, as the guest's two triangles do, so a corner colour
+     * blends over the same triangles. */
+    const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
+    R_NativeDraw draw;
+    R_NativeDrawInit(&draw);
+    draw.vertices = vertices;
+    draw.vertex_count = 4;
+    draw.indices = indices;
+    draw.index_count = 6;
+    draw.material = material;
+    draw.ref_width = ref_width;
+    draw.ref_height = ref_height;
+    return n64c_native_render_submit_draw(&draw);
+}
+
 uint64_t n64c_native_render_next_draw_id(void) {
     pthread_mutex_lock(&g_native_render_lock);
     const uint64_t id = g_next_draw_id;

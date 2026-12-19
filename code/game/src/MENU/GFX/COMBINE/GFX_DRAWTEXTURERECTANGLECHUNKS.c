@@ -547,6 +547,11 @@ void Combine_DrawClippedImageRectangle(f32 x,f32 y, f32 unusedDepth, f32 width, 
     if ((g_combineRenderSwitches.z == 0) || (g_combineRenderSwitches.y == 0)) {
         g_combineTexturedRectangleState = 0;
         g_combinePipelineSyncPending = 0;
+#if __SIZEOF_POINTER__ > 4
+        if (Combine_DrawGradientQuadNative(rectangleX, rectangleY, rectangleWidth, rectangleHeight, (u32) color, (u32) color, (u32) color, (u32) color)) {
+            return;
+        }
+#endif
         Combine_SetRenderMode(12);
         Combine_SetCombineMode(5);
         if (g_combineTextureTileMode != 7) {

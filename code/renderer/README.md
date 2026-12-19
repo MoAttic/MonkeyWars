@@ -12,8 +12,8 @@ a guest display list. Nothing here has a fixed count. Storage grows with the fra
 - `shim/render/native_place.h` places a native 2D rectangle on a widescreen picture by the rules the interpreter uses
   for its own rectangles, so a native fill lands where the guest fill would. Both call it.
 
-- `shim/render/native_ui.h` turns a bound menu image into the tagged texture packet. It is off until N64C_NATIVE_UI=1
-  and only for a 4:3 picture, because the interpreter places a native texture draw without the widescreen rules yet.
+- `native_ui.h` makes the texture packet of a menu image (N64C_NATIVE_UI=1). `native_ui_place.h` places it on any
+  target size and shape, in float math with no size cap.
 
 ## The API
 

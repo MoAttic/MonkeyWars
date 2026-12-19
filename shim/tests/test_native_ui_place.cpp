@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The native UI placement (render/native_ui_place.h) on 4:3, 16:9, 20:9 and 21:9 targets and at sizes from a postage
+// stamp to 100 thousand pixels wide: the same layout scaled, with no size cap anywhere.
+#include "../render/native_ui_place.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace {
+int failures = 0;
+void check(bool ok, const char* what)
+{
+    if (!ok) {
+        std::printf("FAIL %s\n", what);
+        failures++;
+    }
+}
+// Edges land on whole target pixels at most (scissor rounding), so a pixel and a part in 100000 of the target.
+bool near(float a, float b, float target) { return std::fabs(a - b) <= 1.01f + target * 1e-5f; }
+
+struct Shape {
+    const char* name;
+    float aspect; // width over height
+};
+constexpr Shape kShapes[] = {{"4:3", 4.0f / 3.0f}, {"16:9", 16.0f / 9.0f}, {"20:9", 20.0f / 9.0f}, {"21:9", 21.0f / 9.0f}};
+constexpr float kHeights[] = {240.0f, 1080.0f, 4320.0f, 76800.0f}; // up to 100 thousand wide at 4:3
+
+N64c::UiRect rect(float l, float t, float r, float b) { return {l, t, r, b, 0.0f, 0.0f, 1.0f, 1.0f}; }
+
+void test_shape(const Shape& s, float h)
+{
+    const float w = std::round(h * s.aspect);
+    char what[160];
+    const float k = N64c::UiScaleX(w, h);
+    const float frame = w / k, pillar = (w - frame) * 0.5f;
+    const N64c::UiLive plain;
+
+    // The whole screen lands in the centred 4:3 frame.
+    N64c::UiRect full = rect(0, 0, 320, 240);
+    std::snprintf(what, sizeof what, "%s %.0fx%.0f whole screen places", s.name, w, h);
+    check(N64c::PlaceUiRect(320, 240, w, h, plain, full), what);
+    std::snprintf(what, sizeof what, "%s %.0f whole screen left edge is the pillar", s.name, h);
+    check(near(full.left, pillar, w) && near(full.right, w - pillar, w), what);
+    std::snprintf(what, sizeof what, "%s %.0f whole screen fills the height", s.name, h);
+    check(near(full.top, 0, h) && near(full.bottom, h, h), what);
+    std::snprintf(what, sizeof what, "%s %.0f whole screen keeps the whole texture area", s.name, h);
+    // The scissor rounds to whole target pixels, so the texture area may lose up to a pixel of the frame at each end.
+    const float cut = 1.01f / frame + 1e-4f;
+    check(std::fabs(full.u0) < cut && std::fabs(full.u1 - 1.0f) < cut && std::fabs(full.v1 - 1.0f) < cut, what);
+
+    // A rectangle in the middle keeps its place by proportion inside the frame.
+    N64c::UiRect mid = rect(80, 60, 240, 180);
+    check(N64c::PlaceUiRect(320, 240, w, h, plain, mid), "middle rectangle places");
+    std::snprintf(what, sizeof what, "%s %.0f middle rectangle proportion", s.name, h);
+    check(near(mid.left, pillar + frame * 0.25f, w) && near(mid.right, pillar + frame * 0.75f, w) &&
+              near(mid.top, h * 0.25f, h) && near(mid.bottom, h * 0.75f, h),
+          what);
+
+    // A rectangle past the native edge is cut to the frame and the texture area is cut with it.
+    N64c::UiRect over = rect(-32, 0, 32, 240);
+    over.u0 = 0.0f;
+    over.u1 = 1.0f;
+    check(N64c::PlaceUiRect(320, 240, w, h, plain, over), "overhanging rectangle places");
+    std::snprintf(what, sizeof what, "%s %.0f overhang is cut to the frame", s.name, h);
+    check(near(over.left, pillar, w) && over.u0 > 0.49f && over.u0 < 0.51f && over.u1 > 0.99f, what);
+
+    // A rectangle wholly outside the frame has nothing left to draw.
+    N64c::UiRect off = rect(-80, 0, -20, 240);
+    std::snprintf(what, sizeof what, "%s %.0f outside rectangle is culled", s.name, h);
+    check(!N64c::PlaceUiRect(320, 240, w, h, plain, off), what);
+
+    // A HUD element anchored to a view edge moves into its pillar and is not cut at the frame.
+    if (pillar > 1.0f) {
+        N64c::UiLive left = plain;
+        left.hud_anchor = N64c::WideLeft;
+        N64c::UiRect hud = rect(0, 200, 40, 240);
+        check(N64c::PlaceUiRect(320, 240, w, h, left, hud), "left HUD places");
+        std::snprintf(what, sizeof what, "%s %.0f left HUD reaches the target edge", s.name, h);
+        check(near(hud.left, 0.0f, w) && near(hud.right, frame * 40.0f / 320.0f, w), what);
+
+        N64c::UiLive right = plain;
+        right.hud_anchor = N64c::WideRight;
+        N64c::UiRect hud2 = rect(280, 200, 320, 240);
+        check(N64c::PlaceUiRect(320, 240, w, h, right, hud2), "right HUD places");
+        std::snprintf(what, sizeof what, "%s %.0f right HUD reaches the target edge", s.name, h);
+        check(near(hud2.right, w, w) && near(hud2.left, w - frame * 40.0f / 320.0f, w), what);
+    }
+
+    // The menu zoom scales about the centre of the target.
+    N64c::UiLive zoom = plain;
+    zoom.menu_zoom = 0.5f;
+    N64c::UiRect zoomed = rect(0, 0, 320, 240);
+    check(N64c::PlaceUiRect(320, 240, w, h, zoom, zoomed), "zoomed rectangle places");
+    std::snprintf(what, sizeof what, "%s %.0f zoom halves about the centre", s.name, h);
+    check(near(zoomed.left, w * 0.5f - frame * 0.25f, w) && near(zoomed.right, w * 0.5f + frame * 0.25f, w) &&
+              near(zoomed.top, h * 0.25f, h) && near(zoomed.bottom, h * 0.75f, h),
+          what);
+}
+
+void test_scale_independence()
+{
+    // The layout in fractions of the target is the same at every size of one shape.
+    const N64c::UiLive plain;
+    float first_left = 0.0f, first_top = 0.0f;
+    bool have = false;
+    for (float h : kHeights) {
+        const float w = std::round(h * 21.0f / 9.0f);
+        N64c::UiRect r = rect(40, 30, 200, 150);
+        check(N64c::PlaceUiRect(320, 240, w, h, plain, r), "scaled rectangle places");
+        if (!have) {
+            first_left = r.left / w;
+            first_top = r.top / h;
+            have = true;
+        } else {
+            check(std::fabs(r.left / w - first_left) < 2e-3f && std::fabs(r.top / h - first_top) < 2e-3f,
+                  "layout fractions do not change with the target size");
+        }
+    }
+}
+
+void test_degenerate()
+{
+    const N64c::UiLive plain;
+    N64c::UiRect r = rect(0, 0, 320, 240);
+    check(N64c::UiScaleX(0, 0) == 1.0f && N64c::UiScaleY(0, 0) == 1.0f, "an empty target has no expansion");
+    check(N64c::PlaceUiRect(320, 240, 1920, 1080, plain, r) && r.right > r.left, "a normal target places");
+    // A portrait target keeps the picture in a centred 4:3 band.
+    N64c::UiRect p = rect(0, 0, 320, 240);
+    check(N64c::PlaceUiRect(320, 240, 1080, 1920, plain, p), "portrait places");
+    check(near(p.left, 0, 1080) && near(p.right, 1080, 1080) && p.top > 100.0f && p.bottom < 1820.0f,
+          "portrait is a band between margins");
+}
+} // namespace
+
+int main()
+{
+    for (const Shape& s : kShapes)
+        for (float h : kHeights)
+            test_shape(s, h);
+    test_scale_independence();
+    test_degenerate();
+    if (failures) {
+        std::printf("%d failures\n", failures);
+        return 1;
+    }
+    std::printf("native ui place ok\n");
+    return 0;
+}

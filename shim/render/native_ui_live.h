@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The draw time source of the native UI placement. Included once, at the end of the interpreter's widescreen prelude
+// (shim/cmake/fast3d.cmake), where the thread local facts the list's markers set (the HUD anchor, the split screen
+// panel, the menu zoom, the Controller Pak part) are defined. When a native textured rectangle of the list is drawn the
+// sprite builder asks this function where the rectangle lands on the target, so the game writes its native packets in
+// reference pixels and never needs the interpreter's aspect or panel state at record time.
+#ifndef N64C_NATIVE_UI_LIVE_H
+#define N64C_NATIVE_UI_LIVE_H
+
+#include "native_sprite.h"
+#include "native_ui_place.h"
+
+namespace N64c {
+
+// Rewrites the sprite into target pixels of the viewport it is drawn on. A Controller Pak draw, a biased pak draw and a
+// whole picture rectangle keep their own placement in the interpreter, so those keep the whole picture as the
+// reference. False when the placement leaves nothing of the sprite to draw.
+inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint32_t viewport_height)
+{
+    if (g_pak_part != N64C_PAK_NONE || g_pak_biased || g_wide_full_rect)
+        return true;
+    UiLive live;
+    live.hud_anchor = g_wide_hud_anchor;
+    live.hud_panel = g_wide_hud_panel;
+    live.panel = g_wide_panel;
+    live.menu_zoom = g_menu_zoom;
+    UiRect rect;
+    rect.left = sprite->left;
+    rect.top = sprite->top;
+    rect.right = sprite->right;
+    rect.bottom = sprite->bottom;
+    rect.u0 = sprite->u0;
+    rect.v0 = sprite->v0;
+    rect.u1 = sprite->u1;
+    rect.v1 = sprite->v1;
+    if (!PlaceUiRect((float)sprite->ref_width, (float)sprite->ref_height, (float)viewport_width,
+                     (float)viewport_height, live, rect))
+        return false;
+    sprite->left = rect.left;
+    sprite->top = rect.top;
+    sprite->right = rect.right;
+    sprite->bottom = rect.bottom;
+    sprite->u0 = rect.u0;
+    sprite->v0 = rect.v0;
+    sprite->u1 = rect.u1;
+    sprite->v1 = rect.v1;
+    sprite->ref_width = (int32_t)viewport_width;
+    sprite->ref_height = (int32_t)viewport_height;
+    return true;
+}
+
+// A build that links the interpreter without the sprite builder (a bare interpreter test) has nothing to register with,
+// so the reference is weak and the registration is skipped when it is absent.
+extern "C" __attribute__((weak)) void n64c_native_render_set_place(N64cNativePlaceFn place);
+
+// Registers the placement with the sprite builder when the interpreter's code is loaded.
+inline const bool g_ui_live_registered = (n64c_native_render_set_place ? (n64c_native_render_set_place(&UiLivePlace), true)
+                                                                       : false);
+
+} // namespace N64c
+
+#endif

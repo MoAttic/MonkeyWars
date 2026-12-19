@@ -18,7 +18,7 @@ bool n64c_native_ui_active(void) {
         state = env && env[0] == '1' ? 1 : 0;
         atomic_store(&g_ui_switch, state);
     }
-    return state == 1 && !n64c_native_render_widescreen();
+    return state == 1;
 }
 
 /* One 5551 colour from its two cartridge order bytes. Quirk, an old N64 one erased: the RDP widens 5 bits to 8 by

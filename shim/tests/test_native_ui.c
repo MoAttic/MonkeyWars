@@ -58,14 +58,14 @@ int main(void) {
     check(n64c_native_ui_tint(0x80102030u, true) == 0x10203080u, "primitive alpha is the packet alpha");
     check(n64c_native_ui_tint(0x80102030u, false) == 0x102030ffu, "no primitive alpha flag draws alpha 1");
 
-    /* The switch and the widescreen gate. */
+    /* The switch. The picture shape does not gate it, the draw places the packet. */
     n64c_native_ui_set_enabled(false);
     check(!n64c_native_ui_active(), "off by default");
     n64c_native_ui_set_enabled(true);
     n64c_native_render_set_widescreen(false);
     check(n64c_native_ui_active(), "on for a 4:3 picture");
     n64c_native_render_set_widescreen(true);
-    check(!n64c_native_ui_active(), "a widescreen picture keeps the guest rectangle");
+    check(n64c_native_ui_active(), "on for a widescreen picture");
     n64c_native_render_set_widescreen(false);
 
     /* A packet for the whole 4 by 2 image drawn at 10,20 to 18,24 (twice the size). */

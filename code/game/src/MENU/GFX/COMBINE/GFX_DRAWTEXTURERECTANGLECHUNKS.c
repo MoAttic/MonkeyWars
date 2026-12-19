@@ -444,7 +444,7 @@ typedef struct {
 } NativeUiImage;
 
 /* Draws the bound menu image natively: one tagged packet in the list in place of the texture load and the rectangle.
- * Returns 0 when the packet cannot be written (switch off, widescreen picture, an image the packet cannot carry), and the
+ * Returns 0 when the packet cannot be written (switch off, an image the packet cannot carry), and the
  * caller then writes the guest's own rectangle.
  * N64 quirks erased: the 4 KiB texture memory limit that split a big image into chunk draws (the whole image is one
  * draw), and the 8 byte texture row rounding. Look kept: the quarter pixel rectangle edges and the bilinear filter. */

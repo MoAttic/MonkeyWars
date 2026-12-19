@@ -32,7 +32,8 @@ static inline double n64c_audio_nominal_ratio(void)
  * n * 1e9 * DEN / (NUM * speed). */
 static inline uint64_t n64c_vi_elapsed_ns(uint64_t n,uint32_t speed)
 {
-    return n*1000000000ull*OS_VI_NTSC_HZ_DEN/((uint64_t)OS_VI_NTSC_HZ_NUM*speed);
+    /* In 128 bits: n * 1e9 * DEN passes 64 bits after 1.8e7 VIs (about 83 hours of play). */
+    return (uint64_t)((unsigned __int128)n*1000000000ull*OS_VI_NTSC_HZ_DEN/((unsigned __int128)OS_VI_NTSC_HZ_NUM*speed));
 }
 
 /* The VI rate as a whole number of pictures a second at the given speed (speed >= 1): 60 at speed 1, 59.94 rounded. */

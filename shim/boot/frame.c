@@ -535,7 +535,7 @@ static void publish_topology(void)
     if (n64c_native_host_topology(frame.host,monitors,N64C_TOPOLOGY_MAX,&monitor_count,renderer,sizeof renderer)) {
         topology.monitors=monitor_count<N64C_TOPOLOGY_MAX ? (int)monitor_count : N64C_TOPOLOGY_MAX;
         for (int i=0;i<topology.monitors;i++) {
-            snprintf(topology.monitor[i],sizeof topology.monitor[i],"%s",monitors[i].name);
+            snprintf(topology.monitor[i],sizeof topology.monitor[i],"%.*s",(int)sizeof topology.monitor[i]-1,monitors[i].name);
             if (monitors[i].primary) topology.primary_monitor=i;
         }
         snprintf(renderer_name,sizeof renderer_name,"%s",renderer);

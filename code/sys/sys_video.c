@@ -481,10 +481,24 @@ static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, 
                         .num_color_targets = 1,
                         .depth_stencil_format = depth_format,
                         .has_depth_stencil_target = true}};
+    const uint64_t created_ns = Sys_Nanoseconds();
     SDL_GPUGraphicsPipeline *pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
     if (!pipeline) {
         (void)video_fail("create material pipeline");
         return NULL;
+    }
+    /* A software Vulkan compiles each pipeline on the calling thread, so the first draw of every state is a stall. The
+     * count and the time are on the log, so a slow level is told from a slow driver. */
+    static uint32_t pipelines_made;
+    static uint64_t pipeline_ns_total;
+    const uint64_t took_ns = Sys_Nanoseconds() - created_ns;
+    pipeline_ns_total += took_ns;
+    ++pipelines_made;
+    if (took_ns >= 250u * 1000000u) {
+        char note[160];
+        (void)snprintf(note, sizeof note, "video: pipeline %u took %llu ms (total %llu ms)", pipelines_made,
+                       (unsigned long long)(took_ns / 1000000u), (unsigned long long)(pipeline_ns_total / 1000000u));
+        Sys_Log(note);
     }
     pipelines[kind][dt][dw][cull_mode][blend_mode] = pipeline;
     return pipeline;

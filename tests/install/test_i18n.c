@@ -94,7 +94,6 @@ static const char *const eu_it[] = {"INIZIA", "INDIETRO", "OPZIONI"};
 static const char *const eux_en[] = {"START", "BACK", "OPTIONS", "PRESS THE 'A' BUTTON", "QUIT"};
 static const char *const eux_fr[] = {"DEMARRER", "RETOUR", "OPTIONS", "APPUYEZ SUR 'A'", "QUITTER"};
 static const char *const eux_it[] = {"INIZIA", "INDIETRO", "OPZIONI", "PREMI 'A'", "ESCI"};
-static const char *const eux_es[] = {"EMPEZAR", "ATRAS", "OPCIONES", "PULSA 'A'", "SALIR"};
 static const char *const de_de[] = {"STARTEN", "ZURUECK", "OPTIONEN"};
 static const char *const cafe_en[] = {"CAFE"};
 static const char *const cafe_fr[] = {"CAF\xe9"};
@@ -102,7 +101,7 @@ static const char *const cafe_fr[] = {"CAF\xe9"};
 static const Cart us_rev1 = {1, 4, {us_rev1_en}};
 static const Cart us = {1, 4, {us_en}};
 static const Cart eu = {3, 3, {eu_en, eu_fr, eu_it}};
-static const Cart eu_x = {4, 5, {eux_en, eux_fr, eux_it, eux_es}};
+static const Cart eu_x = {3, 5, {eux_en, eux_fr, eux_it}};
 static const Cart de = {1, 3, {de_de}};
 static const Cart cafe = {2, 1, {cafe_en, cafe_fr}};
 
@@ -176,21 +175,20 @@ static void multi_rom_extraction(const char *root)
                    inst_i18n_set_size(set, "it") == 4 && inst_i18n_set_size(set, "en") == 6,
                "the EU cart adds French and Italian to the same English");
     const size_t exact = extract(set, "eu-x", &eu_x);
-    Test_Check(exact > 0 && inst_i18n_set_count(set) == 4 && inst_i18n_set_size(set, "es") == 5 &&
-                   inst_i18n_set_size(set, "fr") == 6 && inst_i18n_set_size(set, "it") == 6 &&
+    Test_Check(exact > 0 && inst_i18n_set_count(set) == 3 && inst_i18n_set_size(set, "fr") == 6 && inst_i18n_set_size(set, "it") == 6 &&
                    inst_i18n_set_size(set, "en") == 6,
                "the EU-X cart completes French and Italian and adds Spanish, its English already held");
-    Test_Check(extract(set, "de", &de) == 3 && inst_i18n_set_count(set) == 5 && inst_i18n_set_size(set, "de") == 3,
+    Test_Check(extract(set, "de", &de) == 3 && inst_i18n_set_count(set) == 4 && inst_i18n_set_size(set, "de") == 3,
                "the German cart gives German, keyed by its own text");
     Test_Check(!strcmp(inst_i18n_set_get(set, "fr", "START"), "DEMARRER") &&
-                   !strcmp(inst_i18n_set_get(set, "es", "QUIT"), "SALIR") &&
+                   !strcmp(inst_i18n_set_get(set, "it", "QUIT"), "ESCI") &&
                    !strcmp(inst_i18n_set_get(set, "fr", "PRESS ANY BUTTON"), "APPUYEZ SUR UN BOUTON") &&
                    !strcmp(inst_i18n_set_get(set, "it", "PRESS ANY BUTTON"), "PREMI UN BOTTONE") &&
-                   !inst_i18n_set_get(set, "es", "PRESS ANY BUTTON") && !inst_i18n_set_get(set, "fr", "NO SUCH"),
+                   !inst_i18n_set_get(set, "de", "PRESS ANY BUTTON") && !inst_i18n_set_get(set, "fr", "NO SUCH"),
                "each string is found by its English text in its language");
-    Test_Check(!inst_i18n_set_write(set, folder) && json_files(folder) == 5,
+    Test_Check(!inst_i18n_set_write(set, folder) && json_files(folder) == 4,
                "the write makes one file per language and none per cart");
-    for (const char *const *name = (const char *const[]){"en", "fr", "es", "it", "de", NULL}; *name; ++name) {
+    for (const char *const *name = (const char *const[]){"en", "fr", "it", "de", NULL}; *name; ++name) {
         char leaf[32];
         snprintf(leaf, sizeof leaf, "%s.json", *name);
         put(file, sizeof file, folder, leaf);
@@ -201,9 +199,9 @@ static void multi_rom_extraction(const char *root)
     /* The files read back whole, marks and names with them. */
     set = inst_i18n_set_new();
     size_t skipped = 0;
-    Test_Check(!inst_i18n_set_load(set, folder, false, &skipped) && !skipped && inst_i18n_set_count(set) == 5 &&
+    Test_Check(!inst_i18n_set_load(set, folder, false, &skipped) && !skipped && inst_i18n_set_count(set) == 4 &&
                    inst_i18n_set_size(set, "fr") == 6 && !strcmp(inst_i18n_set_name(set, "fr"), "FRANCAIS") &&
-                   !strcmp(inst_i18n_set_name(set, "es"), "ESPANOL") && !strcmp(inst_i18n_set_name(set, "de"), "DEUTSCH"),
+                   !strcmp(inst_i18n_set_name(set, "it"), "ITALIANO") && !strcmp(inst_i18n_set_name(set, "de"), "DEUTSCH"),
                "the language files read back with their names");
     Test_Check(extract(set, "eu-x", &eu_x) == 0 && extract(set, "eu", &eu) == 0 && extract(set, "us", &us) == 0,
                "extracting the carts again adds nothing to the files");
@@ -222,11 +220,11 @@ static void locale_and_fallback(const char *root)
     const char *const keys[] = {"START", "BACK", "OPTIONS", "PRESS THE 'A' BUTTON"};
     InstI18nLocale *locale = inst_i18n_locale_new(set, keys, 4);
     Test_Check(locale != NULL, "the locale of the US cart builds");
-    Test_Check(inst_i18n_locale_count(locale) == 4 && !strcmp(inst_i18n_locale_code(locale, 0), "en") &&
-                   !strcmp(inst_i18n_locale_code(locale, 1), "es") && !strcmp(inst_i18n_locale_code(locale, 2), "fr") &&
-                   !strcmp(inst_i18n_locale_code(locale, 3), "it") && !inst_i18n_locale_code(locale, 4),
+    Test_Check(inst_i18n_locale_count(locale) == 3 && !strcmp(inst_i18n_locale_code(locale, 0), "en") &&
+                   !strcmp(inst_i18n_locale_code(locale, 1), "fr") && !strcmp(inst_i18n_locale_code(locale, 2), "it") &&
+                   !inst_i18n_locale_code(locale, 3),
                "English is first, the others by tag, and the German cart's text names no string of this cart");
-    Test_Check(!strcmp(inst_i18n_locale_name(locale, 2), "FRANCAIS"), "a language carries its name");
+    Test_Check(!strcmp(inst_i18n_locale_name(locale, 1), "FRANCAIS"), "a language carries its name");
     InstI18nString served;
     Test_Check(!inst_i18n_translate(locale, "en", 0, &served), "English is the cart's own text by default");
     Test_Check(inst_i18n_translate(locale, "fr", 0, &served) && !strcmp(served.text, "DEMARRER") && !served.has_mark,
@@ -241,7 +239,7 @@ static void locale_and_fallback(const char *root)
     Test_Check(inst_i18n_translate_key(locale, "fr", "PRESS ANY BUTTON", &served) &&
                    !strcmp(served.text, "APPUYEZ SUR UN BOUTON"),
                "text a cart keeps outside its table is found by its English words");
-    Test_Check(inst_i18n_translate_key(locale, "es", "PRESS ANY BUTTON", &served) &&
+    Test_Check(inst_i18n_translate_key(locale, "xx", "PRESS ANY BUTTON", &served) &&
                    !strcmp(served.text, "PRESS ANY BUTTON"),
                "a language that lacks a key serves English's");
     Test_Check(!inst_i18n_translate_key(locale, "fr", "NO SUCH", &served), "a key no file holds is not served");
@@ -357,10 +355,10 @@ static void mod_languages(const char *root)
                "a mod's string overrides the pack's and leaves the rest");
     const char *const keys[] = {"START", "BACK", "OPTIONS", "PRESS THE 'A' BUTTON"};
     InstI18nLocale *locale = inst_i18n_locale_new(set, keys, 4);
-    Test_Check(locale && inst_i18n_locale_count(locale) == 6 && !strcmp(inst_i18n_locale_code(locale, 0), "en") &&
-                   !strcmp(inst_i18n_locale_code(locale, 4), "pt-BR") && !strcmp(inst_i18n_locale_code(locale, 5), "tlh") &&
-                   !strcmp(inst_i18n_locale_name(locale, 4), "PORTUGUES") &&
-                   !strcmp(inst_i18n_locale_name(locale, 5), "KLINGON"),
+    Test_Check(locale && inst_i18n_locale_count(locale) == 5 && !strcmp(inst_i18n_locale_code(locale, 0), "en") &&
+                   !strcmp(inst_i18n_locale_code(locale, 3), "pt-BR") && !strcmp(inst_i18n_locale_code(locale, 4), "tlh") &&
+                   !strcmp(inst_i18n_locale_name(locale, 3), "PORTUGUES") &&
+                   !strcmp(inst_i18n_locale_name(locale, 4), "KLINGON"),
                "every mod's language file is found and listed under its own name");
     InstI18nString served;
     Test_Check(inst_i18n_translate(locale, "pt-BR", 1, &served) && !strcmp(served.text, "VOLTAR") &&
@@ -377,6 +375,29 @@ static void mod_languages(const char *root)
                "a language tag is groups of letters and digits joined by hyphens");
 }
 
+/* The US cart keeps some capitals as lower case glyph codes, so its text is one string with the other carts' capitals. */
+static const char *const quirk_en[] = {"GO baCK", "2 PLaYER LaYOUT:"};
+static const char *const wide_en[] = {"GO BACK", "2 PLAYER LAYOUT:"};
+static const char *const wide_fr[] = {"REVENIR", "DISPOSITION 2 JOUEURS:"};
+static const Cart quirk = {1, 2, {quirk_en}};
+static const Cart wide = {2, 2, {wide_en, wide_fr}};
+
+static void case_folding(void)
+{
+    InstI18nSet *set = inst_i18n_set_new();
+    extract(set, "us", &quirk);
+    extract(set, "eu", &wide);
+    Test_Check(inst_i18n_set_size(set, "en") == 3 && !strcmp(inst_i18n_set_get(set, "en", "GO BACK"), "GO baCK") &&
+                   !strcmp(inst_i18n_set_get(set, "fr", "go back"), "REVENIR"),
+               "a string with a lower case glyph code and the same with capitals are one key");
+    InstI18nLocale *locale = inst_i18n_locale_new(set, quirk_en, 2);
+    InstI18nString served;
+    Test_Check(locale && inst_i18n_translate(locale, "fr", 1, &served) && !strcmp(served.text, "DISPOSITION 2 JOUEURS:") &&
+                   !inst_i18n_translate(locale, "en", 0, &served),
+               "the US cart's text is translated from the EU cart's and its own text stands in English");
+    inst_i18n_locale_free(locale);
+}
+
 static void edge_cases(const char *root)
 {
     InstI18nSet *set = inst_i18n_set_new();
@@ -391,8 +412,8 @@ static void edge_cases(const char *root)
                "an archive with no languages gives nothing");
     free(empty.bytes);
     Test_Check(!inst_i18n_cart_code("unknown", 0) && !inst_i18n_cart_code(NULL, 0) &&
-                   !strcmp(inst_i18n_cart_code("us", 0), "en") && !strcmp(inst_i18n_cart_code("eu-x", 3), "es") &&
-                   !inst_i18n_cart_code("eu-x", 4) && !strcmp(inst_i18n_cart_code("de", 0), "de") &&
+                   !strcmp(inst_i18n_cart_code("us", 0), "en") && !strcmp(inst_i18n_cart_code("eu-x", 2), "it") &&
+                   !inst_i18n_cart_code("eu-x", 3) && !strcmp(inst_i18n_cart_code("de", 0), "de") &&
                    !inst_i18n_cart_code("de", 1),
                "a cartridge's archive names its languages by index");
     Image known = build(&us_rev1);
@@ -419,6 +440,7 @@ int main(int argc, char **argv)
     bytes_round_trip(root);
     edits_stand(root);
     mod_languages(root);
+    case_folding();
     edge_cases(root);
     clear(root);
     puts("i18n module: ok");

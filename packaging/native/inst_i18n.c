@@ -88,7 +88,9 @@ bool inst_i18n_code_valid(const char *code)
 
 const char *inst_i18n_cart_code(const char *cart, size_t index)
 {
-    static const char *const european[] = {"en", "fr", "it", "es"};
+    /* Read off the carts: EU Multi holds English, French and Italian in that order, the US and plain EU carts English
+     * alone, the German cart German alone. No cart holds Spanish. */
+    static const char *const european[] = {"en", "fr", "it"};
     if (!cart) return NULL;
     if (!strcmp(cart, "de")) return index == 0 ? "de" : NULL;
     if (!strcmp(cart, "us") || !strcmp(cart, "us-rev1") || !strcmp(cart, "eu") || !strcmp(cart, "eu-x"))
@@ -111,6 +113,23 @@ static char *upper(const char *code)
     for (char *p = out; p && *p; ++p)
         if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
     return out;
+}
+
+/* A string is named by its English text with the ASCII letters upper case: the US cart keeps some capitals as lower case
+ * glyph codes ("GO baCK"), which the other carts write as capitals. */
+static int ci_cmp(const char *a, const char *b)
+{
+    for (;; ++a, ++b) {
+        const int x = *a >= 'a' && *a <= 'z' ? *a - 'a' + 'A' : (unsigned char)*a;
+        const int y = *b >= 'a' && *b <= 'z' ? *b - 'a' + 'A' : (unsigned char)*b;
+        if (x != y || !x) return x - y;
+    }
+}
+
+static void fold(char *text)
+{
+    for (; text && *text; ++text)
+        if (*text >= 'a' && *text <= 'z') *text = (char)(*text - 'a' + 'A');
 }
 
 static Lang *lang_find(const InstI18nSet *set, const char *code)
@@ -145,7 +164,7 @@ static Lang *lang_make(InstI18nSet *set, const char *code, const char *name)
 static Entry *lang_entry(const Lang *lang, const char *key)
 {
     for (size_t i = 0; i < lang->count; ++i)
-        if (!strcmp(lang->entry[i].key, key)) return &lang->entry[i];
+        if (!ci_cmp(lang->entry[i].key, key)) return &lang->entry[i];
     return NULL;
 }
 
@@ -176,6 +195,7 @@ static int lang_put(Lang *lang, const char *key, const char *value, const InstI1
     Entry *entry = &lang->entry[lang->count];
     memset(entry, 0, sizeof *entry);
     entry->key = copy(key);
+    fold(entry->key);
     entry->value = text;
     if (!entry->key) {
         free(text);
@@ -789,10 +809,18 @@ InstI18nLocale *inst_i18n_locale_new(InstI18nSet *set, const char *const *keys, 
         qsort(sorted, lang->count, sizeof *sorted, by_key);
         size_t matched = 0;
         for (size_t i = 0; i < count; ++i) {
-            const Entry probe = {.key = locale->keys[i]};
+            char *folded = copy(locale->keys[i]);
+            if (!folded) {
+                free(sorted);
+                free(by_id);
+                goto fail;
+            }
+            fold(folded);
+            const Entry probe = {.key = folded};
             const Entry *probe_pointer = &probe;
-            const Entry *const *hit = lang->count && locale->keys[i][0] ?
+            const Entry *const *hit = lang->count && folded[0] ?
                 bsearch(&probe_pointer, sorted, lang->count, sizeof *sorted, by_key) : NULL;
+            free(folded);
             by_id[i] = hit ? *hit : NULL;
             matched += hit != NULL;
         }
@@ -846,7 +874,7 @@ bool inst_i18n_translate(const InstI18nLocale *locale, const char *language, int
     if (!wanted) wanted = english;
     const Entry *pick = wanted ? wanted->by_id[id] : NULL;
     if (!pick && english) pick = english->by_id[id];
-    if (!pick || !strcmp(pick->value, locale->keys[id])) return false;
+    if (!pick || !ci_cmp(pick->value, locale->keys[id])) return false;
     memset(out, 0, sizeof *out);
     serve(pick, out);
     return true;

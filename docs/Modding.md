@@ -100,7 +100,7 @@ Mod models are validated at load time and rejected cleanly on failure:
 
 ## Languages
 
-The menu text lives in one editable file per language, `i18n/<bcp47>.json`, in the extracted game folder. Setup writes it from every cartridge you supply (US and US Rev 1 give `en.json`, the EU carts give `en.json`, `fr.json`, `it.json` and `es.json`, the German cart gives `de.json`) and never overwrites a string you edited. English is the default. **Options -> Game Options -> Language** lists every file found and switches the menu text at once. The choice is the `language` setting, a BCP-47 tag such as `en` or `pt-BR`.
+The menu text lives in one editable file per language, `i18n/<bcp47>.json`, in the extracted game folder. Setup writes it from every cartridge you supply (US and US Rev 1 give `en.json`, EU Multi gives `en.json`, `fr.json` and `it.json`, the plain EU cart `en.json`, the German cart gives `de.json`) and never overwrites a string you edited. English is the default. **Options -> Game Options -> Language** lists every file found and switches the menu text at once. The choice is the `language` setting, a BCP-47 tag such as `en` or `pt-BR`.
 
 A mod adds a language or overrides strings with its own `mods/<mod-id>/i18n/<bcp47>.json`:
 

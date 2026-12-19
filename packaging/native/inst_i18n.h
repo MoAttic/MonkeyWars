@@ -30,7 +30,7 @@ void inst_i18n_set_free(InstI18nSet *set);
 
 /* True for a language tag the folder may hold: letters and digits in groups of 1 to 8 joined by "-". */
 bool inst_i18n_code_valid(const char *code);
-/* The language codes of a cart's archive, by index: en fr it es, and de for the German cart. NULL for no known cart. */
+/* The language codes of a cart's archive, by index: en fr it, and de for the German cart. NULL for no known cart. */
 const char *inst_i18n_cart_code(const char *cart, size_t index);
 
 /* Reads every <code>.json of dir into the set. A key already held is kept unless override. A missing dir is no file and

@@ -34,6 +34,8 @@ typedef struct {
     bool fog_known;   /* the matrices were known when the vertex loaded, so fog holds */
     float normal[3]; /* unit object space normal of a vertex loaded under lighting */
     bool has_normal;
+    bool has_texgen;      /* the texture coordinates below came from texture generation */
+    int32_t tg_s, tg_t;   /* generated coordinates, after the texture scale, in the units of the vertex ones */
     bool loaded;
 } Slot;
 
@@ -95,6 +97,7 @@ typedef struct {
     bool viewport_set;
     int16_t vp[8]; /* G_MOVEMEM viewport: scale x y z w then translate x y z w, in quarter pixels */
     uint32_t scissor_w0, scissor_w1;
+    Light lookat[2]; /* the two look at vectors, X then Y */
     Light *lights;
     size_t light_count, light_capacity;
     uint32_t num_lights;
@@ -326,9 +329,26 @@ static float src_value(const Ex *e, int src, uint8_t shade, int channel)
     }
 }
 
-/* Lights one vertex at load time as the RSP does. The normal rides the current modelview, each directional light adds
- * its colour times the clamped cosine on top of the ambient light, the sum clamps at one and alpha is untouched. Pure
- * geometry, so frame rate and resolution never enter. False when the lights or the modelview are not known. */
+/* A light or look at direction in the space of the vertex: the direction (bytes over 127) through the current
+ * modelview, normalised. This is what the interpreter does for every light (CalculateNormalDir), so the colours match
+ * it. A zero direction stays zero. */
+static void light_coeff(const Ex *e, const int8_t dir[3], float out[3])
+{
+    const M4 *m = &e->mv[e->mv_count - 1];
+    const float d[3] = {dir[0] / 127.0f, dir[1] / 127.0f, dir[2] / 127.0f};
+    for (int j = 0; j < 3; j++)
+        out[j] = d[0] * (*m)[j][0] + d[1] * (*m)[j][1] + d[2] * (*m)[j][2];
+    const float len = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+    for (int j = 0; j < 3; j++)
+        out[j] = len > 0.0f ? out[j] / len : 0.0f;
+}
+
+/* Lights one vertex at load time as the interpreter does. The vertex colour bytes are the normal. Each directional
+ * light adds its colour times the dot product of the normal bytes and the light direction in vertex space, over 127,
+ * on top of the ambient light, cut to whole numbers per light and clamped at 255. Alpha is untouched. Under texture
+ * generation the same normal against the two look at vectors makes the texture coordinates (sphere map, or linear).
+ * Pure geometry, so frame rate and resolution never enter. False when the lights, the look at vectors the texture
+ * generation needs or the modelview are not known. */
 static bool light_vertex(const Ex *e, Slot *s, const int8_t n8[3])
 {
     const size_t n = e->num_lights;
@@ -337,36 +357,38 @@ static bool light_vertex(const Ex *e, Slot *s, const int8_t n8[3])
     for (size_t i = 0; i <= n; i++)
         if (!e->lights[i].set)
             return false;
-    const float len = sqrtf((float)n8[0] * n8[0] + (float)n8[1] * n8[1] + (float)n8[2] * n8[2]);
-    float u[3] = {0.0f, 0.0f, 0.0f};
-    if (len > 0.0f)
-        for (int j = 0; j < 3; j++)
-            u[j] = n8[j] / len;
-    const M4 *m = &e->mv[e->mv_count - 1];
-    float v[3];
-    for (int j = 0; j < 3; j++)
-        v[j] = u[0] * (*m)[0][j] + u[1] * (*m)[1][j] + u[2] * (*m)[2][j];
-    const float vl = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-    if (vl > 0.0f)
-        for (int j = 0; j < 3; j++)
-            v[j] /= vl;
-    float rgb[3] = {e->lights[n].color[0], e->lights[n].color[1], e->lights[n].color[2]};
+    const bool texgen = (e->geo & GEO_TEXGEN) != 0;
+    if (texgen && (!e->lookat[0].set || !e->lookat[1].set))
+        return false;
+    int rgb[3] = {e->lights[n].color[0], e->lights[n].color[1], e->lights[n].color[2]};
     for (size_t i = 0; i < n; i++) {
-        const Light *l = &e->lights[i];
-        const float ll = sqrtf((float)l->dir[0] * l->dir[0] + (float)l->dir[1] * l->dir[1] + (float)l->dir[2] * l->dir[2]);
-        if (ll <= 0.0f)
-            continue;
-        const float d = (v[0] * l->dir[0] + v[1] * l->dir[1] + v[2] * l->dir[2]) / ll;
-        if (d <= 0.0f)
-            continue;
-        for (int c = 0; c < 3; c++)
-            rgb[c] += l->color[c] * d;
+        float coeff[3];
+        light_coeff(e, e->lights[i].dir, coeff);
+        const float intensity = ((float)n8[0] * coeff[0] + (float)n8[1] * coeff[1] + (float)n8[2] * coeff[2]) / 127.0f;
+        if (intensity > 0.0f)
+            for (int c = 0; c < 3; c++)
+                rgb[c] = (int)((float)rgb[c] + intensity * (float)e->lights[i].color[c]);
     }
     for (int c = 0; c < 3; c++)
-        ((Slot *)s)->rgba[c] = (uint8_t)(rgb[c] >= 255.0f ? 255 : (int)(rgb[c] + 0.5f));
+        s->rgba[c] = (uint8_t)(rgb[c] > 255 ? 255 : rgb[c] < 0 ? 0 : rgb[c]);
+    const float len = sqrtf((float)n8[0] * n8[0] + (float)n8[1] * n8[1] + (float)n8[2] * n8[2]);
     for (int j = 0; j < 3; j++)
-        s->normal[j] = u[j];
+        s->normal[j] = len > 0.0f ? n8[j] / len : 0.0f;
     s->has_normal = true;
+    s->has_texgen = false;
+    if (texgen) {
+        float dot[2];
+        for (int k = 0; k < 2; k++) {
+            float coeff[3];
+            light_coeff(e, e->lookat[k].dir, coeff);
+            dot[k] = ((float)n8[0] * coeff[0] + (float)n8[1] * coeff[1] + (float)n8[2] * coeff[2]) / 127.0f;
+            dot[k] = dot[k] < -1.0f ? -1.0f : dot[k] > 1.0f ? 1.0f : dot[k];
+            dot[k] = (e->geo & GEO_TEXGEN_LINEAR) ? acosf(-dot[k]) * 0.159155f : (dot[k] + 1.0f) / 4.0f;
+        }
+        s->tg_s = (int32_t)(dot[0] * (float)e->tex_scale_s);
+        s->tg_t = (int32_t)(dot[1] * (float)e->tex_scale_t);
+        s->has_texgen = true;
+    }
     return true;
 }
 
@@ -535,8 +557,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     const bool geo_fog = (e->geo & GEO_FOG) != 0;
     /* Why a state is refused is counted for the rewrite's report: 1 texture generation, 2 a combiner not modelled,
      * 3 no projection yet, 4 no modelview yet, 5 the blend colour as the blender source, 6 fog without the fog blender. */
-    e->detail = (e->geo & (GEO_TEXGEN | GEO_TEXGEN_LINEAR)) ? 1u
-                : !combiner_of(e, &comb)                       ? 2u
+    e->detail = !combiner_of(e, &comb)                          ? 2u
                 : !e->proj_known                                ? 3u
                 : !e->mv_known[e->mv_count - 1]                 ? 4u
                 : blend_source == 2u                            ? 5u
@@ -561,10 +582,16 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
+    /* Texture generation only acts under lighting, as in the interpreter. */
+    const bool texgen = (e->geo & GEO_TEXGEN) && (e->geo & GEO_LIGHTING);
     if (e->geo & GEO_LIGHTING)
         for (int k = 0; k < 3; k++)
             if (!e->slots[pick[k] & 31u].has_normal) {
                 e->detail = 7u; /* lighting with a vertex that was loaded unlit */
+                *op_out = OP_REFUSED_STATE;
+                return false;
+            } else if (texgen && !e->slots[pick[k] & 31u].has_texgen) {
+                e->detail = 1u; /* texture generation with a vertex loaded without it, or without look at vectors */
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
@@ -662,8 +689,14 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         /* Quirk (old N64 and Fast3D emulation, carried for parity): the interpreter adds half a texel to the coordinates
          * of a triangle whose list asks for a linear filter. */
         const float half = (key.other_h >> 12 & 3u) ? 0.5f : 0.0f;
-        v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s - uls + half) / (float)tex_w;
-        v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t - ult + half) / (float)tex_h;
+        if (texgen) {
+            /* Generated coordinates already carry the texture scale, in the units of a loaded vertex. */
+            v->uv[0] = ((float)s->tg_s / 32.0f - uls + half) / (float)tex_w;
+            v->uv[1] = ((float)s->tg_t / 32.0f - ult + half) / (float)tex_h;
+        } else {
+            v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s - uls + half) / (float)tex_w;
+            v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t - ult + half) / (float)tex_h;
+        }
         e->indices[e->vertex_count] = (uint32_t)e->vertex_count;
         e->vertex_count++;
         e->appended++;
@@ -863,16 +896,21 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                 e->viewport_set = true;
                 break;
             }
-            /* The lights of a real list: offsets 0 and 24 are the two look at vectors, then light n (counted from one) sits
-             * at (n + 1) * 24 and the ambient light is the one after the last directional light. A live list with one
-             * light sent offsets 0, 24, 48 and 72. */
-            if ((w0 & 0xFFu) != 0x0Au || !rec || (ofs >= 48u && ofs % 24u)) {
+            /* The lights of a real list, indexed as the interpreter does with whole number division by 24: offsets below 48
+             * are the two look at vectors (X then Y), then light n counted from zero sits at offset / 24 - 2 and the ambient
+             * light is the one after the last directional light. A live list with one light sent offsets 0, 24, 48 and
+             * 72, and a late light came at 112, which this division files under light 2. */
+            if ((w0 & 0xFFu) != 0x0Au || !rec) {
                 op = OP_REFUSED_STATE;
                 ok = false;
                 break;
             }
-            if (ofs < 48u) /* the look at vectors of texture generation, which stays refused */
+            if (ofs < 48u) {
+                Light *look = &e->lookat[ofs / 24u];
+                memcpy(look->dir, rec + 8, 3);
+                look->set = true;
                 break;
+            }
             const size_t slot = ofs / 24u - 2u;
             ok = grow((void **)&e->lights, &e->light_capacity, slot + 1, sizeof *e->lights);
             if (ok) {

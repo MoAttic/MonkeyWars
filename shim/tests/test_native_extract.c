@@ -818,6 +818,68 @@ static void fog_bit_without_the_fog_blender(void)
     n64c_extract_mesh_free(&mesh);
 }
 
+/* One textured triangle under the fog geometry bit with a fog factor of 100, a green fog colour, an opaque white primitive
+ * colour and the given combiner words and other mode low word. */
+static bool fogged_textured(uint32_t cw0, uint32_t cw1, uint32_t other_l, bool *fogged, float rgb[3], float *alpha)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 4), 0, 0, 0, 0, 255, 255, 255, 200);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK | 0x10000u, cw0, cw1);
+    emit(&l, 0xEF000000u, other_l);
+    emit(&l, 0xF8000000u, 0x00FF00FFu); /* fog colour green */
+    emit(&l, 0xFA000000u, 0xFFFFFFFFu); /* primitive colour white, alpha 255 */
+    emit(&l, 0xDB000000u | 8u << 16, 0u << 16 | 100u);
+    emit(&l, 0xF5000000u, 0);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    const bool ok = n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op) && mesh.count == 1;
+    if (ok) {
+        *fogged = mesh.draws[0]->fog.enabled;
+        for (int c = 0; c < 3; c++)
+            rgb[c] = mesh.draws[0]->vertices[0].color[c];
+        *alpha = mesh.draws[0]->vertices[0].color[3];
+    }
+    n64c_extract_mesh_free(&mesh);
+    return ok;
+}
+
+/* A surface that blends with the frame (the force blend bit) under the fog blender keeps its combiner alpha, because the
+ * vertex factor fog would take the alpha and draw it opaque (the Map 26 energy field was a solid cube). It is fogged on
+ * the CPU instead: the fog colour is mixed into the vertex colour by the factor. */
+static void a_fogged_translucent_surface_keeps_its_alpha(void)
+{
+    bool fogged = false;
+    float rgb[3] = {0}, alpha = -1.0f;
+    const float f = 100.0f / 255.0f;
+    const uint32_t fog_cmp = 0xC0000000u | 0x10;
+    /* The world word: the alpha is the texel times the primitive alpha (255), and never reads the shade alpha. */
+    check(fogged_textured(0xFC309661u, 0x552EFF7Fu, fog_cmp | 0x20, &fogged, rgb, &alpha) && fogged && fabsf(alpha - f) < 0.01f,
+          "an opaque surface under the fog blender keeps the vertex factor fog");
+    check(fogged_textured(0xFC309661u, 0x552EFF7Fu, fog_cmp | 0x4000, &fogged, rgb, &alpha) && !fogged &&
+              fabsf(alpha - 1.0f) < 0.01f && fabsf(rgb[0] - (1.0f - f)) < 0.01f && fabsf(rgb[1] - 1.0f) < 0.01f &&
+              fabsf(rgb[2] - (1.0f - f)) < 0.01f,
+          "a blended surface under the fog blender keeps its alpha and takes the fog in its colour");
+    check(fogged_textured(0xFC309661u, 0x552EFF7Fu, 0x10 | 0x4000, &fogged, rgb, &alpha) && !fogged &&
+              fabsf(alpha - 1.0f) < 0.01f && fabsf(rgb[0] - 1.0f) < 0.01f,
+          "a blended surface without the fog blender is not fogged and not tinted");
+    /* A combiner that reads the shade alpha means the fog factor on purpose: it stays the alpha. */
+    check(fogged_textured(0xFCFFFFFFu, 0xFFFE793Cu, fog_cmp | 0x4000, &fogged, rgb, &alpha) && !fogged &&
+              fabsf(alpha - f) < 0.01f,
+          "a blended surface that reads the shade alpha sees the fog factor");
+}
+
 /* The interpreter files a light by whole number division of its offset by 24, so a late light sent at offset 112 is light
  * 2. Texture generation under lighting makes the coordinates from the normal against the two look at vectors. */
 static void lit_texgen_and_a_late_ambient(void)
@@ -1172,6 +1234,7 @@ int main(void)
     production_resolver_decodes_the_formats();
     tile_load_window_starts_at_the_load_origin();
     lists_it_does_not_model_are_refused();
+    a_fogged_translucent_surface_keeps_its_alpha();
     tile_mask_zero_clamps();
     translucent_surfaces_do_not_write_depth();
     calls_into_other_lists_are_followed();

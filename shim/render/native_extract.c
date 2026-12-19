@@ -1063,9 +1063,15 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
      * or when the combiner reads the shade alpha. A fog bit with another blender and a combiner that does not read shade
      * alpha leaves the factor unused, and the triangle draws as if unfogged (quirk of old N64 lists, carried for parity:
      * many lists leave the bit set across blenders). */
-    const bool fog_alpha = geo_fog && (blend_source == 3u || comb.alpha_src == SRC_SHADE ||
-                                                    comb.alpha_src == SRC_PRIM_SHADE || comb.alpha_src == SRC_ENV_SHADE);
-    if (fog_alpha)
+    /* A surface that blends with the frame (the force blend bit) takes its translucency from the combiner alpha in the
+     * second blender cycle. The vertex factor fog consumes the vertex alpha and draws the surface opaque, which turned
+     * the Map 26 energy field into a solid cube. That surface keeps its combiner alpha and the fog colour is mixed into
+     * its vertex colour on the CPU (fog_premix), so it is still fogged and stays translucent. */
+    const bool alpha_reads_shade =
+        comb.alpha_src == SRC_SHADE || comb.alpha_src == SRC_PRIM_SHADE || comb.alpha_src == SRC_ENV_SHADE;
+    const bool fog_premix = geo_fog && blend_source == 3u && (e->other_l & OML_FORCE_BL);
+    const bool fog_alpha = geo_fog && ((blend_source == 3u && !fog_premix) || alpha_reads_shade);
+    if (fog_alpha || fog_premix)
         for (int k = 0; k < 3; k++)
             if (!e->slots[pick[k] & 31u].fog_known) {
                 e->detail = 7u; /* fog with a vertex loaded before the matrices were known */
@@ -1182,7 +1188,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         key.fade_rgba = comb.fade_rgba;
         key.fade_texture = fade_texture;
     }
-    key.fog = blend_source == 3u;
+    key.fog = blend_source == 3u && !fog_premix;
     if (key.fog)
         for (int c = 0; c < 3; c++)
             key.fog_color[c] = (float)e->fog_rgba[c] / 255.0f;
@@ -1269,6 +1275,11 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         /* Fog still needs the vertex alpha factor, so the alpha channel carries it. A lit vertex keeps its lit rgb. */
         if (fog_alpha)
             v->color[3] = (float)s->fog / 255.0f;
+        if (fog_premix) {
+            const float f = (float)s->fog / 255.0f;
+            for (int c = 0; c < 3; c++)
+                v->color[c] = v->color[c] * (1.0f - f) + (float)e->fog_rgba[c] / 255.0f * f;
+        }
         for (int c = 0; c < 3; c++)
             e->normals[e->vertex_count][c] = nrm[c];
         /* Quirk (old N64 and Fast3D emulation, carried for parity): the interpreter adds half a texel to the coordinates

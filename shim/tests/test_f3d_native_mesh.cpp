@@ -641,6 +641,41 @@ int main(int argc, char** argv)
         const unsigned open_first = parity_case("no cull, first winding", mesh_list(triangle, {std::array<int, 3>{0, 1, 2}}, no_cull));
         const unsigned open_second = parity_case("no cull, second winding", mesh_list(triangle, {std::array<int, 3>{0, 2, 1}}, no_cull));
         check(open_first > 1000 && open_second > 1000, "without cull both windings draw in the guest");
+
+        // Lit actors: the list lights its vertices from the normal bytes in the colour slots and the lights the list moves
+        // in. The interpreter lights them as it draws, the extractor lights them once. The pictures must agree.
+        {
+            const uint32_t light_phys = 0x2A00u;
+            // One directional light (orange, shining toward the viewer) and a grey ambient light, laid out as the
+            // interpreter reads them: colour, copy, direction, each followed by a pad byte.
+            const uint8_t light_dir[16] = {255, 128, 0, 0, 255, 128, 0, 0, 0, 0, 127, 0, 0, 0, 0, 0};
+            const uint8_t light_amb[16] = {40, 40, 40, 0, 40, 40, 40, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+            const uint8_t light_side[16] = {0, 200, 255, 0, 0, 200, 255, 0, 90, 0, 90, 0, 0, 0, 0, 0}; // from the side
+            std::memcpy(rig.ram.data() + light_phys, light_dir, 16);
+            std::memcpy(rig.ram.data() + light_phys + 16, light_amb, 16);
+            std::memcpy(rig.ram.data() + light_phys + 32, light_side, 16);
+            auto normal = [](int x, int y, int z) { return std::array<uint8_t, 3>{(uint8_t)(int8_t)x, (uint8_t)(int8_t)y, (uint8_t)(int8_t)z}; };
+            auto lit_vert = [&](int16_t x, int16_t y, std::array<uint8_t, 3> n) { return Vert{x, y, 0, n[0], n[1], n[2], 255}; };
+            const std::vector<Vert> lit_triangle = {lit_vert(-120, -80, normal(0, 0, 127)), lit_vert(120, -80, normal(80, 0, 98)),
+                                                    lit_vert(0, 100, normal(0, 80, 98))};
+            Style lit_style;
+            lit_style.geometry = 0x1u | 0x4u | 0x400u | 0x20000u;
+            // G_MW_NUMLIGHT for one light, light one at offset 48, the ambient light at offset 72.
+            lit_style.extra = {{0xDB020000u, 24u},
+                               {0xDC08060Au, 0x80000000u | light_phys},
+                               {0xDC08090Au, 0x80000000u | (light_phys + 16u)}};
+            const unsigned lit_drawn = parity_case("lit triangle, one light and an ambient light",
+                                                   mesh_list(lit_triangle, {std::array<int, 3>{0, 1, 2}}, lit_style));
+            check(lit_drawn > 1000, "the lit triangle draws in the guest");
+            // Two lights: the orange one and the side one, ambient at offset 96 as a three light list would send it.
+            Style two_lights = lit_style;
+            two_lights.extra = {{0xDB020000u, 48u},
+                                {0xDC08060Au, 0x80000000u | light_phys},
+                                {0xDC08090Au, 0x80000000u | (light_phys + 32u)},
+                                {0xDC080C0Au, 0x80000000u | (light_phys + 16u)}};
+            parity_case("lit triangle, two lights and an ambient light",
+                        mesh_list(lit_triangle, {std::array<int, 3>{0, 1, 2}}, two_lights));
+        }
         const bool front_first = first > 1000;
         auto wind = [&](int a, int b, int c) {
             return front_first ? std::array<int, 3>{a, b, c} : std::array<int, 3>{a, c, b};

@@ -490,6 +490,12 @@ if(RAGE_N64COMPAT_ONLY)
                 add_executable(test_sys_hooks tests/sys_hooks/test_sys_hooks.c)
                 target_link_libraries(test_sys_hooks PRIVATE rw_native_platform rw_renderer SDL3::SDL3-static)
                 rw_warnings(test_sys_hooks)
+                add_executable(test_sys_audio_exit tests/sys_audio_exit/test_sys_audio_exit.c)
+                target_link_libraries(test_sys_audio_exit PRIVATE rw_native_platform rw_renderer SDL3::SDL3-static)
+                rw_warnings(test_sys_audio_exit)
+                add_test(NAME sys_audio_exit COMMAND test_sys_audio_exit)
+                set_tests_properties(sys_audio_exit PROPERTIES LABELS unit TIMEOUT 30
+                    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
                 add_test(NAME sys_hooks COMMAND test_sys_hooks)
                 set_tests_properties(sys_hooks PROPERTIES LABELS unit
                     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")

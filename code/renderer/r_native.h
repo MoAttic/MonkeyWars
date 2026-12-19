@@ -34,6 +34,8 @@ bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialDef *out);
 
 /* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
 void R_RegistryClear(void);
+/* A number that moves whenever a texture is added or the registry is cleared. */
+uint64_t R_RegistryGeneration(void);
 size_t R_RegistryTextureCount(void);
 size_t R_RegistryMaterialCount(void);
 
@@ -93,6 +95,35 @@ typedef struct {
  * ones. scissor, when enabled, is in the same design pixels. NULL when invalid. */
 R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor);
+/* Native draws as passes of a renderer command list, for the GPU backend (Sys_Render). Each draw becomes one pass with
+ * its own matrices (model, view and projection folded into one, with depth moved from GL clip to GPU clip), viewport,
+ * scissor and fog. A build holds the arrays those passes point into and the texture table, so keep it alive until the
+ * list is drawn. It grows with use and has no fixed count (ruling 2143). Start it zeroed. */
+typedef struct {
+    R_Texture *table;      /* the registry in handle order: a material's texture handle is its index here */
+    size_t table_count;
+    R_Material *materials; /* one per draw of the last build */
+    R_Batch *batches;
+    R_DrawState *states;
+    size_t capacity;
+    uint64_t generation;
+    bool table_ready;
+    bool table_changed; /* the last build made a new table: hand R_NativeBuildResources to Sys_SetRenderResources */
+    /* Sys_SetRenderResources checks a whole mesh, so the resource mesh carries one placeholder triangle. */
+    R_Vertex placeholder_vertices[3];
+    uint32_t placeholder_indices[3];
+    R_Material placeholder_material;
+    R_Batch placeholder_batch;
+} R_NativeBuild;
+void R_NativeBuildRelease(R_NativeBuild *build);
+/* Appends one pass per draw to the list, which must hold no mesh. The first pass of an empty list clears colour and
+ * depth to clear when it is given. A draw the backend cannot make yet (the guest's own matrices, dynamic lights) or an
+ * invalid draw refuses the whole call and leaves the list as it was. The draws are borrowed until the list is drawn. */
+bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_NativeDraw *const *draws, size_t count,
+                         uint32_t target_width, uint32_t target_height, const float clear[4],
+                         uint32_t texture_filter /* R_TextureFilterMode */);
+/* The texture table as the mesh Sys_SetRenderResources takes: the table and a placeholder triangle that draws nothing. */
+R_Mesh R_NativeBuildResources(R_NativeBuild *build);
 #ifdef __cplusplus
 }
 #endif

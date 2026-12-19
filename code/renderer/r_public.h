@@ -125,6 +125,13 @@ typedef struct {
     float diffuse_color[3];
     float diffuse_direction[3];
 } R_LightState;
+/* How a pass samples a material that asks for the linear filter. Zero is the hardware filter. The three point filter is
+ * the N64's: it blends three texels and the texture is sampled by point. Point ignores the request. */
+typedef enum {
+    R_TEXFILTER_HARDWARE = 0,
+    R_TEXFILTER_THREE_POINT = 1,
+    R_TEXFILTER_POINT = 2
+} R_TextureFilterMode;
 typedef struct R_Pass {
     R_Viewport viewport;
     R_Scissor scissor;
@@ -138,6 +145,7 @@ typedef struct R_Pass {
     bool has_mesh;
     const R_DrawState *draw_states;
     size_t draw_state_count;
+    uint32_t texture_filter; /* R_TextureFilterMode */
 } R_Pass;
 typedef struct R_RenderStats {
     uint64_t frame_us;

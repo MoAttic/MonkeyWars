@@ -30,6 +30,7 @@ static Index texture_index;
 static MaterialEntry **materials;
 static size_t material_count, material_capacity;
 static Index material_index;
+static uint64_t registry_generation; /* moves whenever a texture is added or the registry is cleared */
 
 static uint64_t fnv_bytes(uint64_t hash, const void *data, size_t size) {
     const unsigned char *bytes = data;
@@ -142,6 +143,7 @@ R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t
     texture_index.slots[at] = (uint32_t)texture_count + 1;
     ++texture_index.used;
     handle = (R_TextureHandle)texture_count++;
+    ++registry_generation;
 done:
     pthread_mutex_unlock(&lock);
     return handle;
@@ -264,7 +266,15 @@ void R_RegistryClear(void) {
     texture_count = texture_capacity = material_count = material_capacity = 0;
     index_release(&texture_index);
     index_release(&material_index);
+    ++registry_generation;
     pthread_mutex_unlock(&lock);
+}
+
+uint64_t R_RegistryGeneration(void) {
+    pthread_mutex_lock(&lock);
+    const uint64_t generation = registry_generation;
+    pthread_mutex_unlock(&lock);
+    return generation;
 }
 
 size_t R_RegistryTextureCount(void) {
@@ -420,4 +430,181 @@ R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_Materia
     free(vertices);
     free(indices);
     return result;
+}
+
+/* Native draws as renderer passes. Each draw becomes one pass, so each keeps its own matrices, viewport, scissor and
+ * fog. The texture table is the registry in handle order, so a material's texture handle is its table index and the
+ * table only changes when a texture is added. */
+
+void R_NativeBuildRelease(R_NativeBuild *build) {
+    if (!build)
+        return;
+    free(build->table);
+    free(build->materials);
+    free(build->batches);
+    free(build->states);
+    *build = (R_NativeBuild){0};
+}
+
+/* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
+static bool native_build_table(R_NativeBuild *build) {
+    const uint64_t generation = R_RegistryGeneration();
+    const size_t count = R_RegistryTextureCount();
+    if (build->table_ready && build->generation == generation && build->table_count == count)
+        return true;
+    if (count > SIZE_MAX / sizeof(R_Texture))
+        return false;
+    R_Texture *table = count ? malloc(count * sizeof(*table)) : NULL;
+    if (count && !table)
+        return false;
+    for (size_t i = 0; i < count; ++i) {
+        const R_Texture *texture = R_TextureFromHandle((R_TextureHandle)i);
+        if (!texture) {
+            free(table);
+            return false;
+        }
+        table[i] = *texture;
+    }
+    free(build->table);
+    build->table = table;
+    build->table_count = count;
+    build->generation = generation;
+    build->table_ready = true;
+    build->table_changed = true;
+    return true;
+}
+
+static bool native_build_grow(R_NativeBuild *build, size_t count) {
+    if (count <= build->capacity)
+        return true;
+    if (count > SIZE_MAX / sizeof(R_Material) || count > SIZE_MAX / sizeof(R_Batch) || count > SIZE_MAX / sizeof(R_DrawState))
+        return false;
+    R_Material *materials = realloc(build->materials, count * sizeof(*materials));
+    if (materials)
+        build->materials = materials;
+    R_Batch *batches = realloc(build->batches, count * sizeof(*batches));
+    if (batches)
+        build->batches = batches;
+    R_DrawState *states = realloc(build->states, count * sizeof(*states));
+    if (states)
+        build->states = states;
+    if (!materials || !batches || !states)
+        return false;
+    build->capacity = count;
+    return true;
+}
+
+/* GL clip depth runs from -w to w. The GPU backend's runs from 0 to w, so depth is halved and moved by half of w. */
+static void native_clip_fix(float out[16]) {
+    R_MatrixIdentity(out);
+    out[10] = 0.5f;
+    out[14] = 0.5f;
+}
+
+bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_NativeDraw *const *draws, size_t count,
+                         uint32_t target_width, uint32_t target_height, const float clear[4],
+                         uint32_t texture_filter) {
+    if (!list || !build || (count && !draws) || !target_width || !target_height || target_width > INT32_MAX ||
+        target_height > INT32_MAX || texture_filter > R_TEXFILTER_POINT)
+        return false;
+    build->table_changed = false;
+    /* A draw the backend cannot yet make faithfully refuses the whole list, before the list is touched. */
+    for (size_t i = 0; i < count; ++i) {
+        R_MaterialDef def;
+        if (!draws[i] || !R_ValidateNativeDraw(draws[i]) || draws[i]->use_guest_matrices || draws[i]->lit ||
+            !R_MaterialFromHandle(draws[i]->material, &def))
+            return false;
+    }
+    if (!native_build_table(build) || !native_build_grow(build, count))
+        return false;
+    float fix[16];
+    native_clip_fix(fix);
+    size_t first_new = list->pass_count;
+    for (size_t i = 0; i < count; ++i) {
+        const R_NativeDraw *draw = draws[i];
+        R_MaterialDef def;
+        if (!R_MaterialFromHandle(draw->material, &def) ||
+            (def.texture != R_TEXTURE_NONE && def.texture >= build->table_count))
+            goto fail;
+        R_Pass pass;
+        R_PassInit(&pass);
+        if (clear && list->pass_count == 0) {
+            pass.clear_flags = R_CLEAR_ALL;
+            memcpy(pass.clear_color, clear, sizeof(pass.clear_color));
+        }
+        float view_model[16], proj_view_model[16];
+        R_MatrixMultiply(view_model, draw->view, draw->model);
+        R_MatrixMultiply(proj_view_model, draw->projection, view_model);
+        R_MatrixMultiply(pass.projection.matrix, fix, proj_view_model);
+        /* Viewport and scissor are in a design space of ref_width by ref_height, or in surface pixels when it is 0. */
+        const float sx = draw->ref_width > 0.0f ? (float)target_width / draw->ref_width : 1.0f;
+        const float sy = draw->ref_height > 0.0f ? (float)target_height / draw->ref_height : 1.0f;
+        if (draw->viewport.enabled) {
+            pass.viewport = draw->viewport;
+            pass.viewport.x *= sx;
+            pass.viewport.y *= sy;
+            pass.viewport.width *= sx;
+            pass.viewport.height *= sy;
+        }
+        if (draw->scissor.enabled) {
+            const float x0 = floorf((float)draw->scissor.x * sx), y0 = floorf((float)draw->scissor.y * sy);
+            const float x1 = ceilf((float)((int64_t)draw->scissor.x + draw->scissor.width) * sx);
+            const float y1 = ceilf((float)((int64_t)draw->scissor.y + draw->scissor.height) * sy);
+            pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),
+                                       .height = (uint32_t)(y1 - y0), .enabled = true};
+        }
+        pass.fog = draw->fog;
+        pass.texture_filter = texture_filter;
+        build->materials[i] = (R_Material){.texture_index = def.texture,
+                                           .wrap_u = def.state.sampler.wrap_u,
+                                           .wrap_v = def.state.sampler.wrap_v,
+                                           .filter = def.state.sampler.filter,
+                                           .alpha_mode = R_ALPHA_OPAQUE,
+                                           .alpha_cutoff = def.state.alpha_cutoff};
+        build->states[i] = def.state;
+        build->batches[i] = (R_Batch){.first_index = 0, .index_count = (uint32_t)draw->index_count,
+                                      .material_index = 0, .draw_state_index = 0};
+        pass.mesh = (R_Mesh){.vertices = draw->vertices,
+                             .vertex_count = draw->vertex_count,
+                             .indices = draw->indices,
+                             .index_count = draw->index_count,
+                             .textures = build->table,
+                             .texture_count = build->table_count,
+                             .materials = &build->materials[i],
+                             .material_count = 1,
+                             .batches = &build->batches[i],
+                             .batch_count = 1};
+        pass.has_mesh = true;
+        pass.draw_states = &build->states[i];
+        pass.draw_state_count = 1;
+        if (!R_SubmitPass(list, &pass))
+            goto fail;
+    }
+    return true;
+fail:
+    list->pass_count = first_new;
+    return false;
+}
+
+R_Mesh R_NativeBuildResources(R_NativeBuild *build) {
+    R_Mesh mesh = {0};
+    if (!build)
+        return mesh;
+    memset(build->placeholder_vertices, 0, sizeof(build->placeholder_vertices));
+    build->placeholder_indices[0] = 0;
+    build->placeholder_indices[1] = 1;
+    build->placeholder_indices[2] = 2;
+    build->placeholder_material = (R_Material){.texture_index = R_TEXTURE_NONE};
+    build->placeholder_batch = (R_Batch){.first_index = 0, .index_count = 3, .material_index = 0, .draw_state_index = 0};
+    mesh = (R_Mesh){.vertices = build->placeholder_vertices,
+                    .vertex_count = 3,
+                    .indices = build->placeholder_indices,
+                    .index_count = 3,
+                    .textures = build->table,
+                    .texture_count = build->table_count,
+                    .materials = &build->placeholder_material,
+                    .material_count = 1,
+                    .batches = &build->placeholder_batch,
+                    .batch_count = 1};
+    return mesh;
 }

@@ -210,7 +210,7 @@ bool R_ValidatePass(const R_Pass *pass) {
         !isfinite(pass->clear_depth) || pass->clear_depth < 0.0f || pass->clear_depth > 1.0f ||
         !finite_array(pass->projection.matrix, 16) || !R_ValidateViewport(&pass->viewport) ||
         !R_ValidateScissor(&pass->scissor) || !R_ValidateFog(&pass->fog) ||
-        !R_ValidateLight(&pass->lighting) ||
+        !R_ValidateLight(&pass->lighting) || pass->texture_filter > R_TEXFILTER_POINT ||
         (pass->draw_state_count > 0 && !pass->draw_states))
         return false;
     for (size_t i = 0; i < pass->draw_state_count; ++i)

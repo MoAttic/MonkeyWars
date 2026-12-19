@@ -139,6 +139,109 @@ int main(void) {
     R_MatrixMultiply(out, x, y);
     Test_Check(out[0] == 2.0f && out[12] == 3.0f, "matrices multiply column major");
 
+    /* Passes for the GPU backend: one pass per draw, matrices folded with depth moved to GPU clip, viewport and scissor
+     * scaled to the target, a texture table in handle order that only changes when a texture is added. */
+    {
+        R_Vertex pv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+        const uint32_t pi[3] = {0, 1, 2};
+        R_MaterialDef textured = R_MaterialDefault(tb);
+        textured.state.cull_mode = R_CULL_BACK;
+        textured.state.blend_mode = R_BLEND_ALPHA;
+        const R_MaterialHandle mt = R_RegisterMaterial(&textured);
+        const R_MaterialHandle mp = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
+                                                                        .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+        R_NativeDraw d[2];
+        for (int i = 0; i < 2; ++i) {
+            R_NativeDrawInit(&d[i]);
+            d[i].vertices = pv;
+            d[i].vertex_count = 3;
+            d[i].indices = pi;
+            d[i].index_count = 3;
+        }
+        d[0].material = mt;
+        d[0].ref_width = 320.0f;
+        d[0].ref_height = 240.0f;
+        d[0].viewport = (R_Viewport){80.0f, 60.0f, 160.0f, 120.0f, 0.0f, 1.0f, true};
+        d[0].scissor = (R_Scissor){10, 20, 30, 40, true};
+        d[0].fog = (R_FogState){.enabled = true, .mode = R_FOG_LINEAR_DEPTH, .color = {0.1f, 0.2f, 0.3f, 1.0f},
+                                .near_plane = 0.2f, .far_plane = 0.9f};
+        d[1].material = mp;
+        d[1].model[12] = 2.0f;
+        const R_NativeDraw *ptrs[2] = {&d[0], &d[1]};
+        const float clear[4] = {0.1f, 0.2f, 0.3f, 1.0f};
+        R_CommandList list = {0};
+        R_NativeBuild build = {0};
+        R_Begin(&list, clear);
+        Test_Check(mt != R_MATERIAL_NONE && mp != R_MATERIAL_NONE &&
+                       R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT),
+                   "native draws build passes");
+        Test_Check(list.pass_count == 2 && R_Validate(&list), "one valid pass per draw");
+        Test_Check(list.passes[0].clear_flags == R_CLEAR_ALL && list.passes[1].clear_flags == 0 &&
+                       list.passes[0].clear_color[2] == 0.3f,
+                   "the first pass clears and later passes keep the picture");
+        const float *m0p = list.passes[0].projection.matrix, *m1p = list.passes[1].projection.matrix;
+        Test_Check(m0p[0] == 1.0f && m0p[10] == 0.5f && m0p[14] == 0.5f && m1p[12] == 2.0f && m1p[14] == 0.5f,
+                   "matrices fold with depth moved from GL clip to GPU clip");
+        Test_Check(list.passes[0].viewport.enabled && list.passes[0].viewport.x == 160.0f &&
+                       list.passes[0].viewport.y == 120.0f && list.passes[0].viewport.width == 320.0f &&
+                       list.passes[0].viewport.height == 240.0f && !list.passes[1].viewport.enabled,
+                   "a design space viewport scales to the target");
+        Test_Check(list.passes[0].scissor.enabled && list.passes[0].scissor.x == 20 && list.passes[0].scissor.y == 40 &&
+                       list.passes[0].scissor.width == 60 && list.passes[0].scissor.height == 80,
+                   "a design space scissor scales to the target");
+        Test_Check(list.passes[0].fog.enabled && list.passes[0].fog.near_plane == 0.2f && !list.passes[1].fog.enabled,
+                   "fog rides with its draw");
+        Test_Check(build.table_changed && build.table_count == R_RegistryTextureCount() &&
+                       list.passes[0].mesh.textures == build.table &&
+                       list.passes[0].mesh.materials[0].texture_index == tb &&
+                       list.passes[1].mesh.materials[0].texture_index == R_TEXTURE_NONE,
+                   "a texture handle is its index in the table");
+        Test_Check(list.passes[0].draw_states[0].cull_mode == R_CULL_BACK &&
+                       list.passes[0].draw_states[0].blend_mode == R_BLEND_ALPHA,
+                   "draw state comes from the material");
+        R_Mesh resources = R_NativeBuildResources(&build);
+        Test_Check(R_ValidateMesh(&resources) && resources.textures == build.table &&
+                       resources.texture_count == build.table_count,
+                   "the resource mesh is valid and holds the table");
+        /* The same registry builds the same table. */
+        R_Free(&list);
+        const R_Texture *table_before = build.table;
+        R_Begin(&list, clear);
+        Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && !build.table_changed &&
+                       build.table == table_before,
+                   "an unchanged registry keeps its table");
+        /* A new texture makes a new table. */
+        R_Free(&list);
+        uint8_t c[4 * 4 * 4];
+        fill(c, 4, 4, 9);
+        const size_t before_count = build.table_count;
+        Test_Check(R_RegisterTexture(4, 4, c) != R_TEXTURE_NONE, "a new texture registers");
+        R_Begin(&list, clear);
+        Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && build.table_changed &&
+                       build.table_count == before_count + 1,
+                   "a new texture makes a new table");
+        /* A draw the backend cannot make yet refuses the whole list and leaves it as it was. */
+        R_Free(&list);
+        R_Begin(&list, clear);
+        d[1].use_guest_matrices = true;
+        Test_Check(!R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && list.pass_count == 0,
+                   "a draw that needs the guest's matrices refuses the list");
+        d[1].use_guest_matrices = false;
+        Test_Check(!R_NativeBuildPasses(&list, &build, ptrs, 2, 0, 480, clear, R_TEXFILTER_THREE_POINT) &&
+                       list.pass_count == 0,
+                   "a target with no width is refused");
+        d[1].use_guest_matrices = false;
+        Test_Check(!R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_POINT + 1u) &&
+                       list.pass_count == 0,
+                   "a texture filter mode that does not exist is refused");
+        Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_POINT) &&
+                       list.passes[0].texture_filter == R_TEXFILTER_POINT && R_Validate(&list),
+                   "the pass carries the texture filter mode");
+        R_Free(&list);
+        R_NativeBuildRelease(&build);
+        Test_Check(build.table == NULL && build.capacity == 0, "release leaves the build zeroed");
+    }
+
     R_RegistryClear();
     Test_Check(R_RegistryTextureCount() == 0 && R_TextureFromHandle(ta) == NULL, "clear drops the registry");
     return 0;

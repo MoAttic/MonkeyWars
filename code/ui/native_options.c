@@ -511,6 +511,7 @@ struct OptLive {
     void *rows;    /* the block the copied rows are in */
     const OptLook *look;
     bool compact;
+    bool covers_preview; /* this page holds the options screen's 3D map preview hidden (Cinema_SuspendViewport) while it is up */
     OptImage stripes[OPT_EXTRA_STRIPES];
     OptNode *hidden_parent;
     OptLive *hidden_owner; /* the page whose panel hidden_parent is: its release lets go of the panel, so nothing writes to it later */
@@ -3722,6 +3723,25 @@ int NativeOptions_PointerFocusLocked(int owner)
 
 s32 NativeOptions_IsPage(s32 id) { return page_of(id) != NULL; }
 
+/* The game's options screens (pause, TAB and frontend) run a 3D map preview in the sequence viewport behind them. A
+ * full screen page of the Options tree (root, Video, Sound and its output, Player and its submenus, Game) covers that
+ * screen, so it holds the viewport hidden while it is up and gives it back when it goes. Overlay pages leave the
+ * preview as the game placed it, and so do the main menu pages and the confirmations, which sit on a page that
+ * already holds it. */
+extern void Cinema_SuspendViewport(void);
+extern void Cinema_ResumeViewport(void);
+static bool covers_options_preview(const OptPage *page, const OptLive *live)
+{
+    if (!page->look || live->compact) return false;
+    switch (page->id) {
+    case OPT_PAGE_ROOT: case OPT_PAGE_VIDEO: case OPT_PAGE_SOUND: case OPT_PAGE_SOUND_OUTPUT: case OPT_PAGE_BINDINGS:
+    case OPT_PAGE_CONTROL: case OPT_PAGE_CONTROL_ASSIGN: case OPT_PAGE_PLAYER_SETTINGS: case OPT_PAGE_CONTROL_SETTINGS:
+    case OPT_PAGE_GAME:
+        return true;
+    }
+    return false;
+}
+
 void NativeOptions_AcquirePage(s32 id)
 {
     const OptPage *page = page_of(id);
@@ -3765,6 +3785,8 @@ void NativeOptions_AcquirePage(s32 id)
             target->flags &= (u16)~NODE_VISIBLE;
         }
     }
+    live->covers_preview = covers_options_preview(page, live);
+    if (live->covers_preview) Cinema_SuspendViewport();
     page_build(page, live);
 }
 
@@ -3781,6 +3803,10 @@ void NativeOptions_ReleasePage(s32 id)
     if (!page) return;
     live = &s_live[page - k_pages];
     if (live->uses == 0 || --live->uses > 0) return;
+    if (live->covers_preview) {
+        live->covers_preview = false;
+        Cinema_ResumeViewport();
+    }
     if (live->hidden_parent) {
         /* APPLY CHANGES? answered YES or NO: the asking page commits/discards and returns straight to its parent menu,
          * so its panel stays hidden instead of flashing back on screen. */

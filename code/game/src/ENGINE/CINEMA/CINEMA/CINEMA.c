@@ -369,10 +369,73 @@ void Cinema_ResetViewport(void) {
     record->loopBounds[4] = 0;
 }
 
+#if __SIZEOF_POINTER__ > 4
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "COMMON/GLOBALS.H" /* g_gameplayCameraList, whose first field is the camera */
+/* The viewport a full screen page hides: how many pages hold it hidden, and the viewport the record asked for while
+   it was hidden (Cinema_SetViewport order: width, height, left, top). */
+static int s_viewportHolds;
+static int s_viewportAsked[4];
+static int s_viewportAskedValid;
+
+/* Writes the viewport into the record's tail and into the running camera, which copied it when the sequence began. */
+static void Cinema_ApplyViewport(int width, int height, int left, int top) {
+    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
+    GameplayCamera *camera;
+    record->loopBounds[2] = height;
+    record->loopBounds[1] = width;
+    record->loopBounds[3] = left;
+    record->loopBounds[4] = top;
+    camera = GUEST_GET(*(N64cGuestPtr *)(void *)&g_gameplayCameraList, GameplayCamera *);
+    if (camera != 0 && record->sequenceStarted != 0) {
+        camera->viewWidth = (f32)width;
+        camera->viewHeight = (f32)height;
+        camera->viewLeft = (f32)left;
+        camera->viewTop = (f32)top;
+    }
+}
+
+/* A full screen page now covers the sequence's viewport: park it as one pixel off the reference frame, so no preview
+   draws and the aspect stays finite. Holds nest; the record keeps what it was last asked for. */
+void Cinema_SuspendViewport(void) {
+    Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
+    if (s_viewportHolds++ != 0) {
+        return;
+    }
+    if (!s_viewportAskedValid) {
+        s_viewportAsked[0] = record->loopBounds[1];
+        s_viewportAsked[1] = record->loopBounds[2];
+        s_viewportAsked[2] = record->loopBounds[3];
+        s_viewportAsked[3] = record->loopBounds[4];
+        s_viewportAskedValid = 1;
+    }
+    Cinema_ApplyViewport(1, 1, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+}
+
+/* The page is gone: the last hold puts back what was asked for. */
+void Cinema_ResumeViewport(void) {
+    if (s_viewportHolds == 0 || --s_viewportHolds != 0) {
+        return;
+    }
+    if (s_viewportAskedValid) {
+        s_viewportAskedValid = 0;
+        Cinema_ApplyViewport(s_viewportAsked[0], s_viewportAsked[1], s_viewportAsked[2], s_viewportAsked[3]);
+    }
+}
+#endif
+
 /** Store four incoming words into the global record's tail fields. */
 void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft, int viewportTop) {
 #if __SIZEOF_POINTER__ > 4
     Shared_MenuContext *record = GUEST_GET(g_cinemaSequenceState, Shared_MenuContext *);
+    if (s_viewportHolds != 0) {
+        s_viewportAsked[0] = viewportWidth;
+        s_viewportAsked[1] = viewportHeight;
+        s_viewportAsked[2] = viewportLeft;
+        s_viewportAsked[3] = viewportTop;
+        s_viewportAskedValid = 1;
+        return;
+    }
 #else
 #line 245
     Shared_MenuContext *record = g_cinemaSequenceState;
@@ -481,6 +544,9 @@ void Cinema_ReleaseSequenceContext(void) {
     record->active = 0;
     record->state3C = 0;
     record->fadeRequested = 0;
+#if __SIZEOF_POINTER__ > 4
+    s_viewportAskedValid = 0;
+#endif
 }
 
 /* 80243A80_10.CPP */

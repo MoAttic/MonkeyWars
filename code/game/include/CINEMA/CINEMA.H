@@ -18,6 +18,8 @@ extern void Cinema_ClearResponse(void);
 extern void Cinema_SetLoopMode(int loopMode);
 extern void Cinema_ResetViewport(void);
 extern void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft, int viewportTop);
+extern void Cinema_SuspendViewport(void); /* port: a full screen page covers the sequence viewport; holds nest */
+extern void Cinema_ResumeViewport(void);  /* port: the page is gone; the last hold restores the viewport */
 extern void Cinema_ClearMessageCount(void);
 extern float Cinema_GetScaledSequenceValue(void);
 extern void Cinema_InitializeSequenceOnce(s32 unused);

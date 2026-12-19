@@ -38,6 +38,19 @@ static void options_all_off(N64cOptions *o)
     o->advanced_video.value[N64C_DYNAMIC_LIGHTING] = 0;
 }
 
+/* The cinema viewport of the options screens' map preview: holds are counted instead of drawn. */
+static int preview_holds, preview_peak, preview_suspends, preview_resumes;
+void Cinema_SuspendViewport(void)
+{
+    preview_suspends++;
+    if (++preview_holds > preview_peak) preview_peak = preview_holds;
+}
+void Cinema_ResumeViewport(void)
+{
+    preview_resumes++;
+    preview_holds--;
+}
+
 /* The game's memory: every block is counted, so a page that leaks one shows. */
 static int blocks, allocation_size;
 void *Cache_AllocateMemory(s32 size)
@@ -4163,6 +4176,43 @@ static void gateway_tests(void)
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
 }
 
+/* GitHub #11: the options screens keep a 3D map preview in the cinema viewport, and a full screen Options page on top
+ * of one must hold it hidden and give it back. The game's Cinema_SuspendViewport and Cinema_ResumeViewport are counted. */
+static void preview_hold_tests(void)
+{
+    static const s32 full_pages[] = {OPT_PAGE_ROOT, OPT_PAGE_VIDEO, OPT_PAGE_SOUND, OPT_PAGE_CONTROL, OPT_PAGE_GAME};
+    size_t i;
+    preview_holds = preview_peak = preview_suspends = preview_resumes = 0;
+    for (i = 0; i < sizeof full_pages / sizeof full_pages[0]; i++) {
+        open_page(full_pages[i]);
+        check(preview_holds == 1 && preview_suspends == 1, "a full screen Options page hides the options preview");
+        close_page(full_pages[i]);
+        check(preview_holds == 0 && preview_resumes == 1, "closing that page gives the options preview back");
+        preview_suspends = preview_resumes = 0;
+    }
+    /* Options, then Video on top of it, then back: each holds it, and it returns only when the last one is gone. */
+    open_page(OPT_PAGE_ROOT);
+    open_page(OPT_PAGE_VIDEO);
+    check(preview_holds == 2 && preview_peak == 2, "a submenu over the Options page keeps the options preview hidden");
+    close_page(OPT_PAGE_VIDEO);
+    check(preview_holds == 1, "back to the Options page still keeps it hidden");
+    close_page(OPT_PAGE_ROOT);
+    check(preview_holds == 0, "leaving Options gives the options preview back");
+    /* A page shared by a second use holds it once. */
+    open_page(OPT_PAGE_SOUND);
+    NativeOptions_AcquirePage(OPT_PAGE_SOUND);
+    check(preview_holds == 1, "a second use of a page holds the preview once");
+    NativeOptions_ReleasePage(OPT_PAGE_SOUND);
+    check(preview_holds == 1, "a second use going away keeps the page's hold");
+    close_page(OPT_PAGE_SOUND);
+    check(preview_holds == 0, "the last use going away drops the hold");
+    /* Main menu pages have no options preview to hide. */
+    open_page(OPT_PAGE_TRIALS);
+    check(preview_holds == 0, "a main menu page leaves the cinema viewport alone");
+    close_page(OPT_PAGE_TRIALS);
+    check(blocks == 0 && preview_holds == 0, "no hold outlives its page");
+}
+
 static const char *row_text(int id)
 {
     OptText *caption = row_caption(on_page(id));
@@ -7174,6 +7224,7 @@ int main(void)
     assign_peer_and_empty_tests();
     configure_tests();
     gateway_tests();
+    preview_hold_tests();
     overlay_gateway_tests(GAME_PAGE_TAB_OPTIONS);
     overlay_gateway_tests(GAME_PAGE_COMPACT_OPTIONS);
     cart_table_tests();

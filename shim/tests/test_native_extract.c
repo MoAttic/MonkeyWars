@@ -158,7 +158,7 @@ static void textured_triangle_asks_the_resolver(void)
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);
     vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
@@ -197,7 +197,7 @@ static bool shifted_uv(uint32_t tile_w1, float uv1[2], float uv2[2])
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
     N64cExtractMesh mesh;
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);
@@ -311,7 +311,7 @@ static void modify_vertex_sets_texture_coordinates(void)
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);
     vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
@@ -692,7 +692,7 @@ static void lit_texgen_and_a_late_ambient(void)
 {
     int32_t proj[16], mv[16];
     unsigned char verts[48], amb[16], dir[16], off[16], lx[16], ly[16];
-    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
     N64cExtractMesh mesh;
     List l = {0};
     fixed_identity(proj, 0.0f);
@@ -737,7 +737,7 @@ static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t
     int32_t proj[16], mv[16];
     unsigned char verts[48];
     List l = {0};
-    N64cExtractHooks hooks = {resolver, NULL, 0, 0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
     N64cExtractMesh mesh;
     fixed_identity(proj, 0.0f);
     fixed_identity(mv, 0.0f);
@@ -963,7 +963,7 @@ static void viewport_movemem(void)
           "a whole screen viewport is no viewport");
     n64c_extract_mesh_free(&mesh);
     /* The real lists: depth scale 1023 and translate 0, on a guest screen of 284 by 222 that the caller names. */
-    const N64cExtractHooks screen = {NULL, NULL, 284u, 222u};
+    const N64cExtractHooks screen = {NULL, NULL, 284u, 222u, NULL};
     const int16_t real_full[8] = {568, 444, 1023, 0, 568, 444, 0, 0};
     List c = {0};
     viewport_list(&c, real_full, proj, mv, verts);

@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
 
     R_RegistryClear();
     R_NativeBuild build = {0};
-    const N64cExtractHooks hooks = {resolve_texture, NULL};
+    const N64cExtractHooks hooks = {resolve_texture, NULL, 0, 0, NULL};
     /* Quirk (old N64, not kept): the interpreter's colour surface holds 5 bits a channel, so its background fill of
      * 40, 90, 160 reads back as 41, 90, 165. The backend keeps 8 bits, so it clears to what the reference holds. */
     const float background[4] = {41.0f / 255.0f, 90.0f / 255.0f, 165.0f / 255.0f, 1.0f};

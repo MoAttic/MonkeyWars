@@ -326,7 +326,7 @@ unsigned n64c_native_interp_active_transforms(const N64cNativeInterp *interp) {
 
 /* The product of a draw's factors at alpha: each moving factor evaluated, the rest held, multiplied newest first. */
 static void eval_factors(const R_NativeInterpFactor *list, size_t count, float alpha, float out[16]) {
-    float acc[16], next[16], product[16];
+    float acc[16] = {0}, next[16] = {0}, product[16] = {0};
     for (size_t i = 0; i < count; ++i) {
         if (list[i].moved)
             R_InterpEvalMatrix(list[i].prev, list[i].curr, alpha, list[i].kind, next);

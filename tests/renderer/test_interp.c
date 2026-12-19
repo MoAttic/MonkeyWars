@@ -395,8 +395,37 @@ static void test_nonuniform_scale_keeps_rotating(void)
     }
 }
 
+/* Evaluation depends on alpha alone. Frame rates from 60 to 100 thousand steps across one tick give the same matrices at
+ * the same alpha, rise without a step back, and reach both ends exactly. */
+static void test_evaluation_is_rate_independent(void)
+{
+    float prev[16], curr[16], out[16], again[16], half_rate_a[16], half_rate_b[16];
+    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, prev);
+    make_translation_yaw(10.0f, 0.0f, 0.0f, 0.0f, 1.0f, curr);
+    const size_t rates[] = {60u, 10000u, 100000u};
+    for (size_t r = 0; r < sizeof(rates) / sizeof(rates[0]); ++r) {
+        float last = -1.0f;
+        bool rises = true;
+        for (size_t i = 0; i <= rates[r]; ++i) {
+            const float alpha = (float)i / (float)rates[r];
+            R_InterpEvalMatrix(prev, curr, alpha, R_INTERP_SIMPLE, out);
+            rises = rises && out[12] >= last && fabsf(out[12] - 10.0f * alpha) < 1e-3f;
+            last = out[12];
+        }
+        CHECK(rises);
+        CHECK(last == 10.0f);
+        R_InterpEvalMatrix(prev, curr, 0.0f, R_INTERP_SIMPLE, out);
+        CHECK(out[12] == 0.0f);
+    }
+    R_InterpEvalMatrix(prev, curr, 0.5f, R_INTERP_SIMPLE, half_rate_a);
+    R_InterpEvalMatrix(prev, curr, 50000.0f / 100000.0f, R_INTERP_SIMPLE, half_rate_b);
+    R_InterpEvalMatrix(prev, curr, 0.5f, R_INTERP_SIMPLE, again);
+    CHECK(memcmp(half_rate_a, half_rate_b, sizeof(half_rate_a)) == 0 && memcmp(half_rate_a, again, sizeof(again)) == 0);
+}
+
 int main(void)
 {
+    test_evaluation_is_rate_independent();
     test_multi_viewport_scaling_1p_to_32p();
     test_cuts_respawns_model_swap_and_teleports();
     test_quaternion_slerp_and_fixed_decode();

@@ -242,6 +242,53 @@ int main(void) {
         Test_Check(build.table == NULL && build.capacity == 0, "release leaves the build zeroed");
     }
 
+    /* Resolution independence: the same draw on targets from a pixel to far past any display, with no table or size to
+     * outgrow. Viewport and scissor scale linearly, and a scissor scaled past the pixel type is cut and not wrapped. */
+    {
+        R_Vertex rv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+        const uint32_t ri[3] = {0, 1, 2};
+        const R_MaterialHandle flat = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE,
+                                                                         .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+        R_NativeDraw rd;
+        R_NativeDrawInit(&rd);
+        rd.vertices = rv;
+        rd.vertex_count = 3;
+        rd.indices = ri;
+        rd.index_count = 3;
+        rd.material = flat;
+        rd.ref_width = 320.0f;
+        rd.ref_height = 240.0f;
+        rd.viewport = (R_Viewport){80.0f, 60.0f, 160.0f, 120.0f, 0.0f, 1.0f, true};
+        rd.scissor = (R_Scissor){10, 20, 30, 40, true};
+        const R_NativeDraw *rp[1] = {&rd};
+        const uint32_t sizes[] = {1u, 7u, 320u, 640u, 100000u, 1000000u, 2147483647u};
+        for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); ++s) {
+            R_CommandList rl = {0};
+            R_NativeBuild rb = {0};
+            R_Begin(&rl, NULL);
+            const bool built = R_NativeBuildPasses(&rl, &rb, rp, 1, sizes[s], sizes[s], NULL, R_TEXFILTER_HARDWARE);
+            Test_Check(built && rl.pass_count == 1 && R_Validate(&rl), "a draw builds for every target size");
+            const double scale = (double)sizes[s] / 320.0;
+            Test_Check(fabs((double)rl.passes[0].viewport.width - 160.0 * scale) <= 160.0 * scale * 1e-6 + 1e-6,
+                       "the viewport scales with the target");
+            Test_Check(rl.passes[0].scissor.enabled && rl.passes[0].scissor.width >= 1 &&
+                           (uint64_t)rl.passes[0].scissor.x + rl.passes[0].scissor.width <= (uint64_t)INT32_MAX,
+                       "the scissor stays inside the pixel type");
+            R_Free(&rl);
+            R_NativeBuildRelease(&rb);
+        }
+        /* A scissor scaled far past the pixel type is cut, and one wholly outside the surface draws nothing. */
+        rd.scissor = (R_Scissor){100000, 0, 10, 10, true};
+        R_CommandList far_list = {0};
+        R_NativeBuild far_build = {0};
+        R_Begin(&far_list, NULL);
+        Test_Check(R_NativeBuildPasses(&far_list, &far_build, rp, 1, 2147483647u, 2147483647u, NULL, R_TEXFILTER_HARDWARE) &&
+                       far_list.pass_count == 0,
+                   "a scissor past the pixel type draws nothing and does not wrap");
+        R_Free(&far_list);
+        R_NativeBuildRelease(&far_build);
+    }
+
     R_RegistryClear();
     Test_Check(R_RegistryTextureCount() == 0 && R_TextureFromHandle(ta) == NULL, "clear drops the registry");
     return 0;

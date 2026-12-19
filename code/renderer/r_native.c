@@ -501,6 +501,10 @@ static void native_clip_fix(float out[16]) {
     out[14] = 0.5f;
 }
 
+static double scissor_pixel(double value) {
+    return value < 0.0 ? 0.0 : value > (double)INT32_MAX ? (double)INT32_MAX : value;
+}
+
 bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_NativeDraw *const *draws, size_t count,
                          uint32_t target_width, uint32_t target_height, const float clear[4],
                          uint32_t texture_filter) {
@@ -547,9 +551,14 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
             pass.viewport.height *= sy;
         }
         if (draw->scissor.enabled) {
-            const float x0 = floorf((float)draw->scissor.x * sx), y0 = floorf((float)draw->scissor.y * sy);
-            const float x1 = ceilf((float)((int64_t)draw->scissor.x + draw->scissor.width) * sx);
-            const float y1 = ceilf((float)((int64_t)draw->scissor.y + draw->scissor.height) * sy);
+            /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not
+             * overflow the signed pixel type, and one outside the surface is clipped by it anyway. */
+            const double x0 = scissor_pixel(floor((double)draw->scissor.x * sx)),
+                         y0 = scissor_pixel(floor((double)draw->scissor.y * sy));
+            const double x1 = scissor_pixel(ceil(((double)draw->scissor.x + draw->scissor.width) * sx)),
+                         y1 = scissor_pixel(ceil(((double)draw->scissor.y + draw->scissor.height) * sy));
+            if (!(x1 > x0 && y1 > y0))
+                continue; /* the scissor lies outside the surface, so the draw shows nothing */
             pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),
                                        .height = (uint32_t)(y1 - y0), .enabled = true};
         }

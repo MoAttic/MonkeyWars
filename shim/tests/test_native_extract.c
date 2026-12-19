@@ -351,7 +351,7 @@ static void rewrite_swaps_modelled_triangles_and_keeps_the_rest(void)
     rw_blocks_used = 0;
     rw_next_id = 1;
     rw_vertices = 0;
-    const N64cExtractRewrite rw = {rw_alloc, rw_submit, NULL};
+    const N64cExtractRewrite rw = {rw_alloc, rw_submit, NULL, NULL};
     N64cRewriteStats stats;
     const uintptr_t *out = n64c_extract_rewrite(room.words, NULL, &rw, &stats);
     check(out != NULL && out != room.words, "a root with modelled triangles is rewritten into a copy");

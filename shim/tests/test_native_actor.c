@@ -116,7 +116,7 @@ static uint64_t rw_submit(void *user, const R_NativeDraw *draw)
 static void trials_preview_rewrite(void)
 {
     Fixture f;
-    const N64cExtractRewrite rw = {rw_alloc, rw_submit, NULL};
+    const N64cExtractRewrite rw = {rw_alloc, rw_submit, NULL, NULL};
     N64cRewriteStats stats;
     build(&f);
     stored_count = 0;

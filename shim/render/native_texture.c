@@ -66,15 +66,15 @@ R_TextureHandle n64c_native_resolve_texture(void *user, const N64cExtractTex *t,
     if (fmt == FMT_YUV || fmt > FMT_I || (fmt == FMT_CI && siz > 1u) || (fmt == FMT_RGBA && siz < 2u) ||
         (fmt == FMT_IA && siz == 3u) || (fmt == FMT_I && siz > 1u))
         return R_TEXTURE_NONE;
-    /* The box the tile shows, in whole texels from its origin. Without a G_SETTILESIZE the masks name it. */
-    uint32_t ox = 0, oy = 0, w, h;
+    /* The box the tile shows, in whole texels. Without a G_SETTILESIZE the masks name it. The RDP takes the tile's upper
+     * left off every coordinate before it reads TMEM, so the first texel of the box is the first texel the load put in
+     * TMEM, whatever uls and ult are: the extractor takes the same corner off the texture coordinates. */
+    uint32_t w, h;
     if (t->size_w0 || t->size_w1) {
         const uint32_t uls = t->size_w0 >> 12 & 0xFFFu, ult = t->size_w0 & 0xFFFu;
         const uint32_t lrs = t->size_w1 >> 12 & 0xFFFu, lrt = t->size_w1 & 0xFFFu;
         if (lrs < uls || lrt < ult)
             return R_TEXTURE_NONE;
-        ox = uls >> 2;
-        oy = ult >> 2;
         w = ((lrs - uls) >> 2) + 1u;
         h = ((lrt - ult) >> 2) + 1u;
     } else if (masks && maskt) {
@@ -85,19 +85,20 @@ R_TextureHandle n64c_native_resolve_texture(void *user, const N64cExtractTex *t,
     /* Where the rows of the loaded image start and how far apart they are. A block load packs rows line words apart,
      * a tile load keeps the width of the image it read from. */
     size_t stride;
-    size_t origin;
+    size_t first_row = 0; /* the image row the load started on */
+    size_t first_col;     /* the texel of the tile's own size it started on: a 4 bit tile may load through 8 or 16 bit units */
     const uint32_t load_uls = t->load_w0 >> 12 & 0xFFFu, load_ult = t->load_w0 & 0xFFFu;
     if (load_op == OP_LOADBLOCK) {
         if (!line)
             return R_TEXTURE_NONE;
         stride = (size_t)line * 8u;
-        origin = (size_t)load_uls * src_bits / 8u;
+        first_col = (size_t)load_uls * src_bits / bits;
     } else if (load_op == OP_LOADTILE) {
-        stride = ((size_t)(t->timg_w0 & 0xFFFu) + 1u) * src_bits / 8u;
-        origin = (size_t)(load_ult >> 2) * stride + (size_t)(load_uls >> 2) * src_bits / 8u;
-        const uint32_t lx = load_uls >> 2, ly = load_ult >> 2;
-        ox = ox >= lx ? ox - lx : 0u;
-        oy = oy >= ly ? oy - ly : 0u;
+        /* The rows of a tile load are the image's: its width in the units of G_SETTIMG, rounded up to whole bytes. A 4 bit
+         * tile loaded as 8 bit units names its columns in bytes, so a column is two of its texels. */
+        stride = (((size_t)(t->timg_w0 & 0xFFFu) + 1u) * src_bits + 7u) / 8u;
+        first_row = load_ult >> 2;
+        first_col = (size_t)(load_uls >> 2) * src_bits / bits;
     } else
         return R_TEXTURE_NONE;
     const bool palette = fmt == FMT_CI;
@@ -111,12 +112,12 @@ R_TextureHandle n64c_native_resolve_texture(void *user, const N64cExtractTex *t,
     uint8_t *rgba = malloc((size_t)w * h * 4u);
     if (!rgba)
         return R_TEXTURE_NONE;
-    const uint8_t *base = (const uint8_t *)t->timg_ptr + origin;
+    const uint8_t *base = (const uint8_t *)t->timg_ptr;
     for (uint32_t y = 0; y < h; y++) {
-        const uint8_t *row = base + (size_t)(oy + y) * stride;
+        const uint8_t *row = base + (first_row + y) * stride;
         for (uint32_t x = 0; x < w; x++) {
             uint8_t *out = rgba + ((size_t)y * w + x) * 4u;
-            const uint32_t v = texel_at(row, bits, ox + x);
+            const uint32_t v = texel_at(row, bits, (uint32_t)(first_col + x));
             switch (fmt) {
             case FMT_RGBA:
                 if (siz == 2u)

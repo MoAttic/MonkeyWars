@@ -281,6 +281,52 @@ static void production_resolver_decodes_the_formats(void)
     check(resolve_image(2, 1, 1, index8, NULL, 0, &w2, &h2) == R_TEXTURE_NONE, "CI with no palette is refused");
 }
 
+/* A tile load takes a window of the image, and the render tile's upper left is the window's first texel: the RDP takes
+ * it off every coordinate. A tile that starts at texel 2, 1 of the image shows the image from 2, 1 (not from 4, 2). */
+static void tile_load_window_starts_at_the_load_origin(void)
+{
+    uint8_t image[8 * 3];
+    for (int i = 0; i < 24; i++)
+        image[i] = (uint8_t)((i / 8) * 16 + i % 8);
+    N64cExtractTex t = {0};
+    uint32_t w = 0, h = 0;
+    t.tile_w0 = 4u << 21 | 1u << 19 | 1u << 9; /* I8 */
+    t.size_w0 = 8u << 12 | 4u;                  /* uls 2, ult 1 */
+    t.size_w1 = 12u << 12 | 8u;                 /* lrs 3, lrt 2: a 2 by 2 box */
+    t.load_w0 = 0xF4000000u | 8u << 12 | 4u;    /* G_LOADTILE from texel 2, 1 */
+    t.timg_ptr = (uintptr_t)image;
+    t.timg_w0 = 0xFD000000u | 1u << 19 | 7u;    /* 8 bit units, 8 wide */
+    const R_TextureHandle handle = n64c_native_resolve_texture(NULL, &t, &w, &h);
+    const R_Texture *tex = handle == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(handle);
+    check(tex && w == 2 && h == 2 && tex->rgba8[0] == 0x12 && tex->rgba8[4] == 0x13 && tex->rgba8[8] == 0x22 &&
+              tex->rgba8[12] == 0x23,
+          "a tile at the load's corner shows the image from the load's corner");
+    /* A 4 bit tile loaded through 8 bit units: the load names bytes, so byte 1 is texel 2. */
+    static const uint8_t nibbles[8] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
+    N64cExtractTex n = {0};
+    n.tile_w0 = 4u << 21 | 0u << 19 | 1u << 9; /* I4 */
+    n.size_w0 = 8u << 12 | 4u;
+    n.size_w1 = 12u << 12 | 4u; /* two texels, one row */
+    n.load_w0 = 0xF4000000u | 4u << 12 | 4u; /* byte 1, row 1 */
+    n.timg_ptr = (uintptr_t)nibbles;
+    n.timg_w0 = 0xFD000000u | 1u << 19 | 3u; /* 8 bit units, 4 wide: 8 nibbles a row */
+    const R_TextureHandle nh = n64c_native_resolve_texture(NULL, &n, &w, &h);
+    const R_Texture *nt = nh == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(nh);
+    check(nt && w == 2 && h == 1 && nt->rgba8[0] == 0xAA && nt->rgba8[4] == 0xBB,
+          "a 4 bit tile loaded in 8 bit units starts two texels in for each byte of the load");
+    /* A block load starts at its own texel and rows are the tile's line apart. */
+    N64cExtractTex b = {0};
+    b.tile_w0 = 4u << 21 | 1u << 19 | 1u << 9;
+    b.size_w1 = 4u << 12 | 4u; /* 2 by 2 */
+    b.load_w0 = 0xF3000000u | 8u << 12; /* from texel 8 */
+    b.timg_ptr = (uintptr_t)image;
+    b.timg_w0 = 0xFD000000u | 1u << 19;
+    const R_TextureHandle bh = n64c_native_resolve_texture(NULL, &b, &w, &h);
+    const R_Texture *bt = bh == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(bh);
+    check(bt && w == 2 && h == 2 && bt->rgba8[0] == 0x10 && bt->rgba8[4] == 0x11 && bt->rgba8[8] == 0x20,
+          "a block load starts at its first texel and takes a row from each line");
+}
+
 /* A light record the translator could not resolve is no reason to stop covering a list that does not use lights. */
 static void unresolved_light_record_is_skipped(void)
 {
@@ -1038,6 +1084,7 @@ int main(void)
     tile_shift_scales_the_coordinates();
     unresolved_light_record_is_skipped();
     production_resolver_decodes_the_formats();
+    tile_load_window_starts_at_the_load_origin();
     lists_it_does_not_model_are_refused();
     calls_into_other_lists_are_followed();
     rewrite_swaps_modelled_triangles_and_keeps_the_rest();

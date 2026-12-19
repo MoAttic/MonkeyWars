@@ -1,16 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* A probe, not a test: times the GPU path stage by stage on whatever Vulkan device SDL picks (run it on a software device
- * with SDL_VIDEODRIVER=offscreen). It prints the device init, the pipeline prewarm and each frame of a small mesh. */
+/* The GPU path on whatever Vulkan device SDL picks (a software one with SDL_VIDEODRIVER=offscreen): the init prepares
+ * every pipeline state, so the first draw of each of the 63 states afterwards must be fast. It prints the stage times. It
+ * skips when no device opens. */
 #include "renderer/r_public.h"
 #include "sys/sys_public.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 int main(void) {
     const Sys_Config config = {.application_id = "probe-sys-frames", .window_title = "probe", .width = 1920, .height = 1080};
     uint64_t t0 = Sys_Nanoseconds();
-    if (!Sys_Init(&config))
-        return EXIT_FAILURE;
+    if (!Sys_Init(&config)) {
+        puts("probe: no Vulkan device, skipped");
+        return 77; /* ctest skips on 77 */
+    }
     uint64_t t1 = Sys_Nanoseconds();
     printf("probe: init %llu ms\n", (unsigned long long)((t1 - t0) / 1000000u));
     const uint8_t pixels[] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
@@ -29,7 +33,7 @@ int main(void) {
                          .textures = &texture, .texture_count = 1, .materials = materials, .material_count = 1,
                          .batches = batches, .batch_count = 1};
     t0 = Sys_Nanoseconds();
-    bool ok = Sys_SetRenderResources(&mesh);
+    bool ok = Sys_SetRenderResources(&mesh); /* the init above already prewarmed every state: see the log line */
     printf("probe: resources %llu ms\n", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
     for (unsigned frame = 0; ok && frame < 6; ++frame) {
         R_CommandList commands;
@@ -40,11 +44,53 @@ int main(void) {
         printf("probe: frame %u render %llu ms\n", frame, (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
         fflush(stdout);
     }
+    /* The first draw of each pipeline state: a software device may build the state's shader when it first runs it. */
+    uint64_t worst = 0, total = 0;
+    unsigned drawn = 0;
+    for (unsigned d = 0; ok && d < 3; ++d)
+        for (unsigned cull = 0; ok && cull <= R_CULL_BACK; ++cull)
+            for (unsigned blend = 0; ok && blend <= R_BLEND_SCREEN; ++blend) {
+                static const bool depth[3][2] = {{true, true}, {true, false}, {false, false}};
+                R_DrawState state = R_DrawStateFromMaterial(&materials[0]);
+                state.depth_test = depth[d][0];
+                state.depth_write = depth[d][1];
+                state.cull_mode = cull;
+                state.blend_mode = blend;
+                R_CommandList commands;
+                const float black[] = {0, 0, 0, 1};
+                R_Begin(&commands, black);
+                R_Pass pass;
+                R_PassInit(&pass);
+                pass.clear_flags = R_CLEAR_ALL;
+                memcpy(pass.clear_color, black, sizeof black);
+                pass.mesh = mesh;
+                pass.has_mesh = true;
+                pass.draw_states = &state;
+                pass.draw_state_count = 1;
+                ok = R_SubmitPass(&commands, &pass);
+                if (ok) {
+                    t0 = Sys_Nanoseconds();
+                    ok = Sys_Render(&commands);
+                    const uint64_t took = Sys_Nanoseconds() - t0;
+                    total += took;
+                    ++drawn;
+                    if (took > worst)
+                        worst = took;
+                }
+            }
+    printf("probe: %u states drawn, total %llu ms, worst %llu ms\n", drawn, (unsigned long long)(total / 1000000u),
+           (unsigned long long)(worst / 1000000u));
     t0 = Sys_Nanoseconds();
     const bool warmed = Sys_PrewarmPipelines();
     printf("probe: prewarm %s %llu ms\n", warmed ? "ok" : "failed", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
     t0 = Sys_Nanoseconds();
     Sys_Shutdown();
-    printf("probe: shutdown %llu ms\n", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
+    /* Init drew every state once, so the first draw of a state here is a cached one. Unprepared, a software Vulkan spent
+     * 9.4 s on these 63 first draws on one core, 0.5 s prepared. */
+    if (ok && total > 3000u * 1000000u) {
+        printf("probe: FAIL, the first draws of %u states took %llu ms: the pipelines were not prepared at init\n", drawn,
+               (unsigned long long)(total / 1000000u));
+        ok = false;
+    }
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -697,6 +697,14 @@ static bool video_init_masked(const char *title, int width, int height) {
                 if (!samplers[u][v][filter])
                     return video_fail("create material sampler");
             }
+    /* A failed prewarm costs the first draw of each state later and nothing else. */
+    const uint64_t prewarm_ns = Sys_Nanoseconds();
+    if (!Sys_PrewarmPipelines())
+        Sys_Log("video: pipeline prewarm did not finish");
+    char note[96];
+    (void)snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
+                   (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u));
+    Sys_Log(note);
     return true;
 }
 bool Sys_SetFullscreen(bool fullscreen) {
@@ -1400,17 +1408,62 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
     return SDL_SetGPUAllowedFramesInFlight(device, frames);
 }
 
-/* Makes the pipelines of the common draw states for the current sample count. */
+/* Makes the pipelines of the common draw states for the current sample count, and draws each once. A software Vulkan
+ * builds a state's shader when it first runs it, which on a slow core is seconds for each new state and stalls a frame
+ * mid game. One frame of one pixel passes, a triangle of each winding in each state, moves that to the start. */
 bool Sys_PrewarmPipelines(void) {
     if (sys_headless || !device)
         return false;
     static const bool depth[3][2] = {{true, true}, {true, false}, {false, false}};
+    enum { kStates = 3 * 3 * kBlendModes };
     for (uint32_t d = 0; d < 3; ++d)
         for (uint32_t cull = 0; cull <= R_CULL_BACK; ++cull)
             for (uint32_t blend = 0; blend <= R_BLEND_SCREEN; ++blend)
                 if (!get_pipeline(depth[d][0], depth[d][1], cull, blend))
                     return false;
-    return true;
+    /* Both windings, so a state that culls one side still draws the other. Clip space, covering the whole target. */
+    static const R_Vertex vertices[6] = {
+        {.position = {-1.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}}, {.position = {3.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}},
+        {.position = {-1.0f, 3.0f, 0.5f}, .color = {1, 1, 1, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}},
+        {.position = {-1.0f, 3.0f, 0.5f}, .color = {1, 1, 1, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}}};
+    static const uint32_t indices[6] = {0, 1, 2, 3, 4, 5};
+    static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
+    static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
+    const R_Mesh mesh = {.vertices = vertices, .vertex_count = 6, .indices = indices, .index_count = 6,
+                         .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
+    R_DrawState *states = SDL_calloc(kStates, sizeof(*states));
+    if (!states)
+        return video_fail("allocate prewarm states");
+    R_CommandList commands;
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    R_Begin(&commands, black);
+    bool ok = true;
+    size_t made = 0;
+    for (uint32_t d = 0; ok && d < 3; ++d)
+        for (uint32_t cull = 0; ok && cull <= R_CULL_BACK; ++cull)
+            for (uint32_t blend = 0; ok && blend <= R_BLEND_SCREEN; ++blend) {
+                R_DrawState *state = &states[made];
+                *state = R_DrawStateFromMaterial(&material);
+                state->depth_test = depth[d][0];
+                state->depth_write = depth[d][1];
+                state->cull_mode = cull;
+                state->blend_mode = blend;
+                R_Pass pass;
+                R_PassInit(&pass);
+                pass.clear_flags = made == 0 ? R_CLEAR_ALL : 0;
+                memcpy(pass.clear_color, black, sizeof black);
+                pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
+                pass.mesh = mesh;
+                pass.has_mesh = true;
+                pass.draw_states = state;
+                pass.draw_state_count = 1;
+                ok = R_SubmitPass(&commands, &pass);
+                ++made;
+            }
+    ok = ok && Sys_Render(&commands);
+    R_Free(&commands);
+    SDL_free(states);
+    return ok;
 }
 
 bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {

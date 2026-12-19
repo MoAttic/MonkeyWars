@@ -476,8 +476,11 @@ if(RAGE_N64COMPAT_ONLY)
                 add_executable(test_sys_audio_exit tests/sys_audio_exit/test_sys_audio_exit.c)
                 target_link_libraries(test_sys_audio_exit PRIVATE rw_native_platform rw_renderer SDL3::SDL3-static)
                 rw_warnings(test_sys_audio_exit)
-                add_executable(probe_sys_frames EXCLUDE_FROM_ALL tests/sys_audio_exit/probe_sys_frames.c)
+                add_executable(probe_sys_frames tests/sys_audio_exit/probe_sys_frames.c)
                 target_link_libraries(probe_sys_frames PRIVATE rw_native_platform rw_renderer SDL3::SDL3-static)
+                add_test(NAME sys_pipeline_prewarm COMMAND probe_sys_frames)
+                set_tests_properties(sys_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 SKIP_RETURN_CODE 77
+                    ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
                 add_test(NAME sys_audio_exit COMMAND test_sys_audio_exit)
                 set_tests_properties(sys_audio_exit PROPERTIES LABELS unit TIMEOUT 30
                     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")

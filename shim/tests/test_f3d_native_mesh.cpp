@@ -743,7 +743,8 @@ int main(int argc, char** argv)
                 style.combine_w1 = word.w1;
                 // The game runs these in two cycle mode, where the second cycle's equation counts. In one cycle mode the
                 // interpreter reads the first cycle alone.
-                style.other_h = 0x00100000u;
+                // The word that repeats its equation in both cycles is the one cycle form.
+                style.other_h = word.w0 == 0xFC309661u ? 0u : 0x00100000u;
                 style.extra.push_back({0xFA000000u, 0xC87A3CFFu}); // primitive colour
                 style.extra.push_back({0xFB000000u, 0x2850B4C8u}); // environment colour
                 const unsigned before = (unsigned)R_RegistryTextureCount();

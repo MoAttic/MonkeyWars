@@ -557,6 +557,16 @@ target_include_directories(rw_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINA
 target_link_libraries(rw_platform PUBLIC rage_options PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
 rw_warnings(rw_platform)
 rage_add_crash_library(SDL3::SDL3-static)
+if(BUILD_TESTING)
+    # Native draws through the GPU backend, read back from the frame. It needs a Vulkan device, so it carries the gpu
+    # label and not the unit one. SDL's offscreen video driver gives it a window without a display.
+    add_executable(test_native_gpu tests/renderer/test_native_gpu.c)
+    target_link_libraries(test_native_gpu PRIVATE rw_renderer rw_platform)
+    rw_warnings(test_native_gpu)
+    add_test(NAME renderer_native_gpu COMMAND test_native_gpu "${CMAKE_CURRENT_BINARY_DIR}/native-gpu")
+    set_tests_properties(renderer_native_gpu PROPERTIES LABELS gpu
+        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
+endif()
 option(RAGE_N64COMPAT "Build the N64 compat shim target" OFF)
 if(RAGE_DECOMP_SRC)
     set(RAGE_N64COMPAT ON)

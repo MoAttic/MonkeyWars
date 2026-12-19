@@ -689,6 +689,16 @@ bool Sys_Render(const R_CommandList *commands) {
                                                 ? 0.0f
                                                 : (p_desc->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f
                                                                                            : 1.0f);
+                /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the
+                 * three point filter in the shader over a point sample, or by point. */
+                uint32_t sampler_filter = state.sampler.filter;
+                float three_point = 0.0f;
+                if (sampler_filter == R_FILTER_LINEAR && p_desc->texture_filter == R_TEXFILTER_THREE_POINT) {
+                    sampler_filter = R_FILTER_NEAREST;
+                    three_point = 1.0f;
+                } else if (p_desc->texture_filter == R_TEXFILTER_POINT) {
+                    sampler_filter = R_FILTER_NEAREST;
+                }
                 const float uniforms[12] = {
                     state.alpha_cutoff,
                     state.alpha_compare == R_ALPHA_COMPARE_THRESHOLD ? 1.0f : 0.0f,
@@ -699,7 +709,7 @@ bool Sys_Render(const R_CommandList *commands) {
                     p_desc->fog.color[2],
                     fog_mode_flag,
                     (float)state.combiner_mode,
-                    0.0f,
+                    three_point,
                     0.0f,
                     0.0f};
                 SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
@@ -711,7 +721,7 @@ bool Sys_Render(const R_CommandList *commands) {
                 const SDL_GPUTextureSamplerBinding binding = {
                     .texture = texture,
                     .sampler =
-                        samplers[state.sampler.wrap_u][state.sampler.wrap_v][state.sampler.filter]};
+                        samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter]};
                 SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
             }

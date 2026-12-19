@@ -9,11 +9,6 @@ a guest display list. Nothing here has a fixed count. Storage grows with the fra
 - `r_native.h` is the Quake 3 style API below. `r_native.c` holds the registry.
 - `r_ui.h` builds 2D meshes and text. `r_frame.h` prepares viewports, scissors and light for a view.
 - `shim/render/native_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
-- `shim/render/native_place.h` places a native 2D rectangle on a widescreen picture by the rules the interpreter uses
-  for its own rectangles, so a native fill lands where the guest fill would. Both call it.
-
-- `native_ui.h` makes the texture packet of a menu image (N64C_NATIVE_UI=1). `native_ui_place.h` places it on any
-  target size and shape, in float math with no size cap.
 
 ## The API
 
@@ -64,14 +59,16 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 
 ## Extracting a guest list
 
-`shim/render/native_extract.c` decodes a translated guest display list once into stored native draws, and the game draws
-them from the store every frame. `shim/tests/test_f3d_native_mesh.cpp` proves it against the interpreter: shading, cull,
-depth order and alpha blend draw the same pixels as the guest list, and so do point sampled textures under the texel
-times shade combiner, apart from a border row of texels. The interpreter's own smoothing is off in that test, and a
-bilinear list is not proven. A list with fog, lighting, texture generation or a combiner
-other than texel times shade or shade alone is refused, and the game keeps drawing it as guest GBI.
+`shim/render/native_extract.c` decodes a translated guest list once into stored native draws. Its test against the
+interpreter shows shading, cull, depth, alpha blend, fog and point sampled textures draw the same pixels. A list with
+lighting, texture generation, a call, the blend colour blender or an unmodelled combiner is refused and stays GBI.
+
+## The standalone backend
+
+`R_NativeBuildPasses` makes passes for `Sys_Render` (SDL_GPU), with no interpreter: matrices folded with depth moved
+to GPU clip, viewport, scissor and fog per draw. Upload the registry table with `R_NativeBuildResources` when
+`table_changed`. A pass picks the hardware, N64 three point or point filter. `test_native_gpu.c` reads pixels back.
 
 ## Not done yet
 
-`Sys_Render` (SDL_GPU) draws `R_CommandList` with the textures given to `Sys_SetRenderResources`. It does not yet
-draw registry textures. The live game path is the interpreter's GL draw above.
+The backend refuses draws that need the guest's matrices or dynamic lights, and a new texture re-uploads the table.

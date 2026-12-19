@@ -85,6 +85,9 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `trials-1p-cathedral-preview`: the CATHEDRAL trial (catalog row 4) won on a fresh profile, so its results open on the
   Results model preview with the reward model and badge. The match ends under the preview, the frontend keeps drawing
   it, and the results are left for the trial catalog.
+- `trials-1p-boss-bastille`, `-mantid`, `-fight` and `-talset`: the boss trials on CATHEDRAL, WAREHOUSE, AMPHITHEATER
+  and STARLIGHT (stage opponent kinds 12 to 15, placed by Stage_PlaceStageOpponents). Each waits for its kind, fights
+  measured, wins and leaves the results. The report's `boss` entry lists the kinds placed.
 - `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.

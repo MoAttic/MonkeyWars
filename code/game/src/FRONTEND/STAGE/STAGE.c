@@ -10,6 +10,9 @@
 #include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "FRONTEND/SCREEN.H"
+#if __SIZEOF_POINTER__ > 4
+#include "PORT/NATIVE_HARNESS.H"
+#endif
 
 /* Prepares a match: stops the current screen, starts screen 2, resets the eight player status
    records (clearing bytes 0x94 and 0x95 and, for human slots, the team byte 0x92) while counting
@@ -289,6 +292,10 @@ void Stage_PlaceStageOpponents(void) {
             }
             break;
         }
+#if __SIZEOF_POINTER__ > 4
+        NativeHarness_NoteStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i][0],
+                                        game->playerSettings[slot].controlMode, match->m_nBastilleShield);
+#endif
     }
 }
 /* guest layout checks: tools/ci/gen_guest_checks.py */

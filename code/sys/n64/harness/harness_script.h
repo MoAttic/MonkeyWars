@@ -23,6 +23,7 @@ typedef struct {
     int screen_w, screen_h; /* the size of the game's screen, which its video mode sets; 0 while unknown */
     /* The match the game last said it seated (NativeHarness_NoteMatch), whoever asked for it. */
     int seated_known, seated_humans, seated_bots, seated_level, seated_kind;
+    unsigned boss_kinds;    /* bit (kind - HARNESS_BOSS_KIND_FIRST) for each stage opponent kind 12 to 15 the match placed */
 } HarnessView;
 
 typedef enum { HARNESS_RUNNING, HARNESS_PASSED, HARNESS_FAILED } HarnessStatus;
@@ -65,7 +66,11 @@ void harness_combat_pad(int pad, long poll, HarnessPad *out);
 int harness_script_visited(const HarnessScript *script, int owner);
 /* Steps written as words, for a scenario authored or explored without a rebuild (--harness-steps). Each word is one step:
  *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
+<<<<<<< HEAD
  *   mark  same  shot=N  seated   (a console line has spaces: scenarios in the catalog carry them as the note of a console step)
+=======
+ *   mark  same  shot=N  boss=K (K is a stage opponent kind 12 to 15)
+>>>>>>> 78cc02f (test(harness): add automated trials boss battle scenarios and opponent checks)
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask (1 pad 1, F all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */
 int harness_steps_parse(const char *text, HarnessStep *steps, int max, int *bad);

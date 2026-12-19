@@ -270,7 +270,7 @@ static void test_script(void)
     };
     HarnessScenario advance = *results;
     advance.steps = advance_steps;
-    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+    HarnessView prompt = {HARNESS_OWNER_CHOICE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
     unsigned held = 0;
     int taps = 0, after = 0;
     harness_script_begin(&script, &advance);
@@ -316,7 +316,7 @@ static void test_script(void)
     };
     HarnessScenario level = *results;
     level.steps = level_steps;
-    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0, 0, 0, 0, 0, 0, 0, 0};
+    HarnessView playing = {HARNESS_OWNER_NONE, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     harness_script_begin(&script, &level);
     for (int i = 0; i < 10; ++i) harness_script_poll(&script, &playing, pads);
     CHECK(script.status == HARNESS_RUNNING, "another level waits");
@@ -388,7 +388,7 @@ static void fake_pause_step(FakePause *g, HarnessScript *s, const HarnessPad pad
             s->match_requested = 0;
             g->view.owner = HARNESS_OWNER_OPTIONS_TRANSITION;
         } else if (g->view.owner == HARNESS_OWNER_OPTIONS_TRANSITION && (pressed & HARNESS_A)) {
-            g->view = (HarnessView){HARNESS_OWNER_NONE, 1, 3, 480, 360, 0, 0, 0, 0, 0};
+            g->view = (HarnessView){HARNESS_OWNER_NONE, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0};
         }
         return;
     }
@@ -484,7 +484,7 @@ static void test_pause_screen_size(void)
     };
     HarnessScenario late = *pause;
     late.steps = late_steps;
-    HarnessView view = {HARNESS_OWNER_PAUSE_ROOT, 1, 3, 480, 360, 0, 0, 0, 0, 0};
+    HarnessView view = {HARNESS_OWNER_PAUSE_ROOT, 1, 3, 480, 360, 0, 0, 0, 0, 0, 0};
     harness_script_begin(&script, &late);
     for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) {
         view.screen_w = i >= 2 && i < 25 ? 284 : 480;
@@ -519,6 +519,81 @@ static void test_pause_screen_size(void)
           "screen and shot words (bad %d)", bad);
     CHECK(harness_steps_parse("shot=-1", steps, 8, &bad) == -1 && harness_steps_parse("mark=1", steps, 8, &bad) == -1,
           "bad screen and shot words");
+}
+
+/* The boss step waits for a stage opponent kind in a running match, and times out when it never comes. */
+static void test_boss_step(void)
+{
+    static const HarnessStep boss_steps[] = {
+        {HARNESS_STEP_BOSS, 1, 0, HARNESS_BOSS_BOSS, 50, "boss"},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end"},
+    };
+    const HarnessScenario *base = harness_scenario_find("trials-1p-win");
+    CHECK(base != NULL, "base scenario");
+    if (!base) return;
+    HarnessScenario scenario = *base;
+    scenario.steps = boss_steps;
+    HarnessScript script;
+    HarnessPad pads[HARNESS_PADS];
+    /* Another kind, or the right kind with no match running, does not reach it. */
+    HarnessView view = {HARNESS_OWNER_NONE, 1, 4, 0, 0, 0, 0, 0, 0, 0, 1u << (HARNESS_BOSS_MANTID - HARNESS_BOSS_KIND_FIRST)};
+    harness_script_begin(&script, &scenario);
+    for (int i = 0; i < 10; ++i) harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_RUNNING, "another kind waits");
+    view.boss_kinds = 1u << (HARNESS_BOSS_BOSS - HARNESS_BOSS_KIND_FIRST);
+    view.match = 0;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_RUNNING, "no match, no boss");
+    view.match = 1;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_PASSED, "boss reached: %s", script.failure);
+    view.boss_kinds = 0;
+    harness_script_begin(&script, &scenario);
+    for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "never came"), "boss timeout: %s", script.failure);
+
+    /* The four Trials boss scenarios: each starts its own level, waits for its opponent kind, measures the fight, wins
+     * through the score limit path and reaches the trial results, in that order. */
+    static const struct {
+        const char *id;
+        int level, kind;
+    } bosses[] = {
+        {"trials-1p-boss-bastille", HARNESS_LEVEL_CATHEDRAL, HARNESS_BOSS_BASTILLE},
+        {"trials-1p-boss-mantid", HARNESS_LEVEL_WAREHOUSE, HARNESS_BOSS_MANTID},
+        {"trials-1p-boss-fight", HARNESS_LEVEL_AMPHITHEATER, HARNESS_BOSS_BOSS},
+        {"trials-1p-boss-talset", HARNESS_LEVEL_STARLIGHT, HARNESS_BOSS_TALSET},
+    };
+    for (size_t b = 0; b < sizeof bosses / sizeof bosses[0]; ++b) {
+        const HarnessScenario *s = harness_scenario_find(bosses[b].id);
+        CHECK(s && s->priority == 1 && s->gated && s->suite == HARNESS_SUITE_GAMEPLAY, "%s in the default set", bosses[b].id);
+        if (!s) continue;
+        CHECK(s->match.level == bosses[b].level && s->match.humans == 1, "%s match", s->id);
+        int level_at = -1, boss_at = -1, measure_at = -1, win_at = -1, results_at = -1, boss_steps = 0;
+        const int count = (int)harness_scenario_steps(s);
+        for (int i = 0; i < count; ++i) {
+            const HarnessStep *step = &s->steps[i];
+            if (step->kind == HARNESS_STEP_LEVEL && step->arg == bosses[b].level) level_at = i;
+            if (step->kind == HARNESS_STEP_BOSS) {
+                boss_at = i;
+                boss_steps += step->arg == bosses[b].kind;
+            }
+            if (step->kind == HARNESS_STEP_MEASURE) measure_at = i;
+            if (step->kind == HARNESS_STEP_END_ROUND && step->arg == NATIVE_HARNESS_END_WIN) win_at = i;
+            if (step->kind == HARNESS_STEP_OWNER && step->arg == HARNESS_OWNER_TRIAL_RESULTS) results_at = i;
+        }
+        CHECK(boss_steps == 1, "%s waits for its kind %d", s->id, bosses[b].kind);
+        CHECK(level_at >= 0 && level_at < boss_at && boss_at < measure_at && measure_at < win_at && win_at < results_at,
+              "%s order level %d boss %d measure %d win %d results %d", s->id, level_at, boss_at, measure_at, win_at,
+              results_at);
+    }
+
+    HarnessStep steps[8];
+    int bad = -1;
+    CHECK(harness_steps_parse("boss=14", steps, 8, &bad) == 1 && steps[0].kind == HARNESS_STEP_BOSS &&
+              steps[0].arg == HARNESS_BOSS_BOSS,
+          "boss word");
+    CHECK(harness_steps_parse("boss=11", steps, 8, &bad) == -1 && harness_steps_parse("boss=16", steps, 8, &bad) == -1,
+          "boss word outside kinds 12 to 15");
 }
 
 static void test_runner_list(const char *floors_path, int argc, char **ids)
@@ -748,7 +823,7 @@ static void test_console_steps(void)
     scenario.steps = steps;
     HarnessScript script;
     HarnessPad pads[HARNESS_PADS];
-    HarnessView view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+    HarnessView view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
     harness_script_begin(&script, &scenario);
     harness_script_poll(&script, &view, pads);
     CHECK(script.console_requested && !strcmp(script.console_text, "mode fragtag") && script.step == 0,
@@ -790,7 +865,7 @@ static void test_console_steps(void)
     /* No match ever seated is a timeout naming it. */
     harness_script_begin(&script, &scenario);
     script.step = 2;
-    HarnessView none = {HARNESS_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+    HarnessView none = {HARNESS_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
     for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &none, pads);
     CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "seated no match"), "never seated: %s", script.failure);
     /* A line nobody takes is a failure, not a hang. */
@@ -818,6 +893,7 @@ int main(int argc, char **argv)
     test_frozen();
     test_script();
     test_pause_screen_size();
+    test_boss_step();
     int defaults = argc - 2;
     for (int i = 2; i < argc; ++i)
         if (!strcmp(argv[i], "--permutations")) defaults = i - 2;

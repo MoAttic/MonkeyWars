@@ -85,6 +85,8 @@ static int parse_step(const char *word, HarnessStep *step)
         step->kind = HARNESS_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
     } else if (!strcmp(key, "shot") && a >= 0 && a < 1000) {
         step->kind = HARNESS_STEP_SHOT, step->arg = (int32_t)a, step->polls = 600;
+    } else if (!strcmp(key, "boss") && a >= HARNESS_BOSS_KIND_FIRST && a < HARNESS_BOSS_KIND_FIRST + HARNESS_BOSS_KINDS) {
+        step->kind = HARNESS_STEP_BOSS, step->arg = (int32_t)a, step->polls = 6000;
     } else if (a <= 0) {
         return 0;
     } else if (!strcmp(key, "idle")) {
@@ -250,6 +252,15 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
                 continue;
             }
             if (++script->step_poll > step->polls) fail(script, step, view, "timed out");
+            return;
+        }
+        case HARNESS_STEP_BOSS: {
+            const int bit = step->arg - HARNESS_BOSS_KIND_FIRST;
+            if (bit >= 0 && bit < HARNESS_BOSS_KINDS && view->match && ((view->boss_kinds >> bit) & 1u)) {
+                next(script);
+                continue;
+            }
+            if (++script->step_poll > step->polls) fail(script, step, view, "the stage opponent kind never came,");
             return;
         }
         case HARNESS_STEP_SCREEN_MARK:

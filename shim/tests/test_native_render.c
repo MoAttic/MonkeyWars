@@ -272,6 +272,23 @@ int main(void) {
                   list.passes[0].mesh.vertices[0].position[0] == 2.0f * 160.0f / 640.0f - 1.0f,
               "a placed sprite takes the edges the placement gave");
         n64c_native_render_set_place(NULL);
+
+        /* A sprite that shrinks its texture is drawn from the box filtered mean, not two texels a pixel. */
+        static const uint8_t stripes[16] = {0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+        const uint32_t stripe_id = n64c_native_texture_register(2, 2, stripes);
+        N64cNativeSprite shrunk = {.texture = stripe_id, .left = 10, .top = 20, .right = 10.5f, .bottom = 20.5f,
+                                   .u0 = 0, .v0 = 0, .u1 = 2, .v1 = 2, .r = 255, .g = 255, .b = 255, .a = 255,
+                                   .linear = true, .ref_width = 320, .ref_height = 240};
+        check(n64c_native_render_build_sprite_list(&shrunk, 640, 480, &scratch, &list, NULL) &&
+                  list.passes[0].mesh.textures[0].width == 1 && list.passes[0].mesh.textures[0].height == 1 &&
+                  (list.passes[0].mesh.textures[0].rgba8[0] == 127 || list.passes[0].mesh.textures[0].rgba8[0] == 128) &&
+                  list.passes[0].mesh.textures[0].rgba8[3] == 255,
+              "a sprite that shrinks its texture draws the box filtered mean");
+        shrunk.right = 30;
+        shrunk.bottom = 40;
+        check(n64c_native_render_build_sprite_list(&shrunk, 640, 480, &scratch, &list, NULL) &&
+                  list.passes[0].mesh.textures[0].width == 2,
+              "a sprite that does not shrink keeps its own texture");
     }
     R_Free(&list);
     n64c_native_render_scratch_release(&scratch);

@@ -6,6 +6,7 @@
 #include "gfx/n64c_dl.h"
 #include "render/native_extract.h"
 #include "gfx/n64c_dl_tags.h"
+#include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -312,6 +313,7 @@ void n64c_native_render_scratch_release(N64cNativeRenderScratch *scratch) {
     free(scratch->indices);
     free(scratch->materials);
     free(scratch->batches);
+    free(scratch->minified);
     memset(scratch, 0, sizeof(*scratch));
 }
 
@@ -572,6 +574,57 @@ size_t n64c_native_texture_count(void) {
     return count;
 }
 
+/* A box filter over the texture area u0,v0 to u1,v1 (texels) into out_w by out_h texels: each output texel is the mean of
+ * the source it covers, with the fractional edges weighted by their coverage and colour weighted by alpha. The renderer
+ * samples two texels a pixel and has no mip chain, so a sprite that shrinks its texture many times would show stripes
+ * the cartridge's picture averages away. The result is in the scratch. False when memory runs out. */
+static bool box_minify(N64cNativeRenderScratch *scratch, const R_Texture *tex, float u0, float v0, float u1, float v1,
+                       uint32_t out_w, uint32_t out_h) {
+    if (out_w == 0 || out_h == 0 || (size_t)out_w > SIZE_MAX / 4u / (size_t)out_h)
+        return false;
+    const size_t bytes = (size_t)out_w * (size_t)out_h * 4u;
+    if (scratch->minified_capacity < bytes) {
+        uint8_t *grown = realloc(scratch->minified, bytes);
+        if (!grown)
+            return false;
+        scratch->minified = grown;
+        scratch->minified_capacity = bytes;
+    }
+    const float du = (u1 - u0) / (float)out_w, dv = (v1 - v0) / (float)out_h;
+    for (uint32_t j = 0; j < out_h; ++j) {
+        const float y0 = v0 + (float)j * dv, y1 = y0 + dv;
+        const int ty0 = (int)floorf(y0), ty1 = (int)ceilf(y1);
+        for (uint32_t i = 0; i < out_w; ++i) {
+            const float x0 = u0 + (float)i * du, x1 = x0 + du;
+            const int tx0 = (int)floorf(x0), tx1 = (int)ceilf(x1);
+            double sum_w = 0.0, sum_a = 0.0, sum_c[3] = {0.0, 0.0, 0.0};
+            for (int ty = ty0; ty < ty1; ++ty) {
+                const float wy = fminf((float)(ty + 1), y1) - fmaxf((float)ty, y0);
+                if (wy <= 0.0f)
+                    continue;
+                const uint32_t cy = (uint32_t)(ty < 0 ? 0 : ty >= (int)tex->height ? (int)tex->height - 1 : ty);
+                for (int tx = tx0; tx < tx1; ++tx) {
+                    const float wx = fminf((float)(tx + 1), x1) - fmaxf((float)tx, x0);
+                    if (wx <= 0.0f)
+                        continue;
+                    const uint32_t cx = (uint32_t)(tx < 0 ? 0 : tx >= (int)tex->width ? (int)tex->width - 1 : tx);
+                    const uint8_t *px = tex->rgba8 + ((size_t)cy * tex->width + cx) * 4u;
+                    const double weight = (double)wx * (double)wy;
+                    sum_w += weight;
+                    sum_a += weight * px[3];
+                    for (int c = 0; c < 3; ++c)
+                        sum_c[c] += weight * px[3] * px[c];
+                }
+            }
+            uint8_t *out = scratch->minified + ((size_t)j * out_w + i) * 4u;
+            for (int c = 0; c < 3; ++c)
+                out[c] = sum_a > 0.0 ? (uint8_t)(sum_c[c] / sum_a + 0.5) : 0;
+            out[3] = sum_w > 0.0 ? (uint8_t)(sum_a / sum_w + 0.5) : 0;
+        }
+    }
+    return true;
+}
+
 static _Atomic(N64cNativePlaceFn) g_sprite_place;
 
 void n64c_native_render_set_place(N64cNativePlaceFn place) { atomic_store(&g_sprite_place, place); }
@@ -611,10 +664,25 @@ bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32
                           .y = sprite->top * sy,
                           .width = (sprite->right - sprite->left) * sx,
                           .height = (sprite->bottom - sprite->top) * sy};
-    const R_UIRect src = {.x = sprite->u0,
-                          .y = sprite->v0,
-                          .width = sprite->u1 - sprite->u0,
-                          .height = sprite->v1 - sprite->v0};
+    R_UIRect src = {.x = sprite->u0,
+                    .y = sprite->v0,
+                    .width = sprite->u1 - sprite->u0,
+                    .height = sprite->v1 - sprite->v0};
+    /* A sprite that shrinks its texture is drawn from a box filtered copy at the size it lands, so it shows the
+     * average the picture shows and not two texels a pixel. An axis that does not shrink keeps its texels. */
+    const float shrink_x = dst.width > 0.0f ? src.width / dst.width : 1.0f;
+    const float shrink_y = dst.height > 0.0f ? src.height / dst.height : 1.0f;
+    if (shrink_x > 1.0f || shrink_y > 1.0f) {
+        const long want_w = lroundf(shrink_x > 1.0f ? dst.width : src.width);
+        const long want_h = lroundf(shrink_y > 1.0f ? dst.height : src.height);
+        const uint32_t out_w = want_w < 1 ? 1u : (uint32_t)want_w, out_h = want_h < 1 ? 1u : (uint32_t)want_h;
+        if (box_minify(scratch, &image, src.x, src.y, src.x + src.width, src.y + src.height, out_w, out_h)) {
+            image.width = out_w;
+            image.height = out_h;
+            image.rgba8 = scratch->minified;
+            src = (R_UIRect){.x = 0.0f, .y = 0.0f, .width = (float)out_w, .height = (float)out_h};
+        }
+    }
     const R_UIPaint paint = {.rgba = {(float)sprite->r / 255.0f, (float)sprite->g / 255.0f,
                                       (float)sprite->b / 255.0f, (float)sprite->a / 255.0f},
                              .wrap_u = R_WRAP_CLAMP,

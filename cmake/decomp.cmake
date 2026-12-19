@@ -682,12 +682,8 @@ function(rage_game target install)
         set(harness_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/harness")
         target_sources(${target} PRIVATE "${harness_dir}/harness.c" "${harness_dir}/harness_catalog.c"
             "${harness_dir}/harness_script.c" "${harness_dir}/harness_stats.c" "${decomp_adapter}/replay_boot_off.c")
-        # The native shadow of a harness run (N64C_NATIVE_SHADOW=1): the standalone backend beside the interpreter.
-        if(TARGET rw_renderer AND TARGET rw_shadow_platform AND NOT ANDROID)
-            target_sources(${target} PRIVATE "${harness_dir}/native_shadow_host.c")
-            target_link_libraries(${target} PRIVATE rw_shadow_platform)
-            target_link_libraries(${target} PRIVATE rw_renderer)
-        endif()
+        # What the native renderer drew last and the size of its target, for the harness's report.
+        target_sources(${target} PRIVATE "${harness_dir}/native_shadow_host.c")
         if(WIN32)
             target_link_libraries(${target} PRIVATE psapi)
         endif()
@@ -760,6 +756,14 @@ function(rage_game target install)
     # Original calls to the 64-bit division helpers of the compiler runtime bind to static host libgcc
     # (the shared libgcc_s of a C++ link does not export all of them).
     # The archive follows the closure objects and precedes the platform libraries its members call.
+    # The native host (render/native_host.h) runs on the platform's window, input and video: rw_native_platform on the
+    # desktop, and on Android the shell's own Sys sources (packaging/android/android.cmake).
+    set(native_platform)
+    if(TARGET rw_native_platform)
+        set(native_platform rw_native_platform)
+    endif()
+    # n64c_fast3d stays in the link only for the HUD, panel, border and menu tag calls the game makes
+    # (n64c_f3d_hud_begin and its kin), until native_markers.c takes them over. Nothing in the boot draws with it.
     if(RAGE_NO_SDK_AUDIO)
         if(ANDROID)
             target_link_libraries(${target} PRIVATE ${install}
@@ -768,12 +772,12 @@ function(rage_game target install)
         else()
             target_link_libraries(${target} PRIVATE ${install}
                 "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
-                n64compat n64c_fast3d gcc)
+                n64compat n64c_fast3d ${native_platform} gcc)
         endif()
     elseif(ANDROID)
         target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat n64c_fast3d)
     else()
-        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat n64c_fast3d gcc)
+        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat n64c_fast3d ${native_platform} gcc)
     endif()
     if(TARGET rw_renderer)
         target_link_libraries(${target} PRIVATE rw_renderer)

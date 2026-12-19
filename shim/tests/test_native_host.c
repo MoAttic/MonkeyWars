@@ -128,6 +128,8 @@ int main(void) {
     check(n64c_native_host_capture_read(host, &rgb, &cw, &ch) && rgb && cw == 2 && ch == 2, "the armed capture reads");
     n64c_native_host_free_capture(host, rgb);
     check(n64c_native_host_capture_rgba(host, big, 4, 4) && big[0] == pixels[0], "the armed capture reads as pixels");
+    check(n64c_native_host_capture_file(host, "shot.ppm") && !strcmp(host_fake.capture_path, "shot.ppm"),
+          "the last picture goes to a file through the platform");
     check(!n64c_native_host_capture_pending(host), "no capture is pending");
     host_fake.capture_pending = true;
     check(n64c_native_host_capture_pending(host), "a pending capture is reported");

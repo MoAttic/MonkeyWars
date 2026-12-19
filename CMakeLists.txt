@@ -464,9 +464,9 @@ if(RAGE_N64COMPAT_ONLY)
                 add_subdirectory(tests/slot_panel)
             endif()
         endif()
-        # The native backend a harness run draws beside the interpreter (N64C_NATIVE_SHADOW=1), 64 bit hosts only. The
-        # game's own platform here is rw_n64_platform (sys_file.c), so this holds the window, input, audio and video units.
-        if(NOT RAGE_N64COMPAT_M32 AND TARGET rw_cpu_budget)
+        # The platform the boot frame loop runs on (render/native_host.h): the window, input, audio and video units of the
+        # native backend. The game's own platform here is rw_n64_platform (sys_file.c).
+        if(TARGET rw_cpu_budget)
             find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
             set(shadow_shader_headers)
             foreach(stage vert frag)
@@ -480,16 +480,16 @@ if(RAGE_N64COMPAT_ONLY)
                     DEPENDS "code/sys/shaders/triangle.${stage}" cmake/embed.cmake VERBATIM)
                 list(APPEND shadow_shader_headers "${output}")
             endforeach()
-            add_library(rw_shadow_platform STATIC code/sys/sys_core.c code/sys/sys_input.c code/sys/sys_audio.c
+            add_library(rw_native_platform STATIC code/sys/sys_core.c code/sys/sys_input.c code/sys/sys_audio.c
                 code/sys/sys_video.c ${shadow_shader_headers})
-            target_include_directories(rw_shadow_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-            target_compile_features(rw_shadow_platform PUBLIC c_std_23)
-            target_link_libraries(rw_shadow_platform PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
-            rw_warnings(rw_shadow_platform)
+            target_include_directories(rw_native_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+            target_compile_features(rw_native_platform PUBLIC c_std_23)
+            target_link_libraries(rw_native_platform PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
+            rw_warnings(rw_native_platform)
             # The Sys video settings, window modes and event hook with no window or device (tests/sys_hooks).
             if(BUILD_TESTING)
                 add_executable(test_sys_hooks tests/sys_hooks/test_sys_hooks.c)
-                target_link_libraries(test_sys_hooks PRIVATE rw_shadow_platform rw_n64_platform rw_renderer SDL3::SDL3-static)
+                target_link_libraries(test_sys_hooks PRIVATE rw_native_platform rw_n64_platform rw_renderer SDL3::SDL3-static)
                 rw_warnings(test_sys_hooks)
                 add_test(NAME sys_hooks COMMAND test_sys_hooks)
                 set_tests_properties(sys_hooks PROPERTIES LABELS unit

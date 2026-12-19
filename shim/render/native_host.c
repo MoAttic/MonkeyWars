@@ -385,6 +385,10 @@ bool n64c_native_host_capture_rgba(N64cNativeHost *host, uint32_t *rgba, uint32_
     return true;
 }
 
+bool n64c_native_host_capture_file(N64cNativeHost *host, const char *path) {
+    return host && path && host->have_picture && n64c_native_present_capture(host->present, path);
+}
+
 bool n64c_native_host_capture_pending(N64cNativeHost *host) {
     return host && host->sys.capture_pending && host->sys.capture_pending();
 }

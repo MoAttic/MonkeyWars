@@ -11,7 +11,7 @@
  * offscreen live run (no visible window). Applies to the next n64c_boot_frame_start. */
 void n64c_boot_frame_host(const char *shaders,const char *settings,int offscreen);
 /* Frame-rate unlock (--fps-unlock, N64C_FPS_UNLOCK=1): between two game frames the live loop draws the scene again with
- * its matrices moved part of the way (n64c_f3d_interp_draw) and presents that, as fast as the cap allows, instead of
+ * its matrices moved part of the way (n64c_native_host_interp_draw) and presents that, as fast as the cap allows, instead of
  * showing the VI's picture once per retrace. Enhanced can replay at 60 Hz when the game draws less often.
  * Lower fixed caps use the VI picture. Both editions pace the pictures with the same slots (frame.c).
  * Presentation only: the guest's clock, the VI, audio, input polls and
@@ -93,16 +93,6 @@ void n64c_frame_virtual_clock(unsigned picture_hz);
 /* The commands the display list walker made for the tasks (G_MODIFYVTX and lines become lists of their own). The
  * renderer runs them besides the commands the game wrote. */
 unsigned long long n64c_boot_frame_gbi_generated(void);
-/* The draws by cause (n64c_f3d.h n64c_f3d_flush_causes), seventeen of them: counts for texture rectangles, all for
- * every draw. */
-void n64c_boot_frame_flush_causes(unsigned long long counts[17], unsigned long long all[17]);
-/* The texture switches that cut a batch (n64c_f3d.h n64c_f3d_texture_switches). */
-void n64c_boot_frame_texture_switches(unsigned long long out[8]);
-/* The renderer's commands by slot (n64c_f3d.h n64c_f3d_opcode_times): the nanoseconds spent, the commands run, the
- * draws submitted and their triangles. All zero unless the environment sets N64C_OPCODE_TIMING before the renderer
- * opens. */
-void n64c_boot_frame_gbi_times(unsigned long long ns[512],unsigned long long calls[512],unsigned long long flushes[512],
-                               unsigned long long flush_tris[512]);
 /* The same commands by opcode, as the game wrote them: what a slice that converts a draw lowers. */
 void n64c_boot_frame_gbi_ops(unsigned long long ops[256]);
 void n64c_boot_frame_close(void);
@@ -115,15 +105,25 @@ typedef struct {
     void (*frame_done)(void);
 } N64cCrashTelemetryHooks;
 void n64c_boot_frame_set_telemetry(const N64cCrashTelemetryHooks *hooks);
-/* The native present run beside the interpreter (render/native_shadow.h), for a harness run. task is called with each
- * graphics task the interpreter drew: the N64cGfxMem it read and the list's address. capture is called with the path of
- * each picture the harness writes, to write the native picture beside it. Either may be NULL. The hooks are plain calls
- * so this module needs nothing of the renderer, and a run with none installed is exactly as before. */
+/* The game's input, started with the window and fed its events (shim/input/n64c_input.h). start is called with 1 for a run
+ * with no display and returns 0 when the input could not start. event gets each window event as the platform raised it.
+ * update is called once a poll while the window is shown, pause and resume when the window leaves and returns to the
+ * front, and stop as the window closes. Any of them may be NULL. Before n64c_boot_frame_start. NULL removes them. */
 typedef struct {
-    void (*task)(const void *gfx_mem,u32 dl);
-    int (*capture)(const char *shot_path);
-} N64cFrameNativeHooks;
-void n64c_boot_frame_set_native(const N64cFrameNativeHooks *hooks);
+    int (*start)(int headless);
+    void (*stop)(void);
+    void (*event)(const void *event);
+    void (*update)(void);
+    void (*pause)(void);
+    void (*resume)(void);
+} N64cFrameInputHooks;
+void n64c_boot_frame_set_input(const N64cFrameInputHooks *hooks);
+/* The platform the native host runs on: the real one by default, or a table a test hands in (render/native_host.h). Before
+ * n64c_boot_frame_start. NULL goes back to the real one. */
+struct N64cHostSys;
+void n64c_boot_frame_set_sys(const struct N64cHostSys *sys);
+/* The renderer the platform names, empty before the window opens. */
+const char *n64c_boot_frame_renderer(void);
 /* Format active display and GPU state (renderer, window/render sizes, mode, refresh rate, scale). */
 size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap);
 #endif

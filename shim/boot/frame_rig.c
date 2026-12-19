@@ -7,7 +7,7 @@
 #include "frame.h"
 #include "frame_rig.h"
 #include "../debug/n64c_debug_switches.h"
-#include "n64c_f3d.h"
+#include "../render/native_host.h"
 #include "ui/n64c_menu.h"
 #include "../core/n64c_memory.h"
 #include "../debug/n64c_tas.h"
@@ -18,7 +18,7 @@
 #include <string.h>
 #include <time.h>
 
-#define F3D (n64c_frame_f3d())
+#define HOST (n64c_frame_native_host())
 
 /* Movie comparison shots are small: enough to see a wrong screen, cheap to write every few polls. */
 #define TAS_SHOT_WIDTH 320
@@ -33,14 +33,7 @@ void n64c_frame_rig_picture(int interpolated)
     if (!fps_trace || n64c_tas_gate_seeking()) return;
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC,&now);
-    fprintf(fps_trace,"%ld,%lld,%d",n64c_tas_poll_count(),(long long)now.tv_sec*1000000000ll+now.tv_nsec,interpolated);
-    int x,y;
-    n64c_f3d_shown_cursor(F3D,&x,&y);
-    fprintf(fps_trace,",%d,%d",x,y);
-    uint64_t tiles[N64C_TRACE_TILES_X*N64C_TRACE_TILES_Y];
-    n64c_f3d_tile_hashes(F3D,tiles);
-    for (unsigned i=0;i<N64C_TRACE_TILES_X*N64C_TRACE_TILES_Y;i++) fprintf(fps_trace,",%llx",(unsigned long long)tiles[i]);
-    fputc('\n',fps_trace);
+    fprintf(fps_trace,"%ld,%lld,%d\n",n64c_tas_poll_count(),(long long)now.tv_sec*1000000000ll+now.tv_nsec,interpolated);
 }
 void n64c_frame_rig_shot(void)
 {
@@ -50,14 +43,13 @@ void n64c_frame_rig_shot(void)
     char path[1024];
     const char *dir=n64c_tas_shot_dir();
     const int named=n64c_tas_shot_window(shot);
-    const OSViMode *mode=n64c_vi_mode();
     const u32 width=named ? N64C_VI_TICKS : TAS_SHOT_WIDTH;
-    const u32 height=named && mode ? n64c_f3d_vi_raster_height(mode->comRegs.vSync,mode->comRegs.ctrl) : TAS_SHOT_HEIGHT;
+    const u32 height=TAS_SHOT_HEIGHT;
     snprintf(path,sizeof path,"%s/poll-%06ld.ppm",dir,shot);
     if (!n64c_frame_write_presented(path,width,height)) fprintf(stderr,"n64c-tas: shot %ld failed\n",shot);
     if (named) {
         snprintf(path,sizeof path,"%s/window-%06ld.ppm",dir,shot);
-        n64c_f3d_window_shot(F3D,path);
+        (void)n64c_native_host_capture_file(HOST,path);
     }
 }
 
@@ -179,10 +171,13 @@ static unsigned long long checked,mismatched;
 static int worst,check_on;
 void n64c_frame_rig_unlock_check(int live)
 {
-    if (check_on && live && n64c_f3d_interp_draw(F3D,1.0f)) { /* debug: the machinery at alpha 1 is the game's own picture */
-        static uint32_t drawn[CHECK_W*CHECK_H],game[CHECK_W*CHECK_H];
-        int bad=n64c_f3d_interp_check(F3D,CHECK_W,CHECK_H,drawn,game);
-        if (bad>=0) {
+    /* debug: the picture the task drew, then the same frame drawn by the interpolation at alpha 1, which must match */
+    static uint32_t drawn[CHECK_W*CHECK_H],game[CHECK_W*CHECK_H];
+    if (check_on && live && n64c_native_host_read(HOST,game,CHECK_W,CHECK_H) &&
+        n64c_native_host_interp_draw(HOST,1.0f) && n64c_native_host_read(HOST,drawn,CHECK_W,CHECK_H)) {
+        int bad=0;
+        for (unsigned i=0;i<CHECK_W*CHECK_H;i++) bad+=drawn[i]!=game[i];
+        {
             checked++;
             if (bad) {
                 mismatched++;if (bad>worst) worst=bad;
@@ -256,7 +251,6 @@ void n64c_frame_rig_live_open(void)
     if (fps_trace) { fclose(fps_trace);fps_trace=NULL; }
     if (trace_path && *trace_path && (fps_trace=fopen(trace_path,"w"))) {
         fputs("poll,monotonic_ns,interpolated",fps_trace);
-        fputs(",cursor_x_quarters,cursor_y_quarters",fps_trace);
         fputc('\n',fps_trace);
     }
 }

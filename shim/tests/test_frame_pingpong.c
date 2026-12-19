@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Proves frame.c + n64c_sched.c execute graphics tasks on the host thread with zero per-tick GL context ping-pong. */
+/* Proves frame.c + n64c_sched.c execute graphics tasks on the host thread: the native host is only ever called from it. */
 #include "../boot/frame.h"
 #include "../boot/frame_rig.h"
 #include "../boot/start_options.h"
@@ -7,7 +7,7 @@
 #include "../core/n64c_memory.h"
 #include "../debug/n64c_diag.h"
 #include "../debug/n64c_tas.h"
-#include "../fast3d/n64c_f3d.h"
+#include "../render/native_host.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -32,19 +32,30 @@ static int renderer;
 static unsigned gfx_runs;
 static unsigned gfx_on_host;
 static unsigned gfx_on_guest;
-static unsigned context_bind_calls;
-static unsigned context_unbind_calls;
+static unsigned host_calls_off_thread;
 static unsigned events_polled;
+#define HOST ((N64cNativeHost *)&renderer)
 
-N64cF3d *n64c_f3d_open(const N64cF3dConfig *c)
+/* Every host call is counted when it is not made on the host thread. */
+static void on_host(void)
 {
-    (void)c;
-    renderer = 1;
-    return (N64cF3d *)&renderer;
+    if (!pthread_equal(pthread_self(), host_thread)) host_calls_off_thread++;
 }
-void n64c_f3d_close(N64cF3d *f) { (void)f; renderer = 0; }
 
-static int run_gfx(N64cF3d *f, const N64cGfxMem *m, uint32_t dl, N64cDlStats *st)
+const N64cHostSys *n64c_native_host_sys(void)
+{
+    static const N64cHostSys none;
+    return &none;
+}
+N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys, const N64cNativeHostConfig *c)
+{
+    (void)sys; (void)c;
+    renderer = 1;
+    return HOST;
+}
+void n64c_native_host_close(N64cNativeHost *f) { (void)f; renderer = 0; }
+
+int n64c_native_host_run_task(N64cNativeHost *f, const N64cGfxMem *m, uint32_t dl, N64cDlStats *st)
 {
     (void)f; (void)m; (void)dl;
     gfx_runs++;
@@ -53,132 +64,94 @@ static int run_gfx(N64cF3d *f, const N64cGfxMem *m, uint32_t dl, N64cDlStats *st
     *st = (N64cDlStats){.commands = 4};
     return 4;
 }
-int n64c_f3d_run(N64cF3d *f, const N64cGfxMem *m, uint32_t dl, N64cDlStats *st) { return run_gfx(f, m, dl, st); }
-int n64c_f3d_run_task(N64cF3d *f, const N64cGfxMem *m, uint32_t dl, uint32_t task, N64cDlStats *st)
+bool n64c_native_host_read(N64cNativeHost *f, uint32_t *out, uint32_t w, uint32_t h)
 {
-    (void)task;
-    return run_gfx(f, m, dl, st);
+    (void)f; (void)out; (void)w; (void)h;
+    return true;
 }
-int n64c_f3d_read(N64cF3d *f, uint32_t phys, uint32_t *out, uint32_t w, uint32_t h, uint32_t rows)
-{
-    (void)f; (void)phys; (void)out; (void)w; (void)h; (void)rows;
-    return 1;
-}
-void n64c_f3d_unlock(N64cF3d *f, int on) { (void)f; (void)on; }
-void n64c_f3d_group_begin(N64cF3d *f) { (void)f; }
-int n64c_f3d_group_end(N64cF3d *f) { (void)f; return 3; }
-uint64_t n64c_f3d_interp_select(N64cF3d *f, uint32_t physical, int sequence)
+void n64c_native_host_group_begin(N64cNativeHost *f) { (void)f; on_host(); }
+int n64c_native_host_group_end(N64cNativeHost *f) { (void)f; on_host(); return 3; }
+uint64_t n64c_native_host_interp_select(N64cNativeHost *f, uint32_t physical, int sequence)
 {
     (void)f; (void)sequence;
     return physical ? (uint64_t)gfx_runs + 1 : 0;
 }
-int n64c_f3d_interp_draw(N64cF3d *f, float alpha) { (void)f; (void)alpha; return 1; }
-int n64c_f3d_interp_present(N64cF3d *f) { (void)f; return 1; }
-void n64c_f3d_context_bind(N64cF3d *f, int bind)
+bool n64c_native_host_interp_draw(N64cNativeHost *f, float alpha) { (void)f; (void)alpha; on_host(); return true; }
+bool n64c_native_host_interp_present(N64cNativeHost *f) { (void)f; on_host(); return true; }
+bool n64c_native_host_info(N64cNativeHost *f, Sys_DisplayInfo *info)
 {
     (void)f;
-    if (bind) context_bind_calls++;
-    else context_unbind_calls++;
+    memset(info, 0, sizeof *info);
+    info->refresh_hz = 120.0f;
+    info->vsync_available = true;
+    info->vrr_available = true;
+    return true;
 }
-int n64c_f3d_interp_read(N64cF3d *f, uint32_t *out, uint32_t w, uint32_t h)
+bool n64c_native_host_events(N64cNativeHost *f, Sys_Input *input)
 {
-    (void)f; (void)out; (void)w; (void)h;
-    return 1;
-}
-int n64c_f3d_interp_check(N64cF3d *f, uint32_t w, uint32_t h, uint32_t *d, uint32_t *g)
-{
-    (void)f; (void)w; (void)h; (void)d; (void)g;
-    return 0;
-}
-uint32_t n64c_f3d_refresh_hz(N64cF3d *f) { (void)f; return 120; }
-int n64c_f3d_events(N64cF3d *f)
-{
-    (void)f;
+    (void)f; (void)input;
+    on_host();
     return ++events_polled <= 6;
 }
-void n64c_f3d_overlay(N64cF3d *f, const char *text, int selected_line, int max_scale)
+bool n64c_native_host_msaa_supported(N64cNativeHost *f, uint32_t samples) { (void)f; (void)samples; return false; }
+bool n64c_native_host_texture_filter(N64cNativeHost *f, int mode) { (void)f; (void)mode; return true; }
+bool n64c_native_host_msaa(N64cNativeHost *f, uint32_t samples) { (void)f; (void)samples; return true; }
+bool n64c_native_host_world_smooth(N64cNativeHost *f, int on) { (void)f; (void)on; return true; }
+bool n64c_native_host_brightness(N64cNativeHost *f, int percent) { (void)f; (void)percent; return true; }
+bool n64c_native_host_monitor(N64cNativeHost *f, uint32_t index) { (void)f; (void)index; return true; }
+bool n64c_native_host_topology(N64cNativeHost *f, Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer_text,
+                               size_t renderer_size)
 {
-    (void)f; (void)text; (void)selected_line; (void)max_scale;
+    (void)f; (void)monitors; (void)capacity; (void)renderer_text; (void)renderer_size;
+    *count = 0;
+    return true;
 }
-int n64c_f3d_is_software(const N64cF3d *f) { (void)f; return 0; }
-int n64c_f3d_last_deferred(const N64cF3d *f) { (void)f; return 0; }
-void n64c_f3d_aspect_ratio(N64cF3d *f, int mode) { (void)f; (void)mode; }
-void n64c_f3d_widescreen(N64cF3d *f, int on) { (void)f; (void)on; }
-void n64c_f3d_flush_causes(uint64_t counts[N64C_FLUSH_CAUSES], uint64_t all[N64C_FLUSH_CAUSES])
+bool n64c_native_host_display(N64cNativeHost *f, const Sys_DisplayRequest *request, float *applied, char *error, size_t capacity)
 {
-    for (int cause = 0; cause < N64C_FLUSH_CAUSES; cause++)
-        counts[cause] = all[cause] = 0;
+    (void)f; (void)error; (void)capacity;
+    *applied = request->scale;
+    return true;
 }
-void n64c_f3d_texture_switches(uint64_t out[8])
-{
-    for (int k = 0; k < 8; k++)
-        out[k] = 0;
-}
-void n64c_f3d_opcode_times(uint64_t ns[N64C_OPCODE_SLOTS], uint64_t calls[N64C_OPCODE_SLOTS],
-                           uint64_t flushes[N64C_OPCODE_SLOTS], uint64_t flush_tris[N64C_OPCODE_SLOTS])
-{
-    for (int slot = 0; slot < N64C_OPCODE_SLOTS; slot++)
-        ns[slot] = calls[slot] = flushes[slot] = flush_tris[slot] = 0;
-}
-int n64c_f3d_msaa_supported(N64cF3d *f, int samples) { (void)f; (void)samples; return 0; }
-void n64c_f3d_advanced_video(N64cF3d *f, int filter, int samples, int upscale_smooth)
-{
-    (void)f; (void)filter; (void)samples; (void)upscale_smooth;
-}
-void n64c_f3d_brightness(N64cF3d *f, int percent) { (void)f; (void)percent; }
-int n64c_f3d_monitor(N64cF3d *f, int index, char *error, size_t capacity)
-{
-    (void)f; (void)index; (void)error; (void)capacity;
-    return 1;
-}
-void n64c_f3d_topology(const N64cF3d *f, N64cOutputTopology *topology)
-{
-    (void)f;
-    memset(topology, 0, sizeof *topology);
-}
-void n64c_f3d_shown_cursor(const N64cF3d *f, int *x, int *y) { (void)f; *x = *y = -1; }
-void n64c_f3d_tile_hashes(const N64cF3d *f, uint64_t *out)
-{
-    (void)f;
-    for (unsigned i = 0; i < N64C_TRACE_TILES_X * N64C_TRACE_TILES_Y; i++) out[i] = 0;
-}
-void n64c_f3d_vi_scanout(N64cF3d *f, N64cF3dScanout scanout) { (void)f; (void)scanout; }
-int n64c_f3d_display(N64cF3d *f, int mode, uint32_t width, uint32_t height, int percent, int *effective, char *error,
-                     size_t capacity)
-{
-    (void)f; (void)mode; (void)width; (void)height; (void)error; (void)capacity;
-    *effective = percent;
-    return 1;
-}
-void n64c_f3d_sizes(const N64cF3d *f, uint32_t *ww, uint32_t *wh, uint32_t *rw, uint32_t *rh)
+bool n64c_native_host_sizes(N64cNativeHost *f, uint32_t *ww, uint32_t *wh, uint32_t *rw, uint32_t *rh)
 {
     (void)f;
     *ww = 640; *wh = 480; *rw = 640; *rh = 480;
+    return true;
 }
-void n64c_f3d_max_dimensions(const N64cF3d *f, uint32_t *mw, uint32_t *mh)
+bool n64c_native_host_max_dimensions(N64cNativeHost *f, uint32_t *mw, uint32_t *mh)
 {
     (void)f;
     if (mw) *mw = 16384;
     if (mh) *mh = 16384;
+    return true;
 }
-int n64c_f3d_vsync(N64cF3d *f, int mode) { (void)f; return mode; }
-int n64c_f3d_vrr_available(const N64cF3d *f) { (void)f; return 1; }
-int n64c_f3d_vsync_available(const N64cF3d *f) { (void)f; return 1; }
-void n64c_f3d_window_shot(N64cF3d *f, const char *path) { (void)f; (void)path; }
-int n64c_f3d_window_shot_pending(const N64cF3d *f) { (void)f; return 0; }
-void n64c_f3d_window_capture_arm(N64cF3d *f) { (void)f; }
-int n64c_f3d_window_capture_read(N64cF3d *f, uint32_t phys, uint32_t *out, uint32_t w, uint32_t h)
+bool n64c_native_host_present_mode(N64cNativeHost *f, Sys_PresentMode mode) { (void)f; (void)mode; return true; }
+bool n64c_native_host_capture_file(N64cNativeHost *f, const char *path) { (void)f; (void)path; return true; }
+bool n64c_native_host_capture_pending(N64cNativeHost *f) { (void)f; return false; }
+bool n64c_native_host_capture_arm(N64cNativeHost *f) { (void)f; return true; }
+bool n64c_native_host_capture_rgba(N64cNativeHost *f, uint32_t *out, uint32_t w, uint32_t h)
 {
-    (void)f; (void)phys; (void)out; (void)w; (void)h;
-    return 0;
+    (void)f; (void)out; (void)w; (void)h;
+    return false;
 }
-void n64c_f3d_set_lifecycle_hook(N64cF3d *f, N64cF3dLifecycleHook hook, void *user) { (void)f; (void)hook; (void)user; }
-int n64c_f3d_paused(const N64cF3d *f) { (void)f; return 0; }
-uint64_t n64c_f3d_lifecycle_epoch(const N64cF3d *f) { (void)f; return 0; }
-void n64c_f3d_quit(N64cF3d *f) { (void)f; }
-void n64c_f3d_set_audio_device_hook(N64cF3dAudioDeviceHook hook) { (void)hook; }
-int n64c_f3d_present(N64cF3d *f, uint32_t phys) { (void)f; (void)phys; return 1; }
-int n64c_f3d_present_text(N64cF3d *f, uint32_t phys, const char *text) { (void)f; (void)phys; (void)text; return 1; }
+void n64c_native_host_lifecycle_hook(N64cNativeHost *f, N64cNativeHostLifecycleHook hook, void *user)
+{
+    (void)f; (void)hook; (void)user;
+}
+bool n64c_native_host_paused(const N64cNativeHost *f) { (void)f; return false; }
+uint64_t n64c_native_host_lifecycle_epoch(const N64cNativeHost *f) { (void)f; return 0; }
+void n64c_native_host_quit(N64cNativeHost *f) { (void)f; }
+void n64c_native_host_audio_hook(N64cNativeHost *f, Sys_AudioDeviceHook hook, void *context)
+{
+    (void)f; (void)hook; (void)context;
+}
+bool n64c_native_host_event_hook(N64cNativeHost *f, N64cHostEventHook hook, void *context)
+{
+    (void)f; (void)hook; (void)context;
+    return true;
+}
+bool n64c_native_host_present(N64cNativeHost *f, uint32_t phys) { (void)f; (void)phys; on_host(); return true; }
+void n64c_native_host_stop_text(N64cNativeHost *f, const char *text) { (void)f; (void)text; }
 
 static OSThread guest_thread;
 static OSMesgQueue vi_q;
@@ -237,11 +210,11 @@ int main(void)
     n64c_memory_close();
     remove(rom_path);
 
-    printf("frame_pingpong: gfx_runs=%u on_host=%u on_guest=%u ctx_bind=%u ctx_unbind=%u\n", gfx_runs, gfx_on_host,
-           gfx_on_guest, context_bind_calls, context_unbind_calls);
+    printf("frame_pingpong: gfx_runs=%u on_host=%u on_guest=%u off_thread_calls=%u\n", gfx_runs, gfx_on_host, gfx_on_guest,
+           host_calls_off_thread);
     CHECK(gfx_runs >= 4);
     CHECK(gfx_on_guest == 0 && gfx_on_host == gfx_runs);
-    CHECK(context_bind_calls == 0 && context_unbind_calls == 0);
+    CHECK(host_calls_off_thread == 0);
 
     printf("frame_pingpong: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;

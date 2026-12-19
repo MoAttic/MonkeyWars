@@ -22,7 +22,6 @@
 #include "qcommon/com_fs.h"
 #include "qcommon/com_sha256.h"
 #endif
-#include "../fast3d/n64c_f3d.h"
 #include "sys/sys_crash.h"
 #include "../input/n64c_input.h"
 #include "../core/n64c_internal.h"
@@ -271,7 +270,7 @@ static void refresh_peripherals_snapshot(void)
         n=snprintf(buf+used,sizeof buf-used,"  SDL Video Driver: %s\n",driver);
         if (n>0) used+=(size_t)n<sizeof buf-used ? (size_t)n : sizeof buf-used-1;
     }
-    used+=n64c_boot_frame_format_display(n64c_f3d_last_renderer(),buf+used,sizeof buf-used);
+    used+=n64c_boot_frame_format_display(n64c_boot_frame_renderer(),buf+used,sizeof buf-used);
     Sys_CrashSetPeripherals(buf);
 }
 
@@ -281,21 +280,10 @@ static void on_input_telemetry_event(const char *step_event)
     refresh_peripherals_snapshot();
 }
 
-/* The window reports the GL renderer and version the moment they are read, before the renderer's own init can crash. */
-static void gl_known(const char *renderer,const char *version)
-{
-    char gpu[256];
-    snprintf(gpu,sizeof gpu,"%s%s%s",renderer?renderer:"",(renderer&&renderer[0]&&version&&version[0])?" ":"",version?version:"");
-    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),gpu);
-    refresh_peripherals_snapshot();
-}
-
 /* The program entry (game_entry.c, android_game.c) installed Shimmy's capture. This run adds the session context and the
  * hang watchdog: no frame of the frame loop for 30 seconds, or what the debug flavour sets. */
 static void crash_watch(const Options *o)
 {
-    n64c_f3d_set_gl_known_hook(gl_known);
-    n64c_f3d_set_progress_hook(Sys_CrashProgress);
     const N64cCrashTelemetryHooks hooks={
         .set_activity=Sys_CrashSetActivity,
         .record_step=Sys_CrashRecordStep,
@@ -587,8 +575,11 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
     return 0;
 }
 
-static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *base,
-                const char *user,const char *shader_file)
+/* The frame loop starts the game's input with the window and feeds it the window's events. */
+static int input_start(int headless) { return n64c_input_start(NULL,headless); }
+static void input_event(const void *event) { n64c_input_event((const SDL_Event *)event); }
+
+static int boot(const Options *o,const InstAssets *assets,InstPack *pack)
 {
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
     n64c_frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
@@ -630,18 +621,6 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     if (bytes<=0 || (unsigned long)bytes!=n64c_boot_rom_bytes) {
         fprintf(stderr,"boot-input: cart image extent differs from the project layout\n");
         return EXIT_RUNTIME;
-    }
-    char shaders[INST_PATH],settings[INST_PATH];
-    if ((!shader_file && snprintf(shaders,sizeof shaders,"%sfast3d-shaders.o2r",base)>=(int)sizeof shaders) ||
-        snprintf(settings,sizeof settings,"%s/config/fast3d-settings.json",user)>=(int)sizeof settings) {
-        fprintf(stderr,"boot-input: path too long\n");
-        return EXIT_RUNTIME;
-    }
-    if (!shader_file) shader_file=shaders;
-    if (access(shader_file,R_OK)) {
-        fprintf(stderr,"%s: the renderer's shader archive is missing (%s); reinstall the game\n",inst_game.game,
-                shader_file);
-        return EXIT_PROGRAM_TREE;
     }
     char cpak[INST_PATH];
     const char *cpak_path=NULL;
@@ -840,7 +819,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         return replay_result;
     }
     const int live=!o->capture;
-    n64c_boot_frame_host(shader_file,settings,o->offscreen || !live);
+    n64c_boot_frame_host(NULL,NULL,o->offscreen || !live);
+    const N64cFrameInputHooks input={.start=input_start,.stop=n64c_input_stop,.event=input_event,.update=n64c_input_update,
+                                     .pause=n64c_input_background_pause,.resume=n64c_input_background_resume};
+    n64c_boot_frame_set_input(&input);
     N64cOptions options;
     n64c_boot_load_options(&options,o->out_w,o->out_h,o->window_set || !live);
     if (!live) {
@@ -858,7 +840,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_shutdown();
         return EXIT_RUNTIME;
     }
-    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),n64c_f3d_last_renderer());
+    Sys_CrashSetGraphics(SDL_GetCurrentVideoDriver(),n64c_boot_frame_renderer());
     n64c_boot_frame_presentation(&options.presentation);
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);
@@ -1225,7 +1207,6 @@ static int program(int argc,char **argv)
         }
     }
     InstPack *pack=NULL;
-    const char *shader_file=NULL;
     tee_log(st->user,inst_game.game);
     crash_watch(&st->o);
     const char *assets=st->user;
@@ -1320,7 +1301,7 @@ static int program(int argc,char **argv)
      * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */
     const bool own_host=n64c_settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
     const bool own_controls=n64c_input_host_bind(NULL,boot_controls_load,boot_controls_request);
-    rc=boot(&st->o,&st->assets,pack,base,st->user,shader_file);
+    rc=boot(&st->o,&st->assets,pack);
     if (st->o.menu_locale) n64c_frontend_translation_set(NULL,NULL);
     inst_ragewars_menu_locale_free(st->o.menu_locale);
     inst_pack_close(pack);

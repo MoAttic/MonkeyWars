@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Public original-source frame capture. No replay inputs or fabricated tasks. Graphics tasks run
- * through the Fast3D renderer (fast3d/n64c_f3d.h) on an offscreen window; the capture reads back
- * the composed window picture the VI last presented. */
+ * through the native renderer (render/native_host.h) on the platform's window; the capture reads back
+ * the window picture the VI last presented. */
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
 #include "mixer/release_audio_runtime.h"
 #endif
@@ -10,7 +10,7 @@
 #include "frame_rig.h"
 #include "stop.h"
 #include "trace.h"
-#include "n64c_f3d.h"
+#include "../render/native_host.h"
 #include "ui/n64c_menu.h"
 #include "ui/n64c_screens.h"
 #include "../gfx/n64c_lights.h"
@@ -53,14 +53,50 @@ static struct {
     u32 tasks,audio_tasks,ram_bytes,shown;
     u32 submitted,gfx_submitted,progress_tasks,capture_retrace;
     int closed,window; /* window: a live run with a visible window (vsync means something there) */
+    int input;         /* the game's input is started */
     u64 commands;
     u64 ops[256]; /* the commands of every graphics task, by opcode */
     u64 generated; /* the commands the walker made for the tasks (n64c_dl.h), which the renderer also runs */
     void *presented;
     uint8_t *ram;
-    N64cF3d *f3d;
+    N64cNativeHost *host;
     N64cGfxMem memory;
 } frame;
+/* The platform the host runs on: the real one, or a test's fake (n64c_boot_frame_set_sys). */
+static const N64cHostSys *host_sys;
+void n64c_boot_frame_set_sys(const N64cHostSys *sys) { host_sys=sys; }
+static u32 refresh_hz(void)
+{
+    Sys_DisplayInfo info;
+    if (!n64c_native_host_info(frame.host,&info) || !(info.refresh_hz>0.0f)) return 0;
+    return (u32)(info.refresh_hz+0.5f);
+}
+static int is_software(void)
+{
+    Sys_DisplayInfo info;
+    return n64c_native_host_info(frame.host,&info) && info.software;
+}
+/* The window's events reach the game's input as the platform raised them, and the input is read once a poll. A wake
+ * request (SIGTERM or SIGINT) closes the window as its own close does. 0 when the window is to close. */
+static N64cFrameInputHooks input_hooks;
+void n64c_boot_frame_set_input(const N64cFrameInputHooks *hooks)
+{
+    input_hooks=hooks ? *hooks : (N64cFrameInputHooks){0};
+}
+static void window_event(void *user,const void *event)
+{
+    (void)user;
+    if (input_hooks.event) input_hooks.event(event);
+}
+static int poll_events(void)
+{
+    if (!n64c_native_host_events(frame.host,NULL)) return 0;
+    if (n64c_wake_requested()) { n64c_native_host_quit(frame.host);return 0; }
+    if (!n64c_native_host_paused(frame.host) && input_hooks.update) input_hooks.update();
+    return 1;
+}
+static char renderer_name[64];
+const char *n64c_boot_frame_renderer(void) { return renderer_name; }
 
 /* The audio the boot log counts. The original's audio tasks never run when the native mixer plays, so the count that
  * means something there is the mixer blocks made; without the native mixer it stays the audio tasks. */
@@ -106,8 +142,6 @@ static void task_data(const OSTask *task, u32 *dl_word, void **host_ptr, u32 *si
     *size = task->data_size;
 }
 #endif
-/* The native present run beside the interpreter (frame.h), set by the host for a harness run. */
-static N64cFrameNativeHooks native_hooks;
 static void first_graphics(const OSTask *task)
 {
     u32 dl_word = 0, data_size = 0;
@@ -134,20 +168,16 @@ static void graphics_on_host(void *arg)
     FILE *draw_trace=n64c_tas_draw_trace();
     if (draw_trace) n64c_dltrace_begin(draw_trace);
     N64C_ZONE(zg,"gfx-submit");
-    /* Offscreen and scripted captures use ordered RDP reads for cartridge pixel parity.
-     * Interactive windows draw the same rectangles through Fast3D with the rest of the task. */
+    /* Every task is drawn natively: translated, its items drawn on the render target and kept for interpolation. */
     const u32 dl=dl_word;
-    const char *capture_dir=n64c_tas_shot_dir();
-    int commands=!frame.window || (capture_dir && *capture_dir)
-        ? n64c_f3d_run_task(frame.f3d,&frame.memory,dl,n64c_memory_physical(task),&stats)
-        : n64c_f3d_run(frame.f3d,&frame.memory,dl,&stats);
+    int commands=n64c_native_host_run_task(frame.host,&frame.memory,dl,&stats);
     N64C_ZONE_END(zg);
     if (draw_trace) {
         n64c_dltrace_begin(NULL);
         fclose(draw_trace);
     }
     if (commands<=0) {
-        if (n64c_f3d_paused(frame.f3d)) return;
+        if (n64c_native_host_paused(frame.host)) return;
         task_stop("gfx-task-refused","graphics renderer refused task");
         return;
     }
@@ -159,7 +189,6 @@ static void graphics_on_host(void *arg)
         return;
     }
     if (!frame.tasks && n64c_trace_event) n64c_trace_event("first graphics task");
-    if (native_hooks.task) native_hooks.task(&frame.memory,dl);
     frame.tasks++;
     frame.commands+=(u32)commands;
     for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
@@ -310,7 +339,7 @@ static void menu_update(void)
     static const char *const window_modes[]={"windowed","borderless","fullscreen"};
     /* the host's request already applied the display and the presentation; the applied result is the step's output */
     if (what&N64C_DO_WINDOW) fprintf(stderr,"boot-options: applied window=%s %ux%u\n",window_modes[now.display.fullscreen%3],now.display.width,now.display.height);
-    if (what&N64C_DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");n64c_f3d_quit(frame.f3d); }
+    if (what&N64C_DO_QUIT) { fprintf(stderr,"boot-frame: quit from the options screen\n");n64c_native_host_quit(frame.host); }
     char text[640];
     int selected,scale;
     const size_t n=n64c_menu_text(text,sizeof text,&selected,&scale);
@@ -320,14 +349,9 @@ static void menu_update(void)
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
-    /* With the native menu switch on, the game draws the overlay in its own list, in its canonical font
-       (render/native_overlay_text.h), and the window draws none. Off, the window draws it. */
-    if (n64c_native_overlay_text_wanted()) {
-        if (console) n64c_native_overlay_text_set(console,console_selected,console_scale);
-        else n64c_native_overlay_text_set(n ? text : news ? notice : NULL,selected,n ? scale : 2);
-        n64c_f3d_overlay(frame.f3d,NULL,-1,2);
-    } else if (console) n64c_f3d_overlay(frame.f3d,console,console_selected,console_scale);
-    else n64c_f3d_overlay(frame.f3d,n ? text : news ? notice : NULL,selected,n ? scale : 2);
+    /* The game draws the overlay in its own list, in its canonical font (render/native_overlay_text.h). */
+    if (console) n64c_native_overlay_text_set(console,console_selected,console_scale);
+    else n64c_native_overlay_text_set(n ? text : news ? notice : NULL,selected,n ? scale : 2);
     static int was_open;
     if (n!=0 && !was_open) {
         fprintf(stderr,"boot-options: options screen opened\n");
@@ -408,80 +432,10 @@ static void menu_update(void)
         if (step[0]) telemetry_record_step(step);
     }
 }
-static N64cF3dScanout vi_raster(const OSViMode *mode)
-{
-    const u32 width=mode->comRegs.width,format=mode->comRegs.ctrl%4,sync=mode->comRegs.vSync%1024;
-    if (!width || width>1280 || format<2 || (sync!=524 && sync!=525 && sync!=624 && sync!=625))
-        return (N64cF3dScanout){0};
-    const int pal=sync>=624;
-    const int stride=1+(mode->comRegs.ctrl>>6)%2;
-    const int first=pal ? 44 : 34;
-    const int total=(pal ? 288 : 240)*stride;
-    const u32 pitch=width*(format==2 ? 2u : 4u);
-    const f32 yscale=n64c_vi_y_scale();
-    int top=total,bottom=0;
-    u32 source_begin=UINT32_MAX,source_end=0;
-    for (int index=2-stride; index<2; index++) {
-        const OSViFieldRegs field=mode->fldRegs[index];
-        const int start=(int)((field.vStart>>16)%1024);
-        const int end=(int)(field.vStart%1024);
-        const int lines=(end-start)/2;
-        /* Interlaced fields alternate output rows. Present their combined
-         * spatial coverage from the completed color image. */
-        const int offset=start-first;
-        const int output=stride==1 ? (offset+(offset>=0))/2 : offset/2*2+1-index;
-        const int skipped=output<0 ? (-output+stride-1)/stride : 0;
-        const int first_row=output+skipped*stride;
-        if (skipped>=lines || first_row>=total) continue;
-        const int fitting=(total-1-first_row)/stride+1;
-        const int count=lines-skipped<fitting ? lines-skipped : fitting;
-        const f32 step=(field.yScale%4096)*yscale;
-        if (!(step>=1.0f && step<4096.0f) || field.origin%pitch)
-            return (N64cF3dScanout){0};
-        const u32 scale=(u32)step;
-        const u32 start_phase=(field.yScale>>16)%4096;
-        const u32 source=(field.origin/pitch)*1024+start_phase+(u32)skipped*scale;
-        const u32 end_source=source+(u32)count*scale;
-        const int end_row=first_row+(count-1)*stride+1;
-        if (first_row<top) top=first_row;
-        if (end_row>bottom) bottom=end_row;
-        if (source<source_begin) source_begin=source;
-        if (end_source>source_end) source_end=end_source;
-    }
-    if (bottom<=top || source_end<=source_begin)
-        return (N64cF3dScanout){0};
-    const u32 source_top=source_begin/1024;
-    return (N64cF3dScanout){.rows=(source_end+1023)/1024-source_top,
-                           .top=(u32)top,.active=(u32)(bottom-top),.total=(u32)total,
-                           .source_top=source_top,.source_width=width};
-}
-
-/* The legacy letterbox maps the cartridge's HPF1 timings relative to HIREZ. */
-static N64cF3dScanout vi_scanout(void)
-{
-    const OSViMode *mode=n64c_vi_mode();
-    if (!mode) return (N64cF3dScanout){0};
-    const N64cF3dScanout raster=vi_raster(mode);
-    if (raster.total) return raster;
-    if (mode->comRegs.width!=480) return (N64cF3dScanout){0};
-    enum { NTSC_MPAL_VSYNC=524, PAL_VSYNC=624 };
-    u32 scale,first,last;
-    switch (mode->comRegs.vSync) {
-    case NTSC_MPAL_VSYNC: scale=(240u<<11)/315;first=58;last=495;break;
-    case PAL_VSYNC: scale=(240u<<11)/365;first=65;last=567;break;
-    default: return (N64cF3dScanout){0};
-    }
-    if ((mode->fldRegs[0].yScale&0xfffu)!=scale) return (N64cF3dScanout){0};
-    const u32 v=mode->fldRegs[0].vStart,top=(v>>16)&0x3ffu,bottom=v&0x3ffu;
-    const u32 rows=n64c_vi_rows();
-    if (!rows || top<first || bottom>last || bottom<=top) return (N64cF3dScanout){0};
-    return (N64cF3dScanout){.rows=rows,.top=top-first,.active=bottom-top,.total=last-first};
-}
-
 static int flip_vi(u32 physical)
 {
     if (live_running) wait_swap(pacing.end);
-    if (!n64c_f3d_present(frame.f3d,physical)) return 0;
+    if (!n64c_native_host_present(frame.host,physical)) return 0;
     pacing.swaps++;
     n64c_frame_rig_picture(0);
     unlock.flips++;
@@ -497,17 +451,10 @@ static void present(void *fb,void *user)
     u32 physical=fb ? n64c_memory_physical(fb) : 0;
     N64C_ZONE(zp,"present");
     menu_update();
-    N64cF3dScanout scanout=vi_scanout();
-    const OSViMode *mode=n64c_vi_mode();
-    if (mode) {
-        scanout.horizontal=n64c_f3d_vi_horizontal(mode->comRegs.hStart,mode->comRegs.xScale,mode->comRegs.vSync);
-        scanout.control=n64c_vi_control();
-    }
-    n64c_f3d_vi_scanout(frame.f3d,scanout);
     if (live_running) n64c_frame_rig_shot();
-    if (!live_running && !n64c_f3d_events(frame.f3d)) frame.closed=1;
+    if (!live_running && !poll_events()) frame.closed=1;
     if (frame.capture_retrace && n64c_vi_retrace_count()==frame.capture_retrace)
-        n64c_f3d_window_capture_arm(frame.f3d);
+        (void)n64c_native_host_capture_arm(frame.host);
     /* Decide which picture to swap after all tasks and the VI latch have been observed. */
     if (!(live_running && unlock.on) && !flip_vi(physical)) frame.closed=1;
     N64C_ZONE_END(zp);
@@ -521,16 +468,16 @@ static void present(void *fb,void *user)
         fprintf(stderr,"boot-step: first presentation retrace=%u surface=0x%08x tasks=%u\n",
                 n64c_vi_retrace_count(),physical,frame.tasks);
 }
-/* What the window shows once the run has stopped: the VI's last image under the stop's own status text,
- * in both buffers of the double-buffered window, so it stays on screen while a debugger holds the process. */
+/* What the window shows once the run has stopped: the last picture drawn, in both buffers of the double-buffered window,
+ * so it stays on screen while a debugger holds the process. The status text goes to the log and to the overlay text the
+ * game draws in its canonical font (render/native_overlay_text.h): no font is drawn here. */
 static void show_stop(const char *symbol)
 {
     char text[256];
     snprintf(text,sizeof text,"BOOT STOP\n%s\nRETRACE %u TASKS %u",symbol ? symbol : "?",
              n64c_vi_retrace_count(),frame.tasks);
     n64c_frame_rig_view(1);
-    u32 physical=frame.presented ? n64c_memory_physical(frame.presented) : 0;
-    for (int i=0;i<2;i++) (void)n64c_f3d_present_text(frame.f3d,physical,text);
+    n64c_native_host_stop_text(frame.host,text);
     fprintf(stderr,"boot-step: stop shown: %s\n",symbol ? symbol : "?");
     if (n64c_trace_summary) n64c_trace_summary();
     fflush(stderr);
@@ -581,7 +528,24 @@ bool n64c_boot_frame_audio_wav(const char *path)
 static void publish_topology(void)
 {
     N64cOutputTopology topology;
-    n64c_f3d_topology(frame.f3d,&topology);
+    memset(&topology,0,sizeof topology);
+    Sys_MonitorInfo monitors[N64C_TOPOLOGY_MAX];
+    size_t monitor_count=0;
+    char renderer[sizeof renderer_name]="";
+    if (n64c_native_host_topology(frame.host,monitors,N64C_TOPOLOGY_MAX,&monitor_count,renderer,sizeof renderer)) {
+        topology.monitors=monitor_count<N64C_TOPOLOGY_MAX ? (int)monitor_count : N64C_TOPOLOGY_MAX;
+        for (int i=0;i<topology.monitors;i++) {
+            snprintf(topology.monitor[i],sizeof topology.monitor[i],"%s",monitors[i].name);
+            if (monitors[i].primary) topology.primary_monitor=i;
+        }
+        snprintf(renderer_name,sizeof renderer_name,"%s",renderer);
+    }
+#ifdef __ANDROID__
+    topology.monitor_select=0;
+#else
+    topology.monitor_select=1;
+#endif
+    topology.renderers=1u<<N64C_RENDERER_VULKAN;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     char devices[N64C_TOPOLOGY_MAX][MIXOUT_DEVICE_NAME];
     const size_t count=release_audio_devices(devices,N64C_TOPOLOGY_MAX);
@@ -595,13 +559,16 @@ bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *e
 {
     static const char *const layout_names[N64C_LAYOUTS]={"auto","mono","stereo","5.1","7.1"};
     static const char *const spatial_names[N64C_SPATIALS]={"off","hrtf","surround"};
-    if (!frame.f3d) { snprintf(error,capacity,"the window is not open");return false; }
+    if (!frame.host) { snprintf(error,capacity,"the window is not open");return false; }
     if (requested->speaker_layout<0 || requested->speaker_layout>=N64C_LAYOUTS ||
         requested->spatial<0 || requested->spatial>=N64C_SPATIALS) {
         snprintf(error,capacity,"invalid audio output choice");
         return false;
     }
-    if (!n64c_f3d_monitor(frame.f3d,requested->monitor,error,capacity)) return false;
+    if (!n64c_native_host_monitor(frame.host,(uint32_t)requested->monitor)) {
+        snprintf(error,capacity,"the monitor change was refused");
+        return false;
+    }
     const char *device=requested->audio_device[0] ? requested->audio_device : "auto";
     const char *channels=layout_names[requested->speaker_layout];
     const char *spatial=spatial_names[requested->spatial];
@@ -622,8 +589,8 @@ bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *e
         snprintf(step,sizeof step,"Changed audio output (%.64s, %.10s, spatial=%.12s)",device,channels,spatial);
         telemetry_record_step(step);
     }
-    if (present_now.vsync && frame.f3d) {
-        pacing.refresh=n64c_f3d_refresh_hz(frame.f3d);
+    if (present_now.vsync && frame.host) {
+        pacing.refresh=refresh_hz();
     }
     publish_topology();
     telemetry_refresh_peripherals();
@@ -633,6 +600,8 @@ bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *e
 static void on_lifecycle_pause(void *user,int paused)
 {
     (void)user;
+    if (paused && input_hooks.pause) input_hooks.pause();
+    else if (!paused && input_hooks.resume) input_hooks.resume();
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     release_audio_pause(paused);
 #endif
@@ -647,16 +616,17 @@ static void on_lifecycle_pause(void *user,int paused)
     telemetry_refresh_peripherals();
 }
 
-static void on_audio_device_event(int added,uint32_t device_id)
+static void on_audio_device_event(void *context,Sys_AudioDeviceEvent event,uint32_t device_id)
 {
+    (void)context;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
-    if (added) (void)release_audio_hotplug_added(device_id);
-    else (void)release_audio_hotplug_removed(device_id);
+    if (event==SYS_AUDIO_DEVICE_ADDED) (void)release_audio_hotplug_added(device_id);
+    else if (event==SYS_AUDIO_DEVICE_REMOVED) (void)release_audio_hotplug_removed(device_id);
 #else
-    (void)added;
+    (void)event;
     (void)device_id;
 #endif
-    if (frame.f3d) publish_topology();
+    if (frame.host) publish_topology();
 }
 static int dims_valid(u32 width,u32 height)
 {
@@ -664,11 +634,11 @@ static int dims_valid(u32 width,u32 height)
            (size_t)width<=SIZE_MAX/sizeof(uint32_t)/(size_t)height;
 }
 
-static int fits_gpu_limits(const N64cF3d *f3d,u32 width,u32 height)
+static int fits_gpu_limits(N64cNativeHost *native,u32 width,u32 height)
 {
     if (!dims_valid(width,height)) return 0;
     u32 max_w=0,max_h=0;
-    if (f3d) n64c_f3d_max_dimensions(f3d,&max_w,&max_h);
+    if (native) (void)n64c_native_host_max_dimensions(native,&max_w,&max_h);
     if (max_w && width>max_w) return 0;
     if (max_h && height>max_h) return 0;
     return 1;
@@ -683,24 +653,35 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     n64c_boot_frame_close();
     frame.ram=base;frame.ram_bytes=ram_bytes;
     const int live=window_width!=0;
-    const N64cF3dConfig config={.window_w=live ? window_width : width,.window_h=live ? window_height : height,
-                                .fb_w=width,.fb_h=height,.software=!live || host.offscreen,
-                                .offscreen=!live || host.offscreen,.shaders=host.shaders,.settings=host.settings,
-                                .trace_cursor=n64c_frame_rig_traces_cursor(),
-                                .renderer=host.renderer,.adapter=host.adapter
-                                };
-    if (!(frame.f3d=n64c_f3d_open(&config))) { n64c_boot_frame_close();return 0; }
+    const int headless=!live || host.offscreen;
+    const N64cNativeHostConfig config={.application_id="monkeywars",.window_title="MonkeyWars",
+                                       .width=(int)(live ? window_width : width),
+                                       .height=(int)(live ? window_height : height),.headless=headless};
+    if (!(frame.host=n64c_native_host_open(host_sys ? host_sys : n64c_native_host_sys(),&config))) {
+        n64c_boot_frame_close();
+        return 0;
+    }
+    if (input_hooks.start) {
+        if (!input_hooks.start(headless)) {
+            fprintf(stderr,"boot-frame: the input did not start\n");
+            n64c_boot_frame_close();
+            return 0;
+        }
+        frame.input=1;
+    }
     const u32 target_w=live ? window_width : width,target_h=live ? window_height : height;
-    if (!fits_gpu_limits(frame.f3d,width,height) || !fits_gpu_limits(frame.f3d,target_w,target_h)) {
+    if (!fits_gpu_limits(frame.host,width,height) || !fits_gpu_limits(frame.host,target_w,target_h)) {
         u32 max_w=0,max_h=0;
-        n64c_f3d_max_dimensions(frame.f3d,&max_w,&max_h);
+        (void)n64c_native_host_max_dimensions(frame.host,&max_w,&max_h);
         fprintf(stderr,"boot-frame: requested %ux%u (fb %ux%u) exceeds GPU limit %ux%u\n",
                 target_w,target_h,width,height,max_w,max_h);
         n64c_boot_frame_close();
         return 0;
     }
-    n64c_f3d_set_lifecycle_hook(frame.f3d,on_lifecycle_pause,NULL);
-    n64c_f3d_set_audio_device_hook(on_audio_device_event);
+    n64c_native_host_lifecycle_hook(frame.host,on_lifecycle_pause,NULL);
+    n64c_native_host_audio_hook(frame.host,on_audio_device_event,NULL);
+    (void)n64c_native_host_event_hook(frame.host,window_event,NULL);
+    publish_topology();
     frame.memory=(N64cGfxMem){base,ram_bytes-1,0};
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
@@ -711,7 +692,6 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
 #if defined(__ANDROID__)
     display_mode=N64C_WIN_FULLSCREEN;
 #endif
-    n64c_f3d_unlock(frame.f3d,0);
     frame.window=live && !host.offscreen;
     if (frame.window) n64c_boot_stop_hook=live_stop;
     return 1;
@@ -721,17 +701,17 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
 static void display_realized(N64cDisplaySettings *out,int fallback_scale)
 {
     u32 window_w=0,window_h=0,render_w=0,render_h=0;
-    n64c_f3d_sizes(frame.f3d,&window_w,&window_h,&render_w,&render_h);
+    (void)n64c_native_host_sizes(frame.host,&window_w,&window_h,&render_w,&render_h);
     out->fullscreen=display_mode;out->aspect_ratio=display_aspect_ratio;
     out->width=window_w;out->height=window_h;
     (void)fallback_scale;
     out->render_scale=display_scale;
 }
-/* The window the display settings last took (what a failed apply goes back to is the window's own, in n64c_f3d_display).
+/* The window the display settings last took (what a failed apply goes back to is the window's own, in n64c_native_host_display).
  * *effective is what the window realized afterwards, not what was asked. */
 bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings *effective,char *error,size_t capacity)
 {
-    if (!frame.f3d) { snprintf(error,capacity,"the window is not open");return false; }
+    if (!frame.host) { snprintf(error,capacity,"the window is not open");return false; }
     if (requested->aspect_ratio<N64C_ASPECT_AUTO || requested->aspect_ratio>N64C_ASPECT_MAX) {
         snprintf(error,capacity,"settings: invalid r_aspectRatio");
         return false;
@@ -741,15 +721,19 @@ bool n64c_display_apply(const N64cDisplaySettings *requested,N64cDisplaySettings
     display_realized(&current,scale);
     const bool resize=requested->fullscreen==N64C_WIN_WINDOWED &&
         (requested->width!=current.width || requested->height!=current.height);
-    if ((requested->fullscreen!=current.fullscreen || resize || scale!=current.render_scale) &&
-        !n64c_f3d_display(frame.f3d,requested->fullscreen,requested->width,requested->height,scale,&scale,error,capacity))
-        return false;
+    if (requested->fullscreen!=current.fullscreen || resize || scale!=current.render_scale) {
+        /* The platform takes the render scale as a factor and the window mode in the order of the options screen. */
+        const Sys_DisplayRequest change={.mode=(Sys_WindowMode)requested->fullscreen,.width=requested->width,
+                                         .height=requested->height,.scale=(float)scale/100.0f};
+        float applied=change.scale;
+        if (!n64c_native_host_display(frame.host,&change,&applied,error,capacity)) return false;
+        scale=(int)(applied*100.0f+0.5f);
+    }
     display_mode=requested->fullscreen;
     display_scale=scale;
     display_aspect_ratio=requested->aspect_ratio;
-    n64c_f3d_aspect_ratio(frame.f3d,display_aspect_ratio);
     if (present_now.vsync) {
-        pacing.refresh=n64c_f3d_refresh_hz(frame.f3d);
+        pacing.refresh=refresh_hz();
     }
     display_realized(effective,scale);
     publish_topology();
@@ -768,8 +752,8 @@ static u32 cap_rate(const N64cPresentationSettings *p)
     u32 hz=0;
     if (p->cap_policy==N64C_CAP_FIXED) return p->cap_hz;
     if (p->cap_policy==N64C_CAP_AUTO) {
-        if (n64c_f3d_is_software(frame.f3d)) return n64c_vi_nominal_hz(1);
-        (void)n64c_unlock_rate(NULL,n64c_f3d_refresh_hz(frame.f3d),&hz);
+        if (is_software()) return n64c_vi_nominal_hz(1);
+        (void)n64c_unlock_rate(NULL,refresh_hz(),&hz);
     }
     return hz; /* MAX: no limit */
 }
@@ -787,16 +771,18 @@ bool n64c_cap_parse(const char *text,int *policy,u32 *hz)
 void n64c_presentation_caps(N64cPresentationCaps *caps)
 {
     *caps=(N64cPresentationCaps){0};
-    if (!frame.f3d) return;
+    if (!frame.host) return;
     caps->unlock_available=1;
-    caps->refresh_hz=n64c_f3d_refresh_hz(frame.f3d);
-    caps->vsync_available=frame.window && n64c_f3d_vsync_available(frame.f3d); /* can the swap wait for the display */
-    caps->vrr_available=caps->vsync_available && n64c_f3d_vrr_available(frame.f3d); /* ... adaptively */
+    Sys_DisplayInfo info;
+    const int known=n64c_native_host_info(frame.host,&info);
+    caps->refresh_hz=refresh_hz();
+    caps->vsync_available=frame.window && known && info.vsync_available; /* can the present wait for the display */
+    caps->vrr_available=caps->vsync_available && info.vrr_available; /* ... on a variable refresh display */
 }
 static void unlock_rate_setup(void)
 {
     unlock.hz=0;
-    pacing.refresh=present_now.vsync && frame.f3d ? n64c_f3d_refresh_hz(frame.f3d) : 0;
+    pacing.refresh=present_now.vsync && frame.host ? refresh_hz() : 0;
     if (!unlock.on) return;
     unlock.hz=cap_rate(&present_now);
     if (unlock.hz) fprintf(stderr,"boot-fps: unlock on, %u pictures a second at most\n",unlock.hz);
@@ -808,7 +794,6 @@ static void unlock_configure(u32 n)
     const u32 vi_hz=n64c_vi_nominal_hz(1);
     unlock.on=(present_now.unlock || menu_boost) &&
               (present_now.cap_policy!=N64C_CAP_FIXED || present_now.cap_hz>=vi_hz);
-    n64c_f3d_unlock(frame.f3d,unlock.on);
     unlock.live=0;unlock.last_n=n-1;
     unlock.replay_serial=0;
     unlock_rate_setup();
@@ -838,9 +823,22 @@ static void menu_boost_sync(u32 n)
     if (present_now.unlock) return;
     unlock_configure(n);
 }
+/* How the present waits: 0 shows each picture as soon as it is ready, 1 waits for the display, 2 follows a variable refresh
+ * display. Returns the mode the platform took, which is lower than asked where it cannot do the one asked. */
+static int set_swap(int mode)
+{
+    Sys_DisplayInfo info;
+    const int known=n64c_native_host_info(frame.host,&info);
+    if (mode==2 && known && info.vrr_available && n64c_native_host_present_mode(frame.host,SYS_PRESENT_IMMEDIATE)) return 2;
+    if (mode>=1 && known && info.vsync_available && n64c_native_host_present_mode(frame.host,SYS_PRESENT_VSYNC)) return 1;
+    if (mode>=1) return 0;
+    if (!n64c_native_host_present_mode(frame.host,SYS_PRESENT_IMMEDIATE))
+        (void)n64c_native_host_present_mode(frame.host,SYS_PRESENT_MAILBOX);
+    return 0;
+}
 bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPresentationSettings *effective,char *error,size_t capacity)
 {
-    if (!frame.f3d) { snprintf(error,capacity,"the window is not open");return false; }
+    if (!frame.host) { snprintf(error,capacity,"the window is not open");return false; }
     if ((requested->unlock!=0 && requested->unlock!=1) || (requested->vsync!=0 && requested->vsync!=1) ||
         (requested->vrr!=0 && requested->vrr!=1)) {
         snprintf(error,capacity,"unlock %d, vsync %d and vrr %d are not 0 or 1",requested->unlock,requested->vsync,
@@ -857,7 +855,7 @@ bool n64c_presentation_apply(const N64cPresentationSettings *requested,N64cPrese
     /* The swap mode: 0 off, 1 vsync, 2 adaptive. A window without adaptive vsync honours it as plain vsync (the
      * fallback), so the effective vrr reads 0 there and the pictures keep the vsync pacing. */
     const int mode=requested->vsync ? (requested->vrr ? 2 : 1) : 0;
-    const int swap=frame.window ? n64c_f3d_vsync(frame.f3d,mode) : 0;
+    const int swap=frame.window ? set_swap(mode) : 0;
     if ((swap!=0)!=(requested->vsync!=0)) {
         snprintf(error,capacity,"Unsupported: cap/vsync settings");
         return false;
@@ -893,7 +891,7 @@ bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,cha
         }
     }
     const int msaa=requested->value[N64C_MSAA];
-    if (msaa && !n64c_f3d_msaa_supported(frame.f3d,msaa)) {
+    if (msaa && !n64c_native_host_msaa_supported(frame.host,(uint32_t)msaa)) {
         snprintf(error,capacity,"settings: %dX MSAA unavailable on this device",msaa);
         return false;
     }
@@ -902,8 +900,9 @@ bool n64c_advanced_video_validate(const N64cAdvancedVideoSettings *requested,cha
 
 void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings)
 {
-    n64c_f3d_advanced_video(frame.f3d,settings->value[N64C_TEXTURE_FILTER],settings->value[N64C_MSAA],
-                            settings->value[N64C_WORLD_SMOOTH]);
+    (void)n64c_native_host_texture_filter(frame.host,settings->value[N64C_TEXTURE_FILTER]);
+    (void)n64c_native_host_msaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
+    (void)n64c_native_host_world_smooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
     n64c_gu_set_player_fov(0,settings->value[N64C_FOV]);
     n64c_lights_set_enabled(settings->value[N64C_DYNAMIC_LIGHTING]);
 }
@@ -916,7 +915,7 @@ void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS])
 
 void n64c_boot_frame_advanced_video(N64cAdvancedVideoSettings *settings)
 {
-    if (settings->value[N64C_MSAA]>0 && n64c_f3d_is_software(frame.f3d)) {
+    if (settings->value[N64C_MSAA]>0 && is_software()) {
         fprintf(stderr,"boot-options: software renderer detected; starting with MSAA off\n");
         settings->value[N64C_MSAA]=0;
     }
@@ -930,7 +929,7 @@ void n64c_boot_frame_advanced_video(N64cAdvancedVideoSettings *settings)
 
 void n64c_brightness_commit(int brightness)
 {
-    n64c_f3d_brightness(frame.f3d,brightness);
+    (void)n64c_native_host_brightness(frame.host,brightness);
 }
 
 void n64c_boot_frame_options(const N64cOptions *now)
@@ -945,9 +944,8 @@ void n64c_boot_frame_options(const N64cOptions *now)
 #endif
     static const char *const modes[]={"windowed","borderless","fullscreen"};
     if (!host.offscreen) {
-        char error[256];
-        if (!n64c_f3d_monitor(frame.f3d,now->output.monitor,error,sizeof error))
-            fprintf(stderr,"boot-options: start monitor refused: %s\n",error);
+        if (!n64c_native_host_monitor(frame.host,(uint32_t)now->output.monitor))
+            fprintf(stderr,"boot-options: start monitor refused: the monitor change was refused\n");
     }
     if (apply_display) {
         char error[256];
@@ -956,13 +954,12 @@ void n64c_boot_frame_options(const N64cOptions *now)
             fprintf(stderr,"boot-options: start display refused: %s\n",error);
     } else {
         display_aspect_ratio=now->display.aspect_ratio;
-        n64c_f3d_aspect_ratio(frame.f3d,display_aspect_ratio);
     }
     if (n64c_options_video_features() & N64C_VIDEO_ADVANCED) {
         unsigned levels=0;
-        if (n64c_f3d_msaa_supported(frame.f3d,2)) levels|=N64C_VIDEO_MSAA_2X;
-        if (n64c_f3d_msaa_supported(frame.f3d,4)) levels|=N64C_VIDEO_MSAA_4X;
-        if (n64c_f3d_msaa_supported(frame.f3d,8)) levels|=N64C_VIDEO_MSAA_8X;
+        if (n64c_native_host_msaa_supported(frame.host,2)) levels|=N64C_VIDEO_MSAA_2X;
+        if (n64c_native_host_msaa_supported(frame.host,4)) levels|=N64C_VIDEO_MSAA_4X;
+        if (n64c_native_host_msaa_supported(frame.host,8)) levels|=N64C_VIDEO_MSAA_8X;
         n64c_settings_video_msaa_caps(levels);
     }
     n64c_player_fov_commit(now->player_fov);
@@ -987,9 +984,9 @@ static uint32_t *read_presented(u32 width,u32 height,int quiet,int shown)
     u32 physical=n64c_memory_physical(frame.presented);
     uint32_t *pixels=malloc((size_t)width*height*sizeof *pixels);
     if (!pixels) return NULL;
-    /* shown: the window's picture (the live viewer); otherwise the VI's, which a movie's shots compare */
-    if (shown && unlock.live && unlock.drawn && n64c_f3d_interp_read(frame.f3d,pixels,width,height)) return pixels;
-    if (!n64c_f3d_read(frame.f3d,physical,pixels,width,height,n64c_vi_rows())) {
+    /* The picture the window holds is the last one drawn, whether the game drew it or the interpolation did. */
+    (void)shown;
+    if (!n64c_native_host_read(frame.host,pixels,width,height)) {
         if (!quiet) fprintf(stderr,"boot-frame: presented surface 0x%08x was never rendered\n",physical);
         free(pixels);
         return NULL;
@@ -1025,14 +1022,8 @@ static int write_window_capture(const char *path,u32 width,u32 height)
     const u32 physical=n64c_memory_physical(frame.presented);
     uint32_t *pixels=malloc((size_t)width*height*sizeof *pixels);
     if (!pixels) return 0;
-    if (!n64c_f3d_window_capture_read(frame.f3d,physical,pixels,width,height)) {
-        u32 ww=0,wh=0,rw=0,rh=0;
-        n64c_f3d_sizes(frame.f3d,&ww,&wh,&rw,&rh);
-        if (ww && wh && (ww!=width || wh!=height))
-            fprintf(stderr,"boot-frame: composed window %ux%u does not match requested capture %ux%u\n",
-                    ww,wh,width,height);
-        else
-            fprintf(stderr,"boot-frame: presented surface 0x%08x was never rendered\n",physical);
+    if (!n64c_native_host_capture_rgba(frame.host,pixels,width,height)) {
+        fprintf(stderr,"boot-frame: presented surface 0x%08x was never rendered\n",physical);
         free(pixels);
         return 0;
     }
@@ -1068,7 +1059,7 @@ static int run_guest_tick(int held)
 
 int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
 {
-    if (!path || !retrace || !frame.f3d || !fits_gpu_limits(frame.f3d,width,height)) return 0;
+    if (!path || !retrace || !frame.host || !fits_gpu_limits(frame.host,width,height)) return 0;
     frame.capture_retrace=retrace;
     /* The order of guest thread events from here to the capture retrace, as a hash: the determinism oracle that keeps
      * the thread and message order fixed while workers are replaced. */
@@ -1150,14 +1141,14 @@ int n64c_unlock_rate(const char *text,u32 refresh_hz,u32 *hz)
  * simulation accumulator alpha rather than display swap timing. */
 static void unlock_commit(u32 n,uint64_t sim_ticks)
 {
-    const int groups=n64c_f3d_group_end(frame.f3d);
+    const int groups=n64c_native_host_group_end(frame.host);
     if (groups&1) {
         unlock.groups++;
         unlock.period=n64c_unlock_period(n-unlock.last_n);
         unlock.last_n=n;
     }
     const u32 physical=frame.presented ? n64c_memory_physical(frame.presented) : 0;
-    const u64 serial=n64c_f3d_interp_select(frame.f3d,physical,title_prompt_up());
+    const u64 serial=n64c_native_host_interp_select(frame.host,physical,title_prompt_up());
     const int changed=serial!=unlock.replay_serial;
     unlock.replay_serial=serial;
     unlock.live=serial!=0;
@@ -1174,7 +1165,7 @@ static int flip_interpolated(float alpha)
 {
     const int measure=!present_now.vsync;
     const long long t_draw=measure ? wall_ns() : 0;
-    if (!n64c_f3d_interp_draw(frame.f3d,alpha)) {
+    if (!n64c_native_host_interp_draw(frame.host,alpha)) {
         unlock.live=0;
         const u32 physical=frame.presented ? n64c_memory_physical(frame.presented) : 0;
         if (!flip_vi(physical)) frame.closed=1;
@@ -1185,7 +1176,7 @@ static int flip_interpolated(float alpha)
     unlock.drawn=1;
     wait_swap(pacing.swap);
     const long long t_pres=wall_ns();
-    if (!n64c_f3d_interp_present(frame.f3d)) { frame.closed=1;return 0; }
+    if (!n64c_native_host_interp_present(frame.host)) { frame.closed=1;return 0; }
     const long long pres_ns=wall_ns()-t_pres;
     pacing.last_pres_ns=pres_ns>=0 ? pres_ns : 0;
     if (measure) {
@@ -1388,31 +1379,6 @@ void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands)
     if (tasks) *tasks=__atomic_load_n(&frame.tasks,__ATOMIC_RELAXED);
     if (commands) *commands=__atomic_load_n(&frame.commands,__ATOMIC_RELAXED);
 }
-_Static_assert(N64C_FLUSH_CAUSES==17,"frame.h declares the flush causes as 17");
-void n64c_boot_frame_flush_causes(unsigned long long counts[N64C_FLUSH_CAUSES],unsigned long long all[N64C_FLUSH_CAUSES])
-{
-    uint64_t c[N64C_FLUSH_CAUSES],a[N64C_FLUSH_CAUSES];
-    n64c_f3d_flush_causes(c,a);
-    for (int cause=0;cause<N64C_FLUSH_CAUSES;cause++) { counts[cause]=c[cause]; all[cause]=a[cause]; }
-}
-void n64c_boot_frame_texture_switches(unsigned long long out[8])
-{
-    uint64_t t[8];
-    n64c_f3d_texture_switches(t);
-    for (int k=0;k<8;k++) out[k]=t[k];
-}
-void n64c_boot_frame_gbi_times(unsigned long long ns[N64C_OPCODE_SLOTS],unsigned long long calls[N64C_OPCODE_SLOTS],
-                               unsigned long long flushes[N64C_OPCODE_SLOTS],unsigned long long flush_tris[N64C_OPCODE_SLOTS])
-{
-    uint64_t n[N64C_OPCODE_SLOTS],c[N64C_OPCODE_SLOTS],f[N64C_OPCODE_SLOTS],t[N64C_OPCODE_SLOTS];
-    n64c_f3d_opcode_times(n,c,f,t);
-    for (int slot=0;slot<N64C_OPCODE_SLOTS;slot++) {
-        ns[slot]=n[slot];
-        calls[slot]=c[slot];
-        flushes[slot]=f[slot];
-        flush_tris[slot]=t[slot];
-    }
-}
 unsigned long long n64c_boot_frame_gbi_generated(void)
 {
     return __atomic_load_n(&frame.generated,__ATOMIC_RELAXED);
@@ -1437,7 +1403,7 @@ int n64c_boot_frame_live(void)
     unsigned gate_seen=n64c_tas_gate_epoch();
     int held_seen=0; /* the options screen holds the guest: no poll, no VI, no clock while it is open */
     int bg_seen=0; /* app is backgrounded or GL surface is paused: hold guest, audio, and clock */
-    uint64_t lifecycle_epoch=n64c_f3d_lifecycle_epoch(frame.f3d);
+    uint64_t lifecycle_epoch=n64c_native_host_lifecycle_epoch(frame.host);
 
     N64cLoopClock sim;
     const uint64_t start_ns=(uint64_t)start.tv_sec*1000000000ull+(uint64_t)start.tv_nsec;
@@ -1454,17 +1420,17 @@ int n64c_boot_frame_live(void)
     while (!frame.closed) {
         int events_polled=0;
         if (bg_seen) {
-            if (!n64c_f3d_events(frame.f3d)) {
+            if (!poll_events()) {
                 frame.closed=1;
                 break;
             }
-            if (n64c_f3d_paused(frame.f3d)) {
+            if (n64c_native_host_paused(frame.host)) {
                 telemetry_frame_done();
                 idle_poll_wait();
                 continue;
             }
             bg_seen=0;
-            lifecycle_epoch=n64c_f3d_lifecycle_epoch(frame.f3d);
+            lifecycle_epoch=n64c_native_host_lifecycle_epoch(frame.host);
             events_polled=1;
             const uint64_t resume_ns=(uint64_t)wall_ns();
             pacing.end=pacing.swap=0;
@@ -1484,7 +1450,7 @@ int n64c_boot_frame_live(void)
             n64c_loop_clock_prime(&sim);
         }
 
-        const uint64_t epoch_now=n64c_f3d_lifecycle_epoch(frame.f3d);
+        const uint64_t epoch_now=n64c_native_host_lifecycle_epoch(frame.host);
         if (epoch_now!=lifecycle_epoch) {
             lifecycle_epoch=epoch_now;
             const uint64_t resume_ns=(uint64_t)wall_ns();
@@ -1542,13 +1508,13 @@ int n64c_boot_frame_live(void)
         for (u32 s=0;s<step.steps && !frame.closed;++s) {
             /* Publish host input before the guest can start this retrace's SI read. */
             if (!events_polled) {
-                if (!n64c_f3d_events(frame.f3d)) {
+                if (!poll_events()) {
                     frame.closed=1;
                     break;
                 }
             }
             events_polled=0;
-            if (n64c_f3d_paused(frame.f3d)) {
+            if (n64c_native_host_paused(frame.host)) {
                 bg_seen=1;
                 unlock.live=0;
                 unlock.drawn=0;
@@ -1575,7 +1541,7 @@ int n64c_boot_frame_live(void)
             pacing.speed=pace;
             n64c_frame_rig_interval();
             const u32 tasks_before=frame.tasks;
-            if (unlock.on) n64c_f3d_group_begin(frame.f3d);
+            if (unlock.on) n64c_native_host_group_begin(frame.host);
             N64C_ZONE(zf,"frame");
             const int alive=run_guest_tick(held);
             if (alive<0) { n64c_sched_trace(NULL,NULL);return 0; }
@@ -1590,8 +1556,7 @@ int n64c_boot_frame_live(void)
             if (sim_n%60==0) N64C_PROFILE_MEMORY();
             const uint64_t tick_now=sim.tick.ticks-(uint64_t)(step.steps-1-s);
             if (unlock.on) unlock_commit(sim_n,tick_now);
-            if (frame.tasks!=tasks_before && !n64c_f3d_last_deferred(frame.f3d))
-                burst_live_gpu=1;
+            if (frame.tasks!=tasks_before) burst_live_gpu=1; /* a task is drawn when it runs */
             if (n64c_sched_halted()) {
                 show_stop(n64c_boot_stop_symbol);
                 if (n64c_coverage_dump) n64c_coverage_dump();
@@ -1632,7 +1597,7 @@ int n64c_boot_frame_live(void)
         if (!pace) {
             /* A fast movie has no display interval. Present its requested menu picture
              * through the same window capture as a paced interpolated frame. */
-            if (menu_boost && unlock.live && !frame.closed && n64c_f3d_window_shot_pending(frame.f3d)) {
+            if (menu_boost && unlock.live && !frame.closed && n64c_native_host_capture_pending(frame.host)) {
                 (void)flip_interpolated(1.0f);
             }
             continue;
@@ -1663,34 +1628,28 @@ int n64c_boot_frame_live(void)
 }
 void n64c_boot_frame_close(void)
 {
-    n64c_f3d_set_audio_device_hook(NULL);
     n64c_boot_stop_hook=NULL;
     n64c_set_present(NULL,NULL);
     n64c_set_task_handler(M_GFXTASK,NULL,NULL);
     n64c_set_task_handler(M_AUDTASK,NULL,NULL);
-    if (frame.f3d) n64c_f3d_set_lifecycle_hook(frame.f3d,NULL,NULL);
+    if (frame.host) n64c_native_host_lifecycle_hook(frame.host,NULL,NULL);
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     release_audio_pause(0);
 #endif
-    n64c_f3d_close(frame.f3d);
+    if (frame.input && input_hooks.stop) input_hooks.stop();
+    n64c_native_host_close(frame.host);
     n64c_gu_set_fov(N64C_FOV_ORIGINAL);
     frame=(typeof(frame)){0};
     live_running=0;
 }
 
 /* ---- what the rig reads of the loop (frame_rig.h) */
-N64cF3d *n64c_frame_f3d(void) { return frame.f3d; }
+N64cNativeHost *n64c_frame_native_host(void) { return frame.host; }
 int n64c_frame_has_picture(void) { return frame.presented && frame.tasks; }
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown) { return read_presented(width,height,quiet,shown); }
 int n64c_frame_write_presented(const char *path,u32 width,u32 height)
 {
-    const int ok=write_presented(path,width,height);
-    if (ok && native_hooks.capture) (void)native_hooks.capture(path); /* the native picture of the same shot, beside it */
-    return ok;
-}
-void n64c_boot_frame_set_native(const N64cFrameNativeHooks *hooks)
-{
-    native_hooks=hooks ? *hooks : (N64cFrameNativeHooks){0};
+    return write_presented(path,width,height);
 }
 int n64c_frame_unlock(u32 *hz,int *cap_policy)
 {
@@ -1706,9 +1665,9 @@ size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap)
     const char *gpu=(gpu_name && gpu_name[0]) ? gpu_name : "not initialized";
     u32 win_w=0,win_h=0,ren_w=0,ren_h=0;
     u32 hz=0;
-    if (frame.f3d) {
-        n64c_f3d_sizes(frame.f3d,&win_w,&win_h,&ren_w,&ren_h);
-        hz=n64c_f3d_refresh_hz(frame.f3d);
+    if (frame.host) {
+        (void)n64c_native_host_sizes(frame.host,&win_w,&win_h,&ren_w,&ren_h);
+        hz=refresh_hz();
     }
     int n=0;
     if (win_w && win_h) {

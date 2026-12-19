@@ -30,7 +30,7 @@ typedef void (*N64cHostEventHook)(void *context, const void *event);
 
 /* The platform calls the host needs. The first group is required. The ops after render are optional: a platform without
  * one leaves it NULL and the host call for it returns false. */
-typedef struct {
+typedef struct N64cHostSys {
     bool (*init)(const Sys_Config *config);
     void (*shutdown)(void);
     bool (*poll_input)(Sys_Input *input);
@@ -143,6 +143,8 @@ void n64c_native_host_free_capture(N64cNativeHost *host, unsigned char *rgb);
 /* The armed capture as w by h RGBA words (bytes red, green, blue, opaque), row 0 on top, scaled to the size asked. */
 bool n64c_native_host_capture_rgba(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h);
 bool n64c_native_host_capture_pending(N64cNativeHost *host);
+/* The last picture drawn to a file through the platform's capture. */
+bool n64c_native_host_capture_file(N64cNativeHost *host, const char *path);
 
 /* Sizes of the window and of the render target in pixels. False with no window. */
 bool n64c_native_host_sizes(N64cNativeHost *host, uint32_t *window_w, uint32_t *window_h, uint32_t *render_w,

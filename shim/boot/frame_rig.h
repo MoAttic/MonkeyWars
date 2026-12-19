@@ -5,12 +5,12 @@
 #ifndef N64C_BOOT_FRAME_RIG_H
 #define N64C_BOOT_FRAME_RIG_H
 #include "frame.h"
-#include "n64c_f3d.h"
+#include "../render/native_host.h"
 #include <stdint.h>
 #include <stdio.h>
 
 /* ---- read by the rig, defined by frame.c */
-N64cF3d *n64c_frame_f3d(void);
+N64cNativeHost *n64c_frame_native_host(void);
 /* 1 once a picture was presented by a task that was accepted. */
 int n64c_frame_has_picture(void);
 /* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */

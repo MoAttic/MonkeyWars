@@ -2308,23 +2308,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT CMAKE_CROSSCOMPILI
     add_test(NAME n64c_f3d_clean_render COMMAND n64c_test_f3d_clean_render "${CMAKE_CURRENT_BINARY_DIR}/f3d-clean-render.json")
     set_tests_properties(n64c_f3d_clean_render PROPERTIES LABELS "unit;image")
     set_tests_properties(n64c_f3d_clean_render PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
-
-    add_executable(n64c_test_capture_composed
-        "${fast3d_dir}/../tests/test_capture_composed.cpp"
-        "${fast3d_dir}/../boot/frame.c"
-        "${fast3d_dir}/../boot/frame_rig_off.c"
-        "${fast3d_dir}/../boot/missing.c"
-        "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
-    target_include_directories(n64c_test_capture_composed PRIVATE "${fast3d_dir}/.." "${fast3d_dir}")
-    target_link_libraries(n64c_test_capture_composed PRIVATE n64c_fast3d Threads::Threads)
-    target_compile_definitions(n64c_test_capture_composed PRIVATE RAGE_NO_SDK_AUDIO=1)
-    target_compile_options(n64c_test_capture_composed PRIVATE -Wall -Wextra -Werror)
-    if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32)
-        target_link_options(n64c_test_capture_composed PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
-    endif()
-    add_test(NAME n64c_capture_composed COMMAND n64c_test_capture_composed "${CMAKE_CURRENT_BINARY_DIR}/capture-composed")
-    set_tests_properties(n64c_capture_composed PROPERTIES LABELS "unit;image")
-    set_tests_properties(n64c_capture_composed PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=offscreen" TIMEOUT 60)
 endif()
 
 # The frame layer drawn into a real desktop-GL and a real OpenGL ES context on SDL's offscreen video driver

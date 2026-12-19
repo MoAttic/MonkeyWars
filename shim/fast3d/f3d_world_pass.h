@@ -93,6 +93,16 @@ class F3dWorldPass {
     virtual void End(int native_width, int native_height, F3dWorldRect clip, bool area) = 0;
     // Seals a range drawn straight into the bound surface, inside clip, where no world target drew it.
     virtual void SealInPlace(const F3dWorldSurface& surface, F3dWorldRect clip) = 0;
+    // Seals what the view drew so far into the world target itself, over clip (in the native picture of native_width x
+    // native_height), before a clear takes the depth of that picture away. The weapon's depth clear and a split screen
+    // view's clear come in the middle of the world pass, and End seals from the depth that is left. A pass with no world
+    // target of its own has nothing to seal here.
+    virtual void SealBeforeClear(int native_width, int native_height, F3dWorldRect clip)
+    {
+        (void)native_width;
+        (void)native_height;
+        (void)clip;
+    }
     // Keeps the sealed colour inside region of the bound single sampled surface and answers a handle for it, or zero
     // when the pass cannot keep it. A later frame that draws the same range again puts the colour back in place of
     // sealing, since the seal changes nothing but colour and depends on nothing but what the range drew.

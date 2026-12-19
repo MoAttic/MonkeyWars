@@ -102,10 +102,16 @@ struct WorldRecorder final : N64c::F3dWorldPass {
         this->clip = clip;
         log->push_back(area ? "composite area" : "composite");
     }
+    void SealBeforeClear(int w, int h, N64c::F3dWorldRect clip) override
+    {
+        log->push_back("seal world before clear " + std::to_string(w) + "x" + std::to_string(h) + " clip " +
+                       std::to_string(clip.x) + "," + std::to_string(clip.y) + " " + std::to_string(clip.width) + "x" +
+                       std::to_string(clip.height));
+    }
     void SealInPlace(const N64c::F3dWorldSurface& surface, N64c::F3dWorldRect clip) override
     {
         this->clip = clip;
-        log->push_back("seal " + std::to_string(surface.width) + "x" + std::to_string(surface.height) + " color " +
+        log->push_back("seal "+ std::to_string(surface.width) + "x" + std::to_string(surface.height) + " color " +
                        std::to_string(surface.color) + " depth " + std::to_string(surface.depth) +
                        (surface.samples > 1 ? " msaa " + std::to_string(surface.samples) : ""));
     }
@@ -611,6 +617,50 @@ static void split_screen_world_is_sealed_before_a_region_depth_clear(Recorder& i
     inner.log = nullptr;
 }
 
+// A view drawn in the world target (a render scale other than 100, a single view or a split screen view) holds its depth
+// in that target, and the composite seals it from what the clear leaves. The world target seals itself before the clear
+// of a region (the weapon's, or the view's own once something is drawn), once for each clear that follows a draw, and
+// a clear before anything is drawn asks for nothing. At every render scale.
+static void world_target_is_sealed_before_a_region_depth_clear(Recorder& inner)
+{
+    std::vector<std::string> log;
+    inner.log = &log;
+    WorldRecorder world(&log);
+    float vertices[84] = {};
+    N64c::F3dTargetSync sync(inner);
+    sync.TrackColorSurface(3, 800, 600);
+    const auto seal_calls = [&] { return count_calls(log, "seal world before clear"); };
+    for (const int scale : {150, 200, 400}) {
+        log.clear();
+        sync.ConfigureWorldPass(&world, 3, scale, true);
+        sync.BeginWorld();
+        sync.StartDrawToFramebuffer(3, 1);
+        CHECK(sync.WorldBound());
+        sync.SetViewport(0, 0, 400, 300);
+        sync.SetScissor(0, 0, 400, 300);
+        sync.ClearDepthRegion(0, 0, 400, 300); // the view's own clear: nothing is drawn yet
+        CHECK(seal_calls() == 0);
+        sync.DrawTriangles(vertices, 84, 2);   // the walls
+        sync.ClearDepthRegion(0, 0, 400, 300); // the weapon's clear
+        CHECK(seal_calls() == 1);
+        sync.DrawTriangles(vertices, 84, 2);   // the weapon
+        sync.EndWorld();
+        size_t seal_at = 0, clear_at = 0, last_clear = 0;
+        for (size_t i = 0; i < log.size(); ++i) {
+            if (log[i].rfind("seal world before clear 800x600", 0) == 0) seal_at = i;
+            if (log[i] == "clear depth region") {
+                if (!clear_at) clear_at = i;
+                last_clear = i;
+            }
+        }
+        CHECK(seal_at > 0 && seal_at + 2 == last_clear);   // the seal and the world's bind come right before the clear
+        CHECK(log[seal_at + 1] == "bind world");
+        CHECK(clear_at < seal_at);                           // after the first clear, which drew nothing yet
+        CHECK(log.back() == "composite area");
+    }
+    inner.log = nullptr;
+}
+
 static void hud_rectangles_reach_the_vertex_buffer(Recorder& renderer)
 {
     Fast::Interpreter gfx;
@@ -992,6 +1042,7 @@ int main()
     world_clip_is_the_union_of_the_draws(inner, world);
     native_scale_world_is_sealed_in_place(inner);
     split_screen_world_is_sealed_before_a_region_depth_clear(inner);
+    world_target_is_sealed_before_a_region_depth_clear(inner);
     seal_covers_what_the_triangles_reach(inner);
     a_repeated_range_restores_its_kept_seal(inner);
     a_range_that_cycles_through_pictures_keeps_one_seal_per_picture(inner);

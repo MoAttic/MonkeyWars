@@ -1658,6 +1658,22 @@ void s21_multisampled_seams(N64c::F3dWorldTarget& world)
     check(tex.lost_sky == 0, "the multisampled S21 sky and its anti-aliased edges stay per sample");
 }
 
+// The weapon: a quad near the lower right corner, drawn over the cleared depth into the bound framebuffer.
+void draw_weapon_quad()
+{
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glViewport(0, 0, kW, kH);
+    glUseProgram(scene_program);
+    glUniform2f(scene_size, (float)kW, (float)kH);
+    glBindVertexArray(scene_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+    fill(quad({230, 100, 0.10f}, {310, 100, 0.10f}, {310, 190, 0.10f}, {230, 190, 0.10f}), kFloor);
+    glDisable(GL_DEPTH_TEST);
+}
+
 // The cartridge clears the depth of a view before it draws the weapon (a whole view in a split screen, a region of the
 // surface). F3dTargetSync seals the world in place before that clear (SealBeforeDepthClear), so the seal reads the depth
 // the walls were drawn with. This draws that sequence on the game surface in both orders: sealed first, the picture
@@ -1687,19 +1703,8 @@ void weapon_depth_clear_after_the_seal(N64c::F3dWorldTarget& world)
             clear_depth();
             world.SealInPlace(surface_of(surface), {0, 0, kW, kH});
         }
-        // The weapon: a quad near the lower right corner, drawn over the cleared depth.
         glBindFramebuffer(GL_FRAMEBUFFER, surface.framebuffer);
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LESS);
-        glViewport(0, 0, kW, kH);
-        glUseProgram(scene_program);
-        glUniform2f(scene_size, (float)kW, (float)kH);
-        glBindVertexArray(scene_vao);
-        glBindBuffer(GL_ARRAY_BUFFER, scene_vbo);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
-        fill(quad({230, 100, 0.10f}, {310, 100, 0.10f}, {310, 190, 0.10f}, {230, 190, 0.10f}), kFloor);
-        glDisable(GL_DEPTH_TEST);
+        draw_weapon_quad();
         Picture p = read(surface);
         free_target(surface);
         return p;
@@ -1710,6 +1715,54 @@ void weapon_depth_clear_after_the_seal(N64c::F3dWorldTarget& world)
                 sealed_seams, cleared_first_seams);
     check(cleared_first_seams >= 20, "a depth clear before the seal leaves the seams red (the order that must not occur)");
     check(sealed_seams == 0, "the seal before the weapon's depth clear leaves no seam pixel red");
+}
+
+// The same sequence at a render scale other than 100, where the view is drawn in the world target and the composite
+// seals it: the world target seals itself before the weapon's depth clear (SealBeforeClear, which F3dTargetSync asks
+// for), so the composite holds no seam pixel. With the clear first, End reads a wiped depth and the seams stay red.
+// Half size with the smooth blit and double size with the area filter, the two scales the composite runs at.
+void world_target_weapon_depth_clear(N64c::F3dWorldTarget& world)
+{
+    struct Scale {
+        int width, height;
+        bool area, smooth;
+        const char* name;
+    };
+    for (const Scale& s : {Scale{kW / 2, kH / 2, false, true, "half"}, Scale{kW * 2, kH * 2, true, false, "double"}}) {
+        const Picture joined = composite(world, s.width, s.height, s.area, s.smooth, draw_vm_joined);
+        const auto seam_pixels = [&](const Picture& p) {
+            int seams = 0;
+            for (int y = 0; y < s.height; ++y)
+                for (int x = 0; x < s.width; ++x) seams += reddish(p.at(x, y)) && !reddish(joined.at(x, y));
+            return seams;
+        };
+        const auto run_view = [&](bool seal_first) {
+            Target native = make_target(s.width, s.height);
+            glBindFramebuffer(GL_FRAMEBUFFER, native.framebuffer);
+            world.SetSmooth(s.smooth);
+            check(world.Begin(kW, kH, s.area), "the world pass begins");
+            world.Bind();
+            draw_vm_seams();
+            if (seal_first) {
+                world.SealBeforeClear(s.width, s.height, {0, 0, s.width, s.height});
+                world.Bind();
+            }
+            glDisable(GL_SCISSOR_TEST);
+            glDepthMask(GL_TRUE);
+            glClear(GL_DEPTH_BUFFER_BIT);
+            draw_weapon_quad();
+            world.End(s.width, s.height, {0, 0, s.width, s.height}, s.area);
+            Picture p = read(native);
+            free_target(native);
+            return p;
+        };
+        const int sealed_first = seam_pixels(run_view(true));
+        const int cleared_first = seam_pixels(run_view(false));
+        std::printf("world_seal: world target %s, weapon depth clear: %d seam pixels sealed first, %d when the clear "
+                    "comes first\n", s.name, sealed_first, cleared_first);
+        check(cleared_first >= 10, "a depth clear before the world target's seal leaves the seams red");
+        check(sealed_first == 0, "the world target sealed before the weapon's depth clear leaves no seam pixel red");
+    }
 }
 
 void run()
@@ -1791,6 +1844,7 @@ void run()
 
     vm_seams_at_native_scale(world);
     weapon_depth_clear_after_the_seal(world);
+    world_target_weapon_depth_clear(world);
     seam_beside_nearer_pillar(world);
     in_place_seal_touches_only_its_clip(world);
     for (int variant = 0; variant < 2; ++variant) {

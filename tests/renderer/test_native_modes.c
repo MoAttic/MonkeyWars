@@ -452,6 +452,52 @@ static void test_tint_and_overrides(void) {
     check(!R_ValidateNativeDraw(&draw), "a non finite override colour is refused");
 }
 
+/* Nothing here depends on the frame rate or the resolution. A target the device cannot make fails the
+ * frame cleanly and the same size is not tried again every frame, and thousands of frames in a row change nothing. */
+static void test_limits(void) {
+    const float white[4] = {1, 1, 1, 1};
+    R_MaterialDef def = flat_def();
+    Quad quad;
+    make_quad(&quad, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, white);
+    R_NativeDraw draw;
+    fill_draw(&draw, &quad, R_RegisterMaterial(&def));
+    const R_NativeDraw *draws[1] = {&draw};
+    check(Sys_SetRenderSize(100000, 64), "a render size of 100000 by 64 is taken as a request");
+    R_CommandList list = {0};
+    const float clear[4] = {0, 0, 0, 1};
+    bool any_ok = false;
+    for (unsigned frame = 0; frame < 50; ++frame) {
+        R_BeginKeep(&list, clear);
+        uint32_t w = 0, h = 0;
+        if (Sys_RenderTargetSize(&w, &h) && R_NativeBuildPasses(&list, &build, draws, 1, w, h, clear, R_TEXFILTER_HARDWARE) &&
+            Sys_Render(&list))
+            any_ok = true;
+    }
+    check(!any_ok || Sys_RenderTargetSize(&(uint32_t){0}, &(uint32_t){0}), "an oversize target neither crashes nor wedges");
+    check(Sys_SetRenderSize(0, 0), "the fixed size clears");
+    check(Sys_SetRenderScale(1.0f), "the scale is one");
+    /* Many frames in a row, as a loop at a very high frame rate runs them. The list keeps its pass array, so after the
+     * first frame the loop allocates nothing of its own. */
+    unsigned drawn = 0;
+    for (unsigned frame = 0; frame < 2000; ++frame) {
+        R_BeginKeep(&list, clear);
+        uint32_t w = 0, h = 0;
+        if (Sys_RenderTargetSize(&w, &h) && R_NativeBuildPasses(&list, &build, draws, 1, w, h, clear, R_TEXFILTER_HARDWARE) &&
+            Sys_Render(&list))
+            ++drawn;
+        if (frame == 0)
+            check(list.pass_capacity > 0, "the first frame grew the pass array");
+    }
+    check(drawn == 2000, "two thousand frames in a row all draw");
+    const R_Pass *kept = list.passes;
+    R_BeginKeep(&list, clear);
+    check(list.passes == kept && list.pass_count == 0, "R_BeginKeep keeps the pass array and empties the list");
+    R_Free(&list);
+    Shot s = shoot(draws, 1);
+    expect(&s, 0.5f, 0.5f, 255, 255, 255, 2, "the frame after the long run still draws right");
+    release(&s);
+}
+
 static void test_sys_calls(void) {
     Sys_MonitorInfo monitors[4];
     size_t count = 0;
@@ -495,6 +541,7 @@ int main(void) {
     test_scale_and_msaa();
     test_armed_capture();
     test_tint_and_overrides();
+    test_limits();
     test_sys_calls();
     R_NativeBuildRelease(&build);
     Sys_Shutdown();

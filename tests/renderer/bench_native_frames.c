@@ -93,12 +93,12 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     const float clear[4] = {0, 0, 0, 1};
     uint64_t run_start = 0;
+    R_CommandList list = {0}; /* kept across frames, as a game keeps it, so a frame allocates nothing */
     for (size_t f = 0; f < frames + 5u; ++f) {
         if (f == 5u)
             run_start = Sys_Nanoseconds(); /* five warm up frames build pipelines and upload the texture */
         const uint64_t start = Sys_Nanoseconds();
-        R_CommandList list = {0};
-        R_Begin(&list, clear);
+        R_BeginKeep(&list, clear);
         bool ok = R_NativeBuildPasses(&list, &build, list_draws, players, w, h, clear, R_TEXFILTER_HARDWARE);
         if (ok && build.table_changed) {
             R_Mesh resources = R_NativeBuildResources(&build);
@@ -110,7 +110,6 @@ int main(int argc, char **argv) {
             render_ns[f - 5u] = Sys_Nanoseconds() - render_start;
             build_ns[f - 5u] = render_start - start;
         }
-        R_Free(&list);
         if (!ok) {
             fprintf(stderr, "frame %zu failed\n", f);
             return EXIT_FAILURE;
@@ -148,6 +147,7 @@ int main(int argc, char **argv) {
     printf("cpu submit fps: avg %.1f p99 %.1f min(p100) %.1f\n", 1e9 * (double)frames / (double)sum, 1e9 / (double)p99,
            1e9 / (double)worst);
     printf("whole run fps with the GPU drained: %.1f\n", 1e9 * (double)frames / (double)total_ns);
+    R_Free(&list);
     R_NativeBuildRelease(&build);
     free(cpu_ns);
     free(vertices);

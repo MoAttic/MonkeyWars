@@ -35,12 +35,25 @@ void R_Begin(R_CommandList *list, const float clear[4]) {
     list->view_projection[15] = 1.0f;
 }
 
+void R_BeginKeep(R_CommandList *list, const float clear[4]) {
+    if (!list)
+        return;
+    R_Pass *passes = list->passes;
+    const size_t pass_capacity = list->pass_capacity;
+    R_Begin(list, clear);
+    list->passes = passes;
+    list->pass_capacity = pass_capacity;
+}
+
 bool R_SetViewProjection(R_CommandList *list, const float matrix[16]) {
     if (!list || !finite_array(matrix, 16))
         return false;
     memcpy(list->view_projection, matrix, sizeof(list->view_projection));
     return true;
 }
+
+static _Thread_local const R_Texture *known_textures;
+static _Thread_local size_t known_texture_count;
 
 bool R_ValidateMesh(const R_Mesh *mesh) {
     if (!mesh || !mesh->vertices || !mesh->indices || !mesh->vertex_count || !mesh->index_count ||
@@ -50,7 +63,10 @@ bool R_ValidateMesh(const R_Mesh *mesh) {
         return false;
 
     size_t total_bytes = 0;
-    for (size_t i = 0; i < mesh->texture_count; ++i) {
+    /* The passes of one list share one texture table. Once a pass of the list being checked has validated it, the
+     * following passes with the same table skip the walk over every texture. */
+    const bool table_known = mesh->textures && mesh->textures == known_textures && mesh->texture_count == known_texture_count;
+    for (size_t i = 0; !table_known && i < mesh->texture_count; ++i) {
         const R_Texture *texture = &mesh->textures[i];
         if (!texture->rgba8 || !texture->width || !texture->height ||
             texture->width > (SIZE_MAX - total_bytes) / ((size_t)4 * texture->height))
@@ -260,7 +276,17 @@ bool R_ValidatePass(const R_Pass *pass) {
 }
 
 bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
-    if (!list || list->has_mesh || !R_ValidatePass(pass))
+    if (!list || list->has_mesh)
+        return false;
+    /* A pass with the texture table of the pass before it, in the same list, need not walk the table again. */
+    if (pass && pass->has_mesh && list->pass_count && list->passes[list->pass_count - 1].has_mesh) {
+        known_textures = list->passes[list->pass_count - 1].mesh.textures;
+        known_texture_count = list->passes[list->pass_count - 1].mesh.texture_count;
+    }
+    const bool valid = R_ValidatePass(pass);
+    known_textures = NULL;
+    known_texture_count = 0;
+    if (!valid)
         return false;
     if (list->pass_count >= list->pass_capacity) {
         const size_t capacity = list->pass_capacity ? list->pass_capacity * 2 : 4;
@@ -291,10 +317,17 @@ bool R_Validate(const R_CommandList *list) {
         return false;
     if (list->has_mesh && !R_ValidateMesh(&list->mesh))
         return false;
-    for (size_t i = 0; i < list->pass_count; ++i)
-        if (!R_ValidatePass(&list->passes[i]))
-            return false;
-    return true;
+    bool ok = true;
+    for (size_t i = 0; ok && i < list->pass_count; ++i) {
+        ok = R_ValidatePass(&list->passes[i]);
+        if (ok && list->passes[i].has_mesh) {
+            known_textures = list->passes[i].mesh.textures;
+            known_texture_count = list->passes[i].mesh.texture_count;
+        }
+    }
+    known_textures = NULL;
+    known_texture_count = 0;
+    return ok;
 }
 
 void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
@@ -305,6 +338,12 @@ void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
         return;
     stats->retired_gbi_commands = list->retired_gbi_commands;
     if (list->pass_count > 0) {
+        typedef struct {
+            const R_Texture *textures;
+            size_t count;
+        } TableKey;
+        TableKey tables[8];
+        size_t table_seen = 0;
         stats->pass_count = (uint32_t)list->pass_count;
         for (size_t i = 0; i < list->pass_count; ++i) {
             const R_Pass *pass = &list->passes[i];
@@ -312,17 +351,21 @@ void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats) {
                 continue;
             stats->batch_count += (uint32_t)pass->mesh.batch_count;
             stats->triangle_count += (uint32_t)(pass->mesh.index_count / 3u);
+            /* Each distinct texture table counts once. Lists share one table, so a short list of the tables seen so far
+             * answers without walking every earlier pass. A list with more than eight tables falls back to the walk. */
             bool seen = false;
-            for (size_t prev = 0; prev < i; ++prev) {
-                if (list->passes[prev].has_mesh &&
-                    list->passes[prev].mesh.textures == pass->mesh.textures &&
-                    list->passes[prev].mesh.texture_count == pass->mesh.texture_count) {
-                    seen = true;
-                    break;
-                }
+            for (size_t k = 0; k < table_seen && !seen; ++k)
+                seen = tables[k].textures == pass->mesh.textures && tables[k].count == pass->mesh.texture_count;
+            if (!seen && table_seen == 8u) {
+                for (size_t prev = 0; prev < i && !seen; ++prev)
+                    seen = list->passes[prev].has_mesh && list->passes[prev].mesh.textures == pass->mesh.textures &&
+                           list->passes[prev].mesh.texture_count == pass->mesh.texture_count;
             }
-            if (!seen)
+            if (!seen) {
+                if (table_seen < 8u)
+                    tables[table_seen++] = (TableKey){pass->mesh.textures, pass->mesh.texture_count};
                 stats->texture_bytes += (uint64_t)mesh_texture_bytes(&pass->mesh);
+            }
         }
     } else {
         stats->pass_count = 1u;

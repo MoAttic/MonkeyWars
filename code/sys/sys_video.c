@@ -132,9 +132,14 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
 }
 
 static uint32_t target_msaa = 1;
+/* A target size the device could not make is remembered, so a frame loop at 10000 frames a second neither retries the
+ * allocation nor writes the same log line every frame. Asking for another scale, size or sample count forgets it. */
+static uint32_t failed_width, failed_height, failed_msaa;
 static bool ensure_target(uint32_t width, uint32_t height) {
     if (color_target && width == target_width && height == target_height && target_msaa == msaa_samples)
         return true;
+    if (failed_width && width == failed_width && height == failed_height && msaa_samples == failed_msaa)
+        return false;
     if ((uint64_t)width * height > (UINT64_MAX / 16u))
         return video_fail("render target size overflows");
     const SDL_GPUTextureCreateInfo color_info = {.type = SDL_GPU_TEXTURETYPE_2D,
@@ -163,6 +168,9 @@ static bool ensure_target(uint32_t width, uint32_t height) {
             SDL_ReleaseGPUTexture(device, new_depth);
         if (new_msaa)
             SDL_ReleaseGPUTexture(device, new_msaa);
+        failed_width = width;
+        failed_height = height;
+        failed_msaa = msaa_samples;
         return video_fail("create render targets");
     }
     if (color_target)
@@ -356,12 +364,11 @@ bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
     const SDL_GPUTextureRegion white_to = {.texture = next.white, .w = 1, .h = 1, .d = 1};
     SDL_UploadToGPUTexture(copy, &white_from, &white_to, false);
     SDL_EndGPUCopyPass(copy);
-    SDL_GPUFence *fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
-    bool uploaded = fence && SDL_WaitForGPUFences(device, true, &fence, 1);
+    /* The upload goes to the same queue ahead of every later frame, so no wait is needed and a growing registry costs a
+     * frame no stall. SDL frees the transfer buffer and the replaced textures once the GPU is done with them. */
+    const bool uploaded = SDL_SubmitGPUCommandBuffer(buffer);
     if (!uploaded)
-        (void)video_fail("submit or wait for texture upload");
-    if (fence)
-        SDL_ReleaseGPUFence(device, fence);
+        (void)video_fail("submit texture upload");
     SDL_ReleaseGPUTransferBuffer(device, upload);
     if (!uploaded) {
         release_new_resources(&next, keep);
@@ -906,12 +913,35 @@ static bool render_masked(const R_CommandList *commands) {
         return submit_after_acquire_failed(buffer, "upload mesh");
     if (!upload_lighting(buffer, passes, pass_count, normal_lo, normal_hi))
         return submit_after_acquire_failed(buffer, "upload lighting");
+    /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
+     * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
+     * are set for each list pass inside it. */
+    SDL_GPURenderPass *pass = NULL;
+    size_t group_end = 0;
+    SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
+    SDL_GPUTexture *bound_texture = NULL;
+    SDL_GPUSampler *bound_sampler = NULL;
+    float bound_uniforms[56];
+    bool have_uniforms = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
         R_PassTarget plan;
         R_ResolvePassTarget(p_desc, p, width, height, &plan);
         const bool clear_color = plan.clear_color;
         const bool clear_depth = plan.clear_depth;
+        if (pass && !clear_color && !clear_depth)
+            goto in_pass;
+        if (pass) {
+            SDL_EndGPURenderPass(pass);
+            pass = NULL;
+        }
+        group_end = p + 1;
+        while (group_end < pass_count && (passes[group_end].clear_flags & R_CLEAR_ALL) == 0)
+            ++group_end;
+        bound_pipeline = NULL;
+        bound_texture = NULL;
+        bound_sampler = NULL;
+        have_uniforms = false;
         /* With MSAA the passes draw into the multisampled texture and resolve into color_target. A later pass loads the
          * multisampled samples back, so every pass but the last stores them as well as resolving. */
         const bool multisampled = msaa_color != NULL;
@@ -921,20 +951,21 @@ static bool render_masked(const R_CommandList *commands) {
             .clear_color = {.r = plan.color[0], .g = plan.color[1], .b = plan.color[2], .a = plan.color[3]},
             .load_op = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
             .store_op = !multisampled ? SDL_GPU_STOREOP_STORE
-                        : p + 1 < pass_count ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE,
+                        : group_end < pass_count ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE,
             .cycle = p == 0 && clear_color,
             .cycle_resolve_texture = multisampled && p == 0 && clear_color};
         const SDL_GPUDepthStencilTargetInfo depth = {
             .texture = depth_target,
             .clear_depth = p_desc->clear_depth,
             .load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
-            .store_op = p + 1 < pass_count ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
+            .store_op = group_end < pass_count ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
             .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
             .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
             .cycle = p == 0 && clear_depth};
-        SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
+        pass = SDL_BeginGPURenderPass(buffer, &color, 1, &depth);
         if (!pass)
             return submit_after_acquire_failed(buffer, "begin GPU render pass");
+    in_pass:;
         const SDL_GPUViewport vp = {.x = plan.viewport_x,
                                     .y = plan.viewport_y,
                                     .w = plan.viewport_w,
@@ -1037,22 +1068,35 @@ static bool render_masked(const R_CommandList *commands) {
                     uniforms[36 + k] = (float)state.combine[k];
                 memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
                 uniforms[55] = state.tint_amount;
-                SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
-                SDL_BindGPUGraphicsPipeline(pass, pipeline);
+                /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
+                 * so a run of draws of one material costs the draw call alone. */
+                if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
+                    SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
+                    memcpy(bound_uniforms, uniforms, sizeof(uniforms));
+                    have_uniforms = true;
+                }
+                const bool pipeline_changed = pipeline != bound_pipeline;
+                if (pipeline_changed) {
+                    SDL_BindGPUGraphicsPipeline(pass, pipeline);
+                    bound_pipeline = pipeline;
+                }
                 SDL_GPUTexture *white_tex = resources.white ? resources.white : default_white;
                 SDL_GPUTexture *texture = material->texture_index == R_TEXTURE_NONE
                                               ? white_tex
                                               : resources.textures[material->texture_index];
-                const SDL_GPUTextureSamplerBinding binding = {
-                    .texture = texture,
-                    .sampler =
-                        samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter]};
-                SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+                SDL_GPUSampler *sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
+                if (pipeline_changed || texture != bound_texture || sampler != bound_sampler) {
+                    const SDL_GPUTextureSamplerBinding binding = {.texture = texture, .sampler = sampler};
+                    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+                    bound_texture = texture;
+                    bound_sampler = sampler;
+                }
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
             }
         }
-        SDL_EndGPURenderPass(pass);
     }
+    if (pass)
+        SDL_EndGPURenderPass(pass);
     /* The render target is filtered to the swapchain: a scaled target is sampled linearly, an unscaled one copied. */
     const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = width, .h = height},
                                   .destination = {.texture = swapchain, .w = swap_width, .h = swap_height},
@@ -1238,6 +1282,7 @@ bool Sys_SetRenderScale(float scale) {
         return false;
     render_scale = scale;
     fixed_width = fixed_height = 0;
+    failed_width = 0;
     return true;
 }
 float Sys_GetRenderScale(void) { return render_scale; }
@@ -1249,6 +1294,7 @@ bool Sys_SetRenderSize(uint32_t width, uint32_t height) {
         return false;
     fixed_width = width;
     fixed_height = height;
+    failed_width = 0;
     return true;
 }
 
@@ -1266,6 +1312,7 @@ bool Sys_SetMsaa(uint32_t samples) {
     if (!Sys_MsaaSupported(samples))
         return false;
     msaa_samples = samples;
+    failed_width = 0;
     return true;
 }
 uint32_t Sys_GetMsaa(void) { return msaa_samples; }
@@ -1584,6 +1631,7 @@ void Sys_VideoShutdown(void) {
     armed_fence = NULL;
     armed_download = NULL;
     armed_request = false;
+    failed_width = 0;
     SDL_free(pass_scratch);
     pass_scratch = NULL;
     pass_scratch_capacity = 0;

@@ -451,9 +451,26 @@ static void delete_target(void) {
         glDeleteRenderbuffers(1, &msaa_depth_rb);
     target_color = target_depth = msaa_color_rb = msaa_depth_rb = 0;
 }
+static bool ensure_target_try(int width, int height);
+/* A target size the device could not make is remembered, so a loop at 10000 frames a second neither retries the
+ * allocation nor writes the same log line every frame. Asking for another scale, size or sample count forgets it. */
+static int failed_width, failed_height;
+static uint32_t failed_msaa;
 static bool ensure_target(int width, int height) {
     if (target_fbo && width == target_width && height == target_height && target_samples == (int)msaa_samples)
         return true;
+    if (failed_width && width == failed_width && height == failed_height && msaa_samples == failed_msaa)
+        return false;
+    if (ensure_target_try(width, height))
+        return true;
+    failed_width = width;
+    failed_height = height;
+    failed_msaa = msaa_samples;
+    target_width = target_height = 0; /* what was made is partial, so the next good size builds it again */
+    target_samples = 0;
+    return false;
+}
+static bool ensure_target_try(int width, int height) {
     if (width > max_texture_size || height > max_texture_size)
         return video_fail("render target larger than the device allows");
     delete_target();
@@ -879,6 +896,9 @@ static bool render_masked(const R_CommandList *commands) {
     glActiveTexture(GL_TEXTURE0);
     glBindFramebuffer(GL_FRAMEBUFFER, msaa_samples > 1 ? msaa_fbo : target_fbo);
     glEnable(GL_SCISSOR_TEST);
+    GLuint bound_texture = 0, bound_sampler = 0;
+    float bound_uniforms[56];
+    bool have_uniforms = false;
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
         R_PassTarget plan;
@@ -981,11 +1001,23 @@ static bool render_masked(const R_CommandList *commands) {
                 uniforms[36 + k] = (float)state.combine[k];
             memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
             uniforms[55] = state.tint_amount;
-            glUniform4fv(u_material, 14, uniforms);
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, material->texture_index == R_TEXTURE_NONE ? white_texture
-                                                                                    : textures[material->texture_index]);
-            glBindSampler(0, samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter]);
+            /* A batch that repeats the last one's uniforms, texture and sampler sets nothing again. */
+            if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
+                glUniform4fv(u_material, 14, uniforms);
+                memcpy(bound_uniforms, uniforms, sizeof(uniforms));
+                have_uniforms = true;
+            }
+            const GLuint texture = material->texture_index == R_TEXTURE_NONE ? white_texture : textures[material->texture_index];
+            const GLuint sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][sampler_filter];
+            if (texture != bound_texture) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, texture);
+                bound_texture = texture;
+            }
+            if (sampler != bound_sampler) {
+                glBindSampler(0, sampler);
+                bound_sampler = sampler;
+            }
             glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
                            (const void *)((size_t)index_offsets[p] + (size_t)batch->first_index * sizeof(uint32_t)));
         }
@@ -1270,6 +1302,7 @@ bool Sys_SetRenderScale(float scale) {
         return false;
     render_scale = scale;
     fixed_width = fixed_height = 0;
+    failed_width = 0;
     return true;
 }
 float Sys_GetRenderScale(void) { return render_scale; }
@@ -1280,6 +1313,7 @@ bool Sys_SetRenderSize(uint32_t width, uint32_t height) {
         return false;
     fixed_width = width;
     fixed_height = height;
+    failed_width = 0;
     return true;
 }
 bool Sys_MsaaSupported(uint32_t samples) {
@@ -1291,6 +1325,7 @@ bool Sys_SetMsaa(uint32_t samples) {
     if (!Sys_MsaaSupported(samples))
         return false;
     msaa_samples = samples;
+    failed_width = 0;
     return true;
 }
 uint32_t Sys_GetMsaa(void) { return msaa_samples; }
@@ -1390,6 +1425,7 @@ void Sys_VideoShutdown(void) {
     armed_sync = NULL;
     armed_pbo = 0;
     armed_request = false;
+    failed_width = 0;
     SDL_free(pass_scratch);
     pass_scratch = NULL;
     pass_scratch_capacity = 0;

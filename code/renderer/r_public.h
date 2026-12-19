@@ -266,6 +266,9 @@ extern "C" {
 #endif
 /* A list starts zeroed. R_Begin resets and does not free: free a list that held passes first. */
 void R_Begin(R_CommandList *list, const float clear[4]);
+/* Like R_Begin, for a list that was zeroed or used before (never an uninitialized one): it empties the list and keeps its
+ * pass array, so a steady frame allocates nothing. R_Free releases the array. */
+void R_BeginKeep(R_CommandList *list, const float clear[4]);
 /* Releases the pass array and leaves the list zeroed. Mesh and image arrays stay the caller's. */
 void R_Free(R_CommandList *list);
 bool R_SetViewProjection(R_CommandList *list, const float matrix[16]);

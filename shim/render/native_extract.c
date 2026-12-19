@@ -5,7 +5,8 @@
 
 enum {
     OP_NOOP = 0x00, OP_VTX = 0x01, OP_TRI1 = 0x05, OP_TRI2 = 0x06, OP_QUAD = 0x07,
-    OP_TEXTURE = 0xD7, OP_POPMTX = 0xD8, OP_GEOMETRYMODE = 0xD9, OP_MTX = 0xDA, OP_DL = 0xDE, OP_ENDDL = 0xDF,
+    OP_MOVEWORD = 0xDB, OP_TEXTURE = 0xD7, OP_POPMTX = 0xD8, OP_GEOMETRYMODE = 0xD9, OP_MTX = 0xDA, OP_DL = 0xDE,
+    OP_ENDDL = 0xDF,
     OP_SETOTHERMODE_L = 0xE2, OP_SETOTHERMODE_H = 0xE3, OP_SETSCISSOR = 0xED, OP_RDPSETOTHERMODE = 0xEF,
     OP_LOADTLUT = 0xF0, OP_SETTILESIZE = 0xF2, OP_LOADBLOCK = 0xF3, OP_LOADTILE = 0xF4, OP_SETTILE = 0xF5,
     OP_SETFILLCOLOR = 0xF7, OP_SETFOGCOLOR = 0xF8, OP_SETBLENDCOLOR = 0xF9, OP_SETPRIMCOLOR = 0xFA,
@@ -26,6 +27,8 @@ typedef struct {
     int16_t pos[3];
     int16_t uv[2];
     uint8_t rgba[4];
+    uint8_t fog;      /* the fog factor the RSP stores in the alpha of a vertex loaded under G_FOG */
+    bool fog_known;   /* the matrices were known when the vertex loaded, so fog holds */
     bool loaded;
 } Slot;
 
@@ -45,6 +48,8 @@ typedef struct {
     uint32_t tile_w1;
     float scale_s, scale_t;
     float model[16], projection[16];
+    bool fog;           /* the blender mixes toward the fog colour by the vertex alpha */
+    float fog_color[3];
 } Key;
 
 typedef struct {
@@ -57,6 +62,8 @@ typedef struct {
     bool proj_known;
     uint32_t geo, other_l, other_h, combine_w0, combine_w1;
     uint32_t tex_scale_s, tex_scale_t, tex_tile;
+    int16_t fog_mul, fog_offset; /* G_MW_FOG, as the RSP holds them */
+    uint8_t fog_rgba[4];         /* G_SETFOGCOLOR */
     uint32_t tile_w0[8], tile_w1[8], size_w0[8], size_w1[8];
     Load loads[8];
     uint32_t load_order;
@@ -168,6 +175,14 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
         d.indices = e->indices;
         d.index_count = e->vertex_count;
         d.material = material;
+        if (e->key.fog) {
+            d.fog.enabled = true;
+            d.fog.mode = R_FOG_VERTEX_FACTOR;
+            memcpy(d.fog.color, e->key.fog_color, sizeof e->key.fog_color);
+            d.fog.color[3] = 1.0f;
+            d.fog.near_plane = 0.0f;
+            d.fog.far_plane = 1.0f;
+        }
         R_NativeDraw *copy = R_NativeDrawClone(&d);
         R_NativeDraw **grown = copy ? realloc(e->out->draws, (e->out->count + 1) * sizeof *grown) : NULL;
         if (grown) {
@@ -197,11 +212,22 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
 {
     uint32_t combiner = 0;
     bool textured = false;
-    if ((e->geo & (GEO_FOG | GEO_LIGHTING | GEO_TEXGEN | GEO_TEXGEN_LINEAR)) || !combiner_of(e, &combiner, &textured) ||
-        !e->proj_known || !e->mv_known[e->mv_count - 1]) {
+    /* Fog: the blender's first source is the fog colour (G_BL_CLR_FOG) and the vertex alpha is the factor, which is
+     * the RSP's fog factor under G_FOG. A fog geometry bit without that blender, or the blend colour as the source, is
+     * a state the native draw does not have. */
+    const uint32_t blend_source = e->other_l >> 30;
+    const bool geo_fog = (e->geo & GEO_FOG) != 0;
+    if ((e->geo & (GEO_LIGHTING | GEO_TEXGEN | GEO_TEXGEN_LINEAR)) || !combiner_of(e, &combiner, &textured) ||
+        !e->proj_known || !e->mv_known[e->mv_count - 1] || blend_source == 2u || (geo_fog && blend_source != 3u)) {
         *op_out = OP_REFUSED_STATE;
         return false;
     }
+    if (geo_fog)
+        for (int k = 0; k < 3; k++)
+            if (!e->slots[pick[k] & 31u].fog_known) {
+                *op_out = OP_REFUSED_STATE;
+                return false;
+            }
     R_TextureHandle texture = R_TEXTURE_NONE;
     uint32_t tex_w = 1, tex_h = 1;
     float uls = 0.0f, ult = 0.0f;
@@ -244,6 +270,10 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     key.tile_w1 = textured ? e->tile_w1[tile] : 0;
     key.scale_s = (float)e->tex_scale_s / 65536.0f;
     key.scale_t = (float)e->tex_scale_t / 65536.0f;
+    key.fog = blend_source == 3u;
+    if (key.fog)
+        for (int c = 0; c < 3; c++)
+            key.fog_color[c] = (float)e->fog_rgba[c] / 255.0f;
     /* The N64 multiplies a row vector, so the row major arrays are the column major matrices of the native draw. */
     memcpy(key.model, e->mv[e->mv_count - 1], sizeof key.model);
     memcpy(key.projection, e->proj, sizeof key.projection);
@@ -268,8 +298,13 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         v->position[2] = s->pos[2];
         for (int c = 0; c < 4; c++)
             v->color[c] = (float)s->rgba[c] / 255.0f;
-        v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s - uls) / (float)tex_w;
-        v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t - ult) / (float)tex_h;
+        if (geo_fog)
+            v->color[3] = (float)s->fog / 255.0f;
+        /* Quirk (old N64 and Fast3D emulation, carried for parity): the interpreter adds half a texel to the coordinates
+         * of a triangle whose list asks for a linear filter. */
+        const float half = (key.other_h >> 12 & 3u) ? 0.5f : 0.0f;
+        v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s - uls + half) / (float)tex_w;
+        v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t - ult + half) / (float)tex_h;
         e->indices[e->vertex_count] = (uint32_t)e->vertex_count;
         e->vertex_count++;
     }
@@ -361,9 +396,23 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
         }
         case OP_NOOP:
         case 0xE6: case 0xE7: case 0xE8: case 0xE9: /* load, pipe, tile and full syncs */
-        case OP_SETSCISSOR: case OP_SETFILLCOLOR: case OP_SETFOGCOLOR: case OP_SETBLENDCOLOR: case OP_SETPRIMCOLOR:
+        case OP_SETSCISSOR: case OP_SETFILLCOLOR: case OP_SETBLENDCOLOR: case OP_SETPRIMCOLOR:
         case OP_SETENVCOLOR:
             break;
+        case OP_SETFOGCOLOR:
+            for (int c = 0; c < 4; c++)
+                e->fog_rgba[c] = (uint8_t)(w1 >> (24 - 8 * c));
+            break;
+        case OP_MOVEWORD: {
+            const uint32_t index = w0 >> 16 & 0xFFu;
+            if (index == 0x08u) { /* G_MW_FOG */
+                e->fog_mul = (int16_t)(w1 >> 16);
+                e->fog_offset = (int16_t)w1;
+            } else if (index != 0x02u && index != 0x06u && index != 0x0Eu) { /* only the light count, a segment, perspnorm */
+                ok = false;
+            }
+            break;
+        }
         case OP_VTX: {
             const uint32_t n = w0 >> 12 & 0xFFu, end = w0 >> 1 & 0x7Fu;
             const unsigned char *rec = (const unsigned char *)cur[i * 2 + 1];
@@ -382,6 +431,25 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
                 s->uv[1] = f[5];
                 memcpy(s->rgba, rec + k * 16 + 12, 4);
                 s->loaded = true;
+                s->fog_known = false;
+                if ((e->geo & GEO_FOG) && e->proj_known && e->mv_known[e->mv_count - 1]) {
+                    /* Quirk (old N64 and Fast3D emulation, carried for parity): the fog factor is depth over w, scaled
+                     * and offset, clamped, then cut (not rounded) to a byte. */
+                    M4 mp;
+                    matrix_mul(mp, e->mv[e->mv_count - 1], e->proj);
+                    const float x = f[0], y = f[1], z = f[2];
+                    float zc = x * mp[0][2] + y * mp[1][2] + z * mp[2][2] + mp[3][2];
+                    float w = x * mp[0][3] + y * mp[1][3] + z * mp[2][3] + mp[3][3];
+                    if (w == 0.0f)
+                        w = 0.001f;
+                    float winv = 1.0f / w;
+                    if (winv < 0.0f)
+                        winv = 32767.0f;
+                    float fog = zc * winv * (float)e->fog_mul + (float)e->fog_offset;
+                    fog = fog < 0.0f ? 0.0f : fog > 255.0f ? 255.0f : fog;
+                    s->fog = (uint8_t)fog;
+                    s->fog_known = true;
+                }
             }
             break;
         }
@@ -400,6 +468,8 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             break;
         }
         case OP_GEOMETRYMODE:
+            /* Quirk (old N64, carried): the word keeps every bit its mask does not clear, so a cull or fog bit one list
+             * set stays set for the next list until a mask clears it. */
             e->geo = (e->geo & w0) | w1;
             break;
         case OP_TEXTURE:

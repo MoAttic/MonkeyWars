@@ -90,4 +90,9 @@ if [ "$slice" = 1 ]; then
 else
     echo "ci: slice tests skipped, no render, audio, ABI or layout file changed"
 fi
+# Layer 3 permutation sweeps run only under --full.
+if [ "$full" = 1 ]; then
+    echo "ci: permutation tests"
+    ctest --test-dir "$build" -L '^permutation$' --no-tests=ignore --output-on-failure -j "$JOBS"
+fi
 echo "ci: passed"

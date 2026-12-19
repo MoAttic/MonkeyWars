@@ -3376,9 +3376,10 @@ static s32 page_frame(const OptPage *page, OptLive *live)
         }
     }
     if (live->closing && (live->unseen || !live->fade || SmpSlider_GetTransitionMode(live->fade) == FADE_CLOSED)) {
-        /* The panel has faded out, and the rows are not part of it: they would stay on screen, over the screen the page
-         * returns to, for as long as the page waits below. It is out of sight until it leaves or opens again. */
-        live->root->node.flags &= (u16)~NODE_VISIBLE;
+        /* Going back, the panel has faded out and the rows are not part of it: they would stay on screen, over the screen
+         * the page returns to, for as long as the page waits below. They are out of sight until it leaves or opens
+         * again. A page that opens another leaves its root as it is: the page it opens hides it and restores it. */
+        if (live->leaves_to == -1 && !live->launch) live->root->node.flags &= (u16)~NODE_VISIBLE;
         /* Every way out leaves only once each change the page made is answered, the ones that waited behind another
          * included. Go Back and B then end the session (options_leave_step) before they leave. */
         if (page_settling(page, live)) return 0;

@@ -38,6 +38,52 @@ extern s32 Particle_CountOwnerListOneEffects(char *, SharedPlayer *);
 
 extern void Nav_SelectAvailableWeapon(WeaponSelectBrain *, s32 *);
 
+/* The player's ammunition slots (the cartridge keeps seven). */
+#define WEAPON_AMMO_SLOTS 7
+
+/* Fills the ammunition slot one of a weapon's ammunition class records names. A record is the slot, the most the slot
+ * holds, an id and the cost of one use. The slot ends up holding its most, and at least one use. */
+static void Weapon_SupplyAmmoClass(Shared_ActorView *actor, const s16 *record) {
+    /* Old layout quirk, handled here: the view declares three slots, the cartridge keeps seven (slots 3 to 6 belong to
+     * Cerebral Bore, PFM Mine, the Sentry Turret and Iron Claw), so the array is indexed through a pointer. */
+    s16 *ammo = actor->ammo;
+    s32 slot;
+    s32 supply;
+
+    if (record == 0) {
+        return;
+    }
+    slot = record[0];
+    if (slot < 0 || slot >= WEAPON_AMMO_SLOTS) {
+        return;
+    }
+    supply = record[1];
+    if (supply < record[3]) {
+        supply = record[3];
+    }
+    if (ammo[slot] < supply) {
+        ammo[slot] = (s16)supply;
+    }
+}
+
+/* Supplies every ammunition slot the weapon draws on, whatever its slot (a weapon from 18 up has its own slot above 2,
+ * and its viewmodel is not drawn and it cannot fire while that slot is empty). */
+void Weapon_SupplyAmmoClasses(Shared_ActorView *actor, s32 weapon) {
+    WeaponInfo *info;
+
+#if __SIZEOF_POINTER__ > 4
+    info = GUEST_GET(g_weaponInfoByType[weapon], WeaponInfo *);
+    Weapon_SupplyAmmoClass(actor, GUEST_GET(info->weaponClass, const s16 *));
+    Weapon_SupplyAmmoClass(actor, GUEST_GET(info->alternateClass, const s16 *));
+    Weapon_SupplyAmmoClass(actor, GUEST_GET(info->thirdClass, const s16 *));
+#else
+    info = g_weaponInfoByType[weapon];
+    Weapon_SupplyAmmoClass(actor, info->weaponClass);
+    Weapon_SupplyAmmoClass(actor, info->alternateClass);
+    Weapon_SupplyAmmoClass(actor, info->thirdClass);
+#endif
+}
+
 /* A harness match can pin a seat to one weapon (NativeHarness_PinnedWeapon): the seat owns it, keeps it supplied with
  * ammunition and always selects it. Answers 1 for a pinned seat, which the callers then leave alone. */
 int Weapon_HoldPinned(void *player) {
@@ -45,7 +91,6 @@ int Weapon_HoldPinned(void *player) {
     const void *record;
     const char *name;
     s32 weapon;
-    s32 i;
 
 #if __SIZEOF_POINTER__ > 4
     record = GUEST_GET(actor->controls, void *);
@@ -58,11 +103,7 @@ int Weapon_HoldPinned(void *player) {
     }
     actor->actions[weapon].kind = 1;
     actor->actions[weapon].category = 0;
-    for (i = 0; i < 3; i++) {
-        if (actor->ammo[i] < 100) {
-            actor->ammo[i] = 100;
-        }
-    }
+    Weapon_SupplyAmmoClasses(actor, weapon);
     actor->nextWeapon = (s16)weapon;
 #if __SIZEOF_POINTER__ > 4
     name = GUEST_GET(*GUEST_GET(*GUEST_GET(g_weaponInfoByType[weapon], N64cGuestPtr *), N64cGuestPtr *), const char *);

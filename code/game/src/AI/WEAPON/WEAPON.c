@@ -301,6 +301,9 @@ void Weapon_DrawWeaponLookupModel(void *actorStorage, Dest *weaponState, Lookup 
     if ((state == one) && (weaponState->fireEnabled == 0)) {
         return;
     }
+    /* Quirk, a gameplay feel one kept: the weapons from 18 up (Cerebral Bore, PFM Mine, Iron Claw, Sentry Turret) show no
+     * first person model while their ammunition slot is empty, and with gear 2 they read empty as they have no alternate
+     * class (an old N64 quirk, kept). A seat must therefore hold ammunition in the slot the weapon's class names. */
     if ((state >= 18) && (Playerai_GetWeaponAmmo(actor, state) <= 0)) {
         return;
     }

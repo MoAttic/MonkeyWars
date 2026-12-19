@@ -841,13 +841,8 @@ function(rage_game target install)
     else()
         set(linux_link_base)
         if(CMAKE_SIZEOF_VOID_P EQUAL 8)
-            # The image starts at the classic i386 base. lld has no -Ttext-segment, its --image-base is the same
-            # first load address (headers included); GNU ld has no ELF --image-base.
-            if(RAGE_LINKER_LLD)
-                list(APPEND linux_link_base -Wl,--image-base=0x08048000)
-            else()
-                list(APPEND linux_link_base -Wl,-Ttext-segment=0x08048000)
-            endif()
+            # The image starts at the classic i386 base. The flag is the one the linker takes (cmake/linker.cmake).
+            list(APPEND linux_link_base ${RAGE_IMAGE_BASE_LINK_FLAG})
         endif()
         target_link_options(${target} PRIVATE -no-pie ${linux_link_base} -Wl,--gc-sections -static-libstdc++ -static-libgcc -Wl,--disable-new-dtags
             "-Wl,-T,${boot_generated}/bindings.ld" "-Wl,-T,${boot_generated}/image.ld")

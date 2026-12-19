@@ -1446,7 +1446,7 @@ void Node_OpenResourceArchive(u8 *name) {
         g_frontendResourceState.NFonts = 0;
     }
     g_frontendResourceState.Init = 1;
-    XPlus_CopyString(g_frontendResourceState.Name, name);
+    XPlus_CopyString((u8 *)g_frontendResourceState.Name, name);
     g_frontendResourceState.NeverFreeResources = 0;
     XStdio_CloseStream();
     g_frontendResourceState.In = 0;

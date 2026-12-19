@@ -54,7 +54,7 @@ int main(void) {
             GUEST_PTR_FIELD(void (*)(void)) cb;
         } rec;
         _Static_assert(sizeof(rec) == 8, "two N64cGuestPtr fields occupy 8 bytes");
-        _Static_assert(sizeof(rec.ptr) == 4 && _Alignof(rec.ptr) == 4, "N64cGuestPtr is 4-byte aligned 4-byte word");
+        _Static_assert(sizeof(rec.ptr) == 4 && _Alignof(__typeof__(rec.ptr)) == 4, "N64cGuestPtr is 4-byte aligned 4-byte word");
         GUEST_SET(rec.ptr, ram + 64);
         assert(GUEST_GET_WORD(rec.ptr) == N64C_GUEST_KSEG0 + 64);
         assert(GUEST_GET(rec.ptr, unsigned char *) == ram + 64);

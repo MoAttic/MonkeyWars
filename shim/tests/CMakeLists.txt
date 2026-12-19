@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Shim tests live beside the shim: N64 names are allowed here and nowhere else outside the shim and the port's boundary directory.
+# First load address of the 32-bit style image. A port sets RAGE_IMAGE_BASE_LINK_FLAG for its linker (lld has no
+# -Ttext-segment). The standalone shim build links with GNU ld.
+if(NOT RAGE_IMAGE_BASE_LINK_FLAG)
+    set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,-Ttext-segment=0x08048000)
+endif()
 foreach(t sched scsched interrupts si_timing clock gu pi_cont si_pfs cpak cpak_share pakfmt dl vi_dp rnc memory memory_win kseg_win memory64 guest_stack guest_stack_word guest_layout pi_relocate pi_resources pi_packed pi_cinema_track pi_anim_event pi_event_slots system fpu fpu_thread fpu_native fpcr host_fpu alctl tas reach menu menu_grade assign padproc fov_projection physics_sacred guest_wait int_pair trace_hash native_task)
     add_executable(n64c_test_${t} test_${t}.c)
     target_link_libraries(n64c_test_${t} PRIVATE n64compat)
@@ -220,7 +225,7 @@ if(RAGE_DECOMP_SRC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32 AND CMAKE_SY
     target_link_libraries(n64c_test_guest_macros PRIVATE n64compat)
     target_include_directories(n64c_test_guest_macros PRIVATE .. ../boot)
     target_compile_options(n64c_test_guest_macros PRIVATE -Wall -Wextra -Werror)
-    target_link_options(n64c_test_guest_macros PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
+    target_link_options(n64c_test_guest_macros PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
     add_test(NAME n64c_guest_macros COMMAND n64c_test_guest_macros)
     set_tests_properties(n64c_guest_macros PROPERTIES LABELS unit)
     add_test(NAME n64c_host_text_words
@@ -240,7 +245,7 @@ if(RAGE_DECOMP_SRC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32 AND CMAKE_SY
     target_compile_options(n64c_test_game_guest_records PRIVATE -Werror -ffunction-sections -fdata-sections
         -iquote "${CMAKE_CURRENT_SOURCE_DIR}/../../code/game/include"
         -include "${CMAKE_CURRENT_SOURCE_DIR}/../boot/native.h")
-    target_link_options(n64c_test_game_guest_records PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000 -Wl,--gc-sections)
+    target_link_options(n64c_test_game_guest_records PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG} -Wl,--gc-sections)
     add_test(NAME n64c_game_guest_records COMMAND n64c_test_game_guest_records)
     set_tests_properties(n64c_game_guest_records PROPERTIES LABELS unit)
     add_executable(n64c_test_rdram_layouts test_rdram_layouts.c)
@@ -250,7 +255,7 @@ if(RAGE_DECOMP_SRC AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32 AND CMAKE_SY
         VERSION_US_REV1 NON_MATCHING _LANGUAGE_C F3DEX_GBI_2)
     target_compile_options(n64c_test_rdram_layouts PRIVATE -Wall -Wextra -Wno-unused-parameter -Werror
         -include "${CMAKE_CURRENT_SOURCE_DIR}/../boot/native.h")
-    target_link_options(n64c_test_rdram_layouts PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
+    target_link_options(n64c_test_rdram_layouts PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
     add_test(NAME n64c_rdram_layouts COMMAND n64c_test_rdram_layouts)
     set_tests_properties(n64c_rdram_layouts PROPERTIES LABELS unit)
 endif()
@@ -318,8 +323,8 @@ if(N64C_M32)
     target_compile_options(n64c_test_memory PRIVATE -msse2 -mfpmath=sse)
     target_compile_options(n64c_test_memory_win PRIVATE -msse2 -mfpmath=sse)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-    target_link_options(n64c_test_memory PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
-    target_link_options(n64c_test_pack_loader PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
+    target_link_options(n64c_test_memory PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
+    target_link_options(n64c_test_pack_loader PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
 endif()
 if(WIN32) # the windows live above 2 GB
     target_link_options(n64c_test_memory_win PRIVATE -Wl,--large-address-aware -Wl,--image-base=0x10000000 -Wl,--disable-dynamicbase -Wl,--stack,262144)
@@ -443,7 +448,7 @@ if(NOT RAGE_DECOMP_COVERAGE)
         target_link_libraries(n64c_test_frame_pingpong PRIVATE n64compat Threads::Threads)
         target_compile_options(n64c_test_frame_pingpong PRIVATE -Wall -Wextra -Werror)
         if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32)
-            target_link_options(n64c_test_frame_pingpong PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
+            target_link_options(n64c_test_frame_pingpong PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
         elseif(N64C_M32)
             target_compile_options(n64c_test_frame_pingpong PRIVATE -m32)
             target_link_options(n64c_test_frame_pingpong PRIVATE -m32)
@@ -736,7 +741,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
     target_compile_options(n64c_test_title_prompt PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections)
     target_link_options(n64c_test_title_prompt PRIVATE -Wl,--gc-sections)
     if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND NOT N64C_M32)
-        target_link_options(n64c_test_title_prompt PRIVATE -no-pie -Wl,-Ttext-segment=0x08048000)
+        target_link_options(n64c_test_title_prompt PRIVATE -no-pie ${RAGE_IMAGE_BASE_LINK_FLAG})
     elseif(N64C_M32)
         target_compile_options(n64c_test_title_prompt PRIVATE -m32)
         target_link_options(n64c_test_title_prompt PRIVATE -m32)

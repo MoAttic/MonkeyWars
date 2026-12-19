@@ -3,33 +3,63 @@
 Baseline `6217116`. The Source style console and loader work follows the
 Quake 3 style common layer already in `code/qcommon`.
 
-## Console limits
+## Limits that remain and limits erased
 
-| constant | value | file |
+| constant | value | meaning now |
 | --- | --- | --- |
-| `COM_CVARS` | 128 | `code/qcommon/com_public.h` |
-| `COM_NAME` | 64 | `code/qcommon/com_public.h` |
-| `COM_VALUE` | 128 | `code/qcommon/com_public.h` |
-| `COM_COMMAND_ARGS` | 16 | `code/qcommon/com_public.h` |
-| `COM_COMMAND_TEXT` | 256 | `code/qcommon/com_public.h` |
-| `COM_COMMAND_QUEUE` | 8192 | `code/qcommon/com_public.h` |
-| `COM_COMMANDS` | 32 | `code/qcommon/com_public.h` |
-| `COM_CONSOLE_LINES` | 32 | `code/qcommon/com_public.h` |
+| `COM_CVARS` | 128 | cvar store, still fixed |
+| `COM_NAME` | 64 | cvar name size, still fixed |
+| `COM_VALUE` | 128 | cvar value size, still fixed |
+| `COM_COMMAND_TEXT` | 256 | one console message or error line buffer, no longer a command limit |
+| `COM_COMMAND_QUEUE` | 8192 | scratch buffer size for archives and tests, no longer the queue size |
+| `COM_CONSOLE_LINES` | 32 | the startup log ring, the console keeps its own scrollback |
 
-- `Com_CommandRegister` (`com_cmd.c`) returns `false` for an empty name, a
-  name of `COM_NAME` characters or more, a null function, or a full table.
-- Callers that register at runtime keep headroom. `framerate_settings.c`
-  refuses to proceed when `commands.count > COM_COMMANDS - 2`.
-- `tests/framerate/test_framerate.c` fills the table to `COM_COMMANDS - 1`
-  to prove the guard.
+Erased (old N64 limits): `COM_COMMANDS` (32 commands), `COM_COMMAND_ARGS`
+(16 arguments), the 255 byte argument, the 63 byte command name, the 8 KiB
+command queue and the 8191 byte `exec` file.
+
+- `Com_CommandRegister`, `Com_CommandRegisterHelp` and
+  `Com_CommandUnregister` (`com_cmd.c`) grow and shrink the registry with no
+  count limit. Names and help text are copied.
+- `Com_CommandUnregisterContext` takes every command of one context off, which
+  is how a Quake III style plugin unloads.
+- `Com_CommandComplete*` and `Com_CommandHelp` give prefix completion and help.
+- `Com_ParseCommand` allocates exactly what a command needs. Release it with
+  `Com_CommandRelease`.
+
+## Match seed and loader
+
+- `Com_MatchSpec` (`code/qcommon/com_matchspec.h`) names a match: arena 0 to
+  35, mode, players, bots, difficulty, characters and weapons. One parser, one
+  validator and one text form serve the harness and the console.
+- Console commands: `map`, `mode`, `players`, `bots`, `weapons`, `demo`,
+  `matchspec`. `map` and `demo` hand the spec to the game.
+- `code/sys/n64/match_bridge.c` turns the spec into the game's match request.
+  `Frontend_RunHarnessRequest` takes a console request after the harness one,
+  from the Main Menu (a demo also from Press Any Button).
+- A match cannot be loaded from inside a running match yet.
+
+## In game console
+
+- `code/ui/n64c_console.c` is the model: command line with caret editing,
+  unlimited history, tab completion of commands and variables with help,
+  page scrolling, wrapping, and the `con_scrollback` variable (default 4096,
+  0 keeps everything).
+- The grave key opens and closes it, Escape closes it. While it is open it
+  takes key downs and typed text before the game does.
+- It draws through the frame overlay text in the game's own font, which has
+  capitals only.
+- Layer 3 harness scenarios `console-quickplay-2p-hopeless`,
+  `console-quickplay-3p-cathedral` and `console-demo-3bot-stronghold` type
+  the commands as window key events and require the game to seat the match
+  they ask for.
 
 ## Cvars in use
 
 - `r_fpsUnlock` (`CL_FPS_UNLOCK`) in `code/sys/n64/framerate_settings.h`,
   read with `CL_FramerateRead`. A failed readback reports that the effective
   unlock is unknown and requires a native readback.
-- Cvar store: `Com_Cvar entries[COM_CVARS]` with `COM_NAME` and `COM_VALUE`
-  bounded strings.
+- `con_scrollback` (archived) bounds the console output.
 
 ## Loader
 
@@ -52,6 +82,8 @@ Quake 3 style common layer already in `code/qcommon`.
 
 ## Open items
 
-- The 32 entry command table is fixed at compile time.
+- The cvar store is still a fixed 128 entry table.
 - The resource request nests inside `Scene_BuildPlacedActors`.
-- Both are listed as open in [Engine Quirks Erased](Engine-Quirks-Erased).
+- `execute_commands` (`game_entry.c`) puts every player back on the Modern
+  scheme on each pass. Console commands run in their own pass to avoid it.
+- See [Engine Quirks Erased](Engine-Quirks-Erased).

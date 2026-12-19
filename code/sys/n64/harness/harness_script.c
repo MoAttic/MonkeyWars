@@ -51,6 +51,7 @@ static int parse_step(const char *word, HarnessStep *step)
         else if (!strcmp(key, "cheats")) step->kind = HARNESS_STEP_CHEATS;
         else if (!strcmp(key, "timeup")) step->kind = HARNESS_STEP_END_ROUND, step->arg = NATIVE_HARNESS_END_TIME_UP;
         else if (!strcmp(key, "win")) step->kind = HARNESS_STEP_END_ROUND, step->arg = NATIVE_HARNESS_END_WIN;
+        else if (!strcmp(key, "seated")) step->kind = HARNESS_STEP_SEATED, step->polls = 6000;
         else if (!strcmp(key, "mark")) step->kind = HARNESS_STEP_SCREEN_MARK;
         else if (!strcmp(key, "same")) step->kind = HARNESS_STEP_SCREEN_SAME, step->polls = 240;
         else return 0;
@@ -282,6 +283,40 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
                 fail(script, step, view, "the shot was not taken,");
             }
             return;
+        case HARNESS_STEP_CONSOLE:
+            /* The first poll asks; the taker types the line and clears the request, and the step passes on the next poll. */
+            if (script->step_poll == 0) {
+                script->console_text = step->text;
+                script->console_requested = 1;
+            } else if (!script->console_requested) {
+                next(script);
+                continue;
+            }
+            if (++script->step_poll > step->polls) {
+                script->console_requested = 0;
+                fail(script, step, view, "the console line was not taken,");
+            }
+            return;
+        case HARNESS_STEP_SEATED: {
+            const NativeHarnessMatch *want = &script->scenario->match;
+            if (!view->seated_known) {
+                if (++script->step_poll > step->polls) fail(script, step, view, "the game seated no match,");
+                return;
+            }
+            const int kind_matters = want->start == NATIVE_HARNESS_QUICKPLAY;
+            if (view->seated_level != want->level || view->seated_humans != want->humans ||
+                view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
+                char why[160];
+                snprintf(why, sizeof why,
+                         "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
+                         view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind, want->humans,
+                         want->bots, want->level, want->kind);
+                fail(script, step, view, why);
+                return;
+            }
+            next(script);
+            continue;
+        }
         case HARNESS_STEP_PRESS:
             if (script->step_poll < step->polls) {
                 for (int p = 0; p < HARNESS_PADS; ++p)

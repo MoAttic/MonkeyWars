@@ -375,6 +375,32 @@ int RageHarness_Boot(int *argc, char ***argv)
 
 /* ---- the game thread: pads and match requests */
 
+/* A console line typed as a player types it: the key that opens the console, the line as typed text, Enter, and the key that
+ * closes it. They are window events, so the window thread's own key path (console_input.c, the console model, the game's
+ * command queue) runs them, and the game thread only goes on playing its script. SDL_PushEvent is safe from any thread. */
+static void push_console_key(SDL_Scancode scancode, SDL_Keycode key)
+{
+    SDL_Event event;
+    memset(&event, 0, sizeof event);
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.scancode = scancode;
+    event.key.key = key;
+    event.key.down = true;
+    if (!SDL_PushEvent(&event)) fprintf(stderr, "harness: cannot queue a console key: %s\n", SDL_GetError());
+}
+static void push_console_line(const char *line)
+{
+    push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+    SDL_Event event;
+    memset(&event, 0, sizeof event);
+    event.type = SDL_EVENT_TEXT_INPUT;
+    event.text.text = line; /* static scenario text: it outlives the queue */
+    if (!SDL_PushEvent(&event)) fprintf(stderr, "harness: cannot queue console text: %s\n", SDL_GetError());
+    push_console_key(SDL_SCANCODE_RETURN, SDLK_RETURN);
+    push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+    fprintf(stderr, "harness: console line typed at poll %ld: %s\n", run.script.poll, line);
+}
+
 static void pad_input(int port, OSContPad *pad, void *user)
 {
     (void)user;
@@ -387,11 +413,22 @@ static void pad_input(int port, OSContPad *pad, void *user)
         view.level = shown.in_match ? shown.level : -1;
         view.screen_w = shown.screen_width;
         view.screen_h = shown.screen_height;
+        if (run.seated_known) {
+            view.seated_known = 1;
+            view.seated_humans = run.seated.humans;
+            view.seated_bots = run.seated.bots;
+            view.seated_level = run.seated.level;
+            view.seated_kind = run.seated.kind;
+        }
         if (run.script.status == HARNESS_RUNNING) {
             if (view.screen_w != run.script.last.screen_w || view.screen_h != run.script.last.screen_h)
                 fprintf(stderr, "harness: the game's screen is %dx%d at poll %ld, owner %d\n", view.screen_w,
                         view.screen_h, run.script.poll, view.owner);
             harness_script_poll(&run.script, &view, run.pads);
+            if (run.script.console_requested) {
+                run.script.console_requested = 0;
+                if (run.script.console_text) push_console_line(run.script.console_text);
+            }
             /* A shot crosses to the window thread, which owns the picture, and the step waits until it is written. A run
              * that keeps no shots (no --harness-shots) passes the step at once. */
             if (run.script.shot_requested) {

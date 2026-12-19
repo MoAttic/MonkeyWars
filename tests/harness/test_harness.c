@@ -735,6 +735,75 @@ static void test_match_spec(void)
           "a newer request replaces one that has not started");
 }
 
+/* The console step and the seated check of the script player, against a fake game that seats what it is told. */
+static void test_console_steps(void)
+{
+    static const HarnessStep steps[] = {
+        {HARNESS_STEP_CONSOLE, 1, 0, 0, 20, "first line", "mode fragtag"},
+        {HARNESS_STEP_CONSOLE, 1, 0, 0, 20, "second line", "map cathedral"},
+        {HARNESS_STEP_SEATED, 1, 0, 0, 50, "seated", NULL},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end", NULL},
+    };
+    HarnessScenario scenario = *harness_scenario_find("console-quickplay-3p-cathedral");
+    scenario.steps = steps;
+    HarnessScript script;
+    HarnessPad pads[HARNESS_PADS];
+    HarnessView view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+    harness_script_begin(&script, &scenario);
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.console_requested && !strcmp(script.console_text, "mode fragtag") && script.step == 0,
+          "the first poll asks for the first line and waits");
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.console_requested && script.step == 0, "an untaken line holds the script");
+    script.console_requested = 0;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.console_requested && !strcmp(script.console_text, "map cathedral"),
+          "a taken line passes and the next one is asked in the same poll");
+    script.console_requested = 0;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_RUNNING && script.step == 2, "then the script waits for a seated match");
+    /* A match that is not the scenario's fails, naming both. */
+    view.seated_known = 1;
+    view.seated_humans = 2, view.seated_bots = 2, view.seated_level = 4, view.seated_kind = 1;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "seated 2 humans and 2 bots on level 4") &&
+              strstr(script.failure, "not 3, 1, 4 and 1"),
+          "wrong humans: %s", script.failure);
+    /* The same match passes, and the mode only counts for Quickplay. */
+    for (int wrong = 0; wrong < 4; ++wrong) {
+        harness_script_begin(&script, &scenario);
+        script.step = 2;
+        view.seated_humans = 3, view.seated_bots = 1, view.seated_level = wrong == 1 ? 27 : 4;
+        view.seated_kind = wrong == 2 ? 2 : 1;
+        harness_script_poll(&script, &view, pads);
+        CHECK((wrong == 0 || wrong == 3) ? script.status == HARNESS_PASSED
+                                          : script.status == HARNESS_FAILED,
+              "seated check %d: %s", wrong, script.failure);
+    }
+    HarnessScenario demo = *harness_scenario_find("console-demo-3bot-stronghold");
+    demo.steps = steps;
+    harness_script_begin(&script, &demo);
+    script.step = 2;
+    view.seated_humans = 0, view.seated_bots = 3, view.seated_level = 33, view.seated_kind = 99;
+    harness_script_poll(&script, &view, pads);
+    CHECK(script.status == HARNESS_PASSED, "a demo's mode is not compared: %s", script.failure);
+    /* No match ever seated is a timeout naming it. */
+    harness_script_begin(&script, &scenario);
+    script.step = 2;
+    HarnessView none = {HARNESS_OWNER_MAIN_MENU, 0, -1, 0, 0, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &none, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "seated no match"), "never seated: %s", script.failure);
+    /* A line nobody takes is a failure, not a hang. */
+    harness_script_begin(&script, &scenario);
+    for (int i = 0; i < 100 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &none, pads);
+    CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "console line was not taken"), "untaken: %s",
+          script.failure);
+    int bad = -1;
+    HarnessStep words[4];
+    CHECK(harness_steps_parse("owner=3 seated", words, 4, &bad) == 2 && words[1].kind == HARNESS_STEP_SEATED,
+          "the seated word parses");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -744,6 +813,7 @@ int main(int argc, char **argv)
     test_catalog();
     test_seeds();
     test_match_spec();
+    test_console_steps();
     test_stats();
     test_frozen();
     test_script();

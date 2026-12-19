@@ -120,6 +120,10 @@ bool Com_CommandRegisterHelp(Com_CommandBuffer *buffer, const char *name, const 
                              Com_CommandFn function, void *context);
 /* Removes a command, keeping the order of the others. False when it is not registered. */
 bool Com_CommandUnregister(Com_CommandBuffer *buffer, const char *name);
+/* Removes every command registered with this context, keeping the order of the others, and answers how many went. This is
+ * how a plugin unloads (Quake III's module shutdown): it registers its commands with its own state as the context. NULL
+ * removes nothing. Safe from inside one of the removed commands. */
+size_t Com_CommandUnregisterContext(Com_CommandBuffer *buffer, const void *context);
 const Com_CommandEntry *Com_CommandFind(const Com_CommandBuffer *buffer, const char *name);
 /* The help text of a command, "" when it has none, NULL when it is not registered. */
 const char *Com_CommandHelp(const Com_CommandBuffer *buffer, const char *name);

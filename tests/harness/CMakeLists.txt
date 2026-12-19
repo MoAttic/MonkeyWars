@@ -9,7 +9,8 @@ set(harness_floors "${CMAKE_CURRENT_SOURCE_DIR}/fps-floors.txt")
 # The catalog's default set in its own order; test_harness fails when the two differ.
 set(harness_default_scenarios
     demo-4bot-hopeless split-1p-hopeless split-2p-hopeless split-3p-hopeless split-4p-hopeless split-4p-stronghold
-    menus charselect-4p-sweep match-results-1p trials-1p-win trials-1p-cathedral-preview pause-4p cheats-4p-random)
+    menus charselect-4p-sweep match-results-1p trials-1p-win trials-1p-cathedral-preview pause-4p cheats-4p-random console-quickplay-2p-hopeless console-quickplay-3p-cathedral
+    console-demo-3bot-stronghold)
 
 # Layer 3, permutation: every player count with every level and both Quickplay kinds, ids match-<n>p-<level>-<kind>.
 # test_harness fails when this list and the catalog differ.

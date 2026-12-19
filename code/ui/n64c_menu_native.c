@@ -48,20 +48,18 @@ bool n64c_frontend_translation_available(void)
     return frontend_translate != NULL;
 }
 
-static bool frontend_translated(int string_id, N64cTranslatedString *out)
+static bool frontend_translated(int string_id, const char *key, N64cTranslatedString *out)
 {
     if (!frontend_translate) return false;
-    pthread_mutex_lock(&n64c_menu_lock);
-    const int language = n64c_menu_committed.frontend_language;
-    pthread_mutex_unlock(&n64c_menu_lock);
+    const char *language = n64c_language_current();
     memset(out, 0, sizeof *out);
-    return frontend_translate(frontend_translation_context, language, string_id, out) && out->text;
+    return frontend_translate(frontend_translation_context, language, string_id, key, out) && out->text;
 }
 
 const char *n64c_frontend_translation(int string_id)
 {
     N64cTranslatedString served;
-    return frontend_translated(string_id, &served) ? served.text : NULL;
+    return frontend_translated(string_id, NULL, &served) ? served.text : NULL;
 }
 
 static char frontend_cart[16];
@@ -76,8 +74,10 @@ void n64c_frontend_cart_set(const char *cart)
 int n64c_frontend_mark(int string_id, N64cPromptMark *out)
 {
     N64cTranslatedString served;
-    if (frontend_translated(string_id, &served))
-        return n64c_prompt_mark_find(n64c_prompt_mark_sets, served.cart, served.language, served.string, out);
+    if (frontend_translated(string_id, NULL, &served)) {
+        if (served.has_mark && out) *out = served.mark;
+        return served.has_mark;
+    }
     char cart[sizeof frontend_cart];
     pthread_mutex_lock(&n64c_menu_lock);
     memcpy(cart, frontend_cart, sizeof cart);
@@ -85,18 +85,13 @@ int n64c_frontend_mark(int string_id, N64cPromptMark *out)
     return n64c_prompt_mark_find(n64c_prompt_mark_sets, cart, 0, string_id, out);
 }
 
-/* The Expansion Pak screen's "press any button" in each language of the language row (n64c_menu_language_names), as
- * the carts' resident text holds it: English in every cart, French and Italian in the EU carts. The menu font draws
- * them as they stand. */
+/* The Expansion Pak screen's "press any button" in the language of the language row. The carts keep the text outside
+ * their string table, so the language files hold it under its English words, and the menu font draws it as it stands. */
 const char *n64c_frontend_any_button_prompt(void)
 {
-    static const char *const words[N64C_MENU_LANGUAGES_MAX] = {"PRESS ANY BUTTON", "APPUYEZ SUR UN BOUTON",
-                                                                "PREMI UN BOTTONE"};
-    if (!frontend_translate) return words[0];
-    pthread_mutex_lock(&n64c_menu_lock);
-    const int language = n64c_menu_committed.frontend_language;
-    pthread_mutex_unlock(&n64c_menu_lock);
-    return language > 0 && language < N64C_MENU_LANGUAGES_MAX ? words[language] : words[0];
+    static const char english[] = "PRESS ANY BUTTON";
+    N64cTranslatedString served;
+    return frontend_translated(-1, english, &served) ? served.text : english;
 }
 
 /* The scheme the host plays by default. A change is the layout of every player: the look module holds each player's
@@ -355,26 +350,60 @@ int n64c_censored_models_active(void)
     return active;
 }
 
-const char *const n64c_menu_language_names[N64C_MENU_LANGUAGES_MAX + 1] = {"ENGLISH", "FRANCAIS", "ITALIANO", NULL};
-const char *n64c_menu_language_labels[N64C_MENU_LANGUAGES_MAX + 1];
-static size_t menu_language_total;
+static char language_codes[N64C_LANGUAGES_MAX][N64C_LANGUAGE_CODE];
+static char language_text[N64C_LANGUAGES_MAX][N64C_LANGUAGE_NAME];
+const char *n64c_language_labels[N64C_LANGUAGES_MAX + 1];
+static size_t language_total;
 
-void n64c_menu_languages_set(size_t count)
+void n64c_languages_set(const char *const *codes, const char *const *names, size_t count)
 {
     pthread_mutex_lock(&n64c_menu_lock);
-    if (count > N64C_MENU_LANGUAGES_MAX) count = N64C_MENU_LANGUAGES_MAX;
-    for (size_t i = 0; i < count; ++i) n64c_menu_language_labels[i] = n64c_menu_language_names[i];
-    n64c_menu_language_labels[count] = NULL;
-    menu_language_total = count;
+    if (count > N64C_LANGUAGES_MAX) count = N64C_LANGUAGES_MAX;
+    for (size_t i = 0; i < count; ++i) {
+        snprintf(language_codes[i], sizeof language_codes[i], "%s", codes[i]);
+        snprintf(language_text[i], sizeof language_text[i], "%s", names && names[i] ? names[i] : codes[i]);
+        n64c_language_labels[i] = language_text[i];
+    }
+    n64c_language_labels[count] = NULL;
+    language_total = count;
     pthread_mutex_unlock(&n64c_menu_lock);
 }
 
-size_t n64c_menu_language_count(void)
+size_t n64c_language_count(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
-    const size_t count = menu_language_total;
+    const size_t count = language_total;
     pthread_mutex_unlock(&n64c_menu_lock);
     return count;
+}
+
+const char *n64c_language_code(int index)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const char *code = index >= 0 && (size_t)index < language_total ? language_codes[index] : NULL;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return code;
+}
+
+int n64c_language_index(const char *code)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    int found = -1, english = 0;
+    for (size_t i = 0; i < language_total; ++i) {
+        if (code && !strcmp(code, language_codes[i])) found = (int)i;
+        if (!strcmp("en", language_codes[i])) english = (int)i;
+    }
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return found >= 0 ? found : english;
+}
+
+const char *n64c_language_current(void)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const int index = n64c_menu_committed.language;
+    const char *code = index >= 0 && (size_t)index < language_total ? language_codes[index] : "en";
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return code;
 }
 
 static char base_version_ids[N64C_BASE_VERSIONS_MAX][16];

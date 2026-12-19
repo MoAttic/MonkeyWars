@@ -630,7 +630,7 @@ static void match_volume_screen(void)
 
 static void game_page(void)
 {
-    n64c_menu_languages_set(3);
+    n64c_languages_set((const char *const[]){"en", "fr", "it"}, (const char *const[]){"ENGLISH", "FRANCAIS", "ITALIANO"}, 3);
     n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
     n64c_frag_tag_fix_set(1);
     list_session("Game Options Match", OPT_PAGE_GAME, "BLOOD COLOR:");
@@ -644,7 +644,7 @@ static void game_page(void)
     Persist_Check(Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 2 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "Blood Color and 2 Player Layout write the game's own bytes live");
     list_row("SKIP INTRO:", MOVE_NEXT, 0, (const char *const[]){"g_skipIntro"}, 1);
-    list_row("LANGUAGE:", MOVE_TO, 2, (const char *const[]){"g_frontendLanguage"}, 1);
+    list_row("LANGUAGE:", MOVE_TO, 2, (const char *const[]){"g_language"}, 1);
     list_row("BASE VERSION:", MOVE_TO, 1, (const char *const[]){"g_baseVersion"}, 1);
     list_row("CENSORED MODELS:", MOVE_NEXT, 0, (const char *const[]){"g_censoredModels"}, 1);
     list_row("MOD PACK:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"fs_game"}, 1);

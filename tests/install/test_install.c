@@ -671,11 +671,9 @@ static void cart_plan(void) {
                    "with no choice the base is the first cart in the default order");
         Test_Check(inst_cart_base(set, count, "no-such-cart") == first,
                    "an unknown base choice falls back to the default");
-        bool has_de = false, has_eux = false, has_eu = false;
+        bool has_de = false;
         for (size_t j = 0; j < count; ++j) {
             has_de |= !strcmp(set[j].dump->id, "de");
-            has_eux |= !strcmp(set[j].dump->id, "eu-x");
-            has_eu |= !strcmp(set[j].dump->id, "eu");
             Test_Check(inst_cart_base(set, count, set[j].dump->id) == set[j].dump,
                        "a base choice present in the set is the base");
         }
@@ -685,17 +683,11 @@ static void cart_plan(void) {
                 present |= !strcmp(set[j].dump->id, order[i]);
             Test_Check(present || inst_cart_base(set, count, order[i]) == first,
                        "a base choice outside the set falls back to the default");
-            for (size_t j = 0; j < count && present; ++j)
-                if (!strcmp(set[j].dump->id, order[i]))
-                    Test_Check(inst_cart_menu_languages(set, count, set[j].dump) ==
-                                   (!strcmp(order[i], "de") ? 0 : has_eux ? INST_MENU_LANGUAGES : has_eu ? 1 : 0),
-                               "the language row lists the EU carts' languages and is off on the German base");
         }
         Test_Check(inst_cart_censored_models(set, count) == has_de, "the censored models follow the de cart alone");
     }
-    Test_Check(inst_cart_base(NULL, 0, "us") == NULL && !inst_cart_censored_models(NULL, 0) &&
-                   inst_cart_menu_languages(NULL, 0, NULL) == 0,
-               "an empty set has no base, no censored models and no language row");
+    Test_Check(inst_cart_base(NULL, 0, "us") == NULL && !inst_cart_censored_models(NULL, 0),
+               "an empty set has no base and no censored models");
     const InstCartSelection installed[] = {{us, NULL}, {de, NULL}};
     const InstCartSelection added[] = {{eux, "pal.rom"}, {eux, "duplicate.rom"}};
     const char *remove_us[] = {"us"};

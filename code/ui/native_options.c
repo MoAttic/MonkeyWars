@@ -578,7 +578,7 @@ static const OptRow *quickplay_rows_now(void)
 static const OptRow *game_rows_now(void)
 {
     const int choice = n64c_base_version_count() > 1;
-    return n64c_menu_language_count() > 0 ? (choice ? k_game_locale_base_rows : k_game_locale_rows) :
+    return n64c_language_count() > 0 ? (choice ? k_game_locale_base_rows : k_game_locale_rows) :
         n64c_censored_models_capability() != N64C_CENSORED_HIDDEN ?
             (choice ? k_game_cart_base_rows : k_game_cart_rows) : k_game_rows;
 }

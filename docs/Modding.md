@@ -98,6 +98,24 @@ Mod models are validated at load time and rejected cleanly on failure:
 - `model.obj`: up to 2 MiB, at least 3 vertices and 1 face, finite coordinates, valid 1-based or negative face indices, non-zero mesh extent, coordinates within N64 `[-32760, 32760]` range (when `fit_bounds` is false), up to 4096 expanded vertices and 4096 triangles.
 - `texture.bmp`: valid BMP with power-of-two width and height (`1..64`) and at most 2048 texels (RGBA16, fits in 4 KiB N64 TMEM).
 
+## Languages
+
+The menu text lives in one editable file per language, `i18n/<bcp47>.json`, in the extracted game folder. Setup writes it from every cartridge you supply (US and US Rev 1 give `en.json`, the EU carts give `en.json`, `fr.json`, `it.json` and `es.json`, the German cart gives `de.json`) and never overwrites a string you edited. English is the default. **Options -> Game Options -> Language** lists every file found and switches the menu text at once. The choice is the `language` setting, a BCP-47 tag such as `en` or `pt-BR`.
+
+A mod adds a language or overrides strings with its own `mods/<mod-id>/i18n/<bcp47>.json`:
+
+```json
+{
+  "language": "pt-BR",
+  "name": "PORTUGUES",
+  "strings": {
+    "START": "COMECAR"
+  }
+}
+```
+
+Each string is named by the English text of the cartridge that holds it. A key a language lacks falls back to English, then to the cartridge's own text. The optional `marks` member keeps the button prompt spans setup found with a string. A file whose name is not a language tag, or that is not valid JSON, is skipped with a note in the log.
+
 ## Crosshairs and raw cartridge overrides
 
 - `Crosshairs/default.json` with `{"texture":"Mint.bmp"}` and `Textures/Mint.bmp` (up to 128x128 BMP; pure magenta `#FF00FF` is transparent).

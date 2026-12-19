@@ -91,10 +91,9 @@ typedef struct {
     size_t remove_count;
     bool frag_tag_fix;
     bool play;
-    InstMenuLocale *menu_locale;
+    InstI18nLocale *locale;          /* the languages the menu can show: the files of i18n/ and the mod's */
     bool has_german;
     char base_choice[16];            /* the cart id the options screen saved, empty for automatic */
-    size_t languages;                /* how many languages the language row lists, zero hides it */
     const InstDump *carts[16];       /* the carts of the active set, in catalogue order */
     size_t cart_count;
     int fps_unlock, window_set;
@@ -367,14 +366,13 @@ typedef struct {
     size_t resource_count;
     bool compiled_base;    /* the build's layout is this cart's */
     bool censored;         /* the German edition: models the others show are censored */
-    bool menu_locales;     /* carries every menu language the other carts take theirs from */
 } CartProfile;
 static const CartProfile cart_profiles[]={
     {.id="us-rev1",.label="USA V1.1",.compiled_base=true},
     {.id="us",.label="USA V1.0"},
     {.id="eu",.label="EUROPE",.resources=eu_resources,.resource_count=sizeof eu_resources/sizeof eu_resources[0]},
     {.id="eu-x",.label="EUROPE MULTI",.resources=eu_x_resources,
-     .resource_count=sizeof eu_x_resources/sizeof eu_x_resources[0],.menu_locales=true},
+     .resource_count=sizeof eu_x_resources/sizeof eu_x_resources[0]},
     {.id="de",.label="GERMANY",.resources=de_resources,.resource_count=sizeof de_resources/sizeof de_resources[0],
      .censored=true},
 };
@@ -579,6 +577,19 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
 static int input_start(int headless) { return n64c_input_start(NULL,headless); }
 static void input_event(const void *event) { n64c_input_event((const SDL_Event *)event); }
 
+/* The languages of the locale, as the language row lists them: the codes the g_language setting holds and their names. */
+static void publish_languages(const InstI18nLocale *locale)
+{
+    const char *codes[N64C_LANGUAGES_MAX],*names[N64C_LANGUAGES_MAX];
+    size_t count=inst_i18n_locale_count(locale);
+    if (count>N64C_LANGUAGES_MAX) count=N64C_LANGUAGES_MAX;
+    for (size_t i=0;i<count;i++) {
+        codes[i]=inst_i18n_locale_code(locale,i);
+        names[i]=inst_i18n_locale_name(locale,i);
+    }
+    n64c_languages_set(codes,names,count);
+}
+
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
@@ -595,7 +606,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             if (o->carts[i]==base_cart.dump) running=i;
         }
         n64c_base_versions_set(ids,labels,o->cart_count,running);
-        n64c_menu_languages_set(o->languages);
+        publish_languages(o->locale);
     } else {
         /* One cart straight from a ROM file: it is the only version, and the options pages still name it. */
         const char *id=base_cart.dump->id,*label=boot_cart(base_cart.dump)->label;
@@ -987,38 +998,80 @@ static int read_pack_set(const char *folder,PackEntry entries[PACK_SET_LIMIT],si
     return 0;
 }
 
-/* The installer's locale as the menu's translation: the string and where the locale cart keeps it. */
-static bool menu_translation(const void *locale,int language,int string_id,N64cTranslatedString *out)
+/* The prompt marks of a cart's string, kept in the language file with the text they belong to. */
+static bool i18n_find_mark(void *context,const char *cart,int language,int string,InstI18nMark *out)
 {
-    InstMenuString served;
-    if (!inst_ragewars_menu_translation(locale,language,string_id,&served)) return false;
-    out->text=served.text;
-    out->cart=served.cart;
-    out->language=language;
-    out->string=served.string;
+    (void)context;
+    N64cPromptMark mark;
+    if (!n64c_prompt_mark_find(n64c_prompt_mark_sets,cart,language,string,&mark)) return false;
+    out->glyph=mark.glyph;
+    out->from=mark.from;
+    out->to=mark.to;
+    out->word_from=mark.word_from;
+    out->word_to=mark.word_to;
+    snprintf(out->key_word,sizeof out->key_word,"%s",mark.key_word ? mark.key_word : "");
     return true;
 }
 
-static int read_menu_locale(const char *dir,const InstCartPlan *plan,const InstPack *base,
-                            InstMenuLocale **locale)
+/* The installer's locale as the menu's translation: the text of the language, English's where it has none. */
+static bool menu_translation(const void *locale,const char *language,int string_id,const char *key,
+                             N64cTranslatedString *out)
 {
-    if (inst_cart_menu_languages(plan->target,plan->count,inst_ragewars_pack_dump(base))<INST_MENU_LANGUAGES) return 0;
-    for (size_t i=0;i<plan->count;i++) {
-        if (!boot_cart(plan->target[i].dump)->menu_locales) continue;
-        if (inst_ragewars_pack_dump(base)==plan->target[i].dump) {
-            *locale=inst_ragewars_menu_locale(base,base);
-        } else {
-            char provider_path[INST_PATH];
-            if (snprintf(provider_path,sizeof provider_path,"%s/%s",dir,plan->target[i].dump->id)>=
-                (int)sizeof provider_path)
-                return -1;
-            InstPack *provider=inst_ragewars_pack_open(&inst_game,provider_path);
-            *locale=inst_ragewars_menu_locale(base,provider);
-            inst_pack_close(provider);
-        }
-        return *locale ? 0 : -1;
+    InstI18nString served;
+    if (!(key ? inst_i18n_translate_key(locale,language,key,&served) : inst_i18n_translate(locale,language,string_id,&served)))
+        return false;
+    out->text=served.text;
+    out->has_mark=served.has_mark;
+    if (served.has_mark) {
+        memset(&out->mark,0,sizeof out->mark);
+        out->mark.glyph=served.mark.glyph;
+        out->mark.from=served.mark.from;
+        out->mark.to=served.mark.to;
+        out->mark.word_from=served.mark.word_from;
+        out->mark.word_to=served.mark.word_to;
+        out->mark.key_word=served.mark.key_word[0] ? served.mark.key_word : NULL;
     }
-    return 0;
+    return true;
+}
+
+/* Adds the menu text of an open pack that the set lacks. A pack whose text does not read leaves the others standing. */
+static void i18n_add(InstI18nSet *set,const InstPack *pack)
+{
+    if (!set || !pack) return;
+    size_t added=0;
+    if (inst_ragewars_i18n_extract(pack,set,i18n_find_mark,NULL,&added))
+        fprintf(stderr,"i18n: the menu text of %s did not read\n",inst_ragewars_pack_dump(pack)->id);
+}
+
+/* A mod id the folder name can hold: no path, no dot start. */
+static bool mod_id_valid(const char *id)
+{
+    if (!id[0] || id[0]=='.' || strlen(id)>=64) return false;
+    for (const char *p=id;*p;p++)
+        if (!((*p>='a' && *p<='z') || (*p>='A' && *p<='Z') || (*p>='0' && *p<='9') || *p=='-' || *p=='_' || *p=='.'))
+            return false;
+    return true;
+}
+
+/* Writes the languages the carts gave, then lays the mod's i18n/ files over them and takes the set into the locale of
+ * the running cart. */
+static int i18n_finish(InstI18nSet **set,const char *user,const char *assets,const InstPack *base,InstI18nLocale **locale)
+{
+    char folder[INST_PATH],mod[64];
+    if (snprintf(folder,sizeof folder,"%s/i18n",assets)>=(int)sizeof folder) return -1;
+    if (inst_i18n_set_write(*set,folder)) fprintf(stderr,"i18n: cannot write %s\n",folder);
+    if (NativeSettings_Mod(user,mod,sizeof mod) && mod_id_valid(mod)) {
+        const char *roots[]={assets,user};
+        for (size_t i=0;i<2 && (i==0 || strcmp(roots[0],roots[1]));i++) {
+            if (snprintf(folder,sizeof folder,"%s/mods/%s/i18n",roots[i],mod)>=(int)sizeof folder) continue;
+            size_t skipped=0;
+            if (inst_i18n_set_load(*set,folder,true,&skipped)) return -1;
+            if (skipped) fprintf(stderr,"i18n: %zu files of %s are not language files and were left out\n",skipped,folder);
+        }
+    }
+    *locale=inst_ragewars_i18n_locale(base,*set);
+    *set=NULL;
+    return *locale ? 0 : -1;
 }
 
 typedef struct {
@@ -1052,8 +1105,17 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
     }
     int rc=EXIT_RUNTIME;
     size_t installed=0,rom_count=0,recorded_count=0;
-    if (pack_lock_acquire(lock))
+    InstI18nSet *languages=inst_i18n_set_new();
+    if (!languages || pack_lock_acquire(lock))
         goto done;
+    {
+        char i18n_folder[INST_PATH];
+        size_t skipped=0;
+        if (snprintf(i18n_folder,sizeof i18n_folder,"%s/i18n",assets)>=(int)sizeof i18n_folder ||
+            inst_i18n_set_load(languages,i18n_folder,false,&skipped))
+            goto done;
+        if (skipped) fprintf(stderr,"i18n: %zu files of %s are not language files and were left out\n",skipped,i18n_folder);
+    }
     if (inst_layout_read(&inst_game,assets,w->recorded,PACK_SET_LIMIT,&recorded_count)) {
         fprintf(stderr,"installer: the record %s/%s is damaged. Choose the ROMs again to lay the assets anew.\n",
                 w->dir,INST_LAYOUT_RECORD);
@@ -1104,7 +1166,6 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
     for (size_t i=0;i<plan.count;i++) o->carts[o->cart_count++]=plan.target[i].dump;
     (void)NativeSettings_BaseVersion(user,o->base_choice,sizeof o->base_choice);
     const InstDump *const want=inst_cart_base(plan.target,plan.count,o->base_choice);
-    o->languages=inst_cart_menu_languages(plan.target,plan.count,want);
     if (plan.count && (rom_count || o->remove_count)) {
         for (size_t i=0;i<plan.count;i++) w->wanted[i]=plan.target[i].dump;
         if (inst_layout_apply(&inst_game,assets,w->wanted,plan.count,w->roms,rom_count,NULL,NULL,&w->laid,w->error,sizeof w->error)) {
@@ -1114,12 +1175,13 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
         for (size_t i=0;i<plan.count;i++) {
             InstPack *checked=inst_layout_open(&inst_game,assets,plan.target[i].dump);
             if (!checked) goto done;
+            i18n_add(languages,checked);
             if (plan.target[i].dump==want) {
                 inst_pack_close(*pack);
                 *pack=checked;
             } else inst_pack_close(checked);
         }
-        if (!*pack || read_menu_locale(w->dir,&plan,*pack,&o->menu_locale)) goto done;
+        if (!*pack || i18n_finish(&languages,user,assets,*pack,&o->locale)) goto done;
     } else if (plan.confirm_pack_removal) {
         const InstDump *none[1]={NULL};
         if (inst_layout_apply(&inst_game,assets,none,0,NULL,0,NULL,NULL,&w->laid,w->error,sizeof w->error)) {
@@ -1129,11 +1191,12 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
         o->extract_only=1;
     } else if (installed) {
         size_t best=0;
+        for (size_t i=0;i<installed;i++) i18n_add(languages,w->entries[i].pack);
         while (best<installed && inst_ragewars_pack_dump(w->entries[best].pack)!=want) best++;
         if (best==installed) goto done; /* the plan holds the installed carts, so the base is one of them */
         *pack=w->entries[best].pack;
         w->entries[best].pack=NULL;
-        if (read_menu_locale(w->dir,&plan,*pack,&o->menu_locale)) goto done;
+        if (i18n_finish(&languages,user,assets,*pack,&o->locale)) goto done;
     } else {
         fprintf(stderr,"installer: select a verified cartridge with --rom PATH\n");
         rc=EXIT_USER;
@@ -1142,6 +1205,7 @@ static int open_installation(Options *o,const char *user,const char *assets,Inst
     if (*pack && !o->extract_only && !o->verify_assets) Mods_Mount(w->dir);
     rc=0;
 done:
+    inst_i18n_set_free(languages);
     for (size_t i=0;i<rom_count;i++) inst_rom_free(&w->roms[i]);
     for (size_t i=0;i<installed;i++) inst_pack_close(w->entries[i].pack);
     pack_lock_close(lock);
@@ -1235,12 +1299,12 @@ static int program(int argc,char **argv)
     if (use_pack_installer) {
         int install_result=open_installation(&st->o,st->user,assets,&pack);
         if (install_result || st->o.extract_only || st->o.verify_assets) {
-            inst_ragewars_menu_locale_free(st->o.menu_locale);
+            inst_i18n_locale_free(st->o.locale);
             inst_pack_close(pack);
             rc=install_result;
             goto out;
         }
-        if (st->o.menu_locale) n64c_frontend_translation_set(menu_translation,st->o.menu_locale);
+        if (st->o.locale) n64c_frontend_translation_set(menu_translation,st->o.locale);
     } else {
         InstAssetsStatus status=inst_assets_check(&st->assets,&inst_game,st->user,base);
         if (st->assets.repaired) fprintf(stderr,"assets: %s\n",st->assets.message);
@@ -1276,12 +1340,12 @@ static int program(int argc,char **argv)
             st->o.rom_count=1;
             int install_result=open_installation(&st->o,st->user,assets,&pack);
             if (install_result || st->o.extract_only) {
-                inst_ragewars_menu_locale_free(st->o.menu_locale);
+                inst_i18n_locale_free(st->o.locale);
                 inst_pack_close(pack);
                 rc=install_result;
                 goto out;
             }
-            if (st->o.menu_locale) n64c_frontend_translation_set(menu_translation,st->o.menu_locale);
+            if (st->o.locale) n64c_frontend_translation_set(menu_translation,st->o.locale);
         } else {
             if (st->o.extract_only) {
                 fprintf(stderr,"assets: ok %s %s\n",st->assets.dump->id,st->assets.dir);
@@ -1302,8 +1366,8 @@ static int program(int argc,char **argv)
     const bool own_host=n64c_settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
     const bool own_controls=n64c_input_host_bind(NULL,boot_controls_load,boot_controls_request);
     rc=boot(&st->o,&st->assets,pack,st->user);
-    if (st->o.menu_locale) n64c_frontend_translation_set(NULL,NULL);
-    inst_ragewars_menu_locale_free(st->o.menu_locale);
+    if (st->o.locale) n64c_frontend_translation_set(NULL,NULL);
+    inst_i18n_locale_free(st->o.locale);
     inst_pack_close(pack);
     if (own_controls) n64c_input_host_unbind();
     if (own_host) n64c_settings_unbind();

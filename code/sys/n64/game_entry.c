@@ -219,7 +219,7 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
         *(int *)((char *)options + flags[i].offset) = text[0] == '1';
     }
     options->enhanced_menus = 1;
-    const char *language = native_cvar_text(vars, frontend_language_cvar);
+    const char *language = native_cvar_text(vars, language_cvar);
     const char *base_version = native_cvar_text(vars, base_version_cvar);
     const char *brightness = native_cvar_text(vars, brightness_cvar);
     const char *weapon_models = native_cvar_text(vars, weapon_models_cvar);
@@ -232,7 +232,7 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
     const char *audio_spatial = native_cvar_text(vars, COM_CVAR_AUDIO_SPATIAL);
     if (!renderer || !adapter || !display || !audio_device || !audio_channels || !audio_spatial) return false;
     if (!language || !base_version || !brightness || !weapon_models || !three_player_layout) return false;
-    options->frontend_language = language[0] - '0';
+    options->language = n64c_language_index(language);
     options->base_version = n64c_base_version_index(base_version);
     const long brightness_val = strtol(brightness, NULL, 10);
     options->brightness = brightness_val < 0 ? 0
@@ -351,7 +351,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
     }
     enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, ASPECT_RATIO, UNLOCK, CAP, VSYNC, VRR,
         HUD, HUD_P1, HUD_P2, HUD_P3, HUD_P4,
-        FRAG_TAG_BUG, FRONTEND_LANGUAGE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
+        FRAG_TAG_BUG, LANGUAGE_CHOICE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
         MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
         THREE_PLAYER_LAYOUT,
         FIELDS };
@@ -359,7 +359,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_ASPECT_RATIO,
         CL_FPS_UNLOCK, CL_FPS_CAP, CL_VSYNC, CL_VRR,
         hud_cvar, "r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4",
-        frag_tag_bug_cvar, frontend_language_cvar, censored_models_cvar, base_version_cvar,
+        frag_tag_bug_cvar, language_cvar, censored_models_cvar, base_version_cvar,
         enhanced_menus_cvar,
         remastered_look_cvar, menu_cursor_cvar, show_fps_cvar, skip_intro_cvar,
         enable_all_cheats_cvar, enable_all_unlocks_cvar, brightness_cvar, weapon_models_cvar,
@@ -382,7 +382,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         [HUD_P3 - HUD] = {requested->player_hud_corners[2], prior.player_hud_corners[2]},
         [HUD_P4 - HUD] = {requested->player_hud_corners[3], prior.player_hud_corners[3]},
         [FRAG_TAG_BUG - HUD] = {requested->frag_tag_bug, prior.frag_tag_bug},
-        [FRONTEND_LANGUAGE - HUD] = {requested->frontend_language, prior.frontend_language},
+        [LANGUAGE_CHOICE - HUD] = {requested->language, prior.language},
         [CENSORED_MODELS - HUD] = {requested->censored_models, prior.censored_models},
         [BASE_VERSION - HUD] = {requested->base_version, prior.base_version},
         [ENHANCED_MENUS - HUD] = {1, 1},
@@ -399,15 +399,15 @@ static bool request_standard(void *context, const N64cOptions *requested,
     bool native_changed = false;
     for (size_t i = HUD; i < FIELDS; ++i) {
         const int wanted = native[i - HUD].wanted;
-        const int maximum = i == FRONTEND_LANGUAGE ? N64C_FRONTEND_LANGUAGE_MAX
-                          : i == BRIGHTNESS ? N64C_RANGE_PERCENT_MAX
+        const int maximum = i == BRIGHTNESS ? N64C_RANGE_PERCENT_MAX
                           : i == WEAPON_MODELS ? N64C_WEAPON_MODELS_MAX
                           : i == THREE_PLAYER_LAYOUT ? N64C_THREE_PLAYER_MAX
                           : N64C_RANGE_SWITCH_MAX;
-        if (i == BASE_VERSION) {
-            /* The cvar holds the cart id. A change of base is saved now and read by the next start. */
-            const char *id = n64c_base_version_id(wanted);
-            if (wanted == native[i - HUD].current || !n64c_base_version_count()) {
+        if (i == BASE_VERSION || i == LANGUAGE_CHOICE) {
+            /* The cvar holds the cart id, or the language tag. A change of base is saved now and read by the next start.
+             * A language is live: the menu reads the committed choice. */
+            const char *id = i == BASE_VERSION ? n64c_base_version_id(wanted) : n64c_language_code(wanted);
+            if (wanted == native[i - HUD].current || !(i == BASE_VERSION ? n64c_base_version_count() : n64c_language_count())) {
                 /* No change: keep the saved text, which may name a cart that is not installed now. */
                 const char *saved = native_cvar_text(&common->cvars, names[i]);
                 if (!saved) {

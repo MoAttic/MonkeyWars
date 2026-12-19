@@ -59,7 +59,7 @@ static const Field fields[] = {
     {"in_rumble", "controls", "rumble", TYPE_SWITCH, 0, 0},
     {"g_fragTagBug", "game", "frag_tag_bug", TYPE_SWITCH, 0, 0},
     {"g_skipIntro", "game", "skip_intro", TYPE_SWITCH, 0, 0},
-    {"g_frontendLanguage", "game", "frontend_language", TYPE_INTEGER, 0, N64C_FRONTEND_LANGUAGE_MAX},
+    {"g_language", "game", "language", TYPE_TEXT, 0, 0},
     {"g_censoredModels", "game", "censored_models", TYPE_SWITCH, 0, 0},
     {"g_baseVersion", "game", "base_version", TYPE_TEXT, 0, 0},
     {"g_enableAllCheats", "game", "enable_all_cheats", TYPE_SWITCH, 0, 0},
@@ -461,7 +461,7 @@ bool NativeSettings_Load(Com_Context *common)
     return loaded;
 }
 
-bool NativeSettings_BaseVersion(const char *user, char *id, size_t capacity)
+static bool GameText(const char *user, const char *member, char *id, size_t capacity)
 {
     if (!user || !id || !capacity)
         return false;
@@ -473,8 +473,7 @@ bool NativeSettings_BaseVersion(const char *user, char *id, size_t capacity)
     bool found = false;
     if (NativeJson_Read(path, &document, NULL, NATIVE_JSON_SETTINGS_SCHEMA_VERSION) == NATIVE_JSON_READY) {
         size_t length;
-        const char *text = NativeJson_GetString(NativeJson_Member(NativeJson_Member(document, "game"), "base_version"),
-                                                &length);
+        const char *text = NativeJson_GetString(NativeJson_Member(NativeJson_Member(document, "game"), member), &length);
         if (text && length < capacity && SafeValue(text, length)) {
             memcpy(id, text, length + 1);
             found = true;
@@ -483,6 +482,16 @@ bool NativeSettings_BaseVersion(const char *user, char *id, size_t capacity)
     NativeJson_Free(document);
     free(path);
     return found;
+}
+
+bool NativeSettings_BaseVersion(const char *user, char *id, size_t capacity)
+{
+    return GameText(user, "base_version", id, capacity);
+}
+
+bool NativeSettings_Mod(const char *user, char *id, size_t capacity)
+{
+    return GameText(user, "mod", id, capacity);
 }
 
 /* The Options session (NativeSettings_Stage): while staging is on a save only notes that it is owed. The window thread

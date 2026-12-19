@@ -144,8 +144,8 @@ static int frag_tag_bug_read(const N64cOptions *options) {
 static void frag_tag_bug_write(N64cOptions *options, int value) { options->frag_tag_bug = value; }
 static int skip_intro_read(const N64cOptions *options) { return options->skip_intro; }
 static void skip_intro_write(N64cOptions *options, int value) { options->skip_intro = value; }
-static int language_read(const N64cOptions *options) { return options->frontend_language; }
-static void language_write(N64cOptions *options, int value) { options->frontend_language = value; }
+static int language_read(const N64cOptions *options) { return options->language; }
+static void language_write(N64cOptions *options, int value) { options->language = value; }
 static int censored_models_read(const N64cOptions *options) {
     return n64c_censored_models_capability() == N64C_CENSORED_AVAILABLE ?
         options->censored_models : n64c_censored_models_active();
@@ -189,8 +189,8 @@ static void three_player_write(N64cOptions *options, int value)
      .what = N64C_DO_BASE_VERSION, .read = base_version_read, .write = base_version_write}
 
 #define GAME_LANGUAGE_OPTION \
-    {.kind = ROW_LIST, .section = 1, .caption = "LANGUAGE:", .values = n64c_menu_language_labels, \
-     .what = N64C_DO_FRONTEND_LANGUAGE, .read = language_read, .write = language_write}
+    {.kind = ROW_LIST, .section = 1, .caption = "LANGUAGE:", .values = n64c_language_labels, \
+     .what = N64C_DO_LANGUAGE, .read = language_read, .write = language_write}
 
 #define GAME_MOD_OPTION \
     {.kind = ROW_FS_GAME, .section = 1, .caption = "MOD PACK:"}

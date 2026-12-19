@@ -1,0 +1,865 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#define _XOPEN_SOURCE 700
+#include "packaging/native/inst_i18n.h"
+#include <dirent.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define MKDIR(path) mkdir(path, 0755) /* Windows builds map the two argument mkdir to rage_win_mkdir */
+#define ARCHIVE 0x200000u
+#define ARCHIVE_LIMIT 0x100000u
+#define ARCHIVE_LANGUAGES 8u
+#define FILE_LIMIT (8u << 20)
+#define DEPTH_LIMIT 16
+
+typedef struct {
+    char *key, *value;
+    InstI18nMark mark;
+    bool has_mark;
+} Entry;
+
+typedef struct {
+    char code[INST_I18N_CODE];
+    char *name;
+    Entry *entry;
+    size_t count, capacity;
+    bool dirty;
+} Lang;
+
+struct InstI18nSet {
+    Lang *lang;
+    size_t count, capacity;
+};
+
+static char *copy(const char *text)
+{
+    const size_t size = strlen(text) + 1;
+    char *out = malloc(size);
+    if (out) memcpy(out, text, size);
+    return out;
+}
+
+InstI18nSet *inst_i18n_set_new(void)
+{
+    return calloc(1, sizeof(InstI18nSet));
+}
+
+static void lang_clear(Lang *lang)
+{
+    for (size_t i = 0; i < lang->count; ++i) {
+        free(lang->entry[i].key);
+        free(lang->entry[i].value);
+    }
+    free(lang->entry);
+    free(lang->name);
+    memset(lang, 0, sizeof *lang);
+}
+
+void inst_i18n_set_free(InstI18nSet *set)
+{
+    if (!set) return;
+    for (size_t i = 0; i < set->count; ++i) lang_clear(&set->lang[i]);
+    free(set->lang);
+    free(set);
+}
+
+bool inst_i18n_code_valid(const char *code)
+{
+    if (!code || !code[0] || strlen(code) >= INST_I18N_CODE) return false;
+    size_t group = 0;
+    for (const char *p = code;; ++p) {
+        const char c = *p;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            if (++group > 8) return false;
+        } else if (c == '-' || !c) {
+            if (!group) return false;
+            group = 0;
+            if (!c) return true;
+        } else {
+            return false;
+        }
+    }
+}
+
+const char *inst_i18n_cart_code(const char *cart, size_t index)
+{
+    static const char *const european[] = {"en", "fr", "it", "es"};
+    if (!cart) return NULL;
+    if (!strcmp(cart, "de")) return index == 0 ? "de" : NULL;
+    if (!strcmp(cart, "us") || !strcmp(cart, "us-rev1") || !strcmp(cart, "eu") || !strcmp(cart, "eu-x"))
+        return index < sizeof european / sizeof european[0] ? european[index] : NULL;
+    return NULL;
+}
+
+static const char *default_name(const char *code)
+{
+    static const struct { const char *code, *name; } known[] = {
+        {"en", "ENGLISH"}, {"fr", "FRANCAIS"}, {"it", "ITALIANO"}, {"es", "ESPANOL"}, {"de", "DEUTSCH"}};
+    for (size_t i = 0; i < sizeof known / sizeof known[0]; ++i)
+        if (!strcmp(code, known[i].code)) return known[i].name;
+    return NULL;
+}
+
+static char *upper(const char *code)
+{
+    char *out = copy(code);
+    for (char *p = out; p && *p; ++p)
+        if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+    return out;
+}
+
+static Lang *lang_find(const InstI18nSet *set, const char *code)
+{
+    for (size_t i = 0; set && code && i < set->count; ++i)
+        if (!strcmp(set->lang[i].code, code)) return &set->lang[i];
+    return NULL;
+}
+
+static Lang *lang_make(InstI18nSet *set, const char *code, const char *name)
+{
+    Lang *found = lang_find(set, code);
+    if (found) return found;
+    if (!inst_i18n_code_valid(code)) return NULL;
+    if (set->count == set->capacity) {
+        const size_t capacity = set->capacity ? set->capacity * 2 : 8;
+        Lang *grown = realloc(set->lang, capacity * sizeof *grown);
+        if (!grown) return NULL;
+        set->lang = grown;
+        set->capacity = capacity;
+    }
+    Lang *lang = &set->lang[set->count];
+    memset(lang, 0, sizeof *lang);
+    snprintf(lang->code, sizeof lang->code, "%s", code);
+    const char *known = name ? name : default_name(code);
+    lang->name = known ? copy(known) : upper(code);
+    if (!lang->name) return NULL;
+    ++set->count;
+    return lang;
+}
+
+static Entry *lang_entry(const Lang *lang, const char *key)
+{
+    for (size_t i = 0; i < lang->count; ++i)
+        if (!strcmp(lang->entry[i].key, key)) return &lang->entry[i];
+    return NULL;
+}
+
+/* 1 when the string is new or replaced, 0 when the held one stands, -1 without memory. */
+static int lang_put(Lang *lang, const char *key, const char *value, const InstI18nMark *mark, bool replace)
+{
+    Entry *held = lang_entry(lang, key);
+    if (held && !replace) return 0;
+    char *text = copy(value);
+    if (!text) return -1;
+    if (held) {
+        free(held->value);
+        held->value = text;
+        held->has_mark = mark != NULL;
+        if (mark) held->mark = *mark;
+        return 1;
+    }
+    if (lang->count == lang->capacity) {
+        const size_t capacity = lang->capacity ? lang->capacity * 2 : 256;
+        Entry *grown = realloc(lang->entry, capacity * sizeof *grown);
+        if (!grown) {
+            free(text);
+            return -1;
+        }
+        lang->entry = grown;
+        lang->capacity = capacity;
+    }
+    Entry *entry = &lang->entry[lang->count];
+    memset(entry, 0, sizeof *entry);
+    entry->key = copy(key);
+    entry->value = text;
+    if (!entry->key) {
+        free(text);
+        return -1;
+    }
+    entry->has_mark = mark != NULL;
+    if (mark) entry->mark = *mark;
+    ++lang->count;
+    return 1;
+}
+
+/* ---- reading a file ---- */
+
+typedef struct {
+    const char *p, *end;
+    bool bad, oom;
+} Cursor;
+
+static void blanks(Cursor *c)
+{
+    while (c->p < c->end && (*c->p == ' ' || *c->p == '\t' || *c->p == '\n' || *c->p == '\r')) ++c->p;
+}
+
+static bool take(Cursor *c, char ch)
+{
+    blanks(c);
+    if (c->p < c->end && *c->p == ch) {
+        ++c->p;
+        return true;
+    }
+    return false;
+}
+
+static int hex4(Cursor *c)
+{
+    if (c->end - c->p < 4) return -1;
+    int value = 0;
+    for (int i = 0; i < 4; ++i) {
+        const char h = *c->p++;
+        value <<= 4;
+        if (h >= '0' && h <= '9') value |= h - '0';
+        else if (h >= 'a' && h <= 'f') value |= h - 'a' + 10;
+        else if (h >= 'A' && h <= 'F') value |= h - 'A' + 10;
+        else return -1;
+    }
+    return value;
+}
+
+static size_t utf8(unsigned code, char *out)
+{
+    if (code < 0x80) { out[0] = (char)code; return 1; }
+    if (code < 0x800) { out[0] = (char)(0xc0 | code >> 6); out[1] = (char)(0x80 | (code & 63)); return 2; }
+    if (code < 0x10000) {
+        out[0] = (char)(0xe0 | code >> 12); out[1] = (char)(0x80 | (code >> 6 & 63)); out[2] = (char)(0x80 | (code & 63));
+        return 3;
+    }
+    out[0] = (char)(0xf0 | code >> 18); out[1] = (char)(0x80 | (code >> 12 & 63));
+    out[2] = (char)(0x80 | (code >> 6 & 63)); out[3] = (char)(0x80 | (code & 63));
+    return 4;
+}
+
+/* A JSON string as the bytes it names. NULL when it is malformed or memory is out. */
+static char *read_string(Cursor *c)
+{
+    if (!take(c, '"')) {
+        c->bad = true;
+        return NULL;
+    }
+    char *out = malloc((size_t)(c->end - c->p) + 1);
+    if (!out) {
+        c->oom = c->bad = true;
+        return NULL;
+    }
+    size_t n = 0;
+    while (c->p < c->end && *c->p != '"') {
+        char ch = *c->p++;
+        if (ch == '\\') {
+            if (c->p >= c->end) break;
+            ch = *c->p++;
+            switch (ch) {
+            case 'b': ch = '\b'; break;
+            case 'f': ch = '\f'; break;
+            case 'n': ch = '\n'; break;
+            case 'r': ch = '\r'; break;
+            case 't': ch = '\t'; break;
+            case 'u': {
+                int code = hex4(c);
+                if (code < 0) goto fail;
+                if (code >= 0xd800 && code < 0xdc00) {
+                    if (c->end - c->p < 2 || c->p[0] != '\\' || c->p[1] != 'u') goto fail;
+                    c->p += 2;
+                    const int low = hex4(c);
+                    if (low < 0xdc00 || low > 0xdfff) goto fail;
+                    code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+                } else if (code >= 0xdc00 && code < 0xe000) {
+                    goto fail;
+                }
+                if (code < 0x100) out[n++] = (char)code; /* the cartridge's own byte */
+                else n += utf8((unsigned)code, out + n);
+                continue;
+            }
+            case '"': case '\\': case '/': break;
+            default: goto fail;
+            }
+        }
+        out[n++] = ch;
+    }
+    if (c->p >= c->end) goto fail;
+    ++c->p;
+    out[n] = '\0';
+    return out;
+fail:
+    free(out);
+    c->bad = true;
+    return NULL;
+}
+
+static bool read_number(Cursor *c, int *out)
+{
+    blanks(c);
+    char text[24];
+    size_t n = 0;
+    while (c->p < c->end && n < sizeof text - 1 && ((*c->p >= '0' && *c->p <= '9') || *c->p == '-' || *c->p == '.'))
+        text[n++] = *c->p++;
+    text[n] = '\0';
+    if (!n) {
+        c->bad = true;
+        return false;
+    }
+    *out = atoi(text);
+    return true;
+}
+
+static void skip_value(Cursor *c, int depth)
+{
+    blanks(c);
+    if (c->bad || depth > DEPTH_LIMIT || c->p >= c->end) {
+        c->bad = true;
+        return;
+    }
+    if (*c->p == '"') {
+        free(read_string(c));
+    } else if (*c->p == '{' || *c->p == '[') {
+        const char close = *c->p == '{' ? '}' : ']';
+        ++c->p;
+        if (take(c, close)) return;
+        do {
+            if (close == '}') {
+                free(read_string(c));
+                if (!take(c, ':')) c->bad = true;
+            }
+            skip_value(c, depth + 1);
+        } while (!c->bad && take(c, ','));
+        if (!take(c, close)) c->bad = true;
+    } else {
+        while (c->p < c->end && *c->p != ',' && *c->p != '}' && *c->p != ']' && *c->p != ' ' && *c->p != '\n' &&
+               *c->p != '\r' && *c->p != '\t')
+            ++c->p;
+    }
+}
+
+static void read_mark(Cursor *c, InstI18nMark *mark)
+{
+    memset(mark, 0, sizeof *mark);
+    if (!take(c, '{')) {
+        c->bad = true;
+        return;
+    }
+    if (take(c, '}')) return;
+    do {
+        char *name = read_string(c);
+        if (!name || !take(c, ':')) {
+            free(name);
+            c->bad = true;
+            return;
+        }
+        int *number = !strcmp(name, "glyph") ? &mark->glyph : !strcmp(name, "from") ? &mark->from :
+                      !strcmp(name, "to") ? &mark->to : !strcmp(name, "word_from") ? &mark->word_from :
+                      !strcmp(name, "word_to") ? &mark->word_to : NULL;
+        if (number) {
+            read_number(c, number);
+        } else if (!strcmp(name, "key_word")) {
+            char *word = read_string(c);
+            if (word) snprintf(mark->key_word, sizeof mark->key_word, "%s", word);
+            free(word);
+        } else {
+            skip_value(c, 1);
+        }
+        free(name);
+    } while (!c->bad && take(c, ','));
+    if (!take(c, '}')) c->bad = true;
+}
+
+/* Reads the members of a "strings" object into lang. */
+static void read_strings(Cursor *c, Lang *lang)
+{
+    if (!take(c, '{')) {
+        c->bad = true;
+        return;
+    }
+    if (take(c, '}')) return;
+    do {
+        char *key = read_string(c);
+        char *value = NULL;
+        if (key && take(c, ':')) value = read_string(c);
+        else c->bad = true;
+        if (key && value && key[0] && lang_put(lang, key, value, NULL, true) < 0) c->oom = c->bad = true;
+        free(key);
+        free(value);
+    } while (!c->bad && take(c, ','));
+    if (!take(c, '}')) c->bad = true;
+}
+
+static void read_marks(Cursor *c, Lang *lang)
+{
+    if (!take(c, '{')) {
+        c->bad = true;
+        return;
+    }
+    if (take(c, '}')) return;
+    do {
+        char *key = read_string(c);
+        InstI18nMark mark = {0};
+        if (key && take(c, ':')) read_mark(c, &mark);
+        else c->bad = true;
+        if (!c->bad && key[0] && lang_put(lang, key, "", &mark, true) < 0) c->oom = c->bad = true;
+        free(key);
+    } while (!c->bad && take(c, ','));
+    if (!take(c, '}')) c->bad = true;
+}
+
+static bool read_document(Cursor *c, Lang *strings, Lang *marks, char **name)
+{
+    if (!take(c, '{')) return false;
+    if (take(c, '}')) return true;
+    do {
+        char *member = read_string(c);
+        if (!member || !take(c, ':')) {
+            free(member);
+            return false;
+        }
+        if (!strcmp(member, "strings")) {
+            read_strings(c, strings);
+        } else if (!strcmp(member, "marks")) {
+            read_marks(c, marks);
+        } else if (!strcmp(member, "name")) {
+            free(*name);
+            *name = read_string(c);
+        } else {
+            skip_value(c, 0);
+        }
+        free(member);
+    } while (!c->bad && take(c, ','));
+    return !c->bad && take(c, '}');
+}
+
+/* 0 read, 1 skipped as damaged, -1 without memory. */
+static int load_file(InstI18nSet *set, const char *path, const char *code, bool override)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return 1;
+    char *bytes = malloc(FILE_LIMIT + 1u);
+    if (!bytes) {
+        fclose(file);
+        return -1;
+    }
+    const size_t size = fread(bytes, 1, FILE_LIMIT + 1u, file);
+    fclose(file);
+    int rc = 1;
+    Lang strings = {{0}}, marks = {{0}};
+    char *name = NULL;
+    Cursor cursor = {bytes, bytes + size, false, false};
+    if (size <= FILE_LIMIT && read_document(&cursor, &strings, &marks, &name)) {
+        for (size_t i = 0; i < marks.count; ++i) {
+            Entry *held = lang_entry(&strings, marks.entry[i].key);
+            if (held) {
+                held->has_mark = true;
+                held->mark = marks.entry[i].mark;
+            }
+        }
+        Lang *lang = lang_make(set, code, name);
+        rc = lang ? 0 : -1;
+        for (size_t i = 0; lang && i < strings.count; ++i)
+            if (lang_put(lang, strings.entry[i].key, strings.entry[i].value,
+                         strings.entry[i].has_mark ? &strings.entry[i].mark : NULL, override) < 0)
+                rc = -1;
+        if (lang && name && name[0] && override) {
+            char *renamed = copy(name);
+            if (renamed) {
+                free(lang->name);
+                lang->name = renamed;
+            }
+        }
+    } else if (cursor.oom) {
+        rc = -1;
+    }
+    lang_clear(&strings);
+    lang_clear(&marks);
+    free(name);
+    free(bytes);
+    return rc;
+}
+
+int inst_i18n_set_load(InstI18nSet *set, const char *dir, bool override, size_t *skipped)
+{
+    DIR *folder = opendir(dir);
+    if (!folder) return 0;
+    int rc = 0;
+    for (struct dirent *entry; rc == 0 && (entry = readdir(folder));) {
+        const size_t length = strlen(entry->d_name);
+        if (length < 6 || strcmp(entry->d_name + length - 5, ".json")) continue;
+        char code[INST_I18N_CODE];
+        if (length - 5 >= sizeof code) {
+            if (skipped) ++*skipped;
+            continue;
+        }
+        memcpy(code, entry->d_name, length - 5);
+        code[length - 5] = '\0';
+        char path[1024];
+        if (!inst_i18n_code_valid(code) || snprintf(path, sizeof path, "%s/%s", dir, entry->d_name) >= (int)sizeof path) {
+            if (skipped) ++*skipped;
+            continue;
+        }
+        const int loaded = load_file(set, path, code, override);
+        if (loaded < 0) rc = -1;
+        else if (loaded && skipped) ++*skipped;
+    }
+    closedir(folder);
+    return rc;
+}
+
+/* ---- writing a file ---- */
+
+static void put_string(FILE *file, const char *text)
+{
+    fputc('"', file);
+    for (const unsigned char *p = (const unsigned char *)text; *p; ++p) {
+        if (*p == '"' || *p == '\\') fprintf(file, "\\%c", *p);
+        else if (*p == '\n') fputs("\\n", file);
+        else if (*p == '\r') fputs("\\r", file);
+        else if (*p == '\t') fputs("\\t", file);
+        else if (*p < 0x20 || *p >= 0x80) fprintf(file, "\\u%04x", *p);
+        else fputc(*p, file);
+    }
+    fputc('"', file);
+}
+
+static int write_lang(const Lang *lang, const char *dir)
+{
+    char path[1024], temporary[1040];
+    if (snprintf(path, sizeof path, "%s/%s.json", dir, lang->code) >= (int)sizeof path ||
+        snprintf(temporary, sizeof temporary, "%s.tmp", path) >= (int)sizeof temporary)
+        return -1;
+    FILE *file = fopen(temporary, "wb");
+    if (!file) return -1;
+    fprintf(file, "{\n  \"language\": \"%s\",\n  \"name\": ", lang->code);
+    put_string(file, lang->name);
+    fputs(",\n  \"strings\": {", file);
+    for (size_t i = 0; i < lang->count; ++i) {
+        fputs(i ? ",\n    " : "\n    ", file);
+        put_string(file, lang->entry[i].key);
+        fputs(": ", file);
+        put_string(file, lang->entry[i].value);
+    }
+    fputs(lang->count ? "\n  }" : "}", file);
+    bool first = true;
+    for (size_t i = 0; i < lang->count; ++i) {
+        const Entry *entry = &lang->entry[i];
+        if (!entry->has_mark) continue;
+        fputs(first ? ",\n  \"marks\": {\n    " : ",\n    ", file);
+        first = false;
+        put_string(file, entry->key);
+        fprintf(file, ": {\"glyph\": %d, \"from\": %d, \"to\": %d, \"word_from\": %d, \"word_to\": %d",
+                entry->mark.glyph, entry->mark.from, entry->mark.to, entry->mark.word_from, entry->mark.word_to);
+        if (entry->mark.key_word[0]) {
+            fputs(", \"key_word\": ", file);
+            put_string(file, entry->mark.key_word);
+        }
+        fputc('}', file);
+    }
+    fputs(first ? "\n}\n" : "\n  }\n}\n", file);
+    const int bad = ferror(file) | fclose(file);
+    if (bad) {
+        unlink(temporary);
+        return -1;
+    }
+#ifdef _WIN32
+    remove(path);
+#endif
+    if (rename(temporary, path)) {
+        unlink(temporary);
+        return -1;
+    }
+    return 0;
+}
+
+int inst_i18n_set_write(InstI18nSet *set, const char *dir)
+{
+    bool any = false;
+    for (size_t i = 0; i < set->count; ++i) any |= set->lang[i].dirty;
+    if (!any) return 0;
+    if (MKDIR(dir) && errno != EEXIST) return -1;
+    for (size_t i = 0; i < set->count; ++i) {
+        if (!set->lang[i].dirty) continue;
+        if (write_lang(&set->lang[i], dir)) return -1;
+        set->lang[i].dirty = false;
+    }
+    return 0;
+}
+
+/* ---- extracting a cart ---- */
+
+static uint32_t be32(const uint8_t *p)
+{
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+typedef struct {
+    char *bytes;
+    const char **text;
+    size_t count;
+} Table;
+
+static void table_clear(Table *table)
+{
+    free(table->text);
+    free(table->bytes);
+    memset(table, 0, sizeof *table);
+}
+
+static bool table_read(InstI18nRead read, void *context, size_t strings, size_t first, size_t last, size_t count,
+                       Table *table)
+{
+    if (first >= last || !count || count > last - first) return false;
+    table->bytes = malloc(last - first);
+    table->text = calloc(count, sizeof table->text[0]);
+    if (!table->bytes || !table->text || read(context, ARCHIVE + strings + first, table->bytes, last - first)) return false;
+    const char *next = table->bytes, *end = table->bytes + (last - first);
+    for (size_t i = 0; i < count; ++i) {
+        const char *zero = memchr(next, '\0', (size_t)(end - next));
+        if (!zero) return false;
+        table->text[i] = next;
+        next = zero + 1;
+    }
+    table->count = count;
+    return true;
+}
+
+/* A string the cartridges keep outside the archive: the Expansion Pak screen's prompt. */
+static const char *resident_text(const char *code)
+{
+    return !strcmp(code, "en") ? "PRESS ANY BUTTON" : !strcmp(code, "fr") ? "APPUYEZ SUR UN BOUTON" :
+           !strcmp(code, "it") ? "PREMI UN BOTTONE" : NULL;
+}
+
+int inst_i18n_extract(InstI18nSet *set, const char *cart, InstI18nRead read, void *context, InstI18nMarkFind find,
+                      void *find_context, size_t *added)
+{
+    uint8_t header[84], entries[ARCHIVE_LANGUAGES * 8];
+    size_t fresh = 0;
+    if (added) *added = 0;
+    if (!set || !cart || !read || read(context, ARCHIVE, header, sizeof header)) return -1;
+    const size_t index = be32(header + 32), index_size = be32(header + 36);
+    const size_t strings = be32(header + 40), strings_size = be32(header + 44);
+    if (!index_size || index_size % 8 || index_size > sizeof entries || index > ARCHIVE_LIMIT ||
+        strings > ARCHIVE_LIMIT || strings_size > ARCHIVE_LIMIT - strings ||
+        read(context, ARCHIVE + index, entries, index_size))
+        return -1;
+    Table base = {0};
+    int rc = 0;
+    for (size_t language = 0; rc == 0 && language < index_size / 8; ++language) {
+        const char *code = inst_i18n_cart_code(cart, language);
+        if (!code) break;
+        Table table = {0};
+        const size_t first = be32(entries + language * 8), count = be32(entries + language * 8 + 4);
+        const size_t last = language + 1 < index_size / 8 ? be32(entries + (language + 1) * 8) : strings_size;
+        if (last > strings_size || !table_read(read, context, strings, first, last, count, &table)) {
+            table_clear(&table);
+            rc = language ? 0 : -1; /* a language that does not read is left out, English must read */
+            if (language) continue;
+            break;
+        }
+        if (!language) base = table;
+        else if (table.count != base.count) {
+            table_clear(&table);
+            continue;
+        }
+        Lang *lang = lang_make(set, code, NULL);
+        if (!lang) rc = -1;
+        for (size_t i = 0; lang && i < table.count; ++i) {
+            const char *key = base.text[i];
+            if (!key[0] || !table.text[i][0]) continue;
+            InstI18nMark mark;
+            const bool marked = find && find(find_context, cart, (int)language, (int)i, &mark);
+            const int put = lang_put(lang, key, table.text[i], marked ? &mark : NULL, false);
+            if (put < 0) rc = -1;
+            else if (put) {
+                lang->dirty = true;
+                ++fresh;
+            }
+        }
+        const char *resident = lang ? resident_text(code) : NULL;
+        if (resident) {
+            const int put = lang_put(lang, "PRESS ANY BUTTON", resident, NULL, false);
+            if (put < 0) rc = -1;
+            else if (put) {
+                lang->dirty = true;
+                ++fresh;
+            }
+        }
+        if (language) table_clear(&table);
+    }
+    table_clear(&base);
+    if (added) *added = fresh;
+    return rc;
+}
+
+/* ---- the set ---- */
+
+size_t inst_i18n_set_count(const InstI18nSet *set) { return set ? set->count : 0; }
+
+const char *inst_i18n_set_code(const InstI18nSet *set, size_t index)
+{
+    return set && index < set->count ? set->lang[index].code : NULL;
+}
+
+const char *inst_i18n_set_name(const InstI18nSet *set, const char *code)
+{
+    const Lang *lang = lang_find(set, code);
+    return lang ? lang->name : NULL;
+}
+
+size_t inst_i18n_set_size(const InstI18nSet *set, const char *code)
+{
+    const Lang *lang = lang_find(set, code);
+    return lang ? lang->count : 0;
+}
+
+const char *inst_i18n_set_get(const InstI18nSet *set, const char *code, const char *key)
+{
+    const Lang *lang = lang_find(set, code);
+    const Entry *entry = lang && key ? lang_entry(lang, key) : NULL;
+    return entry ? entry->value : NULL;
+}
+
+/* ---- the locale of a running cartridge ---- */
+
+typedef struct {
+    const Lang *lang;
+    const Entry **by_id;
+} Shown;
+
+struct InstI18nLocale {
+    InstI18nSet *set;
+    char **keys;
+    size_t key_count;
+    Shown *shown;
+    size_t count;
+};
+
+static int by_key(const void *a, const void *b)
+{
+    return strcmp((*(const Entry *const *)a)->key, (*(const Entry *const *)b)->key);
+}
+
+static int by_language(const void *a, const void *b)
+{
+    const char *x = ((const Shown *)a)->lang->code, *y = ((const Shown *)b)->lang->code;
+    if (!strcmp(x, "en")) return strcmp(y, "en") ? -1 : 0;
+    if (!strcmp(y, "en")) return 1;
+    return strcmp(x, y);
+}
+
+void inst_i18n_locale_free(InstI18nLocale *locale)
+{
+    if (!locale) return;
+    for (size_t i = 0; i < locale->count; ++i) free(locale->shown[i].by_id);
+    for (size_t i = 0; i < locale->key_count; ++i) free(locale->keys[i]);
+    free(locale->shown);
+    free(locale->keys);
+    inst_i18n_set_free(locale->set);
+    free(locale);
+}
+
+InstI18nLocale *inst_i18n_locale_new(InstI18nSet *set, const char *const *keys, size_t count)
+{
+    InstI18nLocale *locale = calloc(1, sizeof *locale);
+    if (!locale) {
+        inst_i18n_set_free(set);
+        return NULL;
+    }
+    locale->set = set;
+    locale->keys = calloc(count ? count : 1, sizeof *locale->keys);
+    locale->shown = calloc(set->count ? set->count : 1, sizeof *locale->shown);
+    if (!locale->keys || !locale->shown) goto fail;
+    for (size_t i = 0; i < count; ++i) {
+        locale->keys[i] = copy(keys[i] ? keys[i] : "");
+        if (!locale->keys[i]) goto fail;
+        ++locale->key_count;
+    }
+    for (size_t l = 0; l < set->count; ++l) {
+        const Lang *lang = &set->lang[l];
+        const Entry **sorted = calloc(lang->count ? lang->count : 1, sizeof *sorted);
+        const Entry **by_id = calloc(count ? count : 1, sizeof *by_id);
+        if (!sorted || !by_id) {
+            free(sorted);
+            free(by_id);
+            goto fail;
+        }
+        for (size_t i = 0; i < lang->count; ++i) sorted[i] = &lang->entry[i];
+        qsort(sorted, lang->count, sizeof *sorted, by_key);
+        size_t matched = 0;
+        for (size_t i = 0; i < count; ++i) {
+            const Entry probe = {.key = locale->keys[i]};
+            const Entry *probe_pointer = &probe;
+            const Entry *const *hit = lang->count && locale->keys[i][0] ?
+                bsearch(&probe_pointer, sorted, lang->count, sizeof *sorted, by_key) : NULL;
+            by_id[i] = hit ? *hit : NULL;
+            matched += hit != NULL;
+        }
+        free(sorted);
+        if (!matched) {
+            free(by_id);
+            continue;
+        }
+        locale->shown[locale->count].lang = lang;
+        locale->shown[locale->count].by_id = by_id;
+        ++locale->count;
+    }
+    qsort(locale->shown, locale->count, sizeof *locale->shown, by_language);
+    return locale;
+fail:
+    inst_i18n_locale_free(locale);
+    return NULL;
+}
+
+size_t inst_i18n_locale_count(const InstI18nLocale *locale) { return locale ? locale->count : 0; }
+
+const char *inst_i18n_locale_code(const InstI18nLocale *locale, size_t index)
+{
+    return locale && index < locale->count ? locale->shown[index].lang->code : NULL;
+}
+
+const char *inst_i18n_locale_name(const InstI18nLocale *locale, size_t index)
+{
+    return locale && index < locale->count ? locale->shown[index].lang->name : NULL;
+}
+
+static const Shown *shown_find(const InstI18nLocale *locale, const char *code)
+{
+    for (size_t i = 0; locale && code && i < locale->count; ++i)
+        if (!strcmp(locale->shown[i].lang->code, code)) return &locale->shown[i];
+    return NULL;
+}
+
+static void serve(const Entry *entry, InstI18nString *out)
+{
+    out->text = entry->value;
+    out->has_mark = entry->has_mark;
+    if (entry->has_mark) out->mark = entry->mark;
+}
+
+bool inst_i18n_translate(const InstI18nLocale *locale, const char *language, int id, InstI18nString *out)
+{
+    if (!locale || id < 0 || (size_t)id >= locale->key_count) return false;
+    const Shown *english = shown_find(locale, "en");
+    const Shown *wanted = shown_find(locale, language);
+    if (!wanted) wanted = english;
+    const Entry *pick = wanted ? wanted->by_id[id] : NULL;
+    if (!pick && english) pick = english->by_id[id];
+    if (!pick || !strcmp(pick->value, locale->keys[id])) return false;
+    memset(out, 0, sizeof *out);
+    serve(pick, out);
+    return true;
+}
+
+bool inst_i18n_translate_key(const InstI18nLocale *locale, const char *language, const char *key, InstI18nString *out)
+{
+    if (!locale || !key) return false;
+    const Lang *lang = lang_find(locale->set, language);
+    const Entry *pick = lang ? lang_entry(lang, key) : NULL;
+    if (!pick) pick = (lang = lang_find(locale->set, "en")) ? lang_entry(lang, key) : NULL;
+    if (!pick) return false;
+    memset(out, 0, sizeof *out);
+    serve(pick, out);
+    return true;
+}

@@ -39,7 +39,7 @@ static const char show_fps_cvar[] = "r_showFps";
 static const char hud_cvar[] = "r_hudCorners";
 static const char frag_tag_bug_cvar[] = "g_fragTagBug";
 static const char skip_intro_cvar[] = "g_skipIntro";
-static const char frontend_language_cvar[] = "g_frontendLanguage";
+static const char language_cvar[] = "g_language";
 static const char censored_models_cvar[] = "g_censoredModels";
 static const char base_version_cvar[] = "g_baseVersion";
 static const char enhanced_menus_cvar[] = "ui_enhancedMenus";
@@ -117,6 +117,24 @@ static inline bool validate_base_version(void *context, const char *value) {
     return true;
 }
 
+/* A BCP-47 language tag such as "en", "fr" or "pt-BR": groups of 1 to 8 letters or digits joined by "-", under 16
+ * characters in all. The menu's languages are the i18n/<tag>.json files, so no list of tags is held here. */
+static inline bool validate_language(void *context, const char *value) {
+    (void)context;
+    size_t length = 0, group = 0;
+    for (; value[length]; ++length) {
+        const char c = value[length];
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            if (++group > 8) return false;
+        } else if (c == '-' && group) {
+            group = 0;
+        } else {
+            return false;
+        }
+    }
+    return length > 0 && length < 16 && group > 0;
+}
+
 /* The cartridge's own settings (N64cGameSettings): empty while the player has not chosen one, so the game keeps the
  * cartridge's value, else a whole number from 0 to the setting's maximum (n64c_game_setting_max). */
 static const char *const game_setting_names[N64C_GAME_SETTINGS] = {
@@ -180,8 +198,8 @@ static inline bool register_native_settings(Com_Cvars *vars) {
         !Com_CvarSetValidator(vars, frag_tag_bug_cvar, validate_toggle, NULL) ||
         !Com_CvarRegister(vars, skip_intro_cvar, "0", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, skip_intro_cvar, validate_toggle, NULL) ||
-        !Com_CvarRegister(vars, frontend_language_cvar, "0", COM_CVAR_ARCHIVE) ||
-        !Com_CvarSetValidator(vars, frontend_language_cvar, validate_range, range_context(N64C_FRONTEND_LANGUAGE_MAX)) ||
+        !Com_CvarRegister(vars, language_cvar, "en", COM_CVAR_ARCHIVE) ||
+        !Com_CvarSetValidator(vars, language_cvar, validate_language, NULL) ||
         !Com_CvarRegister(vars, censored_models_cvar, "0", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, censored_models_cvar, validate_toggle, NULL) ||
         !Com_CvarRegister(vars, base_version_cvar, "", COM_CVAR_ARCHIVE) ||

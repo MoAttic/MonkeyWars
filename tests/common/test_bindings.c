@@ -250,12 +250,17 @@ static void enhanced_defaults(void) {
             Test_Check(!strcmp(var->value, value), expected[i].key);
         }
         Test_Check(!Com_CvarSet(&common.cvars, "in_controlScheme", "3"), "unsupported scheme is refused");
-        /* The frontend language has a range of its own, the number of its languages, not the schemes' range. */
-        Test_Check(Com_CvarSet(&common.cvars, "g_frontendLanguage", "2") &&
-                       !Com_CvarSet(&common.cvars, "g_frontendLanguage", "3") &&
-                       !Com_CvarSet(&common.cvars, "g_frontendLanguage", "02"),
-                   "the frontend language takes 0 to N64C_FRONTEND_LANGUAGE_MAX");
-        Test_Check(validate_range(range_context(N64C_FRONTEND_LANGUAGE_MAX), "2") &&
+        /* The language is a BCP-47 tag, English by default, with no list of languages held in the settings. */
+        Test_Check(!strcmp(Com_CvarFind(&common.cvars, "g_language")->value, "en"), "the language is English by default");
+        Test_Check(Com_CvarSet(&common.cvars, "g_language", "fr") && Com_CvarSet(&common.cvars, "g_language", "pt-BR") &&
+                       Com_CvarSet(&common.cvars, "g_language", "zh-Hant-TW") &&
+                       !Com_CvarSet(&common.cvars, "g_language", "") &&
+                       !Com_CvarSet(&common.cvars, "g_language", "-fr") && !Com_CvarSet(&common.cvars, "g_language", "fr-") &&
+                       !Com_CvarSet(&common.cvars, "g_language", "fr_FR") &&
+                       !Com_CvarSet(&common.cvars, "g_language", "abcdefghi") &&
+                       !Com_CvarSet(&common.cvars, "g_language", "en-abcdefg-abcdefg"),
+                   "the language takes a BCP-47 tag and nothing else");
+        Test_Check(validate_range(range_context(2), "2") &&
                        !validate_range(range_context(1), "2") && !validate_range(range_context(2), "-1") &&
                        !validate_range(range_context(2), "") && !validate_range(range_context(2), "1x"),
                    "a range validator takes the maximum it is given and digits alone");

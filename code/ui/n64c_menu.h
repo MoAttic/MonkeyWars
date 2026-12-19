@@ -148,7 +148,7 @@ typedef struct {
     int player_hud_corners[N64C_PLAYER_SLOTS]; /* r_hudCorners1..4: per-player HUD layout (1 CORNERS, 0 CENTRE) */
     int frag_tag_bug;
     int skip_intro;
-    int frontend_language;
+    int language;        /* g_language: index into the languages present (n64c_languages_set), the menu's text live */
     int censored_models;
     int base_version;    /* g_baseVersion: index into the carts present (n64c_base_versions_set) that the next start runs */
     int enhanced_menus;  /* ui_enhancedMenus: present menus at the display rate */
@@ -343,7 +343,7 @@ int n64c_frag_tag_fix_available(void);
 void n64c_control_scheme_set(int scheme);
 int n64c_control_scheme(void); /* -1 without a host value, otherwise 0 to 2 */
 enum { N64C_DO_ASPECT_RATIO = 32, N64C_DO_HUD = 64, N64C_DO_ADVANCED_VIDEO = 1u << 8,
-       N64C_DO_FRAG_TAG_BUG = 1u << 9, N64C_DO_FRONTEND_LANGUAGE = 1u << 10,
+       N64C_DO_FRAG_TAG_BUG = 1u << 9, N64C_DO_LANGUAGE = 1u << 10,
        N64C_DO_CENSORED_MODELS = 1u << 11, N64C_DO_ENHANCED_MENUS = 1u << 12, N64C_DO_REMASTERED_LOOK = 1u << 13,
        N64C_DO_MENU_CURSOR = 1u << 15, N64C_DO_SHOW_FPS = 1u << 16,
        N64C_DO_SKIP_INTRO = 1u << 17, N64C_DO_ENABLE_ALL_CHEATS = 1u << 18,
@@ -366,31 +366,37 @@ int n64c_base_version_running(void);                      /* the index the game 
 int n64c_base_version_index(const char *id);              /* the index of a saved id, the running one when absent */
 int n64c_censored_models_capability(void);
 int n64c_censored_models_active(void);
-/* The languages the language row lists, the first count of English, French and Italian. None hides the row. */
-enum { N64C_MENU_LANGUAGES_MAX = 3 };
-extern const char *const n64c_menu_language_names[N64C_MENU_LANGUAGES_MAX + 1];
-extern const char *n64c_menu_language_labels[N64C_MENU_LANGUAGES_MAX + 1]; /* NULL ended, filled by the set call */
-void n64c_menu_languages_set(size_t count);
-size_t n64c_menu_language_count(void);
-/* A string of another cart's table served in place of the running cart's: its text, and where it is kept: that cart's
- * id, the language and the string id there. The marks of a string follow it to that table (n64c_prompt_marks.h). */
+/* The languages the language row lists: one per i18n/<bcp47>.json the cartridges gave or a mod supplies, as the boot
+ * names them in the order the row shows. None hides the row. The setting g_language holds the tag of the one chosen. */
+enum { N64C_LANGUAGES_MAX = 64, N64C_LANGUAGE_NAME = 32, N64C_LANGUAGE_CODE = 16 };
+extern const char *n64c_language_labels[N64C_LANGUAGES_MAX + 1]; /* NULL ended, filled by the set call */
+void n64c_languages_set(const char *const *codes, const char *const *names, size_t count);
+size_t n64c_language_count(void);
+const char *n64c_language_code(int index);   /* NULL out of range */
+int n64c_language_index(const char *code);   /* the index of a saved tag, English's (else the first) when absent */
+const char *n64c_language_current(void);     /* the tag the menu shows now, "en" while no languages are set */
+/* A string served in place of the running cart's, in the chosen language: its text, and the mark that goes with it
+ * (n64c_prompt_marks.h) when has_mark. A text with no mark is drawn with none. */
 typedef struct {
     const char *text;
-    const char *cart;
-    int language, string;
+    bool has_mark;
+    N64cPromptMark mark;
 } N64cTranslatedString;
-/* Fills *out and returns true when the cart has the string in the language, false when the running cart's own text stands. */
-typedef bool (*N64cFrontendTranslation)(const void *context, int language, int string_id, N64cTranslatedString *out);
+/* Fills *out and returns true when the locale holds a text that differs from the running cart's own in the language (the
+ * language's, else English's), false when the running cart's own text stands. A key, not NULL, names the string by its
+ * English text for text the cart keeps outside its table, and string_id is then not read. */
+typedef bool (*N64cFrontendTranslation)(const void *context, const char *language, int string_id, const char *key,
+                                        N64cTranslatedString *out);
 void n64c_frontend_translation_set(N64cFrontendTranslation translate, const void *context);
 bool n64c_frontend_translation_available(void);
 const char *n64c_frontend_translation(int string_id);
-/* The cart whose strings the game reads: the id the boot names, so each string is marked in that cart's table. */
+/* The cart whose strings the game reads: the id the boot names, so each of its own strings is marked in that cart's table. */
 void n64c_frontend_cart_set(const char *cart);
-/* The mark of the string the menu serves for string_id (n64c_prompt_marks.h): in the table of the cart that serves it.
- * Returns 0 when the string has none. */
+/* The mark of the string the menu serves for string_id (n64c_prompt_marks.h): the one that came with the text served, else
+ * the running cart's own. Returns 0 when the string has none. */
 int n64c_frontend_mark(int string_id, N64cPromptMark *out);
-/* The words of a prompt that takes any button, in the menu's language: the words the carts' Expansion Pak screen shows
- * for the same press, by the language row's index. The running cart's English while no locale cart serves the menu. */
+/* The words of a prompt that takes any button, in the menu's language: the text the language file holds for "PRESS ANY
+ * BUTTON", English's when it has none, else the English words. */
 const char *n64c_frontend_any_button_prompt(void);
 enum { N64C_VIDEO_FRAME_RATE = 1, N64C_VIDEO_VSYNC = 2, N64C_VIDEO_ASPECT_RATIO = 4,
        N64C_VIDEO_ADVANCED = 1u << 8, N64C_VIDEO_NO_DISPLAY_MODE = 1u << 15 };

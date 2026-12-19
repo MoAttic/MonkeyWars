@@ -34,6 +34,8 @@ void NativeSettings_Discard(Com_Context *common);
 /* The base version the player chose, read from settings.json in the user folder before the game starts. False, with
  * an empty id, when the file or the value is absent or unreadable. */
 bool NativeSettings_BaseVersion(const char *user, char *id, size_t capacity);
+/* The mod the player chose (fs_game), read the same way: its i18n folder adds languages to the menu. */
+bool NativeSettings_Mod(const char *user, char *id, size_t capacity);
 
 #ifdef __cplusplus
 }

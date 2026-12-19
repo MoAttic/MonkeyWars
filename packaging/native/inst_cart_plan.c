@@ -45,14 +45,6 @@ bool inst_cart_censored_models(const InstCartSelection *carts, size_t count) {
     return has_cart(carts, count, "de");
 }
 
-size_t inst_cart_menu_languages(const InstCartSelection *carts, size_t count, const InstDump *base) {
-    if (base && strcmp(base->id, "de") == 0)
-        return 0;
-    if (has_cart(carts, count, "eu-x"))
-        return INST_MENU_LANGUAGES;
-    return has_cart(carts, count, "eu") ? 1 : 0;
-}
-
 static const InstCartSelection *find_cart(const InstCartSelection *set, size_t count,
                                           const InstDump *dump) {
     for (size_t i = 0; i < count; ++i)

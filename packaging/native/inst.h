@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "packaging/native/inst_i18n.h"
 
 #define INST_FORMAT 1
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
@@ -115,18 +116,10 @@ int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const cha
 InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir);
 const InstDump *inst_ragewars_pack_dump(const InstPack *pack);
 bool inst_ragewars_pack_supported(const InstDump *dump);
-typedef struct InstMenuLocale InstMenuLocale;
-InstMenuLocale *inst_ragewars_menu_locale(const InstPack *base, const InstPack *provider);
-void inst_ragewars_menu_locale_free(InstMenuLocale *locale);
-/* A menu string of the locale cart: its text, that cart's id, and the string id in the cart's table of the language. */
-typedef struct {
-    const char *text;
-    const char *cart;
-    int string;
-} InstMenuString;
-/* Fills *out and returns true when the locale holds the string of base cart string index in the language (1 French, 2
- * Italian). */
-bool inst_ragewars_menu_translation(const void *locale, int language, int index, InstMenuString *out);
+/* The menu text of the cart's pack, added to the set of languages (inst_i18n.h), and the locale of a running cart. */
+int inst_ragewars_i18n_extract(const InstPack *pack, InstI18nSet *set, InstI18nMarkFind find, void *find_context,
+                               size_t *added);
+InstI18nLocale *inst_ragewars_i18n_locale(const InstPack *base, InstI18nSet *set); /* takes the set */
 int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const char *stage);
 #ifdef RAGE_INSTALL_TEST
 bool inst_test_map_de_widgets(uint8_t *image, size_t bytes);

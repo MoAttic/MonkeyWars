@@ -975,13 +975,6 @@ typedef struct {
     size_t count;
 } ArchiveStrings;
 
-struct InstMenuLocale {
-    ArchiveStrings french, italian;
-    size_t *ids;
-    size_t count;
-    char cart[16]; /* the id of the cart the strings come from */
-};
-
 static void archive_strings_free(ArchiveStrings *table) {
     free(table->strings);
     free(table->bytes);
@@ -989,7 +982,7 @@ static void archive_strings_free(ArchiveStrings *table) {
 
 static bool archive_strings_read(const InstPack *pack, unsigned language, ArchiveStrings *table) {
     const size_t archive = 0x200000;
-    uint8_t header[84], entries[24];
+    uint8_t header[84], entries[64];
     if (inst_pack_read(pack, archive, header, sizeof header))
         return false;
     const size_t index = widget_dword(header + 32);
@@ -1024,67 +1017,26 @@ static bool archive_strings_read(const InstPack *pack, unsigned language, Archiv
     return true;
 }
 
-void inst_ragewars_menu_locale_free(InstMenuLocale *locale) {
-    if (!locale) return;
-    archive_strings_free(&locale->italian);
-    archive_strings_free(&locale->french);
-    free(locale->ids);
-    free(locale);
+static int pack_i18n_read(void *context, size_t offset, void *out, size_t size) {
+    return inst_pack_read(context, offset, out, size);
 }
 
-InstMenuLocale *inst_ragewars_menu_locale(const InstPack *base, const InstPack *provider) {
-    if (!base || !provider || strcmp(provider->dump->id, "eu-x")) return NULL;
-    InstMenuLocale *locale = calloc(1, sizeof *locale);
-    if (!locale) return NULL;
-    snprintf(locale->cart, sizeof locale->cart, "%s", provider->dump->id);
-    ArchiveStrings english = {0}, original = {0};
-    if (!archive_strings_read(provider, 0, &english) ||
-        !archive_strings_read(provider, 1, &locale->french) ||
-        !archive_strings_read(provider, 2, &locale->italian) ||
-        locale->french.count != english.count || locale->italian.count != english.count)
-        goto invalid;
-    if (base->dump == provider->dump) {
-        locale->count = english.count;
-    } else {
-        if (!archive_strings_read(base, 0, &original)) goto invalid;
-        locale->count = original.count;
-        locale->ids = malloc(locale->count * sizeof locale->ids[0]);
-        if (!locale->ids) goto invalid;
-        for (size_t i = 0; i < original.count; ++i) {
-            size_t match = SIZE_MAX;
-            for (size_t j = 0; j < english.count; ++j) {
-                if (strcmp(original.strings[i], english.strings[j])) continue;
-                if (match != SIZE_MAX &&
-                    (strcmp(locale->french.strings[match], locale->french.strings[j]) ||
-                     strcmp(locale->italian.strings[match], locale->italian.strings[j]))) {
-                    match = SIZE_MAX;
-                    break;
-                }
-                match = j;
-            }
-            locale->ids[i] = match;
-        }
-    }
-    archive_strings_free(&original);
-    archive_strings_free(&english);
+/* Adds the string tables of the pack's cart to the set: the text the set lacks, in every language the archive holds. */
+int inst_ragewars_i18n_extract(const InstPack *pack, InstI18nSet *set, InstI18nMarkFind find, void *find_context,
+                               size_t *added) {
+    if (!pack || !pack->dump) return -1;
+    return inst_i18n_extract(set, pack->dump->id, pack_i18n_read, (void *)pack, find, find_context, added);
+}
+
+/* The locale of the running cart: the languages of the set (taken) that hold its strings. NULL without memory or when the
+ * pack's archive does not read. */
+InstI18nLocale *inst_ragewars_i18n_locale(const InstPack *base, InstI18nSet *set) {
+    ArchiveStrings keys = {0};
+    InstI18nLocale *locale = NULL;
+    if (base && archive_strings_read(base, 0, &keys)) locale = inst_i18n_locale_new(set, keys.strings, keys.count);
+    else inst_i18n_set_free(set);
+    archive_strings_free(&keys);
     return locale;
-invalid:
-    archive_strings_free(&original);
-    archive_strings_free(&english);
-    inst_ragewars_menu_locale_free(locale);
-    return NULL;
-}
-
-bool inst_ragewars_menu_translation(const void *context, int language, int index, InstMenuString *out) {
-    const InstMenuLocale *locale = context;
-    if (!locale || index < 0 || (size_t)index >= locale->count || language < 1 || language > 2)
-        return false;
-    const size_t id = locale->ids ? locale->ids[index] : (size_t)index;
-    if (id == SIZE_MAX) return false;
-    out->text = language == 1 ? locale->french.strings[id] : locale->italian.strings[id];
-    out->cart = locale->cart;
-    out->string = (int)id;
-    return true;
 }
 
 int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const char *stage) {

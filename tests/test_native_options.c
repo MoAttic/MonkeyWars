@@ -3637,15 +3637,19 @@ static void game_tests(void)
           "the gateway maps VIDEO/SOUND/CONTROL/GAME and drops Skip Map, Quit Game and direct bot shortcut");
 }
 
-static bool back_translation(const void *context, int language, int string_id, N64cTranslatedString *out)
+static const char *const k_test_codes[] = {"en", "fr", "it"};
+static const char *const k_test_names[] = {"ENGLISH", "FRANCAIS", "ITALIANO"};
+static void test_languages(size_t count) { n64c_languages_set(k_test_codes, k_test_names, count); }
+
+static bool back_translation(const void *context, const char *language, int string_id, const char *key,
+                             N64cTranslatedString *out)
 {
-    const char *text = language == 1 && string_id == 120 ? "REVENIR" :
-                       language == 2 && string_id == 120 ? "INDIETRO" : NULL;
+    (void)context;
+    (void)key;
+    const char *text = !strcmp(language, "fr") && string_id == 120 ? "REVENIR" :
+                       !strcmp(language, "it") && string_id == 120 ? "INDIETRO" : NULL;
     if (!text) return false;
     out->text = text;
-    out->cart = "eu-x";
-    out->language = language;
-    out->string = string_id;
     return true;
 }
 
@@ -3653,11 +3657,11 @@ static void game_layout_tests(void)
 {
     const N64cPresentationCaps caps = {0};
     n64c_frontend_translation_set(back_translation, NULL);
-    n64c_menu_languages_set(3);
+    test_languages(3);
     for (int language = 0; language < 3; ++language) {
         N64cOptions options;
         n64c_options_default(&options);
-        options.frontend_language = language;
+        options.language = language;
         n64c_menu_configure(&options, 0, &caps);
         /* bit 0: no Frag Tag fix cart. bit 1: no de cart. bit 2: the de cart is the base. bit 3: several carts to
          * choose a base among. */
@@ -3696,20 +3700,28 @@ static void game_layout_tests(void)
         }
     }
     n64c_frontend_translation_set(NULL, NULL);
-    n64c_menu_languages_set(0);
+    n64c_languages_set(NULL, NULL, 0);
     n64c_censored_models_set(N64C_CENSORED_HIDDEN);
     run_cart("us");
     n64c_frag_tag_fix_set(1);
 }
 
-/* The US cart's string 28 is French string 10 of the multi language cart, the string the locale serves in its place. */
-static bool prompt_translation(const void *context, int language, int string_id, N64cTranslatedString *out)
+/* The US cart's string 28 is served in French from the language file with the mark that came with that text, and the
+ * Expansion Pak prompt by its English words. */
+static bool prompt_translation(const void *context, const char *language, int string_id, const char *key,
+                               N64cTranslatedString *out)
 {
-    if (language != 1 || string_id != 28) return false;
+    (void)context;
+    if (strcmp(language, "fr")) return false;
+    if (key) {
+        if (strcmp(key, "PRESS ANY BUTTON")) return false;
+        out->text = "APPUYEZ SUR UN BOUTON";
+        return true;
+    }
+    if (string_id != 28) return false;
     out->text = "BOUTON A POUR";
-    out->cart = "eu-x";
-    out->language = language;
-    out->string = 10;
+    out->has_mark = true;
+    out->mark = (N64cPromptMark){.glyph = N64C_PROMPT_CONFIRM, .from = 7, .to = 8, .word_from = 0, .word_to = 6};
     return true;
 }
 
@@ -3722,11 +3734,11 @@ static void frontend_mark_tests(void)
 
     n64c_frontend_cart_set("us");
     n64c_frontend_translation_set(prompt_translation, NULL);
-    n64c_menu_languages_set(3);
+    test_languages(3);
     for (int language = 0; language < 2; ++language) {
         N64cOptions options;
         n64c_options_default(&options);
-        options.frontend_language = language;
+        options.language = language;
         n64c_menu_configure(&options, 0, &caps);
         check(n64c_frontend_mark(28, &mark), "the string a prompt lives in has a mark");
         check(mark.glyph == N64C_PROMPT_CONFIRM, "the mark is the confirm prompt");
@@ -3742,10 +3754,10 @@ static void frontend_mark_tests(void)
           "with no locale cart the any button prompt is the running cart's English");
     n64c_frontend_cart_set("");
     check(!n64c_frontend_mark(28, &mark), "no cart named, no mark");
-    n64c_menu_languages_set(0);
+    n64c_languages_set(NULL, NULL, 0);
 }
 
-/* The language row lists the languages of the EU carts present: three, one, or no row at all. */
+/* The language row lists every language found: the tags given, none at all hides it. */
 static void language_row_tests(void)
 {
     const N64cPresentationCaps caps = {0};
@@ -3753,24 +3765,48 @@ static void language_row_tests(void)
 
     n64c_censored_models_set(N64C_CENSORED_NEED_DE);
     for (size_t count = 0; count <= 3; ++count) {
-        n64c_menu_languages_set(count);
+        test_languages(count);
         n64c_options_default(&options);
         n64c_menu_configure(&options, 0, &caps);
         open_page(OPT_PAGE_GAME);
         const int listed = label_is(OPT_ROW_ID + 6, "LANGUAGE:");
-        check(listed == (count > 0), "the language row shows with an EU cart and only then");
+        check(listed == (count > 0), "the language row shows with a language found and only then");
         if (count) {
             check(list_at(6)->widget.count == (int)count && !strcmp(list_at(6)->widget.entries[0], "ENGLISH") &&
                       (count < 2 || !strcmp(list_at(6)->widget.entries[1], "FRANCAIS")) &&
                       (count < 3 || !strcmp(list_at(6)->widget.entries[2], "ITALIANO")),
-                  "the language row lists each language of the EU carts, English first");
+                  "the language row lists each language found, English first");
         }
         close_page(OPT_PAGE_GAME);
     }
-    check(n64c_menu_language_count() == 3 && !n64c_menu_language_labels[3], "the language count and its labels agree");
-    n64c_menu_languages_set(9);
-    check(n64c_menu_language_count() == 3, "the language count stops at the three languages the cartridges carry");
-    n64c_menu_languages_set(0);
+    test_languages(3);
+    check(n64c_language_count() == 3 && !n64c_language_labels[3], "the language count and its labels agree");
+    check(!strcmp(n64c_language_current(), "en"), "the language is English by default");
+    check(!strcmp(n64c_language_code(1), "fr") && !n64c_language_code(3) && !n64c_language_code(-1),
+          "a language index names its tag, and none out of range");
+    check(n64c_language_index("it") == 2 && n64c_language_index("en") == 0 && n64c_language_index("xx") == 0 &&
+              n64c_language_index(NULL) == 0,
+          "a saved tag finds its index and an unknown or empty one is English's");
+
+    /* A mod's own language is one more row entry, found with no list of languages held anywhere. */
+    static const char *const custom_codes[] = {"en", "fr", "pt-BR", "tlh"};
+    static const char *const custom_names[] = {"ENGLISH", "FRANCAIS", "PORTUGUES", "KLINGON"};
+    n64c_languages_set(custom_codes, custom_names, 4);
+    n64c_options_default(&options);
+    n64c_menu_configure(&options, 0, &caps);
+    open_page(OPT_PAGE_GAME);
+    check(label_is(OPT_ROW_ID + 6, "LANGUAGE:") && list_at(6)->widget.count == 4 &&
+              !strcmp(list_at(6)->widget.entries[2], "PORTUGUES") && !strcmp(list_at(6)->widget.entries[3], "KLINGON"),
+          "a mod's languages join the language row under their own names");
+    close_page(OPT_PAGE_GAME);
+    check(n64c_language_index("pt-BR") == 2 && !strcmp(n64c_language_code(3), "tlh"),
+          "a mod's tag is a saved choice like any other");
+    options.language = 2;
+    n64c_menu_configure(&options, 0, &caps);
+    check(!strcmp(n64c_language_current(), "pt-BR"), "the menu follows the committed language live");
+    n64c_languages_set(NULL, NULL, 0);
+    check(n64c_language_count() == 0 && !strcmp(n64c_language_current(), "en"),
+          "without languages the menu is English");
     n64c_censored_models_set(N64C_CENSORED_HIDDEN);
 }
 

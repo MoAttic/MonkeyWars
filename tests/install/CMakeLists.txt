@@ -34,6 +34,12 @@ target_link_libraries(test_vfs PRIVATE rage_vfs)
 rw_warnings(test_vfs)
 add_test(NAME install_vfs COMMAND test_vfs "${CMAKE_CURRENT_BINARY_DIR}/vfs")
 set_tests_properties(install_vfs PROPERTIES LABELS install TIMEOUT 60)
+# The menu text as language files: multi cart extraction, English by default, fallback and mod languages.
+add_executable(test_i18n test_i18n.c)
+target_link_libraries(test_i18n PRIVATE rage_install)
+rw_warnings(test_i18n)
+add_test(NAME install_i18n COMMAND test_i18n "${CMAKE_CURRENT_BINARY_DIR}/i18n")
+set_tests_properties(install_i18n PROPERTIES LABELS "install;unit" TIMEOUT 60)
 # The installer M's floating glow, the descriptor's brand icons and the Android asset the host tool styles.
 add_executable(test_glow_icon test_glow_icon.c)
 target_link_libraries(test_glow_icon PRIVATE rage_install)

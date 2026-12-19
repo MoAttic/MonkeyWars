@@ -34,13 +34,6 @@ size_t inst_cart_default_rank(const InstDump *dump);
 /* The German censored models are offered whenever a de cart is in the set, whatever the base. */
 bool inst_cart_censored_models(const InstCartSelection *carts, size_t count);
 
-/* How many languages the language row lists. The EU-X cart carries English, French and Italian text and the EU
- * cart English only. The row lists the languages of the EU carts present, three with an EU-X cart, one with an EU
- * cart alone and none without an EU cart. It is off, zero, when the base is the German cart, whose text has no
- * English to match the EU-X rows against. */
-enum { INST_MENU_LANGUAGES = 3 };
-size_t inst_cart_menu_languages(const InstCartSelection *carts, size_t count, const InstDump *base);
-
 /* Reconcile a requested set without opening or changing the installation.
  * Inputs and output borrow catalogue rows and source paths from the caller.
  * A confirmed empty set retires game packs only. The activation caller keeps

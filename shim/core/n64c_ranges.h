@@ -26,7 +26,6 @@ enum {
     N64C_RANGE_TRIGGER_MAX = 95,
     N64C_RANGE_RENDER_SCALE_MAX = 200, /* render scale, percent: the Enhanced edition's top */
     N64C_CONTROL_SCHEME_MAX = 2,     /* the control schemes are 0 to this */
-    N64C_FRONTEND_LANGUAGE_MAX = 2,  /* the frontend languages are 0 to this */
     N64C_WHEEL_KEY_MAX = 2,          /* hold, toggle, off */
     N64C_LOOK_CURVE_MAX = 2          /* linear, precise, dynamic */
 };

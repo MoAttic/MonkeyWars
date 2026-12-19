@@ -501,7 +501,6 @@ static NativeTexture *g_textures;
 static size_t g_texture_count, g_texture_cap;
 static uint32_t *g_texture_slots;
 static size_t g_texture_slot_cap;
-static uint64_t g_texture_bytes;
 
 static uint64_t texture_hash(uint32_t width, uint32_t height, const uint8_t *rgba8, size_t bytes) {
     uint64_t hash = UINT64_C(1469598103934665603);
@@ -581,7 +580,6 @@ uint32_t n64c_native_texture_register(uint32_t width, uint32_t height, const uin
                 at = (at + 1) & (g_texture_slot_cap - 1);
             id = (uint32_t)++g_texture_count;
             g_texture_slots[at] = id;
-            g_texture_bytes += bytes;
         } else {
             free(copy);
         }

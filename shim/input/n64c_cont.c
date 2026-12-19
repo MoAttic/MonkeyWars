@@ -41,7 +41,7 @@ enum { CMD_STATUS = 0x00, CMD_READ = 0x01, CMD_ONE = 0xFD, CMD_NONE = 0xFE, CMD_
 static u8 last_cmd = CMD_NONE;
 static int cont_initialized; /* libultra's __osContinitialized: the settle and SI exchange run once per boot */
 static u8 pak_ram[N64C_CPAK_BYTES];
-static int pak_loaded, pak_ok;
+static int pak_ok;
 static u8 pak_dex_header[N64C_CPAK_DEX_HEADER]; /* the DexDrive header the file came with, kept in front of every save */
 static int pak_dex;                              /* the file is a DexDrive .n64 container */
 static int pak_on(int channel);
@@ -128,7 +128,6 @@ int n64c_cont_pak_flush(int force)
 static void pak_open(void)
 {
     FILE *f = fopen(pak_path, "rb");
-    pak_loaded = 1;
     if (f) {
         /* a raw .mpk is exactly 32 KiB; a DexDrive .n64 is its magic, a 4160 byte header and the same 32 KiB */
         static u8 file[N64C_CPAK_DEX_BYTES];
@@ -198,7 +197,6 @@ void n64c_cont_reset(const N64cConfig *cfg)
     eeprom_present = cfg && cfg->eeprom_path != NULL;
     eeprom_16k = cfg ? cfg->eeprom_16k : 0;
     eeprom_path[0] = pak_path[0] = 0;
-    pak_loaded = 0;
     pak_ok = 0;
     pak_dex = 0;
     if (eeprom_present)

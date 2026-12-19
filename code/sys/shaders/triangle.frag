@@ -22,7 +22,60 @@ vec4 filter3point(vec2 coord) {
     vec4 c2 = three_point_tap(coord, vec2(offset.x, offset.y - sign(offset.y)), size);
     return c0 + abs(offset.x) * (c1 - c0) + abs(offset.y) * (c2 - c0);
 }
+/* A glyph, as the guest's 2D enhance pass draws it (OnScreen_DrawScaledIntensityTexture under combiner mode 26): the
+ * intensity image is the coverage of the vertex colour, read with sharp bilinear sampling, over a soft drop shadow from
+ * two taps behind and left of it. Sampling and shadow are the guest shader's n64cSample2DClean, n64cSample2DAlphaSmooth
+ * and n64cSample2DDropShadow on a clamped image. The result is premultiplied (colour times coverage, then the covered
+ * alpha), so one R_BLEND_PREMULTIPLIED draw gives the guest's colour over its shadow. */
+float glyph_alpha_smooth(vec2 uv, vec2 size) {
+    vec2 p = clamp(uv, 0.0, 1.0) * size - vec2(0.5);
+    vec2 i0 = floor(p);
+    vec2 f = p - i0;
+    vec2 w = smoothstep(vec2(0.16), vec2(0.84), f);
+    vec2 t00 = clamp((i0 + vec2(0.5)) / size, 0.0, 1.0);
+    vec2 t11 = clamp((i0 + vec2(1.5)) / size, 0.0, 1.0);
+    float a00 = textureLod(color_texture, vec2(t00.x, t00.y), 0.0).a;
+    float a10 = textureLod(color_texture, vec2(t11.x, t00.y), 0.0).a;
+    float a01 = textureLod(color_texture, vec2(t00.x, t11.y), 0.0).a;
+    float a11 = textureLod(color_texture, vec2(t11.x, t11.y), 0.0).a;
+    return mix(mix(a00, a10, w.x), mix(a01, a11, w.x), w.y);
+}
+vec4 glyph_color() {
+    vec2 size = max(vec2(textureSize(color_texture, 0)), vec2(1.0));
+    vec2 uv = clamp(vertex_uv, 0.0, 1.0);
+    vec2 p = uv * size - vec2(0.5);
+    vec2 i0 = floor(p);
+    vec2 f = p - i0;
+    vec2 fw = max(fwidth(p), vec2(1e-4));
+    vec2 edge = clamp(fw * 1.5, vec2(0.22), vec2(0.50));
+    vec2 w = smoothstep(vec2(0.5) - edge, vec2(0.5) + edge, f);
+    vec2 t00 = clamp((i0 + vec2(0.5)) / size, 0.0, 1.0);
+    vec2 t11 = clamp((i0 + vec2(1.5)) / size, 0.0, 1.0);
+    float a00 = textureLod(color_texture, vec2(t00.x, t00.y), 0.0).a;
+    float a10 = textureLod(color_texture, vec2(t11.x, t00.y), 0.0).a;
+    float a01 = textureLod(color_texture, vec2(t00.x, t11.y), 0.0).a;
+    float a11 = textureLod(color_texture, vec2(t11.x, t11.y), 0.0).a;
+    float coverage = clamp(mix(mix(a00, a10, w.x), mix(a01, a11, w.x), w.y), 0.0, 1.0);
+    float strength = material.combiner.z;
+    float shadow = 0.0;
+    if (strength > 0.001 && coverage < 0.999) {
+        /* The offset is 0.85 texels across and 0.95 down (a guest shadow falls down and to the right), the second tap
+         * at 1.55 times it. Taps off the image read its edge, as the clamped guest tile does. */
+        vec2 off = vec2(0.85, 0.95);
+        float s1 = glyph_alpha_smooth(uv - off / size, size);
+        float s2 = glyph_alpha_smooth(uv - (off * 1.55) / size, size);
+        shadow = clamp(s1 * 0.65 + s2 * 0.35, 0.0, 1.0) * strength * (1.0 - coverage);
+    }
+    float fg = coverage * vertex_color.a;
+    float out_a = min(fg + shadow, 1.0);
+    return vec4(vertex_color.rgb * fg, out_a);
+}
 void main() {
+    if (material.combiner.x > 3.5) {
+        /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
+        output_color = glyph_color();
+        return;
+    }
     vec4 tex = material.combiner.y > 0.5 ? filter3point(vertex_uv) : texture(color_texture, vertex_uv);
     vec4 shaded;
     if (material.combiner.x < 0.5) {

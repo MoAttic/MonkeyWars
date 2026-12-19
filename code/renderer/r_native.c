@@ -177,6 +177,7 @@ static uint64_t material_hash(const R_MaterialDef *def) {
     hash = fnv_u32(hash, s->alpha_compare);
     hash = fnv_float(hash, s->alpha_cutoff);
     hash = fnv_u32(hash, s->combiner_mode);
+    hash = fnv_float(hash, s->glyph_shadow_strength);
     hash = fnv_u32(hash, s->sampler.wrap_u);
     hash = fnv_u32(hash, s->sampler.wrap_v);
     hash = fnv_u32(hash, s->sampler.filter);
@@ -190,6 +191,7 @@ static bool material_equal(const R_MaterialDef *a, const R_MaterialDef *b) {
            a->state.alpha_compare == b->state.alpha_compare &&
            a->state.alpha_cutoff == b->state.alpha_cutoff &&
            a->state.combiner_mode == b->state.combiner_mode &&
+           a->state.glyph_shadow_strength == b->state.glyph_shadow_strength &&
            a->state.sampler.wrap_u == b->state.sampler.wrap_u &&
            a->state.sampler.wrap_v == b->state.sampler.wrap_v &&
            a->state.sampler.filter == b->state.sampler.filter;

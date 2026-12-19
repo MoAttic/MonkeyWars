@@ -141,7 +141,8 @@ bool R_ValidateDrawState(const R_DrawState *state) {
     return state->cull_mode <= R_CULL_BACK && state->blend_mode <= R_BLEND_PREMULTIPLIED &&
            state->alpha_compare <= R_ALPHA_COMPARE_THRESHOLD && isfinite(state->alpha_cutoff) &&
            state->alpha_cutoff >= 0.0f && state->alpha_cutoff <= 1.0f &&
-           state->combiner_mode <= R_COMBINER_DECAL &&
+           state->combiner_mode <= R_COMBINER_GLYPH && isfinite(state->glyph_shadow_strength) &&
+           state->glyph_shadow_strength >= 0.0f && state->glyph_shadow_strength <= 1.0f &&
            state->sampler.wrap_u <= R_WRAP_MIRROR && state->sampler.wrap_v <= R_WRAP_MIRROR &&
            state->sampler.filter <= R_FILTER_LINEAR;
 }

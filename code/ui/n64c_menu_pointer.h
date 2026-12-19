@@ -16,6 +16,11 @@ enum N64cPointerAction {
     N64C_POINTER_STEP_RIGHT,
     N64C_POINTER_STEP_UP,
     N64C_POINTER_STEP_DOWN,
+    /* A held left button on a menu slider: PRESS where it went down, DRAG at every move until RELEASE. They carry the
+     * pointer's own position, so a drag follows the cursor even when it leaves the bar. */
+    N64C_POINTER_PRESS,
+    N64C_POINTER_DRAG,
+    N64C_POINTER_RELEASE,
 };
 
 typedef struct {
@@ -84,6 +89,14 @@ enum N64cPointerAxis { N64C_POINTER_LIST, N64C_POINTER_HORIZONTAL, N64C_POINTER_
 /* Both rectangles are in draw coordinates. The clip never changes the position within the widget. */
 int n64c_menu_pointer_hit(float x, float y, N64cMenuRect widget, N64cMenuRect clip, float *across);
 enum N64cPointerAction n64c_menu_pointer_value_click(float across);
+/* The level 0..max a pointer at x puts a slider at, for a track starting at track_x and track_w wide (any one unit).
+ * The outermost unit at each end, and everything past it, is that end: 0 on the left and max on the right. A track
+ * of two units or less, or a max below 1, gives 0. */
+int n64c_menu_pointer_slide_level(float x, float track_x, float track_w, int max);
+/* The game says whether the pointer rests on a slider row. A press that finds it so is a slider's, sent as PRESS, DRAG
+ * and RELEASE in place of the click. Any other press stays the one CONFIRM at its release. */
+void n64c_menu_pointer_slider_hover(int on);
+int n64c_menu_pointer_slider_hovered(void);
 int n64c_menu_pointer_direction(enum N64cPointerAction action, enum N64cPointerAxis axis);
 void n64c_menu_pointer_dispatch(enum N64cPointerAction action, int hit, int focused, enum N64cPointerAxis axis,
                                 N64cPointerFocus focus, N64cPointerRoute route, void *target);

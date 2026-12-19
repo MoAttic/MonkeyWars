@@ -319,7 +319,10 @@ typedef struct OptPageHooks {
     /* The pointer over row (-1 for none) at across, a fraction of the row's width, before the menu moves the focus or
      * confirms: nonzero when the page took the pointer action itself. */
     int (*pointer_cell)(OptLive *live, int row, float across, int action);
-    void (*confirmed)(void);                                    /* a confirmation page answered YES */
+    /* A bar the page owns beyond the ROW_SLIDER rows: x is the pointer in the row's own units. SLIDE_PROBE answers
+     * whether the row shows a bar now, SLIDE_PRESS also takes the bar when x is on it, SLIDE_DRAG sets it clamped. */
+    int (*slide)(OptLive *live, int row, float x, int mode);
+    void (*confirmed)(void);                                   /* a confirmation page answered YES */
     void (*answered)(int answer);                               /* a confirmation page's answer: CONFIRM_ANSWER_* */
     const char *prompt;                                         /* a confirmation page's question */
     int pulses_controls;                                        /* leaving the page stops the controller pulse */
@@ -332,6 +335,8 @@ static void bindings_hook_destroy(OptLive *live);
 static int bindings_hook_value_row(int row);
 static int bindings_hook_settling(void);
 static int bindings_pointer_cell(OptLive *live, int row, float across, int action);
+enum { SLIDE_DRAG, SLIDE_PRESS, SLIDE_PROBE }; /* OptPageHooks.slide modes */
+static int configure_hook_slide(OptLive *live, int row, float x, int mode);
 static void bindings_reset_confirmed(void);
 static void assign_frame(OptLive *live);
 static void assign_direction(OptLive *live, s32 event, s32 press);
@@ -457,7 +462,7 @@ static const OptPageHooks k_configure_hooks = {.frame = configure_frame, .accept
     .settling = configure_hook_settling,
     .edge_arrows = configure_hook_edge_arrows, .pulses_controls = 1, .sections = &k_configure_sections,
     .measure = configure_measure_panel_width, .row_room = configure_row_room, .row_built = configure_row_built,
-    .create = configure_hook_create};
+    .create = configure_hook_create, .slide = configure_hook_slide};
 static const OptPageHooks k_game_hooks = {.gate = game_hook_gate, .overlay_child = 1, .sections = &k_game_sections,
     .rows_now = game_rows_now, .row_locked = game_hook_row_locked};
 static const OptPageHooks k_bindings_reset_hooks = {.confirmed = bindings_reset_confirmed, .prompt = "RESET BINDINGS?"};
@@ -524,6 +529,7 @@ struct OptLive {
     int value_x; /* where this page's default value column starts */
     int row_value_x[OPT_ROWS]; /* per row centered value column x */
     int row_value_w[OPT_ROWS]; /* per row centered value column width */
+    int track_x[OPT_ROWS], track_w[OPT_ROWS]; /* a ROW_SLIDER's bar track in its row's units: where 0 and 100 percent are */
     u32 shown_width, shown_height;
     void *sliders[OPT_ROWS];    /* the widget of each slider row, NULL for any other row */
     int slider_level[OPT_ROWS]; /* the level each bar last showed */
@@ -1633,6 +1639,8 @@ static void page_build(const OptPage *page, OptLive *live)
                     value->offset_x = 0;
                     value->x = (s16)(slider_x + inset_x);
                     value->w = (s16)(frame_w - inset_w);
+                    live->track_x[i] = value->x;
+                    live->track_w[i] = value->w;
                     for (OptNode *frame = opt_child(node); frame; frame = opt_next(frame)) {
                         if (frame->kind != KIND_GROUP) continue;
                         frame->offset_x = 0;
@@ -3650,6 +3658,39 @@ int NativeOptions_PointerValueRow(int owner, int row)
     const OptPage *page = page_of(owner);
     if (row == SECTION_ROW && page_sections(page)) return 1;
     return page && page->hooks && page->hooks->value_row && page->hooks->value_row(row);
+}
+
+/* The row of a slider bar the pointer may take now, or NULL. The live page holds its nodes only while it is acquired. */
+static OptLive *slider_live(const OptPage *page, int row)
+{
+    const int index = row - OPT_ROW_ID;
+    if (!page || index < 0 || index >= page->row_count || index >= OPT_ROWS) return NULL;
+    OptLive *live = &s_live[page - k_pages];
+    if (live->uses == 0 || live->closing || !live->root) return NULL;
+    if (page->rows[index].kind == ROW_SLIDER) return live->sliders[index] ? live : NULL;
+    return page->hooks && page->hooks->slide && page->hooks->slide(live, row, 0.0f, SLIDE_PROBE) ? live : NULL;
+}
+
+int NativeOptions_PointerSliderRow(int owner, int row) { return slider_live(page_of(owner), row) != NULL; }
+
+int NativeOptions_PointerSlide(int owner, int row, float across, int press)
+{
+    const OptPage *page = page_of(owner);
+    OptLive *live = slider_live(page, row);
+    if (!live) return 0;
+    const OptNode *node = find(opt_child(&live->root->node), row);
+    if (!node || node->w <= 0) return 0;
+    const float x = across * (float)node->w;
+    const int index = row - OPT_ROW_ID;
+    if (page->rows[index].kind != ROW_SLIDER) return page->hooks->slide(live, row, x, press ? SLIDE_PRESS : SLIDE_DRAG);
+    /* A press counts anywhere along the bar's frame, its two border pixels included. The ends clamp. */
+    const int frame_x = live->row_value_x[index] > 0 ? live->row_value_x[index] : live->track_x[index] - 2;
+    const int frame_w = live->row_value_w[index] > 0 ? live->row_value_w[index] : live->track_w[index] + 4;
+    if (press && (x < (float)frame_x || x >= (float)(frame_x + frame_w))) return 0;
+    slider_changed(page, live, index,
+                   n64c_menu_pointer_slide_level(x, (float)live->track_x[index], (float)live->track_w[index],
+                                                 slider_max(&page->rows[index])));
+    return 1;
 }
 
 int NativeOptions_PointerClick(int owner, int row, float across)

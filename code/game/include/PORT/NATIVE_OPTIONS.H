@@ -157,6 +157,11 @@ int NativeOptions_PointerClick(int owner, int row, float across);
  * action, and the menu only moves the focus to the row. */
 int NativeOptions_PointerCell(int owner, int row, float across, int action);
 int NativeOptions_PointerValueRow(int owner, int row);
+/* A slider bar under a held left button. across is a fraction of the row's width and may lie outside 0..1. A press
+ * (press nonzero) takes the bar only when it lands on the bar: nonzero when the row is a slider that took it, and the
+ * bar is already at that value. A drag (press zero) sets the bar clamped to its ends and returns nonzero for a slider. */
+int NativeOptions_PointerSliderRow(int owner, int row); /* nonzero: the row shows a slider bar now */
+int NativeOptions_PointerSlide(int owner, int row, float across, int press);
 int NativeOptions_PointerFocusLocked(int owner);
 int NativeOptions_IsBotSeated(int slot);
 /* Active player's character portrait image id and up to max_weapons equipped weapon icon image ids for the

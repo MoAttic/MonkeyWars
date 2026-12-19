@@ -734,6 +734,20 @@ enum N64cPointerAction n64c_menu_pointer_value_click(float across)
     return N64C_POINTER_STEP_RIGHT;
 }
 
+/* Feel kept: the level is the nearest whole step to the pointer. The outermost unit of the track at each end counts as
+ * the end itself, so a click on the bar's last pixel is 100 percent and one on its first is 0, whatever a drawn pixel
+ * does to the fraction. N64 quirk erased: the cart only stepped a bar with left and right (A wrapped full to empty), so
+ * a click never could jump and never wrapped. */
+int n64c_menu_pointer_slide_level(float x, float track_x, float track_w, int max)
+{
+    enum { END_UNITS = 1 };
+    if (max < 1 || !(track_w > 2.0f * END_UNITS)) return 0;
+    const float fraction = (x - track_x - END_UNITS) / (track_w - 2.0f * END_UNITS);
+    if (!(fraction > 0.0f)) return 0;
+    if (fraction >= 1.0f) return max;
+    return (int)(fraction * (float)max + 0.5f);
+}
+
 int n64c_menu_pointer_direction(enum N64cPointerAction action, enum N64cPointerAxis axis)
 {
     switch (action) {

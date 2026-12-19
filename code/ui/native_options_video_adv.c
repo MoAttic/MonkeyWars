@@ -70,9 +70,9 @@ static void msaa_write(N64cOptions *options, int choice)
  * no entry names is a defect of the seam: stop with its number. */
 static int fov_read(const N64cOptions *options)
 {
-    const int p = NativeControlOptions_SelectedPlayer();
-    const int slot = p >= 0 && p < N64C_PLAYER_SLOTS ? p : 0;
-    const int degrees = options->player_fov[slot];
+    /* One field of view for every player: the menu shows player 1's. Settings.json keeps a field per player for whoever
+     * edits it by hand, and the menu writes the same angle to all of them (fov_write). */
+    const int degrees = options->player_fov[0];
     for (int entry = 0; entry < FOV_ENTRIES; ++entry)
         if (fov_degrees[entry] == degrees) return entry;
     fprintf(stderr, "boot-options: FIELD OF VIEW refused: no entry shows %d degrees\n", degrees);
@@ -80,10 +80,8 @@ static int fov_read(const N64cOptions *options)
 }
 static void fov_write(N64cOptions *options, int choice)
 {
-    const int p = NativeControlOptions_SelectedPlayer();
-    const int slot = p >= 0 && p < N64C_PLAYER_SLOTS ? p : 0;
-    options->player_fov[slot] = fov_degrees[choice];
-    if (slot == 0) options->advanced_video.value[N64C_FOV] = fov_degrees[choice];
+    for (int slot = 0; slot < N64C_PLAYER_SLOTS; ++slot) options->player_fov[slot] = fov_degrees[choice];
+    options->advanced_video.value[N64C_FOV] = fov_degrees[choice];
 }
 
 static int dyn_light_read(const N64cOptions *options)
@@ -326,6 +324,8 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = renderer_read, .write = renderer_write},
     {.kind = ROW_LIST, .section = 1, .caption = "GPU ADAPTER:", .values = s_adapter_values, .what = N64C_DO_OUTPUT,
      .read = adapter_read, .write = adapter_write},
+    {.kind = ROW_LONG_LIST, .section = 1, .caption = "FIELD OF VIEW:", .values = fov_names, .what = N64C_DO_PLAYER_FOV,
+     .read = fov_read, .write = fov_write, .cycle_count = FOV_CHOICES},
     {.kind = ROW_LIST, .section = 2, .caption = "FPS COUNTER:", .values = k_toggles, .what = N64C_DO_SHOW_FPS,
      .read = fps_read, .write = fps_write},
     {.kind = ROW_LIST, .section = 2, .caption = "MENU CURSOR:", .values = k_cursor_styles, .what = N64C_DO_MENU_CURSOR,
@@ -334,8 +334,6 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
 };
 
 const OptRow k_player_settings_rows[OPT_PLAYER_SETTINGS_ROWS] = {
-    {.kind = ROW_LONG_LIST, .section = 0, .caption = "FIELD OF VIEW:", .values = fov_names, .what = N64C_DO_PLAYER_FOV,
-     .read = fov_read, .write = fov_write, .cycle_count = FOV_CHOICES},
     {.kind = ROW_LIST, .section = 0, .caption = "HUD LAYOUT:", .values = k_hud_layouts, .what = N64C_DO_HUD,
      .read = hud_read, .write = hud_write},
     {.kind = ROW_BACK},

@@ -295,10 +295,28 @@ int n64c_menu_pointer_delta(enum N64cPointerAction action)
     return 0;
 }
 
+static int pointer_on_slider; /* the game saw the pointer rest on a slider row at its last hit */
+
 void n64c_menu_invalidate_pointer_locked(void)
 {
     pointer_count = 0;
+    pointer_on_slider = 0;
     ++pointer_epoch;
+}
+
+void n64c_menu_pointer_slider_hover(int on)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    pointer_on_slider = on != 0;
+    pthread_mutex_unlock(&n64c_menu_lock);
+}
+
+int n64c_menu_pointer_slider_hovered(void)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const int on = pointer_on_slider;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return on;
 }
 
 void n64c_menu_pointer_target(int screen, const void *root, int blocked)
@@ -337,6 +355,7 @@ void n64c_menu_pointer_pad_input(void)
     pthread_mutex_lock(&n64c_menu_lock);
     const int was_active = pointer_armed || pointer_cursor;
     pointer_armed = pointer_cursor = 0;
+    pointer_on_slider = 0;
     pthread_mutex_unlock(&n64c_menu_lock);
     if (was_active) n64c_menu_pointer_cancel_hover();
 }
@@ -377,7 +396,9 @@ int n64c_menu_pointer_armed(void)
 int n64c_menu_pointer_accepts(N64cMenuPointer pointer)
 {
     if (!n64c_menu_pointer_armed()) return 0;
-    return pointer.action == N64C_POINTER_HOVER || n64c_menu_pointer_inside(pointer);
+    /* A held slider follows the cursor past the menu's edge and is let go wherever the button comes up. */
+    return pointer.action == N64C_POINTER_HOVER || pointer.action == N64C_POINTER_DRAG ||
+           pointer.action == N64C_POINTER_RELEASE || n64c_menu_pointer_inside(pointer);
 }
 
 int n64c_menu_pointer_submit(N64cMenuPointer pointer, unsigned epoch)
@@ -389,7 +410,8 @@ int n64c_menu_pointer_submit(N64cMenuPointer pointer, unsigned epoch)
         (!pointer_root || pointer_screen == n64c_menu_screen_index)) {
         const unsigned tail = (pointer_head + pointer_count) % POINTER_QUEUE_CAPACITY;
         const unsigned last = (tail + POINTER_QUEUE_CAPACITY - 1) % POINTER_QUEUE_CAPACITY;
-        if (pointer_count && pointer_queue[last].action == N64C_POINTER_HOVER) {
+        if (pointer_count && (pointer_queue[last].action == N64C_POINTER_HOVER ||
+                              (pointer.action == N64C_POINTER_DRAG && pointer_queue[last].action == N64C_POINTER_DRAG))) {
             pointer_queue[last] = pointer;
             queued = 1;
         } else if (pointer_count < POINTER_QUEUE_CAPACITY) {

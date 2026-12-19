@@ -187,13 +187,13 @@ int n64c_menu_pointer_hit(float x, float y, N64cMenuRect bounds, N64cMenuRect cl
     *across = (x - bounds.x) / bounds.width;
     return 1;
 }
-void Menu_PointerDrawHit(void *element, float across) {
+void Menu_PointerDrawHit(void *element, float across, float left, float width) {
     if (!pointerActive) {
-        (void)element; (void)across;
+        (void)element; (void)across; (void)left; (void)width;
         assert(0);
         return;
     }
-    (void)across;
+    (void)across; (void)left; (void)width;
     pointerHitElement = element;
 }
 s32 Menu_GetElementHandlerFlags(s32 type) { (void)type; assert(0); return 0; }

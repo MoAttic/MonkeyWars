@@ -59,6 +59,7 @@ static N64cWeaponInput weapon_input[N64C_PLAYERS];
 static int weapon_number_key;
 static struct {
     int active, drag_axis;
+    int slide; /* the press took a slider: the gesture is its PRESS, DRAG and RELEASE and never a click or a step */
     unsigned epoch;
     SDL_MouseID mouse_id;
     Uint8 mouse_button;
@@ -591,6 +592,13 @@ static int menu_pointer_event(const SDL_Event *event)
         menu_gesture.epoch = epoch;
         menu_gesture.x = pointer.x;
         menu_gesture.y = pointer.y;
+        /* A slider takes hold at the press, not at the release a click is made of. Only the game's menus have them, and
+         * only a pointer resting on one makes this a slider's gesture: every other press waits for its release. */
+        menu_gesture.slide = page == N64C_POINTER_GAME && n64c_menu_pointer_slider_hovered();
+        if (menu_gesture.slide) {
+            pointer.action = N64C_POINTER_PRESS;
+            n64c_input_send_menu_pointer(page, pointer, epoch, width, height, 1);
+        }
         return 1;
     }
     const N64cMenuRect view = n64c_menu_pointer_rect(page);
@@ -599,6 +607,12 @@ static int menu_pointer_event(const SDL_Event *event)
     const float step_height = fmaxf(MENU_MIN_DRAG_PIXELS, view.height * height * MENU_DRAG_STEP_FRACTION);
     if (motion && menu_gesture.active) {
         enum { DRAG_X = 1, DRAG_Y };
+        /* Every move of a held slider reaches it at the cursor's own place, however far the cursor leaves the bar. */
+        if (menu_gesture.slide) {
+            const N64cMenuPointer drag = {pointer.x, pointer.y, N64C_POINTER_DRAG};
+            n64c_input_send_menu_pointer(page, drag, epoch, width, height, 1);
+            return 1;
+        }
         if (!menu_gesture.drag_axis) {
             const float dx = fabsf(pointer.x - menu_gesture.x) / step_width;
             const float dy = fabsf(pointer.y - menu_gesture.y) / step_height;
@@ -620,6 +634,12 @@ static int menu_pointer_event(const SDL_Event *event)
     if (up) {
         if (!menu_gesture.active) return 1;
         menu_gesture.active = 0;
+        if (menu_gesture.slide) {
+            const N64cMenuPointer release = {pointer.x, pointer.y, N64C_POINTER_RELEASE};
+            menu_gesture.slide = 0;
+            n64c_input_send_menu_pointer(page, release, epoch, width, height, 1);
+            return 1;
+        }
         if (menu_gesture.drag_axis || fabsf(pointer.x - menu_gesture.x) >= step_width ||
             fabsf(pointer.y - menu_gesture.y) >= step_height)
             return 1;

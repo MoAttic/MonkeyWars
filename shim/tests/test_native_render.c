@@ -362,7 +362,7 @@ int main(void) {
         check(n64c_dl_root_observer(root, NULL) == NULL, "the observer keeps the root with the mode off");
         n64c_native_world_mode = 2;
         check(n64c_dl_root_observer(root, NULL) == NULL, "the observer keeps the root while it only measures");
-        const uintptr_t refused[4] = {(uintptr_t)0xE0000000u, 0, 0, 0};
+        const uintptr_t refused[4] = {(uintptr_t)0xE0000000u, 0, (uintptr_t)0xDF000000u, 0};
         check(n64c_dl_root_observer(refused, NULL) == NULL, "the observer keeps a root the extractor refuses");
         n64c_native_world_mode = saved;
     }

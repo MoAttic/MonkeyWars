@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include "sys_local.h"
 #include "triangle_frag.h"
@@ -624,14 +625,13 @@ bool Sys_Render(const R_CommandList *commands) {
     }
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
-        const bool clear_color = (p_desc->clear_flags & R_CLEAR_COLOR) != 0;
-        const bool clear_depth = (p_desc->clear_flags & R_CLEAR_DEPTH) != 0;
+        R_PassTarget plan;
+        R_ResolvePassTarget(p_desc, p, width, height, &plan);
+        const bool clear_color = plan.clear_color;
+        const bool clear_depth = plan.clear_depth;
         const SDL_GPUColorTargetInfo color = {
             .texture = color_target,
-            .clear_color = {.r = p_desc->clear_color[0],
-                            .g = p_desc->clear_color[1],
-                            .b = p_desc->clear_color[2],
-                            .a = p_desc->clear_color[3]},
+            .clear_color = {.r = plan.color[0], .g = plan.color[1], .b = plan.color[2], .a = plan.color[3]},
             .load_op = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
             .store_op = SDL_GPU_STOREOP_STORE,
             .cycle = p == 0 && clear_color};
@@ -648,26 +648,14 @@ bool Sys_Render(const R_CommandList *commands) {
             SDL_free(offsets);
             return submit_after_acquire_failed(buffer, "begin GPU render pass");
         }
-        const SDL_GPUViewport vp = p_desc->viewport.enabled
-                                       ? (SDL_GPUViewport){.x = p_desc->viewport.x,
-                                                           .y = p_desc->viewport.y,
-                                                           .w = p_desc->viewport.width,
-                                                           .h = p_desc->viewport.height,
-                                                           .min_depth = p_desc->viewport.min_depth,
-                                                           .max_depth = p_desc->viewport.max_depth}
-                                       : (SDL_GPUViewport){.x = 0.0f,
-                                                           .y = 0.0f,
-                                                           .w = (float)width,
-                                                           .h = (float)height,
-                                                           .min_depth = 0.0f,
-                                                           .max_depth = 1.0f};
+        const SDL_GPUViewport vp = {.x = plan.viewport_x,
+                                    .y = plan.viewport_y,
+                                    .w = plan.viewport_w,
+                                    .h = plan.viewport_h,
+                                    .min_depth = plan.min_depth,
+                                    .max_depth = plan.max_depth};
         SDL_SetGPUViewport(pass, &vp);
-        const SDL_Rect sc = p_desc->scissor.enabled
-                                ? (SDL_Rect){.x = p_desc->scissor.x,
-                                             .y = p_desc->scissor.y,
-                                             .w = (int)p_desc->scissor.width,
-                                             .h = (int)p_desc->scissor.height}
-                                : (SDL_Rect){.x = 0, .y = 0, .w = (int)width, .h = (int)height};
+        const SDL_Rect sc = {.x = plan.scissor_x, .y = plan.scissor_y, .w = (int)plan.scissor_w, .h = (int)plan.scissor_h};
         SDL_SetGPUScissor(pass, &sc);
         float camera_uniforms[20];
         memcpy(camera_uniforms, p_desc->projection.matrix, sizeof(p_desc->projection.matrix));

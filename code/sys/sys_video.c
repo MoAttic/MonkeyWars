@@ -4,6 +4,7 @@
 #include "sys_frame_ring.h"
 #include "sys_pipeline_states.h"
 #include "sys_prewarm_budget.h"
+#include "sys_prewarm_pace.h"
 #include "sys_progress_bar.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
@@ -1559,32 +1560,44 @@ bool Sys_PrewarmPipelines(void) {
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     const SysBarRect track = sys_progress_boot_track(w, h);
-    for (uint32_t drawn = 0; ok && drawn <= prepared; ++drawn) {
+    /* The first frame clears the target and draws the empty bar. Each later frame carries as many states as fit in a
+     * progress step of wall time (sys_prewarm_pace.h) and draws the fill over the bar, with no clear, so a slow device
+     * does not clear a full target for every state. The last frame shows the full bar, after the states or when the loop
+     * ran out of its time, and the states not drawn are built when first used. */
+    const uint64_t loop_start_ns = Sys_Nanoseconds();
+    uint32_t drawn = 0, in_frame = 0;
+    uint64_t took_ns = 0;
+    bool first = true, last = false, out_of_time = false;
+    while (ok && !last) {
+        const uint32_t count =
+            first || out_of_time ? 0 : sys_prewarm_batch(SYS_PREWARM_STEP_NS, took_ns, in_frame, prepared - drawn);
+        last = !first && count == 0;
+        const float shown = last ? 1.0f : prepared ? (float)drawn / (float)prepared : 1.0f;
+        const SysProgressBar bar = sys_progress_bar(track, shown);
         R_Vertex track_vertices[4], fill_vertices[4];
-        const SysProgressBar bar = sys_progress_bar(track, prepared ? (float)drawn / (float)prepared : 1.0f);
         prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
         prewarm_quad(fill_vertices, bar.fill, w, h, sys_progress_gold, sys_progress_orange);
         R_CommandList commands;
         R_Begin(&commands, black);
         R_Pass clear;
         R_PassInit(&clear);
-        clear.clear_flags = R_CLEAR_ALL;
+        clear.clear_flags = first ? R_CLEAR_ALL : R_CLEAR_NONE;
         memcpy(clear.clear_color, black, sizeof black);
         ok = R_SubmitPass(&commands, &clear);
-        if (drawn < prepared) {
+        for (uint32_t i = 0; ok && i < count; ++i) {
             R_Pass pass;
             R_PassInit(&pass);
             pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
             pass.mesh = mesh;
             pass.has_mesh = true;
-            pass.draw_states = &states[drawn];
+            pass.draw_states = &states[drawn + i];
             pass.draw_state_count = 1;
-            ok = ok && R_SubmitPass(&commands, &pass);
+            ok = R_SubmitPass(&commands, &pass);
         }
         const struct {
             R_Vertex *quad;
             bool shown;
-        } quads[2] = {{track_vertices, bar.track.width > 0}, {fill_vertices, bar.fill.width > 0}};
+        } quads[2] = {{track_vertices, first && bar.track.width > 0}, {fill_vertices, bar.fill.width > 0}};
         for (int q = 0; ok && q < 2; ++q) {
             if (!quads[q].shown)
                 continue;
@@ -1597,8 +1610,21 @@ bool Sys_PrewarmPipelines(void) {
             pass.draw_state_count = 1;
             ok = R_SubmitPass(&commands, &pass);
         }
+        const uint64_t frame_start_ns = Sys_Nanoseconds();
         ok = ok && Sys_Render(&commands);
         R_Free(&commands);
+        took_ns = Sys_Nanoseconds() - frame_start_ns;
+        drawn += count;
+        in_frame = count;
+        first = false;
+        if (!out_of_time && drawn < prepared &&
+            sys_prewarm_out_of_time(Sys_Nanoseconds(), loop_start_ns, SYS_PREWARM_BUDGET_NS)) {
+            out_of_time = true;
+            char note[96];
+            (void)snprintf(note, sizeof note, "video: pipeline prewarm drew %u of %u states within its time", drawn,
+                           prepared);
+            Sys_Log(note);
+        }
     }
     SDL_free(states);
     return ok;

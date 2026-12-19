@@ -1121,7 +1121,9 @@ thread_local bool N64c::g_pak_biased = false;
 thread_local float N64c::g_menu_zoom = 1.0f;
 thread_local void (*N64c::g_world_boundary)(bool) = nullptr;
 thread_local bool N64c::g_menu_font = false;
-void (*N64c::g_wide_surface_begun)(int, uint32_t, uint32_t, float) = nullptr;")
+void (*N64c::g_wide_surface_begun)(int, uint32_t, uint32_t, float) = nullptr;
+// Where a native textured rectangle lands is placed at draw time from the facts above (native_ui_live.h).
+#include \"${fast3d_dir}/../render/native_ui_live.h\"")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/fast3d-generated/interpreter.cpp.in"
     "#include \"${fast3d_dir}/f3d_address.h\"\n#include \"${fast3d_dir}/f3d_area.h\"\n#include \"${fast3d_dir}/f3d_surface.h\"\n#include \"${fast3d_dir}/f3d_tmem.h\"\n#include \"${fast3d_dir}/f3d_menu_font.h\"\n#include \"${fast3d_dir}/f3d_native_raster.h\"\n#include \"${fast3d_dir}/f3d_dynamic_lights.h\"\n#include \"${fast3d_dir}/f3d_2d_enhance.h\"\n${fast3d_wide_prelude}\n${fast3d_interpreter}")
 configure_file("${CMAKE_CURRENT_BINARY_DIR}/fast3d-generated/interpreter.cpp.in"
@@ -2466,6 +2468,13 @@ target_include_directories(n64c_test_f3d_widescreen PRIVATE "${N64C_SHIM_DIR}" "
 target_compile_options(n64c_test_f3d_widescreen PRIVATE -Wall -Wextra -Werror)
 add_test(NAME n64c_f3d_widescreen COMMAND n64c_test_f3d_widescreen)
 set_tests_properties(n64c_f3d_widescreen PROPERTIES LABELS unit)
+
+# The native UI placement on 4:3, 16:9, 20:9 and 21:9 targets, from stamp size to 100 thousand pixels wide.
+add_executable(n64c_test_native_ui_place "${fast3d_dir}/../tests/test_native_ui_place.cpp")
+target_include_directories(n64c_test_native_ui_place PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/../code")
+target_compile_options(n64c_test_native_ui_place PRIVATE -Wall -Wextra -Werror)
+add_test(NAME n64c_native_ui_place COMMAND n64c_test_native_ui_place)
+set_tests_properties(n64c_native_ui_place PROPERTIES LABELS unit)
 
 # Split screen panels on 16:9, 20:9 and 21:9 targets: every layout, both HUD layouts.
 add_executable(n64c_test_f3d_split_layout "${fast3d_dir}/../tests/test_f3d_split_layout.cpp")

@@ -560,15 +560,27 @@ size_t n64c_native_texture_count(void) {
     return count;
 }
 
+static _Atomic(N64cNativePlaceFn) g_sprite_place;
+
+void n64c_native_render_set_place(N64cNativePlaceFn place) { atomic_store(&g_sprite_place, place); }
+
 bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32_t viewport_width,
                                           uint32_t viewport_height, N64cNativeRenderScratch *scratch,
                                           R_CommandList *out_list, R_RenderStats *out_stats) {
     R_Texture image;
+    N64cNativeSprite placed;
     if (!sprite || !scratch || !out_list || !viewport_width || !viewport_height || sprite->ref_width <= 0 ||
         sprite->ref_height <= 0 || sprite->right <= sprite->left || sprite->bottom <= sprite->top ||
         sprite->u1 <= sprite->u0 || sprite->v1 <= sprite->v0 || !n64c_native_texture_get(sprite->texture, &image) ||
         !scratch_reserve(scratch, 1))
         return false;
+    N64cNativePlaceFn place = atomic_load(&g_sprite_place);
+    if (place) {
+        placed = *sprite;
+        if (!place(&placed, viewport_width, viewport_height))
+            return false;
+        sprite = &placed;
+    }
     scratch->draw_states[0] = (R_DrawState){.depth_test = false,
                                             .depth_write = false,
                                             .cull_mode = R_CULL_NONE,

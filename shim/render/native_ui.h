@@ -17,9 +17,9 @@ extern "C" {
 /* The native menu image switch. Off until N64C_NATIVE_UI=1 or n64c_native_ui_set_enabled(true). */
 void n64c_native_ui_set_enabled(bool on);
 
-/* True when the game should write native packets: the switch is on and the picture is 4:3. The packet's placement
- * on a widescreen picture (HUD pillar shift, panel and zoom) lives in the interpreter and is not covered, so a
- * widescreen picture keeps the guest rectangle until the interpreter places a native texture draw. */
+/* True when the game should write native packets: the switch is on. The packet is in reference pixels. Where it lands on
+ * the target (aspect, HUD pillar shift, panel, zoom, scissor) is decided when it is drawn, by native_ui_place.h, for a
+ * target of any size and shape, so the picture shape does not gate it. */
 bool n64c_native_ui_active(void);
 
 /* Pixel types of a menu image, as the game names them: 4 bit palette, 8 bit palette, 16 bit colour. */

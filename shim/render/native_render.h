@@ -2,6 +2,7 @@
 #ifndef N64C_NATIVE_RENDER_H
 #define N64C_NATIVE_RENDER_H
 
+#include "native_sprite.h"
 #include "renderer/r_native.h"
 #include "renderer/r_public.h"
 #include "renderer/r_ui.h"
@@ -56,17 +57,7 @@ bool n64c_native_texture_get(uint32_t id, R_Texture *out);
 /* How many distinct textures are registered. */
 size_t n64c_native_texture_count(void);
 
-/* One textured rectangle of a draw, in the guest's reference space (N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT). The
- * texture area u0,v0 to u1,v1 is in texels of the registered texture and is drawn modulated by the colour. */
-typedef struct {
-    uint32_t texture;
-    float left, top, right, bottom;
-    float u0, v0, u1, v1;
-    uint8_t r, g, b, a;
-    bool linear;
-    int32_t ref_width;
-    int32_t ref_height;
-} N64cNativeSprite;
+/* The textured rectangle (N64cNativeSprite) and its placement hook are in native_sprite.h. */
 
 /* Builds the R_CommandList of one textured rectangle on a viewport, as n64c_native_render_build_overlay_list builds a
  * fill. False when the texture is unknown, the rectangle or texture area is empty, or the texture area lies outside the

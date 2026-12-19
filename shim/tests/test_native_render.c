@@ -14,6 +14,22 @@ static void check(int cond, const char *msg) {
     }
 }
 
+/* A placement that has nothing left to draw, and one that moves the sprite into viewport pixels. */
+static bool place_cull(N64cNativeSprite *sprite, uint32_t width, uint32_t height) {
+    (void)sprite, (void)width, (void)height;
+    return false;
+}
+
+static bool place_half(N64cNativeSprite *sprite, uint32_t width, uint32_t height) {
+    sprite->left = (float)width * 0.25f;
+    sprite->right = (float)width * 0.75f;
+    sprite->top = 0.0f;
+    sprite->bottom = (float)height;
+    sprite->ref_width = (int32_t)width;
+    sprite->ref_height = (int32_t)height;
+    return true;
+}
+
 int main(void) {
     n64c_native_render_reset();
     check(!n64c_native_render_has_pending(), "starts empty");
@@ -245,6 +261,15 @@ int main(void) {
         sprite.texture = 0;
         check(!n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, NULL),
               "an unknown texture is refused");
+        sprite.texture = a;
+        n64c_native_render_set_place(place_cull);
+        check(!n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, NULL),
+              "a sprite the placement culls draws nothing");
+        n64c_native_render_set_place(place_half);
+        check(n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, NULL) &&
+                  list.passes[0].mesh.vertices[0].position[0] == 2.0f * 160.0f / 640.0f - 1.0f,
+              "a placed sprite takes the edges the placement gave");
+        n64c_native_render_set_place(NULL);
     }
     R_Free(&list);
     n64c_native_render_scratch_release(&scratch);

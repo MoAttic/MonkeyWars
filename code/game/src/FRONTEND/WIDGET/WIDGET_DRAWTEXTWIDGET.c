@@ -893,14 +893,17 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         n64c_menu_title_rock_backdrop()) {
         s32 rockTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *rockCommand = GUEST_GET(g_displayListCursor, Gfx *);
-#else
-            Gfx *rockCommand = g_displayListCursor;
-#endif
+            Gfx *rockCommand;
             /* The rock and its lower left inset are one backdrop: the span tells the native list to place both through
-               one aspect cover of the menu rows 18 to 201, so the inset stays on its place in the rock at any target. */
+               one aspect cover of the menu rows 18 to 201, so the inset stays on its place in the rock at any target.
+               It is written before the rock's first command is taken, so the art record that replaces the rock's
+               commands does not cover it. */
             NATIVE_SPAN(N64C_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
+#if __SIZEOF_POINTER__ > 4
+            rockCommand = GUEST_GET(g_displayListCursor, Gfx *);
+#else
+            rockCommand = g_displayListCursor;
+#endif
             Combine_BindImageTexture(GUEST_PTR(rockTexture, void *));
             Rect_DrawRect(0.0f, 18.0f, 0.0f, 284.0f, 183.0f, 0xFFFFFFFFu);
 #if __SIZEOF_POINTER__ > 4

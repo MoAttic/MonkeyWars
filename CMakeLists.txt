@@ -489,7 +489,7 @@ if(RAGE_N64COMPAT_ONLY)
             # The Sys video settings, window modes and event hook with no window or device (tests/sys_hooks).
             if(BUILD_TESTING)
                 add_executable(test_sys_hooks tests/sys_hooks/test_sys_hooks.c)
-                target_link_libraries(test_sys_hooks PRIVATE rw_shadow_platform rw_renderer SDL3::SDL3-static)
+                target_link_libraries(test_sys_hooks PRIVATE rw_shadow_platform rw_n64_platform rw_renderer SDL3::SDL3-static)
                 rw_warnings(test_sys_hooks)
                 add_test(NAME sys_hooks COMMAND test_sys_hooks)
                 set_tests_properties(sys_hooks PROPERTIES LABELS unit

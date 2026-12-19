@@ -438,7 +438,9 @@ typedef struct {
     int width, height, stride, rows;
     u8 maskComponent;
     u8 primAlpha;
+    u8 swizzled;
     u32 color;
+    f32 surfaceW, surfaceH;
     f32 x0, y0, x1, y1;
     f32 u0, v0, u1, v1;
 } NativeUiImage;
@@ -470,7 +472,14 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     image.rows = tex->rows;
     image.maskComponent = g_combineBoundImageMaskComponent != 0;
     image.primAlpha = g_primitiveRenderFlagSelect3000 != 0;
+    /* The row fix (Image_SwizzleImage) is applied to the images that need the chunked load, while it is enabled. */
+    image.swizzled = g_combineImageRequiresChunks != 0 && g_imageSwizzleEnabled != 0;
     image.color = color;
+    /* The space the rectangle is in: the menus lay everything out on a 284 by 222 virtual screen (the same constants
+     * MENU_MEASUREMENUTEXT scales by), which the packet needs because the draw handler lays a native rectangle out on
+     * its own 320 by 240 reference. The HUD reference viewport (480 by 360 here) is a different space. */
+    image.surfaceW = 284.0f;
+    image.surfaceH = 222.0f;
     image.x0 = x0;
     image.y0 = y0;
     image.x1 = x1;

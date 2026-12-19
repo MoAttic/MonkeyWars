@@ -4,6 +4,7 @@
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,7 +34,7 @@ static void put_5551(uint8_t *out, const uint8_t *entry, bool keep_alpha) {
 }
 
 uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, int pixel_type, int width, int height,
-                               int stride, int rows, bool keep_alpha) {
+                               int stride, int rows, bool keep_alpha, bool swizzled) {
     if (!pixels || width <= 0 || height <= 0 || stride < width || rows < height ||
         (pixel_type != N64C_UI_CI4 && pixel_type != N64C_UI_CI8 && pixel_type != N64C_UI_RGBA16) ||
         (pixel_type != N64C_UI_RGBA16 && !palette) || (size_t)width > SIZE_MAX / 4u / (size_t)height)
@@ -41,21 +42,29 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
     uint8_t *rgba = malloc((size_t)width * (size_t)height * 4u);
     if (!rgba)
         return NULL;
-    /* Quirk, an N64 one erased: the cartridge rounds each texture row up to 8 bytes of texture memory, and the
-     * rows past the tile edge repeat or smear. Rows here are read at their own byte step, so only the image shows. */
-    const size_t row_bytes = pixel_type == N64C_UI_CI4 ? ((size_t)stride + 1u) / 2u
-                             : pixel_type == N64C_UI_CI8 ? (size_t)stride
-                                                         : (size_t)stride * 2u;
+    /* Quirk kept, the cartridge's own layout: a menu image is stored with each row rounded up to 8 bytes, the line of
+     * the texture memory tile the game sets (stride in bytes, in whole 8 byte words), and every reader of the image
+     * (the RDP, Fast3D's block load) steps rows by that line. Stepping by the unrounded row shears the picture. */
+    const size_t unpadded = pixel_type == N64C_UI_CI4 ? ((size_t)stride + 1u) / 2u
+                            : pixel_type == N64C_UI_CI8 ? (size_t)stride
+                                                        : (size_t)stride * 2u;
+    const size_t row_bytes = (unpadded + 7u) / 8u * 8u;
     for (int y = 0; y < height; ++y) {
         const uint8_t *row = pixels + (size_t)y * row_bytes;
+        /* Quirk kept, the image's row fix (Image_SwizzleImage): a large image is stored with the two 32 bit words of
+         * every 8 byte group swapped on the odd rows, which the cartridge's block load undoes. The byte at offset o of
+         * an odd row is then at o xor 4. */
+        const size_t flip = swizzled && (y & 1) ? 4u : 0u;
         for (int x = 0; x < width; ++x) {
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             if (pixel_type == N64C_UI_RGBA16) {
-                put_5551(out, row + (size_t)x * 2u, keep_alpha);
+                const uint8_t entry[2] = {row[((size_t)x * 2u) ^ flip], row[((size_t)x * 2u + 1u) ^ flip]};
+                put_5551(out, entry, keep_alpha);
             } else {
-                const unsigned index = pixel_type == N64C_UI_CI8 ? row[x]
-                                       : (x & 1) ? (row[x >> 1] & 15u)
-                                                 : (unsigned)(row[x >> 1] >> 4);
+                const size_t at = (pixel_type == N64C_UI_CI8 ? (size_t)x : (size_t)(x >> 1)) ^ flip;
+                const unsigned index = pixel_type == N64C_UI_CI8 ? row[at]
+                                       : (x & 1) ? (row[at] & 15u)
+                                                 : (unsigned)(row[at] >> 4);
                 put_5551(out, palette + (size_t)index * 2u, keep_alpha);
             }
         }
@@ -78,8 +87,13 @@ static int quarter(float v) {
 bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
     if (!image || !words)
         return false;
-    const int left = quarter(image->x0), top = quarter(image->y0), right = quarter(image->x1),
-              bottom = quarter(image->y1);
+    /* The packet's rectangle is in the draw handler's reference (N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT). The
+     * game's rectangle is in its own surface, 284 by 222 for a menu. The placement depends only on where an edge lies
+     * as a share of the surface, so the edges are carried over by that share. */
+    const float to_ref_x = image->surface_w > 0.0f ? (float)N64C_NATIVE_REF_WIDTH / image->surface_w : 1.0f;
+    const float to_ref_y = image->surface_h > 0.0f ? (float)N64C_NATIVE_REF_HEIGHT / image->surface_h : 1.0f;
+    const int left = quarter(image->x0 * to_ref_x), top = quarter(image->y0 * to_ref_y),
+              right = quarter(image->x1 * to_ref_x), bottom = quarter(image->y1 * to_ref_y);
     if (left < 0 || top < 0 || right <= left || bottom <= top || image->u1 < image->u0 || image->v1 < image->v0 ||
         image->width <= 0 || image->height <= 0)
         return false;
@@ -91,13 +105,24 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
     if (s < 0.0f || t < 0.0f || s > 32767.0f || t > 32767.0f || dsdx > 32767.0f || dtdy > 32767.0f)
         return false;
     uint8_t *rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width,
-                                          image->height, image->stride, image->rows, image->mask_component);
+                                          image->height, image->stride, image->rows, image->mask_component,
+                                          image->swizzled);
     if (!rgba)
         return false;
+    const size_t known = n64c_native_texture_count();
     const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
     free(rgba);
     if (!id)
         return false;
+    /* N64C_NATIVE_UI_TRACE=1 names each image the first time it is registered, for a parity run to read. */
+    if (n64c_native_texture_count() > known) {
+        const char *trace = getenv("N64C_NATIVE_UI_TRACE");
+        if (trace && trace[0] == '1')
+            fprintf(stderr,
+                    "native ui image %u type %d size %dx%d stride %d rows %d mask %d primalpha %d swizzled %d color %08x\n",
+                    (unsigned)id, image->pixel_type, image->width, image->height, image->stride, image->rows,
+                    image->mask_component, image->prim_alpha, image->swizzled, (unsigned)image->color);
+    }
     N64cDlTexRect packet = {.texture = id,
                             .left = (uint32_t)left,
                             .top = (uint32_t)top,

@@ -29,9 +29,10 @@ enum { N64C_UI_CI4 = 4, N64C_UI_CI8 = 8, N64C_UI_RGBA16 = 16 };
  * as the RDP reads them: a 4 bit palette index takes the high nibble first, palette entries and 16 bit colour are
  * big endian 5551 (the PI serves them in cartridge byte order). keep_alpha false makes every texel opaque (the
  * combiner has no texture alpha); true keeps the 5551 alpha bit as 0 or 255. Returns a malloc block of width*height*4
- * bytes for the caller to free, or NULL for a bad argument. */
+ * bytes for the caller to free, or NULL for a bad argument. Rows are 8 byte aligned. swizzled says the image carries
+ * the game's row fix: the two 32 bit words of each 8 byte group are swapped on the odd rows and are swapped back here. */
 uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, int pixel_type, int width, int height,
-                               int stride, int rows, bool keep_alpha);
+                               int stride, int rows, bool keep_alpha, bool swizzled);
 
 /* The bound menu image and rectangle. The rectangle is in screen pixels and u0..v1 are fractions of the image. color
  * is the game's 0xAARRGGBB rectangle colour. mask_component is the image format's mask flag (combiner mode 1) and
@@ -43,7 +44,9 @@ typedef struct {
     int width, height, stride, rows;
     bool mask_component;
     bool prim_alpha;
+    bool swizzled; /* the image has the row fix (an image that needs the chunked load while the row fix is on) */
     uint32_t color;
+    float surface_w, surface_h; /* the cartridge surface the rectangle is in (0 when it is the 320 by 240 reference) */
     float x0, y0, x1, y1;
     float u0, v0, u1, v1;
 } N64cUiImage;

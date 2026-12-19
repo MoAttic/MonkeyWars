@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-foreach(module renderer ui_draw interp interp_camera native present state)
+# interp, native, aspect, present and pause_freeze live in code/renderer/tests, which cmake/test_discovery.cmake adds.
+foreach(module renderer ui_draw interp_camera state)
     add_executable(test_${module} test_${module}.c)
     target_link_libraries(test_${module} PRIVATE rw_common rw_renderer rw_sound rw_input)
     rw_warnings(test_${module})

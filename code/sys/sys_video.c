@@ -742,7 +742,7 @@ bool Sys_Render(const R_CommandList *commands) {
                     fog_mode_flag,
                     (float)state.combiner_mode,
                     three_point,
-                    0.0f,
+                    state.glyph_shadow_strength,
                     0.0f};
                 SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
                 SDL_BindGPUGraphicsPipeline(pass, pipeline);

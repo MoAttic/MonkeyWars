@@ -28,7 +28,10 @@ typedef enum {
     R_COMBINER_MODULATE = 0,
     R_COMBINER_UNTEXTURED = 1,
     R_COMBINER_TEXTURE_ONLY = 2,
-    R_COMBINER_DECAL = 3
+    R_COMBINER_DECAL = 3,
+    /* A menu or HUD glyph: an intensity image drawn as coverage of the vertex colour, with the clean sampling and the
+     * drop shadow the guest's 2D enhance pass gives it. Draw it with R_BLEND_PREMULTIPLIED. */
+    R_COMBINER_GLYPH = 4
 } R_CombinerMode;
 typedef enum {
     R_FOG_LINEAR_DEPTH = 0,
@@ -72,6 +75,8 @@ typedef struct {
     uint32_t alpha_compare;
     float alpha_cutoff;
     uint32_t combiner_mode;
+    /* R_COMBINER_GLYPH only: how dark the drop shadow is, 0 to 1. Zero draws no shadow (the black shadow pass of a glyph). */
+    float glyph_shadow_strength;
     R_SamplerState sampler;
 } R_DrawState;
 typedef struct {

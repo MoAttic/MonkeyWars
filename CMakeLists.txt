@@ -562,6 +562,7 @@ if(BUILD_TESTING)
     # label and not the unit one. SDL's offscreen video driver gives it a window without a display.
     add_executable(test_native_gpu tests/renderer/test_native_gpu.c)
     target_link_libraries(test_native_gpu PRIVATE rw_renderer rw_platform)
+    target_include_directories(test_native_gpu PRIVATE tests/glyph_reference)
     rw_warnings(test_native_gpu)
     add_test(NAME renderer_native_gpu COMMAND test_native_gpu "${CMAKE_CURRENT_BINARY_DIR}/native-gpu")
     set_tests_properties(renderer_native_gpu PROPERTIES LABELS image

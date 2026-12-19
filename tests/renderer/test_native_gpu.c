@@ -4,6 +4,8 @@
  * needed to judge them. Needs a device, like test_gpu. */
 #include "renderer/r_native.h"
 #include "sys/sys_public.h"
+#include "glyph_golden.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -211,6 +213,82 @@ int main(int argc, char **argv) {
         expect_pixel(pixels, w, 90, 160, 255, 255, 0, 2, "the kept first texture still draws, yellow bottom right");
         expect_pixel(pixels, w, 190, 128, 0, 255, 255, 2, "the new texture draws, cyan");
         free(pixels);
+    }
+
+    /* Glyphs: the recorded pictures of the interpreter's glyph draw (glyph_golden.h), drawn here by R_COMBINER_GLYPH from
+     * R_NativeDrawFromQuads over the same flat background. The surface here has 8 bits a channel and the recording was
+     * held in the game's 5 bit surface, so the frame is held to 5 bits the same way before it is compared. A one step
+     * difference in the same few channels (a rounding tie) is allowed, as in the CPU reference test. */
+    uint8_t glyph_texels[16 * 8 * 4];
+    for (unsigned y = 0; y < 8; ++y)
+        for (unsigned x = 0; x < 16; ++x) {
+            const unsigned level = (x + y + 1u) < 15u ? (x + y + 1u) : 15u; /* intensity 1 to 15, as the golden image */
+            memset(glyph_texels + ((size_t)y * 16 + x) * 4, (int)(level * 17u), 4);
+        }
+    const R_TextureHandle glyph_texture = R_RegisterTexture(16, 8, glyph_texels);
+    R_MaterialDef back_def = R_MaterialDefault(R_TEXTURE_NONE);
+    back_def.state.depth_test = back_def.state.depth_write = false;
+    const R_MaterialHandle back_material = R_RegisterMaterial(&back_def);
+    check(glyph_texture != R_TEXTURE_NONE && back_material != R_MATERIAL_NONE, "register the glyph image");
+    for (size_t index = 0; index < sizeof(kGlyphGoldens) / sizeof(kGlyphGoldens[0]); ++index) {
+        const GlyphGolden *golden = &kGlyphGoldens[index];
+        const bool black = !golden->prim[0] && !golden->prim[1] && !golden->prim[2] && !golden->env[0] &&
+                           !golden->env[1] && !golden->env[2];
+        const float fade = (float)golden->env_alpha / 255.0f;
+        /* The guest's sprite shadow strength: 0.28 times the fade, at most 0.65, and none for the black shadow pass. */
+        const float strength = black || fade <= 0.01f ? 0.0f : fminf(0.65f, 0.28f * fade);
+        R_MaterialDef glyph_def = R_MaterialDefault(glyph_texture);
+        glyph_def.state.depth_test = glyph_def.state.depth_write = false;
+        glyph_def.state.blend_mode = R_BLEND_PREMULTIPLIED;
+        glyph_def.state.combiner_mode = R_COMBINER_GLYPH;
+        glyph_def.state.glyph_shadow_strength = strength;
+        glyph_def.state.sampler.wrap_u = glyph_def.state.sampler.wrap_v = R_WRAP_CLAMP;
+        const R_MaterialHandle glyph_material = R_RegisterMaterial(&glyph_def);
+        const R_Quad back = {.x = 0, .y = 0, .width = SIZE, .height = SIZE, .color = {40.0f / 255.0f, 90.0f / 255.0f, 160.0f / 255.0f, 1.0f}};
+        const R_Quad glyph = {.x = 100,
+                              .y = 80,
+                              .width = (float)(16u * golden->scale),
+                              .height = (float)(8u * golden->scale),
+                              .src_x = 0,
+                              .src_y = 0,
+                              .src_width = 16,
+                              .src_height = 8,
+                              .color = {(float)golden->prim[0] / 255.0f, (float)golden->prim[1] / 255.0f,
+                                        (float)golden->prim[2] / 255.0f, fade}};
+        R_NativeDraw *back_draw = R_NativeDrawFromQuads(&back, 1, back_material, SIZE, SIZE, NULL);
+        R_NativeDraw *glyph_draw = R_NativeDrawFromQuads(&glyph, 1, glyph_material, SIZE, SIZE, NULL);
+        check(back_draw && glyph_draw, "build the glyph draws from quads");
+        if (!back_draw || !glyph_draw) {
+            R_NativeDrawFree(back_draw);
+            R_NativeDrawFree(glyph_draw);
+            continue;
+        }
+        const R_NativeDraw *both[2] = {back_draw, glyph_draw};
+        snprintf(path, sizeof(path), "%s-glyph%zu.ppm", argv[1], index);
+        pixels = render(&build, both, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+        if (pixels) {
+            unsigned ties = 0, over = 0, worst = 0;
+            const unsigned total = (unsigned)(golden->rows * golden->cols * 3);
+            for (int row = 0; row < golden->rows; ++row)
+                for (int col = 0; col < golden->cols; ++col) {
+                    const unsigned char *got = pixels + ((size_t)(78 + row) * w + (unsigned)(98 + col)) * 3u;
+                    const uint32_t want = golden->pixels[(size_t)row * (size_t)golden->cols + (size_t)col];
+                    const int want_c[3] = {(int)(want & 0xffu), (int)(want >> 8 & 0xffu), (int)(want >> 16 & 0xffu)};
+                    for (int c = 0; c < 3; ++c) {
+                        const int v5 = got[c] >> 3; /* the game surface keeps the top 5 bits */
+                        const unsigned d = (unsigned)abs((v5 << 3 | v5 >> 2) - want_c[c]);
+                        worst = d > worst ? d : worst;
+                        ties += d != 0;
+                        over += d > 9; /* one 5 bit step reads back as 8 or 9 levels */
+                    }
+                }
+            printf("native glyph %s: channels off %u of %u, past one 5 bit step %u, worst %u\n", golden->name, ties, total,
+                   over, worst);
+            check(over == 0 && ties * 100u <= total * 12u, "the native glyph matches the interpreter's picture");
+            free(pixels);
+        }
+        R_NativeDrawFree(back_draw);
+        R_NativeDrawFree(glyph_draw);
     }
 
     R_NativeBuildRelease(&build);

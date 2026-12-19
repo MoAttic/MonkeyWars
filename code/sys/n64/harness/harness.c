@@ -601,7 +601,7 @@ static void write_report(void)
     HarnessStats stats;
     (void)harness_stats_compute(&run.frames, &stats);
     int passed = script->status == HARNESS_PASSED;
-    char why[256];
+    char why[512];
     snprintf(why, sizeof why, "%s", script->failure);
     if (passed && run.scenario->gated && stats.frames == 0) {
         passed = 0;

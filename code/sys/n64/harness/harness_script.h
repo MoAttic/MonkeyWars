@@ -49,7 +49,7 @@ typedef struct {
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */
     int measuring;
     HarnessView last;
-    char failure[192];
+    char failure[512];
     HarnessTraceEntry trace[HARNESS_TRACE_MAX];
     size_t traced;
     int visited[HARNESS_VISITED_MAX];

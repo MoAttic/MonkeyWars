@@ -205,12 +205,59 @@ static void lists_it_does_not_model_are_refused(void)
     check(!n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op) && refused_op == 0x102 && mesh.count == 0,
           "a lit triangle is refused by state");
     List call = {0};
-    emit(&call, 0xDE000000u, 0x1234);
+    emit(&call, 0xDE000000u, 0);
     check(!n64c_extract_mesh(call.words, call.count, NULL, &mesh, &refused_op) && refused_op == 0xDE,
-          "a call into another list is refused by opcode");
+          "a call into no list is refused by opcode");
     List unknown = {0};
     emit(&unknown, 0x05000000u | 2u << 8 | 4u, 0);
     check(!n64c_extract_mesh(unknown.words, unknown.count, NULL, &mesh, &refused_op), "a triangle of unloaded vertices is refused");
+}
+
+/* A static room is a list that calls the lists of its parts. The state a caller set holds in the callee, and a callee's
+ * vertices and matrices hold after it returns. A branch does not return. */
+static void calls_into_other_lists_are_followed(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List part = {0}, inner = {0}, room = {0}, branched = {0}, after = {0};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)i, 0, 0, 0, 0, 255, 255, 255, 255);
+    /* inner: the vertices. part: calls inner, then draws. */
+    emit(&inner, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&inner, 0xDF000000u, 0);
+    emit(&part, 0xDE000000u, (uintptr_t)inner.words);
+    emit(&part, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&part, 0xDF000000u, 0);
+    emit(&room, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&room, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&room, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&room, 0xDE000000u, (uintptr_t)part.words); /* a call: comes back */
+    emit(&room, 0x05000000u | 2u << 8 | 4u, 0);       /* the vertices are still loaded */
+    emit(&room, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(room.words, room.count, NULL, &mesh, &refused_op) && mesh.count == 1 &&
+              mesh.draws[0]->vertex_count == 6,
+          "a call into a list that calls a list extracts one draw of two triangles");
+    n64c_extract_mesh_free(&mesh);
+    /* A branch ends the caller: the triangle after it never runs. */
+    emit(&branched, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&branched, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&branched, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&branched, 0xDE010000u, (uintptr_t)part.words);
+    emit(&branched, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&branched, 0xDF000000u, 0);
+    check(n64c_extract_mesh(branched.words, branched.count, NULL, &mesh, &refused_op) && mesh.count == 1 &&
+              mesh.draws[0]->vertex_count == 3,
+          "a branch does not return to the commands after it");
+    n64c_extract_mesh_free(&mesh);
+    /* A callee that holds a command the extractor refuses refuses the whole list. */
+    emit(&after, 0xDE000000u, (uintptr_t)inner.words);
+    emit(&after, 0xBC000000u, 0); /* G_MOVEWORD, which this extractor does not model here */
+    emit(&after, 0xDF000000u, 0);
+    check(!n64c_extract_mesh(after.words, after.count, NULL, &mesh, &refused_op) && mesh.count == 0,
+          "an unmodelled command after a call refuses the list");
 }
 
 static void a_thousand_triangles_have_no_cap(void)
@@ -249,6 +296,7 @@ int main(void)
     state_change_splits_the_draw();
     textured_triangle_asks_the_resolver();
     lists_it_does_not_model_are_refused();
+    calls_into_other_lists_are_followed();
     a_thousand_triangles_have_no_cap();
     if (failures)
         return 1;

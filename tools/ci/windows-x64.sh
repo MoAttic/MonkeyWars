@@ -36,7 +36,7 @@ fi
 install_tests=ON
 [ "${RAGE_PACKAGE_ONLY:-0}" != 1 ] || install_tests=OFF
 # shellcheck disable=SC2086
-cmake --preset windows-x86_64-release -B "$b" -DBUILD_TESTING="$install_tests" \
+cmake --preset windows-x86_64-release -B "$b" -DRAGE_THIN_LTO=ON -DBUILD_TESTING="$install_tests" \
     -DRAGE_INSTALL_TEST="$install_tests" $offline $extra
 stage_end
 stage_begin build

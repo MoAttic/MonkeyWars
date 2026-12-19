@@ -12,7 +12,7 @@ extra=
 [ -z "${RAGE_PACKAGE_VERSION:-}" ] || extra=-DRAGE_PACKAGE_VERSION=$RAGE_PACKAGE_VERSION
 install_tests=ON
 [ "${RAGE_PACKAGE_ONLY:-0}" != 1 ] || install_tests=OFF
-cmake --preset windows-i686-release -B "$b" -DBUILD_TESTING="$install_tests" \
+cmake --preset windows-i686-release -B "$b" -DRAGE_THIN_LTO=ON -DBUILD_TESTING="$install_tests" \
     -DRAGE_INSTALL_TEST="$install_tests" \
     -DRAGE_DEPS_DIR="${RAGE_DEPS_DIR:-}" $extra
 nice cmake --build "$b" --parallel "$JOBS" --target ragewars

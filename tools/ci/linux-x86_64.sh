@@ -35,7 +35,7 @@ if [ -n "$offline_deps" ]; then
     set -- "$@" "-DRAGE_DEPS_DIR=$offline_deps" -DRAGE_DEPS_OFFLINE=ON \
         -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DRAGE_DECOMP_ROM=
 fi
-cmake --preset linux-x86_64-release -B "$b" -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF "$@"
+cmake --preset linux-x86_64-release -B "$b" -DRAGE_THIN_LTO=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF "$@"
 nice cmake --build "$b" --parallel "$JOBS" --target ragewars
 readelf -h "$b/ragewars" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: ragewars is not ELF64" >&2; exit 1; }
 audit_release_link "$b" ragewars linux

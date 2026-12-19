@@ -521,7 +521,6 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
                 : !e->proj_known                                ? 3u
                 : !e->mv_known[e->mv_count - 1]                 ? 4u
                 : blend_source == 2u                            ? 5u
-                : (geo_fog && blend_source != 3u)               ? 6u
                                                                 : 0u;
     if (e->detail) {
         if (e->detail == 2u) {
@@ -531,7 +530,12 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         *op_out = OP_REFUSED_STATE;
         return false;
     }
-    if (geo_fog)
+    /* Under G_FOG the RSP puts the fog factor in the vertex alpha. It matters when the blender mixes toward the fog colour,
+     * or when the combiner reads the shade alpha. A fog bit with another blender and a combiner that does not read shade
+     * alpha leaves the factor unused, and the triangle draws as if unfogged (quirk of old N64 lists, carried for parity:
+     * many lists leave the bit set across blenders). */
+    const bool fog_alpha = geo_fog && (blend_source == 3u || comb.alpha_src == SRC_SHADE);
+    if (fog_alpha)
         for (int k = 0; k < 3; k++)
             if (!e->slots[pick[k] & 31u].fog_known) {
                 e->detail = 7u; /* fog with a vertex loaded before the matrices were known */
@@ -632,7 +636,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
             v->color[c] = src_value(e, comb.rgb_src, s->rgba[c], c);
         v->color[3] = src_value(e, comb.alpha_src, s->rgba[3], 3);
         /* Fog still needs the vertex alpha factor, so the alpha channel carries it. A lit vertex keeps its lit rgb. */
-        if (geo_fog)
+        if (fog_alpha)
             v->color[3] = (float)s->fog / 255.0f;
         for (int c = 0; c < 3; c++)
             e->normals[e->vertex_count][c] = s->normal[c];

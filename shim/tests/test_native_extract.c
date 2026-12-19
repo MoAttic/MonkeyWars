@@ -540,6 +540,35 @@ static void lit_and_fogged(void)
     n64c_extract_mesh_free(&mesh);
 }
 
+/* The fog bit with a blender that does not mix the fog colour: the fog factor still lands in the vertex alpha, which a
+ * combiner that reads the shade alpha shows, and nothing is fogged. */
+static void fog_bit_without_the_fog_blender(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 4), 0, 0, 0, 0, 255, 255, 255, 200);
+    List l = {0};
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK | 0x10000u, 0xFCFFFFFFu, 0xFFFE793Cu); /* the blender keeps its default */
+    emit(&l, 0xDB000000u | 8u << 16, 0u << 16 | 100u);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op), "the fog bit with another blender extracts");
+    if (mesh.count == 1) {
+        check(!mesh.draws[0]->fog.enabled, "nothing is fogged without the fog blender");
+        check(fabsf(mesh.draws[0]->vertices[0].color[3] - 100.0f / 255.0f) < 0.01f,
+              "a combiner that reads the shade alpha sees the fog factor");
+    } else
+        check(0, "one draw");
+    n64c_extract_mesh_free(&mesh);
+}
+
 static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t prim[4], bool *extracted, R_MaterialDef *def,
                            float color[4])
 {
@@ -708,6 +737,7 @@ int main(void)
     R_RegistryClear();
     lit_actor_bakes_the_gbi_lights();
     lit_and_fogged();
+    fog_bit_without_the_fog_blender();
     more_combiners_extract();
     viewport_movemem();
     per_draw_scissor();

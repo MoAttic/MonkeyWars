@@ -7,6 +7,7 @@
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_media.h"
+#include "packaging/native/inst_texture.h"
 #ifdef _WIN32
 #include <io.h>
 #include <windows.h>
@@ -138,8 +139,14 @@ static size_t next_ordinal(InstKinds *kinds, const char *kind) {
     return 0;
 }
 
+/* A texture held as a PNG lives in the folder ui, every other kind in a folder of its own name. */
+static const char *kind_folder(const char *kind) {
+    return !strcmp(kind, "image") ? "ui" : kind;
+}
+
 static int payload_path(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal) {
-    int n = snprintf(out, capacity, "%s/%s/%04zu.bin", folder, kind, ordinal);
+    int n = snprintf(out, capacity, "%s/%s/%04zu.%s", folder, kind_folder(kind), ordinal,
+                     !strcmp(kind, "image") ? "png" : "bin");
     return n < 0 || (size_t)n >= capacity ? -1 : 0;
 }
 
@@ -153,18 +160,18 @@ static const char *media_dir(const InstPackSlice *slice) {
 
 /* Keep only the gaps between payloads in index. The original logical digest
  * authenticates every byte, including the tables, padding and shared data. */
-static int media_files(const char *dir, const InstPackSlice *slice, const uint8_t *src, uint8_t *dst) {
+static int media_files(const char *dir, const InstPackSlice *slice, const uint8_t *src) {
     char folder[INST_PATH], index_path[INST_PATH];
     if (join(folder, sizeof folder, dir, media_dir(slice)) ||
-        join(index_path, sizeof index_path, folder, INST_TABLES_FILE) || (src && mkdir(folder, 0755)))
+        join(index_path, sizeof index_path, folder, INST_TABLES_FILE) || mkdir(folder, 0755))
         return -1;
     InstKinds kinds = {0};
     size_t available = slice->size, count, pos = 0, used = 0;
-    uint8_t *index = src ? malloc(available) : read_all(index_path, available, &available);
+    uint8_t *index = malloc(available);
     if (!index)
         return -1;
     int result = -1;
-    InstPayload *list = inst_payloads(slice, src ? src : index, available, &count);
+    InstPayload *list = inst_payloads(slice, src, available, &count);
     if (!list) {
         errno = EINVAL;
         goto done;
@@ -174,38 +181,35 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
         size_t gap = next - pos;
         if (gap > available - used)
             goto done;
-        if (src)
-            memcpy(index + used, src + pos, gap);
-        else
-            memcpy(dst + pos, index + used, gap);
+        memcpy(index + used, src + pos, gap);
         used += gap;
         if (i == count)
             break;
-        char path[INST_PATH];
-        size_t ordinal = next_ordinal(&kinds, list[i].kind);
-        if (ordinal == (size_t)-1 || payload_path(path, sizeof path, folder, list[i].kind, ordinal))
-            goto done;
-        if (src) {
-            char kind_dir[INST_PATH];
-            if (join(kind_dir, sizeof kind_dir, folder, list[i].kind) ||
-                (mkdir(kind_dir, 0755) && errno != EEXIST) || write_product(path, src + next, list[i].size))
-                goto done;
-        } else {
-            size_t size;
-            uint8_t *bytes = read_all(path, list[i].size, &size);
-            if (!bytes || size != list[i].size) {
-                free(bytes);
-                goto done;
-            }
-            memcpy(dst + next, bytes, size);
-            free(bytes);
-        }
         pos = next + list[i].size;
+        if (!strcmp(list[i].kind, "image_palette"))
+            continue; /* the palette's bytes are in its image's PNG file */
+        char path[INST_PATH], kind_dir[INST_PATH];
+        size_t ordinal = next_ordinal(&kinds, list[i].kind);
+        if (ordinal == (size_t)-1 || payload_path(path, sizeof path, folder, list[i].kind, ordinal) ||
+            join(kind_dir, sizeof kind_dir, folder, kind_folder(list[i].kind)) ||
+            (mkdir(kind_dir, 0755) && errno != EEXIST))
+            goto done;
+        if (!strcmp(list[i].kind, "image")) {
+            uint8_t *png;
+            size_t png_size;
+            const InstPayload *image = &list[i];
+            if (inst_texture_encode(image->bits, image->width, image->height, image->colors, src + next,
+                                    image->colors ? src + list[image->partner].start : NULL, &png, &png_size))
+                goto done;
+            int bad = write_product(path, png, png_size);
+            free(png);
+            if (bad)
+                goto done;
+        } else if (write_product(path, src + next, list[i].size)) {
+            goto done;
+        }
     }
-    if (src)
-        result = write_product(index_path, index, used) ? -1 : sync_dir(folder);
-    else if (used == available)
-        result = 0;
+    result = write_product(index_path, index, used) ? -1 : sync_dir(folder);
 done:
     free(list);
     free(index);
@@ -243,7 +247,7 @@ static int extract_slices(const InstRom *rom, const char *stage, const InstPackS
             return -1;
         }
         const uint8_t *data = rom->bytes + slice->offset;
-        if (split && media_dir(slice) ? media_files(stage, slice, data, NULL)
+        if (split && media_dir(slice) ? media_files(stage, slice, data)
                                       : write_product(path, data, slice->size))
             return -1;
         strcpy(files[i].path, slice->name);
@@ -264,6 +268,7 @@ typedef struct {
     size_t gap; /* where in the tables file the gap's bytes begin */
     const char *kind; /* the payload file's kind folder, NULL for a gap */
     size_t ordinal;   /* the payload file's number among its kind */
+    const uint8_t *data; /* the bytes of a texture decoded from its PNG, NULL for a gap or a raw payload file */
 } InstPackSegment;
 
 /* A member's bytes live on disk and are read when asked for: a whole file (path), or the gaps of an index file with
@@ -275,6 +280,8 @@ typedef struct {
     uint8_t *index;
     InstPackSegment *segments;
     size_t segment_count;
+    uint8_t **blobs; /* the textures decoded from PNG files, which the segments point into */
+    size_t blob_count;
     int fd; /* a product file kept open for the pack's life: the game reads the pack all through a run */
     bool has_fd;
 } InstPackMember;
@@ -294,6 +301,9 @@ void inst_pack_close(InstPack *pack) {
         free(pack->members[i].data);
         free(pack->members[i].index);
         free(pack->members[i].segments);
+        for (size_t blob = 0; blob < pack->members[i].blob_count; ++blob)
+            free(pack->members[i].blobs[blob]);
+        free(pack->members[i].blobs);
         if (pack->members[i].has_fd)
             close(pack->members[i].fd);
     }
@@ -365,7 +375,9 @@ static int member_read(const InstPackMember *member, size_t within, uint8_t *out
         size_t part = segment->size - skip;
         if (part > size)
             part = size;
-        if (segment->kind) {
+        if (segment->data) {
+            memcpy(out, segment->data + skip, part);
+        } else if (segment->kind) {
             char path[INST_PATH];
             if (segment_path(path, sizeof path, member, segment) || file_part(path, skip, out, part))
                 return -1;
@@ -438,7 +450,28 @@ static int member_file(const char *path, size_t size, InstPackMember *member) {
     return 0;
 }
 
-/* A media slice becomes a member of the gaps in its index file and the payload files between them. */
+/* A texture's PNG file read back into the bytes the cartridge holds: the pixels, then the palette. NULL when the file
+ * is missing, damaged or not the texture's shape. */
+static uint8_t *decode_texture(const InstPackMember *member, const InstPayload *image, size_t ordinal) {
+    char path[INST_PATH];
+    if (payload_path(path, sizeof path, member->path, image->kind, ordinal))
+        return NULL;
+    size_t size, limit = (size_t)image->width * image->height * 4 + 2 * (size_t)image->height + 65536;
+    uint8_t *png = read_all(path, limit, &size);
+    if (!png)
+        return NULL;
+    uint8_t *bytes = malloc(image->size + 2 * (size_t)image->colors + 1);
+    int bad = !bytes || inst_texture_decode(image->bits, image->width, image->height, image->colors, png, size, bytes,
+                                            image->colors ? bytes + image->size : NULL);
+    free(png);
+    if (bad) {
+        free(bytes);
+        return NULL;
+    }
+    return bytes;
+}
+
+/* A media slice becomes a member of the gaps in its tables file and the payload files between them. */
 static int member_media(const char *dir, const InstPackSlice *slice, InstPackMember *member) {
     char index_path[INST_PATH];
     if (join(member->path, sizeof member->path, dir, media_dir(slice)) ||
@@ -455,33 +488,56 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
         return -1;
     }
     member->segments = calloc(2 * count + 1, sizeof *member->segments);
+    member->blobs = calloc(count + 1, sizeof *member->blobs);
+    size_t *ordinals = calloc(count + 1, sizeof *ordinals);
+    uint8_t **decoded = calloc(count + 1, sizeof *decoded); /* by the image's place in the list, not owned */
     int result = -1;
-    for (size_t i = 0; member->segments && i <= count; ++i) {
+    /* the numbers of the files come first: a palette is met before or after its image, and the file is the image's */
+    for (size_t i = 0; ordinals && i < count; ++i)
+        if (strcmp(list[i].kind, "image_palette"))
+            ordinals[i] = next_ordinal(&kinds, list[i].kind);
+    for (size_t i = 0; member->segments && member->blobs && ordinals && decoded && i <= count; ++i) {
         size_t next = i == count ? slice->size : list[i].start;
         size_t gap = next - pos;
         if (next < pos || gap > available - used)
             goto done;
         if (gap) {
-            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0};
+            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0, NULL};
             used += gap;
         }
         if (i == count)
             break;
-        struct stat st;
-        size_t ordinal = next_ordinal(&kinds, list[i].kind);
-        if (ordinal == (size_t)-1)
-            goto done;
-        InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinal};
-        char path[INST_PATH];
-        if (segment_path(path, sizeof path, member, &payload) || stat(path, &st) || !S_ISREG(st.st_mode) ||
-            (uint64_t)st.st_size != list[i].size)
-            goto done;
-        member->segments[member->segment_count++] = payload;
+        bool image = !strcmp(list[i].kind, "image"), palette = !strcmp(list[i].kind, "image_palette");
+        if (image || palette) {
+            /* one PNG file holds both halves of a texture: it is decoded once, whichever half is met first */
+            size_t owner = image ? i : list[i].partner;
+            if (!decoded[owner]) {
+                decoded[owner] = decode_texture(member, &list[owner], ordinals[owner]);
+                if (!decoded[owner])
+                    goto done;
+                member->blobs[member->blob_count++] = decoded[owner];
+            }
+            const uint8_t *bytes = image ? decoded[owner] : decoded[owner] + list[owner].size;
+            member->segments[member->segment_count++] =
+                (InstPackSegment){next, list[i].size, 0, list[i].kind, ordinals[owner], bytes};
+        } else {
+            struct stat st;
+            if (ordinals[i] == (size_t)-1)
+                goto done;
+            InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinals[i], NULL};
+            char path[INST_PATH];
+            if (segment_path(path, sizeof path, member, &payload) || stat(path, &st) || !S_ISREG(st.st_mode) ||
+                (uint64_t)st.st_size != list[i].size)
+                goto done;
+            member->segments[member->segment_count++] = payload;
+        }
         pos = next + list[i].size;
     }
     if (used == available)
         result = 0;
 done:
+    free(ordinals);
+    free(decoded);
     free(list);
     member->size = slice->size;
     return result;
@@ -1087,7 +1143,7 @@ int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const ch
             char path[INST_PATH];
             uint8_t *owned;
             const uint8_t *bytes = member_bytes(&pack->members[i], &owned);
-            int bad = !bytes || (split_media ? media_files(stage, slice, bytes, NULL)
+            int bad = !bytes || (split_media ? media_files(stage, slice, bytes)
                                              : (join(path, sizeof path, stage, slice->name) ||
                                                 write_product(path, bytes, slice->size)));
             free(owned);

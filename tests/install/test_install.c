@@ -12,6 +12,7 @@
 #include "packaging/native/inst_shimmy.h"
 #include "shimmy/desktop.h"
 #include "packaging/native/inst_sha1.h"
+#include "packaging/native/inst_texture.h"
 #include "packaging/native/inst_sprite.h"
 #include "packaging/native/inst_version.h"
 #include "packaging/native/inst_title.h"
@@ -402,12 +403,37 @@ static void extracted_slices(void) {
 #endif
     legacy_media(&game, &rom, pack, stage);
     inst_pack_close(pack);
-    Test_Check(!access(path(stage, "textures/pixels/0000.bin"), F_OK) &&
+    Test_Check(!access(path(stage, "textures/ui/0000.png"), F_OK) && access(path(stage, "textures/pixels"), F_OK) &&
                    !access(path(stage, "audio/sequence/0000.bin"), F_OK) &&
                    !access(path(stage, "audio/pcm16/0000.bin"), F_OK), "individual payloads");
+    InstPack *again = inst_ragewars_pack_open(&game, stage);
+    uint8_t texel[4];
+    Test_Check(again && !inst_pack_read(again, 0x200070, texel, sizeof texel) &&
+                   !memcmp(texel, "\x12\x34\xab\xcd", 4),
+               "the texture reads back from its PNG as the cartridge held it");
+    inst_pack_close(again);
+    size_t png_size;
+    uint8_t *png = slurp(path(stage, "textures/ui/0000.png"), &png_size);
+    spit(path(stage, "textures/ui/0000.png"), "not a png");
+    Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a damaged texture file");
+    /* a well formed PNG of the same shape and other pixels is read, and the pack's digest refuses it */
+    uint8_t *other;
+    size_t other_size;
+    Test_Check(!inst_texture_encode(16, 2, 1, 0, (const uint8_t *)"\x12\x34\xab\xce", NULL, &other, &other_size),
+               "encode other pixels");
+    FILE *edited = fopen(path(stage, "textures/ui/0000.png"), "wb");
+    Test_Check(edited && fwrite(other, 1, other_size, edited) == other_size && !fclose(edited), "write an edited texture");
+    free(other);
+    Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a texture whose pixels are not the verified ones");
+    edited = fopen(path(stage, "textures/ui/0000.png"), "wb");
+    Test_Check(edited && fwrite(png, 1, png_size, edited) == png_size && !fclose(edited), "restore the texture");
+    free(png);
+    again = inst_ragewars_pack_open(&game, stage);
+    Test_Check(again != NULL, "the restored texture verifies again");
+    inst_pack_close(again);
     spit(path(stage, "audio/pcm16/0000.bin"), "xxxx");
     Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a same-length wave substitution");
-    Test_Check(!remove(path(stage, "textures/pixels/0000.bin")) &&
+    Test_Check(!remove(path(stage, "textures/ui/0000.png")) &&
                    !inst_ragewars_pack_open(&game, stage), "reject a missing texture");
     inst_rom_free(&rom);
 }

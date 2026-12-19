@@ -209,6 +209,15 @@ static int check_corrupt(void)
     FAILS(a, TOTAL);
     build(a); put32(a, TEXTURES + 20, 60);                 /* pixels past the texture data */
     FAILS(a, TOTAL);
+    /* 4 bit 8x4 holds 4 rows of 8 padded bytes, 32 bytes: at 40 it ends at 72 of 64 where 16 packed bytes would not */
+    build(a); put32(a, TEXTURES + 28 + 20, 40);
+    FAILS(a, TOTAL);
+    build(a); put32(a, TEXTURES + 28 + 20, 32);            /* ends at 64 exactly */
+    {
+        N64cUiArchive *fits = decode_exact(a, TOTAL);
+        CHECK(fits != NULL);
+        n64c_ui_archive_free(fits);
+    }
     build(a); put32(a, PAGES + 8, 0x1000);                 /* child link past the page */
     FAILS(a, TOTAL);
     build(a); put32(a, PAGES + 8, 0x2E);                   /* child link misaligned */

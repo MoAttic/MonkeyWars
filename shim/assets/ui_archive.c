@@ -75,7 +75,9 @@ static bool decode_textures(N64cUiArchive *a, const uint8_t *data)
         t->clutOffset = bes32(r + 24);
         if (t->bitsPerPixel != 4 && t->bitsPerPixel != 8 && t->bitsPerPixel != 16 && t->bitsPerPixel != 32) return false;
         if (t->width < 0 || t->height < 0 || t->clutColors < 0) return false;
-        pixels = ((int64_t)t->width * t->height * t->bitsPerPixel + 7) / 8;
+        /* every row is padded to a multiple of 8 bytes, the texture memory's row width: 8 pixels at 8 bits, 16 at 4,
+         * 4 at 16 and 2 at 32 */
+        pixels = ((int64_t)t->width * t->bitsPerPixel + 63) / 64 * 8 * t->height;
         if (!span_ok(t->imageOffset, pixels, (size_t)h->textureDataLen)) return false;
         if (!span_ok(t->clutOffset, (int64_t)t->clutColors * 2, (size_t)h->textureDataLen)) return false;
     }

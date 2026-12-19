@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_media.h"
+#include "packaging/native/inst_texture.h"
 #include "../../shim/assets/ui_archive.h"
 #include "../../shim/mixer/mixer_ctl.h"
 #include <stdlib.h>
@@ -13,7 +14,19 @@ static unsigned half(const uint8_t *p) {
     return (unsigned)p[0] << 8 | p[1];
 }
 
-/* UI archive offsets for pixels and palettes are relative to textureData. */
+/* One texture record of the UI archive, checked against the section. */
+typedef struct {
+    size_t image, pixels, palette;
+    unsigned bits, width, height, colors;
+} TextureRecord;
+
+static bool overlap(size_t a, size_t a_size, size_t b, size_t b_size) {
+    return a_size && b_size && a < b + b_size && b < a + a_size;
+}
+
+/* UI archive offsets for pixels and palettes are relative to textureData. A texture that owns its pixels and palette
+ * alone and converts exactly (inst_texture_convertible) is listed as an image with its palette, the rest as raw
+ * pixels and palettes. */
 static InstPayload *textures(const uint8_t *p, size_t available, size_t size, size_t *count) {
     if (available < N64C_UI_HEADER_BYTES)
         return NULL;
@@ -21,24 +34,61 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
     if (table < N64C_UI_HEADER_BYTES || table > available || bytes > available - table ||
         bytes % N64C_UI_TEXTURE_BYTES || base < table + bytes || base > size || extent > size - base)
         return NULL;
-    InstPayload *list = calloc(2 * (bytes / N64C_UI_TEXTURE_BYTES), sizeof *list);
-    if (!list)
+    size_t records = bytes / N64C_UI_TEXTURE_BYTES;
+    TextureRecord *record = calloc(records ? records : 1, sizeof *record);
+    InstPayload *list = calloc(2 * records, sizeof *list);
+    if (!record || !list) {
+        free(record);
+        free(list);
         return NULL;
-    for (size_t i = 0; i < bytes; i += N64C_UI_TEXTURE_BYTES) {
-        const uint8_t *r = p + table + i;
-        unsigned bits = half(r + 8);
-        uint64_t pixels = ((uint64_t)half(r + 10) * half(r + 12) * bits + 7) / 8;
-        size_t image = word(r + 20), palette = word(r + 24), colors = 2 * half(r + 14);
-        if ((bits != 4 && bits != 8 && bits != 16 && bits != 32) ||
-            image > extent || pixels > extent - image || palette > extent || colors > extent - palette) {
+    }
+    for (size_t i = 0; i < records; ++i) {
+        const uint8_t *r = p + table + i * N64C_UI_TEXTURE_BYTES;
+        TextureRecord *t = &record[i];
+        t->bits = half(r + 8);
+        t->width = half(r + 10);
+        t->height = half(r + 12);
+        t->colors = half(r + 14);
+        /* the rows are padded to 8 bytes, so a texture holds its row stride times its height */
+        t->pixels = inst_texture_pixel_bytes(t->bits, t->width, t->height);
+        t->image = word(r + 20);
+        t->palette = word(r + 24);
+        size_t palette_bytes = 2 * (size_t)t->colors;
+        if ((t->bits != 4 && t->bits != 8 && t->bits != 16 && t->bits != 32) ||
+            t->image > extent || t->pixels > extent - t->image || t->palette > extent || palette_bytes > extent - t->palette) {
+            free(record);
             free(list);
             return NULL;
         }
-        if (pixels)
-            list[(*count)++] = (InstPayload){base + image, (size_t)pixels, "pixels"};
-        if (colors)
-            list[(*count)++] = (InstPayload){base + palette, colors, "palette"};
     }
+    for (size_t i = 0; i < records; ++i) {
+        const TextureRecord *t = &record[i];
+        size_t palette_bytes = 2 * (size_t)t->colors;
+        bool convert = inst_texture_convertible(t->bits, t->width, t->height, t->colors) &&
+                       !overlap(t->image, t->pixels, t->palette, palette_bytes);
+        for (size_t j = 0; convert && j < records; ++j) {
+            const TextureRecord *o = &record[j];
+            size_t other_palette = 2 * (size_t)o->colors;
+            convert = j == i || (!overlap(t->image, t->pixels, o->image, o->pixels) &&
+                                 !overlap(t->image, t->pixels, o->palette, other_palette) &&
+                                 !overlap(t->palette, palette_bytes, o->image, o->pixels) &&
+                                 !overlap(t->palette, palette_bytes, o->palette, other_palette));
+        }
+        if (convert) {
+            /* the palette's place rides in partner until the list is sorted */
+            list[(*count)++] = (InstPayload){base + t->image, t->pixels, "image", t->bits, t->width, t->height, t->colors,
+                                             base + t->palette};
+            if (t->colors)
+                list[(*count)++] = (InstPayload){base + t->palette, palette_bytes, "image_palette", t->bits, t->width,
+                                                 t->height, t->colors, base + t->image};
+        } else {
+            if (t->pixels)
+                list[(*count)++] = (InstPayload){.start = base + t->image, .size = t->pixels, .kind = "pixels"};
+            if (t->colors)
+                list[(*count)++] = (InstPayload){.start = base + t->palette, .size = palette_bytes, .kind = "palette"};
+        }
+    }
+    free(record);
     return list;
 }
 
@@ -62,8 +112,9 @@ static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSl
         if (w->base > end - tbl || w->len > end - tbl - w->base)
             goto fail;
         if (w->len)
-            list[(*count)++] = (InstPayload){tbl - slice->offset + w->base, w->len,
-                                          w->type == N64C_AL_ADPCM_WAVE ? "adpcm" : "pcm16"};
+            list[(*count)++] = (InstPayload){.start = tbl - slice->offset + w->base,
+                                             .size = w->len,
+                                             .kind = w->type == N64C_AL_ADPCM_WAVE ? "adpcm" : "pcm16"};
     }
     free(waves);
     return list;
@@ -107,7 +158,7 @@ static InstPayload *world(const uint8_t *data, size_t available, size_t size, si
             if (a > b || b > end - start)
                 goto fail;
             if (a != b)
-                list[(*count)++] = (InstPayload){start + a, b - a, groups[g].kind};
+                list[(*count)++] = (InstPayload){.start = start + a, .size = b - a, .kind = groups[g].kind};
             if (available != size)
                 removed += b - a;
         }
@@ -151,7 +202,7 @@ static InstPayload *songs(const InstPackSlice *slice, const uint8_t *data, size_
         size_t a = word(row), b = word(row + 4), end = word(row + 8);
         if (a >= b || b >= end || end > slice->size - base)
             goto fail;
-        list[(*count)++] = (InstPayload){base + a, end - a, "sequence"};
+        list[(*count)++] = (InstPayload){.start = base + a, .size = end - a, .kind = "sequence"};
     }
     return list;
 fail:
@@ -193,6 +244,24 @@ InstPayload *inst_payloads(const InstPackSlice *slice, const uint8_t *data, size
         list[used++] = list[i];
     }
     *count = used;
+    /* An image and its palette find each other by place now that the list is in order. */
+    for (size_t i = 0; i < *count; ++i) {
+        if (strcmp(list[i].kind, "image"))
+            continue;
+        if (!list[i].colors) {
+            list[i].partner = (size_t)-1;
+            continue;
+        }
+        size_t j = 0;
+        while (j < *count && (list[j].start != list[i].partner || strcmp(list[j].kind, "image_palette")))
+            ++j;
+        if (j == *count) {
+            free(list);
+            return NULL;
+        }
+        list[i].partner = j;
+        list[j].partner = i;
+    }
     if (!strcmp(slice->name, "audio"))
         return songs(slice, data, available, list, count);
     return list;

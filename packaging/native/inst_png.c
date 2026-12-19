@@ -1,0 +1,495 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "packaging/native/inst_png.h"
+#include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
+
+size_t inst_png_stride(uint32_t width, unsigned depth, unsigned type) {
+    size_t channels;
+    if (!width || width > INST_PNG_MAX_SIDE)
+        return 0;
+    if ((type == INST_PNG_GRAY || type == INST_PNG_INDEXED) && (depth == 4 || depth == 8))
+        channels = 1;
+    else if (type == INST_PNG_RGB && depth == 8)
+        channels = 3;
+    else if (type == INST_PNG_RGBA && depth == 8)
+        channels = 4;
+    else
+        return 0;
+    return ((size_t)width * channels * depth + 7) / 8;
+}
+
+static uint32_t crc32_of(const uint8_t *a, size_t an, const uint8_t *b, size_t bn) {
+    static const uint32_t table[16] = {0x00000000, 0x1db71064, 0x3b6e20c8, 0x26d930ac, 0x76dc4190, 0x6b6b51f4,
+                                       0x4db26158, 0x5005713c, 0xedb88320, 0xf00f9344, 0xd6d6a3e8, 0xcb61b38c,
+                                       0x9b64c2b0, 0x86d3d2d4, 0xa00ae278, 0xbdbdf21c};
+    uint32_t crc = 0xffffffffu;
+    for (int part = 0; part < 2; ++part) {
+        const uint8_t *p = part ? b : a;
+        size_t n = part ? bn : an;
+        for (size_t i = 0; i < n; ++i) {
+            crc = table[(crc ^ p[i]) & 15] ^ (crc >> 4);
+            crc = table[(crc ^ (p[i] >> 4)) & 15] ^ (crc >> 4);
+        }
+    }
+    return ~crc;
+}
+
+static uint32_t adler32_of(const uint8_t *p, size_t n) {
+    uint32_t a = 1, b = 0;
+    for (size_t i = 0; i < n; ++i) {
+        a = (a + p[i]) % 65521;
+        b = (b + a) % 65521;
+    }
+    return b << 16 | a;
+}
+
+static void put32(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)(v >> 24);
+    p[1] = (uint8_t)(v >> 16);
+    p[2] = (uint8_t)(v >> 8);
+    p[3] = (uint8_t)v;
+}
+
+static uint32_t get32(const uint8_t *p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+/* One chunk at p: length, type, data, CRC. Returns the end. */
+static uint8_t *put_chunk(uint8_t *p, const char *type, const uint8_t *data, size_t length) {
+    put32(p, (uint32_t)length);
+    memcpy(p + 4, type, 4);
+    if (length)
+        memcpy(p + 8, data, length);
+    put32(p + 8 + length, crc32_of(p + 4, 4 + length, NULL, 0));
+    return p + 12 + length;
+}
+
+int inst_png_write(const InstPng *png, uint8_t **out, size_t *size) {
+    *out = NULL;
+    *size = 0;
+    size_t stride = inst_png_stride(png->width, png->depth, png->type);
+    if (!stride || stride != png->stride || !png->height || png->height > INST_PNG_MAX_SIDE || !png->rows)
+        return -1;
+    if (png->type == INST_PNG_INDEXED) {
+        if (!png->palette_count || png->palette_count > (size_t)1 << png->depth || png->alpha_count > png->palette_count)
+            return -1;
+    } else if (png->palette_count || png->alpha_count) {
+        return -1;
+    }
+    if (png->extra_size > INST_PNG_MAX_EXTRA || (png->extra_size && !png->extra))
+        return -1;
+    size_t raw = (stride + 1) * png->height;
+    size_t blocks = (raw + 65534) / 65535;
+    size_t z = 2 + raw + 5 * blocks + 4;
+    uint8_t *zlib = malloc(z);
+    if (!zlib)
+        return -1;
+    uint8_t *q = zlib;
+    *q++ = 0x78;
+    *q++ = 0x01;
+    uint8_t *flat = malloc(raw);
+    if (!flat) {
+        free(zlib);
+        return -1;
+    }
+    for (uint32_t y = 0; y < png->height; ++y) {
+        flat[y * (stride + 1)] = 0;
+        memcpy(flat + y * (stride + 1) + 1, png->rows + y * stride, stride);
+    }
+    for (size_t at = 0; at < raw;) {
+        size_t n = raw - at < 65535 ? raw - at : 65535;
+        *q++ = at + n == raw;
+        *q++ = (uint8_t)n;
+        *q++ = (uint8_t)(n >> 8);
+        *q++ = (uint8_t)~n;
+        *q++ = (uint8_t)(~n >> 8);
+        memcpy(q, flat + at, n);
+        q += n;
+        at += n;
+    }
+    put32(q, adler32_of(flat, raw));
+    free(flat);
+    size_t total = 8 + 25 + (png->palette_count ? 12 + 3 * png->palette_count : 0) +
+                   (png->alpha_count ? 12 + png->alpha_count : 0) + (png->extra_size ? 12 + png->extra_size : 0) +
+                   12 + z + 12;
+    uint8_t *file = malloc(total);
+    if (!file) {
+        free(zlib);
+        return -1;
+    }
+    static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
+    memcpy(file, signature, 8);
+    uint8_t header[13];
+    put32(header, png->width);
+    put32(header + 4, png->height);
+    header[8] = png->depth;
+    header[9] = png->type;
+    header[10] = header[11] = header[12] = 0;
+    uint8_t *p = put_chunk(file + 8, "IHDR", header, 13);
+    if (png->palette_count)
+        p = put_chunk(p, "PLTE", png->palette, 3 * png->palette_count);
+    if (png->alpha_count)
+        p = put_chunk(p, "tRNS", png->alpha, png->alpha_count);
+    if (png->extra_size)
+        p = put_chunk(p, "rwPd", png->extra, png->extra_size);
+    p = put_chunk(p, "IDAT", zlib, z);
+    p = put_chunk(p, "IEND", NULL, 0);
+    free(zlib);
+    *out = file;
+    *size = (size_t)(p - file);
+    return 0;
+}
+
+typedef struct {
+    const uint8_t *in;
+    size_t in_size, in_at;
+    unsigned bit_buffer, bit_count;
+    uint8_t *out;
+    size_t out_size, out_at;
+} Inflate;
+
+typedef struct {
+    short count[16];
+    short symbol[288];
+} Huffman;
+
+static int bits(Inflate *s, unsigned need) {
+    unsigned long value = s->bit_buffer;
+    while (s->bit_count < need) {
+        if (s->in_at == s->in_size)
+            return -1;
+        value |= (unsigned long)s->in[s->in_at++] << s->bit_count;
+        s->bit_count += 8;
+    }
+    s->bit_buffer = (unsigned)(value >> need);
+    s->bit_count -= need;
+    return (int)(value & ((1ul << need) - 1));
+}
+
+static int decode(Inflate *s, const Huffman *h) {
+    int code = 0, first = 0, index = 0;
+    for (int len = 1; len <= 15; ++len) {
+        int bit = bits(s, 1);
+        if (bit < 0)
+            return -1;
+        code |= bit;
+        int count = h->count[len];
+        if (code - count < first)
+            return h->symbol[index + (code - first)];
+        index += count;
+        first += count;
+        first <<= 1;
+        code <<= 1;
+    }
+    return -2;
+}
+
+/* Builds a canonical code from the symbols' lengths. 0 for a complete code, > 0 for an incomplete one, < 0 for an
+ * over subscribed one. */
+static int construct(Huffman *h, const short *length, int n) {
+    short offsets[16];
+    for (int len = 0; len <= 15; ++len)
+        h->count[len] = 0;
+    for (int symbol = 0; symbol < n; ++symbol)
+        h->count[length[symbol]]++;
+    if (h->count[0] == n)
+        return 0;
+    int left = 1;
+    for (int len = 1; len <= 15; ++len) {
+        left <<= 1;
+        left -= h->count[len];
+        if (left < 0)
+            return left;
+    }
+    offsets[1] = 0;
+    for (int len = 1; len < 15; ++len)
+        offsets[len + 1] = (short)(offsets[len] + h->count[len]);
+    for (int symbol = 0; symbol < n; ++symbol)
+        if (length[symbol])
+            h->symbol[offsets[length[symbol]]++] = (short)symbol;
+    return left;
+}
+
+static int codes(Inflate *s, const Huffman *lengths, const Huffman *distances) {
+    static const short length_base[29] = {3,  4,  5,  6,  7,  8,  9,  10, 11,  13,  15,  17,  19,  23, 27,
+                                          31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+    static const short length_extra[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+                                           2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+    static const short distance_base[30] = {1,   2,   3,   4,   5,   7,    9,    13,   17,   25,
+                                            33,  49,  65,  97,  129, 193,  257,  385,  513,  769,
+                                            1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+    static const short distance_extra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
+                                             6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+    for (;;) {
+        int symbol = decode(s, lengths);
+        if (symbol < 0)
+            return -1;
+        if (symbol < 256) {
+            if (s->out_at == s->out_size)
+                return -1;
+            s->out[s->out_at++] = (uint8_t)symbol;
+        } else if (symbol == 256) {
+            return 0;
+        } else {
+            symbol -= 257;
+            if (symbol >= 29)
+                return -1;
+            int extra = bits(s, (unsigned)length_extra[symbol]);
+            if (extra < 0)
+                return -1;
+            size_t length = (size_t)(length_base[symbol] + extra);
+            symbol = decode(s, distances);
+            if (symbol < 0 || symbol >= 30)
+                return -1;
+            extra = bits(s, (unsigned)distance_extra[symbol]);
+            if (extra < 0)
+                return -1;
+            size_t distance = (size_t)(distance_base[symbol] + extra);
+            if (distance > s->out_at || length > s->out_size - s->out_at)
+                return -1;
+            for (size_t i = 0; i < length; ++i, ++s->out_at)
+                s->out[s->out_at] = s->out[s->out_at - distance];
+        }
+    }
+}
+
+static int stored(Inflate *s) {
+    s->bit_buffer = 0;
+    s->bit_count = 0;
+    if (s->in_size - s->in_at < 4)
+        return -1;
+    unsigned len = s->in[s->in_at] | (unsigned)s->in[s->in_at + 1] << 8;
+    unsigned inverse = s->in[s->in_at + 2] | (unsigned)s->in[s->in_at + 3] << 8;
+    s->in_at += 4;
+    if (len != (~inverse & 0xffffu) || len > s->in_size - s->in_at || len > s->out_size - s->out_at)
+        return -1;
+    memcpy(s->out + s->out_at, s->in + s->in_at, len);
+    s->in_at += len;
+    s->out_at += len;
+    return 0;
+}
+
+static int fixed(Inflate *s) {
+    Huffman lengths, distances;
+    short length[288];
+    int symbol = 0;
+    for (; symbol < 144; ++symbol)
+        length[symbol] = 8;
+    for (; symbol < 256; ++symbol)
+        length[symbol] = 9;
+    for (; symbol < 280; ++symbol)
+        length[symbol] = 7;
+    for (; symbol < 288; ++symbol)
+        length[symbol] = 8;
+    construct(&lengths, length, 288);
+    for (symbol = 0; symbol < 30; ++symbol)
+        length[symbol] = 5;
+    construct(&distances, length, 30);
+    return codes(s, &lengths, &distances);
+}
+
+static int dynamic(Inflate *s) {
+    static const short order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+    short length[320];
+    Huffman lengths, distances;
+    int nlen = bits(s, 5), ndist = bits(s, 5), ncode = bits(s, 4);
+    if (nlen < 0 || ndist < 0 || ncode < 0)
+        return -1;
+    nlen += 257;
+    ndist += 1;
+    ncode += 4;
+    if (nlen > 286 || ndist > 30)
+        return -1;
+    int index = 0;
+    for (; index < ncode; ++index) {
+        int value = bits(s, 3);
+        if (value < 0)
+            return -1;
+        length[order[index]] = (short)value;
+    }
+    for (; index < 19; ++index)
+        length[order[index]] = 0;
+    if (construct(&lengths, length, 19) != 0)
+        return -1;
+    index = 0;
+    while (index < nlen + ndist) {
+        int symbol = decode(s, &lengths);
+        if (symbol < 0)
+            return -1;
+        if (symbol < 16) {
+            length[index++] = (short)symbol;
+        } else {
+            int previous = 0, repeat;
+            if (symbol == 16) {
+                if (!index)
+                    return -1;
+                previous = length[index - 1];
+                repeat = bits(s, 2);
+                if (repeat >= 0)
+                    repeat += 3;
+            } else if (symbol == 17) {
+                repeat = bits(s, 3);
+                if (repeat >= 0)
+                    repeat += 3;
+            } else {
+                repeat = bits(s, 7);
+                if (repeat >= 0)
+                    repeat += 11;
+            }
+            if (repeat < 0 || index + repeat > nlen + ndist)
+                return -1;
+            while (repeat--)
+                length[index++] = (short)previous;
+        }
+    }
+    if (!length[256])
+        return -1;
+    int error = construct(&lengths, length, nlen);
+    if (error < 0 || (error > 0 && nlen - lengths.count[0] != 1))
+        return -1;
+    error = construct(&distances, length + nlen, ndist);
+    if (error < 0 || (error > 0 && ndist - distances.count[0] != 1))
+        return -1;
+    return codes(s, &lengths, &distances);
+}
+
+/* A zlib stream into out, which it must fill exactly. */
+static int inflate_zlib(const uint8_t *in, size_t in_size, uint8_t *out, size_t out_size) {
+    if (in_size < 6 || (in[0] & 15) != 8 || (in[0] >> 4) > 7 || ((unsigned)in[0] << 8 | in[1]) % 31 || (in[1] & 0x20))
+        return -1;
+    Inflate s = {in + 2, in_size - 2, 0, 0, 0, out, out_size, 0};
+    int last;
+    do {
+        last = bits(&s, 1);
+        int type = bits(&s, 2);
+        if (last < 0 || type < 0)
+            return -1;
+        int error = type == 0 ? stored(&s) : type == 1 ? fixed(&s) : type == 2 ? dynamic(&s) : -1;
+        if (error)
+            return -1;
+    } while (!last);
+    if (s.out_at != out_size || in_size - 2 - s.in_at != 4)
+        return -1;
+    return adler32_of(out, out_size) == get32(in + 2 + s.in_at) ? 0 : -1;
+}
+
+static int paeth(int a, int b, int c) {
+    int p = a + b - c, pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+
+/* Undoes the filters in place: rows of 1 filter byte then stride bytes, into the rows of the image. */
+static int unfilter(const uint8_t *raw, uint8_t *rows, size_t stride, uint32_t height, size_t bpp) {
+    for (uint32_t y = 0; y < height; ++y) {
+        const uint8_t *in = raw + y * (stride + 1);
+        uint8_t *row = rows + y * stride;
+        const uint8_t *up = y ? row - stride : NULL;
+        if (in[0] > 4)
+            return -1;
+        for (size_t x = 0; x < stride; ++x) {
+            int left = x >= bpp ? row[x - bpp] : 0, above = up ? up[x] : 0, corner = up && x >= bpp ? up[x - bpp] : 0;
+            int predictor = in[0] == 0 ? 0 : in[0] == 1 ? left : in[0] == 2 ? above : in[0] == 3 ? (left + above) / 2
+                                                                                                  : paeth(left, above, corner);
+            row[x] = (uint8_t)(in[x + 1] + predictor);
+        }
+    }
+    return 0;
+}
+
+void inst_png_free(InstPng *png) {
+    if (png) {
+        free(png->rows);
+        *png = (InstPng){0};
+    }
+}
+
+int inst_png_read(const uint8_t *bytes, size_t size, InstPng *png) {
+    static const uint8_t signature[8] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
+    *png = (InstPng){0};
+    uint8_t *idat = NULL, *raw = NULL;
+    size_t idat_size = 0;
+    int result = -1;
+    bool header = false, data = false, ended = false, data_over = false, have_palette = false;
+    if (size < 8 || memcmp(bytes, signature, 8))
+        goto done;
+    size_t at = 8;
+    while (at < size && !ended) {
+        if (size - at < 12)
+            goto done;
+        uint32_t length = get32(bytes + at);
+        const uint8_t *type = bytes + at + 4, *body = bytes + at + 8;
+        if (length > size - at - 12 || get32(body + length) != crc32_of(type, 4, body, length))
+            goto done;
+        at += 12 + (size_t)length;
+        if (!header) {
+            if (memcmp(type, "IHDR", 4) || length != 13)
+                goto done;
+            png->width = get32(body);
+            png->height = get32(body + 4);
+            png->depth = body[8];
+            png->type = body[9];
+            png->stride = png->width > INST_PNG_MAX_SIDE ? 0 : inst_png_stride(png->width, png->depth, png->type);
+            if (!png->stride || !png->height || png->height > INST_PNG_MAX_SIDE || body[10] || body[11] || body[12])
+                goto done;
+            header = true;
+        } else if (!memcmp(type, "IDAT", 4)) {
+            if (data_over || (png->type == INST_PNG_INDEXED && !have_palette))
+                goto done;
+            uint8_t *more = realloc(idat, idat_size + length + 1);
+            if (!more)
+                goto done;
+            idat = more;
+            memcpy(idat + idat_size, body, length);
+            idat_size += length;
+            data = true;
+        } else {
+            if (data)
+                data_over = true;
+            if (!memcmp(type, "IEND", 4)) {
+                if (length)
+                    goto done;
+                ended = true;
+            } else if (!memcmp(type, "PLTE", 4)) {
+                if (png->type != INST_PNG_INDEXED || have_palette || data || !length || length % 3 ||
+                    length > 3u << png->depth)
+                    goto done;
+                memcpy(png->palette, body, length);
+                png->palette_count = length / 3;
+                have_palette = true;
+            } else if (!memcmp(type, "tRNS", 4)) {
+                if (png->type != INST_PNG_INDEXED || !have_palette || data || png->alpha_count || !length ||
+                    length > png->palette_count)
+                    goto done;
+                memcpy(png->alpha, body, length);
+                png->alpha_count = length;
+            } else if (!memcmp(type, "rwPd", 4)) {
+                if (png->extra || data || !length || length > INST_PNG_MAX_EXTRA)
+                    goto done;
+                png->extra = malloc(length);
+                if (!png->extra)
+                    goto done;
+                memcpy(png->extra, body, length);
+                png->extra_size = length;
+            } else if (!(type[0] & 0x20)) {
+                goto done; /* a critical chunk this reader does not know */
+            }
+        }
+    }
+    if (!header || !data || !ended || at != size || (png->type == INST_PNG_INDEXED && !have_palette))
+        goto done;
+    size_t raw_size = (png->stride + 1) * png->height;
+    raw = malloc(raw_size);
+    png->rows = malloc(png->stride * png->height);
+    if (!raw || !png->rows || inflate_zlib(idat, idat_size, raw, raw_size) ||
+        unfilter(raw, png->rows, png->stride, png->height, png->type == INST_PNG_INDEXED || png->type == INST_PNG_GRAY ? 1
+                                                         : png->type == INST_PNG_RGB ? 3 : 4))
+        goto done;
+    result = 0;
+done:
+    free(idat);
+    free(raw);
+    if (result)
+        inst_png_free(png);
+    return result;
+}

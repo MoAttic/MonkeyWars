@@ -92,7 +92,7 @@ if [ "$mode" != package ]; then
                     -DRAGE_DECOMP_ROM=) ;;
         esac
         configure=(cmake -S "$root" -B "$native-$abi" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
-            -DRAGE_ANDROID=ON -DRAGE_PROFILE="$profile" -DCMAKE_TOOLCHAIN_FILE="$root/cmake/toolchains/android-ndk.cmake"
+            -DRAGE_ANDROID=ON -DRAGE_LINKER=lld -DRAGE_THIN_LTO=ON -DRAGE_PROFILE="$profile" -DCMAKE_TOOLCHAIN_FILE="$root/cmake/toolchains/android-ndk.cmake"
             -DANDROID_NDK="$ndk" -DANDROID_ABI="$abi" "-DRAGE_DEPS_DIR=${RAGE_DEPS_DIR:-}" "${game[@]}")
         if [ -n "${RAGE_DEPS_DIR:-}" ]; then
             case "${RAGE_DEPS_OFFLINE:-1}" in

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# android job: SDK/NDK 27.2 (installed into ANDROID_HOME when missing), the APK from packaging/android/build.sh
+# android job: SDK/NDK r29 with its Clang and lld (installed into ANDROID_HOME when missing), the APK from packaging/android/build.sh
 # (android/build.sh until the format move), 16 KiB zipalign check, and the signed copy in $CI_OUT/android.
 # CI_ANDROID_ABIS: ABIs to build. Default is the 64-bit game (arm64-v8a, x86_64).
 #
@@ -44,7 +44,7 @@ export ANDROID_HOME=${ANDROID_HOME:-$HOME/android-sdk}
 abis=${CI_ANDROID_ABIS:-arm64-v8a x86_64}
 
 install_sdk() {
-    if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ] || [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ]; then
+    if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ] || [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ]; then
         sm=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1 || true)
         [ -n "$sm" ] || sm=$(command -v sdkmanager || true)
         if [ -z "$sm" ]; then
@@ -55,12 +55,12 @@ install_sdk() {
             sm=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
         fi
         yes | "$sm" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-        "$sm" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" >/dev/null
+        "$sm" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865" >/dev/null
     fi
 }
 stage sdk install_sdk
 stage apk-tests sh packaging/android/tests/run_tests.sh
-export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
 bt=$ANDROID_HOME/build-tools/35.0.0
 
 build=packaging/android/build.sh

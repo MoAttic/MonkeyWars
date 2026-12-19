@@ -182,6 +182,8 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
             libasound2-dev libpulse-dev libdbus-1-dev libudev-dev libdrm-dev libgbm-dev zlib1g-dev
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
       - name: Build, test, and pack Linux portable archive
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -250,6 +252,8 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             cmake ninja-build gcc g++ gcc-multilib gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
             pkg-config jq unzip
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
       - name: Build, test, and pack Windows portable zip
         env:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
@@ -315,10 +319,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: |
-            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+            ${{ env.ANDROID_HOME }}/ndk/29.0.14206865
             ${{ env.ANDROID_HOME }}/platforms/android-35
             ${{ env.ANDROID_HOME }}/build-tools/35.0.0
-          key: android-sdk-v1-p35-bt35.0.0-ndk27.2.12479018
+          key: android-sdk-v1-p35-bt35.0.0-ndk29.0.14206865
       - name: Install Android build dependencies and SDK
         run: |
           set -eu
@@ -338,10 +342,10 @@ jobs:
             # shellcheck disable=SC2086
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
           fi
-          if [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+          if [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
             SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
             (yes || true) | "$SDKM" --licenses >/dev/null
-            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
           fi
       - name: Build Android native libraries
         env:
@@ -355,7 +359,7 @@ jobs:
           export CCACHE_COMPILERCHECK='%compiler% --version'
           export RAGE_DEPS_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           mkdir -p "$CCACHE_DIR" "$RAGE_DEPS_DIR"
           out="$RUNNER_TEMP/android"
           bash packaging/android/build.sh --native-only --abis "$ABI" --out "$out"
@@ -394,10 +398,10 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: |
-            ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+            ${{ env.ANDROID_HOME }}/ndk/29.0.14206865
             ${{ env.ANDROID_HOME }}/platforms/android-35
             ${{ env.ANDROID_HOME }}/build-tools/35.0.0
-          key: android-sdk-v1-p35-bt35.0.0-ndk27.2.12479018
+          key: android-sdk-v1-p35-bt35.0.0-ndk29.0.14206865
       - uses: actions/download-artifact@v8
         with:
           pattern: android-native-*
@@ -415,10 +419,10 @@ jobs:
             # shellcheck disable=SC2086
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $need
           fi
-          if [ ! -d "$ANDROID_HOME/ndk/27.2.12479018" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+          if [ ! -d "$ANDROID_HOME/ndk/29.0.14206865" ] || [ ! -d "$ANDROID_HOME/platforms/android-35" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
             SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
             (yes || true) | "$SDKM" --licenses >/dev/null
-            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+            "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
           fi
       - name: Run Android packaging tests
         run: sh packaging/android/tests/run_tests.sh
@@ -432,7 +436,7 @@ jobs:
           RAGE_PACKAGE_VERSION: ${{ needs.prepare.outputs.package_version }}
         run: |
           set -eu
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"
           bt="$ANDROID_HOME/build-tools/35.0.0"
           out="$RUNNER_TEMP/android"
           mkdir -p dist

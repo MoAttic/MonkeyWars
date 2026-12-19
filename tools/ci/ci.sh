@@ -73,7 +73,11 @@ if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&
     sha=$(git rev-parse --short=7 HEAD)
     ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
 fi
-# The game image link keeps the default linker: lld rejects -Ttext-segment. Pass -DRAGE_LINKER=NAME to try another.
+# The preset builds the game with the newest Clang, links it with lld and runs Release ThinLTO. Guest FPU trap units
+# keep vectorization and LTO off (RAGE_GUEST_TRAP_FLAGS). clang, ld.lld and llvm-ar must be on PATH.
+for tool in clang clang++ ld.lld llvm-ar llvm-ranlib; do
+    command -v "$tool" > /dev/null 2>&1 || { echo "ci: $tool is not on PATH, run tools/ci/install-llvm.sh" >&2; exit 1; }
+done
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"

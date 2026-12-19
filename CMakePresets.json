@@ -49,8 +49,22 @@
       }
     },
     {
+      "name": "clang-lld-thinlto",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "Release",
+        "RAGE_LINKER": "lld",
+        "RAGE_THIN_LTO": "ON"
+      }
+    },
+    {
       "name": "linux-x86_64-release",
-      "inherits": "linux-gcc-game-release",
+      "inherits": [
+        "clang-lld-thinlto",
+        "linux-gcc-game-release"
+      ],
       "cacheVariables": {
         "RAGE_N64COMPAT_M32": "OFF"
       }
@@ -137,6 +151,8 @@
       "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-i686.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "RAGE_LINKER": "lld",
+        "RAGE_THIN_LTO": "ON",
         "RAGE_N64COMPAT_M32": "ON",
         "RAGE_N64COMPAT_ONLY": "ON",
         "RAGE_DECOMP_SRC": "ON",

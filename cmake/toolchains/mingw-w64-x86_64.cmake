@@ -1,18 +1,30 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Cross-compile for Windows x64 with mingw-w64 (posix threads variant), static SDL3, from Linux:
+# Cross-compile for Windows x64 with Clang and lld against the mingw-w64 runtime (posix threads variant), static SDL3,
+# from Linux. Clang, lld and llvm-ar come from the LLVM release on PATH (tools/ci/install-llvm.sh):
 #   cmake -S . -B build/win64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw-w64-x86_64.cmake
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR x86_64)
 set(RAGE_MINGW_TRIPLE x86_64-w64-mingw32)
-set(CMAKE_C_COMPILER ${RAGE_MINGW_TRIPLE}-gcc-posix)
-set(CMAKE_CXX_COMPILER ${RAGE_MINGW_TRIPLE}-g++-posix)
+set(CMAKE_C_COMPILER clang)
+set(CMAKE_CXX_COMPILER clang++)
+set(CMAKE_C_COMPILER_TARGET ${RAGE_MINGW_TRIPLE})
+set(CMAKE_CXX_COMPILER_TARGET ${RAGE_MINGW_TRIPLE})
 set(CMAKE_RC_COMPILER ${RAGE_MINGW_TRIPLE}-windres)
+# The mingw gcc packages ship a win32 and a posix threads variant side by side. Clang takes the newest directory, the
+# win32 one, unless told which gcc installation to use: the game needs the posix runtime (std::thread, winpthreads).
+file(GLOB rage_mingw_gcc_dirs "/usr/lib/gcc/${RAGE_MINGW_TRIPLE}/*-posix")
+list(SORT rage_mingw_gcc_dirs)
+set(rage_mingw_flags)
+if(rage_mingw_gcc_dirs)
+    list(GET rage_mingw_gcc_dirs -1 rage_mingw_gcc_dir)
+    set(rage_mingw_flags "--gcc-install-dir=${rage_mingw_gcc_dir}")
+endif()
 set(CMAKE_FIND_ROOT_PATH /usr/${RAGE_MINGW_TRIPLE})
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
-set(CMAKE_C_FLAGS_INIT "-static-libgcc")
-set(CMAKE_CXX_FLAGS_INIT "-static-libgcc -static-libstdc++")
+set(CMAKE_C_FLAGS_INIT "-static-libgcc ${rage_mingw_flags}")
+set(CMAKE_CXX_FLAGS_INIT "-static-libgcc -static-libstdc++ ${rage_mingw_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -static-libgcc")
 # Console programs (n64lint, tests) run under wine when it is installed.
 if(EXISTS /usr/lib/wine/wine64)

@@ -16,7 +16,7 @@ printf 'deb [signed-by=/etc/apt/keyrings/apt.llvm.org.gpg] https://apt.llvm.org/
     "$codename" "$codename" "$version" | $sudo tee /etc/apt/sources.list.d/llvm-toolchain.list > /dev/null
 $sudo apt-get update
 $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    "clang-$version" "libclang-$version-dev" "lld-$version"
+    "clang-$version" "libclang-$version-dev" "lld-$version" "llvm-$version"
 bin=/usr/lib/llvm-$version/bin
 "$bin/clang" --version
 "$bin/ld.lld" --version

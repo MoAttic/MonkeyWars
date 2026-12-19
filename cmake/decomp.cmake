@@ -682,6 +682,10 @@ function(rage_game target install)
         set(harness_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/harness")
         target_sources(${target} PRIVATE "${harness_dir}/harness.c" "${harness_dir}/harness_catalog.c"
             "${harness_dir}/harness_script.c" "${harness_dir}/harness_stats.c" "${decomp_adapter}/replay_boot_off.c")
+        # The native shadow of a harness run (N64C_NATIVE_SHADOW=1): the standalone backend beside the interpreter.
+        if(TARGET rw_renderer AND TARGET rw_platform AND NOT RAGE_N64COMPAT_ONLY AND NOT ANDROID)
+            target_sources(${target} PRIVATE "${harness_dir}/native_shadow_host.c")
+        endif()
         if(WIN32)
             target_link_libraries(${target} PRIVATE psapi)
         endif()

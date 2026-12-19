@@ -8,6 +8,15 @@ if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_sched_glue)
     add_test(NAME n64c_sched_glue COMMAND n64c_test_sched_glue)
     set_tests_properties(n64c_sched_glue PROPERTIES TIMEOUT 10 LABELS "unit;install")
 endif()
+# The Machine Console Frame layout over every window shape, pure C with nothing to link.
+if(BUILD_TESTING AND NOT TARGET n64c_test_console_frame)
+    add_executable(n64c_test_console_frame tests/test_console_frame.c code/ui/n64c_console_frame.c)
+    target_include_directories(n64c_test_console_frame PRIVATE code tests)
+    target_link_libraries(n64c_test_console_frame PRIVATE m)
+    target_compile_options(n64c_test_console_frame PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME n64c_console_frame COMMAND n64c_test_console_frame)
+    set_tests_properties(n64c_console_frame PROPERTIES TIMEOUT 10 LABELS "unit;install")
+endif()
 # The native options pages against mocked game menu code and the real settings seam.
 if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_native_options)
     add_executable(n64c_test_native_options tests/test_native_options.c code/ui/native_options_video_adv.c

@@ -523,7 +523,7 @@ int main(int argc, char** argv)
                 *height = 4;
                 return R_RegisterTexture(4, 4, rgba);
             },
-            nullptr};
+            nullptr, 0, 0};
         // The commands of one mesh list, ending with G_ENDDL. tris are index triples into the loaded vertices.
         auto mesh_list = [&](const std::vector<Vert>& verts, const std::vector<std::array<int, 3>>& tris,
                              const Style& style = Style()) {

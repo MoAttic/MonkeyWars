@@ -19,8 +19,13 @@ version_split='(^|[^A-Za-z0-9_])VERSION_[A-Z0-9_]+'
 big_endian='(^|[^A-Za-z0-9_])(__BIG_ENDIAN__|__ORDER_BIG_ENDIAN__|_MIPSEB|__MIPSEB|__MIPSEB__|[A-Z0-9_]*BIG_?ENDIAN[A-Z0-9_]*|TARGET_N64|N64_BE)([^A-Za-z0-9_]|$)'
 fail=0
 for sha in $commits; do
-    for path in $(git diff-tree -r -M --no-commit-id --name-only --diff-filter=A "$sha" -- code); do
+    # No pathspec here: it would hide the other side of a rename, and a moved file is not a new one.
+    for path in $(git diff-tree -r -M --no-commit-id --name-only --diff-filter=A "$sha"); do
         [ -f "$path" ] || continue
+        case "$path" in
+            code/*) ;;
+            *) continue ;;
+        esac
         case "$path" in
             *.c | *.h | *.cc | *.cpp | *.hpp)
                 hits=$(grep -nE '^[[:space:]]*#' "$path" | grep -E "$version_split|$big_endian" || true) ;;

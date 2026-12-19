@@ -112,10 +112,11 @@ check_file() {
 
 fail=0
 for sha in $commits; do
-    for path in $(git diff-tree -r -M --no-commit-id --name-only --diff-filter=A "$sha" -- code); do
+    # No pathspec here: it would hide the other side of a rename, and a moved file is not a new one.
+    for path in $(git diff-tree -r -M --no-commit-id --name-only --diff-filter=A "$sha"); do
         [ -f "$path" ] || continue
         case "$path" in
-            *.c) check_file "$path" || fail=1 ;;
+            code/*.c) check_file "$path" || fail=1 ;;
         esac
     done
 done

@@ -123,6 +123,12 @@ int NoSummary(int a) {
 }'
 expect_fail "a missing summary" "no summary line"
 
+git mv code/new/nodoc.c code/old/moved.c
+git commit -q -m "refactor: move a file"
+CI_COMMITS=$(git rev-parse HEAD)
+export CI_COMMITS
+expect_ok "a moved file"
+
 printf 'int old(int a) {\n    return a + 1;\n}\n' > code/old/old.c
 git add -A
 git commit -q -m "fix: edit an old file"

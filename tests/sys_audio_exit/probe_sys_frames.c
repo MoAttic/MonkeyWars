@@ -17,6 +17,28 @@ int main(void) {
     }
     uint64_t t1 = Sys_Nanoseconds();
     printf("probe: init %llu ms\n", (unsigned long long)((t1 - t0) / 1000000u));
+    /* The last frame of the prewarm is a full bar on black: gold in the bar, black above it. */
+    bool bar_ok = false;
+    if (Sys_CaptureFrame("sys_prewarm_bar.ppm")) {
+        FILE *file = fopen("sys_prewarm_bar.ppm", "rb");
+        unsigned w = 0, h = 0, top = 0;
+        if (file && fscanf(file, "P6 %u %u %u", &w, &h, &top) == 3 && fgetc(file) != EOF && w > 0 && h > 0) {
+            unsigned char *rgb = malloc((size_t)w * h * 3u);
+            if (rgb && fread(rgb, 3, (size_t)w * h, file) == (size_t)w * h) {
+                const unsigned char *bar = rgb + ((size_t)(h - h * 8 / 100 - 8) * w + w / 2) * 3u;
+                const unsigned char *backdrop = rgb + ((size_t)(h / 4) * w + w / 2) * 3u;
+                bar_ok = bar[0] > 200 && bar[1] > 120 && bar[2] < 120 && !backdrop[0] && !backdrop[1] && !backdrop[2];
+                printf("probe: bar pixel %u %u %u, backdrop %u %u %u\n", bar[0], bar[1], bar[2], backdrop[0], backdrop[1],
+                       backdrop[2]);
+            }
+            free(rgb);
+        }
+        if (file)
+            fclose(file);
+        remove("sys_prewarm_bar.ppm");
+    }
+    if (!bar_ok)
+        puts("probe: FAIL, the prewarm did not leave a full gold bar on black");
     const uint8_t pixels[] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
     const R_Texture texture = {.width = 2, .height = 2, .rgba8 = pixels};
     const R_Vertex vertices[] = {
@@ -33,7 +55,7 @@ int main(void) {
                          .textures = &texture, .texture_count = 1, .materials = materials, .material_count = 1,
                          .batches = batches, .batch_count = 1};
     t0 = Sys_Nanoseconds();
-    bool ok = Sys_SetRenderResources(&mesh); /* the init above already prewarmed every state: see the log line */
+    bool ok = bar_ok && Sys_SetRenderResources(&mesh); /* init prewarmed every state: see the log line */
     printf("probe: resources %llu ms\n", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
     for (unsigned frame = 0; ok && frame < 6; ++frame) {
         R_CommandList commands;

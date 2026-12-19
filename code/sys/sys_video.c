@@ -2,6 +2,7 @@
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include "sys_frame_ring.h"
+#include "sys_prewarm_bar.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
 #include "triangle_frag.h"
@@ -1408,11 +1409,28 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
     return SDL_SetGPUAllowedFramesInFlight(device, frames);
 }
 
+/* One flat rectangle of the bar, in pixels of a w by h target, as a quad whose top edge is colour `top` and foot colour
+ * `foot`. Clip space is y up, so the pixel rows are flipped. */
+static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t h, const float top[4],
+                         const float foot[4]) {
+    const float x0 = 2.0f * (float)rect.x / (float)w - 1.0f;
+    const float x1 = 2.0f * (float)((int64_t)rect.x + rect.width) / (float)w - 1.0f;
+    const float y0 = 1.0f - 2.0f * (float)rect.y / (float)h;
+    const float y1 = 1.0f - 2.0f * (float)((int64_t)rect.y + rect.height) / (float)h;
+    const float xs[4] = {x0, x1, x1, x0};
+    const float ys[4] = {y0, y0, y1, y1};
+    for (int i = 0; i < 4; ++i) {
+        out[i] = (R_Vertex){.position = {xs[i], ys[i], 0.5f}};
+        memcpy(out[i].color, i < 2 ? top : foot, 4 * sizeof(float));
+    }
+}
+
 /* Makes the pipelines of the common draw states for the current sample count, and draws each once. A software Vulkan
  * builds a state's shader when it first runs it, which on a slow core is seconds for each new state and stalls a frame
- * mid game. One frame of one pixel passes, a triangle of each winding in each state, moves that to the start. */
+ * mid game. The states are drawn in a few steps, a triangle of each winding on one pixel, and each step's frame shows
+ * the loading bar (sys_prewarm_bar.h) on black, so a slow start shows progress. A last frame shows the full bar. */
 bool Sys_PrewarmPipelines(void) {
-    if (sys_headless || !device)
+    if (sys_headless || !device || !sys_window)
         return false;
     static const bool depth[3][2] = {{true, true}, {true, false}, {false, false}};
     enum { kStates = 3 * 3 * kBlendModes };
@@ -1421,12 +1439,19 @@ bool Sys_PrewarmPipelines(void) {
             for (uint32_t blend = 0; blend <= R_BLEND_SCREEN; ++blend)
                 if (!get_pipeline(depth[d][0], depth[d][1], cull, blend))
                     return false;
-    /* Both windings, so a state that culls one side still draws the other. Clip space, covering the whole target. */
+    int window_w = 0, window_h = 0;
+    uint32_t w = 0, h = 0;
+    if (!SDL_GetWindowSizeInPixels(sys_window, &window_w, &window_h) || window_w < 1 || window_h < 1 ||
+        !render_size_for((uint32_t)window_w, (uint32_t)window_h, &w, &h))
+        return video_fail("size the prewarm frames");
+    /* Both windings, so a state that culls one side still draws the other. Clip space, covering the whole target. Black,
+     * so what shows is the backdrop. */
     static const R_Vertex vertices[6] = {
-        {.position = {-1.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}}, {.position = {3.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}},
-        {.position = {-1.0f, 3.0f, 0.5f}, .color = {1, 1, 1, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}},
-        {.position = {-1.0f, 3.0f, 0.5f}, .color = {1, 1, 1, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {1, 1, 1, 1}}};
+        {.position = {-1.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}}, {.position = {3.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}},
+        {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {-1.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}},
+        {.position = {-1.0f, 3.0f, 0.5f}, .color = {0, 0, 0, 1}},  {.position = {3.0f, -1.0f, 0.5f}, .color = {0, 0, 0, 1}}};
     static const uint32_t indices[6] = {0, 1, 2, 3, 4, 5};
+    static const uint32_t quad_indices[6] = {0, 1, 2, 0, 2, 3};
     static const R_Material material = {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_OPAQUE};
     static const R_Batch batch = {.first_index = 0, .index_count = 6, .material_index = 0, .draw_state_index = 0};
     const R_Mesh mesh = {.vertices = vertices, .vertex_count = 6, .indices = indices, .index_count = 6,
@@ -1434,34 +1459,66 @@ bool Sys_PrewarmPipelines(void) {
     R_DrawState *states = SDL_calloc(kStates, sizeof(*states));
     if (!states)
         return video_fail("allocate prewarm states");
-    R_CommandList commands;
-    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-    R_Begin(&commands, black);
-    bool ok = true;
     size_t made = 0;
-    for (uint32_t d = 0; ok && d < 3; ++d)
-        for (uint32_t cull = 0; ok && cull <= R_CULL_BACK; ++cull)
-            for (uint32_t blend = 0; ok && blend <= R_BLEND_SCREEN; ++blend) {
-                R_DrawState *state = &states[made];
+    for (uint32_t d = 0; d < 3; ++d)
+        for (uint32_t cull = 0; cull <= R_CULL_BACK; ++cull)
+            for (uint32_t blend = 0; blend <= R_BLEND_SCREEN; ++blend) {
+                R_DrawState *state = &states[made++];
                 *state = R_DrawStateFromMaterial(&material);
                 state->depth_test = depth[d][0];
                 state->depth_write = depth[d][1];
                 state->cull_mode = cull;
                 state->blend_mode = blend;
-                R_Pass pass;
-                R_PassInit(&pass);
-                pass.clear_flags = made == 0 ? R_CLEAR_ALL : 0;
-                memcpy(pass.clear_color, black, sizeof black);
-                pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
-                pass.mesh = mesh;
-                pass.has_mesh = true;
-                pass.draw_states = state;
-                pass.draw_state_count = 1;
-                ok = R_SubmitPass(&commands, &pass);
-                ++made;
             }
-    ok = ok && Sys_Render(&commands);
-    R_Free(&commands);
+    R_DrawState flat = R_DrawStateFromMaterial(&material);
+    flat.depth_test = false;
+    flat.depth_write = false;
+    const uint32_t steps = sys_prewarm_steps(kStates);
+    bool ok = true;
+    const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    for (uint32_t step = 0; ok && step <= steps; ++step) {
+        R_Vertex track_vertices[4], fill_vertices[4];
+        const SysPrewarmBar bar = sys_prewarm_bar(w, h, step, steps);
+        prewarm_quad(track_vertices, bar.track, w, h, sys_prewarm_track, sys_prewarm_track);
+        prewarm_quad(fill_vertices, bar.fill, w, h, sys_prewarm_gold, sys_prewarm_orange);
+        R_CommandList commands;
+        R_Begin(&commands, black);
+        R_Pass clear;
+        R_PassInit(&clear);
+        clear.clear_flags = R_CLEAR_ALL;
+        memcpy(clear.clear_color, black, sizeof black);
+        ok = R_SubmitPass(&commands, &clear);
+        uint32_t first = 0, count = 0;
+        sys_prewarm_step_range(kStates, steps, step, &first, &count);
+        for (uint32_t i = 0; ok && i < count; ++i) {
+            R_Pass pass;
+            R_PassInit(&pass);
+            pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
+            pass.mesh = mesh;
+            pass.has_mesh = true;
+            pass.draw_states = &states[first + i];
+            pass.draw_state_count = 1;
+            ok = R_SubmitPass(&commands, &pass);
+        }
+        const struct {
+            R_Vertex *quad;
+            bool shown;
+        } quads[2] = {{track_vertices, bar.track.width > 0}, {fill_vertices, bar.fill.width > 0}};
+        for (int q = 0; ok && q < 2; ++q) {
+            if (!quads[q].shown)
+                continue;
+            R_Pass pass;
+            R_PassInit(&pass);
+            pass.mesh = (R_Mesh){.vertices = quads[q].quad, .vertex_count = 4, .indices = quad_indices, .index_count = 6,
+                                 .materials = &material, .material_count = 1, .batches = &batch, .batch_count = 1};
+            pass.has_mesh = true;
+            pass.draw_states = &flat;
+            pass.draw_state_count = 1;
+            ok = R_SubmitPass(&commands, &pass);
+        }
+        ok = ok && Sys_Render(&commands);
+        R_Free(&commands);
+    }
     SDL_free(states);
     return ok;
 }

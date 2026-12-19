@@ -8,8 +8,8 @@
 #include "harness_catalog.h"
 #include "harness_script.h"
 #include "harness_stats.h"
-#include "frame_rig.h"
-#include "frame.h"
+#include "harness_native.h"
+#include "harness_rig.h"
 #include "input/n64c_cont.h"
 #include "ui/n64c_menu.h"
 #include "ui/n64c_screens.h"
@@ -44,12 +44,11 @@ static struct {
     unsigned boss_kinds;
     int boss_control[HARNESS_BOSS_KINDS], boss_shield[HARNESS_BOSS_KINDS], boss_count[HARNESS_BOSS_KINDS];
     int match_was_running, match_level;
-    N64cF3dStageStats stage_begin, stage_end;
-    int stage_began, stage_ended;
+    /* The native renderer's diagnostics (harness_native.h) summed over the measured window, and the game frames at both ends of it. */
+    HarnessNativeTotals native_totals;
+    int window_began, window_ended;
+    unsigned long long frames_begin, frames_end;
     double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
-    /* --harness-pixel-check DIR: compare each picture drawn at alpha 1 with the game's own, keep the first pairs */
-    int pixel_on;
-    const char *pixel_dir;
     /* --harness-frame-hashes FILE: one line per game frame, the hash of the game's own picture, so two builds of the
      * same scenario can be compared picture for picture. */
     FILE *hash_file;
@@ -57,14 +56,6 @@ static struct {
     /* --harness-dump-frame N,DIR: write the game picture of frame N (the number the hash file counts) to DIR as a ppm */
     long long dump_frame;
     const char *dump_dir;
-    /* --harness-seal-tile-skip 0|1 and --harness-light-cull 0|1: 0 is unset, 1 is on, 2 is off. Both are on without them. */
-    int seal_skip, light_cull, switches_applied;
-    int replay_skip; /* --harness-replay-skip 0|1, set the same way: 1 on, 2 off, both on without it */
-    char draw_log[1024]; /* --harness-draw-log FILE,SKIP,FRAMES, empty without it */
-    int seal_compute;    /* --harness-seal-compute 0|1: 1 on, 2 off, off without it */
-    int seal_swap;       /* --harness-seal-swap 0|1: 1 on, 2 off, on without it */
-    unsigned long long pixel_compared, pixel_differing, pixel_static;
-    int pixel_worst;
     /* --harness-present-hashes FILE: one line per picture the window shows: its number, whether it was interpolated, the
      * game frame it shows, whether the pause menu was up and the hash of its pixels. The pictures of one game frame under
      * the pause are checked against each other (harness_frozen_note) and the report counts the ones that differ. */
@@ -92,6 +83,39 @@ static float cpu_series_storage[FRAME_CAPACITY], gpu_series_storage[FRAME_CAPACI
 
 static uint32_t frame_storage[FRAME_CAPACITY];
 static double process_cpu_ms(void);
+
+/* ---- the native renderer's diagnostics (harness_native.h) */
+
+static HarnessNativeHooks native_hooks;
+
+void harness_native_install(const HarnessNativeHooks *hooks)
+{
+    native_hooks = hooks ? *hooks : (HarnessNativeHooks){0};
+}
+
+static int harness_native_last(HarnessNativeFrame *out)
+{
+    return native_hooks.last && native_hooks.last(out);
+}
+
+static void harness_native_target_size(uint32_t *width, uint32_t *height)
+{
+    uint32_t w = 0, h = 0;
+    if (native_hooks.target_size && native_hooks.target_size(&w, &h) && w && h) *width = w, *height = h;
+}
+
+static void harness_native_add(HarnessNativeTotals *totals, const HarnessNativeFrame *frame)
+{
+    ++totals->pictures;
+    totals->frame.items += frame->items;
+    totals->frame.fills += frame->fills;
+    totals->frame.texrects += frame->texrects;
+    totals->frame.draws += frame->draws;
+    totals->frame.passes += frame->passes;
+    totals->frame.foreign += frame->foreign;
+    totals->frame.skipped_unsupported += frame->skipped_unsupported;
+    totals->frame.skipped_missing += frame->skipped_missing;
+}
 
 /* ---- options */
 
@@ -257,16 +281,6 @@ int RageHarness_Boot(int *argc, char ***argv)
         if (!strcmp(in[i], "--harness") && value) scenario = in[++i];
         else if (!strcmp(in[i], "--harness-report") && value) run.report_path = in[++i];
         else if (!strcmp(in[i], "--harness-audio-wav") && value) audio_wav = in[++i];
-        else if (!strcmp(in[i], "--harness-pixel-check") && value) run.pixel_dir = in[++i], run.pixel_on = 1;
-        else if (!strcmp(in[i], "--harness-seal-tile-skip") && value) run.seal_skip = atoi(in[++i]) ? 1 : 2;
-        else if (!strcmp(in[i], "--harness-light-cull") && value) run.light_cull = atoi(in[++i]) ? 1 : 2;
-        else if (!strcmp(in[i], "--harness-replay-skip") && value) run.replay_skip = atoi(in[++i]) ? 1 : 2;
-        else if (!strcmp(in[i], "--harness-seal-compute") && value) run.seal_compute = atoi(in[++i]) ? 1 : 2;
-        else if (!strcmp(in[i], "--harness-seal-swap") && value) run.seal_swap = atoi(in[++i]) ? 1 : 2;
-        else if (!strcmp(in[i], "--harness-draw-log") && value) {
-            /* FILE,SKIP,FRAMES: one line a draw for FRAMES frames after the first SKIP, to measure overdraw offline */
-            snprintf(run.draw_log, sizeof run.draw_log, "%s", in[++i]);
-        }
         else if (!strcmp(in[i], "--harness-frame-hashes") && value) {
             run.hash_file = fopen(in[++i], "w");
             if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
@@ -458,35 +472,16 @@ static void pad_input(int port, OSContPad *pad, void *user)
                     run.script.shot_requested = 0;
                 }
             }
-            if (!run.switches_applied && n64c_frame_f3d()) {
-                /* The report's pass times come from GPU stamps, which a played game does not take. */
-                n64c_f3d_time_passes(n64c_frame_f3d(), 1);
-                if (run.seal_skip) n64c_f3d_seal_tile_skip(n64c_frame_f3d(), run.seal_skip == 1);
-                if (run.light_cull) n64c_f3d_light_cull(n64c_frame_f3d(), run.light_cull == 1);
-                if (run.replay_skip) n64c_f3d_replay_skip(n64c_frame_f3d(), run.replay_skip == 1);
-                if (run.seal_compute) n64c_f3d_seal_compute(n64c_frame_f3d(), run.seal_compute == 1);
-                if (run.seal_swap) n64c_f3d_seal_swap(n64c_frame_f3d(), run.seal_swap == 1);
-                if (run.draw_log[0]) {
-                    char *skip_text = strchr(run.draw_log, ','), *frames_text = NULL;
-                    if (skip_text) *skip_text++ = 0;
-                    if (skip_text && (frames_text = strchr(skip_text, ','))) *frames_text++ = 0;
-                    if (!n64c_f3d_draw_log(run.draw_log, skip_text ? (unsigned)atoi(skip_text) : 0,
-                                           frames_text ? (unsigned)atoi(frames_text) : 1))
-                        fprintf(stderr, "harness: cannot write the draw log %s\n", run.draw_log);
-                    run.draw_log[0] = 0;
-                }
-                run.switches_applied = 1;
-            }
-            /* The graphics totals at both ends of the measured window, so the stage report covers only it. */
-            if (run.script.measuring && !run.stage_began) {
-                n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_begin);
+            /* The game frames and the process CPU time at both ends of the measured window. */
+            if (run.script.measuring && !run.window_began) {
+                run.frames_begin = __atomic_load_n(&run.game_frames, __ATOMIC_RELAXED);
                 run.cpu_begin = process_cpu_ms();
-                run.stage_began = 1;
+                run.window_began = 1;
             }
-            if (run.script.status != HARNESS_RUNNING && run.stage_began && !run.stage_ended) {
-                n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
+            if (run.script.status != HARNESS_RUNNING && run.window_began && !run.window_ended) {
+                run.frames_end = __atomic_load_n(&run.game_frames, __ATOMIC_RELAXED);
                 run.cpu_end = process_cpu_ms();
-                run.stage_ended = 1;
+                run.window_ended = 1;
             }
             atomic_store(&run.measuring, run.script.measuring);
             if (run.script.status != HARNESS_RUNNING) atomic_store(&run.ended, 1);
@@ -706,108 +701,23 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
-    unsigned long long tex_switch[8];
-    n64c_boot_frame_texture_switches(tex_switch);
-    fprintf(f, ",\n \"texture_switches\": {\"switches\": %llu, \"same_content\": %llu, \"revisits\": %llu, "
-               "\"names_per_task_sum\": %llu, \"cover_tasks\": %llu, \"draws_before_cover\": %llu, "
-               "\"rocks_held_back\": %llu, \"rocks_played_again\": %llu}",
-            tex_switch[0], tex_switch[1], tex_switch[2], tex_switch[3], tex_switch[4], tex_switch[5], tex_switch[6],
-            tex_switch[7]);
-    unsigned long long gbi_ns[512], gbi_calls[512], gbi_flushes[512], gbi_flush_tris[512];
-    n64c_boot_frame_gbi_times(gbi_ns, gbi_calls, gbi_flushes, gbi_flush_tris);
-    /* Per slot: [nanoseconds, commands, draws submitted, their triangles]. A slot is an opcode, or 256 plus the kind of
-     * a host marker, which all share opcode 0xFD. */
-    fprintf(f, ",\n \"gbi_ns\": {");
-    for (int slot = 0, first = 1; slot < 512; ++slot) {
-        if (!gbi_calls[slot])
-            continue;
-        fprintf(f, "%s\"%s0x%02x\": [%llu, %llu, %llu, %llu]", first ? "" : ", ", slot >= 256 ? "marker" : "",
-                slot & 0xff, gbi_ns[slot], gbi_calls[slot], gbi_flushes[slot], gbi_flush_tris[slot]);
-        first = 0;
-    }
-    fprintf(f, "}");
-    unsigned long long flush_causes[17], all_causes[17];
-    n64c_boot_frame_flush_causes(flush_causes, all_causes);
-    /* Index order is f3d_widescreen.h FlushCause. */
-    static const char *const cause_names[17] = {
-        "other", "texture_import", "sampler", "shader", "blend", "depth", "decal", "viewport", "scissor",
-        "dynamic_light", "draw_2d_state", "marker", "framebuffer_texture", "fill", "buffer_full", "combiner",
-        "frame_end"};
-    fprintf(f, ",\n \"texrect_draw_causes\": {");
-    for (int c = 0; c < 17; ++c)
-        fprintf(f, "%s\"%s\": %llu", c ? ", " : "", cause_names[c], flush_causes[c]);
-    fprintf(f, "},\n \"draw_causes\": {");
-    for (int c = 0; c < 17; ++c)
-        fprintf(f, "%s\"%s\": %llu", c ? ", " : "", cause_names[c], all_causes[c]);
-    fprintf(f, "}");
-    /* Where the graphics time went over the measured window, beside the picture times above: one object every
-     * environment writes the same way. Times are totals in ms, the per picture figures divide by the pictures measured. */
-    N64cF3dStageStats stage = {0};
-    if (run.stage_began) {
-        if (!run.stage_ended) {
-            n64c_f3d_stage_stats(n64c_frame_f3d(), &run.stage_end);
-            run.cpu_end = process_cpu_ms();
-        }
-        stage.translate_ms = run.stage_end.translate_ms - run.stage_begin.translate_ms;
-        stage.run_ms = run.stage_end.run_ms - run.stage_begin.run_ms;
-        stage.present_ms = run.stage_end.present_ms - run.stage_begin.present_ms;
-        stage.gl_draw_ms = run.stage_end.gl_draw_ms - run.stage_begin.gl_draw_ms;
-        stage.present_copy_ms = run.stage_end.present_copy_ms - run.stage_begin.present_copy_ms;
-        stage.present_swap_ms = run.stage_end.present_swap_ms - run.stage_begin.present_swap_ms;
-        stage.runs = run.stage_end.runs - run.stage_begin.runs;
-        stage.presents = run.stage_end.presents - run.stage_begin.presents;
-        stage.draws = run.stage_end.draws - run.stage_begin.draws;
-        stage.target_binds = run.stage_end.target_binds - run.stage_begin.target_binds;
-        stage.world_seals = run.stage_end.world_seals - run.stage_begin.world_seals;
-        stage.groups = run.stage_end.groups - run.stage_begin.groups;
-        stage.usable_groups = run.stage_end.usable_groups - run.stage_begin.usable_groups;
-        for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind) {
-            stage.pass_count[kind] = run.stage_end.pass_count[kind] - run.stage_begin.pass_count[kind];
-            stage.pass_gpu_ms[kind] = run.stage_end.pass_gpu_ms[kind] - run.stage_begin.pass_gpu_ms[kind];
-            stage.pass_wall_ms[kind] = run.stage_end.pass_wall_ms[kind] - run.stage_begin.pass_wall_ms[kind];
-        }
-        stage.pass_gpu_timer = run.stage_end.pass_gpu_timer;
-    }
+    /* What the native renderer drew over the measured window (harness_native.h), summed over the pictures shown. All zero,
+     * with available 0, in a run that has no native renderer installed. */
+    fprintf(f, ",\n \"native\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
+               "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, \"foreign\": %llu, "
+               "\"skipped_unsupported\": %llu, \"skipped_missing\": %llu}",
+            run.native_totals.pictures ? 1 : 0, run.native_totals.pictures, run.native_totals.frame.items,
+            run.native_totals.frame.fills, run.native_totals.frame.texrects, run.native_totals.frame.draws,
+            run.native_totals.frame.passes, run.native_totals.frame.foreign,
+            run.native_totals.frame.skipped_unsupported, run.native_totals.frame.skipped_missing);
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
-    fprintf(f, ",\n \"stages\": {\"translate_ms\": %.1f, \"run_ms\": %.1f, \"present_ms\": %.1f, \"runs\": %llu, "
-               "\"presents\": %llu, \"draws\": %llu, \"target_binds\": %llu, \"world_seals\": %llu, "
-               "\"groups\": %llu, \"interpolable_groups\": %llu, \"run_ms_per_picture\": %.2f, "
-               "\"present_ms_per_picture\": %.2f, \"draws_per_picture\": %.1f, \"present_copy_ms_per_picture\": %.2f, "
-               "\"present_swap_ms_per_picture\": %.2f, \"gl_draw_ms\": %.1f, \"gl_draw_ms_per_run\": %.2f}",
-            stage.translate_ms, stage.run_ms, stage.present_ms, (unsigned long long)stage.runs,
-            (unsigned long long)stage.presents, (unsigned long long)stage.draws,
-            (unsigned long long)stage.target_binds, (unsigned long long)stage.world_seals,
-            (unsigned long long)stage.groups, (unsigned long long)stage.usable_groups, stage.run_ms / pictures,
-            stage.present_ms / pictures, (double)stage.draws / pictures, stage.present_copy_ms / pictures,
-            stage.present_swap_ms / pictures, stage.gl_draw_ms, stage.runs ? stage.gl_draw_ms / (double)stage.runs : 0.0);
-    /* The passes the renderer timed over the same window: how many ran, their GPU time when the context has timer
-     * queries (timer "gpu", else "wall" and gpu_ms is zero) and the time their calls took to issue, in total and by
-     * picture. Present is the picture composed into the window before the buffer swap, whose time is in the stages. */
-    {
-        static const char *const pass_names[N64C_F3D_PASS_KINDS] = {"task", "seal", "depth_clear", "area", "present",
-                                                                "menu_cover", "replay"};
-        fprintf(f, ",\n \"passes\": {\"timer\": \"%s\"", stage.pass_gpu_timer ? "gpu" : "wall");
-        for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind)
-            fprintf(f, ", \"%s\": {\"n\": %llu, \"gpu_ms\": %.2f, \"wall_ms\": %.2f, \"gpu_ms_per_picture\": %.3f, "
-                       "\"wall_ms_per_picture\": %.3f}",
-                    pass_names[kind], (unsigned long long)stage.pass_count[kind], stage.pass_gpu_ms[kind],
-                    stage.pass_wall_ms[kind], stage.pass_gpu_ms[kind] / pictures, stage.pass_wall_ms[kind] / pictures);
-        fprintf(f, "}");
-    }
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
-    const double cpu_ms = run.stage_began ? run.cpu_end - run.cpu_begin : 0.0;
+    const double cpu_ms = run.window_began ? (run.window_ended ? run.cpu_end : process_cpu_ms()) - run.cpu_begin : 0.0;
+    const unsigned long long game_frames = run.window_began ? (run.window_ended ? run.frames_end : run.game_frames) - run.frames_begin : 0;
     fprintf(f, ",\n \"cpu\": {\"ms\": %.1f, \"ms_per_picture\": %.2f, \"ms_per_game_frame\": %.2f, "
                "\"game_frames\": %llu}",
-            cpu_ms, cpu_ms / pictures, stage.groups ? cpu_ms / (double)stage.groups : 0.0,
-            (unsigned long long)stage.groups);
-    /* The interpolated pictures not drawn because they repeated the last one: the replay skip's hits over the window. */
-    fprintf(f, ",\n \"replay_skip\": {\"skipped\": %llu, \"pictures\": %llu}",
-            (unsigned long long)(run.stage_end.replay_skips - run.stage_begin.replay_skips), (unsigned long long)stats.frames);
-    if (run.pixel_on)
-        fprintf(f, ",\n \"pixel_check\": {\"compared\": %llu, \"differing\": %llu, \"worst_pixels\": %d, "
-                   "\"skipped_static\": %llu, \"width\": %d, \"height\": %d}",
-                run.pixel_compared, run.pixel_differing, run.pixel_worst, run.pixel_static, PIXEL_W, PIXEL_H);
+            cpu_ms, cpu_ms / pictures, game_frames ? cpu_ms / (double)game_frames : 0.0, game_frames);
     if (run.present_file)
         fprintf(f, ",\n \"pause_flicker\": {\"presents\": %llu, \"compared\": %llu, \"flickers\": %llu, \"pictures\": %llu}",
                 (unsigned long long)run.frozen.presents, (unsigned long long)run.frozen.compared,
@@ -899,16 +809,13 @@ void n64c_frame_rig_picture(int interpolated)
     if (!run.scenario) return;
     if (run.present_file) note_presented_picture(interpolated);
     const uint64_t now = SDL_GetTicksNS();
-    const N64cF3d *f3d = n64c_frame_f3d();
-    double cpu_ms = process_cpu_ms(), gpu_ms = run.last_gpu_ms;
-    if (f3d) {
-        N64cF3dStageStats passes;
-        n64c_f3d_stage_stats(f3d, &passes);
-        gpu_ms = 0.0;
-        for (int kind = 0; kind < N64C_F3D_PASS_KINDS; ++kind)
-            gpu_ms += passes.pass_gpu_timer ? passes.pass_gpu_ms[kind] : passes.pass_wall_ms[kind];
-    }
+    /* The native renderer's own diagnostics of the picture, summed over the measured window. The renderer times no GPU
+     * pass the harness can read, so the GPU series stays zero. */
+    const double cpu_ms = process_cpu_ms(), gpu_ms = run.last_gpu_ms;
+    HarnessNativeFrame native = {0};
+    const int have_native = harness_native_last(&native);
     if (atomic_load(&run.measuring) && run.last_picture_ns) {
+        if (have_native) harness_native_add(&run.native_totals, &native);
         harness_frames_add(&run.frames, now - run.last_picture_ns);
         harness_series_add(&run.cpu_series, cpu_ms - run.last_cpu_ms);
         harness_series_add(&run.gpu_series, gpu_ms - run.last_gpu_ms);
@@ -955,8 +862,10 @@ void n64c_frame_rig_shot(void)
         return;
     }
     if (++run.shot_pictures < SHOT_SETTLE_PICTURES) return;
-    uint32_t width = 0, height = 0, render_w = 0, render_h = 0;
-    n64c_f3d_sizes(n64c_frame_f3d(), &width, &height, &render_w, &render_h);
+    /* The size of the native render target when the host installed one (Sys_RenderTargetSize), else the size of the
+     * game's own picture. */
+    uint32_t width = PIXEL_W, height = PIXEL_H;
+    harness_native_target_size(&width, &height);
     char path[1024];
     snprintf(path, sizeof path, "%s/shot-%03d.ppm", run.shots_dir, wanted - 1);
     uint32_t *pixels = width && height ? n64c_frame_read_presented(width, height, 0, 1) : NULL;
@@ -975,8 +884,7 @@ void n64c_frame_rig_shot(void)
 }
 void n64c_frame_rig_view(int force) { (void)force; }
 int n64c_frame_rig_traces_cursor(void) { return 0; }
-/* The alpha 1 check, as the frame rig does it for a debug run: with --harness-pixel-check, each picture the unlock
- * machinery draws at alpha 1 is compared with the game's own, and the first differing pairs go to the directory. */
+/* A picture as a binary PPM (the shots, the frame dump and the present dump). */
 static void write_ppm(const char *path, const uint32_t *pixels, int width, int height)
 {
     FILE *f = fopen(path, "wb");
@@ -990,11 +898,11 @@ static void write_ppm(const char *path, const uint32_t *pixels, int width, int h
     fclose(f);
 }
 
-/* The game's own picture of the frame, hashed (FNV-1a over the pixels read at the size of the pixel check). */
-static void hash_game_picture(N64cF3d *f3d)
+/* The game's own picture of the frame, hashed (FNV-1a over the pixels read at PIXEL_W x PIXEL_H). */
+static void hash_game_picture(void)
 {
-    static uint32_t picture[PIXEL_W * PIXEL_H];
-    if (!n64c_f3d_read(f3d, n64c_f3d_surface(f3d), picture, PIXEL_W, PIXEL_H, 0)) return;
+    uint32_t *picture = n64c_frame_read_presented(PIXEL_W, PIXEL_H, 1, 0);
+    if (!picture) return;
     unsigned long long hash = 1469598103934665603ull;
     for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
         hash ^= picture[i];
@@ -1006,30 +914,13 @@ static void hash_game_picture(N64cF3d *f3d)
         write_ppm(path, picture, PIXEL_W, PIXEL_H);
     }
     fprintf(run.hash_file, "%llu %016llx\n", run.hash_frames++, hash);
+    free(picture);
 }
 
 void n64c_frame_rig_unlock_check(int live)
 {
-    if (live) ++run.game_frames;
-    N64cF3d *f3d = (run.pixel_on || run.hash_file) && live ? n64c_frame_f3d() : NULL;
-    if (!f3d || !n64c_f3d_interp_draw(f3d, 1.0f)) return; /* at alpha 1 the game's picture is drawn, deferred or not */
-    if (run.hash_file) hash_game_picture(f3d);
-    if (!run.pixel_on) return;
-    static uint32_t drawn[PIXEL_W * PIXEL_H], game[PIXEL_W * PIXEL_H];
-    const int bad = n64c_f3d_interp_check(f3d, PIXEL_W, PIXEL_H, drawn, game);
-    if (bad == -2) ++run.pixel_static; /* shown from the game's own picture, nothing replayed */
-    if (bad < 0) return;
-    ++run.pixel_compared;
-    if (!bad) return;
-    ++run.pixel_differing;
-    if (bad > run.pixel_worst) run.pixel_worst = bad;
-    if (run.pixel_dir && run.pixel_differing <= 12) {
-        char path[1100];
-        snprintf(path, sizeof path, "%s/drawn-%03llu.ppm", run.pixel_dir, run.pixel_differing);
-        write_ppm(path, drawn, PIXEL_W, PIXEL_H);
-        snprintf(path, sizeof path, "%s/game-%03llu.ppm", run.pixel_dir, run.pixel_differing);
-        write_ppm(path, game, PIXEL_W, PIXEL_H);
-    }
+    if (live) __atomic_fetch_add(&run.game_frames, 1ull, __ATOMIC_RELAXED);
+    if (live && run.hash_file) hash_game_picture();
 }
 void n64c_frame_rig_report(void) {}
 void n64c_frame_rig_flush(void) {}

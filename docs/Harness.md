@@ -61,9 +61,11 @@ Other commands:
   minimum and maximum FPS side by side.
 - The report's `gbi` entry counts the guest display lists the run interpreted: the graphics tasks, the GBI commands in
   them and the commands per task. A draw that moves to native submission lowers the commands per task of its screens.
-- The report's `passes` entry times the renderer's passes (the task, the world seal, the depth clear, the area filter,
-  the present, the menu cover and the replay) with GPU timestamp queries, which the harness turns on. A played game
-  takes no GPU stamp and times its passes on the CPU clock alone, unless it runs with `RAGE_PASS_TIMER=1`.
+- The report's `native` entry sums what the native renderer drew over the measured window, from the diagnostics of each
+  picture shown: items, fills, texture rectangles, draws, passes, the guest commands it left alone (`foreign`) and the
+  draws it skipped. It is read only through the harness's native hooks (`harness_native.h`), which a run with
+  `N64C_NATIVE_SHADOW=1` installs, so a run without them reports `"available": 0` and the GPU frame series stays zero.
+  Shots are taken at the size of the native render target when the hooks give one, else at the game's picture size.
 - `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
   screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single
   view at 2X draws, seals and filters four times the pixels of the native picture, and so does each view of a split
@@ -91,18 +93,6 @@ The default set is short enough to run whole in a few minutes and leads with the
 - `pause-4p`: pause, resume, the pause tabbed options and the pause confirmation in a four player match.
 - `cheats-4p-random`: every cartridge cheat code entered through its own code check, then four random characters in
   active combat.
-
-## Draws by cause
-
-With `N64C_OPCODE_TIMING` set, the report counts every draw the renderer submitted by the state change that forced it.
-`draw_causes` counts all commands, `texrect_draw_causes` only texture rectangles. The causes are other, texture_import,
-sampler, shader, blend, depth, decal, viewport, scissor, dynamic_light, draw_2d_state, marker, framebuffer_texture,
-fill, buffer_full, combiner and frame_end. The counts run from the start of the process, so a cause's share of
-`draws_per_picture` is its count over their sum. `texture_switches` splits the texture import draws of slot 0: all
-switches, those to equal bytes under another name, those to a name already drawn in the task, and the names a task
-drew summed over tasks. `cover_tasks` and `draws_before_cover` count the tasks that drew a menu cover and the draws
-they submitted before its marker. `rocks_held_back` counts the covers that took the kept copy of the rock instead of
-the rock's draws, and `rocks_played_again` the ones whose copy did not match, so the rock drew after all.
 
 ## The attract demo
 

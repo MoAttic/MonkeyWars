@@ -10,11 +10,10 @@
  * state), so a fast machine finishes in a few frames and a slow one still moves the bar. A loop that has run past its time
  * budget stops, and the states it did not draw are built when first used. */
 
-enum {
-    SYS_PREWARM_STEP_NS = 40000000u,    /* the wall time one frame of progress should take */
-    SYS_PREWARM_BUDGET_NS = 4000000000u, /* the wall time the draw loop may take in all */
-    SYS_PREWARM_WINDOW_NS = 2000000000u  /* the wall time a frame may wait for the window to give an image */
-};
+/* Plain 64 bit constants: an enumerator is an int in C and four seconds of nanoseconds is more than an int holds. */
+#define SYS_PREWARM_STEP_NS 40000000ull    /* the wall time one frame of progress should take */
+#define SYS_PREWARM_BUDGET_NS 4000000000ull /* the wall time the draw loop may take in all */
+#define SYS_PREWARM_WINDOW_NS 2000000000ull /* the wall time a frame may wait for the window to give an image */
 
 /* How many states the next frame carries: as many as fit in `step_ns` at the pace of the last frame, which drew `count`
  * states in `took_ns`. At least 1 and at most `remaining`. A last frame that took no time at all, or a first frame with

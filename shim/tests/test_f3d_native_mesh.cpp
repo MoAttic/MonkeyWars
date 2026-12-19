@@ -719,6 +719,37 @@ int main(int argc, char** argv)
             const unsigned drawn = parity_case("texel times shade with texel alpha", mesh_list(quad, quad_tris, texel_alpha), &hooks);
             check(drawn > 1000, "the texel alpha quad draws in the guest");
         }
+        // The actor and Trials preview combiners: the environment to primitive lerp by the texel (alone, then times shade,
+        // then in both cycles), primitive times shade untextured, and a primitive rgb with the texel alpha. Each must match
+        // the interpreter, and the lerp words must register a rewritten texture beside the source image.
+        {
+            struct Word {
+                const char* name;
+                uint32_t w0, w1;
+                bool textured;
+                bool bakes;
+            };
+            const Word words[] = {
+                {"lerp env to prim by texel", 0xFC3097FFu, 0x5FFEFE38u, true, true},
+                {"lerp then shade", 0xFC309604u, 0x5FFEFFF8u, true, false}, // the same rewritten image as the lerp alone
+                {"lerp in both cycles", 0xFC309661u, 0x552EFF7Fu, true, false},
+                {"prim times shade", 0xFC327FFFu, 0xFFFFF638u, false, false},
+                {"prim rgb with texel alpha", 0xFCFF97FFu, 0xFFFDFE38u, true, true},
+            };
+            for (const Word& word : words) {
+                Style style = modulate;
+                style.textured = word.textured;
+                style.combine_w0 = word.w0;
+                style.combine_w1 = word.w1;
+                style.extra.push_back({0xFA000000u, 0xC87A3CFFu}); // primitive colour
+                style.extra.push_back({0xFB000000u, 0x2850B4C8u}); // environment colour
+                const unsigned before = (unsigned)R_RegistryTextureCount();
+                const unsigned drawn = parity_case(word.name, mesh_list(tinted, quad_tris, style), &hooks);
+                check(drawn > 1000, "the actor combiner quad draws in the guest");
+                if (word.bakes)
+                    check((unsigned)R_RegistryTextureCount() > before, "the rewritten texture registers beside the source");
+            }
+        }
         // A combiner that reads texel one or the combined colour is still refused.
         {
             Style other_combiner = modulate;

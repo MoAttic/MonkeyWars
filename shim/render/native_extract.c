@@ -47,7 +47,10 @@ typedef struct {
 } Light;
 
 /* Where a combiner input comes from once primitive and environment colour are folded into the vertices. */
-enum { SRC_ZERO, SRC_ONE, SRC_TEXEL, SRC_SHADE, SRC_PRIM, SRC_ENV, SRC_BAD, SRC_TEXEL_A };
+enum { SRC_ZERO, SRC_ONE, SRC_TEXEL, SRC_SHADE, SRC_PRIM, SRC_ENV, SRC_BAD, SRC_TEXEL_A, SRC_PRIM_SHADE, SRC_ENV_SHADE };
+/* A combiner that needs the texture rewritten once on the CPU: the lerp of environment to primitive by the texel, or the
+ * texel alpha alone over white rgb. Plain texel arithmetic, so frame rate and resolution never enter. */
+enum { BAKE_NONE, BAKE_LERP, BAKE_WHITE };
 /* The shape a combiner equation reduces to. */
 enum { RK_T, RK_V, RK_TV, RK_DECAL };
 typedef struct {
@@ -57,6 +60,7 @@ typedef struct {
     uint32_t mode;
     int rgb_src, alpha_src; /* what fills the vertex colour rgb and alpha */
     int alpha_mul;          /* a second constant the alpha is multiplied by (a second cycle), SRC_ONE when none */
+    int bake;               /* BAKE_*: how the texture is rewritten before the draw */
 } Combiner;
 
 typedef struct {
@@ -117,6 +121,14 @@ typedef struct {
     bool tex_cached;
     uint32_t tex_cached_tile, tex_cached_w, tex_cached_h;
     R_TextureHandle tex_cached_handle;
+    /* Rewritten textures (BAKE_*), keyed by source image, kind and the colours the rewrite read. */
+    struct {
+        bool used;
+        int kind;
+        R_TextureHandle src, out;
+        uint32_t prim, env;
+    } bakes[4];
+    size_t bake_next;
     /* The draw being built. */
     Key key;
     bool open;
@@ -254,8 +266,17 @@ static bool reduce(int a, int b, int c, int d, Reduced *out)
         out->src = v;
         return true;
     }
-    if (y != SRC_ONE)
-        return false; /* two vertex colours multiplied */
+    if (y != SRC_ONE) {
+        /* Two vertex colours multiplied: shade times primitive or environment is still one colour per vertex, because
+         * the constant folds into the shade the vertices carry. Any other pair is not modelled. */
+        const bool x_shade = x == SRC_SHADE, y_shade = y == SRC_SHADE;
+        const int other = x_shade ? y : x;
+        if (x_shade == y_shade || (other != SRC_PRIM && other != SRC_ENV))
+            return false;
+        out->kind = RK_V;
+        out->src = other == SRC_PRIM ? SRC_PRIM_SHADE : SRC_ENV_SHADE;
+        return true;
+    }
     out->kind = RK_V;
     out->src = x;
     return true;
@@ -278,9 +299,24 @@ static bool combiner_of(const Ex *e, Combiner *out)
     /* A second cycle that passes the rgb and multiplies the first cycle's alpha by a constant: (COMBINED - 0) * C + 0
      * with C the shade, primitive or environment alpha. */
     const bool multiplies = rgb_cancels && d1 == 0u && aa1 == 0u && ab1 == 7u && ad1 == 7u && ac1 >= 3u && ac1 <= 5u;
+    out->alpha_mul = SRC_ONE;
+    out->bake = BAKE_NONE;
+    /* The environment to primitive lerp by the texel, (PRIM - ENV) * TEXEL + ENV for rgb and TEXEL * PRIM for alpha, in the
+     * first cycle. The second cycle passes it on, repeats it, or multiplies the rgb by the shade. The texture is
+     * rewritten to that result once (lerp is affine, so filtering the result equals the lerp of the filtered texel) and
+     * the draw is texel alone, or texel times shade. */
+    if (a0 == 3u && b0 == 5u && c0 == 1u && d0 == 5u && aa0 == 1u && ab0 == 7u && ac0 == 3u && ad0 == 7u) {
+        const bool shades = a1 == 0u && b1 >= 8u && c1 == 4u && d1 == 7u && aa1 == ab1 && ad1 == 0u;
+        if (!same && !passes && !shades)
+            return false;
+        out->mode = shades ? R_COMBINER_MODULATE : R_COMBINER_TEXTURE_ONLY;
+        out->rgb_src = shades ? SRC_SHADE : SRC_ONE;
+        out->alpha_src = SRC_ONE;
+        out->bake = BAKE_LERP;
+        return true;
+    }
     if (!same && !passes && !multiplies)
         return false;
-    out->alpha_mul = SRC_ONE;
     if (!same && !passes)
         out->alpha_mul = src_of(ac1, 'c', true);
     Reduced rgb, al;
@@ -297,6 +333,13 @@ static bool combiner_of(const Ex *e, Combiner *out)
     } else if (rgb.kind == RK_V && rgb.src == SRC_ZERO && (al.kind == RK_TV || al.kind == RK_T)) {
         /* Black rgb with a texel alpha (a shadow): modulate with black in the vertices keeps the texel alpha. */
         out->mode = R_COMBINER_MODULATE;
+        if (al.kind == RK_T)
+            out->alpha_src = SRC_ONE;
+    } else if (rgb.kind == RK_V && (al.kind == RK_TV || al.kind == RK_T)) {
+        /* A vertex colour for rgb with the texel's alpha (times the vertex alpha): the texture keeps its alpha over white,
+         * and modulate gives vertex rgb times white with the texel alpha. */
+        out->mode = R_COMBINER_MODULATE;
+        out->bake = BAKE_WHITE;
         if (al.kind == RK_T)
             out->alpha_src = SRC_ONE;
     } else if (rgb.kind == RK_V && al.kind == RK_V)
@@ -322,6 +365,10 @@ static float src_value(const Ex *e, int src, uint8_t shade, int channel)
         return (float)(e->prim >> (24 - 8 * channel) & 0xFFu) / 255.0f;
     case SRC_ENV:
         return (float)(e->env >> (24 - 8 * channel) & 0xFFu) / 255.0f;
+    case SRC_PRIM_SHADE:
+        return (float)shade / 255.0f * (float)(e->prim >> (24 - 8 * channel) & 0xFFu) / 255.0f;
+    case SRC_ENV_SHADE:
+        return (float)shade / 255.0f * (float)(e->env >> (24 - 8 * channel) & 0xFFu) / 255.0f;
     case SRC_ZERO:
         return 0.0f;
     default:
@@ -395,6 +442,52 @@ static bool light_vertex(const Ex *e, Slot *s, const int8_t n8[3])
 static R_Wrap wrap_of(uint32_t cm)
 {
     return cm & 2u ? R_WRAP_CLAMP : cm & 1u ? R_WRAP_MIRROR : R_WRAP_REPEAT;
+}
+
+/* The texture a BAKE_* combiner draws with. BAKE_LERP: rgb is env + (prim - env) * texel and alpha is texel alpha times
+ * primitive alpha, per texel, rounded. BAKE_WHITE: white rgb with the texel alpha. Registered by content, so the same
+ * rewrite is one image however often it is made. R_TEXTURE_NONE when the source is gone or memory ran out. */
+static R_TextureHandle bake_texture(Ex *e, R_TextureHandle src, int kind)
+{
+    const uint32_t prim = kind == BAKE_LERP ? e->prim : 0u, env = kind == BAKE_LERP ? e->env : 0u;
+    const size_t cache = sizeof e->bakes / sizeof e->bakes[0];
+    for (size_t i = 0; i < cache; i++)
+        if (e->bakes[i].used && e->bakes[i].src == src && e->bakes[i].kind == kind && e->bakes[i].prim == prim &&
+            e->bakes[i].env == env)
+            return e->bakes[i].out;
+    const R_Texture *t = R_TextureFromHandle(src);
+    if (!t || !t->rgba8 || !t->width || !t->height)
+        return R_TEXTURE_NONE;
+    const size_t texels = (size_t)t->width * t->height;
+    uint8_t *px = malloc(texels * 4u);
+    if (!px)
+        return R_TEXTURE_NONE;
+    for (size_t i = 0; i < texels; i++) {
+        const uint8_t *in = t->rgba8 + i * 4u;
+        uint8_t *o = px + i * 4u;
+        if (kind == BAKE_LERP) {
+            for (int c = 0; c < 3; c++) {
+                const uint32_t p = prim >> (24 - 8 * c) & 0xFFu, v = env >> (24 - 8 * c) & 0xFFu;
+                o[c] = (uint8_t)((v * (255u - in[c]) + p * in[c] + 127u) / 255u);
+            }
+            o[3] = (uint8_t)(((uint32_t)in[3] * (prim & 0xFFu) + 127u) / 255u);
+        } else {
+            o[0] = o[1] = o[2] = 255;
+            o[3] = in[3];
+        }
+    }
+    const R_TextureHandle out = R_RegisterTexture(t->width, t->height, px);
+    free(px);
+    if (out != R_TEXTURE_NONE) {
+        const size_t at = e->bake_next++ % cache;
+        e->bakes[at].used = true;
+        e->bakes[at].kind = kind;
+        e->bakes[at].src = src;
+        e->bakes[at].out = out;
+        e->bakes[at].prim = prim;
+        e->bakes[at].env = env;
+    }
+    return out;
 }
 
 /* Closes the open draw: registers its material and stores a clone. */
@@ -582,7 +675,8 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
      * or when the combiner reads the shade alpha. A fog bit with another blender and a combiner that does not read shade
      * alpha leaves the factor unused, and the triangle draws as if unfogged (quirk of old N64 lists, carried for parity:
      * many lists leave the bit set across blenders). */
-    const bool fog_alpha = geo_fog && (blend_source == 3u || comb.alpha_src == SRC_SHADE);
+    const bool fog_alpha = geo_fog && (blend_source == 3u || comb.alpha_src == SRC_SHADE ||
+                                                    comb.alpha_src == SRC_PRIM_SHADE || comb.alpha_src == SRC_ENV_SHADE);
     if (fog_alpha)
         for (int k = 0; k < 3; k++)
             if (!e->slots[pick[k] & 31u].fog_known) {
@@ -635,6 +729,13 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
             e->tex_cached_handle = texture;
             e->tex_cached_w = tex_w;
             e->tex_cached_h = tex_h;
+        }
+        if (comb.bake != BAKE_NONE) {
+            texture = bake_texture(e, texture, comb.bake);
+            if (texture == R_TEXTURE_NONE) {
+                *op_out = OP_REFUSED_TEXTURE;
+                return false;
+            }
         }
         uls = (float)(e->size_w0[tile] >> 12 & 0xFFFu) / 4.0f;
         ult = (float)(e->size_w0[tile] & 0xFFFu) / 4.0f;

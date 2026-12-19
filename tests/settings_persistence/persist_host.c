@@ -6,6 +6,7 @@
  * assignment rules, n64c_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
 #include "../../code/sys/n64/game_entry.c"
+#include "../console_host_stubs.h"
 #undef main
 #include "input/n64c_assign.h"
 #include "os/n64c_host.h"

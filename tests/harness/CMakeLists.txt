@@ -28,8 +28,11 @@ foreach(level IN LISTS harness_level_slugs)
 endforeach()
 
 add_executable(test_harness test_harness.c "${harness_dir}/harness_catalog.c" "${harness_dir}/harness_script.c"
-    "${harness_dir}/harness_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c")
-target_include_directories(test_harness PRIVATE "${harness_dir}")
+    "${harness_dir}/harness_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
+    "${PROJECT_SOURCE_DIR}/code/sys/n64/match_bridge.c")
+target_include_directories(test_harness PRIVATE "${harness_dir}" "${PROJECT_SOURCE_DIR}/code/sys/n64")
+find_package(Threads REQUIRED)
+target_link_libraries(test_harness PRIVATE Threads::Threads)
 rw_warnings(test_harness)
 add_test(NAME harness_catalog COMMAND test_harness "${harness_floors}" ${harness_default_scenarios}
     --permutations ${harness_permutation_scenarios})

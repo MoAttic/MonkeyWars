@@ -16,6 +16,8 @@ set(binding_menu_sources test_binding_menu.c
     "${binding_root}/code/client/in_bindings.c"
     "${binding_root}/code/qcommon/com_main.c"
     "${binding_root}/code/qcommon/com_cmd.c"
+    "${binding_root}/code/qcommon/com_matchspec.c"
+    "${binding_root}/code/qcommon/com_matchcmd.c"
     "${binding_root}/code/qcommon/com_cvar.c"
     "${binding_root}/shim/input/n64c_binds.c"
     "${binding_root}/shim/input/n64c_input_config.c")

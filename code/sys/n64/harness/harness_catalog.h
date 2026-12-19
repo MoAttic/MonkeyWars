@@ -153,10 +153,6 @@ typedef enum {
     HARNESS_SEED_KINDS
 } HarnessSeedKind;
 int harness_seed_apply(NativeHarnessMatch *match, HarnessSeedKind kind, const char *value, char *err, size_t err_size);
-/* The engine's MatchSpec (code/qcommon/com_matchspec.h) and the harness's match are two views of one seed: the console
- * commands and the demos build a spec, and the harness runs it through its own match struct. */
-void harness_match_from_spec(NativeHarnessMatch *match, const Com_MatchSpec *spec);
-void harness_match_to_spec(Com_MatchSpec *spec, const NativeHarnessMatch *match);
 /* The scenarios, default set first. */
 size_t harness_scenario_count(void);
 const HarnessScenario *harness_scenario(size_t index);

@@ -435,7 +435,8 @@ int Frontend_RunHarnessRequest(int owner) {
         i = Encoded_ApplyEveryCheatCode(&flags);
         NativeHarness_NoteCheats(i, flags);
     }
-    if (!NativeHarness_TakeMatch(owner, &match)) {
+    /* A harness scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
+    if (!NativeHarness_TakeMatch(owner, &match) && !NativeConsole_TakeMatch(owner, &match)) {
         return 0;
     }
     if (match.start == NATIVE_HARNESS_ATTRACT) {

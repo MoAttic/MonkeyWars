@@ -31,43 +31,7 @@ int harness_demo_character(int index)
     return Com_MatchDemoCharacter(index);
 }
 
-void harness_match_from_spec(NativeHarnessMatch *match, const Com_MatchSpec *spec)
-{
-    *match = (NativeHarnessMatch){
-        .start = spec->players ? NATIVE_HARNESS_QUICKPLAY : NATIVE_HARNESS_ATTRACT,
-        .humans = spec->players,
-        .bots = spec->bots,
-        .level = spec->map,
-        .kind = spec->mode,
-        .minutes = spec->minutes,
-        .frag_limit = spec->frag_limit,
-        .tag_limit = spec->tag_limit,
-        .skill = spec->difficulty,
-        .viewports = spec->viewports,
-    };
-    for (int i = 0; i < NATIVE_HARNESS_SEATS; ++i) {
-        match->characters[i] = spec->characters[i];
-        match->loadouts[i] = spec->weapons[i];
-    }
-}
-void harness_match_to_spec(Com_MatchSpec *spec, const NativeHarnessMatch *match)
-{
-    *spec = (Com_MatchSpec){
-        .map = match->level,
-        .mode = match->kind,
-        .players = match->humans,
-        .bots = match->bots,
-        .difficulty = match->skill,
-        .minutes = match->minutes,
-        .frag_limit = match->frag_limit,
-        .tag_limit = match->tag_limit,
-        .viewports = match->viewports,
-    };
-    for (int i = 0; i < NATIVE_HARNESS_SEATS; ++i) {
-        spec->characters[i] = match->characters[i];
-        spec->weapons[i] = match->loadouts[i];
-    }
-}
+/* The spec and match conversion is match_bridge.h's (NativeMatch_FromSpec), shared with the console loader. */
 
 /* Every demo the cartridge can draw, by bot count then by its level list. */
 static const HarnessDemo demos[] = {

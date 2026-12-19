@@ -60,6 +60,9 @@ void NativeHarness_NoteWeapon(int seat, int pinned, int selected, const char *na
 /* The frontend (Tsmos_UpdateFrontend) asks once per frame while the screen owner is one an idle attract demo may start
  * from. Answers 1 once per request with the match to start and fills *match. */
 int NativeHarness_TakeMatch(int owner, NativeHarnessMatch *match);
+/* The console's loader (code/sys/n64/match_bridge.c, in every program): the frontend asks beside NativeHarness_TakeMatch.
+ * Answers 1 once per request a console command made (map, demo) when the owner can start it, and fills *match. */
+int NativeConsole_TakeMatch(int owner, NativeHarnessMatch *match);
 /* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */
 int NativeHarness_TakeCheats(void);
 /* The game tells the harness what it did: the match it seated (characters as seated, after any random pick), and the

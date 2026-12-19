@@ -17,6 +17,9 @@
 #include "mods.h"
 #include "debug_boot.h"
 #include "harness/harness.h"
+#include "ui/n64c_console.h"
+#include "match_bridge.h"
+#include "console_input.h"
 #include <stdatomic.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -666,7 +669,7 @@ static void boot_output(const Com_Cvars *vars) {
 }
 
 static void execute_commands(Com_Context *common) {
-    Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
+    Com_CommandExecute(&common->commands, SIZE_MAX);
     /* Native builds default every player cleanly to Modern (scheme 2, BIND_PC) so Game Bindings and Input Devices own controls. */
     n64c_control_scheme_set(N64C_CONTROL_SCHEME_MAX);
 }
@@ -687,6 +690,52 @@ static bool SDLCALL dispatch_commands(void *context, SDL_Event *event) {
         }
     }
     return true;
+}
+
+/* The in game console (code/ui/n64c_console.h) and its match commands. A command line the console queues runs through the
+ * same dispatch the event watch uses, on the window thread. */
+static Com_MatchConsole match_console;
+static void console_execute(void *context) {
+    Com_Context *common = context;
+    if (!SDL_IsMainThread() || !common->running || !common->commands.length)
+        return;
+    /* Not execute_commands: its startup pass puts every player back on the Modern scheme, which a typed command must not. */
+    Com_CommandExecute(&common->commands, SIZE_MAX);
+    if (!common->running) {
+        SDL_Event quit = {.type = SDL_EVENT_QUIT};
+        if (!SDL_PushEvent(&quit))
+            fprintf(stderr, "quit: cannot queue runtime shutdown: %s\n", SDL_GetError());
+    }
+}
+/* map and demo hand their validated spec here: the game's loader takes it from the main menu (match_bridge.h). */
+static bool console_start_match(void *context, const Com_MatchSpec *spec, char *error, size_t capacity) {
+    if (!NativeConsole_RequestMatch(spec, error, capacity))
+        return false;
+    char line[COM_COMMAND_TEXT];
+    char seed[COM_COMMAND_TEXT];
+    if (!Com_MatchSpecFormat(spec, seed, sizeof seed))
+        seed[0] = '\0';
+    snprintf(line, sizeof line, "%s queued: %.200s", spec->players ? "match" : "demo", seed);
+    Com_Print(context, line);
+    Com_Print(context, spec->players ? "It starts when the game is on the main menu."
+                                     : "It starts when the game is on the main menu or Press Any Button.");
+    return true;
+}
+static void console_install(Com_Context *common) {
+    if (!n64c_console_attach(common, console_execute, common)) {
+        fprintf(stderr, "console: cannot attach\n");
+        return;
+    }
+    if (!Com_MatchConsoleInit(&match_console, common, console_start_match, common))
+        fprintf(stderr, "console: cannot register the match commands\n");
+    n64c_input_set_console_offer(ConsoleInput_Offer);
+    n64c_boot_frame_set_console_text(n64c_console_text);
+}
+static void console_remove(void) {
+    n64c_boot_frame_set_console_text(NULL);
+    n64c_input_set_console_offer(NULL);
+    Com_MatchConsoleShutdown(&match_console);
+    n64c_console_detach();
 }
 
 static int entry_main(int argc, char **argv, const Com_RunLine *runline);
@@ -1022,7 +1071,9 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             if (n64c_native_glyph_mode)
                 fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", n64c_native_glyph_mode);
         }
+        console_install(common);
         result = n64c_game_main(args_count, args);
+        console_remove();
         free(args);
         SDL_RemoveEventWatch(dispatch_commands, common);
         SDL_QuitSubSystem(SDL_INIT_EVENTS);

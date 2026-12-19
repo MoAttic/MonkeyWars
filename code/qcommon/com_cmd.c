@@ -160,6 +160,7 @@ void Com_CommandBufferFree(Com_CommandBuffer *buffer) {
         free(buffer->entries[i].help);
     }
     free(buffer->entries);
+    free(buffer->text);
     *buffer = (Com_CommandBuffer){0};
 }
 
@@ -222,9 +223,38 @@ size_t Com_CommandComplete(const Com_CommandBuffer *buffer, const char *prefix, 
     return matches;
 }
 
+/* Room for `extra` more bytes and the NUL. Grows by doubling; false, with the queue untouched, on overflow or no memory. */
+static bool queue_reserve(Com_CommandBuffer *buffer, size_t extra) {
+    if (extra > SIZE_MAX - buffer->length - 1)
+        return false;
+    size_t needed = buffer->length + extra + 1;
+    if (needed <= buffer->text_capacity)
+        return true;
+    size_t capacity = buffer->text_capacity ? buffer->text_capacity : 256;
+    while (capacity < needed) {
+        if (capacity > SIZE_MAX / 2) {
+            capacity = needed;
+            break;
+        }
+        capacity *= 2;
+    }
+    char *grown = realloc(buffer->text, capacity);
+    if (!grown)
+        return false;
+    buffer->text = grown;
+    buffer->text_capacity = capacity;
+    return true;
+}
+void Com_CommandClear(Com_CommandBuffer *buffer) {
+    buffer->length = 0;
+    if (buffer->text)
+        buffer->text[0] = '\0';
+}
 bool Com_CommandAppend(Com_CommandBuffer *buffer, const char *text) {
+    if (!text)
+        return false;
     size_t size = strlen(text);
-    if (size + 1 >= sizeof(buffer->text) - buffer->length)
+    if (size > SIZE_MAX - 1 || !queue_reserve(buffer, size + 1))
         return false;
     memcpy(buffer->text + buffer->length, text, size);
     buffer->length += size;
@@ -233,10 +263,10 @@ bool Com_CommandAppend(Com_CommandBuffer *buffer, const char *text) {
     return true;
 }
 bool Com_CommandPrepend(Com_CommandBuffer *buffer, const char *text) {
-    if (!text || buffer->length >= sizeof buffer->text)
+    if (!text)
         return false;
     size_t size = strlen(text);
-    if (size >= sizeof buffer->text - buffer->length - 1)
+    if (size > SIZE_MAX - 1 || !queue_reserve(buffer, size + 1))
         return false;
     memmove(buffer->text + size + 1, buffer->text, buffer->length + 1);
     memcpy(buffer->text, text, size);
@@ -261,6 +291,8 @@ size_t Com_CommandExecute(Com_CommandBuffer *buffer, size_t budget) {
                 Com_CommandFn function = entry->function;
                 void *context = entry->context;
                 function(context, &command);
+            } else if (buffer->unknown) {
+                buffer->unknown(buffer->unknown_context, &command);
             }
         }
         Com_CommandRelease(&command);

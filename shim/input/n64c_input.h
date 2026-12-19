@@ -164,6 +164,12 @@ void n64c_bind_label(const N64cBind *bind, char *out, size_t cap);
  * step_event is a short human-readable event description or NULL for a snapshot-only refresh. */
 typedef void (*N64cInputEventHook)(const char *step_event);
 void n64c_input_set_event_hook(N64cInputEventHook hook);
+/* The in game console takes key downs and typed text before the game sees them. The host installs it (NULL removes it);
+ * it answers nonzero for an event it took, which the game then never sees. Window thread. */
+typedef int (*N64cInputConsoleOffer)(const SDL_Event *event);
+void n64c_input_set_console_offer(N64cInputConsoleOffer offer);
+/* Offers an event to the console. Answers nonzero when the console took it. */
+int n64c_input_console_offer(const SDL_Event *event);
 /* Format connected input peripherals (keyboard/mouse, gamepads with player/type/VID:PID). */
 size_t n64c_input_format_peripherals(char *out, size_t cap);
 #ifdef __cplusplus

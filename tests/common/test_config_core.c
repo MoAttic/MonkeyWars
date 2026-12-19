@@ -86,12 +86,20 @@ int main(void) {
                "bounded value refusal preserves old value");
     Com_CommandBuffer queue = {0};
     Test_Check(Com_CommandAppend(&queue, "echo pending"), "seed pending queue");
-    Com_CommandBuffer previous = queue;
-    char full[COM_COMMAND_QUEUE]; memset(full, 'x', sizeof full - 1); full[sizeof full - 1] = 0;
-    Test_Check(!Com_CommandPrepend(&queue, full) && !memcmp(&queue, &previous, sizeof queue),
-               "refused prepend preserves entire pending queue");
-    Test_Check(!Com_CommandPrepend(&queue, NULL) && !memcmp(&queue, &previous, sizeof queue),
+    char before[64];
+    snprintf(before, sizeof before, "%s", queue.text);
+    Test_Check(!Com_CommandPrepend(&queue, NULL) && !strcmp(queue.text, before) && queue.length == strlen(before),
                "null prepend preserves queue");
+    /* The queue has no size limit: a prepend bigger than the old 8 KiB bound queues ahead of the pending command. */
+    char *full = malloc((size_t)COM_COMMAND_QUEUE * 2);
+    Test_Check(full != NULL, "fixture memory");
+    memset(full, 'x', (size_t)COM_COMMAND_QUEUE * 2 - 1);
+    full[(size_t)COM_COMMAND_QUEUE * 2 - 1] = 0;
+    Test_Check(Com_CommandPrepend(&queue, full) && queue.length == (size_t)COM_COMMAND_QUEUE * 2 + strlen(before) &&
+                   !strcmp(queue.text + (size_t)COM_COMMAND_QUEUE * 2, before),
+               "a prepend past the old bound queues whole ahead of the pending text");
+    free(full);
+    Com_CommandBufferFree(&queue);
     Com_Context common;
     Test_Check(Com_InitWithDefaults(&common, "fixture", "fixture",
                                   "seta startup standalone;seta embedded 1", false),

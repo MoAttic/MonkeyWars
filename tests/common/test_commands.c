@@ -114,10 +114,22 @@ static void registry(void) {
     Test_Check(Com_CommandAppend(&buffer, "unknown;record \"bad") && Com_CommandExecute(&buffer, 10) == 2 &&
                    capture.calls == 4,
                "unknown and malformed commands do not call handlers");
-    char large[COM_COMMAND_QUEUE];
-    memset(large, 'x', sizeof(large) - 1);
-    large[sizeof(large) - 1] = '\0';
-    Test_Check(!Com_CommandAppend(&buffer, large) && !buffer.length, "queue overflow leaves queue intact");
+    /* The queue has no fixed size: a megabyte of text queues whole, runs, and a NULL text refuses. */
+    size_t huge_size = (size_t)1 << 20;
+    char *huge = malloc(huge_size + 1);
+    Test_Check(huge != NULL, "fixture memory");
+    memcpy(huge, "record ", 7);
+    memset(huge + 7, 'x', huge_size - 7);
+    huge[huge_size] = '\0';
+    Test_Check(Com_CommandAppend(&buffer, huge) && buffer.length == huge_size + 1 && buffer.text_capacity > huge_size,
+               "a megabyte command queues");
+    Test_Check(!Com_CommandAppend(&buffer, NULL) && !Com_CommandPrepend(&buffer, NULL) && buffer.length == huge_size + 1,
+               "NULL text refuses and leaves the queue");
+    Test_Check(Com_CommandExecute(&buffer, 1) == 1 && capture.calls == 5 && strlen(capture.value) == huge_size - 7,
+               "the megabyte command ran as one command with its whole argument");
+    free(huge);
+    Test_Check(!buffer.length, "the queue drained");
+    Com_CommandClear(&buffer);
     Test_Check(Com_CommandAppend(&buffer, "record pending") && Com_CommandExecute(&buffer, 0) == 0 &&
                    buffer.length > 0,
                "zero budget does not consume queue");

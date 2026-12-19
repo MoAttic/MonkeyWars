@@ -35,6 +35,8 @@ static void exec_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
     size_t size = 0;
     char *text = NULL;
+    /* Quirk, old N64 limit erased: a config over 8191 bytes used to be refused. Only memory bounds it now. */
+    const size_t exec_limit = SIZE_MAX / 2;
     if (command->argc == 2) {
         const char *name = command->argv[1];
         if (!strcmp(name, "default.cfg")) {
@@ -44,9 +46,9 @@ static void exec_command(void *context, const Com_Command *command) {
             const char *separator = directory[length - 1] == '/' || directory[length - 1] == '\\' ? "" : "/";
             int written = snprintf(path, sizeof path, "%s%s%s", directory, separator, name);
             if (written > 0 && (size_t)written < sizeof path)
-                text = Sys_LoadFile(path, COM_COMMAND_QUEUE - 1, &size);
+                text = Sys_LoadFile(path, exec_limit, &size);
         } else {
-            text = Com_FSLoad(&common->files, name, COM_COMMAND_QUEUE - 1, &size);
+            text = Com_FSLoad(&common->files, name, exec_limit, &size);
         }
     }
     char line[COM_COMMAND_TEXT];
@@ -55,12 +57,18 @@ static void exec_command(void *context, const Com_Command *command) {
     Com_Print(common, line);
     if (!text)
         return;
-    char body[COM_COMMAND_QUEUE];
+    char *body = malloc(size + 1);
+    if (!body) {
+        Sys_Free(text);
+        Com_Print(common, "exec: out of memory");
+        return;
+    }
     memcpy(body, text, size);
     body[size] = '\0';
     Sys_Free(text);
     if (!Com_CommandPrepend(&common->commands, body))
-        Com_Print(common, "exec: command buffer full");
+        Com_Print(common, "exec: out of memory");
+    free(body);
 }
 static void writeconfig_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
@@ -75,6 +83,8 @@ void Com_Print(Com_Context *common, const char *message) {
     snprintf(common->console[common->console_line % COM_CONSOLE_LINES], COM_COMMAND_TEXT, "%s",
              message);
     ++common->console_line;
+    if (common->print_sink)
+        common->print_sink(common->print_context, message);
     if (!common->defer_console_log)
         Sys_Log(message);
 }
@@ -205,7 +215,7 @@ static bool exec_exists(Com_Context *common, const char *name) {
     if (!strcmp(name, "default.cfg"))
         return true;
     size_t size = 0;
-    void *text = Com_FSLoad(&common->files, name, COM_COMMAND_QUEUE - 1, &size);
+    void *text = Com_FSLoad(&common->files, name, SIZE_MAX / 2, &size);
     Sys_Free(text);
     return text != NULL;
 }
@@ -239,7 +249,7 @@ bool Com_RunLineApply(Com_Context *common, const Com_RunLine *line, char *error,
                 snprintf(error, capacity, "runline: +exec file not found: %.128s", item->name);
                 ok = false;
             } else if (!Com_CommandAppend(&common->commands, text)) {
-                snprintf(error, capacity, "runline: command buffer full");
+                snprintf(error, capacity, "runline: out of memory");
                 ok = false;
             } else {
                 Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
@@ -286,8 +296,7 @@ bool Com_Quit(Com_Context *common) {
                                         : "quit: failed to write " COM_CONFIG);
 #endif
     common->running = false;
-    common->commands.length = 0;
-    common->commands.text[0] = '\0';
+    Com_CommandClear(&common->commands);
     return common->quit_saved;
 }
 void Com_Shutdown(Com_Context *common) {

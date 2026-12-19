@@ -244,8 +244,7 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
         const char *name;
         const uint8_t *bytes;
         size_t size;
-    } files[] = {{"fast3d-shaders.o2r", payload->shaders, payload->shaders_size},
-                 {"default.cfg", payload->defaults, payload->defaults_size}};
+    } files[] = {{"default.cfg", payload->defaults, payload->defaults_size}};
     for (size_t i = 0; i < sizeof files / sizeof files[0]; i++) {
         if (!files[i].bytes)
             continue;

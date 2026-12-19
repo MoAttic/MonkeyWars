@@ -7,7 +7,6 @@
 #include <stdint.h>
 
 extern const unsigned char rage_setup_game[], rage_setup_game_end[];
-extern const unsigned char rage_setup_shaders[], rage_setup_shaders_end[];
 extern const unsigned char rage_setup_defaults[], rage_setup_defaults_end[];
 #if RAGE_SETUP_SOFTWARE_GL
 extern const unsigned char rage_setup_software_gl[], rage_setup_software_gl_end[];
@@ -23,8 +22,6 @@ int main(int argc, char **argv) {
     payload = (InstShimmyPayload){
         .game = rage_setup_game,
         .game_size = span(rage_setup_game, rage_setup_game_end),
-        .shaders = rage_setup_shaders,
-        .shaders_size = span(rage_setup_shaders, rage_setup_shaders_end),
         .defaults = rage_setup_defaults,
         .defaults_size = span(rage_setup_defaults, rage_setup_defaults_end),
     };

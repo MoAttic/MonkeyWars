@@ -762,18 +762,15 @@ int main(int argc, char **argv) {
         }
 
         /* Stage a clean setup install directly from the .run payload with zero lib/ folder. */
-        char install_dir[PATH_CAP], game_out[PATH_CAP], shaders_out[PATH_CAP], cfg_out[PATH_CAP],
+        char install_dir[PATH_CAP], game_out[PATH_CAP], cfg_out[PATH_CAP],
             ver_out[PATH_CAP];
         if (!join_path(install_dir, sizeof install_dir, work_dir, "setup-install") ||
             !join_path(game_out, sizeof game_out, install_dir, "monkeywars") ||
-            !join_path(shaders_out, sizeof shaders_out, install_dir, "fast3d-shaders.o2r") ||
             !join_path(cfg_out, sizeof cfg_out, install_dir, "default.cfg") ||
             !join_path(ver_out, sizeof ver_out, install_dir, "version.txt") ||
             !mkdir_p(install_dir) ||
             !extract_elf_blob(setup_installer, "rage_setup_game", "rage_setup_game_end", game_out,
                               true) ||
-            !extract_elf_blob(setup_installer, "rage_setup_shaders", "rage_setup_shaders_end",
-                              shaders_out, false) ||
             !extract_elf_blob(setup_installer, "rage_setup_defaults", "rage_setup_defaults_end",
                               cfg_out, false) ||
             !write_text_file(ver_out, "1.0.3\n")) {

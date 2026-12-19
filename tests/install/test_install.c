@@ -296,7 +296,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
-    strcpy(manifest.extracted, "ragewars-us-rev1-pack-2");
+    snprintf(manifest.extracted, sizeof manifest.extracted, "%s", "ragewars-us-rev1-pack-2");
     InstPackSlice slices[INST_MAX_FILES];
     for (size_t i = 0; i < manifest.file_count; ++i) {
         slices[i].name = manifest.files[i].path;
@@ -369,7 +369,7 @@ static void extracted_slices(void) {
     char hash[65];
     Com_SHA256(rom.bytes, rom.size, hash);
     dump.sha256 = hash;
-    strcpy(rom.sha256, hash);
+    snprintf(rom.sha256, sizeof rom.sha256, "%s", hash);
     snprintf(stage, sizeof stage, "%s", path(work, "ragewars-pack"));
     Test_Check(!mkdir(stage, 0755) && !inst_ragewars_pack_stage(&game, &rom, stage),
                "stage the US v1.1 recipe and write its manifest");
@@ -920,7 +920,7 @@ static void manifest(void) {
 static void user_tree(void) {
     char out[INST_PATH];
     char prog[INST_PATH];
-    strcpy(prog, path(work, "prog"));
+    snprintf(prog, sizeof prog, "%s", path(work, "prog"));
     mkdir(prog, 0755);
     Test_Check(!inst_user_dir(out, sizeof out, "/x/y/", "/pref/") && !strcmp(out, "/x/y"), "--user-dir wins");
     Test_Check(!inst_user_dir(out, sizeof out, "C:\\Users\\mo\\AppData\\Roaming\\monkeywars\\", "/pref/") &&
@@ -1022,13 +1022,13 @@ static void user_tree(void) {
                "portable.txt keeps user data and crash reports in <prog>/user");
 #endif
     char user[INST_PATH];
-    strcpy(user, path(work, "deep/user/tree"));
+    snprintf(user, sizeof user, "%s", path(work, "deep/user/tree"));
     Test_Check(!inst_user_prepare(user) && !access(path(user, "saves"), F_OK) &&
                    !access(path(user, "config"), F_OK) && !access(path(user, "logs"), F_OK) &&
                    !access(path(user, "cache"), F_OK),
                "user tree created including cache");
     char logs[INST_PATH];
-    strcpy(logs, path(user, "logs"));
+    snprintf(logs, sizeof logs, "%s", path(user, "logs"));
     for (int i = 0; i < 8; i++) {
         inst_log_rotate(logs, "game", 5);
         spit(path(logs, "game.log"), "x");
@@ -1040,14 +1040,14 @@ static void user_tree(void) {
 /* A tree of an earlier build: <user>/assets with cart/<dump>.z64 and a MANIFEST that names it. */
 static void legacy(void) {
     char user[INST_PATH], dir[INST_PATH];
-    strcpy(user, path(work, "legacy"));
+    snprintf(user, sizeof user, "%s", path(work, "legacy"));
     Test_Check(!inst_user_prepare(user), "legacy user tree");
     InstRom rom;
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
     char err[512] = "";
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
     /* rebuild what the earlier extraction wrote */
-    strcpy(dir, path(user, "assets"));
+    snprintf(dir, sizeof dir, "%s", path(user, "assets"));
     Test_Check(!rename(path(user, "base"), dir) && !mkdir(path(dir, "cart"), 0755) &&
                    !rename(path(dir, "rom.z64"), path(dir, "cart/fake-good.z64")),
                "legacy layout");
@@ -1087,11 +1087,11 @@ static void legacy(void) {
 /* fs_game: the VFS decides which cartridge image the game maps; empty is the verified base pack. */
 static void mods(void) {
     char user[INST_PATH];
-    strcpy(user, path(work, "legacy"));
+    snprintf(user, sizeof user, "%s", path(work, "legacy"));
     InstAssets a;
     char base_cart[INST_PATH];
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, "base pack");
-    strcpy(base_cart, a.cart);
+    snprintf(base_cart, sizeof base_cart, "%s", a.cart);
     Test_Check(!mkdir(path(user, "mods"), 0755) && !mkdir(path(user, "mods/hack"), 0755), "mod directory");
     spit(path(user, "mods/hack/rom.z64"), "a romhack");
     inst_set_fs_game("hack");
@@ -1111,7 +1111,7 @@ static void mods(void) {
 
 static void assets(void) {
     char user[INST_PATH];
-    strcpy(user, path(work, "user"));
+    snprintf(user, sizeof user, "%s", path(work, "user"));
     Test_Check(!inst_user_prepare(user), "user tree");
     InstAssets a;
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_MISSING,
@@ -1149,7 +1149,7 @@ static void assets(void) {
                "damage found");
     /* predistributed: a valid <prog>/base serves a user tree whose base pack is damaged */
     char prog[INST_PATH];
-    strcpy(prog, path(work, "prog2"));
+    snprintf(prog, sizeof prog, "%s", path(work, "prog2"));
     Test_Check(!inst_user_prepare(prog), "prog tree");
     Test_Check(!inst_assets_extract(&inst_game, prog, &rom, NULL, err, sizeof err), err);
     Test_Check(inst_assets_check(&a, &inst_game, user, prog) == INST_ASSETS_OK && a.predistributed,
@@ -1765,9 +1765,8 @@ static void shimmy_setup(void) {
     Test_Check(!desc.validate_media && !desc.extract_media_set && !desc.install_binary,
                "the game's own descriptor carries no setup callbacks");
     const uint8_t game_bytes[] = "game-program";
-    const uint8_t shader_bytes[] = "shader-archive";
     const uint8_t default_bytes[] = "seta r_mode 1\n";
-    const InstShimmyPayload payload = {game_bytes, sizeof game_bytes - 1, shader_bytes, sizeof shader_bytes - 1,
+    const InstShimmyPayload payload = {game_bytes, sizeof game_bytes - 1,
                                        default_bytes, sizeof default_bytes - 1, NULL, 0};
     inst_shimmy_setup(&desc, &payload);
     Test_Check(desc.validate_media == inst_shimmy_validate_media &&
@@ -1809,9 +1808,6 @@ static void shimmy_setup(void) {
     size_t size = 0;
     uint8_t *bytes = slurp(binary, &size);
     Test_Check(size == payload.game_size && !memcmp(bytes, game_bytes, size), "the game replaces the older program");
-    free(bytes);
-    bytes = slurp(path(dir, "fast3d-shaders.o2r"), &size);
-    Test_Check(size == payload.shaders_size && !memcmp(bytes, shader_bytes, size), "the shader archive sits beside it");
     free(bytes);
     bytes = slurp(path(dir, "default.cfg"), &size);
     Test_Check(size == payload.defaults_size && !memcmp(bytes, default_bytes, size), "the default settings too");

@@ -21,8 +21,6 @@ ${CC:-cc} -std=c2x -Wall -Wextra -Wpedantic -Werror -DN64C_PROFILE \
     -I"$root" -I"$root/code" -I"$shimmy/include" "$root/packaging/android/tests/android_game_test.c" \
     "$root/code/sys/android/android_game.c" "$root/packaging/native/inst_paths.c" "$root/packaging/native/inst_manifest.c" \
     $(pkg-config --cflags --libs sdl3) -o android_game_test
-mkdir -p shaders
-printf 'shader fixture\n' > shaders/fast3d-shaders.o2r
 mkdir -p normal profile/profile profile-expansion-off/profile
 ./android_game_test "$work/normal" normal
 for mode in profile profile-expansion-off; do

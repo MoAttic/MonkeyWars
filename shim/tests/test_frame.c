@@ -351,7 +351,7 @@ bool n64c_native_host_capture_rgba(N64cNativeHost *f,uint32_t *out,uint32_t w,ui
 {
     CHECK(f==HOST && out!=NULL);
     window_capture_reads++;
-    const int ok=window_capture_valid;
+    const int ok=window_capture_valid && window_capture_w==w && window_capture_h==h;
     window_capture_armed=window_capture_valid=0;
     window_capture_phys=window_capture_w=window_capture_h=0;
     if (!ok) return false;

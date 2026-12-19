@@ -95,7 +95,7 @@ foreach(layout deb)
     rage_install_release_audit(${layout})
     rage_install_mod_example("${prog}" ${layout})
     install(PROGRAMS "$<TARGET_FILE:ragewars>" DESTINATION "${prog}" RENAME "${program_name}" COMPONENT ${layout})
-    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r" "${install_generated}/VERSION"
+    install(FILES "${install_generated}/VERSION"
         "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/SOURCES.md"
         "${CMAKE_CURRENT_SOURCE_DIR}/README.md"
         DESTINATION "${prog}" COMPONENT ${layout})

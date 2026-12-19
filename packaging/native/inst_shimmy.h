@@ -53,8 +53,6 @@ typedef struct {
 typedef struct {
     const uint8_t *game;     /* the clean game executable */
     size_t game_size;
-    const uint8_t *shaders;  /* fast3d-shaders.o2r, written beside the game */
-    size_t shaders_size;
     const uint8_t *defaults; /* default.cfg, written beside the game */
     size_t defaults_size;
     /* Windows: Mesa's software OpenGL (opengl32.dll, libgallium_wgl.dll), written into INST_SHIMMY_SOFTWARE_DIR and

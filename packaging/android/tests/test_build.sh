@@ -32,7 +32,7 @@ for fact in 'GAME_ACTIVITY SDL' 'SDL_JAVA_DIR' 'EXTRACTOR_LIBRARY mwinstaller' '
     'MEDIA_EXTENSIONS .z64 .n64 .v64 .zip' 'ACCENT_RGB 0xC76B12' 'android:glEsVersion=\"0x00030000\"' \
     'LOGO_PNG "${glow}"' 'ICON_PNG "${glow}"' 'PACKAGE_ID org.monkeywars.game' \
     'DATA_DIR game' 'DATA_MARKER_FILE packs/ROMS' 'TEST_KEY' \
-    'SUPPORT_URL https://ko-fi.com/moalawi' 'shaders=${work}/shaders' 'KEYSTORE_PASSWORD_FILE' \
+    'SUPPORT_URL https://ko-fi.com/moalawi' 'KEYSTORE_PASSWORD_FILE' \
     '"${abi}=${work}/libs/${abi}/libmwinstaller.so"'; do
     grep -Fq -- "$fact" "$APK" || { echo "FAIL: apk.cmake misses $fact" >&2; exit 1; }
 done
@@ -41,7 +41,6 @@ for removed in INSTALLER_PACKAGE_ID GAME_PACKAGE_ID GAME_ICON_PNG INSTALLER_ICON
     ! grep -Fq -- "$removed" "$APK" || { echo "FAIL: apk.cmake keeps removed $removed" >&2; exit 1; }
 done
 grep -Fq 'SHIMMY_ANDROID_EXTRACTOR(validate, extract)' "$ROOT/code/sys/android/android_installer_jni.c"
-grep -Fq 'copy_asset("shaders/fast3d-shaders.o2r"' "$ROOT/code/sys/android/android_game.c"
 grep -Fq '%s/game/packs' "$ROOT/code/sys/android/android_game.c"
 
 # 3. A fake cmake records the native builds and the packaging call.

@@ -224,18 +224,13 @@ int Android_RunGame(const char *storage) {
      * blocking SDL_PollEvent indefinitely (Android_PumpEvents still sleeps up to 100 ms while paused). */
     SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
-    char user[INST_PATH], shaders[INST_PATH + 32];
+    char user[INST_PATH];
     if (snprintf(program_dir, sizeof(program_dir), "%s/program/", storage) >= (int)sizeof(program_dir) ||
         snprintf(user, sizeof(user), "%s/user", storage) >= (int)sizeof(user)) {
         SDL_Log("game: storage path too long");
         return 1;
     }
     (void)SDL_CreateDirectory(program_dir);
-    (void)snprintf(shaders, sizeof(shaders), "%sfast3d-shaders.o2r", program_dir);
-    if (!copy_asset("shaders/fast3d-shaders.o2r", shaders)) {
-        SDL_Log("game: the renderer's shader archive is missing from the APK");
-        return 1;
-    }
 #ifdef N64C_PROFILE
     bool requested;
     const int profile_rc = run_profile(storage, &requested);

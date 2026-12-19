@@ -29,7 +29,6 @@ trap 'rm -rf -- "$stage"' EXIT
 case "$platform" in
     linux)
         [ -x "$src/monkeywars" ] || { echo "pack-portable: missing executable $src/monkeywars" >&2; exit 1; }
-        [ -f "$src/fast3d-shaders.o2r" ] || { echo "pack-portable: missing $src/fast3d-shaders.o2r" >&2; exit 1; }
         [ -f "$src/default.cfg" ] || { echo "pack-portable: missing $src/default.cfg" >&2; exit 1; }
         cp -R -- "$src/." "$stage/"
         rm -f -- "$stage/launch" "$stage/LINUX-INSTALL.md"
@@ -43,12 +42,10 @@ case "$platform" in
         ;;
     windows)
         [ -f "$src/ragewars.exe" ] || { echo "pack-portable: missing $src/ragewars.exe" >&2; exit 1; }
-        [ -f "$src/fast3d-shaders.o2r" ] || { echo "pack-portable: missing $src/fast3d-shaders.o2r" >&2; exit 1; }
         [ -f "$src/software/opengl32.dll" ] || { echo "pack-portable: missing $src/software/opengl32.dll" >&2; exit 1; }
         [ -f "$src/software/libgallium_wgl.dll" ] || { echo "pack-portable: missing $src/software/libgallium_wgl.dll" >&2; exit 1; }
         mkdir -p "$stage/software"
         cp -- "$src/ragewars.exe" "$stage/monkeywars.exe"
-        cp -- "$src/fast3d-shaders.o2r" "$stage/fast3d-shaders.o2r"
         cp -- "$ROOT/packaging/linux/default.cfg" "$stage/default.cfg"
         cp -- "$src/software/opengl32.dll" "$src/software/libgallium_wgl.dll" "$stage/software/"
         cp -- "$MANIFEST" "$stage/recomplauncher.json"

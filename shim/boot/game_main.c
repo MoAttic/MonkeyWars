@@ -164,7 +164,7 @@ static int size_pair(const char *text,u32 *w,u32 *h)
     if (!x || (size_t)(x-text)>=sizeof a || strlen(x+1)>=sizeof b) return 0;
     memcpy(a,text,(size_t)(x-text));
     a[x-text]=0;
-    strcpy(b,x+1);
+    snprintf(b,sizeof b,"%s",x+1);
     return positive(a,w) && positive(b,h);
 }
 
@@ -579,7 +579,7 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
 static int input_start(int headless) { return n64c_input_start(NULL,headless); }
 static void input_event(const void *event) { n64c_input_event((const SDL_Event *)event); }
 
-static int boot(const Options *o,const InstAssets *assets,InstPack *pack)
+static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};
     n64c_frag_tag_fix_set(pack ? o->frag_tag_fix : inst_cart_frag_tag_fix(&base_cart,1));
@@ -1301,7 +1301,7 @@ static int program(int argc,char **argv)
      * is bound does this program bind its flags-only host, for this run, and unbind what it bound. */
     const bool own_host=n64c_settings_bind(NULL,boot_settings_load,boot_settings_request,boot_settings_observe);
     const bool own_controls=n64c_input_host_bind(NULL,boot_controls_load,boot_controls_request);
-    rc=boot(&st->o,&st->assets,pack);
+    rc=boot(&st->o,&st->assets,pack,st->user);
     if (st->o.menu_locale) n64c_frontend_translation_set(NULL,NULL);
     inst_ragewars_menu_locale_free(st->o.menu_locale);
     inst_pack_close(pack);

@@ -322,6 +322,12 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME native_schema COMMAND test_native_schema "${CMAKE_CURRENT_BINARY_DIR}/native-schema-unit")
     set_tests_properties(native_schema PROPERTIES LABELS unit)
 endif()
+if(NOT TARGET rage_mod_vorbis)
+    rage_dep(lus_stb https://github.com/nothings/stb.git 0bc88af4de5fb022db643c2d8e549a0927749354
+        GIT_SHALLOW FALSE
+        SOURCE_SUBDIR fetch-only)
+    FetchContent_MakeAvailable(lus_stb)
+endif()
 add_library(rage_mods STATIC "${decomp_port}/mods.c")
 add_library(rage_mod_vorbis STATIC "${lus_stb_SOURCE_DIR}/stb_vorbis.c")
 target_compile_definitions(rage_mod_vorbis PRIVATE STB_VORBIS_NO_STDIO)
@@ -344,7 +350,7 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_BINARY_DIR}/mods-unit")
     set_tests_properties(mods PROPERTIES LABELS unit FIXTURES_REQUIRED mods_assets)
 endif()
-foreach(consumer IN ITEMS n64c_fast3d n64c_test_frame_layer rage_release_audio)
+foreach(consumer IN ITEMS rage_release_audio)
     if(TARGET ${consumer})
         target_link_libraries(${consumer} PRIVATE rage_mods)
     endif()
@@ -610,9 +616,6 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
     endif()
     set(release_audio_dependency "$<TARGET_FILE:rage_release_audio>")
 endif()
-if(TARGET n64c_fast3d)
-    list(APPEND autogen_libs n64c_fast3d)
-endif()
 set(autogen_lib_files)
 foreach(lib IN LISTS autogen_libs)
     list(APPEND autogen_lib_files "$<TARGET_FILE:${lib}>")
@@ -664,7 +667,7 @@ function(rage_game target install)
     if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
         add_library(${target} SHARED ${boot_objects} "${boot_generated}/autodata.c" "${boot_generated}/bindings.c" "${boot_generated}/image.c"
             "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
-            "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+            "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c")
         # The shim's boot main() is the game's entry on desktop; here the app's main() calls it.
         set_source_files_properties("${decomp_port}/game_entry.c" PROPERTIES COMPILE_DEFINITIONS "main=rage_game_main")
         # The generated data image is one asm block of incbin/.long lines: longer than the 64 KiB literal ISO C promises.
@@ -672,7 +675,7 @@ function(rage_game target install)
     else()
         add_executable(${target} ${boot_objects} "${boot_generated}/autodata.c" "${boot_generated}/bindings.c" "${boot_generated}/image.c"
             "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
-            "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
+            "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c")
     endif()
     target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${decomp_port}/match_bridge.c"
         "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_console.c")
@@ -720,7 +723,9 @@ function(rage_game target install)
         endif()
     endif()
     if(RAGE_N64COMPAT_ONLY)
-        target_link_libraries(${target} PRIVATE rw_n64_platform)
+        if(NOT TARGET rw_native_platform)
+            target_link_libraries(${target} PRIVATE rw_n64_platform)
+        endif()
     elseif(NOT ANDROID) # Android's shell adds its platform sources directly to main.
         target_link_libraries(${target} PRIVATE rw_platform)
     endif()
@@ -762,22 +767,20 @@ function(rage_game target install)
     if(TARGET rw_native_platform)
         set(native_platform rw_native_platform)
     endif()
-    # n64c_fast3d stays in the link only for the HUD, panel, border and menu tag calls the game makes
-    # (n64c_f3d_hud_begin and its kin), until native_markers.c takes them over. Nothing in the boot draws with it.
     if(RAGE_NO_SDK_AUDIO)
         if(ANDROID)
             target_link_libraries(${target} PRIVATE ${install}
                 "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
-                n64compat n64c_fast3d)
+                n64compat)
         else()
             target_link_libraries(${target} PRIVATE ${install}
                 "-Wl,--start-group" "${all_archive}" rage_release_audio "-Wl,--end-group"
-                n64compat n64c_fast3d ${native_platform} gcc)
+                n64compat ${native_platform} gcc)
         endif()
     elseif(ANDROID)
-        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat n64c_fast3d)
+        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat)
     else()
-        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat n64c_fast3d ${native_platform} gcc)
+        target_link_libraries(${target} PRIVATE ${install} "${all_archive}" n64compat ${native_platform} gcc)
     endif()
     if(TARGET rw_renderer)
         target_link_libraries(${target} PRIVATE rw_renderer)
@@ -889,7 +892,6 @@ endif()
 if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
     set(setup_payload_in "${CMAKE_CURRENT_BINARY_DIR}/setup_payload.c.in")
     set(setup_payload "${CMAKE_CURRENT_BINARY_DIR}/setup_payload.c")
-    set(shader_archive "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
     set(setup_defaults "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/default.cfg")
     # PE/COFF keeps read-only data in .rdata and lacks .pushsection/.popsection; ELF uses .pushsection .rodata.
     if(WIN32)
@@ -899,7 +901,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         set(setup_section_begin ".pushsection .rodata")
         set(setup_section_end ".popsection")
     endif()
-    set(setup_blobs "game=$<TARGET_FILE:ragewars>" "shaders=${shader_archive}" "defaults=${setup_defaults}")
+    set(setup_blobs "game=$<TARGET_FILE:ragewars>" "defaults=${setup_defaults}")
     # x86_64 Windows: Mesa's software OpenGL (shim/cmake/fast3d_win_deps.cmake), laid by Setup in the software folder
     # and copied there beside the built game, so a build tree runs the same fallback as an install.
     get_property(setup_software_gl GLOBAL PROPERTY RAGE_SOFTWARE_GL_DIR)
@@ -924,7 +926,7 @@ if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
         CONTENT "extern const unsigned char rage_setup_game[];\n__asm__(\"${setup_asm}\");\n")
     add_custom_command(OUTPUT "${setup_payload}"
         COMMAND ${CMAKE_COMMAND} -E copy "${setup_payload_in}" "${setup_payload}"
-        DEPENDS ragewars "$<TARGET_FILE:ragewars>" "${shader_archive}" "${setup_defaults}" "${setup_payload_in}"
+        DEPENDS ragewars "$<TARGET_FILE:ragewars>" "${setup_defaults}" "${setup_payload_in}"
             ${setup_software_files}
         VERBATIM)
     add_executable(MonkeyWarsInstaller "${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c" "${setup_payload}")
@@ -1002,9 +1004,6 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
         target_link_options(rage_test_mobile_render PRIVATE -Wl,--gc-sections)
         add_test(NAME mobile_render COMMAND rage_test_mobile_render)
         set_tests_properties(mobile_render PROPERTIES LABELS unit)
-        add_test(NAME gles_precision COMMAND "${CMAKE_COMMAND}"
-            "-DSOURCE=${fast3d_opengl_source}" -P "${N64C_SHIM_DIR}/tests/gles_precision.cmake")
-        set_tests_properties(gles_precision PROPERTIES LABELS unit)
     endif()
     set(dialog_sample_unit "${game_source_dir}/src/DATA/OVERLAYS/SEVEN/CONSTANTS/G_AUDIOPITCHRATIOCURVE.c")
     add_executable(n64c_test_dialog_sample "${PROJECT_SOURCE_DIR}/tests/test_dialog_sample.c" ${dialog_sample_unit})

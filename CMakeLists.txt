@@ -98,11 +98,9 @@ else()
 endif()
 option(RAGE_INSTALL_TEST "Also build the installer test variants (fixture dump rows and test hooks)"
     ${RAGE_INSTALL_TEST_DEFAULT})
-# Fast3D renderer from pinned LUS sources against the clean headers in the shim's fast3d.
-option(RAGE_FAST3D "Build the Fast3D renderer (needs RAGE_N64COMPAT_M32; on with RAGE_DECOMP_SRC)" OFF)
 # First light: configure only the shim and its tests (no SDL3, no engine), e.g. as a -m32 build.
 option(RAGE_N64COMPAT_ONLY "Configure only the n64compat shim and its tests" OFF)
-if(NOT RAGE_N64COMPAT_ONLY OR RAGE_FAST3D OR RAGE_DECOMP_SRC)
+if(NOT RAGE_N64COMPAT_ONLY OR RAGE_DECOMP_SRC)
     if(NOT TARGET SDL3::SDL3 AND NOT TARGET SDL3::SDL3-static)
         include(cmake/sdl3.cmake)
     endif()
@@ -399,7 +397,7 @@ endfunction()
 if(RAGE_N64COMPAT_ONLY)
     set(RAGE_N64COMPAT ON)
     # The shim's window, input and audio backends need SDL3, so it is configured before the shim target exists.
-    if((RAGE_FAST3D OR RAGE_DECOMP_SRC) AND NOT TARGET SDL3::SDL3 AND NOT TARGET SDL3::SDL3-static)
+    if(RAGE_DECOMP_SRC AND NOT TARGET SDL3::SDL3 AND NOT TARGET SDL3::SDL3-static)
         include(cmake/sdl3.cmake)
     endif()
     if(NOT TARGET rw_renderer)
@@ -435,10 +433,6 @@ if(RAGE_N64COMPAT_ONLY)
     endif()
     include("${N64C_SHIM_DIR}/cmake/n64compat.cmake")
     include(cmake/port_tests.cmake)
-    # The original-C boot renders its graphics tasks with Fast3D.
-    if(RAGE_FAST3D OR RAGE_DECOMP_SRC)
-        include("${N64C_SHIM_DIR}/cmake/fast3d.cmake")
-    endif()
     if(RAGE_DECOMP_SRC)
         # The original-C boot still needs archived engine config before selecting RDRAM.
         add_library(rw_common STATIC code/qcommon/com_main.c code/qcommon/com_cvar.c
@@ -480,7 +474,7 @@ if(RAGE_N64COMPAT_ONLY)
                     DEPENDS "code/sys/shaders/triangle.${stage}" cmake/embed.cmake VERBATIM)
                 list(APPEND shadow_shader_headers "${output}")
             endforeach()
-            add_library(rw_native_platform STATIC code/sys/sys_core.c code/sys/sys_input.c code/sys/sys_audio.c
+            add_library(rw_native_platform STATIC code/sys/sys_core.c code/sys/sys_file.c code/sys/sys_input.c code/sys/sys_audio.c
                 code/sys/sys_video.c ${shadow_shader_headers})
             target_include_directories(rw_native_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
             target_compile_features(rw_native_platform PUBLIC c_std_23)
@@ -489,7 +483,7 @@ if(RAGE_N64COMPAT_ONLY)
             # The Sys video settings, window modes and event hook with no window or device (tests/sys_hooks).
             if(BUILD_TESTING)
                 add_executable(test_sys_hooks tests/sys_hooks/test_sys_hooks.c)
-                target_link_libraries(test_sys_hooks PRIVATE rw_native_platform rw_n64_platform rw_renderer SDL3::SDL3-static)
+                target_link_libraries(test_sys_hooks PRIVATE rw_native_platform rw_renderer SDL3::SDL3-static)
                 rw_warnings(test_sys_hooks)
                 add_test(NAME sys_hooks COMMAND test_sys_hooks)
                 set_tests_properties(sys_hooks PROPERTIES LABELS unit
@@ -558,16 +552,14 @@ target_link_libraries(rw_common PUBLIC rage_sha256 rage_vfs)
 option(RAGE_ANDROID "Build the Android alpha shell library" OFF)
 if(RAGE_ANDROID)
     rage_add_crash_library(SDL3::SDL3)
-    if(RAGE_DECOMP_SRC) # the real game: shim, Fast3D (GLES) and the original C, linked into the same library
-        # The shim and Fast3D link SDL3::SDL3-static; on Android the one SDL is the shared libSDL3.so the activity loads.
+    if(RAGE_DECOMP_SRC) # the real game: shim, native GLES renderer and the original C, linked into the same library
+        # The shim links SDL3::SDL3-static; on Android the one SDL is the shared libSDL3.so the activity loads.
         add_library(SDL3::SDL3-static ALIAS SDL3-shared)
         include("${N64C_SHIM_DIR}/cmake/n64compat.cmake")
-        include("${N64C_SHIM_DIR}/cmake/fast3d.cmake")
         # The guest runs with invalid-operation traps on (osSetFpcCsr). clang vectorizes loops and adjacent scalar
         # ops with divides over lanes the scalar code never reaches (0/0 there), which traps; gcc, which the Linux
         # game is built with, does not. Every Android NDK clang target linked into the game disables vectorization.
-        foreach(target n64compat n64c_fast3d rage_fast3d
-                n64c_raster_shadow fast3d_imgui fast3d_stb fast3d_monocypher
+        foreach(target n64compat
                 rage_install rage_vfs rage_sha256 rw_native_controls rw_afile rw_renderer)
             if(TARGET ${target})
                 target_compile_options(${target} PRIVATE -fno-vectorize -fno-slp-vectorize)
@@ -646,7 +638,6 @@ if(RAGE_N64COMPAT)
     include(cmake/port_tests.cmake)
 endif()
 if(RAGE_DECOMP_SRC)
-    include("${N64C_SHIM_DIR}/cmake/fast3d.cmake")
     include(cmake/decomp.cmake)
     rage_entry_adapters()
 endif()

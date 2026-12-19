@@ -23,7 +23,6 @@ ICON="$ROOT/packaging/linux/monkeywars.png"
 [ -f "$MANIFEST" ] || { echo "pack-appimage: missing $MANIFEST" >&2; exit 1; }
 [ -f "$ICON" ] || { echo "pack-appimage: missing $ICON" >&2; exit 1; }
 [ -x "$src/monkeywars" ] || { echo "pack-appimage: missing executable $src/monkeywars" >&2; exit 1; }
-[ -f "$src/fast3d-shaders.o2r" ] || { echo "pack-appimage: missing $src/fast3d-shaders.o2r" >&2; exit 1; }
 [ -f "$src/default.cfg" ] || { echo "pack-appimage: missing $src/default.cfg" >&2; exit 1; }
 
 out_dir=$(dirname -- "$out")

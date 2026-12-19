@@ -14,13 +14,8 @@ hits=$(find "$ROOT/shim" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' 
     xargs -0 grep -En '^[[:space:]]*#[[:space:]]*line[[:space:]]+[0-9]+' || true)
 [ -z "$hits" ] || bad "fake #line directive in shim/: $hits"
 
-# R22: no retired hacks in shim/fast3d.
-for tok in kNativeUiRetiredFast3dMenuHacks MenuOptionsLeftSideblock N64C_REPLAY_INHERITED_SURFACE \
-    N64C_REPLAY_GAME_SURFACE '(void)same_topology'; do
-    if grep -RqF -- "$tok" "$ROOT/shim/fast3d"; then
-        bad "R22: $tok is back in shim/fast3d"
-    fi
-done
+# R22: shim/fast3d stays deleted permanently.
+[ ! -e "$ROOT/shim/fast3d" ] || bad "R22: shim/fast3d is back"
 
 # O19: native options cleanup.
 for tok in OPT_LABEL_EDGE options_center_columns label_edge; do
@@ -48,16 +43,11 @@ menu_hack code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c '"PRESS
 menu_hack code/game/src/UI/SMOS/CONTROLLER/math_controller_events.c 'CONTROLLER_PAK_SCREEN' G16
 menu_hack code/game/src/FRONTEND/WIDGET/WIDGET_DRAWTEXTWIDGET.c 'memcmp(text, "BUTTON"' N8
 menu_hack code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_DISPATCHPLAYMODEEVENT.c 'TAIL_TICKS' N9
-menu_hack shim/fast3d/f3d_pak_wide.h 'kPakMenuOwner' R1
-menu_hack shim/fast3d/f3d_pak_wide.h 'y >= 200.0f' R1
 menu_hack shim/input/n64c_binds.c 'int s = 4;' I8
 menu_hack shim/input/n64c_padproc.h 'percent == 24' I14
 menu_hack shim/input/n64c_padproc.h 'percent == 50' I14
 
-# R21: frame layer reads no debug switch; HUD owns movie frame rate.
-if grep -Eq 'n64c_debug|N64cDebug' "$ROOT/shim/fast3d/f3d_frame_layer.cpp"; then
-    bad "R21: f3d_frame_layer.cpp reads a debug switch"
-fi
+# R21: HUD owns movie frame rate.
 grep -Fq 'n64c_hud_frame_rate_for' "$ROOT/code/ui/n64c_menu_native.c" ||
     bad "R21: HUD no longer owns movie frame rate"
 

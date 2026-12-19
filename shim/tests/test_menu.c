@@ -7,9 +7,6 @@
 #include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_pak_part.h"
 #include "ui/n64c_screens.h"
-#ifdef N64C_TEST_SDL_FLAGS
-#include "../fast3d/f3d_window_mode.h"
-#endif
 #include "test_check.h"
 #include <string.h>
 #include <unistd.h>
@@ -490,30 +487,6 @@ static void lifetime_tests(void)
 
 static void window_mode_tests(void)
 {
-#ifdef N64C_TEST_SDL_FLAGS
-    Test_Check(n64c_window_mode_flags(N64C_WIN_WINDOWED) == SDL_WINDOW_RESIZABLE,
-               "windowed uses resizable");
-    Test_Check(n64c_window_mode_flags(N64C_WIN_BORDERLESS) == SDL_WINDOW_BORDERLESS,
-               "borderless uses a regular borderless window");
-    Test_Check(n64c_window_mode_flags(N64C_WIN_FULLSCREEN) == SDL_WINDOW_FULLSCREEN,
-               "desktop fullscreen uses the SDL fullscreen flag");
-    {
-        /* Leaving fullscreen at desktop size steps down so title bar and borders stay inside usable bounds. */
-        const N64cWindowRect fit = n64c_windowed_fit(1920, 1080, 0, 0, 0, 0, 1920, 1040, 31, 8, 8, 8, 1);
-        Test_Check(fit.w < 1904 && fit.h < 1001 && fit.w > 1000 && fit.h > 600,
-                   "leaving fullscreen steps down from full-monitor size");
-        Test_Check(fit.x - 8 >= 0 && fit.y - 31 >= 0 && fit.x + fit.w + 8 <= 1920 && fit.y + fit.h + 8 <= 1040,
-                   "windowed frame and title bar stay inside usable monitor bounds");
-        /* Leaving fullscreen restores a prior saved windowed size when it fits inside usable bounds. */
-        const N64cWindowRect restored = n64c_windowed_fit(1920, 1080, 1280, 720, 0, 0, 1920, 1040, 31, 8, 8, 8, 1);
-        Test_Check(restored.w == 1280 && restored.h == 720 && restored.y - 31 >= 0,
-                   "leaving fullscreen restores prior windowed dimensions centered visibly");
-        /* Direct full-display windowed size clamps inside usable bounds without hiding the title bar above y=0. */
-        const N64cWindowRect clamped = n64c_windowed_fit(1920, 1080, 0, 0, 0, 0, 1920, 1040, 31, 8, 8, 8, 0);
-        Test_Check(clamped.w == 1904 && clamped.h == 1001 && clamped.x == 8 && clamped.y == 31,
-                   "oversized windowed request clamps so title bar stays at y=0");
-    }
-#endif
 }
 
 /* A game's own options page: a posted request is applied and saved by the next take, as a change on the screen is; the

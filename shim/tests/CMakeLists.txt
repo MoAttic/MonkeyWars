@@ -511,24 +511,6 @@ target_compile_options(n64c_test_win_space PRIVATE -Wall -Wextra -Werror -UNDEBU
 add_test(NAME n64c_win_space COMMAND n64c_test_win_space)
 set_tests_properties(n64c_win_space PROPERTIES LABELS unit)
 
-# The Windows window refuses a Mesa driver without the DLLs it loads from its own directory (fast3d/f3d_mesa_bundle.h).
-add_executable(n64c_test_mesa_bundle test_mesa_bundle.c)
-target_compile_options(n64c_test_mesa_bundle PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-add_test(NAME n64c_mesa_bundle COMMAND n64c_test_mesa_bundle)
-set_tests_properties(n64c_mesa_bundle PROPERTIES LABELS unit)
-# The window refuses a host below OpenGL 3.0 or without the core entry points before Fast3D runs (fast3d/f3d_gl_caps.h).
-add_executable(n64c_test_gl_caps test_gl_caps.c)
-target_compile_options(n64c_test_gl_caps PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-add_test(NAME n64c_gl_caps COMMAND n64c_test_gl_caps)
-set_tests_properties(n64c_gl_caps PROPERTIES LABELS unit)
-if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
-    # The x86_64 game imports no opengl32.dll: its exports are thunks bound to the library SDL loaded
-    # (fast3d/f3d_gl_import.h). Linked without opengl32, so an export without a thunk fails the link.
-    add_executable(n64c_test_gl_import_win test_gl_import_win.c ../fast3d/f3d_gl_import_win.c)
-    target_compile_options(n64c_test_gl_import_win PRIVATE -Wall -Wextra -Werror -UNDEBUG)
-    add_test(NAME n64c_gl_import_win COMMAND n64c_test_gl_import_win)
-    set_tests_properties(n64c_gl_import_win PROPERTIES LABELS unit)
-endif()
 add_test(NAME n64c_pickup_ammo_bundle
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_pickup_ammo_bundle.sh")
 set_tests_properties(n64c_pickup_ammo_bundle PROPERTIES LABELS unit)

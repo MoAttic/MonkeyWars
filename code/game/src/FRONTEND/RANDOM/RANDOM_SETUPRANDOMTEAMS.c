@@ -199,6 +199,14 @@ int NativeHarness_PinnedWeapon(const void *record) {
     return -1;
 }
 
+void Random_PinHarnessWeapons(const NativeHarnessMatch *match) {
+    s32 i;
+
+    for (i = 0; i < 8; i++) {
+        harnessPinnedWeapon[i] = NativeHarness_SeatWeapon(match, i);
+    }
+}
+
 void Random_NoteHarnessWeapon(const void *record, int selected, const char *name) {
     s32 i;
 
@@ -246,9 +254,7 @@ void Random_SetupHarnessTeams(const NativeHarnessMatch *match, NativeHarnessMatc
         Random_NameHarnessSeat(player);
         seated->characters[i] = player->character;
     }
-    for (i = 0; i < 8; i++) {
-        harnessPinnedWeapon[i] = i >= 4 && match->loadouts[i - 4] >= 0 ? match->loadouts[i - 4] : -1;
-    }
+    Random_PinHarnessWeapons(match);
     g_currentResultMode.kind = match->kind;
     g_currentResultMode.goal = match->level;
 }

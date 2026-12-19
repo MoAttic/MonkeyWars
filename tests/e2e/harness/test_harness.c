@@ -624,6 +624,41 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
                                           floors[i].scenario);
 }
 
+/* Which player settings slot a match pins to which weapon: every branch of NativeHarness_SeatWeapon. */
+static void test_seat_weapon(void)
+{
+    NativeHarnessMatch quick = {0}, demo = {0};
+    quick.start = NATIVE_HARNESS_QUICKPLAY;
+    quick.humans = 2;
+    demo.start = NATIVE_HARNESS_ATTRACT;
+    for (int i = 0; i < NATIVE_HARNESS_SEATS; ++i) quick.loadouts[i] = demo.loadouts[i] = -1;
+
+    CHECK(NativeHarness_SeatWeapon(NULL, 0) == -1, "no match pins nothing");
+    CHECK(NativeHarness_SeatWeapon(&quick, -1) == -1 && NativeHarness_SeatWeapon(&quick, 8) == -1, "slots outside 0 to 7");
+    for (int s = 0; s < 8; ++s)
+        CHECK(NativeHarness_SeatWeapon(&quick, s) == -1 && NativeHarness_SeatWeapon(&demo, s) == -1, "unpinned slot %d", s);
+
+    /* Quickplay: seat 0 pinned to the shotgun (4), human seat 1 pinned, a bot seat never pinned. */
+    quick.loadouts[0] = 4;
+    quick.loadouts[1] = 6;
+    quick.loadouts[2] = 9;
+    CHECK(NativeHarness_SeatWeapon(&quick, 0) == 4, "human seat 0 holds the shotgun");
+    CHECK(NativeHarness_SeatWeapon(&quick, 1) == 6, "human seat 1 is pinned too");
+    CHECK(NativeHarness_SeatWeapon(&quick, 2) == -1, "a quickplay bot seat is not pinned");
+    CHECK(NativeHarness_SeatWeapon(&quick, 5) == -1, "a quickplay slot past the humans is not pinned");
+    quick.humans = 1;
+    CHECK(NativeHarness_SeatWeapon(&quick, 1) == -1, "seat 1 is a bot with one human");
+    quick.humans = 6;
+    CHECK(NativeHarness_SeatWeapon(&quick, 5) == -1, "human count past the seats never reaches the bot slots");
+
+    /* The attract demo: the bots in slots 4 to 7 keep their loadouts, slots 0 to 3 are not pinned. */
+    demo.loadouts[0] = 10;
+    demo.loadouts[3] = 18;
+    CHECK(NativeHarness_SeatWeapon(&demo, 0) == -1 && NativeHarness_SeatWeapon(&demo, 3) == -1, "demo humans slots");
+    CHECK(NativeHarness_SeatWeapon(&demo, 4) == 10 && NativeHarness_SeatWeapon(&demo, 7) == 18, "demo bots pinned");
+    CHECK(NativeHarness_SeatWeapon(&demo, 5) == -1, "demo bot with no loadout");
+}
+
 /* The seed options: weapons by name or id, the arena by name or id, per seat lists, and the refusals. */
 static void test_seeds(void)
 {
@@ -887,6 +922,7 @@ int main(int argc, char **argv)
     }
     test_catalog();
     test_seeds();
+    test_seat_weapon();
     test_match_spec();
     test_console_steps();
     test_stats();

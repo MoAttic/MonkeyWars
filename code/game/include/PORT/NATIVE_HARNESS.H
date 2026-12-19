@@ -50,6 +50,28 @@ typedef struct NativeHarnessMatch {
     int loadouts[NATIVE_HARNESS_SEATS]; /* one per seat: the weapon id the seat starts with and keeps, -1 for the cartridge's own */
 } NativeHarnessMatch;
 
+/* The weapon id a harness match pins the player settings slot 0 to 7 to, or -1 for none. The attract demo seats its bots
+ * in slots 4 to 7, so loadouts[i] pins slot 4 + i. A Quickplay match seats its humans first in slots 0 to humans - 1, so
+ * loadouts[i] pins human seat i (seat 0 is the player a promo capture follows, which then holds the weapon on screen). A
+ * Quickplay bot seat is never pinned. */
+static inline int NativeHarness_SeatWeapon(const NativeHarnessMatch *match, int slot)
+{
+    int seat;
+
+    if (!match || slot < 0 || slot >= 2 * NATIVE_HARNESS_SEATS) {
+        return -1;
+    }
+    if (match->start == NATIVE_HARNESS_QUICKPLAY) {
+        seat = slot < match->humans && slot < NATIVE_HARNESS_SEATS ? slot : -1;
+    } else {
+        seat = slot >= NATIVE_HARNESS_SEATS ? slot - NATIVE_HARNESS_SEATS : -1;
+    }
+    return seat >= 0 && match->loadouts[seat] >= 0 ? match->loadouts[seat] : -1;
+}
+
+/* Game side (RANDOM_SETUPRANDOMTEAMS.c): pins every player settings slot as NativeHarness_SeatWeapon answers. */
+void Random_PinHarnessWeapons(const NativeHarnessMatch *match);
+
 /* The weapon id a computer seat is pinned to, or -1. record is the seat's player settings record. Only a harness match
  * pins a seat, so every other program answers -1. */
 int NativeHarness_PinnedWeapon(const void *record);

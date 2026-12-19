@@ -482,6 +482,7 @@ int Frontend_RunHarnessRequest(int owner) {
         setup.rule[i] = harnessRule[i];
     }
     NativeHarness_NoteMatch(&seated);
+    Random_PinHarnessWeapons(&seated);
     Frontend_StartQuickplaySetup(seated.humans, &setup, seated.level);
     return 1;
 }

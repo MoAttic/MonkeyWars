@@ -2,6 +2,7 @@
 #pragma once
 #include "f3d_msaa_gl.h"
 #include "f3d_pass_timer.h"
+#include "f3d_present_policy.h"
 #include "f3d_report_once.h"
 #include "f3d_shader_gl.h"
 #include "f3d_world_pass.h"
@@ -167,7 +168,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     bool PrepareTarget(int width, int height);
     Image* PrepareSealed(int width, int height);
     MsaaImage* PrepareSealedMsaa(int width, int height, int samples);
-    void DiscardColorTarget();
+    void DiscardColorTarget(bool leaves_pixels_unwritten = false);
     bool PrepareAreaProgram();
     bool PrepareAreaCleanProgram();
     bool PrepareCopyCleanProgram();
@@ -896,8 +897,8 @@ inline const char* WorldSealFragmentBody()
             int out_steps = min(low, high);
             if (out_steps >= most || low == high) return false;
             ivec2 inward = low < high ? s : -s;
-            for (int k = 1; k <= out_steps; ++k)
-                if (depth_at(p - k * inward) < thresh) return false;
+            for (int step = 1; step <= out_steps; ++step)
+                if (depth_at(p - step * inward) < thresh) return false;
             int k = ends_cleared(p, inward, thresh, most - out_steps);
             if (k == 0) return false;
             int notch = kNotch * (s.y == 0 ? reach.y : reach.x);
@@ -1367,9 +1368,11 @@ inline bool F3dWorldTarget::Begin(uint32_t w, uint32_t h, bool area)
     return native_framebuffer != 0;
 }
 
-inline void F3dWorldTarget::DiscardColorTarget()
+inline void F3dWorldTarget::DiscardColorTarget(bool leaves_pixels_unwritten)
 {
-    if (UsesInvalidateFramebuffer()) {
+    // A pass that skips pixels takes a clear, not an invalidate: a tile GPU gives an invalidated target's unwritten
+    // pixels back as stale tile memory (f3d_present_policy.h).
+    if (SealDiscardInvalidates(UsesInvalidateFramebuffer(), leaves_pixels_unwritten)) {
         const GLenum attachment = GL_COLOR_ATTACHMENT0;
         invalidate_fb(GL_DRAW_FRAMEBUFFER, 1, &attachment);
     } else {
@@ -1406,7 +1409,7 @@ inline F3dWorldTarget::Image* F3dWorldTarget::Seal(GLuint color_texture, GLuint 
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, image->framebuffer);
     glViewport(0, 0, shade.width, shade.height);
     glDisable(GL_SCISSOR_TEST);
-    DiscardColorTarget();
+    DiscardColorTarget(tiled && discard_clean);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, depth_texture);
     glBindSampler(1, 0);

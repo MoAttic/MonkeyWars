@@ -356,7 +356,13 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
                                      bool extract) override
     {
         in.UpdateFramebufferParameters(id, w, h, msaa, invert, target, depth, extract);
-        ++counts.reallocations;
+        // A reallocation is a target given a size or sample count it did not hold. The present restates the window's
+        // own size on every picture, and that call reallocates nothing: counted, it read as one reallocation per task.
+        const auto shape = std::array<uint32_t, 3>{w, h, msaa};
+        if (const auto [held, added] = parameter_shapes.try_emplace(id, shape); added || held->second != shape) {
+            held->second = shape;
+            ++counts.reallocations;
+        }
         if (auto surface = color_surfaces.find(id); surface != color_surfaces.end()) {
             surface->second.width = w;
             surface->second.height = h;
@@ -800,6 +806,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     size_t range_slot = 0;
     std::unordered_map<uint64_t, SealedRange> sealed_ranges;
     F3dWorldRect seal_clip{};
-    std::map<int, std::pair<uint32_t, uint32_t>> allocations; // the single sampled size of each image cleared so far
+    std::map<int, std::array<uint32_t, 3>> parameter_shapes;  // the width, height and samples each image was last given
+    std::map<int, std::pair<uint32_t, uint32_t>> allocations; //the single sampled size of each image cleared so far
 };
 } // namespace N64c

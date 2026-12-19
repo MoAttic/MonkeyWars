@@ -142,6 +142,23 @@ constexpr bool FillMenuFrame(const MenuRenderConfig& config, bool enhanced)
     return config.backdrop == Rock || (enhanced && config.backdrop == PauseRock);
 }
 
+// Whether a page takes the window wide rock cover: every rock page but a pause page, a metallic console page included.
+// The black either side of a console is the VI's 4:3 frame, not a background, and left black it cuts the page off at
+// the 4:3 edge as a hard pillarbox (the Galaxy S21 Ultra report). A console page also gets its side assets
+// (MenuExtendsFrameSides) over that rock.
+constexpr bool MenuTakesRockCover(unsigned context)
+{
+    return context != N64C_MENU_PAUSE;
+}
+
+// Whether a tagged page with metallic frame bars gets its side assets drawn on a widescreen surface, with or without a
+// rock cover under them (a pause page has none: its assets feather the bezel into the black).
+constexpr bool MenuExtendsFrameSides(bool tagged, bool world_candidate, bool widescreen, bool bars_drawn,
+                                     bool full_wide)
+{
+    return tagged && !world_candidate && widescreen && bars_drawn && !full_wide;
+}
+
 // A surface presented as a frontend page: a frontend context, or a pause whose list drew the rock panel.
 constexpr bool MenuFrontendPage(unsigned context, bool rock_drawn)
 {

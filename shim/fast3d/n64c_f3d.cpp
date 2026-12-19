@@ -55,6 +55,7 @@ void n64c_gu_set_cull_heightening(float heightening);
 #include "f3d_title_compose.h"
 #include "f3d_menu_cover.h"
 #include "f3d_overlay_hold.h"
+#include "f3d_present_policy.h"
 #include "render/native_render.h"
 #include <array>
 #include <chrono>
@@ -1488,9 +1489,11 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             }
         }
     }
-    // A pause page or metallic console page keeps what the cartridge draws: its own rock panel inside the metal frame
-    // and pure black outside it (matching native N64). The window wide rock cover is only for frameless menus.
-    if (!f3d->world_candidate && cover && presentation.context != N64C_MENU_PAUSE && !frame_edges.Any() && mem->base &&
+    // A pause page keeps what the cartridge draws: its own rock panel inside the frame and black outside it. Every other
+    // rock page, a metallic console page too, takes the window wide rock cover: the cartridge's own black margins are
+    // the VI's 4:3 frame, and left black they cut the page off at the 4:3 edge as a hard pillarbox. The console's side
+    // assets (draw_menu_frame_sides) then feather that edge into the rock.
+    if (!f3d->world_candidate && cover && N64c::MenuTakesRockCover(presentation.context) && mem->base &&
         (dl & 0x00ffffffu) <= mem->mask) {
         const uint32_t phys = dl & 0x00ffffffu;
         const auto art = menu_art_tags(mem, dl, menu);
@@ -1521,7 +1524,8 @@ static int render(N64cF3d* f3d, const N64cGfxMem* mem, uint32_t dl, N64cDlArena*
             rock = {};
         }
     }
-    if (rock && tagged_menu && !f3d->world_candidate && f3d->widescreen && frame_edges.Any() && full_wide.empty() &&
+    if (N64c::MenuExtendsFrameSides(tagged_menu, f3d->world_candidate, f3d->widescreen, frame_edges.Any(),
+                                    !full_wide.empty()) &&
         f3d->menu_cover.Warmup()) {
         extend_frame = true;
         markers.push_back({sections.back().phys, N64c::kHudMarker, N64c::kMenuCoverEnd});
@@ -3964,9 +3968,15 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
             // native raster pixels; native 24-bit RGB8 Fast3D surfaces are already full precision.
             const bool native_dither = latched != g_surface_views.end() && latched->second.native_dither;
             const bool restore = vi && (scanout.control & 0x10003u) == 0x10002u && native_dither;
-            // Only clear the window when scanout leaves uncovered margins (letterbox/pillarbox).
+            // Clear the window when scanout leaves uncovered margins (letterbox/pillarbox), and on OpenGL ES whatever the
+            // size: a swapchain image comes back holding an older picture (f3d_present_policy.h).
+#ifdef USE_OPENGLES
+            constexpr bool gles_window = true;
+#else
+            constexpr bool gles_window = false;
+#endif
             const auto copy_start = std::chrono::steady_clock::now();
-            if (dx != 0 || dy != 0 || dw != ww || dh != wh)
+            if (N64c::PresentClearsWindow(gles_window, dx == 0 && dy == 0 && dw == ww && dh == wh, false))
                 ensure_clear();
             const float brightness_gamma = N64c::BrightnessGamma(f3d->brightness.load(std::memory_order_relaxed));
             bool copied = false;

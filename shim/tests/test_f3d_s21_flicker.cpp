@@ -10,11 +10,15 @@
 //      until the game draws it again (PresentAspectMode), so no present pairs a surface with another mode's shape.
 #include "../fast3d/f3d_menu_theme.h"
 #include "../fast3d/f3d_overlay_hold.h"
+#include "../fast3d/f3d_present_policy.h"
 #include "../fast3d/f3d_widescreen.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <fstream>
 #include <initializer_list>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -241,10 +245,94 @@ void check_matrix()
     check(outside == 0, "every shape lies inside its window");
     check(not_converged == 0, "every surface of the ring shows the live shape after the game draws it");
 }
+
+// A tile GPU hands back stale tile memory for a pixel an invalidated target's pass never wrote: only a pass that writes
+// every pixel may invalidate, and the present clears an OpenGL ES window whatever the picture covers.
+void check_tile_gpu_rules()
+{
+    using namespace N64c;
+    check(SealDiscardInvalidates(true, false), "a seal that writes every pixel invalidates its image");
+    check(!SealDiscardInvalidates(true, true), "a seal that leaves clean pixels unwritten clears, never invalidates");
+    check(!SealDiscardInvalidates(false, false), "no invalidate entry point means a clear");
+    check(!SealDiscardInvalidates(false, true), "no invalidate entry point and a partial seal means a clear");
+    for (const bool covers : {false, true})
+        for (const bool swap : {false, true}) {
+            check(PresentClearsWindow(true, covers, swap), "an OpenGL ES present always clears the swapchain image");
+            check(PresentClearsWindow(false, covers, swap) == (!covers || swap),
+                  "a desktop present clears for margins and after an aspect swap");
+        }
+}
+
+// A metallic console page on a widescreen window: the rock cover reaches the window edges and the side assets feather
+// the frame's edge into it, so no hard 4:3 pillarbox shows (c2a369fef had switched both off).
+void check_console_menu_framing()
+{
+    using namespace N64c;
+    check(MenuTakesRockCover(N64C_MENU_MAIN), "a frontend page takes the window wide rock cover");
+    check(!MenuTakesRockCover(N64C_MENU_PAUSE), "a pause page keeps the live world and black outside its frame");
+    check(MenuExtendsFrameSides(true, false, true, true, false), "a metallic console page on a wide window gets its sides");
+    check(!MenuExtendsFrameSides(true, false, false, true, false), "a 4:3 window needs no sides");
+    check(!MenuExtendsFrameSides(true, false, true, false, false), "a frameless page has no sides");
+    check(!MenuExtendsFrameSides(true, true, true, true, false), "a world candidate draws no menu sides");
+    MenuFrameEdges edges;
+    edges.Note(false, 20);
+    edges.Note(true, 300);
+    struct Window {
+        uint32_t w, h;
+    };
+    for (const Window win : {Window{3200, 1440}, Window{2400, 1080}, Window{1920, 1080}, Window{2560, 1080},
+                             Window{1280, 800}}) {
+        const float k = WideScaleX(win.w, win.h);
+        const WideSpan frame = WideFrameSpan(0.0f, (float)win.w, (float)win.w, k);
+        for (const int owner : {0, 1, 2, 3}) {
+            const MenuFrameSides sides = MenuFrameSidesFor(edges, win.w, win.h, k, owner);
+            check(bool(sides.left) && bool(sides.right), "both bars of a console get an asset on a wide window");
+            // Left: the plain darkening fills from the window edge to the asset, the asset runs into the frame.
+            check(sides.left.fill_x == 0 && (int)sides.left.fill_w == std::max(sides.left.x, 0),
+                  "the left darkening runs from the window edge to the asset with no gap");
+            check(sides.left.x + sides.left.w > (int)std::lround(frame.x), "the left asset reaches over the frame edge");
+            // Right: the asset starts inside the frame, the darkening runs on to the window edge.
+            check(sides.right.x < (int)std::lround(frame.x + frame.w), "the right asset starts inside the frame");
+            check(sides.right.fill_x + sides.right.fill_w == win.w,
+                  "the right darkening reaches the window edge with no gap");
+            check(sides.right.fill_x == (uint32_t)std::clamp(sides.right.x + sides.right.w, 0, (int)win.w),
+                  "the right darkening starts where the asset ends");
+        }
+    }
+    check(!MenuFrameSidesFor(edges, 1440, 1080, WideScaleX(1440, 1080), 0), "4:3 draws no side assets");
+}
+
+// The Mali-G78 of the S21 refused the world seal fragment shader (S0022 Symbol 'k' redeclared): edge_cleared declared a
+// loop counter k and then a local k in the same function. The seal program never built on the device. No shader
+// function may declare a name twice in one body, loop counters included.
+void check_seal_shader_declares_each_name_once()
+{
+    std::string path = __FILE__;
+    path = path.substr(0, path.find_last_of('/')) + "/../fast3d/f3d_world_target.h";
+    std::ifstream in(path);
+    check(bool(in), "the world target source opens");
+    std::stringstream text;
+    text << in.rdbuf();
+    const std::string source = text.str();
+    const size_t begin = source.find("bool edge_cleared(");
+    const size_t end = source.find("void main()", begin);
+    check(begin != std::string::npos && end != std::string::npos, "the edge_cleared function is found");
+    if (begin == std::string::npos || end == std::string::npos)
+        return;
+    const std::string body = source.substr(begin, end - begin);
+    check(body.find("for (int k ") == std::string::npos, "edge_cleared's loop counter is not named like its local k");
+    size_t declared = 0;
+    for (size_t at = body.find("int k "); at != std::string::npos; at = body.find("int k ", at + 1))
+        ++declared;
+    check(declared == 1, "edge_cleared declares k once");
+}
 } // namespace
 
 int main()
 {
+    check_seal_shader_declares_each_name_once();
+    check_tile_gpu_rules();
+    check_console_menu_framing();
     check_fill_reference();
     check_matrix();
     check_overlay_hold();

@@ -22,6 +22,7 @@ enum { OP_ENDDL = 0xDF };
 typedef struct {
     int updates, renders, captures;
     size_t last_keep, last_passes, last_table;
+    uint32_t pass_flags[8]; /* the clear flags of the first passes of the last frame */
     int refuse_render;
 } Fake;
 
@@ -37,6 +38,8 @@ static bool fake_render(void *user, const R_CommandList *commands) {
     Fake *fake = user;
     ++fake->renders;
     fake->last_passes = commands->pass_count;
+    for (size_t i = 0; i < commands->pass_count && i < 8; ++i)
+        fake->pass_flags[i] = commands->passes[i].clear_flags;
     return !fake->refuse_render && R_Validate(commands);
 }
 
@@ -173,6 +176,48 @@ int main(void) {
     check(stats.fills == 0 && stats.texrects == 1 && stats.skipped_missing >= 1,
           "a fill the hook refuses is not drawn and a rectangle it places is");
     n64c_native_present_set_place(NULL);
+
+    /* A mid frame depth fill (the first person weapon after the world, a split screen panel after the one before): the
+     * pass of the draw after it clears the depth and keeps the colour, and the first pass is the only one that clears both. */
+    {
+        R_NativeDraw *again = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+        check(again != NULL, "build a second quad draw");
+        if (again) {
+            const uint64_t id = n64c_native_render_submit_draw(again);
+            R_NativeDrawFree(again);
+            uintptr_t zl[32];
+            memset(zl, 0, sizeof zl);
+            size_t zat = 0;
+            put_draw(zl, zat++, id);
+            put(zl, zat++, 0xFE000000u, 0x00300000u);      /* G_SETZIMG */
+            put(zl, zat++, 0xFF000000u | 319u, 0x00300000u); /* G_SETCIMG on the depth image */
+            put(zl, zat++, 0xF6000000u, 0);                /* G_FILLRECT: the depth clear */
+            put(zl, zat++, 0xFF000000u | 319u, 0x00200000u);
+            put_draw(zl, zat++, id);
+            put_draw(zl, zat++, id);
+            put(zl, zat++, (uintptr_t)OP_ENDDL << 24, 0);
+            memset(fake.pass_flags, 0, sizeof fake.pass_flags);
+            check(n64c_native_present_frame(present, zl, 640, 480, NULL, &stats), "a frame with a depth fill is presented");
+            check(stats.depth_clears == 1 && stats.draws == 3 && stats.passes == 3, "one depth clear, three draws, three passes");
+            check(fake.pass_flags[0] == R_CLEAR_ALL, "the first pass clears colour and depth");
+            check(fake.pass_flags[1] == R_CLEAR_DEPTH, "the pass after the depth fill clears the depth and keeps the colour");
+            check(fake.pass_flags[2] == R_CLEAR_NONE, "the next pass keeps both");
+            /* A fill with no draw after it clears nothing, and one before the first draw leaves the first pass alone. */
+            uintptr_t tail[16];
+            memset(tail, 0, sizeof tail);
+            size_t tat = 0;
+            put(tail, tat++, 0xFE000000u, 0x00300000u);
+            put(tail, tat++, 0xFF000000u | 319u, 0x00300000u);
+            put(tail, tat++, 0xF6000000u, 0);
+            put_draw(tail, tat++, id);
+            put(tail, tat++, 0xF6000000u, 0);
+            put(tail, tat++, (uintptr_t)OP_ENDDL << 24, 0);
+            memset(fake.pass_flags, 0, sizeof fake.pass_flags);
+            check(n64c_native_present_frame(present, tail, 640, 480, NULL, &stats) && stats.passes == 1 &&
+                      fake.pass_flags[0] == R_CLEAR_ALL,
+                  "a depth fill before the first draw or after the last adds no pass and no second clear");
+        }
+    }
 
     n64c_native_present_close(present);
     n64c_native_present_close(NULL);

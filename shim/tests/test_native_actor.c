@@ -5,6 +5,7 @@
  * with its own scissor, and the list must follow the call. The same list runs through n64c_extract_mesh and through the
  * ordered rewrite (n64c_extract_rewrite) the observer uses on every translated root. */
 #include "actor_list.h"
+#include "gfx/n64c_dl.h"
 #include "render/native_extract.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,8 +136,96 @@ static void trials_preview_rewrite(void)
         free(blocks[i]);
 }
 
+/* The vertices of a skinned limb load under one bone and the next bone's under another, and a triangle may join both. */
+static void skinned_joint(void)
+{
+    int32_t proj[16], bone_a[16], bone_b[16];
+    unsigned char dir[16], amb[16], verts_a[48], verts_b[48];
+    ActorList list;
+    N64cExtractMesh mesh;
+    uint32_t refused = 0;
+    memset(&list, 0, sizeof list);
+    actor_pose(proj, 0.0f, 0.0f, 0.0f, 0);
+    actor_pose(bone_a, 10.0f, 0.0f, 0.0f, 0);
+    actor_pose(bone_b, 0.0f, 5.0f, 0.0f, 1); /* the child bone is turned over */
+    actor_light(dir, 255, 128, 0, 0, 0, 127);
+    actor_light(amb, 64, 64, 64, 0, 0, 0);
+    actor_vertices(verts_a, 0, 0, 127, 255);
+    actor_vertices(verts_b, 0, 0, 127, 255);
+    actor_emit(&list, ACTOR_MTX(ACTOR_MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    actor_lit_state(&list, dir, amb);
+    actor_emit(&list, ACTOR_MTX(ACTOR_MTX_LOAD), (uintptr_t)bone_a);
+    actor_emit(&list, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts_a);          /* slots 0 to 2 under bone A */
+    actor_emit(&list, ACTOR_MTX(ACTOR_MTX_PUSH_MUL), (uintptr_t)bone_b);
+    actor_emit(&list, 0x01000000u | 3u << 12 | 6u << 1, (uintptr_t)verts_b);          /* slots 3 to 5 under bone B */
+    actor_emit(&list, 0x05000000u | 0u << 16 | 2u << 8 | 4u, 0);                      /* slots 0 1 2: bone A alone */
+    actor_emit(&list, 0x05000000u | 0u << 16 | 2u << 8 | 6u, 0);                      /* slots 0 1 3: the joint */
+    actor_emit(&list, 0xD8000000u, 64u);                                              /* back to bone A */
+    actor_emit(&list, 0x05000000u | 6u << 16 | 8u << 8 | 10u, 0);                     /* slots 3 4 5: bone B alone */
+    actor_emit(&list, 0xDF000000u, 0);
+    check(n64c_extract_mesh(list.words, list.count, NULL, &mesh, &refused), "the skinned list extracts");
+    check(mesh.count == 3, "bone A, the joint and bone B are three draws");
+    if (mesh.count == 3) {
+        const R_NativeDraw *a = mesh.draws[0], *joint = mesh.draws[1], *b = mesh.draws[2];
+        check(a->model[12] == 10.0f && a->model[5] == 1.0f && a->vertices[0].position[0] == 0.0f &&
+                  a->vertices[1].position[0] == 8.0f,
+              "a triangle of one bone keeps its object space vertices under that bone's matrix");
+        check(joint->model[0] == 1.0f && joint->model[5] == 1.0f && joint->model[10] == 1.0f && joint->model[12] == 0.0f &&
+                  joint->model[13] == 0.0f && joint->model[14] == 0.0f,
+              "a triangle across two bones draws under an identity model in the shared view space");
+        check(joint->vertices[0].position[0] == 10.0f && joint->vertices[1].position[0] == 18.0f &&
+                  joint->vertices[1].position[1] == 4.0f,
+              "the bone A vertices of the joint take bone A's matrix");
+        check(joint->vertices[2].position[0] == 10.0f && joint->vertices[2].position[1] == 5.0f &&
+                  joint->vertices[2].position[2] == 0.0f,
+              "the bone B vertex of the joint takes bone B's matrix, not bone A's alone");
+        check(joint->lit && joint->normals && joint->normals[0][2] == 1.0f && joint->normals[2][2] == -1.0f,
+              "the joint's normals take each vertex's own bone: the turned bone's normal points the other way");
+        check(b->model[12] == 10.0f && b->model[13] == 5.0f && b->model[5] == -1.0f && b->vertices[0].position[0] == 0.0f,
+              "a triangle of bone B drawn after the pop still draws under bone B's load time matrix");
+    }
+    n64c_extract_mesh_free(&mesh);
+}
+
+/* The held weapon's draws sit between the weapon tags and are shaded by every light, the rest of the list by the world's. */
+static void weapon_span(void)
+{
+    int32_t proj[16], root[16], pose[16];
+    unsigned char dir[16], amb[16], verts[48];
+    ActorList list;
+    N64cExtractMesh mesh;
+    uint32_t refused = 0;
+    memset(&list, 0, sizeof list);
+    actor_pose(proj, 0.0f, 0.0f, 0.0f, 0);
+    actor_pose(root, 1.0f, 0.0f, 0.0f, 0);
+    actor_pose(pose, 0.0f, 2.0f, 0.0f, 0);
+    actor_light(dir, 255, 128, 0, 0, 0, 127);
+    actor_light(amb, 64, 64, 64, 0, 0, 0);
+    actor_vertices(verts, 0, 0, 127, 255);
+    actor_emit(&list, ACTOR_MTX(ACTOR_MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    actor_lit_state(&list, dir, amb);
+    actor_emit(&list, ACTOR_MTX(ACTOR_MTX_LOAD), (uintptr_t)root);
+    actor_limb(&list, pose, verts);
+    actor_emit(&list, 0xFD000000u, N64C_DL_WEAPON_BEGIN);
+    actor_limb(&list, pose, verts);
+    actor_emit(&list, 0xFD000000u, N64C_DL_WEAPON_END);
+    actor_limb(&list, pose, verts);
+    actor_emit(&list, 0xDF000000u, 0);
+    check(n64c_extract_mesh(list.words, list.count, NULL, &mesh, &refused), "the weapon list extracts");
+    check(mesh.count == 3, "the weapon tags split the same pose limb into three draws");
+    if (mesh.count == 3) {
+        check(mesh.draws[0]->lit && !mesh.draws[0]->weapon_pass, "a lit draw before the weapon is a world draw");
+        check(mesh.draws[1]->lit && mesh.draws[1]->weapon_pass, "a lit draw between the weapon tags takes the viewmodel lights");
+        check(mesh.draws[2]->lit && !mesh.draws[2]->weapon_pass, "a lit draw after the weapon tag ends is a world draw");
+        check(mesh.draws[1]->vertices[0].color[0] > 0.2f, "the weapon keeps its vertex lighting and is not black");
+    }
+    n64c_extract_mesh_free(&mesh);
+}
+
 int main(void)
 {
+    skinned_joint();
+    weapon_span();
     trials_preview_actor();
     trials_preview_rewrite();
     if (failures)

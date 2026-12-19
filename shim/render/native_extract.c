@@ -38,6 +38,8 @@ typedef struct {
     bool has_texgen;      /* the texture coordinates below came from texture generation */
     int32_t tg_s, tg_t;   /* generated coordinates, after the texture scale, in the units of the vertex ones */
     bool loaded;
+    uint32_t snap; /* the modelview the RSP held when the vertex loaded (Ex.snaps): a skinned model loads each bone's vertices
+                    * under that bone's matrix, and a triangle may join vertices of two bones */
 } Slot;
 
 /* One F3DEX2 light: colour and a direction in the space the list's modelview writes. */
@@ -97,6 +99,7 @@ typedef struct {
     uint32_t fade_rgba;           /* the fade overlay's colour and factor, zero when the draw has none */
     R_TextureHandle fade_texture; /* the overlay's texture: the source image with white rgb */
     bool fog;           /* the blender mixes toward the fog colour by the vertex alpha */
+    bool weapon;        /* the draw is the first person weapon's */
     float fog_color[3];
     uint64_t model_factors, projection_factors; /* hashes of the engine tracked factors of the matrices, 0 when none move */
     bool n64;                /* R_COMBINER_N64 with the constants below */
@@ -108,6 +111,13 @@ typedef struct {
     R_NativeInterpFactor *f;
     size_t n, cap;
 } FactorList;
+
+/* A modelview as it stood when vertices loaded under it, with the factors it is the product of. */
+typedef struct {
+    M4 m;
+    bool known;
+    FactorList f;
+} MvSnap;
 
 typedef struct {
     const N64cExtractHooks *hooks;
@@ -121,6 +131,13 @@ typedef struct {
     bool open_moved;
     bool *mv_known;
     size_t mv_count, mv_capacity;
+    /* The modelviews vertices loaded under, one per distinct matrix. cur_snap is the one the top of the stack makes while
+     * snap_valid holds, and any change of the top clears it. */
+    MvSnap *snaps;
+    size_t snap_count, snap_capacity;
+    uint32_t cur_snap;
+    bool snap_valid;
+    bool weapon; /* between the weapon begin and end tags: the first person weapon's draws take the viewmodel lights */
     M4 proj;
     bool proj_known;
     uint32_t geo, other_l, other_h, combine_w0, combine_w1;
@@ -294,6 +311,37 @@ static bool grow(void *block, size_t *capacity, size_t need, size_t item)
         return false;
     memcpy(block, &grown, sizeof grown);
     *capacity = next;
+    return true;
+}
+
+/* The snapshot of the modelview the RSP holds now, for a vertex that loads under it. A vertex keeps the matrix it loaded
+ * under because the RSP transforms it at load: a skinned model loads one bone's vertices, pushes the next bone's matrix,
+ * loads those, and draws triangles over both. A matrix equal to the last snapshot's, with nothing moving, shares it. */
+static bool snap_current(Ex *e, uint32_t *out)
+{
+    if (!e->snap_valid) {
+        const size_t top = e->mv_count - 1;
+        const MvSnap *last = e->snap_count ? &e->snaps[e->snap_count - 1] : NULL;
+        if (last && last->known == e->mv_known[top] && !fl_moved(&last->f) && !fl_moved(&e->mvf[top]) &&
+            memcmp(last->m, e->mv[top], sizeof(M4)) == 0) {
+            e->cur_snap = (uint32_t)(e->snap_count - 1);
+        } else {
+            if (e->snap_count >= UINT32_MAX ||
+                !grow((void **)&e->snaps, &e->snap_capacity, e->snap_count + 1, sizeof *e->snaps))
+                return false;
+            MvSnap *s = &e->snaps[e->snap_count];
+            memset(s, 0, sizeof *s);
+            memcpy(s->m, e->mv[top], sizeof(M4));
+            s->known = e->mv_known[top];
+            if (!fl_copy(&s->f, &e->mvf[top])) {
+                free(s->f.f);
+                return false;
+            }
+            e->cur_snap = (uint32_t)e->snap_count++;
+        }
+        e->snap_valid = true;
+    }
+    *out = e->cur_snap;
     return true;
 }
 
@@ -806,6 +854,9 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
         if (e->key.geo & GEO_LIGHTING) {
             d.normals = (const float(*)[3])e->normals;
             d.lit = true;
+            /* The held weapon is shaded by every light of the frame, the viewmodel lights too (muzzle flash and the fill
+             * that keeps it from turning black), and the rest of the scene by the world lights only. */
+            d.weapon_pass = e->key.weapon;
         }
         if (e->key.viewport_on) {
             d.ref_width = (float)(screen_w(e) * 4u);
@@ -971,9 +1022,20 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     const bool geo_fog = (e->geo & GEO_FOG) != 0;
     /* Why a state is refused is counted for the rewrite's report: 1 texture generation, 2 a combiner not modelled,
      * 3 no projection yet, 4 no modelview yet, 5 the blend colour as the blender source, 6 fog without the fog blender. */
+    /* Each vertex is in the object space of the modelview it loaded under (Slot.snap). The three of a triangle usually
+     * share one, and then the draw is batched under it with its interpolation factors. A skinned joint joins vertices of
+     * two bones: those triangles take every vertex through its own modelview into the shared view space and draw under
+     * an identity model, so no bone's matrix tears the others. */
+    const MvSnap *sn[3];
+    bool mv_ok = true;
+    for (int k = 0; k < 3; k++) {
+        sn[k] = &e->snaps[e->slots[pick[k] & 31u].snap];
+        mv_ok = mv_ok && sn[k]->known;
+    }
+    const bool skinned = sn[1] != sn[0] || sn[2] != sn[0];
     e->detail = !combiner_of(e, &comb)                          ? 2u
                 : !e->proj_known                                ? 3u
-                : !e->mv_known[e->mv_count - 1]                 ? 4u
+                : !mv_ok                                        ? 4u
                 : blend_source == 2u                            ? 5u
                 : (comb.fade && blend_source == 3u)             ? 2u /* the fade pass would fight the fog factor in alpha */
                                                                 : 0u;
@@ -1113,9 +1175,16 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         for (int c = 0; c < 3; c++)
             key.fog_color[c] = (float)e->fog_rgba[c] / 255.0f;
     /* The N64 multiplies a row vector, so the row major arrays are the column major matrices of the native draw. */
-    memcpy(key.model, e->mv[e->mv_count - 1], sizeof key.model);
+    static const FactorList no_factors = {0};
+    key.weapon = e->weapon;
+    if (skinned) {
+        for (int c = 0; c < 4; c++)
+            key.model[c * 4 + c] = 1.0f;
+    } else {
+        memcpy(key.model, sn[0]->m, sizeof key.model);
+    }
     memcpy(key.projection, e->proj, sizeof key.projection);
-    const FactorList *model_list = &e->mvf[e->mv_count - 1];
+    const FactorList *model_list = skinned ? &no_factors : &sn[0]->f;
     const bool tracked_moved = fl_moved(model_list) || fl_moved(&e->projf);
     if (tracked_moved) {
         key.model_factors = fl_hash(model_list, 1469598103934665603ull);
@@ -1139,7 +1208,8 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
-            memcpy(mf, model_list->f, model_list->n * sizeof *mf);
+            if (model_list->n)
+                memcpy(mf, model_list->f, model_list->n * sizeof *mf);
             memcpy(pf, e->projf.f, e->projf.n * sizeof *pf);
         }
         free(e->open_mf);
@@ -1163,9 +1233,24 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     for (int k = 0; k < 3; k++) {
         const Slot *s = &e->slots[pick[k] & 31u];
         R_Vertex *v = &e->vertices[e->vertex_count];
-        v->position[0] = s->pos[0];
-        v->position[1] = s->pos[1];
-        v->position[2] = s->pos[2];
+        float nrm[3] = {s->normal[0], s->normal[1], s->normal[2]};
+        if (skinned) {
+            /* Row vectors, as the RSP multiplies: the position takes the whole matrix, the normal its rotation and is cut
+             * back to unit length (a bone may scale). */
+            const MvSnap *own = &e->snaps[s->snap];
+            for (int c = 0; c < 3; c++) {
+                v->position[c] = (float)s->pos[0] * own->m[0][c] + (float)s->pos[1] * own->m[1][c] +
+                                 (float)s->pos[2] * own->m[2][c] + own->m[3][c];
+                nrm[c] = s->normal[0] * own->m[0][c] + s->normal[1] * own->m[1][c] + s->normal[2] * own->m[2][c];
+            }
+            const float len = sqrtf(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+            for (int c = 0; c < 3; c++)
+                nrm[c] = len > 0.0f ? nrm[c] / len : 0.0f;
+        } else {
+            v->position[0] = s->pos[0];
+            v->position[1] = s->pos[1];
+            v->position[2] = s->pos[2];
+        }
         for (int c = 0; c < 3; c++)
             v->color[c] = src_value(e, comb.rgb_src, s->rgba[c], c);
         v->color[3] = src_value(e, comb.alpha_src, s->rgba[3], 3) * src_value(e, comb.alpha_mul, s->rgba[3], 3);
@@ -1173,7 +1258,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         if (fog_alpha)
             v->color[3] = (float)s->fog / 255.0f;
         for (int c = 0; c < 3; c++)
-            e->normals[e->vertex_count][c] = s->normal[c];
+            e->normals[e->vertex_count][c] = nrm[c];
         /* Quirk (old N64 and Fast3D emulation, carried for parity): the interpreter adds half a texel to the coordinates
          * of a triangle whose list asks for a linear filter. */
         const float half = (key.other_h >> 12 & 3u) ? 0.5f : 0.0f;
@@ -1440,13 +1525,15 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
         case OP_VTX: {
             const uint32_t n = w0 >> 12 & 0xFFu, end = w0 >> 1 & 0x7Fu;
             const unsigned char *rec = (const unsigned char *)cur[i * 2 + 1];
-            if (!rec || n > end || end > 32u) {
+            uint32_t snap = 0;
+            if (!rec || n > end || end > 32u || !snap_current(e, &snap)) {
                 ok = false;
                 break;
             }
             for (uint32_t k = 0; k < n; k++) {
                 int16_t f[8];
                 Slot *s = &e->slots[end - n + k];
+                s->snap = snap;
                 memcpy(f, rec + k * 16, sizeof f);
                 s->pos[0] = f[0];
                 s->pos[1] = f[1];
@@ -1608,6 +1695,7 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                     ok = false;
                 break;
             }
+            e->snap_valid = false; /* the top of the stack is about to change */
             if (params & MTX_PUSH) {
                 const size_t old_capacity = e->mv_capacity;
                 ok = grow((void **)&e->mv, &e->mv_capacity, e->mv_count + 1, sizeof *e->mv);
@@ -1646,6 +1734,7 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
             size_t pops = w1 / 64u;
             while (pops-- && e->mv_count > 1)
                 e->mv_count--;
+            e->snap_valid = false;
             break;
         }
         case OP_SETOTHERMODE_L:
@@ -1665,6 +1754,15 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
             e->combine_w1 = w1;
             break;
         case OP_SETTIMG:
+            if (w0 == 0xFD000000u && ((uint64_t)cur[i * 2 + 1] >> 61) == 0 && cur[i * 2 + 1] < 0x400u) {
+                /* A host span marker the translator left in the list (N64C_DL_MARKER and a small payload), not an image: it
+                 * names no texture. The weapon span closes the open draw and sets the flag the draws inside it carry. */
+                if (cur[i * 2 + 1] == N64C_DL_WEAPON_BEGIN || cur[i * 2 + 1] == N64C_DL_WEAPON_END) {
+                    flush(e);
+                    e->weapon = cur[i * 2 + 1] == N64C_DL_WEAPON_BEGIN;
+                }
+                break;
+            }
             if (e->rw && is_marker(w0, cur[i * 2 + 1])) { /* a tag the game wrote draws here, after the native draws before it */
                 flush(e);
                 break;
@@ -1739,6 +1837,9 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
     free(e->lights);
     free(e->mv);
     free(e->mv_known);
+    for (size_t k = 0; k < e->snap_count; k++)
+        free(e->snaps[k].f.f);
+    free(e->snaps);
     for (size_t k = 0; k < e->mv_capacity && e->mvf; k++)
         free(e->mvf[k].f);
     free(e->mvf);

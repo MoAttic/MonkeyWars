@@ -232,6 +232,40 @@ int main(void) {
         n64c_native_list_free(&spans2);
     }
 
+    /* A mid frame depth clear: the game points the colour image at the depth image and fills it, before the first person
+     * weapon and between split screen panels. The walker keeps it in order between the draws, once for two fills in a row,
+     * and a fill into the real colour image is no depth clear. The fills stay counted as guest commands. */
+    {
+        enum { SETZIMG = 0xFE, SETCIMG = 0xFF, FILLRECT = 0xF6 };
+        uintptr_t zl[32];
+        memset(zl, 0, sizeof zl);
+        size_t at = 0;
+        put(zl, at++, (uintptr_t)SETZIMG << 24, 0x00300000u);
+        put(zl, at++, (uintptr_t)SETCIMG << 24 | 319u, 0x00200000u); /* the colour image */
+        put(zl, at++, (uintptr_t)FILLRECT << 24, 0);                  /* a colour fill: not a depth clear */
+        put_draw(zl, at++, 1);
+        put(zl, at++, (uintptr_t)SETCIMG << 24 | 319u, 0x00300000u);  /* the depth image */
+        put(zl, at++, (uintptr_t)FILLRECT << 24, 0);
+        put(zl, at++, (uintptr_t)FILLRECT << 24, 0);
+        put(zl, at++, (uintptr_t)SETCIMG << 24 | 319u, 0x00200000u);
+        put_draw(zl, at++, 2);
+        put(zl, at++, (uintptr_t)SETCIMG << 24 | 319u, 0x00300000u);
+        put(zl, at++, (uintptr_t)FILLRECT << 24, 0);
+        put_draw(zl, at++, 3);
+        put(zl, at++, (uintptr_t)OP_ENDDL << 24, 0);
+        N64cList depth;
+        memset(&depth, 0, sizeof depth);
+        check(n64c_native_list_walk(zl, &depth), "the depth clear list walks");
+        check(depth.count == 5, "three draws and two depth clears are kept");
+        if (depth.count == 5) {
+            check(depth.items[0].kind == N64C_LIST_DRAW && depth.items[1].kind == N64C_LIST_DEPTH_CLEAR &&
+                      depth.items[2].kind == N64C_LIST_DRAW && depth.items[3].kind == N64C_LIST_DEPTH_CLEAR &&
+                      depth.items[4].kind == N64C_LIST_DRAW,
+                  "each depth clear sits between the draws it separates, two fills in a row make one");
+        }
+        n64c_native_list_free(&depth);
+    }
+
     if (failures) {
         fprintf(stderr, "native_list: %d failures\n", failures);
         return EXIT_FAILURE;

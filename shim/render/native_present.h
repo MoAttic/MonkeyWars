@@ -36,6 +36,7 @@ typedef struct {
     size_t items;      /* tags read from the list: fills, rectangles and draws */
     size_t fills;
     size_t texrects;
+    size_t depth_clears; /* mid frame depth fills the passes honour: a later pass clears depth and keeps the colour */
     size_t draws;
     size_t passes;     /* passes drawn */
     size_t foreign;    /* guest commands in the list the native renderer does not draw */

@@ -313,6 +313,14 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 break;
             }
             stats->draws++;
+        } else if (item->kind == N64C_LIST_DEPTH_CLEAR) {
+            R_NativeDraw *marker = R_NativeDrawDepthClear();
+            if (!marker) {
+                ok = false;
+                break;
+            }
+            stats->depth_clears++;
+            ok = add_owned(&frame, marker);
         } else if (item->kind == N64C_LIST_FILL) {
             if (present->flat == R_MATERIAL_NONE) {
                 R_MaterialDef def = R_MaterialDefault(R_TEXTURE_NONE);

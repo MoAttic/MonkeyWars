@@ -261,6 +261,19 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
                     w.place.image_width = (uint16_t)((word0 & 0xfffu) + 1u);
             } else if (op == 0xf6 && w.cimg_depth) {
                 ++depth_fills; /* a depth clear: state to the pixels, counted apart */
+                /* The next native draw must not test against the depth the earlier draws wrote: the first person weapon
+                 * after the world, and each split screen panel after the one before it. A fill that follows the last
+                 * one with no draw between is the same clear. */
+                if (out->count == 0 || out->items[out->count - 1].kind != N64C_LIST_DEPTH_CLEAR) {
+                    N64cListItem clear_item;
+                    memset(&clear_item, 0, sizeof clear_item);
+                    clear_item.kind = N64C_LIST_DEPTH_CLEAR;
+                    clear_item.place = w.place;
+                    if (!item_push(out, &clear_item)) {
+                        ok = false;
+                        break;
+                    }
+                }
             } else if (is_raster_op(op)) {
                 raster++;
                 if (print_now && trace_on == 2 && raster_named < 12) {

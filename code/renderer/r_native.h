@@ -80,6 +80,10 @@ typedef struct {
     bool lit;
     /* A lit draw of the first person weapon: it is shaded by every light, with its own highlight. */
     bool weapon_pass;
+    /* A depth clear marker, not a mesh: the next draw's pass clears the depth buffer and keeps the colour (the game filled
+     * the depth image mid frame, before the first person weapon or the next split screen panel). Every other field is
+     * ignored. A marker with no draw after it clears nothing. Make one with R_NativeDrawDepthClear. */
+    bool depth_clear;
     /* Viewport and scissor in a design space of ref_width x ref_height with the origin at the top left, scaled to the
      * target surface at draw time. With ref_width 0 they are in surface pixels. A disabled viewport covers the
      * whole surface. */
@@ -110,6 +114,8 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw);
 /* Deep copy into one block. Free with R_NativeDrawFree. NULL when the draw is invalid or memory ran out. */
 R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw);
 void R_NativeDrawFree(R_NativeDraw *draw);
+/* An owned depth clear marker (see R_NativeDraw.depth_clear), freed with R_NativeDrawFree. NULL when memory ran out. */
+R_NativeDraw *R_NativeDrawDepthClear(void);
 
 /* Column major 4x4 helpers: out = a * b. out may alias neither input. */
 void R_MatrixMultiply(float out[16], const float a[16], const float b[16]);

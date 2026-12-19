@@ -22,7 +22,9 @@ extern "C" {
 typedef enum {
     N64C_LIST_DRAW = 1, /* a native mesh or quad draw held by id (n64c_native_render_submit_draw) */
     N64C_LIST_FILL = 2, /* a colour fill: a colour tag and the rectangle tag after it, in whole pixels of the colour image */
-    N64C_LIST_TEXRECT = 3 /* a textured rectangle packet of four tags */
+    N64C_LIST_TEXRECT = 3, /* a textured rectangle packet of four tags */
+    N64C_LIST_DEPTH_CLEAR = 4 /* the game filled the depth image (G_SETCIMG on the depth image, then G_FILLRECT): the draws
+                               * after it test against a cleared depth buffer, and the colour is kept */
 } N64cListKind;
 
 typedef struct {

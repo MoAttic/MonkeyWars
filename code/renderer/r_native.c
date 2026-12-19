@@ -434,6 +434,15 @@ R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
 
 void R_NativeDrawFree(R_NativeDraw *draw) { free(draw); }
 
+R_NativeDraw *R_NativeDrawDepthClear(void) {
+    R_NativeDraw *draw = malloc(sizeof *draw);
+    if (!draw)
+        return NULL;
+    R_NativeDrawInit(draw);
+    draw->depth_clear = true;
+    return draw;
+}
+
 R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor) {
     R_MaterialDef def;
@@ -580,6 +589,8 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
     /* A draw the backend cannot yet make faithfully refuses the whole list, before the list is touched. */
     for (size_t i = 0; i < count; ++i) {
         R_MaterialDef def;
+        if (draws[i] && draws[i]->depth_clear)
+            continue; /* a marker holds no mesh */
         if (!draws[i] || !R_ValidateNativeDraw(draws[i]) || draws[i]->use_guest_matrices || (draws[i]->lit && !build->lights) ||
             !R_MaterialFromHandle(draws[i]->material, &def))
             return false;
@@ -589,8 +600,16 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
     float fix[16];
     native_clip_fix(fix);
     size_t first_new = list->pass_count;
+    bool clear_depth_next = false;
     for (size_t i = 0; i < count; ++i) {
         const R_NativeDraw *draw = draws[i];
+        if (draw->depth_clear) {
+            /* The pass of the next draw clears the depth and keeps the colour: a clear that ends the earlier draws' depth
+             * where the game's depth fill did, so a weapon never clips into the wall it was drawn after and a split
+             * screen panel never tests against the panel before it. */
+            clear_depth_next = true;
+            continue;
+        }
         R_MaterialDef def;
         if (!R_MaterialFromHandle(draw->material, &def) ||
             (def.texture != R_TEXTURE_NONE && def.texture >= build->table_count))
@@ -600,6 +619,8 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         if (clear && list->pass_count == 0) {
             pass.clear_flags = R_CLEAR_ALL;
             memcpy(pass.clear_color, clear, sizeof(pass.clear_color));
+        } else if (clear_depth_next && list->pass_count != 0) {
+            pass.clear_flags = R_CLEAR_DEPTH; /* the colour stays: the pass loads what the earlier passes drew */
         }
         float view_model[16], proj_view_model[16];
         R_MatrixMultiply(view_model, draw->view, draw->model);
@@ -667,6 +688,7 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         pass.draw_state_count = 1;
         if (!R_SubmitPass(list, &pass))
             goto fail;
+        clear_depth_next = false;
     }
     return true;
 fail:

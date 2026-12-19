@@ -294,6 +294,42 @@ int main(void) {
         R_NativeBuildRelease(&lb);
     }
 
+    /* Depth clear markers: the draw after a marker clears the depth and keeps the colour, the first pass clears both, and a
+     * marker with no draw after it clears nothing. */
+    {
+        R_Vertex dv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+        const uint32_t di[3] = {0, 1, 2};
+        const R_MaterialHandle dm = R_RegisterMaterial(
+            &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+        R_NativeDraw d0;
+        R_NativeDrawInit(&d0);
+        d0.vertices = dv;
+        d0.vertex_count = 3;
+        d0.indices = di;
+        d0.index_count = 3;
+        d0.material = dm;
+        R_NativeDraw *marker = R_NativeDrawDepthClear();
+        Test_Check(marker != NULL && marker->depth_clear && !R_ValidateNativeDraw(marker),
+                   "a depth clear marker is a marker and not a valid mesh");
+        const float black[4] = {0, 0, 0, 1};
+        const R_NativeDraw *seq[5] = {marker, &d0, marker, &d0, marker};
+        R_CommandList dl = {0};
+        R_NativeBuild db = {0};
+        R_Begin(&dl, black);
+        Test_Check(marker && R_NativeBuildPasses(&dl, &db, seq, 5, 64, 64, black, R_TEXFILTER_HARDWARE) &&
+                       dl.pass_count == 2 && R_Validate(&dl),
+                   "markers make no pass of their own: two draws, two passes");
+        if (dl.pass_count == 2) {
+            Test_Check(dl.passes[0].clear_flags == R_CLEAR_ALL,
+                       "a marker before the first draw leaves the first pass clearing colour and depth");
+            Test_Check(dl.passes[1].clear_flags == R_CLEAR_DEPTH && dl.passes[1].clear_depth == 1.0f,
+                       "the draw after a marker clears the depth and keeps the colour");
+        }
+        R_Free(&dl);
+        R_NativeBuildRelease(&db);
+        R_NativeDrawFree(marker);
+    }
+
     /* Resolution independence: the same draw on targets from a pixel to far past any display, with no table or size to
      * outgrow. Viewport and scissor scale linearly, and a scissor scaled past the pixel type is cut and not wrapped. */
     {

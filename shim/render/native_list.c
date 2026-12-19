@@ -71,6 +71,9 @@ static bool take_marker(N64cList *list, WalkState *w, uint64_t marker) {
             list->malformed++;
             return true;
         }
+        /* One colour tag serves one rectangle, as the interpreter takes it: a second rectangle with no colour of
+         * its own is dropped there, and here. */
+        w->have_color = false;
         item.kind = N64C_LIST_FILL;
         item.r = w->r;
         item.g = w->g;

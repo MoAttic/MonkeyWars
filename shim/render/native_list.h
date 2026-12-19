@@ -20,7 +20,7 @@ extern "C" {
 
 typedef enum {
     N64C_LIST_DRAW = 1, /* a native mesh or quad draw held by id (n64c_native_render_submit_draw) */
-    N64C_LIST_FILL = 2, /* a colour fill: the last colour tag and a rectangle tag, in the RDP's native screen */
+    N64C_LIST_FILL = 2, /* a colour fill: a colour tag and the rectangle tag after it, in whole pixels of the colour image */
     N64C_LIST_TEXRECT = 3 /* a textured rectangle packet of four tags */
 } N64cListKind;
 
@@ -28,7 +28,7 @@ typedef struct {
     N64cListKind kind;
     uint64_t draw;        /* N64C_LIST_DRAW: the stored draw's id */
     uint8_t r, g, b, a;   /* N64C_LIST_FILL */
-    int32_t left, top, right, bottom; /* N64C_LIST_FILL, quarter pixels (10.2) */
+    int32_t left, top, right, bottom; /* N64C_LIST_FILL, whole pixels */
     N64cDlTexRect rect;   /* N64C_LIST_TEXRECT */
 } N64cListItem;
 

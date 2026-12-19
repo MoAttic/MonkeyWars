@@ -498,6 +498,11 @@ if(RAGE_N64COMPAT_ONLY)
                 add_test(NAME sys_audio_exit COMMAND test_sys_audio_exit)
                 set_tests_properties(sys_audio_exit PROPERTIES LABELS unit TIMEOUT 30
                     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+                add_executable(test_sys_frame_ring tests/sys_audio_exit/test_sys_frame_ring.c)
+                target_include_directories(test_sys_frame_ring PRIVATE code)
+                rw_warnings(test_sys_frame_ring)
+                add_test(NAME sys_frame_ring COMMAND test_sys_frame_ring)
+                set_tests_properties(sys_frame_ring PROPERTIES LABELS unit)
                 add_test(NAME sys_hooks COMMAND test_sys_hooks)
                 set_tests_properties(sys_hooks PROPERTIES LABELS unit
                     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")

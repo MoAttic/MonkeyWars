@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
+#include "sys_frame_ring.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
 #include "triangle_frag.h"
@@ -69,6 +70,18 @@ static uint32_t caster_capacity;
 static uint32_t target_width;
 static uint32_t target_height;
 static bool claimed;
+/* The frames in flight of an offscreen target, which has no swapchain to pace the loop (sys_frame_ring.h). */
+static SysFrameRing offscreen_ring;
+static bool offscreen_wait(void *context, void *fence) {
+    (void)context;
+    SDL_GPUFence *waited = fence;
+    return SDL_WaitForGPUFences(device, true, &waited, 1);
+}
+static void offscreen_release(void *context, void *fence) {
+    (void)context;
+    SDL_ReleaseGPUFence(device, fence);
+}
+static const SysFrameRingOps offscreen_ring_ops = {offscreen_wait, offscreen_release, NULL};
 static bool has_frame;
 static R_RenderStats last_stats;
 static bool has_stats;
@@ -621,6 +634,8 @@ static bool video_init_masked(const char *title, int width, int height) {
         if (!SDL_ClaimWindowForGPUDevice(device, sys_window))
             return video_fail("claim GPU window");
         claimed = true;
+        /* Two frames queued is enough to keep the GPU busy and bounds the targets a cycling pass leaves behind. */
+        (void)SDL_SetGPUAllowedFramesInFlight(device, 2);
     }
     depth_format = SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_D32_FLOAT,
                                                 SDL_GPU_TEXTURETYPE_2D,
@@ -876,6 +891,9 @@ static bool render_masked(const R_CommandList *commands) {
     }
     if (!device)
         return video_fail("render without GPU device");
+    /* No swapchain makes an offscreen loop wait, so it waits here for the frame two submits back. */
+    if (!claimed && !sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
+        return video_fail("wait for the offscreen frame in flight");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return video_fail("acquire GPU command buffer");
@@ -1154,6 +1172,12 @@ static bool render_masked(const R_CommandList *commands) {
         } else {
             SDL_ReleaseGPUTransferBuffer(device, arm_download);
         }
+        if (!claimed)
+            sys_frame_ring_end(&offscreen_ring, NULL); /* the capture owns this frame's fence */
+    } else if (!claimed) {
+        SDL_GPUFence *frame_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
+        has_frame = frame_fence != NULL;
+        sys_frame_ring_end(&offscreen_ring, frame_fence);
     } else {
         has_frame = SDL_SubmitGPUCommandBuffer(buffer);
     }
@@ -1580,6 +1604,7 @@ void Sys_VideoShutdown(void) {
             SDL_ReleaseGPUFence(device, armed_fence);
         if (armed_download)
             SDL_ReleaseGPUTransferBuffer(device, armed_download);
+        sys_frame_ring_clear(&offscreen_ring, &offscreen_ring_ops);
         if (msaa_color)
             SDL_ReleaseGPUTexture(device, msaa_color);
         (void)SDL_WaitForGPUIdle(device);

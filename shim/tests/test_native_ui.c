@@ -32,7 +32,7 @@ int main(void) {
     uint8_t *rgba = n64c_native_ui_decode(ci4, palette, N64C_UI_CI4, 4, 2, 4, 2, true, false);
     check(rgba != NULL, "ci4 decodes");
     check(!memcmp(rgba, "\xff\xff\xff\xff", 4), "ci4 texel 0 is white");
-    check(rgba[4] == 255 && rgba[5] == 0 && rgba[6] == 0 && rgba[7] == 0, "ci4 texel 1 is red with the alpha bit clear");
+    check(rgba[4] == 0 && rgba[5] == 0 && rgba[6] == 0 && rgba[7] == 0, "ci4 texel 1 has the alpha bit clear, so no colour");
     check(rgba[8] == (16 << 3 | 16 >> 2) && rgba[9] == (16 << 3 | 16 >> 2) && rgba[10] == (31 << 3 | 31 >> 2) &&
               rgba[11] == 255,
           "ci4 texel 2 widens 5 bits by repeating the top bits");
@@ -61,15 +61,15 @@ int main(void) {
     check(want && rgba && memcmp(want, rgba, 8 * 2 * 4) != 0, "left unswizzled the odd row reads differently");
     free(want);
     free(rgba);
-    /* The row fix walks whole groups only: a 10 wide CI8 row swaps its first 8 bytes and leaves bytes 8 and 9 where
-     * they are, so texel 9 of the odd row is at byte 9, not at byte 13. Row stride 16 (the rounded row). */
+    /* The swap holds across the whole rounded row, trailing bytes included: in a 10 wide CI8 row (line 16) texel 9 of
+     * the odd row sits at byte 13. */
     const uint8_t plain10[32] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0,
                                  0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
     const uint8_t fixed10[32] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0,
-                                 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
+                                 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0};
     want = n64c_native_ui_decode(plain10, palette, N64C_UI_CI8, 10, 2, 16, 2, true, false);
     rgba = n64c_native_ui_decode(fixed10, palette, N64C_UI_CI8, 10, 2, 16, 2, true, true);
-    check(want && rgba && !memcmp(want, rgba, 10 * 2 * 4), "the bytes past the last whole group are not swapped");
+    check(want && rgba && !memcmp(want, rgba, 10 * 2 * 4), "the swap holds across the whole rounded row");
     free(want);
     free(rgba);
 

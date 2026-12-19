@@ -31,6 +31,10 @@ static void put_5551(uint8_t *out, const uint8_t *entry, bool keep_alpha) {
     out[1] = (uint8_t)(g << 3 | g >> 2);
     out[2] = (uint8_t)(b << 3 | b >> 2);
     out[3] = !keep_alpha || (v & 1u) ? 255 : 0;
+    /* A clear texel has no colour of its own. The menu background's cutout holds the palette's green there, which a
+     * filtered sample of its edge would otherwise carry into the picture as a green line. */
+    if (!out[3])
+        out[0] = out[1] = out[2] = 0;
 }
 
 uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, int pixel_type, int width, int height,
@@ -49,29 +53,20 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
                             : pixel_type == N64C_UI_CI8 ? (size_t)stride
                                                         : (size_t)stride * 2u;
     const size_t row_bytes = (unpadded + 7u) / 8u * 8u;
-    /* Quirk kept, the image's row fix (Image_SwizzleImage): a large image is stored with the two 32 bit words of every
-     * whole 8 byte group swapped on the odd rows, which the cartridge's block load undoes. The fix walks only whole
-     * groups (width / 8 for CI8, width / 16 for CI4, width / 4 for RGBA16), so the bytes after the last whole group
-     * (the trailing 4 bytes of a 284 wide CI8 row) stay in their own order. The byte at offset o of an odd row inside
-     * the swapped span is at o xor 4, and past it at o. */
-    const size_t groups = pixel_type == N64C_UI_CI4 ? (size_t)width / 16u
-                          : pixel_type == N64C_UI_CI8 ? (size_t)width / 8u
-                                                      : (size_t)width / 4u;
-    const size_t swapped_bytes = groups * 8u;
     for (int y = 0; y < height; ++y) {
         const uint8_t *row = pixels + (size_t)y * row_bytes;
-        const bool odd_swapped = swizzled && (y & 1);
+        /* Quirk kept, the image's row fix (Image_SwizzleImage): a large image is stored with the two 32 bit words of
+         * every 8 byte group swapped on the odd rows, which the cartridge's block load undoes. The byte at offset o of
+         * an odd row is then at o xor 4. Measured on the 284 wide menu background: the trailing 4 bytes of the row are
+         * swapped too (the row is stored at its rounded 288 byte line), so the xor holds across the whole row. */
+        const size_t flip = swizzled && (y & 1) ? 4u : 0u;
         for (int x = 0; x < width; ++x) {
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             if (pixel_type == N64C_UI_RGBA16) {
-                const size_t o = (size_t)x * 2u;
-                const size_t flip = odd_swapped && o < swapped_bytes ? 4u : 0u;
-                const uint8_t entry[2] = {row[o ^ flip], row[(o + 1u) ^ flip]};
+                const uint8_t entry[2] = {row[((size_t)x * 2u) ^ flip], row[((size_t)x * 2u + 1u) ^ flip]};
                 put_5551(out, entry, keep_alpha);
             } else {
-                const size_t o = pixel_type == N64C_UI_CI8 ? (size_t)x : (size_t)(x >> 1);
-                const size_t flip = odd_swapped && o < swapped_bytes ? 4u : 0u;
-                const size_t at = o ^ flip;
+                const size_t at = (pixel_type == N64C_UI_CI8 ? (size_t)x : (size_t)(x >> 1)) ^ flip;
                 const unsigned index = pixel_type == N64C_UI_CI8 ? row[at]
                                        : (x & 1) ? (row[at] & 15u)
                                                  : (unsigned)(row[at] >> 4);

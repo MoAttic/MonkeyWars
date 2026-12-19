@@ -41,6 +41,9 @@ s32 g_creditsTextDrawingEnabled = 0;
 s32 g_frontendCurrentVideoModeIndex = 1;
 f32 g_maskedImageRectangleCoordinateScale = 4.0f;
 f32 g_maskedImageTextureCoordinateScale = 4.0f;
+/* The native glyph draw (render/native_glyph.h) is the renderer's: the game unit under test only reads these two. */
+int n64c_native_glyph_mode;
+uint64_t (*n64c_glyph_native_submit)(const void *glyph);
 
 static int text_setup_calls;
 static int tile_mode_one_calls;

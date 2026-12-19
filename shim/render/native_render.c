@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_render.h"
+#include "native_glyph.h"
 #include "native_report.h"
 #include "native_sky.h"
 #include "gfx/n64c_dl.h"
@@ -1005,6 +1006,75 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
 
 __attribute__((constructor)) static void install_root_observer(void) {
     n64c_dl_root_observer = observe_root;
+}
+
+/* A text glyph as one native quad under R_COMBINER_GLYPH (the clean sampling and drop shadow of the guest's 2D enhance
+ * pass, in the standalone backend's shader). The quad is the guest's texture rectangle: its edges in quarter pixels of the
+ * 320 by 240 screen, and the texture span it covers from the guest's step per pixel. */
+static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
+    if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->xh <= glyph->xl ||
+        glyph->yh <= glyph->yl || glyph->dsdx <= 0 || glyph->dtdy <= 0)
+        return 0;
+    /* A width that is not a multiple of 16 is read by the guest at an 8 byte row stride (an old N64 quirk, erased in the
+     * native picture and so not drawn natively: the guest commands draw it). */
+    if (glyph->width % 16 != 0)
+        return 0;
+    /* A widescreen picture places the rectangle by the interpreter's own rules, which a quad draw does not carry yet. */
+    if (atomic_load(&g_widescreen))
+        return 0;
+    if ((size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
+        return 0;
+    uint8_t *rgba = malloc((size_t)glyph->width * (size_t)glyph->height * 4u);
+    if (!rgba)
+        return 0;
+    if (!n64c_glyph_expand_i4(glyph->texels, glyph->width, glyph->height, rgba)) {
+        free(rgba);
+        return 0;
+    }
+    const R_TextureHandle texture = R_RegisterTexture((uint32_t)glyph->width, (uint32_t)glyph->height, rgba);
+    free(rgba);
+    if (texture == R_TEXTURE_NONE)
+        return 0;
+    R_MaterialDef def = R_MaterialDefault(texture);
+    def.state.depth_test = false;
+    def.state.depth_write = false;
+    def.state.blend_mode = R_BLEND_PREMULTIPLIED;
+    def.state.combiner_mode = R_COMBINER_GLYPH;
+    def.state.glyph_shadow_strength = n64c_glyph_shadow_strength(glyph->prim, glyph->env, glyph->env_alpha);
+    def.state.sampler.wrap_u = R_WRAP_CLAMP;
+    def.state.sampler.wrap_v = R_WRAP_CLAMP;
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    if (material == R_MATERIAL_NONE)
+        return 0;
+    R_Quad quad;
+    memset(&quad, 0, sizeof quad);
+    quad.x = (float)glyph->xl / 4.0f;
+    quad.y = (float)glyph->yl / 4.0f;
+    quad.width = (float)(glyph->xh - glyph->xl) / 4.0f;
+    quad.height = (float)(glyph->yh - glyph->yl) / 4.0f;
+    quad.src_x = 0.0f;
+    quad.src_y = 0.0f;
+    /* The guest steps dsdx / 1024 texels a pixel, so the rectangle covers this many texels. */
+    quad.src_width = quad.width * (float)glyph->dsdx / 1024.0f;
+    quad.src_height = quad.height * (float)glyph->dtdy / 1024.0f;
+    quad.color[0] = (float)glyph->prim[0] / 255.0f;
+    quad.color[1] = (float)glyph->prim[1] / 255.0f;
+    quad.color[2] = (float)glyph->prim[2] / 255.0f;
+    quad.color[3] = (float)glyph->env_alpha / 255.0f;
+    const uint64_t id = n64c_native_render_submit_quads(&quad, 1, material, (float)N64C_NATIVE_REF_WIDTH,
+                                                        (float)N64C_NATIVE_REF_HEIGHT, NULL);
+    if (id != 0) {
+        /* A scene that draws text natively is found by this line, so the parity runs can pick it. */
+        static atomic_ullong glyphs;
+        const unsigned long long count = atomic_fetch_add(&glyphs, 1) + 1;
+        if (count == 1 || count % 1000 == 0)
+            fprintf(stderr, "native-glyph: glyph draws submitted %llu\n", count);
+    }
+    return id;
+}
+
+__attribute__((constructor)) static void install_glyph_submit(void) {
+    n64c_glyph_native_submit = glyph_submit;
 }
 
 bool n64c_native_render_last_stats(R_RenderStats *out_stats) {

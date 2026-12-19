@@ -15,6 +15,10 @@
 extern int Scene_StartWorldEffect(Shared_World *, s32, s32, s32);
 extern void Text_DrawTileGrid(CacheResourceNode *, s32, int, s16, f32, f32, s32);
 extern void Text_DrawTileGridF(CacheResourceNode *, s32, f32, f32, f32, f32, s32);
+#if __SIZEOF_POINTER__ > 4
+extern void OnScreen_SetNativeGlyphColors(int, int, int, int, int, int, int);
+extern void OnScreen_ClearNativeGlyphColors(void);
+#endif
 #line 17
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 
@@ -94,6 +98,13 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
         gDPSetPrimColor(g_displayListCursor++, 0, 0, style->primR, style->primG, style->primB, 255);
 #endif
     }
+#if __SIZEOF_POINTER__ > 4
+    /* The colours the commands above set, for the native glyph draw (r_nativeGlyph, ONSCREEN_DRAWSCALEDMASKEDIMAGE.c). */
+    if (shadow)
+        OnScreen_SetNativeGlyphColors(0, 0, 0, 0, 0, 0, alpha);
+    else
+        OnScreen_SetNativeGlyphColors(style->primR, style->primG, style->primB, style->envR, style->envG, style->envB, alpha);
+#endif
     switch (language) {
     default: case 0: resource = 2; break;
     case 1: resource = 1; special = 1; break;
@@ -155,6 +166,9 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
         }
         Cache_UnlockResource(0, font);
     }
+#if __SIZEOF_POINTER__ > 4
+    OnScreen_ClearNativeGlyphColors();
+#endif
 }
 
 /* 800CB2D4.CPP */

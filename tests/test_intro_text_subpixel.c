@@ -65,6 +65,9 @@ s32 g_playerWeaponClassMode = 1;
 float g_playerMatchCountdownSpriteScale = 0.8f;
 f32 g_maskedImageRectangleCoordinateScale = 4.0f;
 f32 g_maskedImageTextureCoordinateScale = 4.0f;
+/* The native glyph draw (render/native_glyph.h) is the renderer's: the game units under test only read these two. */
+int n64c_native_glyph_mode;
+uint64_t (*n64c_glyph_native_submit)(const void *glyph);
 u8 g_fontAlternateGlyphLookup[256];
 u8 g_fontGlyphLookup[256];
 Shared_World g_world;

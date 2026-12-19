@@ -147,6 +147,8 @@ uint64_t n64c_native_render_submit_gradient(float left, float top, float right, 
  * clears it. Set once at start, before lists are translated. */
 void n64c_native_render_set_matrix_sample(bool (*sample)(void *user, const void *matrix, R_NativeInterpFactor *out),
                                           void *user);
+/* The user pointer the matrix sample lookup was set with, NULL when none is set. */
+void *n64c_native_render_matrix_sample_user(void);
 /* The id the next submitted draw gets. A caller keeps it as a release mark. */
 uint64_t n64c_native_render_next_draw_id(void);
 /* Frees every stored draw with an id below the given one. A draw being drawn is freed when its draw ends. */

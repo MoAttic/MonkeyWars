@@ -1093,6 +1093,10 @@ void n64c_native_render_set_matrix_sample(bool (*sample)(void *user, const void 
     atomic_store(&g_matrix_sample, sample);
 }
 
+void *n64c_native_render_matrix_sample_user(void) {
+    return atomic_load(&g_matrix_sample) ? atomic_load(&g_matrix_sample_user) : NULL;
+}
+
 /* The extractor's hook: the lookup is the one the frame interpolation set, with its own user pointer, so the texture
  * resolver keeps the hooks' user for itself. */
 static bool matrix_sample_hook(void *unused, const void *matrix, R_NativeInterpFactor *out) {

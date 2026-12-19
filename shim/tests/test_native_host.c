@@ -7,6 +7,7 @@
 #include "native_host_fake.h"
 #include "render/native_overlay_text.h"
 #include "render/native_render.h"
+#include "renderer/r_interp.h"
 
 static int failures;
 
@@ -236,6 +237,35 @@ int main(void) {
         n64c_native_host_close(plain);
     }
     n64c_native_render_reset();
+
+    /* An open host hands the extractor the interpolation's matrix lookup, so moving matrices keep their factors and the
+     * frames glide. A host that closes takes it back, and another host's lookup is left alone. */
+    check(n64c_native_render_matrix_sample_user() == NULL, "no lookup before a host opens");
+    N64cNativeHost *glide = n64c_native_host_open(&host_fake_table, &config);
+    check(glide != NULL, "a host opens for the lookup check");
+    if (glide) {
+        void *interp = n64c_native_render_matrix_sample_user();
+        check(interp != NULL, "an open host sets the matrix lookup");
+        float m0[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        float m1[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        m1[12] = 40.0f;
+        const uintptr_t owner = 0x55;
+        R_InterpGlobalReset();
+        R_InterpGlobalBeginTick();
+        R_InterpGlobalRecord(owner, R_INTERP_SIMPLE, 0, 0, 0x4321, m0, 0);
+        R_InterpGlobalBeginTick();
+        R_InterpGlobalRecord(owner, R_INTERP_SIMPLE, 0, 0, 0x4321, m1, 0);
+        const int operand = 0;
+        const uintptr_t cmd[2] = {0, (uintptr_t)&operand};
+        n64c_native_host_group_begin(glide);
+        n64c_native_interp_matrix_bound(interp, cmd, 0x4321);
+        R_NativeInterpFactor sample;
+        check(n64c_native_interp_matrix_sample(interp, &operand, &sample) && sample.moved && sample.curr[12] > sample.prev[12],
+              "the lookup the host set gives a moving matrix a moved factor, so frames are interpolated");
+        n64c_native_host_group_end(glide);
+        n64c_native_host_close(glide);
+        check(n64c_native_render_matrix_sample_user() == NULL, "a closed host takes the lookup back");
+    }
 
     if (failures) {
         fprintf(stderr, "native_host: %d failures\n", failures);

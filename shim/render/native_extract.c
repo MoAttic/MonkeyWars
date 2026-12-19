@@ -1,12 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_extract.h"
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 
 enum {
     OP_NOOP = 0x00, OP_VTX = 0x01, OP_MODIFYVTX = 0x02, OP_TRI1 = 0x05, OP_TRI2 = 0x06, OP_QUAD = 0x07,
-    OP_MOVEWORD = 0xDB, OP_TEXTURE = 0xD7, OP_POPMTX = 0xD8, OP_GEOMETRYMODE = 0xD9, OP_MTX = 0xDA, OP_DL = 0xDE,
-    OP_ENDDL = 0xDF,
+    OP_MOVEWORD = 0xDB, OP_MOVEMEM = 0xDC, OP_TEXTURE = 0xD7, OP_POPMTX = 0xD8, OP_GEOMETRYMODE = 0xD9, OP_MTX = 0xDA,
+    OP_DL = 0xDE, OP_ENDDL = 0xDF,
     OP_SETOTHERMODE_L = 0xE2, OP_SETOTHERMODE_H = 0xE3, OP_SETSCISSOR = 0xED, OP_RDPSETOTHERMODE = 0xEF,
     OP_LOADTLUT = 0xF0, OP_SETTILESIZE = 0xF2, OP_LOADBLOCK = 0xF3, OP_LOADTILE = 0xF4, OP_SETTILE = 0xF5,
     OP_SETFILLCOLOR = 0xF7, OP_SETFOGCOLOR = 0xF8, OP_SETBLENDCOLOR = 0xF9, OP_SETPRIMCOLOR = 0xFA,
@@ -29,8 +30,29 @@ typedef struct {
     uint8_t rgba[4];
     uint8_t fog;      /* the fog factor the RSP stores in the alpha of a vertex loaded under G_FOG */
     bool fog_known;   /* the matrices were known when the vertex loaded, so fog holds */
+    float normal[3]; /* unit object space normal of a vertex loaded under lighting */
+    bool has_normal;
     bool loaded;
 } Slot;
+
+/* One F3DEX2 light: colour and a direction in the space the list's modelview writes. */
+typedef struct {
+    uint8_t color[3];
+    int8_t dir[3];
+    bool set;
+} Light;
+
+/* Where a combiner input comes from once primitive and environment colour are folded into the vertices. */
+enum { SRC_ZERO, SRC_ONE, SRC_TEXEL, SRC_SHADE, SRC_PRIM, SRC_ENV, SRC_BAD, SRC_TEXEL_A };
+/* The shape a combiner equation reduces to. */
+enum { RK_T, RK_V, RK_TV, RK_DECAL };
+typedef struct {
+    int kind, src;
+} Reduced;
+typedef struct {
+    uint32_t mode;
+    int rgb_src, alpha_src; /* what fills the vertex colour rgb and alpha */
+} Combiner;
 
 typedef struct {
     uint32_t w0, w1;
@@ -44,6 +66,7 @@ typedef struct {
     uint32_t geo;
     uint32_t other_l, other_h;
     uint32_t combiner;
+    uint32_t scissor_on, sx0, sy0, sx1, sy1; /* quarter pixels of the 320 by 240 screen */
     R_TextureHandle texture;
     uint32_t tile_w1;
     float scale_s, scale_t;
@@ -61,6 +84,13 @@ typedef struct {
     M4 proj;
     bool proj_known;
     uint32_t geo, other_l, other_h, combine_w0, combine_w1;
+    uint32_t prim, env;
+    bool scissor_set;
+    uint32_t scissor_w0, scissor_w1;
+    Light *lights;
+    size_t light_count, light_capacity;
+    uint32_t num_lights;
+    bool num_lights_set;
     uint32_t tex_scale_s, tex_scale_t, tex_tile;
     int16_t fog_mul, fog_offset; /* G_MW_FOG, as the RSP holds them */
     uint8_t fog_rgba[4];         /* G_SETFOGCOLOR */
@@ -81,7 +111,8 @@ typedef struct {
     bool open;
     R_Vertex *vertices;
     uint32_t *indices;
-    size_t vertex_count, vertex_capacity, index_capacity;
+    float (*normals)[3];
+    size_t vertex_count, vertex_capacity, index_capacity, normal_capacity;
     N64cExtractMesh *out;
 } Ex;
 
@@ -125,16 +156,163 @@ static bool grow(void *block, size_t *capacity, size_t need, size_t item)
 /* The combiners this extractor models, by their G_SETCOMBINE words: texel times shade and shade alone. Any other word is
  * refused and the list stays guest GBI. The parity test found 0xFC127E24 / 0xFFFFF3F9 is not texel alone: it draws texel
  * rgb times shade rgb with the texel's alpha, which no native combiner mode is. */
-static bool combiner_of(const Ex *e, uint32_t *mode, bool *textured)
+static int src_of(uint32_t code, char slot, bool alpha)
 {
-    if (e->combine_w0 == 0xFC121824u && e->combine_w1 == 0xFF33FFFFu) {
-        *mode = R_COMBINER_MODULATE;
-        *textured = true;
-    } else if (e->combine_w0 == 0xFCFFFFFFu && e->combine_w1 == 0xFFFE793Cu) {
-        *mode = R_COMBINER_UNTEXTURED;
-        *textured = false;
+    if (alpha) {
+        static const int abd[8] = {SRC_BAD, SRC_TEXEL, SRC_BAD, SRC_PRIM, SRC_SHADE, SRC_ENV, SRC_ONE, SRC_ZERO};
+        static const int cc[8] = {SRC_BAD, SRC_TEXEL, SRC_BAD, SRC_PRIM, SRC_SHADE, SRC_ENV, SRC_BAD, SRC_ZERO};
+        return (slot == 'c' ? cc : abd)[code & 7u];
+    }
+    switch (slot) {
+    case 'a':
+        return code >= 8 ? SRC_ZERO : code == 1 ? SRC_TEXEL : code == 3 ? SRC_PRIM : code == 4 ? SRC_SHADE
+               : code == 5 ? SRC_ENV : code == 6 ? SRC_ONE : SRC_BAD;
+    case 'b':
+        return code >= 8 ? SRC_ZERO : code == 1 ? SRC_TEXEL : code == 3 ? SRC_PRIM : code == 4 ? SRC_SHADE
+               : code == 5 ? SRC_ENV : SRC_BAD;
+    case 'c':
+        return code >= 16 ? SRC_ZERO : code == 1 ? SRC_TEXEL : code == 3 ? SRC_PRIM : code == 4 ? SRC_SHADE
+               : code == 5 ? SRC_ENV : code == 8 ? SRC_TEXEL_A : SRC_BAD;
+    default:
+        return code == 7 ? SRC_ZERO : code == 1 ? SRC_TEXEL : code == 3 ? SRC_PRIM : code == 4 ? SRC_SHADE
+               : code == 5 ? SRC_ENV : code == 6 ? SRC_ONE : SRC_BAD;
+    }
+}
+
+static bool vertex_src(int s)
+{
+    return s == SRC_ONE || s == SRC_SHADE || s == SRC_PRIM || s == SRC_ENV;
+}
+
+/* Reduces (a - b) * c + d to one shape. Primitive, environment and one are folded into the vertex colour. */
+static bool reduce(int a, int b, int c, int d, Reduced *out)
+{
+    if (a == SRC_BAD || b == SRC_BAD || c == SRC_BAD || d == SRC_BAD)
+        return false;
+    int x, y;
+    if (a == b) {
+        x = d;
+        y = SRC_ONE;
+    } else if (b == SRC_ZERO && d == SRC_ZERO) {
+        x = a;
+        y = c;
+    } else if (a == SRC_TEXEL && c == SRC_TEXEL_A && b == d && vertex_src(b)) {
+        out->kind = RK_DECAL;
+        out->src = b;
+        return true;
     } else
         return false;
+    if (x == SRC_ZERO || y == SRC_ZERO || x == SRC_TEXEL_A || y == SRC_TEXEL_A)
+        return false;
+    if (x == SRC_ONE) {
+        x = y;
+        y = SRC_ONE;
+    }
+    if (x == SRC_TEXEL && y == SRC_TEXEL)
+        return false;
+    if (x == SRC_TEXEL || y == SRC_TEXEL) {
+        const int v = x == SRC_TEXEL ? y : x;
+        out->kind = v == SRC_ONE ? RK_T : RK_TV;
+        out->src = v;
+        return true;
+    }
+    if (y != SRC_ONE)
+        return false; /* two vertex colours multiplied */
+    out->kind = RK_V;
+    out->src = x;
+    return true;
+}
+
+static bool combiner_of(const Ex *e, Combiner *out)
+{
+    const uint32_t w0 = e->combine_w0, w1 = e->combine_w1;
+    const uint32_t a0 = w0 >> 20 & 15u, c0 = w0 >> 15 & 31u, aa0 = w0 >> 12 & 7u, ac0 = w0 >> 9 & 7u;
+    const uint32_t a1 = w0 >> 5 & 15u, c1 = w0 & 31u;
+    const uint32_t b0 = w1 >> 28 & 15u, b1 = w1 >> 24 & 15u, aa1 = w1 >> 21 & 7u, ac1 = w1 >> 18 & 7u;
+    const uint32_t d0 = w1 >> 15 & 7u, ab0 = w1 >> 12 & 7u, ad0 = w1 >> 9 & 7u;
+    const uint32_t d1 = w1 >> 6 & 7u, ab1 = w1 >> 3 & 7u, ad1 = w1 & 7u;
+    if (a0 != a1 || b0 != b1 || c0 != c1 || d0 != d1 || aa0 != aa1 || ab0 != ab1 || ac0 != ac1 || ad0 != ad1)
+        return false;
+    Reduced rgb, al;
+    if (!reduce(src_of(a0, 'a', false), src_of(b0, 'b', false), src_of(c0, 'c', false), src_of(d0, 'd', false), &rgb) ||
+        !reduce(src_of(aa0, 'a', true), src_of(ab0, 'b', true), src_of(ac0, 'c', true), src_of(ad0, 'd', true), &al) ||
+        al.kind == RK_DECAL)
+        return false;
+    out->rgb_src = rgb.src;
+    out->alpha_src = al.src;
+    if (rgb.kind == RK_TV && (al.kind == RK_TV || al.kind == RK_T)) {
+        out->mode = R_COMBINER_MODULATE;
+        if (al.kind == RK_T)
+            out->alpha_src = SRC_ONE;
+    } else if (rgb.kind == RK_V && al.kind == RK_V)
+        out->mode = R_COMBINER_UNTEXTURED;
+    else if (rgb.kind == RK_T && (al.kind == RK_TV || al.kind == RK_T)) {
+        out->mode = R_COMBINER_TEXTURE_ONLY;
+        if (al.kind == RK_T)
+            out->alpha_src = SRC_ONE;
+    } else if (rgb.kind == RK_DECAL && al.kind == RK_V)
+        out->mode = R_COMBINER_DECAL;
+    else
+        return false;
+    return true;
+}
+
+/* One channel of a combiner source for a vertex whose shade in that channel is shade (0 to 255). */
+static float src_value(const Ex *e, int src, uint8_t shade, int channel)
+{
+    switch (src) {
+    case SRC_SHADE:
+        return (float)shade / 255.0f;
+    case SRC_PRIM:
+        return (float)(e->prim >> (24 - 8 * channel) & 0xFFu) / 255.0f;
+    case SRC_ENV:
+        return (float)(e->env >> (24 - 8 * channel) & 0xFFu) / 255.0f;
+    default:
+        return 1.0f;
+    }
+}
+
+/* Lights one vertex at load time as the RSP does. The normal rides the current modelview, each directional light adds
+ * its colour times the clamped cosine on top of the ambient light, the sum clamps at one and alpha is untouched. Pure
+ * geometry, so frame rate and resolution never enter. False when the lights or the modelview are not known. */
+static bool light_vertex(const Ex *e, Slot *s, const int8_t n8[3])
+{
+    const size_t n = e->num_lights;
+    if (!e->num_lights_set || e->light_count <= n || !e->mv_known[e->mv_count - 1])
+        return false;
+    for (size_t i = 0; i <= n; i++)
+        if (!e->lights[i].set)
+            return false;
+    const float len = sqrtf((float)n8[0] * n8[0] + (float)n8[1] * n8[1] + (float)n8[2] * n8[2]);
+    float u[3] = {0.0f, 0.0f, 0.0f};
+    if (len > 0.0f)
+        for (int j = 0; j < 3; j++)
+            u[j] = n8[j] / len;
+    const M4 *m = &e->mv[e->mv_count - 1];
+    float v[3];
+    for (int j = 0; j < 3; j++)
+        v[j] = u[0] * (*m)[0][j] + u[1] * (*m)[1][j] + u[2] * (*m)[2][j];
+    const float vl = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (vl > 0.0f)
+        for (int j = 0; j < 3; j++)
+            v[j] /= vl;
+    float rgb[3] = {e->lights[n].color[0], e->lights[n].color[1], e->lights[n].color[2]};
+    for (size_t i = 0; i < n; i++) {
+        const Light *l = &e->lights[i];
+        const float ll = sqrtf((float)l->dir[0] * l->dir[0] + (float)l->dir[1] * l->dir[1] + (float)l->dir[2] * l->dir[2]);
+        if (ll <= 0.0f)
+            continue;
+        const float d = (v[0] * l->dir[0] + v[1] * l->dir[1] + v[2] * l->dir[2]) / ll;
+        if (d <= 0.0f)
+            continue;
+        for (int c = 0; c < 3; c++)
+            rgb[c] += l->color[c] * d;
+    }
+    for (int c = 0; c < 3; c++)
+        ((Slot *)s)->rgba[c] = (uint8_t)(rgb[c] >= 255.0f ? 255 : (int)(rgb[c] + 0.5f));
+    for (int j = 0; j < 3; j++)
+        s->normal[j] = u[j];
+    s->has_normal = true;
     return true;
 }
 
@@ -183,6 +361,21 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.fog.near_plane = 0.0f;
             d.fog.far_plane = 1.0f;
         }
+        if (e->key.geo & GEO_LIGHTING) {
+            d.normals = (const float(*)[3])e->normals;
+            d.lit = true;
+        }
+        if (e->key.scissor_on) {
+            /* The N64 scissor is in quarter pixels of the 320 by 240 screen. The draw keeps it in that design space and
+             * the backend scales it to the surface, so the clip is the same at any resolution. */
+            d.ref_width = 1280.0f;
+            d.ref_height = 960.0f;
+            d.scissor.x = (int32_t)e->key.sx0;
+            d.scissor.y = (int32_t)e->key.sy0;
+            d.scissor.width = e->key.sx1 - e->key.sx0;
+            d.scissor.height = e->key.sy1 - e->key.sy0;
+            d.scissor.enabled = true;
+        }
         R_NativeDraw *copy = R_NativeDrawClone(&d);
         R_NativeDraw **grown = copy ? realloc(e->out->draws, (e->out->count + 1) * sizeof *grown) : NULL;
         if (grown) {
@@ -210,15 +403,27 @@ static const Load *render_load(const Ex *e, uint32_t tile)
 
 static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
 {
-    uint32_t combiner = 0;
-    bool textured = false;
+    Combiner comb;
+    uint32_t sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0, scissor_on = 0;
+    if (e->scissor_set) {
+        sx0 = e->scissor_w0 >> 12 & 0xFFFu;
+        sy0 = e->scissor_w0 & 0xFFFu;
+        sx1 = e->scissor_w1 >> 12 & 0xFFFu;
+        sy1 = e->scissor_w1 & 0xFFFu;
+        if (sx1 <= sx0 || sy1 <= sy0)
+            return true; /* nothing can land inside an empty scissor */
+        /* A scissor that covers the whole screen is no scissor, so a wide picture is not clipped to four by three. */
+        scissor_on = !(sx0 == 0 && sy0 == 0 && sx1 >= 1280u && sy1 >= 960u);
+        if (!scissor_on)
+            sx0 = sy0 = sx1 = sy1 = 0;
+    }
     /* Fog: the blender's first source is the fog colour (G_BL_CLR_FOG) and the vertex alpha is the factor, which is
      * the RSP's fog factor under G_FOG. A fog geometry bit without that blender, or the blend colour as the source, is
      * a state the native draw does not have. */
     const uint32_t blend_source = e->other_l >> 30;
     const bool geo_fog = (e->geo & GEO_FOG) != 0;
-    if ((e->geo & (GEO_LIGHTING | GEO_TEXGEN | GEO_TEXGEN_LINEAR)) || !combiner_of(e, &combiner, &textured) ||
-        !e->proj_known || !e->mv_known[e->mv_count - 1] || blend_source == 2u || (geo_fog && blend_source != 3u)) {
+    if ((e->geo & (GEO_TEXGEN | GEO_TEXGEN_LINEAR)) || !combiner_of(e, &comb) || !e->proj_known ||
+        !e->mv_known[e->mv_count - 1] || blend_source == 2u || (geo_fog && blend_source != 3u)) {
         *op_out = OP_REFUSED_STATE;
         return false;
     }
@@ -228,6 +433,14 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
+    if (e->geo & GEO_LIGHTING)
+        for (int k = 0; k < 3; k++)
+            if (!e->slots[pick[k] & 31u].has_normal) {
+                *op_out = OP_REFUSED_STATE;
+                return false;
+            }
+    const uint32_t combiner = comb.mode;
+    const bool textured = comb.mode != R_COMBINER_UNTEXTURED;
     R_TextureHandle texture = R_TEXTURE_NONE;
     uint32_t tex_w = 1, tex_h = 1;
     float uls = 0.0f, ult = 0.0f;
@@ -262,7 +475,12 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     }
     Key key;
     memset(&key, 0, sizeof key);
-    key.geo = e->geo & (GEO_ZBUFFER | GEO_CULL_FRONT | GEO_CULL_BACK);
+    key.geo = e->geo & (GEO_ZBUFFER | GEO_CULL_FRONT | GEO_CULL_BACK | GEO_LIGHTING);
+    key.scissor_on = scissor_on;
+    key.sx0 = sx0;
+    key.sy0 = sy0;
+    key.sx1 = sx1;
+    key.sy1 = sy1;
     key.other_l = e->other_l & (OML_Z_CMP | OML_Z_UPD | OML_FORCE_BL | 3u);
     key.other_h = e->other_h & (3u << 12);
     key.combiner = combiner;
@@ -286,7 +504,8 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         e->open = true;
     }
     if (!grow((void **)&e->vertices, &e->vertex_capacity, e->vertex_count + 3, sizeof *e->vertices) ||
-        !grow((void **)&e->indices, &e->index_capacity, e->vertex_count + 3, sizeof *e->indices)) {
+        !grow((void **)&e->indices, &e->index_capacity, e->vertex_count + 3, sizeof *e->indices) ||
+        !grow((void **)&e->normals, &e->normal_capacity, e->vertex_count + 3, sizeof *e->normals)) {
         *op_out = OP_REFUSED_STATE;
         return false;
     }
@@ -296,10 +515,14 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         v->position[0] = s->pos[0];
         v->position[1] = s->pos[1];
         v->position[2] = s->pos[2];
-        for (int c = 0; c < 4; c++)
-            v->color[c] = (float)s->rgba[c] / 255.0f;
+        for (int c = 0; c < 3; c++)
+            v->color[c] = src_value(e, comb.rgb_src, s->rgba[c], c);
+        v->color[3] = src_value(e, comb.alpha_src, s->rgba[3], 3);
+        /* Fog still needs the vertex alpha factor, so the alpha channel carries it. A lit vertex keeps its lit rgb. */
         if (geo_fog)
             v->color[3] = (float)s->fog / 255.0f;
+        for (int c = 0; c < 3; c++)
+            e->normals[e->vertex_count][c] = s->normal[c];
         /* Quirk (old N64 and Fast3D emulation, carried for parity): the interpreter adds half a texel to the coordinates
          * of a triangle whose list asks for a linear filter. */
         const float half = (key.other_h >> 12 & 3u) ? 0.5f : 0.0f;
@@ -396,8 +619,18 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
         }
         case OP_NOOP:
         case 0xE6: case 0xE7: case 0xE8: case 0xE9: /* load, pipe, tile and full syncs */
-        case OP_SETSCISSOR: case OP_SETFILLCOLOR: case OP_SETBLENDCOLOR: case OP_SETPRIMCOLOR:
+        case OP_SETFILLCOLOR: case OP_SETBLENDCOLOR:
+            break;
+        case OP_SETSCISSOR:
+            e->scissor_set = true;
+            e->scissor_w0 = w0;
+            e->scissor_w1 = w1;
+            break;
+        case OP_SETPRIMCOLOR:
+            e->prim = w1;
+            break;
         case OP_SETENVCOLOR:
+            e->env = w1;
             break;
         case OP_SETFOGCOLOR:
             for (int c = 0; c < 4; c++)
@@ -408,8 +641,35 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             if (index == 0x08u) { /* G_MW_FOG */
                 e->fog_mul = (int16_t)(w1 >> 16);
                 e->fog_offset = (int16_t)w1;
-            } else if (index != 0x02u && index != 0x06u && index != 0x0Eu) { /* only the light count, a segment, perspnorm */
+            } else if (index == 0x02u && (w0 & 0xFFFFu) == 0u) { /* G_MW_NUMLIGHT */
+                e->num_lights = w1 / 24u;
+                e->num_lights_set = true;
+            } else if (index != 0x06u && index != 0x0Eu && index != 0x02u) { /* a segment, perspnorm */
                 ok = false;
+            }
+            break;
+        }
+        case OP_MOVEMEM: {
+            const uint32_t ofs = (w0 >> 8 & 0xFFu) * 8u;
+            const unsigned char *rec = (const unsigned char *)cur[i * 2 + 1];
+            if ((w0 & 0xFFu) != 0x0Au || !rec || (ofs >= 24u && (ofs - 24u) % 24u)) {
+                op = OP_REFUSED_STATE;
+                ok = false;
+                break;
+            }
+            if (ofs < 24u) /* the look at vectors of texture generation, which stays refused */
+                break;
+            const size_t slot = (ofs - 24u) / 24u;
+            ok = grow((void **)&e->lights, &e->light_capacity, slot + 1, sizeof *e->lights);
+            if (ok) {
+                if (slot >= e->light_count)
+                    memset(e->lights + e->light_count, 0, (slot + 1 - e->light_count) * sizeof *e->lights);
+                Light *l = &e->lights[slot];
+                memcpy(l->color, rec, 3);
+                memcpy(l->dir, rec + 8, 3);
+                l->set = true;
+                if (slot >= e->light_count)
+                    e->light_count = slot + 1;
             }
             break;
         }
@@ -430,6 +690,7 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
                 s->uv[0] = f[4];
                 s->uv[1] = f[5];
                 memcpy(s->rgba, rec + k * 16 + 12, 4);
+                s->has_normal = false;
                 s->loaded = true;
                 s->fog_known = false;
                 if ((e->geo & GEO_FOG) && e->proj_known && e->mv_known[e->mv_count - 1]) {
@@ -449,6 +710,16 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
                     fog = fog < 0.0f ? 0.0f : fog > 255.0f ? 255.0f : fog;
                     s->fog = (uint8_t)fog;
                     s->fog_known = true;
+                }
+                if (e->geo & GEO_LIGHTING) {
+                    /* Under lighting the colour bytes are the normal: signed, with alpha kept. */
+                    int8_t n8[3];
+                    memcpy(n8, rec + k * 16 + 12, 3);
+                    if (!light_vertex(e, s, n8)) {
+                        op = OP_REFUSED_STATE;
+                        ok = false;
+                        break;
+                    }
                 }
             }
             break;
@@ -596,6 +867,8 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
     free(calls);
     free(e->vertices);
     free(e->indices);
+    free(e->normals);
+    free(e->lights);
     free(e->mv);
     free(e->mv_known);
     free(e);

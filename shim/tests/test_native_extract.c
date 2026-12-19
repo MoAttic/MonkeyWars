@@ -325,9 +325,238 @@ static void a_thousand_triangles_have_no_cap(void)
     free(words);
 }
 
+/* F3DEX2 light records: colour, pad, copy, pad, direction (signed bytes), pad. */
+static void light_record(unsigned char *rec, uint8_t r, uint8_t g, uint8_t b, int8_t dx, int8_t dy, int8_t dz)
+{
+    memset(rec, 0, 16);
+    rec[0] = rec[4] = r;
+    rec[1] = rec[5] = g;
+    rec[2] = rec[6] = b;
+    rec[8] = (uint8_t)dx;
+    rec[9] = (uint8_t)dy;
+    rec[10] = (uint8_t)dz;
+}
+
+/* G_MOVEMEM of one light: slot n counted from 0, the ambient slot is the one after the last directional light. */
+static void emit_light(List *l, unsigned slot, const unsigned char *rec)
+{
+    emit(l, 0xDC000000u | 1u << 19 | ((slot * 24u + 24u) / 8u) << 8 | 0x0Au, (uintptr_t)rec);
+}
+
+static void emit_numlights(List *l, unsigned n)
+{
+    emit(l, 0xDB000000u | 2u << 16, n * 24u);
+}
+
+/* One lit triangle whose three vertices carry the same normal. mv is the modelview. */
+static bool lit_list(List *l, const int32_t mv[16], const int32_t proj[16], const unsigned char *verts,
+                     const unsigned char *amb, const unsigned char *dir)
+{
+    emit(l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(l, GEO_Z_SHADE_CULL_BACK | 0x20000u, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit_numlights(l, 1);
+    emit_light(l, 0, dir);
+    emit_light(l, 1, amb);
+    emit(l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(l, 0xDF000000u, 0);
+    return true;
+}
+
+static void lit_actor_bakes_the_gbi_lights(void)
+{
+    int32_t proj[16], mv[16], flip[16];
+    unsigned char verts[48], amb[16], dir[16];
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    memset(flip, 0, sizeof flip);
+    fixed_set(flip, 0, 0, 1.0f);
+    fixed_set(flip, 1, 1, -1.0f);
+    fixed_set(flip, 2, 2, -1.0f);
+    fixed_set(flip, 3, 3, 1.0f);
+    light_record(amb, 64, 64, 64, 0, 0, 0);
+    light_record(dir, 255, 128, 0, 0, 0, 127); /* shines toward +z */
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 4), 0, 0, 0, 0, 0, 0, 127, 200); /* normal +z, alpha 200 */
+    List l = {0};
+    lit_list(&l, mv, proj, verts, amb, dir);
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op), "a lit triangle with lights extracts");
+    if (mesh.count == 1) {
+        const R_NativeDraw *d = mesh.draws[0];
+        check(d->lit && d->normals != NULL, "a lit list makes a lit draw with normals");
+        check(d->normals && fabsf(d->normals[0][2] - 1.0f) < 1e-3f && fabsf(d->normals[0][0]) < 1e-3f, "the normal is unit length");
+        check(fabsf(d->vertices[0].color[0] - 1.0f) < 0.01f, "ambient plus a facing light clamps red to one");
+        check(fabsf(d->vertices[0].color[1] - (64.0f + 128.0f) / 255.0f) < 0.01f, "green is ambient plus half the light");
+        check(fabsf(d->vertices[0].color[2] - 64.0f / 255.0f) < 0.01f, "blue is ambient only");
+        check(fabsf(d->vertices[0].color[3] - 200.0f / 255.0f) < 0.01f, "alpha stays the vertex alpha");
+    } else
+        check(0, "one lit draw");
+    n64c_extract_mesh_free(&mesh);
+
+    /* The pose matrix turns the normal away from the light: only the ambient is left. */
+    List p = {0};
+    lit_list(&p, flip, proj, verts, amb, dir);
+    check(n64c_extract_mesh(p.words, p.count, NULL, &mesh, &refused_op), "a posed lit triangle extracts");
+    if (mesh.count == 1) {
+        check(fabsf(mesh.draws[0]->vertices[0].color[0] - 64.0f / 255.0f) < 0.01f &&
+                  fabsf(mesh.draws[0]->vertices[0].color[1] - 64.0f / 255.0f) < 0.01f,
+              "a pose that faces the normal away leaves ambient light");
+        check(mesh.draws[0]->model[5] == -1.0f, "the pose matrix is the draw model matrix");
+    } else
+        check(0, "one posed lit draw");
+    n64c_extract_mesh_free(&mesh);
+
+    /* Lighting on with no lights loaded fails closed at the vertices. */
+    List none = {0};
+    emit(&none, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&none, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&none, GEO_Z_SHADE_CULL_BACK | 0x20000u, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&none, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&none, 0x05000000u | 2u << 8 | 4u, 0);
+    check(!n64c_extract_mesh(none.words, none.count, NULL, &mesh, &refused_op) && refused_op == 0x102, "lighting without lights is refused by state");
+}
+
+/* Fog and lighting together: the vertex keeps its lit rgb and the alpha carries the fog factor. */
+static void lit_and_fogged(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48], amb[16], dir[16];
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    light_record(amb, 64, 64, 64, 0, 0, 0);
+    light_record(dir, 255, 128, 0, 0, 0, 127);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 4), 0, 0, 0, 0, 0, 0, 127, 200);
+    List l = {0};
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK | 0x20000u | 0x10000u, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&l, 0xEF000000u, 0xC0000000u | 0x10 | 0x20); /* the blender takes the fog colour first */
+    emit(&l, 0xDB000000u | 8u << 16, 0u << 16 | 100u); /* fog multiplier 0, offset 100 */
+    emit_numlights(&l, 1);
+    emit_light(&l, 0, dir);
+    emit_light(&l, 1, amb);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op), "a lit and fogged triangle extracts");
+    if (mesh.count == 1) {
+        const R_NativeDraw *d = mesh.draws[0];
+        check(d->lit && d->fog.enabled, "the draw is lit and fogged");
+        check(fabsf(d->vertices[0].color[0] - 1.0f) < 0.01f, "the rgb stays lit");
+        check(fabsf(d->vertices[0].color[3] - 100.0f / 255.0f) < 0.01f, "the alpha is the fog factor");
+    } else
+        check(0, "one lit fogged draw");
+    n64c_extract_mesh_free(&mesh);
+}
+
+static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t prim[4], bool *extracted, R_MaterialDef *def,
+                           float color[4])
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 8), 0, 0, 0, 0, 100, 150, 200, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    emit(&l, 0xFA000000u, (uint32_t)prim[0] << 24 | (uint32_t)prim[1] << 16 | (uint32_t)prim[2] << 8 | prim[3]);
+    state(&l, GEO_Z_SHADE_CULL_BACK, w0, w1);
+    if (textured_list) {
+        emit(&l, 0xF5000000u, 0);
+        emit(&l, 0xF3000000u, 0);
+        emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    }
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    *extracted = n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op);
+    if (*extracted && mesh.count == 1) {
+        R_MaterialFromHandle(mesh.draws[0]->material, def);
+        memcpy(color, mesh.draws[0]->vertices[0].color, 4 * sizeof(float));
+    } else if (*extracted)
+        *extracted = false;
+    n64c_extract_mesh_free(&mesh);
+}
+
+static void more_combiners_extract(void)
+{
+    uint8_t prim[4] = {255, 0, 51, 128};
+    bool ok;
+    R_MaterialDef def;
+    float c[4];
+    /* texel times shade rgb with the texel alpha: modulate with the vertex alpha forced to one */
+    combiner_words(0xFC127E24u, 0xFFFFF3F9u, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && c[3] == 1.0f && fabsf(c[0] - 100.0f / 255.0f) < 0.01f,
+          "texel times shade rgb with texel alpha is modulate with alpha one");
+    /* texel times primitive colour: modulate with the primitive colour in the vertices */
+    combiner_words(0xFC121824u | 0x0u, 0xFF33FFFFu, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE, "texel times shade still modulates");
+    /* (TEXEL0 - 0) * PRIM + 0 for rgb and alpha */
+    combiner_words(0xFC000000u | 1u << 20 | 3u << 15 | 1u << 12 | 3u << 9 | 1u << 5 | 3u,
+                   0xFu << 28 | 0xFu << 24 | 1u << 21 | 3u << 18 | 7u << 15 | 7u << 12 | 7u << 9 | 7u << 6 | 7u << 3 | 7u,
+                   true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && fabsf(c[0] - 1.0f) < 0.01f && fabsf(c[1]) < 0.01f &&
+              fabsf(c[2] - 0.2f) < 0.01f && fabsf(c[3] - 128.0f / 255.0f) < 0.01f,
+          "texel times primitive colour bakes the primitive colour into the vertices");
+    /* shade only with the primitive alpha is untextured; primitive only rgb */
+    combiner_words(0xFCFFFFFFu, 0xFFFE793Cu, false, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_UNTEXTURED && fabsf(c[0] - 100.0f / 255.0f) < 0.01f, "shade only is untextured");
+    /* TEXEL1 is not modelled and stays guest */
+    combiner_words(0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u, 0xFFFFFFFFu, true, prim, &ok, &def, c);
+    check(!ok && refused_op == 0x102, "a combiner reading texel one is refused by state");
+}
+
+static void per_draw_scissor(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 10), 0, 0, 0, 0, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0xED000000u | (40u * 4u) << 12 | (30u * 4u), 200u * 4u << 12 | 150u * 4u); /* 40,30 to 200,150 */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xED000000u, 320u * 4u << 12 | 240u * 4u); /* the whole screen */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xED000000u | (10u * 4u + 1u) << 12 | 5u, 100u * 4u << 12 | 50u * 4u); /* quarter pixel kept */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xED000000u | 50u << 12 | 50u, 50u << 12 | 90u); /* empty: draws nothing */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    check(n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op), "scissored runs extract");
+    check(mesh.count == 3, "each scissor change starts a draw and an empty scissor draws nothing");
+    if (mesh.count == 3) {
+        const R_NativeDraw *a = mesh.draws[0], *b = mesh.draws[1], *c = mesh.draws[2];
+        check(a->scissor.enabled && a->ref_width == 1280.0f && a->ref_height == 960.0f && !a->viewport.enabled,
+              "a scissor is in a fixed design space and the viewport is off");
+        check(a->scissor.x == 160 && a->scissor.y == 120 && a->scissor.width == 640 && a->scissor.height == 480, "first scissor box");
+        check(!b->scissor.enabled, "a whole screen scissor is no scissor, so widescreen is not clipped");
+        check(c->scissor.enabled && c->scissor.x == 41 && c->scissor.width == 400 - 41, "a quarter pixel edge survives");
+    }
+    n64c_extract_mesh_free(&mesh);
+}
+
 int main(void)
 {
     R_RegistryClear();
+    lit_actor_bakes_the_gbi_lights();
+    lit_and_fogged();
+    more_combiners_extract();
+    per_draw_scissor();
     flat_triangle_becomes_one_draw();
     state_change_splits_the_draw();
     textured_triangle_asks_the_resolver();

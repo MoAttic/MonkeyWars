@@ -4,6 +4,7 @@
 #include "sys_local.h"
 #include "triangle_frag.h"
 #include "triangle_vert.h"
+#include <fenv.h>
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -556,7 +557,7 @@ static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     return true;
 }
 
-bool Sys_VideoInit(const char *title, int width, int height) {
+static bool video_init_masked(const char *title, int width, int height) {
     sys_window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
     if (!sys_window)
         return video_fail("create window");
@@ -795,7 +796,7 @@ bool Sys_GetRenderStats(R_RenderStats *stats) {
     return true;
 }
 
-bool Sys_Render(const R_CommandList *commands) {
+static bool render_masked(const R_CommandList *commands) {
     const uint64_t start_ns = Sys_Nanoseconds();
     if (!R_Validate(commands)) {
         Sys_Log("video: invalid render command list");
@@ -1444,4 +1445,23 @@ void Sys_VideoShutdown(void) {
     SDL_free(pass_scratch);
     pass_scratch = NULL;
     pass_scratch_capacity = 0;
+}
+
+/* The guest runs with floating point traps on. A driver divides by zero and overflows on purpose, so the window and
+ * render calls run with the traps masked and put the caller's environment back, whatever scope the caller is in. */
+bool Sys_VideoInit(const char *title, int width, int height) {
+    fenv_t saved;
+    const bool held = feholdexcept(&saved) == 0;
+    const bool ok = video_init_masked(title, width, height);
+    if (held)
+        (void)fesetenv(&saved);
+    return ok;
+}
+bool Sys_Render(const R_CommandList *commands) {
+    fenv_t saved;
+    const bool held = feholdexcept(&saved) == 0;
+    const bool ok = render_masked(commands);
+    if (held)
+        (void)fesetenv(&saved);
+    return ok;
 }

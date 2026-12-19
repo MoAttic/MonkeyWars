@@ -12,6 +12,7 @@
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include <GLES3/gl3.h>
+#include <fenv.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -584,7 +585,7 @@ static GLuint make_data_texture(void) {
     return texture;
 }
 
-bool Sys_VideoInit(const char *title, int width, int height) {
+static bool video_init_masked(const char *title, int width, int height) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
@@ -721,7 +722,7 @@ static GLenum blend_factor_dst(uint32_t mode, bool color) {
     }
 }
 
-bool Sys_Render(const R_CommandList *commands) {
+static bool render_masked(const R_CommandList *commands) {
     const uint64_t start_ns = Sys_Nanoseconds();
     if (!R_Validate(commands)) {
         Sys_Log("video: invalid render command list");
@@ -1260,4 +1261,23 @@ void Sys_VideoShutdown(void) {
     has_frame = false;
     last_stats = (R_RenderStats){0};
     has_stats = false;
+}
+
+/* The guest runs with floating point traps on. A driver divides by zero and overflows on purpose, so the window and
+ * render calls run with the traps masked and put the caller's environment back. */
+bool Sys_VideoInit(const char *title, int width, int height) {
+    fenv_t saved;
+    const bool held = feholdexcept(&saved) == 0;
+    const bool ok = video_init_masked(title, width, height);
+    if (held)
+        (void)fesetenv(&saved);
+    return ok;
+}
+bool Sys_Render(const R_CommandList *commands) {
+    fenv_t saved;
+    const bool held = feholdexcept(&saved) == 0;
+    const bool ok = render_masked(commands);
+    if (held)
+        (void)fesetenv(&saved);
+    return ok;
 }

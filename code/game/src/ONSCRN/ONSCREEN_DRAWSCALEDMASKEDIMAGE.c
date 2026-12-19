@@ -9,6 +9,7 @@
 #if __SIZEOF_POINTER__ > 4
 #include "render/native_glyph.h"
 #include "gfx/n64c_dl_tags.h"
+extern _Bool n64c_native_ui_active(void);
 #endif
 
 /* 802A8A94_3.CPP */
@@ -505,6 +506,9 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     int xl, yl, xh, yh;
 #if __SIZEOF_POINTER__ > 4
     uint64_t nativeId = 0;
+    /* r_nativeGlyph asks for the mode. With the native menu switch on and no mode asked, a glyph is drawn natively in
+       place of the guest's commands (mode 2), so the text of the frame is native like the rest of its UI. */
+    int glyphMode = n64c_native_glyph_mode != 0 ? n64c_native_glyph_mode : (n64c_native_ui_active() ? 2 : 0);
 #endif
 
     dsdx = 1 << 10;
@@ -527,7 +531,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
      * those.
      * The guest's second texel unit has no tile set here, so its texel is 0 and the colour is the primitive colour alone
      * (another old N64 quirk, not reproduced). The drop shadow and its strength are authentic feel and are kept. */
-    if (n64c_native_glyph_mode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet && xh <= 1023 && yh <= 1023) {
+    if (glyphMode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet && xh <= 1023 && yh <= 1023) {
         N64cGlyphSubmit glyph;
         glyph.texels = (const u8 *)pTexture;
         glyph.width = TextureWidth;
@@ -546,7 +550,7 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
         glyph.env[2] = onscrn_glyphEnv[2];
         glyph.env_alpha = onscrn_glyphEnvAlpha;
         nativeId = n64c_glyph_native_submit(&glyph);
-        if (nativeId != 0 && n64c_native_glyph_mode == 2) {
+        if (nativeId != 0 && glyphMode == 2) {
             Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
             tag->words.w0 = n64c_dl_draw_w0(nativeId);
             tag->words.w1 = n64c_dl_draw_w1(nativeId);

@@ -68,6 +68,13 @@ f32 g_maskedImageTextureCoordinateScale = 4.0f;
 /* The native glyph draw (render/native_glyph.h) is the renderer's: the game units under test only read these two. */
 int n64c_native_glyph_mode;
 uint64_t (*n64c_glyph_native_submit)(const void *glyph);
+/* The native menu switch is off here and the host draws no overlay text in the list (shim/render/native_ui.h,
+ * native_overlay_text.h). */
+_Bool n64c_native_ui_active(void) { return 0; }
+_Bool n64c_native_overlay_text_wanted(void) { return 0; }
+__SIZE_TYPE__ n64c_native_overlay_text_get(char *buf, __SIZE_TYPE__ cap, int *selected, int *scale) { (void)buf; (void)cap; (void)selected; (void)scale; return 0; }
+void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom) { (void)unused; (void)color; (void)left; (void)top; (void)right; (void)bottom; }
+void *ESmem_AllocateFrameHeapHigh(s32 size) { (void)size; return 0; }
 u8 g_fontAlternateGlyphLookup[256];
 u8 g_fontGlyphLookup[256];
 Shared_World g_world;

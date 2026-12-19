@@ -186,7 +186,14 @@ static const char *const advanced_names[N64C_VIDEO_ADVANCED_FIELDS] = {
     [N64C_MSAA] = "r_msaa",
     [N64C_FOV] = "r_fov",
     [N64C_WORLD_SMOOTH] = "r_renderScaleSmooth",
-    [N64C_DYNAMIC_LIGHTING] = "r_dynamicLighting"
+    [N64C_DYNAMIC_LIGHTING] = "r_dynamicLighting",
+    [N64C_LIGHTING_MODE] = "r_lightingMode",
+    [N64C_SHADOW_QUALITY] = "r_shadowQuality"
+};
+/* The text a field reads when settings.json does not name it. */
+static const char *const advanced_defaults[N64C_VIDEO_ADVANCED_FIELDS] = {
+    [N64C_TEXTURE_FILTER] = "0", [N64C_MSAA] = "0", [N64C_FOV] = "0", [N64C_WORLD_SMOOTH] = "0",
+    [N64C_DYNAMIC_LIGHTING] = "1", [N64C_LIGHTING_MODE] = "1", [N64C_SHADOW_QUALITY] = "0"
 };
 
 static const char *const player_fov_cvars[N64C_PLAYER_SLOTS] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
@@ -196,7 +203,7 @@ static const char *const player_hud_cvars[N64C_PLAYER_SLOTS] = {
 
 static inline bool register_native_settings(Com_Cvars *vars) {
     for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
-        if (!Com_CvarRegister(vars, advanced_names[i], i == N64C_DYNAMIC_LIGHTING ? "1" : "0", COM_CVAR_ARCHIVE))
+        if (!Com_CvarRegister(vars, advanced_names[i], advanced_defaults[i], COM_CVAR_ARCHIVE))
             return false;
     for (int p = 0; p < N64C_PLAYER_SLOTS; ++p)
         if (!Com_CvarRegister(vars, player_fov_cvars[p], "0", COM_CVAR_ARCHIVE) ||

@@ -910,8 +910,21 @@ void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings)
     (void)n64c_native_host_msaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
     (void)n64c_native_host_world_smooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
     n64c_gu_set_player_fov(0,settings->value[N64C_FOV]);
-    n64c_lights_set_enabled(settings->value[N64C_DYNAMIC_LIGHTING]);
+    n64c_lights_set_mode(settings->value[N64C_LIGHTING_MODE]);
+    n64c_lights_set_shadow_quality(settings->value[N64C_SHADOW_QUALITY]);
+    n64c_lights_set_enabled(n64c_lights_dynamic_active(settings->value[N64C_DYNAMIC_LIGHTING],
+                                                       settings->value[N64C_LIGHTING_MODE]));
 }
+
+_Static_assert((int)N64C_LIGHTING_CLASSIC == (int)N64C_LIGHT_MODE_CLASSIC &&
+               (int)N64C_LIGHTING_HYBRID == (int)N64C_LIGHT_MODE_HYBRID &&
+               (int)N64C_LIGHTING_ENHANCED == (int)N64C_LIGHT_MODE_ENHANCED &&
+               (int)N64C_LIGHTING_MODES == (int)N64C_LIGHT_MODES,
+               "the menu and the light sidecar number the lighting modes alike");
+_Static_assert((int)N64C_SHADOW_QUALITY_OFF == (int)N64C_SHADOW_OFF &&
+               (int)N64C_SHADOW_QUALITY_HIGH == (int)N64C_SHADOW_HIGH &&
+               (int)N64C_SHADOW_QUALITIES == (int)N64C_SHADOW_LEVELS,
+               "the menu and the light sidecar number the shadow qualities alike");
 
 void n64c_player_fov_commit(const int fov[N64C_PLAYER_SLOTS])
 {

@@ -86,6 +86,8 @@ static const Field fields[] = {
     {"r_fov", "graphics", "fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
     {"r_renderScaleSmooth", "graphics", "render_scale_smooth", TYPE_SWITCH, 0, 0},
     {"r_dynamicLighting", "graphics", "dynamic_lighting", TYPE_SWITCH, 0, 0},
+    {"r_lightingMode", "graphics", "lighting_mode", TYPE_INTEGER, N64C_LIGHTING_CLASSIC, N64C_LIGHTING_MODES - 1},
+    {"r_shadowQuality", "graphics", "shadow_quality", TYPE_INTEGER, N64C_SHADOW_QUALITY_OFF, N64C_SHADOW_QUALITIES - 1},
     {"r_screenFilter", "graphics", "screen_filter", TYPE_TEXT, 0, 0},
     {"r_fov1", "players", "p1_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},
     {"r_fov2", "players", "p2_fov", TYPE_FIELD_OF_VIEW, N64C_FOV_ORIGINAL, N64C_FOV_MAX},

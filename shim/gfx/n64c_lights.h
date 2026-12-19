@@ -69,6 +69,25 @@ enum {
 /* Two casters of one body (it was drawn in two passes) lie closer than half the smaller radius. */
 #define N64C_CASTER_MERGE_FRACTION 0.5f
 
+/* The lighting mode setting (r_lightingMode). Classic keeps the game's baked vertex lighting alone and shows no dynamic
+ * light. Hybrid adds the dynamic lights over the baked lighting. Enhanced also de-bakes the static fixtures
+ * (n64c_light_infer.h) so their lights are dynamic. The values are the menu's N64C_LIGHTING_* values (frame.c checks). */
+enum {
+    N64C_LIGHT_MODE_CLASSIC,
+    N64C_LIGHT_MODE_HYBRID,
+    N64C_LIGHT_MODE_ENHANCED,
+    N64C_LIGHT_MODES
+};
+/* The shadow quality setting (r_shadowQuality), the menu's N64C_SHADOW_QUALITY_* values. The atlas it sizes is
+ * shim/render/native_shadow_atlas.h. */
+enum {
+    N64C_SHADOW_OFF,
+    N64C_SHADOW_LOW,
+    N64C_SHADOW_MEDIUM,
+    N64C_SHADOW_HIGH,
+    N64C_SHADOW_LEVELS
+};
+
 typedef struct N64cDynamicLight {
     float pos[3];
     float radius;
@@ -95,6 +114,8 @@ typedef struct N64cLightFrame {
     float camera_pos[3];
     float camera_fwd[3];
     int has_camera;
+    int mode;           /* N64C_LIGHT_MODE_*, set in every snapshot */
+    int shadow_quality; /* N64C_SHADOW_*, set in every snapshot */
 } N64cLightFrame;
 
 /* Pure helpers, exposed for the unit test. */
@@ -103,6 +124,16 @@ int n64c_lights_tail_frames(int age_frames);
 
 void n64c_lights_set_enabled(int enabled);
 int n64c_lights_enabled(void);
+
+/* A value outside its span clamps to the nearest end. */
+int n64c_lights_clamp_mode(int mode);
+int n64c_lights_clamp_shadow_quality(int quality);
+/* Whether dynamic lights show: the Dynamic Lighting switch is on and the mode is not Classic. */
+int n64c_lights_dynamic_active(int switch_on, int mode);
+void n64c_lights_set_mode(int mode);
+int n64c_lights_mode(void);
+void n64c_lights_set_shadow_quality(int quality);
+int n64c_lights_shadow_quality(void);
 
 void n64c_lights_begin_frame(void);
 void n64c_lights_set_camera(float x, float y, float z, float fx, float fy, float fz);

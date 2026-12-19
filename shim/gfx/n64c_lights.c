@@ -8,6 +8,8 @@
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_enabled = 1;
+static int g_mode = N64C_LIGHT_MODE_HYBRID;
+static int g_shadow_quality = N64C_SHADOW_OFF;
 static int g_build_dirty = 0;
 static N64cLightFrame g_build;
 static N64cLightFrame g_committed;
@@ -166,12 +168,60 @@ int n64c_lights_enabled(void)
     return enabled;
 }
 
+int n64c_lights_clamp_mode(int mode)
+{
+    return mode < N64C_LIGHT_MODE_CLASSIC ? N64C_LIGHT_MODE_CLASSIC
+         : (mode > N64C_LIGHT_MODE_ENHANCED ? N64C_LIGHT_MODE_ENHANCED : mode);
+}
+
+int n64c_lights_clamp_shadow_quality(int quality)
+{
+    return quality < N64C_SHADOW_OFF ? N64C_SHADOW_OFF : (quality > N64C_SHADOW_HIGH ? N64C_SHADOW_HIGH : quality);
+}
+
+int n64c_lights_dynamic_active(int switch_on, int mode)
+{
+    return switch_on && n64c_lights_clamp_mode(mode) != N64C_LIGHT_MODE_CLASSIC;
+}
+
+void n64c_lights_set_mode(int mode)
+{
+    pthread_mutex_lock(&g_lock);
+    g_mode = n64c_lights_clamp_mode(mode);
+    pthread_mutex_unlock(&g_lock);
+}
+
+int n64c_lights_mode(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int mode = g_mode;
+    pthread_mutex_unlock(&g_lock);
+    return mode;
+}
+
+void n64c_lights_set_shadow_quality(int quality)
+{
+    pthread_mutex_lock(&g_lock);
+    g_shadow_quality = n64c_lights_clamp_shadow_quality(quality);
+    pthread_mutex_unlock(&g_lock);
+}
+
+int n64c_lights_shadow_quality(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const int quality = g_shadow_quality;
+    pthread_mutex_unlock(&g_lock);
+    return quality;
+}
+
 void n64c_lights_reset(void)
 {
     pthread_mutex_lock(&g_lock);
     memset(&g_build, 0, sizeof g_build);
     memset(&g_committed, 0, sizeof g_committed);
     g_enabled = 1;
+    g_mode = N64C_LIGHT_MODE_HYBRID;
+    g_shadow_quality = N64C_SHADOW_OFF;
     g_build_dirty = 0;
     g_track_count = 0;
     pthread_mutex_unlock(&g_lock);
@@ -398,5 +448,7 @@ void n64c_lights_snapshot(N64cLightFrame *out)
         *out = g_committed;
         out->enabled = 1;
     }
+    out->mode = g_mode;
+    out->shadow_quality = g_shadow_quality;
     pthread_mutex_unlock(&g_lock);
 }

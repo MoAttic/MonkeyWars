@@ -593,8 +593,44 @@ static void test_lava_breathing_is_gentle(void)
     CHECK(lb.intensity > ls.intensity && lb.intensity < 1.5f && lb.radius > ls.radius);
 }
 
+static void test_modes_and_shadow_quality(void)
+{
+    N64cLightFrame snap;
+    n64c_lights_reset();
+    CHECK(n64c_lights_mode() == N64C_LIGHT_MODE_HYBRID);
+    CHECK(n64c_lights_shadow_quality() == N64C_SHADOW_OFF);
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.mode == N64C_LIGHT_MODE_HYBRID && snap.shadow_quality == N64C_SHADOW_OFF);
+
+    n64c_lights_set_mode(N64C_LIGHT_MODE_ENHANCED);
+    n64c_lights_set_shadow_quality(N64C_SHADOW_HIGH);
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.mode == N64C_LIGHT_MODE_ENHANCED && snap.shadow_quality == N64C_SHADOW_HIGH);
+    /* The mode and the quality ride a snapshot of a switched off sidecar too. */
+    n64c_lights_set_enabled(0);
+    n64c_lights_snapshot(&snap);
+    CHECK(snap.enabled == 0 && snap.mode == N64C_LIGHT_MODE_ENHANCED && snap.shadow_quality == N64C_SHADOW_HIGH);
+
+    CHECK(n64c_lights_clamp_mode(-4) == N64C_LIGHT_MODE_CLASSIC);
+    CHECK(n64c_lights_clamp_mode(9) == N64C_LIGHT_MODE_ENHANCED);
+    CHECK(n64c_lights_clamp_shadow_quality(-1) == N64C_SHADOW_OFF);
+    CHECK(n64c_lights_clamp_shadow_quality(77) == N64C_SHADOW_HIGH);
+    n64c_lights_set_mode(500);
+    CHECK(n64c_lights_mode() == N64C_LIGHT_MODE_ENHANCED);
+
+    /* Classic shows no dynamic light whatever the switch says, and the switch still turns the others off. */
+    CHECK(!n64c_lights_dynamic_active(1, N64C_LIGHT_MODE_CLASSIC));
+    CHECK(n64c_lights_dynamic_active(1, N64C_LIGHT_MODE_HYBRID));
+    CHECK(n64c_lights_dynamic_active(1, N64C_LIGHT_MODE_ENHANCED));
+    CHECK(!n64c_lights_dynamic_active(0, N64C_LIGHT_MODE_HYBRID));
+
+    n64c_lights_reset();
+    CHECK(n64c_lights_mode() == N64C_LIGHT_MODE_HYBRID && n64c_lights_shadow_quality() == N64C_SHADOW_OFF);
+}
+
 int main(void)
 {
+    test_modes_and_shadow_quality();
     test_lava_clusters_and_budget();
     test_lava_selects_nearest_in_reach();
     test_lava_yields_to_combat();

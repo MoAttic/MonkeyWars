@@ -73,7 +73,25 @@ static void dyn_light_write(N64cOptions *options, int choice)
 {
     options->advanced_video.value[N64C_DYNAMIC_LIGHTING] = choice ? 1 : 0;
 }
-static const char *const k_weapon_models[] = {"HIGH", "ORIGINAL", "LOW", NULL};
+static const char *const k_lighting_modes[] = {"CLASSIC", "HYBRID", "ENHANCED", NULL};
+static int lighting_mode_read(const N64cOptions *options)
+{
+    return n64c_advanced_video_clamp(N64C_LIGHTING_MODE, options->advanced_video.value[N64C_LIGHTING_MODE]);
+}
+static void lighting_mode_write(N64cOptions *options, int choice)
+{
+    options->advanced_video.value[N64C_LIGHTING_MODE] = n64c_advanced_video_clamp(N64C_LIGHTING_MODE, choice);
+}
+static const char *const k_shadow_qualities[] = {"OFF", "LOW", "MEDIUM", "HIGH", NULL};
+static int shadow_quality_read(const N64cOptions *options)
+{
+    return n64c_advanced_video_clamp(N64C_SHADOW_QUALITY, options->advanced_video.value[N64C_SHADOW_QUALITY]);
+}
+static void shadow_quality_write(N64cOptions *options, int choice)
+{
+    options->advanced_video.value[N64C_SHADOW_QUALITY] = n64c_advanced_video_clamp(N64C_SHADOW_QUALITY, choice);
+}
+static const char *const k_weapon_models[] ={"HIGH", "ORIGINAL", "LOW", NULL};
 static int weapon_models_read(const N64cOptions *options)
 {
     return options->weapon_models >= 0 && options->weapon_models <= N64C_WEAPON_MODELS_MAX
@@ -299,6 +317,10 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = msaa_read, .write = msaa_write, .requires = N64C_VIDEO_MSAA_LEVELS},
     {.kind = ROW_LIST, .section = 1, .caption = "DYNAMIC LIGHTING:", .values = k_toggles, .what = N64C_DO_ADVANCED_VIDEO,
      .read = dyn_light_read, .write = dyn_light_write, .requires = N64C_VIDEO_ADVANCED},
+    {.kind = ROW_LIST, .section = 1, .caption = "LIGHTING MODE:", .values = k_lighting_modes, .what = N64C_DO_ADVANCED_VIDEO,
+     .read = lighting_mode_read, .write = lighting_mode_write, .requires = N64C_VIDEO_ADVANCED},
+    {.kind = ROW_LIST, .section = 1, .caption = "SHADOW QUALITY:", .values = k_shadow_qualities, .what = N64C_DO_ADVANCED_VIDEO,
+     .read = shadow_quality_read, .write = shadow_quality_write, .requires = N64C_VIDEO_ADVANCED},
     {.kind = ROW_LIST, .section = 1, .caption = "WEAPON DETAIL:", .values = k_weapon_models,
      .what = N64C_DO_WEAPON_MODELS, .read = weapon_models_read, .write = weapon_models_write},
     {.kind = ROW_LIST, .section = 1, .caption = "RENDERER:", .values = s_renderer_values, .what = N64C_DO_OUTPUT,

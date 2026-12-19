@@ -86,7 +86,13 @@ typedef struct {
     u32 refresh_hz;      /* the display's rate (the AUTO policy's base) */
     int vrr_available;   /* the swap can be adaptive (a variable refresh display's) */
 } N64cPresentationCaps;
-typedef enum { N64C_TEXTURE_FILTER, N64C_MSAA, N64C_FOV, N64C_WORLD_SMOOTH, N64C_DYNAMIC_LIGHTING, N64C_VIDEO_ADVANCED_FIELDS } N64cAdvancedVideoField;
+typedef enum { N64C_TEXTURE_FILTER, N64C_MSAA, N64C_FOV, N64C_WORLD_SMOOTH, N64C_DYNAMIC_LIGHTING,
+               N64C_LIGHTING_MODE, N64C_SHADOW_QUALITY, N64C_VIDEO_ADVANCED_FIELDS } N64cAdvancedVideoField;
+/* Lighting Mode (r_lightingMode) and Shadow Quality (r_shadowQuality). A settings file without them reads the defaults
+ * (Hybrid and Off), so an older settings.json loads unchanged. shim/gfx/n64c_lights.h holds the same values. */
+enum { N64C_LIGHTING_CLASSIC, N64C_LIGHTING_HYBRID, N64C_LIGHTING_ENHANCED, N64C_LIGHTING_MODES };
+enum { N64C_SHADOW_QUALITY_OFF, N64C_SHADOW_QUALITY_LOW, N64C_SHADOW_QUALITY_MEDIUM, N64C_SHADOW_QUALITY_HIGH,
+       N64C_SHADOW_QUALITIES };
 enum { N64C_FILTER_THREE_POINT, N64C_FILTER_BILINEAR, N64C_FILTER_NEAREST };
 enum { N64C_FOV_ORIGINAL = 0, N64C_FOV_MIN = 60, N64C_FOV_MAX = 110, N64C_FOV_STEP = 1 };
 typedef struct {

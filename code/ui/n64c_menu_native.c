@@ -294,6 +294,8 @@ void n64c_menu_ed_default_options(N64cOptions *o)
     o->brightness = N64C_BRIGHTNESS_DEFAULT;
     o->weapon_models = N64C_WEAPON_MODELS_HIGH;
     o->advanced_video.value[N64C_DYNAMIC_LIGHTING] = 1;
+    o->advanced_video.value[N64C_LIGHTING_MODE] = N64C_LIGHTING_HYBRID;
+    o->advanced_video.value[N64C_SHADOW_QUALITY] = N64C_SHADOW_QUALITY_OFF;
     o->three_player_layout = N64C_THREE_PLAYER_CENTRE;
     o->base_version = n64c_base_version_running();
 }
@@ -598,6 +600,10 @@ int n64c_advanced_video_clamp(N64cAdvancedVideoField field, long value)
     case N64C_WORLD_SMOOTH:
     case N64C_DYNAMIC_LIGHTING:
         return 1;
+    case N64C_LIGHTING_MODE:
+        return value >= N64C_LIGHTING_MODES ? N64C_LIGHTING_MODES - 1 : (int)value;
+    case N64C_SHADOW_QUALITY:
+        return value >= N64C_SHADOW_QUALITIES ? N64C_SHADOW_QUALITIES - 1 : (int)value;
     case N64C_FOV:
         if (value < N64C_FOV_MIN) return N64C_FOV_MIN;
         if (value > N64C_FOV_MAX) return N64C_FOV_MAX;

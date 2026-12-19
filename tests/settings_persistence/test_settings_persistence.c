@@ -501,6 +501,8 @@ static void video_page(void)
     list_row("TEXTURE FILTER:", MOVE_TO, 2, (const char *const[]){"r_textureFilter"}, 1);
     list_row("ANTI-ALIASING:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_msaa"}, 1);
     list_row("DYNAMIC LIGHTING:", MOVE_NEXT, 0, (const char *const[]){"r_dynamicLighting"}, 1);
+    list_row("LIGHTING MODE:", MOVE_TO, N64C_LIGHTING_ENHANCED, (const char *const[]){"r_lightingMode"}, 1);
+    list_row("SHADOW QUALITY:", MOVE_TO, N64C_SHADOW_QUALITY_MEDIUM, (const char *const[]){"r_shadowQuality"}, 1);
     list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
     list_row("RENDERER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_RENDERER}, 1);
     list_row("GPU ADAPTER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_ADAPTER}, 1);

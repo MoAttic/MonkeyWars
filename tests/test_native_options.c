@@ -1245,7 +1245,7 @@ static void video_tests(void)
     check(linked && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               ((OptRoot *)NativeOptions_PageData(OPT_PAGE_VIDEO))->focus == on_page(SECTION_ROW),
           "the Display tab rows fit and link both ways with Go Back last");
-    check(list_count == 14 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
+    check(list_count == 16 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
               !strcmp(list->widget.entries[0], "WINDOWED") && !strcmp(list->widget.entries[1], "BORDERLESS") &&
               !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == N64C_WIN_WINDOWED,
           "create makes the list with the three modes and selects the one in force");
@@ -1302,7 +1302,7 @@ static void video_tests(void)
 
 enum {
     VIDEO_MODE = 0, VIDEO_RESOLUTION, VIDEO_ASPECT, VIDEO_RATE, VIDEO_VSYNC,
-    VIDEO_BRIGHTNESS = OPT_VIDEO_GRAPHICS_FIRST, ADV_TEXTURE, ADV_MSAA, ADV_DYN_LIGHT, ADV_WEAPON,
+    VIDEO_BRIGHTNESS = OPT_VIDEO_GRAPHICS_FIRST, ADV_TEXTURE, ADV_MSAA, ADV_DYN_LIGHT, ADV_LIGHT_MODE, ADV_SHADOW_QUALITY, ADV_WEAPON,
     VIDEO_FPS = OPT_VIDEO_INTERFACE_FIRST, VIDEO_CURSOR
 };
 
@@ -1451,7 +1451,7 @@ static void resolution_tests(void)
     MockList *list = list_at(VIDEO_RESOLUTION);
     static const char *const captions[] = {
         "DISPLAY MODE:", "RESOLUTION:", "ASPECT RATIO:", "FRAME RATE:", "VSYNC:",
-        "MONITOR:", "BRIGHTNESS:", "TEXTURE FILTER:", "ANTI-ALIASING:", "DYNAMIC LIGHTING:", "WEAPON DETAIL:",
+        "MONITOR:", "BRIGHTNESS:", "TEXTURE FILTER:", "ANTI-ALIASING:", "DYNAMIC LIGHTING:", "LIGHTING MODE:", "SHADOW QUALITY:", "WEAPON DETAIL:",
         "RENDERER:", "GPU ADAPTER:", "FIELD OF VIEW:",
         "FPS COUNTER:", "MENU CURSOR:"
     };
@@ -1654,7 +1654,7 @@ static void video_value_tests(void)
 /* The Monitor row follows the display mode: greyed and inert windowed, with one monitor and where the host cannot move
  * windows, live in Borderless Window and Fullscreen. A monitor that is gone shows the primary. The Renderer and GPU
  * Adapter rows list what the machine offers and write the choice. */
-enum { VIDEO_MONITOR = OPT_VIDEO_MONITOR, VIDEO_RENDERER = OPT_VIDEO_GRAPHICS_FIRST + 5, VIDEO_ADAPTER = OPT_VIDEO_GRAPHICS_FIRST + 6 };
+enum { VIDEO_MONITOR = OPT_VIDEO_MONITOR, VIDEO_RENDERER = OPT_VIDEO_GRAPHICS_FIRST + 7, VIDEO_ADAPTER = OPT_VIDEO_GRAPHICS_FIRST + 8 };
 
 static void set_window_mode(int mode)
 {
@@ -2412,7 +2412,7 @@ static void overlay_gateway_tests(s32 gateway)
               !return_row->node.next && slider.max == N64C_RANGE_PERCENT_MAX && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "both gateways use the shared panel and keep Back last in compact mode");
-    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 14 && lists[0].row == OPT_ROW_ID &&
+    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 16 && lists[0].row == OPT_ROW_ID &&
               lists[0].value == OPT_VALUE_ID && lists[0].widget.count == 3 && fade_frame == 77 && flicker_group == 79 &&
               on_page(79)->alpha == 110,
           "the compact overlay uses the shared list builder, back button, fade widget, and flicker widget");
@@ -2541,8 +2541,8 @@ static void advanced_video_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrap_count == 2 && wrapped[0] == 80 &&
-              panel_fits(page_of(OPT_PAGE_VIDEO)), "Graphics tab fits brightness, six settings and Go Back");
+    check(read_index == GAME_PAGE_PLAYER && list_count == 16 && wrap_count == 2 && wrapped[0] == 80 &&
+              panel_fits(page_of(OPT_PAGE_VIDEO)), "Graphics tab fits brightness, seven settings and Go Back");
     check(label_is(OPT_ROW_ID + ADV_TEXTURE, "TEXTURE FILTER:") &&
           label_is(OPT_ROW_ID + ADV_MSAA, "ANTI-ALIASING:") &&
           label_is(OPT_ROW_ID + ADV_DYN_LIGHT, "DYNAMIC LIGHTING:") &&
@@ -2577,6 +2577,29 @@ static void advanced_video_tests(void)
     step(dyn, 1);
     check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_DYNAMIC_LIGHTING] == 0 &&
           !strcmp(dyn->widget.entries[dyn->selected], "OFF"), "Dynamic Lighting toggles OFF");
+    frame();
+    /* Lighting Mode (Classic, Hybrid, Enhanced) and Shadow Quality (Off, Low, Medium, High) default to Hybrid and Off and
+     * cycle through every entry in order. */
+    MockList *mode = list_at(ADV_LIGHT_MODE), *shadow = list_at(ADV_SHADOW_QUALITY);
+    check(mode->widget.count == 3 && !strcmp(mode->widget.entries[0], "CLASSIC") &&
+          !strcmp(mode->widget.entries[1], "HYBRID") && !strcmp(mode->widget.entries[2], "ENHANCED") &&
+          mode->selected == N64C_LIGHTING_HYBRID, "Lighting Mode lists Classic, Hybrid, Enhanced and starts on Hybrid");
+    check(shadow->widget.count == 4 && !strcmp(shadow->widget.entries[0], "OFF") &&
+          !strcmp(shadow->widget.entries[1], "LOW") && !strcmp(shadow->widget.entries[2], "MEDIUM") &&
+          !strcmp(shadow->widget.entries[3], "HIGH") && shadow->selected == N64C_SHADOW_QUALITY_OFF,
+          "Shadow Quality lists Off, Low, Medium, High and starts on Off");
+    step(mode, 1);
+    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO &&
+          now.advanced_video.value[N64C_LIGHTING_MODE] == N64C_LIGHTING_ENHANCED, "Lighting Mode steps to Enhanced");
+    frame();
+    step(shadow, 1);
+    check(n64c_menu_take(&now) == N64C_DO_ADVANCED_VIDEO &&
+          now.advanced_video.value[N64C_SHADOW_QUALITY] == N64C_SHADOW_QUALITY_LOW, "Shadow Quality steps to Low");
+    check(n64c_advanced_video_clamp(N64C_LIGHTING_MODE, 99) == N64C_LIGHTING_ENHANCED &&
+          n64c_advanced_video_clamp(N64C_LIGHTING_MODE, -3) == N64C_LIGHTING_CLASSIC &&
+          n64c_advanced_video_clamp(N64C_SHADOW_QUALITY, 99) == N64C_SHADOW_QUALITY_HIGH &&
+          n64c_advanced_video_parse(N64C_SHADOW_QUALITY, "2") == N64C_SHADOW_QUALITY_MEDIUM,
+          "Lighting Mode and Shadow Quality clamp and parse to their spans");
     frame();
     step(wm, 1);
     check((n64c_menu_take(&now) & N64C_DO_WEAPON_MODELS) != 0 &&
@@ -2676,7 +2699,7 @@ static void advanced_video_tests(void)
     stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 16 && wrapped[0] == 80 &&
           panel_fits(page_of(OPT_PAGE_VIDEO)), "Pause has the same Graphics tab controls");
     choice = OPT_PAGE_VIDEO;
     focused = 80;

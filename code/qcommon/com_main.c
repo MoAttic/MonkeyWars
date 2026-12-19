@@ -123,6 +123,12 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
         Com_Print(common, "Com_CvarRegister: failed (r_nativeWorld)");
         return false;
     }
+    /* r_nativeGlyph: 0 keeps the guest's text glyph commands, 1 adds the native glyph draws after them, 2 draws the native
+     * ones in place of the guest's (to diff the two pictures). A development switch, so it is not archived. */
+    if (!Com_CvarRegister(&common->cvars, "r_nativeGlyph", "0", COM_CVAR_NONE)) {
+        Com_Print(common, "Com_CvarRegister: failed (r_nativeGlyph)");
+        return false;
+    }
     if (!Com_CommandRegister(&common->commands, "echo", echo_command, common) ||
         !Com_CommandRegister(&common->commands, "set", set_command, common) ||
         !Com_CommandRegister(&common->commands, "seta", seta_command, common) ||

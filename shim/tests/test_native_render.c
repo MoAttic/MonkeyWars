@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_render.h"
+#include "render/native_glyph.h"
 #include "render/native_sky_data.h"
 #include "gfx/n64c_dl.h"
 #include "gfx/n64c_dl_tags.h"
@@ -370,6 +371,74 @@ int main(void) {
         check(arena.release == NULL, "freeing the arena runs the release once");
         n64c_native_world_mode = saved;
     }
+
+    /* Text glyphs: the image as the interpreter imports it, the shadow strength, and the quad the guest's rectangle becomes. */
+    {
+        const uint8_t i4[2] = {0x1F, 0xA0}; /* the high nibble is the first texel */
+        uint8_t rgba[4 * 4];
+        check(n64c_glyph_expand_i4(i4, 4, 1, rgba) == 1, "an I4 row expands");
+        check(rgba[0] == 17 && rgba[3] == 17 && rgba[4] == 255 && rgba[8] == 170 && rgba[12] == 0 && rgba[15] == 0,
+              "each texel is its level times 17 in all four channels");
+        check(n64c_glyph_expand_i4(i4, 3, 1, rgba) == 0 && n64c_glyph_expand_i4(i4, 0, 1, rgba) == 0 &&
+                  n64c_glyph_expand_i4(NULL, 4, 1, rgba) == 0,
+              "an odd, empty or missing image is refused");
+        const uint8_t black[3] = {0, 0, 0}, white[3] = {255, 255, 255}, grey[3] = {40, 40, 40};
+        check(n64c_glyph_shadow_strength(black, black, 255) == 0.0f, "the black shadow pass has no shadow");
+        check(fabsf(n64c_glyph_shadow_strength(white, white, 255) - 0.28f) < 1e-6f, "the sprite strength is 0.28");
+        check(fabsf(n64c_glyph_shadow_strength(white, grey, 128) - 0.28f * 128.0f / 255.0f) < 1e-6f,
+              "the strength follows the fade");
+        check(n64c_glyph_shadow_strength(white, white, 2) == 0.0f, "a fully faded glyph has no shadow");
+        check(n64c_glyph_shadow_strength(black, grey, 255) > 0.0f, "a black primitive with another environment keeps its shadow");
+
+        /* A 16 by 2 image on a rectangle 16 by 8 pixels at (100, 80) that steps one texel across and a quarter down. */
+        uint8_t texels[16];
+        memset(texels, 0x1F, sizeof texels);
+        N64cGlyphSubmit glyph;
+        memset(&glyph, 0, sizeof glyph);
+        glyph.texels = texels;
+        glyph.width = 16;
+        glyph.height = 2;
+        glyph.xl = 400;
+        glyph.yl = 320;
+        glyph.xh = 464;
+        glyph.yh = 352;
+        glyph.dsdx = 1024;
+        glyph.dtdy = 256;
+        glyph.prim[0] = 200;
+        glyph.prim[1] = 160;
+        glyph.prim[2] = 40;
+        glyph.env_alpha = 128;
+        check(n64c_glyph_native_submit != NULL, "the renderer installs the glyph submit");
+        const uint64_t id = n64c_glyph_native_submit(&glyph);
+        check(id != 0, "a glyph is stored as a draw");
+        const R_NativeDraw *stored = n64c_native_render_draw_acquire(id);
+        check(stored != NULL && stored->vertex_count == 4 && stored->index_count == 6, "one quad is four vertices");
+        if (stored) {
+            int low = 0, high = 0;
+            for (size_t i = 0; i < stored->vertex_count; ++i) {
+                low += fabsf(stored->vertices[i].uv[0]) < 1e-6f && fabsf(stored->vertices[i].uv[1]) < 1e-6f;
+                high += fabsf(stored->vertices[i].uv[0] - 1.0f) < 1e-6f && fabsf(stored->vertices[i].uv[1] - 1.0f) < 1e-6f;
+                check(fabsf(stored->vertices[i].color[0] - 200.0f / 255.0f) < 1e-6f &&
+                          fabsf(stored->vertices[i].color[3] - 128.0f / 255.0f) < 1e-6f,
+                      "the vertex colour is the primitive colour and the environment alpha");
+            }
+            check(low == 1 && high == 1, "the texture span is the guest's step times the rectangle: all of the image");
+        }
+        n64c_native_render_draw_put(id);
+        /* The guest reads a width that is not a multiple of 16 at an 8 byte row stride: those stay guest commands. */
+        glyph.width = 8;
+        check(n64c_glyph_native_submit(&glyph) == 0, "a width that is not a multiple of 16 is declined");
+        glyph.width = 16;
+        glyph.xh = glyph.xl;
+        check(n64c_glyph_native_submit(&glyph) == 0, "an empty rectangle is declined");
+        glyph.xh = 464;
+        n64c_native_render_set_widescreen(true);
+        check(n64c_glyph_native_submit(&glyph) == 0, "a widescreen picture is declined");
+        n64c_native_render_set_widescreen(false);
+        check(n64c_glyph_native_submit(&glyph) != 0, "the glyph draws again on the normal picture");
+        n64c_native_render_release_before(n64c_native_render_next_draw_id());
+    }
+    n64c_native_render_reset();
 
     puts("native_render: transition overlay seam and telemetry verified");
     return 0;

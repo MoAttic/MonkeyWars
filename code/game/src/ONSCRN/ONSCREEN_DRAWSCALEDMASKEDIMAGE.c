@@ -6,6 +6,10 @@
 #include "COMMON/GFX.H"
 #include "gbi.h"
 #include "abi.h"
+#if __SIZEOF_POINTER__ > 4
+#include "render/native_glyph.h"
+#include "gfx/n64c_dl_tags.h"
+#endif
 
 /* 802A8A94_3.CPP */
 /* Draws a text string in the current font style g_tutorialStatusBars: when centring, measures it through Menu_MeasureLine at the style size scaled by the language-dependent factors for g_creditsTextDrawingEnabled, shrinks the scale so it fits 44 pixels inside the screen width g_hudReferenceViewportWidth and shifts x left by half the width; then sets the environment colour from the style with the given alpha and the primitive colour from the style, and draws the string through OnScreen_DrawTextGlyphs, first as a shadow when requested. */
@@ -348,10 +352,39 @@ void OnScreen_DrawIntensityTexture(void *pTexture, int XPos, int YPos, int Textu
 
 /* Appends display-list commands to g_displayListCursor_SimpleDrawcachedmodel that load a 4-bit texture block of the given size and draw it as a texture rectangle at a floating-point position, stretched by the given horizontal and vertical scales with the texture steps divided by them. Adapted from OnScreen_DrawIntensityTexture with the position made floating point, the rectangle corners scaled by g_maskedImageRectangleCoordinateScale and the scale factors applied to the extent and the texture step. */
 
+#if __SIZEOF_POINTER__ > 4
+/* The colours of the glyphs OnScreen_DrawTextGlyphs is drawing, for the native glyph draw (r_nativeGlyph). The guest takes
+ * them from the primitive and environment colour commands written just before, which the draw cannot read back, so the
+ * text path hands them over here and clears them when its string ends. Any other caller of the glyph rectangle has no
+ * colours here and keeps its guest commands. */
+static int onscrn_glyphColorsSet;
+static u8 onscrn_glyphPrim[3];
+static u8 onscrn_glyphEnv[3];
+static u8 onscrn_glyphEnvAlpha;
+
+void OnScreen_SetNativeGlyphColors(int primR, int primG, int primB, int envR, int envG, int envB, int envAlpha) {
+    onscrn_glyphPrim[0] = (u8)primR;
+    onscrn_glyphPrim[1] = (u8)primG;
+    onscrn_glyphPrim[2] = (u8)primB;
+    onscrn_glyphEnv[0] = (u8)envR;
+    onscrn_glyphEnv[1] = (u8)envG;
+    onscrn_glyphEnv[2] = (u8)envB;
+    onscrn_glyphEnvAlpha = (u8)(envAlpha < 0 ? 0 : envAlpha > 255 ? 255 : envAlpha);
+    onscrn_glyphColorsSet = 1;
+}
+
+void OnScreen_ClearNativeGlyphColors(void) {
+    onscrn_glyphColorsSet = 0;
+}
+#endif
+
 void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int TextureWidth, int TextureHeight, f32 ScaleX, f32 ScaleY) {
     int dsdx;
     int dtdy;
     int xl, yl, xh, yh;
+#if __SIZEOF_POINTER__ > 4
+    uint64_t nativeId = 0;
+#endif
 
     dsdx = 1 << 10;
     if (ScaleX != 0.0f) {
@@ -365,6 +398,40 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     xh = onscrn_u10_2_round((XPos + TextureWidth * ScaleX) * g_maskedImageRectangleCoordinateScale);
     yl = onscrn_u10_2_round(YPos * g_maskedImageRectangleCoordinateScale);
     yh = onscrn_u10_2_round((YPos + TextureHeight * ScaleY) * g_maskedImageRectangleCoordinateScale);
+#if __SIZEOF_POINTER__ > 4
+    /* r_nativeGlyph 1 or 2: the same glyph as one native quad on the guest's rectangle, placed here in the list. Mode 2
+     * writes only the tag. Mode 1 writes the guest's commands too and the tag after them. The native draw declines a
+     * width that is not a multiple of 16 (the guest reads it at an 8 byte row stride, an old N64 quirk that is erased
+     * natively), a widescreen picture and a rectangle past the list's 10 bits, and the guest commands draw those.
+     * The guest's second texel unit has no tile set here, so its texel is 0 and the colour is the primitive colour alone
+     * (another old N64 quirk, not reproduced). The drop shadow and its strength are authentic feel and are kept. */
+    if (n64c_native_glyph_mode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet && xh <= 1023 && yh <= 1023) {
+        N64cGlyphSubmit glyph;
+        glyph.texels = (const u8 *)pTexture;
+        glyph.width = TextureWidth;
+        glyph.height = TextureHeight;
+        glyph.xl = xl;
+        glyph.yl = yl;
+        glyph.xh = xh;
+        glyph.yh = yh;
+        glyph.dsdx = dsdx;
+        glyph.dtdy = dtdy;
+        glyph.prim[0] = onscrn_glyphPrim[0];
+        glyph.prim[1] = onscrn_glyphPrim[1];
+        glyph.prim[2] = onscrn_glyphPrim[2];
+        glyph.env[0] = onscrn_glyphEnv[0];
+        glyph.env[1] = onscrn_glyphEnv[1];
+        glyph.env[2] = onscrn_glyphEnv[2];
+        glyph.env_alpha = onscrn_glyphEnvAlpha;
+        nativeId = n64c_glyph_native_submit(&glyph);
+        if (nativeId != 0 && n64c_native_glyph_mode == 2) {
+            Gfx *tag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+            tag->words.w0 = n64c_dl_draw_w0(nativeId);
+            tag->words.w1 = n64c_dl_draw_w1(nativeId);
+            return;
+        }
+    }
+#endif
 #line 198
 #if __SIZEOF_POINTER__ > 4
     { gDPSetTextureImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 1, GUEST_WORD(u32, pTexture)); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_16b, 0, 256, G_TX_LOADTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPLoadSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPLoadBlock(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_LOADTILE, 0, 0, (u32)((((((TextureWidth*TextureHeight+3)>>2)-1)<2047?(((TextureWidth*TextureHeight+3)>>2)-1):2047))), (u32)((((1<<11)+(1>(TextureWidth/16)?1:(TextureWidth/16))-1)/(1>(TextureWidth/16)?1:(TextureWidth/16))))); gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))); gDPSetTile(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_I, G_IM_SIZ_4b, (u32)(((((TextureWidth>>1)+7)>>3))), 256, G_TX_RENDERTILE, 0, G_TX_WRAP, 0, 0, G_TX_WRAP, 0, 0); gDPSetTileSize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TX_RENDERTILE, 0, 0, (u32)(((TextureWidth-1)<<2)), (u32)(((TextureHeight-1)<<2))); }
@@ -378,6 +445,13 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
 #else
 #line 179
     { Gfx *g=g_displayListCursor++; gDPTexRect(g, xl, yl, xh, yh, 0); gDPHalf1(g_displayListCursor++, 0); gDPHalf2(g_displayListCursor++, (((u32)((dsdx)) & 0xFFFF) << ((16)))|(((u32)((dtdy)) & 0xFFFF) << ((0)))); }
+#endif
+#if __SIZEOF_POINTER__ > 4
+    if (nativeId != 0) {
+        Gfx *nativeTag = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+        nativeTag->words.w0 = n64c_dl_draw_w0(nativeId);
+        nativeTag->words.w1 = n64c_dl_draw_w1(nativeId);
+    }
 #endif
 }
 

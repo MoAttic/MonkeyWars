@@ -24,6 +24,7 @@ static Com_Context *mod_context;
 
 static void record_crash_settings(const Com_Context *common);
 extern int n64c_native_world_mode; /* shim/render/native_sky_data.h: the r_nativeWorld setting */
+extern int n64c_native_glyph_mode; /* shim/render/native_glyph.h: the r_nativeGlyph setting */
 
 /* Makes a cvar the player's choice and writes the config. A failed write puts the cvar back as it was. */
 static bool save_archived(Com_Context *common, const char *name, const char *value) {
@@ -1011,6 +1012,15 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             n64c_native_world_mode = native_world >= 2.0f ? 2 : native_world >= 1.0f ? 1 : 0;
             if (n64c_native_world_mode)
                 fprintf(stderr, "boot-config: r_nativeWorld=%d\n", n64c_native_world_mode);
+        }
+        {
+            /* r_nativeGlyph (com_main.c): 0 guest glyph commands, 1 adds the native glyph draws, 2 draws them instead. */
+            const char *glyph_env = getenv("N64C_NATIVE_GLYPH"); /* the harness runs set it, as it keeps no config */
+            const float native_glyph = glyph_env && *glyph_env ? (float)atoi(glyph_env)
+                                                               : Com_CvarNumber(&common->cvars, "r_nativeGlyph");
+            n64c_native_glyph_mode = native_glyph >= 2.0f ? 2 : native_glyph >= 1.0f ? 1 : 0;
+            if (n64c_native_glyph_mode)
+                fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", n64c_native_glyph_mode);
         }
         result = n64c_game_main(args_count, args);
         free(args);

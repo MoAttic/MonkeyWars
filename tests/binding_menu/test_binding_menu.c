@@ -1112,6 +1112,7 @@ int n64c_host_process_start(int argc, char **argv) {
 }
 /* game_entry.c sets the r_nativeWorld mode the game reads. The renderer owns it in the game, so this test stubs it. */
 int n64c_native_world_mode;
+int n64c_native_glyph_mode; /* the r_nativeGlyph mode, set by game_entry.c in the game */
 int n64c_game_main(int argc, char **argv) {
     (void)argc;
     (void)argv;

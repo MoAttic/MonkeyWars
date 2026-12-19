@@ -273,7 +273,7 @@ int main(void) {
     memcpy(saved, disk, sizeof(saved));
     Com_Shutdown(&common);
     init(&common, &settings, &native, saved);
-    Test_Check(!strcmp(value(&common), "1") && common.cvars.count == 5, "exec relaunch preserves sole unlock cvar");
+    Test_Check(!strcmp(value(&common), "1") && common.cvars.count == 6, "exec relaunch preserves sole unlock cvar");
     command(&common, "fps_apply");
     Test_Check(settings.result == CL_FPS_OK && settings.effective == 1, "loaded request applied explicitly");
 

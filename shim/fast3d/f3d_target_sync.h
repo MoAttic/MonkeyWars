@@ -304,6 +304,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         if (world_bound && scissor.width > 0 && scissor.height > 0) {
             world_clip = world_drawn ? UnionRect(world_clip, scissor) : scissor;
             world_drawn = true;
+            ++world_draw_serial;
         }
         // A range drawn in place is sealed on its one surface, over the union of the pixels its draws reach: the box of
         // each draw's triangles, grown by the widest gap the seal closes, inside the draw's scissor. A draw whose
@@ -413,6 +414,8 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
                     }
                     world_clip = {};
                     world_drawn = false;
+                    world_draw_serial = 0;
+                    world_sealed_serial = UINT64_MAX;
                 }
                 if (world_bound) {
                     world_pass->Bind();
@@ -469,7 +472,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
         // A range drawn in place is sealed from its depth. The cartridge clears the depth of a full view before it draws the
         // weapon, so the world must be sealed before that clear takes its depth away (the gaps of the walls show red
         // under a red fog otherwise). What is drawn after the clear is a range of its own, sealed at the end of the world.
-        if (d) SealBeforeDepthClear();
+        if (d) SealBeforeDepthClear({0, 0, 1 << 30, 1 << 30});
         if (active_color != -1 && c) active_dirty = true;
         ++counts.clears;
         in.ClearFramebuffer(c, d);
@@ -481,10 +484,23 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     // A view drawn in the world target (a render scale other than 100) holds its depth in that target, and End seals
     // it from what is left once the clear has run: the world target seals itself before the clear (SealBeforeClear)
     // and End then seals what is drawn after it.
-    void SealBeforeDepthClear()
+    // cleared is the part of the surface the clear takes the depth of. A range whose pixels, with the reach of the seal
+    // around them, lie wholly outside it keeps its depth through the clear and is sealed later, so it waits.
+    static bool MeetsReach(F3dWorldRect range, F3dWorldRect cleared)
+    {
+        const F3dWorldRect grown{range.x - kMaxSealReach, range.y - kMaxSealReach, range.width + 2 * kMaxSealReach,
+                                 range.height + 2 * kMaxSealReach};
+        const F3dWorldRect both = IntersectRect(grown, cleared);
+        return both.width > 0 && both.height > 0;
+    }
+    void SealBeforeDepthClear(F3dWorldRect cleared)
     {
         if (in_world && world_bound) {
             if (!world_drawn || world_clip.width <= 0 || world_clip.height <= 0) return;
+            // Nothing drawn since the last seal before a clear, or nothing drawn where this one clears: the world
+            // holds nothing this clear would take that is not sealed or sealed later.
+            if (world_draw_serial == world_sealed_serial || !MeetsReach(world_clip, cleared)) return;
+            world_sealed_serial = world_draw_serial;
             world_pass->SetSealReach(ReachOf(world_id, world_height));
             world_pass->SealBeforeClear(native_width, native_height, world_clip);
             world_pass->Bind();
@@ -493,6 +509,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
             return;
         }
         if (!in_world || world_bound || !seal_drawn) return;
+        if (seal_has_clip && !MeetsReach(seal_clip, cleared)) return;
         SealInPlace();
         for (F3dRangeHash& part : state_parts) part.Reset();
         vertex_hash.Reset();
@@ -505,7 +522,7 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     }
     void ClearDepthRegion(int x, int y, int w, int h) override
     {
-        SealBeforeDepthClear();
+        SealBeforeDepthClear({x, y, w, h});
         ++counts.depth_clears;
         const auto area = MapWorldRect({x, y, w, h});
         F3dPassScope timed(pass_timer, F3dPass::DepthClear);
@@ -766,6 +783,9 @@ class F3dTargetSync final : public Fast::GfxRenderingAPI {
     int native_width = 0, native_height = 0, world_width = 0, world_height = 0;
     bool in_world = false, world_bound = false, world_drawn = false;
     F3dWorldRect viewport{}, scissor{}, world_clip{};
+    // The draws made into the world target since it was bound, and the count the last seal before a clear covered: a
+    // clear with no draw since that seal has nothing new to seal.
+    uint64_t world_draw_serial = 0, world_sealed_serial = UINT64_MAX;
     // What the draw log writes about a draw: the blend, depth state and shader in force, and each shader's two ids.
     bool log_alpha = false, log_depth_test = false, log_depth_mask = false;
     const Fast::ShaderProgram* log_shader = nullptr;

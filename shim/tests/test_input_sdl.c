@@ -4766,6 +4766,40 @@ static void rapid_mouse_clicks(void)
     n64c_input_stop();
 }
 
+/* A press on a slider row is its PRESS, a DRAG for every move however far off the bar, and its RELEASE with no click and
+ * no step. A press anywhere else is the one CONFIRM at its release, as it was. */
+static void menu_slider_gesture(void)
+{
+    const int page = 0;
+    N64cMenuPointer pointer;
+    fresh();
+    CHECK(n64c_input_start(window, 0));
+    n64c_menu_context(N64C_MENU_MAIN, 3);
+    n64c_menu_pointer_target(3, &page, 0);
+    n64c_menu_pointer_motion();
+    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){0, 0, 1600, 900}, 1600, 900, N64C_RASTER_PICTURE);
+    const float x = 800, y = 337.5f;
+    pointer_motion(x, y);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
+
+    n64c_menu_pointer_slider_hover(0);
+    pointer_click(SDL_BUTTON_LEFT, x, y);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM && !n64c_menu_pointer_take(&pointer));
+
+    n64c_menu_pointer_slider_hover(1);
+    pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_PRESS);
+    pointer_motion(x + 200, y + 300); /* far past the bar, up or down */
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_DRAG && pointer.x > 0.5f);
+    pointer_motion(x - 200, y - 300);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_DRAG && pointer.x < 0.5f);
+    pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x - 200, y - 300);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_RELEASE && !n64c_menu_pointer_take(&pointer));
+    n64c_menu_pointer_slider_hover(0);
+    n64c_menu_context(0, -1);
+    n64c_input_stop();
+}
+
 static void menu_option_cup_shortcut(void)
 {
     static const int schemes[] = {2, 0};
@@ -5777,6 +5811,7 @@ int main(void)
     wheel_burst_and_reversal();
     pc_capture_warp_suppression_and_fine_sensitivity();
     rapid_mouse_clicks();
+    menu_slider_gesture();
     menu_option_cup_shortcut();
     headless_wayland_kbm_event_connects();
     kbm_peer_ordering_and_lifecycle();

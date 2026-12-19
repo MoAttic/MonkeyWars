@@ -1232,7 +1232,7 @@ static void video_tests(void)
     check(linked && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               ((OptRoot *)NativeOptions_PageData(OPT_PAGE_VIDEO))->focus == on_page(SECTION_ROW),
           "the Display tab rows fit and link both ways with Go Back last");
-    check(list_count == 14 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
+    check(list_count == 15 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
               !strcmp(list->widget.entries[0], "WINDOWED") && !strcmp(list->widget.entries[1], "BORDERLESS") &&
               !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == N64C_WIN_WINDOWED,
           "create makes the list with the three modes and selects the one in force");
@@ -1439,7 +1439,7 @@ static void resolution_tests(void)
     static const char *const captions[] = {
         "DISPLAY MODE:", "RESOLUTION:", "ASPECT RATIO:", "FRAME RATE:", "VSYNC:",
         "MONITOR:", "BRIGHTNESS:", "TEXTURE FILTER:", "ANTI-ALIASING:", "DYNAMIC LIGHTING:", "WEAPON DETAIL:",
-        "RENDERER:", "GPU ADAPTER:",
+        "RENDERER:", "GPU ADAPTER:", "FIELD OF VIEW:",
         "FPS COUNTER:", "MENU CURSOR:"
     };
     int order = 1;
@@ -1838,6 +1838,80 @@ static void sound_volume_tests(void)
           "the wrapped Sound bar writes the game and the host archives it");
     frame();
 
+    /* The pointer jumps a bar to the click and scrubs it while held. The bar's track is where the layout put it. */
+    {
+        const OptNode *music_row = on_page(OPT_ROW_ID + SOUND_MUSIC);
+        const OptNode *track = on_page(OPT_VALUE_ID + SOUND_MUSIC);
+        const float row_w = music_row ? (float)music_row->w : 1.0f;
+        const float left = track ? (float)track->x : 0.0f, span = track ? (float)track->w : 1.0f;
+        check(music_row && track && music_row->w > 0 && track->w > 0, "the Music bar has a row and a track to hit");
+
+        check(n64c_menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 &&
+                  n64c_menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
+                  n64c_menu_pointer_slide_level(73.9f, 10.0f, 64.0f, 100) == 100 &&
+                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 &&
+                  n64c_menu_pointer_slide_level(-500.0f, 10.0f, 64.0f, 100) == 0 &&
+                  n64c_menu_pointer_slide_level(900.0f, 10.0f, 64.0f, 100) == 100 &&
+                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 0.0f, 100) == 0 &&
+                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 0) == 0 &&
+                  n64c_menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
+              "a pointer maps to the nearest level, both ends and everything past them clamp");
+
+        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span - 0.25f) / row_w, 1) == 1 &&
+                  volume[0] == 255 && slider.value == 255 &&
+                  !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "100%"),
+              "a press at the 100 percent end of the Music bar jumps it to 100 percent at once");
+        frame();
+        check(n64c_menu_take(&now) == N64C_DO_GAME_SETTINGS && now.game.value[N64C_GAME_MUSIC_VOLUME] == 255,
+              "the jump is archived by the host like any other move");
+        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + 0.25f) / row_w, 1) == 1 &&
+                  volume[0] == 0 && slider.value == 0,
+              "a press at the empty end jumps the Music bar to 0");
+        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, 2.0f / row_w, 1) == 0 &&
+                  NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span + 20.0f) / row_w, 1) == 0 &&
+                  volume[0] == 0,
+              "a press on the row but off the bar takes nothing");
+        check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT, 0.5f, 1) == 0 &&
+                  NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT, 0.5f, 0) == 0 &&
+                  NativeOptions_PointerSlide(OPT_PAGE_SOUND, -1, 0.5f, 1) == 0,
+              "a row that is no slider takes neither a press nor a drag");
+
+        /* A drag measures from the press, with no y: every position along and past the track, left to right and back. */
+        int rising = 1, falling = 1, last = -1, saw_zero = 0, saw_full = 0;
+        for (int step = -4; step <= 36; ++step) {
+            const float x = left + span * (float)step / 32.0f;
+            check(NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, x / row_w, 0) == 1,
+                  "a drag sets the bar wherever the pointer is");
+            if (volume[0] < last) rising = 0;
+            last = volume[0];
+            saw_zero |= volume[0] == 0;
+            saw_full |= volume[0] == 255;
+            frame();
+            n64c_menu_take(&now);
+        }
+        for (int step = 36; step >= -4; --step) {
+            const float x = left + span * (float)step / 32.0f;
+            NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, x / row_w, 0);
+            if (volume[0] > last) falling = 0;
+            last = volume[0];
+            frame();
+            n64c_menu_take(&now);
+        }
+        check(rising && falling && saw_zero && saw_full && volume[0] == 0 && slider.value == 0,
+              "a scrub follows the pointer both ways, reaches both ends and clamps past them");
+        NativeOptions_PointerSlide(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, (left + span / 2.0f) / row_w, 0);
+        frame();
+        n64c_menu_take(&now);
+        check(volume[0] == 128 && !strcmp(percent_text(OPT_SLIDER_TEXT_ID + SOUND_MUSIC), "50%"),
+              "the middle of the track is 50 percent");
+
+        check(NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC) &&
+                  NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_EFFECTS) &&
+                  !NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT) &&
+                  !NativeOptions_PointerSliderRow(OPT_PAGE_SOUND, -1),
+              "the pointer tells the bars from the other rows");
+    }
+
     /* The saved bytes are the state: a page opened again shows them. */
     close_page(OPT_PAGE_SOUND);
     open_page(OPT_PAGE_SOUND);
@@ -2074,10 +2148,12 @@ static void fov_entry_tests(void)
 {
     const OptRow *row = NULL;
     N64cOptions now;
+    for (size_t i = 0; i < OPT_VIDEO_ROWS; ++i)
+        if (k_video_rows[i].caption && !strcmp(k_video_rows[i].caption, "FIELD OF VIEW:")) row = &k_video_rows[i];
+    check(row != NULL, "the video page has a field of view row");
     for (size_t i = 0; i < OPT_PLAYER_SETTINGS_ROWS; ++i)
-        if (k_player_settings_rows[i].caption && !strcmp(k_player_settings_rows[i].caption, "FIELD OF VIEW:"))
-            row = &k_player_settings_rows[i];
-    check(row != NULL, "the player settings page has a field of view row");
+        check(!k_player_settings_rows[i].caption || strcmp(k_player_settings_rows[i].caption, "FIELD OF VIEW:"),
+              "the player settings page keeps no field of view of its own");
     int names = 0;
     while (row->values[names]) ++names;
     check(names == (N64C_FOV_MAX - N64C_FOV_MIN) / N64C_FOV_STEP + 2, "every angle of the seam's grid has an entry, and ORIGINAL");
@@ -2304,7 +2380,7 @@ static void overlay_gateway_tests(s32 gateway)
               !return_row->node.next && slider.max == N64C_RANGE_PERCENT_MAX && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "both gateways use the shared panel and keep Back last in compact mode");
-    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 14 && lists[0].row == OPT_ROW_ID &&
+    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 15 && lists[0].row == OPT_ROW_ID &&
               lists[0].value == OPT_VALUE_ID && lists[0].widget.count == 3 && fade_frame == 77 && flicker_group == 79 &&
               on_page(79)->alpha == 110,
           "the compact overlay uses the shared list builder, back button, fade widget, and flicker widget");
@@ -2433,7 +2509,7 @@ static void advanced_video_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrap_count == 2 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 15 && wrap_count == 2 && wrapped[0] == 80 &&
               panel_fits(page_of(OPT_PAGE_VIDEO)), "Graphics tab fits brightness, six settings and Go Back");
     check(label_is(OPT_ROW_ID + ADV_TEXTURE, "TEXTURE FILTER:") &&
           label_is(OPT_ROW_ID + ADV_MSAA, "ANTI-ALIASING:") &&
@@ -2488,32 +2564,22 @@ static void advanced_video_tests(void)
               n64c_weapon_models() == N64C_WEAPON_MODELS_HIGH,
           "stepping WEAPON DETAIL wraps back to HIGH");
     frame();
-    close_page(OPT_PAGE_VIDEO);
 
-    /* Player Settings page: per-player FIELD OF VIEW (70..110 + saved-only 65) and HUD LAYOUT across PLAYER 1..4. */
-    NativeControlOptions_SetSelectedPlayer(0);
-    options_all_off(&now);
-    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    stack_is(2, OPT_PAGE_CONTROL, 0, 0, 0);
-    open_page(OPT_PAGE_PLAYER_SETTINGS);
-    stack_is(3, OPT_PAGE_CONTROL, OPT_PAGE_PLAYER_SETTINGS, 0, 0);
-    check(label_is(OPT_ROW_ID + OPT_PLAYER_FOV, "FIELD OF VIEW:") &&
-              label_is(OPT_ROW_ID + OPT_PLAYER_HUD, "HUD LAYOUT:") &&
-              panel_fits(page_of(OPT_PAGE_PLAYER_SETTINGS)),
-          "Player Settings shows Field of View and HUD Layout under the PLAYER 1..4 selector");
-    MockList *fov = list_at(OPT_PLAYER_FOV);
-    MockList *hud = list_at(OPT_PLAYER_HUD);
-    check(!strcmp(fov->widget.entries[fov->selected], "ORIGINAL"), "Player 1 FOV defaults to ORIGINAL");
+    /* One shared FIELD OF VIEW (70..110 + saved-only 65) on the Video page: a step sets every player's angle. */
+    check(label_is(OPT_ROW_ID + OPT_VIDEO_FOV, "FIELD OF VIEW:"), "Video Options shows Field of View");
+    MockList *fov = list_at(OPT_VIDEO_FOV);
+    check(!strcmp(fov->widget.entries[fov->selected], "ORIGINAL"), "Field of View defaults to ORIGINAL");
     int all_fovs = fov->widget.count == 3;
     for (int degrees = 70; degrees <= 110; degrees += 5) {
         step(fov, 1);
-        all_fovs &= n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == degrees &&
-                    now.advanced_video.value[N64C_FOV] == degrees;
+        all_fovs &= n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.advanced_video.value[N64C_FOV] == degrees;
+        for (int p = 0; p < N64C_PLAYER_SLOTS; ++p) all_fovs &= now.player_fov[p] == degrees;
         frame();
     }
-    check(all_fovs, "Field of View steps through 70 to 110 on Player 1");
+    check(all_fovs, "Field of View steps through 70 to 110 and sets every player alike");
     step(fov, 1);
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 0, "FOV wraps to ORIGINAL");
+    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 0 && now.player_fov[3] == 0,
+          "FOV wraps to ORIGINAL for every player");
     frame();
     host.refuse = true;
     step(fov, -1);
@@ -2521,43 +2587,58 @@ static void advanced_video_tests(void)
     frame();
     check(!strcmp(fov->widget.entries[fov->selected], "ORIGINAL"), "a refused FOV request restores the visible value");
     host.refuse = false;
-    /* Turn selector to PLAYER 2 and verify independent FOV and HUD Layout per player. */
+    close_page(OPT_PAGE_VIDEO);
+
+    /* A saved angle of 65 shows by its number, and the next step enters the stepped range. */
+    now.player_fov[0] = 65;
+    now.advanced_video.value[N64C_FOV] = 65;
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
+    open_page(OPT_PAGE_VIDEO);
+    stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
+    fov = list_at(OPT_VIDEO_FOV);
+    check(!strcmp(fov->widget.entries[fov->selected], "65"), "Video Options displays a previously saved angle of 65");
+    step(fov, 1);
+    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 70,
+          "the next step from a saved angle of 65 enters the new range");
+    frame();
+    close_page(OPT_PAGE_VIDEO);
+    options_all_off(&now);
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+
+    /* Player Settings page: HUD LAYOUT across PLAYER 1..4, and no Field of View of its own. */
+    NativeControlOptions_SetSelectedPlayer(0);
+    options_all_off(&now);
+    n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
+    stack_is(2, OPT_PAGE_CONTROL, 0, 0, 0);
+    open_page(OPT_PAGE_PLAYER_SETTINGS);
+    stack_is(3, OPT_PAGE_CONTROL, OPT_PAGE_PLAYER_SETTINGS, 0, 0);
+    check(label_is(OPT_ROW_ID + OPT_PLAYER_HUD, "HUD LAYOUT:") && OPT_PLAYER_SETTINGS_ROWS == 2 &&
+              k_player_settings_rows[OPT_PLAYER_SETTINGS_ROWS - 1].kind == ROW_BACK &&
+              panel_fits(page_of(OPT_PAGE_PLAYER_SETTINGS)),
+          "Player Settings shows only HUD Layout under the PLAYER 1..4 selector");
+    MockList *hud = list_at(OPT_PLAYER_HUD);
+    /* Turn selector to PLAYER 2 and verify an independent HUD Layout per player. */
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
     check(NativeControlOptions_SelectedPlayer() == 1 &&
               !strcmp((const char *)((OptText *)on_page(SECTION_LABEL))->text, "PLAYER 2"),
           "Player Settings selector advances to PLAYER 2 and shares SelectedPlayer");
-    step(fov, 1); /* P2 FOV -> 70 */
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[1] == 70 && now.player_fov[0] == 0,
-          "Player 2 FOV updates independently of Player 1");
-    frame();
     step(hud, 1); /* P2 HUD -> CENTRE (was 1 CORNERS from n64c_options_default) */
     check(n64c_menu_take(&now) == N64C_DO_HUD && n64c_hud_corners_for(1) == 0 && n64c_hud_corners_for(0) == 1,
           "Player 2 HUD Layout updates independently of Player 1");
     frame();
     close_page(OPT_PAGE_PLAYER_SETTINGS);
     NativeControlOptions_SetSelectedPlayer(0);
-
-    now.player_fov[0] = 65;
-    now.advanced_video.value[N64C_FOV] = 65;
+    options_all_off(&now);
     n64c_menu_configure(&now, 0, &(N64cPresentationCaps){1, 1, 60, 0});
-    stack_is(2, 10, GAME_PAGE_COMPACT_OPTIONS, 0, 0);
-    open_page(OPT_PAGE_PLAYER_SETTINGS);
-    stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_PLAYER_SETTINGS, 0);
-    fov = list_at(OPT_PLAYER_FOV);
-    check(!strcmp(fov->widget.entries[fov->selected], "65"), "Player Settings displays a previously saved angle of 65");
-    step(fov, 1);
-    check(n64c_menu_take(&now) == N64C_DO_PLAYER_FOV && now.player_fov[0] == 70,
-          "the next step from a saved angle of 65 enters the new range");
-    frame();
-    close_page(OPT_PAGE_PLAYER_SETTINGS);
 
     stack_is(2, 10, GAME_PAGE_COMPACT_OPTIONS, 0, 0);
     open_page(OPT_PAGE_VIDEO);
     stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 14 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 15 && wrapped[0] == 80 &&
           panel_fits(page_of(OPT_PAGE_VIDEO)), "Pause has the same Graphics tab controls");
     choice = OPT_PAGE_VIDEO;
     focused = 80;

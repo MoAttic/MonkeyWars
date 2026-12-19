@@ -105,6 +105,7 @@ static struct {
     char text[CONFIGURE_BACK_ROW][CONFIGURE_TEXT]; /* value text each row shows now */
     int pending;                                  /* 1 while waiting on settings save */
     int identify_pending;                         /* 1 while waiting on vibration test answer */
+    int slide_want, slide_slot, slide_value;      /* a bar moved while a save was unanswered: the last level is the one asked */
 } s_configure;
 
 #else /* CONFIGURE_RUNTIME */
@@ -435,6 +436,7 @@ static void configure_build(OptLive *live)
 {
     s_configure.pending = 0;
     s_configure.identify_pending = 0;
+    s_configure.slide_want = 0;
     s_configure.player = NativeControlOptions_SelectedPlayer();
     if (s_configure.player < 0 || s_configure.player >= N64C_PLAYERS) s_configure.player = 0;
     s_configure.chosen_id[0] = 0;
@@ -503,6 +505,52 @@ static int configure_edit(OptLive *live, int row, int event)
     return 1;
 }
 
+/* A percent bar set by the pointer to an absolute level: the nearest multiple of the item's step, clamped to its range.
+ * Feel kept: a keyboard or pad step past the top still wraps to the bottom (configure_next_value). N64 quirk erased:
+ * the pointer never wraps, a click at 100 percent is 100 percent. A save is asked one at a time, so a bar moved while
+ * one is unanswered waits and asks its latest level when the answer comes. */
+static void configure_slide_apply(OptLive *live, int slot, int level)
+{
+    int count = 0;
+    const ConfigureItem *items = configure_active_items(&count);
+    if (slot < 0 || slot >= count) return;
+    const ConfigureItem *item = &items[slot];
+    int minimum, maximum;
+    configure_range(item, &minimum, &maximum);
+    if (item->step > 1) level = minimum + ((level - minimum + item->step / 2) / item->step) * item->step;
+    if (level > maximum) level = maximum;
+    if (level < minimum) level = minimum;
+    int *field = configure_field_ptr(&s_configure.store, s_configure.pad_id, item, 1);
+    if (*field == level) return;
+    *field = level;
+    In_NativeControlSettingsAsk(&s_configure.store);
+    s_configure.pending = 1;
+    configure_show(live);
+}
+
+static int configure_hook_slide(OptLive *live, int row, float x, int mode)
+{
+    const int slot = row - OPT_ROW_ID - CONFIGURE_SLOT_FIRST;
+    int count = 0;
+    const ConfigureItem *items = configure_active_items(&count);
+    if (slot < 0 || slot >= count || !configure_is_percent_bar(&items[slot])) return 0;
+    if (mode == SLIDE_PROBE) return 1;
+    OptNode *panel = find(opt_child(&live->root->node), live->look->panel);
+    if (!panel) return 0;
+    const int frame_x = panel->w - OPT_MARGIN - OPT_SLIDER_WIDTH;
+    if (mode == SLIDE_PRESS && (x < (float)frame_x || x >= (float)(frame_x + OPT_SLIDER_WIDTH))) return 0;
+    const int level = n64c_menu_pointer_slide_level(x, (float)(frame_x + 2), (float)(OPT_SLIDER_WIDTH - 4),
+                                                    N64C_RANGE_PERCENT_MAX);
+    if (s_configure.pending) {
+        s_configure.slide_want = 1;
+        s_configure.slide_slot = slot;
+        s_configure.slide_value = level;
+    } else {
+        configure_slide_apply(live, slot, level);
+    }
+    return 1;
+}
+
 /* A store edit the window thread has not saved yet. The page's frame hook stops while it closes, so this reads it. */
 static int configure_hook_settling(void)
 {
@@ -545,6 +593,10 @@ static void configure_frame(OptLive *live)
         In_NativeControlSettingsNow(&s_configure.store);
         if (configure_refresh_devices()) show_section(&live->sections, s_configure.player);
         configure_show(live);
+        if (s_configure.slide_want) {
+            s_configure.slide_want = 0;
+            configure_slide_apply(live, s_configure.slide_slot, s_configure.slide_value);
+        }
     } else if (configure_refresh_devices()) {
         show_section(&live->sections, s_configure.player);
         configure_show(live);

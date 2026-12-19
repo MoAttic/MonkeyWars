@@ -1590,7 +1590,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
 }
 
 extern s32 Menu_PointerDrawPoint(float *x, float *y);
-extern void Menu_PointerDrawHit(Element *element, float across);
+extern void Menu_PointerDrawHit(Element *element, float across, float left, float width);
 
 static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
 {
@@ -1632,7 +1632,7 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
         }
     }
     if (n64c_menu_pointer_hit(x, y, bounds, clip, &across))
-        Menu_PointerDrawHit(element, across);
+        Menu_PointerDrawHit(element, across, bounds.x, bounds.width);
 }
 
 void Widget_DrawWidget(DraftWidget *widget, sm_dldc args) {

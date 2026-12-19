@@ -504,6 +504,8 @@ static void video_page(void)
     list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
     list_row("RENDERER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_RENDERER}, 1);
     list_row("GPU ADAPTER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_ADAPTER}, 1);
+    /* One shared angle: the menu writes every player's field alike. */
+    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov1", "r_fov2", "r_fov3", "r_fov4"}, 4);
     list_row("FPS COUNTER:", MOVE_NEXT, 0, (const char *const[]){"r_showFps"}, 1);
     list_row("MENU CURSOR:", MOVE_NEXT, 0, (const char *const[]){"ui_menuCursor"}, 1);
     /* The last change, unanswered, then GO BACK. */
@@ -656,17 +658,15 @@ static void game_page(void)
                       raw_member_is("game", "two_player_layout", "1"),
                   "Game Options left with the mod, the Controller Pak and the split screen on the disk");
 
-    /* Player Settings: per-player FIELD OF VIEW and HUD LAYOUT persist cleanly across P1 and P2. */
+    /* Player Settings: the per-player HUD LAYOUT persists cleanly across P1 and P2. */
     Persist_SetSelectedPlayer(0);
     list_session("Player Settings", OPT_PAGE_PLAYER_SETTINGS, "HUD LAYOUT:");
     open_page(OPT_PAGE_PLAYER_SETTINGS);
-    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov1"}, 1);
     list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners1"}, 1);
     leave_after("Player Settings", false, "players", "p1_hud_corners",
                 !strcmp(live_value("r_hudCorners1"), "1") ? "true" : "false");
     Persist_SetSelectedPlayer(1);
     open_page(OPT_PAGE_PLAYER_SETTINGS);
-    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov2"}, 1);
     list_row("HUD LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"r_hudCorners2"}, 1);
     leave_after("Player Settings P2", false, "players", "p2_hud_corners",
                 !strcmp(live_value("r_hudCorners2"), "1") ? "true" : "false");

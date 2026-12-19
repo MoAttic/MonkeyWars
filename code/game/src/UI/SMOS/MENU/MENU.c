@@ -220,6 +220,11 @@ static s32 pointerHitId;
 static enum PointerRole pointerRole;
 static s32 pointerSlot, pointerOwner;
 static float pointerHitX;
+static float pointerHitLeft, pointerHitWidth; /* the hit widget's draw-space left edge and width, as hit-tested */
+/* The slider row a held left button took at its press (-1 for none), the screen it is on, and the row's draw-space left
+ * and width taken then: a drag measures against them, so it keeps scrubbing after the cursor leaves the bar. */
+static s32 scrubRow = -1, scrubOwner;
+static float scrubLeft, scrubWidth;
 static s32 pointerTracking;
 static float pointerX, pointerY;
 
@@ -352,7 +357,7 @@ s32 Menu_PointerDrawPoint(float *x, float *y)
     return 1;
 }
 
-void Menu_PointerDrawHit(Element *element, float across)
+void Menu_PointerDrawHit(Element *element, float across, float left, float width)
 {
     s32 slot = -1;
     const enum PointerRole role = pointer_role(element, &slot);
@@ -364,6 +369,8 @@ void Menu_PointerDrawHit(Element *element, float across)
     pointerRole = role;
     pointerSlot = slot;
     pointerHitX = across;
+    pointerHitLeft = left;
+    pointerHitWidth = width;
 }
 
 typedef struct {
@@ -562,6 +569,30 @@ static void bot_pointer(MenuPointerTarget *target, enum N64cPointerAction action
     }
 }
 
+/* A left button held on a slider bar. The press takes hold and jumps the bar to the click, a drag keeps it at the cursor
+ * by the row's draw-space width taken at the press (the y is never read, so the cursor may leave the bar up or down),
+ * and the release lets go. A press that lands off a bar, or on another kind of row, takes nothing and the usual click
+ * follows on release. */
+static void slide_pointer(MenuPointerTarget *target, enum N64cPointerAction action, s32 focused)
+{
+    if (action == N64C_POINTER_RELEASE) {
+        scrubRow = -1;
+    } else if (action == N64C_POINTER_PRESS) {
+        Element *hit = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
+        scrubRow = -1;
+        if (!hit || hit != pointerHit || (hit->flags & 0x100) || pointerHitWidth <= 0.0f) return;
+        if (!NativeOptions_PointerSlide(target->owner, hit->id, pointerHitX, 1)) return;
+        scrubRow = hit->id;
+        scrubOwner = target->owner;
+        scrubLeft = pointerHitLeft;
+        scrubWidth = pointerHitWidth;
+        if (hit->id != focused) Menu_SetFocusedElement(hit->id);
+    } else if (action == N64C_POINTER_DRAG && scrubRow >= 0) {
+        if (scrubOwner != target->owner) scrubRow = -1;
+        else NativeOptions_PointerSlide(target->owner, scrubRow, (pointerX - scrubLeft) / scrubWidth, 0);
+    }
+}
+
 static void finish_pointer(MenuPointerTarget *target)
 {
     const MenuPointerTarget current = update_pointer_target();
@@ -570,7 +601,19 @@ static void finish_pointer(MenuPointerTarget *target)
     Element *focusEl = GUEST_GET(screen->focus, Element *);
     const s32 focused = focusEl ? focusEl->id : -1;
     enum N64cPointerAction action = menuPointer.action;
-    if (!n64c_menu_pointer_armed()) {
+    if (action == N64C_POINTER_HOVER || !n64c_menu_pointer_armed()) scrubRow = -1; /* a gesture is over, or a pad took over */
+    {
+        /* Tell the input side whether a press here is a slider's: its press, drags and release go to the bar in place
+         * of the click. A scrub in hold stays one wherever the cursor is. */
+        Element *under = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
+        n64c_menu_pointer_slider_hover(scrubRow >= 0 ||
+            (under && under == pointerHit && !(under->flags & 0x100) &&
+             NativeOptions_PointerSliderRow(screen->owner, under->id)));
+    }
+    if (action == N64C_POINTER_PRESS || action == N64C_POINTER_DRAG || action == N64C_POINTER_RELEASE) {
+        /* Never a list's, a card's or a cell's: those read these as the step they last knew. */
+        if (n64c_menu_pointer_armed() || action == N64C_POINTER_RELEASE) slide_pointer(target, action, focused);
+    } else if (!n64c_menu_pointer_armed()) {
         /* A hidden cursor never activates anything. */
     } else if (action == N64C_POINTER_BACK) {
         if (n64c_menu_pointer_inside(menuPointer)) pointer_press(target, N64C_MENU_BACK);
@@ -616,7 +659,9 @@ static void finish_pointer(MenuPointerTarget *target)
                          NativeOptions_PointerValueRow(screen->owner, row)))
             axis = N64C_POINTER_HORIZONTAL;
 
-        if (hit && (axis == N64C_POINTER_HORIZONTAL || screen->owner == PLAYER_COUNT) &&
+        if (hit && action == N64C_POINTER_CONFIRM && NativeOptions_PointerSlide(screen->owner, row, pointerHitX, 1))
+            action = N64C_POINTER_HOVER; /* a click that came with no press ahead of it still jumps the bar */
+        else if (hit && (axis == N64C_POINTER_HORIZONTAL || screen->owner == PLAYER_COUNT) &&
             action == N64C_POINTER_CONFIRM)
             action = NativeOptions_PointerClick(screen->owner, row, pointerHitX);
         if (screen->owner == PLAYER_COUNT) {

@@ -1,0 +1,155 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The standalone present (render/native_present.h) on a fake backend: a frame's tags become the passes of one command
+ * list, in list order. The draws it cannot make yet and the guest commands are counted and not drawn. */
+#include "gfx/n64c_dl.h"
+#include "render/native_present.h"
+#include "render/native_render.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures;
+
+static void check(int ok, const char *what) {
+    if (!ok) {
+        fprintf(stderr, "FAIL: %s\n", what);
+        ++failures;
+    }
+}
+
+enum { OP_ENDDL = 0xDF };
+
+typedef struct {
+    int updates, renders, captures;
+    size_t last_keep, last_passes, last_table;
+    int refuse_render;
+} Fake;
+
+static bool fake_update(void *user, const R_Mesh *resources, size_t keep) {
+    Fake *fake = user;
+    ++fake->updates;
+    fake->last_keep = keep;
+    fake->last_table = resources->texture_count;
+    return true;
+}
+
+static bool fake_render(void *user, const R_CommandList *commands) {
+    Fake *fake = user;
+    ++fake->renders;
+    fake->last_passes = commands->pass_count;
+    return !fake->refuse_render && R_Validate(commands);
+}
+
+static bool fake_capture(void *user, const char *path) {
+    Fake *fake = user;
+    ++fake->captures;
+    return path && path[0];
+}
+
+static void put(uintptr_t *list, size_t at, uintptr_t w0, uintptr_t w1) {
+    list[at * 2] = w0;
+    list[at * 2 + 1] = w1;
+}
+
+static void put_draw(uintptr_t *list, size_t at, uint64_t id) {
+    put(list, at, N64C_DL_MARKER, (uintptr_t)n64c_dl_draw_marker(n64c_dl_draw_w0(id), n64c_dl_draw_w1(id)));
+}
+
+int main(void) {
+    Fake fake;
+    memset(&fake, 0, sizeof fake);
+    const N64cPresentBackend backend = {fake_update, fake_render, fake_capture, &fake};
+    check(n64c_native_present_open(NULL) == NULL, "no backend is refused");
+    const N64cPresentBackend incomplete = {NULL, fake_render, NULL, NULL};
+    check(n64c_native_present_open(&incomplete) == NULL, "a backend without resources is refused");
+    N64cNativePresent *present = n64c_native_present_open(&backend);
+    check(present != NULL, "the present opens");
+    if (!present)
+        return EXIT_FAILURE;
+
+    /* The things a frame names: a registered texture for the rectangle, a stored quad draw, and a stored draw that names
+     * the guest's matrices. */
+    const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+    const uint32_t texture = n64c_native_texture_register(2, 2, texels);
+    check(texture != 0, "register a texture");
+    const R_TextureHandle quad_texture = R_RegisterTexture(2, 2, texels);
+    R_MaterialDef def = R_MaterialDefault(quad_texture);
+    def.state.depth_test = def.state.depth_write = false;
+    const R_MaterialHandle material = R_RegisterMaterial(&def);
+    const R_Quad quad = {.x = 10, .y = 10, .width = 20, .height = 20, .src_width = 2, .src_height = 2,
+                         .color = {1, 1, 1, 1}};
+    R_NativeDraw *built = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
+    check(built != NULL, "build a quad draw");
+    if (!built)
+        return EXIT_FAILURE;
+    const uint64_t quad_id = n64c_native_render_submit_draw(built);
+    built->use_guest_matrices = true;
+    const uint64_t guest_id = n64c_native_render_submit_draw(built);
+    R_NativeDrawFree(built);
+    check(quad_id != 0 && guest_id != 0 && quad_id != guest_id, "store a quad draw and a guest matrix draw");
+
+    N64cDlTexRect rect = {.texture = texture, .left = 400, .top = 320, .right = 464, .bottom = 352, .s = 0, .t = 0,
+                          .dsdx = 512, .dtdy = 512, .rgba = 0xffffffffu, .flags = 0};
+    uint64_t part[N64C_DL_TEXRECT_PARTS];
+    n64c_dl_texrect_pack(&rect, part);
+
+    uintptr_t list[32];
+    memset(list, 0, sizeof list);
+    size_t at = 0;
+    put(list, at++, N64C_DL_MARKER,
+        (uintptr_t)n64c_dl_fill_color_marker(n64c_dl_fill_color_w0(40, 90, 160), n64c_dl_fill_color_w1(255)));
+    put(list, at++, N64C_DL_MARKER,
+        (uintptr_t)n64c_dl_fill_rect_marker(n64c_dl_fill_rect_w0(0, 0), n64c_dl_fill_rect_w1(320, 240)));
+    put(list, at++, (uintptr_t)0xE7000000u, 0); /* a guest command: counted, not drawn */
+    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i)
+        put(list, at++, N64C_DL_MARKER,
+            (uintptr_t)n64c_dl_texrect_marker(n64c_dl_texrect_w0(part[i]), n64c_dl_texrect_w1(i, part[i])));
+    put_draw(list, at++, quad_id);
+    put_draw(list, at++, guest_id);
+    put_draw(list, at++, 0x7fffffffffull); /* a draw the store never held */
+    put(list, at++, (uintptr_t)OP_ENDDL << 24, 0);
+
+    N64cPresentStats stats;
+    check(n64c_native_present_frame(present, list, 640, 480, NULL, &stats), "the frame is presented");
+    check(stats.items == 5 && stats.fills == 1 && stats.texrects == 1 && stats.draws == 1,
+          "a fill, a rectangle and a draw are made into draws");
+    check(stats.skipped_unsupported == 1 && stats.skipped_missing == 1 && stats.foreign == 1,
+          "the guest matrix draw, the missing draw and the guest command are counted");
+    check(stats.passes == 3 && fake.last_passes == 3, "three draws are three passes");
+    check(fake.renders == 1 && fake.updates == 1 && fake.last_keep == 0 && fake.last_table == 1,
+          "the one texture (the quad and the rectangle share their bytes) uploads once with the first frame");
+    check(n64c_native_present_capture(present, "frame.ppm") && fake.captures == 1, "the capture goes through the backend");
+    check(!n64c_native_present_capture(present, ""), "an empty path is refused by the backend");
+
+    /* The same frame again: drawn again, with the stored draws held and put back each time. */
+    check(n64c_native_present_frame(present, list, 640, 480, NULL, &stats) && fake.renders == 2 && stats.passes == 3,
+          "the same frame draws again");
+    n64c_native_render_release_before(n64c_native_render_next_draw_id());
+    check(n64c_native_present_frame(present, list, 640, 480, NULL, &stats) && stats.draws == 0 && stats.skipped_missing == 3 &&
+              stats.passes == 2,
+          "released draws are missing and the rest still draws");
+
+    /* An empty frame is the clear colour: no passes, still drawn. */
+    uintptr_t empty[2] = {(uintptr_t)OP_ENDDL << 24, 0};
+    const float blue[4] = {0, 0, 1, 1};
+    check(n64c_native_present_frame(present, empty, 640, 480, blue, &stats) && stats.passes == 0 && stats.items == 0,
+          "an empty list draws the clear colour");
+    check(n64c_native_present_frame(present, NULL, 640, 480, NULL, &stats) && stats.items == 0, "no list is an empty frame");
+
+    /* A backend that refuses the frame, and a target with no size. */
+    fake.refuse_render = 1;
+    check(!n64c_native_present_frame(present, list, 640, 480, NULL, &stats), "a refused frame is reported");
+    fake.refuse_render = 0;
+    check(!n64c_native_present_frame(present, list, 0, 480, NULL, &stats), "an empty target is refused");
+    check(!n64c_native_present_frame(NULL, list, 640, 480, NULL, &stats), "no present is refused");
+
+    n64c_native_present_close(present);
+    n64c_native_present_close(NULL);
+    n64c_native_render_reset();
+    if (failures) {
+        fprintf(stderr, "native_present: %d failures\n", failures);
+        return EXIT_FAILURE;
+    }
+    puts("native_present: tags drawn as passes in list order, unsupported draws counted");
+    return EXIT_SUCCESS;
+}

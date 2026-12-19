@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef N64C_NATIVE_PRESENT_H
+#define N64C_NATIVE_PRESENT_H
+
+#include "renderer/r_native.h"
+#include "renderer/r_public.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The standalone present of a frame, with no Fast3D in it: the list the game built (what n64c_dl_translate returns) is
+ * walked for the tags the game wrote for the native renderer (native_list.h), each becomes a native draw, the draws
+ * become the passes of one renderer command list (R_NativeBuildPasses), and a backend draws it. The backend is the three
+ * calls of the platform's video (Sys_UpdateRenderResources, Sys_Render, Sys_CaptureFrame), handed in so the unit tests
+ * run the module with a fake and the game wires the real ones.
+ *
+ * What the picture holds is what the game converted. A guest command in the list is not drawn and is counted, and so is
+ * a native draw this path cannot make yet (it names the guest's own matrices, such as the sky fan, or it names a draw the
+ * store no longer holds). Fills and rectangles are laid on the whole target as the 320 by 240 screen of the RDP, with no
+ * widescreen placement yet. */
+typedef struct {
+    bool (*update_resources)(void *user, const R_Mesh *resources, size_t keep); /* Sys_UpdateRenderResources */
+    bool (*render)(void *user, const R_CommandList *commands);                  /* Sys_Render */
+    bool (*capture)(void *user, const char *path);                              /* Sys_CaptureFrame, may be NULL */
+    void *user;
+} N64cPresentBackend;
+
+typedef struct {
+    size_t items;      /* tags read from the list: fills, rectangles and draws */
+    size_t fills;
+    size_t texrects;
+    size_t draws;
+    size_t passes;     /* passes drawn */
+    size_t foreign;    /* guest commands in the list the native renderer does not draw */
+    size_t skipped_unsupported;    /* draws that need the guest's own matrices or the frame's lights */
+    size_t skipped_missing;        /* draws, textures or materials that were not there or were refused */
+} N64cPresentStats;
+
+typedef struct N64cNativePresent N64cNativePresent;
+
+/* NULL when memory ran out or the backend has no render call. The backend is copied. */
+N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend);
+void n64c_native_present_close(N64cNativePresent *present);
+
+/* Walks the list at root and draws the frame on a target of target_width by target_height, cleared to clear (black when
+ * NULL). False when the backend refused the frame or memory ran out. stats may be NULL. A frame with nothing to draw is
+ * drawn as the clear colour. */
+bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root, uint32_t target_width,
+                               uint32_t target_height, const float clear[4], N64cPresentStats *stats);
+
+/* The last frame's picture to a file through the backend's capture. False when the backend has none or it failed. */
+bool n64c_native_present_capture(N64cNativePresent *present, const char *path);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

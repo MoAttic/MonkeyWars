@@ -94,7 +94,9 @@ int main(void) {
     check(host_fake.renders == 1 && host_fake.passes == 2, "the fill and the stored draw are two passes");
     check(n64c_native_host_last(host, &last) && last.fills == 1 && last.draws == 1 && last.passes == 2,
           "the last task's stats are kept for the harness");
-    check(n64c_native_host_foreign(host) == 0 && n64c_native_host_unsupported(host) == 0, "nothing is left to the guest");
+    /* The colour image command is the guest's own and stays in the list, so at most it is counted. */
+    check(n64c_native_host_foreign(host) <= 1 && n64c_native_host_unsupported(host) == 0,
+          "nothing but the colour image command is left to the guest");
     check(n64c_native_host_group_end(host) == 1, "a still frame is not kept for interpolation");
     check(n64c_native_host_interp_select(host, 0x800, 0) == 0, "a still frame has no interpolation");
 

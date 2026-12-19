@@ -6351,6 +6351,30 @@ static void widescreen_frame_tests(void)
               "the pause backing box frames only the visible rows tightly with balanced top and bottom padding");
         NativeOptions_TagFullTargetBackdrop(screen, 999);
         NativeOptions_TagFullTargetBackdrop(NULL, 59);
+        /* The pause root is moved so the panel is centred on the 284 by 222 menu surface at every player count. */
+        screen->node.x = 98;
+        screen->node.y = 69;
+        check(NativeOptions_CentrePauseRoot(screen, 59) == 1 && screen->node.x == 0 && screen->node.y == 0,
+              "a panel the archive centred keeps the root at the origin, whatever offset the root had");
+        pause_panel->x = 100;
+        pause_panel->y = 10;
+        pause_panel->w = 50;
+        pause_panel->h = 40;
+        check(NativeOptions_CentrePauseRoot(screen, 59) == 1 && screen->node.x == 17 && screen->node.y == 81 &&
+                  screen->node.x + pause_panel->x + pause_panel->w / 2 == 142 &&
+                  screen->node.y + pause_panel->y + pause_panel->h / 2 == 111,
+              "an off centre panel is brought to the centre of the menu surface");
+        screen->node.x = 5;
+        check(NativeOptions_CentrePauseRoot(screen, 999) == 0 && screen->node.x == 5 && NativeOptions_CentrePauseRoot(NULL, 59) == 0,
+              "a missing panel or screen moves nothing");
+        pause_panel->w = 0;
+        check(NativeOptions_CentrePauseRoot(screen, 59) == 0 && screen->node.x == 5, "a panel with no width moves nothing");
+        pause_panel->w = 50;
+        pause_panel->h = -1;
+        check(NativeOptions_CentrePauseRoot(screen, 59) == 0, "a panel with no height moves nothing");
+        check(options_centre_offset(284, 88, 0) == 98 && options_centre_offset(222, 84, 0) == 69 &&
+                  options_centre_offset(10, 4, 1) == 2,
+              "the centre offset is the extent less the size, halved, less the position");
         Cache_FreeMemory(screen);
     }
 

@@ -115,7 +115,8 @@ static void archive_back_show(void *root, s32 screen, const char *text);
 /* Archive page 4 measurements: slider frame width is 68 (bar inset 2 each side, 64 wide);
  * panel margin (4) and column gap (5) match page 4's label/value spacing (110 + 5 = 115). */
 enum { OPT_LABEL_X = 4, OPT_VALUE_X = 115, OPT_MARGIN = 4,
-       OPT_COLUMN_GAP = 5, OPT_SLIDER_WIDTH = 68 };
+       OPT_COLUMN_GAP = 5, OPT_SLIDER_WIDTH = 68,
+       OPT_MENU_SURFACE_W = 284, OPT_MENU_SURFACE_H = 222 /* the menu surface every page is laid out on */ };
 
 /* Go Back (or B) on its way out of the Options session (options_leave_step): BACK_* how far it went, the window
  * thread's take count it waits past, and the end it posted (N64C_SETTINGS_*), 0 for none. */
@@ -1058,6 +1059,21 @@ static void fit_pause_panel_backdrop(OptNode *panel)
         dim->w = (s16)(x1 - x0);
         dim->h = (s16)(y1 - y0);
     }
+}
+
+int options_centre_offset(int extent, int size, int position)
+{
+    return (extent - size) / 2 - position;
+}
+
+int NativeOptions_CentrePauseRoot(void *screen, int panel_id)
+{
+    OptRoot *root = (OptRoot *)screen;
+    OptNode *panel = root ? find(opt_child(&root->node), panel_id) : NULL;
+    if (!panel || panel->w <= 0 || panel->h <= 0) return 0;
+    root->node.x = (s16)options_centre_offset(OPT_MENU_SURFACE_W, panel->w, panel->x);
+    root->node.y = (s16)options_centre_offset(OPT_MENU_SURFACE_H, panel->h, panel->y);
+    return 1;
 }
 
 void NativeOptions_TagFullTargetBackdrop(void *screen, int panel_id)

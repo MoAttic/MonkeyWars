@@ -59,6 +59,12 @@ enum { WIDGET_FLAG_FULL_TARGET = 0x4000 };
 enum { WIDGET_FLAG_PANEL_SHADOW = 0x8000 };
 /* Tags the gradient of the panel with the given id on a screen as that screen's full target backdrop. */
 void NativeOptions_TagFullTargetBackdrop(void *screen, int panel_id);
+/* Where a root must sit so a panel, at its place in the root, is centred on the menu surface: extent less size, halved,
+ * less the position. */
+int options_centre_offset(int extent, int size, int position);
+/* Centres the pause screen's panel (the child of the screen with this id) on the menu surface by moving the root, so the
+ * pause menu is centred at every player count. Returns 0 and moves nothing when the screen or panel is missing or empty. */
+int NativeOptions_CentrePauseRoot(void *screen, int panel_id);
 void NativeOptions_TabOptionsFrame(int choice); /* hide the TAB pause rows under an Options page, -1 shows them */
 /* Metallic console (Screen 22) submenu transition: slide leftTab/rightTab out before switching to a full-screen
  * Options page (Video, Sound, Control, Game) and slide them back in on return while restoring the exited row focus. */

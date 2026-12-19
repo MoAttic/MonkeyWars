@@ -76,11 +76,15 @@ s32 Frontend_CreatePauseMenu(MenuWidget *root) {
     *pauseMenuState = 0;
     SoundElement_StopAudioExceptKey(-1);
     Control_SaveControllerSetup();
-    if (Frontend_GetScreenMode() == 1) {
-        root->x = 98;
-        root->y = 69;
-    } else if (Frontend_GetScreenMode() == 2) {
-        root->x = 105;
+    /* The pause panel is centred on the menu surface at every player count. The cartridge moved the root by a fixed
+       offset for its split screen modes, which put the panel in a corner of the window. */
+    if (!NativeOptions_CentrePauseRoot(root, PAUSE_MENU_PANEL_ID)) {
+        if (Frontend_GetScreenMode() == 1) {
+            root->x = 98;
+            root->y = 69;
+        } else if (Frontend_GetScreenMode() == 2) {
+            root->x = 105;
+        }
     }
     Tsmos_ActivateControllerState();
     NativeOptions_TagFullTargetBackdrop(root, PAUSE_MENU_PANEL_ID);

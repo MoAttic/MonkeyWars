@@ -61,6 +61,10 @@ const HarnessDemo *harness_demo(size_t index) { return index < harness_demo_coun
 #define START_MATCH(note) {HARNESS_STEP_START, P1, 0, 0, 0, note}
 #define CHEATS {HARNESS_STEP_CHEATS, P1, 0, 0, 0, "every cartridge cheat code"}
 #define END {HARNESS_STEP_END, 0, 0, 0, 0, "end"}
+/* A line typed at the in game console as a player types it (the grave key, the line, Enter), and the check that the match the
+ * game seated is the scenario's. The console takes the place of the harness's own START request. */
+#define CONSOLE(line) {HARNESS_STEP_CONSOLE, P1, 0, 0, 600, "console: " line, line}
+#define SEATED {HARNESS_STEP_SEATED, P1, 0, 0, LOAD, "the seated match is what the console asked for", NULL}
 /* The size of the game's screen, remembered and then required again. The cartridge has a video mode switch of 20 frames,
  * so a screen that restores the mode through it has that long and a settle to be back. */
 #define SCREEN_MARK(note) {HARNESS_STEP_SCREEN_MARK, P1, 0, 0, 0, note}
@@ -295,10 +299,43 @@ static const HarnessStep menu_steps[] = {
     END,
 };
 
+/* Quickplay seated by console commands: mode, players, then map, which starts the match. Its notice screen takes the press
+ * a player's Quickplay takes. The seated match must be the scenario's, and the level the running match shows too. */
+#define CONSOLE_QUICKPLAY(mode_line, players_line, map_line, level)                             \
+    TO_MAIN_MENU,                                                                               \
+    CONSOLE(mode_line),                                                                         \
+    CONSOLE(players_line),                                                                      \
+    CONSOLE(map_line),                                                                          \
+    OWNER(HARNESS_OWNER_OPTIONS_TRANSITION, "Quickplay match notice"),                          \
+    IDLE(20),                                                                                   \
+    PRESS(P1, HARNESS_A, "start the match"),                                                    \
+    MATCH_ON("match in play"),                                                                  \
+    SEATED,                                                                                     \
+    {HARNESS_STEP_LEVEL, P1, 0, level, LOAD, "the console's arena is the one in play", NULL},   \
+    COMBAT(ALL, 60, "warm up"),                                                                 \
+    END
+static const HarnessStep console_2p_steps[] = {
+    CONSOLE_QUICKPLAY("mode bloodlust", "players 2", "map hopeless", 27)};
+static const HarnessStep console_3p_steps[] = {
+    CONSOLE_QUICKPLAY("mode fragtag", "players 3", "map cathedral", 4)};
+/* A demo from the console: no humans, three bots, then map starts it from the main menu with no idle wait. */
+static const HarnessStep console_demo_steps[] = {
+    OWNER(HARNESS_OWNER_MAIN_MENU, "Main Menu"),
+    CONSOLE("players 0"),
+    CONSOLE("bots 3"),
+    CONSOLE("map stronghold"),
+    MATCH_ON("demo in play"),
+    SEATED,
+    {HARNESS_STEP_LEVEL, P1, 0, 33, LOAD, "the console's arena is the one in play", NULL},
+    IDLE(30),
+    END,
+};
+
 #define NO_LIMIT 0
 #define SEATS(a, b, c, d) {a, b, c, d}
 #define ATTRACT(bots, level) {NATIVE_HARNESS_ATTRACT, 0, bots, level, HARNESS_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
 #define QUICK(humans, level, minutes, chars) {NATIVE_HARNESS_QUICKPLAY, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
+#define QUICK_KIND(humans, level, kind) {NATIVE_HARNESS_QUICKPLAY, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
 
 static const HarnessScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */
@@ -335,6 +372,16 @@ static const HarnessScenario scenarios[] = {
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
      QUICK(4, HARNESS_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},
+    /* The in game console starts the match: its commands are typed as key events, and the game must seat what they asked for. */
+    {"console-quickplay-2p-hopeless", "Console Quickplay with 2 Players on Hopeless",
+     "mode bloodlust, players 2, map hopeless typed at the console", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+     QUICK_KIND(2, HARNESS_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, Quickplay notice, 2 views"},
+    {"console-quickplay-3p-cathedral", "Console Quickplay with 3 Players on Cathedral",
+     "mode fragtag, players 3, map cathedral typed at the console", HARNESS_SUITE_GAMEPLAY, 0, 0, 1,
+     QUICK_KIND(3, HARNESS_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, Quickplay notice, 3 views"},
+    {"console-demo-3bot-stronghold", "Console Demo with 3 Bots on Stronghold",
+     "players 0, bots 3, map stronghold typed at the console", HARNESS_SUITE_DEMO, 0, 0, 1,
+     ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},
     /* The rest of the cartridge's demo space. */
     {"demo-2bot-proving-grounds", "Attract Demo with 2 Bots on Proving Grounds", "Cartridge attract demo, 2 bots on PROVING GROUNDS", HARNESS_SUITE_DEMO, 1, 1, 2,
      ATTRACT(2, 0), demo_steps, "attract demo"},

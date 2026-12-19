@@ -154,6 +154,22 @@ bool Com_CommandUnregister(Com_CommandBuffer *buffer, const char *name) {
     --buffer->count;
     return true;
 }
+size_t Com_CommandUnregisterContext(Com_CommandBuffer *buffer, const void *context) {
+    size_t kept = 0, removed = 0;
+    if (!context)
+        return 0;
+    for (size_t i = 0; i < buffer->count; ++i) {
+        if (buffer->entries[i].context == context) {
+            free(buffer->entries[i].name);
+            free(buffer->entries[i].help);
+            ++removed;
+        } else {
+            buffer->entries[kept++] = buffer->entries[i];
+        }
+    }
+    buffer->count = kept;
+    return removed;
+}
 void Com_CommandBufferFree(Com_CommandBuffer *buffer) {
     for (size_t i = 0; i < buffer->count; ++i) {
         free(buffer->entries[i].name);

@@ -21,6 +21,8 @@ typedef struct {
     int match;  /* 1 while a match runs (gameplay or its pause menu) */
     int level;  /* the level id of the running match; read only while match is 1 */
     int screen_w, screen_h; /* the size of the game's screen, which its video mode sets; 0 while unknown */
+    /* The match the game last said it seated (NativeHarness_NoteMatch), whoever asked for it. */
+    int seated_known, seated_humans, seated_bots, seated_level, seated_kind;
 } HarnessView;
 
 typedef enum { HARNESS_RUNNING, HARNESS_PASSED, HARNESS_FAILED } HarnessStatus;
@@ -42,6 +44,8 @@ typedef struct {
     int round_end_requested;               /* NATIVE_HARNESS_END_*, cleared by the taker */
     int shot_requested;                    /* 1 while a shot step waits; shot_number names it. Cleared by the taker */
     int shot_number;
+    int console_requested;                 /* 1 while a console step waits; console_text is the line. Cleared by the taker */
+    const char *console_text;
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */
     int measuring;
     HarnessView last;
@@ -61,7 +65,7 @@ void harness_combat_pad(int pad, long poll, HarnessPad *out);
 int harness_script_visited(const HarnessScript *script, int owner);
 /* Steps written as words, for a scenario authored or explored without a rebuild (--harness-steps). Each word is one step:
  *   owner=N  match=0|1  level=N  press=A+DD[@pads]  stick=X,Y:polls  idle=N  combat=N  measure=N  start  cheats  timeup  win
- *   mark  same  shot=N
+ *   mark  same  shot=N  seated   (a console line has spaces: scenarios in the catalog carry them as step text)
  * Buttons: A B Z START DU DD DL DR L R CU CD CL CR. pads is a mask (1 pad 1, F all). An END step is appended. Answers
  * the step count, or -1 with the word's index in *bad. */
 int harness_steps_parse(const char *text, HarnessStep *steps, int max, int *bad);

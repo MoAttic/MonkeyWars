@@ -92,6 +92,10 @@ typedef enum {
     HARNESS_STEP_SCREEN_SAME, /* wait until the game's screen has the remembered size again, at most polls: a menu that
                                  leaves another video mode behind draws everything after it at another scale */
     HARNESS_STEP_SHOT,      /* ask for the window's picture as shot number arg, and wait until it was taken */
+    HARNESS_STEP_CONSOLE,   /* type the step's text at the in game console, as a player does: the grave key, the line, Enter,
+                               the grave key again, all as window key and text events. Waits until the harness took it */
+    HARNESS_STEP_SEATED,    /* wait until the game says it seated a match (at most polls), then require that match to be the
+                               scenario's (level, humans, bots, and the mode of a Quickplay match) or fail naming both */
 } HarnessStepKind;
 
 typedef struct {
@@ -101,6 +105,7 @@ typedef struct {
     int32_t arg;
     int32_t polls;
     const char *note; /* what the step reaches, for the report */
+    const char *text; /* HARNESS_STEP_CONSOLE: the line to type; static storage that outlives the run; NULL for the others */
 } HarnessStep;
 
 /* The test layers a scenario belongs to. Layer 1 is the unit tests, which need no scenario. */

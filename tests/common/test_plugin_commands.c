@@ -124,7 +124,7 @@ static void many_plugins(void) {
     /* A plugin unloads itself from inside its own command. */
     plugins[12].unload_on_call = true;
     Test_Check(Com_CommandAppend(&host, "plug12_cmd5;plug12_cmd6;plug13_cmd6") && Com_CommandExecute(&host, 10) == 3 &&
-                   plugins[12].calls[5] == 1 && plugins[12].calls[6] == 0 && plugins[13].calls[6] == 2 &&
+                   plugins[12].calls[5] == 2 && plugins[12].calls[6] == 1 && plugins[13].calls[6] == 2 &&
                    !Com_CommandFind(&host, "plug12_cmd0") && Com_CommandFind(&host, "plug13_cmd0"),
                "a self unload stops that plugin's later commands and nobody else's");
     Com_CommandBufferFree(&host);

@@ -4,7 +4,6 @@
  * header and the tests that include it go with Fast3D. */
 #ifndef N64C_TEST_F3D_MARKER_CALLS_H
 #define N64C_TEST_F3D_MARKER_CALLS_H
-#include "ui/n64c_hud.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

@@ -2,6 +2,7 @@
 #ifndef SYS_FRAME_RING_H
 #define SYS_FRAME_RING_H
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 /* The frames in flight of a render target that has no swapchain. A window's swapchain makes the frame loop wait, an

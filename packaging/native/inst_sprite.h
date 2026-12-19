@@ -23,6 +23,17 @@ uint8_t *inst_sprite_decode(const uint8_t *rom, size_t size, uint32_t resource_i
 uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame,
                                    int *width, int *height);
 
+/**
+ * Unpacks a resource block that may be an RNC1 or RNC2 stream. The stream's CRCs are checked.
+ *
+ * @param raw The block as the cartridge holds it.
+ * @param raw_size The block's length.
+ * @param allocated Receives the malloc'd unpacked bytes the caller frees, NULL when the block was not packed.
+ * @param out_size Receives the length of the returned bytes.
+ * @return The block's bytes: the unpacked copy, or raw itself when it is no RNC stream. NULL for a damaged stream.
+ */
+const uint8_t *inst_rnc_unpack_block(const uint8_t *raw, size_t raw_size, uint8_t **allocated, size_t *out_size);
+
 /* RNC header CRC-16 (reflected polynomial 0xA001, initial value 0). */
 uint16_t inst_rnc_crc16(const uint8_t *data, size_t size);
 

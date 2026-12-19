@@ -16,6 +16,18 @@ endif()
 add_test(NAME pack_format COMMAND test_pack_format)
 set_tests_properties(pack_format PROPERTIES LABELS unit)
 
+add_executable(test_world test_world.c "${format_root}/packaging/native/inst_world.c" "${format_root}/packaging/native/inst_sprite.c")
+target_include_directories(test_world PRIVATE "${format_root}")
+set_target_properties(test_world PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(test_world PRIVATE /W4 /WX)
+else()
+    target_compile_options(test_world PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+# The real ROM checks run when RAGE_DECOMP_ROM or the environment variable RAGE_TEST_ROM names a USA ROM, else they skip.
+add_test(NAME pack_world COMMAND test_world "${RAGE_DECOMP_ROM}")
+set_tests_properties(pack_world PROPERTIES LABELS unit SKIP_RETURN_CODE 77)
+
 foreach(name png texture)
     set(sources "${format_root}/packaging/native/inst_png.c")
     if(name STREQUAL "texture")

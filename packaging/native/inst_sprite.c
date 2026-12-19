@@ -302,10 +302,8 @@ static bool rnc2_unpack(const uint8_t *data, size_t packed_size, uint8_t *dst, s
     return out == out_end;
 }
 
-/* If raw begins with an RNC1/RNC2 header, unpacks it into *allocated (owned by caller) and returns
- * that pointer; otherwise returns raw unchanged with *allocated = NULL. Returns NULL on bad RNC. */
-static const uint8_t *maybe_unpack(const uint8_t *raw, size_t raw_size, uint8_t **allocated,
-                                   size_t *out_size) {
+const uint8_t *inst_rnc_unpack_block(const uint8_t *raw, size_t raw_size, uint8_t **allocated,
+                                     size_t *out_size) {
     *allocated = NULL;
     if (raw_size >= RNC_HEADER_BYTES && raw[0] == 'R' && raw[1] == 'N' && raw[2] == 'C' &&
         (raw[3] == 1 || raw[3] == 2)) {
@@ -341,7 +339,7 @@ uint8_t *inst_sprite_decode_bundle(const uint8_t *bundle, size_t size, int frame
         return NULL;
     uint8_t *owned = NULL;
     size_t len = 0;
-    const uint8_t *buf = maybe_unpack(bundle, size, &owned, &len);
+    const uint8_t *buf = inst_rnc_unpack_block(bundle, size, &owned, &len);
     if (!buf || len < 8) {
         free(owned);
         return NULL;
@@ -511,7 +509,7 @@ static uint8_t *decode_from_bank(const uint8_t *rom, size_t size, size_t bank, u
     /* Child 17: graphicsetTypes leaf { u32 stride(4), u32 count, u32 ids[count] }. */
     uint8_t *types_owned = NULL;
     size_t types_len = 0;
-    const uint8_t *types = maybe_unpack(rom + bank + off17, off17_end - off17, &types_owned, &types_len);
+    const uint8_t *types = inst_rnc_unpack_block(rom + bank + off17, off17_end - off17, &types_owned, &types_len);
     if (!types || types_len < 8u) {
         free(types_owned);
         return NULL;

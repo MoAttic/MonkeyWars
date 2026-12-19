@@ -457,6 +457,11 @@ void R_NativeBuildRelease(R_NativeBuild *build) {
     *build = (R_NativeBuild){0};
 }
 
+void R_NativeBuildSetLights(R_NativeBuild *build, const R_LightSet *lights) {
+    if (build)
+        build->lights = lights;
+}
+
 /* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
 static bool native_build_table(R_NativeBuild *build) {
     const uint64_t generation = R_RegistryGeneration();
@@ -530,7 +535,7 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
     /* A draw the backend cannot yet make faithfully refuses the whole list, before the list is touched. */
     for (size_t i = 0; i < count; ++i) {
         R_MaterialDef def;
-        if (!draws[i] || !R_ValidateNativeDraw(draws[i]) || draws[i]->use_guest_matrices || draws[i]->lit ||
+        if (!draws[i] || !R_ValidateNativeDraw(draws[i]) || draws[i]->use_guest_matrices || (draws[i]->lit && !build->lights) ||
             !R_MaterialFromHandle(draws[i]->material, &def))
             return false;
     }
@@ -599,6 +604,14 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
                              .batches = &build->batches[i],
                              .batch_count = 1};
         pass.has_mesh = true;
+        if (draw->lit) {
+            /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. */
+            pass.lit = true;
+            pass.weapon_pass = draw->weapon_pass;
+            memcpy(pass.model, draw->model, sizeof(pass.model));
+            pass.lights = build->lights;
+            pass.mesh.normals = draw->normals;
+        }
         pass.draw_states = &build->states[i];
         pass.draw_state_count = 1;
         if (!R_SubmitPass(list, &pass))

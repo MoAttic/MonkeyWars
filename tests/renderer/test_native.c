@@ -242,6 +242,58 @@ int main(void) {
         Test_Check(build.table == NULL && build.capacity == 0, "release leaves the build zeroed");
     }
 
+    /* Lit draws: a lit pass carries the model matrix, the normals and the frame's light set. Without a light set the
+     * builder refuses a lit draw, and a pass that asks for light it cannot have does not validate. */
+    {
+        R_Vertex lv[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+        const float ln[3][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+        const uint32_t li[3] = {0, 1, 2};
+        const R_MaterialHandle lit_material = R_RegisterMaterial(
+            &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+        R_NativeDraw ld;
+        R_NativeDrawInit(&ld);
+        ld.vertices = lv;
+        ld.vertex_count = 3;
+        ld.indices = li;
+        ld.index_count = 3;
+        ld.material = lit_material;
+        ld.normals = ln;
+        ld.lit = true;
+        ld.weapon_pass = true;
+        ld.model[12] = 5.0f;
+        const R_NativeDraw *lp[1] = {&ld};
+        const R_PointLight lamps[2] = {{{0, 0, 1}, 0.5f, {1, 1, 1}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f},
+                                       {{4, 0, 1}, 0.5f, {1, 0, 0}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f}};
+        const R_ShadowCaster blockers[1] = {{{0, 0, 0.5f}, 8.0f}};
+        const R_LightSet light_set = {.lights = lamps, .light_count = 2, .world_light_count = 1, .casters = blockers,
+                                      .caster_count = 1, .camera = {0, 0, 10}};
+        R_CommandList ll = {0};
+        R_NativeBuild lb = {0};
+        R_Begin(&ll, NULL);
+        Test_Check(!R_NativeBuildPasses(&ll, &lb, lp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && ll.pass_count == 0,
+                   "a lit draw is refused while the build has no light set");
+        R_NativeBuildSetLights(&lb, &light_set);
+        Test_Check(R_NativeBuildPasses(&ll, &lb, lp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && ll.pass_count == 1 &&
+                       R_Validate(&ll),
+                   "a lit draw builds once the build has a light set");
+        Test_Check(ll.passes[0].lit && ll.passes[0].weapon_pass && ll.passes[0].lights == &light_set &&
+                       ll.passes[0].mesh.normals == ln && ll.passes[0].model[12] == 5.0f,
+                   "the lit pass carries the model matrix, the normals, the weapon flag and the light set");
+        R_Pass bad = ll.passes[0];
+        bad.lights = NULL;
+        Test_Check(!R_ValidatePass(&bad), "a lit pass without lights does not validate");
+        bad = ll.passes[0];
+        bad.mesh.normals = NULL;
+        Test_Check(!R_ValidatePass(&bad), "a lit pass without normals does not validate");
+        R_LightSet crooked = light_set;
+        crooked.world_light_count = 3;
+        bad = ll.passes[0];
+        bad.lights = &crooked;
+        Test_Check(!R_ValidatePass(&bad), "more world lights than lights does not validate");
+        R_Free(&ll);
+        R_NativeBuildRelease(&lb);
+    }
+
     /* Resolution independence: the same draw on targets from a pixel to far past any display, with no table or size to
      * outgrow. Viewport and scissor scale linearly, and a scissor scaled past the pixel type is cut and not wrapped. */
     {

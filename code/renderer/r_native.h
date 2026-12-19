@@ -65,6 +65,8 @@ typedef struct {
     /* Applies the frame's dynamic point lights (n64c_lights.c) to the shaded colour, as the interpreter does. The
      * lights are in the space the model matrix writes. Needs normals. */
     bool lit;
+    /* A lit draw of the first person weapon: it is shaded by every light, with its own highlight. */
+    bool weapon_pass;
     /* Viewport and scissor in a design space of ref_width x ref_height with the origin at the top left, scaled to the
      * target surface at draw time. With ref_width 0 they are in surface pixels. A disabled viewport covers the
      * whole surface. */
@@ -108,6 +110,7 @@ typedef struct {
     R_Batch *batches;
     R_DrawState *states;
     size_t capacity;
+    const R_LightSet *lights; /* the frame's lights for lit draws, borrowed until the list is drawn */
     uint64_t generation;
     uint64_t epoch;
     size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */
@@ -121,6 +124,8 @@ typedef struct {
     R_Batch placeholder_batch;
 } R_NativeBuild;
 void R_NativeBuildRelease(R_NativeBuild *build);
+/* Sets the frame's lights. A lit draw is refused while none are set. Pass NULL to clear them. */
+void R_NativeBuildSetLights(R_NativeBuild *build, const R_LightSet *lights);
 /* Appends one pass per draw to the list, which must hold no mesh. The first pass of an empty list clears colour and
  * depth to clear when it is given. A draw the backend cannot make yet (the guest's own matrices, dynamic lights) or an
  * invalid draw refuses the whole call and leaves the list as it was. The draws are borrowed until the list is drawn. */

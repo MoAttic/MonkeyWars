@@ -36,44 +36,30 @@ echo "ci: game ABI and Clang diagnostics"
 oldest=""
 for sha in ${CI_COMMITS:-$(git rev-parse HEAD)}; do oldest=$sha; done
 abi_base=$(git rev-parse --verify -q "$oldest^" || echo FULL)
-changed=$(mktemp)
 units=$(mktemp)
-trap 'rm -f -- "$tmp" "$changed" "$units"' EXIT
-abi_mode=scripts
-if [ "$full" = 1 ] || [ "$abi_base" = FULL ]; then
-    abi_mode=full
-else
-    git diff --name-only --no-renames "$abi_base" -- > "$changed"
-    abi_mode=none
-    while IFS= read -r path; do
-        case $path in
-            tools/ci/abi.sh|tools/ci/abi.c|tools/ci/abi.awk|tools/ci/test-abi.sh) abi_mode=scripts; break ;;
-            code/game/*.h|code/*.h|shim/*.h|shim/boot/*.h) [ "$abi_mode" = scripts ] || abi_mode=full ;;
-            code/game/src/*.c) [ "$abi_mode" = none ] && abi_mode=units
-                printf '%s\n' "$path" >> "$units" ;;
-        esac
-    done < "$changed"
+trap 'rm -f -- "$tmp" "$units"' EXIT
+abi_mode=full
+if [ "$full" != 1 ] && [ "$abi_base" != FULL ]; then
+    selected=$(sh tools/ci/abi-select.sh "$abi_base")
+    abi_mode=$(printf '%s\n' "$selected" | sed -n 1p)
+    printf '%s\n' "$selected" | tail -n +2 > "$units"
+elif [ "$full" = 1 ]; then
+    abi_mode=scripts
 fi
 case $abi_mode in
     full|scripts)
-        if [ "$abi_mode" = full ] && [ "$full" != 1 ] && [ "$abi_base" != FULL ]; then
-            echo "ci: ABI full scan, a header changed"
+        if [ "$abi_mode" = scripts ]; then
+            sh tools/ci/test-abi.sh
+            sh tools/ci/test_abi_select.sh
         fi
-        if [ "$abi_mode" = scripts ] || [ "$full" = 1 ]; then sh tools/ci/test-abi.sh; fi
         N64C_PORT_DIR=shim/boot sh tools/ci/abi.sh code/game build/abi "$JOBS" ;;
     units)
-        # Units deleted by the change have no file to scan.
-        : > "$units.live"
-        while IFS= read -r path; do
-            if [ -f "$path" ]; then printf '%s\n' "$path" >> "$units.live"; fi
-        done < "$units"
-        if [ -s "$units.live" ]; then
-            echo "ci: ABI incremental scan of $(wc -l < "$units.live") changed game units"
-            N64C_PORT_DIR=shim/boot sh tools/ci/abi.sh code/game build/abi "$JOBS" "$units.live"
+        if [ -s "$units" ]; then
+            echo "ci: ABI incremental scan of $(wc -l < "$units") changed game units"
+            N64C_PORT_DIR=shim/boot sh tools/ci/abi.sh code/game build/abi "$JOBS" "$units"
         else
             echo "ci: ABI scan skipped, no game unit remains to scan"
-        fi
-        rm -f -- "$units.live" ;;
+        fi ;;
     none) echo "ci: ABI scan skipped, no game file changed" ;;
 esac
 

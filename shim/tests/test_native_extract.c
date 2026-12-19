@@ -631,6 +631,11 @@ static void more_combiners_extract(void)
     check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && fabsf(c[0] - 100.0f / 255.0f) < 0.01f &&
               fabsf(c[3] - 128.0f / 255.0f) < 0.01f,
           "a two cycle equation with a passing second cycle is modulate with the primitive alpha");
+    /* Black rgb with texel alpha times primitive alpha, the word of a shadow: modulate with black vertices. */
+    combiner_words(0xFCFF97FFu, 0xFFFFFE38u, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && c[0] == 0.0f && c[1] == 0.0f && c[2] == 0.0f &&
+              fabsf(c[3] - 128.0f / 255.0f) < 0.01f,
+          "black rgb with a texel alpha is modulate with black vertices");
     /* TEXEL1 is not modelled and stays guest */
     combiner_words(0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u, 0xFFFFFFFFu, true, prim, &ok, &def, c);
     check(!ok && refused_op == 0x102, "a combiner reading texel one is refused by state");

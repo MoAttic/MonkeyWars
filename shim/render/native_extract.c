@@ -231,8 +231,13 @@ static bool reduce(int a, int b, int c, int d, Reduced *out)
         return true;
     } else
         return false;
-    if (x == SRC_ZERO || y == SRC_ZERO || x == SRC_TEXEL_A || y == SRC_TEXEL_A)
+    if (x == SRC_TEXEL_A || y == SRC_TEXEL_A)
         return false;
+    if (x == SRC_ZERO || y == SRC_ZERO) { /* a product with zero, or the constant zero: black, or no alpha */
+        out->kind = RK_V;
+        out->src = SRC_ZERO;
+        return true;
+    }
     if (x == SRC_ONE) {
         x = y;
         y = SRC_ONE;
@@ -279,6 +284,11 @@ static bool combiner_of(const Ex *e, Combiner *out)
         out->mode = R_COMBINER_MODULATE;
         if (al.kind == RK_T)
             out->alpha_src = SRC_ONE;
+    } else if (rgb.kind == RK_V && rgb.src == SRC_ZERO && (al.kind == RK_TV || al.kind == RK_T)) {
+        /* Black rgb with a texel alpha (a shadow): modulate with black in the vertices keeps the texel alpha. */
+        out->mode = R_COMBINER_MODULATE;
+        if (al.kind == RK_T)
+            out->alpha_src = SRC_ONE;
     } else if (rgb.kind == RK_V && al.kind == RK_V)
         out->mode = R_COMBINER_UNTEXTURED;
     else if (rgb.kind == RK_T && (al.kind == RK_TV || al.kind == RK_T)) {
@@ -302,6 +312,8 @@ static float src_value(const Ex *e, int src, uint8_t shade, int channel)
         return (float)(e->prim >> (24 - 8 * channel) & 0xFFu) / 255.0f;
     case SRC_ENV:
         return (float)(e->env >> (24 - 8 * channel) & 0xFFu) / 255.0f;
+    case SRC_ZERO:
+        return 0.0f;
     default:
         return 1.0f;
     }

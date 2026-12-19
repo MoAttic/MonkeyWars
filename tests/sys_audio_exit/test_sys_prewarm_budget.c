@@ -44,6 +44,22 @@ int main(void) {
     check(sys_prewarm_tighter(0, 5) == 5 && sys_prewarm_tighter(5, 0) == 5, "a limit beats no limit");
     check(sys_prewarm_tighter(3, 5) == 3 && sys_prewarm_tighter(5, 3) == 3, "the smaller limit wins");
 
+    /* the limit is the process's memory plus what the system can still give, or the cgroup's if that is smaller */
+    check(sys_prewarm_limit(0, 100 * mib, 0) == 0, "nothing known is no limit");
+    check(sys_prewarm_limit(155 * mib, 100 * mib, 0) == 255 * mib, "the room is MemAvailable past what is used");
+    check(sys_prewarm_limit(155 * mib, 100 * mib, UINT64_MAX / 2) == 255 * mib, "a cgroup above that is not the limit");
+    check(sys_prewarm_limit(155 * mib, 100 * mib, 200 * mib) == 200 * mib, "a smaller cgroup limit is the limit");
+    check(sys_prewarm_limit(0, 100 * mib, 200 * mib) == 200 * mib, "a cgroup limit alone is the limit");
+    /* a container with a cgroup of max and 155 MiB available: states are made until 77 MiB are taken, about 20 */
+    unsigned made_lxc = 0;
+    rss = 100 * mib;
+    const uint64_t lxc_limit = sys_prewarm_limit(155 * mib, 100 * mib, 0);
+    while (made_lxc < 84 && sys_prewarm_may_continue(lxc_limit, 100 * mib, rss)) {
+        rss += 3984588u;
+        ++made_lxc;
+    }
+    check(made_lxc >= 18 && made_lxc <= 22 && rss - 100 * mib < 90 * mib, "a container with 155 MiB free stops near 20 states");
+
     if (failures)
         return EXIT_FAILURE;
     puts("sys_prewarm_budget: ok");

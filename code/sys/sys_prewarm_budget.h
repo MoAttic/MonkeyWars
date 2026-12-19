@@ -28,4 +28,13 @@ static inline uint64_t sys_prewarm_tighter(uint64_t a, uint64_t b) {
     return a < b ? a : b;
 }
 
+/* The limit for the prewarm from what the system says: `available` is the memory the system can still give (MemAvailable,
+ * which in a container is the container's own room after what it already uses), `used` the process's memory now and
+ * `cgroup` the smallest cgroup limit above it. The room is the available memory past what the process holds, and the
+ * limit is the smaller of that and the cgroup's. 0 for unknown in any of them. A container whose cgroup says max but whose
+ * meminfo is its own thus keeps to its own room. */
+static inline uint64_t sys_prewarm_limit(uint64_t available, uint64_t used, uint64_t cgroup) {
+    return sys_prewarm_tighter(cgroup, available ? used + available : 0);
+}
+
 #endif

@@ -1441,17 +1441,25 @@ static uint64_t cgroup_limit_file(const char *path) {
  * above it (a container or a service). 0 when the system does not say. */
 static uint64_t process_memory_limit_bytes(void) {
 #if defined(__linux__)
-    uint64_t limit = 0;
+    /* MemAvailable is the room the system (or the container's own meminfo) can still give, which MemTotal is not: a
+     * container already holds part of its total. MemTotal bounds only a system that does not report MemAvailable. */
+    uint64_t limit = 0, available = 0;
     FILE *info = fopen("/proc/meminfo", "r");
-    unsigned long long total_kib = 0;
-    if (info && fscanf(info, "MemTotal: %llu", &total_kib) == 1)
-        limit = (uint64_t)total_kib * 1024u;
+    char line[480];
+    while (info && fgets(line, sizeof line, info)) {
+        unsigned long long kib = 0;
+        if (sscanf(line, "MemAvailable: %llu", &kib) == 1)
+            available = (uint64_t)kib * 1024u;
+        else if (sscanf(line, "MemTotal: %llu", &kib) == 1)
+            limit = (uint64_t)kib * 1024u;
+    }
     if (info)
         (void)fclose(info);
+    if (available)
+        limit = 0;
     char path[512] = "";
     FILE *self = fopen("/proc/self/cgroup", "r");
     if (self) {
-        char line[480];
         while (fgets(line, sizeof line, self))
             if (!strncmp(line, "0::", 3)) {
                 line[strcspn(line, "\n")] = 0;
@@ -1468,7 +1476,7 @@ static uint64_t process_memory_limit_bytes(void) {
             break;
         *slash = 0;
     }
-    return limit;
+    return sys_prewarm_limit(available, process_rss_bytes(), limit);
 #else
     return 0;
 #endif

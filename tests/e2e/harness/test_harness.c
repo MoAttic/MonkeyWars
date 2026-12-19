@@ -2,7 +2,7 @@
 /* The scenario harness's pure parts (code/sys/n64/harness): the catalog against the cartridge's demo tables, the frame time
  * statistics and the floor policy, and the script player against a fake game that shows the screens a script waits on.
  *   test_harness <fps-floors.txt> <default scenario id>...
- * The ids are the ones tests/harness/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
+ * The ids are the ones tests/e2e/harness/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
  * must hold a floor for each gated one. */
 #include "harness_catalog.h"
 #include "match_bridge.h"

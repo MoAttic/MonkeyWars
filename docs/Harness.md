@@ -15,11 +15,14 @@ cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L harness --output-on-failure
 ```
 
+A slice without the full gate: `ninja -C <build> e2e-menus` builds only `ragewars_harness`, then runs the menu
+scenarios. Also `e2e-gameplay`, `e2e-aspect` and `e2e-resolution`.
+
 One scenario by hand:
 
 ```sh
 SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/ragewars_harness --harness split-4p-hopeless \
-  --harness-report split-4p-hopeless.json --harness-floors tests/harness/fps-floors.txt \
+  --harness-report split-4p-hopeless.json --harness-floors tests/e2e/harness/fps-floors.txt \
   --rom /path/to/your/rom.z64 --user-dir /tmp/harness-user --offscreen --no-dialog
 ```
 
@@ -104,5 +107,5 @@ after 45 seconds. `--harness-catalog` lists all twelve demos the cartridge can d
 
 ## The FPS floor policy
 
-`tests/harness/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run under its
+`tests/e2e/harness/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run under its
 floor fails. Floors only move up: a change that raises the measured minimum raises the floor with it.

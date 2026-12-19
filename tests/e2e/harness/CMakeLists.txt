@@ -30,6 +30,23 @@ foreach(level IN LISTS harness_level_slugs)
     endforeach()
 endforeach()
 
+# The e2e suite for the harness build: cmake/test_discovery.cmake adds it once every game target exists, and it has nothing
+# to run in a build with no ragewars_harness. Fast loop with no full gate:
+#   ninja -C <build> ragewars_harness      incremental build of the harness variant only
+#   ninja -C <build> e2e-menus             that build, then the menu slice (also e2e-gameplay, e2e-aspect, e2e-resolution)
+#   ctest --test-dir <build> -L e2e_menus  the slice alone, narrowed further by -R
+if(NOT TARGET ragewars_harness)
+    return()
+endif()
+# Slices of the default scenarios by what they exercise, as CTest labels e2e_menus and e2e_gameplay.
+set(harness_menu_scenarios menus charselect-4p-sweep pause-4p cheats-4p-random console-quickplay-2p-hopeless
+    console-quickplay-3p-cathedral)
+# Layer 2b, view: a menu run and a split screen match at unusual aspect ratios and at high resolution, as
+# <slug>:<width>x<height>. The picture size comes from the window, so these catch layout and scaling faults.
+set(harness_aspect_views ultrawide:2560x1080 superwide:5120x1440 four-three:1024x768 square:1000x1000 portrait:800x1280
+    tiny:320x240)
+set(harness_resolution_views fullhd:1920x1080 qhd:2560x1440 uhd4k:3840x2160 uhd8k:7680x4320)
+set(harness_view_scenarios menus split-2p-hopeless)
 add_executable(test_harness test_harness.c "${harness_dir}/harness_catalog.c" "${harness_dir}/harness_script.c"
     "${harness_dir}/harness_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c"
     "${PROJECT_SOURCE_DIR}/code/sys/n64/match_bridge.c")
@@ -53,7 +70,12 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_harness)
         add_test(NAME harness_${scenario} COMMAND ragewars_harness --harness ${scenario}
             --harness-report "${harness_work}/${scenario}.json" --harness-floors "${harness_floors}"
             --rom "${RAGE_DECOMP_ROM}" --user-dir "${harness_work}/user" --offscreen --no-dialog)
-        set_tests_properties(harness_${scenario} PROPERTIES LABELS "harness;image;slice" RUN_SERIAL ON TIMEOUT 120
+        if(scenario IN_LIST harness_menu_scenarios)
+            set(harness_slice e2e_menus)
+        else()
+            set(harness_slice e2e_gameplay)
+        endif()
+        set_tests_properties(harness_${scenario} PROPERTIES LABELS "harness;image;slice;${harness_slice}" RUN_SERIAL ON TIMEOUT 120
             ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED harness_work)
         list(APPEND harness_runs harness_${scenario})
     endforeach()
@@ -79,6 +101,38 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_harness)
             --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle-${scenario}.txt" --work "${harness_work}/sched-oracle-${scenario}")
         set_tests_properties(harness_sched_oracle_${scenario} PROPERTIES LABELS "harness;image" RUN_SERIAL ON TIMEOUT 300
             FIXTURES_REQUIRED harness_work)
+    endforeach()
+    # Layer 2b: the views. No frame floor applies, because the floors are set for the default window.
+    set(harness_shot_dirs)
+    foreach(kind aspect resolution)
+        foreach(view IN LISTS harness_${kind}_views)
+            string(REPLACE ":" ";" parts "${view}")
+            list(GET parts 0 slug)
+            list(GET parts 1 size)
+            string(REPLACE "x" ";" dims "${size}")
+            list(GET dims 0 width)
+            list(GET dims 1 height)
+            foreach(scenario IN LISTS harness_view_scenarios)
+                set(name view_${kind}_${scenario}_${slug})
+                list(APPEND harness_shot_dirs "${harness_work}/${name}")
+                add_test(NAME ${name} COMMAND ragewars_harness --harness ${scenario}
+                    --harness-report "${harness_work}/${name}.json" --harness-shots "${harness_work}/${name}"
+                    --rom "${RAGE_DECOMP_ROM}" --user-dir "${harness_work}/user" --offscreen --no-dialog
+                    +set r_windowWidth ${width} +set r_windowHeight ${height})
+                set_tests_properties(${name} PROPERTIES LABELS "harness;image;e2e_${kind}" RUN_SERIAL ON TIMEOUT 300
+                    ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy" FIXTURES_REQUIRED harness_work)
+            endforeach()
+        endforeach()
+    endforeach()
+    # The harness writes shots into folders it does not create.
+    add_test(NAME harness_view_dirs COMMAND "${CMAKE_COMMAND}" -E make_directory ${harness_shot_dirs})
+    set_tests_properties(harness_view_dirs PROPERTIES LABELS "harness;image" FIXTURES_SETUP harness_work
+        FIXTURES_REQUIRED harness_clean)
+    # One target per slice: build only the harness variant, then run just that slice.
+    foreach(slice menus gameplay aspect resolution)
+        add_custom_target(e2e-${slice}
+            COMMAND "${CMAKE_CTEST_COMMAND}" --test-dir "${PROJECT_BINARY_DIR}" -L e2e_${slice} --output-on-failure
+            DEPENDS ragewars_harness USES_TERMINAL)
     endforeach()
     # After every run, passed or not: the table and summary.json of their reports.
     add_test(NAME harness_summary COMMAND ragewars_harness --harness-summary "${harness_work}")

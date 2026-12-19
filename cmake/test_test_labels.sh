@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Verify every CTest declared across CMake files carries a label run by tools/ci/check.sh, or one of the layer labels
-# slice and permutation, which the default gate does not run (tests/harness/CMakeLists.txt).
+# slice and permutation, which the default gate does not run (tests/e2e/harness/CMakeLists.txt).
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)

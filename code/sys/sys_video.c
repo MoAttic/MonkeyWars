@@ -71,13 +71,21 @@ static bool claimed;
 static bool has_frame;
 static R_RenderStats last_stats;
 static bool has_stats;
+static char last_error[512];
 static bool video_fail(const char *stage) {
     char message[512];
     const char *detail = SDL_GetError();
     (void)snprintf(message, sizeof(message), "video: %s: %s", stage,
                    detail && *detail ? detail : "no SDL error detail");
     Sys_Log(message);
+    (void)snprintf(last_error, sizeof(last_error), "%s", message);
     return false;
+}
+void Sys_GetLastError(char *buffer, size_t size) {
+    if (!buffer || !size)
+        return;
+    (void)snprintf(buffer, size, "%s", last_error);
+    last_error[0] = '\0';
 }
 static bool submit_after_acquire_failed(SDL_GPUCommandBuffer *buffer, const char *stage) {
     (void)video_fail(stage);
@@ -524,6 +532,13 @@ static bool create_default_white(void) {
     return true;
 }
 
+static Sys_AudioDeviceHook audio_device_hook;
+static void *audio_device_context;
+void Sys_SetAudioDeviceHook(Sys_AudioDeviceHook hook, void *context) {
+    audio_device_hook = hook;
+    audio_device_context = context;
+}
+
 static void lifecycle_fire(Sys_LifecycleEvent event) {
     ++lifecycle_epoch;
     if (lifecycle_hook)
@@ -542,6 +557,16 @@ static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         SDL_SetAtomicInt(&window_paused, 0);
+        break;
+    case SDL_EVENT_AUDIO_DEVICE_ADDED:
+    case SDL_EVENT_AUDIO_DEVICE_REMOVED:
+    case SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED:
+        if (audio_device_hook && !event->adevice.recording)
+            audio_device_hook(audio_device_context,
+                              event->type == SDL_EVENT_AUDIO_DEVICE_ADDED     ? SYS_AUDIO_DEVICE_ADDED
+                              : event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED ? SYS_AUDIO_DEVICE_REMOVED
+                                                                              : SYS_AUDIO_DEVICE_CHANGED,
+                              (uint32_t)event->adevice.which);
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
         SDL_SetAtomicInt(&window_paused, 1);
@@ -977,7 +1002,7 @@ static bool render_masked(const R_CommandList *commands) {
                 const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
                 const float scale_s = shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
                 const float scale_t = shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
-                float uniforms[52] = {
+                float uniforms[56] = {
                     state.alpha_cutoff,
                     (float)state.alpha_compare,
                     p_desc->fog.near_plane,
@@ -1010,6 +1035,8 @@ static bool render_masked(const R_CommandList *commands) {
                 memcpy(uniforms + 32, state.env_color, sizeof(state.env_color));
                 for (size_t k = 0; k < R_COMBINE_SLOTS; ++k)
                     uniforms[36 + k] = (float)state.combine[k];
+                memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
+                uniforms[55] = state.tint_amount;
                 SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
                 SDL_BindGPUGraphicsPipeline(pass, pipeline);
                 SDL_GPUTexture *white_tex = resources.white ? resources.white : default_white;
@@ -1307,6 +1334,121 @@ void Sys_SetLifecycleHook(Sys_LifecycleHook hook, void *context) {
 }
 uint64_t Sys_LifecycleEpoch(void) { return lifecycle_epoch; }
 
+bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer, size_t renderer_size,
+                     char *adapter, size_t adapter_size) {
+    if (sys_headless || !sys_window || !count)
+        return false;
+    int total = 0;
+    SDL_DisplayID *displays = SDL_GetDisplays(&total);
+    if (!displays)
+        return video_fail("list displays");
+    const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+    *count = (size_t)total;
+    for (int i = 0; monitors && (size_t)i < capacity && i < total; ++i) {
+        Sys_MonitorInfo *m = &monitors[i];
+        *m = (Sys_MonitorInfo){0};
+        const char *name = SDL_GetDisplayName(displays[i]);
+        (void)snprintf(m->name, sizeof(m->name), "%s", name ? name : "");
+        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(displays[i]);
+        if (mode) {
+            m->width = mode->w > 0 ? (uint32_t)mode->w : 0u;
+            m->height = mode->h > 0 ? (uint32_t)mode->h : 0u;
+            m->refresh_hz = mode->refresh_rate;
+        }
+        m->primary = displays[i] == primary;
+    }
+    SDL_free(displays);
+    if (renderer && renderer_size) {
+        const char *driver = device ? SDL_GetGPUDeviceDriver(device) : NULL;
+        (void)snprintf(renderer, renderer_size, "%s", driver ? driver : "");
+    }
+    if (adapter && adapter_size)
+        adapter[0] = '\0'; /* SDL_GPU names no adapter */
+    return true;
+}
+
+bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size) {
+    if (error && error_size)
+        error[0] = '\0';
+    bool ok = true;
+    if (!request || sys_headless || !sys_window) {
+        (void)snprintf(last_error, sizeof(last_error), "video: apply display: no window");
+        ok = false;
+    } else if (request->scale != 0.0f && (!isfinite(request->scale) || request->scale < 0.0f || request->scale > 1024.0f)) {
+        (void)snprintf(last_error, sizeof(last_error), "video: apply display: scale out of range");
+        ok = false;
+    }
+    if (ok) {
+        const bool was_fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
+        int old_w = 0, old_h = 0;
+        (void)SDL_GetWindowSize(sys_window, &old_w, &old_h);
+        const float old_scale = render_scale;
+        const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
+        /* A window size only takes while windowed, so leave fullscreen first and enter it last. */
+        ok = SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window);
+        if (ok && request->width && request->height)
+            ok = request->width <= INT32_MAX && request->height <= INT32_MAX &&
+                 SDL_SetWindowSize(sys_window, (int)request->width, (int)request->height) && SDL_SyncWindow(sys_window);
+        if (ok && request->fullscreen)
+            ok = SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);
+        if (!ok)
+            (void)video_fail("apply display window");
+        if (ok && request->scale != 0.0f) {
+            render_scale = request->scale;
+            fixed_width = fixed_height = 0;
+        }
+        /* Make the render target the new state asks for now, so a size the device cannot make fails here. */
+        uint32_t pixel_w = 0, pixel_h = 0, target_w = 0, target_h = 0;
+        if (ok && device && Sys_VideoSize(&pixel_w, &pixel_h))
+            ok = render_size_for(pixel_w, pixel_h, &target_w, &target_h) ? ensure_target(target_w, target_h)
+                                                                         : video_fail("apply display render size");
+        if (!ok) {
+            render_scale = old_scale;
+            fixed_width = old_fixed_w;
+            fixed_height = old_fixed_h;
+            (void)SDL_SetWindowFullscreen(sys_window, false);
+            (void)SDL_SyncWindow(sys_window);
+            if (old_w > 0 && old_h > 0) {
+                (void)SDL_SetWindowSize(sys_window, old_w, old_h);
+                (void)SDL_SyncWindow(sys_window);
+            }
+            if (was_fullscreen) {
+                (void)SDL_SetWindowFullscreen(sys_window, true);
+                (void)SDL_SyncWindow(sys_window);
+            }
+        }
+    }
+    if (!ok && error && error_size)
+        (void)snprintf(error, error_size, "%s", last_error);
+    if (applied_scale)
+        *applied_scale = render_scale;
+    return ok;
+}
+
+/* Shows the last rendered target again, as a new swapchain frame, without drawing any pass. */
+static bool present_masked(void) {
+    if (sys_headless || !device || !claimed || !has_frame || !color_target)
+        return false;
+    SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
+    if (!buffer)
+        return video_fail("acquire GPU command buffer for present");
+    SDL_GPUTexture *swapchain = NULL;
+    uint32_t width = 0, height = 0;
+    if (!SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)) {
+        (void)SDL_CancelGPUCommandBuffer(buffer);
+        return video_fail("acquire swapchain texture for present");
+    }
+    if (swapchain) {
+        const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = target_width, .h = target_height},
+                                      .destination = {.texture = swapchain, .w = width, .h = height},
+                                      .load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                      .filter = (target_width == width && target_height == height) ? SDL_GPU_FILTER_NEAREST
+                                                                                                    : SDL_GPU_FILTER_LINEAR};
+        SDL_BlitGPUTexture(buffer, &blit);
+    }
+    return SDL_SubmitGPUCommandBuffer(buffer) || video_fail("submit present");
+}
+
 bool Sys_ArmCapture(void) {
     if (sys_headless || !device || armed_download)
         return false;
@@ -1453,6 +1595,14 @@ bool Sys_VideoInit(const char *title, int width, int height) {
     fenv_t saved;
     const bool held = feholdexcept(&saved) == 0;
     const bool ok = video_init_masked(title, width, height);
+    if (held)
+        (void)fesetenv(&saved);
+    return ok;
+}
+bool Sys_Present(void) {
+    fenv_t saved;
+    const bool held = feholdexcept(&saved) == 0;
+    const bool ok = present_masked();
     if (held)
         (void)fesetenv(&saved);
     return ok;

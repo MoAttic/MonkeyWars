@@ -137,6 +137,37 @@ typedef struct {
     bool paused;             /* the window is minimized or lost focus */
 } Sys_DisplayInfo;
 bool Sys_GetDisplayInfo(Sys_DisplayInfo *info);
+/* The text of the last Sys video failure, which a caller shows when a call returns false. Empty when none failed since
+ * the last read. Copied and cut to size, always terminated. */
+void Sys_GetLastError(char *buffer, size_t size);
+/* Output topology. monitors is a caller array of capacity entries. count gets the number of monitors there are, which may
+ * exceed capacity, and only the first capacity are written. renderer and adapter are strings the caller sizes. SDL_GPU
+ * names no adapter, so on Vulkan adapter is empty and renderer is the driver name. Either string may be NULL. */
+typedef struct {
+    char name[128];
+    uint32_t width, height;
+    float refresh_hz;
+    bool primary;
+} Sys_MonitorInfo;
+bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer, size_t renderer_size,
+                     char *adapter, size_t adapter_size);
+/* One step display change. Fullscreen, a window size (zero keeps the current one) and a render scale (zero keeps it) are
+ * applied together. On any failure the window, its size, fullscreen state and render scale go back to what they were,
+ * the error text says why, and the call returns false. applied_scale gets the render scale now in force. The new render
+ * target is made before the change is kept, so a size the device cannot make fails here and not in the next frame. */
+typedef struct {
+    bool fullscreen;
+    uint32_t width, height;
+    float scale;
+} Sys_DisplayRequest;
+bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size);
+/* Playback device changes: a device added, removed, or its format (including the default's) changed. The hook runs on the
+ * thread SDL raises the event on, so it only records and returns. */
+typedef enum { SYS_AUDIO_DEVICE_ADDED, SYS_AUDIO_DEVICE_REMOVED, SYS_AUDIO_DEVICE_CHANGED } Sys_AudioDeviceEvent;
+typedef void (*Sys_AudioDeviceHook)(void *context, Sys_AudioDeviceEvent event, uint32_t device);
+void Sys_SetAudioDeviceHook(Sys_AudioDeviceHook hook, void *context);
+/* Shows the last rendered frame again without drawing it, for a repeated frame. False when no frame was rendered. */
+bool Sys_Present(void);
 bool Sys_SetMonitor(uint32_t monitor);
 /* The window's lifecycle: the hook runs on suspend, resume, surface loss and surface recreate with the epoch, which grows
  * on each, so a caller rebuilds what it holds on the GPU. */

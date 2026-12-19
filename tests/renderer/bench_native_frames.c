@@ -88,7 +88,8 @@ int main(int argc, char **argv) {
     }
     R_NativeBuild build = {0};
     uint64_t *cpu_ns = malloc(frames * sizeof(*cpu_ns));
-    if (!cpu_ns)
+    uint64_t *render_ns = malloc(frames * sizeof(*render_ns)), *build_ns = malloc(frames * sizeof(*build_ns));
+    if (!cpu_ns || !render_ns || !build_ns)
         return EXIT_FAILURE;
     const float clear[4] = {0, 0, 0, 1};
     uint64_t run_start = 0;
@@ -103,7 +104,12 @@ int main(int argc, char **argv) {
             R_Mesh resources = R_NativeBuildResources(&build);
             ok = Sys_UpdateRenderResources(&resources, build.first_new);
         }
+        const uint64_t render_start = Sys_Nanoseconds();
         ok = ok && Sys_Render(&list);
+        if (f >= 5u) {
+            render_ns[f - 5u] = Sys_Nanoseconds() - render_start;
+            build_ns[f - 5u] = render_start - start;
+        }
         R_Free(&list);
         if (!ok) {
             fprintf(stderr, "frame %zu failed\n", f);
@@ -124,6 +130,18 @@ int main(int argc, char **argv) {
         if (cpu_ns[f] > worst)
             worst = cpu_ns[f];
     }
+    /* The five slowest frames, by index, with where the time went: building the passes or Sys_Render. */
+    for (int k = 0; k < 5; ++k) {
+        size_t at = 0;
+        for (size_t f = 1; f < frames; ++f)
+            if (cpu_ns[f] > cpu_ns[at])
+                at = f;
+        printf("slow frame %zu: %.2f ms (build %.2f ms, Sys_Render %.2f ms)\n", at, (double)cpu_ns[at] / 1e6,
+               (double)build_ns[at] / 1e6, (double)render_ns[at] / 1e6);
+        cpu_ns[at] = 0;
+    }
+    for (size_t f = 0; f < frames; ++f)
+        cpu_ns[f] = cpu_ns[f] ? cpu_ns[f] : build_ns[f] + render_ns[f];
     qsort(cpu_ns, frames, sizeof(*cpu_ns), compare_u64);
     const uint64_t p99 = cpu_ns[(frames * 99u) / 100u];
     printf("bench players=%u quads=%zu frames=%zu target=%ux%u\n", players, quads, frames, w, h);

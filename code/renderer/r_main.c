@@ -148,6 +148,11 @@ bool R_ValidateDrawState(const R_DrawState *state) {
     for (size_t i = 0; i < 4; ++i)
         if (!isfinite(state->prim_color[i]) || !isfinite(state->env_color[i]))
             return false;
+    for (size_t i = 0; i < 3; ++i)
+        if (!isfinite(state->tint_color[i]))
+            return false;
+    if (!isfinite(state->tint_amount) || state->tint_amount < 0.0f || state->tint_amount > 1.0f)
+        return false;
     return state->cull_mode <= R_CULL_BACK && state->blend_mode <= R_BLEND_SCREEN &&
            state->tile_shift_s <= 15u && state->tile_shift_t <= 15u &&
            state->alpha_compare <= R_ALPHA_COMPARE_DITHER && isfinite(state->alpha_cutoff) &&

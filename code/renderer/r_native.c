@@ -190,12 +190,16 @@ static uint64_t material_hash(const R_MaterialDef *def) {
     }
     for (size_t i = 0; i < R_COMBINE_SLOTS; ++i)
         hash = fnv_u32(hash, s->combine[i]);
+    for (size_t i = 0; i < 3; ++i)
+        hash = fnv_float(hash, s->tint_color[i]);
+    hash = fnv_float(hash, s->tint_amount);
     return hash;
 }
 
 static bool material_equal(const R_MaterialDef *a, const R_MaterialDef *b) {
     if (a->state.tile_shift_s != b->state.tile_shift_s || a->state.tile_shift_t != b->state.tile_shift_t ||
-        a->state.two_cycle != b->state.two_cycle ||
+        a->state.two_cycle != b->state.two_cycle || a->state.tint_amount != b->state.tint_amount ||
+        memcmp(a->state.tint_color, b->state.tint_color, sizeof(a->state.tint_color)) ||
         memcmp(a->state.prim_color, b->state.prim_color, sizeof(a->state.prim_color)) ||
         memcmp(a->state.env_color, b->state.env_color, sizeof(a->state.env_color)) ||
         memcmp(a->state.combine, b->state.combine, sizeof(a->state.combine)))
@@ -357,6 +361,10 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
         !isfinite(draw->ref_width) || !isfinite(draw->ref_height) || draw->ref_width < 0.0f ||
         draw->ref_height < 0.0f || (draw->ref_width > 0.0f) != (draw->ref_height > 0.0f) ||
         !R_ValidateViewport(&draw->viewport) || !R_ValidateFog(&draw->fog))
+        return false;
+    if (draw->override_colors &&
+        (!finite_all(draw->prim_color, 4) || !finite_all(draw->env_color, 4) || !finite_all(draw->tint_color, 3) ||
+         !isfinite(draw->tint_amount) || draw->tint_amount < 0.0f || draw->tint_amount > 1.0f))
         return false;
     if (draw->scissor.enabled && (!draw->scissor.width || !draw->scissor.height))
         return false;
@@ -606,6 +614,12 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
                                            .alpha_mode = R_ALPHA_OPAQUE,
                                            .alpha_cutoff = def.state.alpha_cutoff};
         build->states[i] = def.state;
+        if (draw->override_colors) {
+            memcpy(build->states[i].prim_color, draw->prim_color, sizeof(draw->prim_color));
+            memcpy(build->states[i].env_color, draw->env_color, sizeof(draw->env_color));
+            memcpy(build->states[i].tint_color, draw->tint_color, sizeof(draw->tint_color));
+            build->states[i].tint_amount = draw->tint_amount;
+        }
         build->batches[i] = (R_Batch){.first_index = 0, .index_count = (uint32_t)draw->index_count,
                                       .material_index = 0, .draw_state_index = 0};
         pass.mesh = (R_Mesh){.vertices = draw->vertices,

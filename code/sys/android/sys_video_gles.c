@@ -58,6 +58,10 @@ static size_t pass_scratch_capacity;
 /* The GLSL ES source is written as plain text and turned into a string here. A comma in it is fine. No preprocessor line
  * can sit in it, so the version line is added in front. */
 #define GLSL(...) #__VA_ARGS__
+/* The fragment shader is one string longer than the 4095 characters ISO C promises. Every GLES3 driver and both
+ * compilers this builds with take a far longer one, so the pedantic length warning is off for these two definitions. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Woverlength-strings"
 
 static const char *const vertex_source = "#version 300 es\n" GLSL(
     layout(location = 0) in vec3 position;
@@ -116,7 +120,7 @@ static const char *const fragment_source = "#version 300 es\n" GLSL(
     uniform sampler2D color_texture;
     uniform sampler2D light_data;
     uniform sampler2D caster_data;
-    uniform vec4 material[13];
+    uniform vec4 material[14];
     out vec4 output_color;
     vec4 fetch_light(sampler2D s, int i) { return texelFetch(s, ivec2(i & 1023, i >> 10), 0); }
     vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return texture(color_texture, coord - off / size); }
@@ -351,6 +355,7 @@ static const char *const fragment_source = "#version 300 es\n" GLSL(
         } else {
             shaded = combine_n64(tex, vertex_color);
         }
+        shaded.rgb = mix(shaded.rgb, material[13].rgb, material[13].a);
         if (material[0].y > 0.5) {
             if (material[0].y < 1.5) {
                 if (shaded.a < material[0].x) discard;
@@ -379,14 +384,29 @@ static const char *const fragment_source = "#version 300 es\n" GLSL(
         }
         output_color = shaded;
     });
+#pragma GCC diagnostic pop
 
+static char last_error[512];
 static bool video_fail(const char *stage) {
     char message[512];
     const char *detail = SDL_GetError();
     (void)snprintf(message, sizeof(message), "video: %s: %s (gl 0x%x)", stage,
                    detail && *detail ? detail : "no SDL error detail", (unsigned)glGetError());
     Sys_Log(message);
+    (void)snprintf(last_error, sizeof(last_error), "%s", message);
     return false;
+}
+void Sys_GetLastError(char *buffer, size_t size) {
+    if (!buffer || !size)
+        return;
+    (void)snprintf(buffer, size, "%s", last_error);
+    last_error[0] = '\0';
+}
+static Sys_AudioDeviceHook audio_device_hook;
+static void *audio_device_context;
+void Sys_SetAudioDeviceHook(Sys_AudioDeviceHook hook, void *hook_context) {
+    audio_device_hook = hook;
+    audio_device_context = hook_context;
 }
 static GLuint compile(GLenum type, const char *source) {
     GLuint shader = glCreateShader(type);
@@ -559,6 +579,16 @@ static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     case SDL_EVENT_WINDOW_RESTORED:
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         SDL_SetAtomicInt(&window_paused, 0);
+        break;
+    case SDL_EVENT_AUDIO_DEVICE_ADDED:
+    case SDL_EVENT_AUDIO_DEVICE_REMOVED:
+    case SDL_EVENT_AUDIO_DEVICE_FORMAT_CHANGED:
+        if (audio_device_hook && !event->adevice.recording)
+            audio_device_hook(audio_device_context,
+                              event->type == SDL_EVENT_AUDIO_DEVICE_ADDED     ? SYS_AUDIO_DEVICE_ADDED
+                              : event->type == SDL_EVENT_AUDIO_DEVICE_REMOVED ? SYS_AUDIO_DEVICE_REMOVED
+                                                                              : SYS_AUDIO_DEVICE_CHANGED,
+                              (uint32_t)event->adevice.which);
         break;
     case SDL_EVENT_WILL_ENTER_BACKGROUND:
         SDL_SetAtomicInt(&window_paused, 1);
@@ -936,7 +966,7 @@ static bool render_masked(const R_CommandList *commands) {
             const uint32_t shift_s = state.tile_shift_s, shift_t = state.tile_shift_t;
             const float scale_s = shift_s == 0 ? 1.0f : shift_s <= 10 ? ldexpf(1.0f, -(int)shift_s) : ldexpf(1.0f, 16 - (int)shift_s);
             const float scale_t = shift_t == 0 ? 1.0f : shift_t <= 10 ? ldexpf(1.0f, -(int)shift_t) : ldexpf(1.0f, 16 - (int)shift_t);
-            float uniforms[52] = {state.alpha_cutoff, (float)state.alpha_compare, p_desc->fog.near_plane, p_desc->fog.far_plane,
+            float uniforms[56] = {state.alpha_cutoff, (float)state.alpha_compare, p_desc->fog.near_plane, p_desc->fog.far_plane,
                                   p_desc->fog.color[0], p_desc->fog.color[1], p_desc->fog.color[2], fog_mode_flag,
                                   (float)state.combiner_mode, three_point, state.glyph_shadow_strength, 0.0f,
                                   light_set ? 1.0f : 0.0f, 0.0f, 0.0f, light_set && p_desc->weapon_pass ? 1.0f : 0.0f,
@@ -949,7 +979,9 @@ static bool render_masked(const R_CommandList *commands) {
             memcpy(uniforms + 32, state.env_color, sizeof(state.env_color));
             for (size_t k = 0; k < R_COMBINE_SLOTS; ++k)
                 uniforms[36 + k] = (float)state.combine[k];
-            glUniform4fv(u_material, 13, uniforms);
+            memcpy(uniforms + 52, state.tint_color, sizeof(state.tint_color));
+            uniforms[55] = state.tint_amount;
+            glUniform4fv(u_material, 14, uniforms);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, material->texture_index == R_TEXTURE_NONE ? white_texture
                                                                                     : textures[material->texture_index]);
@@ -1058,6 +1090,110 @@ bool Sys_CaptureFrame(const char *path) {
         ok = false;
     SDL_free(rgb);
     return ok;
+}
+
+bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer, size_t renderer_size,
+                     char *adapter, size_t adapter_size) {
+    if (sys_headless || !sys_window || !count)
+        return false;
+    int total = 0;
+    SDL_DisplayID *displays = SDL_GetDisplays(&total);
+    if (!displays)
+        return video_fail("list displays");
+    const SDL_DisplayID primary = SDL_GetPrimaryDisplay();
+    *count = (size_t)total;
+    for (int i = 0; monitors && (size_t)i < capacity && i < total; ++i) {
+        Sys_MonitorInfo *m = &monitors[i];
+        *m = (Sys_MonitorInfo){0};
+        const char *name = SDL_GetDisplayName(displays[i]);
+        (void)snprintf(m->name, sizeof(m->name), "%s", name ? name : "");
+        const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(displays[i]);
+        if (mode) {
+            m->width = mode->w > 0 ? (uint32_t)mode->w : 0u;
+            m->height = mode->h > 0 ? (uint32_t)mode->h : 0u;
+            m->refresh_hz = mode->refresh_rate;
+        }
+        m->primary = displays[i] == primary;
+    }
+    SDL_free(displays);
+    if (renderer && renderer_size)
+        (void)snprintf(renderer, renderer_size, "%s", context ? (const char *)glGetString(GL_VERSION) : "");
+    if (adapter && adapter_size)
+        (void)snprintf(adapter, adapter_size, "%s", context ? (const char *)glGetString(GL_RENDERER) : "");
+    return true;
+}
+
+bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size) {
+    if (error && error_size)
+        error[0] = '\0';
+    bool ok = true;
+    if (!request || sys_headless || !sys_window) {
+        (void)snprintf(last_error, sizeof(last_error), "video: apply display: no window");
+        ok = false;
+    } else if (request->scale != 0.0f && (!isfinite(request->scale) || request->scale < 0.0f || request->scale > 1024.0f)) {
+        (void)snprintf(last_error, sizeof(last_error), "video: apply display: scale out of range");
+        ok = false;
+    }
+    if (ok) {
+        const bool was_fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
+        int old_w = 0, old_h = 0;
+        (void)SDL_GetWindowSize(sys_window, &old_w, &old_h);
+        const float old_scale = render_scale;
+        const uint32_t old_fixed_w = fixed_width, old_fixed_h = fixed_height;
+        ok = SDL_SetWindowFullscreen(sys_window, false) && SDL_SyncWindow(sys_window);
+        if (ok && request->width && request->height)
+            ok = request->width <= INT32_MAX && request->height <= INT32_MAX &&
+                 SDL_SetWindowSize(sys_window, (int)request->width, (int)request->height) && SDL_SyncWindow(sys_window);
+        if (ok && request->fullscreen)
+            ok = SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);
+        if (!ok)
+            (void)video_fail("apply display window");
+        if (ok && request->scale != 0.0f) {
+            render_scale = request->scale;
+            fixed_width = fixed_height = 0;
+        }
+        uint32_t pixel_w = 0, pixel_h = 0, target_w = 0, target_h = 0;
+        if (ok && context && Sys_VideoSize(&pixel_w, &pixel_h))
+            ok = render_size_for(pixel_w, pixel_h, &target_w, &target_h) && target_w <= INT32_MAX && target_h <= INT32_MAX
+                     ? ensure_target((int)target_w, (int)target_h)
+                     : video_fail("apply display render size");
+        if (!ok) {
+            render_scale = old_scale;
+            fixed_width = old_fixed_w;
+            fixed_height = old_fixed_h;
+            (void)SDL_SetWindowFullscreen(sys_window, false);
+            (void)SDL_SyncWindow(sys_window);
+            if (old_w > 0 && old_h > 0) {
+                (void)SDL_SetWindowSize(sys_window, old_w, old_h);
+                (void)SDL_SyncWindow(sys_window);
+            }
+            if (was_fullscreen) {
+                (void)SDL_SetWindowFullscreen(sys_window, true);
+                (void)SDL_SyncWindow(sys_window);
+            }
+        }
+    }
+    if (!ok && error && error_size)
+        (void)snprintf(error, error_size, "%s", last_error);
+    if (applied_scale)
+        *applied_scale = render_scale;
+    return ok;
+}
+
+/* Shows the last rendered target again without drawing any pass. */
+bool Sys_Present(void) {
+    if (sys_headless || !context || !has_frame || !target_fbo)
+        return false;
+    int window_width = 0, window_height = 0;
+    if (!SDL_GetWindowSizeInPixels(sys_window, &window_width, &window_height) || window_width < 1 || window_height < 1)
+        return video_fail("window size");
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glViewport(0, 0, window_width, window_height);
+    glBlitFramebuffer(0, 0, target_width, target_height, 0, 0, window_width, window_height, GL_COLOR_BUFFER_BIT,
+                      (target_width == window_width && target_height == window_height) ? GL_NEAREST : GL_LINEAR);
+    glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+    return SDL_GL_SwapWindow(sys_window) || video_fail("swap window");
 }
 
 bool Sys_ArmCapture(void) {

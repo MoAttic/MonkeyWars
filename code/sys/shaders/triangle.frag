@@ -26,6 +26,7 @@ layout(set = 3, binding = 0, std140) uniform Material {
     vec4 prim_color;
     vec4 env_color;
     vec4 comb[4];     /* the N64 combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
+    vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
 } material;
 layout(location = 0) out vec4 output_color;
 /* The N64's three point filter, as the interpreter has it. The sampler is by point when this runs. */
@@ -276,6 +277,7 @@ void main() {
     } else {
         shaded = combine_n64(tex, vertex_color);
     }
+    shaded.rgb = mix(shaded.rgb, material.tint.rgb, material.tint.a);
     if (material.parameters.y > 0.5) {
         if (material.parameters.y < 1.5) {
             if (shaded.a < material.parameters.x)

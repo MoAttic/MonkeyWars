@@ -128,6 +128,10 @@ typedef struct {
     float env_color[4];
     uint32_t combine[R_COMBINE_SLOTS]; /* R_CombinerInput per R_COMBINE_SLOT */
     bool two_cycle;                    /* run the second cycle too, which reads the first as COMBINED */
+    /* A constant tint after the combiner and before the blend: rgb = mix(rgb, tint_color, tint_amount). The amount is 0
+     * to 1 and zero leaves the colour. It has no depth or resolution term, and the alpha is untouched. */
+    float tint_color[3];
+    float tint_amount;
 } R_DrawState;
 typedef struct {
     uint32_t first_index;

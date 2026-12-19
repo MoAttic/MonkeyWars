@@ -74,6 +74,14 @@ typedef struct {
     float ref_height;
     R_Viewport viewport;
     R_Scissor scissor;
+    /* Per draw colour constants for an animated combiner. With override_colors set they replace the material's primitive
+     * colour, environment colour and tint for this draw only. They are not part of the material, so a colour that changes
+     * every frame registers no new material. Keep the material's own values when the flag is clear. */
+    bool override_colors;
+    float prim_color[4];
+    float env_color[4];
+    float tint_color[3];
+    float tint_amount; /* 0 to 1 */
 } R_NativeDraw;
 
 /* Identity matrices, no mesh, no fog, whole surface. */

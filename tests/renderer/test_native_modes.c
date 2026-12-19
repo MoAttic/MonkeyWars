@@ -400,6 +400,85 @@ static void test_armed_capture(void) {
     release(&s);
 }
 
+static void test_tint_and_overrides(void) {
+    const float red[4] = {1, 0, 0, 1}, white[4] = {1, 1, 1, 1};
+    Quad quad;
+    make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, red);
+    R_MaterialDef tinted = flat_def();
+    tinted.state.tint_color[2] = 1.0f;
+    tinted.state.tint_amount = 0.5f;
+    R_NativeDraw draw;
+    fill_draw(&draw, &quad, R_RegisterMaterial(&tinted));
+    const R_NativeDraw *draws[1] = {&draw};
+    Shot s = shoot(draws, 1);
+    expect(&s, 0.5f, 0.5f, 128, 0, 128, 3, "a half tint toward blue mixes red with blue");
+    release(&s);
+    R_MaterialDef bad = tinted;
+    bad.state.tint_amount = 1.5f;
+    check(!R_ValidateDrawState(&bad.state), "a tint amount past one is refused");
+
+    /* Animated combiner colours ride on the draw and register no new material. */
+    make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, white);
+    R_MaterialDef n64 = flat_def();
+    n64.state.combiner_mode = R_COMBINER_N64;
+    n64.state.combine[R_COMBINE_SLOT(0, 0, 0)] = R_CI_TEXEL;
+    n64.state.combine[R_COMBINE_SLOT(0, 0, 1)] = R_CI_ZERO;
+    n64.state.combine[R_COMBINE_SLOT(0, 0, 2)] = R_CI_PRIM;
+    n64.state.combine[R_COMBINE_SLOT(0, 0, 3)] = R_CI_ENV;
+    n64.state.combine[R_COMBINE_SLOT(0, 1, 0)] = R_CI_ONE;
+    n64.state.combine[R_COMBINE_SLOT(0, 1, 2)] = R_CI_ONE;
+    fill_draw(&draw, &quad, R_RegisterMaterial(&n64));
+    const size_t materials = R_RegistryMaterialCount();
+    draw.override_colors = true;
+    draw.prim_color[1] = 1.0f;
+    draw.prim_color[3] = 1.0f;
+    s = shoot(draws, 1);
+    expect(&s, 0.5f, 0.5f, 0, 255, 0, 3, "a per draw primitive colour of green gives green");
+    release(&s);
+    for (unsigned frame = 0; frame < 8; ++frame) {
+        draw.prim_color[0] = (float)frame / 8.0f;
+        draw.env_color[2] = 0.25f;
+        s = shoot(draws, 1);
+        release(&s);
+    }
+    draw.prim_color[0] = 1.0f;
+    draw.prim_color[1] = 0.0f;
+    draw.env_color[0] = draw.env_color[1] = draw.env_color[2] = 0.0f;
+    s = shoot(draws, 1);
+    expect(&s, 0.5f, 0.5f, 255, 0, 0, 3, "the last animated colour is the one drawn");
+    release(&s);
+    check(R_RegistryMaterialCount() == materials, "animated colours on the draw register no new material");
+    draw.prim_color[0] = NAN;
+    check(!R_ValidateNativeDraw(&draw), "a non finite override colour is refused");
+}
+
+static void test_sys_calls(void) {
+    Sys_MonitorInfo monitors[4];
+    size_t count = 0;
+    char renderer[64] = "", adapter[64] = "";
+    check(Sys_GetTopology(monitors, 4, &count, renderer, sizeof(renderer), adapter, sizeof(adapter)) && count >= 1,
+          "the topology lists at least one monitor");
+    check(Sys_GetTopology(NULL, 0, &count, NULL, 0, NULL, 0) && count >= 1, "the monitor count reads with no array");
+    float applied = 0.0f;
+    char error[256] = "";
+    check(!Sys_ApplyDisplay(&(Sys_DisplayRequest){.scale = -1.0f}, &applied, error, sizeof(error)) && error[0],
+          "a bad scale is refused with error text");
+    check(applied == Sys_GetRenderScale(), "a refused change reports the scale still in force");
+    uint32_t w0 = 0, h0 = 0, w1 = 0, h1 = 0;
+    check(Sys_VideoSize(&w0, &h0), "the window size reads");
+    const bool applied_ok = Sys_ApplyDisplay(&(Sys_DisplayRequest){.width = 96, .height = 96, .scale = 1.0f}, &applied,
+                                             error, sizeof(error));
+    check(Sys_VideoSize(&w1, &h1), "the window size reads after the change");
+    if (applied_ok)
+        check(w1 == 96 && h1 == 96 && applied == 1.0f, "an applied display has the asked size");
+    else
+        check(w1 == w0 && h1 == h0 && error[0], "a failed display change keeps the old window and says why");
+    char text[64] = "x";
+    Sys_GetLastError(text, sizeof(text));
+    Sys_SetAudioDeviceHook(NULL, NULL);
+    (void)Sys_Present(); /* an offscreen target has no swapchain to show, so this may be false */
+}
+
 int main(void) {
     const Sys_Config config = {.application_id = "rage-renderer-modes-test",
                                .window_title = "Native modes device test",
@@ -415,6 +494,8 @@ int main(void) {
     test_fog_mix();
     test_scale_and_msaa();
     test_armed_capture();
+    test_tint_and_overrides();
+    test_sys_calls();
     R_NativeBuildRelease(&build);
     Sys_Shutdown();
     if (failures) {

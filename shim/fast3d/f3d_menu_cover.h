@@ -28,6 +28,7 @@ struct F3dMenuCoverState {
     bool depth = false;
     bool cull = false;
     bool scissor_enabled = false;
+    int samples = 1; // the draw framebuffer's sample count: above 1 it resolves before the area is moved
 };
 
 // Draws a planned cover (PlanMenuCover in f3d_menu_theme.h).
@@ -70,6 +71,10 @@ class F3dMenuCover {
     static void Allocate(GLuint name, GLuint framebuffer, uint32_t w, uint32_t h, uint32_t& width, uint32_t& height);
     GLuint program = 0, simple_program = 0, pane_program = 0, seam_program = 0, vao = 0, texture = 0, target = 0;
     GLuint raw = 0, raw_target = 0; // the copy as drawn, before the seam bridge writes `texture`
+    // A multisampled surface resolves into this image first: a resolve blit takes equal source and destination
+    // rectangles, so the area cannot be resolved and moved to the origin in one blit (GL_INVALID_OPERATION).
+    GLuint resolved = 0, resolved_target = 0;
+    uint32_t resolved_width = 0, resolved_height = 0;
     GLint visible_loc = -1, center_loc = -1, hole_loc = -1, simple_visible_loc = -1, simple_center_loc = -1;
     GLint shadow_extent_loc = -1, shadow_shape_loc = -1, simple_shadow_extent_loc = -1, simple_shadow_shape_loc = -1;
     GLint pane_rows_loc = -1, pane_lit_loc = -1, pane_dark_loc = -1, seam_box_loc = -1, seam_band_loc = -1;
@@ -244,7 +249,7 @@ inline bool F3dMenuCover::Prepare()
     glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_texture);
-    for (GLuint* name : {&texture, &raw}) {
+    for (GLuint* name : {&texture, &raw, &resolved}) {
         glGenTextures(1, name);
         glBindTexture(GL_TEXTURE_2D, *name);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -256,6 +261,7 @@ inline bool F3dMenuCover::Prepare()
     glActiveTexture((GLenum)unit);
     glGenFramebuffers(1, &target);
     glGenFramebuffers(1, &raw_target);
+    glGenFramebuffers(1, &resolved_target);
     glGenVertexArrays(1, &vao);
     visible_loc = glGetUniformLocation(program, "visible");
     center_loc = glGetUniformLocation(program, "center");
@@ -298,7 +304,9 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
     GLint viewport[4] = {0, 0, 0, 0}, scissor_box[4] = {0, 0, 0, 0};
     GLint unit = GL_TEXTURE0, prior_texture = 0, sampler = 0;
     bool blend = false, depth = false, cull = false, clipped = false;
+    GLint samples = 1;
     if (tracked_state) {
+        samples = tracked_state->samples;
         prior_program = (GLint)tracked_state->program;
         prior_vao = (GLint)tracked_state->vao;
         read_target = (GLint)tracked_state->read_fbo;
@@ -320,6 +328,7 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
         glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &prior_vao);
         glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_target);
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_target);
+        glGetIntegerv(GL_SAMPLES, &samples);
         glGetIntegerv(GL_VIEWPORT, viewport);
         glGetIntegerv(GL_SCISSOR_BOX, scissor_box);
         glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
@@ -337,8 +346,10 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
         glDisable(GL_DEPTH_TEST);
     if (cull || !tracked_state)
         glDisable(GL_CULL_FACE);
-    if (clipped || !tracked_state)
-        glDisable(GL_SCISSOR_TEST);
+    // Always off, whatever the caller's tracked state says: the scissor clips glBlitFramebuffer too, and a tracked state
+    // that is not yet known (a backend that has not set the scissor) reads as off while the test is on. The one clip
+    // that stays on is the console pane strips below, which set their own.
+    glDisable(GL_SCISSOR_TEST);
 
     // A blit between equal rectangles also resolves a multisampled surface. With a seam to bridge the copy lands in
     // `raw` and the bridge draws it into `texture`. When the caller supplies a matching non-zero cache_key for the
@@ -350,11 +361,25 @@ inline void F3dMenuCover::Draw(const MenuCoverPass& pass, bool capture_only, uin
                                         cached_seam_x1 == pass.seam.x1 && cached_seam_y1 == pass.seam.y1 &&
                                         cached_seam_band == pass.seam_band));
     if (!cache_hit) {
+        // A multisampled surface (the caller's tracked sample count) is resolved first, into an image the area's
+        // rectangle lies in, by a blit of equal rectangles: the one blit it allows, since it may not move or scale. The
+        // copy to the origin then reads that image. Moving the area straight out of a multisampled surface raised
+        // GL_INVALID_OPERATION on OpenGL ES and left the cover holding stale memory. A single sampled surface is
+        // copied straight, with no query of the GL and no second blit.
+        GLuint source = (GLuint)draw_target;
+        if (samples > 1) {
+            const uint32_t extent_w = area.x + area.width, extent_h = area.y + area.height;
+            Allocate(resolved, resolved_target, extent_w, extent_h, resolved_width, resolved_height);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)draw_target);
+            glBlitFramebuffer((GLint)area.x, (GLint)area.y, (GLint)extent_w, (GLint)extent_h, (GLint)area.x,
+                              (GLint)area.y, (GLint)extent_w, (GLint)extent_h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            source = resolved_target;
+        }
         if (bridge)
             Allocate(raw, raw_target, area.width, area.height, raw_width, raw_height);
         else
             Allocate(texture, target, area.width, area.height, copy_width, copy_height);
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)draw_target);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
         glBlitFramebuffer((GLint)area.x, (GLint)area.y, (GLint)(area.x + area.width), (GLint)(area.y + area.height), 0,
                           0, (GLint)area.width, (GLint)area.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
         if (bridge) {
@@ -494,7 +519,7 @@ inline void F3dMenuCover::EndFrame()
         idle_frames = 0;
         return;
     }
-    if (!copy_width && !copy_height && !raw_width && !raw_height)
+    if (!copy_width && !copy_height && !raw_width && !raw_height && !resolved_width && !resolved_height)
         return;
     if (++idle_frames >= kIdleFrames)
         Release();
@@ -507,7 +532,7 @@ inline void F3dMenuCover::Release()
     glGetIntegerv(GL_ACTIVE_TEXTURE, &unit);
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &prior_texture);
-    for (GLuint name : {texture, raw}) {
+    for (GLuint name : {texture, raw, resolved}) {
         if (!name)
             continue;
         glBindTexture(GL_TEXTURE_2D, name);
@@ -515,7 +540,7 @@ inline void F3dMenuCover::Release()
     }
     glBindTexture(GL_TEXTURE_2D, (GLuint)prior_texture);
     glActiveTexture((GLenum)unit);
-    copy_width = copy_height = raw_width = raw_height = 0;
+    copy_width = copy_height = raw_width = raw_height = resolved_width = resolved_height = 0;
     cached_key = 0;
     idle_frames = 0;
 }
@@ -532,14 +557,15 @@ inline void F3dMenuCover::Destroy()
         glDeleteProgram(pane_program);
     if (seam_program)
         glDeleteProgram(seam_program);
-    for (GLuint* framebuffer : {&target, &raw_target})
+    for (GLuint* framebuffer : {&target, &raw_target, &resolved_target})
         if (*framebuffer)
             glDeleteFramebuffers(1, framebuffer);
-    for (GLuint* name : {&texture, &raw})
+    for (GLuint* name : {&texture, &raw, &resolved})
         if (*name)
             glDeleteTextures(1, name);
     program = simple_program = pane_program = seam_program = vao = texture = target = raw = raw_target = 0;
-    copy_width = copy_height = raw_width = raw_height = 0;
+    resolved = resolved_target = 0;
+    copy_width = copy_height = raw_width = raw_height = resolved_width = resolved_height = 0;
     cached_key = 0;
     cached_bridge = false;
     cached_seam_x0 = cached_seam_y0 = cached_seam_x1 = cached_seam_y1 = cached_seam_band = 0;

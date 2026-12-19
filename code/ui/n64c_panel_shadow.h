@@ -5,17 +5,22 @@
 /* The soft drop shadow of the Enhanced Menus floating box (the Main Menu panel and every native options panel), drawn
  * on the backdrop around the box before the box itself.
  *
- * The shadow is the box moved down by N64C_PANEL_SHADOW_DROP, feathered over N64C_PANEL_SHADOW_RADIUS pixels with the
- * smooth (1 - t^2)^2 falloff of the distance t outside it. It is cut into a grid of cells whose edges are the box's
- * edges and the feather's samples. Each cell is one vertex gradient rectangle with the falloff at its four corners. A
- * cell inside the box is never emitted, so the box keeps its own look. Radius and drop follow the draw scale and every
- * alpha follows the draw alpha, so the shadow fades and zooms with the box through the menu transitions. */
+ * The light comes from the upper left, as it does for the Title and the text shadow, so the shadow is the box moved
+ * right by N64C_PANEL_SHADOW_OFFSET and down by N64C_PANEL_SHADOW_DROP, feathered over N64C_PANEL_SHADOW_RADIUS pixels
+ * with the smooth (1 - t^2)^2 falloff of the distance t outside it. The offsets equal the radius horizontally and
+ * leave one pixel under it vertically, so no shadow shows above the box or left of it: a soft directional shadow falls
+ * under the bottom edge, the right edge and the bottom right corner only. It is cut into a grid of cells whose edges
+ * are the box's edges and the feather's samples. Each cell is one vertex gradient rectangle with the falloff at its four
+ * corners. A cell inside the box is never emitted, so the box keeps its own look. Radius, offset and drop follow the
+ * draw scale and every alpha follows the draw alpha, so the shadow fades and zooms with the box through the menu
+ * transitions. */
 enum {
-    N64C_PANEL_SHADOW_RADIUS = 6, /* feather width in menu pixels at scale 1 */
-    N64C_PANEL_SHADOW_DROP = 2,   /* how far below the box the shadow sits, in menu pixels at scale 1 */
-    N64C_PANEL_SHADOW_PEAK = 0x60, /* shadow alpha against the box at full draw alpha */
-    N64C_PANEL_SHADOW_STEPS = 3,  /* samples across the feather */
-    N64C_PANEL_SHADOW_X_POINTS = 2 * (N64C_PANEL_SHADOW_STEPS + 1),
+    N64C_PANEL_SHADOW_RADIUS = 5, /* feather width in menu pixels at scale 1 */
+    N64C_PANEL_SHADOW_OFFSET = 5, /* how far right of the box the shadow sits, in menu pixels at scale 1 */
+    N64C_PANEL_SHADOW_DROP = 6,   /* how far below the box the shadow sits, in menu pixels at scale 1 */
+    N64C_PANEL_SHADOW_PEAK = 0x68, /* shadow alpha against the box at full draw alpha */
+    N64C_PANEL_SHADOW_STEPS = 4,  /* samples across the feather */
+    N64C_PANEL_SHADOW_X_POINTS = 2 * (N64C_PANEL_SHADOW_STEPS + 1) + 2,
     N64C_PANEL_SHADOW_Y_POINTS = 2 * (N64C_PANEL_SHADOW_STEPS + 1) + 2,
     N64C_PANEL_SHADOW_CELLS = (N64C_PANEL_SHADOW_X_POINTS - 1) * (N64C_PANEL_SHADOW_Y_POINTS - 1)
 };
@@ -74,19 +79,21 @@ static inline int n64c_panel_shadow_cells(float left, float top, float right, fl
 {
     float xs[N64C_PANEL_SHADOW_X_POINTS], ys[N64C_PANEL_SHADOW_Y_POINTS];
     const float rx = (float)N64C_PANEL_SHADOW_RADIUS * sx, ry = (float)N64C_PANEL_SHADOW_RADIUS * sy;
-    const float drop = (float)N64C_PANEL_SHADOW_DROP * sy;
-    const float s_top = top + drop, s_bottom = bottom + drop;
+    const float drop = (float)N64C_PANEL_SHADOW_DROP * sy, offset = (float)N64C_PANEL_SHADOW_OFFSET * sx;
+    const float s_left = left + offset, s_right = right + offset, s_top = top + drop, s_bottom = bottom + drop;
     int nx = 0, ny = 0, i, j, count = 0;
 
     if (alpha <= 0 || !(rx > 0.0f) || !(ry > 0.0f) || !(right > left) || !(bottom > top)) return 0;
     if (alpha > 255) alpha = 255;
     for (i = 0; i <= N64C_PANEL_SHADOW_STEPS; ++i) {
         const float step = (float)i / (float)N64C_PANEL_SHADOW_STEPS;
-        xs[nx++] = left - rx * (1.0f - step); /* the last sample is the box edge itself */
-        xs[nx++] = right + rx * step;
+        xs[nx++] = s_left - rx * (1.0f - step); /* the first sample is the box edge itself at full offset */
+        xs[nx++] = s_right + rx * step;
         ys[ny++] = s_top - ry * (1.0f - step);
         ys[ny++] = s_bottom + ry * step;
     }
+    xs[nx++] = left;
+    xs[nx++] = right;
     ys[ny++] = top;
     ys[ny++] = bottom;
     nx = n64c_panel_shadow_points(xs, nx);
@@ -101,10 +108,10 @@ static inline int n64c_panel_shadow_cells(float left, float top, float right, fl
             cell.y = y0;
             cell.w = x1 - x0;
             cell.h = y1 - y0;
-            cell.alpha[0] = n64c_panel_shadow_alpha_at(x0, y0, left, s_top, right, s_bottom, rx, ry, alpha);
-            cell.alpha[1] = n64c_panel_shadow_alpha_at(x1, y0, left, s_top, right, s_bottom, rx, ry, alpha);
-            cell.alpha[2] = n64c_panel_shadow_alpha_at(x0, y1, left, s_top, right, s_bottom, rx, ry, alpha);
-            cell.alpha[3] = n64c_panel_shadow_alpha_at(x1, y1, left, s_top, right, s_bottom, rx, ry, alpha);
+            cell.alpha[0] = n64c_panel_shadow_alpha_at(x0, y0, s_left, s_top, s_right, s_bottom, rx, ry, alpha);
+            cell.alpha[1] = n64c_panel_shadow_alpha_at(x1, y0, s_left, s_top, s_right, s_bottom, rx, ry, alpha);
+            cell.alpha[2] = n64c_panel_shadow_alpha_at(x0, y1, s_left, s_top, s_right, s_bottom, rx, ry, alpha);
+            cell.alpha[3] = n64c_panel_shadow_alpha_at(x1, y1, s_left, s_top, s_right, s_bottom, rx, ry, alpha);
             if ((cell.alpha[0] | cell.alpha[1] | cell.alpha[2] | cell.alpha[3]) == 0) continue;
             if (count == capacity) return count;
             cells[count++] = cell;

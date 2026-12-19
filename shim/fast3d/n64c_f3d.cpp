@@ -3604,6 +3604,7 @@ static void draw_menu_cover(const MenuCoverDraw& draw)
     state.depth = gl.depth;
     state.cull = false;
     state.scissor_enabled = gl.scissor_enabled;
+    state.samples = gl.samples;
     if (N64c::g_rock_suppress || N64c::g_rock_redo) {
         // The rock was held back. The kept copy stands in for it only when it matches this key exactly.
         if (!cacheable || draw.title_backdrop || !f3d->menu_cover.WouldHit(pass, cache_key))
@@ -3810,11 +3811,13 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
         window_cleared = true;
         clear_whole_window(f3d, ww, wh);
     };
-    // After an aspect swap every swapchain image is cleared whole, whatever the shape of the picture over it.
-    if (f3d->aspect_swap_clears > 0) {
+    // Every present clears the window whole on every platform (N64c::kPresentClearsWindow): the back image of a double
+    // or triple buffered swapchain comes back holding an older picture, not the last one, so no pixel the picture does
+    // not write may be left to it. A swap of the aspect mode runs its count of presents down the same way.
+    if (f3d->aspect_swap_clears > 0)
         --f3d->aspect_swap_clears;
+    if (N64c::kPresentClearsWindow)
         ensure_clear();
-    }
     n64c_menu_pointer_view(N64C_POINTER_GAME, {}, ww, wh, N64C_RASTER_PICTURE);
     n64c_menu_pointer_view(N64C_POINTER_OPTIONS, {}, ww, wh, N64C_RASTER_PICTURE);
     const auto it = phys ? surfaces.find(phys) : surfaces.end();
@@ -3968,16 +3971,8 @@ static int present_picture(N64cF3d* f3d, const std::map<uint32_t, int>& surfaces
             // native raster pixels; native 24-bit RGB8 Fast3D surfaces are already full precision.
             const bool native_dither = latched != g_surface_views.end() && latched->second.native_dither;
             const bool restore = vi && (scanout.control & 0x10003u) == 0x10002u && native_dither;
-            // Clear the window when scanout leaves uncovered margins (letterbox/pillarbox), and on OpenGL ES whatever the
-            // size: a swapchain image comes back holding an older picture (f3d_present_policy.h).
-#ifdef USE_OPENGLES
-            constexpr bool gles_window = true;
-#else
-            constexpr bool gles_window = false;
-#endif
+            // The window was cleared before this picture (above): a swapchain image holds nothing defined.
             const auto copy_start = std::chrono::steady_clock::now();
-            if (N64c::PresentClearsWindow(gles_window, dx == 0 && dy == 0 && dw == ww && dh == wh, false))
-                ensure_clear();
             const float brightness_gamma = N64c::BrightnessGamma(f3d->brightness.load(std::memory_order_relaxed));
             bool copied = false;
             bool opaque_scanout = false;

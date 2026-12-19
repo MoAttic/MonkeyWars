@@ -15,14 +15,10 @@ constexpr bool SealDiscardInvalidates(bool invalidate_available, bool leaves_pix
     return invalidate_available && !leaves_pixels_unwritten;
 }
 
-// Whether present clears the window before it draws the picture. After a swap the default framebuffer holds nothing
-// defined: a swapchain image of an EGL surface whose swap behaviour is EGL_BUFFER_DESTROYED (the Android default, with
-// two or three images in flight) comes back holding an older picture, not the last one. A present that skips the clear
-// because its picture covers the window still leaves any pixel its blit blends or skips at that stale value. A
-// fullscreen picture over a window the picture covers whole needs no clear only where the context keeps the last
-// picture (desktop OpenGL), so OpenGL ES, which has no such promise, clears every present.
-constexpr bool PresentClearsWindow(bool gles, bool picture_covers_window, bool aspect_swap_pending)
-{
-    return gles || aspect_swap_pending || !picture_covers_window;
-}
+// Present clears the window before it draws the picture, on every platform. After a swap the default framebuffer holds
+// nothing defined: a swapchain image comes back holding an older picture, not the last one (an EGL surface with
+// EGL_BUFFER_DESTROYED, a desktop flip model chain of three). A present that skips the clear because its picture
+// covers the window still leaves any pixel its blit blends or skips at that stale value. The clear costs a tile GPU
+// nothing and a desktop GPU one fast clear, so there is no case to skip it.
+inline constexpr bool kPresentClearsWindow = true;
 } // namespace N64c

@@ -315,7 +315,12 @@ static void verify_palette(void) {
 
 /* The Main Menu's floating box: 156 x 104 menu pixels centred in the 284 x 222 frame. */
 enum { BOX_L = 64, BOX_T = 59, BOX_W = 156, BOX_H = 104, BOX_R = BOX_L + BOX_W, BOX_B = BOX_T + BOX_H };
-enum { SHADOW_R = N64C_PANEL_SHADOW_RADIUS, SHADOW_D = N64C_PANEL_SHADOW_DROP, SHADOW_PEAK = N64C_PANEL_SHADOW_PEAK };
+enum {
+    SHADOW_R = N64C_PANEL_SHADOW_RADIUS,
+    SHADOW_D = N64C_PANEL_SHADOW_DROP,
+    SHADOW_O = N64C_PANEL_SHADOW_OFFSET,
+    SHADOW_PEAK = N64C_PANEL_SHADOW_PEAK
+};
 
 static int overlaps(f32 ax, f32 ay, f32 aw, f32 ah, f32 bx, f32 by, f32 bw, f32 bh) {
     return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
@@ -340,8 +345,8 @@ static void verify_panel_shadow_geometry(void) {
     N64cPanelShadowCell cells[N64C_PANEL_SHADOW_CELLS], half[N64C_PANEL_SHADOW_CELLS], twice[N64C_PANEL_SHADOW_CELLS];
     const int n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 255, cells, N64C_PANEL_SHADOW_CELLS);
     f32 minX = 1e9f, minY = 1e9f, maxX = -1e9f, maxY = -1e9f;
-    unsigned topEdge = 0, bottomEdge = 0;
-    int i, j, k, mirrored = 0;
+    unsigned topEdge = 0, bottomEdge = 0, leftEdge = 0, rightEdge = 0, cornerAlpha = 0;
+    int i, j, k;
 
     assert(n > 0 && n <= N64C_PANEL_SHADOW_CELLS);
     for (i = 0; i < n; i++) {
@@ -356,25 +361,31 @@ static void verify_panel_shadow_geometry(void) {
         if (c->y + c->h > maxY) maxY = c->y + c->h;
         if (c->y + c->h == BOX_T && c->x >= BOX_L && c->x + c->w <= BOX_R && c->alpha[2] > topEdge) topEdge = c->alpha[2];
         if (c->y == BOX_B && c->x >= BOX_L && c->x + c->w <= BOX_R && c->alpha[0] > bottomEdge) bottomEdge = c->alpha[0];
-        for (j = 0; j < n; j++) {
-            const N64cPanelShadowCell *m = &cells[j];
-            if (m->x == BOX_L + BOX_R - (c->x + c->w) && m->y == c->y && m->w == c->w && m->h == c->h &&
-                m->alpha[0] == c->alpha[1] && m->alpha[1] == c->alpha[0] && m->alpha[2] == c->alpha[3] &&
-                m->alpha[3] == c->alpha[2]) {
-                mirrored++;
-                break;
-            }
-        }
+        if (c->x + c->w == BOX_L && c->alpha[1] > leftEdge) leftEdge = c->alpha[1];
+        if (c->x + c->w == BOX_L && c->alpha[3] > leftEdge) leftEdge = c->alpha[3];
+        if (c->x == BOX_R && c->y >= BOX_T && c->y + c->h <= BOX_B && c->alpha[0] > rightEdge) rightEdge = c->alpha[0];
     }
-    /* It reaches one radius past the box on each side and one radius past the dropped box above and below. */
-    assert(minX == BOX_L - SHADOW_R && maxX == BOX_R + SHADOW_R);
-    assert(minY == BOX_T + SHADOW_D - SHADOW_R && maxY == BOX_B + SHADOW_D + SHADOW_R);
-    /* It drops: lighter against the top edge than the bottom edge, where it has its peak. */
-    assert(peak_of(cells, n) == SHADOW_PEAK && bottomEdge == SHADOW_PEAK && topEdge > 0 && topEdge < bottomEdge);
-    /* Left and right mirror each other, and the far corners fade out to nothing. */
-    assert(mirrored == n);
-    assert(n64c_panel_shadow_alpha_at(BOX_L - SHADOW_R, BOX_T + SHADOW_D - SHADOW_R, BOX_L, BOX_T + SHADOW_D, BOX_R,
-                                      BOX_B + SHADOW_D, SHADOW_R, SHADOW_R, 255) == 0);
+    /* The bottom right corner's feather has a shadow in it, softer than the peak. */
+    cornerAlpha = n64c_panel_shadow_alpha_at(BOX_R + SHADOW_O + 2, BOX_B + SHADOW_D + 2, BOX_L + SHADOW_O,
+                                             BOX_T + SHADOW_D, BOX_R + SHADOW_O, BOX_B + SHADOW_D, SHADOW_R, SHADOW_R,
+                                             255);
+    /* The light is upper left: the shadow falls down and right. It sits one radius past the offset box, so nothing
+     * shows above the box's top edge or left of its left edge, and it reaches a radius past the dropped, offset box
+     * under the bottom and right. */
+    assert(minX >= BOX_L && minY >= BOX_T);
+    assert(minX == BOX_L && minY == BOX_T + SHADOW_D - SHADOW_R);
+    assert(maxX == BOX_R + SHADOW_O + SHADOW_R && maxY == BOX_B + SHADOW_D + SHADOW_R);
+    /* No cell lies above the top edge or left of the left edge, and none touches either edge with any alpha. */
+    assert(topEdge == 0 && leftEdge == 0);
+    /* Directional presence: full strength under the bottom edge and beside the right edge, and a shadow in the bottom
+     * right corner. */
+    assert(peak_of(cells, n) == SHADOW_PEAK && bottomEdge == SHADOW_PEAK && rightEdge == SHADOW_PEAK);
+    assert(cornerAlpha > 0 && cornerAlpha < SHADOW_PEAK);
+    /* The far top right and bottom left corners of the feather fade out to nothing. */
+    assert(n64c_panel_shadow_alpha_at(BOX_L, BOX_T + SHADOW_D - SHADOW_R, BOX_L + SHADOW_O, BOX_T + SHADOW_D,
+                                      BOX_R + SHADOW_O, BOX_B + SHADOW_D, SHADOW_R, SHADOW_R, 255) == 0);
+    assert(n64c_panel_shadow_alpha_at(BOX_L, BOX_B + SHADOW_D + SHADOW_R, BOX_L + SHADOW_O, BOX_T + SHADOW_D,
+                                      BOX_R + SHADOW_O, BOX_B + SHADOW_D, SHADOW_R, SHADOW_R, 255) == 0);
 
     /* The draw alpha scales every corner: half the page alpha is half the shadow, and none is no cell. */
     assert(n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, half, N64C_PANEL_SHADOW_CELLS) == n);
@@ -402,8 +413,7 @@ static void verify_panel_shadow_geometry(void) {
         if (twice[i].y < minY) minY = twice[i].y;
         if (twice[i].y + twice[i].h > maxY) maxY = twice[i].y + twice[i].h;
     }
-    assert(minX == BOX_L - 2 * SHADOW_R && minY == BOX_T + 2 * (SHADOW_D - SHADOW_R) &&
-           maxY == BOX_B + 2 * (SHADOW_D + SHADOW_R));
+    assert(minX == BOX_L && minY == BOX_T + 2 * (SHADOW_D - SHADOW_R) && maxY == BOX_B + 2 * (SHADOW_D + SHADOW_R));
 
     /* The box shows its draw rectangle cut to the clip box its group draws inside. The open and close fade draws the
      * Main Menu panel at scaleY 1.2 about its centre while the clip box keeps the unscaled rows (crop_p9_06 of the S21
@@ -475,7 +485,7 @@ static void verify_panel_shadow_draw(void) {
         static const f32 scales[] = {1.2f, 0.5f};
         static const int top[] = {BOX_T, BOX_T + 26}, bottom[] = {BOX_B, BOX_B - 25};
         for (k = 0; k < 2; k++) {
-            int touchTop = 0, touchBottom = 0;
+            int touchBottom = 0;
             panel.lay.scaleY = scales[k];
             args.alpha = 255;
             gradDrawCount = 0;
@@ -490,12 +500,12 @@ static void verify_panel_shadow_draw(void) {
                        near_px(gradRectW[i], cells[i].w) && near_px(gradRectH[i], cells[i].h));
                 assert(!overlaps(gradRectX[i] + 0.001f, gradRectY[i] + 0.001f, gradRectW[i] - 0.002f,
                                  gradRectH[i] - 0.002f, BOX_L, (f32)top[k], BOX_W, (f32)(bottom[k] - top[k])));
-                touchTop |= near_px(gradRectY[i] + gradRectH[i], (f32)top[k]) && gradRectX[i] >= BOX_L &&
-                            gradRectX[i] + gradRectW[i] <= BOX_R;
+                /* Nothing is drawn above the box or left of it, whatever the draw scale. */
+                assert(gradRectY[i] + 0.001f >= (f32)top[k] && gradRectX[i] + 0.001f >= BOX_L);
                 touchBottom |= near_px(gradRectY[i], (f32)bottom[k]) && gradRectX[i] >= BOX_L &&
                                gradRectX[i] + gradRectW[i] <= BOX_R;
             }
-            assert(touchTop && touchBottom);
+            assert(touchBottom);
         }
         panel.lay.scaleY = 1;
     }

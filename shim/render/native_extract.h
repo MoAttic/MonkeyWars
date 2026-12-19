@@ -78,6 +78,8 @@ typedef struct {
     /* Stores a draw and returns its id, or 0 to refuse it (its triangles then stay guest). */
     uint64_t (*submit)(void *user, const R_NativeDraw *draw);
     void *user;
+    /* Optional. Called for each triangle command kept because its combiner is not modelled, with the G_SETCOMBINE words. */
+    void (*combiner_refused)(void *user, uint32_t w0, uint32_t w1);
 } N64cExtractRewrite;
 
 typedef struct {

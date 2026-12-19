@@ -835,7 +835,11 @@ __attribute__((constructor)) static void install_sky_flare_tile(void) {
  * the extractor stops at. The stack of return points grows with the nesting. */
 static atomic_ullong g_root_ops[256];
 
-static void survey_root(const uintptr_t *root) {
+/* The screen the root draws on, read from its scissors: the largest lower right corner any G_SETSCISSOR names, in pixels.
+ * A scissor or viewport that covers it whole is no clip, and one that does not keeps its fraction of it. 0 when the root
+ * sets no scissor. */
+static void survey_root(const uintptr_t *root, uint32_t *screen_width, uint32_t *screen_height) {
+    *screen_width = *screen_height = 0;
     typedef struct {
         const uintptr_t *list;
         size_t next;
@@ -854,6 +858,14 @@ static void survey_root(const uintptr_t *root) {
             continue;
         }
         atomic_fetch_add(&g_root_ops[op], 1);
+        if (op == 0xEDu) { /* G_SETSCISSOR: upper left then lower right, x then y, 10.2 */
+            const uint32_t w1 = (uint32_t)list[i * 2 + 1];
+            const uint32_t lrx = (w1 >> 12 & 0xFFFu) / 4u, lry = (w1 & 0xFFFu) / 4u;
+            if (lrx > *screen_width)
+                *screen_width = lrx;
+            if (lry > *screen_height)
+                *screen_height = lry;
+        }
         if (op == 0xDEu && list[i * 2 + 1]) {
             if (!(list[i * 2] >> 16 & 1u)) {
                 if (depth == capacity) {
@@ -913,6 +925,61 @@ static uint64_t rewrite_submit(void *user, const R_NativeDraw *draw) {
     return id;
 }
 
+/* How many triangle commands each unmodelled combiner word kept. Distinct words are few, so a list that grows with them and
+ * is searched in a line is enough. */
+typedef struct {
+    uint32_t w0, w1;
+    unsigned long long count;
+} CombineCount;
+static pthread_mutex_t g_combine_lock = PTHREAD_MUTEX_INITIALIZER;
+static CombineCount *g_combines;
+static size_t g_combine_count, g_combine_capacity;
+
+static void note_combiner(void *user, uint32_t w0, uint32_t w1) {
+    (void)user;
+    pthread_mutex_lock(&g_combine_lock);
+    size_t i = 0;
+    while (i < g_combine_count && (g_combines[i].w0 != w0 || g_combines[i].w1 != w1))
+        i++;
+    if (i == g_combine_count) {
+        if (g_combine_count == g_combine_capacity) {
+            const size_t grown = g_combine_capacity ? g_combine_capacity * 2 : 32;
+            CombineCount *bigger = realloc(g_combines, grown * sizeof *bigger);
+            if (!bigger) {
+                pthread_mutex_unlock(&g_combine_lock);
+                return;
+            }
+            g_combines = bigger;
+            g_combine_capacity = grown;
+        }
+        g_combines[g_combine_count++] = (CombineCount){w0, w1, 0};
+    }
+    g_combines[i].count++;
+    pthread_mutex_unlock(&g_combine_lock);
+}
+
+static void print_combiners(void) {
+    pthread_mutex_lock(&g_combine_lock);
+    fprintf(stderr, "native-world: combiner words not modelled, by triangle commands kept:");
+    unsigned long long below = ~0ull; /* the next word is the largest count under the last one printed, or equal to it later */
+    size_t after = 0;
+    for (unsigned rank = 0; rank < 12; rank++) {
+        size_t best = g_combine_count;
+        for (size_t i = 0; i < g_combine_count; i++) {
+            const bool eligible = g_combines[i].count < below || (g_combines[i].count == below && i >= after);
+            if (eligible && (best == g_combine_count || g_combines[i].count > g_combines[best].count))
+                best = i;
+        }
+        if (best == g_combine_count)
+            break;
+        fprintf(stderr, " 0x%08x/0x%08x=%llu", g_combines[best].w0, g_combines[best].w1, g_combines[best].count);
+        below = g_combines[best].count;
+        after = best + 1;
+    }
+    fprintf(stderr, "\n");
+    pthread_mutex_unlock(&g_combine_lock);
+}
+
 static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
 static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3], g_rw_kept_detail[16];
 
@@ -920,7 +987,8 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
     (void)stats;
     if (n64c_native_world_mode != 2 || !arena)
         return NULL;
-    survey_root(root);
+    uint32_t screen_width = 0, screen_height = 0;
+    survey_root(root, &screen_width, &screen_height);
     /* The rewrite covers the triangles the extractor models and leaves the rest of the root to the guest. With no texture
      * resolver yet, only shaded triangles are modelled, so textured ones stay guest. */
     if (!arena->release) {
@@ -934,8 +1002,11 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
     N64cRewriteStats rs = {0};
     if (arena->release == release_root_ids) {
         RootRewrite state = {arena, arena->release_user};
-        const N64cExtractRewrite rw = {rewrite_alloc, rewrite_submit, &state};
-        rewritten = n64c_extract_rewrite(root, NULL, &rw, &rs);
+        const N64cExtractRewrite rw = {rewrite_alloc, rewrite_submit, &state, note_combiner};
+        N64cExtractHooks hooks = {0};
+        hooks.screen_width = screen_width;
+        hooks.screen_height = screen_height;
+        rewritten = n64c_extract_rewrite(root, &hooks, &rw, &rs);
     }
     const unsigned long long seen = atomic_fetch_add(&g_rw_roots, 1) + 1;
     atomic_fetch_add(&g_rw_rewritten, rewritten != NULL);
@@ -993,6 +1064,7 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
                 fprintf(stderr, " %02x=%llu", i, c);
         }
         fprintf(stderr, "\n");
+        print_combiners();
         fprintf(stderr, "native-world: ops run by the roots so far:");
         for (unsigned i = 0; i < 256; i++) {
             const unsigned long long c = atomic_load(&g_root_ops[i]);

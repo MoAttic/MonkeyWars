@@ -170,6 +170,10 @@ static void graphics_on_host(void *arg)
     N64C_ZONE(zg,"gfx-submit");
     /* Every task is drawn natively: translated, its items drawn on the render target and kept for interpolation. */
     const u32 dl=dl_word;
+    /* The camera culls for the picture the window shows: the target's Hor+ and Vert+ widening, kept current as it resizes. */
+    u32 target_w=0,target_h=0;
+    n64c_native_host_target(frame.host,&target_w,&target_h);
+    n64c_gu_set_cull_window(target_w,target_h);
     int commands=n64c_native_host_run_task(frame.host,&frame.memory,dl,&stats);
     N64C_ZONE_END(zg);
     if (draw_trace) {
@@ -683,6 +687,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     n64c_native_host_audio_hook(frame.host,on_audio_device_event,NULL);
     (void)n64c_native_host_event_hook(frame.host,window_event,NULL);
     publish_topology();
+    n64c_gu_set_cull_window(target_w,target_h); /* the first camera culls for the window before any frame draws */
     frame.memory=(N64cGfxMem){base,ram_bytes-1,0};
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);

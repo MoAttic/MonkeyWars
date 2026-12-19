@@ -25,6 +25,10 @@ void n64c_gu_set_player_fov(int player, int degrees);
 void n64c_gu_set_cull_widening(f32 widening);
 f32 n64c_gu_cull_widening(void);
 void n64c_gu_set_cull_heightening(f32 heightening);
+/* Sets both from a window (or render target) of width by height pixels: widening is its aspect over 4:3 when wider and
+ * heightening is 4:3 over its aspect when taller, so the culling frustum matches the Hor+ and Vert+ picture. A zero size
+ * leaves the cartridge's picture (both 1). */
+void n64c_gu_set_cull_window(unsigned width, unsigned height);
 f32 n64c_gu_cull_heightening(void);
 /* For the gameplay camera call site. ORIGINAL returns zero and leaves *fovy untouched. */
 int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy);

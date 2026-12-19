@@ -30,6 +30,17 @@ void n64c_gu_set_cull_heightening(f32 heightening)
     atomic_store_explicit(&cull_heightening, fmaxf(1.0f, heightening), memory_order_relaxed);
 }
 
+void n64c_gu_set_cull_window(unsigned width, unsigned height)
+{
+    f32 widening = 1.0f, heightening = 1.0f;
+    if (width && height) {
+        const f32 ratio = ((f32)width / (f32)height) / (4.0f / 3.0f);
+        if (ratio > 1.0f) widening = ratio;
+        else heightening = 1.0f / ratio;
+    }
+    n64c_gu_set_cull_widening(widening);
+    n64c_gu_set_cull_heightening(heightening);}
+
 f32 n64c_gu_cull_heightening(void)
 {
     return atomic_load_explicit(&cull_heightening, memory_order_relaxed);
@@ -99,8 +110,7 @@ int n64c_gu_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *
     }
     x *= n64c_gu_cull_widening();
     y *= n64c_gu_cull_heightening();
-    const int changed = x != *half_x || y != *half_y;
-    *half_x = x;
+    const int changed = x != *half_x || y != *half_y;    *half_x = x;
     *half_y = y;
     return changed;
 }

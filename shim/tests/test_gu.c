@@ -153,6 +153,27 @@ static void cull_widening_tests(void)
         CHECK(n64c_gu_cull_widening() == fmaxf(1.f, k));
     }
 
+    /* The window sets both from its own size: 4:3 is the cartridge's picture, wide windows widen (to the 5.33 of 64:9 and
+     * 8K), tall and square ones heighten, and a zero size restores the cartridge's picture. */
+    const struct { unsigned w, h; float kx, ky; } windows[] = {
+        {1024, 768, 1.0f, 1.0f}, {1920, 1080, 4.0f / 3.0f, 1.0f}, {2560, 1080, 2560.0f / 1080.0f * 0.75f, 1.0f},
+        {3840, 540, 64.0f / 9.0f * 0.75f, 1.0f}, {7680, 4320, 4.0f / 3.0f, 1.0f}, {1080, 1080, 1.0f, 4.0f / 3.0f},
+        {720, 1280, 1.0f, (4.0f / 3.0f) / (720.0f / 1280.0f)},
+    };
+    for (unsigned i = 0; i < sizeof windows / sizeof windows[0]; ++i) {
+        n64c_gu_set_cull_window(windows[i].w, windows[i].h);
+        CHECK(fabsf(n64c_gu_cull_widening() - windows[i].kx) < 1e-4f);
+        CHECK(fabsf(n64c_gu_cull_heightening() - windows[i].ky) < 1e-4f);
+    }
+    n64c_gu_set_cull_window(3840, 540);
+    n64c_gu_set_cull_window(0, 540);
+    CHECK(n64c_gu_cull_widening() == 1.0f && n64c_gu_cull_heightening() == 1.0f);
+    n64c_gu_set_cull_window(3840, 540);
+    n64c_gu_set_cull_window(3840, 0);
+    CHECK(n64c_gu_cull_widening() == 1.0f && n64c_gu_cull_heightening() == 1.0f);
+    n64c_gu_set_cull_window(0, 0);
+    CHECK(n64c_gu_cull_widening() == 1.0f && n64c_gu_cull_heightening() == 1.0f);
+
     /* Portrait and square aspects expand vertical frustum culling (Vert+) while keeping widening at 1.0. */
     const unsigned aspects[][2] = {
         {720, 1280}, {540, 960}, {1080, 2400}, {1000, 1000},

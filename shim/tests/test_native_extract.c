@@ -596,6 +596,12 @@ static void more_combiners_extract(void)
     /* shade only with the primitive alpha is untextured; primitive only rgb */
     combiner_words(0xFCFFFFFFu, 0xFFFE793Cu, false, prim, &ok, &def, c);
     check(ok && def.state.combiner_mode == R_COMBINER_UNTEXTURED && fabsf(c[0] - 100.0f / 255.0f) < 0.01f, "shade only is untextured");
+    /* The word the real lists use in two cycle mode: texel times shade, texel alpha times primitive alpha, and a second
+     * cycle that only passes the first on. */
+    combiner_words(0xFC1217FFu, 0xFFFFFE38u, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && fabsf(c[0] - 100.0f / 255.0f) < 0.01f &&
+              fabsf(c[3] - 128.0f / 255.0f) < 0.01f,
+          "a two cycle equation with a passing second cycle is modulate with the primitive alpha");
     /* TEXEL1 is not modelled and stays guest */
     combiner_words(0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u, 0xFFFFFFFFu, true, prim, &ok, &def, c);
     check(!ok && refused_op == 0x102, "a combiner reading texel one is refused by state");

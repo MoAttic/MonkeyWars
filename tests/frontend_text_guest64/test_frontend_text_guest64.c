@@ -1116,6 +1116,17 @@ int main(void) {
                 assert(plainH[i] > 0.0f);
                 assert(draws[i].h > plainH[i] * 0.71f && draws[i].h < plainH[i] * 0.73f);
             }
+            /* The smaller text stays centred in the bar's own box: its span's middle is the box's middle. */
+            {
+                f32 left = draws[0].x, right = draws[0].x + draws[0].w, middle, boxMiddle;
+                for (i = 1; i < 3; i++) {
+                    if (draws[i].x < left) left = draws[i].x;
+                    if (draws[i].x + draws[i].w > right) right = draws[i].x + draws[i].w;
+                }
+                middle = (left + right) * 0.5f;
+                boxMiddle = (f32)(arena.sliderParent.x + arena.sliderLabel.node.x) + arena.sliderLabel.node.width * 0.5f;
+                assert(middle > boxMiddle - 2.0f && middle < boxMiddle + 2.0f);
+            }
         }
     }
 

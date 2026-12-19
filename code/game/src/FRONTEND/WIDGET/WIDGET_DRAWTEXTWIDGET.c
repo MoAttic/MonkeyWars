@@ -1159,12 +1159,6 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     N64cSteelCap promptCap;
     u8 promptLine[PROMPT_LINE_CAPACITY];
 #endif
-    if (widget->flags & NODE_FLAG_SLIDER_TEXT) {
-        /* The percent text sits inside the slider's bar: at the font's full height it touched both borders, so it is
-           drawn smaller and the centring below keeps it in the middle of the bar. */
-        args.XScale *= WIDGET_SLIDER_TEXT_SCALE;
-        args.YScale *= WIDGET_SLIDER_TEXT_SCALE;
-    }
 #if __SIZEOF_POINTER__ > 4
     resolved = GUEST_GET(widget->text, u8 *);
 #else
@@ -1179,6 +1173,13 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     }
     text=resolved;
     if (!Widget_ComputeWidgetBounds(&area, &box, widget, &args)) return;
+    if (widget->flags & NODE_FLAG_SLIDER_TEXT) {
+        /* The percent text sits inside the slider's bar: at the font's full height it touched both borders, so its
+           glyphs are drawn smaller. The bar's box is already laid out, so the centring below keeps the text in the
+           middle of the bar. */
+        args.XScale *= WIDGET_SLIDER_TEXT_SCALE;
+        args.YScale *= WIDGET_SLIDER_TEXT_SCALE;
+    }
 #if __SIZEOF_POINTER__ > 4
     /* The focused Game Bindings cell wears the Player Stats brackets, outside any clip of its own. */
     {

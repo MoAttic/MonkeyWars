@@ -95,6 +95,8 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
 /* The renderer tells the seam whether the picture is widescreen (n64c_f3d_widescreen), which changes where the
  * interpreter places a fill. */
 void n64c_native_render_set_widescreen(bool on);
+/* What the renderer last told the seam. */
+bool n64c_native_render_widescreen(void);
 
 /* Game-facing seam for a fill rectangle that must keep its place among the guest's draws (SetN64_DrawColorRectangle).
  * The game writes the fill into its list as two tagged no-ops (n64c_dl_tags.h) and the renderer draws it there, in

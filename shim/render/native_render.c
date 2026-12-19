@@ -232,6 +232,8 @@ static atomic_bool g_widescreen;
 
 void n64c_native_render_set_widescreen(bool on) { atomic_store(&g_widescreen, on); }
 
+bool n64c_native_render_widescreen(void) { return atomic_load(&g_widescreen); }
+
 bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t right, int32_t bottom) {
     const int32_t most = 1023; /* the list holds each edge in 10 bits */
     if (left < 0 || top < 0 || right > most || bottom > most || right <= left || bottom <= top)

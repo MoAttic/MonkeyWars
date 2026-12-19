@@ -1,0 +1,120 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "native_ui.h"
+#include "native_render.h"
+#include "gfx/n64c_dl_tags.h"
+#include <math.h>
+#include <stdatomic.h>
+#include <stdlib.h>
+#include <string.h>
+
+static atomic_int g_ui_switch = -1; /* -1 unread, 0 off, 1 on */
+
+void n64c_native_ui_set_enabled(bool on) { atomic_store(&g_ui_switch, on ? 1 : 0); }
+
+bool n64c_native_ui_active(void) {
+    int state = atomic_load(&g_ui_switch);
+    if (state < 0) {
+        const char *env = getenv("N64C_NATIVE_UI");
+        state = env && env[0] == '1' ? 1 : 0;
+        atomic_store(&g_ui_switch, state);
+    }
+    return state == 1 && !n64c_native_render_widescreen();
+}
+
+/* One 5551 colour from its two cartridge order bytes. Quirk, an old N64 one erased: the RDP widens 5 bits to 8 by
+ * shifting, which leaves white at 248. The widened value repeats the top bits so white is 255. */
+static void put_5551(uint8_t *out, const uint8_t *entry, bool keep_alpha) {
+    const unsigned v = (unsigned)entry[0] << 8 | entry[1];
+    const unsigned r = v >> 11 & 31u, g = v >> 6 & 31u, b = v >> 1 & 31u;
+    out[0] = (uint8_t)(r << 3 | r >> 2);
+    out[1] = (uint8_t)(g << 3 | g >> 2);
+    out[2] = (uint8_t)(b << 3 | b >> 2);
+    out[3] = !keep_alpha || (v & 1u) ? 255 : 0;
+}
+
+uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, int pixel_type, int width, int height,
+                               int stride, int rows, bool keep_alpha) {
+    if (!pixels || width <= 0 || height <= 0 || stride < width || rows < height ||
+        (pixel_type != N64C_UI_CI4 && pixel_type != N64C_UI_CI8 && pixel_type != N64C_UI_RGBA16) ||
+        (pixel_type != N64C_UI_RGBA16 && !palette) || (size_t)width > SIZE_MAX / 4u / (size_t)height)
+        return NULL;
+    uint8_t *rgba = malloc((size_t)width * (size_t)height * 4u);
+    if (!rgba)
+        return NULL;
+    /* Quirk, an N64 one erased: the cartridge rounds each texture row up to 8 bytes of texture memory, and the
+     * rows past the tile edge repeat or smear. Rows here are read at their own byte step, so only the image shows. */
+    const size_t row_bytes = pixel_type == N64C_UI_CI4 ? ((size_t)stride + 1u) / 2u
+                             : pixel_type == N64C_UI_CI8 ? (size_t)stride
+                                                         : (size_t)stride * 2u;
+    for (int y = 0; y < height; ++y) {
+        const uint8_t *row = pixels + (size_t)y * row_bytes;
+        for (int x = 0; x < width; ++x) {
+            uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
+            if (pixel_type == N64C_UI_RGBA16) {
+                put_5551(out, row + (size_t)x * 2u, keep_alpha);
+            } else {
+                const unsigned index = pixel_type == N64C_UI_CI8 ? row[x]
+                                       : (x & 1) ? (row[x >> 1] & 15u)
+                                                 : (unsigned)(row[x >> 1] >> 4);
+                put_5551(out, palette + (size_t)index * 2u, keep_alpha);
+            }
+        }
+    }
+    return rgba;
+}
+
+uint32_t n64c_native_ui_tint(uint32_t color, bool prim_alpha) {
+    const uint32_t a = prim_alpha ? color >> 24 & 0xffu : 255u;
+    return (color >> 16 & 0xffu) << 24 | (color >> 8 & 0xffu) << 16 | (color & 0xffu) << 8 | a;
+}
+
+/* Quarter pixels of an edge, or -1 when the 12 bit field cannot hold it. Quirk kept: a rectangle edge sits on a
+ * quarter pixel, as the RDP's does, so the native rectangle covers what the guest's covers. */
+static int quarter(float v) {
+    const long q = lroundf(v * 4.0f);
+    return q < 0 || q > 4095 ? -1 : (int)q;
+}
+
+bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
+    if (!image || !words)
+        return false;
+    const int left = quarter(image->x0), top = quarter(image->y0), right = quarter(image->x1),
+              bottom = quarter(image->y1);
+    if (left < 0 || top < 0 || right <= left || bottom <= top || image->u1 < image->u0 || image->v1 < image->v0 ||
+        image->width <= 0 || image->height <= 0)
+        return false;
+    /* The texture start and step, truncated so the step never reads past the image edge. */
+    const float span_x = (float)(right - left) / 4.0f, span_y = (float)(bottom - top) / 4.0f;
+    const float s = image->u0 * (float)image->width * 32.0f, t = image->v0 * (float)image->height * 32.0f;
+    const float dsdx = (image->u1 - image->u0) * (float)image->width / span_x * 1024.0f;
+    const float dtdy = (image->v1 - image->v0) * (float)image->height / span_y * 1024.0f;
+    if (s < 0.0f || t < 0.0f || s > 32767.0f || t > 32767.0f || dsdx > 32767.0f || dtdy > 32767.0f)
+        return false;
+    uint8_t *rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width,
+                                          image->height, image->stride, image->rows, image->mask_component);
+    if (!rgba)
+        return false;
+    const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
+    free(rgba);
+    if (!id)
+        return false;
+    N64cDlTexRect packet = {.texture = id,
+                            .left = (uint32_t)left,
+                            .top = (uint32_t)top,
+                            .right = (uint32_t)right,
+                            .bottom = (uint32_t)bottom,
+                            .s = (int32_t)s,
+                            .t = (int32_t)t,
+                            .dsdx = (int32_t)dsdx,
+                            .dtdy = (int32_t)dtdy,
+                            .rgba = n64c_native_ui_tint(image->color, image->prim_alpha),
+                            /* Look kept: menu art is drawn bilinear, as the cartridge's rectangle filter does. */
+                            .flags = N64C_DL_TEXRECT_FILTER_LINEAR};
+    uint64_t part[N64C_DL_TEXRECT_PARTS];
+    n64c_dl_texrect_pack(&packet, part);
+    for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
+        words[i * 2] = n64c_dl_texrect_w0(part[i]);
+        words[i * 2 + 1] = n64c_dl_texrect_w1(i, part[i]);
+    }
+    return true;
+}

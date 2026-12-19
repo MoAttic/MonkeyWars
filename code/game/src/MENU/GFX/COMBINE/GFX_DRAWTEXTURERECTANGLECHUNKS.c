@@ -426,7 +426,70 @@ void Combine_BindImageTexture(Texture *image) {
  }
 }
 
-void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 unusedDepth, f32 width, f32 height, f32 startU, f32 startV, f32 endU, f32 endV, u32 color) {
+#if __SIZEOF_POINTER__ > 4
+extern _Bool n64c_native_ui_active(void);
+extern _Bool n64c_native_ui_image_packet(const void *image, u32 words[8]);
+
+/* The bound menu image and rectangle for the native seam; mirrors N64cUiImage in shim/render/native_ui.h. */
+typedef struct {
+    const u8 *pixels;
+    const u8 *palette;
+    int pixelType;
+    int width, height, stride, rows;
+    u8 maskComponent;
+    u8 primAlpha;
+    u32 color;
+    f32 x0, y0, x1, y1;
+    f32 u0, v0, u1, v1;
+} NativeUiImage;
+
+/* Draws the bound menu image natively: one tagged packet in the list in place of the texture load and the rectangle.
+ * Returns 0 when the packet cannot be written (switch off, widescreen picture, an image the packet cannot carry), and the
+ * caller then writes the guest's own rectangle.
+ * N64 quirks erased: the 4 KiB texture memory limit that split a big image into chunk draws (the whole image is one
+ * draw), and the 8 byte texture row rounding. Look kept: the quarter pixel rectangle edges and the bilinear filter. */
+static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1, f32 v1, u32 color) {
+    NativeUiImage image;
+    u32 words[8];
+    int i;
+    Texture *tex;
+
+    if (!n64c_native_ui_active() || g_combineBoundImage.gword == 0) {
+        return 0;
+    }
+    tex = GUEST_GET(g_combineBoundImage, Texture *);
+    if (tex->data == 0) {
+        return 0;
+    }
+    image.pixels = (const u8 *)n64c_guest_pointer(tex->data);
+    image.palette = GUEST_GET(tex->palette, const u8 *);
+    image.pixelType = g_combineBoundImagePixelType;
+    image.width = tex->width;
+    image.height = tex->height;
+    image.stride = tex->stride;
+    image.rows = tex->rows;
+    image.maskComponent = g_combineBoundImageMaskComponent != 0;
+    image.primAlpha = g_primitiveRenderFlagSelect3000 != 0;
+    image.color = color;
+    image.x0 = x0;
+    image.y0 = y0;
+    image.x1 = x1;
+    image.y1 = y1;
+    image.u0 = u0;
+    image.v0 = v0;
+    image.u1 = u1;
+    image.v1 = v1;
+    if (!n64c_native_ui_image_packet(&image, words)) {
+        return 0;
+    }
+    for (i = 0; i < 8; i += 2) {
+        rectangleEmit(words[i], words[i + 1]);
+    }
+    return 1;
+}
+#endif
+
+void Combine_DrawClippedImageRectangle(f32 x,f32 y, f32 unusedDepth, f32 width, f32 height, f32 startU, f32 startV, f32 endU, f32 endV, u32 color) {
     s32 clipLeft;
     s32 clipTop;
     s32 clipRight;
@@ -559,6 +622,9 @@ void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 unusedDepth, f32 width,
                     rightU = leftU + (rightU - leftU) * ((cRight - fx0) / span);
                     fx1 = cRight;
                 }
+#if __SIZEOF_POINTER__ > 4
+                if (!combine_native_image_rect(fx0, fy0, fx1, fy1, leftU, topV, rightU, bottomV, color))
+#endif
                 Rect_EmitTextureRectF(fx0, fy0, fx1, fy1, leftU, topV, rightU, bottomV);
             }
             return;
@@ -618,6 +684,12 @@ void Combine_DrawClippedImageRectangle(f32 x, f32 y, f32 unusedDepth, f32 width,
             }
         } else {
 block_51:
+#if __SIZEOF_POINTER__ > 4
+            /* The edges here are inclusive pixels, so the native rectangle ends one pixel past right and bottom. */
+            if (rightU >= leftU && bottomV >= topV &&
+                combine_native_image_rect((f32)left, (f32)top, (f32)(right + 1), (f32)(bottom + 1), leftU, topV, rightU, bottomV, color)) {
+            } else
+#endif
             if ((rightU < leftU) || (bottomV < topV) || (g_combineImageRequiresChunks != 0)) {
                 Combine_DrawTextureRectangleChunks(left, top, right, bottom, leftU, topV, rightU, bottomV);
             } else {

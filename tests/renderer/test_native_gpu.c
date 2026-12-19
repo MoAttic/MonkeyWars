@@ -84,7 +84,7 @@ static unsigned char *render(R_NativeBuild *build, const R_NativeDraw *const *dr
     bool ok = R_NativeBuildPasses(&list, build, draws, count, SIZE, SIZE, black, filter);
     if (ok && build->table_changed) {
         R_Mesh resources = R_NativeBuildResources(build);
-        ok = Sys_SetRenderResources(&resources);
+        ok = Sys_UpdateRenderResources(&resources, build->first_new);
     }
     ok = ok && Sys_Render(&list) && Sys_CaptureFrame(path);
     R_Free(&list);
@@ -185,6 +185,31 @@ int main(int argc, char **argv) {
     pixels = render(&build, fog_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
     if (pixels) {
         expect_pixel(pixels, w, w / 2, h / 2, 128, 0, 128, 3, "vertex factor fog mixes red toward blue by the alpha");
+        free(pixels);
+    }
+
+    /* Incremental upload: a texture registered after the first frames uploads alone, and the first texture, kept on the
+     * GPU, still draws beside it in the same frame. */
+    const uint8_t cyan[16] = {0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255, 0, 255, 255, 255};
+    const R_TextureHandle second = R_RegisterTexture(2, 2, cyan);
+    R_MaterialDef cyan_def = R_MaterialDefault(second);
+    cyan_def.state.sampler.wrap_u = cyan_def.state.sampler.wrap_v = R_WRAP_CLAMP;
+    const R_MaterialHandle cyan_material = R_RegisterMaterial(&cyan_def);
+    check(second != R_TEXTURE_NONE && cyan_material != R_MATERIAL_NONE, "register a second texture");
+    Quad left, right;
+    make_quad(&left, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, white);
+    make_quad(&right, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, white);
+    R_NativeDraw left_draw, right_draw;
+    fill_draw(&left_draw, &left, nearest);
+    fill_draw(&right_draw, &right, cyan_material);
+    const R_NativeDraw *pair[2] = {&left_draw, &right_draw};
+    snprintf(path, sizeof(path), "%s-incremental.ppm", argv[1]);
+    pixels = render(&build, pair, 2, R_TEXFILTER_HARDWARE, path, &w, &h);
+    check(build.table_changed && build.first_new == 1, "the second texture is the only new one in the table");
+    if (pixels) {
+        expect_pixel(pixels, w, 40, 100, 255, 0, 0, 2, "the kept first texture still draws, red top left");
+        expect_pixel(pixels, w, 90, 160, 255, 255, 0, 2, "the kept first texture still draws, yellow bottom right");
+        expect_pixel(pixels, w, 190, 128, 0, 255, 255, 2, "the new texture draws, cyan");
         free(pixels);
     }
 

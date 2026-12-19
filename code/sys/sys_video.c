@@ -145,7 +145,20 @@ static void release_resources(RenderResources *set) {
     *set = (RenderResources){0};
 }
 
-bool Sys_SetRenderResources(const R_Mesh *mesh) {
+/* Frees a set under construction. Its first keep textures belong to the set it was built from, so they stay. */
+static void release_new_resources(RenderResources *set, size_t keep) {
+    if (set->textures)
+        for (size_t i = 0; i < keep && i < set->texture_count; ++i)
+            set->textures[i] = NULL;
+    release_resources(set);
+}
+
+bool Sys_SetRenderResources(const R_Mesh *mesh) { return Sys_UpdateRenderResources(mesh, 0); }
+
+/* Replaces the texture set with mesh's textures. The first keep textures are the ones the current set already holds, in
+ * the same order and unchanged, so they stay on the GPU and only the textures after them are created and uploaded. A
+ * registry that only grows then costs the new textures, not the whole table. */
+bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
     if (!R_ValidateMesh(mesh)) {
         Sys_Log("video: invalid mesh resources");
         return false;
@@ -158,6 +171,10 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
     }
     if (!device)
         return video_fail("set render resources before GPU initialization");
+    if (keep > mesh->texture_count || keep > resources.texture_count || (keep && !resources.ready)) {
+        Sys_Log("video: kept textures are not in the current set");
+        return false;
+    }
     RenderResources next = {.texture_count = mesh->texture_count,
                             .source_textures = mesh->textures};
     if (next.texture_count) {
@@ -165,6 +182,8 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
         if (!next.textures)
             return video_fail("allocate texture handles");
     }
+    for (size_t i = 0; i < keep; ++i)
+        next.textures[i] = resources.textures[i];
     const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                  .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                                  .usage = SDL_GPU_TEXTUREUSAGE_SAMPLER,
@@ -176,11 +195,11 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
     next.white = SDL_CreateGPUTexture(device, &white_info);
     if (!next.white) {
         (void)video_fail("create white fallback texture");
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     size_t image_bytes = 0;
-    for (size_t i = 0; i < next.texture_count; ++i) {
+    for (size_t i = keep; i < next.texture_count; ++i) {
         const R_Texture *source = &mesh->textures[i];
         SDL_GPUTextureCreateInfo info = white_info;
         info.width = source->width;
@@ -188,7 +207,7 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
         next.textures[i] = SDL_CreateGPUTexture(device, &info);
         if (!next.textures[i]) {
             (void)video_fail("create scene texture");
-            release_resources(&next);
+            release_new_resources(&next, keep);
             return false;
         }
         image_bytes += (size_t)source->width * source->height * 4u;
@@ -197,7 +216,7 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
      * cut to a size that would write past the buffer. */
     if (image_bytes > (size_t)UINT32_MAX - 4u) {
         (void)video_fail("texture set larger than one GPU upload");
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     const SDL_GPUTransferBufferCreateInfo upload_info = {
@@ -205,18 +224,18 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
     SDL_GPUTransferBuffer *upload = SDL_CreateGPUTransferBuffer(device, &upload_info);
     if (!upload) {
         (void)video_fail("allocate texture upload");
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     unsigned char *mapped = SDL_MapGPUTransferBuffer(device, upload, false);
     if (!mapped) {
         (void)video_fail("map texture upload");
         SDL_ReleaseGPUTransferBuffer(device, upload);
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     size_t offset = 0;
-    for (size_t i = 0; i < next.texture_count; ++i) {
+    for (size_t i = keep; i < next.texture_count; ++i) {
         const R_Texture *source = &mesh->textures[i];
         size_t bytes = (size_t)source->width * source->height * 4u;
         memcpy(mapped + offset, source->rgba8, bytes);
@@ -228,7 +247,7 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
     if (!buffer) {
         (void)video_fail("acquire texture upload command");
         SDL_ReleaseGPUTransferBuffer(device, upload);
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
@@ -236,11 +255,11 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
         (void)video_fail("begin texture upload pass");
         (void)SDL_CancelGPUCommandBuffer(buffer);
         SDL_ReleaseGPUTransferBuffer(device, upload);
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     offset = 0;
-    for (size_t i = 0; i < next.texture_count; ++i) {
+    for (size_t i = keep; i < next.texture_count; ++i) {
         const R_Texture *source = &mesh->textures[i];
         const SDL_GPUTextureTransferInfo from = {.transfer_buffer = upload,
                                                  .offset = (uint32_t)offset,
@@ -266,12 +285,16 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
         SDL_ReleaseGPUFence(device, fence);
     SDL_ReleaseGPUTransferBuffer(device, upload);
     if (!uploaded) {
-        release_resources(&next);
+        release_new_resources(&next, keep);
         return false;
     }
     next.ready = true;
     RenderResources old = resources;
     resources = next;
+    /* The kept textures moved to the new set. The rest of the old set, and its white texture, are released. */
+    if (old.textures)
+        for (size_t i = 0; i < keep; ++i)
+            old.textures[i] = NULL;
     release_resources(&old);
     return true;
 }

@@ -84,6 +84,9 @@ bool Sys_CaptureFrame(const char *path);
 bool Sys_Render(const struct R_CommandList *commands);
 bool Sys_GetRenderStats(struct R_RenderStats *stats);
 bool Sys_SetRenderResources(const struct R_Mesh *mesh);
+/* Like Sys_SetRenderResources, but the first keep textures are the ones the current set already holds, in order and
+ * unchanged, so only the textures after them are uploaded. keep 0 is a full replacement. */
+bool Sys_UpdateRenderResources(const struct R_Mesh *mesh, size_t keep);
 bool Sys_AudioOpen(Sys_Mixer mixer, void *context);
 void Sys_AudioClose(void);
 void Sys_AudioLock(void);

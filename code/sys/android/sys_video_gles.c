@@ -124,6 +124,11 @@ static GLuint upload(const unsigned char *rgba, int width, int height) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     return texture;
 }
+/* The GLES backend replaces the whole set: keep only says the first textures are unchanged. */
+bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
+    (void)keep;
+    return Sys_SetRenderResources(mesh);
+}
 bool Sys_SetRenderResources(const R_Mesh *mesh) {
     if (!R_ValidateMesh(mesh)) {
         Sys_Log("video: invalid mesh resources");

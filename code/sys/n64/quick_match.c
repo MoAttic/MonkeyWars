@@ -1,4 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#elif !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* clock_gettime */
+#endif
 #include "quick_match.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -214,9 +220,13 @@ static long long countdown_start_ms;
 
 static long long host_now_ms(void)
 {
+#if defined(_WIN32)
+    return (long long)GetTickCount64();
+#else
     struct timespec now;
-    if (!timespec_get(&now, TIME_UTC)) return 0;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 0;
     return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+#endif
 }
 
 static long long countdown_now(void)

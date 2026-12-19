@@ -134,6 +134,17 @@ typedef struct {
     bool poisoned;
 } Ex;
 
+/* The guest screen the scissor and viewport are measured on, in pixels. */
+static uint32_t screen_w(const Ex *e)
+{
+    return e->hooks && e->hooks->screen_width ? e->hooks->screen_width : 320u;
+}
+
+static uint32_t screen_h(const Ex *e)
+{
+    return e->hooks && e->hooks->screen_height ? e->hooks->screen_height : 240u;
+}
+
 static void matrix_read(M4 m, const int32_t *a)
 {
     for (int i = 0; i < 4; i++)
@@ -385,8 +396,8 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.lit = true;
         }
         if (e->key.viewport_on) {
-            d.ref_width = 1280.0f;
-            d.ref_height = 960.0f;
+            d.ref_width = (float)(screen_w(e) * 4u);
+            d.ref_height = (float)(screen_h(e) * 4u);
             d.viewport.x = (float)e->key.vx;
             d.viewport.y = (float)e->key.vy;
             d.viewport.width = (float)e->key.vw;
@@ -396,10 +407,11 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             d.viewport.enabled = true;
         }
         if (e->key.scissor_on) {
-            /* The N64 scissor is in quarter pixels of the 320 by 240 screen. The draw keeps it in that design space and
-             * the backend scales it to the surface, so the clip is the same at any resolution. */
-            d.ref_width = 1280.0f;
-            d.ref_height = 960.0f;
+            /* The N64 scissor is in quarter pixels of the guest screen (320 by 240 unless the caller names another size).
+             * The draw keeps it in that design space and the backend scales it to the surface, so the clip is the same
+             * at any resolution. */
+            d.ref_width = (float)(screen_w(e) * 4u);
+            d.ref_height = (float)(screen_h(e) * 4u);
             d.scissor.x = (int32_t)e->key.sx0;
             d.scissor.y = (int32_t)e->key.sy0;
             d.scissor.width = e->key.sx1 - e->key.sx0;
@@ -453,6 +465,7 @@ static const Load *render_load(const Ex *e, uint32_t tile)
 static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
 {
     Combiner comb;
+    const uint32_t ref_w = screen_w(e) * 4u, ref_h = screen_h(e) * 4u; /* the design space, in quarter pixels */
     uint32_t sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0, scissor_on = 0;
     if (e->scissor_set) {
         sx0 = e->scissor_w0 >> 12 & 0xFFFu;
@@ -462,20 +475,19 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         if (sx1 <= sx0 || sy1 <= sy0)
             return true; /* nothing can land inside an empty scissor */
         /* A scissor that covers the whole screen is no scissor, so a wide picture is not clipped to four by three. */
-        scissor_on = !(sx0 == 0 && sy0 == 0 && sx1 >= 1280u && sy1 >= 960u);
+        scissor_on = !(sx0 == 0 && sy0 == 0 && sx1 >= ref_w && sy1 >= ref_h);
         if (!scissor_on)
             sx0 = sy0 = sx1 = sy1 = 0;
     }
     /* The viewport box, in the same quarter pixel design space as the scissor. The y scale may be negative (the matrix
-     * flips). Only the full depth range is modelled, as native draws share depth with the guest. A box over the whole
-     * screen is no viewport. */
+     * flips). The depth scale and translate are not read: the interpreter takes depth from the clip space and the real
+     * lists use scale 1023 and translate 0. A box over the whole screen is no viewport. */
     uint32_t viewport_on = 0;
     int32_t vx = 0, vy = 0;
     uint32_t vw = 0, vh = 0;
     if (e->viewport_set) {
         const int32_t sx = e->vp[0] < 0 ? -e->vp[0] : e->vp[0], sy = e->vp[1] < 0 ? -e->vp[1] : e->vp[1];
-        const int32_t sz = e->vp[2], tz = e->vp[6];
-        if (sx <= 0 || sy <= 0 || sz < 510 || sz > 512 || tz != sz) {
+        if (sx <= 0 || sy <= 0) {
             e->detail = 8u; /* a viewport that is not the plain scale and translate the native draw takes */
             e->bad_viewport_known = true;
             for (int c = 0; c < 8; c++)
@@ -487,7 +499,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         vy = e->vp[5] - sy;
         vw = (uint32_t)(2 * sx);
         vh = (uint32_t)(2 * sy);
-        viewport_on = !(vx == 0 && vy == 0 && vw == 1280u && vh == 960u);
+        viewport_on = !(vx == 0 && vy == 0 && vw == ref_w && vh == ref_h);
         if (!viewport_on)
             vx = vy = 0, vw = vh = 0;
     }
@@ -822,14 +834,17 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                 e->viewport_set = true;
                 break;
             }
-            if ((w0 & 0xFFu) != 0x0Au || !rec || (ofs >= 24u && (ofs - 24u) % 24u)) {
+            /* The lights of a real list: offsets 0 and 24 are the two look at vectors, then light n (counted from one) sits
+             * at (n + 1) * 24 and the ambient light is the one after the last directional light. A live list with one
+             * light sent offsets 0, 24, 48 and 72. */
+            if ((w0 & 0xFFu) != 0x0Au || !rec || (ofs >= 48u && ofs % 24u)) {
                 op = OP_REFUSED_STATE;
                 ok = false;
                 break;
             }
-            if (ofs < 24u) /* the look at vectors of texture generation, which stays refused */
+            if (ofs < 48u) /* the look at vectors of texture generation, which stays refused */
                 break;
-            const size_t slot = (ofs - 24u) / 24u;
+            const size_t slot = ofs / 24u - 2u;
             ok = grow((void **)&e->lights, &e->light_capacity, slot + 1, sizeof *e->lights);
             if (ok) {
                 if (slot >= e->light_count)

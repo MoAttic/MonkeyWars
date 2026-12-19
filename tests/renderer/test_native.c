@@ -201,8 +201,8 @@ int main(void) {
                    "draw state comes from the material");
         R_Mesh resources = R_NativeBuildResources(&build);
         Test_Check(R_ValidateMesh(&resources) && resources.textures == build.table &&
-                       resources.texture_count == build.table_count,
-                   "the resource mesh is valid and holds the table");
+                       resources.texture_count == build.table_count && build.first_new == 0,
+                   "the resource mesh is valid and holds the table, all of it new the first time");
         /* The same registry builds the same table. */
         R_Free(&list);
         const R_Texture *table_before = build.table;
@@ -218,8 +218,8 @@ int main(void) {
         Test_Check(R_RegisterTexture(4, 4, c) != R_TEXTURE_NONE, "a new texture registers");
         R_Begin(&list, clear);
         Test_Check(R_NativeBuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) && build.table_changed &&
-                       build.table_count == before_count + 1,
-                   "a new texture makes a new table");
+                       build.table_count == before_count + 1 && build.first_new == before_count,
+                   "a new texture makes a new table that keeps the old textures in place");
         /* A draw the backend cannot make yet refuses the whole list and leaves it as it was. */
         R_Free(&list);
         R_Begin(&list, clear);
@@ -287,6 +287,51 @@ int main(void) {
                    "a scissor past the pixel type draws nothing and does not wrap");
         R_Free(&far_list);
         R_NativeBuildRelease(&far_build);
+
+        /* The extractor's per draw scissor: a design space of 1280 by 960 in quarter pixel N64 units, enabled, with the
+         * viewport disabled. At a 640 by 480 target the units halve. */
+        rd.viewport.enabled = false;
+        rd.ref_width = 1280.0f;
+        rd.ref_height = 960.0f;
+        rd.scissor = (R_Scissor){40, 80, 200, 120, true};
+        R_CommandList quarter_list = {0};
+        R_NativeBuild quarter_build = {0};
+        R_Begin(&quarter_list, NULL);
+        Test_Check(R_NativeBuildPasses(&quarter_list, &quarter_build, rp, 1, 640, 480, NULL, R_TEXFILTER_HARDWARE) &&
+                       quarter_list.pass_count == 1 && !quarter_list.passes[0].viewport.enabled &&
+                       quarter_list.passes[0].scissor.enabled && quarter_list.passes[0].scissor.x == 20 &&
+                       quarter_list.passes[0].scissor.y == 40 && quarter_list.passes[0].scissor.width == 100 &&
+                       quarter_list.passes[0].scissor.height == 60,
+                   "a quarter pixel design space scissor with no viewport scales to the target");
+        R_Free(&quarter_list);
+        R_NativeBuildRelease(&quarter_build);
+
+        /* A registry cleared between builds is a new table: nothing of the old one is kept. */
+        R_RegistryClear();
+        uint8_t first_texels[4 * 4 * 4], second_texels[4 * 4 * 4];
+        fill(first_texels, 4, 4, 21);
+        fill(second_texels, 4, 4, 22);
+        const R_TextureHandle t1 = R_RegisterTexture(4, 4, first_texels);
+        R_MaterialDef after_clear = R_MaterialDefault(t1);
+        rd.material = R_RegisterMaterial(&after_clear);
+        rd.scissor.enabled = false;
+        R_CommandList clear_list = {0};
+        R_NativeBuild clear_build = {0};
+        R_Begin(&clear_list, NULL);
+        Test_Check(R_NativeBuildPasses(&clear_list, &clear_build, rp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) &&
+                       clear_build.table_changed && clear_build.first_new == 0 && clear_build.table_count == 1,
+                   "the first table after a registry clear is all new");
+        R_Free(&clear_list);
+        R_RegistryClear();
+        const R_TextureHandle t2 = R_RegisterTexture(4, 4, second_texels);
+        after_clear = R_MaterialDefault(t2);
+        rd.material = R_RegisterMaterial(&after_clear);
+        R_Begin(&clear_list, NULL);
+        Test_Check(R_NativeBuildPasses(&clear_list, &clear_build, rp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) &&
+                       clear_build.table_changed && clear_build.first_new == 0 && clear_build.table_count == 1,
+                   "a registry cleared and refilled to the same size keeps nothing of the old table");
+        R_Free(&clear_list);
+        R_NativeBuildRelease(&clear_build);
     }
 
     R_RegistryClear();

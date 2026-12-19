@@ -218,7 +218,10 @@ int main(void) {
     const int commands = n64c_native_host_run_task(host, &mem, 0x80000100u, 0x2000, &stats);
     check(commands > 0, "the task is translated and drawn");
     check(fake.renders == 1 && fake.passes == 2, "the fill and the stored draw are two passes");
-    check(n64c_native_host_foreign(host) == 0 && n64c_native_host_unsupported(host) == 0,
+    N64cPresentStats last;
+    check(n64c_native_host_last(host, &last) && last.fills == 1 && last.draws == 1 && last.passes == 2,
+          "the last task's stats are kept for the harness");
+    check(n64c_native_host_foreign(host) == 0 &&n64c_native_host_unsupported(host) == 0,
           "nothing is left to the guest");
     check(n64c_native_host_group_end(host) == 1, "a still frame is not kept for interpolation");
     check(n64c_native_host_interp_select(host, 0x2000, 0) == 0, "a still frame has no interpolation");

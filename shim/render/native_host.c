@@ -19,6 +19,8 @@ struct N64cNativeHost {
     uint32_t *drawn; /* the colour images a task drew, by physical address */
     size_t drawn_count, drawn_capacity;
     bool have_picture;
+    N64cPresentStats last;
+    bool have_last;
     size_t foreign, unsupported;
     atomic_int paused;
     atomic_uint_fast64_t epoch;
@@ -247,12 +249,22 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     memset(&drawn, 0, sizeof drawn);
     if (!n64c_native_present_frame(host->present, root, host->target_w, host->target_h, NULL, &drawn))
         return 0;
+    host->last = drawn;
+    host->have_last = true;
     host->foreign += drawn.foreign;
     host->unsupported += drawn.skipped_unsupported;
     host->have_picture = true;
     if (surface && !remember_surface(host, surface))
         return 0;
     return local.commands ? (int)local.commands : 1;
+}
+
+bool n64c_native_host_last(const N64cNativeHost *host, N64cPresentStats *stats) {
+    if (!host || !host->have_last)
+        return false;
+    if (stats)
+        *stats = host->last;
+    return true;
 }
 
 size_t n64c_native_host_foreign(const N64cNativeHost *host) { return host ? host->foreign : 0; }

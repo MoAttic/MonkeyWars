@@ -95,6 +95,9 @@ R_TextureHandle n64c_native_resolve_texture(void *user, const N64cExtractTex *t,
     } else if (load_op == OP_LOADTILE) {
         stride = ((size_t)(t->timg_w0 & 0xFFFu) + 1u) * src_bits / 8u;
         origin = (size_t)(load_ult >> 2) * stride + (size_t)(load_uls >> 2) * src_bits / 8u;
+        const uint32_t lx = load_uls >> 2, ly = load_ult >> 2;
+        ox = ox >= lx ? ox - lx : 0u;
+        oy = oy >= ly ? oy - ly : 0u;
     } else
         return R_TEXTURE_NONE;
     const bool palette = fmt == FMT_CI;

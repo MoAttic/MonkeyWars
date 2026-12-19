@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The real platform's table for the native host (native_host.h). It is its own unit so a test of the host links no window. */
 #include "native_host.h"
+#include "native_item_place.h"
+
+extern bool n64c_native_ui_item_place(const N64cListPlace *place, bool fill, float target_width, float target_height,
+                                      float rect[4], float uv[4]);
 
 /* The options slider runs 0 to 100 with 50 as the picture as drawn. The platform takes a multiplier of the colour, 1.0 as
  * drawn, so 0 is black, 50 neutral and 100 twice as bright. */
@@ -52,6 +56,7 @@ static void sys_event_hook(N64cHostEventHook hook, void *context) {
 static bool sys_init_host(const Sys_Config *config) {
     if (!config)
         return false;
+    n64c_native_present_set_place(n64c_native_ui_item_place);
     Sys_Config local = *config;
     if (local.headless) {
         local.headless = false;

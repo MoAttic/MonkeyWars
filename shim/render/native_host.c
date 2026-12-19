@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_host.h"
 
+#include "gfx/n64c_native_markers.h"
 #include "native_overlay_text.h"
 
 #include <stdatomic.h>
@@ -259,6 +260,89 @@ static bool remember_surface(N64cNativeHost *host, uint32_t surface) {
 
 uint32_t n64c_native_host_surface(const N64cNativeHost *host) { return host ? host->translate.surface : 0; }
 
+typedef struct {
+    N64cDlMarker marker;
+    size_t order;
+} OrderedMarker;
+
+static int cmp_ordered_marker(const void *a, const void *b) {
+    const OrderedMarker *x = a, *y = b;
+    if (x->marker.phys != y->marker.phys)
+        return x->marker.phys < y->marker.phys ? -1 : 1;
+    return x->order < y->order ? -1 : x->order > y->order ? 1 : 0;
+}
+
+static bool push_marker(OrderedMarker **list, size_t *count, size_t *cap, uint32_t phys, uintptr_t w0, uintptr_t w1) {
+    if (*count == *cap) {
+        const size_t next = *cap ? *cap * 2 : 32;
+        OrderedMarker *grown = realloc(*list, next * sizeof *grown);
+        if (!grown)
+            return false;
+        *list = grown;
+        *cap = next;
+    }
+    (*list)[*count] = (OrderedMarker){.marker = {.phys = phys, .w0 = w0, .w1 = w1}, .order = *count};
+    (*count)++;
+    return true;
+}
+
+static uint32_t clamp_q12(float v) {
+    if (v <= 0.0f)
+        return 0u;
+    const float q = v * 4.0f + 0.5f;
+    return q >= 4095.0f ? 4095u : (uint32_t)q;
+}
+
+static N64cDlMarker *collect_markers(const N64cGfxMem *mem, uint32_t dl, size_t *out_count) {
+    *out_count = 0;
+    if (!mem || !mem->base || mem->replay)
+        return NULL;
+    const uint32_t dl_phys = dl & 0x1FFFFFFFu;
+    const void *root_host = mem->base + (dl_phys & mem->mask);
+    OrderedMarker *ordered = NULL;
+    size_t count = 0, cap = 0;
+    unsigned panel_slot = 0;
+    for (int set = 0; set < (int)N64C_MARKERS_SETS; ++set) {
+        N64cMarkerSection *sections = NULL;
+        const size_t n = n64c_native_markers_take((N64cMarkerSet)set, root_host, &sections);
+        for (size_t i = 0; i < n; ++i) {
+            const N64cMarkerSection *s = &sections[i];
+            const uint32_t p0 = dl_phys + (uint32_t)s->begin;
+            const uint32_t p1 = p0 + (uint32_t)s->source_size;
+            if (set == N64C_MARKERS_FULL_WIDE) {
+                (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, N64C_MARK_FULL_WIDE_BEGIN);
+                (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, N64C_MARK_FULL_WIDE_END);
+            } else if (set == N64C_MARKERS_HUD) {
+                if (s->panel == N64C_MARKER_PANEL_BEGIN) {
+                    const uint32_t kind = N64C_MARK_PANEL_BEGIN_BASE + (panel_slot++ % N64C_MARK_PANEL_SLOTS);
+                    const uint32_t data = clamp_q12(s->panel_left) | (clamp_q12(s->panel_right) << 12);
+                    (void)push_marker(&ordered, &count, &cap, p0, n64c_dl_span_w0(kind, data),
+                                      n64c_dl_span_w1(kind, data));
+                } else if (s->panel == N64C_MARKER_PANEL_END) {
+                    (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, N64C_MARK_PANEL_END);
+                } else if (s->begin_marker && s->end_marker) {
+                    (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, s->begin_marker);
+                    (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, s->end_marker);
+                }
+            }
+        }
+        n64c_native_markers_free(sections, n);
+    }
+    if (!count) {
+        free(ordered);
+        return NULL;
+    }
+    qsort(ordered, count, sizeof *ordered, cmp_ordered_marker);
+    N64cDlMarker *flat = malloc(count * sizeof *flat);
+    if (flat) {
+        for (size_t i = 0; i < count; ++i)
+            flat[i] = ordered[i].marker;
+        *out_count = count;
+    }
+    free(ordered);
+    return flat;
+}
+
 int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats) {
     N64cDlStats local;
     memset(&local, 0, sizeof local);
@@ -266,13 +350,18 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
         return 0;
     n64c_dl_arena_reset(&host->arena);
     host->translate.surface = 0;
+    size_t marker_count = 0;
+    N64cDlMarker *markers = collect_markers(mem, dl, &marker_count);
     N64cDlHooks hooks;
     memset(&hooks, 0, sizeof hooks);
     hooks.user = &host->translate;
     hooks.color_image = hook_color_image;
     hooks.matrix_bound = hook_matrix_bound;
     hooks.build_tick = hook_build_tick;
+    hooks.markers = markers;
+    hooks.marker_count = marker_count;
     const uintptr_t *root = n64c_dl_translate(mem, dl, &host->arena, &local, &hooks);
+    free(markers);
     if (stats)
         *stats = local;
     if (!root)

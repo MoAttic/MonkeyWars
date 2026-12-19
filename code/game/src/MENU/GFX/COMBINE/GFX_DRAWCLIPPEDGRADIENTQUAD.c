@@ -222,7 +222,7 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
     /* The corners in the order the mesh holds them: top left, top right, bottom right, bottom left. */
     static const int order[4] = {0, 1, 3, 2};
 
-    if (!n64c_native_ui_part("gradient") || n64c_native_render_widescreen() || g_combineRenderSwitches.y == 0 ||
+    if (!n64c_native_ui_part("gradient") || g_combineRenderSwitches.y == 0 ||
         g_combineRenderSwitches.x != 0) {
         return 0;
     }
@@ -236,8 +236,8 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
         rgba[corner][2] = (uint8_t)c;
         rgba[corner][3] = (uint8_t)(c >> 24);
     }
-    /* The quad is in the RDP's screen of 320 by 240, the space the draw is laid out in. */
-    id = n64c_native_render_submit_gradient(g.x, g.y, g.right, g.bottom, rgba, 320.0f, 240.0f);
+    /* The quad is in the menu's 284 by 222 virtual screen, matching combine_native_image_rect. */
+    id = n64c_native_render_submit_gradient(g.x, g.y, g.right, g.bottom, rgba, 284.0f, 222.0f);
     if (id == 0) {
         return 0;
     }

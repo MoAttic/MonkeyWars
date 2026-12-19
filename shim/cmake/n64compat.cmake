@@ -10,6 +10,10 @@ file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${N64
     "${N64C_SHIM_DIR}/assets/*.c")
 if(TARGET rw_renderer)
     file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.c")
+    if(CMAKE_CXX_COMPILER_LOADED)
+        file(GLOB n64compat_render_cxx CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.cpp")
+        list(APPEND n64compat_render_sources ${n64compat_render_cxx})
+    endif()
     list(APPEND n64compat_sources ${n64compat_render_sources})
 endif()
 # The debug flavour (n64c_debug.h): RAGE_DEBUG_SWITCHES links the units that carry the test rig, and its absence links their

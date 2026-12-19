@@ -99,6 +99,11 @@ class F3dWorldTarget final : public F3dWorldPass {
     // 67.3 ms, one player 16.2 ms to 76.7 ms), and the first A/B showed no gain elsewhere.
     void SetSealCompute(bool enabled) { compute_enabled = enabled; }
     bool SealComputeEnabled() const { return compute_enabled.load(std::memory_order_relaxed); }
+    // Whether a seal over three quarters of the surface or more swaps the sealed image for the surface's colour (the
+    // seal then writes every pixel) in place of the dirty tile seal with its copy back. The result of every pixel is
+    // the same either way; the switch is for the A/B run that picks the cheaper on a GPU.
+    void SetSealSwap(bool enabled) { swap_enabled = enabled; }
+    bool SealSwapEnabled() const { return swap_enabled.load(std::memory_order_relaxed); }
     void ForceMsaaUnsupported() { msaa_gl.ForceUnsupported(); }
     void ForceMsaaSampleShadingUnsupported() { msaa_gl.ForceSampleShadingUnsupported(); }
     void ForceInvalidateUnsupported()
@@ -232,6 +237,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     using MemoryBarrierFn = void(N64C_MSAA_GL_CALL*)(GLbitfield);
     bool UseSealCompute();
     std::atomic<bool> compute_enabled{false};
+    std::atomic<bool> swap_enabled{true};
     bool compute_probed = false;
     GLuint seal_compute_program = 0;
     DispatchComputeFn dispatch_compute = nullptr;
@@ -1814,7 +1820,7 @@ inline void F3dWorldTarget::SealInPlace(const F3dWorldSurface& surface, F3dWorld
     if (!PrepareSealProgram()) return;
     const GLuint native = (GLuint)bound;
     KeepState keep(native, has_tracked ? &tracked : nullptr);
-    const bool can_swap = color_swapper != nullptr &&
+    const bool can_swap = color_swapper != nullptr && swap_enabled.load(std::memory_order_relaxed) &&
                           (int64_t)region.width * region.height * 4 >= (int64_t)surface.width * surface.height * 3;
     const F3dWorldRect shade = can_swap ? F3dWorldRect{0, 0, surface.width, surface.height} : region;
     // Copied back over the surface (no swap), a clean pixel is left unwritten by the seal and by the copy: the surface
@@ -1971,7 +1977,7 @@ inline void F3dWorldTarget::SealInPlaceMsaa(const F3dWorldSurface& surface, F3dW
         SealResolvedMsaa(surface, clip, region, native, has_tracked ? &tracked : nullptr);
         return;
     }
-    const bool can_swap = color_swapper != nullptr &&
+    const bool can_swap = color_swapper != nullptr && swap_enabled.load(std::memory_order_relaxed) &&
                           (int64_t)region.width * region.height * 4 >= (int64_t)surface.width * surface.height * 3;
     const F3dWorldRect shade = can_swap ? F3dWorldRect{0, 0, surface.width, surface.height} : region;
     MsaaImage* image = PrepareSealedMsaa(shade.width, shade.height, samples);

@@ -759,6 +759,10 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach, i
     if (!default_checked) {
         default_checked = true;
         check(!world.SealComputeEnabled(), "the compute seal is off until it is asked for");
+        check(world.SealSwapEnabled(), "the image swap of a large seal is on until it is switched off");
+        world.SetSealSwap(false);
+        check(!world.SealSwapEnabled(), "the image swap turns off when asked");
+        world.SetSealSwap(true);
     }
     world.SetSealCompute(false);
     size_t draws_grid = 0;

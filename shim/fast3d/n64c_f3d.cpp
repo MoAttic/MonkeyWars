@@ -2060,6 +2060,11 @@ extern "C" void n64c_f3d_seal_compute(N64cF3d* f3d, int on)
     if (f3d) f3d->world_target.SetSealCompute(on != 0);
 }
 
+extern "C" void n64c_f3d_seal_swap(N64cF3d* f3d, int on)
+{
+    if (f3d) f3d->world_target.SetSealSwap(on != 0);
+}
+
 extern "C" void n64c_f3d_replay_skip(N64cF3d*, int on)
 {
     g_replay_skip_on.store(on != 0, std::memory_order_relaxed);

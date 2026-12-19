@@ -35,7 +35,7 @@ typedef struct HostThread {
     OSThread **wqueue;          /* wait-queue head this thread is blocked on */
     int native;                 /* a native task: no host thread and no stack. Its steps run on the dispatching thread */
     OSMesgQueue *nqueue;        /* the queue a native task takes its messages from */
-    void (*nstep)(OSMesg, void *); /* what a native task does with one message */
+    void (*nstep)(void *, unsigned, void *); /* what a native task does with one message: the message, its guest word, the argument */
     void *narg;
 #if __SIZEOF_POINTER__ > 4
     u32 pin_token;              /* guest-domain pin when OSThread lives outside RDRAM */
@@ -184,10 +184,11 @@ static void run_native_task(HostThread *n)
     native_active = n;
     for (;;) {
         OSMesg msg;
+        u32 word = 0;
         pthread_mutex_unlock(&big);
-        const s32 got = recv_mesg_for(n, n->nqueue, &msg, NULL, OS_MESG_BLOCK);
+        const s32 got = recv_mesg_for(n, n->nqueue, &msg, &word, OS_MESG_BLOCK);
         if (got == 0) {
-            n->nstep(msg, n->narg);
+            n->nstep(msg.ptr, word, n->narg);
             native_steps++;
         }
         pthread_mutex_lock(&big);
@@ -690,7 +691,7 @@ void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void
  * thread's id, priority and state, so osStartThread, osSetThreadPri and the run order treat it as the thread it replaces,
  * but it has no host thread and no stack: each message is one call of step on whichever guest thread is dispatching. The
  * step must not block. */
-void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(OSMesg, void *), void *arg)
+void n64c_native_task_create(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg)
 {
     HostThread *h = calloc(1, sizeof *h);
     memset(t, 0, sizeof *t);

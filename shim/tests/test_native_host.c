@@ -271,7 +271,7 @@ int main(void) {
     /* Display. */
     char error[64];
     float applied = 0.0f;
-    const Sys_DisplayRequest ask = {.fullscreen = false, .width = 1280, .height = 720, .scale = 1.5f};
+    const Sys_DisplayRequest ask = {.mode = SYS_WINDOW_WINDOWED, .width = 1280, .height = 720, .scale = 1.5f};
     check(n64c_native_host_display(host, &ask, &applied, error, sizeof error) && applied == 1.5f, "a display change applies");
     n64c_native_host_target(host, &w, &h);
     check(w == 1280 && h == 720, "the target follows the window");

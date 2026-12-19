@@ -31,6 +31,7 @@ static MaterialEntry **materials;
 static size_t material_count, material_capacity;
 static Index material_index;
 static uint64_t registry_generation; /* moves whenever a texture is added or the registry is cleared */
+static uint64_t registry_epoch;      /* moves only when the registry is cleared, so a table that grows keeps its epoch */
 
 static uint64_t fnv_bytes(uint64_t hash, const void *data, size_t size) {
     const unsigned char *bytes = data;
@@ -267,7 +268,15 @@ void R_RegistryClear(void) {
     index_release(&texture_index);
     index_release(&material_index);
     ++registry_generation;
+    ++registry_epoch;
     pthread_mutex_unlock(&lock);
+}
+
+uint64_t R_RegistryEpoch(void) {
+    pthread_mutex_lock(&lock);
+    const uint64_t epoch = registry_epoch;
+    pthread_mutex_unlock(&lock);
+    return epoch;
 }
 
 uint64_t R_RegistryGeneration(void) {
@@ -465,6 +474,10 @@ static bool native_build_table(R_NativeBuild *build) {
         }
         table[i] = *texture;
     }
+    /* The registry only appends between clears, so a table of the same epoch keeps all of its old textures in place. */
+    const uint64_t epoch = R_RegistryEpoch();
+    build->first_new = build->table_ready && build->epoch == epoch && count >= build->table_count ? build->table_count : 0;
+    build->epoch = epoch;
     free(build->table);
     build->table = table;
     build->table_count = count;

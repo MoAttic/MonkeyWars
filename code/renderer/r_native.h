@@ -36,6 +36,8 @@ bool R_MaterialFromHandle(R_MaterialHandle material, R_MaterialDef *out);
 void R_RegistryClear(void);
 /* A number that moves whenever a texture is added or the registry is cleared. */
 uint64_t R_RegistryGeneration(void);
+/* A number that moves only when the registry is cleared. Between clears the registry only grows. */
+uint64_t R_RegistryEpoch(void);
 size_t R_RegistryTextureCount(void);
 size_t R_RegistryMaterialCount(void);
 
@@ -107,8 +109,11 @@ typedef struct {
     R_DrawState *states;
     size_t capacity;
     uint64_t generation;
+    uint64_t epoch;
+    size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */
     bool table_ready;
-    bool table_changed; /* the last build made a new table: hand R_NativeBuildResources to Sys_SetRenderResources */
+    bool table_changed; /* the last build made a new table: hand R_NativeBuildResources to Sys_UpdateRenderResources
+                           with first_new, so only the new textures upload */
     /* Sys_SetRenderResources checks a whole mesh, so the resource mesh carries one placeholder triangle. */
     R_Vertex placeholder_vertices[3];
     uint32_t placeholder_indices[3];

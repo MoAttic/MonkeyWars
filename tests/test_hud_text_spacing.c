@@ -69,6 +69,7 @@ CacheResourceNode *Scene_StartWorldEffect(Shared_World *world, s32 id, s32 flags
     return (CacheResourceNode *)&fake_font_token;
 }
 void Cache_UnlockResource(void *cache, CacheResourceNode *node) { (void)cache; (void)node; }
+void Cache_MarkResourceInUse(s32 heap, struct CacheResourceNode *resource) { (void)heap; (void)resource; }
 
 /* Every glyph is one masked (colour plus opacity) 24 by 24 tile, the size of the kerned font. */
 void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, void **out, u8 *tag)

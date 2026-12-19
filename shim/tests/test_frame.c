@@ -152,7 +152,7 @@ void __wrap_n64c_host_sleep_until(const struct timespec *due)
 }
 #endif
 /* Every retrace draws the same scene as the previous group when group_result is 3. */
-static unsigned group_begins,group_ends,interp_draws,interp_presents,interp_reads,polls;
+static unsigned group_begins,group_ends,interp_draws,interp_presents,polls;
 /* Whether the loop runs the frame-rate unlock machinery: the loop's own state, no longer told to the renderer. */
 #define unlocked ((unsigned)n64c_frame_unlock(NULL,NULL))
 enum { host_retrace_us=16683, host_press_us=host_retrace_us+1, host_release_us=70000 };

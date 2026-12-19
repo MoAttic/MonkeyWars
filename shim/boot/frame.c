@@ -105,6 +105,8 @@ static void task_data(const OSTask *task, u32 *dl_word, void **host_ptr, u32 *si
     *size = task->data_size;
 }
 #endif
+/* The native present run beside the interpreter (frame.h), set by the host for a harness run. */
+static N64cFrameNativeHooks native_hooks;
 static void first_graphics(const OSTask *task)
 {
     u32 dl_word = 0, data_size = 0;
@@ -156,6 +158,7 @@ static void graphics_on_host(void *arg)
         return;
     }
     if (!frame.tasks && n64c_trace_event) n64c_trace_event("first graphics task");
+    if (native_hooks.task) native_hooks.task(&frame.memory,dl);
     frame.tasks++;
     frame.commands+=(u32)commands;
     for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
@@ -1672,7 +1675,16 @@ void n64c_boot_frame_close(void)
 N64cF3d *n64c_frame_f3d(void) { return frame.f3d; }
 int n64c_frame_has_picture(void) { return frame.presented && frame.tasks; }
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown) { return read_presented(width,height,quiet,shown); }
-int n64c_frame_write_presented(const char *path,u32 width,u32 height) { return write_presented(path,width,height); }
+int n64c_frame_write_presented(const char *path,u32 width,u32 height)
+{
+    const int ok=write_presented(path,width,height);
+    if (ok && native_hooks.capture) (void)native_hooks.capture(path); /* the native picture of the same shot, beside it */
+    return ok;
+}
+void n64c_boot_frame_set_native(const N64cFrameNativeHooks *hooks)
+{
+    native_hooks=hooks ? *hooks : (N64cFrameNativeHooks){0};
+}
 int n64c_frame_unlock(u32 *hz,int *cap_policy)
 {
     if (hz) *hz=unlock.hz;

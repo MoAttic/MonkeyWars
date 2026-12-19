@@ -115,6 +115,15 @@ typedef struct {
     void (*frame_done)(void);
 } N64cCrashTelemetryHooks;
 void n64c_boot_frame_set_telemetry(const N64cCrashTelemetryHooks *hooks);
+/* The native present run beside the interpreter (render/native_shadow.h), for a harness run. task is called with each
+ * graphics task the interpreter drew: the N64cGfxMem it read and the list's address. capture is called with the path of
+ * each picture the harness writes, to write the native picture beside it. Either may be NULL. The hooks are plain calls
+ * so this module needs nothing of the renderer, and a run with none installed is exactly as before. */
+typedef struct {
+    void (*task)(const void *gfx_mem,u32 dl);
+    int (*capture)(const char *shot_path);
+} N64cFrameNativeHooks;
+void n64c_boot_frame_set_native(const N64cFrameNativeHooks *hooks);
 /* Format active display and GPU state (renderer, window/render sizes, mode, refresh rate, scale). */
 size_t n64c_boot_frame_format_display(const char *gpu_name,char *out,size_t cap);
 #endif

@@ -649,6 +649,108 @@ void run()
         s21_cover.Destroy();
     }
 
+    // A multisampled surface (r_msaa 2 and 4) with the scissor test on while the caller's tracked state says it is off
+    // (a backend that has not yet set the scissor): the cover copies the rock out with no GL error, draws it over the
+    // whole surface with no clipped black frame, and does so with the 4:3 area starting right of the origin.
+    for (const int samples : {2, 4}) {
+        const Aspect a{"20:9 S21", "20x9_msaa", 2400, 1080};
+        const float k = N64c::WideScaleX(a.w, a.h);
+        N64c::MenuBackdrop rock;
+        rock.first = 1;
+        rock.end = 10;
+        rock.layer_end = 15;
+        rock.top = kRockTop * 4u;
+        rock.bottom = (kRockTop + kRockRows) * 4u;
+        rock.inset = true;
+        rock.opening_left = (unsigned)kOpening.left;
+        rock.opening_top = (unsigned)kOpening.top;
+        rock.opening_right = (unsigned)kOpening.right;
+        rock.opening_bottom = (unsigned)kOpening.bottom;
+        rock = N64c::SolidBackdrop(rock, {});
+        const auto target = N64c::MenuCoverTarget(true, a.w, a.h, a.w, a.h, true);
+        const auto pass = N64c::PlanMenuCover(rock, a.w, a.h, k, target, {{}, false, true});
+        const std::string where = std::string("MSAA ") + std::to_string(samples) + " at 20:9 (" + kApi + ")";
+        check(pass.area.x > 0, where + ": the rock area starts right of the origin");
+        GLuint fb = 0, color = 0, flat_fb = 0, flat = 0;
+        glGenRenderbuffers(1, &color);
+        glBindRenderbuffer(GL_RENDERBUFFER, color);
+        glRenderbufferStorageMultisample(GL_RENDERBUFFER, samples, GL_RGBA8, (GLsizei)a.w, (GLsizei)a.h);
+        glGenFramebuffers(1, &fb);
+        glBindFramebuffer(GL_FRAMEBUFFER, fb);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+        GLint got = 0;
+        glGetIntegerv(GL_SAMPLES, &got);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE || got < 2) {
+            std::printf("menu_cover (%s): %s unavailable on this driver (samples %d), skipped\n", kApi, where.c_str(),
+                        (int)got);
+        } else {
+            N64c::F3dMenuCover cover;
+            check(cover.Warmup(), where + ": cover warmup");
+            glViewport(0, 0, (GLsizei)a.w, (GLsizei)a.h);
+            glDisable(GL_SCISSOR_TEST);
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            scene.paint.Begin(a.w, a.h);
+            scene.paint.Draw(menu_box({0, (float)kRockTop, (float)kRockColumns, (float)(kRockTop + kRockRows)}, a.w,
+                                      a.h, k),
+                             scene.rock, {255, 255, 255}, 1.0f);
+            scene.paint.Draw(menu_box(kOpening, a.w, a.h, k), scene.inset, {255, 255, 255}, 1.0f);
+            while (glGetError() != GL_NO_ERROR) {
+            }
+            // The scissor is on in the GL and a small box, and the tracked state reads it as off.
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(10, 10, 20, 20);
+            N64c::F3dMenuCoverState state;
+            state.draw_fbo = fb;
+            state.read_fbo = 0;
+            state.viewport[2] = (GLint)a.w;
+            state.viewport[3] = (GLint)a.h;
+            state.scissor[2] = (GLint)a.w;
+            state.scissor[3] = (GLint)a.h;
+            state.scissor_enabled = false;
+            state.samples = samples;
+            cover.Draw(pass, false, 0x3333ull, &state);
+            check(glGetError() == GL_NO_ERROR, where + ": the cover raises no GL error");
+            glDisable(GL_SCISSOR_TEST);
+            // Resolve to read the picture back (equal rectangles).
+            glGenTextures(1, &flat);
+            glBindTexture(GL_TEXTURE_2D, flat);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, (GLsizei)a.w, (GLsizei)a.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glGenFramebuffers(1, &flat_fb);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, flat_fb);
+            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, flat, 0);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, fb);
+            glBlitFramebuffer(0, 0, (GLint)a.w, (GLint)a.h, 0, 0, (GLint)a.w, (GLint)a.h, GL_COLOR_BUFFER_BIT,
+                              GL_NEAREST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, flat_fb);
+            Picture pic{a.w, a.h, std::vector<uint8_t>((size_t)a.w * a.h * 4u)};
+            glReadPixels(0, 0, (GLsizei)a.w, (GLsizei)a.h, GL_RGBA, GL_UNSIGNED_BYTE, pic.rgba.data());
+            size_t non_rock = 0, sampled = 0;
+            for (uint32_t y = 520; y < 1040; y += 8)
+                for (uint32_t x = 80; x < 800; x += 8) {
+                    ++sampled;
+                    if (!is_rock(pic.at(x, y)))
+                        ++non_rock;
+                }
+            // The window's four quarters hold rock too: a clipped cover leaves a black frame outside its scissor.
+            for (const std::array<uint32_t, 2>& corner :
+                 {std::array<uint32_t, 2>{300, 200}, {a.w - 300, 200}, {300, a.h - 200}, {a.w - 300, a.h - 200}}) {
+                ++sampled;
+                if (!is_rock(pic.at(corner[0], corner[1])))
+                    ++non_rock;
+            }
+            std::printf("menu_cover (%s): %s non_rock=%zu of %zu\n", kApi, where.c_str(), non_rock, sampled);
+            check(non_rock == 0, where + ": the cover fills the surface with rock, no clipped black frame");
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glDeleteFramebuffers(1, &flat_fb);
+            glDeleteTextures(1, &flat);
+            cover.Destroy();
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDeleteFramebuffers(1, &fb);
+        glDeleteRenderbuffers(1, &color);
+    }
+
     scene.cover.Destroy();
     glDeleteTextures(1, &scene.rock);
     glDeleteTextures(1, &scene.inset);

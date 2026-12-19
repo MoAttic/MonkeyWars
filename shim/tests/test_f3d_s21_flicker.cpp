@@ -24,6 +24,7 @@
 
 namespace {
 int failures = 0;
+std::string g_shim_dir; // the shim source directory, the test's first argument
 void check(bool ok, const char* what)
 {
     if (!ok) {
@@ -255,12 +256,8 @@ void check_tile_gpu_rules()
     check(!SealDiscardInvalidates(true, true), "a seal that leaves clean pixels unwritten clears, never invalidates");
     check(!SealDiscardInvalidates(false, false), "no invalidate entry point means a clear");
     check(!SealDiscardInvalidates(false, true), "no invalidate entry point and a partial seal means a clear");
-    for (const bool covers : {false, true})
-        for (const bool swap : {false, true}) {
-            check(PresentClearsWindow(true, covers, swap), "an OpenGL ES present always clears the swapchain image");
-            check(PresentClearsWindow(false, covers, swap) == (!covers || swap),
-                  "a desktop present clears for margins and after an aspect swap");
-        }
+    static_assert(kPresentClearsWindow, "every present clears the window on every platform");
+    check(kPresentClearsWindow, "a present clears the swapchain image on OpenGL ES and desktop OpenGL alike");
 }
 
 // A metallic console page on a widescreen window: the rock cover reaches the window edges and the side assets feather
@@ -307,9 +304,7 @@ void check_console_menu_framing()
 // function may declare a name twice in one body, loop counters included.
 void check_seal_shader_declares_each_name_once()
 {
-    std::string path = __FILE__;
-    path = path.substr(0, path.find_last_of('/')) + "/../fast3d/f3d_world_target.h";
-    std::ifstream in(path);
+    std::ifstream in(g_shim_dir + "/fast3d/f3d_world_target.h");
     check(bool(in), "the world target source opens");
     std::stringstream text;
     text << in.rdbuf();
@@ -326,11 +321,41 @@ void check_seal_shader_declares_each_name_once()
         ++declared;
     check(declared == 1, "edge_cleared declares k once");
 }
+
+// The backend starts with its scissor state unknown (-1). The tracked state the cover reads must not read unknown as
+// off while the test is on: the patch of GetTrackedGlState settles it from the GL once, and the cover disables the
+// scissor test unconditionally before its blit (a scissor clips glBlitFramebuffer).
+void check_scissor_state_settles()
+{
+    const std::string dir = g_shim_dir;
+    std::ifstream patch(dir + "/cmake/fast3d.cmake");
+    std::stringstream patch_text;
+    patch_text << patch.rdbuf();
+    check(patch_text.str().find("mLastScissorEnabled = glIsEnabled(GL_SCISSOR_TEST) == GL_TRUE ? 1 : 0;") !=
+              std::string::npos,
+          "the backend reads the scissor state from the GL once at init");
+    check(patch_text.str().find("s.scissor_enabled = mLastScissorEnabled == 1;") != std::string::npos,
+          "the tracked scissor flag is the tracked value, which Init has set to 0 or 1");
+    std::ifstream cover(dir + "/fast3d/f3d_menu_cover.h");
+    std::stringstream cover_text;
+    cover_text << cover.rdbuf();
+    const std::string body = cover_text.str();
+    check(body.find("if (clipped || !tracked_state)\n        glDisable(GL_SCISSOR_TEST);") == std::string::npos,
+          "the cover no longer trusts the tracked scissor flag to turn the test off");
+    check(body.find("glDisable(GL_SCISSOR_TEST);\n\n    // A blit") != std::string::npos,
+          "the cover turns the scissor test off before its blit");
+}
 } // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    if (argc < 2) {
+        std::printf("FAIL the shim source directory is the test's argument\n");
+        return 1;
+    }
+    g_shim_dir = argv[1];
     check_seal_shader_declares_each_name_once();
+    check_scissor_state_settles();
     check_tile_gpu_rules();
     check_console_menu_framing();
     check_fill_reference();

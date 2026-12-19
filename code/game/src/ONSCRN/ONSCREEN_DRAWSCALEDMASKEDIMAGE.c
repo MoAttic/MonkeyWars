@@ -602,6 +602,11 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
      * those.
      * The guest's second texel unit has no tile set here, so its texel is 0 and the colour is the primitive colour alone
      * (another old N64 quirk, not reproduced). The drop shadow and its strength are authentic feel and are kept. */
+    /* A glyph whose rectangle has no width or no height (a far away name tag scaled to nothing) covers no pixel, in the
+       guest and here, so no commands are written for it. */
+    if (glyphMode == 2 && (xh <= xl || yh <= yl)) {
+        return;
+    }
     if (glyphMode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet && xh <= 1023 && yh <= 1023) {
         N64cGlyphSubmit glyph;
         glyph.texels = (const u8 *)pTexture;

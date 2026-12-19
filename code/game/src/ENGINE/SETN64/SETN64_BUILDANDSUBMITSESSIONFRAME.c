@@ -35,6 +35,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "renderer/r_interp.h"
 #include "gfx/n64c_dl_tags.h"
+#include "PORT/NATIVE_SPAN.H"
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
 extern void SetN64_DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
@@ -166,6 +167,10 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
         gDPSetFillColor(g_displayListCursor++,0x10001);
 #endif
 #if __SIZEOF_POINTER__ > 4
+        /* The video mode change's black frame (the fill word above is 0x10001) as a native fill in the list. */
+        if (n64c_native_fill_wanted(0, 0, 480, 360)) {
+            NATIVE_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
+        } else
         gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),0,0,480,360);
 #else
 #line 106

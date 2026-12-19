@@ -16,7 +16,8 @@ endif()
 add_test(NAME pack_format COMMAND test_pack_format)
 set_tests_properties(pack_format PROPERTIES LABELS unit)
 
-add_executable(test_world test_world.c "${format_root}/packaging/native/inst_world.c" "${format_root}/packaging/native/inst_sprite.c")
+add_executable(test_world test_world.c "${format_root}/packaging/native/inst_world.c" "${format_root}/packaging/native/inst_sprite.c"
+    "${format_root}/packaging/native/inst_png.c")
 target_include_directories(test_world PRIVATE "${format_root}")
 set_target_properties(test_world PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)

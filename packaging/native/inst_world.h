@@ -20,6 +20,8 @@ typedef struct {
     size_t textures_read;           /* entries that unpacked and parsed */
     size_t formats[INST_WORLD_FORMATS]; /* textures read, by format byte */
     size_t frames, palettes;        /* summed over the textures read */
+    size_t rebuilt_exact;           /* textures read whose block the plain pack writer reproduces byte for byte */
+    size_t rebuilt_other;           /* textures read that it does not */
     size_t sprites;                 /* entries of group 16 */
     size_t sprites_read;            /* entries that unpacked and decoded to pixels */
     size_t sprite_frames;           /* summed over the sprites read */
@@ -41,6 +43,85 @@ typedef struct {
     size_t frames, palettes;
     size_t frame_bytes;             /* the first frame's length */
 } InstWorldTexture;
+
+/**
+ * Writes a pack of sections: the count, count + 1 offsets counted from the first word, then the sections one after the
+ * other with nothing between them.
+ *
+ * @param sections The sections.
+ * @param sizes Their lengths.
+ * @param count How many.
+ * @param out Receives the pack, at least 4 * (count + 2) + the sections' lengths bytes.
+ * @return The pack's length.
+ */
+size_t inst_world_pack_write(const uint8_t *const *sections, const size_t *sizes, size_t count, uint8_t *out);
+
+/**
+ * Rebuilds an unpacked texture resource from its own sections with inst_world_pack_write and says whether the result
+ * equals the resource: the sections of the top pack, and of the frame pack and the palette pack inside it.
+ *
+ * @param block The unpacked resource.
+ * @param size Its length.
+ * @return 1 when the plain writer reproduces it byte for byte, 0 when it does not, -1 when the resource has no such shape.
+ */
+int inst_world_texture_rebuilds(const uint8_t *block, size_t size);
+
+/**
+ * Gives the unpacked bytes of one entry of the world's texture group.
+ *
+ * @param world The slice's bytes, big endian.
+ * @param size The slice's length.
+ * @param index The entry, 0 to the group's count.
+ * @param owned Receives a malloc'd buffer the caller frees, or NULL when the entry was no RNC stream.
+ * @param block Receives the entry's unpacked bytes.
+ * @param block_size Receives their length.
+ * @return 0 on success, -1 for an index or an entry that does not read.
+ */
+int inst_world_texture_block(const uint8_t *world, size_t size, size_t index, uint8_t **owned, const uint8_t **block,
+                             size_t *block_size);
+
+/* One file of an exported texture. */
+typedef struct {
+    uint8_t *data;
+    size_t size;
+} InstWorldFile;
+
+/* A texture resource as the files that stand for it: one indexed PNG per frame, then one palette strip per palette. A
+ * palette strip is a PNG one pixel high with one pixel for each colour. The info bytes are kept as they are. */
+typedef struct {
+    uint8_t info[8];
+    size_t frames, palettes;
+    InstWorldFile *file; /* frames first, then palettes */
+} InstWorldTextureFiles;
+
+/**
+ * Turns an unpacked texture resource into editable PNG files. The frame PNGs hold the pixels as palette indices, and show
+ * the first palette's colours. The colours themselves are in the palette strips.
+ *
+ * @param block The unpacked resource.
+ * @param size Its length.
+ * @param out Receives the files, released with inst_world_texture_files_free.
+ * @return 0 on success. -1 for a resource that cannot be held exactly: not three sections, a format other than 0, 1
+ *         and 3, a frame whose length is not its pixels' or an odd palette. Then out is empty.
+ */
+int inst_world_texture_export(const uint8_t *block, size_t size, InstWorldTextureFiles *out);
+
+/**
+ * Builds the unpacked texture resource back from its files, whatever has been edited in them.
+ *
+ * @param in The files, as inst_world_texture_export gave them or as edited.
+ * @param block Receives the resource, a malloc'd buffer the caller frees.
+ * @param size Receives its length.
+ * @return 0 on success, -1 when a file is damaged or does not match the info bytes: the wrong size, depth or kind.
+ */
+int inst_world_texture_import(const InstWorldTextureFiles *in, uint8_t **block, size_t *size);
+
+/**
+ * Releases exported files.
+ *
+ * @param files The files, may be empty.
+ */
+void inst_world_texture_files_free(InstWorldTextureFiles *files);
 
 /**
  * Reads the shape of one unpacked texture resource.

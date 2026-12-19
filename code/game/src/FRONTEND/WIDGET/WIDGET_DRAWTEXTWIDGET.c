@@ -528,11 +528,11 @@ void Widget_FlushTextBatches(void) {
                         Widget_RestoreClipBounds(&slideClip);
                     }
 #if __SIZEOF_POINTER__ > 4
-                    n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), textOwner[i],
+                    n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), textOwner[i],
                                        2u + sprite->glyph, slideTag);
 #else
 #line 190
-                    n64c_f3d_menu_item(firstCommand, g_displayListCursor, textOwner[i], 2u + sprite->glyph, slideTag);
+                    n64c_native_menu_item(firstCommand, g_displayListCursor, textOwner[i], 2u + sprite->glyph, slideTag);
 #endif
                 }
 #if __SIZEOF_POINTER__ > 4
@@ -548,12 +548,12 @@ void Widget_FlushTextBatches(void) {
     }
 #if __SIZEOF_POINTER__ > 4
     if (GUEST_GET_WORD(g_currentTaskFrame)) {
-        n64c_f3d_menu_font_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+        n64c_native_menu_font_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
                                  fontBatchStart, GUEST_GET(g_displayListCursor, Gfx *));
     }
 #else
     if (g_currentTaskFrame) {
-        n64c_f3d_menu_font_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+        n64c_native_menu_font_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
                                  fontBatchStart, g_displayListCursor);
     }
 #endif
@@ -630,7 +630,7 @@ static void Widget_DrawSteelCap(f32 x, f32 y, f32 w, f32 h, const N64cSteelCap *
         if (slideActive) {
             Widget_RestoreClipBounds(&slideClip);
         }
-        n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : owner, 1,
+        n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : owner, 1,
                            slideTag);
     }
 }
@@ -677,7 +677,7 @@ static void Widget_DrawBindFocusBrackets(const struct CacheResourceBlockView *ar
         Rect_DrawGradientRectangle(x, y, 0, armW, sy, color, color, color, color);
         Rect_DrawGradientRectangle(stemX, stemY, 0, sx, armH, color, color, color, color);
     }
-    n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : owner, 1,
+    n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : owner, 1,
                        pakPartOfWidget(owner));
 }
 
@@ -870,11 +870,11 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
        rock covers everything drawn before it (Enhanced Menus, N64C_NEEDS_SOLID_BACKDROP) shows no 3D view there, so its
        inset is drawn at the opacity of the rock it plugs: the rock the renderer zooms over the window is whole, and no
        parent page, earlier frame or paused match shows through the hole. */
-    if (!drawingSelection && widget->image == N64C_MENU_ART_ROCK_IMAGE) {
+    if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_ROCK_IMAGE) {
         menuRockAlpha = args.alpha;
-    } else if (!drawingSelection && widget->image == N64C_MENU_ART_INSET_IMAGE && n64c_menu_solid_backdrop()) {
+    } else if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_INSET_IMAGE && n64c_menu_solid_backdrop()) {
         args.alpha = menuRockAlpha;
-    } else if (!drawingSelection && widget->image == N64C_MENU_ART_INSET_IMAGE &&
+    } else if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_INSET_IMAGE &&
                n64c_menu_in_pause()) {
         /* A pause page's console opening holds the paused level, drawn into it before the page: the inset would plug
            the opening with rock over that picture. */
@@ -887,10 +887,10 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         Combine_ConfigurePrimitiveRenderFlags(0x53333);
         g_frontendRenderStateInitialized = 1;
     }
-    if (!drawingSelection && widget->image != N64C_MENU_ART_ROCK_IMAGE &&
+    if (!drawingSelection && widget->image != N64C_NATIVE_MENU_ART_ROCK_IMAGE &&
         (area.second - area.first + 1) >= 280 && (area.fourth - area.third + 1) >= 180 &&
         n64c_menu_title_rock_backdrop()) {
-        s32 rockTexture = Node_GetImageTexture(N64C_MENU_ART_ROCK_IMAGE, 1);
+        s32 rockTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
 #if __SIZEOF_POINTER__ > 4
             Gfx *rockCommand = GUEST_GET(g_displayListCursor, Gfx *);
@@ -900,14 +900,14 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             Combine_BindImageTexture(GUEST_PTR(rockTexture, void *));
             Rect_DrawRect(0.0f, 18.0f, 0.0f, 284.0f, 183.0f, 0xFFFFFFFFu);
 #if __SIZEOF_POINTER__ > 4
-            n64c_f3d_menu_art(rockCommand, GUEST_GET(g_displayListCursor, Gfx *), N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0,
+            n64c_native_menu_art(rockCommand, GUEST_GET(g_displayListCursor, Gfx *), N64C_NATIVE_MENU_ART_ROCK_IMAGE, 18, 201, 0,
                               284, (int)(u8)args.alpha);
 #else
-            n64c_f3d_menu_art(rockCommand, g_displayListCursor, N64C_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
+            n64c_native_menu_art(rockCommand, g_displayListCursor, N64C_NATIVE_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
                               (int)(u8)args.alpha);
 #endif
             {
-                s32 insetTexture = Node_GetImageTexture(N64C_MENU_ART_INSET_IMAGE, 1);
+                s32 insetTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1);
                 if (insetTexture) {
 #if __SIZEOF_POINTER__ > 4
                     Gfx *insetCommand = GUEST_GET(g_displayListCursor, Gfx *);
@@ -917,10 +917,10 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
                     Combine_BindImageTexture(GUEST_PTR(insetTexture, void *));
                     Rect_DrawRect(18.0f, 128.0f, 0.0f, 67.0f, 73.0f, 0xFFFFFFFFu);
 #if __SIZEOF_POINTER__ > 4
-                    n64c_f3d_menu_art(insetCommand, GUEST_GET(g_displayListCursor, Gfx *), N64C_MENU_ART_INSET_IMAGE,
+                    n64c_native_menu_art(insetCommand, GUEST_GET(g_displayListCursor, Gfx *), N64C_NATIVE_MENU_ART_INSET_IMAGE,
                                       128, 201, 18, 85, (int)(u8)args.alpha);
 #else
-                    n64c_f3d_menu_art(insetCommand, g_displayListCursor, N64C_MENU_ART_INSET_IMAGE, 128, 201, 18, 85,
+                    n64c_native_menu_art(insetCommand, g_displayListCursor, N64C_NATIVE_MENU_ART_INSET_IMAGE, 128, 201, 18, 85,
                                       (int)(u8)args.alpha);
 #endif
                 }
@@ -955,21 +955,21 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             Widget_RestoreClipBounds(&slideClip);
         }
 #if __SIZEOF_POINTER__ > 4
-        n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 0,
+        n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 0,
                            slideTag);
-        n64c_f3d_menu_art(artFirstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget->image, area.third,
+        n64c_native_menu_art(artFirstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget->image, area.third,
                           area.fourth + 1, area.first, area.second + 1, (int)(u8)args.alpha);
 #else
 #line 239
-        n64c_f3d_menu_item(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 0, slideTag);
-        n64c_f3d_menu_art(artFirstCommand, g_displayListCursor, widget->image, area.third, area.fourth + 1, area.first,
+        n64c_native_menu_item(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 0, slideTag);
+        n64c_native_menu_art(artFirstCommand, g_displayListCursor, widget->image, area.third, area.fourth + 1, area.first,
                           area.second + 1, (int)(u8)args.alpha);
 #endif
     }
     if (widget->image == N64C_MENU_FRAME_IMAGE_LEFT)
-        n64c_f3d_menu_frame_edge(0, area.first > 0 ? area.first : 0, (int)(u8)args.alpha);
+        n64c_native_menu_frame_edge(0, area.first > 0 ? area.first : 0, (int)(u8)args.alpha);
     else if (widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE || widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW)
-        n64c_f3d_menu_frame_edge(1, area.second + 1 < 282 ? area.second + 1 : 282, (int)(u8)args.alpha);
+        n64c_native_menu_frame_edge(1, area.second + 1 < 282 ? area.second + 1 : 282, (int)(u8)args.alpha);
     if (clipped) {
         N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
     }
@@ -1066,22 +1066,22 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
         if (pauseBackdrop) {
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                n64c_f3d_full_wide_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+                n64c_native_full_wide_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
                                          firstCommand, GUEST_GET(g_displayListCursor, Gfx *));
             }
 #else
             if (g_currentTaskFrame) {
-                n64c_f3d_full_wide_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+                n64c_native_full_wide_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
                                          firstCommand, g_displayListCursor);
             }
 #endif
         }
 #if __SIZEOF_POINTER__ > 4
-        n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 1,
+        n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), drawingSelection ? 0 : widget, 1,
                            slideTag);
 #else
 #line 288
-        n64c_f3d_menu_item(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 1, slideTag);
+        n64c_native_menu_item(firstCommand, g_displayListCursor, drawingSelection ? 0 : widget, 1, slideTag);
 #endif
     }
     if (pauseBackdrop && panelArea.second > panelArea.first && panelArea.fourth > panelArea.third &&
@@ -1101,10 +1101,10 @@ void Widget_DrawGradientWidget(WidgetLayout *widget, sm_dldc args) {
                                    panelArea.fourth - panelArea.third + 1,
                                    backingTop, backingTop, backingBottom, backingBottom);
 #if __SIZEOF_POINTER__ > 4
-        n64c_f3d_menu_item(backingCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1,
+        n64c_native_menu_item(backingCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1,
                            pakPartOfWidget(widget));
 #else
-        n64c_f3d_menu_item(backingCommand, g_displayListCursor, widget, 1, 0);
+        n64c_native_menu_item(backingCommand, g_displayListCursor, widget, 1, 0);
 #endif
     }
     if (clipped) {
@@ -1462,7 +1462,7 @@ static inline void drawWidgetChoice(DraftWidget *widget, sm_dldc args) {
 #endif
                 /* The choice that has the selection says where it is: its top left in menu pixels (trace evidence). */
                 if (drawingSelection && !wasSelection)
-                    n64c_f3d_menu_cursor(area.first, area.third);
+                    n64c_native_menu_cursor(area.first, area.third);
                 Widget_DrawWidget(child, args);
                 choicePakPart = savedPakPart;
                 drawingSelection = wasSelection;
@@ -1554,9 +1554,9 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
                                    (s32)(cell->alpha[3] << 24));
     }
 #if __SIZEOF_POINTER__ > 4
-    n64c_f3d_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1, pakPartOfWidget(widget));
+    n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1, pakPartOfWidget(widget));
 #else
-    n64c_f3d_menu_item(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
+    n64c_native_menu_item(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
 #endif
 }
 

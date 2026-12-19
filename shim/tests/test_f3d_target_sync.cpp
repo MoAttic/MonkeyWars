@@ -7,6 +7,7 @@
 #include "../fast3d/f3d_native_raster.h"
 #include "../fast3d/f3d_widescreen.h"
 #include "fast/interpreter.h"
+#include "f3d_marker_calls.h"
 #include <cstdio>
 #include <memory>
 #include <string>

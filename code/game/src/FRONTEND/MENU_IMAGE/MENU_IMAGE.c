@@ -474,12 +474,12 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             N64Eng_SetClipBounds((u32)clipLeft, (u32)clipTop, (u32)clipRight, (u32)clipBottom);
 #if __SIZEOF_POINTER__ > 4
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                n64c_f3d_full_wide_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+                n64c_native_full_wide_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
                                          wideBegin, GUEST_GET(g_displayListCursor, const void *));
             }
 #else
             if (g_currentTaskFrame) {
-                n64c_f3d_full_wide_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+                n64c_native_full_wide_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
                                          wideBegin, g_displayListCursor);
             }
 #endif
@@ -521,7 +521,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
                              a * 9.0f, b * 4.0f, 1);
             if (GUEST_GET_WORD(g_currentTaskFrame)) {
-                n64c_f3d_full_wide_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
+                n64c_native_full_wide_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *),
                                          wideBegin, GUEST_GET(g_displayListCursor, const void *));
             }
 #else
@@ -529,7 +529,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             OnScreen_DrawSpriteResource(menu->image, frame, (s16)(s32)screen[169], (s16)(s32)screen[170],
                              a * 9.0f, b * 4.0f, 1);
             if (g_currentTaskFrame) {
-                n64c_f3d_full_wide_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
+                n64c_native_full_wide_range(GUEST_PTR(g_currentTaskFrame->commands, const void *),
                                          wideBegin, g_displayListCursor);
             }
 #endif

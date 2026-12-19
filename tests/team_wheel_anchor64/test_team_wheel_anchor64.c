@@ -33,12 +33,12 @@ static unsigned char arena[sizeof list];
 void *n64c_guest_pointer(unsigned int word) { return word ? (void *)((char *)list + (word - LIST_BASE)) : NULL; }
 unsigned int n64c_guest_word(const void *host) { return host ? LIST_BASE + (unsigned)((const char *)host - (const char *)list) : 0u; }
 
-void n64c_f3d_hud_begin(int side, const void *root, const void *cursor, int views) {
+void n64c_native_hud_begin(int side, const void *root, const void *cursor, int views) {
     (void)root; (void)cursor; (void)views;
     anchor = side;
     ++spans_opened;
 }
-void n64c_f3d_hud_end(const void *cursor) {
+void n64c_native_hud_end(const void *cursor) {
     (void)cursor;
     anchor = 0;
 }

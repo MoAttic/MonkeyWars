@@ -3,7 +3,7 @@
  * Sprite 103 has 12 frames (0..11). Frame 12 (the 13th whoosh frame and the Quit/Back hold frame)
  * would wrap via 12 % 12 back to the nearly transparent frame 0 and flash the menu back in.
  * Frontend_DrawMenuImage must draw a full-screen solid
- * opaque rectangle wrapped in n64c_f3d_full_wide_range instead of calling OnScreen_DrawSpriteResource. */
+ * opaque rectangle wrapped in n64c_native_full_wide_range instead of calling OnScreen_DrawSpriteResource. */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -120,7 +120,7 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 unused, f32 w, f32 h, s32 c0, 
     rect_clip_b = clip_b;
     (void)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx));
 }
-void n64c_f3d_full_wide_range(const void *root, const void *begin, const void *end) {
+void n64c_native_full_wide_range(const void *root, const void *begin, const void *end) {
     wide_calls++;
     last_wide_root = root;
     last_wide_begin = begin;

@@ -860,7 +860,7 @@ float n64c_native_menu_zoom(void)
 }
 
 /* A pause page draws one world picture into its door window: that is no split screen panel
- * (n64c_f3d_panel_begin_player skips it), so its span is not written. */
+ * (n64c_native_panel_begin_player skips it), so its span is not written. */
 int n64c_native_span_panel_skipped(void)
 {
     const N64cMenuPresentation menu = n64c_menu_presentation();

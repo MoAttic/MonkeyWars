@@ -317,7 +317,7 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 
     clipUsedBottom = clipCurBottom;
     gradDrawCount++;
 }
-void n64c_f3d_menu_item(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
+void n64c_native_menu_item(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
     (void)widget;
     if (recordItemPaks && itemPakCount < 16) itemPaks[itemPakCount++] = pak;
     if (drawCount == 0) return;
@@ -331,9 +331,9 @@ long long n64c_boot_missing(const char *symbol) {
     stoppedFor = symbol;
     return 0;
 }
-void n64c_f3d_menu_cursor(int x, int y) { (void)x; (void)y; }
+void n64c_native_menu_cursor(int x, int y) { (void)x; (void)y; }
 static int artCalls, artImage, artTop, artBottom, artAlpha;
-void n64c_f3d_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
+void n64c_native_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                        int alpha) {
     (void)first; (void)last; (void)left; (void)right;
     artCalls++;
@@ -342,17 +342,17 @@ void n64c_f3d_menu_art(const void *first, const void *last, int image, int top, 
     artBottom = bottom;
     artAlpha = alpha;
 }
-void n64c_f3d_full_wide_range(const void *root, const void *begin, const void *end) {
+void n64c_native_full_wide_range(const void *root, const void *begin, const void *end) {
     (void)root; (void)begin; (void)end;
     fullWideCount++;
 }
-void n64c_f3d_menu_font_range(const void *root, const void *begin, const void *end) {
+void n64c_native_menu_font_range(const void *root, const void *begin, const void *end) {
     (void)root;
     menuFontCount++;
     menuFontBegin = begin;
     menuFontEnd = end;
 }
-void n64c_f3d_menu_frame_edge(int right_side, int native_x, int alpha) {
+void n64c_native_menu_frame_edge(int right_side, int native_x, int alpha) {
     edgeCalls++;
     edgeSide = right_side;
     edgeX = native_x;
@@ -1234,15 +1234,15 @@ int main(void) {
         };
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
         artCalls = 0;
-        w.img.image = N64C_MENU_ART_ROCK_IMAGE;
+        w.img.image = N64C_NATIVE_MENU_ART_ROCK_IMAGE;
         Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 1 && artImage == N64C_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
+        assert(artCalls == 1 && artImage == N64C_NATIVE_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
                artAlpha == 255);
         args.alpha = 128;
         w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
-        w.img.image = N64C_MENU_ART_INSET_IMAGE;
+        w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
         Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 2 && artImage == N64C_MENU_ART_INSET_IMAGE && artTop == 128 && artBottom == 201 &&
+        assert(artCalls == 2 && artImage == N64C_NATIVE_MENU_ART_INSET_IMAGE && artTop == 128 && artBottom == 201 &&
                artAlpha == 128);
     }
 

@@ -8,6 +8,7 @@
 #include "ui/n64c_hud.h"
 #include "ui/n64c_menu.h"
 #include "ui/n64c_menu_pointer.h"
+#include "f3d_marker_calls.h"
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>

@@ -2252,11 +2252,11 @@ void Camera_DrawActiveViews(Race *race, s32 world)
          * split views seal in place over each view's own viewport and scissor. */
         if (racer != &g_playerWeaponClassMode.view && racer->effect == 0)
 #if __SIZEOF_POINTER__ > 4
-            n64c_f3d_world_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), world_begin, GUEST_GET(g_displayListCursor, Gfx *),
+            n64c_native_world_range(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), world_begin, GUEST_GET(g_displayListCursor, Gfx *),
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
 #else
 #line 1696
-            n64c_f3d_world_range(GUEST_PTR(g_currentTaskFrame->commands, const void *), world_begin, g_displayListCursor,
+            n64c_native_world_range(GUEST_PTR(g_currentTaskFrame->commands, const void *), world_begin, g_displayListCursor,
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
 #endif
         if (racer->effect != 0) {

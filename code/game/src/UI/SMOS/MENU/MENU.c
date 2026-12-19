@@ -748,14 +748,14 @@ void Menu_DrawScreenStack(void) {
     pointerOwner = target.owner;
     /* Enhanced Menus: the screens' draws are the menu section the renderer may grade. */
 #if __SIZEOF_POINTER__ > 4
-    n64c_f3d_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 1);
+    n64c_native_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 1);
     /* The pause panel's zoom goes into the list with the section, for the native list walker (PORT/NATIVE_SPAN.H). */
     if (n64c_native_menu_zoom() != 1.0f) {
         NATIVE_SPAN(N64C_MARK_MENU_ZOOM_BEGIN, Native_SpanFixed(n64c_native_menu_zoom()));
     }
 #else
 #line 260
-    n64c_f3d_menu_section(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 1);
+    n64c_native_menu_section(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 1);
 #endif
     if (g_screenManager->current >= index) {
         offset = index * 28;
@@ -763,10 +763,10 @@ void Menu_DrawScreenStack(void) {
             index++;
             N64Eng_RenderNoop();
 #if __SIZEOF_POINTER__ > 4
-            n64c_f3d_menu_page(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, Gfx *));
+            n64c_native_menu_page(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), GUEST_GET(g_displayListCursor, Gfx *));
 #else
 #line 266
-            n64c_f3d_menu_page(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), g_displayListCursor);
+            n64c_native_menu_page(GUEST_GET(GUEST_GET(g_screenManager->screens, ScreenEntry *)[index - 1].primary, Element *), g_displayListCursor);
 #endif
             pointerTracking = pointerReady && index - 1 == target.index
                 && menuPointer.action != N64C_POINTER_BACK && n64c_menu_pointer_inside(menuPointer);
@@ -795,10 +795,10 @@ void Menu_DrawScreenStack(void) {
     if (n64c_native_menu_zoom() != 1.0f) {
         NATIVE_SPAN(N64C_MARK_MENU_ZOOM_END, 0);
     }
-    n64c_f3d_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);
+    n64c_native_menu_section(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), GUEST_GET(g_displayListCursor, Gfx *), 0);
 #else
 #line 282
-    n64c_f3d_menu_section(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 0);
+    n64c_native_menu_section(GUEST_PTR(g_currentTaskFrame->commands, const void *), g_displayListCursor, 0);
 #endif
     DispatchScreenRangeEvent(0, 3594, 1, 0, delta);
     g_menuElementLoadCount = 0;

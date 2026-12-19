@@ -1698,11 +1698,11 @@ fallback:
 done:
     {
         /* The player stands at its spawn: its camera, body and held weapon start fresh with no smear. */
-        extern void n64c_f3d_camera_cut(const void *camera);
+        extern void n64c_native_camera_cut(const void *camera);
 #if __SIZEOF_POINTER__ > 4
-        n64c_f3d_camera_cut(GUEST_GET(((Shared_ActorView *)player)->message, struct GameplayCamera *));
+        n64c_native_camera_cut(GUEST_GET(((Shared_ActorView *)player)->message, struct GameplayCamera *));
 #else
-        n64c_f3d_camera_cut(((Shared_ActorView *)player)->message);
+        n64c_native_camera_cut(((Shared_ActorView *)player)->message);
 #endif
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)player);
         R_InterpGlobalCutOwner((uint64_t)(uintptr_t)&((Shared_ActorView *)player)->weapon);

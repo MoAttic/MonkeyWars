@@ -7,6 +7,7 @@
 #include "n64c_f3d.h"
 #include "renderer/r_interp.h"
 #include "ui/n64c_hud.h"
+#include "f3d_marker_calls.h"
 #include <cmath>
 #include <cstdint>
 #include <cstdio>

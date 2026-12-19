@@ -20,6 +20,7 @@
 #endif
 #include <SDL3/SDL.h>
 #include "../fast3d/f3d_menu_cover.h"
+#include "f3d_marker_calls.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

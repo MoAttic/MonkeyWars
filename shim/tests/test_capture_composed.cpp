@@ -20,6 +20,7 @@ extern "C" {
 #include "ui/n64c_menu.h"
 }
 #include "fast3d/f3d_menu_theme.h"
+#include "f3d_marker_calls.h"
 
 #include <cmath>
 #include <cstdio>

@@ -11,6 +11,7 @@
 #include "n64c_f3d.h"
 #include "split_layouts.h"
 #include "ui/n64c_hud.h"
+#include "f3d_marker_calls.h"
 
 #include <array>
 #include <cmath>

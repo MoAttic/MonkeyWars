@@ -6,6 +6,7 @@
 #include "../gfx/n64c_dl.h"
 #include "../gfx/n64c_dl_tags.h"
 #include "n64c_f3d.h"
+#include "f3d_marker_calls.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>

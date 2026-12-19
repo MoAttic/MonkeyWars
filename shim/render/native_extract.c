@@ -319,12 +319,46 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
         ok = e->mv_known != NULL;
         e->mv_count = 1;
     }
-    for (size_t i = 0; ok && i < count; i++) {
-        const uint32_t w0 = (uint32_t)pairs[i * 2], w1 = (uint32_t)pairs[i * 2 + 1];
+    /* A call into another list pushes where to come back to. The pushed lists are the translator's own, each ends at its
+     * G_ENDDL, and the stack grows with the nesting (no fixed depth). */
+    typedef struct {
+        const uintptr_t *pairs;
+        size_t next, count;
+    } Return;
+    Return *calls = NULL;
+    size_t call_count = 0, call_capacity = 0;
+    const uintptr_t *cur = pairs;
+    size_t cur_count = count;
+    for (size_t i = 0; ok; i++) {
+        if (i >= cur_count || (uint32_t)(cur[i * 2] >> 24) == OP_ENDDL) {
+            if (!call_count)
+                break;
+            call_count--;
+            cur = calls[call_count].pairs;
+            cur_count = calls[call_count].count;
+            i = calls[call_count].next - 1; /* the loop adds one */
+            continue;
+        }
+        const uint32_t w0 = (uint32_t)cur[i * 2], w1 = (uint32_t)cur[i * 2 + 1];
         op = w0 >> 24;
-        if (op == OP_ENDDL)
-            break;
         switch (op) {
+        case OP_DL: {
+            const uintptr_t *callee = (const uintptr_t *)cur[i * 2 + 1];
+            if (!callee) {
+                ok = false;
+                break;
+            }
+            if (!(w0 >> 16 & 1)) { /* a call comes back, a branch does not */
+                ok = grow((void **)&calls, &call_capacity, call_count + 1, sizeof *calls);
+                if (!ok)
+                    break;
+                calls[call_count++] = (Return){cur, i + 1, cur_count};
+            }
+            cur = callee;
+            cur_count = SIZE_MAX;
+            i = (size_t)-1; /* the loop adds one */
+            break;
+        }
         case OP_NOOP:
         case 0xE6: case 0xE7: case 0xE8: case 0xE9: /* load, pipe, tile and full syncs */
         case OP_SETSCISSOR: case OP_SETFILLCOLOR: case OP_SETFOGCOLOR: case OP_SETBLENDCOLOR: case OP_SETPRIMCOLOR:
@@ -332,7 +366,7 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             break;
         case OP_VTX: {
             const uint32_t n = w0 >> 12 & 0xFFu, end = w0 >> 1 & 0x7Fu;
-            const unsigned char *rec = (const unsigned char *)pairs[i * 2 + 1];
+            const unsigned char *rec = (const unsigned char *)cur[i * 2 + 1];
             if (!rec || n > end || end > 32u) {
                 ok = false;
                 break;
@@ -376,11 +410,11 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
         case OP_MTX: {
             const uint32_t params = (w0 & 0xFFu) ^ MTX_PUSH;
             M4 m;
-            if (!pairs[i * 2 + 1]) {
+            if (!cur[i * 2 + 1]) {
                 ok = false;
                 break;
             }
-            matrix_read(m, (const int32_t *)pairs[i * 2 + 1]);
+            matrix_read(m, (const int32_t *)cur[i * 2 + 1]);
             if (params & MTX_PROJECTION) {
                 if (params & MTX_LOAD) {
                     memcpy(e->proj, m, sizeof m);
@@ -439,7 +473,7 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             break;
         case OP_SETTIMG:
             e->timg_w0 = w0;
-            e->timg_ptr = pairs[i * 2 + 1];
+            e->timg_ptr = cur[i * 2 + 1];
             e->tex_cached = false;
             break;
         case OP_SETTILE:
@@ -476,6 +510,7 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
             *unsupported_op = op;
         n64c_extract_mesh_free(mesh);
     }
+    free(calls);
     free(e->vertices);
     free(e->indices);
     free(e->mv);

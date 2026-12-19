@@ -14,9 +14,9 @@ extern "C" {
  * tile names. The result is cached by the caller, so a static room is decoded once and drawn every frame from the
  * stored draws (n64c_native_render_submit_draw).
  *
- * It fails closed. A list that uses something it does not model (lighting, fog, texture generation, a call into
- * another list, a combiner other than texel times shade, texel alone or shade alone, a texture the resolver refuses)
+ * It fails closed. A list that uses something it does not model (lighting, fog, texture generation, a combiner other than texel times shade, texel alone or shade alone, a texture the resolver refuses)
  * makes n64c_extract_mesh return false and name the opcode, and the caller keeps drawing that list as guest GBI.
+ * A G_DL call runs the callee with the caller's state and comes back, a branch does not (a room that calls its parts).
  * Nothing here has a fixed count. The RSP's 32 vertex slots are the hardware's, not a limit of ours. */
 
 /* What the render tile points at when a triangle run draws. The resolver turns it into pixels. */

@@ -68,7 +68,7 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 them from the store every frame. `shim/tests/test_f3d_native_mesh.cpp` proves it against the interpreter: shading, cull,
 depth order and alpha blend draw the same pixels as the guest list, and so do point sampled textures under the texel
 times shade combiner, apart from a border row of texels. The interpreter's own smoothing is off in that test, and a
-bilinear list is not proven. A list with fog, lighting, texture generation, a call into another list or a combiner
+bilinear list is not proven. A list with fog, lighting, texture generation or a combiner
 other than texel times shade or shade alone is refused, and the game keeps drawing it as guest GBI.
 
 ## Not done yet

@@ -17,8 +17,8 @@
 enum { MENU_WIDTH = 284 };
 
 /* The placement payloads and the C copy's equality with native_markers.h are held in shim/tests. */
-_Static_assert(N64C_NATIVE_EDGE_LEFT == N64C_PLACE_LEFT && N64C_NATIVE_EDGE_RIGHT == N64C_PLACE_RIGHT &&
-                   N64C_NATIVE_EDGE_TOP == N64C_PLACE_TOP && N64C_NATIVE_EDGE_BOTTOM == N64C_PLACE_BOTTOM,
+_Static_assert((int)N64C_NATIVE_EDGE_LEFT == (int)N64C_PLACE_LEFT && (int)N64C_NATIVE_EDGE_RIGHT == (int)N64C_PLACE_RIGHT &&
+                   (int)N64C_NATIVE_EDGE_TOP == (int)N64C_PLACE_TOP && (int)N64C_NATIVE_EDGE_BOTTOM == (int)N64C_PLACE_BOTTOM,
                "the edges are the placement edges");
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;

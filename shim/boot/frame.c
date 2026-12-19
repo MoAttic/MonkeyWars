@@ -1394,6 +1394,11 @@ int n64c_boot_frame_live(void)
     n64c_loop_clock_prime(&sim);
     RenderPacer pacer={0};
     u32 sim_n=0;
+    /* The oracle of a scenario run: the same hashes as a capture run, over the whole live run to the window close. */
+    static SchedOracle live_oracle;
+    n64c_trace_hash_reset(&live_oracle.all);
+    n64c_trace_hash_reset(&live_oracle.game);
+    n64c_sched_trace(sched_oracle_sink,&live_oracle);
 
     while (!frame.closed) {
         int events_polled=0;
@@ -1522,7 +1527,12 @@ int n64c_boot_frame_live(void)
             if (unlock.on) n64c_f3d_group_begin(frame.f3d);
             N64C_ZONE(zf,"frame");
             const int alive=run_guest_tick(held);
-            if (alive<0) return 0;
+            if (alive<0) { n64c_sched_trace(NULL,NULL);return 0; }
+            if (!held) {
+                char mark[32];
+                snprintf(mark,sizeof mark,"tick %u",n64c_vi_retrace_count());
+                n64c_trace_hash_line(&live_oracle.game,mark);
+            }
             telemetry_frame_done(); /* a frame completed, held or played: the hang watchdog's beat */
             N64C_ZONE_END(zf);
             N64C_FRAME_MARK();
@@ -1593,6 +1603,10 @@ int n64c_boot_frame_live(void)
     live_running=0;
     fps_report("closed",speed);
     n64c_frame_rig_live_close();
+    n64c_sched_trace(NULL,NULL);
+    fprintf(stderr,"boot-frame: sched trace live retrace=%u hash=%016llx lines=%llu game=%016llx game_lines=%llu\n",
+            n64c_vi_retrace_count(),(unsigned long long)live_oracle.all.value,(unsigned long long)live_oracle.all.lines,
+            (unsigned long long)live_oracle.game.value,(unsigned long long)live_oracle.game.lines);
     fprintf(stderr,"boot-frame: window closed at retrace %u\n",n64c_vi_retrace_count());
     return 1;
 }

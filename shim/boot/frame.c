@@ -991,6 +991,20 @@ static int write_window_capture(const char *path,u32 width,u32 height)
     return ok;
 }
 
+/* The determinism oracle of a capture run: every scheduler trace line, and the lines of the two threads the game sees
+ * (the game thread, id 1, and the scheduler thread, id 7) with a tick marker per frame. A worker thread may be replaced by
+ * a native step and move the first hash. The second must not move. */
+typedef struct { N64cTraceHash all, game; } SchedOracle;
+enum { ORACLE_GAME_THREAD=1, ORACLE_SCHEDULER_THREAD=7 };
+static void sched_oracle_sink(const char *line,void *user)
+{
+    SchedOracle *o=user;
+    n64c_trace_hash_line(&o->all,line);
+    const char *space=strrchr(line,' ');
+    const int id=space ? atoi(space+1) : -1;
+    if (id==ORACLE_GAME_THREAD || id==ORACLE_SCHEDULER_THREAD) n64c_trace_hash_line(&o->game,line);
+}
+
 /* One guest tick, the same for a capture run and the live loop: the audio worker's share first, then the guest frame (a
  * held frame runs no audio and no guest thread). Returns 1 while the guest lives, 0 when it has no live thread and -1
  * when the audio worker failed. */
@@ -1008,9 +1022,10 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
     frame.capture_retrace=retrace;
     /* The order of guest thread events from here to the capture retrace, as a hash: the determinism oracle that keeps
      * the thread and message order fixed while workers are replaced. */
-    N64cTraceHash sched_hash;
-    n64c_trace_hash_reset(&sched_hash);
-    n64c_sched_trace(n64c_trace_hash_sink,&sched_hash);
+    SchedOracle oracle;
+    n64c_trace_hash_reset(&oracle.all);
+    n64c_trace_hash_reset(&oracle.game);
+    n64c_sched_trace(sched_oracle_sink,&oracle);
     while (n64c_vi_retrace_count()<retrace && !n64c_wake_requested()) {
         const int alive=run_guest_tick(0);
         if (alive<0) { n64c_sched_trace(NULL,NULL);frame.capture_retrace=0;return 0; }
@@ -1020,11 +1035,15 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
             fprintf(stderr,"boot-frame: no live original threads\n");
             return 0;
         }
+        char mark[32];
+        snprintf(mark,sizeof mark,"tick %u",n64c_vi_retrace_count());
+        n64c_trace_hash_line(&oracle.game,mark);
         telemetry_frame_done();
     }
     n64c_sched_trace(NULL,NULL);
-    fprintf(stderr,"boot-frame: sched trace retrace=%u hash=%016llx lines=%llu\n",retrace,
-            (unsigned long long)sched_hash.value,(unsigned long long)sched_hash.lines);
+    fprintf(stderr,"boot-frame: sched trace retrace=%u hash=%016llx lines=%llu game=%016llx game_lines=%llu\n",retrace,
+            (unsigned long long)oracle.all.value,(unsigned long long)oracle.all.lines,
+            (unsigned long long)oracle.game.value,(unsigned long long)oracle.game.lines);
     frame.capture_retrace=0;
     if (n64c_vi_retrace_count()!=retrace || !frame.tasks || !frame.presented) {
         fprintf(stderr,"boot-frame: no accepted presentation at retrace %u\n",retrace);

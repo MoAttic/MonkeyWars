@@ -5,9 +5,11 @@
 # native step cannot move a thread or message without this test saying so. Run it with a user ROM:
 #   test_sched_oracle.sh --harness BIN --rom ROM --golden FILE --work DIR [--record]
 # --record writes the hash of this build as the new golden instead of comparing.
+# --game-only compares only the game thread and scheduler thread hash and the capture checksum. A change that replaces a
+# worker thread moves the full hash by design and must keep those.
 set -eu
 
-BIN=""; ROM=""; GOLDEN=""; WORK=""; RECORD=0
+BIN=""; ROM=""; GOLDEN=""; WORK=""; RECORD=0; GAME_ONLY=0
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --harness) BIN=$2; shift 2 ;;
@@ -15,6 +17,7 @@ while [ "$#" -gt 0 ]; do
         --golden) GOLDEN=$2; shift 2 ;;
         --work) WORK=$2; shift 2 ;;
         --record) RECORD=1; shift ;;
+        --game-only) GAME_ONLY=1; shift ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -26,6 +29,7 @@ done
 mkdir -p "$WORK"
 run() {
     tag=$1
+    rm -f "$WORK/$tag.ppm"
     rm -rf "$WORK/user-$tag"
     mkdir -p "$WORK/user-$tag"
     SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy "$BIN" --rom "$ROM" --user-dir "$WORK/user-$tag" --no-dialog \
@@ -34,7 +38,9 @@ run() {
         echo "FAIL: the capture run $tag did not finish" >&2
         exit 1
     }
-    grep -o 'sched trace retrace=600 hash=[0-9a-f]* lines=[0-9]*' "$WORK/$tag.err" | tail -n 1
+    line=$(grep -o 'sched trace retrace=600 hash=[0-9a-f]* lines=[0-9]* game=[0-9a-f]* game_lines=[0-9]*' "$WORK/$tag.err" | tail -n 1)
+    [ -n "$line" ] || return 0
+    printf '%s capture=%s\n' "$line" "$(sha256sum "$WORK/$tag.ppm" | cut -d' ' -f1)"
 }
 
 first=$(run one)
@@ -50,6 +56,12 @@ if [ "$RECORD" -eq 1 ]; then
     exit 0
 fi
 want=$(cat "$GOLDEN")
+if [ "$GAME_ONLY" -eq 1 ]; then
+    # a worker thread replaced by a native step moves the raw hash and the line count. Only what the game sees must hold.
+    strip() { printf '%s\n' "$1" | sed 's/ hash=[0-9a-f]* lines=[0-9]*//'; }
+    first=$(strip "$first")
+    want=$(strip "$want")
+fi
 if [ "$first" != "$want" ]; then
     echo "FAIL: the guest thread order moved. golden [$want] got [$first]" >&2
     exit 1

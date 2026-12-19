@@ -22,6 +22,8 @@ extern "C" {
 enum { N64C_NATIVE_EDGE_LEFT = 1, N64C_NATIVE_EDGE_RIGHT = 2, N64C_NATIVE_EDGE_TOP = 3, N64C_NATIVE_EDGE_BOTTOM = 4 };
 /* The menu archive texture ids of the front end's rock art and its inset (both CI8 image widgets). */
 enum { N64C_NATIVE_MENU_ART_ROCK_IMAGE = 1, N64C_NATIVE_MENU_ART_INSET_IMAGE = 7 };
+/* The edges of a menu image that fade to black (render/native_ui.h): the Machine Console Frame's rails. */
+enum { N64C_NATIVE_FADE_LEFT = 1, N64C_NATIVE_FADE_RIGHT = 2, N64C_NATIVE_FADE_TOP = 4, N64C_NATIVE_FADE_BOTTOM = 8 };
 
 void n64c_native_hud_begin(int anchor, const void *root, const void *cursor, int viewport_count);
 void n64c_native_hud_end(const void *cursor);

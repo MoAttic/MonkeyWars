@@ -241,6 +241,9 @@ int n64c_menu_pause_root(void);
 int n64c_menu_title_rock_backdrop(void);
 /* Enhanced Menus on a page whose rock covers everything drawn before it (N64C_NEEDS_SOLID_BACKDROP in n64c_screens.h). */
 int n64c_menu_solid_backdrop(void);
+/* Whether the rock leaves its lower left window open for a 3D preview drawn before the page: any pause page, and the
+ * pages the registry marks N64C_NEEDS_PREVIEW_WINDOW. Elsewhere the rock is whole. */
+int n64c_menu_rock_window_open(void);
 /* Whether the page being drawn is a pause menu page: the paused level is what the cartridge shows behind it. */
 int n64c_menu_in_pause(void);
 /* Enhanced Menus on any page whose zoomed rock fills the viewport (N64C_BACKDROP_ROCK in n64c_screens.h). */

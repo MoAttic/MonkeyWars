@@ -162,6 +162,8 @@ int n64c_menu_pause_root(void) { return pauseRoot; }
 int n64c_menu_title_rock_backdrop(void) { return 0; }
 int n64c_menu_solid_backdrop(void) { return 0; }
 int n64c_menu_in_pause(void) { return 0; }
+static int windowOpen;
+int n64c_menu_rock_window_open(void) { return windowOpen; }
 int n64c_menu_rock_backdrop(void) { return 0; }
 int n64c_enhanced_menus(void) { return enhancedMenus; }
 
@@ -333,6 +335,18 @@ long long n64c_boot_missing(const char *symbol) {
 }
 void n64c_native_menu_cursor(int x, int y) { (void)x; (void)y; }
 static int artCalls, artImage, artTop, artBottom, artAlpha;
+static int underlayEverOn, underlayNow, underlayX, underlayY;
+static unsigned fadeNow, fadeLast;
+void Combine_SetNativeImageEdgeFade(unsigned edges) {
+    fadeNow = edges;
+    if (edges) fadeLast = edges;
+}
+void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
+    underlayNow = under != 0;
+    underlayEverOn |= underlayNow;
+    underlayX = texelX;
+    underlayY = texelY;
+}
 void n64c_native_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                        int alpha) {
     (void)first; (void)last; (void)left; (void)right;
@@ -1091,6 +1105,20 @@ int main(void) {
             assert(drawCount == cases[c].glyphs);
             for (i = 0; i < drawCount; i++) assert(draws[i].color == bodyColor);
         }
+        /* The percent text is drawn at 72 percent of the font's size, so it stays clear of the bar's borders; the
+         * same string as plain text keeps the full size. */
+        {
+            f32 plainH[4];
+            draw_string_flags("50%", 0);
+            assert(drawCount == 3);
+            for (i = 0; i < 3; i++) plainH[i] = draws[i].h;
+            draw_slider_pct("50%", 32);
+            assert(drawCount == 3);
+            for (i = 0; i < 3; i++) {
+                assert(plainH[i] > 0.0f);
+                assert(draws[i].h > plainH[i] * 0.71f && draws[i].h < plainH[i] * 0.73f);
+            }
+        }
     }
 
     /* A widget the pause screen tagged WIDGET_FLAG_FULL_TARGET draws across the whole target with the full-wide range;
@@ -1234,16 +1262,45 @@ int main(void) {
         };
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
         artCalls = 0;
+        underlayEverOn = 0;
         w.img.image = N64C_NATIVE_MENU_ART_ROCK_IMAGE;
         Widget_DrawImageWidget(&w.img, args);
         assert(artCalls == 1 && artImage == N64C_NATIVE_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
                artAlpha == 255);
+        /* The rock draw asks for the inset to fill its window at the window's texel, and the request ends with it. */
+        assert(underlayEverOn == 1 && underlayNow == 0 && underlayX == 18 && underlayY == 110);
+        /* A page that draws a 3D preview into the window leaves it open: no inset is baked in. */
+        windowOpen = 1;
+        underlayEverOn = 0;
+        Widget_DrawImageWidget(&w.img, args);
+        assert(underlayEverOn == 0 && artCalls == 2);
+        windowOpen = 0;
+        artCalls = 1;
+        /* The inset is baked into the rock: its own widget draws nothing, so the wallpaper is one image. */
         args.alpha = 128;
         w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
         w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
+        imgRectY = imgRectH = 0;
         Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 2 && artImage == N64C_NATIVE_MENU_ART_INSET_IMAGE && artTop == 128 && artBottom == 201 &&
-               artAlpha == 128);
+        assert(artCalls == 1 && imgRectY == 0 && imgRectH == 0);
+        /* A Machine Console Frame rail fades its outer side, top and bottom to black, and the request ends with the
+         * draw. Any other image fades nothing. */
+        {
+            static const struct { int image; unsigned edges; } rails[] = {
+                {N64C_MENU_FRAME_IMAGE_LEFT, N64C_NATIVE_FADE_LEFT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM},
+                {N64C_MENU_FRAME_IMAGE_RIGHT_WIDE, N64C_NATIVE_FADE_RIGHT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM},
+                {N64C_MENU_FRAME_IMAGE_RIGHT_NARROW, N64C_NATIVE_FADE_RIGHT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM},
+                {99, 0},
+            };
+            int r;
+            for (r = 0; r < 4; r++) {
+                fadeLast = 0;
+                w.lay.x = 0; w.lay.y = 0; w.lay.width = 26; w.lay.height = 209;
+                w.img.image = rails[r].image;
+                Widget_DrawImageWidget(&w.img, args);
+                assert(fadeLast == rails[r].edges && fadeNow == 0);
+            }
+        }
     }
 
     /* The divider bar's C-UP glyph is drawn as the option prompt by its archive image id, in its own widget's box,

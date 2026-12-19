@@ -171,7 +171,8 @@ void test_panel_items()
 // 284 by 222 surface's own edge leaves no outline box behind. A HUD element is not a backdrop and keeps its frame.
 void test_backdrop_full_bleed()
 {
-    const float sizes[][2] = {{1920, 1080}, {7680, 4320}, {3840, 540}, {100000, 56250}, {100000, 100000}, {1080, 3840}};
+    const float sizes[][2] = {{1440, 1080}, {1920, 1080}, {2560, 1080}, {7680, 4320}, {3840, 540}, {1024, 1024},
+                              {100000, 56250}, {100000, 100000}, {1080, 3840}};
     for (const auto& s : sizes) {
         // The 320 by 240 screen, the 284 by 222 menu surface and the main menu rock (284 wide, rows 18 to 201).
         const float refs[][4] = {{0, 0, 320, 240}, {0, 0, 284, 222}, {0, 18, 284, 201}};
@@ -217,23 +218,23 @@ void test_backdrop_span_pieces()
         place.backdrop_top = 18.0f;
         place.backdrop_bottom = 201.0f;
         float rock[4] = {0.0f, 18.0f * sy, 284.0f * sx, 201.0f * sy}, rock_uv[4] = {0, 0, 1, 1};
-        float inset[4] = {18.0f * sx, 128.0f * sy, 85.0f * sx, 201.0f * sy}, inset_uv[4] = {0, 0, 1, 1};
         check(N64c::Native::UiItemPlace(&place, false, s[0], s[1], rock, rock_uv), "backdrop rock places");
-        check(N64c::Native::UiItemPlace(&place, false, s[0], s[1], inset, inset_uv), "backdrop inset places");
         check(near(rock[0], 0.0f, s[0]) && rock[1] == 0.0f && near(rock[2], s[0], s[0]) && near(rock[3], s[1], s[1]),
               "the rock covers the whole target");
-        // The inset sits where the rock puts it: its columns are the same share of the target as of the rock.
-        check(near(inset[0], 18.0f * sx / 320.0f * s[0], s[0]) && near(inset[2], 85.0f * sx / 320.0f * s[0], s[0]),
-              "the inset keeps its columns in the rock");
-        // Both end on the rock's bottom row, so no seam is left below the inset.
-        check(near(inset[3], rock[3], s[1]), "the inset ends where the rock ends");
-        // The rock shows all of its columns and a centred cover crop of its rows. The inset keeps all of its columns.
-        check(std::fabs(rock_uv[0]) < 1e-4f && std::fabs(rock_uv[2] - 1.0f) < 1e-4f && rock_uv[1] > 0.0f &&
-                  rock_uv[3] < 1.0f,
-              "the rock shows a cover crop of its picture");
-        check(std::fabs(inset_uv[0]) < 1e-4f && std::fabs(inset_uv[2] - 1.0f) < 1e-4f && inset_uv[3] <= 1.0001f,
-              "the inset keeps its columns of texture");
+        check(rock_uv[0] >= -1e-4f && rock_uv[2] <= 1.0001f && rock_uv[1] >= -1e-4f && rock_uv[3] <= 1.0001f &&
+                  rock_uv[2] > rock_uv[0] && rock_uv[3] > rock_uv[1],
+              "the rock shows a part of its picture");
     }
+    // An empty row span falls back to the whole 222 row surface.
+    N64cListPlace open = {};
+    open.panel_slot = -1;
+    open.backdrop = true;
+    float whole[4] = {0, 0, 320, 240}, whole_uv[4] = {0, 0, 1, 1};
+    check(N64c::Native::UiItemPlace(&open, false, 1920, 1080, whole, whole_uv), "a backdrop with no rows places");
+    check(whole[2] == 1920.0f && whole[3] == 1080.0f, "a backdrop with no rows covers the target");
+    // A piece that falls wholly outside the target is dropped.
+    float off[4] = {-500, -500, -400, -400};
+    check(!N64c::Native::UiItemPlace(&open, false, 1920, 1080, off, nullptr), "a piece outside the target is dropped");
 }
 
 // Aspect factors have no cap: 64:9 is 5.33 over 4:3 and 9:32 is 5.93 vertically.

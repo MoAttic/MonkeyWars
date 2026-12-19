@@ -257,6 +257,7 @@ int n64c_menu_pause_root(void) { return pauseRoot; }
 int n64c_menu_title_rock_backdrop(void) { return 0; }
 int n64c_menu_solid_backdrop(void) { return solidBackdrop; }
 int n64c_menu_in_pause(void) { return 0; }
+int n64c_menu_rock_window_open(void) { return 0; }
 int n64c_menu_rock_backdrop(void) { return 0; }
 /* No string of these tests is marked, and none is out of its text. */
 int n64c_frontend_mark(int string_id, N64cPromptMark *out) { (void)string_id; (void)out; return 0; }
@@ -730,34 +731,18 @@ int main(void) {
         assert(artCalls == 1 && artImage == N64C_NATIVE_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
                artAlpha == 255);
         assert(lastArtFirst < lastItemFirst); /* rock art tag starts before Combine_BindImageTexture TLUT load */
-        args.alpha = 128;
-        w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
-        w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
-        Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 2 && artImage == N64C_NATIVE_MENU_ART_INSET_IMAGE && artTop == 128 && artBottom == 201 &&
-               artAlpha == 128);
-        /* On a page whose rock covers everything before it (Enhanced Menus, N64C_NEEDS_SOLID_BACKDROP) the inset is the
-         * cartridge's rock art that plugs the rock's console hole, drawn at the opacity of that rock: the rock the
-         * renderer zooms is whole. It is never a black pane, which showed as black boxes in the lower left quadrant. */
-        solidBackdrop = 1;
-        args.alpha = 200;
-        w.lay.x = 0; w.lay.y = 18; w.lay.width = 284; w.lay.height = 183;
-        w.img.image = N64C_NATIVE_MENU_ART_ROCK_IMAGE;
-        Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 3 && artImage == N64C_NATIVE_MENU_ART_ROCK_IMAGE && artAlpha == 200);
-        args.alpha = 64;
-        w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
-        w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
-        gradDrawCount = 0;
-        imgRectY = imgRectH = 0;
-        Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 4 && artImage == N64C_NATIVE_MENU_ART_INSET_IMAGE && artTop == 128 && artBottom == 201 &&
-               artAlpha == 200);
-        assert(gradDrawCount == 0 && imgRectY == 128 && imgRectH == 73);
-        /* A page with the live world behind it keeps the cartridge's own inset opacity. */
+        /* The inset is baked into the rock: its own widget draws nothing, on any page, at any opacity, so the wallpaper
+         * is one image with no second rectangle. */
+        for (solidBackdrop = 0; solidBackdrop < 2; solidBackdrop++) {
+            args.alpha = 128;
+            w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
+            w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
+            gradDrawCount = 0;
+            imgRectY = imgRectH = 0;
+            Widget_DrawImageWidget(&w.img, args);
+            assert(artCalls == 1 && gradDrawCount == 0 && imgRectY == 0 && imgRectH == 0);
+        }
         solidBackdrop = 0;
-        Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 5 && artAlpha == 64);
     }
     paint(DISABLED, 0, 0, 0);
     verify_map_alpha(TRIAL_MAP_INACTIVE, 0, 0);

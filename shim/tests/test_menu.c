@@ -57,6 +57,16 @@ static void screen_registry_declares_kinds_and_needs(void)
     Test_Check(!n64c_screen_find(20099) && !n64c_screen_find(34), "an owner nobody registered is not found");
     Test_Check(n64c_screen_find(28)->needs & N64C_NEEDS_RAW_BUTTONS, "the Cheats screen needs raw buttons");
     Test_Check(n64c_screen_find(24)->needs & N64C_NEEDS_TITLE_PRESS, "Press Any Button waits for the title press");
+    /* The pages that draw a 3D preview into the rock's window leave it open, and every other page has it filled. */
+    {
+        static const int open[] = {10, 15, 22};
+        static const int filled[] = {3, 7, 8, 17, 20001, 20028};
+        unsigned k;
+        for (k = 0; k < sizeof open / sizeof *open; ++k)
+            Test_Check(n64c_screen_find(open[k])->needs & N64C_NEEDS_PREVIEW_WINDOW, "a preview page leaves the rock window open");
+        for (k = 0; k < sizeof filled / sizeof *filled; ++k)
+            Test_Check(!(n64c_screen_find(filled[k])->needs & N64C_NEEDS_PREVIEW_WINDOW), "a page with no preview has the rock whole");
+    }
     Test_Check(!(n64c_screen_find(1)->needs & N64C_NEEDS_TITLE_PRESS), "the Title art is not the press prompt");
     Test_Check(n64c_screen_find(19)->needs & N64C_NEEDS_DPAD_STICK, "the Controller Pak picker moves on the stick");
     Test_Check((n64c_screen_find(19)->needs & N64C_NEEDS_PAK_QUARTERS) &&

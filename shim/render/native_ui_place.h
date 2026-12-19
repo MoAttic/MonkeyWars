@@ -268,20 +268,20 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
     const bool zoomed = place && place->menu_zoom && place->zoom > 0.0f && place->zoom != 1.0f;
     if (place && place->backdrop && !fill)
         return UiPlaceBackdropPiece(place->backdrop_top, place->backdrop_bottom, target_w, target_h, rect, uv);
+    // A rectangle that covers the whole screen (the menu's stone wallpaper, a 284 by 222 menu surface or the 320 by 240
+    // screen) and belongs to no HUD element, panel or zoom is a backdrop: it is one cover layer that bleeds to every
+    // edge of the target at every aspect, the 4:3 one included, instead of sitting in a centred frame with bars.
+    if (place && !place->full_wide && !fill && UiCoversScreen(rect) && place->hud_anchor == N64C_PLACE_NONE &&
+        !place->hud_panel && !place->panel_known && !zoomed) {
+        UiCoverTarget(target_w, target_h, rect, uv);
+        return true;
+    }
     if (!place || place->full_wide || (k == 1.0f && ky == 1.0f && !zoomed)) {
         const float sx = target_w / ref_w, sy = target_h / ref_h;
         rect[0] *= sx;
         rect[1] *= sy;
         rect[2] *= sx;
         rect[3] *= sy;
-        return true;
-    }
-    // A rectangle that covers the whole screen (the menu's stone wallpaper, a 284 by 222 menu surface or the 320 by 240
-    // screen) and belongs to no HUD element, panel or zoom is a backdrop: it bleeds to every edge of the target instead
-    // of sitting in the centred 4:3 frame with bars beside it.
-    if (!fill && UiCoversScreen(rect) && place->hud_anchor == N64C_PLACE_NONE && !place->hud_panel &&
-        !place->panel_known && !zoomed) {
-        UiCoverTarget(target_w, target_h, rect, uv);
         return true;
     }
     // A HUD element on a narrow target (ky > 1) snaps to the top or the bottom edge by the half of the reference its

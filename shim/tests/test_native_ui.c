@@ -173,6 +173,71 @@ int main(void) {
     check(!n64c_native_ui_image_packet(&image, words), "an empty rectangle is refused");
     image.x1 = 5000.0f;
     check(!n64c_native_ui_image_packet(&image, words), "an edge past 12 bits is refused");
+    /* The under image fills the clear texels of its window and nothing else: a 4 by 3 image with clear texels at (1,1),
+     * (2,1) and (0,0), under a 2 by 2 image at (1,1) whose texels are opaque but the last, which is clear. */
+    {
+        uint8_t base[4 * 3 * 4], under[2 * 2 * 4];
+        memset(base, 200, sizeof base);
+        memset(under, 0, sizeof under);
+        for (int i = 0; i < 4; ++i)
+            under[i * 4] = (uint8_t)(10 + i), under[i * 4 + 3] = i == 3 ? 0 : 255;
+        base[(0 * 4 + 0) * 4 + 3] = 0; /* clear, outside the window */
+        base[(1 * 4 + 1) * 4 + 3] = 0; /* clear, under texel 0 */
+        base[(1 * 4 + 2) * 4 + 3] = 255; /* opaque, under texel 1: stays */
+        base[(2 * 4 + 2) * 4 + 3] = 0; /* clear, under texel 3 which is clear: stays clear */
+        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 2, 1, 1);
+        check(base[(1 * 4 + 1) * 4] == 10 && base[(1 * 4 + 1) * 4 + 3] == 255, "a clear texel in the window is filled");
+        check(base[(1 * 4 + 2) * 4] == 200, "an opaque texel in the window stays");
+        check(base[(2 * 4 + 2) * 4 + 3] == 0, "a clear texel under a clear texel stays clear");
+        check(base[3] == 0, "a clear texel outside the window stays clear");
+        /* A window partly off the image is cut to the image, and bad arguments change nothing. */
+        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 2, 3, 2);
+        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 2, -1, -1);
+        n64c_native_ui_fill_clear(NULL, 4, 3, under, 2, 2, 0, 0);
+        n64c_native_ui_fill_clear(base, 4, 3, NULL, 2, 2, 0, 0);
+        n64c_native_ui_fill_clear(base, 0, 3, under, 2, 2, 0, 0);
+        n64c_native_ui_fill_clear(base, 4, 3, under, 2, 0, 0, 0);
+    }
+    /* Faded edges: black at the edge, the image's colour past the span, a smooth step between, alpha untouched. */
+    {
+        enum { W = 20, H = 20 };
+        uint8_t img[W * H * 4];
+        for (size_t i = 0; i < sizeof img; i += 4)
+            img[i] = img[i + 1] = img[i + 2] = 200, img[i + 3] = 77;
+        n64c_native_ui_fade_edges(img, W, H, 0); /* no edge: nothing changes */
+        check(img[0] == 200, "no faded edge changes nothing");
+        n64c_native_ui_fade_edges(NULL, W, H, N64C_UI_EDGE_LEFT);
+        n64c_native_ui_fade_edges(img, 0, H, N64C_UI_EDGE_LEFT);
+        n64c_native_ui_fade_edges(img, W, 0, N64C_UI_EDGE_LEFT);
+        check(img[0] == 200, "bad arguments change nothing");
+        n64c_native_ui_fade_edges(img, W, H, N64C_UI_EDGE_LEFT);
+        check(img[(5 * W + 0) * 4] < 50, "the left edge texel is nearly black");
+        check(img[(5 * W + 0) * 4] < img[(5 * W + 3) * 4] && img[(5 * W + 3) * 4] < img[(5 * W + 9) * 4],
+              "the left fade rises toward the inside");
+        check(img[(5 * W + 10) * 4] == 200 && img[(5 * W + 19) * 4] == 200, "past the span and on the far side stays");
+        check(img[(5 * W + 0) * 4 + 3] == 77, "alpha is untouched");
+        for (size_t i = 0; i < sizeof img; i += 4)
+            img[i] = img[i + 1] = img[i + 2] = 200;
+        n64c_native_ui_fade_edges(img, W, H, N64C_UI_EDGE_RIGHT | N64C_UI_EDGE_TOP | N64C_UI_EDGE_BOTTOM);
+        check(img[(5 * W + 19) * 4] < 50, "the right edge texel is nearly black");
+        check(img[(0 * W + 10) * 4] < 160 && img[(19 * W + 10) * 4] < 160, "the top and bottom rows darken");
+        check(img[(10 * W + 9) * 4] == 200 && img[(10 * W + 0) * 4] == 200, "the middle and the unfaded left stay");
+        check(img[(0 * W + 19) * 4] <= img[(5 * W + 19) * 4], "where two faded edges meet the darkening multiplies");
+    }
+    /* A packet of an image with an under image registers one filled texture. */
+    {
+        const uint8_t hole_px[8] = {0, 0, 0, 0, 0, 0, 0, 0}, fill_px[8] = {2, 2, 2, 2, 2, 2, 2, 2};
+        N64cUiImage under = {.pixels = fill_px, .palette = (const uint8_t[512]){0}, .pixel_type = N64C_UI_CI8,
+                             .width = 2, .height = 1, .stride = 2, .rows = 1};
+        N64cUiImage base = {.pixels = hole_px, .palette = (const uint8_t[512]){0}, .pixel_type = N64C_UI_CI8,
+                            .width = 4, .height = 1, .stride = 4, .rows = 1, .mask_component = true,
+                            .prim_alpha = true, .color = 0xffffffffu, .x0 = 0, .y0 = 0, .x1 = 4, .y1 = 1,
+                            .u0 = 0, .v0 = 0, .u1 = 1, .v1 = 1, .under = &under, .under_x = 1, .under_y = 0};
+        uint32_t words[8];
+        check(n64c_native_ui_image_packet(&base, words), "a packet with an under image is built");
+        under.pixel_type = N64C_UI_RGBA8;
+        check(n64c_native_ui_image_packet(&base, words), "an under image already decoded is ignored, not refused");
+    }
     puts("native ui: ok");
     return 0;
 }

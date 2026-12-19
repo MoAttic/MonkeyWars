@@ -35,6 +35,7 @@ extern int n64c_menu_pause_root(void);
 extern int n64c_menu_title_rock_backdrop(void);
 extern int n64c_menu_solid_backdrop(void);
 extern int n64c_menu_in_pause(void);
+extern int n64c_menu_rock_window_open(void);
 extern int n64c_menu_rock_backdrop(void);
 extern int n64c_enhanced_menus(void);
 #include "ui/n64c_prompt_marks.h"
@@ -48,7 +49,47 @@ static int drawingSelection;
 static const void *textOwner[16]; /* one owner per batch through the glyph sort */
 static u8 textPart[16]; /* the Controller Pak page part of each batch's widget (n64c_pak_part.h), selection included */
 static N64cPakPart choicePakPart; /* inherited Controller Pak part while drawing a Choice widget's template child */
-static u8 menuRockAlpha = 255; /* the opacity of the last rock art drawn: its inset plugs it (Widget_DrawImageWidget) */
+/* The node flag of the percent text inside a slider's bar (NODE_SLIDER_TEXT of the options screens) and how much of the
+ * font's height it takes: the text stays clear of the bar's top and bottom borders. */
+enum { NODE_FLAG_SLIDER_TEXT = 0x2000 };
+#define WIDGET_SLIDER_TEXT_SCALE 0.72f
+
+/* The rock art has a window cut out of its lower left for the inset art. widgetBakeRockInset(1) makes the next native
+ * image draw fill that window from the inset, so the rock is one whole picture; (0) ends it. The window's top left is
+ * the inset's place on the menu surface, in the rock's own texels (the rock starts at menu row 18). */
+enum { WIDGET_ROCK_WINDOW_X = 18, WIDGET_ROCK_WINDOW_Y = 128 - 18 };
+#if __SIZEOF_POINTER__ > 4
+extern void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY);
+#endif
+/* The edges of a Machine Console Frame rail that fade to black: the outer side and the top and bottom, so the metal
+ * ends in the dark of the screen instead of a straight cut over the rock. 0 for any other image. */
+static unsigned widgetFrameFadeEdges(int image) {
+    if (image == N64C_MENU_FRAME_IMAGE_LEFT) {
+        return N64C_NATIVE_FADE_LEFT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM;
+    }
+    if (image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE || image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW) {
+        return N64C_NATIVE_FADE_RIGHT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM;
+    }
+    return 0;
+}
+#if __SIZEOF_POINTER__ > 4
+extern void Combine_SetNativeImageEdgeFade(unsigned edges);
+#endif
+static void widgetFadeFrameEdges(int image) {
+#if __SIZEOF_POINTER__ > 4
+    Combine_SetNativeImageEdgeFade(widgetFrameFadeEdges(image));
+#else
+    (void)widgetFrameFadeEdges(image);
+#endif
+}
+static void widgetBakeRockInset(int on) {
+#if __SIZEOF_POINTER__ > 4
+    s32 inset = on && !n64c_menu_rock_window_open() ? Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1) : 0;
+    Combine_SetNativeImageUnderlay(inset ? GUEST_PTR(inset, void *) : 0, WIDGET_ROCK_WINDOW_X, WIDGET_ROCK_WINDOW_Y);
+#else
+    (void)on;
+#endif
+}
 
 extern BatchRec g_textBatches[];
 extern struct CacheResourceBlockView g_frontendClipBounds;
@@ -867,19 +908,11 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         return;
     }
 #endif
-    /* The inset is the piece of rock art that plugs the console hole the rock leaves open for a 3D view. A page whose
-       rock covers everything drawn before it (Enhanced Menus, N64C_NEEDS_SOLID_BACKDROP) shows no 3D view there, so its
-       inset is drawn at the opacity of the rock it plugs: the rock the renderer zooms over the window is whole, and no
-       parent page, earlier frame or paused match shows through the hole. */
-    if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_ROCK_IMAGE) {
-        menuRockAlpha = args.alpha;
-    } else if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_INSET_IMAGE && n64c_menu_solid_backdrop()) {
-        args.alpha = menuRockAlpha;
-    } else if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_INSET_IMAGE &&
-               n64c_menu_in_pause()) {
-        /* A pause page's console opening holds the paused level, drawn into it before the page: the inset would plug
-           the opening with rock over that picture. */
-        args.alpha = 0;
+    /* The rock's inset is baked into the rock (widgetBakeRockInset), so the page's own inset widget draws nothing: the
+       wallpaper is one image, with no second rectangle to place, clip or seam. */
+    if (!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_INSET_IMAGE) {
+        if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
+        return;
     }
     texture = Node_GetImageTexture(widget->image, 1);
     color = (args.alpha << 24) | 0xFFFFFF;
@@ -894,10 +927,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         s32 rockTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_ROCK_IMAGE, 1);
         if (rockTexture) {
             Gfx *rockCommand;
-            /* The rock and its lower left inset are one backdrop: the span tells the native list to place both through
-               one aspect cover of the menu rows 18 to 201, so the inset stays on its place in the rock at any target.
-               It is written before the rock's first command is taken, so the art record that replaces the rock's
-               commands does not cover it. */
+            /* The rock with its inset baked in is one backdrop: the span tells the native list to place it through one
+               aspect cover of the menu rows 18 to 201. It is written before the rock's first command is taken, so the
+               art record that replaces the rock's commands does not cover it. */
             NATIVE_SPAN(N64C_MARK_BACKDROP_BEGIN, 18u | 201u << 12);
 #if __SIZEOF_POINTER__ > 4
             rockCommand = GUEST_GET(g_displayListCursor, Gfx *);
@@ -905,7 +937,9 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             rockCommand = g_displayListCursor;
 #endif
             Combine_BindImageTexture(GUEST_PTR(rockTexture, void *));
+            widgetBakeRockInset(1);
             Rect_DrawRect(0.0f, 18.0f, 0.0f, 284.0f, 183.0f, 0xFFFFFFFFu);
+            widgetBakeRockInset(0);
 #if __SIZEOF_POINTER__ > 4
             n64c_native_menu_art(rockCommand, GUEST_GET(g_displayListCursor, Gfx *), N64C_NATIVE_MENU_ART_ROCK_IMAGE, 18, 201, 0,
                               284, (int)(u8)args.alpha);
@@ -913,25 +947,6 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
             n64c_native_menu_art(rockCommand, g_displayListCursor, N64C_NATIVE_MENU_ART_ROCK_IMAGE, 18, 201, 0, 284,
                               (int)(u8)args.alpha);
 #endif
-            {
-                s32 insetTexture = Node_GetImageTexture(N64C_NATIVE_MENU_ART_INSET_IMAGE, 1);
-                if (insetTexture) {
-#if __SIZEOF_POINTER__ > 4
-                    Gfx *insetCommand = GUEST_GET(g_displayListCursor, Gfx *);
-#else
-                    Gfx *insetCommand = g_displayListCursor;
-#endif
-                    Combine_BindImageTexture(GUEST_PTR(insetTexture, void *));
-                    Rect_DrawRect(18.0f, 128.0f, 0.0f, 67.0f, 73.0f, 0xFFFFFFFFu);
-#if __SIZEOF_POINTER__ > 4
-                    n64c_native_menu_art(insetCommand, GUEST_GET(g_displayListCursor, Gfx *), N64C_NATIVE_MENU_ART_INSET_IMAGE,
-                                      128, 201, 18, 85, (int)(u8)args.alpha);
-#else
-                    n64c_native_menu_art(insetCommand, g_displayListCursor, N64C_NATIVE_MENU_ART_INSET_IMAGE, 128, 201, 18, 85,
-                                      (int)(u8)args.alpha);
-#endif
-                }
-            }
             NATIVE_SPAN(N64C_MARK_BACKDROP_END, 0);
             texture = Node_GetImageTexture(widget->image, 1);
         }
@@ -957,8 +972,12 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
 #endif
         slideActive = pakSlideBeginDraw(pakPartOfWidget(widget), (f32)area.first, (f32)(area.second + 1), &slideClip,
                                         &slideBias, &slideTag);
+        widgetBakeRockInset(!drawingSelection && widget->image == N64C_NATIVE_MENU_ART_ROCK_IMAGE);
+        widgetFadeFrameEdges(drawingSelection ? 0 : widget->image);
         Rect_DrawRect((f32)area.first + slideBias, area.third, 0.0f, area.second - area.first + 1,
                       area.fourth - area.third + 1, color);
+        widgetBakeRockInset(0);
+        widgetFadeFrameEdges(0);
         if (slideActive) {
             Widget_RestoreClipBounds(&slideClip);
         }
@@ -1141,6 +1160,12 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     N64cSteelCap promptCap;
     u8 promptLine[PROMPT_LINE_CAPACITY];
 #endif
+    if (widget->flags & NODE_FLAG_SLIDER_TEXT) {
+        /* The percent text sits inside the slider's bar: at the font's full height it touched both borders, so it is
+           drawn smaller and the centring below keeps it in the middle of the bar. */
+        args.XScale *= WIDGET_SLIDER_TEXT_SCALE;
+        args.YScale *= WIDGET_SLIDER_TEXT_SCALE;
+    }
 #if __SIZEOF_POINTER__ > 4
     resolved = GUEST_GET(widget->text, u8 *);
 #else
@@ -1317,7 +1342,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
     {
         u32 alpha = args.alpha;
         u32 rgb = 0xFFFFFFu;
-        if (widget->flags & 0x2000) {
+        if (widget->flags & NODE_FLAG_SLIDER_TEXT) {
             /* Slider percent text: the font glyph carries a black outline that the tint does not reach, so a dark
              * tint drew the body as the same black as the outline and the digits merged into blocks. A light body
              * keeps the outline as the edge over both the lit fill and the dark trough, in the row's own state. */

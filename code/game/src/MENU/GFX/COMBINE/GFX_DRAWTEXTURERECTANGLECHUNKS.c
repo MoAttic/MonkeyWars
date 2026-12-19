@@ -443,7 +443,29 @@ typedef struct {
     f32 surfaceW, surfaceH;
     f32 x0, y0, x1, y1;
     f32 u0, v0, u1, v1;
+    const void *under;
+    int underX, underY;
+    unsigned fadeEdges;
 } NativeUiImage;
+
+/* The edges (N64C_UI_EDGE_*) of the next bound image drawn natively that fade to black, 0 for none. */
+static unsigned g_nativeFadeEdges;
+
+void Combine_SetNativeImageEdgeFade(unsigned edges) {
+    g_nativeFadeEdges = edges;
+}
+
+/* The image whose texels fill the clear texels of the next bound image drawn natively, and where its top left lies in
+ * that image (texels). The menu rock has a window cut out for its inset: the two are drawn as one picture, so the inset
+ * has no rectangle of its own to place, clip or seam. NULL clears it. */
+static Texture *g_nativeUnderlay;
+static int g_nativeUnderlayX, g_nativeUnderlayY;
+
+void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
+    g_nativeUnderlay = (Texture *)under;
+    g_nativeUnderlayX = texelX;
+    g_nativeUnderlayY = texelY;
+}
 
 /* Draws the bound menu image natively: one tagged packet in the list in place of the texture load and the rectangle.
  * Returns 0 when the packet cannot be written (switch off, an image the packet cannot carry), and the
@@ -452,6 +474,7 @@ typedef struct {
  * draw), and the 8 byte texture row rounding. Look kept: the quarter pixel rectangle edges and the bilinear filter. */
 static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1, f32 v1, u32 color) {
     NativeUiImage image;
+    NativeUiImage under;
     u32 words[8];
     int i;
     Texture *tex;
@@ -488,6 +511,31 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     image.v0 = v0;
     image.u1 = u1;
     image.v1 = v1;
+    image.under = 0;
+    image.fadeEdges = g_nativeFadeEdges;
+    image.underX = g_nativeUnderlayX;
+    image.underY = g_nativeUnderlayY;
+    if (g_nativeUnderlay != 0 && g_nativeUnderlay->data != 0) {
+        under.pixels = (const u8 *)n64c_guest_pointer(g_nativeUnderlay->data);
+        under.palette = GUEST_GET(g_nativeUnderlay->palette, const u8 *);
+        under.pixelType = image.pixelType;
+        under.width = g_nativeUnderlay->width;
+        under.height = g_nativeUnderlay->height;
+        under.stride = g_nativeUnderlay->stride;
+        under.rows = g_nativeUnderlay->rows;
+        under.maskComponent = 0;
+        under.primAlpha = 1;
+        under.swizzled = image.swizzled;
+        under.color = 0xFFFFFFFFu;
+        under.surfaceW = under.surfaceH = 0.0f;
+        under.x0 = under.y0 = under.x1 = under.y1 = 0.0f;
+        under.u0 = under.v0 = 0.0f;
+        under.u1 = under.v1 = 1.0f;
+        under.under = 0;
+        under.underX = under.underY = 0;
+        under.fadeEdges = 0;
+        image.under = &under;
+    }
     if (!n64c_native_ui_image_packet(&image, words)) {
         return 0;
     }

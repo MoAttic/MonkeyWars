@@ -129,6 +129,64 @@ uint8_t *n64c_native_ui_compose_masked(const uint8_t *colors, const uint8_t *opa
     return rgba;
 }
 
+/* 0 at the edge (distance 0), 1 at the end of the span and beyond, smooth between. */
+static float fade_step(float distance, float span) {
+    if (!(span > 0.0f) || distance >= span)
+        return 1.0f;
+    const float t = distance / span;
+    return t * t * (3.0f - 2.0f * t);
+}
+
+void n64c_native_ui_fade_edges(uint8_t *rgba, int width, int height, unsigned edges) {
+    if (!rgba || width <= 0 || height <= 0 || !edges)
+        return;
+    const float span_x = (float)width * N64C_UI_FADE_SPAN_X, span_y = (float)height * N64C_UI_FADE_SPAN_Y;
+    for (int y = 0; y < height; ++y) {
+        const float cy = (float)y + 0.5f;
+        float row = 1.0f;
+        if (edges & N64C_UI_EDGE_TOP)
+            row *= fade_step(cy, span_y);
+        if (edges & N64C_UI_EDGE_BOTTOM)
+            row *= fade_step((float)height - cy, span_y);
+        for (int x = 0; x < width; ++x) {
+            const float cx = (float)x + 0.5f;
+            float shade = row;
+            if (edges & N64C_UI_EDGE_LEFT)
+                shade *= fade_step(cx, span_x);
+            if (edges & N64C_UI_EDGE_RIGHT)
+                shade *= fade_step((float)width - cx, span_x);
+            uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
+            out[0] = (uint8_t)((float)out[0] * shade + 0.5f);
+            out[1] = (uint8_t)((float)out[1] * shade + 0.5f);
+            out[2] = (uint8_t)((float)out[2] * shade + 0.5f);
+        }
+    }
+}
+
+void n64c_native_ui_fill_clear(uint8_t *rgba, int width, int height, const uint8_t *under_rgba, int under_w, int under_h,
+                               int under_x, int under_y) {
+    if (!rgba || !under_rgba || width <= 0 || height <= 0 || under_w <= 0 || under_h <= 0)
+        return;
+    for (int y = 0; y < under_h; ++y) {
+        const int row = under_y + y;
+        if (row < 0 || row >= height)
+            continue;
+        for (int x = 0; x < under_w; ++x) {
+            const int column = under_x + x;
+            if (column < 0 || column >= width)
+                continue;
+            uint8_t *out = rgba + ((size_t)row * (size_t)width + (size_t)column) * 4u;
+            const uint8_t *in = under_rgba + ((size_t)y * (size_t)under_w + (size_t)x) * 4u;
+            if (out[3] == 0 && in[3] != 0) {
+                out[0] = in[0];
+                out[1] = in[1];
+                out[2] = in[2];
+                out[3] = 255;
+            }
+        }
+    }
+}
+
 uint32_t n64c_native_ui_tint(uint32_t color, bool prim_alpha) {
     const uint32_t a = prim_alpha ? color >> 24 & 0xffu : 255u;
     return (color >> 16 & 0xffu) << 24 | (color >> 8 & 0xffu) << 16 | (color & 0xffu) << 8 | a;
@@ -176,6 +234,17 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
     }
     if (!rgba)
         return false;
+    if (image->under && image->under->pixel_type != N64C_UI_RGBA8) {
+        const N64cUiImage *under = image->under;
+        uint8_t *under_rgba = n64c_native_ui_decode(under->pixels, under->palette, under->pixel_type, under->width,
+                                                    under->height, under->stride, under->rows, false, under->swizzled);
+        if (under_rgba) {
+            n64c_native_ui_fill_clear(rgba, image->width, image->height, under_rgba, under->width, under->height,
+                                      image->under_x, image->under_y);
+            free(under_rgba);
+        }
+    }
+    n64c_native_ui_fade_edges(rgba, image->width, image->height, image->fade_edges);
     const size_t known = n64c_native_texture_count();
     const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
     if (!id) {

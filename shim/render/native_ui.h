@@ -2,6 +2,7 @@
 #ifndef N64C_NATIVE_UI_H
 #define N64C_NATIVE_UI_H
 
+#include "gfx/n64c_native_markers.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -55,7 +56,7 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
 /* The bound menu image and rectangle. The rectangle is in screen pixels and u0..v1 are fractions of the image. color
  * is the game's 0xAARRGGBB rectangle colour. mask_component is the image format's mask flag (combiner mode 1) and
  * prim_alpha the game's primitive alpha flag (g_primitiveRenderFlagSelect3000). */
-typedef struct {
+typedef struct N64cUiImage {
     const uint8_t *pixels;
     const uint8_t *palette;
     int pixel_type;
@@ -67,7 +68,35 @@ typedef struct {
     float surface_w, surface_h; /* the cartridge surface the rectangle is in (0 when it is the 320 by 240 reference) */
     float x0, y0, x1, y1;
     float u0, v0, u1, v1;
+    /* An image that fills this image's clear texels, placed with its top left at (under_x, under_y) texels (NULL for
+     * none): the menu rock has a window cut out for its inset, and the two are drawn as one picture. */
+    const struct N64cUiImage *under;
+    int under_x, under_y;
+    /* The edges of the image whose colour fades smoothly to black (N64C_UI_EDGE_*), 0 for none: the Machine Console
+     * Frame's rails end in the dark of the screen instead of a straight metal cut. */
+    unsigned fade_edges;
 } N64cUiImage;
+
+enum {
+    N64C_UI_EDGE_LEFT = N64C_NATIVE_FADE_LEFT,
+    N64C_UI_EDGE_RIGHT = N64C_NATIVE_FADE_RIGHT,
+    N64C_UI_EDGE_TOP = N64C_NATIVE_FADE_TOP,
+    N64C_UI_EDGE_BOTTOM = N64C_NATIVE_FADE_BOTTOM
+};
+/* How far a faded edge reaches into the image: a share of the image's width (sides) or height (top and bottom). */
+#define N64C_UI_FADE_SPAN_X 0.5f
+#define N64C_UI_FADE_SPAN_Y 0.1f
+
+/* Darkens the colour of the width by height RGBA8 image toward black along the edges named (N64C_UI_EDGE_*): black at
+ * the edge, the image's own colour at the end of the span, a smooth step between (never below 0 or above 1), alpha
+ * untouched. Where two faded edges meet their darkening multiplies. */
+void n64c_native_ui_fade_edges(uint8_t *rgba, int width, int height, unsigned edges);
+
+/* Writes the opaque texels of the under_w by under_h image under_rgba into the clear texels (alpha 0) of the width by
+ * height image rgba that lie in the window whose top left is (under_x, under_y). Texels outside the window, and the
+ * opaque ones, stay. */
+void n64c_native_ui_fill_clear(uint8_t *rgba, int width, int height, const uint8_t *under_rgba, int under_w, int under_h,
+                               int under_x, int under_y);
 
 /* The combiner of the image draw as one tint, the colour the packet carries. Mode 2 is texel times environment
  * colour with the primitive alpha when the flag is set. Mode 1 (mask) is the same with the texel alpha kept, so the

@@ -2,6 +2,7 @@
 #include "native_list.h"
 #include "gfx/n64c_dl.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -101,6 +102,17 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
     memset(&w, 0, sizeof w);
     const uintptr_t *at = root;
     bool ok = true;
+    /* N64C_NATIVE_FOREIGN_TRACE=1 names, for the first walk and every 300th, how many guest commands of each opcode the
+     * walk left to the interpreter and how many of those are the host's own list markers (first word 0xfd000000). */
+    static int trace_on = -1;
+    static unsigned long walks;
+    if (trace_on < 0) {
+        const char *env = getenv("N64C_NATIVE_FOREIGN_TRACE");
+        trace_on = env && env[0] == '1' ? 1 : 0;
+    }
+    unsigned long ops[256];
+    unsigned long host_markers = 0;
+    memset(ops, 0, sizeof ops);
     for (;;) {
         const uintptr_t w0 = at[0], w1 = at[1];
         const uint32_t word0 = (uint32_t)w0;
@@ -145,10 +157,22 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
             }
         } else if (op != LIST_OP_NOOP) {
             out->foreign++;
+            ops[op & 0xffu]++;
+            if (word0 == 0xfd000000u)
+                host_markers++;
         }
         at += 2;
     }
     free((void *)stack);
+    if (trace_on == 1 && (walks == 0 || (walks + 1) % 300 == 0)) {
+        fprintf(stderr, "native-foreign: walk %lu foreign %zu host markers %lu ops:", walks + 1, out->foreign,
+                host_markers);
+        for (unsigned i = 0; i < 256; ++i)
+            if (ops[i])
+                fprintf(stderr, " %02x=%lu", i, ops[i]);
+        fprintf(stderr, "\n");
+    }
+    walks++;
     return ok;
 }
 

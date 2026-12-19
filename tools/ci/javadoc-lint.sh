@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Newly written C modules under code/ document every function definition in the canonical Javadoc style of the SM64
-# decomp: a block that opens with /** directly above the definition, a summary line, one @param per parameter and an
-# @return unless the function returns void. Only .c files that the commits in CI_COMMITS add are checked (default:
+# Newly written C modules under code/ document every function definition in the CakeUnbakeFramework documentation style:
+# a block that opens with /** directly above the definition, a summary line, one @param per parameter and
+# an @return unless the function returns void. A canonical @note block may follow the tags and is not checked. Only .c files that the commits in CI_COMMITS add are checked (default:
 # everything since the merge base with the trunk), so old modules are brought to the standard as they are rewritten.
 set -eu
 cd "$(dirname "$0")/../.."
@@ -121,7 +121,7 @@ for sha in $commits; do
     done
 done
 if [ "$fail" -ne 0 ]; then
-    echo "javadoc-lint: write /** summary, @param per parameter and @return */ above every function in a new C module" >&2
+    echo "javadoc-lint: CakeUnbakeFramework documentation wants /** summary, @param per parameter, @return and an optional @note */ above every function in a new C module" >&2
     exit 1
 fi
 echo "javadoc-lint: ok"

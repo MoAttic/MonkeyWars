@@ -8,10 +8,11 @@ These rules bind every native module written new under `code/`. Old modules are 
 A new module compiles one way. It has no `VERSION_*` split and no big-endian N64 macro, in source or in a CMake
 definition. `tools/ci/native-module-lint.sh` refuses both.
 
-## Javadoc comments
+## CakeUnbakeFramework documentation
 
-Every function definition in a new `.c` file carries a Javadoc block directly above it, in the style of the SM64
-decomp:
+This project follows the standard CakeUnbakeFramework documentation. It covers concise docblocks that state intent,
+canonical `@note` blocks, and the automated spec generation that reads them. Every function definition in a new `.c`
+file carries a docblock directly above it:
 
 ```c
 /**
@@ -19,12 +20,14 @@ decomp:
  * @param a first number
  * @param b second number
  * @return the sum
+ * @note Wraps on overflow, as the cartridge did.
  */
 int Add(int a, int b);
 ```
 
 The block opens with `/**` and has a summary line before any tag. It lists one `@param` for each parameter and an
-`@return` unless the function returns void. Static functions follow the same rule.
+`@return` unless the function returns void. A `@note` records a constraint or a reason the code does not show, and the
+lint does not require one. Static functions follow the same rule.
 `tools/ci/javadoc-lint.sh` refuses a missing block, summary, `@param` or `@return`.
 
 ## Where tests live

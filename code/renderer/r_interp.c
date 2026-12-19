@@ -116,8 +116,16 @@ static bool matrices_equal(const float a[16], const float b[16])
     return memcmp(a, b, 16u * sizeof(float)) == 0;
 }
 
+static bool is_camera_kind(uint32_t kind);
+static bool camera_pose_jump(const float prev[16], const float curr[16]);
+
+/* A tick to tick change no real motion makes. The check runs once per fixed simulation tick on the published poses, so
+ * it never depends on how many frames the renderer draws between two ticks. */
 static bool is_teleport_jump(const float prev[16], const float curr[16], uint32_t kind)
 {
+    if (is_camera_kind(kind)) {
+        return camera_pose_jump(prev, curr);
+    }
     if (!is_affine_world_kind(kind)) {
         return false;
     }
@@ -911,6 +919,28 @@ static void eval_view_projection(const CameraPose *a, const CameraPose *b, float
     out[13] = t[1] * lens[1];
     out[14] = t[2] * lens[2] + lens[4];
     out[15] = t[2] * lens[3];
+}
+
+/* A shot cut: the eye moves farther than any camera travels in one tick, or the view turns by more than a quarter
+ * turn. A cinematic jumps between shots this way, and blending across it would smear the picture over the world.
+ * Written so a non finite pose counts as a cut. */
+static bool camera_pose_jump(const float prev[16], const float curr[16])
+{
+    CameraPose a, b;
+    if (!factor_view_projection(prev, &a) || !factor_view_projection(curr, &b)) {
+        return false;
+    }
+    float d2 = 0.0f;
+    for (int i = 0; i < 3; ++i) {
+        const float d = b.pos[i] - a.pos[i];
+        d2 += d * d;
+    }
+    if (!(d2 <= R_INTERP_TELEPORT_DIST_SQ)) {
+        return true;
+    }
+    const float dot = fabsf(a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3]);
+    /* |dot| of two unit quaternions is cos(angle / 2): below cos(45 degrees) the view turned past 90 degrees. */
+    return !(dot >= 0.70710678f);
 }
 
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])

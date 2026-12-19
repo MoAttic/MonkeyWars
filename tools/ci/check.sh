@@ -19,6 +19,7 @@ cmake --preset linux-gcc-game-release -B "$b/game" -DRAGE_INSTALL_TEST=ON "-DRAG
 nice cmake --build "$b/game" -j"$JOBS"
 # The shim and Fast3D unit tests exist only in the game preset.
 ctest --test-dir "$b/game" -L unit --parallel "$JOBS" --output-on-failure
+ctest --test-dir "$b/game" -L e2e --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L install --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L image --parallel "$JOBS" --output-on-failure
 cmake --preset windows-i686-release -B "$b/win" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null

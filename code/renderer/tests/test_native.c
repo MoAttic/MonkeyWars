@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_native.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>

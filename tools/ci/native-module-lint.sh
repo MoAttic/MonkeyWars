@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Newly written native modules under code/ carry one build with no VERSION_* compile split and no big-endian N64 macro.
+# Only files added by the commits in CI_COMMITS (default: everything since the merge base with the trunk) are checked, so the
+# old files that still hold such splits stay as they are until they are rewritten.
+set -eu
+cd "$(dirname "$0")/../.."
+
+commits=${CI_COMMITS:-}
+if [ -z "$commits" ]; then
+    base=$(git merge-base HEAD gitea/main 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null) || {
+        echo "native-module-lint: no CI_COMMITS and no trunk ref to find the merge base" >&2
+        exit 1
+    }
+    commits=$(git rev-list --no-merges "$base..HEAD")
+fi
+
+version_split='(^|[^A-Za-z0-9_])VERSION_[A-Z0-9_]+'
+big_endian='(^|[^A-Za-z0-9_])(__BIG_ENDIAN__|__ORDER_BIG_ENDIAN__|_MIPSEB|__MIPSEB|__MIPSEB__|[A-Z0-9_]*BIG_?ENDIAN[A-Z0-9_]*|TARGET_N64|N64_BE)([^A-Za-z0-9_]|$)'
+fail=0
+for sha in $commits; do
+    for path in $(git diff-tree -r -M --no-commit-id --name-only --diff-filter=A "$sha" -- code); do
+        [ -f "$path" ] || continue
+        case "$path" in
+            *.c | *.h | *.cc | *.cpp | *.hpp)
+                hits=$(grep -nE '^[[:space:]]*#' "$path" | grep -E "$version_split|$big_endian" || true) ;;
+            */CMakeLists.txt | *.cmake)
+                hits=$(grep -nE '(compile_definitions|add_definitions|-D)' "$path" | grep -E "$version_split" || true) ;;
+            *) continue ;;
+        esac
+        if [ -n "$hits" ]; then
+            printf '%s\n' "$hits" | sed "s|^|native-module-lint: $path:|" >&2
+            fail=1
+        fi
+    done
+done
+if [ "$fail" -ne 0 ]; then
+    echo "native-module-lint: a new native module under code/ must not split on VERSION_* or a big-endian N64 macro" >&2
+    exit 1
+fi
+echo "native-module-lint: ok"

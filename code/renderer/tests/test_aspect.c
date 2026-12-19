@@ -3,7 +3,7 @@
  * projection is authored for 4:3. The test builds passes through R_NativeBuildPasses, projects two unit steps of the
  * world at equal depth through the pass matrix and measures them in pixels of the pass viewport. */
 #include "renderer/r_native.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <math.h>
 #include <stdint.h>
 #include <string.h>

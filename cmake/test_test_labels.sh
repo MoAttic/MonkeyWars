@@ -11,14 +11,18 @@ ROOT=$(CDPATH= cd -- "$HERE/.." && pwd -P)
 gate_labels=$(awk '/^ctest[[:space:]]/ && /-L[[:space:]]+/ {
     for (i = 1; i < NF; i++) if ($i == "-L") print $(i + 1)
 }' "$ROOT/tools/ci/check.sh" | LC_ALL=C sort -u | tr '\n' ' ')
-[ "$gate_labels" = "iface image install unit " ] || {
+[ "$gate_labels" = "e2e iface image install unit " ] || {
     echo "FAIL: unexpected gate labels in tools/ci/check.sh: '$gate_labels'" >&2
     exit 1
 }
 
-# 2. Scan every tracked CMakeLists.txt and *.cmake file for add_test(NAME ...) and verify labels.
+# 2. Scan every tracked CMakeLists.txt and *.cmake file for add_test(NAME ...) and verify labels. Files under
+# code/<subsys>/tests and tests/e2e/<suite> are labelled unit and e2e by cmake/test_discovery.cmake, so they set none.
 fail=0
 for rel in $(git -C "$ROOT" ls-files '*CMakeLists.txt' '*.cmake'); do
+    case "$rel" in
+        code/*/tests/CMakeLists.txt | tests/e2e/*/CMakeLists.txt) continue ;;
+    esac
     f="$ROOT/$rel"
     if ! awk -v rel="$rel" '
     BEGIN { RS = "\0"; ORS = "" }

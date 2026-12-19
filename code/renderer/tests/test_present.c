@@ -3,7 +3,7 @@
  * writes every pixel once, and no pass leaves a clip behind for the next pass or the next frame. A Trials menu frame
  * draws its 3D preview in a scissored pass, the case a capture tool shows as a slice of the screen. */
 #include "renderer/r_present.h"
-#include "../test_check.h"
+#include "test_check.h"
 #include <stdlib.h>
 #include <string.h>
 

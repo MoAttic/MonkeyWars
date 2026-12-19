@@ -3,6 +3,7 @@
 #include "renderer/r_public.h"
 #include "sys_frame_ring.h"
 #include "sys_pipeline_states.h"
+#include "sys_prewarm_budget.h"
 #include "sys_progress_bar.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
@@ -1410,6 +1411,69 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
     return SDL_SetGPUAllowedFramesInFlight(device, frames);
 }
 
+/* The memory of this process now, in bytes, or 0 when the system does not say. */
+static uint64_t process_rss_bytes(void) {
+#if defined(__linux__)
+    FILE *statm = fopen("/proc/self/statm", "r");
+    unsigned long long pages = 0, resident = 0;
+    const bool read = statm && fscanf(statm, "%llu %llu", &pages, &resident) == 2;
+    if (statm)
+        (void)fclose(statm);
+    return read ? (uint64_t)resident * 4096u : 0u;
+#else
+    return 0;
+#endif
+}
+
+#if defined(__linux__)
+/* The number in a cgroup limit file, 0 for max or a file that is not there. */
+static uint64_t cgroup_limit_file(const char *path) {
+    FILE *file = fopen(path, "r");
+    unsigned long long value = 0;
+    const bool read = file && fscanf(file, "%llu", &value) == 1;
+    if (file)
+        (void)fclose(file);
+    return read ? value : 0u;
+}
+#endif
+
+/* The most memory this process may use: the smaller of the machine's memory and the limit of its cgroup or any cgroup
+ * above it (a container or a service). 0 when the system does not say. */
+static uint64_t process_memory_limit_bytes(void) {
+#if defined(__linux__)
+    uint64_t limit = 0;
+    FILE *info = fopen("/proc/meminfo", "r");
+    unsigned long long total_kib = 0;
+    if (info && fscanf(info, "MemTotal: %llu", &total_kib) == 1)
+        limit = (uint64_t)total_kib * 1024u;
+    if (info)
+        (void)fclose(info);
+    char path[512] = "";
+    FILE *self = fopen("/proc/self/cgroup", "r");
+    if (self) {
+        char line[480];
+        while (fgets(line, sizeof line, self))
+            if (!strncmp(line, "0::", 3)) {
+                line[strcspn(line, "\n")] = 0;
+                (void)snprintf(path, sizeof path, "%s", line + 3);
+            }
+        (void)fclose(self);
+    }
+    for (;;) {
+        char file[600];
+        (void)snprintf(file, sizeof file, "/sys/fs/cgroup%s/memory.max", strcmp(path, "/") ? path : "");
+        limit = sys_prewarm_tighter(limit, cgroup_limit_file(file));
+        char *slash = strrchr(path, '/');
+        if (!slash || slash == path)
+            break;
+        *slash = 0;
+    }
+    return limit;
+#else
+    return 0;
+#endif
+}
+
 /* One flat rectangle of the bar, in pixels of a w by h target, as a quad whose top edge is colour `top` and foot colour
  * `foot`. Clip space is y up, so the pixel rows are flipped. */
 static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t h, const float top[4],
@@ -1436,10 +1500,21 @@ bool Sys_PrewarmPipelines(void) {
         return false;
     enum { kStates = SYS_PIPELINE_STATES };
     _Static_assert((int)kBlendModes == (int)SYS_PIPELINE_BLEND_MODES,"the pipeline table has every blend mode");
-    for (uint32_t i = 0; i < kStates; ++i) {
+    /* In table order, until the memory taken is half the room the process had. The rest are made when first used. */
+    const uint64_t memory_limit = process_memory_limit_bytes();
+    const uint64_t memory_start = process_rss_bytes();
+    uint32_t prepared = 0;
+    for (; prepared < kStates && sys_prewarm_may_continue(memory_limit, memory_start, process_rss_bytes()); ++prepared) {
         SysPipelineState wanted;
-        if (!sys_pipeline_state(i, &wanted) || !get_pipeline(wanted.depth_test, wanted.depth_write, wanted.cull, wanted.blend))
+        if (!sys_pipeline_state(prepared, &wanted) ||
+            !get_pipeline(wanted.depth_test, wanted.depth_write, wanted.cull, wanted.blend))
             return false;
+    }
+    if (prepared < kStates) {
+        char note[96];
+        (void)snprintf(note, sizeof note, "video: pipeline prewarm bounded by memory at %u of %u states", prepared,
+                       (unsigned)kStates);
+        Sys_Log(note);
     }
     int window_w = 0, window_h = 0;
     uint32_t w = 0, h = 0;
@@ -1461,7 +1536,7 @@ bool Sys_PrewarmPipelines(void) {
     R_DrawState *states = SDL_calloc(kStates, sizeof(*states));
     if (!states)
         return video_fail("allocate prewarm states");
-    for (uint32_t i = 0; i < kStates; ++i) {
+    for (uint32_t i = 0; i < prepared; ++i) {
         SysPipelineState wanted;
         (void)sys_pipeline_state(i, &wanted);
         states[i] = R_DrawStateFromMaterial(&material);
@@ -1476,9 +1551,9 @@ bool Sys_PrewarmPipelines(void) {
     bool ok = true;
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     const SysBarRect track = sys_progress_boot_track(w, h);
-    for (uint32_t drawn = 0; ok && drawn <= kStates; ++drawn) {
+    for (uint32_t drawn = 0; ok && drawn <= prepared; ++drawn) {
         R_Vertex track_vertices[4], fill_vertices[4];
-        const SysProgressBar bar = sys_progress_bar(track, (float)drawn / (float)kStates);
+        const SysProgressBar bar = sys_progress_bar(track, prepared ? (float)drawn / (float)prepared : 1.0f);
         prewarm_quad(track_vertices, bar.track, w, h, sys_progress_track, sys_progress_track);
         prewarm_quad(fill_vertices, bar.fill, w, h, sys_progress_gold, sys_progress_orange);
         R_CommandList commands;
@@ -1488,7 +1563,7 @@ bool Sys_PrewarmPipelines(void) {
         clear.clear_flags = R_CLEAR_ALL;
         memcpy(clear.clear_color, black, sizeof black);
         ok = R_SubmitPass(&commands, &clear);
-        if (drawn < kStates) {
+        if (drawn < prepared) {
             R_Pass pass;
             R_PassInit(&pass);
             pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};

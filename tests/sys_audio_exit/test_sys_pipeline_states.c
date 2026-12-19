@@ -42,18 +42,26 @@ int main(void) {
                 }
     check(covered == SYS_PIPELINE_STATES, "the table is the whole state space and nothing else");
 
-    /* the order is fixed: blend runs fastest, then cull, then the depth mode */
+    /* the order is fixed, the likeliest first: the depth mode runs fastest, then the blend mode, then the cull mode */
     SysPipelineState state;
-    check(sys_pipeline_state(0, &state) && state.depth_test && state.depth_write && state.cull == 0 && state.blend == 0,
+    check(sys_pipeline_state(0, &state) && state.depth_test && state.depth_write && state.cull == R_CULL_NONE &&
+              state.blend == 0,
           "the table starts at depth test and write, no cull, no blend");
-    check(sys_pipeline_state(1, &state) && state.blend == 1 && state.cull == 0, "the blend mode runs fastest");
-    check(sys_pipeline_state(SYS_PIPELINE_BLEND_MODES, &state) && state.blend == 0 && state.cull == 1,
-          "the cull mode follows the blend mode");
-    check(sys_pipeline_state(21, &state) && state.depth_test && !state.depth_write, "the second depth mode is test only");
-    check(sys_pipeline_state(42, &state) && !state.depth_test && state.depth_write, "the third depth mode is write only");
-    check(sys_pipeline_state(63, &state) && !state.depth_test && !state.depth_write, "the fourth depth mode is neither");
-    check(sys_pipeline_state(SYS_PIPELINE_STATES - 1, &state) && state.cull == R_CULL_BACK && state.blend == R_BLEND_SCREEN,
-          "the table ends at back cull and screen blend");
+    check(sys_pipeline_state(1, &state) && !state.depth_test && !state.depth_write && state.blend == 0,
+          "the second state has no depth at all");
+    check(sys_pipeline_state(2, &state) && state.depth_test && !state.depth_write, "the third is depth test only");
+    check(sys_pipeline_state(3, &state) && !state.depth_test && state.depth_write, "the fourth is depth write only");
+    check(sys_pipeline_state(SYS_PIPELINE_DEPTH_MODES, &state) && state.depth_test && state.depth_write &&
+              state.blend == 1 && state.cull == R_CULL_NONE,
+          "the blend mode follows the depth modes");
+    check(sys_pipeline_state(SYS_PIPELINE_DEPTH_MODES * SYS_PIPELINE_BLEND_MODES, &state) && state.blend == 0 &&
+              state.cull == R_CULL_BACK,
+          "back cull comes after every state without cull");
+    check(sys_pipeline_state(2 * SYS_PIPELINE_DEPTH_MODES * SYS_PIPELINE_BLEND_MODES, &state) && state.cull == R_CULL_FRONT,
+          "front cull comes last");
+    check(sys_pipeline_state(SYS_PIPELINE_STATES - 1, &state) && state.cull == R_CULL_FRONT &&
+              state.blend == R_BLEND_SCREEN && !state.depth_test && state.depth_write,
+          "the table ends at front cull, screen blend and depth write only");
 
     /* past the end there is no state, and the out value is left alone */
     state = (SysPipelineState){true, true, 9, 9};

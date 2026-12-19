@@ -24,16 +24,19 @@ typedef struct {
     uint32_t blend;
 } SysPipelineState;
 
-/* The state at `index`, from 0 to SYS_PIPELINE_STATES minus 1: the blend mode runs fastest, then the cull mode, then the
- * depth mode. False past the end, with `out` untouched. */
+/* The state at `index`, from 0 to SYS_PIPELINE_STATES minus 1, the likeliest first so a prewarm cut short by memory has
+ * made the states a game uses most: the depth mode runs fastest (test and write, neither, test only, write only), then
+ * the blend mode (none first), then the cull mode (none, back, front). False past the end, with `out` untouched. The
+ * cull values are the renderer's R_CULL_NONE 0, R_CULL_FRONT 1 and R_CULL_BACK 2. */
 static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
     if (index >= SYS_PIPELINE_STATES)
         return false;
-    const uint32_t depth = index / (SYS_PIPELINE_CULL_MODES * SYS_PIPELINE_BLEND_MODES);
-    out->depth_test = depth == 0 || depth == 1;
-    out->depth_write = depth == 0 || depth == 2;
-    out->cull = index / SYS_PIPELINE_BLEND_MODES % SYS_PIPELINE_CULL_MODES;
-    out->blend = index % SYS_PIPELINE_BLEND_MODES;
+    static const uint32_t cull_order[SYS_PIPELINE_CULL_MODES] = {0, 2, 1};
+    const uint32_t depth = index % SYS_PIPELINE_DEPTH_MODES;
+    out->depth_test = depth == 0 || depth == 2;
+    out->depth_write = depth == 0 || depth == 3;
+    out->blend = index / SYS_PIPELINE_DEPTH_MODES % SYS_PIPELINE_BLEND_MODES;
+    out->cull = cull_order[index / (SYS_PIPELINE_DEPTH_MODES * SYS_PIPELINE_BLEND_MODES)];
     return true;
 }
 

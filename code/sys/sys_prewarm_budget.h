@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef SYS_PREWARM_BUDGET_H
+#define SYS_PREWARM_BUDGET_H
+#include <stdbool.h>
+#include <stdint.h>
+
+/* How much memory the pipeline prewarm may take. A software Vulkan keeps its own copy of the shader for each pipeline it
+ * makes (about 4 MiB each on lavapipe), so all 84 states are over 300 MiB, more than a small board has. The prewarm
+ * makes the states in table order (sys_pipeline_states.h) and stops once the memory it has taken is half of the room the
+ * process had when it began. States it did not make are made when first used, as before. */
+
+/* Whether another state may be made. `limit` is the most memory the process may use (0 when nothing is known, which
+ * bounds nothing), `start` the process's memory when the prewarm began and `now` its memory now, all in bytes. */
+static inline bool sys_prewarm_may_continue(uint64_t limit, uint64_t start, uint64_t now) {
+    if (limit == 0 || now <= start)
+        return true;
+    if (limit <= start)
+        return false;
+    return now - start < (limit - start) / 2u;
+}
+
+/* The smaller of two limits, where 0 means no limit. */
+static inline uint64_t sys_prewarm_tighter(uint64_t a, uint64_t b) {
+    if (a == 0)
+        return b;
+    if (b == 0)
+        return a;
+    return a < b ? a : b;
+}
+
+#endif

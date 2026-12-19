@@ -93,8 +93,11 @@ class F3dWorldTarget final : public F3dWorldPass {
     // (SealTileFlags). The result of every pixel is the same with it off; the switch is for the test and the A/B run.
     void SetSealTileSkip(bool enabled) { tile_skip_enabled = enabled; }
     // Whether the seal of the dirty tiles runs as a compute shader that loads each tile's depth once into shared memory
-    // (OpenGL 4.3 and later). The result of every pixel is the same with it off; the switch is for the test and the A/B run.
+    // (OpenGL 4.3 and later). The result of every pixel is the same either way. It is off unless asked for: a native 8K
+    // run on an AMD Radeon measured the seal at 4.5 times the time of the fragment tile grid with it on (demo 15.8 ms to
+    // 67.3 ms, one player 16.2 ms to 76.7 ms), and the first A/B showed no gain elsewhere.
     void SetSealCompute(bool enabled) { compute_enabled = enabled; }
+    bool SealComputeEnabled() const { return compute_enabled.load(std::memory_order_relaxed); }
     void ForceMsaaUnsupported() { msaa_gl.ForceUnsupported(); }
     void ForceMsaaSampleShadingUnsupported() { msaa_gl.ForceSampleShadingUnsupported(); }
     void ForceInvalidateUnsupported()
@@ -227,7 +230,7 @@ class F3dWorldTarget final : public F3dWorldPass {
     using BindImageTextureFn = void(N64C_MSAA_GL_CALL*)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum);
     using MemoryBarrierFn = void(N64C_MSAA_GL_CALL*)(GLbitfield);
     bool UseSealCompute();
-    std::atomic<bool> compute_enabled{true};
+    std::atomic<bool> compute_enabled{false};
     bool compute_probed = false;
     GLuint seal_compute_program = 0;
     DispatchComputeFn dispatch_compute = nullptr;

@@ -747,10 +747,18 @@ void tile_skip_is_exact(N64c::F3dWorldTarget& world, N64c::F3dSealReach reach, i
     const Picture with_tiles = sealed(true, &draws_on, &raw);
     const Picture without_tiles = sealed(false, &draws_off, nullptr);
     // The tile grid drawn by the fragment shader (the compute seal off) is the other way the tiles are sealed.
+    // The compute seal is off unless asked for: it measured 4.5 times the grid on a native 8K AMD Radeon.
+    static bool default_checked = false;
+    if (!default_checked) {
+        default_checked = true;
+        check(!world.SealComputeEnabled(), "the compute seal is off until it is asked for");
+    }
     world.SetSealCompute(false);
     size_t draws_grid = 0;
     const Picture with_grid = sealed(true, &draws_grid, nullptr);
     world.SetSealCompute(true);
+    check(world.SealComputeEnabled(), "the compute seal turns on when asked for");
+    world.SetSealCompute(false);
     world.SetSealTileSkip(true);
     int differing = 0, changed = 0, grid_differing = 0;
     for (int y = 0; y < h; ++y)

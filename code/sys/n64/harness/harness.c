@@ -56,7 +56,7 @@ static struct {
     int seal_skip, light_cull, switches_applied;
     int replay_skip; /* --harness-replay-skip 0|1, set the same way: 1 on, 2 off, both on without it */
     char draw_log[1024]; /* --harness-draw-log FILE,SKIP,FRAMES, empty without it */
-    int seal_compute;    /* --harness-seal-compute 0|1: 1 on, 2 off, on without it */
+    int seal_compute;    /* --harness-seal-compute 0|1: 1 on, 2 off, off without it */
     unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
     /* crossing threads */

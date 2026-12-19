@@ -913,7 +913,7 @@ static uint64_t rewrite_submit(void *user, const R_NativeDraw *draw) {
 }
 
 static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
-static atomic_ullong g_rw_poison_op[256], g_rw_kept_why[3];
+static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3];
 
 static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats, N64cDlArena *arena) {
     (void)stats;
@@ -941,9 +941,15 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
     atomic_fetch_add(&g_rw_draws, rs.draws);
     atomic_fetch_add(&g_rw_covered, rs.covered);
     atomic_fetch_add(&g_rw_kept, rs.kept);
+    for (unsigned i = 0; i < 256; i++)
+        if (rs.refusals[i])
+            atomic_fetch_add(&g_rw_refused_op[i], rs.refusals[i]);
     if (rs.poisoned) {
         atomic_fetch_add(&g_rw_poisoned, 1);
         atomic_fetch_add(&g_rw_poison_op[rs.poison_op & 0xffu], 1);
+        static atomic_uint printed;
+        if (atomic_fetch_add(&printed, 1) < 20) /* the first words that stopped covering, to read the forms */
+            fprintf(stderr, "native-world: covering stopped at op 0x%02x word 0x%08x\n", rs.poison_op, rs.poison_w0);
     }
     if (rs.first_kept_state >= 0x100 && rs.first_kept_state <= 0x102)
         atomic_fetch_add(&g_rw_kept_why[rs.first_kept_state - 0x100], 1);
@@ -958,6 +964,12 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
         fprintf(stderr, "native-world: ops that stopped covering:");
         for (unsigned i = 0; i < 256; i++) {
             const unsigned long long c = atomic_load(&g_rw_poison_op[i]);
+            if (c)
+                fprintf(stderr, " %02x=%llu", i, c);
+        }
+        fprintf(stderr, "\nnative-world: every command the extractor could not follow:");
+        for (unsigned i = 0; i < 256; i++) {
+            const unsigned long long c = atomic_load(&g_rw_refused_op[i]);
             if (c)
                 fprintf(stderr, " %02x=%llu", i, c);
         }

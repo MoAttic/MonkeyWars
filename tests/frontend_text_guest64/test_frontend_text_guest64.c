@@ -332,6 +332,7 @@ long long n64c_boot_missing(const char *symbol) {
     return 0;
 }
 void n64c_native_menu_cursor(int x, int y) { (void)x; (void)y; }
+_Bool n64c_native_spans_wanted(void) { return 0; }
 static int artCalls, artImage, artTop, artBottom, artAlpha;
 void n64c_native_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                        int alpha) {

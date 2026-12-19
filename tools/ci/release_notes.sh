@@ -1,16 +1,17 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Minimal plain release notes for a hosted MonkeyWars release (Playbook Releases).
+# Minimal release notes for a hosted MonkeyWars release.
 #
 # Usage:
-#   release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--vt-links FILE] [--out FILE]
-#   release_notes.sh --markdown --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] --receipt FILE --run-url URL --repo-url URL [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
+#   release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
+#   release_notes.sh --markdown --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] --yarax-receipt FILE --attestation-receipt FILE --shimmy-release BIN [--summary TEXT] [--fallback-summary TEXT] [--out FILE]
 #   release_notes.sh --check FILE
 set -eu
 
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 NAMES="$HERE/release_names.sh"
-VSCAN="$HERE/virus_scan.sh"
+SCAN="$HERE/release_scan.sh"
+BADGE="https://img.shields.io/badge/Clean-0_threats-2ea44f"
 SUMS="SHA256SUMS"
 MAX_LINES=30
 MAX_BYTES=2000
@@ -553,13 +554,12 @@ tag=""
 prev_tag=""
 explicit_summary=""
 fallback_summary=""
-vt_links=""
 out_file=""
 check_file=""
 markdown=0
-receipt=""
-run_url=""
-repo_url=""
+yarax_receipt=""
+attestation_receipt=""
+shimmy_release=""
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -569,13 +569,12 @@ while [ "$#" -gt 0 ]; do
         --prev-tag) prev_tag=$2; shift 2 ;;
         --summary) explicit_summary=$2; shift 2 ;;
         --fallback-summary) fallback_summary=$2; shift 2 ;;
-        --vt-links) vt_links=$2; shift 2 ;;
         --out) out_file=$2; shift 2 ;;
         --check) check_file=$2; shift 2 ;;
         --markdown) markdown=1; shift ;;
-        --receipt) receipt=$2; shift 2 ;;
-        --run-url) run_url=$2; shift 2 ;;
-        --repo-url) repo_url=$2; shift 2 ;;
+        --yarax-receipt) yarax_receipt=$2; shift 2 ;;
+        --attestation-receipt) attestation_receipt=$2; shift 2 ;;
+        --shimmy-release) shimmy_release=$2; shift 2 ;;
         *) die "unknown option: $1" ;;
     esac
 done
@@ -587,7 +586,7 @@ if [ -n "$check_file" ]; then
 fi
 
 [ -n "$repo" ] && [ -n "$rdir" ] && [ -n "$tag" ] ||
-    die "usage: release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--vt-links FILE] [--out FILE]"
+    die "usage: release_notes.sh --repo DIR --release-dir DIR --tag TAG [--prev-tag TAG] [--summary TEXT] [--fallback-summary TEXT] [--out FILE]"
 
 version=$(sh "$NAMES" version "$tag") || exit 1
 title=$(sh "$NAMES" title "$tag") || exit 1
@@ -636,45 +635,33 @@ fi
 
 [ -s "$tmp_bullets" ] || die "no summary for $tag: create an annotated tag, provide commit history, or set CI_PUBLISH_RELEASE_SUMMARY"
 
-receipt_sha_for() {
-    awk -v target="$2" '
-    NR > 1 && $2 == target && $3 == "OK" && $1 ~ /^[0-9a-f]{64}$/ {
-        print $1
-        found = 1
-        exit 0
-    }
-    END { if (!found) exit 1 }' "$1"
-}
-
 if [ "$markdown" -eq 1 ]; then
-    [ -n "$receipt" ] && [ -f "$receipt" ] || die "--markdown requires an existing --receipt FILE"
-    [ -n "$run_url" ] || die "--markdown requires --run-url URL"
-    [ -n "$repo_url" ] || die "--markdown requires --repo-url URL"
-    sh "$VSCAN" verify --release-dir "$rdir" --receipt "$receipt" || exit 1
-    repo_base=${repo_url%/}
-    dl_base="${repo_base}/releases/download/${tag}"
-    badge_top="[![Virus Scan: Clean](https://img.shields.io/badge/Virus_Scan-All_Files_Clean-2ea44f?style=for-the-badge)](${run_url})"
-    badge_row="[![Clean](https://img.shields.io/badge/Clean-0_threats-2ea44f)](${run_url})"
+    [ -n "$yarax_receipt" ] && [ -f "$yarax_receipt" ] || die "--markdown requires an existing --yarax-receipt FILE"
+    [ -n "$attestation_receipt" ] && [ -f "$attestation_receipt" ] || die "--markdown requires an existing --attestation-receipt FILE"
+    [ -n "$shimmy_release" ] || die "--markdown requires --shimmy-release BIN"
+    sh "$SCAN" verify yarax --release-dir "$rdir" --receipt "$yarax_receipt" --shimmy-release "$shimmy_release" || exit 1
+    sh "$SCAN" verify attestation --release-dir "$rdir" --receipt "$attestation_receipt" --shimmy-release "$shimmy_release" || exit 1
     # Validate every bullet against placeholders, markdown, and commit/card ID leaks before formatting Markdown.
     check_notes_file "$tmp_bullets"
+    # The table holds file names as plain code, Clean badge images with no link around them and SHA-256 hashes.
+    set -- table attestation "$attestation_receipt" "$BADGE"
+    for entry in "$rdir"/*; do
+        [ -f "$entry" ] && set -- "$@" "$entry"
+    done
+    table=$("$shimmy_release" "$@") || die "the scan table is refused"
     {
         printf '### Changelog\n\n'
         while IFS= read -r bullet; do
             [ -n "$bullet" ] || continue
             printf -- '- %s\n' "$bullet"
         done < "$tmp_bullets"
-        printf '\n%s\n\n' "$badge_top"
-        printf '| File | Scan | SHA-256 |\n'
-        printf '| --- | --- | --- |\n'
-        for plat_want in windows linux android; do
-            while IFS='	' read -r plat arch name; do
-                [ "$plat" = "$plat_want" ] || continue
-                sha=$(receipt_sha_for "$receipt" "$name") || die "receipt missing OK entry for $name"
-                printf '| [%s](%s/%s) | %s | `%s` |\n' "$name" "$dl_base" "$name" "$badge_row" "$sha"
-            done < "$tmp_inst"
-        done
-        printf '\nScanned using [ClamAV](https://github.com/Cisco-Talos/clamav)\n'
+        printf '\n%s\n' "$table"
+        printf '\nScanned using YARA-X and attested by GitHub\n'
     } > "$tmp_notes"
+    # Only the badge images may hold an address. Anything else that looks like a link refuses the notes.
+    if sed 's/!\[[^]]*\]([^)]*)//g' "$tmp_notes" | grep -Eq '\]\(|https?://|www\.'; then
+        die "the release notes hold a link"
+    fi
 else
     {
         printf '%s is ready to install.\n' "$title"
@@ -692,14 +679,7 @@ else
         done < "$tmp_inst"
         printf '\n'
         printf 'SHA256SUMS lists the checksum of every installer.\n'
-        printf 'Every installer passed a ClamAV virus scan before release.\n'
-        if [ -n "$vt_links" ] && [ -s "$vt_links" ]; then
-            printf 'VirusTotal reports for each installer follow.\n'
-            LC_ALL=C sort "$vt_links" | while IFS='	' read -r name url; do
-                [ -n "$name" ] || continue
-                printf -- '- %s: %s\n' "$name" "$url"
-            done
-        fi
+        printf 'Every release file was scanned with YARA-X and carries a GitHub build attestation.\n'
     } > "$tmp_notes"
     check_notes_file "$tmp_notes"
 fi

@@ -783,7 +783,9 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
             } else if (index == 0x02u && (w0 & 0xFFFFu) == 0u) { /* G_MW_NUMLIGHT */
                 e->num_lights = w1 / 24u;
                 e->num_lights_set = true;
-            } else if (index != 0x06u && index != 0x0Eu && index != 0x02u) { /* a segment, perspnorm */
+            } else if (index != 0x06u && index != 0x0Eu && index != 0x02u && index != 0x04u) {
+                /* a segment, perspnorm, and the clip ratio (G_MW_CLIP), which only moves the RSP's guard band: the native
+                 * pipeline clips on its own */
                 ok = false;
             }
             break;

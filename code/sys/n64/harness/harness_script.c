@@ -306,7 +306,7 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
             const int kind_matters = want->start == NATIVE_HARNESS_QUICKPLAY;
             if (view->seated_level != want->level || view->seated_humans != want->humans ||
                 view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
-                char why[160];
+                char why[256]; /* eight numbers of up to 11 characters and the words around them */
                 snprintf(why, sizeof why,
                          "the game seated %d humans and %d bots on level %d, mode %d, not %d, %d, %d and %d,",
                          view->seated_humans, view->seated_bots, view->seated_level, view->seated_kind, want->humans,

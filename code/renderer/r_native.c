@@ -575,6 +575,36 @@ static void native_clip_fix(float out[16]) {
     out[14] = 0.5f;
 }
 
+/* The cartridge's perspective matrices are built for its own 4:3 picture. Column major, a perspective projection has -1 (or
+ * any nonzero) in element [3][2], index 11, and 0 in [3][3], index 15. An orthographic one is the reverse. */
+bool R_NativeIsPerspective(const float projection[16]) {
+    return projection && projection[11] != 0.0f && projection[15] == 0.0f;
+}
+
+bool R_NativeAspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect) {
+    R_MatrixIdentity(out);
+    if (!R_NativeIsPerspective(projection) || !(ref_aspect > 0.0f) || !(vp_aspect > 0.0f) || !isfinite(ref_aspect) ||
+        !isfinite(vp_aspect))
+        return false;
+    /* Square world pixels need clip x scaled by ref/vp against clip y. Hor+ narrows x when the viewport is wider than the
+     * reference. Vert+ narrows y when it is taller, so the world's width is kept and more of it shows above and below. */
+    if (vp_aspect > ref_aspect)
+        out[0] = ref_aspect / vp_aspect;
+    else if (vp_aspect < ref_aspect)
+        out[5] = vp_aspect / ref_aspect;
+    return true;
+}
+
+/* The aspect the draw's matrices were built for: its design viewport, else its whole design surface, else 4:3. */
+float R_NativeReferenceAspect(const R_NativeDraw *draw) {
+    if (draw && draw->ref_width > 0.0f && draw->ref_height > 0.0f) {
+        if (draw->viewport.enabled && draw->viewport.width > 0.0f && draw->viewport.height > 0.0f)
+            return draw->viewport.width / draw->viewport.height;
+        return draw->ref_width / draw->ref_height;
+    }
+    return 4.0f / 3.0f;
+}
+
 static double scissor_pixel(double value) {
     return value < 0.0 ? 0.0 : value > (double)INT32_MAX ? (double)INT32_MAX : value;
 }
@@ -625,16 +655,29 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         float view_model[16], proj_view_model[16];
         R_MatrixMultiply(view_model, draw->view, draw->model);
         R_MatrixMultiply(proj_view_model, draw->projection, view_model);
-        R_MatrixMultiply(pass.projection.matrix, fix, proj_view_model);
         /* Viewport and scissor are in a design space of ref_width by ref_height, or in surface pixels when it is 0. */
         const float sx = draw->ref_width > 0.0f ? (float)target_width / draw->ref_width : 1.0f;
         const float sy = draw->ref_height > 0.0f ? (float)target_height / draw->ref_height : 1.0f;
+        double vp_w = target_width, vp_h = target_height;
         if (draw->viewport.enabled) {
             pass.viewport = draw->viewport;
             pass.viewport.x *= sx;
             pass.viewport.y *= sy;
             pass.viewport.width *= sx;
             pass.viewport.height *= sy;
+            vp_w = pass.viewport.width;
+            vp_h = pass.viewport.height;
+        }
+        /* A perspective draw is corrected to the pixel aspect of the viewport it really fills, so a world pixel is square
+         * on any surface and in any split screen panel. Orthographic draws are left to their own placement. */
+        float aspect[16], corrected[16], clip_model[16];
+        const float vp_aspect = vp_h > 0.0 ? (float)(vp_w / vp_h) : 0.0f;
+        if (R_NativeAspectCorrection(aspect, draw->projection, R_NativeReferenceAspect(draw), vp_aspect)) {
+            R_MatrixMultiply(corrected, aspect, proj_view_model);
+            R_MatrixMultiply(clip_model, fix, corrected);
+            memcpy(pass.projection.matrix, clip_model, sizeof(clip_model));
+        } else {
+            R_MatrixMultiply(pass.projection.matrix, fix, proj_view_model);
         }
         if (draw->scissor.enabled) {
             /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not

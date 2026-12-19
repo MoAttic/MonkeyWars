@@ -121,6 +121,15 @@ R_NativeDraw *R_NativeDrawDepthClear(void);
 void R_MatrixMultiply(float out[16], const float a[16], const float b[16]);
 void R_MatrixIdentity(float out[16]);
 
+/* True for a perspective projection (column major: element 11 nonzero, element 15 zero). */
+bool R_NativeIsPerspective(const float projection[16]);
+/* The aspect the draw's matrices were authored for: its design viewport, else its design surface, else 4:3. */
+float R_NativeReferenceAspect(const R_NativeDraw *draw);
+/* Writes the matrix that makes a perspective projection authored for ref_aspect draw with square pixels in a viewport of
+ * vp_aspect (width over height). Hor+ scales clip x by ref/vp when vp is wider. Vert+ scales clip y by vp/ref when it is
+ * taller. There is no cap. Writes identity and returns false for a non perspective projection or a bad aspect. */
+bool R_NativeAspectCorrection(float out[16], const float projection[16], float ref_aspect, float vp_aspect);
+
 /* A textured or flat 2D quad for UI and fonts, in design pixels (origin top left, y down). Source is in texels
  * of the material's texture and ignored when it has none. */
 typedef struct {

@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Perspective draws keep square world pixels on every surface shape and in every split screen panel. The cartridge's
+ * projection is authored for 4:3. The test builds passes through R_NativeBuildPasses, projects two unit steps of the
+ * world at equal depth through the pass matrix and measures them in pixels of the pass viewport. */
+#include "renderer/r_native.h"
+#include "../test_check.h"
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+enum { kRefWidth = 320, kRefHeight = 240 };
+
+/* Column major perspective, 45 degrees vertical, authored for the given aspect. */
+static void perspective(float m[16], float aspect) {
+    const float n = 1.0f, f = 100.0f, t = 1.0f / tanf(0.5f * 0.785398163f);
+    memset(m, 0, 16 * sizeof(float));
+    m[5] = t;
+    m[0] = t / aspect;
+    m[10] = -(f + n) / (f - n);
+    m[11] = -1.0f;
+    m[14] = -2.0f * f * n / (f - n);
+}
+
+/* Pixels per world unit along x and along y at depth 10, in the pixels of a viewport of vp_w by vp_h. */
+static void pixel_scale(const float *matrix, double vp_w, double vp_h, double *px, double *py) {
+    double o[4], x[4], y[4];
+    const float p0[4] = {0, 0, -10, 1}, p1[4] = {1, 0, -10, 1}, p2[4] = {0, 1, -10, 1};
+    for (int r = 0; r < 4; ++r) {
+        o[r] = matrix[r] * p0[0] + matrix[4 + r] * p0[1] + matrix[8 + r] * p0[2] + matrix[12 + r];
+        x[r] = matrix[r] * p1[0] + matrix[4 + r] * p1[1] + matrix[8 + r] * p1[2] + matrix[12 + r];
+        y[r] = matrix[r] * p2[0] + matrix[4 + r] * p2[1] + matrix[8 + r] * p2[2] + matrix[12 + r];
+    }
+    *px = fabs(x[0] / x[3] - o[0] / o[3]) * vp_w * 0.5;
+    *py = fabs(y[1] / y[3] - o[1] / o[3]) * vp_h * 0.5;
+}
+
+static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_vp) {
+    R_Vertex v[3] = {{{0, 0, 0}, {1, 1, 1, 1}, {0, 0}}, {{1, 0, 0}, {1, 1, 1, 1}, {1, 0}}, {{0, 1, 0}, {1, 1, 1, 1}, {0, 1}}};
+    const uint32_t idx[3] = {0, 1, 2};
+    R_NativeDraw d;
+    R_NativeDrawInit(&d);
+    d.vertices = v;
+    d.vertex_count = 3;
+    d.indices = idx;
+    d.index_count = 3;
+    d.material = R_RegisterMaterial(&(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+    d.ref_width = kRefWidth;
+    d.ref_height = kRefHeight;
+    if (use_viewport)
+        d.viewport = design_vp;
+    const float ref_aspect = use_viewport ? design_vp.width / design_vp.height : (float)kRefWidth / kRefHeight;
+    perspective(d.projection, ref_aspect);
+    const R_NativeDraw *ptrs[1] = {&d};
+    R_CommandList list = {0};
+    R_NativeBuild build = {0};
+    R_Begin(&list, NULL);
+    if (!R_NativeBuildPasses(&list, &build, ptrs, 1, w, h, NULL, R_TEXFILTER_THREE_POINT) || list.pass_count != 1)
+        return false;
+    const R_Pass *pass = &list.passes[0];
+    const double vw = pass->viewport.enabled ? pass->viewport.width : w;
+    const double vh = pass->viewport.enabled ? pass->viewport.height : h;
+    double px, py;
+    pixel_scale(pass->projection.matrix, vw, vh, &px, &py);
+    R_NativeBuildRelease(&build);
+    return px > 0.0 && fabs(px / py - 1.0) < 1e-4;
+}
+
+int main(void) {
+    R_RegistryClear();
+    const R_Viewport none = {0};
+    /* Full view on every surface shape, 100K resolution included. */
+    Test_Check(square(640, 480, false, none), "4:3 is square");
+    Test_Check(square(1920, 1080, false, none), "16:9 is square");
+    Test_Check(square(2520, 1080, false, none), "21:9 is square");
+    Test_Check(square(3840, 540, false, none), "64:9 is square, past any 4x scale cap");
+    Test_Check(square(1024, 1024, false, none), "1:1 is square");
+    Test_Check(square(400, 1422, false, none), "9:32 is square");
+    Test_Check(square(100000, 56250, false, none), "100K wide is square");
+    /* The viewport alone, covering the full design surface. */
+    Test_Check(square(1920, 1080, true, (R_Viewport){0, 0, kRefWidth, kRefHeight, 0, 1, true}), "full viewport 16:9 is square");
+    /* 4P split: each panel is a quarter of the design surface and keeps the 4:3 authored aspect. */
+    for (int panel = 0; panel < 4; ++panel) {
+        const R_Viewport vp = {(panel & 1) * 160.0f, (panel >> 1) * 120.0f, 160.0f, 120.0f, 0.0f, 1.0f, true};
+        Test_Check(square(1920, 1080, true, vp), "4P panel on 16:9 is square");
+        Test_Check(square(3840, 540, true, vp), "4P panel on 64:9 is square");
+        Test_Check(square(400, 1422, true, vp), "4P panel on 9:32 is square");
+        Test_Check(square(1024, 1024, true, vp), "4P panel on 1:1 is square");
+    }
+    /* 2P split panels, one above the other and side by side, with their own authored aspect. */
+    Test_Check(square(1920, 1080, true, (R_Viewport){0, 0, 320, 120, 0, 1, true}), "2P stacked panel is square");
+    Test_Check(square(1920, 1080, true, (R_Viewport){0, 0, 160, 240, 0, 1, true}), "2P side by side panel is square");
+
+    /* The correction itself: identity at the reference, Hor+ narrows x, Vert+ narrows y, no cap, no effect on ortho. */
+    float p[16], a[16], ortho[16];
+    perspective(p, 4.0f / 3.0f);
+    Test_Check(R_NativeAspectCorrection(a, p, 4.0f / 3.0f, 4.0f / 3.0f) && a[0] == 1.0f && a[5] == 1.0f, "reference is identity");
+    Test_Check(R_NativeAspectCorrection(a, p, 4.0f / 3.0f, 64.0f / 9.0f) && fabsf(a[0] - (4.0f / 3.0f) / (64.0f / 9.0f)) < 1e-6f &&
+                   a[5] == 1.0f,
+               "Hor+ scales x by ref over vp with no cap");
+    Test_Check(R_NativeAspectCorrection(a, p, 4.0f / 3.0f, 9.0f / 32.0f) && a[0] == 1.0f &&
+                   fabsf(a[5] - (9.0f / 32.0f) / (4.0f / 3.0f)) < 1e-6f,
+               "Vert+ scales y by vp over ref with no cap");
+    memset(ortho, 0, sizeof(ortho));
+    ortho[0] = ortho[5] = ortho[10] = ortho[15] = 1.0f;
+    Test_Check(!R_NativeAspectCorrection(a, ortho, 4.0f / 3.0f, 64.0f / 9.0f) && a[0] == 1.0f && a[5] == 1.0f &&
+                   !R_NativeIsPerspective(ortho) && R_NativeIsPerspective(p),
+               "orthographic projections are left alone");
+    return 0;
+}

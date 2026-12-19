@@ -14,7 +14,7 @@ if(RAGE_N64COMPAT_M32 AND NOT RAGE_ANDROID AND NOT ANDROID)
 endif()
 option(RAGE_DECOMP_SRC "Build pinned original game C against n64compat" OFF)
 option(RAGE_NO_SDK_AUDIO "Build the game without the imported audio library" OFF)
-option(RAGE_DECOMP_LINK_MAP "Emit a GNU link map for desktop diagnostics" OFF)
+option(RAGE_DECOMP_LINK_MAP "Emit a GNU ld or lld link map for desktop diagnostics" OFF)
 if(RAGE_NO_SDK_AUDIO)
     set(rage_debug_switches_default OFF)
 else()
@@ -524,9 +524,9 @@ if(RAGE_N64COMPAT_M32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86|i[3-6]86|AMD64)"
     # Match the engine's binary32 evaluation on x86-64; x87 keeps excess precision.
     target_compile_options(rage_options INTERFACE -msse2 -mfpmath=sse)
 endif()
-if(RAGE_ANDROID)
-    # Guest threads run with FPU traps unmasked; disable clang vectorization on Android targets.
-    target_compile_options(rage_options INTERFACE -fno-vectorize -fno-slp-vectorize)
+if(RAGE_GUEST_TRAP_FLAGS)
+    # Guest threads run with FPU traps unmasked; keep clang vectorization and ThinLTO off on every Clang target.
+    target_compile_options(rage_options INTERFACE ${RAGE_GUEST_TRAP_FLAGS})
 endif()
 target_compile_features(rage_options INTERFACE c_std_23)
 if(NOT MSVC)
@@ -558,16 +558,7 @@ if(RAGE_ANDROID)
         # The shim links SDL3::SDL3-static; on Android the one SDL is the shared libSDL3.so the activity loads.
         add_library(SDL3::SDL3-static ALIAS SDL3-shared)
         include("${N64C_SHIM_DIR}/cmake/n64compat.cmake")
-        # The guest runs with invalid-operation traps on (osSetFpcCsr). clang vectorizes loops and adjacent scalar
-        # ops with divides over lanes the scalar code never reaches (0/0 there), which traps; gcc, which the Linux
-        # game is built with, does not. Every Android NDK clang target linked into the game disables vectorization.
-        foreach(target n64compat
-                rage_install rage_vfs rage_sha256 rw_native_controls rw_afile rw_renderer)
-            if(TARGET ${target})
-                target_compile_options(${target} PRIVATE -fno-vectorize -fno-slp-vectorize)
-            endif()
-        endforeach()
-        include(cmake/decomp.cmake)
+        include(cmake/decomp.cmake) # keeps vectorization off on the guest units (RAGE_GUEST_TRAP_FLAGS)
         rage_entry_adapters()
     endif()
     include(packaging/android/android.cmake)

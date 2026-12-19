@@ -122,8 +122,18 @@ static void test_view_spans(void)
         CHECK(got[i].begin_marker == markers[i] && got[i].end_marker == N64C_MARK_BORDER_END, "a border's own markers");
     n64c_native_markers_free(got, 4);
 
-    n64c_native_hud_begin(3, list, at(2), 1);
-    CHECK(stops == 1 && strstr(stop_cause, "neither left nor right"), "an unknown HUD anchor is a named stop");
+    n64c_native_hud_begin(N64C_NATIVE_EDGE_TOP, list, at(1), 1);
+    n64c_native_hud_end(at(3));
+    n64c_native_hud_begin(N64C_NATIVE_EDGE_BOTTOM, list, at(5), 1);
+    n64c_native_hud_end(at(7));
+    CHECK(take(N64C_MARKERS_HUD, &got) == 2 && stops == 0, "a top and a bottom HUD element record");
+    CHECK(got[0].begin_marker == N64C_MARK_HUD_TOP_BEGIN && got[1].begin_marker == N64C_MARK_HUD_BOTTOM_BEGIN &&
+              got[0].end_marker == N64C_MARK_HUD_END,
+          "a top and a bottom HUD element have their own markers");
+    n64c_native_markers_free(got, 2);
+
+    n64c_native_hud_begin(9, list, at(2), 1);
+    CHECK(stops == 1 && strstr(stop_cause, "not one of the four view edges"), "an unknown HUD anchor is a named stop");
     n64c_native_border_begin(0, list, at(2));
     CHECK(stops == 2 && strstr(stop_cause, "unknown side"), "an unknown border side is a named stop");
     n64c_native_hud_end(at(4));

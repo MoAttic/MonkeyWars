@@ -675,12 +675,20 @@ int main(int argc, char** argv)
         check(resolves == 2, "the resolver is asked once per extracted list");
         check((unsigned)R_RegistryTextureCount() == textures_before + 1, "the same image registered once for two extractions");
 
-        // A combiner the extractor does not model is refused, so the list stays guest GBI. This word is texel rgb times
-        // shade rgb with the texel's alpha, which no native combiner mode draws.
+        // Texel rgb times shade rgb with the texel's alpha is a modulate with the vertex alpha forced to one. It must
+        // match the interpreter drawing the same list.
+        {
+            Style texel_alpha = modulate;
+            texel_alpha.combine_w0 = 0xFC127E24u;
+            texel_alpha.combine_w1 = 0xFFFFF3F9u;
+            const unsigned drawn = parity_case("texel times shade with texel alpha", mesh_list(quad, quad_tris, texel_alpha), &hooks);
+            check(drawn > 1000, "the texel alpha quad draws in the guest");
+        }
+        // A combiner that reads texel one or the combined colour is still refused.
         {
             Style other_combiner = modulate;
-            other_combiner.combine_w0 = 0xFC127E24u;
-            other_combiner.combine_w1 = 0xFFFFF3F9u;
+            other_combiner.combine_w0 = 0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u;
+            other_combiner.combine_w1 = 0xFFFFFFFFu;
             const auto list = mesh_list(quad, quad_tris, other_combiner);
             for (size_t i = 0; i < list.size(); ++i)
                 std::memcpy(rig.ram.data() + mesh_phys + i * 8, &list[i], sizeof(Cmd));

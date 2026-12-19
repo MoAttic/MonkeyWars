@@ -119,14 +119,14 @@ static void setup_font(void)
     g_creditsTextDrawingEnabled = 0; /* the kerned font, 24 pixel glyph cells */
 }
 
-typedef struct Mode {
+typedef struct SpacingView {
     const char *name;
     s32 viewport_width;
     f32 scale_x;
-} Mode;
+} SpacingView;
 
 /* 4:3 draws at the plain scale. Widescreen narrows the glyphs by 3/4 so they keep their shape on the wider screen. */
-static const Mode modes[] = {
+static const SpacingView modes[] = {
     {"4:3", 284, 1.0f},
     {"16:9", 379, 0.75f},
     {"21:9", 497, 0.5714f},

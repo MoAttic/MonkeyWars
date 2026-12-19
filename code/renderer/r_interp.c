@@ -673,7 +673,9 @@ size_t R_InterpBindingCount(const R_InterpState *state)
     return state ? state->bind_count : 0u;
 }
 
-static bool extract_rigid_trs(const float m[16], float q[4], float *scale_out)
+/* Split the upper 3x3 into a unit quaternion and one scale per row (a bone scaled along one axis keeps its rotation
+ * through a blend instead of falling to the entry by entry blend). Shear and mirrors have no such split. */
+static bool extract_rigid_trs(const float m[16], float q[4], float scale_out[3])
 {
     if (fabsf(m[3]) > 1e-4f || fabsf(m[7]) > 1e-4f || fabsf(m[11]) > 1e-4f || fabsf(m[15] - 1.0f) > 1e-3f) {
         return false;
@@ -684,15 +686,10 @@ static bool extract_rigid_trs(const float m[16], float q[4], float *scale_out)
     if (!(sx > 1e-4f && sy > 1e-4f && sz > 1e-4f)) {
         return false;
     }
-    const float s = (sx + sy + sz) * (1.0f / 3.0f);
-    const float tol = 1e-2f * s;
-    if (fabsf(sx - s) > tol || fabsf(sy - s) > tol || fabsf(sz - s) > tol) {
-        return false;
-    }
-    const float inv = 1.0f / s;
-    const float r00 = m[0] * inv, r01 = m[1] * inv, r02 = m[2] * inv;
-    const float r10 = m[4] * inv, r11 = m[5] * inv, r12 = m[6] * inv;
-    const float r20 = m[8] * inv, r21 = m[9] * inv, r22 = m[10] * inv;
+    const float ix = 1.0f / sx, iy = 1.0f / sy, iz = 1.0f / sz;
+    const float r00 = m[0] * ix, r01 = m[1] * ix, r02 = m[2] * ix;
+    const float r10 = m[4] * iy, r11 = m[5] * iy, r12 = m[6] * iy;
+    const float r20 = m[8] * iz, r21 = m[9] * iz, r22 = m[10] * iz;
 
     const float d01 = r00 * r10 + r01 * r11 + r02 * r12;
     const float d02 = r00 * r20 + r01 * r21 + r02 * r22;
@@ -746,7 +743,9 @@ static bool extract_rigid_trs(const float m[16], float q[4], float *scale_out)
     q[1] = y * qinv;
     q[2] = z * qinv;
     q[3] = w * qinv;
-    *scale_out = s;
+    scale_out[0] = sx;
+    scale_out[1] = sy;
+    scale_out[2] = sz;
     return true;
 }
 
@@ -788,6 +787,132 @@ static void slerp_quat(const float a[4], const float b_in[4], float t, float out
     }
 }
 
+/* The upper 3x3 of out (row major, scaled by s) and its fourth column and row cleared. */
+static void rotation_from_quat(const float q[4], float s, float out[16])
+{
+    const float x = q[0], y = q[1], z = q[2], w = q[3];
+    const float xx = x * x, yy = y * y, zz = z * z;
+    const float xy = x * y, xz = x * z, yz = y * z;
+    const float wx = w * x, wy = w * y, wz = w * z;
+
+    out[0] = (1.0f - 2.0f * (yy + zz)) * s;
+    out[1] = (2.0f * (xy + wz)) * s;
+    out[2] = (2.0f * (xz - wy)) * s;
+    out[3] = 0.0f;
+
+    out[4] = (2.0f * (xy - wz)) * s;
+    out[5] = (1.0f - 2.0f * (xx + zz)) * s;
+    out[6] = (2.0f * (yz + wx)) * s;
+    out[7] = 0.0f;
+
+    out[8] = (2.0f * (xz + wy)) * s;
+    out[9] = (2.0f * (yz - wx)) * s;
+    out[10] = (1.0f - 2.0f * (xx + yy)) * s;
+    out[11] = 0.0f;
+}
+
+static bool is_camera_kind(uint32_t kind)
+{
+    return kind == R_INTERP_CAMERA_PROJ || kind == R_INTERP_CAMERA_WEAPON_PROJ || kind == R_INTERP_CAMERA_HUD_PROJ;
+}
+
+/* A camera's view projection is a rigid world to view transform times a perspective lens, so it holds a rotation, the
+ * camera's world position and five lens terms. Blending the product entry by entry shrinks the rotation and slides the
+ * position along a chord, and a held weapon, whose pose is blended as a rotation and a position, then drifts against it
+ * by far more than its own offset (the farther the camera is from the world origin, the worse). Blending the parts
+ * keeps every subframe a true camera.
+ *   m = [R 0; t 1] * [qx 0 0 0; 0 qy 0 0; 0 0 qz qw; 0 0 qb 0], row vectors. */
+typedef struct {
+    float q[4];   /* the rotation as a unit quaternion */
+    float pos[3]; /* the camera's world position */
+    float lens[5]; /* qx qy qz qw qb */
+} CameraPose;
+
+static bool factor_view_projection(const float m[16], CameraPose *out)
+{
+    float c0[3], c1[3], c2[3], c3[3];
+    for (int i = 0; i < 3; ++i) {
+        c0[i] = m[i * 4 + 0];
+        c1[i] = m[i * 4 + 1];
+        c2[i] = m[i * 4 + 2];
+        c3[i] = m[i * 4 + 3];
+    }
+    const float n0 = sqrtf(c0[0] * c0[0] + c0[1] * c0[1] + c0[2] * c0[2]);
+    const float n1 = sqrtf(c1[0] * c1[0] + c1[1] * c1[1] + c1[2] * c1[2]);
+    if (!(n0 > 1e-6f && n1 > 1e-6f)) {
+        return false;
+    }
+    /* The game mirrors the picture horizontally after the lens, so the x term is negative and the y term positive. */
+    const float qx = -n0, qy = n1;
+    float r0[3], r1[3], r2[3];
+    for (int i = 0; i < 3; ++i) {
+        r0[i] = c0[i] / qx;
+        r1[i] = c1[i] / qy;
+    }
+    r2[0] = r0[1] * r1[2] - r0[2] * r1[1];
+    r2[1] = r0[2] * r1[0] - r0[0] * r1[2];
+    r2[2] = r0[0] * r1[1] - r0[1] * r1[0];
+    float qz = 0.0f, qw = 0.0f, offz = 0.0f, offw = 0.0f;
+    for (int i = 0; i < 3; ++i) {
+        qz += c2[i] * r2[i];
+        qw += c3[i] * r2[i];
+    }
+    for (int i = 0; i < 3; ++i) {
+        offz += fabsf(c2[i] - qz * r2[i]);
+        offw += fabsf(c3[i] - qw * r2[i]);
+    }
+    const float scale = n0 + n1 + fabsf(qz) + fabsf(qw);
+    const float dot01 = r0[0] * r1[0] + r0[1] * r1[1] + r0[2] * r1[2];
+    if (!(fabsf(qw) > 1e-6f) || fabsf(dot01) > 1e-2f || offz > 1e-3f * scale || offw > 1e-3f * scale ||
+        fabsf(sqrtf(r0[0] * r0[0] + r0[1] * r0[1] + r0[2] * r0[2]) - 1.0f) > 1e-2f) {
+        return false;
+    }
+    const float t0 = m[12] / qx, t1 = m[13] / qy, t2 = m[15] / qw;
+    float rot[16] = {r0[0], r1[0], r2[0], 0.0f, r0[1], r1[1], r2[1], 0.0f, r0[2], r1[2], r2[2], 0.0f,
+                     0.0f,  0.0f,  0.0f,  1.0f};
+    float s[3];
+    if (!extract_rigid_trs(rot, out->q, s)) {
+        return false;
+    }
+    /* position = -t * R^T */
+    for (int i = 0; i < 3; ++i) {
+        out->pos[i] = -(rot[i * 4 + 0] * t0 + rot[i * 4 + 1] * t1 + rot[i * 4 + 2] * t2);
+    }
+    out->lens[0] = qx;
+    out->lens[1] = qy;
+    out->lens[2] = qz;
+    out->lens[3] = qw;
+    out->lens[4] = m[14] - t2 * qz;
+    return true;
+}
+
+static void eval_view_projection(const CameraPose *a, const CameraPose *b, float alpha, float out[16])
+{
+    float q[4], rot[16], pos[3], lens[5];
+    slerp_quat(a->q, b->q, alpha, q);
+    rotation_from_quat(q, 1.0f, rot);
+    for (int i = 0; i < 3; ++i) {
+        pos[i] = a->pos[i] + (b->pos[i] - a->pos[i]) * alpha;
+    }
+    for (int i = 0; i < 5; ++i) {
+        lens[i] = a->lens[i] + (b->lens[i] - a->lens[i]) * alpha;
+    }
+    float t[3];
+    for (int j = 0; j < 3; ++j) {
+        t[j] = -(pos[0] * rot[0 * 4 + j] + pos[1] * rot[1 * 4 + j] + pos[2] * rot[2 * 4 + j]);
+    }
+    for (int i = 0; i < 3; ++i) {
+        out[i * 4 + 0] = rot[i * 4 + 0] * lens[0];
+        out[i * 4 + 1] = rot[i * 4 + 1] * lens[1];
+        out[i * 4 + 2] = rot[i * 4 + 2] * lens[2];
+        out[i * 4 + 3] = rot[i * 4 + 2] * lens[3];
+    }
+    out[12] = t[0] * lens[0];
+    out[13] = t[1] * lens[1];
+    out[14] = t[2] * lens[2] + lens[4];
+    out[15] = t[2] * lens[3];
+}
+
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])
 {
     if (alpha <= 0.0f) {
@@ -798,31 +923,25 @@ void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha,
         memcpy(out, curr, 16u * sizeof(float));
         return;
     }
+    if (is_camera_kind(kind)) {
+        CameraPose a, b;
+        if (factor_view_projection(prev, &a) && factor_view_projection(curr, &b)) {
+            eval_view_projection(&a, &b, alpha, out);
+            return;
+        }
+    }
     if (is_affine_world_kind(kind)) {
-        float q0[4], q1[4], s0 = 1.0f, s1 = 1.0f;
-        if (extract_rigid_trs(prev, q0, &s0) && extract_rigid_trs(curr, q1, &s1)) {
+        float q0[4], q1[4], s0[3], s1[3];
+        if (extract_rigid_trs(prev, q0, s0) && extract_rigid_trs(curr, q1, s1)) {
             float q[4];
             slerp_quat(q0, q1, alpha, q);
-            const float x = q[0], y = q[1], z = q[2], w = q[3];
-            const float s = s0 + (s1 - s0) * alpha;
-            const float xx = x * x, yy = y * y, zz = z * z;
-            const float xy = x * y, xz = x * z, yz = y * z;
-            const float wx = w * x, wy = w * y, wz = w * z;
-
-            out[0] = (1.0f - 2.0f * (yy + zz)) * s;
-            out[1] = (2.0f * (xy + wz)) * s;
-            out[2] = (2.0f * (xz - wy)) * s;
-            out[3] = 0.0f;
-
-            out[4] = (2.0f * (xy - wz)) * s;
-            out[5] = (1.0f - 2.0f * (xx + zz)) * s;
-            out[6] = (2.0f * (yz + wx)) * s;
-            out[7] = 0.0f;
-
-            out[8] = (2.0f * (xz + wy)) * s;
-            out[9] = (2.0f * (yz - wx)) * s;
-            out[10] = (1.0f - 2.0f * (xx + yy)) * s;
-            out[11] = 0.0f;
+            rotation_from_quat(q, 1.0f, out);
+            for (int row = 0; row < 3; ++row) {
+                const float s = s0[row] + (s1[row] - s0[row]) * alpha;
+                out[row * 4 + 0] *= s;
+                out[row * 4 + 1] *= s;
+                out[row * 4 + 2] *= s;
+            }
 
             const float inv_a = 1.0f - alpha;
             out[12] = prev[12] * inv_a + curr[12] * alpha;
@@ -832,6 +951,8 @@ void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha,
             return;
         }
     }
+    /* Only a sheared or mirrored transform, or a lens that is no view projection, reaches here: it has no rotation to
+     * follow, so blending its entries is the one continuous path left. */
     const float inv_a = 1.0f - alpha;
     for (int i = 0; i < 16; ++i) {
         out[i] = prev[i] * inv_a + curr[i] * alpha;

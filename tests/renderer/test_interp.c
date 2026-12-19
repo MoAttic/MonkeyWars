@@ -297,6 +297,104 @@ static void test_same_tick_double_update_and_reclamation(void)
     R_InterpDestroy(st);
 }
 
+/* ---- camera versus first person weapon lock across interpolated subframes (GitHub issue 9) ---- */
+static void mat_mul(const float a[16], const float b[16], float out[16])
+{
+    float t[16];
+    for (int i = 0; i < 4; ++i)
+        for (int j = 0; j < 4; ++j) {
+            float v = 0.0f;
+            for (int k = 0; k < 4; ++k)
+                v += a[i * 4 + k] * b[k * 4 + j];
+            t[i * 4 + j] = v;
+        }
+    memcpy(out, t, sizeof t);
+}
+
+/* The game's view projection: world to view (rigid, row vectors) times a perspective with the horizontal flip. */
+static void make_view_projection(float px, float py, float pz, float yaw_deg, float out[16])
+{
+    const float rad = yaw_deg * 0.01745329252f, c = cosf(rad), s = sinf(rad);
+    float v[16] = {c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 0, 0, 0, 1}; /* the camera's rotation transposed */
+    v[12] = -(px * v[0] + py * v[4] + pz * v[8]);
+    v[13] = -(px * v[1] + py * v[5] + pz * v[9]);
+    v[14] = -(px * v[2] + py * v[6] + pz * v[10]);
+    float q[16] = {-1.2f, 0, 0, 0, 0, 1.6f, 0, 0, 0, 0, -1.02f, -1.0f, 0, 0, -32.0f, 0};
+    mat_mul(v, q, out);
+}
+
+/* A weapon held at a fixed offset in front of the camera: its world pose follows the camera rigidly. */
+static void make_held_pose(float px, float py, float pz, float yaw_deg, float out[16])
+{
+    const float rad = yaw_deg * 0.01745329252f, c = cosf(rad), s = sinf(rad);
+    const float o[3] = {8.0f, -6.0f, 30.0f};
+    memset(out, 0, 16u * sizeof(float));
+    out[0] = c; out[2] = -s; out[5] = 1.0f; out[8] = s; out[10] = c; out[15] = 1.0f;
+    out[12] = px + o[0] * c + o[2] * s;
+    out[13] = py + o[1];
+    out[14] = pz - o[0] * s + o[2] * c;
+}
+
+static void project_origin(const float vp[16], const float pose[16], float *x, float *y)
+{
+    float m[16];
+    mat_mul(pose, vp, m); /* the pose's origin is its translation row */
+    *x = m[12] / m[15];
+    *y = m[13] / m[15];
+}
+
+static void test_camera_and_held_weapon_stay_locked_between_ticks(void)
+{
+    static const float yaws[] = {1.0f, 12.0f, 30.0f};
+    for (size_t k = 0; k < sizeof yaws / sizeof yaws[0]; ++k) {
+        float vp0[16], vp1[16], w0[16], w1[16], x0, y0, worst = 0.0f, naive = 0.0f;
+        make_view_projection(3000.0f, 100.0f, -2000.0f, 0.0f, vp0);
+        make_view_projection(3000.0f, 100.0f, -2000.0f, yaws[k], vp1);
+        make_held_pose(3000.0f, 100.0f, -2000.0f, 0.0f, w0);
+        make_held_pose(3000.0f, 100.0f, -2000.0f, yaws[k], w1);
+        project_origin(vp0, w0, &x0, &y0);
+        for (int a = 0; a <= 8; ++a) {
+            const float alpha = (float)a / 8.0f;
+            float vp[16], w[16], x, y;
+            R_InterpEvalMatrix(vp0, vp1, alpha, R_INTERP_CAMERA_PROJ, vp);
+            R_InterpEvalMatrix(w0, w1, alpha, R_INTERP_ACTOR_BONE, w);
+            project_origin(vp, w, &x, &y);
+            worst = fmaxf(worst, fmaxf(fabsf(x - x0), fabsf(y - y0)));
+            /* The same camera blended entry by entry, as the registry did before. */
+            for (int i = 0; i < 16; ++i)
+                vp[i] = vp0[i] * (1.0f - alpha) + vp1[i] * alpha;
+            project_origin(vp, w, &x, &y);
+            naive = fmaxf(naive, fmaxf(fabsf(x - x0), fabsf(y - y0)));
+        }
+        /* The weapon is held still on screen at every subframe, however fast the camera turns in one tick. What
+         * stays is the weapon's own offset blended as a position (its rotation arc against the chord). */
+        CHECK(worst < 0.02f);
+        if (yaws[k] >= 10.0f)
+            CHECK(worst < 0.6f * naive);
+        fprintf(stderr, "weapon drift %.5f ndc (entry blend %.5f) across a %.0f degree tick\n", worst, naive,
+                yaws[k]);
+    }
+}
+
+/* A bone scaled along one axis keeps turning as a rotation at every subframe: its rows stay perpendicular. */
+static void test_nonuniform_scale_keeps_rotating(void)
+{
+    float a[16], b[16], out[16];
+    make_translation_yaw(0.0f, 0.0f, 0.0f, 0.0f, 1.0f, a);
+    make_translation_yaw(0.0f, 0.0f, 0.0f, 90.0f, 1.0f, b);
+    for (int i = 4; i < 8; ++i) {
+        a[i] *= 2.0f;
+        b[i] *= 2.0f;
+    }
+    for (int k = 1; k < 8; ++k) {
+        R_InterpEvalMatrix(a, b, (float)k / 8.0f, R_INTERP_ACTOR_BONE, out);
+        const float dot = out[0] * out[8] + out[1] * out[9] + out[2] * out[10];
+        const float row0 = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+        const float row1 = sqrtf(out[4] * out[4] + out[5] * out[5] + out[6] * out[6]);
+        CHECK(fabsf(dot) < 1e-4f && fabsf(row0 - 1.0f) < 1e-4f && fabsf(row1 - 2.0f) < 1e-4f);
+    }
+}
+
 int main(void)
 {
     test_multi_viewport_scaling_1p_to_32p();
@@ -304,6 +402,8 @@ int main(void)
     test_quaternion_slerp_and_fixed_decode();
     test_samples_of_the_tick_before_survive_one_tick();
     test_same_tick_double_update_and_reclamation();
+    test_camera_and_held_weapon_stay_locked_between_ticks();
+    test_nonuniform_scale_keeps_rotating();
     printf("test_interp: %s (%d checks, %d failures)\n", failures ? "FAIL" : "ok", checks, failures);
     return failures ? 1 : 0;
 }

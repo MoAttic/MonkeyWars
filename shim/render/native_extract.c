@@ -871,6 +871,11 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             /* The held weapon is shaded by every light of the frame, the viewmodel lights too (muzzle flash and the fill
              * that keeps it from turning black), and the rest of the scene by the world lights only. */
             d.weapon_pass = e->key.weapon;
+        } else if (def.state.depth_test && def.state.depth_write) {
+            /* Arena geometry carries its lighting in the vertex colours with F3DEX2 lighting off, so it has no normals.
+             * A draw that tests and writes depth is solid world geometry: the build derives normals and the frame's
+             * dynamic lights fall on it. Transparent particles and skyboxes do not write depth and stay as they are. */
+            d.world_lit = true;
         }
         if (e->key.viewport_on) {
             d.ref_width = (float)(screen_w(e) * 4u);
@@ -909,6 +914,7 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
             overlay.vertices = e->ov_vertices;
             overlay.normals = NULL;
             overlay.lit = false;
+            overlay.world_lit = false;
             has_overlay = overlay.material != R_MATERIAL_NONE;
             ok = has_overlay;
         }

@@ -504,6 +504,12 @@ R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_Materia
  * fog. The texture table is the registry in handle order, so a material's texture handle is its table index and the
  * table only changes when a texture is added. */
 
+static void native_free_normals(R_NativeBuild *build) {
+    for (size_t i = 0; i < build->normal_block_count; ++i)
+        free(build->normal_blocks[i]);
+    build->normal_block_count = 0;
+}
+
 void R_NativeBuildRelease(R_NativeBuild *build) {
     if (!build)
         return;
@@ -511,12 +517,61 @@ void R_NativeBuildRelease(R_NativeBuild *build) {
     free(build->materials);
     free(build->batches);
     free(build->states);
+    native_free_normals(build);
+    free(build->normal_blocks);
     *build = (R_NativeBuild){0};
 }
 
 void R_NativeBuildSetLights(R_NativeBuild *build, const R_LightSet *lights) {
-    if (build)
-        build->lights = lights;
+    if (!build)
+        return;
+    native_free_normals(build); /* a new frame: the last frame's derived normals are drawn */
+    build->lights = lights;
+}
+
+/* Area weighted vertex normals of a triangle list, unit length, in the draw's model space. A vertex no triangle reaches,
+ * or a degenerate one, takes +Z. Triangles with an index outside the vertices add nothing. Linear in the triangle count. */
+static float (*native_world_normals(R_NativeBuild *build, const R_NativeDraw *draw))[3] {
+    if (draw->vertex_count > SIZE_MAX / sizeof(float[3]))
+        return NULL;
+    if (build->normal_block_count == build->normal_block_capacity) {
+        const size_t grown = build->normal_block_capacity ? build->normal_block_capacity * 2 : 16;
+        float (**blocks)[3] = realloc(build->normal_blocks, grown * sizeof(*blocks));
+        if (!blocks)
+            return NULL;
+        build->normal_blocks = blocks;
+        build->normal_block_capacity = grown;
+    }
+    float (*normals)[3] = calloc(draw->vertex_count, sizeof(float[3]));
+    if (!normals)
+        return NULL;
+    for (size_t t = 0; t + 2 < draw->index_count; t += 3) {
+        const uint32_t ia = draw->indices[t], ib = draw->indices[t + 1], ic = draw->indices[t + 2];
+        if (ia >= draw->vertex_count || ib >= draw->vertex_count || ic >= draw->vertex_count)
+            continue;
+        const float *a = draw->vertices[ia].position, *b = draw->vertices[ib].position, *c = draw->vertices[ic].position;
+        const float u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+        const float n[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        if (!finite_all(n, 3))
+            continue;
+        const uint32_t corner[3] = {ia, ib, ic};
+        for (int k = 0; k < 3; ++k)
+            for (int axis = 0; axis < 3; ++axis)
+                normals[corner[k]][axis] += n[axis]; /* the cross product's length is twice the area */
+    }
+    for (size_t i = 0; i < draw->vertex_count; ++i) {
+        const float len = sqrtf(normals[i][0] * normals[i][0] + normals[i][1] * normals[i][1] + normals[i][2] * normals[i][2]);
+        if (len > 1e-12f && isfinite(len)) {
+            for (int axis = 0; axis < 3; ++axis)
+                normals[i][axis] /= len;
+        } else {
+            normals[i][0] = 0.0f;
+            normals[i][1] = 0.0f;
+            normals[i][2] = 1.0f;
+        }
+    }
+    build->normal_blocks[build->normal_block_count++] = normals;
+    return normals;
 }
 
 /* Brings the texture table up to the registry. Sets table_changed when it was rebuilt. */
@@ -824,13 +879,21 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
                              .batches = &build->batches[i],
                              .batch_count = 1};
         pass.has_mesh = true;
-        if (draw->lit) {
+        const float (*normals)[3] = draw->normals;
+        bool lit = draw->lit;
+        if (!lit && draw->world_lit && build->lights && build->lights->light_count > 0) {
+            /* A vertex coloured world draw has no normals: derive them from its triangles so the frame's lights reach it.
+             * When memory runs out the draw stays as its baked colours. */
+            normals = native_world_normals(build, draw);
+            lit = normals != NULL;
+        }
+        if (lit) {
             /* The lights are in the space the model matrix writes, so the pass keeps it beside the folded one. */
             pass.lit = true;
-            pass.weapon_pass = draw->weapon_pass;
+            pass.weapon_pass = draw->lit && draw->weapon_pass;
             memcpy(pass.model, draw->model, sizeof(pass.model));
             pass.lights = build->lights;
-            pass.mesh.normals = draw->normals;
+            pass.mesh.normals = normals;
         }
         pass.draw_states = &build->states[i];
         pass.draw_state_count = 1;

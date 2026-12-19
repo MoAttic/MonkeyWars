@@ -330,6 +330,73 @@ int main(void) {
         R_NativeDrawFree(marker);
     }
 
+    /* World draws: vertex coloured arena geometry has no normals (F3DEX2 lighting is off). A world_lit draw still gets the
+     * frame's dynamic lights (lava glow, weapon flashes, inferred fixtures): the build derives unit normals from the
+     * triangles, the baked vertex colours stay, and a frame with no lights leaves the draw unlit. */
+    {
+        /* A floor quad in the XZ plane facing +Y (counter clockwise seen from above) and a wall quad facing +Z. */
+        R_Vertex wv[8] = {
+            {{0, 0, 0}, {0.4f, 0.2f, 0.1f, 1}, {0, 0}}, {{0, 0, 1}, {0.4f, 0.2f, 0.1f, 1}, {0, 1}},
+            {{1, 0, 1}, {0.4f, 0.2f, 0.1f, 1}, {1, 1}}, {{1, 0, 0}, {0.4f, 0.2f, 0.1f, 1}, {1, 0}},
+            {{0, 0, 5}, {0.3f, 0.3f, 0.3f, 1}, {0, 0}}, {{1, 0, 5}, {0.3f, 0.3f, 0.3f, 1}, {1, 0}},
+            {{1, 1, 5}, {0.3f, 0.3f, 0.3f, 1}, {1, 1}}, {{0, 1, 5}, {0.3f, 0.3f, 0.3f, 1}, {0, 1}}};
+        const uint32_t wi[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+        const R_MaterialHandle world_material = R_RegisterMaterial(
+            &(R_MaterialDef){.texture = R_TEXTURE_NONE, .state = R_MaterialDefault(R_TEXTURE_NONE).state});
+        R_NativeDraw wd;
+        R_NativeDrawInit(&wd);
+        wd.vertices = wv;
+        wd.vertex_count = 8;
+        wd.indices = wi;
+        wd.index_count = 12;
+        wd.material = world_material;
+        wd.world_lit = true; /* no normals, lit false */
+        const R_NativeDraw *wp[1] = {&wd};
+        const R_PointLight glow[1] = {{{0.5f, 2, 0.5f}, 0.1f, {1.0f, 0.17f, 0.04f}, 1.0f, 2.0f, 0.0f, 0.22f, 0.42f}};
+        const R_LightSet world_set = {.lights = glow, .light_count = 1, .world_light_count = 1};
+        const R_LightSet no_lights = {0};
+        R_CommandList wl = {0};
+        R_NativeBuild wb = {0};
+        R_Begin(&wl, NULL);
+        R_NativeBuildSetLights(&wb, &world_set);
+        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wl.pass_count == 1 &&
+                       R_Validate(&wl),
+                   "a world draw with no normals builds when the frame has lights");
+        const R_Pass *wpass = &wl.passes[0];
+        Test_Check(wpass->lit && !wpass->weapon_pass && wpass->lights == &world_set && wpass->mesh.normals != NULL,
+                   "the world draw is lit by the frame's lights: dynamic light reaches vertex coloured geometry");
+        int unit = 1;
+        for (size_t i = 0; wpass->mesh.normals && i < 8; ++i) {
+            const float *n = wpass->mesh.normals[i];
+            const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            unit &= fabsf(len - 1.0f) < 1e-5f;
+        }
+        Test_Check(unit, "the derived normals are unit length");
+        Test_Check(wpass->mesh.normals && wpass->mesh.normals[0][1] > 0.999f && wpass->mesh.normals[2][1] > 0.999f &&
+                       wpass->mesh.normals[5][2] > 0.999f && wpass->mesh.normals[7][2] > 0.999f,
+                   "the floor faces up and the wall faces the viewer, so the lava above the floor lights its top");
+        Test_Check(wpass->mesh.vertices[0].color[0] == 0.4f && wpass->mesh.vertices[0].color[1] == 0.2f,
+                   "the baked vertex colours stay as they were: the light adds to them");
+        R_Free(&wl);
+
+        /* A frame with no lights leaves the world draw as its baked colours, and a new frame gives the normals back. */
+        R_Begin(&wl, NULL);
+        R_NativeBuildSetLights(&wb, &no_lights);
+        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wl.pass_count == 1 &&
+                       !wl.passes[0].lit && wl.passes[0].mesh.normals == NULL && wb.normal_block_count == 0,
+                   "a world draw in a frame with no lights stays unlit and derives nothing");
+        R_Free(&wl);
+        R_Begin(&wl, NULL);
+        R_NativeBuildSetLights(&wb, &world_set);
+        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wb.normal_block_count == 1,
+                   "the derived normals of a frame are kept for that frame");
+        R_NativeBuildSetLights(&wb, &world_set);
+        Test_Check(wb.normal_block_count == 0, "the next frame's light set gives the derived normals back");
+        R_Free(&wl);
+        R_NativeBuildRelease(&wb);
+        Test_Check(wb.normal_blocks == NULL && wb.normal_block_count == 0, "release frees the derived normals");
+    }
+
     /* Resolution independence: the same draw on targets from a pixel to far past any display, with no table or size to
      * outgrow. Viewport and scissor scale linearly, and a scissor scaled past the pixel type is cut and not wrapped. */
     {

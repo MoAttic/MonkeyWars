@@ -78,6 +78,11 @@ typedef struct {
     /* Applies the frame's dynamic point lights (n64c_lights.c) to the shaded colour, as the interpreter does. The
      * lights are in the space the model matrix writes. Needs normals. */
     bool lit;
+    /* A vertex coloured world draw (the arena's walls and floors: baked colours, F3DEX2 lighting off, so no normals).
+     * When the frame has lights, the build derives area weighted face normals from the triangles and lights the draw
+     * like a lit one, so lava glow, weapon flashes and inferred fixtures fall on the world and not on actors alone. The
+     * baked colour stays as it is and the dynamic light adds to it. Ignored when lit is set. */
+    bool world_lit;
     /* A lit draw of the first person weapon: it is shaded by every light, with its own highlight. */
     bool weapon_pass;
     /* A draw between the first person weapon's begin and end tags, lit or not. A weapon draw keeps its place at the
@@ -171,6 +176,10 @@ typedef struct {
     R_DrawState *states;
     size_t capacity;
     const R_LightSet *lights; /* the frame's lights for lit draws, borrowed until the list is drawn */
+    /* Normals the build derived for world_lit draws. They live until the next R_NativeBuildSetLights (one per frame) or
+     * the release, so the passes of the frame can point into them. */
+    float (**normal_blocks)[3];
+    size_t normal_block_count, normal_block_capacity;
     uint64_t generation;
     uint64_t epoch;
     size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */

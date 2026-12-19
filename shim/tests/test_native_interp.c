@@ -168,6 +168,9 @@ int main(void) {
     check(serial != 0, "the frame of the image is selected");
     check(n64c_native_interp_select(interp, 0x2000, 0) == 0, "another image has no frame");
 
+    /* A failed select leaves nothing selected, so the shown image is selected again. */
+    check(n64c_native_interp_draw(interp, 0.0f) == 0, "with nothing selected there is nothing to draw");
+    check(n64c_native_interp_select(interp, 0x1000, 0) == serial, "selecting the image again finds its frame");
     check(n64c_native_interp_draw(interp, 0.0f) == 1 && near_to(fake.tx, 0.0f), "alpha 0 draws the tick before");
     check(n64c_native_interp_active_transforms(interp) == 1, "one draw moved");
     check(n64c_native_interp_draw(interp, 0.5f) == 1 && near_to(fake.tx, 5.0f), "alpha one half is half way");

@@ -21,9 +21,22 @@ typedef enum {
     R_BLEND_NONE = 0,
     R_BLEND_ALPHA = 1,
     R_BLEND_ADDITIVE = 2,
-    R_BLEND_PREMULTIPLIED = 3
+    R_BLEND_PREMULTIPLIED = 3,
+    /* Destination colour times source colour: a lightmap or shadow filter. */
+    R_BLEND_MULTIPLY = 4,
+    /* Destination colour times source colour, twice over: the 2x modulate of an overbright lightmap. */
+    R_BLEND_MODULATE2X = 5,
+    /* One minus destination colour times source, plus destination: a screen blend for glow. */
+    R_BLEND_SCREEN = 6
 } R_BlendMode;
-typedef enum { R_ALPHA_COMPARE_NONE = 0, R_ALPHA_COMPARE_THRESHOLD = 1 } R_AlphaCompare;
+/* THRESHOLD keeps a texel whose alpha is at or above the cutoff. LESS keeps one below it. DITHER keeps a texel whose
+ * alpha is at or above a fixed per pixel noise, the N64's noise alpha compare, and ignores the cutoff. */
+typedef enum {
+    R_ALPHA_COMPARE_NONE = 0,
+    R_ALPHA_COMPARE_THRESHOLD = 1,
+    R_ALPHA_COMPARE_LESS = 2,
+    R_ALPHA_COMPARE_DITHER = 3
+} R_AlphaCompare;
 typedef enum {
     R_COMBINER_MODULATE = 0,
     R_COMBINER_UNTEXTURED = 1,
@@ -31,8 +44,36 @@ typedef enum {
     R_COMBINER_DECAL = 3,
     /* A menu or HUD glyph: an intensity image drawn as coverage of the vertex colour, with the clean sampling and the
      * drop shadow the guest's 2D enhance pass gives it. Draw it with R_BLEND_PREMULTIPLIED. */
-    R_COMBINER_GLYPH = 4
+    R_COMBINER_GLYPH = 4,
+    /* The N64 style programmable combiner: per cycle and per channel (colour, alpha) the result is
+     * (A - B) * C + D over the inputs below, clamped to 0..1. R_DrawState.combine holds the selectors. */
+    R_COMBINER_N64 = 5
 } R_CombinerMode;
+/* The inputs of a combiner slot. In a colour slot the *_ALPHA inputs read the alpha as a grey. In an alpha slot a
+ * colour input reads its alpha. COMBINED is the first cycle's result, and zero in the first cycle. */
+typedef enum {
+    R_CI_COMBINED = 0,
+    R_CI_TEXEL = 1,
+    R_CI_PRIM = 2,
+    R_CI_SHADE = 3,
+    R_CI_ENV = 4,
+    R_CI_ONE = 5,
+    R_CI_ZERO = 6,
+    R_CI_TEXEL_ALPHA = 7,
+    R_CI_SHADE_ALPHA = 8,
+    R_CI_PRIM_ALPHA = 9,
+    R_CI_ENV_ALPHA = 10,
+    R_CI_COMBINED_ALPHA = 11,
+    R_CI_COUNT = 12
+} R_CombinerInput;
+/* The index of a combiner selector in R_DrawState.combine: the cycle (0 or 1), the channel (0 colour, 1 alpha) and the
+ * slot (0 A, 1 B, 2 C, 3 D). */
+#define R_COMBINE_SLOT(cycle, channel, slot) ((cycle) * 8u + (channel) * 4u + (slot))
+enum { R_COMBINE_SLOTS = 16 };
+/* How fog meets the surface. COLOR mixes the surface toward the fog colour. TO_BLACK scales the surface by one minus
+ * the factor, which an additive or multiply surface needs so it fades and does not glow. ALPHA scales the alpha by one
+ * minus the factor and leaves the colour, for a blended surface that should fade out. */
+typedef enum { R_FOG_MIX_COLOR = 0, R_FOG_MIX_TO_BLACK = 1, R_FOG_MIX_ALPHA = 2 } R_FogMix;
 typedef enum {
     R_FOG_LINEAR_DEPTH = 0,
     R_FOG_VERTEX_FACTOR = 1
@@ -78,6 +119,15 @@ typedef struct {
     /* R_COMBINER_GLYPH only: how dark the drop shadow is, 0 to 1. Zero draws no shadow (the black shadow pass of a glyph). */
     float glyph_shadow_strength;
     R_SamplerState sampler;
+    /* N64 tile shift, 0 to 15, as the guest tile holds it: 1 to 10 shifts the texture coordinate right (a coarser
+     * tile), 11 to 15 shifts it left by 16 minus the value, and 0 leaves it. Applied before wrap, mirror and clamp. */
+    uint32_t tile_shift_s;
+    uint32_t tile_shift_t;
+    /* R_COMBINER_N64 only. */
+    float prim_color[4];
+    float env_color[4];
+    uint32_t combine[R_COMBINE_SLOTS]; /* R_CombinerInput per R_COMBINE_SLOT */
+    bool two_cycle;                    /* run the second cycle too, which reads the first as COMBINED */
 } R_DrawState;
 typedef struct {
     uint32_t first_index;
@@ -124,6 +174,7 @@ typedef struct {
     float color[4];
     float near_plane;
     float far_plane;
+    uint32_t mix; /* R_FogMix */
 } R_FogState;
 typedef struct {
     bool enabled;

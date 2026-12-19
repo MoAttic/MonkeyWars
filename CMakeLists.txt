@@ -558,6 +558,15 @@ target_include_directories(rw_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINA
 target_link_libraries(rw_platform PUBLIC rage_options PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
 rw_warnings(rw_platform)
 rage_add_crash_library(SDL3::SDL3-static)
+# The Android GLES3 backend is compiled on the host too where the GLES3 headers exist, so a change to the shared Sys seam
+# cannot break it unseen. It is not linked into anything here.
+find_path(RAGE_GLES3_INCLUDE GLES3/gl3.h)
+if(RAGE_GLES3_INCLUDE)
+    add_library(rw_gles_check OBJECT code/sys/android/sys_video_gles.c)
+    target_include_directories(rw_gles_check PRIVATE code "${RAGE_GLES3_INCLUDE}")
+    target_link_libraries(rw_gles_check PRIVATE rage_options rw_renderer SDL3::SDL3-static)
+    rw_warnings(rw_gles_check)
+endif()
 if(BUILD_TESTING)
     # Native draws through the GPU backend, read back from the frame. It needs a Vulkan device, so it carries the image
     # label and not the unit one. SDL's offscreen video driver gives it a window without a display.

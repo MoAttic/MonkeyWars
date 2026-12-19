@@ -142,10 +142,17 @@ R_DrawState R_DrawStateFromMaterial(const R_Material *material) {
 bool R_ValidateDrawState(const R_DrawState *state) {
     if (!state)
         return false;
-    return state->cull_mode <= R_CULL_BACK && state->blend_mode <= R_BLEND_PREMULTIPLIED &&
-           state->alpha_compare <= R_ALPHA_COMPARE_THRESHOLD && isfinite(state->alpha_cutoff) &&
+    for (size_t i = 0; i < R_COMBINE_SLOTS; ++i)
+        if (state->combine[i] >= R_CI_COUNT)
+            return false;
+    for (size_t i = 0; i < 4; ++i)
+        if (!isfinite(state->prim_color[i]) || !isfinite(state->env_color[i]))
+            return false;
+    return state->cull_mode <= R_CULL_BACK && state->blend_mode <= R_BLEND_SCREEN &&
+           state->tile_shift_s <= 15u && state->tile_shift_t <= 15u &&
+           state->alpha_compare <= R_ALPHA_COMPARE_DITHER && isfinite(state->alpha_cutoff) &&
            state->alpha_cutoff >= 0.0f && state->alpha_cutoff <= 1.0f &&
-           state->combiner_mode <= R_COMBINER_GLYPH && isfinite(state->glyph_shadow_strength) &&
+           state->combiner_mode <= R_COMBINER_N64 && isfinite(state->glyph_shadow_strength) &&
            state->glyph_shadow_strength >= 0.0f && state->glyph_shadow_strength <= 1.0f &&
            state->sampler.wrap_u <= R_WRAP_MIRROR && state->sampler.wrap_v <= R_WRAP_MIRROR &&
            state->sampler.filter <= R_FILTER_LINEAR;
@@ -178,7 +185,7 @@ bool R_ValidateScissor(const R_Scissor *scissor) {
 bool R_ValidateFog(const R_FogState *fog) {
     if (!fog)
         return false;
-    if (fog->mode > R_FOG_VERTEX_FACTOR)
+    if (fog->mode > R_FOG_VERTEX_FACTOR || fog->mix > R_FOG_MIX_ALPHA)
         return false;
     if (!fog->enabled)
         return true;

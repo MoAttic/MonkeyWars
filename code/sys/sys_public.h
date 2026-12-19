@@ -99,6 +99,56 @@ Sys_PresentMode Sys_GetPresentMode(void);
 bool Sys_VideoSize(uint32_t *width, uint32_t *height);
 /* Asks the window for a size in pixels and waits for it to take effect. False when the window refuses. */
 bool Sys_SetWindowSize(uint32_t width, uint32_t height);
+/* The size of the render target in pixels: what Sys_Render draws into and Sys_CaptureFrame reads back. It is the window
+ * size times the render scale, or the fixed size when one is set. A caller builds its passes against it, so nothing is
+ * fixed to a resolution. False with no window. */
+bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height);
+/* Resolution scaling. The scene renders at the window size times scale and is then filtered to the window, so a scale
+ * above one supersamples (a 4K window at 2 draws 8K) and one below one saves fill rate. Scale is finite and above zero.
+ * It takes effect with the next frame and keeps following a resize. Setting it clears a fixed render size. A target the
+ * device cannot make makes the frame fail and leaves the last good frame in place, so a caller reads the size back. */
+bool Sys_SetRenderScale(float scale);
+float Sys_GetRenderScale(void);
+/* A fixed render size in pixels, whatever the window is. Width and height are nonzero and the product of the two with
+ * four bytes a pixel has to fit 64 bits, which holds far past 100000 by 100000. Zero for both goes back to the scale. */
+bool Sys_SetRenderSize(uint32_t width, uint32_t height);
+/* Multisampling of the render target: 1 for off, or 2, 4 or 8. Support is the device's. A count it cannot do is
+ * refused and the count stays as it was. The result is resolved into the target, so capture reads a resolved frame. */
+bool Sys_MsaaSupported(uint32_t samples);
+bool Sys_SetMsaa(uint32_t samples);
+uint32_t Sys_GetMsaa(void);
+/* How many frames the GPU may hold in flight, 1 to 3. More hides a slow frame and costs latency. The default is 2. */
+bool Sys_SetFramesInFlight(uint32_t frames);
+/* Builds the pipelines the common draw states need now, so no frame stops to compile one during play. Call it after
+ * a load and after Sys_SetMsaa. Pipelines for other states are made when first used. */
+bool Sys_PrewarmPipelines(void);
+/* Display and window queries that replace the Fast3D window layer (display, monitor, sizes, max_dimensions, topology,
+ * refresh_hz, vsync_available, vrr_available, is_software, msaa_supported, brightness, aspect_ratio, paused). */
+typedef struct {
+    uint32_t monitor_count;
+    uint32_t monitor;        /* the monitor the window is on */
+    uint32_t desktop_width, desktop_height;
+    float refresh_hz;        /* the monitor's rate, 0 when unknown */
+    uint32_t max_texture;    /* the largest render target edge the device makes, 0 when unknown */
+    bool software;           /* a software rasterizer, reported only where the device names itself, else false */
+    bool vrr_available;      /* the present path can follow a variable refresh display (immediate or mailbox) */
+    bool vsync_available;
+    bool fullscreen;
+    bool paused;             /* the window is minimized or lost focus */
+} Sys_DisplayInfo;
+bool Sys_GetDisplayInfo(Sys_DisplayInfo *info);
+bool Sys_SetMonitor(uint32_t monitor);
+/* The window's lifecycle: the hook runs on suspend, resume, surface loss and surface recreate with the epoch, which grows
+ * on each, so a caller rebuilds what it holds on the GPU. */
+typedef enum { SYS_LIFECYCLE_SUSPEND, SYS_LIFECYCLE_RESUME, SYS_LIFECYCLE_SURFACE_LOST, SYS_LIFECYCLE_SURFACE_READY } Sys_LifecycleEvent;
+typedef void (*Sys_LifecycleHook)(void *context, Sys_LifecycleEvent event, uint64_t epoch);
+void Sys_SetLifecycleHook(Sys_LifecycleHook hook, void *context);
+uint64_t Sys_LifecycleEpoch(void);
+/* A window capture the caller arms before a frame and reads after it, without stalling the frame that draws: the copy is
+ * made on the GPU as part of the frame and read when its fence has signalled. Pending is true from arm until read. */
+bool Sys_ArmCapture(void);
+bool Sys_CapturePending(void);
+bool Sys_ReadArmedCapture(unsigned char **rgb, uint32_t *width, uint32_t *height);
 bool Sys_Render(const struct R_CommandList *commands);
 bool Sys_GetRenderStats(struct R_RenderStats *stats);
 bool Sys_SetRenderResources(const struct R_Mesh *mesh);

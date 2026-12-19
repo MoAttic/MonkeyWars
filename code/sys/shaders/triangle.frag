@@ -22,6 +22,10 @@ layout(set = 3, binding = 0, std140) uniform Material {
     vec4 light_info;  /* x lit, w weapon pass */
     vec4 camera_pos;
     vec4 counts;      /* the lights that shine on this pass, then the casters, each as low 16 bits then high bits */
+    vec4 extra;       /* x fog mix, y two cycle combiner, z and w the tile shift scale of s and t */
+    vec4 prim_color;
+    vec4 env_color;
+    vec4 comb[4];     /* the N64 combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
 } material;
 layout(location = 0) out vec4 output_color;
 /* The N64's three point filter, as the interpreter has it. The sampler is by point when this runs. */
@@ -201,13 +205,65 @@ vec3 apply_lights(vec3 baseColor, vec3 worldPos, vec3 worldNrm) {
     }
     return clamp(baseColor * backShadow + (baseColor * 0.85 + vec3(0.15)) * litAdd, 0.0, 1.0);
 }
+/* The N64 combiner: per cycle and channel (A - B) * C + D over the selected inputs, clamped. The selectors are the
+ * R_CombinerInput values. */
+vec3 combine_color_input(int sel, vec4 tex, vec4 shade, vec4 comb) {
+    if (sel == 0) return comb.rgb;
+    if (sel == 1) return tex.rgb;
+    if (sel == 2) return material.prim_color.rgb;
+    if (sel == 3) return shade.rgb;
+    if (sel == 4) return material.env_color.rgb;
+    if (sel == 5) return vec3(1.0);
+    if (sel == 6) return vec3(0.0);
+    if (sel == 7) return vec3(tex.a);
+    if (sel == 8) return vec3(shade.a);
+    if (sel == 9) return vec3(material.prim_color.a);
+    if (sel == 10) return vec3(material.env_color.a);
+    return vec3(comb.a);
+}
+float combine_alpha_input(int sel, vec4 tex, vec4 shade, vec4 comb) {
+    if (sel == 0 || sel == 11) return comb.a;
+    if (sel == 1 || sel == 7) return tex.a;
+    if (sel == 2 || sel == 9) return material.prim_color.a;
+    if (sel == 3 || sel == 8) return shade.a;
+    if (sel == 4 || sel == 10) return material.env_color.a;
+    if (sel == 5) return 1.0;
+    return 0.0;
+}
+vec4 combine_n64(vec4 tex, vec4 shade) {
+    vec4 comb = vec4(0.0);
+    int cycles = material.extra.y > 0.5 ? 2 : 1;
+    for (int c = 0; c < cycles; ++c) {
+        vec4 rgb = material.comb[c * 2];
+        vec4 alpha = material.comb[c * 2 + 1];
+        vec3 color = (combine_color_input(int(rgb.x), tex, shade, comb) - combine_color_input(int(rgb.y), tex, shade, comb)) *
+                         combine_color_input(int(rgb.z), tex, shade, comb) +
+                     combine_color_input(int(rgb.w), tex, shade, comb);
+        float a = (combine_alpha_input(int(alpha.x), tex, shade, comb) - combine_alpha_input(int(alpha.y), tex, shade, comb)) *
+                      combine_alpha_input(int(alpha.z), tex, shade, comb) +
+                  combine_alpha_input(int(alpha.w), tex, shade, comb);
+        comb = clamp(vec4(color, a), 0.0, 1.0);
+    }
+    return comb;
+}
+/* A fixed per pixel noise in 0..1 for the N64's noise alpha compare. It is by pixel and never by time, so a frame is
+ * the same at any frame rate. */
+float pixel_noise() {
+    uvec2 p = uvec2(gl_FragCoord.xy);
+    uint h = p.x * 1973u + p.y * 9277u + 26699u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    h ^= h >> 16;
+    return float(h & 255u) / 256.0;
+}
 void main() {
-    if (material.combiner.x > 3.5) {
+    if (material.combiner.x > 3.5 && material.combiner.x < 4.5) {
         /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
         output_color = glyph_color();
         return;
     }
-    vec4 tex = material.combiner.y > 0.5 ? filter3point(vertex_uv) : texture(color_texture, vertex_uv);
+    /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
+    vec2 uv = vertex_uv * material.extra.zw;
+    vec4 tex = material.combiner.y > 0.5 ? filter3point(uv) : texture(color_texture, uv);
     vec4 shaded;
     if (material.combiner.x < 0.5) {
         shaded = tex * vertex_color;
@@ -215,11 +271,22 @@ void main() {
         shaded = vertex_color;
     } else if (material.combiner.x < 2.5) {
         shaded = vec4(tex.rgb, tex.a * vertex_color.a);
-    } else {
+    } else if (material.combiner.x < 3.5) {
         shaded = vec4(mix(vertex_color.rgb, tex.rgb, tex.a), vertex_color.a);
+    } else {
+        shaded = combine_n64(tex, vertex_color);
     }
-    if (material.parameters.y > 0.5 && shaded.a < material.parameters.x)
-        discard;
+    if (material.parameters.y > 0.5) {
+        if (material.parameters.y < 1.5) {
+            if (shaded.a < material.parameters.x)
+                discard;
+        } else if (material.parameters.y < 2.5) {
+            if (shaded.a >= material.parameters.x)
+                discard;
+        } else if (shaded.a < pixel_noise()) {
+            discard;
+        }
+    }
     if (material.light_info.x > 0.5)
         shaded.rgb = apply_lights(shaded.rgb, vertex_world, vertex_normal);
     if (material.fog_color.a > 0.5) {
@@ -230,7 +297,12 @@ void main() {
             float span = max(material.parameters.w - material.parameters.z, 1e-6);
             factor = clamp((vertex_depth - material.parameters.z) / span, 0.0, 1.0);
         }
-        shaded.rgb = mix(shaded.rgb, material.fog_color.rgb, factor);
+        if (material.extra.x > 1.5)
+            shaded.a *= 1.0 - factor;
+        else if (material.extra.x > 0.5)
+            shaded.rgb *= 1.0 - factor;
+        else
+            shaded.rgb = mix(shaded.rgb, material.fog_color.rgb, factor);
     }
     output_color = shaded;
 }

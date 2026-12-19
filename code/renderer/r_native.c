@@ -181,10 +181,25 @@ static uint64_t material_hash(const R_MaterialDef *def) {
     hash = fnv_u32(hash, s->sampler.wrap_u);
     hash = fnv_u32(hash, s->sampler.wrap_v);
     hash = fnv_u32(hash, s->sampler.filter);
+    hash = fnv_u32(hash, s->tile_shift_s);
+    hash = fnv_u32(hash, s->tile_shift_t);
+    hash = fnv_u32(hash, s->two_cycle);
+    for (size_t i = 0; i < 4; ++i) {
+        hash = fnv_float(hash, s->prim_color[i]);
+        hash = fnv_float(hash, s->env_color[i]);
+    }
+    for (size_t i = 0; i < R_COMBINE_SLOTS; ++i)
+        hash = fnv_u32(hash, s->combine[i]);
     return hash;
 }
 
 static bool material_equal(const R_MaterialDef *a, const R_MaterialDef *b) {
+    if (a->state.tile_shift_s != b->state.tile_shift_s || a->state.tile_shift_t != b->state.tile_shift_t ||
+        a->state.two_cycle != b->state.two_cycle ||
+        memcmp(a->state.prim_color, b->state.prim_color, sizeof(a->state.prim_color)) ||
+        memcmp(a->state.env_color, b->state.env_color, sizeof(a->state.env_color)) ||
+        memcmp(a->state.combine, b->state.combine, sizeof(a->state.combine)))
+        return false;
     return a->texture == b->texture && a->state.depth_test == b->state.depth_test &&
            a->state.depth_write == b->state.depth_write && a->state.cull_mode == b->state.cull_mode &&
            a->state.blend_mode == b->state.blend_mode &&

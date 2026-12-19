@@ -78,8 +78,9 @@ static inline float n64c_place_fill_ref_height(const N64cListPlace *place)
 static inline float n64c_place_span(float first, float second)
 {
     float extent = second - first;
-    for (int step = 0; step < 4 && first + extent != second; ++step)
-        extent = nextafterf(extent, first + extent < second ? INFINITY : -INFINITY);
+    int step;
+    for (step = 0; step < 4 && first + extent != second; ++step)
+        extent = nextafterf(extent, first + extent < second ? 3.0e38f : -3.0e38f);
     return extent;
 }
 

@@ -5958,6 +5958,51 @@ static void cart_cheats_tests(const OptCart *cart)
     cart_screen_free(root);
 }
 
+/* The pause menu's Skip Map row: a Quickmatch match reads SHUFFLE MATCH inside its row at every glyph width, and any
+ * other match keeps the cartridge's own string. */
+static void cart_pause_label_tests(const OptCart *cart)
+{
+    static const int glyphs[] = {5, 12};
+    for (size_t g = 0; g < sizeof glyphs / sizeof *glyphs; ++g) {
+        const int saved_glyph = glyph_width;
+        glyph_width = glyphs[g];
+        OptRoot *root = cart_screen(1, 8192);
+        OptNode *panel = add(&root->node, KIND_GROUP, 9001, sizeof(OptNode), 60, 50, 160, 100);
+        OptElement *rows[4];
+        OptText *captions[4];
+        for (int i = 0; i < 4; ++i) {
+            rows[i] = add_row(panel, cart->pause_rows[i], 0, 10 + 16 * i, 0, 0);
+            rows[i]->node.flags |= NODE_VISIBLE | NODE_LINKED;
+            rows[i]->node.x = 10;
+            rows[i]->node.w = 140;
+            rows[i]->node.h = 12;
+            captions[i] = (OptText *)(void *)opt_child(&rows[i]->node);
+        }
+        NativeOptions_LabelPauseSkipMap(root, 0);
+        int arcade_kept = 1;
+        for (int i = 0; i < 4; ++i)
+            arcade_kept &= captions[i]->text == 0 && captions[i]->string_id == 40 + cart->pause_rows[i];
+        check(arcade_kept, "a standard Arcade match keeps SKIP MAP, the cartridge's own string");
+        NativeOptions_LabelPauseSkipMap(root, 1);
+        int shuffled = 0, others_kept = 1;
+        for (int i = 0; i < 4; ++i) {
+            if (cart->pause_rows[i] == cart->pause_skip) {
+                const char *text = (const char *)(uintptr_t)captions[i]->text;
+                const int extent = Node_MeasureTextPrefix(captions[i]->font, (u8 *)"SHUFFLE MATCH", 13) + 2;
+                shuffled = text && !strcmp(text, "SHUFFLE MATCH") && captions[i]->string_id == -1 &&
+                           captions[i]->node.x >= 0 && captions[i]->node.x + captions[i]->node.w <= rows[i]->node.w &&
+                           (int)(extent * captions[i]->node.scale_x) <= captions[i]->node.w &&
+                           rows[i]->node.x + rows[i]->node.w <= panel->w;
+            } else {
+                others_kept &= captions[i]->text == 0 && captions[i]->string_id == 40 + cart->pause_rows[i];
+            }
+        }
+        check(shuffled && others_kept, "a Quickmatch pause menu reads SHUFFLE MATCH inside its row and leaves the other rows alone");
+        cart_screen_free(root);
+        glyph_width = saved_glyph;
+    }
+}
+
 static void cart_pause_tests(const OptCart *cart)
 {
     OptRoot *root = cart_screen(1, 8192);
@@ -6079,6 +6124,7 @@ static void cart_table_tests(void)
         cart_gateway_tests(&k_carts[i]);
         cart_cheats_tests(&k_carts[i]);
         cart_pause_tests(&k_carts[i]);
+        cart_pause_label_tests(&k_carts[i]);
         cart_sound_tests(&k_carts[i]);
         cart_selector_tests(&k_carts[i]);
     }

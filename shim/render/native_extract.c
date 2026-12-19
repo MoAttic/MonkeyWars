@@ -826,10 +826,14 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
              * reload (G_MWO_POINT_ST 0x14, the slot times two in the low half, s then t in the operand). The walker
              * turns the position and colour forms into vertex loads, so any other form here is not modelled. */
             const uint32_t slot = (w0 & 0xFFFFu) / 2u;
-            if ((w0 >> 16 & 0xFFu) != 0x14u || slot >= 32u || !e->slots[slot].loaded) {
+            if ((w0 >> 16 & 0xFFu) != 0x14u || slot >= 32u) {
                 ok = false;
                 break;
             }
+            /* The walker keeps one ahead of a reload too, for a slot this list has not loaded yet. No triangle can use a
+             * slot that is not loaded, and a load replaces the coordinates, so there is nothing to take. */
+            if (!e->slots[slot].loaded)
+                break;
             e->slots[slot].uv[0] = (int16_t)(w1 >> 16);
             e->slots[slot].uv[1] = (int16_t)(w1 & 0xFFFFu);
             break;
@@ -1005,9 +1009,12 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
         if (!ok && e->rw) {
             /* A command the extractor cannot follow may have changed what it tracks, so nothing after it is covered. The
              * root goes on as the guest wrote it, and what is covered so far stays covered. */
+            if (e->rstats)
+                e->rstats->refusals[op & 0xFFu]++;
             if (!e->poisoned && e->rstats) {
                 e->rstats->poisoned = true;
                 e->rstats->poison_op = op;
+                e->rstats->poison_w0 = w0;
             }
             e->poisoned = true;
             ok = true;

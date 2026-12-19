@@ -80,6 +80,8 @@ typedef struct {
     uint32_t first_kept_state; /* 0 unless a kept triangle names a reason: 0x100 texture, 0x101 shift, 0x102 state */
     bool poisoned;    /* covering stopped before the end of the root */
     uint32_t poison_op; /* the opcode that stopped it */
+    uint32_t poison_w0; /* its first word, for the form of the command */
+    uint32_t refusals[256]; /* every command the extractor could not follow, by opcode, also after the first */
 } N64cRewriteStats;
 
 /* Returns the rewritten root, or NULL when nothing was covered (the caller keeps the root it has). */

@@ -49,19 +49,29 @@ uint8_t *n64c_native_ui_decode(const uint8_t *pixels, const uint8_t *palette, in
                             : pixel_type == N64C_UI_CI8 ? (size_t)stride
                                                         : (size_t)stride * 2u;
     const size_t row_bytes = (unpadded + 7u) / 8u * 8u;
+    /* Quirk kept, the image's row fix (Image_SwizzleImage): a large image is stored with the two 32 bit words of every
+     * whole 8 byte group swapped on the odd rows, which the cartridge's block load undoes. The fix walks only whole
+     * groups (width / 8 for CI8, width / 16 for CI4, width / 4 for RGBA16), so the bytes after the last whole group
+     * (the trailing 4 bytes of a 284 wide CI8 row) stay in their own order. The byte at offset o of an odd row inside
+     * the swapped span is at o xor 4, and past it at o. */
+    const size_t groups = pixel_type == N64C_UI_CI4 ? (size_t)width / 16u
+                          : pixel_type == N64C_UI_CI8 ? (size_t)width / 8u
+                                                      : (size_t)width / 4u;
+    const size_t swapped_bytes = groups * 8u;
     for (int y = 0; y < height; ++y) {
         const uint8_t *row = pixels + (size_t)y * row_bytes;
-        /* Quirk kept, the image's row fix (Image_SwizzleImage): a large image is stored with the two 32 bit words of
-         * every 8 byte group swapped on the odd rows, which the cartridge's block load undoes. The byte at offset o of
-         * an odd row is then at o xor 4. */
-        const size_t flip = swizzled && (y & 1) ? 4u : 0u;
+        const bool odd_swapped = swizzled && (y & 1);
         for (int x = 0; x < width; ++x) {
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             if (pixel_type == N64C_UI_RGBA16) {
-                const uint8_t entry[2] = {row[((size_t)x * 2u) ^ flip], row[((size_t)x * 2u + 1u) ^ flip]};
+                const size_t o = (size_t)x * 2u;
+                const size_t flip = odd_swapped && o < swapped_bytes ? 4u : 0u;
+                const uint8_t entry[2] = {row[o ^ flip], row[(o + 1u) ^ flip]};
                 put_5551(out, entry, keep_alpha);
             } else {
-                const size_t at = (pixel_type == N64C_UI_CI8 ? (size_t)x : (size_t)(x >> 1)) ^ flip;
+                const size_t o = pixel_type == N64C_UI_CI8 ? (size_t)x : (size_t)(x >> 1);
+                const size_t flip = odd_swapped && o < swapped_bytes ? 4u : 0u;
+                const size_t at = o ^ flip;
                 const unsigned index = pixel_type == N64C_UI_CI8 ? row[at]
                                        : (x & 1) ? (row[at] & 15u)
                                                  : (unsigned)(row[at] >> 4);
@@ -129,6 +139,15 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
                     const uint8_t magenta[3] = {255, 0, 255};
                     fwrite(rgba[i * 4 + 3] ? rgba + i * 4 : magenta, 1, 3, file);
                 }
+                fclose(file);
+            }
+            /* The colour of every texel whatever its alpha, to read what a transparent texel holds. */
+            snprintf(path, sizeof path, "%s/image-%u.rgb.ppm", dir, (unsigned)id);
+            file = fopen(path, "wb");
+            if (file) {
+                fprintf(file, "P6\n%d %d\n255\n", image->width, image->height);
+                for (size_t i = 0; i < (size_t)image->width * (size_t)image->height; ++i)
+                    fwrite(rgba + i * 4, 1, 3, file);
                 fclose(file);
             }
         }

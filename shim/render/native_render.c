@@ -1155,10 +1155,8 @@ static uint64_t glyph_submit(const N64cGlyphSubmit *glyph) {
     if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->xh <= glyph->xl ||
         glyph->yh <= glyph->yl || glyph->dsdx <= 0 || glyph->dtdy <= 0)
         return 0;
-    /* A width that is not a multiple of 16 is read by the guest at an 8 byte row stride (an old N64 quirk, erased in the
-     * native picture and so not drawn natively: the guest commands draw it). */
-    if (glyph->width % 16 != 0)
-        return 0;
+    /* Any width draws: the texels are packed two a byte with no row padding, which is how the image is stored. The guest
+     * reads a width that is not a multiple of 16 at an 8 byte row stride (an old N64 quirk, erased here). */
     /* A widescreen picture places the rectangle by the interpreter's own rules, which a quad draw does not carry yet. */
     if (atomic_load(&g_widescreen))
         return 0;

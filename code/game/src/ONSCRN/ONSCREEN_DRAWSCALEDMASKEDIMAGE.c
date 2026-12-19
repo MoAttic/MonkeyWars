@@ -400,9 +400,10 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     yh = onscrn_u10_2_round((YPos + TextureHeight * ScaleY) * g_maskedImageRectangleCoordinateScale);
 #if __SIZEOF_POINTER__ > 4
     /* r_nativeGlyph 1 or 2: the same glyph as one native quad on the guest's rectangle, placed here in the list. Mode 2
-     * writes only the tag. Mode 1 writes the guest's commands too and the tag after them. The native draw declines a
-     * width that is not a multiple of 16 (the guest reads it at an 8 byte row stride, an old N64 quirk that is erased
-     * natively), a widescreen picture and a rectangle past the list's 10 bits, and the guest commands draw those.
+     * writes only the tag. Mode 1 writes the guest's commands too and the tag after them. The native draw takes any
+     * width (the guest reads one that is not a multiple of 16 at an 8 byte row stride, an old N64 quirk that is erased
+     * natively). It declines a widescreen picture and a rectangle past the list's 10 bits, and the guest commands draw
+     * those.
      * The guest's second texel unit has no tile set here, so its texel is 0 and the colour is the primitive colour alone
      * (another old N64 quirk, not reproduced). The drop shadow and its strength are authentic feel and are kept. */
     if (n64c_native_glyph_mode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet && xh <= 1023 && yh <= 1023) {

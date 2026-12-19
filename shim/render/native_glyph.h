@@ -20,9 +20,9 @@ extern int n64c_native_glyph_mode;
  * intensity image on a texture rectangle, coloured by the primitive colour and faded by the environment alpha.
  * The rectangle edges are the guest's own, in the RDP's screen in quarter pixels (10.2), and dsdx and dtdy its texture
  * steps per pixel (s5.10), so the native quad covers what the guest's rectangle covers.
- * The native draw takes only an image whose width is a multiple of 16. The guest reads any other width at a row stride of
- * 8 bytes, which smears the rows (an old N64 quirk the native draw does not reproduce), so those glyphs keep their guest
- * commands. It also declines on a widescreen picture, where the interpreter places the rectangle by its own rules. */
+ * The native draw takes an image of any width, read as packed texels. The guest reads a width that is not a multiple of 16
+ * at a row stride of 8 bytes, which smears the rows (an old N64 quirk the native draw does not reproduce). It still
+ * declines on a widescreen picture, where the interpreter places the rectangle by its own rules. */
 typedef struct {
     const uint8_t *texels; /* the image as the cartridge stores it: two texels a byte, the high nibble first */
     int32_t width, height;
@@ -38,7 +38,7 @@ typedef struct {
 extern uint64_t (*n64c_glyph_native_submit)(const N64cGlyphSubmit *glyph);
 
 /* The image as RGBA8, rows top to bottom: the 4 bit intensity i becomes i * 17 in all four channels, as the interpreter
- * imports an I4 texel. out holds width * height * 4 bytes. False when the size is empty or the width is odd. */
+ * imports an I4 texel. out holds width * height * 4 bytes. False when the size is empty. */
 int n64c_glyph_expand_i4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out);
 
 /* How dark the drop shadow of a glyph is, 0 to 0.65: the guest's sprite strength (0.28) times the fade the combiner gives

@@ -49,16 +49,27 @@ int main(void) {
 
     /* The row fix: on the odd row the two words of the 8 byte group are swapped, so texel 5 of that row sits at byte 1
      * and texel 1 at byte 5. A 6 by 2 image, row 0 plain and row 1 swapped, decodes to the same two rows. */
-    const uint8_t plain6[16] = {2, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0};
-    const uint8_t fixed6[16] = {2, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 2, 0, 0, 0};
-    uint8_t *want = n64c_native_ui_decode(plain6, palette, N64C_UI_CI8, 6, 2, 8, 2, true, false);
-    rgba = n64c_native_ui_decode(fixed6, palette, N64C_UI_CI8, 6, 2, 8, 2, true, true);
-    check(want && rgba && !memcmp(want, rgba, 6 * 2 * 4), "a swizzled image reads back the same as a plain one");
+    const uint8_t plain8[16] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
+    const uint8_t fixed8[16] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0};
+    uint8_t *want = n64c_native_ui_decode(plain8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, false);
+    rgba = n64c_native_ui_decode(fixed8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, true);
+    check(want && rgba && !memcmp(want, rgba, 8 * 2 * 4), "a swizzled image reads back the same as a plain one");
     free(want);
     free(rgba);
-    want = n64c_native_ui_decode(plain6, palette, N64C_UI_CI8, 6, 2, 8, 2, true, false);
-    rgba = n64c_native_ui_decode(fixed6, palette, N64C_UI_CI8, 6, 2, 8, 2, true, false);
-    check(want && rgba && memcmp(want, rgba, 6 * 2 * 4) != 0, "left unswizzled the odd row reads differently");
+    want = n64c_native_ui_decode(plain8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, false);
+    rgba = n64c_native_ui_decode(fixed8, palette, N64C_UI_CI8, 8, 2, 8, 2, true, false);
+    check(want && rgba && memcmp(want, rgba, 8 * 2 * 4) != 0, "left unswizzled the odd row reads differently");
+    free(want);
+    free(rgba);
+    /* The row fix walks whole groups only: a 10 wide CI8 row swaps its first 8 bytes and leaves bytes 8 and 9 where
+     * they are, so texel 9 of the odd row is at byte 9, not at byte 13. Row stride 16 (the rounded row). */
+    const uint8_t plain10[32] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0,
+                                 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
+    const uint8_t fixed10[32] = {0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0,
+                                 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0};
+    want = n64c_native_ui_decode(plain10, palette, N64C_UI_CI8, 10, 2, 16, 2, true, false);
+    rgba = n64c_native_ui_decode(fixed10, palette, N64C_UI_CI8, 10, 2, 16, 2, true, true);
+    check(want && rgba && !memcmp(want, rgba, 10 * 2 * 4), "the bytes past the last whole group are not swapped");
     free(want);
     free(rgba);
 

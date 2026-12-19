@@ -396,9 +396,10 @@ int main(void) {
         check(n64c_glyph_expand_i4(i4, 4, 1, rgba) == 1, "an I4 row expands");
         check(rgba[0] == 17 && rgba[3] == 17 && rgba[4] == 255 && rgba[8] == 170 && rgba[12] == 0 && rgba[15] == 0,
               "each texel is its level times 17 in all four channels");
-        check(n64c_glyph_expand_i4(i4, 3, 1, rgba) == 0 && n64c_glyph_expand_i4(i4, 0, 1, rgba) == 0 &&
-                  n64c_glyph_expand_i4(NULL, 4, 1, rgba) == 0,
-              "an odd, empty or missing image is refused");
+        check(n64c_glyph_expand_i4(i4, 3, 1, rgba) == 1 && rgba[0] == 17 && rgba[4] == 255 && rgba[8] == 170,
+              "an odd width expands as packed texels");
+        check(n64c_glyph_expand_i4(i4, 0, 1, rgba) == 0 && n64c_glyph_expand_i4(NULL, 4, 1, rgba) == 0,
+              "an empty or missing image is refused");
         const uint8_t black[3] = {0, 0, 0}, white[3] = {255, 255, 255}, grey[3] = {40, 40, 40};
         check(n64c_glyph_shadow_strength(black, black, 255) == 0.0f, "the black shadow pass has no shadow");
         check(fabsf(n64c_glyph_shadow_strength(white, white, 255) - 0.28f) < 1e-6f, "the sprite strength is 0.28");
@@ -442,9 +443,15 @@ int main(void) {
             check(low == 1 && high == 1, "the texture span is the guest's step times the rectangle: all of the image");
         }
         n64c_native_render_draw_put(id);
-        /* The guest reads a width that is not a multiple of 16 at an 8 byte row stride: those stay guest commands. */
+        /* Any width draws natively: the image is read as the packed texels it is, not at the guest's 8 byte row stride. */
         glyph.width = 8;
-        check(n64c_glyph_native_submit(&glyph) == 0, "a width that is not a multiple of 16 is declined");
+        const uint64_t narrow = n64c_glyph_native_submit(&glyph);
+        check(narrow != 0, "a width that is not a multiple of 16 is drawn");
+        n64c_native_render_draw_put(narrow);
+        glyph.width = 5;
+        const uint64_t odd = n64c_glyph_native_submit(&glyph);
+        check(odd != 0, "an odd width is drawn");
+        n64c_native_render_draw_put(odd);
         glyph.width = 16;
         glyph.xh = glyph.xl;
         check(n64c_glyph_native_submit(&glyph) == 0, "an empty rectangle is declined");

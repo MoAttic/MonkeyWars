@@ -5,7 +5,7 @@ int n64c_native_glyph_mode;
 uint64_t (*n64c_glyph_native_submit)(const N64cGlyphSubmit *glyph);
 
 int n64c_glyph_expand_i4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
-    if (!texels || !out || width <= 0 || height <= 0 || (width & 1))
+    if (!texels || !out || width <= 0 || height <= 0)
         return 0;
     for (int32_t y = 0; y < height; ++y)
         for (int32_t x = 0; x < width; ++x) {

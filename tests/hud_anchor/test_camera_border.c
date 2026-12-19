@@ -57,6 +57,9 @@ void n64c_f3d_border_end(const void *cursor) {
     spans[open_span].end = cursor;
     open_span = -1;
 }
+/* No native reader runs here, so the game writes no span tags beside the model's spans. */
+_Bool n64c_native_spans_wanted(void) { return 0; }
+int n64c_native_span_panel_skipped(void) { return 0; }
 
 static unsigned fill_ulx(const Gfx *g) { return (g->words.w1 >> 14) & 0x3FF; }
 static unsigned fill_uly(const Gfx *g) { return (g->words.w1 >> 2) & 0x3FF; }

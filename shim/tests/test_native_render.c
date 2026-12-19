@@ -358,12 +358,16 @@ int main(void) {
     {
         const uintptr_t root[4] = {(uintptr_t)0xDF000000u, 0, 0, 0};
         const int saved = n64c_native_world_mode;
+        N64cDlArena arena = {0};
         n64c_native_world_mode = 0;
-        check(n64c_dl_root_observer(root, NULL) == NULL, "the observer keeps the root with the mode off");
+        check(n64c_dl_root_observer(root, NULL, &arena) == NULL, "the observer keeps the root with the mode off");
         n64c_native_world_mode = 2;
-        check(n64c_dl_root_observer(root, NULL) == NULL, "the observer keeps the root while it only measures");
+        check(n64c_dl_root_observer(root, NULL, &arena) == NULL, "the observer keeps a root with nothing to cover");
         const uintptr_t refused[4] = {(uintptr_t)0xE0000000u, 0, (uintptr_t)0xDF000000u, 0};
-        check(n64c_dl_root_observer(refused, NULL) == NULL, "the observer keeps a root the extractor refuses");
+        check(n64c_dl_root_observer(refused, NULL, &arena) == NULL, "the observer keeps a root the extractor stops on");
+        check(arena.release != NULL, "the arena holds the release of the draws its lists name");
+        n64c_dl_arena_free(&arena);
+        check(arena.release == NULL, "freeing the arena runs the release once");
         n64c_native_world_mode = saved;
     }
 

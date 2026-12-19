@@ -133,6 +133,15 @@ void n64c_native_render_release_before(uint64_t id) {
     pthread_mutex_unlock(&g_native_render_lock);
 }
 
+void n64c_native_render_release(uint64_t id) {
+    pthread_mutex_lock(&g_native_render_lock);
+    DrawSlot *slot = slot_find(id);
+    if (slot && slot->draw && !slot->retired)
+        slot_retire(slot);
+    slots_drop_front();
+    pthread_mutex_unlock(&g_native_render_lock);
+}
+
 const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     DrawSlot *slot = slot_find(id);
@@ -817,11 +826,9 @@ __attribute__((constructor)) static void install_sky_flare_tile(void) {
     n64c_sky_flare_native_tile = flare_tile;
 }
 
-/* The measuring look at every translated root at r_nativeWorld 2: how many frame roots the extractor takes whole, and
- * the opcode that stopped each one it refuses. It changes no list. The extractor refuses a root with a HUD, fonts,
- * lights or fog, so the counts say what to model next. A line prints at the first root and every 600th. */
-static atomic_ullong g_root_seen, g_root_taken;
-static atomic_ullong g_root_stopped[0x103];
+/* The look at every translated root at r_nativeWorld 2. It rewrites the root so the triangles the extractor models draw
+ * natively and the rest stay guest (n64c_extract_rewrite), and counts what it covered and what stopped it, so the counts
+ * say what to model next. A line prints at the first root and every 100th. */
 
 /* Every opcode the root runs, calls followed, counted once per root: what the frame holds, not only the first command
  * the extractor stops at. The stack of return points grows with the nesting. */
@@ -865,33 +872,96 @@ static void survey_root(const uintptr_t *root) {
     free(back);
 }
 
-static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats) {
+/* The ids of the native draws the rewritten lists of one arena name. The arena releases them when it resets, which is when
+ * its lists stop running, so a draw lives exactly as long as the lists that name it. */
+typedef struct {
+    uint64_t *ids;
+    size_t count, capacity;
+} RootIds;
+
+static void release_root_ids(void *user) {
+    RootIds *ids = user;
+    for (size_t i = 0; i < ids->count; i++)
+        n64c_native_render_release(ids->ids[i]);
+    free(ids->ids);
+    free(ids);
+}
+
+typedef struct {
+    N64cDlArena *arena;
+    RootIds *ids;
+} RootRewrite;
+
+static void *rewrite_alloc(void *user, size_t bytes) {
+    return n64c_dl_arena_alloc(((RootRewrite *)user)->arena, bytes);
+}
+
+static uint64_t rewrite_submit(void *user, const R_NativeDraw *draw) {
+    RootIds *ids = ((RootRewrite *)user)->ids;
+    if (ids->count == ids->capacity) {
+        const size_t grown = ids->capacity ? ids->capacity * 2 : 64;
+        uint64_t *bigger = grown > ids->capacity && grown <= SIZE_MAX / sizeof *bigger ? realloc(ids->ids, grown * sizeof *bigger) : NULL;
+        if (!bigger)
+            return 0;
+        ids->ids = bigger;
+        ids->capacity = grown;
+    }
+    const uint64_t id = n64c_native_render_submit_draw(draw);
+    if (id)
+        ids->ids[ids->count++] = id;
+    return id;
+}
+
+static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
+static atomic_ullong g_rw_poison_op[256], g_rw_kept_why[3];
+
+static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats, N64cDlArena *arena) {
     (void)stats;
-    if (n64c_native_world_mode != 2)
+    if (n64c_native_world_mode != 2 || !arena)
         return NULL;
     survey_root(root);
-    N64cExtractMesh mesh;
-    uint32_t op = 0;
-    const bool taken = n64c_extract_mesh(root, SIZE_MAX, NULL, &mesh, &op);
-    const unsigned long long seen = atomic_fetch_add(&g_root_seen, 1) + 1;
-    if (taken) {
-        atomic_fetch_add(&g_root_taken, 1);
-        n64c_extract_mesh_free(&mesh);
-    } else {
-        atomic_fetch_add(&g_root_stopped[op < 0x103 ? op : 0], 1);
-    }
-    if (seen == 1 || seen % 100 == 0) {
-        unsigned top = 0;
-        unsigned long long top_count = 0;
-        for (unsigned i = 0; i < 0x103; i++) {
-            const unsigned long long c = atomic_load(&g_root_stopped[i]);
-            if (c > top_count) {
-                top = i;
-                top_count = c;
-            }
+    /* The rewrite covers the triangles the extractor models and leaves the rest of the root to the guest. With no texture
+     * resolver yet, only shaded triangles are modelled, so textured ones stay guest. */
+    if (!arena->release) {
+        RootIds *fresh = calloc(1, sizeof *fresh);
+        if (fresh) {
+            arena->release = release_root_ids;
+            arena->release_user = fresh;
         }
-        fprintf(stderr, "native-world: roots seen %llu taken %llu, most refusals by op 0x%x (%llu)\n", seen,
-                (unsigned long long)atomic_load(&g_root_taken), top, top_count);
+    }
+    const uintptr_t *rewritten = NULL;
+    N64cRewriteStats rs = {0};
+    if (arena->release == release_root_ids) {
+        RootRewrite state = {arena, arena->release_user};
+        const N64cExtractRewrite rw = {rewrite_alloc, rewrite_submit, &state};
+        rewritten = n64c_extract_rewrite(root, NULL, &rw, &rs);
+    }
+    const unsigned long long seen = atomic_fetch_add(&g_rw_roots, 1) + 1;
+    atomic_fetch_add(&g_rw_rewritten, rewritten != NULL);
+    atomic_fetch_add(&g_rw_draws, rs.draws);
+    atomic_fetch_add(&g_rw_covered, rs.covered);
+    atomic_fetch_add(&g_rw_kept, rs.kept);
+    if (rs.poisoned) {
+        atomic_fetch_add(&g_rw_poisoned, 1);
+        atomic_fetch_add(&g_rw_poison_op[rs.poison_op & 0xffu], 1);
+    }
+    if (rs.first_kept_state >= 0x100 && rs.first_kept_state <= 0x102)
+        atomic_fetch_add(&g_rw_kept_why[rs.first_kept_state - 0x100], 1);
+    if (seen == 1 || seen % 100 == 0) {
+        fprintf(stderr,
+                "native-world: roots %llu rewritten %llu, draws %llu, triangle commands covered %llu kept %llu, "
+                "roots stopped early %llu, first kept for texture %llu shift %llu state %llu\n",
+                seen, (unsigned long long)atomic_load(&g_rw_rewritten), (unsigned long long)atomic_load(&g_rw_draws),
+                (unsigned long long)atomic_load(&g_rw_covered), (unsigned long long)atomic_load(&g_rw_kept),
+                (unsigned long long)atomic_load(&g_rw_poisoned), (unsigned long long)atomic_load(&g_rw_kept_why[0]),
+                (unsigned long long)atomic_load(&g_rw_kept_why[1]), (unsigned long long)atomic_load(&g_rw_kept_why[2]));
+        fprintf(stderr, "native-world: ops that stopped covering:");
+        for (unsigned i = 0; i < 256; i++) {
+            const unsigned long long c = atomic_load(&g_rw_poison_op[i]);
+            if (c)
+                fprintf(stderr, " %02x=%llu", i, c);
+        }
+        fprintf(stderr, "\n");
         fprintf(stderr, "native-world: ops run by the roots so far:");
         for (unsigned i = 0; i < 256; i++) {
             const unsigned long long c = atomic_load(&g_root_ops[i]);
@@ -900,7 +970,7 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
         }
         fprintf(stderr, "\n");
     }
-    return NULL;
+    return rewritten;
 }
 
 __attribute__((constructor)) static void install_root_observer(void) {

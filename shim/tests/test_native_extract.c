@@ -601,6 +601,51 @@ static void more_combiners_extract(void)
     check(!ok && refused_op == 0x102, "a combiner reading texel one is refused by state");
 }
 
+static void viewport_list(List *l, const int16_t vp[8], const int32_t proj[16], const int32_t mv[16], const unsigned char *verts)
+{
+    emit(l, 0xDC000000u | 1u << 19 | 0x08u, (uintptr_t)vp);
+    emit(l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(l, GEO_Z_SHADE_CULL_BACK, 0xFCFFFFFFu, 0xFFFE793Cu);
+    emit(l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(l, 0xDF000000u, 0);
+}
+
+static void viewport_movemem(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    for (int i = 0; i < 3; i++)
+        vertex(verts + i * 16, (int16_t)(i * 10), 0, 0, 0, 0, 255, 255, 255, 255);
+    const int16_t sub[8] = {320, -240, 511, 0, 400, 300, 511, 0}; /* a box of 160 by 120 pixels at 20, 15 */
+    List a = {0};
+    viewport_list(&a, sub, proj, mv, verts);
+    check(n64c_extract_mesh(a.words, a.count, NULL, &mesh, &refused_op), "a viewport list extracts");
+    if (mesh.count == 1) {
+        const R_NativeDraw *d = mesh.draws[0];
+        check(d->viewport.enabled && d->ref_width == 1280.0f && d->ref_height == 960.0f, "the viewport is in the design space");
+        check(d->viewport.x == 80.0f && d->viewport.y == 60.0f && d->viewport.width == 640.0f && d->viewport.height == 480.0f,
+              "the viewport box is centre minus half size, a negative y scale is the same box");
+        check(d->viewport.min_depth == 0.0f && d->viewport.max_depth == 1.0f, "the full depth range");
+    } else
+        check(0, "one viewport draw");
+    n64c_extract_mesh_free(&mesh);
+    const int16_t full[8] = {640, 480, 511, 0, 640, 480, 511, 0};
+    List b = {0};
+    viewport_list(&b, full, proj, mv, verts);
+    check(n64c_extract_mesh(b.words, b.count, NULL, &mesh, &refused_op) && mesh.count == 1 && !mesh.draws[0]->viewport.enabled,
+          "a whole screen viewport is no viewport");
+    n64c_extract_mesh_free(&mesh);
+    const int16_t narrow[8] = {320, 240, 300, 0, 400, 300, 300, 0};
+    List c = {0};
+    viewport_list(&c, narrow, proj, mv, verts);
+    check(!n64c_extract_mesh(c.words, c.count, NULL, &mesh, &refused_op) && refused_op == 0x102, "a reduced depth range is refused by state");
+}
+
 static void per_draw_scissor(void)
 {
     int32_t proj[16], mv[16];
@@ -643,6 +688,7 @@ int main(void)
     lit_actor_bakes_the_gbi_lights();
     lit_and_fogged();
     more_combiners_extract();
+    viewport_movemem();
     per_draw_scissor();
     flat_triangle_becomes_one_draw();
     state_change_splits_the_draw();

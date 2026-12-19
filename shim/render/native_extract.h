@@ -21,7 +21,10 @@ extern "C" {
  * pixels of the 320 by 240 screen) that the backend scales to the surface, so it holds at any resolution.
  * A whole screen scissor means none, and an empty one draws nothing.
  *
- * It fails closed. A list that uses something it does not model (texture generation, a viewport, a combiner that
+ * G_MOVEMEM viewport becomes a per draw viewport in the same design space (centre minus half size, a whole screen box
+ * means none). Only the full depth range is modelled.
+ *
+ * It fails closed. A list that uses something it does not model (texture generation, a reduced depth range, a combiner that
  * reads texel one or the combined colour, lighting with no lights loaded, a texture the resolver refuses) makes
  * n64c_extract_mesh return false and name the opcode, and the caller keeps drawing that list as guest GBI.
  * A G_DL call runs the callee with the caller's state and comes back, a branch does not (a room that calls its parts).

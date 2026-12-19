@@ -52,11 +52,13 @@ enum { SRC_ZERO, SRC_ONE, SRC_TEXEL, SRC_SHADE, SRC_PRIM, SRC_ENV, SRC_BAD, SRC_
  * texel alpha alone over white rgb. Plain texel arithmetic, so frame rate and resolution never enter. */
 enum { BAKE_NONE, BAKE_LERP, BAKE_WHITE };
 /* The shape a combiner equation reduces to. */
-enum { RK_T, RK_V, RK_TV, RK_DECAL };
+enum { RK_T, RK_V, RK_TV, RK_DECAL, RK_LERP };
 typedef struct {
-    int kind, src;
+    int kind, src, src2; /* src2 is the colour a RK_LERP starts from */
 } Reduced;
 typedef struct {
+    bool lerp;              /* rgb is a blend from lerp_lo to lerp_hi by the texel, baked into the texture */
+    int lerp_hi, lerp_lo;   /* SRC_PRIM or SRC_ENV */
     uint32_t mode;
     int rgb_src, alpha_src; /* what fills the vertex colour rgb and alpha */
     int alpha_mul;          /* a second constant the alpha is multiplied by (a second cycle), SRC_ONE when none */
@@ -114,7 +116,7 @@ typedef struct {
     uint32_t load_order;
     uint32_t timg_w0;
     uintptr_t timg_ptr;
-    uint32_t tlut_w0;
+    uint32_t tlut_w0, tlut_w1, tlut_tmem;
     uintptr_t tlut_ptr;
     /* The last texture the resolver gave, kept until a command that defines a texture changes. Without it a mesh of
      * a thousand triangles would decode the same image a thousand times. */
@@ -129,6 +131,8 @@ typedef struct {
         uint32_t prim, env;
     } bakes[4];
     size_t bake_next;
+    bool tex_cached_lerp;
+    uint32_t tex_cached_hi, tex_cached_lo; /* the blend colours baked into the cached texture, 0xRRGGBB */
     /* The draw being built. */
     Key key;
     bool open;
@@ -245,6 +249,12 @@ static bool reduce(int a, int b, int c, int d, Reduced *out)
         out->kind = RK_DECAL;
         out->src = b;
         return true;
+    } else if (c == SRC_TEXEL && d == b && (a == SRC_PRIM || a == SRC_ENV) && (b == SRC_PRIM || b == SRC_ENV)) {
+        /* (A - B) * TEXEL + B with constant A and B: a blend from B to A by the texel */
+        out->kind = RK_LERP;
+        out->src = a;
+        out->src2 = b;
+        return true;
     } else
         return false;
     if (x == SRC_TEXEL_A || y == SRC_TEXEL_A)
@@ -301,6 +311,7 @@ static bool combiner_of(const Ex *e, Combiner *out)
     const bool multiplies = rgb_cancels && d1 == 0u && aa1 == 0u && ab1 == 7u && ad1 == 7u && ac1 >= 3u && ac1 <= 5u;
     out->alpha_mul = SRC_ONE;
     out->bake = BAKE_NONE;
+    out->lerp = false;
     /* The environment to primitive lerp by the texel, (PRIM - ENV) * TEXEL + ENV for rgb and TEXEL * PRIM for alpha, in the
      * first cycle. The second cycle passes it on, repeats it, or multiplies the rgb by the shade. The texture is
      * rewritten to that result once (lerp is affine, so filtering the result equals the lerp of the filtered texel) and
@@ -322,8 +333,9 @@ static bool combiner_of(const Ex *e, Combiner *out)
     Reduced rgb, al;
     if (!reduce(src_of(a0, 'a', false), src_of(b0, 'b', false), src_of(c0, 'c', false), src_of(d0, 'd', false), &rgb) ||
         !reduce(src_of(aa0, 'a', true), src_of(ab0, 'b', true), src_of(ac0, 'c', true), src_of(ad0, 'd', true), &al) ||
-        al.kind == RK_DECAL)
+        al.kind == RK_DECAL || al.kind == RK_LERP)
         return false;
+    out->lerp = false;
     out->rgb_src = rgb.src;
     out->alpha_src = al.src;
     if (rgb.kind == RK_TV && (al.kind == RK_TV || al.kind == RK_T)) {
@@ -346,6 +358,15 @@ static bool combiner_of(const Ex *e, Combiner *out)
         out->mode = R_COMBINER_UNTEXTURED;
     else if (rgb.kind == RK_T && (al.kind == RK_TV || al.kind == RK_T)) {
         out->mode = R_COMBINER_TEXTURE_ONLY;
+        if (al.kind == RK_T)
+            out->alpha_src = SRC_ONE;
+    } else if (rgb.kind == RK_LERP && (al.kind == RK_TV || al.kind == RK_T)) {
+        /* The constants fold into the texture, so the vertices are white and the texel alpha is the alpha. */
+        out->mode = R_COMBINER_MODULATE;
+        out->lerp = true;
+        out->lerp_hi = rgb.src;
+        out->lerp_lo = rgb.src2;
+        out->rgb_src = SRC_ONE;
         if (al.kind == RK_T)
             out->alpha_src = SRC_ONE;
     } else if (rgb.kind == RK_DECAL && al.kind == RK_V)
@@ -709,24 +730,40 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     if (textured) {
         const Load *load = render_load(e, tile);
         if (!load || !e->hooks || !e->hooks->resolve_texture) {
+            e->detail = !load ? 11u : 12u; /* 11 no load into the tile's tmem, 12 no texture hook */
             *op_out = OP_REFUSED_SHIFT;
             return false;
         }
         N64cExtractTex tex = {e->tile_w0[tile], e->tile_w1[tile], e->size_w0[tile], e->size_w1[tile], load->w0, load->w1,
-                              e->timg_w0, e->timg_ptr, e->tlut_w0, e->tlut_ptr};
-        if (e->tex_cached && e->tex_cached_tile == tile) {
+                              e->timg_w0, e->timg_ptr, e->tlut_w0, e->tlut_ptr, e->tlut_w1, e->tlut_tmem, e->other_h, 0, {0}, {0}};
+        uint32_t lerp_hi = 0, lerp_lo = 0;
+        if (comb.lerp) {
+            lerp_hi = (comb.lerp_hi == SRC_PRIM ? e->prim : e->env) >> 8 & 0xFFFFFFu;
+            lerp_lo = (comb.lerp_lo == SRC_PRIM ? e->prim : e->env) >> 8 & 0xFFFFFFu;
+            tex.lerp = 1;
+            for (int c = 0; c < 3; c++) {
+                tex.lerp_hi[c] = (uint8_t)(lerp_hi >> (16 - 8 * c));
+                tex.lerp_lo[c] = (uint8_t)(lerp_lo >> (16 - 8 * c));
+            }
+        }
+        if (e->tex_cached && e->tex_cached_tile == tile && e->tex_cached_lerp == comb.lerp &&
+            (!comb.lerp || (e->tex_cached_hi == lerp_hi && e->tex_cached_lo == lerp_lo))) {
             texture = e->tex_cached_handle;
             tex_w = e->tex_cached_w;
             tex_h = e->tex_cached_h;
         } else {
             texture = e->hooks->resolve_texture(e->hooks->user, &tex, &tex_w, &tex_h);
             if (texture == R_TEXTURE_NONE || !tex_w || !tex_h) {
+                e->detail = 13u; /* the resolver could not decode the texture */
                 *op_out = OP_REFUSED_TEXTURE;
                 return false;
             }
             e->tex_cached = true;
             e->tex_cached_tile = tile;
             e->tex_cached_handle = texture;
+            e->tex_cached_lerp = comb.lerp;
+            e->tex_cached_hi = lerp_hi;
+            e->tex_cached_lo = lerp_lo;
             e->tex_cached_w = tex_w;
             e->tex_cached_h = tex_h;
         }
@@ -1153,6 +1190,12 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                 }
                 if (!good) {
                     e->rstats->kept++;
+                    if (e->poisoned)
+                        e->rstats->kept_detail[15]++; /* kept because an earlier command stopped the covering */
+                    else if (!why)
+                        e->rstats->kept_detail[14]++; /* kept because a vertex it names was never loaded */
+                    else if (why != OP_REFUSED_STATE && e->detail >= 11u && e->detail <= 13u)
+                        e->rstats->kept_detail[e->detail]++;
                     if (why && !e->rstats->first_kept_state)
                         e->rstats->first_kept_state = why;
                     if (why == OP_REFUSED_STATE && e->detail == 2u && e->rw->combiner_refused)
@@ -1283,6 +1326,8 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
         }
         case OP_LOADTLUT:
             e->tlut_w0 = w0;
+            e->tlut_w1 = w1;
+            e->tlut_tmem = e->tile_w0[w1 >> 24 & 7u] & 0x1FFu;
             e->tlut_ptr = e->timg_ptr;
             e->tex_cached = false;
             break;

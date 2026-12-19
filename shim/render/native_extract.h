@@ -39,6 +39,11 @@ typedef struct {
     uintptr_t timg_ptr;                 /* its host pointer */
     uint32_t tlut_w0;                   /* the last G_LOADTLUT, zero when none */
     uintptr_t tlut_ptr;
+    uint32_t tlut_w1;                   /* its second word, the entry count minus one in bits 14 to 23 */
+    uint32_t tlut_tmem;                 /* the TMEM word address its tile put the palette at */
+    uint32_t other_h;                   /* the high other mode word, its bits 14 and 15 name the palette format */
+    uint32_t lerp;                      /* non zero: a combiner that blends lerp_lo to lerp_hi (rgb bytes) by the texel */
+    uint8_t lerp_hi[3], lerp_lo[3];     /* so the resolver bakes lo + (hi - lo) * texel into the image rgb */
 } N64cExtractTex;
 
 typedef struct {

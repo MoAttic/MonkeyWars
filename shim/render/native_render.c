@@ -5,6 +5,7 @@
 #include "native_sky.h"
 #include "gfx/n64c_dl.h"
 #include "render/native_extract.h"
+#include "render/native_texture.h"
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
 #include <pthread.h>
@@ -1057,8 +1058,8 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
         return NULL;
     uint32_t screen_width = 0, screen_height = 0;
     survey_root(root, &screen_width, &screen_height);
-    /* The rewrite covers the triangles the extractor models and leaves the rest of the root to the guest. With no texture
-     * resolver yet, only shaded triangles are modelled, so textured ones stay guest. */
+    /* The rewrite covers the triangles the extractor models and leaves the rest of the root to the guest. Textured
+     * triangles are modelled through the texture resolver (render/native_texture.h). */
     if (!arena->release) {
         RootIds *fresh = calloc(1, sizeof *fresh);
         if (fresh) {
@@ -1072,6 +1073,7 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
         RootRewrite state = {arena, arena->release_user};
         const N64cExtractRewrite rw = {rewrite_alloc, rewrite_submit, &state, note_combiner};
         N64cExtractHooks hooks = {0};
+        hooks.resolve_texture = n64c_native_resolve_texture;
         hooks.screen_width = screen_width;
         hooks.screen_height = screen_height;
         rewritten = n64c_extract_rewrite(root, &hooks, &rw, &rs);
@@ -1122,8 +1124,9 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
                 fprintf(stderr, " %02x=%llu", i, c);
         }
         fprintf(stderr, "\nnative-world: triangle commands kept by state, by reason 1 texgen 2 combiner 3 no proj 4 no mv "
-                        "5 blend colour 6 fog blender 7 vertex state 8 viewport 9 draw store 10 memory:");
-        for (unsigned i = 0; i < 11; i++)
+                        "5 blend colour 6 fog blender 7 vertex state 8 viewport 9 draw store 10 memory 11 no load 12 no hook "
+                        "13 texture not decoded 14 vertex not loaded 15 covering stopped:");
+        for (unsigned i = 0; i < 16; i++)
             fprintf(stderr, " %u=%llu", i, (unsigned long long)atomic_load(&g_rw_kept_detail[i]));
         fprintf(stderr, "\nnative-world: every command the extractor could not follow:");
         for (unsigned i = 0; i < 256; i++) {

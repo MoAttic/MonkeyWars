@@ -3,6 +3,7 @@
  * draw with the model and projection the list loaded, the state the list set splits draws, and a list the extractor
  * does not model is refused by its opcode so the game keeps drawing it as guest GBI. */
 #include "render/native_extract.h"
+#include "render/native_texture.h"
 #include "gfx/n64c_dl.h"
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
@@ -237,6 +238,47 @@ static void tile_shift_scales_the_coordinates(void)
           "shift eleven is 32 times and shift fourteen is 4 times");
     check(shifted_uv(10u | 10u << 10, a, b) && fabsf(a[0] - 1.0f / 1024.0f) < 0.00001f && fabsf(b[1] - 1.0f / 1024.0f) < 0.00001f,
           "shift ten divides by 1024");
+}
+
+/* The production resolver: a 2 by 2 white image in every format decodes to the same content, so one handle, and a
+ * different image gets another. A tile is SETTILE word 0 (format, size, line), the box is SETTILESIZE. */
+static R_TextureHandle resolve_image(uint32_t fmt, uint32_t siz, uint32_t line, const void *texels, const void *tlut,
+                                     uint32_t other_h, uint32_t *w, uint32_t *h)
+{
+    N64cExtractTex t = {0};
+    t.tile_w0 = fmt << 21 | siz << 19 | line << 9;
+    t.size_w1 = 1u << 14 | 1u << 2; /* lrs 4, lrt 4 in quarter texels: a 2 by 2 box */
+    t.size_w0 = 0;
+    t.load_w0 = 0xF3000000u;
+    t.timg_ptr = (uintptr_t)texels;
+    t.timg_w0 = 0xFD000000u | siz << 19;
+    t.tlut_w0 = tlut ? 0xF0000000u : 0;
+    t.tlut_ptr = (uintptr_t)tlut;
+    t.tlut_w1 = 255u << 14;
+    t.tlut_tmem = 256;
+    t.other_h = other_h;
+    return n64c_native_resolve_texture(NULL, &t, w, h);
+}
+
+static void production_resolver_decodes_the_formats(void)
+{
+    static const uint8_t white16[16] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0};
+    static const uint8_t white8[16] = {0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0};
+    static const uint8_t index8[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    static const uint8_t pal[512] = {0xFF, 0xFF};
+    static const uint8_t dark16[16] = {0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0};
+    static const uint8_t four[16] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    uint32_t w = 0, h = 0, w2 = 0, h2 = 0;
+    const R_TextureHandle ref = resolve_image(0, 2, 1, white16, NULL, 0, &w, &h);
+    check(ref != R_TEXTURE_NONE && w == 2 && h == 2, "an RGBA16 image decodes to its box");
+    check(resolve_image(4, 1, 1, white8, NULL, 0, &w2, &h2) == ref, "I8 white is the same image as RGBA16 white");
+    check(resolve_image(3, 2, 1, white16, NULL, 0, &w2, &h2) == ref, "IA16 white is the same image as RGBA16 white");
+    check(resolve_image(2, 1, 1, index8, pal, 0, &w2, &h2) == ref, "CI8 through an RGBA16 palette decodes");
+    check(resolve_image(3, 1, 1, white8, NULL, 0, &w2, &h2) == ref, "IA8 white is the same image as RGBA16 white");
+    check(resolve_image(4, 0, 1, four, NULL, 0, &w2, &h2) == ref, "I4 white is the same image as RGBA16 white");
+    check(resolve_image(0, 2, 1, dark16, NULL, 0, &w2, &h2) != ref, "a different image is a different texture");
+    check(resolve_image(1, 2, 1, white16, NULL, 0, &w2, &h2) == R_TEXTURE_NONE, "YUV is refused");
+    check(resolve_image(2, 1, 1, index8, NULL, 0, &w2, &h2) == R_TEXTURE_NONE, "CI with no palette is refused");
 }
 
 /* A light record the translator could not resolve is no reason to stop covering a list that does not use lights. */
@@ -762,6 +804,15 @@ static void more_combiners_extract(void)
     combiner_words(0xFCFF97FFu, 0xFF14FE3Fu, true, prim, &ok, &def, c);
     check(ok && def.state.combiner_mode == R_COMBINER_TEXTURE_ONLY && c[3] == 0.0f,
           "texel with a primitive times environment alpha is texture only, the unset environment alpha makes it zero");
+    /* The world word: texel blends environment to primitive colour, alpha is texel times primitive alpha. The constants
+     * go into the texture, so the vertices are white and carry the primitive alpha. */
+    prim[3] = 128;
+    combiner_words(0xFC309661u, 0x552EFF7Fu, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE && c[0] == 1.0f && c[1] == 1.0f && c[2] == 1.0f &&
+              fabsf(c[3] - 128.0f / 255.0f) < 0.01f,
+          "a texel blend of environment and primitive colour is modulate with white vertices");
+    combiner_words(0xFC3097FFu, 0x5FFEFE38u, true, prim, &ok, &def, c);
+    check(ok && def.state.combiner_mode == R_COMBINER_MODULATE, "the two cycle form of the blend passes its second cycle");
     /* TEXEL1 is not modelled and stays guest */
     combiner_words(0xFC000000u | 2u << 20 | 4u << 15 | 2u << 12 | 4u << 9 | 2u << 5 | 4u, 0xFFFFFFFFu, true, prim, &ok, &def, c);
     check(!ok && refused_op == 0x102, "a combiner reading texel one is refused by state");
@@ -879,6 +930,7 @@ int main(void)
     modify_vertex_sets_texture_coordinates();
     tile_shift_scales_the_coordinates();
     unresolved_light_record_is_skipped();
+    production_resolver_decodes_the_formats();
     lists_it_does_not_model_are_refused();
     calls_into_other_lists_are_followed();
     rewrite_swaps_modelled_triangles_and_keeps_the_rest();

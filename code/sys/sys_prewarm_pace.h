@@ -12,7 +12,8 @@
 
 enum {
     SYS_PREWARM_STEP_NS = 40000000u,    /* the wall time one frame of progress should take */
-    SYS_PREWARM_BUDGET_NS = 4000000000u /* the wall time the draw loop may take in all */
+    SYS_PREWARM_BUDGET_NS = 4000000000u, /* the wall time the draw loop may take in all */
+    SYS_PREWARM_WINDOW_NS = 2000000000u  /* the wall time a frame may wait for the window to give an image */
 };
 
 /* How many states the next frame carries: as many as fit in `step_ns` at the pace of the last frame, which drew `count`

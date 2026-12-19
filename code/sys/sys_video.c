@@ -78,6 +78,10 @@ static uint32_t caster_capacity;
 static uint32_t target_width;
 static uint32_t target_height;
 static bool claimed;
+/* The prewarm asks for the swapchain image without waiting for it: a window that is not shown yet may never give one, and
+ * a wait would hold the whole start. A frame that got none is skipped and says so here, and the prewarm tries again. */
+static bool prewarm_no_wait;
+static bool frame_skipped;
 /* The frames in flight of an offscreen target, which has no swapchain to pace the loop (sys_frame_ring.h). */
 static SysFrameRing offscreen_ring;
 static bool offscreen_wait(void *context, void *fence) {
@@ -937,12 +941,15 @@ static bool render_masked(const R_CommandList *commands) {
         }
         width = (uint32_t)w;
         height = (uint32_t)h;
-    } else if (!SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)) {
+    } else if (!(prewarm_no_wait ? SDL_AcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)
+                                 : SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width,
+                                                                        &height))) {
         (void)video_fail("acquire swapchain texture");
         (void)SDL_CancelGPUCommandBuffer(buffer);
         return false;
     }
     if (claimed && !swapchain) {
+        frame_skipped = true;
         if (!SDL_SubmitGPUCommandBuffer(buffer))
             return video_fail("submit without swapchain texture");
         return true;
@@ -1504,7 +1511,14 @@ static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t 
  * mid game. Each state is drawn in a frame of its own, a triangle of each winding on one pixel, and the frame shows the
  * loading bar (sys_progress_bar.h) on black filled to the states drawn before it, so a slow start shows smooth progress.
  * A last frame shows the full bar. */
+static bool prewarm_pipelines(void);
 bool Sys_PrewarmPipelines(void) {
+    prewarm_no_wait = true;
+    const bool ok = prewarm_pipelines();
+    prewarm_no_wait = false;
+    return ok;
+}
+static bool prewarm_pipelines(void) {
     if (sys_headless || !device || !sys_window)
         return false;
     enum { kStates = SYS_PIPELINE_STATES };
@@ -1566,7 +1580,7 @@ bool Sys_PrewarmPipelines(void) {
      * ran out of its time, and the states not drawn are built when first used. */
     const uint64_t loop_start_ns = Sys_Nanoseconds();
     uint32_t drawn = 0, in_frame = 0;
-    uint64_t took_ns = 0;
+    uint64_t took_ns = 0, wait_start_ns = 0;
     bool first = true, last = false, out_of_time = false;
     while (ok && !last) {
         const uint32_t count =
@@ -1611,9 +1625,31 @@ bool Sys_PrewarmPipelines(void) {
             ok = R_SubmitPass(&commands, &pass);
         }
         const uint64_t frame_start_ns = Sys_Nanoseconds();
+        if (first && wait_start_ns == 0)
+            Sys_Log("video: pipeline prewarm first frame begins");
+        frame_skipped = false;
+        SDL_PumpEvents(); /* a window shown by the platform is ready for an image once its events are handled */
         ok = ok && Sys_Render(&commands);
         R_Free(&commands);
+        if (ok && frame_skipped) {
+            /* No swapchain image yet: try this frame again for a short while, then leave the rest of the prewarm lazy. */
+            if (wait_start_ns == 0)
+                wait_start_ns = Sys_Nanoseconds();
+            if (sys_prewarm_out_of_time(Sys_Nanoseconds(), wait_start_ns, SYS_PREWARM_WINDOW_NS)) {
+                Sys_Log("video: pipeline prewarm skipped, the window gave no image");
+                break;
+            }
+            SDL_Delay(5);
+            continue;
+        }
+        wait_start_ns = 0;
         took_ns = Sys_Nanoseconds() - frame_start_ns;
+        if (drawn == 0 && count == 0 && first) { /* the first frame builds the targets and the first shader: name its cost */
+            char note[96];
+            (void)snprintf(note, sizeof note, "video: pipeline prewarm first frame took %llu ms",
+                           (unsigned long long)(took_ns / 1000000u));
+            Sys_Log(note);
+        }
         drawn += count;
         in_frame = count;
         first = false;

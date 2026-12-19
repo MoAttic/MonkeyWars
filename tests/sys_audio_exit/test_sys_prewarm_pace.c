@@ -57,6 +57,12 @@ int main(void) {
           "past the budget is out of time");
     check(!sys_prewarm_out_of_time(50 * ms, 100 * ms, SYS_PREWARM_BUDGET_NS), "a clock that went back is not out of time");
 
+    /* a frame that waits for the window's image gives up well before the loop's budget is gone */
+    check(SYS_PREWARM_WINDOW_NS < SYS_PREWARM_BUDGET_NS, "the window wait is inside the budget");
+    check(sys_prewarm_out_of_time(5 * ms + SYS_PREWARM_WINDOW_NS, 5 * ms, SYS_PREWARM_WINDOW_NS) &&
+              !sys_prewarm_out_of_time(5 * ms + SYS_PREWARM_WINDOW_NS - 1, 5 * ms, SYS_PREWARM_WINDOW_NS),
+          "the window wait ends at its limit");
+
     if (failures)
         return EXIT_FAILURE;
     puts("sys_prewarm_pace: ok");

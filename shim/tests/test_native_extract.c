@@ -830,7 +830,7 @@ static bool fade_tail_extracts(uint32_t env, R_MaterialDef *def, float color[4])
     emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
     emit(&l, 0xFB000000u, env);
     emit(&l, 0xFA000000u, 0xFFFFFFFFu);
-    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC121EACu, 0xF0FFFE38u);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC127EACu, 0xF0FFF238u);
     emit(&l, 0xF5000000u, 0);
     emit(&l, 0xF3000000u, 0);
     emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);

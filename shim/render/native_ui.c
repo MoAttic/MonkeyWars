@@ -111,18 +111,35 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
         return false;
     const size_t known = n64c_native_texture_count();
     const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
-    free(rgba);
-    if (!id)
+    if (!id) {
+        free(rgba);
         return false;
-    /* N64C_NATIVE_UI_TRACE=1 names each image the first time it is registered, for a parity run to read. */
+    }
+    /* N64C_NATIVE_UI_TRACE names each image the first time it is registered, for a parity run to read.
+     * N64C_NATIVE_UI_DUMP=dir also writes each new image there as a ppm, texels with alpha 0 in magenta. */
     if (n64c_native_texture_count() > known) {
+        const char *dir = getenv("N64C_NATIVE_UI_DUMP");
+        if (dir && dir[0]) {
+            char path[1024];
+            snprintf(path, sizeof path, "%s/image-%u.ppm", dir, (unsigned)id);
+            FILE *file = fopen(path, "wb");
+            if (file) {
+                fprintf(file, "P6\n%d %d\n255\n", image->width, image->height);
+                for (size_t i = 0; i < (size_t)image->width * (size_t)image->height; ++i) {
+                    const uint8_t magenta[3] = {255, 0, 255};
+                    fwrite(rgba[i * 4 + 3] ? rgba + i * 4 : magenta, 1, 3, file);
+                }
+                fclose(file);
+            }
+        }
         const char *trace = getenv("N64C_NATIVE_UI_TRACE");
-        if (trace && trace[0] == '1')
+        if (trace && trace[0] != '0')
             fprintf(stderr,
                     "native ui image %u type %d size %dx%d stride %d rows %d mask %d primalpha %d swizzled %d color %08x\n",
                     (unsigned)id, image->pixel_type, image->width, image->height, image->stride, image->rows,
                     image->mask_component, image->prim_alpha, image->swizzled, (unsigned)image->color);
     }
+    free(rgba);
     N64cDlTexRect packet = {.texture = id,
                             .left = (uint32_t)left,
                             .top = (uint32_t)top,

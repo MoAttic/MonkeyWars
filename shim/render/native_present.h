@@ -2,6 +2,7 @@
 #ifndef N64C_NATIVE_PRESENT_H
 #define N64C_NATIVE_PRESENT_H
 
+#include "native_item_place.h"
 #include "renderer/r_native.h"
 #include "renderer/r_public.h"
 #include <stdbool.h>
@@ -20,8 +21,9 @@ extern "C" {
  *
  * What the picture holds is what the game converted. A guest command in the list is not drawn and is counted, and so is
  * a native draw this path cannot make yet (it names the guest's own matrices, such as the sky fan, or it names a draw the
- * store no longer holds). Fills and rectangles are laid on the whole target as the 320 by 240 screen of the RDP, with no
- * widescreen placement yet. */
+ * store no longer holds). Fills, rectangles and 2D quad draws are laid on the target by the placement hook
+ * (n64c_native_present_set_place), which puts each where the HUD, border and aspect rules of its spans send it. With no
+ * hook they are the 320 by 240 screen of the RDP scaled to the target. */
 typedef struct {
     bool (*update_resources)(void *user, const R_Mesh *resources, size_t keep); /* Sys_UpdateRenderResources */
     bool (*render)(void *user, const R_CommandList *commands);                  /* Sys_Render */

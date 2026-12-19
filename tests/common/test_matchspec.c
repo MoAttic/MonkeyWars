@@ -361,8 +361,8 @@ static void harness_console_scenarios(void) {
         size_t typed = 0;
         for (const HarnessStep *step = scenario->steps; step->kind != HARNESS_STEP_END; ++step) {
             if (step->kind != HARNESS_STEP_CONSOLE) continue;
-            Test_Check(step->text && step->text[0], "a console step carries its line");
-            line(&ctx, step->text);
+            Test_Check(step->note && step->note[0], "a console step carries its line");
+            line(&ctx, step->note);
             ++typed;
         }
         NativeHarnessMatch match;

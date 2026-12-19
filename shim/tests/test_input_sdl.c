@@ -4953,6 +4953,48 @@ static void headless_wayland_kbm_event_connects(void)
     n64c_input_stop();
 }
 
+/* GitHub issue 5: Enter or Escape that ends the name entry is still down when the game leaves the entry (the game
+ * commits about 30 times a second, the window samples at the display rate, 165 Hz and up). The held key must not turn
+ * into a Yes or No press on the prompt that follows. Only a new press does. */
+static void name_entry_key_held_past_the_entry(void)
+{
+    const struct { SDL_Scancode code; SDL_Keycode key; unsigned button; } ends[] = {
+        {SDL_SCANCODE_RETURN, SDLK_RETURN, N64C_PAD_A},
+        {SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, N64C_PAD_B},
+    };
+    for (size_t i = 0; i < sizeof ends / sizeof *ends; ++i) {
+        const SDL_Event down = {.key = {.type = SDL_EVENT_KEY_DOWN, .scancode = ends[i].code, .key = ends[i].key}};
+        const SDL_Event up = {.key = {.type = SDL_EVENT_KEY_UP, .scancode = ends[i].code, .key = ends[i].key}};
+        N64cNameKey taken;
+        fresh();
+        n64c_name_entry_reset();
+        fake_keyboard_present = true;
+        fake_mouse_present = false;
+        CHECK(n64c_input_start(window, 0));
+        n64c_menu_context(N64C_MENU_MAIN, 2);
+        n64c_name_entry_set_active(1u << 0);
+        check_neutral(sample());
+        keyboard[ends[i].code] = true;
+        n64c_input_event(&down);
+        check_neutral(sample());
+        CHECK(n64c_name_entry_take(0, &taken));
+        n64c_name_entry_set_active(0); /* the game frame that took the key leaves the entry */
+        for (int tick = 0; tick < 6; ++tick) check_neutral(sample()); /* still held across the window ticks */
+        keyboard[ends[i].code] = false;
+        n64c_input_event(&up);
+        check_neutral(sample());
+        keyboard[ends[i].code] = true; /* a new press on the prompt acts */
+        n64c_input_event(&down);
+        CHECK(sample().button == ends[i].button);
+        keyboard[ends[i].code] = false;
+        n64c_input_event(&up);
+        n64c_name_entry_reset();
+        n64c_menu_context(0, -1);
+        n64c_input_stop();
+    }
+    fake_keyboard_present = fake_mouse_present = true;
+}
+
 static void android_back_and_escape_routing(void)
 {
     const SDL_Event back_down = {.key = {.type = SDL_EVENT_KEY_DOWN,
@@ -5816,6 +5858,7 @@ int main(void)
     headless_wayland_kbm_event_connects();
     kbm_peer_ordering_and_lifecycle();
     android_back_and_escape_routing();
+    name_entry_key_held_past_the_entry();
     mobile_skips_pointer_capture_and_ignores_fingers();
     background_lifecycle_clears_inputs();
     default_n64_prompts_and_mobile_kbm_policy();

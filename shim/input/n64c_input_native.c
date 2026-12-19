@@ -803,7 +803,15 @@ void n64c_input_event(const SDL_Event *event)
         return;
     }
     if (menu_pointer_event(event)) return;
-    if (event->type == SDL_EVENT_KEY_DOWN && n64c_input_name_entry_offer_key(event)) return;
+    if (event->type == SDL_EVENT_KEY_DOWN && n64c_input_name_entry_offer_key(event)) {
+        /* Feel quirk kept: the entry's own keys end with the game frame that takes them, as on the N64 pad. Quirk
+         * erased: the held key reads as a fresh Yes or No press once the entry ends (the game takes keys about 30 times
+         * a second, the window samples at the display rate, so at 165 Hz the key outlives the entry for several
+         * samples and the next prompt answered itself). Hold the key out of the binds until it is released (issue 5). */
+        const SDL_Scancode taken = n64c_input_key_scancode(event);
+        if ((unsigned)taken < SDL_SCANCODE_COUNT) blocked_keys[taken] = true;
+        return;
+    }
     if (event->type == SDL_EVENT_KEY_DOWN) {
         const SDL_Scancode key = n64c_input_key_scancode(event);
         if (!event->key.repeat && key > 0 && key < SDL_SCANCODE_COUNT &&

@@ -2,6 +2,8 @@
 #include "native_render.h"
 #include "native_report.h"
 #include "native_sky.h"
+#include "gfx/n64c_dl.h"
+#include "render/native_extract.h"
 #include "gfx/n64c_dl_tags.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -813,6 +815,46 @@ static int flare_tile(const N64cSkyFlareTile *tile, uint64_t parts[4]) {
 
 __attribute__((constructor)) static void install_sky_flare_tile(void) {
     n64c_sky_flare_native_tile = flare_tile;
+}
+
+/* The measuring look at every translated root at r_nativeWorld 2: how many frame roots the extractor takes whole, and
+ * the opcode that stopped each one it refuses. It changes no list. The extractor refuses a root with a HUD, fonts,
+ * lights or fog, so the counts say what to model next. A line prints at the first root and every 600th. */
+static atomic_ullong g_root_seen, g_root_taken;
+static atomic_ullong g_root_stopped[0x103];
+
+static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats) {
+    (void)stats;
+    if (n64c_native_world_mode != 2)
+        return NULL;
+    N64cExtractMesh mesh;
+    uint32_t op = 0;
+    const bool taken = n64c_extract_mesh(root, SIZE_MAX, NULL, &mesh, &op);
+    const unsigned long long seen = atomic_fetch_add(&g_root_seen, 1) + 1;
+    if (taken) {
+        atomic_fetch_add(&g_root_taken, 1);
+        n64c_extract_mesh_free(&mesh);
+    } else {
+        atomic_fetch_add(&g_root_stopped[op < 0x103 ? op : 0], 1);
+    }
+    if (seen == 1 || seen % 600 == 0) {
+        unsigned top = 0;
+        unsigned long long top_count = 0;
+        for (unsigned i = 0; i < 0x103; i++) {
+            const unsigned long long c = atomic_load(&g_root_stopped[i]);
+            if (c > top_count) {
+                top = i;
+                top_count = c;
+            }
+        }
+        fprintf(stderr, "native-world: roots seen %llu taken %llu, most refusals by op 0x%x (%llu)\n", seen,
+                (unsigned long long)atomic_load(&g_root_taken), top, top_count);
+    }
+    return NULL;
+}
+
+__attribute__((constructor)) static void install_root_observer(void) {
+    n64c_dl_root_observer = observe_root;
 }
 
 bool n64c_native_render_last_stats(R_RenderStats *out_stats) {

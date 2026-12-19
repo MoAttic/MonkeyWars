@@ -83,7 +83,10 @@ static unsigned char *render(R_NativeBuild *build, const R_NativeDraw *const *dr
     R_CommandList list = {0};
     const float black[4] = {0, 0, 0, 1};
     R_Begin(&list, black);
-    bool ok = R_NativeBuildPasses(&list, build, draws, count, SIZE, SIZE, black, filter);
+    /* The target is the window's size, asked each frame as a game would, so nothing here is fixed to a resolution. */
+    uint32_t target_w = SIZE, target_h = SIZE;
+    check(Sys_VideoSize(&target_w, &target_h), "read the window size");
+    bool ok = R_NativeBuildPasses(&list, build, draws, count, target_w, target_h, black, filter);
     if (ok && build->table_changed) {
         R_Mesh resources = R_NativeBuildResources(build);
         ok = Sys_UpdateRenderResources(&resources, build->first_new);
@@ -336,6 +339,51 @@ int main(int argc, char **argv) {
         free(pixels);
     }
     R_NativeBuildSetLights(&build, NULL);
+
+    /* Present modes. A window the device presents to offers some and an offscreen target none. Whatever is offered must
+     * set and read back, and what is not must fail and leave the mode as it was. */
+    check(!Sys_PresentModeSupported((Sys_PresentMode)99) && !Sys_SetPresentMode((Sys_PresentMode)99),
+          "a present mode that does not exist is not supported");
+    for (int mode = SYS_PRESENT_VSYNC; mode <= SYS_PRESENT_IMMEDIATE; ++mode) {
+        const Sys_PresentMode before = Sys_GetPresentMode();
+        if (Sys_PresentModeSupported((Sys_PresentMode)mode)) {
+            check(Sys_SetPresentMode((Sys_PresentMode)mode) && Sys_GetPresentMode() == (Sys_PresentMode)mode,
+                  "a supported present mode sets and reads back");
+        } else {
+            check(!Sys_SetPresentMode((Sys_PresentMode)mode) && Sys_GetPresentMode() == before,
+                  "an unsupported present mode fails and leaves the mode alone");
+        }
+    }
+    printf("native device test: present modes offered here: vsync %d mailbox %d immediate %d\n",
+           Sys_PresentModeSupported(SYS_PRESENT_VSYNC), Sys_PresentModeSupported(SYS_PRESENT_MAILBOX),
+           Sys_PresentModeSupported(SYS_PRESENT_IMMEDIATE));
+
+    /* Resize. The window changes size, the next frame builds for the size the hook reports, and the capture in memory is
+     * that size, with the clear colour at the corner and the draw in the middle. */
+    uint32_t window_w = 0, window_h = 0;
+    check(Sys_VideoSize(&window_w, &window_h) && window_w == SIZE && window_h == SIZE, "the window is the size asked for");
+    if (Sys_SetWindowSize(320, 200)) {
+        check(Sys_VideoSize(&window_w, &window_h) && window_w == 320 && window_h == 200, "the window took its new size");
+        R_NativeDraw wide_draw;
+        fill_draw(&wide_draw, &textured, nearest);
+        const R_NativeDraw *wide_one[1] = {&wide_draw};
+        snprintf(path, sizeof(path), "%s-resized.ppm", argv[1]);
+        pixels = render(&build, wide_one, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+        check(w == 320 && h == 200, "the frame after a resize is the new size");
+        if (pixels) {
+            expect_pixel(pixels, w, 0, 0, 0, 0, 0, 0, "the clear colour shows at the corner of the resized frame");
+            expect_pixel(pixels, w, w / 4, h / 4, 255, 0, 0, 2, "the draw fills the resized frame, red top left");
+            free(pixels);
+        }
+        unsigned char *memory = NULL;
+        uint32_t memory_w = 0, memory_h = 0;
+        check(Sys_CaptureFrameToMemory(&memory, &memory_w, &memory_h) && memory_w == 320 && memory_h == 200 && memory &&
+                  memory[(size_t)(h / 4) * 320 * 3 + (size_t)(w / 4) * 3] == 255,
+              "the capture in memory is the resized frame");
+        Sys_FreeCapture(memory);
+    } else {
+        printf("native device test: this window cannot be resized here, resize not checked\n");
+    }
 
     R_NativeBuildRelease(&build);
     R_RegistryClear();

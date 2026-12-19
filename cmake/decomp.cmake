@@ -1079,6 +1079,19 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
     target_link_options(rage_test_intro_text_subpixel PRIVATE ${decomp_unit_test_arch} -Wl,--gc-sections)
     add_test(NAME intro_text_subpixel COMMAND rage_test_intro_text_subpixel)
     set_tests_properties(intro_text_subpixel PROPERTIES LABELS "image;unit" TIMEOUT 10)
+    # HUD text spacing: even glyph rectangles and pen positions for kerned narrow glyphs at 4:3 and widescreen scales.
+    set(hud_text_spacing_units
+        "${game_source_dir}/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.c"
+        "${game_source_dir}/src/ONSCRN/TEXT_DRAWTILEGRID.c"
+        "${game_source_dir}/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c"
+        "${game_source_dir}/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c")
+    add_executable(rage_test_hud_text_spacing "${PROJECT_SOURCE_DIR}/tests/test_hud_text_spacing.c" ${hud_text_spacing_units})
+    target_compile_options(rage_test_hud_text_spacing PRIVATE ${decomp_unit_test_arch} ${decomp_preprocess} -Wno-incompatible-pointer-types)
+    set_source_files_properties(${hud_text_spacing_units} TARGET_DIRECTORY rage_test_hud_text_spacing PROPERTIES
+        COMPILE_OPTIONS "${decomp_flags};-w")
+    target_link_options(rage_test_hud_text_spacing PRIVATE ${decomp_unit_test_arch} -Wl,--gc-sections)
+    add_test(NAME hud_text_spacing COMMAND rage_test_hud_text_spacing)
+    set_tests_properties(hud_text_spacing PROPERTIES LABELS "image;unit" TIMEOUT 10)
 endif()
 if(BUILD_TESTING AND TARGET ragewars_harness)
     add_subdirectory("${PROJECT_SOURCE_DIR}/tests/harness" "${PROJECT_BINARY_DIR}/tests/harness")

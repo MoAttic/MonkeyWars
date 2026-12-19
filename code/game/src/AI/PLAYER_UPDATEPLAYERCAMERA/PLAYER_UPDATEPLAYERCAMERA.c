@@ -99,6 +99,7 @@ s32 Particle_CountOwnerListOneEffects(void *, Shared_HudPlayer *);
 int Scene_StartWorldEffect(void *, s32, s32, s32);
 void ItemMenu_DrawEntries(void *, Shared_HudPlayer *);
 void OnScreen_UpdateMoverScript(void *);
+void Player_DrawFragTagAssignmentIcon(const void *);
 
 f32 Menu_MeasureLine(char *, f32, f32);
 static inline CGameStatus *hudRules(void) {
@@ -144,6 +145,8 @@ void Player_DrawHeadsUpDisplay(Shared_HudPlayer *player, Shared_HudView *view) {
     s32 w;
     s32 width;
     s32 level;
+    /* The monkey assignment icon the round update queued for this view (see PLAYER_UPDATEFRAGTAGSELECTION.c). */
+    Player_DrawFragTagAssignmentIcon(view);
     if (g_gameSettings.state != 11 && g_gameSettings.state != 8) {
         OnScreen_UpdateMoverScript(player->anim0);
         OnScreen_UpdateMoverScript(player->anim1);

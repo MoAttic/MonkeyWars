@@ -75,6 +75,58 @@ void * Playerai_GetEligiblePlayerByIndex(void *, u32);
 
 extern u8 g_gameControllerMode; /* MIXED Player_UpdateFragTagSelection */
 extern u8 g_playerHudSpriteMode; /* MIXED Player_UpdateFragTagSelection */
+
+/* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
+   update, which broke the 3D world span of the frame (a mid frame target seal on the native renderer, lost lighting
+   state in Enhanced mode). The update now only queues where the icon goes, one slot per view, and the HUD pass of that
+   view draws it through Player_DrawFragTagAssignmentIcon. A request is drawn once, then dropped, so the icon keeps
+   the cadence the update gave it. */
+#define FRAGTAG_ICON_SLOTS 8
+typedef struct FragTagIconRequest {
+    const void *view;
+    s16 x;
+    s16 y;
+    f32 scaleX;
+    f32 scaleY;
+} FragTagIconRequest;
+static FragTagIconRequest s_fragTagIcons[FRAGTAG_ICON_SLOTS];
+
+/* Queues the icon for a view, replacing that view's earlier request. A full table drops the request. */
+static void FragTag_QueueAssignmentIcon(const void *view, s16 x, s16 y, f32 scaleX, f32 scaleY) {
+    FragTagIconRequest *slot = 0;
+    s32 i;
+    for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
+        if (s_fragTagIcons[i].view == view) {
+            slot = &s_fragTagIcons[i];
+            break;
+        }
+        if ((slot == 0) && (s_fragTagIcons[i].view == 0)) {
+            slot = &s_fragTagIcons[i];
+        }
+    }
+    if (slot == 0) {
+        return;
+    }
+    slot->view = view;
+    slot->x = x;
+    slot->y = y;
+    slot->scaleX = scaleX;
+    slot->scaleY = scaleY;
+}
+
+/* HUD pass: draws and clears the icon queued for this view. */
+void Player_DrawFragTagAssignmentIcon(const void *view) {
+    s32 i;
+    for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
+        FragTagIconRequest *slot = &s_fragTagIcons[i];
+        if ((slot->view != 0) && (slot->view == view)) {
+            slot->view = 0;
+            Onscrn_SetupSpriteMode((s32) g_playerHudSpriteMode);
+            OnScreen_DrawSpriteResource(507, 0, slot->x, slot->y, slot->scaleX, slot->scaleY, 1);
+        }
+    }
+}
+
 void Player_UpdateFragTagSelection(s8 *world) {
     CGameStatus *initial_rules;
     CGameStatus *select_rules;
@@ -224,14 +276,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #endif
 #line 214
                                 if ((allPlayersView != 0) && (allPlayersView->disabled == 0)) {
-                                    Onscrn_SetupSpriteMode((s32) g_playerHudSpriteMode);
                                     allPlayersViewWidth = allPlayersView->viewportWidth;
                                     allPlayersViewHeight = allPlayersView->viewportHeight;
                                     scaled5x = allPlayersViewWidth * banner_half;
                                     scaled5y = allPlayersViewHeight * banner_half;
                                     allPlayersScaleX = allPlayersViewWidth / (f32) g_hudReferenceViewportWidth;
                                     allPlayersScaleY = allPlayersViewHeight / (f32) g_hudReferenceViewportHeight;
-                                    OnScreen_DrawSpriteResource(507, 0, (s16) (s32) ((allPlayersView->viewportX + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewportY + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY, 1);
+                                    FragTag_QueueAssignmentIcon(allPlayersView, (s16) (s32) ((allPlayersView->viewportX + scaled5x) - (allPlayersScaleX * banner_size)), (s16) (s32) ((allPlayersView->viewportY + scaled5y) - (allPlayersScaleY * banner_size)), allPlayersScaleX, allPlayersScaleY);
                                 }
 #if __SIZEOF_POINTER__ > 4
                                 GUEST_GET(player->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 1;
@@ -329,13 +380,12 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #endif
 #line 283
                 if ((rotatingView != 0) && (rotatingView->disabled == 0)) {
-                    Onscrn_SetupSpriteMode((s32) g_playerHudSpriteMode);
                     rotatingViewWidth = rotatingView->viewportWidth;
                     rotatingViewHeight = rotatingView->viewportHeight;
                     scaled_x = rotatingViewWidth * g_fragTagRotatingViewCenterScale;
                     scaled_y = rotatingViewHeight * g_fragTagRotatingViewCenterScale;
                     rotatingScaleY = rotatingViewHeight / (f32) g_hudReferenceViewportHeight;
-                    OnScreen_DrawSpriteResource(507, 0, (s16) (s32) ((rotatingView->viewportX + scaled_x) - ((rotatingViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagRotatingViewIconOffset)), (s16) (s32) ((rotatingView->viewportY + scaled_y) - (rotatingScaleY * g_fragTagRotatingViewIconOffset)), (rotatingViewWidth / (f32) g_hudReferenceViewportWidth), rotatingScaleY, 1);
+                    FragTag_QueueAssignmentIcon(rotatingView, (s16) (s32) ((rotatingView->viewportX + scaled_x) - ((rotatingViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagRotatingViewIconOffset)), (s16) (s32) ((rotatingView->viewportY + scaled_y) - (rotatingScaleY * g_fragTagRotatingViewIconOffset)), (rotatingViewWidth / (f32) g_hudReferenceViewportWidth), rotatingScaleY);
                 }
                 rules = &g_gameSettings.counters;
                 nextRotatingPosition = rules->m_FragTagPlayerPos + 1;
@@ -452,13 +502,12 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #endif
 #line 364
                 if ((chosenView != 0) && (chosenView->disabled == 0)) {
-                    Onscrn_SetupSpriteMode((s32) g_playerHudSpriteMode);
                     chosenViewWidth = chosenView->viewportWidth;
                     chosenViewHeight = chosenView->viewportHeight;
                     scaled_x4 = chosenViewWidth * g_fragTagChosenViewCenterScale;
                     scaled_y4 = chosenViewHeight * g_fragTagChosenViewCenterScale;
                     chosenScaleY = chosenViewHeight / (f32) g_hudReferenceViewportHeight;
-                    OnScreen_DrawSpriteResource(507, 0, (s16) (s32) ((chosenView->viewportX + scaled_x4) - ((chosenViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagChosenViewIconOffset)), (s16) (s32) ((chosenView->viewportY + scaled_y4) - (chosenScaleY * g_fragTagChosenViewIconOffset)), (chosenViewWidth / (f32) g_hudReferenceViewportWidth), chosenScaleY, 1);
+                    FragTag_QueueAssignmentIcon(chosenView, (s16) (s32) ((chosenView->viewportX + scaled_x4) - ((chosenViewWidth / (f32) g_hudReferenceViewportWidth) * g_fragTagChosenViewIconOffset)), (s16) (s32) ((chosenView->viewportY + scaled_y4) - (chosenScaleY * g_fragTagChosenViewIconOffset)), (chosenViewWidth / (f32) g_hudReferenceViewportWidth), chosenScaleY);
                 }
                 rules = &g_gameSettings.counters;
                 nextChosenPosition = rules->m_FragTagPlayerPos + 1;
@@ -588,14 +637,13 @@ void Player_UpdateFragTagSelection(s8 *world) {
 #endif
 #line 452
                                 if ((flippedView != 0) && (flippedView->disabled == 0)) {
-                                    Onscrn_SetupSpriteMode((s32) g_playerHudSpriteMode);
                                     flippedViewWidth = flippedView->viewportWidth;
                                     flippedViewHeight = flippedView->viewportHeight;
                                     scaled6x = flippedViewWidth * banner_half;
                                     scaled6y = flippedViewHeight * banner_half;
                                     flippedScaleX = flippedViewWidth / (f32) g_hudReferenceViewportWidth;
                                     flippedScaleY = flippedViewHeight / (f32) g_hudReferenceViewportHeight;
-                                    OnScreen_DrawSpriteResource(507, 0, (s16) (s32) ((flippedView->viewportX + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewportY + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY, 1);
+                                    FragTag_QueueAssignmentIcon(flippedView, (s16) (s32) ((flippedView->viewportX + scaled6x) - (flippedScaleX * banner_size)), (s16) (s32) ((flippedView->viewportY + scaled6y) - (flippedScaleY * banner_size)), flippedScaleX, flippedScaleY);
                                 }
 #if __SIZEOF_POINTER__ > 4
                                 GUEST_GET(flippedPlayer->profile, struct FragTagActiveProfileView *)->fragTagEnabled = 1U;

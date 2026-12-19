@@ -823,10 +823,53 @@ __attribute__((constructor)) static void install_sky_flare_tile(void) {
 static atomic_ullong g_root_seen, g_root_taken;
 static atomic_ullong g_root_stopped[0x103];
 
+/* Every opcode the root runs, calls followed, counted once per root: what the frame holds, not only the first command
+ * the extractor stops at. The stack of return points grows with the nesting. */
+static atomic_ullong g_root_ops[256];
+
+static void survey_root(const uintptr_t *root) {
+    typedef struct {
+        const uintptr_t *list;
+        size_t next;
+    } Back;
+    Back *back = NULL;
+    size_t depth = 0, capacity = 0;
+    const uintptr_t *list = root;
+    for (size_t i = 0;; i++) {
+        const uint32_t op = (uint32_t)(list[i * 2] >> 24) & 0xffu;
+        if (op == 0xDFu) {
+            if (!depth)
+                break;
+            depth--;
+            list = back[depth].list;
+            i = back[depth].next - 1;
+            continue;
+        }
+        atomic_fetch_add(&g_root_ops[op], 1);
+        if (op == 0xDEu && list[i * 2 + 1]) {
+            if (!(list[i * 2] >> 16 & 1u)) {
+                if (depth == capacity) {
+                    const size_t grown = capacity ? capacity * 2 : 16;
+                    Back *bigger = realloc(back, grown * sizeof *back);
+                    if (!bigger)
+                        break;
+                    back = bigger;
+                    capacity = grown;
+                }
+                back[depth++] = (Back){list, i + 1};
+            }
+            list = (const uintptr_t *)list[i * 2 + 1];
+            i = (size_t)-1;
+        }
+    }
+    free(back);
+}
+
 static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats) {
     (void)stats;
     if (n64c_native_world_mode != 2)
         return NULL;
+    survey_root(root);
     N64cExtractMesh mesh;
     uint32_t op = 0;
     const bool taken = n64c_extract_mesh(root, SIZE_MAX, NULL, &mesh, &op);
@@ -837,7 +880,7 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
     } else {
         atomic_fetch_add(&g_root_stopped[op < 0x103 ? op : 0], 1);
     }
-    if (seen == 1 || seen % 600 == 0) {
+    if (seen == 1 || seen % 100 == 0) {
         unsigned top = 0;
         unsigned long long top_count = 0;
         for (unsigned i = 0; i < 0x103; i++) {
@@ -849,6 +892,13 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
         }
         fprintf(stderr, "native-world: roots seen %llu taken %llu, most refusals by op 0x%x (%llu)\n", seen,
                 (unsigned long long)atomic_load(&g_root_taken), top, top_count);
+        fprintf(stderr, "native-world: ops run by the roots so far:");
+        for (unsigned i = 0; i < 256; i++) {
+            const unsigned long long c = atomic_load(&g_root_ops[i]);
+            if (c)
+                fprintf(stderr, " %02x=%llu", i, c);
+        }
+        fprintf(stderr, "\n");
     }
     return NULL;
 }

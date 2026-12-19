@@ -1,0 +1,354 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Layer 1: the deterministic match seed (com_matchspec.h) and the console commands over it. Pure data, no game, no disk. */
+#include "qcommon/com_matchspec.h"
+#include "sys/sys_public.h"
+#include "../test_check.h"
+#include <stdlib.h>
+#include <string.h>
+
+/* Only logging and platform I/O are stubbed; Com_Print is the real one. */
+void Sys_Log(const char *message) { (void)message; }
+void Sys_Free(void *memory) { free(memory); }
+void *Sys_LoadFile(const char *path, size_t maximum, size_t *size) {
+    (void)path;
+    (void)maximum;
+    *size = 0;
+    return NULL;
+}
+bool Sys_ReadFile(const char *path, void *buffer, size_t capacity, size_t *size) {
+    (void)path;
+    (void)buffer;
+    (void)capacity;
+    *size = 0;
+    return false;
+}
+bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
+    (void)path;
+    (void)buffer;
+    (void)size;
+    return false;
+}
+
+static bool same(const Com_MatchSpec *a, const Com_MatchSpec *b) {
+    return !memcmp(a, b, sizeof *a);
+}
+
+static void names(void) {
+    Test_Check(!strcmp(Com_MatchLevelName(0), "PROVING GROUNDS") && !strcmp(Com_MatchLevelName(27), "HOPELESS") &&
+                   !strcmp(Com_MatchLevelName(35), "STARLIGHT") && !Com_MatchLevelName(-1) &&
+                   !Com_MatchLevelName(COM_MATCH_LEVELS),
+               "arena names and their ends");
+    for (int i = 0; i < COM_MATCH_LEVELS; ++i) {
+        char id[8];
+        snprintf(id, sizeof id, "%d", i);
+        Test_Check(Com_MatchLevelFind(id) == i && Com_MatchLevelFind(Com_MatchLevelName(i)) == i,
+                   "every arena by id and by name");
+    }
+    Test_Check(Com_MatchLevelFind("hopeless") == 27 && Com_MatchLevelFind("The Pit") == 18 &&
+                   Com_MatchLevelFind("the_pit") == 18 && Com_MatchLevelFind("defcon-5") == 31,
+               "arena slugs");
+    Test_Check(Com_MatchLevelFind("36") < 0 && Com_MatchLevelFind("-1") < 0 && Com_MatchLevelFind("") < 0 &&
+                   Com_MatchLevelFind(NULL) < 0 && Com_MatchLevelFind("nowhere") < 0,
+               "no such arena");
+    Test_Check(Com_MatchWeaponFind("minigun") == 6 && Com_MatchWeaponFind("Cerebral Bore") == 18 &&
+                   Com_MatchWeaponFind("21") == 21 && Com_MatchWeaponFind("boomerang") == 1 &&
+                   Com_MatchWeaponFind("22") < 0 && Com_MatchWeaponFind("nothing") < 0 &&
+                   !strcmp(Com_MatchWeaponName(21), "Sentry Turret") && !Com_MatchWeaponName(22),
+               "weapons");
+    Test_Check(Com_MatchModeFind("fragtag") == 1 && Com_MatchModeFind("Blood Lust") == 2 &&
+                   Com_MatchModeFind("1") == 1 && Com_MatchModeFind("3") == 0 && Com_MatchModeFind("") == 0 &&
+                   !strcmp(Com_MatchModeName(2), "bloodlust") && !Com_MatchModeName(0),
+               "modes");
+    Test_Check(Com_MatchCharacterFind("0") == 0 && Com_MatchCharacterFind("18") == 18 &&
+                   Com_MatchCharacterFind("19") < 0 && Com_MatchCharacterFind("x") < 0,
+               "characters");
+}
+
+static void demos(void) {
+    static const int levels[] = {0, 3, 27, 1};
+    Com_MatchSpec demo;
+    for (size_t i = 0; i < COM_MATCH_DEMOS; ++i) {
+        Test_Check(Com_MatchSpecDemo(i, &demo) && demo.players == 0 && demo.bots == 2 + (int)i / 4 &&
+                       demo.map == levels[i % 4] && demo.mode == COM_MATCH_MODE_INDIVIDUAL &&
+                       Com_MatchSpecValidate(&demo, NULL, 0),
+                   "each cartridge demo is a valid spec");
+    }
+    Test_Check(!Com_MatchSpecDemo(COM_MATCH_DEMOS, &demo), "no thirteenth demo");
+    Test_Check(Com_MatchDemoCharacter(0) == 0 && Com_MatchDemoCharacter(1) == 3 && Com_MatchDemoCharacter(2) == 8 &&
+                   Com_MatchDemoCharacter(3) == 5 && Com_MatchDemoCharacter(4) == -1,
+               "demo characters");
+}
+
+static void setting(void) {
+    Com_MatchSpec spec, before;
+    char err[128];
+    Com_MatchSpecDefault(&spec);
+    Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "the default is valid");
+    before = spec;
+    Test_Check(Com_MatchSpecSet(&spec, COM_MATCH_FIELD_MAP, "hopeless", err, sizeof err) && spec.map == 27,
+               "arena by name");
+    Test_Check(Com_MatchSpecSet(&spec, COM_MATCH_FIELD_MODE, "bloodlust", err, sizeof err) && spec.mode == 2 &&
+                   Com_MatchSpecSet(&spec, COM_MATCH_FIELD_DIFFICULTY, "4", err, sizeof err) && spec.difficulty == 4 &&
+                   Com_MatchSpecSet(&spec, COM_MATCH_FIELD_MINUTES, "120", err, sizeof err) && spec.minutes == 120 &&
+                   Com_MatchSpecSet(&spec, COM_MATCH_FIELD_FRAGS, "999", err, sizeof err) && spec.frag_limit == 999 &&
+                   Com_MatchSpecSet(&spec, COM_MATCH_FIELD_TAGS, "0", err, sizeof err) && !spec.tag_limit &&
+                   Com_MatchSpecSet(&spec, COM_MATCH_FIELD_VIEWPORTS, "4", err, sizeof err) && spec.viewports == 4,
+               "scalar fields at their ends");
+    Test_Check(Com_MatchSpecSet(&spec, COM_MATCH_FIELD_WEAPONS, "grenade-launcher,cerebral-bore,minigun,razor-wind",
+                                err, sizeof err) &&
+                   spec.weapons[0] == 10 && spec.weapons[1] == 18 && spec.weapons[2] == 6 && spec.weapons[3] == 1,
+               "weapon list");
+    Test_Check(Com_MatchSpecSet(&spec, COM_MATCH_FIELD_WEAPONS, "minigun,-", err, sizeof err) && spec.weapons[0] == 6 &&
+                   spec.weapons[1] == -1 && spec.weapons[2] == 6,
+               "a short list leaves later seats alone");
+    Test_Check(Com_MatchSpecSet(&spec, COM_MATCH_FIELD_CHARACTERS, "0,3,random,18", err, sizeof err) &&
+                   spec.characters[2] == -1 && spec.characters[3] == 18,
+               "character list");
+    /* Refusals leave the spec untouched and say why. */
+    Com_MatchSpecDefault(&spec);
+    before = spec;
+    static const struct {
+        Com_MatchField field;
+        const char *value;
+        const char *why;
+    } bad[] = {
+        {COM_MATCH_FIELD_MAP, "36", "no such arena"},         {COM_MATCH_FIELD_MAP, "nowhere", "nowhere"},
+        {COM_MATCH_FIELD_MODE, "3", "no such mode"},          {COM_MATCH_FIELD_PLAYERS, "5", "players take 0 to 4"},
+        {COM_MATCH_FIELD_BOTS, "-1", "bots take 0 to 4"},     {COM_MATCH_FIELD_DIFFICULTY, "5", "difficulty"},
+        {COM_MATCH_FIELD_MINUTES, "121", "minutes"},          {COM_MATCH_FIELD_FRAGS, "1000", "limits"},
+        {COM_MATCH_FIELD_TAGS, "x", "limits"},                {COM_MATCH_FIELD_VIEWPORTS, "5", "viewports"},
+        {COM_MATCH_FIELD_WEAPONS, "minigun,nothing", "nothing"}, {COM_MATCH_FIELD_WEAPONS, "1,2,3,4,5", "weapon list"},
+        {COM_MATCH_FIELD_CHARACTERS, "0,19", "character list"}, {COM_MATCH_FIELD_CHARACTERS, "0,,1", "character list"},
+        {COM_MATCH_FIELD_MAP, "", "empty seed"},
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        err[0] = '\0';
+        Test_Check(!Com_MatchSpecSet(&spec, bad[i].field, bad[i].value, err, sizeof err) && strstr(err, bad[i].why) &&
+                       same(&spec, &before),
+                   "a bad seed is refused with its reason and changes nothing");
+    }
+    Test_Check(!Com_MatchSpecSet(&spec, COM_MATCH_FIELDS, "1", NULL, 0) && !Com_MatchSpecSet(NULL, COM_MATCH_FIELD_MAP, "1", NULL, 0) &&
+                   !Com_MatchSpecSet(&spec, COM_MATCH_FIELD_MAP, NULL, NULL, 0),
+               "no field, no spec, no value");
+}
+
+static void validating(void) {
+    Com_MatchSpec spec;
+    char err[128];
+    Com_MatchSpecDefault(&spec);
+    for (int players = 1; players <= 4; ++players) {
+        spec.players = players;
+        spec.bots = 4 - players;
+        Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "Quickplay seats 4 minus players");
+        spec.bots = 4 - players + 1;
+        Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "seat"), "one bot too many");
+    }
+    spec.players = 0;
+    for (int bots = 0; bots <= 5; ++bots) {
+        spec.bots = bots;
+        Test_Check(Com_MatchSpecValidate(&spec, NULL, 0) == (bots >= 2 && bots <= 4), "a demo seats 2 to 4 bots");
+    }
+    Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "2 to 4 bots"), "demo reason");
+    Com_MatchSpecDefault(&spec);
+    Test_Check(!Com_MatchSpecValidate(NULL, err, sizeof err), "no spec");
+#define BAD(field, value, why)                                                                                     \
+    do {                                                                                                          \
+        Com_MatchSpec copy = spec;                                                                                \
+        copy.field = value;                                                                                       \
+        err[0] = '\0';                                                                                            \
+        Test_Check(!Com_MatchSpecValidate(&copy, err, sizeof err) && strstr(err, why), "refuses " #field);       \
+    } while (0)
+    BAD(map, -1, "arena");
+    BAD(map, 36, "arena");
+    BAD(mode, 0, "mode");
+    BAD(mode, 3, "mode");
+    BAD(players, 5, "players");
+    BAD(difficulty, 5, "difficulty");
+    BAD(difficulty, -1, "difficulty");
+    BAD(minutes, 121, "minutes");
+    BAD(frag_limit, 1000, "limit");
+    BAD(tag_limit, -1, "limit");
+    BAD(viewports, 5, "viewports");
+    BAD(characters[2], 19, "seat 3 character 19");
+    BAD(characters[0], -2, "character");
+    BAD(weapons[3], 22, "seat 4 weapon 22");
+    BAD(weapons[1], -2, "weapon");
+#undef BAD
+    /* A refusal with no buffer is still a refusal. */
+    spec.map = 99;
+    Test_Check(!Com_MatchSpecValidate(&spec, NULL, 0), "no error buffer");
+}
+
+static void serialization(void) {
+    char text[256], again[256], err[128];
+    Com_MatchSpec spec, parsed;
+    Com_MatchSpecDefault(&spec);
+    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) &&
+                   !strcmp(text, "map=0 mode=1 players=1 bots=3 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,- weapons=-,-,-,-"),
+               "the default's exact bytes");
+    Test_Check(Com_MatchSpecDemo(10, &spec) && Com_MatchSpecFormat(&spec, text, sizeof text) &&
+                   !strcmp(text, "map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,- weapons=-,-,-,-"),
+               "demo 10's exact bytes");
+    /* Every arena with both modes and every player count: equal specs give equal bytes, and the text parses back. */
+    size_t checked = 0;
+    for (int map = 0; map < COM_MATCH_LEVELS; ++map)
+        for (int mode = 1; mode <= 2; ++mode)
+            for (int players = 0; players <= 4; ++players) {
+                Com_MatchSpecDefault(&spec);
+                spec.map = map;
+                spec.mode = mode;
+                spec.players = players;
+                spec.bots = players ? 4 - players : 2 + map % 3;
+                spec.difficulty = map % 5;
+                spec.minutes = map;
+                spec.frag_limit = map * 7;
+                spec.tag_limit = map * 3;
+                spec.viewports = players;
+                for (int seat = 0; seat < 4; ++seat) {
+                    spec.characters[seat] = (map + seat) % 20 - 1;
+                    spec.weapons[seat] = (map * 3 + seat) % 23 - 1;
+                }
+                Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "fixture is valid");
+                Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && Com_MatchSpecFormat(&spec, again, sizeof again) &&
+                               !strcmp(text, again),
+                           "formatting twice gives the same bytes");
+                Test_Check(Com_MatchSpecParse(&parsed, text, err, sizeof err) && same(&parsed, &spec),
+                           "the text parses back to the same spec");
+                ++checked;
+            }
+    Test_Check(checked == 360, "every arena, mode and player count");
+    /* Capacity: exact fits, one byte short is refused and leaves an empty string. */
+    Com_MatchSpecDefault(&spec);
+    size_t length = Com_MatchSpecFormat(&spec, text, sizeof text);
+    Test_Check(length && Com_MatchSpecFormat(&spec, again, length + 1) == length && !strcmp(again, text),
+               "exact capacity");
+    again[0] = 'x';
+    Test_Check(Com_MatchSpecFormat(&spec, again, length) == 0 && !again[0] && Com_MatchSpecFormat(&spec, again, 0) == 0,
+               "one byte short");
+    /* A short text names some fields only; the rest are the default's. */
+    Test_Check(Com_MatchSpecParse(&parsed, "map=hopeless  mode=bloodlust", err, sizeof err) && parsed.map == 27 &&
+                   parsed.mode == 2 && parsed.players == 1 && parsed.bots == 3,
+               "a partial text over the default");
+    Test_Check(Com_MatchSpecParse(&parsed, "", err, sizeof err) && !Com_MatchSpecParse(&parsed, NULL, err, sizeof err),
+               "an empty text is the default, no text is refused");
+    Com_MatchSpecDefault(&spec);
+    parsed = spec;
+    static const struct {
+        const char *text, *why;
+    } refused[] = {
+        {"map=1 map=2", "seed given twice"},
+        {"colour=red", "not a match seed"},
+        {"map", "not a match seed"},
+        {"map=99", "no such arena"},
+        {"players=0 bots=1", "2 to 4 bots"},
+        {"players=2 bots=3", "2 players seat 2 bots"},
+        {"weapons=a,b", "weapon list"},
+        {"mode=1 mode=2", "seed given twice"},
+    };
+    for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i) {
+        err[0] = '\0';
+        Test_Check(!Com_MatchSpecParse(&parsed, refused[i].text, err, sizeof err) && strstr(err, refused[i].why) &&
+                       same(&parsed, &spec),
+                   "a bad text is refused with its reason and changes nothing");
+    }
+}
+
+typedef struct {
+    size_t starts;
+    Com_MatchSpec last;
+    bool refuse;
+} Starts;
+static bool fake_start(void *context, const Com_MatchSpec *spec, char *err, size_t err_size) {
+    Starts *starts = context;
+    if (starts->refuse) {
+        snprintf(err, err_size, "no level data");
+        return false;
+    }
+    ++starts->starts;
+    starts->last = *spec;
+    return true;
+}
+static const char *last_line(const Com_Context *common) {
+    return common->console[(common->console_line - 1) % COM_CONSOLE_LINES];
+}
+static void line(Com_Context *common, const char *text) {
+    Test_Check(Com_CommandAppend(&common->commands, text), "queue console line");
+    Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
+}
+
+static void console(void) {
+    Com_Context common = {0};
+    Com_MatchConsole console;
+    Starts starts = {0};
+    Test_Check(Com_MatchConsoleInit(&console, &common, fake_start, &starts), "console registers");
+    Test_Check(common.commands.count == 7 && Com_CommandCompleteCount(&common.commands, "m") == 3 &&
+                   Com_CommandCompleteCount(&common.commands, "") == 7 &&
+                   strstr(Com_CommandHelp(&common.commands, "demo"), "demo"),
+               "its commands complete and carry help");
+    Com_MatchConsole second;
+    Test_Check(!Com_MatchConsoleInit(&second, &common, NULL, NULL) && common.commands.count == 7,
+               "a second console is refused and registers nothing");
+
+    line(&common, "map hopeless");
+    Test_Check(starts.starts == 1 && starts.last.map == 27 && starts.last.players == 1 && starts.last.bots == 3 &&
+                   console.spec.map == 27,
+               "map seeds and starts a Quickplay match");
+    line(&common, "mode bloodlust");
+    line(&common, "players 3");
+    Test_Check(console.spec.mode == 2 && console.spec.players == 3 && console.spec.bots == 1 && starts.starts == 1,
+               "mode and players only edit the pending spec");
+    line(&common, "bots 2");
+    Test_Check(console.spec.bots == 1 && strstr(last_line(&common), "3 players seat 1 bots"),
+               "bots that break the seat rule are refused");
+    line(&common, "weapons minigun,-,sentry-turret");
+    Test_Check(console.spec.weapons[0] == 6 && console.spec.weapons[1] == -1 && console.spec.weapons[2] == 21,
+               "weapons seat by seat");
+    line(&common, "weapons");
+    Test_Check(!strcmp(last_line(&common), "weapons: 6,-,21,-"), "weapons answers with the list");
+    line(&common, "weapons minigun,nothing");
+    Test_Check(strstr(last_line(&common), "nothing") && console.spec.weapons[0] == 6, "a bad weapon changes nothing");
+    line(&common, "matchspec");
+    Test_Check(!strcmp(last_line(&common), "map=27 mode=2 players=3 bots=1 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,- weapons=6,-,21,-"),
+               "matchspec prints the pending seed");
+
+    line(&common, "demo");
+    Test_Check(starts.starts == 2 && starts.last.players == 0 && starts.last.bots == 4 && starts.last.map == 27 &&
+                   starts.last.weapons[2] == 21 && console.spec.players == 3,
+               "demo runs the pending seed as a demo and leaves the pending spec alone");
+    line(&common, "demo 5");
+    Test_Check(starts.starts == 3 && starts.last.map == 3 && starts.last.bots == 3 && starts.last.players == 0,
+               "demo 5 is the cartridge's 3 bot Grim Retreat demo");
+    line(&common, "demo 12");
+    Test_Check(starts.starts == 3 && strstr(last_line(&common), "no such demo"), "no demo 12");
+    line(&common, "players 0");
+    Test_Check(console.spec.players == 0 && console.spec.bots == 4, "no humans leaves a demo bot count");
+    line(&common, "players 9");
+    Test_Check(strstr(last_line(&common), "players take 0 to 4") && console.spec.players == 0, "players out of range");
+    line(&common, "map");
+    Test_Check(!strcmp(last_line(&common), "map: 27 HOPELESS"), "map with no argument answers");
+    line(&common, "map 1 2");
+    Test_Check(strstr(last_line(&common), "usage") && starts.starts == 3, "too many arguments print the usage");
+    line(&common, "map nowhere");
+    Test_Check(strstr(last_line(&common), "no such arena") && console.spec.map == 27, "no such arena");
+    starts.refuse = true;
+    line(&common, "demo 1");
+    Test_Check(strstr(last_line(&common), "no level data"), "a start refusal reaches the console");
+    starts.refuse = false;
+
+    Com_MatchConsoleShutdown(&console);
+    Test_Check(common.commands.count == 0 && !Com_CommandFind(&common.commands, "map"), "shutdown unregisters them");
+    Test_Check(Com_MatchConsoleInit(&console, &common, NULL, NULL), "and they register again");
+    line(&common, "map 0");
+    Test_Check(strstr(last_line(&common), "no game is attached"), "no game attached");
+    Com_CommandBufferFree(&common.commands);
+}
+
+int main(void) {
+    names();
+    demos();
+    setting();
+    validating();
+    serialization();
+    console();
+    return 0;
+}

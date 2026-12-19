@@ -28,7 +28,7 @@ foreach(level IN LISTS harness_level_slugs)
 endforeach()
 
 add_executable(test_harness test_harness.c "${harness_dir}/harness_catalog.c" "${harness_dir}/harness_script.c"
-    "${harness_dir}/harness_stats.c")
+    "${harness_dir}/harness_stats.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_matchspec.c")
 target_include_directories(test_harness PRIVATE "${harness_dir}")
 rw_warnings(test_harness)
 add_test(NAME harness_catalog COMMAND test_harness "${harness_floors}" ${harness_default_scenarios}

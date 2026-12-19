@@ -341,6 +341,36 @@ static Captured Capture(const Com_Cvars *vars, NativeJson *document, char *why, 
     return CAPTURED;
 }
 
+/* One command of the legacy config into the document. False, with the reason printed, stops the migration. */
+static bool MigrateCommand(Com_Context *common, NativeJson *document, const Com_Command *command) {
+    if (!command->argc || strcmp(command->argv[0], "seta"))
+        return true;
+    if (command->argc != 3 || !SafeValue(command->argv[2], strlen(command->argv[2]))) {
+        Com_Print(common, "Settings migration found an invalid archived value in monkeywars.cfg.");
+        return false;
+    }
+    const char *name = command->argv[1];
+    const char *value = command->argv[2];
+    const Field *field = FindField(name);
+    if (field && Unchosen(field, value))
+        return true;
+    bool ok;
+    if (field) {
+        NativeJson *encoded = Encode(field, value);
+        if (!encoded) {
+            Say(common, "Settings migration found an invalid value for %s in monkeywars.cfg.", name);
+            return false;
+        }
+        ok = NativeJson_Set(NativeJson_Section(document, field->section), field->key, encoded);
+    } else if (Binding(name)) {
+        ok = NativeJson_Set(NativeJson_Section(document, "bindings"), name + 7, NativeJson_String(value));
+    } else {
+        ok = NativeJson_Set(NativeJson_Section(document, "archived_cvars"), name, NativeJson_String(value));
+    }
+    if (!ok)
+        Com_Print(common, "Cannot load native settings.");
+    return ok;
+}
 static bool ImportLegacy(Com_Context *common, const char *source, const char *destination)
 {
     NativeJsonText text;
@@ -365,33 +395,8 @@ static bool ImportLegacy(Com_Context *common, const char *source, const char *de
             ok = false;
             break;
         }
-        if (!command.argc || strcmp(command.argv[0], "seta"))
-            continue;
-        if (command.argc != 3 || !SafeValue(command.argv[2], strlen(command.argv[2]))) {
-            Com_Print(common, "Settings migration found an invalid archived value in monkeywars.cfg.");
-            ok = false;
-            break;
-        }
-        const char *name = command.argv[1];
-        const char *value = command.argv[2];
-        const Field *field = FindField(name);
-        if (field && Unchosen(field, value))
-            continue;
-        if (field) {
-            NativeJson *encoded = Encode(field, value);
-            if (!encoded) {
-                Say(common, "Settings migration found an invalid value for %s in monkeywars.cfg.", name);
-                ok = false;
-                break;
-            }
-            ok = NativeJson_Set(NativeJson_Section(document, field->section), field->key, encoded);
-        } else if (Binding(name)) {
-            ok = NativeJson_Set(NativeJson_Section(document, "bindings"), name + 7, NativeJson_String(value));
-        } else {
-            ok = NativeJson_Set(NativeJson_Section(document, "archived_cvars"), name, NativeJson_String(value));
-        }
-        if (!ok)
-            Com_Print(common, "Cannot load native settings.");
+        ok = MigrateCommand(common, document, &command);
+        Com_CommandRelease(&command);
     }
     NativeJson_TextFree(&text);
     if (ok) {

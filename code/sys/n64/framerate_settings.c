@@ -194,15 +194,11 @@ bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
     int requested;
     if ((old && ((old->flags & COM_CVAR_READONLY) || old->validate ||
                  !parse_unlock(old->value, &requested))) ||
-        (!old && common->cvars.count == COM_CVARS) || common->commands.count > COM_COMMANDS - 2) {
+        (!old && common->cvars.count == COM_CVARS)) {
         return false;
     }
-    for (size_t i = 0; i < common->commands.count; ++i) {
-        const char *name = common->commands.entries[i].name;
-        if (!strcmp(name, "fps_apply") || !strcmp(name, "fps_settings")) {
-            return false;
-        }
-    }
+    if (Com_CommandFind(&common->commands, "fps_apply") || Com_CommandFind(&common->commands, "fps_settings"))
+        return false;
     /* Use the common write boundary for set, seta, exec and direct callers.
      * The stateless validator never borrows the settings adapter's lifetime. */
     const char *initial = native_unlock ? (*native_unlock ? "1" : "0") :
@@ -217,8 +213,12 @@ bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
                                       .context = context, .effective = observed_unlock,
                                       .effective_known = true};
     snprintf(settings->committed, sizeof(settings->committed), "%s", var->value);
-    /* Preflight above guarantees registration; no partial command/cvar installation. */
-    (void)Com_CommandRegister(&common->commands, "fps_apply", apply_command, settings);
-    (void)Com_CommandRegister(&common->commands, "fps_settings", settings_command, settings);
+    /* The names are free (checked above); memory is the only way registration can refuse, and then none stays. */
+    if (!Com_CommandRegister(&common->commands, "fps_apply", apply_command, settings))
+        return false;
+    if (!Com_CommandRegister(&common->commands, "fps_settings", settings_command, settings)) {
+        (void)Com_CommandUnregister(&common->commands, "fps_apply");
+        return false;
+    }
     return true;
 }

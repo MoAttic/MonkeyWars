@@ -27,10 +27,8 @@ enum {
     COM_CVARS = 128,
     COM_NAME = 64,
     COM_VALUE = 128,
-    COM_COMMAND_ARGS = 16,
-    COM_COMMAND_TEXT = 256,
+    COM_COMMAND_TEXT = 256, /* one console message line or error buffer; a command and its arguments have no limit */
     COM_COMMAND_QUEUE = 8192,
-    COM_COMMANDS = 32,
     COM_CONSOLE_LINES = 32
 };
 typedef struct {
@@ -83,25 +81,52 @@ float Com_CvarNumber(const Com_Cvars *vars, const char *name);
  * variable, in registration order, NUL-terminated. Returns the length, or 0 when it does not fit. */
 size_t Com_CvarWriteArchive(const Com_Cvars *vars, char *out, size_t capacity);
 
+/* One parsed command. argv holds argc strings and a NULL after them, all in storage; Com_CommandRelease frees both.
+ * A zeroed Com_Command is an empty one that Com_CommandRelease accepts. */
 typedef struct {
     size_t argc;
-    char argv[COM_COMMAND_ARGS][COM_COMMAND_TEXT];
+    char **argv;
+    char *storage;
 } Com_Command;
 typedef void (*Com_CommandFn)(void *context, const Com_Command *command);
+/* A registered command. The name and help text are owned by the buffer. help is "" when none was given. */
 typedef struct {
-    char name[COM_NAME];
+    char *name;
+    char *help;
     Com_CommandFn function;
     void *context;
 } Com_CommandEntry;
+/* The pending command text and the registry. The registry grows as commands register and has no count limit; a zeroed
+ * buffer is empty and valid, and Com_CommandBufferFree gives its registry back. The queue text is a separate bound. */
 typedef struct {
     char text[COM_COMMAND_QUEUE];
     size_t length;
-    Com_CommandEntry entries[COM_COMMANDS];
-    size_t count;
+    Com_CommandEntry *entries;
+    size_t count, capacity;
 } Com_CommandBuffer;
+/* Splits the first command of text (up to a newline or semicolon outside quotes) into command. False, with command
+ * empty, for an unterminated quote or when memory runs out. Release a true result with Com_CommandRelease. */
 bool Com_ParseCommand(const char *text, Com_Command *command, const char **remaining);
+void Com_CommandRelease(Com_Command *command);
 bool Com_CommandRegister(Com_CommandBuffer *buffer, const char *name, Com_CommandFn function,
                          void *context);
+/* As Com_CommandRegister with a one line help text (NULL for none). False for a name that is empty, holds a space,
+ * quote, semicolon or control character, is already registered, or when memory runs out. */
+bool Com_CommandRegisterHelp(Com_CommandBuffer *buffer, const char *name, const char *help,
+                             Com_CommandFn function, void *context);
+/* Removes a command, keeping the order of the others. False when it is not registered. */
+bool Com_CommandUnregister(Com_CommandBuffer *buffer, const char *name);
+const Com_CommandEntry *Com_CommandFind(const Com_CommandBuffer *buffer, const char *name);
+/* The help text of a command, "" when it has none, NULL when it is not registered. */
+const char *Com_CommandHelp(const Com_CommandBuffer *buffer, const char *name);
+/* Prefix completion, case sensitive. Matches come in name order. */
+size_t Com_CommandCompleteCount(const Com_CommandBuffer *buffer, const char *prefix);
+const Com_CommandEntry *Com_CommandCompleteAt(const Com_CommandBuffer *buffer, const char *prefix, size_t index);
+/* Writes the longest text every match starts with (the prefix itself for no match, cut to capacity) and answers how
+ * many commands match. */
+size_t Com_CommandComplete(const Com_CommandBuffer *buffer, const char *prefix, char *common, size_t capacity);
+/* Gives the registry back and empties the buffer, queue included. */
+void Com_CommandBufferFree(Com_CommandBuffer *buffer);
 bool Com_CommandAppend(Com_CommandBuffer *buffer, const char *text);
 /* Insert before pending commands; refusal leaves the queue byte-for-byte intact. */
 bool Com_CommandPrepend(Com_CommandBuffer *buffer, const char *text);

@@ -669,6 +669,44 @@ static void test_frozen(void)
     CHECK(frozen.presents == 6 && frozen.flickers == 1, "unpaused pictures count nothing");
 }
 
+/* The harness's demos and seeds are the engine's MatchSpec: one source drives the demos and the console commands. */
+static void test_match_spec(void)
+{
+    Com_MatchSpec spec, back;
+    NativeHarnessMatch match;
+    char err[128];
+    for (size_t i = 0; i < harness_demo_count(); ++i) {
+        const HarnessDemo *d = harness_demo(i);
+        CHECK(Com_MatchSpecDemo(i, &spec) && spec.bots == d->bots && spec.map == d->level && !spec.players,
+              "demo %zu is the spec's demo", i);
+        harness_match_from_spec(&match, &spec);
+        CHECK(match.start == NATIVE_HARNESS_ATTRACT && match.bots == d->bots && match.level == d->level &&
+                  match.kind == HARNESS_DEMO_KIND && match.humans == 0,
+              "demo %zu runs as the harness's attract match", i);
+        harness_match_to_spec(&back, &match);
+        CHECK(!memcmp(&spec, &back, sizeof spec), "demo %zu survives the round trip", i);
+    }
+    /* A seed applied through the harness flags and through the spec lands in the same match. */
+    Com_MatchSpecDefault(&spec);
+    CHECK(Com_MatchSpecParse(&spec, "map=cathedral players=2 bots=2 weapons=minigun,-,shotgun chars=0,3", err, sizeof err),
+          "spec text: %s", err);
+    harness_match_from_spec(&match, &spec);
+    CHECK(match.start == NATIVE_HARNESS_QUICKPLAY && match.humans == 2 && match.level == HARNESS_LEVEL_CATHEDRAL &&
+              match.loadouts[0] == 6 && match.loadouts[1] == -1 && match.loadouts[2] == 4 && match.characters[1] == 3,
+          "a Quickplay spec seats a Quickplay match");
+    Com_MatchSpec base;
+    NativeHarnessMatch seeded;
+    Com_MatchSpecDefault(&base);
+    base.players = 2;
+    base.bots = 2;
+    harness_match_from_spec(&seeded, &base);
+    CHECK(harness_seed_apply(&seeded, HARNESS_SEED_ARENA, "cathedral", err, sizeof err) &&
+              harness_seed_apply(&seeded, HARNESS_SEED_LOADOUTS, "minigun,-,shotgun", err, sizeof err) &&
+              harness_seed_apply(&seeded, HARNESS_SEED_CHARACTERS, "0,3", err, sizeof err) &&
+              !memcmp(&seeded, &match, sizeof match),
+          "the harness flags give the spec's match");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -677,6 +715,7 @@ int main(int argc, char **argv)
     }
     test_catalog();
     test_seeds();
+    test_match_spec();
     test_stats();
     test_frozen();
     test_script();

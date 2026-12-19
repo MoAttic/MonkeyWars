@@ -2,7 +2,7 @@
 #ifndef INST_H
 #define INST_H
 /* Install module: the user tree, the user's ROM (byte order, identity), the extracted assets and
- * their MANIFEST. No SDL and no game facts: the game's facts come from its project manifest
+ * their pack.json. No SDL and no game facts: the game's facts come from its project manifest
  * (InstGame). */
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -28,7 +28,7 @@ typedef struct {
 } InstDump;
 
 typedef struct {
-    const char *game;    /* MANIFEST game name and executable name */
+    const char *game;    /* pack.json game name and executable name */
     const char *title;   /* the game as the player knows it */
     const char *product; /* the port's display name */
     const char *package; /* the distributable package name */
@@ -81,7 +81,9 @@ void inst_rom_free(InstRom *rom);
 const InstDump *inst_dump_by_id(const InstGame *game, const char *id);
 const InstDump *inst_dump_by_sha256(const InstGame *game, const char *sha256);
 
-/* ---- MANIFEST ---- */
+/* ---- pack.json ---- */
+/* The identity and file list of every extracted pack, at the pack's root. */
+#define INST_PACK_FILE "pack.json"
 #define INST_MAX_FILES 8
 typedef struct {
     char path[256];
@@ -174,12 +176,12 @@ typedef struct {
     char dir[INST_PATH];  /* the base pack directory in use */
     char cart[INST_PATH]; /* the cartridge image the game maps (resolved through the VFS) */
     const InstDump *dump;
-    bool repaired;       /* MANIFEST was rewritten from a verified cart */
+    bool repaired;       /* pack.json was rewritten from a verified cart */
     bool predistributed; /* running from <prog>/base */
     char message[512];
 } InstAssets;
-/* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, verifies MANIFEST and every file
- * in full, repairs a missing MANIFEST from a verified cart, and falls back to a valid <prog>/base.
+/* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, verifies pack.json and every file
+ * in full, repairs a missing pack.json from a verified cart, and falls back to a valid <prog>/base.
  * Data of another pack format is reported as INST_ASSETS_OLDER or INST_ASSETS_NEWER and left untouched.
  * prog may be NULL. */
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,

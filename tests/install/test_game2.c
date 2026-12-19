@@ -39,12 +39,13 @@ int main(int argc, char **argv) {
                    strstr(a.cart, "/base/rom.z64"),
                "extracted and verified");
     char manifest[INST_PATH + 16];
-    snprintf(manifest, sizeof manifest, "%s/MANIFEST", a.dir);
+    snprintf(manifest, sizeof manifest, "%s/pack.json", a.dir);
     FILE *f = fopen(manifest, "rb");
-    char text[512] = "";
-    Test_Check(f && fread(text, 1, sizeof text - 1, f) > 0, "MANIFEST");
+    char text[1024] = "";
+    Test_Check(f && fread(text, 1, sizeof text - 1, f) > 0, "pack.json");
     fclose(f);
-    Test_Check(strstr(text, "\ngame fakegame\n") && strstr(text, "\ndump fg-us "), "MANIFEST names the second game");
+    Test_Check(strstr(text, "\"game\": \"fakegame\"") && strstr(text, "\"id\": \"fg-us\""),
+               "pack.json names the second game");
     inst_rom_free(&rom);
     puts("second game: ok");
     return 0;

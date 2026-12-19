@@ -38,7 +38,7 @@ u="$WORK/extract/user"
 rm -rf -- "$WORK/extract"
 mkdir -p "$WORK/extract"
 run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-grep -Fq "file rom.z64 8388608 " "$u/base/MANIFEST"
+grep -Fq '"size": 8388608' "$u/base/pack.json"
 cmp -s "$u/base/rom.z64" "$FIXTURES/good.z64"
 [ -f "$u/logs/monkeywars.log" ]
 before=$(stat -c '%Y.%y' "$u/base/rom.z64")
@@ -46,7 +46,7 @@ run_game "$u" --verify-assets
 after=$(stat -c '%Y.%y' "$u/base/rom.z64")
 [ "$before" = "$after" ]
 run_game "$u" --rom "$FIXTURES/v64.z64" --no-dialog --extract-only
-grep -Fq "source-order z64" "$u/base/MANIFEST"
+grep -Fq '"source_order": "z64"' "$u/base/pack.json"
 
 # 3. Zipped ROMs (deflated and stored).
 for kind in zip zipstored; do
@@ -55,7 +55,7 @@ for kind in zip zipstored; do
     mkdir -p "$WORK/zip_$kind"
     run_game "$u" --rom "$FIXTURES/$kind.z64" --no-dialog --extract-only
     cmp -s "$u/base/rom.z64" "$FIXTURES/good.z64"
-    grep -Fq "source-order z64" "$u/base/MANIFEST"
+    grep -Fq '"source_order": "z64"' "$u/base/pack.json"
 done
 
 # 4. An older manifest format asks for the ROM again, and extracting it fresh keeps saves.
@@ -65,16 +65,23 @@ mkdir -p "$WORK/older"
 run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
 mkdir -p "$u/saves"
 printf 'kept save' > "$u/saves/slot1.sav"
+printf '{"format": 1}\n' > "$u/base/pack.json"
+rc=0
+err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
+[ "$rc" -eq 3 ]
+printf '%s\n' "$err" | grep -Fq "older"
+[ "$(cat "$u/base/pack.json")" = '{"format": 1}' ]
+# A text MANIFEST in place of pack.json is the earlier layout and asks for the ROM again the same way.
+rm -f -- "$u/base/pack.json"
 printf 'monkeywars-assets 1\n' > "$u/base/MANIFEST"
 rc=0
 err=$(run_game "$u" --verify-assets 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
 printf '%s\n' "$err" | grep -Fq "older"
-[ "$(cat "$u/base/MANIFEST")" = 'monkeywars-assets 1' ]
 run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
 run_game "$u" --verify-assets
 cmp -s "$u/base/rom.z64" "$FIXTURES/good.z64"
-grep -Fq "file rom.z64" "$u/base/MANIFEST"
+grep -Fq '"path": "rom.z64"' "$u/base/pack.json"
 [ "$(cat "$u/saves/slot1.sav")" = 'kept save' ]
 # An assets/ tree of an earlier build is no longer renamed.
 mkdir -p "$u/assets"
@@ -87,7 +94,7 @@ for kind in v64 n64; do
     rm -rf -- "$WORK/order_$kind"
     mkdir -p "$WORK/order_$kind"
     run_game "$u" --rom "$FIXTURES/$kind.z64" --no-dialog --extract-only
-    grep -Fq "source-order $kind" "$u/base/MANIFEST"
+    grep -Fq "\"source_order\": \"$kind\"" "$u/base/pack.json"
     cmp -s "$u/base/rom.z64" "$FIXTURES/good.z64"
 done
 
@@ -96,9 +103,9 @@ u="$WORK/damage/user"
 rm -rf -- "$WORK/damage"
 mkdir -p "$WORK/damage"
 run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-rm -f -- "$u/base/MANIFEST"
+rm -f -- "$u/base/pack.json"
 run_game "$u" --verify-assets
-[ -f "$u/base/MANIFEST" ]
+[ -f "$u/base/pack.json" ]
 # Flip a byte inside rom.z64
 printf '\377' | dd of="$u/base/rom.z64" bs=1 seek=12345 count=1 conv=notrunc 2>/dev/null
 rc=0
@@ -127,13 +134,13 @@ for point in 0 1048576 manifest rename; do
     printf '%s\n' "$err" | grep -Fq "missing"
 
     run_game "$u" --rom "$FIXTURES/alt.z64" --no-dialog --extract-only
-    old_man=$(cat "$u/base/MANIFEST")
+    old_man=$(cat "$u/base/pack.json")
     rc=0
     RAGE_INSTALL_FAIL_AFTER="$point" SDL_VIDEODRIVER=offscreen \
         "$BINARY" --user-dir "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only >/dev/null 2>&1 || rc=$?
     [ "$rc" -eq 9 ]
     run_game "$u" --verify-assets
-    [ "$(cat "$u/base/MANIFEST")" = "$old_man" ]
+    [ "$(cat "$u/base/pack.json")" = "$old_man" ]
 done
 
 # 8. Newer manifest format refuses.
@@ -141,7 +148,7 @@ u="$WORK/newer/user"
 rm -rf -- "$WORK/newer"
 mkdir -p "$WORK/newer"
 run_game "$u" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-printf 'monkeywars-assets 99\n' > "$u/base/MANIFEST"
+printf '{"format": 99}\n' > "$u/base/pack.json"
 rc=0
 err=$(run_game "$u" --no-dialog 2>&1) || rc=$?
 [ "$rc" -eq 3 ]
@@ -195,13 +202,13 @@ ln "$BINARY" "$WORK/tree/prog/$(basename "$BINARY")" 2>/dev/null || cp -- "$BINA
 : > "$WORK/tree/prog/portable.txt"
 XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen \
     "$WORK/tree/prog/$(basename "$BINARY")" --rom "$FIXTURES/good.z64" --no-dialog --extract-only
-[ -f "$WORK/tree/prog/user/base/MANIFEST" ]
+[ -f "$WORK/tree/prog/user/base/pack.json" ]
 
 # RECOMPLAUNCHER_DATA overrides portable.txt and XDG, accepts --rom=PATH, and prepares cache/logs/saves/config.
 rm -rf -- "$WORK/tree/prog/user" "$WORK/tree/prog/base"
 RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" XDG_DATA_HOME="$WORK/tree/xdg" SDL_VIDEODRIVER=offscreen \
     "$WORK/tree/prog/$(basename "$BINARY")" "--rom=$FIXTURES/good.z64" --no-dialog --extract-only
-[ -f "$WORK/tree/rldata/base/MANIFEST" ]
+[ -f "$WORK/tree/rldata/base/pack.json" ]
 [ -d "$WORK/tree/rldata/cache" ]
 [ -d "$WORK/tree/rldata/logs" ]
 [ -d "$WORK/tree/rldata/saves" ]
@@ -213,7 +220,7 @@ RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" XDG_DATA_HOME="$WORK/tr
 RECOMPLAUNCHER=1 RECOMPLAUNCHER_DATA="$WORK/tree/rldata" SDL_VIDEODRIVER=offscreen \
     "$WORK/tree/prog/$(basename "$BINARY")" "--user-dir=$WORK/tree/clioverride" "--rom=$FIXTURES/good.z64" \
     --no-dialog --extract-only
-[ -f "$WORK/tree/clioverride/base/MANIFEST" ]
+[ -f "$WORK/tree/clioverride/base/pack.json" ]
 [ -d "$WORK/tree/clioverride/cache" ]
 
 # 12. Command line parsing and --version.

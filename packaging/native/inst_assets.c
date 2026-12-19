@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The base pack: the startup check (DESIGN 3) and the atomic extraction (DESIGN 5.2) of <user>/base. Format 1
- * has one product, the verified big-endian cartridge image rom.z64; the MANIFEST lists every file so more
+ * has one product, the verified big-endian cartridge image rom.z64; pack.json lists every file so more
  * extracted archives can join it. The cartridge path the game boots from is resolved through the VFS. */
 #define _XOPEN_SOURCE 700
 #include "qcommon/com_fs.h"
@@ -115,6 +115,34 @@ static int write_product(const char *path, const uint8_t *bytes, size_t size) {
     return -1;
 }
 
+/* The gaps between payloads: the tables and padding the payload files leave out, one file per media folder. */
+#define INST_TABLES_FILE "tables.bin"
+
+/* Payload files are named by kind and by their number among the files of that kind in cartridge order:
+ * <folder>/<kind>/<number>.bin. The number is derived from the tables, so no offset is spelled in a name. */
+typedef struct {
+    const char *kind[16];
+    size_t count[16], kinds;
+} InstKinds;
+
+/* The next number of a kind, (size_t)-1 when there are more kinds than the table holds. */
+static size_t next_ordinal(InstKinds *kinds, const char *kind) {
+    for (size_t i = 0; i < kinds->kinds; ++i)
+        if (!strcmp(kinds->kind[i], kind))
+            return kinds->count[i]++;
+    if (kinds->kinds == sizeof kinds->kind / sizeof *kinds->kind)
+        return (size_t)-1;
+    kinds->kind[kinds->kinds] = kind;
+    kinds->count[kinds->kinds] = 1;
+    kinds->kinds++;
+    return 0;
+}
+
+static int payload_path(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal) {
+    int n = snprintf(out, capacity, "%s/%s/%04zu.bin", folder, kind, ordinal);
+    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
 static const char *media_dir(const InstPackSlice *slice) {
     if (!strcmp(slice->name, "graphics"))
         return "textures";
@@ -128,8 +156,9 @@ static const char *media_dir(const InstPackSlice *slice) {
 static int media_files(const char *dir, const InstPackSlice *slice, const uint8_t *src, uint8_t *dst) {
     char folder[INST_PATH], index_path[INST_PATH];
     if (join(folder, sizeof folder, dir, media_dir(slice)) ||
-        join(index_path, sizeof index_path, folder, "index") || (src && mkdir(folder, 0755)))
+        join(index_path, sizeof index_path, folder, INST_TABLES_FILE) || (src && mkdir(folder, 0755)))
         return -1;
+    InstKinds kinds = {0};
     size_t available = slice->size, count, pos = 0, used = 0;
     uint8_t *index = src ? malloc(available) : read_all(index_path, available, &available);
     if (!index)
@@ -152,12 +181,14 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
         used += gap;
         if (i == count)
             break;
-        char leaf[40], path[INST_PATH];
-        snprintf(leaf, sizeof leaf, "%08x.%s", (unsigned)next, list[i].kind);
-        if (join(path, sizeof path, folder, leaf))
+        char path[INST_PATH];
+        size_t ordinal = next_ordinal(&kinds, list[i].kind);
+        if (ordinal == (size_t)-1 || payload_path(path, sizeof path, folder, list[i].kind, ordinal))
             goto done;
         if (src) {
-            if (write_product(path, src + next, list[i].size))
+            char kind_dir[INST_PATH];
+            if (join(kind_dir, sizeof kind_dir, folder, list[i].kind) ||
+                (mkdir(kind_dir, 0755) && errno != EEXIST) || write_product(path, src + next, list[i].size))
                 goto done;
         } else {
             size_t size;
@@ -230,8 +261,9 @@ int inst_pack_extract_slices(const InstRom *rom, const char *stage, const InstPa
 /* One run of a member's bytes: bytes of the member's index file (a gap between payloads), or one payload file. */
 typedef struct {
     size_t start, size;
-    size_t gap; /* where in the index file the gap's bytes begin */
-    const char *kind; /* the payload file's extension, NULL for a gap */
+    size_t gap; /* where in the tables file the gap's bytes begin */
+    const char *kind; /* the payload file's kind folder, NULL for a gap */
+    size_t ordinal;   /* the payload file's number among its kind */
 } InstPackSegment;
 
 /* A member's bytes live on disk and are read when asked for: a whole file (path), or the gaps of an index file with
@@ -269,8 +301,7 @@ void inst_pack_close(InstPack *pack) {
 }
 
 static int segment_path(char *out, size_t capacity, const InstPackMember *member, const InstPackSegment *segment) {
-    int n = snprintf(out, capacity, "%s/%08x.%s", member->path, (unsigned)segment->start, segment->kind);
-    return n < 0 || (size_t)n >= capacity ? -1 : 0;
+    return payload_path(out, capacity, member->path, segment->kind, segment->ordinal);
 }
 
 #ifndef _WIN32
@@ -411,8 +442,9 @@ static int member_file(const char *path, size_t size, InstPackMember *member) {
 static int member_media(const char *dir, const InstPackSlice *slice, InstPackMember *member) {
     char index_path[INST_PATH];
     if (join(member->path, sizeof member->path, dir, media_dir(slice)) ||
-        join(index_path, sizeof index_path, member->path, "index"))
+        join(index_path, sizeof index_path, member->path, INST_TABLES_FILE))
         return -1;
+    InstKinds kinds = {0};
     size_t available = slice->size, count = 0, pos = 0, used = 0;
     member->index = read_all(index_path, available, &available);
     if (!member->index)
@@ -430,13 +462,16 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
         if (next < pos || gap > available - used)
             goto done;
         if (gap) {
-            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL};
+            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0};
             used += gap;
         }
         if (i == count)
             break;
         struct stat st;
-        InstPackSegment payload = {next, list[i].size, 0, list[i].kind};
+        size_t ordinal = next_ordinal(&kinds, list[i].kind);
+        if (ordinal == (size_t)-1)
+            goto done;
+        InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinal};
         char path[INST_PATH];
         if (segment_path(path, sizeof path, member, &payload) || stat(path, &st) || !S_ISREG(st.st_mode) ||
             (uint64_t)st.st_size != list[i].size)
@@ -914,7 +949,7 @@ int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const cha
 
 InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir) {
     char path[INST_PATH];
-    if (join(path, sizeof path, dir, "MANIFEST"))
+    if (join(path, sizeof path, dir, INST_PACK_FILE))
         return NULL;
     size_t bytes;
     uint8_t *text = read_all(path, 4096, &bytes);
@@ -1196,12 +1231,12 @@ static void manifest_for(InstManifest *m, const InstGame *game, const InstDump *
     snprintf(m->files[0].sha256, sizeof m->files[0].sha256, "%s", cart_sha256);
 }
 
-/* MANIFEST written next to the products: <dir>/MANIFEST.tmp, synced, renamed, directory synced. */
+/* pack.json written next to the products: <dir>/pack.json.tmp, synced, renamed, directory synced. */
 static int write_manifest(const char *dir, const InstManifest *m) {
     char text[4096], tmp[INST_PATH], path[INST_PATH];
     size_t len = inst_manifest_format(m, text, sizeof text);
-    if (!len || join(tmp, sizeof tmp, dir, "MANIFEST.tmp") ||
-        join(path, sizeof path, dir, "MANIFEST"))
+    if (!len || join(tmp, sizeof tmp, dir, INST_PACK_FILE ".tmp") ||
+        join(path, sizeof path, dir, INST_PACK_FILE))
         return -1;
     (void)remove(tmp);
     if (write_file(tmp, (const uint8_t *)text, len, NULL, false) || rename(tmp, path))
@@ -1223,10 +1258,18 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
     if (!is_dir(dir))
         return set(a, INST_ASSETS_MISSING, "no extracted game data");
     char path[INST_PATH];
-    if (join(path, sizeof path, dir, "MANIFEST"))
+    if (join(path, sizeof path, dir, INST_PACK_FILE))
         return set(a, INST_ASSETS_IO, "path too long");
     size_t size = 0;
     uint8_t *text = read_all(path, 65536, &size);
+    if (!text && access(path, F_OK)) {
+        /* no pack.json: data an older build extracted holds a MANIFEST text file instead */
+        char old[INST_PATH];
+        if (!join(old, sizeof old, dir, "MANIFEST") && !access(old, F_OK))
+            return set(a, INST_ASSETS_OLDER,
+                       "the game data was extracted by an older version. Choose your ROM again to extract it fresh. "
+                       "Your saves and settings are kept");
+    }
     InstManifest m;
     bool had_text = text != NULL;
     bool parsed = had_text && !inst_manifest_parse((const char *)text, &m);
@@ -1241,7 +1284,7 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
         parsed && !strcmp(m.game, game->game) ? inst_dump_by_id(game, m.dump) : NULL;
     if (parsed && (!dump || !dump->supported || strcmp(dump->sha256, m.dump_sha256)))
         return set(a, INST_ASSETS_DAMAGED, "the game data names a dump this version cannot run");
-    /* No usable MANIFEST, or one without the cart product: repair from a verified cart. */
+    /* No usable pack.json, or one without the cart product: repair from a verified cart. */
     char name[300];
     const InstFile *cart = NULL;
     for (size_t i = 0; parsed && i < m.file_count; i++) {

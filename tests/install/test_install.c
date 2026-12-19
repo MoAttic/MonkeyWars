@@ -292,7 +292,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
                "legacy profile");
     spit(path(user, "packs/ROMS"), "us-rev1\n");
     size_t bytes;
-    uint8_t *input = slurp(path(stage, "MANIFEST"), &bytes);
+    uint8_t *input = slurp(path(stage, "pack.json"), &bytes);
     InstManifest manifest;
     Test_Check(!inst_manifest_parse((char *)input, &manifest), "read source manifest");
     free(input);
@@ -305,7 +305,7 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     InstFile files[INST_MAX_FILES];
     Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files) &&
                    inst_manifest_format(&manifest, text, sizeof text), "legacy flat pack");
-    spit(path(old, "MANIFEST"), text);
+    spit(path(old, "pack.json"), text);
     Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
     InstPack *source = inst_layout_open(game, user, rom->dump);
     InstPack *target = inst_layout_open(game, base, rom->dump);
@@ -314,7 +314,8 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
     inst_pack_close(source);
     inst_pack_close(target);
     Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
-    Test_Check(!access(path(base, "packs/us-rev1/world/0000006c.texture"), F_OK), "world texture");
+    Test_Check(!access(path(base, "packs/us-rev1/world/texture/0000.bin"), F_OK), "world texture");
+    Test_Check(!access(path(base, "packs/us-rev1/world/tables.bin"), F_OK), "world tables");
 }
 
 static void extracted_slices(void) {
@@ -401,12 +402,12 @@ static void extracted_slices(void) {
 #endif
     legacy_media(&game, &rom, pack, stage);
     inst_pack_close(pack);
-    Test_Check(!access(path(stage, "textures/00000070.pixels"), F_OK) &&
-                   !access(path(stage, "audio/000000f0.sequence"), F_OK) &&
-                   !access(path(stage, "audio/00000090.pcm16"), F_OK), "individual payloads");
-    spit(path(stage, "audio/00000090.pcm16"), "xxxx");
+    Test_Check(!access(path(stage, "textures/pixels/0000.bin"), F_OK) &&
+                   !access(path(stage, "audio/sequence/0000.bin"), F_OK) &&
+                   !access(path(stage, "audio/pcm16/0000.bin"), F_OK), "individual payloads");
+    spit(path(stage, "audio/pcm16/0000.bin"), "xxxx");
     Test_Check(!inst_ragewars_pack_open(&game, stage), "reject a same-length wave substitution");
-    Test_Check(!remove(path(stage, "textures/00000070.pixels")) &&
+    Test_Check(!remove(path(stage, "textures/pixels/0000.bin")) &&
                    !inst_ragewars_pack_open(&game, stage), "reject a missing texture");
     inst_rom_free(&rom);
 }
@@ -873,38 +874,30 @@ static void title_image(void) {
 
 static void manifest(void) {
     InstManifest m;
-    const char *text = "monkeywars-assets 2\ngame monkeywars\ndump us-rev1 "
-                       "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n"
-                       "source-order v64\nextracted 2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\n"
-                       "file rom.z64 8388608 "
-                       "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n";
+    const char *text = "{\n  \"format\": 2,\n  \"game\": \"monkeywars\",\n  \"dump\": {\"id\": \"us-rev1\", \"sha256\": "
+                       "\"5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\"},\n"
+                       "  \"source_order\": \"v64\",\n  \"extracted\": \"2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\",\n"
+                       "  \"files\": [\n    {\"path\": \"rom.z64\", \"size\": 8388608, \"sha256\": "
+                       "\"5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\"}\n  ]\n}\n";
     Test_Check(!inst_manifest_parse(text, &m) && m.format == INST_FORMAT && m.file_count == 1 &&
                    m.files[0].size == 8388608 && !strcmp(m.source_order, "v64") &&
                    !strcmp(m.extracted, "2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3"),
                "design example parses");
     char out[2048];
     Test_Check(inst_manifest_format(&m, out, sizeof out) && !strcmp(out, text), "round trip");
-    Test_Check(!inst_manifest_parse("monkeywars-assets 99\nanything at all\n", &m) &&
-                   m.format == 99,
+    Test_Check(!inst_manifest_parse("{\"format\": 99, \"anything\": at all}", &m) && m.format == 99,
                "newer format is reported, not parsed");
-    Test_Check(!inst_manifest_parse("monkeywars-assets 1\nanything at all\n", &m) && m.format == 1 && !m.file_count,
+    Test_Check(!inst_manifest_parse("{\"format\": 1, \"anything\": at all}", &m) && m.format == 1 && !m.file_count,
                "older format is reported, not parsed");
     static const char *const bad[] = {
         "",
         "game monkeywars\n",
-        "monkeywars-assets 2\ngame monkeywars\n",
-        "monkeywars-assets 2\ngame monkeywars\ndump x 12\n",
-        "monkeywars-assets 2\ngame monkeywars\ndump x "
-        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nfile ../x 1 "
-        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n",
-        "monkeywars-assets 2\ngame monkeywars\ndump x "
-        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nfile /etc/x 1 "
-        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n",
-        "monkeywars-assets 2\ngame monkeywars\ndump x "
-        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nmystery line\n",
+        "{\"format\": 2, \"game\": \"monkeywars\"}",
+        "{\"format\": 2, \"game\": \"monkeywars\", \"dump\": {\"id\": \"x\"}}",
+        "{\"format\": 2, \"mystery\": 1}",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
-        Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed MANIFEST refused");
+        Test_Check(inst_manifest_parse(bad[i], &m) == -1, "malformed pack.json refused");
     Test_Check(inst_safe_path("archives/a.z64") && !inst_safe_path("a/../b") &&
                    !inst_safe_path("a//b") && !inst_safe_path("./a") && !inst_safe_path("a/") &&
                    !inst_safe_path("a\\b"),
@@ -1050,15 +1043,21 @@ static void legacy(void) {
                    !access(path(user, "assets/MANIFEST"), F_OK),
                "the assets tree of an earlier build is left alone");
     char older[300];
-    snprintf(older, sizeof older, "monkeywars-assets %d\ngame %s\n", INST_FORMAT - 1, inst_game.game);
-    spit(path(dir, "MANIFEST"), older);
+    snprintf(older, sizeof older, "{\"format\": %d, \"game\": \"%s\"}\n", INST_FORMAT - 1, inst_game.game);
+    spit(path(dir, "pack.json"), older);
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OLDER &&
                    strstr(a.message, "Choose your ROM again") && strstr(a.message, "saves and settings are kept"),
                "an older format asks for the ROM again");
     size_t size;
-    uint8_t *kept = slurp(path(dir, "MANIFEST"), &size);
-    Test_Check(!strcmp((char *)kept, older), "the older MANIFEST is untouched");
+    uint8_t *kept = slurp(path(dir, "pack.json"), &size);
+    Test_Check(!strcmp((char *)kept, older), "the older pack.json is untouched");
     free(kept);
+    /* a text MANIFEST in place of pack.json is the earlier layout */
+    Test_Check(!remove(path(dir, "pack.json")), "remove pack.json");
+    spit(path(dir, "MANIFEST"), "monkeywars-assets 1\ngame x\n");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OLDER &&
+                   !access(path(dir, "MANIFEST"), F_OK) && access(path(dir, "pack.json"), F_OK),
+               "a text MANIFEST asks for the ROM again and is not converted");
     Test_Check(!access(path(dir, "rom.z64"), F_OK), "the older data files are untouched");
     /* the ROM supplied again extracts it fresh */
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
@@ -1112,15 +1111,15 @@ static void assets(void) {
     uint8_t *cart = slurp(a.cart, &size);
     Test_Check(size == rom.size && !memcmp(cart, rom.bytes, size), "cart is the normalised image");
     free(cart);
-    uint8_t *text = slurp(path(a.dir, "MANIFEST"), &size);
-    Test_Check(strstr((char *)text, "source-order v64\n") != NULL, "source order recorded");
+    uint8_t *text = slurp(path(a.dir, "pack.json"), &size);
+    Test_Check(strstr((char *)text, "\"source_order\": \"v64\"") != NULL, "source order recorded");
     free(text);
-    /* repair: a missing MANIFEST is rewritten from the verified cart */
-    Test_Check(!remove(path(a.dir, "MANIFEST")), "remove MANIFEST");
+    /* repair: a missing pack.json is rewritten from the verified cart */
+    Test_Check(!remove(path(a.dir, "pack.json")), "remove pack.json");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && a.repaired,
-               "MANIFEST repaired");
+               "pack.json repaired");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired,
-               "repaired MANIFEST verifies");
+               "repaired pack.json verifies");
     /* damage: one flipped byte */
     FILE *f = fopen(a.cart, "r+b");
     Test_Check(f && !fseek(f, 4096, SEEK_SET), "open cart");
@@ -1148,10 +1147,10 @@ static void assets(void) {
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK,
                "old tree restored");
     /* newer format: refused, files untouched */
-    spit(path(a.dir, "MANIFEST"), "monkeywars-assets 99\nfuture\n");
+    spit(path(a.dir, "pack.json"), "{\"format\": 99, \"future\": true}\n");
     Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_NEWER, "newer refused");
-    text = slurp(path(a.dir, "MANIFEST"), &size);
-    Test_Check(!strcmp((char *)text, "monkeywars-assets 99\nfuture\n"), "newer MANIFEST untouched");
+    text = slurp(path(a.dir, "pack.json"), &size);
+    Test_Check(!strcmp((char *)text, "{\"format\": 99, \"future\": true}\n"), "newer pack.json untouched");
     free(text);
     /* only a supported dump extracts */
     InstRom pal;

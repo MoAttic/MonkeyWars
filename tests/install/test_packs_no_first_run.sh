@@ -32,7 +32,7 @@ mkdir -p "$c1"
 HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" --rom "$ROM" --extract-only --no-dialog
 [ -f "$c1/user/packs/ROMS" ]
-[ -f "$c1/user/packs/us-rev1/MANIFEST" ]
+[ -f "$c1/user/packs/us-rev1/pack.json" ]
 [ ! -e "$c1/user/base" ]
 
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \

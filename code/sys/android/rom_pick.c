@@ -71,7 +71,7 @@ bool RomPick_Init(RomPick *pick, const InstGame *game, const char *storage) {
     char manifest[INST_PATH];
     pick->existing_install =
         inst_layout_exists(pick->user) ||
-        (snprintf(manifest, sizeof manifest, "%s/base/MANIFEST", pick->user) < (int)sizeof manifest &&
+        (snprintf(manifest, sizeof manifest, "%s/base/" INST_PACK_FILE, pick->user) < (int)sizeof manifest &&
          SDL_GetPathInfo(manifest, NULL));
     refresh_icon_state(pick);
 

@@ -96,7 +96,7 @@ int rage_game_main(int argc, char **argv) {
         assert(rom_pick_calls == 0);
         snprintf(check_path, sizeof check_path, "%s/packs/ROMS", resolved);
         assert(SDL_GetPathInfo(check_path, &info) && info.size > 0);
-        snprintf(check_path, sizeof check_path, "%s/packs/us-rev1/MANIFEST", resolved);
+        snprintf(check_path, sizeof check_path, "%s/packs/us-rev1/pack.json", resolved);
         assert(SDL_GetPathInfo(check_path, &info) && info.size > 0);
         snprintf(check_path, sizeof check_path, "%s/packs/us-rev1/boot", resolved);
         assert(SDL_GetPathInfo(check_path, &info) && info.size == 11);

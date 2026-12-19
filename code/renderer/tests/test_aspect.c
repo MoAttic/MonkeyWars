@@ -86,6 +86,7 @@ static bool square(uint32_t w, uint32_t h, bool use_viewport, R_Viewport design_
     double px, py;
     pixel_scale(pass->projection.matrix, vw, vh, &px, &py);
     R_NativeBuildRelease(&build);
+    R_Free(&list);
     return px > 0.0 && fabs(px / py - 1.0) < 1e-4;
 }
 
@@ -129,6 +130,7 @@ static bool framed(uint32_t w, uint32_t h, bool with_viewport) {
     double px, py;
     pixel_scale(pass->projection.matrix, pass->viewport.width, pass->viewport.height, &px, &py);
     R_NativeBuildRelease(&build);
+    R_Free(&list);
     return vp_ok && sc_ok && px > 0.0 && fabs(px / py - 1.0) < 1e-4;
 }
 

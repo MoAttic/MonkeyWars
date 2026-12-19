@@ -187,6 +187,42 @@ static void textured_triangle_asks_the_resolver(void)
     check(!n64c_extract_mesh(l.words, l.count, NULL, &mesh, &refused_op) && refused_op == 0x101, "no resolver refuses a textured list");
 }
 
+/* The one G_MODIFYVTX the walker leaves in a list sets the texture coordinates of a loaded vertex. */
+static void modify_vertex_sets_texture_coordinates(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL};
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
+    vertex(verts + 16, 10, 0, 0, 256, 0, 255, 255, 255, 255);
+    vertex(verts + 32, 0, 10, 0, 0, 256, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC121824u, 0xFF33FFFFu);
+    emit(&l, 0xF5000000u, 0);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x02000000u | 0x14u << 16 | 1u * 2u, 512u << 16 | 128u); /* slot 1: s 512, t 128 */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    N64cExtractMesh mesh;
+    check(n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op) && mesh.count == 1,
+          "a list with a modify vertex extracts");
+    if (mesh.count == 1)
+        check(fabsf(mesh.draws[0]->vertices[1].uv[0] - 2.0f) < 0.01f && fabsf(mesh.draws[0]->vertices[1].uv[1] - 0.5f) < 0.01f,
+              "the modify vertex replaces the texture coordinates of its slot");
+    n64c_extract_mesh_free(&mesh);
+    List bad = {0};
+    emit(&bad, 0x02000000u | 0x10u << 16 | 2u, 0xFFFFFFFFu); /* a colour form the walker should have turned into a load */
+    emit(&bad, 0xDF000000u, 0);
+    check(!n64c_extract_mesh(bad.words, bad.count, NULL, &mesh, &refused_op) && refused_op == 0x02,
+          "a modify vertex of another kind is refused by opcode");
+}
+
 static void lists_it_does_not_model_are_refused(void)
 {
     int32_t proj[16], mv[16];
@@ -295,6 +331,7 @@ int main(void)
     flat_triangle_becomes_one_draw();
     state_change_splits_the_draw();
     textured_triangle_asks_the_resolver();
+    modify_vertex_sets_texture_coordinates();
     lists_it_does_not_model_are_refused();
     calls_into_other_lists_are_followed();
     a_thousand_triangles_have_no_cap();

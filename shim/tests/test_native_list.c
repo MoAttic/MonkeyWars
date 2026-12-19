@@ -83,19 +83,22 @@ int main(void) {
     check(list.items == NULL && list.count == 0, "free leaves the list empty");
 
     /* A branch does not return: the draw after it is never read. A second fill reuses the colour of the first. */
-    uintptr_t branched[8], target[8];
+    uintptr_t branched[8], target[12];
     memset(branched, 0, sizeof branched);
     memset(target, 0, sizeof target);
     put_color(target, 0, 1, 2, 3, 4);
     put_rect(target, 1, 1, 1, 2, 2);
-    put_rect(target, 2, 3, 3, 4, 4);
-    put(target, 3, (uintptr_t)OP_ENDDL << 24, 0);
+    put_rect(target, 2, 3, 3, 4, 4); /* no colour of its own: dropped, as the interpreter drops it */
+    put_color(target, 3, 5, 6, 7, 8);
+    put_rect(target, 4, 5, 5, 6, 6);
+    put(target, 5, (uintptr_t)OP_ENDDL << 24, 0);
     put(branched, 0, (uintptr_t)OP_DL << 24 | 1u << 16, (uintptr_t)target);
     put_draw(branched, 1, 9);
     put(branched, 2, (uintptr_t)OP_ENDDL << 24, 0);
     memset(&list, 0, sizeof list);
-    check(n64c_native_list_walk(branched, &list) && list.count == 2 && list.items[1].r == 1 && list.items[1].left == 3,
-          "a branch does not return and a colour holds for the fills after it");
+    check(n64c_native_list_walk(branched, &list) && list.count == 2 && list.items[0].r == 1 && list.items[1].r == 5 &&
+              list.items[1].left == 5 && list.malformed == 1,
+          "a branch does not return and a colour serves one rectangle");
     n64c_native_list_free(&list);
 
     /* A rectangle with no colour before it, a part out of order, and a packet cut short make no item. */

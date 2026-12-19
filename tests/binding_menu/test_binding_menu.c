@@ -1122,7 +1122,7 @@ int n64c_game_main(int argc, char **argv) {
     (void)argv;
     ++games;
     In_BindingMenu *menu = registered_context;
-    N64cBinds prior, requested;
+    N64cBinds prior = {0}, requested;
     check(menu && registered_load(menu, &prior), "entry context alive inside game");
     requested = prior;
     requested.player[1].slot[N64C_ACT_A][0] = (N64cBind){N64C_BIND_KEY, 0, SDL_SCANCODE_Y};

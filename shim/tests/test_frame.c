@@ -312,6 +312,12 @@ bool n64c_native_host_sizes(N64cNativeHost *f,uint32_t *ww,uint32_t *wh,uint32_t
     *ww=realized_w;*wh=realized_h;*rw=realized_render_w;*rh=realized_render_h;
     return true;
 }
+void n64c_native_host_target(N64cNativeHost *f,uint32_t *w,uint32_t *h)
+{
+    CHECK(f==HOST);
+    if (w) *w=realized_render_w;
+    if (h) *h=realized_render_h;
+}
 bool n64c_native_host_max_dimensions(N64cNativeHost *f,uint32_t *mw,uint32_t *mh)
 {
     CHECK(f==HOST);

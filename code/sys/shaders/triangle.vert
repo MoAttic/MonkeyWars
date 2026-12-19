@@ -18,7 +18,11 @@ void main() {
     vertex_uv = uv;
     float ndc_depth = clip.w != 0.0 ? clip.z / clip.w : clip.z;
     vertex_depth = ndc_depth;
-    if (camera.fog_params.w > 0.5) {
+    if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5) {
+        /* Vertex factor fog: the vertex alpha is the factor and the surface draws opaque. */
+        vertex_fog = clamp(color.a, 0.0, 1.0);
+        vertex_color.a = 1.0;
+    } else if (camera.fog_params.w > 0.5) {
         float span = max(camera.fog_params.y - camera.fog_params.x, 1e-6);
         vertex_fog = clamp((ndc_depth - camera.fog_params.x) / span, 0.0, 1.0);
     } else {

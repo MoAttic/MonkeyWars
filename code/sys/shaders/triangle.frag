@@ -11,8 +11,19 @@ layout(set = 3, binding = 0, std140) uniform Material {
     vec4 combiner;
 } material;
 layout(location = 0) out vec4 output_color;
+/* The N64's three point filter, as the interpreter has it. The sampler is by point when this runs. */
+vec4 three_point_tap(vec2 coord, vec2 off, vec2 size) { return texture(color_texture, coord - off / size); }
+vec4 filter3point(vec2 coord) {
+    vec2 size = vec2(textureSize(color_texture, 0));
+    vec2 offset = fract(coord * size - vec2(0.5));
+    offset -= step(1.0, offset.x + offset.y);
+    vec4 c0 = three_point_tap(coord, offset, size);
+    vec4 c1 = three_point_tap(coord, vec2(offset.x - sign(offset.x), offset.y), size);
+    vec4 c2 = three_point_tap(coord, vec2(offset.x, offset.y - sign(offset.y)), size);
+    return c0 + abs(offset.x) * (c1 - c0) + abs(offset.y) * (c2 - c0);
+}
 void main() {
-    vec4 tex = texture(color_texture, vertex_uv);
+    vec4 tex = material.combiner.y > 0.5 ? filter3point(vertex_uv) : texture(color_texture, vertex_uv);
     vec4 shaded;
     if (material.combiner.x < 0.5) {
         shaded = tex * vertex_color;

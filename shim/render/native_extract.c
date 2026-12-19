@@ -54,6 +54,7 @@ typedef struct {
 typedef struct {
     uint32_t mode;
     int rgb_src, alpha_src; /* what fills the vertex colour rgb and alpha */
+    int alpha_mul;          /* a second constant the alpha is multiplied by (a second cycle), SRC_ONE when none */
 } Combiner;
 
 typedef struct {
@@ -271,8 +272,14 @@ static bool combiner_of(const Ex *e, Combiner *out)
     const bool same = a0 == a1 && b0 == b1 && c0 == c1 && d0 == d1 && aa0 == aa1 && ab0 == ab1 && ac0 == ac1 && ad0 == ad1;
     const bool rgb_cancels = (a1 == b1 && a1 <= 6u) || (a1 >= 8u && b1 >= 8u);
     const bool passes = rgb_cancels && d1 == 0u && aa1 == ab1 && ad1 == 0u;
-    if (!same && !passes)
+    /* A second cycle that passes the rgb and multiplies the first cycle's alpha by a constant: (COMBINED - 0) * C + 0
+     * with C the shade, primitive or environment alpha. */
+    const bool multiplies = rgb_cancels && d1 == 0u && aa1 == 0u && ab1 == 7u && ad1 == 7u && ac1 >= 3u && ac1 <= 5u;
+    if (!same && !passes && !multiplies)
         return false;
+    out->alpha_mul = SRC_ONE;
+    if (!same && !passes)
+        out->alpha_mul = src_of(ac1, 'c', true);
     Reduced rgb, al;
     if (!reduce(src_of(a0, 'a', false), src_of(b0, 'b', false), src_of(c0, 'c', false), src_of(d0, 'd', false), &rgb) ||
         !reduce(src_of(aa0, 'a', true), src_of(ab0, 'b', true), src_of(ac0, 'c', true), src_of(ad0, 'd', true), &al) ||
@@ -646,7 +653,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         v->position[2] = s->pos[2];
         for (int c = 0; c < 3; c++)
             v->color[c] = src_value(e, comb.rgb_src, s->rgba[c], c);
-        v->color[3] = src_value(e, comb.alpha_src, s->rgba[3], 3);
+        v->color[3] = src_value(e, comb.alpha_src, s->rgba[3], 3) * src_value(e, comb.alpha_mul, s->rgba[3], 3);
         /* Fog still needs the vertex alpha factor, so the alpha channel carries it. A lit vertex keeps its lit rgb. */
         if (fog_alpha)
             v->color[3] = (float)s->fog / 255.0f;

@@ -25,6 +25,39 @@ expect(1 "${AUDIT}" sdk "${map}" "${rules}")
 file(APPEND "${map}" "${header}")
 expect(2 "${AUDIT}" sdk "${map}" "${rules}")
 expect(0 "${AUDIT}" sdk "${AUDIT}" "${rules}")
+
+# lld link maps: ELF (VMA LMA) and COFF (Address) headers, eight columns of indent per level.
+set(lld_elf_header "             VMA              LMA     Size Align Out     In      Symbol\n")
+set(lld_coff_header "  Address     Size Align Out     In      Symbol\n")
+set(lld_elf_body
+    "          400000           400000      200     8 .text\n"
+    "          400000           400000       10    16         /w/a/good.o:(.text)\n"
+    "          400000           400000       10     1                 allowed\n"
+    "          400010           400010        0     1         <internal>:(.comment)\n"
+    "          400010           400010       20    16         /w/lib.a(good2.o):(.text.fn)\n"
+    "          400010           400010       20     1                 allowed_too\n")
+string(REPLACE ";" "" lld_elf_body "${lld_elf_body}")
+set(lld_clean "${lld_elf_header}${lld_elf_body}")
+file(WRITE "${map}" "${lld_clean}")
+expect(0 "${AUDIT}" sdk "${map}" "${rules}")
+file(WRITE "${map}" "${lld_clean}          400030           400030        4     1                 forbidden.constprop.1\n")
+expect(1 "${AUDIT}" sdk "${map}" "${rules}")
+file(WRITE "${map}" "${lld_clean}          400030           400030        0     1         sdk_forbidden_provider = 0x400030\n")
+expect(1 "${AUDIT}" sdk "${map}" "${rules}")
+file(WRITE "${map}" "${lld_clean}          400030           400030       20    16         /w/dir/lib.a(bad.o):(.text)\n")
+expect(1 "${AUDIT}" sdk "${map}" "${rules}")
+file(WRITE "${map}" "${lld_clean}          400030           400030       20    16         /w/dir/bad.o:(.data)\n")
+expect(1 "${AUDIT}" sdk "${map}" "${rules}")
+file(WRITE "${map}" "${lld_clean}          400030           400030        4     1                 __imp__sdk_forbidden_provider@4\n")
+expect(1 "${AUDIT}" sdk "${map}" "${rules}" --pe-map)
+expect(0 "${AUDIT}" sdk "${map}" "${rules}")
+file(WRITE "${map}" "${lld_coff_header}00001000 00000100  4096 .text\n00001000 00000010    16         C:\\w\\good.obj:(.text)\n00001000 00000010     1                 allowed\n")
+expect(0 "${AUDIT}" sdk "${map}" "${rules}" --pe-map)
+file(APPEND "${map}" "00001010 00000010    16         C:\\w\\bad.o:(.text)\n")
+expect(1 "${AUDIT}" sdk "${map}" "${rules}" --pe-map)
+file(WRITE "${map}" "${lld_elf_header}          400000           400000      200     8 .text\n")
+expect(2 "${AUDIT}" sdk "${map}" "${rules}")
+
 file(WRITE "${rules}" "symbol main\n")
 expect(1 "${AUDIT}" sdk "${AUDIT}" "${rules}")
 expect(2 "${AUDIT}" sdk "${AUDIT}" "${rules}" --nm "${dir}/missing")

@@ -102,6 +102,87 @@ static void pattern(regex_t *re, const char *text) {
     if (regcomp(re, text, REG_EXTENDED)) fail("invalid audit expression");
 }
 
+/**
+ * Check an input file path, and its archive and member, against the object rules.
+ *
+ * @param path Input path, edited in place.
+ */
+static void object_path(char *path) {
+    for (char *p = path; *p; ++p) if (*p == '\\') *p = '/';
+    object(path);
+    size_t len = strlen(path);
+    char *member = strrchr(path, '(');
+    if (member && path[len - 1] == ')') {
+        path[len - 1] = 0;
+        *member++ = 0;
+        object(path);
+        object(member);
+    }
+}
+
+/**
+ * Tell whether a line is the column header of an lld link map.
+ *
+ * @param line Map line.
+ * @return True for an lld ELF or COFF map header.
+ */
+static bool lld_header(const char *line) {
+    regex_t re;
+    pattern(&re, "^[[:space:]]*(VMA[[:space:]]+LMA|Address)[[:space:]]+Size[[:space:]]+Align[[:space:]]+Out[[:space:]]+In[[:space:]]+Symbol[[:space:]]*$");
+    bool found = !regexec(&re, line, 0, NULL, 0);
+    regfree(&re);
+    return found;
+}
+
+/**
+ * Deny symbols and input files listed in an lld link map, after its header line.
+ *
+ * @param file Open map.
+ * @param pe True for a PE map.
+ */
+static void lld_map(FILE *file, bool pe) {
+    regex_t row, assign;
+    pattern(&row, "^[[:space:]]*[[:xdigit:]]+([[:space:]]+[[:xdigit:]]+){1,2}[[:space:]]+[0-9]+( +)([^[:space:]].*)$");
+    pattern(&assign, "^([^[:space:]]+) = ");
+    char *line = NULL;
+    size_t cap = 0;
+    bool names = false, paths = false;
+    while (getline(&line, &cap, file) >= 0) {
+        regmatch_t match[4];
+        if (regexec(&row, line, 4, match, 0)) continue;
+        size_t level = (size_t)(match[2].rm_eo - match[2].rm_so - 1) / 8;
+        char *text = line + match[3].rm_so;
+        text[strcspn(text, "\r\n")] = 0;
+        regmatch_t name[2];
+        if (!regexec(&assign, text, 2, name, 0)) {
+            text[name[1].rm_eo] = 0;
+            symbol(text, pe);
+            names = true;
+        } else if (level == 1) {
+            char *end = NULL;
+            for (char *colon = strstr(text, ":("); colon; colon = strstr(colon + 1, ":(")) end = colon;
+            if (!end || *text == '<') continue;
+            *end = 0;
+            object_path(text);
+            paths = true;
+        } else if (level >= 2) {
+            text[strcspn(text, " \t")] = 0;
+            symbol(text, pe);
+            names = true;
+        }
+    }
+    free(line);
+    regfree(&assign);
+    regfree(&row);
+    if (!names || !paths) fail("incomplete link map");
+}
+
+/**
+ * Deny symbols and input files listed in a GNU ld or lld link map.
+ *
+ * @param file Open map.
+ * @param pe True for a PE map.
+ */
 static void map(FILE *file, bool pe) {
     regex_t sym, obj;
     pattern(&sym, "^[[:space:]]+0x[[:xdigit:]]+[[:space:]]+([^[:space:]]+)([[:space:]]+=.*)?[[:space:]]*$");
@@ -110,6 +191,13 @@ static void map(FILE *file, bool pe) {
     size_t cap = 0;
     bool memory = false, live = false, output = false, names = false, paths = false, end = false;
     while (getline(&line, &cap, file) >= 0) {
+        if (!live && !memory && lld_header(line)) {
+            lld_map(file, pe);
+            free(line);
+            regfree(&obj);
+            regfree(&sym);
+            return;
+        }
         if (strstr(line, "Linker script and memory map")) {
             if (!memory || live) fail("expected a single final GNU ld map");
             live = true;
@@ -127,16 +215,7 @@ static void map(FILE *file, bool pe) {
         } else if (!regexec(&obj, line, 3, match, 0)) {
             line[match[2].rm_eo] = 0;
             char *path = line + match[2].rm_so;
-            for (char *p = path; *p; ++p) if (*p == '\\') *p = '/';
-            object(path);
-            size_t len = strlen(path);
-            char *member = strrchr(path, '(');
-            if (member && path[len - 1] == ')') {
-                path[len - 1] = 0;
-                *member++ = 0;
-                object(path);
-                object(member);
-            }
+            object_path(path);
             paths = true;
         }
     }

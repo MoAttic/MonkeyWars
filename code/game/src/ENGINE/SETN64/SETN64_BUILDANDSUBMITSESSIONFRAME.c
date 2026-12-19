@@ -38,6 +38,9 @@
 #line 35
 extern void Camera_UpdateViewportLayoutAndBounds(RaceViewportState *);
 extern void SetN64_DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
+#if __SIZEOF_POINTER__ > 4
+extern void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight);
+#endif
 extern void SetN64_ClearDepthRect(void *, s32,s32,s32,s32,s32);
 extern void SetN64_SubmitFrameTasks(TimingWorld *,Frame *);
 static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
@@ -171,6 +174,8 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
         g_selectionMessageStage--;
     }
 #if __SIZEOF_POINTER__ > 4
+    /* The host's overlay text (options screen, console) is the last item of the frame's list, over everything. */
+    Onscrn_DrawHostOverlay((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
     gDPFullSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else
 #line 109

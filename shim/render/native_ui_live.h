@@ -89,7 +89,9 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
 inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, float target_h, float rect[4],
                         float uv[4])
 {
-    const float ref_w = 320.0f, ref_h = 240.0f; // the RDP's screen, N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT
+    // The RDP's screen, N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT, or for a fill the colour image it was drawn on.
+    const float ref_w = fill ? n64c_place_fill_ref_width(place) : 320.0f;
+    const float ref_h = fill ? n64c_place_fill_ref_height(place) : 240.0f;
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
     const float k = UiScaleX(target_w, target_h), ky = UiScaleY(target_w, target_h);

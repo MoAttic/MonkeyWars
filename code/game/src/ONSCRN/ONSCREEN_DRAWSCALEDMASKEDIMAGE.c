@@ -187,6 +187,127 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 }
 #line 99
 
+#if __SIZEOF_POINTER__ > 4
+#include "render/native_overlay_text.h"
+extern void *ESmem_AllocateFrameHeapHigh(s32 size);
+extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
+
+/* The host's overlay text (the options screen and the in game console, shim/render/native_overlay_text.h) as one more
+   item of the frame's list: an opaque panel centred on the screen, a highlight under the selected line and the lines in the
+   game's canonical font (capitals, as the menus draw), through the same glyph path as the frame counter. The glyph height
+   is the text scale the host asked for, cut down until the longest line and the line count fit the screen. Only the
+   reference scale of the screen is used, so the layout holds at every output size. */
+void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
+    char *text;
+    int selected = -1;
+    int maxScale = 2;
+    u32 length;
+    u32 lines = 1;
+    u32 cols = 0;
+    u32 run = 0;
+    u32 i;
+    f32 heightRef;
+    f32 fit;
+    f32 scaleX;
+    f32 scaleY;
+    f32 cellW;
+    f32 cellH;
+    f32 lineH;
+    f32 panelW;
+    f32 panelH;
+    f32 ox;
+    f32 oy;
+    u32 line;
+    u8 panel[4] = {20, 20, 31, 255};
+    u8 light[4] = {56, 56, 107, 255};
+    FontStyle savedStyle;
+    s32 savedLang;
+
+    if (!n64c_native_overlay_text_wanted()) {
+        return;
+    }
+    length = (u32)n64c_native_overlay_text_get(0, 0, &selected, &maxScale);
+    if (length == 0) {
+        return;
+    }
+    text = (char *)ESmem_AllocateFrameHeapHigh((s32)length + 1);
+    if (text == 0) {
+        return;
+    }
+    n64c_native_overlay_text_get(text, length + 1, &selected, &maxScale);
+    for (i = 0; i < length; i++) {
+        if (text[i] >= 'a' && text[i] <= 'z') {
+            text[i] = (char)(text[i] - 'a' + 'A');
+        }
+        if (text[i] == '\n') {
+            lines++;
+            run = 0;
+        } else {
+            run++;
+            if (run > cols) {
+                cols = run;
+            }
+        }
+    }
+    if (cols == 0) {
+        return;
+    }
+    /* The glyph height in reference pixels: what the host asked for, and no more than lets the longest line fill 90
+       percent of the width and the lines (with their line gap) 90 percent of the height. */
+    heightRef = (f32)maxScale * 4.5f;
+    fit = 0.9f * HUD_REF_W / (f32)(cols + 2);
+    if (fit < heightRef) {
+        heightRef = fit;
+    }
+    fit = 0.9f * HUD_REF_H / ((f32)(lines + 2) * 1.25f);
+    if (fit < heightRef) {
+        heightRef = fit;
+    }
+    scaleX = screenWidth * HUD_PER_REF_W * (heightRef / FRAME_RATE_GLYPH_PX);
+    scaleY = screenHeight * HUD_PER_REF_H * (heightRef / FRAME_RATE_GLYPH_PX);
+    cellW = FRAME_RATE_GLYPH_PX * scaleX;
+    cellH = FRAME_RATE_GLYPH_PX * scaleY;
+    lineH = cellH * 1.25f;
+    panelW = (f32)(cols + 2) * cellW;
+    panelH = (f32)(lines + 2) * lineH;
+    ox = (screenWidth - panelW) * 0.5f;
+    oy = (screenHeight - panelH) * 0.5f;
+    SetN64_DrawColorRectangle(0, panel, (s32)ox, (s32)oy, (s32)(ox + panelW), (s32)(oy + panelH));
+    if (selected >= 0 && (u32)selected < lines) {
+        SetN64_DrawColorRectangle(0, light, (s32)ox, (s32)(oy + lineH * (f32)(1 + selected)), (s32)(ox + panelW),
+                                  (s32)(oy + lineH * (f32)(2 + selected)));
+    }
+    savedStyle = g_tutorialStatusBars;
+    savedLang = g_creditsTextDrawingEnabled;
+    OnScreen_SetupTextRendering();
+    OnScreen_LoadTextTileModeOne();
+    OnScreen_SetTextScale(scaleX, scaleY);
+    line = 0;
+    i = 0;
+    while (i <= length) {
+        u32 start = i;
+        while (i < length && text[i] != '\n') {
+            i++;
+        }
+        text[i] = '\0';
+        if (i > start) {
+            if ((s32)line == selected) {
+                OnScreen_SetTextColors(255, 255, 200, 86, 71, 47);
+            } else {
+                OnScreen_SetTextColors(210, 210, 210, 60, 60, 60);
+            }
+            g_tutorialStatusBars.shadowX = 1;
+            g_tutorialStatusBars.shadowY = 1;
+            Onscrn_DrawTextF(text + start, ox + cellW, oy + lineH * (f32)(1 + line), 255, 0, 1, 1.0f, 1.0f);
+        }
+        line++;
+        i++;
+    }
+    g_tutorialStatusBars = savedStyle;
+    g_creditsTextDrawingEnabled = savedLang;
+}
+#endif
+
 /* Emits the render-state display-list prologue for a flat colour pass: pipeline sync, one-cycle
    mode, the two combiner/mode presets through Geometry_SetCombineMode_GeometryDrawcharactereffectparts and Geometry_SetModePreset, the environment
    colour from the argument with full alpha bits, texture enable and the texture-filter, colour-dither

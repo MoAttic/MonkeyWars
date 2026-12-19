@@ -7,7 +7,13 @@
 #include <string.h>
 
 /* The F3DEX2 opcodes of the walk. A command's opcode is the top byte of its first word. */
-enum { LIST_OP_NOOP = 0x00, LIST_OP_DL = 0xDE, LIST_OP_ENDDL = 0xDF };
+enum { LIST_OP_NOOP = 0x00, LIST_OP_DL = 0xDE, LIST_OP_ENDDL = 0xDF, LIST_OP_SETCIMG = 0xFF };
+
+/* The F3DEX2 and RDP commands that put pixels on the target: the triangle commands (05 to 07, 0a to 0c), the line, the
+ * texture rectangles (e4, e5) and the fill rectangle (f6). Everything else a list holds is state. */
+static bool is_raster_op(unsigned op) {
+    return (op >= 0x05 && op <= 0x08) || (op >= 0x0a && op <= 0x0c) || op == 0xe4 || op == 0xe5 || op == 0xf6;
+}
 
 static bool item_push(N64cList *list, const N64cListItem *item) {
     if (list->count == list->capacity) {
@@ -160,15 +166,18 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
     const uintptr_t *at = root;
     bool ok = true;
     /* N64C_NATIVE_FOREIGN_TRACE=1 names, for the first walk and every 300th, how many guest commands of each opcode the
-     * walk left to the interpreter and how many of those are the host's own list markers (first word 0xfd000000). */
+     * walk left to the interpreter, split into the ones that rasterize (triangles, lines, texture and fill rectangles:
+     * the pixels the native renderer does not draw) and the state stream around them, and how many are the host's own
+     * list markers (first word 0xfd000000). 2 also names the first rasterizing commands, whole. */
     static int trace_on = -1;
     static unsigned long walks;
     if (trace_on < 0) {
         const char *env = getenv("N64C_NATIVE_FOREIGN_TRACE");
-        trace_on = env && env[0] == '1' ? 1 : 0;
+        trace_on = env && env[0] >= '1' && env[0] <= '2' ? env[0] - '0' : 0;
     }
     unsigned long ops[256];
-    unsigned long host_markers = 0;
+    unsigned long host_markers = 0, raster = 0, raster_named = 0;
+    const bool print_now = trace_on != 0 && (walks == 0 || (walks + 1) % 300 == 0);
     memset(ops, 0, sizeof ops);
     for (;;) {
         const uintptr_t w0 = at[0], w1 = at[1];
@@ -223,13 +232,22 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
             ops[op & 0xffu]++;
             if (word0 == 0xfd000000u)
                 host_markers++;
+            if (op == LIST_OP_SETCIMG) { /* the colour image the next fills are laid out on: its width is word 0's low 12 bits + 1 */
+                w.place.image_width = (uint16_t)((word0 & 0xfffu) + 1u);
+            } else if (is_raster_op(op)) {
+                raster++;
+                if (print_now && trace_on == 2 && raster_named < 12) {
+                    raster_named++;
+                    fprintf(stderr, "native-foreign: raster %02x %08x %08x\n", op, word0, (uint32_t)w1);
+                }
+            }
         }
         at += 2;
     }
     free((void *)stack);
-    if (trace_on == 1 && (walks == 0 || (walks + 1) % 300 == 0)) {
-        fprintf(stderr, "native-foreign: walk %lu foreign %zu host markers %lu ops:", walks + 1, out->foreign,
-                host_markers);
+    if (print_now) {
+        fprintf(stderr, "native-foreign: walk %lu foreign %zu rasterizing %lu state %zu host markers %lu ops:",
+                walks + 1, out->foreign, raster, out->foreign - raster, host_markers);
         for (unsigned i = 0; i < 256; ++i)
             if (ops[i])
                 fprintf(stderr, " %02x=%lu", i, ops[i]);

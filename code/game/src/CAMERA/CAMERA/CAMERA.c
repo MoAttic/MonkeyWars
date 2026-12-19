@@ -44,6 +44,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/TRIGGER_AND_FLOAT_VALUE_OPERATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
+#include "PORT/NATIVE_SPAN.H"
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
 #line 48
@@ -1467,6 +1468,17 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
         }
         if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.state.mode == 3) {
 #if __SIZEOF_POINTER__ > 4
+            /* The view's clear fill as a native fill in the list, in the colour the 5551 fill word above rounds to. A fill
+               rectangle in fill cycle includes its last row and column, a native fill ends before its right and bottom
+               edge, so those are one past. */
+            if (n64c_native_fill_wanted(ulx, uly, lrx + 1, lry + 1)) {
+                if (view->effect != 0) {
+                    NATIVE_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
+                } else {
+                    NATIVE_FILL_RECT(NATIVE_RGB5_TO_8(red), NATIVE_RGB5_TO_8(green), NATIVE_RGB5_TO_8(blue), 255, ulx,
+                                     uly, lrx + 1, lry + 1);
+                }
+            } else
             gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ulx, uly, lrx, lry);
 #else
 #line 1315
@@ -2202,6 +2214,10 @@ void Camera_DrawActiveViews(Race *race, s32 world)
             gDPSetFillColor(g_displayListCursor++, ((0x10001)));
 #endif
 #if __SIZEOF_POINTER__ > 4
+            /* The whole picture's black clear (the fill word above is 0x10001) as a native fill in the list. */
+            if (n64c_native_fill_wanted(0, 0, SCREEN_WD, SCREEN_HT)) {
+                NATIVE_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
+            } else
             gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (SCREEN_WD), (SCREEN_HT));
 #else
 #line 1681

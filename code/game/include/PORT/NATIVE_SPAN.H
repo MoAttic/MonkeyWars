@@ -41,6 +41,23 @@ static inline unsigned Native_SpanFixed(float factor) {
     return factor > 0.0f ? (unsigned)(factor * 65536.0f + 0.5f) : 0u;
 }
 
+/* A colour fill the renderer draws natively at this place in the list (the two no-op tags of n64c_dl_tags.h), for a
+   fill the game would write as a set fill colour and a fill rectangle. n64c_native_fill_wanted says whether the edges fit
+   the tag and the native menu switch is on. The edges are the ones the guest's fill rectangle takes. */
+extern _Bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
+#define NATIVE_FILL_RECT(r_, g_, b_, a_, left_, top_, right_, bottom_)                                                \
+    do {                                                                                                              \
+        Gfx *native_fill_colour_ = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));            \
+        Gfx *native_fill_rect_;                                                                                       \
+        native_fill_colour_->words.w0 = n64c_dl_fill_color_w0((r_), (g_), (b_));                                      \
+        native_fill_colour_->words.w1 = n64c_dl_fill_color_w1((a_));                                                  \
+        native_fill_rect_ = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));                   \
+        native_fill_rect_->words.w0 = n64c_dl_fill_rect_w0((left_), (top_));                                          \
+        native_fill_rect_->words.w1 = n64c_dl_fill_rect_w1((right_), (bottom_));                                      \
+    } while (0)
+/* The 8 bit channel a 5551 colour word holds for an 8 bit channel value: the top 5 bits, widened by repeating them. */
+#define NATIVE_RGB5_TO_8(v_) ((((v_) >> 3) << 3) | (((v_) >> 3) >> 2))
+
 #define NATIVE_SPAN(kind, data) Native_SpanTag((kind), (data))
 #define NATIVE_SPAN_HUD_BEGIN(anchor, in_panel)                                                                       \
     Native_SpanTag((anchor) == 1 ? ((in_panel) ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)          \

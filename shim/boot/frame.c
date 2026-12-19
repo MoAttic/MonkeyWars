@@ -14,6 +14,7 @@
 #include "ui/n64c_menu.h"
 #include "ui/n64c_screens.h"
 #include "../gfx/n64c_lights.h"
+#include "../render/native_overlay_text.h"
 #include "ui/n64c_notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
@@ -319,7 +320,13 @@ static void menu_update(void)
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
-    if (console) n64c_f3d_overlay(frame.f3d,console,console_selected,console_scale);
+    /* With the native menu switch on, the game draws the overlay in its own list, in its canonical font
+       (render/native_overlay_text.h), and the window draws none. Off, the window draws it. */
+    if (n64c_native_overlay_text_wanted()) {
+        if (console) n64c_native_overlay_text_set(console,console_selected,console_scale);
+        else n64c_native_overlay_text_set(n ? text : news ? notice : NULL,selected,n ? scale : 2);
+        n64c_f3d_overlay(frame.f3d,NULL,-1,2);
+    } else if (console) n64c_f3d_overlay(frame.f3d,console,console_selected,console_scale);
     else n64c_f3d_overlay(frame.f3d,n ? text : news ? notice : NULL,selected,n ? scale : 2);
     static int was_open;
     if (n!=0 && !was_open) {

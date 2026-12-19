@@ -26,6 +26,10 @@ bool n64c_native_ui_active(void);
  * native shadow runs, the two readers of them. Off, the lists stay as the cartridge's. */
 bool n64c_native_spans_wanted(void);
 
+/* Whether the game writes a fill rectangle (its edges as the guest's fill takes them) as a native fill in its list: the
+ * native menu switch is on and the edges fit the tag's 10 bits. */
+bool n64c_native_fill_wanted(int left, int top, int right, int bottom);
+
 /* Pixel types of a menu image, as the game names them: 4 bit palette, 8 bit palette, 16 bit colour. */
 enum { N64C_UI_CI4 = 4, N64C_UI_CI8 = 8, N64C_UI_RGBA16 = 16 };
 

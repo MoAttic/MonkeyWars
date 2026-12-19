@@ -52,7 +52,21 @@ typedef struct {
     float panel_left;    /* the open panel's left and right edge in the colour image's pixels, when panel_known */
     float panel_right;
     float zoom;          /* the open menu zoom section's factor, 0 when it named none */
+    uint16_t image_width; /* the colour image the latest G_SETCIMG named, in pixels, 0 before the first. A fill's edges
+                           * are laid out on it (320 by 240 or 480 by 360). */
 } N64cListPlace;
+
+/* The reference space a fill of this placement is laid out on: the colour image's size, 4:3. 320 by 240 when the list
+ * names none, as the interpreter takes it. */
+static inline float n64c_place_fill_ref_width(const N64cListPlace *place)
+{
+    return place && place->image_width >= 64 ? (float)place->image_width : 320.0f;
+}
+static inline float n64c_place_fill_ref_height(const N64cListPlace *place)
+{
+    const float width = n64c_place_fill_ref_width(place);
+    return width == 284.0f ? 222.0f : width * 0.75f; /* the menu surface is 284 by 222, every other image 4:3 */
+}
 
 /* Places one rectangle on the target. The rectangle is in the reference space (320 by 240) and comes back in target
  * pixels from the top left. For a fill (fill true) the edges widen to the target edges as the interpreter widens a

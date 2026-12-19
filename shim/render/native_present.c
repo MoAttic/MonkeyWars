@@ -21,7 +21,9 @@ static bool place_rect(const N64cListPlace *place, bool fill, float target_w, fl
     N64cItemPlaceFn fn = atomic_load(&g_item_place);
     if (fn)
         return fn(place, fill, target_w, target_h, rect, uv);
-    const float sx = target_w / (float)N64C_NATIVE_REF_WIDTH, sy = target_h / (float)N64C_NATIVE_REF_HEIGHT;
+    /* A fill's edges are in the colour image it was drawn on, every other item's in the 320 by 240 screen. */
+    const float sx = target_w / (fill ? n64c_place_fill_ref_width(place) : (float)N64C_NATIVE_REF_WIDTH);
+    const float sy = target_h / (fill ? n64c_place_fill_ref_height(place) : (float)N64C_NATIVE_REF_HEIGHT);
     rect[0] *= sx;
     rect[1] *= sy;
     rect[2] *= sx;

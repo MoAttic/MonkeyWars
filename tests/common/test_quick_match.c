@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/n64/quick_match_cvars.h"
 #include "../test_check.h"
+#include <stdio.h>
 #include <string.h>
 
 static void load_archive(Com_Cvars *vars, const char *config) {
@@ -35,6 +36,11 @@ static int fake_melee_only(int id) {
 static int all_melee_only(int id) {
     (void)id;
     return 1;
+}
+
+static long long fake_now;
+static long long fake_clock_ms(void) {
+    return fake_now;
 }
 
 static int character_roster_index(int id) {
@@ -331,25 +337,6 @@ int main(void) {
         NativeQuickMatch_SetCharacterData(NULL);
     }
 
-    /* Skip Map in Quickmatch steps to the next map of the series and wraps. */
-    {
-        Test_Check(QuickMatch_NextArena(1, 16) == 2 && QuickMatch_NextArena(15, 16) == 16, "the next map follows the series");
-        Test_Check(QuickMatch_NextArena(16, 16) == 1 && QuickMatch_NextArena(6, 6) == 1, "the last map wraps to the first");
-        Test_Check(QuickMatch_NextArena(0, 16) == 1 && QuickMatch_NextArena(99, 16) == 1, "an unknown arena starts the series");
-        Test_Check(QuickMatch_NextArena(1, 0) == 0, "an empty series has no next map");
-        {
-            int kind = -1, arena = -1;
-            NativeQuickMatchSetup setup;
-            NativeQuickMatch_ClearIntroOverlay();
-            Test_Check(!NativeQuickMatch_NextMap(fake_arena_count, &kind, &arena), "no Quickmatch match, no next map");
-            Test_Check(NativeQuickMatch_Roll(&setup, fake_arena_count) == 1, "a Quickmatch match rolls");
-            Test_Check(NativeQuickMatch_NextMap(fake_arena_count, &kind, &arena) && kind == setup.kind &&
-                           arena == QuickMatch_NextArena(setup.arena, fake_arena_count(setup.kind)),
-                       "Skip Map moves a Quickmatch match to the next map of its own type");
-            NativeQuickMatch_ClearIntroOverlay();
-        }
-    }
-
     /* Shuffle Match in Quickmatch redraws the whole setup and keeps the human player count. */
     {
         int humans, h, i, s;
@@ -400,6 +387,45 @@ int main(void) {
         }
         NativeQuickMatch_ClearIntroOverlay();
         NativeQuickMatch_SetCharacterData(NULL);
+    }
+
+    /* The results screen counts NEXT GAME down from 15 to 0 and launches the next match once, at 0. */
+    {
+        char label[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
+        int s, launches = 0;
+        NativeQuickMatch_SetClock(fake_clock_ms);
+        fake_now = 5000;
+        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_IDLE,
+                   "no countdown runs before the results screen starts one");
+        NativeQuickMatch_StartNextGameCountdown();
+        for (s = 15; s >= 1; --s) {
+            char expected[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
+            snprintf(expected, sizeof expected, "NEXT GAME (%d)", s);
+            fake_now = 5000 + (15 - s) * 1000;
+            Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_RUNNING &&
+                           !strcmp(label, expected),
+                       "the label shows the whole seconds left and keeps running");
+            fake_now += 999;
+            Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_RUNNING &&
+                           !strcmp(label, expected),
+                       "a second is not over until all of it has passed");
+        }
+        fake_now = 5000 + 15000;
+        if (NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_LAUNCH) ++launches;
+        Test_Check(launches == 1 && !strcmp(label, "NEXT GAME (0)"), "at 0 the countdown launches the next match");
+        fake_now += 60000;
+        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_IDLE,
+                   "the launch happens once and the countdown then stops");
+        NativeQuickMatch_StartNextGameCountdown();
+        NativeQuickMatch_StopNextGameCountdown();
+        fake_now += 60000;
+        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_IDLE,
+                   "a stopped countdown never launches");
+        NativeQuickMatch_StartNextGameCountdown();
+        fake_now += 40000;
+        Test_Check(NativeQuickMatch_NextGameStep(label, sizeof label) == NATIVE_QUICK_COUNTDOWN_LAUNCH,
+                   "a long stall still launches at 0 and never goes below it");
+        NativeQuickMatch_SetClock(NULL);
     }
 
     /* Intro fly-through three-line overlay formatting across all rules and modes. */

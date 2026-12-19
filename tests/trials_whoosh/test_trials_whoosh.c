@@ -161,9 +161,10 @@ void ScenarioSetup_ResetSelectionIndicators(void) {}
 void Menu_ReleaseOptionsScene(void) {}
 void NativeQuickMatch_ClearIntroOverlay(void) {}
 void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character)) { (void)melee_only; }
-int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena)
+void NativeQuickMatch_NoteHumans(int humans) { (void)humans; }
+int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
 {
-    (void)arena_count; (void)kind; (void)arena;
+    (void)setup; (void)arena_count; (void)humans;
     return 0;
 }
 void Stage_StartConfiguredMatch(void) { ++matches_started; }

@@ -454,6 +454,8 @@ void Frontend_HideResultBadgeGroup(s32 screenAddress) {
 }
 
 s32 Frontend_DestroyMatchResults(void) {
+    NativeQuickMatch_StopNextGameCountdown();
+    NativeOptions_ReleaseQuickmatchResults();
 #if __SIZEOF_POINTER__ > 4
     Cache_FreeMemory(GUEST_GET(g_matchResultBadgeScreen, MatchScoreScreen *));
 #else
@@ -467,6 +469,25 @@ s32 Frontend_DestroyMatchResults(void) {
     g_matchResultBadgeScreen = 0;
 #endif
     return 0;
+}
+
+/* One frame of the Quickmatch results screen's NEXT GAME countdown: the Next row shows the seconds left, and at 0 the
+ * next match starts as the Next row starts it. Every other match has no countdown. */
+static void Frontend_StepQuickmatchNextGame(void) {
+    char label[NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY];
+    int step;
+
+    if (!Menu_IsQuickmatchMatch()) {
+        return;
+    }
+    step = NativeQuickMatch_NextGameStep(label, sizeof label);
+    if (step == NATIVE_QUICK_COUNTDOWN_IDLE) {
+        return;
+    }
+    NativeOptions_SetQuickmatchResultsLabel(label);
+    if (step == NATIVE_QUICK_COUNTDOWN_LAUNCH) {
+        Frontend_StartNextQuickmatch();
+    }
 }
 
 s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event) {
@@ -549,6 +570,7 @@ s32 Frontend_UpdateMatchResultsTransition(void *window, void *unused1, s32 event
             return 0;
         }
     } else {
+        Frontend_StepQuickmatchNextGame();
         Frontend_DrawResultSelectionPreview();
     }
     return 0;

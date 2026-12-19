@@ -52,8 +52,9 @@ s32 Frontend_HandlePage67Choice(void) {
     case MENU_PAGE67_START_RANDOM_CUP_STAGE:
         g_gameSession.clockPaused = 0;
         Tsmos_DeactivateControllerState();
-        /* A Quickmatch match has no cup: Skip Map steps it to the next map of its series instead. */
-        if (!(Menu_IsQuickmatchMatch() && ScenarioSetup_IsCupSelected() == 0 && Frontend_StartQuickmatchNextMap()) &&
+        /* A Quickmatch match has no cup and no Skip Map: its row reads Next Match and seats a whole new setup for the
+         * same humans, behind this same yes or no page, then leaves through the same transition. Every other match keeps Skip Map as it was. */
+        if (!(Menu_IsQuickmatchMatch() && ScenarioSetup_IsCupSelected() == 0 && Frontend_ShuffleQuickmatch()) &&
             ScenarioSetup_StartRandomCupStage() == 0) {
             Frontend_RequestScreenMode(0);
             SmXlate_SwitchScreen(20);

@@ -5636,9 +5636,17 @@ static void dec8_options_polish_tests(void)
         {
             OptText *next_caption = row_caption(&r_continue->node);
             check(r_continue->node.x == ((int)opt_parent(&r_continue->node)->w - 100) / 2 && next_caption &&
-                      next_caption->text && !strcmp((const char *)next_caption->text, "NEXT MATCH") &&
+                      next_caption->text && !strcmp((const char *)next_caption->text, "NEXT GAME (15)") &&
                       next_caption->align == ALIGN_CENTRE,
-                  "Next Match is centered across its parent and reads NEXT MATCH");
+                  "Next Match is centered across its parent and reads NEXT GAME (15)");
+            NativeOptions_SetQuickmatchResultsLabel("NEXT GAME (7)");
+            check(!strcmp((const char *)next_caption->text, "NEXT GAME (7)") && next_caption->string_id == -1 &&
+                      next_caption->node.w == r_continue->node.w,
+                  "the countdown rewrites the Next row's label inside its row");
+            NativeOptions_ReleaseQuickmatchResults();
+            NativeOptions_SetQuickmatchResultsLabel("NEXT GAME (6)");
+            check(!strcmp((const char *)next_caption->text, "NEXT GAME (7)"),
+                  "a released results screen takes no more countdown labels");
         }
         {
             OptText *quit_caption = row_caption(&r_quit->node);
@@ -5988,8 +5996,8 @@ static void cart_pause_label_tests(const OptCart *cart)
         for (int i = 0; i < 4; ++i) {
             if (cart->pause_rows[i] == cart->pause_skip) {
                 const char *text = (const char *)(uintptr_t)captions[i]->text;
-                const int extent = Node_MeasureTextPrefix(captions[i]->font, (u8 *)"SHUFFLE MATCH", 13) + 2;
-                shuffled = text && !strcmp(text, "SHUFFLE MATCH") && captions[i]->string_id == -1 &&
+                const int extent = Node_MeasureTextPrefix(captions[i]->font, (u8 *)"NEXT MATCH", 10) + 2;
+                shuffled = text && !strcmp(text, "NEXT MATCH") && captions[i]->string_id == -1 &&
                            captions[i]->node.x >= 0 && captions[i]->node.x + captions[i]->node.w <= rows[i]->node.w &&
                            (int)(extent * captions[i]->node.scale_x) <= captions[i]->node.w &&
                            rows[i]->node.x + rows[i]->node.w <= panel->w;
@@ -5997,7 +6005,7 @@ static void cart_pause_label_tests(const OptCart *cart)
                 others_kept &= captions[i]->text == 0 && captions[i]->string_id == 40 + cart->pause_rows[i];
             }
         }
-        check(shuffled && others_kept, "a Quickmatch pause menu reads SHUFFLE MATCH inside its row and leaves the other rows alone");
+        check(shuffled && others_kept, "a Quickmatch pause menu reads NEXT MATCH inside its row and leaves the other rows alone");
         cart_screen_free(root);
         glyph_width = saved_glyph;
     }

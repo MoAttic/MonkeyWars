@@ -55,8 +55,6 @@ uint32_t QuickMatchRandom_Below(QuickMatchRandom *random, uint32_t count);
  * for a character whose weapon slots hold melee weapons alone). A NULL reader weighs every character the same. There is
  * no cap: a weight only sets how often the character is drawn. */
 void QuickMatch_CharacterWeights(int weights[QUICK_MATCH_CHARACTERS], int (*melee_only)(int character));
-/* The map after arena in the type's series of count arenas, wrapping to the first. 0 when the series is empty. */
-int QuickMatch_NextArena(int arena, int count);
 
 void QuickMatch_Defaults(QuickMatchChoices *choices);
 /* Whole decimal numbers only, inside lo..hi. */

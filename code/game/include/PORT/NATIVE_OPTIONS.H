@@ -121,13 +121,31 @@ int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int k
 /* Registers the reader of the character data the draw weighs: nonzero for a character whose weapon slots hold melee
  * weapons alone. A melee only character is drawn less often. */
 void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character));
-/* Steps the running Quickmatch match to the next map of its type's series. Returns 1 with the type and the one based
- * arena entry, 0 when no Quickmatch match runs. */
-int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena);
+/* Records how many humans play the running Quickmatch match, so Shuffle Match keeps them. */
+void NativeQuickMatch_NoteHumans(int humans);
+/* Next Match on the pause menu: draws a whole new setup (map, mode, characters, bots and loadouts) that differs from the running
+ * Quickmatch match in its map or mode and in its characters, keeps the human count it was told, and gives the other
+ * seats to bots. Returns 1 with the setup and the human count, 0 when no Quickmatch match runs. */
+int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans);
+/* The results screen's NEXT GAME countdown: it starts at 15 and reaches 0 after 15 whole seconds read from the clock
+ * (a function of milliseconds, the host's monotonic clock when NULL). Each step writes the row's label, "NEXT GAME (15)"
+ * down to "NEXT GAME (0)", and reports NATIVE_QUICK_COUNTDOWN_LAUNCH once, at 0, for the caller to start the next match. */
+enum {
+    NATIVE_QUICK_NEXT_GAME_SECONDS = 15,
+    NATIVE_QUICK_NEXT_GAME_LABEL_CAPACITY = 24,
+    NATIVE_QUICK_COUNTDOWN_IDLE = 0,
+    NATIVE_QUICK_COUNTDOWN_RUNNING = 1,
+    NATIVE_QUICK_COUNTDOWN_LAUNCH = 2
+};
+void NativeQuickMatch_SetClock(long long (*now_ms)(void));
+void NativeQuickMatch_StartNextGameCountdown(void);
+void NativeQuickMatch_StopNextGameCountdown(void);
+int NativeQuickMatch_NextGameStep(char *label, int capacity);
 /* Starts the next Quickmatch match, as the Quickmatch row does. */
 void Frontend_StartNextQuickmatch(void);
-/* Starts the running Quickmatch match's next map. Returns 1 when it started. */
-int Frontend_StartQuickmatchNextMap(void);
+/* Next Match on the pause menu: starts a reshuffled Quickmatch match with the same human count. Returns 1 when it
+ * started. */
+int Frontend_ShuffleQuickmatch(void);
 /* Nonzero while the running match was started by Quickmatch. */
 int Menu_IsQuickmatchMatch(void);
 /* The Quickmatch results screen: Save leaves, Continue reads Next Match, and the two rows sit centered with even spacing. */
@@ -212,6 +230,13 @@ void NativeOptions_DetachSoundPercentLabels(void);
 
 /* Pause Menu (screen 1): take Skip Map out and lay the other rows out in menu order in Enhanced mode. */
 void NativeOptions_RemovePauseSkipMap(void *root);
+/* Pause Menu (screen 1): in a Quickmatch match the Skip Map row reads NEXT MATCH, fitted inside its row. Any other
+ * match keeps the row's own string, so standard Arcade shows SKIP MAP. */
+void NativeOptions_LabelPauseSkipMap(void *root, int quickmatch);
+/* The Quickmatch results screen's Next row takes the countdown's label (NEXT GAME (15) to NEXT GAME (0)) fitted inside
+ * its row. The release drops the row when the screen goes. */
+void NativeOptions_SetQuickmatchResultsLabel(const char *text);
+void NativeOptions_ReleaseQuickmatchResults(void);
 
 #if defined(N64C_DECOMP_NATIVE_H)
 #define NativeOptions_Gateway NativeControlOptions_Gateway

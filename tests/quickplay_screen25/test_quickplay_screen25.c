@@ -116,13 +116,12 @@ void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMat
 void NativeQuickMatch_ClearIntroOverlay(void) { note("clear-quick-intro"); }
 static int (*registered_melee_reader)(int character);
 void NativeQuickMatch_SetCharacterData(int (*melee_only)(int character)) { registered_melee_reader = melee_only; }
-static int next_map_arena;
-int NativeQuickMatch_NextMap(int (*arena_count)(int kind), int *kind, int *arena)
+static int noted_humans;
+void NativeQuickMatch_NoteHumans(int humans) { noted_humans = humans; }
+int NativeQuickMatch_Shuffle(NativeQuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
 {
-    (void)arena_count;
-    *kind = 1;
-    *arena = ++next_map_arena;
-    return 1;
+    *humans = noted_humans;
+    return NativeQuickMatch_Roll(setup, arena_count);
 }
 int ScenarioSetup_GetCategoryEntryCount(int index) { (void)index; return 5; }
 

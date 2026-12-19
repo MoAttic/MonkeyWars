@@ -53,6 +53,7 @@ void Onscrn_DrawTextF(void * text, f32 x, f32 y, s32 alpha, s32 centred, s32 sha
     f32 spacing;
     f32 size;
     f32 width;
+    volatile f32 measured;
     f32 limit;
     f32 ratio;
     f32 fx;
@@ -74,9 +75,13 @@ void Onscrn_DrawTextF(void * text, f32 x, f32 y, s32 alpha, s32 centred, s32 sha
         }
         size = style->width * scaleX * sizeFactor;
         spacing = size; /* a fixed advance glyph steps size wide when drawn, so it measures the same */
-        width = Menu_MeasureLine(text, size, spacing);
+        measured = Menu_MeasureLine(text, size, spacing);
+        width = measured;
         limit = g_hudReferenceViewportWidth - 44;
         if (limit < width) {
+            /* Read again inside the branch: the guest runs with FPU traps on, and an empty or unmeasurable line (width 0)
+             * must never reach the divide, which the compiler would otherwise do ahead of the test. */
+            width = measured;
             ratio = limit / width;
             scaleX *= ratio;
             width *= ratio;
@@ -590,6 +595,18 @@ void OnScreen_SetNativeGlyphKey(int language, int code) {
 }
 #endif
 
+/* The texture step of one rectangle axis, 1.0 in S5.10 over the scale (1.0 when the scale is 0, a glyph drawn at no size).
+ * The scale is read again inside the branch so the divide never runs ahead of the test: the guest runs with FPU traps on
+ * and a speculated divide by zero would stop the game on a message scaled to nothing. */
+static int onscrn_texel_step(f32 scale) {
+    volatile f32 held = scale;
+    if (held != 0.0f) {
+        const f32 divisor = held;
+        return (int)((f32)(1 << 10) / divisor);
+    }
+    return 1 << 10;
+}
+
 void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int TextureWidth, int TextureHeight, f32 ScaleX, f32 ScaleY) {
     int dsdx;
     int dtdy;
@@ -607,14 +624,8 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     }
 #endif
 
-    dsdx = 1 << 10;
-    if (ScaleX != 0.0f) {
-        dsdx = dsdx / ScaleX;
-    }
-    dtdy = 1 << 10;
-    if (ScaleY != 0.0f) {
-        dtdy = dtdy / ScaleY;
-    }
+    dsdx = onscrn_texel_step(ScaleX);
+    dtdy = onscrn_texel_step(ScaleY);
     xl = onscrn_u10_2_round(XPos * g_maskedImageRectangleCoordinateScale);
     xh = onscrn_u10_2_round((XPos + TextureWidth * ScaleX) * g_maskedImageRectangleCoordinateScale);
     yl = onscrn_u10_2_round(YPos * g_maskedImageRectangleCoordinateScale);

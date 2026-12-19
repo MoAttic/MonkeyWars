@@ -4435,7 +4435,9 @@ void NativeOptions_SetQuickmatchResultsLabel(const char *text)
 
 void NativeOptions_ReleaseQuickmatchResults(void)
 {
-    memset(&s_results_next, 0, sizeof s_results_next);
+    /* The caption keeps reading the label until its screen is freed, so only the row is let go. */
+    s_results_next.caption = NULL;
+    s_results_next.row = NULL;
 }
 
 /* The Quickmatch results screen (screen 17) keeps two rows, Next Match and Quit. Save leaves the screen, Continue reads

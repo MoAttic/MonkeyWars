@@ -47,6 +47,11 @@ void n64c_advanced_video_commit(const N64cAdvancedVideoSettings *settings);
 void n64c_boot_frame_advanced_video(N64cAdvancedVideoSettings *settings);
 void n64c_brightness_commit(int brightness);
 /* r_renderer and r_adapter as the host read them from the config. Applies to the next n64c_boot_frame_start. */
+/* The in game console's overlay text (code/ui/n64c_console.h n64c_console_text): called once per frame, answers the text
+ * of an open console (and fills the highlighted line and the text scale) or NULL while it is closed. The options screen
+ * wins when both are open. The text is drawn by the same overlay, in the game's own font. NULL removes the hook. */
+typedef const char *(*N64cFrameConsoleText)(int *selected_line,int *scale);
+void n64c_boot_frame_set_console_text(N64cFrameConsoleText source);
 void n64c_boot_frame_output(const char *renderer,const char *adapter);
 /* s_device, s_channels and s_spatial as the host read them from the config. Applies before the audio stream opens. */
 void n64c_boot_frame_audio(const char *device,const char *channels,const char *spatial);

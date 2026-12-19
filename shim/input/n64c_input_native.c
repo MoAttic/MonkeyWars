@@ -722,6 +722,8 @@ void n64c_input_background_resume(void)
 void n64c_input_event(const SDL_Event *event)
 {
     if (!n64c_in.window) return;
+    /* The in game console comes first: while it is open its keys and typed text never reach the game's controls. */
+    if ((event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_TEXT_INPUT) && n64c_input_console_offer(event)) return;
     if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_BACKGROUND) {
         n64c_input_background_pause();
         return;

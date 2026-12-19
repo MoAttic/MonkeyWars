@@ -296,6 +296,8 @@ static void wait_swap(long long deadline)
     if (!deadline || n64c_wake_requested()) return;
     sleep_ns((uint64_t)deadline);
 }
+static N64cFrameConsoleText console_text;
+void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { console_text=source; }
 /* The options screen (n64c_menu.h): applies what it changed since the last retrace and hands the renderer its text. */
 static void menu_update(void)
 {
@@ -311,7 +313,11 @@ static void menu_update(void)
     /* The host's one line of news (an update notice) shows only on the game's main menu with the options screen closed. */
     char notice[160];
     const int news=n==0 && n64c_menu_current()==N64C_MENU_MAIN && n64c_notice_get(notice,sizeof notice)>0;
-    n64c_f3d_overlay(frame.f3d,n ? text : news ? notice : NULL,selected,n ? scale : 2);
+    /* An open console covers the news line and yields to the options screen. */
+    int console_selected=-1,console_scale=2;
+    const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
+    if (console) n64c_f3d_overlay(frame.f3d,console,console_selected,console_scale);
+    else n64c_f3d_overlay(frame.f3d,n ? text : news ? notice : NULL,selected,n ? scale : 2);
     static int was_open;
     if (n!=0 && !was_open) {
         fprintf(stderr,"boot-options: options screen opened\n");

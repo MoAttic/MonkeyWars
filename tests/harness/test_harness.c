@@ -5,6 +5,7 @@
  * The ids are the ones tests/harness/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
  * must hold a floor for each gated one. */
 #include "harness_catalog.h"
+#include "match_bridge.h"
 #include "harness_script.h"
 #include "harness_stats.h"
 #include <stdio.h>
@@ -679,18 +680,18 @@ static void test_match_spec(void)
         const HarnessDemo *d = harness_demo(i);
         CHECK(Com_MatchSpecDemo(i, &spec) && spec.bots == d->bots && spec.map == d->level && !spec.players,
               "demo %zu is the spec's demo", i);
-        harness_match_from_spec(&match, &spec);
+        NativeMatch_FromSpec(&match, &spec);
         CHECK(match.start == NATIVE_HARNESS_ATTRACT && match.bots == d->bots && match.level == d->level &&
                   match.kind == HARNESS_DEMO_KIND && match.humans == 0,
               "demo %zu runs as the harness's attract match", i);
-        harness_match_to_spec(&back, &match);
+        NativeMatch_ToSpec(&back, &match);
         CHECK(!memcmp(&spec, &back, sizeof spec), "demo %zu survives the round trip", i);
     }
     /* A seed applied through the harness flags and through the spec lands in the same match. */
     Com_MatchSpecDefault(&spec);
     CHECK(Com_MatchSpecParse(&spec, "map=cathedral players=2 bots=2 weapons=minigun,-,shotgun chars=0,3", err, sizeof err),
           "spec text: %s", err);
-    harness_match_from_spec(&match, &spec);
+    NativeMatch_FromSpec(&match, &spec);
     CHECK(match.start == NATIVE_HARNESS_QUICKPLAY && match.humans == 2 && match.level == HARNESS_LEVEL_CATHEDRAL &&
               match.loadouts[0] == 6 && match.loadouts[1] == -1 && match.loadouts[2] == 4 && match.characters[1] == 3,
           "a Quickplay spec seats a Quickplay match");
@@ -699,12 +700,39 @@ static void test_match_spec(void)
     Com_MatchSpecDefault(&base);
     base.players = 2;
     base.bots = 2;
-    harness_match_from_spec(&seeded, &base);
+    NativeMatch_FromSpec(&seeded, &base);
     CHECK(harness_seed_apply(&seeded, HARNESS_SEED_ARENA, "cathedral", err, sizeof err) &&
               harness_seed_apply(&seeded, HARNESS_SEED_LOADOUTS, "minigun,-,shotgun", err, sizeof err) &&
               harness_seed_apply(&seeded, HARNESS_SEED_CHARACTERS, "0,3", err, sizeof err) &&
               !memcmp(&seeded, &match, sizeof match),
           "the harness flags give the spec's match");
+    /* The console loader's request: one pending match, taken once, only from a screen the cartridge starts it from. */
+    NativeHarnessMatch taken;
+    Com_MatchSpec invalid = spec;
+    invalid.map = 99;
+    CHECK(!NativeConsole_MatchPending() && !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
+          "no request, nothing to take");
+    CHECK(!NativeConsole_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !NativeConsole_MatchPending(),
+          "an invalid spec is refused and queues nothing");
+    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && NativeConsole_MatchPending(), "a valid spec queues");
+    CHECK(!NativeConsole_TakeMatch(HARNESS_OWNER_PAUSE_ROOT, &taken) && NativeConsole_MatchPending(),
+          "a Quickplay request waits out every screen but the main menu");
+    CHECK(!NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
+    CHECK(NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
+              !NativeConsole_MatchPending() && !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
+          "the main menu takes the match once, as the spec seats it");
+    CHECK(Com_MatchSpecDemo(2, &spec) && NativeConsole_RequestMatch(&spec, err, sizeof err) &&
+              NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON, &taken) &&
+              taken.start == NATIVE_HARNESS_ATTRACT && taken.level == 27 && taken.bots == 2,
+          "a demo also starts from Press Any Button");
+    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (NativeConsole_CancelMatch(), !NativeConsole_MatchPending()) &&
+              !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
+          "a cancelled request never starts");
+    Com_MatchSpecDefault(&spec);
+    spec.map = 9;
+    CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, NativeConsole_RequestMatch(&spec, err, sizeof err)) &&
+              NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken) && taken.level == 10,
+          "a newer request replaces one that has not started");
 }
 
 int main(int argc, char **argv)

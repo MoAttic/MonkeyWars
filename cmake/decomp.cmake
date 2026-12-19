@@ -674,7 +674,8 @@ function(rage_game target install)
             "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
             "${decomp_adapter}/frame.c" "${decomp_adapter}/missing.c" "${CMAKE_CURRENT_BINARY_DIR}/fast3d-shaders.o2r")
     endif()
-    target_sources(${target} PRIVATE "${decomp_port}/game_entry.c")
+    target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${decomp_port}/match_bridge.c"
+        "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_console.c")
     # The frame loop's test rig and the function replay of the debug flavour (n64c_debug.h), or their empty stand-ins. The
     # harness variant's rig is the scenario harness itself (code/sys/n64/harness/harness.h), with no function replay.
     if("HARNESS" IN_LIST ARGN)

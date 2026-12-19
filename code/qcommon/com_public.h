@@ -28,7 +28,7 @@ enum {
     COM_NAME = 64,
     COM_VALUE = 128,
     COM_COMMAND_TEXT = 256, /* one console message line or error buffer; a command and its arguments have no limit */
-    COM_COMMAND_QUEUE = 8192,
+    COM_COMMAND_QUEUE = 8192, /* the size of an archive or config scratch buffer; the command queue itself is unbounded */
     COM_CONSOLE_LINES = 32
 };
 typedef struct {
@@ -96,13 +96,17 @@ typedef struct {
     Com_CommandFn function;
     void *context;
 } Com_CommandEntry;
-/* The pending command text and the registry. The registry grows as commands register and has no count limit; a zeroed
- * buffer is empty and valid, and Com_CommandBufferFree gives its registry back. The queue text is a separate bound. */
+/* The pending command text and the registry. Both grow as needed and have no fixed limit: the text holds a NUL ended
+ * run of newline ended commands, and the registry one entry per command. A zeroed buffer is empty and valid, and
+ * Com_CommandBufferFree gives both back. `unknown`, when set, takes a command no entry names (Quake III's fall through
+ * to the variables); with none, an unknown command is dropped as always. */
 typedef struct {
-    char text[COM_COMMAND_QUEUE];
-    size_t length;
+    char *text;
+    size_t length, text_capacity;
     Com_CommandEntry *entries;
     size_t count, capacity;
+    Com_CommandFn unknown;
+    void *unknown_context;
 } Com_CommandBuffer;
 /* Splits the first command of text (up to a newline or semicolon outside quotes) into command. False, with command
  * empty, for an unterminated quote or when memory runs out. Release a true result with Com_CommandRelease. */
@@ -125,11 +129,15 @@ const Com_CommandEntry *Com_CommandCompleteAt(const Com_CommandBuffer *buffer, c
 /* Writes the longest text every match starts with (the prefix itself for no match, cut to capacity) and answers how
  * many commands match. */
 size_t Com_CommandComplete(const Com_CommandBuffer *buffer, const char *prefix, char *common, size_t capacity);
-/* Gives the registry back and empties the buffer, queue included. */
+/* Gives the registry and the queue back and empties the buffer. */
 void Com_CommandBufferFree(Com_CommandBuffer *buffer);
+/* Drops every pending command and keeps the registry. */
+void Com_CommandClear(Com_CommandBuffer *buffer);
+/* Queue text of any length. False only for NULL text or when memory runs out, and then the queue is unchanged. */
 bool Com_CommandAppend(Com_CommandBuffer *buffer, const char *text);
 /* Insert before pending commands; refusal leaves the queue byte-for-byte intact. */
 bool Com_CommandPrepend(Com_CommandBuffer *buffer, const char *text);
+/* Runs up to budget commands (SIZE_MAX for all pending) and answers how many it took. */
 size_t Com_CommandExecute(Com_CommandBuffer *buffer, size_t budget);
 
 typedef struct {
@@ -173,6 +181,9 @@ typedef struct {
     bool defer_console_log;
     bool running;
     bool quit_saved;
+    /* Every Com_Print line also goes here when set (the in game console keeps its own unbounded scrollback). */
+    void (*print_sink)(void *context, const char *message);
+    void *print_context;
 } Com_Context;
 bool Com_Init(Com_Context *common, const char *data_directory, const char *defaults_directory);
 bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,

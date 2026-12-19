@@ -8,6 +8,7 @@
 #ifndef MENU_ARCHIVE_TEST
 #define main binding_menu_game_entry
 #include "../../code/sys/n64/game_entry.c"
+#include "../console_host_stubs.h"
 #undef main
 #else
 #include "ui/n64c_menu.h"
@@ -1211,8 +1212,7 @@ int main(void) {
     check(!memcmp(&queued, &common.commands, sizeof(queued)) && common.running, "isolated command queue");
     check(live.player[0].slot[N64C_ACT_A][0].code == SDL_SCANCODE_Y &&
           !n64c_bind_equal(&before.player[0].slot[N64C_ACT_A][0], &live.player[0].slot[N64C_ACT_A][0]), "old slot replaced");
-    common.commands.length = 0;
-    common.commands.text[0] = '\0';
+    Com_CommandClear(&common.commands);
     replace(&menu, 3, N64C_ACT_Z, 3, (N64cBind){N64C_BIND_PAD_AXIS, -1, SDL_GAMEPAD_AXIS_RIGHTX});
     check(In_BindingMenuApply(&menu) && writes == 2, "gamepad axis apply");
     before = live;

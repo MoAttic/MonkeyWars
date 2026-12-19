@@ -46,6 +46,9 @@ static void notify_input_event(const char *step_event)
     if (input_event_hook) input_event_hook(step_event);
 }
 void n64c_input_set_event_hook(N64cInputEventHook hook) { input_event_hook = hook; }
+static N64cInputConsoleOffer console_offer;
+void n64c_input_set_console_offer(N64cInputConsoleOffer offer) { console_offer = offer; }
+int n64c_input_console_offer(const SDL_Event *event) { return console_offer && event && console_offer(event); }
 static const char *gamepad_type_label(SDL_GamepadType type)
 {
     switch (type) {

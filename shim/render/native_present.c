@@ -2,6 +2,7 @@
 #include "native_present.h"
 #include "native_list.h"
 #include "native_render.h"
+#include "gfx/n64c_lights.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -79,6 +80,64 @@ static bool add_held(FrameDraws *f, uint64_t id, const R_NativeDraw *draw) {
     return true;
 }
 
+/* The frame's dynamic lights as the lit native draws read them, packed as the interpreter packs them: the world lights in
+ * their order and the viewmodel lights after them, so a pass that is not the weapon pass takes the first
+ * world_light_count. A frame with no lights, or with lighting off, is an empty set: lit draws still draw, shaded by their
+ * own vertex lighting. Pure data from the frame's light sidecar, so frame rate and resolution never enter. */
+typedef struct {
+    R_LightSet set;
+    R_PointLight lights[N64C_MAX_DYNAMIC_LIGHTS];
+    R_ShadowCaster casters[N64C_MAX_SHADOW_CASTERS];
+} FrameLights;
+
+static void frame_lights_fill(FrameLights *out) {
+    N64cLightFrame lf;
+    memset(out, 0, sizeof *out);
+    memset(&lf, 0, sizeof lf);
+    n64c_lights_snapshot(&lf);
+    size_t at = 0, world = 0;
+    if (lf.enabled && lf.count > 0) {
+        const size_t count = lf.count < N64C_MAX_DYNAMIC_LIGHTS ? (size_t)lf.count : (size_t)N64C_MAX_DYNAMIC_LIGHTS;
+        for (int pass = 0; pass < 2; ++pass) {
+            for (size_t i = 0; i < count; ++i) {
+                const N64cDynamicLight *light = &lf.lights[i];
+                if (((light->flags & N64C_LIGHT_VIEWMODEL) != 0) != (pass == 1))
+                    continue;
+                R_PointLight *p = &out->lights[at++];
+                memcpy(p->position, light->pos, sizeof p->position);
+                p->inv_radius = 1.0f / (light->radius > 1.0f ? light->radius : 1.0f);
+                memcpy(p->color, light->color, sizeof p->color);
+                p->intensity = light->intensity;
+                p->falloff = light->falloff > 0.0f ? light->falloff : N64C_LIGHT_FALLOFF_DEFAULT;
+                /* 1 casts a shadow, plus 2 for a gun flash (a viewmodel light of the muzzle kind). */
+                p->shadow = ((light->flags & N64C_LIGHT_SHADOW) ? 1.0f : 0.0f) +
+                            ((light->flags & (N64C_LIGHT_VIEWMODEL | N64C_LIGHT_MUZZLE)) ==
+                                     (N64C_LIGHT_VIEWMODEL | N64C_LIGHT_MUZZLE)
+                                 ? 2.0f
+                                 : 0.0f);
+                p->wrap = light->wrap;
+                p->spec_scale = light->spec_scale;
+            }
+            if (pass == 0)
+                world = at;
+        }
+    }
+    out->set.lights = out->lights;
+    out->set.light_count = at;
+    out->set.world_light_count = world;
+    size_t casters = 0;
+    if (lf.enabled && lf.caster_count > 0) {
+        casters = lf.caster_count < N64C_MAX_SHADOW_CASTERS ? (size_t)lf.caster_count : (size_t)N64C_MAX_SHADOW_CASTERS;
+        for (size_t i = 0; i < casters; ++i) {
+            memcpy(out->casters[i].position, lf.casters[i].pos, sizeof out->casters[i].position);
+            out->casters[i].radius = lf.casters[i].radius;
+        }
+    }
+    out->set.casters = out->casters;
+    out->set.caster_count = casters;
+    memcpy(out->set.camera, lf.camera_pos, sizeof out->set.camera);
+}
+
 static void release_frame(FrameDraws *f) {
     for (size_t i = 0; i < f->held_count; ++i)
         n64c_native_render_draw_put(f->held[i]);
@@ -116,9 +175,9 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
                 stats->skipped_missing++;
                 continue;
             }
-            /* The sky fan and the lit draws need what the guest's list holds (its own matrices, the frame's lights): the
-             * pass builder refuses the whole frame for one of them, so they wait for their own extraction. */
-            if (draw->use_guest_matrices || draw->lit) {
+            /* The sky fan needs the guest's own matrices, which the pass builder refuses, so it waits for its own
+             * extraction. A lit draw reads the frame's lights, which are set before the passes are built. */
+            if (draw->use_guest_matrices) {
                 n64c_native_render_draw_put(item->draw);
                 stats->skipped_unsupported++;
                 continue;
@@ -204,6 +263,9 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
     }
     n64c_native_list_free(&list);
     bool drawn = false;
+    FrameLights frame_lights;
+    frame_lights_fill(&frame_lights);
+    R_NativeBuildSetLights(&present->build, &frame_lights.set);
     if (ok) {
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         R_CommandList commands;
@@ -221,6 +283,7 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
         }
         R_Free(&commands);
     }
+    R_NativeBuildSetLights(&present->build, NULL); /* the set lives on this stack frame */
     release_frame(&frame);
     return drawn;
 }

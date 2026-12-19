@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "render/native_render.h"
 #include "render/native_sky_data.h"
+#include "gfx/n64c_dl.h"
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
 #include <stdio.h>
@@ -351,6 +352,20 @@ int main(void) {
         check(n64c_sky_flare_native_tile(&tile, NULL) == 0, "a tile without pixels is refused");
     }
     n64c_native_render_reset();
+
+    /* The root observer measures and never rewrites a root. */
+    check(n64c_dl_root_observer != NULL, "the renderer installs the root observer");
+    {
+        const uintptr_t root[4] = {(uintptr_t)0xDF000000u, 0, 0, 0};
+        const int saved = n64c_native_world_mode;
+        n64c_native_world_mode = 0;
+        check(n64c_dl_root_observer(root, NULL) == NULL, "the observer keeps the root with the mode off");
+        n64c_native_world_mode = 2;
+        check(n64c_dl_root_observer(root, NULL) == NULL, "the observer keeps the root while it only measures");
+        const uintptr_t refused[4] = {(uintptr_t)0xE0000000u, 0, 0, 0};
+        check(n64c_dl_root_observer(refused, NULL) == NULL, "the observer keeps a root the extractor refuses");
+        n64c_native_world_mode = saved;
+    }
 
     puts("native_render: transition overlay seam and telemetry verified");
     return 0;

@@ -1356,10 +1356,18 @@ static const uintptr_t *translate_root(const N64cGfxMem *mem, uint32_t dl, N64cD
     return failed ? NULL : root;
 }
 
+N64cDlRootObserver n64c_dl_root_observer;
+
 const uintptr_t *n64c_dl_translate(const N64cGfxMem *mem, uint32_t dl, N64cDlArena *arena, N64cDlStats *stats,
                                    const N64cDlHooks *hooks)
 {
-    return translate_root(mem, dl, arena, stats, hooks, NULL);
+    const uintptr_t *root = translate_root(mem, dl, arena, stats, hooks, NULL);
+    if (root && n64c_dl_root_observer) {
+        const uintptr_t *rewritten = n64c_dl_root_observer(root, stats);
+        if (rewritten)
+            root = rewritten;
+    }
+    return root;
 }
 
 int n64c_dl_copy_rsp_ram(const N64cGfxMem *mem, uint32_t dl, unsigned char *rsp_ram, size_t capacity,

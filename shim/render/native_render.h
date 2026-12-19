@@ -37,6 +37,8 @@ typedef struct {
     size_t capacity; /* overlays the arrays hold */
     R_DrawState draw_states[1];
     R_Texture textures[1]; /* the texture of a sprite list, which the built mesh points to until the scratch is reused */
+    uint8_t *minified;     /* the box filtered copy of a texture a sprite shrinks, when it needs one */
+    size_t minified_capacity;
 } N64cNativeRenderScratch;
 
 /* Frees the arrays of a scratch and leaves it zeroed, ready to be used again. */

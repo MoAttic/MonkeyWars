@@ -22,6 +22,13 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
 {
     if (g_pak_part != N64C_PAK_NONE || g_pak_biased || g_wide_full_rect)
         return true;
+    // N64C_NATIVE_UI_SKIP=id drops every draw of one native image, for a parity run to bisect a defect by image.
+    static const long skip = [] {
+        const char* id = std::getenv("N64C_NATIVE_UI_SKIP");
+        return id ? std::atol(id) : 0L;
+    }();
+    if (skip && (long)sprite->texture == skip)
+        return false;
     UiLive live;
     live.hud_anchor = g_wide_hud_anchor;
     live.hud_panel = g_wide_hud_panel;
@@ -49,9 +56,9 @@ inline bool UiLivePlace(N64cNativeSprite* sprite, uint32_t viewport_width, uint3
     if (trace > 0 && (trace > 1 || traced < 60)) {
         ++traced;
         std::fprintf(stderr,
-                     "native ui place viewport %ux%u ref %dx%d k %.4f ky %.4f hud %u panel %d zoom %.3f in %.2f %.2f %.2f "
-                     "%.2f out %.2f %.2f %.2f %.2f uv %.2f %.2f %.2f %.2f kept %d\n",
-                     viewport_width, viewport_height, sprite->ref_width, sprite->ref_height,
+                     "native ui place tex %u viewport %ux%u ref %dx%d k %.4f ky %.4f hud %u panel %d zoom %.3f in %.2f %.2f "
+                     "%.2f %.2f out %.2f %.2f %.2f %.2f uv %.2f %.2f %.2f %.2f kept %d\n",
+                     sprite->texture, viewport_width, viewport_height, sprite->ref_width, sprite->ref_height,
                      UiScaleX((float)viewport_width, (float)viewport_height),
                      UiScaleY((float)viewport_width, (float)viewport_height), live.hud_anchor, (int)live.panel.active,
                      live.menu_zoom, before.left, before.top, before.right, before.bottom, rect.left, rect.top,

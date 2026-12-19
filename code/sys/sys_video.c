@@ -2,6 +2,7 @@
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include "sys_local.h"
+#include "sys_video_policy.h"
 #include "triangle_frag.h"
 #include "triangle_vert.h"
 #include <fenv.h>
@@ -948,7 +949,7 @@ static bool render_masked(const R_CommandList *commands) {
         const SDL_GPUColorTargetInfo color = {
             .texture = multisampled ? msaa_color : color_target,
             .resolve_texture = multisampled ? color_target : NULL,
-            .clear_color = {.r = plan.color[0], .g = plan.color[1], .b = plan.color[2], .a = plan.color[3]},
+            .clear_color = {.r = plan.color[0] * sys_brightness, .g = plan.color[1] * sys_brightness, .b = plan.color[2] * sys_brightness, .a = plan.color[3]},
             .load_op = clear_color ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
             .store_op = !multisampled ? SDL_GPU_STOREOP_STORE
                         : group_end < pass_count ? SDL_GPU_STOREOP_RESOLVE_AND_STORE : SDL_GPU_STOREOP_RESOLVE,
@@ -1021,12 +1022,13 @@ static bool render_masked(const R_CommandList *commands) {
                                                                                            : 1.0f);
                 /* A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the
                  * three point filter in the shader over a point sample, or by point. */
+                const uint32_t pass_filter = Sys_EffectiveTextureFilter(sys_texture_filter, p_desc->texture_filter);
                 uint32_t sampler_filter = state.sampler.filter;
                 float three_point = 0.0f;
-                if (sampler_filter == R_FILTER_LINEAR && p_desc->texture_filter == R_TEXFILTER_THREE_POINT) {
+                if (sampler_filter == R_FILTER_LINEAR && pass_filter == R_TEXFILTER_THREE_POINT) {
                     sampler_filter = R_FILTER_NEAREST;
                     three_point = 1.0f;
-                } else if (p_desc->texture_filter == R_TEXFILTER_POINT) {
+                } else if (pass_filter == R_TEXFILTER_POINT) {
                     sampler_filter = R_FILTER_NEAREST;
                 }
                 /* The tile shift of the guest tile: 1 to 10 shifts the coordinate right, 11 to 15 left by 16 minus it. */
@@ -1045,7 +1047,7 @@ static bool render_masked(const R_CommandList *commands) {
                     (float)state.combiner_mode,
                     three_point,
                     state.glyph_shadow_strength,
-                    0.0f,
+                    sys_brightness,
                     light_set ? 1.0f : 0.0f,
                     0.0f,
                     0.0f,
@@ -1101,8 +1103,9 @@ static bool render_masked(const R_CommandList *commands) {
     const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = width, .h = height},
                                   .destination = {.texture = swapchain, .w = swap_width, .h = swap_height},
                                   .load_op = SDL_GPU_LOADOP_DONT_CARE,
-                                  .filter = (width == swap_width && height == swap_height) ? SDL_GPU_FILTER_NEAREST
-                                                                                            : SDL_GPU_FILTER_LINEAR};
+                                  .filter = Sys_ScaleLinear(width == swap_width && height == swap_height, sys_world_smooth)
+                                                ? SDL_GPU_FILTER_LINEAR
+                                                : SDL_GPU_FILTER_NEAREST};
     if (swapchain)
         SDL_BlitGPUTexture(buffer, &blit);
     /* An armed capture copies the frame inside this command buffer, so reading it later never waits on the GPU. */
@@ -1359,6 +1362,7 @@ bool Sys_GetDisplayInfo(Sys_DisplayInfo *info) {
     info->vsync_available = Sys_PresentModeSupported(SYS_PRESENT_VSYNC);
     info->vrr_available = Sys_PresentModeSupported(SYS_PRESENT_IMMEDIATE) || Sys_PresentModeSupported(SYS_PRESENT_MAILBOX);
     info->fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
+    info->mode = Sys_WindowModeOf(info->fullscreen, info->fullscreen && SDL_GetWindowFullscreenMode(sys_window) != NULL);
     info->paused = SDL_GetAtomicInt(&window_paused) != 0;
     return true;
 }
@@ -1421,12 +1425,22 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
     if (!request || sys_headless || !sys_window) {
         (void)snprintf(last_error, sizeof(last_error), "video: apply display: no window");
         ok = false;
+    } else if (!Sys_WindowPlanFor(request->mode, &(Sys_WindowPlan){0})) {
+        (void)snprintf(last_error, sizeof(last_error), "video: apply display: no such window mode");
+        ok = false;
     } else if (request->scale != 0.0f && (!isfinite(request->scale) || request->scale < 0.0f || request->scale > 1024.0f)) {
         (void)snprintf(last_error, sizeof(last_error), "video: apply display: scale out of range");
         ok = false;
     }
     if (ok) {
         const bool was_fullscreen = (SDL_GetWindowFlags(sys_window) & SDL_WINDOW_FULLSCREEN) != 0;
+        SDL_DisplayMode old_mode;
+        const SDL_DisplayMode *held_mode = SDL_GetWindowFullscreenMode(sys_window);
+        const bool was_exclusive = held_mode != NULL;
+        if (held_mode)
+            old_mode = *held_mode;
+        Sys_WindowPlan plan = {0};
+        (void)Sys_WindowPlanFor(request->mode, &plan);
         int old_w = 0, old_h = 0;
         (void)SDL_GetWindowSize(sys_window, &old_w, &old_h);
         const float old_scale = render_scale;
@@ -1436,8 +1450,19 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
         if (ok && request->width && request->height)
             ok = request->width <= INT32_MAX && request->height <= INT32_MAX &&
                  SDL_SetWindowSize(sys_window, (int)request->width, (int)request->height) && SDL_SyncWindow(sys_window);
-        if (ok && request->fullscreen)
-            ok = SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);
+        if (ok && plan.fullscreen) {
+            SDL_DisplayMode wanted;
+            const SDL_DisplayID display = SDL_GetDisplayForWindow(sys_window);
+            if (plan.exclusive) {
+                int want_w = (int)request->width, want_h = (int)request->height;
+                const SDL_DisplayMode *desktop = display ? SDL_GetDesktopDisplayMode(display) : NULL;
+                if ((want_w < 1 || want_h < 1) && desktop)
+                    want_w = desktop->w, want_h = desktop->h;
+                ok = display && SDL_GetClosestFullscreenDisplayMode(display, want_w, want_h, 0.0f, true, &wanted);
+            }
+            ok = ok && SDL_SetWindowFullscreenMode(sys_window, plan.exclusive ? &wanted : NULL) &&
+                 SDL_SetWindowFullscreen(sys_window, true) && SDL_SyncWindow(sys_window);
+        }
         if (!ok)
             (void)video_fail("apply display window");
         if (ok && request->scale != 0.0f) {
@@ -1459,6 +1484,7 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
                 (void)SDL_SetWindowSize(sys_window, old_w, old_h);
                 (void)SDL_SyncWindow(sys_window);
             }
+            (void)SDL_SetWindowFullscreenMode(sys_window, was_exclusive ? &old_mode : NULL);
             if (was_fullscreen) {
                 (void)SDL_SetWindowFullscreen(sys_window, true);
                 (void)SDL_SyncWindow(sys_window);
@@ -1489,8 +1515,9 @@ static bool present_masked(void) {
         const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = target_width, .h = target_height},
                                       .destination = {.texture = swapchain, .w = width, .h = height},
                                       .load_op = SDL_GPU_LOADOP_DONT_CARE,
-                                      .filter = (target_width == width && target_height == height) ? SDL_GPU_FILTER_NEAREST
-                                                                                                    : SDL_GPU_FILTER_LINEAR};
+                                      .filter = Sys_ScaleLinear(target_width == width && target_height == height, sys_world_smooth)
+                                                    ? SDL_GPU_FILTER_LINEAR
+                                                    : SDL_GPU_FILTER_NEAREST};
         SDL_BlitGPUTexture(buffer, &blit);
     }
     return SDL_SubmitGPUCommandBuffer(buffer) || video_fail("submit present");

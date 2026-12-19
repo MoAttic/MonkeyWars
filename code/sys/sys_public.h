@@ -71,6 +71,12 @@ void Sys_Sleep(uint32_t milliseconds);
 void *Sys_Alloc(size_t size);
 void Sys_Free(void *memory);
 bool Sys_PollInput(Sys_Input *input);
+/* Sees every event Sys_PollInput pumps, keyboard, mouse, gamepad, text and window ones, before Sys_PollInput acts on it, in
+ * the order SDL raised them and on the thread that polls. The event is only read and only valid during the call, so the
+ * hook copies what it keeps and returns. NULL removes the hook. A headless run pumps no events and calls none. */
+union SDL_Event;
+typedef void (*Sys_EventHook)(void *context, const union SDL_Event *event);
+void Sys_SetEventHook(Sys_EventHook hook, void *context);
 /* One periodic host signal source per initialized platform lifetime.
  * Wait blocks on a signal, then samples input. Same clock in headless/windowed
  * operation; it does not report rendering completion or presentation. */
@@ -122,6 +128,11 @@ bool Sys_SetFramesInFlight(uint32_t frames);
 /* Builds the pipelines the common draw states need now, so no frame stops to compile one during play. Call it after
  * a load and after Sys_SetMsaa. Pipelines for other states are made when first used. */
 bool Sys_PrewarmPipelines(void);
+/* The three window modes, in the order of the options screen. Borderless is the desktop fullscreen that keeps the display's
+ * mode. Fullscreen takes the display mode closest to the window size, or the desktop's when the size is zero. */
+typedef enum { SYS_WINDOW_WINDOWED = 0, SYS_WINDOW_BORDERLESS = 1, SYS_WINDOW_FULLSCREEN = 2 } Sys_WindowMode;
+/* The texture filter the player chose. A pass that names one of its own keeps it. Same values as R_TextureFilterMode. */
+typedef enum { SYS_TEXTURE_FILTER_HARDWARE = 0, SYS_TEXTURE_FILTER_THREE_POINT = 1, SYS_TEXTURE_FILTER_POINT = 2 } Sys_TextureFilter;
 /* Display and window queries that replace the Fast3D window layer (display, monitor, sizes, max_dimensions, topology,
  * refresh_hz, vsync_available, vrr_available, is_software, msaa_supported, brightness, aspect_ratio, paused). */
 typedef struct {
@@ -133,7 +144,8 @@ typedef struct {
     bool software;           /* a software rasterizer, reported only where the device names itself, else false */
     bool vrr_available;      /* the present path can follow a variable refresh display (immediate or mailbox) */
     bool vsync_available;
-    bool fullscreen;
+    bool fullscreen;         /* borderless or fullscreen */
+    Sys_WindowMode mode;     /* the window mode in force */
     bool paused;             /* the window is minimized or lost focus */
 } Sys_DisplayInfo;
 bool Sys_GetDisplayInfo(Sys_DisplayInfo *info);
@@ -151,16 +163,29 @@ typedef struct {
 } Sys_MonitorInfo;
 bool Sys_GetTopology(Sys_MonitorInfo *monitors, size_t capacity, size_t *count, char *renderer, size_t renderer_size,
                      char *adapter, size_t adapter_size);
-/* One step display change. Fullscreen, a window size (zero keeps the current one) and a render scale (zero keeps it) are
+/* One step display change. The window mode, a window size (zero keeps the current one) and a render scale (zero keeps it) are
  * applied together. On any failure the window, its size, fullscreen state and render scale go back to what they were,
  * the error text says why, and the call returns false. applied_scale gets the render scale now in force. The new render
  * target is made before the change is kept, so a size the device cannot make fails here and not in the next frame. */
 typedef struct {
-    bool fullscreen;
+    Sys_WindowMode mode;
     uint32_t width, height;
     float scale;
 } Sys_DisplayRequest;
 bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, char *error, size_t error_size);
+/* Picture brightness as a multiplier of the colour every draw writes and of the clear colour: 1.0 is the picture as drawn,
+ * 0 black, at most 4. It takes with the next frame drawn and shows when that frame is presented. False, with the setting
+ * unchanged, for a value outside the range or not finite. Headless keeps the value too. */
+bool Sys_SetBrightness(float brightness);
+float Sys_GetBrightness(void);
+/* The texture filter of every pass that leaves its own on the hardware filter (default hardware, the filter the material
+ * asks for). Takes with the next frame drawn. False for a value that is no filter. */
+bool Sys_SetTextureFilter(Sys_TextureFilter filter);
+Sys_TextureFilter Sys_GetTextureFilter(void);
+/* Whether the render target is scaled to the window with the linear filter (true, the default) or keeps hard pixels
+ * (false). The two sizes being equal copies it as it is either way. Takes with the next present, a repeated one too. */
+void Sys_SetWorldSmooth(bool smooth);
+bool Sys_GetWorldSmooth(void);
 /* Playback device changes: a device added, removed, or its format (including the default's) changed. The hook runs on the
  * thread SDL raises the event on, so it only records and returns. */
 typedef enum { SYS_AUDIO_DEVICE_ADDED, SYS_AUDIO_DEVICE_REMOVED, SYS_AUDIO_DEVICE_CHANGED } Sys_AudioDeviceEvent;

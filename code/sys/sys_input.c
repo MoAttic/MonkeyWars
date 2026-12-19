@@ -7,6 +7,12 @@
 #endif
 
 static SDL_Gamepad *pads[SYS_PLAYERS];
+static Sys_EventHook event_hook;
+static void *event_hook_context;
+void Sys_SetEventHook(Sys_EventHook hook, void *context) {
+    event_hook = hook;
+    event_hook_context = hook ? context : NULL;
+}
 static const SDL_Scancode keys[SYS_KEY_COUNT] = {
     SDL_SCANCODE_ESCAPE, SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D,
     SDL_SCANCODE_SPACE,  SDL_SCANCODE_LCTRL};
@@ -46,6 +52,8 @@ bool Sys_PollInput(Sys_Input *input) {
         return true;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        if (event_hook)
+            event_hook(event_hook_context, &event);
         switch (event.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:

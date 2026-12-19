@@ -591,6 +591,12 @@ if(RAGE_GLES3_INCLUDE)
     rw_warnings(rw_gles_check)
 endif()
 if(BUILD_TESTING)
+    # The Sys brightness, texture filter, world smooth and window mode rules and the event hook, with no window or device.
+    add_executable(test_sys_hooks tests/sys_hooks/test_sys_hooks.c)
+    target_link_libraries(test_sys_hooks PRIVATE rw_platform rw_renderer SDL3::SDL3-static)
+    rw_warnings(test_sys_hooks)
+    add_test(NAME sys_hooks COMMAND test_sys_hooks)
+    set_tests_properties(sys_hooks PROPERTIES LABELS unit ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
     # Native draws through the GPU backend, read back from the frame. It needs a Vulkan device, so it carries the image
     # label and not the unit one. SDL's offscreen video driver gives it a window without a display.
     add_executable(test_native_gpu tests/renderer/test_native_gpu.c)

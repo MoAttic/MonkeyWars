@@ -259,7 +259,8 @@ float pixel_noise() {
 void main() {
     if (material.combiner.x > 3.5 && material.combiner.x < 4.5) {
         /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
-        output_color = glyph_color();
+        const vec4 glyph = glyph_color();
+        output_color = vec4(glyph.rgb * material.combiner.w, glyph.a);
         return;
     }
     /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
@@ -306,5 +307,5 @@ void main() {
         else
             shaded.rgb = mix(shaded.rgb, material.fog_color.rgb, factor);
     }
-    output_color = shaded;
+    output_color = vec4(shaded.rgb * material.combiner.w, shaded.a); /* combiner.w is the brightness */
 }

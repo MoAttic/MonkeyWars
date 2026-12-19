@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys_local.h"
+#include "sys_video_policy.h"
 #include "sys/sys_cpu_budget.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -9,6 +10,26 @@
 #ifndef RW_IFACE_EMBEDDED
 bool sys_headless;
 #endif
+float sys_brightness = 1.0f;
+Sys_TextureFilter sys_texture_filter = SYS_TEXTURE_FILTER_HARDWARE;
+bool sys_world_smooth = true;
+
+bool Sys_SetBrightness(float brightness) {
+    if (!Sys_BrightnessValid(brightness))
+        return false;
+    sys_brightness = brightness;
+    return true;
+}
+float Sys_GetBrightness(void) { return sys_brightness; }
+bool Sys_SetTextureFilter(Sys_TextureFilter filter) {
+    if ((int)filter < (int)SYS_TEXTURE_FILTER_HARDWARE || (int)filter > (int)SYS_TEXTURE_FILTER_POINT)
+        return false;
+    sys_texture_filter = filter;
+    return true;
+}
+Sys_TextureFilter Sys_GetTextureFilter(void) { return sys_texture_filter; }
+void Sys_SetWorldSmooth(bool smooth) { sys_world_smooth = smooth; }
+bool Sys_GetWorldSmooth(void) { return sys_world_smooth; }
 #ifdef RW_IFACE_FAULTS
 bool Sys_IfaceFault(const char *name) {
     const char *active = SDL_getenv("RW_IFACE_FAULT");

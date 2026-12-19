@@ -58,6 +58,7 @@ typedef struct {
     const char *window_title;
     int width, height;
     bool headless;
+    bool offscreen;
 } Sys_Config;
 /* Strings are borrowed for this call; Sys_Init does not retain them. */
 bool Sys_Init(const Sys_Config *config);

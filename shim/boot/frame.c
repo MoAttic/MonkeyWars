@@ -435,7 +435,8 @@ static void menu_update(void)
 static int flip_vi(u32 physical)
 {
     if (live_running) wait_swap(pacing.end);
-    if (!n64c_native_host_present(frame.host,physical)) return 0;
+    if (!n64c_native_host_present(frame.host,physical))
+        return !n64c_native_host_closed(frame.host);
     pacing.swaps++;
     n64c_frame_rig_picture(0);
     unlock.flips++;

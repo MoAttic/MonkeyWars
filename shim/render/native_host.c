@@ -313,10 +313,17 @@ bool n64c_native_host_present(N64cNativeHost *host, uint32_t surface) {
     if (!host || !host->have_picture)
         return false;
     for (size_t i = 0; i < host->drawn_count; ++i)
-        if (host->drawn[i] == surface)
-            return host->sys.present();
+        if (host->drawn[i] == surface) {
+            if (!host->sys.present()) {
+                host->quit = true;
+                return false;
+            }
+            return true;
+        }
     return false;
 }
+
+bool n64c_native_host_closed(const N64cNativeHost *host) { return !host || host->quit; }
 
 uint64_t n64c_native_host_interp_select(N64cNativeHost *host, uint32_t surface, int sequence) {
     return host ? n64c_native_interp_select(host->interp, surface, sequence) : 0;

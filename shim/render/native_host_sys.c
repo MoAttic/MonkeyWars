@@ -49,9 +49,20 @@ static void sys_event_hook(N64cHostEventHook hook, void *context) {
     Sys_SetEventHook(hook ? sys_event : NULL, NULL);
 }
 
+static bool sys_init_host(const Sys_Config *config) {
+    if (!config)
+        return false;
+    Sys_Config local = *config;
+    if (local.headless) {
+        local.headless = false;
+        local.offscreen = true;
+    }
+    return Sys_Init(&local);
+}
+
 const N64cHostSys *n64c_native_host_sys(void) {
     static const N64cHostSys sys = {
-        .init = Sys_Init,
+        .init = sys_init_host,
         .shutdown = Sys_Shutdown,
         .poll_input = Sys_PollInput,
         .apply_display = Sys_ApplyDisplay,

@@ -56,7 +56,7 @@ int main(void) {
     check(w == 640 && h == 480, "the target is the platform's");
 
     /* Nothing drawn yet. */
-    check(!n64c_native_host_present(host, 0x800), "no picture, no present");
+    check(!n64c_native_host_present(host, 0x800) && !n64c_native_host_closed(host), "no picture, no present, host stays open");
     uint32_t pixels[4];
     check(!n64c_native_host_read(host, pixels, 2, 2), "no picture, no read back");
     N64cPresentStats last;

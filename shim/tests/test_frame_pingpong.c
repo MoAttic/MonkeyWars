@@ -151,6 +151,7 @@ bool n64c_native_host_event_hook(N64cNativeHost *f, N64cHostEventHook hook, void
     return true;
 }
 bool n64c_native_host_present(N64cNativeHost *f, uint32_t phys) { (void)f; (void)phys; on_host(); return true; }
+bool n64c_native_host_closed(const N64cNativeHost *f) { (void)f; return false; }
 void n64c_native_host_stop_text(N64cNativeHost *f, const char *text) { (void)f; (void)text; }
 
 static OSThread guest_thread;

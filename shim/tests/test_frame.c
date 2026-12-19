@@ -54,6 +54,7 @@ static unsigned presents,f3d_reads,window_capture_arms,window_capture_reads;
 static int window_capture_armed,window_capture_valid;
 static uint32_t window_capture_phys,window_capture_w,window_capture_h;
 static uint32_t shown;
+static int host_closed;
 /* The native host stand-in. The frame loop is given this in place of render/native_host.c, so the tests drive frame.c
  * alone. N64cNativeHost is an opaque type: the one host here is the address of renderer. */
 #define HOST ((N64cNativeHost *)&renderer)
@@ -73,6 +74,7 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys,const N64cNativeHos
     window_capture_phys=window_capture_w=window_capture_h=0;
     shown=0;
     renderer=1;
+    host_closed=0;
     return HOST;
 }
 static Sys_AudioDeviceHook audio_device_hook;
@@ -374,7 +376,8 @@ uint64_t n64c_native_host_lifecycle_epoch(const N64cNativeHost *f)
     CHECK(f==HOST);
     return f3d_epoch;
 }
-void n64c_native_host_quit(N64cNativeHost *f) { (void)f; }
+void n64c_native_host_quit(N64cNativeHost *f) { (void)f; host_closed=1; }
+bool n64c_native_host_closed(const N64cNativeHost *f) { CHECK(f==HOST); return host_closed!=0; }
 void n64c_native_host_audio_hook(N64cNativeHost *f,Sys_AudioDeviceHook hook,void *context)
 {
     (void)f;(void)context;
@@ -402,7 +405,9 @@ bool n64c_native_host_present(N64cNativeHost *f,uint32_t phys)
         ownership_swaps[ownership_count++]=phys;
         return true;
     }
-    return !(window_mode && presents>=3 && scenario!=16 && scenario!=17 && scenario!=19);
+    const bool ok=!(window_mode && presents>=3 && scenario!=16 && scenario!=17 && scenario!=19);
+    if (!ok) host_closed=1;
+    return ok;
 }
 /* Status frames go to a pipe: the stop ends the (forked) process, the parent reads what was shown. */
 static int text_fd=-1;

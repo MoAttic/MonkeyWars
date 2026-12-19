@@ -17,7 +17,7 @@ bool n64c_native_ui_active(void) {
     int state = atomic_load(&g_ui_switch);
     if (state < 0) {
         const char *env = getenv("N64C_NATIVE_UI");
-        state = env && env[0] == '1' ? 1 : 0;
+        state = env && env[0] == '0' ? 0 : 1;
         atomic_store(&g_ui_switch, state);
     }
     return state == 1;

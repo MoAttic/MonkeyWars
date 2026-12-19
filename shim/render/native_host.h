@@ -122,8 +122,10 @@ bool n64c_native_host_last(const N64cNativeHost *host, N64cPresentStats *stats);
 size_t n64c_native_host_foreign(const N64cNativeHost *host);
 size_t n64c_native_host_unsupported(const N64cNativeHost *host);
 
-/* Shows the picture drawn for the colour image at surface. False when no task drew it. */
+/* Shows the picture drawn for the colour image at surface. False when no task drew it or the platform closed. */
 bool n64c_native_host_present(N64cNativeHost *host, uint32_t surface);
+/* True once quit was requested or a real presentation failed. False while merely waiting for the first drawn surface. */
+bool n64c_native_host_closed(const N64cNativeHost *host);
 
 /* Frame interpolation of the image at surface (n64c_native_interp_select, draw and present). The serial of the frame, or 0
  * when none is kept for the image. sequence nonzero keeps only a frame with a moving 3D camera. */

@@ -122,6 +122,30 @@ void n64c_native_present_close(N64cNativePresent *present) {
     free(present);
 }
 
+/* Whether the area (x, y, width, height) reaches every edge of a ref_w by ref_h space, give or take a few pixels. */
+static bool area_covers_ref(float x, float y, float width, float height, float ref_w, float ref_h) {
+    const float slack = 4.0f;
+    return x <= slack && y <= slack && x + width >= ref_w - slack && y + height >= ref_h - slack;
+}
+
+bool n64c_native_present_is_preview(const R_NativeDraw *draw, const N64cListPlace *place) {
+    if (!draw || !place || draw->vertex_count == 0 || !(draw->viewport.enabled || draw->scissor.enabled) ||
+        place->panel_slot >= 0 || place->panel_known)
+        return false;
+    if (!(draw->ref_width > 0.0f && draw->ref_height > 0.0f))
+        return true; /* in surface pixels: there is no whole to compare with, so a clipped draw is a preview */
+    /* The world of a one player match is drawn through the whole view, so a viewport and a scissor that reach every edge
+     * make it no preview. A menu preview is clipped to its bay by one of them. */
+    const bool viewport_whole = !draw->viewport.enabled || area_covers_ref(draw->viewport.x, draw->viewport.y,
+                                                                           draw->viewport.width, draw->viewport.height,
+                                                                           draw->ref_width, draw->ref_height);
+    const bool scissor_whole = !draw->scissor.enabled || area_covers_ref((float)draw->scissor.x, (float)draw->scissor.y,
+                                                                         (float)draw->scissor.width,
+                                                                         (float)draw->scissor.height, draw->ref_width,
+                                                                         draw->ref_height);
+    return !(viewport_whole && scissor_whole);
+}
+
 bool n64c_native_present_covers_target(const float rect[4], float target_w, float target_h) {
     return rect[0] <= 0.5f && rect[1] <= 0.5f && rect[2] >= target_w - 0.5f && rect[3] >= target_h - 0.5f;
 }
@@ -326,8 +350,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
              * Character Select and Trials previews). Its 2D panels sit in the centred 4:3 frame, so it maps into that
              * frame too. A world view has neither, and a split screen panel is declared by its own span. */
-            const bool preview = draw->vertex_count != 0 && (draw->viewport.enabled || draw->scissor.enabled) &&
-                                 item->place.panel_slot < 0 && !item->place.panel_known;
+            const bool preview = n64c_native_present_is_preview(draw, &item->place);
             if (preview && !standin) {
                 R_NativeDraw *framed = R_NativeDrawClone(draw);
                 if (!framed) {

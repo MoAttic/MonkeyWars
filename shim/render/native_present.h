@@ -69,6 +69,11 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list, 
 typedef R_NativeDraw *(*N64cPresentDrawFilter)(void *user, const R_NativeDraw *draw);
 void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user);
 
+/* Whether a mesh draw is a menu's 3D preview, which is mapped into the centred 4:3 frame: it has vertices, is clipped by
+ * a viewport or scissor, belongs to no split screen panel, and that clip leaves out part of the draw's reference space.
+ * The world of a one player match is drawn through the whole view and is no preview, so it fills the target. */
+bool n64c_native_present_is_preview(const R_NativeDraw *draw, const N64cListPlace *place);
+
 /* Whether a placed rectangle (left, top, right, bottom in target pixels) covers the whole target, to half a pixel. */
 bool n64c_native_present_covers_target(const float rect[4], float target_w, float target_h);
 

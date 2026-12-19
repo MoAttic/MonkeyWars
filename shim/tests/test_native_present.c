@@ -252,6 +252,51 @@ int main(void) {
               "a rectangle short of an edge does not");
     }
 
+    /* A menu preview is a mesh clipped to its bay. The world of a one player match, through the whole view, is not. */
+    {
+        R_NativeDraw d;
+        N64cListPlace place;
+        memset(&d, 0, sizeof d);
+        memset(&place, 0, sizeof place);
+        place.panel_slot = -1;
+        d.vertex_count = 12;
+        d.ref_width = 1132.0f;
+        d.ref_height = 884.0f;
+        check(!n64c_native_present_is_preview(&d, &place), "a draw with no viewport and no scissor is no preview");
+        d.viewport = (R_Viewport){.x = 0, .y = 0, .width = 1136, .height = 888, .enabled = true};
+        check(!n64c_native_present_is_preview(&d, &place), "the world through the whole viewport is no preview");
+        d.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1132, .height = 884, .enabled = true};
+        check(!n64c_native_present_is_preview(&d, &place), "the world through a whole viewport and scissor is no preview");
+        d.scissor = (R_Scissor){.x = 72, .y = 60, .width = 136, .height = 316, .enabled = true};
+        check(n64c_native_present_is_preview(&d, &place), "a bay scissor makes a preview");
+        d.scissor.enabled = false;
+        d.viewport = (R_Viewport){.x = 72, .y = 512, .width = 268, .height = 316, .enabled = true};
+        check(n64c_native_present_is_preview(&d, &place), "a bay viewport makes a preview");
+        d.viewport = (R_Viewport){.x = 0, .y = 0, .width = 1136, .height = 300, .enabled = true};
+        check(n64c_native_present_is_preview(&d, &place), "a viewport short of the bottom edge makes a preview");
+        d.viewport = (R_Viewport){.x = 20, .y = 0, .width = 1116, .height = 888, .enabled = true};
+        check(n64c_native_present_is_preview(&d, &place), "a viewport short of the left edge makes a preview");
+        d.viewport = (R_Viewport){.x = 0, .y = 0, .width = 1000, .height = 888, .enabled = true};
+        check(n64c_native_present_is_preview(&d, &place), "a viewport short of the right edge makes a preview");
+        d.viewport.enabled = false;
+        d.scissor = (R_Scissor){.x = 0, .y = 20, .width = 1132, .height = 864, .enabled = true};
+        check(n64c_native_present_is_preview(&d, &place), "a scissor short of the top edge makes a preview");
+        d.scissor = (R_Scissor){.x = 72, .y = 60, .width = 136, .height = 316, .enabled = true};
+        place.panel_slot = 2;
+        check(!n64c_native_present_is_preview(&d, &place), "a draw in a split screen panel is no preview");
+        place.panel_slot = -1;
+        place.panel_known = true;
+        check(!n64c_native_present_is_preview(&d, &place), "a draw in a declared panel span is no preview");
+        place.panel_known = false;
+        d.vertex_count = 0;
+        check(!n64c_native_present_is_preview(&d, &place), "a draw with no vertices is no preview");
+        d.vertex_count = 12;
+        d.ref_width = 0.0f;
+        check(n64c_native_present_is_preview(&d, &place), "a clipped draw in surface pixels is a preview");
+        check(!n64c_native_present_is_preview(NULL, &place) && !n64c_native_present_is_preview(&d, NULL),
+              "no draw or no place is no preview");
+    }
+
     n64c_native_present_close(present);
     n64c_native_present_close(NULL);
     n64c_native_render_reset();

@@ -132,8 +132,43 @@ void test_degenerate()
 }
 } // namespace
 
+// A split screen panel's span is in the pixels of the 480 wide colour image and an item is in the 320 by 240 reference. An item
+// of the right half panel lands in the right half of a wide target, and one of the left half panel in the left half, at
+// every size: with the span taken as reference pixels the right panel's items fell outside it and were cut.
+void test_panel_items()
+{
+    for (float h : {1080.0f, 4320.0f, 76800.0f}) {
+        const float w = std::round(h * 16.0f / 9.0f);
+        N64cListPlace right = {};
+        right.panel_slot = 1;
+        right.panel_known = true;
+        right.panel_left = 240.0f;
+        right.panel_right = 480.0f;
+        right.image_width = 480;
+        right.hud_anchor = N64C_PLACE_LEFT;
+        right.hud_panel = true;
+        float rect[4] = {170.0f, 200.0f, 178.0f, 208.0f};
+        char what[160];
+        std::snprintf(what, sizeof what, "%.0f right panel item places", h);
+        const bool placed_right = N64c::Native::UiItemPlace(&right, false, w, h, rect, nullptr);
+        check(placed_right, what);
+        std::snprintf(what, sizeof what, "%.0f right panel item lands in the right half", h);
+        check(placed_right && rect[0] >= w * 0.5f - 2.0f && rect[2] <= w + 2.0f && rect[2] > rect[0], what);
+
+        N64cListPlace left = right;
+        left.panel_slot = 0;
+        left.panel_left = 0.0f;
+        left.panel_right = 240.0f;
+        float lrect[4] = {10.0f, 200.0f, 18.0f, 208.0f};
+        const bool placed_left = N64c::Native::UiItemPlace(&left, false, w, h, lrect, nullptr);
+        std::snprintf(what, sizeof what, "%.0f left panel item lands in the left half", h);
+        check(placed_left && lrect[0] >= -2.0f && lrect[2] <= w * 0.5f + 2.0f && lrect[2] > lrect[0], what);
+    }
+}
+
 int main()
 {
+    test_panel_items();
     for (const Shape& s : kShapes)
         for (float h : kHeights)
             test_shape(s, h);

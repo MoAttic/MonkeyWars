@@ -60,6 +60,16 @@ static struct {
     int seal_swap;       /* --harness-seal-swap 0|1: 1 on, 2 off, on without it */
     unsigned long long pixel_compared, pixel_differing, pixel_static;
     int pixel_worst;
+    /* --harness-present-hashes FILE: one line per picture the window shows: its number, whether it was interpolated, the
+     * game frame it shows, whether the pause menu was up and the hash of its pixels. The pictures of one game frame under
+     * the pause are checked against each other (harness_frozen_note) and the report counts the ones that differ. */
+    FILE *present_file;
+    unsigned long long present_count, game_frames;
+    HarnessFrozen frozen;
+    atomic_int owner; /* the screen the game showed at the last pad poll */
+    /* --harness-present-dump DIR,FROM,TO: the pictures numbered FROM to TO of the present log go to DIR as ppm files */
+    char present_dump_dir[900];
+    unsigned long long present_dump_from, present_dump_to;
     /* crossing threads */
     atomic_int measuring, ended, reported, status;
     atomic_int shot_wanted; /* the shot number plus 1 while the window thread owes its picture, else 0 */
@@ -257,6 +267,27 @@ int RageHarness_Boot(int *argc, char ***argv)
             if (run.hash_file) setvbuf(run.hash_file, NULL, _IOLBF, 0);
             else fprintf(stderr, "harness: cannot write %s\n", in[i]);
         }
+        else if (!strcmp(in[i], "--harness-present-hashes") && value) {
+            run.present_file = fopen(in[++i], "w");
+            if (run.present_file) setvbuf(run.present_file, NULL, _IOLBF, 0);
+            else fprintf(stderr, "harness: cannot write %s\n", in[i]);
+        }
+        else if (!strcmp(in[i], "--harness-present-dump") && value) {
+            /* DIR,FROM,TO, read from the end so a directory may hold a comma */
+            char *last = strrchr(in[++i], ',');
+            char *first = NULL;
+            if (last) {
+                *last = 0;
+                first = strrchr(in[i], ',');
+            }
+            if (last && first) {
+                run.present_dump_to = strtoull(last + 1, NULL, 10);
+                run.present_dump_from = strtoull(first + 1, NULL, 10);
+                snprintf(run.present_dump_dir, sizeof run.present_dump_dir, "%.*s", (int)(first - in[i]), in[i]);
+            } else {
+                fprintf(stderr, "harness: --harness-present-dump wants DIR,FROM,TO\n");
+            }
+        }
         else if (!strcmp(in[i], "--harness-dump-frame") && value) {
             char *comma = strchr(in[++i], ',');
             run.dump_frame = comma ? atoll(in[i]) : -1;
@@ -264,6 +295,7 @@ int RageHarness_Boot(int *argc, char ***argv)
         }
         else if (!strcmp(in[i], "--harness-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--harness-speed") && value) run.speed = atoi(in[++i]);
+        else if (!strcmp(in[i], "--harness-virtual-clock") && value) n64c_frame_virtual_clock((unsigned)atoi(in[++i]));
         else if (!strcmp(in[i], "--harness-hang") && value) n64c_crash_hang_set((unsigned)strtoul(in[++i], NULL, 10));
         else if (!strcmp(in[i], "--harness-steps") && value) steps_text = in[++i];
         else if (!strcmp(in[i], "--harness-shots") && value) run.shots_dir = in[++i];
@@ -350,6 +382,7 @@ static void pad_input(int port, OSContPad *pad, void *user)
         HarnessView view = {HARNESS_OWNER_NONE, 0, -1, 0, 0};
         const N64cMenuPresentation shown = n64c_menu_presentation();
         view.owner = shown.owner;
+        atomic_store(&run.owner, shown.owner);
         view.match = shown.in_match;
         view.level = shown.in_match ? shown.level : -1;
         view.screen_w = shown.screen_width;
@@ -709,6 +742,10 @@ static void write_report(void)
         fprintf(f, ",\n \"pixel_check\": {\"compared\": %llu, \"differing\": %llu, \"worst_pixels\": %d, "
                    "\"skipped_static\": %llu, \"width\": %d, \"height\": %d}",
                 run.pixel_compared, run.pixel_differing, run.pixel_worst, run.pixel_static, PIXEL_W, PIXEL_H);
+    if (run.present_file)
+        fprintf(f, ",\n \"pause_flicker\": {\"presents\": %llu, \"compared\": %llu, \"flickers\": %llu, \"pictures\": %llu}",
+                (unsigned long long)run.frozen.presents, (unsigned long long)run.frozen.compared,
+                (unsigned long long)run.frozen.flickers, run.present_count);
     if (floor) fprintf(f, ",\n \"floor\": {\"min_fps\": %.2f, \"p1_fps\": %.2f}", floor->min_fps, floor->p1_fps);
     fprintf(f, ",\n \"requested\": ");
     print_match(f, &run.scenario->match);
@@ -757,10 +794,35 @@ void n64c_frame_rig_live_open(void)
     attach_pads();
 }
 
+static void write_ppm(const char *path, const uint32_t *pixels, int width, int height);
+
+/* The picture the window just showed, hashed (FNV-1a over the pixels read at the size of the pixel check), and checked
+ * against the one before it when the pause menu is up. */
+static void note_presented_picture(int interpolated)
+{
+    uint32_t *picture = n64c_frame_read_presented(PIXEL_W, PIXEL_H, 1, 1);
+    if (!picture) return;
+    unsigned long long hash = 1469598103934665603ull;
+    for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
+        hash ^= picture[i];
+        hash *= 1099511628211ull;
+    }
+    if (run.present_dump_dir[0] && run.present_count >= run.present_dump_from && run.present_count <= run.present_dump_to) {
+        char path[1000];
+        snprintf(path, sizeof path, "%s/present-%05llu.ppm", run.present_dump_dir, run.present_count);
+        write_ppm(path, picture, PIXEL_W, PIXEL_H);
+    }
+    free(picture);
+    const int paused = atomic_load(&run.owner) == HARNESS_OWNER_PAUSE_ROOT;
+    const int flicker = harness_frozen_note(&run.frozen, run.game_frames, paused, hash);
+    fprintf(run.present_file, "%llu %d %llu %d %016llx%s\n", run.present_count++, interpolated, run.game_frames, paused, hash,
+            flicker ? " flicker" : "");
+}
+
 void n64c_frame_rig_picture(int interpolated)
 {
-    (void)interpolated;
     if (!run.scenario) return;
+    if (run.present_file) note_presented_picture(interpolated);
     const uint64_t now = SDL_GetTicksNS();
     const N64cF3d *f3d = n64c_frame_f3d();
     double cpu_ms = process_cpu_ms(), gpu_ms = run.last_gpu_ms;
@@ -873,6 +935,7 @@ static void hash_game_picture(N64cF3d *f3d)
 
 void n64c_frame_rig_unlock_check(int live)
 {
+    if (live) ++run.game_frames;
     N64cF3d *f3d = (run.pixel_on || run.hash_file) && live ? n64c_frame_f3d() : NULL;
     if (!f3d || !n64c_f3d_interp_draw(f3d, 1.0f)) return; /* at alpha 1 the game's picture is drawn, deferred or not */
     if (run.hash_file) hash_game_picture(f3d);

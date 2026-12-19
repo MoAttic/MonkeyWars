@@ -69,6 +69,22 @@ const HarnessFloor *harness_floor_find(const HarnessFloor *floors, int count, co
 /* 1 when the stats meet the floor. */
 int harness_floor_met(const HarnessFloor *floor, const HarnessStats *stats);
 
+/* The frozen picture check. A pause shows one world frame for as long as the game runs no tick, so every picture the
+ * unlock machinery presents for the same game frame under a pause must read the same pixels, at any rate and any alpha.
+ * One note per presented picture, in presentation order. Zero is its initial state. */
+typedef struct {
+    int have;                /* a paused picture came before this one */
+    uint64_t game_frame;     /* the game frame that picture showed */
+    uint64_t hash;           /* its pixels */
+    uint64_t presents;       /* pictures presented under a pause */
+    uint64_t compared;       /* of those, the ones that followed a paused picture of the same game frame */
+    uint64_t flickers;       /* of those, the ones whose pixels differ from it */
+} HarnessFrozen;
+
+/* Notes one picture: its game frame, whether the pause showed, the hash of its pixels. Answers 1 when it flickers: it
+ * follows a paused picture of the same game frame and reads other pixels. */
+int harness_frozen_note(HarnessFrozen *frozen, uint64_t game_frame, int paused, uint64_t hash);
+
 /* JSON string body of text (quotes and control characters escaped) to f. */
 void harness_json_string(FILE *f, const char *text);
 /* The stats as a JSON object to f. */

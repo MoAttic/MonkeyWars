@@ -82,6 +82,9 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height);
 /* The guest display lists the run has interpreted so far: the graphics tasks and the GBI commands in them. A draw that
  * leaves the guest display lists for native submission lowers the commands of each task. */
 void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands);
+/* Before the live loop: run it on a virtual clock that moves one 1/picture_hz step per picture drawn and jumps to the
+ * deadline of each sleep, so the pictures shown per game tick do not depend on the host's speed. 0 keeps the wall clock. */
+void n64c_frame_virtual_clock(unsigned picture_hz);
 /* The commands the display list walker made for the tasks (G_MODIFYVTX and lines become lists of their own). The
  * renderer runs them besides the commands the game wrote. */
 unsigned long long n64c_boot_frame_gbi_generated(void);

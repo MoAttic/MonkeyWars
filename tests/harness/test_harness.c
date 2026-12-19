@@ -643,6 +643,32 @@ static void test_permutations(int argc, char **ids)
             for (int k = 1; k <= 2; ++k) CHECK(combos[l][h][k] == 1, "level %d, %d players, kind %d once", l, h, k);
 }
 
+/* The frozen picture check: pictures of one game frame under the pause must read alike, at any count of pictures. */
+static void test_frozen(void)
+{
+    static const int rates[] = {1, 2, 3, 5, 24, 83, 1000};
+    for (size_t r = 0; r < sizeof rates / sizeof *rates; ++r) {
+        HarnessFrozen frozen = {0};
+        for (uint64_t frame = 1; frame <= 5; ++frame)
+            for (int shown = 0; shown < rates[r]; ++shown)
+                CHECK(!harness_frozen_note(&frozen, frame, 1, 0x1000u + frame), "rate %d frozen frame %llu", rates[r],
+                      (unsigned long long)frame);
+        CHECK(frozen.presents == 5u * (uint64_t)rates[r], "rate %d presents", rates[r]);
+        CHECK(frozen.compared == 5u * (uint64_t)(rates[r] - 1), "rate %d compared", rates[r]);
+        CHECK(frozen.flickers == 0, "rate %d no flicker", rates[r]);
+    }
+    HarnessFrozen frozen = {0};
+    CHECK(!harness_frozen_note(&frozen, 7, 1, 0xaa), "first picture");
+    CHECK(!harness_frozen_note(&frozen, 7, 1, 0xaa), "same picture");
+    CHECK(harness_frozen_note(&frozen, 7, 1, 0xab), "one pixel set differs inside one game frame");
+    CHECK(!harness_frozen_note(&frozen, 7, 1, 0xab), "the flicker is the difference with the picture before");
+    CHECK(frozen.flickers == 1 && frozen.compared == 3 && frozen.presents == 4, "counts");
+    CHECK(!harness_frozen_note(&frozen, 8, 1, 0xcc), "a new game frame may differ");
+    CHECK(!harness_frozen_note(&frozen, 8, 0, 0xdd), "a picture with no pause is not checked");
+    CHECK(!harness_frozen_note(&frozen, 8, 1, 0xee), "a pause starts again after a picture with none");
+    CHECK(frozen.presents == 6 && frozen.flickers == 1, "unpaused pictures count nothing");
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2) {
@@ -652,6 +678,7 @@ int main(int argc, char **argv)
     test_catalog();
     test_seeds();
     test_stats();
+    test_frozen();
     test_script();
     test_pause_screen_size();
     int defaults = argc - 2;

@@ -739,10 +739,10 @@ static void test_match_spec(void)
 static void test_console_steps(void)
 {
     static const HarnessStep steps[] = {
-        {HARNESS_STEP_CONSOLE, 1, 0, 0, 20, "first line", "mode fragtag"},
-        {HARNESS_STEP_CONSOLE, 1, 0, 0, 20, "second line", "map cathedral"},
-        {HARNESS_STEP_SEATED, 1, 0, 0, 50, "seated", NULL},
-        {HARNESS_STEP_END, 0, 0, 0, 0, "end", NULL},
+        {HARNESS_STEP_CONSOLE, 1, 0, 0, 20, "mode fragtag"},
+        {HARNESS_STEP_CONSOLE, 1, 0, 0, 20, "map cathedral"},
+        {HARNESS_STEP_SEATED, 1, 0, 0, 50, "seated"},
+        {HARNESS_STEP_END, 0, 0, 0, 0, "end"},
     };
     HarnessScenario scenario = *harness_scenario_find("console-quickplay-3p-cathedral");
     scenario.steps = steps;

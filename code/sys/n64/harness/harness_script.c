@@ -286,7 +286,7 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
         case HARNESS_STEP_CONSOLE:
             /* The first poll asks; the taker types the line and clears the request, and the step passes on the next poll. */
             if (script->step_poll == 0) {
-                script->console_text = step->text;
+                script->console_text = step->note;
                 script->console_requested = 1;
             } else if (!script->console_requested) {
                 next(script);

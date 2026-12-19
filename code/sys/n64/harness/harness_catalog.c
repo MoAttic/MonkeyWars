@@ -63,8 +63,8 @@ const HarnessDemo *harness_demo(size_t index) { return index < harness_demo_coun
 #define END {HARNESS_STEP_END, 0, 0, 0, 0, "end"}
 /* A line typed at the in game console as a player types it (the grave key, the line, Enter), and the check that the match the
  * game seated is the scenario's. The console takes the place of the harness's own START request. */
-#define CONSOLE(line) {HARNESS_STEP_CONSOLE, P1, 0, 0, 600, "console: " line, line}
-#define SEATED {HARNESS_STEP_SEATED, P1, 0, 0, LOAD, "the seated match is what the console asked for", NULL}
+#define CONSOLE(line) {HARNESS_STEP_CONSOLE, P1, 0, 0, 600, line}
+#define SEATED {HARNESS_STEP_SEATED, P1, 0, 0, LOAD, "the seated match is what the console asked for"}
 /* The size of the game's screen, remembered and then required again. The cartridge has a video mode switch of 20 frames,
  * so a screen that restores the mode through it has that long and a settle to be back. */
 #define SCREEN_MARK(note) {HARNESS_STEP_SCREEN_MARK, P1, 0, 0, 0, note}
@@ -311,7 +311,7 @@ static const HarnessStep menu_steps[] = {
     PRESS(P1, HARNESS_A, "start the match"),                                                    \
     MATCH_ON("match in play"),                                                                  \
     SEATED,                                                                                     \
-    {HARNESS_STEP_LEVEL, P1, 0, level, LOAD, "the console's arena is the one in play", NULL},   \
+    {HARNESS_STEP_LEVEL, P1, 0, level, LOAD, "the console's arena is the one in play"},        \
     COMBAT(ALL, 60, "warm up"),                                                                 \
     END
 static const HarnessStep console_2p_steps[] = {
@@ -326,7 +326,7 @@ static const HarnessStep console_demo_steps[] = {
     CONSOLE("map stronghold"),
     MATCH_ON("demo in play"),
     SEATED,
-    {HARNESS_STEP_LEVEL, P1, 0, 33, LOAD, "the console's arena is the one in play", NULL},
+    {HARNESS_STEP_LEVEL, P1, 0, 33, LOAD, "the console's arena is the one in play"},
     IDLE(30),
     END,
 };

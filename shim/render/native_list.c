@@ -65,6 +65,14 @@ static void take_span(WalkState *w, uint64_t payload, uint32_t data) {
         p->hud_anchor = N64C_PLACE_RIGHT;
         p->hud_panel = payload == N64C_MARK_HUD_PANEL_RIGHT_BEGIN;
         break;
+    case N64C_MARK_HUD_TOP_BEGIN:
+        p->hud_anchor = N64C_PLACE_TOP;
+        p->hud_panel = false;
+        break;
+    case N64C_MARK_HUD_BOTTOM_BEGIN:
+        p->hud_anchor = N64C_PLACE_BOTTOM;
+        p->hud_panel = false;
+        break;
     case N64C_MARK_HUD_END:
         p->hud_anchor = N64C_PLACE_NONE;
         p->hud_panel = false;

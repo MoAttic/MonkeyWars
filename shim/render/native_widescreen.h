@@ -25,15 +25,13 @@
 // Everything is in N64c::Native, apart from the interpreter's own copy in N64c, so one translation unit may include
 // both. The two hold equal rules (shim/tests/test_native_widescreen.cpp).
 namespace N64c::Native {
-inline constexpr float kMaxAspectScale = 4.0f;
-
 // Horizontal expansion factor relative to 4:3 (Hor+ for targets wider than 4:3, 1 for 4:3 and narrow/portrait).
 inline float WideScaleX(uint32_t width, uint32_t height)
 {
     if (!width || !height)
         return 1.0f;
     const float k = ((float)width / (float)height) / (4.0f / 3.0f);
-    return std::clamp(k, 1.0f, kMaxAspectScale);
+    return std::max(k, 1.0f);
 }
 
 // Vertical expansion factor relative to 4:3 (Vert+ for targets narrower than 4:3, 1 for 4:3 and wide).
@@ -42,7 +40,7 @@ inline float WideScaleY(uint32_t width, uint32_t height)
     if (!width || !height)
         return 1.0f;
     const float inv_k = (4.0f / 3.0f) / ((float)width / (float)height);
-    return std::clamp(inv_k, 1.0f, kMaxAspectScale);
+    return std::max(inv_k, 1.0f);
 }
 
 struct WideSpan {

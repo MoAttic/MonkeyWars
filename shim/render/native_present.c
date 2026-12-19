@@ -340,8 +340,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             quad.x = rect[0];
             quad.y = rect[1];
-            quad.width = rect[2] - rect[0];
-            quad.height = rect[3] - rect[1];
+            quad.width = n64c_place_span(rect[0], rect[2]);
+            quad.height = n64c_place_span(rect[1], rect[3]);
             R_NativeDraw *draw = present->flat == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
                                      : R_NativeDrawFromQuads(&quad, 1, present->flat, (float)target_width,
@@ -391,8 +391,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             quad.x = rect[0];
             quad.y = rect[1];
-            quad.width = rect[2] - rect[0];
-            quad.height = rect[3] - rect[1];
+            quad.width = n64c_place_span(rect[0], rect[2]);
+            quad.height = n64c_place_span(rect[1], rect[3]);
             quad.src_x = uv[0];
             quad.src_y = uv[1];
             quad.src_width = uv[2] - uv[0];

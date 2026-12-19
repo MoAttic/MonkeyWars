@@ -82,6 +82,8 @@ extern _Bool n64c_native_ui_part(const char *name);
 #define NATIVE_SPAN_HUD_BEGIN(anchor, in_panel)                                                                       \
     Native_SpanTag((anchor) == 1 ? ((in_panel) ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)          \
                    : (anchor) == 2 ? ((in_panel) ? N64C_MARK_HUD_PANEL_RIGHT_BEGIN : N64C_MARK_HUD_RIGHT_BEGIN)      \
+                   : (anchor) == 3 ? N64C_MARK_HUD_TOP_BEGIN                                                         \
+                   : (anchor) == 4 ? N64C_MARK_HUD_BOTTOM_BEGIN                                                      \
                                    : N64C_MARK_HUD_END,                                                              \
                    0)
 #define NATIVE_SPAN_BORDER_BEGIN(side)                                                                                \

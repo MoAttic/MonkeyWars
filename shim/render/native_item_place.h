@@ -10,6 +10,7 @@
  * reads the list and stamps each item with it, so the standalone presenter places an item as the interpreter does,
  * with no interpreter in it. The state is plain integers: it names no resolution and no frame rate. */
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -34,6 +35,8 @@ enum {
     N64C_MARK_PANEL_END = 19,
     N64C_MARK_HUD_PANEL_LEFT_BEGIN = 20,
     N64C_MARK_HUD_PANEL_RIGHT_BEGIN = 21,
+    N64C_MARK_HUD_TOP_BEGIN = 27,
+    N64C_MARK_HUD_BOTTOM_BEGIN = 28,
     N64C_MARK_PANEL_BEGIN_BASE = 0x200,
     N64C_MARK_PANEL_SLOTS = 64
 };
@@ -42,7 +45,7 @@ enum {
 enum { N64C_PLACE_NONE = 0, N64C_PLACE_LEFT = 1, N64C_PLACE_RIGHT = 2, N64C_PLACE_TOP = 3, N64C_PLACE_BOTTOM = 4 };
 
 typedef struct {
-    uint8_t hud_anchor;  /* N64C_PLACE_NONE, LEFT or RIGHT */
+    uint8_t hud_anchor;  /* N64C_PLACE_NONE, LEFT, RIGHT, TOP or BOTTOM */
     uint8_t border;      /* N64C_PLACE_NONE, LEFT, RIGHT, TOP or BOTTOM */
     bool hud_panel;      /* the HUD element was declared inside a split screen panel */
     bool full_wide;      /* a full screen quad, which keeps the whole picture as its reference */
@@ -66,6 +69,18 @@ static inline float n64c_place_fill_ref_height(const N64cListPlace *place)
 {
     const float width = n64c_place_fill_ref_width(place);
     return width == 284.0f ? 222.0f : width * 0.75f; /* the menu surface is 284 by 222, every other image 4:3 */
+}
+
+/* The extent that takes a quad from `first` to exactly `second`. The quad builder reads an edge as first + extent, so a
+ * plain second - first can land an ulp off the neighbour's own edge, and on a pixel centre (a target whose width is a
+ * multiple of the reference, such as 7680 or 3840 wide) that crack draws as a one pixel line of the colour behind. The
+ * extent is nudged until the sum is the edge itself. Plain float arithmetic: no target size enters. */
+static inline float n64c_place_span(float first, float second)
+{
+    float extent = second - first;
+    for (int step = 0; step < 4 && first + extent != second; ++step)
+        extent = nextafterf(extent, first + extent < second ? INFINITY : -INFINITY);
+    return extent;
 }
 
 /* Places one rectangle on the target. The rectangle is in the reference space (320 by 240) and comes back in target

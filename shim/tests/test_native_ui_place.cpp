@@ -166,8 +166,118 @@ void test_panel_items()
     }
 }
 
+// Iteration 3 (1): the menu's stone wallpaper bleeds to every edge of the target with no bars, on 16:9, 64:9, 8K and at
+// 100 thousand pixels, whether the page is laid out on the 320 by 240 screen or the 284 by 222 menu surface. (2): the
+// 284 by 222 surface's own edge leaves no outline box behind. A HUD element is not a backdrop and keeps its frame.
+void test_backdrop_full_bleed()
+{
+    const float sizes[][2] = {{1920, 1080}, {7680, 4320}, {3840, 540}, {100000, 56250}, {100000, 100000}, {1080, 3840}};
+    for (const auto& s : sizes) {
+        const float refs[][2] = {{320, 240}, {284, 222}};
+        for (const auto& r : refs) {
+            N64cListPlace place = {};
+            place.panel_slot = -1;
+            float rect[4] = {0, 0, r[0], r[1]}, uv[4] = {0, 0, 1, 1};
+            char what[160];
+            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f places", s[0], s[1], r[0], r[1]);
+            check(N64c::Native::UiItemPlace(&place, false, s[0], s[1], rect, uv), what);
+            std::snprintf(what, sizeof what, "%.0fx%.0f wallpaper %.0fx%.0f fills the whole target", s[0], s[1], r[0], r[1]);
+            check(rect[0] == 0.0f && rect[1] == 0.0f && rect[2] == s[0] && rect[3] == s[1], what);
+            check(uv[0] == 0.0f && uv[1] == 0.0f && uv[2] == 1.0f && uv[3] == 1.0f, "wallpaper keeps its whole texture");
+        }
+        N64cListPlace hud = {};
+        hud.panel_slot = -1;
+        hud.hud_anchor = N64C_PLACE_LEFT;
+        float rect[4] = {0, 0, 320, 240};
+        N64c::Native::UiItemPlace(&hud, false, s[0], s[1], rect, nullptr);
+        check(!(rect[0] == 0.0f && rect[2] == s[0] && rect[3] == s[1]) || s[0] / s[1] <= 4.0f / 3.0f + 1e-3f,
+              "a HUD element is not stretched to bleed");
+    }
+}
+
+// Aspect factors have no cap: 64:9 is 5.33 over 4:3 and 9:32 is 5.93 vertically.
+void test_no_aspect_cap()
+{
+    check(std::fabs(N64c::Native::UiScaleX(3840, 540) - (64.0f / 9.0f) / (4.0f / 3.0f)) < 1e-4f, "64:9 horizontal factor");
+    check(std::fabs(N64c::Native::UiScaleY(1080, 3840) - (4.0f / 3.0f) / (9.0f / 32.0f)) < 1e-4f, "9:32 vertical factor");
+    check(std::fabs(N64c::Native::WideScaleX(3840, 540) - (64.0f / 9.0f) / (4.0f / 3.0f)) < 1e-4f, "WideScaleX has no cap");
+    check(std::fabs(N64c::Native::WideScaleY(1080, 3840) - (4.0f / 3.0f) / (9.0f / 32.0f)) < 1e-4f, "WideScaleY has no cap");
+}
+
+// A HUD element anchored to the top or bottom edge moves into the margin of a portrait target, by the margin.
+void test_vertical_anchor()
+{
+    for (const float w : {1080.0f, 100000.0f}) {
+        const float h = w * 32.0f / 9.0f;
+        const float ky = N64c::Native::UiScaleY(w, h);
+        const float margin = (h - h / ky) * 0.5f;
+        N64cListPlace none = {};
+        none.panel_slot = -1;
+        float base[4] = {100, 8, 140, 24}, up[4] = {100, 8, 140, 24}, down[4] = {100, 216, 140, 232}, dbase[4] = {100, 216, 140, 232};
+        check(N64c::Native::UiItemPlace(&none, false, w, h, base, nullptr), "portrait item places");
+        check(N64c::Native::UiItemPlace(&none, false, w, h, dbase, nullptr), "portrait bottom item places");
+        N64cListPlace top = none, bottom = none;
+        top.hud_anchor = N64C_PLACE_TOP;
+        bottom.hud_anchor = N64C_PLACE_BOTTOM;
+        float uv[4] = {0, 0, 1, 1};
+        check(N64c::Native::UiItemPlace(&top, false, w, h, up, uv), "top anchored item places");
+        check(near(base[1] - up[1], margin, h) && near(base[3] - up[3], margin, h), "top anchor moves up by the margin");
+        check(uv[1] == 0.0f && uv[3] == 1.0f, "top anchored item keeps its whole texture");
+        check(N64c::Native::UiItemPlace(&bottom, false, w, h, down, nullptr), "bottom anchored item places");
+        check(near(down[1] - dbase[1], margin, h) && near(down[3] - dbase[3], margin, h),
+              "bottom anchor moves down by the margin");
+        check(down[3] <= h + 1.0f && up[1] >= -1.0f, "anchored items stay on the target");
+    }
+}
+
+// Iteration 3 (3): a quad's far edge is its near edge plus its extent, exactly, so neighbours meet with no crack on
+// 8K, 64:9 and 100 thousand wide targets. The builder reads the edge as first + extent.
+void test_seam_seal()
+{
+    for (const float w : {7680.0f, 3840.0f, 1920.0f, 100000.0f}) {
+        const float step = w / 320.0f;
+        for (int i = 0; i < 320; ++i) {
+            const float a = (float)i * step * 0.99999f, b = (float)(i + 1) * step * 1.00001f;
+            const float extent = n64c_place_span(a, b);
+            check(a + extent == b, "a quad's extent reaches its far edge exactly");
+        }
+        // Two neighbours: the first's far edge computed as the builder does is the second's own near edge.
+        const float edge = (float)(w * 0.3333333f);
+        check(0.1f + n64c_place_span(0.1f, edge) == edge, "neighbouring quads share their seam");
+    }
+}
+
+// Iteration 3 (4): an icon inside a 4P split screen panel keeps its top rows: the placement cuts nothing of an item
+// that lies inside the target, at any size.
+void test_panel_icon_top()
+{
+    for (const float h : {1080.0f, 4320.0f, 540.0f, 100000.0f}) {
+        for (const float w : {std::round(h * 16.0f / 9.0f), std::round(h * 64.0f / 9.0f)}) {
+            N64cListPlace panel = {};
+            panel.panel_slot = 2;
+            panel.panel_known = true;
+            panel.panel_left = 0.0f;
+            panel.panel_right = 240.0f;
+            panel.image_width = 480;
+            panel.hud_anchor = N64C_PLACE_LEFT;
+            panel.hud_panel = true;
+            float rect[4] = {6, 2, 22, 18}, uv[4] = {0, 0, 1, 1};
+            const bool placed = N64c::Native::UiItemPlace(&panel, false, w, h, rect, uv);
+            check(placed, "panel icon places");
+            check(placed && uv[1] == 0.0f && uv[3] == 1.0f, "panel icon keeps its whole texture height");
+            check(placed && near(rect[1], 2.0f * h / 240.0f, h) && near(rect[3], 18.0f * h / 240.0f, h),
+                  "panel icon keeps its rows");
+        }
+    }
+}
+
 int main()
 {
+    test_backdrop_full_bleed();
+    test_no_aspect_cap();
+    test_vertical_anchor();
+    test_seam_seal();
+    test_panel_icon_top();
     test_panel_items();
     for (const Shape& s : kShapes)
         for (float h : kHeights)

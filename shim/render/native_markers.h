@@ -27,6 +27,8 @@ constexpr uintptr_t kMenuCoverBegin = 24, kMenuCoverEnd = 25;
 // The start of a rock whose cover the last picture already copied. The draws of the rock are held back to the cover's
 // begin marker, which draws the kept copy when it still matches and otherwise plays the rock again.
 constexpr uintptr_t kRockSkipBegin = 26;
+// A HUD span anchored to the top or the bottom view edge (the vertical counterpart of kHudLeftBegin and kHudRightBegin).
+constexpr uintptr_t kHudTopBegin = 27, kHudBottomBegin = 28;
 
 // The Controller Pak part markers (N64C_PAK_PART_MARKER in n64c_pak_part.h) own [kPakPartFirst, kPanelBeginBase).
 // The panel begin markers name a slot of the run's panel table above them.
@@ -51,6 +53,7 @@ constexpr MarkerPayload kMarkerPayloads[] = {
     {kHudLeftBegin, MarkerKind::Hud},          {kHudRightBegin, MarkerKind::Hud},
     {kHudPanelLeftBegin, MarkerKind::Hud},     {kHudPanelRightBegin, MarkerKind::Hud},
     {kHudEnd, MarkerKind::Hud},                {kBorderLeftBegin, MarkerKind::Border},
+    {kHudTopBegin, MarkerKind::Hud},           {kHudBottomBegin, MarkerKind::Hud},
     {kBorderRightBegin, MarkerKind::Border},   {kBorderTopBegin, MarkerKind::Border},
     {kBorderBottomBegin, MarkerKind::Border},  {kBorderEnd, MarkerKind::Border},
     {kWorldBegin, MarkerKind::World},          {kWorldEnd, MarkerKind::World},

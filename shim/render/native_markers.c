@@ -229,9 +229,11 @@ void n64c_native_hud_begin(int anchor, const void *root, const void *cursor, int
     const bool split = viewport_count > 1;
     const uintptr_t marker = anchor == N64C_NATIVE_EDGE_LEFT    ? (split ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)
                              : anchor == N64C_NATIVE_EDGE_RIGHT ? (split ? N64C_MARK_HUD_PANEL_RIGHT_BEGIN : N64C_MARK_HUD_RIGHT_BEGIN)
-                                                                : 0;
+                             : anchor == N64C_NATIVE_EDGE_TOP    ? N64C_MARK_HUD_TOP_BEGIN
+                             : anchor == N64C_NATIVE_EDGE_BOTTOM ? N64C_MARK_HUD_BOTTOM_BEGIN
+                                                                 : 0;
     if (!marker) {
-        stop("a HUD span declared an anchor that is neither left nor right");
+        stop("a HUD span declared an anchor that is not one of the four view edges");
         return;
     }
     view_span_begin(marker, N64C_MARK_HUD_END, root, cursor);

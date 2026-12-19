@@ -6,7 +6,7 @@
 //
 // Everything here is plain float arithmetic over the target size it is handed. No resolution, frame rate or pixel count
 // is assumed or capped: a target of any width and height gives the same layout scaled to it, and nothing reads time.
-// The only limit is the aspect factor kMaxAspectScale of native_widescreen.h, which is a shape limit, not a size limit.
+// The aspect factor has no cap either: a 64:9 and a 9:32 target place the way a 16:9 one does.
 // Input rectangles and texel areas are in the cartridge's reference surface (native_w by native_h pixels) and the
 // output is in target pixels from the top left.
 #ifndef N64C_NATIVE_UI_PLACE_H
@@ -46,14 +46,14 @@ inline float UiScaleX(float target_w, float target_h)
 {
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return 1.0f;
-    return std::clamp((target_w / target_h) / (4.0f / 3.0f), 1.0f, kMaxAspectScale);
+    return std::max((target_w / target_h) / (4.0f / 3.0f), 1.0f);
 }
 
 inline float UiScaleY(float target_w, float target_h)
 {
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return 1.0f;
-    return std::clamp((4.0f / 3.0f) / (target_w / target_h), 1.0f, kMaxAspectScale);
+    return std::max((4.0f / 3.0f) / (target_w / target_h), 1.0f);
 }
 
 // The context of the placement for a target of target_w by target_h and a reference surface of native_w by native_h.
@@ -163,6 +163,32 @@ inline bool PlaceUiFill(float native_w, float native_h, float target_w, float ta
     return true;
 }
 
+// A rectangle that spans the whole menu surface or screen: its far corner is within one reference pixel of the 284 by 222
+// menu surface (the smaller of the two the game lays a page out on) and its near corner within one of the origin.
+inline bool UiCoversScreen(const float rect[4])
+{
+    return rect[0] <= 1.0f && rect[1] <= 1.0f && rect[2] >= 283.0f && rect[3] >= 221.0f;
+}
+
+// A HUD element anchored to the top or bottom view edge moves out into the margin that a narrow target leaves above and
+// below the centred 4:3 band, by the margin's height (the vertical counterpart of the left and right pillar shift), and
+// is cut to the target with its texture area. False when nothing is left.
+inline bool UiShiftVertical(bool top, float target_h, float ky, UiRect& r)
+{
+    const float margin = (target_h - target_h / ky) * 0.5f;
+    const float dy = top ? -margin : margin;
+    const float t0 = r.top + dy, t1 = r.bottom + dy;
+    const float y0 = std::max(t0, 0.0f), y1 = std::min(t1, target_h);
+    if (!(y1 > y0) || !(t1 > t0))
+        return false;
+    const float dv = r.v1 - r.v0, h = t1 - t0;
+    r.v1 = r.v0 + dv * (y1 - t0) / h;
+    r.v0 = r.v0 + dv * (y0 - t0) / h;
+    r.top = y0;
+    r.bottom = y1;
+    return true;
+}
+
 // Places an item of the native list on a target (native_item_place.h): the HUD span it was written in anchors it to a view
 // edge, a border span to a side, and the picture's aspect widens or centers the rest, as the interpreter places the same
 // item. A target of 4:3 with no menu zoom, and a full wide quad, keep the whole reference picture stretched to the
@@ -189,6 +215,18 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
         rect[3] *= sy;
         return true;
     }
+    // A rectangle that covers the whole screen (the menu's stone wallpaper, a 284 by 222 menu surface or the 320 by 240
+    // screen) and belongs to no HUD element, panel or zoom is a backdrop: it bleeds to every edge of the target instead
+    // of sitting in the centred 4:3 frame with bars beside it.
+    if (!fill && UiCoversScreen(rect) && place->hud_anchor == N64C_PLACE_NONE && !place->hud_panel &&
+        !place->panel_known && !zoomed) {
+        rect[0] = 0.0f;
+        rect[1] = 0.0f;
+        rect[2] = target_w;
+        rect[3] = target_h;
+        return true;
+    }
+    const bool vertical_anchor = place->hud_anchor == N64C_PLACE_TOP || place->hud_anchor == N64C_PLACE_BOTTOM;
     UiLive live;
     live.hud_anchor = place->hud_anchor == N64C_PLACE_LEFT    ? (unsigned)WideLeft
                       : place->hud_anchor == N64C_PLACE_RIGHT ? (unsigned)WideRight
@@ -225,6 +263,8 @@ inline bool UiItemPlace(const N64cListPlace* place, bool fill, float target_w, f
         placed = PlaceUiRect(ref_w, ref_h, target_w, target_h, live, r);
     }
     if (!placed)
+        return false;
+    if (vertical_anchor && ky > 1.0f && !UiShiftVertical(place->hud_anchor == N64C_PLACE_TOP, target_h, ky, r))
         return false;
     rect[0] = r.left;
     rect[1] = r.top;

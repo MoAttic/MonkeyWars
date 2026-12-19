@@ -260,6 +260,10 @@ static void enhanced_defaults(void) {
                        !Com_CvarSet(&common.cvars, "g_language", "abcdefghi") &&
                        !Com_CvarSet(&common.cvars, "g_language", "en-abcdefg-abcdefg"),
                    "the language takes a BCP-47 tag and nothing else");
+        Test_Check(!Com_CvarSet(&common.cvars, "g_language", "auto") && !Com_CvarSet(&common.cvars, "g_language", "Auto") &&
+                       !Com_CvarSet(&common.cvars, "g_language", "2") && !Com_CvarSet(&common.cvars, "g_language", "0") &&
+                       Com_CvarSet(&common.cvars, "g_language", "en"),
+                   "the language has no auto and no integer form");
         Test_Check(validate_range(range_context(2), "2") &&
                        !validate_range(range_context(1), "2") && !validate_range(range_context(2), "-1") &&
                        !validate_range(range_context(2), "") && !validate_range(range_context(2), "1x"),

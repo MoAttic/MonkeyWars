@@ -813,8 +813,8 @@ static void layout_prune_all(void) {
                    result.count == 0,
                "an empty set is laid");
     Test_Check(!inst_layout_exists(user), "an empty set leaves nothing in packs");
-    Test_Check(access(path(user, "packs.current"), F_OK) && access(path(user, "packs.pending-AbCdEf"), F_OK),
-               "the markers of the earlier layout go");
+    Test_Check(!access(path(user, "packs.current"), F_OK) && !access(path(user, "packs.pending-AbCdEf"), F_OK),
+               "the markers of the earlier layout are not this build's to delete");
     Test_Check(result.removed > 0, "the result counts what was removed");
     layout_user_files_kept(user, "removing every pack leaves saves, settings and bindings byte equal");
     Test_Check(!inst_layout_apply(&inst_game, user, NULL, 0, NULL, 0, NULL, NULL, &result, error, sizeof error) &&
@@ -873,12 +873,12 @@ static void title_image(void) {
 
 static void manifest(void) {
     InstManifest m;
-    const char *text = "monkeywars-assets 1\ngame monkeywars\ndump us-rev1 "
+    const char *text = "monkeywars-assets 2\ngame monkeywars\ndump us-rev1 "
                        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n"
                        "source-order v64\nextracted 2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3\n"
                        "file rom.z64 8388608 "
                        "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n";
-    Test_Check(!inst_manifest_parse(text, &m) && m.format == 1 && m.file_count == 1 &&
+    Test_Check(!inst_manifest_parse(text, &m) && m.format == INST_FORMAT && m.file_count == 1 &&
                    m.files[0].size == 8388608 && !strcmp(m.source_order, "v64") &&
                    !strcmp(m.extracted, "2026-10-20T13:05:00Z monkeywars 0.2.0 1b52dd3"),
                "design example parses");
@@ -887,18 +887,20 @@ static void manifest(void) {
     Test_Check(!inst_manifest_parse("monkeywars-assets 99\nanything at all\n", &m) &&
                    m.format == 99,
                "newer format is reported, not parsed");
+    Test_Check(!inst_manifest_parse("monkeywars-assets 1\nanything at all\n", &m) && m.format == 1 && !m.file_count,
+               "older format is reported, not parsed");
     static const char *const bad[] = {
         "",
         "game monkeywars\n",
-        "monkeywars-assets 1\ngame monkeywars\n",
-        "monkeywars-assets 1\ngame monkeywars\ndump x 12\n",
-        "monkeywars-assets 1\ngame monkeywars\ndump x "
+        "monkeywars-assets 2\ngame monkeywars\n",
+        "monkeywars-assets 2\ngame monkeywars\ndump x 12\n",
+        "monkeywars-assets 2\ngame monkeywars\ndump x "
         "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nfile ../x 1 "
         "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n",
-        "monkeywars-assets 1\ngame monkeywars\ndump x "
+        "monkeywars-assets 2\ngame monkeywars\ndump x "
         "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nfile /etc/x 1 "
         "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\n",
-        "monkeywars-assets 1\ngame monkeywars\ndump x "
+        "monkeywars-assets 2\ngame monkeywars\ndump x "
         "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089\nmystery line\n",
     };
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
@@ -1038,41 +1040,30 @@ static void legacy(void) {
     Test_Check(load("good", &rom) == INST_ROM_SUPPORTED, "good fixture");
     char err[512] = "";
     Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
-    /* rebuild what the earlier extraction wrote */
-    snprintf(dir, sizeof dir, "%s", path(user, "assets"));
-    Test_Check(!rename(path(user, "base"), dir) && !mkdir(path(dir, "cart"), 0755) &&
-                   !rename(path(dir, "rom.z64"), path(dir, "cart/fake-good.z64")),
-               "legacy layout");
-    InstManifest m = {.format = 1, .file_count = 1};
-    snprintf(m.game, sizeof m.game, "%s", inst_game.game);
-    snprintf(m.dump, sizeof m.dump, "fake-good");
-    snprintf(m.dump_sha256, sizeof m.dump_sha256, "%s", rom.sha256);
-    snprintf(m.source_order, sizeof m.source_order, "v64");
-    snprintf(m.extracted, sizeof m.extracted, "2026-10-20T13:05:00Z old");
-    snprintf(m.files[0].path, sizeof m.files[0].path, "cart/fake-good.z64");
-    m.files[0].size = rom.size;
-    snprintf(m.files[0].sha256, sizeof m.files[0].sha256, "%s", rom.sha256);
-    char text[2048];
-    Test_Check(inst_manifest_format(&m, text, sizeof text) > 0, "legacy MANIFEST");
-    spit(path(dir, "MANIFEST"), text);
+    snprintf(dir, sizeof dir, "%s", path(user, "base"));
     InstAssets a;
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK, a.message);
-    Test_Check(a.repaired && access(path(user, "assets"), F_OK) && !access(path(user, "base/rom.z64"), F_OK) &&
-                   access(path(user, "base/cart"), F_OK),
-               "assets renamed to base, cart moved to rom.z64");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired, a.message);
+    /* an older tree is refused as it stands: nothing is renamed, repaired or converted */
+    Test_Check(!mkdir(path(user, "assets"), 0755), "an assets tree of an earlier build");
+    spit(path(user, "assets/MANIFEST"), "monkeywars-assets 1\ngame x\n");
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired &&
+                   !access(path(user, "assets/MANIFEST"), F_OK),
+               "the assets tree of an earlier build is left alone");
+    char older[300];
+    snprintf(older, sizeof older, "monkeywars-assets %d\ngame %s\n", INST_FORMAT - 1, inst_game.game);
+    spit(path(dir, "MANIFEST"), older);
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OLDER &&
+                   strstr(a.message, "Choose your ROM again") && strstr(a.message, "saves and settings are kept"),
+               "an older format asks for the ROM again");
     size_t size;
-    uint8_t *manifest = slurp(path(a.dir, "MANIFEST"), &size);
-    Test_Check(strstr((char *)manifest, "file rom.z64 ") && strstr((char *)manifest, "source-order v64\n"),
-               "MANIFEST rewritten, source order kept");
-    free(manifest);
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired, "stable afterwards");
-    /* a crash after the directory rename: base exists with the old cart path still inside */
-    Test_Check(!rename(path(user, "base/rom.z64"), path(user, "base/legacy.z64")) && !mkdir(path(user, "base/cart"), 0755) &&
-                   !rename(path(user, "base/legacy.z64"), path(user, "base/cart/fake-good.z64")),
-               "half-migrated layout");
-    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK &&
-                   !access(path(user, "base/rom.z64"), F_OK) && access(path(user, "base/cart"), F_OK),
-               "half-migrated tree finishes");
+    uint8_t *kept = slurp(path(dir, "MANIFEST"), &size);
+    Test_Check(!strcmp((char *)kept, older), "the older MANIFEST is untouched");
+    free(kept);
+    Test_Check(!access(path(dir, "rom.z64"), F_OK), "the older data files are untouched");
+    /* the ROM supplied again extracts it fresh */
+    Test_Check(!inst_assets_extract(&inst_game, user, &rom, NULL, err, sizeof err), err);
+    Test_Check(inst_assets_check(&a, &inst_game, user, NULL) == INST_ASSETS_OK && !a.repaired,
+               "a fresh extraction is current");
     inst_rom_free(&rom);
 }
 

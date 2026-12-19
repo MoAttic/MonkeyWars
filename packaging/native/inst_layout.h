@@ -39,10 +39,10 @@ int inst_layout_upgrade(const InstGame *game, const char *user, const char *fold
                         char *err, size_t err_size);
 
 /* Makes F/packs hold exactly the packs of `want` (dumps in any order, repeats ignored).
- * A current pack that verifies against its manifest is left alone. Setup splits older flat packs.
+ * A current pack that verifies against its manifest is left alone. A pack of another format fails that check and is
+ * staged again from the ROM.
  * A wanted dump with no pack there is staged from the ROM in roms[] that has it, and refused when none does.
- * Every pack not wanted, every stage leftover and the folders and markers of the earlier generation layout
- * (packs.current, packs.pending-*, CARTS, cart-*) are deleted after the new set is in place.
+ * Every pack not wanted and every stage leftover are deleted after the new set is in place.
  * 0 ok. -1 failed, with a message that names the path and the cure in err. */
 int inst_layout_apply(const InstGame *game, const char *folder, const InstDump *const *want, size_t want_count,
                       const InstRom *roms, size_t rom_count, InstLayoutProgress progress, void *context,

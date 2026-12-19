@@ -234,37 +234,6 @@ static void Apply(Com_Context *common, const NativeJson *document)
         if (!Decode(field, member, value) || !Com_CvarSet(vars, field->cvar, value))
             Ignored(common, field->cvar, strlen(field->cvar));
     }
-    const NativeJson *video = NativeJson_Member(document, "video");
-    if (NativeJson_IsNull(NativeJson_Member(video, "aspect_ratio")) && Com_CvarFind(vars, "r_aspectRatio")) {
-        const NativeJson *legacy_wide = NativeJson_Member(video, "widescreen");
-        if (NativeJson_IsBool(legacy_wide))
-            (void)Com_CvarSet(vars, "r_aspectRatio", NativeJson_GetBool(legacy_wide) ? "0" : "1");
-    }
-    const NativeJson *players = NativeJson_Member(document, "players");
-    {
-        static const char *const fov_keys[4] = {"p1_fov", "p2_fov", "p3_fov", "p4_fov"};
-        static const char *const fov_cvars[4] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
-        bool has_player_fov = false;
-        for (int p = 0; p < 4; ++p)
-            has_player_fov |= !NativeJson_IsNull(NativeJson_Member(players, fov_keys[p]));
-        if (!has_player_fov) {
-            const Com_Cvar *legacy_fov = Com_CvarFind(vars, "r_fov");
-            if (legacy_fov)
-                for (int p = 0; p < 4; ++p)
-                    if (Com_CvarFind(vars, fov_cvars[p])) (void)Com_CvarSet(vars, fov_cvars[p], legacy_fov->value);
-        }
-        static const char *const hud_keys[4] = {"p1_hud_corners", "p2_hud_corners", "p3_hud_corners", "p4_hud_corners"};
-        static const char *const hud_cvars[4] = {"r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4"};
-        bool has_player_hud = false;
-        for (int p = 0; p < 4; ++p)
-            has_player_hud |= !NativeJson_IsNull(NativeJson_Member(players, hud_keys[p]));
-        if (!has_player_hud) {
-            const Com_Cvar *legacy_hud = Com_CvarFind(vars, "r_hudCorners");
-            if (legacy_hud)
-                for (int p = 0; p < 4; ++p)
-                    if (Com_CvarFind(vars, hud_cvars[p])) (void)Com_CvarSet(vars, hud_cvars[p], legacy_hud->value);
-        }
-    }
     for (size_t i = 0; i < vars->count; ++i) {
         const char *name = vars->entries[i].name;
         if (!Binding(name))
@@ -341,97 +310,12 @@ static Captured Capture(const Com_Cvars *vars, NativeJson *document, char *why, 
     return CAPTURED;
 }
 
-/* One command of the legacy config into the document. False, with the reason printed, stops the migration. */
-static bool MigrateCommand(Com_Context *common, NativeJson *document, const Com_Command *command) {
-    if (!command->argc || strcmp(command->argv[0], "seta"))
-        return true;
-    if (command->argc != 3 || !SafeValue(command->argv[2], strlen(command->argv[2]))) {
-        Com_Print(common, "Settings migration found an invalid archived value in monkeywars.cfg.");
-        return false;
-    }
-    const char *name = command->argv[1];
-    const char *value = command->argv[2];
-    const Field *field = FindField(name);
-    if (field && Unchosen(field, value))
-        return true;
-    bool ok;
-    if (field) {
-        NativeJson *encoded = Encode(field, value);
-        if (!encoded) {
-            Say(common, "Settings migration found an invalid value for %s in monkeywars.cfg.", name);
-            return false;
-        }
-        ok = NativeJson_Set(NativeJson_Section(document, field->section), field->key, encoded);
-    } else if (Binding(name)) {
-        ok = NativeJson_Set(NativeJson_Section(document, "bindings"), name + 7, NativeJson_String(value));
-    } else {
-        ok = NativeJson_Set(NativeJson_Section(document, "archived_cvars"), name, NativeJson_String(value));
-    }
-    if (!ok)
-        Com_Print(common, "Cannot load native settings.");
-    return ok;
-}
-static bool ImportLegacy(Com_Context *common, const char *source, const char *destination)
-{
-    NativeJsonText text;
-    const NativeJsonRead result = NativeJson_ReadText(source, &text);
-    if (result == NATIVE_JSON_MISSING) {
-        NativeJson_TextFree(&text);
-        return true;
-    }
-    if (result != NATIVE_JSON_READY || memchr(text.bytes, '\0', text.length)) {
-        NativeJson_TextFree(&text);
-        Com_Print(common, "Settings migration could not read monkeywars.cfg.");
-        return false;
-    }
-    NativeJson *document = NativeJson_Object();
-    bool ok = document != NULL;
-    if (!ok)
-        Com_Print(common, "Cannot load native settings.");
-    for (const char *cursor = text.bytes; ok && *cursor;) {
-        Com_Command command;
-        if (!Com_ParseCommand(cursor, &command, &cursor)) {
-            Com_Print(common, "Settings migration found an invalid command in monkeywars.cfg.");
-            ok = false;
-            break;
-        }
-        ok = MigrateCommand(common, document, &command);
-        Com_CommandRelease(&command);
-    }
-    NativeJson_TextFree(&text);
-    if (ok) {
-        N64cControlSettings controls;
-        char why[WHY];
-        if (!NativeControls_Read(document, &controls, why, sizeof why)) {
-            Say(common, "Settings migration found invalid controls in monkeywars.cfg: %s", why);
-            ok = false;
-        } else {
-            NativeControls_Replace(&controls);
-            Apply(common, document);
-            switch (Capture(&common->cvars, document, why, sizeof why)) {
-            case CAPTURED: break;
-            case REFUSED: Say(common, "Settings migration cannot write %s.", why); ok = false; break;
-            case NO_MEMORY: Com_Print(common, "Cannot load native settings."); ok = false; break;
-            }
-            if (ok && !NativeJson_Write(destination, document, NULL)) {
-                Com_Print(common, "Settings migration could not write settings.json.");
-                ok = false;
-            }
-        }
-    }
-    NativeJson_Free(document);
-    return ok;
-}
-
 bool NativeSettings_Load(Com_Context *common)
 {
     if (!common->files.root[0])
         return false;
     char *path = NativeJson_Join(common->files.root, RAGE_SETTINGS_FILE);
-    char *legacy = NativeJson_Join(common->files.root, COM_CONFIG);
-    if (!path || !legacy) {
-        free(path);
-        free(legacy);
+    if (!path) {
         Com_Print(common, "Cannot load native settings.");
         return false;
     }
@@ -439,7 +323,7 @@ bool NativeSettings_Load(Com_Context *common)
     NativeControls_Reset();
     bool loaded = false;
     switch (NativeJson_Read(path, &document, NULL, NATIVE_JSON_SETTINGS_SCHEMA_VERSION)) {
-    case NATIVE_JSON_MISSING: loaded = ImportLegacy(common, legacy, path); break;
+    case NATIVE_JSON_MISSING: loaded = true; break; /* a first run keeps every default */
     case NATIVE_JSON_READY: {
         N64cControlSettings controls;
         char why[WHY];
@@ -457,7 +341,6 @@ bool NativeSettings_Load(Com_Context *common)
     }
     NativeJson_Free(document);
     free(path);
-    free(legacy);
     return loaded;
 }
 

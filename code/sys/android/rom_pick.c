@@ -86,7 +86,9 @@ bool RomPick_Init(RomPick *pick, const InstGame *game, const char *storage) {
         set_message(pick, assets.message);
         return false;
     } else {
-        set_message(pick, assets.status == INST_ASSETS_DAMAGED
+        set_message(pick, assets.status == INST_ASSETS_OLDER
+                              ? "Your game data was extracted by an older version. Choose your ROM again to extract it fresh while keeping saves and settings."
+                          : assets.status == INST_ASSETS_DAMAGED
                               ? "Existing game data is incomplete or damaged. Choose your ROM again to upgrade in place while keeping saves and settings."
                               : "Choose your own Rage Wars ROM (USA v1.1), or a zip containing it. Game data is not included.");
     }

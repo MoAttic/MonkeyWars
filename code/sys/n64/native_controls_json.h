@@ -5,9 +5,7 @@
 #include "native_controls.h"
 #include "native_json.h"
 
-/* Reads the controls and bindings members. A document with schema_version 2 or newer is parsed and refused on any bad
- * value, with why naming it. Any other document is a schema 1 file or a legacy import and is migrated, which never
- * refuses. */
+/* Reads the controls and bindings members of a settings document. Any bad value refuses it, with why naming it. */
 bool NativeControls_Read(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity);
 /* Writes the store into the controls and bindings members and leaves members it does not know in place. False when
  * memory is gone. */

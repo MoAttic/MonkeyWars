@@ -1171,7 +1171,7 @@ NativeJsonRead NativeJson_ReadText(const char *path, NativeJsonText *text)
     return ReadDisk(path, text);
 }
 
-NativeJsonRead NativeJson_Read(const char *path, NativeJson **document, NativeJsonText *previous, int newest)
+NativeJsonRead NativeJson_Read(const char *path, NativeJson **document, NativeJsonText *previous, int schema)
 {
     *document = NativeJson_Object();
     if (previous)
@@ -1193,9 +1193,8 @@ NativeJsonRead NativeJson_Read(const char *path, NativeJson **document, NativeJs
     const NativeJson *version = NativeJson_Member(parsed, "schema_version");
     if (!NativeJson_IsObject(parsed) || !NativeJson_IsInteger(version)) {
         verdict = NATIVE_JSON_INVALID;
-    } else if (NativeJson_Type(version) == NATIVE_JSON_UNSIGNED || NativeJson_GetInteger(version) < NATIVE_JSON_SCHEMA_VERSION ||
-               NativeJson_GetInteger(version) > newest) {
-        verdict = NATIVE_JSON_UNSUPPORTED; /* an UNSIGNED version is above every schema */
+    } else if (NativeJson_Type(version) == NATIVE_JSON_UNSIGNED || NativeJson_GetInteger(version) != schema) {
+        verdict = NATIVE_JSON_UNSUPPORTED; /* only the one schema of the file is read; an UNSIGNED version is above it */
     }
     if (verdict != NATIVE_JSON_READY) {
         NativeJson_Free(parsed);

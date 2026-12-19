@@ -69,83 +69,6 @@ static int sync_dir(const char *path);
 static size_t record_text(const InstDump *const *ids, size_t count, char *out, size_t capacity);
 static int write_record(const char *packs, const char *text, size_t size);
 
-/* Migrates a 1.0.2 packs.current generation (single-ROM packs/<gen> or multi-ROM packs/<gen>/<id>)
- * into the per-ROM layout packs/<id> + packs/ROMS so upgrades boot straight into the game. */
-static void migrate_legacy_generation(const InstGame *game, const char *folder) {
-    char current_path[INST_PATH], packs[INST_PATH], gen_dir[INST_PATH];
-    if (join(current_path, sizeof current_path, folder, "packs.current") ||
-        join(packs, sizeof packs, folder, "packs"))
-        return;
-    FILE *file = fopen(current_path, "rb");
-    if (!file)
-        return;
-    char gen[65];
-    size_t got = fread(gen, 1, sizeof gen, file);
-    bool bad = ferror(file);
-    fclose(file);
-    if (bad || got < 2 || got == sizeof gen || gen[got - 1] != '\n' || memchr(gen, '\0', got))
-        return;
-    gen[got - 1] = '\0';
-    static const char allowed[] = "0123456789abcdefghijklmnopqrstuvwxyz-";
-    if (!gen[0] || strspn(gen, allowed) != strlen(gen))
-        return;
-    if (join(gen_dir, sizeof gen_dir, packs, gen) || !lstat_is(gen_dir, S_IFDIR))
-        return;
-
-    const InstDump *found[INST_LAYOUT_LIMIT];
-    size_t found_count = 0;
-
-    /* Single-ROM 1.0.2 layout: packs/<gen> itself is a verified pack directory. */
-    InstPack *single = inst_ragewars_pack_open(game, gen_dir);
-    if (single) {
-        const InstDump *dump = inst_ragewars_pack_dump(single);
-        inst_pack_close(single);
-        if (dump && inst_ragewars_pack_supported(dump)) {
-            char dest[INST_PATH];
-            if (!join(dest, sizeof dest, packs, dump->id)) {
-                if (lstat_is(dest, S_IFDIR) || !rename(gen_dir, dest))
-                    found[found_count++] = dump;
-            }
-        }
-    }
-
-    /* Multi-ROM 1.0.2 layout: packs/<gen>/<id> holds each cartridge pack in catalogue order. */
-    if (found_count == 0) {
-        for (size_t row = 0; row < game->dump_count && found_count < INST_LAYOUT_LIMIT; ++row) {
-            const InstDump *dump = &game->dumps[row];
-            if (!inst_ragewars_pack_supported(dump))
-                continue;
-            char sub[INST_PATH], dest[INST_PATH];
-            if (join(sub, sizeof sub, gen_dir, dump->id) || !lstat_is(sub, S_IFDIR))
-                continue;
-            InstPack *pack = inst_ragewars_pack_open(game, sub);
-            if (!pack)
-                continue;
-            bool match = inst_ragewars_pack_dump(pack) == dump;
-            inst_pack_close(pack);
-            if (!match || join(dest, sizeof dest, packs, dump->id))
-                continue;
-            if (lstat_is(dest, S_IFDIR) || !rename(sub, dest))
-                found[found_count++] = dump;
-        }
-    }
-
-    if (found_count == 0)
-        return;
-
-    char text[512];
-    size_t text_size = record_text(found, found_count, text, sizeof text);
-    if (!text_size || write_record(packs, text, text_size))
-        return;
-    remove(current_path);
-    if (lstat_is(gen_dir, S_IFDIR)) {
-        size_t removed = 0;
-        remove_tree(gen_dir, &removed);
-    }
-    sync_dir(folder);
-    sync_dir(packs);
-}
-
 int inst_layout_read(const InstGame *game, const char *folder, const InstDump **out, size_t capacity,
                      size_t *count) {
     char path[INST_PATH];
@@ -153,14 +76,8 @@ int inst_layout_read(const InstGame *game, const char *folder, const InstDump **
     if (join(path, sizeof path, folder, "packs/" INST_LAYOUT_RECORD))
         return -1;
     FILE *file = fopen(path, "rb");
-    if (!file) {
-        if (errno != ENOENT)
-            return -1;
-        migrate_legacy_generation(game, folder);
-        file = fopen(path, "rb");
-        if (!file)
-            return errno == ENOENT ? 0 : -1;
-    }
+    if (!file)
+        return errno == ENOENT ? 0 : -1;
     char row[96];
     int result = 0;
     while (fgets(row, sizeof row, file)) {
@@ -391,7 +308,7 @@ static int apply(const InstGame *game, const char *folder, const char *source,
             return fail(err, err_size, "cannot write", record, "Free disk space or choose another folder");
         result->record_written = true;
     }
-    /* what the new set does not hold goes: other ids, stage leftovers, the earlier generation layout */
+    /* what the new set does not hold goes: other ids and stage leftovers */
     DIR *dir = opendir(packs);
     if (!dir)
         return fail(err, err_size, "cannot read", packs, "Check the folder permissions");
@@ -409,22 +326,6 @@ static int apply(const InstGame *game, const char *folder, const char *source,
         char path[INST_PATH];
         if (join(path, sizeof path, packs, stale[i]) || remove_tree(path, &result->removed))
             return fail(err, err_size, "cannot remove", packs, "Close the game and try again");
-    }
-    /* the activation marker and its temporaries of the generation layout */
-    dir = opendir(folder);
-    if (dir) {
-        char old[16][96];
-        size_t old_count = 0;
-        for (struct dirent *entry; (entry = readdir(dir));)
-            if ((!strcmp(entry->d_name, "packs.current") || !strncmp(entry->d_name, "packs.pending-", 14)) &&
-                strlen(entry->d_name) < sizeof old[0] && old_count < sizeof old / sizeof old[0])
-                strcpy(old[old_count++], entry->d_name);
-        closedir(dir);
-        for (size_t i = 0; i < old_count; ++i) {
-            char path[INST_PATH];
-            if (join(path, sizeof path, folder, old[i]) || remove_tree(path, &result->removed))
-                return fail(err, err_size, "cannot remove", folder, "Close the game and try again");
-        }
     }
     (void)sync_dir(packs);
     return 0;

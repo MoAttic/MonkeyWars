@@ -117,10 +117,23 @@ static inline bool validate_base_version(void *context, const char *value) {
     return true;
 }
 
-/* A BCP-47 language tag such as "en", "fr" or "pt-BR": groups of 1 to 8 letters or digits joined by "-", under 16
- * characters in all. The menu's languages are the i18n/<tag>.json files, so no list of tags is held here. */
+/**
+ * Cvar validator for g_language.
+ * A BCP-47 language tag such as "en", "fr" or "pt-BR": groups of 1 to 8 letters or digits joined by "-", under 16
+ * characters in all. The menu's languages are the i18n/<tag>.json files, so no list of tags is held here.
+ * "auto" is no tag: the language is always a tag the player chose or the default en.
+ *
+ * @param context Unused.
+ * @param value The text offered to the cvar.
+ * @return True when the text is a tag.
+ */
 static inline bool validate_language(void *context, const char *value) {
     (void)context;
+    if (value[0] && (value[0] | 0x20) == 'a' && (value[1] | 0x20) == 'u' && value[1] && (value[2] | 0x20) == 't' &&
+        value[2] && (value[3] | 0x20) == 'o' && value[3] && !value[4])
+        return false;
+    if ((value[0] | 0x20) < 'a' || (value[0] | 0x20) > 'z') /* the language subtag is letters: no number is a language */
+        return false;
     size_t length = 0, group = 0;
     for (; value[length]; ++length) {
         const char c = value[length];

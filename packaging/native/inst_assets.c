@@ -25,7 +25,6 @@
 
 #define PARTIAL "base.partial-"
 #define OLD "base.old-"
-#define LEGACY "assets" /* the tree of earlier builds: renamed to base on the first start */
 #define CHUNK (1u << 20)
 
 static int join(char *out, size_t capacity, const char *a, const char *b) {
@@ -1145,30 +1144,6 @@ static void cart_name(char *out, size_t capacity, const InstDump *dump) {
     snprintf(out, capacity, "%s", COM_FS_CART);
 }
 
-/* Trees of earlier builds: <user>/assets -> <user>/base and cart/<dump>.z64 -> rom.z64. Each step is one
- * rename and safe to repeat after a crash; the MANIFEST (which still names the old path) is rewritten by the
- * repair path of check_dir once the cartridge image verifies. */
-static void migrate_legacy(const char *user, const InstGame *game) {
-    char old[INST_PATH], base[INST_PATH], from[INST_PATH], to[INST_PATH], dir[INST_PATH];
-    if (join(old, sizeof old, user, LEGACY) || join(base, sizeof base, user, COM_FS_BASE))
-        return;
-    if (!is_dir(base) && is_dir(old)) {
-        if (rename(old, base))
-            return;
-        (void)sync_dir(user);
-    }
-    if (!is_dir(base) || join(to, sizeof to, base, COM_FS_CART) || join(dir, sizeof dir, base, "cart"))
-        return;
-    for (size_t i = 0; i < game->dump_count && access(to, F_OK); i++) {
-        char name[300];
-        snprintf(name, sizeof name, "%s.z64", game->dumps[i].id);
-        if (!join(from, sizeof from, dir, name) && !access(from, F_OK) && !rename(from, to))
-            (void)sync_dir(base);
-    }
-    if (!access(to, F_OK))
-        (void)rmdir(dir); /* only when empty */
-}
-
 static void extracted_line(char *out, size_t capacity, const InstGame *game) {
     char when[32] = "unknown";
     time_t now = time(NULL);
@@ -1258,6 +1233,10 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
     free(text);
     if (parsed && m.format > INST_FORMAT)
         return set(a, INST_ASSETS_NEWER, "the game data was made by a newer version");
+    if (parsed && m.format < INST_FORMAT)
+        return set(a, INST_ASSETS_OLDER,
+                   "the game data was extracted by an older version. Choose your ROM again to extract it fresh. "
+                   "Your saves and settings are kept");
     const InstDump *dump =
         parsed && !strcmp(m.game, game->game) ? inst_dump_by_id(game, m.dump) : NULL;
     if (parsed && (!dump || !dump->supported || strcmp(dump->sha256, m.dump_sha256)))
@@ -1336,7 +1315,6 @@ static void resolve_cart(InstAssets *a, const char *user) {
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog) {
     char dir[INST_PATH];
-    migrate_legacy(user, game);
     clean_user(user);
     if (join(dir, sizeof dir, user, COM_FS_BASE)) {
         *assets = (InstAssets){0};

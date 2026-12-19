@@ -212,6 +212,8 @@ static void start(Com_Context *common, const char *user)
                "initialize Enhanced startup");
     Test_Check(Com_CvarRegister(&common->cvars, "g_skipIntro", "0", COM_CVAR_ARCHIVE) != NULL,
                "register an option before loading");
+    Test_Check(Com_CvarRegister(&common->cvars, "g_language", "en", COM_CVAR_ARCHIVE) != NULL,
+               "register the language before loading");
     Test_Check(Com_CvarRegister(&common->cvars, "g_enableAllCheats", "0", COM_CVAR_ARCHIVE) != NULL &&
                    Com_CvarRegister(&common->cvars, "g_enableAllUnlocks", "0", COM_CVAR_ARCHIVE) != NULL &&
                    Com_CvarRegister(&common->cvars, "g_weaponModels", "0", COM_CVAR_ARCHIVE) != NULL &&
@@ -257,22 +259,28 @@ static void settings(const char *user)
     Com_Context common;
     start(&common, user);
     expect(&common, "volume", "0.15");
-    const unsigned before_migration = atomic_load(&syncs);
-    Test_Check(NativeSettings_Load(&common), "import archive on first startup");
-    Test_Check(atomic_load(&syncs) == before_migration + 2, "sync data and directory on migration");
-    expect(&common, "volume", "0.27");
-    expect(&common, "r_showFps", "1");
-    expect(&common, "r_renderScale", "50");
-    expect(&common, "in_bind1_keyboard", "legacy binding");
+    Test_Check(NativeSettings_Load(&common) && !Exists(current), "a first startup keeps every default and writes nothing");
+    expect(&common, "volume", "0.15");
+    expect(&common, "r_showFps", "0");
+    Test_Check(!strcmp(get(legacy), legacy_text), "monkeywars.cfg is never read");
+    Test_Check(Com_CvarSet(&common.cvars, "volume", "0.27") && Com_CvarSet(&common.cvars, "r_showFps", "1") &&
+                   Com_CvarSet(&common.cvars, "in_bind1_keyboard", "typed binding") &&
+                   Com_CvarRegister(&common.cvars, "escaped", "", COM_CVAR_ARCHIVE) != NULL &&
+                   Com_CvarSet(&common.cvars, "escaped", "one\\two\"quoted; // text\nline"),
+               "change settings");
+    const unsigned before_save = atomic_load(&syncs);
+    Test_Check(Com_WriteConfig(&common, RAGE_SETTINGS_FILE) && NativeJson_Flush(), "save settings.json");
+    Test_Check(atomic_load(&syncs) == before_save + 2, "sync data and directory on save");
     expect(&common, "escaped", "one\\two\"quoted; // text\nline");
-    Test_Check(!Com_CvarFind(&common.cvars, "unwanted") && !strcmp(get(legacy), legacy_text) && !Exists(temporary),
-               "migration leaves source intact and reads only archived values");
+    Test_Check(!Exists(temporary), "the stale temporary file is gone");
     NativeJson *data = Parse(get(current));
     Test_Check(IsInt(At(data, "schema_version", NULL), 2) && IsNumber(At(data, "audio", "volume", NULL), 0.27) &&
                    IsBool(At(data, "hud", "show_fps", NULL), true) &&
-                   IsText(At(data, "bindings", "1_keyboard", NULL), "legacy binding") &&
+                   IsText(At(data, "bindings", "1_keyboard", NULL), "typed binding") &&
+                   IsText(At(data, "game", "language", NULL), "en") &&
                    IsText(At(data, "n64", "controller_pak", NULL), "default"),
-               "migration writes typed members including canonical controller pak default");
+               "settings.json holds typed members, the BCP 47 language and the canonical controller pak default");
+    Test_Check(NativeJson_IsNull(At(data, "game", "frontend_language", NULL)), "no integer language member");
     Test_Check(strstr(get(current), "\n  \"n64\": {\n") != NULL,
                "settings.json is formatted human-readable with indentation");
     static const char *const keys[] = {"video", "audio", "controls", "bindings", "game", "hud", "menu", "n64",
@@ -292,7 +300,6 @@ static void settings(const char *user)
     Set(data, Literal("{\"curve\":17}"), "bindings", "5_new_device", NULL);
     Set(data, Literal("{\"nested\":[true,\"abc\"]}"), "future_root", NULL);
     put(current, Dump(data));
-    put(legacy, "seta volume 0.01\nseta escaped different\n");
     Com_Shutdown(&common);
     start(&common, user);
     Test_Check(NativeSettings_Load(&common), "load native schema on restart");
@@ -336,7 +343,7 @@ static void settings(const char *user)
                    Same(At(fresh, "graphics", "future", NULL), At(data, "graphics", "future", NULL)) &&
                    Same(At(fresh, "bindings", "5_new_device", NULL), At(data, "bindings", "5_new_device", NULL)),
                "round trip keeps unknown values across sections");
-    Test_Check(!strcmp(get(legacy), "seta volume 0.01\nseta escaped different\n"), "quit leaves legacy source alone");
+    Test_Check(!strcmp(get(legacy), legacy_text), "quit leaves monkeywars.cfg alone");
     Com_Shutdown(&common);
 
     NativeJson *stale = NULL;
@@ -350,19 +357,15 @@ static void settings(const char *user)
                "a stale writer preserves an intervening update");
     NativeJson_TextFree(&previous);
 
-    /* Legacy scalar graphics.fov and hud.corners without per-player entries seed all 4 players cleanly. */
+    /* The scalar graphics.fov and hud.corners seed no player: only the per-player members set them. */
     {
         put(current, "{\"schema_version\":2,\"graphics\":{\"fov\":95},\"hud\":{\"corners\":false}}");
         start(&common, user);
-        Test_Check(NativeSettings_Load(&common), "load legacy scalar fov and hud_corners");
-        expect(&common, "r_fov1", "95");
-        expect(&common, "r_fov2", "95");
-        expect(&common, "r_fov3", "95");
-        expect(&common, "r_fov4", "95");
-        expect(&common, "r_hudCorners1", "0");
-        expect(&common, "r_hudCorners2", "0");
-        expect(&common, "r_hudCorners3", "0");
-        expect(&common, "r_hudCorners4", "0");
+        Test_Check(NativeSettings_Load(&common), "load scalar fov and hud corners");
+        expect(&common, "r_fov1", "0");
+        expect(&common, "r_fov4", "0");
+        expect(&common, "r_hudCorners1", "1");
+        expect(&common, "r_hudCorners4", "1");
         Com_Shutdown(&common);
         put(current,
             "{\"schema_version\":2,\"graphics\":{\"fov\":95},\"hud\":{\"corners\":false},"
@@ -381,7 +384,9 @@ static void settings(const char *user)
         Com_Shutdown(&common);
     }
 
-    static const char *const invalids[] = {"{}", "{\"schema_version\":3}", "{\"schema_version\":0}",
+    static const char *const invalids[] = {"{}", "{\"schema_version\":3}", "{\"schema_version\":1}",
+                                           "{\"schema_version\":0}",
+                                           "{\"schema_version\":2,\"game\":{\"language\":\"auto\"}}x",
                                            "{\"schema_version\":1.0}", "{\"schema_version\":\"1\"}", "{"};
     for (size_t i = 0; i < sizeof invalids / sizeof *invalids; ++i) {
         put(current, invalids[i]);
@@ -418,14 +423,33 @@ static void failures(const char *root)
                "the same setting saves once it holds a valid value");
     Com_Shutdown(&common);
 
-    /* a migration with a value that will not encode stops and names it */
+    /* a monkeywars.cfg is never read: its values are not imported and nothing is written */
     remove(current);
     put(Path(user, "monkeywars.cfg"), "seta g_skipIntro maybe\n");
     start(&common, user);
-    Test_Check(!NativeSettings_Load(&common) && !Exists(current) && strstr(last_line(&common), "g_skipIntro") != NULL,
-               "a migration with a value that will not encode writes nothing and names the setting");
+    Test_Check(NativeSettings_Load(&common) && !Exists(current), "a stray monkeywars.cfg is ignored");
+    expect(&common, "g_skipIntro", "0");
     Com_Shutdown(&common);
     remove(Path(user, "monkeywars.cfg"));
+
+    /* the language is a BCP 47 string: an integer member is no language and is named at load */
+    {
+        NativeJson *tagged = Parse(baseline);
+        Set(tagged, NativeJson_Integer(1), "game", "language", NULL);
+        put(current, Dump(tagged));
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "a settings file with an integer language loads");
+        expect(&common, "g_language", "en");
+        Test_Check(strstr(last_line(&common), "g_language") != NULL, "the integer language is named");
+        Com_Shutdown(&common);
+        Set(tagged, NativeJson_String("pt-BR"), "game", "language", NULL);
+        put(current, Dump(tagged));
+        start(&common, user);
+        Test_Check(NativeSettings_Load(&common), "a BCP 47 language loads");
+        expect(&common, "g_language", "pt-BR");
+        Com_Shutdown(&common);
+    }
+    put(current, baseline);
 
     /* a file whose controls are bad is not saved over, and the message says why */
     NativeJson *bad = Parse(baseline);
@@ -520,17 +544,15 @@ static void save_config_separation(const char *root)
     put(Path(mig, "monkeywars.cfg"), "seta volume \"0.55\"\nseta com_controllerPak \"off\"\n");
     Com_Context common;
     start(&common, mig);
-    Test_Check(NativeSettings_Load(&common), "migrate monkeywars.cfg with controller pak off");
-    expect(&common, "volume", "0.55");
-    expect(&common, COM_CONTROLLER_PAK, "off");
-    const NativeJson *migrated = Parse(get(Path(mig, "settings.json")));
-    Test_Check(IsText(At(migrated, "n64", "controller_pak", NULL), "off") && !NativeJson_Contains(migrated, "profiles") &&
-                   !NativeJson_Contains(migrated, "saves") && !Exists(Path(mig, "profiles")),
-               "migration with controller pak off writes host settings only with no legacy JSON profiles");
+    Test_Check(NativeSettings_Load(&common) && !Exists(Path(mig, "settings.json")),
+               "a monkeywars.cfg beside the controller pak is not imported");
+    expect(&common, "volume", "0.15");
+    expect(&common, COM_CONTROLLER_PAK, "default");
+    Test_Check(!Exists(Path(mig, "profiles")), "no profiles folder is written");
     FILE *mcheck = fopen(mig_pak, "rb");
     Test_Check(mcheck && fread(pak_check, 1, sizeof pak_check, mcheck) == sizeof pak_check && fgetc(mcheck) == EOF &&
                    fclose(mcheck) == 0 && !memcmp(pak_seed, pak_check, sizeof pak_seed),
-               "monkeywars.cfg migration leaves canonical controller-pak.mpk untouched");
+               "loading leaves the canonical controller-pak.mpk untouched");
     Com_Shutdown(&common);
 }
 
@@ -592,7 +614,7 @@ static void display_restart(const char *root)
     expect(&common, "s_channels", "5.1");
     expect(&common, "s_spatial", "hrtf");
     Com_Shutdown(&common);
-    /* Backward-compatible migration: legacy video.widescreen=false loads as 4:3 (1), true as AUTO (0). */
+    /* The old video.widescreen member is not read: the aspect ratio member alone sets it. */
     const char *mig_dir = Path(root, "aspect_mig");
     mkdir(mig_dir, 0777);
     put(Path(mig_dir, "settings.json"),
@@ -600,7 +622,7 @@ static void display_restart(const char *root)
     Test_Check(Com_InitWithDefaults(&common, mig_dir, mig_dir, defaults, true), "legacy widescreen=false init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     Test_Check(NativeSettings_Load(&common), "legacy widescreen=false load");
-    expect(&common, "r_aspectRatio", "1");
+    expect(&common, "r_aspectRatio", "0");
     Com_Shutdown(&common);
     put(Path(mig_dir, "settings.json"),
         "{\"schema_version\":2,\"video\":{\"widescreen\":true}}\n");
@@ -659,43 +681,51 @@ static void controls(const char *root)
     const char *current = Path(user, "settings.json");
     Com_Context common;
 
-    /* An old schema 1 file loads with the same effective values and the next save writes schema 2. */
-    put(current, "{\"schema_version\":1,\"controls\":{\"scheme\":1,\"mouse_sensitivity\":12,\"mouse_invert\":true,"
-                 "\"deadzone\":30,\"look_sensitivity\":20,\"walk_toggle\":true,\"rumble\":false},"
-                 "\"bindings\":{\"1_keyboard\":\"vAAkb-_\",\"1_mouse\":\"vAAms\",\"1_gamepad\":\"vAApad\","
-                 "\"2_keyboard\":\"vAAp2\"},\"future_root\":[1,2]}\n");
+    /* A schema 1 file is not read, not migrated and not replaced. */
+    const char *schema_one = "{\"schema_version\":1,\"controls\":{\"scheme\":1,\"mouse_sensitivity\":12,"
+                             "\"deadzone\":30},\"bindings\":{\"1_keyboard\":\"vAAkb-_\"},\"future_root\":[1,2]}\n";
+    put(current, schema_one);
     start(&common, user);
-    Test_Check(NativeSettings_Load(&common), "load a schema 1 settings file");
-    expect(&common, "in_deadzone", "30");
+    Test_Check(!NativeSettings_Load(&common) && !strcmp(get(current), schema_one),
+               "a schema 1 settings file is refused and left as it is");
+    Com_Shutdown(&common);
+    remove(current);
+
+    /* The store set through the seam is what the file holds. */
+    start(&common, user);
+    Test_Check(NativeSettings_Load(&common), "load with no settings file");
     N64cControlSettings now = stored();
-    Test_Check(now.mouse.sensitivity == 120 && now.mouse.invert_y == 1 && now.keyboard.walk_mode == 1 &&
-                   now.gamepad_default.look_sensitivity == 20 && now.gamepad_default.move_dead_zone == 30 &&
-                   now.gamepad_default.look_dead_zone == 30 && now.gamepad_default.vibration == 0,
-               "migration carries the old tuning");
+    now.mouse.sensitivity = 120;
+    now.mouse.invert_y = 1;
+    now.keyboard.walk_mode = 1;
+    now.gamepad_default.look_sensitivity = 20;
+    now.gamepad_default.move_dead_zone = 30;
+    now.gamepad_default.look_dead_zone = 30;
+    now.gamepad_default.vibration = 0;
+    snprintf(now.kbm_keyboard, sizeof now.kbm_keyboard, "vAAkb-_");
+    snprintf(now.kbm_mouse, sizeof now.kbm_mouse, "vAAms");
+    snprintf(now.pad_template, sizeof now.pad_template, "vAApad");
+    char why[256];
+    Test_Check(NativeControls_Set(&now, why, sizeof why), why);
+    now = stored();
     Test_Check(now.mouse.vertical_ratio == 100 && now.mouse.raw_input == 1 && now.mouse.acceleration == 0 &&
                    now.keyboard.walk_speed == 50 && now.keyboard.number_keys == 1 &&
                    now.gamepad_default.trigger_threshold == 50 && now.gamepad_default.vibration_strength == 100 &&
                    now.auto_assign == 1 && now.kbm_player == N64C_CTL_UNSET && now.pad_count == 0,
-               "migration keeps the design defaults for new rows");
-    /* The Tab wheel key reads hold (0), mouse pick, cursor speed 8, release select. Schema 1 has none of them. */
+               "the other rows keep their design defaults");
     Test_Check(now.keyboard.wheel_key == 0 && now.keyboard.wheel_pick == 0 && now.keyboard.wheel_cursor_speed == 8 &&
                    now.keyboard.wheel_select == 0,
-               "a migrated store holds the Tab wheel on hold");
-    Test_Check(!strcmp(now.kbm_keyboard, "vAAkb-_") && !strcmp(now.kbm_mouse, "vAAms") &&
-                   !strcmp(now.pad_template, "vAApad"),
-               "migration moves player 1 bindings and drops the others");
-    Test_Check(Com_Quit(&common), "save the migrated settings");
+               "the Tab wheel holds on hold by default");
+    Test_Check(Com_Quit(&common), "save the settings");
     Com_Shutdown(&common);
     const NativeJson *saved = Parse(get(current));
     Test_Check(IsInt(At(saved, "schema_version", NULL), 2) && IsInt(At(saved, "controls", "mouse", "sensitivity", NULL), 12) &&
                    IsBool(At(saved, "controls", "mouse", "invert_y", NULL), true) &&
-                   IsInt(At(saved, "controls", "scheme", NULL), 1) &&
                    IsInt(At(saved, "controls", "gamepad_default", "move_dead_zone", NULL), 30) &&
                    IsInt(At(saved, "controls", "keyboard", "walk_mode", NULL), 1) &&
                    IsText(At(saved, "bindings", "kbm", "keyboard", NULL), "vAAkb-_") &&
-                   IsText(At(saved, "bindings", "pad_template", NULL), "vAApad") &&
-                   Same(At(saved, "future_root", NULL), Parse("[1,2]")),
-               "the new file holds the migrated values and keeps unknown members");
+                   IsText(At(saved, "bindings", "pad_template", NULL), "vAApad"),
+               "the file holds the controls store");
 
     /* The new file round trips byte for byte. */
     const char *first = get(current);

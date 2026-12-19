@@ -161,7 +161,7 @@ static void Ready(void)
     }
 }
 
-/* ---- settings.json, schema 2: any bad value refuses the file ---- */
+/* ---- settings.json: any bad value refuses the file ---- */
 static bool ReadInt(const NativeJson *value, const Item *item, int *out)
 {
     if (item->flag) {
@@ -389,7 +389,7 @@ static bool ReadBindings(const NativeJson *bindings, N64cControlSettings *out, c
     return true;
 }
 
-static bool ReadFile2(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity)
+static bool ReadStore(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity)
 {
     const NativeJson *controls = NativeJson_Member(document, "controls");
     if (!NativeJson_IsObject(controls) && !NativeJson_IsNull(controls))
@@ -407,52 +407,6 @@ static bool ReadFile2(const NativeJson *document, N64cControlSettings *out, char
         if (out->pads[i].seen + 1 > out->seen_next)
             out->seen_next = out->pads[i].seen + 1;
     return true;
-}
-
-/* ---- settings.json, schema 1 ---- */
-/* Schema 1 held the tuning as global cvar members and the bindings per player. Out of range numbers are clamped,
- * as the old loader did, and values of the wrong type are ignored. */
-static void LegacyInt(const NativeJson *object, const char *key, int min, int max, int *out)
-{
-    const NativeJson *value = NativeJson_Member(object, key);
-    if (!NativeJson_IsInteger(value))
-        return;
-    const long long number = NativeJson_GetInteger(value);
-    *out = number < min ? min : number > max ? max : (int)number;
-}
-
-static void LegacyFlag(const NativeJson *object, const char *key, int *out)
-{
-    const NativeJson *value = NativeJson_Member(object, key);
-    if (NativeJson_IsBool(value))
-        *out = NativeJson_GetBool(value) ? 1 : 0;
-}
-
-static void LegacyText(const NativeJson *object, const char *key, char out[N64C_CTL_BIND_MAX])
-{
-    size_t length;
-    const char *text = NativeJson_GetString(NativeJson_Member(object, key), &length);
-    if (text && length < N64C_CTL_BIND_MAX && BindText(text))
-        snprintf(out, N64C_CTL_BIND_MAX, "%s", text);
-}
-
-static void Migrate(const NativeJson *document, N64cControlSettings *out)
-{
-    const NativeJson *controls = NativeJson_Member(document, "controls");
-    int legacy_mouse = 0;
-    LegacyInt(controls, "mouse_sensitivity", N64C_RANGE_SENSITIVITY_MIN, N64C_RANGE_SENSITIVITY_MAX, &legacy_mouse);
-    if (legacy_mouse > 0)
-        out->mouse.sensitivity = legacy_mouse * N64C_RANGE_MOUSE_SENSITIVITY_SCALE;
-    LegacyFlag(controls, "mouse_invert", &out->mouse.invert_y);
-    LegacyFlag(controls, "walk_toggle", &out->keyboard.walk_mode);
-    LegacyInt(controls, "look_sensitivity", 1, 32, &out->gamepad_default.look_sensitivity);
-    LegacyInt(controls, "deadzone", 0, 50, &out->gamepad_default.move_dead_zone);
-    out->gamepad_default.look_dead_zone = out->gamepad_default.move_dead_zone;
-    LegacyFlag(controls, "rumble", &out->gamepad_default.vibration);
-    const NativeJson *bindings = NativeJson_Member(document, "bindings");
-    LegacyText(bindings, "1_keyboard", out->kbm_keyboard);
-    LegacyText(bindings, "1_mouse", out->kbm_mouse);
-    LegacyText(bindings, "1_gamepad", out->pad_template);
 }
 
 /* ---- writing ---- */
@@ -634,11 +588,7 @@ bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t c
 bool NativeControls_Read(const NativeJson *document, N64cControlSettings *out, char *why, size_t capacity)
 {
     N64cControls_Defaults(out);
-    const NativeJson *version = NativeJson_Member(document, "schema_version");
-    if (NativeJson_IsInteger(version) && NativeJson_GetInteger(version) >= 2)
-        return ReadFile2(document, out, why, capacity);
-    Migrate(document, out);
-    return true;
+    return ReadStore(document, out, why, capacity);
 }
 
 bool NativeControls_Write(NativeJson *document, const N64cControlSettings *settings)

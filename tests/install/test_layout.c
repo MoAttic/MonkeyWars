@@ -307,45 +307,16 @@ int main(int argc, char **argv) {
                "a second install of two ROMs changes no file");
     user_files_kept("installing two ROMs leaves settings, bindings and saves byte equal");
 
-    /* legacy 1.0.2 single-ROM packs.current + packs/<gen> migrates automatically on read */
+    /* an earlier generation layout is no layout: the record is absent, so nothing is laid until setup runs */
     {
-        Test_Check(!remove(path(root, "packs/ROMS")), "remove packs/ROMS for legacy single-ROM test");
-        Test_Check(!rename(path(root, "packs/de"), path(root, "packs/cart-14651-0")), "move de into legacy gen");
-        Test_Check(!nftw(path(root, "packs/us"), unlink_one, 16, FTW_DEPTH | FTW_PHYS), "drop us for single-ROM test");
+        Test_Check(!remove(path(root, "packs/ROMS")), "remove packs/ROMS");
         spit(path(root, "packs.current"), "cart-14651-0\n");
         const InstDump *laid[INST_LAYOUT_LIMIT];
-        size_t laid_count = 0;
-        Test_Check(!inst_layout_read(&inst_game, root, laid, INST_LAYOUT_LIMIT, &laid_count) &&
-                       laid_count == 1 && laid[0] == dump[4],
-                   "legacy single-ROM packs.current migrates into packs/de and packs/ROMS");
-        Test_Check(access(path(root, "packs.current"), F_OK) != 0, "packs.current is removed after migration");
-        packs_listing(listing, sizeof listing);
-        Test_Check(!strcmp(listing, "ROMS de"), "packs holds ROMS and de after single-ROM migration");
-        record_is("de\n");
-        pack = inst_layout_open(&inst_game, root, dump[4]);
-        Test_Check(pack != NULL, "migrated single-ROM de pack verifies");
-        inst_pack_close(pack);
-        user_files_kept("legacy single-ROM migration leaves settings, bindings and saves byte equal");
-    }
-
-    /* legacy 1.0.2 multi-ROM packs.current + packs/<gen>/<id> migrates automatically on read */
-    {
-        install(both, 2, roms, 2, &result);
-        Test_Check(!remove(path(root, "packs/ROMS")), "remove packs/ROMS for legacy multi-ROM test");
-        Test_Check(!mkdir(path(root, "packs/cart-14651-1"), 0755), "create legacy multi-ROM gen");
-        Test_Check(!rename(path(root, "packs/us"), path(root, "packs/cart-14651-1/us")), "move us into multi gen");
-        Test_Check(!rename(path(root, "packs/de"), path(root, "packs/cart-14651-1/de")), "move de into multi gen");
-        spit(path(root, "packs.current"), "cart-14651-1\n");
-        const InstDump *laid[INST_LAYOUT_LIMIT];
-        size_t laid_count = 0;
-        Test_Check(!inst_layout_read(&inst_game, root, laid, INST_LAYOUT_LIMIT, &laid_count) &&
-                       laid_count == 2 && laid[0] == dump[1] && laid[1] == dump[4],
-                   "legacy multi-ROM packs.current migrates into packs/us, packs/de and packs/ROMS");
-        Test_Check(access(path(root, "packs.current"), F_OK) != 0, "packs.current is removed after multi migration");
-        packs_listing(listing, sizeof listing);
-        Test_Check(!strcmp(listing, "ROMS de us"), "packs holds ROMS, de and us after multi-ROM migration");
-        record_is("us\nde\n");
-        user_files_kept("legacy multi-ROM migration leaves settings, bindings and saves byte equal");
+        size_t laid_count = 9;
+        Test_Check(!inst_layout_read(&inst_game, root, laid, INST_LAYOUT_LIMIT, &laid_count) && laid_count == 0 &&
+                       !access(path(root, "packs.current"), F_OK),
+                   "an earlier generation marker is not read and not migrated");
+        user_files_kept("reading with no record leaves settings, bindings and saves byte equal");
     }
 
     desktop_install(argv[2], rom, dump);

@@ -79,8 +79,8 @@ int inst_manifest_parse(const char *text, InstManifest *m) {
                 return -1;
             m->format = (int)format;
             first = false;
-            if (format > INST_FORMAT)
-                return 0; /* a newer layout: the caller refuses it, nothing more is read */
+            if (format != INST_FORMAT)
+                return 0; /* another layout: the caller refuses it, nothing more is read */
             continue;
         }
         if (!strcmp(key, "game") && fields == 2 && !game && word(a, sizeof m->game)) {

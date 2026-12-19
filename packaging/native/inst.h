@@ -10,7 +10,9 @@
 #include <stdint.h>
 #include "packaging/native/inst_i18n.h"
 
-#define INST_FORMAT 1
+/* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
+ * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */
+#define INST_FORMAT 2
 #define INST_ROM_LIMIT (64u * 1024u * 1024u)
 #define INST_PATH 4096
 
@@ -140,7 +142,7 @@ typedef struct {
     InstFile files[INST_MAX_FILES];
     size_t file_count;
 } InstManifest;
-/* 0: ok; -1: malformed. A format newer than INST_FORMAT parses only its first line (format set). */
+/* 0: ok; -1: malformed. A format other than INST_FORMAT parses only its first line (format set). */
 int inst_manifest_parse(const char *text, InstManifest *manifest);
 /* Writes the text form into out; returns its length, or 0 when it does not fit. */
 size_t inst_manifest_format(const InstManifest *manifest, char *out, size_t capacity);
@@ -164,6 +166,7 @@ typedef enum {
     INST_ASSETS_MISSING,
     INST_ASSETS_DAMAGED,
     INST_ASSETS_NEWER,
+    INST_ASSETS_OLDER, /* extracted by an older build: supply the ROM again and extract it fresh */
     INST_ASSETS_IO
 } InstAssetsStatus;
 typedef struct {
@@ -176,8 +179,8 @@ typedef struct {
     char message[512];
 } InstAssets;
 /* Startup check (DESIGN 3.2/3.3): cleans interrupted extractions, verifies MANIFEST and every file
- * in full, repairs a missing MANIFEST from a verified cart, and falls back to a valid <prog>/base. Trees of earlier builds (<user>/assets) are renamed to
- * <user>/base first.
+ * in full, repairs a missing MANIFEST from a verified cart, and falls back to a valid <prog>/base.
+ * Data of another pack format is reported as INST_ASSETS_OLDER or INST_ASSETS_NEWER and left untouched.
  * prog may be NULL. */
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog);

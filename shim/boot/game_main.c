@@ -959,6 +959,12 @@ static int missing_data(bool dialogs,const char *user,const InstAssets *assets)
         snprintf(title,sizeof title,"These game files were made by a newer %s",inst_game.product);
         snprintf(text,sizeof text,"The game data in %s/base was made by a newer version of %s. Update %s, or "
                  "start it with --user-dir to use another folder.",user,inst_game.product,inst_game.product);
+    } else if (assets->status==INST_ASSETS_OLDER) {
+        snprintf(title,sizeof title,"%s needs your ROM again",inst_game.product);
+        snprintf(text,sizeof text,"The game data in %s/base was extracted by an older version of %s. Run %s Setup "
+                 "and choose your ROM file again to extract it fresh, or start %s with: %s --rom /path/to/rom.z64. "
+                 "Your saves and settings are kept.",user,inst_game.product,inst_game.product,inst_game.product,
+                 inst_game.game);
     } else if (assets->status==INST_ASSETS_DAMAGED) {
         snprintf(title,sizeof title,"Your extracted game data is damaged");
         snprintf(text,sizeof text,"The game data in %s/base is damaged (%s). Run %s Setup again and choose your "
@@ -1320,7 +1326,8 @@ static int program(int argc,char **argv)
                 goto out;
             }
             fprintf(stderr,"assets: %s: %s\n",status==INST_ASSETS_MISSING ? "missing" :
-                    status==INST_ASSETS_NEWER ? "made by a newer version" : "Your extracted game data is damaged",
+                    status==INST_ASSETS_NEWER ? "made by a newer version" :
+                    status==INST_ASSETS_OLDER ? "made by an older version" : "Your extracted game data is damaged",
                     st->assets.message);
             rc=EXIT_USER;
             goto out;

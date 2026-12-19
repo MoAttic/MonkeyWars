@@ -97,7 +97,7 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
 
 /* The live store, one copy for the process. Both are safe from any thread. Get copies it out. Set checks the copy,
  * and on a bad value changes nothing and returns false with why filled. A Set is written with the next settings
- * save. NativeSettings_Load replaces the store from settings.json, migrating a schema 1 file once. */
+ * save. NativeSettings_Load replaces the store from settings.json. */
 void NativeControls_Get(N64cControlSettings *out);
 bool NativeControls_Set(const N64cControlSettings *settings, char *why, size_t capacity);
 

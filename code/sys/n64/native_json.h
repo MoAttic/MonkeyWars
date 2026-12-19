@@ -14,7 +14,7 @@ extern "C" {
 
 enum {
     NATIVE_JSON_SCHEMA_VERSION = 1,
-    /* settings.json is at schema 2 (controls store) and still reads schema 1, which loading migrates. */
+    /* settings.json holds the controls store and reads only this schema. */
     NATIVE_JSON_SETTINGS_SCHEMA_VERSION = 2,
     NATIVE_JSON_MAX_DOCUMENT_BYTES = 1024 * 1024
 };
@@ -103,9 +103,9 @@ char *NativeJson_Join(const char *directory, const char *leaf);
 /* The file as the game last saved it: a save the writer thread has not finished is read from the writer. Fills text on
  * READY. */
 NativeJsonRead NativeJson_ReadText(const char *path, NativeJsonText *text);
-/* Reads a document whose schema_version is 1 up to newest. A newer version is UNSUPPORTED. *document is always a new
+/* Reads a document whose schema_version is exactly schema. Any other version is UNSUPPORTED. *document is always a new
  * value (an empty object unless READY) the caller frees. previous, when not NULL, gets the bytes read on READY. */
-NativeJsonRead NativeJson_Read(const char *path, NativeJson **document, NativeJsonText *previous, int newest);
+NativeJsonRead NativeJson_Read(const char *path, NativeJson **document, NativeJsonText *previous, int schema);
 /* Saves the document and waits until the file is replaced (true) or the replace failed (false). previous NULL or not
  * present means the file must not exist yet. */
 bool NativeJson_Write(const char *path, const NativeJson *document, const NativeJsonText *previous);

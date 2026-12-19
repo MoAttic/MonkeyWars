@@ -106,9 +106,11 @@ static bool grow_pair(SDL_GPUBuffer **gpu, SDL_GPUTransferBuffer **transfer, uin
                       uint32_t bytes, SDL_GPUBufferUsageFlags usage) {
     if (bytes <= *capacity)
         return true;
-    uint32_t next = *capacity ? *capacity : 4096u;
-    while (next < bytes)
-        next *= 2u;
+    /* Doubled in 64 bits and cut to the API's 32 bit size: a 32 bit doubling past 2 GiB wraps to zero and never ends. */
+    uint64_t wide = *capacity ? *capacity : 4096u;
+    while (wide < bytes)
+        wide *= 2u;
+    const uint32_t next = wide > UINT32_MAX ? UINT32_MAX : (uint32_t)wide;
     const SDL_GPUBufferCreateInfo buffer_info = {.usage = usage, .size = next};
     const SDL_GPUTransferBufferCreateInfo transfer_info = {
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = next};
@@ -190,6 +192,13 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) {
             return false;
         }
         image_bytes += (size_t)source->width * source->height * 4u;
+    }
+    /* The upload buffer size and the offsets into it are 32 bit in the API. A texture set past that is refused, and not
+     * cut to a size that would write past the buffer. */
+    if (image_bytes > (size_t)UINT32_MAX - 4u) {
+        (void)video_fail("texture set larger than one GPU upload");
+        release_resources(&next);
+        return false;
     }
     const SDL_GPUTransferBufferCreateInfo upload_info = {
         .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = (uint32_t)(image_bytes + 4u)};

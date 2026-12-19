@@ -23,7 +23,7 @@ enum {
     GEO_TEXGEN = 0x40000, GEO_TEXGEN_LINEAR = 0x80000
 };
 enum { MTX_PUSH = 1, MTX_LOAD = 2, MTX_PROJECTION = 4 };
-enum { OML_Z_CMP = 0x10, OML_Z_UPD = 0x20, OML_FORCE_BL = 0x4000 };
+enum { OML_Z_CMP = 0x10, OML_Z_UPD = 0x20, OML_ZMODE_SHIFT = 10, OML_ZMODE = 0xC00, OML_FORCE_BL = 0x4000 };
 
 typedef float M4[4][4];
 
@@ -632,9 +632,20 @@ static bool light_vertex(const Ex *e, Slot *s, const int8_t n8[3])
     return true;
 }
 
-static R_Wrap wrap_of(uint32_t cm)
+/* The RDP wraps a coordinate only by the tile's mask: a mask of 0 leaves the coordinate unwrapped and the tile edge
+ * holds, whatever the mirror bit says, so the sampler clamps. Otherwise the clamp bit clamps, then the mirror bit
+ * mirrors, and the rest repeat. */
+static R_Wrap wrap_of(uint32_t cm, uint32_t mask)
 {
-    return cm & 2u ? R_WRAP_CLAMP : cm & 1u ? R_WRAP_MIRROR : R_WRAP_REPEAT;
+    return mask == 0u || (cm & 2u) ? R_WRAP_CLAMP : cm & 1u ? R_WRAP_MIRROR : R_WRAP_REPEAT;
+}
+
+/* Whether a draw under this other mode low word writes depth: the update bit, and only a surface of the opaque or
+ * interpenetrating z mode (0 and 1). A translucent (2) or decal (3) surface tests depth and leaves it as it was, so a
+ * see through platform does not wall off what lies behind it. */
+static bool writes_depth(uint32_t other_l)
+{
+    return (other_l & OML_Z_UPD) && (other_l >> OML_ZMODE_SHIFT & 3u) < 2u;
 }
 
 /* Every rewrite made so far, by source image, kind and colours, shared by all roots and all frames. A root asks for the
@@ -817,14 +828,14 @@ static bool close_draw(Ex *e, R_TextureHandle texture, uint32_t combiner)
         sel[R_COMBINE_SLOT(1, 1, 3)] = R_CI_COMBINED;
     }
     def.state.depth_test = zbuf && (e->key.other_l & OML_Z_CMP);
-    def.state.depth_write = zbuf && (e->key.other_l & OML_Z_UPD);
+    def.state.depth_write = zbuf && writes_depth(e->key.other_l);
     def.state.cull_mode = (e->key.geo & GEO_CULL_BACK) ? R_CULL_BACK : (e->key.geo & GEO_CULL_FRONT) ? R_CULL_FRONT : R_CULL_NONE;
     def.state.blend_mode = (e->key.other_l & OML_FORCE_BL) ? R_BLEND_ALPHA : R_BLEND_NONE;
     def.state.alpha_compare = (e->key.other_l & 3u) == 1u ? R_ALPHA_COMPARE_THRESHOLD : R_ALPHA_COMPARE_NONE;
     def.state.alpha_cutoff = 0.5f;
     def.state.sampler.filter = (e->key.other_h >> 12 & 3u) ? R_FILTER_LINEAR : R_FILTER_NEAREST;
-    def.state.sampler.wrap_u = wrap_of(e->key.tile_w1 >> 8 & 3u);
-    def.state.sampler.wrap_v = wrap_of(e->key.tile_w1 >> 18 & 3u);
+    def.state.sampler.wrap_u = wrap_of(e->key.tile_w1 >> 8 & 3u, e->key.tile_w1 >> 4 & 0xFu);
+    def.state.sampler.wrap_v = wrap_of(e->key.tile_w1 >> 18 & 3u, e->key.tile_w1 >> 14 & 0xFu);
     const R_MaterialHandle material = R_RegisterMaterial(&def);
     bool ok = material != R_MATERIAL_NONE;
     if (ok) {
@@ -1155,7 +1166,7 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     key.sy0 = sy0;
     key.sx1 = sx1;
     key.sy1 = sy1;
-    key.other_l = e->other_l & (OML_Z_CMP | OML_Z_UPD | OML_FORCE_BL | 3u);
+    key.other_l = e->other_l & (OML_Z_CMP | OML_Z_UPD | OML_ZMODE | OML_FORCE_BL | 3u);
     key.other_h = e->other_h & (3u << 12);
     key.combiner = combiner;
     key.n64 = comb.n64;

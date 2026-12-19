@@ -240,6 +240,92 @@ static void tile_shift_scales_the_coordinates(void)
           "shift ten divides by 1024");
 }
 
+/* One textured triangle whose tile carries tile_w1 and whose other mode low word is other_l, under the geometry mode geo.
+ * Answers the material the extractor made for it. */
+static bool material_of(uint32_t geo, uint32_t tile_w1, uint32_t other_l, R_MaterialDef *def)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
+    vertex(verts + 16, 10, 0, 0, 256, 0, 255, 255, 255, 255);
+    vertex(verts + 32, 0, 10, 0, 0, 256, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, geo, 0xFC121824u, 0xFF33FFFFu);
+    emit(&l, 0xEF000000u, other_l);
+    emit(&l, 0xF5000000u, tile_w1);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, 0xD7000000u | 1u, 0xFFFFFFFFu);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    refused_op = 0;
+    const bool ok = n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op) && mesh.count == 1 &&
+                    R_MaterialFromHandle(mesh.draws[0]->material, def);
+    n64c_extract_mesh_free(&mesh);
+    return ok;
+}
+
+/* The sampler wraps by the tile mask, as the RDP does: a mask of 0 clamps whatever the clamp and mirror bits say. This
+ * is the Shotgun viewmodel and Map 32 middle pillar mapping, whose tiles carry a mask of 0 with the wrap bits clear. */
+static void tile_mask_zero_clamps(void)
+{
+    R_MaterialDef def;
+    const uint32_t z = 0x20000000u | 0x10u | 0x20u; /* Z_CMP and Z_UPD */
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, z, &def) && def.state.sampler.wrap_u == R_WRAP_CLAMP &&
+              def.state.sampler.wrap_v == R_WRAP_CLAMP,
+          "mask 0 with no wrap bits clamps both axes");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 1u << 8 | 1u << 18, z, &def) && def.state.sampler.wrap_u == R_WRAP_CLAMP &&
+              def.state.sampler.wrap_v == R_WRAP_CLAMP,
+          "mask 0 with the mirror bit still clamps");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 2u << 8 | 2u << 18, z, &def) && def.state.sampler.wrap_u == R_WRAP_CLAMP &&
+              def.state.sampler.wrap_v == R_WRAP_CLAMP,
+          "mask 0 with the clamp bit clamps");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 3u << 4 | 3u << 14, z, &def) && def.state.sampler.wrap_u == R_WRAP_REPEAT &&
+              def.state.sampler.wrap_v == R_WRAP_REPEAT,
+          "a mask with no wrap bits repeats");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 3u << 4 | 3u << 14 | 1u << 8 | 1u << 18, z, &def) &&
+              def.state.sampler.wrap_u == R_WRAP_MIRROR && def.state.sampler.wrap_v == R_WRAP_MIRROR,
+          "a mask with the mirror bit mirrors");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 3u << 4 | 3u << 14 | 2u << 8 | 2u << 18, z, &def) &&
+              def.state.sampler.wrap_u == R_WRAP_CLAMP && def.state.sampler.wrap_v == R_WRAP_CLAMP,
+          "a mask with the clamp bit clamps");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 3u << 4 | 1u << 18, z, &def) && def.state.sampler.wrap_u == R_WRAP_REPEAT &&
+              def.state.sampler.wrap_v == R_WRAP_CLAMP,
+          "the two axes decide on their own masks");
+}
+
+/* A translucent or decal surface leaves depth alone, so a see through platform (Map 26 Retaliation) no longer walls off
+ * what lies behind it. The z mode bits are 10 and 11, the update bit is 5. */
+static void translucent_surfaces_do_not_write_depth(void)
+{
+    R_MaterialDef def;
+    const uint32_t cmp = 0x10u, upd = 0x20u, blend = 0x4000u;
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp | upd, &def) && def.state.depth_test && def.state.depth_write,
+          "opaque z mode writes depth");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp | upd | 1u << 10, &def) && def.state.depth_write,
+          "interpenetrating z mode writes depth");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp | upd | blend | 2u << 10, &def) && def.state.depth_test &&
+              !def.state.depth_write && def.state.blend_mode == R_BLEND_ALPHA,
+          "translucent z mode blends, tests depth and writes none");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp | upd | 3u << 10, &def) && def.state.depth_test && !def.state.depth_write,
+          "decal z mode writes no depth");
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp, &def) && def.state.depth_test && !def.state.depth_write,
+          "no update bit writes no depth");
+    check(material_of(GEO_Z_SHADE_CULL_BACK & ~1u, 0, cmp | upd, &def) && !def.state.depth_test && !def.state.depth_write,
+          "no z buffer geometry bit tests and writes nothing");
+    /* A change of z mode alone splits the draw: two triangles, two materials. */
+    R_MaterialDef a, b;
+    check(material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp | upd, &a) && material_of(GEO_Z_SHADE_CULL_BACK, 0, cmp | upd | 2u << 10, &b) &&
+              a.state.depth_write != b.state.depth_write,
+          "the z mode is part of the draw key");
+}
+
 /* The production resolver: a 2 by 2 white image in every format decodes to the same content, so one handle, and a
  * different image gets another. A tile is SETTILE word 0 (format, size, line), the box is SETTILESIZE. */
 static R_TextureHandle resolve_image(uint32_t fmt, uint32_t siz, uint32_t line, const void *texels, const void *tlut,
@@ -1086,6 +1172,8 @@ int main(void)
     production_resolver_decodes_the_formats();
     tile_load_window_starts_at_the_load_origin();
     lists_it_does_not_model_are_refused();
+    tile_mask_zero_clamps();
+    translucent_surfaces_do_not_write_depth();
     calls_into_other_lists_are_followed();
     rewrite_swaps_modelled_triangles_and_keeps_the_rest();
     a_thousand_triangles_have_no_cap();

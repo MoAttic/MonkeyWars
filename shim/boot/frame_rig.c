@@ -43,8 +43,8 @@ void n64c_frame_rig_shot(void)
     char path[1024];
     const char *dir=n64c_tas_shot_dir();
     const int named=n64c_tas_shot_window(shot);
-    const u32 width=named ? N64C_VI_TICKS : TAS_SHOT_WIDTH;
-    const u32 height=TAS_SHOT_HEIGHT;
+    const u32 width=named ? 2*TAS_SHOT_WIDTH : TAS_SHOT_WIDTH;
+    const u32 height=named ? 2*TAS_SHOT_HEIGHT : TAS_SHOT_HEIGHT;
     snprintf(path,sizeof path,"%s/poll-%06ld.ppm",dir,shot);
     if (!n64c_frame_write_presented(path,width,height)) fprintf(stderr,"n64c-tas: shot %ld failed\n",shot);
     if (named) {

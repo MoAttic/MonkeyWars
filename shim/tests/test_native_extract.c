@@ -765,7 +765,7 @@ static void combiner_words(uint32_t w0, uint32_t w1, bool textured_list, uint8_t
 }
 
 /* The blend word with a primitive colour that moves one step per triangle through 250 values: the rewritten images a fade
- * makes are bounded by the 32 levels, not by the steps, and asking again makes none. */
+ * makes are bounded by the 64 levels, not by the steps, and asking again makes none. */
 static size_t fade_textures(unsigned pass)
 {
     int32_t proj[16], mv[16];
@@ -801,7 +801,7 @@ static void a_fading_colour_makes_a_bounded_set_of_textures(void)
     size_t total = 0;
     for (unsigned pass = 0; pass < 5; pass++)
         total += fade_textures(pass);
-    check(total > 8 && total <= 34, "a fade through 250 colours registers about 32 images, not 250");
+    check(total > 16 && total <= 66, "a fade through 250 colours registers about 64 images, not 250");
     size_t again = 0;
     for (unsigned pass = 0; pass < 5; pass++)
         again += fade_textures(pass);

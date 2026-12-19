@@ -504,8 +504,9 @@ static R_Wrap wrap_of(uint32_t cm)
 /* Every rewrite made so far, by source image, kind and colours, shared by all roots and all frames. A root asks for the
  * same rewrite every frame, so it costs a table read and not a decode and a hash of the image. The registry keeps every
  * texture until it is cleared, so a colour that moved a little every frame would add an image per frame without end.
- * The colours the rewrite reads are therefore cut to 32 levels per channel (a step of at most 4 of 255, under the
- * 8 of 255 the parity check allows), which bounds the images a smooth fade can make to the levels it passes through.
+ * The colours the rewrite reads are therefore cut to 64 levels per channel (off by at most 2 of 255, inside the 3 of 255
+ * the pixel parity test against the interpreter allows), which bounds the images a smooth fade can make to the levels it
+ * passes through.
  * Plain integer steps, so frame rate and resolution never enter. The table is dropped with the registry. */
 typedef struct {
     R_TextureHandle src, out;
@@ -519,7 +520,7 @@ static uint64_t bake_epoch;
 
 static uint32_t bake_level(uint32_t v)
 {
-    return ((v >> 3) * 255u + 15u) / 31u;
+    return ((v >> 2) * 255u + 31u) / 63u;
 }
 
 static uint32_t bake_color(uint32_t rgba)

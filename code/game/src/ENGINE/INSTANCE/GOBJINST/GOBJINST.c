@@ -17,6 +17,8 @@
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "RENDER/SETN64_GETPACKSECTION.H"
 #include "LISTS/LISTS.H"
+#include "COMMON/LEVEL_INPUT.H"
+#include "ENGINE/INSTANCE/GOBJINST_INITIALIZEPLACEDACTOR.H"
 
 /* Returns the collisions an object would meet moving to a position, without committing the move: picks the collision set for the object
  * (g_portalAlternateCollisionQuery for flagged players; otherwise by Insthdr_IsInactiveOrCollisionOption4 and then Insthdr_GetModelCollisionFlag8 or Insthdr_GetModelCollisionFlag1 among
@@ -102,6 +104,7 @@ extern void Actor_InitSpawnedActor(char *, char *, void *);
 extern void Playerai_InitializeRouteCursor(struct RouteCursorState *, s32, CVector3 *);
 
 extern void Gobjinst_LoadModel(char *, void *, s32, s32);
+extern void Gobjinst_PrefetchModel(void *, s32, s32, void **, s32 *);
 
 
 static inline void *body_setup(char *obj) {
@@ -334,6 +337,25 @@ Actor_InitSpawnedActor
         ((LevelActor *)obj)->lighting[0] = g_defaultParticleLighting;
         ((LevelActor *)obj)->lighting[1] = g_defaultParticleLighting;
     }
+}
+
+/* Asks for the model resources that Gobjinst_InitializePlacedActor with this placement will ask for, and changes nothing. The
+   model is chosen as Gobjinst_InitializeActor chooses it. The handles it gets are kept in pins for the caller to unlock. */
+void Gobjinst_PrefetchPlacedActor(LevelPlacedActorRecord *placement, void **pins, s32 *pinCount) {
+    s32 model = placement->actorKind;
+    Shared_World *world = &g_world;
+
+    if (model == -1) {
+        model = Scene_FindModelIdIndex(world, placement->actorVariant);
+        if (model == -1) {
+            return;
+        }
+    }
+#if __SIZEOF_POINTER__ > 4
+    Gobjinst_PrefetchModel(GUEST_PTR(((s32)GUEST_GET_WORD(world->indexedDirectory)), void *), world->indexedBank, model, pins, pinCount);
+#else
+    Gobjinst_PrefetchModel(GUEST_PTR(world->indexedDirectory, void *), world->indexedBank, model, pins, pinCount);
+#endif
 }
 
 s32 Gobjinst_ChooseAnimationVariant(LevelActor *owner, s32 animationKind, s32 excludedEntry) {

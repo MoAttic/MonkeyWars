@@ -127,6 +127,55 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     }
 }
 
+/* Asks for the resources Gobjinst_LoadModel asks for, the same keys in the same order, and changes no actor. Each handle it gets
+   is kept in pins, which the caller unlocks. A step that can be run again has a request that would wait issued without waiting
+   and noted as a miss, so the resources not yet resident are read while the step is parked. */
+void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIndex, void **pins, s32 *pinCount) {
+    s32 *animationMetadata;
+    void **resource1;
+    void **resource2;
+    s32 *entry;
+    s32 key;
+    s32 found;
+    s32 animationKey;
+    s32 resource;
+    s32 resourceFlags;
+
+    key = SetN64_GetDirectoryEntry(modelDirectory, directoryBank, (u16)modelIndex);
+    resource1 = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &g_gameObjectAnimIndexText, 1);
+    if (resource1 == 0) {
+        return;
+    }
+    pins[(*pinCount)++] = resource1;
+#if __SIZEOF_POINTER__ > 4
+    entry = GUEST_GET(*(N64cGuestPtr *)resource1, s32 *);
+#else
+    entry = *resource1;
+#endif
+    animationKey = SetN64_GetDirectoryEntry(entry, key, 1);
+#if __SIZEOF_POINTER__ > 4
+    found = GUEST_WORD(s32, Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1));
+#else
+    found = GUEST_WORD(int, Cache_RequestWordCountedResource(0, &animationMetadata, animationKey, &s_animModelsIndexText, 1));
+#endif
+    if (found != 0) {
+#if __SIZEOF_POINTER__ > 4
+        pins[(*pinCount)++] = GUEST_PTR(found, void *);
+#else
+        pins[(*pinCount)++] = (void *)found;
+#endif
+    }
+#if __SIZEOF_POINTER__ > 4
+    resource = SetN64_LocatePackSection(entry, key, 0, &resourceFlags);
+#else
+    resource = SetN64_LocatePackSection(GUEST_PTR(entry, void *), key, 0, &resourceFlags);
+#endif
+    resource2 = Cache_RequestResource(0, resource, resource, resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
+    if (resource2 != 0) {
+        pins[(*pinCount)++] = resource2;
+    }
+}
+
 /* GOBJINST_3.CPP */
 /* Update or blend object rotation when the movement state permits it. */
 CQuatern Insthdr_BuildActorGroundRotation(void *);

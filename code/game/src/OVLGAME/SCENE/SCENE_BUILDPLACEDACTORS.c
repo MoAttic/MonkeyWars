@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "n64c_guest_os.h"
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/OBJB.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -72,15 +73,83 @@ extern void Scene_LoadPreviewBufferA(ItemsPreviewStateA *);
 
 extern void Scene_LoadPreviewBufferB(char *);
 
-void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handle) {
+/* The state of the placed actor build between its runs. One level load builds at a time. The pins are the handles of the
+   model resources of the actors, held so none is evicted before the build uses it. The old pins are the ones of the run
+   before, released once the new run has its own. */
+#define PLACED_ACTOR_PINS 3072 /* three handles for each of up to 1024 actors */
+typedef struct PlacedActorBuild {
+    s32 active;
+    s32 mode;
+    s32 n;
+    s32 nspawns;
+    struct CacheResourceBlockView *block;
+    LevelPlacedActorRecord *records;
+    LevelActor *objects;
     Shared_Placed spawns[8];
+    void **pins;
+    s32 pinCount;
+    void **oldPins;
+    s32 oldPinCount;
+    void *pinStore[2][PLACED_ACTOR_PINS];
+} PlacedActorBuild;
+static PlacedActorBuild s_placedActorBuild;
+
+static void Scene_UnlockPins(void **pins, s32 count) {
+    s32 i;
+
+    for (i = 0; i < count; i++) {
+        Cache_UnlockResource(0, pins[i]);
+    }
+}
+
+static void Scene_ReleasePlacedActorPins(PlacedActorBuild *build) {
+    Scene_UnlockPins(build->pins, build->pinCount);
+    Scene_UnlockPins(build->oldPins, build->oldPinCount);
+    build->pinCount = 0;
+    build->oldPinCount = 0;
+}
+
+/* Asks for the model resources of every actor. Returns 1 when the build has to wait: a resource was not resident, its read
+   was issued, and the run is parked until a read lands. Returns 0 when every resource is held and the build can go on. */
+static s32 Scene_PrefetchPlacedActorModels(PlacedActorBuild *build) {
+    s32 i;
+    s32 restart;
+    void **swap;
+    s32 previous;
+
+    if (build->pins == 0) {
+        build->pins = build->pinStore[0];
+        build->oldPins = build->pinStore[1];
+    }
+    /* This run's pins replace the last run's, which are released once this run holds its own. */
+    Scene_UnlockPins(build->oldPins, build->oldPinCount);
+    swap = build->oldPins;
+    build->oldPins = build->pins;
+    build->oldPinCount = build->pinCount;
+    build->pins = swap;
+    build->pinCount = 0;
+    previous = n64c_native_task_async(1);
+    for (i = 0; i < build->n && build->pinCount + 3 <= PLACED_ACTOR_PINS; i++) {
+        Gobjinst_PrefetchPlacedActor(&build->records[i], build->pins, &build->pinCount);
+    }
+    n64c_native_task_async(previous);
+    restart = n64c_native_task_take_misses() != 0;
+    if (restart) {
+        n64c_native_task_restart();
+    }
+    return restart;
+}
+
+void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handle) {
+    PlacedActorBuild *build = &s_placedActorBuild;
+    Shared_Placed *spawns = build->spawns;
     Shared_Placed extra;
     s32 n;
     LevelActor *objects;
     s32 mode;
     struct CacheResourceBlockView *block;
     s32 nspawns;
-    LevelNode *node;
+    LevelNode *node = 0;
     LevelPlacedActorRecord *records;
     LevelBlock *hdr;
     s32 i;
@@ -102,7 +171,18 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
     f32 best;
     f32 dist;
 
-    if (Ppdecom_UnpackResource(handle, 1) != 0) {
+    /* This decoder runs as a restartable state machine. The first run unpacks the resource and builds the block, then asks for
+       the model resources of every actor and returns if any is not resident. It runs again from the saved state when a read
+       lands, and builds the actors once all are, so no request inside the build waits. */
+    if (build->active != 0 || Ppdecom_UnpackResource(handle, 1) != 0) {
+        if (build->active != 0) {
+            mode = build->mode;
+            n = build->n;
+            block = build->block;
+            nspawns = build->nspawns;
+            records = build->records;
+            objects = build->objects;
+        } else {
         mode = Scene_GetModelSectionTwoRecord(world, 0);
 #if __SIZEOF_POINTER__ > 4
         node = GUEST_GET(GUEST_GET(*(N64cGuestPtr *)handle, struct CacheResourceBlockView *)->data, LevelNode *);
@@ -113,7 +193,9 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
 #line 106
         n = node->count;
         block = Cache_AllocResourceBlock(0, handle, n * (sizeof(LevelActor)) + 8);
+        }
         if (block != 0) {
+          if (build->active == 0) {
 #if __SIZEOF_POINTER__ > 4
             SetN64_TransposeRecords(node, GUEST_GET(block->data, void *), 1);
 #else
@@ -170,6 +252,20 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                     recWalk = rec + 1;
                 }
             }
+            build->mode = mode;
+            build->n = n;
+            build->block = block;
+            build->nspawns = nspawns;
+            build->records = records;
+            build->objects = objects;
+            build->pinCount = 0;
+            build->oldPinCount = 0;
+            build->active = 1;
+          }
+            if (Scene_PrefetchPlacedActorModels(build) != 0) {
+                return;
+            }
+            spawnIndex = 0;
             world->createdActorCount = 0;
             for (i = 0; i < n; i++) {
                 rec = &records[i];
@@ -286,6 +382,8 @@ void Scene_BuildPlacedActors(World *world, struct CacheResourceBlockView **handl
                     }
                 }
             }
+            Scene_ReleasePlacedActorPins(build);
+            build->active = 0;
         }
         Cache_ReplaceResourceBlock(0, handle, block);
         world->kind1Cursor = 0;

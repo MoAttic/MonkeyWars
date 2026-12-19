@@ -59,6 +59,15 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 - No edge or count is capped here. A texture edge only has to be nonzero with a byte size that fits `size_t`, and a
   viewport or scissor edge has to fit the signed pixel type. The GPU backend refuses what its device cannot make.
 
+## Extracting a guest list
+
+`shim/render/native_extract.c` decodes a translated guest display list once into stored native draws, and the game draws
+them from the store every frame. `shim/tests/test_f3d_native_mesh.cpp` proves it against the interpreter: shading, cull,
+depth order and alpha blend draw the same pixels as the guest list, and so do point sampled textures under the texel
+times shade combiner, apart from a border row of texels. The interpreter's own smoothing is off in that test, and a
+bilinear list is not proven. A list with fog, lighting, texture generation, a call into another list or a combiner
+other than texel times shade or shade alone is refused, and the game keeps drawing it as guest GBI.
+
 ## Not done yet
 
 `Sys_Render` (SDL_GPU) draws `R_CommandList` with the textures given to `Sys_SetRenderResources`. It does not yet

@@ -64,6 +64,11 @@ typedef struct {
     uintptr_t timg_ptr;
     uint32_t tlut_w0;
     uintptr_t tlut_ptr;
+    /* The last texture the resolver gave, kept until a command that defines a texture changes. Without it a mesh of
+     * a thousand triangles would decode the same image a thousand times. */
+    bool tex_cached;
+    uint32_t tex_cached_tile, tex_cached_w, tex_cached_h;
+    R_TextureHandle tex_cached_handle;
     /* The draw being built. */
     Key key;
     bool open;
@@ -110,14 +115,13 @@ static bool grow(void *block, size_t *capacity, size_t need, size_t item)
     return true;
 }
 
-/* The combiners this extractor models, by their G_SETCOMBINE words: texel times shade, texel alone, shade alone. */
+/* The combiners this extractor models, by their G_SETCOMBINE words: texel times shade and shade alone. Any other word is
+ * refused and the list stays guest GBI. The parity test found 0xFC127E24 / 0xFFFFF3F9 is not texel alone: it draws texel
+ * rgb times shade rgb with the texel's alpha, which no native combiner mode is. */
 static bool combiner_of(const Ex *e, uint32_t *mode, bool *textured)
 {
     if (e->combine_w0 == 0xFC121824u && e->combine_w1 == 0xFF33FFFFu) {
         *mode = R_COMBINER_MODULATE;
-        *textured = true;
-    } else if (e->combine_w0 == 0xFC127E24u && e->combine_w1 == 0xFFFFF3F9u) {
-        *mode = R_COMBINER_TEXTURE_ONLY;
         *textured = true;
     } else if (e->combine_w0 == 0xFCFFFFFFu && e->combine_w1 == 0xFFFE793Cu) {
         *mode = R_COMBINER_UNTEXTURED;
@@ -211,10 +215,21 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         }
         N64cExtractTex tex = {e->tile_w0[tile], e->tile_w1[tile], e->size_w0[tile], e->size_w1[tile], load->w0, load->w1,
                               e->timg_w0, e->timg_ptr, e->tlut_w0, e->tlut_ptr};
-        texture = e->hooks->resolve_texture(e->hooks->user, &tex, &tex_w, &tex_h);
-        if (texture == R_TEXTURE_NONE || !tex_w || !tex_h) {
-            *op_out = OP_REFUSED_TEXTURE;
-            return false;
+        if (e->tex_cached && e->tex_cached_tile == tile) {
+            texture = e->tex_cached_handle;
+            tex_w = e->tex_cached_w;
+            tex_h = e->tex_cached_h;
+        } else {
+            texture = e->hooks->resolve_texture(e->hooks->user, &tex, &tex_w, &tex_h);
+            if (texture == R_TEXTURE_NONE || !tex_w || !tex_h) {
+                *op_out = OP_REFUSED_TEXTURE;
+                return false;
+            }
+            e->tex_cached = true;
+            e->tex_cached_tile = tile;
+            e->tex_cached_handle = texture;
+            e->tex_cached_w = tex_w;
+            e->tex_cached_h = tex_h;
         }
         uls = (float)(e->size_w0[tile] >> 12 & 0xFFFu) / 4.0f;
         ult = (float)(e->size_w0[tile] & 0xFFFu) / 4.0f;
@@ -425,24 +440,29 @@ bool n64c_extract_mesh(const uintptr_t *pairs, size_t count, const N64cExtractHo
         case OP_SETTIMG:
             e->timg_w0 = w0;
             e->timg_ptr = pairs[i * 2 + 1];
+            e->tex_cached = false;
             break;
         case OP_SETTILE:
             e->tile_w0[w1 >> 24 & 7u] = w0;
             e->tile_w1[w1 >> 24 & 7u] = w1;
+            e->tex_cached = false;
             break;
         case OP_SETTILESIZE:
             e->size_w0[w1 >> 24 & 7u] = w0;
             e->size_w1[w1 >> 24 & 7u] = w1;
+            e->tex_cached = false;
             break;
         case OP_LOADBLOCK:
         case OP_LOADTILE: {
             const uint32_t tile = w1 >> 24 & 7u;
             e->loads[tile] = (Load){w0, w1, e->tile_w0[tile] & 0x1FFu, ++e->load_order, true};
+            e->tex_cached = false;
             break;
         }
         case OP_LOADTLUT:
             e->tlut_w0 = w0;
             e->tlut_ptr = e->timg_ptr;
+            e->tex_cached = false;
             break;
         default:
             ok = false;

@@ -7,7 +7,7 @@
 #include <string.h>
 
 /* The F3DEX2 opcodes of the walk. A command's opcode is the top byte of its first word. */
-enum { LIST_OP_NOOP = 0x00, LIST_OP_DL = 0xDE, LIST_OP_ENDDL = 0xDF, LIST_OP_SETCIMG = 0xFF };
+enum { LIST_OP_NOOP = 0x00, LIST_OP_DL = 0xDE, LIST_OP_ENDDL = 0xDF, LIST_OP_SETZIMG = 0xFE, LIST_OP_SETCIMG = 0xFF };
 
 /* The F3DEX2 and RDP commands that put pixels on the target: the triangle commands (05 to 07, 0a to 0c), the line, the
  * texture rectangles (e4, e5) and the fill rectangle (f6). Everything else a list holds is state. */
@@ -37,6 +37,8 @@ typedef struct {
     uint64_t part[N64C_DL_TEXRECT_PARTS];
     unsigned parts; /* parts of the packet gathered so far, in order from 0 */
     N64cListPlace place; /* the placement spans open now */
+    uintptr_t zimg;      /* the operand of the latest G_SETZIMG: the depth image */
+    bool cimg_depth;     /* the colour image in force is the depth image, so a fill into it writes depth, not pixels */
 } WalkState;
 
 /* A host marker of the list: the payload names the span it opens or closes. The ones that carry placement change the
@@ -176,7 +178,7 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
         trace_on = env && env[0] >= '1' && env[0] <= '2' ? env[0] - '0' : 0;
     }
     unsigned long ops[256];
-    unsigned long host_markers = 0, raster = 0, raster_named = 0;
+    unsigned long host_markers = 0, raster = 0, raster_named = 0, depth_fills = 0;
     const bool print_now = trace_on != 0 && (walks == 0 || (walks + 1) % 300 == 0);
     memset(ops, 0, sizeof ops);
     for (;;) {
@@ -232,8 +234,16 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
             ops[op & 0xffu]++;
             if (word0 == 0xfd000000u)
                 host_markers++;
-            if (op == LIST_OP_SETCIMG) { /* the colour image the next fills are laid out on: its width is word 0's low 12 bits + 1 */
-                w.place.image_width = (uint16_t)((word0 & 0xfffu) + 1u);
+            if (op == LIST_OP_SETZIMG) {
+                w.zimg = w1;
+            } else if (op == LIST_OP_SETCIMG) {
+                /* The colour image the next fills are laid out on: its width is word 0's low 12 bits + 1. The game
+                 * points the colour image at the depth image to clear depth, and a fill into it writes no pixel. */
+                w.cimg_depth = w.zimg != 0 && w1 == w.zimg;
+                if (!w.cimg_depth)
+                    w.place.image_width = (uint16_t)((word0 & 0xfffu) + 1u);
+            } else if (op == 0xf6 && w.cimg_depth) {
+                ++depth_fills; /* a depth clear: state to the pixels, counted apart */
             } else if (is_raster_op(op)) {
                 raster++;
                 if (print_now && trace_on == 2 && raster_named < 12) {
@@ -246,8 +256,8 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
     }
     free((void *)stack);
     if (print_now) {
-        fprintf(stderr, "native-foreign: walk %lu foreign %zu rasterizing %lu state %zu host markers %lu ops:",
-                walks + 1, out->foreign, raster, out->foreign - raster, host_markers);
+        fprintf(stderr, "native-foreign: walk %lu foreign %zu rasterizing %lu state %zu (depth fills %lu) host markers %lu ops:",
+                walks + 1, out->foreign, raster, out->foreign - raster, depth_fills, host_markers);
         for (unsigned i = 0; i < 256; ++i)
             if (ops[i])
                 fprintf(stderr, " %02x=%lu", i, ops[i]);

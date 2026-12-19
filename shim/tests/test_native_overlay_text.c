@@ -24,11 +24,11 @@ int main(void) {
     n64c_native_overlay_text_set("OPTIONS\nVIDEO\nAUDIO", 1, 3);
     check(n64c_native_overlay_text_get(NULL, 0, NULL, NULL) == strlen("OPTIONS\nVIDEO\nAUDIO"),
           "a cap of 0 asks the length alone");
-    check(n64c_native_overlay_text_get(buf, sizeof buf, &selected, &scale) == 18 && !strcmp(buf, "OPTIONS\nVIDEO\nAUDIO") &&
+    check(n64c_native_overlay_text_get(buf, sizeof buf, &selected, &scale) == 19 && !strcmp(buf, "OPTIONS\nVIDEO\nAUDIO") &&
               selected == 1 && scale == 3,
           "the text, the selected line and the scale are read back");
     char small[8];
-    check(n64c_native_overlay_text_get(small, sizeof small, NULL, NULL) == 18 && !strcmp(small, "OPTIONS"),
+    check(n64c_native_overlay_text_get(small, sizeof small, NULL, NULL) == 19 && !strcmp(small, "OPTIONS"),
           "a short buffer takes the start and still names the full length");
     n64c_native_overlay_text_set("ONE LINE", -1, 0);
     check(n64c_native_overlay_text_get(buf, sizeof buf, &selected, &scale) == 8 && !strcmp(buf, "ONE LINE") &&

@@ -127,6 +127,8 @@ typedef struct {
     uintptr_t **covered;
     size_t covered_count, covered_capacity;
     size_t appended; /* vertices ever appended, so a rollback can tell whether a triangle added any */
+    uint32_t detail; /* why the last refused state was refused (see triangle) */
+    uint32_t bad_combine_w0, bad_combine_w1;
     bool poisoned;
 } Ex;
 
@@ -488,20 +490,34 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
      * a state the native draw does not have. */
     const uint32_t blend_source = e->other_l >> 30;
     const bool geo_fog = (e->geo & GEO_FOG) != 0;
-    if ((e->geo & (GEO_TEXGEN | GEO_TEXGEN_LINEAR)) || !combiner_of(e, &comb) || !e->proj_known ||
-        !e->mv_known[e->mv_count - 1] || blend_source == 2u || (geo_fog && blend_source != 3u)) {
+    /* Why a state is refused is counted for the rewrite's report: 1 texture generation, 2 a combiner not modelled,
+     * 3 no projection yet, 4 no modelview yet, 5 the blend colour as the blender source, 6 fog without the fog blender. */
+    e->detail = (e->geo & (GEO_TEXGEN | GEO_TEXGEN_LINEAR)) ? 1u
+                : !combiner_of(e, &comb)                       ? 2u
+                : !e->proj_known                                ? 3u
+                : !e->mv_known[e->mv_count - 1]                 ? 4u
+                : blend_source == 2u                            ? 5u
+                : (geo_fog && blend_source != 3u)               ? 6u
+                                                                : 0u;
+    if (e->detail) {
+        if (e->detail == 2u) {
+            e->bad_combine_w0 = e->combine_w0;
+            e->bad_combine_w1 = e->combine_w1;
+        }
         *op_out = OP_REFUSED_STATE;
         return false;
     }
     if (geo_fog)
         for (int k = 0; k < 3; k++)
             if (!e->slots[pick[k] & 31u].fog_known) {
+                e->detail = 7u; /* fog with a vertex loaded before the matrices were known */
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
     if (e->geo & GEO_LIGHTING)
         for (int k = 0; k < 3; k++)
             if (!e->slots[pick[k] & 31u].has_normal) {
+                e->detail = 7u; /* lighting with a vertex that was loaded unlit */
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
@@ -926,6 +942,13 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                     e->rstats->kept++;
                     if (why && !e->rstats->first_kept_state)
                         e->rstats->first_kept_state = why;
+                    if (why == OP_REFUSED_STATE && e->detail < 8u) {
+                        e->rstats->kept_detail[e->detail]++;
+                        if (e->detail == 2u && !e->rstats->bad_combine_w1) {
+                            e->rstats->bad_combine_w0 = e->bad_combine_w0;
+                            e->rstats->bad_combine_w1 = e->bad_combine_w1;
+                        }
+                    }
                     flush(e);
                 }
                 break;

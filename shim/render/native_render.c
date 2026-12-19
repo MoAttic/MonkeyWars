@@ -913,7 +913,7 @@ static uint64_t rewrite_submit(void *user, const R_NativeDraw *draw) {
 }
 
 static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
-static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3];
+static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3], g_rw_kept_detail[8];
 
 static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *stats, N64cDlArena *arena) {
     (void)stats;
@@ -944,6 +944,13 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
     for (unsigned i = 0; i < 256; i++)
         if (rs.refusals[i])
             atomic_fetch_add(&g_rw_refused_op[i], rs.refusals[i]);
+    for (unsigned i = 0; i < 8; i++)
+        atomic_fetch_add(&g_rw_kept_detail[i], rs.kept_detail[i]);
+    if (rs.bad_combine_w1) {
+        static atomic_uint combines;
+        if (atomic_fetch_add(&combines, 1) < 30) /* the first combiner words not modelled, to read what the game uses */
+            fprintf(stderr, "native-world: combiner not modelled 0x%08x 0x%08x\n", rs.bad_combine_w0, rs.bad_combine_w1);
+    }
     if (rs.poisoned) {
         atomic_fetch_add(&g_rw_poisoned, 1);
         atomic_fetch_add(&g_rw_poison_op[rs.poison_op & 0xffu], 1);
@@ -967,6 +974,10 @@ static const uintptr_t *observe_root(const uintptr_t *root, const N64cDlStats *s
             if (c)
                 fprintf(stderr, " %02x=%llu", i, c);
         }
+        fprintf(stderr, "\nnative-world: triangle commands kept by state, by reason 1 texgen 2 combiner 3 no proj 4 no mv "
+                        "5 blend colour 6 fog blender 7 vertex state:");
+        for (unsigned i = 1; i < 8; i++)
+            fprintf(stderr, " %u=%llu", i, (unsigned long long)atomic_load(&g_rw_kept_detail[i]));
         fprintf(stderr, "\nnative-world: every command the extractor could not follow:");
         for (unsigned i = 0; i < 256; i++) {
             const unsigned long long c = atomic_load(&g_rw_refused_op[i]);

@@ -57,7 +57,9 @@ bool n64c_native_interp_matrix_sample(void *interp, const void *matrix, R_Native
 void n64c_native_interp_group_begin(N64cNativeInterp *interp);
 /* A task of the group, with the root the extractor returned for it and the physical address of the colour image it drew. */
 void n64c_native_interp_task(N64cNativeInterp *interp, const uintptr_t *root, uint32_t surface);
-/* After the tasks: 0 when none ran, else 1, plus 2 when the group is kept for interpolation (one task, moving matrices). */
+/* After the tasks: 0 when none ran, else 1, plus 2 when the group is kept for interpolation (one task, moving matrices).
+ * A group that is not kept leaves no frame behind, of its image or of any other: the picture the game drew last is the one
+ * the window shows, and an older frame must not be replayed over it. */
 int n64c_native_interp_group_end(N64cNativeInterp *interp);
 /* The serial of the frame the colour image at physical shows, or 0 when there is none. sequence nonzero keeps only a frame
  * with a moving 3D camera (a game frame with menus over it stays on the picture the game drew). */

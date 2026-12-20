@@ -264,17 +264,19 @@ int n64c_native_interp_group_end(N64cNativeInterp *interp) {
     const uint32_t surface = interp->pending_surface;
     const bool keep = interp->pending_tasks == 1 && interp->pending.moved && surface != 0;
     /* The frame the same image held before is gone either way: an image whose newest group cannot glide must not show an
-     * older one. */
-    for (size_t i = 0; i < interp->frame_count; ++i) {
-        if (interp->frames[i].surface != surface)
+     * older one. A group that cannot glide is also the picture the window shows now, so a frame any other image kept is
+     * older than it and is gone too (a pause page over a frozen world must not give way to the gameplay frame before it). */
+    for (size_t i = 0; i < interp->frame_count;) {
+        if (keep && interp->frames[i].surface != surface) {
+            ++i;
             continue;
+        }
         if (interp->selected == &interp->frames[i])
             interp->selected = NULL;
         frame_release(&interp->frames[i]);
         interp->frames[i] = interp->frames[--interp->frame_count];
         if (interp->selected == &interp->frames[interp->frame_count])
             interp->selected = &interp->frames[i];
-        break;
     }
     if (!keep) {
         frame_release(&interp->pending);

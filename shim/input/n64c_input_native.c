@@ -1154,6 +1154,7 @@ void n64c_input_update(void)
         /* An open console owns the keyboard: nothing polled reaches the game or the menus. Every held key is blocked
            each frame, so releasing the toggle, Return or Escape after the console closes triggers nothing. */
         drain_input();
+        n64c_input_menu_cursor(0); /* the console is typed into: no arrow, the pointer is not in use */
         for (int p = 0; p < N64C_PLAYERS; ++p) {
             if (weapon_input[p].active) reset_weapon_input(p);
             n64c_modern_input_sample(p, (N64cStick){0}, (N64cStick){0}, (N64cMouseLook){0});

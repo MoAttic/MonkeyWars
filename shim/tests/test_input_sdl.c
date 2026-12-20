@@ -533,6 +533,11 @@ static void policy(void)
     driver = "dummy"; /* a driver's name no longer makes a window headless */
     CHECK(n64c_input_start(window, 0));
     CHECK(inits == 2);
+    /* A new window shows the system arrow at its top left corner: starting input takes it away until a menu mouse move
+     * shows the stylized cursor. */
+    cursor_visible = true;
+    CHECK(n64c_input_start(window, 0));
+    CHECK(!cursor_visible);
 }
 static void offscreen_config(void)
 {

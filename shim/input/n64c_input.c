@@ -1095,6 +1095,9 @@ int n64c_input_start(SDL_Window *window, int headless)
     n64c_in.window = window;
     n64c_in.menu_cursor_scale = n64c_input_cursor_scale_now();
     n64c_in.menu_color_cursor = n64c_input_cursor_create(n64c_in.menu_cursor_scale);
+    /* The window opens with the system arrow showing at its top left corner. The pointer starts hidden, so the arrow goes
+     * before the first frame and comes back only as the stylized cursor, when a mouse move shows it in a menu. */
+    if (SDL_CursorVisible()) SDL_HideCursor();
     load_config();
     load_assign();
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); /* fingers do not synthesize mouse events */

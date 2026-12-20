@@ -134,13 +134,15 @@ install(FILES "${package_dir}/${RAGE_PACKAGE}.png" DESTINATION share/icons/hicol
 install(FILES "${package_dir}/${RAGE_PACKAGE}.svg" DESTINATION share/icons/hicolor/scalable/apps COMPONENT deb)
 install(FILES "${package_dir}/copyright" DESTINATION "share/doc/${RAGE_PACKAGE}" COMPONENT deb)
 # The deb declares the game to Streaming: one App record under share/${RAGE_STREAMING_APPS_DIR} and its 600x900 cover.
-# RAGE_STREAMING_APPS_DIR is the path of the Streaming declaration directory below share (the environment sets it when
-# the cache does not). Unset, the deb ships no declaration and packaging/linux/test_deb_record.sh refuses it.
+# RAGE_STREAMING_APPS_DIR is the path of the Streaming declaration directory below share; defaults to
+# mo-streaming/apps.d when neither the environment nor the cmake cache overrides it.
 # The cover sits in /usr/share/pixmaps, an art root punktfunk-host accepts (PUNKTFUNK_LIBRARY_ART_ROOTS).
-set(RAGE_STREAMING_APPS_DIR "$ENV{RAGE_STREAMING_APPS_DIR}" CACHE STRING "Streaming App declaration directory below share, for the deb")
-if(RAGE_STREAMING_APPS_DIR)
-    install(FILES "${package_dir}/monkeywars.json" DESTINATION "share/${RAGE_STREAMING_APPS_DIR}" COMPONENT deb)
+if(NOT "$ENV{RAGE_STREAMING_APPS_DIR}" STREQUAL "")
+    set(RAGE_STREAMING_APPS_DIR "$ENV{RAGE_STREAMING_APPS_DIR}" CACHE STRING "Streaming App declaration directory below share, for the deb")
+else()
+    set(RAGE_STREAMING_APPS_DIR "mo-streaming/apps.d" CACHE STRING "Streaming App declaration directory below share, for the deb")
 endif()
+install(FILES "${package_dir}/monkeywars.json" DESTINATION "share/${RAGE_STREAMING_APPS_DIR}" COMPONENT deb)
 install(FILES "${package_dir}/monkeywars-cover.png" DESTINATION share/pixmaps COMPONENT deb)
 
 # Version: the tag's version for releases (-DRAGE_PACKAGE_VERSION=1.2.3), else <cmake version>+<count>.g<sha7>

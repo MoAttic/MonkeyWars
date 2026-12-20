@@ -5,7 +5,7 @@ set -eu
 test "$#" -ge 2
 validator=$1
 shift
-apps=$(printf '%s' "${RAGE_STREAMING_APPS_DIR:-}" | sed 's|^[[:space:]/]*||;s|[[:space:]/]*$||')
+apps=$(printf '%s' "${RAGE_STREAMING_APPS_DIR:-mo-streaming/apps.d}" | sed 's|^[[:space:]/]*||;s|[[:space:]/]*$||')
 here=$(dirname "$0")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -38,11 +38,9 @@ check_x11_binary() {
 for deb do
     dpkg-deb --fsys-tarfile "$deb" >"$tmp/data.tar"
     LC_ALL=C tar --numeric-owner -tvf "$tmp/data.tar" >"$tmp/list"
-    if [ -n "$apps" ]; then
-        awk -v old="./etc/$apps/monkey-wars.json" '$6 == old { print "Obsolete package entry", old; exit 1 }' "$tmp/list"
-        check_file "/usr/share/$apps/monkeywars.json" monkeywars.json
-        "$validator" <"$tmp/monkeywars.json"
-    fi
+    awk -v old="./etc/$apps/monkey-wars.json" '$6 == old { print "Obsolete package entry", old; exit 1 }' "$tmp/list"
+    check_file "/usr/share/$apps/monkeywars.json" monkeywars.json
+    "$validator" <"$tmp/monkeywars.json"
     check_file /usr/share/applications/monkeywars.desktop monkeywars.desktop
     test "$(grep '^Exec=' "$tmp/monkeywars.desktop")" = "Exec=$launcher"
     check_file "$launcher" launch
@@ -67,5 +65,5 @@ for deb do
     if awk '$6 == "./usr/lib/monkeywars/MonkeyWarsInstaller" { found=1 } END { exit !found }' "$tmp/list"; then
         check_x11_binary /usr/lib/monkeywars/MonkeyWarsInstaller MonkeyWarsInstaller.bin "$deb"
     fi
-    echo "Verified $deb desktop launcher, 600x900 cover, and X11 dialog support"
+    echo "Verified $deb streaming declaration, desktop launcher, 600x900 cover, and X11 dialog support"
 done

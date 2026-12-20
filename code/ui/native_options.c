@@ -17,6 +17,7 @@
 #include "ui/n64c_options.h"
 #include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_screens.h"
+#include "ui/n64c_design.h"
 #include "sys/n64/native_controls.h"
 #include "core/n64c_ranges.h"
 #include "native_options_rows.h"
@@ -116,7 +117,7 @@ static void archive_back_show(void *root, s32 screen, const char *text);
  * panel margin (4) and column gap (5) match page 4's label/value spacing (110 + 5 = 115). */
 enum { OPT_LABEL_X = 4, OPT_VALUE_X = 115, OPT_MARGIN = 4,
        OPT_COLUMN_GAP = 5, OPT_SLIDER_WIDTH = 68,
-       OPT_MENU_SURFACE_W = 284, OPT_MENU_SURFACE_H = 222 /* the menu surface every page is laid out on */ };
+       OPT_MENU_SURFACE_W = N64C_DESIGN_MENU_W, OPT_MENU_SURFACE_H = N64C_DESIGN_MENU_H /* the menu surface every page is laid out on */ };
 
 /* Go Back (or B) on its way out of the Options session (options_leave_step): BACK_* how far it went, the window
  * thread's take count it waits past, and the end it posted (N64C_SETTINGS_*), 0 for none. */

@@ -3,6 +3,7 @@
  * The native menu hooks live in n64c_menu_native.c behind n64c_menu_edition.h. */
 #include "n64c_menu_edition.h"
 #include "n64c_menu_pointer.h"
+#include "n64c_design.h"
 #include "gfx/n64c_world_scale.h"
 #include <ctype.h>
 #include <pthread.h>
@@ -52,7 +53,7 @@ static unsigned ask_serial;       /* counts n64c_options_ask calls: a take answe
 
 void n64c_options_default(N64cOptions *o)
 {
-    *o = (N64cOptions){.display = {.fullscreen = N64C_WIN_WINDOWED, .width = 640, .height = 480, .render_scale = 100, .aspect_ratio = N64C_ASPECT_AUTO},
+    *o = (N64cOptions){.display = {.fullscreen = N64C_WIN_WINDOWED, .width = N64C_DESIGN_DEFAULT_WINDOW_W, .height = N64C_DESIGN_DEFAULT_WINDOW_H, .render_scale = 100, .aspect_ratio = N64C_ASPECT_AUTO},
                        .presentation = {.unlock = 1, .vsync = 1, .cap_policy = N64C_CAP_AUTO, .cap_hz = 0}};
     n64c_menu_ed_default_options(o);
 }

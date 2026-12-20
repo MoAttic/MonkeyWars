@@ -15,6 +15,7 @@
  *    7 the group of wood strips       8 an empty node         9 the centre well's words
  *   10, 11 the right and left quarter columns (each holds two quarters)
  *   12, 13 the left and right halves of the grey bar with the centre well's frame */
+#include "n64c_design.h"
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
@@ -101,9 +102,9 @@ static inline N64cPakPart n64c_pak_seat_part(int seat)
  * down 72, and the bar with the well down 9 (one scanline period). The cartridge lays both upper quarters on the same
  * rows, so they take one lift: the Quarter 0 prompt (NO RAGE WARS PLAYERS DETECTED., CREATE PLAYER?, YES and NO) fills
  * native rows 26 to 90, and the lift leaves it about as far under the wood's top as over the dropped bar. */
-#define N64C_PAK_FRAME_W 284.0f
-#define N64C_PAK_FRAME_H 222.0f
-#define N64C_PAK_ROW_PX (1080.0f / N64C_PAK_FRAME_H)
+#define N64C_PAK_FRAME_W ((float)N64C_DESIGN_MENU_W)
+#define N64C_PAK_FRAME_H ((float)N64C_DESIGN_MENU_H)
+#define N64C_PAK_ROW_PX ((float)N64C_DESIGN_REFERENCE_ROWS / N64C_PAK_FRAME_H)
 #define N64C_PAK_DROP (9.0f / N64C_PAK_ROW_PX)
 #define N64C_PAK_UPPER_UP (27.0f / N64C_PAK_ROW_PX)
 #define N64C_PAK_LOWER_DOWN (72.0f / N64C_PAK_ROW_PX)

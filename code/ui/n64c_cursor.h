@@ -2,6 +2,7 @@
 #ifndef N64C_CURSOR_H
 #define N64C_CURSOR_H
 
+#include "n64c_design.h"
 #include <string.h>
 
 /* The cursor is a small grid of texels. Each texel becomes scale by scale screen pixels, so the stepped edges stay
@@ -46,7 +47,7 @@ static const struct { char symbol; unsigned char rgba[4]; } n64c_cursor_palette[
 /* Two screen pixels per texel at 720 lines, three at 1080, four at 1440. */
 static inline int n64c_cursor_scale(int window_height)
 {
-    int scale = window_height > 0 ? (window_height + 180) / 360 : 2;
+    int scale = window_height > 0 ? (window_height + N64C_DESIGN_CURSOR_LINES_PER_STEP / 2) / N64C_DESIGN_CURSOR_LINES_PER_STEP : 2;
     if (scale < 2) scale = 2;
     if (scale > N64C_CURSOR_MAX_SCALE) scale = N64C_CURSOR_MAX_SCALE;
     return scale;

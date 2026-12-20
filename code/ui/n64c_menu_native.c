@@ -663,8 +663,8 @@ void n64c_options_output_topology(N64cOutputTopology *topology)
 
 static N64cMenuRect pause_pointer_view(N64cMenuRect rect, int width, int height, enum N64cPointerRaster raster)
 {
-    const float fit_width = width < height * (4.0f / 3.0f) ? width : height * (4.0f / 3.0f);
-    const float fit_height = fit_width * 0.75f;
+    const float fit_width = width < height * N64C_DESIGN_ASPECT ? width : height * N64C_DESIGN_ASPECT;
+    const float fit_height = fit_width / N64C_DESIGN_ASPECT;
     const float left = (width - fit_width) * 0.5f;
     const float top = (height - fit_height) * 0.5f;
     pthread_mutex_lock(&n64c_menu_lock);

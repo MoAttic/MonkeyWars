@@ -12,10 +12,16 @@ typedef struct {
     const char *kind;
     unsigned bits, width, height, colors; /* the texture's shape, for images and their palettes */
     size_t partner;                      /* the image's palette or the palette's image, (size_t)-1 for none */
+    size_t ctl, ctl_size, book;          /* an "adpcm" sample's codebook: the control container's place in the slice and
+                                            its length, and the book's offset within the container */
 } InstPayload;
 
 /* Derive physical payloads from the tables preceding the image or sample data.
  * The compact index contains those same tables with payloads omitted. */
 InstPayload *inst_payloads(const InstPackSlice *slice, const uint8_t *data, size_t available,
                            size_t *count);
+
+/* The codebook of an "adpcm" payload, read from the tables in data (the slice's bytes or its index, which agree up to
+ * the first payload). book receives np * 16 host order halfwords, at most 256. 0 on success. */
+int inst_payload_book(const uint8_t *data, size_t available, const InstPayload *payload, int16_t book[256], int *np);
 #endif

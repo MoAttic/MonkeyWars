@@ -9,6 +9,7 @@
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_slideshow.h"
 #include "packaging/native/inst_texture.h"
+#include "packaging/native/inst_wav.h"
 #include "packaging/native/inst_world.h"
 #ifdef _WIN32
 #include <io.h>
@@ -33,6 +34,8 @@
 #define INST_MANIFEST_LIMIT (8u << 20)
 /* The largest PNG file of an overlay entry read back. */
 #define WORLD_PNG_LIMIT (32u << 20)
+/* The largest WAV file of an ADPCM sample read back. */
+#define WAV_LIMIT (64u << 20)
 
 static int join(char *out, size_t capacity, const char *a, const char *b) {
     int n = snprintf(out, capacity, "%s/%s", a, b);
@@ -152,7 +155,7 @@ static const char *kind_folder(const char *kind) {
 
 static int payload_path(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal) {
     int n = snprintf(out, capacity, "%s/%s/%04zu.%s", folder, kind_folder(kind), ordinal,
-                     !strcmp(kind, "image") ? "png" : "bin");
+                     !strcmp(kind, "image") ? "png" : !strcmp(kind, "adpcm") ? "wav" : "bin");
     return n < 0 || (size_t)n >= capacity ? -1 : 0;
 }
 
@@ -450,6 +453,18 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
             free(png);
             if (bad)
                 goto done;
+        } else if (!strcmp(list[i].kind, "adpcm")) {
+            int16_t book[INST_WAV_BOOK_HALVES];
+            int np;
+            uint8_t *wav;
+            size_t wav_size;
+            if (inst_payload_book(src, available, &list[i], book, &np) ||
+                inst_wav_write(src + next, list[i].size / INST_WAV_FRAME_BYTES, book, np, &wav, &wav_size))
+                goto done;
+            int bad = write_product(path, wav, wav_size);
+            free(wav);
+            if (bad)
+                goto done;
         } else if (write_product(path, src + next, list[i].size)) {
             goto done;
         }
@@ -459,6 +474,26 @@ done:
     free(list);
     free(index);
     return result;
+}
+
+/* The digest of the audio slice as it is stored: the ADPCM samples read as zeros, since the pack holds them as WAV
+ * files that may be edited. The tables and every other payload are in it as they are. */
+static int audio_stored_digest(const InstPackSlice *slice, const uint8_t *audio, char digest[65]) {
+    size_t count;
+    InstPayload *list = inst_payloads(slice, audio, slice->size, &count);
+    uint8_t *copy = list ? malloc(slice->size) : NULL;
+    if (!copy) {
+        free(list);
+        return -1;
+    }
+    memcpy(copy, audio, slice->size);
+    for (size_t i = 0; i < count; i++)
+        if (!strcmp(list[i].kind, "adpcm"))
+            memset(copy + list[i].start, 0, list[i].size);
+    Com_SHA256(copy, slice->size, digest);
+    free(copy);
+    free(list);
+    return 0;
 }
 
 /* world_out receives the world descriptor when world_images is set and a group of the world slice converted, else NULL. */
@@ -512,6 +547,9 @@ static int extract_slices(const InstRom *rom, const char *stage, const InstPackS
                 return -1;
             }
             *world_out = world;
+        } else if (split && !strcmp(slice->name, "audio")) {
+            if (audio_stored_digest(slice, data, files[i].sha256))
+                return -1;
         } else {
             Com_SHA256(data, slice->size, files[i].sha256);
         }
@@ -532,6 +570,7 @@ typedef struct {
     size_t ordinal;   /* the payload file's number among its kind */
     const uint8_t *data; /* the bytes of a texture decoded from its PNG, NULL for a gap or a raw payload file */
     bool zero;           /* a void range: the world descriptor holds its bytes as PNG files, it reads as zeros */
+    bool edit;           /* an ADPCM sample decoded from its WAV file: the stored digest has it as zeros */
 } InstPackSegment;
 
 /* A 32 bit word of a member the pack serves in place of the stored one, big endian, at an offset within the member. */
@@ -634,8 +673,9 @@ static int file_part(const char *path, size_t offset, uint8_t *out, size_t size)
     return rc;
 }
 
-/* Copies size bytes of a member as it is stored, starting within it, from memory or from the files behind it. */
-static int member_read_raw(const InstPackMember *member, size_t within, uint8_t *out, size_t size) {
+/* Copies size bytes of a member as it is stored, starting within it, from memory or from the files behind it. With
+ * stored set the samples held as editable WAV files read as zeros, the form the member's digest is of. */
+static int member_read_span(const InstPackMember *member, size_t within, uint8_t *out, size_t size, bool stored) {
     if (within > member->size || size > member->size - within)
         return -1;
     if (member->data) {
@@ -653,7 +693,7 @@ static int member_read_raw(const InstPackMember *member, size_t within, uint8_t 
         size_t part = segment->size - skip;
         if (part > size)
             part = size;
-        if (segment->zero) {
+        if (segment->zero || (stored && segment->edit)) {
             memset(out, 0, part);
         } else if (segment->data) {
             memcpy(out, segment->data + skip, part);
@@ -669,6 +709,10 @@ static int member_read_raw(const InstPackMember *member, size_t within, uint8_t 
         size -= part;
     }
     return size ? -1 : 0;
+}
+
+static int member_read_raw(const InstPackMember *member, size_t within, uint8_t *out, size_t size) {
+    return member_read_span(member, within, out, size, false);
 }
 
 /* What a read of a member gives: the stored bytes with the patched words over them. */
@@ -734,7 +778,7 @@ static int member_digest(const InstPackMember *member, char digest[65]) {
     int rc = 0;
     for (size_t done = 0; done < member->size && !rc;) {
         size_t part = member->size - done < CHUNK ? member->size - done : CHUNK;
-        rc = member_read_raw(member, done, chunk, part);
+        rc = member_read_span(member, done, chunk, part, true);
         Com_SHA256Update(&state, chunk, part);
         done += part;
     }
@@ -832,6 +876,28 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
             /* a texture or sprite the descriptor holds as PNG files: the world reads zeros there */
             member->segments[member->segment_count++] = (InstPackSegment){.start = next, .size = list[i].size, .zero = true};
             voided++;
+        } else if (!strcmp(list[i].kind, "adpcm")) {
+            /* the sample is the WAV file's, encoded again to the frames the tables give it room for */
+            int16_t book[INST_WAV_BOOK_HALVES];
+            int np;
+            char path[INST_PATH];
+            size_t wav_size;
+            InstPackSegment payload = {.start = next, .size = list[i].size, .kind = list[i].kind,
+                                       .ordinal = ordinals[i], .edit = true};
+            if (ordinals[i] == (size_t)-1 || segment_path(path, sizeof path, member, &payload) ||
+                inst_payload_book(member->index, available, &list[i], book, &np))
+                goto done;
+            uint8_t *wav = read_all(path, WAV_LIMIT, &wav_size);
+            uint8_t *frames = malloc(list[i].size);
+            if (!wav || !frames || inst_wav_read(wav, wav_size, list[i].size / INST_WAV_FRAME_BYTES, book, np, frames)) {
+                free(wav);
+                free(frames);
+                goto done;
+            }
+            free(wav);
+            member->blobs[member->blob_count++] = frames;
+            payload.data = frames;
+            member->segments[member->segment_count++] = payload;
         } else {
             struct stat st;
             if (ordinals[i] == (size_t)-1)

@@ -92,6 +92,22 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
     return list;
 }
 
+/* An order 2 book of one to sixteen predictors, read from the control container ctl. */
+static bool read_book(const uint8_t *ctl, size_t ctl_size, size_t offset, int16_t book[256], int *np) {
+    s32 order, n;
+    if (offset > ctl_size || ctl_size > INT32_MAX || !n64c_al_ctl_book(ctl, (s32)ctl_size, (u32)offset, &order, &n, NULL, 0) ||
+        order != 2 || n < 1 || n > 16)
+        return false;
+    *np = n;
+    return n64c_al_ctl_book(ctl, (s32)ctl_size, (u32)offset, &order, &n, book, order * n * 8) != 0;
+}
+
+int inst_payload_book(const uint8_t *data, size_t available, const InstPayload *payload, int16_t book[256], int *np) {
+    if (strcmp(payload->kind, "adpcm") || payload->ctl > available || payload->ctl_size > available - payload->ctl)
+        return -1;
+    return read_book(data + payload->ctl, payload->ctl_size, payload->book, book, np) ? 0 : -1;
+}
+
 static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSlice *slice, size_t *count) {
     if (available < 16)
         return NULL;
@@ -111,10 +127,18 @@ static InstPayload *samples(const uint8_t *p, size_t available, const InstPackSl
         const N64cAlWave *w = &waves[i];
         if (w->base > end - tbl || w->len > end - tbl - w->base)
             goto fail;
-        if (w->len)
-            list[(*count)++] = (InstPayload){.start = tbl - slice->offset + w->base,
-                                             .size = w->len,
-                                             .kind = w->type == N64C_AL_ADPCM_WAVE ? "adpcm" : "pcm16"};
+        if (!w->len)
+            continue;
+        /* an ADPCM sample whose frames and book read is a WAV file, any other is held raw */
+        int16_t book[256];
+        int np;
+        const bool wav = w->type == N64C_AL_ADPCM_WAVE && w->len % 9 == 0 && read_book(bank, tbl - ctl, w->book, book, &np);
+        list[(*count)++] = (InstPayload){.start = tbl - slice->offset + w->base,
+                                         .size = w->len,
+                                         .kind = wav ? "adpcm" : w->type == N64C_AL_ADPCM_WAVE ? "adpcm_raw" : "pcm16",
+                                         .ctl = ctl - slice->offset,
+                                         .ctl_size = tbl - ctl,
+                                         .book = w->book};
     }
     free(waves);
     return list;

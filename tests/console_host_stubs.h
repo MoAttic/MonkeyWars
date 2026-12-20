@@ -17,6 +17,10 @@ const char *n64c_console_text(int *selected_line, int *scale) {
     (void)scale;
     return NULL;
 }
+void n64c_console_set_view(int rows, int columns) {
+    (void)rows;
+    (void)columns;
+}
 int ConsoleInput_Offer(const SDL_Event *event) {
     (void)event;
     return 0;
@@ -29,4 +33,5 @@ bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err
 }
 void n64c_input_set_console_offer(N64cInputConsoleOffer offer) { (void)offer; }
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { (void)source; }
+void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { (void)view; }
 #endif

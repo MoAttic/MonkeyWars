@@ -13,6 +13,7 @@
 #include "render/native_glyph.h"
 #include "render/native_ui.h"
 #include "render/native_font.h"
+extern size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
 #include "gfx/n64c_dl_tags.h"
 #endif
 
@@ -240,6 +241,23 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
 
     if (!n64c_native_overlay_text_wanted()) {
         return;
+    }
+    {
+        /* The console draws its own text from the font cache. The characters the cache lacks are drawn here once, at no
+           opacity, so the game's glyph path hands them to the cache. */
+        char missing[64];
+
+        if (n64c_native_console_missing_glyphs((int)g_creditsTextDrawingEnabled, missing, sizeof missing) > 0) {
+            savedStyle = g_tutorialStatusBars;
+            savedLang = g_creditsTextDrawingEnabled;
+            OnScreen_SetupTextRendering();
+            OnScreen_LoadTextTileModeOne();
+            OnScreen_SetTextScale(screenWidth * HUD_PER_REF_W * (9.0f / FRAME_RATE_GLYPH_PX),
+                                  screenHeight * HUD_PER_REF_H * (9.0f / FRAME_RATE_GLYPH_PX));
+            Onscrn_DrawTextF(missing, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1.0f);
+            g_tutorialStatusBars = savedStyle;
+            g_creditsTextDrawingEnabled = savedLang;
+        }
     }
     length = (u32)n64c_native_overlay_text_get(0, 0, &selected, &maxScale);
     if (length == 0) {

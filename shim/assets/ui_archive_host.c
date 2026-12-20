@@ -9,9 +9,11 @@
 
 #include "../core/n64c_internal.h"
 #include "../debug/n64c_prof.h"
+#include "../render/native_ui.h"
 #include "ui_archive.h"
 
 static N64cUiArchive *g_archive;
+static uint32_t g_rom; /* where the open archive starts on the cartridge */
 
 void n64c_ui_close(void)
 {
@@ -34,6 +36,7 @@ int n64c_ui_open(uint32_t rom, uint32_t bytes)
         return 0;
     }
     g_archive = n64c_ui_archive_decode(raw, bytes);
+    g_rom = rom;
     N64C_ZONE_END(zone);
     free(raw);
     if (!g_archive) {
@@ -94,6 +97,35 @@ int n64c_ui_texture(uint32_t texture, int16_t *bitsPerPixel, int16_t *width, int
     *imageOffset = t->imageOffset;
     *clutOffset = t->clutOffset;
     return 1;
+}
+
+/* Texture n as RGBA8 (malloc, the caller frees), read from the cartridge and decoded as the menu loader reads it: a
+ * clear palette entry is a clear texel. NULL when the archive or the texture is not there. */
+uint8_t *n64c_ui_texture_rgba(unsigned texture, int *width, int *height)
+{
+    if (!g_archive || texture >= g_archive->textureCount) return NULL;
+    const N64cUiTexture *t = &g_archive->textures[texture];
+    const int type = t->bitsPerPixel == 4 ? N64C_UI_CI4 : t->bitsPerPixel == 8 ? N64C_UI_CI8 : t->bitsPerPixel == 16 ? N64C_UI_RGBA16 : 0;
+    if (!type || t->width <= 0 || t->height <= 0) return NULL;
+    const size_t stride = type == N64C_UI_CI4 ? ((size_t)t->width + 15u) & ~(size_t)15u
+                          : type == N64C_UI_CI8 ? ((size_t)t->width + 7u) & ~(size_t)7u
+                                                : ((size_t)t->width + 3u) & ~(size_t)3u;
+    const size_t bytes = stride * (size_t)t->height * (size_t)t->bitsPerPixel / 8u;
+    const size_t palette_bytes = type == N64C_UI_RGBA16 ? 0 : (size_t)(t->clutColors > 0 ? t->clutColors : 0) * 2u;
+    if (type != N64C_UI_RGBA16 && !palette_bytes) return NULL;
+    uint8_t *pixels = malloc(bytes + palette_bytes);
+    if (!pixels) return NULL;
+    uint8_t *palette = pixels + bytes;
+    uint8_t *rgba = NULL;
+    if (n64c_pi_read_raw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->imageOffset, pixels, (uint32_t)bytes) == 0 &&
+        (!palette_bytes || n64c_pi_read_raw(g_rom + (uint32_t)g_archive->header.textureData + (uint32_t)t->clutOffset, palette, (uint32_t)palette_bytes) == 0))
+        rgba = n64c_native_ui_decode(pixels, palette_bytes ? palette : NULL, type, t->width, t->height, (int)stride, t->height, true, false);
+    free(pixels);
+    if (rgba) {
+        *width = t->width;
+        *height = t->height;
+    }
+    return rgba;
 }
 
 /* Glyph g of font f: the height and the advance (PhysicalWidth, the record's third byte) the text metrics read. */

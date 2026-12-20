@@ -15,6 +15,7 @@
 #include "ui/n64c_screens.h"
 #include "../gfx/n64c_lights.h"
 #include "../render/native_overlay_text.h"
+#include "../render/native_console.h"
 #include "ui/n64c_notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
@@ -335,6 +336,9 @@ static void wait_swap(long long deadline)
 }
 static N64cFrameConsoleText console_text;
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { console_text=source; }
+static N64cFrameConsoleView console_view;
+void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { console_view=view; }
+extern uint8_t *n64c_ui_texture_rgba(unsigned texture,int *width,int *height);
 /* The options screen (n64c_menu.h): applies what it changed since the last retrace and hands the renderer its text. */
 static void menu_update(void)
 {
@@ -353,9 +357,16 @@ static void menu_update(void)
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
-    /* The game draws the overlay in its own list, in its canonical font (render/native_overlay_text.h). */
-    if (console) n64c_native_overlay_text_set(console,console_selected,console_scale);
-    else n64c_native_overlay_text_set(n ? text : news ? notice : NULL,selected,n ? scale : 2);
+    /* The console slides in from the top of the frame (render/native_console.h). Every other overlay text is drawn by the game
+     * in its own list, in its canonical font (render/native_overlay_text.h). */
+    static bool console_wired;
+    if (!console_wired) {
+        console_wired=true;
+        n64c_native_console_texture_source=n64c_ui_texture_rgba;
+    }
+    n64c_native_console_set(console!=NULL,console);
+    if (console_view && n64c_native_console_columns()>0) console_view(N64C_CONSOLE_ROWS,n64c_native_console_columns());
+    n64c_native_overlay_text_set(console ? NULL : n ? text : news ? notice : NULL,selected,n ? scale : 2);
     static int was_open;
     if (n!=0 && !was_open) {
         fprintf(stderr,"boot-options: options screen opened\n");

@@ -318,7 +318,7 @@ void n64c_console_key(N64cConsoleKey key)
             size_t size = strlen(line) + 3;
             char *echo = malloc(size);
             if (echo) {
-                snprintf(echo, size, "> %s", line);
+                snprintf(echo, size, "]%s", line);
                 output_line(echo, strlen(echo));
                 free(echo);
             }
@@ -413,14 +413,13 @@ const char *n64c_console_text(int *selected_line, int *scale)
     if (con.scroll > max_scroll) con.scroll = max_scroll;
     const size_t window_end = total - con.scroll;
     const size_t window_start = window_end > rows ? window_end - rows : 0;
-    /* heading, a blank row, the rows, the prompt (its text is cut to the columns around the caret) */
+    /* the rows, then the prompt (its text is cut to the columns around the caret) */
     if (!render_reserve(64 + (rows + 1) * (columns + 2) + con.input_length + 8)) {
         pthread_mutex_unlock(&lock);
         return NULL;
     }
     char *out = con.render;
-    size_t n = con.scroll ? (size_t)sprintf(out, "CONSOLE  PAGE UP %zu\n\n", con.scroll)
-                          : (size_t)sprintf(out, "CONSOLE\n\n");
+    size_t n = 0;
     for (size_t pad = window_end - window_start; pad < rows; ++pad) out[n++] = '\n';
     size_t row = 0;
     for (size_t i = 0; i < con.output.count && row < window_end; ++i) {
@@ -435,8 +434,7 @@ const char *n64c_console_text(int *selected_line, int *scale)
             out[n++] = '\n';
         }
     }
-    out[n++] = '>';
-    out[n++] = ' ';
+    out[n++] = ']';
     /* The caret is an underscore inserted at its place; a long line shows the stretch that holds the caret. */
     const size_t room = columns > 4 ? columns - 4 : 1;
     const size_t shown_from = con.caret + 1 > room ? con.caret + 1 - room : 0;
@@ -454,7 +452,7 @@ const char *n64c_console_text(int *selected_line, int *scale)
     out[n] = '\0';
     for (size_t i = 0; i < n; ++i)
         if (out[i] >= 'a' && out[i] <= 'z') out[i] = (char)(out[i] - 'a' + 'A');
-    *selected_line = 2 + (int)rows;
+    *selected_line = (int)rows;
     *scale = TEXT_SCALE;
     pthread_mutex_unlock(&lock);
     return out;

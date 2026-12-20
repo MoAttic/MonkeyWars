@@ -116,7 +116,7 @@ static void running(void) {
     executed_passes = 0;
     submit("say hello");
     Test_Check(executed_passes == 1 && !strcmp(said, "hello"), "the line ran through the host's execute");
-    Test_Check(has_output("> say hello") && !strcmp(last_output(), "hello"), "the echo and the command's output");
+    Test_Check(has_output("]say hello") && !strcmp(last_output(), "hello"), "the echo and the command's output");
     Test_Check(!n64c_console_input()[0] && n64c_console_history_count() == 1, "the line left the prompt for the history");
     key(N64C_CONSOLE_KEY_ENTER);
     Test_Check(executed_passes == 1 && n64c_console_history_count() == 1, "an empty line runs nothing and is not kept");
@@ -229,15 +229,15 @@ static void scrolling(void) {
     }
     int selected = 0, scale = 0;
     const char *text = n64c_console_text(&selected, &scale);
-    Test_Check(text && selected == 2 + 5 && scale == 2 && strstr(text, "OUTPUT 099") && strstr(text, "OUTPUT 095") &&
-                   !strstr(text, "OUTPUT 094") && !strncmp(text, "CONSOLE\n\n", 9),
-               "the newest five rows, in capitals, under the heading");
-    Test_Check(strstr(text, "\n> _") != NULL, "the prompt and caret");
+    Test_Check(text && selected == 5 && scale == 2 && strstr(text, "OUTPUT 099") && strstr(text, "OUTPUT 095") &&
+                   !strstr(text, "OUTPUT 094") && !strncmp(text, "OUTPUT 095\n", 11),
+               "the newest five rows, in capitals, with no heading");
+    Test_Check(strstr(text, "\n]_") != NULL, "the prompt and caret");
     key(N64C_CONSOLE_KEY_PAGE_UP);
     Test_Check(n64c_console_scroll() == 4, "a page back is rows minus one");
     text = n64c_console_text(&selected, &scale);
-    Test_Check(strstr(text, "PAGE UP 4") && strstr(text, "OUTPUT 095") && strstr(text, "OUTPUT 091") && !strstr(text, "OUTPUT 099"),
-               "the view moved back and says so");
+    Test_Check(strstr(text, "OUTPUT 095") && strstr(text, "OUTPUT 091") && !strstr(text, "OUTPUT 099"),
+               "the view moved back");
     Com_Print(&common, "output new");
     Test_Check(n64c_console_scroll() == 5, "new output keeps the view where it was");
     text = n64c_console_text(&selected, &scale);

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_present.h"
+#include "native_console.h"
 #include "native_list.h"
 #include "native_render.h"
 #include "native_ui.h"
@@ -220,6 +221,7 @@ struct N64cNativePresent {
     MenuShadeCache shade;
     N64cPresentDrawFilter filter;
     void *filter_user;
+    N64cNativeConsole *console; /* the drop down console, drawn over every frame (native_console.h) */
 };
 
 static double wall_seconds(void) {
@@ -363,6 +365,7 @@ void n64c_native_present_close(N64cNativePresent *present) {
     if (!present)
         return;
     R_NativeBuildRelease(&present->build);
+    n64c_native_console_close(present->console);
     free(present);
 }
 
@@ -546,6 +549,8 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
     n64c_native_list_free(&list);
     return drawn;
 }
+
+static bool console_sink(void *user, R_NativeDraw *draw) { return add_owned(user, draw); }
 
 static bool emit_obsidian_backdrop(N64cNativePresent *present, FrameDraws *frame, float target_w, float target_h,
                                    bool *emitted) {
@@ -964,6 +969,11 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     }
     if (ok && use_container)
         ok = emit_rail_fx(present, &frame, &menu_layout);
+    if (ok && !present->console)
+        present->console = n64c_native_console_open();
+    if (ok && present->console)
+        ok = n64c_native_console_emit(present->console, (float)target_width, (float)target_height, wall_seconds(),
+                                      console_sink, &frame);
     /* A menu's 3D preview is written before the page, so the page's wallpaper would paint over it: it draws just after the
      * wallpaper instead, under the console frame and the rest of the page. */
     n64c_native_present_previews_after_backdrop(frame.draws, frame.count, backdrop_end);

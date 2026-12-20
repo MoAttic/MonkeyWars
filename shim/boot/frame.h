@@ -52,6 +52,9 @@ void n64c_brightness_commit(int brightness);
  * wins when both are open. The text is drawn by the same overlay, in the game's own font. NULL removes the hook. */
 typedef const char *(*N64cFrameConsoleText)(int *selected_line,int *scale);
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source);
+/* Tells the console how many output rows and columns the drop down panel shows (code/ui/n64c_console.h n64c_console_set_view). */
+typedef void (*N64cFrameConsoleView)(int rows,int columns);
+void n64c_boot_frame_set_console_view(N64cFrameConsoleView view);
 void n64c_boot_frame_output(const char *renderer,const char *adapter);
 /* s_device, s_channels and s_spatial as the host read them from the config. Applies before the audio stream opens. */
 void n64c_boot_frame_audio(const char *device,const char *channels,const char *spatial);

@@ -730,8 +730,10 @@ static void console_install(Com_Context *common) {
         fprintf(stderr, "console: cannot register the match commands\n");
     n64c_input_set_console_offer(ConsoleInput_Offer);
     n64c_boot_frame_set_console_text(n64c_console_text);
+    n64c_boot_frame_set_console_view(n64c_console_set_view);
 }
 static void console_remove(void) {
+    n64c_boot_frame_set_console_view(NULL);
     n64c_boot_frame_set_console_text(NULL);
     n64c_input_set_console_offer(NULL);
     Com_MatchConsoleShutdown(&match_console);

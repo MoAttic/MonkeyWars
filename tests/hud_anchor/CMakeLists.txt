@@ -18,7 +18,7 @@ add_executable(test_camera_border test_camera_border.c "${camera_unit}" "${root}
 target_include_directories(test_camera_border PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
 target_compile_definitions(test_camera_border PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(test_camera_border PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
-    -Werror -UNDEBUG -idirafter "${root}/code/game/include")
+    -Werror ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${root}/code/game/include")
 if(RAGE_SANITIZERS)
     target_compile_options(test_camera_border PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
     target_link_options(test_camera_border PRIVATE -fsanitize=address,undefined)

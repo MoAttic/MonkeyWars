@@ -52,7 +52,8 @@ static bool relative_on, cursor_visible;
 static bool relative_allow = true;
 static Uint64 clock_ns = SDL_MS_TO_NS(1000);
 static int window_width = 1600, window_height = 900;
-static int opens, closes, inits, quits, pumps, sends, gamepad_updates;
+static int opens, closes, inits, quits, pumps, gamepad_updates;
+static int __attribute__((unused)) sends;
 static bool init_ok = true, open_ok = true;
 const char *SDL_GetCurrentVideoDriver(void) { return driver; }
 static bool haptic_init_ok = true, haptic_open_ok = true, rumble_init_ok = true, rumble_ok = true;

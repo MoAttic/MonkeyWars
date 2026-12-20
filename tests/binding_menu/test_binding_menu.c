@@ -60,8 +60,10 @@ bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
     return true;
 }
 
-static unsigned checks, starts, cancels;
-static int capture_result, capture_device, capture_kbm_starts, capture_kbm_motion;
+static unsigned checks, cancels;
+static unsigned __attribute__((unused)) starts;
+static int capture_result;
+static int __attribute__((unused)) capture_device, capture_kbm_starts, capture_kbm_motion;
 static bool capture_available = true;
 static N64cBind captured;
 const char *SDL_GetScancodeName(SDL_Scancode code) {

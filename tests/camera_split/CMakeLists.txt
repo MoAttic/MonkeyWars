@@ -28,7 +28,7 @@ foreach(name camera_split camera_far)
     target_include_directories(${target} PRIVATE "${root}/code" "${root}/shim" "${root}/shim/boot")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
-        -Werror -UNDEBUG -idirafter "${root}/code/game/include")
+        -Werror ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${root}/code/game/include")
     if(RAGE_N64COMPAT_M32)
         target_compile_options(${target} PRIVATE -m32)
         target_link_options(${target} PRIVATE -m32)

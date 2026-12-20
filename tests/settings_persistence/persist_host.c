@@ -79,7 +79,7 @@ int inst_shimmy_user_dir(const char *option, char *out, size_t capacity, char *e
 }
 
 /* ---- the window and audio device: what the host asks is what they realize ---- */
-static int display_applies, output_applies, brightness_commits;
+static int __attribute__((unused)) display_applies, output_applies, brightness_commits;
 bool n64c_display_apply(const N64cDisplaySettings *requested, N64cDisplaySettings *effective, char *error,
                         size_t capacity)
 {
@@ -161,7 +161,7 @@ void Mods_Follow(const char *fs_game) { mod_selected = fs_game && !strcmp(fs_gam
 static N64cAssign assign;
 static N64cBinds window_binds;
 static void *assign_context;
-static N64cInputAssignLoadFn assign_load_fn;
+static N64cInputAssignLoadFn __attribute__((unused)) assign_load_fn;
 static N64cInputAssignRequestFn assign_request_fn;
 static const char *device_names[N64C_ASSIGN_DEVICES];
 static N64cBind next_capture;

@@ -104,6 +104,7 @@ int main(void)
     /* a queue is the layout its creating entry point made: the guest one by record, the host one by none, and a host queue
      * made where a guest one stood takes that record away */
     OSMesgQueue host_queue;
+    memset(&host_queue, 0xA5, sizeof host_queue);
     OSMesg host_slots[2];
     n64c_guest_osCreateMesgQueue(queue_cells,queue_slots,2);
     CHECK(n64c_mesg_queue_is_guest(queue_cells) && !n64c_mesg_queue_is_guest(&host_queue) && !n64c_mesg_queue_is_guest(NULL));

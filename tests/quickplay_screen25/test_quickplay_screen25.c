@@ -216,7 +216,7 @@ void Frontend_StartMenuImageTransition(s32 *record)
     image_state = 1;
     note("image-start");
 }
-static s32 last_sound = -1;
+static s32 __attribute__((unused)) last_sound = -1;
 s32 SoundElement_PlayFlatSound(s32 id)
 {
     last_sound = id;

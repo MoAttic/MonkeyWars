@@ -52,7 +52,8 @@ static uint32_t expected_win_w,expected_win_h,expected_fb_w,expected_fb_h,opened
 static uint32_t mock_max_w=4096,mock_max_h=4096;
 static unsigned presents,f3d_reads,window_capture_arms,window_capture_reads;
 static int window_capture_armed,window_capture_valid;
-static uint32_t window_capture_phys,window_capture_w,window_capture_h;
+static uint32_t window_capture_w,window_capture_h;
+static uint32_t __attribute__((unused)) window_capture_phys;
 static uint32_t shown;
 static int host_closed;
 /* The native host stand-in. The frame loop is given this in place of render/native_host.c, so the tests drive frame.c
@@ -281,7 +282,8 @@ bool n64c_native_host_events(N64cNativeHost *f,Sys_Input *input)
 /* The window stand-in realizes a size other than the one asked for (a borderless window takes the display's, a window
  * manager clamps): the display call only records the mode, the sizes are what the "window" decided. */
 static int display_calls,display_refuse,display_mode,vsync_calls,vsync_now,present_mode_now=-1;
-static int current_filter,current_samples,current_brightness,current_smooth;
+static int current_filter,current_samples,current_brightness;
+static int __attribute__((unused)) current_smooth;
 bool n64c_native_host_msaa_supported(N64cNativeHost *f,uint32_t samples) { CHECK(f==HOST);return samples==4; }
 bool n64c_native_host_texture_filter(N64cNativeHost *f,int mode) { CHECK(f==HOST);current_filter=mode;return true; }
 bool n64c_native_host_msaa(N64cNativeHost *f,uint32_t samples) { CHECK(f==HOST);current_samples=samples==1 ? 0 : (int)samples;return true; }

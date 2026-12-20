@@ -60,8 +60,7 @@ else()
         # 16-byte alignment on extern arrays of 16+ bytes and emits aligned movaps stores against
         # 4-byte aligned guest RDRAM globals (SIGSEGV SI_KERNEL); match Android x86_64 with
         # -mno-implicit-float so memory stores stay unaligned-safe.
-        list(APPEND decomp_flags -Werror=unsequenced -Wno-error=incompatible-pointer-types -Wno-error=int-conversion
-            -Wno-error=incompatible-function-pointer-types ${RAGE_GUEST_TRAP_FLAGS})
+        list(APPEND decomp_flags -Werror=unsequenced ${RAGE_ORIGINAL_C_WARNING_FLAGS} ${RAGE_GUEST_TRAP_FLAGS})
         if(NOT RAGE_N64COMPAT_M32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
             list(APPEND decomp_flags -mno-implicit-float)
         endif()

@@ -29,7 +29,7 @@ static void on_trace(const char *line, void *user)
 static OSMesgQueue work, reply;
 static OSMesg work_slots[8], reply_slots[8];
 static OSThread worker, producer, consumer;
-static int use_native;
+static int __attribute__((unused)) use_native;
 
 /* the worker's one step: note the message and send it on to the reply queue. It never blocks. */
 static void step(void *message, unsigned word, void *arg)

@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 include("${CMAKE_CURRENT_LIST_DIR}/win.cmake")
+# The original game C is GNU C written against gcc's leniency: Clang 23 makes mismatched pointer and integer to pointer
+# arguments an error. Targets that compile code/game sources take these (also cmake/decomp.cmake), nothing wider.
+set(RAGE_ORIGINAL_C_WARNING_FLAGS -Wno-error=incompatible-pointer-types -Wno-error=int-conversion
+    -Wno-error=incompatible-function-pointer-types)
 function(rw_warnings target)
     rage_win_compat(${target})
     set_target_properties(${target} PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

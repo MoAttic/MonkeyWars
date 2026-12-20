@@ -79,6 +79,7 @@ static const Field fields[] = {
     {"r_showFps", "hud", "show_fps", TYPE_SWITCH, 0, 0},
     {"r_menuRemasteredLook", "menu", "remastered", TYPE_SWITCH, 0, 0},
     {"ui_menuCursor", "menu", "cursor", TYPE_SWITCH, 0, 0},
+    {"ui_smoothFilter", "menu", "smooth_filter", TYPE_SWITCH, 0, 0},
     {"com_expansionPak", "n64", "expansion_pak", TYPE_SWITCH, 0, 0},
     {COM_CONTROLLER_PAK, "n64", "controller_pak", TYPE_TEXT, 0, 0},
     {"r_textureFilter", "graphics", "texture_filter", TYPE_INTEGER, 0, 2},

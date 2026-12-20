@@ -160,7 +160,7 @@ typedef struct {
     int enhanced_menus;  /* ui_enhancedMenus: present menus at the display rate */
     int remastered_look; /* r_menuRemasteredLook: show the inner console */
     int menu_cursor;
-    int enable_all_cheats;
+    int ui_smooth;       /* ui_smoothFilter: 2D interface textures (HUD, text, menus) sample 1 smooth linear, 0 sharp nearest */    int enable_all_cheats;
     int enable_all_unlocks;
     int brightness;      /* r_brightness: 0 to 100 percent, 50 is neutral 1.0x picture */
     int weapon_models;   /* g_weaponModels: N64C_WEAPON_MODELS_* (HIGH, ORIGINAL, LOW) */
@@ -350,6 +350,7 @@ int n64c_frag_tag_fix_available(void);
 void n64c_control_scheme_set(int scheme);
 int n64c_control_scheme(void); /* -1 without a host value, otherwise 0 to 2 */
 enum { N64C_DO_ASPECT_RATIO = 32, N64C_DO_HUD = 64, N64C_DO_ADVANCED_VIDEO = 1u << 8,
+       N64C_DO_UI_FILTER = 1u << 14,
        N64C_DO_FRAG_TAG_BUG = 1u << 9, N64C_DO_LANGUAGE = 1u << 10,
        N64C_DO_CENSORED_MODELS = 1u << 11, N64C_DO_ENHANCED_MENUS = 1u << 12, N64C_DO_REMASTERED_LOOK = 1u << 13,
        N64C_DO_MENU_CURSOR = 1u << 15, N64C_DO_SHOW_FPS = 1u << 16,

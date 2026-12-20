@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_present.h"
+#include "native_ui_filter.h"
 #include "native_console.h"
 #include "native_list.h"
 #include "native_render.h"
@@ -815,8 +816,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             def.state.depth_write = false;
             def.state.blend_mode = R_BLEND_ALPHA;
             def.state.sampler.wrap_u = def.state.sampler.wrap_v = R_WRAP_CLAMP;
-            def.state.sampler.filter =
-                item->rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR ? R_FILTER_LINEAR : R_FILTER_NEAREST;
+            def.state.sampler.filter = n64c_ui_filter_linear() ? R_FILTER_LINEAR : R_FILTER_NEAREST;
             const R_MaterialHandle material = handle == R_TEXTURE_NONE ? R_MATERIAL_NONE : R_RegisterMaterial(&def);
             R_Quad quad;
             memset(&quad, 0, sizeof quad);

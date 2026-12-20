@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_render.h"
+#include "native_ui_filter.h"
 #include "native_glyph.h"
 #include "native_report.h"
 #include "native_sky.h"
@@ -688,7 +689,7 @@ bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32
                                             .alpha_cutoff = 0.0f,
                                             .sampler = {.wrap_u = R_WRAP_CLAMP,
                                                         .wrap_v = R_WRAP_CLAMP,
-                                                        .filter = sprite->linear ? R_FILTER_LINEAR : R_FILTER_NEAREST}};
+                                                        .filter = n64c_ui_filter_linear() ? R_FILTER_LINEAR : R_FILTER_NEAREST}};
     const float clear_zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     R_Begin(out_list, clear_zero);
     out_list->retired_gbi_commands = 0;
@@ -721,7 +722,7 @@ bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32
                                       (float)sprite->b / 255.0f, (float)sprite->a / 255.0f},
                              .wrap_u = R_WRAP_CLAMP,
                              .wrap_v = R_WRAP_CLAMP,
-                             .filter = sprite->linear ? R_FILTER_LINEAR : R_FILTER_NEAREST,
+                             .filter = n64c_ui_filter_linear() ? R_FILTER_LINEAR : R_FILTER_NEAREST,
                              .alpha_mode = R_ALPHA_BLEND,
                              .alpha_cutoff = 0.0f};
     const R_UIBuffers buffers = {.vertices = scratch->vertices,

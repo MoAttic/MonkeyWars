@@ -150,6 +150,9 @@ static int fps_read(const N64cOptions *options) { return options->show_fps; }
 static void fps_write(N64cOptions *options, int value) { options->show_fps = value; }
 static int cursor_read(const N64cOptions *options) { return options->menu_cursor; }
 static void cursor_write(N64cOptions *options, int value) { options->menu_cursor = value; }
+static const char *const k_ui_filters[] = {"SHARP (NEAREST)", "SMOOTH (LINEAR)", NULL}; /* N64cUiFilter order */
+static int ui_filter_read(const N64cOptions *options) { return options->ui_smooth != 0; }
+static void ui_filter_write(N64cOptions *options, int value) { options->ui_smooth = value != 0; }
 
 /* The frame rate entries. A setting none of them stands for (a saved cap of 75 or 144, or an automatic cap) is FPS_OTHER:
  * the list shows it as it is (rate_other_label) and leaves it in force until another entry is chosen. */
@@ -333,6 +336,8 @@ const OptRow k_video_rows[OPT_VIDEO_ROWS] = {
      .read = fps_read, .write = fps_write},
     {.kind = ROW_LIST, .section = 2, .caption = "MENU CURSOR:", .values = k_cursor_styles, .what = N64C_DO_MENU_CURSOR,
      .read = cursor_read, .write = cursor_write},
+    {.kind = ROW_LIST, .section = 2, .caption = "UI FILTER:", .values = k_ui_filters, .what = N64C_DO_UI_FILTER,
+     .read = ui_filter_read, .write = ui_filter_write},
     {.kind = ROW_BACK},
 };
 

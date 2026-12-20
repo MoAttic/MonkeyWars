@@ -17,7 +17,7 @@
 #include <string.h>
 
 N64cOptions n64c_menu_committed = {.hud_corners = 1, .show_fps = 0, .enhanced_menus = 1, .remastered_look = 1,
-                                   .menu_cursor = 1, .brightness = N64C_BRIGHTNESS_DEFAULT,
+                                   .menu_cursor = 1, .ui_smooth = 1, .brightness = N64C_BRIGHTNESS_DEFAULT,
                                    .weapon_models = N64C_WEAPON_MODELS_HIGH,
                                    .three_player_layout = N64C_THREE_PLAYER_CENTRE};
 static atomic_int control_scheme = -1;
@@ -291,6 +291,7 @@ void n64c_menu_ed_default_options(N64cOptions *o)
     o->enhanced_menus = 1;
     o->remastered_look = 1;
     o->menu_cursor = 1;
+    o->ui_smooth = 1;
     o->brightness = N64C_BRIGHTNESS_DEFAULT;
     o->weapon_models = N64C_WEAPON_MODELS_HIGH;
     o->advanced_video.value[N64C_DYNAMIC_LIGHTING] = 1;

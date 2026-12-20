@@ -45,6 +45,7 @@ static const char base_version_cvar[] = "g_baseVersion";
 static const char enhanced_menus_cvar[] = "ui_enhancedMenus";
 static const char remastered_look_cvar[] = "r_menuRemasteredLook";
 static const char menu_cursor_cvar[] = "ui_menuCursor";
+static const char ui_smooth_cvar[] = "ui_smoothFilter";
 static const char enable_all_cheats_cvar[] = "g_enableAllCheats";
 static const char enable_all_unlocks_cvar[] = "g_enableAllUnlocks";
 static const char brightness_cvar[] = "r_brightness";
@@ -236,7 +237,7 @@ static inline bool register_native_settings(Com_Cvars *vars) {
         !Com_CvarSetValidator(vars, three_player_layout_cvar, validate_range, range_context(N64C_THREE_PLAYER_MAX)))
         return false;
     const char *const default_on_toggles[] = {
-        enhanced_menus_cvar, remastered_look_cvar, menu_cursor_cvar
+        enhanced_menus_cvar, remastered_look_cvar, menu_cursor_cvar, ui_smooth_cvar
     };
     for (size_t i = 0; i < sizeof default_on_toggles / sizeof *default_on_toggles; ++i)
         if (!Com_CvarRegister(vars, default_on_toggles[i], "1", COM_CVAR_ARCHIVE) ||

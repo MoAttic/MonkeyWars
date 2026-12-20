@@ -5,6 +5,7 @@
 #include "ui/binding_menu.h"
 #include "input/n64c_input.h"
 #include "ui/n64c_menu.h"
+#include "render/native_ui_filter.h"
 #include "ui/n64c_notice.h"
 #include "update_check.h"
 #include "sys/sys_cpu_budget.h"
@@ -210,6 +211,7 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
         {remastered_look_cvar, offsetof(N64cOptions, remastered_look)},
         {show_fps_cvar, offsetof(N64cOptions, show_fps)},
         {menu_cursor_cvar, offsetof(N64cOptions, menu_cursor)},
+        {ui_smooth_cvar, offsetof(N64cOptions, ui_smooth)},
         {enable_all_cheats_cvar, offsetof(N64cOptions, enable_all_cheats)},
         {enable_all_unlocks_cvar, offsetof(N64cOptions, enable_all_unlocks)},
     };
@@ -352,7 +354,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
     enum { WIDTH, HEIGHT, FULLSCREEN, SCALE, ASPECT_RATIO, UNLOCK, CAP, VSYNC, VRR,
         HUD, HUD_P1, HUD_P2, HUD_P3, HUD_P4,
         FRAG_TAG_BUG, LANGUAGE_CHOICE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
-        MENU_CURSOR, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
+        MENU_CURSOR, UI_SMOOTH, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
         THREE_PLAYER_LAYOUT,
         FIELDS };
     static const char *const names[FIELDS] = {
@@ -361,7 +363,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         hud_cvar, "r_hudCorners1", "r_hudCorners2", "r_hudCorners3", "r_hudCorners4",
         frag_tag_bug_cvar, language_cvar, censored_models_cvar, base_version_cvar,
         enhanced_menus_cvar,
-        remastered_look_cvar, menu_cursor_cvar, show_fps_cvar, skip_intro_cvar,
+        remastered_look_cvar, menu_cursor_cvar, ui_smooth_cvar, show_fps_cvar, skip_intro_cvar,
         enable_all_cheats_cvar, enable_all_unlocks_cvar, brightness_cvar, weapon_models_cvar,
         three_player_layout_cvar,
     };
@@ -389,6 +391,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         [REMASTERED_LOOK - HUD] = {requested->remastered_look, prior.remastered_look},
         [SHOW_FPS - HUD] = {requested->show_fps, prior.show_fps},
         [MENU_CURSOR - HUD] = {requested->menu_cursor, prior.menu_cursor},
+        [UI_SMOOTH - HUD] = {requested->ui_smooth, prior.ui_smooth},
         [SKIP_INTRO - HUD] = {requested->skip_intro, prior.skip_intro},
         [ENABLE_ALL_CHEATS - HUD] = {requested->enable_all_cheats, prior.enable_all_cheats},
         [ENABLE_ALL_UNLOCKS - HUD] = {requested->enable_all_unlocks, prior.enable_all_unlocks},
@@ -556,6 +559,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
             if (advanced_changed) n64c_advanced_video_commit(&actual.advanced_video);
             if (player_fov_changed) n64c_player_fov_commit(actual.player_fov);
             if (actual.brightness != prior.brightness) n64c_brightness_commit(actual.brightness);
+            if (actual.ui_smooth != prior.ui_smooth) n64c_ui_filter_set(actual.ui_smooth);
             observe_settings(settings, &actual);
             snprintf(settings->framerate.committed, sizeof settings->framerate.committed, "%s", values[UNLOCK]);
             *effective = actual;

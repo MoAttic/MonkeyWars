@@ -579,8 +579,9 @@ static void light_coeff(const Ex *e, const int8_t dir[3], float out[3])
     for (int j = 0; j < 3; j++)
         out[j] = d[0] * (*m)[j][0] + d[1] * (*m)[j][1] + d[2] * (*m)[j][2];
     const float len = sqrtf(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+    const float inv = (len > 0.0f ? 1.0f : 0.0f) / (len > 0.0f ? len : 1.0f);
     for (int j = 0; j < 3; j++)
-        out[j] = len > 0.0f ? out[j] / len : 0.0f;
+        out[j] = out[j] * inv;
 }
 
 /* Lights one vertex at load time as the interpreter does. The vertex colour bytes are the normal. Each directional
@@ -612,8 +613,9 @@ static bool light_vertex(const Ex *e, Slot *s, const int8_t n8[3])
     for (int c = 0; c < 3; c++)
         s->rgba[c] = (uint8_t)(rgb[c] > 255 ? 255 : rgb[c] < 0 ? 0 : rgb[c]);
     const float len = sqrtf((float)n8[0] * n8[0] + (float)n8[1] * n8[1] + (float)n8[2] * n8[2]);
+    const float inv = (len > 0.0f ? 1.0f : 0.0f) / (len > 0.0f ? len : 1.0f);
     for (int j = 0; j < 3; j++)
-        s->normal[j] = len > 0.0f ? n8[j] / len : 0.0f;
+        s->normal[j] = (float)n8[j] * inv;
     s->has_normal = true;
     s->has_texgen = false;
     if (texgen) {
@@ -1262,8 +1264,9 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
                 nrm[c] = s->normal[0] * own->m[0][c] + s->normal[1] * own->m[1][c] + s->normal[2] * own->m[2][c];
             }
             const float len = sqrtf(nrm[0] * nrm[0] + nrm[1] * nrm[1] + nrm[2] * nrm[2]);
+            const float inv = (len > 0.0f ? 1.0f : 0.0f) / (len > 0.0f ? len : 1.0f);
             for (int c = 0; c < 3; c++)
-                nrm[c] = len > 0.0f ? nrm[c] / len : 0.0f;
+                nrm[c] = nrm[c] * inv;
         } else {
             v->position[0] = s->pos[0];
             v->position[1] = s->pos[1];

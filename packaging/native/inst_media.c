@@ -94,12 +94,13 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
 
 /* An order 2 book of one to sixteen predictors, read from the control container ctl. */
 static bool read_book(const uint8_t *ctl, size_t ctl_size, size_t offset, int16_t book[256], int *np) {
-    s32 order, n;
-    if (offset > ctl_size || ctl_size > INT32_MAX || !n64c_al_ctl_book(ctl, (s32)ctl_size, (u32)offset, &order, &n, NULL, 0) ||
-        order != 2 || n < 1 || n > 16)
+    int32_t order, n;
+    if (offset > ctl_size || ctl_size > INT32_MAX ||
+        !n64c_al_ctl_book(ctl, (int32_t)ctl_size, (uint32_t)offset, &order, &n, NULL, 0) || order != 2 || n < 1 ||
+        n > 16)
         return false;
     *np = n;
-    return n64c_al_ctl_book(ctl, (s32)ctl_size, (u32)offset, &order, &n, book, order * n * 8) != 0;
+    return n64c_al_ctl_book(ctl, (int32_t)ctl_size, (uint32_t)offset, &order, &n, book, order * n * 8) != 0;
 }
 
 int inst_payload_book(const uint8_t *data, size_t available, const InstPayload *payload, int16_t book[256], int *np) {

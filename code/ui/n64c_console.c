@@ -142,6 +142,7 @@ static bool input_reserve(size_t extra)
     while (capacity < con.input_length + extra + 1) capacity *= 2;
     char *grown = realloc(con.input, capacity);
     if (!grown) return false;
+    if (!con.input) grown[0] = 0; /* a fresh line ends where it starts: insert copies the terminator along */
     con.input = grown;
     con.input_capacity = capacity;
     return true;

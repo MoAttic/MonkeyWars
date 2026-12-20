@@ -452,18 +452,21 @@ if(RAGE_N64COMPAT_ONLY)
             find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
             set(shadow_shader_headers)
             foreach(stage vert frag)
-                set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/triangle_${stage}.h")
-                add_custom_command(OUTPUT "${output}"
-                    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated"
-                    COMMAND ${GLSLANG_VALIDATOR} -V "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders/triangle.${stage}"
-                        -o "${CMAKE_CURRENT_BINARY_DIR}/generated/triangle.${stage}.spv"
-                    COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/triangle.${stage}.spv"
-                        "-DOUTPUT=${output}" "-DSYMBOL=triangle_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-                    DEPENDS "code/sys/shaders/triangle.${stage}" cmake/embed.cmake VERBATIM)
-                list(APPEND shadow_shader_headers "${output}")
+                # The mesh shaders and the world seal's (sys_world_seal.h).
+                foreach(shader triangle seal)
+                    set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}_${stage}.h")
+                    add_custom_command(OUTPUT "${output}"
+                        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated"
+                        COMMAND ${GLSLANG_VALIDATOR} -V "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders/${shader}.${stage}"
+                            -o "${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}.${stage}.spv"
+                        COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}.${stage}.spv"
+                            "-DOUTPUT=${output}" "-DSYMBOL=${shader}_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
+                        DEPENDS "code/sys/shaders/${shader}.${stage}" cmake/embed.cmake VERBATIM)
+                    list(APPEND shadow_shader_headers "${output}")
+                endforeach()
             endforeach()
             add_library(rw_native_platform STATIC code/sys/sys_core.c code/sys/sys_file.c code/sys/sys_input.c code/sys/sys_audio.c
-                code/sys/sys_video.c ${shadow_shader_headers})
+                code/sys/sys_video.c code/sys/sys_world_seal.c ${shadow_shader_headers})
             target_include_directories(rw_native_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
             target_compile_features(rw_native_platform PUBLIC c_std_23)
             target_link_libraries(rw_native_platform PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
@@ -530,15 +533,18 @@ endif()
 find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
 set(shader_headers)
 foreach(stage vert frag)
-    set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/triangle_${stage}.h")
-    add_custom_command(OUTPUT "${output}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated"
-        COMMAND ${GLSLANG_VALIDATOR} -V "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders/triangle.${stage}"
-            -o "${CMAKE_CURRENT_BINARY_DIR}/generated/triangle.${stage}.spv"
-        COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/triangle.${stage}.spv"
-            "-DOUTPUT=${output}" "-DSYMBOL=triangle_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
-        DEPENDS "code/sys/shaders/triangle.${stage}" cmake/embed.cmake VERBATIM)
-    list(APPEND shader_headers "${output}")
+    # The mesh shaders and the world seal's (sys_world_seal.h).
+    foreach(shader triangle seal)
+        set(output "${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}_${stage}.h")
+        add_custom_command(OUTPUT "${output}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated"
+            COMMAND ${GLSLANG_VALIDATOR} -V "${CMAKE_CURRENT_SOURCE_DIR}/code/sys/shaders/${shader}.${stage}"
+                -o "${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}.${stage}.spv"
+            COMMAND ${CMAKE_COMMAND} "-DINPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/${shader}.${stage}.spv"
+                "-DOUTPUT=${output}" "-DSYMBOL=${shader}_${stage}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake"
+            DEPENDS "code/sys/shaders/${shader}.${stage}" cmake/embed.cmake VERBATIM)
+        list(APPEND shader_headers "${output}")
+    endforeach()
 endforeach()
 # Targets of other directories (tests/iface) depend on the generated headers through this target.
 add_custom_target(rage_shaders DEPENDS ${shader_headers})
@@ -595,7 +601,7 @@ if(UNIX)
     target_link_libraries(rw_sound PUBLIC m)
 endif()
 add_library(rw_platform STATIC code/sys/sys_core.c code/sys/sys_file.c
-    code/sys/sys_input.c code/sys/sys_audio.c code/sys/sys_video.c ${shader_headers})
+    code/sys/sys_input.c code/sys/sys_audio.c code/sys/sys_video.c code/sys/sys_world_seal.c ${shader_headers})
 target_include_directories(rw_platform PUBLIC code PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(rw_platform PUBLIC rage_options PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)
 rw_warnings(rw_platform)
@@ -604,7 +610,7 @@ rage_add_crash_library(SDL3::SDL3-static)
 # cannot break it unseen. It is not linked into anything here.
 find_path(RAGE_GLES3_INCLUDE GLES3/gl3.h)
 if(RAGE_GLES3_INCLUDE)
-    add_library(rw_gles_check OBJECT code/sys/android/sys_video_gles.c)
+    add_library(rw_gles_check OBJECT code/sys/android/sys_video_gles.c code/sys/sys_world_seal.c)
     target_include_directories(rw_gles_check PRIVATE code "${RAGE_GLES3_INCLUDE}")
     target_link_libraries(rw_gles_check PRIVATE rage_options rw_renderer SDL3::SDL3-static)
     rw_warnings(rw_gles_check)

@@ -10,6 +10,7 @@
  * data textures read with texelFetch: neither has a fixed count. */
 #include "sys/sys_local.h"
 #include "sys/sys_video_policy.h"
+#include "sys/sys_world_seal.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
 #include <GLES3/gl3.h>
@@ -26,6 +27,14 @@ static GLuint samplers[3][3][2];
 /* target_fbo holds the resolved colour (and a depth renderbuffer for the unsampled case). msaa_fbo holds the multisampled
  * colour and depth the passes draw into when MSAA is on. */
 static GLuint target_fbo, target_color, target_depth;
+/* The world seal (sys_world_seal.h): its program, the copy of the colour target it reads while it writes the target, and
+ * the frame's runs. A single sampled target keeps its depth in a texture the seal samples (target_depth_texture); a
+ * multisampled one resolves partly covered pixels itself and keeps the renderbuffer. */
+static GLuint seal_program, seal_copy;
+static GLint u_seal_color, u_seal_depth;
+static SysSealRange *seal_ranges;
+static size_t seal_range_count, seal_range_capacity;
+static bool target_depth_texture;
 static GLuint msaa_fbo, msaa_color_rb, msaa_depth_rb;
 static GLuint white_texture;
 static GLuint light_texture, caster_texture;
@@ -385,6 +394,57 @@ static const char *const fragment_source = "#version 300 es\n" GLSL(
         }
         output_color = vec4(shaded.rgb * material[2].w, shaded.a);
     });
+
+/* The world seal: the full screen triangle and the rule of shaders/seal.frag (Sys_SealImage states it in C). */
+static const char *const seal_vertex_source = "#version 300 es\n" GLSL(
+    void main() {
+        vec2 corner = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+        gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+    });
+
+static const char *const seal_fragment_source = "#version 300 es\n" GLSL(
+    precision highp float;
+    precision highp int;
+    uniform highp sampler2D color_image;
+    uniform highp sampler2D depth_image;
+    out vec4 out_color;
+    const float DEPTH_EPSILON = 1.0 / 65536.0;
+    const int MAX_GAP = 2;
+    ivec2 inside(ivec2 p) { return clamp(p, ivec2(0), textureSize(depth_image, 0) - 1); }
+    float depth_at(ivec2 p) { return texelFetch(depth_image, inside(p), 0).r; }
+    vec4 color_at(ivec2 p) { return texelFetch(color_image, inside(p), 0); }
+    bool behind(float d, float a, float b) { return d - max(a, b) > abs(a - b) + DEPTH_EPSILON; }
+    bool seal_axis(ivec2 p, ivec2 step_dir, float d, out vec4 sealed) {
+        float before = depth_at(p - step_dir);
+        float after = depth_at(p + step_dir);
+        if (behind(d, before, after)) {
+            sealed = mix(color_at(p - step_dir), color_at(p + step_dir), 1.0 / 2.0);
+            return true;
+        }
+        float after2 = depth_at(p + MAX_GAP * step_dir);
+        if (behind(d, before, after2) && behind(after, before, after2)) {
+            sealed = mix(color_at(p - step_dir), color_at(p + MAX_GAP * step_dir), 1.0 / 3.0);
+            return true;
+        }
+        float before2 = depth_at(p - MAX_GAP * step_dir);
+        if (behind(d, before2, after) && behind(before, before2, after)) {
+            sealed = mix(color_at(p - MAX_GAP * step_dir), color_at(p + step_dir), 2.0 / 3.0);
+            return true;
+        }
+        sealed = vec4(0.0);
+        return false;
+    }
+    void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy);
+        float d = depth_at(p);
+        vec4 sealed;
+        if (seal_axis(p, ivec2(1, 0), d, sealed) || seal_axis(p, ivec2(0, 1), d, sealed) ||
+            seal_axis(p, ivec2(1, 1), d, sealed) || seal_axis(p, ivec2(1, -1), d, sealed)) {
+            out_color = vec4(sealed.rgb, 1.0);
+            return;
+        }
+        out_color = color_at(p);
+    });
 #pragma GCC diagnostic pop
 
 static char last_error[512];
@@ -444,8 +504,14 @@ static bool render_size_for(uint32_t width, uint32_t height, uint32_t *out_w, ui
 static void delete_target(void) {
     if (target_color)
         glDeleteTextures(1, &target_color);
-    if (target_depth)
+    if (target_depth && target_depth_texture)
+        glDeleteTextures(1, &target_depth);
+    else if (target_depth)
         glDeleteRenderbuffers(1, &target_depth);
+    if (seal_copy)
+        glDeleteTextures(1, &seal_copy);
+    seal_copy = 0;
+    target_depth_texture = false;
     if (msaa_color_rb)
         glDeleteRenderbuffers(1, &msaa_color_rb);
     if (msaa_depth_rb)
@@ -484,12 +550,28 @@ static bool ensure_target_try(int width, int height) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
-    glGenRenderbuffers(1, &target_depth);
-    glBindRenderbuffer(GL_RENDERBUFFER, target_depth);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
     glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target_color, 0);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth);
+    if (msaa_samples == 1 && seal_program) {
+        /* The world seal samples this depth and reads a copy of the colour. */
+        glGenTextures(1, &target_depth);
+        glBindTexture(GL_TEXTURE_2D, target_depth);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target_depth, 0);
+        target_depth_texture = true;
+        glGenTextures(1, &seal_copy);
+        glBindTexture(GL_TEXTURE_2D, seal_copy);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    } else {
+        glGenRenderbuffers(1, &target_depth);
+        glBindRenderbuffer(GL_RENDERBUFFER, target_depth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, width, height);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, target_depth);
+    }
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
         return video_fail("offscreen target incomplete");
     if (msaa_samples > 1) {
@@ -682,6 +764,31 @@ static bool video_init_masked(const char *title, int width, int height) {
     u_texture = glGetUniformLocation(program, "color_texture");
     u_light_data = glGetUniformLocation(program, "light_data");
     u_caster_data = glGetUniformLocation(program, "caster_data");
+    /* The world seal is an addition: a driver that refuses it draws every frame unsealed. */
+    GLuint seal_vertex = compile(GL_VERTEX_SHADER, seal_vertex_source);
+    GLuint seal_fragment = compile(GL_FRAGMENT_SHADER, seal_fragment_source);
+    if (seal_vertex && seal_fragment) {
+        seal_program = glCreateProgram();
+        glAttachShader(seal_program, seal_vertex);
+        glAttachShader(seal_program, seal_fragment);
+        glLinkProgram(seal_program);
+        GLint seal_linked = 0;
+        glGetProgramiv(seal_program, GL_LINK_STATUS, &seal_linked);
+        if (!seal_linked) {
+            glDeleteProgram(seal_program);
+            seal_program = 0;
+        }
+    }
+    if (seal_vertex)
+        glDeleteShader(seal_vertex);
+    if (seal_fragment)
+        glDeleteShader(seal_fragment);
+    if (seal_program) {
+        u_seal_color = glGetUniformLocation(seal_program, "color_image");
+        u_seal_depth = glGetUniformLocation(seal_program, "depth_image");
+    } else {
+        Sys_Log("video: the world seal program was refused, frames draw unsealed");
+    }
     glGenVertexArrays(1, &vao);
     glGenBuffers(1, &vertex_buffer);
     glGenBuffers(1, &index_buffer);
@@ -768,6 +875,36 @@ static GLenum blend_factor_dst(uint32_t mode, bool color) {
     case R_BLEND_SCREEN: return GL_ONE;
     default: return GL_ZERO;
     }
+}
+
+/* Seals one run of world passes on the single sampled target (sys_world_seal.h): the colour is copied, the depth texture
+ * is taken off the framebuffer so sampling it is no feedback loop, and the seal writes the target inside the run's
+ * scissor. The mesh program and its data textures are bound again after it. */
+static void encode_seal(const SysSealRange *run, int width, int height) {
+    enum { COLOR_UNIT = 0, DEPTH_UNIT = 1, LIGHT_UNIT = 1, FULL_SCREEN_TRIANGLE = 3 };
+    glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
+    glBindTexture(GL_TEXTURE_2D, seal_copy);
+    glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+    glBindSampler(COLOR_UNIT, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+    glActiveTexture(GL_TEXTURE0 + DEPTH_UNIT);
+    glBindTexture(GL_TEXTURE_2D, target_depth);
+    glBindSampler(DEPTH_UNIT, 0);
+    glUseProgram(seal_program);
+    glUniform1i(u_seal_color, COLOR_UNIT);
+    glUniform1i(u_seal_depth, DEPTH_UNIT);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_FALSE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    glViewport(0, 0, width, height);
+    glScissor(run->x0, height - run->y1, run->x1 - run->x0, run->y1 - run->y0);
+    glDrawArrays(GL_TRIANGLES, 0, FULL_SCREEN_TRIANGLE);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target_depth, 0);
+    glUseProgram(program);
+    glActiveTexture(GL_TEXTURE0 + LIGHT_UNIT);
+    glBindTexture(GL_TEXTURE_2D, light_texture);
+    glActiveTexture(GL_TEXTURE0 + COLOR_UNIT);
 }
 
 static bool render_masked(const R_CommandList *commands) {
@@ -897,6 +1034,13 @@ static bool render_masked(const R_CommandList *commands) {
     glActiveTexture(GL_TEXTURE0);
     glBindFramebuffer(GL_FRAMEBUFFER, msaa_samples > 1 ? msaa_fbo : target_fbo);
     glEnable(GL_SCISSOR_TEST);
+    /* The runs of world passes the seal follows: none on a multisampled target or with no seal program. */
+    seal_range_count = 0;
+    if (msaa_samples == 1 && target_depth_texture && seal_copy &&
+        !Sys_WorldSealRanges(passes, pass_count, (uint32_t)width, (uint32_t)height, &seal_ranges, &seal_range_count,
+                             &seal_range_capacity, SDL_realloc))
+        return video_fail("find the world runs to seal");
+    size_t next_seal = 0;
     GLuint bound_texture = 0, bound_sampler = 0;
     float bound_uniforms[56];
     bool have_uniforms = false;
@@ -1023,6 +1167,13 @@ static bool render_masked(const R_CommandList *commands) {
             }
             glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
                            (const void *)((size_t)index_offsets[p] + (size_t)batch->first_index * sizeof(uint32_t)));
+        }
+        /* A run of world passes ends here: seal its T junction gaps before the weapon's depth clear or the HUD draws. */
+        if (next_seal < seal_range_count && seal_ranges[next_seal].last_pass == p) {
+            encode_seal(&seal_ranges[next_seal], width, height);
+            ++next_seal;
+            bound_texture = seal_copy;
+            bound_sampler = 0;
         }
     }
     glDisable(GL_SCISSOR_TEST);
@@ -1425,6 +1576,8 @@ void Sys_VideoShutdown(void) {
         glDeleteBuffers(1, &normal_buffer);
         glDeleteVertexArrays(1, &vao);
         glDeleteProgram(program);
+        if (seal_program)
+            glDeleteProgram(seal_program);
         glDeleteTextures(1, &light_texture);
         glDeleteTextures(1, &caster_texture);
         delete_target();
@@ -1441,6 +1594,10 @@ void Sys_VideoShutdown(void) {
     context = NULL;
     sys_window = NULL;
     program = vao = vertex_buffer = index_buffer = normal_buffer = 0;
+    seal_program = 0;
+    SDL_free(seal_ranges);
+    seal_ranges = NULL;
+    seal_range_count = seal_range_capacity = 0;
     light_texture = caster_texture = 0;
     light_rows = caster_rows = 0;
     target_fbo = target_color = target_depth = msaa_fbo = msaa_color_rb = msaa_depth_rb = 0;

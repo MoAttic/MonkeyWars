@@ -8,6 +8,9 @@
 #include "sys_progress_bar.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
+#include "sys_world_seal.h"
+#include "seal_frag.h"
+#include "seal_vert.h"
 #include "triangle_frag.h"
 #include "triangle_vert.h"
 #include <fenv.h>
@@ -58,6 +61,17 @@ static SDL_GPUTexture *default_white;
 static SDL_GPUTextureFormat depth_format;
 static SDL_GPUTexture *color_target;
 static SDL_GPUTexture *depth_target;
+/* The world seal (sys_world_seal.h): its shaders and pipeline, the copy of the colour target it reads while it writes the
+ * target, a point sampler, the frame's runs, and whether the depth target can be sampled (a single sampled target whose
+ * depth format the device samples; a multisampled frame resolves partly covered pixels itself and is not sealed). */
+static SDL_GPUShader *seal_vertex_shader;
+static SDL_GPUShader *seal_fragment_shader;
+static SDL_GPUGraphicsPipeline *seal_pipeline;
+static SDL_GPUTexture *seal_copy;
+static SDL_GPUSampler *seal_sampler;
+static SysSealRange *seal_ranges;
+static size_t seal_range_count, seal_range_capacity;
+static bool depth_sampled;
 static SDL_GPUBuffer *vertex_buffer;
 static SDL_GPUBuffer *index_buffer;
 static SDL_GPUTransferBuffer *vertex_transfer;
@@ -185,19 +199,31 @@ static bool ensure_target(uint32_t width, uint32_t height) {
     depth_info.format = depth_format;
     depth_info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
     depth_info.sample_count = sample_count_enum(msaa_samples);
+    /* The world seal reads the depth of a single sampled target, when the device samples its depth format. */
+    const bool seal_depth = msaa_samples == 1 && seal_fragment_shader &&
+                            SDL_GPUTextureSupportsFormat(device, depth_format, SDL_GPU_TEXTURETYPE_2D,
+                                                         SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                                                             SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    if (seal_depth)
+        depth_info.usage |= SDL_GPU_TEXTUREUSAGE_SAMPLER;
     SDL_GPUTextureCreateInfo msaa_info = color_info;
     msaa_info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
     msaa_info.sample_count = sample_count_enum(msaa_samples);
+    SDL_GPUTextureCreateInfo copy_info = color_info;
+    copy_info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
     SDL_GPUTexture *new_color = SDL_CreateGPUTexture(device, &color_info);
     SDL_GPUTexture *new_depth = SDL_CreateGPUTexture(device, &depth_info);
     SDL_GPUTexture *new_msaa = msaa_samples > 1 ? SDL_CreateGPUTexture(device, &msaa_info) : NULL;
-    if (!new_color || !new_depth || (msaa_samples > 1 && !new_msaa)) {
+    SDL_GPUTexture *new_copy = seal_depth ? SDL_CreateGPUTexture(device, &copy_info) : NULL;
+    if (!new_color || !new_depth || (msaa_samples > 1 && !new_msaa) || (seal_depth && !new_copy)) {
         if (new_color)
             SDL_ReleaseGPUTexture(device, new_color);
         if (new_depth)
             SDL_ReleaseGPUTexture(device, new_depth);
         if (new_msaa)
             SDL_ReleaseGPUTexture(device, new_msaa);
+        if (new_copy)
+            SDL_ReleaseGPUTexture(device, new_copy);
         failed_width = width;
         failed_height = height;
         failed_msaa = msaa_samples;
@@ -209,9 +235,13 @@ static bool ensure_target(uint32_t width, uint32_t height) {
         SDL_ReleaseGPUTexture(device, depth_target);
     if (msaa_color)
         SDL_ReleaseGPUTexture(device, msaa_color);
+    if (seal_copy)
+        SDL_ReleaseGPUTexture(device, seal_copy);
     color_target = new_color;
     depth_target = new_depth;
     msaa_color = new_msaa;
+    seal_copy = new_copy;
+    depth_sampled = seal_depth;
     target_width = width;
     target_height = height;
     target_msaa = msaa_samples;
@@ -543,6 +573,55 @@ static SDL_GPUGraphicsPipeline *get_pipeline(bool depth_test, bool depth_write, 
     return pipeline;
 }
 
+/* The world seal's pipeline: the full screen triangle into the colour target, no depth target and no blend. */
+static SDL_GPUGraphicsPipeline *get_seal_pipeline(void) {
+    if (seal_pipeline || !device || !seal_vertex_shader || !seal_fragment_shader)
+        return seal_pipeline;
+    const SDL_GPUColorTargetDescription target = {.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM};
+    const SDL_GPUGraphicsPipelineCreateInfo info = {
+        .vertex_shader = seal_vertex_shader,
+        .fragment_shader = seal_fragment_shader,
+        .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+        .rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL,
+                             .cull_mode = SDL_GPU_CULLMODE_NONE,
+                             .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE},
+        .multisample_state = {.sample_count = SDL_GPU_SAMPLECOUNT_1},
+        .target_info = {.color_target_descriptions = &target, .num_color_targets = 1}};
+    seal_pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    if (!seal_pipeline)
+        Sys_Log("video: the world seal pipeline was refused, frames draw unsealed");
+    return seal_pipeline;
+}
+
+/* Seals one run of world passes on the colour target (sys_world_seal.h): the target is copied, and the seal reads the
+ * copy and the depth target while it writes the target inside the run's scissor. Call with no render pass open. */
+static bool encode_seal(SDL_GPUCommandBuffer *buffer, const SysSealRange *run, uint32_t width, uint32_t height) {
+    SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
+    if (!copy)
+        return false;
+    const SDL_GPUTextureLocation from = {.texture = color_target}, to = {.texture = seal_copy};
+    SDL_CopyGPUTextureToTexture(copy, &from, &to, width, height, 1, false);
+    SDL_EndGPUCopyPass(copy);
+    const SDL_GPUColorTargetInfo color = {
+        .texture = color_target, .load_op = SDL_GPU_LOADOP_LOAD, .store_op = SDL_GPU_STOREOP_STORE};
+    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, &color, 1, NULL);
+    if (!pass)
+        return false;
+    const SDL_GPUViewport whole = {.x = 0.0f, .y = 0.0f, .w = (float)width, .h = (float)height, .min_depth = 0.0f,
+                                   .max_depth = 1.0f};
+    SDL_SetGPUViewport(pass, &whole);
+    const SDL_Rect cut = {.x = run->x0, .y = run->y0, .w = run->x1 - run->x0, .h = run->y1 - run->y0};
+    SDL_SetGPUScissor(pass, &cut);
+    SDL_BindGPUGraphicsPipeline(pass, seal_pipeline);
+    const SDL_GPUTextureSamplerBinding images[2] = {{.texture = seal_copy, .sampler = seal_sampler},
+                                                    {.texture = depth_target, .sampler = seal_sampler}};
+    SDL_BindGPUFragmentSamplers(pass, 0, images, 2);
+    enum { FULL_SCREEN_TRIANGLE = 3 };
+    SDL_DrawGPUPrimitives(pass, FULL_SCREEN_TRIANGLE, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+    return true;
+}
+
 static bool create_default_white(void) {
     const SDL_GPUTextureCreateInfo white_info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                                  .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
@@ -684,6 +763,18 @@ static bool video_init_masked(const char *title, int width, int height) {
         }
         return false;
     }
+    /* The world seal is an addition: a device that refuses its shaders or sampler draws every frame unsealed. */
+    seal_vertex_shader = create_shader(seal_vert, sizeof(seal_vert), SDL_GPU_SHADERSTAGE_VERTEX, 0, 0, 0);
+    seal_fragment_shader = create_shader(seal_frag, sizeof(seal_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 2, 0);
+    const SDL_GPUSamplerCreateInfo point = {.min_filter = SDL_GPU_FILTER_NEAREST,
+                                            .mag_filter = SDL_GPU_FILTER_NEAREST,
+                                            .mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST,
+                                            .address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+                                            .address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
+                                            .address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE};
+    seal_sampler = SDL_CreateGPUSampler(device, &point);
+    if (!seal_vertex_shader || !seal_fragment_shader || !seal_sampler)
+        Sys_Log("video: the world seal shaders were refused, frames draw unsealed");
     if (!get_pipeline(true, true, R_CULL_NONE, R_BLEND_NONE) ||
         !get_pipeline(true, false, R_CULL_NONE, R_BLEND_ALPHA) ||
         !get_pipeline(false, false, R_CULL_NONE, R_BLEND_ALPHA))
@@ -997,6 +1088,13 @@ static bool render_masked(const R_CommandList *commands) {
     /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
      * are set for each list pass inside it. */
+    /* The runs of world passes the seal follows: none when the frame is multisampled or the device cannot seal. */
+    const bool seal_on = depth_sampled && !msaa_color && seal_copy && seal_sampler && get_seal_pipeline();
+    seal_range_count = 0;
+    if (seal_on && !Sys_WorldSealRanges(passes, pass_count, width, height, &seal_ranges, &seal_range_count,
+                                        &seal_range_capacity, SDL_realloc))
+        return submit_after_acquire_failed(buffer, "find the world runs to seal");
+    size_t next_seal = 0;
     SDL_GPURenderPass *pass = NULL;
     size_t group_end = 0;
     SDL_GPUGraphicsPipeline *bound_pipeline = NULL;
@@ -1039,7 +1137,8 @@ static bool render_masked(const R_CommandList *commands) {
             .texture = depth_target,
             .clear_depth = p_desc->clear_depth,
             .load_op = clear_depth ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD,
-            .store_op = group_end < pass_count ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE,
+            .store_op = group_end < pass_count || next_seal < seal_range_count ? SDL_GPU_STOREOP_STORE
+                                                                                : SDL_GPU_STOREOP_DONT_CARE,
             .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
             .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE,
             .cycle = p == 0 && clear_depth};
@@ -1175,6 +1274,15 @@ static bool render_masked(const R_CommandList *commands) {
                 }
                 SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, batch->first_index, 0, 0);
             }
+        }
+        /* A run of world passes ends here: seal its T junction gaps before the weapon's depth clear or the HUD draws. The
+         * next pass opens a new render pass that loads the sealed colour and the depth. */
+        if (next_seal < seal_range_count && seal_ranges[next_seal].last_pass == p) {
+            SDL_EndGPURenderPass(pass);
+            pass = NULL;
+            if (!encode_seal(buffer, &seal_ranges[next_seal], width, height))
+                return submit_after_acquire_failed(buffer, "seal the world");
+            ++next_seal;
         }
     }
     if (pass)
@@ -1932,6 +2040,16 @@ void Sys_VideoShutdown(void) {
             SDL_ReleaseGPUTexture(device, color_target);
         if (depth_target)
             SDL_ReleaseGPUTexture(device, depth_target);
+        if (seal_copy)
+            SDL_ReleaseGPUTexture(device, seal_copy);
+        if (seal_pipeline)
+            SDL_ReleaseGPUGraphicsPipeline(device, seal_pipeline);
+        if (seal_vertex_shader)
+            SDL_ReleaseGPUShader(device, seal_vertex_shader);
+        if (seal_fragment_shader)
+            SDL_ReleaseGPUShader(device, seal_fragment_shader);
+        if (seal_sampler)
+            SDL_ReleaseGPUSampler(device, seal_sampler);
         if (default_white)
             SDL_ReleaseGPUTexture(device, default_white);
         for (size_t k = 0; k < kSampleKinds; ++k)
@@ -1967,6 +2085,15 @@ void Sys_VideoShutdown(void) {
     depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
     color_target = NULL;
     depth_target = NULL;
+    seal_copy = NULL;
+    seal_pipeline = NULL;
+    seal_vertex_shader = NULL;
+    seal_fragment_shader = NULL;
+    seal_sampler = NULL;
+    SDL_free(seal_ranges);
+    seal_ranges = NULL;
+    seal_range_count = seal_range_capacity = 0;
+    depth_sampled = false;
     vertex_buffer = NULL;
     index_buffer = NULL;
     vertex_transfer = NULL;

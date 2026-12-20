@@ -21,7 +21,7 @@ else()
 endif()
 target_sources(main PRIVATE
     code/sys/android/android_main.c code/sys/android/rom_pick.c
-    code/sys/android/sys_video_gles.c
+    code/sys/android/sys_video_gles.c code/sys/sys_world_seal.c
     code/sys/sys_core.c code/sys/sys_file.c code/sys/sys_input.c code/sys/sys_audio.c
     tests/iface/rw_iface.c tests/iface/core_clock.c)
 # The embedded test uses its own copy of the core with a deterministic clock.

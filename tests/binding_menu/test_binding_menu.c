@@ -113,7 +113,6 @@ void n64c_bind_label(const N64cBind *bind, char *out, size_t capacity) { (void)b
 int n64c_look_current_scheme(int player) { (void)player; return 2; }
 unsigned n64c_menu_take(N64cOptions *now) { (void)now; return 0; }
 N64cMenuPresentation n64c_menu_presentation(void) { return (N64cMenuPresentation){.owner = window_owner}; }
-bool n64c_console_is_open(void) { return false; }
 bool SDL_IsMainThread(void) { return true; }
 bool SDL_AddEventWatch(SDL_EventFilter filter, void *context) { (void)filter; (void)context; return true; }
 void SDL_RemoveEventWatch(SDL_EventFilter filter, void *context) { (void)filter; (void)context; }
@@ -851,6 +850,7 @@ unsigned n64c_menu_take(N64cOptions *now) { (void)now; return 0; }
 N64cMenuPresentation n64c_menu_presentation(void) { return (N64cMenuPresentation){0}; }
 unsigned n64c_menu_current(void) { return 0; }
 int n64c_menu_match_running(void) { return 0; }
+bool n64c_console_is_open(void) { return false; }
 bool n64c_input_assign_bind(void *context, N64cInputAssignLoadFn load, N64cInputAssignRequestFn request) {
     (void)context; (void)load; (void)request; return true;
 }

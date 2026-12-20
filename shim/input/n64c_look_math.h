@@ -13,11 +13,20 @@ typedef struct {
     double x, y;
 } N64cLateOffset;
 
-/* The mouse since the last game tick read it. pending has not been shown by any picture yet, shown has. */
+/* The mouse since the last game tick read it. pending has not been shown by any picture yet, shown has. carry is the offset
+ * the last picture before the tick showed above the game's pose: the new window starts from it and gives it back as alpha
+ * rises, so the tick never steps the camera back. last_alpha is the alpha of the latest picture. */
 typedef struct {
     N64cLateOffset pending;
     N64cLateOffset shown;
+    N64cLateOffset carry;
+    double last_alpha;
 } N64cLateLatch;
+
+static inline double n64c_late_alpha(double alpha)
+{
+    return !isfinite(alpha) || alpha > 1.0 ? 1.0 : alpha < 0.0 ? 0.0 : alpha;
+}
 
 static inline void n64c_late_latch_add(N64cLateLatch *latch, double yaw, double pitch)
 {
@@ -26,20 +35,28 @@ static inline void n64c_late_latch_add(N64cLateLatch *latch, double yaw, double 
     latch->pending.y += pitch;
 }
 
-/* One render picture: everything the mouse moved since the last game tick is the pose offset of this picture. The newest
- * delta is in it, however far the picture is from the 30 Hz tick. */
-static inline N64cLateOffset n64c_late_latch_picture(N64cLateLatch *latch)
+/* One render picture at alpha (0 at a tick, 1 at the next): everything the mouse moved since the last game tick, plus what the
+ * window before showed above the tick's pose, which falls away as alpha rises. The newest delta is in it however far the
+ * picture is from the 30 Hz tick, and the offset has no jump at a tick. */
+static inline N64cLateOffset n64c_late_latch_picture(N64cLateLatch *latch, double alpha)
 {
+    alpha = n64c_late_alpha(alpha);
     latch->shown.x += latch->pending.x;
     latch->shown.y += latch->pending.y;
     latch->pending = (N64cLateOffset){0};
-    return latch->shown;
+    latch->last_alpha = alpha;
+    return (N64cLateOffset){latch->shown.x + latch->carry.x * (1.0 - alpha),
+                            latch->shown.y + latch->carry.y * (1.0 - alpha)};
 }
 
-/* The game tick read the mouse (its step holds every count so far): the pictures after it start from its pose. */
+/* The game tick read the mouse (its step holds every count so far): the pictures after it start from its pose, carrying the
+ * offset the last picture showed so the camera does not move at the tick. */
 static inline void n64c_late_latch_tick(N64cLateLatch *latch)
 {
+    const double keep = 1.0 - latch->last_alpha;
+    const N64cLateOffset last = {latch->shown.x + latch->carry.x * keep, latch->shown.y + latch->carry.y * keep};
     *latch = (N64cLateLatch){0};
+    latch->carry = last;
 }
 
 /* ---- turn tracking for the body turn animation ---- */

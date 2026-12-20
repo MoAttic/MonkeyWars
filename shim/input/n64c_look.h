@@ -50,11 +50,12 @@ N64cMouseLook n64c_look_take_step(int player);
 void n64c_look_defer_mouse(int player, N64cMouseLook mouse);
 
 /* Late latch, for the renderer. The mouse turn in radians since the last game tick read the mouse, with every count up to this
- * call in it: yaw (right is positive) in x, pitch (up is positive) in y. Each render picture calls it once. It is an offset from
- * the pose the last game tick built, which the next tick's step already holds, so it never doubles a turn. */
-N64cMouseLook n64c_look_late_offset(int player);
-/* The offset of the first player whose mouse moved since the tick, 1 when there is one, else 0 with a zero offset. */
-int n64c_look_late_primary(N64cMouseLook *offset);
+ * call in it: yaw (right is positive) in x, pitch (up is positive) in y. Each render picture calls it once with its alpha
+ * between the ticks. It is an offset from the pose the interpolation builds, plus what the window before showed, which falls
+ * away as alpha rises, so the camera does not step back at a tick and a turn is never doubled. */
+N64cMouseLook n64c_look_late_offset(int player, double alpha);
+/* The offset of the first player whose offset is not zero, 1 when there is one, else 0 with a zero offset. */
+int n64c_look_late_primary(N64cMouseLook *offset, double alpha);
 
 /* The smoothed turn per player (n64c_look_math.h) the standing state reads, and the spring scale the aim marker reads. The game
  * thread alone uses them. */

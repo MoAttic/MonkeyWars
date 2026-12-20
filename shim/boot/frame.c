@@ -1163,7 +1163,7 @@ static int flip_interpolated(float alpha)
     const long long t_draw=measure ? wall_ns() : 0;
     /* The newest mouse count turns this picture's camera now, not at the next 30 Hz tick. */
     N64cMouseLook late;
-    (void)n64c_look_late_primary(&late);
+    (void)n64c_look_late_primary(&late,alpha);
     n64c_native_host_interp_late_look(frame.host,(float)late.x,(float)late.y);
     if (!n64c_native_host_interp_draw(frame.host,alpha)) {
         unlock.live=0;

@@ -5,6 +5,7 @@
 #include "../input/n64c_look_host.h"
 
 #include <math.h>
+#include <stdio.h>
 
 #include "test_check.h"
 
@@ -14,47 +15,129 @@
 static void latch_shows_the_newest_count_on_every_picture(void)
 {
     N64cLateLatch latch = {0};
-    N64cLateOffset shown = n64c_late_latch_picture(&latch);
+    N64cLateOffset shown = n64c_late_latch_picture(&latch, 1.0);
     Test_Check(shown.x == 0.0 && shown.y == 0.0, "a still mouse shows no offset");
     n64c_late_latch_add(&latch, 0.010, -0.002);
-    shown = n64c_late_latch_picture(&latch);
+    shown = n64c_late_latch_picture(&latch, 1.0);
     Test_Check(NEAR(shown.x, 0.010) && NEAR(shown.y, -0.002), "the first picture shows the count at once");
     /* Two more pictures before the tick: each one carries everything since the tick, no count twice and none lost. */
     n64c_late_latch_add(&latch, 0.005, 0.0);
-    shown = n64c_late_latch_picture(&latch);
+    shown = n64c_late_latch_picture(&latch, 1.0);
     Test_Check(NEAR(shown.x, 0.015), "the next picture adds the new count to the offset");
-    shown = n64c_late_latch_picture(&latch);
+    shown = n64c_late_latch_picture(&latch, 1.0);
     Test_Check(NEAR(shown.x, 0.015), "a picture with no new count keeps the offset");
     n64c_late_latch_add(&latch, 0.001, 0.0);
     n64c_late_latch_tick(&latch);
-    shown = n64c_late_latch_picture(&latch);
+    shown = n64c_late_latch_picture(&latch, 1.0);
     Test_Check(shown.x == 0.0 && shown.y == 0.0, "the tick's step holds every count, so the pose starts again from zero");
     n64c_late_latch_add(&latch, NAN, 1.0);
     n64c_late_latch_add(&latch, 1.0, INFINITY);
-    shown = n64c_late_latch_picture(&latch);
+    shown = n64c_late_latch_picture(&latch, 1.0);
     Test_Check(shown.x == 0.0 && shown.y == 0.0, "a bad count is dropped");
+}
+
+/* A steady turn of one count a millisecond on a 30 Hz game, drawn at fps pictures a second the way frame.c does: the game's pose
+ * glides from the last tick to the newest one with alpha, and the late offset rides on it. Returns the largest gap between
+ * the camera step of one picture and the step the turn really took in that time, as a share of the real step, after warm up. */
+static double camera_error(int fps, int carry_on)
+{
+    const long tick_us = 33333, mouse_us = 1000, run_us = 3000000;
+    const double count = 0.0001; /* radians a millisecond */
+    N64cLateLatch latch = {0};
+    double pose_prev = 0.0, pose_now = 0.0, since_tick = 0.0, camera_last = 0.0, worst = 0.0;
+    long last_tick = 0, next_picture = 0, last_us = 0;
+    int pictures = 0;
+    for (long us = 0; us <= run_us; ++us) {
+        if (us && us % mouse_us == 0) {
+            n64c_late_latch_add(&latch, count, 0.0);
+            since_tick += count;
+        }
+        if (us && us % tick_us == 0) {
+            pose_prev = pose_now;
+            pose_now += since_tick;
+            since_tick = 0.0;
+            n64c_late_latch_tick(&latch);
+            if (!carry_on) latch.carry = (N64cLateOffset){0};
+            last_tick = us;
+        }
+        if (us >= next_picture) {
+            const double alpha = (double)(us - last_tick) / (double)tick_us;
+            const N64cLateOffset late = n64c_late_latch_picture(&latch, alpha);
+            const double camera = pose_prev + (pose_now - pose_prev) * alpha + late.x;
+            if (pictures > 4 * fps / 30 + 2) {
+                const double real = count * (double)(us - last_us) / (double)mouse_us;
+                const double err = fabs((camera - camera_last) - real) / real;
+                if (err > worst) worst = err;
+            }
+            camera_last = camera;
+            last_us = us;
+            pictures++;
+            next_picture = us + (long)(1000000.0 / fps);
+        }
+    }
+    return worst;
+}
+
+static void the_camera_has_no_step_back_at_a_tick(void)
+{
+    /* 60 fps is two pictures to a tick, then the unlocked rates up to a thousand pictures a second. */
+    static const int rates[] = {30, 60, 90, 120, 144, 240, 500, 1000};
+    for (unsigned i = 0; i < sizeof rates / sizeof *rates; ++i) {
+        const double with = camera_error(rates[i], 1);
+        const double without = camera_error(rates[i], 0);
+        char note[96];
+        snprintf(note, sizeof note, "%d fps: the camera moves as the mouse does (error %.3f)", rates[i], with);
+        Test_Check(with < 0.35, note);
+        if (rates[i] >= 60) {
+            snprintf(note, sizeof note, "%d fps: without the carry the camera steps back at the tick (error %.3f)",
+                     rates[i], without);
+            Test_Check(without > 0.9, note);
+        }
+    }
+}
+
+static void the_carry_gives_way_as_alpha_rises(void)
+{
+    N64cLateLatch latch = {0};
+    n64c_late_latch_add(&latch, 0.02, 0.01);
+    N64cLateOffset shown = n64c_late_latch_picture(&latch, 1.0);
+    n64c_late_latch_tick(&latch);
+    shown = n64c_late_latch_picture(&latch, 0.0);
+    Test_Check(NEAR(shown.x, 0.02) && NEAR(shown.y, 0.01), "the first picture after a tick keeps the offset of the last one");
+    shown = n64c_late_latch_picture(&latch, 0.5);
+    Test_Check(NEAR(shown.x, 0.01) && NEAR(shown.y, 0.005), "half way the carry is half left");
+    n64c_late_latch_add(&latch, 0.004, 0.0);
+    shown = n64c_late_latch_picture(&latch, 1.0);
+    Test_Check(NEAR(shown.x, 0.004), "at alpha 1 only the counts since the tick are left");
+    /* Two ticks with no picture between them keep what was last shown. */
+    n64c_late_latch_tick(&latch);
+    n64c_late_latch_tick(&latch);
+    shown = n64c_late_latch_picture(&latch, 0.0);
+    Test_Check(NEAR(shown.x, 0.004), "a second tick with no picture loses nothing");
+    shown = n64c_late_latch_picture(&latch, NAN);
+    Test_Check(NEAR(shown.x, 0.0), "a bad alpha reads as 1");
 }
 
 static void state_hands_the_picture_the_count_before_the_tick(void)
 {
     Test_Check(n64c_look_scheme(0, 2), "scheme 2 for player 0");
     n64c_look_clear(0);
-    N64cMouseLook late = n64c_look_late_offset(0);
+    N64cMouseLook late = n64c_look_late_offset(0, 1.0);
     Test_Check(late.x == 0.0 && late.y == 0.0, "no motion, no late offset");
     /* 40 counts right and 20 up at sensitivity scale 1. y is down on the screen, so up is a negative count. */
     n64c_modern_input_sample(0, (N64cStick){0}, (N64cStick){0}, (N64cMouseLook){40.0, -20.0});
-    late = n64c_look_late_offset(0);
+    late = n64c_look_late_offset(0, 1.0);
     Test_Check(NEAR(late.x, 40.0 * DEG(N64C_LOOK_MOUSE_DEGREES_PER_UNIT)) &&
                    NEAR(late.y, 20.0 * DEG(N64C_LOOK_MOUSE_DEGREES_PER_UNIT)),
                "the picture turns right and up for a mouse moved right and up, before any game tick");
     N64cMouseLook any;
-    Test_Check(n64c_look_late_primary(&any) && NEAR(any.x, late.x), "the renderer finds the player who moved");
+    Test_Check(n64c_look_late_primary(&any, 1.0) && NEAR(any.x, late.x), "the renderer finds the player who moved");
     /* The game tick reads the same counts, then the pictures start from its pose. */
     const N64cModernInput tick = n64c_modern_input_read(0);
     Test_Check(NEAR(tick.mouse.x, 40.0) && NEAR(tick.mouse.y, -20.0), "the tick step still holds the whole delta");
-    late = n64c_look_late_offset(0);
+    late = n64c_look_late_offset(0, 1.0);
     Test_Check(late.x == 0.0 && late.y == 0.0, "after the tick the late offset is zero, so a turn is never doubled");
-    Test_Check(!n64c_look_late_primary(&any) && any.x == 0.0, "no player moved after the tick");
+    Test_Check(!n64c_look_late_primary(&any, 1.0) && any.x == 0.0, "no player moved after the tick");
 }
 
 static void a_blocked_tick_keeps_the_mouse(void)
@@ -177,6 +260,8 @@ static void spring_and_pitch_hold_on_a_flick(void)
 int main(void)
 {
     latch_shows_the_newest_count_on_every_picture();
+    the_camera_has_no_step_back_at_a_tick();
+    the_carry_gives_way_as_alpha_rises();
     state_hands_the_picture_the_count_before_the_tick();
     a_blocked_tick_keeps_the_mouse();
     jitter_never_starts_a_turn_animation();

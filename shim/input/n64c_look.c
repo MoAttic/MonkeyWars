@@ -54,22 +54,22 @@ void n64c_look_defer_mouse(int player, N64cMouseLook mouse)
     pthread_mutex_unlock(&look_lock);
 }
 
-N64cMouseLook n64c_look_late_offset(int player)
+N64cMouseLook n64c_look_late_offset(int player, double alpha)
 {
     N64cMouseLook offset = {0};
     if ((unsigned)player < N64C_PLAYERS) {
         pthread_mutex_lock(&look_lock);
-        const N64cLateOffset shown = n64c_late_latch_picture(&look[player].late);
+        const N64cLateOffset shown = n64c_late_latch_picture(&look[player].late, alpha);
         pthread_mutex_unlock(&look_lock);
         offset = (N64cMouseLook){shown.x, shown.y};
     }
     return offset;
 }
 
-int n64c_look_late_primary(N64cMouseLook *offset)
+int n64c_look_late_primary(N64cMouseLook *offset, double alpha)
 {
     for (int i = 0; i < N64C_PLAYERS; i++) {
-        const N64cMouseLook each = n64c_look_late_offset(i);
+        const N64cMouseLook each = n64c_look_late_offset(i, alpha);
         if (each.x != 0.0 || each.y != 0.0) {
             *offset = each;
             return 1;

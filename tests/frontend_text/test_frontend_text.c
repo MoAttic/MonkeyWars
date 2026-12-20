@@ -311,6 +311,7 @@ static void verify_palette(void) {
 }
 
 #include "ui/n64c_panel_shadow.h"
+#include "ui/n64c_panel_frame.h"
 
 /* The Main Menu's floating box: 156 x 104 menu pixels centred in the 284 x 222 frame. */
 enum { BOX_L = 64, BOX_T = 59, BOX_W = 156, BOX_H = 104, BOX_R = BOX_L + BOX_W, BOX_B = BOX_T + BOX_H };
@@ -461,11 +462,22 @@ static void verify_panel_shadow_draw(void) {
         gradDrawCount = 0;
         Widget_DrawWidget(&panel, args);
         n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, alpha, cells, N64C_PANEL_SHADOW_CELLS);
-        assert(n > 0 && gradDrawCount == n && clipSet);
+        assert(n > 0 && gradDrawCount == n + N64C_PANEL_FRAME_CELLS && clipSet);
         for (i = 0; i < n; i++) {
             assert(gradRectX[i] == cells[i].x && gradRectY[i] == cells[i].y && gradRectW[i] == cells[i].w &&
                    gradRectH[i] == cells[i].h && gradClipWhole[i]);
             for (k = 0; k < 4; k++) assert(gradCorners[i][k] == cells[i].alpha[k] << 24);
+        }
+        /* The lit frame follows the shadow, after the box's children, over the box and inside its clip. */
+        {
+            N64cPanelFrameCell frame[N64C_PANEL_FRAME_CELLS];
+            const int fn = n64c_panel_frame_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, alpha, frame, N64C_PANEL_FRAME_CELLS);
+            assert(fn == N64C_PANEL_FRAME_CELLS);
+            for (i = 0; i < fn; i++) {
+                assert(gradRectX[n + i] == frame[i].x && gradRectY[n + i] == frame[i].y &&
+                       gradRectW[n + i] == frame[i].w && gradRectH[n + i] == frame[i].h);
+                for (k = 0; k < 4; k++) assert(gradCorners[n + i][k] == frame[i].argb[k]);
+            }
         }
     }
     /* The group's own alpha fades the shadow with it. */
@@ -474,7 +486,7 @@ static void verify_panel_shadow_draw(void) {
     gradDrawCount = 0;
     Widget_DrawWidget(&panel, args);
     n = n64c_panel_shadow_cells(BOX_L, BOX_T, BOX_R, BOX_B, 1, 1, 128, cells, N64C_PANEL_SHADOW_CELLS);
-    assert(gradDrawCount == n && gradCorners[n - 1][0] == cells[n - 1].alpha[0] << 24);
+    assert(gradDrawCount == n + N64C_PANEL_FRAME_CELLS && gradCorners[n - 1][0] == cells[n - 1].alpha[0] << 24);
     panel.lay.alpha = 255;
 
     /* Mid fade the panel draws at scaleY 1.2 (crop_p9_06) and its group clips its stripes to the unscaled box. The
@@ -491,7 +503,7 @@ static void verify_panel_shadow_draw(void) {
             Widget_DrawWidget(&panel, args);
             n = n64c_panel_shadow_cells(BOX_L, (f32)top[k], BOX_R, (f32)bottom[k], 1, scales[k], 255, cells,
                                         N64C_PANEL_SHADOW_CELLS);
-            assert(n > 0 && gradDrawCount == n);
+            assert(n > 0 && gradDrawCount == n + N64C_PANEL_FRAME_CELLS);
             for (i = 0; i < n; i++) {
                 /* The -m32 widget path keeps x87 extended precision for the scaled radius, so a cell matches within
                  * a thousandth of a pixel. */

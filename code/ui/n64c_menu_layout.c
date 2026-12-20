@@ -419,7 +419,9 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
         cover_rect(layout->glass_fill, rw / rh, rect, uv);
         return true;
     }
-    if (layout->screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE) return place_nine(layout, ref_w, ref_h, rect, uv);
+    if (layout->screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE && role != N64C_MENU_ROLE_RAIL_LEFT &&
+        role != N64C_MENU_ROLE_RAIL_RIGHT)
+        return place_nine(layout, ref_w, ref_h, rect, uv);
     /* The rail art is the rail rect on landscape and hides on portrait. */
     if (role == N64C_MENU_ROLE_RAIL_LEFT || role == N64C_MENU_ROLE_RAIL_RIGHT) {
         const float *rail = role == N64C_MENU_ROLE_RAIL_LEFT ? layout->left_rail : layout->right_rail;

@@ -151,6 +151,11 @@ void n64c_native_host_audio_hook(N64cNativeHost *f, Sys_AudioDeviceHook hook, vo
 {
     (void)f; (void)hook; (void)context;
 }
+struct SDL_Window *n64c_native_host_window(N64cNativeHost *f)
+{
+    (void)f;
+    return NULL;
+}
 bool n64c_native_host_event_hook(N64cNativeHost *f, N64cHostEventHook hook, void *context)
 {
     (void)f; (void)hook; (void)context;

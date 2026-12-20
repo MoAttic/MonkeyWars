@@ -16,6 +16,7 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_cart_plan.h"
 #include "packaging/native/inst_shimmy.h"
+#include "packaging/native/inst_portable.h"
 #include "mods.h"
 #include "native_settings.h"
 #ifdef RAGE_NO_SDK_AUDIO
@@ -27,6 +28,7 @@
 #include "../input/n64c_input.h"
 #include "../core/n64c_internal.h"
 #include "ui/n64c_menu.h"
+#include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
 #include "../core/n64c_system.h"
@@ -92,6 +94,7 @@ typedef struct {
     size_t remove_count;
     bool frag_tag_fix;
     bool play;
+    bool portable;                   /* --portable: settings, saves and packs beside the executable */
     InstI18nLocale *locale;          /* the languages the menu can show: the files of i18n/ and the mod's */
     bool has_german;
     char base_choice[16];            /* the cart id the options screen saved, empty for automatic */
@@ -115,6 +118,8 @@ static void usage(FILE *out, const char *name)
     fprintf(out,
             "usage: %s [--rom PATH] [--user-dir PATH] [--no-dialog] [--verify-assets] [--extract-only]\n"
             "          [--window WxH] [--fb WxH] [--retrace N] [--offscreen] [--pak on|off] [--cpak off|PATH] [--version]\n"
+            "  --portable        keep settings, saves and extracted packs in the user folder beside the executable (or leave a\n"
+            "                    portable.txt there); a ROM beside the executable is extracted on the first launch\n"
             "  --rom PATH        install this cartridge set; repeat for each ROM permutation to keep active\n"
             "  --remove-cart ID  remove a cartridge pack; repeat to remove several\n"
             "  --play            launch the active set, or launch after installing a new set\n"
@@ -181,6 +186,7 @@ static int parse(int argc,char **argv,Options *o)
         else if (!strcmp(arg,"--version")) o->version=1;
         else if (!strcmp(arg,"--help") || !strcmp(arg,"-h")) o->help=1;
         else if (!strcmp(arg,"--play")) o->play=true;
+        else if (!strcmp(arg,"--portable")) o->portable=true;
         else if (!strcmp(arg,"--rom") && value && o->rom_count<sizeof o->roms/sizeof o->roms[0])
             { o->rom=value;o->roms[o->rom_count++]=value;i++; }
         else if (!strncmp(arg,"--rom=",6) && arg[6] && o->rom_count<sizeof o->roms/sizeof o->roms[0])
@@ -919,6 +925,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     n64c_boot_frame_presentation(&options.presentation);
     n64c_boot_frame_advanced_video(&options.advanced_video);
     n64c_brightness_commit(options.brightness);
+    n64c_ui_filter_set(options.ui_smooth);
     n64c_boot_frame_options(&options);
     {
         static const char *const modes[]={"windowed","borderless","fullscreen"};
@@ -1300,6 +1307,8 @@ typedef struct {
     char user[INST_PATH];
     InstAssets assets;
     char program_base[INST_PATH];
+    char portable_user[INST_PATH];
+    char auto_rom[INST_PATH];
 } RunProgramState;
 
 static int program(int argc,char **argv)
@@ -1318,6 +1327,14 @@ static int program(int argc,char **argv)
     }
     {
         char error[512];
+        if (inst_portable_requested(base,st->o.portable) && (!st->o.user_dir || !st->o.user_dir[0])) {
+            if (inst_portable_user_dir(base,st->portable_user,sizeof st->portable_user)) {
+                fprintf(stderr,"%s: portable folder is too long: %s\n",inst_game.game,base);
+                rc=EXIT_RUNTIME;
+                goto out;
+            }
+            st->o.user_dir=st->portable_user;
+        }
         if (inst_shimmy_user_dir(st->o.user_dir,st->user,sizeof st->user,error,sizeof error)) {
             fprintf(stderr,"%s: no user folder: %s\n",inst_game.game,error);
             rc=EXIT_RUNTIME;
@@ -1364,6 +1381,17 @@ static int program(int argc,char **argv)
     size_t laid_count=0;
     const int layout_rc=inst_layout_read(&inst_game,assets,laid_ids,PACK_SET_LIMIT,&laid_count);
     const bool has_gen=(layout_rc!=0 || laid_count>0);
+    if (!st->o.rom_count && !has_gen) {
+        /* An archive install has no setup to run: a ROM in the program folder is extracted on the first launch, as --rom would. */
+        InstAssets probe;
+        memset(&probe,0,sizeof probe);
+        const bool extracted=inst_assets_check(&probe,&inst_game,st->user,base)!=INST_ASSETS_MISSING;
+        if (inst_portable_auto_rom(base,extracted,st->auto_rom,sizeof st->auto_rom)) {
+            fprintf(stderr,"%s: first launch, extracting %s\n",inst_game.game,st->auto_rom);
+            st->o.rom=st->auto_rom;
+            st->o.roms[st->o.rom_count++]=st->auto_rom;
+        }
+    }
     const bool use_pack_installer=has_gen || st->o.remove_count>0 || st->o.rom_count>1 ||
                                   (st->o.rom_count==1 && rom_is_ragewars_pack(st->o.roms[0]));
     if (use_pack_installer) {

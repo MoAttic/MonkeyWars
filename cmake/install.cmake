@@ -180,6 +180,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_version_compare.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_shimmy.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_manifest.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_paths.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_portable.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c ${CMAKE_CURRENT_SOURCE_DIR}/shim/mixer/mixer_ctl.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c

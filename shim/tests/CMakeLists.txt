@@ -512,6 +512,31 @@ endif()
 add_test(NAME n64c_mouse COMMAND n64c_test_mouse)
 set_tests_properties(n64c_mouse PROPERTIES LABELS unit TIMEOUT 10)
 
+# Raw mouse look (GitHub 14): the late latch, the turn animation hysteresis and the pitch clamp. Pure C.
+add_executable(n64c_test_look_math test_look_math.c ../input/n64c_look.c)
+target_include_directories(n64c_test_look_math PRIVATE ..)
+target_compile_options(n64c_test_look_math PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(n64c_test_look_math PRIVATE Threads::Threads m)
+target_compile_features(n64c_test_look_math PRIVATE c_std_11)
+if(N64C_M32)
+    target_compile_options(n64c_test_look_math PRIVATE -m32)
+    target_link_options(n64c_test_look_math PRIVATE -m32)
+endif()
+add_test(NAME n64c_look_math COMMAND n64c_test_look_math)
+set_tests_properties(n64c_look_math PROPERTIES LABELS unit TIMEOUT 10)
+
+# The 2D interface texture filter state (Sharp nearest, Smooth linear). Pure C.
+add_executable(n64c_test_ui_filter test_ui_filter.c ../render/native_ui_filter.c)
+target_include_directories(n64c_test_ui_filter PRIVATE ..)
+target_compile_options(n64c_test_ui_filter PRIVATE -Wall -Wextra -Werror)
+target_compile_features(n64c_test_ui_filter PRIVATE c_std_11)
+if(N64C_M32)
+    target_compile_options(n64c_test_ui_filter PRIVATE -m32)
+    target_link_options(n64c_test_ui_filter PRIVATE -m32)
+endif()
+add_test(NAME n64c_ui_filter COMMAND n64c_test_ui_filter)
+set_tests_properties(n64c_ui_filter PROPERTIES LABELS unit TIMEOUT 10)
+
 # Keyboard walk latch and weapon wheel key state machines: pure C, no SDL.
 add_executable(n64c_test_keyboard test_keyboard.c ../input/n64c_keyboard.c)
 target_include_directories(n64c_test_keyboard PRIVATE ..)

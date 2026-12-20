@@ -119,8 +119,52 @@ static void test_cinema_window_tag_change_snaps(void)
     R_InterpDestroy(st);
 }
 
+static void project(const float m[16], const float p[3], float *x, float *y)
+{
+    const float cx = p[0] * m[0] + p[1] * m[4] + p[2] * m[8] + m[12];
+    const float cy = p[0] * m[1] + p[1] * m[5] + p[2] * m[9] + m[13];
+    const float cw = p[0] * m[3] + p[1] * m[7] + p[2] * m[11] + m[15];
+    *x = cx / cw;
+    *y = cy / cw;
+}
+
+static void test_late_view_turn_follows_the_mouse(void)
+{
+    float m[16], turned[16], x0, y0, x1, y1;
+    const float ahead[3] = {0.0f, 0.0f, -100.0f};
+    make_camera(0.0f, 0.0f, 0.0f, 0.0f, 60.0f, m);
+    project(m, ahead, &x0, &y0);
+    CHECK(R_InterpApplyViewTurn(m, 0.0f, 0.0f, turned));
+    project(turned, ahead, &x1, &y1);
+    CHECK(fabsf(x1 - x0) < 1e-4f && fabsf(y1 - y0) < 1e-4f);
+    /* Mouse right: the camera turns right, so the point ahead slides left. 0.1 rad is 0.1303 of the half width here. */
+    CHECK(R_InterpApplyViewTurn(m, 0.1f, 0.0f, turned));
+    project(turned, ahead, &x1, &y1);
+    CHECK(x1 < -0.12f && x1 > -0.14f && fabsf(y1 - y0) < 1e-4f);
+    /* Mouse left is the mirror image. */
+    CHECK(R_InterpApplyViewTurn(m, -0.1f, 0.0f, turned));
+    project(turned, ahead, &x1, &y1);
+    CHECK(x1 > 0.12f && x1 < 0.14f);
+    /* Mouse up: the camera looks up, so the point ahead sinks. */
+    CHECK(R_InterpApplyViewTurn(m, 0.0f, 0.1f, turned));
+    project(turned, ahead, &x1, &y1);
+    CHECK(y1 < -0.15f && fabsf(x1 - x0) < 1e-4f);
+    /* The eye stays: a point on it still lands where it did, and a turn of a turn is the sum of the angles. */
+    float twice[16], once[16];
+    CHECK(R_InterpApplyViewTurn(m, 0.05f, 0.0f, once) && R_InterpApplyViewTurn(once, 0.05f, 0.0f, twice));
+    CHECK(R_InterpApplyViewTurn(m, 0.1f, 0.0f, turned));
+    project(twice, ahead, &x0, &y0);
+    project(turned, ahead, &x1, &y1);
+    CHECK(fabsf(x0 - x1) < 1e-3f && fabsf(y0 - y1) < 1e-3f);
+    /* What is no camera, or a bad angle, comes back unchanged. */
+    const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    CHECK(!R_InterpApplyViewTurn(identity, 0.1f, 0.0f, turned) && memcmp(turned, identity, sizeof identity) == 0);
+    CHECK(!R_InterpApplyViewTurn(m, NAN, 0.0f, turned) && memcmp(turned, m, sizeof turned) == 0);
+}
+
 int main(void)
 {
+    test_late_view_turn_follows_the_mouse();
     test_smooth_pan_stays_continuous();
     test_shot_cut_by_eye_jump_snaps();
     test_shot_cut_by_rotation_jump_snaps();

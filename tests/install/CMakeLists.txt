@@ -32,6 +32,14 @@ add_test(NAME install_game2 COMMAND test_game2 "${RAGE_INSTALL_FIXTURES}" "${CMA
 add_test(NAME install_game2_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/game2")
 set_tests_properties(install_game2_clean PROPERTIES LABELS install FIXTURES_SETUP install_game2_work)
 set_tests_properties(install_game2 PROPERTIES LABELS install TIMEOUT 60 FIXTURES_REQUIRED install_game2_work)
+# Portable mode and the first launch extraction trigger over a generated program folder.
+add_executable(test_portable test_portable.c)
+target_link_libraries(test_portable PRIVATE rage_install)
+rw_warnings(test_portable)
+add_test(NAME install_portable COMMAND test_portable "${CMAKE_CURRENT_BINARY_DIR}/portable")
+add_test(NAME install_portable_clean COMMAND "${CMAKE_COMMAND}" -E rm -rf "${CMAKE_CURRENT_BINARY_DIR}/portable")
+set_tests_properties(install_portable_clean PROPERTIES LABELS "install;unit" FIXTURES_SETUP install_portable_work)
+set_tests_properties(install_portable PROPERTIES LABELS "install;unit" TIMEOUT 60 FIXTURES_REQUIRED install_portable_work)
 # The VFS: search path, mods and zip packs over a generated user tree.
 file(REMOVE_RECURSE "${CMAKE_CURRENT_BINARY_DIR}/vfs/user")
 execute_process(COMMAND "${RAGE_FIXTURES}" vfs "${CMAKE_CURRENT_BINARY_DIR}/vfs" COMMAND_ERROR_IS_FATAL ANY)

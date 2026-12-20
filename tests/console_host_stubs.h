@@ -32,6 +32,7 @@ bool NativeConsole_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err
     return false;
 }
 void n64c_input_set_console_offer(N64cInputConsoleOffer offer) { (void)offer; }
+void n64c_input_set_console_open(N64cInputConsoleOpen query) { (void)query; }
 void n64c_boot_frame_set_console_text(N64cFrameConsoleText source) { (void)source; }
 void n64c_boot_frame_set_console_view(N64cFrameConsoleView view) { (void)view; }
 #endif

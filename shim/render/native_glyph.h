@@ -37,7 +37,9 @@ typedef struct {
 /* Whether a glyph rectangle (quarter pixels of the colour image, the RDP's 10.2 edges) covers any pixel and so goes to the
  * native draw. Any edge the colour image holds is drawn: a glyph past 256 pixels across a 480 by 360 match picture is as
  * native as one at its left edge. No guest path draws a glyph the native draw declines, so a bound here cuts the text. */
-int n64c_glyph_rect_drawable(int32_t xl, int32_t yl, int32_t xh, int32_t yh);
+static inline int n64c_glyph_rect_drawable(int32_t xl, int32_t yl, int32_t xh, int32_t yh) {
+    return xh > xl && yh > yl;
+}
 
 /* The renderer sets it when it opens. It is null in the game's own unit tests. The submit returns the id of a stored draw
  * (render/native_render.h) or 0 when the glyph is not drawn natively. */

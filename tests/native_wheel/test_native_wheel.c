@@ -79,6 +79,7 @@ int n64c_look_scheme(int port, int scheme) { (void)port; (void)scheme; return 1;
 unsigned n64c_menu_current(void) { return 0; }
 N64cModernInput n64c_modern_input_read(int port) { (void)port; return fake_modern_input; }
 void n64c_look_stage(int port, N64cMouseLook look) { (void)port; (void)look; staged_look_calls++; }
+void n64c_look_defer_mouse(int port, N64cMouseLook mouse) { (void)port; (void)mouse; }
 N64cWeaponInput n64c_weapon_input_take(int port) {
     N64cWeaponInput out = fake_weapon_input;
     (void)port;

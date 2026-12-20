@@ -19,11 +19,6 @@
 extern void osSetEventMesg(s32 event, void *queue, s32 message);
 
 
-extern void osCreateThread(void *, s32, void *, void *, void *, s32);
-
-
-extern char g_Cartridge_RunReadWorkerPackedAddress24;
-
 void *Cartridge_AcquireReadRequest(CartridgeReadWorker *cartridgeReadWorker);
 
 extern s32 osJamMesg(void *messageQueue, OSMesg message, s32 waitMode);
@@ -32,6 +27,38 @@ typedef struct Queue Queue;
 
 extern s32 osJamMesg(void *, OSMesg, s32);
 
+
+extern s32 __osPiRawStartDma(s32, u32, void *, u32);
+extern void Cartridge_ReleaseReadRequest(s32, CartridgeReadRequest *);
+
+/* One read request of the cartridge read worker, run as a native task step. The device read completes inside
+ * __osPiRawStartDma and its completion message is already on the completion queue, so the step never blocks and the
+ * worker needs no thread and no stack. */
+static void Cartridge_ReadWorkerStep(void *message, unsigned guest_word, void *arg) {
+    CartridgeReadWorker *worker = arg;
+    CartridgeReadRequest *request;
+    OSMesg done;
+
+#if __SIZEOF_POINTER__ > 4
+    (void)message;
+    request = GUEST_PTR(guest_word, CartridgeReadRequest *);
+    __osPiRawStartDma(0, request->devAddr, GUEST_GET(request->buffer, void *), request->size);
+    osRecvMesg(&worker->completionQueueStorage, &done, 1);
+    if (GUEST_GET_WORD(request->replyQueue) != 0) {
+        osSendMesg(GUEST_GET(request->replyQueue, struct OSMesgQueue *), (OSMesg)GUEST_GET_WORD(request->replyMsg), 1);
+    }
+    Cartridge_ReleaseReadRequest(GUEST_WORD(s32, worker), request);
+#else
+    (void)guest_word;
+    request = (CartridgeReadRequest *)message;
+    __osPiRawStartDma(0, request->devAddr, request->buffer, request->size);
+    osRecvMesg(&worker->completionQueueStorage, &done, 1);
+    if (request->replyQueue != 0) {
+        osSendMesg(request->replyQueue, request->replyMsg, 1);
+    }
+    Cartridge_ReleaseReadRequest((s32)worker, request);
+#endif
+}
 
 void Cartridge_StartReadWorker(CartridgeReadWorker *worker, s32 count) {
     OSMesgQueue *completionQueue;
@@ -53,7 +80,7 @@ void Cartridge_StartReadWorker(CartridgeReadWorker *worker, s32 count) {
         s0 += 32;
     } while (s1 < 528);
     XPlus_FillMemory(&worker->stack, count, 0x400);
-    osCreateThread(worker, count, &g_Cartridge_RunReadWorkerPackedAddress24, worker, &worker->stack[sizeof(((CartridgeReadWorker *)0)->stack)], g_cartridgeReadWorkerPriority);
+    n64c_native_task_create(worker, count, g_cartridgeReadWorkerPriority, &worker->requestQueueStorage, Cartridge_ReadWorkerStep, worker);
     osStartThread(worker);
 }
 

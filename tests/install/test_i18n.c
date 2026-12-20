@@ -139,14 +139,14 @@ static const char *const over_es[] = {"2 de vida", "<VAC\xcdO>", "TIEMPO DE PRUE
 static const char *const over_es_short[] = {"2 de vida", "<VAC\xcdO>", "TIEMPO DE PRUEBA", "JUGADOR%d", "OFF",
                                             "plane walker", "OK"};
 
-static const Cart us_rev1 = {1, 4, {us_rev1_en}};
-static const Cart us = {1, 4, {us_en}};
-static const Cart eu = {3, 3, {eu_en, eu_fr, eu_it}};
+static const Cart us_rev1 = {1, 4, {us_rev1_en}, NULL, NULL, 0, 0};
+static const Cart us = {1, 4, {us_en}, NULL, NULL, 0, 0};
+static const Cart eu = {3, 3, {eu_en, eu_fr, eu_it}, NULL, NULL, 0, 0};
 static const Cart eu_x = {3, 5, {eux_en, eux_fr, eux_it}, over_en, over_es, 8, 8};
 static const Cart eu_x_mismatched = {3, 5, {eux_en, eux_fr, eux_it}, over_en, over_es_short, 8, 7};
 static const Cart eu_overlay = {1, 3, {eu_en}, over_en, over_es, 8, 8};
-static const Cart de = {1, 3, {de_de}};
-static const Cart cafe = {2, 1, {cafe_en, cafe_fr}};
+static const Cart de = {1, 3, {de_de}, NULL, NULL, 0, 0};
+static const Cart cafe = {2, 1, {cafe_en, cafe_fr}, NULL, NULL, 0, 0};
 
 static void spit(const char *file, const char *text)
 {
@@ -552,8 +552,8 @@ static void mod_languages(const char *root)
 static const char *const quirk_en[] = {"GO baCK", "2 PLaYER LaYOUT:"};
 static const char *const wide_en[] = {"GO BACK", "2 PLAYER LAYOUT:"};
 static const char *const wide_fr[] = {"REVENIR", "DISPOSITION 2 JOUEURS:"};
-static const Cart quirk = {1, 2, {quirk_en}};
-static const Cart wide = {2, 2, {wide_en, wide_fr}};
+static const Cart quirk = {1, 2, {quirk_en}, NULL, NULL, 0, 0};
+static const Cart wide = {2, 2, {wide_en, wide_fr}, NULL, NULL, 0, 0};
 
 static void case_folding(void)
 {

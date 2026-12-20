@@ -77,10 +77,10 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
         if (convert) {
             /* the palette's place rides in partner until the list is sorted */
             list[(*count)++] = (InstPayload){base + t->image, t->pixels, "image", t->bits, t->width, t->height, t->colors,
-                                             base + t->palette};
+                                             base + t->palette, 0, 0, 0};
             if (t->colors)
                 list[(*count)++] = (InstPayload){base + t->palette, palette_bytes, "image_palette", t->bits, t->width,
-                                                 t->height, t->colors, base + t->image};
+                                                 t->height, t->colors, base + t->image, 0, 0, 0};
         } else {
             if (t->pixels)
                 list[(*count)++] = (InstPayload){.start = base + t->image, .size = t->pixels, .kind = "pixels"};

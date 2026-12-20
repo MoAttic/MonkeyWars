@@ -5,6 +5,7 @@
  * texture and draw state, in the order the list gave. The backend here is a fake that reads the passes at the moment a
  * real one would encode them. */
 #include "gfx/n64c_dl.h"
+#include "gfx/n64c_lights.h"
 #include "render/native_list.h"
 #include "render/native_present.h"
 #include "render/native_render.h"
@@ -32,9 +33,8 @@ typedef struct {
 
 static Mesh meshes[MESHES];
 static R_TextureHandle mesh_texture[MESHES];
-static bool lit[MESHES];
+static bool lit[MESHES], world[MESHES];
 static size_t mesh_passes, bad_passes;
-static float expect_projection[16];
 
 static bool fake_update(void *user, const R_Mesh *resources, size_t keep) {
     (void)user;
@@ -62,10 +62,17 @@ static bool fake_render(void *user, const R_CommandList *commands) {
                   pass->mesh.materials[0].texture_index == mesh_texture[m] &&
                   pass->mesh.texture_count > mesh_texture[m] && pass->mesh.textures[mesh_texture[m]].width == 8 &&
                   pass->draw_state_count == 1 && pass->draw_states[0].depth_test && pass->draw_states[0].depth_write &&
-                  pass->lit == lit[m];
+                  pass->lit == (lit[m] || world[m]);
         if (lit[m])
             ok = ok && pass->mesh.normals && pass->lights &&
                  !memcmp(pass->mesh.normals, meshes[m].normals, sizeof meshes[m].normals);
+        if (world[m]) {
+            /* The build derives a world mesh's normals under the frame's lights: the unit normal of its tilted plane. */
+            ok = ok && pass->mesh.normals && pass->lights && pass->lights->light_count == 1;
+            for (int v = 0; ok && v < VERTS; ++v)
+                ok = fabsf(pass->mesh.normals[v][0]) < 1e-4f && fabsf(pass->mesh.normals[v][1] + 0.4472136f) < 1e-4f &&
+                     fabsf(pass->mesh.normals[v][2] - 0.8944272f) < 1e-4f;
+        }
         if (!ok)
             ++bad_passes;
     }
@@ -84,9 +91,17 @@ int main(void) {
     if (!present)
         return EXIT_FAILURE;
     R_RegistryClear();
-    memset(expect_projection, 0, sizeof expect_projection);
 
-    /* Three meshes of 40 triangles each, each with its own texture, colours and normals: the first lit, the others plain. Their depth state is the one a world mesh has. */
+    /* One light in the frame, as a level's torch is: the world meshes it shades get derived normals. */
+    n64c_lights_set_enabled(1);
+    n64c_lights_set_mode(N64C_LIGHT_MODE_HYBRID);
+    n64c_lights_begin_frame();
+    n64c_lights_add(0.0f, 0.0f, -2.0f, 200.0f, 1.0f, 0.8f, 0.6f, 1.0f, N64C_LIGHT_WORLD);
+    n64c_lights_commit_frame();
+
+    /* Three meshes of 40 triangles each, each with its own texture, colours and normals: the first is lit by its own
+     * normals, the second is plain and the third a world mesh the frame's light shades. Their depth state is the one a
+     * world mesh has. */
     uint64_t ids[MESHES];
     for (int m = 0; m < MESHES; ++m) {
         uint8_t texels[8 * 8 * 4];
@@ -109,6 +124,22 @@ int main(void) {
             meshes[m].normals[v][2] = 0.8f;
         }
         lit[m] = m == 0;
+        world[m] = m == 2;
+        if (world[m]) {
+            /* Triangles in a plane tilted about the x axis, wound counter clockwise as seen from +z. */
+            for (int t = 0; t < TRIS; ++t) {
+                const float x = (float)t * 0.1f;
+                meshes[m].vertices[t * 3 + 0].position[0] = x;
+                meshes[m].vertices[t * 3 + 0].position[1] = 0.0f;
+                meshes[m].vertices[t * 3 + 0].position[2] = -3.0f;
+                meshes[m].vertices[t * 3 + 1].position[0] = x + 0.05f;
+                meshes[m].vertices[t * 3 + 1].position[1] = 0.0f;
+                meshes[m].vertices[t * 3 + 1].position[2] = -3.0f;
+                meshes[m].vertices[t * 3 + 2].position[0] = x;
+                meshes[m].vertices[t * 3 + 2].position[1] = 0.05f;
+                meshes[m].vertices[t * 3 + 2].position[2] = -2.975f;
+            }
+        }
         R_NativeDraw draw;
         R_NativeDrawInit(&draw);
         draw.vertices = meshes[m].vertices;
@@ -122,6 +153,7 @@ int main(void) {
         draw.projection[14] = -0.2f;
         draw.ref_width = 320.0f;
         draw.ref_height = 240.0f;
+        draw.world_lit = world[m];
         if (lit[m]) {
             draw.lit = true;
             draw.normals = (const float(*)[3])meshes[m].normals;

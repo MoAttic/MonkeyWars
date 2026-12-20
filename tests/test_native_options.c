@@ -2474,7 +2474,7 @@ static void overlay_gateway_tests(s32 gateway)
     return_row = row_node(80);
     check(read_index == GAME_PAGE_PLAYER && return_row && !return_row->node.next &&
               return_row->links[0] == on_page(OPT_ROW_ID + 2) &&
-              wrap_count == 3 && list_count == 8, "GAME OPTIONS opens on Match tab in compact overlay");
+              wrap_count == 3 && list_count == 9, "GAME OPTIONS opens on Match tab in compact overlay");
     send(owner, NativeOptions_PageData(owner), EVENT_BACK);
     check(fade.mode == FADE_CLOSING, "B on compact GAME OPTIONS starts the closing fade");
     fade.mode = FADE_CLOSED;
@@ -3557,7 +3557,7 @@ static void game_tests(void)
     static const struct { int mode, bot, enabled; } cases[] = {
         {0, 0, 0}, {0, 1, 1}, {1, 1, 0}, {2, 1, 0}, {3, 1, 0}, {4, 1, 0},
     };
-    enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_N64_FRAG_ROW = 6 };
+    enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_N64_FRAG_ROW = 6, GAME_N64_FLYOVER_ROW = 7 };
     N64cOptions options;
     size_t i;
     int resume_choice;
@@ -3584,12 +3584,13 @@ static void game_tests(void)
     two_player_layout = 0;
     mod_selection = 0;
     open_page(OPT_PAGE_GAME);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 8 && wrap_count == 3 && wrapped[1] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 9 && wrap_count == 3 && wrapped[1] == 80 &&
               label_is(OPT_ROW_ID, "BLOOD COLOR:") &&
               label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
               label_is(OPT_ROW_ID + 2, "3 PLAYER LAYOUT:") &&
               !(on_page(OPT_ROW_ID + GAME_BOT_ROW)->flags & NODE_VISIBLE) &&
               label_is(OPT_ROW_ID + GAME_N64_FRAG_ROW, "FRAG TAG BUG:") &&
+              label_is(OPT_ROW_ID + GAME_N64_FLYOVER_ROW, "FLYOVER RUNNING:") &&
               label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO MOVIE:") &&
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
               row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + 2) &&
@@ -3624,6 +3625,18 @@ static void game_tests(void)
     check(NativeOptions_FragTagBug() == 0 &&
               n64c_native_menu_take(&options) == N64C_DO_FRAG_TAG_BUG &&
               NativeOptions_FragTagBug() == 1, "an accepted Frag Tag request changes the score rule");
+    frame();
+    check(list_at(GAME_N64_FLYOVER_ROW)->widget.count == 2 && !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[0], "OFF") &&
+              !strcmp(list_at(GAME_N64_FLYOVER_ROW)->widget.entries[1], "ON") &&
+              list_at(GAME_N64_FLYOVER_ROW)->selected == 0 && NativeOptions_FlyoverRun() == 0 &&
+              !(on_page(OPT_ROW_ID + GAME_N64_FLYOVER_ROW)->flags & NODE_DISABLED),
+          "Flyover Running starts off so the players stand idle, and is editable");
+    step(list_at(GAME_N64_FLYOVER_ROW), 1);
+    check(n64c_native_menu_take(&options) == N64C_DO_FLYOVER_RUN && options.flyover_run && host.stored.flyover_run &&
+              NativeOptions_FlyoverRun() == 1, "turning Flyover Running on commits through the host and restores the N64 run");
+    step(list_at(GAME_N64_FLYOVER_ROW), 1);
+    check(n64c_native_menu_take(&options) == N64C_DO_FLYOVER_RUN && !options.flyover_run && !host.stored.flyover_run &&
+              NativeOptions_FlyoverRun() == 0, "turning Flyover Running off commits through the host and stands idle again");
     frame();
     check(list_at(GAME_SKIP_INTRO_ROW)->selected == 0 && !strcmp(list_at(GAME_SKIP_INTRO_ROW)->widget.entries[0], "OFF") &&
               !strcmp(list_at(GAME_SKIP_INTRO_ROW)->widget.entries[1], "ON"), "Skip Intro starts off");

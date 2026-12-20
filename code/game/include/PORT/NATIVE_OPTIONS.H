@@ -173,6 +173,8 @@ int Menu_ResolveMatchExitScreen(int screen);
 int NativeOptions_GetBloodColor(void);
 void NativeOptions_SetBloodColor(int value);
 int NativeOptions_FragTagBug(void);
+/* 1 keeps the N64 run in place during the arena intro flyover, 0 (the default) has the players stand idle. */
+int NativeOptions_FlyoverRun(void);
 int NativeOptions_GetTwoPlayerLayout(void);
 void NativeOptions_SetTwoPlayerLayout(int value);
 int NativeOptions_GameMode(void);

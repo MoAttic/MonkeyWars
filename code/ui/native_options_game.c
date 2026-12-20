@@ -142,6 +142,8 @@ static int frag_tag_bug_read(const N64cOptions *options) {
     return !n64c_frag_tag_fix_available() || options->frag_tag_bug;
 }
 static void frag_tag_bug_write(N64cOptions *options, int value) { options->frag_tag_bug = value; }
+static int flyover_run_read(const N64cOptions *options) { return options->flyover_run; }
+static void flyover_run_write(N64cOptions *options, int value) { options->flyover_run = value; }
 static int skip_intro_read(const N64cOptions *options) { return options->skip_intro; }
 static void skip_intro_write(N64cOptions *options, int value) { options->skip_intro = value; }
 static int language_read(const N64cOptions *options) { return options->language; }
@@ -175,7 +177,13 @@ static void three_player_write(N64cOptions *options, int value)
 
 #define GAME_FRAG_OPTION \
     {.kind = ROW_LIST, .section = 2, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
-     .read = frag_tag_bug_read, .write = frag_tag_bug_write}
+     .read = frag_tag_bug_read, .write = frag_tag_bug_write}, \
+    GAME_FLYOVER_OPTION
+
+/* ON restores the N64 run in place while the arena intro camera flies over, OFF has the players stand idle. */
+#define GAME_FLYOVER_OPTION \
+    {.kind = ROW_LIST, .section = 2, .caption = "FLYOVER RUNNING:", .values = k_toggles, .what = N64C_DO_FLYOVER_RUN, \
+     .read = flyover_run_read, .write = flyover_run_write}
 
 #define GAME_SKIP_INTRO_OPTION \
     {.kind = ROW_LIST, .section = 1, .caption = "SKIP INTRO MOVIE:", .values = k_toggles, .what = N64C_DO_SKIP_INTRO, \
@@ -223,6 +231,7 @@ static const OptRow k_game_locale_base_rows[] = {
     GAME_FRAG_OPTION, GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
 };
 #undef GAME_FRAG_OPTION
+#undef GAME_FLYOVER_OPTION
 #undef GAME_BASE_VERSION_OPTION
 #undef GAME_LANGUAGE_OPTION
 #undef GAME_MATCH_ROWS

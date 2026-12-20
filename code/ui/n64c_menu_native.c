@@ -592,6 +592,14 @@ int NativeOptions_FragTagBug(void)
     return enabled;
 }
 
+int NativeOptions_FlyoverRun(void)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const int enabled = n64c_menu_committed.flyover_run != 0;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return enabled;
+}
+
 int n64c_advanced_video_clamp(N64cAdvancedVideoField field, long value)
 {
     if (value <= 0) return 0;

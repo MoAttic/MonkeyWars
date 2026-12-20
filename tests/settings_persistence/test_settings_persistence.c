@@ -663,6 +663,7 @@ static void game_page(void)
     list_row("BASE VERSION:", MOVE_TO, 1, (const char *const[]){"g_baseVersion"}, 1);
     list_row("MOD PACK:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"fs_game"}, 1);
     list_row("FRAG TAG BUG:", MOVE_NEXT, 0, (const char *const[]){"g_fragTagBug"}, 1);
+    list_row("FLYOVER RUNNING:", MOVE_NEXT, 0, (const char *const[]){"g_flyoverRun"}, 1);
     list_row("CENSORED MODELS:", MOVE_NEXT, 0, (const char *const[]){"g_censoredModels"}, 1);
     list_row("CONTROLLER PAK:", MOVE_TO, 0, (const char *const[]){COM_CONTROLLER_PAK}, 1);
     list_row("EXPANSION PAK:", MOVE_NEXT, 0, (const char *const[]){"com_expansionPak"}, 1);

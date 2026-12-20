@@ -16,6 +16,7 @@
 #include "FRONTEND/RESULTS_REFRESHTRIALCATALOGUEWIDGETS.H"
 #include "FRONTEND/RESULTS_LOADTRIALCOMPLETIONFLAGS.H"
 #include "FRONTEND/RESULTS.H"
+#include "ui/n64c_preview_ready.h"
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_trialCatalogueScreen;
 #else
@@ -81,10 +82,11 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
     s32 k;
 
 #if __SIZEOF_POINTER__ > 4
-    if (event == 1 && Menu_IsDispatchingTopScreen() && (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 3|| GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 8 || GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state == 9)) {
+    /* The bust and the arena bay are alive in every state the page has its panels in, not only the settled ones. */
+    if (event == 1 && Menu_IsDispatchingTopScreen() && n64c_trial_preview_drawn(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state)) {
 #else
 #line 71
-    if (event == 1 && Menu_IsDispatchingTopScreen() && (g_trialCatalogueScreen->state == 3|| g_trialCatalogueScreen->state == 8 || g_trialCatalogueScreen->state == 9)) {
+    if (event == 1 && Menu_IsDispatchingTopScreen() && n64c_trial_preview_drawn(g_trialCatalogueScreen->state)) {
 #endif
         g_menuModelFillEnabled = 0;
         g_menuModelFillColor[0] = 255.0f;
@@ -126,11 +128,11 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
                  * waited so its slide in and sound could finish first, which left the arena bay black for a third of a
                  * second after the page showed. The banner and its sound keep the twentieth frame. */
 #if __SIZEOF_POINTER__ > 4
-                if (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames == 0) {
+                if (n64c_trial_preview_arena_due(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->state, GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames)) {
                     Menu_SetOptionsSceneSelection(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection + 601);
                 }
 #else
-                if (g_trialCatalogueScreen->frames == 0) {
+                if (n64c_trial_preview_arena_due(g_trialCatalogueScreen->state, g_trialCatalogueScreen->frames)) {
                     Menu_SetOptionsSceneSelection(g_trialCatalogueScreen->selection + 601);
                 }
 #endif

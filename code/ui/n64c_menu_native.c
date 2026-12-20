@@ -27,6 +27,7 @@ static N64cOutputTopology host_topology; /* the monitors, adapters and playback 
 static int screen_owner = -1;
 static unsigned render_menu_context;
 static int pause_session_active;
+static int pause_bay_open; /* the Pause Bay page is under the page being drawn */
 static int match_running; /* the game's session is in play: reported by n64c_menu_match */
 static int match_level = -1;
 static int game_screen_width, game_screen_height; /* reported by n64c_menu_game_screen */
@@ -314,6 +315,7 @@ void n64c_menu_ed_configure_locked(void)
     screen_owner = -1;
     render_menu_context = 0;
     pause_session_active = 0;
+    pause_bay_open = 0;
     pointer_pause_frame = (N64cMenuRect){0};
     pointer_pak_extend = 0.0f;
     wide_pak_extend = 0.0f;
@@ -861,6 +863,12 @@ void n64c_menu_context_with_owner(unsigned flags, int screen, int owner, int roo
         render_menu_context = flags;
     }
     if (render_menu_context != N64C_MENU_PAUSE) pointer_pause_frame = (N64cMenuRect){0};
+    /* The Pause Bay (the Tabbed options page, owner 22) stays open under the pages and confirmations drawn over it until
+     * the session ends or comes back to its root. */
+    if (!pause_session_active || pause_has_role(owner, N64C_PAUSE_ROOT) || pause_has_role(owner, N64C_PAUSE_UNATTACHED))
+        pause_bay_open = 0;
+    else if (owner == 22)
+        pause_bay_open = 1;
     if (sequence_context == SEQUENCE_BOOTSTRAP) sequence_context = SEQUENCE_INACTIVE;
     n64c_menu_menus = flags;
     n64c_menu_screen_index = screen;
@@ -980,10 +988,15 @@ int n64c_menu_container_kind(void)
 {
     pthread_mutex_lock(&n64c_menu_lock);
     const N64cScreen *screen = n64c_screen_find(screen_owner);
-    const int kind = render_menu_context != 0 && screen &&
-                     screen->backdrop == N64C_BACKDROP_ROCK
-                         ? (int)screen->container
-                         : N64C_SCREEN_CONTAINER_NONE;
+    int kind = render_menu_context != 0 && screen &&
+               screen->backdrop == N64C_BACKDROP_ROCK
+                   ? (int)screen->container
+                   : N64C_SCREEN_CONTAINER_NONE;
+    /* The Quit and Restart confirmations of a pause session are drawn over the Pause Bay: they take its rails and glass,
+     * the Trial Catalog family, instead of a bare rock page with the bay's art loose behind it. */
+    if (kind == N64C_SCREEN_CONTAINER_NONE && pause_session_active && pause_bay_open && render_menu_context != 0 && screen &&
+        screen->backdrop == N64C_BACKDROP_ROCK && screen->pause == N64C_PAUSE_CONFIRM)
+        kind = N64C_SCREEN_CONTAINER_SPLIT_RAIL;
     pthread_mutex_unlock(&n64c_menu_lock);
     return kind;
 }

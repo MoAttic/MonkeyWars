@@ -157,6 +157,8 @@ typedef struct {
     R_MaterialHandle amber_add;
     R_MaterialHandle sheen;
     R_MaterialHandle medallion;
+    R_MaterialHandle band_title;  /* the black band behind the header text, solid at the top */
+    R_MaterialHandle band_footer; /* the black band behind the footer text, solid at the bottom */
     int scan_glass_h;
 } MenuShadeCache;
 
@@ -199,6 +201,18 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         memset(cache, 0, sizeof *cache);
         cache->epoch = epoch;
         cache->backdrop = cache->scan_mul = cache->amber_add = cache->sheen = cache->medallion = R_MATERIAL_NONE;
+        cache->band_title = cache->band_footer = R_MATERIAL_NONE;
+    }
+    if (cache->band_title == R_MATERIAL_NONE || cache->band_footer == R_MATERIAL_NONE) {
+        enum { kBandH = 64 };
+        uint8_t *buf = malloc((size_t)kBandH * 4u);
+        if (buf) {
+            n64c_menu_layout_band_rgba(buf, kBandH, false);
+            cache->band_title = register_procedural_material(1, kBandH, buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
+            n64c_menu_layout_band_rgba(buf, kBandH, true);
+            cache->band_footer = register_procedural_material(1, kBandH, buf, R_BLEND_ALPHA, R_WRAP_CLAMP);
+            free(buf);
+        }
     }
     if (cache->backdrop == R_MATERIAL_NONE) {
         enum { kBg = 128 };
@@ -305,6 +319,8 @@ N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend) {
     present->shade.amber_add = R_MATERIAL_NONE;
     present->shade.sheen = R_MATERIAL_NONE;
     present->shade.medallion = R_MATERIAL_NONE;
+    present->shade.band_title = R_MATERIAL_NONE;
+    present->shade.band_footer = R_MATERIAL_NONE;
     return present;
 }
 
@@ -516,7 +532,10 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N
     if (*emitted)
         return true;
     *emitted = true;
-    const float *g = layout->glass;
+    /* The nine rect page has no glass of its own: its stone is the page, with no scanline glass over it. */
+    if (layout->screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE)
+        return true;
+    const float *g = layout->glass_fill;
     const float tw = layout->target_w, th = layout->target_h;
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if (present->shade.scan_mul != R_MATERIAL_NONE) {
@@ -529,6 +548,20 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N
         R_NativeDraw *add = make_rect_quad(present->shade.amber_add, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f, 1.0f,
                                            white, tw, th);
         if (!add || !add_owned(frame, add))
+            return false;
+    }
+    /* The black bands behind the header and footer text of a split rail page, over the glass and under its text. */
+    const struct {
+        R_MaterialHandle material;
+        const float *rect;
+    } bands[2] = {{present->shade.band_title, layout->title_band}, {present->shade.band_footer, layout->footer_band}};
+    for (int i = 0; i < 2; ++i) {
+        const float *b = bands[i].rect;
+        if (bands[i].material == R_MATERIAL_NONE || !(b[2] > b[0] && b[3] > b[1]))
+            continue;
+        R_NativeDraw *band = make_rect_quad(bands[i].material, b[0], b[1], b[2], b[3], 0.0f, 0.0f, 1.0f, 1.0f, white,
+                                            tw, th);
+        if (!band || !add_owned(frame, band))
             return false;
     }
     return true;
@@ -664,7 +697,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     N64cMenuLayout menu_layout;
     const bool use_container = n64c_menu_layout_solve(&menu_layout, n64c_menu_container_kind(),
                                                       (float)target_width, (float)target_height);
-    if (use_container)
+    if (use_container && menu_layout.screen_kind != N64C_SCREEN_CONTAINER_NINE_PAGE)
         layout_sources_from_list(&menu_layout, list_in);
     if (use_container)
         menu_shade_sync(&present->shade, (double)(menu_layout.glass[3] - menu_layout.glass[1]));
@@ -854,7 +887,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 if (backdrop_end == 0)
                     backdrop_end = frame.count;
             }
-            if (is_rock) {
+            if (is_rock && menu_layout.screen_kind != N64C_SCREEN_CONTAINER_NINE_PAGE) {
                 /* Rev 4 amber CRT glass base tint (n64c_shade_amber_glass): exact rock * (0.52, 0.40, 0.22). */
                 quad.color[0] *= 0.52f;
                 quad.color[1] *= 0.40f;

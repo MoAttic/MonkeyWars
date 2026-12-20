@@ -33,6 +33,20 @@ enum {
     N64C_MENU_ROLE_GLASS_PANEL = 4
 };
 
+/* How far the glass reaches under a rail, as a fraction of that rail's width (the narrow right bezel takes twice it). */
+#define N64C_MENU_GLASS_TUCK 0.05f
+/* The solid black band behind the page header and footer text, and its soft edge, as fractions of the glass height. */
+#define N64C_MENU_BAND_SOLID 0.085f
+#define N64C_MENU_BAND_FADE 0.045f
+#define N64C_MENU_BAND_ALPHA 0.82
+/* A glass sized art piece whose edges lie within this fraction of the glass width of the glass edges is stretched out to
+ * them, so the page's dark panel and its scanlines reach the rails instead of stopping short and leaving an amber strip. */
+#define N64C_MENU_GLASS_SNAP 0.12f
+/* The nine rect page (N64C_SCREEN_CONTAINER_NINE_PAGE): the share of the page's width that each side column keeps at the
+ * cartridge's proportion, and the share of the page an art piece must reach to stretch rather than keep its size. */
+#define N64C_MENU_NINE_SIDE 0.30f
+#define N64C_MENU_NINE_ART 0.25f
+
 /* Solved target pixel rects [x0, y0, x1, y1] derived from N64cContainerLayout. */
 typedef struct {
     bool active;
@@ -41,6 +55,13 @@ typedef struct {
     N64cContainerLayout container;
     float console[4];
     float glass[4];
+    /* The glass as it is filled: the glass tucked N64C_MENU_GLASS_TUCK of a rail under each rail so the amber feeds into
+     * the chrome with no strip of the backdrop between them. The rock and its shading fill this, the item maps use glass. */
+    float glass_fill[4];
+    /* The black bands behind the header and footer text of a split rail page, across the filled glass: the solid part
+     * ends at the band's far edge and N64C_MENU_BAND_FADE of the glass height past it softens into the amber. */
+    float title_band[4];
+    float footer_band[4];
     float left_rail[4];
     float right_rail[4];
     float upper_bay[4];
@@ -90,6 +111,10 @@ bool n64c_menu_layout_preview_frame_box(const N64cMenuLayout *layout, float ref_
 
 /* Procedural Rev 4 RGBA8 texture generators backed directly by n64c_shade.h. */
 void n64c_menu_layout_backdrop_rgba(uint8_t *rgba, int w, int h);
+/* One column of the black band behind the header (from_bottom false: solid at the top, soft at the bottom) or the footer
+ * (from_bottom true: the mirror), h texels tall. The black is opaque to N64C_MENU_BAND_ALPHA and the soft edge takes the
+ * share of the texture that the fade has of band plus fade. */
+void n64c_menu_layout_band_rgba(uint8_t *rgba, int h, bool from_bottom);
 void n64c_menu_layout_scan_mul_rgba(uint8_t *rgba, int h, double glass_h);
 void n64c_menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h);
 void n64c_menu_layout_sheen_rgba(uint8_t *rgba, int w, int h, double dt_phase);

@@ -24,7 +24,10 @@ enum { N64C_BACKDROP_NONE, N64C_BACKDROP_ORIGINAL, N64C_BACKDROP_ROCK };
 enum {
     N64C_SCREEN_CONTAINER_NONE = 0,
     N64C_SCREEN_CONTAINER_SPLIT_RAIL = 1,
-    N64C_SCREEN_CONTAINER_THREE_COLUMN = 2
+    N64C_SCREEN_CONTAINER_THREE_COLUMN = 2,
+    /* A whole 4:3 page (the Controller Pak) stretched to the window as a nine rect: the corner columns keep the
+     * cartridge's proportion, the middle takes the extra width, and the stone fills the window. */
+    N64C_SCREEN_CONTAINER_NINE_PAGE = 3
 };
 
 /* ROOT is the pause menu itself, CONFIRM its Quit and Restart confirmations (both laid out in the pause panel),
@@ -61,6 +64,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
 #define N64C_CN N64C_SCREEN_CONTAINER_NONE
 #define N64C_CS N64C_SCREEN_CONTAINER_SPLIT_RAIL
 #define N64C_CT N64C_SCREEN_CONTAINER_THREE_COLUMN
+#define N64C_CP N64C_SCREEN_CONTAINER_NINE_PAGE
     static const N64cScreen screens[] = {
         {-1, "Pause root before its page attaches", N64C_BACKDROP_NONE, N64C_PAUSE_UNATTACHED, 0, N64C_CN, N64C_ZOOM},
         {0, "Intro and legal", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE, 0, N64C_CN, 0},
@@ -83,7 +87,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {17, "Post match results", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {18, "Results model preview", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
         {19, "Controller Pak and profiles", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE,
-         N64C_NEEDS_DPAD_STICK | N64C_NEEDS_PAK_QUARTERS, N64C_CN, 0},
+         N64C_NEEDS_DPAD_STICK | N64C_NEEDS_PAK_QUARTERS, N64C_CP, 0},
         {20, "Scenario and arena setup", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
         {21, "Match options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {22, "Tabbed options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE,
@@ -95,7 +99,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {26, "Multiplayer player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {27, "Six choice menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {28, "Extra options and cheats", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_RAW_BUTTONS, N64C_CN, 0},
-        {29, "Controller Pak dialog", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_PAK_QUARTERS, N64C_CN, 0},
+        {29, "Controller Pak dialog", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_PAK_QUARTERS, N64C_CP, 0},
         {30, "Trial reset confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {31, "Confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, N64C_CN, N64C_ZOOM},
         {32, "Resident actor preview", N64C_BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, N64C_CN, N64C_ZOOM},
@@ -119,6 +123,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {20031, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
     };
     unsigned i; /* declared apart: the decomp's C89 units read the registry too */
+#undef N64C_CP
 #undef N64C_CT
 #undef N64C_CS
 #undef N64C_CN

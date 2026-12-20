@@ -23,10 +23,10 @@ static void test_rock_contained_in_glass(void)
             float uv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
             Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_ROCK, true, 320.0f, 240.0f, rect, uv),
                        "rock places");
-            /* Rock stays strictly inside layout.glass: zero outer rock slabs bleed to window edges. */
-            Test_Check(near_f(rect[0], l.glass[0], 0.01f) && near_f(rect[1], l.glass[1], 0.01f) &&
-                           near_f(rect[2], l.glass[2], 0.01f) && near_f(rect[3], l.glass[3], 0.01f),
-                       "rock lands strictly inside glass");
+            /* Rock fills the glass tucked under the rails: zero outer rock slabs bleed to window edges. */
+            Test_Check(near_f(rect[0], l.glass_fill[0], 0.01f) && near_f(rect[1], l.glass_fill[1], 0.01f) &&
+                           near_f(rect[2], l.glass_fill[2], 0.01f) && near_f(rect[3], l.glass_fill[3], 0.01f),
+                       "rock lands on the filled glass");
             Test_Check(rect[0] > 0.0f && rect[2] < shapes[s][0], "rock never bleeds to outer window left/right");
             Test_Check(uv[0] >= -1e-4f && uv[2] <= 1.0001f && uv[1] >= -1e-4f && uv[3] <= 1.0001f &&
                            uv[2] > uv[0] && uv[3] > uv[1],
@@ -177,8 +177,8 @@ static void test_glass_rows_fill_the_glass(void)
                    "scanline rows place");
         Test_Check(near_f(top[1], l.glass[1], 0.01f) && near_f(bottom[3], l.glass[3], 0.01f),
                    "the first and last scanline rows reach the top and bottom of the glass");
-        Test_Check(near_f(top[0], l.glass[0], 0.01f) && near_f(top[2], l.glass[2], 0.01f),
-                   "a scanline row spans the glass edge to edge and stops at the rails");
+        Test_Check(near_f(top[0], l.glass_fill[0], 0.01f) && near_f(top[2], l.glass_fill[2], 0.01f),
+                   "a scanline row spans the filled glass edge to edge and ends under the rails");
     }
 }
 
@@ -229,6 +229,171 @@ static void test_player_stats_footer_and_trophy(void)
                    near_f(y0, land.lower_bay[1], 0.5f) && near_f(y1, land.lower_bay[3], 0.5f),
                "the lower bay preview lands on the solved lower bay");
     Test_Check(x1 <= land.left_rail[2], "the trophy never crosses the divider into the glass");
+}
+
+/* The amber feeds flush into the chrome: the filled glass reaches under each rail by its tuck, never past the console, and
+ * the portrait stack, which has no rails beside the glass, keeps its glass. */
+static void test_glass_tucks_under_the_rails(void)
+{
+    const int kinds[] = {N64C_SCREEN_CONTAINER_SPLIT_RAIL, N64C_SCREEN_CONTAINER_THREE_COLUMN};
+    const float shapes[][2] = {{1920, 1080}, {1440, 1080}, {2560, 1080}, {3840, 540}, {7680, 4320}};
+    for (size_t k = 0; k < 2; ++k) {
+        for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; ++s) {
+            N64cMenuLayout l;
+            Test_Check(n64c_menu_layout_solve(&l, kinds[k], shapes[s][0], shapes[s][1]), "solves");
+            const float rail_w = l.left_rail[2] - l.left_rail[0];
+            Test_Check(near_f(l.glass_fill[0], l.glass[0] - rail_w * N64C_MENU_GLASS_TUCK, 0.01f) &&
+                           l.glass_fill[0] < l.glass[0] && l.glass_fill[0] >= l.console[0] - 0.01f,
+                       "the glass reaches under the left rail by its tuck");
+            Test_Check(l.glass_fill[2] > l.glass[2] && l.glass_fill[2] <= l.console[2] + 0.01f,
+                       "the glass reaches under the right rail or bezel");
+            Test_Check(near_f(l.glass_fill[1], l.glass[1], 0.01f) && near_f(l.glass_fill[3], l.glass[3], 0.01f),
+                       "the tuck changes no row of the glass");
+        }
+    }
+    N64cMenuLayout port;
+    Test_Check(n64c_menu_layout_solve(&port, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 400, 1422), "portrait solves");
+    Test_Check(near_f(port.glass_fill[0], port.glass[0], 0.01f) && near_f(port.glass_fill[2], port.glass[2], 0.01f),
+               "the portrait glass has no rail to tuck under");
+}
+
+/* A piece that nearly spans the glass (the dark panel with its margin of amber, a row with a gap) is stretched out to the
+ * filled glass edges, so no strip of amber stands between it and a rail. A piece that is not near the span keeps its
+ * place. */
+static void test_near_span_pieces_reach_the_rails(void)
+{
+    N64cMenuLayout l;
+    Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920.0f, 1080.0f), "solves");
+    const float gw = (l.src_right[0] - l.src_left[2]) * k_ref_w;
+    const float x0 = l.src_left[2] * k_ref_w, x1 = l.src_right[0] * k_ref_w;
+    float panel[4] = {x0 + gw * 0.07f, surf_y(N64C_DESIGN_ROCK_Y), x1 - gw * 0.07f, surf_y(N64C_DESIGN_ROCK_Y + 60)};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, panel, NULL),
+               "a nearly spanning panel places");
+    Test_Check(near_f(panel[0], l.glass_fill[0], 0.01f) && near_f(panel[2], l.glass_fill[2], 0.01f),
+               "a panel that stops short of the rails by a margin reaches both of them");
+    float small[4] = {x0 + gw * 0.30f, surf_y(N64C_DESIGN_ROCK_Y + 20), x1 - gw * 0.30f, surf_y(N64C_DESIGN_ROCK_Y + 60)};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, small, NULL),
+               "a narrower piece places");
+    Test_Check(small[0] > l.glass[0] + 0.1f * (l.glass[2] - l.glass[0]) && small[2] < l.glass[2],
+               "a piece well inside the glass keeps its place and is not stretched to the rails");
+}
+
+/* The header and footer text sit on black bands across the filled glass, as the cartridge's frames do. */
+static void test_header_and_footer_bands(void)
+{
+    const float shapes[][2] = {{1920, 1080}, {1440, 1080}, {2560, 1080}, {3840, 540}, {400, 1422}};
+    for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; ++s) {
+        N64cMenuLayout l;
+        Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_SPLIT_RAIL, shapes[s][0], shapes[s][1]), "solves");
+        const float gh = l.glass[3] - l.glass[1];
+        const float band = gh * (N64C_MENU_BAND_SOLID + N64C_MENU_BAND_FADE);
+        Test_Check(near_f(l.title_band[1], l.glass[1], 0.01f) && near_f(l.title_band[3] - l.title_band[1], band, 0.05f),
+                   "the header band starts at the top of the glass");
+        Test_Check(near_f(l.footer_band[3], l.glass[3], 0.01f) && near_f(l.footer_band[3] - l.footer_band[1], band, 0.05f),
+                   "the footer band ends at the bottom of the glass");
+        Test_Check(near_f(l.title_band[0], l.glass_fill[0], 0.01f) && near_f(l.footer_band[2], l.glass_fill[2], 0.01f),
+                   "both bands run across the filled glass");
+        Test_Check(l.title_band[3] < l.footer_band[1], "the two bands never meet");
+    }
+    N64cMenuLayout three, nine;
+    Test_Check(n64c_menu_layout_solve(&three, N64C_SCREEN_CONTAINER_THREE_COLUMN, 1920, 1080), "three column solves");
+    Test_Check(!(three.title_band[3] > three.title_band[1]) && !(three.footer_band[3] > three.footer_band[1]),
+               "a three column page has no header or footer band");
+    Test_Check(n64c_menu_layout_solve(&nine, N64C_SCREEN_CONTAINER_NINE_PAGE, 1920, 1080), "nine page solves");
+    Test_Check(!(nine.title_band[3] > nine.title_band[1]), "the nine rect page has no band");
+
+    uint8_t title[64 * 4], footer[64 * 4];
+    n64c_menu_layout_band_rgba(title, 64, false);
+    n64c_menu_layout_band_rgba(footer, 64, true);
+    Test_Check(title[0] == 0 && title[1] == 0 && title[2] == 0 && title[3] >= 205 && title[3] <= 212,
+               "the header band is black at 0.82 alpha where it is solid");
+    Test_Check(title[63 * 4 + 3] <= 4, "the header band softens to clear at its far edge");
+    int mirrored = 1, monotone = 1;
+    for (int i = 0; i < 64; ++i) {
+        mirrored &= title[i * 4 + 3] == footer[(63 - i) * 4 + 3];
+        if (i > 0) monotone &= title[i * 4 + 3] <= title[(i - 1) * 4 + 3];
+    }
+    Test_Check(mirrored, "the footer band is the header band turned over");
+    Test_Check(monotone, "the soft edge never brightens again");
+    Test_Check(title[(int)(64 * (N64C_MENU_BAND_SOLID / (N64C_MENU_BAND_SOLID + N64C_MENU_BAND_FADE))) * 4 - 4 + 3] ==
+                   title[3],
+               "the band is flat through its solid part");
+}
+
+/* The Controller Pak page as a nine rect: it fills the window, the side columns keep the cartridge's proportion, only the
+ * middle takes the extra width, and no glyph is ever stretched. */
+static void test_nine_rect_page(void)
+{
+    N64cMenuLayout l;
+    Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_NINE_PAGE, 1920.0f, 1080.0f), "16:9 nine page solves");
+    Test_Check(near_f(l.glass_fill[2], 1920.0f, 0.01f) && near_f(l.glass_fill[3], 1080.0f, 0.01f) &&
+                   near_f(l.glass_fill[0], 0.0f, 0.01f),
+               "the page's stone is the whole window");
+    const float s = 1080.0f / k_ref_h;
+    float wood[4] = {0.0f, 0.0f, k_ref_w, k_ref_h};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, wood, NULL),
+               "the whole page places");
+    Test_Check(near_f(wood[0], 0.0f, 0.01f) && near_f(wood[2], 1920.0f, 0.01f) && near_f(wood[1], 0.0f, 0.01f) &&
+                   near_f(wood[3], 1080.0f, 0.01f),
+               "a piece the size of the page fills the window to every edge");
+    float left_col[4] = {0.0f, 0.0f, k_ref_w * N64C_MENU_NINE_SIDE, k_ref_h};
+    float right_col[4] = {k_ref_w * (1.0f - N64C_MENU_NINE_SIDE), 0.0f, k_ref_w, k_ref_h};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, left_col, NULL) &&
+                   n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, right_col, NULL),
+               "the side columns place");
+    Test_Check(near_f(left_col[2] - left_col[0], k_ref_w * N64C_MENU_NINE_SIDE * s, 0.5f) &&
+                   near_f(right_col[2] - right_col[0], k_ref_w * N64C_MENU_NINE_SIDE * s, 0.5f),
+               "each side column keeps the cartridge's proportion at the window's height");
+    Test_Check(near_f(left_col[0], 0.0f, 0.01f) && near_f(right_col[2], 1920.0f, 0.01f),
+               "the side columns sit on the window edges");
+    float mid[4] = {k_ref_w * N64C_MENU_NINE_SIDE, 0.0f, k_ref_w * (1.0f - N64C_MENU_NINE_SIDE), k_ref_h};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, mid, NULL),
+               "the middle column places");
+    Test_Check(near_f(mid[0], left_col[2], 0.5f) && near_f(mid[2], right_col[0], 0.5f) &&
+                   mid[2] - mid[0] > k_ref_w * (1.0f - 2.0f * N64C_MENU_NINE_SIDE) * s * 1.5f,
+               "the middle takes the extra width and meets both side columns with no gap");
+    /* A glyph keeps its size and its centre goes where the middle's map puts it. */
+    float glyph[4] = {k_ref_w * 0.5f - 4.0f, 100.0f, k_ref_w * 0.5f + 4.0f, 112.0f};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, glyph, NULL),
+               "a glyph places");
+    Test_Check(near_f(glyph[2] - glyph[0], 8.0f * s, 0.01f) && near_f(glyph[3] - glyph[1], 12.0f * s, 0.01f),
+               "a glyph is scaled with the page and never stretched");
+    Test_Check(near_f((glyph[0] + glyph[2]) * 0.5f, 960.0f, 0.5f), "the middle's glyph stays centred on the window");
+    float left_glyph[4] = {20.0f, 100.0f, 28.0f, 112.0f};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, left_glyph, NULL) &&
+                   near_f((left_glyph[0] + left_glyph[2]) * 0.5f, 24.0f * s, 0.01f),
+               "a glyph in a side column keeps its place in that column");
+    /* The stone covers the window. */
+    float rock[4] = {0.0f, 0.0f, k_ref_w, k_ref_h}, uv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_ROCK, true, k_ref_w, k_ref_h, rock, uv) &&
+                   near_f(rock[0], 0.0f, 0.01f) && near_f(rock[2], 1920.0f, 0.01f) && near_f(rock[3], 1080.0f, 0.01f),
+               "the stone covers the whole window");
+    /* A rail is never drawn on this page. */
+    float rail[4] = {2.0f, 2.0f, 100.0f, 200.0f};
+    Test_Check(!n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_RAIL_LEFT, false, k_ref_w, k_ref_h, rail, NULL),
+               "the nine rect page has no rail art");
+
+    /* A window as narrow as 4:3 or narrower keeps the page whole at one scale, centred. */
+    N64cMenuLayout sq;
+    Test_Check(n64c_menu_layout_solve(&sq, N64C_SCREEN_CONTAINER_NINE_PAGE, 1024.0f, 1024.0f), "1:1 nine page solves");
+    float page[4] = {0.0f, 0.0f, k_ref_w, k_ref_h};
+    Test_Check(n64c_menu_layout_place_2d(&sq, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, page, NULL),
+               "the whole page places in a square window");
+    Test_Check(near_f(page[2] - page[0], 1024.0f, 0.5f) && near_f(page[3] - page[1], 768.0f, 0.5f) &&
+                   near_f(page[1], 128.0f, 0.5f),
+               "a narrow window keeps the page's shape, centred, with no stretch");
+    /* Every shape solves and keeps a whole page inside the window. */
+    const float shapes[][2] = {{1440, 1080}, {2560, 1080}, {3840, 540}, {400, 1422}, {7680, 4320}, {100000, 56250}};
+    for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
+        N64cMenuLayout o;
+        float whole[4] = {0.0f, 0.0f, k_ref_w, k_ref_h};
+        Test_Check(n64c_menu_layout_solve(&o, N64C_SCREEN_CONTAINER_NINE_PAGE, shapes[i][0], shapes[i][1]) &&
+                       n64c_menu_layout_place_2d(&o, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, whole, NULL),
+                   "the nine rect page places at every window shape");
+        Test_Check(whole[0] >= 0.0f && whole[2] <= shapes[i][0] + 0.01f && whole[1] >= 0.0f &&
+                       whole[3] <= shapes[i][1] + 0.01f && whole[2] > whole[0] && whole[3] > whole[1],
+                   "the nine rect page stays inside the window");
+    }
 }
 
 static void test_procedural_shaders(void)
@@ -283,6 +448,10 @@ int main(void)
     test_sources_from_the_frame();
     test_glass_rows_fill_the_glass();
     test_glass_strip_straddles_the_rail_edge();
+    test_glass_tucks_under_the_rails();
+    test_near_span_pieces_reach_the_rails();
+    test_header_and_footer_bands();
+    test_nine_rect_page();
     test_player_stats_footer_and_trophy();
     test_procedural_shaders();
     test_refusals();

@@ -168,6 +168,25 @@ static void presentation_report_tracks_screen_owner(void)
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 10, 1);
     Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_SPLIT_RAIL,
                "Trial Catalog (owner 10) reports split-rail container");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 19, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NINE_PAGE,
+               "the Controller Pak page (owner 19) stretches to the window as a nine rect");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 29, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NINE_PAGE,
+               "the Controller Pak dialog (owner 29) stretches the same way");
+    /* A confirmation drawn over the Pause Bay takes the bay's rails and glass; one over the pause root does not. */
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 31, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
+               "the Quit confirmation over the pause root is not a console page");
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 22, 1);
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 31, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_SPLIT_RAIL,
+               "the Quit confirmation over the Pause Bay is in the Trial Catalog's split rail family");
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 1, 1);
+    n64c_menu_context_with_owner(N64C_MENU_PAUSE, 0, 31, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
+               "returning to the pause root closes the Pause Bay family");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 1);
     Test_Check(n64c_menu_rock_backdrop() && n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
                "Main Menu (owner 3) is a full screen rock page with no console container");

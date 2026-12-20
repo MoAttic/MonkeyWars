@@ -53,6 +53,31 @@ static void design_sources(int screen_kind, float left[4], float right[4], float
     rows[1] = (float)(N64C_DESIGN_ROCK_Y + N64C_DESIGN_ROCK_H) / mh;
 }
 
+/* The glass tucked under the rails and the header and footer bands across it. A portrait stack has no rails beside the
+ * glass, so it keeps its glass and only gains the bands. */
+static void solve_glass_fill(N64cMenuLayout *l)
+{
+    memcpy(l->glass_fill, l->glass, sizeof l->glass_fill);
+    if (!l->container.portrait) {
+        const bool three = l->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN;
+        if (rect_px_valid(l->left_rail))
+            l->glass_fill[0] -= (l->left_rail[2] - l->left_rail[0]) * N64C_MENU_GLASS_TUCK;
+        if (rect_px_valid(l->right_rail))
+            l->glass_fill[2] += (l->right_rail[2] - l->right_rail[0]) * N64C_MENU_GLASS_TUCK * (three ? 1.0f : 2.0f);
+        if (l->glass_fill[0] < l->console[0]) l->glass_fill[0] = l->console[0];
+        if (l->glass_fill[2] > l->console[2]) l->glass_fill[2] = l->console[2];
+    }
+    const float gh = l->glass[3] - l->glass[1];
+    if (!(gh > 0.0f) || l->screen_kind != N64C_SCREEN_CONTAINER_SPLIT_RAIL) return;
+    const float solid = gh * N64C_MENU_BAND_SOLID, fade = gh * N64C_MENU_BAND_FADE;
+    l->title_band[0] = l->footer_band[0] = l->glass_fill[0];
+    l->title_band[2] = l->footer_band[2] = l->glass_fill[2];
+    l->title_band[1] = l->glass[1];
+    l->title_band[3] = l->glass[1] + solid + fade;
+    l->footer_band[1] = l->glass[3] - solid - fade;
+    l->footer_band[3] = l->glass[3];
+}
+
 bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, float target_w, float target_h)
 {
     if (!out) return false;
@@ -60,6 +85,17 @@ bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, floa
     if (screen_container_kind == N64C_SCREEN_CONTAINER_NONE || !(target_w > 0.0f) || !(target_h > 0.0f) ||
         !isfinite(target_w) || !isfinite(target_h))
         return false;
+    if (screen_container_kind == N64C_SCREEN_CONTAINER_NINE_PAGE) {
+        /* No rails and no glass of its own: the page takes the whole window, and every item is mapped by the nine rect. */
+        out->container.valid = true;
+        out->active = true;
+        out->screen_kind = screen_container_kind;
+        out->target_w = target_w;
+        out->target_h = target_h;
+        out->console[2] = out->glass[2] = out->glass_fill[2] = target_w;
+        out->console[3] = out->glass[3] = out->glass_fill[3] = target_h;
+        return true;
+    }
     N64cContainerKind kind;
     switch (screen_container_kind) {
     case N64C_SCREEN_CONTAINER_SPLIT_RAIL: kind = N64C_CONTAINER_SPLIT_RAIL; break;
@@ -82,6 +118,7 @@ bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, floa
     rect_to_px(out->container.right_lower_bay, target_w, target_h, out->right_lower_bay);
     rect_to_px(out->container.medallion_bar, target_w, target_h, out->medallion_bar);
     design_sources(screen_container_kind, out->src_left, out->src_right, out->src_glass_rows);
+    solve_glass_fill(out);
     return true;
 }
 
@@ -280,13 +317,15 @@ static bool place_landscape(const N64cMenuLayout *l, int role, float ref_w, floa
         px[1] = right_y(l, &m, f[1]);
         px[3] = right_y(l, &m, f[3]);
         box = l->right_rail;
-    } else if (f[0] <= L[2] && f[2] >= R[0]) {
-        /* Spans the whole glass (the scanline rows): stretched across it and down it, cut at its edges. */
-        px[0] = console_x(l, &m, f[0]);
-        px[2] = console_x(l, &m, f[2]);
+    } else if (f[0] <= L[2] + (R[0] - L[2]) * N64C_MENU_GLASS_SNAP &&
+               f[2] >= R[0] - (R[0] - L[2]) * N64C_MENU_GLASS_SNAP) {
+        /* Spans the glass, or all but a margin of it (the scanline rows, the dark panel): stretched down it and out to
+         * the filled glass edges on both sides, so no strip of amber is left between the piece and a rail. */
+        px[0] = l->glass_fill[0];
+        px[2] = l->glass_fill[2];
         px[1] = glass_y(l, &m, f[1]);
         px[3] = glass_y(l, &m, f[3]);
-        box = l->glass;
+        box = l->glass_fill;
     } else {
         /* Glass foreground (text, medals, the circuit tree): one unstretched map at the rail's scale about the glass
          * centre, so a line of glyphs keeps its spacing and the content sits centred in a glass of any width. */
@@ -321,6 +360,52 @@ static bool place_portrait(const N64cMenuLayout *layout, int role, float ref_w, 
     return map_fit(src_glass, layout->glass, 0.5f, rect, uv);
 }
 
+/* The nine rect page. Vertically the page fills the window at one scale s (the window's height over the page's). Across,
+ * a window no wider than the page's own shape keeps the page whole at that scale and centred. A wider one keeps the two
+ * side columns (N64C_MENU_NINE_SIDE of the page each) at s and gives all the extra width to the middle column, so the
+ * wood, the grey bar and the stripes reach both window edges while the side art keeps its proportion. A piece that is
+ * art (reaches N64C_MENU_NINE_ART of the page across or down) has both edges mapped, so it stretches with its column. Any
+ * smaller piece (a glyph, an icon, a cursor) has its centre mapped and keeps its size, so no text is ever stretched. */
+static float nine_x(const N64cMenuLayout *l, float ref_w, float ref_h, float x)
+{
+    const float tw = l->target_w, th = l->target_h;
+    float s = th / ref_h;
+    if (tw <= ref_w * s * 1.0001f) {
+        s = tw / ref_w < th / ref_h ? tw / ref_w : th / ref_h;
+        return (tw - ref_w * s) * 0.5f + x * s;
+    }
+    const float side = ref_w * N64C_MENU_NINE_SIDE;
+    if (x <= side) return x * s;
+    if (x >= ref_w - side) return tw - (ref_w - x) * s;
+    const float mid_px = tw - 2.0f * side * s, mid_ref = ref_w - 2.0f * side;
+    return side * s + (x - side) * mid_px / mid_ref;
+}
+
+static bool place_nine(const N64cMenuLayout *l, float ref_w, float ref_h, float rect[4], float uv[4])
+{
+    const float tw = l->target_w, th = l->target_h;
+    float s = th / ref_h;
+    float oy = 0.0f;
+    if (tw <= ref_w * s * 1.0001f) {
+        s = tw / ref_w < th / ref_h ? tw / ref_w : th / ref_h;
+        oy = (th - ref_h * s) * 0.5f;
+    }
+    const float rw = rect[2] - rect[0], rh = rect[3] - rect[1];
+    float px[4];
+    if (rw >= ref_w * N64C_MENU_NINE_ART || rh >= ref_h * N64C_MENU_NINE_ART) {
+        px[0] = nine_x(l, ref_w, ref_h, rect[0]);
+        px[2] = nine_x(l, ref_w, ref_h, rect[2]);
+    } else {
+        const float cx = nine_x(l, ref_w, ref_h, (rect[0] + rect[2]) * 0.5f);
+        px[0] = cx - rw * s * 0.5f;
+        px[2] = cx + rw * s * 0.5f;
+    }
+    px[1] = oy + rect[1] * s;
+    px[3] = oy + rect[3] * s;
+    const float window[4] = {0.0f, 0.0f, tw, th};
+    return clip_placed(window, px, rect, uv);
+}
+
 bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
                                float rect[4], float uv[4])
 {
@@ -328,12 +413,13 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
     const float rw = rect[2] - rect[0], rh = rect[3] - rect[1];
     if (!(rw > 0.0f) || !(rh > 0.0f)) return false;
 
-    /* The healed rock backdrop fills the glass with aspect-preserving cover UVs. */
+    /* The healed rock backdrop fills the glass (tucked under the rails) with aspect-preserving cover UVs. */
     if (role == N64C_MENU_ROLE_ROCK || is_backdrop) {
-        if (!rect_px_valid(layout->glass)) return false;
-        cover_rect(layout->glass, rw / rh, rect, uv);
+        if (!rect_px_valid(layout->glass_fill)) return false;
+        cover_rect(layout->glass_fill, rw / rh, rect, uv);
         return true;
     }
+    if (layout->screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE) return place_nine(layout, ref_w, ref_h, rect, uv);
     /* The rail art is the rail rect on landscape and hides on portrait. */
     if (role == N64C_MENU_ROLE_RAIL_LEFT || role == N64C_MENU_ROLE_RAIL_RIGHT) {
         const float *rail = role == N64C_MENU_ROLE_RAIL_LEFT ? layout->left_rail : layout->right_rail;
@@ -416,6 +502,24 @@ void n64c_menu_layout_backdrop_rgba(uint8_t *rgba, int w, int h)
             p[2] = to_u8(rgb[2]);
             p[3] = 255;
         }
+    }
+}
+
+void n64c_menu_layout_band_rgba(uint8_t *rgba, int h, bool from_bottom)
+{
+    if (!rgba || h <= 0) return;
+    const double solid = (double)N64C_MENU_BAND_SOLID / ((double)N64C_MENU_BAND_SOLID + (double)N64C_MENU_BAND_FADE);
+    for (int y = 0; y < h; ++y) {
+        double v = ((double)y + 0.5) / (double)h;
+        if (from_bottom) v = 1.0 - v;
+        double a = N64C_MENU_BAND_ALPHA;
+        if (v > solid) {
+            const double t = (v - solid) / (1.0 - solid);
+            a *= 1.0 - t * t * (3.0 - 2.0 * t); /* smoothstep out */
+        }
+        uint8_t *p = rgba + (size_t)y * 4u;
+        p[0] = p[1] = p[2] = 0;
+        p[3] = to_u8(a);
     }
 }
 

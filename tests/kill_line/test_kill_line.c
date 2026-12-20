@@ -350,8 +350,7 @@ static void check_partner_status_lines(void)
         "Eclat\xe9 par %s.",
         "%s vous a pulv\xe9ris\xe9.",
         "%s vous a lamin\xe9.",
-        "%s vous a \xe9"
-        "cras\xe9.",
+        ("%s vous a \xe9" "cras\xe9."),
         "Pilonn\xe9 par %s.",
         "Claquez %s",
         /* Italian (EU / EU-X) */

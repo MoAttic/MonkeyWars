@@ -199,7 +199,7 @@ void Menu_DrawPauseBayModel(void) {
 #if __SIZEOF_POINTER__ > 4
         R_InterpGlobalRecord((uint64_t)(uintptr_t)s_bay_proj, R_INTERP_CAMERA_PROJ, 0,
                              (uint64_t)0x50415553u, (uintptr_t)s_bay_proj,
-                             &proj[0][0], R_INTERP_FLAG_SNAP);
+                             (const float *)proj, R_INTERP_FLAG_SNAP);
 #endif
         for (i = 0; i < 16; i++) {
             view->camera.m[i] = (i % 5 == 0) ? 1.0f : 0.0f;

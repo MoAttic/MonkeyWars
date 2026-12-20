@@ -594,7 +594,7 @@ void Widget_FlushTextBatches(void) {
 #endif
                 }
 #if __SIZEOF_POINTER__ > 4
-                ((TextSprite *)n64c_guest_postinc(&(batch->cursor), (long)sizeof(TextSprite)));
+                (void)n64c_guest_postinc(&(batch->cursor), (long)sizeof(TextSprite));
 #else
 #line 192
                 batch->cursor++;

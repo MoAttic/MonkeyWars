@@ -13,7 +13,7 @@ set(achieve_src "${root}/code/game/src/ACHIEVE/RESULTS/ACHIEVE_CREATERESULTSSCRE
 
 set_source_files_properties("${scene_src}" "${heading_src}" "${achieve_src}" PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-Wno-discarded-array-qualifiers;-Wno-stringop-overflow;-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;$<$<C_COMPILER_ID:GNU>:-Wno-discarded-array-qualifiers;-Wno-stringop-overflow>;-include;${root}/shim/boot/native.h")
 set_source_files_properties(test_results_goal_guest64.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 

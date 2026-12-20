@@ -78,7 +78,7 @@ fi
 for tool in clang clang++ ld.lld llvm-ar llvm-ranlib; do
     command -v "$tool" > /dev/null 2>&1 || { echo "ci: $tool is not on PATH, run tools/ci/install-llvm.sh" >&2; exit 1; }
 done
-cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON-DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
+cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"
 # Layer 2 slice tests (graphics, fps, audio, menus) leave the unit label. They run under --full, and when the

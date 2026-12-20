@@ -13,7 +13,7 @@ set(game_sources
 )
 set_source_files_properties(${game_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
-    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-Wno-discarded-array-qualifiers;-Wno-stringop-overflow;-include;${root}/shim/boot/native.h")
+    COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;$<$<C_COMPILER_ID:GNU>:-Wno-discarded-array-qualifiers;-Wno-stringop-overflow>;-include;${root}/shim/boot/native.h")
 set_source_files_properties(test_frontend_string_table64.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 

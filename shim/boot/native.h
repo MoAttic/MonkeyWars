@@ -25,6 +25,15 @@
  *   GUEST_PAD(size)             the padding that reaches a recorded offset
  *   GUEST_LAYOUT(check)         a size or offset check that states the 32 bit layout */
 #if __SIZEOF_POINTER__ > 4
+#if defined(__clang__)
+/* Generated 64-bit guest pointer rewrites and N64 decomp struct-offset indexing in guest64 unit tests. */
+#pragma clang diagnostic ignored "-Wunused-value"
+#pragma clang diagnostic ignored "-Warray-bounds"
+#pragma clang diagnostic ignored "-Wstring-plus-int"
+#pragma clang diagnostic ignored "-Wshift-negative-value"
+#pragma clang diagnostic ignored "-Wtautological-compare"
+#pragma clang diagnostic ignored "-Wparentheses-equality"
+#endif
 #ifndef N64C_GUEST_PTR_TYPE_DEFINED
 #define N64C_GUEST_PTR_TYPE_DEFINED
 typedef struct N64cGuestPtr {

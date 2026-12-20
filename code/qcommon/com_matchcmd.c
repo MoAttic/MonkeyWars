@@ -140,6 +140,34 @@ static void weapons_command(void *context, const Com_Command *command) {
     else
         (void)commit(console, "weapons", &work);
 }
+/* A pending spec number: views and skill, no cross field rule beyond Validate. */
+static void number_command(Com_MatchConsole *console, const Com_Command *command, const char *name, const char *usage,
+                           Com_MatchField field, int current) {
+    bool query;
+    const char *value = single(console, command, usage, &query);
+    if (query) {
+        say(console, "%s: %d", name, current);
+        return;
+    }
+    char err[COM_COMMAND_TEXT - 32];
+    Com_MatchSpec work = console->spec;
+    if (!value)
+        return;
+    if (!Com_MatchSpecSet(&work, field, value, err, sizeof err))
+        say(console, "%s: %s", name, err);
+    else
+        (void)commit(console, name, &work);
+}
+static void views_command(void *context, const Com_Command *command) {
+    Com_MatchConsole *console = context;
+    number_command(console, command, "views", "views <0 to 4 split screen views of a demo>", COM_MATCH_FIELD_VIEWPORTS,
+                   console->spec.viewports);
+}
+static void skill_command(void *context, const Com_Command *command) {
+    Com_MatchConsole *console = context;
+    number_command(console, command, "skill", "skill <0 easiest to 4 hardest bot rank>", COM_MATCH_FIELD_DIFFICULTY,
+                   console->spec.difficulty);
+}
 static void demo_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
@@ -182,6 +210,8 @@ static const struct {
     {"players", "players <0 to 4>: set the human seats, bots fill the rest", players_command},
     {"bots", "bots <n>: set the bot count (a demo seats 2 to 4)", bots_command},
     {"weapons", "weapons <weapon,...>: pin one weapon per seat, - for the cartridge's own", weapons_command},
+    {"views", "views <0 to 4>: set the split screen views of a bots only demo, 0 keeps the cartridge's draw", views_command},
+    {"skill", "skill <0 to 4>: set the bot rank, 0 easiest and 4 hardest", skill_command},
     {"demo", "demo [index 0 to 11]: start the bots only demo", demo_command},
     {"matchspec", "matchspec: print the pending match seed", matchspec_command},
 };

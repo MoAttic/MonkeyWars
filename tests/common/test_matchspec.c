@@ -5,6 +5,7 @@
 #include "sys/n64/match_bridge.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -283,12 +284,12 @@ static void console(void) {
     Com_MatchConsole console;
     Starts starts = {0};
     Test_Check(Com_MatchConsoleInit(&console, &common, fake_start, &starts), "console registers");
-    Test_Check(common.commands.count == 7 && Com_CommandCompleteCount(&common.commands, "m") == 3 &&
-                   Com_CommandCompleteCount(&common.commands, "") == 7 &&
+    Test_Check(common.commands.count == 9 && Com_CommandCompleteCount(&common.commands, "m") == 3 &&
+                   Com_CommandCompleteCount(&common.commands, "") == 9 &&
                    strstr(Com_CommandHelp(&common.commands, "demo"), "demo"),
                "its commands complete and carry help");
     Com_MatchConsole second;
-    Test_Check(!Com_MatchConsoleInit(&second, &common, NULL, NULL) && common.commands.count == 7,
+    Test_Check(!Com_MatchConsoleInit(&second, &common, NULL, NULL) && common.commands.count == 9,
                "a second console is refused and registers nothing");
 
     line(&common, "map hopeless");
@@ -317,6 +318,28 @@ static void console(void) {
     Test_Check(starts.starts == 2 && starts.last.players == 0 && starts.last.bots == 4 && starts.last.map == 27 &&
                    starts.last.weapons[2] == 21 && console.spec.players == 3,
                "demo runs the pending seed as a demo and leaves the pending spec alone");
+    for (int views = 1; views <= 4; ++views) {
+        char text[16];
+        snprintf(text, sizeof text, "views %d", views);
+        line(&common, text);
+        Test_Check(console.spec.viewports == views, "views sets one to four demo views");
+        line(&common, "demo 1");
+        Test_Check(starts.last.players == 0 && starts.last.viewports == 0, "a numbered demo is the cartridge's own draw");
+        line(&common, "demo");
+        Test_Check(starts.last.players == 0 && starts.last.viewports == views, "a pending demo carries the views");
+    }
+    line(&common, "views");
+    Test_Check(!strcmp(last_line(&common), "views: 4"), "views answers");
+    line(&common, "views 5");
+    Test_Check(strstr(last_line(&common), "viewports take 0 to 4") && console.spec.viewports == 4, "views out of range");
+    line(&common, "skill 4");
+    Test_Check(console.spec.difficulty == 4, "skill sets the bot rank");
+    line(&common, "skill");
+    Test_Check(!strcmp(last_line(&common), "skill: 4"), "skill answers");
+    line(&common, "skill hard");
+    Test_Check(strstr(last_line(&common), "skill:") && console.spec.difficulty == 4, "a bad skill changes nothing");
+    line(&common, "views 0");
+    starts.starts = 2;
     line(&common, "demo 5");
     Test_Check(starts.starts == 3 && starts.last.map == 3 && starts.last.bots == 3 && starts.last.players == 0,
                "demo 5 is the cartridge's 3 bot Grim Retreat demo");

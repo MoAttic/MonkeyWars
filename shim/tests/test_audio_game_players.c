@@ -256,6 +256,31 @@ static void music(GuestBank *guest)
     assert(!rw_audio_csp_state(&player));
 }
 
+/* The game sets a sequence while its pager still fills the pack: the bytes read then are the pager's blank fill, and
+ * the song opens when it plays, from the bytes the pager has laid by then (live game log: "invalid compact sequence
+ * (2992 bytes ...)" with the song fine a moment later). */
+static void music_bytes_arrive_late(GuestBank *guest)
+{
+    const uint8_t track[] = {0, 0xc0, 0, 0, 0x90, 60, 127, 10, 1, 0xff, 0x2f};
+    struct {
+        uint32_t directory[4];
+        AudioReleaseSequenceHeader header;
+        uint8_t track[sizeof track];
+    } pack = {.directory = {2, 16, 16, 16 + 68 + sizeof track}};
+    int player;
+    uint64_t view[4];
+    memset(&pack.header, 0x20, sizeof pack.header + sizeof pack.track);
+    rw_audio_csp_new(&player, NULL);
+    rw_audio_cseq_new(view, &pack.header, pack.directory, 1);
+    rw_audio_csp_set_seq(&player, view);
+    rw_audio_csp_set_bank(&player, guest->bytes + BANK);
+    pack.header = (AudioReleaseSequenceHeader){.offset = {68}, .division = 500};
+    memcpy(pack.track, track, sizeof track);
+    requested_player = &player;
+    audio_game_players_step(NULL, 0);
+    assert(rw_audio_csp_state(&player));
+}
+
 static void replace_dialogue(void *player)
 {
     const ALSound_s *dialogue = (const ALSound_s *)dialogue_sample_record;
@@ -381,6 +406,7 @@ int main(int argc, char **argv)
         sound(&guest);
     }
     music(&guest);
+    music_bytes_arrive_late(&guest);
 #if __SIZEOF_POINTER__ > 4
     if (argc == 1) touches(&guest);
 #endif

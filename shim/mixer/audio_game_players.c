@@ -26,6 +26,9 @@ typedef struct MusicPlayer {
     float *replacement;
     size_t replacement_frames, position;
     bool reported; /* its sequence failed and the log says so */
+    const void *view_data; /* the pack bytes the game named, read again when the first read did not open */
+    size_t view_size;
+    bool retry;
 } MusicPlayer;
 
 typedef struct {
@@ -372,6 +375,16 @@ void rw_audio_cseq_new(void *sequence, const void *data, const uint32_t *pack, i
     memcpy(sequence, &view, sizeof view);
 }
 
+/* Copies the sequence the player was given and opens it. The copy is the player's own, so the pack can move on. */
+static bool open_sequence(MusicPlayer *p)
+{
+    void *copy = p->view_size ? malloc(p->view_size) : NULL;
+    if (copy) memcpy(copy, p->view_data, p->view_size);
+    free(p->sequence_data);
+    p->sequence_data = copy;
+    return audio_music_open(&p->music, copy, copy ? p->view_size : 0, true);
+}
+
 void rw_audio_csp_set_seq(void *guest, const void *sequence)
 {
     MusicPlayer *p = find_music(guest);
@@ -380,22 +393,15 @@ void rw_audio_csp_set_seq(void *guest, const void *sequence)
     if (!p || !sequence) return;
     SequenceView view;
     memcpy(&view, sequence, sizeof view);
-    void *copy = view.size ? malloc(view.size) : NULL;
-    if (copy) memcpy(copy, view.data, view.size);
     for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++)
         audio_voice_clear(&clock_state, &p->music.notes[i].voice);
     p->music.playing = false;
-    free(p->sequence_data);
-    p->sequence_data = copy;
-    if (!audio_music_open(&p->music, copy, copy ? view.size : 0, true)) {
-        uint32_t word[3] = {0};
-        if (copy && view.size >= sizeof word) memcpy(word, copy, sizeof word);
-        drop("invalid compact sequence (%zu bytes, header words %08x %08x %08x): the player stays silent", view.size,
-             word[0], word[1], word[2]);
-        p->reported = true;
-    } else {
-        p->reported = false;
-    }
+    p->view_data = view.data;
+    p->view_size = view.size;
+    /* The game sets a sequence as its pager is still filling the pack's pages, so the bytes read now can be the
+     * pager's blank fill. A sequence that does not open now is read again when it plays, and reported only then. */
+    p->retry = !open_sequence(p);
+    p->reported = p->retry;
     Mods_FreeMusic(p->replacement);
     p->replacement = NULL;
     p->replacement_frames = p->position = 0;
@@ -415,6 +421,17 @@ void rw_audio_csp_set_bank(void *guest, const void *bank)
 void rw_audio_csp_play(void *guest)
 {
     MusicPlayer *p = find_music(guest);
+    if (p && p->retry && !p->music.playing) {
+        p->retry = false;
+        if (open_sequence(p)) {
+            p->reported = false;
+        } else {
+            uint32_t word[3] = {0};
+            if (p->sequence_data && p->view_size >= sizeof word) memcpy(word, p->sequence_data, sizeof word);
+            drop("invalid compact sequence (%zu bytes, header words %08x %08x %08x): the player stays silent",
+                 p->view_size, word[0], word[1], word[2]);
+        }
+    }
     if (p && !p->music.playing) p->position = 0;
     if (p) audio_music_start(&clock_state, &p->music);
 }

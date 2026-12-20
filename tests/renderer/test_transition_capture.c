@@ -57,7 +57,7 @@ static bool render_transition_capture(int width, int height, const char *path) {
                             .wrap_v = R_WRAP_CLAMP,
                             .filter = R_FILTER_NEAREST,
                             .alpha_mode = R_ALPHA_BLEND};
-    R_Mesh ui_mesh;
+    R_Mesh ui_mesh = {.vertices = NULL};
     bool ok = R_UIBegin(&ui, &ui_buf, NULL, 0, (float)width, (float)height) &&
               R_UIAddQuad(&ui, R_TEXTURE_NONE, full, unit, &fade) && R_UIFinish(&ui, &ui_mesh);
 

@@ -8,6 +8,7 @@
 #include "sys_progress_bar.h"
 #include "sys_local.h"
 #include "sys_video_policy.h"
+#include "sys_video_window.h"
 #include "sys_world_seal.h"
 #include "seal_frag.h"
 #include "seal_vert.h"
@@ -115,6 +116,15 @@ static const SysFrameRingOps offscreen_ring_ops = {offscreen_wait, offscreen_rel
 static bool has_frame;
 static R_RenderStats last_stats;
 static bool has_stats;
+/* What the GPU path did over the last few seconds, written to the log (sys_video_window.h). */
+static SysVideoWindow video_window;
+static void video_window_log(uint64_t now_ns) {
+    if (!sys_video_window_due(&video_window, now_ns))
+        return;
+    char line[640];
+    (void)sys_video_window_report(&video_window, now_ns, line, sizeof line);
+    Sys_Log(line);
+}
 static char last_error[512];
 static bool video_fail(const char *stage) {
     char message[512];
@@ -1026,6 +1036,7 @@ static bool render_masked(const R_CommandList *commands) {
     if (!claimed && !sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
         return video_fail("wait for the offscreen frame in flight");
     const uint64_t waited_ns = Sys_Nanoseconds();
+    SysVideoFrame frame_counts = {0};
     atomic_store(&video_stage, "acquire command buffer and swapchain");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
@@ -1041,12 +1052,18 @@ static bool render_masked(const R_CommandList *commands) {
         }
         width = (uint32_t)w;
         height = (uint32_t)h;
-    } else if (!(prewarm_no_wait ? SDL_AcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)
-                                 : SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width,
-                                                                        &height))) {
-        (void)video_fail("acquire swapchain texture");
-        (void)SDL_CancelGPUCommandBuffer(buffer);
-        return false;
+    } else {
+        const uint64_t image_start_ns = Sys_Nanoseconds();
+        if (!(prewarm_no_wait ? SDL_AcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)
+                              : SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height))) {
+            (void)video_fail("acquire swapchain texture");
+            (void)SDL_CancelGPUCommandBuffer(buffer);
+            return false;
+        }
+        if (swapchain) {
+            const uint64_t image_end_ns = Sys_Nanoseconds();
+            sys_video_window_swap(&video_window, image_end_ns, image_end_ns - image_start_ns);
+        }
     }
     if (claimed && !swapchain) {
         frame_skipped = true;
@@ -1054,6 +1071,7 @@ static bool render_masked(const R_CommandList *commands) {
             return video_fail("submit without swapchain texture");
         return true;
     }
+    const uint64_t acquired_ns = Sys_Nanoseconds();
     const uint32_t swap_width = width, swap_height = height;
     if (!render_size_for(swap_width, swap_height, &width, &height))
         return submit_after_acquire_failed(buffer, "render size from scale");
@@ -1175,8 +1193,13 @@ static bool render_masked(const R_CommandList *commands) {
         SDL_BindGPUVertexStorageBuffers(pass, 0, &normal_buffer, 1);
         SDL_GPUBuffer *const light_bindings[2] = {light_buffer, caster_buffer};
         SDL_BindGPUFragmentStorageBuffers(pass, 0, light_bindings, 2);
+        ++frame_counts.state_sets;
+        ++frame_counts.uniform_pushes;
         if (p_desc->has_mesh) {
             const R_Mesh *mesh = &p_desc->mesh;
+            frame_counts.batches += (uint32_t)mesh->batch_count;
+            frame_counts.upload_bytes +=
+                (uint64_t)mesh->vertex_count * sizeof(R_Vertex) + (uint64_t)mesh->index_count * sizeof(uint32_t);
             const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer,
                                                    .offset = vertex_offsets[p]};
             const SDL_GPUBufferBinding indices = {.buffer = index_buffer,
@@ -1253,12 +1276,14 @@ static bool render_masked(const R_CommandList *commands) {
                  * so a run of draws of one material costs the draw call alone. */
                 if (!have_uniforms || memcmp(bound_uniforms, uniforms, sizeof(uniforms)) != 0) {
                     SDL_PushGPUFragmentUniformData(buffer, 0, uniforms, sizeof(uniforms));
+                    ++frame_counts.uniform_pushes;
                     memcpy(bound_uniforms, uniforms, sizeof(uniforms));
                     have_uniforms = true;
                 }
                 const bool pipeline_changed = pipeline != bound_pipeline;
                 if (pipeline_changed) {
                     SDL_BindGPUGraphicsPipeline(pass, pipeline);
+                    ++frame_counts.pipeline_binds;
                     bound_pipeline = pipeline;
                 }
                 SDL_GPUTexture *white_tex = resources.white ? resources.white : default_white;
@@ -1269,6 +1294,7 @@ static bool render_masked(const R_CommandList *commands) {
                 if (pipeline_changed || texture != bound_texture || sampler != bound_sampler) {
                     const SDL_GPUTextureSamplerBinding binding = {.texture = texture, .sampler = sampler};
                     SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+                    ++frame_counts.sampler_binds;
                     bound_texture = texture;
                     bound_sampler = sampler;
                 }
@@ -1345,6 +1371,15 @@ static bool render_masked(const R_CommandList *commands) {
     const uint64_t end_ns = Sys_Nanoseconds();
     last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
     has_stats = true;
+    frame_counts.passes = (uint32_t)pass_count;
+    frame_counts.triangles = last_stats.triangle_count;
+    frame_counts.ring_ns = waited_ns - start_ns;
+    frame_counts.acquire_ns = acquired_ns - waited_ns;
+    frame_counts.targets_ns = targets_ns - acquired_ns;
+    frame_counts.encode_ns = encoded_ns - targets_ns;
+    frame_counts.submit_ns = end_ns - encoded_ns;
+    sys_video_window_frame(&video_window, end_ns, &frame_counts);
+    video_window_log(end_ns);
     /* A frame that takes over a second names the stage that took it, so a driver that compiles or stalls inside one
      * call is told from a frame that is only large. */
     if (end_ns - start_ns >= 1000u * 1000000u) {
@@ -1956,11 +1991,14 @@ static bool present_masked(void) {
         return video_fail("acquire GPU command buffer for present");
     SDL_GPUTexture *swapchain = NULL;
     uint32_t width = 0, height = 0;
+    const uint64_t image_start_ns = Sys_Nanoseconds();
     if (!SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)) {
         (void)SDL_CancelGPUCommandBuffer(buffer);
         return video_fail("acquire swapchain texture for present");
     }
     if (swapchain) {
+        const uint64_t image_end_ns = Sys_Nanoseconds();
+        sys_video_window_swap(&video_window, image_end_ns, image_end_ns - image_start_ns);
         const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = target_width, .h = target_height},
                                       .destination = {.texture = swapchain, .w = width, .h = height},
                                       .load_op = SDL_GPU_LOADOP_DONT_CARE,
@@ -1969,7 +2007,10 @@ static bool present_masked(void) {
                                                     : SDL_GPU_FILTER_NEAREST};
         SDL_BlitGPUTexture(buffer, &blit);
     }
-    return SDL_SubmitGPUCommandBuffer(buffer) || video_fail("submit present");
+    if (!SDL_SubmitGPUCommandBuffer(buffer))
+        return video_fail("submit present");
+    video_window_log(Sys_Nanoseconds());
+    return true;
 }
 
 bool Sys_ArmCapture(void) {

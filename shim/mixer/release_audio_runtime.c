@@ -143,6 +143,14 @@ unsigned release_audio_blocks_mixed(void)
     return atomic_load(&blocks_mixed);
 }
 
+unsigned long long release_audio_underruns(void)
+{
+    pthread_mutex_lock(&pcm_lock);
+    const unsigned long long count = audio.pcm.underruns;
+    pthread_mutex_unlock(&pcm_lock);
+    return count;
+}
+
 static void reset_pcm_locked(void)
 {
     audio.pcm.format = S_PCM_F32;

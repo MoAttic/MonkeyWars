@@ -100,6 +100,15 @@ static int poll_events(void)
 static char renderer_name[64];
 const char *n64c_boot_frame_renderer(void) { return renderer_name; }
 
+/* The times the audio device ran dry since the run began, 0 where the native mixer does not play. */
+static unsigned long long audio_underruns(void)
+{
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    return release_audio_underruns();
+#else
+    return 0;
+#endif
+}
 /* The audio the boot log counts. The original's audio tasks never run when the native mixer plays, so the count that
  * means something there is the mixer blocks made; without the native mixer it stays the audio tasks. */
 static u32 audio_count(void)
@@ -1357,9 +1366,9 @@ static void fps_report(const char *why,u32 speed)
     n64c_frame_rig_flush();
     if (wall<=0) return;
     n64c_frame_rig_report();
-    fprintf(stderr,"boot-fps: %s unlock=%d speed=%u retrace=%u wall=%.2f presented=%llu (%.1f/s) game=%llu (%.1f/s) interpolated=%llu\n",
+    fprintf(stderr,"boot-fps: %s unlock=%d speed=%u retrace=%u wall=%.2f presented=%llu (%.1f/s) game=%llu (%.1f/s) interpolated=%llu underruns=%llu\n",
             why,unlock.on,speed,n64c_vi_retrace_count(),wall,unlock.flips,unlock.flips/wall,
-            (unsigned long long)frame.tasks,frame.tasks/wall,unlock.interpolated);
+            (unsigned long long)frame.tasks,frame.tasks/wall,unlock.interpolated,audio_underruns());
 }
 void n64c_boot_run_ended(void)
 {

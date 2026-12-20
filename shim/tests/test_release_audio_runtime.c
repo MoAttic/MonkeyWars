@@ -273,7 +273,9 @@ static void test_playback(void)
     expect_constant(pcm + RAMP * 2, BLOCK - RAMP, tone);
     service(367);
 
-    /* A loading stall leaves the callback running while the mixer stops: drains remaining audio, then fades cleanly. */
+    /* A loading stall leaves the callback running while the mixer stops: drains remaining audio, then fades cleanly. The
+     * device running dry is counted, and the count is what the boot log reports. */
+    const unsigned long long underruns_before = release_audio_underruns();
     size_t drained = 0;
     bool saw_silence = false;
     while (drained < 4096) {
@@ -290,6 +292,7 @@ static void test_playback(void)
         }
     }
     assert(saw_silence);
+    assert(release_audio_underruns() > underruns_before);
     output.pull(output.context, pcm, BLOCK);
     expect_constant(pcm, BLOCK, silence);
 

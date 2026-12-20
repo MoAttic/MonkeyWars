@@ -19,6 +19,9 @@ size_t release_audio_devices(char (*names)[MIXOUT_DEVICE_NAME], size_t capacity)
 size_t release_audio_format_status(char *out, size_t cap);
 /* The mixer blocks made so far, whatever took them (device, capture or silence): the boot log's audio= count. */
 unsigned release_audio_blocks_mixed(void);
+/* The times the device asked for more PCM than the ring held since the run began (the device went silent and faded). It
+ * is never reset, so a report takes the difference between two reads. */
+unsigned long long release_audio_underruns(void);
 
 /* The boot thread calls prepare, service and close. The guest registers the
  * live control mapping before constructing the sequence and sound players. */

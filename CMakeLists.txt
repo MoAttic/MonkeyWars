@@ -33,6 +33,18 @@ if(RAGE_NATIVE_RELEASE_AUDIO AND NOT RAGE_DECOMP_SRC)
 endif()
 include(cmake/ccache.cmake)
 project(MonkeyWars VERSION 1.1.0 LANGUAGES C CXX)
+# One LLVM major builds every platform: Linux, Windows (mingw-w64 runtime) and Android (NDK sysroot). No other compiler
+# family and no other Clang major is accepted. tools/ci/install-llvm.sh, CMakePresets.json and the toolchain files name it too.
+set(RAGE_REQUIRED_CLANG_MAJOR 23)
+foreach(rage_lang C CXX)
+    set(rage_compiler_id "${CMAKE_${rage_lang}_COMPILER_ID}")
+    string(REGEX MATCH "^[0-9]+" rage_compiler_major "${CMAKE_${rage_lang}_COMPILER_VERSION}")
+    if(NOT rage_compiler_id STREQUAL "Clang" OR NOT rage_compiler_major STREQUAL RAGE_REQUIRED_CLANG_MAJOR)
+        message(FATAL_ERROR "MonkeyWars builds only with Clang ${RAGE_REQUIRED_CLANG_MAJOR}: the ${rage_lang} compiler "
+            "${CMAKE_${rage_lang}_COMPILER} is ${rage_compiler_id} ${CMAKE_${rage_lang}_COMPILER_VERSION}. "
+            "Run tools/ci/install-llvm.sh and put /usr/lib/llvm-${RAGE_REQUIRED_CLANG_MAJOR}/bin first on PATH.")
+    endif()
+endforeach()
 include(cmake/linker.cmake)
 if(RAGE_DECOMP_SRC AND NOT RAGE_N64COMPAT_M32 AND NOT (CMAKE_SIZEOF_VOID_P EQUAL 8))
     message(FATAL_ERROR "RAGE_DECOMP_SRC requires RAGE_N64COMPAT_M32=ON or a 64-bit target")

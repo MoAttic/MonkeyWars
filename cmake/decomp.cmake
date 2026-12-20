@@ -5,31 +5,16 @@ if((NOT RAGE_N64COMPAT_M32 AND NOT (CMAKE_SIZEOF_VOID_P EQUAL 8)) OR NOT TARGET 
 endif()
 set(game_source_dir "${PROJECT_SOURCE_DIR}/code/game")
 # Unit compiles go through the configure-time compiler launcher (ccache) too, so a fresh build tree is warm.
-# The compiler of the original units. The units are GNU C written against gcc's leniency (a later declaration after an
-# implicit one, for example), so on Android x86 they are built by the host gcc as 32-bit PIC objects, exactly as the
-# Linux game is, and linked by the NDK into the app library; the NDK clang builds the shim, Fast3D and the app shell.
+# The compiler of the original units is the project compiler (Clang 23) on every platform.
 set(decomp_compiler "${CMAKE_C_COMPILER}")
-set(decomp_android_gcc FALSE)
-if(ANDROID AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86|i[3-6]86)")
-    find_program(RAGE_ANDROID_UNIT_GCC gcc DOC "Host gcc with 32-bit support for the original units (Android x86)")
-    if(NOT RAGE_ANDROID_UNIT_GCC)
-        message(FATAL_ERROR "Android x86 builds the original units with host gcc -m32 (RAGE_ANDROID_UNIT_GCC)")
-    endif()
-    set(decomp_compiler "${RAGE_ANDROID_UNIT_GCC}")
-    set(decomp_android_gcc TRUE)
-endif()
 set(decomp_cc ${CMAKE_C_COMPILER_LAUNCHER} "${decomp_compiler}")
 set(decomp_adapter "${N64C_SHIM_DIR}/boot")
 set(decomp_port "${RAGE_PORT_DIR}")
 include("${N64C_SHIM_DIR}/cmake/sources.cmake")
 n64c_source_files(decomp_inputs "${game_source_dir}")
 string(TOUPPER "${CMAKE_BUILD_TYPE}" decomp_build_type)
-if(decomp_android_gcc)
-    set(decomp_build_flags -O3 -DNDEBUG) # the Linux Release flags; the NDK's own are clang's
-else()
-    separate_arguments(decomp_build_flags NATIVE_COMMAND
-        "${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${decomp_build_type}}")
-endif()
+separate_arguments(decomp_build_flags NATIVE_COMMAND
+    "${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${decomp_build_type}}")
 # The units include the compat header from the build tree: a worktree path in a unit's preprocessed text (the include
 # line marker) would give every checkout its own ccache key.
 foreach(target n64compat rage_install rage_vfs rage_sha256 rw_native_controls rw_afile rw_renderer)
@@ -41,27 +26,22 @@ set(decomp_clang_compat "${CMAKE_CURRENT_BINARY_DIR}/clang_compat.h")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/packaging/android/clang_compat.h" "${decomp_clang_compat}" COPYONLY)
 if(ANDROID)
     set(decomp_flags ${decomp_build_flags} -std=gnu89 -fno-strict-aliasing -fwrapv -ffunction-sections -fdata-sections)
-    if(decomp_android_gcc)
-        # Same flags as the Linux game plus what a shared library under bionic needs: position independence, and no
-        # stack protector (the host gcc may default to one whose canary is glibc's).
-        list(APPEND decomp_flags -m32 -msse2 -mfpmath=sse -fPIC -fno-stack-protector -Werror=sequence-point)
-    else()
-        # The NDK compiler targets the ABI itself (no -m32); the units go into a shared library.
-        # Guest code runs with invalid-operation and divide-by-zero traps unmasked (osSetFpcCsr);
-        # disable clang loop and SLP vectorization so inactive SIMD lanes never divide zero by zero.
-        # On Android x86_64, Clang enforces the SysV psABI 16-byte alignment minimum on extern arrays
-        # of 16 bytes or more even though guest RDRAM globals sit at 4- or 8-byte aligned addresses,
-        # letting store merging emit aligned movaps stores that trap with SIGSEGV SI_KERNEL. Disable
-        # implicit SSE vector ops on Android x86_64 so scalar and memory stores use unaligned-safe ops.
-        set(android_arch_flags)
-        if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
-            list(APPEND android_arch_flags -marm)
-        elseif(CMAKE_SIZEOF_VOID_P EQUAL 8 AND (ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$"))
-            list(APPEND android_arch_flags -mno-implicit-float)
-        endif()
-        list(APPEND decomp_flags "--target=${CMAKE_C_COMPILER_TARGET}" -fPIC -Wno-everything ${android_arch_flags}
-            -Werror=unsequenced -fno-vectorize -fno-slp-vectorize -include "${decomp_clang_compat}")
+    # Clang 23 targets the ABI itself (no -m32); the units go into a shared library.
+    # Guest code runs with invalid-operation and divide-by-zero traps unmasked (osSetFpcCsr);
+    # disable clang loop and SLP vectorization so inactive SIMD lanes never divide zero by zero.
+    # On Android x86_64, Clang enforces the SysV psABI 16-byte alignment minimum on extern arrays
+    # of 16 bytes or more even though guest RDRAM globals sit at 4- or 8-byte aligned addresses,
+    # letting store merging emit aligned movaps stores that trap with SIGSEGV SI_KERNEL. Disable
+    # implicit SSE vector ops on Android x86_64 so scalar and memory stores use unaligned-safe ops.
+    set(android_arch_flags)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
+        list(APPEND android_arch_flags -marm)
+    elseif(CMAKE_SIZEOF_VOID_P EQUAL 8 AND (ANDROID_ABI STREQUAL "x86_64" OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$"))
+        list(APPEND android_arch_flags -mno-implicit-float)
     endif()
+    # Clang 23 is not the NDK's Clang: it has no sysroot of its own, so the units name the NDK's bionic headers.
+    list(APPEND decomp_flags "--target=${CMAKE_C_COMPILER_TARGET}" "--sysroot=${CMAKE_SYSROOT}" -fPIC -Wno-everything ${android_arch_flags}
+        -Werror=unsequenced -fno-vectorize -fno-slp-vectorize -include "${decomp_clang_compat}")
 else()
     if(RAGE_N64COMPAT_M32)
         set(decomp_flags ${decomp_build_flags} -m32 -std=gnu89 -fno-strict-aliasing
@@ -69,6 +49,10 @@ else()
     else()
         set(decomp_flags ${decomp_build_flags} -std=gnu89 -fno-strict-aliasing
             -fwrapv -msse2 -mfpmath=sse -ffunction-sections -fdata-sections)
+    endif()
+    if(CMAKE_C_COMPILER_TARGET)
+        # A cross build (mingw-w64): these custom commands run the compiler outside CMake's own command lines.
+        list(PREPEND decomp_flags "--target=${CMAKE_C_COMPILER_TARGET}")
     endif()
     if(CMAKE_C_COMPILER_ID MATCHES "^(Clang|AppleClang)$")
         # The units are GNU C written against gcc's leniency: Clang 23 makes mismatched pointer and
@@ -81,8 +65,6 @@ else()
         if(NOT RAGE_N64COMPAT_M32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
             list(APPEND decomp_flags -mno-implicit-float)
         endif()
-    elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")
-        list(APPEND decomp_flags -Werror=sequence-point)
     endif()
 endif()
 # The original units use custom commands rather than target compile options.
@@ -196,18 +178,19 @@ endif()
 set(decomp_prepare_maps --map "${game_source_dir}=ragewars-decomp"
     --map "${decomp_adapter}=boot" --map "${N64C_SHIM_DIR}=shim" ${decomp_tree_maps})
 # An image unit's object is only read for its bytes, sizes and relocations (boot/image_build.c), never linked. A COFF object has no
-# symbol sizes (and pads a section to its alignment), so on Windows the image units are compiled with the build host's
-# gcc into ELF objects, laid out the way mingw-w64 lays out structures (8-byte alignment of double and long long, Microsoft
-# bit-fields): tools/win/check-image-layout.sh compares them with the mingw objects.
+# symbol sizes (and pads a section to its alignment), so on Windows the image units are compiled with the same Clang 23
+# for a Linux ELF target, laid out the way mingw-w64 lays out structures (8-byte alignment of double and long long,
+# Microsoft bit-fields).
 set(decomp_image_compiler "${decomp_compiler}")
 set(decomp_image_flags)
+set(decomp_image_base_flags ${decomp_flags})
 if(WIN32)
-    find_program(RAGE_HOST_GCC gcc REQUIRED)
-    set(decomp_image_compiler "${RAGE_HOST_GCC}")
+    # The mingw gcc installation and runtime flags belong to the Windows target, not to the Linux ELF image objects.
+    list(FILTER decomp_image_base_flags EXCLUDE REGEX "^(--gcc-install-dir=|-static-libgcc$|-static-libstdc\\+\\+$)")
     if(RAGE_N64COMPAT_M32)
-        set(decomp_image_flags -malign-double -mms-bitfields)
+        set(decomp_image_flags --target=i686-linux-gnu -malign-double -mms-bitfields)
     else()
-        set(decomp_image_flags -mms-bitfields)
+        set(decomp_image_flags --target=x86_64-linux-gnu -mms-bitfields)
     endif()
 endif()
 if(decomp_image_cache)
@@ -554,7 +537,7 @@ foreach(relative IN LISTS image_units)
             --depfile "${image_object}.d" --
             sh "${decomp_adapter}/image_unit.sh" "${decomp_image_compiler}"
             "${game_source_dir}/${relative}" "${image_object}"
-            ${decomp_flags} ${decomp_image_flags} ${decomp_preprocess} ${no_sdk_audio_define} ${release_image_source_define})
+            ${decomp_image_base_flags} ${decomp_image_flags} ${decomp_preprocess} ${no_sdk_audio_define} ${release_image_source_define})
     decomp_group_add(image ${decomp_image_index})
     math(EXPR decomp_image_index "${decomp_image_index} + 1")
     list(APPEND image_objects "${image_object}")
@@ -637,6 +620,11 @@ set(runtime_arg)
 set(runtime_arch)
 if(RAGE_N64COMPAT_M32)
     set(runtime_arch -m32)
+endif()
+if(WIN32 AND CMAKE_C_COMPILER_TARGET)
+    # The mingw-w64 libgcc, not the build host's: what it lacks stays with the game archive.
+    separate_arguments(runtime_target_flags NATIVE_COMMAND "${CMAKE_C_FLAGS}")
+    list(PREPEND runtime_arch "--target=${CMAKE_C_COMPILER_TARGET}" ${runtime_target_flags})
 endif()
 execute_process(COMMAND "${CMAKE_C_COMPILER}" ${runtime_arch} -print-file-name=libgcc.a
     OUTPUT_VARIABLE runtime_archive OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -842,8 +830,35 @@ function(rage_game target install)
             list(APPEND win_link_arch_flags -Wl,--disable-high-entropy-va -Wl,--stack,0x100000)
         endif()
         target_link_options(${target} PRIVATE -static -static-libstdc++ -static-libgcc -mwindows -Wl,--gc-sections
-            -Wl,--image-base=${RAGE_WIN_IMAGE_BASE} ${win_link_arch_flags} -Wl,--disable-dynamicbase
-            "-Wl,-T,${boot_generated}/bindings.ld" "-Wl,-T,${boot_generated}/image.ld")
+            -Wl,--image-base=${RAGE_WIN_IMAGE_BASE} ${win_link_arch_flags} -Wl,--disable-dynamicbase)
+        if(RAGE_LINKER_LLD)
+            # lld in MinGW mode has no linker scripts: the absolute symbols and aliases of the scripts are assembled into
+            # COFF objects (cmake/ld_to_defsym.cmake) that join the link.
+            set(win_symbol_prefix)
+            if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+                set(win_symbol_prefix "_")
+            endif()
+            set(win_symbol_dir "${CMAKE_CURRENT_BINARY_DIR}/decomp-boot/win")
+            set(win_symbol_objects)
+            foreach(script bindings image)
+                set(win_symbol_object "${win_symbol_dir}/${script}.o")
+                add_custom_command(OUTPUT "${win_symbol_object}"
+                    COMMAND ${CMAKE_COMMAND} -E make_directory "${win_symbol_dir}"
+                    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${boot_generated}/${script}.ld"
+                        "-DOUTPUT=${win_symbol_dir}/${script}.s" "-DPREFIX=${win_symbol_prefix}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ld_to_defsym.cmake"
+                    COMMAND "${CMAKE_C_COMPILER}" "--target=${CMAKE_C_COMPILER_TARGET}" -c
+                        "${win_symbol_dir}/${script}.s" -o "${win_symbol_object}"
+                    DEPENDS "${boot_generated}/${script}.ld" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ld_to_defsym.cmake"
+                    VERBATIM)
+                set_source_files_properties("${win_symbol_object}" PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
+                list(APPEND win_symbol_objects "${win_symbol_object}")
+            endforeach()
+            target_sources(${target} PRIVATE ${win_symbol_objects})
+        else()
+            target_link_options(${target} PRIVATE
+                "-Wl,-T,${boot_generated}/bindings.ld" "-Wl,-T,${boot_generated}/image.ld")
+        endif()
     else()
         set(linux_link_base)
         if(CMAKE_SIZEOF_VOID_P EQUAL 8)

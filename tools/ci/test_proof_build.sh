@@ -35,7 +35,7 @@ proof_build x86_64 1
 proof_build x86_64 1 >"$tmp/second"
 grep -F 'configure unchanged' "$tmp/second"
 test "$(grep -c -- '--preset' "$PROOF_LOG")" = 2
-for pair in i386:linux-gcc-game-release x86_64:linux-x86_64-release; do
+for pair in i386:linux-i386-release x86_64:linux-x86_64-release; do
     call=$(grep -F -- "--preset ${pair#*:}" "$PROOF_LOG")
     for flag in -DRAGE_DEBUG_SWITCHES=ON -DRAGE_DEPS_DIR=/deps "-B build/ci-proof-${pair%:*}/game"; do
         echo "$call" | grep -Fq -- "$flag"

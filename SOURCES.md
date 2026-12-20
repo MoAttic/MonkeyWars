@@ -29,7 +29,7 @@ media and fonts are neither linked nor shipped here (the upstream test notices
 include public-domain/permissive test code, OFL-1.1 font data, and separately
 licensed sample media). These are not part of the project's GPL grant.
 
-The 32-bit original-source build (`linux-gcc-game-release`) fetches, never copies:
+The 32-bit original-source build (`linux-i386-release`) fetches, never copies:
 libultraship c6ecfdb (MIT; only its Fast3D renderer, MIT, is built, against the
 port's own clean headers), ImGui v1.91.9b-docking (MIT), thread-pool v4.1.0
 (MIT), Monocypher 0d85f98 (BSD-2-Clause or CC0), stb 0bc88af (MIT or public

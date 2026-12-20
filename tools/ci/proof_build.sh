@@ -13,7 +13,7 @@ proof_dir() { printf 'build/ci-proof-%s/game' "$1"; }
 
 proof_preset() {
     case "$1" in
-        i386) printf 'linux-gcc-game-release' ;;
+        i386) printf 'linux-i386-release' ;;
         x86_64) printf 'linux-x86_64-release' ;;
         *) echo "proof_build: no architecture named $1 (i386 or x86_64)" >&2; return 2 ;;
     esac

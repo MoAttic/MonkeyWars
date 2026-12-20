@@ -11,13 +11,13 @@ tools/ci/native-module-lint.sh
 tools/ci/javadoc-lint.sh
 [ ! -f tools/ci/match_markers.sh ] || sh tools/ci/match_markers.sh
 b=${CI_BUILD_DIR:-build/ci}
-cmake --preset linux-gcc-debug -B "$b/unit" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
+cmake --preset linux-clang-debug -B "$b/unit" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/unit" -j"$JOBS"
 ctest --test-dir "$b/unit" -L unit --parallel "$JOBS" --output-on-failure
-cmake --preset linux-gcc-release -B "$b/rel" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
+cmake --preset linux-clang-release -B "$b/rel" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/rel" -j"$JOBS"
 ctest --test-dir "$b/rel" -L iface --parallel "$JOBS" --output-on-failure
-cmake --preset linux-gcc-game-release -B "$b/game" -DRAGE_INSTALL_TEST=ON "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
+cmake --preset linux-i386-release -B "$b/game" -DRAGE_INSTALL_TEST=ON "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
 nice cmake --build "$b/game" -j"$JOBS"
 # The shim and Fast3D unit tests exist only in the game preset.
 ctest --test-dir "$b/game" -L unit --parallel "$JOBS" --output-on-failure

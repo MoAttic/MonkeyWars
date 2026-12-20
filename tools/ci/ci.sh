@@ -20,6 +20,7 @@ build=${CI_BUILD_DIR:-build/ci-x86_64}
 echo "ci: repository layout"
 sh tools/ci/format-check.sh --strict
 sh tools/ci/test_wiki.sh
+sh tools/ci/test_release_workflow.sh
 
 echo "ci: commit messages"
 tmp=$(mktemp)
@@ -73,11 +74,9 @@ if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&
     sha=$(git rev-parse --short=7 HEAD)
     ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
 fi
-# The preset builds the game with the newest Clang and links it with lld. CI adds Release ThinLTO here, local preset
+# The preset builds the game with the pinned Clang 23 and links it with lld. CI adds Release ThinLTO here, local preset
 # builds stay without it so relinks are fast. Guest FPU trap units keep vectorization and LTO off (RAGE_GUEST_TRAP_FLAGS). clang, ld.lld and llvm-ar must be on PATH.
-for tool in clang clang++ ld.lld llvm-ar llvm-ranlib; do
-    command -v "$tool" > /dev/null 2>&1 || { echo "ci: $tool is not on PATH, run tools/ci/install-llvm.sh" >&2; exit 1; }
-done
+. tools/ci/require-llvm.sh
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF ${ver_arg} "$@"
 cmake --build "$build" --parallel "$JOBS"
 ctest --test-dir "$build" -L '^(unit|install)$' --no-tests=error --output-on-failure -j "$JOBS"

@@ -1,11 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Install one LLVM release (Clang, libclang headers, lld) from apt.llvm.org on Ubuntu or Debian.
-# Usage: sh tools/ci/install-llvm.sh [VERSION]. VERSION defaults to LLVM_VERSION, then to the release below.
-# The versioned binaries land in /usr/lib/llvm-VERSION/bin. In GitHub Actions that directory goes first on PATH and
+# Install the one pinned LLVM release (23: Clang, libclang headers, lld, llvm-ar) from apt.llvm.org on Ubuntu or Debian.
+# Usage: sh tools/ci/install-llvm.sh [23]. Every platform (Linux, Windows, Android) builds with this release; any other
+# version is refused. CMakeLists.txt (RAGE_REQUIRED_CLANG_MAJOR) and tools/ci/require-llvm.sh name the same major.
+# The versioned binaries land in /usr/lib/llvm-23/bin. In GitHub Actions that directory goes first on PATH and
 # CLANG names the versioned compiler, which tools/ci/abi.sh and the CMake presets then pick up.
 set -eu
-version=${1:-${LLVM_VERSION:-23}}
+version=23
+[ "${1:-$version}" = "$version" ] || { echo "install-llvm: only LLVM $version is supported, not $1" >&2; exit 2; }
 . /etc/os-release
 codename=${VERSION_CODENAME:?VERSION_CODENAME is unset in /etc/os-release}
 sudo=

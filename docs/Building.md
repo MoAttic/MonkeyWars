@@ -3,9 +3,15 @@
 ## Dependencies (Debian/Ubuntu)
 
 ```sh
-sudo apt install build-essential cmake ninja-build pkg-config zlib1g-dev \
+sudo apt install cmake ninja-build pkg-config zlib1g-dev \
   libgl-dev libopengl-dev libegl-dev libx11-dev libwayland-dev libpulse-dev
+sh tools/ci/install-llvm.sh   # Clang 23, lld 23, llvm-ar 23: the only compiler, on every platform
+export PATH=/usr/lib/llvm-23/bin:$PATH
 ```
+
+CMake refuses any compiler that is not Clang 23. The 32-bit Linux build also needs `libc6-dev-i386 lib32gcc-13-dev
+lib32stdc++-13-dev` (the 32-bit C library and runtime files Clang links against), and the Windows cross builds need the
+`gcc-mingw-w64` runtime packages (Clang takes the mingw-w64 headers and libraries from them, not its compiler).
 
 ## Release
 
@@ -29,7 +35,7 @@ cmake --build --preset linux-x86_64-release
 ## Debug
 
 ```sh
-cmake --preset linux-gcc-debug
-cmake --build --preset linux-gcc-debug
-ctest --test-dir build/linux-gcc-debug -L unit --output-on-failure
+cmake --preset linux-clang-debug
+cmake --build --preset linux-clang-debug
+ctest --test-dir build/linux-clang-debug -L unit --output-on-failure
 ```

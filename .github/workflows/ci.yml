@@ -21,7 +21,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build gcc g++ gcc-multilib pkg-config jq \
+            cmake ninja-build libc6-dev libgcc-13-dev libstdc++-13-dev pkg-config jq \
             libgl-dev libopengl-dev libegl-dev libgles-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \

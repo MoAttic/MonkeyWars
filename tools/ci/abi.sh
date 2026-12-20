@@ -14,6 +14,9 @@ trap 'rm -rf "$work"' EXIT
 # and parses the game, so the headers, the library and the resource directory always match. The scanner links with
 # lld when that release ships it.
 clang=${CLANG:-clang}
+llvm_major=23
+"$clang" --version | grep -q "clang version $llvm_major\." ||
+    { echo "abi: $clang is not clang $llvm_major: run tools/ci/install-llvm.sh and set CLANG" >&2; exit 1; }
 resource=$("$clang" -print-resource-dir)
 llvm="$resource/../../.."
 ld=

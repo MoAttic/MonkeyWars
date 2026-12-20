@@ -4,7 +4,10 @@
 include_guard(GLOBAL)
 
 function(rage_host_tool out_var name source)
-    find_program(RAGE_HOST_CC NAMES cc gcc clang REQUIRED NO_CMAKE_FIND_ROOT_PATH
+    # The host tools build with the same Clang 23 as the game: the compiler beside the project compiler, never cc or gcc.
+    get_filename_component(rage_host_clang_dir "${CMAKE_C_COMPILER}" DIRECTORY)
+    find_program(RAGE_HOST_CC NAMES clang-${RAGE_REQUIRED_CLANG_MAJOR} clang HINTS "${rage_host_clang_dir}" REQUIRED
+        NO_DEFAULT_PATH
         DOC "Host C compiler for build-time tools")
     set(tool_dir "${CMAKE_BINARY_DIR}/host-tools")
     file(MAKE_DIRECTORY "${tool_dir}")

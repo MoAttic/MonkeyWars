@@ -177,7 +177,8 @@ jobs:
           set -eu
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build gcc g++ gcc-multilib ccache pkg-config jq desktop-file-utils \
+            cmake ninja-build libc6-dev libc6-dev-i386 libgcc-13-dev lib32gcc-13-dev libstdc++-13-dev lib32stdc++-13-dev \
+            ccache pkg-config jq desktop-file-utils \
             libgl-dev libopengl-dev libegl-dev libgles-dev \
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev xvfb \
             libwayland-dev wayland-protocols libxkbcommon-dev libfreetype-dev libfontconfig1-dev \
@@ -250,7 +251,7 @@ jobs:
           set -eu
           sudo apt-get update
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            cmake ninja-build gcc g++ gcc-multilib gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
+            cmake ninja-build libc6-dev libgcc-13-dev libstdc++-13-dev gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 wine64 time ccache \
             pkg-config jq unzip
       - name: Install Clang and lld
         run: sh tools/ci/install-llvm.sh
@@ -333,8 +334,6 @@ jobs:
           command -v javac >/dev/null || need="$need default-jdk-headless"
           command -v glslangValidator >/dev/null || need="$need glslang-tools"
           [ -x /usr/bin/time ] || need="$need time"
-          command -v gcc >/dev/null || need="$need gcc"
-          command -v g++ >/dev/null || need="$need g++"
           command -v pkg-config >/dev/null || need="$need pkg-config"
           command -v jq >/dev/null || need="$need jq"
           if [ -n "$need" ]; then
@@ -347,6 +346,8 @@ jobs:
             (yes || true) | "$SDKM" --licenses >/dev/null
             "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
           fi
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
       - name: Build Android native libraries
         env:
           ABI: ${{ matrix.abi }}
@@ -367,7 +368,7 @@ jobs:
           native="$out/native-$ABI"
           stage="$RUNNER_TEMP/android-stage/native-$ABI"
           mkdir -p "$stage"
-          strip="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          strip="$(command -v llvm-strip)"
           cp -- "$native/libmain.so" "$native/libmwinstaller.so" "$native/libSDL3.so" "$stage/"
           "$strip" --strip-unneeded "$stage/libmain.so" "$stage/libmwinstaller.so" "$stage/libSDL3.so"
           cp -- "$native/monkeywars_glow_icon.png" "$stage/"
@@ -424,6 +425,8 @@ jobs:
             (yes || true) | "$SDKM" --licenses >/dev/null
             "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.14206865"
           fi
+      - name: Install Clang and lld
+        run: sh tools/ci/install-llvm.sh
       - name: Run Android packaging tests
         run: sh packaging/android/tests/run_tests.sh
       - name: Package signed Android installer

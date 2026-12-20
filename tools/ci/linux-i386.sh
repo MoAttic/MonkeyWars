@@ -34,7 +34,7 @@ if [ -n "$offline_deps" ]; then
     set -- "$@" "-DRAGE_DEPS_DIR=$offline_deps" -DRAGE_DEPS_OFFLINE=ON \
         -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DRAGE_DECOMP_ROM=
 fi
-cmake --preset linux-gcc-game-release -B "$b" -DRAGE_INSTALL_TEST=ON "$@"
+cmake --preset linux-i386-release -B "$b" -DRAGE_INSTALL_TEST=ON "$@"
 nice cmake --build "$b" --parallel "$JOBS" --target ragewars
 audit_release_link "$b" ragewars linux
 nice cmake --build "$b" --parallel "$JOBS"

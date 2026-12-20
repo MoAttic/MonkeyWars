@@ -9,8 +9,11 @@
 
 #include "../core/n64c_internal.h"
 #include "../debug/n64c_prof.h"
+#include "../render/native_console.h"
 #include "../render/native_ui.h"
 #include "ui_archive.h"
+
+uint8_t *n64c_ui_texture_rgba(unsigned texture, int *width, int *height);
 
 static N64cUiArchive *g_archive;
 static uint32_t g_rom; /* where the open archive starts on the cartridge */
@@ -44,6 +47,8 @@ int n64c_ui_open(uint32_t rom, uint32_t bytes)
                 n64c_ui_archive_refusal());
         return 0;
     }
+    if (!n64c_native_console_texture_source)
+        n64c_native_console_texture_source = n64c_ui_texture_rgba;
     fprintf(stderr, "ui-archive: decoded %u screens %u fonts %u textures %u languages, %zu native bytes\n",
             g_archive->screenCount, g_archive->fontCount, g_archive->textureCount, g_archive->languageCount,
             n64c_ui_archive_bytes(g_archive));

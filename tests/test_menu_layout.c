@@ -188,6 +188,27 @@ static void test_glass_panel_flush_and_portrait_hide(void)
                "scanline strip meets left and right glass bezels with zero seam");
 }
 
+static void test_player_stats_split_rail_footer_and_trophy(void)
+{
+    N64cMenuLayout land;
+    Test_Check(n64c_menu_layout_solve(&land, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920, 1080), "16:9 split rail solves");
+    /* Footer glyphs near the right edge of Player Stats stay contiguous inside glass instead of jumping to right_rail. */
+    float glyph_n[4] = {252.0f, 200.0f, 259.0f, 212.0f};
+    float glyph_d[4] = {260.0f, 200.0f, 267.0f, 212.0f};
+    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 284.0f, 222.0f, glyph_n, NULL),
+               "glyph N places");
+    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 284.0f, 222.0f, glyph_d, NULL),
+               "glyph D past right_start places in glass");
+    Test_Check(fabsf(glyph_d[0] - glyph_n[2]) < 10.0f && glyph_d[2] <= land.glass[2] + 1.0f,
+               "Player Stats footer glyph stays contiguous inside glass");
+    /* Full-screen 3D trophy preview clip on SPLIT_RAIL maps onto left_rail, never right_rail. */
+    const float full_clip[4] = {0.0f, 0.0f, 284.0f, 222.0f};
+    float box[4];
+    Test_Check(n64c_menu_layout_preview_frame_box(&land, 284.0f, 222.0f, full_clip, box),
+               "full-screen clip on SPLIT_RAIL solves");
+    Test_Check(fabsf(box[0] - land.left_rail[0]) < 1.0f, "SPLIT_RAIL trophy maps to left_rail origin");
+}
+
 static void test_refusals(void)
 {
     N64cMenuLayout l;
@@ -205,6 +226,7 @@ int main(void)
     test_preview_bays_align_with_rails();
     test_floating_panel_single_box_fit();
     test_glass_panel_flush_and_portrait_hide();
+    test_player_stats_split_rail_footer_and_trophy();
     test_procedural_shaders();
     test_refusals();
     return 0;

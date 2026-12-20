@@ -333,7 +333,8 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
         const float src_left[4] = {0.0f, 0.0f, left_end, ref_h};
         return map_affine_clip(src_left, layout->left_rail, rect, uv);
     }
-    if (rect[0] >= right_start - margin && rect_px_valid(layout->right_rail)) {
+    if (layout->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN &&
+        rect[0] >= right_start - margin && rect_px_valid(layout->right_rail)) {
         const float src_right[4] = {right_start, 0.0f, ref_w, ref_h};
         return map_affine_clip(src_right, layout->right_rail, rect, uv);
     }
@@ -343,9 +344,16 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
      * glass panel meet flush against the left rail with zero seam; foreground text, menus, portraits, and circuit
      * trees fit centered at 1:1 unstretched aspect. */
     const float glass_src_w = right_start - left_end;
-    if (mid_x >= left_end - margin && mid_x <= right_start + margin) {
-        if ((rw >= glass_src_w * 0.55f && rh >= ref_h * 0.65f) || rw >= glass_src_w * 0.80f)
-            return map_affine_clip(src_glass, layout->glass, rect, uv);
+    const bool in_glass = (mid_x >= left_end - margin) &&
+        (layout->screen_kind == N64C_SCREEN_CONTAINER_SPLIT_RAIL || mid_x <= right_start + margin);
+    if (in_glass) {
+        if ((rw >= glass_src_w * 0.55f && rh >= ref_h * 0.65f) || rw >= glass_src_w * 0.80f) {
+            const bool flush_right = (rw >= glass_src_w * 0.55f && rh >= ref_h * 0.65f &&
+                                      rect[2] >= right_start - ref_w * 0.12f);
+            if (!map_affine_clip(src_glass, layout->glass, rect, uv)) return false;
+            if (flush_right) rect[2] = layout->glass[2];
+            return true;
+        }
         return map_fit_centered(src_glass, layout->glass, rect, uv);
     }
     const float src_console[4] = {0.0f, 0.0f, ref_w, ref_h};
@@ -374,7 +382,7 @@ bool n64c_menu_layout_preview_frame_box(const N64cMenuLayout *layout, float ref_
     cartridge_zones(layout->screen_kind, ref_w, &left_end, &right_start);
     const float cx = clip[0] + cw * 0.5f;
     const float cy = clip[1] + ch * 0.5f;
-    const bool is_right = cx >= ref_w * 0.5f;
+    const bool is_right = (layout->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN) && (cx > ref_w * 0.5f);
     const bool is_lower = cy >= ref_h * 0.5f;
 
     if (!layout->container.portrait) {

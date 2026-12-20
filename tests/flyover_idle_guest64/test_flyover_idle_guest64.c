@@ -40,9 +40,9 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 state) {
 void Player_UpdateWeaponSwayAndBob(SharedPlayer *player, void *body) { (void)player; (void)body; }
 void Player_UpdateViewAngles(SharedPlayer *player, void *body, char *tuning) { (void)player; (void)body; (void)tuning; }
 f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) { (void)player; return heading; }
-void Player_EaseOwnerHeightEffect(void *object) { (void)object; }
+void Player_EaseOwnerHeightEffect(struct EffectOwnerObject *object) { (void)object; }
 void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate) { (void)value; (void)target; (void)rate; }
-void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, void *body, void *tuning) {
+void Player_UpdateGroundThrustAndBoost(SharedPlayer *player, PlayerBodyPositionYawView *body, SharedMovement *tuning) {
     (void)player; (void)body; (void)tuning;
     ++thrust_calls;
 }

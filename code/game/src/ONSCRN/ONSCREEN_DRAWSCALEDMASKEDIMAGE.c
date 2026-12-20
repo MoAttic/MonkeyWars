@@ -652,16 +652,16 @@ void OnScreen_DrawScaledIntensityTexture(void *pTexture, f32 XPos, f32 YPos, int
     /* r_nativeGlyph 1 or 2: the same glyph as one native quad on the guest's rectangle, placed here in the list. Mode 2
      * writes only the tag. Mode 1 writes the guest's commands too and the tag after them. The native draw takes any
      * width (the guest reads one that is not a multiple of 16 at an 8 byte row stride, an old N64 quirk that is erased
-     * natively). It declines a widescreen picture and a rectangle past the list's 10 bits, and the guest commands draw
-     * those.
+     * natively). Every rectangle the colour image holds draws natively (n64c_glyph_rect_drawable): no guest path draws a
+     * declined glyph, so a bound on the edges cut a centred line at the middle of a 480 by 360 match picture.
      * The guest's second texel unit has no tile set here, so its texel is 0 and the colour is the primitive colour alone
      * (another old N64 quirk, not reproduced). The drop shadow and its strength are authentic feel and are kept. */
     /* A glyph whose rectangle has no width or no height (a far away name tag scaled to nothing) covers no pixel, in the
        guest and here, so no commands are written for it. */
-    if (glyphMode == 2 && (xh <= xl || yh <= yl)) {
+    if (glyphMode == 2 && !n64c_glyph_rect_drawable(xl, yl, xh, yh)) {
         return;
     }
-    if (glyphMode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet && xh <= 1023 && yh <= 1023) {
+    if (glyphMode != 0 && n64c_glyph_native_submit && onscrn_glyphColorsSet) {
         N64cGlyphSubmit glyph;
         glyph.texels = (const u8 *)pTexture;
         glyph.width = TextureWidth;

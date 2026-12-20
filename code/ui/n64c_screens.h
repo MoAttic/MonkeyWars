@@ -18,12 +18,13 @@ extern "C" {
 
 enum { N64C_BACKDROP_NONE, N64C_BACKDROP_ORIGINAL, N64C_BACKDROP_ROCK };
 
-/* Container layout kind (n64c_container.h) for Enhanced Menus rock-backdrop screens. */
+/* Container layout kind (n64c_container.h) for the Enhanced Menus console screens. A rock page with no console (the
+ * Main Menu and every options page) is NONE: its stone covers the whole window behind the cartridge's own amber panel,
+ * placed by the widescreen item rules (native_ui_place.h), as the cartridge draws it. */
 enum {
     N64C_SCREEN_CONTAINER_NONE = 0,
-    N64C_SCREEN_CONTAINER_FLOATING_PANEL = 1,
-    N64C_SCREEN_CONTAINER_SPLIT_RAIL = 2,
-    N64C_SCREEN_CONTAINER_THREE_COLUMN = 3
+    N64C_SCREEN_CONTAINER_SPLIT_RAIL = 1,
+    N64C_SCREEN_CONTAINER_THREE_COLUMN = 2
 };
 
 /* ROOT is the pause menu itself, CONFIRM its Quit and Restart confirmations (both laid out in the pause panel),
@@ -58,7 +59,6 @@ static inline const N64cScreen *n64c_screen_find(int owner)
 {
 #define N64C_ZOOM N64C_PAUSE_PANEL_ZOOM
 #define N64C_CN N64C_SCREEN_CONTAINER_NONE
-#define N64C_CF N64C_SCREEN_CONTAINER_FLOATING_PANEL
 #define N64C_CS N64C_SCREEN_CONTAINER_SPLIT_RAIL
 #define N64C_CT N64C_SCREEN_CONTAINER_THREE_COLUMN
     static const N64cScreen screens[] = {
@@ -66,62 +66,61 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {0, "Intro and legal", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {1, "Title and pause root", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_ROOT, N64C_NEEDS_BORDER_CROP, N64C_CN, N64C_ZOOM},
         {2, "Title backdrop and logos", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE, 0, N64C_CN, 0},
-        {3, "Main menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {4, "Archive options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
-        {5, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
-        {6, "Volume options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
+        {3, "Main menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {4, "Archive options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
+        {5, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
+        {6, "Volume options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
         {7, "Character select", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_WIDE_RIGHT_BAR, N64C_CT, 0},
         {8, "Equipment and weapon select", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, N64C_NEEDS_WIDE_RIGHT_BAR, N64C_CT, 0},
-        {9, "Scrolling choice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
+        {9, "Scrolling choice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {10, "Trial catalog", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
-        {11, "Compact options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_OVERLAY_CHILDREN, N64C_CF, 0},
-        {12, "Alternate player setup", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
-        {13, "Volume sliders", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
-        {14, "Match menu", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
+        {11, "Compact options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_OVERLAY_CHILDREN, N64C_CN, 0},
+        {12, "Alternate player setup", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
+        {13, "Volume sliders", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
+        {14, "Match menu", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
         {15, "Trial map and options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
         {16, "Player stats and selection", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
-        {17, "Post match results", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
+        {17, "Post match results", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {18, "Results model preview", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
         {19, "Controller Pak and profiles", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE,
-         N64C_NEEDS_DPAD_STICK | N64C_NEEDS_PAK_QUARTERS, N64C_CF, 0},
+         N64C_NEEDS_DPAD_STICK | N64C_NEEDS_PAK_QUARTERS, N64C_CN, 0},
         {20, "Scenario and arena setup", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CS, 0},
-        {21, "Match options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
+        {21, "Match options", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {22, "Tabbed options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE,
          N64C_NEEDS_OVERLAY_CHILDREN | N64C_NEEDS_SOLID_BACKDROP, N64C_CS, 0},
-        {23, "Team setup and bot config", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
+        {23, "Team setup and bot config", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
         {24, "Press any button", N64C_BACKDROP_ORIGINAL, N64C_PAUSE_NONE,
          N64C_NEEDS_TITLE_PRESS | N64C_NEEDS_BORDER_CROP, N64C_CN, 0},
-        {25, "Options transition", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {26, "Multiplayer player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {27, "Six choice menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {28, "Extra options and cheats", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_RAW_BUTTONS, N64C_CF, 0},
-        {29, "Controller Pak dialog", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_PAK_QUARTERS, N64C_CF, 0},
-        {30, "Trial reset confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
+        {25, "Options transition", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {26, "Multiplayer player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {27, "Six choice menu", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {28, "Extra options and cheats", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_RAW_BUTTONS, N64C_CN, 0},
+        {29, "Controller Pak dialog", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_PAK_QUARTERS, N64C_CN, 0},
+        {30, "Trial reset confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {31, "Confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, N64C_CN, N64C_ZOOM},
         {32, "Resident actor preview", N64C_BACKDROP_ROCK, N64C_PAUSE_CONFIRM, 0, N64C_CN, N64C_ZOOM},
-        {33, "Paired choices", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {20001, "Options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20002, "Video options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20003, "Bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20004, "Player options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20005, "Game options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20007, "Advanced video", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20013, "Reset bindings confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20017, "Menu bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20018, "Multiplayer", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {20020, "Trials", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CF, 0},
-        {20021, "Trials input notice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {20022, "Assign input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20023, "Input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20027, "Quickplay player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CF, 0},
-        {20028, "Sound options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20030, "Apply changes confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
-        {20031, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CF, 0},
+        {33, "Paired choices", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {20001, "Options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20002, "Video options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20003, "Bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20004, "Player options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20005, "Game options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20007, "Advanced video", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20013, "Reset bindings confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20017, "Menu bindings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20018, "Multiplayer", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {20020, "Trials", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, 0, N64C_CN, 0},
+        {20021, "Trials input notice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {20022, "Assign input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20023, "Input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20027, "Quickplay player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {20028, "Sound options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20030, "Apply changes confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
+        {20031, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
     };
     unsigned i; /* declared apart: the decomp's C89 units read the registry too */
 #undef N64C_CT
 #undef N64C_CS
-#undef N64C_CF
 #undef N64C_CN
 #undef N64C_ZOOM
     for (i = 0; i < sizeof screens / sizeof screens[0]; ++i)

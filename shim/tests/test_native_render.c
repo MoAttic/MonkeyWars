@@ -460,6 +460,18 @@ int main(void) {
         check(n64c_glyph_native_submit(&glyph) == 0, "a widescreen picture is declined");
         n64c_native_render_set_widescreen(false);
         check(n64c_glyph_native_submit(&glyph) != 0, "the glyph draws again on the normal picture");
+        /* The right half of a centred line on the 480 by 360 match picture: edges past 1023 quarter pixels (256 pixels)
+         * are drawn natively like any other, as the guest no longer draws a glyph the native path declines. */
+        enum { MATCH_W = 480, MATCH_H = 360, QUARTERS = 4, PAST_TEN_BITS = 1024 };
+        glyph.ref_width = MATCH_W;
+        glyph.ref_height = MATCH_H;
+        glyph.xl = PAST_TEN_BITS + glyph.xl;
+        glyph.xh = PAST_TEN_BITS + 464;
+        check(n64c_glyph_rect_drawable(glyph.xl, glyph.yl, glyph.xh, glyph.yh), "a glyph past 256 pixels is drawable");
+        check(glyph.xh < MATCH_W * QUARTERS && n64c_glyph_native_submit(&glyph) != 0,
+              "a glyph past 256 pixels of the match picture is drawn natively");
+        check(!n64c_glyph_rect_drawable(10, 10, 10, 20) && !n64c_glyph_rect_drawable(10, 20, 30, 20),
+              "an empty rectangle is not drawable");
         n64c_native_render_release_before(n64c_native_render_next_draw_id());
     }
     n64c_native_render_reset();

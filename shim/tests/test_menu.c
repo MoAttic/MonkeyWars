@@ -169,8 +169,8 @@ static void presentation_report_tracks_screen_owner(void)
     Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_SPLIT_RAIL,
                "Trial Catalog (owner 10) reports split-rail container");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 1);
-    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_FLOATING_PANEL,
-               "Main Menu (owner 3) reports floating-panel container");
+    Test_Check(n64c_menu_rock_backdrop() && n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
+               "Main Menu (owner 3) is a full screen rock page with no console container");
     n64c_menu_context_with_owner(N64C_MENU_PAUSE, 1, 1, 1);
     Test_Check(!n64c_menu_solid_backdrop() && !n64c_menu_rock_backdrop() &&
                    n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,

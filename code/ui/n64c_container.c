@@ -45,13 +45,7 @@ static void solve_landscape(N64cContainerLayout *l, N64cContainerKind kind, doub
     N64cRect glass = console;
     N64cRect left_rail = {0, 0, 0, 0}, right_rail = {0, 0, 0, 0}, ub = {0, 0, 0, 0}, lb = ub, rub = ub, rlb = ub;
     N64cContainerMedallion med = {0, 0, 0}, rmed = {0, 0, 0};
-    if (kind == N64C_CONTAINER_FLOATING_PANEL) {
-        const double pw = console_w * 0.66;
-        const double ph = console_h * 0.86;
-        const double px = console.x0 + (console_w - pw) / 2.0;
-        const double py = console.y0 + (console_h - ph) / 2.0;
-        glass = (N64cRect){px, py, px + pw, py + ph};
-    } else {
+    {
         const bool three = kind == N64C_CONTAINER_THREE_COLUMN;
         const double rail_w = min_d(console_h * RAIL_ASPECT, console_w * (three ? 0.29 : 0.34));
         const double rail_h = rail_w / RAIL_ASPECT;
@@ -95,11 +89,8 @@ static void solve_portrait(N64cContainerLayout *l, N64cContainerKind kind, doubl
     const double safe_h = safe.y1 - safe.y0;
     N64cRect glass = safe;
     N64cRect ub = {0, 0, 0, 0}, lb = ub, bar = ub;
-    if (kind == N64C_CONTAINER_FLOATING_PANEL) {
-        const double ph = min_d(safe_h * 0.54, safe_w * 1.48);
-        const double py = safe.y0 + (safe_h - ph) / 2.0;
-        glass = (N64cRect){safe.x0, py, safe.x1, py + ph};
-    } else {
+    (void)kind; /* both console kinds stack the same way on portrait */
+    {
         const double strip_h = 0.28 * safe_h;
         const double mid = safe.x0 + safe_w / 2.0;
         ub = (N64cRect){safe.x0, safe.y0, mid, safe.y0 + strip_h};

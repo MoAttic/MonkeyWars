@@ -24,10 +24,10 @@ static const Shape shapes[] = {
 
 static void every_shape(void)
 {
-    const N64cContainerKind kinds[] = {N64C_CONTAINER_SPLIT_RAIL, N64C_CONTAINER_THREE_COLUMN,
-                                       N64C_CONTAINER_FLOATING_PANEL};
+    const N64cContainerKind kinds[] = {N64C_CONTAINER_SPLIT_RAIL, N64C_CONTAINER_THREE_COLUMN};
+    const int kind_count = (int)(sizeof kinds / sizeof *kinds);
     for (int s = 0; s < SHAPES; s++) {
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < kind_count; k++) {
             N64cContainerLayout l;
             n64c_container_solve(&l, kinds[k], shapes[s].w, shapes[s].h, 0.0);
             Test_Check(l.valid, shapes[s].name);
@@ -76,22 +76,6 @@ static void rail_aspect(void)
     Test_Check(rw3 <= cw * 0.34 + 1e-9, "the rail never exceeds its share of the console");
 }
 
-static void floating(void)
-{
-    N64cContainerLayout l;
-    n64c_container_solve(&l, N64C_CONTAINER_FLOATING_PANEL, 1920, 1080, 0.0);
-    const double cw = (l.console.x1 - l.console.x0), gw = (l.glass.x1 - l.glass.x0);
-    Test_Check(near(gw / cw, 0.66), "landscape panel is 66 percent of the console width");
-    Test_Check(near((l.glass.y1 - l.glass.y0) / (l.console.y1 - l.console.y0), 0.86), "and 86 percent of its height");
-    Test_Check(l.medallion.r == 0.0 && n64c_rect_empty(l.left_rail), "a panel has no rails or socket");
-    n64c_container_solve(&l, N64C_CONTAINER_FLOATING_PANEL, 1080, 3840, 0.0);
-    Test_Check(near(l.glass.x0, l.safe.x0) && near(l.glass.x1, l.safe.x1), "portrait panel takes the safe width");
-    const double ph = (l.glass.y1 - l.glass.y0) * 3840, sw = (l.safe.x1 - l.safe.x0) * 1080;
-    Test_Check(near(ph, sw * 1.48), "9:32 panel height is capped at 1.48 of the safe width");
-    n64c_container_solve(&l, N64C_CONTAINER_FLOATING_PANEL, 700, 1000, 0.0);
-    const double ph2 = (l.glass.y1 - l.glass.y0) * 1000, sh2 = (l.safe.y1 - l.safe.y0) * 1000;
-    Test_Check(near(ph2, sh2 * 0.54), "portrait panel height is 54 percent of safe height when that binds");
-}
 
 static void portrait_stack(void)
 {
@@ -162,7 +146,6 @@ int main(void)
     every_shape();
     widescreen_centres();
     rail_aspect();
-    floating();
     portrait_stack();
     safe_zone();
     refusals();

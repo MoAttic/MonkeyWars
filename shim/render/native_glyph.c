@@ -4,6 +4,10 @@
 int n64c_native_glyph_mode;
 uint64_t (*n64c_glyph_native_submit)(const N64cGlyphSubmit *glyph);
 
+int n64c_glyph_rect_drawable(int32_t xl, int32_t yl, int32_t xh, int32_t yh) {
+    return xh > xl && yh > yl;
+}
+
 int n64c_glyph_expand_i4(const uint8_t *texels, int32_t width, int32_t height, uint8_t *out) {
     if (!texels || !out || width <= 0 || height <= 0)
         return 0;

@@ -87,7 +87,6 @@ static unsigned widgetImageMenuRole(int image) {
 extern void Combine_SetNativeImageEdgeFade(unsigned edges);
 extern void Combine_SetNativeImageRole(unsigned role);
 extern void Combine_RegisterMedallionBarTexture(void *texPtr);
-extern int n64c_menu_container_kind(void);
 #endif
 static void widgetFadeFrameEdges(int image) {
 #if __SIZEOF_POINTER__ > 4
@@ -1610,11 +1609,7 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         s32 clipped;
         clipped = 0;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
-            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()
-#if __SIZEOF_POINTER__ > 4
-                && n64c_menu_container_kind() != 1 /* N64C_SCREEN_CONTAINER_FLOATING_PANEL */
-#endif
-            ) {
+            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
                 drawPanelShadow(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
             if (widget->flags & 0x200) {

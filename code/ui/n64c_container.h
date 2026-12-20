@@ -24,7 +24,6 @@ extern "C" {
 typedef enum {
     N64C_CONTAINER_SPLIT_RAIL,     /* a left rail with two bays, the right edge closed by a bezel */
     N64C_CONTAINER_THREE_COLUMN,   /* a rail with two bays on each side of the glass */
-    N64C_CONTAINER_FLOATING_PANEL, /* one glass panel over the backdrop, no rails */
 } N64cContainerKind;
 
 typedef struct {

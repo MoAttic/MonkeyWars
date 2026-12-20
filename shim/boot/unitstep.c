@@ -344,14 +344,15 @@ typedef struct {
     size_t size;
     char *owned;
 } Output;
-// GCC 12+ notes carry the absolute compile directory after the four header words.
+// GCC 12+ notes carry the absolute compile directory after the four header words. Clang notes carry none (the source
+// path stays as given), so they are valid as they are and come back byte for byte. Anything else is damaged.
 static bool relocate(Output *o) {
     if (o->size < 20 || memcmp(o->data, "oncg", 4))
         return false;
     uint32_t len;
     memcpy(&len, o->data + 16, 4);
     if (len < 2 || len > o->size - 20 || o->data[20] != '/' || o->data[19 + len])
-        return false;
+        return o->size >= 32;
     char *cwd = getcwd(NULL, 0);
     if (!cwd)
         return false;

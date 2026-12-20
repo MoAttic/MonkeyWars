@@ -854,7 +854,7 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
         if (next < pos || gap > available - used)
             goto done;
         if (gap) {
-            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0, NULL, false};
+            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0, NULL, false, false};
             used += gap;
         }
         if (i == count)
@@ -871,7 +871,7 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
             }
             const uint8_t *bytes = image ? decoded[owner] : decoded[owner] + list[owner].size;
             member->segments[member->segment_count++] =
-                (InstPackSegment){next, list[i].size, 0, list[i].kind, ordinals[owner], bytes, false};
+                (InstPackSegment){next, list[i].size, 0, list[i].kind, ordinals[owner], bytes, false, false};
         } else if (world_converted(world, list[i].kind, next, list[i].size)) {
             /* a texture or sprite the descriptor holds as PNG files: the world reads zeros there */
             member->segments[member->segment_count++] = (InstPackSegment){.start = next, .size = list[i].size, .zero = true};
@@ -902,7 +902,7 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
             struct stat st;
             if (ordinals[i] == (size_t)-1)
                 goto done;
-            InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinals[i], NULL, false};
+            InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinals[i], NULL, false, false};
             char path[INST_PATH];
             if (segment_path(path, sizeof path, member, &payload) || stat(path, &st) || !S_ISREG(st.st_mode) ||
                 (uint64_t)st.st_size != list[i].size)

@@ -20,9 +20,18 @@ typedef struct {
     size_t size;
 } Image;
 
+/* The Spanish of the European carts lives in the game text of an overlay, not in the archive: two blocks of strings in
+ * the same order, English then Spanish, at the offsets the installer reads (the plain EU cart's lie 0xb000 higher). */
+enum {
+    OVERLAY_ENGLISH = 0x1564e0, OVERLAY_ENGLISH_SIZE = 0x2100, OVERLAY_SPANISH = 0x16431c, OVERLAY_SPANISH_SIZE = 0x24f4,
+    OVERLAY_EU_SHIFT = 0xb000
+};
+
 typedef struct {
     size_t languages, count;
     const char *const *table[MAXIMUM_LANGUAGES];
+    const char *const *overlay_english, *const *overlay_spanish;
+    size_t overlay_count, overlay_spanish_count;
 } Cart;
 
 static void put32(uint8_t *at, uint32_t value)
@@ -77,9 +86,33 @@ static bool find_mark(void *context, const char *cart, int language, int string,
     return true;
 }
 
-static size_t extract(InstI18nSet *set, const char *id, const Cart *cart)
+/* Strings as the cartridge lays them: each ends in a NUL and the next starts on a word, the block ends in padding. */
+static void put_block(Image *image, size_t offset, size_t size, const char *const *text, size_t count)
+{
+    size_t at = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const size_t length = strlen(text[i]) + 1;
+        Test_Check(at + length <= size && offset + at + length <= image->size, "an overlay block fits its place");
+        memcpy(image->bytes + offset + at, text[i], length);
+        at = (at + length + 3) & ~(size_t)3;
+    }
+}
+
+static Image build_with_overlay(const char *id, const Cart *cart)
 {
     Image image = build(cart);
+    const size_t shift = !strcmp(id, "eu") ? OVERLAY_EU_SHIFT : 0;
+    if (cart->overlay_count) {
+        put_block(&image, OVERLAY_ENGLISH + shift, OVERLAY_ENGLISH_SIZE, cart->overlay_english, cart->overlay_count);
+        put_block(&image, OVERLAY_SPANISH + shift, OVERLAY_SPANISH_SIZE, cart->overlay_spanish,
+                  cart->overlay_spanish_count);
+    }
+    return image;
+}
+
+static size_t extract(InstI18nSet *set, const char *id, const Cart *cart)
+{
+    Image image = build_with_overlay(id, cart);
     size_t added = 0;
     Test_Check(inst_i18n_extract(set, id, read_image, &image, find_mark, NULL, &added) == 0, id);
     free(image.bytes);
@@ -98,10 +131,20 @@ static const char *const de_de[] = {"STARTEN", "ZURUECK", "OPTIONEN"};
 static const char *const cafe_en[] = {"CAFE"};
 static const char *const cafe_fr[] = {"CAF\xe9"};
 
+/* The overlay's game text: some strings only the overlay holds, some the menu archive holds too ("OFF", "<EMPTY>"), a
+ * string Spanish keeps in English, a high byte, and a repeated English text whose first Spanish stands. */
+static const char *const over_en[] = {"2 health", "<EMPTY>", "TIME TRIAL", "PLAYER%d", "OFF", "plane walker", "ok", "ok"};
+static const char *const over_es[] = {"2 de vida", "<VAC\xcdO>", "TIEMPO DE PRUEBA", "JUGADOR%d", "OFF", "plane walker",
+                                      "OK", "bueno"};
+static const char *const over_es_short[] = {"2 de vida", "<VAC\xcdO>", "TIEMPO DE PRUEBA", "JUGADOR%d", "OFF",
+                                            "plane walker", "OK"};
+
 static const Cart us_rev1 = {1, 4, {us_rev1_en}};
 static const Cart us = {1, 4, {us_en}};
 static const Cart eu = {3, 3, {eu_en, eu_fr, eu_it}};
-static const Cart eu_x = {3, 5, {eux_en, eux_fr, eux_it}};
+static const Cart eu_x = {3, 5, {eux_en, eux_fr, eux_it}, over_en, over_es, 8, 8};
+static const Cart eu_x_mismatched = {3, 5, {eux_en, eux_fr, eux_it}, over_en, over_es_short, 8, 7};
+static const Cart eu_overlay = {1, 3, {eu_en}, over_en, over_es, 8, 8};
 static const Cart de = {1, 3, {de_de}};
 static const Cart cafe = {2, 1, {cafe_en, cafe_fr}};
 
@@ -175,10 +218,10 @@ static void multi_rom_extraction(const char *root)
                    inst_i18n_set_size(set, "it") == 4 && inst_i18n_set_size(set, "en") == 6,
                "the EU cart adds French and Italian to the same English");
     const size_t exact = extract(set, "eu-x", &eu_x);
-    Test_Check(exact > 0 && inst_i18n_set_count(set) == 3 && inst_i18n_set_size(set, "fr") == 6 && inst_i18n_set_size(set, "it") == 6 &&
-                   inst_i18n_set_size(set, "en") == 6,
+    Test_Check(exact > 0 && inst_i18n_set_count(set) == 4 && inst_i18n_set_size(set, "fr") == 6 && inst_i18n_set_size(set, "it") == 6 &&
+                   inst_i18n_set_size(set, "en") == 6 && inst_i18n_set_size(set, "es") == 7,
                "the EU-X cart completes French and Italian and adds Spanish, its English already held");
-    Test_Check(extract(set, "de", &de) == 3 && inst_i18n_set_count(set) == 4 && inst_i18n_set_size(set, "de") == 3,
+    Test_Check(extract(set, "de", &de) == 3 && inst_i18n_set_count(set) == 5 && inst_i18n_set_size(set, "de") == 3,
                "the German cart gives German, keyed by its own text");
     Test_Check(!strcmp(inst_i18n_set_get(set, "fr", "START"), "DEMARRER") &&
                    !strcmp(inst_i18n_set_get(set, "it", "QUIT"), "ESCI") &&
@@ -186,9 +229,9 @@ static void multi_rom_extraction(const char *root)
                    !strcmp(inst_i18n_set_get(set, "it", "PRESS ANY BUTTON"), "PREMI UN BOTTONE") &&
                    !inst_i18n_set_get(set, "de", "PRESS ANY BUTTON") && !inst_i18n_set_get(set, "fr", "NO SUCH"),
                "each string is found by its English text in its language");
-    Test_Check(!inst_i18n_set_write(set, folder) && json_files(folder) == 4,
+    Test_Check(!inst_i18n_set_write(set, folder) && json_files(folder) == 5,
                "the write makes one file per language and none per cart");
-    for (const char *const *name = (const char *const[]){"en", "fr", "it", "de", NULL}; *name; ++name) {
+    for (const char *const *name = (const char *const[]){"en", "fr", "it", "es", "de", NULL}; *name; ++name) {
         char leaf[32];
         snprintf(leaf, sizeof leaf, "%s.json", *name);
         put(file, sizeof file, folder, leaf);
@@ -199,13 +242,143 @@ static void multi_rom_extraction(const char *root)
     /* The files read back whole, marks and names with them. */
     set = inst_i18n_set_new();
     size_t skipped = 0;
-    Test_Check(!inst_i18n_set_load(set, folder, false, &skipped) && !skipped && inst_i18n_set_count(set) == 4 &&
+    Test_Check(!inst_i18n_set_load(set, folder, false, &skipped) && !skipped && inst_i18n_set_count(set) == 5 &&
                    inst_i18n_set_size(set, "fr") == 6 && !strcmp(inst_i18n_set_name(set, "fr"), "FRANCAIS") &&
-                   !strcmp(inst_i18n_set_name(set, "it"), "ITALIANO") && !strcmp(inst_i18n_set_name(set, "de"), "DEUTSCH"),
+                   !strcmp(inst_i18n_set_name(set, "it"), "ITALIANO") && !strcmp(inst_i18n_set_name(set, "de"), "DEUTSCH") &&
+                   !strcmp(inst_i18n_set_name(set, "es"), "ESPANOL") && inst_i18n_set_size(set, "es") == 7,
                "the language files read back with their names");
     Test_Check(extract(set, "eu-x", &eu_x) == 0 && extract(set, "eu", &eu) == 0 && extract(set, "us", &us) == 0,
                "extracting the carts again adds nothing to the files");
     Test_Check(!inst_i18n_set_write(set, folder), "a set with nothing new writes nothing");
+    inst_i18n_set_free(set);
+}
+
+/* The overlay only: a reader that serves nothing below the archive, as a pack that kept no overlay would. */
+static int read_archive_only(void *context, size_t offset, void *out, size_t size)
+{
+    return offset < ARCHIVE ? -1 : read_image(context, offset, out, size);
+}
+
+/* Spanish is read from the European carts' overlay into i18n/es.json, keyed by the English text of the same string. */
+static void spanish_extraction(const char *root)
+{
+    char folder[1024], file[1100];
+    put(folder, sizeof folder, root, "spanish");
+    InstI18nSet *set = inst_i18n_set_new();
+    const size_t added = extract(set, "eu-x", &eu_x);
+    Test_Check(added == 6 + 6 + 6 + 7 && inst_i18n_set_count(set) == 4 && inst_i18n_set_size(set, "en") == 6 &&
+                   inst_i18n_set_size(set, "fr") == 6 && inst_i18n_set_size(set, "it") == 6 &&
+                   inst_i18n_set_size(set, "es") == 7,
+               "EU Multi gives English, French and Italian from the archive and Spanish from the overlay");
+    Test_Check(!inst_i18n_set_get(set, "en", "TIME TRIAL") && !inst_i18n_set_get(set, "es", "START") &&
+                   !strcmp(inst_i18n_set_name(set, "es"), "ESPANOL"),
+               "the overlay's English names Spanish strings and joins no English file");
+    Test_Check(!strcmp(inst_i18n_set_get(set, "es", "2 health"), "2 de vida") &&
+                   !strcmp(inst_i18n_set_get(set, "es", "<EMPTY>"), "<VAC\xcdO>") &&
+                   !strcmp(inst_i18n_set_get(set, "es", "TIME TRIAL"), "TIEMPO DE PRUEBA") &&
+                   !strcmp(inst_i18n_set_get(set, "es", "player%d"), "JUGADOR%d") &&
+                   !strcmp(inst_i18n_set_get(set, "es", "plane walker"), "plane walker"),
+               "each Spanish string is found by the exact English text of its place, in any letter case");
+    Test_Check(!strcmp(inst_i18n_set_get(set, "es", "ok"), "OK"), "of a repeated English text the first Spanish stands");
+    Test_Check(extract(set, "eu-x", &eu_x) == 0 && inst_i18n_set_size(set, "es") == 7,
+               "extracting EU Multi again adds nothing");
+
+    /* The file keeps the cartridge's byte as an escape and reads it back. */
+    Test_Check(!inst_i18n_set_write(set, folder) && json_files(folder) == 4, "the Spanish file is written with the others");
+    put(file, sizeof file, folder, "es.json");
+    char *text = slurp(file);
+    Test_Check(text && strstr(text, "\"language\": \"es\"") && strstr(text, "\"name\": \"ESPANOL\"") &&
+                   strstr(text, "\"<EMPTY>\": \"<VAC\\u00cdO>\"") && strstr(text, "\"TIME TRIAL\": \"TIEMPO DE PRUEBA\"") &&
+                   !strchr(text, '\xcd'),
+               "es.json names its language and holds the canonical English keys");
+    free(text);
+    inst_i18n_set_free(set);
+    set = inst_i18n_set_new();
+    Test_Check(!inst_i18n_set_load(set, folder, false, NULL) && inst_i18n_set_size(set, "es") == 7 &&
+                   !strcmp(inst_i18n_set_get(set, "es", "<EMPTY>"), "<VAC\xcdO>"),
+               "es.json reads back with the cartridge's bytes");
+
+    /* The locale of a running cart: Spanish is listed when it holds a string of the cart, and served live. */
+    const char *const keys[] = {"START", "OFF", "<EMPTY>", "TIME TRIAL"};
+    InstI18nLocale *locale = inst_i18n_locale_new(set, keys, 4);
+    InstI18nString served;
+    Test_Check(locale && inst_i18n_locale_count(locale) == 4 && !strcmp(inst_i18n_locale_code(locale, 0), "en") &&
+                   !strcmp(inst_i18n_locale_code(locale, 1), "es") && !strcmp(inst_i18n_locale_code(locale, 2), "fr") &&
+                   !strcmp(inst_i18n_locale_code(locale, 3), "it") && !strcmp(inst_i18n_locale_name(locale, 1), "ESPANOL"),
+               "ESPANOL is a language of the locale, after English and by its tag");
+    Test_Check(inst_i18n_translate(locale, "es", 2, &served) && !strcmp(served.text, "<VAC\xcdO>") &&
+                   inst_i18n_translate(locale, "es", 3, &served) && !strcmp(served.text, "TIEMPO DE PRUEBA"),
+               "Spanish serves the Spanish text of a string");
+    Test_Check(!inst_i18n_translate(locale, "es", 1, &served), "a Spanish text the same as the cart's leaves the cart's text");
+    Test_Check(inst_i18n_translate(locale, "fr", 0, &served) && !strcmp(served.text, "DEMARRER") &&
+                   !inst_i18n_translate(locale, "es", 0, &served) &&
+                   inst_i18n_translate(locale, "es", 2, &served) && !strcmp(served.text, "<VAC\xcdO>") &&
+                   !inst_i18n_translate(locale, "en", 2, &served) &&
+                   inst_i18n_translate(locale, "it", 0, &served) && !strcmp(served.text, "INIZIA"),
+               "switching the language between French, Spanish, English and Italian switches the text at once");
+    inst_i18n_locale_free(locale);
+    set = inst_i18n_set_new();
+    Test_Check(!inst_i18n_set_load(set, folder, false, NULL), "the language folder loads again");
+    locale = inst_i18n_locale_new(set, keys, 4);
+    Test_Check(locale && !inst_i18n_translate(locale, "es", 0, &served) &&
+                   inst_i18n_translate_key(locale, "es", "START", &served) && !strcmp(served.text, "START") &&
+                   !inst_i18n_translate_key(locale, "es", "NO SUCH", &served),
+               "a key Spanish lacks falls back to English's text, and one nobody holds is not served");
+    Test_Check(inst_i18n_translate_key(locale, "es", "TIME TRIAL", &served) && !strcmp(served.text, "TIEMPO DE PRUEBA") &&
+                   inst_i18n_translate_key(locale, "xx", "TIME TRIAL", &served) == false,
+               "text outside the cart's table is found by its English words in Spanish and not in an unknown tag");
+    inst_i18n_locale_free(locale);
+
+    /* Spanish falls back to the English file for a key it lacks. */
+    InstI18nSet *edited = inst_i18n_set_new();
+    char edit[1100];
+    put(edit, sizeof edit, root, "spanish-edit");
+    Test_Check(mkdir(edit, 0755) == 0, "the Spanish edit folder is made");
+    put(file, sizeof file, edit, "en.json");
+    spit(file, "{\"language\": \"en\", \"strings\": {\"START\": \"GO\"}}");
+    put(file, sizeof file, edit, "es.json");
+    spit(file, "{\"language\": \"es\", \"strings\": {\"OFF\": \"NO\"}}");
+    Test_Check(!inst_i18n_set_load(edited, edit, false, NULL) && inst_i18n_set_count(edited) == 2, "the edited pair loads");
+    locale = inst_i18n_locale_new(edited, keys, 4);
+    Test_Check(locale && inst_i18n_translate(locale, "es", 0, &served) && !strcmp(served.text, "GO") &&
+                   inst_i18n_translate(locale, "es", 1, &served) && !strcmp(served.text, "NO"),
+               "Spanish lacking a key serves English's text and its own where it has one");
+    inst_i18n_locale_free(locale);
+
+    /* The plain EU cart has Spanish too, in the same overlay 0xb000 higher, and English alone in its archive. */
+    set = inst_i18n_set_new();
+    extract(set, "eu", &eu_overlay);
+    Test_Check(inst_i18n_set_count(set) == 2 && inst_i18n_set_size(set, "en") == 4 && inst_i18n_set_size(set, "es") == 7 &&
+                   !strcmp(inst_i18n_set_get(set, "es", "TIME TRIAL"), "TIEMPO DE PRUEBA"),
+               "the plain EU cart gives English and Spanish");
+    inst_i18n_set_free(set);
+
+    /* No other cart holds Spanish, whatever bytes lie where the overlay would. */
+    for (const char *const *id = (const char *const[]){"us", "us-rev1", "de", NULL}; *id; ++id) {
+        set = inst_i18n_set_new();
+        Image image = build_with_overlay("eu-x", !strcmp(*id, "de") ? &de : !strcmp(*id, "us") ? &us : &us_rev1);
+        put_block(&image, OVERLAY_ENGLISH, OVERLAY_ENGLISH_SIZE, over_en, 8);
+        put_block(&image, OVERLAY_SPANISH, OVERLAY_SPANISH_SIZE, over_es, 8);
+        Test_Check(inst_i18n_extract(set, *id, read_image, &image, NULL, NULL, NULL) == 0 &&
+                       !inst_i18n_set_size(set, "es") && inst_i18n_set_count(set) == 1,
+                   "the US and German carts give no Spanish");
+        free(image.bytes);
+        inst_i18n_set_free(set);
+    }
+
+    /* An overlay that does not pair or does not read leaves Spanish out and the rest in. */
+    set = inst_i18n_set_new();
+    extract(set, "eu-x", &eu_x_mismatched);
+    Test_Check(inst_i18n_set_count(set) == 3 && !inst_i18n_set_size(set, "es") && inst_i18n_set_size(set, "fr") == 6,
+               "Spanish blocks that do not pair string for string are left out");
+    inst_i18n_set_free(set);
+    set = inst_i18n_set_new();
+    Image bare = build_with_overlay("eu-x", &eu_x);
+    size_t kept = 9;
+    Test_Check(inst_i18n_extract(set, "eu-x", read_archive_only, &bare, NULL, NULL, &kept) == 0 && kept == 6 + 6 + 6 &&
+                   inst_i18n_set_count(set) == 3 && !inst_i18n_set_size(set, "es"),
+               "a cart whose overlay does not read still gives its archive languages");
+    free(bare.bytes);
     inst_i18n_set_free(set);
 }
 
@@ -412,10 +585,14 @@ static void edge_cases(const char *root)
                "an archive with no languages gives nothing");
     free(empty.bytes);
     Test_Check(!inst_i18n_cart_code("unknown", 0) && !inst_i18n_cart_code(NULL, 0) &&
-                   !strcmp(inst_i18n_cart_code("us", 0), "en") && !strcmp(inst_i18n_cart_code("eu-x", 2), "it") &&
-                   !inst_i18n_cart_code("eu-x", 3) && !strcmp(inst_i18n_cart_code("de", 0), "de") &&
+                   !strcmp(inst_i18n_cart_code("us", 0), "en") && !inst_i18n_cart_code("us", 1) &&
+                   !strcmp(inst_i18n_cart_code("us-rev1", 0), "en") && !inst_i18n_cart_code("us-rev1", 1) &&
+                   !strcmp(inst_i18n_cart_code("eu-x", 0), "en") && !strcmp(inst_i18n_cart_code("eu-x", 1), "fr") &&
+                   !strcmp(inst_i18n_cart_code("eu-x", 2), "it") && !strcmp(inst_i18n_cart_code("eu-x", 3), "es") &&
+                   !inst_i18n_cart_code("eu-x", 4) && !strcmp(inst_i18n_cart_code("eu", 3), "es") &&
+                   !inst_i18n_cart_code("eu", 4) && !strcmp(inst_i18n_cart_code("de", 0), "de") &&
                    !inst_i18n_cart_code("de", 1),
-               "a cartridge's archive names its languages by index");
+               "a cartridge names its languages by index, Spanish the fourth of the European carts");
     Image known = build(&us_rev1);
     size_t added = 7;
     Test_Check(inst_i18n_extract(set, "unknown", read_image, &known, NULL, NULL, &added) == 0 && added == 0 &&
@@ -436,6 +613,7 @@ int main(int argc, char **argv)
     Test_Check(mkdir(argv[1], 0755) == 0 || access(argv[1], F_OK) == 0, "the work folder exists");
     Test_Check(mkdtemp(root) != NULL, "a private work folder is made");
     multi_rom_extraction(root);
+    spanish_extraction(root);
     locale_and_fallback(root);
     bytes_round_trip(root);
     edits_stand(root);

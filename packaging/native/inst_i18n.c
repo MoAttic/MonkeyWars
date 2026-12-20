@@ -88,12 +88,15 @@ bool inst_i18n_code_valid(const char *code)
 
 const char *inst_i18n_cart_code(const char *cart, size_t index)
 {
-    /* Read off the carts: EU Multi holds English, French and Italian in that order, the US and plain EU carts English
-     * alone, the German cart German alone. No cart holds Spanish. */
-    static const char *const european[] = {"en", "fr", "it"};
+    /* Read off the carts. The menu archive of EU Multi holds English, French and Italian in that order, the archive of
+     * the plain EU and US carts English alone, and the German cart's German alone. Both European carts also keep
+     * Spanish in the game text of their screen message overlay, outside the archive (see k_overlay), so Spanish is
+     * their fourth language and is never an archive index. */
+    static const char *const european[] = {"en", "fr", "it", "es"};
     if (!cart) return NULL;
     if (!strcmp(cart, "de")) return index == 0 ? "de" : NULL;
-    if (!strcmp(cart, "us") || !strcmp(cart, "us-rev1") || !strcmp(cart, "eu") || !strcmp(cart, "eu-x"))
+    if (!strcmp(cart, "us") || !strcmp(cart, "us-rev1")) return index == 0 ? "en" : NULL;
+    if (!strcmp(cart, "eu") || !strcmp(cart, "eu-x"))
         return index < sizeof european / sizeof european[0] ? european[index] : NULL;
     return NULL;
 }
@@ -651,6 +654,82 @@ static const char *resident_text(const char *code)
            !strcmp(code, "it") ? "PREMI UN BOTTONE" : NULL;
 }
 
+/* The game text of the screen message overlay, which the European carts keep in English and Spanish outside the menu
+ * archive. Each block is the run of NUL separated strings from the first string to the last ("edit"), the same strings
+ * in the same order in both languages, so the English text of a string names its Spanish. Read off the Europe (Multi)
+ * and Europe carts, whose overlays differ by 0xb000 bytes. */
+static const struct {
+    const char *cart;
+    size_t english, english_size, spanish, spanish_size;
+} k_overlay[] = {
+    {"eu-x", 0x1564e0, 0x2100, 0x16431c, 0x24f4},
+    {"eu", 0x1614e0, 0x2100, 0x16f31c, 0x24f4},
+};
+
+/* The non empty strings of a block, in order. NULL when the block does not read. */
+static char *overlay_read(InstI18nRead read, void *context, size_t offset, size_t size, const char ***text, size_t *count)
+{
+    char *bytes = malloc(size);
+    if (!bytes || read(context, offset, bytes, size)) {
+        free(bytes);
+        return NULL;
+    }
+    const char **found = calloc(size / 2 + 1, sizeof *found);
+    if (!found) {
+        free(bytes);
+        return NULL;
+    }
+    size_t n = 0;
+    for (size_t at = 0; at < size;) {
+        if (!bytes[at]) {
+            ++at;
+            continue;
+        }
+        const char *zero = memchr(bytes + at, '\0', size - at);
+        if (!zero) break; /* a string the block does not end is no string */
+        found[n++] = bytes + at;
+        at = (size_t)(zero - bytes) + 1;
+    }
+    *text = found;
+    *count = n;
+    return bytes;
+}
+
+/* Adds the Spanish of the overlay, keyed by the English text of the same position. A cart without the overlay, a block
+ * that does not read, or blocks that do not pair string for string leave Spanish out and are no error. -1 only on a
+ * memory failure. */
+static int extract_overlay(InstI18nSet *set, const char *cart, InstI18nRead read, void *context, size_t *fresh)
+{
+    for (size_t i = 0; i < sizeof k_overlay / sizeof k_overlay[0]; ++i) {
+        if (strcmp(k_overlay[i].cart, cart)) continue;
+        const char **english = NULL, **spanish = NULL;
+        size_t english_count = 0, spanish_count = 0;
+        char *english_bytes = overlay_read(read, context, k_overlay[i].english, k_overlay[i].english_size, &english,
+                                           &english_count);
+        char *spanish_bytes = english_bytes ? overlay_read(read, context, k_overlay[i].spanish,
+                                                           k_overlay[i].spanish_size, &spanish, &spanish_count) : NULL;
+        int rc = 0;
+        if (spanish_bytes && english_count && english_count == spanish_count) {
+            Lang *lang = lang_make(set, "es", NULL);
+            if (!lang) rc = -1;
+            for (size_t s = 0; lang && s < english_count; ++s) {
+                const int put = lang_put(lang, english[s], spanish[s], NULL, false);
+                if (put < 0) rc = -1;
+                else if (put) {
+                    lang->dirty = true;
+                    ++*fresh;
+                }
+            }
+        }
+        free(english);
+        free(spanish);
+        free(english_bytes);
+        free(spanish_bytes);
+        return rc;
+    }
+    return 0;
+}
+
 int inst_i18n_extract(InstI18nSet *set, const char *cart, InstI18nRead read, void *context, InstI18nMarkFind find,
                       void *find_context, size_t *added)
 {
@@ -668,7 +747,7 @@ int inst_i18n_extract(InstI18nSet *set, const char *cart, InstI18nRead read, voi
     int rc = 0;
     for (size_t language = 0; rc == 0 && language < index_size / 8; ++language) {
         const char *code = inst_i18n_cart_code(cart, language);
-        if (!code) break;
+        if (!code || !strcmp(code, "es")) break; /* Spanish is read from the overlay, never from the archive */
         Table table = {0};
         const size_t first = be32(entries + language * 8), count = be32(entries + language * 8 + 4);
         const size_t last = language + 1 < index_size / 8 ? be32(entries + (language + 1) * 8) : strings_size;
@@ -709,6 +788,7 @@ int inst_i18n_extract(InstI18nSet *set, const char *cart, InstI18nRead read, voi
         if (language) table_clear(&table);
     }
     table_clear(&base);
+    if (rc == 0) rc = extract_overlay(set, cart, read, context, &fresh);
     if (added) *added = fresh;
     return rc;
 }

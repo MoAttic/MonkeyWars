@@ -30,15 +30,18 @@ void inst_i18n_set_free(InstI18nSet *set);
 
 /* True for a language tag the folder may hold: letters and digits in groups of 1 to 8 joined by "-". */
 bool inst_i18n_code_valid(const char *code);
-/* The language codes of a cart's archive, by index: en fr it, and de for the German cart. NULL for no known cart. */
+/* The language codes a cart holds, by index: en for the US carts, en fr it es for the European carts (the menu archive
+ * of EU Multi has the first three, the game text of both European carts has Spanish), and de for the German cart. NULL
+ * past the last and for no known cart. */
 const char *inst_i18n_cart_code(const char *cart, size_t index);
 
 /* Reads every <code>.json of dir into the set. A key already held is kept unless override. A missing dir is no file and
  * no error. -1 only on a memory failure. A damaged file is skipped and counted in *skipped when it is not NULL. */
 int inst_i18n_set_load(InstI18nSet *set, const char *dir, bool override, size_t *skipped);
 /* Adds the string tables of the cart whose archive begins at 0x200000 (the menu archive) that the set lacks, English
- * first and every other language the archive holds. *added counts the strings new to the set. 0 ok, -1 when the archive
- * does not read. */
+ * first and every other language the archive holds, then the Spanish of the European carts' screen message overlay, keyed
+ * by the English text of the same string. *added counts the strings new to the set. 0 ok, -1 when the archive does not
+ * read. An overlay that does not read or pair is left out. */
 int inst_i18n_extract(InstI18nSet *set, const char *cart, InstI18nRead read, void *context, InstI18nMarkFind find,
                       void *find_context, size_t *added);
 /* Writes each language that gained a string since the load, to dir/<code>.json, creating dir. 0 ok, -1 on failure. */

@@ -13,6 +13,16 @@
 #define N64C_DESIGN_RAIL_H 217
 #define N64C_DESIGN_BEZEL_W 26
 #define N64C_DESIGN_BEZEL_H 209
+/* Where the console pages settle their art on the menu surface (the Trial Catalog, Player Stats and Pause Bay pages):
+ * the left rail's top left, the right rail's left edge, the narrow bezel's top left, and the rows of the healed rock that
+ * is the glass. A frame whose list carries the art reads it there instead; these hold before the art first draws. */
+#define N64C_DESIGN_RAIL_X 2
+#define N64C_DESIGN_RAIL_Y 2
+#define N64C_DESIGN_RIGHT_RAIL_X 182
+#define N64C_DESIGN_BEZEL_X 264
+#define N64C_DESIGN_BEZEL_Y 5
+#define N64C_DESIGN_ROCK_Y 18
+#define N64C_DESIGN_ROCK_H 183
 /* Bay cutouts as fractions of the 100x217 left/right rails (matching n64c_container.c). */
 #define N64C_DESIGN_LEFT_BAY_X0 0.180f
 #define N64C_DESIGN_LEFT_BAY_X1 0.830f

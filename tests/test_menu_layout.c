@@ -14,8 +14,7 @@ static void test_rock_contained_in_glass(void)
 {
     const float shapes[][2] = {{1440, 1080}, {1920, 1080}, {2560, 1080}, {3840, 540},
                                {400, 1422},  {7680, 4320}, {100000, 56250}};
-    const int kinds[] = {N64C_SCREEN_CONTAINER_FLOATING_PANEL, N64C_SCREEN_CONTAINER_SPLIT_RAIL,
-                         N64C_SCREEN_CONTAINER_THREE_COLUMN};
+    const int kinds[] = {N64C_SCREEN_CONTAINER_SPLIT_RAIL, N64C_SCREEN_CONTAINER_THREE_COLUMN};
     for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; ++s) {
         for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; ++k) {
             N64cMenuLayout l;
@@ -106,27 +105,130 @@ static void test_preview_bays_align_with_rails(void)
                "portrait upper bay fills 50/50 safe width flush over medallion bar");
 }
 
-static void test_floating_panel_single_box_fit(void)
-{
-    /* Main Menu content box (centered in 320x240) refines glass snugly on landscape and fills safe width on portrait. */
-    const float content[4] = {105.0f, 75.0f, 215.0f, 165.0f};
-    N64cMenuLayout land, port;
-    Test_Check(n64c_menu_layout_solve(&land, N64C_SCREEN_CONTAINER_FLOATING_PANEL, 1920.0f, 1080.0f), "16:9 solves");
-    const float orig_w = land.glass[2] - land.glass[0];
-    n64c_menu_layout_fit_floating_content(&land, content, 320.0f, 240.0f);
-    Test_Check(land.has_floating_src && (land.glass[2] - land.glass[0]) < orig_w,
-               "landscape floating panel hugs content instead of leaving an oversized outer slab");
-    float stripe[4] = {90.0f, 70.0f, 230.0f, 78.0f};
-    Test_Check(!n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_GLASS_PANEL, false, 320.0f, 240.0f, stripe, NULL),
-               "floating panel suppresses inner glass panel stripes");
+/* The cartridge's art on the 320 by 240 page, from its settled surface positions (n64c_design.h). */
+static const float k_ref_w = 320.0f, k_ref_h = 240.0f;
+static float surf_x(float x) { return x * k_ref_w / (float)N64C_DESIGN_MENU_W; }
+static float surf_y(float y) { return y * k_ref_h / (float)N64C_DESIGN_MENU_H; }
 
-    Test_Check(n64c_menu_layout_solve(&port, N64C_SCREEN_CONTAINER_FLOATING_PANEL, 400.0f, 1422.0f), "9:32 solves");
-    n64c_menu_layout_fit_floating_content(&port, content, 320.0f, 240.0f);
-    float item[4] = {105.0f, 110.0f, 215.0f, 125.0f};
-    Test_Check(n64c_menu_layout_place_2d(&port, N64C_MENU_ROLE_NONE, false, 320.0f, 240.0f, item, NULL),
-               "portrait floating text places");
-    const float safe_w = (float)((port.container.safe.x1 - port.container.safe.x0) * 400.0);
-    Test_Check((item[2] - item[0]) > safe_w * 0.55f, "portrait 9:32 text scales cleanly across safe width");
+/* The rail art drawn over its own rect lands exactly on the rail, and an item drawn over the rail art (bay text, a weapon
+ * slot) lands inside it at the same place it holds on the art. */
+static void test_rail_items_follow_the_rail_art(void)
+{
+    N64cMenuLayout l;
+    Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920.0f, 1080.0f), "16:9 split rail solves");
+    const float rail_x0 = surf_x(N64C_DESIGN_RAIL_X), rail_x1 = surf_x(N64C_DESIGN_RAIL_X + N64C_DESIGN_RAIL_W);
+    const float rail_y0 = surf_y(N64C_DESIGN_RAIL_Y), rail_y1 = surf_y(N64C_DESIGN_RAIL_Y + N64C_DESIGN_RAIL_H);
+    float art[4] = {rail_x0, rail_y0, rail_x1, rail_y1};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, art, NULL), "art rect places");
+    Test_Check(near_f(art[0], l.left_rail[0], 0.01f) && near_f(art[1], l.left_rail[1], 0.01f) &&
+                   near_f(art[2], l.left_rail[2], 0.01f) && near_f(art[3], l.left_rail[3], 0.01f),
+               "the rail art rect is the rail rect");
+    /* PLAYER1 at the top of the upper bay keeps its fraction of the art. */
+    const float mid_x = (rail_x0 + rail_x1) * 0.5f, top_y = rail_y0 + (rail_y1 - rail_y0) * N64C_DESIGN_UPPER_BAY_Y0;
+    float text[4] = {mid_x - 10.0f, top_y, mid_x + 10.0f, top_y + 8.0f};
+    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, text, NULL), "bay text places");
+    const float want_y = l.left_rail[1] + (l.left_rail[3] - l.left_rail[1]) * N64C_DESIGN_UPPER_BAY_Y0;
+    Test_Check(near_f((text[0] + text[2]) * 0.5f, (l.left_rail[0] + l.left_rail[2]) * 0.5f, 0.5f) &&
+                   near_f(text[1], want_y, 0.5f),
+               "bay text keeps its place on the rail art");
+}
+
+/* A rail that slides in is cut at the screen edge: its uncut rect comes back from the start texel and step. */
+static void test_uncut_rect(void)
+{
+    const float art_w = (float)N64C_DESIGN_RAIL_W, drawn_w = surf_x(N64C_DESIGN_RAIL_W);
+    const float step = art_w / drawn_w, hidden = drawn_w / 2.0f;
+    float rect[4] = {0.0f, 2.0f, drawn_w - hidden, 2.0f + drawn_w};
+    Test_Check(n64c_menu_layout_uncut_rect(rect, hidden * step, 0.0f, step, step, art_w, art_w), "uncut rect solves");
+    Test_Check(near_f(rect[0], -hidden, 0.001f) && near_f(rect[2], drawn_w - hidden, 0.001f),
+               "the art reaches past the screen edge by what its start texel hid");
+    Test_Check(!n64c_menu_layout_uncut_rect(rect, 0.0f, 0.0f, 0.0f, step, art_w, art_w), "a zero step refuses");
+}
+
+/* The art the frame drew replaces the settled sources, and art that would leave no glass between the rails is refused. */
+static void test_sources_from_the_frame(void)
+{
+    N64cMenuLayout l;
+    Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920.0f, 1080.0f), "solves");
+    const float left[4] = {0.0f, 0.01f, 0.3f, 0.99f}, right[4] = {0.9f, 0.02f, 1.0f, 0.97f}, rows[2] = {0.1f, 0.9f};
+    n64c_menu_layout_set_sources(&l, left, right, rows);
+    Test_Check(l.src_left[2] == 0.3f && l.src_right[0] == 0.9f && l.src_glass_rows[0] == 0.1f, "the frame's art is taken");
+    const float overlap[4] = {0.2f, 0.0f, 0.95f, 1.0f}; /* reaches past the right rail's left edge at 0.9 */
+    n64c_menu_layout_set_sources(&l, overlap, NULL, NULL);
+    Test_Check(l.src_left[2] == 0.3f, "a left rail past the right one is refused");
+    const float bad_rows[2] = {0.5f, 0.5f};
+    n64c_menu_layout_set_sources(&l, NULL, NULL, bad_rows);
+    Test_Check(l.src_glass_rows[1] == 0.9f, "empty glass rows are refused");
+}
+
+/* The scanline rows span the cartridge's glass: stretched they fill the window's glass top to bottom and edge to edge, so
+ * no bar of rock without scanlines is left above or below them. */
+static void test_glass_rows_fill_the_glass(void)
+{
+    const int kinds[] = {N64C_SCREEN_CONTAINER_SPLIT_RAIL, N64C_SCREEN_CONTAINER_THREE_COLUMN};
+    for (size_t k = 0; k < sizeof kinds / sizeof kinds[0]; ++k) {
+        N64cMenuLayout l;
+        Test_Check(n64c_menu_layout_solve(&l, kinds[k], 1920.0f, 1080.0f), "solves");
+        const float g0 = surf_y(N64C_DESIGN_ROCK_Y), g1 = surf_y(N64C_DESIGN_ROCK_Y + N64C_DESIGN_ROCK_H);
+        const float row_h = (g1 - g0) / 8.0f;
+        float top[4] = {1.0f, g0, k_ref_w - 1.0f, g0 + row_h}, bottom[4] = {1.0f, g1 - row_h, k_ref_w - 1.0f, g1};
+        Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, top, NULL) &&
+                       n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, bottom, NULL),
+                   "scanline rows place");
+        Test_Check(near_f(top[1], l.glass[1], 0.01f) && near_f(bottom[3], l.glass[3], 0.01f),
+                   "the first and last scanline rows reach the top and bottom of the glass");
+        Test_Check(near_f(top[0], l.glass[0], 0.01f) && near_f(top[2], l.glass[2], 0.01f),
+                   "a scanline row spans the glass edge to edge and stops at the rails");
+    }
+}
+
+/* The curved glass strip the cartridge draws over the rail's inner edge keeps straddling that edge, so the rail's cutouts
+ * stay filled and no wedge of the backdrop shows between rail and glass. */
+static void test_glass_strip_straddles_the_rail_edge(void)
+{
+    N64cMenuLayout land, port;
+    Test_Check(n64c_menu_layout_solve(&land, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920, 1080), "solve 16:9 split rail");
+    Test_Check(n64c_menu_layout_solve(&port, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 400, 1422), "solve 9:32 split rail");
+    const float edge = surf_x(N64C_DESIGN_RAIL_X + N64C_DESIGN_RAIL_W), half = surf_x(N64C_DESIGN_RAIL_W) / 8.0f;
+    const float g0 = surf_y(N64C_DESIGN_ROCK_Y), g1 = surf_y(N64C_DESIGN_ROCK_Y + N64C_DESIGN_ROCK_H);
+    float strip[4] = {edge - half, g0, edge + half, g1};
+    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_GLASS_PANEL, false, k_ref_w, k_ref_h, strip, NULL),
+               "the curved glass strip places on landscape");
+    Test_Check(strip[0] < land.glass[0] && strip[2] > land.glass[0], "the strip straddles the rail's inner edge");
+    Test_Check(near_f(strip[1], land.glass[1], 0.01f) && near_f(strip[3], land.glass[3], 0.01f),
+               "the strip runs the full height of the glass");
+    float pstrip[4] = {edge - half, g0, edge + half, g1};
+    Test_Check(!n64c_menu_layout_place_2d(&port, N64C_MENU_ROLE_GLASS_PANEL, false, k_ref_w, k_ref_h, pstrip, NULL),
+               "the curved glass strip hides on 9:32 portrait");
+}
+
+/* Player Stats: footer glyphs stay one contiguous line in the glass, and the bay preview (the trophy) keeps inside the
+ * left rail's lower bay, off the divider and the glass. */
+static void test_player_stats_footer_and_trophy(void)
+{
+    N64cMenuLayout land;
+    Test_Check(n64c_menu_layout_solve(&land, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920, 1080), "16:9 split rail solves");
+    float glyph_n[4] = {252.0f, 200.0f, 259.0f, 212.0f};
+    float glyph_d[4] = {259.0f, 200.0f, 266.0f, 212.0f};
+    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 284.0f, 222.0f, glyph_n, NULL) &&
+                   n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 284.0f, 222.0f, glyph_d, NULL),
+               "footer glyphs place");
+    Test_Check(near_f(glyph_d[0], glyph_n[2], 0.01f) && glyph_d[2] <= land.glass[2], "footer glyphs stay contiguous");
+    const float ref_w = 1136.0f, ref_h = 888.0f; /* the 284 by 222 surface in quarter pixels */
+    const float quarters = 4.0f;
+    const float bay_x0 = (N64C_DESIGN_RAIL_X + N64C_DESIGN_RAIL_W * N64C_DESIGN_LEFT_BAY_X0) * quarters;
+    const float bay_x1 = (N64C_DESIGN_RAIL_X + N64C_DESIGN_RAIL_W * N64C_DESIGN_LEFT_BAY_X1) * quarters;
+    const float bay_y0 = (N64C_DESIGN_RAIL_Y + N64C_DESIGN_RAIL_H * N64C_DESIGN_LOWER_BAY_Y0) * quarters;
+    const float bay_y1 = (N64C_DESIGN_RAIL_Y + N64C_DESIGN_RAIL_H * N64C_DESIGN_LOWER_BAY_Y1) * quarters;
+    const float clip[4] = {bay_x0, bay_y0, bay_x1 - bay_x0, bay_y1 - bay_y0};
+    float box[4];
+    Test_Check(n64c_menu_layout_preview_frame_box(&land, ref_w, ref_h, clip, box), "lower bay preview solves");
+    const float x0 = box[0] + bay_x0 / ref_w * box[2], x1 = box[0] + bay_x1 / ref_w * box[2];
+    const float y0 = box[1] + bay_y0 / ref_h * box[3], y1 = box[1] + bay_y1 / ref_h * box[3];
+    Test_Check(near_f(x0, land.lower_bay[0], 0.5f) && near_f(x1, land.lower_bay[2], 0.5f) &&
+                   near_f(y0, land.lower_bay[1], 0.5f) && near_f(y1, land.lower_bay[3], 0.5f),
+               "the lower bay preview lands on the solved lower bay");
+    Test_Check(x1 <= land.left_rail[2], "the trophy never crosses the divider into the glass");
 }
 
 static void test_procedural_shaders(void)
@@ -161,54 +263,6 @@ static void test_procedural_shaders(void)
     Test_Check(med[(16 * 32 + 16) * 4] > 100 && med[0] == 0, "medallion glow peaks at center and fades to 0 at corners");
 }
 
-static void test_glass_panel_flush_and_portrait_hide(void)
-{
-    N64cMenuLayout land, port;
-    Test_Check(n64c_menu_layout_solve(&land, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920, 1080), "solve 16:9 split rail");
-    Test_Check(n64c_menu_layout_solve(&port, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 400, 1422), "solve 9:32 split rail");
-    const float left_end = 320.0f * (100.0f / 284.0f);
-    float strip[4] = {left_end, 20.0f, left_end + 22.0f, 203.0f};
-    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_GLASS_PANEL, false, 320, 240, strip, NULL),
-               "curved glass strip places on landscape");
-    Test_Check(fabsf(strip[0] - land.glass[0]) < 1.5f, "curved glass strip hugs left rail edge flush");
-    float pstrip[4] = {left_end, 20.0f, left_end + 22.0f, 203.0f};
-    Test_Check(!n64c_menu_layout_place_2d(&port, N64C_MENU_ROLE_GLASS_PANEL, false, 320, 240, pstrip, NULL),
-               "curved glass strip hides on 9:32 portrait");
-    /* Full-width horizontal glass scanline strip meets the curved bezel flush on both left and right edges. */
-    float band[4] = {126.2f, 20.0f, 287.2f, 28.5f};
-    float left_strip[4] = {101.5f, 20.0f, 126.2f, 217.2f};
-    float right_strip[4] = {287.2f, 20.0f, 312.0f, 217.2f};
-    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_GLASS_PANEL, false, 320, 240, left_strip, NULL),
-               "left bezel places");
-    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_GLASS_PANEL, false, 320, 240, right_strip, NULL),
-               "right bezel places");
-    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 320, 240, band, NULL),
-               "horizontal glass scanline strip places");
-    Test_Check(fabsf(band[0] - left_strip[2]) < 1.0f && fabsf(band[2] - right_strip[0]) < 1.0f,
-               "scanline strip meets left and right glass bezels with zero seam");
-}
-
-static void test_player_stats_split_rail_footer_and_trophy(void)
-{
-    N64cMenuLayout land;
-    Test_Check(n64c_menu_layout_solve(&land, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920, 1080), "16:9 split rail solves");
-    /* Footer glyphs near the right edge of Player Stats stay contiguous inside glass instead of jumping to right_rail. */
-    float glyph_n[4] = {252.0f, 200.0f, 259.0f, 212.0f};
-    float glyph_d[4] = {260.0f, 200.0f, 267.0f, 212.0f};
-    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 284.0f, 222.0f, glyph_n, NULL),
-               "glyph N places");
-    Test_Check(n64c_menu_layout_place_2d(&land, N64C_MENU_ROLE_NONE, false, 284.0f, 222.0f, glyph_d, NULL),
-               "glyph D past right_start places in glass");
-    Test_Check(fabsf(glyph_d[0] - glyph_n[2]) < 10.0f && glyph_d[2] <= land.glass[2] + 1.0f,
-               "Player Stats footer glyph stays contiguous inside glass");
-    /* Full-screen 3D trophy preview clip on SPLIT_RAIL maps onto left_rail, never right_rail. */
-    const float full_clip[4] = {0.0f, 0.0f, 284.0f, 222.0f};
-    float box[4];
-    Test_Check(n64c_menu_layout_preview_frame_box(&land, 284.0f, 222.0f, full_clip, box),
-               "full-screen clip on SPLIT_RAIL solves");
-    Test_Check(fabsf(box[0] - land.left_rail[0]) < 1.0f, "SPLIT_RAIL trophy maps to left_rail origin");
-}
-
 static void test_refusals(void)
 {
     N64cMenuLayout l;
@@ -224,9 +278,12 @@ int main(void)
     test_rock_contained_in_glass();
     test_landscape_rails_and_portrait_reflow();
     test_preview_bays_align_with_rails();
-    test_floating_panel_single_box_fit();
-    test_glass_panel_flush_and_portrait_hide();
-    test_player_stats_split_rail_footer_and_trophy();
+    test_rail_items_follow_the_rail_art();
+    test_uncut_rect();
+    test_sources_from_the_frame();
+    test_glass_rows_fill_the_glass();
+    test_glass_strip_straddles_the_rail_edge();
+    test_player_stats_footer_and_trophy();
     test_procedural_shaders();
     test_refusals();
     return 0;

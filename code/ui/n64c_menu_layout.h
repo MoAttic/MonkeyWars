@@ -4,7 +4,14 @@
  * Pure C, no SDL, no GL, no file reads, no magic pixel tables: every screen layout flows from n64c_container_solve,
  * every shade flows from n64c_shade_*, and every cartridge proportion comes from n64c_design.h. Both 2D menu items
  * and 3D preview bays share the exact same solved console/rail/glass/bay geometry at every resolution and aspect
- * (4:3, 16:9, 21:9, 64:9, 9:32 portrait, 8K, 100K) and every frame rate. */
+ * (4:3, 16:9, 21:9, 64:9, 9:32 portrait, 8K, 100K) and every frame rate.
+ *
+ * On landscape one map takes the cartridge's page to the window. Its sources are where the cartridge drew its own art
+ * (the rail art rects and the rows of the healed rock, read off the frame's list), so every item keeps its place against
+ * that art: the left rail art lands on layout->left_rail and whatever the cartridge drew over it (bay text, the trophy,
+ * weapon icons, the bay previews) lands with it; the right rail or bezel likewise; the glass between them is stretched
+ * across layout->glass along x with no break at either rail edge, so the curved glass strips that straddle a rail edge
+ * stay flush against it; and the rock rows fill the glass top to bottom, so its scanlines reach both edges. */
 #ifndef N64C_MENU_LAYOUT_H
 #define N64C_MENU_LAYOUT_H
 
@@ -41,22 +48,34 @@ typedef struct {
     float right_upper_bay[4];
     float right_lower_bay[4];
     float medallion_bar[4];
-    bool has_floating_src;
-    float floating_src[4];
+    /* Where the cartridge drew its art, as fractions of its page (0 to 1 across and down): the left rail art rect, the
+     * right rail or bezel rect [x0, y0, x1, y1], and the top and bottom rows of the healed rock (the glass). */
+    float src_left[4];
+    float src_right[4];
+    float src_glass_rows[2];
 } N64cMenuLayout;
 
-/* Solves a menu layout for a screen container kind and target size. Returns false and zeroes out for NONE or bad size. */
+/* Solves a menu layout for a screen container kind and target size, with the cartridge's settled art positions
+ * (n64c_design.h) as the sources. Returns false and zeroes out for NONE or bad size. */
 bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, float target_w, float target_h);
 
-/* Refines a FLOATING_PANEL layout around the tight reference-space bounding box content_ref[4] of its foreground items.
- * On landscape, shrinks layout->glass snugly around the padded content so only one 9-Slice amber panel surrounds the menu
- * text; on portrait (9:32), maps the padded content across the full safe width so text scales cleanly without wasted 4:3
- * side margins. No-op for non-floating layouts or empty boxes. */
-void n64c_menu_layout_fit_floating_content(N64cMenuLayout *layout, const float content_ref[4], float ref_w, float ref_h);
+/* Takes the sources from the art the frame drew, as fractions of the page. Any of them NULL, empty or not finite keeps
+ * what the layout holds. */
+void n64c_menu_layout_set_sources(N64cMenuLayout *layout, const float left[4], const float right[4],
+                                  const float glass_rows[2]);
+
+/* The whole rectangle a texture rectangle covers when nothing cuts it: the RDP starts a clipped one part way into its
+ * texture, so the start texel (s, t, in texels) over the step per pixel (texels) says how far the art reaches past the
+ * drawn edge. rect is [x0, y0, x1, y1] in pixels and comes back as the uncut art rect. False for a step that is not
+ * positive or a texture with no area. */
+bool n64c_menu_layout_uncut_rect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h);
 
 /* Places a rectangle [x0, y0, x1, y1] (in reference space ref_w by ref_h) inside the solved Container layout.
  *   role   N64C_MENU_ROLE_* (ROCK goes strictly into layout->glass with aspect-preserving cover UVs;
- *          RAIL_LEFT / RAIL_RIGHT go into layout->left_rail / right_rail on landscape and hide on portrait).
+ *          RAIL_LEFT / RAIL_RIGHT go into layout->left_rail / right_rail on landscape and hide on portrait;
+ *          GLASS_PANEL strips take the glass map, straddling a rail edge as the cartridge drew them).
+ *   On landscape an item over the left or right rail art takes that rail's map, an item that spans the whole glass is
+ *   stretched across it, and any other glass item keeps the rail's scale, centred where the glass map puts its centre.
  *   is_backdrop  true when the item came from a backdrop span or full-surface rock draw.
  *   uv     optional 4-float texture area [u0, v0, u1, v1], cropped to match any clipping or aspect cover.
  * Returns false when the item is hidden or clipped away. */

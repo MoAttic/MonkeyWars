@@ -22,6 +22,12 @@
  * any size, up to 100K a side, places the same layout scaled to it, and nothing in it reads time. */
 static _Atomic(N64cItemPlaceFn) g_item_place;
 
+/* The units of a texture rectangle as the RDP holds them: edges in quarter pixels (10.2), the start texel with 5
+ * fraction bits (s10.5) and the step per pixel with 10 (s5.10). */
+#define N64C_PRESENT_QUARTERS 4.0f
+#define N64C_PRESENT_TEXEL_UNITS 32.0f
+#define N64C_PRESENT_STEP_UNITS 1024.0f
+
 void n64c_native_present_set_place(N64cItemPlaceFn place) { atomic_store(&g_item_place, place); }
 
 /* Rect is in the reference space on entry and in target pixels on return. uv (4 floats, may be NULL) is cut with it. */
@@ -40,93 +46,42 @@ static bool place_rect(const N64cListPlace *place, bool fill, float target_w, fl
     return true;
 }
 
-/* True when an untextured quad on a FLOATING_PANEL screen is the cartridge's redundant inner dark panel backing
- * (which would create a double box inside the single Rev 4 amber scanline panel). */
-static bool floating_quad_is_inner_backing(const R_NativeDraw *draw, const R_MaterialDef *def) {
-    if (!draw || !def || def->texture != R_TEXTURE_NONE || !draw->vertices || draw->vertex_count < 4)
-        return false;
-    const float to_ref_y = (float)N64C_NATIVE_REF_HEIGHT / draw->ref_height;
-    const R_Vertex *v = draw->vertices;
-    const float y0 = (1.0f - v[0].position[1]) * 0.5f * draw->ref_height * to_ref_y;
-    const float y1 = (1.0f - v[2].position[1]) * 0.5f * draw->ref_height * to_ref_y;
-    const float h = fabsf(y1 - y0);
-    if (h < 20.0f)
-        return false;
-    for (size_t k = 0; k < 4; ++k) {
-        if (v[k].color[0] > 0.18f || v[k].color[1] > 0.18f || v[k].color[2] > 0.18f)
-            return false;
-    }
-    return true;
-}
-
-static bool floating_texrect_is_inner_stripe(const N64cListItem *item, int role) {
-    if (role == N64C_MENU_ROLE_GLASS_PANEL)
-        return true;
-    if (role == N64C_MENU_ROLE_ROCK || item->place.backdrop)
-        return false;
-    const uint32_t alpha = item->rect.rgba & 0xffu;
-    const float w = (float)(item->rect.right - item->rect.left) / 4.0f;
-    const float h = (float)(item->rect.bottom - item->rect.top) / 4.0f;
-    return alpha < 0xA0u && w >= 60.0f && h > 0.0f && h <= 14.0f;
-}
-
-/* Computes the tight foreground content bounding box in reference space for FLOATING_PANEL screens so one single
- * Rev 4 amber scanline panel hugs the menu text cleanly across all 5 aspects (including 9:32 portrait safe width). */
-static void floating_fit_content(N64cMenuLayout *layout, const N64cList *list) {
-    if (!layout || !layout->active || layout->screen_kind != N64C_SCREEN_CONTAINER_FLOATING_PANEL || !list)
-        return;
-    float box[4] = {(float)N64C_NATIVE_REF_WIDTH, (float)N64C_NATIVE_REF_HEIGHT, 0.0f, 0.0f};
-    bool any = false;
+/* The console art the frame drew, for the Container map: the uncut rects of the left and right rail art and the rows of
+ * the healed rock, as fractions of the 320 by 240 page. A rail that slides in is cut at the screen edge, so its rect is
+ * taken back to the whole art from its start texel and step. The last of each in the list is the one that stands. */
+static void layout_sources_from_list(N64cMenuLayout *layout, const N64cList *list) {
+    float left[4], right[4], rows[2];
+    bool have_left = false, have_right = false, have_rows = false;
+    const float ref_w = (float)N64C_NATIVE_REF_WIDTH, ref_h = (float)N64C_NATIVE_REF_HEIGHT;
     for (size_t i = 0; i < list->count; ++i) {
         const N64cListItem *it = &list->items[i];
-        if (it->kind == N64C_LIST_DRAW) {
-            const R_NativeDraw *d = n64c_native_render_draw_acquire(it->draw);
-            if (!d)
-                continue;
-            R_MaterialDef def;
-            const bool is_quad = !d->use_guest_matrices && !d->lit && !d->scissor.enabled && !d->viewport.enabled &&
-                                 d->ref_width > 0.0f && d->ref_height > 0.0f && d->vertices && d->indices &&
-                                 d->vertex_count > 0 && d->vertex_count % 4 == 0 &&
-                                 d->index_count == d->vertex_count / 4 * 6 &&
-                                 R_MaterialFromHandle(d->material, &def) && !def.state.depth_test;
-            if (is_quad && !floating_quad_is_inner_backing(d, &def)) {
-                const float sx = (float)N64C_NATIVE_REF_WIDTH / d->ref_width;
-                const float sy = (float)N64C_NATIVE_REF_HEIGHT / d->ref_height;
-                for (size_t q = 0; q < d->vertex_count / 4; ++q) {
-                    const R_Vertex *v = &d->vertices[q * 4];
-                    const float x0 = (v[0].position[0] + 1.0f) * 0.5f * d->ref_width * sx;
-                    const float y0 = (1.0f - v[0].position[1]) * 0.5f * d->ref_height * sy;
-                    const float x1 = (v[2].position[0] + 1.0f) * 0.5f * d->ref_width * sx;
-                    const float y1 = (1.0f - v[2].position[1]) * 0.5f * d->ref_height * sy;
-                    if (x1 > x0 && y1 > y0) {
-                        if (x0 < box[0]) box[0] = x0;
-                        if (y0 < box[1]) box[1] = y0;
-                        if (x1 > box[2]) box[2] = x1;
-                        if (y1 > box[3]) box[3] = y1;
-                        any = true;
-                    }
-                }
-            }
-            n64c_native_render_draw_put(it->draw);
-        } else if (it->kind == N64C_LIST_TEXRECT) {
-            const int role = (int)n64c_dl_texrect_role(it->rect.flags);
-            if (role == N64C_MENU_ROLE_ROCK || it->place.backdrop || floating_texrect_is_inner_stripe(it, role))
-                continue;
-            const float x0 = (float)it->rect.left / 4.0f;
-            const float y0 = (float)it->rect.top / 4.0f;
-            const float x1 = (float)it->rect.right / 4.0f;
-            const float y1 = (float)it->rect.bottom / 4.0f;
-            if (x1 > x0 && y1 > y0) {
-                if (x0 < box[0]) box[0] = x0;
-                if (y0 < box[1]) box[1] = y0;
-                if (x1 > box[2]) box[2] = x1;
-                if (y1 > box[3]) box[3] = y1;
-                any = true;
-            }
+        if (it->kind != N64C_LIST_TEXRECT)
+            continue;
+        const int role = (int)n64c_dl_texrect_role(it->rect.flags);
+        if (role != N64C_MENU_ROLE_RAIL_LEFT && role != N64C_MENU_ROLE_RAIL_RIGHT && role != N64C_MENU_ROLE_ROCK)
+            continue;
+        R_Texture texture;
+        if (!n64c_native_texture_get(it->rect.texture, &texture))
+            continue;
+        float rect[4] = {(float)it->rect.left / N64C_PRESENT_QUARTERS, (float)it->rect.top / N64C_PRESENT_QUARTERS,
+                         (float)it->rect.right / N64C_PRESENT_QUARTERS, (float)it->rect.bottom / N64C_PRESENT_QUARTERS};
+        if (!n64c_menu_layout_uncut_rect(rect, (float)it->rect.s / N64C_PRESENT_TEXEL_UNITS,
+                                         (float)it->rect.t / N64C_PRESENT_TEXEL_UNITS,
+                                         (float)it->rect.dsdx / N64C_PRESENT_STEP_UNITS,
+                                         (float)it->rect.dtdy / N64C_PRESENT_STEP_UNITS, (float)texture.width,
+                                         (float)texture.height))
+            continue;
+        const float page[4] = {rect[0] / ref_w, rect[1] / ref_h, rect[2] / ref_w, rect[3] / ref_h};
+        if (role == N64C_MENU_ROLE_ROCK) {
+            rows[0] = page[1];
+            rows[1] = page[3];
+            have_rows = true;
+        } else {
+            memcpy(role == N64C_MENU_ROLE_RAIL_LEFT ? left : right, page, sizeof page);
+            *(role == N64C_MENU_ROLE_RAIL_LEFT ? &have_left : &have_right) = true;
         }
     }
-    if (any)
-        n64c_menu_layout_fit_floating_content(layout, box, (float)N64C_NATIVE_REF_WIDTH, (float)N64C_NATIVE_REF_HEIGHT);
+    n64c_menu_layout_set_sources(layout, have_left ? left : NULL, have_right ? right : NULL, have_rows ? rows : NULL);
 }
 
 /* Places the quads of a 2D draw (the glyphs and the quads of R_NativeDrawFromQuads: four vertices a quad, top left, top
@@ -142,16 +97,6 @@ static R_NativeDraw *place_quad_draw(const R_NativeDraw *draw, const N64cListPla
         draw->vertex_count % 4 != 0 || draw->index_count != draw->vertex_count / 4 * 6 ||
         !R_MaterialFromHandle(draw->material, &def) || def.state.depth_test)
         return NULL;
-    if (use_container && menu_layout->screen_kind == N64C_SCREEN_CONTAINER_FLOATING_PANEL &&
-        floating_quad_is_inner_backing(draw, &def)) {
-        R_NativeDraw *empty = R_NativeDrawClone(draw);
-        if (empty) {
-            R_Vertex *ev = (R_Vertex *)empty->vertices;
-            for (size_t k = 0; k < empty->vertex_count; ++k)
-                ev[k].position[0] = ev[k].position[1] = 0.0f;
-        }
-        return empty;
-    }
     R_NativeDraw *copy = R_NativeDrawClone(draw);
     if (!copy)
         return NULL;
@@ -584,26 +529,6 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N
         if (!add || !add_owned(frame, add))
             return false;
     }
-    if (layout->screen_kind == N64C_SCREEN_CONTAINER_FLOATING_PANEL) {
-        const R_MaterialHandle flat = ensure_flat_material(present);
-        if (flat != R_MATERIAL_NONE) {
-            const float bw = (tw < th ? tw : th) * 0.0025f;
-            const float b = bw < 1.5f ? 1.5f : bw;
-            static const float bezel[4] = {0.46f, 0.33f, 0.14f, 0.65f};
-            const float edges[4][4] = {
-                {g[0], g[1], g[2], g[1] + b},
-                {g[0], g[3] - b, g[2], g[3]},
-                {g[0], g[1] + b, g[0] + b, g[3] - b},
-                {g[2] - b, g[1] + b, g[2], g[3] - b},
-            };
-            for (int e = 0; e < 4; ++e) {
-                R_NativeDraw *line = make_rect_quad(flat, edges[e][0], edges[e][1], edges[e][2], edges[e][3],
-                                                    0.0f, 0.0f, 1.0f, 1.0f, bezel, tw, th);
-                if (line && !add_owned(frame, line))
-                    return false;
-            }
-        }
-    }
     return true;
 }
 
@@ -737,8 +662,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     N64cMenuLayout menu_layout;
     const bool use_container = n64c_menu_layout_solve(&menu_layout, n64c_menu_container_kind(),
                                                       (float)target_width, (float)target_height);
-    if (use_container && menu_layout.screen_kind == N64C_SCREEN_CONTAINER_FLOATING_PANEL)
-        floating_fit_content(&menu_layout, list_in);
+    if (use_container)
+        layout_sources_from_list(&menu_layout, list_in);
     if (use_container)
         menu_shade_sync(&present->shade, (double)(menu_layout.glass[3] - menu_layout.glass[1]));
     const N64cList list = *list_in; /* a view of the caller's items: they are not freed here */
@@ -896,14 +821,14 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             memset(&quad, 0, sizeof quad);
             /* The rectangle is in quarter pixels, the texture start in texels with 5 fraction bits and the step per
              * pixel with 10, as the RDP holds them. */
-            quad.x = (float)item->rect.left / 4.0f;
-            quad.y = (float)item->rect.top / 4.0f;
-            quad.width = (float)(item->rect.right - item->rect.left) / 4.0f;
-            quad.height = (float)(item->rect.bottom - item->rect.top) / 4.0f;
-            quad.src_x = (float)item->rect.s / 32.0f;
-            quad.src_y = (float)item->rect.t / 32.0f;
-            quad.src_width = quad.width * (float)item->rect.dsdx / 1024.0f;
-            quad.src_height = quad.height * (float)item->rect.dtdy / 1024.0f;
+            quad.x = (float)item->rect.left / N64C_PRESENT_QUARTERS;
+            quad.y = (float)item->rect.top / N64C_PRESENT_QUARTERS;
+            quad.width = (float)(item->rect.right - item->rect.left) / N64C_PRESENT_QUARTERS;
+            quad.height = (float)(item->rect.bottom - item->rect.top) / N64C_PRESENT_QUARTERS;
+            quad.src_x = (float)item->rect.s / N64C_PRESENT_TEXEL_UNITS;
+            quad.src_y = (float)item->rect.t / N64C_PRESENT_TEXEL_UNITS;
+            quad.src_width = quad.width * (float)item->rect.dsdx / N64C_PRESENT_STEP_UNITS;
+            quad.src_height = quad.height * (float)item->rect.dtdy / N64C_PRESENT_STEP_UNITS;
             quad.color[0] = (float)(item->rect.rgba >> 24 & 0xffu) / 255.0f;
             quad.color[1] = (float)(item->rect.rgba >> 16 & 0xffu) / 255.0f;
             quad.color[2] = (float)(item->rect.rgba >> 8 & 0xffu) / 255.0f;
@@ -911,11 +836,6 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             float uv[4] = {quad.src_x, quad.src_y, quad.src_x + quad.src_width, quad.src_y + quad.src_height};
             const int role = (int)n64c_dl_texrect_role(item->rect.flags);
-            if (use_container && menu_layout.screen_kind == N64C_SCREEN_CONTAINER_FLOATING_PANEL &&
-                floating_texrect_is_inner_stripe(item, role)) {
-                stats->skipped_missing++;
-                continue;
-            }
             const bool is_rock = use_container && (role == N64C_MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
                                     ? n64c_menu_layout_place_2d(&menu_layout, role, is_rock,

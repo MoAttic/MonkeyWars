@@ -16,11 +16,41 @@ static void rect_to_px(N64cRect norm, float target_w, float target_h, float out[
 
 static bool rect_px_valid(const float r[4]) { return r[2] > r[0] && r[3] > r[1]; }
 
+static bool rect_finite(const float r[4], int n)
+{
+    for (int i = 0; i < n; ++i)
+        if (!isfinite(r[i])) return false;
+    return true;
+}
+
 static uint8_t to_u8(double v)
 {
     if (!(v > 0.0)) return 0;
     if (v >= 1.0) return 255;
     return (uint8_t)(v * 255.0 + 0.5);
+}
+
+/* The cartridge's settled console art as fractions of its menu surface (n64c_design.h). */
+static void design_sources(int screen_kind, float left[4], float right[4], float rows[2])
+{
+    const float mw = (float)N64C_DESIGN_MENU_W, mh = (float)N64C_DESIGN_MENU_H;
+    left[0] = (float)N64C_DESIGN_RAIL_X / mw;
+    left[1] = (float)N64C_DESIGN_RAIL_Y / mh;
+    left[2] = (float)(N64C_DESIGN_RAIL_X + N64C_DESIGN_RAIL_W) / mw;
+    left[3] = (float)(N64C_DESIGN_RAIL_Y + N64C_DESIGN_RAIL_H) / mh;
+    if (screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN) {
+        right[0] = (float)N64C_DESIGN_RIGHT_RAIL_X / mw;
+        right[1] = left[1];
+        right[2] = (float)(N64C_DESIGN_RIGHT_RAIL_X + N64C_DESIGN_RAIL_W) / mw;
+        right[3] = left[3];
+    } else {
+        right[0] = (float)N64C_DESIGN_BEZEL_X / mw;
+        right[1] = (float)N64C_DESIGN_BEZEL_Y / mh;
+        right[2] = (float)(N64C_DESIGN_BEZEL_X + N64C_DESIGN_BEZEL_W) / mw;
+        right[3] = (float)(N64C_DESIGN_BEZEL_Y + N64C_DESIGN_BEZEL_H) / mh;
+    }
+    rows[0] = (float)N64C_DESIGN_ROCK_Y / mh;
+    rows[1] = (float)(N64C_DESIGN_ROCK_Y + N64C_DESIGN_ROCK_H) / mh;
 }
 
 bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, float target_w, float target_h)
@@ -32,7 +62,6 @@ bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, floa
         return false;
     N64cContainerKind kind;
     switch (screen_container_kind) {
-    case N64C_SCREEN_CONTAINER_FLOATING_PANEL: kind = N64C_CONTAINER_FLOATING_PANEL; break;
     case N64C_SCREEN_CONTAINER_SPLIT_RAIL: kind = N64C_CONTAINER_SPLIT_RAIL; break;
     case N64C_SCREEN_CONTAINER_THREE_COLUMN: kind = N64C_CONTAINER_THREE_COLUMN; break;
     default: return false;
@@ -52,6 +81,38 @@ bool n64c_menu_layout_solve(N64cMenuLayout *out, int screen_container_kind, floa
     rect_to_px(out->container.right_upper_bay, target_w, target_h, out->right_upper_bay);
     rect_to_px(out->container.right_lower_bay, target_w, target_h, out->right_lower_bay);
     rect_to_px(out->container.medallion_bar, target_w, target_h, out->medallion_bar);
+    design_sources(screen_container_kind, out->src_left, out->src_right, out->src_glass_rows);
+    return true;
+}
+
+void n64c_menu_layout_set_sources(N64cMenuLayout *layout, const float left[4], const float right[4],
+                                  const float glass_rows[2])
+{
+    if (!layout || !layout->active) return;
+    float l[4], r[4];
+    memcpy(l, left && rect_finite(left, 4) && rect_px_valid(left) ? left : layout->src_left, sizeof l);
+    memcpy(r, right && rect_finite(right, 4) && rect_px_valid(right) ? right : layout->src_right, sizeof r);
+    /* The glass lies between the two: art that overlaps keeps the sources the layout holds. */
+    if (l[2] < r[0]) {
+        memcpy(layout->src_left, l, sizeof l);
+        memcpy(layout->src_right, r, sizeof r);
+    }
+    if (glass_rows && rect_finite(glass_rows, 2) && glass_rows[1] > glass_rows[0]) {
+        layout->src_glass_rows[0] = glass_rows[0];
+        layout->src_glass_rows[1] = glass_rows[1];
+    }
+}
+
+bool n64c_menu_layout_uncut_rect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h)
+{
+    if (!rect || !(step_s > 0.0f) || !(step_t > 0.0f) || !(tex_w > 0.0f) || !(tex_h > 0.0f) ||
+        !isfinite(s) || !isfinite(t))
+        return false;
+    const float x0 = rect[0] - s / step_s, y0 = rect[1] - t / step_t;
+    rect[0] = x0;
+    rect[1] = y0;
+    rect[2] = x0 + tex_w / step_s;
+    rect[3] = y0 + tex_h / step_t;
     return true;
 }
 
@@ -77,31 +138,20 @@ static void cover_rect(const float dst[4], float src_aspect, float rect[4], floa
     rect[3] = dst[3];
 }
 
-/* Maps rect[4] from source box src[4] into destination box dst[4] using uniform aspect-preserving fit centered in dst. */
-static bool map_fit_centered(const float src[4], const float dst[4], float rect[4], float uv[4])
+/* Puts the placed rectangle px[4] into rect[4] cut to box[4], cutting uv[4] with it. False when nothing is left. */
+static bool clip_placed(const float box[4], const float px[4], float rect[4], float uv[4])
 {
-    const float sw = src[2] - src[0], sh = src[3] - src[1];
-    const float dw = dst[2] - dst[0], dh = dst[3] - dst[1];
-    if (!(sw > 0.0f) || !(sh > 0.0f) || !(dw > 0.0f) || !(dh > 0.0f)) return false;
-    const float sx = dw / sw, sy = dh / sh;
-    const float s = sx < sy ? sx : sy;
-    const float ox = dst[0] + (dw - sw * s) * 0.5f;
-    const float oy = dst[1] + (dh - sh * s) * 0.5f;
-    const float px0 = ox + (rect[0] - src[0]) * s;
-    const float py0 = oy + (rect[1] - src[1]) * s;
-    const float px1 = ox + (rect[2] - src[0]) * s;
-    const float py1 = oy + (rect[3] - src[1]) * s;
-    const float cx0 = px0 > dst[0] ? px0 : dst[0];
-    const float cy0 = py0 > dst[1] ? py0 : dst[1];
-    const float cx1 = px1 < dst[2] ? px1 : dst[2];
-    const float cy1 = py1 < dst[3] ? py1 : dst[3];
-    if (!(px1 > px0) || !(py1 > py0) || !(cx1 > cx0) || !(cy1 > cy0)) return false;
+    const float cx0 = px[0] > box[0] ? px[0] : box[0];
+    const float cy0 = px[1] > box[1] ? px[1] : box[1];
+    const float cx1 = px[2] < box[2] ? px[2] : box[2];
+    const float cy1 = px[3] < box[3] ? px[3] : box[3];
+    if (!(px[2] > px[0]) || !(px[3] > px[1]) || !(cx1 > cx0) || !(cy1 > cy0)) return false;
     if (uv) {
         const float u0 = uv[0], v0 = uv[1], du = uv[2] - uv[0], dv = uv[3] - uv[1];
-        uv[0] = u0 + du * (cx0 - px0) / (px1 - px0);
-        uv[2] = u0 + du * (cx1 - px0) / (px1 - px0);
-        uv[1] = v0 + dv * (cy0 - py0) / (py1 - py0);
-        uv[3] = v0 + dv * (cy1 - py0) / (py1 - py0);
+        uv[0] = u0 + du * (cx0 - px[0]) / (px[2] - px[0]);
+        uv[2] = u0 + du * (cx1 - px[0]) / (px[2] - px[0]);
+        uv[1] = v0 + dv * (cy0 - px[1]) / (px[3] - px[1]);
+        uv[3] = v0 + dv * (cy1 - px[1]) / (px[3] - px[1]);
     }
     rect[0] = cx0;
     rect[1] = cy0;
@@ -110,41 +160,31 @@ static bool map_fit_centered(const float src[4], const float dst[4], float rect[
     return true;
 }
 
-/* Maps rect[4] from source box src[4] into destination box dst[4] using uniform aspect-preserving fit,
- * centered horizontally and anchored flush to the bottom edge (used for portrait top bays sitting over the 010 bar). */
-static bool map_fit_bottom(const float src[4], const float dst[4], float rect[4], float uv[4])
+/* Maps rect[4] from source box src[4] into destination box dst[4] using uniform aspect-preserving fit, anchored by
+ * anchor_y (0.5 centres it, 1 sits it on the bottom edge), and clips it to dst. */
+static bool map_fit(const float src[4], const float dst[4], float anchor_y, float rect[4], float uv[4])
 {
     const float sw = src[2] - src[0], sh = src[3] - src[1];
     const float dw = dst[2] - dst[0], dh = dst[3] - dst[1];
     if (!(sw > 0.0f) || !(sh > 0.0f) || !(dw > 0.0f) || !(dh > 0.0f)) return false;
-    const float sx = dw / sw, sy = dh / sh;
-    const float s = sx < sy ? sx : sy;
+    const float s = dw / sw < dh / sh ? dw / sw : dh / sh;
     const float ox = dst[0] + (dw - sw * s) * 0.5f;
-    const float oy = dst[3] - sh * s;
-    const float px0 = ox + (rect[0] - src[0]) * s;
-    const float py0 = oy + (rect[1] - src[1]) * s;
-    const float px1 = ox + (rect[2] - src[0]) * s;
-    const float py1 = oy + (rect[3] - src[1]) * s;
-    const float cx0 = px0 > dst[0] ? px0 : dst[0];
-    const float cy0 = py0 > dst[1] ? py0 : dst[1];
-    const float cx1 = px1 < dst[2] ? px1 : dst[2];
-    const float cy1 = py1 < dst[3] ? py1 : dst[3];
-    if (!(px1 > px0) || !(py1 > py0) || !(cx1 > cx0) || !(cy1 > cy0)) return false;
-    if (uv) {
-        const float u0 = uv[0], v0 = uv[1], du = uv[2] - uv[0], dv = uv[3] - uv[1];
-        uv[0] = u0 + du * (cx0 - px0) / (px1 - px0);
-        uv[2] = u0 + du * (cx1 - px0) / (px1 - px0);
-        uv[1] = v0 + dv * (cy0 - py0) / (py1 - py0);
-        uv[3] = v0 + dv * (cy1 - py0) / (py1 - py0);
-    }
-    rect[0] = cx0;
-    rect[1] = cy0;
-    rect[2] = cx1;
-    rect[3] = cy1;
-    return true;
+    const float oy = dst[1] + (dh - sh * s) * anchor_y;
+    const float px[4] = {ox + (rect[0] - src[0]) * s, oy + (rect[1] - src[1]) * s, ox + (rect[2] - src[0]) * s,
+                         oy + (rect[3] - src[1]) * s};
+    return clip_placed(dst, px, rect, uv);
 }
 
-/* Exact ROM bay cutout sub-box in reference space so portrait top bays expand 50/50 across safe width with zero flanks. */
+/* Portrait: the cartridge's rail column boundaries in reference space, from n64c_design.h. */
+static void cartridge_zones(int screen_kind, float ref_w, float *left_end, float *right_start)
+{
+    const float rail_frac = (float)N64C_DESIGN_RAIL_W / (float)N64C_DESIGN_MENU_W;
+    const float bezel_frac = (float)N64C_DESIGN_BEZEL_W / (float)N64C_DESIGN_MENU_W;
+    *left_end = ref_w * rail_frac;
+    *right_start = ref_w * (1.0f - (screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN ? rail_frac : bezel_frac));
+}
+
+/* Portrait: the ROM bay cutout sub-box in reference space, so the two top bays share the safe width. */
 static void portrait_bay_src(bool is_right, bool is_lower, float left_end, float right_start, float ref_w, float ref_h,
                              float src[4])
 {
@@ -160,93 +200,125 @@ static void portrait_bay_src(bool is_right, bool is_lower, float left_end, float
     src[3] = ref_h * (is_lower ? N64C_DESIGN_LOWER_BAY_Y1 : N64C_DESIGN_UPPER_BAY_Y1);
 }
 
-void n64c_menu_layout_fit_floating_content(N64cMenuLayout *layout, const float content_ref[4], float ref_w, float ref_h)
-{
-    if (!layout || !layout->active || layout->screen_kind != N64C_SCREEN_CONTAINER_FLOATING_PANEL || !content_ref ||
-        !(ref_w > 0.0f) || !(ref_h > 0.0f))
-        return;
-    const float cw = content_ref[2] - content_ref[0];
-    const float ch = content_ref[3] - content_ref[1];
-    if (!(cw > 1.0f) || !(ch > 1.0f)) return;
-    const float pad_x = (cw * 0.24f > ref_w * 0.08f) ? cw * 0.24f : ref_w * 0.08f;
-    const float pad_y = (ch * 0.24f > ref_h * 0.08f) ? ch * 0.24f : ref_h * 0.08f;
-    float src[4] = {
-        content_ref[0] - pad_x,
-        content_ref[1] - pad_y,
-        content_ref[2] + pad_x,
-        content_ref[3] + pad_y,
-    };
-    if (src[0] < 0.0f) src[0] = 0.0f;
-    if (src[1] < 0.0f) src[1] = 0.0f;
-    if (src[2] > ref_w) src[2] = ref_w;
-    if (src[3] > ref_h) src[3] = ref_h;
-    const float sw = src[2] - src[0], sh = src[3] - src[1];
-    const float gw = layout->glass[2] - layout->glass[0], gh = layout->glass[3] - layout->glass[1];
-    if (!(sw > 0.0f) || !(sh > 0.0f) || !(gw > 0.0f) || !(gh > 0.0f)) return;
-    const float gcx = (layout->glass[0] + layout->glass[2]) * 0.5f;
-    const float gcy = (layout->glass[1] + layout->glass[3]) * 0.5f;
-    float s = (gw / sw) < (gh / sh) ? (gw / sw) : (gh / sh);
-    if (!layout->container.portrait) {
-        const float s_full = (gw / ref_w) < (gh / ref_h) ? (gw / ref_w) : (gh / ref_h);
-        const float s_cap = s_full * 1.30f;
-        if (s > s_cap) s = s_cap;
-    }
-    const float nw = sw * s;
-    const float nh = sh * s;
-    layout->glass[0] = gcx - nw * 0.5f;
-    layout->glass[1] = gcy - nh * 0.5f;
-    layout->glass[2] = gcx + nw * 0.5f;
-    layout->glass[3] = gcy + nh * 0.5f;
-    layout->has_floating_src = true;
-    memcpy(layout->floating_src, src, sizeof src);
-}
+/* The landscape map of page fractions to target pixels. Each piece is target = origin + (fraction - source) * scale. */
+typedef struct {
+    float left_sx, left_sy, right_sx, right_sy, glass_sx, glass_sy;
+    bool right; /* the layout has a right rail or bezel */
+} PageMap;
 
-/* Maps rect[4] affinely from src[4] into dst[4] and clips to dst[4]. Used for rail art and rail-attached widgets so
- * they stay locked to the rail's exact cutout proportions. */
-static bool map_affine_clip(const float src[4], const float dst[4], float rect[4], float uv[4])
+static bool page_map(const N64cMenuLayout *l, PageMap *m)
 {
-    const float sw = src[2] - src[0], sh = src[3] - src[1];
-    const float dw = dst[2] - dst[0], dh = dst[3] - dst[1];
-    if (!(sw > 0.0f) || !(sh > 0.0f) || !(dw > 0.0f) || !(dh > 0.0f)) return false;
-    const float sx = dw / sw, sy = dh / sh;
-    const float px0 = dst[0] + (rect[0] - src[0]) * sx;
-    const float py0 = dst[1] + (rect[1] - src[1]) * sy;
-    const float px1 = dst[0] + (rect[2] - src[0]) * sx;
-    const float py1 = dst[1] + (rect[3] - src[1]) * sy;
-    const float cx0 = px0 > dst[0] ? px0 : dst[0];
-    const float cy0 = py0 > dst[1] ? py0 : dst[1];
-    const float cx1 = px1 < dst[2] ? px1 : dst[2];
-    const float cy1 = py1 < dst[3] ? py1 : dst[3];
-    if (!(px1 > px0) || !(py1 > py0) || !(cx1 > cx0) || !(cy1 > cy0)) return false;
-    if (uv) {
-        const float u0 = uv[0], v0 = uv[1], du = uv[2] - uv[0], dv = uv[3] - uv[1];
-        uv[0] = u0 + du * (cx0 - px0) / (px1 - px0);
-        uv[2] = u0 + du * (cx1 - px0) / (px1 - px0);
-        uv[1] = v0 + dv * (cy0 - py0) / (py1 - py0);
-        uv[3] = v0 + dv * (cy1 - py0) / (py1 - py0);
-    }
-    rect[0] = cx0;
-    rect[1] = cy0;
-    rect[2] = cx1;
-    rect[3] = cy1;
+    const float *L = l->src_left, *R = l->src_right, *G = l->src_glass_rows;
+    if (!rect_px_valid(l->left_rail) || !rect_px_valid(l->glass) || !(L[2] > L[0]) || !(L[3] > L[1]) ||
+        !(R[0] > L[2]) || !(G[1] > G[0]))
+        return false;
+    m->left_sx = (l->left_rail[2] - l->left_rail[0]) / (L[2] - L[0]);
+    m->left_sy = (l->left_rail[3] - l->left_rail[1]) / (L[3] - L[1]);
+    m->right = rect_px_valid(l->right_rail) && R[2] > R[0] && R[3] > R[1];
+    m->right_sx = m->right ? (l->right_rail[2] - l->right_rail[0]) / (R[2] - R[0]) : 0.0f;
+    m->right_sy = m->right ? (l->right_rail[3] - l->right_rail[1]) / (R[3] - R[1]) : 0.0f;
+    m->glass_sx = (l->glass[2] - l->glass[0]) / (R[0] - L[2]);
+    m->glass_sy = (l->glass[3] - l->glass[1]) / (G[1] - G[0]);
     return true;
 }
 
-/* Cartridge rail column boundaries in reference space (derived strictly from n64c_design.h). */
-static void cartridge_zones(int screen_kind, float ref_w, float *left_end, float *right_start)
+static float left_x(const N64cMenuLayout *l, const PageMap *m, float f) { return l->left_rail[0] + (f - l->src_left[0]) * m->left_sx; }
+static float left_y(const N64cMenuLayout *l, const PageMap *m, float f) { return l->left_rail[1] + (f - l->src_left[1]) * m->left_sy; }
+static float right_x(const N64cMenuLayout *l, const PageMap *m, float f) { return l->right_rail[0] + (f - l->src_right[0]) * m->right_sx; }
+static float right_y(const N64cMenuLayout *l, const PageMap *m, float f) { return l->right_rail[1] + (f - l->src_right[1]) * m->right_sy; }
+static float glass_y(const N64cMenuLayout *l, const PageMap *m, float f) { return l->glass[1] + (f - l->src_glass_rows[0]) * m->glass_sy; }
+
+/* The x of a page fraction across the whole console: the left art's map up to its right edge, the right art's map from
+ * its left edge and the glass stretched between. The container puts the glass edge on each rail edge, so the pieces meet
+ * with no break and a strip that straddles a rail edge stays flush against it. */
+static float console_x(const N64cMenuLayout *l, const PageMap *m, float f)
 {
-    const float rail_frac = (float)N64C_DESIGN_RAIL_W / (float)N64C_DESIGN_MENU_W;
-    const float bezel_frac = (float)N64C_DESIGN_BEZEL_W / (float)N64C_DESIGN_MENU_W;
-    if (screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN) {
-        *left_end = ref_w * rail_frac;
-        *right_start = ref_w * (1.0f - rail_frac);
-    } else if (screen_kind == N64C_SCREEN_CONTAINER_SPLIT_RAIL) {
-        *left_end = ref_w * rail_frac;
-        *right_start = ref_w * (1.0f - bezel_frac);
+    if (f <= l->src_left[2]) return left_x(l, m, f);
+    if (m->right && f >= l->src_right[0]) return right_x(l, m, f);
+    return l->glass[0] + (f - l->src_left[2]) * m->glass_sx;
+}
+
+/* The glass foreground map: the rail's scale about the centre of the cartridge's glass, put on the centre of the window's
+ * glass. */
+static float glass_fore_x(const N64cMenuLayout *l, const PageMap *m, float f)
+{
+    const float src_c = (l->src_left[2] + l->src_right[0]) * 0.5f, dst_c = (l->glass[0] + l->glass[2]) * 0.5f;
+    return dst_c + (f - src_c) * m->left_sx;
+}
+
+static float glass_fore_y(const N64cMenuLayout *l, const PageMap *m, float f)
+{
+    const float src_c = (l->src_glass_rows[0] + l->src_glass_rows[1]) * 0.5f, dst_c = (l->glass[1] + l->glass[3]) * 0.5f;
+    return dst_c + (f - src_c) * m->left_sy;
+}
+
+static bool place_landscape(const N64cMenuLayout *l, int role, float ref_w, float ref_h, float rect[4], float uv[4])
+{
+    PageMap m;
+    if (!page_map(l, &m)) return false;
+    const float f[4] = {rect[0] / ref_w, rect[1] / ref_h, rect[2] / ref_w, rect[3] / ref_h};
+    const float mid_x = (f[0] + f[2]) * 0.5f;
+    const float *L = l->src_left, *R = l->src_right;
+    float px[4];
+    const float *box;
+    if (role == N64C_MENU_ROLE_GLASS_PANEL) {
+        /* A glass strip keeps its place against the rail edge it straddles and runs the height of the glass. */
+        px[0] = console_x(l, &m, f[0]);
+        px[2] = console_x(l, &m, f[2]);
+        px[1] = glass_y(l, &m, f[1]);
+        px[3] = glass_y(l, &m, f[3]);
+        box = l->console;
+    } else if (mid_x < L[2]) {
+        px[0] = left_x(l, &m, f[0]);
+        px[2] = left_x(l, &m, f[2]);
+        px[1] = left_y(l, &m, f[1]);
+        px[3] = left_y(l, &m, f[3]);
+        box = l->left_rail;
+    } else if (m.right && mid_x > R[0]) {
+        px[0] = right_x(l, &m, f[0]);
+        px[2] = right_x(l, &m, f[2]);
+        px[1] = right_y(l, &m, f[1]);
+        px[3] = right_y(l, &m, f[3]);
+        box = l->right_rail;
+    } else if (f[0] <= L[2] && f[2] >= R[0]) {
+        /* Spans the whole glass (the scanline rows): stretched across it and down it, cut at its edges. */
+        px[0] = console_x(l, &m, f[0]);
+        px[2] = console_x(l, &m, f[2]);
+        px[1] = glass_y(l, &m, f[1]);
+        px[3] = glass_y(l, &m, f[3]);
+        box = l->glass;
     } else {
-        *left_end = 0.0f;
-        *right_start = ref_w;
+        /* Glass foreground (text, medals, the circuit tree): one unstretched map at the rail's scale about the glass
+         * centre, so a line of glyphs keeps its spacing and the content sits centred in a glass of any width. */
+        px[0] = glass_fore_x(l, &m, f[0]);
+        px[2] = glass_fore_x(l, &m, f[2]);
+        px[1] = glass_fore_y(l, &m, f[1]);
+        px[3] = glass_fore_y(l, &m, f[3]);
+        box = l->glass;
     }
+    return clip_placed(box, px, rect, uv);
+}
+
+static bool place_portrait(const N64cMenuLayout *layout, int role, float ref_w, float ref_h, float rect[4], float uv[4])
+{
+    float left_end = 0.0f, right_start = ref_w;
+    cartridge_zones(layout->screen_kind, ref_w, &left_end, &right_start);
+    const float mid_y = (rect[1] + rect[3]) * 0.5f;
+    const float src_glass[4] = {left_end, 0.0f, right_start, ref_h};
+    if (role == N64C_MENU_ROLE_GLASS_PANEL) return false;
+    const bool is_lower = mid_y >= ref_h * 0.5f;
+    float src_bay[4];
+    if (rect[2] <= left_end) {
+        /* The left rail's bay cutouts share the safe width above the medallion bar. */
+        portrait_bay_src(false, is_lower, left_end, right_start, ref_w, ref_h, src_bay);
+        return map_fit(src_bay, is_lower ? layout->lower_bay : layout->upper_bay, 1.0f, rect, uv);
+    }
+    if (rect[0] >= right_start) {
+        if (layout->screen_kind != N64C_SCREEN_CONTAINER_THREE_COLUMN) return false;
+        portrait_bay_src(true, is_lower, left_end, right_start, ref_w, ref_h, src_bay);
+        return map_fit(src_bay, is_lower ? layout->lower_bay : layout->upper_bay, 1.0f, rect, uv);
+    }
+    return map_fit(src_glass, layout->glass, 0.5f, rect, uv);
 }
 
 bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
@@ -256,108 +328,21 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
     const float rw = rect[2] - rect[0], rh = rect[3] - rect[1];
     if (!(rw > 0.0f) || !(rh > 0.0f)) return false;
 
-    /* 1. Healed rock backdrop: ALWAYS strictly inside layout->glass with aspect-preserving cover UVs. */
+    /* The healed rock backdrop fills the glass with aspect-preserving cover UVs. */
     if (role == N64C_MENU_ROLE_ROCK || is_backdrop) {
         if (!rect_px_valid(layout->glass)) return false;
-        const float src_aspect = rw / rh;
-        cover_rect(layout->glass, src_aspect, rect, uv);
+        cover_rect(layout->glass, rw / rh, rect, uv);
         return true;
     }
-
-    /* 2. Console rail art (left rail / right rail or bezel): locked to solved rail rects on landscape, hidden on portrait. */
-    if (role == N64C_MENU_ROLE_RAIL_LEFT) {
-        if (layout->container.portrait || !rect_px_valid(layout->left_rail)) return false;
-        rect[0] = layout->left_rail[0];
-        rect[1] = layout->left_rail[1];
-        rect[2] = layout->left_rail[2];
-        rect[3] = layout->left_rail[3];
+    /* The rail art is the rail rect on landscape and hides on portrait. */
+    if (role == N64C_MENU_ROLE_RAIL_LEFT || role == N64C_MENU_ROLE_RAIL_RIGHT) {
+        const float *rail = role == N64C_MENU_ROLE_RAIL_LEFT ? layout->left_rail : layout->right_rail;
+        if (layout->container.portrait || !rect_px_valid(rail)) return false;
+        memcpy(rect, rail, 4 * sizeof *rect);
         return true;
     }
-    if (role == N64C_MENU_ROLE_RAIL_RIGHT) {
-        if (layout->container.portrait || !rect_px_valid(layout->right_rail)) return false;
-        rect[0] = layout->right_rail[0];
-        rect[1] = layout->right_rail[1];
-        rect[2] = layout->right_rail[2];
-        rect[3] = layout->right_rail[3];
-        return true;
-    }
-
-    /* 3. Floating panel screens (Main Menu, Options, etc.): single 9-Slice amber panel framing the foreground content. */
-    if (layout->screen_kind == N64C_SCREEN_CONTAINER_FLOATING_PANEL) {
-        if (role == N64C_MENU_ROLE_GLASS_PANEL) return false;
-        const float src[4] = {
-            layout->has_floating_src ? layout->floating_src[0] : 0.0f,
-            layout->has_floating_src ? layout->floating_src[1] : 0.0f,
-            layout->has_floating_src ? layout->floating_src[2] : ref_w,
-            layout->has_floating_src ? layout->floating_src[3] : ref_h,
-        };
-        return map_fit_centered(src, layout->glass, rect, uv);
-    }
-
-    /* 4. Split-Rail & Three-Column screens: route each item to its exact zone (left rail, right rail, or center glass). */
-    float left_end = 0.0f, right_start = ref_w;
-    cartridge_zones(layout->screen_kind, ref_w, &left_end, &right_start);
-    const float mid_x = (rect[0] + rect[2]) * 0.5f;
-    const float mid_y = (rect[1] + rect[3]) * 0.5f;
-    const float margin = ref_w * 0.015f;
-    const float src_glass[4] = {left_end, 0.0f, right_start, ref_h};
-
-    if (role == N64C_MENU_ROLE_GLASS_PANEL) {
-        if (layout->container.portrait) return false;
-        return map_affine_clip(src_glass, layout->glass, rect, uv);
-    }
-
-    if (layout->container.portrait) {
-        /* Portrait vertical reflow: left-rail bay cutouts expand 50/50 across safe width above the 010 medallion bar. */
-        if (rect[2] <= left_end + margin) {
-            const bool is_lower = mid_y >= ref_h * 0.5f;
-            float src_bay[4];
-            portrait_bay_src(false, is_lower, left_end, right_start, ref_w, ref_h, src_bay);
-            const float *dst_bay = is_lower ? layout->lower_bay : layout->upper_bay;
-            return map_fit_bottom(src_bay, dst_bay, rect, uv);
-        }
-        if (rect[0] >= right_start - margin) {
-            /* Right rail widgets on 3-column portrait share the top bay strip or hide if narrow bezel. */
-            if (layout->screen_kind != N64C_SCREEN_CONTAINER_THREE_COLUMN) return false;
-            const bool is_lower = mid_y >= ref_h * 0.5f;
-            float src_bay[4];
-            portrait_bay_src(true, is_lower, left_end, right_start, ref_w, ref_h, src_bay);
-            const float *dst_bay = is_lower ? layout->lower_bay : layout->upper_bay;
-            return map_fit_bottom(src_bay, dst_bay, rect, uv);
-        }
-        return map_fit_centered(src_glass, layout->glass, rect, uv);
-    }
-
-    /* Landscape: rail-attached overlays (Pause weapon icons, bay headers, P1..P4 badges) stay locked to their rail. */
-    if (rect[2] <= left_end + margin && rect_px_valid(layout->left_rail)) {
-        const float src_left[4] = {0.0f, 0.0f, left_end, ref_h};
-        return map_affine_clip(src_left, layout->left_rail, rect, uv);
-    }
-    if (layout->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN &&
-        rect[0] >= right_start - margin && rect_px_valid(layout->right_rail)) {
-        const float src_right[4] = {right_start, 0.0f, ref_w, ref_h};
-        return map_affine_clip(src_right, layout->right_rail, rect, uv);
-    }
-
-    /* Full-width center glass overlays: translucent curved glass backing panels stretch edge-to-edge across
-     * layout->glass with the exact same affine map as N64C_MENU_ROLE_GLASS_PANEL so the curved left strip and dark
-     * glass panel meet flush against the left rail with zero seam; foreground text, menus, portraits, and circuit
-     * trees fit centered at 1:1 unstretched aspect. */
-    const float glass_src_w = right_start - left_end;
-    const bool in_glass = (mid_x >= left_end - margin) &&
-        (layout->screen_kind == N64C_SCREEN_CONTAINER_SPLIT_RAIL || mid_x <= right_start + margin);
-    if (in_glass) {
-        if ((rw >= glass_src_w * 0.55f && rh >= ref_h * 0.65f) || rw >= glass_src_w * 0.80f) {
-            const bool flush_right = (rw >= glass_src_w * 0.55f && rh >= ref_h * 0.65f &&
-                                      rect[2] >= right_start - ref_w * 0.12f);
-            if (!map_affine_clip(src_glass, layout->glass, rect, uv)) return false;
-            if (flush_right) rect[2] = layout->glass[2];
-            return true;
-        }
-        return map_fit_centered(src_glass, layout->glass, rect, uv);
-    }
-    const float src_console[4] = {0.0f, 0.0f, ref_w, ref_h};
-    return map_fit_centered(src_console, layout->console, rect, uv);
+    return layout->container.portrait ? place_portrait(layout, role, ref_w, ref_h, rect, uv)
+                                      : place_landscape(layout, role, ref_w, ref_h, rect, uv);
 }
 
 bool n64c_menu_layout_preview_frame_box(const N64cMenuLayout *layout, float ref_w, float ref_h, const float clip[4],
@@ -367,42 +352,38 @@ bool n64c_menu_layout_preview_frame_box(const N64cMenuLayout *layout, float ref_
     const float cw = clip[2], ch = clip[3];
     if (!(cw > 0.0f) || !(ch > 0.0f)) return false;
 
-    if (layout->screen_kind == N64C_SCREEN_CONTAINER_FLOATING_PANEL) {
-        const float gw = layout->glass[2] - layout->glass[0];
-        const float gh = layout->glass[3] - layout->glass[1];
-        const float s = (gw / ref_w) < (gh / ref_h) ? (gw / ref_w) : (gh / ref_h);
-        frame_box[2] = ref_w * s;
-        frame_box[3] = ref_h * s;
-        frame_box[0] = layout->glass[0] + (gw - frame_box[2]) * 0.5f;
-        frame_box[1] = layout->glass[1] + (gh - frame_box[3]) * 0.5f;
+    if (!layout->container.portrait) {
+        /* The draw's whole page takes the map of the art its clip sits over, so the preview keeps its place in its bay
+         * exactly as the 2D items drawn over that art do. */
+        PageMap m;
+        if (!page_map(layout, &m)) return false;
+        const float fx = (clip[0] + cw * 0.5f) / ref_w;
+        float sx = m.left_sx, sy = m.left_sy, x0, y0;
+        if (fx < layout->src_left[2]) {
+            x0 = left_x(layout, &m, 0.0f);
+            y0 = left_y(layout, &m, 0.0f);
+        } else if (m.right && fx > layout->src_right[0]) {
+            sx = m.right_sx;
+            sy = m.right_sy;
+            x0 = right_x(layout, &m, 0.0f);
+            y0 = right_y(layout, &m, 0.0f);
+        } else {
+            x0 = glass_fore_x(layout, &m, 0.0f);
+            y0 = glass_fore_y(layout, &m, 0.0f);
+        }
+        frame_box[0] = x0;
+        frame_box[1] = y0;
+        frame_box[2] = sx;
+        frame_box[3] = sy;
         return frame_box[2] > 0.0f && frame_box[3] > 0.0f;
     }
 
+    /* Portrait: the ROM bay cutout fits its top bay with the same source box and bottom anchor as place_2d. */
     float left_end = 0.0f, right_start = ref_w;
     cartridge_zones(layout->screen_kind, ref_w, &left_end, &right_start);
-    const float cx = clip[0] + cw * 0.5f;
-    const float cy = clip[1] + ch * 0.5f;
-    const bool is_right = (layout->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN) && (cx > ref_w * 0.5f);
+    const float cx = clip[0] + cw * 0.5f, cy = clip[1] + ch * 0.5f;
+    const bool is_right = layout->screen_kind == N64C_SCREEN_CONTAINER_THREE_COLUMN && cx > ref_w * 0.5f;
     const bool is_lower = cy >= ref_h * 0.5f;
-
-    if (!layout->container.portrait) {
-        /* Landscape: map the cartridge's rail coordinates affinely onto layout->left_rail / right_rail so every 3D bay
-         * (character half-bay beside weapon icons, or full lower arena bay) lands pixel-exact inside the rail cutout. */
-        const float *dst_rail = (is_right && rect_px_valid(layout->right_rail)) ? layout->right_rail : layout->left_rail;
-        const float src_x0 = is_right ? right_start : 0.0f;
-        const float src_w = is_right ? (ref_w - right_start) : left_end;
-        if (!rect_px_valid(dst_rail) || !(src_w > 0.0f)) return false;
-        const float sx = (dst_rail[2] - dst_rail[0]) / src_w;
-        const float sy = (dst_rail[3] - dst_rail[1]) / ref_h;
-        frame_box[0] = dst_rail[0] - src_x0 * sx;
-        frame_box[1] = dst_rail[1];
-        frame_box[2] = ref_w * sx;
-        frame_box[3] = ref_h * sy;
-        return frame_box[2] > 0.0f && frame_box[3] > 0.0f;
-    }
-
-    /* Portrait: map the exact ROM bay cutout into upper_bay / lower_bay using the exact same source box and bottom-anchored
-     * uniform fit as place_2d, expanding both top bays 50/50 across safe width flush above the 010 medallion bar. */
     const float *dst_bay = is_lower ? layout->lower_bay : layout->upper_bay;
     if (!rect_px_valid(dst_bay)) return false;
     float src_bay[4];
@@ -410,7 +391,7 @@ bool n64c_menu_layout_preview_frame_box(const N64cMenuLayout *layout, float ref_
     const float sw = src_bay[2] - src_bay[0], sh = src_bay[3] - src_bay[1];
     const float dw = dst_bay[2] - dst_bay[0], dh = dst_bay[3] - dst_bay[1];
     if (!(sw > 0.0f) || !(sh > 0.0f) || !(dw > 0.0f) || !(dh > 0.0f)) return false;
-    const float s = (dw / sw) < (dh / sh) ? (dw / sw) : (dh / sh);
+    const float s = dw / sw < dh / sh ? dw / sw : dh / sh;
     const float ox = dst_bay[0] + (dw - sw * s) * 0.5f;
     const float oy = dst_bay[3] - sh * s;
     frame_box[0] = ox - src_bay[0] * s;
@@ -459,8 +440,6 @@ void n64c_menu_layout_scan_mul_rgba(uint8_t *rgba, int h, double glass_h)
 void n64c_menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h)
 {
     if (!rgba || w <= 0 || h <= 0) return;
-    const double bands = n64c_shade_scan_bands(glass_h > 1.0 ? glass_h : 1.0);
-    const double two_pi = 6.283185307179586;
     const double zero[3] = {0.0, 0.0, 0.0};
     for (int y = 0; y < h; ++y) {
         const double v = ((double)y + 0.5) / (double)h;
@@ -470,8 +449,6 @@ void n64c_menu_layout_amber_add_rgba(uint8_t *rgba, int w, int h, double glass_h
             const double vig = n64c_shade_vignette(xx, yy);
             double add[3];
             n64c_shade_amber_glass(v, glass_h > 1.0 ? glass_h : 1.0, vig, zero, add);
-            (void)bands;
-            (void)two_pi;
             uint8_t *p = rgba + ((size_t)y * (size_t)w + (size_t)x) * 4u;
             p[0] = to_u8(add[0]);
             p[1] = to_u8(add[1]);

@@ -176,6 +176,11 @@ int main(void) {
     check(n64c_native_interp_draw(interp, 0.5f) == 1 && near_to(fake.tx, 5.0f), "alpha one half is half way");
     check(n64c_native_interp_draw(interp, 1.0f) == 1 && near_to(fake.tx, 10.0f), "alpha 1 draws the current tick");
     check(n64c_native_interp_active_transforms(interp) == 0, "alpha 1 draws the stored matrices untouched");
+    /* The host resets its arena for the next task and releases the draws of the list the kept frame came from. The frame
+     * holds them, so it still draws, picture after picture, until the next group replaces it. */
+    n64c_native_render_release(id);
+    check(n64c_native_interp_draw(interp, 0.5f) == 1 && near_to(fake.tx, 5.0f) && fake.passes == 1,
+          "a kept frame still draws its released draws");
     check(n64c_native_interp_draw(interp, -3.0f) == 1 && near_to(fake.tx, 0.0f), "alpha below 0 is cut to 0");
     check(n64c_native_interp_draw(interp, 7.0f) == 1 && near_to(fake.tx, 10.0f), "alpha above 1 is cut to 1");
     check(n64c_native_interp_draw(interp, NAN) == 1 && near_to(fake.tx, 10.0f), "a NaN alpha shows the current tick");

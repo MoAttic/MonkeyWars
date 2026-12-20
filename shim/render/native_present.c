@@ -244,11 +244,6 @@ struct N64cNativePresent {
     R_CommandList commands;     /* the frame's passes, kept so a frame reuses the pass array */
     TextureSlot *textures;      /* a native texture id's handle and material, so a rectangle does not hash its texels */
     size_t texture_capacity;
-    /* What the frames of the last few seconds handed the backend, written to the run log by present_report. */
-    struct {
-        double since;
-        size_t frames, refused, undrawn, items, draws, meshes, passes, missing, missing_draws, unsupported;
-    } report;
 };
 
 static double wall_seconds(void) {
@@ -929,39 +924,6 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
     return true;
 }
 
-/* Adds a frame to the report and writes it to the run log when five seconds have gone by: how many frames, how many the
- * pass builder refused or the backend did not draw, and the items, draws, mesh passes and skips a frame carried, so a run
- * whose 3D does not show says whether the draws never arrived, were skipped or were handed over and not drawn. */
-static void present_report(N64cNativePresent *present, const N64cPresentStats *stats, bool list_ok, bool refused,
-                           size_t meshes, bool drawn) {
-    const double now = wall_seconds();
-    present->report.frames++;
-    present->report.refused += refused;
-    present->report.undrawn += list_ok && !refused && !drawn;
-    present->report.items += stats->items;
-    present->report.draws += stats->draws;
-    present->report.meshes += meshes;
-    present->report.passes += stats->passes;
-    present->report.missing += stats->skipped_missing;
-    present->report.missing_draws += stats->missing_draws;
-    present->report.unsupported += stats->skipped_unsupported;
-    if (present->report.since == 0.0)
-        present->report.since = now;
-    if (now - present->report.since < 5.0 || present->report.frames == 0)
-        return;
-    const double n = (double)present->report.frames;
-    fprintf(stderr,
-            "present: %.1f s, %zu frames, %zu refused, %zu undrawn; per frame: %.1f items, %.1f draws, %.1f passes, "
-            "%.1f mesh passes, %.1f missing (%.1f of them draws), %.1f unsupported; the store holds %zu draws\n",
-            now - present->report.since, present->report.frames, present->report.refused, present->report.undrawn,
-            (double)present->report.items / n, (double)present->report.draws / n, (double)present->report.passes / n,
-            (double)present->report.meshes / n, (double)present->report.missing / n,
-            (double)present->report.missing_draws / n, (double)present->report.unsupported / n,
-            n64c_native_render_draw_count());
-    memset(&present->report, 0, sizeof present->report);
-    present->report.since = now;
-}
-
 bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_in, bool list_ok, uint32_t target_width,
                               uint32_t target_height, const float clear[4], N64cPresentStats *stats) {
     N64cPresentStats none;
@@ -994,7 +956,6 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             const R_NativeDraw *draw = n64c_native_render_draw_acquire(item->draw);
             if (!draw) {
                 stats->skipped_missing++;
-                stats->missing_draws++;
                 continue;
             }
             /* The sky fan needs the guest's own matrices, which the pass builder refuses, so it waits for its own
@@ -1208,8 +1169,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     /* A menu's 3D preview is written before the page, so the page's wallpaper would paint over it: it draws just after the
      * wallpaper instead, under the console frame and the rest of the page. */
     n64c_native_present_previews_after_backdrop(frame.draws, frame.count, backdrop_end);
-    bool drawn = false, refused = false;
-    size_t meshes = 0;
+    bool drawn = false;
     FrameLights frame_lights;
     frame_lights_fill(&frame_lights);
     R_NativeBuildSetLights(&present->build, &frame_lights.set);
@@ -1225,16 +1185,11 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 resources = present->backend.update_resources(present->backend.user, &mesh, present->build.first_new);
             }
             stats->passes = commands.pass_count;
-            for (size_t p = 0; p < commands.pass_count; ++p)
-                meshes += commands.passes[p].has_mesh && commands.passes[p].mesh.vertex_count > 4;
             drawn = resources && present->backend.render(present->backend.user, &commands);
-        } else {
-            refused = true;
         }
         present->commands = commands; /* the pass array may have grown */
     }
     R_NativeBuildSetLights(&present->build, NULL); /* the set lives on this stack frame */
-    present_report(present, stats, ok, refused, meshes, drawn);
     release_frame(&frame);
     present->frame = frame;
     return drawn;

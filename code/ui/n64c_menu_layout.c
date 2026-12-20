@@ -360,50 +360,83 @@ static bool place_portrait(const N64cMenuLayout *layout, int role, float ref_w, 
     return map_fit(src_glass, layout->glass, 0.5f, rect, uv);
 }
 
-/* The nine rect page. Vertically the page fills the window at one scale s (the window's height over the page's). Across,
- * a window no wider than the page's own shape keeps the page whole at that scale and centred. A wider one keeps the two
- * side columns (N64C_MENU_NINE_SIDE of the page each) at s and gives all the extra width to the middle column, so the
- * wood, the grey bar and the stripes reach both window edges while the side art keeps its proportion. A piece that is
- * art (reaches N64C_MENU_NINE_ART of the page across or down) has both edges mapped, so it stretches with its column. Any
- * smaller piece (a glyph, an icon, a cursor) has its centre mapped and keeps its size, so no text is ever stretched. */
-static float nine_x(const N64cMenuLayout *l, float ref_w, float ref_h, float x)
+/* The nine rect page, a true nine slice on both axes. The page's wood (columns 0 to the page width, rows
+ * N64C_MENU_NINE_WOOD_Y0 to Y1) is the source. One corner scale s is the largest that keeps the whole wood inside the
+ * window. The two side columns (N64C_MENU_NINE_SIDE of the width each) and the top and bottom bands keep s, so corners
+ * and bevels keep their proportion, and the middle column and the middle rows take every extra pixel, so the wood
+ * reaches all four window edges at any aspect: no stone bars, no letterbox. A piece that is art (reaches
+ * N64C_MENU_NINE_ART of the page across or down) has both edges mapped, so it stretches with its cells. Any smaller piece
+ * (a glyph, an icon, a cursor) has its centre mapped and keeps its size, so no text is ever stretched. */
+typedef struct {
+    float s;
+    float x_lo, x_hi, x_a, x_b, tw;
+    float y_lo, y_hi, y_a, y_b, th;
+} NineMap;
+
+static NineMap nine_map(const N64cMenuLayout *l, float ref_w, float ref_h)
 {
-    const float tw = l->target_w, th = l->target_h;
-    float s = th / ref_h;
-    if (tw <= ref_w * s * 1.0001f) {
-        s = tw / ref_w < th / ref_h ? tw / ref_w : th / ref_h;
-        return (tw - ref_w * s) * 0.5f + x * s;
-    }
-    const float side = ref_w * N64C_MENU_NINE_SIDE;
-    if (x <= side) return x * s;
-    if (x >= ref_w - side) return tw - (ref_w - x) * s;
-    const float mid_px = tw - 2.0f * side * s, mid_ref = ref_w - 2.0f * side;
-    return side * s + (x - side) * mid_px / mid_ref;
+    NineMap m;
+    m.tw = l->target_w;
+    m.th = l->target_h;
+    m.x_lo = 0.0f;
+    m.x_hi = ref_w;
+    m.x_a = m.x_b = ref_w * N64C_MENU_NINE_SIDE;
+    m.y_lo = ref_h * N64C_MENU_NINE_WOOD_Y0;
+    m.y_hi = ref_h * N64C_MENU_NINE_WOOD_Y1;
+    m.y_a = (m.y_hi - m.y_lo) * N64C_MENU_NINE_BAND_TOP;
+    m.y_b = (m.y_hi - m.y_lo) * N64C_MENU_NINE_BAND_BOTTOM;
+    const float sx = m.tw / (m.x_hi - m.x_lo), sy = m.th / (m.y_hi - m.y_lo);
+    m.s = sx < sy ? sx : sy;
+    return m;
 }
+
+/* One axis: v in the source span [lo, hi] with fixed end bands a and b, into a target span of length t. Past the span the
+ * map goes on at the corner scale, so the part cut off stays outside the window. */
+static float nine_axis(float v, float lo, float hi, float a, float b, float s, float t)
+{
+    if (v <= lo + a) return (v - lo) * s;
+    if (v >= hi - b) return t - (hi - v) * s;
+    return a * s + (v - lo - a) * (t - (a + b) * s) / (hi - lo - a - b);
+}
+
+static float nine_px_x(const NineMap *m, float x) { return nine_axis(x, m->x_lo, m->x_hi, m->x_a, m->x_b, m->s, m->tw); }
+static float nine_px_y(const NineMap *m, float y) { return nine_axis(y, m->y_lo, m->y_hi, m->y_a, m->y_b, m->s, m->th); }
 
 static bool place_nine(const N64cMenuLayout *l, float ref_w, float ref_h, float rect[4], float uv[4])
 {
-    const float tw = l->target_w, th = l->target_h;
-    float s = th / ref_h;
-    float oy = 0.0f;
-    if (tw <= ref_w * s * 1.0001f) {
-        s = tw / ref_w < th / ref_h ? tw / ref_w : th / ref_h;
-        oy = (th - ref_h * s) * 0.5f;
-    }
+    const NineMap m = nine_map(l, ref_w, ref_h);
     const float rw = rect[2] - rect[0], rh = rect[3] - rect[1];
     float px[4];
     if (rw >= ref_w * N64C_MENU_NINE_ART || rh >= ref_h * N64C_MENU_NINE_ART) {
-        px[0] = nine_x(l, ref_w, ref_h, rect[0]);
-        px[2] = nine_x(l, ref_w, ref_h, rect[2]);
+        px[0] = nine_px_x(&m, rect[0]);
+        px[2] = nine_px_x(&m, rect[2]);
+        px[1] = nine_px_y(&m, rect[1]);
+        px[3] = nine_px_y(&m, rect[3]);
     } else {
-        const float cx = nine_x(l, ref_w, ref_h, (rect[0] + rect[2]) * 0.5f);
-        px[0] = cx - rw * s * 0.5f;
-        px[2] = cx + rw * s * 0.5f;
+        const float cx = nine_px_x(&m, (rect[0] + rect[2]) * 0.5f);
+        const float cy = nine_px_y(&m, (rect[1] + rect[3]) * 0.5f);
+        px[0] = cx - rw * m.s * 0.5f;
+        px[2] = cx + rw * m.s * 0.5f;
+        px[1] = cy - rh * m.s * 0.5f;
+        px[3] = cy + rh * m.s * 0.5f;
     }
-    px[1] = oy + rect[1] * s;
-    px[3] = oy + rect[3] * s;
-    const float window[4] = {0.0f, 0.0f, tw, th};
+    const float window[4] = {0.0f, 0.0f, m.tw, m.th};
     return clip_placed(window, px, rect, uv);
+}
+
+bool n64c_menu_layout_nine_place(const N64cMenuLayout *layout, float ref_w, float ref_h, float rect[4])
+{
+    if (!layout || !layout->active || layout->screen_kind != N64C_SCREEN_CONTAINER_NINE_PAGE || !(ref_w > 0.0f) ||
+        !(ref_h > 0.0f) || !rect || !(rect[2] > rect[0]) || !(rect[3] > rect[1]))
+        return false;
+    return place_nine(layout, ref_w, ref_h, rect, NULL);
+}
+
+bool n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4])
+{
+    N64cMenuLayout page;
+    return n64c_menu_layout_solve(&page, N64C_SCREEN_CONTAINER_NINE_PAGE, window_w, window_h) &&
+           n64c_menu_layout_nine_place(&page, ref_w, ref_h, rect);
 }
 
 bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,

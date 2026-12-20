@@ -51,7 +51,7 @@ static void widescreen_centres(void)
     n64c_container_solve(&l, N64C_CONTAINER_SPLIT_RAIL, 7680, 1080, 0.0);
     Test_Check(near(l.console.x0, 1.0 - l.console.x1) && l.console.x0 > 0.3, "64:9 centres the console with wide backdrop");
     n64c_container_solve(&l, N64C_CONTAINER_SPLIT_RAIL, 1440, 1080, 0.0);
-    Test_Check((l.console.x1 - l.console.x0) * 1440 <= 1440 - 2 * 43.2 + 1e-6, "4:3 fills the safe width, no extra boxing");
+    Test_Check((l.console.x1 - l.console.x0) * 1440 <= 1440 + 1e-6, "4:3 fills the window width, no extra boxing");
 }
 
 static void rail_aspect(void)
@@ -103,14 +103,21 @@ static void safe_zone(void)
     N64cContainerLayout a, b;
     n64c_container_solve(&a, N64C_CONTAINER_SPLIT_RAIL, 1920, 1080, 0.0);
     n64c_container_solve(&b, N64C_CONTAINER_SPLIT_RAIL, 1920, 1080, 0.10);
-    Test_Check(near(a.safe.y0 * 1080, 43.2), "the floor inset is 4 percent of the shorter side");
-    Test_Check(near(b.safe.y0 * 1080, 108.0), "a larger safe zone wins");
+    Test_Check(near(a.safe.y0, 0.0) && near(a.safe.x0, 0.0) && near(a.safe.x1, 1.0) && near(a.safe.y1, 1.0),
+               "with no safe zone the console has no border");
+    Test_Check(near(a.left_rail.x0, 0.0) && near(a.left_rail.y0, 0.0) && near(a.left_rail.y1, 1.0) &&
+                   near(a.right_rail.x1, 1.0) && near(a.right_rail.y0, 0.0) && near(a.right_rail.y1, 1.0),
+               "at 16:9 the rails sit flush on both window edges and run the full height");
+    Test_Check(near(a.glass.x0, a.left_rail.x1) && near(a.glass.x1, a.right_rail.x0) && near(a.glass.y0, 0.0) &&
+                   near(a.glass.y1, 1.0),
+               "the glass fills between the rails with no gutter");
+    Test_Check(near(b.safe.y0 * 1080, 108.0), "a safe zone insets the console");
     n64c_container_solve(&b, N64C_CONTAINER_SPLIT_RAIL, 1920, 1080, 9.0);
     Test_Check(!b.valid, "a safe zone held at 50 percent leaves no area");
     n64c_container_solve(&b, N64C_CONTAINER_SPLIT_RAIL, 1920, 1080, -1.0);
-    Test_Check(b.valid && near(b.safe.y0 * 1080, 43.2), "a negative safe zone is held at zero");
+    Test_Check(b.valid && near(b.safe.y0, 0.0), "a negative safe zone is held at zero");
     n64c_container_solve(&b, N64C_CONTAINER_SPLIT_RAIL, 1920, 1080, NAN);
-    Test_Check(b.valid && near(b.safe.y0 * 1080, 43.2), "a NaN safe zone counts as zero");
+    Test_Check(b.valid && near(b.safe.y0, 0.0), "a NaN safe zone counts as zero");
 }
 
 static void refusals(void)

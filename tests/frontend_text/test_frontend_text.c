@@ -268,6 +268,11 @@ s32 Menu_GetElementHandlerFlags(s32 type) { (void)type; return 0; }
 s32 Menu_PointerDrawPoint(float *x, float *y) { (void)x; (void)y; return 0; }
 float n64c_menu_pointer_pak_extend_get(void) { return 0.0f; }
 float n64c_menu_wide_pak_extend_get(void) { return 0.0f; }
+int n64c_menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
+bool n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
+    (void)window_w; (void)window_h; (void)ref_w; (void)ref_h; (void)rect;
+    return false;
+}
 void Menu_PointerDrawHit(void *element, float across, float left, float width) { (void)element; (void)across; (void)left; (void)width; }
 int n64c_menu_pointer_hit(float x, float y, N64cMenuRect widget, N64cMenuRect clip, float *across) {
     (void)x; (void)y; (void)widget; (void)clip; (void)across;

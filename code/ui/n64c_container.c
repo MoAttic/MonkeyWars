@@ -122,7 +122,9 @@ void n64c_container_solve(N64cContainerLayout *out, N64cContainerKind kind, doub
         return;
     const double pct = isfinite(safe_zone_pct) ? max_d(0.0, min_d(safe_zone_pct, 0.5)) : 0.0;
     const double shorter = min_d(window_w, window_h);
-    const double pad = max_d(shorter * 0.04, pct * shorter);
+    /* No border of its own: the rails sit flush on the window's edges and run its full height. Only the display's own
+     * safe zone insets the console. */
+    const double pad = pct * shorter;
     const N64cRect safe = {pad, pad, window_w - pad, window_h - pad};
     if (n64c_rect_empty(safe))
         return;

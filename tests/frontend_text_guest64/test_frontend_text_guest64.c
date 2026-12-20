@@ -175,6 +175,11 @@ s32 Menu_PointerDrawPoint(float *x, float *y) {
 }
 float n64c_menu_pointer_pak_extend_get(void) { return pointerTestPakExtend; }
 float n64c_menu_wide_pak_extend_get(void) { return pointerTestPakExtend; }
+int n64c_menu_pak_window_get(float *width, float *height) { (void)width; (void)height; return 0; }
+bool n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]) {
+    (void)window_w; (void)window_h; (void)ref_w; (void)ref_h; (void)rect;
+    return false;
+}
 int n64c_menu_pointer_hit(float x, float y, N64cMenuRect bounds, N64cMenuRect clip, float *across) {
     if (!pointerActive) {
         (void)x; (void)y; (void)bounds; (void)clip; (void)across;

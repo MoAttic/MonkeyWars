@@ -44,8 +44,16 @@ enum {
 #define N64C_MENU_GLASS_SNAP 0.12f
 /* The nine rect page (N64C_SCREEN_CONTAINER_NINE_PAGE): the share of the page's width that each side column keeps at the
  * cartridge's proportion, and the share of the page an art piece must reach to stretch rather than keep its size. */
-#define N64C_MENU_NINE_SIDE 0.30f
+#define N64C_MENU_NINE_SIDE 0.34f
 #define N64C_MENU_NINE_ART 0.25f
+/* The rows of the page (fractions of its height) that the wood covers: the stone above and below them is the cartridge's
+ * overscan margin and is cut off, so the wood reaches the top and bottom of any window. Inside those rows the page keeps a
+ * top band and a bottom band (fractions of the wood's height) at the corner scale, and the rows between them take all
+ * the extra height. */
+#define N64C_MENU_NINE_WOOD_Y0 0.082f
+#define N64C_MENU_NINE_WOOD_Y1 0.905f
+#define N64C_MENU_NINE_BAND_TOP 0.23f
+#define N64C_MENU_NINE_BAND_BOTTOM 0.19f
 
 /* Solved target pixel rects [x0, y0, x1, y1] derived from N64cContainerLayout. */
 typedef struct {
@@ -102,6 +110,13 @@ bool n64c_menu_layout_uncut_rect(float rect[4], float s, float t, float step_s, 
  * Returns false when the item is hidden or clipped away. */
 bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_backdrop, float ref_w, float ref_h,
                                float rect[4], float uv[4]);
+
+/* The nine rect page's rect in window pixels for a rect in its reference space (the same map the draws take), so a
+ * pointer test lands on what was drawn. False when the layout is not the nine rect page or nothing of the rect is left. */
+bool n64c_menu_layout_nine_place(const N64cMenuLayout *layout, float ref_w, float ref_h, float rect[4]);
+
+/* The same for a window of window_w by window_h pixels, solving the nine rect page on the spot. */
+bool n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]);
 
 /* Computes the target pixel frame_box [fx, fy, fw, fh] for a 3D menu preview draw (given its cartridge design surface
  * ref_w by ref_h and its cartridge scissor or viewport [x, y, w, h]) so the draw's bay lands inside the solved

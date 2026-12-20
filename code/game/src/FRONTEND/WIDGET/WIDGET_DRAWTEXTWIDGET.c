@@ -23,6 +23,7 @@
 #include "ui/n64c_hud.h"
 #include "ui/n64c_textmeasure.h"
 #include "ui/n64c_menu_pointer.h"
+#include "ui/n64c_menu_layout.h"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/GFX.H"
 #if __SIZEOF_POINTER__ > 4
@@ -1696,6 +1697,20 @@ static void pointer_draw_widget(DraftWidget *widget, sm_dldc args)
     N64Eng_GetClipBounds(&left, &top, &right, &bottom);
     N64cMenuRect bounds = {draw.first, draw.third, draw.second - draw.first + 1, draw.fourth - draw.third + 1};
     N64cMenuRect clip = {left, top, right - left, bottom - top};
+    float winW, winH;
+    const int surfW = (int)g_frontendViewportWidth, surfH = (int)g_frontendViewportHeight;
+    if (surfW > 0 && surfH > 0 && n64c_menu_pak_window_get(&winW, &winH)) {
+        /* The nine rect page: the widget sits where the page's map drew it, so the click lands on what is on the screen. */
+        float placed[4] = {bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height};
+        if (!n64c_menu_layout_pak_place(winW, winH, (float)surfW, (float)surfH, placed)) return;
+        const float toX = (float)surfW / winW, toY = (float)surfH / winH;
+        bounds = (N64cMenuRect){placed[0] * toX, placed[1] * toY, (placed[2] - placed[0]) * toX,
+                                (placed[3] - placed[1]) * toY};
+        clip = (N64cMenuRect){0.0f, 0.0f, (float)surfW, (float)surfH};
+        if (n64c_menu_pointer_hit(x, y, bounds, clip, &across))
+            Menu_PointerDrawHit(element, across, bounds.x, bounds.width);
+        return;
+    }
     const float pakExtend = n64c_menu_pointer_pak_extend_get();
     if (pakExtend > 0.0f) {
         const N64cPakPart pakPart = pakPartOfWidget(widget);

@@ -35,6 +35,7 @@ static int game_screen_width, game_screen_height; /* reported by n64c_menu_game_
 static N64cMenuRect pointer_pause_frame;
 static float pointer_pak_extend;
 static float wide_pak_extend;
+static float pak_window_w, pak_window_h; /* the window a nine rect page covers, zero off such a page */
 static N64cFrontendTranslation frontend_translate;
 static const void *frontend_translation_context;
 
@@ -319,6 +320,7 @@ void n64c_menu_ed_configure_locked(void)
     pointer_pause_frame = (N64cMenuRect){0};
     pointer_pak_extend = 0.0f;
     wide_pak_extend = 0.0f;
+    pak_window_w = pak_window_h = 0.0f;
 }
 
 int n64c_menu_ed_ask_defers_all(unsigned *what, unsigned *todo)
@@ -746,9 +748,35 @@ N64cMenuRect n64c_menu_pointer_zoomed(N64cMenuRect rect, float zoom)
     return (N64cMenuRect){cx - (cx - rect.x) * zoom, cy - (cy - rect.y) * zoom, rect.width * zoom, rect.height * zoom};
 }
 
+int n64c_menu_pak_window_get(float *width, float *height)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const float w = pak_window_w, h = pak_window_h;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    if (!(w > 0.0f) || !(h > 0.0f)) return 0;
+    *width = w;
+    *height = h;
+    return 1;
+}
+
+/* A nine rect page (the Controller Pak) fills the whole window, so its pointer view is the window and the window's size is
+ * kept for the widget bounds' placement. Any other page clears it. */
+static int pak_pointer_view(int width, int height)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const N64cScreen *screen = n64c_screen_find(screen_owner);
+    const int nine = render_menu_context != 0 && screen && screen->backdrop == N64C_BACKDROP_ROCK &&
+                     screen->container == N64C_SCREEN_CONTAINER_NINE_PAGE;
+    pak_window_w = nine ? (float)width : 0.0f;
+    pak_window_h = nine ? (float)height : 0.0f;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return nine;
+}
+
 N64cMenuRect n64c_menu_ed_pointer_view(enum N64cPointerPage page, N64cMenuRect rect, int width, int height,
                                        enum N64cPointerRaster raster)
 {
+    if (page == N64C_POINTER_GAME && pak_pointer_view(width, height)) return (N64cMenuRect){0, 0, width, height};
     if (page == N64C_POINTER_GAME && rect.width > 0 && rect.height > 0) {
         rect = pause_pointer_view(rect, width, height, raster);
         /* The zoom is the picture's, set per presented surface. It never reaches the tab pages' stored frame. */

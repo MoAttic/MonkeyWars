@@ -53,6 +53,10 @@ float n64c_menu_pointer_pak_extend_get(void);
  * so the first frame of a Controller Pak open slide knows the wide pillar extent without a one-frame present lag). */
 void n64c_menu_wide_pak_extend(float extend);
 float n64c_menu_wide_pak_extend_get(void);
+/* The window, in pixels, that the Controller Pak page (a nine rect page) is drawn over, or false when the page on screen
+ * is not one. On such a page the pointer view is the whole window, so a pointer maps to its window fraction and a widget's
+ * bounds are placed by n64c_menu_layout_pak_place before the pointer is tested against them. */
+int n64c_menu_pak_window_get(float *width, float *height);
 N64cMenuPointer n64c_menu_pointer_map(enum N64cPointerPage page, N64cMenuPointer pointer, int width, int height);
 int n64c_menu_pointer_inside(N64cMenuPointer pointer);
 /* Cursor state machine. The cursor starts hidden. Motion shows it and arms clicks, and pad, dpad, hat or stick input

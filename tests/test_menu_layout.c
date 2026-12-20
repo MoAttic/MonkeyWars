@@ -7,6 +7,7 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int near_f(float a, float b, float tol) { return fabsf(a - b) <= tol; }
 
@@ -329,40 +330,6 @@ static void test_nine_rect_page(void)
     Test_Check(near_f(l.glass_fill[2], 1920.0f, 0.01f) && near_f(l.glass_fill[3], 1080.0f, 0.01f) &&
                    near_f(l.glass_fill[0], 0.0f, 0.01f),
                "the page's stone is the whole window");
-    const float s = 1080.0f / k_ref_h;
-    float wood[4] = {0.0f, 0.0f, k_ref_w, k_ref_h};
-    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, wood, NULL),
-               "the whole page places");
-    Test_Check(near_f(wood[0], 0.0f, 0.01f) && near_f(wood[2], 1920.0f, 0.01f) && near_f(wood[1], 0.0f, 0.01f) &&
-                   near_f(wood[3], 1080.0f, 0.01f),
-               "a piece the size of the page fills the window to every edge");
-    float left_col[4] = {0.0f, 0.0f, k_ref_w * N64C_MENU_NINE_SIDE, k_ref_h};
-    float right_col[4] = {k_ref_w * (1.0f - N64C_MENU_NINE_SIDE), 0.0f, k_ref_w, k_ref_h};
-    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, left_col, NULL) &&
-                   n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, right_col, NULL),
-               "the side columns place");
-    Test_Check(near_f(left_col[2] - left_col[0], k_ref_w * N64C_MENU_NINE_SIDE * s, 0.5f) &&
-                   near_f(right_col[2] - right_col[0], k_ref_w * N64C_MENU_NINE_SIDE * s, 0.5f),
-               "each side column keeps the cartridge's proportion at the window's height");
-    Test_Check(near_f(left_col[0], 0.0f, 0.01f) && near_f(right_col[2], 1920.0f, 0.01f),
-               "the side columns sit on the window edges");
-    float mid[4] = {k_ref_w * N64C_MENU_NINE_SIDE, 0.0f, k_ref_w * (1.0f - N64C_MENU_NINE_SIDE), k_ref_h};
-    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, mid, NULL),
-               "the middle column places");
-    Test_Check(near_f(mid[0], left_col[2], 0.5f) && near_f(mid[2], right_col[0], 0.5f) &&
-                   mid[2] - mid[0] > k_ref_w * (1.0f - 2.0f * N64C_MENU_NINE_SIDE) * s * 1.5f,
-               "the middle takes the extra width and meets both side columns with no gap");
-    /* A glyph keeps its size and its centre goes where the middle's map puts it. */
-    float glyph[4] = {k_ref_w * 0.5f - 4.0f, 100.0f, k_ref_w * 0.5f + 4.0f, 112.0f};
-    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, glyph, NULL),
-               "a glyph places");
-    Test_Check(near_f(glyph[2] - glyph[0], 8.0f * s, 0.01f) && near_f(glyph[3] - glyph[1], 12.0f * s, 0.01f),
-               "a glyph is scaled with the page and never stretched");
-    Test_Check(near_f((glyph[0] + glyph[2]) * 0.5f, 960.0f, 0.5f), "the middle's glyph stays centred on the window");
-    float left_glyph[4] = {20.0f, 100.0f, 28.0f, 112.0f};
-    Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, left_glyph, NULL) &&
-                   near_f((left_glyph[0] + left_glyph[2]) * 0.5f, 24.0f * s, 0.01f),
-               "a glyph in a side column keeps its place in that column");
     /* The stone covers the window. */
     float rock[4] = {0.0f, 0.0f, k_ref_w, k_ref_h}, uv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_ROCK, true, k_ref_w, k_ref_h, rock, uv) &&
@@ -373,15 +340,6 @@ static void test_nine_rect_page(void)
     Test_Check(!n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_RAIL_LEFT, false, k_ref_w, k_ref_h, rail, NULL),
                "the nine rect page has no rail art");
 
-    /* A window as narrow as 4:3 or narrower keeps the page whole at one scale, centred. */
-    N64cMenuLayout sq;
-    Test_Check(n64c_menu_layout_solve(&sq, N64C_SCREEN_CONTAINER_NINE_PAGE, 1024.0f, 1024.0f), "1:1 nine page solves");
-    float page[4] = {0.0f, 0.0f, k_ref_w, k_ref_h};
-    Test_Check(n64c_menu_layout_place_2d(&sq, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, page, NULL),
-               "the whole page places in a square window");
-    Test_Check(near_f(page[2] - page[0], 1024.0f, 0.5f) && near_f(page[3] - page[1], 768.0f, 0.5f) &&
-                   near_f(page[1], 128.0f, 0.5f),
-               "a narrow window keeps the page's shape, centred, with no stretch");
     /* Every shape solves and keeps a whole page inside the window. */
     const float shapes[][2] = {{1440, 1080}, {2560, 1080}, {3840, 540}, {400, 1422}, {7680, 4320}, {100000, 56250}};
     for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
@@ -394,6 +352,94 @@ static void test_nine_rect_page(void)
                        whole[3] <= shapes[i][1] + 0.01f && whole[2] > whole[0] && whole[3] > whole[1],
                    "the nine rect page stays inside the window");
     }
+}
+
+static bool inside_rect(const float r[4], float x, float y)
+{
+    return x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
+}
+
+/* The Controller Pak page stretches as a true nine slice in x and y at every window: the wood reaches all four edges, the
+ * corner cells keep one scale, the middle cells take the rest, glyphs are never stretched, and a pointer test against a
+ * widget's placed rect lands on what is drawn. */
+static void test_pak_page_dynamic_stretch(void)
+{
+    static const float windows[][2] = {{640, 480}, {1920, 1080}, {2560, 1080}, {3840, 2160}, {7680, 4320}, {3440, 1440}};
+    const float wy0 = k_ref_h * N64C_MENU_NINE_WOOD_Y0, wy1 = k_ref_h * N64C_MENU_NINE_WOOD_Y1;
+    const float wood_h = wy1 - wy0, side = k_ref_w * N64C_MENU_NINE_SIDE;
+    const float band_a = wood_h * N64C_MENU_NINE_BAND_TOP, band_b = wood_h * N64C_MENU_NINE_BAND_BOTTOM;
+    for (size_t i = 0; i < sizeof windows / sizeof windows[0]; ++i) {
+        const float W = windows[i][0], H = windows[i][1];
+        const float s = W / k_ref_w < H / wood_h ? W / k_ref_w : H / wood_h;
+        N64cMenuLayout l;
+        Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_NINE_PAGE, W, H), "the pak page solves");
+        /* The wood is the whole window on both axes: no stone bar above, below or beside it. */
+        float wood[4] = {0.0f, wy0, k_ref_w, wy1};
+        Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, wood, NULL) &&
+                       near_f(wood[0], 0.0f, 0.01f) && near_f(wood[1], 0.0f, 0.01f) && near_f(wood[2], W, 0.01f) &&
+                       near_f(wood[3], H, 0.01f),
+                   "the wood fills the window to all four edges");
+        /* The four corner cells keep the corner scale and sit on the corners. */
+        float tl[4] = {0.0f, wy0, side, wy0 + band_a};
+        float br[4] = {k_ref_w - side, wy1 - band_b, k_ref_w, wy1};
+        Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, tl, NULL) &&
+                       n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, br, NULL),
+                   "the corner cells place");
+        Test_Check(near_f(tl[2] - tl[0], side * s, 0.5f) && near_f(tl[3] - tl[1], band_a * s, 0.5f) &&
+                       near_f(br[2] - br[0], side * s, 0.5f) && near_f(br[3] - br[1], band_b * s, 0.5f),
+                   "the corner cells keep one scale in x and y");
+        Test_Check(near_f(tl[0], 0.0f, 0.01f) && near_f(tl[1], 0.0f, 0.01f) && near_f(br[2], W, 0.01f) &&
+                       near_f(br[3], H, 0.01f),
+                   "the corner cells sit on the window corners");
+        /* The middle cell takes every pixel the corners leave and meets them with no gap. */
+        float mid[4] = {side, wy0 + band_a, k_ref_w - side, wy1 - band_b};
+        Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, mid, NULL) &&
+                       near_f(mid[0], tl[2], 0.5f) && near_f(mid[1], tl[3], 0.5f) && near_f(mid[2], br[0], 0.5f) &&
+                       near_f(mid[3], br[1], 0.5f),
+                   "the middle cell meets the corners with no gap");
+        Test_Check(near_f(mid[2] - mid[0], W - 2.0f * side * s, 0.5f) &&
+                       near_f(mid[3] - mid[1], H - (band_a + band_b) * s, 0.5f),
+                   "the middle cell takes the extra width and the extra height");
+        /* A glyph keeps its size on both axes. */
+        float glyph[4] = {k_ref_w * 0.5f - 4.0f, 100.0f, k_ref_w * 0.5f + 4.0f, 112.0f};
+        Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, glyph, NULL) &&
+                       near_f(glyph[2] - glyph[0], 8.0f * s, 0.01f) && near_f(glyph[3] - glyph[1], 12.0f * s, 0.01f) &&
+                       near_f((glyph[0] + glyph[2]) * 0.5f, W * 0.5f, 0.5f),
+                   "a glyph is never stretched and a centred one stays centred");
+        /* Hit testing: the pointer tests the rect the page's map drew. A slot row in the left column, the load prompt in
+         * the right column and a widget in the centre well each hit at their drawn centre and miss one pixel outside. */
+        const float widgets[][4] = {{20.0f, 30.0f, 64.0f, 44.0f}, {250.0f, 60.0f, 310.0f, 100.0f}, {130.0f, 90.0f, 190.0f, 150.0f}};
+        for (size_t k = 0; k < sizeof widgets / sizeof widgets[0]; ++k) {
+            float drawn[4], tested[4];
+            memcpy(drawn, widgets[k], sizeof drawn);
+            memcpy(tested, widgets[k], sizeof tested);
+            Test_Check(n64c_menu_layout_place_2d(&l, N64C_MENU_ROLE_NONE, false, k_ref_w, k_ref_h, drawn, NULL) &&
+                           n64c_menu_layout_pak_place(W, H, k_ref_w, k_ref_h, tested),
+                       "a widget places for drawing and for the pointer");
+            Test_Check(near_f(drawn[0], tested[0], 0.01f) && near_f(drawn[1], tested[1], 0.01f) &&
+                           near_f(drawn[2], tested[2], 0.01f) && near_f(drawn[3], tested[3], 0.01f),
+                       "the pointer's rect is the drawn rect");
+            const float cx = (tested[0] + tested[2]) * 0.5f, cy = (tested[1] + tested[3]) * 0.5f;
+            Test_Check(inside_rect(tested, cx, cy) && !inside_rect(tested, tested[0] - 1.0f, cy) &&
+                           !inside_rect(tested, tested[2] + 1.0f, cy) && !inside_rect(tested, cx, tested[1] - 1.0f) &&
+                           !inside_rect(tested, cx, tested[3] + 1.0f),
+                       "a click on the drawn widget hits and one past its edge misses");
+        }
+        /* The right column's widget sits on the right of a wide window, not where the 4:3 map would have put it. */
+        if (W / H > 1.5f) {
+            const float old_x = widgets[1][0] / k_ref_w * W;
+            float right[4];
+            memcpy(right, widgets[1], sizeof right);
+            Test_Check(n64c_menu_layout_pak_place(W, H, k_ref_w, k_ref_h, right) && right[0] > old_x,
+                       "a right column widget follows the stretched page and not the 4:3 map");
+        }
+    }
+    float none[4] = {0, 0, 10, 10};
+    Test_Check(!n64c_menu_layout_pak_place(0.0f, 1080.0f, k_ref_w, k_ref_h, none), "a window with no width refuses");
+    N64cMenuLayout split;
+    Test_Check(n64c_menu_layout_solve(&split, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920.0f, 1080.0f) &&
+                   !n64c_menu_layout_nine_place(&split, k_ref_w, k_ref_h, none),
+               "only the nine rect page places by the nine map");
 }
 
 static void test_procedural_shaders(void)
@@ -452,6 +498,7 @@ int main(void)
     test_near_span_pieces_reach_the_rails();
     test_header_and_footer_bands();
     test_nine_rect_page();
+    test_pak_page_dynamic_stretch();
     test_player_stats_footer_and_trophy();
     test_procedural_shaders();
     test_refusals();

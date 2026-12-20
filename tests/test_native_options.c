@@ -2473,7 +2473,7 @@ static void overlay_gateway_tests(s32 gateway)
     stack_is(3, compact ? 10 : 1, gateway, OPT_PAGE_GAME, 0);
     return_row = row_node(80);
     check(read_index == GAME_PAGE_PLAYER && return_row && !return_row->node.next &&
-              return_row->links[0] == on_page(OPT_ROW_ID + 4) &&
+              return_row->links[0] == on_page(OPT_ROW_ID + 2) &&
               wrap_count == 3 && list_count == 8, "GAME OPTIONS opens on Match tab in compact overlay");
     send(owner, NativeOptions_PageData(owner), EVENT_BACK);
     check(fade.mode == FADE_CLOSING, "B on compact GAME OPTIONS starts the closing fade");
@@ -2816,7 +2816,7 @@ static void section_tests(void)
     } cases[] = {
         {OPT_PAGE_VIDEO, 3, {OPT_ROW_ID, OPT_ROW_ID + OPT_VIDEO_GRAPHICS_FIRST, OPT_ROW_ID + OPT_VIDEO_INTERFACE_FIRST}, 80,
          {"DISPLAY", "GRAPHICS", "INTERFACE"}},
-        {OPT_PAGE_GAME, 3, {OPT_ROW_ID, OPT_ROW_ID + 5, OPT_ROW_ID + 7, 0}, 80,
+        {OPT_PAGE_GAME, 3, {OPT_ROW_ID, OPT_ROW_ID + 4, OPT_ROW_ID + 6, 0}, 80,
          {"MATCH", "GENERAL", "N64", ""}},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {

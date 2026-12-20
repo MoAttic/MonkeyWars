@@ -1192,6 +1192,7 @@ static int flip_interpolated(float alpha)
 }
 
 typedef struct {
+    uint64_t render_frac;      /* the fraction of a nanosecond render_next_ns carries (pacing.h n64c_slot_next) */
     long long render_next_ns;  /* next slot of a slot-paced picture (vsync off, or a vsync swap that does not wait) */
     long long last_present_ns; /* monotonic wall time when the previous interpolated present completed */
     long long prior_present_ns; /* the same for the present before it */
@@ -1202,6 +1203,7 @@ typedef struct {
 static void render_pacer_reset(RenderPacer *pacer)
 {
     pacer->render_next_ns=0;
+    pacer->render_frac=0;
     pacer->last_present_ns=0;
     pacer->prior_present_ns=0;
     pacer->unheld_hz=0;
@@ -1212,9 +1214,12 @@ static void render_pacer_reset(RenderPacer *pacer)
  * presentation at a rate, and a vsync presentation whose swap does not wait for the display. The picture is drawn,
  * then waits for its slot (wait_swap). Returns 1 if a frame was presented, 0 if it yielded to wait for the next tick. */
 static int present_on_slots(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,RenderPacer *pacer,
-                            long long slot_period_ns,uint64_t next_sim_ns)
+                            const N64cSlotPlan *slots,uint64_t next_sim_ns)
 {
-    if (!pacer->render_next_ns) pacer->render_next_ns=(long long)sim->last_ns+slot_period_ns;
+    if (!pacer->render_next_ns) {
+        pacer->render_frac=0;
+        pacer->render_next_ns=n64c_slot_next(slots,(long long)sim->last_ns,&pacer->render_frac);
+    }
     const long long now=wall_ns();
     if (!ran_sim_tick && (uint64_t)pacer->render_next_ns>next_sim_ns && next_sim_ns>(uint64_t)now) {
         N64C_ZONE(zw,"retrace-wait");
@@ -1235,7 +1240,7 @@ static int present_on_slots(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,R
     pacing.swap=0;
     if (!ok) return 0;
     pacer->last_present_ns=wall_ns();
-    pacer->render_next_ns+=slot_period_ns;
+    pacer->render_next_ns=n64c_slot_next(slots,pacer->render_next_ns,&pacer->render_frac);
     return 1;
 }
 
@@ -1251,7 +1256,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
     const long long slot_period_ns=(cap_hz && n64c_slot_plan(cap_hz,pace,&plan)) ? plan.period_ns : 0;
 
     if (!present_now.vsync) {
-        if (slot_period_ns>0) return present_on_slots(sim,pace,ran_sim_tick,pacer,slot_period_ns,next_sim_ns);
+        if (slot_period_ns>0) return present_on_slots(sim,pace,ran_sim_tick,pacer,&plan,next_sim_ns);
         /* Unlimited software presentation (N64C_CAP_MAX, vsync off). */
         const uint64_t now=(uint64_t)wall_ns();
         if (!ran_sim_tick && (unlock.final_shown ||
@@ -1280,7 +1285,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
         const u32 pace_hz=n64c_vrr_pace_hz(cap_hz,pacing.refresh);
         if (pace_hz && n64c_slot_plan(pace_hz,pace,&vrr)) {
             pacer->unheld_hz=0;
-            return present_on_slots(sim,pace,ran_sim_tick,pacer,vrr.period_ns,next_sim_ns);
+            return present_on_slots(sim,pace,ran_sim_tick,pacer,&vrr,next_sim_ns);
         }
     }
 
@@ -1294,7 +1299,7 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
     }
     N64cSlotPlan unheld;
     if (pacer->unheld_hz && n64c_slot_plan(pacer->unheld_hz,pace,&unheld))
-        return present_on_slots(sim,pace,ran_sim_tick,pacer,unheld.period_ns,next_sim_ns);
+        return present_on_slots(sim,pace,ran_sim_tick,pacer,&unheld,next_sim_ns);
 
     const long long display_ns=n64c_display_period_ns(refresh,pace);
     /* A fixed cap below the display's refresh: the swap alone would show a picture every refresh. Wait so the swap

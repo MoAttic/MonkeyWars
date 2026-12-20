@@ -94,7 +94,8 @@ static inline long long n64c_cost_average(long long average,long long took)
  * period_ns apart. At a rate that is a whole multiple of the VI rate (nominal: the rounded VI rate, 60 at speed 1) the
  * pictures divide the VI evenly and keep its phase (follows_vi); any other rate spaces them 1e9/hz apart. */
 typedef struct {
-    long long vi_ns,period_ns;
+    long long vi_ns,period_ns;      /* period_ns is the true period rounded down: the true period is period_num / period_den ns */
+    uint64_t period_num,period_den; /* exact period: no rounding drifts the slots, see n64c_slot_next */
     int follows_vi;
 } N64cSlotPlan;
 
@@ -107,7 +108,31 @@ static inline int n64c_slot_plan(uint32_t hz,uint32_t speed,N64cSlotPlan *plan)
     plan->vi_ns=(long long)n64c_vi_elapsed_ns(1,speed);
     plan->follows_vi=multiple>0 && hz%nominal==0;
     plan->period_ns=plan->follows_vi ? plan->vi_ns/(long long)multiple : 1000000000ll/hz;
+    if (plan->follows_vi) {
+        plan->period_num=1000000000ull*OS_VI_NTSC_HZ_DEN;
+        plan->period_den=(uint64_t)OS_VI_NTSC_HZ_NUM*speed*multiple;
+    } else {
+        plan->period_num=1000000000ull;
+        plan->period_den=hz;
+    }
     return 1;
+}
+
+/* The slot after slot_ns: one exact period on, with the fraction of a nanosecond the integer clock cannot hold carried in
+ * frac (start it at 0 with the first slot). A period of 1e9/hz truncated to whole nanoseconds runs the slots up to a
+ * nanosecond a picture fast, which drifts the slots off the wall clock the tick runs on. This keeps n slots exactly
+ * n periods from the first, at every rate. */
+static inline long long n64c_slot_next(const N64cSlotPlan *plan,long long slot_ns,uint64_t *frac)
+{
+    const uint64_t whole=plan->period_num/plan->period_den;
+    uint64_t f=*frac+plan->period_num%plan->period_den;
+    uint64_t carry=0;
+    if (f>=plan->period_den) {
+        carry=f/plan->period_den;
+        f%=plan->period_den;
+    }
+    *frac=f;
+    return slot_ns+(long long)(whole+carry);
 }
 
 /* The wall length of one picture at a whole-Hz rate (a display refresh as the window reads it, or a cap): 1e9/hz.

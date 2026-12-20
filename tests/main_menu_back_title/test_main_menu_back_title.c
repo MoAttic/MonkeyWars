@@ -77,13 +77,20 @@ unsigned int n64c_guest_word(const void *host) {
     return 0;
 }
 
+enum { BACK_EVENT = 2, BACK_HANDLER_TOKEN = 1 };
+/* The resident table's Back row names Frontend_ConsumePlayModeEvent; the dispatch calls it with the event's five words. */
+static s32 back_row_handler(void *target, s32 event, s32 item, s32 value, s32 context) {
+    (void)target; (void)event; (void)item; (void)value; (void)context;
+    return Frontend_ConsumePlayModeEvent();
+}
+
 void (*n64c_callback_resolve(unsigned int token))(void) {
-    assert(token == 0);
-    return 0;
+    assert(token == 0 || token == BACK_HANDLER_TOKEN);
+    return token ? (void (*)(void))back_row_handler : 0;
 }
 
 N64cGuestPtr g_playModeMenuState;
-ResidentEventHandlerEntry g_playModeEventTable[1];
+ResidentEventHandlerEntry g_playModeEventTable[2];
 GameSession g_gameSession;
 f32 g_frameElapsedTime = 1.0f;
 f32 g_systemTimeFrameRate[2];
@@ -510,7 +517,41 @@ static void test_mode_entry_keeps_the_whoosh_sounding(void) {
     assert(table.slots[0].used == 0 && table.slots[0].state == 0 && table.slots[1].state == -1);
 }
 
+/* Back as the game's own event 2 reaches the whoosh through the resident table: one sound 3715 and one watch however
+ * many times the event repeats, the 13 sweep frames of image 103 drawn by the dispatch's own draw event, and the Title
+ * fade after them. */
+static void test_dispatched_back_event_whooshes_once(void) {
+    struct {
+        char pad[0x0C];
+        s16 input;
+    } root;
+    int f;
+
+    memset(&root, 0, sizeof root);
+    root.input = MAIN_MENU_SCREEN;
+    g_playModeEventTable[0] = (ResidentEventHandlerEntry){.event = BACK_EVENT, .actorKind = MAIN_MENU_SCREEN,
+                                                          .handler.gword = BACK_HANDLER_TOKEN};
+    open_main_menu();
+    assert(Frontend_DispatchPlayModeEvent(&root, BACK_EVENT, 0, 0, 0) == 0);
+    assert(Frontend_MainMenuWhooshActive() == 1);
+    assert(sound_calls == 1 && last_sound == WHOOSH_SOUND && watch_calls == 1 && watched_sound == WHOOSH_SOUND);
+    for (f = 0; f < 5; ++f) {
+        assert(Frontend_DispatchPlayModeEvent(&root, BACK_EVENT, 0, 0, 0) == 0);
+    }
+    assert(sound_calls == 1 && watch_calls == 1);
+    for (f = 0; f < WHOOSH_FRAMES; ++f) {
+        assert(Frontend_UpdatePlayModeMenu() == 0);
+        assert(Frontend_DispatchPlayModeEvent(&root, EVENT_DRAW, 1, 0, 0) == 0);
+        assert(draw_calls == f + 1 && last_draw_image == WHOOSH_IMAGE && last_draw_frame == f);
+    }
+    assert(sound_calls == 1 && switch_calls == 0);
+    assert(Frontend_UpdatePlayModeMenu() == 0);
+    assert(switch_calls == 1 && switched_to == BLANK_SCREEN && g_gameSession.mode == TRANSITION_MODE);
+    memset(g_playModeEventTable, 0, sizeof g_playModeEventTable);
+}
+
 int main(void) {
+    test_dispatched_back_event_whooshes_once();
     test_main_menu_back_whoosh_then_title_fade_in();
     test_main_menu_quit_whoosh_before_closing_game();
     test_normal_main_menu_pick_keeps_panel_fade_with_no_whoosh();

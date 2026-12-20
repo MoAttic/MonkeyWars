@@ -6,7 +6,9 @@
 # Activities. libmwinstaller.so holds the N64 ROM callbacks (code/sys/android/android_installer_jni.c) and libmain.so
 # the game.
 #
-#   ANDROID_HOME   SDK root (platforms;android-35, build-tools, ndk;27.x or newer)   required
+#   ANDROID_HOME   SDK root (platforms;android-35, build-tools, ndk;29.0.14206865)   required
+#   The native libraries are built by Clang 23 and lld 23 (tools/ci/install-llvm.sh, first on PATH) against the NDK r29
+#   sysroot (cmake/toolchains/android-ndk.cmake). The NDK's bundled Clang and the host GCC are never used.
 #   RAGE_DEPS_DIR  shared dependency sources (optional). When set the configure is offline against it.
 #   --out DIR      output directory                                                default <repo>/build/android
 #   NATIVE_BASE    native build trees are <NATIVE_BASE>-<abi>                       default $OUT/native
@@ -63,8 +65,17 @@ if [ "$sign" = release ]; then
     done
 fi
 sdk=${ANDROID_HOME:?set ANDROID_HOME to the Android SDK root}
-ndk=${ANDROID_NDK_HOME:-$(ls -d "$sdk"/ndk/* | sort -V | tail -1)}
+ndk_revision=29.0.14206865
+llvm_major=23
+ndk=${ANDROID_NDK_HOME:-$sdk/ndk/$ndk_revision}
 export ANDROID_NDK_HOME=$ndk
+grep -qx "Pkg.Revision = $ndk_revision" "$ndk/source.properties" 2>/dev/null ||
+    { echo "Android builds need NDK $ndk_revision: $ndk is another revision or missing" >&2; exit 2; }
+clang_bin=$(command -v clang || true)
+[ -n "$clang_bin" ] || { echo "clang $llvm_major is not on PATH: run tools/ci/install-llvm.sh" >&2; exit 2; }
+llvm_bin=$(dirname "$(readlink -f "$clang_bin")")
+"$clang_bin" --version | grep -q "clang version $llvm_major\." ||
+    { echo "Android builds need clang $llvm_major: $clang_bin is another release" >&2; exit 2; }
 read -r -a abi_list <<< "$abis"
 [ "${#abi_list[@]}" -gt 0 ] || { echo "ABIS must name at least one Android ABI" >&2; exit 2; }
 seen=" "
@@ -93,7 +104,7 @@ if [ "$mode" != package ]; then
         esac
         configure=(cmake -S "$root" -B "$native-$abi" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
             -DRAGE_ANDROID=ON -DRAGE_LINKER=lld -DRAGE_THIN_LTO=ON -DRAGE_PROFILE="$profile" -DCMAKE_TOOLCHAIN_FILE="$root/cmake/toolchains/android-ndk.cmake"
-            -DANDROID_NDK="$ndk" -DANDROID_ABI="$abi" "-DRAGE_DEPS_DIR=${RAGE_DEPS_DIR:-}" "${game[@]}")
+            -DANDROID_NDK="$ndk" -DRAGE_LLVM_BIN_DIR="$llvm_bin" -DANDROID_ABI="$abi" "-DRAGE_DEPS_DIR=${RAGE_DEPS_DIR:-}" "${game[@]}")
         if [ -n "${RAGE_DEPS_DIR:-}" ]; then
             case "${RAGE_DEPS_OFFLINE:-1}" in
                 0|OFF|off|false|FALSE) configure+=(-DRAGE_DEPS_OFFLINE=OFF) ;;
@@ -125,6 +136,6 @@ abi_arg=$(IFS=';'; printf '%s' "${abi_list[*]}")
 cmake -DNATIVE_BASE="$native" -DABIS="$abi_arg" -DOUT="$apk" \
     -DVERSION="${version:-$(sed -n 's/^project([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' "$root/CMakeLists.txt")}" \
     -DSIGN="$sign" -DKEY_DIR="$key_dir" \
-    -DSTRIP="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+    -DSTRIP="$llvm_bin/llvm-strip" \
     -P "$root/packaging/android/apk.cmake"
 ls -l "$apk"

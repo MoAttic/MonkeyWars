@@ -7,6 +7,14 @@
 #   - mwinstaller (libmwinstaller.so): the N64 ROM callbacks of Shimmy's Android installer (shimmy/android_jni.h),
 #     linking only rage_install to verify ROMs, lay the packs and decode Sprite 507.
 # packaging/android/build.sh hands SDL's Java sources and the pinned Shimmy recorded here to packaging/android/apk.cmake.
+#
+# The libraries are built by Clang 23 and lld 23 against the NDK r29 sysroot (cmake/toolchains/android-ndk.cmake), the same
+# LLVM release as Linux and Windows. The NDK's bundled Clang is refused here, whatever toolchain file was passed.
+file(REAL_PATH "${CMAKE_C_COMPILER}" rage_android_compiler)
+string(FIND "${rage_android_compiler}" "/toolchains/llvm/prebuilt/" rage_android_ndk_clang)
+if(NOT rage_android_ndk_clang EQUAL -1)
+    message(FATAL_ERROR "Android builds use Clang ${RAGE_REQUIRED_CLANG_MAJOR} from tools/ci/install-llvm.sh, not the NDK's bundled ${CMAKE_C_COMPILER}")
+endif()
 file(WRITE "${CMAKE_BINARY_DIR}/sdl3-source-dir.txt" "${sdl3_SOURCE_DIR}")
 # Shimmy's Android packaging (cmake/ShimmyAndroidApk.cmake and its Activities) comes from the same pinned source
 # cmake/install.cmake declares.
@@ -26,8 +34,12 @@ target_sources(main PRIVATE
     tests/iface/rw_iface.c tests/iface/core_clock.c)
 # The embedded test uses its own copy of the core with a deterministic clock.
 set(iface_core_definitions RW_IFACE_EMBEDDED=1)
-foreach(symbol Init Shutdown StartTicks WaitTick Alloc Free Log Error Assert AssertFailed Nanoseconds Sleep)
+foreach(symbol Init Shutdown StartTicks WaitTick Alloc Free Log Error Assert AssertFailed Nanoseconds Sleep
+        SetBrightness GetBrightness SetTextureFilter GetTextureFilter SetWorldSmooth GetWorldSmooth)
     list(APPEND iface_core_definitions "Sys_${symbol}=Iface_Sys_${symbol}")
+endforeach()
+foreach(variable brightness texture_filter world_smooth)
+    list(APPEND iface_core_definitions "sys_${variable}=iface_sys_${variable}")
 endforeach()
 set_source_files_properties(tests/iface/rw_iface.c tests/iface/core_clock.c PROPERTIES
     COMPILE_DEFINITIONS "${iface_core_definitions}")

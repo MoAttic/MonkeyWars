@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# android job: SDK/NDK r29 with its Clang and lld (installed into ANDROID_HOME when missing), the APK from packaging/android/build.sh
+# android job: SDK/NDK r29 sysroot (installed into ANDROID_HOME when missing) with the Clang 23 and lld 23 of tools/ci/install-llvm.sh, the APK from packaging/android/build.sh
 # (android/build.sh until the format move), 16 KiB zipalign check, and the signed copy in $CI_OUT/android.
 # CI_ANDROID_ABIS: ABIs to build. Default is the 64-bit game (arm64-v8a, x86_64).
 #
@@ -59,6 +59,8 @@ install_sdk() {
     fi
 }
 stage sdk install_sdk
+# The same Clang 23, lld 23 and llvm-ar 23 as Linux and Windows build Android against the NDK r29 sysroot.
+. tools/ci/require-llvm.sh
 stage apk-tests sh packaging/android/tests/run_tests.sh
 export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865
 bt=$ANDROID_HOME/build-tools/35.0.0

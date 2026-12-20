@@ -185,7 +185,9 @@ const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     DrawSlot *slot = slot_find(id);
     const R_NativeDraw *draw = NULL;
-    if (slot && slot->draw && !slot->retired) {
+    /* A released draw that a holder still keeps (a stored frame of the interpolation) stays drawable for as long as it is
+     * held: its holder took it to draw that frame again, after the list that named it stopped running. */
+    if (slot && slot->draw && (!slot->retired || slot->refs)) {
         ++slot->refs;
         draw = slot->draw;
     }

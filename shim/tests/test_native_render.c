@@ -329,6 +329,28 @@ int main(void) {
     }
     n64c_native_render_reset();
 
+    /* A stored frame of the interpolation holds its draws, and draws that frame again after the list that named them has
+     * been released (the host resets its arena for the next task). The held draws stay drawable until the holder lets go,
+     * and a draw nobody holds is gone the moment it is released. */
+    {
+        const R_Quad quad = {.x = 0, .y = 0, .width = 8, .height = 8, .src_width = 1, .src_height = 1, .color = {1, 1, 1, 1}};
+        R_MaterialDef def = R_MaterialDefault(R_TEXTURE_NONE);
+        const R_MaterialHandle material = R_RegisterMaterial(&def);
+        const uint64_t held = n64c_native_render_submit_quads(&quad, 1, material, 320.0f, 240.0f, NULL);
+        const uint64_t loose = n64c_native_render_submit_quads(&quad, 1, material, 320.0f, 240.0f, NULL);
+        check(held != 0 && loose != 0, "two draws are stored");
+        check(n64c_native_render_draw_acquire(held) != NULL, "the holder takes the draw");
+        n64c_native_render_release(held);
+        n64c_native_render_release(loose);
+        check(n64c_native_render_draw_acquire(loose) == NULL, "a released draw nobody holds is gone");
+        check(n64c_native_render_draw_acquire(held) != NULL, "a released draw that is held draws again");
+        n64c_native_render_draw_put(held);
+        n64c_native_render_draw_put(held);
+        check(n64c_native_render_draw_acquire(held) == NULL, "the draw is gone once its last holder lets go");
+        check(n64c_native_render_draw_count() == 0, "the store is empty again");
+    }
+    n64c_native_render_reset();
+
     /* A lens flare tile becomes a texture rectangle packet whose texture holds the intensity in every channel. */
     check(n64c_sky_flare_native_tile != NULL, "the renderer installs the flare tile submit");
     {

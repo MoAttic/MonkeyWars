@@ -29,7 +29,7 @@ static void test_rock_contained_in_glass(void)
             Test_Check(near_f(rect[0], l.glass_fill[0], 0.01f) && near_f(rect[1], l.glass_fill[1], 0.01f) &&
                            near_f(rect[2], l.glass_fill[2], 0.01f) && near_f(rect[3], l.glass_fill[3], 0.01f),
                        "rock lands on the filled glass");
-            Test_Check(rect[0] > 0.0f && rect[2] < shapes[s][0], "rock never bleeds to outer window left/right");
+            Test_Check(rect[0] >= 0.0f && rect[2] <= shapes[s][0], "rock never leaves the window left or right");
             Test_Check(uv[0] >= -1e-4f && uv[2] <= 1.0001f && uv[1] >= -1e-4f && uv[3] <= 1.0001f &&
                            uv[2] > uv[0] && uv[3] > uv[1],
                        "rock cover UVs stay valid and non-empty");

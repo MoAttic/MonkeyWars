@@ -178,7 +178,7 @@ static void three_player_write(N64cOptions *options, int value)
      .read = frag_tag_bug_read, .write = frag_tag_bug_write}
 
 #define GAME_SKIP_INTRO_OPTION \
-    {.kind = ROW_LIST, .section = 1, .caption = "SKIP INTRO:", .values = k_toggles, .what = N64C_DO_SKIP_INTRO, \
+    {.kind = ROW_LIST, .section = 1, .caption = "SKIP INTRO MOVIE:", .values = k_toggles, .what = N64C_DO_SKIP_INTRO, \
      .read = skip_intro_read, .write = skip_intro_write}
 
 #define GAME_CENSORED_OPTION \

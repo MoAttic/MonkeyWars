@@ -650,7 +650,7 @@ static void game_page(void)
     n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
     n64c_frag_tag_fix_set(1);
     list_session("Game Options Match", OPT_PAGE_GAME, "BLOOD COLOR:");
-    list_session("Game Options General", OPT_PAGE_GAME, "SKIP INTRO:");
+    list_session("Game Options General", OPT_PAGE_GAME, "SKIP INTRO MOVIE:");
     list_session("Game Options N64", OPT_PAGE_GAME, "EXPANSION PAK:");
     open_page(OPT_PAGE_GAME);
     list_row("BLOOD COLOR:", MOVE_TO, 2, (const char *const[]){"g_bloodColor"}, 1);
@@ -658,7 +658,7 @@ static void game_page(void)
     list_row("3 PLAYER LAYOUT:", MOVE_NEXT, 0, (const char *const[]){"g_threePlayerLayout"}, 1);
     Persist_Check(Persist_GameByte(N64C_GAME_BLOOD_COLOR) == 2 && Persist_GameByte(N64C_GAME_TWO_PLAYER_LAYOUT) == 1,
                   "Blood Color and 2 Player Layout write the game's own bytes live");
-    list_row("SKIP INTRO:", MOVE_NEXT, 0, (const char *const[]){"g_skipIntro"}, 1);
+    list_row("SKIP INTRO MOVIE:", MOVE_NEXT, 0, (const char *const[]){"g_skipIntro"}, 1);
     list_row("LANGUAGE:", MOVE_TO, 2, (const char *const[]){"g_language"}, 1);
     list_row("BASE VERSION:", MOVE_TO, 1, (const char *const[]){"g_baseVersion"}, 1);
     list_row("MOD PACK:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"fs_game"}, 1);

@@ -117,6 +117,41 @@ int main(void) {
     SetN64_UpdateGameMode(&session);
     assert(session.target == 13 && "a transition out of the intro is left alone");
 
+    /* Skip Intro opens straight on the title and never past it: the pak probe goes to the title, and a title that is
+       already up, the credits (16) and the arena modes are left alone. */
+    memset(&session, 0, sizeof session);
+    session.mode = BOOT_MODE_TRANSITION;
+    session.target = BOOT_MODE_PAK_PROBE;
+    SetN64_UpdateGameMode(&session);
+    assert(session.target == BOOT_MODE_TITLE && "the pak probe boot target is the title");
+
+    memset(&session, 0, sizeof session);
+    session.mode = BOOT_MODE_TITLE;
+    session.target = BOOT_MODE_TITLE;
+    effect = 1;
+    SetN64_UpdateGameMode(&session);
+    assert(session.mode == BOOT_MODE_TITLE && session.target == BOOT_MODE_TITLE && effect == 0 &&
+           "an up title stays the title with a clear texture effect");
+
+    memset(&session, 0, sizeof session);
+    session.mode = BOOT_MODE_TRANSITION;
+    session.target = 16;
+    SetN64_UpdateGameMode(&session);
+    assert(session.target == 16 && "a transition to the credits is not turned into the title");
+
+    memset(&session, 0, sizeof session);
+    session.mode = 16;
+    effect = 1;
+    SetN64_UpdateGameMode(&session);
+    assert(session.mode == 16 && effect == 1 && "a mode past the intro never runs the skip");
+
+    boot_skip = 0;
+    memset(&session, 0, sizeof session);
+    session.mode = BOOT_MODE_TRANSITION;
+    session.target = BOOT_MODE_INTERMISSION;
+    SetN64_UpdateGameMode(&session);
+    assert(session.target == BOOT_MODE_INTERMISSION && "with Skip Intro off the intro plays");
+
     printf("skip_intro_effect_guest64 ok\n");
     return 0;
 }

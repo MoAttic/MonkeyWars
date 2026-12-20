@@ -3590,7 +3590,7 @@ static void game_tests(void)
               label_is(OPT_ROW_ID + 2, "3 PLAYER LAYOUT:") &&
               !(on_page(OPT_ROW_ID + GAME_BOT_ROW)->flags & NODE_VISIBLE) &&
               label_is(OPT_ROW_ID + GAME_N64_FRAG_ROW, "FRAG TAG BUG:") &&
-              label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO:") &&
+              label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO MOVIE:") &&
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
               row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + 2) &&
               row_node(OPT_ROW_ID + 2)->links[1] == on_page(80) &&
@@ -3943,7 +3943,7 @@ static void game_section_membership_tests(void)
 {
     enum { ROWS = 12 };
     static const char *const captions[ROWS] = {
-        "BLOOD COLOR:", "2 PLAYER LAYOUT:", "3 PLAYER LAYOUT:", "BOT CONFIGURATION", "SKIP INTRO:", "LANGUAGE:",
+        "BLOOD COLOR:", "2 PLAYER LAYOUT:", "3 PLAYER LAYOUT:", "BOT CONFIGURATION", "SKIP INTRO MOVIE:", "LANGUAGE:",
         "BASE VERSION:", "MOD PACK:", "FRAG TAG BUG:", "CENSORED MODELS:", "CONTROLLER PAK:", "EXPANSION PAK:",
     };
     static const int section_of[ROWS] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2};
@@ -6220,6 +6220,18 @@ static void cart_cheats_tests(const OptCart *cart)
         ordered &= row && next && opt_node_get(row->links[1]) == &next->node;
         if (i + 1 < sizeof expected / sizeof *expected) ordered &= row->node.y < next->node.y;
     }
+    /* The Credits row is how the player opens the credits roll: it must stay a visible, panel wide row the cursor can
+     * select from the port's last cheat row, and Back must follow it so leaving the screen never lands on a blank row. */
+    OptElement *credits = row_node(c->enter);
+    OptElement *last_cheat = row_node(CHEATS_ALL_UNLOCKS_ROW);
+    OptElement *after = row_node(c->back);
+    OptNode *credits_inner = credits ? opt_unwrap_element(&credits->node) : NULL;
+    check(credits && last_cheat && after && credits_inner &&
+              opt_node_get(last_cheat->links[1]) == &credits->node &&
+              opt_node_get(credits->links[1]) == &after->node &&
+              credits->node.x == 0 && credits->node.w == panel->w && credits_inner->w == panel->w &&
+              credits->node.y > last_cheat->node.y && credits->node.y < after->node.y,
+          "each cart's Cheats screen keeps the Credits row panel wide and selectable between the port rows and Back");
     OptNode *text = opt_child(heading);
     check(all && unlocks && all->parent == group && ordered &&
               text && text->w == panel->w && (((OptText *)(void *)text)->align & ALIGN_MASK) == ALIGN_CENTRE &&

@@ -3,7 +3,7 @@
 #include <string.h>
 
 /* Read the placed data through its object representation, as the image generator does. */
-extern unsigned char dialogSampleBytes[24] __asm__("g_GAudiopitchratiocurveWords3");
+extern unsigned char dialogSampleBytes[24] __asm__("g_GAudiopitchratiocurveWords3") __attribute__((aligned(1)));
 
 int main(void)
 {

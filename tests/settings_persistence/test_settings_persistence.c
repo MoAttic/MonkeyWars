@@ -504,8 +504,21 @@ static void video_page(void)
     list_row("WEAPON DETAIL:", MOVE_TO, 2, (const char *const[]){"g_weaponModels"}, 1);
     list_row("RENDERER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_RENDERER}, 1);
     list_row("GPU ADAPTER:", MOVE_TO, 2, (const char *const[]){COM_CVAR_ADAPTER}, 1);
-    /* One shared angle: the menu writes every player's field alike. */
-    list_row("FIELD OF VIEW:", MOVE_RIGHT_OF_CENTRE, 0, (const char *const[]){"r_fov1", "r_fov2", "r_fov3", "r_fov4"}, 4);
+    /* One shared angle: the menu writes every player's field alike (level 16 is 75 degrees: 60 + (16 - 1)). */
+    {
+        const int fov_row = Persist_RowOf("FIELD OF VIEW:");
+        Persist_Check(fov_row >= 0, "FIELD OF VIEW: is on the page");
+        if (fov_row >= 0) {
+            const char *const fov_cvars[] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
+            Persist_SetSlider(fov_row, 16);
+            settle();
+            bool ok = true;
+            for (size_t i = 0; i < 4; ++i) ok &= !strcmp(live_value(fov_cvars[i]), "75");
+            char what[160];
+            snprintf(what, sizeof what, "r_fov1 \"%s\"", live_value("r_fov1"));
+            staged("FIELD OF VIEW:", ok, what);
+        }
+    }
     list_row("FPS COUNTER:", MOVE_NEXT, 0, (const char *const[]){"r_showFps"}, 1);
     list_row("MENU CURSOR:", MOVE_NEXT, 0, (const char *const[]){"ui_menuCursor"}, 1);
     /* The last change, unanswered, then GO BACK. */

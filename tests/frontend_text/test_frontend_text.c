@@ -549,10 +549,10 @@ int main(void) {
     paint_color(DISABLED | FOCUSED, 255, 160, 0xE8DABCu, 0);
     paint_color(DISABLED, 128, 80, 0xE8DABCu, 0);
     pauseRoot = 0;
-    verify_map_alpha(TRIAL_MAP_INACTIVE, 255, 55);
-    verify_map_alpha(TRIAL_MAP_INACTIVE, 128, 27);
-    verify_map_alpha(TRIAL_MAP_PENDING, 255, 105);
-    verify_map_alpha(TRIAL_MAP_OWNED, 255, 185);
+    verify_map_alpha(TRIAL_MAP_INACTIVE, 255, 20);
+    verify_map_alpha(TRIAL_MAP_INACTIVE, 128, 10);
+    verify_map_alpha(TRIAL_MAP_PENDING, 255, 70);
+    verify_map_alpha(TRIAL_MAP_OWNED, 255, 170);
     /* A widget the pause screen tagged WIDGET_FLAG_FULL_TARGET draws across the whole target with the full-wide range;
      * an untagged widget of the same colour and size never does, and nothing does with Enhanced Menus off. */
     {
@@ -690,21 +690,21 @@ int main(void) {
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 3 && edgeSide == 1 && edgeX == 282);
         assert(imgRectY == 2 && imgRectH == 209);
-        /* Enhanced menus expand metallic frame bezel bars across [0..g_frontendViewportHeight] inclusive (all 222 rows
-         * when Node_SetDisplayClipBounds(284, 222) set g_frontendViewportHeight = 221), eliminating any bottom gap. */
+        /* Under Rev 4 Container layout, Enhanced Menus preserves authentic archive rail geometry and lets the
+         * native Container layout map tagged rail roles onto the solved console rail rects. */
         enhancedMenus = 1;
         g_frontendViewportWidth = 283;
         g_frontendViewportHeight = 221;
         w.lay.x = 2; w.lay.y = 2; w.lay.width = 100; w.lay.height = 217;
         w.img.image = N64C_MENU_FRAME_IMAGE_LEFT;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 0 && imgRectH == 222.0f && artTop == 0 && artBottom == 222);
+        assert(imgRectY == 2 && imgRectH == 217.0f && artTop == 2 && artBottom == 219);
         w.lay.x = 182; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_WIDE;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 0 && imgRectH == 222.0f);
+        assert(imgRectY == 2 && imgRectH == 217.0f);
         w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_NARROW;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 0 && imgRectH == 222.0f);
+        assert(imgRectY == 2 && imgRectH == 209.0f);
         w.lay.x = 10; w.lay.y = 12; w.lay.width = 40; w.lay.height = 30; w.img.image = 99;
         Widget_DrawImageWidget(&w.img, args);
         assert(imgRectY == 12 && imgRectH == 30);

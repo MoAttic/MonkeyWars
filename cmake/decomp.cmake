@@ -1004,7 +1004,7 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
         set_source_files_properties(${mobile_units} TARGET_DIRECTORY rage_test_mobile_render PROPERTIES
             COMPILE_OPTIONS "${decomp_flags};${decomp_preprocess};-w")
         target_include_directories(rage_test_mobile_render PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
-        target_compile_options(rage_test_mobile_render PRIVATE -idirafter "${game_source_dir}/include")
+        target_compile_options(rage_test_mobile_render PRIVATE -idirafter "${game_source_dir}/include" ${RAGE_GUEST_TRAP_FLAGS})
         target_compile_definitions(rage_test_mobile_render PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
         target_link_libraries(rage_test_mobile_render PRIVATE n64compat m)
         if(TARGET rw_renderer)

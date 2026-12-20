@@ -21,6 +21,12 @@ static int checks;
 static volatile u32 *const pi=(volatile u32 *)(uintptr_t)0xA4600000u;
 static volatile u32 *const vi=(volatile u32 *)(uintptr_t)0xA4400000u;
 static volatile u32 *const si=(volatile u32 *)(uintptr_t)0xA4800000u;
+static __attribute__((noinline)) u32 mmio_read(const volatile u32 *p)
+{
+    u32 v = *p;
+    __asm__ volatile("" : "+r"(v));
+    return v;
+}
 static OSMesgQueue events;
 static OSMesg slots[8];
 static unsigned input_reads,order;
@@ -47,7 +53,7 @@ static void reader(void *argument)
     CHECK(osRecvMesg(&events,&message,OS_MESG_BLOCK)==0 && message.data32==11);
     CHECK(order==0);
     CHECK(*(u32 *)n64c_memory_ram(0x200,4)==0x20212223u);
-    CHECK(pi[3]==15); /* register state is published before its completion event */
+    CHECK(mmio_read(&pi[3])==15); /* register state is published before its completion event */
     vi[1]=0x800;
     order=1;
 }
@@ -312,7 +318,7 @@ int main(void)
     double held=seed;
     for (unsigned i=0;i<iterations;i++) {
         held=held*1.5+0.25;
-        CHECK(pi[4]==0);
+        CHECK(mmio_read(&pi[4])==0);
     }
     CHECK(held==198.1240234375 && errno==61);
 
@@ -369,7 +375,7 @@ int main(void)
     vi[0]=3;
     CHECK(n64c_vi_next_framebuffer()==n64c_memory_ram(0x800,1));
     CHECK(n64c_frame()==0 && n64c_vi_current_framebuffer()==n64c_memory_ram(0x800,1));
-    CHECK(vi[1]==0x800);
+    CHECK(mmio_read(&vi[1])==0x800);
 
     n64c_cont_set_input(input,NULL);
     message.data32=13;
@@ -396,7 +402,7 @@ int main(void)
     expect_event(13);
     si[1]=0x1FC007C0;
     expect_event(13);
-    CHECK(packet[2]==0x83 && si[6]==0);
+    CHECK(packet[2]==0x83 && mmio_read(&si[6])==0);
     {   /* the register-page decoder: lengths, direction, register, immediate */
         unsigned length,reg,write; u32 imm;
         const unsigned char load[]={0x8B,0x15,0x78,0x56,0x34,0x12};      /* mov edx,[abs32] */

@@ -3255,8 +3255,6 @@ static void guest_menu_single_activation(void)
     n64c_menu_pointer_target(4, &new_page, 0);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
     CHECK(!n64c_menu_pointer_take(&pointer));
-    pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(!n64c_menu_pointer_take(&pointer)); /* the key press disarmed clicks until the mouse moves */
     pointer_motion(x, y);
     guest_pointer_step();
     pointer_click(SDL_BUTTON_LEFT, x, y);
@@ -4854,6 +4852,70 @@ static void menu_slider_gesture(void)
     n64c_input_stop();
 }
 
+/* A real mouse that has not moved since the menu opened, or since a key press handed the menu to the pad, still clicks: its
+ * press, wheel and right button show the cursor and arm the click, on a 16:9 full screen window with the menu picture
+ * centred in it as on a window of any other shape. */
+static void menu_click_arms_the_pointer(void)
+{
+    const int page = 0;
+    const int old_width = window_width, old_height = window_height;
+    N64cMenuPointer pointer;
+    fresh();
+    CHECK(n64c_input_start(window, 0));
+    window_width = 1920;
+    window_height = 1080;
+    /* The 4:3 menu picture of a 16:9 screen: 1440 by 1080 with a pillar of 240 pixels each side. */
+    n64c_menu_pointer_view(N64C_POINTER_GAME, (N64cMenuRect){240, 0, 1440, 1080}, 1920, 1080, N64C_RASTER_PICTURE);
+    n64c_menu_context(N64C_MENU_MAIN, 3);
+    n64c_menu_pointer_target(3, &page, 0);
+    n64c_menu_pointer_pad_input(); /* a cold menu: the cursor hidden and no click armed */
+    CHECK(!n64c_menu_pointer_armed());
+
+    /* The mapping: the picture's own corners are 0 and 1, the pillars are outside it. */
+    N64cMenuPointer mapped = n64c_menu_pointer_map(N64C_POINTER_GAME, (N64cMenuPointer){960, 540, N64C_POINTER_HOVER},
+                                                   1920, 1080);
+    CHECK(fabsf(mapped.x - 0.5f) < 1e-5f && fabsf(mapped.y - 0.5f) < 1e-5f);
+    mapped = n64c_menu_pointer_map(N64C_POINTER_GAME, (N64cMenuPointer){240, 0, N64C_POINTER_HOVER}, 1920, 1080);
+    CHECK(fabsf(mapped.x) < 1e-5f && fabsf(mapped.y) < 1e-5f);
+    mapped = n64c_menu_pointer_map(N64C_POINTER_GAME, (N64cMenuPointer){100, 540, N64C_POINTER_HOVER}, 1920, 1080);
+    CHECK(mapped.x < 0.0f && !n64c_menu_pointer_inside(mapped));
+
+    /* The first click of a resting mouse is taken, with its position, and shows the cursor. */
+    pointer_click(SDL_BUTTON_LEFT, 960, 540);
+    CHECK(n64c_menu_pointer_armed() && n64c_menu_pointer_cursor_visible());
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM &&
+          fabsf(pointer.x - 0.5f) < 1e-5f && fabsf(pointer.y - 0.5f) < 1e-5f && !n64c_menu_pointer_take(&pointer));
+
+    /* A key press hands the menu to the pad. The next click takes it back. */
+    key_event(SDL_SCANCODE_DOWN, false);
+    CHECK(!n64c_menu_pointer_armed());
+    pointer_click(SDL_BUTTON_LEFT, 960, 540);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM && !n64c_menu_pointer_take(&pointer));
+
+    /* The right button is Back and the wheel is a scroll, each from a hidden cursor. */
+    n64c_menu_pointer_pad_input();
+    pointer_click(SDL_BUTTON_RIGHT, 960, 540);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_BACK);
+    n64c_menu_pointer_pad_input();
+    pointer_wheel(960, 540, 1, SDL_MOUSEWHEEL_NORMAL);
+    CHECK(n64c_menu_pointer_armed() && n64c_menu_pointer_take(&pointer));
+
+    /* A click in a pillar is outside the menu, and a press with no move ahead of it still hovers its place first. */
+    n64c_menu_pointer_pad_input();
+    pointer_click(SDL_BUTTON_LEFT, 100, 540);
+    CHECK(!n64c_menu_pointer_take(&pointer));
+    n64c_menu_pointer_pad_input();
+    pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 960, 540);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_HOVER);
+    pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, 960, 540);
+    CHECK(n64c_menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+
+    window_width = old_width;
+    window_height = old_height;
+    n64c_menu_context(0, -1);
+    n64c_input_stop();
+}
+
 static void menu_option_cup_shortcut(void)
 {
     static const int schemes[] = {2, 0};
@@ -5908,6 +5970,7 @@ int main(void)
     pc_capture_warp_suppression_and_fine_sensitivity();
     rapid_mouse_clicks();
     menu_slider_gesture();
+    menu_click_arms_the_pointer();
     menu_option_cup_shortcut();
     headless_wayland_kbm_event_connects();
     kbm_peer_ordering_and_lifecycle();

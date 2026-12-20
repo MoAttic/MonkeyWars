@@ -11,6 +11,8 @@
 #include "ui/n64c_menu_layout.h"
 #include "ui/n64c_prompt.h"
 #include "ui/n64c_rail_plate.h"
+
+extern __attribute__((weak)) int n64c_input_menu_prompt_cap(int glyph, N64cSteelCap *out, N64cPromptNoun *noun);
 #include "ui/n64c_shade.h"
 
 #include <math.h>
@@ -856,7 +858,12 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
     if (count > 0 && patches[0].kind == N64C_RAIL_PATCH_SOCKET) {
         N64cSteelCap cap;
         char key[48];
-        n64c_input_menu_prompt_cap(N64C_RAIL_SOCKET_GLYPH, &cap, NULL);
+        /* The input layer is linked into the game and not into every renderer test: weak, so the presenter pulls none of it
+         * in, and a binary without it shows the cap of the menu's device family. */
+        if (n64c_input_menu_prompt_cap)
+            n64c_input_menu_prompt_cap(N64C_RAIL_SOCKET_GLYPH, &cap, NULL);
+        else
+            n64c_rail_plate_socket_cap(n64c_input_menu_family(), &cap);
         snprintf(key, sizeof key, "%s|%s", cap.icon, cap.code);
         if (present->shade.socket_cap == R_MATERIAL_NONE || strcmp(present->shade.socket_key, key) != 0) {
             enum { kScale = 4 };

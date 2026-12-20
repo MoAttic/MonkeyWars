@@ -66,7 +66,8 @@ static double camera_error(int fps, int carry_on)
             const double camera = pose_prev + (pose_now - pose_prev) * alpha + late.x;
             if (pictures > 4 * fps / 30 + 2) {
                 const double real = count * (double)(us - last_us) / (double)mouse_us;
-                const double err = fabs((camera - camera_last) - real) / real;
+                /* The mouse reports in whole counts a millisecond, so a picture gap under four of them reads one count off. */
+                const double err = fabs((camera - camera_last) - real) / (real > 4.0 * count ? real : 4.0 * count);
                 if (err > worst) worst = err;
             }
             camera_last = camera;

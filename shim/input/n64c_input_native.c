@@ -600,10 +600,6 @@ static int menu_pointer_event(const SDL_Event *event)
         if (menu_gesture.slide) {
             pointer.action = N64C_POINTER_PRESS;
             n64c_input_send_menu_pointer(page, pointer, epoch, width, height, 1);
-        } else if (page == N64C_POINTER_GAME) {
-            /* The menu learns what is under the press when it goes down, so a press that came with no move ahead of it
-             * focuses its row and a slider under it is known before the release. */
-            n64c_input_send_menu_pointer(page, pointer, epoch, width, height, 1);
         }
         return 1;
     }
@@ -708,6 +704,8 @@ void n64c_input_background_pause(void)
 {
     input_background = true;
     input_focused = false;
+    menu_gesture.active = 0;
+    menu_gesture.slide = 0;
     if (!n64c_in.window) return;
     set_relative_mouse(false);
     drain_input();
@@ -747,6 +745,10 @@ void n64c_input_event(const SDL_Event *event)
         set_relative_mouse(false);
         drain_input();
         mouse_down = 0;
+        /* The release of a held button goes to another window, so the gesture it began would wait for it forever and
+         * swallow every later click. */
+        menu_gesture.active = 0;
+        menu_gesture.slide = 0;
         n64c_menu_pointer_clear();
         n64c_menu_pointer_pad_input();
         n64c_input_menu_cursor(0);
@@ -766,12 +768,6 @@ void n64c_input_event(const SDL_Event *event)
      * window may never hold, and a motion with no movement is no motion. */
     if (pointer_menu && event->type == SDL_EVENT_MOUSE_MOTION && event->motion.which != SDL_TOUCH_MOUSEID &&
         (event->motion.xrel != 0 || event->motion.yrel != 0) && !SDL_GetWindowRelativeMouseMode(n64c_in.window))
-        n64c_menu_pointer_motion();
-    /* A press or a wheel turn of a real mouse is the mouse in use as much as a move is. A menu that opens under a resting
-     * mouse, or one a key press just handed back to the pad, takes the very first click instead of swallowing it. */
-    else if (pointer_menu && !SDL_GetWindowRelativeMouseMode(n64c_in.window) &&
-             ((event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.which != SDL_TOUCH_MOUSEID) ||
-              (event->type == SDL_EVENT_MOUSE_WHEEL && event->wheel.which != SDL_TOUCH_MOUSEID)))
         n64c_menu_pointer_motion();
     const bool game_mouse = input_context == INPUT_GAME && input_focused;
     const bool mouse_click = event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.which != SDL_TOUCH_MOUSEID;

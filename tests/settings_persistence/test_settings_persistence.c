@@ -523,6 +523,7 @@ static void video_page(void)
     }
     list_row("FPS COUNTER:", MOVE_NEXT, 0, (const char *const[]){"r_showFps"}, 1);
     list_row("MENU CURSOR:", MOVE_NEXT, 0, (const char *const[]){"ui_menuCursor"}, 1);
+    list_row("UI FILTER:", MOVE_NEXT, 0, (const char *const[]){"ui_smoothFilter"}, 1);
     /* The last change, unanswered, then GO BACK. */
     const int fps = Persist_RowOf("FPS COUNTER:");
     const bool shown = strcmp(live_value("r_showFps"), "1") != 0;

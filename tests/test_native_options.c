@@ -1242,7 +1242,7 @@ static void video_tests(void)
     check(linked && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               ((OptRoot *)NativeOptions_PageData(OPT_PAGE_VIDEO))->focus == on_page(SECTION_ROW),
           "the Display tab rows fit and link both ways with Go Back last");
-    check(list_count == 16 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
+    check(list_count == 17 && list->row == 3000 && list->value == 3100 && list->widget.count == 3 &&
               !strcmp(list->widget.entries[0], "WINDOWED") && !strcmp(list->widget.entries[1], "BORDERLESS") &&
               !strcmp(list->widget.entries[2], "FULLSCREEN") && list->selected == N64C_WIN_WINDOWED,
           "create makes the list with the three modes and selects the one in force");
@@ -2409,7 +2409,7 @@ static void overlay_gateway_tests(s32 gateway)
               !return_row->node.next && slider.max == N64C_RANGE_PERCENT_MAX && panel_fits(page_of(OPT_PAGE_VIDEO)) &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "both gateways use the shared panel and keep Back last in compact mode");
-    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 16 && lists[0].row == OPT_ROW_ID &&
+    check(wrap_count == 2 && wrapped[0] == 80 && list_count == 17 && lists[0].row == OPT_ROW_ID &&
               lists[0].value == OPT_VALUE_ID && lists[0].widget.count == 3 && fade_frame == 77 && flicker_group == 79 &&
               on_page(79)->alpha == 110,
           "the compact overlay uses the shared list builder, back button, fade widget, and flicker widget");
@@ -2538,7 +2538,7 @@ static void advanced_video_tests(void)
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 16 && wrap_count == 2 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 17 && wrap_count == 2 && wrapped[0] == 80 &&
               panel_fits(page_of(OPT_PAGE_VIDEO)), "Graphics tab fits brightness, seven settings and Go Back");
     check(label_is(OPT_ROW_ID + ADV_TEXTURE, "TEXTURE FILTER:") &&
           label_is(OPT_ROW_ID + ADV_MSAA, "ANTI-ALIASING:") &&
@@ -2696,7 +2696,7 @@ static void advanced_video_tests(void)
     stack_is(3, 10, GAME_PAGE_COMPACT_OPTIONS, OPT_PAGE_VIDEO, 0);
     focused = SECTION_ROW;
     send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
-    check(read_index == GAME_PAGE_PLAYER && list_count == 16 && wrapped[0] == 80 &&
+    check(read_index == GAME_PAGE_PLAYER && list_count == 17 && wrapped[0] == 80 &&
           panel_fits(page_of(OPT_PAGE_VIDEO)), "Pause has the same Graphics tab controls");
     choice = OPT_PAGE_VIDEO;
     focused = 80;

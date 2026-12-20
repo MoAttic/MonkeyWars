@@ -1,7 +1,4 @@
 #include "PORT/STORAGE_VIEW.H"
-#include "input/n64c_look.h"
-#include "input/n64c_look_host.h"
-#include "PORT/MOUSE_LOOK.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -185,17 +182,9 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
     }
 }
 
-/* The turn the animation switch sees. A PC mouse player's heading steps once a tick by as much as the hand moved, so the raw
-   change crosses the one degree threshold and back on jitter and restarts the turn animation, and the weapon rides it. A
-   smoothed, capped rate with hysteresis (n64c_look_math.h) answers 1, 0 or -1 instead. Every other player keeps the raw change. */
-static f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
-    const struct ControllerProfile *controller;
-    int port;
-    controller = GUEST_GET(player->views5E8.view698_36.controller, const struct ControllerProfile *);
-    port = Port_LocalControllerPort(controller);
-    if (port < 0 || n64c_look_current_scheme(port) != 2) return heading;
-    return (f32)n64c_turn_track_update(n64c_turn_tracker(port), heading);
-}
+/* The turn the animation switch sees: a smoothed, capped turn with hysteresis for a PC mouse player, the raw heading change for
+   every other player (AI/PLAYER_UPDATEPLAYERCAMERA). */
+extern f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading);
 
 void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingState *body) {
     f32 heading;

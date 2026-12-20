@@ -1327,7 +1327,10 @@ static int program(int argc,char **argv)
     }
     {
         char error[512];
-        if (inst_portable_requested(base,st->o.portable) && (!st->o.user_dir || !st->o.user_dir[0])) {
+        /* RECOMPLAUNCHER_DATA keeps priority over a portable.txt marker, as before; only --portable beats it. */
+        const char *launcher=getenv("RECOMPLAUNCHER_DATA");
+        const bool launcher_wins=!st->o.portable && launcher && launcher[0];
+        if (!launcher_wins && inst_portable_requested(base,st->o.portable) && (!st->o.user_dir || !st->o.user_dir[0])) {
             if (inst_portable_user_dir(base,st->portable_user,sizeof st->portable_user)) {
                 fprintf(stderr,"%s: portable folder is too long: %s\n",inst_game.game,base);
                 rc=EXIT_RUNTIME;

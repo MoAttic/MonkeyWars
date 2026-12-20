@@ -48,6 +48,7 @@ extern f32 g_playerGroundMovementSpeedLimits[];
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "input/n64c_look.h"
+#include "input/n64c_look_host.h"
 #include "PORT/MOUSE_LOOK.H"
 
 extern s32 Player_TryEnterHitReactionState(void *, void *);
@@ -2464,6 +2465,16 @@ const float g_playerThrowConstantsUsRev1[7] = {
     5e+01f, 1.0f, 3e+01f,
 };
 #endif
+/* The turn the standing state's animation switch sees. A PC mouse player's heading steps once a tick by as much as the hand
+   moved, so the raw change crosses the one degree threshold and back on jitter and restarts the turn animation, and the weapon
+   rides it. A smoothed, capped rate with hysteresis answers 1, 0 or -1 instead. Every other player keeps the raw change. */
+f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
+    const struct ControllerProfile *controller = GUEST_GET(player->views5E8.view698_36.controller, const struct ControllerProfile *);
+    const int port = Port_LocalControllerPort(controller);
+    if (port < 0 || n64c_look_current_scheme(port) != 2) return heading;
+    return (f32)n64c_turn_track_update(n64c_turn_tracker(port), heading);
+}
+
 void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
     f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;

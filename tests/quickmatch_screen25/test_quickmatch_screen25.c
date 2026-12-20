@@ -223,7 +223,13 @@ s32 SoundElement_PlayFlatSound(s32 id)
     note("sound");
     return 0;
 }
-void Frontend_DrawMenuImage(s32 *record) { (void)record; note("image-draw"); }
+static s32 last_draw_image = -1, last_draw_frame = -1;
+void Frontend_DrawMenuImage(s32 *record)
+{
+    last_draw_image = record[0];
+    last_draw_frame = record[5];
+    note("image-draw");
+}
 void Frontend_AdvanceMenuImageTransition(s32 *record)
 {
     (void)record;
@@ -241,8 +247,61 @@ void Control_SetControllerMode(s32 mode)
     note("mode");
 }
 
+enum { WHOOSH_SOUND = 3715, WHOOSH_IMAGE = 103, SWEEP_FRAMES = 13 };
+
+/* Runs the 13 draw passes of the sweep that opens the Quickmatch notice, and keeps the call log as it was. */
+static void finish_entry_sweep(void)
+{
+    const size_t keep = strlen(call_log);
+    for (int i = 0; i < SWEEP_FRAMES; ++i) Menu_DrawOptionsImageTransition(0, 0, 1);
+    call_log[keep] = '\0';
+}
+
+/* The row that opens the notice whooshes once: sound 3715 once, image 103 swept from solid frame 12 back to frame 0 by
+ * 13 draw passes with no match started, a press during the sweep waiting for its end, then one more whoosh at the
+ * press on the notice. A Create with no Quickmatch origin sounds and sweeps nothing. */
+static void quickmatch_entry_whoosh(void)
+{
+    int sounds = 0;
+    mock_enhanced_menus = 1;
+    call_log[0] = '\0';
+    image_state = 0;
+    match_started = 0;
+    last_sound = -1;
+    Frontend_StartQuickmatch();
+    Menu_CreateOptionsImageTransition();
+    for (const char *at = call_log; (at = strstr(at, "sound")) != NULL; ++at) ++sounds;
+    assert(sounds == 1 && last_sound == WHOOSH_SOUND);
+    Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
+    for (int i = 0; i < SWEEP_FRAMES; ++i) {
+        Menu_StartOptionsImageTransition(); /* a press during the sweep waits */
+        assert(image_state == 0 && !match_started);
+        Menu_DrawOptionsImageTransition(0, 0, 1);
+        assert(last_draw_image == WHOOSH_IMAGE && last_draw_frame == SWEEP_FRAMES - 1 - i);
+        assert(image_state == 0 && !match_started);
+    }
+    Menu_DrawOptionsImageTransition(0, 0, 1); /* the sweep is over: a pass draws nothing while no confirm runs */
+    assert(last_draw_frame == 0);
+    sounds = 0;
+    for (const char *at = call_log; (at = strstr(at, "sound")) != NULL; ++at) ++sounds;
+    assert(sounds == 1);
+    Menu_StartOptionsImageTransition(); /* the waiting press now runs the confirm whoosh */
+    assert(image_state == 1 && strstr(call_log, "image-start") != NULL);
+    Menu_DrawOptionsImageTransition(0, 0, 1);
+    assert(match_started);
+    Menu_DestroyOptionsImageTransition();
+
+    call_log[0] = '\0';
+    Menu_CreateOptionsImageTransition(); /* no Quickmatch origin now */
+    assert(strstr(call_log, "sound") == NULL);
+    Menu_DrawOptionsImageTransition(0, 0, 1);
+    assert(strstr(call_log, "image-draw") == NULL);
+    Menu_DestroyOptionsImageTransition();
+}
+
 int main(void)
 {
+    quickmatch_entry_whoosh();
     /* Character 11..14 default loadouts: melee at slot 0, bullet weapons at slots 1..2,
      * explosive at slot 4, energy at slots 5..6. */
     {
@@ -294,6 +353,8 @@ int main(void)
     }
 
     Menu_CreateOptionsImageTransition();
+
+    finish_entry_sweep();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
     assert(image_state == 1);
@@ -301,7 +362,7 @@ int main(void)
     Menu_DrawOptionsImageTransition(0, 0, 1);
     assert(match_started && mode_after_match == 1);
     assert(!strcmp(call_log,
-                   "seat,stage,switch-25,notice-layout,handled,activate,deactivate,"
+                   "seat,stage,switch-25,notice-layout,sound,handled,activate,deactivate,"
                    "image-start,image-draw,image-advance,match-start,mode"));
     /* Destroy keeps the page 4 block alive for child destroy traversal. */
     call_log[0] = '\0';
@@ -315,6 +376,7 @@ int main(void)
     mode_after_match = -1;
     g_gameSettings.controllerMode = 0;
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
     assert(image_state == 1);
@@ -369,6 +431,7 @@ int main(void)
     Frontend_StartQuickmatch();
     assert(last_screen == 25);
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_StartOptionsImageTransition();
     assert(image_state == 0 && !match_started);
     Menu_StartOptionsImageTransition();
@@ -383,7 +446,7 @@ int main(void)
     assert(match_started && mode_after_match == 1);
     assert(image_state == 2);
     assert(!strcmp(call_log,
-                   "seat,stage,switch-25,notice-layout,activate,activate,handled,activate,deactivate,"
+                   "seat,stage,switch-25,notice-layout,sound,activate,activate,handled,activate,deactivate,"
                    "image-start,image-draw,image-advance,match-start,mode"));
 
     /* 4b. Early destroy of Quickmatch Screen 25 clears Quickmatch notice state cleanly so a following standard flow
@@ -391,8 +454,9 @@ int main(void)
     call_log[0] = '\0';
     Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_DestroyOptionsImageTransition();
-    assert(!strcmp(call_log, "seat,stage,switch-25,notice-layout"));
+    assert(!strcmp(call_log, "seat,stage,switch-25,notice-layout,sound"));
 
     /* 5. Enhanced Edition (enhanced=1, live play): canonical multiplayer setup keeps standard UI (no basic menu notice
      * layout or release), waits for screen 25 confirm, then runs the canonical whoosh transition and releases the
@@ -403,6 +467,7 @@ int main(void)
     mode_after_match = -1;
     g_gameSettings.controllerMode = 0;
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_StartOptionsImageTransition();
     assert(image_state == 0 && !match_started);
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
@@ -427,6 +492,7 @@ int main(void)
         mode_after_match = -1;
         g_gameSettings.controllerMode = (s8)trial_mode;
         Menu_CreateOptionsImageTransition();
+        finish_entry_sweep();
         Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
         Menu_StartOptionsImageTransition();
         assert(image_state == 1 && !match_started);
@@ -445,6 +511,7 @@ int main(void)
     mock_enhanced_menus = 0;
     Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
     Menu_DrawOptionsImageTransition(0, 0, 1);
@@ -453,6 +520,8 @@ int main(void)
     assert(Menu_ResolveMatchExitScreen(20) == 20); /* and the exit cleared the origin */
 
     Menu_CreateOptionsImageTransition();
+
+    finish_entry_sweep();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
     Menu_DrawOptionsImageTransition(0, 0, 1);
@@ -460,11 +529,13 @@ int main(void)
 
     Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
     Menu_DrawOptionsImageTransition(0, 0, 1);
     /* The Quickmatch match ended some other way, so its origin is still set. The next normal match start clears it. */
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
     Menu_DrawOptionsImageTransition(0, 0, 1);
@@ -474,6 +545,7 @@ int main(void)
     mock_enhanced_menus = 1;
     Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_StartOptionsImageTransition();
     assert(image_state == 0);
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
@@ -482,6 +554,7 @@ int main(void)
     Menu_DrawOptionsImageTransition(0, 0, 1);
     assert(Menu_ResolveMatchExitScreen(20) == 3);
     Menu_CreateOptionsImageTransition();
+    finish_entry_sweep();
     Menu_StartOptionsImageTransition();
     assert(image_state == 0);
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);

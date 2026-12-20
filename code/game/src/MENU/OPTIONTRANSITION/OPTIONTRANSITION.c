@@ -15,12 +15,17 @@
 #include "MENU/OPTIONTRANSITION.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "PORT/NATIVE_OPTIONS.H"
+#include "PORT/MENU_WHOOSH_SOUND.H"
 extern s32 Frontend_GetMenuImageState(s32 *record);
 extern void *Cache_AllocateMemory(s32 size);
 extern void Frontend_InitMenuImage(s32 *, s32, s32, s32, s32);
 
 extern void *Node_GetScreenData(s32 index);
 static s32 s_quickmatchOptionsTransition;
+/* The sweep that opens the Quickmatch notice: draw passes still to show (13 frames of image 103, frame 12 first). A host
+ * static, never guest memory. */
+enum { ENTRY_SWEEP_FRAMES = 13, ENTRY_SWEEP_IMAGE = 103 };
+static s32 s_entryFramesLeft;
 /* Set when the running match was started by Quickmatch, read once by the match exit, cleared by that read and by every
  * match start. A host static, never guest memory, so the 32 bit and 64 bit builds keep the same RDRAM. */
 static s32 s_quickmatchOrigin;
@@ -73,6 +78,10 @@ s32 Menu_CreateOptionsImageTransition(void) {
      * every other entry path keep the cartridge's standard UI over their setup scene. */
     if (s_quickmatchOptionsTransition) {
         NativeOptions_LayoutQuickmatchNotice(Node_GetScreenData(SCREEN_MATCH_START));
+        /* The row that opened the notice is a menu transition: the whoosh sounds once and image 103 sweeps away from
+         * the notice, solid frame 12 back to frame 0. The press on the notice has its own whoosh. */
+        s_entryFramesLeft = ENTRY_SWEEP_FRAMES;
+        SoundElement_PlayFlatSound(SOUND_MENU_WHOOSH);
     }
     return 0;
 }
@@ -150,10 +159,17 @@ s32 Menu_DestroyOptionsImageTransition(void) {
     g_optionsImageTransition = 0;
 #endif
     s_quickmatchOptionsTransition = 0;
+    s_entryFramesLeft = 0;
     return 0;
 }
 
 s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event) {
+    if (event == 1 && s_entryFramesLeft > 0) {
+        MenuImageState shown = {ENTRY_SWEEP_IMAGE, {0, 0, 0}, 0, 0, 1};
+        shown.frame = --s_entryFramesLeft;
+        Frontend_DrawMenuImage((s32 *)&shown);
+        return 0;
+    }
     if (event == 1) {
 #if __SIZEOF_POINTER__ > 4
         if (Frontend_GetMenuImageState(GUEST_GET(g_optionsImageTransition, s32 *)) != 1) {
@@ -207,6 +223,10 @@ Menu_ReleaseOptionsScene_Optiontransition
 
 s32 Menu_StartOptionsImageTransition(void) {
     s32 one = 1;
+
+    if (s_entryFramesLeft > 0) {
+        return 0; /* the notice is still sweeping in: a press waits, so two whooshes never overlap */
+    }
 
 #if __SIZEOF_POINTER__ > 4
     if (Frontend_GetMenuImageState(GUEST_GET(g_optionsImageTransition, s32 *)) == one) {

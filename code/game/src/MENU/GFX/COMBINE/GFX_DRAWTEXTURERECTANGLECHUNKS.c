@@ -429,6 +429,7 @@ void Combine_BindImageTexture(Texture *image) {
 #if __SIZEOF_POINTER__ > 4
 extern _Bool n64c_native_ui_part(const char *name);
 extern _Bool n64c_native_ui_image_packet(const void *image, u32 words[8]);
+extern void n64c_native_ui_set_medallion_bar(const void *image);
 
 /* The bound menu image and rectangle for the native seam; mirrors N64cUiImage in shim/render/native_ui.h. */
 typedef struct {
@@ -446,13 +447,47 @@ typedef struct {
     const void *under;
     int underX, underY;
     unsigned fadeEdges;
+    unsigned role;
 } NativeUiImage;
 
 /* The edges (N64C_UI_EDGE_*) of the next bound image drawn natively that fade to black, 0 for none. */
 static unsigned g_nativeFadeEdges;
+/* Semantic menu role (N64C_MENU_ROLE_*) of the next bound image drawn natively, 0 for normal images. */
+static unsigned g_nativeImageRole;
 
 void Combine_SetNativeImageEdgeFade(unsigned edges) {
     g_nativeFadeEdges = edges;
+}
+
+void Combine_SetNativeImageRole(unsigned role) {
+    g_nativeImageRole = role;
+}
+
+void Combine_RegisterMedallionBarTexture(void *texPtr) {
+    Texture *tex = (Texture *)texPtr;
+    NativeUiImage image;
+    if (!tex || tex->data == 0) return;
+    image.pixels = (const u8 *)n64c_guest_pointer(tex->data);
+    image.palette = GUEST_GET(tex->palette, const u8 *);
+    image.pixelType = Frontend_GetImagePixelType(&tex->format);
+    image.width = tex->width;
+    image.height = tex->height;
+    image.stride = tex->stride;
+    image.rows = tex->rows;
+    image.maskComponent = Frontend_HasImageFormatMaskComponent(&tex->format) != 0;
+    image.primAlpha = 1;
+    image.swizzled = ((tex->flags > 0 && tex->size > 2048) || (tex->flags == 0 && tex->size > 4096)) &&
+                     g_imageSwizzleEnabled != 0;
+    image.color = 0xFFFFFFFFu;
+    image.surfaceW = image.surfaceH = 0.0f;
+    image.x0 = image.y0 = image.x1 = image.y1 = 0.0f;
+    image.u0 = image.v0 = 0.0f;
+    image.u1 = image.v1 = 1.0f;
+    image.under = 0;
+    image.underX = image.underY = 0;
+    image.fadeEdges = 0;
+    image.role = 0;
+    n64c_native_ui_set_medallion_bar(&image);
 }
 
 /* The image whose texels fill the clear texels of the next bound image drawn natively, and where its top left lies in
@@ -513,6 +548,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
     image.v1 = v1;
     image.under = 0;
     image.fadeEdges = g_nativeFadeEdges;
+    image.role = g_nativeImageRole;
     image.underX = g_nativeUnderlayX;
     image.underY = g_nativeUnderlayY;
     if (g_nativeUnderlay != 0 && g_nativeUnderlay->data != 0) {
@@ -534,6 +570,7 @@ static int combine_native_image_rect(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32
         under.under = 0;
         under.underX = under.underY = 0;
         under.fadeEdges = 0;
+        under.role = 0;
         image.under = &under;
     }
     if (!n64c_native_ui_image_packet(&image, words)) {

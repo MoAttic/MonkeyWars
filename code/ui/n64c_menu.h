@@ -244,6 +244,8 @@ int n64c_menu_solid_backdrop(void);/* Whether the page being drawn is a pause me
 int n64c_menu_in_pause(void);
 /* Enhanced Menus on any page whose zoomed rock fills the viewport (N64C_BACKDROP_ROCK in n64c_screens.h). */
 int n64c_menu_rock_backdrop(void);
+/* Active Container layout kind (N64C_SCREEN_CONTAINER_* in n64c_screens.h), or NONE outside menu rock screens. */
+int n64c_menu_container_kind(void);
 /* Match video mode restored when returning from Pause Tabbed Options (screen 22) to the live Pause menu:
  * mirrors the cartridge's Menu_FinishTabOptionsTransition rule so the match and Pause root never stay stuck in
  * low-resolution menu mode 0. */

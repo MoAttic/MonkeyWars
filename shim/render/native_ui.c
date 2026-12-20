@@ -296,7 +296,7 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
                             .dtdy = (int32_t)dtdy,
                             .rgba = n64c_native_ui_tint(image->color, image->prim_alpha),
                             /* Look kept: menu art is drawn bilinear, as the cartridge's rectangle filter does. */
-                            .flags = N64C_DL_TEXRECT_FILTER_LINEAR};
+                            .flags = n64c_dl_texrect_with_role(N64C_DL_TEXRECT_FILTER_LINEAR, image->role)};
     uint64_t part[N64C_DL_TEXRECT_PARTS];
     n64c_dl_texrect_pack(&packet, part);
     for (unsigned i = 0; i < N64C_DL_TEXRECT_PARTS; ++i) {
@@ -304,4 +304,29 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
         words[i * 2 + 1] = n64c_dl_texrect_w1(i, part[i]);
     }
     return true;
+}
+
+static atomic_uint_fast32_t g_medallion_bar_tex = 0;
+
+void n64c_native_ui_set_medallion_bar(const N64cUiImage *image) {
+    if (!image || image->width <= 0 || image->height <= 0 || !image->pixels)
+        return;
+    const uint32_t prev = (uint32_t)atomic_load(&g_medallion_bar_tex);
+    R_Texture existing;
+    if (prev != 0 && n64c_native_texture_get(prev, &existing))
+        return;
+    uint8_t *rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
+                                          image->stride, image->rows, image->mask_component, image->swizzled);
+    if (!rgba)
+        return;
+    const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
+    free(rgba);
+    if (id != 0)
+        atomic_store(&g_medallion_bar_tex, id);
+}
+
+uint32_t n64c_native_ui_medallion_bar_texture(void) {
+    const uint32_t id = (uint32_t)atomic_load(&g_medallion_bar_tex);
+    R_Texture existing;
+    return (id != 0 && n64c_native_texture_get(id, &existing)) ? id : 0;
 }

@@ -377,7 +377,12 @@ int RageHarness_Boot(int *argc, char ***argv)
         "+set", "r_fpsUnlock", "1", "+set", "r_fpsCap", "max", "+set", "r_vsync", "0",
         "+set", "com_updateCheck", "0", "+set", "r_msaa", "0",
     };
-    for (size_t i = 0; i < sizeof settings / sizeof settings[0]; ++i) out[count++] = settings[i];
+    /* Place harness defaults ahead of caller +set flags so a caller can override e.g. +set g_enableAllUnlocks 0. */
+    const size_t n_settings = sizeof settings / sizeof settings[0];
+    if (count > 1)
+        memmove(out + 1 + n_settings, out + 1, (count - 1) * sizeof out[0]);
+    for (size_t i = 0; i < n_settings; ++i) out[1 + i] = settings[i];
+    count += n_settings;
     out[count] = NULL;
     run.argv = out;
     *argc = count;

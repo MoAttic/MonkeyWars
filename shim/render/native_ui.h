@@ -75,6 +75,8 @@ typedef struct N64cUiImage {
     /* The edges of the image whose colour fades smoothly to black (N64C_UI_EDGE_*), 0 for none: the Machine Console
      * Frame's rails end in the dark of the screen instead of a straight metal cut. */
     unsigned fade_edges;
+    /* Semantic menu role (N64C_MENU_ROLE_* in code/ui/n64c_menu_layout.h), 0 for normal UI images. */
+    unsigned role;
 } N64cUiImage;
 
 enum {
@@ -106,6 +108,12 @@ uint32_t n64c_native_ui_tint(uint32_t color, bool prim_alpha);
 /* Registers the image and writes the four parts of the packet as w0, w1 pairs into words[8]. False when the image or
  * rectangle cannot be carried (the caller then keeps the guest rectangle). */
 bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]);
+
+/* Decodes and caches the authentic ROM 010 metallic medallion bar image for portrait Container reflow. */
+void n64c_native_ui_set_medallion_bar(const N64cUiImage *image);
+
+/* Returns the registered native texture id of the ROM 010 medallion bar, or 0 if not yet registered. */
+uint32_t n64c_native_ui_medallion_bar_texture(void);
 
 #ifdef __cplusplus
 }

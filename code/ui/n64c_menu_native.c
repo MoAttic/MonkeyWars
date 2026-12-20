@@ -969,6 +969,18 @@ int n64c_menu_rock_backdrop(void)
     return on;
 }
 
+int n64c_menu_container_kind(void)
+{
+    pthread_mutex_lock(&n64c_menu_lock);
+    const N64cScreen *screen = n64c_screen_find(screen_owner);
+    const int kind = render_menu_context != 0 && screen &&
+                     screen->backdrop == N64C_BACKDROP_ROCK
+                         ? (int)screen->container
+                         : N64C_SCREEN_CONTAINER_NONE;
+    pthread_mutex_unlock(&n64c_menu_lock);
+    return kind;
+}
+
 int n64c_match_video_mode(int resolution, int human_players, int expansion_pak)
 {
     if (!expansion_pak) return 0;

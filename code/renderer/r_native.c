@@ -368,6 +368,9 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
         return false;
     if (draw->scissor.enabled && (!draw->scissor.width || !draw->scissor.height))
         return false;
+    if (draw->has_frame_box &&
+        (!finite_all(draw->frame_box, 4) || !(draw->frame_box[2] > 0.0f) || !(draw->frame_box[3] > 0.0f)))
+        return false;
     if ((draw->model_factor_count && !draw->model_factors) ||
         (draw->projection_factor_count && !draw->projection_factors))
         return false;
@@ -698,13 +701,20 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
         float fx = 0.0f, fy = 0.0f, fw = (float)target_width, fh = (float)target_height;
         const bool framed = draw->fit_frame && draw->ref_width > 0.0f && draw->ref_height > 0.0f;
         if (framed) {
-            const double design = (double)draw->ref_width / draw->ref_height;
-            if ((double)target_width / target_height > design)
-                fw = (float)((double)target_height * design);
-            else
-                fh = (float)((double)target_width / design);
-            fx = ((float)target_width - fw) * 0.5f;
-            fy = ((float)target_height - fh) * 0.5f;
+            if (draw->has_frame_box) {
+                fx = draw->frame_box[0];
+                fy = draw->frame_box[1];
+                fw = draw->frame_box[2];
+                fh = draw->frame_box[3];
+            } else {
+                const double design = (double)draw->ref_width / draw->ref_height;
+                if ((double)target_width / target_height > design)
+                    fw = (float)((double)target_height * design);
+                else
+                    fh = (float)((double)target_width / design);
+                fx = ((float)target_width - fw) * 0.5f;
+                fy = ((float)target_height - fh) * 0.5f;
+            }
             sx = fw / draw->ref_width;
             sy = fh / draw->ref_height;
         }
@@ -749,6 +759,26 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
             memcpy(pass.projection.matrix, clip_model, sizeof(clip_model));
         } else {
             R_MatrixMultiply(pass.projection.matrix, fix, proj_view_model);
+        }
+        /* Portrait reflow or shifted rail frame boxes can place the virtual full-screen viewport partially past x < 0 or
+         * y < 0. Fold that virtual viewport into NDC over the valid surface viewport [0, 0, target_w, target_h] so
+         * R_ValidateViewport and Vulkan/GLES3 always receive non-negative viewports while scissor clips to the bay. */
+        if (pass.viewport.enabled && (pass.viewport.x < 0.0f || pass.viewport.y < 0.0f)) {
+            const float tw = (float)target_width, th = (float)target_height;
+            float remap[16] = {0};
+            remap[0] = pass.viewport.width / tw;
+            remap[5] = pass.viewport.height / th;
+            remap[10] = 1.0f;
+            remap[12] = (2.0f * pass.viewport.x + pass.viewport.width) / tw - 1.0f;
+            remap[13] = 1.0f - (2.0f * pass.viewport.y + pass.viewport.height) / th;
+            remap[15] = 1.0f;
+            float remapped[16];
+            R_MatrixMultiply(remapped, remap, pass.projection.matrix);
+            memcpy(pass.projection.matrix, remapped, sizeof(remapped));
+            pass.viewport.x = 0.0f;
+            pass.viewport.y = 0.0f;
+            pass.viewport.width = tw;
+            pass.viewport.height = th;
         }
         if (clip.enabled) {
             /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not

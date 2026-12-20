@@ -463,7 +463,7 @@ static void populate_tab_loadout_header(OptNode *top, const OptGatewayIds *ids)
         init_loadout_gradient(&loadout.weapon_bg[i], TAB_LOADOUT_WEAPON_COLUMN_X, slot_y, 30, 12, 0xA80C180Cu, 0xC0060E06u);
         put_last(header, &loadout.weapon_bg[i].node);
         init_loadout_image(&loadout.weapon[i], (s16)(TAB_LOADOUT_WEAPON_BASE_ID + i), 36, (s16)(slot_y + 1), 26, 10,
-                           235, weapons[i]);
+                           220, weapons[i]);
         put_last(header, &loadout.weapon[i].node);
     }
 }

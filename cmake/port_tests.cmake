@@ -35,6 +35,16 @@ if(BUILD_TESTING AND NOT TARGET n64c_test_shade)
     add_test(NAME n64c_shade COMMAND n64c_test_shade)
     set_tests_properties(n64c_shade PROPERTIES TIMEOUT 10 LABELS "unit;install")
 endif()
+# The unified menu Container layout and procedural Rev 4 shader textures, pure C.
+if(BUILD_TESTING AND NOT TARGET n64c_test_menu_layout)
+    add_executable(n64c_test_menu_layout tests/test_menu_layout.c code/ui/n64c_menu_layout.c
+        code/ui/n64c_container.c code/ui/n64c_ninepatch.c code/ui/n64c_shade.c)
+    target_include_directories(n64c_test_menu_layout PRIVATE code tests)
+    target_link_libraries(n64c_test_menu_layout PRIVATE m)
+    target_compile_options(n64c_test_menu_layout PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME n64c_menu_layout COMMAND n64c_test_menu_layout)
+    set_tests_properties(n64c_menu_layout PROPERTIES TIMEOUT 10 LABELS "unit;install")
+endif()
 # The native options pages against mocked game menu code and the real settings seam.
 if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_native_options)
     add_executable(n64c_test_native_options tests/test_native_options.c code/ui/native_options_video_adv.c

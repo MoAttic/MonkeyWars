@@ -68,7 +68,21 @@ static inline uint64_t n64c_dl_fill_rect_marker(uint32_t w0, uint32_t w1)
  * first across the four parts. The rectangle is in the RDP's native screen in quarter pixels (10.2), the texture start in
  * texels with 5 fraction bits (s10.5) and the texture step per pixel with 10 fraction bits (s5.10), as a texture
  * rectangle of the RDP holds them. The colour is red, green, blue, alpha in the byte order of that name. */
-enum { N64C_DL_TEXRECT_TAG = 0x4EC, N64C_DL_TEXRECT_PARTS = 4, N64C_DL_TEXRECT_FILTER_LINEAR = 1 };
+enum {
+    N64C_DL_TEXRECT_TAG = 0x4EC,
+    N64C_DL_TEXRECT_PARTS = 4,
+    N64C_DL_TEXRECT_FILTER_LINEAR = 1,
+    N64C_DL_TEXRECT_ROLE_SHIFT = 1,
+    N64C_DL_TEXRECT_ROLE_MASK = 7u << 1
+};
+static inline uint32_t n64c_dl_texrect_role(uint32_t flags)
+{
+    return (flags & N64C_DL_TEXRECT_ROLE_MASK) >> N64C_DL_TEXRECT_ROLE_SHIFT;
+}
+static inline uint32_t n64c_dl_texrect_with_role(uint32_t flags, uint32_t role)
+{
+    return (flags & ~N64C_DL_TEXRECT_ROLE_MASK) | ((role & 7u) << N64C_DL_TEXRECT_ROLE_SHIFT);
+}
 
 typedef struct {
     uint32_t texture; /* id from n64c_native_texture_register, 24 bits */

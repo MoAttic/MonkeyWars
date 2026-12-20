@@ -60,25 +60,42 @@ enum { WIDGET_ROCK_WINDOW_X = 18, WIDGET_ROCK_WINDOW_Y = 128 - 18 };
 #if __SIZEOF_POINTER__ > 4
 extern void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY);
 #endif
-/* The edges of a Machine Console Frame rail that fade to black: the outer side and the top and bottom, so the metal
- * ends in the dark of the screen instead of a straight cut over the rock. 0 for any other image. */
+/* Under the Rev 4 Container architecture, rails sit cleanly against the Deep Obsidian Vignette backdrop with full
+ * gunmetal detail, rivets and medallion visible (no 50% black edge fade eating the rail). */
 static unsigned widgetFrameFadeEdges(int image) {
+    (void)image;
+    return 0;
+}
+/* Semantic menu role (N64C_MENU_ROLE_*) carried on native texture rectangles so the presenter places rock strictly
+ * inside the glass and locks rails to the Container solver with zero heuristics. */
+static unsigned widgetImageMenuRole(int image) {
+    if (image == N64C_NATIVE_MENU_ART_ROCK_IMAGE) {
+        return 1u; /* N64C_MENU_ROLE_ROCK */
+    }
     if (image == N64C_MENU_FRAME_IMAGE_LEFT) {
-        return N64C_NATIVE_FADE_LEFT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM;
+        return 2u; /* N64C_MENU_ROLE_RAIL_LEFT */
     }
     if (image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE || image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW) {
-        return N64C_NATIVE_FADE_RIGHT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM;
+        return 3u; /* N64C_MENU_ROLE_RAIL_RIGHT */
     }
-    return 0;
+    if (image == 8 || image == 9 || image == 15 || image == 16) {
+        return 4u; /* N64C_MENU_ROLE_GLASS_PANEL: curved/straight scanline glass bezel strips */
+    }
+    return 0u;
 }
 #if __SIZEOF_POINTER__ > 4
 extern void Combine_SetNativeImageEdgeFade(unsigned edges);
+extern void Combine_SetNativeImageRole(unsigned role);
+extern void Combine_RegisterMedallionBarTexture(void *texPtr);
+extern int n64c_menu_container_kind(void);
 #endif
 static void widgetFadeFrameEdges(int image) {
 #if __SIZEOF_POINTER__ > 4
     Combine_SetNativeImageEdgeFade(widgetFrameFadeEdges(image));
+    Combine_SetNativeImageRole(widgetImageMenuRole(image));
 #else
     (void)widgetFrameFadeEdges(image);
+    (void)widgetImageMenuRole(image);
 #endif
 }
 static void widgetBakeRockInset(int on) {
@@ -845,25 +862,11 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     if (Widget_ComputeWidgetBounds(&area, &box, widget, &args) == 0) {
         return;
     }
-    s32 fullFrameBar = n64c_enhanced_menus() && g_frontendViewportHeight > 0 &&
-                       (widget->image == N64C_MENU_FRAME_IMAGE_LEFT ||
-                        widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_WIDE ||
-                        widget->image == N64C_MENU_FRAME_IMAGE_RIGHT_NARROW);
-    if (fullFrameBar) {
-        area.third = 0;
-        area.fourth = g_frontendViewportHeight;
-        box.third = 0;
-        box.fourth = g_frontendViewportHeight;
-    }
-    if (fullFrameBar || (widget->flags & 0x200)) {
+    if (widget->flags & 0x200) {
         N64Eng_GetClipBounds(&saved.first, &saved.third, &saved.second, &saved.fourth);
         clip = saved;
-        if (fullFrameBar) {
-            clip.third = 0;
-            clip.fourth = g_frontendViewportHeight;
-        }
         pakSlideWidenClip(widget, &clip);
-        if ((widget->flags & 0x200) && Node_ClampRectToClip(&clip, &box) == 0) {
+        if (Node_ClampRectToClip(&clip, &box) == 0) {
             return;
         }
         clipped = 1;
@@ -872,17 +875,12 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
     if (Widget_OverlapsTextBatchForClear(&area)) {
         Widget_FlushTextBatches();
     }
-    /* The yellow N64 C-UP glyph of the metallic divider bar is an image of the archive (one for each side of the bar):
-       it is drawn as the option prompt of the menu's device, in the box of the glyph's own widget. */
-    if (widget->image == N64C_MENU_IMAGE_CUP_LEFT || widget->image == N64C_MENU_IMAGE_CUP_RIGHT) {
+    /* Keep the authentic ROM yellow triangles (100 and 101) inside SKINS and OPTIONS medallions. */
 #if __SIZEOF_POINTER__ > 4
-        Widget_DrawPromptCap((f32)area.first, (f32)area.third, (f32)(area.second - area.first + 1),
-                             (f32)(area.fourth - area.third + 1), N64C_PROMPT_OPTION, (u8)args.alpha, widget);
-#endif
-        if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
-        return;
+    if (widget->image == N64C_MENU_FRAME_IMAGE_LEFT) {
+        s32 barTex = Node_GetImageTexture(N64C_MENU_IMAGE_MEDALLION_BAR, 1);
+        if (barTex) Combine_RegisterMedallionBarTexture(GUEST_PTR(barTex, void *));
     }
-#if __SIZEOF_POINTER__ > 4
     /* The N64 A glyph on the Controller Pak profile name entry DONE row (state 12): a keyboard seat always confirms
        with Enter (drawn left-aligned at its cap width), while a controller seat draws its confirm button cap. */
     if (widget->image == N64C_MENU_IMAGE_PAK_NAME_A) {
@@ -914,7 +912,18 @@ void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *widget, sm_dldc args)
         return;
     }
     texture = Node_GetImageTexture(widget->image, 1);
+#if __SIZEOF_POINTER__ > 4
+    {
+        s32 drawAlpha = args.alpha;
+        /* Keep colored weapon loadout icons (152..179) vivid under Enhanced Menus instead of fading to silhouettes. */
+        if (n64c_enhanced_menus() && drawAlpha == 100 && widget->image >= 152 && widget->image <= 179) {
+            drawAlpha = 220;
+        }
+        color = (drawAlpha << 24) | 0xFFFFFF;
+    }
+#else
     color = (args.alpha << 24) | 0xFFFFFF;
+#endif
     if (g_widgetTextBatchMode != 0x53333 || g_frontendRenderStateInitialized == 0) {
         g_widgetTextBatchMode = 0x53333;
         Combine_ConfigurePrimitiveRenderFlags(0x53333);
@@ -1601,7 +1610,11 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         s32 clipped;
         clipped = 0;
         if (Widget_ComputeWidgetBounds(&area, &box, widget, &args)) {
-            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
+            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()
+#if __SIZEOF_POINTER__ > 4
+                && n64c_menu_container_kind() != 1 /* N64C_SCREEN_CONTAINER_FLOATING_PANEL */
+#endif
+            ) {
                 drawPanelShadow(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
             }
             if (widget->flags & 0x200) {

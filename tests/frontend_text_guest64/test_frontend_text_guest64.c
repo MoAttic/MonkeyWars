@@ -334,11 +334,17 @@ long long n64c_boot_missing(const char *symbol) {
 void n64c_native_menu_cursor(int x, int y) { (void)x; (void)y; }
 static int artCalls, artImage, artTop, artBottom, artAlpha;
 static int underlayEverOn, underlayNow, underlayX, underlayY;
-static unsigned fadeNow, fadeLast;
+static unsigned fadeNow, fadeLast, roleNow, roleLast;
 void Combine_SetNativeImageEdgeFade(unsigned edges) {
     fadeNow = edges;
     if (edges) fadeLast = edges;
 }
+void Combine_SetNativeImageRole(unsigned role) {
+    roleNow = role;
+    if (role) roleLast = role;
+}
+void Combine_RegisterMedallionBarTexture(void *texPtr) { (void)texPtr; }
+int n64c_menu_container_kind(void) { return 0; }
 void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
     underlayNow = under != 0;
     underlayEverOn |= underlayNow;
@@ -1233,9 +1239,8 @@ int main(void) {
         Widget_DrawImageWidget(&w.img, args);
         assert(edgeCalls == 3 && edgeSide == 1 && edgeX == 282);
         assert(imgRectY == 2 && imgRectH == 209);
-        /* Enhanced menus expand metallic frame bezel bars across [0..g_frontendViewportHeight] inclusive (all 222 rows
-         * when Node_SetDisplayClipBounds(284, 222) set g_frontendViewportHeight = 221), even under a narrower parent
-         * vertical clip, and restore the saved clip bounds afterward. */
+        /* Under Rev 4 Container layout, metallic rails keep their authentic archive geometry and emit semantic roles
+         * so the presenter locks them directly into the solved Container rails without vertical stretch hacks. */
         enhancedMenus = 1;
         g_frontendViewportWidth = 283;
         g_frontendViewportHeight = 221;
@@ -1243,19 +1248,22 @@ int main(void) {
         clipCurLeft = 0; clipCurTop = 2; clipCurRight = 283; clipCurBottom = 218;
         w.lay.x = 2; w.lay.y = 2; w.lay.width = 100; w.lay.height = 217;
         w.img.image = N64C_MENU_FRAME_IMAGE_LEFT;
+        roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 0 && imgRectH == 222.0f && artTop == 0 && artBottom == 222);
-        assert(clipUsedTop == 0 && clipUsedBottom == 221);
+        assert(imgRectY == 2 && imgRectH == 217.0f && roleLast == 2u && roleNow == 0u);
         assert(clipCurTop == 2 && clipCurBottom == 218);
         w.lay.x = 182; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_WIDE;
+        roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 0 && imgRectH == 222.0f && clipUsedTop == 0 && clipUsedBottom == 221);
+        assert(imgRectY == 2 && imgRectH == 217.0f && roleLast == 3u && roleNow == 0u);
         w.lay.x = 264; w.lay.width = 26; w.lay.height = 209; w.img.image = N64C_MENU_FRAME_IMAGE_RIGHT_NARROW;
+        roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 0 && imgRectH == 222.0f && clipUsedTop == 0 && clipUsedBottom == 221);
+        assert(imgRectY == 2 && imgRectH == 209.0f && roleLast == 3u && roleNow == 0u);
         w.lay.x = 10; w.lay.y = 12; w.lay.width = 40; w.lay.height = 30; w.img.image = 99;
+        roleLast = 0;
         Widget_DrawImageWidget(&w.img, args);
-        assert(imgRectY == 12 && imgRectH == 30);
+        assert(imgRectY == 12 && imgRectH == 30 && roleLast == 0u && roleNow == 0u);
         clipCustom = 0;
         g_frontendViewportWidth = 320;
         g_frontendViewportHeight = 240;
@@ -1285,28 +1293,30 @@ int main(void) {
         imgRectY = imgRectH = 0;
         Widget_DrawImageWidget(&w.img, args);
         assert(artCalls == 1 && imgRectY == 0 && imgRectH == 0);
-        /* A Machine Console Frame rail fades its outer side, top and bottom to black, and the request ends with the
-         * draw. Any other image fades nothing. */
+        /* Under Rev 4 Container layout, rails sit crisply against the obsidian vignette with zero black edge fade
+         * and carry their semantic N64C_MENU_ROLE_* tag. */
         {
-            static const struct { int image; unsigned edges; } rails[] = {
-                {N64C_MENU_FRAME_IMAGE_LEFT, N64C_NATIVE_FADE_LEFT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM},
-                {N64C_MENU_FRAME_IMAGE_RIGHT_WIDE, N64C_NATIVE_FADE_RIGHT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM},
-                {N64C_MENU_FRAME_IMAGE_RIGHT_NARROW, N64C_NATIVE_FADE_RIGHT | N64C_NATIVE_FADE_TOP | N64C_NATIVE_FADE_BOTTOM},
-                {99, 0},
+            static const struct { int image; unsigned role; } rails[] = {
+                {N64C_MENU_FRAME_IMAGE_LEFT, 2u},
+                {N64C_MENU_FRAME_IMAGE_RIGHT_WIDE, 3u},
+                {N64C_MENU_FRAME_IMAGE_RIGHT_NARROW, 3u},
+                {8, 4u},
+                {99, 0u},
             };
             int r;
-            for (r = 0; r < 4; r++) {
+            for (r = 0; r < 5; r++) {
                 fadeLast = 0;
+                roleLast = 0;
                 w.lay.x = 0; w.lay.y = 0; w.lay.width = 26; w.lay.height = 209;
                 w.img.image = rails[r].image;
                 Widget_DrawImageWidget(&w.img, args);
-                assert(fadeLast == rails[r].edges && fadeNow == 0);
+                assert(fadeLast == 0 && fadeNow == 0 && roleLast == rails[r].role && roleNow == 0);
             }
         }
     }
 
-    /* The divider bar's C-UP glyph is drawn as the option prompt by its archive image id, in its own widget's box,
-     * wherever the widget stands. Another image of the same size at the old place is drawn as it is. */
+    /* The divider bar's yellow triangle medallions (100 and 101) render directly as authentic ROM archive textures,
+     * never replaced by a white keyboard/gamepad steel cap. */
     {
         extern void Widget_DrawImageWidget(WidgetFrontendDrawImageWidget *, sm_dldc);
         union { WidgetLayout lay; WidgetFrontendDrawImageWidget img; } w = {
@@ -1320,9 +1330,7 @@ int main(void) {
             drawCount = 0;
             w.img.image = ids[i];
             Widget_DrawImageWidget(&w.img, args);
-            assert(drawCount == 1 && draws[0].cap != 0);
-            assert(draws[0].y == 40 && draws[0].h == 13); /* the box of the widget */
-            assert(draws[0].w == 20.0f && draws[0].x == 30 + (11 - 20.0f) / 2); /* the cap keeps its shape, centred */
+            assert(drawCount == 0);
         }
         w.lay.x = 64; w.lay.y = 105;
         w.img.image = 99;

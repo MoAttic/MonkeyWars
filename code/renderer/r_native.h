@@ -98,6 +98,10 @@ typedef struct {
      * target, as a menu's 2D panels are. Its viewport and scissor map into that frame instead of across the whole target,
      * and a disabled viewport is the frame. For a menu's 3D preview, never for a world view or a split screen panel. */
     bool fit_frame;
+    /* When fit_frame and has_frame_box are both set, frame_box [x, y, width, height] in target pixels overrides the
+     * default centred 4:3 frame (used by the Container layout to lock 3D preview bays to solved rail cutouts). */
+    bool has_frame_box;
+    float frame_box[4];
     /* Per draw colour constants for an animated combiner. With override_colors set they replace the material's primitive
      * colour, environment colour and tint for this draw only. They are not part of the material, so a colour that changes
      * every frame registers no new material. Keep the material's own values when the flag is clear. */

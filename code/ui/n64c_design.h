@@ -8,6 +8,27 @@
 /* The surface the cartridge lays every menu page on. */
 #define N64C_DESIGN_MENU_W 284
 #define N64C_DESIGN_MENU_H 222
+/* The cartridge's extracted console rails (left/right wide: 100x217, right narrow bezel: 26x209). */
+#define N64C_DESIGN_RAIL_W 100
+#define N64C_DESIGN_RAIL_H 217
+#define N64C_DESIGN_BEZEL_W 26
+#define N64C_DESIGN_BEZEL_H 209
+/* Bay cutouts as fractions of the 100x217 left/right rails (matching n64c_container.c). */
+#define N64C_DESIGN_LEFT_BAY_X0 0.180f
+#define N64C_DESIGN_LEFT_BAY_X1 0.830f
+#define N64C_DESIGN_RIGHT_BAY_X0 0.160f
+#define N64C_DESIGN_RIGHT_BAY_X1 0.810f
+#define N64C_DESIGN_UPPER_BAY_Y0 0.060f
+#define N64C_DESIGN_UPPER_BAY_Y1 0.419f
+#define N64C_DESIGN_LOWER_BAY_Y0 0.581f
+#define N64C_DESIGN_LOWER_BAY_Y1 0.935f
+/* Portrait 010 metallic medallion bar right-socket center as fraction of bar width. */
+#define N64C_DESIGN_BAR_SOCKET_X 0.90f
+/* The cartridge's frontend menu preview camera parameters (CAMERA.c:1067-1135). */
+#define N64C_DESIGN_MENU_CAMERA_FOV_DEG 45.0f
+#define N64C_DESIGN_MENU_CAMERA_SLOPE_SCALE 1.2792794f
+#define N64C_DESIGN_MENU_CAMERA_NEAR 16.0f
+#define N64C_DESIGN_MENU_CAMERA_FAR 7168.0f
 /* The picture aspect the cartridge's art is drawn for. */
 #define N64C_DESIGN_ASPECT_W 4
 #define N64C_DESIGN_ASPECT_H 3

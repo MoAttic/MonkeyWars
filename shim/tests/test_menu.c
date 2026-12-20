@@ -156,19 +156,31 @@ static void presentation_report_tracks_screen_owner(void)
     Test_Check(n64c_menu_rock_backdrop() == (n64c_enhanced_menus() != 0),
                "the pause Tabbed options page is also a rock backdrop when Enhanced Menus is on");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 20, 1);
-    Test_Check(n64c_menu_rock_backdrop() && !n64c_menu_solid_backdrop(),
-               "Arena Select (owner 20) reports rock backdrop so black overscan bars are suppressed");
+    Test_Check(n64c_menu_rock_backdrop() && !n64c_menu_solid_backdrop() &&
+                   n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_SPLIT_RAIL,
+               "Arena Select (owner 20) reports split-rail rock container");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 7, 1);
-    Test_Check(n64c_menu_rock_backdrop(), "Character Select (owner 7) reports rock backdrop");
+    Test_Check(n64c_menu_rock_backdrop() && n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_THREE_COLUMN,
+               "Character Select (owner 7) reports three-column rock container");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 8, 1);
-    Test_Check(n64c_menu_rock_backdrop(), "Weapon Loadout (owner 8) reports rock backdrop");
+    Test_Check(n64c_menu_rock_backdrop() && n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_THREE_COLUMN,
+               "Weapon Loadout (owner 8) reports three-column rock container");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 10, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_SPLIT_RAIL,
+               "Trial Catalog (owner 10) reports split-rail container");
+    n64c_menu_context_with_owner(N64C_MENU_MAIN, 2, 3, 1);
+    Test_Check(n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_FLOATING_PANEL,
+               "Main Menu (owner 3) reports floating-panel container");
     n64c_menu_context_with_owner(N64C_MENU_PAUSE, 1, 1, 1);
-    Test_Check(!n64c_menu_solid_backdrop() && !n64c_menu_rock_backdrop(),
-               "the pause root is neither a solid backdrop nor a rock backdrop page");
+    Test_Check(!n64c_menu_solid_backdrop() && !n64c_menu_rock_backdrop() &&
+                   n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
+               "the pause root is neither a solid backdrop nor a container page");
     n64c_menu_context_with_owner(N64C_MENU_MAIN, 1, 24, 2);
-    Test_Check(!n64c_menu_rock_backdrop(), "Title / Press Any Button is Original, not rock backdrop");
+    Test_Check(!n64c_menu_rock_backdrop() && n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
+               "Title / Press Any Button is Original, not container");
     n64c_menu_context(0, -1);
-    Test_Check(!n64c_menu_rock_backdrop(), "gameplay reports no rock backdrop");
+    Test_Check(!n64c_menu_rock_backdrop() && n64c_menu_container_kind() == N64C_SCREEN_CONTAINER_NONE,
+               "gameplay reports no rock backdrop or container");
     /* Pause Tabbed Options return video mode restore rule (Defect 2). */
     Test_Check(n64c_match_video_mode(1, 1, 1) == 1 && n64c_match_video_mode(2, 1, 1) == 2 &&
                n64c_match_video_mode(2, 2, 1) == 1 && n64c_match_video_mode(2, 4, 1) == 1 &&

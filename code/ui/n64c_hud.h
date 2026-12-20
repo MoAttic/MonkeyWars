@@ -41,7 +41,8 @@ enum {
 enum {
     N64C_MENU_FRAME_IMAGE_RIGHT_WIDE = 2,
     N64C_MENU_FRAME_IMAGE_LEFT = 3,
-    N64C_MENU_FRAME_IMAGE_RIGHT_NARROW = 6
+    N64C_MENU_FRAME_IMAGE_RIGHT_NARROW = 6,
+    N64C_MENU_IMAGE_MEDALLION_BAR = 10
 };
 /* Archive texture ids of the yellow C-UP glyph on the divider bar, one for each side of the bar (identical across US,
  * US rev 1, EU, DE and EU-X). The port draws each as the option prompt of the menu's device. */

@@ -122,6 +122,12 @@ s32 PitchMatrixLocal(void *, f32);
 #undef g_fallbackScreenMessageEmitter
 extern unsigned char g_fallbackScreenMessageEmitter[];
 #define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, MenuModelScreen [])
+/* Optional dedicated guest projection matrix so an in-match preview (Pause Bay) never collides with the match
+ * camera's projection buffer at g_fallbackScreenMessageEmitter->matrices[g_lightingBufferIndex]. */
+static void *s_preview_proj_override;
+void Preview_SetProjectionOverride(void *mtx) {
+    s_preview_proj_override = mtx;
+}
 void Preview_DrawModelPreview(ModelPreview *self) {
     CVector3 local10;
     CVector3 local20;
@@ -136,17 +142,25 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         {
 #if __SIZEOF_POINTER__ > 4
             Gfx *g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
+            u32 address;
+            if (s_preview_proj_override != 0) {
+                address = GUEST_WORD(u32, s_preview_proj_override);
+            } else {
+                address = (u32)(g_lightingBufferIndex << 6);
+                address += ((char *)&((GameplayCamera *)0)->projection - (char *)0);
+                address += GUEST_WORD(u32, view);
+            }
 #else
 #line 92
             Gfx *g = g_displayListCursor++;
-#endif
-            u32 address = (u32)(g_lightingBufferIndex << 6);
-            address += ((char *)&((GameplayCamera *)0)->projection - (char *)0);
-#if __SIZEOF_POINTER__ > 4
-            address += GUEST_WORD(u32, view);
-#else
-#line 95
-            address += (u32)view;
+            u32 address;
+            if (s_preview_proj_override != 0) {
+                address = (u32)s_preview_proj_override;
+            } else {
+                address = (u32)(g_lightingBufferIndex << 6);
+                address += ((char *)&((GameplayCamera *)0)->projection - (char *)0);
+                address += (u32)view;
+            }
 #endif
 #line 96
             gSPMatrix(g, (u32)address, G_MTX_LOAD | G_MTX_PROJECTION);

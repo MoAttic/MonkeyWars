@@ -13,8 +13,8 @@ static const N64cRect k_left_upper = {0.180, 0.060, 0.830, 0.419};
 static const N64cRect k_left_lower = {0.180, 0.581, 0.830, 0.935};
 static const N64cRect k_right_upper = {0.160, 0.060, 0.810, 0.419};
 static const N64cRect k_right_lower = {0.160, 0.581, 0.810, 0.935};
-static const double k_left_medallion_x = 0.22;
-static const double k_right_medallion_x = 0.78;
+static const double k_left_medallion_x = 0.78;
+static const double k_right_medallion_x = 0.22;
 static const double k_medallion_y = 109.0 / 217.0;
 static const double k_medallion_r = 0.10; /* of the rail width */
 

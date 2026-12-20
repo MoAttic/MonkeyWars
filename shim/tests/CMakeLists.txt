@@ -188,6 +188,11 @@ if(TARGET rw_renderer)
     target_compile_options(n64c_test_steel_caps PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
     add_test(NAME n64c_steel_caps COMMAND n64c_test_steel_caps)
     set_tests_properties(n64c_steel_caps PROPERTIES LABELS unit)
+    add_executable(n64c_test_rail_plate test_rail_plate.c)
+    target_link_libraries(n64c_test_rail_plate PRIVATE n64compat m)
+    target_compile_options(n64c_test_rail_plate PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME n64c_rail_plate COMMAND n64c_test_rail_plate)
+    set_tests_properties(n64c_rail_plate PROPERTIES LABELS unit)
 endif()
 # The native UI archive decoder (shim/assets): the test includes its source to count every allocation. A user ROM
 # in RAGE_DECOMP_ROM adds the Original archive case.

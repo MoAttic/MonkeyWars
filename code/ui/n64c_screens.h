@@ -55,6 +55,22 @@ typedef struct {
     float pause_zoom;
 } N64cScreen;
 
+/* The container kind a rock screen draws in once the Pause Bay (owner 22) is open under it. The bay is a split rail page, so
+ * what a pause session opens over it takes the bay's rails and glass, the Trial Catalog family, instead of floating in a
+ * bare rock page next to them: its Quit and Restart confirmations and every cartridge page it opens. The port's own
+ * options pages (N64C_NEEDS_SOLID_BACKDROP) are native panels over a solid rock and keep their own page. A screen that
+ * already has a container keeps it. */
+static inline int n64c_screen_pause_bay_container(const N64cScreen *screen, int kind, int pause_active, int bay_open)
+{
+    if (kind != N64C_SCREEN_CONTAINER_NONE || !pause_active || !bay_open || !screen ||
+        screen->backdrop != N64C_BACKDROP_ROCK)
+        return kind;
+    if (screen->pause == N64C_PAUSE_CONFIRM ||
+        (screen->pause == N64C_PAUSE_PAGE && !(screen->needs & N64C_NEEDS_SOLID_BACKDROP)))
+        return N64C_SCREEN_CONTAINER_SPLIT_RAIL;
+    return kind;
+}
+
 #define N64C_PAUSE_PANEL_ZOOM 1.0f /* the pause panel's text stays at its own compact 1x scale inside the pause box */
 
 /* The screen with this owner id, or NULL when the registry does not know it. */

@@ -371,6 +371,10 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
     if (draw->has_frame_box &&
         (!finite_all(draw->frame_box, 4) || !(draw->frame_box[2] > 0.0f) || !(draw->frame_box[3] > 0.0f)))
         return false;
+    if (draw->has_scissor_limit &&
+        (!finite_all(draw->scissor_limit, 4) || !(draw->scissor_limit[2] > draw->scissor_limit[0]) ||
+         !(draw->scissor_limit[3] > draw->scissor_limit[1])))
+        return false;
     if ((draw->model_factor_count && !draw->model_factors) ||
         (draw->projection_factor_count && !draw->projection_factors))
         return false;
@@ -881,17 +885,27 @@ bool R_NativeBuildPasses(R_CommandList *list, R_NativeBuild *build, const R_Nati
             pass.viewport.width = tw;
             pass.viewport.height = th;
         }
-        if (clip.enabled) {
+        if (clip.enabled || draw->has_scissor_limit) {
             /* In double, and cut to the surface's pixel range: a scissor scaled to a very large target must not
              * overflow the signed pixel type, and one outside the surface is clipped by it anyway. A menu preview's box
              * rounds inward: its bay's own art covers the box exactly, so a pixel taken outward shows as a hairline box
-             * around the picture. Every other draw rounds outward so no pixel of it is lost. */
-            const double lo_x = (double)clip.x * sx + fx, lo_y = (double)clip.y * sy + fy;
-            const double hi_x = ((double)clip.x + clip.width) * sx + fx, hi_y = ((double)clip.y + clip.height) * sy + fy;
-            const double x0 = scissor_pixel(framed ? ceil(lo_x) : floor(lo_x)),
-                         y0 = scissor_pixel(framed ? ceil(lo_y) : floor(lo_y));
-            const double x1 = scissor_pixel(framed ? floor(hi_x) : ceil(hi_x)),
-                         y1 = scissor_pixel(framed ? floor(hi_y) : ceil(hi_y));
+             * around the picture. Every other draw rounds outward so no pixel of it is lost. A scissor limit cuts the
+             * scissor first and always rounds inward, so the draw stays strictly inside it. */
+            double lo_x = clip.enabled ? (double)clip.x * sx + fx : (double)fx;
+            double lo_y = clip.enabled ? (double)clip.y * sy + fy : (double)fy;
+            double hi_x = clip.enabled ? ((double)clip.x + clip.width) * sx + fx : (double)fx + fw;
+            double hi_y = clip.enabled ? ((double)clip.y + clip.height) * sy + fy : (double)fy + fh;
+            if (draw->has_scissor_limit) {
+                lo_x = lo_x > draw->scissor_limit[0] ? lo_x : (double)draw->scissor_limit[0];
+                lo_y = lo_y > draw->scissor_limit[1] ? lo_y : (double)draw->scissor_limit[1];
+                hi_x = hi_x < draw->scissor_limit[2] ? hi_x : (double)draw->scissor_limit[2];
+                hi_y = hi_y < draw->scissor_limit[3] ? hi_y : (double)draw->scissor_limit[3];
+            }
+            const bool inward = framed || draw->has_scissor_limit;
+            const double x0 = scissor_pixel(inward ? ceil(lo_x) : floor(lo_x)),
+                         y0 = scissor_pixel(inward ? ceil(lo_y) : floor(lo_y));
+            const double x1 = scissor_pixel(inward ? floor(hi_x) : ceil(hi_x)),
+                         y1 = scissor_pixel(inward ? floor(hi_y) : ceil(hi_y));
             if (!(x1 > x0 && y1 > y0))
                 continue; /* the scissor lies outside the surface, so the draw shows nothing */
             pass.scissor = (R_Scissor){.x = (int32_t)x0, .y = (int32_t)y0, .width = (uint32_t)(x1 - x0),

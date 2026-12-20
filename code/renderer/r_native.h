@@ -107,6 +107,10 @@ typedef struct {
      * default centred 4:3 frame (used by the Container layout to lock 3D preview bays to solved rail cutouts). */
     bool has_frame_box;
     float frame_box[4];
+    /* When has_scissor_limit is set, scissor_limit [x0, y0, x1, y1] in target pixels cuts the draw's scissor, or becomes
+     * its scissor when it has none (a menu 3D preview kept strictly inside the inner bezel of its bay). */
+    bool has_scissor_limit;
+    float scissor_limit[4];
     /* Per draw colour constants for an animated combiner. With override_colors set they replace the material's primitive
      * colour, environment colour and tint for this draw only. They are not part of the material, so a colour that changes
      * every frame registers no new material. Keep the material's own values when the flag is clear. */

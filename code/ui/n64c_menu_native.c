@@ -1020,11 +1020,10 @@ int n64c_menu_container_kind(void)
                screen->backdrop == N64C_BACKDROP_ROCK
                    ? (int)screen->container
                    : N64C_SCREEN_CONTAINER_NONE;
-    /* The Quit and Restart confirmations of a pause session are drawn over the Pause Bay: they take its rails and glass,
-     * the Trial Catalog family, instead of a bare rock page with the bay's art loose behind it. */
-    if (kind == N64C_SCREEN_CONTAINER_NONE && pause_session_active && pause_bay_open && render_menu_context != 0 && screen &&
-        screen->backdrop == N64C_BACKDROP_ROCK && screen->pause == N64C_PAUSE_CONFIRM)
-        kind = N64C_SCREEN_CONTAINER_SPLIT_RAIL;
+    /* What a pause session opens over the Pause Bay (its Quit and Restart confirmations and the cartridge pages) takes the
+     * bay's rails and glass, the Trial Catalog family, instead of a bare rock page with the bay's art loose behind it. */
+    if (render_menu_context != 0)
+        kind = n64c_screen_pause_bay_container(screen, kind, pause_session_active, pause_bay_open);
     pthread_mutex_unlock(&n64c_menu_lock);
     return kind;
 }

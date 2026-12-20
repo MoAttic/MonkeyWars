@@ -212,6 +212,8 @@ static void start(Com_Context *common, const char *user)
                "initialize Enhanced startup");
     Test_Check(Com_CvarRegister(&common->cvars, "g_skipIntro", "0", COM_CVAR_ARCHIVE) != NULL,
                "register an option before loading");
+    Test_Check(Com_CvarRegister(&common->cvars, "g_flyoverRun", "0", COM_CVAR_ARCHIVE) != NULL,
+               "register the flyover option before loading");
     Test_Check(Com_CvarRegister(&common->cvars, "g_language", "en", COM_CVAR_ARCHIVE) != NULL,
                "register the language before loading");
     Test_Check(Com_CvarRegister(&common->cvars, "g_enableAllCheats", "0", COM_CVAR_ARCHIVE) != NULL &&
@@ -296,6 +298,7 @@ static void settings(const char *user)
     Set(data, NativeJson_Bool(true), "game", "enable_all_unlocks", NULL);
     Set(data, NativeJson_Integer(1), "game", "weapon_models", NULL);
     Set(data, NativeJson_Integer(5), "game", "three_player_layout", NULL); /* above CLASSIC: clamped to it */
+    Set(data, NativeJson_Bool(true), "game", "flyover_run", NULL);
     Set(data, Literal("[42,null,{\"mode\":\"new\"}]"), "graphics", "future", NULL);
     Set(data, Literal("{\"curve\":17}"), "bindings", "5_new_device", NULL);
     Set(data, Literal("{\"nested\":[true,\"abc\"]}"), "future_root", NULL);
@@ -310,6 +313,7 @@ static void settings(const char *user)
     expect(&common, "g_skipIntro", "0");
     expect(&common, "g_enableAllCheats", "1");
     expect(&common, "g_enableAllUnlocks", "1");
+    expect(&common, "g_flyoverRun", "1");
     expect(&common, "g_weaponModels", "1");
     expect(&common, "g_threePlayerLayout", "1");
     expect(&common, "escaped", "one\\two\"quoted; // text\nline");
@@ -336,6 +340,7 @@ static void settings(const char *user)
     Test_Check(IsNumber(At(fresh, "audio", "volume", NULL), 1.0) && IsInt(At(fresh, "controls", "deadzone", NULL), 0) &&
                    IsInt(At(fresh, "video", "render_scale", NULL), 200) &&
                    IsBool(At(fresh, "game", "skip_intro", NULL), false) &&
+                   IsBool(At(fresh, "game", "flyover_run", NULL), true) &&
                    IsBool(At(fresh, "game", "enable_all_cheats", NULL), true) &&
                    IsBool(At(fresh, "game", "enable_all_unlocks", NULL), true),
                "update preserves archive across one-run override and validates ranges");

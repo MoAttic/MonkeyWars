@@ -38,6 +38,7 @@ static inline bool register_control_scheme(Com_Cvars *vars) {
 static const char show_fps_cvar[] = "r_showFps";
 static const char hud_cvar[] = "r_hudCorners";
 static const char frag_tag_bug_cvar[] = "g_fragTagBug";
+static const char flyover_run_cvar[] = "g_flyoverRun";
 static const char skip_intro_cvar[] = "g_skipIntro";
 static const char language_cvar[] = "g_language";
 static const char censored_models_cvar[] = "g_censoredModels";
@@ -217,6 +218,8 @@ static inline bool register_native_settings(Com_Cvars *vars) {
         !Com_CvarSetValidator(vars, show_fps_cvar, validate_toggle, NULL) ||
         !Com_CvarRegister(vars, frag_tag_bug_cvar, "0", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, frag_tag_bug_cvar, validate_toggle, NULL) ||
+        !Com_CvarRegister(vars, flyover_run_cvar, "0", COM_CVAR_ARCHIVE) ||
+        !Com_CvarSetValidator(vars, flyover_run_cvar, validate_toggle, NULL) ||
         !Com_CvarRegister(vars, skip_intro_cvar, "0", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, skip_intro_cvar, validate_toggle, NULL) ||
         !Com_CvarRegister(vars, language_cvar, "en", COM_CVAR_ARCHIVE) ||

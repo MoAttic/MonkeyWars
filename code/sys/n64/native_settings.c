@@ -58,6 +58,7 @@ static const Field fields[] = {
     {"in_walkToggle", "controls", "walk_toggle", TYPE_SWITCH, 0, 0},
     {"in_rumble", "controls", "rumble", TYPE_SWITCH, 0, 0},
     {"g_fragTagBug", "game", "frag_tag_bug", TYPE_SWITCH, 0, 0},
+    {"g_flyoverRun", "game", "flyover_run", TYPE_SWITCH, 0, 0},
     {"g_skipIntro", "game", "skip_intro", TYPE_SWITCH, 0, 0},
     {"g_language", "game", "language", TYPE_TEXT, 0, 0},
     {"g_censoredModels", "game", "censored_models", TYPE_SWITCH, 0, 0},

@@ -153,6 +153,7 @@ typedef struct {
     int player_fov[N64C_PLAYER_SLOTS];         /* r_fov1..4: per-player Field of View (0 = ORIGINAL, 60..110 step 5) */
     int player_hud_corners[N64C_PLAYER_SLOTS]; /* r_hudCorners1..4: per-player HUD layout (1 CORNERS, 0 CENTRE) */
     int frag_tag_bug;
+    int flyover_run;     /* g_flyoverRun: 1 keeps the N64 run in place during the arena intro flyover, 0 stands idle */
     int skip_intro;
     int language;        /* g_language: index into the languages present (n64c_languages_set), the menu's text live */
     int censored_models;
@@ -358,7 +359,7 @@ enum { N64C_DO_ASPECT_RATIO = 32, N64C_DO_HUD = 64, N64C_DO_ADVANCED_VIDEO = 1u 
        N64C_DO_ENABLE_ALL_UNLOCKS = 1u << 19, N64C_DO_BASE_VERSION = 1u << 20,
        N64C_DO_BRIGHTNESS = 1u << 21, N64C_DO_OUTPUT = 1u << 22, N64C_DO_WEAPON_MODELS = 1u << 23,
        N64C_DO_THREE_PLAYER_LAYOUT = 1u << 24, N64C_DO_GAME_SETTINGS = 1u << 25,
-       N64C_DO_PLAYER_FOV = 1u << 26 };
+       N64C_DO_PLAYER_FOV = 1u << 26, N64C_DO_FLYOVER_RUN = 1u << 27 };
 /* HIDDEN: no cart pack. NEED_DE: shown locked off, no de cart. AVAILABLE: a de cart is present, the player switches it.
  * BASE: the de cart is the base version, whose models are the censored ones, shown locked on. */
 enum { N64C_CENSORED_HIDDEN = -1, N64C_CENSORED_NEED_DE, N64C_CENSORED_AVAILABLE, N64C_CENSORED_BASE };

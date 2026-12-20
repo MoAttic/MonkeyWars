@@ -288,6 +288,7 @@ static void menu_preferences_persist(void)
         {"ui_enhancedMenus", "1", "0"}, {"r_menuRemasteredLook", "1", "0"},
         {"ui_menuCursor", "1", "0"}, {"r_showFps", "0", "1"},
         {"g_skipIntro", "0", "1"},
+        {"g_flyoverRun", "0", "1"},
         {"g_enableAllCheats", "0", "1"},
         {"g_enableAllUnlocks", "0", "1"},
     };

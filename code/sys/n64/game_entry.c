@@ -205,6 +205,7 @@ static bool read_native_options(const Com_Cvars *vars, N64cOptions *options) {
     static const struct { const char *name; size_t offset; } flags[] = {
         {hud_cvar, offsetof(N64cOptions, hud_corners)},
         {frag_tag_bug_cvar, offsetof(N64cOptions, frag_tag_bug)},
+        {flyover_run_cvar, offsetof(N64cOptions, flyover_run)},
         {skip_intro_cvar, offsetof(N64cOptions, skip_intro)},
         {censored_models_cvar, offsetof(N64cOptions, censored_models)},
         {enhanced_menus_cvar, offsetof(N64cOptions, enhanced_menus)},
@@ -355,7 +356,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         HUD, HUD_P1, HUD_P2, HUD_P3, HUD_P4,
         FRAG_TAG_BUG, LANGUAGE_CHOICE, CENSORED_MODELS, BASE_VERSION, ENHANCED_MENUS, REMASTERED_LOOK,
         MENU_CURSOR, UI_SMOOTH, SHOW_FPS, SKIP_INTRO, ENABLE_ALL_CHEATS, ENABLE_ALL_UNLOCKS, BRIGHTNESS, WEAPON_MODELS,
-        THREE_PLAYER_LAYOUT,
+        THREE_PLAYER_LAYOUT, FLYOVER_RUN,
         FIELDS };
     static const char *const names[FIELDS] = {
         "r_windowWidth", "r_windowHeight", "r_fullscreen", "r_renderScale", CL_ASPECT_RATIO,
@@ -365,7 +366,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         enhanced_menus_cvar,
         remastered_look_cvar, menu_cursor_cvar, ui_smooth_cvar, show_fps_cvar, skip_intro_cvar,
         enable_all_cheats_cvar, enable_all_unlocks_cvar, brightness_cvar, weapon_models_cvar,
-        three_player_layout_cvar,
+        three_player_layout_cvar, flyover_run_cvar,
     };
     char values[FIELDS][COM_VALUE], old[FIELDS][COM_VALUE];
     snprintf(values[WIDTH], COM_VALUE, "%u", requested->display.width);
@@ -398,6 +399,7 @@ static bool request_standard(void *context, const N64cOptions *requested,
         [BRIGHTNESS - HUD] = {requested->brightness, prior.brightness},
         [WEAPON_MODELS - HUD] = {requested->weapon_models, prior.weapon_models},
         [THREE_PLAYER_LAYOUT - HUD] = {requested->three_player_layout, prior.three_player_layout},
+        [FLYOVER_RUN - HUD] = {requested->flyover_run, prior.flyover_run},
     };
     bool native_changed = false;
     for (size_t i = HUD; i < FIELDS; ++i) {

@@ -117,7 +117,18 @@ const uint8_t *n64c_native_console_stroke_rows(unsigned code) {
  * columns apart. */
 static const float k_glyph_share = 0.66f;
 static const float k_advance_share = 0.66f;
-static const float k_pad_share = 0.25f;
+static const float k_pad_share = 0.6f;
+static const float k_divider_color[4] = {1.0f, 0.82f, 0.45f, 0.30f};
+
+/* A thin line across the text area between the last output row and the prompt row. */
+N64cConsoleRect n64c_native_console_divider(const N64cConsoleLayout *lay) {
+    const float y = lay->text.y0 + (float)N64C_CONSOLE_ROWS * lay->row_height;
+    float thick = lay->row_height * 0.06f;
+    if (thick < 1.0f)
+        thick = 1.0f;
+    const float pad = lay->row_height * k_pad_share;
+    return (N64cConsoleRect){lay->text.x0 + pad, y - thick * 0.5f, lay->text.x1 - pad, y + thick * 0.5f};
+}
 
 bool n64c_native_console_text_metrics(const N64cConsoleLayout *lay, int cell_w, int cell_h, N64cConsoleText *out) {
     if (!lay || !out || cell_w <= 0 || cell_h <= 0 || !(lay->row_height > 0.0f))
@@ -178,7 +189,7 @@ size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap) {
 struct N64cNativeConsole {
     uint64_t epoch;
     bool have_epoch;
-    R_MaterialHandle body, rail[2], bar[2];
+    R_MaterialHandle body, line, rail[2], bar[2];
     int strip_w, strip_h;
     int glyph_language;
     R_MaterialHandle glyph[GLYPH_COUNT];
@@ -246,7 +257,9 @@ static bool build_skin(N64cNativeConsole *con) {
                 glass[r * 4 + c] = (uint8_t)(v * 255.0f + 0.5f);
             }
         con->body = material_of(1, GLASS_ROWS, glass);
-        ok = ok && con->body != R_MATERIAL_NONE;
+        const uint8_t white[4] = {255, 255, 255, 255};
+        con->line = material_of(1, 1, white);
+        ok = ok && con->body != R_MATERIAL_NONE && con->line != R_MATERIAL_NONE;
         if (ok) {
             con->strip_w = w[0];
             con->strip_h = h[0];
@@ -262,7 +275,7 @@ static void sync_registry(N64cNativeConsole *con) {
     if (!con->have_epoch || con->epoch != epoch) {
         con->have_epoch = true;
         con->epoch = epoch;
-        con->body = con->rail[0] = con->rail[1] = con->bar[0] = con->bar[1] = R_MATERIAL_NONE;
+        con->line = con->body = con->rail[0] = con->rail[1] = con->bar[0] = con->bar[1] = R_MATERIAL_NONE;
         con->strip_w = con->strip_h = 0;
         memset(con->glyph_built, 0, sizeof con->glyph_built);
     }
@@ -382,7 +395,9 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
         return true; /* the font cache is still cold: the skin shows and the text follows */
     atomic_store(&g_columns, metrics.columns);
 
-    bool ok = true;
+    const N64cConsoleRect divider = n64c_native_console_divider(lay);
+    const R_Quad rule = quad_of(&divider, 0.0f, 0.0f, 1.0f, 1.0f, k_divider_color);
+    bool ok = emit_quads(&rule, 1, con->line, tw, th, sink, user);
     pthread_mutex_lock(&g_lock);
     const size_t length = g_text ? strlen(g_text) : 0;
     R_Quad *quads = length ? malloc(length * sizeof *quads) : NULL;

@@ -94,6 +94,9 @@ typedef struct {
 /* The metrics for a ROM cell of cell_w by cell_h texels (the biggest digit or capital). False for no cell. */
 bool n64c_native_console_text_metrics(const N64cConsoleLayout *lay, int cell_w, int cell_h, N64cConsoleText *out);
 
+/* The thin divider between the output rows and the prompt row, inside the text margins. */
+N64cConsoleRect n64c_native_console_divider(const N64cConsoleLayout *lay);
+
 /* Characters that fit one row of the last frame drawn, 0 before the first. */
 int n64c_native_console_columns(void);
 

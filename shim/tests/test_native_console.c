@@ -134,6 +134,13 @@ static void text_layout(float w, float h, const char *name) {
                   (float)text.columns * text.advance <= text.x1 - text.x0 + 0.01f,
               what);
     }
+    const N64cConsoleRect rule = n64c_native_console_divider(&lay);
+    check(rule.y1 - rule.y0 > 0.0f && rule.y1 - rule.y0 < 0.2f * lay.row_height &&
+              rule.y0 > lay.text.y0 + (float)(N64C_CONSOLE_ROWS - 1) * lay.row_height + text.glyph_h &&
+              rule.y1 < lay.text.y0 + (float)N64C_CONSOLE_ROWS * lay.row_height + text.y_inset,
+          "a thin divider sits between the last output row and the prompt row");
+    check(rule.x0 >= text.x0 - 0.01f && rule.x1 <= text.x1 + 0.01f, "the divider stays inside the text margins");
+    check(text.x0 - lay.text.x0 >= 0.5f * lay.row_height, "the text keeps a clear left margin inside the rail");
     check(!n64c_native_console_text_metrics(&lay, 0, 24, &text) && !n64c_native_console_text_metrics(NULL, 24, 24, &text),
           "no cell or no layout gives no metrics");
 }
@@ -264,7 +271,7 @@ int main(void) {
     check(sliding >= 5, "a frame draws the glass, both rails and the two bars");
     draws = 0;
     check(n64c_native_console_emit(console, 1920.0f, 1080.0f, slide * 4.0, sink, NULL), "the open frame is drawn");
-    check(draws == 5 + 4, "five skin draws and one text draw for each of A, B, ] and the caret");
+    check(draws == 5 + 1 + 4, "five skin draws, the divider, and one text draw for each of A, B, ] and the caret");
     check(n64c_native_console_columns() > 0 && n64c_native_console_columns() < 200, "the row width is reported");
     check(!n64c_native_console_emit(console, 1920.0f, 1080.0f, slide * 5.0, refusing_sink, NULL),
           "a sink that refuses fails the frame");

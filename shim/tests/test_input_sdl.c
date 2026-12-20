@@ -603,6 +603,49 @@ static void mapping(void)
     memset(keyboard, 0, sizeof keyboard);
     n64c_input_stop();
 }
+static int console_is_open_now;
+static int console_open_query(void) { return console_is_open_now; }
+/* While the console is open the polled keyboard reaches neither the pad nor the menu behind it, and a key held across the
+   close stays dead until it is released. */
+static void console_open_blocks_polled_keys(void)
+{
+    const SDL_Scancode held[] = {SDL_SCANCODE_RETURN, SDL_SCANCODE_SPACE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_UP,
+                                 SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_GRAVE};
+    const size_t count = sizeof held / sizeof *held;
+    for (int menu = 0; menu < 2; ++menu) {
+        fresh();
+        CHECK(n64c_input_start(window, 0));
+        if (menu) n64c_menu_context(N64C_MENU_PAUSE, 3);
+        n64c_input_set_console_open(console_open_query);
+        /* The keys really do act with the console shut, so the neutral result below is the console's doing. */
+        keyboard[SDL_SCANCODE_RETURN] = true;
+        CHECK(sample().button != 0);
+        keyboard[SDL_SCANCODE_RETURN] = false;
+        check_neutral(sample());
+        console_is_open_now = 1;
+        for (size_t i = 0; i < count; ++i) keyboard[held[i]] = true;
+        for (int frame = 0; frame < 3; ++frame) check_neutral(sample());
+        for (size_t i = 0; i < count; ++i) {
+            keyboard[held[i]] = false;
+            keyboard[SDL_SCANCODE_RETURN] = true;
+            check_neutral(sample());
+            keyboard[SDL_SCANCODE_RETURN] = false;
+        }
+        /* Held through the close: nothing fires, then a fresh press works. */
+        for (size_t i = 0; i < count; ++i) keyboard[held[i]] = true;
+        check_neutral(sample());
+        console_is_open_now = 0;
+        for (int frame = 0; frame < 3; ++frame) check_neutral(sample());
+        for (size_t i = 0; i < count; ++i) keyboard[held[i]] = false;
+        check_neutral(sample());
+        keyboard[SDL_SCANCODE_RETURN] = true;
+        CHECK(sample().button != 0);
+        keyboard[SDL_SCANCODE_RETURN] = false;
+        n64c_input_set_console_open(NULL);
+        memset(keyboard, 0, sizeof keyboard);
+        n64c_input_stop();
+    }
+}
 static void axes(void)
 {
     CHECK(n64c_input_axis(-32768, 8000) == -80);
@@ -5833,7 +5876,7 @@ static void kbm_peer_ordering_and_lifecycle(void)
 int main(void)
 {
     n64c_cont_reset(NULL);
-    policy(); binds_model(); mapping(); axes(); pad_defaults(); four_ports(); missed_removal_promotes_spare(); keyboard_on_player_four(); virtual_pads(); virtual_hotplug(); virtual_makes(); mouse();
+    policy(); binds_model(); mapping(); console_open_blocks_polled_keys(); axes(); pad_defaults(); four_ports(); missed_removal_promotes_spare(); keyboard_on_player_four(); virtual_pads(); virtual_hotplug(); virtual_makes(); mouse();
     four_mixed_virtual_pads();
     assignment();
     identify();

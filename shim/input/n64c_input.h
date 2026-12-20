@@ -170,6 +170,12 @@ typedef int (*N64cInputConsoleOffer)(const SDL_Event *event);
 void n64c_input_set_console_offer(N64cInputConsoleOffer offer);
 /* Offers an event to the console. Answers nonzero when the console took it. */
 int n64c_input_console_offer(const SDL_Event *event);
+/* Whether the console is open, asked every update. While it answers nonzero the keyboard state the poll reads is never
+ * sampled for the game or the menus: the pads publish neutral, and the keys held meanwhile stay blocked until released
+ * after the console closes. The host installs it (NULL removes it). */
+typedef int (*N64cInputConsoleOpen)(void);
+void n64c_input_set_console_open(N64cInputConsoleOpen query);
+int n64c_input_console_open(void);
 /* Format connected input peripherals (keyboard/mouse, gamepads with player/type/VID:PID). */
 size_t n64c_input_format_peripherals(char *out, size_t cap);
 #ifdef __cplusplus

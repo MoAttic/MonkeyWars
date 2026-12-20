@@ -1150,6 +1150,18 @@ static bool sample_weapon_input(int port, OSContPad *pad, N64cModernInput *moder
 void n64c_input_update(void)
 {
     if (!n64c_in.window) return;
+    if (n64c_input_console_open()) {
+        /* An open console owns the keyboard: nothing polled reaches the game or the menus. Every held key is blocked
+           each frame, so releasing the toggle, Return or Escape after the console closes triggers nothing. */
+        drain_input();
+        for (int p = 0; p < N64C_PLAYERS; ++p) {
+            if (weapon_input[p].active) reset_weapon_input(p);
+            n64c_modern_input_sample(p, (N64cStick){0}, (N64cStick){0}, (N64cMouseLook){0});
+            n64c_input_publish(p, (OSContPad){0}, -1, false);
+        }
+        n64c_input_frame_end();
+        return;
+    }
     n64c_input_rig_tick();
     n64c_input_refresh_keyboard_tuning();
     sync_input_context();

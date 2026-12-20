@@ -721,6 +721,7 @@ static bool console_start_match(void *context, const Com_MatchSpec *spec, char *
                                      : "It starts when the game is on the main menu or Press Any Button.");
     return true;
 }
+static int console_is_open(void) { return n64c_console_is_open(); }
 static void console_install(Com_Context *common) {
     if (!n64c_console_attach(common, console_execute, common)) {
         fprintf(stderr, "console: cannot attach\n");
@@ -729,12 +730,14 @@ static void console_install(Com_Context *common) {
     if (!Com_MatchConsoleInit(&match_console, common, console_start_match, common))
         fprintf(stderr, "console: cannot register the match commands\n");
     n64c_input_set_console_offer(ConsoleInput_Offer);
+    n64c_input_set_console_open(console_is_open);
     n64c_boot_frame_set_console_text(n64c_console_text);
     n64c_boot_frame_set_console_view(n64c_console_set_view);
 }
 static void console_remove(void) {
     n64c_boot_frame_set_console_view(NULL);
     n64c_boot_frame_set_console_text(NULL);
+    n64c_input_set_console_open(NULL);
     n64c_input_set_console_offer(NULL);
     Com_MatchConsoleShutdown(&match_console);
     n64c_console_detach();

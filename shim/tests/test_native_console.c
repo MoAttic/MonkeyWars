@@ -107,7 +107,99 @@ static uint8_t *strip(unsigned index, int *width, int *height) {
     return rgba;
 }
 
+/* Rows of text sit apart, centred, and a row holds enough columns. */
+static void text_layout(float w, float h, const char *name) {
+    char what[96];
+    N64cConsoleLayout lay;
+    N64cConsoleText text;
+    n64c_native_console_layout(w, h, 1.0f, k_aspect, &lay);
+    /* A ROM cell as wide as it is tall, and a very wide one as seen live. */
+    const int cells[2][2] = {{24, 24}, {45, 24}};
+    for (int i = 0; i < 2; ++i) {
+        snprintf(what, sizeof what, "%s: metrics for cell %d", name, i);
+        check(n64c_native_console_text_metrics(&lay, cells[i][0], cells[i][1], &text), what);
+        snprintf(what, sizeof what, "%s: a glyph is shorter than its row and at most 0.70 of it", name);
+        check(text.glyph_h < lay.row_height && text.glyph_h <= 0.70f * lay.row_height, what);
+        snprintf(what, sizeof what, "%s: rows are centred with clear space above and below", name);
+        check(text.y_inset > 0.0f && near(text.y_inset * 2.0f + text.glyph_h, lay.row_height), what);
+        snprintf(what, sizeof what, "%s: consecutive rows leave a gap between glyphs", name);
+        check(text.y_inset * 2.0f >= 0.25f * lay.row_height, what);
+        snprintf(what, sizeof what, "%s: the column pitch is 0.60 to 0.72 of the row", name);
+        check(text.advance >= 0.60f * lay.row_height - 0.001f && text.advance <= 0.72f * lay.row_height + 0.001f, what);
+        snprintf(what, sizeof what, "%s: a ROM glyph never outgrows its column", name);
+        check((float)cells[i][0] * text.scale_x <= text.advance && (float)cells[i][1] * text.scale_y <= text.glyph_h + 0.01f,
+              what);
+        snprintf(what, sizeof what, "%s: padded inside the rails, with at least 60 columns", name);
+        check(text.x0 > lay.text.x0 && text.x1 < lay.text.x1 && text.columns >= 60 &&
+                  (float)text.columns * text.advance <= text.x1 - text.x0 + 0.01f,
+              what);
+    }
+    check(!n64c_native_console_text_metrics(&lay, 0, 24, &text) && !n64c_native_console_text_metrics(NULL, 24, 24, &text),
+          "no cell or no layout gives no metrics");
+}
+
+/* Punctuation never comes from a ROM slot, and each stroke picture is the right one. */
+static void punctuation(void) {
+    for (unsigned code = 0x21; code <= 0x5f; ++code) {
+        const int rom = n64c_native_console_glyph_from_rom(code);
+        const int alnum = (code >= '0' && code <= '9') || (code >= 'A' && code <= 'Z');
+        const uint8_t *rows = n64c_native_console_stroke_rows(code);
+        check(rom == alnum, "only digits and capitals are read from the ROM font");
+        check(rom ? rows == NULL : rows != NULL, "every other character has strokes and no ROM slot");
+        if (rows) {
+            int ink = 0;
+            for (int r = 0; r < N64C_CONSOLE_STROKE_ROWS; ++r) {
+                check((rows[r] & ~0x1f) == 0, "strokes stay inside five columns");
+                ink |= rows[r];
+            }
+            check(ink != 0, "a stroke glyph draws something");
+        }
+    }
+    const char *marks = "/_:=()><";
+    for (const char *a = marks; *a; ++a) {
+        check(!n64c_native_console_glyph_from_rom((unsigned char)*a), "the garbled marks are never read from the ROM");
+        for (const char *b = a + 1; *b; ++b)
+            check(memcmp(n64c_native_console_stroke_rows((unsigned char)*a),
+                         n64c_native_console_stroke_rows((unsigned char)*b), N64C_CONSOLE_STROKE_ROWS) != 0,
+                  "each mark has its own picture");
+    }
+    const uint8_t *under = n64c_native_console_stroke_rows('_');
+    int only_bottom = under[N64C_CONSOLE_STROKE_ROWS - 1] == 0x1f;
+    for (int r = 0; r < N64C_CONSOLE_STROKE_ROWS - 1; ++r)
+        only_bottom = only_bottom && under[r] == 0;
+    check(only_bottom, "'_' is a single bottom line, never '(R)'");
+    const uint8_t *slash = n64c_native_console_stroke_rows('/');
+    int diagonal = 1;
+    for (int r = 1; r < N64C_CONSOLE_STROKE_ROWS - 1; ++r)
+        diagonal = diagonal && slash[r] == (1u << (r - 1));
+    check(diagonal, "'/' is one stroke leaning right, never '*'");
+    const uint8_t *colon = n64c_native_console_stroke_rows(':');
+    const uint8_t *equals = n64c_native_console_stroke_rows('=');
+    check(colon[1] == 0x0c && colon[2] == 0x0c && colon[4] == 0x0c && colon[5] == 0x0c && colon[3] == 0 && colon[0] == 0,
+          "':' is two dots");
+    check(equals[2] == 0x1f && equals[4] == 0x1f && equals[3] == 0 && equals[0] == 0 && equals[6] == 0,
+          "'=' is two bars, never '#'");
+    for (int r = 0; r < N64C_CONSOLE_STROKE_ROWS; ++r) {
+        uint8_t mirrored = 0;
+        for (int c = 0; c < N64C_CONSOLE_STROKE_COLS; ++c)
+            if (n64c_native_console_stroke_rows('(')[r] & (1u << c))
+                mirrored |= (uint8_t)(1u << (N64C_CONSOLE_STROKE_COLS - 1 - c));
+        check(mirrored == n64c_native_console_stroke_rows(')')[r], "'(' is the mirror of ')', never ')' itself");
+        mirrored = 0;
+        for (int c = 0; c < N64C_CONSOLE_STROKE_COLS; ++c)
+            if (n64c_native_console_stroke_rows('<')[r] & (1u << c))
+                mirrored |= (uint8_t)(1u << (N64C_CONSOLE_STROKE_COLS - 1 - c));
+        check(mirrored == n64c_native_console_stroke_rows('>')[r], "'>' is the mirror of '<', never '\"'");
+    }
+    check(n64c_native_console_stroke_rows('(')[3] == 0x08 && n64c_native_console_stroke_rows('>')[3] == 0x01,
+          "'(' opens to the right and '>' points right");
+}
+
 int main(void) {
+    text_layout(1920.0f, 1080.0f, "16:9");
+    text_layout(1024.0f, 768.0f, "4:3");
+    text_layout(2560.0f, 1080.0f, "21:9");
+    punctuation();
     geometry(1024.0f, 768.0f, "4:3");
     geometry(1920.0f, 1080.0f, "16:9");
     geometry(2560.0f, 1080.0f, "21:9");
@@ -143,8 +235,9 @@ int main(void) {
     n64c_native_console_set(true, "AB\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n]A_");
     check(n64c_native_console_wanted(), "an open console is wanted");
     const size_t lacking = n64c_native_console_missing_glyphs(0, missing, sizeof missing);
-    check(lacking == 0x5f - 0x21 + 1 && missing[0] == '!' && missing[lacking - 1] == '_',
-          "an empty font cache lacks every glyph of the range");
+    check(lacking == 36 && missing[0] == '0' && missing[lacking - 1] == 'Z' && !strchr(missing, '_') &&
+              !strchr(missing, '/'),
+          "an empty font cache lacks the digits and capitals, the only ROM glyphs the console reads");
     const uint8_t texels[8] = {0xf0, 0x0f, 0xf0, 0x0f, 0xf0, 0x0f, 0xf0, 0x0f};
     for (unsigned code = 0x21; code <= 0x5f; ++code)
         n64c_native_font_remember(0, code, texels, 4, 4);

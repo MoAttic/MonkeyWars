@@ -71,6 +71,29 @@ bool n64c_native_console_wanted(void);
  * or the console is not wanted. Also tells the console which language its glyphs are read under. */
 size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap);
 
+/* Whether the ROM font is trusted for a character: only the digits and the capitals. The game's font tables send the
+ * other ASCII punctuation to slots that hold different pictures, so the console draws those from its own strokes. */
+bool n64c_native_console_glyph_from_rom(unsigned code);
+
+/* The 5 by 7 strokes of a punctuation character: 7 rows, top first, bit 4 the left column. NULL for a character the
+ * strokes do not draw (the digits, the capitals and anything outside 0x21 to 0x5f). */
+enum { N64C_CONSOLE_STROKE_COLS = 5, N64C_CONSOLE_STROKE_ROWS = 7 };
+const uint8_t *n64c_native_console_stroke_rows(unsigned code);
+
+/* How a row of text sits in the layout. A glyph is at most 0.70 of the row tall, centred in it, so rows never touch. */
+typedef struct {
+    float advance; /* pitch of one column */
+    float glyph_h; /* height of a capital */
+    float scale_x; /* texel to pixel for a ROM glyph, across */
+    float scale_y; /* and down */
+    float x0, x1;  /* where the text starts and ends, inside the rails with padding */
+    float y_inset; /* clear space above and below a capital in its row */
+    int columns;
+} N64cConsoleText;
+
+/* The metrics for a ROM cell of cell_w by cell_h texels (the biggest digit or capital). False for no cell. */
+bool n64c_native_console_text_metrics(const N64cConsoleLayout *lay, int cell_w, int cell_h, N64cConsoleText *out);
+
 /* Characters that fit one row of the last frame drawn, 0 before the first. */
 int n64c_native_console_columns(void);
 

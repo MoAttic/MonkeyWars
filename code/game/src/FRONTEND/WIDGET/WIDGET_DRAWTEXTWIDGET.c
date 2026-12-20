@@ -23,7 +23,6 @@
 #include "ui/n64c_hud.h"
 #include "ui/n64c_textmeasure.h"
 #include "ui/n64c_menu_pointer.h"
-#include "ui/n64c_menu_layout.h"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/GFX.H"
 #if __SIZEOF_POINTER__ > 4

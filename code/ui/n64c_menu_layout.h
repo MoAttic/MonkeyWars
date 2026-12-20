@@ -115,9 +115,6 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
  * pointer test lands on what was drawn. False when the layout is not the nine rect page or nothing of the rect is left. */
 bool n64c_menu_layout_nine_place(const N64cMenuLayout *layout, float ref_w, float ref_h, float rect[4]);
 
-/* The same for a window of window_w by window_h pixels, solving the nine rect page on the spot. */
-bool n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]);
-
 /* Computes the target pixel frame_box [fx, fy, fw, fh] for a 3D menu preview draw (given its cartridge design surface
  * ref_w by ref_h and its cartridge scissor or viewport [x, y, w, h]) so the draw's bay lands inside the solved
  * Container bay rect without distortion or rail overlap. Returns false if the preview has no valid bay. */

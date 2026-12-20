@@ -57,6 +57,9 @@ float n64c_menu_wide_pak_extend_get(void);
  * is not one. On such a page the pointer view is the whole window, so a pointer maps to its window fraction and a widget's
  * bounds are placed by n64c_menu_layout_pak_place before the pointer is tested against them. */
 int n64c_menu_pak_window_get(float *width, float *height);
+/* A rect in the page's reference space (ref_w by ref_h) placed in window pixels by the nine rect page's map, the map the
+ * draws take (n64c_menu_layout.h). Returns 0 when nothing of the rect is left or the window has no area. */
+int n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4]);
 N64cMenuPointer n64c_menu_pointer_map(enum N64cPointerPage page, N64cMenuPointer pointer, int width, int height);
 int n64c_menu_pointer_inside(N64cMenuPointer pointer);
 /* Cursor state machine. The cursor starts hidden. Motion shows it and arms clicks, and pad, dpad, hat or stick input

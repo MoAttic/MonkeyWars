@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Unified menu Container layout & procedural Rev 4 shader tests (code/ui/n64c_menu_layout.c). */
 #include "ui/n64c_menu_layout.h"
+#include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_design.h"
 #include "ui/n64c_shade.h"
 #include "test_check.h"

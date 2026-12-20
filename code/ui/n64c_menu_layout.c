@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Unified menu Container placement and procedural Rev 4 shader textures. See n64c_menu_layout.h. */
 #include "n64c_menu_layout.h"
+#include "n64c_menu_pointer.h"
 #include "n64c_design.h"
 #include "n64c_shade.h"
 #include <math.h>
@@ -432,7 +433,7 @@ bool n64c_menu_layout_nine_place(const N64cMenuLayout *layout, float ref_w, floa
     return place_nine(layout, ref_w, ref_h, rect, NULL);
 }
 
-bool n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4])
+int n64c_menu_layout_pak_place(float window_w, float window_h, float ref_w, float ref_h, float rect[4])
 {
     N64cMenuLayout page;
     return n64c_menu_layout_solve(&page, N64C_SCREEN_CONTAINER_NINE_PAGE, window_w, window_h) &&

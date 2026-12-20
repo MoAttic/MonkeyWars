@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { kUnwritten = 0xDEADBEEFu, kCleared = 0xFF000000u, kPreview = 0xFF00FF00u, kPanel = 0xFF0000FFu };
+static const uint32_t kUnwritten = 0xDEADBEEFu, kCleared = 0xFF000000u, kPreview = 0xFF00FF00u, kPanel = 0xFF0000FFu;
 
 /* Runs the frame the way the backend does: resolve each pass, clear on load, fill the pass rectangle. */
 static void run_frame(const R_Pass *passes, size_t count, uint32_t w, uint32_t h, uint32_t *target,

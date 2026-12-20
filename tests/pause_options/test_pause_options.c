@@ -24,6 +24,7 @@ extern s32 Frontend_ConsumeTabOptionsEvent(void);
 extern void Menu_SetFocusedElement(s32 id);
 extern s32 Menu_UpdateSoundOptionsScreen(void);
 extern void Menu_SyncDrawViewportBounds(void);
+void Menu_DrawPauseBayModel(void) {}
 
 Shared_MenuReply g_selectionMessageReply;
 s32 g_selectionMessageStage;

@@ -220,7 +220,7 @@ static void test_script(void)
     CHECK(results != NULL, "results scenario");
     HarnessScript script;
     HarnessPad pads[HARNESS_PADS];
-    FakeGame game = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1}, .row = 1};
+    FakeGame game = {.view = {.owner = HARNESS_OWNER_MAIN_MENU, .match = 0, .level = -1}, .row = 1};
     harness_script_begin(&script, results);
     int starts_in_match = 0;
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
@@ -237,7 +237,7 @@ static void test_script(void)
     CHECK(script.traced >= 5, "trace %zu", script.traced);
 
     /* A screen that never comes is a failure naming the step, not a hang. */
-    FakeGame stuck = {.view = {HARNESS_OWNER_NONE, 0, -1}, .row = 1};
+    FakeGame stuck = {.view = {.owner = HARNESS_OWNER_NONE, .match = 0, .level = -1}, .row = 1};
     harness_script_begin(&script, results);
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) harness_script_poll(&script, &stuck.view, pads);
     CHECK(script.status == HARNESS_FAILED && strstr(script.failure, "step 1") && strstr(script.failure, "timed out"),
@@ -245,7 +245,7 @@ static void test_script(void)
 
     /* A measured window raises the flag only while it lasts, and a demo is measured on neutral pads. */
     const HarnessScenario *demo = harness_scenario_find("demo-4bot-hopeless");
-    FakeGame title = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1}, .row = 1};
+    FakeGame title = {.view = {.owner = HARNESS_OWNER_MAIN_MENU, .match = 0, .level = -1}, .row = 1};
     harness_script_begin(&script, demo);
     int measured = 0, pressed = 0;
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
@@ -431,7 +431,7 @@ static void test_pause_screen_size(void)
     HarnessPad pads[HARNESS_PADS];
 
     /* A game that restores the match's video mode passes, through the tabbed options, a resume and a third pause. */
-    FakePause sound = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 284, 222}};
+    FakePause sound = {.view = {.owner = HARNESS_OWNER_MAIN_MENU, .match = 0, .level = -1, .screen_w = 284, .screen_h = 222}};
     harness_script_begin(&script, pause);
     int measured_polls = 0, measured_owner = -1;
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
@@ -452,7 +452,7 @@ static void test_pause_screen_size(void)
     CHECK(script.marked_w == 480 && script.marked_h == 360, "marked %dx%d", script.marked_w, script.marked_h);
 
     /* A game that leaves the small mode behind fails on the Pause Menu it returns to, and the failure names both sizes. */
-    FakePause leaky = {.view = {HARNESS_OWNER_MAIN_MENU, 0, -1, 284, 222}, .leaks = 1};
+    FakePause leaky = {.view = {.owner = HARNESS_OWNER_MAIN_MENU, .match = 0, .level = -1, .screen_w = 284, .screen_h = 222}, .leaks = 1};
     harness_script_begin(&script, pause);
     for (int i = 0; i < 100000 && script.status == HARNESS_RUNNING; ++i) {
         harness_script_poll(&script, &leaky.view, pads);

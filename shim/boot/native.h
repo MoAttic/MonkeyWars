@@ -13,6 +13,16 @@
 /* Variadic values always follow the native compiler ABI, including targets
  * whose va_list is a record rather than a byte pointer. */
 #include <stdarg.h>
+#if defined(__clang__)
+/* Translated N64 decomp C89 units rely on struct-offset indexing, sign-mixed char pointers, and cast expression statements. */
+#pragma clang diagnostic ignored "-Wunused-value"
+#pragma clang diagnostic ignored "-Warray-bounds"
+#pragma clang diagnostic ignored "-Wpointer-sign"
+#pragma clang diagnostic ignored "-Wstring-plus-int"
+#pragma clang diagnostic ignored "-Wshift-negative-value"
+#pragma clang diagnostic ignored "-Wtautological-compare"
+#pragma clang diagnostic ignored "-Wparentheses-equality"
+#endif
 /* A game record keeps a pointer as a 32 bit guest word. Where a pointer is 32 bits wide the word is the pointer, and
  * every macro below is the plain cast or member the source always had, so a 32 bit object does not change. On a 64 bit
  * host the casts are the checked conversions of shim/n64c_memory.h: a word outside RDRAM gives NULL, a host object
@@ -25,15 +35,6 @@
  *   GUEST_PAD(size)             the padding that reaches a recorded offset
  *   GUEST_LAYOUT(check)         a size or offset check that states the 32 bit layout */
 #if __SIZEOF_POINTER__ > 4
-#if defined(__clang__)
-/* Generated 64-bit guest pointer rewrites and N64 decomp struct-offset indexing in guest64 unit tests. */
-#pragma clang diagnostic ignored "-Wunused-value"
-#pragma clang diagnostic ignored "-Warray-bounds"
-#pragma clang diagnostic ignored "-Wstring-plus-int"
-#pragma clang diagnostic ignored "-Wshift-negative-value"
-#pragma clang diagnostic ignored "-Wtautological-compare"
-#pragma clang diagnostic ignored "-Wparentheses-equality"
-#endif
 #ifndef N64C_GUEST_PTR_TYPE_DEFINED
 #define N64C_GUEST_PTR_TYPE_DEFINED
 typedef struct N64cGuestPtr {

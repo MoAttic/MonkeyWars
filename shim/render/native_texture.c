@@ -75,8 +75,8 @@ R_TextureHandle n64c_native_resolve_texture(void *user, const N64cExtractTex *t,
         const uint32_t lrs = t->size_w1 >> 12 & 0xFFFu, lrt = t->size_w1 & 0xFFFu;
         if (lrs < uls || lrt < ult)
             return R_TEXTURE_NONE;
-        w = ((lrs - uls) >> 2) + 1u;
-        h = ((lrt - ult) >> 2) + 1u;
+        w = n64c_extract_tile_extent(((lrs - uls) >> 2) + 1u, masks, t->tile_w1 >> 8 & 3u);
+        h = n64c_extract_tile_extent(((lrt - ult) >> 2) + 1u, maskt, t->tile_w1 >> 18 & 3u);
     } else if (masks && maskt) {
         w = 1u << masks;
         h = 1u << maskt;

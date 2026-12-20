@@ -23,13 +23,18 @@ enum {
     GEO_TEXGEN = 0x40000, GEO_TEXGEN_LINEAR = 0x80000
 };
 enum { MTX_PUSH = 1, MTX_LOAD = 2, MTX_PROJECTION = 4 };
+/* A vertex texture coordinate is s10.5: this many units make one texel. */
+enum { ST_FRACTION_BITS = 5 };
+#define ST_TEXEL_UNITS ((float)(1u << ST_FRACTION_BITS))
 enum { OML_Z_CMP = 0x10, OML_Z_UPD = 0x20, OML_ZMODE_SHIFT = 10, OML_ZMODE = 0xC00, OML_FORCE_BL = 0x4000 };
 
 typedef float M4[4][4];
 
 typedef struct {
     int16_t pos[3];
-    int16_t uv[2];
+    /* The texture coordinates after the G_TEXTURE scale in force when the vertex loaded, in the s10.5 units of the
+     * vertex. The RSP scales them in its vertex transform, so a later G_TEXTURE leaves a loaded vertex as it was. */
+    float st[2];
     uint8_t rgba[4];
     uint8_t fog;      /* the fog factor the RSP stores in the alpha of a vertex loaded under G_FOG */
     bool fog_known;   /* the matrices were known when the vertex loaded, so fog holds */
@@ -94,7 +99,6 @@ typedef struct {
     uint32_t vw, vh; /* the viewport box in the same quarter pixels */
     R_TextureHandle texture;
     uint32_t tile_w1;
-    float scale_s, scale_t;
     float model[16], projection[16];
     uint32_t fade_rgba;           /* the fade overlay's colour and factor, zero when the draw has none */
     R_TextureHandle fade_texture; /* the overlay's texture: the source image with white rgb */
@@ -1190,8 +1194,6 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     }
     key.texture = texture;
     key.tile_w1 = textured ? e->tile_w1[tile] : 0;
-    key.scale_s = (float)e->tex_scale_s / 65536.0f;
-    key.scale_t = (float)e->tex_scale_t / 65536.0f;
     if (comb.fade) {
         key.fade_rgba = comb.fade_rgba;
         key.fade_texture = fade_texture;
@@ -1294,14 +1296,10 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
         /* Quirk (old N64 and Fast3D emulation, carried for parity): the interpreter adds half a texel to the coordinates
          * of a triangle whose list asks for a linear filter. */
         const float half = (key.other_h >> 12 & 3u) ? 0.5f : 0.0f;
-        if (texgen) {
-            /* Generated coordinates already carry the texture scale, in the units of a loaded vertex. */
-            v->uv[0] = ((float)s->tg_s / 32.0f * shift_s - uls + half) / (float)tex_w;
-            v->uv[1] = ((float)s->tg_t / 32.0f * shift_t - ult + half) / (float)tex_h;
-        } else {
-            v->uv[0] = ((float)s->uv[0] / 32.0f * key.scale_s * shift_s - uls + half) / (float)tex_w;
-            v->uv[1] = ((float)s->uv[1] / 32.0f * key.scale_t * shift_t - ult + half) / (float)tex_h;
-        }
+        /* Generated and loaded coordinates both carry the texture scale already, in the s10.5 units of a vertex. */
+        const float st_s = texgen ? (float)s->tg_s : s->st[0], st_t = texgen ? (float)s->tg_t : s->st[1];
+        v->uv[0] = (st_s / ST_TEXEL_UNITS * shift_s - uls + half) / (float)tex_w;
+        v->uv[1] = (st_t / ST_TEXEL_UNITS * shift_t - ult + half) / (float)tex_h;
         if (comb.fade) {
             /* (CONST - C) * a + C is C * (1 - a) + CONST * a. The first pass draws C scaled by 1 - a. The overlay adds the
              * constant at weight a, times the vertex alpha when the blender is on, since the blender then weighs the
@@ -1570,8 +1568,8 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
                 s->pos[0] = f[0];
                 s->pos[1] = f[1];
                 s->pos[2] = f[2];
-                s->uv[0] = f[4];
-                s->uv[1] = f[5];
+                s->st[0] = n64c_extract_scaled_st(f[4], e->tex_scale_s);
+                s->st[1] = n64c_extract_scaled_st(f[5], e->tex_scale_t);
                 memcpy(s->rgba, rec + k * 16 + 12, 4);
                 s->has_normal = false;
                 s->loaded = true;
@@ -1620,8 +1618,9 @@ static bool extract(const uintptr_t *pairs, size_t count, const N64cExtractHooks
              * slot that is not loaded, and a load replaces the coordinates, so there is nothing to take. */
             if (!e->slots[slot].loaded)
                 break;
-            e->slots[slot].uv[0] = (int16_t)(w1 >> 16);
-            e->slots[slot].uv[1] = (int16_t)(w1 & 0xFFFFu);
+            /* G_MWO_POINT_ST writes the coordinates the transform would have made, so they are already scaled. */
+            e->slots[slot].st[0] = (float)(int16_t)(w1 >> 16);
+            e->slots[slot].st[1] = (float)(int16_t)(w1 & 0xFFFFu);
             break;
         }
         case OP_TRI1:

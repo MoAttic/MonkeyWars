@@ -30,6 +30,31 @@ extern "C" {
  * A G_DL call runs the callee with the caller's state and comes back, a branch does not (a room that calls its parts).
  * Nothing here has a fixed count. The RSP's 32 vertex slots are the hardware's, not a limit of ours. */
 
+/* The G_TEXTURE scale is 0.16 fixed point: one is this many units. */
+#define N64C_EXTRACT_TEXSCALE_ONE 65536.0
+
+/* A vertex texture coordinate as the RSP's vertex transform leaves it: times the G_TEXTURE scale in force when the vertex
+ * loads, in the same s10.5 units, kept with its fraction. A G_TEXTURE that comes after the load leaves the loaded
+ * coordinate as it is, so a viewmodel that loads its vertices and then changes the scale for one part draws every part
+ * on the scale its vertices loaded under. */
+static inline float n64c_extract_scaled_st(int16_t st, uint32_t scale)
+{
+    return (float)((double)st * (double)scale / N64C_EXTRACT_TEXSCALE_ONE);
+}
+
+/* The texels a tile shows along one axis before the sampler repeats. The RDP wraps a coordinate by the tile mask, so a
+ * repeating or mirrored tile whose G_SETTILESIZE box is wider than 2 to the mask repeats every 2 to the mask texels: the
+ * image is that period, and reading the whole box would walk past the loaded row into the next one. A box no wider than
+ * the period is read whole. A clamped tile, or one with mask 0, holds its edge and shows the box. box is in texels. */
+static inline uint32_t n64c_extract_tile_extent(uint32_t box, uint32_t mask, uint32_t cm)
+{
+    enum { CM_CLAMP = 2u };
+    if (mask == 0u || (cm & CM_CLAMP) != 0u)
+        return box;
+    const uint32_t period = 1u << mask;
+    return box < period ? box : period;
+}
+
 /* What the render tile points at when a triangle run draws. The resolver turns it into pixels. */
 typedef struct {
     uint32_t tile_w0, tile_w1;          /* G_SETTILE of the render tile */

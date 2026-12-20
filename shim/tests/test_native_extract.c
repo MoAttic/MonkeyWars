@@ -367,6 +367,78 @@ static void production_resolver_decodes_the_formats(void)
     check(resolve_image(2, 1, 1, index8, NULL, 0, &w2, &h2) == R_TEXTURE_NONE, "CI with no palette is refused");
 }
 
+/* G_TEXTURE scale words: one half and (almost) one in 0.16 fixed point. */
+enum { TEXSCALE_HALF = 0x8000u, TEXSCALE_ONE = 0xFFFFu };
+#define TEXTURE_CMD(scale) (0xD7000000u | 1u), ((uintptr_t)(scale) << 16 | (scale))
+
+/* The RSP scales texture coordinates when a vertex loads. A viewmodel loads its vertices under one G_TEXTURE and may set
+ * another before a triangle: the triangle reads the scale its vertices loaded under, not the one in force when it draws.
+ * Vertex 1 sits at s 256 (8 texels) on the 8 texel image, so scale one gives u 1.0 and scale one half gives u 0.5. */
+static void texture_scale_applies_at_vertex_load(void)
+{
+    int32_t proj[16], mv[16];
+    unsigned char verts[48];
+    List l = {0};
+    N64cExtractHooks hooks = {resolver, NULL, 0, 0, NULL};
+    N64cExtractMesh mesh;
+    fixed_identity(proj, 0.0f);
+    fixed_identity(mv, 0.0f);
+    vertex(verts, 0, 0, 0, 0, 0, 255, 255, 255, 255);
+    vertex(verts + 16, 10, 0, 0, 256, 0, 255, 255, 255, 255);
+    vertex(verts + 32, 0, 10, 0, 0, 256, 255, 255, 255, 255);
+    emit(&l, MTX(MTX_PROJECTION_LOAD), (uintptr_t)proj);
+    emit(&l, MTX(MTX_MODELVIEW_LOAD), (uintptr_t)mv);
+    state(&l, GEO_Z_SHADE_CULL_BACK, 0xFC121824u, 0xFF33FFFFu);
+    emit(&l, 0xF5000000u, 0);
+    emit(&l, 0xF3000000u, 0);
+    emit(&l, TEXTURE_CMD(TEXSCALE_HALF));
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts);
+    emit(&l, TEXTURE_CMD(TEXSCALE_ONE)); /* a later scale: the loaded vertices keep the half */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0x01000000u | 3u << 12 | 3u << 1, (uintptr_t)verts); /* loaded again under scale one */
+    emit(&l, 0x05000000u | 2u << 8 | 4u, 0);
+    emit(&l, 0xDF000000u, 0);
+    refused_op = 0;
+    check(n64c_extract_mesh(l.words, l.count, &hooks, &mesh, &refused_op), "a list that changes the scale extracts");
+    const R_NativeDraw *d = mesh.count ? mesh.draws[0] : NULL;
+    check(d && d->vertex_count == 6, "a scale change alone does not split the draw");
+    if (d && d->vertex_count == 6) {
+        check(fabsf(d->vertices[1].uv[0] - 0.5f) < 0.001f && fabsf(d->vertices[2].uv[1] - 0.5f) < 0.001f,
+              "vertices loaded under scale one half keep it after a later G_TEXTURE");
+        check(fabsf(d->vertices[4].uv[0] - 1.0f) < 0.001f && fabsf(d->vertices[5].uv[1] - 1.0f) < 0.001f,
+              "vertices loaded under scale one take it");
+    }
+    n64c_extract_mesh_free(&mesh);
+    check(n64c_extract_scaled_st(256, TEXSCALE_HALF) == 128.0f, "the scaled coordinate keeps the s10.5 units");
+    check(n64c_extract_scaled_st(-256, TEXSCALE_HALF) == -128.0f, "a negative coordinate scales by the same factor");
+}
+
+/* The image a tile shows along one axis. A repeating or mirrored tile repeats every 2 to the mask texels, so a box wider
+ * than that is cut to the period. A clamped tile or one with mask 0 shows its box. */
+static void tile_extent_follows_the_mask(void)
+{
+    enum { CM_WRAP = 0u, CM_MIRROR = 1u, CM_CLAMP = 2u, MASK_32 = 5u, MASK_NONE = 0u };
+    check(n64c_extract_tile_extent(64, MASK_32, CM_WRAP) == 32u, "a 64 texel box with mask 5 repeats every 32");
+    check(n64c_extract_tile_extent(64, MASK_32, CM_MIRROR) == 32u, "a mirrored tile has the same period");
+    check(n64c_extract_tile_extent(32, MASK_32, CM_WRAP) == 32u, "a box equal to the period is the period");
+    check(n64c_extract_tile_extent(16, MASK_32, CM_WRAP) == 16u, "a box narrower than the period is read whole");
+    check(n64c_extract_tile_extent(64, MASK_32, CM_CLAMP) == 64u, "a clamped tile shows its box");
+    check(n64c_extract_tile_extent(64, MASK_NONE, CM_WRAP) == 64u, "mask 0 shows the box");
+
+    /* The resolver decodes the period: a 4 texel wide RGBA16 box on a tile with mask 1 is 2 texels wide. */
+    static const uint8_t row[16] = {0xFF, 0xFF, 0, 1, 0xFF, 0xFF, 0, 1, 0xFF, 0xFF, 0, 1, 0xFF, 0xFF, 0, 1};
+    N64cExtractTex t = {0};
+    uint32_t w = 0, h = 0;
+    t.tile_w0 = 0u << 21 | 2u << 19 | 1u << 9;
+    t.tile_w1 = 1u << 4;                /* masks 1, wrap */
+    t.size_w1 = 12u << 12 | 0u;         /* lrs 3 texels (quarter texels 12), lrt 0: a 4 by 1 box */
+    t.load_w0 = 0xF3000000u;
+    t.timg_ptr = (uintptr_t)row;
+    t.timg_w0 = 0xFD000000u | 2u << 19;
+    check(n64c_native_resolve_texture(NULL, &t, &w, &h) != R_TEXTURE_NONE && w == 2u && h == 1u,
+          "the resolver decodes the mask period of a box wider than it");
+}
+
 /* A tile load takes a window of the image, and the render tile's upper left is the window's first texel: the RDP takes
  * it off every coordinate. A tile that starts at texel 2, 1 of the image shows the image from 2, 1 (not from 4, 2). */
 static void tile_load_window_starts_at_the_load_origin(void)
@@ -1230,6 +1302,8 @@ int main(void)
     textured_triangle_asks_the_resolver();
     modify_vertex_sets_texture_coordinates();
     tile_shift_scales_the_coordinates();
+    texture_scale_applies_at_vertex_load();
+    tile_extent_follows_the_mask();
     unresolved_light_record_is_skipped();
     production_resolver_decodes_the_formats();
     tile_load_window_starts_at_the_load_origin();

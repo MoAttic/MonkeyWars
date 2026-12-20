@@ -111,7 +111,7 @@ void n64c_boot_frame_set_telemetry(const N64cCrashTelemetryHooks *hooks);
  * update is called once a poll while the window is shown, pause and resume when the window leaves and returns to the
  * front, and stop as the window closes. Any of them may be NULL. Before n64c_boot_frame_start. NULL removes them. */
 typedef struct {
-    int (*start)(int headless);
+    int (*start)(void *window,int headless);
     void (*stop)(void);
     void (*event)(const void *event);
     void (*update)(void);

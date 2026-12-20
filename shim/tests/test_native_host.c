@@ -52,6 +52,8 @@ int main(void) {
     check(host != NULL && host_fake.inits == 1, "the host opens the platform once");
     if (!host)
         return EXIT_FAILURE;
+    check(n64c_native_host_window(host) == NULL && n64c_native_host_window(NULL) == NULL,
+          "a headless host has no window and no host has none");
     uint32_t w = 0, h = 0;
     n64c_native_host_target(host, &w, &h);
     check(w == 640 && h == 480, "the target is the platform's");
@@ -226,6 +228,15 @@ int main(void) {
     bare.set_world_smooth = NULL;
     bare.set_window_mode = NULL;
     bare.set_event_hook = NULL;
+    bare.window = NULL;
+    const N64cNativeHostConfig live_config = {.application_id = "native-host-test", .window_title = "test", .width = 640,
+                                              .height = 480, .headless = false};
+    N64cNativeHost *live = n64c_native_host_open(&host_fake_table, &live_config);
+    check(live != NULL && n64c_native_host_window(live) != NULL, "a live host hands out the platform window");
+    n64c_native_host_close(live);
+    N64cNativeHost *live_bare = n64c_native_host_open(&bare, &live_config);
+    check(live_bare != NULL && n64c_native_host_window(live_bare) == NULL, "a platform with no window op has none");
+    n64c_native_host_close(live_bare);
     N64cNativeHost *plain = n64c_native_host_open(&bare, &config);
     check(plain != NULL, "a platform without the optional ops opens");
     if (plain) {

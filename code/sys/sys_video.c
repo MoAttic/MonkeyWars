@@ -1477,6 +1477,8 @@ bool Sys_VideoSize(uint32_t *width, uint32_t *height) {
     return true;
 }
 
+SDL_Window *Sys_Window(void) { return sys_headless ? NULL : sys_window; }
+
 bool Sys_SetWindowSize(uint32_t width, uint32_t height) {
     if (sys_headless || !sys_window || !width || !height || width > INT32_MAX || height > INT32_MAX)
         return false;

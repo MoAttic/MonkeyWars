@@ -50,6 +50,7 @@ static int host_closed;
 /* The native host stand-in. The frame loop is given this in place of render/native_host.c, so the tests drive frame.c
  * alone. N64cNativeHost is an opaque type: the one host here is the address of renderer. */
 #define HOST ((N64cNativeHost *)&renderer)
+static int opened_headless,fake_window_object;
 const N64cHostSys *n64c_native_host_sys(void) { static const N64cHostSys none; return &none; }
 N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys,const N64cNativeHostConfig *c)
 {
@@ -63,7 +64,21 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys,const N64cNativeHos
     shown=0;
     renderer=1;
     host_closed=0;
+    opened_headless=c->headless;
     return HOST;
+}
+/* The platform window of the stand-in host: a live open has one, a headless open has none. */
+struct SDL_Window *n64c_native_host_window(N64cNativeHost *f)
+{
+    CHECK(f==HOST);
+    return opened_headless ? NULL : (struct SDL_Window *)&fake_window_object;
+}
+static void *input_window;
+static int input_headless=-1,input_starts;
+static int input_start_hook(void *window,int headless)
+{
+    input_window=window;input_headless=headless;input_starts++;
+    return 1;
 }
 static Sys_AudioDeviceHook audio_device_hook;
 void n64c_native_host_close(N64cNativeHost *f) { CHECK(!f || (f==HOST && renderer));renderer=0;audio_device_hook=NULL; }
@@ -1170,6 +1185,27 @@ int main(int argc,char **argv)
     CHECK(render_progress==2); /* a closed window produces no progress */
     n64c_boot_frame_close();CHECK(!tasks[1] && !tasks[2] && !presenter && !renderer);
     CHECK(!audio_device_hook);
+    /* The game's input gets the real window in a live run and none in a headless one: with a NULL window the input never
+     * goes live and every key, mouse, pad and console event is lost. */
+    {
+        const N64cFrameInputHooks hooks={.start=input_start_hook};
+        n64c_boot_frame_set_input(&hooks);
+        window_mode=1;start(0);
+        CHECK(input_starts==1 && input_window==(void *)&fake_window_object && input_headless==0);
+        n64c_boot_frame_close();
+        window_mode=0;start(0);
+        CHECK(input_starts==2 && input_window==NULL && input_headless==1);
+        n64c_boot_frame_close();
+        n64c_boot_frame_host(NULL,NULL,1);
+        window_mode=1;expected_win_w=4;expected_win_h=3;
+        start(0);
+        CHECK(input_starts==3 && input_window==NULL && input_headless==1);
+        n64c_boot_frame_close();
+        expected_win_w=expected_win_h=0;
+        n64c_boot_frame_host(NULL,NULL,0);
+        n64c_boot_frame_set_input(NULL);
+        window_mode=1;
+    }
     start(0);
     CHECK(audio_device_hook!=NULL);
     audio_device_hook(NULL,SYS_AUDIO_DEVICE_ADDED,101);

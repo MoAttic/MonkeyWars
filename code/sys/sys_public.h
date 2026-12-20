@@ -104,6 +104,9 @@ Sys_PresentMode Sys_GetPresentMode(void);
 /* The window's size in pixels, which is the size of the next frame's render target. A caller reads it each frame to
  * build its passes, so nothing is fixed to a resolution. False with no window. */
 bool Sys_VideoSize(uint32_t *width, uint32_t *height);
+/* The platform window the game's input attaches to (cursor grab, text input), or NULL with no window or a headless run. */
+struct SDL_Window;
+struct SDL_Window *Sys_Window(void);
 /* Asks the window for a size in pixels and waits for it to take effect. False when the window refuses. */
 bool Sys_SetWindowSize(uint32_t width, uint32_t height);
 /* The size of the render target in pixels: what Sys_Render draws into and Sys_CaptureFrame reads back. It is the window

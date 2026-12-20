@@ -660,7 +660,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
         return 0;
     }
     if (input_hooks.start) {
-        if (!input_hooks.start(headless)) {
+        if (!input_hooks.start(headless ? NULL : (void *)n64c_native_host_window(frame.host),headless)) {
             fprintf(stderr,"boot-frame: the input did not start\n");
             n64c_boot_frame_close();
             return 0;

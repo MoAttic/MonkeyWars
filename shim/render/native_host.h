@@ -55,6 +55,7 @@ typedef struct N64cHostSys {
     bool (*render)(const R_CommandList *commands);
     /* Optional. */
     bool (*video_size)(uint32_t *width, uint32_t *height); /* the window's size in pixels */
+    struct SDL_Window *(*window)(void);                    /* the platform window, NULL with none or headless */
     bool (*msaa_supported)(uint32_t samples);
     bool (*capture_pending)(void);
     bool (*set_brightness)(int percent);
@@ -163,6 +164,9 @@ bool n64c_native_host_world_smooth(N64cNativeHost *host, int on);
 bool n64c_native_host_window_mode(N64cNativeHost *host, int mode);
 /* Window events as the platform raised them, on its thread. NULL removes the hook. */
 bool n64c_native_host_event_hook(N64cNativeHost *host, N64cHostEventHook hook, void *context);
+/* The platform window the game's input attaches to: NULL for a headless or offscreen run, a platform with no window op, or
+ * no host. */
+struct SDL_Window *n64c_native_host_window(N64cNativeHost *host);
 
 /* The stop screen. The text goes to stderr and is set as the overlay text, which the game draws in its canonical font
  * (native_overlay_text.h), and the last picture drawn is shown again. No font is drawn here. */

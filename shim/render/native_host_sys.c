@@ -89,6 +89,7 @@ const N64cHostSys *n64c_native_host_sys(void) {
         .update_resources = Sys_UpdateRenderResources,
         .render = Sys_Render,
         .video_size = Sys_VideoSize,
+        .window = Sys_Window,
         .msaa_supported = Sys_MsaaSupported,
         .capture_pending = Sys_CapturePending,
         .set_brightness = sys_brightness,

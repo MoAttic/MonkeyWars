@@ -545,6 +545,10 @@ bool n64c_native_host_window_mode(N64cNativeHost *host, int mode) {
     return host && mode >= 0 && mode <= 2 && host->sys.set_window_mode && host->sys.set_window_mode(mode);
 }
 
+struct SDL_Window *n64c_native_host_window(N64cNativeHost *host) {
+    return host && host->sys.window ? host->sys.window() : NULL;
+}
+
 bool n64c_native_host_event_hook(N64cNativeHost *host, N64cHostEventHook hook, void *context) {
     if (!host || !host->sys.set_event_hook)
         return false;

@@ -617,7 +617,7 @@ static bool world_replaced(const InstWorldRange *ranges,size_t count,u32 rom)
 }
 
 /* The frame loop starts the game's input with the window and feeds it the window's events. */
-static int input_start(int headless) { return n64c_input_start(NULL,headless); }
+static int input_start(void *window,int headless) { return n64c_input_start((SDL_Window *)window,headless); }
 static void input_event(const void *event) { n64c_input_event((const SDL_Event *)event); }
 
 /* The languages of the locale, as the language row lists them: the codes the g_language setting holds and their names. */

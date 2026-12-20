@@ -17,7 +17,8 @@ typedef struct {
     int brightness_calls, filter_calls, smooth_calls, window_mode_calls, event_hook_sets, captures_pending_asked;
     bool quit_next, refuse_init, refuse_render;
     bool capture_pending;
-    uint32_t width, height;         /* the window and, with no render scale, the render target */
+    bool headless;
+    uint32_t width, height;        /* the window and, with no render scale, the render target */
     uint32_t render_w, render_h;    /* nonzero: a render target other than the window */
     uint32_t max_texture;
     uint32_t msaa_ok;               /* the one sample count the platform supports besides 1 */
@@ -39,6 +40,7 @@ static bool fake_init(const Sys_Config *config) {
     ++host_fake.inits;
     if (host_fake.refuse_init)
         return false;
+    host_fake.headless = config->headless;
     host_fake.width = (uint32_t)config->width;
     host_fake.height = (uint32_t)config->height;
     return true;
@@ -142,6 +144,10 @@ static bool fake_video_size(uint32_t *w, uint32_t *h) {
     *h = host_fake.height;
     return host_fake.width != 0;
 }
+static int fake_window_object;
+static struct SDL_Window *fake_window(void) {
+    return host_fake.headless ? NULL : (struct SDL_Window *)&fake_window_object;
+}
 static bool fake_update(const R_Mesh *resources, size_t keep) {
     (void)resources;
     (void)keep;
@@ -211,6 +217,7 @@ static const N64cHostSys host_fake_table FAKE_UNUSED = {
     .update_resources = fake_update,
     .render = fake_render,
     .video_size = fake_video_size,
+    .window = fake_window,
     .msaa_supported = fake_msaa_supported,
     .capture_pending = fake_capture_pending,
     .set_brightness = fake_brightness,

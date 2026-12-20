@@ -56,6 +56,13 @@ typedef struct {
  * patched: it lies on the rail's dark chrome edge and has no outline to remove. */
 int n64c_rail_plate_patches(int owner, N64cRailPatch *out, int cap);
 
+/* The fill of the empty space under the weapon slots: the dark recessed bay colour the Pause Bay's bays have. */
+#define N64C_RAIL_BAY_FILL_RGB 0x00141518u
+
+/* Whether a patch is one flat fill, and its colour 0xRRGGBB when it is. The slot 4 box is the recessed bay fill and not a
+ * light plate, so the empty space below the weapon slots reads as part of the dark bay beside it. */
+int n64c_rail_plate_fill_rgb(int kind, uint32_t *rgb);
+
 /* True when the page draws a prompt cap in a socket. */
 int n64c_rail_plate_has_socket(int owner);
 

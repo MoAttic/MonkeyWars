@@ -355,6 +355,45 @@ static void test_nine_rect_page(void)
     }
 }
 
+/* The Controller Pak page keeps 28 px (at 1080 lines) of room above its first slot, and its centre well is one panel. */
+static void test_pak_top_pad_and_well(void)
+{
+    const float shapes[][2] = {{1920, 1080}, {2560, 1080}, {1440, 1080}, {3840, 2160}, {1280, 720}};
+    for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
+        const float w = shapes[i][0], h = shapes[i][1];
+        N64cMenuLayout l;
+        Test_Check(n64c_menu_layout_solve(&l, N64C_SCREEN_CONTAINER_NINE_PAGE, w, h), "the nine page solves");
+        const float pad = h * 28.0f / 1080.0f;
+        Test_Check(near_f(N64C_MENU_NINE_TOP_PAD * h, pad, 0.01f), "the top pad is 28 px at 1080 lines");
+        /* A checkbox whose top edge is the top row of the wood: placed, its top edge is the pad down from the window's top. */
+        const float wood_top = k_ref_h * N64C_MENU_NINE_WOOD_Y0;
+        float box[4] = {20.0f, wood_top, 32.0f, wood_top + 12.0f};
+        Test_Check(n64c_menu_layout_nine_place(&l, k_ref_w, k_ref_h, box), "the top checkbox places");
+        Test_Check(box[1] >= pad - h * 0.003f && box[1] <= pad + h * 0.003f, "the first slot clears the top edge by the pad");
+        /* The last row of the wood still reaches the window's bottom: the pad squeezes, it does not shift the page off. */
+        const float wood_bottom = k_ref_h * N64C_MENU_NINE_WOOD_Y1;
+        float low[4] = {20.0f, wood_bottom - 12.0f, 32.0f, wood_bottom};
+        Test_Check(n64c_menu_layout_nine_place(&l, k_ref_w, k_ref_h, low) && near_f(low[3], h, h * 0.003f),
+                   "the bottom row of the page keeps the window's bottom");
+        /* One panel fills the well: a rect inside the window that holds the silver frame's whole inner rect, 650 to 1285
+         * across and 222 to 852 down at 1920 by 1080, scaled to the window. */
+        float well[4];
+        Test_Check(n64c_menu_layout_pak_well(&l, well), "the nine page has a centre well");
+        Test_Check(well[0] >= 0.0f && well[1] >= 0.0f && well[2] <= w + 0.01f && well[3] <= h + 0.01f && well[2] > well[0] &&
+                       well[3] > well[1],
+                   "the well panel is inside the window");
+        if (i == 0)
+            Test_Check(well[0] <= 650.0f && well[1] <= 222.0f && well[2] >= 1285.0f && well[3] >= 852.0f,
+                       "the well panel covers the frame's whole inner rect, so no seam of stone is left");
+        Test_Check(near_f((well[0] + well[2]) * 0.5f, w * 0.5f, w * 0.01f), "the well panel is centred across the window");
+    }
+    N64cMenuLayout rail;
+    float none[4];
+    Test_Check(n64c_menu_layout_solve(&rail, N64C_SCREEN_CONTAINER_SPLIT_RAIL, 1920.0f, 1080.0f) &&
+                   !n64c_menu_layout_pak_well(&rail, none),
+               "a rail page has no Controller Pak well");
+}
+
 static bool inside_rect(const float r[4], float x, float y)
 {
     return x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
@@ -499,6 +538,7 @@ int main(void)
     test_near_span_pieces_reach_the_rails();
     test_header_and_footer_bands();
     test_nine_rect_page();
+    test_pak_top_pad_and_well();
     test_pak_page_dynamic_stretch();
     test_player_stats_footer_and_trophy();
     test_procedural_shaders();

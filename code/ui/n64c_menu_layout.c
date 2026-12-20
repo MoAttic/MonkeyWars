@@ -415,7 +415,9 @@ static bool place_nine(const N64cMenuLayout *l, float ref_w, float ref_h, float 
         px[3] = nine_px_y(&m, rect[3]);
     } else {
         const float cx = nine_px_x(&m, (rect[0] + rect[2]) * 0.5f);
-        const float cy = nine_px_y(&m, (rect[1] + rect[3]) * 0.5f);
+        /* Content keeps room above it: the centres are squeezed into the window below the top pad. */
+        const float pad = N64C_MENU_NINE_TOP_PAD * m.th;
+        const float cy = pad + nine_px_y(&m, (rect[1] + rect[3]) * 0.5f) * (m.th - pad) / m.th;
         px[0] = cx - rw * m.s * 0.5f;
         px[2] = cx + rw * m.s * 0.5f;
         px[1] = cy - rh * m.s * 0.5f;
@@ -423,6 +425,17 @@ static bool place_nine(const N64cMenuLayout *l, float ref_w, float ref_h, float 
     }
     const float window[4] = {0.0f, 0.0f, m.tw, m.th};
     return clip_placed(window, px, rect, uv);
+}
+
+bool n64c_menu_layout_pak_well(const N64cMenuLayout *layout, float rect[4])
+{
+    if (!layout || !layout->active || layout->screen_kind != N64C_SCREEN_CONTAINER_NINE_PAGE || !rect)
+        return false;
+    rect[0] = N64C_MENU_PAK_WELL_X0;
+    rect[1] = N64C_MENU_PAK_WELL_Y0;
+    rect[2] = N64C_MENU_PAK_WELL_X1;
+    rect[3] = N64C_MENU_PAK_WELL_Y1;
+    return place_nine(layout, 320.0f, 240.0f, rect, NULL);
 }
 
 bool n64c_menu_layout_nine_place(const N64cMenuLayout *layout, float ref_w, float ref_h, float rect[4])

@@ -832,6 +832,43 @@ static bool preview_apply_container_box(R_NativeDraw *draw, const N64cMenuLayout
     return true;
 }
 
+/* Moves the last count draws of the frame to index at, keeping their order and every other draw's. */
+static void move_last_to(FrameDraws *f, size_t at, size_t count) {
+    if (count == 0 || count > f->count || at > f->count - count)
+        return;
+    const R_NativeDraw *moved[4];
+    if (count > sizeof moved / sizeof *moved)
+        return;
+    memcpy(moved, f->draws + (f->count - count), count * sizeof *moved);
+    memmove(f->draws + at + count, f->draws + at, (f->count - count - at) * sizeof *moved);
+    memcpy(f->draws + at, moved, count * sizeof *moved);
+}
+
+/* The Controller Pak page's centre well: one dark scanline panel over the whole inner rect of the silver frame, laid down
+ * just after the page's rock and so under the strips, the frame and the words. The cartridge's own strips leave two seams
+ * of bare stone there. */
+static bool emit_pak_well(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout, size_t at) {
+    float well[4];
+    if (!n64c_menu_layout_pak_well(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
+        return true;
+    const size_t before = frame->count;
+    static const float wood[4] = {0.22f, 0.175f, 0.10f, 1.0f};
+    static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    const R_MaterialHandle flat = ensure_flat_material(present);
+    R_NativeDraw *base = make_rect_quad(frame, flat, well[0], well[1], well[2], well[3], 0.0f, 0.0f, 1.0f, 1.0f, wood,
+                                        layout->target_w, layout->target_h);
+    if (base && !add_draw(frame, base))
+        return false;
+    if (present->shade.scan_mul != R_MATERIAL_NONE) {
+        R_NativeDraw *lines = make_rect_quad(frame, present->shade.scan_mul, well[0], well[1], well[2], well[3], 0.0f,
+                                             0.0f, 1.0f, 1.0f, white, layout->target_w, layout->target_h);
+        if (lines && !add_draw(frame, lines))
+            return false;
+    }
+    move_last_to(frame, at < before ? at : before, frame->count - before);
+    return true;
+}
+
 /* The metal plate over what the cartridge baked into the left rail art (n64c_rail_plate.h) and the prompt cap of the active
  * input device in the socket. A patch is taken out to whole pixels so no edge of the baked art shows past it. */
 static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout) {
@@ -855,6 +892,24 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
             R_NativeDraw *disc = make_rect_quad(frame, present->shade.disc, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
                                                 1.0f, white, layout->target_w, layout->target_h);
             if (disc && !add_draw(frame, disc))
+                return false;
+            continue;
+        }
+        uint32_t fill_rgb;
+        if (n64c_rail_plate_fill_rgb(patches[i].kind, &fill_rgb)) {
+            /* The empty space under the weapon slots is the dark recessed bay, one flat fill. */
+            float px[4];
+            const float color[4] = {(float)(fill_rgb >> 16 & 0xffu) / 255.0f, (float)(fill_rgb >> 8 & 0xffu) / 255.0f,
+                                    (float)(fill_rgb & 0xffu) / 255.0f, 1.0f};
+            const R_MaterialHandle flat = ensure_flat_material(present);
+            n64c_rail_plate_to_pixels(rail, patches[i].rect, px);
+            px[0] = floorf(px[0]);
+            px[1] = floorf(px[1]);
+            px[2] = ceilf(px[2]);
+            px[3] = ceilf(px[3]);
+            R_NativeDraw *bay = make_rect_quad(frame, flat, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f, 1.0f, color,
+                                               layout->target_w, layout->target_h);
+            if (bay && !add_draw(frame, bay))
                 return false;
             continue;
         }
@@ -1157,6 +1212,9 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
         }
     }
+    if (ok && use_container && menu_layout.screen_kind == N64C_SCREEN_CONTAINER_NINE_PAGE &&
+        n64c_menu_presentation().owner == N64C_PAK_PAGE_OWNER)
+        ok = emit_pak_well(present, &frame, &menu_layout, backdrop_end);
     if (ok && use_container)
         ok = emit_rail_plates(present, &frame, &menu_layout);
     if (ok && use_container)

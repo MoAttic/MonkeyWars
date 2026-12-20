@@ -43,6 +43,14 @@ void n64c_rail_plate_socket_disc(int rail, float out[3]) {
     out[2] = SOCKET_R;
 }
 
+int n64c_rail_plate_fill_rgb(int kind, uint32_t *rgb) {
+    if (kind != N64C_RAIL_PATCH_SLOT4_BOX)
+        return 0;
+    if (rgb)
+        *rgb = N64C_RAIL_BAY_FILL_RGB;
+    return 1;
+}
+
 int n64c_rail_plate_has_socket(int owner) {
     return owner == N64C_RAIL_OWNER_TRIAL_CATALOG || owner == N64C_RAIL_OWNER_PLAYER_STATS ||
            owner == N64C_RAIL_OWNER_CHARACTER_SELECT || owner == N64C_RAIL_OWNER_WEAPON_LOADOUT;

@@ -55,6 +55,20 @@ enum {
 #define N64C_MENU_NINE_BAND_TOP 0.23f
 #define N64C_MENU_NINE_BAND_BOTTOM 0.19f
 
+/* The screen owner id of the Controller Pak page (n64c_screens.h). */
+#define N64C_PAK_PAGE_OWNER 19
+
+/* The room the nine rect page keeps above its content, as a share of the window's height (28 px at 1080 lines): a glyph, an
+ * icon or a checkbox is placed this far down from the top of the window and the rest of the page is squeezed into the room
+ * below, so the first slot of the Controller Pak page clears the screen edge. The wood still reaches the edge. */
+#define N64C_MENU_NINE_TOP_PAD (28.0f / 1080.0f)
+/* The inner rect of the Controller Pak page's centre well in the page's 320 by 240 reference, a little past the silver frame's
+ * inner edge so the frame covers the seam: one dark scanline panel fills it from edge to edge. */
+#define N64C_MENU_PAK_WELL_X0 115.0f
+#define N64C_MENU_PAK_WELL_Y0 59.0f
+#define N64C_MENU_PAK_WELL_X1 207.0f
+#define N64C_MENU_PAK_WELL_Y1 177.0f
+
 /* Solved target pixel rects [x0, y0, x1, y1] derived from N64cContainerLayout. */
 typedef struct {
     bool active;
@@ -114,6 +128,9 @@ bool n64c_menu_layout_place_2d(const N64cMenuLayout *layout, int role, bool is_b
 /* The nine rect page's rect in window pixels for a rect in its reference space (the same map the draws take), so a
  * pointer test lands on what was drawn. False when the layout is not the nine rect page or nothing of the rect is left. */
 bool n64c_menu_layout_nine_place(const N64cMenuLayout *layout, float ref_w, float ref_h, float rect[4]);
+
+/* The Controller Pak centre well's inner rect in window pixels: false when the layout is not the nine rect page. */
+bool n64c_menu_layout_pak_well(const N64cMenuLayout *layout, float rect[4]);
 
 /* Computes the target pixel frame_box [fx, fy, fw, fh] for a 3D menu preview draw (given its cartridge design surface
  * ref_w by ref_h and its cartridge scissor or viewport [x, y, w, h]) so the draw's bay lands inside the solved

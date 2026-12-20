@@ -136,6 +136,26 @@ static void test_masks_and_slot4_suppression(void) {
     Test_Check(seen_slot4 && !seen_left, "the empty box is masked and the dark chrome edge on the left is left alone");
 }
 
+/* The empty space under the weapon slots is the dark recessed bay, one flat fill, and no patch is a light plate there. */
+static void test_slot4_is_the_dark_bay(void) {
+    uint32_t rgb = 0;
+    Test_Check(n64c_rail_plate_fill_rgb(N64C_RAIL_PATCH_SLOT4_BOX, &rgb) && rgb == 0x141518u,
+               "the slot 4 box is filled with the dark bay colour 141518");
+    Test_Check(!n64c_rail_plate_fill_rgb(N64C_RAIL_PATCH_SOCKET, &rgb) &&
+                   !n64c_rail_plate_fill_rgb(N64C_RAIL_PATCH_OUTLINE_TOP, &rgb),
+               "the sockets and the outline strips are not the bay fill");
+    {
+        const int r = (int)(rgb >> 16 & 0xffu), g = (int)(rgb >> 8 & 0xffu), b = (int)(rgb & 0xffu);
+        Test_Check(r < 40 && g < 40 && b < 40, "the bay fill is dark: no light grey rectangle is left behind the bust");
+    }
+    N64cRailPatch p[N64C_RAIL_PLATE_PATCH_MAX];
+    const int n = n64c_rail_plate_patches(N64C_RAIL_OWNER_TRIAL_CATALOG, p, N64C_RAIL_PLATE_PATCH_MAX);
+    int fills = 0;
+    for (int i = 0; i < n; ++i)
+        fills += n64c_rail_plate_fill_rgb(p[i].kind, NULL);
+    Test_Check(fills == 1, "the Trial Catalog has exactly one bay fill");
+}
+
 static void test_plate_tiles_are_seamless(void) {
     N64cRailPatch p[N64C_RAIL_PLATE_PATCH_MAX];
     const int n = n64c_rail_plate_patches(N64C_RAIL_OWNER_TRIAL_CATALOG, p, N64C_RAIL_PLATE_PATCH_MAX);
@@ -237,6 +257,7 @@ int main(void) {
     test_cap_fits_the_socket();
     test_socket_disc_matches_the_surround();
     test_masks_and_slot4_suppression();
+    test_slot4_is_the_dark_bay();
     test_plate_tiles_are_seamless();
     test_bust_scissor_stays_inside_the_bezel();
     test_pause_family_is_cohesive();

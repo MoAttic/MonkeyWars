@@ -79,10 +79,10 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define OPEN(button, owner, note) PRESS(P1, button, note), OWNER(owner, note), IDLE(40)
 #define DOWN PRESS(P1, RUNNER_DD, "next row")
 
-/* Quickplay opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
-#define START_QUICKPLAY(note)                                                     \
+/* Quickmatch opens its match notice (screen 25) from the main menu; a press there starts the match, as a player's does. */
+#define START_QUICKMATCH(note)                                                     \
     START_MATCH(note),                                                            \
-    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Quickplay match notice"),            \
+    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Quickmatch match notice"),            \
     IDLE(20),                                                                     \
     PRESS(P1, RUNNER_A, "start the match"),                                      \
     MATCH_ON("match in play")
@@ -100,7 +100,7 @@ static const RunnerStep demo_steps[] = {
 /* A split screen match of the scenario's humans in active combat, from the main menu with no menu wait. */
 static const RunnerStep split_steps[] = {
     TO_MAIN_MENU,
-    START_QUICKPLAY("Quickplay match"),
+    START_QUICKMATCH("Quickmatch match"),
     COMBAT(ALL, 60, "warm up"),
     MEASURE(1, 600),
     END,
@@ -110,7 +110,7 @@ static const RunnerStep split_steps[] = {
  * screens and back to the menu. */
 static const RunnerStep results_steps[] = {
     TO_MAIN_MENU,
-    START_QUICKPLAY("Quickplay match with a time limit"),
+    START_QUICKMATCH("Quickmatch match with a time limit"),
     COMBAT(ALL, 300, "active combat"),
     {RUNNER_STEP_END_ROUND, P1, 0, NATIVE_RUNNER_END_TIME_UP, 0, "the clock runs out"},
     {RUNNER_STEP_COMBAT, ALL, 0, RUNNER_OWNER_RESULTS, LOAD, "until the time up ends the match"},
@@ -118,7 +118,7 @@ static const RunnerStep results_steps[] = {
     IDLE(60),
     PRESS(P1, RUNNER_A, "leave the results"),
     MATCH_OFF("back to the frontend"),
-    OWNER(RUNNER_OWNER_MAIN_MENU, "a Quickplay match returns to the Main Menu"),
+    OWNER(RUNNER_OWNER_MAIN_MENU, "a Quickmatch match returns to the Main Menu"),
     IDLE(60),
     PRESS(P1, RUNNER_DD, "to Multiplayer"),
     PRESS(P1, RUNNER_DD, "to Player Stats"),
@@ -132,12 +132,12 @@ static const RunnerStep results_steps[] = {
 
 /* Pause, resume from the pause menu, pause again into its tabbed options and back, then the confirmation it guards, whose
  * default answer keeps the match. The pause rows are Resume, Options, Next Match (the Skip Map row) and the confirmation,
- * because the Quickplay match is a Quickmatch match and keeps that row. The tabbed options run in the
+ * because the Quickmatch match is a Quickmatch match and keeps that row. The tabbed options run in the
  * frontend's small video mode: the Pause Menu they return to, the match resumed from it and the next pause must all be
  * back at the match's screen size, or the pause panel and the match are drawn blown up. */
 static const RunnerStep pause_steps[] = {
     TO_MAIN_MENU,
-    START_QUICKPLAY("Quickplay match"),
+    START_QUICKMATCH("Quickmatch match"),
     COMBAT(ALL, 300, "active combat"),
     PRESS(P1, RUNNER_START, "pause"),
     OWNER(RUNNER_OWNER_PAUSE_ROOT, "Pause Menu"),
@@ -321,7 +321,7 @@ static const RunnerStep charselect_steps[] = {
 static const RunnerStep cheat_steps[] = {
     TO_MAIN_MENU,
     CHEATS,
-    START_QUICKPLAY("Quickplay match with every cheat on"),
+    START_QUICKMATCH("Quickmatch match with every cheat on"),
     COMBAT(ALL, 1200, "active combat with cheats"),
     END,
 };
@@ -334,7 +334,7 @@ static const RunnerStep menu_steps[] = {
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
-    OPEN(RUNNER_A, RUNNER_OWNER_QUICKPLAY_COUNT, "Quickplay player count"),
+    OPEN(RUNNER_A, RUNNER_OWNER_QUICKMATCH_COUNT, "Quickmatch player count"),
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_COUNT, "Create Match player count"),
@@ -363,14 +363,14 @@ static const RunnerStep menu_steps[] = {
     END,
 };
 
-/* Quickplay seated by console commands: mode, players, then map, which starts the match. Its notice screen takes the press
- * a player's Quickplay takes. The seated match must be the scenario's, and the level the running match shows too. */
-#define CONSOLE_QUICKPLAY(mode_line, players_line, map_line, level)                             \
+/* Quickmatch seated by console commands: mode, players, then map, which starts the match. Its notice screen takes the press
+ * a player's Quickmatch takes. The seated match must be the scenario's, and the level the running match shows too. */
+#define CONSOLE_QUICKMATCH(mode_line, players_line, map_line, level)                             \
     TO_MAIN_MENU,                                                                               \
     CONSOLE(mode_line),                                                                         \
     CONSOLE(players_line),                                                                      \
     CONSOLE(map_line),                                                                          \
-    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Quickplay match notice"),                          \
+    OWNER(RUNNER_OWNER_OPTIONS_TRANSITION, "Quickmatch match notice"),                          \
     IDLE(20),                                                                                   \
     PRESS(P1, RUNNER_A, "start the match"),                                                    \
     MATCH_ON("match in play"),                                                                  \
@@ -379,9 +379,9 @@ static const RunnerStep menu_steps[] = {
     COMBAT(ALL, 60, "warm up"),                                                                 \
     END
 static const RunnerStep console_2p_steps[] = {
-    CONSOLE_QUICKPLAY("mode bloodlust", "players 2", "map hopeless", 27)};
+    CONSOLE_QUICKMATCH("mode bloodlust", "players 2", "map hopeless", 27)};
 static const RunnerStep console_3p_steps[] = {
-    CONSOLE_QUICKPLAY("mode fragtag", "players 3", "map cathedral", 4)};
+    CONSOLE_QUICKMATCH("mode fragtag", "players 3", "map cathedral", 4)};
 /* A demo from the console: no humans, three bots, then map starts it from the main menu with no idle wait. */
 static const RunnerStep console_demo_steps[] = {
     OWNER(RUNNER_OWNER_MAIN_MENU, "Main Menu"),
@@ -398,8 +398,8 @@ static const RunnerStep console_demo_steps[] = {
 #define NO_LIMIT 0
 #define SEATS(a, b, c, d) {a, b, c, d}
 #define ATTRACT(bots, level) {NATIVE_RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
-#define QUICK(humans, level, minutes, chars) {NATIVE_RUNNER_QUICKPLAY, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
-#define QUICK_KIND(humans, level, kind) {NATIVE_RUNNER_QUICKPLAY, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
+#define QUICK(humans, level, minutes, chars) {NATIVE_RUNNER_QUICKMATCH, humans, 4 - (humans), level, 2, minutes, 0, 0, 2, chars, 0, SEATS(-1, -1, -1, -1)}
+#define QUICK_KIND(humans, level, kind) {NATIVE_RUNNER_QUICKMATCH, humans, 4 - (humans), level, kind, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1)}
 
 static const RunnerScenario scenarios[] = {
     /* Default set: the trouble level first, the heaviest load of each player count. */
@@ -417,7 +417,7 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, 33, NO_LIMIT, SEATS(1, 2, 4, 6)), split_steps, "Main Menu, 4 views"},
     {"menus", "Every Menu Screen", "Every frontend screen", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), menu_steps,
-     "Main Menu, Trials, Multiplayer, Quickplay player count, Create Match player count, Player Stats, Options, "
+     "Main Menu, Trials, Multiplayer, Quickmatch player count, Create Match player count, Player Stats, Options, "
      "Video, Sound, Control, Game, Cheats"},
     {"charselect-4p-sweep", "Character Select with 4 Players", "4 players sweeping Character Select", RUNNER_SUITE_MENU, 1, 1, 1,
      QUICK(4, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), charselect_steps,
@@ -453,12 +453,12 @@ static const RunnerScenario scenarios[] = {
      QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(-1, -1, -1, -1)), cheat_steps,
      "every cheat code, random characters, active combat"},
     /* The in game console starts the match: its commands are typed as key events, and the game must seat what they asked for. */
-    {"console-quickplay-2p-hopeless", "Console Quickplay with 2 Players on Hopeless",
+    {"console-quickmatch-2p-hopeless", "Console Quickmatch with 2 Players on Hopeless",
      "mode bloodlust, players 2, map hopeless typed at the console", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK_KIND(2, RUNNER_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, Quickplay notice, 2 views"},
-    {"console-quickplay-3p-cathedral", "Console Quickplay with 3 Players on Cathedral",
+     QUICK_KIND(2, RUNNER_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, Quickmatch notice, 2 views"},
+    {"console-quickmatch-3p-cathedral", "Console Quickmatch with 3 Players on Cathedral",
      "mode fragtag, players 3, map cathedral typed at the console", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK_KIND(3, RUNNER_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, Quickplay notice, 3 views"},
+     QUICK_KIND(3, RUNNER_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, Quickmatch notice, 3 views"},
     {"console-demo-3bot-stronghold", "Console Demo with 3 Bots on Stronghold",
      "players 0, bots 3, map stronghold typed at the console", RUNNER_SUITE_DEMO, 0, 0, 1,
      ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},
@@ -480,12 +480,12 @@ static const RunnerScenario scenarios[] = {
      ATTRACT(4, 8), demo_steps, "attract demo"},
 };
 
-/* ---- Layer 3, permutation: every player count with every level and both Quickplay kinds, built once from the level
+/* ---- Layer 3, permutation: every player count with every level and both Quickmatch kinds, built once from the level
  * list. The id reads match-<humans>p-<level>-<kind>, such as match-2p-hopeless-bloodlust. */
 enum { PERM_KINDS = 2, PERM_PLAYERS = 4, PERM_TOTAL = RUNNER_LEVELS * PERM_KINDS * PERM_PLAYERS, PERM_TEXT = 128 };
 static const RunnerStep perm_steps[] = {
     TO_MAIN_MENU,
-    START_QUICKPLAY("Quickplay match"),
+    START_QUICKMATCH("Quickmatch match"),
     COMBAT(ALL, 120, "active combat"),
     END,
 };
@@ -531,7 +531,7 @@ static void build_permutations(void)
                 s->match = (NativeRunnerMatch)QUICK(humans, level, NO_LIMIT, SEATS(-1, -1, -1, -1));
                 s->match.kind = kind;
                 s->steps = perm_steps;
-                s->covers = "Quickplay match with this player count, mode and level";
+                s->covers = "Quickmatch match with this player count, mode and level";
             }
         }
     }

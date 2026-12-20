@@ -97,7 +97,7 @@ static void players_command(void *context, const Com_Command *command) {
         say(console, "players: %s", err);
         return;
     }
-    /* Quickplay fills the seats the humans leave; a demo keeps its bot count when it is a demo count. */
+    /* Quickmatch fills the seats the humans leave; a demo keeps its bot count when it is a demo count. */
     if (work.players)
         work.bots = COM_MATCH_SEATS - work.players;
     else if (work.bots < COM_MATCH_BOTS_MIN)

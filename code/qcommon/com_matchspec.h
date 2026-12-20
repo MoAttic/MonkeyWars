@@ -26,8 +26,8 @@ enum {
 typedef struct {
     int map;        /* arena id 0..35 */
     int mode;       /* COM_MATCH_MODE_FRAG_TAG or COM_MATCH_MODE_INDIVIDUAL */
-    int players;    /* human seats: 0 is the bots only demo, 1 to 4 a Quickplay match */
-    int bots;       /* demo: 2 to 4. Quickplay: 4 minus players */
+    int players;    /* human seats: 0 is the bots only demo, 1 to 4 a Quickmatch match */
+    int bots;       /* demo: 2 to 4. Quickmatch: 4 minus players */
     int difficulty; /* bot rank 0..4 */
     int minutes;    /* time limit, 0 for none */
     int frag_limit, tag_limit; /* 0 for none */
@@ -74,14 +74,14 @@ bool Com_MatchParseSeats(const char *value, int (*find)(const char *), int *out,
 /* Seat ids as text, "-" for -1: "0,3,8,5". Returns the length, or 0 when it does not fit. */
 size_t Com_MatchSeatsFormat(const int *seats, char *out, size_t capacity);
 
-/* Quickplay with one human on arena 0, Frag Tag, three bots, difficulty 2 and the cartridge's own picks. */
+/* Quickmatch with one human on arena 0, Frag Tag, three bots, difficulty 2 and the cartridge's own picks. */
 void Com_MatchSpecDefault(Com_MatchSpec *spec);
 /* The cartridge's idle demos, index 0..11: bots 2 + index / 4 on the demo level list {0, 3, 27, 1}. False outside. */
 bool Com_MatchSpecDemo(size_t index, Com_MatchSpec *spec);
 int Com_MatchDemoCharacter(int index); /* the demo character list {0, 3, 8, 5}, index 0..3, -1 outside */
 /* Parses one field's text into spec without the cross field rules. False, with the reason in err, and spec unchanged. */
 bool Com_MatchSpecSet(Com_MatchSpec *spec, Com_MatchField field, const char *value, char *err, size_t err_size);
-/* The whole descriptor: every range and the seat rules (a demo seats 2 to 4 bots, Quickplay seats 4 minus players). */
+/* The whole descriptor: every range and the seat rules (a demo seats 2 to 4 bots, Quickmatch seats 4 minus players). */
 bool Com_MatchSpecValidate(const Com_MatchSpec *spec, char *err, size_t err_size);
 /* The one line text form, always every field in one order, so equal specs give equal bytes:
  *   map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=0,3,8,5 weapons=-,-,-,-

@@ -321,9 +321,9 @@ static MockSlider slider, slider_extra; /* the first and the second slider a pag
 static int sliders_made;
 static int blood_color, two_player_layout, controller_mode;
 static int bot_seats[8];
-static int quickplays, quickplay_humans;
-void Frontend_StartQuickplayPlayers(int humans) { ++quickplays; quickplay_humans = humans; }
-void Frontend_StartQuickplay(void) { Frontend_StartQuickplayPlayers(1); }
+static int quickmatchs, quickmatch_humans;
+void Frontend_StartQuickmatchPlayers(int humans) { ++quickmatchs; quickmatch_humans = humans; }
+void Frontend_StartQuickmatch(void) { Frontend_StartQuickmatchPlayers(1); }
 void Frontend_PrepareCustomGame(void) { controller_mode = 0; }
 void Frontend_PrepareOnePlayerTrials(void) { controller_mode = 1; }
 void Frontend_PrepareTwoPlayerTrials(void) { controller_mode = 2; }
@@ -4176,108 +4176,108 @@ static void canonical_back_tests(void)
 static void multiplayer_tests(void)
 {
     stack_is(1, 3, 0, 0, 0);
-    switches = quickplays = quickplay_humans = 0;
+    switches = quickmatchs = quickmatch_humans = 0;
     connected_ports = 1;
     controller_mode = 1;
     NativeOptions_OpenMultiplayer();
-    check(switches == 1 && switch_opened == OPT_PAGE_MULTIPLAYER && !quickplays && controller_mode == 1,
+    check(switches == 1 && switch_opened == OPT_PAGE_MULTIPLAYER && !quickmatchs && controller_mode == 1,
           "opening Multiplayer from the main menu does not start or configure a match");
     open_page(OPT_PAGE_MULTIPLAYER);
     stack_is(2, 3, OPT_PAGE_MULTIPLAYER, 0, 0);
     OptRoot *root = NativeOptions_PageData(owner);
     check(root->focus == on_page(OPT_ROW_ID) && panel_fits(page_of(owner)) &&
-              caption_is(OPT_ROW_ID, "QUICKPLAY", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
+              caption_is(OPT_ROW_ID, "QUICKMATCH", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 1, "CREATE MATCH", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
-          "Multiplayer shows Quickplay, Create Match and Back in order");
+          "Multiplayer shows Quickmatch, Create Match and Back in order");
     focused = 80;
     send(owner, root, EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(returns == 1 && return_to == 3 && switches == 0 && !quickplays && controller_mode == 1,
+    check(returns == 1 && return_to == 3 && switches == 0 && !quickmatchs && controller_mode == 1,
           "Back returns to the main menu without configuring a match");
     close_page(owner);
 
-    /* 1 assigned player: Quickplay launches directly as 1 human plus 3 bots. */
+    /* 1 assigned player: Quickmatch launches directly as 1 human plus 3 bots. */
     open_page(OPT_PAGE_MULTIPLAYER);
     focused = OPT_ROW_ID;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
-    check(quickplays == 0 && switches == 0 && fade.mode == FADE_CLOSING,
-          "Quickplay starts the page's closing fade and does not start the match yet");
+    check(quickmatchs == 0 && switches == 0 && fade.mode == FADE_CLOSING,
+          "Quickmatch starts the page's closing fade and does not start the match yet");
     fade.mode = FADE_CLOSED;
     frame();
-    check(quickplays == 1 && quickplay_humans == 1 && switches == 0 && controller_mode == 1,
-          "Quickplay with 1 assigned input calls only the 1 human match starter once the fade has closed");
+    check(quickmatchs == 1 && quickmatch_humans == 1 && switches == 0 && controller_mode == 1,
+          "Quickmatch with 1 assigned input calls only the 1 human match starter once the fade has closed");
     frame();
-    check(quickplays == 1, "the match starter runs once");
+    check(quickmatchs == 1, "the match starter runs once");
     close_page(owner);
 
-    /* 2 assigned players: Quickplay opens the player count menu listing 1 PLAYER, 2 PLAYERS, GO BACK. */
+    /* 2 assigned players: Quickmatch opens the player count menu listing 1 PLAYER, 2 PLAYERS, GO BACK. */
     connected_ports = 0x3;
-    switches = quickplays = quickplay_humans = 0;
+    switches = quickmatchs = quickmatch_humans = 0;
     open_page(OPT_PAGE_MULTIPLAYER);
     focused = OPT_ROW_ID;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(quickplays == 0 && switches == 1 && switch_opened == OPT_PAGE_QUICKPLAY_PLAYERS,
-          "Quickplay with 2 assigned inputs opens the Quickplay player count menu");
+    check(quickmatchs == 0 && switches == 1 && switch_opened == OPT_PAGE_QUICKMATCH_PLAYERS,
+          "Quickmatch with 2 assigned inputs opens the Quickmatch player count menu");
     close_page(owner);
 
-    stack_is(3, 3, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKPLAY_PLAYERS, 0);
-    open_page(OPT_PAGE_QUICKPLAY_PLAYERS);
+    stack_is(3, 3, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, 0);
+    open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
     root = NativeOptions_PageData(owner);
     check(root->focus == on_page(OPT_ROW_ID) && panel_fits(page_of(owner)) &&
               caption_is(OPT_ROW_ID, "1 PLAYER", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 1, "2 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
-          "Quickplay player count menu with 2 inputs shows 1 PLAYER, 2 PLAYERS and GO BACK");
+          "Quickmatch player count menu with 2 inputs shows 1 PLAYER, 2 PLAYERS and GO BACK");
     focused = OPT_ROW_ID + 1;
     send(owner, root, EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(quickplays == 1 && quickplay_humans == 2 && switches == 0,
+    check(quickmatchs == 1 && quickmatch_humans == 2 && switches == 0,
           "selecting 2 PLAYERS launches a 2 human Quickmatch");
     close_page(owner);
 
-    /* GO BACK from Quickplay player count returns to Multiplayer without starting a match. */
-    open_page(OPT_PAGE_QUICKPLAY_PLAYERS);
+    /* GO BACK from Quickmatch player count returns to Multiplayer without starting a match. */
+    open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
     focused = 80;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(returns == 1 && return_to == OPT_PAGE_MULTIPLAYER && quickplays == 1,
-          "GO BACK on Quickplay player count returns to Multiplayer");
+    check(returns == 1 && return_to == OPT_PAGE_MULTIPLAYER && quickmatchs == 1,
+          "GO BACK on Quickmatch player count returns to Multiplayer");
     close_page(owner);
 
     /* 3 and 4 assigned players: menu lists up to 3 PLAYERS / 4 PLAYERS and launches with H humans. */
     connected_ports = 0x7;
-    open_page(OPT_PAGE_QUICKPLAY_PLAYERS);
+    open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
     check(caption_is(OPT_ROW_ID, "1 PLAYER", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 1, "2 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 2, "3 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
-          "Quickplay player count menu with 3 inputs lists 1 to 3 players and GO BACK");
+          "Quickmatch player count menu with 3 inputs lists 1 to 3 players and GO BACK");
     focused = OPT_ROW_ID + 2;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(quickplays == 2 && quickplay_humans == 3, "selecting 3 PLAYERS launches a 3 human Quickmatch");
+    check(quickmatchs == 2 && quickmatch_humans == 3, "selecting 3 PLAYERS launches a 3 human Quickmatch");
     close_page(owner);
 
     connected_ports = 0xf;
-    open_page(OPT_PAGE_QUICKPLAY_PLAYERS);
+    open_page(OPT_PAGE_QUICKMATCH_PLAYERS);
     check(caption_is(OPT_ROW_ID, "1 PLAYER", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 1, "2 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 2, "3 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(OPT_ROW_ID + 3, "4 PLAYERS", MAIN_PANEL_WIDTH, ALIGN_CENTRE) &&
               caption_is(80, "GO BACK", MAIN_PANEL_WIDTH, ALIGN_CENTRE),
-          "Quickplay player count menu with 4 inputs lists 1 to 4 players and GO BACK");
+          "Quickmatch player count menu with 4 inputs lists 1 to 4 players and GO BACK");
     focused = OPT_ROW_ID + 3;
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(quickplays == 3 && quickplay_humans == 4, "selecting 4 PLAYERS launches a 4 human Quickmatch");
+    check(quickmatchs == 3 && quickmatch_humans == 4, "selecting 4 PLAYERS launches a 4 human Quickmatch");
     close_page(owner);
 
     connected_ports = 1;
@@ -4287,7 +4287,7 @@ static void multiplayer_tests(void)
     send(owner, NativeOptions_PageData(owner), EVENT_ACCEPT);
     fade.mode = FADE_CLOSED;
     frame();
-    check(quickplays == 3 && controller_mode == 0 && switches == 1 && switch_opened == GAME_PAGE_PLAYER_COUNT,
+    check(quickmatchs == 3 && controller_mode == 0 && switches == 1 && switch_opened == GAME_PAGE_PLAYER_COUNT,
           "Create Match configures multiplayer and opens the existing player count screen");
     close_page(owner);
     check(!blocks, "the Multiplayer page releases its nodes");
@@ -5300,7 +5300,7 @@ static void standard_menu_tests(void)
     connected_ports = 0x3;
     static const struct { s32 page; const char *name; int rows; } submenus[] = {
         {OPT_PAGE_TRIALS, "trials", 3}, {OPT_PAGE_MULTIPLAYER, "arcade", 3},
-        {OPT_PAGE_QUICKPLAY_PLAYERS, "quickplay players", 3},
+        {OPT_PAGE_QUICKMATCH_PLAYERS, "quickmatch players", 3},
         {OPT_PAGE_ROOT, "options", 6},
     };
     OptNode *main_panel, *main_pattern;
@@ -5349,7 +5349,7 @@ static void horizontal_centering_tests(void)
 {
     static const s32 pages[] = {
         OPT_PAGE_ROOT, OPT_PAGE_VIDEO, OPT_PAGE_SOUND, OPT_PAGE_SOUND_OUTPUT, OPT_PAGE_GAME, OPT_PAGE_CONTROL,
-        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKPLAY_PLAYERS, OPT_PAGE_TRIALS,
+        OPT_PAGE_CONTROL_ASSIGN, OPT_PAGE_PLAYER_SETTINGS, OPT_PAGE_CONTROL_SETTINGS, OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, OPT_PAGE_TRIALS,
     };
     const int saved_glyph = glyph_width;
     const int test_glyphs[] = {saved_glyph, 7}; /* standard mock width and wide N64 glyph stress */

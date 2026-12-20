@@ -353,8 +353,8 @@ int NativeOptions_GetPauseLoadout(int *portrait_out, int *weapons_out, int max_w
     return 0;
 }
 s32 Control_IsControllerConnected(s32 port) { return port == 0; }
-void Frontend_StartQuickplay(void) {}
-void Frontend_StartQuickplayPlayers(int humans) { (void)humans; }
+void Frontend_StartQuickmatch(void) {}
+void Frontend_StartQuickmatchPlayers(int humans) { (void)humans; }
 void Frontend_PrepareCustomGame(void) {}
 void Frontend_PrepareOnePlayerTrials(void) {}
 void Frontend_PrepareTwoPlayerTrials(void) {}

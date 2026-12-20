@@ -11,10 +11,10 @@ set(runner_default_scenarios
     demo-4bot-hopeless split-1p-hopeless split-2p-hopeless split-3p-hopeless split-4p-hopeless split-4p-stronghold
     menus charselect-4p-sweep match-results-1p trials-1p-win trials-1p-cathedral-preview
     trials-1p-boss-bastille trials-1p-boss-mantid trials-1p-boss-fight trials-1p-boss-talset
-    pause-4p cheats-4p-random console-quickplay-2p-hopeless console-quickplay-3p-cathedral
+    pause-4p cheats-4p-random console-quickmatch-2p-hopeless console-quickmatch-3p-cathedral
     console-demo-3bot-stronghold)
 
-# Layer 3, permutation: every player count with every level and both Quickplay kinds, ids match-<n>p-<level>-<kind>.
+# Layer 3, permutation: every player count with every level and both Quickmatch kinds, ids match-<n>p-<level>-<kind>.
 # test_runner fails when this list and the catalog differ.
 set(runner_level_slugs
     proving-grounds basic-training crossroads grim-retreat cathedral fallout boxed-set dire-straight prey warehouse
@@ -39,8 +39,8 @@ if(NOT TARGET ragewars_runner)
     return()
 endif()
 # Slices of the default scenarios by what they exercise, as CTest labels e2e_menus and e2e_gameplay.
-set(runner_menu_scenarios menus charselect-4p-sweep pause-4p cheats-4p-random console-quickplay-2p-hopeless
-    console-quickplay-3p-cathedral)
+set(runner_menu_scenarios menus charselect-4p-sweep pause-4p cheats-4p-random console-quickmatch-2p-hopeless
+    console-quickmatch-3p-cathedral)
 # Layer 2b, view: a menu run and a split screen match at unusual aspect ratios and at high resolution, as
 # <slug>:<width>x<height>. The picture size comes from the window, so these catch layout and scaling faults.
 set(runner_aspect_views ultrawide:2560x1080 superwide:5120x1440 four-three:1024x768 square:1000x1000 portrait:800x1280

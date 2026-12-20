@@ -190,7 +190,7 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     if (s->match_requested && g->view.owner == RUNNER_OWNER_MAIN_MENU) {
         s->match_requested = 0;
         g->requested = 1;
-        g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION; /* the Quickplay match notice */
+        g->view.owner = RUNNER_OWNER_OPTIONS_TRANSITION; /* the Quickmatch match notice */
     } else if (g->view.owner == RUNNER_OWNER_OPTIONS_TRANSITION && (pressed & RUNNER_A)) {
         g->view.owner = RUNNER_OWNER_NONE;
         g->view.match = 1;
@@ -200,7 +200,7 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
         g->view.match = 0;
         g->view.owner = RUNNER_OWNER_RESULTS;
     }
-    /* A Quickplay match's results return to the main menu, whose third row opens Player Stats. */
+    /* A Quickmatch match's results return to the main menu, whose third row opens Player Stats. */
     if (g->view.owner == RUNNER_OWNER_RESULTS && (pressed & RUNNER_A)) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
         g->row = 1;
@@ -609,7 +609,7 @@ static void test_runner_list(const char *floors_path, int argc, char **ids)
 static void test_seat_weapon(void)
 {
     NativeRunnerMatch quick = {0}, demo = {0};
-    quick.start = NATIVE_RUNNER_QUICKPLAY;
+    quick.start = NATIVE_RUNNER_QUICKMATCH;
     quick.humans = 2;
     demo.start = NATIVE_RUNNER_ATTRACT;
     for (int i = 0; i < NATIVE_RUNNER_SEATS; ++i) quick.loadouts[i] = demo.loadouts[i] = -1;
@@ -619,14 +619,14 @@ static void test_seat_weapon(void)
     for (int s = 0; s < 8; ++s)
         CHECK(NativeRunner_SeatWeapon(&quick, s) == -1 && NativeRunner_SeatWeapon(&demo, s) == -1, "unpinned slot %d", s);
 
-    /* Quickplay: seat 0 pinned to the shotgun (4), human seat 1 pinned, a bot seat never pinned. */
+    /* Quickmatch: seat 0 pinned to the shotgun (4), human seat 1 pinned, a bot seat never pinned. */
     quick.loadouts[0] = 4;
     quick.loadouts[1] = 6;
     quick.loadouts[2] = 9;
     CHECK(NativeRunner_SeatWeapon(&quick, 0) == 4, "human seat 0 holds the shotgun");
     CHECK(NativeRunner_SeatWeapon(&quick, 1) == 6, "human seat 1 is pinned too");
-    CHECK(NativeRunner_SeatWeapon(&quick, 2) == -1, "a quickplay bot seat is not pinned");
-    CHECK(NativeRunner_SeatWeapon(&quick, 5) == -1, "a quickplay slot past the humans is not pinned");
+    CHECK(NativeRunner_SeatWeapon(&quick, 2) == -1, "a quickmatch bot seat is not pinned");
+    CHECK(NativeRunner_SeatWeapon(&quick, 5) == -1, "a quickmatch slot past the humans is not pinned");
     quick.humans = 1;
     CHECK(NativeRunner_SeatWeapon(&quick, 1) == -1, "seat 1 is a bot with one human");
     quick.humans = 6;
@@ -695,7 +695,7 @@ static void test_seeds(void)
     CHECK(!runner_seed_apply(NULL, RUNNER_SEED_BOTS, "3", err, sizeof err), "no match");
 }
 
-/* Layer 3: the ids CMake registers are the catalog's permutation scenarios, in order, each a Quickplay match of one
+/* Layer 3: the ids CMake registers are the catalog's permutation scenarios, in order, each a Quickmatch match of one
  * player count, level and kind, and none in the default set. */
 static void test_permutations(int argc, char **ids)
 {
@@ -716,7 +716,7 @@ static void test_permutations(int argc, char **ids)
         if (!s) continue;
         ++seen;
         CHECK(runner_scenario_layer(s) == RUNNER_LAYER_PERMUTATION && !s->gated, "%s is a permutation", ids[i]);
-        CHECK(s->match.start == NATIVE_RUNNER_QUICKPLAY && s->match.humans >= 1 && s->match.humans <= 4 &&
+        CHECK(s->match.start == NATIVE_RUNNER_QUICKMATCH && s->match.humans >= 1 && s->match.humans <= 4 &&
                   (s->match.kind == 1 || s->match.kind == 2),
               "%s match", ids[i]);
         char want[32];
@@ -783,9 +783,9 @@ static void test_match_spec(void)
     CHECK(Com_MatchSpecParse(&spec, "map=cathedral players=2 bots=2 weapons=minigun,-,shotgun chars=0,3", err, sizeof err),
           "spec text: %s", err);
     NativeMatch_FromSpec(&match, &spec);
-    CHECK(match.start == NATIVE_RUNNER_QUICKPLAY && match.humans == 2 && match.level == RUNNER_LEVEL_CATHEDRAL &&
+    CHECK(match.start == NATIVE_RUNNER_QUICKMATCH && match.humans == 2 && match.level == RUNNER_LEVEL_CATHEDRAL &&
               match.loadouts[0] == 6 && match.loadouts[1] == -1 && match.loadouts[2] == 4 && match.characters[1] == 3,
-          "a Quickplay spec seats a Quickplay match");
+          "a Quickmatch spec seats a Quickmatch match");
     Com_MatchSpec base;
     NativeRunnerMatch seeded;
     Com_MatchSpecDefault(&base);
@@ -807,7 +807,7 @@ static void test_match_spec(void)
           "an invalid spec is refused and queues nothing");
     CHECK(NativeConsole_RequestMatch(&spec, err, sizeof err) && NativeConsole_MatchPending(), "a valid spec queues");
     CHECK(!NativeConsole_TakeMatch(RUNNER_OWNER_PAUSE_ROOT, &taken) && NativeConsole_MatchPending(),
-          "a Quickplay request waits out every screen but the main menu");
+          "a Quickmatch request waits out every screen but the main menu");
     CHECK(!NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
     CHECK(NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
               !NativeConsole_MatchPending() && !NativeConsole_TakeMatch(NATIVE_MATCH_OWNER_MAIN_MENU, &taken),
@@ -835,7 +835,7 @@ static void test_console_steps(void)
         {RUNNER_STEP_SEATED, 1, 0, 0, 50, "seated"},
         {RUNNER_STEP_END, 0, 0, 0, 0, "end"},
     };
-    RunnerScenario scenario = *runner_scenario_find("console-quickplay-3p-cathedral");
+    RunnerScenario scenario = *runner_scenario_find("console-quickmatch-3p-cathedral");
     scenario.steps = steps;
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
@@ -860,7 +860,7 @@ static void test_console_steps(void)
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "seated 2 humans and 2 bots on level 4") &&
               strstr(script.failure, "not 3, 1, 4 and 1"),
           "wrong humans: %s", script.failure);
-    /* The same match passes, and the mode only counts for Quickplay. */
+    /* The same match passes, and the mode only counts for Quickmatch. */
     for (int wrong = 0; wrong < 4; ++wrong) {
         runner_script_begin(&script, &scenario);
         script.step = 2;

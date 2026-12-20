@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Quickplay through screen 25 to the match start. The real Frontend_StartQuickplay and the real options image transition
+/* Quickmatch through screen 25 to the match start. The real Frontend_StartQuickmatch and the real options image transition
  * run. Everything around them is a stub that writes its name to a log, so the test reads the order the game takes:
- * Quickplay opens no scenario setup: it commits the rolled arena itself and opens Screen 25, which lays itself out on
- * the basic menu panel (archive page 4 with fade and flicker) for Quickplay alone, stays visible on confirm and starts
+ * Quickmatch opens no scenario setup: it commits the rolled arena itself and opens Screen 25, which lays itself out on
+ * the basic menu panel (archive page 4 with fade and flicker) for Quickmatch alone, stays visible on confirm and starts
  * the canonical whoosh transition immediately without closing the panel first, and keeps its page 4 block alive until
- * archive buffer release. Quickplay releases no options scene and no selection indicators, which a setup built
- * match does. Multiplayer, Trials, and every other non-Quickplay entry into Screen 25 keep the standard cartridge UI
+ * archive buffer release. Quickmatch releases no options scene and no selection indicators, which a setup built
+ * match does. Multiplayer, Trials, and every other non-Quickmatch entry into Screen 25 keep the standard cartridge UI
  * and never invoke the Quickmatch notice layout or release hooks.
- * Only Quickplay keeps its intro overlay and returns to the main menu on exit. */
+ * Only Quickmatch keeps its intro overlay and returns to the main menu on exit. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -18,10 +18,10 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/NATIVE_OPTIONS.H"
-#include "PORT/QUICKPLAY.H"
+#include "PORT/QUICKMATCH.H"
 
-extern void Frontend_StartQuickplay(void);
-extern void Frontend_StartQuickplayPlayers(int humans);
+extern void Frontend_StartQuickmatch(void);
+extern void Frontend_StartQuickmatchPlayers(int humans);
 extern s32 Menu_CreateOptionsImageTransition(void);
 extern s32 Menu_DestroyOptionsImageTransition(void);
 extern s32 Menu_HandleOptionsTransitionRequest(void *first, void *second, u32 event, s32 value);
@@ -59,13 +59,13 @@ s32 *g_optionsImageTransition;
 Shared_Game g_gameSettings;
 Shared_World g_world;
 
-static struct Model quickplay_models[4];
+static struct Model quickmatch_models[4];
 void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind)
 {
     (void)world;
     assert(selection == 11);
     if (modelKind >= 11 && modelKind <= 14) {
-        return &quickplay_models[modelKind - 11];
+        return &quickmatch_models[modelKind - 11];
     }
     return NULL;
 }
@@ -93,7 +93,7 @@ u32 n64c_guest_word(const void *host)
 static int bot_characters[3];
 static int bot_character_count;
 
-/* Quickplay's draw. */
+/* Quickmatch's draw. */
 int NativeQuickMatch_Roll(NativeQuickMatchSetup *setup, int (*arena_count)(int kind))
 {
     (void)arena_count;
@@ -152,7 +152,7 @@ void Join_RandomizeJoinRequestEntries(s32 count, s32 level)
     (void)level;
     last_roll_bots = count;
 }
-void Join_ApplyQuickplayBotCharacters(const int *characters, s32 count)
+void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count)
 {
     s32 i;
     bot_character_count = count;
@@ -248,29 +248,29 @@ int main(void)
     {
         static const s32 base_slots[8] = {1219, 1224, 1225, 0, 1230, 1227, 1228, 0};
         for (int c = 0; c < 4; ++c) {
-            memcpy(quickplay_models[c].slots, base_slots, sizeof base_slots);
+            memcpy(quickmatch_models[c].slots, base_slots, sizeof base_slots);
         }
     }
-    /* Seed a stale weapon entry that Quickplay must clear before filling the rolled character's loadout. */
+    /* Seed a stale weapon entry that Quickmatch must clear before filling the rolled character's loadout. */
     g_gameSettings.playerSettings[0].weapons[15] = 1;
     g_gameSettings.playerSettings[0].pad62[15] = 6;
 
-    /* 1. Original mode (enhanced=0) Quickplay path: manual screen 25 whoosh, then match start. */
+    /* 1. Original mode (enhanced=0) Quickmatch path: manual screen 25 whoosh, then match start. */
     mock_enhanced_menus = 0;
-    Frontend_StartQuickplay();
+    Frontend_StartQuickmatch();
     assert(last_screen == 25);
     /* The draw reads the character data: a model whose slots hold melee weapons alone is melee only. */
     assert(registered_melee_reader != NULL && !registered_melee_reader(11) && !registered_melee_reader(99));
     {
         s32 saved[8];
-        memcpy(saved, quickplay_models[1].slots, sizeof saved);
-        memset(quickplay_models[1].slots, 0, sizeof saved);
+        memcpy(saved, quickmatch_models[1].slots, sizeof saved);
+        memset(quickmatch_models[1].slots, 0, sizeof saved);
         assert(!registered_melee_reader(12)); /* no weapon at all is not melee only */
-        quickplay_models[1].slots[0] = WEAPON_MODEL_ID_BASE + 1; /* the raptor claw */
+        quickmatch_models[1].slots[0] = WEAPON_MODEL_ID_BASE + 1; /* the raptor claw */
         assert(registered_melee_reader(12));
-        quickplay_models[1].slots[2] = WEAPON_MODEL_ID_BASE + 5; /* and a ranged weapon */
+        quickmatch_models[1].slots[2] = WEAPON_MODEL_ID_BASE + 5; /* and a ranged weapon */
         assert(!registered_melee_reader(12));
-        memcpy(quickplay_models[1].slots, saved, sizeof saved);
+        memcpy(quickmatch_models[1].slots, saved, sizeof saved);
     }
     assert(!strcmp(call_log, "seat,stage,switch-25"));
     assert(cup_category == -1 && stage_kind == 1 && stage_arena == 102);
@@ -308,8 +308,8 @@ int main(void)
     Menu_DestroyOptionsImageTransition();
     assert(!strcmp(call_log, ""));
 
-    /* 2. Normal multiplayer setup path after Quickplay: keeps standard UI (no basic menu notice layout or release),
-     * tears down cinema/indicators, and clears the Quickplay intro. */
+    /* 2. Normal multiplayer setup path after Quickmatch: keeps standard UI (no basic menu notice layout or release),
+     * tears down cinema/indicators, and clears the Quickmatch intro. */
     call_log[0] = '\0';
     match_started = 0;
     mode_after_match = -1;
@@ -328,12 +328,12 @@ int main(void)
     Menu_DestroyOptionsImageTransition();
     assert(!strcmp(call_log, ""));
 
-    /* 3. Multi human Quickplay: H humans plus 4 minus H bots (total 4 combatants) for H in 1..4. */
+    /* 3. Multi human Quickmatch: H humans plus 4 minus H bots (total 4 combatants) for H in 1..4. */
     for (int humans = 1; humans <= 4; ++humans) {
         bot_randomize_count = 0;
         bot_seat_calls = 0;
         last_roll_bots = -1;
-        Frontend_StartQuickplayPlayers(humans);
+        Frontend_StartQuickmatchPlayers(humans);
         assert(last_screen == 25);
         assert(g_gameSettings.controllerMode == 0 && g_gameSettings.local == 1);
         for (int i = 0; i < 4; ++i) {
@@ -355,10 +355,10 @@ int main(void)
     for (int humans = 0; humans <= 5; humans += 5) {
         const int stops_before = boot_stops;
         last_screen = -1;
-        Frontend_StartQuickplayPlayers(humans);
+        Frontend_StartQuickmatchPlayers(humans);
         assert(boot_stops == stops_before + 1 && last_screen == -1);
     }
-    /* 4. Enhanced Edition (enhanced=1, live play): Quickplay never auto-closes screen 25. Repeated start ticks
+    /* 4. Enhanced Edition (enhanced=1, live play): Quickmatch never auto-closes screen 25. Repeated start ticks
      * activate prompt input and stay on the Rumble Pak screen until the player confirms (event 3 value 0xB), then
      * immediately run the canonical whoosh transition without closing the panel first and start the match. */
     mock_enhanced_menus = 1;
@@ -366,7 +366,7 @@ int main(void)
     image_state = 0;
     match_started = 0;
     mode_after_match = -1;
-    Frontend_StartQuickplay();
+    Frontend_StartQuickmatch();
     assert(last_screen == 25);
     Menu_CreateOptionsImageTransition();
     Menu_StartOptionsImageTransition();
@@ -389,7 +389,7 @@ int main(void)
     /* 4b. Early destroy of Quickmatch Screen 25 clears Quickmatch notice state cleanly so a following standard flow
      * does not inherit the basic menu layout. */
     call_log[0] = '\0';
-    Frontend_StartQuickplay();
+    Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
     Menu_DestroyOptionsImageTransition();
     assert(!strcmp(call_log, "seat,stage,switch-25,notice-layout"));
@@ -443,7 +443,7 @@ int main(void)
     /* 7. The Quickmatch exit case. A Quickmatch match leaves for the main menu (screen 3) once, a normal multiplayer
      * match keeps the screen select (screen 20), and a Quickmatch origin the exit never read dies at the next match. */
     mock_enhanced_menus = 0;
-    Frontend_StartQuickplay();
+    Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
@@ -458,7 +458,7 @@ int main(void)
     Menu_DrawOptionsImageTransition(0, 0, 1);
     assert(Menu_ResolveMatchExitScreen(20) == 20); /* a normal multiplayer match keeps the screen select */
 
-    Frontend_StartQuickplay();
+    Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
     Menu_HandleOptionsTransitionRequest(NULL, NULL, 3u << 16, 11);
     Menu_StartOptionsImageTransition();
@@ -472,7 +472,7 @@ int main(void)
 
     /* Enhanced Edition waits for screen 25 confirm and still sets and clears the Quickmatch exit origin. */
     mock_enhanced_menus = 1;
-    Frontend_StartQuickplay();
+    Frontend_StartQuickmatch();
     Menu_CreateOptionsImageTransition();
     Menu_StartOptionsImageTransition();
     assert(image_state == 0);
@@ -490,6 +490,6 @@ int main(void)
     Menu_DrawOptionsImageTransition(0, 0, 1);
     assert(Menu_ResolveMatchExitScreen(20) == 20);
 
-    puts("quickplay screen 25 order ok");
+    puts("quickmatch screen 25 order ok");
     return 0;
 }

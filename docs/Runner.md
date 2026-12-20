@@ -31,7 +31,7 @@ Other commands:
 - `--runner-list slice`, `--runner-list permutation` or `--runner-list all` names the scenarios of a test layer.
   A word after it keeps the ids that hold it, such as `--runner-list permutation 2p-hopeless`.
 - Layer 2 `slice` is the default set. Layer 3 `permutation` is every player count with every level and both
-  Quickplay kinds, ids like `match-2p-hopeless-bloodlust`. `ctest -L permutation -R match-2p` runs a piece of it.
+  Quickmatch kinds, ids like `match-2p-hopeless-bloodlust`. `ctest -L permutation -R match-2p` runs a piece of it.
 - `--runner-catalog` prints the demo and scenario catalog as JSON.
 - `--runner-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
 - `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
@@ -51,7 +51,7 @@ Other commands:
 - The script waits on what the game shows, the screen owner of `code/ui/n64c_screens.h` and whether a match runs, and
   never on a count of frames. A screen that does not come fails the run and names the step.
 - Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. The attract
-  demo seats its bots through `Random_SetupRandomTeams`. A split screen match is a Quickplay setup with a pinned level,
+  demo seats its bots through `Random_SetupRandomTeams`. A split screen match is a Quickmatch setup with a pinned level,
   characters and limits. A character of -1 is the cartridge's random pick.
 - A round ends on request through the cartridge's own paths: the clock runs out (time up) or the first human reaches
   the score limit (win).

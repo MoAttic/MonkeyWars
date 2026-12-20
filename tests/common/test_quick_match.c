@@ -526,14 +526,14 @@ int main(void) {
         /* NativeQuickMatch overlay lifecycle: inactive before roll, active after roll, inactive after clear. */
         NativeQuickMatch_ClearIntroOverlay();
         Test_Check(!NativeQuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY),
-                   "intro overlay is inactive before a Quickplay roll");
+                   "intro overlay is inactive before a Quickmatch roll");
         Test_Check(NativeQuickMatch_Roll(&setup, fake_arena_count) == 1, "NativeQuickMatch_Roll activates overlay");
         Test_Check(NativeQuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY) == 1 &&
                        strlen(mode) > 0 && strlen(desc) > 0 && strlen(limit) > 0,
-                   "intro overlay formats three lines for the rolled Quickplay match");
+                   "intro overlay formats three lines for the rolled Quickmatch match");
         NativeQuickMatch_ClearIntroOverlay();
         Test_Check(!NativeQuickMatch_FormatIntroOverlay(mode, desc, limit, NATIVE_QUICK_INTRO_LINE_CAPACITY),
-                   "clear deactivates intro overlay for non-Quickplay matches");
+                   "clear deactivates intro overlay for non-Quickmatch matches");
     }
     return 0;
 }

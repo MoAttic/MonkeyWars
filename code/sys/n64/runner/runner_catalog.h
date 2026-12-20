@@ -72,7 +72,7 @@ enum {
     RUNNER_OWNER_ADVANCED_VIDEO = 20007,
     RUNNER_OWNER_MULTIPLAYER = 20018,
     RUNNER_OWNER_TRIALS = 20020,
-    RUNNER_OWNER_QUICKPLAY_COUNT = 20027,
+    RUNNER_OWNER_QUICKMATCH_COUNT = 20027,
     RUNNER_OWNER_SOUND = 20028,
 };
 
@@ -96,7 +96,7 @@ typedef enum {
     RUNNER_STEP_COMBAT,    /* every masked pad plays active combat for polls: run, turn, strafe, fire, jump, switch */
     RUNNER_STEP_MEASURE,   /* while the frame times count for polls: neutral pads (arg 0), active combat (arg 1), or the
                                step's buttons tapped every RUNNER_TAP_POLLS on the masked pads (arg 2) */
-    RUNNER_STEP_START,     /* ask the frontend for the scenario's match (attract demo or Quickplay) */
+    RUNNER_STEP_START,     /* ask the frontend for the scenario's match (attract demo or Quickmatch) */
     RUNNER_STEP_CHEATS,    /* ask the frontend to enter every cartridge cheat code */
     RUNNER_STEP_END_ROUND, /* ask the round to end (arg NATIVE_RUNNER_END_TIME_UP or _WIN) through its own path */
     RUNNER_STEP_ADVANCE,   /* tap the buttons every RUNNER_TAP_POLLS until the owner is arg, at most polls: the
@@ -108,7 +108,7 @@ typedef enum {
     RUNNER_STEP_CONSOLE,   /* type the step's note at the in game console, as a player does: the grave key, the line, Enter,
                                the grave key again, all as window key and text events. Waits until the runner took it */
     RUNNER_STEP_SEATED,    /* wait until the game says it seated a match (at most polls), then require that match to be the
-                               scenario's (level, humans, bots, and the mode of a Quickplay match) or fail naming both */
+                               scenario's (level, humans, bots, and the mode of a Quickmatch match) or fail naming both */
     RUNNER_STEP_BOSS,      /* wait until the running match placed a stage opponent of kind arg (12 to 15), at most polls */
 } RunnerStepKind;
 

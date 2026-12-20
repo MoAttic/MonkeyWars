@@ -50,10 +50,10 @@ static void screen_registry_declares_kinds_and_needs(void)
         Test_Check(screen && screen->owner == owners[i] && screen->name && *screen->name,
                    "every archive and native screen is registered under its own owner");
     }
-    const N64cScreen *quickplay = n64c_screen_find(20027);
-    Test_Check(quickplay && quickplay->backdrop == N64C_BACKDROP_ROCK && quickplay->pause == N64C_PAUSE_NONE &&
-                   !quickplay->needs,
-               "the Quickplay player count is a frontend page like the Multiplayer page that opens it");
+    const N64cScreen *quickmatch = n64c_screen_find(20027);
+    Test_Check(quickmatch && quickmatch->backdrop == N64C_BACKDROP_ROCK && quickmatch->pause == N64C_PAUSE_NONE &&
+                   !quickmatch->needs,
+               "the Quickmatch player count is a frontend page like the Multiplayer page that opens it");
     Test_Check(!n64c_screen_find(20099) && !n64c_screen_find(34), "an owner nobody registered is not found");
     Test_Check(n64c_screen_find(28)->needs & N64C_NEEDS_RAW_BUTTONS, "the Cheats screen needs raw buttons");
     Test_Check(n64c_screen_find(24)->needs & N64C_NEEDS_TITLE_PRESS, "Press Any Button waits for the title press");

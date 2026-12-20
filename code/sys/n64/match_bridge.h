@@ -2,7 +2,7 @@
 /* The bridge between the engine's match seed (Com_MatchSpec, code/qcommon/com_matchspec.h) and the game's match request
  * (NativeRunnerMatch, PORT/NATIVE_RUNNER.H). One conversion serves the scenario runner, the idle demos and the console
  * commands, and the console's request queue is the game's loader: the frontend asks it once per frame (through
- * Frontend_RunRunnerRequest) and seats the match with the cartridge's own attract or Quickplay start. Plain C, no SDL. */
+ * Frontend_RunRunnerRequest) and seats the match with the cartridge's own attract or Quickmatch start. Plain C, no SDL. */
 #ifndef RAGE_MATCH_BRIDGE_H
 #define RAGE_MATCH_BRIDGE_H
 #include "../../game/include/PORT/NATIVE_RUNNER.H"
@@ -18,7 +18,7 @@ void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec);
 void NativeMatch_ToSpec(Com_MatchSpec *spec, const NativeRunnerMatch *match);
 
 /* Screen owners (code/ui/n64c_screens.h numbering) a console request may start from: the cartridge starts its idle demo
- * from the main menu and from Press Any Button, and a Quickplay match from the main menu. */
+ * from the main menu and from Press Any Button, and a Quickmatch match from the main menu. */
 enum { NATIVE_MATCH_OWNER_MAIN_MENU = 3, NATIVE_MATCH_OWNER_PRESS_ANY_BUTTON = 24 };
 
 /* A console command asks for a match. The spec is validated and kept as the one pending request, replacing an older

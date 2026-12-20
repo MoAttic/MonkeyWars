@@ -142,7 +142,7 @@ static void validating(void) {
     for (int players = 1; players <= 4; ++players) {
         spec.players = players;
         spec.bots = 4 - players;
-        Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "Quickplay seats 4 minus players");
+        Test_Check(Com_MatchSpecValidate(&spec, err, sizeof err), "Quickmatch seats 4 minus players");
         spec.bots = 4 - players + 1;
         Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "seat"), "one bot too many");
     }
@@ -295,7 +295,7 @@ static void console(void) {
     line(&common, "map hopeless");
     Test_Check(starts.starts == 1 && starts.last.map == 27 && starts.last.players == 1 && starts.last.bots == 3 &&
                    console.spec.map == 27,
-               "map seeds and starts a Quickplay match");
+               "map seeds and starts a Quickmatch match");
     line(&common, "mode bloodlust");
     line(&common, "players 3");
     Test_Check(console.spec.mode == 2 && console.spec.players == 3 && console.spec.bots == 1 && starts.starts == 1,
@@ -371,7 +371,7 @@ static void console(void) {
 /* The runner's console scenarios type these lines. Run through the real commands they must give the match each scenario
  * says the game must seat, so the live run (ctest -L slice) checks the game against a seed the commands really make. */
 static void runner_console_scenarios(void) {
-    static const char *const ids[] = {"console-quickplay-2p-hopeless", "console-quickplay-3p-cathedral",
+    static const char *const ids[] = {"console-quickmatch-2p-hopeless", "console-quickmatch-3p-cathedral",
                                       "console-demo-3bot-stronghold"};
     for (size_t i = 0; i < sizeof ids / sizeof *ids; ++i) {
         const RunnerScenario *scenario = runner_scenario_find(ids[i]);

@@ -6,14 +6,14 @@ enum { GAME_PAGE_BOTS = 23, GAME_BOT_ROW = 3 };
 enum { GAME_PAGE_PLAYER_COUNT = 26 };
 enum { GAME_PAGE_TRIAL_PROFILE = 19, GAME_PAGE_TRIAL_ARENAS = 7 };
 
-extern void Frontend_StartQuickplay(void);
-extern void Frontend_StartQuickplayPlayers(int humans);
+extern void Frontend_StartQuickmatch(void);
+extern void Frontend_StartQuickmatchPlayers(int humans);
 extern void Frontend_PrepareCustomGame(void);
 extern void Frontend_PrepareOnePlayerTrials(void);
 extern void Frontend_PrepareTwoPlayerTrials(void);
 extern s32 Control_IsControllerConnected(s32 port);
 
-static int quickplay_assigned_players(void)
+static int quickmatch_assigned_players(void)
 {
     int count = 0;
     for (int port = 0; port < 4; ++port)
@@ -21,40 +21,40 @@ static int quickplay_assigned_players(void)
     return count > 0 ? count : 1;
 }
 
-static s32 choose_quickplay(void)
+static s32 choose_quickmatch(void)
 {
-    return quickplay_assigned_players() >= 2 ? OPT_PAGE_QUICKPLAY_PLAYERS : 0;
+    return quickmatch_assigned_players() >= 2 ? OPT_PAGE_QUICKMATCH_PLAYERS : 0;
 }
 
-static void quickplay_launch_1(void) { Frontend_StartQuickplayPlayers(1); }
-static void quickplay_launch_2(void) { Frontend_StartQuickplayPlayers(2); }
-static void quickplay_launch_3(void) { Frontend_StartQuickplayPlayers(3); }
-static void quickplay_launch_4(void) { Frontend_StartQuickplayPlayers(4); }
+static void quickmatch_launch_1(void) { Frontend_StartQuickmatchPlayers(1); }
+static void quickmatch_launch_2(void) { Frontend_StartQuickmatchPlayers(2); }
+static void quickmatch_launch_3(void) { Frontend_StartQuickmatchPlayers(3); }
+static void quickmatch_launch_4(void) { Frontend_StartQuickmatchPlayers(4); }
 
 static const OptRow k_multiplayer_rows[] = {
-    {.kind = ROW_OPEN, .caption = "QUICKPLAY", .choose_opens = choose_quickplay, .launch = Frontend_StartQuickplay},
+    {.kind = ROW_OPEN, .caption = "QUICKMATCH", .choose_opens = choose_quickmatch, .launch = Frontend_StartQuickmatch},
     {.kind = ROW_OPEN, .caption = "CREATE MATCH", .opens = GAME_PAGE_PLAYER_COUNT, .activate = Frontend_PrepareCustomGame},
     {.kind = ROW_BACK},
 };
 
-static const OptRow k_quickplay_2p_rows[] = {
-    {.kind = ROW_OPEN, .caption = "1 PLAYER", .launch = quickplay_launch_1},
-    {.kind = ROW_OPEN, .caption = "2 PLAYERS", .launch = quickplay_launch_2},
+static const OptRow k_quickmatch_2p_rows[] = {
+    {.kind = ROW_OPEN, .caption = "1 PLAYER", .launch = quickmatch_launch_1},
+    {.kind = ROW_OPEN, .caption = "2 PLAYERS", .launch = quickmatch_launch_2},
     {.kind = ROW_BACK},
 };
 
-static const OptRow k_quickplay_3p_rows[] = {
-    {.kind = ROW_OPEN, .caption = "1 PLAYER", .launch = quickplay_launch_1},
-    {.kind = ROW_OPEN, .caption = "2 PLAYERS", .launch = quickplay_launch_2},
-    {.kind = ROW_OPEN, .caption = "3 PLAYERS", .launch = quickplay_launch_3},
+static const OptRow k_quickmatch_3p_rows[] = {
+    {.kind = ROW_OPEN, .caption = "1 PLAYER", .launch = quickmatch_launch_1},
+    {.kind = ROW_OPEN, .caption = "2 PLAYERS", .launch = quickmatch_launch_2},
+    {.kind = ROW_OPEN, .caption = "3 PLAYERS", .launch = quickmatch_launch_3},
     {.kind = ROW_BACK},
 };
 
-static const OptRow k_quickplay_4p_rows[] = {
-    {.kind = ROW_OPEN, .caption = "1 PLAYER", .launch = quickplay_launch_1},
-    {.kind = ROW_OPEN, .caption = "2 PLAYERS", .launch = quickplay_launch_2},
-    {.kind = ROW_OPEN, .caption = "3 PLAYERS", .launch = quickplay_launch_3},
-    {.kind = ROW_OPEN, .caption = "4 PLAYERS", .launch = quickplay_launch_4},
+static const OptRow k_quickmatch_4p_rows[] = {
+    {.kind = ROW_OPEN, .caption = "1 PLAYER", .launch = quickmatch_launch_1},
+    {.kind = ROW_OPEN, .caption = "2 PLAYERS", .launch = quickmatch_launch_2},
+    {.kind = ROW_OPEN, .caption = "3 PLAYERS", .launch = quickmatch_launch_3},
+    {.kind = ROW_OPEN, .caption = "4 PLAYERS", .launch = quickmatch_launch_4},
     {.kind = ROW_BACK},
 };
 

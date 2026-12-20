@@ -6,7 +6,7 @@
 void NativeMatch_FromSpec(NativeRunnerMatch *match, const Com_MatchSpec *spec)
 {
     *match = (NativeRunnerMatch){
-        .start = spec->players ? NATIVE_RUNNER_QUICKPLAY : NATIVE_RUNNER_ATTRACT,
+        .start = spec->players ? NATIVE_RUNNER_QUICKMATCH : NATIVE_RUNNER_ATTRACT,
         .humans = spec->players,
         .bots = spec->bots,
         .level = spec->map,

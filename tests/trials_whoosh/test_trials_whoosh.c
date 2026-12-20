@@ -36,7 +36,7 @@ extern s32 Menu_DestroyOptionsImageTransition(void);
 extern s32 Menu_RequestOptionsImageTransition(void);
 extern s32 Menu_StartOptionsImageTransition(void);
 extern s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event);
-extern void Menu_SetQuickplayOptionsTransition(s32 active);
+extern void Menu_SetQuickmatchOptionsTransition(s32 active);
 extern void SmXlate_SwitchScreen(s32 index);
 
 static int failures;
@@ -241,8 +241,8 @@ static const struct Move {
 /* Quickmatch and the menus after it are not Trials and never whooshed on the cartridge either. */
 static const struct Move other_moves[] = {
     {MAIN, OPT_PAGE_MULTIPLAYER, 0, "main menu to the multiplayer page"},
-    {OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKPLAY_PLAYERS, 0, "multiplayer page to the Quickmatch player count"},
-    {OPT_PAGE_QUICKPLAY_PLAYERS, SCENARIO_SETUP, 0, "Quickmatch player count to scenario setup"},
+    {OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, 0, "multiplayer page to the Quickmatch player count"},
+    {OPT_PAGE_QUICKMATCH_PLAYERS, SCENARIO_SETUP, 0, "Quickmatch player count to scenario setup"},
     {SCENARIO_SETUP, MATCH_START, 0, "scenario setup into screen 25"},
     {GAME, MAIN, 0, "Quickmatch match back to the main menu"},
     {MAIN, OPT_PAGE_MULTIPLAYER, 1, "main menu to the multiplayer page after Trials left controllerMode 1"},
@@ -292,7 +292,7 @@ static void trial_match_start_whooshes_once(int mode, const char *what)
     char line[160];
     int frames = 0;
 
-    Menu_SetQuickplayOptionsTransition(0);
+    Menu_SetQuickmatchOptionsTransition(0);
     notice_layouts = 0;
     check(switches_without_whoosh(CATALOGUE, MATCH_START, mode), "the switch into screen 25 adds no whoosh");
     Menu_CreateOptionsImageTransition();

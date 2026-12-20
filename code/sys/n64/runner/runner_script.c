@@ -298,7 +298,7 @@ void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad 
                 if (++script->step_poll > step->polls) fail(script, step, view, "the game seated no match,");
                 return;
             }
-            const int kind_matters = want->start == NATIVE_RUNNER_QUICKPLAY;
+            const int kind_matters = want->start == NATIVE_RUNNER_QUICKMATCH;
             if (view->seated_level != want->level || view->seated_humans != want->humans ||
                 view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
                 char why[256]; /* eight numbers of up to 11 characters and the words around them */

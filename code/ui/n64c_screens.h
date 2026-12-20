@@ -133,7 +133,7 @@ static inline const N64cScreen *n64c_screen_find(int owner)
         {20021, "Trials input notice", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {20022, "Assign input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
         {20023, "Input devices", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
-        {20027, "Quickplay player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
+        {20027, "Quickmatch player count", N64C_BACKDROP_ROCK, N64C_PAUSE_NONE, 0, N64C_CN, 0},
         {20028, "Sound options", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
         {20030, "Apply changes confirmation", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},
         {20031, "Player settings", N64C_BACKDROP_ROCK, N64C_PAUSE_PAGE, N64C_NEEDS_SOLID_BACKDROP, N64C_CN, 0},

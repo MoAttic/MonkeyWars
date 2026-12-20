@@ -33,27 +33,27 @@ enum {
     NATIVE_RUNNER_SEATS = 4,
     /* The two ways the cartridge starts a match without a player building it. */
     NATIVE_RUNNER_ATTRACT = 0,  /* Random_SetupRandomTeams then Stage_StartConfiguredMatch: bots only, the title demo */
-    NATIVE_RUNNER_QUICKPLAY = 1 /* Frontend_StartQuickplayPlayers: humans first, bots in the other seats */
+    NATIVE_RUNNER_QUICKMATCH = 1 /* Frontend_StartQuickmatchPlayers: humans first, bots in the other seats */
 };
 
 typedef struct NativeRunnerMatch {
-    int start;   /* NATIVE_RUNNER_ATTRACT or NATIVE_RUNNER_QUICKPLAY */
-    int humans;  /* 0 for the attract demo, 1 to 4 for Quickplay */
-    int bots;    /* attract: 2 to 4 seated bots. Quickplay: 4 minus humans */
+    int start;   /* NATIVE_RUNNER_ATTRACT or NATIVE_RUNNER_QUICKMATCH */
+    int humans;  /* 0 for the attract demo, 1 to 4 for Quickmatch */
+    int bots;    /* attract: 2 to 4 seated bots. Quickmatch: 4 minus humans */
     int level;   /* the level id g_selectedLevelId holds (0 PROVING GROUNDS to 35 STARLIGHT) */
     int kind;    /* g_currentResultMode.kind: 1 frag tag, 2 individual (Blood Lust) */
     int minutes; /* the time limit, 0 for none */
     int frag_limit, tag_limit; /* 0 for none */
-    int skill;   /* the Quickplay bot rank, 0 easiest to 4 hardest */
+    int skill;   /* the Quickmatch bot rank, 0 easiest to 4 hardest */
     int characters[NATIVE_RUNNER_SEATS]; /* one per seat, humans first; -1 asks the cartridge's random pick */
     int viewports; /* attract: how many seats get their own split screen view, 0 keeps the cartridge's draw */
     int loadouts[NATIVE_RUNNER_SEATS]; /* one per seat: the weapon id the seat starts with and keeps, -1 for the cartridge's own */
 } NativeRunnerMatch;
 
 /* The weapon id a runner match pins the player settings slot 0 to 7 to, or -1 for none. The attract demo seats its bots
- * in slots 4 to 7, so loadouts[i] pins slot 4 + i. A Quickplay match seats its humans first in slots 0 to humans - 1, so
+ * in slots 4 to 7, so loadouts[i] pins slot 4 + i. A Quickmatch match seats its humans first in slots 0 to humans - 1, so
  * loadouts[i] pins human seat i (seat 0 is the player a promo capture follows, which then holds the weapon on screen). A
- * Quickplay bot seat is never pinned. */
+ * Quickmatch bot seat is never pinned. */
 static inline int NativeRunner_SeatWeapon(const NativeRunnerMatch *match, int slot)
 {
     int seat;
@@ -61,7 +61,7 @@ static inline int NativeRunner_SeatWeapon(const NativeRunnerMatch *match, int sl
     if (!match || slot < 0 || slot >= 2 * NATIVE_RUNNER_SEATS) {
         return -1;
     }
-    if (match->start == NATIVE_RUNNER_QUICKPLAY) {
+    if (match->start == NATIVE_RUNNER_QUICKMATCH) {
         seat = slot < match->humans && slot < NATIVE_RUNNER_SEATS ? slot : -1;
     } else {
         seat = slot >= NATIVE_RUNNER_SEATS ? slot - NATIVE_RUNNER_SEATS : -1;

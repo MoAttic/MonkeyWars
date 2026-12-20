@@ -49,8 +49,8 @@ command queue and the 8191 byte `exec` file.
   takes key downs and typed text before the game does.
 - It draws through the frame overlay text in the game's own font, which has
   capitals only.
-- Layer 3 runner scenarios `console-quickplay-2p-hopeless`,
-  `console-quickplay-3p-cathedral` and `console-demo-3bot-stronghold` type
+- Layer 3 runner scenarios `console-quickmatch-2p-hopeless`,
+  `console-quickmatch-3p-cathedral` and `console-demo-3bot-stronghold` type
   the commands as window key events and require the game to seat the match
   they ask for.
 

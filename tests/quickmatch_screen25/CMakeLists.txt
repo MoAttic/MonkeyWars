@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Quickplay through screen 25. Both programs link the game's own objects and stub what is around them.
+# Quickmatch through screen 25. Both programs link the game's own objects and stub what is around them.
 function(rage_screen25_test name source)
     set(units ${ARGN})
     list(TRANSFORM units PREPEND "${PROJECT_BINARY_DIR}/decomp/src/")
@@ -14,7 +14,7 @@ function(rage_screen25_test name source)
     set_tests_properties(${name} PROPERTIES LABELS unit)
 endfunction()
 
-rage_screen25_test(test_quickplay_screen25 test_quickplay_screen25.c
+rage_screen25_test(test_quickmatch_screen25 test_quickmatch_screen25.c
     FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c
     MENU/OPTIONTRANSITION/OPTIONTRANSITION.c)
 if(CMAKE_SIZEOF_VOID_P GREATER 4)

@@ -28,7 +28,7 @@ enum {
     OPT_PAGE_CONTROL_ASSIGN = 20022,   /* Setup inputs */
     OPT_PAGE_CONTROL_SETTINGS = 20023, /* Input Devices */
     OPT_PAGE_PLAYER_SETTINGS = 20031,  /* Player Settings: per-player Field of View and HUD Layout */
-    OPT_PAGE_QUICKPLAY_PLAYERS = 20027, /* Quickplay human player count menu */
+    OPT_PAGE_QUICKMATCH_PLAYERS = 20027, /* Quickmatch human player count menu */
     OPT_PAGE_SOUND = 20028,         /* Sound Options: the music and sound volume bars, and the way into the output page */
     OPT_PAGE_SOUND_OUTPUT = 20029,  /* Audio Output: device, speaker layout, spatial audio */
     OPT_PAGE_MULTIPLAYER = 20018,
@@ -102,7 +102,7 @@ void Frontend_ResetMainMenuWhoosh(void);    /* clears Main Menu whoosh state on 
 int Frontend_BeginMainMenuTitleFade(void);  /* mode 20 to Title (mode 8) with standard phase 1 fade in */
 void NativeOptions_OpenMultiplayer(void);
 void NativeOptions_OpenTrials(void);
-/* One Quickplay match, drawn fresh on every start by code/sys/n64/quick_match.c. The game side only reads it. */
+/* One Quickmatch match, drawn fresh on every start by code/sys/n64/quick_match.c. The game side only reads it. */
 enum {
     NATIVE_QUICK_WEAPON_BYTES = 10,
     NATIVE_QUICK_COMBATANTS = 4,
@@ -158,13 +158,13 @@ int Menu_IsQuickmatchMatch(void);
 void NativeOptions_LayoutQuickmatchResults(void *root, int next_id, int save_id, int quit_id);
 /* Writes the player's drawn model to the game log, with the rest of the setup. */
 void NativeQuickMatch_LogPlayer(int character, int variant, const NativeQuickMatchSetup *setup);
-/* Clears the active Quickplay intro overlay state when starting a non-Quickplay match. */
+/* Clears the active Quickmatch intro overlay state when starting a non-Quickmatch match. */
 void NativeQuickMatch_ClearIntroOverlay(void);
-/* Starts the Quickplay match of a setup for 1 to 4 humans (FRONTEND_INITPLAYMODEMENU.c). level is the level id to play, or
+/* Starts the Quickmatch match of a setup for 1 to 4 humans (FRONTEND_INITPLAYMODEMENU.c). level is the level id to play, or
  * -1 for the setup's arena entry of its type's list. */
-void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup, int level);
-/* Formats the three intro lines (mode name, short description, frag/tag/time limit) for the active Quickplay match.
- * Returns 1 when a Quickplay match is active and all three lines were written, 0 otherwise. */
+void Frontend_StartQuickmatchSetup(int humans, NativeQuickMatchSetup *setup, int level);
+/* Formats the three intro lines (mode name, short description, frag/tag/time limit) for the active Quickmatch match.
+ * Returns 1 when a Quickmatch match is active and all three lines were written, 0 otherwise. */
 int NativeQuickMatch_FormatIntroOverlay(char *mode_line, char *desc_line, char *limit_line, int capacity);
 /* The Quickmatch exit case. Every match exit that would open the multiplayer screen select (screen 20) passes that id
  * through here. A match Quickmatch started returns screen 3 (the main menu) once and clears the Quickmatch origin, so

@@ -359,7 +359,7 @@ static int game_hook_gate(OptLive *live);
 static int game_hook_row_locked(const OptRow *row);
 static int game_row_shown(const OptSections *sections, int slot, int current);
 static const OptRow *game_rows_now(void);
-static const OptRow *quickplay_rows_now(void);
+static const OptRow *quickmatch_rows_now(void);
 static void bindings_hook_create(const OptPage *page, OptLive *live);
 static int bindings_hook_focus_locked(void);
 static int bindings_measure(const OptText *caption, const OptText *value, const OptText *button);
@@ -435,7 +435,7 @@ static const SectionSpec k_bindings_sections = {.count = 4, .names = {"PLAYER 1"
     .turned = bindings_player_changed, .layout = bindings_section_layout, .selector_placed = bindings_selector_placed};
 
 static const OptPageHooks k_main_menu_hooks = {.panel = PANEL_MAIN_MENU};
-static const OptPageHooks k_quickplay_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickplay_rows_now};
+static const OptPageHooks k_quickmatch_hooks = {.panel = PANEL_MAIN_MENU, .rows_now = quickmatch_rows_now};
 static const OptPageHooks k_trial_input_hooks = {.page_room = trial_input_room, .add_nodes = trial_input_nodes};
 static const OptPageHooks k_root_hooks = {.overlay_child = 1, .panel = PANEL_MAIN_MENU_UNLESS_OVERLAY};
 static void video_prepare(void);
@@ -472,9 +472,9 @@ static void apply_changes_answered(int answer);
 static const OptPageHooks k_apply_changes_hooks = {.answered = apply_changes_answered, .prompt = "APPLY CHANGES?"};
 static const OptPage k_pages[] = {
     {OPT_PAGE_MULTIPLAYER, "multiplayer", &k_main_look, k_multiplayer_rows, sizeof k_multiplayer_rows / sizeof k_multiplayer_rows[0], &k_main_menu_hooks},
-    {OPT_PAGE_QUICKPLAY_PLAYERS, "quickplay players", &k_main_look, k_quickplay_2p_rows, sizeof k_quickplay_2p_rows / sizeof k_quickplay_2p_rows[0], &k_quickplay_hooks},
-    {OPT_PAGE_QUICKPLAY_PLAYERS, "quickplay players", &k_main_look, k_quickplay_3p_rows, sizeof k_quickplay_3p_rows / sizeof k_quickplay_3p_rows[0], &k_quickplay_hooks},
-    {OPT_PAGE_QUICKPLAY_PLAYERS, "quickplay players", &k_main_look, k_quickplay_4p_rows, sizeof k_quickplay_4p_rows / sizeof k_quickplay_4p_rows[0], &k_quickplay_hooks},
+    {OPT_PAGE_QUICKMATCH_PLAYERS, "quickmatch players", &k_main_look, k_quickmatch_2p_rows, sizeof k_quickmatch_2p_rows / sizeof k_quickmatch_2p_rows[0], &k_quickmatch_hooks},
+    {OPT_PAGE_QUICKMATCH_PLAYERS, "quickmatch players", &k_main_look, k_quickmatch_3p_rows, sizeof k_quickmatch_3p_rows / sizeof k_quickmatch_3p_rows[0], &k_quickmatch_hooks},
+    {OPT_PAGE_QUICKMATCH_PLAYERS, "quickmatch players", &k_main_look, k_quickmatch_4p_rows, sizeof k_quickmatch_4p_rows / sizeof k_quickmatch_4p_rows[0], &k_quickmatch_hooks},
     {OPT_PAGE_TRIALS, "trials", &k_main_look, k_trials_rows, sizeof k_trials_rows / sizeof k_trials_rows[0], &k_main_menu_hooks},
     {OPT_PAGE_TRIAL_INPUT, "trial input", &k_main_look, k_trial_input_rows, 1, &k_trial_input_hooks},
     {OPT_PAGE_ROOT, "options", &k_main_look, k_root_rows, sizeof k_root_rows / sizeof k_root_rows[0], &k_root_hooks},
@@ -571,10 +571,10 @@ void NativeOptions_Stop(const char *what)
     abort();
 }
 
-static const OptRow *quickplay_rows_now(void)
+static const OptRow *quickmatch_rows_now(void)
 {
-    const int players = quickplay_assigned_players();
-    return players >= 4 ? k_quickplay_4p_rows : players == 3 ? k_quickplay_3p_rows : k_quickplay_2p_rows;
+    const int players = quickmatch_assigned_players();
+    return players >= 4 ? k_quickmatch_4p_rows : players == 3 ? k_quickmatch_3p_rows : k_quickmatch_2p_rows;
 }
 
 static const OptRow *game_rows_now(void)

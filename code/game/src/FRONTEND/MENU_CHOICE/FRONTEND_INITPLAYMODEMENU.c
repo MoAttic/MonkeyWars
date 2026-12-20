@@ -277,73 +277,73 @@ s32 Frontend_InitPlayModeMenu(void *menu) {
     return 0;
 }
 
-#include "PORT/QUICKPLAY.H"
-extern void Menu_SetQuickplayOptionsTransition(s32 active);
-extern void Join_ApplyQuickplayBotCharacters(const int *characters, s32 count);
+#include "PORT/QUICKMATCH.H"
+extern void Menu_SetQuickmatchOptionsTransition(s32 active);
+extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 
 /* The entries of a match type's arena list the player can pick. Entry 0 is the list's own heading. */
-static int quickplay_arena_count(int kind) {
+static int quickmatch_arena_count(int kind) {
     return ScenarioSetup_GetCategoryEntryCount(kind) - 1;
 }
 
 /* The character data the draw weighs: the character's model lists its weapons by slot, and one whose slots hold melee
  * weapons alone is drawn less often. A model the world does not hold counts as armed. */
-static int quickplay_character_is_melee_only(int character) {
+static int quickmatch_character_is_melee_only(int character) {
     const struct Model *model = Scene_FindActorDefinition(&g_world, 11, character);
     return model != 0 && Weapon_SlotsAreMeleeOnly(model->slots, 8);
 }
 
-/* Quickplay builds the match a player would build in multiplayer, drawn at random (NativeQuickMatch_Roll): the type, a
+/* Quickmatch builds the match a player would build in multiplayer, drawn at random (NativeQuickMatch_Roll): the type, a
  * discrete win condition of that type, the arena, 4 minus humans bots, every weapon switch on, and four deduplicated
  * characters drawn from all 17 playable models regardless of profile unlock state. The bots still draw their difficulty
- * tiers from Join_RandomizeJoinRequestEntries before Join_ApplyQuickplayBotCharacters assigns the remaining deduplicated
+ * tiers from Join_RandomizeJoinRequestEntries before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated
  * roster ids, and Join_SeatJoinRequests seats them from slot 7 down. No scenario setup opens: the match then starts
  * through screen 25, the options image transition every hand built match ends in (Menu_DispatchOptionsTransitionEvent),
  * which lays itself out on the basic animated menu panel for Quickmatch alone and runs Stage_StartConfiguredMatch itself. */
-void Frontend_StartQuickplayPlayers(int humans) {
+void Frontend_StartQuickmatchPlayers(int humans) {
     NativeQuickMatchSetup setup;
 
-    NativeQuickMatch_SetCharacterData(quickplay_character_is_melee_only);
-    if (!NativeQuickMatch_Roll(&setup, quickplay_arena_count)) {
+    NativeQuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    if (!NativeQuickMatch_Roll(&setup, quickmatch_arena_count)) {
         return;
     }
-    Frontend_StartQuickplaySetup(humans, &setup, -1);
+    Frontend_StartQuickmatchSetup(humans, &setup, -1);
 }
 
 /* The next Quickmatch match after the results: a fresh draw for one player, as the Quickmatch row starts it. */
 void Frontend_StartNextQuickmatch(void) {
-    Frontend_StartQuickplayPlayers(1);
+    Frontend_StartQuickmatchPlayers(1);
 }
 
-static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int level);
+static int quickmatch_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int level);
 
 /* Next Match on the pause menu of a Quickmatch match (a reshuffle): a whole new setup (map, mode, characters, bots and loadouts, drawn as a
- * Quickplay start draws them) is seated for the same number of humans. The caller then ends the running match through
+ * Quickmatch start draws them) is seated for the same number of humans. The caller then ends the running match through
  * the pause menu's own transition, as Skip Map does, and the next match starts from the seated setup. Returns 1 when it
  * is seated. */
 int Frontend_ShuffleQuickmatch(void) {
     NativeQuickMatchSetup setup;
     int humans;
 
-    NativeQuickMatch_SetCharacterData(quickplay_character_is_melee_only);
-    if (!NativeQuickMatch_Shuffle(&setup, quickplay_arena_count, &humans)) {
+    NativeQuickMatch_SetCharacterData(quickmatch_character_is_melee_only);
+    if (!NativeQuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
         return 0;
     }
-    return quickplay_seat_setup(humans, &setup, -1);
+    return quickmatch_seat_setup(humans, &setup, -1);
 }
 
 /* Seats the match of a setup in the game settings: level is the level id to play, or -1 for the setup's arena entry of
  * its type's list. Returns 0 when the human count is refused. */
-static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int level) {
+static int quickmatch_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int level) {
     NativeQuickMatchSetup setup = *setup_in;
     s32 i;
 
-    humans = Quickplay_HumansOrStop(humans);
+    humans = Quickmatch_HumansOrStop(humans);
     if (humans == 0) {
         return 0;
     }
     NativeQuickMatch_NoteHumans(humans);
-    setup.bots = QUICKPLAY_PLAYERS - humans;
+    setup.bots = QUICKMATCH_PLAYERS - humans;
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
     for (i = 0; i < 8; i++) {
@@ -382,7 +382,7 @@ static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int
     Join_ResetJoinRequestEntries();
     if (setup.bots > 0) {
         Join_RandomizeJoinRequestEntries(setup.bots, setup.skill);
-        Join_ApplyQuickplayBotCharacters(&setup.characters[humans], setup.bots);
+        Join_ApplyQuickmatchBotCharacters(&setup.characters[humans], setup.bots);
         Join_SeatJoinRequests();
     }
 
@@ -404,17 +404,17 @@ static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int
 }
 
 /* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
- * list. The scenario runner gives its own setup and level; a player's Quickplay passes the draw. */
-void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, int level) {
-    if (!quickplay_seat_setup(humans, setup_in, level)) {
+ * list. The scenario runner gives its own setup and level; a player's Quickmatch passes the draw. */
+void Frontend_StartQuickmatchSetup(int humans, NativeQuickMatchSetup *setup_in, int level) {
+    if (!quickmatch_seat_setup(humans, setup_in, level)) {
         return;
     }
-    Menu_SetQuickplayOptionsTransition(1);
+    Menu_SetQuickmatchOptionsTransition(1);
     SmXlate_SwitchScreen(25);
 }
 
-void Frontend_StartQuickplay(void) {
-    Frontend_StartQuickplayPlayers(1);
+void Frontend_StartQuickmatch(void) {
+    Frontend_StartQuickmatchPlayers(1);
 }
 
 #include "PORT/NATIVE_RUNNER.H"
@@ -422,8 +422,8 @@ void Frontend_StartQuickplay(void) {
 static const char runnerRule[] = "runner";
 
 /* The runner's requests (PORT/NATIVE_RUNNER.H), each through the path the cartridge or a player takes: the cheat codes
- * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickplay match
- * through the setup Quickplay builds. A character of -1 is the cartridge's own random pick. */
+ * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickmatch match
+ * through the setup Quickmatch builds. A character of -1 is the cartridge's own random pick. */
 int Frontend_RunRunnerRequest(int owner) {
     NativeRunnerMatch match;
     NativeRunnerMatch seated;
@@ -449,7 +449,7 @@ int Frontend_RunRunnerRequest(int owner) {
     for (i = 0; i < NATIVE_RUNNER_SEATS; i++) {
         s32 tries, j, taken;
         for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
-            /* Quickplay seats four different characters: draw again on one an earlier seat holds. */
+            /* Quickmatch seats four different characters: draw again on one an earlier seat holds. */
             seated.characters[i] = Random_ChooseRandomCharacter();
             for (taken = 0, j = 0; j < i; j++) {
                 taken |= seated.characters[j] == seated.characters[i];
@@ -483,7 +483,7 @@ int Frontend_RunRunnerRequest(int owner) {
     }
     NativeRunner_NoteMatch(&seated);
     Random_PinRunnerWeapons(&seated);
-    Frontend_StartQuickplaySetup(seated.humans, &setup, seated.level);
+    Frontend_StartQuickmatchSetup(seated.humans, &setup, seated.level);
     return 1;
 }
 

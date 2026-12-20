@@ -20,27 +20,27 @@ extern void *Cache_AllocateMemory(s32 size);
 extern void Frontend_InitMenuImage(s32 *, s32, s32, s32, s32);
 
 extern void *Node_GetScreenData(s32 index);
-static s32 s_quickplayOptionsTransition;
+static s32 s_quickmatchOptionsTransition;
 /* Set when the running match was started by Quickmatch, read once by the match exit, cleared by that read and by every
  * match start. A host static, never guest memory, so the 32 bit and 64 bit builds keep the same RDRAM. */
 static s32 s_quickmatchOrigin;
 
 enum { SCREEN_MAIN_MENU = 3, SCREEN_SCENARIO_SETUP = 20, SCREEN_MATCH_START = 25 };
 
-void Menu_SetQuickplayOptionsTransition(s32 active) {
-    s_quickplayOptionsTransition = active != 0;
+void Menu_SetQuickmatchOptionsTransition(s32 active) {
+    s_quickmatchOptionsTransition = active != 0;
 }
 
 /* Scenario setup and the trial catalogue build their match on the options scene (Menu_InitializeOptionsScene) with its
  * selection indicators, which the match start releases. Quickmatch builds its match from the main menu with no setup
  * open, so its start has neither to release. */
 static s32 options_scene_open(void) {
-    return !s_quickplayOptionsTransition;
+    return !s_quickmatchOptionsTransition;
 }
 
 /* The match start remembers whether Quickmatch built the match, so every normal multiplayer match start clears it. */
 static void remember_match_origin(void) {
-    s_quickmatchOrigin = s_quickplayOptionsTransition;
+    s_quickmatchOrigin = s_quickmatchOptionsTransition;
 }
 
 /* Whether the running match was started by Quickmatch: the pause menu and the results screen read it. */
@@ -71,7 +71,7 @@ s32 Menu_CreateOptionsImageTransition(void) {
     Frontend_InitMenuImage(record, 103, 0, 0, 0);
     /* Quickmatch opens Screen 25 from the main menu, where no setup frame lies under it. Multiplayer, Trials, and
      * every other entry path keep the cartridge's standard UI over their setup scene. */
-    if (s_quickplayOptionsTransition) {
+    if (s_quickmatchOptionsTransition) {
         NativeOptions_LayoutQuickmatchNotice(Node_GetScreenData(SCREEN_MATCH_START));
     }
     return 0;
@@ -149,7 +149,7 @@ s32 Menu_DestroyOptionsImageTransition(void) {
 #line 90
     g_optionsImageTransition = 0;
 #endif
-    s_quickplayOptionsTransition = 0;
+    s_quickmatchOptionsTransition = 0;
     return 0;
 }
 
@@ -198,7 +198,7 @@ Menu_ReleaseOptionsScene_Optiontransition
 #endif
         }
         remember_match_origin();
-        s_quickplayOptionsTransition = 0;
+        s_quickmatchOptionsTransition = 0;
         Stage_StartConfiguredMatch();
         Control_SetControllerMode(1);
     }

@@ -7,7 +7,7 @@
 #include <stdint.h>
 #include "../../game/include/PORT/NATIVE_OPTIONS.H"
 
-/* The multiplayer rows' QUICKPLAY starts one player against three of the cartridge's bots in a match drawn at random.
+/* The multiplayer rows' QUICKMATCH starts one player against three of the cartridge's bots in a match drawn at random.
  * The one remembered choice is the bot skill rank, an archived cvar (quick_match_cvars.h). Everything else is drawn
  * from the fixed set in QuickMatch_Rules. */
 enum {
@@ -68,7 +68,7 @@ void QuickMatch_FromText(QuickMatchChoices *choices, const char *skill);
 bool QuickMatch_Roll(QuickMatchRandom *random, const QuickMatchChoices *choices, int (*arena_count)(int kind),
                      NativeQuickMatchSetup *setup);
 
-/* Seeds the generator Quickplay draws from, so the starts repeat from run to run. Without it the first draw seeds from the
+/* Seeds the generator Quickmatch draws from, so the starts repeat from run to run. Without it the first draw seeds from the
  * clock. Only a rig sets one (debug_boot.c). */
 void NativeQuickMatch_SetSeed(uint32_t seed);
 

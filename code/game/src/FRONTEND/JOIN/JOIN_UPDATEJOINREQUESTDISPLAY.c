@@ -149,7 +149,7 @@ void Join_SeatJoinRequests(void) {
     } while (i < 3);
 }
 
-#include "PORT/QUICKPLAY.H"
+#include "PORT/QUICKMATCH.H"
 /* Gives a human the model and costume of the first join request. The request dealer only deals models the game offers. */
 void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
     if (g_joinRequestEntries[0].id >= 0) {
@@ -160,14 +160,14 @@ void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *player) {
 
 /* Applies Quickmatch rolled character ids to the pending join requests, refreshing each bot name from the full
  * 17 character table regardless of tier or profile unlock state. */
-void Join_ApplyQuickplayBotCharacters(const int *characters, s32 count) {
+void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count) {
     s32 i;
-    if (Quickplay_BotsOrStop(count) < 0) {
+    if (Quickmatch_BotsOrStop(count) < 0) {
         return;
     }
     for (i = 0; i < count; i++) {
         s32 id = characters[i];
-        s32 tier = Quickplay_TierOrStop(g_joinRequestEntries[i].variant);
+        s32 tier = Quickmatch_TierOrStop(g_joinRequestEntries[i].variant);
         s32 col = Key_FindKeyIndex(id);
         if (tier < 0) {
             return;

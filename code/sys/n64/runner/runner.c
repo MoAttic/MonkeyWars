@@ -122,7 +122,7 @@ static void print_list(const char *which, const char *filter)
 static void print_match(FILE *f, const NativeRunnerMatch *m)
 {
     fprintf(f, "{\"start\": \"%s\", \"humans\": %d, \"bots\": %d, \"level\": %d, \"level_name\": ",
-            m->start == NATIVE_RUNNER_ATTRACT ? "attract" : "quickplay", m->humans, m->bots, m->level);
+            m->start == NATIVE_RUNNER_ATTRACT ? "attract" : "quickmatch", m->humans, m->bots, m->level);
     runner_json_string(f, runner_level_name(m->level));
     fprintf(f, ", \"kind\": %d, \"minutes\": %d, \"characters\": [%d, %d, %d, %d]", m->kind, m->minutes,
             m->characters[0], m->characters[1], m->characters[2], m->characters[3]);
@@ -460,7 +460,7 @@ static void attach_pads(void)
 int NativeRunner_TakeMatch(int owner, NativeRunnerMatch *match)
 {
     if (!run.scenario || !run.script.match_requested) return 0;
-    /* The idle demo starts from the main menu or Press Any Button; Quickplay is a main menu choice. */
+    /* The idle demo starts from the main menu or Press Any Button; Quickmatch is a main menu choice. */
     const int ready = run.scenario->match.start == NATIVE_RUNNER_ATTRACT
                           ? owner == RUNNER_OWNER_MAIN_MENU || owner == RUNNER_OWNER_PRESS_ANY_BUTTON
                           : owner == RUNNER_OWNER_MAIN_MENU;

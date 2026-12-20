@@ -25,7 +25,7 @@ static const struct {
     int weapon;
 } weapon_aliases[] = {{"boomerang", 1}, {"grenades", 10}, {"tek-bow", 2}, {"crossbow", 2}};
 
-/* Quirks, authentic cartridge feel kept: a demo always plays Blood Lust, and Quickplay seats 4 minus the humans in bots.
+/* Quirks, authentic cartridge feel kept: a demo always plays Blood Lust, and Quickmatch seats 4 minus the humans in bots.
  * Quirk, runner leftover kept: a seat list entry of 48 bytes or more is refused, not cut.
  * Random_SetupRandomTeams: characters {0, 3, 8, 5}, levels {0, 3, 27, 1}, 2 + rand % 3 bots. */
 static const int demo_levels[COM_MATCH_DEMO_LEVELS] = {0, 3, 27, 1};

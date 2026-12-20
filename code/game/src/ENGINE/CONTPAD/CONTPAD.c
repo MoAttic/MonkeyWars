@@ -494,6 +494,8 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
                         modern.mouse.x * mouse_gain + (modern.aim.x + digital_x) * stick_step,
                         -modern.mouse.y * mouse_gain + (modern.aim.y + digital_y) * stick_step,
                     });
+                } else {
+                    n64c_look_defer_mouse(nativePort, modern.mouse);
                 }
             }
             input->shapedStrafe = input->strafe;

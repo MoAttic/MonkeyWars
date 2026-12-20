@@ -1,0 +1,94 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef N64C_LOOK_MATH_H
+#define N64C_LOOK_MATH_H
+
+/* Generic look math with no game, SDL or renderer facts in it, so it moves into the shared C runtime unchanged:
+ *   N64cLateLatch  a raw mouse delta, latched once for each render picture and committed once for each game tick
+ *   N64cTurnTrack  a capped, smoothed turn rate with hysteresis for the turn animation switch
+ *   pitch clamp and a spring scale for sharp flicks
+ * Angles are radians. Nothing here locks: the caller owns the threading. */
+#include <math.h>
+
+typedef struct {
+    double x, y;
+} N64cLateOffset;
+
+/* The mouse since the last game tick read it. pending has not been shown by any picture yet, shown has. */
+typedef struct {
+    N64cLateOffset pending;
+    N64cLateOffset shown;
+} N64cLateLatch;
+
+static inline void n64c_late_latch_add(N64cLateLatch *latch, double yaw, double pitch)
+{
+    if (!isfinite(yaw) || !isfinite(pitch)) return;
+    latch->pending.x += yaw;
+    latch->pending.y += pitch;
+}
+
+/* One render picture: everything the mouse moved since the last game tick is the pose offset of this picture. The newest
+ * delta is in it, however far the picture is from the 30 Hz tick. */
+static inline N64cLateOffset n64c_late_latch_picture(N64cLateLatch *latch)
+{
+    latch->shown.x += latch->pending.x;
+    latch->shown.y += latch->pending.y;
+    latch->pending = (N64cLateOffset){0};
+    return latch->shown;
+}
+
+/* The game tick read the mouse (its step holds every count so far): the pictures after it start from its pose. */
+static inline void n64c_late_latch_tick(N64cLateLatch *latch)
+{
+    *latch = (N64cLateLatch){0};
+}
+
+/* ---- turn tracking for the body turn animation ---- */
+
+/* Most a single game tick of heading change can count toward the turn rate: a flick of any size reads as this. */
+#define N64C_TURN_STEP_CAP 0.12f
+/* Share of the gap to the capped step the smoothed rate closes each tick. */
+#define N64C_TURN_SMOOTH 0.35f
+/* The smoothed rate that starts a turn animation (one degree a tick) and the lower one that ends it. */
+#define N64C_TURN_ENTER 0.017453294f
+#define N64C_TURN_EXIT 0.007f
+
+typedef struct {
+    float rate;  /* smoothed heading change a tick, radians */
+    int turning; /* -1 left, 0 none, 1 right */
+} N64cTurnTrack;
+
+/* Feeds the heading change of one game tick and returns the turn the animation should show. A turn starts above
+ * N64C_TURN_ENTER and ends only below N64C_TURN_EXIT, so jitter around the threshold never flips the animation, and a flick
+ * counts as one capped step that decays, so it starts one turn animation and ends it once. */
+static inline int n64c_turn_track_update(N64cTurnTrack *track, float heading_delta)
+{
+    float step = isfinite(heading_delta) ? heading_delta : 0.0f;
+    step = step > N64C_TURN_STEP_CAP ? N64C_TURN_STEP_CAP : step < -N64C_TURN_STEP_CAP ? -N64C_TURN_STEP_CAP : step;
+    track->rate += (step - track->rate) * N64C_TURN_SMOOTH;
+    if (track->rate > N64C_TURN_ENTER) track->turning = 1;
+    else if (track->rate < -N64C_TURN_ENTER) track->turning = -1;
+    else if (track->turning > 0 && track->rate < N64C_TURN_EXIT) track->turning = 0;
+    else if (track->turning < 0 && track->rate > -N64C_TURN_EXIT) track->turning = 0;
+    return track->turning;
+}
+
+/* How much of the aim marker spring's pull a tick keeps while the view turns fast: 1 at rest, falling to a third at the cap, so
+ * a sharp flick does not wind the marker up past its target. */
+static inline float n64c_turn_spring_scale(const N64cTurnTrack *track)
+{
+    float excess = fabsf(track->rate) / N64C_TURN_STEP_CAP;
+    excess = excess > 1.0f ? 1.0f : excess;
+    return 1.0f - excess * (2.0f / 3.0f);
+}
+
+/* The pitch offset after a step, held inside low (negative) and high. A step of any size, or a non finite one, never leaves
+ * the range. */
+static inline float n64c_pitch_clamp(float offset, double step, float low, float high)
+{
+    const float base = isfinite(offset) ? offset : 0.0f;
+    const double want = isfinite(step) ? (double)base + step : (double)base;
+    const double lo = (double)low, hi = (double)high;
+    return (float)(want < lo ? lo : want > hi ? hi : want);
+}
+
+#endif

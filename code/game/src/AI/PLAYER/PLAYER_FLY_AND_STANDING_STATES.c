@@ -1,4 +1,6 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "input/n64c_look.h"
+#include "PORT/MOUSE_LOOK.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -182,6 +184,25 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
     }
 }
 
+/* The turn the animation switch sees. A PC mouse player's heading steps once a tick by as much as the hand moved, so the raw
+   change crosses the one degree threshold and back on jitter and restarts the turn animation, and the weapon rides it. A
+   smoothed, capped rate with hysteresis (n64c_look_math.h) answers 1, 0 or -1 instead. Every other player keeps the raw change. */
+static f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading) {
+    AiProfile *profile;
+    const struct ControllerProfile *controller;
+    int port;
+#if __SIZEOF_POINTER__ > 4
+    profile = GUEST_GET(player->profile, AiProfile *);
+#else
+    profile = player->profile;
+#endif
+    if (!profile || profile->controlMode != 2) return heading;
+    controller = GUEST_GET(player->views5E8.view698_36.controller, const struct ControllerProfile *);
+    port = Port_LocalControllerPort(controller);
+    if (port < 0) return heading;
+    return (f32)n64c_turn_track_update(n64c_turn_tracker(port), heading);
+}
+
 void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingState *body) {
     f32 heading;
     s32 crouching;
@@ -196,7 +217,7 @@ void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingSt
         Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters);
     }
     heading = body->heading - heading;
-    if (try_jump(player, body)) {
+    heading = Player_TurnForAnimation(player, heading);    if (try_jump(player, body)) {
         return;
     }
     if (player->views5E8.view6A4_42.strafe != 0.0f || (player->views5E8.view7E8_106.zoomed != 2 && player->views5E8.view6A8_44.lift != 0.0f)) {

@@ -425,6 +425,11 @@ uint64_t n64c_native_host_interp_select(N64cNativeHost *host, uint32_t surface, 
     return host ? n64c_native_interp_select(host->interp, surface, sequence) : 0;
 }
 
+void n64c_native_host_interp_late_look(N64cNativeHost *host, float yaw, float pitch) {
+    if (host)
+        n64c_native_interp_set_late_look(host->interp, yaw, pitch);
+}
+
 bool n64c_native_host_interp_draw(N64cNativeHost *host, float alpha) {
     if (!host)
         return false;

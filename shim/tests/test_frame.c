@@ -195,6 +195,11 @@ uint64_t n64c_native_host_interp_select(N64cNativeHost *f,uint32_t physical,int 
     if (game_30hz) return !sequence && physical && retraces>=2 ? retraces/2 : 0;
     return !sequence && group_result==3 && physical && (scenario!=0 || retraces>1) ? retraces : 0;
 }
+void n64c_native_host_interp_late_look(N64cNativeHost *f,float yaw,float pitch)
+{
+    CHECK(f==HOST);
+    (void)yaw;(void)pitch;
+}
 bool n64c_native_host_interp_draw(N64cNativeHost *f,float alpha)
 {
     CHECK(f==HOST && alpha>=0 && alpha<=1);

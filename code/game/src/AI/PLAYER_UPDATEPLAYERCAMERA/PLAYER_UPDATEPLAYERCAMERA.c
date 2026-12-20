@@ -2493,8 +2493,7 @@ void Player_UpdateViewAngles(Player *player, Player *body, ViewTuning *tuning) {
             const f32 full_pitch = N64C_LOOK_STICK_FULL * N64C_LOOK_LEGACY_DEGREES_PER_STICK_UNIT * N64C_LOOK_RAD_PER_DEGREE_F;
             const f32 low = full_pitch * tuning->downScale;
             const f32 high = full_pitch * tuning->upScale;
-            const f32 pitch = (f32)(player->pitchOffset + angles.y);
-            player->pitchOffset = pitch < low ? low : pitch > high ? high : pitch;
+            player->pitchOffset = n64c_pitch_clamp(player->pitchOffset, angles.y, low, high);
             const f32 limit = player->pitchOffset < 0.0f ? -low : high;
             player->pitch = limit > 0.0f ? -player->pitchOffset / limit : 0.0f;
             return;

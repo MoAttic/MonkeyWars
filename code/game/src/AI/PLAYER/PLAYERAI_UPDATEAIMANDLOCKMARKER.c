@@ -1,4 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
+#include "input/n64c_look.h"
 #include "TYPES.H"
 #include "COMMON/LONE/PARTICLE_COLLISION_PROBE_RESULT.H"
 #include "COMMON/VECTOR4F.H"
@@ -260,7 +261,7 @@ block_15:
     smoothPosition = &player->smooth;
     smoothingFactor = g_playerAimTargetSpringScale;
     Graphu64_SubtractVectors(&smoothOffset, &aimResult.xyz, smoothPosition);
-    Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration * smoothingFactor);
+    Graphu64_ScaleVector(&smoothOffset, &smoothOffset, springAcceleration * smoothingFactor * n64c_turn_spring_scale_now());
     smoothVelocity = &player->smoothVelocity;
     Graphu64_AddVec3(smoothVelocity, smoothVelocity, &smoothOffset);
     Graphu64_AddVec3(smoothPosition, smoothPosition, smoothVelocity);

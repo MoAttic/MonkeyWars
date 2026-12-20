@@ -2,6 +2,8 @@
 #ifndef N64C_LOOK_H
 #define N64C_LOOK_H
 
+#include "n64c_look_math.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -42,6 +44,22 @@ void n64c_look_stage(int player, N64cMouseLook angles);
 
 /* Read and consume yaw and pitch displacement in radians. */
 N64cMouseLook n64c_look_take_step(int player);
+
+/* Gives back a mouse delta the game could not apply this tick (a cooldown, the weapon wheel), so the next tick that can turn
+ * the view applies it instead of dropping it. */
+void n64c_look_defer_mouse(int player, N64cMouseLook mouse);
+
+/* Late latch, for the renderer. The mouse turn in radians since the last game tick read the mouse, with every count up to this
+ * call in it: yaw (right is positive) in x, pitch (up is positive) in y. Each render picture calls it once. It is an offset from
+ * the pose the last game tick built, which the next tick's step already holds, so it never doubles a turn. */
+N64cMouseLook n64c_look_late_offset(int player);
+/* The offset of the first player whose mouse moved since the tick, 1 when there is one, else 0 with a zero offset. */
+int n64c_look_late_primary(N64cMouseLook *offset);
+
+/* The smoothed turn per player (n64c_look_math.h) the standing state reads, and the spring scale the aim marker reads. The game
+ * thread alone uses them. */
+N64cTurnTrack *n64c_turn_tracker(int player);
+float n64c_turn_spring_scale_now(void);
 
 /* Report the active profile's scheme for WALK and look routing (0 NORMAL, 1 ARCADE, 2 PC). Returns 0 and changes nothing,
  * after saying so on stderr, for a player or a scheme that is not one. */

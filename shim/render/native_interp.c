@@ -43,6 +43,7 @@ struct N64cNativeInterp {
     uint64_t serial;
     const Frame *selected;
     float alpha;
+    float late_yaw, late_pitch; /* the late mouse look of the picture being drawn (set_late_look) */
     unsigned active;
 };
 
@@ -327,13 +328,20 @@ unsigned n64c_native_interp_active_transforms(const N64cNativeInterp *interp) {
 }
 
 /* The product of a draw's factors at alpha: each moving factor evaluated, the rest held, multiplied newest first. */
-static void eval_factors(const R_NativeInterpFactor *list, size_t count, float alpha, float out[16]) {
+static void eval_factors(const R_NativeInterpFactor *list, size_t count, float alpha, float yaw, float pitch,
+                         float out[16]) {
     float acc[16] = {0}, next[16] = {0}, product[16] = {0};
     for (size_t i = 0; i < count; ++i) {
         if (list[i].moved)
             R_InterpEvalMatrix(list[i].prev, list[i].curr, alpha, list[i].kind, next);
         else
             memcpy(next, list[i].curr, sizeof next);
+        /* The world camera only: the held weapon and the HUD ride the camera, so they stay where they are. */
+        if (list[i].kind == R_INTERP_CAMERA_PROJ && (yaw != 0.0f || pitch != 0.0f)) {
+            float turned[16];
+            if (R_InterpApplyViewTurn(next, yaw, pitch, turned))
+                memcpy(next, turned, sizeof next);
+        }
         if (i == 0) {
             memcpy(acc, next, sizeof acc);
             continue;
@@ -357,11 +365,19 @@ static R_NativeDraw *filter_draw(void *user, const R_NativeDraw *draw) {
         return NULL;
     *copy = *draw; /* borrows the stored draw's vertices and factors, which the frame holds */
     if (draw->model_factor_count)
-        eval_factors(draw->model_factors, draw->model_factor_count, interp->alpha, copy->model);
+        eval_factors(draw->model_factors, draw->model_factor_count, interp->alpha, 0.0f, 0.0f, copy->model);
     if (draw->projection_factor_count)
-        eval_factors(draw->projection_factors, draw->projection_factor_count, interp->alpha, copy->projection);
+        eval_factors(draw->projection_factors, draw->projection_factor_count, interp->alpha, interp->late_yaw,
+                     interp->late_pitch, copy->projection);
     interp->active++;
     return copy;
+}
+
+void n64c_native_interp_set_late_look(N64cNativeInterp *interp, float yaw, float pitch) {
+    if (!interp)
+        return;
+    interp->late_yaw = isfinite(yaw) ? yaw : 0.0f;
+    interp->late_pitch = isfinite(pitch) ? pitch : 0.0f;
 }
 
 int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha) {
@@ -372,8 +388,10 @@ int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha) {
     alpha = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
     interp->alpha = alpha;
     interp->active = 0;
-    /* At alpha 1 the stored matrices are the game's own picture exactly, so the draws go through untouched. */
-    n64c_native_present_set_filter(interp->present, alpha >= 1.0f ? NULL : filter_draw, interp);
+    /* At alpha 1 the stored matrices are the game's own picture exactly, so the draws go through untouched, unless the mouse
+     * turned since the tick: then the camera of the picture takes that late turn. */
+    const bool late = interp->late_yaw != 0.0f || interp->late_pitch != 0.0f;
+    n64c_native_present_set_filter(interp->present, alpha >= 1.0f && !late ? NULL : filter_draw, interp);
     N64cPresentStats stats;
     const bool drawn = n64c_native_present_list(interp->present, &interp->selected->list, true, interp->target_w,
                                                 interp->target_h, NULL, &stats);

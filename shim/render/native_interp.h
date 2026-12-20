@@ -66,6 +66,10 @@ int n64c_native_interp_group_end(N64cNativeInterp *interp);
 uint64_t n64c_native_interp_select(N64cNativeInterp *interp, uint32_t physical, int sequence);
 /* How many draws of the selected frame moved with the last draw. */
 unsigned n64c_native_interp_active_transforms(const N64cNativeInterp *interp);
+/* The late mouse look of the next draw, in radians (yaw right, pitch up), 0 and 0 for none. The camera of that picture turns by
+ * it on top of the pose the game tick built, so the mouse shows on this display frame and not on the next tick. It stays until
+ * set again. */
+void n64c_native_interp_set_late_look(N64cNativeInterp *interp, float yaw, float pitch);
 /* Draws the selected frame at alpha from 0 to 1 (NaN and out of range are cut to the ends). 1 on success. */
 int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha);
 int n64c_native_interp_present(N64cNativeInterp *interp);

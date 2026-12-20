@@ -943,6 +943,43 @@ static bool camera_pose_jump(const float prev[16], const float curr[16])
     return !(dot >= 0.70710678f);
 }
 
+bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out[16])
+{
+    CameraPose pose;
+    if (!isfinite(yaw) || !isfinite(pitch) || !factor_view_projection(in, &pose)) {
+        memcpy(out, in, 16u * sizeof(float));
+        return false;
+    }
+    float rot[16], turned[16];
+    rotation_from_quat(pose.q, 1.0f, rot);
+    const float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch);
+    /* Row vectors, as the game builds a camera: view' = view * T, and straight ahead is negative view z. A positive yaw puts a
+     * point straight ahead at positive view x, which the game's horizontal flip shows on the left: the camera turned right. A
+     * positive pitch puts it at negative view y, lower on the screen: the camera looked up. T = Ty * Tx. */
+    const float ty[9] = {cy, 0.0f, sy, 0.0f, 1.0f, 0.0f, -sy, 0.0f, cy};
+    const float tx[9] = {1.0f, 0.0f, 0.0f, 0.0f, cp, -sp, 0.0f, sp, cp};
+    float t[9];
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            t[r * 3 + c] = ty[r * 3 + 0] * tx[0 * 3 + c] + ty[r * 3 + 1] * tx[1 * 3 + c] + ty[r * 3 + 2] * tx[2 * 3 + c];
+        }
+    }
+    memset(turned, 0, sizeof turned);
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            turned[r * 4 + c] = rot[r * 4 + 0] * t[0 * 3 + c] + rot[r * 4 + 1] * t[1 * 3 + c] + rot[r * 4 + 2] * t[2 * 3 + c];
+        }
+    }
+    turned[15] = 1.0f;
+    float scale[3];
+    if (!extract_rigid_trs(turned, pose.q, scale)) {
+        memcpy(out, in, 16u * sizeof(float));
+        return false;
+    }
+    eval_view_projection(&pose, &pose, 0.0f, out);
+    return true;
+}
+
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16])
 {
     if (alpha <= 0.0f) {

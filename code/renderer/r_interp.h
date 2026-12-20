@@ -89,6 +89,11 @@ size_t R_InterpBindingCount(const R_InterpState *state);
  * non-uniform or sheared interpolates component-wise. */
 void R_InterpEvalMatrix(const float prev[16], const float curr[16], float alpha, uint32_t kind, float out[16]);
 
+/* Turns a camera view projection (R_INTERP_CAMERA_PROJ) by the late mouse look of one render picture, in the camera's own
+ * frame: yaw in radians, positive to the right, and pitch, positive upward. The world position and the lens stay. false, with
+ * out a copy of in, when in is no camera view projection or an angle is not finite. */
+bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out[16]);
+
 /* Shared engine singleton used by the game tick emitter and renderer. */
 R_InterpState *R_InterpGlobal(void);
 void R_InterpGlobalReset(void);

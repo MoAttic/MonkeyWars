@@ -77,6 +77,7 @@ uint64_t n64c_native_host_interp_select(N64cNativeHost *f, uint32_t physical, in
     return physical ? (uint64_t)gfx_runs + 1 : 0;
 }
 bool n64c_native_host_interp_draw(N64cNativeHost *f, float alpha) { (void)f; (void)alpha; on_host(); return true; }
+void n64c_native_host_interp_late_look(N64cNativeHost *f, float yaw, float pitch) { (void)f; (void)yaw; (void)pitch; }
 bool n64c_native_host_interp_present(N64cNativeHost *f) { (void)f; on_host(); return true; }
 bool n64c_native_host_info(N64cNativeHost *f, Sys_DisplayInfo *info)
 {

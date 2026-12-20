@@ -132,6 +132,9 @@ bool n64c_native_host_closed(const N64cNativeHost *host);
  * when none is kept for the image. sequence nonzero keeps only a frame with a moving 3D camera. */
 uint64_t n64c_native_host_interp_select(N64cNativeHost *host, uint32_t surface, int sequence);
 bool n64c_native_host_interp_draw(N64cNativeHost *host, float alpha);
+/* The mouse turn of the next picture (n64c_native_interp_set_late_look): radians, yaw right and pitch up, read from the window
+ * thread's newest mouse delta just before the draw. */
+void n64c_native_host_interp_late_look(N64cNativeHost *host, float yaw, float pitch);
 bool n64c_native_host_interp_present(N64cNativeHost *host);
 int n64c_native_host_interp_read(N64cNativeHost *host, uint32_t *rgba, uint32_t w, uint32_t h);
 

@@ -115,6 +115,7 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "TYPES.H"
 #include "gbi.h"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
+#include "ui/n64c_preview_idle.h"
 s32 Gobjinst_UpdateActorRootDisplacement(void *);
 s32 Gobjinst_DrawVisibleCachedActor(void *, void *);
 s32 Gobjinst_RotatePoseMatrixBuffers(void *);
@@ -125,6 +126,9 @@ extern unsigned char g_fallbackScreenMessageEmitter[];
 /* Optional dedicated guest projection matrix so an in-match preview (Pause Bay) never collides with the match
  * camera's projection buffer at g_fallbackScreenMessageEmitter->matrices[g_lightingBufferIndex]. */
 static void *s_preview_proj_override;
+extern float g_frameElapsedTime;
+extern s32 N64Eng_GetFrameCounter(void);
+static N64cPreviewIdle s_preview_idle;
 void Preview_SetProjectionOverride(void *mtx) {
     s_preview_proj_override = mtx;
 }
@@ -202,7 +206,13 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         draw->position = local20;
         draw->referencePosition = local20;
         if (self->updatePose != 0 || draw->animationPending == 0) {
+            /* The menu runs with no elapsed time and the actor unflagged for menu mode, so the idle pose never moved:
+             * give the preview its own step (ui/n64c_preview_idle.h) for this one update and put the game's back. */
+            const float savedStep = g_frameElapsedTime;
+            g_frameElapsedTime = n64c_preview_idle_step(&s_preview_idle, (uintptr_t)self, N64Eng_GetFrameCounter(), savedStep);
+            draw->flags = n64c_preview_idle_flags(draw->flags);
             Gobjinst_UpdateActorRootDisplacement(draw);
+            g_frameElapsedTime = savedStep;
             if (self->pitchDegrees != 0) {
                 PitchMatrixLocal(&draw->transform, (f32)self->pitchDegrees * 0.017453294f);
             }

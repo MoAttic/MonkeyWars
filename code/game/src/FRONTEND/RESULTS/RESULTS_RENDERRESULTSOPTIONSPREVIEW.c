@@ -122,19 +122,24 @@ s32 Results_RenderResultsOptionsPreview(void *unused0, void *unused1, s32 event)
 #line 87
             if (g_trialCatalogueScreen->frames < 20) {
 #endif
+                /* The arena preview is asked for on the page's first drawn frame, not after twenty of them: the cartridge
+                 * waited so its slide in and sound could finish first, which left the arena bay black for a third of a
+                 * second after the page showed. The banner and its sound keep the twentieth frame. */
+#if __SIZEOF_POINTER__ > 4
+                if (GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames == 0) {
+                    Menu_SetOptionsSceneSelection(GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection + 601);
+                }
+#else
+                if (g_trialCatalogueScreen->frames == 0) {
+                    Menu_SetOptionsSceneSelection(g_trialCatalogueScreen->selection + 601);
+                }
+#endif
 #if __SIZEOF_POINTER__ > 4
                 if (++GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->frames == 20) {
 #else
 #line 88
                 if (++g_trialCatalogueScreen->frames == 20) {
 #endif
-#if __SIZEOF_POINTER__ > 4
-                    k = GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->selection;
-#else
-#line 89
-                    k = g_trialCatalogueScreen->selection;
-#endif
-                    Menu_SetOptionsSceneSelection(k + 601);
 #if __SIZEOF_POINTER__ > 4
                     GUEST_GET(g_trialCatalogueScreen, ResultsOptionsScreen *)->blinkDelay = 0;
 #else

@@ -44,6 +44,7 @@ extern int n64c_frontend_mark(int string_id, N64cPromptMark *out);
 #include "PORT/NATIVE_SPAN.H"
 #include "ui/n64c_pak_part.h"
 #include "ui/n64c_panel_shadow.h"
+#include "ui/n64c_panel_frame.h"
 static int drawingSelection;
 static const void *textOwner[16]; /* one owner per batch through the glyph sort */
 static u8 textPart[16]; /* the Controller Pak page part of each batch's widget (n64c_pak_part.h), selection included */
@@ -1601,6 +1602,52 @@ static void drawPanelShadow(DraftWidget *widget, const struct CacheResourceBlock
 #endif
 }
 
+/* The lit frame of an Enhanced Menus floating box, laid over its stripes and gradient after its children are drawn: the
+   amber glow under the top edge, the deepening toward the bottom and sides and the two rims (ui/n64c_panel_frame.h).
+   The box shows its draw rectangle cut to the clip box of a group that clips, as the drop shadow does. */
+static void drawPanelFrame(DraftWidget *widget, const struct CacheResourceBlockView *area,
+                           const struct CacheResourceBlockView *box, const sm_dldc *args) {
+    N64cPanelFrameCell cells[N64C_PANEL_FRAME_CELLS];
+    f32 left = (f32)area->first;
+    f32 top = (f32)area->third;
+    f32 right = (f32)(area->second + 1);
+    f32 bottom = (f32)(area->fourth + 1);
+    s32 count;
+    s32 i;
+    Gfx *firstCommand;
+
+    if (box != 0 && !n64c_panel_shadow_shown(&left, &top, &right, &bottom, (f32)box->first, (f32)box->third,
+                                             (f32)box->second, (f32)box->fourth)) {
+        return;
+    }
+    count = n64c_panel_frame_cells(left, top, right, bottom, args->XScale, args->YScale, args->alpha, cells,
+                                   N64C_PANEL_FRAME_CELLS);
+    if (count == 0) {
+        return;
+    }
+    /* The text batches are not flushed first: the words the children queued draw after these cells, so they stay on top. */
+    if (g_widgetTextBatchMode != 0x53533 || g_frontendRenderStateInitialized == 0) {
+        g_widgetTextBatchMode = 0x53533;
+        Combine_ConfigurePrimitiveRenderFlags(0x53533);
+        g_frontendRenderStateInitialized = 1;
+    }
+    Combine_BindImageTexture(0);
+#if __SIZEOF_POINTER__ > 4
+    firstCommand = GUEST_GET(g_displayListCursor, Gfx *);
+#else
+    firstCommand = g_displayListCursor;
+#endif
+    for (i = 0; i < count; i++) {
+        Rect_DrawGradientRectangle(cells[i].x, cells[i].y, 0.0f, cells[i].w, cells[i].h, (s32)cells[i].argb[0],
+                                   (s32)cells[i].argb[1], (s32)cells[i].argb[2], (s32)cells[i].argb[3]);
+    }
+#if __SIZEOF_POINTER__ > 4
+    n64c_native_menu_item(firstCommand, GUEST_GET(g_displayListCursor, Gfx *), widget, 1, pakPartOfWidget(widget));
+#else
+    n64c_native_menu_item(firstCommand, g_displayListCursor, widget, 1, pakPartOfWidget(widget));
+#endif
+}
+
 static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
         struct CacheResourceBlockView box;
         struct CacheResourceBlockView area;
@@ -1626,6 +1673,9 @@ static inline void drawWidgetGroup(DraftWidget *widget, sm_dldc args) {
 #line 481
             Widget_DrawVisibleSiblings(widget->child, VALUE_BITS(DrawArgsFrontendDrawVisibleWidgetClipped, args));
 #endif
+            if ((widget->flags & WIDGET_FLAG_PANEL_SHADOW) && !drawingSelection && n64c_enhanced_menus()) {
+                drawPanelFrame(widget, &area, (widget->flags & 0x200) ? &box : 0, &args);
+            }
             if (clipped) N64Eng_SetClipBounds(saved.first, saved.third, saved.second, saved.fourth);
         }
 }

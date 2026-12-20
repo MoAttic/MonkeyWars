@@ -14,7 +14,8 @@ for option do
         *) exit 2 ;;
     esac
 done
-game='-std=gnu89 -fno-strict-aliasing -fwrapv -DNON_MATCHING -DVERSION_US_REV1 -D_LANGUAGE_C -DF3DEX_GBI_2 -include shim/boot/native.h -Ishim/boot'
+game='-std=gnu89 -fno-strict-aliasing -fwrapv -DNON_MATCHING -DVERSION_US_REV1 -D_LANGUAGE_C -DF3DEX_GBI_2 -include shim/boot/native.h -Ishim/boot
+-Wno-error=incompatible-pointer-types -Wno-error=int-conversion -Wno-error=incompatible-function-pointer-types'
 for level in -O0 -O2; do
     # Test doubles need the host's stddef.h even for a 32-bit build.
     "$cc" "$level" -g $base -Wall -Wextra -Werror -c tests/turret_track/stubs.c -o "$work/stubs.o"

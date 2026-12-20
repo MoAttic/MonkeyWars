@@ -93,7 +93,8 @@ if "$runner" --base broken --depfile malformed.d -- sh -c 'echo bad >malformed.d
 if "$runner" --unknown x -- true; then exit 1; fi
 if "$runner" @missing; then exit 1; fi
 
-# A coverage hit must name the canonical destination, even through a symlink.
+# A coverage hit must name the canonical destination, even through a symlink. Clang notes carry no compile directory, so
+# they must come back byte for byte; notes that do carry it (GCC 12 and later) must name the canonical directory.
 ln -s longer alias
 for tree in a alias; do
     (
@@ -101,9 +102,10 @@ for tree in a alias; do
         echo 'int f(void) {return 1;}' > f.c
         "$runner" --base f --compiler "$cc" --objcache "$work/coverage" --out f.o --out f.gcno \
             --depfile f.d -- sh -c 'echo compile >> ../counts' --- "$cc" --coverage -MD -c f.c -o f.o
-        grep -aFq "$(pwd -P)" f.gcno
+        grep -aFq "$(pwd -P)" f.gcno || "$cc" --version | grep -q clang
     )
 done
+cmp a/f.gcno longer/f.gcno
 cmp a/f.o longer/f.o
 test "$(wc -l <counts)" = 1
 

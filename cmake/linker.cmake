@@ -10,6 +10,9 @@ include_guard(GLOBAL)
 set(RAGE_LINKER "" CACHE STRING "Linker the compiler driver uses (-fuse-ld=NAME), empty for the toolchain default")
 option(RAGE_THIN_LTO "Build Release with Clang ThinLTO linked by lld" OFF)
 option(RAGE_REQUIRE_LLD "Fail the configure when lld is wanted and ld.lld is missing, instead of using the default linker" OFF)
+set(RAGE_THINLTO_CACHE_DIR "${CMAKE_BINARY_DIR}/thinlto-cache" CACHE PATH
+    "Directory for lld ThinLTO incremental object cache")
+set(RAGE_THINLTO_JOBS "" CACHE STRING "Optional --thinlto-jobs limit passed to ld.lld (empty uses lld default)")
 set(RAGE_LINKER_LLD FALSE)
 set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,-Ttext-segment=0x08048000) # GNU ld, the default linker
 set(RAGE_GUEST_TRAP_FLAGS)
@@ -49,6 +52,17 @@ if(NOT MSVC AND NOT APPLE)
             set(rage_linker lld)
             add_compile_options(-flto=thin)
             add_link_options(-flto=thin)
+            if(NOT WIN32 AND NOT MINGW)
+                if(RAGE_THINLTO_CACHE_DIR)
+                    file(MAKE_DIRECTORY "${RAGE_THINLTO_CACHE_DIR}")
+                    add_link_options(
+                        "-Wl,--thinlto-cache-dir=${RAGE_THINLTO_CACHE_DIR}"
+                        "-Wl,--thinlto-cache-policy=cache_size_bytes=2g")
+                endif()
+                if(RAGE_THINLTO_JOBS)
+                    add_link_options("-Wl,--thinlto-jobs=${RAGE_THINLTO_JOBS}")
+                endif()
+            endif()
             if(NOT ANDROID AND NOT RAGE_ANDROID)
                 # Bitcode objects need an archiver that writes their symbol table: the LLVM one beside the compiler.
                 find_program(RAGE_LLVM_AR NAMES llvm-ar HINTS "${rage_clang_dir}" REQUIRED)

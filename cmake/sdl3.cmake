@@ -24,6 +24,15 @@ rage_dep(SDL3 https://github.com/libsdl-org/SDL.git 7f3ae3d57459e59943a4ecfefc8f
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 FetchContent_MakeAvailable(SDL3)
 unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
+# Third-party SDL3 has ~275 C units; keep them out of ThinLTO bitcode so ccache shares them with non-LTO builds and
+# every unit test binary does not re-run ThinLTO codegen across SDL3 at link time.
+if(CMAKE_C_COMPILER_ID MATCHES "^(Clang|AppleClang)$")
+    foreach(rage_sdl_target SDL3-static SDL3-shared SDL_uclibc)
+        if(TARGET ${rage_sdl_target})
+            target_compile_options(${rage_sdl_target} PRIVATE -fno-lto)
+        endif()
+    endforeach()
+endif()
 # A new pin needs its tag above: the fixed revision must name the version the sources declare.
 file(STRINGS "${sdl3_SOURCE_DIR}/include/SDL3/SDL_version.h" rage_sdl3_parts
     REGEX "^#define SDL_(MAJOR|MINOR|MICRO)_VERSION +[0-9]+$")

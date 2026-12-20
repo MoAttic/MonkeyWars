@@ -28,7 +28,8 @@ static uint32_t get32(const uint8_t *p) {
     return get16(p) | get16(p + 2) << 16;
 }
 
-int inst_wav_write(const uint8_t *adpcm, size_t frames, const int16_t *book, int np, uint8_t **out, size_t *size) {
+int inst_wav_write(const uint8_t *adpcm, size_t frames, const int16_t *book, int np, uint8_t **out,
+                   size_t *size) {
     const size_t samples = frames * FRAME_SAMPLES, data = samples * 2, keep = frames * FRAME_BYTES;
     if (!frames || np < 1 || np > 16 || data > 0x40000000u || keep > 0x40000000u)
         return -1;
@@ -72,10 +73,11 @@ static int16_t sat(int32_t x) {
     return (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
 }
 
-/* One half frame of eight samples, as the decoder makes them, choosing each residual nibble that lands nearest the
- * target. cur holds the samples so far, l1 and l2 the two before the half. Returns the squared error. */
-static uint64_t encode_half(int16_t *dst, uint8_t *nibble, const int16_t *row, int16_t l1, int16_t l2, unsigned shift,
-                            const int16_t *target) {
+/* One half frame of eight samples, as the decoder makes them, choosing each residual nibble that
+ * lands nearest the target. cur holds the samples so far, l1 and l2 the two before the half.
+ * Returns the squared error. */
+static uint64_t encode_half(int16_t *dst, uint8_t *nibble, const int16_t *row, int16_t l1,
+                            int16_t l2, unsigned shift, const int16_t *target) {
     const int16_t *row2 = row + 8;
     int16_t res[8];
     uint64_t error = 0;
@@ -102,7 +104,8 @@ static uint64_t encode_half(int16_t *dst, uint8_t *nibble, const int16_t *row, i
 }
 
 /* One frame from the 16 samples the decoder holds before it. Tries each predictor and scale. */
-static void encode_frame(uint8_t *out, int16_t last[16], const int16_t *book, int np, const int16_t *target) {
+static void encode_frame(uint8_t *out, int16_t last[16], const int16_t *book, int np,
+                         const int16_t *target) {
     uint64_t best = UINT64_MAX;
     int16_t best_last[16] = {0};
     uint8_t best_nibble[16] = {0}, best_head = 0;
@@ -129,8 +132,10 @@ static void encode_frame(uint8_t *out, int16_t last[16], const int16_t *book, in
     memcpy(last, best_last, sizeof best_last);
 }
 
-int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t *book, int np, uint8_t *adpcm) {
-    if (!frames || np < 1 || np > 16 || size < 12 || memcmp(wav, "RIFF", 4) || memcmp(wav + 8, "WAVE", 4))
+int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t *book, int np,
+                  uint8_t *adpcm) {
+    if (!frames || np < 1 || np > 16 || size < 12 || memcmp(wav, "RIFF", 4) ||
+        memcmp(wav + 8, "WAVE", 4))
         return -1;
     const uint8_t *data = NULL, *keep = NULL;
     size_t data_size = 0, keep_size = 0;
@@ -161,7 +166,8 @@ int inst_wav_read(const uint8_t *wav, size_t size, size_t frames, const int16_t 
     bool same = false;
     if (keep && keep_size == frames * FRAME_BYTES && have == wanted) {
         int16_t *old = malloc(wanted * sizeof *old);
-        same = old && !mixer_adpcm_decode(keep, frames, book, np, NULL, old) && !memcmp(old, pcm, wanted * sizeof *old);
+        same = old && !mixer_adpcm_decode(keep, frames, book, np, NULL, old) &&
+               !memcmp(old, pcm, wanted * sizeof *old);
         free(old);
     }
     if (same) {

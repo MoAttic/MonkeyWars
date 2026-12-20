@@ -7,7 +7,8 @@ function(rw_iface_target name defines)
     add_library(${name}_platform STATIC
         core_clock.c "${PROJECT_SOURCE_DIR}/code/sys/sys_file.c"
         "${PROJECT_SOURCE_DIR}/code/sys/sys_input.c" "${PROJECT_SOURCE_DIR}/code/sys/sys_audio.c"
-        "${PROJECT_SOURCE_DIR}/code/sys/sys_video.c" ${shader_headers})
+        "${PROJECT_SOURCE_DIR}/code/sys/sys_video.c" "${PROJECT_SOURCE_DIR}/code/sys/sys_world_seal.c"
+        ${shader_headers})
     target_include_directories(${name}_platform PUBLIC "${PROJECT_SOURCE_DIR}/code"
         PRIVATE "${CMAKE_BINARY_DIR}/generated")
     target_link_libraries(${name}_platform PUBLIC rage_options PRIVATE rw_renderer rw_cpu_budget SDL3::SDL3-static)

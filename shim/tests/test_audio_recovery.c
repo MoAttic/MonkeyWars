@@ -138,7 +138,7 @@ static void test_cold_prefill_preserved(void)
     int16_t in[PREFILL * 2], out[ONE_VI * 2];
     fill_s16(in, PREFILL, 18000, -18000);
 
-    S_QueuePcm(&ring, in, ONE_VI * 2, RATE);
+    S_QueuePcm(&ring, in, ONE_VI * (S_TARGET_VIS - 1), RATE);
     S_PaintPcm(&ring, out, 64, RATE);
     CHECK(ring.state == S_BUFFERING);
     CHECK(out[0] == 0 && out[1] == 0);

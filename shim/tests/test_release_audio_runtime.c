@@ -263,14 +263,15 @@ static void test_playback(void)
     output.pull(output.context, pcm, 8);
     expect_constant(pcm, 8, silence);
 
-    /* Three guest VIs (367, 368, 367 = 1102 frames) prime the derived 3-VI target budget. */
+    /* Four guest VIs (367, 368, 367, 368 = 1470 frames) prime the derived 4-VI target budget. */
     service(367);
     service(368);
     service(367);
+    service(368);
     output.pull(output.context, pcm, BLOCK);
     expect_ramp(pcm, RAMP, silence, tone, 0);
     expect_constant(pcm + RAMP * 2, BLOCK - RAMP, tone);
-    service(368);
+    service(367);
 
     /* A loading stall leaves the callback running while the mixer stops: drains remaining audio, then fades cleanly. */
     size_t drained = 0;

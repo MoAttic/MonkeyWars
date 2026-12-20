@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Drive the SDL boundary with explicit open and device-pull signals. */
+#include "../audio/snd_dma.h"
 #include "../audio/snd_sdl.h"
 
 #include <SDL3/SDL.h>
@@ -10,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { RATE = 32000, PREFILL = RATE / 20, PULL = 256 };
+enum { RATE = 32000, PREFILL = RATE * S_TARGET_VIS / S_GUEST_VI_HZ, PULL = 256 };
 
 struct SDL_Thread { pthread_t id; };
 struct SDL_AudioStream {

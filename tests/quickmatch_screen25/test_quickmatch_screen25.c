@@ -297,6 +297,10 @@ static void quickmatch_entry_whoosh(void)
     Menu_DrawOptionsImageTransition(0, 0, 1);
     assert(strstr(call_log, "image-draw") == NULL);
     Menu_DestroyOptionsImageTransition();
+    match_started = 0;
+    image_state = 0;
+    mock_enhanced_menus = 0;
+    call_log[0] = '\0';
 }
 
 int main(void)

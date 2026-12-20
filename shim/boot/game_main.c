@@ -575,6 +575,52 @@ static int register_pack_resources(const InstPack *pack,u32 rom_bytes,
     return 0;
 }
 
+/* The typed fact of the RNC stream that starts at a ROM offset: the boot's packed table row. The world's textures and
+ * sprites that live as PNG files have void original ranges (no RNC header to register), so their facts are looked up
+ * here by the original offset and copied to the overlay range that now holds the unpacked block. */
+static const N64cBootLoad *packed_fact(u32 rom)
+{
+    for (size_t i=0;i<n64c_boot_packed_count;i++)
+        if (n64c_boot_packed[i].rom==rom) return &n64c_boot_packed[i];
+    return NULL;
+}
+
+/* The installer's question for each stream of a world group before it turns the group into PNG files: is there a fact
+ * to copy, and will a plain range of the unpacked block take it (a record graph with byte planes cannot, a ROM range
+ * is converted piece by piece)? One entry that says no leaves its whole group raw. */
+static bool world_fact_check(uint32_t rom,const uint8_t *block,size_t size,void *context)
+{
+    (void)context;
+    const N64cBootLoad *fact=packed_fact(rom);
+    if (!fact || size>UINT32_MAX) return false;
+    if (fact->kind==N64C_RES_GRAPH) return n64c_pi_layout_fits(fact->kind,fact->fields,block,(u32)size)!=0;
+    return fact->kind==N64C_RES_RAW;
+}
+
+/* Registers each overlay range with a copy of the typed fact of the stream it replaces. */
+static int register_world_overlay(const InstWorldRange *ranges,size_t count,u32 rom_bytes)
+{
+    for (size_t i=0;i<count;i++) {
+        const InstWorldRange *range=&ranges[i];
+        const N64cBootLoad *fact=packed_fact(range->rom);
+        if (!fact || range->lo<rom_bytes || range->hi<=range->lo ||
+            n64c_pi_register(range->lo,range->hi,fact->kind,fact->kind==N64C_RES_RAW ? NULL : fact->fields)!=0) {
+            fprintf(stderr,"boot-input: world overlay range 0x%x of the stream at 0x%x has no usable fact: extract the "
+                    "game data again\n",range->lo,range->rom);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+/* Whether the stream at a ROM offset is one the overlay replaced: its original range reads as zeros. */
+static bool world_replaced(const InstWorldRange *ranges,size_t count,u32 rom)
+{
+    for (size_t i=0;i<count;i++)
+        if (ranges[i].rom==rom) return true;
+    return false;
+}
+
 /* The frame loop starts the game's input with the window and feeds it the window's events. */
 static int input_start(int headless) { return n64c_input_start(NULL,headless); }
 static void input_event(const void *event) { n64c_input_event((const SDL_Event *)event); }
@@ -722,14 +768,35 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
             return EXIT_RUNTIME;
         }
     }
+    /* The world's textures and sprites held as PNG files: their original ranges read as zeros and the overlay holds the
+     * unpacked blocks. */
+    const size_t world_count=pack ? inst_pack_world_ranges(pack,NULL,0) : 0;
+    InstWorldRange *world_ranges=world_count ? malloc(world_count*sizeof *world_ranges) : NULL;
+    if (world_count && !world_ranges) {
+        fprintf(stderr,"boot-input: cannot allocate %zu world overlay ranges\n",world_count);
+        n64c_shutdown();
+        return EXIT_RUNTIME;
+    }
+    if (world_ranges) {
+        inst_pack_world_ranges(pack,world_ranges,world_count);
+        fprintf(stderr,"boot-world: %zu entries in the overlay, %zu bytes decoded, pristine %s\n",world_count,
+                inst_pack_overlay_bytes(pack),inst_pack_world_pristine(pack) ? inst_pack_world_pristine(pack) : "none");
+    }
     for (size_t i=0;!regional_resources && i<n64c_boot_packed_count;i++) {
         const N64cBootLoad *stream=&n64c_boot_packed[i];
+        if (world_replaced(world_ranges,world_count,stream->rom)) continue;
         if (stream->raw_prefix_bytes || stream->rom>(u32)bytes || stream->bytes>(u32)bytes-stream->rom ||
             n64c_pi_register_packed(stream->rom,stream->rom+stream->bytes,stream->kind,stream->fields)!=0) {
             fprintf(stderr,"boot-input: invalid RNC stream %s\n",stream->symbol);
             n64c_shutdown();
             return EXIT_RUNTIME;
         }
+    }
+    const int overlay_registered=register_world_overlay(world_ranges,world_count,(u32)bytes);
+    free(world_ranges);
+    if (overlay_registered) {
+        n64c_shutdown();
+        return EXIT_RUNTIME;
     }
     for (size_t i=0;i<n64c_boot_rom_image_count;i++) {
         const N64cBootRomImage *part=&n64c_boot_rom_image[i];
@@ -1396,5 +1463,6 @@ int main(int argc,char **argv)
      * takes 0x60000000 later no longer meets a free range there. A band with no room is named once the log is open. */
     (void)n64c_host_guest_stack_reserve(N64C_GUEST_STACK_SLOT);
     n64c_debug_boot();
+    inst_world_set_fact(world_fact_check,NULL);
     return n64c_host_run(program,argc,argv);
 }

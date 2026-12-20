@@ -8,6 +8,7 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_media.h"
 #include "packaging/native/inst_texture.h"
+#include "packaging/native/inst_world.h"
 #ifdef _WIN32
 #include <io.h>
 #include <windows.h>
@@ -27,6 +28,10 @@
 #define PARTIAL "base.partial-"
 #define OLD "base.old-"
 #define CHUNK (1u << 20)
+/* pack.json of a pack with a world descriptor is some tens of KiB: textures, sprites and the room for merges. */
+#define INST_MANIFEST_LIMIT (8u << 20)
+/* The largest PNG file of an overlay entry read back. */
+#define WORLD_PNG_LIMIT (32u << 20)
 
 static int join(char *out, size_t capacity, const char *a, const char *b) {
     int n = snprintf(out, capacity, "%s/%s", a, b);
@@ -158,9 +163,213 @@ static const char *media_dir(const InstPackSlice *slice) {
     return !strcmp(slice->name, "audio") ? "audio" : NULL;
 }
 
+/* ---- the world slice's textures and sprites as PNG files ---- */
+
+static InstWorldFact world_fact;
+static void *world_fact_context;
+
+void inst_world_set_fact(InstWorldFact check, void *context) {
+    world_fact = check;
+    world_fact_context = context;
+}
+
+static uint32_t be32(const uint8_t *p) {
+    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3];
+}
+
+static bool ensure_dir(const char *path) {
+    return !mkdir(path, 0755) || errno == EEXIST;
+}
+
+/* The converted entry of a sorted list whose stream is [start, start + size), NULL for none. */
+static const InstWorldEntry *entry_at(const InstWorldEntry *list, size_t count, size_t start, size_t size) {
+    size_t lo = 0, hi = count;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (list[mid].start < start)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo < count && list[lo].start == start && list[lo].size == size ? &list[lo] : NULL;
+}
+
+/* Whether the payload of this kind at start in the world member lives in the overlay's PNG files: its range is void. */
+static bool world_converted(const InstWorldDesc *world, const char *kind, size_t start, size_t size) {
+    if (!world)
+        return false;
+    if (!strcmp(kind, "texture"))
+        return entry_at(world->textures, world->texture_count, start, size) != NULL;
+    if (!strcmp(kind, "sprite"))
+        return entry_at(world->sprites, world->sprite_count, start, size) != NULL;
+    return false;
+}
+
+/* The directory of one root group of the world: where it starts in the slice and how many entries it holds. */
+static bool group_dir(const uint8_t *world, size_t size, unsigned group, size_t *start, size_t *count) {
+    if (size < 4u * (group + 3u))
+        return false;
+    size_t gs = be32(world + 4 * (group + 1)), end = be32(world + 4 * (group + 2));
+    if (gs > size || size - gs < 8 || end > size || end < gs)
+        return false;
+    size_t n = be32(world + gs);
+    if (!n || n > (size - gs - 8) / 4)
+        return false;
+    *start = gs;
+    *count = n;
+    return true;
+}
+
+static void entries_free(InstWorldEntry **list, size_t *count) {
+    for (size_t i = 0; i < *count; i++)
+        free((*list)[i].tags);
+    free(*list);
+    *list = NULL;
+    *count = 0;
+}
+
+/* Writes the files of one entry into <group_dir>/<index>/ and says how many were written. */
+static int write_entry_files(const char *group_path, size_t index, const InstWorldFile *file, size_t frames,
+                             size_t palettes) {
+    char entry[INST_PATH], path[INST_PATH];
+    int n = snprintf(entry, sizeof entry, "%s/%04zu", group_path, index);
+    if (n < 0 || (size_t)n >= sizeof entry || !ensure_dir(entry))
+        return -1;
+    for (size_t k = 0; k < frames + palettes; k++) {
+        n = snprintf(path, sizeof path, "%s/%c%02zu.png", entry, k < frames ? 'f' : 'p', k < frames ? k : k - frames);
+        if (n < 0 || (size_t)n >= sizeof path || write_product(path, file[k].data, file[k].size))
+            return -1;
+    }
+    return 0;
+}
+
+/* One root group of the world as PNG files. -1 leaves the group raw: an entry that does not read, that the boot has no
+ * typed fact for, that cannot be held exactly or whose files do not read back to the same bytes. */
+static int convert_group(const char *stage, const uint8_t *world, size_t size, size_t cart, unsigned group,
+                         InstWorldEntry **out, size_t *out_count) {
+    size_t gs, n, capacity = 0;
+    char top[INST_PATH], group_path[INST_PATH];
+    bool textures = group == INST_WORLD_GROUP_TEXTURES;
+    *out = NULL;
+    *out_count = 0;
+    if (!group_dir(world, size, group, &gs, &n) || join(top, sizeof top, stage, "textures") ||
+        join(group_path, sizeof group_path, top, textures ? "world" : "sprites") || !ensure_dir(top) ||
+        !ensure_dir(group_path))
+        return -1;
+    for (size_t i = 0; i < n; i++) {
+        size_t a = be32(world + gs + 4 + 4 * i), b = be32(world + gs + 8 + 4 * i);
+        if (a > b || b > size - gs)
+            goto fail;
+        if (a == b)
+            continue;
+        uint8_t *owned = NULL, *back = NULL;
+        const uint8_t *block;
+        size_t block_size = 0, back_size = 0;
+        if ((textures ? inst_world_texture_block(world, size, i, &owned, &block, &block_size)
+                      : inst_world_sprite_block(world, size, i, &owned, &block, &block_size)) ||
+            !world_fact || !world_fact((uint32_t)(cart + gs + a), block, block_size, world_fact_context)) {
+            free(owned);
+            goto fail;
+        }
+        if (*out_count == capacity) {
+            capacity = capacity ? 2 * capacity : 64;
+            InstWorldEntry *grown = realloc(*out, capacity * sizeof **out);
+            if (!grown) {
+                free(owned);
+                goto fail;
+            }
+            *out = grown;
+        }
+        InstWorldEntry *e = &(*out)[*out_count];
+        *e = (InstWorldEntry){.index = (uint32_t)i, .start = (uint32_t)(gs + a), .size = (uint32_t)(b - a)};
+        int bad = -1;
+        if (textures) {
+            InstWorldTextureFiles files;
+            if (!inst_world_texture_export(block, block_size, &files)) {
+                bad = inst_world_texture_import(&files, &back, &back_size) || back_size != block_size ||
+                              memcmp(back, block, block_size) ||
+                              write_entry_files(group_path, i, files.file, files.frames, files.palettes)
+                          ? -1
+                          : 0;
+                memcpy(e->info, files.info, 8);
+                e->frames = (uint32_t)files.frames;
+                e->palettes = (uint32_t)files.palettes;
+                inst_world_texture_files_free(&files);
+            }
+        } else {
+            InstWorldSpriteFiles files;
+            if (!inst_world_sprite_export(block, block_size, &files)) {
+                e->tags = malloc(files.frames + 1);
+                bad = !e->tags || files.frames > 4095 ||
+                              inst_world_sprite_import(&files, &back, &back_size) || back_size != block_size ||
+                              memcmp(back, block, block_size) ||
+                              write_entry_files(group_path, i, files.file, files.frames, 0)
+                          ? -1
+                          : 0;
+                for (size_t k = 0; !bad && k < files.frames; k++) {
+                    if (files.tags[k] > 1)
+                        bad = -1;
+                    else
+                        e->tags[k] = (char)('0' + files.tags[k]);
+                }
+                if (e->tags)
+                    e->tags[files.frames] = 0;
+                e->id = files.id;
+                inst_world_sprite_files_free(&files);
+            }
+        }
+        free(back);
+        free(owned);
+        (*out_count)++;
+        if (bad)
+            goto fail;
+    }
+    return *out_count ? 0 : -1;
+fail:
+    entries_free(out, out_count);
+    (void)remove_tree(group_path);
+    return -1;
+}
+
+/* The world slice's textures and sprites turned into PNG files under stage/textures, each group whole or left raw.
+ * NULL when neither group converts. Needs the boot's fact check, else nothing is converted. */
+static InstWorldDesc *world_convert(const char *stage, const uint8_t *world, size_t size, size_t cart,
+                                    uint32_t overlay) {
+    if (!world_fact)
+        return NULL;
+    InstWorldDesc *w = calloc(1, sizeof *w);
+    if (!w)
+        return NULL;
+    (void)convert_group(stage, world, size, cart, INST_WORLD_GROUP_TEXTURES, &w->textures, &w->texture_count);
+    (void)convert_group(stage, world, size, cart, INST_WORLD_GROUP_SPRITES, &w->sprites, &w->sprite_count);
+    if (!w->texture_count && !w->sprite_count) {
+        free(w);
+        return NULL;
+    }
+    w->overlay = overlay;
+    Com_SHA256(world, size, w->pristine);
+    return w;
+}
+
+/* The digest of the world as it is stored: the converted streams' ranges read as zeros. */
+static int world_stored_digest(const InstWorldDesc *w, const uint8_t *world, size_t size, char digest[65]) {
+    uint8_t *copy = malloc(size);
+    if (!copy)
+        return -1;
+    memcpy(copy, world, size);
+    for (size_t i = 0; i < w->texture_count; i++)
+        memset(copy + w->textures[i].start, 0, w->textures[i].size);
+    for (size_t i = 0; i < w->sprite_count; i++)
+        memset(copy + w->sprites[i].start, 0, w->sprites[i].size);
+    Com_SHA256(copy, size, digest);
+    free(copy);
+    return 0;
+}
+
 /* Keep only the gaps between payloads in index. The original logical digest
- * authenticates every byte, including the tables, padding and shared data. */
-static int media_files(const char *dir, const InstPackSlice *slice, const uint8_t *src) {
+ * authenticates every byte, including the tables, padding and shared data. A payload the world descriptor holds as
+ * PNG files has none of its own. */
+static int media_files(const char *dir, const InstPackSlice *slice, const uint8_t *src, const InstWorldDesc *world) {
     char folder[INST_PATH], index_path[INST_PATH];
     if (join(folder, sizeof folder, dir, media_dir(slice)) ||
         join(index_path, sizeof index_path, folder, INST_TABLES_FILE) || mkdir(folder, 0755))
@@ -190,6 +399,8 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
             continue; /* the palette's bytes are in its image's PNG file */
         char path[INST_PATH], kind_dir[INST_PATH];
         size_t ordinal = next_ordinal(&kinds, list[i].kind);
+        if (ordinal != (size_t)-1 && world_converted(world, list[i].kind, next, list[i].size))
+            continue; /* its bytes are PNG files of the descriptor, the range reads as zeros */
         if (ordinal == (size_t)-1 || payload_path(path, sizeof path, folder, list[i].kind, ordinal) ||
             join(kind_dir, sizeof kind_dir, folder, kind_folder(list[i].kind)) ||
             (mkdir(kind_dir, 0755) && errno != EEXIST))
@@ -216,8 +427,11 @@ done:
     return result;
 }
 
+/* world_out receives the world descriptor when world_images is set and a group of the world slice converted, else NULL. */
 static int extract_slices(const InstRom *rom, const char *stage, const InstPackSlice *slices,
-                          size_t count, InstFile *files, bool split) {
+                          size_t count, InstFile *files, bool split, bool world_images, InstWorldDesc **world_out) {
+    if (world_out)
+        *world_out = NULL;
     if (!rom || !rom->dump || !rom->bytes || rom->size != rom->dump->size ||
         (rom->kind != INST_ROM_SUPPORTED && rom->kind != INST_ROM_UNSUPPORTED) || !count) {
         errno = EINVAL;
@@ -247,19 +461,33 @@ static int extract_slices(const InstRom *rom, const char *stage, const InstPackS
             return -1;
         }
         const uint8_t *data = rom->bytes + slice->offset;
-        if (split && media_dir(slice) ? media_files(stage, slice, data)
-                                      : write_product(path, data, slice->size))
+        InstWorldDesc *world = NULL;
+        if (split && world_images && world_out && !strcmp(slice->name, "world"))
+            world = world_convert(stage, data, slice->size, slice->offset, (uint32_t)rom->size);
+        if (split && media_dir(slice) ? media_files(stage, slice, data, world)
+                                      : write_product(path, data, slice->size)) {
+            inst_world_desc_free(world);
             return -1;
+        }
         strcpy(files[i].path, slice->name);
         files[i].size = slice->size;
-        Com_SHA256(data, slice->size, files[i].sha256);
+        if (world) {
+            /* the stored form has the converted ranges void: its digest is the one the pack checks */
+            if (world_stored_digest(world, data, slice->size, files[i].sha256)) {
+                inst_world_desc_free(world);
+                return -1;
+            }
+            *world_out = world;
+        } else {
+            Com_SHA256(data, slice->size, files[i].sha256);
+        }
     }
     return sync_dir(stage);
 }
 
 int inst_pack_extract_slices(const InstRom *rom, const char *stage, const InstPackSlice *slices,
                              size_t count, InstFile *files) {
-    return extract_slices(rom, stage, slices, count, files, false);
+    return extract_slices(rom, stage, slices, count, files, false, false, NULL);
 }
 
 /* One run of a member's bytes: bytes of the member's index file (a gap between payloads), or one payload file. */
@@ -269,7 +497,14 @@ typedef struct {
     const char *kind; /* the payload file's kind folder, NULL for a gap */
     size_t ordinal;   /* the payload file's number among its kind */
     const uint8_t *data; /* the bytes of a texture decoded from its PNG, NULL for a gap or a raw payload file */
+    bool zero;           /* a void range: the world descriptor holds its bytes as PNG files, it reads as zeros */
 } InstPackSegment;
+
+/* A 32 bit word of a member the pack serves in place of the stored one, big endian, at an offset within the member. */
+typedef struct {
+    size_t at;
+    uint32_t value;
+} InstPackPatch;
 
 /* A member's bytes live on disk and are read when asked for: a whole file (path), or the gaps of an index file with
  * the payload files between them (segments). Only a member that a fix up or a retain wrote into memory holds data. */
@@ -284,20 +519,29 @@ typedef struct {
     size_t blob_count;
     int fd; /* a product file kept open for the pack's life: the game reads the pack all through a run */
     bool has_fd;
+    InstPackPatch *patches; /* ascending by place, applied to what a read gives (not to the digest) */
+    size_t patch_count;
 } InstPackMember;
 
 struct InstPack {
     InstManifest manifest;
     bool split;
-    InstPackMember members[INST_MAX_FILES];
-    size_t count;
+    InstPackMember members[INST_MAX_MEMBERS];
+    size_t count;      /* the members held, the overlay one last when there is one */
+    size_t file_count; /* the members of pack.json's file list: the ones the cartridge map ranges name */
     const InstDump *dump;
+    InstWorldRange *ranges; /* the converted entries as the overlay serves them */
+    size_t range_count;
+    size_t overlay_bytes;
 };
 
 void inst_pack_close(InstPack *pack) {
     if (!pack)
         return;
+    inst_manifest_release(&pack->manifest);
+    free(pack->ranges);
     for (size_t i = 0; i < pack->count; ++i) {
+        free(pack->members[i].patches);
         free(pack->members[i].data);
         free(pack->members[i].index);
         free(pack->members[i].segments);
@@ -356,8 +600,8 @@ static int file_part(const char *path, size_t offset, uint8_t *out, size_t size)
     return rc;
 }
 
-/* Copies size bytes of a member starting within it, from memory or from the files behind it. */
-static int member_read(const InstPackMember *member, size_t within, uint8_t *out, size_t size) {
+/* Copies size bytes of a member as it is stored, starting within it, from memory or from the files behind it. */
+static int member_read_raw(const InstPackMember *member, size_t within, uint8_t *out, size_t size) {
     if (within > member->size || size > member->size - within)
         return -1;
     if (member->data) {
@@ -375,7 +619,9 @@ static int member_read(const InstPackMember *member, size_t within, uint8_t *out
         size_t part = segment->size - skip;
         if (part > size)
             part = size;
-        if (segment->data) {
+        if (segment->zero) {
+            memset(out, 0, part);
+        } else if (segment->data) {
             memcpy(out, segment->data + skip, part);
         } else if (segment->kind) {
             char path[INST_PATH];
@@ -391,12 +637,38 @@ static int member_read(const InstPackMember *member, size_t within, uint8_t *out
     return size ? -1 : 0;
 }
 
+/* What a read of a member gives: the stored bytes with the patched words over them. */
+static int member_read(const InstPackMember *member, size_t within, uint8_t *out, size_t size) {
+    if (member_read_raw(member, within, out, size))
+        return -1;
+    if (!member->patch_count)
+        return 0;
+    /* the first patch whose word ends after the read begins */
+    size_t lo = 0, hi = member->patch_count;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (member->patches[mid].at + 4 <= within)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    for (; lo < member->patch_count && member->patches[lo].at < within + size; lo++) {
+        const InstPackPatch *patch = &member->patches[lo];
+        for (size_t k = 0; k < 4; k++) {
+            size_t place = patch->at + k;
+            if (place >= within && place < within + size)
+                out[place - within] = (uint8_t)(patch->value >> (24 - 8 * k));
+        }
+    }
+    return 0;
+}
+
 /* Brings a member's bytes into memory, for a fix up that changes them. */
 static int member_resident(InstPackMember *member) {
     if (member->data)
         return 0;
     uint8_t *bytes = malloc(member->size);
-    if (!bytes || member_read(member, 0, bytes, member->size)) {
+    if (!bytes || member_read_raw(member, 0, bytes, member->size)) {
         free(bytes);
         return -1;
     }
@@ -410,7 +682,7 @@ static const uint8_t *member_bytes(const InstPackMember *member, uint8_t **owned
     if (member->data)
         return member->data;
     uint8_t *bytes = malloc(member->size);
-    if (!bytes || member_read(member, 0, bytes, member->size)) {
+    if (!bytes || member_read_raw(member, 0, bytes, member->size)) {
         free(bytes);
         return NULL;
     }
@@ -428,7 +700,7 @@ static int member_digest(const InstPackMember *member, char digest[65]) {
     int rc = 0;
     for (size_t done = 0; done < member->size && !rc;) {
         size_t part = member->size - done < CHUNK ? member->size - done : CHUNK;
-        rc = member_read(member, done, chunk, part);
+        rc = member_read_raw(member, done, chunk, part);
         Com_SHA256Update(&state, chunk, part);
         done += part;
     }
@@ -472,8 +744,10 @@ static uint8_t *decode_texture(const InstPackMember *member, const InstPayload *
 }
 
 /* A media slice becomes a member of the gaps in its tables file and the payload files between them. */
-static int member_media(const char *dir, const InstPackSlice *slice, InstPackMember *member) {
+static int member_media(const char *dir, const InstPackSlice *slice, InstPackMember *member,
+                        const InstWorldDesc *world) {
     char index_path[INST_PATH];
+    size_t voided = 0;
     if (join(member->path, sizeof member->path, dir, media_dir(slice)) ||
         join(index_path, sizeof index_path, member->path, INST_TABLES_FILE))
         return -1;
@@ -502,7 +776,7 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
         if (next < pos || gap > available - used)
             goto done;
         if (gap) {
-            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0, NULL};
+            member->segments[member->segment_count++] = (InstPackSegment){pos, gap, used, NULL, 0, NULL, false};
             used += gap;
         }
         if (i == count)
@@ -519,12 +793,16 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
             }
             const uint8_t *bytes = image ? decoded[owner] : decoded[owner] + list[owner].size;
             member->segments[member->segment_count++] =
-                (InstPackSegment){next, list[i].size, 0, list[i].kind, ordinals[owner], bytes};
+                (InstPackSegment){next, list[i].size, 0, list[i].kind, ordinals[owner], bytes, false};
+        } else if (world_converted(world, list[i].kind, next, list[i].size)) {
+            /* a texture or sprite the descriptor holds as PNG files: the world reads zeros there */
+            member->segments[member->segment_count++] = (InstPackSegment){.start = next, .size = list[i].size, .zero = true};
+            voided++;
         } else {
             struct stat st;
             if (ordinals[i] == (size_t)-1)
                 goto done;
-            InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinals[i], NULL};
+            InstPackSegment payload = {next, list[i].size, 0, list[i].kind, ordinals[i], NULL, false};
             char path[INST_PATH];
             if (segment_path(path, sizeof path, member, &payload) || stat(path, &st) || !S_ISREG(st.st_mode) ||
                 (uint64_t)st.st_size != list[i].size)
@@ -533,7 +811,8 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
         }
         pos = next + list[i].size;
     }
-    if (used == available)
+    /* every entry the descriptor holds is a payload of the tables, else the descriptor does not belong to them */
+    if (used == available && voided == (world ? world->texture_count + world->sprite_count : 0))
         result = 0;
 done:
     free(ordinals);
@@ -543,14 +822,194 @@ done:
     return result;
 }
 
+/* ---- the overlay: the unpacked blocks of the world's converted entries, decoded from their PNG files ---- */
+
+typedef struct {
+    uint8_t *data;
+    size_t size, capacity;
+} Overlay;
+
+/* Appends a block, padded with zeros to a multiple of 8, and says where it starts. */
+static int overlay_append(Overlay *o, const uint8_t *block, size_t size, size_t limit, size_t *at) {
+    size_t padded = (size + 7) & ~(size_t)7;
+    if (padded > limit || o->size > limit - padded)
+        return -1;
+    if (o->size + padded > o->capacity) {
+        size_t capacity = o->capacity ? 2 * o->capacity : (size_t)1 << 20;
+        while (capacity < o->size + padded)
+            capacity *= 2;
+        uint8_t *grown = realloc(o->data, capacity);
+        if (!grown)
+            return -1;
+        o->data = grown;
+        o->capacity = capacity;
+    }
+    memcpy(o->data + o->size, block, size);
+    memset(o->data + o->size + size, 0, padded - size);
+    *at = o->size;
+    o->size += padded;
+    return 0;
+}
+
+static void world_files_release(InstWorldFile *file, size_t count) {
+    for (size_t i = 0; file && i < count; i++)
+        free(file[i].data);
+    free(file);
+}
+
+/* The unpacked block of one descriptor entry, read back from the PNG files of <group_path>/<index>/. */
+static int decode_entry(const char *group_path, bool texture, const InstWorldEntry *e, uint8_t **block, size_t *size) {
+    char entry[INST_PATH], path[INST_PATH];
+    size_t frames = texture ? e->frames : strlen(e->tags), palettes = texture ? e->palettes : 0;
+    int n = snprintf(entry, sizeof entry, "%s/%04u", group_path, (unsigned)e->index);
+    if (n < 0 || (size_t)n >= sizeof entry || !frames || frames > 4096 || palettes > 4096)
+        return -1;
+    InstWorldFile *file = calloc(frames + palettes, sizeof *file);
+    uint8_t *tags = NULL;
+    int rc = -1;
+    if (!file)
+        return -1;
+    for (size_t k = 0; k < frames + palettes; k++) {
+        n = snprintf(path, sizeof path, "%s/%c%02zu.png", entry, k < frames ? 'f' : 'p', k < frames ? k : k - frames);
+        if (n < 0 || (size_t)n >= sizeof path)
+            goto done;
+        file[k].data = read_all(path, WORLD_PNG_LIMIT, &file[k].size);
+        if (!file[k].data)
+            goto done;
+    }
+    if (texture) {
+        InstWorldTextureFiles in = {.frames = frames, .palettes = palettes, .file = file};
+        memcpy(in.info, e->info, 8);
+        rc = inst_world_texture_import(&in, block, size);
+    } else {
+        tags = malloc(frames);
+        if (!tags)
+            goto done;
+        for (size_t k = 0; k < frames; k++)
+            tags[k] = (uint8_t)(e->tags[k] - '0');
+        InstWorldSpriteFiles in = {.id = (uint16_t)e->id, .frames = frames, .tags = tags, .file = file};
+        rc = inst_world_sprite_import(&in, block, size);
+    }
+done:
+    free(tags);
+    world_files_release(file, frames + palettes);
+    return rc;
+}
+
+/* Decodes every converted entry into the overlay member and lays the directory patches of the world member. The
+ * overlay is not checked against anything: an edited PNG is what the game gets. */
+static int build_overlay(InstPack *pack, const char *dir, size_t world_index, const InstWorldDesc *w) {
+    InstPackMember *world = &pack->members[world_index];
+    const struct {
+        unsigned group;
+        const InstWorldEntry *list;
+        size_t count;
+        const char *folder;
+    } groups[] = {{INST_WORLD_GROUP_TEXTURES, w->textures, w->texture_count, "world"},
+                  {INST_WORLD_GROUP_SPRITES, w->sprites, w->sprite_count, "sprites"}};
+    const size_t entries = w->texture_count + w->sprite_count;
+    Overlay o = {0};
+    InstPackPatch *patches = NULL;
+    InstWorldRange *ranges = calloc(entries ? entries : 1, sizeof *ranges);
+    size_t patch_count = 0, range_count = 0, limit = INST_ROM_LIMIT - w->overlay;
+    uint8_t root[4 * (INST_WORLD_GROUP_SPRITES + 3)], *words = NULL;
+    int result = -1;
+    if (!ranges || w->overlay > INST_ROM_LIMIT || member_read_raw(world, 0, root, sizeof root))
+        goto done;
+    for (size_t g = 0; g < 2; g++) {
+        if (!groups[g].count)
+            continue;
+        uint8_t head[4];
+        size_t gs = be32(root + 4 * (groups[g].group + 1)), n = 0;
+        char group_path[INST_PATH], textures[INST_PATH];
+        if (gs > world->size || world->size - gs < 8 || member_read_raw(world, gs, head, 4) ||
+            (n = be32(head)) == 0 || n > (world->size - gs - 8) / 4 || join(textures, sizeof textures, dir, "textures") ||
+            join(group_path, sizeof group_path, textures, groups[g].folder))
+            goto done;
+        free(words);
+        words = malloc(4 * (n + 1));
+        InstPackPatch *more = realloc(patches, (patch_count + n + 1) * sizeof *patches);
+        if (!words || !more)
+            goto done;
+        patches = more;
+        if (member_read_raw(world, gs + 4, words, 4 * (n + 1)))
+            goto done;
+        const uint32_t origin = (uint32_t)(world->offset + gs);
+        size_t used = 0;
+        for (size_t i = 0; i < n; i++) {
+            size_t a = be32(words + 4 * i), b = be32(words + 4 * i + 4);
+            uint32_t value = (uint32_t)(w->overlay + o.size) - origin;
+            if (a > b)
+                goto done;
+            if (used < groups[g].count && groups[g].list[used].index == i) {
+                const InstWorldEntry *e = &groups[g].list[used++];
+                uint8_t *block;
+                size_t block_size, at;
+                if (gs + a != e->start || b - a != e->size ||
+                    decode_entry(group_path, groups[g].group == INST_WORLD_GROUP_TEXTURES, e, &block, &block_size))
+                    goto done;
+                int bad = overlay_append(&o, block, block_size, limit, &at);
+                free(block);
+                if (bad)
+                    goto done;
+                value = (uint32_t)(w->overlay + at) - origin;
+                ranges[range_count++] = (InstWorldRange){.group = groups[g].group,
+                                                          .rom = (uint32_t)(world->offset + e->start),
+                                                          .bytes = e->size,
+                                                          .lo = (uint32_t)(w->overlay + at),
+                                                          .hi = (uint32_t)(w->overlay + at + block_size)};
+            } else if (a != b) {
+                goto done; /* a group is converted whole: what is not in the descriptor is empty */
+            }
+            patches[patch_count++] = (InstPackPatch){gs + 4 + 4 * i, value};
+        }
+        if (used != groups[g].count)
+            goto done;
+        patches[patch_count++] = (InstPackPatch){gs + 4 + 4 * n, (uint32_t)(w->overlay + o.size) - origin};
+    }
+    for (size_t i = 1; i < patch_count; i++)
+        if (patches[i].at <= patches[i - 1].at)
+            goto done;
+    if (!o.size)
+        goto done;
+    for (size_t j = 0; j < pack->count; j++) {
+        const InstPackMember *other = &pack->members[j];
+        if (w->overlay < other->offset + other->size && other->offset < w->overlay + o.size)
+            goto done;
+    }
+    {
+        InstPackMember *member = &pack->members[pack->count++];
+        member->offset = w->overlay;
+        member->size = o.size;
+        member->data = o.data;
+    }
+    world->patches = patches;
+    world->patch_count = patch_count;
+    pack->ranges = ranges;
+    pack->range_count = range_count;
+    pack->overlay_bytes = o.size;
+    o.data = NULL;
+    patches = NULL;
+    ranges = NULL;
+    result = 0;
+done:
+    free(words);
+    free(o.data);
+    free(patches);
+    free(ranges);
+    return result;
+}
+
 static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
-                             const InstFile *files, size_t count, bool split) {
+                             const InstFile *files, size_t count, bool split, const InstWorldDesc *world) {
     if (!count || count > INST_MAX_FILES)
         return NULL;
     InstPack *pack = calloc(1, sizeof *pack);
+    size_t world_index = (size_t)-1;
     if (!pack)
         return NULL;
     pack->count = count;
+    pack->file_count = count;
     pack->split = split;
     for (size_t i = 0; i < count; ++i) {
         const InstPackSlice *slice = &layout[i];
@@ -563,12 +1022,15 @@ static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
             join(path, sizeof path, dir, slice->name))
             goto fail;
         member->offset = slice->offset;
+        const bool is_world = !strcmp(slice->name, "world");
         if (split && media_dir(slice)) {
-            if (member_media(dir, slice, member))
+            if (member_media(dir, slice, member, is_world ? world : NULL))
                 goto fail;
         } else if (member_file(path, slice->size, member)) {
             goto fail;
         }
+        if (is_world)
+            world_index = i;
         if (member->size != slice->size || member_digest(member, digest) || strcmp(digest, files[i].sha256))
             goto fail;
         for (size_t j = 0; j < i; ++j) {
@@ -578,6 +1040,10 @@ static InstPack *open_slices(const char *dir, const InstPackSlice *layout,
                 goto fail;
         }
     }
+    /* The overlay and the directory patches come after the digest check: the digest is of the stored world. */
+    if (world && (world->texture_count || world->sprite_count) &&
+        (!split || world_index == (size_t)-1 || build_overlay(pack, dir, world_index, world)))
+        goto fail;
     return pack;
 fail:
     inst_pack_close(pack);
@@ -586,7 +1052,7 @@ fail:
 
 InstPack *inst_pack_open(const char *dir, const InstPackSlice *layout,
                          const InstFile *files, size_t count) {
-    return open_slices(dir, layout, files, count, false);
+    return open_slices(dir, layout, files, count, false, NULL);
 }
 
 /* The Android APK transport copies flat manifest members. Desktop installs
@@ -635,12 +1101,27 @@ int inst_pack_read(const InstPack *pack, size_t offset, void *out, size_t size) 
     return 0;
 }
 
+/* The ranges are the files of pack.json: the overlay member, which sits after the cartridge's end, has none. */
 bool inst_pack_range(const InstPack *pack, size_t index, size_t *offset, size_t *size) {
-    if (index >= pack->count)
+    if (index >= pack->file_count)
         return false;
     *offset = pack->members[index].offset;
     *size = pack->members[index].size;
     return true;
+}
+
+size_t inst_pack_world_ranges(const InstPack *pack, InstWorldRange *out, size_t capacity) {
+    for (size_t i = 0; out && i < pack->range_count && i < capacity; i++)
+        out[i] = pack->ranges[i];
+    return pack->range_count;
+}
+
+const char *inst_pack_world_pristine(const InstPack *pack) {
+    return pack->manifest.world ? pack->manifest.world->pristine : NULL;
+}
+
+size_t inst_pack_overlay_bytes(const InstPack *pack) {
+    return pack->overlay_bytes;
 }
 
 /* US v1.1 offsets from decomp 49455eea config.toml and the port manifest.
@@ -789,11 +1270,12 @@ typedef struct {
     size_t overlay_source, overlay_source_size;
     int32_t collision_pointer_delta;
     const MenuArchiveLayout *menu;
+    bool world_images; /* the world's textures and sprites may be held as PNG files (the boot has facts for this cart) */
 } RageWarsPackRecipe;
 
 static const RageWarsPackRecipe ragewars_recipes[] = {
     {.cart = "us-rev1", .version = "ragewars-us-rev1-pack-2", .layout = us_rev1_layout,
-     .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0]},
+     .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .world_images = true},
     {.cart = "us", .version = "ragewars-us-private-trial-1", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .initializers = us_initializers,
      .initializer_count = sizeof us_initializers / sizeof us_initializers[0],
@@ -997,10 +1479,13 @@ int inst_ragewars_pack_stage(const InstGame *game, const InstRom *rom, const cha
         if (!normalized.bytes)
             return -1;
     }
-    const int extracted = extract_slices(&normalized, stage, recipe->layout, recipe->count, manifest.files, split_media);
+    const int extracted = extract_slices(&normalized, stage, recipe->layout, recipe->count, manifest.files, split_media,
+                                         recipe->world_images, &manifest.world);
     if (normalized.bytes != rom->bytes)
         free(normalized.bytes);
-    return extracted ? -1 : write_manifest(stage, &manifest);
+    const int written = extracted ? -1 : write_manifest(stage, &manifest);
+    inst_manifest_release(&manifest);
+    return written;
 }
 
 InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir) {
@@ -1008,26 +1493,39 @@ InstPack *inst_ragewars_pack_open(const InstGame *game, const char *dir) {
     if (join(path, sizeof path, dir, INST_PACK_FILE))
         return NULL;
     size_t bytes;
-    uint8_t *text = read_all(path, 4096, &bytes);
+    uint8_t *text = read_all(path, INST_MANIFEST_LIMIT, &bytes);
     if (!text)
         return NULL;
     InstManifest manifest;
     int bad = memchr(text, 0, bytes) || inst_manifest_parse((char *)text, &manifest);
     free(text);
-    if (bad || manifest.format != INST_FORMAT || strcmp(manifest.game, game->game))
+    if (bad)
         return NULL;
+    if (manifest.format != INST_FORMAT || strcmp(manifest.game, game->game)) {
+        inst_manifest_release(&manifest);
+        return NULL;
+    }
     const RageWarsPackRecipe *recipe = ragewars_recipe(manifest.dump);
     const InstDump *dump = recipe ? inst_dump_by_id(game, recipe->cart) : NULL;
-    if (!dump || strcmp(manifest.dump_sha256, dump->sha256) || manifest.file_count != recipe->count)
+    /* the overlay is no file of the list: the descriptor stands for it */
+    if (!dump || strcmp(manifest.dump_sha256, dump->sha256) || manifest.file_count != recipe->count ||
+        (manifest.world && !recipe->world_images)) {
+        inst_manifest_release(&manifest);
         return NULL;
+    }
     char current[sizeof manifest.extracted];
     snprintf(current, sizeof current, "%s-media", recipe->version);
     bool split = !strcmp(manifest.extracted, current);
-    if (!split && strcmp(manifest.extracted, recipe->version))
+    if ((!split && strcmp(manifest.extracted, recipe->version)) || (!split && manifest.world)) {
+        inst_manifest_release(&manifest);
         return NULL;
-    InstPack *pack = open_slices(dir, recipe->layout, manifest.files, manifest.file_count, split);
-    if (pack)
-        pack->manifest = manifest;
+    }
+    InstPack *pack = open_slices(dir, recipe->layout, manifest.files, manifest.file_count, split, manifest.world);
+    if (pack) {
+        pack->manifest = manifest; /* the pack owns the descriptor now */
+        manifest.world = NULL;
+    }
+    inst_manifest_release(&manifest);
     if (pack && !strcmp(recipe->cart, "us")) {
         InstPackMember *boot = &pack->members[0];
         /* Existing packs retain the original US fields in their boot product.
@@ -1129,6 +1627,65 @@ InstI18nLocale *inst_ragewars_i18n_locale(const InstPack *base, InstI18nSet *set
     return locale;
 }
 
+/* Copies a folder of folders of files (the PNG files of one world group). The files are copied byte for byte. */
+static int copy_group_files(const char *from, const char *to) {
+    DIR *top = opendir(from);
+    if (!top)
+        return -1;
+    int rc = ensure_dir(to) ? 0 : -1;
+    for (struct dirent *entry; !rc && (entry = readdir(top));) {
+        if (entry->d_name[0] == '.')
+            continue;
+        char from_entry[INST_PATH], to_entry[INST_PATH];
+        if (join(from_entry, sizeof from_entry, from, entry->d_name) || join(to_entry, sizeof to_entry, to, entry->d_name) ||
+            !ensure_dir(to_entry)) {
+            rc = -1;
+            break;
+        }
+        DIR *inner = opendir(from_entry);
+        if (!inner) {
+            rc = -1;
+            break;
+        }
+        for (struct dirent *file; !rc && (file = readdir(inner));) {
+            if (file->d_name[0] == '.')
+                continue;
+            char from_file[INST_PATH], to_file[INST_PATH];
+            size_t size;
+            if (join(from_file, sizeof from_file, from_entry, file->d_name) ||
+                join(to_file, sizeof to_file, to_entry, file->d_name)) {
+                rc = -1;
+                break;
+            }
+            uint8_t *bytes = read_all(from_file, WORLD_PNG_LIMIT, &size);
+            rc = !bytes || write_product(to_file, bytes, size) ? -1 : 0;
+            free(bytes);
+        }
+        closedir(inner);
+    }
+    closedir(top);
+    return rc;
+}
+
+/* The PNG files of a pack's world descriptor, from the pack at source into the stage. */
+static int copy_world_files(const char *source, const char *stage) {
+    static const char *const folders[] = {"world", "sprites"};
+    char from_top[INST_PATH], to_top[INST_PATH];
+    if (join(from_top, sizeof from_top, source, "textures") || join(to_top, sizeof to_top, stage, "textures") ||
+        !ensure_dir(to_top))
+        return -1;
+    for (size_t i = 0; i < 2; i++) {
+        char from[INST_PATH], to[INST_PATH];
+        if (join(from, sizeof from, from_top, folders[i]) || join(to, sizeof to, to_top, folders[i]))
+            return -1;
+        if (access(from, F_OK))
+            continue; /* a group left raw has no folder */
+        if (copy_group_files(from, to))
+            return -1;
+    }
+    return 0;
+}
+
 int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const char *stage) {
     const RageWarsPackRecipe *recipe = pack && pack->dump ? ragewars_recipe(pack->dump->id) : NULL;
     if (!recipe) {
@@ -1143,11 +1700,12 @@ int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const ch
             char path[INST_PATH];
             uint8_t *owned;
             const uint8_t *bytes = member_bytes(&pack->members[i], &owned);
-            int bad = !bytes || (split_media ? media_files(stage, slice, bytes)
+            const bool is_world = !strcmp(slice->name, "world");
+            int bad = !bytes || (split_media ? media_files(stage, slice, bytes, is_world ? manifest.world : NULL)
                                              : (join(path, sizeof path, stage, slice->name) ||
                                                 write_product(path, bytes, slice->size)));
             free(owned);
-            if (bad)
+            if (bad || (is_world && manifest.world && copy_world_files(source, stage)))
                 return -1;
             continue;
         }
@@ -1289,15 +1847,18 @@ static void manifest_for(InstManifest *m, const InstGame *game, const InstDump *
 
 /* pack.json written next to the products: <dir>/pack.json.tmp, synced, renamed, directory synced. */
 static int write_manifest(const char *dir, const InstManifest *m) {
-    char text[4096], tmp[INST_PATH], path[INST_PATH];
-    size_t len = inst_manifest_format(m, text, sizeof text);
-    if (!len || join(tmp, sizeof tmp, dir, INST_PACK_FILE ".tmp") ||
-        join(path, sizeof path, dir, INST_PACK_FILE))
+    char tmp[INST_PATH], path[INST_PATH];
+    size_t len = 0;
+    char *text = inst_manifest_text(m, &len); /* a world descriptor is some tens of KiB: no fixed buffer */
+    if (!text || !len || join(tmp, sizeof tmp, dir, INST_PACK_FILE ".tmp") ||
+        join(path, sizeof path, dir, INST_PACK_FILE)) {
+        free(text);
         return -1;
+    }
     (void)remove(tmp);
-    if (write_file(tmp, (const uint8_t *)text, len, NULL, false) || rename(tmp, path))
-        return -1;
-    return sync_dir(dir);
+    int rc = write_file(tmp, (const uint8_t *)text, len, NULL, false) || rename(tmp, path) ? -1 : 0;
+    free(text);
+    return rc ? -1 : sync_dir(dir);
 }
 
 static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *message) {
@@ -1317,7 +1878,7 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
     if (join(path, sizeof path, dir, INST_PACK_FILE))
         return set(a, INST_ASSETS_IO, "path too long");
     size_t size = 0;
-    uint8_t *text = read_all(path, 65536, &size);
+    uint8_t *text = read_all(path, INST_MANIFEST_LIMIT, &size);
     if (!text && access(path, F_OK)) {
         /* no pack.json: data an older build extracted holds a MANIFEST text file instead */
         char old[INST_PATH];
@@ -1330,6 +1891,8 @@ static InstAssetsStatus check_dir(InstAssets *a, const InstGame *game, const cha
     bool had_text = text != NULL;
     bool parsed = had_text && !inst_manifest_parse((const char *)text, &m);
     free(text);
+    if (parsed)
+        inst_manifest_release(&m); /* the check reads the file list only */
     if (parsed && m.format > INST_FORMAT)
         return set(a, INST_ASSETS_NEWER, "the game data was made by a newer version");
     if (parsed && m.format < INST_FORMAT)

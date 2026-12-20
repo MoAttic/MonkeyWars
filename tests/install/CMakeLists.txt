@@ -11,6 +11,12 @@ target_link_libraries(test_install PRIVATE rage_install_test)
 rw_warnings(test_install)
 add_test(NAME install_module COMMAND test_install "${RAGE_INSTALL_FIXTURES}"
     "${CMAKE_CURRENT_BINARY_DIR}/module")
+# The world textures and sprites as PNG files, on a real USA v1.1 ROM (RAGE_DECOMP_ROM or RAGE_TEST_ROM), else skipped.
+add_executable(test_world_pack test_world_pack.c)
+target_link_libraries(test_world_pack PRIVATE rage_install_test)
+rw_warnings(test_world_pack)
+add_test(NAME install_world_pack COMMAND test_world_pack "${RAGE_DECOMP_ROM}" "${CMAKE_CURRENT_BINARY_DIR}/world_pack")
+set_tests_properties(install_world_pack PROPERTIES LABELS install TIMEOUT 600 SKIP_RETURN_CODE 77)
 # The same installer built from a second, fake game's manifest alone (the module holds no game facts).
 file(SHA256 "${RAGE_INSTALL_FIXTURES}/game2.z64" game2_sha256)
 file(SHA1 "${RAGE_INSTALL_FIXTURES}/game2.z64" GAME2_SHA1)

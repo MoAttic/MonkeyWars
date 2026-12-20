@@ -85,6 +85,8 @@ const InstDump *inst_dump_by_sha256(const InstGame *game, const char *sha256);
 /* The identity and file list of every extracted pack, at the pack's root. */
 #define INST_PACK_FILE "pack.json"
 #define INST_MAX_FILES 8
+/* The members a pack holds in memory: the files of pack.json and the one overlay member after the ROM's end. */
+#define INST_MAX_MEMBERS (INST_MAX_FILES + 1)
 typedef struct {
     char path[256];
     uint64_t size;
@@ -125,6 +127,27 @@ int inst_ragewars_i18n_extract(const InstPack *pack, InstI18nSet *set, InstI18nM
                                size_t *added);
 InstI18nLocale *inst_ragewars_i18n_locale(const InstPack *base, InstI18nSet *set); /* takes the set */
 int inst_ragewars_pack_retain(const InstPack *pack, const char *source, const char *stage);
+
+/* ---- the world overlay ---- */
+/* Whether the boot has a typed fact for a world stream, asked at extraction for each entry of a group: rom is the
+ * stream's cartridge offset, block its unpacked bytes. A group is stored as PNG files only when every non empty entry
+ * answers true. Without a check set, no group is converted and the world stays raw. */
+typedef bool (*InstWorldFact)(uint32_t rom, const uint8_t *block, size_t size, void *context);
+void inst_world_set_fact(InstWorldFact check, void *context);
+
+/* One converted entry as the overlay serves it: the original stream's cartridge offset and bytes, and the overlay's
+ * range [lo, hi) holding its unpacked block, which hi leaves without the padding to 8 bytes. */
+typedef struct {
+    uint32_t group; /* 3 textures, 16 sprites */
+    uint32_t rom, bytes;
+    uint32_t lo, hi;
+} InstWorldRange;
+/* The converted entries of the pack, at most capacity of them into out (which may be NULL), and how many there are. */
+size_t inst_pack_world_ranges(const InstPack *pack, InstWorldRange *out, size_t capacity);
+/* The digest of the world as the ROM holds it, reported only: the overlay is not checked against it. NULL without one. */
+const char *inst_pack_world_pristine(const InstPack *pack);
+/* The bytes the overlay decoded at open holds in memory, 0 without one. */
+size_t inst_pack_overlay_bytes(const InstPack *pack);
 #ifdef RAGE_INSTALL_TEST
 bool inst_test_map_de_widgets(uint8_t *image, size_t bytes);
 bool inst_test_map_us_weapon_fields(uint8_t *image, size_t bytes);
@@ -133,6 +156,43 @@ bool inst_test_map_eu_x_widgets(uint8_t *image, size_t bytes);
 bool inst_test_map_eu_x_weapon_fields(uint8_t *image, size_t bytes);
 bool inst_test_map_eu_x_catalogue_fields(uint8_t *image, size_t bytes);
 #endif
+
+/* The world descriptor of pack.json: the textures of group 3 and the sprites of group 16 of the world member that live
+ * as PNG files, and where the overlay holding their unpacked blocks sits. An entry is a stream the world member no
+ * longer stores (its range reads as zeros). A group is in the descriptor whole or not at all. The arrays are heap
+ * allocated, a world holds hundreds of entries. */
+typedef struct {
+    uint32_t index;           /* the entry's place in its group's directory */
+    uint32_t start, size;     /* the original stream in the world member: offset and bytes */
+    uint8_t info[8];          /* textures: the info bytes */
+    uint32_t frames, palettes; /* textures */
+    uint32_t id;              /* sprites: the bundle's id */
+    char *tags;               /* sprites: one '0' or '1' for each frame, the kind of that frame's picture */
+} InstWorldEntry;
+/* Room for the one time installer texture strip merge: textures from[] are merged into texture into. */
+typedef struct {
+    uint32_t into;
+    size_t from_count;
+    uint32_t *from;
+} InstWorldMerge;
+/* Room for the UV remap that follows a merge: the texture's coordinates map into the merged one. */
+typedef struct {
+    uint32_t texture, into;
+    uint32_t map[4];
+} InstWorldRemap;
+typedef struct {
+    uint32_t overlay;         /* the cartridge offset the overlay member starts at */
+    char pristine[65];        /* the digest of the world member as the ROM holds it, reported only */
+    InstWorldEntry *textures;
+    size_t texture_count;
+    InstWorldEntry *sprites;
+    size_t sprite_count;
+    InstWorldMerge *merges;
+    size_t merge_count;
+    InstWorldRemap *remaps;
+    size_t remap_count;
+} InstWorldDesc;
+void inst_world_desc_free(InstWorldDesc *world);
 
 typedef struct {
     int format;
@@ -143,11 +203,17 @@ typedef struct {
     char extracted[256];
     InstFile files[INST_MAX_FILES];
     size_t file_count;
+    InstWorldDesc *world; /* optional, owned: released with inst_manifest_release */
 } InstManifest;
-/* 0: ok; -1: malformed. A format other than INST_FORMAT parses only its first line (format set). */
+/* 0: ok; -1: malformed. A format other than INST_FORMAT parses only its first line (format set). A parsed manifest
+ * that holds a world descriptor owns it: release it with inst_manifest_release. */
 int inst_manifest_parse(const char *text, InstManifest *manifest);
+/* Frees what a parsed manifest owns and clears it. */
+void inst_manifest_release(InstManifest *manifest);
 /* Writes the text form into out; returns its length, or 0 when it does not fit. */
 size_t inst_manifest_format(const InstManifest *manifest, char *out, size_t capacity);
+/* The text form in a malloc'd string the caller frees, any length; NULL on failure. *length receives its size. */
+char *inst_manifest_text(const InstManifest *manifest, size_t *length);
 /* A relative path with no "..", no empty, "." or absolute component and no backslash. */
 bool inst_safe_path(const char *path);
 

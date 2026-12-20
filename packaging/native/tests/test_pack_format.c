@@ -2,6 +2,7 @@
 #include "packaging/native/inst.h"
 #include "../../../tests/test_check.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SHA "5dfbae59e4a3860b740ccbb28f33aad624315e30bfca6d60abd62d12a89e0089"
@@ -218,6 +219,111 @@ static void paths(void) {
     Test_Check(!inst_safe_path(long_path), "a path of 256 bytes");
 }
 
+static InstWorldDesc *make_world(size_t textures, size_t sprites) {
+    InstWorldDesc *w = calloc(1, sizeof *w);
+    Test_Check(w != NULL, "a descriptor");
+    w->overlay = 0x800000;
+    strcpy(w->pristine, SHA2);
+    w->textures = calloc(textures, sizeof *w->textures);
+    w->sprites = calloc(sprites, sizeof *w->sprites);
+    Test_Check(w->textures && w->sprites, "the entries");
+    for (size_t i = 0; i < textures; ++i) {
+        InstWorldEntry *e = &w->textures[i];
+        *e = (InstWorldEntry){.index = (uint32_t)(2 * i), .start = (uint32_t)(1000 + 64 * i), .size = 40, .frames = 2,
+                              .palettes = (uint32_t)(i % 3)};
+        for (uint8_t b = 0; b < 8; ++b)
+            e->info[b] = (uint8_t)(i + b);
+    }
+    for (size_t i = 0; i < sprites; ++i) {
+        InstWorldEntry *e = &w->sprites[i];
+        *e = (InstWorldEntry){.index = (uint32_t)i, .start = (uint32_t)(900000 + 64 * i), .size = 48, .id = (uint32_t)(300 + i)};
+        e->tags = malloc(5);
+        Test_Check(e->tags != NULL, "a tag string");
+        strcpy(e->tags, i % 2 ? "0110" : "1");
+    }
+    w->texture_count = textures;
+    w->sprite_count = sprites;
+    return w;
+}
+
+static void world(void) {
+    /* more entries than a 64 KiB document holds: the reader and writer are heap based */
+    InstManifest big = {.format = INST_FORMAT, .file_count = 1};
+    strcpy(big.game, "monkeywars");
+    strcpy(big.dump, "us-rev1");
+    strcpy(big.dump_sha256, SHA);
+    strcpy(big.files[0].path, "world");
+    big.files[0].size = 4096;
+    strcpy(big.files[0].sha256, SHA);
+    big.world = make_world(700, 90);
+    big.world->merges = calloc(1, sizeof *big.world->merges);
+    big.world->merges[0].into = 5;
+    big.world->merges[0].from = malloc(3 * sizeof(uint32_t));
+    Test_Check(big.world->merges[0].from != NULL, "a merge");
+    big.world->merges[0].from[0] = 6;
+    big.world->merges[0].from[1] = 7;
+    big.world->merges[0].from[2] = 8;
+    big.world->merges[0].from_count = 3;
+    big.world->merge_count = 1;
+    big.world->remaps = calloc(1, sizeof *big.world->remaps);
+    big.world->remaps[0] = (InstWorldRemap){.texture = 6, .into = 5, .map = {0, 1, 2, 3}};
+    big.world->remap_count = 1;
+    size_t length = 0;
+    char *text = inst_manifest_text(&big, &length);
+    Test_Check(text && length > 65536 && length == strlen(text), "a world descriptor makes a document over 64 KiB");
+    char small[1024];
+    Test_Check(inst_manifest_format(&big, small, sizeof small) == 0, "a fixed buffer too small writes nothing");
+    Test_Check(inst_manifest_parse(text, &m) == 0 && m.world && m.world->overlay == 0x800000 &&
+                   m.world->texture_count == 700 && m.world->sprite_count == 90 && m.world->merge_count == 1 &&
+                   m.world->remap_count == 1,
+               "the document with the descriptor parses");
+    Test_Check(m.world->textures[699].index == 1398 && m.world->textures[699].start == 1000 + 64 * 699 &&
+                   m.world->textures[5].info[7] == 12 && m.world->textures[5].palettes == 2 &&
+                   m.world->textures[5].frames == 2,
+               "the texture members are read");
+    Test_Check(m.world->sprites[3].id == 303 && !strcmp(m.world->sprites[3].tags, "0110") &&
+                   !strcmp(m.world->sprites[2].tags, "1") && m.world->merges[0].from_count == 3 &&
+                   m.world->merges[0].from[2] == 8 && m.world->remaps[0].map[3] == 3 &&
+                   !strcmp(m.world->pristine, SHA2),
+               "the sprites, the merge and the remap are read");
+    size_t again_length = 0;
+    char *again = inst_manifest_text(&m, &again_length);
+    Test_Check(again && again_length == length && !strcmp(again, text), "and written back to the same bytes");
+    free(again);
+    inst_manifest_release(&m);
+    Test_Check(m.world == NULL, "release clears the descriptor");
+    inst_world_desc_free(big.world);
+    free(text);
+
+    /* a descriptor is strict */
+    char head[512];
+    snprintf(head, sizeof head, "%s, \"files\": [%s], \"world\": {\"overlay\": 8388608, \"pristine\": \"%s\"", HEAD, FILE_ONE, SHA);
+    char json[1024];
+    snprintf(json, sizeof json, "%s}}", head);
+    accepts(json, "a descriptor of no entries parses");
+    inst_manifest_release(&m);
+    snprintf(json, sizeof json, "%s, \"textures\": [{\"index\": 4, \"start\": 10, \"size\": 8, \"info\": [0,1,2,3,4,5,6,7], \"frames\": 1, "
+             "\"palettes\": 0}, {\"index\": 4, \"start\": 30, \"size\": 8, \"info\": [0,1,2,3,4,5,6,7], \"frames\": 1, \"palettes\": 0}]}}", head);
+    refuses(json, "entries must ascend by index");
+    snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"id\": 5, \"tags\": \"012\"}]}}", head);
+    refuses(json, "a tag is 0 or 1");
+    snprintf(json, sizeof json, "%s, \"sprites\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"id\": 70000, \"tags\": \"01\"}]}}", head);
+    refuses(json, "a sprite id is 16 bits");
+    snprintf(json, sizeof json, "%s, \"textures\": [{\"index\": 1, \"start\": 10, \"size\": 8, \"info\": [0,1,2,3,4,5,6,256], \"frames\": 1, "
+             "\"palettes\": 0}]}}", head);
+    refuses(json, "an info byte is a byte");
+    snprintf(json, sizeof json, "%s, \"extra\": 1}}", head);
+    refuses(json, "an unknown descriptor member is refused");
+    snprintf(json, sizeof json, "%s}, \"world\": {}}", head);
+    refuses(json, "a second descriptor is refused");
+    snprintf(json, sizeof json, "%s, \"merges\": [{\"into\": 1, \"from\": []}]}}", head);
+    refuses(json, "a merge needs something to merge");
+    snprintf(json, sizeof json, "%s, \"remaps\": [{\"texture\": 1, \"into\": 2, \"map\": [1, 2, 3]}]}}", head);
+    refuses(json, "a remap holds four numbers");
+    snprintf(json, sizeof json, "%s}", HEAD ", \"world\": {\"pristine\": \"" SHA "\"}");
+    refuses(json, "a descriptor needs its overlay");
+}
+
 /**
  * Runs the pack.json reader and writer checks.
  *
@@ -225,6 +331,7 @@ static void paths(void) {
  */
 int main(void)
 {
+    world();
     identity();
     other_formats();
     shape();

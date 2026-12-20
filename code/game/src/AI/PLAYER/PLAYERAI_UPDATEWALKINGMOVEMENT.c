@@ -8,6 +8,7 @@ extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate);
 extern void Player_UpdateViewAngles(SharedPlayer *,PlayerBodyPositionYawView *,char *);
 extern unsigned char g_playerSpecialAnimationTable[];
 #define g_playerSpecialAnimationTable STORAGE_VIEW(g_playerSpecialAnimationTable, char)
+extern s32 Player_FlyoverHoldsIdle(void);
 extern float g_frameElapsedTime;
 extern f32 g_playerWalkingCrouchThreshold,g_playerWalkingCrouchReleaseThreshold,g_playerWalkingJumpDelayLimit,g_playerWalkingStepSpeedThreshold,g_playerWalkingStepInterval,g_playerWalkAnimationSwapTime,g_playerWalkFireFA0Duration,g_playerWalkFire1004Duration,g_playerWalkFire5E5BDuration,g_playerWalkFire5E56Duration,g_playerWalkFire5E5CDuration,g_playerWalkFire5E57Duration,g_playerWalkFire5E59Duration,g_playerWalkFire5E54Duration,g_playerWalkFire5E5ADuration,g_playerWalkFire5E55Duration;
 /* State callbacks receive an opaque actor context. */
@@ -31,6 +32,10 @@ void Playerai_UpdateWalkingMovement(void *playerContext, void *bodyContext) {
     u16 kind;
     s32 nextAnimation;
 
+    if (Player_FlyoverHoldsIdle()) {
+        Player_SetPlayerState(player, body, 2);
+        return;
+    }
     Player_EaseOwnerHeightEffect(playerContext);
     Graphu64_EaseValueToward(&player->views5E8.view72C_75.strideRoll, 0.0f, 0.25f);
     crouchingView = 1;

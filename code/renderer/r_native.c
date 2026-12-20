@@ -393,25 +393,40 @@ bool R_ValidateNativeDraw(const R_NativeDraw *draw) {
     return true;
 }
 
-R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
-    if (!R_ValidateNativeDraw(draw))
-        return NULL;
-    const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
-    const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
-    const size_t index_bytes = draw->index_count * sizeof(uint32_t);
-    if (draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
+size_t R_NativeDrawCloneBytes(const R_NativeDraw *draw) {
+    if (!draw || draw->vertex_count > SIZE_MAX / sizeof(R_Vertex) / 2 ||
         draw->index_count > SIZE_MAX / sizeof(uint32_t) / 2 ||
         draw->model_factor_count > SIZE_MAX / sizeof(R_NativeInterpFactor) / 4 ||
         draw->projection_factor_count > SIZE_MAX / sizeof(R_NativeInterpFactor) / 4)
-        return NULL;
+        return 0;
+    const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
+    const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
+    const size_t index_bytes = draw->index_count * sizeof(uint32_t);
     const size_t model_bytes = draw->model_factor_count * sizeof(R_NativeInterpFactor);
     const size_t projection_bytes = draw->projection_factor_count * sizeof(R_NativeInterpFactor);
     /* One block: the draw, then vertices, normals, indices and the interpolation factors, each aligned for its type. */
     const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
     const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
-    unsigned char *block = malloc(factor_at + model_bytes + projection_bytes);
-    if (!block)
+    return (factor_at + model_bytes + projection_bytes + 15u) & ~(size_t)15u;
+}
+
+R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw) {
+    const size_t bytes = R_ValidateNativeDraw(draw) ? R_NativeDrawCloneBytes(draw) : 0;
+    void *block = bytes ? malloc(bytes) : NULL;
+    return block ? R_NativeDrawCloneInto(block, draw) : NULL;
+}
+
+R_NativeDraw *R_NativeDrawCloneInto(void *memory, const R_NativeDraw *draw) {
+    if (!memory || !R_ValidateNativeDraw(draw))
         return NULL;
+    const size_t vertex_bytes = draw->vertex_count * sizeof(R_Vertex);
+    const size_t normal_bytes = draw->normals ? draw->vertex_count * 3 * sizeof(float) : 0;
+    const size_t index_bytes = draw->index_count * sizeof(uint32_t);
+    const size_t model_bytes = draw->model_factor_count * sizeof(R_NativeInterpFactor);
+    const size_t projection_bytes = draw->projection_factor_count * sizeof(R_NativeInterpFactor);
+    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
+    const size_t factor_at = (head + vertex_bytes + normal_bytes + index_bytes + 15u) & ~(size_t)15u;
+    unsigned char *block = memory;
     R_NativeDraw *copy = (R_NativeDraw *)block;
     *copy = *draw;
     R_Vertex *vertices = (R_Vertex *)(block + head);
@@ -446,21 +461,39 @@ R_NativeDraw *R_NativeDrawDepthClear(void) {
     return draw;
 }
 
+size_t R_NativeDrawQuadsBytes(size_t count) {
+    if (!count || count > SIZE_MAX / 4 / sizeof(R_Vertex) / 2 || count > UINT32_MAX / 6)
+        return 0;
+    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
+    return (head + count * 4 * sizeof(R_Vertex) + count * 6 * sizeof(uint32_t) + 15u) & ~(size_t)15u;
+}
+
 R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor) {
+    const size_t bytes = R_NativeDrawQuadsBytes(count);
+    void *block = bytes ? malloc(bytes) : NULL;
+    R_NativeDraw *draw = block ? R_NativeDrawFromQuadsInto(block, quads, count, material, ref_width, ref_height, scissor) : NULL;
+    if (!draw)
+        free(block);
+    return draw;
+}
+
+R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
+                                        float ref_width, float ref_height, const R_Scissor *scissor) {
     R_MaterialDef def;
-    if (!quads || !count || count > SIZE_MAX / 4 / sizeof(R_Vertex) || count > UINT32_MAX / 6 ||
-        !isfinite(ref_width) || !isfinite(ref_height) || ref_width <= 0.0f || ref_height <= 0.0f ||
-        !R_MaterialFromHandle(material, &def))
+    if (!memory || !quads || !R_NativeDrawQuadsBytes(count) || !isfinite(ref_width) || !isfinite(ref_height) ||
+        ref_width <= 0.0f || ref_height <= 0.0f || !R_MaterialFromHandle(material, &def))
         return NULL;
     const R_Texture *texture =
         def.texture == R_TEXTURE_NONE ? NULL : R_TextureFromHandle(def.texture);
     const float tw = texture ? (float)texture->width : 1.0f;
     const float th = texture ? (float)texture->height : 1.0f;
-    R_Vertex *vertices = malloc(count * 4 * sizeof(R_Vertex));
-    uint32_t *indices = malloc(count * 6 * sizeof(uint32_t));
+    /* One block, laid out as R_NativeDrawClone lays a draw out: the draw, then its vertices and indices. */
+    const size_t head = (sizeof(R_NativeDraw) + 15u) & ~(size_t)15u;
     R_NativeDraw *result = NULL;
-    if (vertices && indices) {
+    R_Vertex *vertices = (R_Vertex *)((unsigned char *)memory + head);
+    uint32_t *indices = (uint32_t *)((unsigned char *)memory + head + count * 4 * sizeof(R_Vertex));
+    {
         for (size_t i = 0; i < count; ++i) {
             const R_Quad *q = &quads[i];
             const float x0 = 2.0f * q->x / ref_width - 1.0f;
@@ -493,10 +526,9 @@ R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_Materia
         draw.ref_height = ref_height;
         if (scissor)
             draw.scissor = *scissor;
-        result = R_NativeDrawClone(&draw);
+        *(R_NativeDraw *)memory = draw;
+        result = R_ValidateNativeDraw(&draw) ? (R_NativeDraw *)memory : NULL;
     }
-    free(vertices);
-    free(indices);
     return result;
 }
 
@@ -504,11 +536,8 @@ R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_Materia
  * fog. The texture table is the registry in handle order, so a material's texture handle is its table index and the
  * table only changes when a texture is added. */
 
-static void native_free_normals(R_NativeBuild *build) {
-    for (size_t i = 0; i < build->normal_block_count; ++i)
-        free(build->normal_blocks[i]);
-    build->normal_block_count = 0;
-}
+/* A new frame hands its normal blocks back for reuse. They are kept, so a steady frame allocates none. */
+static void native_free_normals(R_NativeBuild *build) { build->normal_block_count = 0; }
 
 void R_NativeBuildRelease(R_NativeBuild *build) {
     if (!build)
@@ -517,8 +546,10 @@ void R_NativeBuildRelease(R_NativeBuild *build) {
     free(build->materials);
     free(build->batches);
     free(build->states);
-    native_free_normals(build);
+    for (size_t i = 0; i < build->normal_block_made; ++i)
+        free(build->normal_blocks[i]);
     free(build->normal_blocks);
+    free(build->normal_block_verts);
     *build = (R_NativeBuild){0};
 }
 
@@ -532,19 +563,34 @@ void R_NativeBuildSetLights(R_NativeBuild *build, const R_LightSet *lights) {
 /* Area weighted vertex normals of a triangle list, unit length, in the draw's model space. A vertex no triangle reaches,
  * or a degenerate one, takes +Z. Triangles with an index outside the vertices add nothing. Linear in the triangle count. */
 static float (*native_world_normals(R_NativeBuild *build, const R_NativeDraw *draw))[3] {
-    if (draw->vertex_count > SIZE_MAX / sizeof(float[3]))
+    if (!draw->vertex_count || draw->vertex_count > SIZE_MAX / sizeof(float[3]))
         return NULL;
-    if (build->normal_block_count == build->normal_block_capacity) {
-        const size_t grown = build->normal_block_capacity ? build->normal_block_capacity * 2 : 16;
-        float (**blocks)[3] = realloc(build->normal_blocks, grown * sizeof(*blocks));
-        if (!blocks)
-            return NULL;
-        build->normal_blocks = blocks;
-        build->normal_block_capacity = grown;
+    if (build->normal_block_count == build->normal_block_made) {
+        if (build->normal_block_made == build->normal_block_capacity) {
+            const size_t grown = build->normal_block_capacity ? build->normal_block_capacity * 2 : 16;
+            float (**blocks)[3] = realloc(build->normal_blocks, grown * sizeof(*blocks));
+            if (!blocks)
+                return NULL;
+            build->normal_blocks = blocks;
+            size_t *verts = realloc(build->normal_block_verts, grown * sizeof(*verts));
+            if (!verts)
+                return NULL;
+            build->normal_block_verts = verts;
+            build->normal_block_capacity = grown;
+        }
+        build->normal_blocks[build->normal_block_made] = NULL;
+        build->normal_block_verts[build->normal_block_made++] = 0;
     }
-    float (*normals)[3] = calloc(draw->vertex_count, sizeof(float[3]));
-    if (!normals)
-        return NULL;
+    const size_t slot = build->normal_block_count;
+    if (build->normal_block_verts[slot] < draw->vertex_count) {
+        float (*bigger)[3] = realloc(build->normal_blocks[slot], draw->vertex_count * sizeof(float[3]));
+        if (!bigger)
+            return NULL;
+        build->normal_blocks[slot] = bigger;
+        build->normal_block_verts[slot] = draw->vertex_count;
+    }
+    float (*normals)[3] = build->normal_blocks[slot];
+    memset(normals, 0, draw->vertex_count * sizeof(float[3]));
     for (size_t t = 0; t + 2 < draw->index_count; t += 3) {
         const uint32_t ia = draw->indices[t], ib = draw->indices[t + 1], ic = draw->indices[t + 2];
         if (ia >= draw->vertex_count || ib >= draw->vertex_count || ic >= draw->vertex_count)
@@ -570,7 +616,7 @@ static float (*native_world_normals(R_NativeBuild *build, const R_NativeDraw *dr
             normals[i][2] = 1.0f;
         }
     }
-    build->normal_blocks[build->normal_block_count++] = normals;
+    ++build->normal_block_count;
     return normals;
 }
 

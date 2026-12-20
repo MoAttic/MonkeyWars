@@ -132,6 +132,7 @@ typedef struct {
     /* The factors the open draw was started with, kept for its close. open_moved is set when any of them moves. */
     R_NativeInterpFactor *open_mf, *open_pf;
     size_t open_mn, open_pn;
+    size_t open_mf_capacity, open_pf_capacity; /* the buffers above are kept between draws and only grow */
     bool open_moved;
     bool *mv_known;
     size_t mv_count, mv_capacity;
@@ -1225,25 +1226,19 @@ static bool triangle(Ex *e, const uint32_t pick[3], uint32_t *op_out)
     }
     if (!e->open) {
         /* The factors the draw is built from are kept with it: the lists change as the list's own matrix commands run. */
-        R_NativeInterpFactor *mf = NULL, *pf = NULL;
+        /* The copies live in two buffers that are kept from draw to draw and only grow. */
         if (tracked_moved) {
-            mf = malloc((model_list->n ? model_list->n : 1) * sizeof *mf);
-            pf = malloc((e->projf.n ? e->projf.n : 1) * sizeof *pf);
-            if (!mf || !pf) {
-                free(mf);
-                free(pf);
+            if (!grow(&e->open_mf, &e->open_mf_capacity, model_list->n, sizeof *e->open_mf) ||
+                !grow(&e->open_pf, &e->open_pf_capacity, e->projf.n, sizeof *e->open_pf)) {
                 e->detail = 10u; /* memory ran out */
                 *op_out = OP_REFUSED_STATE;
                 return false;
             }
             if (model_list->n)
-                memcpy(mf, model_list->f, model_list->n * sizeof *mf);
-            memcpy(pf, e->projf.f, e->projf.n * sizeof *pf);
+                memcpy(e->open_mf, model_list->f, model_list->n * sizeof *e->open_mf);
+            if (e->projf.n)
+                memcpy(e->open_pf, e->projf.f, e->projf.n * sizeof *e->open_pf);
         }
-        free(e->open_mf);
-        free(e->open_pf);
-        e->open_mf = mf;
-        e->open_pf = pf;
         e->open_mn = tracked_moved ? model_list->n : 0;
         e->open_pn = tracked_moved ? e->projf.n : 0;
         e->open_moved = tracked_moved;

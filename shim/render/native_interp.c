@@ -45,6 +45,10 @@ struct N64cNativeInterp {
     float alpha;
     float late_yaw, late_pitch; /* the late mouse look of the picture being drawn (set_late_look) */
     unsigned active;
+    /* The stand-in draws of the picture being drawn. They are kept from picture to picture and only grow, so a glide
+     * allocates nothing once it has run: draw reuses the first pool_used on the next picture. */
+    R_NativeDraw **pool;
+    size_t pool_used, pool_made, pool_capacity;
 };
 
 static void frame_release(Frame *f) {
@@ -78,6 +82,9 @@ void n64c_native_interp_close(N64cNativeInterp *interp) {
         frame_release(&interp->frames[i]);
     free(interp->frames);
     free(interp->samples);
+    for (size_t i = 0; i < interp->pool_made; ++i)
+        free(interp->pool[i]);
+    free(interp->pool);
     pthread_mutex_destroy(&interp->lock);
     free(interp);
 }
@@ -360,9 +367,21 @@ static R_NativeDraw *filter_draw(void *user, const R_NativeDraw *draw) {
     N64cNativeInterp *interp = user;
     if (!draw->model_factor_count && !draw->projection_factor_count)
         return NULL;
-    R_NativeDraw *copy = malloc(sizeof *copy);
-    if (!copy)
-        return NULL;
+    if (interp->pool_used == interp->pool_made) {
+        if (interp->pool_made == interp->pool_capacity) {
+            const size_t grown = interp->pool_capacity ? interp->pool_capacity * 2 : 64;
+            R_NativeDraw **bigger = realloc(interp->pool, grown * sizeof *bigger);
+            if (!bigger)
+                return NULL;
+            interp->pool = bigger;
+            interp->pool_capacity = grown;
+        }
+        R_NativeDraw *fresh = malloc(sizeof *fresh);
+        if (!fresh)
+            return NULL;
+        interp->pool[interp->pool_made++] = fresh;
+    }
+    R_NativeDraw *copy = interp->pool[interp->pool_used++]; /* the interp owns it: the present never frees it */
     *copy = *draw; /* borrows the stored draw's vertices and factors, which the frame holds */
     if (draw->model_factor_count)
         eval_factors(draw->model_factors, draw->model_factor_count, interp->alpha, 0.0f, 0.0f, copy->model);
@@ -388,6 +407,7 @@ int n64c_native_interp_draw(N64cNativeInterp *interp, float alpha) {
     alpha = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
     interp->alpha = alpha;
     interp->active = 0;
+    interp->pool_used = 0; /* the last picture is drawn: its stand-ins are free to reuse */
     /* At alpha 1 the stored matrices are the game's own picture exactly, so the draws go through untouched, unless the mouse
      * turned since the tick: then the camera of the picture takes that late turn. */
     const bool late = interp->late_yaw != 0.0f || interp->late_pitch != 0.0f;

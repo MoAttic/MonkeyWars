@@ -113,6 +113,22 @@ int main(void) {
                    !memcmp(owned->vertices, vertices, sizeof(vertices)),
                "clone owns its arrays");
     R_NativeDrawFree(owned);
+    {
+        /* Into caller memory: the same bytes as the owned clone, in a block the caller sizes and never frees. */
+        const size_t clone_bytes = R_NativeDrawCloneBytes(&draw);
+        unsigned char *memory = malloc(clone_bytes ? clone_bytes : 1);
+        R_NativeDraw *into = clone_bytes && memory ? R_NativeDrawCloneInto(memory, &draw) : NULL;
+        Test_Check(clone_bytes && clone_bytes % 16u == 0 && into == (R_NativeDraw *)memory &&
+                       !memcmp(into->vertices, vertices, sizeof(vertices)) &&
+                       !memcmp(into->indices, indices, sizeof(indices)) &&
+                       (const unsigned char *)into->indices + sizeof(indices) <= memory + clone_bytes,
+                   "a clone into caller memory fits the bytes it asked for");
+        draw.lit = true;
+        Test_Check(R_NativeDrawCloneBytes(&draw) > 0 && !R_NativeDrawCloneInto(memory, &draw),
+                   "a clone into caller memory refuses an invalid draw");
+        draw.lit = false;
+        free(memory);
+    }
 
     /* Quads: one draw, two triangles each, pixel to clip mapping, top left origin. */
     const R_Quad quads[2] = {{.x = 0, .y = 0, .width = 160, .height = 120, .src_x = 0, .src_y = 0, .src_width = 4,
@@ -128,6 +144,26 @@ int main(void) {
     Test_Check(fabsf(q->vertices[4].uv[0] - 0.5f) < 1e-6f && fabsf(q->vertices[6].uv[1] - 1.0f) < 1e-6f,
                "quad source texels map to uv");
     Test_Check(R_ValidateNativeDraw(q), "quad draw is valid");
+    {
+        /* The same quads into caller memory are the same draw as the owned one. */
+        const size_t quad_bytes = R_NativeDrawQuadsBytes(2);
+        unsigned char *memory = malloc(quad_bytes ? quad_bytes : 1);
+        R_NativeDraw *into = quad_bytes && memory
+                                 ? R_NativeDrawFromQuadsInto(memory, quads, 2, m0, 320.0f, 240.0f,
+                                                             &(R_Scissor){0, 0, 100, 100, true})
+                                 : NULL;
+        Test_Check(quad_bytes && quad_bytes % 16u == 0 && into == (R_NativeDraw *)memory && q &&
+                       into->vertex_count == q->vertex_count && into->index_count == q->index_count &&
+                       !memcmp(into->vertices, q->vertices, q->vertex_count * sizeof(R_Vertex)) &&
+                       !memcmp(into->indices, q->indices, q->index_count * sizeof(uint32_t)) &&
+                       R_ValidateNativeDraw(into),
+                   "quads into caller memory build the draw the owned form builds");
+        Test_Check(!R_NativeDrawFromQuadsInto(memory, quads, 0, m0, 320.0f, 240.0f, NULL) && R_NativeDrawQuadsBytes(0) == 0 &&
+                       !R_NativeDrawFromQuadsInto(NULL, quads, 2, m0, 320.0f, 240.0f, NULL) &&
+                       !R_NativeDrawFromQuadsInto(memory, quads, 2, m0, 0.0f, 240.0f, NULL),
+                   "quads into caller memory refuse no quads, no memory and no design size");
+        free(memory);
+    }
     R_NativeDrawFree(q);
     Test_Check(R_NativeDrawFromQuads(quads, 0, m0, 320.0f, 240.0f, NULL) == NULL, "no quads is refused");
 
@@ -393,6 +429,15 @@ int main(void) {
         R_NativeBuildSetLights(&wb, &world_set);
         Test_Check(wb.normal_block_count == 0, "the next frame's light set gives the derived normals back");
         R_Free(&wl);
+        /* A steady frame derives its normals into the blocks the last frame left: nothing new is made. */
+        float(*const kept)[3] = wb.normal_blocks[0];
+        const size_t made = wb.normal_block_made;
+        R_Begin(&wl, NULL);
+        Test_Check(R_NativeBuildPasses(&wl, &wb, wp, 1, 64, 64, NULL, R_TEXFILTER_HARDWARE) && wb.normal_block_count == 1 &&
+                       wb.normal_block_made == made && wb.normal_blocks[0] == kept && wl.passes[0].mesh.normals == kept,
+                   "the next frame derives its normals into the block of the last");
+        R_Free(&wl);
+        R_NativeBuildSetLights(&wb, &world_set);
         R_NativeBuildRelease(&wb);
         Test_Check(wb.normal_blocks == NULL && wb.normal_block_count == 0, "release frees the derived normals");
     }

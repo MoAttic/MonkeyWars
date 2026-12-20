@@ -62,10 +62,10 @@ bool n64c_native_present_frame(N64cNativePresent *present, const uintptr_t *root
 bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list, bool list_ok, uint32_t target_width,
                               uint32_t target_height, const float clear[4], N64cPresentStats *stats);
 
-/* A hook run on every stored draw before it joins the frame. It may return a malloc'd copy of the draw (freed with
- * R_NativeDrawFree) that the frame draws instead, and the copy may borrow the vertices, normals and indices of the
- * original, which stays held until the frame is released. NULL keeps the draw as it is. Frame interpolation uses it to set
- * the matrices of the tick in between. */
+/* A hook run on every stored draw before it joins the frame. It may return a copy of the draw that the frame draws
+ * instead, and the copy may borrow the vertices, normals and indices of the original, which stays held until the frame is
+ * released. The hook owns the copy's memory and keeps it valid until the present call returns: the frame never frees it.
+ * NULL keeps the draw as it is. Frame interpolation uses it to set the matrices of the tick in between. */
 typedef R_NativeDraw *(*N64cPresentDrawFilter)(void *user, const R_NativeDraw *draw);
 void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user);
 

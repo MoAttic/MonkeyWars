@@ -492,7 +492,7 @@ static void help_command(void *context, const Com_Command *command)
 {
     Com_Context *common = context;
     if (command->argc < 2) {
-        Com_Print(common, "help <command>: what a command does. cmdlist [prefix]: every command. Tab completes.");
+        Com_Print(common, "help <command>: show help for a command. cmdlist [prefix]: every command. Tab completes.");
         return;
     }
     const char *help = Com_CommandHelp(&common->commands, command->argv[1]);
@@ -530,7 +530,7 @@ static const struct {
 } own_commands[] = {
     {"clear", "clear: empty the console output", clear_command},
     {"cmdlist", "cmdlist [prefix]: list the commands with their help", cmdlist_command},
-    {"help", "help <command>: say what a command does", help_command},
+    {"help", "help <command>: show help for a command", help_command},
 };
 #define OWN (sizeof own_commands / sizeof own_commands[0])
 

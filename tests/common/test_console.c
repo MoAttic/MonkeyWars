@@ -209,7 +209,7 @@ static void completion(void) {
     submit("cmdlist ma");
     Test_Check(has_output("2 commands") && has_output("  matchspec  matchspec: print the seed"), "cmdlist lists with help");
     submit("help matchspec");
-    Test_Check(!strcmp(last_output(), "matchspec: matchspec: print the seed"), "help says what a command does");
+    Test_Check(!strcmp(last_output(), "matchspec: matchspec: print the seed"), "help shows help for a command");
     submit("help r_fpsx");
     Test_Check(strstr(last_output(), "is a variable"), "help knows a variable");
     submit("help nothing");

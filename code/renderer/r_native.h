@@ -129,6 +129,11 @@ void R_NativeDrawInit(R_NativeDraw *draw);
 bool R_ValidateNativeDraw(const R_NativeDraw *draw);
 /* Deep copy into one block. Free with R_NativeDrawFree. NULL when the draw is invalid or memory ran out. */
 R_NativeDraw *R_NativeDrawClone(const R_NativeDraw *draw);
+/* The bytes R_NativeDrawClone takes for a draw, a multiple of 16, or 0 when the draw cannot be cloned. */
+size_t R_NativeDrawCloneBytes(const R_NativeDraw *draw);
+/* R_NativeDrawClone into memory the caller owns: at least R_NativeDrawCloneBytes bytes, aligned to 16. The result is the
+ * memory itself and is never freed with R_NativeDrawFree. NULL when the draw is invalid. */
+R_NativeDraw *R_NativeDrawCloneInto(void *memory, const R_NativeDraw *draw);
 void R_NativeDrawFree(R_NativeDraw *draw);
 /* An owned depth clear marker (see R_NativeDraw.depth_clear), freed with R_NativeDrawFree. NULL when memory ran out. */
 R_NativeDraw *R_NativeDrawDepthClear(void);
@@ -164,6 +169,12 @@ typedef struct {
  * ones. scissor, when enabled, is in the same design pixels. NULL when invalid. */
 R_NativeDraw *R_NativeDrawFromQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                     float ref_width, float ref_height, const R_Scissor *scissor);
+/* The bytes R_NativeDrawFromQuadsInto takes for count quads, a multiple of 16, or 0 for a count that cannot be built. */
+size_t R_NativeDrawQuadsBytes(size_t count);
+/* R_NativeDrawFromQuads into memory the caller owns: at least R_NativeDrawQuadsBytes(count) bytes, aligned to 16. The
+ * result is the memory itself and is never freed with R_NativeDrawFree. NULL when invalid. */
+R_NativeDraw *R_NativeDrawFromQuadsInto(void *memory, const R_Quad *quads, size_t count, R_MaterialHandle material,
+                                        float ref_width, float ref_height, const R_Scissor *scissor);
 /* Native draws as passes of a renderer command list, for the GPU backend (Sys_Render). Each draw becomes one pass with
  * its own matrices (model, view and projection folded into one, with depth moved from GL clip to GPU clip), viewport,
  * scissor and fog. A build holds the arrays those passes point into and the texture table, so keep it alive until the
@@ -180,6 +191,11 @@ typedef struct {
      * the release, so the passes of the frame can point into them. */
     float (**normal_blocks)[3];
     size_t normal_block_count, normal_block_capacity;
+    /* The blocks are kept between frames and only grow, so a steady frame derives its normals with no allocation:
+     * normal_block_count of them are in use this frame, normal_block_made exist, and normal_block_verts[i] is how many
+     * vertices block i holds. */
+    size_t normal_block_made;
+    size_t *normal_block_verts;
     uint64_t generation;
     uint64_t epoch;
     size_t first_new;   /* when table_changed: the textures before this index are the previous table's, unchanged */

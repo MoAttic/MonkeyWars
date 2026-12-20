@@ -16,7 +16,17 @@ typedef struct {
     uint32_t surface;
 } TranslateContext;
 
+typedef struct {
+    N64cDlMarker marker;
+    size_t order;
+} OrderedMarker;
+
 struct N64cNativeHost {
+    /* The marker lists of a task, kept from task to task and only grown, so a steady task allocates none. */
+    OrderedMarker *ordered;
+    size_t ordered_capacity;
+    N64cDlMarker *flat;
+    size_t flat_capacity;
     N64cHostSys sys;
     TranslateContext translate;
     N64cHostEventHook event;
@@ -155,6 +165,8 @@ void n64c_native_host_close(N64cNativeHost *host) {
     if (host->sys_open)
         host->sys.shutdown();
     free(host->drawn);
+    free(host->ordered);
+    free(host->flat);
     free(host);
 }
 
@@ -267,11 +279,6 @@ static bool remember_surface(N64cNativeHost *host, uint32_t surface) {
 
 uint32_t n64c_native_host_surface(const N64cNativeHost *host) { return host ? host->translate.surface : 0; }
 
-typedef struct {
-    N64cDlMarker marker;
-    size_t order;
-} OrderedMarker;
-
 static int cmp_ordered_marker(const void *a, const void *b) {
     const OrderedMarker *x = a, *y = b;
     if (x->marker.phys != y->marker.phys)
@@ -300,14 +307,15 @@ static uint32_t clamp_q12(float v) {
     return q >= 4095.0f ? 4095u : (uint32_t)q;
 }
 
-static N64cDlMarker *collect_markers(const N64cGfxMem *mem, uint32_t dl, size_t *out_count) {
+/* The sorted markers of the list, in the host's scratch: valid until the next task. */
+static N64cDlMarker *collect_markers(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, size_t *out_count) {
     *out_count = 0;
     if (!mem || !mem->base || mem->replay)
         return NULL;
     const uint32_t dl_phys = dl & 0x1FFFFFFFu;
     const void *root_host = mem->base + (dl_phys & mem->mask);
-    OrderedMarker *ordered = NULL;
-    size_t count = 0, cap = 0;
+    OrderedMarker *ordered = host->ordered;
+    size_t count = 0, cap = host->ordered_capacity;
     unsigned panel_slot = 0;
     for (int set = 0; set < (int)N64C_MARKERS_SETS; ++set) {
         N64cMarkerSection *sections = NULL;
@@ -335,19 +343,22 @@ static N64cDlMarker *collect_markers(const N64cGfxMem *mem, uint32_t dl, size_t 
         }
         n64c_native_markers_free(sections, n);
     }
-    if (!count) {
-        free(ordered);
+    host->ordered = ordered; /* push_marker may have grown it */
+    host->ordered_capacity = cap;
+    if (!count)
         return NULL;
-    }
     qsort(ordered, count, sizeof *ordered, cmp_ordered_marker);
-    N64cDlMarker *flat = malloc(count * sizeof *flat);
-    if (flat) {
-        for (size_t i = 0; i < count; ++i)
-            flat[i] = ordered[i].marker;
-        *out_count = count;
+    if (host->flat_capacity < count) {
+        N64cDlMarker *bigger = realloc(host->flat, count * sizeof *bigger);
+        if (!bigger)
+            return NULL;
+        host->flat = bigger;
+        host->flat_capacity = count;
     }
-    free(ordered);
-    return flat;
+    for (size_t i = 0; i < count; ++i)
+        host->flat[i] = ordered[i].marker;
+    *out_count = count;
+    return host->flat;
 }
 
 int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats) {
@@ -358,7 +369,7 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     n64c_dl_arena_reset(&host->arena);
     host->translate.surface = 0;
     size_t marker_count = 0;
-    N64cDlMarker *markers = collect_markers(mem, dl, &marker_count);
+    N64cDlMarker *markers = collect_markers(host, mem, dl, &marker_count);
     N64cDlHooks hooks;
     memset(&hooks, 0, sizeof hooks);
     hooks.user = &host->translate;
@@ -368,7 +379,6 @@ int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint3
     hooks.markers = markers;
     hooks.marker_count = marker_count;
     const uintptr_t *root = n64c_dl_translate(mem, dl, &host->arena, &local, &hooks);
-    free(markers);
     if (stats)
         *stats = local;
     if (!root)

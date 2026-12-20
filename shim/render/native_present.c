@@ -85,11 +85,65 @@ static void layout_sources_from_list(N64cMenuLayout *layout, const N64cList *lis
     n64c_menu_layout_set_sources(layout, have_left ? left : NULL, have_right ? right : NULL, have_rows ? rows : NULL);
 }
 
+typedef struct {
+    unsigned char *base;
+    size_t size;
+} ArenaChunk;
+
+/* The draws of one frame: owned ones (made here from fills and rectangles) and borrowed ones (stored draws held for the
+ * frame and put back when it is drawn). The frame keeps its arrays and its draw memory from one frame to the next and
+ * only grows them, so a steady frame allocates nothing: the end of a frame resets the counts and the arena offset. */
+typedef struct {
+    const R_NativeDraw **draws;
+    size_t count, capacity;
+    R_NativeDraw **owned; /* draws that came from malloc (the console's) and are freed with the frame */
+    size_t owned_count, owned_capacity;
+    uint64_t *held;
+    size_t held_count, held_capacity;
+    ArenaChunk *chunks; /* the draws made for this frame, laid out in these blocks and never freed one by one */
+    size_t chunk_count, chunk_capacity, chunk_at, chunk_used;
+} FrameDraws;
+
+enum { ARENA_CHUNK_BYTES = 64 * 1024 };
+
+/* 16 aligned memory for one draw that lives until the frame is released, NULL when memory ran out. */
+static void *frame_alloc(FrameDraws *f, size_t bytes) {
+    if (!bytes || bytes > SIZE_MAX - 16u)
+        return NULL;
+    bytes = (bytes + 15u) & ~(size_t)15u;
+    while (f->chunk_at < f->chunk_count) {
+        const ArenaChunk *c = &f->chunks[f->chunk_at];
+        if (c->size - f->chunk_used >= bytes) {
+            void *memory = c->base + f->chunk_used;
+            f->chunk_used += bytes;
+            return memory;
+        }
+        ++f->chunk_at;
+        f->chunk_used = 0;
+    }
+    if (f->chunk_count == f->chunk_capacity) {
+        const size_t grown = f->chunk_capacity ? f->chunk_capacity * 2 : 8;
+        ArenaChunk *bigger = realloc(f->chunks, grown * sizeof *bigger);
+        if (!bigger)
+            return NULL;
+        f->chunks = bigger;
+        f->chunk_capacity = grown;
+    }
+    const size_t size = bytes > ARENA_CHUNK_BYTES ? bytes : ARENA_CHUNK_BYTES;
+    unsigned char *base = malloc(size);
+    if (!base)
+        return NULL;
+    f->chunks[f->chunk_count] = (ArenaChunk){base, size};
+    f->chunk_at = f->chunk_count++;
+    f->chunk_used = bytes;
+    return base;
+}
+
 /* Places the quads of a 2D draw (the glyphs and the quads of R_NativeDrawFromQuads: four vertices a quad, top left, top
- * right, bottom right, bottom left, no depth, in the design space of the draw). Returns an owned copy laid out in target
- * pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
-static R_NativeDraw *place_quad_draw(const R_NativeDraw *draw, const N64cListPlace *place, const N64cMenuLayout *menu_layout,
-                                     float target_w, float target_h) {
+ * right, bottom right, bottom left, no depth, in the design space of the draw). Returns a copy in the frame's arena laid
+ * out in target pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
+static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw, const N64cListPlace *place,
+                                     const N64cMenuLayout *menu_layout, float target_w, float target_h) {
     R_MaterialDef def;
     const bool use_container = menu_layout && menu_layout->active;
     if ((!use_container && !atomic_load(&g_item_place)) || draw->use_guest_matrices || draw->lit || draw->scissor.enabled ||
@@ -98,7 +152,8 @@ static R_NativeDraw *place_quad_draw(const R_NativeDraw *draw, const N64cListPla
         draw->vertex_count % 4 != 0 || draw->index_count != draw->vertex_count / 4 * 6 ||
         !R_MaterialFromHandle(draw->material, &def) || def.state.depth_test)
         return NULL;
-    R_NativeDraw *copy = R_NativeDrawClone(draw);
+    const size_t bytes = R_NativeDrawCloneBytes(draw);
+    R_NativeDraw *copy = bytes ? R_NativeDrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
     if (!copy)
         return NULL;
     R_Vertex *vertices = (R_Vertex *)copy->vertices; /* the clone owns them */
@@ -140,10 +195,8 @@ static R_NativeDraw *place_quad_draw(const R_NativeDraw *draw, const N64cListPla
             v[k].uv[1] = tex[k][1];
         }
     }
-    if (!placed_any) {
-        R_NativeDrawFree(copy);
-        return NULL;
-    }
+    if (!placed_any)
+        return NULL; /* the arena takes the copy back with the frame */
     copy->ref_width = target_w;
     copy->ref_height = target_h;
     return copy;
@@ -162,6 +215,15 @@ typedef struct {
     int scan_glass_h;
 } MenuShadeCache;
 
+/* What a texture rectangle needs of its native texture, found once per registry epoch. A native texture id names the same
+ * texels for as long as the process runs, so the handle only goes stale when the registry is cleared (a new epoch). */
+typedef struct {
+    uint64_t epoch; /* the registry epoch plus one, 0 when the slot is empty */
+    R_TextureHandle texture;
+    R_MaterialHandle material;
+    bool linear; /* the filter the material was made with */
+} TextureSlot;
+
 struct N64cNativePresent {
     N64cPresentBackend backend;
     R_NativeBuild build;
@@ -170,6 +232,10 @@ struct N64cNativePresent {
     N64cPresentDrawFilter filter;
     void *filter_user;
     N64cNativeConsole *console; /* the drop down console, drawn over every frame (native_console.h) */
+    FrameDraws frame;           /* the frame's arrays and draw memory, kept from frame to frame */
+    R_CommandList commands;     /* the frame's passes, kept so a frame reuses the pass array */
+    TextureSlot *textures;      /* a native texture id's handle and material, so a rectangle does not hash its texels */
+    size_t texture_capacity;
 };
 
 static double wall_seconds(void) {
@@ -274,8 +340,53 @@ static R_MaterialHandle ensure_flat_material(N64cNativePresent *present) {
     return present->flat;
 }
 
-static R_NativeDraw *make_rect_quad(R_MaterialHandle material, float x0, float y0, float x1, float y1, float u0,
-                                    float v0, float u1, float v1, const float color[4], float target_w, float target_h) {
+/* The handle and material of a native texture's rectangle, from the slot of its id when the registry is still of the epoch
+ * the slot was made in. */
+static bool texture_material(N64cNativePresent *present, uint32_t id, const R_Texture *texture, bool linear,
+                             R_MaterialHandle *material) {
+    const uint64_t epoch = R_RegistryEpoch() + 1u;
+    TextureSlot *slot = NULL;
+    if (id < N64C_NATIVE_TEXTURE_MAX_ID) {
+        if (id >= present->texture_capacity) {
+            size_t grown = present->texture_capacity ? present->texture_capacity : 256;
+            while (grown <= id)
+                grown *= 2;
+            TextureSlot *bigger = realloc(present->textures, grown * sizeof *bigger);
+            if (bigger) {
+                memset(bigger + present->texture_capacity, 0, (grown - present->texture_capacity) * sizeof *bigger);
+                present->textures = bigger;
+                present->texture_capacity = grown;
+            }
+        }
+        if (id < present->texture_capacity)
+            slot = &present->textures[id];
+    }
+    if (slot && slot->epoch == epoch && slot->linear == linear && slot->material != R_MATERIAL_NONE) {
+        *material = slot->material;
+        return true;
+    }
+    const R_TextureHandle handle = slot && slot->epoch == epoch && slot->texture != R_TEXTURE_NONE
+                                       ? slot->texture
+                                       : R_RegisterTexture(texture->width, texture->height, texture->rgba8);
+    R_MaterialHandle made = R_MATERIAL_NONE;
+    if (handle != R_TEXTURE_NONE) {
+        R_MaterialDef def = R_MaterialDefault(handle);
+        def.state.depth_test = false;
+        def.state.depth_write = false;
+        def.state.blend_mode = R_BLEND_ALPHA;
+        def.state.sampler.wrap_u = def.state.sampler.wrap_v = R_WRAP_CLAMP;
+        def.state.sampler.filter = linear ? R_FILTER_LINEAR : R_FILTER_NEAREST;
+        made = R_RegisterMaterial(&def);
+    }
+    if (slot)
+        *slot = (TextureSlot){epoch, handle, made, linear};
+    *material = made;
+    return made != R_MATERIAL_NONE;
+}
+
+static R_NativeDraw *make_rect_quad(FrameDraws *frame, R_MaterialHandle material, float x0, float y0, float x1, float y1,
+                                    float u0, float v0, float u1, float v1, const float color[4], float target_w,
+                                    float target_h) {
     if (material == R_MATERIAL_NONE || !(x1 > x0) || !(y1 > y0))
         return NULL;
     R_MaterialDef def;
@@ -295,7 +406,8 @@ static R_NativeDraw *make_rect_quad(R_MaterialHandle material, float x0, float y
     q.src_width = (u1 - u0) * tw;
     q.src_height = (v1 - v0) * th;
     memcpy(q.color, color, sizeof q.color);
-    return R_NativeDrawFromQuads(&q, 1, material, target_w, target_h, NULL);
+    return R_NativeDrawFromQuadsInto(frame_alloc(frame, R_NativeDrawQuadsBytes(1)), &q, 1, material, target_w, target_h,
+                                     NULL);
 }
 
 void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawFilter filter, void *user) {
@@ -304,6 +416,8 @@ void n64c_native_present_set_filter(N64cNativePresent *present, N64cPresentDrawF
     present->filter = filter;
     present->filter_user = user;
 }
+
+static void destroy_frame(FrameDraws *f);
 
 N64cNativePresent *n64c_native_present_open(const N64cPresentBackend *backend) {
     if (!backend || !backend->render || !backend->update_resources)
@@ -328,6 +442,9 @@ void n64c_native_present_close(N64cNativePresent *present) {
     if (!present)
         return;
     R_NativeBuildRelease(&present->build);
+    destroy_frame(&present->frame);
+    R_Free(&present->commands);
+    free(present->textures);
     n64c_native_console_close(present->console);
     free(present);
 }
@@ -382,17 +499,6 @@ bool n64c_native_present_previews_after_backdrop(const R_NativeDraw **draws, siz
     free(moved);
     return true;
 }
-
-/* The draws of one frame: owned ones (made here from fills and rectangles) and borrowed ones (stored draws held for the
- * frame and put back when it is drawn). */
-typedef struct {
-    const R_NativeDraw **draws;
-    size_t count, capacity;
-    R_NativeDraw **owned;
-    size_t owned_count, owned_capacity;
-    uint64_t *held;
-    size_t held_count, held_capacity;
-} FrameDraws;
 
 static bool grow(void **array, size_t *capacity, size_t count, size_t element) {
     if (count < *capacity)
@@ -490,14 +596,24 @@ static void frame_lights_fill(FrameLights *out) {
     memcpy(out->set.camera, lf.camera_pos, sizeof out->set.camera);
 }
 
+/* Ends the frame: the held draws go back and the draws it made are dropped. The arrays and the arena stay for the next. */
 static void release_frame(FrameDraws *f) {
     for (size_t i = 0; i < f->held_count; ++i)
         n64c_native_render_draw_put(f->held[i]);
     for (size_t i = 0; i < f->owned_count; ++i)
         R_NativeDrawFree(f->owned[i]);
+    f->count = f->owned_count = f->held_count = 0;
+    f->chunk_at = f->chunk_used = 0;
+}
+
+static void destroy_frame(FrameDraws *f) {
+    release_frame(f);
+    for (size_t i = 0; i < f->chunk_count; ++i)
+        free(f->chunks[i].base);
     free((void *)f->draws);
     free(f->owned);
     free(f->held);
+    free(f->chunks);
     memset(f, 0, sizeof *f);
 }
 
@@ -520,12 +636,12 @@ static bool emit_obsidian_backdrop(N64cNativePresent *present, FrameDraws *frame
     if (*emitted || present->shade.backdrop == R_MATERIAL_NONE)
         return true;
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    R_NativeDraw *bg =
-        make_rect_quad(present->shade.backdrop, 0.0f, 0.0f, target_w, target_h, 0.0f, 0.0f, 1.0f, 1.0f, white, target_w, target_h);
+    R_NativeDraw *bg = make_rect_quad(frame, present->shade.backdrop, 0.0f, 0.0f, target_w, target_h, 0.0f, 0.0f, 1.0f,
+                                      1.0f, white, target_w, target_h);
     if (!bg)
         return false;
     *emitted = true;
-    return add_owned(frame, bg);
+    return add_draw(frame, bg);
 }
 
 static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout, bool *emitted) {
@@ -539,15 +655,15 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N
     const float tw = layout->target_w, th = layout->target_h;
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if (present->shade.scan_mul != R_MATERIAL_NONE) {
-        R_NativeDraw *mul = make_rect_quad(present->shade.scan_mul, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f, 1.0f,
-                                           white, tw, th);
-        if (!mul || !add_owned(frame, mul))
+        R_NativeDraw *mul = make_rect_quad(frame, present->shade.scan_mul, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f,
+                                           1.0f, white, tw, th);
+        if (!mul || !add_draw(frame, mul))
             return false;
     }
     if (present->shade.amber_add != R_MATERIAL_NONE) {
-        R_NativeDraw *add = make_rect_quad(present->shade.amber_add, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f, 1.0f,
-                                           white, tw, th);
-        if (!add || !add_owned(frame, add))
+        R_NativeDraw *add = make_rect_quad(frame, present->shade.amber_add, g[0], g[1], g[2], g[3], 0.0f, 0.0f, 1.0f,
+                                           1.0f, white, tw, th);
+        if (!add || !add_draw(frame, add))
             return false;
     }
     /* The black bands behind the header and footer text of a split rail page, over the glass and under its text. */
@@ -559,9 +675,9 @@ static bool emit_glass_fx(N64cNativePresent *present, FrameDraws *frame, const N
         const float *b = bands[i].rect;
         if (bands[i].material == R_MATERIAL_NONE || !(b[2] > b[0] && b[3] > b[1]))
             continue;
-        R_NativeDraw *band = make_rect_quad(bands[i].material, b[0], b[1], b[2], b[3], 0.0f, 0.0f, 1.0f, 1.0f, white,
-                                            tw, th);
-        if (!band || !add_owned(frame, band))
+        R_NativeDraw *band = make_rect_quad(frame, bands[i].material, b[0], b[1], b[2], b[3], 0.0f, 0.0f, 1.0f, 1.0f,
+                                            white, tw, th);
+        if (!band || !add_draw(frame, band))
             return false;
     }
     return true;
@@ -591,10 +707,10 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
                     def.state.sampler.filter = R_FILTER_LINEAR;
                     const R_MaterialHandle mat = R_RegisterMaterial(&def);
                     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-                    R_NativeDraw *img = make_rect_quad(mat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f, 1.0f,
-                                                       white, tw, th);
+                    R_NativeDraw *img = make_rect_quad(frame, mat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
+                                                       1.0f, white, tw, th);
                     if (img) {
-                        if (!add_owned(frame, img))
+                        if (!add_draw(frame, img))
                             return false;
                         drew_rom_bar = true;
                     }
@@ -604,9 +720,9 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
                 const R_MaterialHandle flat = ensure_flat_material(present);
                 if (flat != R_MATERIAL_NONE) {
                     static const float steel[4] = {0.11f, 0.12f, 0.14f, 0.96f};
-                    R_NativeDraw *body = make_rect_quad(flat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f, 1.0f,
-                                                        steel, tw, th);
-                    if (body && !add_owned(frame, body))
+                    R_NativeDraw *body = make_rect_quad(frame, flat, bar[0], bar[1], bar[2], bar[3], 0.0f, 0.0f, 1.0f,
+                                                        1.0f, steel, tw, th);
+                    if (body && !add_draw(frame, body))
                         return false;
                 }
             }
@@ -616,9 +732,9 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
                                               : (bar[0] + bar[2]) * 0.5f;
                 const float cy = (bar[1] + bar[3]) * 0.5f;
                 const float glow[4] = {pulse * 0.50f, pulse * 0.50f, pulse * 0.50f, 1.0f};
-                R_NativeDraw *med = make_rect_quad(present->shade.medallion, cx - r, cy - r, cx + r, cy + r,
+                R_NativeDraw *med = make_rect_quad(frame, present->shade.medallion, cx - r, cy - r, cx + r, cy + r,
                                                    0.0f, 0.0f, 1.0f, 1.0f, glow, tw, th);
-                if (med && !add_owned(frame, med))
+                if (med && !add_draw(frame, med))
                     return false;
             }
         }
@@ -634,9 +750,9 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
             const float *r = rails[i];
             if (!r || !(r[2] > r[0] && r[3] > r[1]))
                 continue;
-            R_NativeDraw *sh = make_rect_quad(present->shade.sheen, r[0], r[1], r[2], r[3], -phase, -phase * 0.5f,
+            R_NativeDraw *sh = make_rect_quad(frame, present->shade.sheen, r[0], r[1], r[2], r[3], -phase, -phase * 0.5f,
                                               1.0f - phase, 1.0f - phase * 0.5f, sheen_color, tw, th);
-            if (sh && !add_owned(frame, sh))
+            if (sh && !add_draw(frame, sh))
                 return false;
         }
     }
@@ -649,9 +765,9 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const N6
             const float cx = (float)(meds[i].cx * tw);
             const float cy = (float)(meds[i].cy * th);
             const float rr = (float)(meds[i].r * tw) * 1.45f;
-            R_NativeDraw *mg = make_rect_quad(present->shade.medallion, cx - rr, cy - rr, cx + rr, cy + rr,
+            R_NativeDraw *mg = make_rect_quad(frame, present->shade.medallion, cx - rr, cy - rr, cx + rr, cy + rr,
                                               0.0f, 0.0f, 1.0f, 1.0f, glow, tw, th);
-            if (mg && !add_owned(frame, mg))
+            if (mg && !add_draw(frame, mg))
                 return false;
         }
     }
@@ -702,8 +818,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     if (use_container)
         menu_shade_sync(&present->shade, (double)(menu_layout.glass[3] - menu_layout.glass[1]));
     const N64cList list = *list_in; /* a view of the caller's items: they are not freed here */
-    FrameDraws frame;
-    memset(&frame, 0, sizeof frame);
+    FrameDraws frame = present->frame; /* the arrays and arena of the last frame, empty, handed back at the end */
     bool ok = list_ok;
     bool emitted_obsidian = false;
     bool emitted_glass_fx = false;
@@ -726,7 +841,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 continue;
             }
             /* A 2D quad draw (a glyph) lands where the Container layout or HUD/panel/zoom spans put it. */
-            R_NativeDraw *placed = place_quad_draw(draw, &item->place, use_container ? &menu_layout : NULL,
+            R_NativeDraw *placed = place_quad_draw(&frame, draw, &item->place, use_container ? &menu_layout : NULL,
                                                    (float)target_width, (float)target_height);
             if (placed) {
                 if (use_container && !emitted_obsidian) {
@@ -738,20 +853,20 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 n64c_native_render_draw_put(item->draw);
                 stats->draws++;
                 if (ok)
-                    ok = add_owned(&frame, placed);
-                else
-                    R_NativeDrawFree(placed);
+                    ok = add_draw(&frame, placed);
                 continue;
             }
             /* The filter may stand a changed copy in for the draw (the matrices of a picture between two ticks). The copy
-             * borrows the stored draw's vertices, so the stored draw stays held until the frame is released. */
+             * borrows the stored draw's vertices, so the stored draw stays held until the frame is released. The filter
+             * owns the copy's memory, so the frame never frees it. */
             R_NativeDraw *standin = present->filter ? present->filter(present->filter_user, draw) : NULL;
             /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
              * Character Select, Trial Catalog, and Pause bay previews). Under the Container layout it maps directly
              * into its solved rail bay; outside a Container it maps into the centred 4:3 frame. */
             const bool preview = n64c_native_present_is_preview(draw, &item->place);
             if (preview && !standin) {
-                R_NativeDraw *framed = R_NativeDrawClone(draw);
+                const size_t framed_bytes = R_NativeDrawCloneBytes(draw);
+                R_NativeDraw *framed = framed_bytes ? R_NativeDrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
                 if (!framed) {
                     n64c_native_render_draw_put(item->draw);
                     ok = false;
@@ -762,7 +877,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                     preview_apply_container_box(framed, &menu_layout);
                 n64c_native_render_draw_put(item->draw);
                 stats->draws++;
-                ok = add_owned(&frame, framed);
+                ok = add_draw(&frame, framed);
                 continue;
             }
             if (standin) {
@@ -770,14 +885,13 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 if (preview && use_container)
                     preview_apply_container_box(standin, &menu_layout);
                 if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
-                    R_NativeDrawFree(standin);
                     n64c_native_render_draw_put(item->draw);
                     ok = false;
                     break;
                 }
                 frame.held[frame.held_count++] = item->draw;
                 stats->draws++;
-                ok = add_owned(&frame, standin);
+                ok = add_draw(&frame, standin);
                 continue;
             }
             if (!add_held(&frame, item->draw, draw)) {
@@ -787,13 +901,15 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
             stats->draws++;
         } else if (item->kind == N64C_LIST_DEPTH_CLEAR) {
-            R_NativeDraw *marker = R_NativeDrawDepthClear();
+            R_NativeDraw *marker = frame_alloc(&frame, sizeof *marker);
             if (!marker) {
                 ok = false;
                 break;
             }
+            R_NativeDrawInit(marker);
+            marker->depth_clear = true;
             stats->depth_clears++;
-            ok = add_owned(&frame, marker);
+            ok = add_draw(&frame, marker);
         } else if (item->kind == N64C_LIST_FILL) {
             const R_MaterialHandle flat = ensure_flat_material(present);
             R_Quad quad;
@@ -829,28 +945,22 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             quad.height = n64c_place_span(rect[1], rect[3]);
             R_NativeDraw *draw = flat == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
-                                     : R_NativeDrawFromQuads(&quad, 1, flat, (float)target_width,
-                                                             (float)target_height, NULL);
+                                     : R_NativeDrawFromQuadsInto(frame_alloc(&frame, R_NativeDrawQuadsBytes(1)), &quad, 1,
+                                                                 flat, (float)target_width, (float)target_height, NULL);
             if (!draw) {
                 stats->skipped_missing++;
                 continue;
             }
             stats->fills++;
-            ok = add_owned(&frame, draw);
+            ok = add_draw(&frame, draw);
         } else if (item->kind == N64C_LIST_TEXRECT) {
             R_Texture texture;
             if (!n64c_native_texture_get(item->rect.texture, &texture)) {
                 stats->skipped_missing++;
                 continue;
             }
-            const R_TextureHandle handle = R_RegisterTexture(texture.width, texture.height, texture.rgba8);
-            R_MaterialDef def = R_MaterialDefault(handle);
-            def.state.depth_test = false;
-            def.state.depth_write = false;
-            def.state.blend_mode = R_BLEND_ALPHA;
-            def.state.sampler.wrap_u = def.state.sampler.wrap_v = R_WRAP_CLAMP;
-            def.state.sampler.filter = n64c_ui_filter_linear() ? R_FILTER_LINEAR : R_FILTER_NEAREST;
-            const R_MaterialHandle material = handle == R_TEXTURE_NONE ? R_MATERIAL_NONE : R_RegisterMaterial(&def);
+            R_MaterialHandle material = R_MATERIAL_NONE;
+            (void)texture_material(present, item->rect.texture, &texture, n64c_ui_filter_linear(), &material);
             R_Quad quad;
             memset(&quad, 0, sizeof quad);
             /* The rectangle is in quarter pixels, the texture start in texels with 5 fraction bits and the step per
@@ -903,14 +1013,15 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             quad.src_height = uv[3] - uv[1];
             R_NativeDraw *draw = material == R_MATERIAL_NONE || quad.width <= 0.0f || quad.height <= 0.0f
                                      ? NULL
-                                     : R_NativeDrawFromQuads(&quad, 1, material, (float)target_width,
-                                                             (float)target_height, NULL);
+                                     : R_NativeDrawFromQuadsInto(frame_alloc(&frame, R_NativeDrawQuadsBytes(1)), &quad, 1,
+                                                                 material, (float)target_width, (float)target_height,
+                                                                 NULL);
             if (!draw) {
                 stats->skipped_missing++;
                 continue;
             }
             stats->texrects++;
-            ok = add_owned(&frame, draw);
+            ok = add_draw(&frame, draw);
             if (ok && is_rock) {
                 ok = emit_glass_fx(present, &frame, &menu_layout, &emitted_glass_fx);
                 if (ok)
@@ -937,9 +1048,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     R_NativeBuildSetLights(&present->build, &frame_lights.set);
     if (ok) {
         static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        R_CommandList commands;
-        memset(&commands, 0, sizeof commands);
-        R_Begin(&commands, clear ? clear : black);
+        R_CommandList commands = present->commands;
+        R_BeginKeep(&commands, clear ? clear : black); /* keeps the pass array of the last frame */
         if (frame.count == 0 || R_NativeBuildPasses(&commands, &present->build, frame.draws, frame.count, target_width,
                                                     target_height, clear ? clear : black, R_TEXFILTER_HARDWARE)) {
             bool resources = true;
@@ -950,10 +1060,11 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             stats->passes = commands.pass_count;
             drawn = resources && present->backend.render(present->backend.user, &commands);
         }
-        R_Free(&commands);
+        present->commands = commands; /* the pass array may have grown */
     }
     R_NativeBuildSetLights(&present->build, NULL); /* the set lives on this stack frame */
     release_frame(&frame);
+    present->frame = frame;
     return drawn;
 }
 

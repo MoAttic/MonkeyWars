@@ -388,7 +388,10 @@ void rw_audio_csp_set_seq(void *guest, const void *sequence)
     free(p->sequence_data);
     p->sequence_data = copy;
     if (!audio_music_open(&p->music, copy, copy ? view.size : 0, true)) {
-        drop("invalid compact sequence (%zu bytes): the player stays silent", view.size);
+        uint32_t word[3] = {0};
+        if (copy && view.size >= sizeof word) memcpy(word, copy, sizeof word);
+        drop("invalid compact sequence (%zu bytes, header words %08x %08x %08x): the player stays silent", view.size,
+             word[0], word[1], word[2]);
         p->reported = true;
     } else {
         p->reported = false;

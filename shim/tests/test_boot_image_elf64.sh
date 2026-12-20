@@ -87,8 +87,8 @@ printf '%s\n' "$tmp/linked.o" > "$tmp/linked.txt"
 grep -Fq 'n64c_boot_callbacks[] = {' "$tmp/out/image.c"
 grep -Fq 'n64c_boot_callback_slots[] = {' "$tmp/out/image.c"
 
-# Compile and run the generated ELF64 image + callback table harness with -Werror.
-cat > "$tmp/harness.c" <<'EOF'
+# Compile and run the generated ELF64 image + callback table runner with -Werror.
+cat > "$tmp/runner.c" <<'EOF'
 #include <stdio.h>
 #include <string.h>
 #include "boot.h"
@@ -117,8 +117,8 @@ int main(void) {
 EOF
 
 "$CC" -m64 -Wall -Wextra -Werror -I"$SHIM" -I"$BOOT" \
-    "$tmp/out/image.c" "$tmp/harness.c" -o "$tmp/harness"
-out=$("$tmp/harness")
+    "$tmp/out/image.c" "$tmp/runner.c" -o "$tmp/runner"
+out=$("$tmp/runner")
 printf '%s\n' "$out" | grep -Fq 'slots=3 calls=2'
 
 # Verify native codewords gate accepts the ELF64 callback slots.

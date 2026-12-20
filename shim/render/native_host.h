@@ -116,7 +116,7 @@ int n64c_native_host_group_end(N64cNativeHost *host);
 int n64c_native_host_run_task(N64cNativeHost *host, const N64cGfxMem *mem, uint32_t dl, N64cDlStats *stats);
 /* The colour image of the last task, 0 when it named none. */
 uint32_t n64c_native_host_surface(const N64cNativeHost *host);
-/* What the last task drew (the harness's diagnostics). False before the first task. */
+/* What the last task drew (the runner's diagnostics). False before the first task. */
 bool n64c_native_host_last(const N64cNativeHost *host, N64cPresentStats *stats);
 /* Guest commands and draws the native renderer left undrawn, summed over the tasks run. */
 size_t n64c_native_host_foreign(const N64cNativeHost *host);

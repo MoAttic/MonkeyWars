@@ -85,7 +85,7 @@ enum { EXIT_RUNTIME = 1, EXIT_USAGE = 2, EXIT_USER = 3, EXIT_PROGRAM_TREE = 4 };
 int n64c_replay_boot(int *result);
 
 typedef struct {
-    const char *rom, *user_dir, *capture, *pak, *cpak;
+    const char *rom, *user_dir, *pak, *cpak;
     const char *roms[16];
     size_t rom_count;
     const char *remove_carts[16];
@@ -114,7 +114,7 @@ static void usage(FILE *out, const char *name)
 {
     fprintf(out,
             "usage: %s [--rom PATH] [--user-dir PATH] [--no-dialog] [--verify-assets] [--extract-only]\n"
-            "          [--window WxH] [--fb WxH] [--capture FRAME.ppm --retrace N] [--offscreen] [--pak on|off] [--cpak off|PATH] [--version]\n"
+            "          [--window WxH] [--fb WxH] [--retrace N] [--offscreen] [--pak on|off] [--cpak off|PATH] [--version]\n"
             "  --rom PATH        install this cartridge set; repeat for each ROM permutation to keep active\n"
             "  --remove-cart ID  remove a cartridge pack; repeat to remove several\n"
             "  --play            launch the active set, or launch after installing a new set\n"
@@ -122,16 +122,16 @@ static void usage(FILE *out, const char *name)
             "  --no-dialog       never open a message box; explain on stderr and exit 3\n"
             "  --verify-assets   check the extracted game data and exit (0 ok, 3 missing or damaged)\n"
             "  --extract-only    prepare the game data and exit without starting the game\n"
-            "  --window WxH      window size (default 640x480); with --capture, the capture window and picture size\n"
+            "  --window WxH      window size (default 640x480); with --retrace, the offscreen window size\n"
             "  --fb WxH          the game's framebuffer size (default 284x222)\n"
-            "  --capture F --retrace N   run offscreen to retrace N and write the composed window picture to F\n"
+            "  --retrace N       run offscreen to retrace N and log the scheduler trace hashes\n"
             "  --offscreen       run without a visible window\n"
             "  (the options screen, opened with L+R or F1 in the game's main and pause menus, changes window mode, size, frame-rate unlock and\n"
             "   render scale for the run; nothing is kept between runs)\n"
             "  --fps-unlock      draw extra pictures between game frames (matrices interpolated) and present as fast as the host\n"
             "                    allows; the game's timing, audio and input are unchanged\n"
             "  --cpak off|default|PATH   Controller Pak file, a 32 KiB .mpk or a DexDrive .n64 (default: controller-pak.mpk in the user folder\n"
-            "                    beside settings.json, or controller-pak.n64 there when only that exists; off with --capture); off disables it\n"
+            "                    beside settings.json, or controller-pak.n64 there when only that exists; off with --retrace); off disables it\n"
             "  --pak on|off      Expansion Pak: 8 MB RDRAM (on) or the 4 MB console (off); default is the version's own\n"
             "exit: 0 ok, 1 runtime failure, 2 usage, 3 game data missing or ROM refused, 4 broken install\n",
             name);
@@ -195,7 +195,6 @@ static int parse(int argc,char **argv,Options *o)
         else if (!strncmp(arg,"--pak=",6) && arg[6]) { o->pak=arg+6; }
         else if (!strcmp(arg,"--cpak") && value) { o->cpak=value;i++; }
         else if (!strncmp(arg,"--cpak=",7) && arg[7]) { o->cpak=arg+7; }
-        else if (!strcmp(arg,"--capture") && value) { o->capture=value;i++; }
         else if (!strcmp(arg,"--retrace") && value) {
             if (!count(value,&o->retrace)) {
                 fprintf(stderr,"%s: --retrace takes a positive count\n",argv[0]);
@@ -221,10 +220,6 @@ static int parse(int argc,char **argv,Options *o)
     u32 ram;
     if (!n64c_parse_pak(o->pak,0,&ram)) {
         fprintf(stderr,"%s: --pak takes on or off\n",argv[0]);
-        return 0;
-    }
-    if (!o->capture!=!o->retrace) {
-        fprintf(stderr,"%s: --capture and --retrace go together\n",argv[0]);
         return 0;
     }
     if (o->rom_count && o->remove_count) {
@@ -683,9 +678,9 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     }
     char cpak[INST_PATH];
     const char *cpak_path=NULL;
-    /* --cpak names the Controller Pak. Without it a play run uses the user folder's and a --capture run none, so a
-     * captured frame never depends on the user's saves (the --help line says so). */
-    const char *cpak_choice=o->cpak ? o->cpak : o->capture ? "off" : "default";
+    /* --cpak names the Controller Pak. Without it a play run uses the user folder's and a --retrace run none, so a
+     * retrace run never depends on the user's saves (the --help line says so). */
+    const char *cpak_choice=o->cpak ? o->cpak : o->retrace ? "off" : "default";
     if (!strcmp(cpak_choice,"default") || !cpak_choice[0]) {
         /* Canonical 32 KiB Controller Pak sits right beside settings.json in the user folder. */
         if (snprintf(cpak,sizeof cpak,"%s/controller-pak.mpk",user)>=(int)sizeof cpak) {
@@ -898,7 +893,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         n64c_shutdown();
         return replay_result;
     }
-    const int live=!o->capture;
+    const int live=!o->retrace;
     n64c_boot_frame_host(NULL,NULL,o->offscreen || !live);
     const N64cFrameInputHooks input={.start=input_start,.stop=n64c_input_stop,.event=input_event,.update=n64c_input_update,
                                      .pause=n64c_input_background_pause,.resume=n64c_input_background_resume};
@@ -957,7 +952,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         message(show_dialog,false,"Audio unavailable",audio_warning);
     }
 #endif
-    int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_capture(o->capture,o->retrace,o->out_w,o->out_h));
+    int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_retrace(o->retrace,o->out_w,o->out_h));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     n64c_boot_frame_close();
     n64c_shutdown();

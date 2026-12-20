@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The audio output helpers every playback path shares, header only and free of SDL so a unit test runs them in
- * microseconds: the soft limiter that keeps a loud mix off the digital ceiling, the 16-bit PCM WAV writer behind the
- * deterministic captures, the startup telemetry lines and the playback device matching. */
+ * microseconds: the soft limiter that keeps a loud mix off the digital ceiling, the sample conversion, the startup telemetry lines and the playback device matching. */
 #ifndef AUDIO_DSP_H
 #define AUDIO_DSP_H
 
@@ -41,61 +40,7 @@ static inline void Audio_SoftLimitBlock(float *samples, size_t count) {
         samples[i] = Audio_SoftLimit(samples[i]);
 }
 
-/* ---- the 16-bit PCM WAV writer ---- */
-
-typedef struct {
-    FILE *file;
-    uint64_t data_bytes;
-    int rate;
-    int channels;
-    bool failed;
-} AudioWav;
-
-static inline void Audio_WavPut32(unsigned char *at, uint32_t value) {
-    at[0] = (unsigned char)(value & 0xffu);
-    at[1] = (unsigned char)((value >> 8) & 0xffu);
-    at[2] = (unsigned char)((value >> 16) & 0xffu);
-    at[3] = (unsigned char)((value >> 24) & 0xffu);
-}
-static inline void Audio_WavPut16(unsigned char *at, uint16_t value) {
-    at[0] = (unsigned char)(value & 0xffu);
-    at[1] = (unsigned char)((value >> 8) & 0xffu);
-}
-
-/* The 44 byte canonical header for data_bytes of PCM. */
-static inline void Audio_WavHeader(unsigned char header[44], int rate, int channels, uint32_t data_bytes) {
-    memcpy(header, "RIFF", 4);
-    Audio_WavPut32(header + 4, 36u + data_bytes);
-    memcpy(header + 8, "WAVEfmt ", 8);
-    Audio_WavPut32(header + 16, 16u);
-    Audio_WavPut16(header + 20, 1u); /* integer PCM */
-    Audio_WavPut16(header + 22, (uint16_t)channels);
-    Audio_WavPut32(header + 24, (uint32_t)rate);
-    Audio_WavPut32(header + 28, (uint32_t)rate * (uint32_t)channels * 2u);
-    Audio_WavPut16(header + 32, (uint16_t)(channels * 2));
-    Audio_WavPut16(header + 34, 16u);
-    memcpy(header + 36, "data", 4);
-    Audio_WavPut32(header + 40, data_bytes);
-}
-
-static inline bool AudioWav_Open(AudioWav *wav, const char *path, int rate, int channels) {
-    if (!wav || !path || !path[0] || rate <= 0 || channels <= 0 || channels > 8)
-        return false;
-    *wav = (AudioWav){.rate = rate, .channels = channels};
-    wav->file = fopen(path, "wb");
-    if (!wav->file)
-        return false;
-    unsigned char header[44];
-    Audio_WavHeader(header, rate, channels, 0);
-    if (fwrite(header, 1, sizeof header, wav->file) != sizeof header) {
-        fclose(wav->file);
-        wav->file = NULL;
-        return false;
-    }
-    return true;
-}
-
-/* One float sample as the WAV stores it: clamped to full scale and rounded. */
+/* One float sample as 16-bit PCM: clamped to full scale and rounded. */
 static inline int16_t Audio_ToS16(float sample) {
     if (sample != sample)
         return 0;
@@ -104,52 +49,6 @@ static inline int16_t Audio_ToS16(float sample) {
     if (sample < -1.0f)
         sample = -1.0f;
     return (int16_t)lrintf(sample * 32767.0f);
-}
-
-/* Appends frames of interleaved float samples. A write that fails, or one that would pass the 4 GiB a WAV can hold,
- * marks the file failed and every later write answers false. */
-static inline bool AudioWav_Write(AudioWav *wav, const float *samples, size_t frames) {
-    if (!wav || !wav->file || wav->failed)
-        return false;
-    const size_t count = frames * (size_t)wav->channels;
-    if (wav->data_bytes + (uint64_t)count * 2u > 0xffffff00u) {
-        wav->failed = true;
-        return false;
-    }
-    for (size_t at = 0; at < count;) {
-        unsigned char block[2048];
-        size_t chunk = count - at < sizeof block / 2 ? count - at : sizeof block / 2;
-        for (size_t i = 0; i < chunk; ++i)
-            Audio_WavPut16(block + i * 2, (uint16_t)Audio_ToS16(samples[at + i]));
-        if (fwrite(block, 1, chunk * 2, wav->file) != chunk * 2) {
-            wav->failed = true;
-            return false;
-        }
-        at += chunk;
-    }
-    wav->data_bytes += (uint64_t)count * 2u;
-    return true;
-}
-
-/* Patches the sizes into the header and closes. True when the whole file is good. */
-static inline bool AudioWav_Close(AudioWav *wav) {
-    if (!wav || !wav->file)
-        return false;
-    bool ok = !wav->failed;
-    unsigned char header[44];
-    Audio_WavHeader(header, wav->rate, wav->channels, (uint32_t)wav->data_bytes);
-    if (ok)
-        ok = fseek(wav->file, 0, SEEK_SET) == 0 && fwrite(header, 1, sizeof header, wav->file) == sizeof header;
-    if (fclose(wav->file) != 0)
-        ok = false;
-    wav->file = NULL;
-    return ok;
-}
-
-/* The shape of Sys_AudioTap (sys_local.h): Sys_AudioSetTap(AudioWav_Tap, &wav) copies exactly what the mixer made, after
- * the limiter and before any device, to a stereo WAV. */
-static inline void AudioWav_Tap(void *context, const float *stereo, size_t frames) {
-    (void)AudioWav_Write((AudioWav *)context, stereo, frames);
 }
 
 /* ---- startup telemetry ---- */

@@ -84,7 +84,7 @@ static int confirm_widget_sentinel;
 s32 Cinema_IsSequenceActive(void) { return 0; }
 s32 Cinema_IsSequenceInWindow(void) { return 0; }
 int NativeOptions_FragTagBug(void) { return 0; }
-int NativeHarness_TakeRoundEnd(int kind) { (void)kind; return 0; }
+int NativeRunner_TakeRoundEnd(int kind) { (void)kind; return 0; }
 
 /* Stubs for owner 17 results screen */
 void *Node_FindWidgetByResourceId(void *root, s32 id) {

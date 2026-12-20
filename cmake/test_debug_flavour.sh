@@ -26,7 +26,6 @@ is_allowed_switch_file() {
         */tests/*|tests/*) return 0 ;;
         */debug_boot.c|*/debug_boot_off.c) return 0 ;;
         shim/debug/n64c_debug_switches.c|shim/debug/n64c_debug_switches.h) return 0 ;;
-        shim/mixer/release_audio_rig.c|shim/mixer/release_audio_rig_off.c) return 0 ;;
         shim/boot/trace.c|shim/boot/runon.c) return 0 ;;
     esac
     for u in $UNITS; do
@@ -98,7 +97,7 @@ for u in $UNITS; do
     esac
 done
 grep -Fq "RAGE_DEBUG_SWITCHES" "$ROOT/shim/cmake/n64compat.cmake"
-for name in frame_rig.c frame_rig_off.c replay_boot_off.c release_audio_rig.c release_audio_rig_off.c debug_boot.c debug_boot_off.c; do
+for name in frame_rig.c frame_rig_off.c replay_boot_off.c debug_boot.c debug_boot_off.c; do
     grep -Fq "$name" "$decomp" || { echo "FAIL: decomp.cmake missing $name" >&2; exit 1; }
 done
 

@@ -15,7 +15,7 @@
 #include "MATH/N64_ENG.H"
 #include "RESMGR/FRAME_HEAP_MARKS.H"
 #include "MATH/MENU.H"
-#include "PORT/NATIVE_HARNESS.H"
+#include "PORT/NATIVE_RUNNER.H"
 
 extern s32 g_frontendShutdownState;
 extern s8 g_controllerPakFrontendState;
@@ -48,8 +48,8 @@ mode_three:
 mode_inactive:
         active = 0;
 mode_done:
-        /* A test harness's match starts where the idle demo starts, without the idle wait. */
-        if ((g_gameSettings.counters.transitionActive == 0) && (active == 1) && Frontend_RunHarnessRequest(mode)) {
+        /* A test runner's match starts where the idle demo starts, without the idle wait. */
+        if ((g_gameSettings.counters.transitionActive == 0) && (active == 1) && Frontend_RunRunnerRequest(mode)) {
             Tsmos_SetIdleTimer(0.0f);
         }
         if ((g_gameSettings.counters.transitionActive == 0) && (active == 1) && ((f32)(value * 15) < g_frontendTimerState.value)) {

@@ -1,5 +1,4 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "release_audio_rig.h"
 #include "release_audio_runtime.h"
 
 #include <math.h>
@@ -64,7 +63,6 @@ static struct {
     bool output_stopped;    /* the output went before the platform did: no device is opened again until the close */
     bool sdl_audio_inited;
     MixoutSdl *device;
-    int capturing;          /* the rig takes the engine's output in place of a device (release_audio_rig.h) */
     bool paused;            /* lifecycle background pause: audio stream paused and ring flushed */
     OSThread worker;
     OSMesgQueue queue;
@@ -135,43 +133,13 @@ static struct {
     MixoutSpatial spatial;
 } output = {.device = "auto", .layout = MIXOUT_STEREO, .spatial = MIXOUT_SPATIAL_OFF};
 
-/* The mixer blocks published so far, to a device, a capture or the silent sink: what the boot log's audio= counts, for the
+/* The mixer blocks published so far, to a device or the silent sink: what the boot log's audio= counts, for the
  * native mixer makes no audio tasks of its own. */
 static atomic_uint blocks_mixed;
 
 unsigned release_audio_blocks_mixed(void)
 {
     return atomic_load(&blocks_mixed);
-}
-
-/* The deterministic WAV capture (--harness-audio-wav): the mixer's output as the device would get it, written per
- * simulation tick with no device in the way. */
-static struct {
-    char path[1024];
-    AudioWav file;
-    bool open;
-} wav_capture;
-
-bool release_audio_capture_wav(const char *path)
-{
-    if (!path || !path[0] || strlen(path) >= sizeof wav_capture.path) return false;
-    snprintf(wav_capture.path, sizeof wav_capture.path, "%s", path);
-    return true;
-}
-
-static bool wav_publish(const float *pcm, size_t frames)
-{
-    for (size_t at = 0; at < frames;) {
-        float block[BLOCK * 2];
-        const size_t count = frames - at < BLOCK ? frames - at : BLOCK;
-        for (size_t i = 0; i < count * 2; ++i) {
-            if (!isfinite(pcm[at * 2 + i])) return false;
-            block[i] = Audio_SoftLimit(pcm[at * 2 + i]);
-        }
-        if (!AudioWav_Write(&wav_capture.file, block, count)) return false;
-        at += count;
-    }
-    return true;
 }
 
 static void reset_pcm_locked(void)
@@ -192,9 +160,9 @@ static void reset_pcm(void)
 static bool can_open_output_locked(void)
 {
 #ifdef RAGE_NO_SDK_AUDIO
-    return audio.prepared && audio.bank && !audio.capturing && !audio.synth_failed && !audio.output_stopped;
+    return audio.prepared && audio.bank && !audio.synth_failed && !audio.output_stopped;
 #else
-    return audio.prepared && audio.bank && !audio.capturing && !audio.output_stopped;
+    return audio.prepared && audio.bank && !audio.output_stopped;
 #endif
 }
 
@@ -367,9 +335,6 @@ size_t release_audio_format_status(char *out, size_t cap)
                          info.device_name, info.driver[0] ? info.driver : "no driver", rates,
                          audio_layout_label(info.layout), info.channels, routing, status);
         }
-    } else if (audio.capturing) {
-        n = snprintf(out, cap, "  Device: capture sink | %d Hz | stereo (2ch) | routing=direct | status=capturing\n",
-                     RATE);
     } else {
         const char *status =
 #ifdef RAGE_NO_SDK_AUDIO
@@ -397,50 +362,26 @@ static void rates_text(char *out, size_t cap)
 
 static void prepare_output(void)
 {
-    const int wav = wav_capture.path[0] != '\0';
-    const int capture = wav || release_audio_rig_wanted();
     pthread_mutex_lock(&device_lock);
     if (audio.bank) {
         audio.prepared = true;
-        if (capture) {
-            if (wav) {
-                wav_capture.open = AudioWav_Open(&wav_capture.file, wav_capture.path, RATE, 2);
-                if (!wav_capture.open) {
-                    fprintf(stderr, "release-audio: cannot write the WAV capture %s\n", wav_capture.path);
-                    _Exit(78);
-                }
-                fprintf(stderr, "release-audio: capturing the mixer to %s (%d Hz, 16-bit stereo), no device\n",
-                        wav_capture.path, RATE);
-            }
-            audio.capturing = wav || release_audio_rig_open(RATE) > 0;
-            if (audio.capturing) {
-                pthread_mutex_unlock(&device_lock);
-                return;
-            }
-        } else {
-            reset_pcm();
-            if (!audio.sdl_audio_inited) audio.sdl_audio_inited = mixout_sdl_init();
-            const MixoutConfig config = output_config();
-            if (audio.sdl_audio_inited && mixout_sdl_open(&config, &audio.device) == MIXOUT_OK) {
-                output_opened_locked();
-                pthread_mutex_unlock(&device_lock);
-                return;
-            }
-#ifdef RAGE_NO_SDK_AUDIO
-            audio.warning = "No audio playback device was found. The game will start muted and enable sound "
-                            "automatically when a device is connected or chosen in Sound Options.";
-            audio.device_unavailable = true;
+        reset_pcm();
+        if (!audio.sdl_audio_inited) audio.sdl_audio_inited = mixout_sdl_init();
+        const MixoutConfig config = output_config();
+        if (audio.sdl_audio_inited && mixout_sdl_open(&config, &audio.device) == MIXOUT_OK) {
+            output_opened_locked();
             pthread_mutex_unlock(&device_lock);
             return;
-#endif
         }
+#ifdef RAGE_NO_SDK_AUDIO
+        audio.warning = "No audio playback device was found. The game will start muted and enable sound "
+                        "automatically when a device is connected or chosen in Sound Options.";
+        audio.device_unavailable = true;
+        pthread_mutex_unlock(&device_lock);
+        return;
+#endif
     }
 #ifdef RAGE_NO_SDK_AUDIO
-    if (capture) {
-        pthread_mutex_unlock(&device_lock);
-        fprintf(stderr, "release-audio: bank or capture sink unavailable\n");
-        _Exit(78);
-    }
     audio.warning = "The sound bank could not be loaded. The game will continue silently.";
     audio.device_unavailable = false;
     pthread_mutex_unlock(&device_lock);
@@ -543,7 +484,6 @@ static const char *setup(int physical_voices, unsigned effect_type, const int32_
         return "no memory for the mixer";
     }
     if (effect) mixer_synth_use_sections(audio.mixer, effect);
-    release_audio_rig_mixer(audio.mixer);
     audio.handles = mixer_handles_create(audio.mixer, voices, STEAL_HANDOFF_FRAMES, STEAL_FADE_FRAMES);
     if (!audio.handles) return "no memory for the voice table";
     /* Enhanced: a sound that just took a voice (a menu whoosh over music) is not the next one taken. */
@@ -558,11 +498,6 @@ static const char *setup(int physical_voices, unsigned effect_type, const int32_
 static void publish(const float *pcm, size_t frames)
 {
     atomic_fetch_add(&blocks_mixed, 1u);
-    if (audio.capturing) {
-        const bool written = wav_capture.open ? wav_publish(pcm, frames) : release_audio_rig_write(pcm, frames);
-        if (!written) stop("the capture file cannot be written or the mixer produced a non-finite sample");
-        return;
-    }
     pthread_mutex_lock(&device_lock);
     if (audio.device) {
         pthread_mutex_lock(&pcm_lock);
@@ -627,12 +562,9 @@ int release_audio_service(void)
     if (!audio.synth || !audio.control) return 1;
 #endif
     /* Every service call advances audio by one simulation tick (sample_clock.h) regardless of whether output is
-     * live SDL, capture, or silent; the ring resamples from the guest clock to the audio device clock. */
+     * live SDL or silent; the ring resamples from the guest clock to the audio device clock. */
     const unsigned frames = (unsigned)S_SampleClockStep(&audio.clock, RATE, TICK_NUM, TICK_DEN);
-    if (osSendMesg(&audio.queue, (OSMesg){.data32 = frames}, OS_MESG_NOBLOCK) != 0 && audio.capturing) {
-        stop("the capture worker missed a simulation step");
-        return 0;
-    }
+    (void)osSendMesg(&audio.queue, (OSMesg){.data32 = frames}, OS_MESG_NOBLOCK);
     return 1;
 }
 
@@ -702,16 +634,6 @@ int release_audio_close(void)
         audio.sdl_audio_inited = false;
     }
     pthread_mutex_unlock(&device_lock);
-    if (wav_capture.open) {
-        wav_capture.open = false;
-        if (!AudioWav_Close(&wav_capture.file)) {
-            fprintf(stderr, "release-audio: WAV capture close failed\n");
-            ok = 0;
-        }
-    } else if (audio.capturing && !release_audio_rig_close()) {
-        fprintf(stderr, "release-audio: capture close failed\n");
-        ok = 0;
-    }
 #ifdef RAGE_NO_SDK_AUDIO
     if (audio.started) audio_game_players_close();
     free(audio.mix);
@@ -740,10 +662,6 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
         if (!why) audio_game_players_init(audio.mixer, audio.handles, RATE);
     }
     if (why) {
-        if (audio.capturing) {
-            fprintf(stderr, "release-audio: native synth setup failed: %s\n", why);
-            _Exit(78);
-        }
         static char warning[320];
         snprintf(warning, sizeof warning, "The audio mixer could not be initialized (%s). The game will continue silently.", why);
         release_synth(); /* what this call acquired, and the device that can no longer be played; the close frees the rest */
@@ -761,7 +679,7 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
     osCreateThread(&audio.worker, 8, audio_worker, NULL, NULL, priority);
     osStartThread(&audio.worker);
     pthread_mutex_lock(&device_lock);
-    const char *mode = audio.capturing ? "capture" : audio.device ? "SDL" : "silent";
+    const char *mode = audio.device ? "SDL" : "silent";
     pthread_mutex_unlock(&device_lock);
     char rates[96];
     rates_text(rates, sizeof rates);
@@ -780,7 +698,7 @@ void __wrap_Audiomgr_InitializeAudioWorker(ALSynConfig *config, s32 priority, vo
         osStartThread(&audio.worker);
         char rates[96];
         rates_text(rates, sizeof rates);
-        fprintf(stderr, "release-audio: native stereo, %s (%s)\n", rates, audio.capturing ? "capture" : "SDL");
+        fprintf(stderr, "release-audio: native stereo, %s (%s)\n", rates, "SDL");
         return;
     }
     if (audio.bank) {

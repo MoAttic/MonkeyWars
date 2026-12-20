@@ -5,7 +5,7 @@
    only, so the model was missing in every frame. The test lays the player and the weapon table out as guest memory with
    the ammunition classes the cartridge holds, then for each of the 22 weapons pins a seat to it and draws it from the
    first person view and the split screen views alike (the draw takes no view). The game's own objects are linked, the
-   resolver, the harness hooks and the model draw are faked here. */
+   resolver, the runner hooks and the model draw are faked here. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -77,8 +77,8 @@ void *n64c_guest_pointer(unsigned int word) {
 unsigned int n64c_guest_word(const void *host) { return word_of(host); }
 void (*n64c_callback_resolve(unsigned int token))(void) { (void)token; return 0; }
 
-int NativeHarness_PinnedWeapon(const void *record) { return record == controls_record ? pinned_weapon : -1; }
-void Random_NoteHarnessWeapon(const void *record, int selected, const char *name) { (void)record; (void)selected; (void)name; }
+int NativeRunner_PinnedWeapon(const void *record) { return record == controls_record ? pinned_weapon : -1; }
+void Random_NoteRunnerWeapon(const void *record, int selected, const char *name) { (void)record; (void)selected; (void)name; }
 int Menu_CountLiveNodes(void *head) { (void)head; return 0; }
 void Geometry_DrawModelResource(void **resource, void *matrix, int segment, void *lights, void *textures, int pass) {
     (void)resource; (void)matrix; (void)segment; (void)lights; (void)textures; (void)pass;

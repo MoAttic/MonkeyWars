@@ -5,8 +5,6 @@
  * after its last line the live input source takes over (neutral when there is
  * none), and N64C_TAS_EXIT_AFTER polls later the process exits 0. N64C_TAS_RECORD appends every poll's channel 0 in the
  * same format, flushed per line, so a crash leaves the polls it reached.
- * N64C_TAS_SHOT_EVERY and N64C_TAS_SHOT_DIR ask the frame loop for a
- * picture every N polls, to compare with the oracle's at the same poll.
  * N64C_TAS_TRACE_DRAWS=POLL:PATH writes the draw trace of the first graphics task from poll POLL (n64c_dltrace.h).
  * N64C_TAS_HASH writes "<poll> <hash>" of all guest RDRAM at every poll and N64C_TAS_DUMP_AT=P with
  * N64C_TAS_DUMP_PATH writes RDRAM at poll P: two runs of one movie must give the same lines, and two dumps
@@ -64,9 +62,6 @@ static int started;
 static FILE *play, *record;
 static long exit_after = -1, polls, played, take_at = -1;
 static int play_done;
-static long shot_every;
-static const char *shot_dir;
-static atomic_long shot_due = -1;
 static FILE *trace, *hash;
 static unsigned long long host_end;        /* the end of the host data every build of the pair reads as one word, 0 for the end of the code */
 static FILE *skip_hash;                    /* N64C_TAS_SKIP_HASH: "<poll> <hash of range 0> <hash of range 1> ..." before the skip */
@@ -77,7 +72,6 @@ static long dump_at = -1;
 static const char *dump_path;
 static struct ts_spec state;
 static struct ts_polls state_at;
-static struct ts_polls shot_at; /* N64C_TAS_SHOT_AT: polls that ask for a picture and for the window's own */
 static FILE *state_hash;
 static const char *state_dir;
 static long draws_at = -1;
@@ -228,10 +222,6 @@ static void start(void)
         fprintf(stderr, "n64c-tas: cannot append %s\n", path);
         _Exit(2);
     }
-    const char *every = n64c_debug_env(N64cDebugTasShotEvery);
-    shot_dir = n64c_debug_env(N64cDebugTasShotDir);
-    if (every && *every && shot_dir && *shot_dir) shot_every = strtol(every, NULL, 10);
-    if (shot_dir && *shot_dir) ts_polls_parse(n64c_debug_env(N64cDebugTasShotAt), &shot_at);
     path = n64c_debug_env(N64cDebugTasTrace);
     if (path && *path && !(trace = fopen(path, "w"))) {
         fprintf(stderr, "n64c-tas: cannot write %s\n", path);
@@ -762,7 +752,6 @@ void n64c_tas_poll(OSContPad *pad)
     if (hash || dump_at >= 0) ram_state();
     if (state.nruns) state_poll();
     if (trace) { fprintf(trace, "%ld %u\n", polls, (unsigned)n64c_vi_retrace_count()); fflush(trace); }
-    if ((shot_every > 0 && polls % shot_every == 0) || ts_wanted(&shot_at, polls)) atomic_store(&shot_due, polls);
     if (n64c_trace_reach_tick) n64c_trace_reach_tick(polls); /* the reach stream (boot/trace.c), if this build has one */
     if (record) {
         for (int i = 0; i < pads; i++)
@@ -797,9 +786,6 @@ FILE *n64c_tas_draw_trace(void)
         fprintf(stderr, "n64c-tas: cannot write %s\n", draws_path);
     return file;
 }
-long n64c_tas_take_shot(void) { return atomic_exchange(&shot_due, -1); }
-const char *n64c_tas_shot_dir(void) { return shot_dir; }
-int n64c_tas_shot_window(long poll) { return ts_wanted(&shot_at, poll); }
 unsigned long n64c_tas_live_seq(void) { return atomic_load(&live_seq); }
 unsigned n64c_tas_gate_epoch(void) { return atomic_load(&gate_epoch); }
 int n64c_tas_gate_seeking(void) { return gate_seeking; }

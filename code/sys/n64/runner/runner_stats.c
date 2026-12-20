@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "harness_stats.h"
+#include "runner_stats.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
-void harness_frames_init(HarnessFrames *frames, uint32_t *storage, size_t capacity)
+void runner_frames_init(RunnerFrames *frames, uint32_t *storage, size_t capacity)
 {
     frames->us = storage;
     frames->count = 0;
@@ -12,7 +12,7 @@ void harness_frames_init(HarnessFrames *frames, uint32_t *storage, size_t capaci
     frames->dropped = 0;
 }
 
-void harness_frames_add(HarnessFrames *frames, uint64_t interval_ns)
+void runner_frames_add(RunnerFrames *frames, uint64_t interval_ns)
 {
     if (frames->count >= frames->capacity) {
         ++frames->dropped;
@@ -22,7 +22,7 @@ void harness_frames_add(HarnessFrames *frames, uint64_t interval_ns)
     frames->us[frames->count++] = us > UINT32_MAX ? UINT32_MAX : us ? (uint32_t)us : 1;
 }
 
-void harness_series_init(HarnessSeries *series, float *storage, size_t capacity)
+void runner_series_init(RunnerSeries *series, float *storage, size_t capacity)
 {
     series->ms = storage;
     series->count = 0;
@@ -30,7 +30,7 @@ void harness_series_init(HarnessSeries *series, float *storage, size_t capacity)
     series->dropped = 0;
 }
 
-void harness_series_add(HarnessSeries *series, double ms)
+void runner_series_add(RunnerSeries *series, double ms)
 {
     if (series->count >= series->capacity) {
         ++series->dropped;
@@ -45,7 +45,7 @@ static int by_float(const void *a, const void *b)
     return x < y ? -1 : x > y;
 }
 
-int harness_series_compute(HarnessSeries *series, HarnessSeriesStats *stats)
+int runner_series_compute(RunnerSeries *series, RunnerSeriesStats *stats)
 {
     memset(stats, 0, sizeof *stats);
     if (!series->count) return 0;
@@ -61,12 +61,12 @@ int harness_series_compute(HarnessSeries *series, HarnessSeriesStats *stats)
     return 1;
 }
 
-void harness_json_series(FILE *f, HarnessSeries *series)
+void runner_json_series(FILE *f, RunnerSeries *series)
 {
     fputs("{\"values\": [", f);
     for (size_t i = 0; i < series->count; ++i) fprintf(f, "%s%.3f", i ? ", " : "", (double)series->ms[i]);
-    HarnessSeriesStats stats;
-    (void)harness_series_compute(series, &stats);
+    RunnerSeriesStats stats;
+    (void)runner_series_compute(series, &stats);
     fprintf(f, "], \"frames\": %zu, \"max_ms\": %.3f, \"p99_ms\": %.3f, \"mean_ms\": %.3f}", stats.frames, stats.max_ms,
             stats.p99_ms, stats.mean_ms);
 }
@@ -78,7 +78,7 @@ static int by_value(const void *a, const void *b)
 }
 
 /* The frame time at fraction q of the sorted times (nearest rank). */
-static uint32_t rank(const HarnessFrames *frames, double q)
+static uint32_t rank(const RunnerFrames *frames, double q)
 {
     size_t i = (size_t)(q * (double)frames->count);
     if (i >= frames->count) i = frames->count - 1;
@@ -87,7 +87,7 @@ static uint32_t rank(const HarnessFrames *frames, double q)
 
 static double fps_of(uint32_t us) { return us ? 1e6 / (double)us : 0.0; }
 
-int harness_stats_compute(HarnessFrames *frames, HarnessStats *stats)
+int runner_stats_compute(RunnerFrames *frames, RunnerStats *stats)
 {
     memset(stats, 0, sizeof *stats);
     if (!frames->count) return 0;
@@ -110,7 +110,7 @@ int harness_stats_compute(HarnessFrames *frames, HarnessStats *stats)
     return 1;
 }
 
-int harness_floors_parse(const char *text, HarnessFloor *floors, int max, int *bad_line)
+int runner_floors_parse(const char *text, RunnerFloor *floors, int max, int *bad_line)
 {
     int count = 0, line = 0;
     while (text && *text) {
@@ -125,7 +125,7 @@ int harness_floors_parse(const char *text, HarnessFloor *floors, int max, int *b
         char *p = row;
         while (isspace((unsigned char)*p)) ++p;
         if (!*p || *p == '#') continue;
-        HarnessFloor floor;
+        RunnerFloor floor;
         char tail;
         if (count >= max || sscanf(p, "%63s %lf %lf %c", floor.scenario, &floor.min_fps, &floor.p1_fps, &tail) != 3 ||
             floor.min_fps < 0 || floor.p1_fps < floor.min_fps)
@@ -138,19 +138,19 @@ bad:
     return -1;
 }
 
-const HarnessFloor *harness_floor_find(const HarnessFloor *floors, int count, const char *scenario)
+const RunnerFloor *runner_floor_find(const RunnerFloor *floors, int count, const char *scenario)
 {
     for (int i = 0; i < count; ++i)
         if (!strcmp(floors[i].scenario, scenario)) return &floors[i];
     return NULL;
 }
 
-int harness_floor_met(const HarnessFloor *floor, const HarnessStats *stats)
+int runner_floor_met(const RunnerFloor *floor, const RunnerStats *stats)
 {
     return stats->frames > 0 && stats->min_fps >= floor->min_fps && stats->p1_fps >= floor->p1_fps;
 }
 
-int harness_frozen_note(HarnessFrozen *frozen, uint64_t game_frame, int paused, uint64_t hash)
+int runner_frozen_note(RunnerFrozen *frozen, uint64_t game_frame, int paused, uint64_t hash)
 {
     if (!paused) {
         frozen->have = 0;
@@ -171,7 +171,7 @@ int harness_frozen_note(HarnessFrozen *frozen, uint64_t game_frame, int paused, 
     return flicker;
 }
 
-void harness_json_string(FILE *f, const char *text)
+void runner_json_string(FILE *f, const char *text)
 {
     fputc('"', f);
     for (const unsigned char *p = (const unsigned char *)(text ? text : ""); *p; ++p) {
@@ -182,7 +182,7 @@ void harness_json_string(FILE *f, const char *text)
     fputc('"', f);
 }
 
-void harness_json_stats(FILE *f, const HarnessStats *s)
+void runner_json_stats(FILE *f, const RunnerStats *s)
 {
     fprintf(f,
             "{\"frames\": %zu, \"seconds\": %.3f, \"min_fps\": %.2f, \"p1_fps\": %.2f, \"p5_fps\": %.2f, "

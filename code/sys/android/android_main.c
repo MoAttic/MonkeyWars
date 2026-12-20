@@ -222,7 +222,7 @@ int main(int argc, char **argv) {
         SDL_Log("fatal: ticks");
     const uint64_t start = Sys_Nanoseconds();
     uint64_t frames = 0;
-    bool captured = false, tone_played = false;
+    bool tone_played = false;
     Sys_Input input;
     while (Sys_WaitTick(&input) && !input.quit) {
         ++frames;
@@ -274,12 +274,6 @@ int main(int argc, char **argv) {
         R_Begin(&list, clear);
         if (!R_SubmitMesh(&list, &mesh) || !Sys_Render(&list))
             SDL_Log("frame %llu: render failed", (unsigned long long)frames);
-        if (!captured && frames == 150) {
-            char shot[SYS_PATH_SIZE];
-            (void)snprintf(shot, sizeof(shot), "%s/frame.ppm", storage);
-            captured = Sys_CaptureFrame(shot);
-            SDL_Log("capture: %s %s", shot, captured ? "ok" : "failed");
-        }
         if (frames % 300 == 0)
             SDL_Log("alive: frames=%llu rom=%d pad_axes=%.2f,%.2f fire=%d",
                     (unsigned long long)frames, (int)rom.state, pad->axes[0], pad->axes[1],

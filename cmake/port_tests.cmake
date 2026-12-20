@@ -76,7 +76,7 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET s
             code/ui/native_options_sound.c code/ui/binding_menu.c code/client/in_bindings.c
             code/sys/n64/resolution_settings.c code/sys/n64/framerate_settings.c code/sys/n64/update_check.c
             code/sys/n64/update_http.c code/sys/n64/quick_match.c code/sys/n64/debug_boot_off.c
-            code/sys/n64/harness/harness_off.c)
+            code/sys/n64/runner/runner_off.c)
         target_include_directories(test_${scenario} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
         target_compile_definitions(test_${scenario} PRIVATE N64C_INPUT_SDL3)

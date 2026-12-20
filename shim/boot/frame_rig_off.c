@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The frame loop's test rig (frame_rig.c) in a build with RAGE_DEBUG_SWITCHES off: the run has the speed of a player's game,
- * no viewer, no trace, no shot and no check. */
+ * no viewer, no trace and no check. */
 #include "frame_rig.h"
 
 int n64c_frame_rig_speed(u32 *speed)
@@ -12,7 +12,6 @@ void n64c_frame_rig_unlock(N64cPresentationSettings *presentation) { (void)prese
 void n64c_frame_rig_live_open(void) {}
 void n64c_frame_rig_live_close(void) {}
 void n64c_frame_rig_first_gfx(void *data_ptr, u32 data_size) { (void)data_ptr; (void)data_size; }
-void n64c_frame_rig_shot(void) {}
 void n64c_frame_rig_view(int force) { (void)force; }
 void n64c_frame_rig_interval(void) {}
 int n64c_frame_rig_traces_cursor(void) { return 0; }

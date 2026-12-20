@@ -31,11 +31,11 @@ command queue and the 8191 byte `exec` file.
 
 - `Com_MatchSpec` (`code/qcommon/com_matchspec.h`) names a match: arena 0 to
   35, mode, players, bots, difficulty, characters and weapons. One parser, one
-  validator and one text form serve the harness and the console.
+  validator and one text form serve the runner and the console.
 - Console commands: `map`, `mode`, `players`, `bots`, `weapons`, `demo`,
   `matchspec`. `map` and `demo` hand the spec to the game.
 - `code/sys/n64/match_bridge.c` turns the spec into the game's match request.
-  `Frontend_RunHarnessRequest` takes a console request after the harness one,
+  `Frontend_RunRunnerRequest` takes a console request after the runner one,
   from the Main Menu (a demo also from Press Any Button).
 - A match cannot be loaded from inside a running match yet.
 
@@ -49,7 +49,7 @@ command queue and the 8191 byte `exec` file.
   takes key downs and typed text before the game does.
 - It draws through the frame overlay text in the game's own font, which has
   capitals only.
-- Layer 3 harness scenarios `console-quickplay-2p-hopeless`,
+- Layer 3 runner scenarios `console-quickplay-2p-hopeless`,
   `console-quickplay-3p-cathedral` and `console-demo-3bot-stronghold` type
   the commands as window key events and require the game to seat the match
   they ask for.

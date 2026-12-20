@@ -1584,7 +1584,7 @@ void Player_ResetPlayerWeapons(struct Player *player) {
         player->lastAction = player->selectedAction;
     }
     if (Weapon_HoldPinned(player)) {
-        /* A harness match pinned this seat: it starts the round with that weapon in hand. */
+        /* A runner match pinned this seat: it starts the round with that weapon in hand. */
         player->weapon = ((Shared_ActorView *)player)->nextWeapon;
         player->selectedAction = player->weapon;
         player->queuedAction = player->weapon;

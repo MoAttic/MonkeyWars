@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Harness invoking the real Nav_SelectPlayerState with zero ammo capacity under N64C_FPU_SOFT_TRAPS=1. */
+/* Runner invoking the real Nav_SelectPlayerState with zero ammo capacity under N64C_FPU_SOFT_TRAPS=1. */
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/BALLISTICPARAMS.H"
 #include "COMMON/SHAREDCALLBACK5.H"

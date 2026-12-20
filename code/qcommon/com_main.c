@@ -127,7 +127,7 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
         Com_Print(common, "Com_CvarRegister: failed (com_expansionPak)");
         return false;
     }
-    /* r_nativeWorld: native world rendering mode (2 draws native meshes and skies directly; 0/1 kept for test harnesses). */
+    /* r_nativeWorld: native world rendering mode (2 draws native meshes and skies directly; 0/1 kept for test runneres). */
     if (!Com_CvarRegister(&common->cvars, "r_nativeWorld", "2", COM_CVAR_ARCHIVE)) {
         Com_Print(common, "Com_CvarRegister: failed (r_nativeWorld)");
         return false;

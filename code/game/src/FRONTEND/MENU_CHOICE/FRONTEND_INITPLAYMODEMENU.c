@@ -404,7 +404,7 @@ static int quickplay_seat_setup(int humans, NativeQuickMatchSetup *setup_in, int
 }
 
 /* The match of a setup, drawn or given: level is the level id to play, or -1 for the setup's arena entry of its type's
- * list. The scenario harness gives its own setup and level; a player's Quickplay passes the draw. */
+ * list. The scenario runner gives its own setup and level; a player's Quickplay passes the draw. */
 void Frontend_StartQuickplaySetup(int humans, NativeQuickMatchSetup *setup_in, int level) {
     if (!quickplay_seat_setup(humans, setup_in, level)) {
         return;
@@ -417,36 +417,36 @@ void Frontend_StartQuickplay(void) {
     Frontend_StartQuickplayPlayers(1);
 }
 
-#include "PORT/NATIVE_HARNESS.H"
+#include "PORT/NATIVE_RUNNER.H"
 #include "FRONTEND/RANDOM_CHOOSERANDOMCHARACTER.H"
-static const char harnessRule[] = "harness";
+static const char runnerRule[] = "runner";
 
-/* The harness's requests (PORT/NATIVE_HARNESS.H), each through the path the cartridge or a player takes: the cheat codes
+/* The runner's requests (PORT/NATIVE_RUNNER.H), each through the path the cartridge or a player takes: the cheat codes
  * through the entry screen's code check, the demo through the idle demo's own seating and start, and a Quickplay match
  * through the setup Quickplay builds. A character of -1 is the cartridge's own random pick. */
-int Frontend_RunHarnessRequest(int owner) {
-    NativeHarnessMatch match;
-    NativeHarnessMatch seated;
+int Frontend_RunRunnerRequest(int owner) {
+    NativeRunnerMatch match;
+    NativeRunnerMatch seated;
     NativeQuickMatchSetup setup;
     s32 i;
     int flags;
 
-    if (NativeHarness_TakeCheats()) {
+    if (NativeRunner_TakeCheats()) {
         i = Encoded_ApplyEveryCheatCode(&flags);
-        NativeHarness_NoteCheats(i, flags);
+        NativeRunner_NoteCheats(i, flags);
     }
-    /* A harness scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
-    if (!NativeHarness_TakeMatch(owner, &match) && !NativeConsole_TakeMatch(owner, &match)) {
+    /* A runner scenario asks first. Otherwise a player's console command (map, demo) may have queued a match. */
+    if (!NativeRunner_TakeMatch(owner, &match) && !NativeConsole_TakeMatch(owner, &match)) {
         return 0;
     }
-    if (match.start == NATIVE_HARNESS_ATTRACT) {
-        Random_SetupHarnessTeams(&match, &seated);
-        NativeHarness_NoteMatch(&seated);
+    if (match.start == NATIVE_RUNNER_ATTRACT) {
+        Random_SetupRunnerTeams(&match, &seated);
+        NativeRunner_NoteMatch(&seated);
         Stage_StartConfiguredMatch();
         return 1;
     }
     seated = match;
-    for (i = 0; i < NATIVE_HARNESS_SEATS; i++) {
+    for (i = 0; i < NATIVE_RUNNER_SEATS; i++) {
         s32 tries, j, taken;
         for (tries = 0; seated.characters[i] < 0 && tries < 64; tries++) {
             /* Quickplay seats four different characters: draw again on one an earlier seat holds. */
@@ -470,19 +470,19 @@ int Frontend_RunHarnessRequest(int owner) {
     setup.minutes = seated.minutes;
     setup.frag_limit = seated.frag_limit;
     setup.tag_limit = seated.tag_limit;
-    setup.bots = NATIVE_HARNESS_SEATS - seated.humans;
+    setup.bots = NATIVE_RUNNER_SEATS - seated.humans;
     setup.skill = seated.skill;
-    for (i = 0; i < NATIVE_HARNESS_SEATS; i++) {
+    for (i = 0; i < NATIVE_RUNNER_SEATS; i++) {
         setup.characters[i] = seated.characters[i];
     }
     for (i = 0; i < NATIVE_QUICK_WEAPON_BYTES; i++) {
         setup.weapons[i] = 1;
     }
-    for (i = 0; i < NATIVE_QUICK_RULE_CAPACITY - 1 && harnessRule[i]; i++) {
-        setup.rule[i] = harnessRule[i];
+    for (i = 0; i < NATIVE_QUICK_RULE_CAPACITY - 1 && runnerRule[i]; i++) {
+        setup.rule[i] = runnerRule[i];
     }
-    NativeHarness_NoteMatch(&seated);
-    Random_PinHarnessWeapons(&seated);
+    NativeRunner_NoteMatch(&seated);
+    Random_PinRunnerWeapons(&seated);
     Frontend_StartQuickplaySetup(seated.humans, &setup, seated.level);
     return 1;
 }

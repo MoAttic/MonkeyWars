@@ -72,7 +72,6 @@ int main(void) {
     /* Nothing installed: every call does nothing. */
     check(!n64c_native_shadow_active(), "nothing is installed at first");
     n64c_native_shadow_task(NULL, 0);
-    check(!n64c_native_shadow_capture_beside("shot.ppm"), "no capture with nothing installed");
     check(!n64c_native_shadow_last(NULL), "no last frame");
 
     /* A host with no way to render is not installed. */
@@ -131,12 +130,6 @@ int main(void) {
     check(stats.foreign >= 1, "the guest command in the called list is counted");
     n64c_native_shadow_task(&mem, 0x80000100u);
     check(fake.opens == 1 && fake.renders == 2, "the second task draws on the open backend");
-
-    check(n64c_native_shadow_capture_beside("shots/pause-4p.ppm") && fake.captures == 1 &&
-              !strcmp(fake.path, "shots/pause-4p.native.ppm"),
-          "the native picture lands beside the shot with .native.ppm in place of .ppm");
-    check(n64c_native_shadow_capture_beside("shot") && !strcmp(fake.path, "shot.native.ppm"),
-          "a name with no .ppm ending gets .native.ppm after it");
 
     n64c_native_shadow_reset();
     check(n64c_native_shadow_active(), "a reset keeps the install");

@@ -1,7 +1,7 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/NATIVE_OPTIONS.H"
-#include "PORT/NATIVE_HARNESS.H"
+#include "PORT/NATIVE_RUNNER.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/EFFECTRENDER.H"
@@ -884,7 +884,7 @@ s32 Player_CheckScoreLimit(Round *round) {
     ) {
         return 0;
     }
-    NATIVE_HARNESS_SCORE_WIN(gameStatus()->humanWon); if (gameStatus()->teams != 0) {
+    NATIVE_RUNNER_SCORE_WIN(gameStatus()->humanWon); if (gameStatus()->teams != 0) {
 #if defined(VERSION_US)
         if (gameStatus()->mode == 0) {
             return 0;
@@ -1135,7 +1135,7 @@ void Playerai_UpdateRoundLimits(PlayerWorldActorTables *world) {
     s32 special;
 
     if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
-        rules = g_gameSession.match.rules; NATIVE_HARNESS_ROUND_CLOCK(rules->timeLimit);
+        rules = g_gameSession.match.rules; NATIVE_RUNNER_ROUND_CLOCK(rules->timeLimit);
         if (rules->locked != 0 || g_gameSession.match.settings.allowed == 0) {
             return;
         }

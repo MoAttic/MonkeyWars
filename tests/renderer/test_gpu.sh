@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Run the tests-only native GPU harness and validate P6 PPM pixel readback.
+# Run the tests-only native GPU runner and validate P6 PPM pixel readback.
 set -eu
 
 [ "$#" -eq 2 ] || { echo "usage: test_gpu.sh TEST_GPU_BIN OUT_DIR" >&2; exit 2; }

@@ -35,5 +35,5 @@ repository root.
 ## Sources
 
 - Port notes inside the repository: `docs/EngineQuirks.md`.
-- Build and harness: `docs/Building.md`, `docs/Harness.md`.
+- Build and runner: `docs/Building.md`, `docs/Runner.md`.
 - Decompilation base: the RageWarsDecomp project linked from `README.md`.

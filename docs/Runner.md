@@ -1,48 +1,46 @@
-# Scenario harness
+# Scenario runner
 
-The scenario harness plays the game on four scripted pads and measures its frame times. It lives in
-`code/sys/n64/harness` and builds into `ragewars_harness`, a test variant of the game that is never installed or
-packaged. Every other program links `harness_off.c`, so a shipped game reads no harness option and starts no match on
+The scenario runner plays the game on four scripted pads and measures its frame times. It lives in
+`code/sys/n64/runner` and builds into `ragewars_runner`, a test variant of the game that is never installed or
+packaged. Every other program links `runner_off.c`, so a shipped game reads no runner option and starts no match on
 its own.
 
 ## Running it
 
-Configure with your own cartridge copy and run the harness tests one at a time:
+Configure with your own cartridge copy and run the runner tests one at a time:
 
 ```sh
 cmake --preset linux-x86_64-release -DRAGE_DECOMP_ROM=/path/to/your/rom.z64
 cmake --build --preset linux-x86_64-release
-ctest --test-dir build/linux-x86_64-release -L harness --output-on-failure
+ctest --test-dir build/linux-x86_64-release -L runner --output-on-failure
 ```
 
-A slice without the full gate: `ninja -C <build> e2e-menus` builds only `ragewars_harness`, then runs the menu
+A slice without the full gate: `ninja -C <build> e2e-menus` builds only `ragewars_runner`, then runs the menu
 scenarios. Also `e2e-gameplay`, `e2e-aspect` and `e2e-resolution`.
 
 One scenario by hand:
 
 ```sh
-SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/ragewars_harness --harness split-4p-hopeless \
-  --harness-report split-4p-hopeless.json --harness-floors tests/e2e/harness/fps-floors.txt \
-  --rom /path/to/your/rom.z64 --user-dir /tmp/harness-user --offscreen --no-dialog
+SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/ragewars_runner --runner split-4p-hopeless \
+  --runner-report split-4p-hopeless.json --runner-floors tests/e2e/runner/fps-floors.txt \
+  --rom /path/to/your/rom.z64 --user-dir /tmp/runner-user --offscreen --no-dialog
 ```
 
 Other commands:
 
-- `--harness-list slice`, `--harness-list permutation` or `--harness-list all` names the scenarios of a test layer.
-  A word after it keeps the ids that hold it, such as `--harness-list permutation 2p-hopeless`.
+- `--runner-list slice`, `--runner-list permutation` or `--runner-list all` names the scenarios of a test layer.
+  A word after it keeps the ids that hold it, such as `--runner-list permutation 2p-hopeless`.
 - Layer 2 `slice` is the default set. Layer 3 `permutation` is every player count with every level and both
   Quickplay kinds, ids like `match-2p-hopeless-bloodlust`. `ctest -L permutation -R match-2p` runs a piece of it.
-- `--harness-catalog` prints the demo and scenario catalog as JSON.
-- `--harness-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
-- `--harness-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
-  author a new script without a rebuild. The words are listed in `harness_script.h`.
-  `mark` keeps the game's screen size, `same` fails unless the size is the marked one again, and `shot=N` asks for a
-  picture.
-- `--harness-shots <dir>` writes each `shot=N` picture as `<dir>/shot-NNN.ppm`. The run logs every change of the
-  game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video mode that leaks past the tabbed
-  options.
-- `--harness-speed 0` runs a scenario unpaced, as fast as the host runs it.
-- `--harness-hang <seconds>` sets the crash handler's hang watchdog for the run, 0 turns it off. The watchdog aborts a
+- `--runner-catalog` prints the demo and scenario catalog as JSON.
+- `--runner-summary <dir>` reads every `<scenario>.json` of a folder into one table and `summary.json`.
+- `--runner-steps "<words>"` replaces a scenario's script with steps written as words, to explore a screen or
+  author a new script without a rebuild. The words are listed in `runner_script.h`.
+  `mark` keeps the game's screen size and `same` fails unless the size is the marked one again.
+- The run logs every change of the game's screen size. Scenario `pause-4p` uses `mark` and `same` to catch a video
+  mode that leaks past the tabbed options.
+- `--runner-speed 0` runs a scenario unpaced, as fast as the host runs it.
+- `--runner-hang <seconds>` sets the crash handler's hang watchdog for the run, 0 turns it off. The watchdog aborts a
   run that draws no frame and finishes no draw call in 30 seconds. A host that needs longer for one frame, such as a
   quarter of one core drawing at 1080p in software, names the seconds it needs and gets the frames measured.
 
@@ -66,9 +64,8 @@ Other commands:
   them and the commands per task. A draw that moves to native submission lowers the commands per task of its screens.
 - The report's `native` entry sums what the native renderer drew over the measured window, from the diagnostics of each
   picture shown: items, fills, texture rectangles, draws, passes, the guest commands it left alone (`foreign`) and the
-  draws it skipped. It is read only through the harness's native hooks (`harness_native.h`), which a run with
+  draws it skipped. It is read only through the runner's native hooks (`runner_native.h`), which a run with
   `N64C_NATIVE_SHADOW=1` installs, so a run without them reports `"available": 0` and the GPU frame series stays zero.
-  Shots are taken at the size of the native render target when the hooks give one, else at the game's picture size.
 - `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
   screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single
   view at 2X draws, seals and filters four times the pixels of the native picture, and so does each view of a split
@@ -103,9 +100,9 @@ The cartridge starts its demo after an idle wait on Press Any Button (20 seconds
 seats 2 to 4 bots and no human in seats 4 to 7, with characters drawn from ids 0, 3, 8 and 5, on a level drawn from
 PROVING GROUNDS (0), GRIM RETREAT (3), HOPELESS (27) and BASIC TRAINING (1), as an individual match (kind 2). It plays
 no recorded input: the bots play themselves. A press returns to the menu, and the round timeout returns to the title
-after 45 seconds. `--harness-catalog` lists all twelve demos the cartridge can draw.
+after 45 seconds. `--runner-catalog` lists all twelve demos the cartridge can draw.
 
 ## The FPS floor policy
 
-`tests/e2e/harness/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run under its
+`tests/e2e/runner/fps-floors.txt` holds a minimum FPS and a 1 percent low FPS for every gated scenario. A run under its
 floor fails. Floors only move up: a change that raises the measured minimum raises the floor with it.

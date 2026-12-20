@@ -11,7 +11,7 @@
 #include "ACHIEVE/ACHIEVE.H"
 #include "FRONTEND/SCREEN.H"
 #if __SIZEOF_POINTER__ > 4
-#include "PORT/NATIVE_HARNESS.H"
+#include "PORT/NATIVE_RUNNER.H"
 #endif
 
 /* Prepares a match: stops the current screen, starts screen 2, resets the eight player status
@@ -293,7 +293,7 @@ void Stage_PlaceStageOpponents(void) {
             break;
         }
 #if __SIZEOF_POINTER__ > 4
-        NativeHarness_NoteStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i][0],
+        NativeRunner_NoteStageOpponent(GUEST_GET(g_currentStagePreset, struct Stage *)->opponents[i][0],
                                         game->playerSettings[slot].controlMode, match->m_nBastilleShield);
 #endif
     }

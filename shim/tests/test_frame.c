@@ -28,15 +28,9 @@ void n64c_set_present(N64cPresentFn fn,void *user) { (void)user;presenter=fn; }
 void *n64c_memory_ram(u32 address,u32 size) { return ((!address && size==sizeof ram) || (address && address<=sizeof ram && size<=sizeof ram-address)) ? ram+address : NULL; }
 u32 n64c_memory_ram_size(void) { return sizeof ram; }
 u32 n64c_memory_physical(const void *p) { return (u32)(uintptr_t)p & 0x1fffffffu; }
-/* TAS seam stand-in: no movie, no live input, no shot or draw trace due. The real n64c_tas.c reads the scheduler clock,
+/* TAS seam stand-in: no movie, no live input, no draw trace due. The real n64c_tas.c reads the scheduler clock,
  * which would link the real scheduler, VI, memory and audio over the stand-ins above. */
 FILE *n64c_tas_draw_trace(void) { return NULL; }
-static const char *shot_dir;
-static long shot_due=-1;
-static unsigned shot_retrace;
-long n64c_tas_take_shot(void) { const long shot=shot_due;shot_due=-1;return shot; }
-const char *n64c_tas_shot_dir(void) { return shot_dir; }
-int n64c_tas_shot_window(long poll) { return shot_dir && poll==7; }
 unsigned long n64c_tas_live_seq(void) { return 0; }
 unsigned n64c_tas_gate_epoch(void) { return 0; }
 int n64c_tas_gate_seeking(void) { return 0; }
@@ -48,12 +42,9 @@ int n64c_tas_live_released(void) { return 0; }
 /* Renderer stand-in: one handle, tasks counted, the presented colour image (physical 0x300) was
  * rendered unless scenario 4. */
 static int renderer,window_mode;
-static uint32_t expected_win_w,expected_win_h,expected_fb_w,expected_fb_h,opened_w,opened_h;
+static uint32_t expected_win_w,expected_win_h,expected_fb_w,expected_fb_h;
 static uint32_t mock_max_w=4096,mock_max_h=4096;
-static unsigned presents,f3d_reads,window_capture_arms,window_capture_reads;
-static int window_capture_armed,window_capture_valid;
-static uint32_t window_capture_w,window_capture_h;
-static uint32_t __attribute__((unused)) window_capture_phys;
+static unsigned presents,f3d_reads;
 static uint32_t shown;
 static int host_closed;
 /* The native host stand-in. The frame loop is given this in place of render/native_host.c, so the tests drive frame.c
@@ -69,10 +60,6 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys,const N64cNativeHos
     if (expected_win_w) CHECK((uint32_t)c->width==expected_win_w && (uint32_t)c->height==expected_win_h && c->headless);
     else if (window_mode) CHECK(c->width==4 && c->height==3 && !c->headless);
     else CHECK((uint32_t)c->width==want_w && (uint32_t)c->height==want_h && c->headless);
-    opened_w=(uint32_t)c->width;
-    opened_h=(uint32_t)c->height;
-    window_capture_armed=window_capture_valid=0;
-    window_capture_phys=window_capture_w=window_capture_h=0;
     shown=0;
     renderer=1;
     host_closed=0;
@@ -283,11 +270,10 @@ bool n64c_native_host_events(N64cNativeHost *f,Sys_Input *input)
  * manager clamps): the display call only records the mode, the sizes are what the "window" decided. */
 static int display_calls,display_refuse,display_mode,vsync_calls,vsync_now,present_mode_now=-1;
 static int current_filter,current_samples,current_brightness;
-static int __attribute__((unused)) current_smooth;
 bool n64c_native_host_msaa_supported(N64cNativeHost *f,uint32_t samples) { CHECK(f==HOST);return samples==4; }
 bool n64c_native_host_texture_filter(N64cNativeHost *f,int mode) { CHECK(f==HOST);current_filter=mode;return true; }
 bool n64c_native_host_msaa(N64cNativeHost *f,uint32_t samples) { CHECK(f==HOST);current_samples=samples==1 ? 0 : (int)samples;return true; }
-bool n64c_native_host_world_smooth(N64cNativeHost *f,int on) { CHECK(f==HOST);current_smooth=on;return true; }
+bool n64c_native_host_world_smooth(N64cNativeHost *f,int on) { CHECK(f==HOST);(void)on;return true; }
 bool n64c_native_host_brightness(N64cNativeHost *f,int percent) { CHECK(f==HOST);current_brightness=percent;return true; }
 bool n64c_native_host_monitor(N64cNativeHost *f,uint32_t index) { CHECK(f==HOST);(void)index;return true; }
 bool n64c_native_host_topology(N64cNativeHost *f,Sys_MonitorInfo *monitors,size_t capacity,size_t *count,char *renderer_text,
@@ -337,37 +323,7 @@ bool n64c_native_host_present_mode(N64cNativeHost *f,Sys_PresentMode mode)
     vsync_now=0;
     return true;
 }
-static int shot_pending;
-bool n64c_native_host_capture_file(N64cNativeHost *f,const char *path)
-{
-    CHECK(f==HOST && shot_dir && !shot_pending);
-    char expected[1024];
-    snprintf(expected,sizeof expected,"%s/window-000007.ppm",shot_dir);
-    CHECK(!strcmp(path,expected));
-    shot_pending=1;
-    return true;
-}
 bool n64c_native_host_capture_pending(N64cNativeHost *f) { (void)f;return false; }
-bool n64c_native_host_capture_arm(N64cNativeHost *f)
-{
-    CHECK(f==HOST);
-    window_capture_armed=1;
-    window_capture_valid=0;
-    window_capture_phys=window_capture_w=window_capture_h=0;
-    window_capture_arms++;
-    return true;
-}
-bool n64c_native_host_capture_rgba(N64cNativeHost *f,uint32_t *out,uint32_t w,uint32_t h)
-{
-    CHECK(f==HOST && out!=NULL);
-    window_capture_reads++;
-    const int ok=window_capture_valid && window_capture_w==w && window_capture_h==h;
-    window_capture_armed=window_capture_valid=0;
-    window_capture_phys=window_capture_w=window_capture_h=0;
-    if (!ok) return false;
-    for (uint32_t i=0;i<w*h;i++) out[i]=0xff0000ff;
-    return true;
-}
 void n64c_native_host_lifecycle_hook(N64cNativeHost *f,N64cNativeHostLifecycleHook hook,void *user)
 {
     CHECK(f==HOST);
@@ -396,14 +352,6 @@ bool n64c_native_host_event_hook(N64cNativeHost *f,N64cHostEventHook hook,void *
 bool n64c_native_host_present(N64cNativeHost *f,uint32_t phys)
 {
     CHECK(f==HOST);
-    if (shot_pending) { shot_retrace=retraces;shot_pending=0; }
-    if (window_capture_armed) {
-        window_capture_armed=0;
-        window_capture_phys=phys;
-        window_capture_w=opened_w;
-        window_capture_h=opened_h;
-        window_capture_valid=(scenario!=4 && phys==0x300);
-    }
     shown=phys;presents++;
 #ifdef N64C_FRAME_TEST_CLOCK
     record_present();
@@ -471,7 +419,6 @@ int n64c_frame(void)
         n64c_menu_context(N64C_MENU_PAUSE,0);
         n64c_menu_filter(&pad,0);n64c_menu_filter(&pad,1);
     }
-    if (shot_dir && retraces==1) shot_due=7;
     if (scenario==18) {
         const u32 physical=ownership_vi[retraces-1];
         if (retraces==5) n64c_menu_sequence_begin();
@@ -916,7 +863,6 @@ int main(int argc,char **argv)
         "N64C_VIEW_FPS",
         "N64C_FPS_UNLOCK_CHECK",
         "N64C_SPEED",
-        "N64C_RELEASE_AUDIO_CAPTURE",
         "N64C_MISSING_SWEEP",
     };
     for (size_t i=0;i<sizeof inherited/sizeof inherited[0];i++) CHECK(unsetenv(inherited[i])==0);
@@ -940,8 +886,6 @@ int main(int argc,char **argv)
     char output[1024];
     int length=snprintf(output,sizeof output,"%s/frame-XXXXXX",argv[1]);
     CHECK(length>0 && (size_t)length<sizeof output && mkdtemp(output)!=NULL);
-    char path[sizeof output+sizeof "/frame.ppm"];
-    snprintf(path,sizeof path,"%s/frame.ppm",output);
     CHECK(!n64c_boot_frame_start(0,2,sizeof ram,0,0));
     expected_fb_w=2;expected_fb_h=5000;
     CHECK(!n64c_boot_frame_start(2,5000,sizeof ram,0,0));
@@ -957,41 +901,24 @@ int main(int argc,char **argv)
     mock_max_w=16384;mock_max_h=16384;
     expected_win_w=7680;expected_win_h=4320;
     CHECK(n64c_boot_frame_start(2,2,sizeof ram,7680,4320));
-    CHECK(!n64c_boot_frame_capture(path,3,20000,4320));
+    CHECK(!n64c_boot_frame_retrace(3,20000,4320));
     n64c_boot_frame_close();
     mock_max_w=4096;mock_max_h=4096;
     expected_win_w=expected_win_h=0;
     n64c_boot_frame_host(NULL,NULL,0);
     start(0);
-    f3d_reads=0;window_capture_arms=0;window_capture_reads=0;
-    CHECK(!n64c_boot_frame_capture(path,0,2,2));
-    CHECK(n64c_boot_frame_capture(path,3,2,2));
+    f3d_reads=0;
+    CHECK(!n64c_boot_frame_retrace(0,2,2));
+    CHECK(n64c_boot_frame_retrace(3,2,2));
     CHECK(retraces==3 && presents==3 && shown==0x300);
-    CHECK(f3d_reads==0 && window_capture_arms==1 && window_capture_reads==1);
-    FILE *f=fopen(path,"rb");CHECK(f!=NULL);
-    unsigned char data[24]={0};size_t n=fread(data,1,sizeof data,f);fclose(f);
-    CHECK(n==23 && !memcmp(data,"P6\n2 2\n255\n",11));
-    for (unsigned i=11;i<23;i+=3) CHECK(data[i]==255 && data[i+1]==0 && data[i+2]==0);
-    CHECK(!n64c_boot_frame_capture(path,3,2,2)); /* never overwrite accepted evidence */
-    start(0);
-    CHECK(!n64c_boot_frame_capture(path,3,2,2)); /* never overwrite even after a fresh capture pass */
-    CHECK(unlink(path)==0);
-    /* Offscreen capture at explicit WxH opens the capture window at WxH and writes composed pixels at WxH. */
+    CHECK(f3d_reads==0);
+    /* An offscreen retrace run at explicit WxH opens its window at WxH. */
     n64c_boot_frame_host(NULL,NULL,1);
     expected_win_w=8;expected_win_h=6;
     scenario=0;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
     CHECK(n64c_boot_frame_start(2,2,sizeof ram,8,6));
     CHECK(!n64c_boot_stop_hook);
-    CHECK(n64c_boot_frame_capture(path,3,8,6));
-    f=fopen(path,"rb");CHECK(f!=NULL);
-    unsigned char wide_data[160]={0};size_t wide_n=fread(wide_data,1,sizeof wide_data,f);fclose(f);
-    CHECK(wide_n==11+8*6*3 && !memcmp(wide_data,"P6\n8 6\n255\n",11));
-    for (unsigned i=11;i<11+8*6*3;i+=3) CHECK(wide_data[i]==255 && wide_data[i+1]==0 && wide_data[i+2]==0);
-    CHECK(unlink(path)==0);
-    scenario=0;retraces=0;presents=0;shown=0;render_progress=0;polls=0;
-    CHECK(n64c_boot_frame_start(2,2,sizeof ram,8,6));
-    CHECK(!n64c_boot_frame_capture(path,3,4,4)); /* mismatched capture dimensions fail cleanly */
-    CHECK(access(path,F_OK)!=0);
+    CHECK(n64c_boot_frame_retrace(3,8,6));
     expected_win_w=expected_win_h=0;
     n64c_boot_frame_host(NULL,NULL,0);
     char dlpath[sizeof output+sizeof "/first.dl"];
@@ -999,29 +926,24 @@ int main(int argc,char **argv)
     CHECK(setenv("N64C_FIRST_GFX_DL",dlpath,1)==0);
     uint32_t commands[8]={0xdb060000,0,0xde000000,0x800d0f10,0xdf000000,0,0,0};
     memcpy(ram+0x100,commands,sizeof commands);dump_test=1;
-    start(0);CHECK(n64c_boot_frame_capture(path,3,2,2));CHECK(unlink(path)==0);
+    start(0);CHECK(n64c_boot_frame_retrace(3,2,2));
     FILE *dl=fopen(dlpath,"rb");CHECK(dl!=NULL);
     unsigned char dumped[33];size_t bytes=fread(dumped,1,sizeof dumped,dl);CHECK(fclose(dl)==0);
     CHECK(bytes==32);
     for (unsigned i=0;i<32;i++) CHECK(dumped[i]==(unsigned char)(commands[i/4]>>(8*(i%4))));
     CHECK(ram[0x100]==0xA5); /* snapshot precedes parsing and only the first task is written */
     pid_t duplicate=fork();CHECK(duplicate>=0);
-    if (!duplicate) { start(0);(void)n64c_boot_frame_capture(path,3,2,2);_Exit(1); }
+    if (!duplicate) { start(0);(void)n64c_boot_frame_retrace(3,2,2);_Exit(1); }
     int duplicate_status;CHECK(waitpid(duplicate,&duplicate_status,0)==duplicate);
     CHECK(WIFEXITED(duplicate_status) && WEXITSTATUS(duplicate_status)==78);
     CHECK(unlink(dlpath)==0);CHECK(unsetenv("N64C_FIRST_GFX_DL")==0);dump_test=0;
     for (int mode=1;mode<=4;mode++) {
-        start(mode);CHECK(!n64c_boot_frame_capture(path,3,2,2));CHECK(access(path,F_OK)!=0);
+        /* mode 4 only fails the picture read, which a retrace run no longer makes */
+        start(mode);CHECK(!n64c_boot_frame_retrace(3,2,2)==(mode!=4));
         if (mode==3) CHECK(presents==3 && shown==0); /* the VI was blanked: the window shows black */
     }
     window_mode=1;
     start(0);CHECK(n64c_boot_frame_live()==1 && presents==3 && retraces==3 && shown==0x300);
-    char pollpath[sizeof output+sizeof "/poll-000007.ppm"];
-    snprintf(pollpath,sizeof pollpath,"%s/poll-000007.ppm",output);
-    shot_dir=output;
-    start(0);CHECK(n64c_boot_frame_live()==1 && shot_retrace==1 && !shot_pending);
-    CHECK(unlink(pollpath)==0);
-    shot_dir=NULL;
     /* N64C_VIEW: the live loop leaves the presented picture as a 320x240 BMP (bottom-up BGR), renamed into place. */
     char viewpath[sizeof output+sizeof "/view.bmp"],viewtmp[sizeof viewpath+sizeof ".tmp"];
     snprintf(viewpath,sizeof viewpath,"%s/view.bmp",output);
@@ -1220,13 +1142,12 @@ int main(int argc,char **argv)
         CHECK(!strcmp(got,want[mode-13]));
     }
     window_mode=0;
-    start(12);CHECK(n64c_boot_frame_capture(path,3,2,2));CHECK(unlink(path)==0);
+    start(12);CHECK(n64c_boot_frame_retrace(3,2,2));
     for (int mode=5;mode<=11;mode++) {
         pid_t pid=fork();CHECK(pid>=0);
-        if (!pid) { start(mode);(void)n64c_boot_frame_capture(path,3,2,2);_Exit(1); }
+        if (!pid) { start(mode);(void)n64c_boot_frame_retrace(3,2,2);_Exit(1); }
         int status;CHECK(waitpid(pid,&status,0)==pid);
         CHECK(WIFEXITED(status) && WEXITSTATUS(status)==78);
-        CHECK(access(path,F_OK)!=0);
     }
     /* Progress comes from new graphics reaching a host frame boundary. No
      * sleeps or clock thresholds: idle repaints and audio cannot hide a stall. */

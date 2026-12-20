@@ -12,7 +12,7 @@
 #include "TYPES.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "COMMON/CHANNEL.H"
-#include "PORT/NATIVE_HARNESS.H"
+#include "PORT/NATIVE_RUNNER.H"
 
 #if !(defined(VERSION_EU) || defined(VERSION_EU_X))
 extern s32 g_gameLoopFrameCount;

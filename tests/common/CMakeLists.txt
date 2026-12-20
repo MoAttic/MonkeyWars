@@ -90,9 +90,9 @@ foreach(module commands plugin_commands)
     add_test(NAME ${module} COMMAND test_${module})
     set_tests_properties(${module} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-# The match seed, the console commands over it, and the harness's console scenarios checked against those commands.
+# The match seed, the console commands over it, and the runner's console scenarios checked against those commands.
 find_package(Threads REQUIRED)
-add_executable(test_matchspec test_matchspec.c ../../code/sys/n64/harness/harness_catalog.c
+add_executable(test_matchspec test_matchspec.c ../../code/sys/n64/runner/runner_catalog.c
     ../../code/sys/n64/match_bridge.c)
 target_link_libraries(test_matchspec PRIVATE rw_common Threads::Threads)
 target_include_directories(test_matchspec PRIVATE ../../code ../../code/sys/n64)

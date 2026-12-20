@@ -41,11 +41,10 @@ assert_no_first_run "$out"
 
 out=$(HOME="$c1" XDG_DATA_HOME="$c1/data" SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
     "$BINARY" --user-dir "$c1/user" \
-    --capture "$c1/frame.ppm" --retrace 60 --window 640x480 2>&1)
+    --retrace 60 --window 640x480 2>&1)
 assert_no_first_run "$out"
 printf '%s\n' "$out" | grep -Fq "boot-base: us-rev1 of us-rev1"
 printf '%s\n' "$out" | grep -Fq "boot-entry: original C"
-[ -s "$c1/frame.ppm" ]
 
 # 2. Damaged packs/ROMS stays in pack installer.
 printf 'not-a-valid-cart\n' > "$c1/user/packs/ROMS"

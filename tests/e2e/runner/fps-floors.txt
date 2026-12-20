@@ -1,4 +1,4 @@
-# The minimum FPS floor policy of the scenario harness (code/sys/n64/harness).
+# The minimum FPS floor policy of the scenario runner (code/sys/n64/runner).
 # One line per gated scenario: <scenario> <min FPS> <p1 FPS>. A run whose measured minimum or 1 percent low FPS falls
 # under its floor fails. Floors only ever move up: a change that raises the measured minimum raises the floor with it,
 # so the next change has to keep that frame rate.

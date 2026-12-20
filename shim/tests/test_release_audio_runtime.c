@@ -14,7 +14,6 @@
 enum { RATE = 22050, BLOCK = 512, RAMP = RATE / S_RAMP_CUTOFF_HZ };
 static const float tone[2] = {0.75f, -0.5f};
 static const float silence[2];
-static const char *capture_path;
 static size_t rendered, last_rendered;
 static bool varying;
 static MixoutConfig output;
@@ -60,7 +59,6 @@ bool mixout_sdl_owns_device(const MixoutSdl *out, uint32_t device_id)
 
 MixoutResult mixout_sdl_open(const MixoutConfig *config, MixoutSdl **out)
 {
-    assert(!capture_path);
     assert(config->layout == MIXOUT_STEREO && config->rate == RATE);
     if (fail_next_open) {
         fail_next_open = false;
@@ -80,7 +78,7 @@ MixoutResult mixout_sdl_open(const MixoutConfig *config, MixoutSdl **out)
 
 void mixout_sdl_close(MixoutSdl *out)
 {
-    assert(out == &device && !capture_path); /* only an open device is closed */
+    assert(out == &device); /* only an open device is closed */
     device_closes++;
     device_paused = false;
     output = (MixoutConfig){0};
@@ -132,13 +130,6 @@ bool mixout_sdl_info(const MixoutSdl *out, MixoutSdlInfo *info)
     info->spatial = output.spatial;
     info->paused = device_paused;
     return true;
-}
-
-const char *n64c_debug_env(N64cDebugSwitch option)
-{
-    if (option == N64cDebugReleaseAudioCapture) return capture_path;
-    if (option == N64cDebugReleaseAudioCaptureFx) return "off";
-    return NULL;
 }
 
 MixerBank *release_audio_load_cart(const char *path, uint32_t section_table, size_t *extent)
@@ -323,36 +314,6 @@ static void test_playback(void)
     finish();
 }
 
-static void test_dry_capture(const char *path)
-{
-    capture_path = path;
-    start();
-    varying = true;
-    service(367);
-    service(368);
-    finish();
-
-    FILE *pcm = fopen(path, "rb");
-    assert(pcm);
-    for (size_t i = 0; i < 735; ++i) {
-        float frame[2];
-        int16_t samples[2];
-        pcm_frame(i, frame);
-        assert(fread(samples, sizeof samples[0], 2, pcm) == 2);
-        assert(samples[0] == (int16_t)(frame[0] * 32767));
-        assert(samples[1] == (int16_t)(frame[1] * 32767));
-    }
-    assert(fgetc(pcm) == EOF && !ferror(pcm));
-    assert(fclose(pcm) == 0);
-    char rate_path[4096];
-    const int len = snprintf(rate_path, sizeof rate_path, "%s.rate", path);
-    assert(len > 0 && (size_t)len < sizeof rate_path);
-    FILE *rate_file = fopen(rate_path, "r");
-    char rate[16];
-    assert(rate_file && fgets(rate, sizeof rate, rate_file) && !strcmp(rate, "22050\n"));
-    assert(fclose(rate_file) == 0);
-}
-
 /* The effect block is read as libultra's alFxNew reads it: any section count is played, no effect is a valid setup, and a
  * block the native effect cannot play is refused with the reason in the player's warning. */
 static void test_effects(void)
@@ -526,13 +487,13 @@ static void test_lifecycle_pause(void)
 
 int main(int argc, char **argv)
 {
-    assert(argc == 2);
+    assert(argc == 1);
+    (void)argv;
     test_effects();
     test_stop();
     test_output_control();
     test_muted_recovery_and_hotplug();
     test_playback();
     test_lifecycle_pause();
-    test_dry_capture(argv[1]);
     return 0;
 }

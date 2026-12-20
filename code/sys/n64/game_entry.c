@@ -16,7 +16,7 @@
 #include "quick_match_cvars.h"
 #include "mods.h"
 #include "debug_boot.h"
-#include "harness/harness.h"
+#include "runner/runner.h"
 #include "ui/n64c_console.h"
 #include "match_bridge.h"
 #include "console_input.h"
@@ -834,10 +834,10 @@ int main(int argc, char **argv) {
     Com_RunLine runline;
     char error[COM_COMMAND_TEXT];
     RageDebug_Boot();
-    /* The harness variant reads its scenario options here and adds its settings to the run line (harness/harness.h). */
-    const int harness = RageHarness_Boot(&argc, &argv);
-    if (harness >= 0)
-        return harness;
+    /* The runner variant reads its scenario options here and adds its settings to the run line (runner/runner.h). */
+    const int runner = RageRunner_Boot(&argc, &argv);
+    if (runner >= 0)
+        return runner;
     char **rest = calloc((size_t)argc + 1, sizeof *rest);
     int rest_argc = 0;
     if (!rest)
@@ -849,7 +849,7 @@ int main(int argc, char **argv) {
     }
     int result = entry_main(rest_argc, rest, &runline);
     free(rest);
-    result = RageHarness_Exit(result);
+    result = RageRunner_Exit(result);
     return result;
 }
 
@@ -873,7 +873,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     bool explicit_pak = false, explicit_cpak = false;
     bool refused = false;
     bool extract_only = false;
-    bool no_dialog = false, offscreen = false, capture = false;
+    bool no_dialog = false, offscreen = false, retrace = false;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "--version"))
             return n64c_game_main(argc, argv);
@@ -891,19 +891,19 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
             no_dialog = true;
         if (!strcmp(argv[i], "--offscreen"))
             offscreen = true;
-        if (!strcmp(argv[i], "--capture"))
-            capture = true;
+        if (!strcmp(argv[i], "--retrace"))
+            retrace = true;
         if (!strcmp(argv[i], "--pak") || !strncmp(argv[i], "--pak=", 6))
             explicit_pak = true;
-        /* The command line wins, and a capture run takes no card from a setting. The last word given decides. */
-        if (!strcmp(argv[i], "--capture") || !strcmp(argv[i], "--cpak") || !strncmp(argv[i], "--cpak=", 7))
+        /* The command line wins, and a retrace run takes no card from a setting. The last word given decides. */
+        if (!strcmp(argv[i], "--retrace") || !strcmp(argv[i], "--cpak") || !strncmp(argv[i], "--cpak=", 7))
             explicit_cpak = true;
         if (!strcmp(argv[i], "--user-dir") && i + 1 < argc)
             override = argv[++i];
         else if (!strncmp(argv[i], "--user-dir=", 11) && argv[i][11])
             override = argv[i] + 11;
     }
-    const bool crash_headless = Sys_CrashDetectHeadless(no_dialog, offscreen, capture);
+    const bool crash_headless = Sys_CrashDetectHeadless(no_dialog, offscreen, retrace);
     const char *base = SDL_GetBasePath();
     char user[INST_PATH] = "", user_error[512] = "";
     /* Resolve exactly the user root the shim uses: --user-dir, RECOMPLAUNCHER_DATA, else Standard or Portable. */

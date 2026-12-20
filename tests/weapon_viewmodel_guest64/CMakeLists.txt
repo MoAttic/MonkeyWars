@@ -2,7 +2,7 @@
 # The first person weapon model of every one of the 22 weapons. A seat pinned to a weapon is supplied the ammunition slots
 # the weapon's own classes name, and the held weapon draw puts the model in the display list for each of them. The test
 # lays the player and the weapon table out as guest memory with 32 bit pointers, links the game's own pinned weapon,
-# held weapon draw and ammunition objects, and fakes the resolver, the harness hooks and the model draw.
+# held weapon draw and ammunition objects, and fakes the resolver, the runner hooks and the model draw.
 cmake_minimum_required(VERSION 3.28)
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(RageWeaponViewmodelGuest64Tests LANGUAGES C)

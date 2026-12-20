@@ -91,20 +91,3 @@ bool n64c_native_shadow_last(N64cPresentStats *stats) {
         *stats = shadow.last;
     return true;
 }
-
-bool n64c_native_shadow_capture_beside(const char *shot_path) {
-    if (!shot_path || !shadow.present || !shadow.have_last)
-        return false;
-    const size_t length = strlen(shot_path);
-    const char *ending = ".ppm";
-    const size_t stem = length >= 4 && !strcmp(shot_path + length - 4, ending) ? length - 4 : length;
-    const char *suffix = ".native.ppm";
-    char *path = malloc(stem + strlen(suffix) + 1);
-    if (!path)
-        return false;
-    memcpy(path, shot_path, stem);
-    strcpy(path + stem, suffix);
-    const bool ok = n64c_native_present_capture(shadow.present, path);
-    free(path);
-    return ok;
-}

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The deterministic match seed: one descriptor that names a match completely (arena, mode, player count, bots,
  * difficulty, characters and weapon loadout), the parser and validator for it, and its one line text form. The
- * scenario harness and the console commands map, mode, players, bots, weapons and demo all seed a match through it.
+ * scenario runner and the console commands map, mode, players, bots, weapons and demo all seed a match through it.
  * Plain data and lookups with no game dependency, so a unit test reads it without the game. */
 #ifndef COM_MATCHSPEC_H
 #define COM_MATCHSPEC_H

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The frame loop's test rig (frame_rig.h, n64c_debug.h): what the live loop and its presentation do for a test and no
- * player asks for. A picture of the poll a movie reached, a viewer's picture of the run, a per-picture frame time trace,
+ * player asks for. A viewer's picture of the run, a per-picture frame time trace,
  * the first display list written to a file, the options screen driven by a script, a check that the unlock machinery at
  * alpha 1 draws the game's own picture, and the run's speed. Linked only when RAGE_DEBUG_SWITCHES is on, in
  * place of frame_rig_off.c. It reads the loop only through the n64c_frame_* functions of frame.c. */
@@ -20,9 +20,9 @@
 
 #define HOST (n64c_frame_native_host())
 
-/* Movie comparison shots are small: enough to see a wrong screen, cheap to write every few polls. */
-#define TAS_SHOT_WIDTH 320
-#define TAS_SHOT_HEIGHT 240
+/* The viewer's picture is small: enough to see a wrong screen. */
+#define VIEW_WIDTH 320
+#define VIEW_HEIGHT 240
 
 
 /* N64C_FPS_TRACE=file: one line per picture the window got once the run is paced (poll, CLOCK_MONOTONIC ns, 1 when
@@ -34,23 +34,6 @@ void n64c_frame_rig_picture(int interpolated)
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC,&now);
     fprintf(fps_trace,"%ld,%lld,%d\n",n64c_tas_poll_count(),(long long)now.tv_sec*1000000000ll+now.tv_nsec,interpolated);
-}
-void n64c_frame_rig_shot(void)
-{
-    const long shot=n64c_tas_take_shot();
-    if (shot<0 || !n64c_frame_has_picture()) return;
-
-    char path[1024];
-    const char *dir=n64c_tas_shot_dir();
-    const int named=n64c_tas_shot_window(shot);
-    const u32 width=named ? 2*TAS_SHOT_WIDTH : TAS_SHOT_WIDTH;
-    const u32 height=named ? 2*TAS_SHOT_HEIGHT : TAS_SHOT_HEIGHT;
-    snprintf(path,sizeof path,"%s/poll-%06ld.ppm",dir,shot);
-    if (!n64c_frame_write_presented(path,width,height)) fprintf(stderr,"n64c-tas: shot %ld failed\n",shot);
-    if (named) {
-        snprintf(path,sizeof path,"%s/window-%06ld.ppm",dir,shot);
-        (void)n64c_native_host_capture_file(HOST,path);
-    }
 }
 
 
@@ -151,10 +134,10 @@ void n64c_frame_rig_view(int force)
     if (!force && view.written &&
         (long long)(now.tv_sec-view.last.tv_sec)*1000000000ll+(now.tv_nsec-view.last.tv_nsec)<view.interval_ns) return;
     /* Early on the VI can show a surface not drawn yet: no picture this time, try again next interval. */
-    uint32_t *pixels=n64c_frame_read_presented(TAS_SHOT_WIDTH,TAS_SHOT_HEIGHT,1,1);
+    uint32_t *pixels=n64c_frame_read_presented(VIEW_WIDTH,VIEW_HEIGHT,1,1);
     if (!pixels) return;
     view.last=now;view.written=1;
-    int ok=n64c_write_bmp_tagged(view.tmp,pixels,TAS_SHOT_WIDTH,TAS_SHOT_HEIGHT,(u32)n64c_tas_live_seq()) &&
+    int ok=n64c_write_bmp_tagged(view.tmp,pixels,VIEW_WIDTH,VIEW_HEIGHT,(u32)n64c_tas_live_seq()) &&
            !rename(view.tmp,view.path);
     free(pixels);
     if (!ok) {

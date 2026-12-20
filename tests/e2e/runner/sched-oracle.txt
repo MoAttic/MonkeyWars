@@ -1,0 +1,1 @@
+sched trace retrace=600 hash=8029087e3dcdf4fc lines=3870 game=98123d31bc49b5d3 game_lines=3238

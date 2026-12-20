@@ -52,7 +52,7 @@ FILE *n64c_frame_fopen_new(const char *path)
 
 static struct {
     u32 tasks,audio_tasks,ram_bytes,shown;
-    u32 submitted,gfx_submitted,progress_tasks,capture_retrace;
+    u32 submitted,gfx_submitted,progress_tasks;
     int closed,window; /* window: a live run with a visible window (vsync means something there) */
     int input;         /* the game's input is started */
     u64 commands;
@@ -461,10 +461,7 @@ static void present(void *fb,void *user)
     u32 physical=fb ? n64c_memory_physical(fb) : 0;
     N64C_ZONE(zp,"present");
     menu_update();
-    if (live_running) n64c_frame_rig_shot();
     if (!live_running && !poll_events()) frame.closed=1;
-    if (frame.capture_retrace && n64c_vi_retrace_count()==frame.capture_retrace)
-        (void)n64c_native_host_capture_arm(frame.host);
     /* Decide which picture to swap after all tasks and the VI latch have been observed. */
     if (!(live_running && unlock.on) && !flip_vi(physical)) frame.closed=1;
     N64C_ZONE_END(zp);
@@ -523,15 +520,6 @@ void n64c_boot_frame_audio(const char *device,const char *channels,const char *s
     host.audio_set=1;
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
     (void)release_audio_output(host.audio_device,host.audio_channels,host.audio_spatial);
-#endif
-}
-bool n64c_boot_frame_audio_wav(const char *path)
-{
-#ifdef RAGE_NATIVE_RELEASE_AUDIO
-    return release_audio_capture_wav(path);
-#else
-    (void)path;
-    return false;
 #endif
 }
 /* The topology the options screen lists: monitors, renderers, adapters and live audio playback devices. */
@@ -1017,46 +1005,8 @@ static uint32_t *read_presented(u32 width,u32 height,int quiet,int shown)
     }
     return pixels;
 }
-/* Writes RGBA8 pixels (red in the low byte, top row first) as a binary PPM; never replaces an existing file. */
-static int write_ppm(const char *path,const uint32_t *pixels,u32 width,u32 height)
-{
-    FILE *out=n64c_frame_fopen_new(path);
-    if (!out) { perror("boot-frame output");return 0; }
-    int ok=fprintf(out,"P6\n%u %u\n255\n",width,height)>0;
-    for (size_t i=0;i<(size_t)width*height && ok;i++) {
-        unsigned char rgb[3]={(unsigned char)pixels[i],(unsigned char)(pixels[i]>>8),(unsigned char)(pixels[i]>>16)};
-        ok=fwrite(rgb,1,3,out)==3;
-    }
-    if (fclose(out)) ok=0;
-    if (!ok) (void)remove(path);
-    return ok;
-}
-/* Writes the presented surface as a binary PPM; never replaces an existing file. */
-static int write_presented(const char *path,u32 width,u32 height)
-{
-    uint32_t *pixels=read_presented(width,height,0,0);
-    if (!pixels) return 0;
-    const int ok=write_ppm(path,pixels,width,height);
-    free(pixels);
-    return ok;
-}
-/* Writes the composed window picture retained on the target retrace; never replaces an existing file. */
-static int write_window_capture(const char *path,u32 width,u32 height)
-{
-    const u32 physical=n64c_memory_physical(frame.presented);
-    uint32_t *pixels=malloc((size_t)width*height*sizeof *pixels);
-    if (!pixels) return 0;
-    if (!n64c_native_host_capture_rgba(frame.host,pixels,width,height)) {
-        fprintf(stderr,"boot-frame: presented surface 0x%08x was never rendered\n",physical);
-        free(pixels);
-        return 0;
-    }
-    const int ok=write_ppm(path,pixels,width,height);
-    free(pixels);
-    return ok;
-}
 
-/* The determinism oracle of a capture run: every scheduler trace line, and the lines of the two threads the game sees
+/* The determinism oracle of a retrace run: every scheduler trace line, and the lines of the two threads the game sees
  * (the game thread, id 1, and the scheduler thread, id 7) with a tick marker per frame. A worker thread may be replaced by
  * a native step and move the first hash. The second must not move. */
 typedef struct { N64cTraceHash all, game; } SchedOracle;
@@ -1070,7 +1020,7 @@ static void sched_oracle_sink(const char *line,void *user)
     if (id==ORACLE_GAME_THREAD || id==ORACLE_SCHEDULER_THREAD) n64c_trace_hash_line(&o->game,line);
 }
 
-/* One guest tick, the same for a capture run and the live loop: the audio worker's share first, then the guest frame (a
+/* One guest tick, the same for a retrace run and the live loop: the audio worker's share first, then the guest frame (a
  * held frame runs no audio and no guest thread). Returns 1 while the guest lives, 0 when it has no live thread and -1
  * when the audio worker failed. */
 static int run_guest_tick(int held)
@@ -1081,11 +1031,10 @@ static int run_guest_tick(int held)
     return held ? n64c_frame_held() : n64c_frame();
 }
 
-int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
+int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height)
 {
-    if (!path || !retrace || !frame.host || !fits_gpu_limits(frame.host,width,height)) return 0;
-    frame.capture_retrace=retrace;
-    /* The order of guest thread events from here to the capture retrace, as a hash: the determinism oracle that keeps
+    if (!retrace || !frame.host || !fits_gpu_limits(frame.host,width,height)) return 0;
+    /* The order of guest thread events from here to the last retrace, as a hash: the determinism oracle that keeps
      * the thread and message order fixed while workers are replaced. */
     SchedOracle oracle;
     n64c_trace_hash_reset(&oracle.all);
@@ -1093,10 +1042,9 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
     n64c_sched_trace(sched_oracle_sink,&oracle);
     while (n64c_vi_retrace_count()<retrace && !n64c_wake_requested()) {
         const int alive=run_guest_tick(0);
-        if (alive<0) { n64c_sched_trace(NULL,NULL);frame.capture_retrace=0;return 0; }
+        if (alive<0) { n64c_sched_trace(NULL,NULL);return 0; }
         if (!alive) {
             n64c_sched_trace(NULL,NULL);
-            frame.capture_retrace=0;
             fprintf(stderr,"boot-frame: no live original threads\n");
             return 0;
         }
@@ -1109,12 +1057,10 @@ int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height)
     fprintf(stderr,"boot-frame: sched trace retrace=%u hash=%016llx lines=%llu game=%016llx game_lines=%llu\n",retrace,
             (unsigned long long)oracle.all.value,(unsigned long long)oracle.all.lines,
             (unsigned long long)oracle.game.value,(unsigned long long)oracle.game.lines);
-    frame.capture_retrace=0;
     if (n64c_vi_retrace_count()!=retrace || !frame.tasks || !frame.presented) {
         fprintf(stderr,"boot-frame: no accepted presentation at retrace %u\n",retrace);
         return 0;
     }
-    if (!write_window_capture(path,width,height)) return 0;
     u32 physical=n64c_memory_physical(frame.presented);
     fprintf(stderr,"boot-frame: retrace=%u tasks=%u audio=%u commands=%llu surface=0x%08x\n",
             retrace,frame.tasks,audio_count(),(unsigned long long)frame.commands,physical);
@@ -1435,7 +1381,7 @@ int n64c_boot_frame_live(void)
     n64c_loop_clock_prime(&sim);
     RenderPacer pacer={0};
     u32 sim_n=0;
-    /* The oracle of a scenario run: the same hashes as a capture run, over the whole live run to the window close. */
+    /* The oracle of a scenario run: the same hashes as a retrace run, over the whole live run to the window close. */
     static SchedOracle live_oracle;
     n64c_trace_hash_reset(&live_oracle.all);
     n64c_trace_hash_reset(&live_oracle.game);
@@ -1672,10 +1618,6 @@ void n64c_boot_frame_close(void)
 N64cNativeHost *n64c_frame_native_host(void) { return frame.host; }
 int n64c_frame_has_picture(void) { return frame.presented && frame.tasks; }
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown) { return read_presented(width,height,quiet,shown); }
-int n64c_frame_write_presented(const char *path,u32 width,u32 height)
-{
-    return write_presented(path,width,height);
-}
 int n64c_frame_unlock(u32 *hz,int *cap_policy)
 {
     if (hz) *hz=unlock.hz;

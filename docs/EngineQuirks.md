@@ -55,7 +55,7 @@ Baseline for this page: `6217116`.
 - N64 three point texture filter: `Fast::FILTER_THREE_POINT` in
   `shim/fast3d/n64c_f3d.cpp`.
 - Weapon behavior: `code/game/src/AI/WEAPON/WEAPON.c`.
-- Arena and Trials structure: `docs/Harness.md`.
+- Arena and Trials structure: `docs/Runner.md`.
 - Canonical game font and console framing: `SOURCES.md`,
   `shim/fast3d/f3d_menu_cover.h`.
 

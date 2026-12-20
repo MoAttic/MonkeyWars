@@ -58,9 +58,6 @@ void n64c_boot_frame_set_console_view(N64cFrameConsoleView view);
 void n64c_boot_frame_output(const char *renderer,const char *adapter);
 /* s_device, s_channels and s_spatial as the host read them from the config. Applies before the audio stream opens. */
 void n64c_boot_frame_audio(const char *device,const char *channels,const char *spatial);
-/* Captures the native mixer to a 16-bit stereo WAV at path in place of a playback device (the harness's
- * --harness-audio-wav). Before the audio starts. False when the build has no native mixer or the path is unusable. */
-bool n64c_boot_frame_audio_wav(const char *path);
 /* Monitor and audio output choices. Monitor moves Fullscreen and Borderless Window now, and audio changes reopen the
  * SDL3 playback stream live. Renderer and adapter take at the next start. On false (reason in error) output stays as it was. */
 bool n64c_output_apply(const N64cOutputSettings *requested,N64cOutputSettings *effective,char *error,size_t capacity);
@@ -86,7 +83,8 @@ int n64c_parse_speed(const char *text,u32 *speed);
 /* The Expansion Pak switch (--pak on|off): RDRAM is 8 MB with the pak and 4 MB without; no text keeps the profile's
  * size. Returns 0 for any other text. */
 int n64c_parse_pak(const char *text,u32 profile_bytes,u32 *ram);
-int n64c_boot_frame_capture(const char *path,u32 retrace,u32 width,u32 height);
+/* Runs offscreen to the given retrace and logs the scheduler trace hashes. 1 when the run reached it. */
+int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height);
 /* The guest display lists the run has interpreted so far: the graphics tasks and the GBI commands in them. A draw that
  * leaves the guest display lists for native submission lowers the commands of each task. */
 void n64c_boot_frame_gbi(unsigned long long *tasks,unsigned long long *commands);

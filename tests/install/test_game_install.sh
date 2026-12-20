@@ -231,7 +231,7 @@ rc=0
 err=$(run_game "$u" "$FIXTURES/good.z64" 2>&1) || rc=$?
 [ "$rc" -eq 2 ]
 printf '%s\n' "$err" | grep -Fq "the ROM is now passed with --rom PATH"
-for bad_args in "--capture x.ppm" "--window 640" "--retrace 0 --capture x" "--bogus"; do
+for bad_args in "--capture x.ppm" "--window 640" "--retrace 0" "--bogus"; do
     rc=0
     # shellcheck disable=SC2086
     run_game "$u" $bad_args >/dev/null 2>&1 || rc=$?
@@ -241,7 +241,7 @@ ver=$(run_game "" --version)
 printf '%s\n' "$ver" | grep -Fq "supports us-rev1"
 printf '%s\n' "$ver" | grep -Fq "supports fake-good"
 help=$(run_game "" --help)
-printf '%s\n' "$help" | grep -Fq -- "--capture F --retrace N"
-printf '%s\n' "$help" | grep -Fq "composed window picture"
+printf '%s\n' "$help" | grep -Fq -- "--retrace N"
+printf '%s\n' "$help" | grep -Fq "scheduler trace hashes"
 
 echo "test_game_install: ok"

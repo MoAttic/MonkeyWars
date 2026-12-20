@@ -680,18 +680,17 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
 endif()
 
 if(RAGE_NO_SDK_AUDIO)
-    add_executable(n64c_test_release_audio_runtime test_release_audio_runtime.c ../mixer/release_audio_runtime.c ../mixer/release_audio_rig.c)
+    add_executable(n64c_test_release_audio_runtime test_release_audio_runtime.c ../mixer/release_audio_runtime.c)
     target_link_libraries(n64c_test_release_audio_runtime PRIVATE n64c_native_mixer n64compat)
     target_compile_options(n64c_test_release_audio_runtime PRIVATE -Wall -Wextra -Werror -UNDEBUG)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
         target_link_options(n64c_test_release_audio_runtime PRIVATE -no-pie)
     endif()
-    add_test(NAME n64c_release_audio_runtime COMMAND n64c_test_release_audio_runtime
-        "${CMAKE_CURRENT_BINARY_DIR}/release-audio-runtime.pcm")
+    add_test(NAME n64c_release_audio_runtime COMMAND n64c_test_release_audio_runtime)
     set_tests_properties(n64c_release_audio_runtime PROPERTIES LABELS unit)
 
     if(TARGET n64c_mixout_sdl AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
-        add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/release_audio_runtime.c ../mixer/release_audio_rig.c)
+        add_executable(n64c_test_audio_hotplug test_audio_hotplug.c ../mixer/release_audio_runtime.c)
         target_link_libraries(n64c_test_audio_hotplug PRIVATE n64c_native_mixer n64c_mixout_sdl n64compat SDL3::SDL3-static Threads::Threads)
         target_link_options(n64c_test_audio_hotplug PRIVATE
             -no-pie

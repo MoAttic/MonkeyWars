@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "harness_script.h"
+#include "runner_script.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -7,9 +7,9 @@ static const struct {
     const char *name;
     uint16_t bit;
 } button_names[] = {
-    {"A", HARNESS_A},   {"B", HARNESS_B},   {"Z", HARNESS_Z},   {"START", HARNESS_START}, {"DU", HARNESS_DU},
-    {"DD", HARNESS_DD}, {"DL", HARNESS_DL}, {"DR", HARNESS_DR}, {"L", HARNESS_L},         {"R", HARNESS_R},
-    {"CU", HARNESS_CU}, {"CD", HARNESS_CD}, {"CL", HARNESS_CL}, {"CR", HARNESS_CR},
+    {"A", RUNNER_A},   {"B", RUNNER_B},   {"Z", RUNNER_Z},   {"START", RUNNER_START}, {"DU", RUNNER_DU},
+    {"DD", RUNNER_DD}, {"DL", RUNNER_DL}, {"DR", RUNNER_DR}, {"L", RUNNER_L},         {"R", RUNNER_R},
+    {"CU", RUNNER_CU}, {"CD", RUNNER_CD}, {"CL", RUNNER_CL}, {"CR", RUNNER_CR},
 };
 
 static int parse_buttons(const char *text, size_t length, uint16_t *buttons)
@@ -32,7 +32,7 @@ static int parse_buttons(const char *text, size_t length, uint16_t *buttons)
     return *buttons != 0;
 }
 
-static int parse_step(const char *word, HarnessStep *step)
+static int parse_step(const char *word, RunnerStep *step)
 {
     char key[16];
     const char *value = strchr(word, '=');
@@ -47,13 +47,13 @@ static int parse_step(const char *word, HarnessStep *step)
     long a = 0, b = 0;
     char tail;
     if (!value) {
-        if (!strcmp(key, "start")) step->kind = HARNESS_STEP_START;
-        else if (!strcmp(key, "cheats")) step->kind = HARNESS_STEP_CHEATS;
-        else if (!strcmp(key, "timeup")) step->kind = HARNESS_STEP_END_ROUND, step->arg = NATIVE_HARNESS_END_TIME_UP;
-        else if (!strcmp(key, "win")) step->kind = HARNESS_STEP_END_ROUND, step->arg = NATIVE_HARNESS_END_WIN;
-        else if (!strcmp(key, "seated")) step->kind = HARNESS_STEP_SEATED, step->polls = 6000;
-        else if (!strcmp(key, "mark")) step->kind = HARNESS_STEP_SCREEN_MARK;
-        else if (!strcmp(key, "same")) step->kind = HARNESS_STEP_SCREEN_SAME, step->polls = 240;
+        if (!strcmp(key, "start")) step->kind = RUNNER_STEP_START;
+        else if (!strcmp(key, "cheats")) step->kind = RUNNER_STEP_CHEATS;
+        else if (!strcmp(key, "timeup")) step->kind = RUNNER_STEP_END_ROUND, step->arg = NATIVE_RUNNER_END_TIME_UP;
+        else if (!strcmp(key, "win")) step->kind = RUNNER_STEP_END_ROUND, step->arg = NATIVE_RUNNER_END_WIN;
+        else if (!strcmp(key, "seated")) step->kind = RUNNER_STEP_SEATED, step->polls = 6000;
+        else if (!strcmp(key, "mark")) step->kind = RUNNER_STEP_SCREEN_MARK;
+        else if (!strcmp(key, "same")) step->kind = RUNNER_STEP_SCREEN_SAME, step->polls = 240;
         else return 0;
         return 1;
     }
@@ -62,7 +62,7 @@ static int parse_step(const char *word, HarnessStep *step)
         unsigned mask = 1;
         if (at && (sscanf(at + 1, "%x%c", &mask, &tail) != 1 || !mask || mask > 0xF)) return 0;
         if (!parse_buttons(value, at ? (size_t)(at - value) : strlen(value), &step->buttons)) return 0;
-        step->kind = HARNESS_STEP_PRESS, step->pads = (uint8_t)mask, step->polls = 12, step->arg = 4;
+        step->kind = RUNNER_STEP_PRESS, step->pads = (uint8_t)mask, step->polls = 12, step->arg = 4;
         return 1;
     }
     if (!strcmp(key, "stick")) {
@@ -70,7 +70,7 @@ static int parse_step(const char *word, HarnessStep *step)
         if (sscanf(value, "%ld,%ld:%ld%c", &a, &b, &polls, &tail) != 3 || a < -128 || a > 127 || b < -128 || b > 127 ||
             polls <= 0)
             return 0;
-        step->kind = HARNESS_STEP_STICK;
+        step->kind = RUNNER_STEP_STICK;
         step->arg = (int32_t)(((a & 0xff) << 8) | (b & 0xff));
         step->polls = (int32_t)polls;
         return 1;
@@ -78,30 +78,28 @@ static int parse_step(const char *word, HarnessStep *step)
     if (sscanf(value, "%ld%c", &a, &tail) != 1) return 0;
     step->polls = (int32_t)a;
     if (!strcmp(key, "owner")) {
-        step->kind = HARNESS_STEP_OWNER, step->arg = (int32_t)a, step->polls = 2400;
+        step->kind = RUNNER_STEP_OWNER, step->arg = (int32_t)a, step->polls = 2400;
     } else if (!strcmp(key, "match") && (a == 0 || a == 1)) {
-        step->kind = HARNESS_STEP_MATCH, step->arg = (int32_t)a, step->polls = 6000;
-    } else if (!strcmp(key, "level") && a >= 0 && a < HARNESS_LEVELS) {
-        step->kind = HARNESS_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
-    } else if (!strcmp(key, "shot") && a >= 0 && a < 1000) {
-        step->kind = HARNESS_STEP_SHOT, step->arg = (int32_t)a, step->polls = 600;
-    } else if (!strcmp(key, "boss") && a >= HARNESS_BOSS_KIND_FIRST && a < HARNESS_BOSS_KIND_FIRST + HARNESS_BOSS_KINDS) {
-        step->kind = HARNESS_STEP_BOSS, step->arg = (int32_t)a, step->polls = 6000;
+        step->kind = RUNNER_STEP_MATCH, step->arg = (int32_t)a, step->polls = 6000;
+    } else if (!strcmp(key, "level") && a >= 0 && a < RUNNER_LEVELS) {
+        step->kind = RUNNER_STEP_LEVEL, step->arg = (int32_t)a, step->polls = 6000;
+    } else if (!strcmp(key, "boss") && a >= RUNNER_BOSS_KIND_FIRST && a < RUNNER_BOSS_KIND_FIRST + RUNNER_BOSS_KINDS) {
+        step->kind = RUNNER_STEP_BOSS, step->arg = (int32_t)a, step->polls = 6000;
     } else if (a <= 0) {
         return 0;
     } else if (!strcmp(key, "idle")) {
-        step->kind = HARNESS_STEP_IDLE;
+        step->kind = RUNNER_STEP_IDLE;
     } else if (!strcmp(key, "combat")) {
-        step->kind = HARNESS_STEP_COMBAT, step->pads = 0xF;
+        step->kind = RUNNER_STEP_COMBAT, step->pads = 0xF;
     } else if (!strcmp(key, "measure")) {
-        step->kind = HARNESS_STEP_MEASURE, step->pads = 0xF, step->arg = 1;
+        step->kind = RUNNER_STEP_MEASURE, step->pads = 0xF, step->arg = 1;
     } else {
         return 0;
     }
     return 1;
 }
 
-int harness_steps_parse(const char *text, HarnessStep *steps, int max, int *bad)
+int runner_steps_parse(const char *text, RunnerStep *steps, int max, int *bad)
 {
     int count = 0, index = 0;
     while (text && *text) {
@@ -125,35 +123,35 @@ int harness_steps_parse(const char *text, HarnessStep *steps, int max, int *bad)
         text += n;
     }
     memset(&steps[count], 0, sizeof steps[count]);
-    steps[count].kind = HARNESS_STEP_END;
+    steps[count].kind = RUNNER_STEP_END;
     steps[count].note = "end";
     return count;
 }
 
-void harness_script_begin(HarnessScript *script, const HarnessScenario *scenario)
+void runner_script_begin(RunnerScript *script, const RunnerScenario *scenario)
 {
     memset(script, 0, sizeof *script);
     script->scenario = scenario;
-    script->status = HARNESS_RUNNING;
-    script->last.owner = HARNESS_OWNER_NONE - 1; /* no owner seen yet: the first view is traced */
+    script->status = RUNNER_RUNNING;
+    script->last.owner = RUNNER_OWNER_NONE - 1; /* no owner seen yet: the first view is traced */
     script->last.match = -1;
 }
 
-int harness_script_visited(const HarnessScript *script, int owner)
+int runner_script_visited(const RunnerScript *script, int owner)
 {
     for (size_t i = 0; i < script->visited_count; ++i)
         if (script->visited[i] == owner) return 1;
     return 0;
 }
 
-static void observe(HarnessScript *script, const HarnessView *view)
+static void observe(RunnerScript *script, const RunnerView *view)
 {
     const int same_screen = view->owner == script->last.owner && view->match == script->last.match;
     script->last = *view; /* the level and the screen size change under one screen: kept, not traced */
     if (same_screen) return;
-    if (script->traced < HARNESS_TRACE_MAX)
-        script->trace[script->traced++] = (HarnessTraceEntry){script->poll, view->owner, view->match, (int)script->step};
-    if (view->owner >= 0 && !harness_script_visited(script, view->owner) && script->visited_count < HARNESS_VISITED_MAX)
+    if (script->traced < RUNNER_TRACE_MAX)
+        script->trace[script->traced++] = (RunnerTraceEntry){script->poll, view->owner, view->match, (int)script->step};
+    if (view->owner >= 0 && !runner_script_visited(script, view->owner) && script->visited_count < RUNNER_VISITED_MAX)
         script->visited[script->visited_count++] = view->owner;
 }
 
@@ -166,7 +164,7 @@ static int triangle(long t, long period, int amplitude)
     return (int)(-amplitude + (2 * amplitude * ramp) / half);
 }
 
-void harness_combat_pad(int pad, long poll, HarnessPad *out)
+void runner_combat_pad(int pad, long poll, RunnerPad *out)
 {
     const long t = poll + 37L * pad;
     memset(out, 0, sizeof *out);
@@ -174,60 +172,60 @@ void harness_combat_pad(int pad, long poll, HarnessPad *out)
     /* The stick walks (Y forward and back) and turns (X). C up and C down look up and down, so a held C up pitches the
      * view into the ceiling: no combat pad presses either. */
     out->y = (int8_t)((t / 150) % 5 == 4 ? -50 : 70);      /* run forward, back off now and then */
-    if ((t / 40) % 3 == 1) out->buttons |= HARNESS_CL;     /* strafe left */
-    if ((t / 55) % 4 == 2) out->buttons |= HARNESS_CR;     /* strafe right */
-    if (t % 30 < 22) out->buttons |= HARNESS_Z;            /* fire in bursts */
-    if (t % 120 == 60) out->buttons |= HARNESS_R;          /* jump */
-    if (t % 240 == 10) out->buttons |= HARNESS_A;          /* next weapon */
-    if (t % 240 == 130) out->buttons |= HARNESS_B;         /* previous weapon */
+    if ((t / 40) % 3 == 1) out->buttons |= RUNNER_CL;     /* strafe left */
+    if ((t / 55) % 4 == 2) out->buttons |= RUNNER_CR;     /* strafe right */
+    if (t % 30 < 22) out->buttons |= RUNNER_Z;            /* fire in bursts */
+    if (t % 120 == 60) out->buttons |= RUNNER_R;          /* jump */
+    if (t % 240 == 10) out->buttons |= RUNNER_A;          /* next weapon */
+    if (t % 240 == 130) out->buttons |= RUNNER_B;         /* previous weapon */
 }
 
-static void fail(HarnessScript *script, const HarnessStep *step, const HarnessView *view, const char *why)
+static void fail(RunnerScript *script, const RunnerStep *step, const RunnerView *view, const char *why)
 {
-    script->status = HARNESS_FAILED;
+    script->status = RUNNER_FAILED;
     script->measuring = 0;
     snprintf(script->failure, sizeof script->failure, "step %zu (%s): %s after %ld polls, owner %d, match %d",
              script->step + 1, step->note ? step->note : "", why, script->step_poll, view->owner, view->match);
 }
 
-static void next(HarnessScript *script)
+static void next(RunnerScript *script)
 {
     ++script->step;
     script->step_poll = 0;
 }
 
-static int plays(const HarnessStep *step, int pad)
+static int plays(const RunnerStep *step, int pad)
 {
     const unsigned mask = step->pads ? step->pads : 1u;
     return (mask >> pad) & 1u;
 }
 
-void harness_script_poll(HarnessScript *script, const HarnessView *view, HarnessPad pads[HARNESS_PADS])
+void runner_script_poll(RunnerScript *script, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
 {
-    memset(pads, 0, sizeof(HarnessPad) * HARNESS_PADS);
+    memset(pads, 0, sizeof(RunnerPad) * RUNNER_PADS);
     observe(script, view);
     ++script->poll;
     /* Steps that only wait or ask take no poll of their own, so a chain of them runs in one poll. */
-    for (int guard = 0; script->status == HARNESS_RUNNING && guard < 64; ++guard) {
-        const HarnessStep *step = &script->scenario->steps[script->step];
-        switch ((HarnessStepKind)step->kind) {
-        case HARNESS_STEP_END:
-            script->status = HARNESS_PASSED;
+    for (int guard = 0; script->status == RUNNER_RUNNING && guard < 64; ++guard) {
+        const RunnerStep *step = &script->scenario->steps[script->step];
+        switch ((RunnerStepKind)step->kind) {
+        case RUNNER_STEP_END:
+            script->status = RUNNER_PASSED;
             script->measuring = 0;
             return;
-        case HARNESS_STEP_START:
+        case RUNNER_STEP_START:
             script->match_requested = 1;
             next(script);
             continue;
-        case HARNESS_STEP_CHEATS:
+        case RUNNER_STEP_CHEATS:
             script->cheats_requested = 1;
             next(script);
             continue;
-        case HARNESS_STEP_END_ROUND:
+        case RUNNER_STEP_END_ROUND:
             script->round_end_requested = step->arg;
             next(script);
             continue;
-        case HARNESS_STEP_ADVANCE:
+        case RUNNER_STEP_ADVANCE:
             if (view->owner == step->arg) {
                 next(script);
                 continue;
@@ -236,16 +234,16 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
                 fail(script, step, view, "timed out");
                 return;
             }
-            if (script->step_poll % HARNESS_TAP_POLLS < HARNESS_TAP_POLLS / 4)
-                for (int p = 0; p < HARNESS_PADS; ++p)
+            if (script->step_poll % RUNNER_TAP_POLLS < RUNNER_TAP_POLLS / 4)
+                for (int p = 0; p < RUNNER_PADS; ++p)
                     if (plays(step, p)) pads[p].buttons = step->buttons;
             ++script->step_poll;
             return;
-        case HARNESS_STEP_OWNER:
-        case HARNESS_STEP_MATCH:
-        case HARNESS_STEP_LEVEL: {
-            const int reached = step->kind == HARNESS_STEP_OWNER   ? view->owner == step->arg
-                                : step->kind == HARNESS_STEP_MATCH ? view->match == step->arg
+        case RUNNER_STEP_OWNER:
+        case RUNNER_STEP_MATCH:
+        case RUNNER_STEP_LEVEL: {
+            const int reached = step->kind == RUNNER_STEP_OWNER   ? view->owner == step->arg
+                                : step->kind == RUNNER_STEP_MATCH ? view->match == step->arg
                                                                    : view->match && view->level == step->arg;
             if (reached) {
                 next(script);
@@ -254,21 +252,21 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
             if (++script->step_poll > step->polls) fail(script, step, view, "timed out");
             return;
         }
-        case HARNESS_STEP_BOSS: {
-            const int bit = step->arg - HARNESS_BOSS_KIND_FIRST;
-            if (bit >= 0 && bit < HARNESS_BOSS_KINDS && view->match && ((view->boss_kinds >> bit) & 1u)) {
+        case RUNNER_STEP_BOSS: {
+            const int bit = step->arg - RUNNER_BOSS_KIND_FIRST;
+            if (bit >= 0 && bit < RUNNER_BOSS_KINDS && view->match && ((view->boss_kinds >> bit) & 1u)) {
                 next(script);
                 continue;
             }
             if (++script->step_poll > step->polls) fail(script, step, view, "the stage opponent kind never came,");
             return;
         }
-        case HARNESS_STEP_SCREEN_MARK:
+        case RUNNER_STEP_SCREEN_MARK:
             script->marked_w = view->screen_w;
             script->marked_h = view->screen_h;
             next(script);
             continue;
-        case HARNESS_STEP_SCREEN_SAME:
+        case RUNNER_STEP_SCREEN_SAME:
             if (view->screen_w == script->marked_w && view->screen_h == script->marked_h) {
                 next(script);
                 continue;
@@ -280,21 +278,7 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
                 fail(script, step, view, why);
             }
             return;
-        case HARNESS_STEP_SHOT:
-            /* The first poll asks; the taker clears the request once the picture is written (or no shots are kept). */
-            if (script->step_poll == 0) {
-                script->shot_number = step->arg;
-                script->shot_requested = 1;
-            } else if (!script->shot_requested) {
-                next(script);
-                continue;
-            }
-            if (++script->step_poll > step->polls) {
-                script->shot_requested = 0;
-                fail(script, step, view, "the shot was not taken,");
-            }
-            return;
-        case HARNESS_STEP_CONSOLE:
+        case RUNNER_STEP_CONSOLE:
             /* The first poll asks; the taker types the line and clears the request, and the step passes on the next poll. */
             if (script->step_poll == 0) {
                 script->console_text = step->note;
@@ -308,13 +292,13 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
                 fail(script, step, view, "the console line was not taken,");
             }
             return;
-        case HARNESS_STEP_SEATED: {
-            const NativeHarnessMatch *want = &script->scenario->match;
+        case RUNNER_STEP_SEATED: {
+            const NativeRunnerMatch *want = &script->scenario->match;
             if (!view->seated_known) {
                 if (++script->step_poll > step->polls) fail(script, step, view, "the game seated no match,");
                 return;
             }
-            const int kind_matters = want->start == NATIVE_HARNESS_QUICKPLAY;
+            const int kind_matters = want->start == NATIVE_RUNNER_QUICKPLAY;
             if (view->seated_level != want->level || view->seated_humans != want->humans ||
                 view->seated_bots != want->bots || (kind_matters && view->seated_kind != want->kind)) {
                 char why[256]; /* eight numbers of up to 11 characters and the words around them */
@@ -328,9 +312,9 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
             next(script);
             continue;
         }
-        case HARNESS_STEP_PRESS:
+        case RUNNER_STEP_PRESS:
             if (script->step_poll < step->polls) {
-                for (int p = 0; p < HARNESS_PADS; ++p)
+                for (int p = 0; p < RUNNER_PADS; ++p)
                     if (plays(step, p)) pads[p].buttons = step->buttons;
             } else if (script->step_poll >= step->polls + step->arg) {
                 next(script);
@@ -338,23 +322,23 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
             }
             ++script->step_poll;
             return;
-        case HARNESS_STEP_STICK:
-        case HARNESS_STEP_IDLE:
+        case RUNNER_STEP_STICK:
+        case RUNNER_STEP_IDLE:
             if (script->step_poll >= step->polls) {
                 next(script);
                 continue;
             }
-            if (step->kind == HARNESS_STEP_STICK)
-                for (int p = 0; p < HARNESS_PADS; ++p)
+            if (step->kind == RUNNER_STEP_STICK)
+                for (int p = 0; p < RUNNER_PADS; ++p)
                     if (plays(step, p)) {
                         pads[p].x = (int8_t)(step->arg >> 8);
                         pads[p].y = (int8_t)(step->arg & 0xff);
                     }
             ++script->step_poll;
             return;
-        case HARNESS_STEP_COMBAT:
-        case HARNESS_STEP_MEASURE: {
-            const int until_owner = step->kind == HARNESS_STEP_COMBAT && step->arg != 0;
+        case RUNNER_STEP_COMBAT:
+        case RUNNER_STEP_MEASURE: {
+            const int until_owner = step->kind == RUNNER_STEP_COMBAT && step->arg != 0;
             if (until_owner && view->owner == step->arg) {
                 next(script);
                 continue;
@@ -368,20 +352,20 @@ void harness_script_poll(HarnessScript *script, const HarnessView *view, Harness
                 next(script);
                 continue;
             }
-            if (step->kind == HARNESS_STEP_MEASURE) script->measuring = 1;
-            if (step->kind == HARNESS_STEP_MEASURE && step->arg == HARNESS_MEASURE_TAP) {
+            if (step->kind == RUNNER_STEP_MEASURE) script->measuring = 1;
+            if (step->kind == RUNNER_STEP_MEASURE && step->arg == RUNNER_MEASURE_TAP) {
                 /* A press, then a release, so each tap is a new press to the screen. */
-                if (script->step_poll % HARNESS_TAP_POLLS < HARNESS_TAP_POLLS / 4)
-                    for (int p = 0; p < HARNESS_PADS; ++p)
+                if (script->step_poll % RUNNER_TAP_POLLS < RUNNER_TAP_POLLS / 4)
+                    for (int p = 0; p < RUNNER_PADS; ++p)
                         if (plays(step, p)) pads[p].buttons = step->buttons;
                 ++script->step_poll;
                 return;
             }
-            const int combat = step->kind == HARNESS_STEP_COMBAT || step->arg == HARNESS_MEASURE_COMBAT;
+            const int combat = step->kind == RUNNER_STEP_COMBAT || step->arg == RUNNER_MEASURE_COMBAT;
             /* Combat only while a match runs: a menu between rounds gets neutral pads. */
             if (combat && view->match)
-                for (int p = 0; p < HARNESS_PADS; ++p)
-                    if (plays(step, p)) harness_combat_pad(p, script->poll, &pads[p]);
+                for (int p = 0; p < RUNNER_PADS; ++p)
+                    if (plays(step, p)) runner_combat_pad(p, script->poll, &pads[p]);
             ++script->step_poll;
             return;
         }

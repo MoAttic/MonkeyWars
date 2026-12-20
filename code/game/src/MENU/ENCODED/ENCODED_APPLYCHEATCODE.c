@@ -73,7 +73,7 @@ s32 Encoded_ApplyCheatCode(void)
     return 0;
 }
 
-#include "PORT/NATIVE_HARNESS.H"
+#include "PORT/NATIVE_RUNNER.H"
 /* Each stored code is kept with every character xored with its index, so the code a player types is that text xored back.
  * Every code goes through the same check the entry screen runs, one at a time, so each one sets its own flags. */
 int Encoded_ApplyEveryCheatCode(int *flags) {

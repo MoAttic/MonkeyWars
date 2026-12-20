@@ -14,7 +14,7 @@ the behavior. Each row names the file that locks it.
 | fixed tick, display rate interpolation | `shim/tests/test_fps_decouple.c` |
 | N64 three point texture filter | `shim/fast3d/n64c_f3d.cpp` |
 | weapon behavior | `code/game/src/AI/WEAPON/WEAPON.c` |
-| arena and Trials structure | `tests/trials_whoosh`, `docs/Harness.md` |
+| arena and Trials structure | `tests/trials_whoosh`, `docs/Runner.md` |
 | canonical game font | `shim/fast3d/f3d_menu_font.h`, `SOURCES.md` |
 | console framing aesthetic | `shim/fast3d/f3d_menu_cover.h` |
 
@@ -61,8 +61,8 @@ the behavior. Each row names the file that locks it.
 ## Arena and Trials structure
 
 - Trials flow from Character Select through the trial catalog to a result.
-  The `trials-1p-win` and `trials-1p-cathedral-preview` harness runs hold it
-  (`docs/Harness.md`, `tests/trials_whoosh`).
+  The `trials-1p-win` and `trials-1p-cathedral-preview` runner runs hold it
+  (`docs/Runner.md`, `tests/trials_whoosh`).
 - Arena, character and cheat unlocks follow the cartridge profile.
 
 ## Canonical game font and console framing

@@ -10,7 +10,7 @@ tick simulation and a client command channel.
 - Pick the slice the change already touches. Do not audit by sweeping.
 - Name each quirk with a file, a symbol and a commit.
 - Classify it: erased, preserved or open (see [Home](Home)).
-- Prove the class with a unit test or a harness run, not with a comment.
+- Prove the class with a unit test or a runner run, not with a comment.
 - Update this wiki, `docs/EngineQuirks.md` and the code comment in one change.
 
 ## Quake 3 style layer in the port

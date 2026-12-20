@@ -11,10 +11,10 @@
 extern "C" {
 #endif
 
-/* The native present run beside the interpreter, for a harness run: each graphics task the interpreter draws is also
+/* The native present run beside the interpreter, for a runner run: each graphics task the interpreter draws is also
  * translated (n64c_dl_translate, which is not Fast3D and only reads game memory), walked for its native tags and drawn by
  * the standalone backend (native_present.h). The interpreter still draws the picture the run shows and hashes. The native
- * picture is written next to each shot the harness takes, and a line a few hundred frames long counts what the native
+ * picture is written next to each shot the runner takes, and a line a few hundred frames long counts what the native
  * renderer drew and what it left to guest commands. That count is the measure of how far a scene has moved off the
  * interpreter, and the two pictures diff for the owners that have moved.
  *
@@ -33,10 +33,6 @@ void n64c_native_shadow_task(const N64cGfxMem *mem, uint32_t dl);
 
 /* What the last task drew. False before the first. */
 bool n64c_native_shadow_last(N64cPresentStats *stats);
-
-/* The last native picture to the path of a shot with ".native.ppm" in place of its ".ppm", or after its name when it has
- * no such ending. False when nothing is installed or the backend could not capture. */
-bool n64c_native_shadow_capture_beside(const char *shot_path);
 
 /* Releases the arena and the present. The install stays. */
 void n64c_native_shadow_reset(void);

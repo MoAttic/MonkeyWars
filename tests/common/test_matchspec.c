@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the deterministic match seed (com_matchspec.h) and the console commands over it. Pure data, no game, no disk. */
 #include "qcommon/com_matchspec.h"
-#include "sys/n64/harness/harness_catalog.h"
+#include "sys/n64/runner/runner_catalog.h"
 #include "sys/n64/match_bridge.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
@@ -345,32 +345,32 @@ static void console(void) {
     Com_CommandBufferFree(&common.commands);
 }
 
-/* The harness's console scenarios type these lines. Run through the real commands they must give the match each scenario
+/* The runner's console scenarios type these lines. Run through the real commands they must give the match each scenario
  * says the game must seat, so the live run (ctest -L slice) checks the game against a seed the commands really make. */
-static void harness_console_scenarios(void) {
+static void runner_console_scenarios(void) {
     static const char *const ids[] = {"console-quickplay-2p-hopeless", "console-quickplay-3p-cathedral",
                                       "console-demo-3bot-stronghold"};
     for (size_t i = 0; i < sizeof ids / sizeof *ids; ++i) {
-        const HarnessScenario *scenario = harness_scenario_find(ids[i]);
-        Test_Check(scenario && harness_scenario_layer(scenario) == HARNESS_LAYER_SLICE && !scenario->gated,
+        const RunnerScenario *scenario = runner_scenario_find(ids[i]);
+        Test_Check(scenario && runner_scenario_layer(scenario) == RUNNER_LAYER_SLICE && !scenario->gated,
                    "a console scenario is in the default set and holds no frame floor");
         Com_Context ctx = {0};
         Com_MatchConsole con;
         Starts starts = {0};
         Test_Check(Com_MatchConsoleInit(&con, &ctx, fake_start, &starts), "console registers");
         size_t typed = 0;
-        for (const HarnessStep *step = scenario->steps; step->kind != HARNESS_STEP_END; ++step) {
-            if (step->kind != HARNESS_STEP_CONSOLE) continue;
+        for (const RunnerStep *step = scenario->steps; step->kind != RUNNER_STEP_END; ++step) {
+            if (step->kind != RUNNER_STEP_CONSOLE) continue;
             Test_Check(step->note && step->note[0], "a console step carries its line");
             line(&ctx, step->note);
             ++typed;
         }
-        NativeHarnessMatch match;
+        NativeRunnerMatch match;
         Test_Check(typed == 3 && starts.starts == 1, "three lines start exactly one match");
         NativeMatch_FromSpec(&match, &starts.last);
-        const NativeHarnessMatch *want = &scenario->match;
+        const NativeRunnerMatch *want = &scenario->match;
         Test_Check(match.start == want->start && match.humans == want->humans && match.bots == want->bots &&
-                       match.level == want->level && (want->start == NATIVE_HARNESS_ATTRACT || match.kind == want->kind),
+                       match.level == want->level && (want->start == NATIVE_RUNNER_ATTRACT || match.kind == want->kind),
                    "the console lines make the match the scenario expects");
         Com_MatchConsoleShutdown(&con);
         Com_CommandBufferFree(&ctx.commands);
@@ -378,7 +378,7 @@ static void harness_console_scenarios(void) {
 }
 
 int main(void) {
-    harness_console_scenarios();
+    runner_console_scenarios();
     names();
     demos();
     setting();

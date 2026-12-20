@@ -264,12 +264,6 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
     endif()
     include("${N64C_SHIM_DIR}/cmake/native_mixer.cmake")
     add_library(rage_release_audio STATIC "${N64C_SHIM_DIR}/mixer/release_audio_runtime.c")
-    # The capture of the debug flavour (n64c_debug.h), or its empty stand-in.
-    if(RAGE_DEBUG_SWITCHES)
-        target_sources(rage_release_audio PRIVATE "${N64C_SHIM_DIR}/mixer/release_audio_rig.c")
-    else()
-        target_sources(rage_release_audio PRIVATE "${N64C_SHIM_DIR}/mixer/release_audio_rig_off.c")
-    endif()
     if(RAGE_NO_SDK_AUDIO)
         target_sources(rage_release_audio PRIVATE
             "${N64C_SHIM_DIR}/mixer/audio_game_boot.c"
@@ -679,13 +673,13 @@ function(rage_game target install)
     target_sources(${target} PRIVATE "${decomp_port}/game_entry.c" "${decomp_port}/match_bridge.c"
         "${decomp_port}/console_input.c" "${PROJECT_SOURCE_DIR}/code/ui/n64c_console.c")
     # The frame loop's test rig and the function replay of the debug flavour (n64c_debug.h), or their empty stand-ins. The
-    # harness variant's rig is the scenario harness itself (code/sys/n64/harness/harness.h), with no function replay.
-    if("HARNESS" IN_LIST ARGN)
-        set(harness_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/harness")
-        target_sources(${target} PRIVATE "${harness_dir}/harness.c" "${harness_dir}/harness_catalog.c"
-            "${harness_dir}/harness_script.c" "${harness_dir}/harness_stats.c" "${decomp_adapter}/replay_boot_off.c")
-        # What the native renderer drew last and the size of its target, for the harness's report.
-        target_sources(${target} PRIVATE "${harness_dir}/native_shadow_host.c")
+    # runner variant's rig is the scenario runner itself (code/sys/n64/runner/runner.h), with no function replay.
+    if("RUNNER" IN_LIST ARGN)
+        set(runner_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/runner")
+        target_sources(${target} PRIVATE "${runner_dir}/runner.c" "${runner_dir}/runner_catalog.c"
+            "${runner_dir}/runner_script.c" "${runner_dir}/runner_stats.c" "${decomp_adapter}/replay_boot_off.c")
+        # What the native renderer drew last and the size of its target, for the runner's report.
+        target_sources(${target} PRIVATE "${runner_dir}/native_shadow_host.c")
         if(WIN32)
             target_link_libraries(${target} PRIVATE psapi)
         endif()
@@ -695,8 +689,8 @@ function(rage_game target install)
     else()
         target_sources(${target} PRIVATE "${decomp_adapter}/frame_rig_off.c" "${decomp_adapter}/replay_boot_off.c")
     endif()
-    if(NOT "HARNESS" IN_LIST ARGN)
-        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/harness/harness_off.c")
+    if(NOT "RUNNER" IN_LIST ARGN)
+        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/runner/runner_off.c")
     endif()
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/n64/resolution_settings.c"
         "${PROJECT_SOURCE_DIR}/code/sys/n64/update_check.c" "${PROJECT_SOURCE_DIR}/code/sys/n64/update_http.c")
@@ -976,9 +970,9 @@ if(RAGE_INSTALL_TEST)
     rage_game(ragewars_install_test rage_install_test)
 endif()
 if(BUILD_TESTING AND NOT ANDROID)
-    # The same game driven by the scenario harness (code/sys/n64/harness): attract demos, split screen matches and menu
+    # The same game driven by the scenario runner (code/sys/n64/runner): attract demos, split screen matches and menu
     # walks on scripted pads, with frame times. Never installed or packaged.
-    rage_game(ragewars_harness rage_install HARNESS)
+    rage_game(ragewars_runner rage_install RUNNER)
 endif()
 include(cmake/package.cmake)
 

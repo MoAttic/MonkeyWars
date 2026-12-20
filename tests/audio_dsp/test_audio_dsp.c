@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The audio output helpers: the soft limiter keeps a loud multi voice mix off the digital ceiling and leaves a quiet one
- * untouched, the startup lines say what they must, the playback device matching is predictable, and the WAV tap writes
- * exactly the samples the mixer made. The whole program runs in well under 100 ms. */
+ * untouched, the startup lines say what they must, the playback device matching is predictable. The whole program runs in well under 100 ms. */
 #include "sys/audio_dsp.h"
 
 #include <stdio.h>
@@ -154,61 +153,19 @@ static void test_device_match(void) {
     CHECK(Audio_MatchDevice(NULL, 0, "usb") == -1);
 }
 
-static uint32_t get32(const unsigned char *at) {
-    return (uint32_t)at[0] | (uint32_t)at[1] << 8 | (uint32_t)at[2] << 16 | (uint32_t)at[3] << 24;
-}
-static uint16_t get16(const unsigned char *at) {
-    return (uint16_t)(at[0] | at[1] << 8);
-}
-
-static void test_wav_tap(const char *directory) {
-    /* The tap has the shape of Sys_AudioTap: Sys_AudioSetTap(AudioWav_Tap, &wav). */
-    void (*tap)(void *, const float *, size_t) = AudioWav_Tap;
-    char path[1024];
-    snprintf(path, sizeof path, "%s/tap.wav", directory);
-    AudioWav wav;
-    CHECK(AudioWav_Open(&wav, path, RATE, 2));
-    float mix[FRAMES * 2];
-    loud_mix(mix, FRAMES);
-    for (size_t i = FRAMES; i-- > 0;)
-        mix[i * 2] = mix[i * 2 + 1] = Audio_SoftLimit(mix[i]);
-    mix[0] = 7.0f;   /* clamped, never wrapped */
-    mix[1] = -7.0f;
-    tap(&wav, mix, FRAMES / 2);                      /* two blocks, as the mixer hands them over */
-    tap(&wav, mix + FRAMES, FRAMES - FRAMES / 2);
-    CHECK(AudioWav_Close(&wav));
-
-    FILE *file = fopen(path, "rb");
-    CHECK(file != NULL);
-    if (!file)
-        return;
-    static unsigned char bytes[44 + FRAMES * 4 + 16];
-    const size_t got = fread(bytes, 1, sizeof bytes, file);
-    fclose(file);
-    CHECK(got == 44 + (size_t)FRAMES * 4);
-    CHECK(!memcmp(bytes, "RIFF", 4) && !memcmp(bytes + 8, "WAVEfmt ", 8) && !memcmp(bytes + 36, "data", 4));
-    CHECK(get32(bytes + 4) == 36u + FRAMES * 4u && get32(bytes + 40) == FRAMES * 4u);
-    CHECK(get16(bytes + 20) == 1 && get16(bytes + 22) == 2 && get32(bytes + 24) == RATE);
-    CHECK(get32(bytes + 28) == RATE * 4u && get16(bytes + 32) == 4 && get16(bytes + 34) == 16);
-    int mismatches = 0;
-    for (size_t i = 0; i < (size_t)FRAMES * 2; ++i)
-        mismatches += (int16_t)get16(bytes + 44 + i * 2) != Audio_ToS16(mix[i]);
-    CHECK(mismatches == 0);
-    CHECK((int16_t)get16(bytes + 44) == 32767 && (int16_t)get16(bytes + 46) == -32767);
-    remove(path);
-
-    CHECK(!AudioWav_Open(&wav, "", RATE, 2) && !AudioWav_Open(&wav, path, 0, 2) && !AudioWav_Open(&wav, path, RATE, 0));
+static void test_sample_conversion(void) {
     CHECK(Audio_ToS16(NAN) == 0 && Audio_ToS16(0.5f) == 16384);
+    CHECK(Audio_ToS16(7.0f) == 32767 && Audio_ToS16(-7.0f) == -32767);
 }
 
-int main(int argc, char **argv) {
+int main(void) {
     const clock_t begin = clock();
     test_limiter_transparent();
     test_limiter_curve();
     test_limiter_no_flat_top();
     test_telemetry();
     test_device_match();
-    test_wav_tap(argc > 1 ? argv[1] : ".");
+    test_sample_conversion();
     const double milliseconds = 1000.0 * (double)(clock() - begin) / CLOCKS_PER_SEC;
     CHECK(milliseconds < 100.0);
     if (failures) {

@@ -15,8 +15,6 @@ N64cNativeHost *n64c_frame_native_host(void);
 int n64c_frame_has_picture(void);
 /* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown);
-/* The presented image as a binary PPM; never replaces an existing file. */
-int n64c_frame_write_presented(const char *path,u32 width,u32 height);
 /* A new file for writing that must not exist yet. */
 FILE *n64c_frame_fopen_new(const char *path);
 /* 1 while the frame-rate unlock machinery runs, with the rate it presents at (*hz, 0: no limit) and the cap policy in force. */
@@ -33,8 +31,6 @@ void n64c_frame_rig_live_open(void);
 void n64c_frame_rig_live_close(void);
 /* The first graphics task's display list (host pointer and bytes), written to a file when N64C_FIRST_GFX_DL names one. */
 void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size);
-/* The picture of the guest poll a movie asked for (N64C_TAS_SHOT_*), at each presentation. */
-void n64c_frame_rig_shot(void);
 /* The viewer's picture (N64C_VIEW), when it is due or force. */
 void n64c_frame_rig_view(int force);
 /* The viewer's interval, from the unlock state, before each frame. */

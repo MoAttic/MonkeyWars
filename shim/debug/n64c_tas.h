@@ -14,13 +14,6 @@ void n64c_tas_poll(OSContPad *pad);
 /* Controllers the guest sees: N64C_PADS (1..4, default 1). A movie line and a recorded line hold that many
  * "BUTTONS X Y" triples; live datagrams may end in a pad index ("SEQ BUTTONS X Y [PAD]"). */
 int n64c_tas_pads(void);
-/* With N64C_TAS_SHOT_EVERY=N and N64C_TAS_SHOT_DIR, every Nth poll asks the frame loop for a picture: this
- * returns that poll's number once (then -1) and the folder to write poll-<n>.ppm into. */
-long n64c_tas_take_shot(void);
-const char *n64c_tas_shot_dir(void);
-/* N64C_TAS_SHOT_AT=3,17,400 (with N64C_TAS_SHOT_DIR): those polls save the picture at 640 VI ticks by
- * the mode's scanout height. The same frame queues window-<n>.ppm for its flip at the drawable size with options included. */
-int n64c_tas_shot_window(long poll);
 /* N64C_TAS_TRACE_DRAWS=POLL:PATH: the first graphics task at or after controller poll POLL writes its draw trace
  * (n64c_dltrace.h) to PATH. Returns the open file once, when that task is due, else NULL; the caller closes it. */
 FILE *n64c_tas_draw_trace(void);

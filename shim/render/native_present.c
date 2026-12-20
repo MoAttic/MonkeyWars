@@ -247,7 +247,7 @@ struct N64cNativePresent {
     /* What the frames of the last few seconds handed the backend, written to the run log by present_report. */
     struct {
         double since;
-        size_t frames, refused, undrawn, items, draws, meshes, passes, missing, unsupported;
+        size_t frames, refused, undrawn, items, draws, meshes, passes, missing, missing_draws, unsupported;
     } report;
 };
 
@@ -943,6 +943,7 @@ static void present_report(N64cNativePresent *present, const N64cPresentStats *s
     present->report.meshes += meshes;
     present->report.passes += stats->passes;
     present->report.missing += stats->skipped_missing;
+    present->report.missing_draws += stats->missing_draws;
     present->report.unsupported += stats->skipped_unsupported;
     if (present->report.since == 0.0)
         present->report.since = now;
@@ -951,11 +952,12 @@ static void present_report(N64cNativePresent *present, const N64cPresentStats *s
     const double n = (double)present->report.frames;
     fprintf(stderr,
             "present: %.1f s, %zu frames, %zu refused, %zu undrawn; per frame: %.1f items, %.1f draws, %.1f passes, "
-            "%.1f mesh passes, %.1f missing, %.1f unsupported\n",
+            "%.1f mesh passes, %.1f missing (%.1f of them draws), %.1f unsupported; the store holds %zu draws\n",
             now - present->report.since, present->report.frames, present->report.refused, present->report.undrawn,
             (double)present->report.items / n, (double)present->report.draws / n, (double)present->report.passes / n,
             (double)present->report.meshes / n, (double)present->report.missing / n,
-            (double)present->report.unsupported / n);
+            (double)present->report.missing_draws / n, (double)present->report.unsupported / n,
+            n64c_native_render_draw_count());
     memset(&present->report, 0, sizeof present->report);
     present->report.since = now;
 }
@@ -992,6 +994,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             const R_NativeDraw *draw = n64c_native_render_draw_acquire(item->draw);
             if (!draw) {
                 stats->skipped_missing++;
+                stats->missing_draws++;
                 continue;
             }
             /* The sky fan needs the guest's own matrices, which the pass builder refuses, so it waits for its own

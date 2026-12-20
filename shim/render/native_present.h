@@ -42,6 +42,7 @@ typedef struct {
     size_t foreign;    /* guest commands in the list the native renderer does not draw */
     size_t skipped_unsupported;    /* draws that need the guest's own matrices or the frame's lights */
     size_t skipped_missing;        /* draws, textures or materials that were not there or were refused */
+    size_t missing_draws;          /* of those, the draws the store no longer held when the frame asked for them */
 } N64cPresentStats;
 
 typedef struct N64cNativePresent N64cNativePresent;

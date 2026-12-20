@@ -1026,50 +1026,32 @@ static bool render_masked(const R_CommandList *commands) {
     }
     if (!device)
         return video_fail("render without GPU device");
-    /* No swapchain makes an offscreen loop wait, so it waits here for the frame two submits back. */
+    /* A draw takes no swapchain image: the picture goes to the window in Sys_Present, once. So the draws are paced here, by
+     * the frame two submits back, and the swapchain's wait never holds a draw. */
     atomic_store(&video_stage, "wait for the frame in flight");
-    if (!claimed && prewarm_no_wait && !sys_frame_ring_ready(&offscreen_ring, &offscreen_ring_ops)) {
+    if (prewarm_no_wait && !sys_frame_ring_ready(&offscreen_ring, &offscreen_ring_ops)) {
         /* The GPU is still on a frame two submits back. The prewarm does not wait for it, it tries again. */
         frame_skipped = true;
         return true;
     }
-    if (!claimed && !sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
-        return video_fail("wait for the offscreen frame in flight");
+    if (!sys_frame_ring_begin(&offscreen_ring, &offscreen_ring_ops))
+        return video_fail("wait for the frame in flight");
     const uint64_t waited_ns = Sys_Nanoseconds();
     SysVideoFrame frame_counts = {0};
-    atomic_store(&video_stage, "acquire command buffer and swapchain");
+    atomic_store(&video_stage, "acquire command buffer");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return video_fail("acquire GPU command buffer");
-    SDL_GPUTexture *swapchain = NULL;
     uint32_t width = 0;
     uint32_t height = 0;
-    if (!claimed) {
+    {
         int w, h;
-        if (!SDL_GetWindowSizeInPixels(sys_window, &w, &h)) {
+        if (!SDL_GetWindowSizeInPixels(sys_window, &w, &h) || w < 1 || h < 1) {
             (void)SDL_CancelGPUCommandBuffer(buffer);
-            return video_fail("get offscreen target size");
+            return video_fail("get window size for the render target");
         }
         width = (uint32_t)w;
         height = (uint32_t)h;
-    } else {
-        const uint64_t image_start_ns = Sys_Nanoseconds();
-        if (!(prewarm_no_wait ? SDL_AcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)
-                              : SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height))) {
-            (void)video_fail("acquire swapchain texture");
-            (void)SDL_CancelGPUCommandBuffer(buffer);
-            return false;
-        }
-        if (swapchain) {
-            const uint64_t image_end_ns = Sys_Nanoseconds();
-            sys_video_window_swap(&video_window, image_end_ns, image_end_ns - image_start_ns);
-        }
-    }
-    if (claimed && !swapchain) {
-        frame_skipped = true;
-        if (!SDL_SubmitGPUCommandBuffer(buffer))
-            return video_fail("submit without swapchain texture");
-        return true;
     }
     const uint64_t acquired_ns = Sys_Nanoseconds();
     const uint32_t swap_width = width, swap_height = height;
@@ -1313,15 +1295,6 @@ static bool render_masked(const R_CommandList *commands) {
     }
     if (pass)
         SDL_EndGPURenderPass(pass);
-    /* The render target is filtered to the swapchain: a scaled target is sampled linearly, an unscaled one copied. */
-    const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = width, .h = height},
-                                  .destination = {.texture = swapchain, .w = swap_width, .h = swap_height},
-                                  .load_op = SDL_GPU_LOADOP_DONT_CARE,
-                                  .filter = Sys_ScaleLinear(width == swap_width && height == swap_height, sys_world_smooth)
-                                                ? SDL_GPU_FILTER_LINEAR
-                                                : SDL_GPU_FILTER_NEAREST};
-    if (swapchain)
-        SDL_BlitGPUTexture(buffer, &blit);
     /* An armed capture copies the frame inside this command buffer, so reading it later never waits on the GPU. */
     SDL_GPUTransferBuffer *arm_download = NULL;
     if (armed_request && !armed_download) {
@@ -1356,14 +1329,11 @@ static bool render_masked(const R_CommandList *commands) {
         } else {
             SDL_ReleaseGPUTransferBuffer(device, arm_download);
         }
-        if (!claimed)
-            sys_frame_ring_end(&offscreen_ring, NULL); /* the capture owns this frame's fence */
-    } else if (!claimed) {
+        sys_frame_ring_end(&offscreen_ring, NULL); /* the capture owns this frame's fence */
+    } else {
         SDL_GPUFence *frame_fence = SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
         has_frame = frame_fence != NULL;
         sys_frame_ring_end(&offscreen_ring, frame_fence);
-    } else {
-        has_frame = SDL_SubmitGPUCommandBuffer(buffer);
     }
     if (!has_frame)
         return video_fail("submit rendered GPU frame");
@@ -1991,14 +1961,16 @@ static bool present_masked(void) {
         return video_fail("acquire GPU command buffer for present");
     SDL_GPUTexture *swapchain = NULL;
     uint32_t width = 0, height = 0;
-    const uint64_t image_start_ns = Sys_Nanoseconds();
-    if (!SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)) {
+    const uint64_t present_start_ns = Sys_Nanoseconds();
+    /* The prewarm does not wait for an image: a window that is not shown yet may never give one. */
+    if (!(prewarm_no_wait ? SDL_AcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height)
+                          : SDL_WaitAndAcquireGPUSwapchainTexture(buffer, sys_window, &swapchain, &width, &height))) {
         (void)SDL_CancelGPUCommandBuffer(buffer);
         return video_fail("acquire swapchain texture for present");
     }
+    if (!swapchain && prewarm_no_wait)
+        frame_skipped = true;
     if (swapchain) {
-        const uint64_t image_end_ns = Sys_Nanoseconds();
-        sys_video_window_swap(&video_window, image_end_ns, image_end_ns - image_start_ns);
         const SDL_GPUBlitInfo blit = {.source = {.texture = color_target, .w = target_width, .h = target_height},
                                       .destination = {.texture = swapchain, .w = width, .h = height},
                                       .load_op = SDL_GPU_LOADOP_DONT_CARE,
@@ -2009,7 +1981,10 @@ static bool present_masked(void) {
     }
     if (!SDL_SubmitGPUCommandBuffer(buffer))
         return video_fail("submit present");
-    video_window_log(Sys_Nanoseconds());
+    const uint64_t present_end_ns = Sys_Nanoseconds();
+    if (swapchain)
+        sys_video_window_swap(&video_window, present_end_ns, present_end_ns - present_start_ns);
+    video_window_log(present_end_ns);
     return true;
 }
 
@@ -2192,7 +2167,7 @@ bool Sys_Present(void) {
         (void)fesetenv(&saved);
     return ok;
 }
-bool Sys_Render(const R_CommandList *commands) {
+bool Sys_Draw(const R_CommandList *commands) {
     fenv_t saved;
     const bool held = feholdexcept(&saved) == 0;
     const bool ok = render_masked(commands);
@@ -2200,4 +2175,11 @@ bool Sys_Render(const R_CommandList *commands) {
     if (held)
         (void)fesetenv(&saved);
     return ok;
+}
+bool Sys_Render(const R_CommandList *commands) {
+    frame_skipped = false;
+    if (!Sys_Draw(commands))
+        return false;
+    /* A headless run has no window, and a draw that was skipped (the prewarm's busy GPU) has nothing to show. */
+    return sys_headless || frame_skipped || Sys_Present();
 }

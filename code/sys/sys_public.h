@@ -195,7 +195,8 @@ bool Sys_GetWorldSmooth(void);
 typedef enum { SYS_AUDIO_DEVICE_ADDED, SYS_AUDIO_DEVICE_REMOVED, SYS_AUDIO_DEVICE_CHANGED } Sys_AudioDeviceEvent;
 typedef void (*Sys_AudioDeviceHook)(void *context, Sys_AudioDeviceEvent event, uint32_t device);
 void Sys_SetAudioDeviceHook(Sys_AudioDeviceHook hook, void *context);
-/* Shows the last rendered frame again without drawing it, for a repeated frame. False when no frame was rendered. */
+/* Shows the last drawn frame in the window as one new swapchain frame, without drawing it. A frame shown twice is
+ * presented twice, so the display's refresh is spent once on each. False when no frame was drawn. */
 bool Sys_Present(void);
 bool Sys_SetMonitor(uint32_t monitor);
 /* The window's lifecycle: the hook runs on suspend, resume, surface loss and surface recreate with the epoch, which grows
@@ -209,6 +210,10 @@ uint64_t Sys_LifecycleEpoch(void);
 bool Sys_ArmCapture(void);
 bool Sys_CapturePending(void);
 bool Sys_ReadArmedCapture(unsigned char **rgb, uint32_t *width, uint32_t *height);
+/* Draws the frame into the render target and takes no swapchain image, so it never waits for the display. Sys_Present
+ * shows it. A caller that shows each frame once (a loop with its own pacing) draws with this and presents itself. */
+bool Sys_Draw(const struct R_CommandList *commands);
+/* Draws the frame and shows it: Sys_Draw, then Sys_Present. For a caller that has nothing else to present. */
 bool Sys_Render(const struct R_CommandList *commands);
 /* What the GPU path is inside right now ("idle" between calls), readable from any thread. The hang report names it. */
 const char *Sys_VideoStage(void);

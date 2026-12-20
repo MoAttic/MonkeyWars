@@ -87,7 +87,7 @@ const N64cHostSys *n64c_native_host_sys(void) {
         .capture_file = Sys_CaptureFrame,
         .render_target_size = Sys_RenderTargetSize,
         .update_resources = Sys_UpdateRenderResources,
-        .render = Sys_Render,
+        .render = Sys_Draw, /* the host presents each picture itself, once */
         .video_size = Sys_VideoSize,
         .window = Sys_Window,
         .msaa_supported = Sys_MsaaSupported,

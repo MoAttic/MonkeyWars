@@ -1203,17 +1203,12 @@ static bool render_masked(const R_CommandList *commands) {
         }
         armed_request = false;
     }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, target_fbo);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-    glViewport(0, 0, window_width, window_height);
-    glBlitFramebuffer(0, 0, width, height, 0, 0, window_width, window_height, GL_COLOR_BUFFER_BIT,
-                      Sys_ScaleLinear(width == window_width && height == window_height, sys_world_smooth) ? GL_LINEAR : GL_NEAREST);
+    /* The frame stays in the render target. Sys_Present blits it to the window and swaps, once, so a draw never waits for
+     * the display. */
     glBindFramebuffer(GL_FRAMEBUFFER, target_fbo);
     has_frame = true;
     if (glGetError() != GL_NO_ERROR)
         return video_fail("draw frame");
-    if (!SDL_GL_SwapWindow(sys_window))
-        return video_fail("swap window");
     R_ComputeStats(commands, &last_stats);
     const uint64_t end_ns = Sys_Nanoseconds();
     last_stats.frame_us = end_ns >= start_ns ? (end_ns - start_ns) / 1000u : 0u;
@@ -1629,7 +1624,7 @@ bool Sys_VideoInit(const char *title, int width, int height) {
         (void)fesetenv(&saved);
     return ok;
 }
-bool Sys_Render(const R_CommandList *commands) {
+bool Sys_Draw(const R_CommandList *commands) {
     fenv_t saved;
     const bool held = feholdexcept(&saved) == 0;
     const bool ok = render_masked(commands);
@@ -1637,3 +1632,4 @@ bool Sys_Render(const R_CommandList *commands) {
         (void)fesetenv(&saved);
     return ok;
 }
+bool Sys_Render(const R_CommandList *commands) { return Sys_Draw(commands) && (sys_headless || Sys_Present()); }

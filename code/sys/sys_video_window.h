@@ -84,7 +84,7 @@ static inline size_t sys_video_window_report(SysVideoWindow *window, uint64_t no
     const SysVideoFrame *s = &window->sum;
     const int n = snprintf(
         out, size,
-        "video: gpu %.1f s, %llu draws (%.1f/s), %llu swapchain frames (%.1f/s), image wait %.2f ms each; per draw: "
+        "video: gpu %.1f s, %llu draws (%.1f/s), %llu swapchain frames (%.1f/s), present wait %.2f ms each; per draw: "
         "%.1f passes, %.1f batches, %.0f triangles, %.1f pipeline binds, %.1f sampler binds, %.1f uniform pushes, "
         "%.1f state sets, %.0f KiB uploaded; ms per draw: ring wait %.2f, command buffer %.2f, targets %.2f, encode %.2f, "
         "submit %.2f",

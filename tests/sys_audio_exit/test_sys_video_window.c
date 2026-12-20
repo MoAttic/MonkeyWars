@@ -57,7 +57,7 @@ int main(void) {
     check(length == strlen(text) && length > 0, "the report length is the text length");
     check(strstr(text, "2 draws") != NULL, "the report names the draws");
     check(strstr(text, "3 swapchain frames") != NULL, "the report names the swapchain frames");
-    check(strstr(text, "image wait 20.00 ms each") != NULL, "the report names the mean image wait");
+    check(strstr(text, "present wait 20.00 ms each") != NULL, "the report names the mean present wait");
     check(strstr(text, "200.0 passes") != NULL, "the report names the mean passes");
     check(window.frames == 0 && window.swaps == 0 && window.sum.passes == 0, "a report clears the totals");
     check(window.start_ns == 6 * second, "a report starts the next stretch where it ended");

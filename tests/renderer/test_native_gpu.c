@@ -91,7 +91,8 @@ static unsigned char *render(R_NativeBuild *build, const R_NativeDraw *const *dr
         R_Mesh resources = R_NativeBuildResources(build);
         ok = Sys_UpdateRenderResources(&resources, build->first_new);
     }
-    ok = ok && Sys_Render(&list) && Sys_CaptureFrame(path);
+    /* A host draws with Sys_Draw and shows with Sys_Present, once: the drawn frame is the one the capture reads. */
+    ok = ok && Sys_Draw(&list) && Sys_Present() && Sys_CaptureFrame(path);
     R_Free(&list);
     check(ok, "the native draws render and the frame is captured");
     return ok ? read_ppm(path, width, height) : NULL;

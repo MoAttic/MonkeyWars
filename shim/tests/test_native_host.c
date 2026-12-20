@@ -95,6 +95,7 @@ int main(void) {
     check(commands > 0, "the task is translated and drawn");
     check(n64c_native_host_surface(host) == 0x800, "the colour image is found from the list");
     check(host_fake.renders == 1 && host_fake.passes == 2, "the fill and the stored draw are two passes");
+    check(host_fake.presents == 0, "a task draws and shows nothing, so it spends no swapchain frame");
     check(n64c_native_host_last(host, &last) && last.fills == 1 && last.draws == 1 && last.passes == 2,
           "the last task's stats are kept for the runner");
     /* The colour image command is the guest's own and stays in the list, so at most it is counted. */

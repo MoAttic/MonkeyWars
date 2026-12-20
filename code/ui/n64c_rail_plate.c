@@ -4,8 +4,13 @@
 #include <math.h>
 #include <string.h>
 
-/* Where each thing sits in the rail art, read off the cartridge's own page at 4.58 output pixels to an art unit. */
-static const float k_socket[4] = {60.9f, 99.5f, 78.8f, 119.0f};
+/* Where each thing sits in the rail art, read off the cartridge's own pages at 4.98 output pixels to an art unit. */
+/* A socket is a ring of 9.3 units about its centre; the disc is a little wider so no yellow edge shows past it. The right
+ * rail's art is the left's turned about, so its socket sits the same distance in from the other side. */
+#define SOCKET_CY 109.4f
+#define SOCKET_R 9.6f
+#define SOCKET_LEFT_CX 67.2f
+#define SOCKET_RIGHT_CX (100.0f - 67.2f)
 static const float k_slot4[4] = {53.0f, 63.9f, 82.7f, 93.0f};
 static const float k_outline_top[4] = {13.9f, 9.7f, 83.7f, 10.7f};
 static const float k_outline_right[4] = {82.7f, 9.7f, 83.7f, 94.0f};
@@ -13,33 +18,58 @@ static const float k_outline_bottom[4] = {13.9f, 92.4f, 83.7f, 93.8f};
 /* The bust's inner bezel, and how far in the bevel takes the scissor. */
 static const float k_bust_bezel[4] = {14.85f, 11.35f, 50.0f, 92.1f};
 #define BUST_BEVEL 0.8f
-/* The cap fits this tall in the socket, and never wider than the socket's clear width. */
-#define CAP_ART_H 11.0f
-#define CAP_ART_MAX_W 16.5f
+/* The cap fits this tall in the socket, and never wider than the disc's flat face. */
+#define CAP_ART_H 10.0f
+#define CAP_ART_MAX_W 13.0f
 
-static void set_patch(N64cRailPatch *p, int kind, const float rect[4]) {
+static void set_patch(N64cRailPatch *p, int kind, int rail, const float rect[4]) {
     p->kind = kind;
+    p->rail = rail;
     memcpy(p->rect, rect, 4 * sizeof(float));
 }
 
+static void socket_rect(int rail, float out[4]) {
+    float disc[3];
+    n64c_rail_plate_socket_disc(rail, disc);
+    out[0] = disc[0] - disc[2];
+    out[1] = disc[1] - disc[2];
+    out[2] = disc[0] + disc[2];
+    out[3] = disc[1] + disc[2];
+}
+
+void n64c_rail_plate_socket_disc(int rail, float out[3]) {
+    out[0] = rail == N64C_RAIL_RIGHT ? SOCKET_RIGHT_CX : SOCKET_LEFT_CX;
+    out[1] = SOCKET_CY;
+    out[2] = SOCKET_R;
+}
+
 int n64c_rail_plate_has_socket(int owner) {
-    return owner == N64C_RAIL_OWNER_TRIAL_CATALOG || owner == N64C_RAIL_OWNER_PLAYER_STATS;
+    return owner == N64C_RAIL_OWNER_TRIAL_CATALOG || owner == N64C_RAIL_OWNER_PLAYER_STATS ||
+           owner == N64C_RAIL_OWNER_CHARACTER_SELECT || owner == N64C_RAIL_OWNER_WEAPON_LOADOUT;
 }
 
 int n64c_rail_plate_patches(int owner, N64cRailPatch *out, int cap) {
+    float rect[4];
     int n = 0;
     if (!out || cap < 1 || !n64c_rail_plate_has_socket(owner))
         return 0;
-    set_patch(&out[n++], N64C_RAIL_PATCH_SOCKET, k_socket);
+    socket_rect(N64C_RAIL_LEFT, rect);
+    set_patch(&out[n++], N64C_RAIL_PATCH_SOCKET, N64C_RAIL_LEFT, rect);
+    if (owner == N64C_RAIL_OWNER_CHARACTER_SELECT || owner == N64C_RAIL_OWNER_WEAPON_LOADOUT) {
+        if (n < cap) {
+            socket_rect(N64C_RAIL_RIGHT, rect);
+            set_patch(&out[n++], N64C_RAIL_PATCH_SOCKET, N64C_RAIL_RIGHT, rect);
+        }
+    }
     if (owner == N64C_RAIL_OWNER_TRIAL_CATALOG) {
         if (n < cap)
-            set_patch(&out[n++], N64C_RAIL_PATCH_SLOT4_BOX, k_slot4);
+            set_patch(&out[n++], N64C_RAIL_PATCH_SLOT4_BOX, N64C_RAIL_LEFT, k_slot4);
         if (n < cap)
-            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_TOP, k_outline_top);
+            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_TOP, N64C_RAIL_LEFT, k_outline_top);
         if (n < cap)
-            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_RIGHT, k_outline_right);
+            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_RIGHT, N64C_RAIL_LEFT, k_outline_right);
         if (n < cap)
-            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_BOTTOM, k_outline_bottom);
+            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_BOTTOM, N64C_RAIL_LEFT, k_outline_bottom);
     }
     return n;
 }
@@ -52,9 +82,9 @@ void n64c_rail_plate_to_pixels(const float rail_px[4], const float art[4], float
     out[3] = rail_px[1] + art[3] / (float)N64C_RAIL_ART_H * h;
 }
 
-void n64c_rail_plate_cap_rect(int cap_w, int cap_h, float out[4]) {
-    const float cx = (k_socket[0] + k_socket[2]) * 0.5f, cy = (k_socket[1] + k_socket[3]) * 0.5f;
-    float s, w, h;
+void n64c_rail_plate_cap_rect(int rail, int cap_w, int cap_h, float out[4]) {
+    float disc[3], s, w, h;
+    n64c_rail_plate_socket_disc(rail, disc);
     if (cap_w < 1)
         cap_w = 1;
     if (cap_h < 1)
@@ -64,10 +94,10 @@ void n64c_rail_plate_cap_rect(int cap_w, int cap_h, float out[4]) {
         s = CAP_ART_MAX_W / (float)cap_w;
     w = (float)cap_w * s;
     h = (float)cap_h * s;
-    out[0] = cx - w * 0.5f;
-    out[1] = cy - h * 0.5f;
-    out[2] = cx + w * 0.5f;
-    out[3] = cy + h * 0.5f;
+    out[0] = disc[0] - w * 0.5f;
+    out[1] = disc[1] - h * 0.5f;
+    out[2] = disc[0] + w * 0.5f;
+    out[3] = disc[1] + h * 0.5f;
 }
 
 void n64c_rail_plate_socket_cap(N64cInputFamily family, N64cSteelCap *out) {
@@ -107,6 +137,8 @@ static unsigned texel_hash(unsigned x, unsigned y) {
     return h ^ (h >> 16);
 }
 
+static uint8_t clamp_byte(double v) { return (uint8_t)(v < 0.0 ? 0.0 : v > 255.0 ? 255.0 : v + 0.5); }
+
 void n64c_rail_plate_rgba(uint8_t *rgba, int size) {
     const double two_pi = 6.283185307179586;
     int x, y;
@@ -119,12 +151,37 @@ void n64c_rail_plate_rgba(uint8_t *rgba, int size) {
             const double brush = 4.0 * sin(two_pi * 3.0 * u) + 2.5 * sin(two_pi * 7.0 * u + 1.3);
             const double grain = (double)(int)(texel_hash((unsigned)x, (unsigned)y) & 15u) - 7.5;
             const double v = brush + grain * 0.7;
-            double c[3] = {135.0 + v, 136.0 + v, 139.0 + v};
             uint8_t *p = rgba + ((size_t)y * (size_t)size + (size_t)x) * 4u;
-            int k;
-            for (k = 0; k < 3; ++k)
-                p[k] = (uint8_t)(c[k] < 0.0 ? 0.0 : c[k] > 255.0 ? 255.0 : c[k] + 0.5);
+            p[0] = clamp_byte(135.0 + v);
+            p[1] = clamp_byte(136.0 + v);
+            p[2] = clamp_byte(139.0 + v);
             p[3] = 255;
+        }
+    }
+}
+
+void n64c_rail_plate_disc_rgba(uint8_t *rgba, int size) {
+    const double half = (double)size * 0.5;
+    int x, y;
+    if (!rgba || size < 8)
+        return;
+    for (y = 0; y < size; ++y) {
+        for (x = 0; x < size; ++x) {
+            const double dx = ((double)x + 0.5 - half) / half, dy = ((double)y + 0.5 - half) / half;
+            const double r = sqrt(dx * dx + dy * dy); /* 1 at the disc's edge */
+            const double grain = (double)(int)(texel_hash((unsigned)x, (unsigned)y) & 7u) - 3.5;
+            /* The face is the recessed chrome of the socket surround, a touch lighter toward the top, and a rim a quarter
+             * of the way in closes it darker, as the socket's own lip does. */
+            const double rim = r > 0.82 ? (r - 0.82) / 0.18 : 0.0;
+            const double face = 100.0 - 6.0 * dy + grain * 0.6;
+            const double tone = face - 38.0 * rim;
+            const double edge = (1.0 - r) * half; /* texels in from the edge: soften the last texel */
+            const double alpha = edge >= 1.0 ? 1.0 : edge <= 0.0 ? 0.0 : edge;
+            uint8_t *p = rgba + ((size_t)y * (size_t)size + (size_t)x) * 4u;
+            p[0] = clamp_byte(tone);
+            p[1] = clamp_byte(tone + 1.0);
+            p[2] = clamp_byte(tone + 4.0);
+            p[3] = clamp_byte(alpha * 255.0);
         }
     }
 }

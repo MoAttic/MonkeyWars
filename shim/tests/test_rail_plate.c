@@ -48,20 +48,52 @@ static void test_socket_prompt_follows_the_device(void) {
 
 static void test_cap_fits_the_socket(void) {
     const int widths[] = {13, 16, 24, 48};
-    for (size_t i = 0; i < sizeof widths / sizeof *widths; ++i) {
-        float r[4], socket[N64C_RAIL_PLATE_PATCH_MAX][4];
-        N64cRailPatch p[N64C_RAIL_PLATE_PATCH_MAX];
-        n64c_rail_plate_patches(N64C_RAIL_OWNER_PLAYER_STATS, p, N64C_RAIL_PLATE_PATCH_MAX);
-        memcpy(socket[0], p[0].rect, sizeof socket[0]);
-        n64c_rail_plate_cap_rect(widths[i], N64C_STEEL_CAP_H, r);
-        Test_Check(r[0] >= socket[0][0] && r[2] <= socket[0][2] && r[1] >= socket[0][1] && r[3] <= socket[0][3],
-                   "the cap lies inside the masked socket");
-        Test_Check(near_f((r[2] - r[0]) / (r[3] - r[1]), (float)widths[i] / (float)N64C_STEEL_CAP_H, 0.01f),
-                   "the cap keeps its aspect");
-        Test_Check(near_f((r[0] + r[2]) * 0.5f, (socket[0][0] + socket[0][2]) * 0.5f, 0.01f) &&
-                       near_f((r[1] + r[3]) * 0.5f, (socket[0][1] + socket[0][3]) * 0.5f, 0.01f),
-                   "the cap is centred in the socket");
+    for (int rail = N64C_RAIL_LEFT; rail <= N64C_RAIL_RIGHT; ++rail) {
+        float disc[3];
+        n64c_rail_plate_socket_disc(rail, disc);
+        for (size_t i = 0; i < sizeof widths / sizeof *widths; ++i) {
+            float r[4];
+            n64c_rail_plate_cap_rect(rail, widths[i], N64C_STEEL_CAP_H, r);
+            /* All four corners of the cap lie inside the disc, so the baked ring never shows round the cap. */
+            for (int c = 0; c < 4; ++c) {
+                const float dx = r[(c & 1) * 2] - disc[0], dy = r[1 + (c >> 1) * 2] - disc[1];
+                Test_Check(sqrtf(dx * dx + dy * dy) <= disc[2] - 1.0f, "the cap lies inside the chrome disc");
+            }
+            Test_Check(near_f((r[2] - r[0]) / (r[3] - r[1]), (float)widths[i] / (float)N64C_STEEL_CAP_H, 0.01f),
+                       "the cap keeps its aspect");
+            Test_Check(near_f((r[0] + r[2]) * 0.5f, disc[0], 0.01f) && near_f((r[1] + r[3]) * 0.5f, disc[1], 0.01f),
+                       "the cap is centred in the socket");
+        }
     }
+}
+
+/* The disc is the dark recessed chrome of the socket surround and stays inside the socket's bounds. */
+static void test_socket_disc_matches_the_surround(void) {
+    enum { S = N64C_RAIL_PLATE_TEX };
+    uint8_t disc[S * S * 4], plate[S * S * 4];
+    double face = 0.0, light = 0.0;
+    int faces = 0;
+    n64c_rail_plate_disc_rgba(disc, S);
+    n64c_rail_plate_rgba(plate, S);
+    Test_Check(disc[3] == 0 && disc[(S * S - 1) * 4 + 3] == 0, "the disc is clear at its corners");
+    Test_Check(disc[((S / 2) * S + S / 2) * 4 + 3] == 255, "the disc is opaque at its centre");
+    for (int y = S / 3; y < 2 * S / 3; ++y)
+        for (int x = S / 3; x < 2 * S / 3; ++x) {
+            face += disc[(y * S + x) * 4];
+            light += plate[(y * S + x) * 4];
+            ++faces;
+        }
+    face /= faces;
+    light /= faces;
+    Test_Check(face < light - 25.0 && face > 80.0 && face < 115.0,
+               "the disc face is the darker recessed chrome, not the bright plate");
+    Test_Check(disc[((S / 2) * S + 3) * 4] < face - 15.0, "the disc closes with a darker rim");
+    /* The disc stays inside its bounds, and a patch is no taller than the ring it covers. */
+    N64cRailPatch p[N64C_RAIL_PLATE_PATCH_MAX];
+    Test_Check(n64c_rail_plate_patches(N64C_RAIL_OWNER_PLAYER_STATS, p, N64C_RAIL_PLATE_PATCH_MAX) == 1,
+               "Player Stats has one socket");
+    Test_Check(p[0].rect[3] - p[0].rect[1] <= 19.5f && p[0].rect[2] - p[0].rect[0] <= 19.5f,
+               "the socket patch is no taller or wider than the baked ring");
 }
 
 /* Player Stats masks the socket alone, the Trial Catalog the socket, the slot 4 box and the outline, no other page any. */
@@ -69,7 +101,12 @@ static void test_masks_and_slot4_suppression(void) {
     N64cRailPatch p[N64C_RAIL_PLATE_PATCH_MAX];
     static const float bust[4] = {14.85f, 11.35f, 50.0f, 92.1f};
     static const float slots123[4] = {53.0f, 10.9f, 82.5f, 63.7f}; /* the four weapon slots with their bevels */
-    int owners[] = {0, 3, 7, 15, 19, 22, 29, 20001};
+    int owners[] = {0, 3, 15, 19, 22, 29, 20001};
+    Test_Check(n64c_rail_plate_patches(N64C_RAIL_OWNER_CHARACTER_SELECT, p, N64C_RAIL_PLATE_PATCH_MAX) == 2 &&
+                   p[0].kind == N64C_RAIL_PATCH_SOCKET && p[1].kind == N64C_RAIL_PATCH_SOCKET &&
+                   p[0].rail == N64C_RAIL_LEFT && p[1].rail == N64C_RAIL_RIGHT &&
+                   n64c_rail_plate_patches(N64C_RAIL_OWNER_WEAPON_LOADOUT, p, N64C_RAIL_PLATE_PATCH_MAX) == 2,
+               "Character Select masks the socket of each rail");
     Test_Check(n64c_rail_plate_patches(N64C_RAIL_OWNER_PLAYER_STATS, p, N64C_RAIL_PLATE_PATCH_MAX) == 1 &&
                    p[0].kind == N64C_RAIL_PATCH_SOCKET,
                "Player Stats masks only the socket");
@@ -198,6 +235,7 @@ static void test_pause_family_is_cohesive(void) {
 int main(void) {
     test_socket_prompt_follows_the_device();
     test_cap_fits_the_socket();
+    test_socket_disc_matches_the_surround();
     test_masks_and_slot4_suppression();
     test_plate_tiles_are_seamless();
     test_bust_scissor_stays_inside_the_bezel();

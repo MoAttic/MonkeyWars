@@ -217,6 +217,7 @@ typedef struct {
     R_MaterialHandle band_title;  /* the black band behind the header text, solid at the top */
     R_MaterialHandle band_footer; /* the black band behind the footer text, solid at the bottom */
     R_MaterialHandle plate;       /* the tileable metal plate laid over the baked art of the left rail */
+    R_MaterialHandle disc;        /* the chrome disc laid over a baked button socket */
     R_MaterialHandle socket_cap;  /* the prompt cap drawn in the rail's socket, for socket_key */
     char socket_key[48];
     int scan_glass_h;
@@ -275,7 +276,16 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         cache->epoch = epoch;
         cache->backdrop = cache->scan_mul = cache->amber_add = cache->sheen = cache->medallion = R_MATERIAL_NONE;
         cache->band_title = cache->band_footer = R_MATERIAL_NONE;
-        cache->plate = cache->socket_cap = R_MATERIAL_NONE;
+        cache->plate = cache->disc = cache->socket_cap = R_MATERIAL_NONE;
+    }
+    if (cache->disc == R_MATERIAL_NONE) {
+        uint8_t *buf = malloc((size_t)N64C_RAIL_PLATE_TEX * N64C_RAIL_PLATE_TEX * 4u);
+        if (buf) {
+            n64c_rail_plate_disc_rgba(buf, N64C_RAIL_PLATE_TEX);
+            cache->disc = register_procedural_material(N64C_RAIL_PLATE_TEX, N64C_RAIL_PLATE_TEX, buf, R_BLEND_ALPHA,
+                                                       R_WRAP_CLAMP);
+            free(buf);
+        }
     }
     if (cache->plate == R_MATERIAL_NONE) {
         uint8_t *buf = malloc((size_t)N64C_RAIL_PLATE_TEX * N64C_RAIL_PLATE_TEX * 4u);
@@ -827,14 +837,27 @@ static bool preview_apply_container_box(R_NativeDraw *draw, const N64cMenuLayout
 static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, const N64cMenuLayout *layout) {
     N64cRailPatch patches[N64C_RAIL_PLATE_PATCH_MAX];
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    const float *rail = layout->left_rail;
-    if (layout->screen_kind != N64C_SCREEN_CONTAINER_SPLIT_RAIL || layout->container.portrait ||
-        !(rail[2] > rail[0]) || !(rail[3] > rail[1]) || present->shade.plate == R_MATERIAL_NONE)
+    if ((layout->screen_kind != N64C_SCREEN_CONTAINER_SPLIT_RAIL &&
+         layout->screen_kind != N64C_SCREEN_CONTAINER_THREE_COLUMN) ||
+        layout->container.portrait || present->shade.plate == R_MATERIAL_NONE || present->shade.disc == R_MATERIAL_NONE)
         return true;
     const int count = n64c_rail_plate_patches(n64c_menu_presentation().owner, patches, N64C_RAIL_PLATE_PATCH_MAX);
     for (int i = 0; i < count; ++i) {
         N64cRailPlateQuad tiles[N64C_RAIL_PLATE_TILE_MAX];
+        const float *rail = patches[i].rail == N64C_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
         float whole[4];
+        if (!(rail[2] > rail[0]) || !(rail[3] > rail[1]))
+            continue;
+        if (patches[i].kind == N64C_RAIL_PATCH_SOCKET) {
+            /* The socket is a chrome disc over the baked ring and its yellow face, the cap goes on it below. */
+            float px[4];
+            n64c_rail_plate_to_pixels(rail, patches[i].rect, px);
+            R_NativeDraw *disc = make_rect_quad(frame, present->shade.disc, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
+                                                1.0f, white, layout->target_w, layout->target_h);
+            if (disc && !add_draw(frame, disc))
+                return false;
+            continue;
+        }
         n64c_rail_plate_to_pixels(rail, patches[i].rect, whole);
         whole[0] = floorf(whole[0]);
         whole[1] = floorf(whole[1]);
@@ -858,6 +881,7 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
     if (count > 0 && patches[0].kind == N64C_RAIL_PATCH_SOCKET) {
         N64cSteelCap cap;
         char key[48];
+        int cap_w, cap_h;
         /* The input layer is linked into the game and not into every renderer test: weak, so the presenter pulls none of it
          * in, and a binary without it shows the cap of the menu's device family. */
         if (n64c_input_menu_prompt_cap)
@@ -881,11 +905,15 @@ static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, cons
             }
             snprintf(present->shade.socket_key, sizeof present->shade.socket_key, "%s", key);
         }
-        if (present->shade.socket_cap != R_MATERIAL_NONE) {
-            int cw, ch;
+        n64c_steel_cap_size(&cap, &cap_w, &cap_h);
+        for (int i = 0; i < count && present->shade.socket_cap != R_MATERIAL_NONE; ++i) {
+            if (patches[i].kind != N64C_RAIL_PATCH_SOCKET)
+                continue;
+            const float *rail = patches[i].rail == N64C_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
             float art[4], px[4];
-            n64c_steel_cap_size(&cap, &cw, &ch);
-            n64c_rail_plate_cap_rect(cw, ch, art);
+            if (!(rail[2] > rail[0]) || !(rail[3] > rail[1]))
+                continue;
+            n64c_rail_plate_cap_rect(patches[i].rail, cap_w, cap_h, art);
             n64c_rail_plate_to_pixels(rail, art, px);
             R_NativeDraw *quad = make_rect_quad(frame, present->shade.socket_cap, px[0], px[1], px[2], px[3], 0.0f, 0.0f,
                                                 1.0f, 1.0f, white, layout->target_w, layout->target_h);

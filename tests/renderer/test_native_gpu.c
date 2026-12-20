@@ -219,6 +219,54 @@ int main(int argc, char **argv) {
         free(pixels);
     }
 
+    /* A 3D mesh must never come out black. These are the draws a game makes of its characters and worlds: a lit mesh with
+     * normals under the frame's (empty) light set, a perspective mesh through a viewport and scissor of the design space,
+     * and the same framed as a menu preview. The vertex colour is white, so a lit or shaded pixel is plainly not the black
+     * of the clear. Each is read back from the frame and the centre pixel must carry light. */
+    {
+        static const float up[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+        static const R_LightSet no_lights = {0};
+        float perspective[16] = {0};
+        perspective[0] = perspective[5] = 1.0f;
+        perspective[10] = -1.02f;
+        perspective[11] = -1.0f;
+        perspective[14] = -0.2f;
+        Quad ortho_mesh, deep_mesh;
+        make_quad(&ortho_mesh, -0.5f, -0.5f, 0.5f, 0.5f, 0.0f, white);
+        make_quad(&deep_mesh, -1.5f, -1.5f, 1.5f, 1.5f, -2.0f, white);
+        R_NativeDraw lit_draw, view_draw, framed_draw;
+        fill_draw(&lit_draw, &ortho_mesh, flat);
+        lit_draw.normals = up;
+        lit_draw.lit = true;
+        fill_draw(&view_draw, &deep_mesh, flat);
+        memcpy(view_draw.projection, perspective, sizeof perspective);
+        view_draw.ref_width = 320.0f;
+        view_draw.ref_height = 240.0f;
+        view_draw.viewport = (R_Viewport){.x = 40, .y = 30, .width = 240, .height = 180, .min_depth = 0, .max_depth = 1,
+                                          .enabled = true};
+        view_draw.scissor = (R_Scissor){.x = 40, .y = 30, .width = 240, .height = 180, .enabled = true};
+        framed_draw = view_draw;
+        framed_draw.fit_frame = true;
+        const R_NativeDraw *lit_one[1] = {&lit_draw}, *view_one[1] = {&view_draw}, *framed_one[1] = {&framed_draw};
+        R_NativeBuildSetLights(&build, &no_lights);
+        const struct { const R_NativeDraw *const *draws; const char *name; const char *what; } meshes[] = {
+            {lit_one, "lit", "a lit mesh is not black"},
+            {view_one, "viewport", "a perspective mesh through a viewport and scissor is not black"},
+            {framed_one, "framed", "a framed menu preview mesh is not black"}};
+        for (size_t m = 0; m < sizeof meshes / sizeof meshes[0]; ++m) {
+            snprintf(path, sizeof(path), "%s-mesh-%s.ppm", argv[1], meshes[m].name);
+            pixels = render(&build, meshes[m].draws, 1, R_TEXFILTER_HARDWARE, path, &w, &h);
+            if (pixels) {
+                const unsigned char *centre = pixels + ((size_t)(h / 2) * w + w / 2) * 3u;
+                if (centre[0] < 100 || centre[1] < 100 || centre[2] < 100)
+                    fprintf(stderr, "  %s: centre pixel %02x%02x%02x\n", meshes[m].name, centre[0], centre[1], centre[2]);
+                check(centre[0] >= 100 && centre[1] >= 100 && centre[2] >= 100, meshes[m].what);
+                free(pixels);
+            }
+        }
+        R_NativeBuildSetLights(&build, NULL);
+    }
+
     /* Glyphs: the recorded pictures of the interpreter's glyph draw (glyph_golden.h), drawn here by R_COMBINER_GLYPH from
      * R_NativeDrawFromQuads over the same flat background. The surface here has 8 bits a channel and the recording was
      * held in the game's 5 bit surface, so the frame is held to 5 bits the same way before it is compared. A one step

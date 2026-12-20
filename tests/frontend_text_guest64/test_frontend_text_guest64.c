@@ -645,6 +645,19 @@ static void test_pak_prompt_per_player(void) {
         portNoun[0] = portNoun[1] = N64C_PROMPT_NOUN_BUTTON;
         portHasDevice[0] = portHasDevice[1] = 0;
     }
+
+    /* While the keyboard drives the menu (player 1's device is the keyboard) every quarter's load prompt names player 1's
+       confirm key, as the tabs name theirs, and with a pad on player 1 a quarter keeps its own cap. */
+    portHasDevice[0] = portHasDevice[1] = 1;
+    portFamily[0] = N64C_INPUT_FAMILY_KBM;
+    draw_pak_prompt(1, 1);
+    assert(seatCaps == 1 && lastSeatCap == 0);
+    draw_pak_prompt(0, 1);
+    assert(seatCaps == 1 && lastSeatCap == 0);
+    portFamily[0] = N64C_INPUT_FAMILY_XBOX;
+    draw_pak_prompt(1, 1);
+    assert(seatCaps == 1 && lastSeatCap == 1);
+    portHasDevice[0] = portHasDevice[1] = 0;
 }
 
 /* A page whose root has the given number of children (the last is spare), each a text widget, and a strip group under

@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Metal plate patches over the left chrome rail of the Trial Catalog and Player Stats pages.
+/* Metal plate patches over the chrome rails of the Trial Catalog, Player Stats and Character Select pages.
  *
- * The cartridge bakes three things into the rail art that the port does not want: the yellow N64 C-UP socket beside the
- * PLAYERS and OPTIONS tab, a faint dark outline around the bust and weapon container, and a framed empty box below the
- * fourth weapon slot. This module says where they are, as rects of the rail art (100 by 217, the art the left rail
- * rect is drawn from), so the presenter can lay seamless procedural metal plate over each and draw the prompt cap of the
- * active input device in the socket. It also keeps the 3D bust's scissor inside the bust's inner bezel.
+ * The cartridge bakes things into the rail art that the port does not want: the yellow N64 button socket beside the
+ * PLAYERS, OPTIONS and SKINS tab, a faint dark outline around the Trial Catalog's bust and weapon container, and a framed
+ * empty box below its fourth weapon slot. This module says where they are, as rects of the rail art (100 by 217, the art
+ * a rail rect is drawn from), so the presenter can lay procedural metal over each and draw the prompt cap of the active
+ * input device in the socket. The socket is covered by a dark chrome disc that matches the recessed surround, and the
+ * rest by tileable plate in the rail's grey. It also keeps the 3D bust's scissor inside the bust's inner bezel.
  * Pure C: no SDL, no GL, no file reads. Every rect is [x0, y0, x1, y1]. */
 #ifndef N64C_RAIL_PLATE_H
 #define N64C_RAIL_PLATE_H
@@ -20,19 +21,23 @@ extern "C" {
 enum {
     N64C_RAIL_ART_W = 100,
     N64C_RAIL_ART_H = 217,
-    N64C_RAIL_PLATE_TEX = 64,        /* edge of the plate texture, texels */
+    N64C_RAIL_PLATE_TEX = 64,        /* edge of the plate and disc textures, texels */
     N64C_RAIL_PLATE_TILE = 16,       /* the art rail units one plate texture covers, on both axes */
     N64C_RAIL_PLATE_PATCH_MAX = 6,
     N64C_RAIL_PLATE_TILE_MAX = 16,   /* tiles one patch may take */
+    N64C_RAIL_OWNER_CHARACTER_SELECT = 7,
+    N64C_RAIL_OWNER_WEAPON_LOADOUT = 8,
     N64C_RAIL_OWNER_TRIAL_CATALOG = 10,
-    N64C_RAIL_OWNER_PLAYER_STATS = 16
+    N64C_RAIL_OWNER_PLAYER_STATS = 16,
+    N64C_RAIL_LEFT = 0,
+    N64C_RAIL_RIGHT = 1
 };
 
 /* The prompt the socket shows: the option button, which is C-UP on the N64 pad. */
 #define N64C_RAIL_SOCKET_GLYPH N64C_PROMPT_OPTION
 
 typedef enum {
-    N64C_RAIL_PATCH_SOCKET = 0,      /* the baked C-UP socket and its yellow disc */
+    N64C_RAIL_PATCH_SOCKET = 0,      /* the baked button socket and its yellow disc: drawn as a chrome disc */
     N64C_RAIL_PATCH_SLOT4_BOX,       /* the empty framed box below the fourth weapon slot */
     N64C_RAIL_PATCH_OUTLINE_TOP,     /* the outer 1 px dark outline of the combined container, top */
     N64C_RAIL_PATCH_OUTLINE_RIGHT,
@@ -41,23 +46,28 @@ typedef enum {
 
 typedef struct {
     int kind;
-    float rect[4]; /* in rail art units */
+    int rail;      /* N64C_RAIL_LEFT or N64C_RAIL_RIGHT: the rail whose art the rect is in */
+    float rect[4]; /* in that rail's art units */
 } N64cRailPatch;
 
-/* The patches of a page, by its screen owner id, written to out (at most cap). Owner 10 (Trial Catalog) takes the socket,
- * the slot 4 box and the outline; owner 16 (Player Stats) takes the socket. Returns the count, 0 for any other page.
- * The left side of the outline is not patched: it lies on the rail's dark chrome edge and has no outline to remove. */
+/* The patches of a page, by its screen owner id, written to out (at most cap). Owners 10 (Trial Catalog) takes the socket,
+ * the slot 4 box and the outline on its left rail, 16 (Player Stats) the left socket, 7 and 8 (Character Select and the
+ * weapon loadout) the socket of each rail. Returns the count, 0 for any other page. The left side of the outline is not
+ * patched: it lies on the rail's dark chrome edge and has no outline to remove. */
 int n64c_rail_plate_patches(int owner, N64cRailPatch *out, int cap);
 
-/* True when the page draws a prompt cap in the socket. */
+/* True when the page draws a prompt cap in a socket. */
 int n64c_rail_plate_has_socket(int owner);
+
+/* The disc that covers a socket, as centre and radius in art units of the rail. */
+void n64c_rail_plate_socket_disc(int rail, float out[3]);
 
 /* Maps a rail art rect into the pixels of the rail rect [x0, y0, x1, y1] it is drawn on. */
 void n64c_rail_plate_to_pixels(const float rail_px[4], const float art[4], float out[4]);
 
-/* The art rect of the cap drawn in the socket: the cap of cap_w by cap_h steel cap pixels, kept in its aspect, centred in
- * the socket and never past it. */
-void n64c_rail_plate_cap_rect(int cap_w, int cap_h, float out[4]);
+/* The art rect of the cap drawn in a socket: the cap of cap_w by cap_h steel cap pixels, kept in its aspect, centred in the
+ * disc and never past its inner face. */
+void n64c_rail_plate_cap_rect(int rail, int cap_w, int cap_h, float out[4]);
 
 /* The cap that names the socket's prompt for an input family. */
 void n64c_rail_plate_socket_cap(N64cInputFamily family, N64cSteelCap *out);
@@ -74,6 +84,10 @@ int n64c_rail_plate_tiles(const float dst[4], N64cRailPlateQuad *out, int cap);
 
 /* A tileable metal plate in the rail's colour: size by size RGBA8, every edge continuing into the opposite one. */
 void n64c_rail_plate_rgba(uint8_t *rgba, int size);
+
+/* The chrome disc of a socket: size by size RGBA8, opaque inside, a darker rim at its edge and clear outside it. The face
+ * has the tone of the recessed chrome around the socket, darker than the plate. */
+void n64c_rail_plate_disc_rgba(uint8_t *rgba, int size);
 
 /* The 3D bust's scissor limit in the pixels of the rail rect: the bust's inner bezel taken in by the bevel, so the picture
  * never reaches the bezel itself. */

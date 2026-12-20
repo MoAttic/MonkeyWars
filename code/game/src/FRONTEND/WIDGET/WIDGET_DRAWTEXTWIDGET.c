@@ -783,6 +783,17 @@ static s32 pakIdlePanelSplitGlyph(const WidgetTreeLinks *node, s32 depth) {
     return -1;
 }
 
+/* The cap a Controller Pak quarter's prompt shows. While the keyboard drives the menu (player 1's device is the keyboard)
+   every quarter names the key that confirms, ENTER, as the tabs beside the page name theirs. Otherwise a quarter shows the
+   cap of the device that plays its own port. */
+static int pakPromptCap(s32 seat, int glyph, N64cSteelCap *cap, N64cPromptNoun *noun) {
+    if (seat > 0 && n64c_input_player_family(0) == N64C_INPUT_FAMILY_KBM &&
+        n64c_input_player_prompt_cap(0, glyph, cap, noun)) {
+        return 1;
+    }
+    return n64c_input_player_prompt_cap(seat, glyph, cap, noun);
+}
+
 /* The Controller Pak idle prompt splits "PRESS THE 'A' " and "BUTTON TO" across separate text widgets inside the idle
  * panel. The line that holds the button word carries a prompt word mark (`mark`, N64C_MARK_PROMPT_WORD). When the panel
  * names the prompt's input on another line and the seat's device reads that input as a key, the word is renamed for a
@@ -819,7 +830,7 @@ static s32 pakIdleSplitKeyWord(const TextWidget *widget, const u8 *text, s32 len
         return 0;
     }
     glyph = pakIdlePanelSplitGlyph(GUEST_GET(panel->child, const WidgetTreeLinks *), 8);
-    if (glyph < 0 || !n64c_input_player_prompt_cap(seat, glyph, &cap, &noun) || noun != N64C_PROMPT_NOUN_KEY) {
+    if (glyph < 0 || !pakPromptCap(seat, glyph, &cap, &noun) || noun != N64C_PROMPT_NOUN_KEY) {
         return 0;
     }
     {
@@ -1258,7 +1269,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
             capSeat = pakSeatOfWidget(widget);
             if (capSeat < 0) {
                 n64c_input_menu_prompt_cap(capGlyph, &promptCap, &capNoun);
-            } else if (!n64c_input_player_prompt_cap(capSeat, capGlyph, &promptCap, &capNoun)) {
+            } else if (!pakPromptCap(capSeat, capGlyph, &promptCap, &capNoun)) {
                 capFrom = 0;
                 capTo = 0;
             }

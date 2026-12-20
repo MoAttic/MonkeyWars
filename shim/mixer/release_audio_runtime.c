@@ -17,6 +17,7 @@
 #include "release_audio_bank.h"
 #include "release_audio_bridge.h"
 #include "../audio/sample_clock.h"
+#include "../audio/tick_debt.h"
 #include "../audio/snd_dma.h"
 #include "../../code/sys/audio_dsp.h"
 #include <stdatomic.h>
@@ -67,7 +68,7 @@ static struct {
     OSThread worker;
     OSMesgQueue queue;
     OSMesg message;
-    S_SampleClock clock;    /* frames owed per simulation tick, exact for any tick ratio */
+    S_TickDebt debt;        /* frames owed per simulation tick, exact for any tick ratio, and for dropped ticks */
 #ifdef RAGE_NO_SDK_AUDIO
     float *mix;             /* one tick's stereo frames, grown to what a tick owes and never cut short */
     size_t mix_frames;
@@ -563,9 +564,17 @@ int release_audio_service(void)
 #endif
     /* Every service call advances audio by one simulation tick (sample_clock.h) regardless of whether output is
      * live SDL or silent; the ring resamples from the guest clock to the audio device clock. */
-    const unsigned frames = (unsigned)S_SampleClockStep(&audio.clock, RATE, TICK_NUM, TICK_DEN);
-    (void)osSendMesg(&audio.queue, (OSMesg){.data32 = frames}, OS_MESG_NOBLOCK);
+    /* A tick the slow render made the loop drop is still owed its frames (tick_debt.h), and a block the one slot queue
+     * could not take rides the next, so the stream keeps the wall rate. */
+    const uint64_t frames = S_TickDebtTake(&audio.debt, RATE, TICK_NUM, TICK_DEN);
+    if (osSendMesg(&audio.queue, (OSMesg){.data32 = (uint32_t)frames}, OS_MESG_NOBLOCK) != 0)
+        S_TickDebtUnsent(&audio.debt, frames);
     return 1;
+}
+
+void release_audio_owe_ns(uint64_t ns, uint32_t tick_num, uint32_t tick_den)
+{
+    S_TickDebtOweNs(&audio.debt, ns, tick_num, tick_den);
 }
 
 void release_audio_pause(int paused)

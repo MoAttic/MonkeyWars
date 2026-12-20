@@ -1032,6 +1032,22 @@ static int run_guest_tick(int held)
     return held ? n64c_frame_held() : n64c_frame();
 }
 
+/* Simulation time the loop gives up (a yielded burst, a stall clamp) is still owed to the audio stream at the tick rate,
+ * so a slow render slows the simulation and never starves or shortens the sound. A held loop services no audio. */
+static void owe_audio_ns(uint64_t ns,u32 pace,int held)
+{
+#ifdef RAGE_NATIVE_RELEASE_AUDIO
+    if (ns && pace && !held) release_audio_owe_ns(ns,OS_VI_NTSC_HZ_NUM*pace,OS_VI_NTSC_HZ_DEN);
+#else
+    (void)ns;(void)pace;(void)held;
+#endif
+}
+
+static void drop_sim_steps(N64cLoopClock *clock,uint32_t unrun,u32 pace,int held)
+{
+    owe_audio_ns(n64c_loop_clock_drop_steps(clock,unrun),pace,held);
+}
+
 int n64c_boot_frame_retrace(u32 retrace,u32 width,u32 height)
 {
     if (!retrace || !frame.host || !fits_gpu_limits(frame.host,width,height)) return 0;
@@ -1476,6 +1492,7 @@ int n64c_boot_frame_live(void)
         /* Advance the monotonic fixed-timestep simulation clock (0..N ticks due). */
         const uint64_t now_ns=(uint64_t)wall_ns();
         const N64cLoopStep step=n64c_loop_clock_advance(&sim,now_ns,N64C_SIM_MAX_STEPS_DEFAULT);
+        owe_audio_ns(step.dropped_ns,pace,held);
 
         int ran_sim_tick=0;
         const uint64_t burst_start_ns=now_ns;
@@ -1552,7 +1569,7 @@ int n64c_boot_frame_live(void)
             ran_sim_tick=1;
             /* If Options opened or closed mid-burst, stop stepping so the new hold policy takes effect cleanly. */
             if (n64c_menu_is_open()!=held) {
-                n64c_loop_clock_drop_steps(&sim,step.steps-1-s);
+                drop_sim_steps(&sim,step.steps-1-s,pace,held);
                 break;
             }
             /* In paced unlocked mode, if a slow non-deferred live GPU render already exceeded one VI period,
@@ -1561,7 +1578,7 @@ int n64c_boot_frame_live(void)
                 const uint64_t burst_now=(uint64_t)wall_ns();
                 const uint64_t burst_elapsed=burst_now>burst_start_ns ? burst_now-burst_start_ns : 0;
                 if (n64c_sim_clock_burst_should_yield(burst_live_gpu,s,step.steps,burst_elapsed,pace)) {
-                    n64c_loop_clock_drop_steps(&sim,step.steps-1-s);
+                    drop_sim_steps(&sim,step.steps-1-s,pace,held);
                     break;
                 }
             }

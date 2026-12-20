@@ -9,26 +9,26 @@
 
 /* Frames per simulation tick come from sample_clock.h, which takes the tick rate as a ratio.
  * Audio latency budget derived from the one pacing model (60 Hz guest VI rate):
- * - Target fill (prefill and PI controller setpoint): 3 guest VIs (50 ms) covers one producer VI, one consumer
- *   callback cadence, and one VI of OS scheduling jitter. This alone sets the steady-state latency.
+ * - Target fill (prefill and PI controller setpoint): 4 guest VIs (67 ms) covers a 20 FPS render (3 VIs a pass, the
+ *   audio of a pass lands when the pass ends), one consumer callback cadence, and one VI of OS scheduling jitter.
+ *   test_audio_stall holds zero underruns at 20 FPS. This alone sets the steady-state latency.
  * - Catch-up headroom: 8 guest VIs, the most simulation ticks one loop pass runs after a stall (boot/pacing.h
  *   N64C_SIM_MAX_STEPS_DEFAULT; test_audio_burst holds the two equal). Each tick queues one VI of audio.
- * - Ring capacity: target + catch-up = 11 guest VIs (183 ms), rounded up to whole frames. A full burst fits on top of
+ * - Ring capacity: target + catch-up = 12 guest VIs (200 ms), rounded up to whole frames. A full burst fits on top of
  *   a ring at its setpoint, so overflow never drops the start of a sound begun inside a burst. Overflow still drops
  *   the oldest audio when a producer outruns the device for good.
  * - De-click transition ramp: 1 cycle at 300 Hz (~3.3 ms), preventing audible step discontinuities.
  *
  * Latency: capacity is storage, not delay. Prefill and the PI setpoint read only the target, so a run without a
- * burst plays the same bytes at the same 50 ms latency as a 6 VI ring. A stall of S VIs drains S VIs from the ring.
- * When S < 3 the burst of S ticks only refills it and adds nothing. When the stall underruns the ring, a burst of
- * k <= 8 ticks plays from its first frame and leaves k - 3 <= 5 VIs (83 ms) above target. The PI error saturates
- * from 1.1 * target, so the tracker drains that excess at its 0.5% trim limit: 5 VIs in 16.7 s, falling linearly,
- * with no skip and no audible pitch change. The 6 VI ring instead dropped the first k - 6 ticks of the burst and
- * still left 3 VIs (50 ms) to drain over 10 s. */
+ * burst plays the same bytes at the same 67 ms latency. A stall of S VIs drains S VIs from the ring.
+ * When S < 4 the burst of S ticks only refills it and adds nothing. When the stall underruns the ring, a burst of
+ * k <= 8 ticks plays from its first frame and leaves k - 4 <= 4 VIs (67 ms) above target. The PI error saturates
+ * from 1.1 * target, so the tracker drains that excess at its 0.5% trim limit: 4 VIs in 13.3 s, falling linearly,
+ * with no skip and no audible pitch change. */
 enum {
     S_GUEST_VI_HZ = OS_VI_GUEST_HZ,
     S_RECOVER_VIS = 1,
-    S_TARGET_VIS = 3,
+    S_TARGET_VIS = 4,
     S_CATCHUP_VIS = 8,
     S_CAPACITY_VIS = S_TARGET_VIS + S_CATCHUP_VIS,
     S_RAMP_CUTOFF_HZ = 300,

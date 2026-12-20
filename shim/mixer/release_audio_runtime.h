@@ -26,6 +26,9 @@ void release_audio_prepare(const char *cart, uint32_t section_table);
 void release_audio_prepare_reader(ReleaseAudioRead read, void *context, size_t length, uint32_t section_table);
 void release_audio_register_control(const void *base, int size);
 int release_audio_service(void);
+/* The loop dropped ns of wall time at the loop's tick rate tick_num / tick_den (a yielded burst, a stall clamp). The audio
+ * stream is still owed those frames, so slow GPU frames never shorten or starve it. Boot thread only. */
+void release_audio_owe_ns(uint64_t ns, uint32_t tick_num, uint32_t tick_den);
 void release_audio_pause(int paused);
 int release_audio_paused(void);
 /* Closes the playback device and gives its SDL audio subsystem back, and keeps a device from opening again. The platform

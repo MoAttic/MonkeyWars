@@ -98,11 +98,15 @@ static inline uint64_t n64c_loop_clock_next_ns(const N64cLoopClock *clock)
 /* Drop unrun catch-up ticks from a burst (e.g. when a slow non-deferred GPU render already exceeded one VI in unlocked
  * mode), keeping the tick count equal to the ticks actually simulated and discarding excess backlog so presentation
  * never starves behind multiple unpresented GPU frames. */
-static inline void n64c_loop_clock_drop_steps(N64cLoopClock *clock,uint32_t unrun)
+/* Returns the wall nanoseconds of simulation time the drop discards (the unrun ticks and the partial tick in the
+ * accumulator), so the audio stream can still be fed for them. */
+static inline uint64_t n64c_loop_clock_drop_steps(N64cLoopClock *clock,uint32_t unrun)
 {
-    if (!unrun) return;
+    if (!unrun || !clock->speed) return 0;
     if (unrun>clock->tick.ticks) unrun=(uint32_t)clock->tick.ticks;
+    const uint64_t lost=(unrun*n64c_sim_clock_unit()+clock->tick.accumulator)/clock->tick.rate_num;
     clock->tick.ticks-=unrun;
     clock->tick.accumulator=0;
+    return lost;
 }
 #endif

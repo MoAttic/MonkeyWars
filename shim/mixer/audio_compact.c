@@ -45,12 +45,27 @@ static bool delta(const AudioCompact *seq, AudioCompactTrack *track)
     return true;
 }
 
+/* A header is sound when its division is one a tempo can use and every track starts past the header, inside the sequence. */
+static bool header_fits(const AudioReleaseSequenceHeader *header, size_t size)
+{
+    if (!header->division || header->division > 32767) return false;
+    for (unsigned i = 0; i < AUDIO_RELEASE_TRACKS; i++)
+        if (header->offset[i] && (header->offset[i] < 68 || header->offset[i] >= size)) return false;
+    return true;
+}
+
 bool audio_compact_open(AudioCompact *seq, const void *data, size_t size, bool host_header)
 {
     AudioReleaseSequenceHeader header;
     if (host_header) {
         if (!data || size < 68) return false;
         memcpy(&header, data, 68);
+        /* The pager leaves host order words in a header it types and the ROM's big endian words in one it does not
+         * (a pack the layout table has no row for). The two cannot both fit one sequence, so the host order is tried
+         * first and the ROM order after it. */
+        if (!header_fits(&header, size) &&
+            !(audio_release_sequence_header(&header, data, size) && header_fits(&header, size)))
+            return false;
     } else if (!audio_release_sequence_header(&header, data, size)) {
         return false;
     }

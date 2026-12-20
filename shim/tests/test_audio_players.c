@@ -52,6 +52,57 @@ static void compact(void)
     assert(!audio_compact_open(&seq, data, sizeof data, false));
 }
 
+/* The live game log named a 2992 byte sequence the player refused: "invalid compact sequence (2992 bytes)". A sequence of
+ * that size opens and plays to its end whether the pager left its header in host order words (a typed pack) or in the
+ * ROM's big endian words (an untyped one), and a header that fits neither order is still refused. */
+static void sequence_2992(void)
+{
+    enum { SIZE = 2992, NOTES = 728 };
+    static uint8_t data[SIZE];
+    size_t at = HEADER;
+    const uint8_t start[] = {0, 0xff, 0x51, 0x07, 0xa1, 0x20, 0, 0xc0, 2};
+    memcpy(data + at, start, sizeof start);
+    at += sizeof start;
+    for (unsigned i = 0; i < NOTES; i++) {
+        data[at++] = 1;
+        data[at++] = 0xb0;
+        data[at++] = 7;
+        data[at++] = (uint8_t)(i & 127);
+    }
+    data[at++] = 0;
+    data[at++] = 0xff;
+    data[at++] = 0x2f;
+    assert(at == SIZE);
+
+    for (unsigned host = 0; host < 2; host++) {
+        memset(data, 0, HEADER);
+        if (host) {
+            AudioReleaseSequenceHeader header = {.offset = {HEADER}, .division = 480};
+            memcpy(data, &header, HEADER);
+        } else {
+            data[3] = HEADER;
+            data[66] = 1;
+            data[67] = 0xe0;
+        }
+        AudioCompact seq;
+        AudioCompactEvent event;
+        assert(audio_compact_open(&seq, data, SIZE, true));
+        assert(seq.division == 480);
+        unsigned events = 0;
+        int status;
+        while ((status = audio_compact_next(&seq, &event)) == 1) events++;
+        assert(status == 0 && events == 1 + 1 + NOTES + 1);
+        AudioMusic music = {0};
+        assert(audio_music_open(&music, data, SIZE, true) && !music.failed);
+    }
+    AudioReleaseSequenceHeader bad = {.offset = {SIZE}, .division = 480};
+    AudioCompact seq;
+    memcpy(data, &bad, HEADER);
+    assert(!audio_compact_open(&seq, data, SIZE, true));
+    memset(data, 0, HEADER);
+    assert(!audio_compact_open(&seq, data, SIZE, true));
+}
+
 /* An infinite loop that takes time repeats without end. One whose body takes no ticks is malformed at the end of its
  * second pass, where it would otherwise give its events at one tick forever. */
 static void infinite_loops(void)
@@ -237,6 +288,7 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     compact();
+    sequence_2992();
     infinite_loops();
     MixerSynth *synth = mixer_synth_create(1, 0, 0);
     assert(synth);

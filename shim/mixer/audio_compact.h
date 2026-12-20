@@ -28,7 +28,8 @@ typedef struct {
     uint8_t status, a, b;
 } AudioCompactEvent;
 
-/* Host-order headers are produced by the game's pager. Event bytes stay in ROM order. */
+/* Host-order headers are produced by the game's pager. With host_header a header the pager left in the ROM's big endian
+ * words is read too, when the host order does not fit. Event bytes stay in ROM order. */
 bool audio_compact_open(AudioCompact *seq, const void *data, size_t size, bool host_header);
 /* 1 = event, 0 = end, -1 = malformed. Meta events use status 0xff and subtype a. An infinite loop whose body takes no
  * ticks is malformed (its second pass ends at the tick the first did), so a stream gives a finite number of events at

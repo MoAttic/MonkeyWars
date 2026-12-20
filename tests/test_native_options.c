@@ -1363,21 +1363,21 @@ static void pak_tests(void)
         check(Com_CvarRegister(&pak_host.vars, cvars[i], values[1][i], COM_CVAR_ARCHIVE) != NULL,
               "fresh profile archives the Pak setting");
 
-    /* Game Options < MATCH > tab (section 0): BLOOD COLOR, 2 PLAYER LAYOUT, 3 PLAYER LAYOUT, BOT CONFIGURATION, FRAG TAG BUG.
-     * Game Options < GENERAL > tab (section 1): SKIP INTRO, MOD PACK (+ LANGUAGE/BASE/CENSORED when present).
-     * Game Options < N64 > tab (section 2): CONTROLLER PAK, EXPANSION PAK.
+    /* Game Options < MATCH > tab (section 0): BLOOD COLOR, 2 PLAYER LAYOUT, 3 PLAYER LAYOUT, BOT CONFIGURATION.
+     * Game Options < GENERAL > tab (section 1): SKIP INTRO, MOD PACK (+ LANGUAGE/BASE VERSION when present).
+     * Game Options < N64 > tab (section 2): FRAG TAG BUG, CENSORED MODELS (when present), CONTROLLER PAK, EXPANSION PAK.
      * ENABLE ALL CHEATS and ENABLE ALL UNLOCKS live in the Cheats menu (screen 28). */
-    enum { GAME_MATCH_THREE = 2, GAME_MATCH_FRAG = 4, GAME_N64_CPAK = 7, GAME_N64_EPAK = 8 };
+    enum { GAME_MATCH_THREE = 2, GAME_N64_FRAG = 6, GAME_N64_CPAK = 7, GAME_N64_EPAK = 8 };
     stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + 1, "2 PLAYER LAYOUT:") &&
               label_is(OPT_ROW_ID + GAME_MATCH_THREE, "3 PLAYER LAYOUT:") &&
-              label_is(OPT_ROW_ID + GAME_MATCH_FRAG, "FRAG TAG BUG:") &&
+              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
               on_page(OPT_ROW_ID + 1)->y < on_page(OPT_ROW_ID + GAME_MATCH_THREE)->y &&
               row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + GAME_MATCH_THREE) &&
-              on_page(OPT_ROW_ID + GAME_MATCH_THREE)->y < on_page(OPT_ROW_ID + GAME_MATCH_FRAG)->y &&
-              row_node(OPT_ROW_ID + GAME_MATCH_FRAG)->links[1] == on_page(80),
-          "3 PLAYER LAYOUT and FRAG TAG BUG live cleanly in Game Options Match tab");
+              row_node(OPT_ROW_ID + GAME_MATCH_THREE)->links[1] == on_page(80) &&
+              !(on_page(OPT_ROW_ID + GAME_N64_FRAG)->flags & NODE_VISIBLE),
+          "Game Options Match tab ends at 3 PLAYER LAYOUT and holds no FRAG TAG BUG");
     check(!NativeOptions_IsPage(20016), "RESET TO N64 FIDELITY confirmation page is completely removed");
     {
         MockList *three = list_at(GAME_MATCH_THREE);
@@ -1403,11 +1403,13 @@ static void pak_tests(void)
               panel_fits(page_of(OPT_PAGE_GAME)) &&
               (on_page(OPT_ROW_ID + GAME_N64_CPAK)->flags & NODE_VISIBLE) &&
               (on_page(OPT_ROW_ID + GAME_N64_EPAK)->flags & NODE_VISIBLE) &&
-              !(on_page(OPT_ROW_ID + GAME_MATCH_FRAG)->flags & NODE_VISIBLE) &&
+              (on_page(OPT_ROW_ID + GAME_N64_FRAG)->flags & NODE_VISIBLE) &&
+              !(on_page(OPT_ROW_ID + GAME_MATCH_THREE)->flags & NODE_VISIBLE) &&
+              label_is(OPT_ROW_ID + GAME_N64_FRAG, "FRAG TAG BUG:") &&
               label_is(OPT_ROW_ID + GAME_N64_CPAK, "CONTROLLER PAK:") &&
               label_is(OPT_ROW_ID + GAME_N64_EPAK, "EXPANSION PAK:") &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
-          "Game Options < N64 > tab holds Controller Pak and Expansion Pak with ENHANCED tab removed");
+          "Game Options < N64 > tab holds Frag Tag Bug, Controller Pak and Expansion Pak with ENHANCED tab removed");
     check(list_at(GAME_N64_CPAK)->selected == 1 && list_at(GAME_N64_EPAK)->selected == 1,
           "Controller Pak and Expansion Pak default to ON");
     pak_archive_is(enabled);
@@ -3555,7 +3557,7 @@ static void game_tests(void)
     static const struct { int mode, bot, enabled; } cases[] = {
         {0, 0, 0}, {0, 1, 1}, {1, 1, 0}, {2, 1, 0}, {3, 1, 0}, {4, 1, 0},
     };
-    enum { GAME_SKIP_INTRO_ROW = 5, GAME_MOD_ROW = 6, GAME_N64_FRAG_ROW = 4 };
+    enum { GAME_SKIP_INTRO_ROW = 4, GAME_MOD_ROW = 5, GAME_N64_FRAG_ROW = 6 };
     N64cOptions options;
     size_t i;
     int resume_choice;
@@ -3591,8 +3593,8 @@ static void game_tests(void)
               label_is(OPT_ROW_ID + GAME_SKIP_INTRO_ROW, "SKIP INTRO:") &&
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
               row_node(OPT_ROW_ID + 1)->links[1] == on_page(OPT_ROW_ID + 2) &&
-              row_node(OPT_ROW_ID + 2)->links[1] == on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW) &&
-              row_node(OPT_ROW_ID + GAME_N64_FRAG_ROW)->links[1] == on_page(80),
+              row_node(OPT_ROW_ID + 2)->links[1] == on_page(80) &&
+              !(on_page(OPT_ROW_ID + GAME_N64_FRAG_ROW)->flags & NODE_VISIBLE),
           "page 20005 builds Match, General, and N64 rows with inapplicable BOT CONFIGURATION hidden");
     check(list_at(0)->widget.count == 3 && list_at(0)->selected == 1 && !strcmp(list_at(0)->widget.entries[0], "OFF") &&
               !strcmp(list_at(0)->widget.entries[1], "RED") && !strcmp(list_at(0)->widget.entries[2], "GREEN") &&
@@ -3733,7 +3735,7 @@ static void game_layout_tests(void)
                       on_page(78)->h == panel->h,
                   "the gradient and repeating stripes fill the centered Game Options panel");
             if (!missing_carts && !language) {
-                step(list_at(4), 1); /* LANGUAGE: in k_game_locale_rows */
+                step(list_at(5), 1); /* LANGUAGE: in k_game_locale_rows */
                 n64c_menu_take(&options);
                 frame();
                 check(caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
@@ -3814,12 +3816,12 @@ static void language_row_tests(void)
         n64c_options_default(&options);
         n64c_menu_configure(&options, 0, &caps);
         open_page(OPT_PAGE_GAME);
-        const int listed = label_is(OPT_ROW_ID + 6, "LANGUAGE:");
+        const int listed = label_is(OPT_ROW_ID + 5, "LANGUAGE:");
         check(listed == (count > 0), "the language row shows with a language found and only then");
         if (count) {
-            check(list_at(6)->widget.count == (int)count && !strcmp(list_at(6)->widget.entries[0], "ENGLISH") &&
-                      (count < 2 || !strcmp(list_at(6)->widget.entries[1], "FRANCAIS")) &&
-                      (count < 3 || !strcmp(list_at(6)->widget.entries[2], "ITALIANO")),
+            check(list_at(5)->widget.count == (int)count && !strcmp(list_at(5)->widget.entries[0], "ENGLISH") &&
+                      (count < 2 || !strcmp(list_at(5)->widget.entries[1], "FRANCAIS")) &&
+                      (count < 3 || !strcmp(list_at(5)->widget.entries[2], "ITALIANO")),
                   "the language row lists each language found, English first");
         }
         close_page(OPT_PAGE_GAME);
@@ -3840,8 +3842,8 @@ static void language_row_tests(void)
     n64c_options_default(&options);
     n64c_menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
-    check(label_is(OPT_ROW_ID + 6, "LANGUAGE:") && list_at(6)->widget.count == 4 &&
-              !strcmp(list_at(6)->widget.entries[2], "PORTUGUES") && !strcmp(list_at(6)->widget.entries[3], "KLINGON"),
+    check(label_is(OPT_ROW_ID + 5, "LANGUAGE:") && list_at(5)->widget.count == 4 &&
+              !strcmp(list_at(5)->widget.entries[2], "PORTUGUES") && !strcmp(list_at(5)->widget.entries[3], "KLINGON"),
           "a mod's languages join the language row under their own names");
     close_page(OPT_PAGE_GAME);
     check(n64c_language_index("pt-BR") == 2 && !strcmp(n64c_language_code(3), "tlh"),
@@ -3855,10 +3857,133 @@ static void language_row_tests(void)
     n64c_censored_models_set(N64C_CENSORED_HIDDEN);
 }
 
+/* The languages a Europe (Multi) install extracts: English, French and Italian from the archive, Spanish from the
+ * overlay (packaging/native/inst_i18n.c), in the order the Language row lists them. */
+static const char *const k_extracted_codes[] = {"en", "fr", "it", "es"};
+static const char *const k_extracted_names[] = {"ENGLISH", "FRANCAIS", "ITALIANO", "ESPANOL"};
+
+static bool extracted_translation(const void *context, const char *language, int string_id, const char *key,
+                                  N64cTranslatedString *out)
+{
+    (void)context;
+    (void)string_id;
+    const char *text = !key || strcmp(key, "PRESS ANY BUTTON") ? NULL :
+                       !strcmp(language, "fr") ? "APPUYEZ SUR UN BOUTON" :
+                       !strcmp(language, "it") ? "PREMI UN BOTTONE" :
+                       !strcmp(language, "es") ? "PULSE CUALQUIER BOTON" : NULL;
+    if (!text) return false;
+    out->text = text;
+    return true;
+}
+
+/* Options -> Game Options -> General -> Language lists ESPANOL after ITALIANO, selecting it commits through the host,
+ * and the menu's text follows each choice live, English again included. */
+static void spanish_language_tests(void)
+{
+    enum { LANGUAGE_ROW = 5 };
+    const N64cPresentationCaps caps = {0};
+    N64cOptions options;
+
+    n64c_frontend_cart_set("us");
+    n64c_frontend_translation_set(extracted_translation, NULL);
+    n64c_languages_set(k_extracted_codes, k_extracted_names, 4);
+    n64c_options_default(&options);
+    n64c_menu_configure(&options, 0, &caps);
+    open_page(OPT_PAGE_GAME);
+    check(n64c_language_count() == 4 && !n64c_language_labels[4] && !strcmp(n64c_language_code(3), "es") &&
+              n64c_language_index("es") == 3 && n64c_language_index("fr") == 1,
+          "the four extracted languages are the menu's languages and Spanish is the fourth");
+    check(label_is(OPT_ROW_ID + LANGUAGE_ROW, "LANGUAGE:") && list_at(LANGUAGE_ROW)->widget.count == 4 &&
+              !strcmp(list_at(LANGUAGE_ROW)->widget.entries[0], "ENGLISH") &&
+              !strcmp(list_at(LANGUAGE_ROW)->widget.entries[1], "FRANCAIS") &&
+              !strcmp(list_at(LANGUAGE_ROW)->widget.entries[2], "ITALIANO") &&
+              !strcmp(list_at(LANGUAGE_ROW)->widget.entries[3], "ESPANOL") &&
+              list_at(LANGUAGE_ROW)->selected == 0 && !disabled(LANGUAGE_ROW),
+          "Game Options General lists ENGLISH, FRANCAIS, ITALIANO and ESPANOL in the Language row");
+    check(!strcmp(n64c_language_current(), "en") && !strcmp(n64c_frontend_any_button_prompt(), "PRESS ANY BUTTON"),
+          "the menu starts in English");
+
+    static const struct { int choice; const char *code, *prompt; } picks[] = {
+        {3, "es", "PULSE CUALQUIER BOTON"}, {1, "fr", "APPUYEZ SUR UN BOUTON"}, {2, "it", "PREMI UN BOTTONE"},
+        {0, "en", "PRESS ANY BUTTON"}, {3, "es", "PULSE CUALQUIER BOTON"},
+    };
+    for (size_t i = 0; i < sizeof picks / sizeof picks[0]; ++i) {
+        player_moves(list_at(LANGUAGE_ROW), picks[i].choice);
+        frame();
+        check(n64c_native_menu_take(&options) == N64C_DO_LANGUAGE && options.language == picks[i].choice &&
+                  host.stored.language == picks[i].choice,
+              "choosing a language commits through the host");
+        n64c_menu_configure(&options, 0, &caps);
+        check(!strcmp(n64c_language_current(), picks[i].code) &&
+                  !strcmp(n64c_frontend_any_button_prompt(), picks[i].prompt) &&
+                  list_at(LANGUAGE_ROW)->selected == picks[i].choice,
+              "the menu text follows the chosen language live and the row keeps the choice");
+    }
+    close_page(OPT_PAGE_GAME);
+
+    /* A saved Spanish choice opens the page on ESPANOL, and a Spanish tag a pack lacks is English's. */
+    options.language = n64c_language_index("es");
+    n64c_menu_configure(&options, 0, &caps);
+    open_page(OPT_PAGE_GAME);
+    check(list_at(LANGUAGE_ROW)->selected == 3 && !strcmp(n64c_language_current(), "es"),
+          "a saved Spanish choice opens the Language row on ESPANOL");
+    close_page(OPT_PAGE_GAME);
+    n64c_languages_set(k_extracted_codes, k_extracted_names, 3);
+    check(n64c_language_index("es") == 0 && n64c_language_count() == 3,
+          "an install without Spanish reads a saved Spanish tag as English");
+
+    n64c_languages_set(NULL, NULL, 0);
+    n64c_frontend_translation_set(NULL, NULL);
+    n64c_frontend_cart_set("");
+}
+
+/* With every optional row present, each row lives in exactly one tab: the four N64 rows in section 2, MATCH and
+ * GENERAL keeping their own. */
+static void game_section_membership_tests(void)
+{
+    enum { ROWS = 12 };
+    static const char *const captions[ROWS] = {
+        "BLOOD COLOR:", "2 PLAYER LAYOUT:", "3 PLAYER LAYOUT:", "BOT CONFIGURATION", "SKIP INTRO:", "LANGUAGE:",
+        "BASE VERSION:", "MOD PACK:", "FRAG TAG BUG:", "CENSORED MODELS:", "CONTROLLER PAK:", "EXPANSION PAK:",
+    };
+    static const int section_of[ROWS] = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2};
+    static const char *const ids[] = {"us-rev1", "us", "de"};
+    static const char *const labels[] = {"USA V1.1", "USA", "GERMANY"};
+    const N64cPresentationCaps caps = {0};
+    N64cOptions options;
+
+    test_languages(3);
+    n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
+    n64c_base_versions_set(ids, labels, 3, 1);
+    n64c_frag_tag_fix_set(1);
+    n64c_options_default(&options);
+    n64c_menu_configure(&options, 0, &caps);
+    bot_seats[7] = 1;
+    controller_mode = 0;
+    open_page(OPT_PAGE_GAME);
+    for (int section = 0; section < 3; ++section) {
+        for (int row = 0; row < ROWS; ++row) {
+            const int expect = section_of[row] == section;
+            check(label_is(OPT_ROW_ID + row, captions[row]) ||
+                      (row == 3 && !strcmp(captions[row], "BOT CONFIGURATION")),
+                  "every Game Options row keeps its place in the page");
+            check(!!(on_page(OPT_ROW_ID + row)->flags & NODE_VISIBLE) == expect,
+                  "a Game Options row shows in its own tab and in no other");
+        }
+        focused = SECTION_ROW;
+        send(owner, NativeOptions_PageData(owner), EVENT_RIGHT);
+    }
+    close_page(OPT_PAGE_GAME);
+    bot_seats[7] = 0;
+    n64c_languages_set(NULL, NULL, 0);
+    n64c_censored_models_set(N64C_CENSORED_HIDDEN);
+    run_cart("us");
+}
+
 /* The base version row lists the carts present, saves a choice through the host and is gone with one cart. */
 static void base_version_tests(void)
 {
-    enum { GAME_BASE_VERSION_ROW = 6 };
+    enum { GAME_BASE_VERSION_ROW = 5 };
     static const char *const ids[] = {"us-rev1", "us", "de"};
     static const char *const labels[] = {"USA V1.1", "USA", "GERMANY"};
     const N64cPresentationCaps caps = {0};
@@ -3891,16 +4016,16 @@ static void base_version_tests(void)
     n64c_options_default(&options);
     n64c_menu_configure(&options, 0, &caps);
     open_page(OPT_PAGE_GAME);
-    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 1, "CENSORED MODELS:") &&
-              disabled(GAME_BASE_VERSION_ROW + 1) && list_at(GAME_BASE_VERSION_ROW + 1)->selected == 1,
+    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 3, "CENSORED MODELS:") &&
+              disabled(GAME_BASE_VERSION_ROW + 3) && list_at(GAME_BASE_VERSION_ROW + 3)->selected == 1,
           "with the de cart as the base the censored models row shows on and locked");
     close_page(OPT_PAGE_GAME);
 
     n64c_censored_models_set(N64C_CENSORED_AVAILABLE);
     n64c_base_versions_set(ids, labels, 1, 0);
     open_page(OPT_PAGE_GAME);
-    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW, "CENSORED MODELS:") &&
-              !disabled(GAME_BASE_VERSION_ROW),
+    check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 2, "CENSORED MODELS:") &&
+              !disabled(GAME_BASE_VERSION_ROW + 2),
           "one cart offers no Base Version row and the censored models row is editable beside a de cart");
     close_page(OPT_PAGE_GAME);
     n64c_censored_models_set(N64C_CENSORED_HIDDEN);
@@ -7461,6 +7586,8 @@ int main(void)
     game_layout_tests();
     frontend_mark_tests();
     language_row_tests();
+    spanish_language_tests();
+    game_section_membership_tests();
     base_version_tests();
     main_menu_tests();
     canonical_back_tests();

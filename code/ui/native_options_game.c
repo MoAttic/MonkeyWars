@@ -171,8 +171,10 @@ static void three_player_write(N64cOptions *options, int value)
      .what = N64C_DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = N64C_GAME_TWO_PLAYER_LAYOUT}, \
     {.kind = ROW_LIST, .section = 0, .caption = "3 PLAYER LAYOUT:", .values = k_three_player_layouts, \
      .what = N64C_DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
-    {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}, \
-    {.kind = ROW_LIST, .section = 0, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
+    {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}
+
+#define GAME_FRAG_OPTION \
+    {.kind = ROW_LIST, .section = 2, .caption = "FRAG TAG BUG:", .values = k_toggles, .what = N64C_DO_FRAG_TAG_BUG, \
      .read = frag_tag_bug_read, .write = frag_tag_bug_write}
 
 #define GAME_SKIP_INTRO_OPTION \
@@ -180,7 +182,7 @@ static void three_player_write(N64cOptions *options, int value)
      .read = skip_intro_read, .write = skip_intro_write}
 
 #define GAME_CENSORED_OPTION \
-    {.kind = ROW_LIST, .section = 1, .caption = "CENSORED MODELS:", .values = k_toggles, .what = N64C_DO_CENSORED_MODELS, \
+    {.kind = ROW_LIST, .section = 2, .caption = "CENSORED MODELS:", .values = k_toggles, .what = N64C_DO_CENSORED_MODELS, \
      .read = censored_models_read, .write = censored_models_write}
 
 /* The base version the next start runs, among the carts present (n64c_base_versions_set). */
@@ -199,24 +201,28 @@ static void three_player_write(N64cOptions *options, int value)
     {.kind = ROW_PAK, .section = 2, .caption = "CONTROLLER PAK:", .values = k_toggles, .what = N64C_PAK_CONTROLLER}, \
     {.kind = ROW_PAK, .section = 2, .caption = "EXPANSION PAK:", .values = k_toggles, .what = N64C_PAK_EXPANSION}
 
+/* MATCH is section 0, GENERAL section 1, and the N64 tab section 2: Frag Tag Bug, the optional Censored Models, then
+ * the two Paks. */
 static const OptRow k_game_rows[] = {
-    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_cart_rows[] = {
-    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_CENSORED_OPTION, GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION, GAME_CENSORED_OPTION,
+    GAME_N64_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_cart_base_rows[] = {
-    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_BASE_VERSION_OPTION, GAME_CENSORED_OPTION,
-    GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_BASE_VERSION_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION,
+    GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_locale_rows[] = {
-    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_LANGUAGE_OPTION,
-    GAME_CENSORED_OPTION, GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_LANGUAGE_OPTION, GAME_MOD_OPTION, GAME_FRAG_OPTION,
+    GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
 };
 static const OptRow k_game_locale_base_rows[] = {
-    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_LANGUAGE_OPTION, GAME_BASE_VERSION_OPTION,
-    GAME_CENSORED_OPTION, GAME_MOD_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
+    GAME_MATCH_ROWS, GAME_SKIP_INTRO_OPTION, GAME_LANGUAGE_OPTION, GAME_BASE_VERSION_OPTION, GAME_MOD_OPTION,
+    GAME_FRAG_OPTION, GAME_CENSORED_OPTION, GAME_N64_ROWS, {.kind = ROW_BACK}
 };
+#undef GAME_FRAG_OPTION
 #undef GAME_BASE_VERSION_OPTION
 #undef GAME_LANGUAGE_OPTION
 #undef GAME_MATCH_ROWS

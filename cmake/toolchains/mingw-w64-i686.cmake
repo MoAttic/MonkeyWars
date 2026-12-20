@@ -24,8 +24,10 @@ set(CMAKE_FIND_ROOT_PATH /usr/${RAGE_MINGW_TRIPLE})
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
-set(CMAKE_C_FLAGS_INIT "-static-libgcc ${rage_mingw_flags}")
-set(CMAKE_CXX_FLAGS_INIT "-static-libgcc -static-libstdc++ ${rage_mingw_flags}")
+# -Qunused-arguments: Clang 23 reports the link-only flags below on compile-only commands, and a dependency's -Werror
+# would turn that into an error.
+set(CMAKE_C_FLAGS_INIT "-Qunused-arguments -static-libgcc ${rage_mingw_flags}")
+set(CMAKE_CXX_FLAGS_INIT "-Qunused-arguments -static-libgcc -static-libstdc++ ${rage_mingw_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -static-libgcc")
 # Console programs (n64lint, tests) run under wine when it is installed.
 if(EXISTS /usr/lib/wine/wine64)

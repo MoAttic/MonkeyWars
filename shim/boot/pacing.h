@@ -32,8 +32,29 @@ static inline double n64c_audio_nominal_ratio(void)
  * n * 1e9 * DEN / (NUM * speed). */
 static inline uint64_t n64c_vi_elapsed_ns(uint64_t n,uint32_t speed)
 {
-    /* In 128 bits: n * 1e9 * DEN passes 64 bits after 1.8e7 VIs (about 83 hours of play). */
-    return (uint64_t)((unsigned __int128)n*1000000000ull*OS_VI_NTSC_HZ_DEN/((unsigned __int128)OS_VI_NTSC_HZ_NUM*speed));
+    /* n * 1e9 * DEN passes 64 bits after 1.8e7 VIs (about 83 hours of play), so it is divided exactly without 64-bit
+     * overflow: whole quotient first, then the remainder's share by binary long division (32-bit targets have no
+     * 128-bit integer). */
+    const uint64_t a=1000000000ull*OS_VI_NTSC_HZ_DEN;
+    const uint64_t d=(uint64_t)OS_VI_NTSC_HZ_NUM*speed;
+    uint64_t q=n/d;
+    uint64_t rem=n%d;
+    uint64_t part=0;
+    uint64_t acc=0;
+    int bit;
+    for(bit=63;bit>=0;bit--)
+    {
+        part<<=1;
+        acc<<=1;
+        if((a>>bit)&1u)
+            acc+=rem;
+        while(acc>=d)
+        {
+            acc-=d;
+            part++;
+        }
+    }
+    return q*a+part;
 }
 
 /* The VI rate as a whole number of pictures a second at the given speed (speed >= 1): 60 at speed 1, 59.94 rounded. */

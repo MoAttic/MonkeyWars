@@ -171,7 +171,8 @@ struct N64cNativePresent {
 
 static double wall_seconds(void) {
     struct timespec ts;
-    if (timespec_get(&ts, TIME_UTC) == TIME_UTC)
+    /* clock_gettime, not timespec_get: bionic declares that from API 29 (the floor is API 26) and mingw-w64 has none. */
+    if (clock_gettime(CLOCK_REALTIME, &ts) == 0)
         return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
     return 0.0;
 }

@@ -287,7 +287,7 @@ bool n64c_native_list_walk(const uintptr_t *root, N64cList *out) {
     free((void *)stack);
     if (print_now) {
         fprintf(stderr, "native-foreign: walk %lu foreign %zu rasterizing %lu state %zu (depth fills %lu) host markers %lu ops:",
-                walks + 1, out->foreign, raster, out->foreign - raster, depth_fills, host_markers);
+                walks + 1, out->foreign, raster, (size_t)(out->foreign - raster), depth_fills, host_markers);
         for (unsigned i = 0; i < 256; ++i)
             if (ops[i])
                 fprintf(stderr, " %02x=%lu", i, ops[i]);

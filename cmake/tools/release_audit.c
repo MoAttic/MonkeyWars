@@ -232,7 +232,8 @@ static void binary(const char *path, const char *nm, bool pe) {
     if (pid < 0) fail("cannot start nm");
     if (pid == 0) {
         if (dup2(fileno(rows), 1) < 0 || dup2(fileno(errors), 2) < 0) _exit(126);
-        execlp(nm, nm, "--format=posix", "--defined-only", "--", path, (char *)NULL);
+        /* No "--" before the path: llvm-nm 23 rejects it. The audited paths are absolute. */
+        execlp(nm, nm, "--format=posix", "--defined-only", path, (char *)NULL);
         _exit(127);
     }
     int status;

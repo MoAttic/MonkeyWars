@@ -151,29 +151,6 @@ const char *SDL_GetBasePath(void) {
     return program_dir[0] ? program_dir : NULL;
 }
 
-static bool write_bytes_atomic(const char *destination, const void *data, size_t size) {
-    char temporary[INST_PATH + 16];
-    if (snprintf(temporary, sizeof(temporary), "%s.tmp", destination) >= (int)sizeof(temporary))
-        return false;
-    SDL_IOStream *out = SDL_IOFromFile(temporary, "wb");
-    bool ok = out && (size == 0 || SDL_WriteIO(out, data, size) == size);
-    ok = (out ? SDL_CloseIO(out) : false) && ok;
-    ok = ok && SDL_RenamePath(temporary, destination);
-    if (!ok)
-        (void)SDL_RemovePath(temporary);
-    return ok;
-}
-
-static bool copy_asset(const char *name, const char *destination) {
-    size_t size = 0;
-    void *data = SDL_LoadFile(name, &size);
-    if (!data)
-        return false;
-    const bool ok = write_bytes_atomic(destination, data, size);
-    SDL_free(data);
-    return ok;
-}
-
 /* When Shimmy's first-run setup extracted packs into <storage>/game/packs/ (ROMS + <dump_id>/),
  * link <user>/packs to it while keeping player saves, settings, and Controller Paks untouched.
  * Returns true if first-run setup packs are ready. */

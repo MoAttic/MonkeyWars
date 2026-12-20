@@ -710,8 +710,9 @@ static bool core_body(void) {
             shared.counter);
     Sys_Assert(true, "true", __FILE__, __LINE__);
     Sys_Log("rw-iface log line");
-    Sys_Config bad[] = {{"a/b", "t", 64, 64, true}, {"ok", "", 64, 64, true}, {"ok", "t", 0, 64, true},
-                        {"", "t", 64, 64, true}, {"..", "t", 64, 64, true}};
+    Sys_Config bad[] = {{"a/b", "t", 64, 64, true, false}, {"ok", "", 64, 64, true, false},
+                        {"ok", "t", 0, 64, true, false}, {"", "t", 64, 64, true, false},
+                        {"..", "t", 64, 64, true, false}};
     for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i)
         REQUIRE(!Sys_Init(&bad[i]), "Sys_Init accepted invalid config %zu", i);
     REQUIRE(!Sys_Init(NULL), "Sys_Init accepted NULL");

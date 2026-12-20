@@ -52,11 +52,10 @@ void Cinema_ResumeViewport(void)
 }
 
 /* The game's memory: every block is counted, so a page that leaks one shows. */
-static int blocks, allocation_size;
+static int blocks;
 void *Cache_AllocateMemory(s32 size)
 {
     blocks++;
-    allocation_size = size;
     return calloc(1, (size_t)size);
 }
 void Cache_FreeMemory(void *allocation)
@@ -636,11 +635,9 @@ void Widget_SetWidgetFlag08(void *node, int visible)
     if (visible) n->flags |= NODE_VISIBLE;
     else n->flags &= (u16)~NODE_VISIBLE;
 }
-static int focus_sets;
 void Menu_SetFocusedElement(s32 id)
 {
     focused = (s16)id;
-    focus_sets++;
 }
 /* The mock pages do not replace a row with its widget, so the row is the widget. */
 void *Node_FindWidgetByResourceId(void *root, s32 id) { return on_page(id); }

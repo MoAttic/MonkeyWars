@@ -68,7 +68,7 @@ static void test_window_modes(void) {
           "not fullscreen reads as windowed");
     check(Sys_WindowModeOf(true, false) == SYS_WINDOW_BORDERLESS, "fullscreen with no mode reads as borderless");
     check(Sys_WindowModeOf(true, true) == SYS_WINDOW_FULLSCREEN, "fullscreen with a mode reads as fullscreen");
-    /* The three modes keep the order of the options screen (WIN_WINDOWED, N64C_WIN_BORDERLESS, WIN_FULLSCREEN). */
+    /* The three modes keep the order of the options screen (WIN_WINDOWED, UI_WIN_BORDERLESS, WIN_FULLSCREEN). */
     check(SYS_WINDOW_WINDOWED == 0 && SYS_WINDOW_BORDERLESS == 1 && SYS_WINDOW_FULLSCREEN == 2, "mode values");
     Sys_DisplayRequest request = {.mode = SYS_WINDOW_BORDERLESS};
     char error[128];

@@ -185,7 +185,7 @@ int main(void)
     for (u32 i=0;i<16;i++) rom[0xBE0+i]=(u8)(i+1);
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(rom,1,sizeof rom,file)==sizeof rom && fclose(file)==0);
-    N64cConfig config={.rom_path=path};
+    IN_Config config={.rom_path=path};
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
     CHECK(Pack_Register(HEADER,HEADER+0x54,N64C_RES_SWAP32,NULL)==0);

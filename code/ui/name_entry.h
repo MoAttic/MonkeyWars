@@ -13,9 +13,9 @@ extern "C" {
 
 enum {
     NAME_KEY_CHAR,      /* a letter, digit or space, upper case */
-    N64C_NAME_KEY_BACKSPACE, /* drop the character before the cursor */
+    UI_NAME_KEY_BACKSPACE, /* drop the character before the cursor */
     NAME_KEY_CONFIRM,   /* Enter: take the name */
-    N64C_NAME_KEY_CANCEL     /* Escape: leave the name entry */
+    UI_NAME_KEY_CANCEL     /* Escape: leave the name entry */
 };
 
 typedef struct NameKey {

@@ -77,7 +77,7 @@ int main(void)
     memcpy(rom + BASE + 3 * RECORD, damage_bytes, RECORD);
     FILE *file = fopen(path, "wb");
     CHECK(file && fwrite(rom, 1, sizeof rom, file) == sizeof rom && fclose(file) == 0);
-    N64cConfig config = {.rom_path = path};
+    IN_Config config = {.rom_path = path};
     n64c_init(&config);
     osCreateMesgQueue(&queue, messages, 4);
     for (int i = 0; i < 3; i++)

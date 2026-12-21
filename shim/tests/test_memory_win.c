@@ -19,7 +19,7 @@ static int checks;
 static volatile u32 *const pi=(volatile u32 *)(uintptr_t)0xA4600000u;
 static volatile u32 *const vi=(volatile u32 *)(uintptr_t)0xA4400000u;
 /* What the game links (boot/missing.c, boot/frame.c) and the shim names without a weak reference on Windows. */
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     fprintf(stderr,"boot-missing: %s\n",symbol);
     _Exit(78);
@@ -95,7 +95,7 @@ int main(int argc,char **argv)
     for (unsigned i=0;i<sizeof image;i++) image[i]=(u8)i;
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(image,1,sizeof image,file)==sizeof image && fclose(file)==0);
-    N64cConfig console={.rom_path=path};
+    IN_Config console={.rom_path=path};
     N64cMemoryConfig config={.rdram_bytes=0x800000,.rom_bytes=sizeof image};
     n64c_init(&console);
     CHECK(Pack_Register(0x20,0x30,N64C_RES_SWAP32,NULL)==0);

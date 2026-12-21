@@ -401,7 +401,7 @@ bool R_CaptureModelCombineMode(uint32_t mode, R_DrawState *state) {
         for (unsigned channel = 0; channel < 2; ++channel)
             for (unsigned slot = 0; slot < 4; ++slot)
                 state->combine[R_COMBINE_SLOT(cycle, channel, slot)] = input[row[cycle * 8 + channel * 4 + slot]];
-    state->combiner_mode = R_COMBINER_N64;
+    state->combiner_mode = R_COMBINER_GUEST;
     state->two_cycle = true;
     return true;
 }

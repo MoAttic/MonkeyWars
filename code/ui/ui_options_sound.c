@@ -10,8 +10,8 @@
  * topology the host reports), filled when the page opens and refreshed live on hotplug so devices added or removed
  * while the menu is open update immediately. The first entry is AUTO: the system default device. */
 enum { OPT_SOUND_DEVICES_MAX = 9, OPT_SOUND_ENTRY_TEXT = 20 };
-static const char *const k_layout_names[N64C_LAYOUTS + 1] = {"AUTO", "MONO", "STEREO", "5.1", "7.1", NULL};
-static const char *const k_spatial_names[N64C_SPATIALS + 1] = {"OFF", "BINAURAL HRTF", "SURROUND", NULL};
+static const char *const k_layout_names[UI_LAYOUTS + 1] = {"AUTO", "MONO", "STEREO", "5.1", "7.1", NULL};
+static const char *const k_spatial_names[UI_SPATIALS + 1] = {"OFF", "BINAURAL HRTF", "SURROUND", NULL};
 static int s_device_count;
 static char s_device_names[OPT_SOUND_DEVICES_MAX][TOPOLOGY_NAME];
 static char s_device_text[OPT_SOUND_DEVICES_MAX + 1][OPT_SOUND_ENTRY_TEXT];
@@ -69,14 +69,14 @@ static void device_write(MwuiOptions *options, int choice)
 static int layout_read(const MwuiOptions *options)
 {
     const int layout = options->output.speaker_layout;
-    return layout >= 0 && layout < N64C_LAYOUTS ? layout : 0;
+    return layout >= 0 && layout < UI_LAYOUTS ? layout : 0;
 }
 static void layout_write(MwuiOptions *options, int choice) { options->output.speaker_layout = choice; }
 
 static int spatial_read(const MwuiOptions *options)
 {
     const int spatial = options->output.spatial;
-    return spatial >= 0 && spatial < N64C_SPATIALS ? spatial : 0;
+    return spatial >= 0 && spatial < UI_SPATIALS ? spatial : 0;
 }
 static void spatial_write(MwuiOptions *options, int choice) { options->output.spatial = choice; }
 
@@ -92,7 +92,7 @@ const OptRow k_sound_rows[OPT_SOUND_ROWS] = {
     {.kind = ROW_SLIDER, .section = 0, .caption = "MUSIC:", .what = DO_GAME_SETTINGS, .level_max = OPT_VOLUME_MAX,
      .level_read = music_level, .level_write = music_set, .game = GAME_MUSIC_VOLUME},
     {.kind = ROW_SLIDER, .section = 0, .caption = "SOUND:", .what = DO_GAME_SETTINGS, .level_max = OPT_VOLUME_MAX,
-     .level_read = effects_level, .level_write = effects_set, .game = N64C_GAME_SOUND_VOLUME},
+     .level_read = effects_level, .level_write = effects_set, .game = UI_GAME_SOUND_VOLUME},
     {.kind = ROW_OPEN, .section = 0, .caption = "AUDIO OUTPUT >", .opens = OPT_PAGE_SOUND_OUTPUT},
     {.kind = ROW_BACK},
 };

@@ -218,7 +218,7 @@ void S_GameHeapClose(void) {}
 
 static void start_effect(unsigned type, const int32_t *effect)
 {
-    const N64cConfig config = {0};
+    const IN_Config config = {0};
     n64c_init(&config);
     S_AudioPrepare("audio fixture", 0x28BB00);
     S_AudioStartWorker(1, type, effect, 10);
@@ -442,7 +442,7 @@ static void test_output_control(void)
 static void test_muted_recovery_and_hotplug(void)
 {
     float pcm[BLOCK * 2];
-    const N64cConfig config = {0};
+    const IN_Config config = {0};
 
     /* 1. Launch with open failure -> muted -> Sound Options selection opens device and clears warning. */
     fail_next_open = true;

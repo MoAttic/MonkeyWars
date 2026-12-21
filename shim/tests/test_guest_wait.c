@@ -32,7 +32,7 @@ static long long wall_ns(void)
 }
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     OSMesg tag;
     n64c_init(&cfg);
     osCreateMesgQueue(&queue, slots, 8);

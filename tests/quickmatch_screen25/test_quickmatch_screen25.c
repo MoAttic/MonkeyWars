@@ -136,7 +136,7 @@ void Random_SetSelectedStage(s32 kind, s32 arena)
     note("stage");
 }
 static int boot_stops;
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     (void)symbol;
     ++boot_stops;

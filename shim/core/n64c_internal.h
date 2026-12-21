@@ -43,6 +43,6 @@ int Pack_SeedWindow(void *destination,u32 bytes);
 int Pack_Dma(u32 address,void *destination,u32 bytes); /* a guest DMA: native_pi_read + run-on layout check */
 void Pack_Close(void);
 /* in_cont.c */
-void IN_ContReset(const N64cConfig *cfg);
-void n64c_cont_close(void);
+void IN_ContReset(const IN_Config *cfg);
+void in_cont_close(void);
 #endif

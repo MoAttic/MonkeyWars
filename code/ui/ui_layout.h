@@ -2,7 +2,7 @@
 /* Unified menu Container placement and procedural Rev 4 shader textures (MonkeyWarsMenuAspectScaling Rev 4).
  *
  * Pure C, no SDL, no GL, no file reads, no magic pixel tables: every screen layout flows from container_solve,
- * every shade flows from n64c_shade_*, and every cartridge proportion comes from design.h. Both 2D menu items
+ * every shade flows from the shade constants, and every cartridge proportion comes from design.h. Both 2D menu items
  * and 3D preview bays share the exact same solved console/rail/glass/bay geometry at every resolution and aspect
  * (4:3, 16:9, 21:9, 64:9, 9:32 portrait, 8K, 100K) and every frame rate.
  *
@@ -72,7 +72,7 @@ enum {
 /* Solved target pixel rects [x0, y0, x1, y1] derived from ContainerLayout. */
 typedef struct {
     bool active;
-    int screen_kind; /* N64C_SCREEN_CONTAINER_* */
+    int screen_kind; /* UI_SCREEN_CONTAINER_* */
     float target_w, target_h;
     ContainerLayout container;
     float console[4];
@@ -123,7 +123,7 @@ void UI_LayoutSetSources(MenuLayout *layout, const float left[4], const float ri
 bool UI_LayoutUncutRect(float rect[4], float s, float t, float step_s, float step_t, float tex_w, float tex_h);
 
 /* Places a rectangle [x0, y0, x1, y1] (in reference space ref_w by ref_h) inside the solved Container layout.
- *   role   N64C_MENU_ROLE_* (ROCK goes strictly into layout->glass with aspect-preserving cover UVs;
+ *   role   MENU_ROLE_* (ROCK goes strictly into layout->glass with aspect-preserving cover UVs;
  *          RAIL_LEFT / RAIL_RIGHT go into layout->left_rail / right_rail on landscape and hide on portrait;
  *          GLASS_PANEL strips take the glass map, straddling a rail edge as the cartridge drew them).
  *   On landscape an item over the left or right rail art takes that rail's map, an item that spans the whole glass is

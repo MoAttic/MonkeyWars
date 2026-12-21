@@ -463,7 +463,7 @@ static void test_source_invariants(const char *repo_root) {
           strstr(adapter, "shimmy_crash_helper_main(") != NULL);
     CHECK(strstr(adapter, ".build_commit = config->build_commit") != NULL);
     check_absent(adapter, "N64cDebug", "code/sys/sys_crash.c");
-    check_absent(adapter, "n64c_debug_env", "code/sys/sys_crash.c");
+    check_absent(adapter, "dbg_env", "code/sys/sys_crash.c");
     check_absent(adapter, "shimmy_crash_capture_backtrace(", "code/sys/sys_crash.c");
     check_absent(adapter, "shimmy_crash_collect_modules(", "code/sys/sys_crash.c");
     free(adapter);

@@ -3,7 +3,7 @@
 
 #include <stdlib.h>
 
-const char *n64c_debug_env(NativeDebugSwitch option)
+const char *dbg_env(NativeDebugSwitch option)
 {
 #ifdef RAGE_DEBUG_SWITCHES
     static const char *const names[] = {
@@ -11,8 +11,8 @@ const char *n64c_debug_env(NativeDebugSwitch option)
         [NativeDebugCalls] = "N64C_CALLS",
         [NativeDebugCallsFirst] = "NATIVE_CALLS_FIRST",
         [NativeDebugCallsPolls] = "NATIVE_CALLS_POLLS",
-        [N64cDebugCrashHang] = "RAGE_CRASH_HANG",
-        [N64cDebugFaultFrame] = "N64C_FAULT_FRAME",
+        [DBG_CrashHang] = "RAGE_CRASH_HANG",
+        [DBG_FaultFrame] = "N64C_FAULT_FRAME",
         [NativeDebugFirstGfxDl] = "N64C_FIRST_GFX_DL",
         [NativeDebugFpsTrace] = "N64C_FPS_TRACE",
         [NativeDebugFpsUnlock] = "N64C_FPS_UNLOCK",

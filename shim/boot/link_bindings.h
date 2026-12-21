@@ -583,12 +583,12 @@ static int generate_bindings(char **args) {
         fail("cannot open output streams", out);
     addresses(ld);
     fputs("/* Generated explicit bindings; no original game code. */\n#include \"boot.h\"\nextern "
-          "long long n64c_boot_missing(const char *);\n",
+          "long long dbg_boot_missing(const char *);\n",
           c);
     Json *stops = member(project, "stops");
     each(i, stops) {
         const char *s = keyof(stops, i);
-        fprintf(c, "long long %s(void) { return n64c_boot_missing(\"%s\"); }\n", s, s);
+        fprintf(c, "long long %s(void) { return dbg_boot_missing(\"%s\"); }\n", s, s);
     }
     const char *entry = symbol_name(str(member(project, "entry")));
     fprintf(c, "extern int %s(void);\nint n64c_boot_entry(void) { return %s(); }\n", entry, entry);

@@ -18,7 +18,7 @@
 static int checks;
 #define CHECK(value) do { checks++; if (!(value)) { fprintf(stderr,"FAIL kseg_win:%d: %s\n",__LINE__,#value); fflush(stderr); _Exit(1); } } while (0)
 /* What the game links (boot/missing.c, boot/frame.c) and the shim names without a weak reference on Windows. */
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     fprintf(stderr,"boot-missing: %s\n",symbol);
     fflush(stderr);
@@ -121,7 +121,7 @@ int main(int argc,char **argv)
     if (!launched_here) {
         FILE *file=fopen(path,"wb");
         CHECK(file && fwrite(image,1,sizeof image,file)==sizeof image && fclose(file)==0);
-        N64cConfig console={.rom_path=path};
+        IN_Config console={.rom_path=path};
         n64c_init(&console);
         direct();
         printf("kseg_win direct: %d checks\n",checks);
@@ -135,7 +135,7 @@ int main(int argc,char **argv)
     }
     /* The game's main calls it again after the program's entry: the program carries on and the windows stay held. */
     CHECK(n64c_host_process_start(argc,argv)==-1);
-    N64cConfig console={.rom_path=path};
+    IN_Config console={.rom_path=path};
     n64c_init(&console);
     launched();
     printf("kseg_win launched: %d checks\n",checks);

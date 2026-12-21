@@ -197,7 +197,7 @@ int main(void)
         CHECK(fwrite(zeros, 1, sizeof zeros, rom) == sizeof zeros);
         fclose(rom);
     }
-    N64cConfig cfg = {.rom_path = rom_path};
+    IN_Config cfg = {.rom_path = rom_path};
     n64c_init(&cfg);
     CHECK(n64c_memory_open(&(N64cMemoryConfig){.rdram_bytes = 0x400000u, .rom_bytes = 4096u}));
     const u32 ram_bytes = n64c_memory_ram_size();

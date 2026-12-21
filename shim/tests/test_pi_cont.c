@@ -33,7 +33,7 @@ int main(void)
     FILE *f = fopen(rom, "wb");
     fwrite(image, 1, sizeof image, f);
     fclose(f);
-    N64cConfig cfg = {.rom_path = rom, .eeprom_path = ee, .pak_path = NULL};
+    IN_Config cfg = {.rom_path = rom, .eeprom_path = ee, .pak_path = NULL};
     n64c_init(&cfg);
     Pack_Register(0x00, 0x10, N64C_RES_RAW, NULL);
     Pack_Register(0x10, 0x20, N64C_RES_SWAP16, NULL);
@@ -73,16 +73,16 @@ int main(void)
     u8 bits = 0;
     OSContStatus st[MAXCONTROLLERS];
     IN_PadState pad[MAXCONTROLLERS];
-    CHECK(n64c_cont_init(&mq, &bits, st) == 0 && bits == 1 && st[0].errno_ == 0 && st[1].errno_ == CONT_ERR_NO_CONTROLLER);
+    CHECK(in_cont_init(&mq, &bits, st) == 0 && bits == 1 && st[0].errno_ == 0 && st[1].errno_ == CONT_ERR_NO_CONTROLLER);
     CHECK(st[0].status == CONT_CARD_PULL); /* no Pak: the oracle's status packet answers 2 (pp-1p-match poll 1 g_controllerQueryStatus 00050200) */
     while (osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == 0) {} /* the DMA completions above were not collected */
     osSetEventMesg(OS_EVENT_SI, &mq, (OSMesg){.data32 = 1});
-    CHECK(n64c_cont_start_read_data(&mq) == 0);
+    CHECK(in_cont_start_read_data(&mq) == 0);
     CHECK(osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == -1); /* the exchange is still on the bus: no answer yet */
     n64c_clock_advance_to(n64c_clock_now() + 1000000);
     CHECK(osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == 0 && m.data32 == 1); /* the SI interrupt is the answer */
-    n64c_cont_get_read_data(pad);
-    CHECK(n64c_cont_start_query(&mq) == 0 && osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == -1); /* a query is an exchange too */
+    in_cont_get_read_data(pad);
+    CHECK(in_cont_start_query(&mq) == 0 && osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == -1); /* a query is an exchange too */
     n64c_clock_advance_to(n64c_clock_now() + 1000000);
     CHECK(osRecvMesg(&mq, &m, OS_MESG_NOBLOCK) == 0 && mq.validCount == 0);
     CHECK(pad[0].button == 0x8000 && pad[0].stick_x == -5 && pad[0].stick_y == 7 && pad[1].errno_ == CONT_ERR_NO_CONTROLLER);
@@ -102,7 +102,7 @@ int main(void)
     osCreateMesgQueue(&mq, buf, 4);
     u8 b32[32], r32[32];
     for (int i = 0; i < 32; i++) b32[i] = (u8)(i * 3);
-    CHECK(n64c_cont_init(&mq, &bits, st) == 0 && (st[0].status & CONT_CARD_ON));
+    CHECK(in_cont_init(&mq, &bits, st) == 0 && (st[0].status & CONT_CARD_ON));
     CHECK(IN_PakWrite(&mq, 0, 5, b32) == 0 && IN_PakRead(&mq, 0, 5, r32) == 0 && memcmp(b32, r32, 32) == 0);
     n64c_shutdown();
     n64c_init(&cfg); /* persists across runs */

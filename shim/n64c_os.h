@@ -243,11 +243,11 @@ typedef struct IN_PadState {
     s8 stick_x, stick_y;
     u8 errno_;
 } IN_PadState;
-s32 n64c_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status);
-s32 n64c_cont_start_query(OSMesgQueue *mq);
-void n64c_cont_get_query(OSContStatus *status);
-s32 n64c_cont_start_read_data(OSMesgQueue *mq);
-void n64c_cont_get_read_data(IN_PadState *pad);
+s32 in_cont_init(OSMesgQueue *mq, u8 *bitpattern, OSContStatus *status);
+s32 in_cont_start_query(OSMesgQueue *mq);
+void in_cont_get_query(OSContStatus *status);
+s32 in_cont_start_read_data(OSMesgQueue *mq);
+void in_cont_get_read_data(IN_PadState *pad);
 s32 IN_EepromProbe(void);
 s32 IN_EepromRead(u8 block, u8 *buf, int n);
 s32 IN_EepromWrite(u8 block, u8 *buf, int n);
@@ -407,13 +407,13 @@ s32 __osSiRawStartDma(s32 direction,void *dram);
 void osSpTaskLoad(OSTask *t);
 void osSpTaskStartGo(OSTask *t);
 /* host driver (n64compat_glue.c) */
-typedef struct N64cConfig {
+typedef struct IN_Config {
     const char *rom_path;     /* big-endian .z64 */
     const char *eeprom_path;  /* NULL: no EEPROM */
     const char *pak_path;     /* NULL: no Controller Pak (matches the oracle) */
     int eeprom_16k;
-} N64cConfig;
-void n64c_init(const N64cConfig *cfg);
+} IN_Config;
+void n64c_init(const IN_Config *cfg);
 void n64c_shutdown(void);
 /* Run one video retrace: advance virtual time, fire timers, deliver VI/event messages, step guest threads until
  * all are blocked, then present. Returns the number of guest threads still alive. */

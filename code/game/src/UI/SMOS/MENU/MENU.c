@@ -431,7 +431,7 @@ static void route_pointer(void *context, s32 event, s32 pressed)
     const MenuPointerTarget *target = context;
     if (!pointer_target_current(target)) return;
     s32 control = pressed;
-    s32 magnitude = pressed ? (event == N64C_MENU_LEFT || event == MENU_DOWN ? -10000 : 10000) : 0;
+    s32 magnitude = pressed ? (event == UI_MENU_LEFT || event == MENU_DOWN ? -10000 : 10000) : 0;
     if (event == MENU_CONFIRM || event == MENU_BACK) {
         enum { CONTROL_A = 11, CONTROL_B = 12, EVENT_BUTTON_RELEASE = 11 };
         control = event == MENU_CONFIRM ? CONTROL_A : CONTROL_B;
@@ -529,7 +529,7 @@ static void equipment_pointer(MenuPointerTarget *target, enum PointerAction acti
     if (player->selection != pointerSlot) Equip_SelectEquipmentColumn(0, pointerSlot);
     if (action == POINTER_CONFIRM) {
         pointer_press(target, pointerSlot == 5 ? MENU_CONFIRM :
-                      (pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT));
+                      (pointerHitX < 0.5f ? UI_MENU_LEFT : MENU_RIGHT));
     } else {
         const s32 direction = UI_PointerDirection(action, POINTER_HORIZONTAL);
         if (direction) pointer_press(target, direction);
@@ -564,9 +564,9 @@ static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
     if (pointerRole == POINTER_BOT_RANK || UI_Options_IsTabBotParent(Menu_GetPreviousScreenOwner(0))) {
         pointer_shortcut(target, 0);
     } else if (action == POINTER_CONFIRM) {
-        pointer_press(target, pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT);
+        pointer_press(target, pointerHitX < 0.5f ? UI_MENU_LEFT : MENU_RIGHT);
     } else {
-        pointer_press(target, UI_PointerDelta(action) > 0 ? MENU_RIGHT : N64C_MENU_LEFT);
+        pointer_press(target, UI_PointerDelta(action) > 0 ? MENU_RIGHT : UI_MENU_LEFT);
     }
 }
 

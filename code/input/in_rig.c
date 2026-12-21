@@ -78,7 +78,7 @@ static void vpad_load_script(const char *path)
 
 void IN_RigStart(void)
 {
-    const char *virt = n64c_debug_env(IN_DebugVirtualPads), *script = n64c_debug_env(IN_DebugVpadScript);
+    const char *virt = dbg_env(IN_DebugVirtualPads), *script = dbg_env(IN_DebugVpadScript);
     if (virt && atoi(virt) > 0) vpad_attach(atoi(virt));
     if (script && *script) vpad_load_script(script);
 }
@@ -109,7 +109,7 @@ int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, in
 {
     if (key_script_state == 0) {
         key_script_state = -1;
-        const char *path = n64c_debug_env(IN_DebugKeyScript);
+        const char *path = dbg_env(IN_DebugKeyScript);
         FILE *f = path && *path ? fopen(path, "r") : NULL;
         char line[64];
         while (f && key_script_count < IN_RIG_KEYS_MAX && fgets(line, sizeof line, f)) {
@@ -141,7 +141,7 @@ int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, in
 /* The input log (IN_INPUT_LOG): each line prints when the thing it reports changes, or at the event it names. */
 static bool log_on(void)
 {
-    return n64c_debug_env(IN_DebugInputLog) != NULL;
+    return dbg_env(IN_DebugInputLog) != NULL;
 }
 void IN_RigLogPorts(const int *present, SDL_Gamepad *const *pads, int count)
 {

@@ -73,11 +73,11 @@ int rail_plate_patches(int owner, RailPatch *out, int cap) {
         if (n < cap)
             set_patch(&out[n++], RAIL_PATCH_SLOT4_BOX, MWUI_RAIL_LEFT, k_slot4);
         if (n < cap)
-            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_TOP, MWUI_RAIL_LEFT, k_outline_top);
+            set_patch(&out[n++], UI_RAIL_PATCH_OUTLINE_TOP, MWUI_RAIL_LEFT, k_outline_top);
         if (n < cap)
             set_patch(&out[n++], RAIL_PATCH_OUTLINE_RIGHT, MWUI_RAIL_LEFT, k_outline_right);
         if (n < cap)
-            set_patch(&out[n++], N64C_RAIL_PATCH_OUTLINE_BOTTOM, MWUI_RAIL_LEFT, k_outline_bottom);
+            set_patch(&out[n++], UI_RAIL_PATCH_OUTLINE_BOTTOM, MWUI_RAIL_LEFT, k_outline_bottom);
     }
     return n;
 }

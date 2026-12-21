@@ -45,7 +45,7 @@ static void controller_record(void)
                     0x01, 0, 0, 0, 'P', 'L', 'A', 'Y', 'E', 'R', '1', 0,
                     0x17, 0x88, 0x46, 0x33};
     u8 back[256] = {0}, name[16] = "CONTROLLER", ext[4] = "A";
-    N64cConfig cfg = {.pak_path = path};
+    IN_Config cfg = {.pak_path = path};
     OSMesgQueue mq; OSMesg messages[4]; OSPfs pfs; s32 file = -1;
     n64c_init(&cfg);
     osCreateMesgQueue(&mq, messages, 4);
@@ -63,7 +63,7 @@ static void controller_record(void)
  * the two builds holds the same word there. A queue outside guest RAM still binds, by an index no guest address equals. */
 static void pfs_queue_word(void)
 {
-    N64cConfig cfg = {.pak_path = path};
+    IN_Config cfg = {.pak_path = path};
     OSMesg buf[4];
     OSPfs pfs, other;
     OSMesgQueue host_mq;
@@ -93,7 +93,7 @@ static void pfs_queue_word(void)
 }
 static void run(void)
 {
-    N64cConfig cfg = {.pak_path = path};
+    IN_Config cfg = {.pak_path = path};
     OSMesgQueue mq; OSMesg buf[4];
     OSPfs pfs;
     OSPfsState st;
@@ -153,7 +153,7 @@ static void five_regions_roundtrip(void)
         {0x4E525744u, "A", 0x55}, /* de:      NRWD */
     };
     const char *reg_path = "n64c_test_cpak_regions.mpk";
-    N64cConfig cfg = {.pak_path = reg_path};
+    IN_Config cfg = {.pak_path = reg_path};
     OSMesgQueue mq;
     OSMesg buf[4];
     OSPfs pfs;
@@ -207,7 +207,7 @@ static void five_regions_roundtrip(void)
 
     /* Unplugged Controller Pak (--cpak off -> pak_path NULL) leaves the slot empty cleanly with no side-channel save. */
     {
-        N64cConfig off_cfg = {.pak_path = NULL};
+        IN_Config off_cfg = {.pak_path = NULL};
         n64c_init(&off_cfg);
         CHECK(!IN_ContPakPresent(0));
         osCreateMesgQueue(&mq, buf, 4);
@@ -223,7 +223,7 @@ static void dexdrive(void)
 {
     static u8 file[IN_CPAK_DEX_BYTES], back[IN_CPAK_DEX_BYTES + 1];
     const char *dex_path = "n64c_test_cpak_dex.n64";
-    N64cConfig cfg = {.pak_path = dex_path};
+    IN_Config cfg = {.pak_path = dex_path};
     OSMesgQueue mq; OSMesg buf[4]; OSPfs pfs; OSPfsState st;
     u8 name[16] = "DEXNOTE", ext[4] = {'A'}, payload[3 * 256], got[3 * 256];
     s32 n = -1;
@@ -274,7 +274,7 @@ static void dexdrive(void)
 }
 static void serial(void)
 {
-    N64cConfig cfg = {.pak_path = path};
+    IN_Config cfg = {.pak_path = path};
     u8 packet[64], block[32], hi, lo;
     n64c_init(&cfg);
     /* controller status: a card is announced */
@@ -325,7 +325,7 @@ int main(void)
     /* a file that is not a whole card is refused; the slot stays empty */
     f = fopen(path, "wb"); fputs("short", f); fclose(f);
     {
-        N64cConfig cfg = {.pak_path = path};
+        IN_Config cfg = {.pak_path = path};
         n64c_init(&cfg);
         CHECK(!IN_ContPakPresent(0));
         /* wave 6 R3: the cartridge's osPfsInitPak asks the status first; an empty slot leaves the handle untouched

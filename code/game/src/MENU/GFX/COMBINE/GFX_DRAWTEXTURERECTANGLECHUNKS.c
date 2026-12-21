@@ -453,7 +453,7 @@ typedef struct {
 
 /* The edges (UI_EDGE_*) of the next bound image drawn natively that fade to black, 0 for none. */
 static unsigned g_nativeFadeEdges;
-/* Semantic menu role (N64C_MENU_ROLE_*) of the next bound image drawn natively, 0 for normal images. */
+/* Semantic menu role (MENU_ROLE_*) of the next bound image drawn natively, 0 for normal images. */
 static unsigned g_nativeImageRole;
 
 void Combine_SetNativeImageEdgeFade(unsigned edges) {

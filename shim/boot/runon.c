@@ -316,7 +316,7 @@ NOINST static void provenance(const ucontext_t *uc, const void *address, char *o
             used += (size_t)snprintf(out + used, size - used, " %s-rom=0x%08x", regs[i].name, dev);
     }
 }
-NOINST int n64c_diag_fault(int signal_number, void *info_opaque, void *context)
+NOINST int dbg_diag_fault(int signal_number, void *info_opaque, void *context)
 {
     if (!active)
         return 0;
@@ -377,7 +377,7 @@ static struct sigaction prior_fault[3];
 static const int fault_signals[3] = {SIGBUS, SIGFPE, SIGILL};
 NOINST static void fault_handler(int signal_number, siginfo_t *info, void *context)
 {
-    if (n64c_diag_fault(signal_number, info, context))
+    if (dbg_diag_fault(signal_number, info, context))
         return;
     for (int i = 0; i < 3; i++)
         if (fault_signals[i] == signal_number)
@@ -441,7 +441,7 @@ NOINST static void break_hang(void)
         give_up("a hang outside original code (the spinning thread never ran an original function body)");
 }
 #else
-NOINST int n64c_diag_fault(int signal_number, void *info, void *context)
+NOINST int dbg_diag_fault(int signal_number, void *info, void *context)
 {
     (void)signal_number; (void)info; (void)context;
     return 0;
@@ -486,14 +486,14 @@ NOINST static void *watchdog(void *unused)
 }
 NOINST static unsigned seconds(NativeDebugSwitch option, unsigned fallback)
 {
-    const char *text = n64c_debug_env(option);
+    const char *text = dbg_env(option);
     char *end;
     unsigned long value = text && *text ? strtoul(text, &end, 10) : fallback;
     return text && *text && *end ? fallback : (unsigned)value;
 }
 NOINST int native_runon_requested(void)
 {
-    const char *on = n64c_debug_env(NativeDebugRunOn);
+    const char *on = dbg_env(NativeDebugRunOn);
     return on && strcmp(on, "1") == 0;
 }
 NOINST int native_runon_init(void)

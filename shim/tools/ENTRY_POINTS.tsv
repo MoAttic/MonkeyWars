@@ -71,7 +71,7 @@ alHeapInit	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio li
 func_802B2650_de	func	audio lib (al*, CPU)	code/game/src/LIBAUDIO (the decomp audio library built as original units; PROVENANCE.md "Audio library")	none: the cartridge library itself; the RSP audio list runs through audio_abi	port-fork	removed
 guLookAtF	func	libm	n64c_gu.c (guLookAtF)	<math.h>	port-fork	open
 osPfsInitPak	func	Controller Pak	in_pfs.c (Controller Pak file system over the card file; none answers PFS_ERR_NOPACK)	osPfsInitPak	port-fork	open
-func_802B75F4_de	func	SI/controller	in_cont.c (n64c_cont_get_read_data)	n64c_cont_get_read_data	port-fork	removed
+func_802B75F4_de	func	SI/controller	in_cont.c (in_cont_get_read_data)	in_cont_get_read_data	port-fork	removed
 func_802B7740_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802023DC_de	func	OS TLB/cache	n64c_sched.c (no-op cache/TLB)	delete call	port-fork	removed
 __osGetSREuX	func	OS interrupts	n64c_sched.c (stateful interrupt-enable save/restore; pending-event delivery)	delete call	port-fork	removed
@@ -103,8 +103,8 @@ Audio_FadeOutMusic	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg
 func_802B7400_de	func	OS threads/mesg/timers	n64c_sched.c (guest threads, mesg, timers; frame driver n64compat_glue.c)	game loop + Com_ events	port-fork	removed
 func_802AD4C0_de	func	audio lib (al*, CPU)	pack_cart.c (Pack_GuestRnc1Unpack over Pack_Rnc1Unpack)	snd_ voice mixer	port-fork	removed
 func_802B2A10_us_rev1	func	unidentified (libgultra_inferred)	identify first (F2)	after identity	port-fork	removed
-func_802B74B0_de	func	SI/controller	in_cont.c (n64c_cont_start_query)	n64c_cont_start_query	port-fork	removed
-func_802B7560_de	func	SI/controller	in_cont.c (n64c_cont_start_read_data)	n64c_cont_start_read_data	port-fork	removed
+func_802B74B0_de	func	SI/controller	in_cont.c (in_cont_start_query)	in_cont_start_query	port-fork	removed
+func_802B7560_de	func	SI/controller	in_cont.c (in_cont_start_read_data)	in_cont_start_read_data	port-fork	removed
 func_804491E8_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed
 osUnmapTLBAll	func	OS TLB/cache	n64c_memory.c (native invalidates slots0..31; ROM invalidates0..30, preserving31)	reconcile reserved slot31 policy	port-fork	open
 func_80448EF4_de	func	misfiled game code (overlay)	n/a	move to game module (F1)	port-fork	removed

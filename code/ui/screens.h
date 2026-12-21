@@ -6,7 +6,7 @@
  *   backdrop   what the frontend draws behind the page (BACKDROP_NONE: not a frontend page).
  *   pause      the part the screen plays inside a pause session (PAUSE_NONE: it is never shown there).
  *   pause_zoom how much larger the pause panel is drawn so its rows read at the frontend's size (0: not zoomed).
- *   needs      N64C_NEEDS_* bits.
+ *   needs      NEEDS_* bits.
  *
  * A page that is not in the table is a defect: the lookup returns NULL and the caller reports it by name. */
 #ifndef SCREENS_H

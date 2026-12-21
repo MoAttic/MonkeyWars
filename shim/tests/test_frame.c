@@ -431,7 +431,7 @@ int n64c_frame(void)
         if (scenario==11) task.data_ptr=(void *)(uintptr_t)0x0ff8; /* list runs past RDRAM */
         tasks[task.type](&task,NULL);
         if (scenario==13) { n64c_boot_stop_symbol="func_guest";halted=1; }
-        if (scenario==14) n64c_boot_missing("func_host");
+        if (scenario==14) dbg_boot_missing("func_host");
     }
     if (scenario==15 && retraces==1) { /* the player opens the options screen inside a game menu */
         IN_PadState pad={0};
@@ -488,19 +488,19 @@ static int inside_unlocked_at_apply=-1,inside_ok;
 static void apply_inside_group(void)
 {
     char error[256];
-    PresentationSettings want={.unlock=0,.cap_policy=N64C_CAP_MAX},got;
+    PresentationSettings want={.unlock=0,.cap_policy=UI_CAP_MAX},got;
     inside_ok=n64c_presentation_apply(&want,&got,error,sizeof error) && got.unlock==0 && got.cap_hz==0;
     inside_unlocked_at_apply=(int)unlocked; /* still the old state: the group is open */
 }
 static void advanced_video_test(void)
 {
-    AdvancedVideoSettings video={{N64C_FILTER_BILINEAR,8,100}};
+    AdvancedVideoSettings video={{UI_FILTER_BILINEAR,8,100}};
     char error[96];
     start(0);
     CHECK(!n64c_advanced_video_validate(&video,error,sizeof error) && strstr(error,"8X MSAA unavailable"));
     n64c_boot_frame_advanced_video(&video);
-    CHECK(video.value[N64C_MSAA]==0 && current_samples==0 && current_filter==N64C_FILTER_BILINEAR);
-    video.value[N64C_MSAA]=4;
+    CHECK(video.value[UI_MSAA]==0 && current_samples==0 && current_filter==UI_FILTER_BILINEAR);
+    video.value[UI_MSAA]=4;
     CHECK(n64c_advanced_video_validate(&video,error,sizeof error));
     n64c_advanced_video_commit(&video);
     n64c_brightness_commit(75);
@@ -508,9 +508,9 @@ static void advanced_video_test(void)
     CHECK(current_samples==4 && current_brightness==75 && n64c_gu_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
     /* Software renderers default MSAA off at boot even when a saved config requests a supported level. */
     software_now=1;
-    video.value[N64C_MSAA]=4;
+    video.value[UI_MSAA]=4;
     n64c_boot_frame_advanced_video(&video);
-    CHECK(video.value[N64C_MSAA]==0 && current_samples==0);
+    CHECK(video.value[UI_MSAA]==0 && current_samples==0);
     software_now=0;
     n64c_boot_frame_close();
     CHECK(!n64c_gu_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
@@ -525,7 +525,7 @@ static void presentation_tests(void)
     /* the cap text: auto/1/empty, max, a rate 2..100000 */
     CHECK(n64c_cap_parse(NULL,&policy,&hz) && policy==CAP_AUTO && hz==0);
     CHECK(n64c_cap_parse("auto",&policy,&hz) && policy==CAP_AUTO && n64c_cap_parse("1",&policy,&hz) && policy==CAP_AUTO);
-    CHECK(n64c_cap_parse("max",&policy,&hz) && policy==N64C_CAP_MAX && hz==0);
+    CHECK(n64c_cap_parse("max",&policy,&hz) && policy==UI_CAP_MAX && hz==0);
     CHECK(n64c_cap_parse("2",&policy,&hz) && policy==CAP_FIXED && hz==2);
     CHECK(n64c_cap_parse("100000",&policy,&hz) && policy==CAP_FIXED && hz==100000);
     CHECK(!n64c_cap_parse("0",&policy,&hz) && !n64c_cap_parse("100001",&policy,&hz) && !n64c_cap_parse("fast",&policy,&hz) && !n64c_cap_parse("90x",&policy,&hz));
@@ -558,8 +558,8 @@ static void presentation_tests(void)
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.unlock==1 && got.vsync==1 && got.cap_hz==60 && vsync_now==1);
     want.cap_hz=120;want.vsync=0;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_hz==120 && got.vsync==0 && vsync_now==0);
-    want.cap_policy=N64C_CAP_MAX;want.cap_hz=9;
-    CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_policy==N64C_CAP_MAX && got.cap_hz==0);
+    want.cap_policy=UI_CAP_MAX;want.cap_hz=9;
+    CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_policy==UI_CAP_MAX && got.cap_hz==0);
     want.cap_policy=CAP_AUTO;
     CHECK(n64c_presentation_apply(&want,&got,error,sizeof error) && got.cap_hz==144);
     software_now=1;
@@ -604,10 +604,10 @@ static void presentation_tests(void)
     CHECK(n64c_boot_frame_live()==1 && retraces==3 && group_begins==0 && unlocked==0); /* off stays off: three retraces as ever */
     /* display: the size reported is what the window realized, not what was asked */
     start(0);
-    DisplaySettings ask={.fullscreen=N64C_WIN_BORDERLESS,.width=800,.height=600,.render_scale=50,.aspect_ratio=ASPECT_AUTO},real;
+    DisplaySettings ask={.fullscreen=UI_WIN_BORDERLESS,.width=800,.height=600,.render_scale=50,.aspect_ratio=ASPECT_AUTO},real;
     realized_w=1920;realized_h=1080;realized_render_w=960;realized_render_h=540;
     CHECK(n64c_display_apply(&ask,&real,error,sizeof error));
-    CHECK(real.fullscreen==N64C_WIN_BORDERLESS && real.width==1920 && real.height==1080 && real.render_scale==50 && display_mode==N64C_WIN_BORDERLESS);
+    CHECK(real.fullscreen==UI_WIN_BORDERLESS && real.width==1920 && real.height==1080 && real.render_scale==50 && display_mode==UI_WIN_BORDERLESS);
     const int before_resize=display_calls;
     realized_h=936;realized_render_h=468;
     ask=real;ask.aspect_ratio=ASPECT_4_3;

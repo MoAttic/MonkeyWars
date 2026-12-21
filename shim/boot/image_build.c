@@ -801,7 +801,7 @@ static void emit(const char *directory) {
                "objects. */\n#include \"boot.h\"\n");
     if (wide)
         fprintf(c, "#include \"core/n64c_memory.h\"\n");
-    fprintf(c, "extern long long n64c_boot_missing(const char *);\n");
+    fprintf(c, "extern long long dbg_boot_missing(const char *);\n");
     if (!coff) {
         if (!wide) {
             fprintf(c, "#ifdef __ANDROID__\n/* The image holds pointer words: in a shared library "
@@ -840,14 +840,14 @@ static void emit(const char *directory) {
     finish(ld);
     each(i, stops) {
         const char *name = str(item(stops, i));
-        fprintf(c, "long long %s(void) { return n64c_boot_missing(\"%s\"); }\n", name, name);
+        fprintf(c, "long long %s(void) { return dbg_boot_missing(\"%s\"); }\n", name, name);
     }
     if (!coff)
         each(i, weak) {
             const char *name = str(item(weak, i));
             fprintf(
                 c,
-                "__attribute__((weak)) long long %s(void) { return n64c_boot_missing(\"%s\"); }\n",
+                "__attribute__((weak)) long long %s(void) { return dbg_boot_missing(\"%s\"); }\n",
                 name, name);
         }
     fprintf(c, "const NativeBootImage n64c_boot_image[] = {\n");

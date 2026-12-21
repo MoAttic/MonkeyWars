@@ -729,7 +729,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     frontend_cart_set(base_cart.dump->id);
     if (pack) {
         censored_models_set(!o->has_german ? CENSORED_NEED_DE :
-            boot_cart(base_cart.dump)->censored ? CENSORED_BASE : N64C_CENSORED_AVAILABLE);
+            boot_cart(base_cart.dump)->censored ? CENSORED_BASE : UI_CENSORED_AVAILABLE);
         const char *ids[16],*labels[16];
         size_t running=0;
         for (size_t i=0;i<o->cart_count;i++) {
@@ -784,7 +784,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         }
     } else if (strcmp(cpak_choice,"off")) cpak_path=cpak_choice;
     size_t audio_table=0;
-    N64cConfig config={.rom_path=cart_path,.pak_path=cpak_path};
+    IN_Config config={.rom_path=cart_path,.pak_path=cpak_path};
     n64c_init(&config);
     if (pack) {
         /* The game reads its menu resource stream from this cartridge offset (the literal of its

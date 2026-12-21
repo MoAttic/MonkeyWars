@@ -64,7 +64,7 @@ static void pfs_packets(OSMesgQueue *mq)
 }
 static void run_pak(const char *path)
 {
-    N64cConfig cfg = {.pak_path = path};
+    IN_Config cfg = {.pak_path = path};
     OSMesgQueue mq; OSMesg buf[4];
     OSPfs pfs;
     OSContStatus st[MAXCONTROLLERS];
@@ -141,7 +141,7 @@ static int host_queues_stop(int count)
     if (child == 0) {
         static OSMesgQueue queues[40];
         OSPfs pfs = {0};
-        N64cConfig cfg = {0};
+        IN_Config cfg = {0};
         n64c_init(&cfg);
         for (int i = 0; i < count; ++i) {
             IN_PfsSetQueue(&pfs, &queues[i]);
@@ -157,7 +157,7 @@ static int host_queues_stop(int count)
 
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
 #if __SIZEOF_POINTER__ > 4
     CHECK(host_queues_stop(32) == 0);
     CHECK(host_queues_stop(33) == SIGABRT);

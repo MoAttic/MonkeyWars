@@ -855,7 +855,7 @@ typedef struct CameraWeaponProjection {
     f32 matrix[16];
 } CameraWeaponProjection;
 
-extern long long n64c_boot_missing(const char *symbol);
+extern long long dbg_boot_missing(const char *symbol);
 
 /* Keep the weapon projections alive for the same two display list buffers as the world projection, scaling cleanly
  * across up to 32 simultaneous viewport cameras without hardcoded 1P or 4P limits. */
@@ -866,7 +866,7 @@ static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
  * run stops with its name (NULL only from a run-on diagnostic boot, which records the stop and goes on). */
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
     if ((u32)camera->index >= CAMERA_MAX_VIEWS) {
-        n64c_boot_missing("camera index outside the viewport pool");
+        dbg_boot_missing("camera index outside the viewport pool");
         return 0;
     }
     return &weaponProjections[g_lightingBufferIndex][camera->index];

@@ -42,8 +42,8 @@ vec4 filter3point(vec2 coord) {
 }
 /* A glyph, as the guest's 2D enhance pass draws it (OnScreen_DrawScaledIntensityTexture under combiner mode 26): the
  * intensity image is the coverage of the vertex colour, read with sharp bilinear sampling, over a soft drop shadow from
- * two taps behind and left of it. Sampling and shadow are the guest shader's n64cSample2DClean, n64cSample2DAlphaSmooth
- * and n64cSample2DDropShadow on a clamped image. The result is premultiplied (colour times coverage, then the covered
+ * two taps behind and left of it. Sampling and shadow are the guest shader's sample2DClean, n64cSample2DAlphaSmooth
+ * and sample2DDropShadow on a clamped image. The result is premultiplied (colour times coverage, then the covered
  * alpha), so one R_BLEND_PREMULTIPLIED draw gives the guest's colour over its shadow. */
 float glyph_alpha_smooth(vec2 uv, vec2 size) {
     vec2 p = clamp(uv, 0.0, 1.0) * size - vec2(0.5);

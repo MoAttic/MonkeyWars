@@ -131,7 +131,7 @@ void PAKInterface_ScrollNoteList(s32 player, s32 direction) {
 #include "COMMON/NAME.H"
 #include "COMMON/PAK_SAVE_TEXT.H"
 #include "MENU/PAK/pak_note_search.H"
-#include "n64c_pakfmt.h"
+#include "input/in_pakfmt.h"
 extern s32 Note_DeleteNote(s32, s32);
 extern s32 Note_GetFreePages(s32, s32 *);
 extern s32 Note_CountFreeNotes(s32, s32 *);
@@ -193,13 +193,13 @@ s32 PAKInterface_SavePlayerRecords(s32 channel)
             staged = pakRecordSave()->packet.saved;
             XPlus_CopyBytes(staged, pakRecordSave()->players[channel].records, 1600);
             pakRecordSave()->packet.savedProfile = pakRecordSave()->players[channel].profile;
-            /* The note holds the cartridge's bytes: card order fields, then the CRC-32 over them (n64c_pakfmt.h). */
-            n64c_pakfmt_players_encode((unsigned char *)staged);
+            /* The note holds the cartridge's bytes: card order fields, then the CRC-32 over them (in_pakfmt.h). */
+            in_pakfmt_players_encode((unsigned char *)staged);
             data = pakRecordSave()->packet.saved;
             for (i = 0; i < 16; i++) name[i] = 0;
             XPlus_CopyString(name, RW_PAK_RECORD_TITLE);
             if (Note_SaveNote(channel, 1608, data, name, extension, RECORDS_NOTE_CODE) == 0) success = 1;
-            n64c_pakfmt_players_decode((unsigned char *)staged);
+            in_pakfmt_players_decode((unsigned char *)staged);
         }
     }
     if (!success) {

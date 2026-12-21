@@ -15,7 +15,7 @@
 #include "COMMON/NAME.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "FRONTEND/PAKMENU.H"
-#include "n64c_pakfmt.h"
+#include "input/in_pakfmt.h"
 #include "TYPES.H"
 
 #if __SIZEOF_POINTER__ <= 4
@@ -234,7 +234,7 @@ static void reads_cartridge_pak(const char *fixture)
     reset();
     assert(load_pak_note(fixture));
     card = note_payload;
-    assert(word_be(card + 0x644) == n64c_pakfmt_crc32(card, 1600, 7));
+    assert(word_be(card + 0x644) == in_pakfmt_crc32(card, 1600, 7));
     assert(PAKInterface_ReadRecordsNote(0, 0) == EXPECT_OK);
     assert(deleted == 0 && rewritten_calls == 0);
     assert(menu()->players[0].state != 2);
@@ -255,7 +255,7 @@ static void converts_legacy_pak(void)
     assert(menu()->players[0].records[0].name[0] == 'A');
     assert((u32)menu()->players[0].profile == 9669582u && (u32)menu()->players[0].records[0].time == 9669582u);
     assert(rewritten_calls == 1);
-    assert(word_be(rewritten + 0x644) == n64c_pakfmt_crc32(rewritten, 1600, 7));
+    assert(word_be(rewritten + 0x644) == in_pakfmt_crc32(rewritten, 1600, 7));
     assert(word_be(rewritten + 0x640) == 9669582u && word_be(rewritten + 8) == 9669582u);
     /* a second read of the rewritten bytes is the cartridge's own and needs no more writing */
     memcpy(note_payload, rewritten, sizeof note_payload);

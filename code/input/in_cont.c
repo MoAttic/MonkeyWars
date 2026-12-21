@@ -183,7 +183,7 @@ static int port_present(int port)
 {
     return presence_fn ? presence_fn(port, presence_user) != 0 : port < Dbg_TasPads();
 }
-void IN_ContReset(const N64cConfig *cfg)
+void IN_ContReset(const IN_Config *cfg)
 {
 #ifdef IN_INPUT_SDL3
     IN_Stop();
@@ -210,7 +210,7 @@ void IN_ContReset(const N64cConfig *cfg)
     presence_fn = NULL;
     IN_SiReset();
 }
-void n64c_cont_close(void)
+void in_cont_close(void)
 {
 #ifdef IN_INPUT_SDL3
     IN_Stop();
@@ -318,12 +318,12 @@ static int talking_ports(void)
         talking += port_present(i) != 0;
     return talking;
 }
-/* libultra's n64c_cont_init: once per boot, it first lets the controllers settle until 500 ms after osInitialize (a
+/* libultra's in_cont_init: once per boot, it first lets the controllers settle until 500 ms after osInitialize (a
  * one-shot timer to Count 23437500, the ROM's own constant), then exchanges the status request with the PIF (a write
  * and a read, each ending in the SI interrupt on mq) and reports the status. A later call, or a host caller with no
  * queue, reports the status at once with no bus time. */
 enum { CONT_SETTLE_COUNT = 23437500 };
-int32_t n64c_cont_init(OSMesgQueue *mq, uint8_t *bitpattern, OSContStatus *status)
+int32_t in_cont_init(OSMesgQueue *mq, uint8_t *bitpattern, OSContStatus *status)
 {
     if (!cont_initialized && mq && n64c_sched_on_guest()) {
         cont_initialized = 1;
@@ -367,9 +367,9 @@ int32_t IN_ContRescan(OSMesgQueue *mq, OSContStatus *status)
 }
 /* The game's controller bus reset: the same reset and status poll as the rescan. */
 int32_t IN_ContBusReset(OSMesgQueue *mq, OSContStatus *status) { return IN_ContRescan(mq, status); }
-/* libultra's n64c_cont_start_query: the status request of every port, its answer the message the game's next poll waits
+/* libultra's in_cont_start_query: the status request of every port, its answer the message the game's next poll waits
  * for. A host caller with no queue gets the status at once, with no bus time. */
-int32_t n64c_cont_start_query(OSMesgQueue *mq)
+int32_t in_cont_start_query(OSMesgQueue *mq)
 {
     query(last_status);
     if (!mq)
@@ -385,7 +385,7 @@ void IN_ContChannelExchange(OSMesgQueue *mq, int channel)
     if (mq)
         si_transfer(mq, CMD_ONE, port_present(channel) != 0, 1, NULL);
 }
-void n64c_cont_get_query(OSContStatus *status) { memcpy(status, last_status, sizeof last_status); }
+void in_cont_get_query(OSContStatus *status) { memcpy(status, last_status, sizeof last_status); }
 /* The pad sample of one controller read: the live source or the recorded movie, one TAS poll. */
 static void sample_pads(void)
 {
@@ -400,13 +400,13 @@ static void sample_pads(void)
     Dbg_TasPoll(&latched[0]);
     NATIVE_ZONE_END(zi);
 }
-/* libultra's n64c_cont_start_read_data (RENDER controller poll: the game's SI queue is the one it passed to osSetEventMesg for
+/* libultra's in_cont_start_read_data (RENDER controller poll: the game's SI queue is the one it passed to osSetEventMesg for
  * OS_EVENT_SI). Unless the last exchange was already a read, the request is written first and the caller waits on the
  * queue for the write's interrupt; then the read starts, the pads are sampled as the PIF answers (the oracle's TAS poll
  * is at this same point), and the call returns with the exchange still running. Its SI interrupt, one read time later,
  * is the message the game's next poll waits for. A host caller with no queue (the serial adapter, tools) gets the sample
  * at once, with no bus time. */
-int32_t n64c_cont_start_read_data(OSMesgQueue *mq)
+int32_t in_cont_start_read_data(OSMesgQueue *mq)
 {
     (void)IN_ContPakFlush(0);
     if (!mq) {
@@ -418,7 +418,7 @@ int32_t n64c_cont_start_read_data(OSMesgQueue *mq)
     __osSiRelAccess();
     return ret;
 }
-void n64c_cont_get_read_data(IN_PadState *pad) { memcpy(pad, latched, sizeof latched); }
+void in_cont_get_read_data(IN_PadState *pad) { memcpy(pad, latched, sizeof latched); }
 void IN_ContConsumeButtons(int port, uint16_t buttons)
 {
 #ifdef IN_INPUT_SDL3
@@ -547,8 +547,8 @@ static int serial_execute(void)
             reply[1]=(uint8_t)(status[channel].type>>8);
             reply[2]=(status[channel].status&CONT_CARD_ON) ? 1 : 2;
         } else if (command[0]==1 && tx==1 && rx==4) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             reply[0]=(uint8_t)(pads[channel].button>>8);
             reply[1]=(uint8_t)pads[channel].button;
             reply[2]=(uint8_t)pads[channel].stick_x;

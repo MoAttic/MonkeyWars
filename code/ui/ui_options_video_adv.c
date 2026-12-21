@@ -8,7 +8,7 @@
 
 _Static_assert((int)R_WINDOW_WINDOWED == (int)WIN_WINDOWED,
                "the monitor row reads the options screen's windowed mode");
-_Static_assert((int)R_WINDOW_BORDERLESS == (int)N64C_WIN_BORDERLESS,
+_Static_assert((int)R_WINDOW_BORDERLESS == (int)UI_WIN_BORDERLESS,
                "the monitor row reads the options screen's borderless mode");
 _Static_assert((int)R_WINDOW_FULLSCREEN == (int)WIN_FULLSCREEN,
                "the monitor row reads the options screen's fullscreen mode");
@@ -31,14 +31,14 @@ static void texture_write(MwuiOptions *options, int choice)
 
 static int msaa_read(const MwuiOptions *options)
 {
-    const int samples = options->advanced_video.value[N64C_MSAA];
+    const int samples = options->advanced_video.value[UI_MSAA];
     for (unsigned i = 0; i < sizeof msaa_values / sizeof msaa_values[0]; ++i)
         if (msaa_values[i] == samples) return (int)i;
     return 0;
 }
 static void msaa_write(MwuiOptions *options, int choice)
 {
-    options->advanced_video.value[N64C_MSAA] = msaa_values[choice];
+    options->advanced_video.value[UI_MSAA] = msaa_values[choice];
 }
 
 /* The level that shows an angle: ORIGINAL is 0, and any other angle is the nearest level inside the bar's range. */
@@ -76,11 +76,11 @@ static void dyn_light_write(MwuiOptions *options, int choice)
 static const char *const k_lighting_modes[] = {"CLASSIC", "HYBRID", "ENHANCED", NULL};
 static int lighting_mode_read(const MwuiOptions *options)
 {
-    return advanced_video_clamp(N64C_LIGHTING_MODE, options->advanced_video.value[N64C_LIGHTING_MODE]);
+    return advanced_video_clamp(UI_LIGHTING_MODE, options->advanced_video.value[UI_LIGHTING_MODE]);
 }
 static void lighting_mode_write(MwuiOptions *options, int choice)
 {
-    options->advanced_video.value[N64C_LIGHTING_MODE] = advanced_video_clamp(N64C_LIGHTING_MODE, choice);
+    options->advanced_video.value[UI_LIGHTING_MODE] = advanced_video_clamp(UI_LIGHTING_MODE, choice);
 }
 static const char *const k_shadow_qualities[] = {"OFF", "LOW", "MEDIUM", "HIGH", NULL};
 static int shadow_quality_read(const MwuiOptions *options)
@@ -104,8 +104,8 @@ static void weapon_models_write(MwuiOptions *options, int value)
 
 static int window_read(const MwuiOptions *options) { return options->display.fullscreen; }
 static void window_write(MwuiOptions *options, int value) { options->display.fullscreen = value; }
-static const char *const k_window_modes[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", NULL}; /* N64C_WIN_* order */
-static const char *const k_aspect_ratios[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", NULL}; /* N64C_ASPECT_* order */
+static const char *const k_window_modes[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", NULL}; /* UI_WIN_* order */
+static const char *const k_aspect_ratios[] = {"AUTO", "4:3", "16:9", "16:10", "21:9", NULL}; /* ASPECT_* order */
 static int aspect_read(const MwuiOptions *options)
 {
     return options->display.aspect_ratio >= ASPECT_AUTO && options->display.aspect_ratio <= ASPECT_MAX
@@ -163,7 +163,7 @@ static int rate_read(const MwuiOptions *options)
 {
     const PresentationSettings *present = &options->presentation;
     if (!present->unlock) return FPS_ORIGINAL;
-    if (present->cap_policy == N64C_CAP_MAX) return FPS_UNLIMITED;
+    if (present->cap_policy == UI_CAP_MAX) return FPS_UNLIMITED;
     if (present->cap_policy == CAP_FIXED)
         for (int entry = FPS_60; entry <= FPS_120; ++entry)
             if (present->cap_hz == k_fixed_cap_hz[entry]) return entry;
@@ -174,7 +174,7 @@ static void rate_write(MwuiOptions *options, int value)
     PresentationSettings *present = &options->presentation;
     if (value == FPS_OTHER) return; /* the setting in force is already the one this entry shows */
     present->unlock = value != FPS_ORIGINAL;
-    present->cap_policy = value == FPS_ORIGINAL ? CAP_AUTO : value == FPS_UNLIMITED ? N64C_CAP_MAX : CAP_FIXED;
+    present->cap_policy = value == FPS_ORIGINAL ? CAP_AUTO : value == FPS_UNLIMITED ? UI_CAP_MAX : CAP_FIXED;
     present->cap_hz = value == FPS_60 || value == FPS_120 ? k_fixed_cap_hz[value] : 0;
 }
 static void rate_other_label(const MwuiOptions *options, char *text, size_t capacity)
@@ -193,7 +193,7 @@ static const char *s_monitor_values[TOPOLOGY_MAX + 1];
 static char s_adapter_text[TOPOLOGY_MAX + 1][OPT_OUTPUT_LABEL];
 static const char *s_adapter_values[TOPOLOGY_MAX + 2];
 static const char *s_renderer_values[RENDERERS + 1];
-static int s_renderer_choice[RENDERERS]; /* the N64C_RENDERER_* each shown entry stands for */
+static int s_renderer_choice[RENDERERS]; /* the UI_RENDERER_* each shown entry stands for */
 static int s_renderer_choices;
 
 /* The list shows capitals, digits and punctuation, at most OPT_OUTPUT_SHOWN of them. A longer name is cut and ends in

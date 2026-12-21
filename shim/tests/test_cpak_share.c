@@ -30,7 +30,7 @@ static int slurp(const char *p, unsigned char *out)
 }
 static void start(const char *p)
 {
-    N64cConfig cfg = {.pak_path = p};
+    IN_Config cfg = {.pak_path = p};
     n64c_init(&cfg);
 }
 int main(void)

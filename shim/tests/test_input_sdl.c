@@ -381,7 +381,7 @@ int n64c_clock_si_armed(void) { return 0; }
 void n64c_clock_advance_to(OSTime t) { (void)t; }
 int n64c_sched_on_guest(void) { return 0; }
 int Sys_TaskActive(void) { return 0; }
-OSTime osGetTime(void) { return 0; } /* n64c_cont_init's settle and SI exchanges run only on a guest thread */
+OSTime osGetTime(void) { return 0; } /* in_cont_init's settle and SI exchanges run only on a guest thread */
 void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *buf, s32 count) { (void)mq; (void)buf; (void)count; }
 void osSetTimer(OSTimer *t, OSTime countdown, OSTime interval, OSMesgQueue *mq, OSMesg msg)
 {
@@ -403,8 +403,8 @@ static IN_PadState poll_port(int port)
 {
     IN_PadState pads[MAXCONTROLLERS];
     OSMesgQueue mq = {0};
-    CHECK(n64c_cont_start_read_data(&mq) == 0);
-    n64c_cont_get_read_data(pads);
+    CHECK(in_cont_start_read_data(&mq) == 0);
+    in_cont_get_read_data(pads);
     return pads[port];
 }
 static IN_PadState read_port(int port, int *errno_out)
@@ -426,7 +426,7 @@ static int port_errno(int port) { int e; read_port(port, &e); return e; }
 static u8 present_bits(void)
 {
     u8 bits = 0; OSContStatus status[MAXCONTROLLERS];
-    CHECK(n64c_cont_init(NULL, &bits, status) == 0);
+    CHECK(in_cont_init(NULL, &bits, status) == 0);
     for (int i = 0; i < MAXCONTROLLERS; ++i) CHECK((status[i].errno_ == 0) == ((bits >> i) & 1));
     return bits;
 }
@@ -573,7 +573,7 @@ static void mapping(void)
     fresh();
     CHECK(IN_Start(window, 0));
     OSContStatus status[MAXCONTROLLERS]; u8 bits = 0;
-    CHECK(n64c_cont_init(NULL, &bits, status) == 0 && bits == 1);
+    CHECK(in_cont_init(NULL, &bits, status) == 0 && bits == 1);
     CHECK(status[0].type == 5 && status[0].errno_ == 0 && status[0].status == CONT_CARD_PULL);
     for (int i = 1; i < MAXCONTROLLERS; ++i) CHECK(status[i].errno_ == CONT_ERR_NO_CONTROLLER && port_errno(i));
     /* Independent expected wire bits; a transposed default must fail. */
@@ -2590,7 +2590,7 @@ static void two_players_offered(void)
      * answered then, and the page offers 2 as soon as the adapter is up. */
     fresh();
     stored_assignment(1, 2, -1);
-    CHECK(n64c_cont_init(NULL, &bits, guest) == 0 && bits == 0x1);
+    CHECK(in_cont_init(NULL, &bits, guest) == 0 && bits == 0x1);
     start_virtual(1, NULL);
     CHECK(players_offered() == 2);
     end_virtual(NULL);
@@ -2600,11 +2600,11 @@ static void two_players_offered(void)
      * the guest's earlier copy intact. */
     fresh();
     start_virtual(1, NULL);
-    CHECK(n64c_cont_init(NULL, &bits, guest) == 0 && bits == 0x3 && guest[1].errno_ == 0);
+    CHECK(in_cont_init(NULL, &bits, guest) == 0 && bits == 0x3 && guest[1].errno_ == 0);
     CHECK(players_offered() == 2);
     CHECK(IN_InputAssignSet("pad:11:1", 0, err, sizeof err));
     CHECK(players_offered() == 1);
-    CHECK(n64c_cont_init(NULL, &bits, guest) == 0 && bits == 0x1 && guest[1].errno_ != 0);
+    CHECK(in_cont_init(NULL, &bits, guest) == 0 && bits == 0x1 && guest[1].errno_ != 0);
     CHECK(IN_InputAssignSet("pad:11:1", 2, err, sizeof err));
     CHECK(guest[1].errno_ != 0); /* nothing wrote the guest's copy */
     CHECK(players_offered() == 2);
@@ -2895,7 +2895,7 @@ static void rumble(void)
     IN_Update();
     OSPfs pfs;
     OSContStatus status[MAXCONTROLLERS]; u8 bits;
-    CHECK(n64c_cont_init(NULL, &bits, status) == 0);
+    CHECK(in_cont_init(NULL, &bits, status) == 0);
     CHECK(status[1].status & CONT_CARD_ON);
     CHECK(!(status[0].status & CONT_CARD_ON));
     CHECK(IN_PakStatus(NULL, 1) == 0);
@@ -3122,7 +3122,7 @@ static void guest_menu_pointer(void)
         pointer_motion(x - window_width * 0.03f, y);
         pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
         guest_pointer_step();
-        CHECK(guest_event == N64C_MENU_LEFT && guest_presses == 9 && guest_releases == 9);
+        CHECK(guest_event == UI_MENU_LEFT && guest_presses == 9 && guest_releases == 9);
         MenuPointer pointer;
         CHECK(!UI_PointerTake(&pointer));
         const struct { int scheme; SDL_Scancode key; } taps[] = {
@@ -3719,7 +3719,7 @@ static void shim_menu_pointer(void)
     }
     const int cell_width = 16;
     UI_PointerView(POINTER_OPTIONS, (MenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, RASTER_PICTURE);
-    const int scale_line = 2 + UI_MenuPosition(N64C_ROW_SCALE);
+    const int scale_line = 2 + UI_MenuPosition(UI_ROW_SCALE);
     const float scale_y = 100 + (scale_line + 0.5f) * 20;
     pointer_motion(500, scale_y);
     CHECK(UI_MenuText(text, sizeof text, &line, &scale) > 0 && line == scale_line);
@@ -4277,7 +4277,7 @@ static void button_icon_families(void)
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
     for (int p = 1; p < NATIVE_PLAYERS; ++p)
-        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_LEGACY);
     IN_Stop();
 
     /* Connect four distinct console families: Xbox, PS4, Switch, N64. */
@@ -4308,7 +4308,7 @@ static void button_icon_families(void)
     CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
     CHECK(input_player_family(1) == INPUT_FAMILY_PS4);
     CHECK(input_player_family(2) == INPUT_FAMILY_SWITCH);
-    CHECK(input_player_family(3) == INPUT_FAMILY_N64);
+    CHECK(input_player_family(3) == INPUT_FAMILY_LEGACY);
 
     /* Swap PS4 onto Player 1: menu family immediately follows Player 1 to PS4. */
     CHECK(IN_InputAssignSet("pad:a2:1", 1, err, sizeof err));
@@ -4320,7 +4320,7 @@ static void button_icon_families(void)
     CHECK(IN_InputAssignSet("pad:a3:1", 1, err, sizeof err));
     CHECK(input_menu_family() == INPUT_FAMILY_SWITCH);
     CHECK(IN_InputAssignSet("pad:a4:1", 1, err, sizeof err));
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
 
     /* Unassigning pads while KBM is OFF never assumes KBM, and Player 1 is never unplugged: the last pad playing stays on
      * Player 1. Plugging KBM ON and then the last pad off moves KBM down to Player 1. */
@@ -4358,7 +4358,7 @@ static void family_ignores_names(void)
     CHECK(IN_InputAssignSet("pad:c1:1", 1, err, sizeof err));
     CHECK(IN_InputAssignSet("pad:c2:1", 2, err, sizeof err));
     CHECK(input_player_family(0) == INPUT_FAMILY_XBOX);
-    CHECK(input_player_family(1) == INPUT_FAMILY_N64);
+    CHECK(input_player_family(1) == INPUT_FAMILY_LEGACY);
     IN_Stop();
     devices[0].type = devices[1].type = SDL_GAMEPAD_TYPE_UNKNOWN;
     devices[0].custom_name = devices[1].custom_name = NULL;
@@ -5033,7 +5033,7 @@ static void headless_wayland_kbm_event_connects(void)
 
     CHECK(name_entry_take(0, &taken) && taken.kind == NAME_KEY_CHAR && taken.ch == 'M');
     CHECK(name_entry_take(0, &taken) && taken.kind == NAME_KEY_CHAR && taken.ch == 'O');
-    CHECK(name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_BACKSPACE);
+    CHECK(name_entry_take(0, &taken) && taken.kind == UI_NAME_KEY_BACKSPACE);
     CHECK(name_entry_take(0, &taken) && taken.kind == NAME_KEY_CONFIRM);
     CHECK(!name_entry_take(0, &taken));
 
@@ -5051,7 +5051,7 @@ static void headless_wayland_kbm_event_connects(void)
     CHECK(IN_In.assign.dev[0].connected == 1);
     check_neutral(sample());
     keyboard[SDL_SCANCODE_BACKSPACE] = false;
-    CHECK(name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_BACKSPACE);
+    CHECK(name_entry_take(0, &taken) && taken.kind == UI_NAME_KEY_BACKSPACE);
 
     /* Removing one half of the pair keeps the other half on the same port. */
     mouse_motion(4.0f, 0.0f);
@@ -5257,7 +5257,7 @@ static void android_back_and_escape_routing(void)
     IN_Event(&back_down);
     IN_Event(&back_up);
     check_neutral(sample()); /* consumed by name entry, does not leak B */
-    CHECK(name_entry_take(0, &taken) && taken.kind == N64C_NAME_KEY_CANCEL);
+    CHECK(name_entry_take(0, &taken) && taken.kind == UI_NAME_KEY_CANCEL);
     CHECK(!name_entry_take(0, &taken));
 
     fake_keyboard_present = fake_mouse_present = true;
@@ -5345,14 +5345,14 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     fake_keyboard_present = fake_mouse_present = false;
     CHECK(IN_Start(window, 0));
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
     for (int p = 0; p < NATIVE_PLAYERS; ++p)
-        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_LEGACY);
     {
         SteelCap cap;
         PromptNoun noun = PROMPT_NOUN_KEY;
         CHECK(input_menu_prompt_cap(PROMPT_CONFIRM, &cap, &noun) == 1);
-        CHECK(!strcmp(cap.icon, "n64_a") && noun == PROMPT_NOUN_BUTTON);
+        CHECK(!strcmp(cap.icon, "legacy_a") && noun == PROMPT_NOUN_BUTTON);
     }
     IN_Stop();
 
@@ -5365,14 +5365,14 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(input_player_family(0) == INPUT_FAMILY_KBM);
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     for (int p = 1; p < NATIVE_PLAYERS; ++p)
-        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_LEGACY);
     /* Unplugging keyboard returns port 0 and menu prompts to N64. */
     fake_keyboard_present = false;
     SDL_Event kb_removed = {.type = SDL_EVENT_KEYBOARD_REMOVED};
     IN_Event(&kb_removed);
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_LEGACY);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
     IN_Stop();
 
     /* Desktop with Xbox pad + keyboard: KBM starts on Player 1 and Xbox on Player 2 as peers; swapping Xbox to
@@ -5403,9 +5403,9 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     fake_keyboard_present = fake_mouse_present = true;
     CHECK(IN_Start(window, 0));
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
     for (int p = 0; p < NATIVE_PLAYERS; ++p)
-        CHECK(input_player_family(p) == INPUT_FAMILY_N64);
+        CHECK(input_player_family(p) == INPUT_FAMILY_LEGACY);
 
     static const SDL_Scancode non_kbm[] = {SDL_SCANCODE_AC_BACK, SDL_SCANCODE_VOLUMEUP, SDL_SCANCODE_VOLUMEDOWN,
                                            SDL_SCANCODE_MUTE, SDL_SCANCODE_UNKNOWN};
@@ -5418,7 +5418,7 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
                                         .button = SDL_BUTTON_LEFT}};
     IN_Event(&touch_click);
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
 
     /* Plugging a PS4 pad on mobile shows PS4 prompts; removing it returns to N64 (never KBM). */
     devices[0].connected = true;
@@ -5430,8 +5430,8 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     devices[0].connected = false;
     SDL_Event pad_removed = {.type = SDL_EVENT_GAMEPAD_REMOVED};
     IN_Event(&pad_removed);
-    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_LEGACY);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
     devices[0].type = SDL_GAMEPAD_TYPE_UNKNOWN;
 
     /* A typing key only a physical keyboard has switches to KBM on mobile, and removal returns to N64. Enter alone is
@@ -5444,8 +5444,8 @@ static void default_n64_prompts_and_mobile_kbm_policy(void)
     CHECK(input_menu_family() == INPUT_FAMILY_KBM);
     IN_Event(&kb_removed);
     CHECK(IN_In.assign.dev[0].connected == 0);
-    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
-    CHECK(input_menu_family() == INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_LEGACY);
+    CHECK(input_menu_family() == INPUT_FAMILY_LEGACY);
 
     IN_Stop();
     UI_MenuConfigure(&opts, 0, &caps);
@@ -5510,7 +5510,7 @@ static void android_gamesir_binds_player_one(void)
     CHECK(IN_AssignKbmPort(&IN_In.assign) == -1);
     NativeInputDevice rows[8];
     CHECK(IN_Devices(rows, 8) == 0);
-    CHECK(input_player_family(0) == INPUT_FAMILY_N64);
+    CHECK(input_player_family(0) == INPUT_FAMILY_LEGACY);
     for (int p = 1; p < NATIVE_PLAYERS; ++p) CHECK(!IN_AssignPortPresent(&IN_In.assign, p));
 
     /* A Bluetooth pad plugged in next plays Player 1. */

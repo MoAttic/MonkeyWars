@@ -4,6 +4,6 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/CONTREADFORMAT.H"
-void n64c_cont_get_read_data(ContPad *pads);
+void in_cont_get_read_data(ContPad *pads);
 void __osPackReadData(void);
 #endif

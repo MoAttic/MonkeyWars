@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Standardized button prompt iconography for Xbox, Switch, PS4, N64, and keyboard/mouse.
+/* Standardized button prompt iconography for Xbox, Switch, PS4, classic, and keyboard/mouse.
  * Follows the pixel-grid asset workflow of cursor.h: self-contained bundled pixel grids
  * and palettes rendered cleanly at integer scale into RGBA8 buffers for native UI/HUD atlases. */
 #ifndef BUTTON_ICONS_H
@@ -17,7 +17,7 @@ typedef enum {
     INPUT_FAMILY_XBOX = 1,
     INPUT_FAMILY_SWITCH = 2,
     INPUT_FAMILY_PS4 = 3,
-    INPUT_FAMILY_N64 = 4,
+    INPUT_FAMILY_LEGACY = 4,
     INPUT_FAMILY_COUNT = 5
 } InputFamily;
 
@@ -58,11 +58,11 @@ enum {
     BTN_ICON_MAX_SCALE = 8
 };
 
-/* Human-readable family name ("KBM", "XBOX", "SWITCH", "PS4", "N64"). */
+/* Human-readable family name ("KBM", "XBOX", "SWITCH", "PS4", "LEGACY"). */
 const char *input_family_name(InputFamily family);
 
 /* Pure C device family classifier for a connected gamepad, from data only: the vendor and product ids against one table
- * of N64 pads, then SDL's gamepad type, then nintendo_confirm (SDL labels the east face button A). Names are never read.
+ * of classic pads, then SDL's gamepad type, then nintendo_confirm (SDL labels the east face button A). Names are never read.
  * Falls back to INPUT_FAMILY_XBOX, the layout SDL names the buttons of a standard pad by. */
 InputFamily input_family_detect(int gamepad_type, unsigned vendor, unsigned product,
                                          int nintendo_confirm);

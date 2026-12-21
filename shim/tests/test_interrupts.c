@@ -39,7 +39,7 @@ static void low_entry(void *arg)
 }
 int main(void)
 {
-    N64cConfig cfg={0};
+    IN_Config cfg={0};
     n64c_init(&cfg);
     n64c_vi_create_manager(OS_PRIORITY_VIMGR);
     osCreateMesgQueue(&q,slots,8);

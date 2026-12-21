@@ -11,7 +11,7 @@ count=$(find "$ROOT/code/game" -type f \( -name '*.c' -o -name '*.h' -o -name '*
 [ "$count" -gt 1000 ] || { echo "FAIL: expected >1000 game sources, got $count" >&2; exit 1; }
 
 rig_hits=$(find "$ROOT/code/game" -type f \( -name '*.c' -o -name '*.h' -o -name '*.H' -o -name '*.C' -o -name '*.cpp' -o -name '*.inc' \) -print0 |
-    xargs -0 grep -En 'n64c_tas_|n64c_debug_env|n64c_match_log_ammo|RAGE_DEBUG_SWITCHES|N64cDebug' || true)
+    xargs -0 grep -En 'n64c_tas_|dbg_env|n64c_match_log_ammo|RAGE_DEBUG_SWITCHES|N64cDebug' || true)
 if [ -n "$rig_hits" ]; then
     printf 'FAIL: game source names the test rig:\n%s\n' "$rig_hits" >&2
     exit 1
@@ -40,7 +40,7 @@ switch_fail=0
 tmp_sw=$(mktemp)
 trap 'rm -f -- "$tmp_sw"' EXIT
 find "$ROOT/shim" "$ROOT/code" -type f \( -name '*.c' -o -name '*.cpp' -o -name '*.h' \) -print0 |
-    xargs -0 grep -El 'N64cDebug[A-Z][A-Za-z0-9_]*|n64c_debug_env' > "$tmp_sw" || true
+    xargs -0 grep -El 'N64cDebug[A-Z][A-Za-z0-9_]*|dbg_env' > "$tmp_sw" || true
 while IFS= read -r f; do
     [ -n "$f" ] || continue
     rel=${f#"$ROOT/"}
@@ -75,13 +75,13 @@ for rel in \
     fi
 done
 
-if grep -Eq 'N64cDebug|n64c_debug_env|fps_trace|menu_script|view_write|TAS_SHOT_WIDTH|unlock\.check' "$ROOT/shim/boot/frame.c"; then
+if grep -Eq 'N64cDebug|dbg_env|fps_trace|menu_script|view_write|TAS_SHOT_WIDTH|unlock\.check' "$ROOT/shim/boot/frame.c"; then
     echo "FAIL: shim/boot/frame.c holds banned rig token" >&2
     exit 1
 fi
 
 for name in sys_crash.c; do
-    if grep -Eq 'n64c_crash_force|unwind_fault_test|N64cDebug|n64c_debug_env' "$ROOT/code/sys/$name"; then
+    if grep -Eq 'n64c_crash_force|unwind_fault_test|N64cDebug|dbg_env' "$ROOT/code/sys/$name"; then
         echo "FAIL: code/sys/$name holds fault injection or a debug switch" >&2
         exit 1
     fi

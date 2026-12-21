@@ -124,8 +124,8 @@ static const char *const k_pad_buttons[INPUT_FAMILY_COUNT][PAD_BUTTONS] = {
     [INPUT_FAMILY_PS4] = {"ps_cross", "ps_circle", "ps_square", "ps_triangle", "ps_create", "ps_home",
                                "ps_options", "pad_stick_l_click", "pad_stick_r_click", "ps_l1", "ps_r1", NULL, NULL,
                                NULL, NULL, NULL, NULL, NULL, NULL, NULL, "ps_touchpad"},
-    [INPUT_FAMILY_N64] = {"n64_a", "n64_b", "n64_c_left", "n64_c_up", NULL, NULL, "n64_start", NULL, NULL,
-                               "n64_l", "n64_r"},
+    [INPUT_FAMILY_LEGACY] = {"legacy_a", "legacy_b", "legacy_c_left", "legacy_c_up", NULL, NULL, "legacy_start", NULL, NULL,
+                               "legacy_l", "legacy_r"},
 };
 
 /* The family whose pad names a family's pad inputs: the family itself, the Xbox names for the keyboard and for none. */
@@ -148,9 +148,9 @@ int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out) {
 int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out) {
     static const char *const triggers[INPUT_FAMILY_COUNT][2] = {
         [INPUT_FAMILY_XBOX] = {"xbox_lt", "xbox_rt"}, [INPUT_FAMILY_SWITCH] = {"switch_zl", "switch_zr"},
-        [INPUT_FAMILY_PS4] = {"ps_l2", "ps_r2"},      [INPUT_FAMILY_N64] = {"n64_z", "n64_z"},
+        [INPUT_FAMILY_PS4] = {"ps_l2", "ps_r2"},      [INPUT_FAMILY_LEGACY] = {"legacy_z", "legacy_z"},
     };
-    static const char *const c_buttons[2][2] = {{"n64_c_left", "n64_c_right"}, {"n64_c_up", "n64_c_down"}};
+    static const char *const c_buttons[2][2] = {{"legacy_c_left", "legacy_c_right"}, {"legacy_c_up", "legacy_c_down"}};
     static const char *const names[4] = {"LS", "LS", "RS", "RS"};
     static const char *const sides[4][2] = {{"L", "R"}, {"U", "D"}, {"L", "R"}, {"U", "D"}};
     char code[16], name[STEEL_NAME_MAX];
@@ -159,10 +159,10 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
         return icon_or_blank(out, triggers[family][axis - 4], axis == 4 ? "LT" : "RT");
     if (axis >= 0 && axis < 4) {
         const int side = dir > 0 ? 1 : 0;
-        if (family == INPUT_FAMILY_N64) {
+        if (family == INPUT_FAMILY_LEGACY) {
             if (axis >= 2)
                 return icon_or_blank(out, c_buttons[axis - 2][side], "C");
-            return icon_or_blank(out, "n64_stick", "LS");
+            return icon_or_blank(out, "legacy_stick", "LS");
         }
         snprintf(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
         snprintf(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r',

@@ -76,7 +76,7 @@ static const char *input_family_label(InputFamily family)
     case INPUT_FAMILY_XBOX: return "Xbox";
     case INPUT_FAMILY_PS4: return "PlayStation";
     case INPUT_FAMILY_SWITCH: return "Nintendo";
-    default: return "N64";
+    default: return "LEGACY";
     }
 }
 static SDL_Haptic *haptics[NATIVE_PLAYERS];
@@ -445,7 +445,7 @@ static void drop_pad(int port)
     rumble_last_ns[port] = 0;
     pthread_mutex_unlock(&haptic_mutex);
     IN_In.pads[port] = NULL;
-    input_set_player_family(port, INPUT_FAMILY_N64);
+    input_set_player_family(port, INPUT_FAMILY_LEGACY);
 }
 /* Each port reads the pad the table says plays it. A port whose pad changed starts clean. */
 static void bind_ports(void)
@@ -456,7 +456,7 @@ static void bind_ports(void)
         SDL_Gamepad *wanted = device >= 0 ? IN_In.pad_devices[device].pad : NULL;
         const InputFamily fam = (device >= 0 && wanted) ? IN_In.pad_devices[device].family
                                   : (kbm_port == port)      ? INPUT_FAMILY_KBM
-                                                            : INPUT_FAMILY_N64;
+                                                            : INPUT_FAMILY_LEGACY;
         if (IN_In.pads[port] != wanted) {
             if (IN_In.pads[port]) {
                 drop_pad(port);
@@ -1269,12 +1269,12 @@ static int name_entry_typed_char(const SDL_Event *event)
  * character. Returns -1 for a key the entry does not take. A held Enter or Escape repeats nothing. */
 static int name_entry_key_kind(const SDL_Event *event)
 {
-    if (IN_IsAndroidBack(event)) return event->key.repeat ? -1 : N64C_NAME_KEY_CANCEL;
+    if (IN_IsAndroidBack(event)) return event->key.repeat ? -1 : UI_NAME_KEY_CANCEL;
     switch (event->key.key) {
-    case SDLK_BACKSPACE: return N64C_NAME_KEY_BACKSPACE;
+    case SDLK_BACKSPACE: return UI_NAME_KEY_BACKSPACE;
     case SDLK_RETURN:
     case SDLK_KP_ENTER: return event->key.repeat ? -1 : NAME_KEY_CONFIRM;
-    case SDLK_ESCAPE: return event->key.repeat ? -1 : N64C_NAME_KEY_CANCEL;
+    case SDLK_ESCAPE: return event->key.repeat ? -1 : UI_NAME_KEY_CANCEL;
     default: return name_entry_typed_char(event) ? NAME_KEY_CHAR : -1;
     }
 }

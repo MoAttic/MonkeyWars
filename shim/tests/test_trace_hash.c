@@ -30,7 +30,7 @@ static void sender_entry(void *arg)
 }
 static uint64_t run_once(uint64_t *lines)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     N64cTraceHash h;
     n64c_init(&cfg);
     n64c_trace_hash_reset(&h);

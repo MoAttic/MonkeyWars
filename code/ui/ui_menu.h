@@ -50,7 +50,7 @@ static inline void binding_hide_inactive(NativePlayerBinds *binds, int layout)
 #ifdef __cplusplus
 extern "C" {
 #endif
-enum { WIN_WINDOWED, N64C_WIN_BORDERLESS, WIN_FULLSCREEN };
+enum { WIN_WINDOWED, UI_WIN_BORDERLESS, WIN_FULLSCREEN };
 enum { MENU_MAIN = 1, MENU_PAUSE = 2 };                   /* UI_MenuContext: which game menu is up */
 enum { DO_WINDOW = 1, DO_PRESENTATION = 2, DO_SCALE = 4, DO_QUIT = 8, DO_CONTROLS = 16 }; /* UI_MenuTake */
 enum {
@@ -63,21 +63,21 @@ enum {
 };
 /* The display half of the options: what the host program applies to its window and renderer. */
 typedef struct {
-    int fullscreen;      /* N64C_WIN_*: 0 windowed, 1 borderless, 2 fullscreen */
+    int fullscreen;      /* UI_WIN_*: 0 windowed, 1 borderless, 2 fullscreen */
     u32 width, height;   /* the current drawable size in pixels */
     int render_scale;    /* render scale percent, or 0 for the fixed original world target */
-    int aspect_ratio;    /* N64C_ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
+    int aspect_ratio;    /* ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
 } DisplaySettings;
 /* The presentation half: how the window shows pictures, never what the guest does (its clock, VI, audio and input polls
  * run as without it). cap_policy picks the rate an unlocked run presents at: AUTO the display's refresh rate or 120,
  * whichever is more (the shim's existing policy), MAX no limit, FIXED cap_hz pictures a second (2..100000). In an
  * effective result cap_hz is the rate the policy resolved to (0 for MAX); a request ignores it unless the policy is FIXED. */
-enum { CAP_AUTO, N64C_CAP_MAX, CAP_FIXED, N64C_CAP_HZ_MIN = 2, CAP_HZ_MAX = 100000 };
+enum { CAP_AUTO, UI_CAP_MAX, CAP_FIXED, UI_CAP_HZ_MIN = 2, CAP_HZ_MAX = 100000 };
 typedef struct {
     int unlock;          /* 0/1: draw extra pictures between game frames */
     int vsync;           /* 0/1: the window's buffer swap waits for the display */
     int vrr;             /* 0/1: with vsync, the display is variable refresh: adaptive swap, pictures paced on real frame times */
-    int cap_policy;      /* N64C_CAP_* */
+    int cap_policy;      /* UI_CAP_* */
     u32 cap_hz;
 } PresentationSettings;
 /* What the host window and renderer can apply (n64c_presentation_caps). */
@@ -86,24 +86,24 @@ typedef struct {
     u32 refresh_hz;      /* the display's rate (the AUTO policy's base) */
     int vrr_available;   /* the swap can be adaptive (a variable refresh display's) */
 } PresentationCaps;
-typedef enum { TEXTURE_FILTER, N64C_MSAA, MWUI_FOV, N64C_WORLD_SMOOTH, DYNAMIC_LIGHTING,
-               N64C_LIGHTING_MODE, SHADOW_QUALITY, N64C_VIDEO_ADVANCED_FIELDS } AdvancedVideoField;
+typedef enum { TEXTURE_FILTER, UI_MSAA, MWUI_FOV, UI_WORLD_SMOOTH, DYNAMIC_LIGHTING,
+               UI_LIGHTING_MODE, SHADOW_QUALITY, UI_VIDEO_ADVANCED_FIELDS } AdvancedVideoField;
 /* Lighting Mode (r_lightingMode) and Shadow Quality (r_shadowQuality). A settings file without them reads the defaults
  * (Hybrid and Off), so an older settings.json loads unchanged. shim/renderer/r_lights.h holds the same values. */
-enum { LIGHTING_CLASSIC, N64C_LIGHTING_HYBRID, LIGHTING_ENHANCED, N64C_LIGHTING_MODES };
-enum { SHADOW_QUALITY_OFF, N64C_SHADOW_QUALITY_LOW, SHADOW_QUALITY_MEDIUM, N64C_SHADOW_QUALITY_HIGH,
+enum { LIGHTING_CLASSIC, UI_LIGHTING_HYBRID, LIGHTING_ENHANCED, UI_LIGHTING_MODES };
+enum { SHADOW_QUALITY_OFF, UI_SHADOW_QUALITY_LOW, SHADOW_QUALITY_MEDIUM, UI_SHADOW_QUALITY_HIGH,
        SHADOW_QUALITIES };
-enum { MWUI_FILTER_THREE_POINT, N64C_FILTER_BILINEAR, FILTER_NEAREST };
+enum { MWUI_FILTER_THREE_POINT, UI_FILTER_BILINEAR, FILTER_NEAREST };
 enum { FOV_ORIGINAL = 0, FOV_MIN = 60, FOV_MAX = 110, FOV_STEP = 1 };
 typedef struct {
-    int value[N64C_VIDEO_ADVANCED_FIELDS];
+    int value[UI_VIDEO_ADVANCED_FIELDS];
 } AdvancedVideoSettings;
 /* Where the picture and sound go: renderer, graphics adapter, monitor (r_renderer, r_adapter, r_display), and audio
  * playback device, speaker layout, spatial mode (s_device, s_channels, s_spatial). Device and adapter names are empty
  * for auto, so saved choices survive hardware changes. */
-enum { RENDERER_AUTO, N64C_RENDERER_OPENGL, RENDERER_VULKAN, N64C_RENDERER_SOFTWARE, RENDERERS };
-enum { LAYOUT_AUTO, N64C_LAYOUT_MONO, LAYOUT_STEREO, N64C_LAYOUT_5_1, LAYOUT_7_1, N64C_LAYOUTS };
-enum { SPATIAL_OFF, N64C_SPATIAL_HRTF, SPATIAL_SURROUND, N64C_SPATIALS };
+enum { RENDERER_AUTO, UI_RENDERER_OPENGL, RENDERER_VULKAN, UI_RENDERER_SOFTWARE, RENDERERS };
+enum { LAYOUT_AUTO, UI_LAYOUT_MONO, LAYOUT_STEREO, UI_LAYOUT_5_1, LAYOUT_7_1, UI_LAYOUTS };
+enum { SPATIAL_OFF, UI_SPATIAL_HRTF, SPATIAL_SURROUND, UI_SPATIALS };
 enum { TOPOLOGY_MAX = 16, TOPOLOGY_NAME = 96 };
 typedef struct {
     int renderer, monitor;
@@ -115,17 +115,17 @@ typedef struct {
  * bytes, the blood colour and the two player split (s_musicVolume, s_soundVolume, g_bloodColor, g_twoPlayerLayout).
  * The host archives each one the player chose and a start puts it back into the game. A setting the player never chose
  * is not archived and the game keeps the cartridge's own value, so its bit in chosen is clear. */
-enum { GAME_MUSIC_VOLUME, N64C_GAME_SOUND_VOLUME, GAME_BLOOD_COLOR, N64C_GAME_TWO_PLAYER_LAYOUT,
+enum { GAME_MUSIC_VOLUME, UI_GAME_SOUND_VOLUME, GAME_BLOOD_COLOR, UI_GAME_TWO_PLAYER_LAYOUT,
        GAME_SETTINGS };
 enum { GAME_VOLUME_MAX = 255, BLOOD_COLOR_MAX = 2, TWO_PLAYER_LAYOUT_MAX = 1 };
 typedef struct {
     int value[GAME_SETTINGS];
-    unsigned chosen; /* bit (1 << N64C_GAME_*) per setting the player chose */
+    unsigned chosen; /* bit (1 << UI_GAME_*) per setting the player chose */
 } GameSettings;
 static inline int game_setting_max(int setting)
 {
     return setting == GAME_BLOOD_COLOR ? BLOOD_COLOR_MAX
-         : setting == N64C_GAME_TWO_PLAYER_LAYOUT ? TWO_PLAYER_LAYOUT_MAX
+         : setting == UI_GAME_TWO_PLAYER_LAYOUT ? TWO_PLAYER_LAYOUT_MAX
                                                   : GAME_VOLUME_MAX;
 }
 /* What the host machine offers, for the rows that list it. Names are copied by the set call. */
@@ -134,7 +134,7 @@ typedef struct {
     int primary_monitor; /* the index a saved monitor that is no longer connected falls back to */
     char monitor[TOPOLOGY_MAX][TOPOLOGY_NAME];
     int monitor_select; /* the host can move the window between monitors (not on Android) */
-    unsigned renderers; /* bit per N64C_RENDERER_* the machine offers */
+    unsigned renderers; /* bit per UI_RENDERER_* the machine offers */
     int adapters;
     char adapter[TOPOLOGY_MAX][TOPOLOGY_NAME];
     int audio_devices;
@@ -164,8 +164,8 @@ typedef struct {
     int ui_smooth;       /* ui_smoothFilter: 2D interface textures (HUD, text, menus) sample 1 smooth linear, 0 sharp nearest */    int enable_all_cheats;
     int enable_all_unlocks;
     int brightness;      /* r_brightness: 0 to 100 percent, 50 is neutral 1.0x picture */
-    int weapon_models;   /* g_weaponModels: N64C_WEAPON_MODELS_* (HIGH, ORIGINAL, LOW) */
-    int three_player_layout; /* g_threePlayerLayout: N64C_THREE_PLAYER_* (CENTRE, CLASSIC) */
+    int weapon_models;   /* g_weaponModels: UI_WEAPON_MODELS_* (HIGH, ORIGINAL, LOW) */
+    int three_player_layout; /* g_threePlayerLayout: UI_THREE_PLAYER_* (CENTRE, CLASSIC) */
     AdvancedVideoSettings advanced_video;
     OutputSettings output;
     GameSettings game;
@@ -219,12 +219,12 @@ void UI_MenuDrawableSize(u32 width, u32 height);
 void UI_MenuRenderSize(u32 width, u32 height);
 void UI_MenuGetRenderSize(u32 *width, u32 *height);
 /* The screen's rows; the layout in force (desktop or phone) shows a subset in this order. */
-typedef enum { ROW_RESUME, N64C_ROW_WINDOW, MWUI_ROW_RESOLUTION, N64C_ROW_SCALE, ROW_UNLOCK, N64C_ROW_CAP, ROW_VSYNC,
-               N64C_ROW_QUIT } MenuRow;
+typedef enum { ROW_RESUME, UI_ROW_WINDOW, MWUI_ROW_RESOLUTION, UI_ROW_SCALE, ROW_UNLOCK, UI_ROW_CAP, ROW_VSYNC,
+               UI_ROW_QUIT } MenuRow;
 /* Where a row sits in the layout in force: the downs from the first row that reach it, or -1 when this layout has no such row.
  * A scripted driver steps by this, never by a count of its own. */
 int UI_MenuPosition(MenuRow row);
-/* The port reports, every retrace, which game menu is up (N64C_MENU_*; 0 for neither) and the game's own screen index
+/* The port reports, every retrace, which game menu is up (UI_MENU_*; 0 for neither) and the game's own screen index
  * (-1 for none). The options screen opens only inside a game menu. */
 void UI_MenuContext(unsigned menus, int screen);
 typedef struct {
@@ -251,7 +251,7 @@ int UI_MenuSolidBackdrop(void);/* Whether the page being drawn is a pause menu p
 int UI_MenuInPause(void);
 /* Enhanced Menus on any page whose zoomed rock fills the viewport (BACKDROP_ROCK in screens.h). */
 int UI_MenuRockBackdrop(void);
-/* Active Container layout kind (N64C_SCREEN_CONTAINER_* in screens.h), or NONE outside menu rock screens. */
+/* Active Container layout kind (UI_SCREEN_CONTAINER_* in screens.h), or NONE outside menu rock screens. */
 int UI_MenuContainerKind(void);
 /* Match video mode restored when returning from Pause Tabbed Options (screen 22) to the live Pause menu:
  * mirrors the cartridge's Menu_FinishTabOptionsTransition rule so the match and Pause root never stay stuck in
@@ -304,7 +304,7 @@ void UI_MenuFilter(IN_PadState *pad, int hotkey);
 int UI_MenuIsOpen(void);
 /* True on mobile targets (always 1 on Android, else the phone flag passed to UI_MenuConfigure). */
 int UI_MenuIsMobile(void);
-/* The game menu the port last reported (N64C_MENU_*; 0 for neither). */
+/* The game menu the port last reported (UI_MENU_*; 0 for neither). */
 unsigned UI_MenuCurrent(void);
 /* The game screen index the port last reported (-1 for none): a driver waits for it to change, never for a press count. */
 int UI_MenuScreen(void);
@@ -362,7 +362,7 @@ enum { DO_ASPECT_RATIO = 32, DO_HUD = 64, DO_ADVANCED_VIDEO = 1u << 8,
        DO_PLAYER_FOV = 1u << 26, DO_FLYOVER_RUN = 1u << 27 };
 /* HIDDEN: no cart pack. NEED_DE: shown locked off, no de cart. AVAILABLE: a de cart is present, the player switches it.
  * BASE: the de cart is the base version, whose models are the censored ones, shown locked on. */
-enum { CENSORED_HIDDEN = -1, CENSORED_NEED_DE, N64C_CENSORED_AVAILABLE, CENSORED_BASE };
+enum { CENSORED_HIDDEN = -1, CENSORED_NEED_DE, UI_CENSORED_AVAILABLE, CENSORED_BASE };
 void censored_models_set(int capability);
 /* The carts present, in catalogue order, as the options screen lists them: the id saved in g_baseVersion, the label
  * shown, and which one runs now. Fewer than two carts offer no choice. The strings are copied. */
@@ -427,7 +427,7 @@ typedef struct {
 
 unsigned UI_BindingTake(MwuiOptions *now);
 void UI_ControlsAsk(const ControlEdit *edit, unsigned what);
-#ifdef N64C_NATIVE_BINDING_TAKE
+#ifdef UI_BINDING_TAKE
 #define UI_MenuTake(now) UI_BindingTake(now)
 #endif
 #define options_ask(wanted, what) \

@@ -149,7 +149,7 @@ static OSScTask gfx(u32 flags, void *fb)
 }
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     OSScTask t = {0};
     char stack[1];
     n64c_host_record(&t); /* the host layout: a record the test builds is tagged when it is made, and its OSTask with it */

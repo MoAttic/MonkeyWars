@@ -488,7 +488,7 @@ int main(void)
     memcpy(rom+PLANES2,rnc2,(size_t)size4);
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(rom,1,sizeof rom,file)==sizeof rom && fclose(file)==0);
-    N64cConfig config={.rom_path=path};
+    IN_Config config={.rom_path=path};
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
     CHECK(Pack_RegisterPacked(S1,S1+(u32)size1,N64C_RES_STRUCT,"2 2 2 1")==0);

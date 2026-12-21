@@ -30,14 +30,14 @@ static bool read_option(const char *name, const char *value, PresentationSetting
     if (!value || !*value || strcmp(name, CL_FPS_CAP))
         return false;
     if (!strcmp(value, "auto") || !strcmp(value, "max")) {
-        p->cap_policy = !strcmp(value, "auto") ? CAP_AUTO : N64C_CAP_MAX;
+        p->cap_policy = !strcmp(value, "auto") ? CAP_AUTO : UI_CAP_MAX;
         p->cap_hz = 0;
         return true;
     }
     if (value[strspn(value, "0123456789")])
         return false;
     const unsigned long hz = strtoul(value, NULL, 10);
-    if (hz < N64C_CAP_HZ_MIN || hz > CAP_HZ_MAX)
+    if (hz < UI_CAP_HZ_MIN || hz > CAP_HZ_MAX)
         return false;
     p->cap_policy = CAP_FIXED;
     p->cap_hz = (u32)hz;
@@ -80,7 +80,7 @@ void CL_FramerateFormatCap(const PresentationSettings *p, char *value, size_t ca
     if (p->cap_policy == CAP_FIXED)
         snprintf(value, capacity, "%u", p->cap_hz);
     else
-        snprintf(value, capacity, "%s", p->cap_policy == N64C_CAP_MAX ? "max" : "auto");
+        snprintf(value, capacity, "%s", p->cap_policy == UI_CAP_MAX ? "max" : "auto");
 }
 
 static CL_FramerateResult refuse(CL_FramerateSettings *settings, CL_FramerateResult result,

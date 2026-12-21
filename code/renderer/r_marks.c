@@ -376,7 +376,7 @@ void R_MarkMenuItem(const void *first, const void *last, const void *widget, uns
         return;
     menu_span((uintptr_t)first, menu_build.page, UINT32_MAX);
     const unsigned base_part = pak_part & ~PAK_PART_BIASED_FLAG;
-    if (base_part != PAK_NONE && base_part < N64C_PAK_COUNT && ((uintptr_t)last - menu_build.begin) % 8 == 0 &&
+    if (base_part != PAK_NONE && base_part < UI_PAK_COUNT && ((uintptr_t)last - menu_build.begin) % 8 == 0 &&
         grow((void **)&menu_build.pak_spans, &menu_build.pak_count, &menu_build.pak_capacity, sizeof(R_MarkerPakSpan))) {
         menu_build.pak_spans[menu_build.pak_count++] = (R_MarkerPakSpan){
             (size_t)((uintptr_t)first - menu_build.begin), (size_t)((uintptr_t)last - menu_build.begin), (uint8_t)pak_part};

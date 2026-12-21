@@ -154,9 +154,9 @@ static inline bool validate_language(void *context, const char *value) {
  * cartridge's value, else a whole number from 0 to the setting's maximum (game_setting_max). */
 static const char *const game_setting_names[GAME_SETTINGS] = {
     [GAME_MUSIC_VOLUME] = "s_musicVolume",
-    [N64C_GAME_SOUND_VOLUME] = "s_soundVolume",
+    [UI_GAME_SOUND_VOLUME] = "s_soundVolume",
     [GAME_BLOOD_COLOR] = "g_bloodColor",
-    [N64C_GAME_TWO_PLAYER_LAYOUT] = "g_twoPlayerLayout"
+    [UI_GAME_TWO_PLAYER_LAYOUT] = "g_twoPlayerLayout"
 };
 
 static inline bool validate_game_setting(void *context, const char *value)
@@ -183,19 +183,19 @@ static inline void game_setting_text(const GameSettings *game, int setting, char
         text[0] = '\0';
 }
 
-static const char *const advanced_names[N64C_VIDEO_ADVANCED_FIELDS] = {
+static const char *const advanced_names[UI_VIDEO_ADVANCED_FIELDS] = {
     [TEXTURE_FILTER] = "r_textureFilter",
-    [N64C_MSAA] = "r_msaa",
+    [UI_MSAA] = "r_msaa",
     [MWUI_FOV] = "r_fov",
-    [N64C_WORLD_SMOOTH] = "r_renderScaleSmooth",
+    [UI_WORLD_SMOOTH] = "r_renderScaleSmooth",
     [DYNAMIC_LIGHTING] = "r_dynamicLighting",
-    [N64C_LIGHTING_MODE] = "r_lightingMode",
+    [UI_LIGHTING_MODE] = "r_lightingMode",
     [SHADOW_QUALITY] = "r_shadowQuality"
 };
 /* The text a field reads when config.cfg does not name it. */
-static const char *const advanced_defaults[N64C_VIDEO_ADVANCED_FIELDS] = {
-    [TEXTURE_FILTER] = "0", [N64C_MSAA] = "0", [MWUI_FOV] = "0", [N64C_WORLD_SMOOTH] = "0",
-    [DYNAMIC_LIGHTING] = "1", [N64C_LIGHTING_MODE] = "1", [SHADOW_QUALITY] = "0"
+static const char *const advanced_defaults[UI_VIDEO_ADVANCED_FIELDS] = {
+    [TEXTURE_FILTER] = "0", [UI_MSAA] = "0", [MWUI_FOV] = "0", [UI_WORLD_SMOOTH] = "0",
+    [DYNAMIC_LIGHTING] = "1", [UI_LIGHTING_MODE] = "1", [SHADOW_QUALITY] = "0"
 };
 
 static const char *const player_fov_cvars[MWUI_PLAYER_SLOTS] = {"r_fov1", "r_fov2", "r_fov3", "r_fov4"};
@@ -204,7 +204,7 @@ static const char *const player_hud_cvars[MWUI_PLAYER_SLOTS] = {
 };
 
 static inline bool Com_ConfigRegister(Com_Cvars *vars) {
-    for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
+    for (int i = 0; i < UI_VIDEO_ADVANCED_FIELDS; ++i)
         if (!Com_CvarRegister(vars, advanced_names[i], advanced_defaults[i], COM_CVAR_ARCHIVE))
             return false;
     for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p)

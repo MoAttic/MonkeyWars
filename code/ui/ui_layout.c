@@ -100,7 +100,7 @@ bool UI_LayoutSolve(MenuLayout *out, int screen_container_kind, float target_w, 
     ContainerKind kind;
     switch (screen_container_kind) {
     case SCREEN_CONTAINER_SPLIT_RAIL: kind = CONTAINER_SPLIT_RAIL; break;
-    case SCREEN_CONTAINER_THREE_COLUMN: kind = N64C_CONTAINER_THREE_COLUMN; break;
+    case SCREEN_CONTAINER_THREE_COLUMN: kind = UI_CONTAINER_THREE_COLUMN; break;
     default: return false;
     }
     container_solve(&out->container, kind, (double)target_w, (double)target_h, 0.0);

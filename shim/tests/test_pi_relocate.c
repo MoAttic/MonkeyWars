@@ -63,7 +63,7 @@ int main(void)
     image[0x90]=0x5A;
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(image,1,sizeof image,file)==sizeof image && fclose(file)==0);
-    N64cConfig config={.rom_path=path};
+    IN_Config config={.rom_path=path};
     n64c_init(&config);
     osCreateMesgQueue(&queue,messages,4);
     for (unsigned i=0;i<300;i++)

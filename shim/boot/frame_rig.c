@@ -111,10 +111,10 @@ void n64c_frame_rig_interval(void)
 }
 static void view_open(void)
 {
-    const char *path=n64c_debug_env(NativeDebugView);
+    const char *path=dbg_env(NativeDebugView);
     view=(typeof(view)){0};
     if (!path || !*path) return;
-    const char *rate=n64c_debug_env(NativeDebugViewFps);
+    const char *rate=dbg_env(NativeDebugViewFps);
     if (rate && *rate && !n64c_parse_view_fps(rate,&view.requested_fps)) {
         fprintf(stderr,"boot-frame: view fps must be 1..120, got %s; using %d\n",rate,VIEW_FPS_DEFAULT);
         view.requested_fps=VIEW_FPS_DEFAULT;
@@ -164,7 +164,7 @@ void n64c_frame_rig_unlock_check(int live)
             checked++;
             if (bad) {
                 mismatched++;if (bad>worst) worst=bad;
-                const char *dir=n64c_debug_env(NativeDebugFpsUnlockCheck);
+                const char *dir=dbg_env(NativeDebugFpsUnlockCheck);
                 if (dir && dir[0]=='/' && mismatched<=12) { /* a directory: keep both pictures of the first differences */
                     char path[1100];
                     snprintf(path,sizeof path,"%s/drawn-%03llu.bmp",dir,mismatched);
@@ -186,7 +186,7 @@ void n64c_frame_rig_report(void)
 /* The first graphics task's display list, as little-endian words, to the file the switch names. */
 void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size)
 {
-    const char *path=n64c_debug_env(NativeDebugFirstGfxDl);
+    const char *path=dbg_env(NativeDebugFirstGfxDl);
     if (!path || !*path) return;
     u32 physical=data_ptr ? n64c_memory_physical(data_ptr) : 0;
     const unsigned char *data=data_ptr && data_size && !(data_size%8)
@@ -209,14 +209,14 @@ void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size)
 
 int n64c_frame_rig_speed(u32 *speed)
 {
-    if (n64c_parse_speed(n64c_debug_env(NativeDebugSpeed),speed)) return 1;
-    fprintf(stderr,"boot-frame: speed must be 0..1000, got %s\n",n64c_debug_env(NativeDebugSpeed));
+    if (n64c_parse_speed(dbg_env(NativeDebugSpeed),speed)) return 1;
+    fprintf(stderr,"boot-frame: speed must be 0..1000, got %s\n",dbg_env(NativeDebugSpeed));
     return 0;
 }
 
 void n64c_frame_rig_unlock(PresentationSettings *presentation)
 {
-    const char *env=n64c_debug_env(NativeDebugFpsUnlock);
+    const char *env=dbg_env(NativeDebugFpsUnlock);
     if (!env || !*env || !strcmp(env,"0")) return;
     presentation->unlock=1;
     if (!n64c_cap_parse(env,&presentation->cap_policy,&presentation->cap_hz)) {
@@ -229,8 +229,8 @@ void n64c_frame_rig_live_open(void)
 {
     view_open();
     checked=mismatched=0;worst=0;
-    check_on=n64c_debug_env(NativeDebugFpsUnlockCheck) && *n64c_debug_env(NativeDebugFpsUnlockCheck) && strcmp(n64c_debug_env(NativeDebugFpsUnlockCheck),"0");
-    const char *trace_path=n64c_debug_env(NativeDebugFpsTrace);
+    check_on=dbg_env(NativeDebugFpsUnlockCheck) && *dbg_env(NativeDebugFpsUnlockCheck) && strcmp(dbg_env(NativeDebugFpsUnlockCheck),"0");
+    const char *trace_path=dbg_env(NativeDebugFpsTrace);
     if (fps_trace) { fclose(fps_trace);fps_trace=NULL; }
     if (trace_path && *trace_path && (fps_trace=fopen(trace_path,"w"))) {
         fputs("poll,monotonic_ns,interpolated",fps_trace);
@@ -239,7 +239,7 @@ void n64c_frame_rig_live_open(void)
 }
 int n64c_frame_rig_traces_cursor(void)
 {
-    return n64c_debug_env(NativeDebugFpsTrace)!=NULL;
+    return dbg_env(NativeDebugFpsTrace)!=NULL;
 }
 void n64c_frame_rig_flush(void)
 {

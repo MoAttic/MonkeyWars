@@ -256,7 +256,7 @@ static bool read_native_options(const Com_Cvars *vars, MwuiOptions *options) {
                            : (int)weapon_models_val;
     /* The validator keeps the cvar in range: 0 is CENTRE, 1 is CLASSIC. */
     options->three_player_layout = three_player_layout[0] == '1' ? THREE_PLAYER_CLASSIC : THREE_PLAYER_CENTRE;
-    for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
+    for (int i = 0; i < UI_VIDEO_ADVANCED_FIELDS; ++i) {
         const char *text = native_cvar_text(vars, advanced_names[i]);
         if (!text) return false;
         options->advanced_video.value[i] = advanced_video_parse(i, text);
@@ -459,7 +459,7 @@ static bool request_standard(void *context, const MwuiOptions *requested,
         }
     }
     bool apply_standard = true;
-    char old_advanced[N64C_VIDEO_ADVANCED_FIELDS][COM_VALUE];
+    char old_advanced[UI_VIDEO_ADVANCED_FIELDS][COM_VALUE];
     char old_player_fov[MWUI_PLAYER_SLOTS][COM_VALUE];
     const bool advanced_changed = memcmp(&prior.advanced_video, &requested->advanced_video,
                                          sizeof prior.advanced_video) != 0;
@@ -503,7 +503,7 @@ static bool request_standard(void *context, const MwuiOptions *requested,
     if (advanced_changed) {
         if (!n64c_advanced_video_validate(&requested->advanced_video, error, capacity))
             return false;
-        for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
+        for (int i = 0; i < UI_VIDEO_ADVANCED_FIELDS; ++i) {
             const char *saved = native_cvar_text(&common->cvars, advanced_names[i]);
             if (!saved) {
                 snprintf(error, capacity, "settings: %s is not registered", advanced_names[i]);
@@ -539,7 +539,7 @@ static bool request_standard(void *context, const MwuiOptions *requested,
                     !Com_CvarSet(&common->cvars, names[i], values[i]))
                     staged = false;
         if (advanced_changed) {
-            for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i) {
+            for (int i = 0; i < UI_VIDEO_ADVANCED_FIELDS; ++i) {
                 if (actual.advanced_video.value[i] == prior.advanced_video.value[i]) continue;
                 char value[COM_VALUE];
                 snprintf(value, sizeof value, "%d", actual.advanced_video.value[i]);
@@ -579,7 +579,7 @@ static bool request_standard(void *context, const MwuiOptions *requested,
     }
     bool cvars_restored = true;
     if (advanced_changed)
-        for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
+        for (int i = 0; i < UI_VIDEO_ADVANCED_FIELDS; ++i)
             cvars_restored &= put_back(common, advanced_names[i], old_advanced[i]);
     if (player_fov_changed) {
         for (int p = 0; p < MWUI_PLAYER_SLOTS; ++p)
@@ -620,7 +620,7 @@ static bool request_standard(void *context, const MwuiOptions *requested,
 static bool output_values(const OutputSettings *output, char values[6][COM_VALUE], char *error, size_t capacity) {
     if (output->renderer < 0 || output->renderer >= RENDERERS || output->monitor < 0 ||
         output->monitor >= TOPOLOGY_MAX || output->speaker_layout < 0 ||
-        output->speaker_layout >= N64C_LAYOUTS || output->spatial < 0 || output->spatial >= N64C_SPATIALS) {
+        output->speaker_layout >= UI_LAYOUTS || output->spatial < 0 || output->spatial >= UI_SPATIALS) {
         snprintf(error, capacity, "settings: invalid output choice");
         return false;
     }

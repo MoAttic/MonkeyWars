@@ -1455,13 +1455,13 @@ s32 ScenarioSetup_ReturnSetupEventZero(void) {
 }
 
 void ScenarioSetup_ResetSelectionIndicators(void) {
-    extern long long n64c_boot_missing(const char *symbol);
+    extern long long dbg_boot_missing(const char *symbol);
 #if __SIZEOF_POINTER__ > 4
     if (!GUEST_GET(g_setupScreen, SetupScreen *)) {
 #else
     if (!g_setupScreen) {
 #endif
-        n64c_boot_missing("selection indicators require scenario setup");
+        dbg_boot_missing("selection indicators require scenario setup");
         return;
     }
 #if __SIZEOF_POINTER__ > 4
@@ -1503,7 +1503,7 @@ void ScenarioSetup_ResetSelectionIndicators(void) {
 /* Screen 25 confirms the match over setup and takes no options shortcut. The cartridge only dims the OPTIONS cue under it
  * (alpha 90). The Enhanced edition hides the cue, so the prompt offers no input it does not take. */
 void ScenarioSetup_HideOptionsCue(void) {
-    extern long long n64c_boot_missing(const char *symbol);
+    extern long long dbg_boot_missing(const char *symbol);
 #if __SIZEOF_POINTER__ > 4
     SetupScreen *screen = GUEST_GET(g_setupScreen, SetupScreen *);
     SlotSelectionWidget *cue = screen ? GUEST_GET(screen->widget30C, SlotSelectionWidget *) : 0;
@@ -1511,7 +1511,7 @@ void ScenarioSetup_HideOptionsCue(void) {
     SlotSelectionWidget *cue = g_setupScreen ? (SlotSelectionWidget *)g_setupScreen->widget30C : 0;
 #endif
     if (!cue) {
-        n64c_boot_missing("the options cue requires scenario setup");
+        dbg_boot_missing("the options cue requires scenario setup");
         return;
     }
     Widget_SetWidgetFlag08(cue, 0);

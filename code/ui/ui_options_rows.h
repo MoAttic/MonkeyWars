@@ -12,7 +12,7 @@ extern s32 Node_MeasureTextPrefix(s32 font, u8 *text, s32 length);
 
 /* Every archive widget begins with this header. Coordinates are relative to the parent. */
 typedef struct OptNode OptNode;
-#if __SIZEOF_POINTER__ > 4 && !defined(N64C_OPT_HOST_PTRS)
+#if __SIZEOF_POINTER__ > 4 && !defined(UI_OPT_HOST_PTRS)
 #define OPT_GUEST_PTRS 1
 extern void *guest_pointer(u32 word);
 extern u32 guest_pin(void *host);
@@ -460,7 +460,7 @@ typedef struct OptRow {
     unsigned what;            /* DO_* for settings rows, MwuiPak for ROW_PAK */
     int (*read)(const MwuiOptions *options);
     void (*write)(MwuiOptions *options, int value);
-    unsigned requires;        /* N64C_VIDEO_* capability required, or 0 */
+    unsigned requires;        /* UI_VIDEO_* capability required, or 0 */
     int cycle_count;          /* If set, later values are readable without being selectable. */
     /* ROW_LIST: when the setting in force is none of the values, read returns the index just past the last one and this
      * names that setting for the one extra entry the list then shows. It is the setting as it is, never the nearest value. */
@@ -469,7 +469,7 @@ typedef struct OptRow {
     s32 (*choose_opens)(void); /* ROW_OPEN: dynamic target screen chosen at accept time */
     void (*launch)(void);      /* ROW_OPEN: runs once the closing fade has ended, in place of a switch */
     /* ROW_SLIDER with level_write: a bar of the game's own state, from 0 to level_max, read and written directly and live.
-     * With `what` DO_GAME_SETTINGS the host also archives the level as the game setting `game` (N64C_GAME_*). */
+     * With `what` DO_GAME_SETTINGS the host also archives the level as the game setting `game` (UI_GAME_*). */
     int level_max;
     int (*level_read)(void);
     void (*level_write)(int level);

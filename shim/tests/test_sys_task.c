@@ -73,7 +73,7 @@ static void producer_thread(void *arg)
 /* One run of the program. The worker has priority 11, the producer 13 and the consumer 15. */
 static void program(int native, char *out_events, char *out_trace)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     events[0] = trace_lines[0] = 0;
     n64c_sched_trace(on_trace, NULL);
@@ -122,7 +122,7 @@ static void low_thread(void *arg)
 }
 static void rules(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     events[0] = 0;
     osCreateMesgQueue(&tq, tslots, 8);
@@ -165,7 +165,7 @@ static void again_step(void *message, unsigned word, void *arg)
 }
 static void run_again(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     osCreateMesgQueue(&tq, tslots, 8);
     Sys_TaskCreate(&task, 7, 11, &tq, again_step, NULL);

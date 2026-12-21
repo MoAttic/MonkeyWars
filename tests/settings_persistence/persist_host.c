@@ -110,7 +110,7 @@ bool n64c_output_apply(const OutputSettings *requested, OutputSettings *effectiv
 }
 bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested, char *error, size_t capacity)
 {
-    for (int i = 0; i < N64C_VIDEO_ADVANCED_FIELDS; ++i)
+    for (int i = 0; i < UI_VIDEO_ADVANCED_FIELDS; ++i)
         if (advanced_video_clamp(i, requested->value[i]) != requested->value[i]) {
             snprintf(error, capacity, "settings: invalid %s", advanced_names[i]);
             return false;

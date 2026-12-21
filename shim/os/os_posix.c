@@ -322,7 +322,7 @@ int n64c_host_diag_tlb_miss(uintptr_t address,void *saved_context)
     memset(&miss,0,sizeof miss);
     miss.si_signo=SIGSEGV;
     miss.si_addr=(void *)address;
-    return n64c_diag_fault && n64c_diag_fault(SIGSEGV,&miss,saved_context);
+    return dbg_diag_fault && dbg_diag_fault(SIGSEGV,&miss,saved_context);
 }
 
 #if defined(__arm__)
@@ -450,10 +450,10 @@ static void signal_handler(int signal_number,siginfo_t *info,void *opaque)
         const N64cHostFault fault={(uintptr_t)info->si_addr,n64c_host_pc(context),context_write(context),context,info};
         if (n64c_memory_on_fault(&fault)) return;
         n64c_fault_frame_record(info,context);
-        if (n64c_boot_missing && n64c_host_traced()) {
+        if (dbg_boot_missing && n64c_host_traced()) {
             char subject[32];
             snprintf(subject,sizeof subject,"host-fault-%08x",(unsigned)(uintptr_t)info->si_addr);
-            n64c_boot_missing(subject); /* the debugger's stop function; the process ends there */
+            dbg_boot_missing(subject); /* the debugger's stop function; the process ends there */
         }
     }
     for (unsigned i=0;i<SIGNAL_COUNT;i++)

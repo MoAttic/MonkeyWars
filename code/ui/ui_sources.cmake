@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The menu UI sources the port library carries (the ones that were the n64c_ files of code/ui), by name. MWUI_PORT_C builds
+# The menu UI sources the port library carries (the ones that were the old prefixed files of code/ui), by name. MWUI_PORT_C builds
 # into the library and MWUI_PORT_H, with it, is what the boot trace reads.
 set(MWUI_PORT_NAMES_C button_icons console container ui_menu ui_layout ui_frontend name_entry ninepatch notice
     prompt_marks prompt_marks_table rail_plate shade steel_caps steel_data)

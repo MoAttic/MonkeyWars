@@ -16,7 +16,7 @@ extern "C" {
 
 enum { R_DISPLAY_MAX = 16, R_DISPLAY_NAME = 96, R_MODE_MAX = 64 };
 
-/* The window modes of the options screen, in the order of N64C_WIN_*. */
+/* The window modes of the options screen, in the order of UI_WIN_*. */
 enum { R_WINDOW_WINDOWED, R_WINDOW_BORDERLESS, R_WINDOW_FULLSCREEN };
 
 typedef struct {

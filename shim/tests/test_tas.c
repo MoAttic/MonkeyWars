@@ -19,7 +19,7 @@
 #include <unistd.h>
 
 void n64c_host_sleep_until(const struct timespec *due); /* os/n64c_host.h */
-void n64c_cont_close(void); /* n64c_internal.h: what n64c_shutdown calls, and it writes the Controller Pak whole */
+void in_cont_close(void); /* n64c_internal.h: what n64c_shutdown calls, and it writes the Controller Pak whole */
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -63,8 +63,8 @@ static void live_input(void)
         char c;
         int code = 0;
         for (int i = 0; i < 4 && !code; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 0 && (pads[0].button || Dbg_TasLiveSeq() != 0)) code = 4; /* nothing sent yet: neutral */
             if (i == 1 && !(pads[0].button == 0x9000 && pads[0].stick_x == 10 && Dbg_TasLiveSeq() == 2)) code = 5;
             if (i == 2 && !(pads[0].button == 0x1000 && pads[0].stick_y == -20)) code = 6; /* A was released */
@@ -116,8 +116,8 @@ static void take_over(const char *movie)
         char c;
         int code = 0;
         for (int i = 0; i < 6 && !code; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i < 2 && Dbg_TasLiveTaken()) code = 4;
             if (i == 2 && !(Dbg_TasLiveTaken() && pads[0].button == 0x0010)) code = 5;
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
@@ -166,8 +166,8 @@ static void release_after_take(const char *movie)
         char c;
         int code = 0;
         for (int i = 0; i < 7 && !code; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 2 && !(Dbg_TasLiveTaken() && !Dbg_TasLiveReleased() && pads[0].button == 0x0010)) code = 5;
             if (i >= 4 && (Dbg_TasLiveTaken() || !Dbg_TasLiveReleased() || pads[0].button || pads[0].stick_x)) code = 6;
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
@@ -220,8 +220,8 @@ static void take_at(const char *movie)
         char c;
         int code = 0;
         for (int i = 0; i < 5 && !code; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i < 2 && Dbg_TasLiveTaken()) code = 4;
             if (i == 2 && !(Dbg_TasLiveTaken() && pads[0].button == 0x0010)) code = 5;
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
@@ -273,10 +273,10 @@ static void two_pads(void)
         IN_PadState pads[MAXCONTROLLERS];
         char c;
         int code = 0;
-        if (n64c_cont_init(NULL, &pattern, status) || pattern != 3 || status[1].errno_ || !status[2].errno_) code = 4;
+        if (in_cont_init(NULL, &pattern, status) || pattern != 3 || status[1].errno_ || !status[2].errno_) code = 4;
         for (int i = 0; i < 3 && !code; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 0 && !(pads[0].button == 0x8000 && pads[1].button == 0x0001 && pads[1].stick_x == 5 && pads[1].stick_y == 6)) code = 5;
             if (i == 1 && !(pads[0].button == 0x1000 && pads[1].button == 0x0002 && pads[1].stick_x == -3)) code = 6;
             if (i == 2 && !(pads[0].button == 0 && pads[1].button == 0x0010 && pads[2].errno_)) code = 7;
@@ -359,8 +359,8 @@ static void take_holds(const char *movie)
         char c;
         int code = 0;
         for (int i = 0; i < 4 && !code; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 2 && !(Dbg_TasLiveTaken() && pads[0].button == 0x0010 && Dbg_TasPollCount() == 3)) _Exit(5); /* ends its stderr: the parent never waits on a hold that did not come */
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
         }
@@ -417,8 +417,8 @@ static void gate(void)
         IN_PadState pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 9; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (Dbg_TasPollCount() != i + 1) _Exit(4);
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) _Exit(5);
         }
@@ -483,8 +483,8 @@ static void take_at_gate(const char *movie)
         IN_PadState pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 4; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 2 && pads[0].button != 0x0010) _Exit(5); /* ends its stderr: the parent never waits on a hold that did not come */
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) _Exit(6);
         }
@@ -550,11 +550,11 @@ static void quit_while_held(const char *movie)
         IN_PadState pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 3; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 2) { /* the unwind a quit takes: n64c_shutdown closes the controllers, which writes the Controller Pak whole */
                 int ok = Sys_WakeRequested() && Dbg_TasPollCount() <= 3;
-                n64c_cont_close();
+                in_cont_close();
                 _Exit(ok ? 0 : 5);
             }
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) _Exit(4);
@@ -839,8 +839,8 @@ int main(void)
     if (child == 0) {
         IN_PadState pads[MAXCONTROLLERS];
         for (int i = 0; i < 10; i++) {
-            n64c_cont_start_read_data(NULL);
-            n64c_cont_get_read_data(pads);
+            in_cont_start_read_data(NULL);
+            in_cont_get_read_data(pads);
             if (i == 1) {
                 /* A sanitizer report is tagged with the poll it happened in: two polls are done. */
                 if (Dbg_TasPollCount() != 2) _Exit(6);

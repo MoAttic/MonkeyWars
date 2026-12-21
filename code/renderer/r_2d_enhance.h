@@ -51,7 +51,7 @@ inline float ClampHalfTexelUv(float uv, uint32_t tex_size, uint32_t tile_size)
     return std::clamp(uv, b[0], b[1]);
 }
 
-// Premultiplied-alpha sharp-bilinear CPU reference matching n64cSample2DClean in GLSL.
+// Premultiplied-alpha sharp-bilinear CPU reference matching sample2DClean in GLSL.
 // Texels are RGBA floats in [0, 1], layout stride * height, with valid active area tile_w x tile_h.
 inline std::array<float, 4> Sample2DCleanCpu(const float* rgba, uint32_t tex_w, uint32_t tex_h,
                                              uint32_t tile_w, uint32_t tile_h,
@@ -99,7 +99,7 @@ inline std::array<float, 4> Sample2DCleanCpu(const float* rgba, uint32_t tex_w, 
             std::clamp(a, 0.0f, 1.0f)};
 }
 
-// Smooth 2-tap procedural drop shadow alpha CPU reference matching n64cSample2DDropShadow in GLSL on clamped axes.
+// Smooth 2-tap procedural drop shadow alpha CPU reference matching sample2DDropShadow in GLSL on clamped axes.
 // A tap above or left of the tile reads the tile's edge, as the clamped texture does: a large image the cartridge
 // draws as strips (Combine_DrawTextureRectangleChunks) then shadows its first rows from the edge it continues, never
 // from empty space, so no strip starts with a band the strip above it does not have.

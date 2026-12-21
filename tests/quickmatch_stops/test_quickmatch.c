@@ -7,7 +7,7 @@
 static int stops;
 static const char *last_stop;
 
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     ++stops;
     last_stop = symbol;

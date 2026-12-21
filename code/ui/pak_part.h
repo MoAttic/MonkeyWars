@@ -23,23 +23,23 @@ extern "C" {
 typedef enum MwuiPakPart {
     PAK_NONE = 0,    /* not a part of the page: it keeps its place */
     PAK_PANEL,       /* a gradient that darkens the rock into the wood: its edges go to the screen's */
-    N64C_PAK_ROCK,        /* a rock strip: it stays as drawn */
+    UI_PAK_ROCK,        /* a rock strip: it stays as drawn */
     PAK_INSET,       /* the rock's own inset: it stays */
-    N64C_PAK_SCAN_FULL,   /* a scanline strip across the frame: it reaches both screen edges */
+    UI_PAK_SCAN_FULL,   /* a scanline strip across the frame: it reaches both screen edges */
     PAK_SCAN_TOP,    /* the frame's first strip: reaches both edges and is copied up to the screen's top */
-    N64C_PAK_SCAN_BOTTOM, /* the frame's last strip: reaches both edges and is copied down to the screen's bottom */
+    UI_PAK_SCAN_BOTTOM, /* the frame's last strip: reaches both edges and is copied down to the screen's bottom */
     PAK_SCAN_LEFT,   /* the left quarters' strips: they reach the left edge */
-    N64C_PAK_SCAN_RIGHT,  /* the right quarters' strips: they reach the right edge */
+    UI_PAK_SCAN_RIGHT,  /* the right quarters' strips: they reach the right edge */
     PAK_SCAN_WELL,   /* the strips inside the centre well: they drop with it */
-    N64C_PAK_WELL_SIDE,   /* the centre well's two sides: they drop with the bar */
+    UI_PAK_WELL_SIDE,   /* the centre well's two sides: they drop with the bar */
     PAK_BAR_LEFT,    /* the left half of the grey bar and the well's frame: runs out to the left edge */
-    N64C_PAK_BAR_RIGHT,   /* the right half: runs out to the right edge */
+    UI_PAK_BAR_RIGHT,   /* the right half: runs out to the right edge */
     PAK_CENTRE,      /* the centre well's words: they drop with the bar */
-    N64C_PAK_QUARTER_0,   /* the four quarters, by the player's seat: upper left, upper right, lower left, lower right */
+    UI_PAK_QUARTER_0,   /* the four quarters, by the player's seat: upper left, upper right, lower left, lower right */
     PAK_QUARTER_1,
-    N64C_PAK_QUARTER_2,
+    UI_PAK_QUARTER_2,
     PAK_QUARTER_3,
-    N64C_PAK_COUNT
+    UI_PAK_COUNT
 } MwuiPakPart;
 
 /* The page root has this many children and the strip group this many: a screen that differs is a different screen. */
@@ -47,12 +47,12 @@ enum { PAK_PAGE_SLOTS = 14, PAK_STRIP_SLOT = 7, PAK_STRIP_COUNT = 52 };
 
 static inline int pak_part_is_quarter(MwuiPakPart part)
 {
-    return part >= N64C_PAK_QUARTER_0 && part <= PAK_QUARTER_3;
+    return part >= UI_PAK_QUARTER_0 && part <= PAK_QUARTER_3;
 }
 
 static inline int pak_part_is_left_quarter(MwuiPakPart part)
 {
-    return part == N64C_PAK_QUARTER_0 || part == N64C_PAK_QUARTER_2;
+    return part == UI_PAK_QUARTER_0 || part == UI_PAK_QUARTER_2;
 }
 
 static inline int pak_part_is_right_quarter(MwuiPakPart part)
@@ -64,12 +64,12 @@ static inline int pak_part_is_right_quarter(MwuiPakPart part)
  * thirteen, five across the bottom, the well's fourteen, then the left quarters' thirteen. */
 static inline MwuiPakPart pak_strip_part(unsigned slot)
 {
-    if (slot < 2) return N64C_PAK_WELL_SIDE;
+    if (slot < 2) return UI_PAK_WELL_SIDE;
     if (slot == 2) return PAK_SCAN_TOP;
-    if (slot < 7) return N64C_PAK_SCAN_FULL;
-    if (slot < 20) return N64C_PAK_SCAN_RIGHT;
-    if (slot < 24) return N64C_PAK_SCAN_FULL;
-    if (slot == 24) return N64C_PAK_SCAN_BOTTOM;
+    if (slot < 7) return UI_PAK_SCAN_FULL;
+    if (slot < 20) return UI_PAK_SCAN_RIGHT;
+    if (slot < 24) return UI_PAK_SCAN_FULL;
+    if (slot == 24) return UI_PAK_SCAN_BOTTOM;
     if (slot < 39) return PAK_SCAN_WELL;
     if (slot < PAK_STRIP_COUNT) return PAK_SCAN_LEFT;
     return PAK_NONE;
@@ -82,11 +82,11 @@ static inline MwuiPakPart pak_page_part(unsigned page_slot, unsigned strip_slot)
     switch (page_slot) {
     case 1: case 5: case 6: return PAK_PANEL;
     case 3: return PAK_INSET;
-    case 4: return N64C_PAK_ROCK;
+    case 4: return UI_PAK_ROCK;
     case PAK_STRIP_SLOT: return pak_strip_part(strip_slot);
     case 9: return PAK_CENTRE;
     case 12: return PAK_BAR_LEFT;
-    case 13: return N64C_PAK_BAR_RIGHT;
+    case 13: return UI_PAK_BAR_RIGHT;
     default: return PAK_NONE;
     }
 }
@@ -94,7 +94,7 @@ static inline MwuiPakPart pak_page_part(unsigned page_slot, unsigned strip_slot)
 /* The part of a quarter's seat (0 to 3), or none for a seat outside the page. */
 static inline MwuiPakPart pak_seat_part(int seat)
 {
-    return seat >= 0 && seat < 4 ? (MwuiPakPart)(N64C_PAK_QUARTER_0 + seat) : PAK_NONE;
+    return seat >= 0 && seat < 4 ? (MwuiPakPart)(UI_PAK_QUARTER_0 + seat) : PAK_NONE;
 }
 
 /* The page's frame is 284 by 222 surface pixels shown over 1080 screen rows: the words of the left quarters move half
@@ -127,10 +127,10 @@ static inline int pak_part_shift(MwuiPakPart part, float extend, float *dx, floa
     *dx = *dy = 0.0f;
     if (extend <= 0.0f) return 0;
     switch (part) {
-    case PAK_CENTRE: case N64C_PAK_WELL_SIDE: case PAK_SCAN_WELL: *dy = PAK_DROP; return 1;
-    case N64C_PAK_QUARTER_0: *dx = -extend * 0.5f; *dy = -PAK_UPPER_UP; return 1;
+    case PAK_CENTRE: case UI_PAK_WELL_SIDE: case PAK_SCAN_WELL: *dy = PAK_DROP; return 1;
+    case UI_PAK_QUARTER_0: *dx = -extend * 0.5f; *dy = -PAK_UPPER_UP; return 1;
     case PAK_QUARTER_1: *dx = extend * 0.5f; *dy = -PAK_UPPER_UP; return 1;
-    case N64C_PAK_QUARTER_2: *dx = -extend * 0.5f; *dy = PAK_LOWER_DOWN; return 1;
+    case UI_PAK_QUARTER_2: *dx = -extend * 0.5f; *dy = PAK_LOWER_DOWN; return 1;
     case PAK_QUARTER_3: *dx = extend * 0.5f; *dy = PAK_LOWER_DOWN; return 1;
     default: return 0;
     }

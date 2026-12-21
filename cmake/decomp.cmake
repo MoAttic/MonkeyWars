@@ -118,7 +118,7 @@ if(RAGE_DECOMP_COVERAGE AND NOT RAGE_DECOMP_TRACE)
     set(RAGE_DECOMP_TRACE ON CACHE BOOL "Instrument the original units (forced on by RAGE_DECOMP_COVERAGE)" FORCE)
 endif()
 # The census, the call recorder and the run-on boot (boot/trace.c, boot/runon.c) are units of the debug flavour: every one
-# reads its switches through n64c_debug_env, which answers nothing without RAGE_DEBUG_SWITCHES.
+# reads its switches through dbg_env, which answers nothing without RAGE_DEBUG_SWITCHES.
 if(RAGE_DECOMP_TRACE AND NOT RAGE_DEBUG_SWITCHES)
     message(FATAL_ERROR "RAGE_DECOMP_TRACE needs the debug flavour: configure with -DRAGE_DEBUG_SWITCHES=ON or -DRAGE_DECOMP_TRACE=OFF")
 endif()
@@ -710,7 +710,7 @@ function(rage_game target install)
             COMPILE_OPTIONS "-finstrument-functions;-fno-omit-frame-pointer")
         target_link_libraries(${target} PRIVATE ${CMAKE_DL_LIBS} pthread)
     endif()
-    target_compile_definitions(${target} PRIVATE N64C_NATIVE_BINDING_TAKE=1)
+    target_compile_definitions(${target} PRIVATE UI_BINDING_TAKE=1)
     target_link_libraries(${target} PRIVATE rage_mods)
     # This part shares the archive types and helpers in ui_options.c.
     set(native_page_parts "${PROJECT_SOURCE_DIR}/code/ui/ui_options_game.c")

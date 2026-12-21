@@ -316,7 +316,7 @@ static void test_kept(void) {
 static void test_combine(void) {
     R_DrawState s;
     memset(&s, 0, sizeof s);
-    check(R_CaptureModelCombineMode(13, &s) && s.combiner_mode == R_COMBINER_N64 && s.two_cycle,
+    check(R_CaptureModelCombineMode(13, &s) && s.combiner_mode == R_COMBINER_GUEST && s.two_cycle,
           "a modelled combine mode sets the N64 combiner");
     /* mode 13: TEXEL0, 0, SHADE, 0 then TEXEL0, 0, PRIMITIVE, 0; the second cycle passes COMBINED */
     check(s.combine[R_COMBINE_SLOT(0, 0, 0)] == R_CI_TEXEL && s.combine[R_COMBINE_SLOT(0, 0, 1)] == R_CI_ZERO &&
@@ -370,7 +370,7 @@ static void test_material_capture(void) {
     R_CaptureMaterialPrim(255, 128, 0, 255);
     check(R_CaptureMaterialBuild(&m), "the game's choice builds a material");
     R_MaterialDef def;
-    check(R_MaterialFromHandle(m.material, &def) && def.state.combiner_mode == R_COMBINER_N64 &&
+    check(R_MaterialFromHandle(m.material, &def) && def.state.combiner_mode == R_COMBINER_GUEST &&
               def.texture != R_TEXTURE_NONE && def.state.sampler.wrap_u == R_WRAP_CLAMP &&
               def.state.sampler.wrap_v == R_WRAP_MIRROR && def.state.depth_write,
           "the material holds the combiner, the texture, the wraps and the depth");

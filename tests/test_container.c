@@ -24,7 +24,7 @@ static const Shape shapes[] = {
 
 static void every_shape(void)
 {
-    const ContainerKind kinds[] = {CONTAINER_SPLIT_RAIL, N64C_CONTAINER_THREE_COLUMN};
+    const ContainerKind kinds[] = {CONTAINER_SPLIT_RAIL, UI_CONTAINER_THREE_COLUMN};
     const int kind_count = (int)(sizeof kinds / sizeof *kinds);
     for (int s = 0; s < SHAPES; s++) {
         for (int k = 0; k < kind_count; k++) {
@@ -57,7 +57,7 @@ static void widescreen_centres(void)
 static void rail_aspect(void)
 {
     ContainerLayout l;
-    container_solve(&l, N64C_CONTAINER_THREE_COLUMN, 1920, 1080, 0.0);
+    container_solve(&l, UI_CONTAINER_THREE_COLUMN, 1920, 1080, 0.0);
     const double rw = (l.left_rail.x1 - l.left_rail.x0) * 1920, rh = (l.left_rail.y1 - l.left_rail.y0) * 1080;
     Test_Check(near(rw / rh, 100.0 / 217.0), "the rail keeps the ROM art aspect");
     Test_Check(near(l.medallion.r * 1920, 0.10 * rw), "the medallion is a 1:1 circle of the rail width");
@@ -90,7 +90,7 @@ static void portrait_stack(void)
     Test_Check(near(l.glass.x0, l.safe.x0) && near(l.glass.x1, l.safe.x1), "at full width");
     Test_Check(near((l.medallion_bar.x1 - l.medallion_bar.x0) * 1080 / ((l.medallion_bar.y1 - l.medallion_bar.y0) * 3840), 111.0 / 34.0),
                "the bar keeps the art aspect");
-    container_solve(&l, N64C_CONTAINER_THREE_COLUMN, 300, 1000, 0.0);
+    container_solve(&l, UI_CONTAINER_THREE_COLUMN, 300, 1000, 0.0);
     Test_Check(l.portrait && !rect_empty(l.medallion_bar), "three column reflows alike");
     /* a short safe height lets the 12 percent cap bind: width 2000, height 3000 is portrait at 0.67 */
     container_solve(&l, CONTAINER_SPLIT_RAIL, 2000, 3000, 0.0);

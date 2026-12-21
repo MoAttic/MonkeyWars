@@ -9,7 +9,7 @@ typedef struct {
     int width, height;
     int fullscreen; /* 0 windowed, 1 borderless desktop, 2 desktop fullscreen */
     int render_scale; /* integer percent, or 0 for the fixed original world target */
-    int aspect_ratio; /* N64C_ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
+    int aspect_ratio; /* ASPECT_*: 0 AUTO, 1 4:3, 2 16:9, 3 16:10, 4 21:9 */
 } CL_Resolution;
 
 /* The window owner applies all fields together. On failure it leaves the working display intact

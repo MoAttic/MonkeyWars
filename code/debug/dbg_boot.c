@@ -80,18 +80,18 @@ static int sweep_missing(const char *symbol)
 
 static int on(NativeDebugSwitch option)
 {
-    const char *text = n64c_debug_env(option);
+    const char *text = dbg_env(option);
     return text && *text && *text != '0';
 }
 
 void Dbg_Boot(void)
 {
-    if (n64c_debug_env(Dbg_DebugAmmoLog)) Dbg_AmmoProbe = log_ammo;
-    if (n64c_debug_env(Dbg_DebugTasPlay)) Dbg_RateSource = fixed_rate;
+    if (dbg_env(Dbg_DebugAmmoLog)) Dbg_AmmoProbe = log_ammo;
+    if (dbg_env(Dbg_DebugTasPlay)) Dbg_RateSource = fixed_rate;
     if (on(Dbg_DebugTlbTrace)) Dbg_TlbProbe = log_tlb;
-    if (n64c_debug_env(Dbg_DebugPiCuts)) Dbg_PiCutProbe = log_pi_cut;
-    const char *gate = n64c_debug_env(Dbg_DebugLayoutGate);
+    if (dbg_env(Dbg_DebugPiCuts)) Dbg_PiCutProbe = log_pi_cut;
+    const char *gate = dbg_env(Dbg_DebugLayoutGate);
     if (gate && !strcmp(gate, "log")) Dbg_UntypedProbe = serve_untyped_raw;
-    const char *sweep = n64c_debug_env(Dbg_DebugMissingSweep);
+    const char *sweep = dbg_env(Dbg_DebugMissingSweep);
     if (sweep && !strcmp(sweep, "1")) Dbg_MissingProbe = sweep_missing;
 }

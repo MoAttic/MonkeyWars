@@ -19,6 +19,6 @@ void n64c_crash_hang_set(unsigned seconds)
 unsigned n64c_crash_hang_seconds(unsigned seconds)
 {
     if (g_named) return g_named_seconds;
-    const char *text = n64c_debug_env(N64cDebugCrashHang);
+    const char *text = dbg_env(DBG_CrashHang);
     return text ? (unsigned)strtoul(text, NULL, 10) : seconds;
 }

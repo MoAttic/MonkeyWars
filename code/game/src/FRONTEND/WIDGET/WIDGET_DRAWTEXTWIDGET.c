@@ -67,7 +67,7 @@ static unsigned widgetFrameFadeEdges(int image) {
     (void)image;
     return 0;
 }
-/* Semantic menu role (N64C_MENU_ROLE_*) carried on native texture rectangles so the presenter places rock strictly
+/* Semantic menu role (MENU_ROLE_*) carried on native texture rectangles so the presenter places rock strictly
  * inside the glass and locks rails to the Container solver with zero heuristics. */
 static unsigned widgetImageMenuRole(int image) {
     if (image == R_MENU_ART_ROCK_IMAGE) {
@@ -219,7 +219,7 @@ static s32 pakSeatOfWidget(const void *widget) {
         }
     }
     if (pak_part_is_quarter(choicePakPart)) {
-        return (s32)(choicePakPart - N64C_PAK_QUARTER_0);
+        return (s32)(choicePakPart - UI_PAK_QUARTER_0);
     }
     return -1;
 }
@@ -242,7 +242,7 @@ static u32 widgetSlot(const WidgetTreeLinks *node, u32 *siblings) {
     return slot;
 }
 
-extern long long n64c_boot_missing(const char *symbol);
+extern long long dbg_boot_missing(const char *symbol);
 
 /* The part of the Controller Pak page a widget draws (pak_part.h), or none for a widget outside the page. A quarter's
    widgets are the seat's. The frame's widgets have no resource id, so each is named by its slot among the page's
@@ -278,7 +278,7 @@ static MwuiPakPart pakPartOfWidget(const void *widget) {
     }
     slot = widgetSlot(below, &siblings);
     if (siblings != PAK_PAGE_SLOTS) {
-        n64c_boot_missing("Controller Pak page layout");
+        dbg_boot_missing("Controller Pak page layout");
     }
     if (slot == PAK_STRIP_SLOT) {
         if (group == 0) {
@@ -286,7 +286,7 @@ static MwuiPakPart pakPartOfWidget(const void *widget) {
         }
         stripSlot = widgetSlot(group, &siblings);
         if (siblings != PAK_STRIP_COUNT) {
-            n64c_boot_missing("Controller Pak strip group layout");
+            dbg_boot_missing("Controller Pak strip group layout");
         }
     }
     return pak_page_part(slot, stripSlot);
@@ -748,7 +748,7 @@ static s32 Widget_NamePromptKey(const u8 *text, s32 length, const PromptMark *ma
     const s32 named = length - (mark->word_to - mark->word_from) + key;
     if (mark->word_from < 0 || mark->word_to > length || mark->word_to <= mark->word_from ||
         named > PROMPT_LINE_CAPACITY) {
-        n64c_boot_missing("prompt word outside its line");
+        dbg_boot_missing("prompt word outside its line");
         return 0;
     }
     memcpy(line, text, (size_t)mark->word_from);
@@ -1243,7 +1243,7 @@ void Widget_DrawTextWidget(TextWidget *widget, sm_dldc args) {
        input: they are left blank and a steel cap is drawn. A span that does not lie in the text is a stop. */
     if (widget->stringId != -1 && frontend_mark(widget->stringId, &mark)) {
         if (mark.to > length || (mark.glyph == MARK_CONNECTOR && mark.from != 0 && mark.to != length)) {
-            n64c_boot_missing("prompt mark outside its string");
+            dbg_boot_missing("prompt mark outside its string");
         } else if (mark.glyph == MARK_CONNECTOR) {
             if (mark.from == 0) {
                 text += mark.to;

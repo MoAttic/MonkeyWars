@@ -188,13 +188,13 @@ static int guest_virtual(uintptr_t address)
  * held with its stacks; otherwise the line is written and the process exits 78. `line` is "boot-missing: S\n". */
 static _Noreturn void named_stop(const char *line,size_t length)
 {
-    if (NATIVE_LINKED(n64c_boot_missing) && n64c_host_traced()) {
+    if (NATIVE_LINKED(dbg_boot_missing) && n64c_host_traced()) {
         char subject[64];
         size_t start=sizeof "boot-missing: "-1,n=length-start-1;
         if (n>=sizeof subject) n=sizeof subject-1;
         memcpy(subject,line+start,n);
         subject[n]=0;
-        n64c_boot_missing(subject); /* prints the line itself; the process ends there */
+        dbg_boot_missing(subject); /* prints the line itself; the process ends there */
     }
     if (write(STDERR_FILENO,line,length)<0) {}
     _Exit(78);
@@ -381,8 +381,8 @@ int n64c_memory_on_fault(const N64cHostFault *fault)
     }
     if (transaction.stage==0 && guest_virtual(fault->address)) {
         if (!n64c_sched_on_guest()) {
-            if (n64c_diag_fault &&
-                n64c_diag_fault(SIGSEGV,fault->info,context)) return 1;
+            if (dbg_diag_fault &&
+                dbg_diag_fault(SIGSEGV,fault->info,context)) return 1;
             n64c_host_describe("host thread TLB-miss at",fault,0); /* a host thread, not a guest thread */
             tlb_miss_stop((u32)fault->address);
         }
@@ -395,7 +395,7 @@ int n64c_memory_on_fault(const N64cHostFault *fault)
         return 1;
     }
     /* Run-on (the walk's diagnostic boot) records a host fault and returns from the faulting original function. */
-    if (transaction.stage==0 && n64c_diag_fault && n64c_diag_fault(SIGSEGV,fault->info,context)) return 1;
+    if (transaction.stage==0 && dbg_diag_fault && dbg_diag_fault(SIGSEGV,fault->info,context)) return 1;
     return 0;
 }
 int n64c_memory_on_resume(void *context)
@@ -681,7 +681,7 @@ int n64c_host_to_guest(const void *host,u32 bytes,u32 *guest)
 }
 _Noreturn void n64c_memory_stop(const char *subject)
 {
-    if (NATIVE_LINKED(n64c_boot_missing) && n64c_host_traced()) n64c_boot_missing(subject); /* prints the line itself; the process ends there */
+    if (NATIVE_LINKED(dbg_boot_missing) && n64c_host_traced()) dbg_boot_missing(subject); /* prints the line itself; the process ends there */
     fprintf(stderr,"boot-missing: %s\n",subject);
     fflush(stderr);
     _Exit(78);

@@ -30,9 +30,9 @@ static _Atomic(R_ItemPlaceFn) g_item_place;
 
 /* The units of a texture rectangle as the RDP holds them: edges in quarter pixels (10.2), the start texel with 5
  * fraction bits (s10.5) and the step per pixel with 10 (s5.10). */
-#define N64C_PRESENT_QUARTERS 4.0f
-#define N64C_PRESENT_TEXEL_UNITS 32.0f
-#define N64C_PRESENT_STEP_UNITS 1024.0f
+#define R_PRESENT_QUARTERS 4.0f
+#define R_PRESENT_TEXEL_UNITS 32.0f
+#define R_PRESENT_STEP_UNITS 1024.0f
 
 void R_PresentSetPlace(R_ItemPlaceFn place) { atomic_store(&g_item_place, place); }
 
@@ -84,12 +84,12 @@ static void layout_sources_from_list(MenuLayout *layout, const R_List *list) {
         R_Texture texture;
         if (!R_TextureStoreGet(it->rect.texture, &texture))
             continue;
-        float rect[4] = {(float)it->rect.left / N64C_PRESENT_QUARTERS, (float)it->rect.top / N64C_PRESENT_QUARTERS,
-                         (float)it->rect.right / N64C_PRESENT_QUARTERS, (float)it->rect.bottom / N64C_PRESENT_QUARTERS};
-        if (!UI_LayoutUncutRect(rect, (float)it->rect.s / N64C_PRESENT_TEXEL_UNITS,
-                                         (float)it->rect.t / N64C_PRESENT_TEXEL_UNITS,
-                                         (float)it->rect.dsdx / N64C_PRESENT_STEP_UNITS,
-                                         (float)it->rect.dtdy / N64C_PRESENT_STEP_UNITS, (float)texture.width,
+        float rect[4] = {(float)it->rect.left / R_PRESENT_QUARTERS, (float)it->rect.top / R_PRESENT_QUARTERS,
+                         (float)it->rect.right / R_PRESENT_QUARTERS, (float)it->rect.bottom / R_PRESENT_QUARTERS};
+        if (!UI_LayoutUncutRect(rect, (float)it->rect.s / R_PRESENT_TEXEL_UNITS,
+                                         (float)it->rect.t / R_PRESENT_TEXEL_UNITS,
+                                         (float)it->rect.dsdx / R_PRESENT_STEP_UNITS,
+                                         (float)it->rect.dtdy / R_PRESENT_STEP_UNITS, (float)texture.width,
                                          (float)texture.height))
             continue;
         const float page[4] = {rect[0] / ref_w, rect[1] / ref_h, rect[2] / ref_w, rect[3] / ref_h};
@@ -1255,14 +1255,14 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             memset(&quad, 0, sizeof quad);
             /* The rectangle is in quarter pixels, the texture start in texels with 5 fraction bits and the step per
              * pixel with 10, as the RDP holds them. */
-            quad.x = (float)item->rect.left / N64C_PRESENT_QUARTERS;
-            quad.y = (float)item->rect.top / N64C_PRESENT_QUARTERS;
-            quad.width = (float)(item->rect.right - item->rect.left) / N64C_PRESENT_QUARTERS;
-            quad.height = (float)(item->rect.bottom - item->rect.top) / N64C_PRESENT_QUARTERS;
-            quad.src_x = (float)item->rect.s / N64C_PRESENT_TEXEL_UNITS;
-            quad.src_y = (float)item->rect.t / N64C_PRESENT_TEXEL_UNITS;
-            quad.src_width = quad.width * (float)item->rect.dsdx / N64C_PRESENT_STEP_UNITS;
-            quad.src_height = quad.height * (float)item->rect.dtdy / N64C_PRESENT_STEP_UNITS;
+            quad.x = (float)item->rect.left / R_PRESENT_QUARTERS;
+            quad.y = (float)item->rect.top / R_PRESENT_QUARTERS;
+            quad.width = (float)(item->rect.right - item->rect.left) / R_PRESENT_QUARTERS;
+            quad.height = (float)(item->rect.bottom - item->rect.top) / R_PRESENT_QUARTERS;
+            quad.src_x = (float)item->rect.s / R_PRESENT_TEXEL_UNITS;
+            quad.src_y = (float)item->rect.t / R_PRESENT_TEXEL_UNITS;
+            quad.src_width = quad.width * (float)item->rect.dsdx / R_PRESENT_STEP_UNITS;
+            quad.src_height = quad.height * (float)item->rect.dtdy / R_PRESENT_STEP_UNITS;
             quad.color[0] = (float)(item->rect.rgba >> 24 & 0xffu) / 255.0f;
             quad.color[1] = (float)(item->rect.rgba >> 16 & 0xffu) / 255.0f;
             quad.color[2] = (float)(item->rect.rgba >> 8 & 0xffu) / 255.0f;

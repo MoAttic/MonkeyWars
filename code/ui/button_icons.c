@@ -6,10 +6,10 @@
 #include <string.h>
 
 static _Atomic int g_port_input_family[4] = {
-    INPUT_FAMILY_N64,
-    INPUT_FAMILY_N64,
-    INPUT_FAMILY_N64,
-    INPUT_FAMILY_N64,
+    INPUT_FAMILY_LEGACY,
+    INPUT_FAMILY_LEGACY,
+    INPUT_FAMILY_LEGACY,
+    INPUT_FAMILY_LEGACY,
 };
 
 void input_set_player_family(int port, InputFamily family) {
@@ -20,10 +20,10 @@ void input_set_player_family(int port, InputFamily family) {
 
 InputFamily input_player_family(int port) {
     if (port < 0 || port >= 4)
-        return INPUT_FAMILY_N64;
+        return INPUT_FAMILY_LEGACY;
     const int fam = atomic_load_explicit(&g_port_input_family[port], memory_order_relaxed);
     if (fam < (int)INPUT_FAMILY_KBM || fam >= (int)INPUT_FAMILY_COUNT)
-        return INPUT_FAMILY_N64;
+        return INPUT_FAMILY_LEGACY;
     return (InputFamily)fam;
 }
 
@@ -41,29 +41,29 @@ const char *input_family_name(InputFamily family) {
         return "SWITCH";
     case INPUT_FAMILY_PS4:
         return "PS4";
-    case INPUT_FAMILY_N64:
-        return "N64";
+    case INPUT_FAMILY_LEGACY:
+        return "LEGACY";
     default:
-        return "N64";
+        return "LEGACY";
     }
 }
 
-/* Adapters and pads that SDL reports as a Switch Pro or a standard pad although their buttons are the N64's. This is the
+/* Adapters and pads that SDL reports as a Switch Pro or a standard pad although their buttons are the classic pad's. This is the
  * whole list: a pad that is not here and has no SDL type of its own plays the standard layout. Vendor and product are the
  * USB ids SDL reports for the open pad. A zero product means every product of that vendor. */
 static const struct {
     unsigned short vendor, product;
     int any_product;
-} k_n64_pads[] = {
-    {0x057e, 0x2019, 0}, /* Nintendo Switch Online N64 controller */
-    {0x289b, 0x0000, 1}, /* Raphnet N64 adapters */
+} k_legacy_pads[] = {
+    {0x057e, 0x2019, 0}, /* Nintendo Switch Online classic controller */
+    {0x289b, 0x0000, 1}, /* Raphnet classic adapters */
 };
 
 InputFamily input_family_detect(int gamepad_type, unsigned vendor, unsigned product,
                                          int nintendo_confirm) {
-    for (size_t i = 0; i < sizeof k_n64_pads / sizeof *k_n64_pads; ++i)
-        if (vendor == k_n64_pads[i].vendor && (k_n64_pads[i].any_product || product == k_n64_pads[i].product))
-            return INPUT_FAMILY_N64;
+    for (size_t i = 0; i < sizeof k_legacy_pads / sizeof *k_legacy_pads; ++i)
+        if (vendor == k_legacy_pads[i].vendor && (k_legacy_pads[i].any_product || product == k_legacy_pads[i].product))
+            return INPUT_FAMILY_LEGACY;
 
     switch (gamepad_type) {
     case GPAD_TYPE_PS3:
@@ -107,13 +107,13 @@ static const PromptRow k_prompts[INPUT_FAMILY_COUNT][PROMPT_COUNT] = {
     [INPUT_FAMILY_PS4] = {{"CROSS", "ps_cross"}, {"CIRCLE", "ps_circle"}, {"TRIANGLE", "ps_triangle"},
                                {"SQUARE", "ps_square"}, {"OPTIONS", "ps_options"}, {"CROSS", "ps_cross"},
                                {"L1", "ps_l1"}, {"R1", "ps_r1"}},
-    [INPUT_FAMILY_N64] = {{"A", "n64_a"}, {"B", "n64_b"}, {"C-UP", "n64_c_up"}, {"Z", "n64_z"},
-                               {"START", "n64_start"}, {"A", "n64_a"}, {"L", "n64_l"}, {"R", "n64_r"}},
+    [INPUT_FAMILY_LEGACY] = {{"A", "legacy_a"}, {"B", "legacy_b"}, {"C-UP", "legacy_c_up"}, {"Z", "legacy_z"},
+                               {"START", "legacy_start"}, {"A", "legacy_a"}, {"L", "legacy_l"}, {"R", "legacy_r"}},
 };
 
 static const PromptRow *prompt_row(InputFamily family, PromptGlyph glyph) {
     if ((unsigned)family >= INPUT_FAMILY_COUNT)
-        family = INPUT_FAMILY_N64;
+        family = INPUT_FAMILY_LEGACY;
     if ((unsigned)glyph >= PROMPT_COUNT)
         glyph = PROMPT_CONFIRM;
     return &k_prompts[family][glyph];

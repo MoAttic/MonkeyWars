@@ -12,7 +12,7 @@ static unsigned checks;
 
 #ifdef _WIN32
 /* The game's named stop (boot/missing.c), which the shim names without a weak reference on Windows (dbg_diag.h). */
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     fprintf(stderr,"boot-missing: %s\n",symbol);
     _Exit(78);

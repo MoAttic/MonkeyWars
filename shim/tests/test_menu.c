@@ -324,7 +324,7 @@ static void seam_tests(void)
     Test_Check(!settings_load(&back) && host.loads == 1 && !memcmp(&back, &o, sizeof o),
                "the load callback is used at startup, and may have no config");
     host.stored = o;
-    host.stored.display = (DisplaySettings){.fullscreen = N64C_WIN_BORDERLESS, .width = 1280, .height = 720, .render_scale = 50, .aspect_ratio = ASPECT_AUTO};
+    host.stored.display = (DisplaySettings){.fullscreen = UI_WIN_BORDERLESS, .width = 1280, .height = 720, .render_scale = 50, .aspect_ratio = ASPECT_AUTO};
     host.stored.presentation.unlock = 1;
     host.has_config = 1;
     Test_Check(settings_load(&back) && host.loads == 2 && !memcmp(&back, &host.stored, sizeof back),
@@ -338,16 +338,16 @@ static void seam_tests(void)
     tap(RIGHT);
     Test_Check(host.applies == 0 && host.records == 0, "nothing is applied or saved before the take");
     unsigned what = UI_MenuTake(&now);
-    Test_Check(host.applies == 1 && host.records == 1 && host.stored.display.fullscreen == N64C_WIN_BORDERLESS,
+    Test_Check(host.applies == 1 && host.records == 1 && host.stored.display.fullscreen == UI_WIN_BORDERLESS,
                "a successful request is recorded by the host");
-    Test_Check((what & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS, "and the change is in force");
+    Test_Check((what & DO_WINDOW) && now.display.fullscreen == UI_WIN_BORDERLESS, "and the change is in force");
 
     /* refusal: the prior options stay, the host records nothing, the screen shows why */
     host.refuse = true;
     tap(RIGHT);
     what = UI_MenuTake(&now);
     Test_Check(host.applies == 2 && host.records == 1 && !(what & DO_WINDOW), "a refused request records nothing and is not reported done");
-    Test_Check(now.display.width == 640 && now.display.height == 480 && now.display.fullscreen == N64C_WIN_BORDERLESS,
+    Test_Check(now.display.width == 640 && now.display.height == 480 && now.display.fullscreen == UI_WIN_BORDERLESS,
                "the prior display settings are kept");
     Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "DISPLAY REFUSED 640X480") != NULL,
                "the error is shown");
@@ -414,7 +414,7 @@ static void presentation_tests(void)
     tap(LEFT);
     tap(LEFT);
     (void)UI_MenuTake(&now);
-    Test_Check(now.presentation.cap_policy == N64C_CAP_MAX && now.presentation.cap_hz == 0, "left from auto wraps to max");
+    Test_Check(now.presentation.cap_policy == UI_CAP_MAX && now.presentation.cap_hz == 0, "left from auto wraps to max");
     Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "FRAME CAP  < MAX >") != NULL, "and the screen shows max");
 
     /* vsync the window can honour: the host's effective value is what the screen keeps */
@@ -470,9 +470,9 @@ static void presentation_tests(void)
     caps.vsync_available = caps.unlock_available = 1;
 
     /* the startup readback: observe hands the host the realized options, and without a host it is nothing */
-    o.display = (DisplaySettings){.fullscreen = N64C_WIN_BORDERLESS, .width = 1920, .height = 1080, .render_scale = 100, .aspect_ratio = ASPECT_AUTO};
+    o.display = (DisplaySettings){.fullscreen = UI_WIN_BORDERLESS, .width = 1920, .height = 1080, .render_scale = 100, .aspect_ratio = ASPECT_AUTO};
     settings_observe(&o);
-    Test_Check(host.observed == 1 && host.seen.display.width == 1920 && host.seen.display.fullscreen == N64C_WIN_BORDERLESS,
+    Test_Check(host.observed == 1 && host.seen.display.width == 1920 && host.seen.display.fullscreen == UI_WIN_BORDERLESS,
                "observe reaches the bound host with the realized options");
     settings_unbind();
     settings_observe(&o);
@@ -557,7 +557,7 @@ static void ask_tests(void)
     Test_Check(now.display.fullscreen == WIN_FULLSCREEN, "the options in force hold it");
 
     host.refuse = true;
-    want.display.fullscreen = N64C_WIN_BORDERLESS;
+    want.display.fullscreen = UI_WIN_BORDERLESS;
     options_ask(&want, DO_WINDOW);
     Test_Check(UI_MenuTake(&now) == 0 && now.display.fullscreen == WIN_FULLSCREEN && host.records == 1,
                "a refused request changes nothing");
@@ -566,7 +566,7 @@ static void ask_tests(void)
     host.refuse = false;
     options_ask(&want, DO_WINDOW);
     Test_Check(options_answer(error, sizeof error) == IN_ASK_PENDING && !error[0], "a new request clears the old answer");
-    Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS &&
+    Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.fullscreen == UI_WIN_BORDERLESS &&
                    options_answer(NULL, 0) == ASK_APPLIED, "and applies");
     Test_Check(UI_MenuTake(&now) == 0 && host.applies == 3, "a request is applied once");
     options_now(&want);
@@ -668,15 +668,15 @@ static void advanced_video_parse_tests(void)
     MwuiOptions options;
     options_default(&options);
     const int *defaults = options.advanced_video.value;
-    Test_Check(defaults[TEXTURE_FILTER] == MWUI_FILTER_THREE_POINT && defaults[N64C_MSAA] == 0 &&
+    Test_Check(defaults[TEXTURE_FILTER] == MWUI_FILTER_THREE_POINT && defaults[UI_MSAA] == 0 &&
                defaults[MWUI_FOV] == FOV_ORIGINAL && options.brightness == 50,
                "advanced defaults select the original render and projection paths and 50 percent brightness");
     const struct { AdvancedVideoField field; const char *text; int expected; } cases[] = {
         {TEXTURE_FILTER, NULL, 0}, {TEXTURE_FILTER, "", 0}, {TEXTURE_FILTER, "1", 1},
         {TEXTURE_FILTER, "2", 2}, {TEXTURE_FILTER, "99", 2}, {TEXTURE_FILTER, "-2", 0},
-        {TEXTURE_FILTER, "1x", 0}, {N64C_MSAA, "0", 0}, {N64C_MSAA, "2", 2},
-        {N64C_MSAA, "3", 2}, {N64C_MSAA, "+4", 4}, {N64C_MSAA, "6", 4}, {N64C_MSAA, "7", 8},
-        {N64C_MSAA, "8", 8}, {N64C_MSAA, "999", 8}, {N64C_MSAA, "-8", 0}, {N64C_MSAA, " 4", 0},
+        {TEXTURE_FILTER, "1x", 0}, {UI_MSAA, "0", 0}, {UI_MSAA, "2", 2},
+        {UI_MSAA, "3", 2}, {UI_MSAA, "+4", 4}, {UI_MSAA, "6", 4}, {UI_MSAA, "7", 8},
+        {UI_MSAA, "8", 8}, {UI_MSAA, "999", 8}, {UI_MSAA, "-8", 0}, {UI_MSAA, " 4", 0},
         {MWUI_FOV, "0", 0}, {MWUI_FOV, "1", 60}, {MWUI_FOV, "60", 60}, {MWUI_FOV, "62", 62},
         {MWUI_FOV, "61", 61}, {MWUI_FOV, "63", 63}, {MWUI_FOV, "110", 110}, {MWUI_FOV, "9999999999999999999999", 110},
         {MWUI_FOV, "-9999999999999999999999", 0}, {MWUI_FOV, "90.5", 0}, {MWUI_FOV, "+", 0},
@@ -1219,10 +1219,10 @@ int main(void)
     MwuiOptions now;
     /* a scripted driver reaches rows by the layout's own positions */
     start(0);
-    Test_Check(UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(N64C_ROW_QUIT) == 7, "desktop: unlock row 4, quit row 7");
+    Test_Check(UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(UI_ROW_QUIT) == 7, "desktop: unlock row 4, quit row 7");
     start(1);
-    Test_Check(UI_MenuPosition(ROW_UNLOCK) == 2 && UI_MenuPosition(N64C_ROW_QUIT) == 5 &&
-                   UI_MenuPosition(N64C_ROW_WINDOW) == -1, "phone: unlock row 2, quit row 5, no window row");
+    Test_Check(UI_MenuPosition(ROW_UNLOCK) == 2 && UI_MenuPosition(UI_ROW_QUIT) == 5 &&
+                   UI_MenuPosition(UI_ROW_WINDOW) == -1, "phone: unlock row 2, quit row 5, no window row");
     /* the screen opens only inside a game menu */
     start(0);
     IN_PadState pad = sample(L | R, 0);
@@ -1253,7 +1253,7 @@ int main(void)
     tap(DOWN);
     tap(RIGHT);
     unsigned what = UI_MenuTake(&now);
-    Test_Check((what & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS, "right on window mode asks for borderless");
+    Test_Check((what & DO_WINDOW) && now.display.fullscreen == UI_WIN_BORDERLESS, "right on window mode asks for borderless");
     tap(DOWN);
     tap(RIGHT);
     what = UI_MenuTake(&now);
@@ -1273,7 +1273,7 @@ int main(void)
     what = UI_MenuTake(&now);
     Test_Check((what & DO_PRESENTATION) && now.presentation.unlock == 1, "A on the unlock row switches it on");
     Test_Check(UI_MenuTake(&now) == 0, "a change is reported once");
-    Test_Check(host.stored.presentation.unlock == 1 && host.stored.display.fullscreen == N64C_WIN_BORDERLESS,
+    Test_Check(host.stored.presentation.unlock == 1 && host.stored.display.fullscreen == UI_WIN_BORDERLESS,
                "every change reaches the host's apply, which holds the options");
     /* a request is applied AND saved or it is nothing: the host fails its save, answers false, the unlock stays as it was */
     host.refuse = true;
@@ -1285,10 +1285,10 @@ int main(void)
                "and the screen still shows it on");
     host.refuse = false;
 
-    Test_Check(UI_MenuPosition(ROW_RESUME) == 0 && UI_MenuPosition(N64C_ROW_WINDOW) == 1 &&
-               UI_MenuPosition(MWUI_ROW_RESOLUTION) == 2 && UI_MenuPosition(N64C_ROW_SCALE) == 3 &&
-               UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(N64C_ROW_CAP) == 5 &&
-               UI_MenuPosition(ROW_VSYNC) == 6 && UI_MenuPosition(N64C_ROW_QUIT) == 7,
+    Test_Check(UI_MenuPosition(ROW_RESUME) == 0 && UI_MenuPosition(UI_ROW_WINDOW) == 1 &&
+               UI_MenuPosition(MWUI_ROW_RESOLUTION) == 2 && UI_MenuPosition(UI_ROW_SCALE) == 3 &&
+               UI_MenuPosition(ROW_UNLOCK) == 4 && UI_MenuPosition(UI_ROW_CAP) == 5 &&
+               UI_MenuPosition(ROW_VSYNC) == 6 && UI_MenuPosition(UI_ROW_QUIT) == 7,
                "the desktop screen has the 8 rows in order");
     Test_Check(UI_MenuText(text, sizeof text, &line, &scale) > 0 && strstr(text, "CONTROLS") == NULL,
                "the screen text has no CONTROLS row");
@@ -1318,7 +1318,7 @@ int main(void)
 
     /* a phone has render scale instead of window mode and resolution */
     start(1);
-    Test_Check(UI_MenuPosition(N64C_ROW_QUIT) == 5, "the phone screen has 6 rows");
+    Test_Check(UI_MenuPosition(UI_ROW_QUIT) == 5, "the phone screen has 6 rows");
     UI_MenuContext(MENU_MAIN, -1);
     (void)sample(L | R, 0);
     (void)sample(0, 0);

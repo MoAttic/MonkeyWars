@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <stdint.h>
-#include "../../shim/boot/n64c_pakfmt.h"
+#include "in_pakfmt.h"
 #include <string.h>
 #define WORD_AT_CHECKSUM 0x644u
 #define CONTROL_CRC_BYTES 20u
@@ -16,7 +16,7 @@ static const uint16_t profile_words[] = {
 #define PROFILE_WORDS (sizeof profile_words / sizeof profile_words[0])
 _Static_assert(PROFILE_WORDS == 5 + 36, "profile word table");
 _Static_assert(0x120 + 4 <= 0x124, "the best times end where the track flags begin");
-uint32_t n64c_pakfmt_crc32(const uint8_t *data, uint32_t bytes, uint32_t seed)
+uint32_t in_pakfmt_crc32(const uint8_t *data, uint32_t bytes, uint32_t seed)
 {
     uint32_t table[256], crc = ~seed;
     for (uint32_t i = 0; i < 256; i++) {
@@ -53,55 +53,55 @@ static uint16_t get_be16(const uint8_t *p) { return (uint16_t)((p[0] << 8) | p[1
 /* Host order fields to card order, or back. */
 static void profiles_to_card(uint8_t *packet)
 {
-    for (uint32_t r = 0; r < N64C_PAKFMT_PROFILES; r++)
+    for (uint32_t r = 0; r < IN_PAKFMT_PROFILES; r++)
         for (uint32_t w = 0; w < PROFILE_WORDS; w++) {
-            uint8_t *p = packet + r * N64C_PAKFMT_PROFILE_BYTES + profile_words[w];
+            uint8_t *p = packet + r * IN_PAKFMT_PROFILE_BYTES + profile_words[w];
             put_be32(p, host32(p));
         }
-    put_be32(packet + N64C_PAKFMT_PLAYER_CRC_BYTES, host32(packet + N64C_PAKFMT_PLAYER_CRC_BYTES));
+    put_be32(packet + IN_PAKFMT_PLAYER_CRC_BYTES, host32(packet + IN_PAKFMT_PLAYER_CRC_BYTES));
 }
 static void profiles_to_host(uint8_t *packet)
 {
-    for (uint32_t r = 0; r < N64C_PAKFMT_PROFILES; r++)
+    for (uint32_t r = 0; r < IN_PAKFMT_PROFILES; r++)
         for (uint32_t w = 0; w < PROFILE_WORDS; w++) {
-            uint8_t *p = packet + r * N64C_PAKFMT_PROFILE_BYTES + profile_words[w];
+            uint8_t *p = packet + r * IN_PAKFMT_PROFILE_BYTES + profile_words[w];
             put_host32(p, get_be32(p));
         }
-    put_host32(packet + N64C_PAKFMT_PLAYER_CRC_BYTES, get_be32(packet + N64C_PAKFMT_PLAYER_CRC_BYTES));
+    put_host32(packet + IN_PAKFMT_PLAYER_CRC_BYTES, get_be32(packet + IN_PAKFMT_PLAYER_CRC_BYTES));
 }
-void n64c_pakfmt_players_encode(uint8_t *packet)
+void in_pakfmt_players_encode(uint8_t *packet)
 {
     profiles_to_card(packet);
-    put_be32(packet + WORD_AT_CHECKSUM, n64c_pakfmt_crc32(packet, N64C_PAKFMT_PLAYER_CRC_BYTES, PLAYER_SEED));
+    put_be32(packet + WORD_AT_CHECKSUM, in_pakfmt_crc32(packet, IN_PAKFMT_PLAYER_CRC_BYTES, PLAYER_SEED));
 }
-N64cPakFmt n64c_pakfmt_players_decode(uint8_t *packet)
+IN_PakFmt in_pakfmt_players_decode(uint8_t *packet)
 {
-    uint32_t crc = n64c_pakfmt_crc32(packet, N64C_PAKFMT_PLAYER_CRC_BYTES, PLAYER_SEED);
+    uint32_t crc = in_pakfmt_crc32(packet, IN_PAKFMT_PLAYER_CRC_BYTES, PLAYER_SEED);
     if (crc == get_be32(packet + WORD_AT_CHECKSUM)) {
         profiles_to_host(packet);
         put_host32(packet + WORD_AT_CHECKSUM, crc);
-        return N64C_PAKFMT_CART;
+        return IN_PAKFMT_CART;
     }
     if (crc == host32(packet + WORD_AT_CHECKSUM))
-        return N64C_PAKFMT_LEGACY;
-    return N64C_PAKFMT_BAD;
+        return IN_PAKFMT_LEGACY;
+    return IN_PAKFMT_BAD;
 }
-void n64c_pakfmt_control_encode(uint8_t *record)
+void in_pakfmt_control_encode(uint8_t *record)
 {
     for (uint32_t i = 0; i < 4; i++)
         put_be16(record + 2 * i, host16(record + 2 * i));
-    put_be32(record + CONTROL_CRC_BYTES, n64c_pakfmt_crc32(record, CONTROL_CRC_BYTES, CONTROL_SEED));
+    put_be32(record + CONTROL_CRC_BYTES, in_pakfmt_crc32(record, CONTROL_CRC_BYTES, CONTROL_SEED));
 }
-N64cPakFmt n64c_pakfmt_control_decode(uint8_t *record)
+IN_PakFmt in_pakfmt_control_decode(uint8_t *record)
 {
-    uint32_t crc = n64c_pakfmt_crc32(record, CONTROL_CRC_BYTES, CONTROL_SEED);
+    uint32_t crc = in_pakfmt_crc32(record, CONTROL_CRC_BYTES, CONTROL_SEED);
     if (crc == get_be32(record + CONTROL_CRC_BYTES)) {
         for (uint32_t i = 0; i < 4; i++)
             put_host16(record + 2 * i, get_be16(record + 2 * i));
         put_host32(record + CONTROL_CRC_BYTES, crc);
-        return N64C_PAKFMT_CART;
+        return IN_PAKFMT_CART;
     }
     if (crc == host32(record + CONTROL_CRC_BYTES))
-        return N64C_PAKFMT_LEGACY;
-    return N64C_PAKFMT_BAD;
+        return IN_PAKFMT_LEGACY;
+    return IN_PAKFMT_BAD;
 }

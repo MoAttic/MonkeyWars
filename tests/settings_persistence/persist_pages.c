@@ -3,7 +3,7 @@
  * pages it copies, the widgets it asks the game for and the screen stack). The settings seam, the host behind it and
  * the controls mailboxes are the real ones (persist_host.c). The guest's own options record (volume, blood colour and
  * split screen bytes) is a byte array here, as the game keeps it in g_gameSettings. */
-#define N64C_OPT_HOST_PTRS 1
+#define UI_OPT_HOST_PTRS 1
 #include "ui/ui_options.c"
 #include "persist.h"
 
@@ -355,16 +355,16 @@ void Menu_RefreshExtraOptionLocks(void) {}
 
 /* ---- the game behind the pages ---- */
 static int game_bytes[GAME_SETTINGS] = {200, 160, 1, 0}; /* the cartridge's own record as a start leaves it */
-int UI_Options_GetVolume(int which) { return game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME]; }
+int UI_Options_GetVolume(int which) { return game_bytes[which ? UI_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME]; }
 void UI_Options_SetVolume(int which, int value) { UI_Options_RestoreVolume(which, value); }
 void UI_Options_RestoreVolume(int which, int value)
 {
-    game_bytes[which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME] = value < 0 ? 0 : value > 255 ? 255 : value;
+    game_bytes[which ? UI_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME] = value < 0 ? 0 : value > 255 ? 255 : value;
 }
 int UI_Options_GetBloodColor(void) { return game_bytes[GAME_BLOOD_COLOR]; }
 void UI_Options_SetBloodColor(int value) { game_bytes[GAME_BLOOD_COLOR] = value; }
-int UI_Options_GetTwoPlayerLayout(void) { return game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT]; }
-void UI_Options_SetTwoPlayerLayout(int value) { game_bytes[N64C_GAME_TWO_PLAYER_LAYOUT] = value; }
+int UI_Options_GetTwoPlayerLayout(void) { return game_bytes[UI_GAME_TWO_PLAYER_LAYOUT]; }
+void UI_Options_SetTwoPlayerLayout(int value) { game_bytes[UI_GAME_TWO_PLAYER_LAYOUT] = value; }
 int UI_Options_GameMode(void) { return 0; }
 int UI_Options_IsBotSeated(int slot)
 {

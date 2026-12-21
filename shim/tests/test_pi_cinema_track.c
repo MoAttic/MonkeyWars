@@ -87,7 +87,7 @@ int main(void)
     container(rom + BASE);
     FILE *file = fopen(path, "wb");
     CHECK(file && fwrite(rom, 1, sizeof rom, file) == sizeof rom && fclose(file) == 0);
-    N64cConfig config = {.rom_path = path};
+    IN_Config config = {.rom_path = path};
     n64c_init(&config);
     osCreateMesgQueue(&queue, messages, 4);
     CHECK(Pack_Register(BASE, BASE + SIZE, N64C_RES_GRAPH, program) == 0);

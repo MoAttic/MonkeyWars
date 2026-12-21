@@ -19,7 +19,7 @@ static int rect_overlap(const float a[4], const float b[4]) {
 static void test_socket_prompt_follows_the_device(void) {
     SteelCap cap, a_cap;
     const InputFamily families[] = {INPUT_FAMILY_KBM, INPUT_FAMILY_XBOX, INPUT_FAMILY_SWITCH,
-                                        INPUT_FAMILY_PS4, INPUT_FAMILY_N64};
+                                        INPUT_FAMILY_PS4, INPUT_FAMILY_LEGACY};
     for (size_t i = 0; i < sizeof families / sizeof *families; ++i) {
         rail_plate_socket_cap(families[i], &cap);
         steel_cap_for_prompt(families[i], RAIL_SOCKET_GLYPH, &a_cap);
@@ -27,16 +27,16 @@ static void test_socket_prompt_follows_the_device(void) {
                    "the socket cap is the family's cap for the option prompt");
         Test_Check(cap.icon[0] ? steel_icon_exists(cap.icon) : cap.code[0] != 0,
                    "the socket cap is a pack icon or a blank cap with a code");
-        if (families[i] == INPUT_FAMILY_N64)
-            Test_Check(!strcmp(cap.icon, "n64_c_up"), "an N64 pad keeps its own C-UP cap");
+        if (families[i] == INPUT_FAMILY_LEGACY)
+            Test_Check(!strcmp(cap.icon, "legacy_c_up"), "an N64 pad keeps its own C-UP cap");
         else
-            Test_Check(strcmp(cap.icon, "n64_c_up") != 0, "another device never shows the N64 C-UP cap");
+            Test_Check(strcmp(cap.icon, "legacy_c_up") != 0, "another device never shows the N64 C-UP cap");
     }
     /* The Controller Pak page names its confirm button the same way: a pad other than the N64 one never shows the N64 A. */
     for (size_t i = 0; i < sizeof families / sizeof *families; ++i) {
         steel_cap_for_prompt(families[i], PROMPT_CONFIRM, &a_cap);
-        if (families[i] != INPUT_FAMILY_N64)
-            Test_Check(strcmp(a_cap.icon, "n64_a") != 0, "the Pak load prompt is not the N64 A on another device");
+        if (families[i] != INPUT_FAMILY_LEGACY)
+            Test_Check(strcmp(a_cap.icon, "legacy_a") != 0, "the Pak load prompt is not the N64 A on another device");
     }
     {
         PromptMark mark;
@@ -142,7 +142,7 @@ static void test_slot4_is_the_dark_bay(void) {
     Test_Check(rail_plate_fill_rgb(RAIL_PATCH_SLOT4_BOX, &rgb) && rgb == 0x141518u,
                "the slot 4 box is filled with the dark bay colour 141518");
     Test_Check(!rail_plate_fill_rgb(RAIL_PATCH_SOCKET, &rgb) &&
-                   !rail_plate_fill_rgb(N64C_RAIL_PATCH_OUTLINE_TOP, &rgb),
+                   !rail_plate_fill_rgb(UI_RAIL_PATCH_OUTLINE_TOP, &rgb),
                "the sockets and the outline strips are not the bay fill");
     {
         const int r = (int)(rgb >> 16 & 0xffu), g = (int)(rgb >> 8 & 0xffu), b = (int)(rgb & 0xffu);

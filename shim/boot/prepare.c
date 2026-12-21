@@ -181,9 +181,9 @@ static void generate(char *text, char **paths, Map *maps, size_t count, bool non
     emit_text(out, text, maps, count);
     finish(out);
     out = create(paths[3]);
-    fputs("extern long long n64c_boot_missing(const char *);\n", out);
+    fputs("extern long long dbg_boot_missing(const char *);\n", out);
     for (Name *n = missing; n; n = n->next)
-        fprintf(out, "long long %s(void) { return n64c_boot_missing(\"%s\"); }\n", n->text, n->text);
+        fprintf(out, "long long %s(void) { return dbg_boot_missing(\"%s\"); }\n", n->text, n->text);
     finish(out);
     out = create(paths[4]);
     fputs("{\"missing\":", out);

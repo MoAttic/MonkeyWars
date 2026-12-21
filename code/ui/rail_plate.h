@@ -39,9 +39,9 @@ enum {
 typedef enum {
     RAIL_PATCH_SOCKET = 0,      /* the baked button socket and its yellow disc: drawn as a chrome disc */
     RAIL_PATCH_SLOT4_BOX,       /* the empty framed box below the fourth weapon slot */
-    N64C_RAIL_PATCH_OUTLINE_TOP,     /* the outer 1 px dark outline of the combined container, top */
+    UI_RAIL_PATCH_OUTLINE_TOP,     /* the outer 1 px dark outline of the combined container, top */
     RAIL_PATCH_OUTLINE_RIGHT,
-    N64C_RAIL_PATCH_OUTLINE_BOTTOM
+    UI_RAIL_PATCH_OUTLINE_BOTTOM
 } RailPatchKind;
 
 typedef struct {

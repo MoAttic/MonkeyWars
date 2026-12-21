@@ -46,7 +46,7 @@ static void solve_landscape(ContainerLayout *l, ContainerKind kind, double w, do
     NineRect left_rail = {0, 0, 0, 0}, right_rail = {0, 0, 0, 0}, ub = {0, 0, 0, 0}, lb = ub, rub = ub, rlb = ub;
     ContainerMedallion med = {0, 0, 0}, rmed = {0, 0, 0};
     {
-        const bool three = kind == N64C_CONTAINER_THREE_COLUMN;
+        const bool three = kind == UI_CONTAINER_THREE_COLUMN;
         const double rail_w = min_d(console_h * RAIL_ASPECT, console_w * (three ? 0.29 : 0.34));
         const double rail_h = rail_w / RAIL_ASPECT;
         const double ry0 = console.y0 + (console_h - rail_h) / 2.0;

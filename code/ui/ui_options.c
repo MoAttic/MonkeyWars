@@ -43,7 +43,7 @@ typedef struct { OptNode node; u32 colors[4]; } OptGradient;
 typedef struct { OptNode node; OptNodePtr links[4]; s32 linked_id; OptVoidPtr handler; } OptElement; /* a row: up, down, left, right */
 typedef struct { OptElement element; OptVoidPtr owner; char entries[10][20]; s32 index, count; } OptList; /* MenuListWidget */
 typedef struct { OptNode node; u32 words[5]; OptVoidPtr loaded; OptNodePtr focus; u32 tail; } OptRoot;
-#if !defined(N64C_OPT_HOST_PTRS)
+#if !defined(UI_OPT_HOST_PTRS)
 _Static_assert(offsetof(OptNode, id) == 0x0C, "node ID offset");
 _Static_assert(offsetof(OptNode, flags) == 0x12, "node flags offset");
 _Static_assert(offsetof(OptNode, y) == 0x16, "node Y offset");
@@ -127,7 +127,7 @@ enum { OPT_LABEL_X = 4, OPT_VALUE_X = 115, OPT_MARGIN = 4,
        OPT_MENU_SURFACE_W = DESIGN_MENU_W, OPT_MENU_SURFACE_H = DESIGN_MENU_H /* the menu surface every page is laid out on */ };
 
 /* Go Back (or B) on its way out of the Options session (options_leave_step): BACK_* how far it went, the window
- * thread's take count it waits past, and the end it posted (N64C_SETTINGS_*), 0 for none. */
+ * thread's take count it waits past, and the end it posted (UI_SETTINGS_*), 0 for none. */
 typedef struct {
     int state;
     unsigned take;
@@ -367,7 +367,7 @@ static void player_settings_turned(OptLive *live, int player);
 
 static const SectionSpec k_video_sections = {.count = 3, .names = {"DISPLAY", "GRAPHICS", "INTERFACE"},
     .row_shown = video_row_shown};
-static const SectionSpec k_game_sections = {.count = 3, .names = {"MATCH", "GENERAL", "N64"},
+static const SectionSpec k_game_sections = {.count = 3, .names = {"MATCH", "GENERAL", "LEGACY"},
     .row_shown = game_row_shown};
 static const SectionSpec k_player_settings_sections = {.count = 4,
     .names = {"PLAYER 1", "PLAYER 2", "PLAYER 3", "PLAYER 4"},
@@ -2373,7 +2373,7 @@ static int game_record_read(int setting)
 {
     switch (setting) {
     case GAME_MUSIC_VOLUME: return UI_Options_GetVolume(0);
-    case N64C_GAME_SOUND_VOLUME: return UI_Options_GetVolume(1);
+    case UI_GAME_SOUND_VOLUME: return UI_Options_GetVolume(1);
     case GAME_BLOOD_COLOR: return UI_Options_GetBloodColor();
     default: return UI_Options_GetTwoPlayerLayout();
     }
@@ -2383,7 +2383,7 @@ static void game_record_write(int setting, int value)
 {
     switch (setting) {
     case GAME_MUSIC_VOLUME: UI_Options_RestoreVolume(0, value); break;
-    case N64C_GAME_SOUND_VOLUME: UI_Options_RestoreVolume(1, value); break;
+    case UI_GAME_SOUND_VOLUME: UI_Options_RestoreVolume(1, value); break;
     case GAME_BLOOD_COLOR: UI_Options_SetBloodColor(value); break;
     default: UI_Options_SetTwoPlayerLayout(value); break;
     }
@@ -3542,7 +3542,7 @@ static void match_volume_keep(void)
     unsigned what = 0;
     for (int which = 0; which < 2; ++which) {
         const int level = UI_Options_GetVolume(which);
-        const int setting = which ? N64C_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME;
+        const int setting = which ? UI_GAME_SOUND_VOLUME : GAME_MUSIC_VOLUME;
         if (level == s_match_volume.level[which]) continue;
         options_game_choose(&now, setting, level);
         what = DO_GAME_SETTINGS;

@@ -85,7 +85,7 @@ void UI_Options_OpenTrials(void)
 
 static const char *const k_blood_colors[] = {"OFF", "RED", "GREEN", NULL};
 static const char *const k_two_player_layouts[] = {"HORIZONTAL", "VERTICAL", NULL};
-static const char *const k_three_player_layouts[] = {"CENTRE", "CLASSIC", NULL}; /* N64C_THREE_PLAYER_* order */
+static const char *const k_three_player_layouts[] = {"CENTRE", "CLASSIC", NULL}; /* UI_THREE_PLAYER_* order */
 
 static int blood_read(const MwuiOptions *options)
 {
@@ -111,7 +111,7 @@ static int layout_read(const MwuiOptions *options)
 static void layout_write(MwuiOptions *options, int value)
 {
     UI_Options_SetTwoPlayerLayout(value);
-    options_game_choose(options, N64C_GAME_TWO_PLAYER_LAYOUT, value);
+    options_game_choose(options, UI_GAME_TWO_PLAYER_LAYOUT, value);
 }
 
 void UI_Options_RestoreGameSettings(void)
@@ -123,9 +123,9 @@ void UI_Options_RestoreGameSettings(void)
         if (!(game->chosen & (1u << i)) || game->value[i] < 0 || game->value[i] > game_setting_max(i)) continue;
         switch (i) {
         case GAME_MUSIC_VOLUME: UI_Options_RestoreVolume(0, game->value[i]); break;
-        case N64C_GAME_SOUND_VOLUME: UI_Options_RestoreVolume(1, game->value[i]); break;
+        case UI_GAME_SOUND_VOLUME: UI_Options_RestoreVolume(1, game->value[i]); break;
         case GAME_BLOOD_COLOR: UI_Options_SetBloodColor(game->value[i]); break;
-        case N64C_GAME_TWO_PLAYER_LAYOUT: UI_Options_SetTwoPlayerLayout(game->value[i]); break;
+        case UI_GAME_TWO_PLAYER_LAYOUT: UI_Options_SetTwoPlayerLayout(game->value[i]); break;
         }
     }
 }
@@ -149,7 +149,7 @@ static void skip_intro_write(MwuiOptions *options, int value) { options->skip_in
 static int language_read(const MwuiOptions *options) { return options->language; }
 static void language_write(MwuiOptions *options, int value) { options->language = value; }
 static int censored_models_read(const MwuiOptions *options) {
-    return mwui_censored_models_capability() == N64C_CENSORED_AVAILABLE ?
+    return mwui_censored_models_capability() == UI_CENSORED_AVAILABLE ?
         options->censored_models : censored_models_active();
 }
 static void censored_models_write(MwuiOptions *options, int value) { options->censored_models = value; }
@@ -170,7 +170,7 @@ static void three_player_write(MwuiOptions *options, int value)
     {.kind = ROW_LIST, .section = 0, .caption = "BLOOD COLOR:", .values = k_blood_colors, .what = DO_GAME_SETTINGS, \
      .read = blood_read, .write = blood_write, .game = GAME_BLOOD_COLOR}, \
     {.kind = ROW_LIST, .section = 0, .caption = "2 PLAYER LAYOUT:", .values = k_two_player_layouts, \
-     .what = DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = N64C_GAME_TWO_PLAYER_LAYOUT}, \
+     .what = DO_GAME_SETTINGS, .read = layout_read, .write = layout_write, .game = UI_GAME_TWO_PLAYER_LAYOUT}, \
     {.kind = ROW_LIST, .section = 0, .caption = "3 PLAYER LAYOUT:", .values = k_three_player_layouts, \
      .what = DO_THREE_PLAYER_LAYOUT, .read = three_player_read, .write = three_player_write}, \
     {.kind = ROW_OPEN, .section = 0, .caption = "BOT CONFIGURATION", .opens = GAME_PAGE_BOTS}

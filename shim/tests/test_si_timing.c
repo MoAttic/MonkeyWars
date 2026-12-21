@@ -39,11 +39,11 @@ static void poll_entry(void *arg)
     OSMesg m;
     for (int i = 0; i < READS; i++) {
         if (i == 2) {
-            CHECK(n64c_cont_start_query(&q) == 0); /* another exchange: the next read has to write its request again */
+            CHECK(in_cont_start_query(&q) == 0); /* another exchange: the next read has to write its request again */
             CHECK(osRecvMesg(&q, &m, OS_MESG_BLOCK) == 0);
         }
         call_at[i] = osGetTime();
-        CHECK(n64c_cont_start_read_data(&q) == 0);
+        CHECK(in_cont_start_read_data(&q) == 0);
         ret_at[i] = osGetTime();
         CHECK(osRecvMesg(&q, &m, OS_MESG_BLOCK) == 0 && m.data32 == 1); /* the SI interrupt's message */
         done_at[i] = osGetTime();
@@ -59,18 +59,18 @@ static void reset_entry(void *arg)
     CHECK(IN_ContRescan(&q, st) == 0 && q.validCount == 0);
     reset_ret = osGetTime();
     read_call = osGetTime();
-    CHECK(n64c_cont_start_read_data(&q) == 0);
+    CHECK(in_cont_start_read_data(&q) == 0);
     CHECK(osRecvMesg(&q, &m, OS_MESG_BLOCK) == 0 && m.data32 == 1);
 }
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     osCreateMesgQueue(&q, slot, 1);
     osSetEventMesg(OS_EVENT_SI, &q, (OSMesg){.data32 = 1});
     IN_ContSetInput(pad_source, NULL);
     /* names q the controller reply queue: the write is waited out, the call returns with the read on the bus */
-    CHECK(n64c_cont_start_query(&q) == 0 && osGetTime() == WRITE && q.validCount == 0);
+    CHECK(in_cont_start_query(&q) == 0 && osGetTime() == WRITE && q.validCount == 0);
     n64c_clock_advance_to(WRITE + READ);
     CHECK(osRecvMesg(&q, NULL, OS_MESG_NOBLOCK) == 0);
     T0 = osGetTime();
@@ -93,7 +93,7 @@ int main(void)
     /* the exchange is on the bus: the call returned, the interrupt has not come, and a second start is refused */
     n64c_clock_advance_to(T0 + WRITE + READ - 1);
     CHECK(done_at[0] == 0);
-    CHECK(n64c_cont_start_read_data(&q) == -1 && samples == 1);
+    CHECK(in_cont_start_read_data(&q) == -1 && samples == 1);
     /* one big step: the device events run at their own times, ahead of the end of the step, in order */
     n64c_clock_advance_to(T0 + 1000000);
     CHECK(done_at[0] == T0 + WRITE + READ);

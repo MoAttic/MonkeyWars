@@ -16,7 +16,7 @@ __attribute__((noinline, noreturn)) void n64c_boot_stopped(void)
 {
     _Exit(78);
 }
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     if (Dbg_MissingProbe && Dbg_MissingProbe(symbol))
         return 0; /* the sweep boot (dbg_boot.c): the call returns 0 so one run lists every stub the match reaches */

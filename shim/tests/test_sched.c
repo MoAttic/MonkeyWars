@@ -153,7 +153,7 @@ static void idle_thread(void *p)
 static void after_idle(void *p) { (void)p; L("N", 0); }
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     make_queues();
     /* A: start order is irrelevant; message handling order follows priority, high first */

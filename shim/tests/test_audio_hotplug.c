@@ -360,7 +360,7 @@ static const int fake_control;
 static float tone_l = 0.6f, tone_r = -0.4f;
 static size_t last_step_frames;
 
-const char *n64c_debug_env(NativeDebugSwitch option)
+const char *dbg_env(NativeDebugSwitch option)
 {
     (void)option;
     return NULL;
@@ -414,7 +414,7 @@ void S_GameHeapClose(void) {}
 
 static void boot_runtime(void)
 {
-    const N64cConfig config = {0};
+    const IN_Config config = {0};
     n64c_init(&config);
     S_AudioPrepare("fixture", 0x28BB00);
     S_AudioStartWorker(1, 0, NULL, 10);

@@ -209,32 +209,32 @@ static void live_drain(void)
 static void start(void)
 {
     started = 1;
-    const char *path = n64c_debug_env(Dbg_DebugTasPlay);
+    const char *path = dbg_env(Dbg_DebugTasPlay);
     if (path && *path && !(play = fopen(path, "r"))) {
         fprintf(stderr, "tas: cannot read %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(Dbg_DebugTasRecord);
+    path = dbg_env(Dbg_DebugTasRecord);
     if (path && *path && !(record = fopen(path, "a"))) {
         fprintf(stderr, "tas: cannot append %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(Dbg_DebugTasTrace);
+    path = dbg_env(Dbg_DebugTasTrace);
     if (path && *path && !(trace = fopen(path, "w"))) {
         fprintf(stderr, "tas: cannot write %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(Dbg_DebugTasHash);
+    path = dbg_env(Dbg_DebugTasHash);
     if (path && *path && !(hash = fopen(path, "w"))) {
         fprintf(stderr, "tas: cannot write %s\n", path);
         _Exit(2);
     }
-    path = n64c_debug_env(Dbg_DebugTasSkip);
+    path = dbg_env(Dbg_DebugTasSkip);
     if (path && *path && (skip_count = Dbg_TasSkipParse(path, skips, DBG_TAS_SKIP_MAX)) < 0) {
         fprintf(stderr, "tas: bad skip list %s\n", path); /* no switch name here: a release executable must not hold one */
         _Exit(2);
     }
-    path = n64c_debug_env(Dbg_DebugTasHostEnd);
+    path = dbg_env(Dbg_DebugTasHostEnd);
     if (path && *path) {
         char *end;
         host_end = strtoull(path, &end, 16);
@@ -243,13 +243,13 @@ static void start(void)
             _Exit(2);
         }
     }
-    path = n64c_debug_env(Dbg_DebugTasSkipHash);
+    path = dbg_env(Dbg_DebugTasSkipHash);
     if (path && *path && !(skip_hash = fopen(path, "w"))) {
         fprintf(stderr, "tas: cannot write %s\n", path);
         _Exit(2);
     }
-    const char *at = n64c_debug_env(Dbg_DebugTasDumpAt);
-    dump_path = n64c_debug_env(Dbg_DebugTasDumpPath);
+    const char *at = dbg_env(Dbg_DebugTasDumpAt);
+    dump_path = dbg_env(Dbg_DebugTasDumpPath);
     if (at && *at) {
         if (!dump_path || !*dump_path) {
             fprintf(stderr, "tas: tas dump at needs tas dump path\n");
@@ -257,26 +257,26 @@ static void start(void)
         }
         dump_at = strtol(at, NULL, 10);
     }
-    path = n64c_debug_env(Dbg_DebugTasState);
+    path = dbg_env(Dbg_DebugTasState);
     if (path && *path) {
         if (ts_load(path, &state)) {
             fprintf(stderr, "tas: cannot read state spec %s\n", path);
             _Exit(2);
         }
-        const char *out = n64c_debug_env(Dbg_DebugTasStateHash);
+        const char *out = dbg_env(Dbg_DebugTasStateHash);
         if (out && *out && !(state_hash = fopen(out, "w"))) {
             fprintf(stderr, "tas: cannot write %s\n", out);
             _Exit(2);
         }
-        state_dir = n64c_debug_env(Dbg_DebugTasStateDir);
-        ts_polls_parse(n64c_debug_env(Dbg_DebugTasStateAt), &state_at);
+        state_dir = dbg_env(Dbg_DebugTasStateDir);
+        ts_polls_parse(dbg_env(Dbg_DebugTasStateAt), &state_at);
     }
-    path = n64c_debug_env(NativeDebugInput);
+    path = dbg_env(NativeDebugInput);
     if (path && *path) {
         live_open(path);
         if (live >= 0 && !play) atomic_store(&taken, 1);
     }
-    const char *hold = n64c_debug_env(Dbg_DebugTasHoldAt);
+    const char *hold = dbg_env(Dbg_DebugTasHoldAt);
     if (hold && *hold) {
         char *end;
         long at = strtol(hold, &end, 10);
@@ -287,7 +287,7 @@ static void start(void)
             gate_seeking = at > 0;
         }
     }
-    const char *count = n64c_debug_env(Dbg_DebugPads);
+    const char *count = dbg_env(Dbg_DebugPads);
     if (count && *count) {
         long n = strtol(count, NULL, 10);
         if (n < 1 || n > MAXCONTROLLERS) {
@@ -296,9 +296,9 @@ static void start(void)
         }
         pads = (int)n;
     }
-    const char *take = n64c_debug_env(Dbg_DebugTasTakeAt);
+    const char *take = dbg_env(Dbg_DebugTasTakeAt);
     if (take && *take && live >= 0) take_at = strtol(take, NULL, 10);
-    const char *after = n64c_debug_env(Dbg_DebugTasExitAfter);
+    const char *after = dbg_env(Dbg_DebugTasExitAfter);
     if (after && *after) exit_after = strtol(after, NULL, 10);
 }
 
@@ -770,6 +770,6 @@ int Dbg_TasLiveTaken(void) { return atomic_load(&taken); }
 int Dbg_TasLiveReleased(void) { return atomic_load(&released); }
 int Dbg_TasPlaying(void)
 {
-    const char *path = n64c_debug_env(Dbg_DebugTasPlay);
+    const char *path = dbg_env(Dbg_DebugTasPlay);
     return path != NULL && path[0] != '\0';
 }

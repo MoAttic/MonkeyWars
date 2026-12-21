@@ -119,7 +119,7 @@ bool R_CaptureModelPartDraw(const R_CaptureModel *model, size_t part, const floa
                           R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_Draw *draw);
 
 /* The colour combiner Geometry_SetCombineMode(mode) selects, as the renderer's own N64 combiner: sets state's combiner
- * mode to R_COMBINER_N64, both cycles' selectors (a, b, c and d of colour then alpha, as gDPSetCombineLERP names them)
+ * mode to R_COMBINER_GUEST, both cycles' selectors (a, b, c and d of colour then alpha, as gDPSetCombineLERP names them)
  * and two_cycle. The detail texture modes (5, 12, 35, 36, 37) take their look at level of detail fraction 0, the texel
  * alone, and modes 26 and 27 read their second texel as the first, the one texture their materials load. False, leaving
  * state as it was, for a mode past the game's table. */

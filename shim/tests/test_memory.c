@@ -183,7 +183,7 @@ static unsigned miss_case(unsigned mode,char *out,size_t cap)
 /* A crash handler installed before the windows open (AddressSanitizer's, debuggerd's) stays the previous action: the
  * open succeeds, the windows still work, and a fault outside them reaches that handler. An ignored SIGSEGV refuses. */
 static void crash_reporter(int signal_number) { (void)signal_number; _Exit(42); }
-static void chained_crash_handler(const N64cConfig *console,const N64cMemoryConfig *config,int sent)
+static void chained_crash_handler(const IN_Config *console,const N64cMemoryConfig *config,int sent)
 {
     pid_t child=fork();
     if (child==0) {
@@ -213,7 +213,7 @@ int main(void)
     for (unsigned i=0;i<sizeof image;i++) image[i]=(u8)i;
     FILE *file=fopen(path,"wb");
     CHECK(file && fwrite(image,1,sizeof image,file)==sizeof image && fclose(file)==0);
-    N64cConfig console={.rom_path=path};
+    IN_Config console={.rom_path=path};
     N64cMemoryConfig config={.rdram_bytes=0x800000,.rom_bytes=sizeof image};
     n64c_init(&console);
     CHECK(Pack_Register(0x20,0x30,N64C_RES_SWAP32,NULL)==0);

@@ -390,7 +390,7 @@ static void test_ram(void)
     memset(rom_image, 0, sizeof rom_image);
     FILE *rom_file = fopen(rom_path, "wb");
     CHECK(rom_file && fwrite(rom_image, 1, sizeof rom_image, rom_file) == sizeof rom_image && fclose(rom_file) == 0);
-    const N64cConfig console = {.rom_path = rom_path};
+    const IN_Config console = {.rom_path = rom_path};
     n64c_init(&console);
     const N64cMemoryConfig config = {.rdram_bytes = 0x800000u, .rom_bytes = sizeof rom_image};
     CHECK(n64c_memory_open(&config));

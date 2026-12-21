@@ -96,7 +96,7 @@ cat > "$tmp/runner.c" <<'EOF'
 extern long long absent(void);
 int calls;
 void callback(void) { calls++; }
-long long n64c_boot_missing(const char *name) { printf("boot-missing %s\n", name); return 0; }
+long long dbg_boot_missing(const char *name) { printf("boot-missing %s\n", name); return 0; }
 int main(void) {
     for (size_t i = 0; i < n64c_boot_callback_count; i++)
         if (n64c_boot_callbacks[i].token != (N64C_CALLBACK_TAG | (u32)(i + 1)) || !n64c_boot_callbacks[i].function)

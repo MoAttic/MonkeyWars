@@ -2,7 +2,7 @@
 #ifndef NATIVE_BOOT_STOP_H
 #define NATIVE_BOOT_STOP_H
 /* Boot stops (missing.c). A call into original code the port has not linked yet ends the run in
- * n64c_boot_missing: it reports the symbol, records it, gives n64c_boot_stop_hook (when set) the chance
+ * dbg_boot_missing: it reports the symbol, records it, gives n64c_boot_stop_hook (when set) the chance
  * to show it, and ends in n64c_boot_stopped, the hold point a supervising debugger breaks on.
  * The one exception is the walk's run-on diagnostic boot (runon.c, NATIVE_RUN_ON=1): it records the stop and the
  * call returns 0 (eax:edx), so one boot lists every unlinked call in boot order.
@@ -20,5 +20,5 @@ extern void (*volatile n64c_boot_stop_hook)(const char *symbol);
 void Boot_CoverageDump(void) __attribute__((weak));
 #endif
 __attribute__((noreturn)) void n64c_boot_stopped(void);
-long long n64c_boot_missing(const char *symbol);
+long long dbg_boot_missing(const char *symbol);
 #endif

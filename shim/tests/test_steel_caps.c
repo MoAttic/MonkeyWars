@@ -83,10 +83,10 @@ static void test_pad_families(void) {
         {INPUT_FAMILY_PS4, 4, "ps_create"}, {INPUT_FAMILY_PS4, 6, "ps_options"},
         {INPUT_FAMILY_PS4, 9, "ps_l1"}, {INPUT_FAMILY_PS4, 10, "ps_r1"},
         {INPUT_FAMILY_PS4, 20, "ps_touchpad"}, {INPUT_FAMILY_PS4, 13, "pad_dpad_left"},
-        {INPUT_FAMILY_N64, 0, "n64_a"}, {INPUT_FAMILY_N64, 1, "n64_b"},
-        {INPUT_FAMILY_N64, 6, "n64_start"}, {INPUT_FAMILY_N64, 9, "n64_l"},
-        {INPUT_FAMILY_N64, 10, "n64_r"}, {INPUT_FAMILY_N64, 3, "n64_c_up"},
-        {INPUT_FAMILY_N64, 12, "pad_dpad_down"},
+        {INPUT_FAMILY_LEGACY, 0, "legacy_a"}, {INPUT_FAMILY_LEGACY, 1, "legacy_b"},
+        {INPUT_FAMILY_LEGACY, 6, "legacy_start"}, {INPUT_FAMILY_LEGACY, 9, "legacy_l"},
+        {INPUT_FAMILY_LEGACY, 10, "legacy_r"}, {INPUT_FAMILY_LEGACY, 3, "legacy_c_up"},
+        {INPUT_FAMILY_LEGACY, 12, "pad_dpad_down"},
     };
     SteelCap c;
     for (size_t i = 0; i < sizeof buttons / sizeof *buttons; ++i) {
@@ -98,13 +98,13 @@ static void test_pad_families(void) {
     check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 5, 1, &c) == 1 && is_icon(&c, "xbox_rt"), "xbox rt");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_PS4, 4, 1, &c) == 1 && is_icon(&c, "ps_l2"), "ps l2");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_SWITCH, 5, 1, &c) == 1 && is_icon(&c, "switch_zr"), "zr");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_N64, 4, 1, &c) == 1 && is_icon(&c, "n64_z"), "n64 z");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 4, 1, &c) == 1 && is_icon(&c, "legacy_z"), "n64 z");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 0, -1, &c) == 1 && is_icon(&c, "pad_stick_l_left"),
           "left stick left");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_PS4, 3, 1, &c) == 1 && is_icon(&c, "pad_stick_r_down"),
           "right stick down");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_N64, 3, -1, &c) == 1 && is_icon(&c, "n64_c_up"), "c up");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_N64, 0, 1, &c) == 1 && is_icon(&c, "n64_stick"), "n64 stick");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 3, -1, &c) == 1 && is_icon(&c, "legacy_c_up"), "c up");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 0, 1, &c) == 1 && is_icon(&c, "legacy_stick"), "n64 stick");
     /* a pad shown on a keyboard player reads as Xbox */
     check(steel_cap_for_pad_button(INPUT_FAMILY_KBM, 0, &c) == 1 && is_icon(&c, "xbox_a"), "kbm pad is xbox");
     /* the four families draw four different icons for the same button */
@@ -112,7 +112,7 @@ static void test_pad_families(void) {
     steel_cap_for_pad_button(INPUT_FAMILY_XBOX, 1, &x);
     steel_cap_for_pad_button(INPUT_FAMILY_SWITCH, 1, &s);
     steel_cap_for_pad_button(INPUT_FAMILY_PS4, 1, &p);
-    steel_cap_for_pad_button(INPUT_FAMILY_N64, 1, &n);
+    steel_cap_for_pad_button(INPUT_FAMILY_LEGACY, 1, &n);
     check(strcmp(x.icon, s.icon) && strcmp(x.icon, p.icon) && strcmp(x.icon, n.icon) && strcmp(s.icon, p.icon) &&
               strcmp(s.icon, n.icon) && strcmp(p.icon, n.icon),
           "four pad families, four icons");
@@ -289,8 +289,8 @@ static void test_inline_trail_gap(void) {
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &enter);
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_BACK, &esc);
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_RESPAWN, &space);
-    steel_cap_for_prompt(INPUT_FAMILY_N64, PROMPT_START, &start);
-    steel_cap_for_prompt(INPUT_FAMILY_N64, PROMPT_CONFIRM, &n64a);
+    steel_cap_for_prompt(INPUT_FAMILY_LEGACY, PROMPT_START, &start);
+    steel_cap_for_prompt(INPUT_FAMILY_LEGACY, PROMPT_CONFIRM, &n64a);
     steel_cap_for_prompt(INPUT_FAMILY_XBOX, PROMPT_CONFIRM, &xboxa);
 
     check(steel_cap_inline_trail_gap(&enter, 1) == 3, "ENTER takes 3 px trail gap at positive spacing");

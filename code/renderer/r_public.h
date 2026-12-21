@@ -47,7 +47,7 @@ typedef enum {
     R_COMBINER_GLYPH = 4,
     /* The N64 style programmable combiner: per cycle and per channel (colour, alpha) the result is
      * (A - B) * C + D over the inputs below, clamped to 0..1. R_DrawState.combine holds the selectors. */
-    R_COMBINER_N64 = 5
+    R_COMBINER_GUEST = 5
 } R_CombinerMode;
 /* The inputs of a combiner slot. In a colour slot the *_ALPHA inputs read the alpha as a grey. In an alpha slot a
  * colour input reads its alpha. COMBINED is the first cycle's result, and zero in the first cycle. */
@@ -123,7 +123,7 @@ typedef struct {
      * tile), 11 to 15 shifts it left by 16 minus the value, and 0 leaves it. Applied before wrap, mirror and clamp. */
     uint32_t tile_shift_s;
     uint32_t tile_shift_t;
-    /* R_COMBINER_N64 only. */
+    /* R_COMBINER_GUEST only. */
     float prim_color[4];
     float env_color[4];
     uint32_t combine[R_COMBINE_SLOTS]; /* R_CombinerInput per R_COMBINE_SLOT */

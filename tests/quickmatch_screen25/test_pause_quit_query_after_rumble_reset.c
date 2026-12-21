@@ -122,11 +122,11 @@ s32 osSendMesg(void *mq, void *msg, s32 flag)
     locked = 0;
     return 0;
 }
-s32 n64c_cont_start_read_data(void *mq) { (void)mq; ++running; return 0; }
-s32 n64c_cont_start_query(void *mq) { (void)mq; ++running; return 0; }
+s32 in_cont_start_read_data(void *mq) { (void)mq; ++running; return 0; }
+s32 in_cont_start_query(void *mq) { (void)mq; ++running; return 0; }
 void IN_ContBusReset(void *mq, void *status) { (void)mq; (void)status; fail("no reset is asked for"); }
-void n64c_cont_get_read_data(void *pads) { (void)pads; }
-void n64c_cont_get_query(void *status) { (void)status; ++queries; }
+void in_cont_get_read_data(void *pads) { (void)pads; }
+void in_cont_get_query(void *status) { (void)status; ++queries; }
 s32 IN_ContRescan(void *mq, void *status) { (void)mq; (void)status; return 0; }
 s32 osGetThreadId(void *thread) { (void)thread; return 1; }
 void Rumble_RecycleFinishedEffectNodes(void *pool) { (void)pool; }

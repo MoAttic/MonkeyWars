@@ -317,7 +317,7 @@ NOINST static int ca_keeps(unsigned ordinal, unsigned first)
 }
 NOINST static void ca_init(void)
 {
-    const char *dir = n64c_debug_env(NativeDebugCalls), *first = n64c_debug_env(NativeDebugCallsFirst);
+    const char *dir = dbg_env(NativeDebugCalls), *first = dbg_env(NativeDebugCallsFirst);
     if (!dir || !*dir)
         return;
     char path[4096];
@@ -338,7 +338,7 @@ NOINST static void ca_init(void)
         return;
     }
     ca_limit = first && *first ? (unsigned)strtoul(first, NULL, 10) : CA_FIRST;
-    const char *window = n64c_debug_env(NativeDebugCallsPolls);
+    const char *window = dbg_env(NativeDebugCallsPolls);
     if (window && *window) {
         char *end;
         ca_window_from = strtol(window, &end, 10);
@@ -590,7 +590,7 @@ NOINST static unsigned reach_names(const char *path, char **text, const char ***
 }
 NOINST static void reach_init(void)
 {
-    const char *rows_path = n64c_debug_env(NativeDebugReachRows), *input = n64c_debug_env(NativeDebugInput);
+    const char *rows_path = dbg_env(NativeDebugReachRows), *input = dbg_env(NativeDebugInput);
     if (!rows_path || !*rows_path || !input || input[0] != '@' || !syms)
         return;
     char *text = NULL;
@@ -856,7 +856,7 @@ NOINST void Dbg_TraceInit(void)
         }
     }
     reach_init();
-    const char *run_on = n64c_debug_env(NativeDebugRunOn);
+    const char *run_on = dbg_env(NativeDebugRunOn);
     census_only = row_slots && !ca_on && !(run_on && !strcmp(run_on, "1"));
     if (!hooks_build())
         return;

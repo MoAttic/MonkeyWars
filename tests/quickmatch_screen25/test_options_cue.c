@@ -52,7 +52,7 @@ struct ResultsOptionEntry g_trialCatalogueStages[64];
 Shared_Game g_gameSettings;
 
 static const char *stopped;
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     stopped = symbol;
     return 0;

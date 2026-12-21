@@ -8,7 +8,7 @@ int native_replay_run(const char *plan);
 
 int native_replay_boot(int *result)
 {
-    const char *plan = n64c_debug_env(NativeDebugReplay);
+    const char *plan = dbg_env(NativeDebugReplay);
     if (!plan || !*plan) return 0;
     *result = native_replay_run(plan);
     return 1;

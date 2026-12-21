@@ -24,7 +24,7 @@ void *g_setupScreen;
 #endif
 
 static int stops;
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     if (!strcmp(symbol, "selection indicators require scenario setup")) ++stops;
     return 0;

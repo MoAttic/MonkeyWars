@@ -88,7 +88,7 @@ int UI_PointerDelta(enum PointerAction action);
 /* Screen manager controller navigation IDs. */
 enum MwuiMenuEvent {
     MENU_CONFIRM = 1, MENU_BACK = 2,
-    MENU_UP = 5, MENU_DOWN, N64C_MENU_LEFT, MENU_RIGHT
+    MENU_UP = 5, MENU_DOWN, UI_MENU_LEFT, MENU_RIGHT
 };
 typedef void (*PointerFocus)(int row);
 typedef void (*PointerRoute)(void *target, int event, int pressed);

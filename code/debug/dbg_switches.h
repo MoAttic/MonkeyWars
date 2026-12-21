@@ -7,8 +7,8 @@ typedef enum {
     NativeDebugCalls,
     NativeDebugCallsFirst,
     NativeDebugCallsPolls,
-    N64cDebugCrashHang,
-    N64cDebugFaultFrame,
+    DBG_CrashHang,
+    DBG_FaultFrame,
     NativeDebugFirstGfxDl,
     NativeDebugFpsTrace,
     NativeDebugFpsUnlock,
@@ -52,6 +52,6 @@ typedef enum {
 } NativeDebugSwitch;
 
 /* Returns NULL in package builds, which omit the environment names entirely. */
-const char *n64c_debug_env(NativeDebugSwitch option);
+const char *dbg_env(NativeDebugSwitch option);
 
 #endif

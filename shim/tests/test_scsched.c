@@ -175,7 +175,7 @@ static void check_retrace_backlog(void)
 
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     char fba[4], fbb[4];
     n64c_init(&cfg);
     check_message_width();

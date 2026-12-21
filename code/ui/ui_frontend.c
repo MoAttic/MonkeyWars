@@ -297,7 +297,7 @@ void UI_EditionDefaultOptions(MwuiOptions *o)
     o->brightness = IN_BRIGHTNESS_DEFAULT;
     o->weapon_models = WEAPON_MODELS_HIGH;
     o->advanced_video.value[DYNAMIC_LIGHTING] = 1;
-    o->advanced_video.value[N64C_LIGHTING_MODE] = N64C_LIGHTING_HYBRID;
+    o->advanced_video.value[UI_LIGHTING_MODE] = UI_LIGHTING_HYBRID;
     o->advanced_video.value[SHADOW_QUALITY] = SHADOW_QUALITY_OFF;
     o->three_player_layout = THREE_PLAYER_CENTRE;
     o->base_version = base_version_running();
@@ -352,7 +352,7 @@ int censored_models_active(void)
 {
     pthread_mutex_lock(&menu_lock);
     const int active = censored_models_capability == CENSORED_BASE ||
-        (censored_models_capability == N64C_CENSORED_AVAILABLE && UI_MenuCommitted.censored_models);
+        (censored_models_capability == UI_CENSORED_AVAILABLE && UI_MenuCommitted.censored_models);
     pthread_mutex_unlock(&menu_lock);
     return active;
 }
@@ -606,15 +606,15 @@ int advanced_video_clamp(AdvancedVideoField field, long value)
     switch (field) {
     case TEXTURE_FILTER:
         return value > FILTER_NEAREST ? FILTER_NEAREST : (int)value;
-    case N64C_MSAA:
+    case UI_MSAA:
         if (value > 6) return 8;
         if (value > 3) return 4;
         return value > 1 ? 2 : 0;
-    case N64C_WORLD_SMOOTH:
+    case UI_WORLD_SMOOTH:
     case DYNAMIC_LIGHTING:
         return 1;
-    case N64C_LIGHTING_MODE:
-        return value >= N64C_LIGHTING_MODES ? N64C_LIGHTING_MODES - 1 : (int)value;
+    case UI_LIGHTING_MODE:
+        return value >= UI_LIGHTING_MODES ? UI_LIGHTING_MODES - 1 : (int)value;
     case SHADOW_QUALITY:
         return value >= SHADOW_QUALITIES ? SHADOW_QUALITIES - 1 : (int)value;
     case MWUI_FOV:
@@ -825,12 +825,12 @@ int UI_PointerSlideLevel(float x, float track_x, float track_w, int max)
 int UI_PointerDirection(enum PointerAction action, enum PointerAxis axis)
 {
     switch (action) {
-    case POINTER_STEP_LEFT: return N64C_MENU_LEFT;
+    case POINTER_STEP_LEFT: return UI_MENU_LEFT;
     case POINTER_STEP_RIGHT: return MENU_RIGHT;
     case POINTER_STEP_UP: return axis == POINTER_HORIZONTAL ? 0 : MENU_UP;
     case POINTER_STEP_DOWN: return axis == POINTER_HORIZONTAL ? 0 : MENU_DOWN;
     case POINTER_WHEEL_UP: return axis == POINTER_HORIZONTAL ? MENU_RIGHT : MENU_UP;
-    case POINTER_WHEEL_DOWN: return axis == POINTER_HORIZONTAL ? N64C_MENU_LEFT : MENU_DOWN;
+    case POINTER_WHEEL_DOWN: return axis == POINTER_HORIZONTAL ? UI_MENU_LEFT : MENU_DOWN;
     default: return 0;
     }
 }
@@ -1052,8 +1052,8 @@ int UI_MenuSuppressTeamWheels(int clock_paused)
 
 int UI_EditionRowAt(int mobile, int index)
 {
-    static const int desktop[] = {ROW_RESUME, N64C_ROW_WINDOW, MWUI_ROW_RESOLUTION, N64C_ROW_SCALE, ROW_UNLOCK, N64C_ROW_CAP, ROW_VSYNC, N64C_ROW_QUIT};
-    static const int phone[] = {ROW_RESUME, N64C_ROW_SCALE, ROW_UNLOCK, N64C_ROW_CAP, ROW_VSYNC, N64C_ROW_QUIT};
+    static const int desktop[] = {ROW_RESUME, UI_ROW_WINDOW, MWUI_ROW_RESOLUTION, UI_ROW_SCALE, ROW_UNLOCK, UI_ROW_CAP, ROW_VSYNC, UI_ROW_QUIT};
+    static const int phone[] = {ROW_RESUME, UI_ROW_SCALE, ROW_UNLOCK, UI_ROW_CAP, ROW_VSYNC, UI_ROW_QUIT};
     return mobile ? phone[index] : desktop[index];
 }
 

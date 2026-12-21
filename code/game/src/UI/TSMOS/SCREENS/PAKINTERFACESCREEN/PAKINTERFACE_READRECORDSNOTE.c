@@ -2,7 +2,7 @@
 #include "FRONTEND/PAKMENU.H"
 #include "COMMON/NAME.H"
 #include "TYPES.H"
-#include "n64c_pakfmt.h"
+#include "input/in_pakfmt.h"
 
 /* Receives player p's 0x648-byte packet through Note_ReadNoteData into the buffer at 0x2E28 of the
    records g_pakProfileScreenState points to and, when Note_Crc32_PakinterfaceBuildsavepacket checksums its first 0x640 bytes to the
@@ -24,7 +24,7 @@ extern s32 Note_RewriteNoteData(s32 channel, s32 noteIndex, s32 length, void *da
 
 s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel) {
     PakSavePacket *packet;
-    N64cPakFmt pakFormat;
+    IN_PakFmt pakFormat;
     s32 received;
 
     received = 0;
@@ -42,8 +42,8 @@ s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel) {
 #endif
         /* The note holds the cartridge's bytes. Decode checks their CRC-32 and brings the fields to host order. A note
            the port wrote in host order before this module reads once and is written back in the cartridge's order. */
-        pakFormat = n64c_pakfmt_players_decode((unsigned char *)packet);
-        if (pakFormat != N64C_PAKFMT_BAD) {
+        pakFormat = in_pakfmt_players_decode((unsigned char *)packet);
+        if (pakFormat != IN_PAKFMT_BAD) {
 #if __SIZEOF_POINTER__ > 4
             XPlus_CopyBytes(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slots, &GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->packet, 1600);
 #else
@@ -57,10 +57,10 @@ s32 PAKInterface_ReadRecordsNote(s32 player, s32 channel) {
 #line 34
             g_pakProfileScreenState->players[player].profile = g_pakProfileScreenState->packet.savedProfile;
 #endif
-            if (pakFormat == N64C_PAKFMT_LEGACY) {
-                n64c_pakfmt_players_encode((unsigned char *)packet);
+            if (pakFormat == IN_PAKFMT_LEGACY) {
+                in_pakfmt_players_encode((unsigned char *)packet);
                 Note_RewriteNoteData(player, channel, 1608, packet);
-                n64c_pakfmt_players_decode((unsigned char *)packet);
+                in_pakfmt_players_decode((unsigned char *)packet);
             }
         } else {
             Note_DeleteNote(player, channel);

@@ -6,7 +6,7 @@
 #include "COMMON/RECORDRECAT1C.H"
 #include "COMMON/MENURECAT24.H"
 #include "TYPES.H"
-#include "n64c_pakfmt.h"
+#include "input/in_pakfmt.h"
 
 /* Enters pak menu mode 2: sets the mode flags, shows the g_controllerPakNotReadyDialogResource prompt when a message is pending (g_pakPlayerMessagePending), and otherwise clears the owner's 0x01000000 flag, probes the Controller Pak on the selected channel, falls back to Snapshot_MarkSaveNotes when Note_GetStatus reports none, and shows the g_pakChannelReadyMessage_SnapshotCheckstatusprompt, g_pakDialogIdRepair_SnapshotCheckeuropeansaveavailability or g_pakChannelNotReadyDialog_SnapshotCheckstatusprompt prompt according to Note_IsChannelReady_SnapshotEvaluatesavechannel and Note_NeedsIdRepair. */
 
@@ -210,11 +210,11 @@ s32 Snapshot_SaveControllerRecord(s32 unused, struct Shared_PakMenu *menu, s32 u
                     status = Note_FindFreeNoteExtension(channel, extension);
                     if (status == 0) {
                         attempted = 1;
-                        /* The note holds the cartridge's bytes: card order settings, then the CRC-32 (n64c_pakfmt.h). */
-                        n64c_pakfmt_control_encode((unsigned char *)g_pakControllerRecord);
+                        /* The note holds the cartridge's bytes: card order settings, then the CRC-32 (in_pakfmt.h). */
+                        in_pakfmt_control_encode((unsigned char *)g_pakControllerRecord);
                         status = Note_SaveNote(channel, 24, g_pakControllerRecord,
                                               RW_PAK_RECORD_TITLE, extension, RW_PAK_GAME_CODE);
-                        n64c_pakfmt_control_decode((unsigned char *)g_pakControllerRecord);
+                        in_pakfmt_control_decode((unsigned char *)g_pakControllerRecord);
                     }
                 }
             }

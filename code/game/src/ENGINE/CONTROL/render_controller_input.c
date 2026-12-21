@@ -19,7 +19,7 @@
 extern u8 g_controllerPakFrontendState;
 extern char g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
-extern void n64c_cont_get_query(void *);
+extern void in_cont_get_query(void *);
 extern void IN_ContBusReset(void *, void *);
 extern s32 IN_ContRescan(void *, void *);
 
@@ -46,7 +46,7 @@ void Control_ReadControllerStates(void) {
     switch (g_controllerPakFrontendState) {
     case 0:
         osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
-        n64c_cont_get_read_data(g_controllerPadData);
+        in_cont_get_read_data(g_controllerPadData);
         Control_FollowPortPresence();
         g_combinedControllerProfile.port = -1;
         g_combinedControllerProfile.connected = 0;
@@ -95,7 +95,7 @@ void Control_ReadControllerStates(void) {
         break;
     case 1:
         osRecvMesg((OSMesgQueue *)&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
-        n64c_cont_get_query(g_controllerQueryStatus);
+        in_cont_get_query(g_controllerQueryStatus);
         for (i = 0; i < 4; i++) {
             Control_RefreshControllerConnection(&g_controllerProfiles[i]);
         }
@@ -110,8 +110,8 @@ void Control_ReadControllerStates(void) {
 
 /* Polls the controller paks when they are enabled: after Rumble_RecycleFinishedEffectNodes it tries to take the pak lock
  * g_controllerReadMessageQueue without blocking and, holding it, refreshes the four pak entries through Control_UpdateControllerRumble and
- * advances the pak state (state 0 opens the pak through n64c_cont_start_query once Control_IsAnyControllerPakEnabled detects it,
- * otherwise closes it through n64c_cont_start_read_data; states 1 to 3 reset to 0 and close it), then releases the
+ * advances the pak state (state 0 opens the pak through in_cont_start_query once Control_IsAnyControllerPakEnabled detects it,
+ * otherwise closes it through in_cont_start_read_data; states 1 to 3 reset to 0 and close it), then releases the
  * lock. */
 
 extern u8 g_controllerInputReady;
@@ -119,8 +119,8 @@ extern char g_controllerRumblePool;
 
 
 extern void Control_UpdateControllerRumble(void *);
-extern void n64c_cont_start_query(void *);
-extern void n64c_cont_start_read_data(void *);
+extern void in_cont_start_query(void *);
+extern void in_cont_start_read_data(void *);
 
 void Control_PollControllerPaks(void) {
     s32 locked;
@@ -140,16 +140,16 @@ void Control_PollControllerPaks(void) {
             case 0:
                 if (Control_IsAnyControllerPakEnabled() != 0) {
                     g_controllerPakFrontendState = 1;
-                    n64c_cont_start_query(&g_controllerSiMessageQueue);
+                    in_cont_start_query(&g_controllerSiMessageQueue);
                 } else {
-                    n64c_cont_start_read_data(&g_controllerSiMessageQueue);
+                    in_cont_start_read_data(&g_controllerSiMessageQueue);
                 }
                 break;
             case 1:
             case 2:
             case 3:
                 g_controllerPakFrontendState = 0;
-                n64c_cont_start_read_data(&g_controllerSiMessageQueue);
+                in_cont_start_read_data(&g_controllerSiMessageQueue);
                 break;
             }
             g_controllerAudioThreadId = -1;

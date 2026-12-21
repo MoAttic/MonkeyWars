@@ -332,7 +332,7 @@ void R_MarkMenuItem(const void *first, const void *last, const void *widget, uns
     draws[drawCount - 1].pak = pak;
     if (part == 1 && draws[drawCount - 1].cap) lastCapPart = (MwuiPakPart)pak;
 }
-long long n64c_boot_missing(const char *symbol) {
+long long dbg_boot_missing(const char *symbol) {
     stoppedFor = symbol;
     return 0;
 }
@@ -452,7 +452,7 @@ int input_menu_prompt_cap(int glyph, SteelCap *out, PromptNoun *noun) {
 }
 void steel_cap_size(const SteelCap *cap, int *w, int *h) {
     if (strcmp(cap->icon, "kb_enter") == 0) *w = 28;
-    else if (strcmp(cap->icon, "n64_a") == 0) *w = 13;
+    else if (strcmp(cap->icon, "legacy_a") == 0) *w = 13;
     else if (cap->icon[0] >= '0' && cap->icon[0] <= '3') *w = 13;
     else *w = cap->icon[0] == 'b' ? 12 : 20; /* prompt glyph 1 is the 12 wide cap */
     *h = 13;
@@ -711,12 +711,12 @@ static void test_pak_page_parts(void) {
         if (i == PAK_STRIP_SLOT) continue;
         assert(draw_pak_widget(&arena.slot[i]) == (unsigned)pak_page_part((unsigned)i, 0));
     }
-    assert(draw_pak_widget(&arena.slot[12]) == PAK_BAR_LEFT && draw_pak_widget(&arena.slot[13]) == N64C_PAK_BAR_RIGHT);
-    assert(draw_pak_widget(&arena.slot[4]) == N64C_PAK_ROCK && draw_pak_widget(&arena.slot[5]) == PAK_PANEL);
+    assert(draw_pak_widget(&arena.slot[12]) == PAK_BAR_LEFT && draw_pak_widget(&arena.slot[13]) == UI_PAK_BAR_RIGHT);
+    assert(draw_pak_widget(&arena.slot[4]) == UI_PAK_ROCK && draw_pak_widget(&arena.slot[5]) == PAK_PANEL);
     for (i = 0; i < PAK_STRIP_COUNT; i++)
         assert(draw_pak_widget(&arena.strip[i]) == (unsigned)pak_strip_part((unsigned)i));
-    assert(draw_pak_widget(&arena.strip[2]) == PAK_SCAN_TOP && draw_pak_widget(&arena.strip[24]) == N64C_PAK_SCAN_BOTTOM);
-    assert(draw_pak_widget(&arena.strip[39]) == PAK_SCAN_LEFT && draw_pak_widget(&arena.strip[7]) == N64C_PAK_SCAN_RIGHT);
+    assert(draw_pak_widget(&arena.strip[2]) == PAK_SCAN_TOP && draw_pak_widget(&arena.strip[24]) == UI_PAK_SCAN_BOTTOM);
+    assert(draw_pak_widget(&arena.strip[39]) == PAK_SCAN_LEFT && draw_pak_widget(&arena.strip[7]) == UI_PAK_SCAN_RIGHT);
     assert(stoppedFor == 0);
     GUEST_SET(arena.pakPage.window, 0);
     assert(draw_pak_widget(&arena.slot[4]) == PAK_NONE); /* a widget outside the page is no part */
@@ -972,7 +972,7 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
     assert(pointerHitElement == &arena.pakRow[1]);
 
     /* 16:9 (extend == 47.33): Quarter 0 shifts left by 23.67 and up by 12.95 (~1 row). */
-    assert(pak_part_shift(N64C_PAK_QUARTER_0, wideExtend, &dx, &dy) == 1);
+    assert(pak_part_shift(UI_PAK_QUARTER_0, wideExtend, &dx, &dy) == 1);
     pointerTestPakExtend = wideExtend;
 
     /* Shifted Row 0 (including its left edge inside the widened x < 0 pillar) hits Row 0. */
@@ -1012,7 +1012,7 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
     {
         const float wide209 = mwui_pak_extend((2400.0f / 1080.0f) / (4.0f / 3.0f));
         float dx209 = 0.0f, dy209 = 0.0f;
-        assert(pak_part_shift(N64C_PAK_QUARTER_0, wide209, &dx209, &dy209) == 1);
+        assert(pak_part_shift(UI_PAK_QUARTER_0, wide209, &dx209, &dy209) == 1);
         pointerTestPakExtend = wide209;
         arena.pakRow[0].x = -30;
         clipCurLeft = 0; clipCurTop = 35; clipCurRight = 90; clipCurBottom = 75;
@@ -1049,7 +1049,7 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
         Widget_DrawWidget(&arena.prompt, args);
         Widget_FlushTextBatches();
         assert(drawCount == 6);
-        assert(draws[0].pak == (N64C_PAK_QUARTER_0 | PAK_PART_BIASED_FLAG));
+        assert(draws[0].pak == (UI_PAK_QUARTER_0 | PAK_PART_BIASED_FLAG));
         assert(draws[0].x == -28.0f + PAK_SLIDE_BIAS);
 
         /* 4:3 (extend == 0): glyphs completely left of x = 0 are culled and none are biased. */
@@ -1060,7 +1060,7 @@ static void test_pak_pointer_hit_4_3_and_16_9(void) {
         Widget_FlushTextBatches();
         assert(drawCount < 6);
         for (i = 0; i < drawCount; i++) {
-            assert(draws[i].pak == N64C_PAK_QUARTER_0);
+            assert(draws[i].pak == UI_PAK_QUARTER_0);
         }
         enhancedMenus = savedEnhanced;
     }
@@ -1312,7 +1312,7 @@ int main(void) {
         Widget_DrawImageWidget(&w.img, args);
         assert(artCalls == 1 && imgRectY == 0 && imgRectH == 0);
         /* Under Rev 4 Container layout, rails sit crisply against the obsidian vignette with zero black edge fade
-         * and carry their semantic N64C_MENU_ROLE_* tag. */
+         * and carry their semantic MENU_ROLE_* tag. */
         {
             static const struct { int image; unsigned role; } rails[] = {
                 {MENU_FRAME_IMAGE_LEFT, 2u},
@@ -1446,7 +1446,7 @@ int main(void) {
         markWordFrom = markWordTo = 0; markKeyWord = NULL;
     }
 
-    /* Screen 25 inline keycap trailing gap: wider caps (kb_enter = 28x13) and narrow caps (n64_a = 13x13) keep clean
+    /* Screen 25 inline keycap trailing gap: wider caps (kb_enter = 28x13) and narrow caps (legacy_a = 13x13) keep clean
      * breathing room before proceeding text (" KEY" / " BUTTON") even under tight or negative letter spacing, and both
      * centered (Quickmatch notice) and left-anchored (standard cartridge Screen 25) runs stay balanced. */
     {
@@ -1500,7 +1500,7 @@ int main(void) {
             }
 
             /* Centered Screen 25 with N64 A cap ("PRESS THE [A] BUTTON"): narrower cap gets smaller trail gap than ENTER. */
-            menuCapIcon = "n64_a";
+            menuCapIcon = "legacy_a";
             menuNoun = PROMPT_NOUN_BUTTON;
             centerText = 1;
             draw_string(line);

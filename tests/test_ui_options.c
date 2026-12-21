@@ -3,8 +3,8 @@
  * the nodes a page is built of (rows copied from the look's archive page, placed, captioned and linked), the widgets
  * its create event asks the game for, where A and B lead, a list row's request and the host's answer, and the
  * gateway. The mocked archive page has the main options page's ids and row order. */
-#define N64C_NATIVE_BINDING_TAKE 1
-#define N64C_OPT_HOST_PTRS 1
+#define UI_BINDING_TAKE 1
+#define UI_OPT_HOST_PTRS 1
 #include "ui/ui_options.c"
 #include "ui/ui_bind_caps.h"
 #include "input/in_look_host.h"
@@ -747,7 +747,7 @@ static struct {
 
 static const char *const pak_cvars[] = {
     [PAK_CONTROLLER] = COM_CONTROLLER_PAK,
-    [N64C_PAK_RUMBLE] = "in_rumble",
+    [UI_PAK_RUMBLE] = "in_rumble",
     [PAK_EXPANSION] = "com_expansionPak",
 };
 
@@ -1395,7 +1395,7 @@ static void video_tests(void)
           "the row then shows the value in force");
 
     host.refuse = true;
-    player_moves(list_at(0), N64C_WIN_BORDERLESS);
+    player_moves(list_at(0), UI_WIN_BORDERLESS);
     frame();
     check(UI_MenuTake(&now) == 0 && host.applies == 2, "a request the host refuses");
     frame();
@@ -1403,7 +1403,7 @@ static void video_tests(void)
           "puts the row back on the value in force");
     host.refuse = false;
 
-    player_moves(list_at(0), N64C_WIN_BORDERLESS);
+    player_moves(list_at(0), UI_WIN_BORDERLESS);
     frame();
     player_moves(list_at(0), WIN_WINDOWED);
     frame();
@@ -1413,11 +1413,11 @@ static void video_tests(void)
     check(list_at(0)->selected == WIN_WINDOWED, "and the row shows it");
 
     options_now(&want);
-    want.display.fullscreen = N64C_WIN_BORDERLESS;
+    want.display.fullscreen = UI_WIN_BORDERLESS;
     options_ask(&want, DO_WINDOW); /* a change made elsewhere */
     (void)UI_MenuTake(&now);
     frame();
-    check(list_at(0)->selected == N64C_WIN_BORDERLESS, "a change made elsewhere reaches the row");
+    check(list_at(0)->selected == UI_WIN_BORDERLESS, "a change made elsewhere reaches the row");
 
     send(OPT_PAGE_VIDEO, UI_Options_PageData(OPT_PAGE_VIDEO), EVENT_BACK);
     host_closes();
@@ -1497,8 +1497,8 @@ static void pak_tests(void)
     now.presentation.unlock = 1;
     now.presentation.cap_policy = CAP_FIXED;
     now.presentation.cap_hz = 60;
-    now.advanced_video.value[TEXTURE_FILTER] = N64C_FILTER_BILINEAR;
-    now.advanced_video.value[N64C_MSAA] = 4;
+    now.advanced_video.value[TEXTURE_FILTER] = UI_FILTER_BILINEAR;
+    now.advanced_video.value[UI_MSAA] = 4;
     now.advanced_video.value[MWUI_FOV] = 90;
     now.hud_corners = 1;
     now.show_fps = 1;
@@ -1565,7 +1565,7 @@ static void pak_tests(void)
         last_tab_shows[2] += id == OPT_ROW_ID + GAME_LEGACY_FRAG;
         last_tab_shows[3] += id == OPT_ROW_ID + GAME_MATCH_THREE;
     }
-    check(!strcmp(host_text(game, "tab"), "N64") && last_tab_shows[0] == 1 && last_tab_shows[1] == 1 && last_tab_shows[2] == 1 &&
+    check(!strcmp(host_text(game, "tab"), "LEGACY") && last_tab_shows[0] == 1 && last_tab_shows[1] == 1 && last_tab_shows[2] == 1 &&
               last_tab_shows[3] == 0 &&
               label_is(OPT_ROW_ID + GAME_LEGACY_FRAG, "FRAG TAG BUG:") &&
               label_is(OPT_ROW_ID + GAME_LEGACY_CPAK, "CONTROLLER PAK:") &&
@@ -1602,7 +1602,7 @@ static void resolution_tests(void)
 {
     MwuiOptions now;
     options_all_off(&now);
-    now.display.fullscreen = N64C_WIN_BORDERLESS;
+    now.display.fullscreen = UI_WIN_BORDERLESS;
     now.display.width = 1920;
     now.display.height = 1080;
     now.display.render_scale = 75;
@@ -1685,7 +1685,7 @@ static int video_value_is(int row, int index, const MwuiOptions *now)
         return now->display.aspect_ratio == index;
     case VIDEO_RATE:
         if (index == 0) return !now->presentation.unlock && now->presentation.cap_policy == CAP_AUTO;
-        if (index == 3) return now->presentation.unlock && now->presentation.cap_policy == N64C_CAP_MAX &&
+        if (index == 3) return now->presentation.unlock && now->presentation.cap_policy == UI_CAP_MAX &&
                               now->presentation.cap_hz == 0;
         return now->presentation.unlock && now->presentation.cap_policy == CAP_FIXED &&
                now->presentation.cap_hz == (index == 1 ? 60u : 120u);
@@ -1843,7 +1843,7 @@ static void monitor_row_tests(void)
     topology.monitor_select = 1;
     snprintf(topology.monitor[0], sizeof topology.monitor[0], "Left Panel");
     snprintf(topology.monitor[1], sizeof topology.monitor[1], "Main Panel");
-    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << RENDERER_VULKAN) | (1u << N64C_RENDERER_SOFTWARE);
+    topology.renderers = (1u << UI_RENDERER_OPENGL) | (1u << RENDERER_VULKAN) | (1u << UI_RENDERER_SOFTWARE);
     topology.adapters = 2;
     snprintf(topology.adapter[0], sizeof topology.adapter[0], "Discrete GPU 9000");
     snprintf(topology.adapter[1], sizeof topology.adapter[1], "Software Rasterizer");
@@ -1858,7 +1858,7 @@ static void monitor_row_tests(void)
     check(UI_MenuTake(&now) == 0 && options_answer(NULL, 0) == ASK_NONE,
           "a greyed MONITOR row sends no request");
 
-    set_window_mode(N64C_WIN_BORDERLESS);
+    set_window_mode(UI_WIN_BORDERLESS);
     check(!disabled(VIDEO_MONITOR), "MONITOR ungreys in Borderless Window");
     set_window_mode(WIN_FULLSCREEN);
     check(!disabled(VIDEO_MONITOR), "MONITOR stays live in Fullscreen");
@@ -1912,7 +1912,7 @@ static void monitor_row_tests(void)
               !strcmp(renderer->widget.entries[3], "SOFTWARE"),
           "RENDERER lists Auto and the backends the machine offers");
     step(renderer, 3);
-    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.renderer == N64C_RENDERER_SOFTWARE,
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.renderer == UI_RENDERER_SOFTWARE,
           "choosing SOFTWARE writes the renderer");
     frame();
     MockList *adapter = list_at(VIDEO_ADAPTER);
@@ -2018,9 +2018,9 @@ static void sound_volume_tests(void)
     frame();
     check(volume[0] == 51 && volume[1] == 255 && volume_writes[1] == 1 && !strcmp(host_text(sound, "val.1"), "100%"),
           "moving the Sound bar writes the game's effects volume live");
-    check(UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 255 &&
+    check(UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[UI_GAME_SOUND_VOLUME] == 255 &&
               now.game.value[GAME_MUSIC_VOLUME] == 51 &&
-              now.game.chosen == ((1u << GAME_MUSIC_VOLUME) | (1u << N64C_GAME_SOUND_VOLUME)),
+              now.game.chosen == ((1u << GAME_MUSIC_VOLUME) | (1u << UI_GAME_SOUND_VOLUME)),
           "the host archives the Sound level beside the Music level");
     frame();
     check(volume_writes[0] == 1 && volume_writes[1] == 1 && UI_MenuTake(&now) == 0,
@@ -2035,7 +2035,7 @@ static void sound_volume_tests(void)
     send(OPT_PAGE_SOUND, UI_Options_PageData(OPT_PAGE_SOUND), EVENT_ACCEPT);
     check(sound->host_level[SOUND_EFFECTS] == 0, "A on a full bar wraps it to zero");
     frame();
-    check(volume[1] == 0 && UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[N64C_GAME_SOUND_VOLUME] == 0,
+    check(volume[1] == 0 && UI_MenuTake(&now) == DO_GAME_SETTINGS && now.game.value[UI_GAME_SOUND_VOLUME] == 0,
           "the wrapped Sound bar writes the game and the host archives it");
     frame();
 
@@ -2191,7 +2191,7 @@ static void sound_options_tests(void)
               !strcmp(layout->entries[2], "STEREO") && !strcmp(layout->entries[3], "5.1") && !strcmp(layout->entries[4], "7.1"),
           "SPEAKER LAYOUT lists Auto, Mono, Stereo, 5.1 and 7.1");
     host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_LAYOUT, 3);
-    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.speaker_layout == N64C_LAYOUT_5_1, "choosing 5.1 writes speaker_layout");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.speaker_layout == UI_LAYOUT_5_1, "choosing 5.1 writes speaker_layout");
     frame();
 
     OptList *spatial = host_list(OPT_PAGE_SOUND_OUTPUT, SOUND_SPATIAL);
@@ -2199,7 +2199,7 @@ static void sound_options_tests(void)
               !strcmp(spatial->entries[2], "SURROUND"),
           "SPATIAL AUDIO lists Off, Binaural HRTF and Surround");
     host_step(OPT_PAGE_SOUND_OUTPUT, SOUND_SPATIAL, 1);
-    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.spatial == N64C_SPATIAL_HRTF, "choosing Binaural HRTF writes spatial");
+    check(UI_MenuTake(&now) == DO_OUTPUT && now.output.spatial == UI_SPATIAL_HRTF, "choosing Binaural HRTF writes spatial");
     frame();
 
     /* Go Back leaves Audio Output for Sound Options. */
@@ -2729,11 +2729,11 @@ static void advanced_video_tests(void)
           !strcmp(wm->widget.entries[1], "ORIGINAL") && !strcmp(wm->widget.entries[2], "LOW") &&
           wm->selected == WEAPON_MODELS_HIGH, "advanced video shows original defaults and Weapon Detail");
     step(texture, 1);
-    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[TEXTURE_FILTER] == N64C_FILTER_BILINEAR,
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[TEXTURE_FILTER] == UI_FILTER_BILINEAR,
           "the filter sends an advanced video request");
     frame();
     step(msaa, 1);
-    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[N64C_MSAA] == 4 &&
+    check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO && now.advanced_video.value[UI_MSAA] == 4 &&
           !strcmp(msaa->widget.entries[msaa->selected], "4X"), "the MSAA row cycles past unsupported sample counts");
     frame();
     MockList *dyn = list_at(ADV_DYN_LIGHT);
@@ -2750,21 +2750,21 @@ static void advanced_video_tests(void)
     MockList *mode = list_at(ADV_LIGHT_MODE), *shadow = list_at(ADV_SHADOW_QUALITY);
     check(mode->widget.count == 3 && !strcmp(mode->widget.entries[0], "CLASSIC") &&
           !strcmp(mode->widget.entries[1], "HYBRID") && !strcmp(mode->widget.entries[2], "ENHANCED") &&
-          mode->selected == N64C_LIGHTING_HYBRID, "Lighting Mode lists Classic, Hybrid, Enhanced and starts on Hybrid");
+          mode->selected == UI_LIGHTING_HYBRID, "Lighting Mode lists Classic, Hybrid, Enhanced and starts on Hybrid");
     check(shadow->widget.count == 4 && !strcmp(shadow->widget.entries[0], "OFF") &&
           !strcmp(shadow->widget.entries[1], "LOW") && !strcmp(shadow->widget.entries[2], "MEDIUM") &&
           !strcmp(shadow->widget.entries[3], "HIGH") && shadow->selected == SHADOW_QUALITY_OFF,
           "Shadow Quality lists Off, Low, Medium, High and starts on Off");
     step(mode, 1);
     check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO &&
-          now.advanced_video.value[N64C_LIGHTING_MODE] == LIGHTING_ENHANCED, "Lighting Mode steps to Enhanced");
+          now.advanced_video.value[UI_LIGHTING_MODE] == LIGHTING_ENHANCED, "Lighting Mode steps to Enhanced");
     frame();
     step(shadow, 1);
     check(UI_MenuTake(&now) == DO_ADVANCED_VIDEO &&
-          now.advanced_video.value[SHADOW_QUALITY] == N64C_SHADOW_QUALITY_LOW, "Shadow Quality steps to Low");
-    check(advanced_video_clamp(N64C_LIGHTING_MODE, 99) == LIGHTING_ENHANCED &&
-          advanced_video_clamp(N64C_LIGHTING_MODE, -3) == LIGHTING_CLASSIC &&
-          advanced_video_clamp(SHADOW_QUALITY, 99) == N64C_SHADOW_QUALITY_HIGH &&
+          now.advanced_video.value[SHADOW_QUALITY] == UI_SHADOW_QUALITY_LOW, "Shadow Quality steps to Low");
+    check(advanced_video_clamp(UI_LIGHTING_MODE, 99) == LIGHTING_ENHANCED &&
+          advanced_video_clamp(UI_LIGHTING_MODE, -3) == LIGHTING_CLASSIC &&
+          advanced_video_clamp(SHADOW_QUALITY, 99) == UI_SHADOW_QUALITY_HIGH &&
           advanced_video_parse(SHADOW_QUALITY, "2") == SHADOW_QUALITY_MEDIUM,
           "Lighting Mode and Shadow Quality clamp and parse to their spans");
     frame();
@@ -2998,7 +2998,7 @@ static void section_tests(void)
         {OPT_PAGE_VIDEO, 3, {OPT_ROW_ID, OPT_ROW_ID + OPT_VIDEO_GRAPHICS_FIRST, OPT_ROW_ID + OPT_VIDEO_INTERFACE_FIRST}, 80,
          {"DISPLAY", "GRAPHICS", "INTERFACE"}},
         {OPT_PAGE_GAME, 3, {OPT_ROW_ID, OPT_ROW_ID + 4, OPT_ROW_ID + 6, 0}, 80,
-         {"MATCH", "GENERAL", "N64", ""}},
+         {"MATCH", "GENERAL", "LEGACY", ""}},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
         stack_is(2, 3, OPT_PAGE_ROOT, 0, 0);
@@ -3645,7 +3645,7 @@ static void game_tests(void)
               label_is(OPT_ROW_ID + GAME_MOD_ROW, "MOD PACK:") &&
               host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + 1) && host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + 2) &&
               host_in_view(OPT_PAGE_GAME, 80) && !host_in_view(OPT_PAGE_GAME, OPT_ROW_ID + GAME_LEGACY_FRAG_ROW),
-          "page 20005 builds Match, General, and N64 rows with inapplicable BOT CONFIGURATION hidden");
+          "page 20005 builds Match, General, and legacy rows with inapplicable BOT CONFIGURATION hidden");
     check(list_at(0)->widget.count == 3 && list_at(0)->selected == 1 && !strcmp(list_at(0)->widget.entries[0], "OFF") &&
               !strcmp(list_at(0)->widget.entries[1], "RED") && !strcmp(list_at(0)->widget.entries[2], "GREEN") &&
               list_at(1)->widget.count == 2 && !strcmp(list_at(1)->widget.entries[0], "HORIZONTAL") &&
@@ -3664,9 +3664,9 @@ static void game_tests(void)
           "Blood Color writes the game byte at once and the host archives it, the layout move waits its turn");
     frame();
     check(two_player_layout == 1 && UI_BindingTake(&options) == DO_GAME_SETTINGS &&
-              host.stored.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1 &&
+              host.stored.game.value[UI_GAME_TWO_PLAYER_LAYOUT] == 1 &&
               host.stored.game.value[GAME_BLOOD_COLOR] == 2 &&
-              host.stored.game.chosen == ((1u << GAME_BLOOD_COLOR) | (1u << N64C_GAME_TWO_PLAYER_LAYOUT)),
+              host.stored.game.chosen == ((1u << GAME_BLOOD_COLOR) | (1u << UI_GAME_TWO_PLAYER_LAYOUT)),
           "the waiting 2 Player Layout move writes the game byte once Blood Color is answered and the host keeps both");
     frame();
     player_moves(list_at(GAME_LEGACY_FRAG_ROW), 1);
@@ -3771,7 +3771,7 @@ static void game_layout_tests(void)
             static const char *const labels[] = {"USA V1.1", "EUROPE MULTI", "GERMANY"};
             frag_tag_fix_set(!(missing_carts & 1));
             censored_models_set(missing_carts & 2 ? CENSORED_NEED_DE :
-                                     missing_carts & 4 ? CENSORED_BASE : N64C_CENSORED_AVAILABLE);
+                                     missing_carts & 4 ? CENSORED_BASE : UI_CENSORED_AVAILABLE);
             base_versions_set(ids, labels, missing_carts & 8 ? 3 : 1, 0);
             stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_GAME, 0);
             open_page(OPT_PAGE_GAME);
@@ -3999,7 +3999,7 @@ static void game_section_membership_tests(void)
     MwuiOptions options;
 
     test_languages(3);
-    censored_models_set(N64C_CENSORED_AVAILABLE);
+    censored_models_set(UI_CENSORED_AVAILABLE);
     base_versions_set(ids, labels, 3, 1);
     frag_tag_fix_set(1);
     options_default(&options);
@@ -4035,7 +4035,7 @@ static void base_version_tests(void)
     const PresentationCaps caps = {0};
     MwuiOptions options;
 
-    censored_models_set(N64C_CENSORED_AVAILABLE);
+    censored_models_set(UI_CENSORED_AVAILABLE);
     base_versions_set(ids, labels, 3, 1); /* the running cart is us: the mock archive page is the US one */
     check(base_version_count() == 3 && base_version_running() == 1 &&
               !strcmp(base_version_id(2), "de") && !base_version_id(3) &&
@@ -4067,7 +4067,7 @@ static void base_version_tests(void)
           "with the de cart as the base the censored models row shows on and locked");
     close_page(OPT_PAGE_GAME);
 
-    censored_models_set(N64C_CENSORED_AVAILABLE);
+    censored_models_set(UI_CENSORED_AVAILABLE);
     base_versions_set(ids, labels, 1, 0);
     open_page(OPT_PAGE_GAME);
     check(label_is(OPT_ROW_ID + GAME_BASE_VERSION_ROW + 3, "CENSORED MODELS:") &&
@@ -6479,7 +6479,7 @@ static void long_name_layout_tests(void)
     topology.monitors = 2;
     topology.primary_monitor = 0;
     topology.monitor_select = 1;
-    topology.renderers = (1u << N64C_RENDERER_OPENGL) | (1u << RENDERER_VULKAN);
+    topology.renderers = (1u << UI_RENDERER_OPENGL) | (1u << RENDERER_VULKAN);
     topology.adapters = 2;
     topology.audio_devices = 2;
     for (int i = 0; i < 2; ++i) {
@@ -6539,7 +6539,7 @@ static void go_back_commit_tests(void)
           "the 2 Player Layout move that waited is asked before the page leaves, never dropped");
     check(UI_BindingTake(&options) == DO_GAME_SETTINGS &&
               host.stored.game.value[GAME_BLOOD_COLOR] == 1 &&
-              host.stored.game.value[N64C_GAME_TWO_PLAYER_LAYOUT] == 1,
+              host.stored.game.value[UI_GAME_TWO_PLAYER_LAYOUT] == 1,
           "the host keeps both changes the player made before B");
     commit_host.hold = true;
     const int commits = commit_host.commits;

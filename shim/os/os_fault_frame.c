@@ -13,7 +13,7 @@
 
 void n64c_fault_frame_record(const void *info, const void *context)
 {
-    const char *path = n64c_debug_env(N64cDebugFaultFrame);
+    const char *path = dbg_env(DBG_FaultFrame);
     char text[2048];
     const int length = path ? n64c_memory_fault_json(text, sizeof text, SIGSEGV, info, context, (int)syscall(SYS_gettid)) : 0;
     const int fd = length > 0 ? open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644) : -1;
@@ -26,7 +26,7 @@ void n64c_fault_frame_record(const void *info, const void *context)
 
 void n64c_fault_frame_record(const void *info, const void *context)
 {
-    const char *path = n64c_debug_env(N64cDebugFaultFrame);
+    const char *path = dbg_env(DBG_FaultFrame);
     char text[2048];
     const int length = path ? n64c_memory_fault_json(text, sizeof text, 11, info, context, (int)GetCurrentThreadId()) : 0;
     HANDLE file = length > 0 ? CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)

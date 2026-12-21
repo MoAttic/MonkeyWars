@@ -259,7 +259,7 @@ int UI_MenuSolidBackdrop(void) { return solidBackdrop; }
 int UI_MenuInPause(void) { return 0; }int UI_MenuRockBackdrop(void) { return 0; }
 /* No string of these tests is marked, and none is out of its text. */
 int frontend_mark(int string_id, PromptMark *out) { (void)string_id; (void)out; return 0; }
-long long n64c_boot_missing(const char *symbol) { (void)symbol; return 0; }
+long long dbg_boot_missing(const char *symbol) { (void)symbol; return 0; }
 struct Tree *Node_FindWidgetPredecessor(struct Tree *node, s32 id) { (void)node; (void)id; return 0; }
 
 /* What Widget_DrawWidget reaches beyond the widgets under test: nothing draws, and no pointer is over a widget. */
@@ -678,7 +678,7 @@ int main(void) {
             g_pakProfileScreenState = &pakPage;
             lastItemPak = PAK_NONE;
             Widget_DrawWidget(&choice, args);
-            assert(lastItemPak == N64C_PAK_QUARTER_0);
+            assert(lastItemPak == UI_PAK_QUARTER_0);
             g_pakProfileScreenState = 0;
             memset(choice.raw, 0, sizeof quarterPtr);
         }

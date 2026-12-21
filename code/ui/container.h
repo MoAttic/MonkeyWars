@@ -23,7 +23,7 @@ extern "C" {
 
 typedef enum {
     CONTAINER_SPLIT_RAIL,     /* a left rail with two bays, the right edge closed by a bezel */
-    N64C_CONTAINER_THREE_COLUMN,   /* a rail with two bays on each side of the glass */
+    UI_CONTAINER_THREE_COLUMN,   /* a rail with two bays on each side of the glass */
 } ContainerKind;
 
 typedef struct {

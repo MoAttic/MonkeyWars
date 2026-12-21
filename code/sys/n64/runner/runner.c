@@ -716,7 +716,7 @@ void n64c_frame_rig_unlock(PresentationSettings *presentation)
     if (!run.scenario) return;
     presentation->unlock = 1;
     presentation->vsync = 0;
-    presentation->cap_policy = N64C_CAP_MAX;
+    presentation->cap_policy = UI_CAP_MAX;
     presentation->cap_hz = 0;
     attach_pads();
 }

@@ -2,7 +2,7 @@
 #ifndef OPTIONS_H
 #define OPTIONS_H
 
-typedef enum { PAK_CONTROLLER, N64C_PAK_RUMBLE, PAK_EXPANSION } MwuiPak;
+typedef enum { PAK_CONTROLLER, UI_PAK_RUMBLE, PAK_EXPANSION } MwuiPak;
 
 /* Boot Paks are read by the menu and archived on the window thread. Rumble
  * uses the input tuning owner because it can change on the running system. */

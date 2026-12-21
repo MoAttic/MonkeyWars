@@ -235,7 +235,7 @@ static void display_archive(void) {
         Test_Check(Com_CvarSet(&common.cvars, CL_FPS_CAP, limits[i]) &&
                        Com_CvarSet(&common.cvars, CL_VSYNC, "1") &&
                        CL_FramerateReadDisplay(&common.cvars, &presentation) &&
-                       presentation.cap_policy == (rates[i] ? CAP_FIXED : N64C_CAP_MAX) &&
+                       presentation.cap_policy == (rates[i] ? CAP_FIXED : UI_CAP_MAX) &&
                        presentation.cap_hz == rates[i] && presentation.vsync == 1,
                    "60, 120 and unlimited parse with vsync");
         char formatted[16];
@@ -253,7 +253,7 @@ static void display_archive(void) {
                    !Com_CvarSet(&common.cvars, CL_FPS_CAP, "60hz") &&
                    !Com_CvarSet(&common.cvars, CL_VSYNC, "2") &&
                    CL_FramerateReadDisplay(&common.cvars, &presentation) &&
-                   presentation.cap_policy == N64C_CAP_MAX && presentation.vsync == 1,
+                   presentation.cap_policy == UI_CAP_MAX && presentation.vsync == 1,
                "invalid cap and vsync leave the accepted values");
     Com_Shutdown(&common);
 }

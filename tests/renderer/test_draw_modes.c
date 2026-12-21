@@ -229,7 +229,7 @@ static void test_combiner(void) {
     Quad quad;
     make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, shade);
     R_MaterialDef def = flat_def();
-    def.state.combiner_mode = R_COMBINER_N64;
+    def.state.combiner_mode = R_COMBINER_GUEST;
     def.state.prim_color[0] = 1.0f;
     def.state.prim_color[1] = 0.5f;
     def.state.prim_color[3] = 1.0f;
@@ -420,7 +420,7 @@ static void test_tint_and_overrides(void) {
     /* Animated combiner colours ride on the draw and register no new material. */
     make_quad(&quad, -0.75f, -0.75f, 0.75f, 0.75f, 0.0f, white);
     R_MaterialDef n64 = flat_def();
-    n64.state.combiner_mode = R_COMBINER_N64;
+    n64.state.combiner_mode = R_COMBINER_GUEST;
     n64.state.combine[R_COMBINE_SLOT(0, 0, 0)] = R_CI_TEXEL;
     n64.state.combine[R_COMBINE_SLOT(0, 0, 1)] = R_CI_ZERO;
     n64.state.combine[R_COMBINE_SLOT(0, 0, 2)] = R_CI_PRIM;

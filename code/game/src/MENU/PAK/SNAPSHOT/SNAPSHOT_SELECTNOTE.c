@@ -11,7 +11,7 @@
 #include "COMMON/RESOURCELOCKSTATE.H"
 #include "COMMON/MENURECAT24.H"
 #include "RESMGR/X_PLUS.H"
-#include "n64c_pakfmt.h"
+#include "input/in_pakfmt.h"
 
 #if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_controllerPakSnapshotPayload;
@@ -35,9 +35,9 @@ static __inline__ s32 pak_block_has_size(u8 *data,s32 expected) { return *(s32 *
 /* The controller record read in host order from a note the port wrote before it kept the cartridge's order is written
  * back once in that order. The record stays in host order afterwards. */
 static void pak_rewrite_control_record(s32 channel, s32 noteIndex) {
-    n64c_pakfmt_control_encode((u8 *)&g_pakControllerRecord);
+    in_pakfmt_control_encode((u8 *)&g_pakControllerRecord);
     Note_RewriteNoteData(channel, noteIndex, 24, &g_pakControllerRecord);
-    n64c_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
+    in_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
 }
 /* Load a Controller Pak note, validate its profile or save-block
  * checksum, and open the corresponding selection or error dialog. */
@@ -58,7 +58,7 @@ s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
     u8 *text;
     char *messageExtra;
     s32 readError;
-    N64cPakFmt pakFormat;
+    IN_PakFmt pakFormat;
     s32 blockState;
     s32 profileMatches;
     s32 channel;
@@ -117,12 +117,12 @@ s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
                     profileMatches=0;
                     goto profile_failed;
                 }
-                pakFormat = n64c_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
-                if (pakFormat == N64C_PAKFMT_BAD) {
+                pakFormat = in_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
+                if (pakFormat == IN_PAKFMT_BAD) {
                     profileMatches=0;
                     goto profile_failed;
                 }
-                if (pakFormat == N64C_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
+                if (pakFormat == IN_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
                     *rw_pak_loaded_profile() =g_pakControllerRecord;
                     g_controllerPakOverwriteNoteIndex=noteIndex;
 #if __SIZEOF_POINTER__ > 4
@@ -283,12 +283,12 @@ profile_failed:
                     readError=1;
                     goto done;
                 }
-                pakFormat = n64c_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
-                if (pakFormat == N64C_PAKFMT_BAD) {
+                pakFormat = in_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
+                if (pakFormat == IN_PAKFMT_BAD) {
                     readError=1;
                     goto done;
                 }
-                if (pakFormat == N64C_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
+                if (pakFormat == IN_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
                     *rw_pak_loaded_profile() =g_pakControllerRecord;
 #if __SIZEOF_POINTER__ > 4
                     Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_profile_dialog(), ((s32)GUEST_GET_WORD(menu->player)), ((s32)GUEST_GET_WORD(menu->slot)), 0);

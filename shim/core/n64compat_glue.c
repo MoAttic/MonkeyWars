@@ -76,7 +76,7 @@ s32 osDpSetNextBuffer(void *buffer, u64 size)
     fflush(stderr);
     _Exit(78);
 }
-void n64c_init(const N64cConfig *cfg)
+void n64c_init(const IN_Config *cfg)
 {
     n64c_sched_reset();
     Boot_SystemReset();
@@ -96,7 +96,7 @@ void n64c_shutdown(void)
     Boot_SystemReset();
     n64c_memory_close();
     Pack_Close();
-    n64c_cont_close();
+    in_cont_close();
 }
 void n64c_run_idle(void) { n64c_sched_run_idle(); }
 uint32_t n64c_waiting_threads(void) { return n64c_sched_waiting(); }

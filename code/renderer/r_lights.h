@@ -70,14 +70,14 @@ enum {
 
 /* The lighting mode setting (r_lightingMode). Classic keeps the game's baked vertex lighting alone and shows no dynamic
  * light. Hybrid adds the dynamic lights over the baked lighting. Enhanced also de-bakes the static fixtures
- * (r_light_infer.h) so their lights are dynamic. The values are the menu's N64C_LIGHTING_* values (frame.c checks). */
+ * (r_light_infer.h) so their lights are dynamic. The values are the menu's UI_LIGHTING_* values (frame.c checks). */
 enum {
     R_LIGHT_MODE_CLASSIC,
     R_LIGHT_MODE_HYBRID,
     R_LIGHT_MODE_ENHANCED,
     R_LIGHT_MODES
 };
-/* The shadow quality setting (r_shadowQuality), the menu's N64C_SHADOW_QUALITY_* values. The atlas it sizes is
+/* The shadow quality setting (r_shadowQuality), the menu's UI_SHADOW_QUALITY_* values. The atlas it sizes is
  * code/renderer/r_shadow_atlas.h. */
 enum {
     R_SHADOW_OFF,

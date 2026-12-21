@@ -579,13 +579,13 @@ static void PAKInterface_TypeNameKey(s32 player, const NameKey *key) {
     case NAME_KEY_CHAR:
         PAKInterface_TypeNameCharacter(player, (u8)key->ch);
         break;
-    case N64C_NAME_KEY_BACKSPACE:
+    case UI_NAME_KEY_BACKSPACE:
         PAKInterface_EraseNameCharacter(player);
         break;
     case NAME_KEY_CONFIRM:
         PAKInterface_ActivatePlayerPanelAction(0, 0, player);
         break;
-    case N64C_NAME_KEY_CANCEL:
+    case UI_NAME_KEY_CANCEL:
         PAKInterface_CancelNameEntry(player);
         break;
     }

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Steel cap prompt icons: the button pack (code/assets/ui/buttons) behind one lookup.
- * Every bound input, keyboard key, mouse button and Xbox, PlayStation, Switch or N64 pad input, maps to one named
+ * Every bound input, keyboard key, mouse button and Xbox, PlayStation, Switch or classic pad input, maps to one named
  * icon of the pack. An input the pack lacks draws as a blank steel cap holding its code, cut to 5 characters.
  * Pure C: no SDL, no file reads. cmake/steel_caps.cmake turns the pack into steel_data.c. */
 #ifndef STEEL_CAPS_H

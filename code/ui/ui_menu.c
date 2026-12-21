@@ -486,10 +486,10 @@ static void adjust(int row, int delta)
 {
     quit_armed = 0;
     menu_error[0] = 0;
-    if (row == N64C_ROW_WINDOW) {
+    if (row == UI_ROW_WINDOW) {
         opts.display.fullscreen = (opts.display.fullscreen + delta + 3) % 3;
         changed(DO_WINDOW);
-    } else if (row == N64C_ROW_SCALE) {
+    } else if (row == UI_ROW_SCALE) {
         int choice = R_WorldScaleIndex(opts.display.render_scale) + delta;
         if (choice < 0) choice = 0;
         const int top = UI_EditionScaleTop();
@@ -512,10 +512,10 @@ static void adjust(int row, int delta)
             opts.presentation.vrr = next == 2;
             changed(DO_PRESENTATION);
         }
-    } else if (row == N64C_ROW_CAP) {
+    } else if (row == UI_ROW_CAP) {
         static const struct { int policy; u32 hz; } steps[] = {
             {CAP_AUTO, 0}, {CAP_FIXED, 30}, {CAP_FIXED, 60}, {CAP_FIXED, 120},
-            {CAP_FIXED, 144}, {CAP_FIXED, 240}, {N64C_CAP_MAX, 0}};
+            {CAP_FIXED, 144}, {CAP_FIXED, 240}, {UI_CAP_MAX, 0}};
         const int count = (int)(sizeof steps / sizeof steps[0]);
         int i = -1;
         for (int k = 0; k < count; k++)
@@ -545,10 +545,10 @@ static void press(unsigned button)
         adjust(row, button == PAD_RIGHT ? 1 : -1);
     } else if (button == PAD_A) {
         if (row == ROW_RESUME) close_screen();
-        else if (row == N64C_ROW_QUIT) {
+        else if (row == UI_ROW_QUIT) {
             if (quit_armed) { todo |= DO_QUIT; close_screen(); }
             else quit_armed = 1;
-        } else if (row == ROW_UNLOCK || row == N64C_ROW_CAP || row == ROW_VSYNC || row == N64C_ROW_WINDOW || row == N64C_ROW_SCALE) adjust(row, 1);
+        } else if (row == ROW_UNLOCK || row == UI_ROW_CAP || row == ROW_VSYNC || row == UI_ROW_WINDOW || row == UI_ROW_SCALE) adjust(row, 1);
     } else if (button == PAD_B || button == PAD_START) {
         if (quit_armed) quit_armed = 0;
         else close_screen();
@@ -701,22 +701,22 @@ size_t UI_MenuText(char *buf, size_t cap, int *selected_line, int *scale)
         const char *label = "";
         switch (row_at(i)) {
         case ROW_RESUME: label = "RESUME"; break;
-        case N64C_ROW_WINDOW: label = "WINDOW MODE"; snprintf(choice, sizeof choice, "%s", mode_labels[opts.display.fullscreen]); break;
+        case UI_ROW_WINDOW: label = "WINDOW MODE"; snprintf(choice, sizeof choice, "%s", mode_labels[opts.display.fullscreen]); break;
         case MWUI_ROW_RESOLUTION:
             label = "RESOLUTION";
             snprintf(value, sizeof value, "%ux%u", opts.display.width, opts.display.height);
             break;
-        case N64C_ROW_SCALE:
+        case UI_ROW_SCALE:
             label = "RENDER SCALE";
             snprintf(choice, sizeof choice, "%s", R_WorldScaleLabel(opts.display.render_scale));
             if (render_width != 0 && render_height != 0) snprintf(tail, sizeof tail, " %uX%u", render_width, render_height);
             break;
         case ROW_UNLOCK: label = "FRAMERATE UNLOCK"; snprintf(choice, sizeof choice, "%s", opts.presentation.unlock ? "ON" : "OFF"); break;
         case ROW_VSYNC: label = "VSYNC"; snprintf(choice, sizeof choice, "%s", !opts.presentation.vsync ? "OFF" : opts.presentation.vrr ? "ADAPTIVE" : "ON"); break;
-        case N64C_ROW_CAP:
+        case UI_ROW_CAP:
             label = "FRAME CAP";
             if (opts.presentation.cap_policy == CAP_FIXED) snprintf(choice, sizeof choice, "%u FPS", (unsigned)opts.presentation.cap_hz);
-            else snprintf(choice, sizeof choice, "%s", opts.presentation.cap_policy == N64C_CAP_MAX ? "MAX" : "AUTO");
+            else snprintf(choice, sizeof choice, "%s", opts.presentation.cap_policy == UI_CAP_MAX ? "MAX" : "AUTO");
             break;
         default: label = UI_EditionRowLabel(row_at(i), quit_armed); break;
         }

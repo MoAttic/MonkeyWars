@@ -560,11 +560,11 @@ static void publish_topology(void)
 }
 bool n64c_output_apply(const OutputSettings *requested,OutputSettings *effective,char *error,size_t capacity)
 {
-    static const char *const layout_names[N64C_LAYOUTS]={"auto","mono","stereo","5.1","7.1"};
-    static const char *const spatial_names[N64C_SPATIALS]={"off","hrtf","surround"};
+    static const char *const layout_names[UI_LAYOUTS]={"auto","mono","stereo","5.1","7.1"};
+    static const char *const spatial_names[UI_SPATIALS]={"off","hrtf","surround"};
     if (!frame.host) { snprintf(error,capacity,"the window is not open");return false; }
-    if (requested->speaker_layout<0 || requested->speaker_layout>=N64C_LAYOUTS ||
-        requested->spatial<0 || requested->spatial>=N64C_SPATIALS) {
+    if (requested->speaker_layout<0 || requested->speaker_layout>=UI_LAYOUTS ||
+        requested->spatial<0 || requested->spatial>=UI_SPATIALS) {
         snprintf(error,capacity,"invalid audio output choice");
         return false;
     }
@@ -767,10 +767,10 @@ bool n64c_cap_parse(const char *text,int *policy,u32 *hz)
 {
     *hz=0;
     if (!text || !*text || !strcmp(text,"1") || !strcmp(text,"auto")) { *policy=CAP_AUTO;return true; }
-    if (!strcmp(text,"max")) { *policy=N64C_CAP_MAX;return true; }
+    if (!strcmp(text,"max")) { *policy=UI_CAP_MAX;return true; }
     char *end;
     const unsigned long v=strtoul(text,&end,10);
-    if (*end || v<N64C_CAP_HZ_MIN || v>CAP_HZ_MAX) return false;
+    if (*end || v<UI_CAP_HZ_MIN || v>CAP_HZ_MAX) return false;
     *policy=CAP_FIXED;*hz=(u32)v;
     return true;
 }
@@ -852,9 +852,9 @@ bool n64c_presentation_apply(const PresentationSettings *requested,PresentationS
         return false;
     }
     if (requested->cap_policy<CAP_AUTO || requested->cap_policy>CAP_FIXED ||
-        (requested->cap_policy==CAP_FIXED && (requested->cap_hz<N64C_CAP_HZ_MIN || requested->cap_hz>CAP_HZ_MAX))) {
+        (requested->cap_policy==CAP_FIXED && (requested->cap_hz<UI_CAP_HZ_MIN || requested->cap_hz>CAP_HZ_MAX))) {
         snprintf(error,capacity,"frame cap %d/%u is not auto, max or %d..%d",requested->cap_policy,(unsigned)requested->cap_hz,
-                 N64C_CAP_HZ_MIN,CAP_HZ_MAX);
+                 UI_CAP_HZ_MIN,CAP_HZ_MAX);
         return false;
     }
     PresentationSettings out=*requested;
@@ -890,13 +890,13 @@ void n64c_boot_frame_presentation(const PresentationSettings *start)
 }
 bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested,char *error,size_t capacity)
 {
-    for (int i=0;i<N64C_VIDEO_ADVANCED_FIELDS;i++) {
+    for (int i=0;i<UI_VIDEO_ADVANCED_FIELDS;i++) {
         if (requested->value[i]!=advanced_video_clamp(i,requested->value[i])) {
             snprintf(error,capacity,"settings: invalid advanced video value");
             return false;
         }
     }
-    const int msaa=requested->value[N64C_MSAA];
+    const int msaa=requested->value[UI_MSAA];
     if (msaa && !R_HostMsaaSupported(frame.host,(uint32_t)msaa)) {
         snprintf(error,capacity,"settings: %dX MSAA unavailable on this device",msaa);
         return false;
@@ -907,22 +907,22 @@ bool n64c_advanced_video_validate(const AdvancedVideoSettings *requested,char *e
 void n64c_advanced_video_commit(const AdvancedVideoSettings *settings)
 {
     (void)R_HostTextureFilter(frame.host,settings->value[TEXTURE_FILTER]);
-    (void)R_HostMsaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
-    (void)R_HostWorldSmooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
+    (void)R_HostMsaa(frame.host,settings->value[UI_MSAA]>0 ? (uint32_t)settings->value[UI_MSAA] : 1u);
+    (void)R_HostWorldSmooth(frame.host,settings->value[UI_WORLD_SMOOTH]);
     n64c_gu_set_player_fov(0,settings->value[MWUI_FOV]);
-    R_LightsSetMode(settings->value[N64C_LIGHTING_MODE]);
+    R_LightsSetMode(settings->value[UI_LIGHTING_MODE]);
     R_LightsSetShadowQuality(settings->value[SHADOW_QUALITY]);
     R_LightsSetEnabled(R_LightsDynamicActive(settings->value[DYNAMIC_LIGHTING],
-                                                       settings->value[N64C_LIGHTING_MODE]));
+                                                       settings->value[UI_LIGHTING_MODE]));
 }
 
 _Static_assert((int)LIGHTING_CLASSIC == (int)R_LIGHT_MODE_CLASSIC &&
-               (int)N64C_LIGHTING_HYBRID == (int)R_LIGHT_MODE_HYBRID &&
+               (int)UI_LIGHTING_HYBRID == (int)R_LIGHT_MODE_HYBRID &&
                (int)LIGHTING_ENHANCED == (int)R_LIGHT_MODE_ENHANCED &&
-               (int)N64C_LIGHTING_MODES == (int)R_LIGHT_MODES,
+               (int)UI_LIGHTING_MODES == (int)R_LIGHT_MODES,
                "the menu and the light sidecar number the lighting modes alike");
 _Static_assert((int)SHADOW_QUALITY_OFF == (int)R_SHADOW_OFF &&
-               (int)N64C_SHADOW_QUALITY_HIGH == (int)R_SHADOW_HIGH &&
+               (int)UI_SHADOW_QUALITY_HIGH == (int)R_SHADOW_HIGH &&
                (int)SHADOW_QUALITIES == (int)R_SHADOW_LEVELS,
                "the menu and the light sidecar number the shadow qualities alike");
 
@@ -934,14 +934,14 @@ void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS])
 
 void n64c_boot_frame_advanced_video(AdvancedVideoSettings *settings)
 {
-    if (settings->value[N64C_MSAA]>0 && is_software()) {
+    if (settings->value[UI_MSAA]>0 && is_software()) {
         fprintf(stderr,"boot-options: software renderer detected; starting with MSAA off\n");
-        settings->value[N64C_MSAA]=0;
+        settings->value[UI_MSAA]=0;
     }
     char error[96];
     if (!n64c_advanced_video_validate(settings,error,sizeof error)) {
         fprintf(stderr,"boot-options: %s; starting with MSAA off\n",error);
-        settings->value[N64C_MSAA]=0;
+        settings->value[UI_MSAA]=0;
     }
     n64c_advanced_video_commit(settings);
 }
@@ -1248,13 +1248,13 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
     const uint64_t unit=n64c_sim_clock_unit();
     const uint64_t next_sim_ns=sim->last_ns+n64c_loop_clock_next_ns(sim);
     const u32 cap_hz=present_now.cap_policy==CAP_FIXED ? present_now.cap_hz
-                    : present_now.cap_policy==N64C_CAP_MAX ? 0u : unlock.hz;
+                    : present_now.cap_policy==UI_CAP_MAX ? 0u : unlock.hz;
     N64cSlotPlan plan;
     const long long slot_period_ns=(cap_hz && n64c_slot_plan(cap_hz,pace,&plan)) ? plan.period_ns : 0;
 
     if (!present_now.vsync) {
         if (slot_period_ns>0) return present_on_slots(sim,pace,ran_sim_tick,pacer,&plan,next_sim_ns);
-        /* Unlimited software presentation (N64C_CAP_MAX, vsync off). */
+        /* Unlimited software presentation (UI_CAP_MAX, vsync off). */
         const uint64_t now=(uint64_t)wall_ns();
         if (!ran_sim_tick && (unlock.final_shown ||
                               (unlock.drawn && unlock.cost_ns>0 && now+(uint64_t)unlock.cost_ns>=next_sim_ns))) {

@@ -105,9 +105,9 @@ static void type(const char *text)
 {
     while (*text) key(*text++);
 }
-static void backspace(void) { assert(name_entry_offer(N64C_NAME_KEY_BACKSPACE, 0)); }
+static void backspace(void) { assert(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0)); }
 static void enter(void) { assert(name_entry_offer(NAME_KEY_CONFIRM, 0)); }
-static void escape(void) { assert(name_entry_offer(N64C_NAME_KEY_CANCEL, 0)); }
+static void escape(void) { assert(name_entry_offer(UI_NAME_KEY_CANCEL, 0)); }
 
 static void pad_up(void) { PAKInterface_HandlePakMenuConfirm(0, 0, 0, 1, 0); }
 static void pad_down(void) { PAKInterface_HandleNextPanelSelection(0, 0, 0, 1, 0); }

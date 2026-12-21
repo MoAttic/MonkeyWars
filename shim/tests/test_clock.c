@@ -13,7 +13,7 @@ static OSMesgQueue q;
 static OSMesg slot[2];
 static OSTimer timer;
 
-/* libultra's n64c_cont_init as events on the clock: the 500 ms settle timer (to Count 23437500), then the SI write and
+/* libultra's in_cont_init as events on the clock: the 500 ms settle timer (to Count 23437500), then the SI write and
  * read exchanges; once per boot, so a repeat costs nothing. */
 enum { SETTLE = 23437500, SI_WRITE = 3000, SI_READ = 12000, SI_PORT = 15000 }; /* 64 us, 256 us, 320 us of Count */
 static OSMesgQueue siq;
@@ -26,15 +26,15 @@ static void controller(void *arg)
     (void)arg;
     u8 bits;
     OSContStatus st[MAXCONTROLLERS];
-    n64c_cont_init(&siq, &bits, st);
+    in_cont_init(&siq, &bits, st);
     cont_done = n64c_clock_now();
-    n64c_cont_init(&siq, &bits, st);
+    in_cont_init(&siq, &bits, st);
     cont_again = n64c_clock_now();
     cont_finished = 1;
 }
 static void cont_boot(OSTime start)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     if (start) n64c_clock_advance_to(start);
     osCreateMesgQueue(&siq, si_slot, 1);
@@ -54,7 +54,7 @@ static int tie_timer_seen;
 static void tie_device(void) { tie_timer_seen = q.validCount; }
 static void tie_order(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     enum { TIE_AT = 100000 };
     n64c_init(&cfg);
     osCreateMesgQueue(&q, slot, 2);
@@ -82,7 +82,7 @@ static void ai_first(void) { ai_runs++; ai_log = ai_log * 10 + 1; }
 static void ai_second(void) { ai_runs++; ai_log = ai_log * 10 + 2; }
 static void ai_events(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     ai_runs = 0;
     ai_log = 0;
@@ -103,7 +103,7 @@ static int ai_count_ok;
 static void ai_at_end(void) { ai_count_ok = osGetTime() == 31; } /* tick 31: ns 662 reads 31 (a timer's ns 661 reads 30) */
 static void count_reads(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     n64c_clock_advance_to(0x28963138AULL);
     CHECK(n64c_clock_now() == 0x28963138AULL && osGetTime() == 0x289631389ULL);
@@ -126,7 +126,7 @@ static void count_reads(void)
 }
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     CHECK(n64c_clock_now() == 0 && n64c_clock_now_ns() == 0);
     n64c_shutdown();

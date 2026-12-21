@@ -74,9 +74,9 @@ int name_entry_offer(int kind, int ch)
         ch = name_entry_char(ch);
         if (!ch) return 0;
         break;
-    case N64C_NAME_KEY_BACKSPACE:
+    case UI_NAME_KEY_BACKSPACE:
     case NAME_KEY_CONFIRM:
-    case N64C_NAME_KEY_CANCEL:
+    case UI_NAME_KEY_CANCEL:
         ch = 0;
         break;
     default:

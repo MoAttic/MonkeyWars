@@ -2,7 +2,7 @@
 #define PORT_QUICKMATCH_H
 #include "TYPES.H"
 
-extern long long n64c_boot_missing(const char *symbol);
+extern long long dbg_boot_missing(const char *symbol);
 
 /* A model's slot list names its weapons by model id: weapon n of the player's weapon flags is model id
  * WEAPON_MODEL_ID_BASE + n (the same base the results screens and the achievement code subtract). */
@@ -40,7 +40,7 @@ static inline int Weapon_SlotsAreMeleeOnly(const s32 *slots, int count)
 static inline int Quickmatch_HumansOrStop(int humans)
 {
     if (humans < 1 || humans > QUICKMATCH_PLAYERS) {
-        n64c_boot_missing("quickmatch human count outside 1 to 4");
+        dbg_boot_missing("quickmatch human count outside 1 to 4");
         return 0;
     }
     return humans;
@@ -51,7 +51,7 @@ static inline int Quickmatch_HumansOrStop(int humans)
 static inline int Quickmatch_BotsOrStop(int bots)
 {
     if (bots < 0 || bots > QUICKMATCH_PLAYERS - 1) {
-        n64c_boot_missing("quickmatch bot count outside 0 to 3");
+        dbg_boot_missing("quickmatch bot count outside 0 to 3");
         return -1;
     }
     return bots;
@@ -62,7 +62,7 @@ static inline int Quickmatch_BotsOrStop(int bots)
 static inline s32 Quickmatch_TierOrStop(s32 tier)
 {
     if (tier < 0 || tier >= QUICKMATCH_DIFFICULTY_TIERS) {
-        n64c_boot_missing("quickmatch bot difficulty tier outside 0 to 2");
+        dbg_boot_missing("quickmatch bot difficulty tier outside 0 to 2");
         return -1;
     }
     return tier;

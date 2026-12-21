@@ -18,7 +18,7 @@ static void take(u32 value)
 }
 int main(void)
 {
-    N64cConfig cfg = {0};
+    IN_Config cfg = {0};
     n64c_init(&cfg);
     osCreateMesgQueue(&q, slots, 8);
     osSetEventMesg(OS_EVENT_PI, &q, (OSMesg){.data32 = 7});

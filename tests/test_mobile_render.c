@@ -56,7 +56,7 @@ u64 g_actorPoseTiming[8];
 u32 g_gameLoopFrameCount;
 Shared_ParticleLighting g_playerModelLighting[2];
 
-long long n64c_boot_missing(const char *symbol)
+long long dbg_boot_missing(const char *symbol)
 {
     fprintf(stderr, "boot-missing: %s\n", symbol ? symbol : "(null)");
     abort();

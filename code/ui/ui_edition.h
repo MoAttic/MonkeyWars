@@ -13,7 +13,7 @@
 /* ---- what the core shares with its edition ---- */
 extern pthread_mutex_t menu_lock;
 extern MwuiOptions UI_MenuCommitted; /* the options in force, defined by the edition (its starting values differ) */
-extern unsigned menu_menus;        /* the N64C_MENU_* flags the game reported */
+extern unsigned menu_menus;        /* the UI_MENU_* flags the game reported */
 extern int menu_screen_index;      /* the game's screen the port last reported */
 void UI_MenuInvalidatePointerLocked(void);
 int UI_MenuHostBoundLocked(void);

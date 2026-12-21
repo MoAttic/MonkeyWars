@@ -32,9 +32,9 @@ typedef struct {
     R_HostEventHookFn event;
     void *event_user;
     Sys_PresentMode mode;
-} N64cHostFake;
+} R_HostFake;
 
-static N64cHostFake host_fake FAKE_UNUSED;
+static R_HostFake host_fake FAKE_UNUSED;
 
 static bool fake_init(const Sys_Config *config) {
     ++host_fake.inits;

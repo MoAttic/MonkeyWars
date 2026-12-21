@@ -42,7 +42,7 @@ int main(void) {
     Test_Check(!R_ValidateDrawState(&bad.state), "an alpha compare past dither is refused");
 
     R_MaterialDef n64 = base;
-    n64.state.combiner_mode = R_COMBINER_N64;
+    n64.state.combiner_mode = R_COMBINER_GUEST;
     n64.state.combine[R_COMBINE_SLOT(0, 0, 0)] = R_CI_TEXEL;
     n64.state.combine[R_COMBINE_SLOT(0, 0, 1)] = R_CI_ZERO;
     n64.state.combine[R_COMBINE_SLOT(0, 0, 2)] = R_CI_SHADE;

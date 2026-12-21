@@ -29,7 +29,7 @@ Steel cap icon set in the game's palette. Generated from the icon pack assets.
 - Additional binding icons: `pad_stick_l_up`, `_down`, `_left`, `_right` and the same four for
   `pad_stick_r` (the rim is lit gold on the pushed side), `mouse_look_up`, `_down`, `_left`, `_right` (an arrow on
   the mouse's body), `kb_f13` to `kb_f24` and `kb_kp_equals`.
-- N64: `n64_a`, `n64_b`, `n64_z`, `n64_start`, `n64_c_up`, `n64_c_down`, `n64_c_left`, `n64_c_right`, `n64_l`, `n64_r`, `n64_stick`.
+- Classic: `legacy_a`, `legacy_b`, `legacy_z`, `legacy_start`, `legacy_c_up`, `legacy_c_down`, `legacy_c_left`, `legacy_c_right`, `legacy_l`, `legacy_r`, `legacy_stick`.
 
 ## An input with no icon
 

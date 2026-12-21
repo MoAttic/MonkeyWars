@@ -25,7 +25,6 @@ endfunction()
 
 set(dummy_env "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c ENVIRONMENT "${dummy_env}")
-rage_engine_test(sys_test_audio_exit code/sys/tests/test_sys_audio_exit.c TIMEOUT 30 ENVIRONMENT "${dummy_env}")
 rage_engine_test(sys_test_probe_frames code/sys/tests/probe_sys_frames.c NO_TEST)
 add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames)
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE

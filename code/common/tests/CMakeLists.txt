@@ -28,7 +28,7 @@ com_test(sys_options SOURCES "${sys}/sys_options.c" "${sys}/sys_cvars.c")
 com_test(sys_commands SOURCES "${sys}/sys_commands.c" "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c"
     "${qcommon}/com_matchspec.c")
 com_test(matchspec SOURCES "${qcommon}/com_matchspec.c" "${qcommon}/com_matchcmd.c" "${client}/cl_runner_catalog.c"
-    "${client}/cl_match_bridge.c" LIBRARIES Threads::Threads)
+    "${client}/cl_runner_match.c" LIBRARIES Threads::Threads)
 
 # The crash report test installs the real capture in child processes, so it takes the repository root.
 com_test(crash_report SOURCES "${sys}/sys_crash.c" LIBRARIES shimmy SDL3::SDL3-static Threads::Threads

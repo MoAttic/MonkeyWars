@@ -16,7 +16,7 @@
 #include "ui/screens.h"
 #include "../gfx/n64c_lights.h"
 #include "../render/r_overlay_text.h"
-#include "../render/native_console.h"
+#include "../render/r_console.h"
 #include "ui/notice.h"
 #include "../core/n64c_gu.h"
 #include "../core/n64c_memory.h"
@@ -359,10 +359,10 @@ static void menu_update(void)
     /* An open console covers the news line and yields to the options screen. */
     int console_selected=-1,console_scale=2;
     const char *console=n==0 && console_text ? console_text(&console_selected,&console_scale) : NULL;
-    /* The console slides in from the top of the frame (render/native_console.h). Every other overlay text is drawn by the game
+    /* The console slides in from the top of the frame (render/r_console.h). Every other overlay text is drawn by the game
      * in its own list, in its canonical font (render/r_overlay_text.h). */
-    n64c_native_console_set(console!=NULL,console);
-    if (console_view && n64c_native_console_columns()>0) console_view(N64C_CONSOLE_ROWS,n64c_native_console_columns());
+    R_ConsoleSet(console!=NULL,console);
+    if (console_view && R_ConsoleColumns()>0) console_view(R_CONSOLE_ROWS,R_ConsoleColumns());
     R_OverlayTextSet(console ? NULL : n ? text : news ? notice : NULL,selected,n ? scale : 2);
     static int was_open;
     if (n!=0 && !was_open) {

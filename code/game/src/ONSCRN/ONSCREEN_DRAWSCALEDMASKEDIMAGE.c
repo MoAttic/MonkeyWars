@@ -13,7 +13,7 @@
 #include "render/r_glyph.h"
 #include "render/native_ui.h"
 #include "render/r_font.h"
-extern size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
+extern size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap); /* render/r_console.h */
 #include "render/r_queue.h"
 #endif
 
@@ -207,7 +207,7 @@ void Onscrn_DrawFrameRate(s32 rate, f32 screenWidth, f32 screenHeight, s32 alpha
 #include "render/r_overlay_text.h"
 extern void *ESmem_AllocateFrameHeapHigh(s32 size);
 extern bool native_ui_scene_active(void);                                       /* render/native_ui_scene.h */
-extern size_t native_font_missing_glyphs(int language, char *out, size_t cap); /* render/native_console.h */
+extern size_t R_FontMissingGlyphs(int language, char *out, size_t cap); /* render/r_console.h */
 extern void SetN64_DrawColorRectangle(void *unused, u8 *color, s32 left, s32 top, s32 right, s32 bottom);
 
 /* The host's overlay text (the options screen and the in game console, shim/render/r_overlay_text.h) as one more
@@ -247,7 +247,7 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
            are drawn here once at no opacity and the cache learns them. */
         char absent[64];
 
-        if (native_font_missing_glyphs((int)g_creditsTextDrawingEnabled, absent, sizeof absent) > 0) {
+        if (R_FontMissingGlyphs((int)g_creditsTextDrawingEnabled, absent, sizeof absent) > 0) {
             savedStyle = g_tutorialStatusBars;
             savedLang = g_creditsTextDrawingEnabled;
             OnScreen_SetupTextRendering();
@@ -267,7 +267,7 @@ void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight) {
            opacity, so the game's glyph path hands them to the cache. */
         char missing[64];
 
-        if (n64c_native_console_missing_glyphs((int)g_creditsTextDrawingEnabled, missing, sizeof missing) > 0) {
+        if (R_ConsoleMissingGlyphs((int)g_creditsTextDrawingEnabled, missing, sizeof missing) > 0) {
             savedStyle = g_tutorialStatusBars;
             savedLang = g_creditsTextDrawingEnabled;
             OnScreen_SetupTextRendering();

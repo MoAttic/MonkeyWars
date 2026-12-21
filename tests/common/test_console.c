@@ -52,7 +52,7 @@ static void type(const char *text) { console_type(text); }
 static void key(ConsoleKey k) { console_key(k); }
 static void submit(const char *text) {
     type(text);
-    key(N64C_CONSOLE_KEY_ENTER);
+    key(R_CONSOLE_KEY_ENTER);
 }
 static bool has_output(const char *text) {
     for (size_t i = 0; i < console_output_count(); ++i)
@@ -76,7 +76,7 @@ static void closed_and_attach(void) {
     Test_Check(has_output("before the console"), "lines printed before attach are kept");
     Test_Check(!mwui_console_is_open() && !mwui_console_text(&selected, &scale), "attached but closed draws nothing");
     type("ignored");
-    key(N64C_CONSOLE_KEY_ENTER);
+    key(R_CONSOLE_KEY_ENTER);
     Test_Check(!mwui_console_input()[0] && executed_passes == 0, "a closed console takes no text and no keys");
     console_toggle();
     Test_Check(mwui_console_is_open(), "toggle opens");
@@ -95,15 +95,15 @@ static void editing(void) {
     Test_Check(!strcmp(mwui_console_input(), "echo Xhi") && console_caret() == 6, "insert at the caret");
     key(CONSOLE_KEY_BACKSPACE);
     Test_Check(!strcmp(mwui_console_input(), "echo hi") && console_caret() == 5, "backspace");
-    key(N64C_CONSOLE_KEY_DELETE);
+    key(R_CONSOLE_KEY_DELETE);
     Test_Check(!strcmp(mwui_console_input(), "echo i") && console_caret() == 5, "delete");
     key(CONSOLE_KEY_HOME);
     key(CONSOLE_KEY_BACKSPACE);
     key(CONSOLE_KEY_LEFT);
     Test_Check(console_caret() == 0 && !strcmp(mwui_console_input(), "echo i"), "nothing before the start");
-    key(N64C_CONSOLE_KEY_END);
-    key(N64C_CONSOLE_KEY_RIGHT);
-    key(N64C_CONSOLE_KEY_DELETE);
+    key(R_CONSOLE_KEY_END);
+    key(R_CONSOLE_KEY_RIGHT);
+    key(R_CONSOLE_KEY_DELETE);
     Test_Check(console_caret() == 6 && !strcmp(mwui_console_input(), "echo i"), "nothing past the end");
     type("\t\x01\xc3\xa9\n");
     Test_Check(!strcmp(mwui_console_input(), "echo i"), "control characters and non ASCII text are dropped");
@@ -118,7 +118,7 @@ static void running(void) {
     Test_Check(executed_passes == 1 && !strcmp(said, "hello"), "the line ran through the host's execute");
     Test_Check(has_output("]say hello") && !strcmp(last_output(), "hello"), "the echo and the command's output");
     Test_Check(!mwui_console_input()[0] && console_history_count() == 1, "the line left the prompt for the history");
-    key(N64C_CONSOLE_KEY_ENTER);
+    key(R_CONSOLE_KEY_ENTER);
     Test_Check(executed_passes == 1 && console_history_count() == 1, "an empty line runs nothing and is not kept");
     submit("say hello");
     Test_Check(console_history_count() == 1, "a repeat of the last line is not kept twice");
@@ -148,11 +148,11 @@ static void history(void) {
     for (size_t i = 0; i < count + 3; ++i) key(CONSOLE_KEY_UP);
     Test_Check(!strcmp(mwui_console_input(), console_history_line(0)) && console_caret() == strlen(mwui_console_input()),
                "up stops at the oldest line, caret at its end");
-    for (size_t i = 0; i < count + 3; ++i) key(N64C_CONSOLE_KEY_DOWN);
+    for (size_t i = 0; i < count + 3; ++i) key(R_CONSOLE_KEY_DOWN);
     Test_Check(!strcmp(mwui_console_input(), "half typed"), "down past the newest brings back the line being typed");
     key(CONSOLE_KEY_UP);
     type("!");
-    key(N64C_CONSOLE_KEY_DOWN);
+    key(R_CONSOLE_KEY_DOWN);
     Test_Check(!strcmp(mwui_console_input(), "con_scrollback 1 2!"), "typing on a history line makes it the line");
     key(CONSOLE_KEY_CLEAR_LINE);
     /* No history limit. */
@@ -248,7 +248,7 @@ static void scrolling(void) {
     Test_Check(console_scroll() == console_output_count() - 5, "the oldest row is the end");
     text = mwui_console_text(&selected, &scale);
     Test_Check(strstr(text, "OUTPUT 000"), "the oldest line shows at the end of the scroll");
-    for (int i = 0; i < 100; ++i) key(N64C_CONSOLE_KEY_PAGE_DOWN);
+    for (int i = 0; i < 100; ++i) key(R_CONSOLE_KEY_PAGE_DOWN);
     Test_Check(console_scroll() == 0, "page down returns to the newest");
     key(CONSOLE_KEY_PAGE_UP);
     submit("say x");
@@ -288,7 +288,7 @@ static void limits(void) {
     submit("clear");
     type(line);
     Test_Check(strlen(mwui_console_input()) == size + 4, "a forty thousand byte line is typed whole");
-    key(N64C_CONSOLE_KEY_ENTER);
+    key(R_CONSOLE_KEY_ENTER);
     Test_Check(strlen(last_output()) == size, "the command took the whole argument and printed it whole");
     free(line);
 }

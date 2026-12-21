@@ -9,7 +9,7 @@
 
 #include "../../shim/core/n64c_internal.h"
 #include "../debug/native_prof.h"
-#include "../../shim/render/native_console.h"
+#include "../../shim/render/r_console.h"
 #include "../../shim/render/native_ui.h"
 #include "ui_archive.h"
 

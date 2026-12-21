@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Host text for a declarative menu. See native_ui_text.h. */
 #include "native_ui_text.h"
-#include "native_console.h"
+#include "r_console.h"
 #include "r_font.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128, STROKE_BLOCK = 4 };
-enum { STROKE_W = N64C_CONSOLE_STROKE_COLS * STROKE_BLOCK, STROKE_H = N64C_CONSOLE_STROKE_ROWS * STROKE_BLOCK };
+enum { STROKE_W = R_CONSOLE_STROKE_COLS * STROKE_BLOCK, STROKE_H = R_CONSOLE_STROKE_ROWS * STROKE_BLOCK };
 
 struct NativeUiText {
     R_MaterialHandle glyph[GLYPH_COUNT];
@@ -52,7 +52,7 @@ typedef struct {
 } UiGlyph;
 
 static bool rom_code(unsigned code) {
-    return n64c_native_console_glyph_from_rom(code);
+    return R_ConsoleGlyphFromRom(code);
 }
 
 static bool rom_glyph(int language, unsigned code, UiGlyph *out) {
@@ -126,14 +126,14 @@ static bool build_rom(NativeUiText *text, int language, unsigned code) {
 
 /* A stroke glyph: each of the 5 by 7 dots a solid block of texels, so the filter leaves a clean edge. */
 static bool build_stroke(NativeUiText *text, unsigned code) {
-    const uint8_t *rows = n64c_native_console_stroke_rows(code);
+    const uint8_t *rows = R_ConsoleStrokeRows(code);
     if (!rows)
         return false;
     uint8_t rgba[STROKE_W * STROKE_H * 4];
     memset(rgba, 255, sizeof rgba);
     for (int y = 0; y < STROKE_H; ++y)
         for (int x = 0; x < STROKE_W; ++x) {
-            const int dot = (rows[y / STROKE_BLOCK] >> (N64C_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
+            const int dot = (rows[y / STROKE_BLOCK] >> (R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
             rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
         }
     text->glyph[code] = material_of(STROKE_W, STROKE_H, rgba);
@@ -180,7 +180,7 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
             c = (unsigned char)(c - 'a' + 'A');
         if (rom_glyph(language, c, &glyph))
             advance[i] = (float)glyph.width / (float)glyph.height * run.glyph_h * NATIVE_UI_TEXT_ASPECT;
-        else if (!rom_code(c) && n64c_native_console_stroke_rows(c))
+        else if (!rom_code(c) && R_ConsoleStrokeRows(c))
             advance[i] = run.glyph_h * (float)STROKE_W / (float)STROKE_H;
         else
             advance[i] = run.glyph_h * NATIVE_UI_TEXT_SPACE;

@@ -17,17 +17,17 @@ extern "C" {
 
 typedef enum {
     CONSOLE_KEY_BACKSPACE,
-    N64C_CONSOLE_KEY_DELETE,
+    R_CONSOLE_KEY_DELETE,
     CONSOLE_KEY_LEFT,
-    N64C_CONSOLE_KEY_RIGHT,
+    R_CONSOLE_KEY_RIGHT,
     CONSOLE_KEY_HOME,
-    N64C_CONSOLE_KEY_END,
+    R_CONSOLE_KEY_END,
     CONSOLE_KEY_UP,        /* the previous line of the history */
-    N64C_CONSOLE_KEY_DOWN,      /* the next line of the history, then the line being typed */
+    R_CONSOLE_KEY_DOWN,      /* the next line of the history, then the line being typed */
     CONSOLE_KEY_PAGE_UP,   /* the output one page back */
-    N64C_CONSOLE_KEY_PAGE_DOWN, /* and forward again */
+    R_CONSOLE_KEY_PAGE_DOWN, /* and forward again */
     CONSOLE_KEY_TAB,       /* complete the first word: commands and variables */
-    N64C_CONSOLE_KEY_ENTER,     /* run the line */
+    R_CONSOLE_KEY_ENTER,     /* run the line */
     CONSOLE_KEY_CLEAR_LINE /* drop the line (Ctrl+U) */
 } ConsoleKey;
 

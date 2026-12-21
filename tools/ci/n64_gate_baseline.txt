@@ -1188,7 +1188,7 @@
 2 code/game/src/MULTI/SETUP/SETUP_DRAWNAMECURSOR.c
 1 code/game/src/MULTI/SETUP/SETUP_LOADNAMEEDITBUFFER.c
 1 code/game/src/MULTI/SETUP/SETUP_SETUPNAMESPINNER.c
-41 code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.c
+39 code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.c
 16 code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c
 5 code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c
 43 code/game/src/ONSCRN/ONSCRN.c
@@ -1285,7 +1285,6 @@
 1 code/renderer/tests/test_native.c
 1 code/sys/android/android_installer_jni.c
 2 code/sys/android/sys_video_gles.c
-6 code/sys/n64/console_input.c
 2 code/sys/n64/debug_boot.c
 3 code/sys/n64/framerate_settings.c
 37 code/sys/n64/game_entry.c
@@ -1312,8 +1311,7 @@
 2 code/ui/binding_menu.h
 19 code/ui/button_icons.c
 4 code/ui/button_icons.h
-6 code/ui/console.c
-7 code/ui/console.h
+1 code/ui/console.h
 1 code/ui/container.c
 1 code/ui/container.h
 4 code/ui/cursor.h
@@ -1381,7 +1379,7 @@
 9 shim/boot/codewords.c
 1 shim/boot/fixtures/names-boot-idle.jsonl
 1 shim/boot/fixtures/shim-bindings.txt
-226 shim/boot/frame.c
+224 shim/boot/frame.c
 56 shim/boot/frame.h
 46 shim/boot/frame_rig.c
 29 shim/boot/frame_rig.h
@@ -1485,12 +1483,10 @@
 28 shim/os/win_space.h
 3 shim/render/native_bind_caps.c
 5 shim/render/native_bind_caps.h
-56 shim/render/native_console.c
-34 shim/render/native_console.h
 1 shim/render/native_display.h
 44 shim/render/native_extract.c
 19 shim/render/native_extract.h
-66 shim/render/native_present.c
+62 shim/render/native_present.c
 20 shim/render/native_present.h
 3 shim/render/native_texture.c
 4 shim/render/native_texture.h
@@ -1500,7 +1496,6 @@
 8 shim/render/native_ui_filter.h
 10 shim/render/native_ui_live.h
 3 shim/render/native_ui_place.h
-5 shim/render/native_ui_text.c
 2 shim/render/r_2d_enhance.h
 2 shim/render/r_font.c
 7 shim/render/r_frame_interp.c
@@ -1525,7 +1520,7 @@
 9 shim/render/r_shadow_atlas.c
 8 shim/render/r_shadow_atlas.h
 1 shim/render/r_sky_data.h
-608 shim/tests/CMakeLists.txt
+604 shim/tests/CMakeLists.txt
 4 shim/tests/actor_list.h
 2 shim/tests/anim_clip_pack.h
 1 shim/tests/data/boot_tlb_miss_800004.txt
@@ -1589,7 +1584,6 @@
 9 shim/tests/test_n64lint.c
 17 shim/tests/test_native_actor.c
 7 shim/tests/test_native_bind_caps.c
-72 shim/tests/test_native_console.c
 117 shim/tests/test_native_extract.c
 5 shim/tests/test_native_pause.c
 56 shim/tests/test_native_present.c
@@ -1660,7 +1654,6 @@
 1 tests/cheat_code/test_cheat_code.c
 7 tests/common/CMakeLists.txt
 7 tests/common/test_bindings.c
-11 tests/common/test_console.c
 2 tests/common/test_console_input.c
 3 tests/common/test_cpu_budget.c
 7 tests/common/test_crash_report.c

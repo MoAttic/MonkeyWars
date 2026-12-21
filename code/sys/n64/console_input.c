@@ -54,19 +54,19 @@ int ConsoleInput_Offer(const SDL_Event *event)
     }
     switch (key) {
     case SDLK_BACKSPACE: console_key(CONSOLE_KEY_BACKSPACE); break;
-    case SDLK_DELETE: console_key(N64C_CONSOLE_KEY_DELETE); break;
+    case SDLK_DELETE: console_key(R_CONSOLE_KEY_DELETE); break;
     case SDLK_LEFT: console_key(CONSOLE_KEY_LEFT); break;
-    case SDLK_RIGHT: console_key(N64C_CONSOLE_KEY_RIGHT); break;
+    case SDLK_RIGHT: console_key(R_CONSOLE_KEY_RIGHT); break;
     case SDLK_HOME: console_key(CONSOLE_KEY_HOME); break;
-    case SDLK_END: console_key(N64C_CONSOLE_KEY_END); break;
+    case SDLK_END: console_key(R_CONSOLE_KEY_END); break;
     case SDLK_UP: console_key(CONSOLE_KEY_UP); break;
-    case SDLK_DOWN: console_key(N64C_CONSOLE_KEY_DOWN); break;
+    case SDLK_DOWN: console_key(R_CONSOLE_KEY_DOWN); break;
     case SDLK_PAGEUP: console_key(CONSOLE_KEY_PAGE_UP); break;
-    case SDLK_PAGEDOWN: console_key(N64C_CONSOLE_KEY_PAGE_DOWN); break;
+    case SDLK_PAGEDOWN: console_key(R_CONSOLE_KEY_PAGE_DOWN); break;
     case SDLK_TAB: console_key(CONSOLE_KEY_TAB); break;
     case SDLK_RETURN:
     case SDLK_KP_ENTER:
-        if (!event->key.repeat) console_key(N64C_CONSOLE_KEY_ENTER); /* a held Enter runs the line once */
+        if (!event->key.repeat) console_key(R_CONSOLE_KEY_ENTER); /* a held Enter runs the line once */
         break;
     default: break; /* every other key is taken: typed characters arrive as text input */
     }

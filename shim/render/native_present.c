@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_present.h"
 #include "native_ui_filter.h"
-#include "native_console.h"
+#include "r_console.h"
 #include "native_ui_scene.h"
 #include "r_list.h"
 #include "r_render.h"
@@ -327,7 +327,7 @@ struct N64cNativePresent {
     MenuShadeCache shade;
     N64cPresentDrawFilter filter;
     void *filter_user;
-    N64cNativeConsole *console; /* the drop down console, drawn over every frame (native_console.h) */
+    R_Console *console; /* the drop down console, drawn over every frame (r_console.h) */
     NativeUiSceneDraw *ui_layers; /* the layers a game screen wears from the mod's theme (native_ui_scene.h) */
     NativeUiSceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (native_ui_scene.h) */
     FrameDraws frame;           /* the frame's arrays and draw memory, kept from frame to frame */
@@ -552,7 +552,7 @@ void n64c_native_present_close(N64cNativePresent *present) {
     destroy_frame(&present->frame);
     R_Free(&present->commands);
     free(present->textures);
-    n64c_native_console_close(present->console);
+    R_ConsoleClose(present->console);
     native_ui_scene_close(present->ui_scene);
     native_ui_scene_close(present->ui_layers);
     free(present);
@@ -1350,9 +1350,9 @@ bool n64c_native_present_list(N64cNativePresent *present, const R_List *list_in,
         }
     }
     if (ok && !present->console)
-        present->console = n64c_native_console_open();
+        present->console = R_ConsoleOpen();
     if (ok && present->console)
-        ok = n64c_native_console_emit(present->console, (float)target_width, (float)target_height, wall_seconds(),
+        ok = R_ConsoleEmit(present->console, (float)target_width, (float)target_height, wall_seconds(),
                                       console_sink, &frame);
     /* A menu's 3D preview is written before the page, so the page's wallpaper would paint over it: it draws just after the
      * wallpaper instead, under the console frame and the rest of the page. */

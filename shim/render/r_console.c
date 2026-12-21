@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_console.h"
+#include "r_console.h"
 #include "r_font.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -41,14 +41,14 @@ static atomic_int g_columns;
 static char *g_text;
 static size_t g_text_capacity;
 
-double n64c_native_console_slide_seconds(void) { return k_slide_seconds; }
+double R_ConsoleSlideSeconds(void) { return k_slide_seconds; }
 
-float n64c_native_console_ease(float progress) {
+float R_ConsoleEase(float progress) {
     const float p = progress < 0.0f ? 0.0f : progress > 1.0f ? 1.0f : progress;
     return p * p * (3.0f - 2.0f * p);
 }
 
-float n64c_native_console_step(float progress, bool open, double dt) {
+float R_ConsoleStep(float progress, bool open, double dt) {
     const float moved = (float)(dt / k_slide_seconds);
     float next = open ? progress + moved : progress - moved;
     if (next < 0.0f)
@@ -58,16 +58,16 @@ float n64c_native_console_step(float progress, bool open, double dt) {
     return next;
 }
 
-bool n64c_native_console_layout(float target_w, float target_h, float progress, N64cConsoleLayout *out) {
+bool R_ConsoleBuildLayout(float target_w, float target_h, float progress, R_ConsoleLayout *out) {
     if (!out || !(target_w > 0.0f) || !(target_h > 0.0f))
         return false;
-    const float panel_h = target_h * (float)N64C_CONSOLE_HEIGHT_NUM / (float)N64C_CONSOLE_HEIGHT_DEN;
+    const float panel_h = target_h * (float)R_CONSOLE_HEIGHT_NUM / (float)R_CONSOLE_HEIGHT_DEN;
     const float scale = target_h / 720.0f;
     const float edge = k_edge_720 * scale;
     const float lip = k_lip_720 * scale;
     /* The output rows and the prompt fill what the lip leaves. */
-    const float row = (panel_h - lip) / (float)(N64C_CONSOLE_ROWS + 1);
-    const float eased = n64c_native_console_ease(progress);
+    const float row = (panel_h - lip) / (float)(R_CONSOLE_ROWS + 1);
+    const float eased = R_ConsoleEase(progress);
     const float y1 = panel_h - (1.0f - eased) * panel_h;
     const float y0 = y1 - panel_h;
     const float top = y1 - lip;
@@ -75,15 +75,15 @@ bool n64c_native_console_layout(float target_w, float target_h, float progress, 
     const float grip_w = k_grip_w_720 * scale, grip_h = k_grip_h_720 * scale;
     const float mid = (top + y1) * 0.5f;
     memset(out, 0, sizeof *out);
-    out->panel = (N64cConsoleRect){0.0f, y0, target_w, y1};
-    out->left = (N64cConsoleRect){0.0f, y0, edge, top};
-    out->right = (N64cConsoleRect){target_w - edge, y0, target_w, top};
-    out->body = (N64cConsoleRect){edge, y0, target_w - edge, top};
-    out->lip = (N64cConsoleRect){0.0f, top, target_w, y1};
-    out->hairline = (N64cConsoleRect){0.0f, top, target_w, top + hair};
-    out->grip = (N64cConsoleRect){(target_w - grip_w) * 0.5f, mid - grip_h * 0.5f + hair * 0.5f,
+    out->panel = (R_ConsoleRect){0.0f, y0, target_w, y1};
+    out->left = (R_ConsoleRect){0.0f, y0, edge, top};
+    out->right = (R_ConsoleRect){target_w - edge, y0, target_w, top};
+    out->body = (R_ConsoleRect){edge, y0, target_w - edge, top};
+    out->lip = (R_ConsoleRect){0.0f, top, target_w, y1};
+    out->hairline = (R_ConsoleRect){0.0f, top, target_w, top + hair};
+    out->grip = (R_ConsoleRect){(target_w - grip_w) * 0.5f, mid - grip_h * 0.5f + hair * 0.5f,
                                   (target_w + grip_w) * 0.5f, mid + grip_h * 0.5f + hair * 0.5f};
-    out->text = (N64cConsoleRect){edge + row * 0.5f, y0, target_w - edge - row * 0.5f, top};
+    out->text = (R_ConsoleRect){edge + row * 0.5f, y0, target_w - edge - row * 0.5f, top};
     out->edge = edge;
     out->lip_height = lip;
     out->row_height = row;
@@ -96,14 +96,14 @@ bool n64c_native_console_layout(float target_w, float target_h, float progress, 
  * '_' as '(R)', ':' as '=', '=' as '#', '(' as ')' and '>' as '"'. The ROM font is therefore read for the digits and the
  * capitals only. Every other character is drawn from the 5 by 7 strokes below, which cannot show a wrong slot. */
 
-bool n64c_native_console_glyph_from_rom(unsigned code) {
+bool R_ConsoleGlyphFromRom(unsigned code) {
     return (code >= '0' && code <= '9') || (code >= 'A' && code <= 'Z');
 }
 
 /* Rows top to bottom, bit 4 the left column, for 0x21 to 0x5f outside the digits and capitals. */
 static const struct {
     unsigned char code;
-    uint8_t rows[N64C_CONSOLE_STROKE_ROWS];
+    uint8_t rows[R_CONSOLE_STROKE_ROWS];
 } k_strokes[] = {
     {'!', {0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04}},  {'"', {0x0a, 0x0a, 0x0a, 0x00, 0x00, 0x00, 0x00}},
     {'#', {0x0a, 0x0a, 0x1f, 0x0a, 0x1f, 0x0a, 0x0a}},  {'$', {0x04, 0x0f, 0x14, 0x0e, 0x05, 0x1e, 0x04}},
@@ -121,7 +121,7 @@ static const struct {
     {'_', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f}},
 };
 
-const uint8_t *n64c_native_console_stroke_rows(unsigned code) {
+const uint8_t *R_ConsoleStrokeRows(unsigned code) {
     for (size_t i = 0; i < sizeof k_strokes / sizeof *k_strokes; ++i)
         if (k_strokes[i].code == code)
             return k_strokes[i].rows;
@@ -135,16 +135,16 @@ static const float k_advance_share = 0.66f;
 static const float k_pad_share = 0.6f;
 
 /* A thin line across the text area between the last output row and the prompt row. */
-N64cConsoleRect n64c_native_console_divider(const N64cConsoleLayout *lay) {
-    const float y = lay->text.y0 + (float)N64C_CONSOLE_ROWS * lay->row_height;
+R_ConsoleRect R_ConsoleDivider(const R_ConsoleLayout *lay) {
+    const float y = lay->text.y0 + (float)R_CONSOLE_ROWS * lay->row_height;
     float thick = lay->row_height * 0.06f;
     if (thick < 1.0f)
         thick = 1.0f;
     const float pad = lay->row_height * k_pad_share;
-    return (N64cConsoleRect){lay->text.x0 + pad, y - thick * 0.5f, lay->text.x1 - pad, y + thick * 0.5f};
+    return (R_ConsoleRect){lay->text.x0 + pad, y - thick * 0.5f, lay->text.x1 - pad, y + thick * 0.5f};
 }
 
-bool n64c_native_console_text_metrics(const N64cConsoleLayout *lay, int cell_w, int cell_h, N64cConsoleText *out) {
+bool R_ConsoleTextMetrics(const R_ConsoleLayout *lay, int cell_w, int cell_h, R_ConsoleText *out) {
     if (!lay || !out || cell_w <= 0 || cell_h <= 0 || !(lay->row_height > 0.0f))
         return false;
     const float row = lay->row_height;
@@ -164,7 +164,7 @@ bool n64c_native_console_text_metrics(const N64cConsoleLayout *lay, int cell_w, 
 
 /* ---- the request from the frame loop */
 
-void n64c_native_console_set(bool open, const char *text) {
+void R_ConsoleSet(bool open, const char *text) {
     atomic_store(&g_open, open);
     if (!text)
         return;
@@ -182,34 +182,34 @@ void n64c_native_console_set(bool open, const char *text) {
     pthread_mutex_unlock(&g_lock);
 }
 
-bool n64c_native_console_wanted(void) { return atomic_load(&g_open) || atomic_load(&g_visible); }
+bool R_ConsoleWanted(void) { return atomic_load(&g_open) || atomic_load(&g_visible); }
 
-int n64c_native_console_columns(void) { return atomic_load(&g_columns); }
+int R_ConsoleColumns(void) { return atomic_load(&g_columns); }
 
 /* The digits and capitals the font cache lacks under language, in out. The game draws a glyph into the cache the first
  * time it shows it, so a page that opens before the game drew any text has none: the caller has the game draw these once
  * at no opacity. */
-size_t native_font_missing_glyphs(int language, char *out, size_t cap) {
+size_t R_FontMissingGlyphs(int language, char *out, size_t cap) {
     size_t n = 0;
     if (!out || cap == 0)
         return 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && n + 1 < cap; ++code)
-        if (n64c_native_console_glyph_from_rom(code) && !R_FontLookup(language, code, NULL))
+        if (R_ConsoleGlyphFromRom(code) && !R_FontLookup(language, code, NULL))
             out[n++] = (char)code;
     out[n] = '\0';
     return n;
 }
 
-size_t n64c_native_console_missing_glyphs(int language, char *out, size_t cap) {
+size_t R_ConsoleMissingGlyphs(int language, char *out, size_t cap) {
     atomic_store(&g_language, language);
-    if (!n64c_native_console_wanted())
+    if (!R_ConsoleWanted())
         return 0;
-    return native_font_missing_glyphs(language, out, cap);
+    return R_FontMissingGlyphs(language, out, cap);
 }
 
 /* ---- the drawn console */
 
-struct N64cNativeConsole {
+struct R_Console {
     uint64_t epoch;
     bool have_epoch;
     R_MaterialHandle body, line, rail[2], lip;
@@ -222,9 +222,9 @@ struct N64cNativeConsole {
     bool timed;
 };
 
-N64cNativeConsole *n64c_native_console_open(void) { return calloc(1, sizeof(N64cNativeConsole)); }
+R_Console *R_ConsoleOpen(void) { return calloc(1, sizeof(R_Console)); }
 
-void n64c_native_console_close(N64cNativeConsole *console) { free(console); }
+void R_ConsoleClose(R_Console *console) { free(console); }
 
 static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba) {
     const R_TextureHandle tex = R_RegisterTexture(w, h, rgba);
@@ -274,7 +274,7 @@ static R_MaterialHandle edge_material(bool right) {
     return material_of(EDGE_TEXELS, 1, rgba);
 }
 
-static bool build_skin(N64cNativeConsole *con) {
+static bool build_skin(R_Console *con) {
     uint8_t lip[LIP_ROWS * 4];
     for (int r = 0; r < LIP_ROWS; ++r)
         gradient_texel(lip + (size_t)r * 4u, k_lip_gradient, r, LIP_ROWS);
@@ -289,7 +289,7 @@ static bool build_skin(N64cNativeConsole *con) {
     return con->built;
 }
 
-static void sync_registry(N64cNativeConsole *con) {
+static void sync_registry(R_Console *con) {
     const uint64_t epoch = R_RegistryEpoch();
     if (!con->have_epoch || con->epoch != epoch) {
         con->have_epoch = true;
@@ -302,14 +302,14 @@ static void sync_registry(N64cNativeConsole *con) {
 
 
 static bool emit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material, float target_w, float target_h,
-                       N64cConsoleSink sink, void *user) {
+                       R_ConsoleSink sink, void *user) {
     if (count == 0)
         return true;
     R_NativeDraw *draw = R_NativeDrawFromQuads(quads, count, material, target_w, target_h, NULL);
     return draw ? sink(user, draw) : true; /* a draw the renderer refuses is left out, not the frame */
 }
 
-static R_Quad quad_of(const N64cConsoleRect *r, float sx, float sy, float sw, float sh, const float color[4]) {
+static R_Quad quad_of(const R_ConsoleRect *r, float sx, float sy, float sw, float sh, const float color[4]) {
     R_Quad q;
     memset(&q, 0, sizeof q);
     q.x = r->x0;
@@ -324,7 +324,7 @@ static R_Quad quad_of(const N64cConsoleRect *r, float sx, float sy, float sw, fl
     return q;
 }
 
-static bool emit_skin(N64cNativeConsole *con, const N64cConsoleLayout *lay, float tw, float th, N64cConsoleSink sink,
+static bool emit_skin(R_Console *con, const R_ConsoleLayout *lay, float tw, float th, R_ConsoleSink sink,
                       void *user) {
     const R_Quad body = quad_of(&lay->body, 0.0f, 0.0f, 1.0f, 1.0f, k_white);
     const R_Quad left = quad_of(&lay->left, 0.0f, 0.0f, (float)EDGE_TEXELS, 1.0f, k_white);
@@ -338,7 +338,7 @@ static bool emit_skin(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
 }
 
 /* One glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
-static bool build_glyph(N64cNativeConsole *con, int language, unsigned code) {
+static bool build_glyph(R_Console *con, int language, unsigned code) {
     R_FontGlyph glyph;
     if (!R_FontLookup(language, code, &glyph) || glyph.width <= 0 || glyph.height <= 0)
         return false;
@@ -359,26 +359,26 @@ static bool build_glyph(N64cNativeConsole *con, int language, unsigned code) {
 /* A stroke glyph: each of the 5 by 7 dots a solid block of texels, so the filter leaves a clean edge. */
 enum {
     STROKE_BLOCK = 4,
-    STROKE_W = N64C_CONSOLE_STROKE_COLS * STROKE_BLOCK,
-    STROKE_H = N64C_CONSOLE_STROKE_ROWS * STROKE_BLOCK
+    STROKE_W = R_CONSOLE_STROKE_COLS * STROKE_BLOCK,
+    STROKE_H = R_CONSOLE_STROKE_ROWS * STROKE_BLOCK
 };
 
-static bool build_stroke(N64cNativeConsole *con, unsigned code) {
-    const uint8_t *rows = n64c_native_console_stroke_rows(code);
+static bool build_stroke(R_Console *con, unsigned code) {
+    const uint8_t *rows = R_ConsoleStrokeRows(code);
     if (!rows)
         return false;
     uint8_t rgba[STROKE_W * STROKE_H * 4];
     memset(rgba, 255, sizeof rgba);
     for (int y = 0; y < STROKE_H; ++y)
         for (int x = 0; x < STROKE_W; ++x) {
-            const int dot = (rows[y / STROKE_BLOCK] >> (N64C_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
+            const int dot = (rows[y / STROKE_BLOCK] >> (R_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
             rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
         }
     con->glyph[code] = material_of(STROKE_W, STROKE_H, rgba);
     return con->glyph[code] != R_MATERIAL_NONE;
 }
 
-static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, float tw, float th, N64cConsoleSink sink,
+static bool emit_text(R_Console *con, const R_ConsoleLayout *lay, float tw, float th, R_ConsoleSink sink,
                       void *user) {
     const int language = atomic_load(&g_language);
     if (language != con->glyph_language) {
@@ -388,19 +388,19 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
     int cell_w = 0, cell_h = 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
         R_FontGlyph glyph;
-        if (n64c_native_console_glyph_from_rom(code) && R_FontLookup(language, code, &glyph)) {
+        if (R_ConsoleGlyphFromRom(code) && R_FontLookup(language, code, &glyph)) {
             if (glyph.width > cell_w)
                 cell_w = glyph.width;
             if (glyph.height > cell_h)
                 cell_h = glyph.height;
         }
     }
-    N64cConsoleText metrics;
-    if (!n64c_native_console_text_metrics(lay, cell_w, cell_h, &metrics))
+    R_ConsoleText metrics;
+    if (!R_ConsoleTextMetrics(lay, cell_w, cell_h, &metrics))
         return true; /* the font cache is still cold: the skin shows and the text follows */
     atomic_store(&g_columns, metrics.columns);
 
-    const N64cConsoleRect divider = n64c_native_console_divider(lay);
+    const R_ConsoleRect divider = R_ConsoleDivider(lay);
     const R_Quad rule = quad_of(&divider, 0.0f, 0.0f, 1.0f, 1.0f, k_divider_color);
     bool ok = emit_quads(&rule, 1, con->line, tw, th, sink, user);
     pthread_mutex_lock(&g_lock);
@@ -408,7 +408,7 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
     R_Quad *quads = length ? malloc(length * sizeof *quads) : NULL;
     if (quads) {
         for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && ok; ++code) {
-            const bool rom = n64c_native_console_glyph_from_rom(code);
+            const bool rom = R_ConsoleGlyphFromRom(code);
             size_t count = 0;
             float row_y = lay->text.y0;
             float x = metrics.x0;
@@ -426,14 +426,14 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
                 const float at = x;
                 x += metrics.advance;
                 if (c != code || at + metrics.advance > metrics.x1 || row_y + lay->row_height <= 0.0f || row_y >= th ||
-                    row > (unsigned)N64C_CONSOLE_ROWS)
+                    row > (unsigned)R_CONSOLE_ROWS)
                     continue;
                 if (!con->glyph_built[code])
                     con->glyph_built[code] = rom ? build_glyph(con, language, code) : build_stroke(con, code);
                 if (!con->glyph_built[code])
                     break;
                 float dh = metrics.glyph_h;
-                float dw = dh * (float)N64C_CONSOLE_STROKE_COLS / (float)N64C_CONSOLE_STROKE_ROWS;
+                float dw = dh * (float)R_CONSOLE_STROKE_COLS / (float)R_CONSOLE_STROKE_ROWS;
                 float src_w = (float)STROKE_W, src_h = (float)STROKE_H;
                 if (rom) {
                     R_FontGlyph glyph;
@@ -447,9 +447,9 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
                 /* Centred in its column and in the clear space of its row. */
                 const float gx = at + (metrics.advance - dw) * 0.5f;
                 const float gy = row_y + (lay->row_height - dh) * 0.5f;
-                const N64cConsoleRect cell = {gx, gy, gx + dw, gy + dh};
+                const R_ConsoleRect cell = {gx, gy, gx + dw, gy + dh};
                 quads[count++] = quad_of(&cell, 0.0f, 0.0f, src_w, src_h,
-                                         row == (unsigned)N64C_CONSOLE_ROWS ? k_prompt_color : k_text_color);
+                                         row == (unsigned)R_CONSOLE_ROWS ? k_prompt_color : k_text_color);
             }
             if (count)
                 ok = emit_quads(quads, count, con->glyph[code], tw, th, sink, user);
@@ -460,7 +460,7 @@ static bool emit_text(N64cNativeConsole *con, const N64cConsoleLayout *lay, floa
     return ok;
 }
 
-bool n64c_native_console_emit(N64cNativeConsole *con, float target_w, float target_h, double now, N64cConsoleSink sink,
+bool R_ConsoleEmit(R_Console *con, float target_w, float target_h, double now, R_ConsoleSink sink,
                               void *user) {
     if (!con || !sink)
         return false;
@@ -470,15 +470,15 @@ bool n64c_native_console_emit(N64cNativeConsole *con, float target_w, float targ
         dt = 0.0;
     con->last_time = now;
     con->timed = true;
-    con->progress = n64c_native_console_step(con->progress, open, dt);
+    con->progress = R_ConsoleStep(con->progress, open, dt);
     atomic_store(&g_visible, con->progress > 0.0f);
     if (con->progress <= 0.0f)
         return true;
     sync_registry(con);
     if (!con->built && !build_skin(con))
         return true; /* the renderer refused a texture: no console to draw */
-    N64cConsoleLayout lay;
-    if (!n64c_native_console_layout(target_w, target_h, con->progress, &lay))
+    R_ConsoleLayout lay;
+    if (!R_ConsoleBuildLayout(target_w, target_h, con->progress, &lay))
         return true;
     return emit_skin(con, &lay, target_w, target_h, sink, user) && emit_text(con, &lay, target_w, target_h, sink, user);
 }

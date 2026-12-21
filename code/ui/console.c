@@ -282,31 +282,31 @@ void console_key(ConsoleKey key)
     case CONSOLE_KEY_BACKSPACE:
         if (con.caret > 0) input_erase(--con.caret);
         break;
-    case N64C_CONSOLE_KEY_DELETE:
+    case R_CONSOLE_KEY_DELETE:
         if (con.caret < con.input_length) input_erase(con.caret);
         break;
     case CONSOLE_KEY_LEFT:
         if (con.caret > 0) --con.caret;
         break;
-    case N64C_CONSOLE_KEY_RIGHT:
+    case R_CONSOLE_KEY_RIGHT:
         if (con.caret < con.input_length) ++con.caret;
         break;
     case CONSOLE_KEY_HOME: con.caret = 0; break;
-    case N64C_CONSOLE_KEY_END: con.caret = con.input_length; break;
+    case R_CONSOLE_KEY_END: con.caret = con.input_length; break;
     case CONSOLE_KEY_UP:
         if (con.history_position > 0) history_show(con.history_position - 1);
         break;
-    case N64C_CONSOLE_KEY_DOWN:
+    case R_CONSOLE_KEY_DOWN:
         if (con.history_position < con.history.count) history_show(con.history_position + 1);
         break;
     case CONSOLE_KEY_PAGE_UP: page(true); break;
-    case N64C_CONSOLE_KEY_PAGE_DOWN: page(false); break;
+    case R_CONSOLE_KEY_PAGE_DOWN: page(false); break;
     case CONSOLE_KEY_TAB: complete(); break;
     case CONSOLE_KEY_CLEAR_LINE:
         con.input_length = con.caret = 0;
         if (con.input) con.input[0] = '\0';
         break;
-    case N64C_CONSOLE_KEY_ENTER:
+    case R_CONSOLE_KEY_ENTER:
         line = copy_text(con.input ? con.input : "", con.input_length);
         con.input_length = con.caret = 0;
         if (con.input) con.input[0] = '\0';

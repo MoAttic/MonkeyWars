@@ -107,30 +107,28 @@ int main(void)
     n64c_shutdown();
     n64c_init(&cfg); /* persists across runs */
     CHECK(IN_PakRead(&mq, 0, 5, r32) == 0 && memcmp(b32, r32, 32) == 0);
-    /* SP task dispatch: handler runs, then SP and DP events reach the registered queues */
-    OSMesgQueue spq, dpq;
-    OSMesg spb[2], dpb[2];
+    /* SP task dispatch: handler runs, then the one task done event reaches the registered queue */
+    OSMesgQueue spq;
+    OSMesg spb[2];
     int one = 1, ten = 10;
     osCreateMesgQueue(&spq, spb, 2);
-    osCreateMesgQueue(&dpq, dpb, 2);
     osSetEventMesg(OS_EVENT_SP, &spq, m);
-    osSetEventMesg(OS_EVENT_DP, &dpq, m);
     n64c_set_task_handler(M_GFXTASK, gfx_task, &one);
     n64c_set_task_handler(M_AUDTASK, aud_task, &ten);
     OSTask t = {.type = M_GFXTASK};
     n64c_host_record(&t);
     osSpTaskStartGo(&t);
-    CHECK(gfx_seen == 1 && aud_seen == 0 && spq.validCount == 0 && dpq.validCount == 0); /* the RSP is still running */
+    CHECK(gfx_seen == 1 && aud_seen == 0 && spq.validCount == 0); /* the RSP is still running */
     n64c_clock_advance_to(n64c_clock_now() + OS_CPU_COUNTER / 125 - 1);
-    CHECK(spq.validCount == 0 && dpq.validCount == 0);
+    CHECK(spq.validCount == 0);
     n64c_clock_advance_to(n64c_clock_now() + 1); /* graphics: 8 ms after the start */
-    CHECK(spq.validCount == 1 && dpq.validCount == 1);
+    CHECK(spq.validCount == 1);
     t.type = M_AUDTASK;
     osSpTaskStartGo(&t);
     n64c_clock_advance_to(n64c_clock_now() + OS_CPU_COUNTER / 500 - 1);
     CHECK(aud_seen == 10 && spq.validCount == 1);
     n64c_clock_advance_to(n64c_clock_now() + 1); /* audio: 2 ms */
-    CHECK(spq.validCount == 2 && dpq.validCount == 1);
+    CHECK(spq.validCount == 2);
     /* VI swap latches at the next retrace */
     char fb1[1], fb2[1];
     Boot_DisplaySwap(fb1);

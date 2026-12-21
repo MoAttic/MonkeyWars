@@ -30,17 +30,17 @@ static bool commit(Com_MatchConsole *console, const char *command, const Com_Mat
 static void run(Com_MatchConsole *console, const char *command, const Com_MatchSpec *spec) {
     char err[COM_COMMAND_TEXT - 32];
     if (!console->start) {
-        say(console, "%s: no game is attached to start a match", command);
+        say(console, "%s: no game is running", command);
         return;
     }
     if (!console->start(console->context, spec, err, sizeof err))
-        say(console, "%s: %s", command, err[0] ? err : "the match did not start");
+        say(console, "%s: %s", command, err[0] ? err : "couldn't start the match");
 }
 /* The one argument of a command, or NULL after printing the usage (argc 1 returns NULL without usage: a query). */
 static const char *single(Com_MatchConsole *console, const Com_Command *command, const char *usage, bool *query) {
     *query = command->argc == 1;
     if (command->argc > 2) {
-        say(console, "%s: usage: %s", command->argv[0], usage);
+        say(console, "usage: %s", usage);
         return NULL;
     }
     return command->argc == 2 ? command->argv[1] : NULL;
@@ -48,9 +48,9 @@ static const char *single(Com_MatchConsole *console, const Com_Command *command,
 static void map_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
-    const char *value = single(console, command, "map <arena id or name>", &query);
+    const char *value = single(console, command, "map <arena>", &query);
     if (query) {
-        say(console, "map: %d %s", console->spec.map, Com_MatchLevelName(console->spec.map));
+        say(console, "\"map\" is \"%d %s\"", console->spec.map, Com_MatchLevelName(console->spec.map));
         return;
     }
     char err[COM_COMMAND_TEXT - 32];
@@ -69,7 +69,7 @@ static void mode_command(void *context, const Com_Command *command) {
     bool query;
     const char *value = single(console, command, "mode <fragtag|bloodlust>", &query);
     if (query) {
-        say(console, "mode: %d %s", console->spec.mode, Com_MatchModeName(console->spec.mode));
+        say(console, "\"mode\" is \"%d %s\"", console->spec.mode, Com_MatchModeName(console->spec.mode));
         return;
     }
     char err[COM_COMMAND_TEXT - 32];
@@ -84,9 +84,9 @@ static void mode_command(void *context, const Com_Command *command) {
 static void players_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
-    const char *value = single(console, command, "players <0 to 4>", &query);
+    const char *value = single(console, command, "players <0-4>", &query);
     if (query) {
-        say(console, "players: %d (bots %d)", console->spec.players, console->spec.bots);
+        say(console, "\"players\" is \"%d\" (bots \"%d\")", console->spec.players, console->spec.bots);
         return;
     }
     char err[COM_COMMAND_TEXT - 32];
@@ -107,9 +107,9 @@ static void players_command(void *context, const Com_Command *command) {
 static void bots_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
-    const char *value = single(console, command, "bots <2 to 4 for a demo>", &query);
+    const char *value = single(console, command, "bots <0-4>", &query);
     if (query) {
-        say(console, "bots: %d", console->spec.bots);
+        say(console, "\"bots\" is \"%d\"", console->spec.bots);
         return;
     }
     char err[COM_COMMAND_TEXT - 32];
@@ -124,11 +124,11 @@ static void bots_command(void *context, const Com_Command *command) {
 static void weapons_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
-    const char *value = single(console, command, "weapons <weapon,...> one per seat, - for the cartridge's own", &query);
+    const char *value = single(console, command, "weapons <weapon,...>", &query);
     if (query) {
         char list[32];
         (void)Com_MatchSeatsFormat(console->spec.weapons, list, sizeof list);
-        say(console, "weapons: %s", list);
+        say(console, "\"weapons\" is \"%s\"", list);
         return;
     }
     char err[COM_COMMAND_TEXT - 32];
@@ -146,7 +146,7 @@ static void number_command(Com_MatchConsole *console, const Com_Command *command
     bool query;
     const char *value = single(console, command, usage, &query);
     if (query) {
-        say(console, "%s: %d", name, current);
+        say(console, "\"%s\" is \"%d\"", name, current);
         return;
     }
     char err[COM_COMMAND_TEXT - 32];
@@ -160,25 +160,25 @@ static void number_command(Com_MatchConsole *console, const Com_Command *command
 }
 static void views_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
-    number_command(console, command, "views", "views <0 to 4 split screen views of a demo>", COM_MATCH_FIELD_VIEWPORTS,
+    number_command(console, command, "views", "views <0-4>", COM_MATCH_FIELD_VIEWPORTS,
                    console->spec.viewports);
 }
 static void skill_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
-    number_command(console, command, "skill", "skill <0 easiest to 4 hardest bot rank>", COM_MATCH_FIELD_DIFFICULTY,
+    number_command(console, command, "skill", "skill <0-4>", COM_MATCH_FIELD_DIFFICULTY,
                    console->spec.difficulty);
 }
 static void demo_command(void *context, const Com_Command *command) {
     Com_MatchConsole *console = context;
     bool query;
-    const char *value = single(console, command, "demo [index 0 to 11]", &query);
+    const char *value = single(console, command, "demo [index]", &query);
     Com_MatchSpec work = console->spec;
     if (command->argc > 2)
         return;
     if (value) {
         int index;
         if (!Com_MatchParseInt(value, 0, COM_MATCH_DEMOS - 1, &index) || !Com_MatchSpecDemo((size_t)index, &work)) {
-            say(console, "demo: no such demo: \"%s\"", value);
+            say(console, "demo: no such demo \"%s\"", value);
             return;
         }
     } else {
@@ -205,15 +205,15 @@ static const struct {
     const char *name, *help;
     Com_CommandFn function;
 } match_commands[] = {
-    {"map", "map <arena id or name>: start the pending match on that arena", map_command},
-    {"mode", "mode <fragtag|bloodlust>: set the pending match mode", mode_command},
-    {"players", "players <0 to 4>: set the human seats, bots fill the rest", players_command},
-    {"bots", "bots <n>: set the bot count (a demo seats 2 to 4)", bots_command},
-    {"weapons", "weapons <weapon,...>: pin one weapon per seat, - for the cartridge's own", weapons_command},
-    {"views", "views <0 to 4>: set the split screen views of a bots only demo, 0 keeps the cartridge's draw", views_command},
-    {"skill", "skill <0 to 4>: set the bot rank, 0 easiest and 4 hardest", skill_command},
-    {"demo", "demo [index 0 to 11]: start the bots only demo", demo_command},
-    {"matchspec", "matchspec: print the pending match seed", matchspec_command},
+    {"map", "map <arena> : set the match arena by id or name", map_command},
+    {"mode", "mode <fragtag|bloodlust> : set the match mode", mode_command},
+    {"players", "players <0-4> : set human players, bots fill the rest", players_command},
+    {"bots", "bots <0-4> : set bot count, a demo needs 2-4", bots_command},
+    {"weapons", "weapons <weapon,...> : set one weapon per seat, - for default", weapons_command},
+    {"views", "views <0-4> : set demo split screen views, 0 for default", views_command},
+    {"skill", "skill <0-4> : set bot skill, 0 easiest, 4 hardest", skill_command},
+    {"demo", "demo [index] : start a bots only demo, index 0-11", demo_command},
+    {"matchspec", "matchspec : print the pending match spec", matchspec_command},
 };
 #define MATCH_COMMANDS (sizeof match_commands / sizeof match_commands[0])
 

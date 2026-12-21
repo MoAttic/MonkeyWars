@@ -193,7 +193,7 @@ int main(void) {
     Test_Check(run(exec_cfg, 3, error, &rest_argc) && log_lines == 0, "startup output stays deferred through run line");
     size_t pending = common.console_line;
     Com_FlushConsole(&common);
-    Test_Check(log_lines == pending && !strcmp(last_log, "exec: extra.cfg queued"),
+    Test_Check(log_lines == pending && !strcmp(last_log, "execing extra.cfg"),
                "accepted startup flushes the retained output in order");
     Com_FlushConsole(&common);
     Com_Print(&common, "runtime marker");

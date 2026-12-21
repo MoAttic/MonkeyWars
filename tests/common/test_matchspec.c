@@ -307,7 +307,7 @@ static void console(void) {
     Test_Check(console.spec.weapons[0] == 6 && console.spec.weapons[1] == -1 && console.spec.weapons[2] == 21,
                "weapons seat by seat");
     line(&common, "weapons");
-    Test_Check(!strcmp(last_line(&common), "weapons: 6,-,21,-"), "weapons answers with the list");
+    Test_Check(!strcmp(last_line(&common), "\"weapons\" is \"6,-,21,-\""), "weapons answers with the list");
     line(&common, "weapons minigun,nothing");
     Test_Check(strstr(last_line(&common), "nothing") && console.spec.weapons[0] == 6, "a bad weapon changes nothing");
     line(&common, "matchspec");
@@ -329,13 +329,13 @@ static void console(void) {
         Test_Check(starts.last.players == 0 && starts.last.viewports == views, "a pending demo carries the views");
     }
     line(&common, "views");
-    Test_Check(!strcmp(last_line(&common), "views: 4"), "views answers");
+    Test_Check(!strcmp(last_line(&common), "\"views\" is \"4\""), "views answers");
     line(&common, "views 5");
     Test_Check(strstr(last_line(&common), "viewports take 0 to 4") && console.spec.viewports == 4, "views out of range");
     line(&common, "skill 4");
     Test_Check(console.spec.difficulty == 4, "skill sets the bot rank");
     line(&common, "skill");
-    Test_Check(!strcmp(last_line(&common), "skill: 4"), "skill answers");
+    Test_Check(!strcmp(last_line(&common), "\"skill\" is \"4\""), "skill answers");
     line(&common, "skill hard");
     Test_Check(strstr(last_line(&common), "skill:") && console.spec.difficulty == 4, "a bad skill changes nothing");
     line(&common, "views 0");
@@ -350,7 +350,7 @@ static void console(void) {
     line(&common, "players 9");
     Test_Check(strstr(last_line(&common), "players take 0 to 4") && console.spec.players == 0, "players out of range");
     line(&common, "map");
-    Test_Check(!strcmp(last_line(&common), "map: 27 HOPELESS"), "map with no argument answers");
+    Test_Check(!strcmp(last_line(&common), "\"map\" is \"27 HOPELESS\""), "map with no argument answers");
     line(&common, "map 1 2");
     Test_Check(strstr(last_line(&common), "usage") && starts.starts == 3, "too many arguments print the usage");
     line(&common, "map nowhere");
@@ -364,7 +364,7 @@ static void console(void) {
     Test_Check(common.commands.count == 0 && !Com_CommandFind(&common.commands, "map"), "shutdown unregisters them");
     Test_Check(Com_MatchConsoleInit(&console, &common, NULL, NULL), "and they register again");
     line(&common, "map 0");
-    Test_Check(strstr(last_line(&common), "no game is attached"), "no game attached");
+    Test_Check(strstr(last_line(&common), "no game is running"), "no game running");
     Com_CommandBufferFree(&common.commands);
 }
 

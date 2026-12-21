@@ -199,8 +199,8 @@ static void output_candidate(const char *name)
     size_t size = strlen(name) + strlen(help) + (var ? strlen(var->value) : 0) + 16;
     char *line = malloc(size);
     if (!line) return;
-    if (entry) snprintf(line, size, "  %s%s%s", name, *help ? "  " : "", help);
-    else snprintf(line, size, "  %s = \"%s\"", name, var ? var->value : "");
+    if (entry) snprintf(line, size, "%s", *help ? help : name);
+    else snprintf(line, size, "%s \"%s\"", name, var ? var->value : "");
     output_line(line, strlen(line));
     free(line);
 }
@@ -476,24 +476,19 @@ static void cmdlist_command(void *context, const Com_Command *command)
     const char *prefix = command->argc > 1 ? command->argv[1] : "";
     char line[COM_COMMAND_TEXT];
     const size_t matches = Com_CommandCompleteCount(&common->commands, prefix);
-    snprintf(line, sizeof line, "%zu commands", matches);
-    Com_Print(common, line);
     for (size_t i = 0; i < matches; ++i) {
         const Com_CommandEntry *entry = Com_CommandCompleteAt(&common->commands, prefix, i);
         if (!entry) continue;
-        size_t size = strlen(entry->name) + strlen(entry->help) + 8;
-        char *text = malloc(size);
-        if (!text) return;
-        snprintf(text, size, "  %s%s%s", entry->name, *entry->help ? "  " : "", entry->help);
-        Com_Print(common, text);
-        free(text);
+        Com_Print(common, *entry->help ? entry->help : entry->name);
     }
+    snprintf(line, sizeof line, "%zu commands", matches);
+    Com_Print(common, line);
 }
 static void help_command(void *context, const Com_Command *command)
 {
     Com_Context *common = context;
     if (command->argc < 2) {
-        Com_Print(common, "help <command>: show help for a command. cmdlist [prefix]: every command. Tab completes.");
+        Com_Print(common, "usage: help <command>");
         return;
     }
     const char *help = Com_CommandHelp(&common->commands, command->argv[1]);
@@ -501,9 +496,9 @@ static void help_command(void *context, const Com_Command *command)
     size_t size = strlen(command->argv[1]) + (help ? strlen(help) : 0) + (var ? strlen(var->value) : 0) + 48;
     char *text = malloc(size);
     if (!text) return;
-    if (help) snprintf(text, size, "%s: %s", command->argv[1], *help ? help : "no help text");
-    else if (var) snprintf(text, size, "%s is a variable, now \"%s\"", command->argv[1], var->value);
-    else snprintf(text, size, "no command or variable named \"%s\"", command->argv[1]);
+    if (help) snprintf(text, size, "%s", *help ? help : command->argv[1]);
+    else if (var) snprintf(text, size, "\"%s\" is \"%s\"", command->argv[1], var->value);
+    else snprintf(text, size, "Unknown command \"%s\"", command->argv[1]);
     Com_Print(common, text);
     free(text);
 }
@@ -513,14 +508,16 @@ static void unknown_command(void *context, const Com_Command *command)
     Com_Context *common = context;
     const char *name = command->argv[0];
     const Com_Cvar *var = Com_CvarFind(&common->cvars, name);
-    size_t size = strlen(name) + 160;
+    size_t size = strlen(name) + (command->argc > 1 ? strlen(command->argv[1]) : 0) + 160;
     char *text = malloc(size);
     if (!text) return;
-    if (!var) snprintf(text, size, "unknown command \"%s\"", name);
-    else if (command->argc == 1) snprintf(text, size, "%s is \"%s\"", name, var->value);
-    else if (command->argc == 2 && Com_CvarSet(&common->cvars, name, command->argv[1]))
-        snprintf(text, size, "%s is now \"%s\"", name, Com_CvarFind(&common->cvars, name)->value);
-    else snprintf(text, size, "%s: expected one writable value", name);
+    if (!var) snprintf(text, size, "Unknown command \"%s\"", name);
+    else if (command->argc == 1) snprintf(text, size, "\"%s\" is \"%s\"", name, var->value);
+    else if (command->argc == 2 && Com_CvarSet(&common->cvars, name, command->argv[1])) {
+        free(text); /* Quake III sets a variable without comment. */
+        return;
+    } else if (command->argc == 2) snprintf(text, size, "\"%s\" can't be set to \"%s\"", name, command->argv[1]);
+    else snprintf(text, size, "usage: %s [value]", name);
     Com_Print(common, text);
     free(text);
 }
@@ -529,9 +526,9 @@ static const struct {
     const char *name, *help;
     Com_CommandFn function;
 } own_commands[] = {
-    {"clear", "clear: empty the console output", clear_command},
-    {"cmdlist", "cmdlist [prefix]: list the commands with their help", cmdlist_command},
-    {"help", "help <command>: show help for a command", help_command},
+    {"clear", "clear : clear the console", clear_command},
+    {"cmdlist", "cmdlist [filter] : list commands", cmdlist_command},
+    {"help", "help <command> : show help for a command", help_command},
 };
 #define OWN (sizeof own_commands / sizeof own_commands[0])
 

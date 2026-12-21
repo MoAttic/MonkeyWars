@@ -133,7 +133,7 @@ int main(void) {
     Test_Check(Com_CommandAppend(&common.commands, "writeconfig saved.cfg"), "queue refused write");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     Test_Check(!strcmp(common.console[(common.console_line - 1) % COM_CONSOLE_LINES],
-                       "writeconfig: expected a writable config name"), "command reports refusal");
+                       "usage: writeconfig <filename>"), "command reports refusal");
     Com_Shutdown(&common); Com_Shutdown(&readback);
     return 0;
 }

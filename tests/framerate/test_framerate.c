@@ -302,7 +302,7 @@ int main(void) {
     Test_Check(!Com_CvarSet(&common.cvars, CL_FPS_UNLOCK, NULL), "null input refused");
     unsigned prior_writes = writes;
     command(&common, "set r_fpsUnlock 2");
-    Test_Check(strstr(common.console[(common.console_line - 1) % COM_CONSOLE_LINES], "expected a writable variable and value"),
+    Test_Check(strstr(common.console[(common.console_line - 1) % COM_CONSOLE_LINES], "usage: set <variable> <value>"),
                "public set reports invalid value");
     command(&common, "seta r_fpsUnlock 01");
     snprintf(disk, sizeof(disk), "seta r_fpsUnlock 2\n");

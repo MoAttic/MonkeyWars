@@ -16,7 +16,7 @@ static void echo_command(void *context, const Com_Command *command) {
 static void set_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
     if (command->argc != 3 || !Com_CvarSet(&common->cvars, command->argv[1], command->argv[2]))
-        Com_Print(common, "set: expected a writable variable and value");
+        Com_Print(common, "usage: set <variable> <value>");
 }
 /* seta: set and archive, registering the variable when the config names one the engine has not yet. */
 static void seta_command(void *context, const Com_Command *command) {
@@ -25,7 +25,7 @@ static void seta_command(void *context, const Com_Command *command) {
                                                           COM_CVAR_ARCHIVE)
                                        : NULL;
     if (!var || !Com_CvarSet(&common->cvars, var->name, command->argv[2])) {
-        Com_Print(common, "seta: expected a writable variable and value");
+        Com_Print(common, "usage: seta <variable> <value>");
         return;
     }
     var->flags |= COM_CVAR_ARCHIVE;
@@ -52,8 +52,11 @@ static void exec_command(void *context, const Com_Command *command) {
         }
     }
     char line[COM_COMMAND_TEXT];
-    snprintf(line, sizeof(line), "exec: %.200s %s", command->argc == 2 ? command->argv[1] : "(no file)",
-             text ? "queued" : "not found");
+    if (command->argc != 2) {
+        Com_Print(common, "usage: exec <filename>");
+        return;
+    }
+    snprintf(line, sizeof(line), text ? "execing %.200s" : "couldn't exec %.200s", command->argv[1]);
     Com_Print(common, line);
     if (!text)
         return;
@@ -73,7 +76,7 @@ static void exec_command(void *context, const Com_Command *command) {
 static void writeconfig_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
     if (command->argc != 2 || !Com_WriteConfig(common, command->argv[1]))
-        Com_Print(common, "writeconfig: expected a writable config name");
+        Com_Print(common, "usage: writeconfig <filename>");
 }
 static void quit_command(void *context, const Com_Command *command) {
     (void)command;
@@ -106,52 +109,52 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
                             .defer_console_log = defer_console_log};
     if (!defaults_directory || !*defaults_directory || strlen(defaults_directory) >= sizeof common->files.root)
         return false;
-    Com_Print(common, "Com_FSInit: configuring resource search root");
+    Com_Print(common, "----- FS_Startup -----");
     if (!Com_FSInit(&common->files, data_directory)) {
-        Com_Print(common, "Com_FSInit: failed (invalid resource directory)");
+        Com_Print(common, "FS_Startup: invalid resource directory");
         return false;
     }
     Com_Print(common, common->files.root);
-    Com_Print(common, "Com_FSInit: root configured; no files read or validated yet");
+    Com_Print(common, "----- FS_Startup done -----");
     if (!Com_CvarRegister(&common->cvars, "volume", "0.15", COM_CVAR_ARCHIVE)) {
-        Com_Print(common, "Com_CvarRegister: failed (volume)");
+        Com_Print(common, "Cvar_Get: couldn't register volume");
         return false;
     }
-    Com_Print(common, "Com_CvarRegister: volume=0.15 (archived default)");
+    Com_Print(common, "volume \"0.15\"");
     if (!Com_CvarRegister(&common->cvars, "fs_game", "", COM_CVAR_ARCHIVE)) {
-        Com_Print(common, "Com_CvarRegister: failed (fs_game)");
+        Com_Print(common, "Cvar_Get: couldn't register fs_game");
         return false;
     }
-    Com_Print(common, "Com_CvarRegister: fs_game empty (vanilla: base pack only)");
+    Com_Print(common, "fs_game \"\"");
     if (!Com_CvarRegister(&common->cvars, "com_expansionPak", "1", COM_CVAR_ARCHIVE)) {
-        Com_Print(common, "Com_CvarRegister: failed (com_expansionPak)");
+        Com_Print(common, "Cvar_Get: couldn't register com_expansionPak");
         return false;
     }
     /* r_nativeWorld: native world rendering mode (2 draws native meshes and skies directly; 0/1 kept for test runneres). */
     if (!Com_CvarRegister(&common->cvars, "r_nativeWorld", "2", COM_CVAR_ARCHIVE)) {
-        Com_Print(common, "Com_CvarRegister: failed (r_nativeWorld)");
+        Com_Print(common, "Cvar_Get: couldn't register r_nativeWorld");
         return false;
     }
     /* r_nativeGlyph: native text glyph rendering mode (2 draws native cached font glyphs directly). */
     if (!Com_CvarRegister(&common->cvars, "r_nativeGlyph", "2", COM_CVAR_NONE)) {
-        Com_Print(common, "Com_CvarRegister: failed (r_nativeGlyph)");
+        Com_Print(common, "Cvar_Get: couldn't register r_nativeGlyph");
         return false;
     }
-    if (!Com_CommandRegisterHelp(&common->commands, "echo", "echo <text>: print each argument", echo_command, common) ||
-        !Com_CommandRegisterHelp(&common->commands, "set", "set <cvar> <value>: change a variable", set_command,
+    if (!Com_CommandRegisterHelp(&common->commands, "echo", "echo <text> : print text to the console", echo_command, common) ||
+        !Com_CommandRegisterHelp(&common->commands, "set", "set <variable> <value> : set a variable", set_command,
                                  common) ||
-        !Com_CommandRegisterHelp(&common->commands, "seta", "seta <cvar> <value>: change a variable and archive it",
+        !Com_CommandRegisterHelp(&common->commands, "seta", "seta <variable> <value> : set a variable and archive it",
                                  seta_command, common) ||
-        !Com_CommandRegisterHelp(&common->commands, "exec", "exec <file>: run the commands of a config file",
+        !Com_CommandRegisterHelp(&common->commands, "exec", "exec <filename> : execute a config file",
                                  exec_command, common) ||
-        !Com_CommandRegisterHelp(&common->commands, "writeconfig", "writeconfig <file>: save the archived variables",
+        !Com_CommandRegisterHelp(&common->commands, "writeconfig", "writeconfig <filename> : write archived variables to a config file",
                                  writeconfig_command, common) ||
-        !Com_CommandRegisterHelp(&common->commands, "quit", "quit: save the archived settings and exit",
+        !Com_CommandRegisterHelp(&common->commands, "quit", "quit : write the config and exit",
                                  quit_command, common)) {
-        Com_Print(common, "Com_CommandRegister: failed (echo/set/seta/exec/writeconfig/quit)");
+        Com_Print(common, "Cmd_AddCommand: couldn't register the base commands");
         return false;
     }
-    Com_Print(common, "Com_CommandRegister: echo, set, seta, exec, writeconfig, quit registered");
+    Com_Print(common, "6 base commands registered");
     /* Quake III start order: the shipped defaults, then the user's archived config, then autoexec. */
     const char *startup_defaults = embedded_defaults ? embedded_defaults : "exec default.cfg";
 #if defined(RAGE_NATIVE_CONFIG_IO)
@@ -160,7 +163,7 @@ bool Com_InitWithDefaults(Com_Context *common, const char *data_directory,
     if (!Com_CommandAppend(&common->commands, startup_defaults) ||
         !Com_CommandAppend(&common->commands, "exec " COM_CONFIG ";exec autoexec.cfg")) {
 #endif
-        Com_Print(common, "Com_CommandAppend: failed (start configs)");
+        Com_Print(common, "Cbuf_AddText: couldn't queue the startup configs");
         return false;
     }
     return true;
@@ -287,11 +290,11 @@ bool Com_Quit(Com_Context *common) {
         return common->quit_saved;
     common->quit_saved = Com_WriteConfig(common, COM_CONFIG);
 #if defined(RAGE_NATIVE_CONFIG_IO)
-    Com_Print(common, common->quit_saved ? "quit: archived settings saved to " RAGE_SETTINGS_FILE
-                                        : "quit: failed to write " RAGE_SETTINGS_FILE);
+    Com_Print(common, common->quit_saved ? "Writing " RAGE_SETTINGS_FILE
+                                        : "Couldn't write " RAGE_SETTINGS_FILE ".");
 #else
-    Com_Print(common, common->quit_saved ? "quit: archived settings saved to " COM_CONFIG
-                                        : "quit: failed to write " COM_CONFIG);
+    Com_Print(common, common->quit_saved ? "Writing " COM_CONFIG
+                                        : "Couldn't write " COM_CONFIG ".");
 #endif
     common->running = false;
     Com_CommandClear(&common->commands);

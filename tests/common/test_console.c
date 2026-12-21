@@ -127,14 +127,15 @@ static void running(void) {
     submit("say a;say b");
     Test_Check(!strcmp(said, "b"), "a semicolon runs both");
     submit("nonsense now");
-    Test_Check(!strcmp(last_output(), "unknown command \"nonsense\""), "an unknown command is said");
+    Test_Check(!strcmp(last_output(), "Unknown command \"nonsense\""), "an unknown command is said");
     submit("con_scrollback");
-    Test_Check(!strcmp(last_output(), "con_scrollback is \"4096\""), "a variable's name shows it");
+    Test_Check(!strcmp(last_output(), "\"con_scrollback\" is \"4096\""), "a variable's name shows it");
     submit("con_scrollback 100");
-    Test_Check(!strcmp(last_output(), "con_scrollback is now \"100\""), "a variable's name and value sets it");
+    Test_Check(!strcmp(last_output(), "]con_scrollback 100") && !strcmp(Com_CvarFind(&common.cvars, "con_scrollback")->value, "100"),
+               "a variable's name and value sets it without comment");
     submit("con_scrollback 4096");
     submit("con_scrollback 1 2");
-    Test_Check(strstr(last_output(), "expected one writable value"), "too many values are refused");
+    Test_Check(!strcmp(last_output(), "usage: con_scrollback [value]"), "too many values print the usage");
 }
 
 static void history(void) {
@@ -167,7 +168,7 @@ static void history(void) {
 
 static void completion(void) {
     Test_Check(Com_CommandRegister(&common.commands, "map", nop_command, NULL) &&
-                   Com_CommandRegisterHelp(&common.commands, "matchspec", "matchspec: print the seed", nop_command, NULL) &&
+                   Com_CommandRegisterHelp(&common.commands, "matchspec", "matchspec : print the seed", nop_command, NULL) &&
                    Com_CommandRegister(&common.commands, "mode", nop_command, NULL) &&
                    Com_CommandRegister(&common.commands, "players", nop_command, NULL) &&
                    Com_CvarRegister(&common.cvars, "r_fpsx", "1", COM_CVAR_NONE),
@@ -179,8 +180,8 @@ static void completion(void) {
     key(N64C_CONSOLE_KEY_CLEAR_LINE);
     type("ma");
     key(N64C_CONSOLE_KEY_TAB);
-    Test_Check(!strcmp(n64c_console_input(), "ma") && has_output("  map") &&
-                   has_output("  matchspec  matchspec: print the seed"),
+    Test_Check(!strcmp(n64c_console_input(), "ma") && has_output("map") &&
+                   has_output("matchspec : print the seed"),
                "matches that share only what is typed are listed, with their help");
     type("t");
     key(N64C_CONSOLE_KEY_TAB);
@@ -188,7 +189,7 @@ static void completion(void) {
     key(N64C_CONSOLE_KEY_CLEAR_LINE);
     type("m");
     key(N64C_CONSOLE_KEY_TAB);
-    Test_Check(!strcmp(n64c_console_input(), "m") && has_output("  mode"), "m lists map, matchspec and mode");
+    Test_Check(!strcmp(n64c_console_input(), "m") && has_output("mode"), "m lists map, matchspec and mode");
     key(N64C_CONSOLE_KEY_CLEAR_LINE);
     type("r_fp");
     key(N64C_CONSOLE_KEY_TAB);
@@ -207,15 +208,16 @@ static void completion(void) {
     Test_Check(!strcmp(n64c_console_input(), "players rest"), "completion inside the line keeps what follows");
     key(N64C_CONSOLE_KEY_CLEAR_LINE);
     submit("cmdlist ma");
-    Test_Check(has_output("2 commands") && has_output("  matchspec  matchspec: print the seed"), "cmdlist lists with help");
+    Test_Check(has_output("2 commands") && has_output("matchspec : print the seed"), "cmdlist lists with help");
+    Test_Check(!strcmp(last_output(), "2 commands"), "cmdlist ends with the count");
     submit("help matchspec");
-    Test_Check(!strcmp(last_output(), "matchspec: matchspec: print the seed"), "help shows help for a command");
+    Test_Check(!strcmp(last_output(), "matchspec : print the seed"), "help shows help for a command");
     submit("help r_fpsx");
-    Test_Check(strstr(last_output(), "is a variable"), "help knows a variable");
+    Test_Check(!strcmp(last_output(), "\"r_fpsx\" is \"1\""), "help shows a variable");
     submit("help nothing");
-    Test_Check(strstr(last_output(), "no command or variable"), "help knows what it does not know");
+    Test_Check(!strcmp(last_output(), "Unknown command \"nothing\""), "help knows what it does not know");
     submit("help");
-    Test_Check(strstr(last_output(), "cmdlist"), "bare help points to cmdlist");
+    Test_Check(!strcmp(last_output(), "usage: help <command>"), "bare help prints its usage");
 }
 
 static void scrolling(void) {

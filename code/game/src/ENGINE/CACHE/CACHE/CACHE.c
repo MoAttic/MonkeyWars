@@ -268,25 +268,8 @@ found:
     }
 }
 
-/* The counts a native task step has read, by resource key. The prefetch of a restartable decoder fills it, and the build that
-   follows it in the step finds the count here, so neither waits for the four byte header. */
-static s32 s_wordCountKeys[256];
-static s32 s_wordCountSizes[256];
-static s32 s_wordCountKnown[256];
-static s32 Cache_WordCountMemoFind(s32 key, s32 *size) {
-    const u32 slot = (u32)key & 255;
-    if (s_wordCountKnown[slot] && s_wordCountKeys[slot] == key) {
-        *size = s_wordCountSizes[slot];
-        return 1;
-    }
-    return 0;
-}
-static void Cache_WordCountMemoPut(s32 key, s32 size) {
-    const u32 slot = (u32)key & 255;
-    s_wordCountKnown[slot] = 1;
-    s_wordCountKeys[slot] = key;
-    s_wordCountSizes[slot] = size;
-}
+extern struct CartridgeReadWorker g_cartridgeReadWorker;
+extern void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *, u32, s32, void *);
 
 void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, s32 resourceKey, void *loadTag, s32 direct) {
     extern OSMesgQueue g_resourceHeapLockQueue;
@@ -295,12 +278,13 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
     s32 counter;
     s32 counter2;
 
-    /* A step that can be run again remembers the count it read, because the four byte header it reads is released
-       completely and so is never found resident on the next run. */
-    int counted = Sys_TaskActive() && Cache_WordCountMemoFind(resourceKey, &size);
-    resource = counted ? (void **)1 : Cache_RequestResource(0, resourceKey, resourceKey, 4, 0, 0, 0, &s_headerText, direct);
-    if (resource != 0) {
-        if (!counted) {
+    /* A native step reads the count synchronously. A separate cached probe competes
+       with the full resource for the same key when the decoder restarts. */
+    if (Sys_TaskActive()) {
+        Cartridge_ReadChunksAndWait(&g_cartridgeReadWorker, resourceKey, sizeof(size), &size);
+    } else {
+        resource = Cache_RequestResource(0, resourceKey, resourceKey, 4, 0, 0, 0, &s_headerText, direct);
+        if (resource == 0) return 0;
 #if __SIZEOF_POINTER__ > 4
         size = *(s32 *)GUEST_GET(*(N64cGuestPtr *)resource, void *);
 #else
@@ -308,7 +292,6 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
         size = **(s32 **)resource;
 #endif
 #line 271
-        if (Sys_TaskActive()) Cache_WordCountMemoPut(resourceKey, size);
         counter = g_resourceHeapLockUsers + 1;
         g_resourceHeapLockUsers = counter;
         if (counter != 1) {
@@ -322,19 +305,18 @@ void **Cache_RequestWordCountedResource(s32 unusedCache, void **resourceHandle, 
             osSendMesg(&g_resourceHeapLockQueue, 0, 1);
         } else {
         }
-        }
-        resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7,
-                                 0, 0, 0, loadTag, direct);
-        if (resource != 0) {
+    }
+    resource = Cache_RequestResource(0, resourceKey, resourceKey, ((size * 4) + 15) & ~7,
+                             0, 0, 0, loadTag, direct);
+    if (resource != 0) {
 #if __SIZEOF_POINTER__ > 4
-            *resourceHandle = GUEST_GET(*(N64cGuestPtr *)resource, void *);
+        *resourceHandle = GUEST_GET(*(N64cGuestPtr *)resource, void *);
 #else
 #line 293
-            *resourceHandle = *resource;
+        *resourceHandle = *resource;
 #endif
 #line 294
-            return resource;
-        }
+        return resource;
     }
     return 0;
 }

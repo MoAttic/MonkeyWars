@@ -12,7 +12,7 @@
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
-#include "data/S_AdpcmVectors.inc"
+#include "data/s_adpcm_vectors.inc"
 
 static int same(const int16_t *a, const int16_t *b, size_t n, const char *what, uint32_t id)
 {

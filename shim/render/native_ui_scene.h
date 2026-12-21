@@ -3,6 +3,7 @@
 #define N64C_NATIVE_UI_SCENE_H
 
 #include "native_ui_text.h"
+#include "ui/mwui_input.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,6 +38,15 @@ enum { N64C_UI_SCENE_MAX_BOXES = 64 };
 /* Sets the scene, replacing any. False for a scene with no tree, theme, skin source or words, or a design size of zero. */
 bool n64c_native_ui_scene_set(const N64cUiScene *scene);
 void n64c_native_ui_scene_clear(void);
+
+/* Applies one menu input (a direction, accept, back or the pointer at (x, y) in target pixels) to the scene now up and
+ * answers the action in *out. The engine keeps the focus: it starts at the scene's focus_id, or at the first focusable
+ * box when that is 0, and it is what the next frame draws as focused. The tree is solved for the target of the last
+ * frame emitted, or the scene's design size before one. False when no scene is up or its tree does not solve. */
+bool n64c_native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out);
+
+/* The id of the focused button or slider of the scene now up, 0 for none. */
+int n64c_native_ui_scene_focus(void);
 
 /* Sets the open fractions of the animated scene now up. Nothing when no scene is up or it is not animated. */
 void n64c_native_ui_scene_set_open(float open_x, float open_y);

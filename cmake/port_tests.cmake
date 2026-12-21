@@ -26,6 +26,16 @@ if(BUILD_TESTING AND NOT TARGET mwui_test_menu)
     add_test(NAME mwui_menu COMMAND mwui_test_menu)
     set_tests_properties(mwui_menu PROPERTIES TIMEOUT 10 LABELS "unit;install")
 endif()
+# The input of the declarative menu (focus, accept, back, slider turns and the pointer), pure C with nothing to link.
+if(BUILD_TESTING AND NOT TARGET mwui_test_input)
+    add_executable(mwui_test_input tests/test_mwui_input.c code/ui/mwui_input.c code/ui/mwui_menu.c code/ui/mwui_theme.c
+        code/ui/ninepatch.c)
+    target_include_directories(mwui_test_input PRIVATE code code/ui tests)
+    target_link_libraries(mwui_test_input PRIVATE m)
+    target_compile_options(mwui_test_input PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+    add_test(NAME mwui_input COMMAND mwui_test_input)
+    set_tests_properties(mwui_input PROPERTIES TIMEOUT 10 LABELS "unit;install")
+endif()
 # The menu lifecycle of the declarative menu (open, close, sweep and handoff), pure C with nothing to link.
 if(BUILD_TESTING AND NOT TARGET mwui_test_transition)
     add_executable(mwui_test_transition tests/test_mwui_transition.c code/ui/mwui_transition.c)

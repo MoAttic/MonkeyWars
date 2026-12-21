@@ -9,6 +9,34 @@
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static N64cUiScene g_scene;
 static bool g_have;
+static MwuiNav g_nav;            /* the focus of the scene, moved by n64c_native_ui_scene_input */
+static float g_target_w, g_target_h; /* the target of the last emit, which the input solves the tree for */
+
+/* Solves the scene for a target: centred at the one scale that fits its design size, at the open fractions an animated
+ * scene has. Answers 1 for a solved tree, 0 for an animated scene with no extent and -1 for a tree that does not solve. */
+static int solve_scene(const N64cUiScene *scene, float target_w, float target_h, MwuiBox *boxes, int *count,
+                       float *scale_out, bool *words_up) {
+    const float scale = fminf(target_w / scene->design_w, target_h / scene->design_h);
+    float w, h;
+    if (!mwui_measure(scene->root, scene->theme, scale, &w, &h))
+        return -1;
+    *words_up = true;
+    if (scene->animated) {
+        if (!(scene->open_x > 0.0f) || !(scene->open_y > 0.0f))
+            return 0;
+        w *= scene->open_x;
+        h *= scene->open_y;
+        *words_up = scene->open_x >= 1.0f && scene->open_y >= 1.0f;
+    }
+    const float x = (target_w - w) * 0.5f, y = (target_h - h) * 0.5f;
+    const int n = mwui_layout(scene->root, scene->theme, (MwuiRect){x, y, x + w, y + h}, scale, boxes,
+                              N64C_UI_SCENE_MAX_BOXES);
+    if (n < 0)
+        return -1;
+    *count = n;
+    *scale_out = scale;
+    return 1;
+}
 
 bool n64c_native_ui_scene_set(const N64cUiScene *scene) {
     if (!scene || !scene->root || !scene->theme || !scene->skin_pixels || !scene->text || !(scene->design_w > 0.0f) ||
@@ -17,6 +45,9 @@ bool n64c_native_ui_scene_set(const N64cUiScene *scene) {
     pthread_mutex_lock(&g_lock);
     g_scene = *scene;
     g_have = true;
+    g_nav.focus = scene->focus_id;
+    g_target_w = scene->design_w;
+    g_target_h = scene->design_h;
     pthread_mutex_unlock(&g_lock);
     return true;
 }
@@ -25,7 +56,36 @@ void n64c_native_ui_scene_clear(void) {
     pthread_mutex_lock(&g_lock);
     g_have = false;
     memset(&g_scene, 0, sizeof g_scene);
+    g_nav.focus = 0;
     pthread_mutex_unlock(&g_lock);
+}
+
+bool n64c_native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out) {
+    MwuiAction none = {MWUI_ACT_NONE, 0, 0};
+    if (out)
+        *out = none;
+    pthread_mutex_lock(&g_lock);
+    MwuiBox boxes[N64C_UI_SCENE_MAX_BOXES];
+    int n = 0;
+    float scale = 0.0f;
+    bool words_up = true;
+    const bool ok = g_have && solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up) == 1;
+    if (ok) {
+        if (g_nav.focus == 0)
+            mwui_nav_init(&g_nav, boxes, n);
+        const MwuiAction action = mwui_nav_input(&g_nav, boxes, n, input, x, y);
+        if (out)
+            *out = action;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return ok;
+}
+
+int n64c_native_ui_scene_focus(void) {
+    pthread_mutex_lock(&g_lock);
+    const int focus = g_have ? g_nav.focus : 0;
+    pthread_mutex_unlock(&g_lock);
+    return focus;
 }
 
 void n64c_native_ui_scene_set_open(float open_x, float open_y) {
@@ -122,6 +182,9 @@ bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float targ
     pthread_mutex_lock(&g_lock);
     const bool have = g_have;
     scene = g_scene;
+    scene.focus_id = g_nav.focus; /* the engine's own focus, which the input moves */
+    g_target_w = target_w;
+    g_target_h = target_h;
     pthread_mutex_unlock(&g_lock);
     if (!have)
         return true;
@@ -132,24 +195,15 @@ bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float targ
         memset(draw->built, 0, sizeof draw->built);
     }
     draw->scene = &scene;
-    const float scale = fminf(target_w / scene.design_w, target_h / scene.design_h);
-    float w, h;
     MwuiBox boxes[N64C_UI_SCENE_MAX_BOXES];
-    if (!mwui_measure(scene.root, scene.theme, scale, &w, &h))
-        return false;
+    int n = 0;
+    float scale = 0.0f;
     bool words_up = true;
-    if (scene.animated) {
-        if (!(scene.open_x > 0.0f) || !(scene.open_y > 0.0f))
-            return true; /* the panel has no extent yet or any more: nothing to draw */
-        w *= scene.open_x;
-        h *= scene.open_y;
-        words_up = scene.open_x >= 1.0f && scene.open_y >= 1.0f;
-    }
-    const float x = (target_w - w) * 0.5f, y = (target_h - h) * 0.5f;
-    const int n = mwui_layout(scene.root, scene.theme, (MwuiRect){x, y, x + w, y + h}, scale, boxes,
-                              N64C_UI_SCENE_MAX_BOXES);
-    if (n < 0)
+    const int solved = solve_scene(&scene, target_w, target_h, boxes, &n, &scale, &words_up);
+    if (solved < 0)
         return false;
+    if (solved == 0)
+        return true; /* the panel has no extent yet or any more: nothing to draw */
     int skins_skipped = 0;
     bool ok = n64c_native_ui_mesh_emit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
                                        draw, sink, user, &skins_skipped);

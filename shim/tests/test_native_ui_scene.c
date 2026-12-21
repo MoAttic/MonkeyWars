@@ -270,6 +270,38 @@ static void scene(void) {
     t = fresh();
     check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws == 1 + 6 + 2,
           "a scene that is not animated ignores the open fractions");
+    /* The input bridge: a two button question driven by directions, accept, back and the pointer. */
+    static const MwuiNode answers[] = {{.kind = MWUI_BUTTON, .id = 986, .text_key = "notice.line0"},
+                                       {.kind = MWUI_BUTTON, .id = 987, .text_key = "notice.line1"}};
+    static const MwuiNode question = {.kind = MWUI_PANEL, MWUI_CHILDREN(answers)};
+    MwuiAction action;
+    n64c_native_ui_scene_clear();
+    check(!n64c_native_ui_scene_input(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_NONE &&
+              n64c_native_ui_scene_focus() == 0,
+          "with no scene up an input is refused and nothing has focus");
+    N64cUiScene ask = good;
+    ask.root = &question;
+    check(n64c_native_ui_scene_set(&ask), "a question scene is set");
+    check(n64c_native_ui_scene_input(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 986 &&
+              n64c_native_ui_scene_focus() == 986,
+          "the first input finds the first button focused");
+    check(n64c_native_ui_scene_input(MWUI_IN_DOWN, 0, 0, &action) && action.kind == MWUI_ACT_FOCUS && action.id == 987 &&
+              n64c_native_ui_scene_focus() == 987,
+          "down moves the engine's focus to the second button");
+    t = fresh();
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &t, &skipped) && t.draws >= 3,
+          "the next frame draws the panel, the focused button's skin and the words");
+    check(n64c_native_ui_scene_input(MWUI_IN_BACK, 0, 0, &action) && action.kind == MWUI_ACT_BACK, "back is answered");
+    float px = 1.0f, py = 1.0f;
+    check(n64c_native_ui_scene_input(MWUI_IN_POINTER_PRESS, px, py, &action) && action.kind == MWUI_ACT_NONE,
+          "a press away from every button does nothing");
+    N64cUiScene hidden = ask;
+    hidden.animated = true;
+    hidden.open_x = 0.0f;
+    hidden.open_y = 0.05f;
+    n64c_native_ui_scene_set(&hidden);
+    check(!n64c_native_ui_scene_input(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
+          "a panel with no extent takes no input");
     n64c_native_ui_scene_clear();
     t = fresh();
     check(n64c_native_ui_scene_emit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && !n64c_native_ui_scene_active(),

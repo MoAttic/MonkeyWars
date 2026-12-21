@@ -8,7 +8,6 @@
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
 #include "COMMON/CHANNEL.H"
-#include "PORT/NATIVE_OPTIONS.H"
 
 extern float g_frameElapsedTime;
 
@@ -187,14 +186,6 @@ void Player_UpdateFlyMode(void *player, void *bodyActor) {
    every other player (AI/PLAYER_UPDATEPLAYERCAMERA). */
 extern f32 Player_TurnForAnimation(SharedPlayer *player, f32 heading);
 
-/* Reports whether the arena intro flyover (Cinema_IsSequenceActive) holds the players idle. The N64 froze only their
-   movement while the camera flew, so a held stick or a bot's walk still ran the walk animation in place. The option
-   g_flyoverRun (NativeOptions_FlyoverRun) brings that back; by default the players stand. */
-extern s32 Cinema_IsSequenceActive(void);
-s32 Player_FlyoverHoldsIdle(void) {
-    return Cinema_IsSequenceActive() != 0 && NativeOptions_FlyoverRun() == 0;
-}
-
 void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingState *body) {
     f32 heading;
     s32 crouching;
@@ -212,7 +203,7 @@ void Player_UpdateStandingState(SharedPlayer *player, BodyPlayerUpdateStandingSt
     heading = Player_TurnForAnimation(player, heading);    if (try_jump(player, body)) {
         return;
     }
-    if (!Player_FlyoverHoldsIdle() && (player->views5E8.view6A4_42.strafe != 0.0f || (player->views5E8.view7E8_106.zoomed != 2 && player->views5E8.view6A8_44.lift != 0.0f))) {
+    if (player->views5E8.view6A4_42.strafe != 0.0f || (player->views5E8.view7E8_106.zoomed != 2 && player->views5E8.view6A8_44.lift != 0.0f)) {
         Player_SetPlayerState(player, body, 3);
     }
     animate = 1;

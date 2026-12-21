@@ -266,5 +266,4 @@ struct Field_u16_14;
 int Node_CompareRecordShortValues(struct Field_u16_14 *, struct Field_u16_14 *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

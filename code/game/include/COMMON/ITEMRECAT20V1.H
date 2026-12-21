@@ -727,7 +727,6 @@ struct Vec3Words {
 struct PlayerViewModeView;
 typedef struct PlayerViewModeView PlayerViewModeView;
 
-extern int g_resourceHeapLockUsers;
 
 
 struct StateFlags;
@@ -2740,5 +2739,4 @@ struct MenuCreationOwnerView;
 typedef struct MenuCreationOwnerView MenuCreationOwnerView;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

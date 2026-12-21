@@ -167,5 +167,4 @@ extern void Playerai_ApplyProjectileStatus(void *playerObject, void *unused1, s3
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

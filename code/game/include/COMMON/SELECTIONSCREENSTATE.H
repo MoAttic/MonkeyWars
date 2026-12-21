@@ -149,5 +149,4 @@ extern void Menu_ShowPlayerCharacterSelection(s32);
 extern void Tsmos_DeactivateControllerState(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

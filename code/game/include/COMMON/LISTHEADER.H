@@ -190,5 +190,4 @@ extern CVector3 g_particleZeroVector;
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

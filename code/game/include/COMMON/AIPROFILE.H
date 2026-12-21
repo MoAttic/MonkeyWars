@@ -448,5 +448,4 @@ typedef struct WorldPlayerHeadView WorldPlayerHeadView;
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

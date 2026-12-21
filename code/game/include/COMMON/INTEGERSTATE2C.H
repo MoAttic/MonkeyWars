@@ -244,5 +244,4 @@ typedef struct AiConfig {
 } AiConfig;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

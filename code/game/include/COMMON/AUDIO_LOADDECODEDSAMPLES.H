@@ -160,5 +160,4 @@ extern DecodeBlock g_audioDecodeBlock[]; /* Audio_DecodeFrame block list, ends a
 extern u16 g_audioDecodeScaleTable[16];        /* Audio_DecodeFrame per-coefficient history */
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

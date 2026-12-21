@@ -34,7 +34,6 @@ extern void Seqplayer_HandleSequenceMidiEvent(ALSeqPlayer *, ALEvent *);        
 extern int alSeqGetTicks(struct ALSeq_s *sequence);                             /* alSeqGetTicks */
 extern void alSeqSetLoc(struct ALSeq_s *, ALSeqMarker *);             /* alSeqSetLoc */
 extern void alEvtqPostEvent(ALEventQueue *, ALEvent *, ALMicroTime);  /* alEvtqPostEvent */
-                /* n64c_assert */
 
 static inline void postNextSeqEvent(struct ALSequencePlayer *seqp)
 {

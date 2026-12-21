@@ -383,5 +383,4 @@ typedef struct {
 void Particle_SteerToward(AccelSteeringObj *, AccelSteeringVec *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

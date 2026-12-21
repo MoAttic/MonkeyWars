@@ -46,14 +46,10 @@ extern int g_sessionUpdateCount;
 
 #include "COMMON/RENDERCOUNTERS.H"
 
-extern OSMesg g_gameSchedulerMessages[];
 
 extern void * g_displayListCursor;
-extern s32 g_schedulerThreadPriority;
 extern u32 g_renderFrameBufferCount;
 extern void *g_colorImageBuffers[];
-extern void Sched_InitializeSchedulerThread(Panel *, s32, s32, s32, u8);
-#include "COMMON/SCHEDULER_OPERATIONS.H"
 extern void R_MtxIdent(s32 *);
 extern void Items_ResetGameOptions(void *);
 
@@ -69,7 +65,6 @@ typedef struct FrameCallback {
 #line 75
 } FrameCallback;
 extern FrameCallback g_sessionDrawHandlers[];
-extern u64 osGetTime(void);
 extern s32 Cinema_GetSequenceRequest(void);
 extern u32 Cinema_GetPlaybackPauseState(void);
 extern s32 Menu_CountLiveNodes(Node_Pak_CountLiveNodes **);
@@ -101,5 +96,4 @@ extern void SelectSpawnAfterCredits(void *session, s32 selectionValues);
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

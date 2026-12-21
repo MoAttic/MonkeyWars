@@ -144,5 +144,4 @@ typedef struct PakSavePacketView PakSavePacketView;
 extern void PAKInterface_LoadAllLinkedProfiles(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

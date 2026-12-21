@@ -13,15 +13,11 @@ extern void rw_audio_csp_set_seq(void *, void *);
 #include "COMMON/LISTNODE.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/VECTOR4F.H"
-#include "n64c_guest_al.h"
 #include "TEXTURE/SOUND_UPDATEAUDIOCONTEXT.H"
 #include "TYPES.H"
-#include "n64c_guest_al.h"
 #include "COMMON/STATERECAT34.H"
-#include "n64c_guest_al.h"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/COMPRESSED_SEQUENCE_AND_EVENT_VIEWS.H"
-#include "n64c_guest_al.h"
 extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
 extern f32 Menu_ExpandFloatHighWord(int);
 static inline f32 fade_rate(Track *track,f32 time,f32 rate) {track->fadeDuration=time;return (f32)track->fadeStartVolume/(time*rate);}
@@ -85,20 +81,8 @@ void Audio_UpdateMusicPlayback(Track *queue) {
             sectionIndex = sortedValueResult;
             if (sectionIndex != -1) {
                 sectionIndex *= 2;
-                /* The audio worker runs this as a native task step, which has no thread a TLB miss could stop. A pack page the
-                 * pager has not mapped is asked for and the read waits for the next step. Nothing is changed before this. */
-                if (!Sys_TaskPagesReady(((void *)(sequenceContext->sequenceIndex)),
-                                                  (2ul + 2ul * (unsigned long)sequenceContext->sequenceCount) * 4ul)) {
-                    g_audioMusicRerun = 1;
-                    return;
-                }
                 sequenceData = GetPackSection(((void *)(((struct GameAudioContext *)(queue->context))->sequenceIndex)), sectionIndex | 1);
                 sequenceInfo = GetPackSection(((void *)(((struct GameAudioContext *)(queue->context))->sequenceIndex)), sectionIndex);
-#line 82
-                if (!Sys_TaskPagesReady(sequenceInfo, sizeof *sequenceInfo)) {
-                    g_audioMusicRerun = 1;
-                    return;
-                }
                 queue->baseVolume = (s32) sequenceInfo->baseVolume;
                 sequenceFadeDuration = Menu_ExpandFloatHighWord(sequenceInfo->durationHighWord);
                 queue->fadeDuration = sequenceFadeDuration;

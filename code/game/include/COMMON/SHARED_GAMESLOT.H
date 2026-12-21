@@ -80,5 +80,4 @@ extern struct Shared_Game g_gameSettings;
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

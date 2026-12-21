@@ -12,7 +12,7 @@
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "SCENE/CACHE_RUNCOMPACTIONPASSES.H"
-#include "core/n64c_frame_timing.h"
+#include "PORT/GAME_LOOP.H"
 #line 15
 
 
@@ -71,7 +71,7 @@ void UpdateFrameTiming(GameSession *world) {
     u64 elapsedUnits;
     u64 unusedTimingTicks19;
 
-    nowTicks = osGetTime();
+    nowTicks = Game_ClockTicks();
     elapsedUnits = __udivdi3((nowTicks-g_previousFrameSystemTime)<<6,3000);
 #if defined(VERSION_DE)
     scaledFrameTime = (f32)elapsedUnits * g_systemTimeFrameScale * g_systemTimeFrameRateDe;
@@ -104,7 +104,7 @@ block_10:
  if((u32)(world->mode-16)<2 && g_hudReferenceViewportHeight<223) {
  g_frameTimingTicks=averageFour()>1 ? averageFour():2;
  } else {
- g_frameTimingTicks=n64c_cinema_frame_ticks(averageFour());
+ g_frameTimingTicks=averageFour()>1 ? averageFour():2;
 #line 106
  }
  }

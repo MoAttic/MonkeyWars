@@ -33,5 +33,4 @@ extern char Audio_LoadDecodedSamples_Address;
 #include "AUDIO/audio_decodetransformblock.H"
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

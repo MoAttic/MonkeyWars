@@ -59,5 +59,4 @@ extern s32 Menu_GetPreviousScreenOwner(s32);
 extern void Join_UpdateJoinRequestDisplay(s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

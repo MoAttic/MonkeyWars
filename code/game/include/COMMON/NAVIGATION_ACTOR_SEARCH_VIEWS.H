@@ -16,7 +16,6 @@
 #include "COMMON/GROUP.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/MANAGER.H"
-#include "COMMON/CARTRIDGEREADWORKER.H"
 #include "COMMON/OBJRECAT4V6.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
 #include "COMMON/LIGHTDATA.H"
@@ -157,5 +156,4 @@ typedef struct WeaponSelectionDefinition {
 } WeaponSelectionDefinition;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

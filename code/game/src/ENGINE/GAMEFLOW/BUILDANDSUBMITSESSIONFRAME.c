@@ -26,12 +26,12 @@ extern u32 osVirtualToPhysical(void *);
 #include "CAMERA/CCINEMA_UPDATESEQUENCE.H"
 #include "FRONTEND/SCREEN_VIDEO_MODE.H"
 #include "RENDER/GAMEFLOW.H"
+#include "PORT/GAME_LOOP.H"
 #include "RENDER/BUILDANDSUBMITSESSIONFRAME.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "SYSTEM/TEXTLOAD_RESETTEXTURECACHE.H"
 #include "SYSTEM/DEFS_TOGGLESAVEDFLAG.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "renderer/r_interp.h"
 #include "renderer/r_texrect.h"
@@ -41,7 +41,6 @@ extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *);
 extern void DrawColorRectangle(void *, u8 *, s32,s32,s32,s32);
 extern void Onscrn_DrawHostOverlay(f32 screenWidth, f32 screenHeight);
 extern void ClearDepthRect(void *, s32,s32,s32,s32,s32);
-extern void SubmitFrameTasks(Display *,Frame *);
 static __inline__ s32 hasFadeMode(u8 *mode) { return *mode != 0; }
 void BuildAndSubmitSessionFrame(GameSession *world) {
     u8 color[4];
@@ -62,7 +61,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     u64 startTime;
     u8 fadeMode;
 
-    start = osGetTime();
+    start = Game_ClockTicks();
     R_InterpGlobalBeginTick();
     previousMode = (u32) start;
     startTime = start;
@@ -74,7 +73,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     Geometry_InitializeModelRenderState();
     BeginFrameDisplayList(world);
     /* The frame names the tick it is built on: the host may present it on a later tick. */
-    R_QueueFrameTarget(osVirtualToPhysical(((Frame *)g_currentTaskFrame)->colorImage),
+    R_QueueFrameTarget((uint32_t)(((Frame *)g_currentTaskFrame) - g_gameSession.ring.frames) + 1u,
                        R_InterpTick(R_InterpGlobal()), (uint16_t)g_hudReferenceViewportWidth,
                        (uint16_t)g_hudReferenceViewportHeight);
     Defs_ToggleSavedFlag();
@@ -115,15 +114,14 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     }
     Onscrn_DrawHostOverlay((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
     ((Frame *)(g_currentTaskFrame))->ticks = (s32) g_frameTimingTicks;
-    end = osGetTime();
+    end = Game_ClockTicks();
     duration = ((end - startTime) << 6) / 3;
     elapsed = (f32)duration;
     rwFrameBuildSeconds = elapsed * g_frameBuildTickScale;
     if (Cache_FinishResourceSlot() != 0) {
-        SubmitFrameTasks(&world->ring, ((Frame *)(g_currentTaskFrame)));
+        Game_FrameBuilt(&world->ring, ((Frame *)(g_currentTaskFrame)));
     } else {
-        osSendMesg(&g_gameSchedulerMessageQueue, ((OSMesg)(&((Frame *)(g_currentTaskFrame))->done)), 1);
-#line 128
+        Game_FrameSkipped();
     }
     if (hasFadeMode(&world->phase)) {
         speed = g_sessionFrameFadeRate;

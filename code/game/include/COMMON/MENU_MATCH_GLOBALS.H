@@ -36,5 +36,4 @@ typedef struct MenuMatchGlobals {
 extern MenuMatchGlobals g_frontendScreenStatus;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

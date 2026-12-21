@@ -69,5 +69,4 @@ typedef struct SoundPlayerWordParameterEvent SoundPlayerWordParameterEvent;
 extern const f32 g_soundPlayerMinimumPitch;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

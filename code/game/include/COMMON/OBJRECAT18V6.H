@@ -295,5 +295,4 @@ struct ToggleMenuPlayerInputView;
 typedef struct ToggleMenuPlayerInputView ToggleMenuPlayerInputView;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

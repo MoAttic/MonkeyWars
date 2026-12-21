@@ -21,5 +21,4 @@ typedef struct OSScTask_s {
 } OSScTask_s;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

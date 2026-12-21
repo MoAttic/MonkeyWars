@@ -158,5 +158,4 @@ static inline s32 strideSound(s32 index) {
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -118,5 +118,4 @@ extern void *g_resourceHashBuckets;
 extern s32 g_resourceHashInitialized;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

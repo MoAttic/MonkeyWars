@@ -141,5 +141,4 @@ enum { RESULTS_RANK_GROUP = 617, RESULTS_SECONDARY_GROUP = 622, RESULTS_MENU_SHI
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

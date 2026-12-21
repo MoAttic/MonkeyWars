@@ -25,5 +25,4 @@ static inline u8 MatchRules_GetFragTagPalette(const Shared_MatchRules *rules)
 /* Match-rule fields from src/Player_DrawHeadsUpDisplay_GameplayReactionRules.c. */
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

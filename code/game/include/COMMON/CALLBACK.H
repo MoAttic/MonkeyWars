@@ -66,5 +66,4 @@ typedef struct StreamBuffer {
 extern void *g_controllerEventState;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

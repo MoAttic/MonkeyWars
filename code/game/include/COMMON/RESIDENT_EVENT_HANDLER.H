@@ -64,5 +64,4 @@ extern ResidentEventHandlerEntry g_trialOptionsEventTable[];
 extern ResidentEventHandlerEntry g_typedWidgetEventTable[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

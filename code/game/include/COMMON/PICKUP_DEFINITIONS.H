@@ -35,5 +35,4 @@ extern PickupSpecialRow g_pickupSpecialDefinitions[3];
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

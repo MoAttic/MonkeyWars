@@ -198,5 +198,4 @@ extern Box g_cameraClipBounds;
 extern s32 Cinema_IsSequenceActive(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -31,5 +31,4 @@ extern void * g_menuToggleRow9EnabledText;
 extern void * g_menuToggleRow9DisabledText;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -180,5 +180,4 @@ extern CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, s
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

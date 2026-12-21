@@ -75,5 +75,4 @@ extern u8 g_multiplayerSavedPlayerNames[];
 extern void Control_SaveControllerSetup(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

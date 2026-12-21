@@ -52,5 +52,4 @@ struct RecordENGCreateNumericWidget {
 extern const char g_numericWidgetValueFormat[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

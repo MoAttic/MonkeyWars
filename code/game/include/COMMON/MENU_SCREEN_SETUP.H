@@ -79,5 +79,4 @@ extern void Frontend_SetPreviewRotationSpeed(struct ModelPreviewRotationSpeedVie
 #line 158
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

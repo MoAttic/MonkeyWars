@@ -102,5 +102,4 @@ typedef struct SampledCurve SampledCurve;
 extern void Control_SetMenuControlFlag(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

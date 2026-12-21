@@ -17,7 +17,6 @@ extern char g_sceneCollisionStorage[];
 #include "TYPES.H"
 #include "COMMON/OSTHREAD_S.H"
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
-#include "n64c_guest_os.h"
 #include "RENDER/STARTSESSIONTHREADS.H"
 #include "ITEMMENU/ITEMMENU.H"
 #include "RESMGR/X_PLUS.H"
@@ -360,11 +359,16 @@ void ItemMenu_ToggleEntry(void *entry, void *menu) {
     (((struct ItemMenuToggleStateView *) ((s8 *) entry))->transitionStep) = -5;
 }
 
-/* Resident storage is initialized by the C runtime before this entry. */
+extern void StartSessionThreads(void);
+
+/**
+ * Game entry. Marks the boot as cold or warm and opens the session. Resident storage is initialized by the C runtime
+ * before this entry.
+ * @return Zero.
+ */
 s32 ItemMenu_RestoreBootMemory(void) {
     g_systemBootMarkerComparison = !g_systemBootMarker;
     g_systemBootMarker = 1;
-    Boot_SystemInitialize();
     StartSessionThreads();
     return 0;
 }

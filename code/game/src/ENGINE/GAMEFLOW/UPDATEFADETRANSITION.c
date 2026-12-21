@@ -18,7 +18,6 @@ extern void DrawColorRectangle(void *unused, s8 *color, s32 left, s32 top,
 
 
 
-extern unsigned int native_fpu_set_control(unsigned int csr);
 
 
 
@@ -89,10 +88,11 @@ int IsModeThirteen(void) {
     return g_gameSession.mode == 13;
 }
 
-void Session_RunGameThread(void) {
-    native_sprintf(g_buildVersionTextBuffer, "%s %s", g_buildDateTimeTextRev1, g_buildDateTimeTextRev1 + 12);
-    native_fpu_set_control(native_fpu_get_control() | 0x400);
-    RunGameLoop(&g_gameSession);
+/**
+ * Writes the build version text shown on the debug overlay.
+ */
+void Game_FormatVersion(void) {
+    Libc_FormatString(g_buildVersionTextBuffer, g_buildVersionFormat, g_buildDateTimeTextRev1, g_buildVersionSuffix);
 }
 
 /** Reset three large-offset fields and mark the record active. */

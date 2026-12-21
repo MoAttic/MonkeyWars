@@ -643,5 +643,4 @@ extern s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMod
 struct WeaponMenuView;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

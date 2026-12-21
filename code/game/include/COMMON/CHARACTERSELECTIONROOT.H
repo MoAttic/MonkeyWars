@@ -139,5 +139,4 @@ extern s32 Menu_CountPendingCharacterSelections(void);
 extern void Menu_RefreshPlayerCharacterVariants(s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

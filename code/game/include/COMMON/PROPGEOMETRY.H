@@ -202,5 +202,4 @@ extern char s_staticObjectResourceTag[];
 extern s32 Geometry_GetViewEffect(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -86,5 +86,4 @@ extern u8 g_fontGlyphLookup[];
 extern u8 g_fontAlternateGlyphLookup[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

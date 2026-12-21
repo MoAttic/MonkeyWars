@@ -21,7 +21,6 @@ struct OsTimerNode {
 #line 18
 };
 
-extern void __osTimerServicesInit(void);
 
 
 
@@ -43,5 +42,4 @@ struct TimerInterruptNode;
 typedef struct TimerInterruptNode TimerInterruptNode;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

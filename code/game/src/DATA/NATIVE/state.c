@@ -12,8 +12,6 @@ char g_systemBootMarker;
 s32 g_systemBootMarkerComparison;
 char g_buildVersionTextBuffer[32];
 u64 g_graphicsTaskYieldBuffer[3072 / sizeof(u64)];
-char g_schedulerThreadStack[8192];
-s32 g_schedulerThreadPriority = 18;
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
 unsigned char *SettingsStorage(void)
@@ -67,19 +65,6 @@ u32 g_lastFrameRetraceCount;
 u32 g_previousFrameRetraceCount;
 u32 g_secondPreviousFrameRetraceCount;
 u32 g_thirdPreviousFrameRetraceCount;
-f32 g_schedulerAccumulatedGraphicsRspDuration;
-u64 g_schedulerAudioTaskStartTime;
-u64 g_schedulerGraphicsTaskStartTime;
-s64 g_schedulerGraphicsFirstStartTime;
-s64 g_schedulerRdpTaskStartTime;
-s32 g_schedulerFrameQueueReadIndex;
-s32 g_schedulerFrameQueueWriteIndex;
-uintptr_t g_schedulerFramebufferSchedule[4];
-uintptr_t g_schedulerPendingFramebuffer;
-uintptr_t g_schedulerDisplayedFramebuffer;
-s32 g_schedulerQueuedFrameCount;
-s32 g_schedulerRetracesSinceSwap;
-s32 g_schedulerSwapPending;
 
 Frame *Game_FrameAt(unsigned index) { return &g_gameSession.ring.frames[index]; }
 uintptr_t Game_FrameBuffer(const Frame *frame) { return (uintptr_t)frame->colorImage; }

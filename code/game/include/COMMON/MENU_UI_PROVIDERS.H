@@ -18,5 +18,4 @@ extern f32 g_menuSpriteAlphaScale;
 extern void OnScreen_DrawBevelBox(s32, s32, s32, s32, s32, s32, s32, s32, s32, s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

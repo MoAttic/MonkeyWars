@@ -781,5 +781,4 @@ extern s32 g_playerAmmoThirdMoverScriptStandard[];
 extern s32 g_playerAmmoThirdMoverScriptAlternate[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

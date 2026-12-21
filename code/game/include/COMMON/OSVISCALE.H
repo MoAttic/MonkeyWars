@@ -175,5 +175,4 @@ struct ViSwapContextView;
 typedef struct ViSwapContextView ViSwapContextView;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

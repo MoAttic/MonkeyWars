@@ -149,5 +149,4 @@ extern const char s_cinemaText[];
 extern void *Menu_GetTrackClip(s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

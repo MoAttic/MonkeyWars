@@ -141,5 +141,4 @@ extern char g_audioSaveAssertConditionText[];
 extern char g_audioSaveText[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

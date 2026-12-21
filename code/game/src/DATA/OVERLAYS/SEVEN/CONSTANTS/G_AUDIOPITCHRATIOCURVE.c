@@ -149,4 +149,3 @@ const float g_GAudiopitchratiocurveWords2[1] = {
 };
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */

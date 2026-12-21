@@ -1,6 +1,4 @@
 #include "COMMON/GAME_SESSION.H"
-extern void Sys_OsStartGame(void);
-#include "n64c_guest_os.h"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/INTEGERSTATEB0.H"
@@ -9,32 +7,13 @@ extern void Sys_OsStartGame(void);
 #include "RENDER/ADVANCEDISPLAYFRAME.H"
 #include "RESMGR/X_PLUS.H"
 
-
-#line 14
-
-
-
-
-
-
-
-
-
-
-/* Advances the frame ring and alternates the color and depth buffer pointers for the next frame. */
-
-
 extern unsigned int g_gameFrameCounter;
 extern int g_gameLoopFrameCount;
 
-void StartBootstrapThread(void) {
-    g_gameSession.enabled = 0;
-    Sys_OsStartGame();
-}
-
-/* The game has no thread: the frame driver calls it for every scheduler message, and Sys_OsStartGame owes it its first call. */
-
-
+/**
+ * Advances the frame ring and alternates the color and depth buffer pointers for the next frame.
+ * @param display Frame ring of the session.
+ */
 void AdvanceDisplayFrame(Display *display) {
  unsigned int index;
  index=++g_gameFrameCounter%g_renderFrameBufferCount;

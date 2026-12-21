@@ -4,8 +4,6 @@
 #include "COMMON/OWNERRECAT8V2.H"
 #include "COMMON/SCENERECAT10C0.H"
 #include "COMMON/RESOURCE_CACHE.H"
-#include "COMMON/CARTRIDGEREADWORKER.H"
-#include "COMMON/SCHEDULER_OPERATIONS.H"
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
 #include "COMMON/GROUP.H"
@@ -58,20 +56,16 @@ IntrusiveList g_resourcesByAddress;
 int g_resourceSlotProtected[2];
 int g_resourceSlotOwners[2];
 int g_resourceSlotLockState;
-u64 g_resourceCompletionWorkerStack[256];
 IntrusiveList g_resourceAvailableRequests;
 IntrusiveList g_resourcePendingRequests;
 IntrusiveList g_resourceCompletionRequests;
 s32 g_resourceSlotActivity[2];
 s32 g_resourceFreeNodeCount;
-OSMesgQueue g_resourceHeapLockQueue;
-int g_resourceHeapLockUsers;
 ResourceManagerState g_resourceActivityState;
 s32 g_resourceCacheFrameStamp[4];
 u32 g_resourceHashEvenIndexMask;
 void *g_resourceHashBuckets;
 s32 g_resourceHashIndexMask;
-struct CartridgeReadWorker g_cartridgeReadWorker;
 int g_audioSampleRomBase;
 void *g_audioHeap;
 struct RumbleEffectNode g_controllerRumbleNodes[8];
@@ -127,18 +121,13 @@ struct CGameStatus_t g_matchRoundCounters;
 s32 g_attractTimeoutEnabled;
 unsigned long long g_previousFrameSystemTime;
 int g_frameTimingTicks;
-OSMesgQueue g_gameSchedulerMessageQueue;
 int g_frontendEntryState;
 Vtx g_particleQuadVertices[4];
-OSSched g_systemScheduler;
 UnitVp g_fullScreenViewports[2];
 float g_skyEffectProjectionMatrix[16];
 s32 g_pakRequestLatched;
 int g_gameModeTransitionFrames;
 s32 g_pakProbeRequested;
-OSMesg g_gameSchedulerMessages[4096];
-void *g_gameSchedulerMessage;
-OSScClientWork g_gameSchedulerClient;
 s32 g_pakScanActive;
 void *g_currentTaskFrame;
 s32 g_pakUsable;

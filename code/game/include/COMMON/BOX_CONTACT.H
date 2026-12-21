@@ -108,5 +108,4 @@ typedef struct ContactEffectStyle {
 } __attribute__((aligned(4))) ContactEffectStyle;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

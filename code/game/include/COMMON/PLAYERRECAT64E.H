@@ -67,5 +67,4 @@ extern char g_debugVariableValueBuffer[];
 extern char g_debugVariableLabelBuffer[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

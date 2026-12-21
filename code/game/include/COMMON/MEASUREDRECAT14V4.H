@@ -18,5 +18,4 @@ struct SceneLevelNameView { unsigned char padding[20]; void *value; };
 #line 16
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

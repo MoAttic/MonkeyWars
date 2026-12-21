@@ -140,5 +140,4 @@ extern f32 k_pickupApplySpecialPickupLiteralF32At44;
 extern f32 k_pickupApplySpecialPickupLiteralF32At4C;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

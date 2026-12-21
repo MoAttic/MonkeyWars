@@ -223,5 +223,4 @@ typedef struct ActorMotionState {
 } ActorMotionState;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -227,5 +227,4 @@ extern char s_animModelIndexText;
 extern char s_animatedModelText;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -72,5 +72,4 @@ extern s32 g_motionTrackSourceFrameCount;
 extern s32 g_motionTrackRotationFrameCount;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

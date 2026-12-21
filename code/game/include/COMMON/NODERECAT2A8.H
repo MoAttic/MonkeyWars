@@ -88,5 +88,4 @@ s32 Pak_FormatOperationChannelLabel(struct LayeredText *field, struct Shared_Pak
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

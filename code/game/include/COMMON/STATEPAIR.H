@@ -65,5 +65,4 @@ void Tsmos_ScaleWidgetTree(struct Widget *, struct Widget *);
 extern void Stage_StartConfiguredMatch(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

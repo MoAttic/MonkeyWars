@@ -38,5 +38,4 @@ typedef struct CGameStatus_t {
 } CGameStatus;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

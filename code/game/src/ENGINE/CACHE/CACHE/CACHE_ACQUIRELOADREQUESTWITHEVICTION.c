@@ -16,7 +16,6 @@ extern IntrusiveList g_resourceRecencyList;
 #include "COMMON/EXTERNS.H"
 #include "AUDIO/HASHTABLE.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 
@@ -48,9 +47,7 @@ void Cache_ClearResourceSlotProtection(s32 unusedCache, s32 resourceSlot)
 {
   s32 mask;
   u32 count;
-  int lockUsers;
   u32 nodeLimit;
-  s32 offset;
   u32 limit;
   mask = -0x201;
   if (resourceSlot != 0)
@@ -118,18 +115,18 @@ void *Cache_AcquireLoadRequestWithEviction(s32 unused,s32 flags) {
  return node;
 }
 
+/**
+ * Marks one frame slot as released and clears the slot flag of every cache node.
+ * @param unused Unused cache argument kept for the call shape.
+ * @param request Frame slot number to release.
+ */
 void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request) {
     s32 mask;
     u32 count;
-    s32 lockUsers;
     u32 nodeLimit;
-    s32 offset;
     u32 limit;
 
-    if (g_resourceSlotOwners[request] != 0) {
-        g_resourceSlotOwners[request] = 0;
-        osSendMesg(&g_resourceCacheManager.lock, 0, 1);
-    }
+    g_resourceSlotOwners[request] = 0;
     mask = -0x201;
     if (request != 0) {
         mask = -0x401;
@@ -168,14 +165,3 @@ CacheEvictionEntry *Cache_FindEvictableResource(s32 unused, EntryList *list, Cac
     }
     return 0;
 }
-
-#if defined(VERSION_US)
-unsigned int func_80255048_de_padding_55C84[1] = {
-    0x00000000,
-};
-#endif
-
-#if defined(VERSION_US)
-char s_CacheAcquireloadrequestwithevictionOSMesgText[8] =
-    "\000\015OSMesg";
-#endif

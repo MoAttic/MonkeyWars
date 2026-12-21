@@ -66,5 +66,4 @@ extern s32 read32(ALSeq_s *sequenceObject);
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

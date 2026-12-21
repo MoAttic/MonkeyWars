@@ -14,5 +14,4 @@ struct Shared_ParticleLighting {
 extern Shared_ParticleLighting g_defaultParticleLighting;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

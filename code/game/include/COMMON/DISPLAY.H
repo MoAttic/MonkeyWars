@@ -5,14 +5,17 @@
 #include "TYPES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SCHEDULER_TASK.H"
-/* A ring frame keeps the cache slot until the scheduler completes its native scene. */
+/**
+ * One frame of the display ring. It keeps the cache slot until the frame is captured. The byte span between the
+ * direction and the surface is reserved so the session layout around the ring stays fixed.
+ */
 typedef struct Frame Frame;
 struct Frame {
     char pad0[0x14];
     CVector3 direction; /* 0x014: SetFrameDirection */
-    OSScTask_s task; /* 0x020 */
+    OSScTask_s reservedTask; /* 0x020 */
     char pad088[0x68];
-    OSScMsg done; /* 0x0F0: type 2 */
+    OSScMsg reservedDone; /* 0x0F0 */
     void * colorImage; /* 0x110 */
     u32 resourceSlot; /* 0x114 */
     char pad118[0xC];
@@ -30,5 +33,4 @@ struct Display {
 #line 32
 };
 extern void *g_currentTaskFrame;
-extern uintptr_t g_schedulerFramebufferSchedule[];
 #endif

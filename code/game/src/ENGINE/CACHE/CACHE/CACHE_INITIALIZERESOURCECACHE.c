@@ -1,6 +1,6 @@
 #include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
-#include "n64c_guest_os.h"
+#include <stddef.h>
 #include "include_asm.h"
 #include "COMMON/MANAGER.H"
 #include "SCENE/RESOURCE_BINDING_AND_FADE_VIEWS.H"
@@ -14,54 +14,43 @@
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_INITIALIZERESOURCECACHE.H"
-#include "PORT/SCENE_ASSETS.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 #include "COMMON/ENTRYRECAT18V3.H"
-#include "RESMGR/X_PLUS.H"
 
 /* One declaration per symbol for the whole unit; the functions below used to redeclare them locally with
  * conflicting types, which only the MIPS compiler accepted. */
 extern unsigned char g_resourceCacheFrameStamp[];
 #define g_resourceCacheFrameStamp STORAGE_VIEW(g_resourceCacheFrameStamp, struct MemoryUsageStats)
-extern OSMesgQueue g_resourceHeapLockQueue;
 extern void *g_resourceFreeNodeStack;
 #line 33
 #include "COMMON/LONE/RUNTIME_HEAP.H"
 #include "UTIL/HEAP.H"
 extern IntrusiveList g_resourceRecencyList;
 extern void *g_resourceAllocationCandidate;
-#include "COMMON/OS_TIMER_INTERRUPT_INTERNALS.H"
 
 #include "COMMON/ENTRYRECAT18V3.H"
 /* The resource manager record at g_resourceCacheManager: node array, free-slot stack, link records, lists and its lock queue.
  * count (0xBDC) and stamp (0xC20) are the Pool fields used by Cache_AcquirePendingResourceEntry. */
 #include "COMMON/RESOURCE_CACHE.H"
-extern s32 Mutex_InitializeQueueLock(OSMesgQueue *);
 extern u32 Defs_GetMemorySize(void);
-extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 extern void HashTable_InitializeResourceTable(s32);
-#include "SCENE/CACHE_RUNRESOURCECOMPLETIONWORKER.H"
-extern s32 g_resourceCompletionWorkerPriority;
-extern s32 g_resourceCompletionWorkerStack;
 extern int g_resourceCacheNodeCapacity;
 extern Manager g_resourceRequestManager;
 extern struct ResMgr g_resourceCacheManager;
 
+/**
+ * Builds the resource cache: the node pool, the load request pool, the recency and address lists and the hash table.
+ * Loads run through the Sys_Jobs queue that Cache_LoadStart binds, so no thread starts here.
+ * @param unused Unused cache argument kept for the call shape.
+ * @param count Unused thread id kept for the call shape.
+ */
 void Cache_InitializeResourceCache(s32 unused, s32 count) {
     u32 i;
-    void *thread;
-    static OSMesg heapLockMessage;
-    osCreateMesgQueue(&g_resourceHeapLockQueue, &heapLockMessage, 1);
-    g_resourceHeapLockUsers = 0;
-    g_resourceHeapLockUsers += 1;
-    if (g_resourceHeapLockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
-    pack_scene_assets_reset(); /* the node pool starts empty: no handle outlives the nodes that held them */
+
+    (void)unused;
+    (void)count;
     g_resourceCacheNodeCapacity = 1024;
     if (Defs_GetMemorySize() > 0x400000) {
         g_resourceCacheNodeCapacity *= 2;
@@ -69,8 +58,6 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     ((g_resourceCacheManager.nodes) = ((struct CMemEntry *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct CMemEntry))));
     ((g_resourceFreeNodeStack) = ((struct CMemEntry **)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(void *))));
     ((g_resourceCacheManager.links) = ((struct ResourceLoadRequest *)Heap_AllocateFromFront(&g_runtimeHeap, g_resourceCacheNodeCapacity * sizeof(struct ResourceLoadRequest))));
-#line 70
-    osCreateMesgQueue(&g_resourceCacheManager.lock, g_resourceCacheManager.lockSlot, 1);
     g_resourceCacheManager.reservedWord44 = 0;
     g_resourceCacheManager.reservedWord40 = 0;
     List_InitializeIntrusive(&g_resourceRecencyList, offsetof(struct CMemEntry, next), offsetof(struct CMemEntry, key));
@@ -78,10 +65,8 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     g_resourceFreeNodeCount = 0;
     for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
         struct CMemEntry *node = &((struct CMemEntry *)(g_resourceCacheManager.nodes))[i];
-#line 78
         node->flags = 0;
         ((((void **)(g_resourceFreeNodeStack))[i]) = (node));
-#line 80
         g_resourceFreeNodeCount += 1;
     }
     g_resourceCacheManager.enabled0 = g_resourceCacheManager.enabled1 = 1;
@@ -100,25 +85,11 @@ void Cache_InitializeResourceCache(s32 unused, s32 count) {
     List_InitializeIntrusive(&g_resourceCompletionRequests, offsetof(struct ResourceLoadRequest, prev), offsetof(struct ResourceLoadRequest, next));
     for (i = 0; i < g_resourceCacheNodeCapacity; i++) {
         struct ResourceLoadRequest *link = &((struct ResourceLoadRequest *)(g_resourceCacheManager.links))[i];
-#line 98
         link->owner = 0;
         List_AppendIntrusive(&g_resourceAvailableRequests, link);
     }
     HashTable_InitializeResourceTable(g_resourceCacheNodeCapacity);
-    osCreateMesgQueue(&g_resourceRequestManager.requests, g_resourceRequestManager.requestMessages, 64);
-    g_resourceHeapLockUsers -= 1;
-    if (g_resourceHeapLockUsers != 0) {
-        osSendMesg((OSMesgQueue *)&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
-    thread = &g_resourceCacheManager.completionWorker;
-    Sys_TaskCreate(thread, count, g_resourceCompletionWorkerPriority, &g_resourceRequestManager, Cache_ResourceCompletionStep, 0);
-    osStartThread(thread);
 }
-
-
-
-
 
 /* Reclaims one pool node: finds the first unlocked node (none of flags 0x702) in the g_resourceCompactionEntries list that
  * was last used five or more frames ago, falling back unless keep_recent is set to the first unlocked node
@@ -200,51 +171,26 @@ extern unsigned char g_resourceHashEvenIndexMask[];
 
 
 
-void Cache_WaitForResourceSlotRelease(void) {
-    s32 lockReleaseCount;
-    s32 lockClaimCount;
-    s32 slotCursor;
-    s32 i;
-    s32 pendingReleaseCount;
+extern void Cache_AcknowledgeResourceSlotRelease(s32 unused, s32 request);
 
-    pendingReleaseCount = 0;
-    slotCursor = 0;
-    do {
-        if (g_resourceSlotActivity[slotCursor] != 0) {
-            if (g_resourceSlotLockState != slotCursor) {
-                pendingReleaseCount += 1;
-                g_resourceSlotOwners[slotCursor] = 1;
-                goto block_7;
-            }
-            g_resourceSlotProtected[slotCursor] = 0;
-            Cache_ClearResourceSlotProtection(0, slotCursor);
-            slotCursor += 1;
-        } else {
-block_7:
-            slotCursor += 1;
+/**
+ * Releases the resource slots that a frame still holds. A frame is built and captured on the simulation thread, so a
+ * slot that is still marked in use has no reader left and is released at once.
+ */
+void Cache_WaitForResourceSlotRelease(void) {
+    s32 slotCursor;
+
+    for (slotCursor = 0; slotCursor < 2; slotCursor++) {
+        if (g_resourceSlotActivity[slotCursor] == 0) {
+            continue;
         }
-    } while (slotCursor < 2);
-    if (pendingReleaseCount != 0) {
-        lockReleaseCount = g_resourceHeapLockUsers - 1;
-        g_resourceHeapLockUsers = lockReleaseCount;
-        if (lockReleaseCount != 0) {
-            osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-            i = 0;
-        } else {
-            i = 0;
+        if (g_resourceSlotLockState != slotCursor) {
+            g_resourceSlotOwners[slotCursor] = 1;
+            Cache_AcknowledgeResourceSlotRelease(0, slotCursor);
+            continue;
         }
-        if (pendingReleaseCount > 0) {
-            do {
-                osRecvMesg(&g_resourceCacheManager.lock, 0, 1);
-                i += 1;
-            } while (i < pendingReleaseCount);
-        }
-        lockClaimCount = g_resourceHeapLockUsers + 1;
-        g_resourceHeapLockUsers = lockClaimCount;
-        if (lockClaimCount != 1) {
-            osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-            return;
-        }
+        g_resourceSlotProtected[slotCursor] = 0;
+        Cache_ClearResourceSlotProtection(0, slotCursor);
     }
 }
 
@@ -367,12 +313,6 @@ void *Cache_RetainResourceByKey(s32 unusedCache, s32 resourceKey) {
     void **out;
     CMemEntry *object;
 
-    lockClaimCount = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockClaimCount;
-    if (lockClaimCount != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
 
     out = &value;
     node = (HashNode *)g_resourceHashBuckets + (((((u32)resourceKey << 5) ^ ((u32)resourceKey >> 1) ^ ((u32)resourceKey >> 9) ^ ((u32)resourceKey >> 17))) & g_resourceHashEvenIndexMask.value);
@@ -413,11 +353,5 @@ found:
 #line 417
     }
 
-    lockReleaseCount = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = lockReleaseCount;
-    if (lockReleaseCount != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     return object;
 }

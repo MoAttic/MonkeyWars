@@ -142,5 +142,4 @@ extern unsigned char g_playerCollisionProbe[];
 typedef Shared_CollisionSurface UnicolSurfaceRecord;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

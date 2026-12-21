@@ -83,5 +83,4 @@ extern s32 g_textureFrameCacheWrapS;
 extern s32 g_textureFrameCacheWrapT;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

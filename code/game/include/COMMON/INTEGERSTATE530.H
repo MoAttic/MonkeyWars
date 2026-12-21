@@ -245,5 +245,4 @@ extern void SmpOverlay_DrawOverlayWidget();
 extern s32 GetMenuScreenOwner(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

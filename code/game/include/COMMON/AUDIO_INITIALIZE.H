@@ -3,7 +3,6 @@
 #ifndef COMMON_AUDIO_INITIALIZE_H
 #define COMMON_AUDIO_INITIALIZE_H
 #include "TYPES.H"
-#include "COMMON/AUDIO_QUEUES.H"
 #include "COMMON/ITEMRECAT20V1.H"
 typedef struct AudioTask {
     u32 type, flags;
@@ -43,5 +42,4 @@ typedef struct AudioCacheEntry {
 } AudioCacheEntry;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

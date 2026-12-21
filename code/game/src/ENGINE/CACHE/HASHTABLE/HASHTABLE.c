@@ -202,4 +202,3 @@ void HashTable_GetMaximumResourceChainLength(void) {
 }
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */

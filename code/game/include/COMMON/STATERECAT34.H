@@ -64,5 +64,4 @@ struct GameAudioContext;
 extern s32 Sound_PlaySoundAtPosition(struct GameAudioContext *, s32, CVector3, void *trackedPosition, s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

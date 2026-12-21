@@ -196,5 +196,4 @@ extern s32 Weaponai_CanStartFiring(void *, void *);
 extern void Playerai_EndHeldAlternateFire(void *actor);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -371,5 +371,4 @@ struct RecordD90;
 extern s16 Channel_SelectVoiceSlot(struct RecordD90 *, s32, s32, s16, s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

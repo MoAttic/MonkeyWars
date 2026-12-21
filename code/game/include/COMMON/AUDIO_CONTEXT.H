@@ -4,7 +4,6 @@
 #define COMMON_AUDIO_CONTEXT_H
 #include "TYPES.H"
 #include "AUDIO/PLAYER_STATE_AND_PARAMETERS.H"
-#include "COMMON/CARTRIDGEREADWORKER.H"
 #include "COMMON/PARAMSRECAT8V3.H"
 #include "COMMON/LISTNODE.H"
 #include "AUDIO/SONG_PLAYER_VIEWS.H"
@@ -87,5 +86,4 @@ extern struct GameAudioContext g_soundElementContext;
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

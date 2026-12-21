@@ -78,5 +78,4 @@ static __inline__ void navigation_point_clear_flags(NavigationPoint *point, u16 
 }
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

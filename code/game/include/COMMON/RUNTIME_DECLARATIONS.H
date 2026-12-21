@@ -5,7 +5,6 @@
 #define COMMON_RUNTIME_DECLARATIONS_H
 #include <stddef.h>
 #include <stdarg.h>
-#include "COMMON/LONE/SCHEDULER_ACCUMULATED_GRAPHICS_RSP_DURATION.H"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
 #include "COMMON/LONE/SCREEN_MESSAGE_ALLOCATION_LABEL.H"
 #include "COMMON/LONE/FRONTEND_VIEWPORT_WIDTH.H"
@@ -47,7 +46,6 @@ struct OSIoMesg {
 #include "COMMON/GROUP.H"
 #include "COMMON/OBJECT_INSTANCE_TRANSFORM_AND_RENDER_VIEWS.H"
 #include "COMMON/MANAGER.H"
-#include "COMMON/CARTRIDGEREADWORKER.H"
 #include "COMMON/AUDIO_CONTEXT.H"
 #include "COMMON/OBJRECAT4V6.H"
 #include "COMMON/SOUNDVOICEPOOL.H"
@@ -92,7 +90,6 @@ extern void *g_matchResult5012TextDe;
 
 extern int __osPiDevMgr;
 
-extern s64 g_schedulerGraphicsFirstStartTime;
 
 extern char g_hudScoreMoverScript;
 
@@ -430,7 +427,6 @@ extern s32 g_artsendTextureViewerFrameCount;
 
 extern FieldRow g_playerCountEventIds[];
 
-extern char g_Cartridge_RunReadWorkerPackedAddress24;
 
 
 extern f32 g_playerTargetFacingDistanceLimits[];
@@ -503,7 +499,6 @@ extern s32 g_Cache_RunResourceLoadWorkerPackedAddress24;
 extern unsigned char g_languageMenuTextTable;
 
 
-extern s32 g_schedulerFrameCountdown;
 
 extern s32 __osBaseCounter;
 
@@ -560,7 +555,6 @@ extern u8 g_debugLinkAuxiliaryControl;
 
 extern char g_menuOptionBit9EnabledText[];
 
-#include "COMMON/AUDIO_QUEUES.H"
 
 extern char g_playerMenuDialogRomResource[];
 
@@ -804,7 +798,6 @@ extern float g_materialCurrentStrengthScales;
 
 extern void *g_pakSaveMenuProfileChannelLabels[];
 
-extern char g_RunGameThreadPackedAddress24[];
 
 extern void Geometry_ExpandModelWithSentinel(uintptr_t, void *);
 
@@ -1060,7 +1053,6 @@ extern int g_profileRank13LocalizedTitles[];
 
 extern char g_SelectPromptTextGroupThreeCase3Text[];
 
-extern char g_schedulerThreadStack[];
 
 
 
@@ -1219,7 +1211,6 @@ extern void *g_matchResult5028TextEu[];
 
 extern char g_pakOperationFourDefaultLabel[];
 
-extern s64 g_schedulerRdpTaskStartTime;
 
 extern s32 g_pakSnapshotNoControllerPromptUsRev1;
 
@@ -1237,7 +1228,6 @@ extern CVector3 k_turretUpDirection;
 
 extern char g_SelectPromptTextGroupFiveCase5Text[];
 
-extern s32 g_schedulerRdpBufferSetState;
 
 extern const float g_lookAtNormalizeAndFallbackConstants[2];
 
@@ -1352,8 +1342,6 @@ extern char g_SelectPromptTextGroupThreeStateOtherText[];
 
 extern void *g_matchResult5005TextDe;
 
-extern void *g_matchResult5057TextEu[];
-
 extern char g_pakNoteIdRepairSucceededDialogResource[];
 
 extern unsigned int g_texturePaletteOverrideEnabled;
@@ -1401,7 +1389,6 @@ extern s32 g_sliderTransitionEventActorKinds;
 extern f32 g_frameHeapLowAllocationStatLowerLimit[2];
 
 extern WidgetEventHandler g_overlaySlotEventHandlersUs;
-#include "COMMON/SCHEDULER_OPERATIONS.H"
 
 extern void *g_effectPoolFreeHead;
 
@@ -1600,7 +1587,6 @@ extern char g_menuOptionBit15EnabledText[];
 
 extern float g_reverbDeltaScale;
 
-extern char g_schedulerAlternateVideoMode;
 
 extern f32 g_hiddenStaticObjectShadowRadius;
 
@@ -1869,7 +1855,6 @@ extern f32 k_spawnActionMinimumDelay;
 
 extern GameState g_gameStateBlock;
 
-extern u64 g_schedulerAudioTaskStartTime;
 
 extern IntrusiveList g_resourceCompletionRequests;
 
@@ -2078,7 +2063,6 @@ extern float g_playerReactionReserveApproachRate;
 
 extern char g_SelectPromptTextGroupThreeCase9Text[];
 
-extern char g_pagerCartridgeData[];
 
 extern void *g_pakScannedChannelNumberLabels[];
 
@@ -2184,7 +2168,6 @@ extern int g_frontendScreenModePaletteThree;
 
 extern MenuPointerEntry g_encodedCheatLabelTable[];
 
-extern u64 g_schedulerGraphicsTaskStartTime;
 
 extern s8 g_lightAnimationOffsetTable[];
 
@@ -4846,5 +4829,4 @@ struct WidgetFrontendUpdateSliderGeometry;
 typedef struct WidgetFrontendUpdateSliderGeometry WidgetFrontendUpdateSliderGeometry;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -84,5 +84,4 @@ extern u8 Frontend_OwnsImagePalette(u8 *record);
 extern int g_destinationRedShift;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

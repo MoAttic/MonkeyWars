@@ -63,5 +63,4 @@ typedef struct PlayerLoadoutSelectionView PlayerLoadoutSelectionView;
 #include "WEAPONS/PLAYER_INVENTORY.H"
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

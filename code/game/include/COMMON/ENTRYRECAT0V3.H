@@ -61,5 +61,4 @@ extern void Note_FreeScratchBuffer(void);
 void Note_AllocateScratchBuffer(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

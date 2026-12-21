@@ -38,5 +38,4 @@ struct Shared_DebugWidget {
 extern void *g_profileSelectionResources[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

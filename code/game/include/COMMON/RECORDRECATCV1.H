@@ -60,5 +60,4 @@ extern const char g_pakFormatDottedTriple[14];
 extern char g_pakFormatInt04[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -162,5 +162,4 @@ struct ResourceBitGrid;
 extern void Visdata_DecodeRegionGrid(struct ResourceBitGrid *, s32, s32, DraftStreamData *, CVector3 *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -184,5 +184,4 @@ extern void Focus_ShowUnlockedEntries(s32 style);
 extern void Model_SetPreviewRenderFlags(struct ObjectB8 *, s32);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

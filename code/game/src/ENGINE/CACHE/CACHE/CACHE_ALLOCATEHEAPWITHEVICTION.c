@@ -1,6 +1,8 @@
 extern void *g_resourceAllocationCandidate;
 #include <stddef.h>
 #include "PORT/STORAGE_VIEW.H"
+#include <stddef.h>
+#include "PORT/STORAGE_VIEW.H"
 #include "COMMON/RESOURCE_CACHE.H"
 #include "COMMON/MANAGER.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
@@ -13,7 +15,6 @@ extern void *g_resourceAllocationCandidate;
 #include "COMMON/S1.H"
 #include "TYPES.H"
 #include "SCENE/CACHE_ALLOCATEHEAPWITHEVICTION.H"
-#include "PORT/SCENE_ASSETS.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
 
@@ -41,9 +42,7 @@ void Cache_ReleaseResourceCompletely(void *unused, void *address) {
     resource->flags &= ~(2 | 0x100);
     if (!(resource->flags & 0x702)) {
         Cache_DetachResourceRequest(0, resource);
-        if (!pack_scene_node_release_word((uintptr_t)resource->resource)) {
-            Heap_FreeAllocation(&g_runtimeHeap, resource->resource);
-        }
+        Heap_FreeAllocation(&g_runtimeHeap, resource->resource);
         Cache_ReleasePendingResourceEntry(0, resource);
 #line 54
     }

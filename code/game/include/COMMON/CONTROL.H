@@ -151,5 +151,4 @@ extern s32 g_cupCategoryTwoArenaControls[];
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

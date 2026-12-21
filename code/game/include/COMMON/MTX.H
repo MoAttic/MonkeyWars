@@ -47,5 +47,4 @@ typedef struct Mtx Mtx;
 extern float g_wrappedDifferenceUpperPeriod;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

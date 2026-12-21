@@ -13,7 +13,6 @@ extern void *g_resourceAllocationCandidate;
 #include "COMMON/EXTERNS.H"
 #include "AUDIO/HASHTABLE.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "TEXTURE/CACHE_RECYCLELOADREQUEST.H"
 #include "SYSTEM/LIST.H"
 #include "SYSTEM/LIST.H"
@@ -149,26 +148,6 @@ static inline struct Heap *mainHeap(void) {
 #define DARKEN(c) ((s32)((u32)(c) >> 1) < 0x100 ? (s32)((u32)(c) >> 1) : 0xFF)
 #define BRIGHTEN(c) ((((c) * 3) >> 1) > 0xFF ? 0xFF : (((c) * 3) >> 1))
 
-static inline void lock(void) {
-    s32 counter = g_resourceHeapLockUsers + 1;
-
-    g_resourceHeapLockUsers = counter;
-    if (counter != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
-}
-
-static inline void unlock(void) {
-    s32 counter = g_resourceHeapLockUsers - 1;
-
-    g_resourceHeapLockUsers = counter;
-    if (counter != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
-}
-
 /* Debug heap map inside a grey frame: the bar is scaled to the heap's extent (bytes from 0x80000000 to its first
  * block plus every block's used and free size); the part below the first block is olive, then each cache entry is a
  * band (yellow, red, blue or green by its flags) with a darker bottom edge, entries outside the locked set in the
@@ -188,7 +167,6 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
     u8 *base;
 
     Cache_DrawBar(left, top, right, bottom, 160, 160, 160);
-    lock();
 
     base = (u8 *)mainHeap()->start;
     span = ((struct HeapAllocationBlock *)(mainHeap()->first));
@@ -236,5 +214,4 @@ void Cache_DrawMemoryUsage(s32 unused, s32 left, s32 top, s32 right, s32 bottom)
         }
     }
 
-    unlock();
 }

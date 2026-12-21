@@ -17,5 +17,4 @@ typedef struct OSTimer_s {
 typedef OSTimer_s OSTimer;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

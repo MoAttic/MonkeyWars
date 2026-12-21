@@ -140,5 +140,4 @@ s32 Player_FormatPlayerResultScore(struct LayeredText *field, struct MenuRules *
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

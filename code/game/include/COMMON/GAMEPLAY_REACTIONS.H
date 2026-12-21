@@ -188,5 +188,4 @@ extern void Playerai_ApplyDamagePacket(Shared_ReactionActor *, void *, Shared_Re
 extern void Player_PostKillMessages(Shared_ReactionPlayer *, Shared_ReactionPlayer *, Shared_ReactionInteraction *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

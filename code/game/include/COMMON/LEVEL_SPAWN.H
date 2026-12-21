@@ -15,5 +15,4 @@ typedef struct LevelNode {
 extern void *g_gamePlayerAndMenuState;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

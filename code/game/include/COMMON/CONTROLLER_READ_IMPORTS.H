@@ -5,5 +5,4 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/CONTREADFORMAT.H"
 void in_cont_get_read_data(ContPad *pads);
-void __osPackReadData(void);
 #endif

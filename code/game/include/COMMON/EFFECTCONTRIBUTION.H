@@ -382,5 +382,4 @@ extern f32 g_detachedRibbonEntityScale;
 extern f32 g_detachedRibbonSpecialEntityScale;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

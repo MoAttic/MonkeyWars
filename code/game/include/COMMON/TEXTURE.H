@@ -69,5 +69,4 @@ extern f64 g_formatRoundingNumerator;
 extern f64 g_formatScientificFractionDecimalBase;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

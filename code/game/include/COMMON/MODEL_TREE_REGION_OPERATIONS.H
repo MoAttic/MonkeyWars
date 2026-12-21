@@ -98,5 +98,4 @@ extern f32 Region_SetMatchingVertexHeights(u16 *modelTree, f32 height, u16 nodeI
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

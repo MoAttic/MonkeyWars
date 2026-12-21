@@ -98,5 +98,4 @@ typedef s32 (*MenuEventHandler)(void *, s32, s32, s32, s32);
 extern MenuEventHandler g_profileResetEventHandlers;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

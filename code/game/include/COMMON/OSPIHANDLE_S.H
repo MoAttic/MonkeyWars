@@ -47,5 +47,4 @@ struct OSPiHandle_s;
 extern OSPiHandle_s g_diskPiHandle;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -83,5 +83,4 @@ static inline s32 Player_RespawnPromptAlpha(s32 amount)
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -96,5 +96,4 @@ struct Shared_World;
 extern s32 Scene_QueueTriggerTimer(struct Shared_World *world, Record14 *trigger);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -221,5 +221,4 @@ struct CNavData_t;
 extern s32 Portal_CollectIncidentLinks(struct CNavData_t *, s32, s32 *, s32 *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

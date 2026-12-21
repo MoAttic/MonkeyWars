@@ -13,5 +13,4 @@ struct WorldTrackedRecordView { unsigned char padding[24]; s32 value; };
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

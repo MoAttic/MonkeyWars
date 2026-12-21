@@ -108,5 +108,4 @@ typedef struct BallisticResourceRecords {
 extern void *g_ballisticParameterResource;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

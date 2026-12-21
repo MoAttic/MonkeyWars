@@ -1,6 +1,5 @@
 #include "PORT/STORAGE_VIEW.H"
 #include "TYPES.H"
-extern OSMesgQueue g_resourceHeapLockQueue;
 #include <stddef.h>
 #include "COMMON/MANAGER.H"
 #include "COMMON/VECTOR4F.H"
@@ -13,7 +12,6 @@ extern OSMesgQueue g_resourceHeapLockQueue;
 #include "SCENE/CACHE_INITIALIZERESOURCECACHE.H"
 #include "SCENE/CACHE_ALLOCATERESOURCEAT.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 
 
 
@@ -42,10 +40,7 @@ extern s32 Cache_SelectAllocationCandidate(s32, s32, s32);
 extern s32 g_resourceSlotActivity[];
 
 struct CacheResourceBlockView *Cache_AllocateResource(s32 unusedCache, s32 byteCount, u32 allocationFlags, void *context) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
     struct CacheResourceBlockView *resource;
-    s32 lockUsers;
-    s32 remainingLockUsers;
     s32 requestedBytes;
     u32 requestedFlags;
     void *evictedResource;
@@ -53,35 +48,14 @@ struct CacheResourceBlockView *Cache_AllocateResource(s32 unusedCache, s32 byteC
     requestedBytes = byteCount;
     requestedFlags = allocationFlags;
     evictedResource = context;
-    lockUsers = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockUsers;
-    if (lockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     resource = Cache_AllocateResourceNodeStorage(0, requestedBytes, requestedFlags);
-    remainingLockUsers = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = remainingLockUsers;
-    if (remainingLockUsers != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     return resource;
 }
 
 struct CacheResourceBlockView *Cache_AllocateResourceAt(void *address, void *requestedAddress, s32 byteCount, char *name) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
     struct CacheResourceBlockView *allocatedResource;
     void *allocatedAddress;
-    s32 lockClaimCount;
-    s32 lockReleaseCount;
 
-    lockClaimCount = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockClaimCount;
-    if (lockClaimCount != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     allocatedResource = Cache_AcquireResourceNodeWithEviction(0, 0U);
     if (allocatedResource != 0) {
         allocatedAddress = Heap_AllocateAtAddress(&g_runtimeHeap, requestedAddress, byteCount);
@@ -96,169 +70,66 @@ struct CacheResourceBlockView *Cache_AllocateResourceAt(void *address, void *req
             allocatedResource = 0;
         }
     }
-    lockReleaseCount = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = lockReleaseCount;
-    if (lockReleaseCount != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     return allocatedResource;
 }
 
 void Cache_LockResource(void *cacheContext, CacheResourceNode *resource) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
-    s32 lockUsers;
-    s32 remainingLockUsers;
     CacheResourceNode *resourceNode;
 
     resourceNode = resource;
-    lockUsers = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockUsers;
-    if (lockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     Cache_TouchResource(0, resourceNode);
     resourceNode->references += 1;
     resourceNode->flags |= 0x100;
-    remainingLockUsers = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = remainingLockUsers;
-    if (remainingLockUsers != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }
 
 void Cache_UnlockResource(void *cacheContext, CacheResourceNode *resource) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
-    s32 lockUsers;
-    s32 remainingLockUsers;
     CacheResourceNode *resourceNode;
 
     resourceNode = resource;
-    lockUsers = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockUsers;
-    if (lockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     resourceNode->references -= 1;
     if (resourceNode->references == 0) {
         resourceNode->flags &= ~0x100;
     }
-    remainingLockUsers = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = remainingLockUsers;
-    if (remainingLockUsers != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }
 
 void Cache_ReleaseResource(void *cacheContext, void *resource) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
-    s32 lockUsers;
-    s32 remainingLockUsers;
 
-    lockUsers = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockUsers;
-    if (lockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     Cache_ReleaseResourceCompletely(0, resource);
-    remainingLockUsers = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = remainingLockUsers;
-    if (remainingLockUsers != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }
 
 void Cache_DrainAndCompactResources(s32 unusedHeap) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
-    s32 lockUsers;
-    s32 remainingLockUsers;
 
-    lockUsers = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockUsers;
-    if (lockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     Cache_WaitForResourceSlotRelease();
     while (Cache_SelectAllocationCandidate(0, 0, 0) != 0) {
     }
     Cache_CompactResourceHeap(0, 1);
-    remainingLockUsers = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = remainingLockUsers;
-    if (remainingLockUsers != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }
 
 void Cache_SelectResourceSlot(s32 unused, s32 resourceSlot) {
-    s32 lockClaimCount;
-    s32 lockReleaseCount;
+    ResourceLockState *base;
 
-
-    lockClaimCount = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockClaimCount;
-    if (lockClaimCount != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     g_resourceSlotLockState = resourceSlot;
     g_resourceSlotProtected[resourceSlot] = 1;
-    lockReleaseCount = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = lockReleaseCount;
-    if (lockReleaseCount != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }
 
 s32 Cache_FinishResourceSlot(void) {
-    s32 lockClaimCount;
-    s32 lockReleaseCount;
     s32 *base;
     s32 result;
 
-    lockClaimCount = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockClaimCount;
-    if (lockClaimCount != 1) {
-        osRecvMesg((&g_resourceHeapLockQueue), 0, 1);
-    } else {
-    }
     base = &g_resourceSlotLockState;
     result = *(s32 *)((char *)g_resourceSlotProtected + (*base << 2));
     *base = -1;
-    lockReleaseCount = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = lockReleaseCount;
-    if (lockReleaseCount != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     return result;
 }
 
 void Cache_MarkResourceInUse(s32 unused0, CacheResourceNode *resource) {
-    extern OSMesgQueue g_resourceHeapLockQueue;
     s32 index;
     s32 mask;
     s32 flags;
-    s32 counter;
-    s32 counter2;
     s32 *base;
 
     base = &g_resourceSlotLockState;
     index = *base;
-    counter = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = counter;
-    if (counter != 1) {
-        osRecvMesg((&g_resourceHeapLockQueue), 0, 1);
-    } else {
-    }
 
     if (g_resourceSlotProtected[index] != 0) {
         mask = 0x200;
@@ -272,10 +143,4 @@ void Cache_MarkResourceInUse(s32 unused0, CacheResourceNode *resource) {
         }
     }
 
-    counter2 = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = counter2;
-    if (counter2 != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }

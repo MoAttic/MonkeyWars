@@ -61,5 +61,4 @@ extern float g_creditsLineTimer;
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

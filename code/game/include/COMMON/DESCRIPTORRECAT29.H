@@ -129,5 +129,4 @@ extern int Sky_CompareRotorSpeeds();
 extern void Gsky_ClearScreenMessage(void *owner);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -8,9 +8,7 @@
 #include "SCENE/CACHE_INITIALIZERESOURCECACHE.H"
 #include "SCENE/CACHE_ALLOCATEMEMORY.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 
-extern OSMesgQueue g_resourceHeapLockQueue;
 extern s32 s_allocText;
 
 extern struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32, s32, u32);
@@ -23,61 +21,19 @@ void *Cache_AllocateMemory(s32 size) {
     struct CacheResourceBlockView *node;
     struct CacheResourceBlockView *current;
     s32 allocation_size;
-    s32 counter;
-    s32 counter2;
-    s32 counter3;
-    s32 counter4;
     unsigned char *payload;
     void *result;
 
     allocation_size = size + 16;
-    counter = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = counter;
-    if (counter != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     node = Cache_AllocateResourceNodeStorage(0, allocation_size, 51U);
-    counter2 = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = counter2;
-    if (counter2 != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        current = node;
-    } else {
-        current = node;
-    }
+    current = node;
     if (current == 0) {
-        counter3 = g_resourceHeapLockUsers + 1;
-        g_resourceHeapLockUsers = counter3;
-        if (counter3 != 1) {
-            osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-        } else {
-        }
         Cache_WaitForResourceSlotRelease();
         do {
         } while (Cache_SelectAllocationCandidate(0, 0, 0) != 0);
         Cache_CompactResourceHeap(0, 1);
-        counter4 = g_resourceHeapLockUsers - 1;
-        g_resourceHeapLockUsers = counter4;
-        if (counter4 != 0) {
-            osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        } else {
-        }
-        counter3 = g_resourceHeapLockUsers + 1;
-        g_resourceHeapLockUsers = counter3;
-        if (counter3 != 1) {
-            osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-        } else {
-        }
         node = Cache_AllocateResourceNodeStorage(0, allocation_size, 51U);
-        counter2 = g_resourceHeapLockUsers - 1;
-        g_resourceHeapLockUsers = counter2;
-        if (counter2 != 0) {
-            osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-            current = node;
-        } else {
-            current = node;
-        }
+        current = node;
     }
     if (current != 0) {
         payload = current->data;

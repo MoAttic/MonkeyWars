@@ -354,5 +354,4 @@ extern int Playerai_IsHealthBelowThreshold(struct SharedPlayer *object, s32 unus
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

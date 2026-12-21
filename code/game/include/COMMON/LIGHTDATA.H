@@ -47,5 +47,4 @@ extern f32 Defs_CosineEase(f32 fraction);
 extern void Defs_NoOperation(void);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

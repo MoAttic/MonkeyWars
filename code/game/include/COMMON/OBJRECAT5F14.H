@@ -170,5 +170,4 @@ typedef struct AnimationBlendEntry {
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

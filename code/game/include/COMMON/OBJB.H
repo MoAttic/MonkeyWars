@@ -244,5 +244,4 @@ extern void *g_spawnReferenceFloorPolygon;
 extern void Player_InitActorParts(SharedPlayer *player, LevelPlacedActorRecord *rec, s32 mode, s32 index);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

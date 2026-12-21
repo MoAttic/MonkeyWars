@@ -10,5 +10,4 @@ typedef struct LevelGoal {
 extern LevelGoal g_currentResultMode;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

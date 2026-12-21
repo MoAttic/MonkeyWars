@@ -68,7 +68,7 @@ extern void MatrixFromQuaternion(f32 *, f32 *);
 
 
 void Particle_UpdateSineMotion(void *, f32);
-f32 R_Sqrtf(f32);
+f32 native_sqrtf(f32);
 CQuatern Graphu64_BuildDirectionQuaternion(f32 *);            /* extern */
 #undef g_playerViewRenderContext
 extern unsigned char g_playerViewRenderContext[];
@@ -77,5 +77,4 @@ extern void * g_transientPlayerList;
 #define g_transientPlayerList STORAGE_VIEW(g_transientPlayerList, Shared_GlobalRuntimeState)
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

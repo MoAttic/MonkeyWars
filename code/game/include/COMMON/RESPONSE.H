@@ -89,5 +89,4 @@ typedef struct Response Response;
 extern int g_debugLinkImageLoadAddress;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

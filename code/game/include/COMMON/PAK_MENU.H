@@ -34,5 +34,4 @@ typedef struct Shared_PakMenu {
 void Snapshot_MarkSaveNotes(Shared_PakMenu *menu);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

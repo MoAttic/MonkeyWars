@@ -11,5 +11,4 @@ extern const FlareAlphas k_lensFlareAlphas;
 extern const FlareColors k_lensFlareColors;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -6,11 +6,9 @@
 #include "COMMON/BOOT_MEMORY_AND_THREAD_BOUNDARIES.H"
 #include "TYPES.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "SCENE/CACHE_FREEMEMORY.H"
 
 /* 802508E0_12.CPP */
-extern OSMesgQueue g_resourceHeapLockQueue;
 
 extern struct CacheResourceBlockView *Cache_AcquireResourceNodeWithEviction(s32, u32);
 
@@ -25,16 +23,8 @@ extern void Cache_ReleasePendingResourceEntry(s32 unused0, void *entryAddress);
 struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *handle, s32 total) {
     struct CacheResourceBlockView *node;
     void *result;
-    s32 counter;
-    s32 counter2;
     u32 flags;
 
-    counter = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = counter;
-    if (counter != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     flags = ((ResourceLoadRequest *)handle)->mode;
     node = Cache_AcquireResourceNodeWithEviction(0, flags);
     if (node != 0) {
@@ -56,27 +46,13 @@ struct CacheResourceBlockView *Cache_AllocResourceBlock(s32 unusedCache, void *h
             node = 0;
         }
     }
-    counter2 = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = counter2;
-    if (counter2 != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     return node;
 }
 
 struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s32 byteCount) {
     struct CacheResourceBlockView *node;
     void *result;
-    s32 counter;
-    s32 counter2;
 
-    counter = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = counter;
-    if (counter != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     node = Cache_AcquireResourceNodeWithEviction(0, 34U);
     if (node != 0) {
         node->third++;
@@ -96,12 +72,6 @@ struct CacheResourceBlockView *Cache_AllocatePinnedResourceBlock(s32 unused0, s3
 #line 107
             node = 0;
         }
-    }
-    counter2 = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = counter2;
-    if (counter2 != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
     }
     return node;
 }
@@ -156,24 +126,10 @@ extern void Cache_ReleaseResourceCompletely(void *, void *);
 
 /* Frees a block from Cache_AllocateMemory: releases the heap node stored 16 bytes before it under the heap lock. */
 void Cache_FreeMemory(void *allocation) {
-    s32 lockUsers;
-    s32 remainingLockUsers;
     void *resource;
 
     resource = *(void **)((unsigned char *)allocation - 16);
-    lockUsers = g_resourceHeapLockUsers + 1;
-    g_resourceHeapLockUsers = lockUsers;
-    if (lockUsers != 1) {
-        osRecvMesg(&g_resourceHeapLockQueue, 0, 1);
-    } else {
-    }
     Cache_ReleaseResourceCompletely(0, resource);
-    remainingLockUsers = g_resourceHeapLockUsers - 1;
-    g_resourceHeapLockUsers = remainingLockUsers;
-    if (remainingLockUsers != 0) {
-        osSendMesg(&g_resourceHeapLockQueue, 0, 1);
-        return;
-    }
 }
 
 struct CacheResourceBlockView *Cache_AllocateResourceNodeStorage(s32 arg0_unused, s32 byteCount, u32 allocationFlags) {

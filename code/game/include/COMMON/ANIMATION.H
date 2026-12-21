@@ -164,5 +164,4 @@ extern f32 g_fadeProgressHorizontalMaximum;
 extern f32 g_fadeProgressHorizontalAdvanceStep;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

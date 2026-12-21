@@ -74,5 +74,4 @@ typedef struct PakRecord PakRecord;
 extern int Note_AllocateRenderBuffers(struct RenderBufferResources * record);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

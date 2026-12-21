@@ -165,5 +165,4 @@ typedef struct ParticleKindFlagsView ParticleKindFlagsView;
 
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

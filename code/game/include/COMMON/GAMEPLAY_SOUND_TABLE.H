@@ -42,5 +42,4 @@ static inline f32 triggerSoundWeight(void) {
 }
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

@@ -125,5 +125,4 @@ extern f32 g_activePlayerActorRadius;
 extern f32 g_collisionShapeRadiusScale;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

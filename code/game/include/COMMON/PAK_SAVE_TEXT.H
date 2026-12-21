@@ -47,5 +47,4 @@ static __inline__ char *rw_pak_save_error_dialog(void) { return g_pakSaveErrorDi
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

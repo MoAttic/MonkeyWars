@@ -102,5 +102,4 @@ extern f32 Graphu64_InterpolateWrappedValue(f32,f32,f32);
 extern s32 Gastate_GetAnimationEventCount(void *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

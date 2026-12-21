@@ -106,5 +106,4 @@ extern FieldRow g_scrollingChoiceEventIds[];
 extern FieldRow g_scrollingChoiceEventKinds[];
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

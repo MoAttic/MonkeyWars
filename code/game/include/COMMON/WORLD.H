@@ -187,5 +187,4 @@ extern Shared_World g_world;
 extern s32 g_navigationPlatformActorCount;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

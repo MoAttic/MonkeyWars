@@ -215,5 +215,4 @@ extern void OnScreen_SetFirstBarTarget(char *, s32);
 extern void *Playerai_FindPlayerWithMarker(char *);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

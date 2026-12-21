@@ -21,21 +21,62 @@
 #include "RENDER/UPDATEFADETRANSITION.H"
 #include "COMMON/HOST_LIBC.H"
 #include "TYPES.H"
-#include "n64c_guest_os.h"
 #include "RESMGR/X_PLUS.H"
 #include "OVLGAME/NOTE_RELEASERENDERBUFFERS.H"
 #include "RESMGR/TSMOS_UPDATEFRONTEND.H"
-#include "TEXTURE/AUDIOMGR_INITHEAP.H"
+#include "PORT/GAME_FAIL.H"
+#include "PORT/GAME_LOOP.H"
+#include "motech/status.h"
 
+#include "COMMON/DISPLAY.H"
+#include "COMMON/MENURECAT24.H"
+#include "COMMON/BOOT_TV_TYPE.H"
+#include "SYSTEM/VIMGR.H"
+#include "COMMON/RECORDRECAT1C.H"
+#include "abi.h"
+#include "COMMON/VIEWFLAGS.H"
+#include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
+#include "COMMON/VIDEO_DIMENSIONS.H"
+#include "renderer/r_queue.h"
+
+enum {
+    GAME_VI_HZ = 60,
+    GAME_CLOCK_TICKS_PER_SECOND = 46875000
+};
+
+extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer record */
+extern void Pools_ResetPlayers(void *players);
+extern void Player_ResetMenuPool(void *menu);
+extern void CCollision_Initialize(void);
+extern s32 Defs_ReadResourceWord(s32 size);
+extern void Scene_LoadSceneResources(Shared_World *world, s32 resource);
+extern s16 Ovlgame_InitializeControllerSession(void);
+extern void Hud_ResetHudCharTables(void *hud);
+extern void BeginModeTransition(GameSession *session, s32 targetMode);
+extern void UpdateGameMode(void *session);
+extern void UpdateFrameTiming(void *session);
+extern void Cache_SendCompletionMessage(s32 unusedCache, s32 message);
+extern void R_CaptureViewReset(void);
+extern void R_CaptureSurface(unsigned, unsigned);
+extern void R_CaptureViewport(const void *);
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
+extern UnitVp g_fullScreenViewports[];
+extern s32 g_lightingBufferIndex;
+extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
+
+static double (*s_clock)(void *user);
+static void *s_clockUser;
+static double s_clockOrigin;
+static const void *s_builtRoot;
+
+/**
+ * Sets up the frame ring: the three frames, their surfaces and the session counters.
+ * @param state Render state of the session.
+ */
 void InitFrameRing(RenderState *state) {
     u32 i, count, previous, next;
     CGameStatus *counters;
     Frame *view;
-    osCreateMesgQueue(&g_gameSchedulerMessageQueue, g_gameSchedulerMessages, 4096);
-    XPlus_FillMemory(g_schedulerThreadStack, 7, 0x2000);
-    Sched_InitializeSchedulerThread((void *)&g_systemScheduler, ((s32)((g_schedulerThreadStack + 0x2000))), g_schedulerThreadPriority, 0, 1);
-#line 42
-    osScAddClient(&g_systemScheduler, &g_gameSchedulerClient, &g_gameSchedulerMessageQueue);
     state->handle = -1;
     BeginSessionFadeIn(state);
     ((g_displayListCursor) = (0));
@@ -62,12 +103,10 @@ void InitFrameRing(RenderState *state) {
         previous = (i + previous) % count;
         next = count + 1;
         next = (i + next) % count;
-        view->done.type = 2;
         view->colorImage = ((void *)(g_colorImageBuffers[i]));
 
         view->previous = &state->ring.views[previous];
         view->next = &state->ring.views[next];
-#line 77
         ClearFrameDirection(view++);
         ++i;
         count = g_renderFrameBufferCount;
@@ -77,81 +116,52 @@ void InitFrameRing(RenderState *state) {
     SoundElement_InitializeContext();
 }
 
-#include "COMMON/GAME_SESSION.H"
-#include "COMMON/DISPLAY.H"
-#include "COMMON/MENURECAT24.H"
-#include "COMMON/BOOT_TV_TYPE.H"
-#include "SYSTEM/VIMGR.H"
-#if defined(VERSION_EU)
-#endif
-#include "COMMON/RECORDRECAT1C.H"
-extern struct RenderBufferResources g_renderResourceRecord; /* the render buffer record */
-extern void *g_gameSchedulerMessage;
-extern s32 g_schedulerRetracesSinceSwap;
-extern s32 g_schedulerSwapPending;
-extern s32 g_schedulerFrameQueueWriteIndex;
-extern s32 g_schedulerQueuedFrameCount;
-extern s32 g_schedulerFrameQueueReadIndex;
-extern uintptr_t g_schedulerPendingFramebuffer, g_schedulerDisplayedFramebuffer;
-#if defined(VERSION_US_REV1)
-extern char Tengine_QueryArtsendOverride[];
-extern void native_dev_handler_set(void *segment);
-#endif
-extern void Boot_DisplayBlack(s32 active);
-extern void Pools_ResetPlayers(void *players);
-extern void Player_ResetMenuPool(void *menu);
-extern void CCollision_Initialize(void);
-extern s32 Defs_ReadResourceWord(s32 size);
-extern void Scene_LoadSceneResources(Shared_World *world, s32 resource);
-extern s16 Ovlgame_InitializeControllerSession(void);
-extern void Hud_ResetHudCharTables(void *hud);
-extern void BeginModeTransition(GameSession *session, s32 targetMode);
-extern void UpdateGameMode(void *session);
-extern void UpdateFrameTiming(void *session);
-/* The game settings record and its round counters. */
-static inline Shared_Game *currentGame(void) {
-    return &g_gameSettings;
+/**
+ * Binds the clock the frame timing reads.
+ * @param clock Seconds from a monotonic clock.
+ * @param user Argument passed to the clock.
+ */
+void Game_ClockBind(double (*clock)(void *user), void *user) {
+    s_clock = clock;
+    s_clockUser = user;
+    s_clockOrigin = clock(user);
 }
+
+/**
+ * Reads the frame timing clock in ticks of 46.875 million a second.
+ * @return Ticks since the clock was bound.
+ */
+uint64_t Game_ClockTicks(void) {
+    if (s_clock == NULL) {
+        G_Fatal("the frame timing clock is read before Game_ClockBind");
+    }
+    return (uint64_t)((s_clock(s_clockUser) - s_clockOrigin) * (double)GAME_CLOCK_TICKS_PER_SECOND);
+}
+
+/**
+ * The game settings record and its round counters.
+ * @return The game settings record.
+ */
 static inline CGameStatus *gameStatus(void) {
     return &g_gameSettings.counters;
 }
-/* The game: the first call brings up video and the overlays, clears the frame buffers and starts the menu and
-   player state. Every later call serves the one scheduler message that is waiting, and returns. */
-void RunGameLoop(GameSession *session) {
-    static int ready;
+
+/**
+ * Brings up the session once: frame ring, buffers, menu and player state.
+ * @param session The game session record.
+ */
+void Game_Boot(GameSession *session) {
     u32 i;
-    s16 *msg;
-    if (!ready) {
-    ready = 1;
-    rw_audio_init_game_heap();
-    Boot_DisplayBlack(1);
+    Game_FormatVersion();
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
-    Boot_DisplaySwap(g_colorImageBuffers[0]);
-#line 149
-    Boot_DisplayBlack(0);
-    if (CONSOLE_TV_TYPE == 0) {
-        g_displayedFramebufferAndRefreshRate[1] = 50.0f;
-    } else {
-        g_displayedFramebufferAndRefreshRate[1] = 60.0f;
-    }
-    ((g_gameSchedulerMessage) = (0));
+    g_displayedFramebufferAndRefreshRate[1] = (f32)GAME_VI_HZ;
     g_gameModeTransitionFrames = 2;
-    g_schedulerRetracesSinceSwap = 0;
     g_lastFrameRetraceCount = 0;
     g_previousFrameRetraceCount = 0;
     g_secondPreviousFrameRetraceCount = 0;
     g_thirdPreviousFrameRetraceCount = 0;
-    g_schedulerSwapPending = 0;
-    g_schedulerFrameQueueWriteIndex = 0;
-    g_schedulerQueuedFrameCount = 0;
-    g_schedulerFrameQueueReadIndex = 0;
-    g_schedulerDisplayedFramebuffer = 0;
-    g_schedulerPendingFramebuffer = 0;
     InitFrameRing((RenderState *)session);
-#if defined(VERSION_US_REV1)
-    native_dev_handler_set(Tengine_QueryArtsendOverride);
-#endif
     for (i = 0; i < g_renderFrameBufferCount; i++) {
         XPlus_FillMemory(((void *)(g_colorImageBuffers[i])), 0, g_hudReferenceViewportWidth * g_hudReferenceViewportHeight * 2);
     }
@@ -178,70 +188,45 @@ void RunGameLoop(GameSession *session) {
     Control_EnableAllControllerPaks();
     gameStatus()->transitionActive = 0;
     BeginModeTransition(session, 0);
-    return;
-    }
-    {
-        Shared_Game *game = currentGame();
-        {
-            OSMesg schedMsg;
-            if (osRecvMesg(&g_gameSchedulerMessageQueue, &schedMsg, 0) != 0) return;
-            msg = ((s32 *)(uintptr_t)(schedMsg));
-            ((g_gameSchedulerMessage) = (msg));
-        }
-#line 224
-        switch (*msg) {
-        case 1:
-            UpdateGameMode(session);
-            break;
-        case 2:
-            if (msg == &session->ring.frames[0].done.type) {
-                ((g_currentTaskFrame) = (&session->ring.frames[0]));
-            } else if (msg == &session->ring.frames[1].done.type) {
-                ((g_currentTaskFrame) = (&session->ring.frames[1]));
-            } else if (msg == &session->ring.frames[2].done.type) {
-                ((g_currentTaskFrame) = (&session->ring.frames[2]));
-            }
-            if (session->mode == 20) {
-                g_gameModeTransitionFrames++;
-            } else {
-                UpdateFrameTiming(session);
-            }
-            /* The ROM keeps only the hoisted &g_gameSettings of this test: the store is dead (the next receive overwrites msg). */
-            if (game->flags) {
-                msg = 0;
-            }
-            break;
-        case 4:
-            g_systemBootMarker = 0;
-            Control_ResetControllerProfiles();
-            Control_SetControllerMode(0);
-            session->fastFade = 1;
-            session->transitionBlocked = 1;
-            SetTransitionTarget(session, 20);
-            break;
-        }
+}
+
+/**
+ * Runs one cartridge frame: the mode update, then the frame timing and the frame build.
+ * @param session The game session record.
+ * @param retraces Video retraces the frame lasts, at least 1.
+ */
+void Game_Tick(GameSession *session, uint32_t retraces) {
+    UpdateGameMode(session);
+    g_thirdPreviousFrameRetraceCount = g_secondPreviousFrameRetraceCount;
+    g_secondPreviousFrameRetraceCount = g_previousFrameRetraceCount;
+    g_previousFrameRetraceCount = g_lastFrameRetraceCount;
+    g_lastFrameRetraceCount = retraces;
+    if (session->mode == 20) {
+        g_gameModeTransitionFrames++;
+    } else {
+        UpdateFrameTiming(session);
     }
 }
 
-#include "abi.h"
-#include "TYPES.H"
-#include "COMMON/VIEWFLAGS.H"
-#include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
-#include "COMMON/SESSIONHANDLERROW.H"
+/**
+ * Takes the capture of the frame built by the last Game_Tick.
+ * @param scene Receives the captured scene.
+ * @return True when a frame was built since the last call.
+ */
+bool Game_TakeBuiltScene(R_Scene *scene) {
+    const void *root = s_builtRoot;
+    s_builtRoot = NULL;
+    return root != NULL && R_QueueTakeScene(root, scene);
+}
 
-#include "COMMON/DISPLAY.H"
-extern UnitVp g_fullScreenViewports[];
-extern s32 g_lightingBufferIndex;
-
-#include "COMMON/VIDEO_DIMENSIONS.H"
-#include "renderer/r_queue.h"
-extern void R_CaptureViewReset(void);
-extern void R_CaptureSurface(unsigned, unsigned);
-extern void R_CaptureViewport(const void *);
-extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
+/**
+ * Opens the capture of one frame and sets the full screen view.
+ * @param world The session timing record.
+ */
 void BeginFrameDisplayList(void *world) {
     UnitVp *viewport;
     Frame *root = ((Frame *)(g_gameSession.ring.current));
+    (void)world;
     ((g_displayListCursor) = (root));
     R_QueueBegin(root);
     R_CaptureViewReset();
@@ -259,26 +244,23 @@ void BeginFrameDisplayList(void *world) {
     R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
 }
 
-extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
-extern void Sched_SendSchedulerTask(void *, void *);
-/* The scheduler carries the frame identity. The native queue owns the draws. */
-void SubmitFrameTasks(Display *display, Frame *frame)
-{
-    OSScTask_s *task;
-    task = &frame->task;
-    task->list.type = 1;
-    task->list.flags = 0;
-    task->list.data_ptr = (u64 *)frame;
-    task->list.data_size = 0;
-    frame->task.next = 0;
-    task->msgQ = &g_gameSchedulerMessageQueue;
-    task->msg = &frame->done;
-#line 315
-    task->framebuffer = frame->colorImage;
-    task->flags = 0x23;
-    Sched_SendSchedulerTask(&g_systemScheduler, &frame->task);
+/**
+ * Marks the frame as captured, advances the ring and queues the release of its cache slot.
+ * @param display Frame ring of the session.
+ * @param frame The frame that was built.
+ */
+void Game_FrameBuilt(Display *display, Frame *frame) {
+    s_builtRoot = frame;
     g_gameFrameCounter++;
     g_gameLoopFrameCount++;
     g_lightingBufferIndex ^= 1;
     ((display->current) = (&display->frames[g_gameFrameCounter % g_renderFrameBufferCount]));
+    Cache_SendCompletionMessage(0, (s32)frame->resourceSlot);
+}
+
+/**
+ * Marks that the last frame build had nothing to draw.
+ */
+void Game_FrameSkipped(void) {
+    s_builtRoot = NULL;
 }

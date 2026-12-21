@@ -431,7 +431,6 @@ u32 g_maximumDisplayListBytes = 0;
 s32 g_textureVariationBypassEnabled = 0;
 int g_textureCacheResource = 0;
 unsigned int g_texturePaletteOverrideEnabled = 1;
-s32 g_resourceCompletionWorkerPriority = 15;
 s32 g_audioWorkerThreadPriority = 16;
 int g_cartridgeReadWorkerPriority = 17;
 int g_defaultCameraSurfaceType = -1;

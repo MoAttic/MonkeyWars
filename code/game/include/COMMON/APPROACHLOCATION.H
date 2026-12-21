@@ -47,5 +47,4 @@ static inline void approach(TrackerAimActorView *actor,TrackerAimActorView *targ
 }
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

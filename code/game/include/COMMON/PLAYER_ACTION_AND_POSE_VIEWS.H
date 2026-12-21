@@ -228,5 +228,4 @@ extern void Playerai_UpdateWeaponEffectBlend(void *player);
 #endif
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

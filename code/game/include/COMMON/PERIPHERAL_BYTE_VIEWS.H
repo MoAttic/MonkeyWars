@@ -12,5 +12,4 @@ typedef struct PeripheralPortStatusByteView {
 } PeripheralPortStatusByteView;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

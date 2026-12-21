@@ -142,5 +142,4 @@ extern s32 SoundElement_PlayPositionedSoundWithScale(s32 trackId, CVector3 sound
 extern void Weapon_SpawnTargetPlayerFireEffect(void *aiTarget, s32 unused1, s32 effect);
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

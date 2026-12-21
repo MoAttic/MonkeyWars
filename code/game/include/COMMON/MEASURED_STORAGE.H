@@ -24,5 +24,4 @@ struct CollisionPlaneNormalXView { unsigned char padding[72]; f32 value; };
 struct CollisionPlaneNormalZView { unsigned char padding[80]; f32 value; };
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

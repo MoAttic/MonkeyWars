@@ -173,5 +173,4 @@ typedef struct NavigationPlatform {
 typedef struct PlatformRoute { s16 reserved; s16 count; } PlatformRoute;
 #if defined(__has_include)
 #endif
-/* end of guest layout checks */
 #endif

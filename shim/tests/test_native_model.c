@@ -77,7 +77,7 @@ static void test_decode(void) {
         0x40, 0x01,                         /* bone 1 */
         0x20, 0x03,                         /* load 3 records into slots 0, 1, 2 */
         0x80, 0x22,                         /* triangle 0 1 2 */
-        0x61, 0x00, 0x00, 0x40, 0x00, 0x80, /* slot 1 st = 64, 128 */
+        0x61, 0x00, 0x40, 0x00, 0x80,       /* slot 1 st = 64, 128 */
         0x88, 0x20, 0x80, 0x22,             /* triangles 2 1 0 and 0 1 2 */
         0x00};
     const size_t bytes = build_model(commands, sizeof commands, 3);
@@ -127,7 +127,7 @@ static void test_matrix_and_skin(void) {
     n64c_model_matrix_from_fixed(rec, m);
     check(m[0] == 1.0f && m[5] == 1.0f && m[10] == 1.0f && m[15] == 1.0f && m[12] == -2.5f && m[1] == 0.0f,
           "the fixed point record is the matrix");
-    N64cModelVertex v[2] = {{{1, 2, 3}, {0, 0}, {0}, 0, 0}, {{4, 5, 6}, {0, 0}, {0}, 7, 0}};
+    N64cModelVertex v[2] = {{{1, 2, 3}, {0, 0}, {0}, 0, 0, 0}, {{4, 5, 6}, {0, 0}, {0}, 7, 0, 1}};
     N64cModel model = {0};
     model.vertices = v;
     model.vertex_count = 2;
@@ -192,7 +192,7 @@ static void test_texture(void) {
 }
 
 static void test_part_draw(void) {
-    const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x61, 0x00, 0x00, 0x40, 0x00, 0x80, 0x80, 0x22, 0x00};
+    const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x61, 0x00, 0x40, 0x00, 0x80, 0x80, 0x22, 0x00};
     N64cModel model = {0};
     check(n64c_model_decode(pack, build_model(commands, sizeof commands, 3), &model) == N64C_MODEL_OK,
           "the drawn model decodes");
@@ -328,11 +328,11 @@ static void test_submit_part(void) {
     uint8_t bone[64], projection[64];
     identity_record(bone, 5);
     identity_record(projection, 0);
-    check(n64c_native_model_submit_part(expanded, 0, bone, 1, false) == 0, "no projection loaded draws nothing native");
+    check(n64c_native_model_submit_part(expanded, 0, bone, 1, false, NULL) == 0, "no projection loaded draws nothing native");
     n64c_native_view_projection(projection);
-    check(n64c_native_model_submit_part(expanded, 0, bone, 1, true) == 0, "a lit part keeps its display list");
-    check(n64c_native_model_submit_part(expanded, 1, bone, 1, false) == 0, "a part past the model keeps its list");
-    const uint64_t id = n64c_native_model_submit_part(expanded, 0, bone, 1, false);
+    check(n64c_native_model_submit_part(expanded, 0, bone, 1, true, NULL) == 0, "a lit part keeps its display list");
+    check(n64c_native_model_submit_part(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model keeps its list");
+    const uint64_t id = n64c_native_model_submit_part(expanded, 0, bone, 1, false, NULL);
     check(id != 0, "an unlit part on a loaded view is drawn natively");
     const R_NativeDraw *draw = n64c_native_render_draw_acquire(id);
     check(draw && draw->vertex_count == 3 && draw->index_count == 3 && draw->override_colors &&
@@ -348,7 +348,7 @@ static void test_submit_part(void) {
     const uint8_t ambient[8] = {51, 51, 51, 0, 51, 51, 51, 0};
     const uint8_t directional[16] = {204, 0, 0, 0, 204, 0, 0, 0, 0, 0, 127, 0};
     n64c_native_material_lights(ambient, directional);
-    const uint64_t lit_id = n64c_native_model_submit_part(expanded, 0, bone, 1, true);
+    const uint64_t lit_id = n64c_native_model_submit_part(expanded, 0, bone, 1, true, NULL);
     const R_NativeDraw *lit = n64c_native_render_draw_acquire(lit_id);
     const float want = 0.2f + 0.8f * 0.57735027f;
     check(lit_id != 0 && lit && fabsf(lit->vertices[1].color[0] - want) < 1e-4f &&
@@ -358,6 +358,20 @@ static void test_submit_part(void) {
         n64c_native_render_draw_put(lit_id);
     n64c_native_render_release(lit_id);
     n64c_native_material_lights(NULL, NULL);
+    /* another vertex buffer: record 2 moved to x 100 with colour 7 */
+    uint8_t base[8 + 16 * 3];
+    memset(base, 0, sizeof base);
+    for (int r = 0; r < 3; ++r)
+        record(base + 8 + r * 16, (int16_t)(r == 2 ? 100 : r * 10), (int16_t)(r * 20), (int16_t)(r * 30), 0, 0,
+               (uint8_t)(r == 2 ? 7 : r * 50));
+    const uint64_t moved_id = n64c_native_model_submit_part(expanded, 0, bone, 1, false, base);
+    const R_NativeDraw *moved = n64c_native_render_draw_acquire(moved_id);
+    check(moved_id != 0 && moved && moved->vertices[2].position[0] == 105.0f &&
+              fabsf(moved->vertices[2].color[0] - 7.0f / 255.0f) < 1e-6f && moved->vertices[1].position[0] == 15.0f,
+          "another vertex buffer gives the positions and colours of its records");
+    if (moved)
+        n64c_native_render_draw_put(moved_id);
+    n64c_native_render_release(moved_id);
     n64c_native_model_reset();
     n64c_native_view_reset();
 }

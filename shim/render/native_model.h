@@ -14,7 +14,7 @@
  *         are the model's next ones: the loads of all parts walk section 0 once, in order.
  *   0x40: a bone select, the byte after the tag naming the 64 byte matrix the loads that follow are posed by.
  *   0x60: a texture coordinate change of the slot in the tag's low 5 bits, to the s (high half) and t (low half) of the
- *         four bytes after the byte after the tag, in the units the vertex transform leaves (already scaled).
+ *         four bytes after the tag, in the units the vertex transform leaves (already scaled).
  *   0x00: the end of the part.
  * A vertex is posed by the bone selected when it loads, so one triangle can join vertices of two bones (a skinned seam).
  * The mesh keeps the bone of each vertex, and n64c_model_skin poses the whole mesh on the CPU for a frame's bones.
@@ -36,6 +36,7 @@ typedef struct {
     uint8_t color[4];   /* colour, or the normal and alpha of a lit material */
     uint16_t bone;      /* the matrix selected when the vertex loaded, 0 before any */
     uint8_t st_final;   /* 1: st came from a texture coordinate change and is already scaled */
+    uint32_t record;    /* the section 0 record the vertex loaded from, so another vertex buffer can stand in */
 } N64cModelVertex;
 
 typedef struct {
@@ -173,8 +174,11 @@ void n64c_native_view_reset(void);
  * the clamped cosine of the posed normal and the light direction. Returns 0, and the caller keeps the part's display
  * list, when no model or projection is kept, a lit part has no captured lights, the material is not modelled, or the
  * model selects a bone past bone_count. */
+/* vertex_base, when not NULL, is another vertex buffer laid out as section 0 (an eight byte header, then the records): the
+ * part's positions and colours come from its records (a baked lit copy, or the game's own moved vertices), and its
+ * triangles, bones and texture coordinates from the model. */
 uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
-                                       bool lit);
+                                       bool lit, const void *vertex_base);
 
 /* ---- the models of the running game, kept from load time to draw time.
  * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands

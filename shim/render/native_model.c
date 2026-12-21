@@ -5,6 +5,7 @@
 #include "native_sky_data.h"
 #include <math.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -55,12 +56,14 @@ static bool add_index(N64cModel *m, size_t *capacity, uint32_t index) {
     return true;
 }
 
-static void read_record(const uint8_t *record, uint16_t bone, N64cModelVertex *v) {
+static void read_record(const uint8_t *records, size_t index, uint16_t bone, N64cModelVertex *v) {
+    const uint8_t *record = records + index * RECORD_BYTES;
     memcpy(v->pos, record, 6);
     memcpy(v->st, record + 8, 4);
     memcpy(v->color, record + 12, 4);
     v->bone = bone;
     v->st_final = 0;
+    v->record = (uint32_t)index;
 }
 
 /* vcap and icap are the capacities the decode grows the model's arrays into. */
@@ -105,7 +108,7 @@ static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *rec
                 return N64C_MODEL_PAST_RECORDS;
             for (uint32_t k = 0; k < n; ++k) {
                 N64cModelVertex v;
-                read_record(records + (*record + k) * RECORD_BYTES, bone, &v);
+                read_record(records, *record + k, bone, &v);
                 const int32_t index = add_vertex(m, vcap, &v);
                 if (index < 0)
                     return N64C_MODEL_NO_MEMORY;
@@ -123,12 +126,13 @@ static N64cModelError decode(const uint8_t *in, size_t bytes, const uint8_t *rec
             at += 2;
             break;
         case 0x60: {
-            if (at + 6 > bytes)
+            /* the tag, then the four bytes of s and t (Geometry_ExpandModelCommands reads five in all) */
+            if (at + 5 > bytes)
                 return N64C_MODEL_TRUNCATED;
             const uint32_t s = tag & 31;
-            const uint32_t value = (uint32_t)in[at + 2] << 24 | (uint32_t)in[at + 3] << 16 | (uint32_t)in[at + 4] << 8 |
-                                   in[at + 5];
-            at += 6;
+            const uint32_t value = (uint32_t)in[at + 1] << 24 | (uint32_t)in[at + 2] << 16 | (uint32_t)in[at + 3] << 8 |
+                                   in[at + 4];
+            at += 5;
             if (slot[s] < 0)
                 return N64C_MODEL_UNLOADED_SLOT;
             N64cModelVertex v = m->vertices[slot[s]];
@@ -414,8 +418,13 @@ bool n64c_native_model_remember(const void *packed, const void *expanded) {
     if (!in_bytes || !out_bytes || !n64c_model_pack_section(out, out_bytes, 2, &out_parts, &out_parts_bytes))
         return false;
     N64cModel model;
-    if (n64c_model_decode(in, in_bytes, &model) != N64C_MODEL_OK)
+    const N64cModelError error = n64c_model_decode(in, in_bytes, &model);
+    if (error != N64C_MODEL_OK) {
+        static unsigned refused;
+        if (++refused <= 20) /* the first models the decoder refuses and why (N64cModelError) */
+            fprintf(stderr, "native-model: model %p of %zu bytes refused, error %d\n", packed, in_bytes, (int)error);
         return false;
+    }
     /* The materials the draws read are the expanded records: the packed ones go with the packed pack. */
     for (size_t i = 0; i < model.part_count; ++i) {
         const uint8_t *part, *material;
@@ -586,6 +595,11 @@ static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
         }
     }
     const R_TextureHandle handle = n64c_model_texture(capture.pack, bytes, capture.frame, capture.palette, width, height);
+    static unsigned long decoded;
+    if (++decoded <= 20 || decoded % 500 == 0) /* the first frames decoded and then a count, to read what a run loads */
+        fprintf(stderr, "native-model: texture %lu pack %p frame %u palette %u -> %u (%ux%u), kept %zu\n", decoded,
+                capture.pack, capture.frame, capture.palette, handle, handle != R_TEXTURE_NONE ? *width : 0u,
+                handle != R_TEXTURE_NONE ? *height : 0u, kept_texture_count);
     if (handle != R_TEXTURE_NONE &&
         grow((void **)&kept_textures, &kept_texture_capacity, kept_texture_count + 1, sizeof *kept_textures))
         kept_textures[kept_texture_count++] =
@@ -595,16 +609,26 @@ static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
 
 static uint32_t wrap_of(uint32_t g_tx) { return (g_tx & 2u) ? R_WRAP_CLAMP : (g_tx & 1u) ? R_WRAP_MIRROR : R_WRAP_REPEAT; }
 
+/* Materials the native path could not build, by reason: no combine mode chosen, texture not decoded, combine mode not
+ * modelled. */
+static unsigned long material_refused[3];
+
 bool n64c_native_material_build(N64cModelMaterial *out) {
-    if (!out || !capture.combine_set)
+    if (!out || !capture.combine_set) {
+        material_refused[0]++;
         return false;
+    }
     uint32_t w = 1, h = 1;
     R_TextureHandle texture = R_TEXTURE_NONE;
-    if (capture.textured && (texture = capture_texture(&w, &h)) == R_TEXTURE_NONE)
+    if (capture.textured && (texture = capture_texture(&w, &h)) == R_TEXTURE_NONE) {
+        material_refused[1]++;
         return false;
+    }
     R_MaterialDef def = R_MaterialDefault(texture);
-    if (!n64c_model_combine_mode(capture.combine, &def.state))
+    if (!n64c_model_combine_mode(capture.combine, &def.state)) {
+        material_refused[2]++;
         return false;
+    }
     if (capture.render_set)
         n64c_model_render_mode(capture.render, true, &def.state);
     def.state.sampler.wrap_u = wrap_of(capture.wrap_s);
@@ -653,17 +677,62 @@ void n64c_native_view_viewport(const void *record, uint32_t screen_width, uint32
 
 void n64c_native_view_reset(void) { memset(&view, 0, sizeof view); }
 
+static uint64_t submit_part(const N64cModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit);
+/* Parts kept on their display lists, by reason: no model kept, no such part, no projection, lit with no lights, bones,
+ * material. */
+static unsigned long refused[6];
+
 uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
-                                       bool lit) {
+                                       bool lit, const void *vertex_base) {
     const N64cModel *model = n64c_native_model_find(expanded);
+    N64cModel swapped_model;
+    N64cModelVertex *swapped = NULL;
+    if (model && vertex_base && model->vertex_count) {
+        /* another vertex buffer of the same layout stands in for section 0: its positions and colours, the model's
+         * triangles, bones and texture coordinates */
+        swapped = malloc(model->vertex_count * sizeof *swapped);
+        if (!swapped)
+            return 0;
+        const uint8_t *records = (const uint8_t *)vertex_base + VERTEX_HEADER;
+        for (size_t i = 0; i < model->vertex_count; ++i) {
+            swapped[i] = model->vertices[i];
+            memcpy(swapped[i].pos, records + (size_t)swapped[i].record * RECORD_BYTES, 6);
+            memcpy(swapped[i].color, records + (size_t)swapped[i].record * RECORD_BYTES + 12, 4);
+        }
+        swapped_model = *model;
+        swapped_model.vertices = swapped;
+        model = &swapped_model;
+    }
+    const uint64_t id = submit_part(model, part, bones, bone_count, lit);
+    free(swapped);
+    static unsigned long tried, drawn;
+    ++tried;
+    drawn += id != 0;
+    if (tried == 1 || tried % 1000 == 0) /* how much of the model parts the native path draws */
+        fprintf(stderr,
+                "native-model: parts tried %lu drawn %lu, models kept %zu, kept on lists for no model %lu, no part %lu, "
+                "no projection %lu, no lights %lu, bones %lu, material %lu (no combine %lu, texture %lu, combine mode %lu)\n",
+                tried, drawn, n64c_native_model_count(), refused[0], refused[1], refused[2], refused[3], refused[4],
+                refused[5], material_refused[0], material_refused[1], material_refused[2]);
+    return id;
+}
+
+static uint64_t submit_part(const N64cModel *model, uint32_t part, const void *bones, uint32_t bone_count, bool lit) {
     N64cModelMaterial material;
     if (model && bone_count == 0) /* the matrix array of a segment: as many records as the model selects */
         bone_count = model->bone_count ? model->bone_count : 1;
     const bool shaded = lit || lights.set;
-    if (!model || part >= model->part_count || !model->parts[part].index_count || !view.projection_set ||
-        (shaded && !lights.set) || !bones ||
-        !bone_count || (model->bone_count > bone_count && bone_count != 1) || !n64c_native_material_build(&material))
+    const int why = !model                                                         ? 0
+                    : part >= model->part_count || !model->parts[part].index_count ? 1
+                    : !view.projection_set                                         ? 2
+                    : shaded && !lights.set                                        ? 3
+                    : !bones || !bone_count || (model->bone_count > bone_count && bone_count != 1) ? 4
+                    : !n64c_native_material_build(&material)                       ? 5
+                                                                                   : -1;
+    if (why >= 0) {
+        refused[why]++;
         return 0;
+    }
     float (*matrices)[16] = malloc((size_t)bone_count * sizeof *matrices);
     float (*posed)[3] = malloc((model->vertex_count ? model->vertex_count : 1) * sizeof *posed);
     R_Vertex *vertices = malloc((model->vertex_count ? model->vertex_count : 1) * sizeof *vertices);

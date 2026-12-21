@@ -51,30 +51,24 @@ rage_test_layer(slice code/sys/tests sys_test_jobs_stress)
 rage_test_layer(slice code/renderer/tests r_test_framequeue_stress)
 rage_test_layer(slice code/audio/tests s_test_thread_stress)
 rage_test_layer(slice code/common/tests com_test_simloop_stress)
-# The tests that read a real ROM (RAGE_DECOMP_ROM, RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
+# The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game install_game2 install_module install_world_pack install_media_pack
     install_layout install_packs_no_first_run)
 rage_test_layer(slice packaging/native/tests pack_world)
 rage_test_layer(slice tests/menu_pointer_ids menu_pointer_ids)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom)
-rage_test_layer(slice "${N64C_SHIM_DIR}/tests" n64c_frame_capture n64c_cpak_share)
 rage_test_layer(slice code/audio/tests s_test_audio_stall s_test_audio_clock_sweep)
 
 rage_test_layer(audit .
-    event_tables mixed_storage_reads turret_track_target shim_source port_clean actor_state_code_words
-    packed_word_readers be_word_halves frame_heap_width widget_idle_panel_width debug_flavour bundle_check
+    event_tables mixed_storage_reads actor_state_code_words
+    packed_word_readers be_word_halves frame_heap_width widget_idle_panel_width bundle_check
     shimmy_no_x11 install_package_version release_audit test_labels
-    decomp_prepare decomp_native_link decomp_trace decomp_jobs decomp_unit_step decomp_selection decomp_cache
     ci_release_workflow ci_android_signing ci_format_check ci_commit_msg ci_native_module_lint
     ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate
     particle_graph_overlaps
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
-    ci_release_scan ci_proof_build ci_guest_gate ci_playing_roms model_bindings build_host_tools dep_archive
-    boot_pins prompt_marks particle_packed_cells cue_gain_range region_flags_word pickup_definition_layout
-    controller_pak_write_order port_presence_follow decomp_codewords csp_audio_slice
-    decomp_prepare_failclosed decomp_image_build decomp_layout glyph_advance weighted_animation double_constants
-    respawn_prompt float_tables target_facing_data record_layouts)
-rage_test_layer(audit tests/audit64
-    audit64_class1_guest_globals audit64_class3_unpinned_set audit64_class6_float_abi)
-rage_test_layer(audit "${N64C_SHIM_DIR}/tests"
-    n64c_all_rdram_layouts n64c_host_text_words n64c_pose_prototypes n64c_boot_image_elf64 n64c_pickup_ammo_bundle)
+    ci_release_scan ci_proof_build ci_playing_roms build_host_tools dep_archive
+    prompt_marks particle_packed_cells cue_gain_range region_flags_word pickup_definition_layout
+    controller_pak_write_order port_presence_follow
+    glyph_advance weighted_animation double_constants
+    float_tables target_facing_data)

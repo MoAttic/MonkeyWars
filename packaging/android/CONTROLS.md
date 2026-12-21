@@ -38,7 +38,7 @@ TMPDIR=/tmp packaging/android/tests/run_android_game.sh
 ```
 
 Variadic game wrappers use standard `<stdarg.h>` and `va_list` directly. The
-`varargs` CTest (`shim/tests/test_varargs.c`) verifies native
+`varargs` CTest (the retired port layer) verifies native
 varargs forwarding, promotions, alignment and `va_copy`, and can be cross-linked
 with an Android NDK compiler (`-Wall -Wextra -Werror -shared -Wl,--no-undefined`).
 

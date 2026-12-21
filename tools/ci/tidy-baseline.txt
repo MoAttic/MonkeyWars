@@ -53,7 +53,6 @@ code/audio/tests/test_mixout_route.c 1
 code/audio/tests/test_release_audio_bank.c 1
 code/audio/tests/test_release_audio_runtime.c 14
 code/audio/tests/test_sample_clock.c 17
-shim/tests/test_check.h 1
 code/client/cl_framerate.c 12
 code/client/cl_quick_match.c 16
 code/client/cl_quick_match_cvars.h 1
@@ -328,10 +327,6 @@ code/ui/tests/test_ui_archive.c 67
 code/ui/tests/test_ui_image.c 45
 code/ui/tests/test_ui_mesh.c 7
 code/ui/tests/test_ui_scene.c 6
-shim/boot/@c_guest_os.h 4
-shim/boot/pacing.h 6
-shim/core/@c_host_fpu.h 2
-shim/@c_os.h 1
 tests/anim_pose_guest64/test_anim_pose_guest64.c 1
 tests/audio_dsp/test_audio_dsp.c 45
 tests/binding_menu/test_binding_menu.c 25

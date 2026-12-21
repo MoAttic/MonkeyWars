@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The MonkeyWars executable and its variants. The cartridge game (code/game/src) compiles as plain C sources in rw_game,
+# beside the other slice libraries (cmake/slices.cmake). There is no image, no link script and no generated unit.
+set(game_source_dir "${PROJECT_SOURCE_DIR}/code/game")
+target_include_directories(rw_game PUBLIC "${game_source_dir}/include" "${game_source_dir}")
+# The game units are older C than the strict slices: pointer and integer conversions are warnings here, never errors.
+target_compile_options(rw_game PRIVATE -w -Werror=unsequenced ${RAGE_ORIGINAL_C_WARNING_FLAGS})
+target_compile_definitions(rw_game PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
+
+# rage_game(<target> <install library> [RUNNER]): Windows links statically as a GUI program.
+function(rage_game target install)
+    cmake_parse_arguments(PARSE_ARGV 2 game "RUNNER" "" "")
+    if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
+        add_library(${target} SHARED "${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c")
+        set_source_files_properties("${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c" PROPERTIES
+            COMPILE_DEFINITIONS "main=rage_game_main")
+    else()
+        # The program of the composition root (Sys_Main) is a unit of the executable itself.
+        add_executable(${target} "${PROJECT_SOURCE_DIR}/code/sys/sys_game_entry.c")
+    endif()
+    # Only the shipped game links through ThinLTO. The install test and runner variants link native code.
+    if(NOT game_RUNNER AND NOT install STREQUAL "rage_install_test")
+        rage_release_lto(${target})
+    endif()
+    if(game_RUNNER)
+        # The scenario runner replaces the live loop's script source (code/client/cl_runner*.c).
+        file(GLOB runner_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/code/client/cl_runner*.c")
+        if(NOT runner_sources)
+            message(FATAL_ERROR "${target}: code/client holds no cl_runner unit")
+        endif()
+        target_sources(${target} PRIVATE ${runner_sources})
+        if(WIN32)
+            target_link_libraries(${target} PRIVATE psapi)
+        endif()
+    endif()
+    target_link_libraries(${target} PRIVATE ${install} rw_engine rw_crash_deps)
+    if(WIN32)
+        target_link_libraries(${target} PRIVATE ws2_32) # the update check's plain socket HTTP
+    endif()
+    if(NOT ANDROID AND CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$")
+        target_link_options(${target} PRIVATE "LINKER:-Map,${CMAKE_CURRENT_BINARY_DIR}/${target}.map")
+    endif()
+    target_compile_definitions(${target} PRIVATE UI_BINDING_TAKE=1)
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/code" "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections)
+    rage_profile_attach(${target})
+    if(RAGE_SANITIZERS)
+        target_link_options(${target} PRIVATE -fsanitize=address,undefined)
+    endif()
+    if(ANDROID)
+        target_link_options(${target} PRIVATE -Wl,--gc-sections -Wl,--no-undefined)
+    elseif(WIN32)
+        set(win_link_arch_flags)
+        if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+            list(APPEND win_link_arch_flags -Wl,--large-address-aware -Wl,--stack,0x40000)
+        else()
+            # 64-bit Windows needs a 1 MiB stack for Win32 and COM dialogs.
+            list(APPEND win_link_arch_flags -Wl,--stack,0x100000)
+        endif()
+        target_link_options(${target} PRIVATE -static -static-libstdc++ -static-libgcc -mwindows -Wl,--gc-sections
+            ${win_link_arch_flags})
+    else()
+        target_link_options(${target} PRIVATE -no-pie -Wl,--gc-sections -static-libstdc++ -static-libgcc
+            -Wl,--disable-new-dtags)
+    endif()
+    # Bundled libraries (cmake/package.cmake) sit in lib/ beside the executable. DT_RPATH (not RUNPATH) also
+    # serves their own dependencies.
+    set_target_properties(${target} PROPERTIES INSTALL_RPATH "$ORIGIN/lib" BUILD_WITH_INSTALL_RPATH ON)
+endfunction()
+# rw_crash_deps carries what the crash reporter of rw_sys needs at link time.
+add_library(rw_crash_deps INTERFACE)
+target_link_libraries(rw_crash_deps INTERFACE shimmy Threads::Threads)
+
+if(ANDROID)
+    rage_game(main rage_install)
+    return() # no package, tests or install-test flavour on Android (packaging/android/android.cmake adds the app shell)
+endif()
+rage_game(monkeywars rage_install)
+# Windows: Shimmy's asInvoker manifest (ComCtl32 v6, PerMonitorV2, long paths, UTF-8), version and the M icon.
+# The version identity is the package version of the build (the release tag's version, or <version>+<count>.g<sha7>).
+set(RAGE_WIN_VERSION "${RAGE_VERSION}")
+if(WIN32)
+    include("${CMAKE_CURRENT_LIST_DIR}/package_version.cmake")
+    rage_package_version(RAGE_WIN_VERSION "${RAGE_VERSION}" "${CMAKE_CURRENT_SOURCE_DIR}" "${RAGE_PACKAGE_VERSION}")
+endif()
+shimmy_add_win32_manifest_and_icon(TARGET monkeywars TITLE "${RAGE_PRODUCT}" VERSION "${RAGE_WIN_VERSION}"
+    ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")
+
+# MonkeyWars Setup of each desktop platform: Shimmy's installer (shimmy_installer_main) with the ROM callbacks of
+# packaging/native/inst_shimmy.c, and the clean game and its default settings embedded. Hosted as
+# MonkeyWars-<ver>-linux-<arch>.run (packaging/linux/cpack-installer.cmake) and MonkeyWars-<ver>-windows-x86_64.exe
+# (tools/ci/windows-x64.sh).
+if(CMAKE_SYSTEM_NAME MATCHES "^(Linux|Windows)$")
+    set(setup_payload_in "${CMAKE_CURRENT_BINARY_DIR}/setup_payload.c.in")
+    set(setup_payload "${CMAKE_CURRENT_BINARY_DIR}/setup_payload.c")
+    set(setup_defaults "${CMAKE_CURRENT_SOURCE_DIR}/packaging/linux/default.cfg")
+    # PE/COFF keeps read-only data in .rdata and lacks .pushsection/.popsection; ELF uses .pushsection .rodata.
+    if(WIN32)
+        set(setup_section_begin ".section .rdata,\\\"dr\\\"")
+        set(setup_section_end ".text")
+    else()
+        set(setup_section_begin ".pushsection .rodata")
+        set(setup_section_end ".popsection")
+    endif()
+    set(setup_blobs "game=$<TARGET_FILE:monkeywars>" "defaults=${setup_defaults}")
+    set(setup_asm "${setup_section_begin}\\n")
+    foreach(blob IN LISTS setup_blobs)
+        string(REGEX MATCH "^([a-z_]+)=(.*)$" unused "${blob}")
+        string(APPEND setup_asm ".globl rage_setup_${CMAKE_MATCH_1},rage_setup_${CMAKE_MATCH_1}_end\\n"
+            "rage_setup_${CMAKE_MATCH_1}:\\n.incbin \\\"${CMAKE_MATCH_2}\\\"\\nrage_setup_${CMAKE_MATCH_1}_end:\\n")
+    endforeach()
+    string(APPEND setup_asm "${setup_section_end}\\n")
+    file(GENERATE OUTPUT "${setup_payload_in}"
+        CONTENT "extern const unsigned char rage_setup_game[];\n__asm__(\"${setup_asm}\");\n")
+    add_custom_command(OUTPUT "${setup_payload}"
+        COMMAND ${CMAKE_COMMAND} -E copy "${setup_payload_in}" "${setup_payload}"
+        DEPENDS monkeywars "$<TARGET_FILE:monkeywars>" "${setup_defaults}" "${setup_payload_in}"
+        VERBATIM)
+    add_executable(MonkeyWarsInstaller "${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c" "${setup_payload}")
+    target_link_libraries(MonkeyWarsInstaller PRIVATE rage_install)
+    rage_release_lto(MonkeyWarsInstaller)
+    rw_warnings(MonkeyWarsInstaller)
+    if(WIN32)
+        target_link_options(MonkeyWarsInstaller PRIVATE -static -static-libgcc -mwindows)
+    endif()
+    shimmy_add_win32_manifest_and_icon(TARGET MonkeyWarsInstaller TITLE "${RAGE_PRODUCT} Setup" VERSION "${RAGE_WIN_VERSION}"
+        ICON_ICO "${CMAKE_CURRENT_SOURCE_DIR}/packaging/windows/monkeywars-installer.ico")
+endif()
+
+if(RAGE_INSTALL_TEST)
+    # The same game with the fixture dump rows and test hooks; never installed or packaged.
+    rage_game(monkeywars_install_test rage_install_test)
+endif()
+if(BUILD_TESTING)
+    # The same game driven by the scenario runner (code/client): attract demos, split screen matches and menu
+    # walks on scripted pads, with frame times. Never installed or packaged.
+    rage_game(monkeywars_runner rage_install RUNNER)
+endif()
+include(cmake/package.cmake)

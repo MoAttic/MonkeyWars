@@ -85,7 +85,7 @@ install_generate_facts("${RAGE_PROJECT_MANIFEST}" "${install_generated}/inst_fac
 
 # Version text, refreshed every build: "<package> <semver> <git sha>", and VERSION for the program tree.
 set(version_args "-DVERSION=${RAGE_VERSION}" "-DOVERRIDE=${RAGE_PACKAGE_VERSION}")
-if(RAGE_DECOMP_SRC AND NOT ANDROID AND CMAKE_BUILD_TYPE STREQUAL "Release")
+if(NOT ANDROID AND CMAKE_BUILD_TYPE STREQUAL "Release")
     list(APPEND version_args "-DPACKAGED=ON")
 endif()
 add_custom_target(rage_version
@@ -122,12 +122,9 @@ if(TARGET SDL3-static AND DEFINED sdl3_SOURCE_DIR)
     shimmy_patch_sdl3_wayland(TARGET SDL3-static SOURCE_DIR "${sdl3_SOURCE_DIR}")
 endif()
 
-# SHA-256 and the VFS (search path, zip packs) are shared by the engine's common library, the installer and the game.
+# SHA-256 is shared by the installer and the engine. The VFS is MoTech's motech_pack (cmake/motech.cmake).
 add_library(rage_sha256 STATIC code/qcommon/com_sha256.c)
 target_include_directories(rage_sha256 PUBLIC code)
-add_library(rage_vfs STATIC code/qcommon/com_fs.c code/qcommon/com_fs_zip.c)
-target_include_directories(rage_vfs PUBLIC code)
-rw_warnings(rage_vfs)
 include("${CMAKE_CURRENT_LIST_DIR}/host_tool.cmake")
 rage_host_tool(RAGE_EMBED_BINARY embed_binary cmake/tools/embed_binary.c)
 if(BUILD_TESTING)
@@ -183,20 +180,20 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_shimmy.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_manifest.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_paths.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_portable.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c ${CMAKE_CURRENT_SOURCE_DIR}/code/audio/s_ctl.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_png.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_world.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_texture_pack.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_slideshow.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_midi.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c ${CMAKE_CURRENT_SOURCE_DIR}/code/audio/s_adpcm.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_wav.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${install_generated}/inst_version.c"
     "${installer_m_c}")
 function(install_library name facts)
     add_library(${name} STATIC ${install_sources} "${facts}")
     add_dependencies(${name} rage_version rage_install_icon_gen)
     target_include_directories(${name} PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
-    target_link_libraries(${name} PUBLIC rage_sha256 rage_vfs shimmy)
+    target_link_libraries(${name} PUBLIC rage_sha256 motech_pack shimmy)
     rw_warnings(${name})
 endfunction()
 install_library(rage_install "${install_generated}/inst_facts.c")

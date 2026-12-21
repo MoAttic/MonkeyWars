@@ -19,19 +19,11 @@ file(WRITE "${CMAKE_BINARY_DIR}/sdl3-source-dir.txt" "${sdl3_SOURCE_DIR}")
 # Shimmy's Android packaging (cmake/ShimmyAndroidApk.cmake and its Activities) comes from the same pinned source
 # cmake/install.cmake declares.
 file(WRITE "${CMAKE_BINARY_DIR}/shimmy-source-dir.txt" "${shimmy_SOURCE_DIR}")
-# With RAGE_DECOMP_SRC the library already exists (cmake/decomp.cmake builds the original C, the shim and Fast3D into it)
-# and the shell's sources join it; the game starts from the shell's main() (rage_game_main, android_main.c).
-if(TARGET main)
-    set_source_files_properties(code/sys/android/android_main.c PROPERTIES COMPILE_DEFINITIONS RAGE_ANDROID_GAME=1)
-    target_sources(main PRIVATE code/sys/android/android_game.c)
-else()
-    add_library(main SHARED)
-    rage_release_lto(main)
-endif()
+# The library already exists (cmake/game.cmake builds the game and every slice into it) and the shell's sources join it;
+# the game starts from the shell's main() (rage_game_main, android_main.c). The OpenGL ES backend is a unit of rw_renderer.
+set_source_files_properties(code/sys/android/android_main.c PROPERTIES COMPILE_DEFINITIONS RAGE_ANDROID_GAME=1)
 target_sources(main PRIVATE
-    code/sys/android/android_main.c code/sys/android/rom_pick.c
-    code/sys/android/sys_video_gles.c code/sys/sys_world_seal.c
-    code/sys/sys_core.c code/sys/sys_file.c code/sys/sys_input.c code/sys/sys_audio.c
+    code/sys/android/android_game.c code/sys/android/android_main.c code/sys/android/rom_pick.c
     tests/iface/rw_iface.c tests/iface/core_clock.c)
 # The embedded test uses its own copy of the core with a deterministic clock.
 set(iface_core_definitions RW_IFACE_EMBEDDED=1)
@@ -47,10 +39,7 @@ set_source_files_properties(tests/iface/rw_iface.c tests/iface/core_clock.c PROP
 set_property(SOURCE tests/iface/rw_iface.c APPEND PROPERTY COMPILE_DEFINITIONS
     main=rw_iface_main "IFACE_DATA_DIR=\"\"")
 target_include_directories(main PRIVATE code code/sys)
-target_link_libraries(main PRIVATE rage_options rage_install rw_input rw_sound rw_renderer rw_common rw_crash
-    rw_cpu_budget SDL3::SDL3 GLESv3 log android)
-rw_warnings(main)
-target_link_options(main PRIVATE -Wl,--no-undefined)
+target_link_libraries(main PRIVATE GLESv3 log android)
 
 add_library(mwinstaller SHARED
     code/sys/android/android_installer.c

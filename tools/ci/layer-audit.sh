@@ -77,7 +77,7 @@ mocking)
     done < "$work/rom"
 
     # 2b. Test sources: real hardware and the real disk. Each seam is a fake in a unit test.
-    dirs=$(git ls-files '*.c' '*.h' | grep -E '^(tests/|shim/tests/|code/[a-z0-9_]*/tests/)' || true)
+    dirs=$(git ls-files '*.c' '*.h' | grep -E '^(tests/|code/[a-z0-9_]*/tests/)' || true)
     # Hardware: a video, audio or input subsystem started for real, a window, a GPU instance, a sound or input device node.
     # The events subsystem and /dev/zero and /dev/null are no hardware. Wrapped or faked SDL calls are definitions, not calls.
     hw='SDL_Init(SubSystem)?[[:space:]]*\([^)]*SDL_INIT_(VIDEO|AUDIO|GAMEPAD|JOYSTICK|HAPTIC|SENSOR|CAMERA)|SDL_CreateWindow[[:space:]]*\(|vkCreateInstance[[:space:]]*\(|snd_pcm_open[[:space:]]*\(|"/dev/(dri|snd|input|fb[0-9]|video|tty|hidraw|uinput)'
@@ -94,7 +94,7 @@ mocking)
 
     # 3. Always Clang: no test script falls back to gcc.
     # This script and its self test spell the pattern out, so they are the one pair left out.
-    for f in $(git ls-files 'tools/*.sh' 'tests/*.sh' 'cmake/*.sh' 'shim/tests/*.sh' | sort -u |
+    for f in $(git ls-files 'tools/*.sh' 'tests/*.sh' 'cmake/*.sh' | sort -u |
         grep -v -E '^tools/ci/(layer-audit|test_layer_audit)\.sh$'); do
         if grep -Eq ':-gcc|CC=gcc|CC="gcc' "$f"; then bad "$f defaults the compiler to gcc: use clang"; fi
     done ;;

@@ -1,11 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The CI test job in one script: layout, commit messages, game ABI and Clang diagnostics, build, unit and install tests.
+# The CI test job in one script: layout, commit messages, build, unit and install tests, Clang diagnostics.
 # .github/workflows/ci.yml runs this script and nothing else, so a pass here is a pass there.
 # Run it before every push: JOBS=8 sh tools/ci/ci.sh
 # It needs the packages ci.yml installs and tools/ci/install-llvm.sh (Clang, libclang, lld). A missing tool stops the run.
-# CLANG picks the compiler whose libclang the ABI scan uses. The game ABI scan is incremental: see below.
-# A first argument --full (or CI_FULL=1) runs the full ABI scan and its self-test, as a release or nightly run does.
+# A first argument --full (or CI_FULL=1) runs the full gates, as a release or nightly run does.
 # CI_COMMITS lists the commits whose messages are checked (default: HEAD). Arguments go to the CMake configure.
 set -eu
 : "${JOBS:?JOBS is unset: set JOBS to the build width every build here takes}"
@@ -53,41 +52,10 @@ for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
     sh .githooks/commit-msg "$tmp"
 done
 
-# The ABI scan is incremental. --full (or CI_FULL=1) scans every game unit and runs the ABI self-test.
-# Otherwise the files changed since the oldest CI_COMMITS parent decide:
-#   a game header, a header on the scan include path or an ABI script: every game unit, and the self-test when a script changed
-#   only game .c units: those units
-#   nothing under the game or the scan include path: no game scan
-echo "ci: game ABI and Clang diagnostics"
+# The oldest commit under test names the base of the incremental clang-tidy and runner slice decisions below.
 oldest=""
 for sha in ${CI_COMMITS:-$(git rev-parse HEAD)}; do oldest=$sha; done
 abi_base=$(git rev-parse --verify -q "$oldest^" || echo FULL)
-units=$(mktemp)
-trap 'rm -f -- "$tmp" "$units"' EXIT
-abi_mode=full
-if [ "$full" != 1 ] && [ "$abi_base" != FULL ]; then
-    selected=$(sh tools/ci/abi-select.sh "$abi_base")
-    abi_mode=$(printf '%s\n' "$selected" | sed -n 1p)
-    printf '%s\n' "$selected" | tail -n +2 > "$units"
-elif [ "$full" = 1 ]; then
-    abi_mode=scripts
-fi
-case $abi_mode in
-    full|scripts)
-        if [ "$abi_mode" = scripts ]; then
-            sh tools/ci/test-abi.sh
-            sh tools/ci/test_abi_select.sh
-        fi
-        N64C_PORT_DIR=shim/boot sh tools/ci/abi.sh code/game build/abi "$JOBS" ;;
-    units)
-        if [ -s "$units" ]; then
-            echo "ci: ABI incremental scan of $(wc -l < "$units") changed game units"
-            N64C_PORT_DIR=shim/boot sh tools/ci/abi.sh code/game build/abi "$JOBS" "$units"
-        else
-            echo "ci: ABI scan skipped, no game unit remains to scan"
-        fi ;;
-    none) echo "ci: ABI scan skipped, no game file changed" ;;
-esac
 
 echo "ci: build, unit and install tests"
 ver_arg=""
@@ -98,8 +66,8 @@ if ! git describe --tags --long --abbrev=7 --match "v[0-9]*" HEAD >/dev/null 2>&
     ver_arg="-DRAGE_PACKAGE_VERSION=${base}+${cnt}.g${sha}"
 fi
 # The preset builds the game with the pinned Clang 23 and links it with lld. --full adds Release ThinLTO to the shipped
-# programs only (test programs link native code), other runs stay without it so relinks are fast. Guest FPU trap units
-# keep vectorization and LTO off (RAGE_GUEST_TRAP_FLAGS). clang, ld.lld and llvm-ar must be on PATH.
+# programs only (test programs link native code), other runs stay without it so relinks are fast. clang, ld.lld and llvm-ar
+# must be on PATH.
 # From the environment: RAGE_DEPS_DIR (pinned dependency sources, read in place) and RAGE_DEPS_OFFLINE, RAGE_DECOMP_ROM
 # (a USA v1.1 ROM) and RAGE_INSTALL_ROM_DIR (baserom.<id>.z64 files) for the real ROM tests, which skip without them.
 . tools/ci/require-llvm.sh
@@ -137,21 +105,21 @@ sh tools/ci/sanitize-gate.sh "${CI_SANITIZE_BUILD_DIR:-build/ci-x86_64-san}" "$J
 echo "ci: audit and slice tests"
 ctest --test-dir "$build" -L '^(audit|slice)$' -E '^runner_' --no-tests=error --output-on-failure -j "$JOBS"
 # The runner scenarios of the slice layer (graphics, fps, audio, menus) need RAGE_DECOMP_ROM. They run under --full,
-# and when the change touches render, audio, ABI or layout code: anything under code, shim, cmake, tests or the top
+# and when the change touches render, audio or layout code: anything under code, cmake, tests or the top
 # CMake file. A run that passed on the same runner program, ROM, frame floors and scenario list is not run again.
 slice=$full
 if [ "$slice" != 1 ]; then
     if [ "$abi_base" = FULL ]; then
         slice=1
-    elif [ -n "$(git diff --name-only --no-renames "$abi_base" -- code shim cmake tests CMakeLists.txt)" ]; then
+    elif [ -n "$(git diff --name-only --no-renames "$abi_base" -- code cmake tests CMakeLists.txt)" ]; then
         slice=1
     fi
 fi
 if [ "$slice" = 1 ]; then
     stamp="$build/runner-slice-passed.cksum"
-    key=$(cat "$build/ragewars_runner" "${RAGE_DECOMP_ROM:-/dev/null}" tests/e2e/runner/fps-floors.txt \
+    key=$(cat "$build/monkeywars_runner" "${RAGE_DECOMP_ROM:-/dev/null}" tests/e2e/runner/fps-floors.txt \
         "$build/tests/e2e/runner/CTestTestfile.cmake" 2>/dev/null | cksum)
-    if [ -f "$build/ragewars_runner" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
+    if [ -f "$build/monkeywars_runner" ] && [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$key" ]; then
         echo "ci: runner slice up to date, the runner program, ROM and scenario list match the last pass"
     else
         echo "ci: runner slice"
@@ -160,7 +128,7 @@ if [ "$slice" = 1 ]; then
         printf '%s\n' "$key" > "$stamp"
     fi
 else
-    echo "ci: runner slice skipped, no render, audio, ABI or layout file changed"
+    echo "ci: runner slice skipped, no render, audio or layout file changed"
 fi
 # Layer 3 permutation sweeps run only under --full.
 if [ "$full" = 1 ]; then

@@ -128,11 +128,3 @@ function(rage_dep_archive name sha256)
     endif()
     rage_dep_view(${name} "${dir}")
 endfunction()
-
-# The shim's fetches (Fast3D sources) go through the same shared directory.
-macro(n64c_dep)
-    rage_dep(${ARGV})
-endmacro()
-macro(n64c_dep_archive)
-    rage_dep_archive(${ARGV})
-endmacro()

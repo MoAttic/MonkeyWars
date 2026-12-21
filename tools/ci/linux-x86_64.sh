@@ -36,9 +36,9 @@ if [ -n "$offline_deps" ]; then
         -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DRAGE_DECOMP_ROM=
 fi
 cmake --preset linux-x86_64-release -B "$b" -DRAGE_THIN_LTO=ON -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF "$@"
-nice cmake --build "$b" --parallel "$JOBS" --target ragewars
-readelf -h "$b/ragewars" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: ragewars is not ELF64" >&2; exit 1; }
-audit_release_link "$b" ragewars linux
+nice cmake --build "$b" --parallel "$JOBS" --target monkeywars
+readelf -h "$b/monkeywars" | grep -q "Class:[[:space:]]*ELF64" || { echo "linux-x86_64: monkeywars is not ELF64" >&2; exit 1; }
+audit_release_link "$b" monkeywars linux
 nice cmake --build "$b" --parallel "$JOBS"
 ctest --test-dir "$b" -L '^(unit|install|audit|slice)$' --no-tests=error --output-on-failure -j "$JOBS"
 package_dir="$b/packages"

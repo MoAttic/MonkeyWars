@@ -29,35 +29,21 @@ media and fonts are neither linked nor shipped here (the upstream test notices
 include public-domain/permissive test code, OFL-1.1 font data, and separately
 licensed sample media). These are not part of the project's GPL grant.
 
-The 32-bit original-source build (`linux-i386-release`) fetches, never copies:
-libultraship c6ecfdb (MIT; only its Fast3D renderer, MIT, is built, against the
-port's own clean headers), ImGui v1.91.9b-docking (MIT), thread-pool v4.1.0
-(MIT), Monocypher 0d85f98 (BSD-2-Clause or CC0), stb 0bc88af (MIT or public
-domain) and prism-processor 1de0544. The game source itself is owned code in
-code/game (PROVENANCE.md). The
-audio origin record is in PROVENANCE.md.
-
-The native raster shadow uses SoftRDP `8444c31` to replay RDP commands. The renderer uses the shadow only when
-the preset 21 texture rectangle needs ordered framebuffer reads. The source
-views and build-time changes are in `shim/cmake/fast3d_native_shadow.cmake`.
-[SoftRDP source](https://github.com/PixelMechanic0/softrdp/tree/8444c312a4c135d7928ddabd3a48250234c1288c)
+Every build fetches, never copies: MoTech (the engine core, pinned in `cmake/motech.cmake`), SDL3, the installer kit
+and stb 0bc88af (MIT or public domain). The game source itself is owned code in code/game (PROVENANCE.md). The audio
+origin record is in PROVENANCE.md.
 
 ## Third-party components in the Linux package
 
-Every component below ships in the package (statically in `ragewars`, or as a library in `lib/`) or is used by the
+Every component below ships in the package (statically in `monkeywars`, or as a library in `lib/`) or is used by the
 bundled self-test. Its license text sits in the package under `licenses/<name>/` (sources: `packaging/linux/licenses/` and
 the Debian copyright files collected by `packaging/linux/bundle.cmake`).
 
 | Component | Where it ships | License | Text in the package |
 |---|---|---|---|
-| SDL3 (pin above) | static in `ragewars` | zlib | licenses/sdl3/LICENSE |
-| libultraship Fast3D renderer | static in `ragewars` | MIT | licenses/libultraship/LICENSE |
-| Dear ImGui | static in `ragewars` | MIT | licenses/imgui/LICENSE |
-| thread-pool | static in `ragewars` | MIT | licenses/thread-pool/LICENSE |
-| Monocypher | static in `ragewars` | BSD-2-Clause or CC0 | licenses/monocypher/LICENSE |
-| stb | static in `ragewars` | MIT or public domain | licenses/stb/LICENSE |
-| prism-processor | static in `ragewars` | MIT | licenses/prism-processor/LICENSE |
-| SoftRDP | static in `ragewars` | MIT with BSD-3-Clause and MIT notices for derived material | licenses/softrdp/ |
+| SDL3 (pin above) | static in `monkeywars` | zlib | licenses/sdl3/LICENSE |
+| MoTech | static in `monkeywars` | see the MoTech repository | licenses/motech/LICENSE |
+| stb | static in `monkeywars` | MIT or public domain | licenses/stb/LICENSE |
 | Pixel Sagas Turok (title wordmark) | rendered artwork in setup wizard and README | OFL-1.1 | licenses/pixel-sagas-turok/OFL.txt |
 | zlib | lib/libz.so.1 | zlib | licenses/libz/copyright |
 | zstd | lib/libzstd.so.1 | BSD-3-Clause (or GPL-2.0) | licenses/libzstd/copyright |
@@ -72,27 +58,13 @@ the Debian copyright files collected by `packaging/linux/bundle.cmake`).
 `code/game` now holds only the game fork's src, include, versions, linker
 layout and blob metadata. The 510-file copied SDK tree is removed, including
 its libultra, libgcc, libsn, MATH, RNC and boot material. No decompiled SDK from
-that tree remains. The 46 imported audio units and their header are retained for parity. The
-desktop release selects the native mixer and players and omits the legacy
-driver and vendored RSP audio from the game link. The source distribution
-still contains those parity providers. See PROVENANCE.md for the exception
-and artifact checks.
-The RWE-owned shim fork in `shim/` supplies the hand-written OS, audio, matrix,
-libc and RNC implementations (GPL-3.0-or-later; shim SPDX headers). Its
-boot headers declare the original C ABI without importing SDK
-headers; generated linker bindings connect them to the native shim. The
-compiler provides its own runtime. Game declarations in `code/game/include`
-retain game-specific record layouts and function signatures, with no SDK code
-or implementation imported into their replacements.
+that tree remains. The game units compile as plain C sources and run on the
+MoTech engine through the plugins in `code/sys`, `code/renderer`, `code/input`,
+`code/audio` and `code/assets`. The compiler provides its own runtime and
+variadic support comes from the target compiler's `<stdarg.h>`.
 
-Variadic support comes from the target compiler's `<stdarg.h>`. No copied SDK
-or game-local MIPS stdarg provider overrides the native argument ABI.
-
-The original-C desktop executable includes a placed data image generated from
-the game fork. Game resource packs, audio samples, songs, dialogue and
+The executable embeds no data image. Game resource packs, audio samples, songs, dialogue and
 selected startup data come from the user's verified US rev 1 ROM, including
 the intensity texture, selected text pools, numeric, Huffman and lighting
-falloff tables, the menu catalogues and the paged collision setup table. The boot policy
-records the extents and native layouts. Release settings omit the identified
-SDK-region fragments and audio diagnostics from the generated image. The
-remaining image extents still require release qualification.
+falloff tables, the menu catalogues and the paged collision setup table, and
+the importer writes them as plain files.

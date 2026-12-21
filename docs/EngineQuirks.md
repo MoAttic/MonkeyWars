@@ -26,16 +26,16 @@ Baseline for this page: `6217116`.
 
 ## Erased
 
-- 4:3 bezel and cover: `shim/fast3d/f3d_widescreen.h`, `f3d_menu_cover.h`.
-- 2x world target scaling: `shim/fast3d/f3d_world_target.h`.
+- 4:3 bezel and cover: the retired port layer, `f3d_menu_cover.h`.
+- 2x world target scaling: the retired port layer.
 - Tile GPU invalidation: `SealDiscardInvalidates` in
-  `shim/fast3d/f3d_present_policy.h`.
+  the retired port layer.
 - Mali GLSL redeclaration of `k` in `edge_cleared`:
-  `shim/tests/test_f3d_s21_flicker.cpp` keeps it from returning.
+  the retired port layer keeps it from returning.
 - Unknown scissor state: `F3dMenuCoverState` tracks it, so there is no readback.
-- VI coupled tick and frame unlock: `shim/boot/loop_clock.h`.
+- VI coupled tick and frame unlock: the retired port layer.
 - 4 bit `LoadTile` crop and pitch: `ComputeLoadTileMetrics` in
-  `shim/fast3d/f3d_tmem.h`.
+  the retired port layer.
 - Upfront soundbank decode: `code/audio/s_bank.c` decodes on first play.
 
 ## Open
@@ -48,16 +48,16 @@ Baseline for this page: `6217116`.
 
 ## Preserved
 
-- Movement, acceleration, turn and aim: `shim/tests/test_physics_sacred.c`.
+- Movement, acceleration, turn and aim: the retired port layer.
 - Game clock of 15 units a second, VI paced ticks:
   `code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c`.
-- Display rate interpolation between ticks: `shim/tests/test_fps_decouple.c`.
+- Display rate interpolation between ticks: the retired port layer.
 - Three point texture filter: `Fast::FILTER_THREE_POINT` in the Fast3D glue
-  under `shim/fast3d`.
+  under the retired port layer.
 - Weapon behavior: `code/game/src/AI/WEAPON/WEAPON.c`.
 - Arena and Trials structure: `docs/Runner.md`.
 - Canonical game font and console framing: `SOURCES.md`,
-  `shim/fast3d/f3d_menu_cover.h`.
+  the retired port layer.
 
 ## Adding a quirk
 

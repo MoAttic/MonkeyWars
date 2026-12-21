@@ -4,13 +4,6 @@ set -eu
 ci=$(cd "$(dirname "$0")" && pwd)
 unset RAGE_DEPS_DIR
 export JOBS=2
-if [ "$1" = guest ]; then
-    rc=0
-    output=$(sh "$ci/guest-gate.sh" 2>&1) || rc=$?
-    test "$rc" != 0
-    echo "$output" | grep RAGE_DEPS_DIR
-    exit 0
-fi
 tmp=$(mktemp -d "$PWD/proof.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/checkout"
@@ -30,7 +23,7 @@ chmod +x "$tmp/bin/cmake"
 if (proof_build i386 1) 2>"$tmp/err"; then exit 1; fi
 grep RAGE_DEPS_DIR "$tmp/err"
 export RAGE_DEPS_DIR=/deps
-proof_build i386 1 ragewars
+proof_build i386 1 monkeywars
 proof_build x86_64 1
 proof_build x86_64 1 >"$tmp/second"
 grep -F 'configure unchanged' "$tmp/second"
@@ -41,7 +34,5 @@ for pair in i386:linux-i386-release x86_64:linux-x86_64-release; do
         echo "$call" | grep -Fq -- "$flag"
     done
 done
-grep '^--build .*i386.*--target ragewars' "$PROOF_LOG"
+grep '^--build .*i386.*--target monkeywars' "$PROOF_LOG"
 if grep -E '^--build .*x86_64.*--target|RAGE_DEBUG_SWITCHES=OFF' "$PROOF_LOG"; then exit 1; fi
-grep -F '. tools/ci/proof_build.sh' "$ci/guest-gate.sh"
-if grep -E 'RAGE_DEBUG_SWITCHES|ci-debug-|ci-build-' "$ci/guest-gate.sh"; then exit 1; fi

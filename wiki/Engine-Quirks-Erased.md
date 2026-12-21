@@ -7,17 +7,17 @@ Status `open` means the symbol is still in the source as shipped.
 
 | quirk | status | where |
 | --- | --- | --- |
-| Fast3D 4:3 bezel and cover | erased | `shim/fast3d/f3d_widescreen.h`, `f3d_menu_cover.h` |
-| 2x world target scaling | erased | `shim/fast3d/f3d_world_target.h` |
-| tile GPU invalidation | erased | `shim/fast3d/f3d_present_policy.h` |
-| Mali GLSL redeclaration of `k` | erased | `shim/fast3d/f3d_world_target.h` |
-| unknown scissor state | erased | `shim/fast3d/f3d_menu_cover.h` |
-| VI coupled tick and frame unlock | erased | `shim/boot/loop_clock.h` |
+| Fast3D 4:3 bezel and cover | erased | the retired port layer, `f3d_menu_cover.h` |
+| 2x world target scaling | erased | the retired port layer |
+| tile GPU invalidation | erased | the retired port layer |
+| Mali GLSL redeclaration of `k` | erased | the retired port layer |
+| unknown scissor state | erased | the retired port layer |
+| VI coupled tick and frame unlock | erased | the retired port layer |
 | nested `Cache_RequestResource` blocking | open | `code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c` |
 | empty weapon model skip | open | `code/game/src/AI/WEAPON/WEAPON.c` |
 | fixed `COM_COMMANDS` limit | open | `code/qcommon/com_public.h` |
-| 4 bit `LoadTile` crop and pitch | erased | `shim/fast3d/f3d_tmem.h` |
-| upfront soundbank decode stall | erased | `shim/mixer/s_bank.c` |
+| 4 bit `LoadTile` crop and pitch | erased | the retired port layer |
+| upfront soundbank decode stall | erased | the retired port layer |
 
 ## Fast3D 4:3 bezel and cover
 
@@ -47,7 +47,7 @@ Status `open` means the symbol is still in the source as shipped.
 - A partial seal that invalidated first returned stale tile memory, which
   flickered between presents on tile GPUs (Adreno, Mali, PowerVR, Apple).
 - A `glClear` gives the skipped pixels a defined value at no tile cost.
-- Test: `shim/tests/test_f3d_s21_flicker.cpp`. Commit `6217116`.
+- Test: the retired port layer. Commit `6217116`.
 
 ## Mali GLSL redeclaration of k
 
@@ -56,7 +56,7 @@ Status `open` means the symbol is still in the source as shipped.
   and a local `k` in one body, so the seal program never built.
 - Rule now enforced: no shader function declares a name twice, loop counters
   included. Test: `check_seal_shader_declares_each_name_once` in
-  `shim/tests/test_f3d_s21_flicker.cpp`.
+  the retired port layer.
 
 ## Unknown scissor state
 
@@ -70,11 +70,11 @@ Status `open` means the symbol is still in the source as shipped.
 ## VI coupled tick and frame unlock
 
 - The cartridge counts time in VI retraces. The port clock
-  (`shim/boot/loop_clock.h`, `OS_VI_GUEST_HZ 60` in `shim/vi_rate.h`) runs the
+  (the retired port layer, `OS_VI_GUEST_HZ 60` in the retired port layer) runs the
   simulation at the NTSC rate times speed, 60000/1001 Hz.
 - Display refresh, fast vsync swaps and triple buffered swaps never advance
   the clock faster than 1.0x. Pictures are free, ticks are not.
-- Test: `shim/tests/test_fps_decouple.c` at 30, 60, 90, 120, 144 and 240 Hz
+- Test: the retired port layer at 30, 60, 90, 120, 144 and 240 Hz
   holds ticks within 0.5 percent of real time. Commit `556780b`.
 - Default `r_fpsUnlock` on: `80865c0` (`code/sys/n64/framerate_settings.h`).
 
@@ -112,11 +112,11 @@ Status `open` means the symbol is still in the source as shipped.
 - `ComputeLoadTileMetrics` in `f3d_tmem.h` keeps the source image stride
   (pitch) for `LoadTile` and crops by the load rectangle. 4 bit texels pack
   2 per byte, so I4 and IA4 crops are computed in nibbles.
-- Tests: `shim/tests/test_f3d_tmem.cpp`, `test_f3d_tex_import.cpp`.
+- Tests: the retired port layer, `test_f3d_tex_import.cpp`.
   Commit `4581d1a`.
 
 ## Upfront soundbank decode
 
-- A bank used to decode every wave at load. `shim/mixer/s_bank.c` now
+- A bank used to decode every wave at load. the retired port layer now
   decodes a wave the first time it plays through `MixerLazy.ready`.
 - Test: `code/audio/tests/test_mixer_adpcm.c`. Commit `9bb4b7d`.

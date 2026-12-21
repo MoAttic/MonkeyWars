@@ -1,7 +1,7 @@
 # Scenario runner
 
 The scenario runner plays the game on four scripted pads and measures its frame times. It lives in
-`code/client` and builds into `ragewars_runner`, a test variant of the game that is never installed or
+`code/client` and builds into `monkeywars_runner`, a test variant of the game that is never installed or
 packaged. Every other program links `cl_runner_off.c`, so a shipped game reads no runner option and starts no match on
 its own.
 
@@ -15,13 +15,13 @@ cmake --build --preset linux-x86_64-release
 ctest --test-dir build/linux-x86_64-release -L runner --output-on-failure
 ```
 
-A slice without the full gate: `ninja -C <build> e2e-menus` builds only `ragewars_runner`, then runs the menu
+A slice without the full gate: `ninja -C <build> e2e-menus` builds only `monkeywars_runner`, then runs the menu
 scenarios. Also `e2e-gameplay`, `e2e-aspect` and `e2e-resolution`.
 
 One scenario by hand:
 
 ```sh
-SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/ragewars_runner --runner split-4p-hopeless \
+SDL_VIDEODRIVER=offscreen build/linux-x86_64-release/monkeywars_runner --runner split-4p-hopeless \
   --runner-report split-4p-hopeless.json --runner-floors tests/e2e/runner/fps-floors.txt \
   --rom /path/to/your/rom.z64 --user-dir /tmp/runner-user --offscreen --no-dialog
 ```
@@ -60,12 +60,9 @@ Other commands:
   FPS first, then the 1 percent low, 5 percent low, median and mean FPS, the 95th and 99th percentile and longest frame
   times, the peak resident memory and every screen the run showed. The run's last line and the summary table show the
   minimum and maximum FPS side by side.
-- The report's `gbi` entry counts the guest display lists the run interpreted: the graphics tasks, the GBI commands in
-  them and the commands per task. A draw that moves to native submission lowers the commands per task of its screens.
 - The report's `render` entry sums what the renderer drew over the measured window, from the diagnostics of each
-  picture shown: items, fills, texture rectangles, draws, passes, the guest commands it left alone (`foreign`) and the
-  draws it skipped. It is read only through the runner's render hooks (`cl_runner_render.h`), which a run with
-  the native shadow switch installs, so a run without them reports `"available": 0` and the GPU frame series stays zero.
+  picture shown: items, fills, texture rectangles, draws, passes and the draws it skipped. It is read through the
+  runner's render hooks (`cl_runner_render.h`).
 - `r_renderScale` applies to every 3D view the same way: at a scale other than native each view, alone or in a split
   screen, is drawn into the world target at that scale, sealed there and filtered back over its own clip. A single
   view at 2X draws, seals and filters four times the pixels of the native picture, and so does each view of a split

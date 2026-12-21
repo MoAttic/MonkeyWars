@@ -4,7 +4,7 @@
 # Usage: sh tools/ci/install-llvm.sh [23]. Every platform (Linux, Windows, Android) builds with this release; any other
 # version is refused. CMakeLists.txt (RAGE_REQUIRED_CLANG_MAJOR) and tools/ci/require-llvm.sh name the same major.
 # The versioned binaries land in /usr/lib/llvm-23/bin. In GitHub Actions that directory goes first on PATH and
-# CLANG names the versioned compiler, which tools/ci/abi.sh and the CMake presets then pick up.
+# CLANG names the versioned compiler, which the CMake presets then pick up.
 set -eu
 version=23
 [ "${1:-$version}" = "$version" ] || { echo "install-llvm: only LLVM $version is supported, not $1" >&2; exit 2; }

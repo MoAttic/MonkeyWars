@@ -7,16 +7,16 @@ the behavior. Each row names the file that locks it.
 
 | quirk | lock |
 | --- | --- |
-| movement, jump, swim, wade, gravity, drag, collision | `shim/tests/test_physics_sacred.c` |
-| stick acceleration and deadzone feel | `shim/tests/test_physics_sacred.c`, `code/input/in_padproc.h` |
+| movement, jump, swim, wade, gravity, drag, collision | the retired port layer |
+| stick acceleration and deadzone feel | the retired port layer, `code/input/in_padproc.h` |
 | turn and aim feel | `tests/turret_track/test_turret_track.c` |
 | 15 unit game clock, VI paced ticks | `code/game/src/ENGINE/GAMEFLOW/UPDATEFRAMETIMING.c` |
-| fixed tick, display rate interpolation | `shim/tests/test_fps_decouple.c` |
-| Three point texture filter | the Fast3D glue under `shim/fast3d` |
+| fixed tick, display rate interpolation | the retired port layer |
+| Three point texture filter | the retired Fast3D glue |
 | weapon behavior | `code/game/src/AI/WEAPON/WEAPON.c` |
 | arena and Trials structure | `tests/trials_whoosh`, `docs/Runner.md` |
-| canonical game font | `shim/fast3d/f3d_menu_font.h`, `SOURCES.md` |
-| console framing aesthetic | `shim/fast3d/f3d_menu_cover.h` |
+| canonical game font | the retired port layer, `SOURCES.md` |
+| console framing aesthetic | the retired port layer |
 
 ## Movement
 
@@ -56,7 +56,7 @@ the behavior. Each row names the file that locks it.
   `Weapon_InitializeFireStateCallbacks` and the `g_weaponInfoByType` charge
   scale in `WEAPON.c`.
 - Optional dynamic weapon lighting is a render option and does not touch
-  weapon logic (`shim/fast3d/f3d_dynamic_lights.h`).
+  weapon logic (the retired port layer).
 
 ## Arena and Trials structure
 

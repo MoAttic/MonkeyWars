@@ -2,14 +2,6 @@
 cmake_minimum_required(VERSION 3.28)
 set(work "${CMAKE_CURRENT_BINARY_DIR}/host-tool-tests")
 file(MAKE_DIRECTORY "${work}")
-file(WRITE "${work}/symbols.ld" "a = 0x01;\nb$1=0Xab;\nc.2 = 0xFF;\nalias = a;\nd=0x0;")
-execute_process(COMMAND "${CMAKE_COMMAND}" "-DINPUT=${work}/symbols.ld" "-DOUTPUT=${work}/hidden.ld"
-    -P "${CMAKE_CURRENT_LIST_DIR}/android_hide_abs.cmake" COMMAND_ERROR_IS_FATAL ANY)
-file(READ "${work}/hidden.ld" actual)
-if(NOT actual STREQUAL "HIDDEN(a = 0x01);\nHIDDEN(b$1 = 0Xab);\nHIDDEN(c.2 = 0xFF);\nalias = a;\nHIDDEN(d = 0x0);")
-    message(FATAL_ERROR "Unexpected Android linker symbols: ${actual}")
-endif()
-
 file(WRITE "${work}/payload" "ABC")
 execute_process(COMMAND "${EMBED}" --input "${work}/payload" --output "${work}/payload.c" --symbol asset
     COMMAND_ERROR_IS_FATAL ANY)

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Profiling build (preset "profile"): Tracy client (BSD-3-Clause, pinned) linked into the shim and the game, so every run
+# Profiling build (preset "profile"): Tracy client (BSD-3-Clause, pinned) linked into the game, so every run
 # can be captured headless by a Tracy capture client: sampled call stacks for every function, zones at the platform
 # boundaries (code/debug/dbg_prof.h) and the frame mark. Off by default; a release build contains no Tracy code.
-option(RAGE_PROFILE "Link the Tracy profiler client (zones at the shim/platform boundaries, sampling, frame marks)" OFF)
+option(RAGE_PROFILE "Link the Tracy profiler client (zones at the platform boundaries, sampling, frame marks)" OFF)
 # Zone-only captures instrument the owners; sampled builds also need consumer frame pointers.
 function(rage_profile_attach)
     if(RAGE_PROFILE)
@@ -20,9 +20,9 @@ if(NOT RAGE_PROFILE)
 endif()
 set(TRACY_ENABLE ON CACHE BOOL "" FORCE)
 set(TRACY_ON_DEMAND OFF CACHE BOOL "" FORCE)
-set(TRACY_DELAYED_INIT ON CACHE BOOL "" FORCE) # started by NATIVE_PROFILE_START once the guest windows are mapped
+set(TRACY_DELAYED_INIT ON CACHE BOOL "" FORCE) # started by the game once its windows exist
 set(TRACY_MANUAL_LIFETIME ON CACHE BOOL "" FORCE)
-set(TRACY_NO_CRASH_HANDLER ON CACHE BOOL "" FORCE) # the shim owns SIGSEGV (guest TLB-miss emulation)
+set(TRACY_NO_CRASH_HANDLER ON CACHE BOOL "" FORCE) # the crash reporter of code/sys owns the fault signals
 set(TRACY_ONLY_LOCALHOST ON CACHE BOOL "" FORCE)
 set(TRACY_NO_BROADCAST ON CACHE BOOL "" FORCE)
 if(ANDROID)

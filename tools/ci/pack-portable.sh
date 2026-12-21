@@ -41,11 +41,11 @@ case "$platform" in
         printf '%s\n' "$list" | grep -Eq '^(\./)?recomplauncher\.json$' || { echo "pack-portable: recomplauncher.json missing at archive root" >&2; exit 1; }
         ;;
     windows)
-        [ -f "$src/ragewars.exe" ] || { echo "pack-portable: missing $src/ragewars.exe" >&2; exit 1; }
+        [ -f "$src/monkeywars.exe" ] || { echo "pack-portable: missing $src/monkeywars.exe" >&2; exit 1; }
         [ -f "$src/software/opengl32.dll" ] || { echo "pack-portable: missing $src/software/opengl32.dll" >&2; exit 1; }
         [ -f "$src/software/libgallium_wgl.dll" ] || { echo "pack-portable: missing $src/software/libgallium_wgl.dll" >&2; exit 1; }
         mkdir -p "$stage/software"
-        cp -- "$src/ragewars.exe" "$stage/monkeywars.exe"
+        cp -- "$src/monkeywars.exe" "$stage/monkeywars.exe"
         cp -- "$ROOT/packaging/linux/default.cfg" "$stage/default.cfg"
         cp -- "$src/software/opengl32.dll" "$src/software/libgallium_wgl.dll" "$stage/software/"
         cp -- "$MANIFEST" "$stage/recomplauncher.json"

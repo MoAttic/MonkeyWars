@@ -29,8 +29,8 @@ ctest --test-dir "$b/game" -L e2e --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L install --parallel "$JOBS" --output-on-failure
 ctest --test-dir "$b/game" -L image --parallel "$JOBS" --output-on-failure
 cmake --preset windows-i686-release -B "$b/win" "-DRAGE_DEPS_DIR=$RAGE_DEPS_DIR" >/dev/null
-nice cmake --build "$b/win" --target ragewars -j"$JOBS"
-test -s "$b/win/ragewars.exe"
+nice cmake --build "$b/win" --target monkeywars -j"$JOBS"
+test -s "$b/win/monkeywars.exe"
 
 # This host test inspects the cross-built archive without executing Windows code.
 ctest --test-dir "$b/win" -L iface --parallel "$JOBS" --output-on-failure

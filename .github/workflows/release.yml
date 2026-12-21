@@ -151,7 +151,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/mw-deps
-          key: mw-deps-linux-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'shim/cmake/*.cmake') }}
+          key: mw-deps-linux-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'cmake/motech.cmake') }}
           restore-keys: |
             mw-deps-linux-v1-
       - uses: actions/cache@v6
@@ -225,7 +225,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/mw-deps
-          key: mw-deps-windows-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'shim/cmake/*.cmake') }}
+          key: mw-deps-windows-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'cmake/motech.cmake') }}
           restore-keys: |
             mw-deps-windows-v1-
       - uses: actions/cache@v6
@@ -296,7 +296,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/mw-deps
-          key: mw-deps-android-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'shim/cmake/*.cmake') }}
+          key: mw-deps-android-v1-${{ hashFiles('cmake/deps.cmake', 'cmake/install.cmake', 'cmake/sdl3.cmake', 'cmake/motech.cmake') }}
           restore-keys: |
             mw-deps-android-v1-
       - uses: actions/cache@v6

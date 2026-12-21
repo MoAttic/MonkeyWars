@@ -1,13 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Install rules and the deb (DESIGN 6), without any game data:
-#   deb: /usr/lib/games/monkeywars/{monkeywars, lib/, fast3d-shaders.o2r, docs, licenses/, VERSION}, /usr/games/monkeywars,
-#   desktop file, icon. MonkeyWars Setup (cmake/decomp.cmake) is the desktop install of every other player.
-# The build tree keeps the target name ragewars. The deb names the program RAGE_GAME (monkeywars).
+#   deb: /usr/lib/games/monkeywars/{monkeywars, lib/, docs, licenses/, VERSION}, /usr/games/monkeywars,
+#   desktop file, icon. MonkeyWars Setup (cmake/game.cmake) is the desktop install of every other player.
+# The build tree keeps the target name monkeywars. The deb names the program RAGE_GAME (monkeywars).
 rage_host_tool(RAGE_RELEASE_AUDIT release_audit cmake/tools/release_audit.c)
 rage_host_tool(RAGE_BUNDLE_CHECK bundle_check cmake/tools/bundle_check.c)
 rage_host_tool(RAGE_APP_RECORD app_record cmake/tools/app_record.c
-    "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c"
-    "${PROJECT_SOURCE_DIR}/code/afile/fs_async.c" -pthread -lm)
+    "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c" -pthread -lm)
 if(BUILD_TESTING)
     add_test(NAME bundle_check COMMAND sh "${CMAKE_CURRENT_LIST_DIR}/test_bundle_check.sh" "${RAGE_BUNDLE_CHECK}" "${RAGE_HOST_CC}")
     set_tests_properties(bundle_check PROPERTIES LABELS unit)
@@ -23,16 +22,16 @@ function(rage_install_release_audit component)
     endif()
     install(CODE "
         execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" sdk
-            \"${CMAKE_CURRENT_BINARY_DIR}/ragewars.map\" \"${rules}\" ${pe_map}
+            \"${CMAKE_CURRENT_BINARY_DIR}/monkeywars.map\" \"${rules}\" ${pe_map}
             COMMAND_ERROR_IS_FATAL ANY)
         execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" sdk
-            \"$<TARGET_FILE:ragewars>\" \"${rules}\" --nm \"${CMAKE_NM}\"
+            \"$<TARGET_FILE:monkeywars>\" \"${rules}\" --nm \"${CMAKE_NM}\"
             COMMAND_ERROR_IS_FATAL ANY)
     " COMPONENT ${component})
-    if(NOT WIN32) # the Windows-only names (N64C_LAUNCHED, os_win32.c) are not in the census yet
+    if(NOT WIN32) # the Windows-only names are not in the census yet
         install(CODE "
             execute_process(COMMAND \"${RAGE_RELEASE_AUDIT}\" switches
-                \"$<TARGET_FILE:ragewars>\" \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-census.txt\"
+                \"$<TARGET_FILE:monkeywars>\" \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-census.txt\"
                 \"${CMAKE_CURRENT_SOURCE_DIR}/tools/ci/switch-keep.txt\"
                 COMMAND_ERROR_IS_FATAL ANY)
         " COMPONENT ${component})
@@ -44,12 +43,6 @@ function(rage_install_mod_example prog component)
         DESTINATION "${prog}/examples/mods" COMPONENT ${component})
 endfunction()
 
-function(rage_install_raster_licenses destination component)
-    if(native_shadow_licenses)
-        install(DIRECTORY "${native_shadow_licenses}/" DESTINATION "${destination}" COMPONENT ${component})
-    endif()
-endfunction()
-
 if(WIN32) # Windows: MonkeyWars Setup only (cmake/package_win.cmake)
     include("${CMAKE_CURRENT_LIST_DIR}/package_win.cmake")
     return()
@@ -58,7 +51,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
     rage_host_tool(RAGE_X11_DIALOG_CHECK x11_dialog_check
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/install/x11_dialog_check.c" -ldl)
     if(BUILD_TESTING)
-        set(shimmy_no_x11_bins "$<TARGET_FILE:ragewars>")
+        set(shimmy_no_x11_bins "$<TARGET_FILE:monkeywars>")
         if(TARGET MonkeyWarsInstaller)
             list(APPEND shimmy_no_x11_bins "$<TARGET_FILE:MonkeyWarsInstaller>")
         endif()
@@ -73,7 +66,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
             add_test(NAME install_x11_dialogs
                 COMMAND "${RAGE_X11_DIALOG_CHECK}"
                     --work "${CMAKE_CURRENT_BINARY_DIR}/x11-dialogs"
-                    --deb-game "$<TARGET_FILE:ragewars>"
+                    --deb-game "$<TARGET_FILE:monkeywars>"
                     --setup-installer "$<TARGET_FILE:MonkeyWarsInstaller>")
             set_tests_properties(install_x11_dialogs PROPERTIES
                 LABELS install TIMEOUT 60 SKIP_RETURN_CODE 77)
@@ -91,7 +84,7 @@ foreach(layout deb)
     set(program_name "${RAGE_GAME}")
     rage_install_release_audit(${layout})
     rage_install_mod_example("${prog}" ${layout})
-    install(PROGRAMS "$<TARGET_FILE:ragewars>" DESTINATION "${prog}" RENAME "${program_name}" COMPONENT ${layout})
+    install(PROGRAMS "$<TARGET_FILE:monkeywars>" DESTINATION "${prog}" RENAME "${program_name}" COMPONENT ${layout})
     install(FILES "${install_generated}/VERSION"
         "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_CURRENT_SOURCE_DIR}/SOURCES.md"
         "${CMAKE_CURRENT_SOURCE_DIR}/README.md"
@@ -102,9 +95,8 @@ foreach(layout deb)
     # License texts of the components built into the game (SDL3, renderer, ImGui, ...) and of the software Vulkan
     # runtime the self-test uses; packaging/linux/licenses/<name>/ (SOURCES.md lists each).
     install(DIRECTORY "${package_dir}/licenses/" DESTINATION "${prog}/licenses" COMPONENT ${layout})
-    rage_install_raster_licenses("${prog}/licenses" ${layout})
     install(FILES "${package_dir}/README.md" DESTINATION "${prog}" RENAME LINUX-INSTALL.md COMPONENT ${layout})
-    if(RAGE_N64COMPAT_M32)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         set(RAGE_LINUX_DEB_ARCH i386)
         set(RAGE_LINUX_TRIPLE linux-i386)
         set(RAGE_LINUX_LIBDIR "/usr/lib/i386-linux-gnu;/lib/i386-linux-gnu")
@@ -114,7 +106,7 @@ foreach(layout deb)
         set(RAGE_LINUX_LIBDIR "/usr/lib/x86_64-linux-gnu;/lib/x86_64-linux-gnu")
     endif()
     # Third-party shared libraries the game needs beyond the system's libc and GL stack, with their copyright.
-    install(CODE "set(RAGE_BUNDLE_EXE \"$<TARGET_FILE:ragewars>\")
+    install(CODE "set(RAGE_BUNDLE_EXE \"$<TARGET_FILE:monkeywars>\")
         set(RAGE_BUNDLE_DIR \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${prog}\")
         set(RAGE_BUNDLE_LIBDIR \"${RAGE_LINUX_LIBDIR}\")
         include(\"${package_dir}/bundle.cmake\")" COMPONENT ${layout})
@@ -163,14 +155,8 @@ set(CPACK_DEBIAN_PACKAGE_SECTION games)
 set(CPACK_DEBIAN_PACKAGE_PRIORITY optional)
 set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/MoAttic/MonkeyWars")
 # GLVND libopengl0 satisfies the direct libOpenGL.so.0 link; libgl1 provides the X11 GLX runtime SDL loads via dlopen.
-# 32-bit builds also dynamically link fast3d system libraries (spdlog, fmt, tinyxml2, libzip).
-if(RAGE_N64COMPAT_M32)
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "libc6 (>= 2.41), libopengl0, libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri, libspdlog1.15, libfmt10, libtinyxml2-11, libzip5")
-else()
-    set(CPACK_DEBIAN_PACKAGE_DEPENDS
-        "libc6 (>= 2.41), libopengl0, libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri")
-endif()
+set(CPACK_DEBIAN_PACKAGE_DEPENDS
+    "libc6 (>= 2.41), libopengl0, libgl1, libegl1, libgl1-mesa-dri | libgl1-amber-dri")
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "${SHIMMY_LINUX_DEB_RECOMMENDS}")
 if(TARGET MonkeyWarsInstaller)
     set(installer_deb "lib/${RAGE_PACKAGE}")

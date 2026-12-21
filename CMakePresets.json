@@ -20,11 +20,6 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "RAGE_N64COMPAT_M32": "ON",
-        "RAGE_N64COMPAT_ONLY": "ON",
-        "RAGE_DECOMP_SRC": "ON",
-        "RAGE_DECOMP_TRACE": "OFF",
-        "RAGE_NATIVE_RELEASE_AUDIO": "ON",
         "RAGE_DEBUG_SWITCHES": "OFF",
         "RAGE_INSTALL_TEST": "ON"
       },
@@ -46,7 +41,10 @@
         "clang-lld",
         "linux-game-release"
       ],
-      "cacheVariables": {}
+      "cacheVariables": {
+        "CMAKE_C_FLAGS": "-m32",
+        "CMAKE_CXX_FLAGS": "-m32"
+      }
     },
     {
       "name": "linux-x86_64-release",
@@ -54,9 +52,7 @@
         "clang-lld",
         "linux-game-release"
       ],
-      "cacheVariables": {
-        "RAGE_N64COMPAT_M32": "OFF"
-      }
+      "cacheVariables": {}
     },
     {
       "name": "linux-clang-debug",
@@ -125,11 +121,6 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "RAGE_LINKER": "lld",
-        "RAGE_N64COMPAT_M32": "ON",
-        "RAGE_N64COMPAT_ONLY": "ON",
-        "RAGE_DECOMP_SRC": "ON",
-        "RAGE_DECOMP_TRACE": "OFF",
-        "RAGE_NATIVE_RELEASE_AUDIO": "ON",
         "RAGE_DEBUG_SWITCHES": "OFF",
         "RAGE_INSTALL_TEST": "ON"
       }
@@ -138,9 +129,7 @@
       "name": "windows-x86_64-release",
       "inherits": "windows-i686-release",
       "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64-x86_64.cmake",
-      "cacheVariables": {
-        "RAGE_N64COMPAT_M32": "OFF"
-      }
+      "cacheVariables": {}
     }
   ],
   "buildPresets": [
@@ -180,14 +169,14 @@
       "name": "windows-i686-release",
       "configurePreset": "windows-i686-release",
       "targets": [
-        "ragewars"
+        "monkeywars"
       ]
     },
     {
       "name": "windows-x86_64-release",
       "configurePreset": "windows-x86_64-release",
       "targets": [
-        "ragewars"
+        "monkeywars"
       ]
     }
   ],

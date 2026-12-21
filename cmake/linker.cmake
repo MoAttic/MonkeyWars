@@ -5,8 +5,7 @@
 # of the fat objects. Neither touches Debug builds, so incremental debug links keep the default linker and no LTO pass.
 # A box without ld.lld falls back to the default linker and no LTO. RAGE_REQUIRE_LLD=ON (CI) makes a missing ld.lld an error.
 # Included after project(): the compiler identity is known and the flags reach every target made later.
-# Sets RAGE_LINKER_LLD when the link goes through lld (the game image base flag differs between GNU ld and lld) and
-# RAGE_GUEST_TRAP_FLAGS, the compile flags of every unit that runs on a guest thread with FPU traps unmasked.
+# Sets RAGE_LINKER_LLD when the link goes through lld.
 include_guard(GLOBAL)
 set(RAGE_LINKER "" CACHE STRING "Linker the compiler driver uses (-fuse-ld=NAME), empty for the toolchain default")
 option(RAGE_THIN_LTO "Build Release with Clang ThinLTO linked by lld" OFF)
@@ -15,15 +14,7 @@ set(RAGE_THINLTO_CACHE_DIR "${CMAKE_BINARY_DIR}/thinlto-cache" CACHE PATH
     "Directory for lld ThinLTO incremental object cache")
 set(RAGE_THINLTO_JOBS "" CACHE STRING "Optional --thinlto-jobs limit passed to ld.lld (empty uses lld default)")
 set(RAGE_LINKER_LLD FALSE)
-set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,-Ttext-segment=0x08048000) # GNU ld, the default linker
-set(RAGE_GUEST_TRAP_FLAGS)
 set(RAGE_RELEASE_LTO_LINK_OPTIONS)
-# The guest runs with invalid-operation traps on (osSetFpcCsr). Clang vectorizes loops and adjacent scalar ops with
-# divides over lanes the scalar code never reaches (0/0 there), which traps. These units keep vectorization off and stay
-# out of ThinLTO, whose link time backend would otherwise vectorize them again.
-if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
-    set(RAGE_GUEST_TRAP_FLAGS -fno-vectorize -fno-slp-vectorize -fno-lto)
-endif()
 if(NOT MSVC AND NOT APPLE)
     set(rage_linker "${RAGE_LINKER}")
     set(rage_thin_lto "${RAGE_THIN_LTO}")
@@ -86,8 +77,6 @@ if(NOT MSVC AND NOT APPLE)
     if(rage_linker)
         if(rage_linker STREQUAL "lld")
             set(RAGE_LINKER_LLD TRUE)
-            # lld has no -Ttext-segment. Its --image-base is the same first load address, headers included.
-            set(RAGE_IMAGE_BASE_LINK_FLAG -Wl,--image-base=0x08048000)
         endif()
         foreach(kind EXE SHARED MODULE)
             string(APPEND CMAKE_${kind}_LINKER_FLAGS " -fuse-ld=${rage_linker}")

@@ -18,3 +18,90 @@ function(rage_configure_slice_target target_name)
     )
     target_link_libraries(${target_name} PUBLIC ${RAGE_MOTECH_CORE_LIBS})
 endfunction()
+
+# rage_slice_library(<name> GLOB <pattern>... [EXCLUDE <regex>...] [RECURSE] [PLAIN] [LINK <lib>...])
+# One static C23 library per slice. GLOB patterns are relative to the source root and name the units the slice owns,
+# so a slice adds or deletes a unit by touching only its own directory. An empty match is a configure error: a slice
+# that lost every unit is a plan defect, never a silent empty library. EXCLUDE regexes match the path relative to the
+# source root. PLAIN keeps the strict warning set off (the game units).
+function(rage_slice_library name)
+    cmake_parse_arguments(PARSE_ARGV 1 slice "RECURSE;PLAIN" "" "GLOB;EXCLUDE;LINK")
+    if(NOT slice_GLOB)
+        message(FATAL_ERROR "rage_slice_library(${name}) needs GLOB patterns")
+    endif()
+    set(patterns)
+    foreach(pattern IN LISTS slice_GLOB)
+        list(APPEND patterns "${PROJECT_SOURCE_DIR}/${pattern}")
+    endforeach()
+    if(slice_RECURSE)
+        file(GLOB_RECURSE sources CONFIGURE_DEPENDS ${patterns})
+    else()
+        file(GLOB sources CONFIGURE_DEPENDS ${patterns})
+    endif()
+    foreach(regex IN LISTS slice_EXCLUDE)
+        list(FILTER sources EXCLUDE REGEX "${regex}")
+    endforeach()
+    list(SORT sources)
+    if(NOT sources)
+        message(FATAL_ERROR "rage_slice_library(${name}): no source matches ${slice_GLOB}")
+    endif()
+    add_library(${name} STATIC ${sources})
+    rage_configure_slice_target(${name})
+    if(slice_LINK)
+        target_link_libraries(${name} PUBLIC ${slice_LINK})
+    endif()
+    if(NOT slice_PLAIN)
+        rw_warnings(${name})
+    endif()
+endfunction()
+
+# The units every build names. Each slice owns the directories its patterns point at:
+#   rw_sys       code/sys, code/qcommon without the pack files, code/debug
+#   rw_assets    code/assets and the pack files of code/qcommon
+#   rw_renderer  code/renderer and the video units of code/sys
+#   rw_ui        code/ui
+#   rw_input     code/input, code/client (the scenario runner is its own variant) and code/sys/sys_input.c
+#   rw_audio     code/audio and code/sys/sys_audio.c
+#   rw_game      code/game/src, the cartridge game as plain sources
+function(rage_define_slices sdl_target)
+    set(qcommon_assets "code/qcommon/(pack_mods|com_fs|com_file|com_json)")
+    rage_slice_library(rw_sys
+        GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
+        EXCLUDE "code/sys/sys_(video|world_seal|input|audio)[^/]*$" "code/sys/sys_game_entry\\.c$" "${qcommon_assets}"
+        LINK ${sdl_target} shimmy Threads::Threads)
+    rage_slice_library(rw_assets
+        GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
+            code/qcommon/com_json*.c
+        LINK rage_sha256 ${sdl_target})
+    # Android draws through OpenGL ES 3.0 (code/sys/android/sys_video_gles.c) where the desktop uses SDL_GPU.
+    set(video_glob code/sys/sys_video*.c)
+    set(video_exclude)
+    if(ANDROID)
+        list(APPEND video_glob code/sys/android/sys_video_gles.c)
+        set(video_exclude "code/sys/sys_video\\.c$")
+    endif()
+    rage_slice_library(rw_renderer
+        GLOB code/renderer/*.c ${video_glob} code/sys/sys_world_seal*.c
+        EXCLUDE ${video_exclude}
+        LINK ${sdl_target} Threads::Threads)
+    rage_slice_library(rw_ui GLOB code/ui/*.c)
+    rage_slice_library(rw_input
+        GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
+        EXCLUDE "code/client/cl_runner[^/]*\\.c$"
+        LINK ${sdl_target})
+    rage_slice_library(rw_audio
+        GLOB code/audio/*.c code/sys/sys_audio.c
+        LINK ${sdl_target} Threads::Threads)
+    rage_slice_library(rw_game
+        GLOB code/game/src/*.c code/game/*.c
+        RECURSE PLAIN)
+    target_include_directories(rw_renderer PRIVATE "${CMAKE_BINARY_DIR}/generated")
+    add_dependencies(rw_renderer rage_shaders)
+    # The units of one slice call the other slices, so the group is scanned until nothing stays undefined.
+    add_library(rw_engine INTERFACE)
+    target_link_libraries(rw_engine INTERFACE
+        "$<LINK_GROUP:RESCAN,rw_game,rw_sys,rw_assets,rw_renderer,rw_ui,rw_input,rw_audio>")
+    if(UNIX)
+        target_link_libraries(rw_engine INTERFACE m)
+    endif()
+endfunction()

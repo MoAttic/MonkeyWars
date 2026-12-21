@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MoTech conformance on the real MonkeyWars plugin tables: the Pack, Renderer, Input and Audio plugins and the GameMod are
+# registered on one engine and motech_conformance_run_all checks that engine (cvars, console, config, packs, input, ui,
+# render and audio). cmake/test_discovery.cmake labels the test e2e.
+if(NOT TARGET motech_conformance)
+    message(FATAL_ERROR "tests/e2e/conformance needs motech_conformance: cmake/motech.cmake must build MoTech physics "
+        "(MOTECH_BUILD_PHYSICS ON), since the pinned library builds the conformance checks only beside every module")
+endif()
+add_executable(e2e_conformance test_conformance.c)
+target_include_directories(e2e_conformance PRIVATE "${PROJECT_SOURCE_DIR}/code")
+target_link_libraries(e2e_conformance PRIVATE rw_engine motech_conformance ${RAGE_SDL_TARGET})
+rw_warnings(e2e_conformance)
+add_test(NAME conformance_run_all COMMAND e2e_conformance "${CMAKE_CURRENT_BINARY_DIR}/work")
+set_tests_properties(conformance_run_all PROPERTIES TIMEOUT 60 LABELS "e2e;e2e_conformance"
+    ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")

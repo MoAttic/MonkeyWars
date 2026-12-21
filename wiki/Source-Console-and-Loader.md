@@ -103,7 +103,7 @@ command queue and the 8191 byte `exec` file.
 
 - The console look is a metal frame with a rock cover. Menus are black outside
   the bezel and the cover paints the console lower left pane
-  (`shim/fast3d/f3d_menu_cover.h`, commits `c2a369f` and `6217116`).
+  (the retired port layer, commits `c2a369f` and `6217116`).
 
 ## Open items
 

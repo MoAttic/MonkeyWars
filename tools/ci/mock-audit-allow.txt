@@ -1,4 +1,3 @@
 # Reviewed exceptions to tools/ci/layer-audit.sh mocking, one per line: "rom <test>", "hardware <path>" or "disk <path>".
 # A line says why in the comment above it.
 # The test reads its own program image (ELF header) to check the fixed link address: no external file.
-disk shim/tests/test_guest_stack.c

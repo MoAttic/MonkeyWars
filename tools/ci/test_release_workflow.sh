@@ -17,7 +17,6 @@ need CMakeLists.txt 'rage_compiler_id STREQUAL "Clang"' 'the Clang identity chec
 need CMakeLists.txt 'rage_compiler_major STREQUAL RAGE_REQUIRED_CLANG_MAJOR' 'the major version check'
 need tools/ci/install-llvm.sh '^version=23$' 'version=23'
 need tools/ci/require-llvm.sh '^RAGE_LLVM_MAJOR=23$' 'RAGE_LLVM_MAJOR=23'
-need tools/ci/abi.sh '^llvm_major=23$' 'llvm_major=23'
 need tools/ci/ci.sh 'require-llvm\.sh' 'the require-llvm.sh check'
 need tools/ci/android.sh 'require-llvm\.sh' 'the require-llvm.sh check'
 need packaging/android/build.sh '^llvm_major=23$' 'llvm_major=23'
@@ -47,8 +46,8 @@ else
             bad "CMakePresets.json: no preset $preset"
     done
 fi
-refuse cmake/decomp.cmake 'RAGE_ANDROID_UNIT_GCC|RAGE_HOST_GCC' 'a host GCC variable'
-refuse cmake/decomp.cmake 'find_program\([A-Za-z_]+ gcc' 'a find_program for gcc'
+refuse cmake/game.cmake 'RAGE_ANDROID_UNIT_GCC|RAGE_HOST_GCC' 'a host GCC variable'
+refuse cmake/game.cmake 'find_program\([A-Za-z_]+ gcc' 'a find_program for gcc'
 refuse cmake/host_tool.cmake 'NAMES[^)]*(^| )(cc|gcc)( |$)' 'a cc or gcc host tool compiler'
 refuse cmake/tools/release_audit.c '"--defined-only", "--"' 'a "--" before the path (llvm-nm 23 rejects it)'
 need cmake/toolchains/android-ndk.cmake '-Qunused-arguments' 'the unused argument guard'

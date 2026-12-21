@@ -5,7 +5,6 @@
   "title": "Turok: Rage Wars",
   "license": "GPL-3.0-or-later",
   "game": {"source": "code/game", "version": "us-rev1", "provenance": "PROVENANCE.md"},
-  "boot": {"entry": "ItemMenu_RestoreBootMemory", "rdram_bytes": "0x800000"},
   "install": {"game": "monkeywars", "title": "Turok: Rage Wars", "product": "MonkeyWars", "package": "monkeywars",
               "user_dir": "monkeywars", "dumps": "code/sys/manifest.json#dumps"}
 }

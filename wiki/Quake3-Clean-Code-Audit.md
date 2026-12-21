@@ -23,7 +23,7 @@ tick simulation and a client command channel.
 | client command per tick | `code/qcommon/com_cmdstream.c` | `52cc434` |
 | rollback state history | `code/qcommon/com_rollback.c` | `4b9a47c` |
 | delta snapshots, prediction | `code/qcommon/com_snapshot.c` | `f35de33` |
-| engine interpolation | `shim/fast3d` | `16d1422` |
+| engine interpolation | the retired port layer | `16d1422` |
 
 ## Findings log
 
@@ -43,9 +43,9 @@ the `Weapon_DrawWeaponLookupModel` empty weapon skip, and the 32 entry
 
 ## Checks the audit relies on
 
-- `shim/tests/test_physics_sacred.c` for preserved movement.
-- `shim/tests/test_fps_decouple.c` and `test_tick_equivalence.c` for the tick.
-- `shim/tests/test_f3d_s21_flicker.cpp` for tile GPU and Mali rules.
+- the retired port layer for preserved movement.
+- the retired port layer and `test_tick_equivalence.c` for the tick.
+- the retired port layer for tile GPU and Mali rules.
 - `tools/ci/test_wiki.sh` for these wiki pages and their workflow.
 
 ## Style of a finding

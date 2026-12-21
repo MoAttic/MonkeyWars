@@ -93,15 +93,7 @@ mkdir -p "$out"
 
 if [ "$mode" != package ]; then
     for abi in "${abi_list[@]}"; do
-        case $abi in
-            x86|armeabi-v7a)
-                game=(-DRAGE_N64COMPAT_M32=ON -DRAGE_DECOMP_SRC=ON -DRAGE_DECOMP_TRACE=OFF
-                    -DRAGE_INSTALL_TEST=OFF -DRAGE_DECOMP_ROM=) ;;
-            *)
-                game=(-DRAGE_N64COMPAT_M32=OFF -DRAGE_DECOMP_SRC=ON
-                    -DRAGE_NATIVE_RELEASE_AUDIO=ON -DRAGE_DEBUG_SWITCHES=OFF -DRAGE_DECOMP_TRACE=OFF -DRAGE_INSTALL_TEST=OFF
-                    -DRAGE_DECOMP_ROM=) ;;
-        esac
+        game=(-DRAGE_DEBUG_SWITCHES=OFF -DRAGE_INSTALL_TEST=OFF -DRAGE_DECOMP_ROM=)
         configure=(cmake -S "$root" -B "$native-$abi" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
             -DRAGE_ANDROID=ON -DRAGE_LINKER=lld -DRAGE_THIN_LTO=ON -DRAGE_PROFILE="$profile" -DCMAKE_TOOLCHAIN_FILE="$root/cmake/toolchains/android-ndk.cmake"
             -DANDROID_NDK="$ndk" -DRAGE_LLVM_BIN_DIR="$llvm_bin" -DANDROID_ABI="$abi" "-DRAGE_DEPS_DIR=${RAGE_DEPS_DIR:-}" "${game[@]}")

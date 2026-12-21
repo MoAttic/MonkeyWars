@@ -1,12 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # CPack emits the standalone GUI setup installer beside the internal archives it builds.
 set(installer "${CPACK_RAGE_BUILD}/MonkeyWarsInstaller")
-file(READ "${CPACK_RAGE_BUILD}/decomp-boot/image.json" image)
-string(JSON rom_checked GET "${image}" rom_checked)
-string(JSON code_words LENGTH "${image}" code_words)
-if(rom_checked OR code_words)
-    message(FATAL_ERROR "Release installer requires a ROM-free boot image")
-endif()
 execute_process(COMMAND "${CPACK_RAGE_AUDIT}" sdk
     "${installer}" "${CPACK_RAGE_SOURCE}/tools/ci/sdk-deny.txt" --nm "${CPACK_RAGE_NM}"
     COMMAND_ERROR_IS_FATAL ANY)

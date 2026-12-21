@@ -35,8 +35,8 @@ if [ -n "$offline_deps" ]; then
         -DFETCHCONTENT_FULLY_DISCONNECTED=ON -DRAGE_DECOMP_ROM=
 fi
 cmake --preset linux-i386-release -B "$b" -DRAGE_INSTALL_TEST=ON "$@"
-nice cmake --build "$b" --parallel "$JOBS" --target ragewars
-audit_release_link "$b" ragewars linux
+nice cmake --build "$b" --parallel "$JOBS" --target monkeywars
+audit_release_link "$b" monkeywars linux
 nice cmake --build "$b" --parallel "$JOBS"
 ctest --test-dir "$b" -L '^(unit|install|audit|slice)$' --no-tests=error --output-on-failure
 package_dir="$b/packages"

@@ -626,6 +626,21 @@ static OptNode *find(OptNode *node, int id)
     return NULL;
 }
 
+/* Every node with the id under node, in tree order, at most cap of them; returns how many it found. The archive repeats
+ * some rows, such as the four copies of Back rows 679 and 682 on Screen 19 of the us carts. */
+static size_t find_all(OptNode *node, int id, OptNode **out, size_t cap, size_t count)
+{
+    for (; node; node = opt_next(node)) {
+        if (node->id == id) {
+            if (count < cap) out[count] = node;
+            ++count;
+            if (node->kind == KIND_BUTTON) continue; /* its child is the same row, wrapped */
+        }
+        count = find_all(opt_child(node), id, out, cap, count);
+    }
+    return count;
+}
+
 static OptNode *need(const OptPage *page, OptRoot *root, int id, int kind)
 {
     OptNode *node = find(opt_child(&root->node), id);
@@ -960,15 +975,24 @@ static void archive_back_show(void *root, s32 screen, const char *text)
     const int dirty = !strcmp(text, options_back_dirty_caption);
     for (size_t row = 0; row < cart->back_count; ++row) {
         if (cart->backs[row].screen != screen) continue;
-        OptNode *node = find((OptNode *)root, cart->backs[row].row);
-        if (node && node->kind == KIND_BUTTON) node = opt_child(node);
-        OptText *caption = node ? caption_of(node) : NULL;
-        if (!caption) {
-            fprintf(stderr, "boot-options: screen %d refused: Back row %d of cart %s has no caption\n", screen,
-                    cart->backs[row].row, cart->id);
+        OptNode *copies[8];
+        const size_t count = find_all((OptNode *)root, cart->backs[row].row, copies, 8, 0);
+        if (count == 0 || count > 8) {
+            fprintf(stderr, "boot-options: screen %d refused: Back row %d of cart %s appears %zu times\n", screen,
+                    cart->backs[row].row, cart->id, count);
             abort();
         }
-        options_show_back_caption(caption, node->w, dirty);
+        for (size_t copy = 0; copy < count; ++copy) {
+            OptNode *node = copies[copy];
+            if (node->kind == KIND_BUTTON) node = opt_child(node);
+            OptText *caption = node ? caption_of(node) : NULL;
+            if (!caption) {
+                fprintf(stderr, "boot-options: screen %d refused: Back row %d of cart %s has no caption\n", screen,
+                        cart->backs[row].row, cart->id);
+                abort();
+            }
+            options_show_back_caption(caption, node->w, dirty);
+        }
     }
 }
 

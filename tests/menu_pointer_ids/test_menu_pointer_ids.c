@@ -110,20 +110,27 @@ static void selector_matches(const N64cUiArchive *archive, const char *cart, con
           cart, "the selector's two arrow places hold unnamed images, the left one left of the right");
 }
 
-/* Every Back row named by the cart's table is a unique element on its screen with an unnamed caption text child. */
+/* Every Back row named by the cart's table is an element of its screen with an unnamed caption text child, in each of
+ * its copies: Screen 19 repeats two of its four Back rows four times, and the port captions every copy (at most 8). */
 static void backs_match(const N64cUiArchive *archive, const char *cart, const OptCart *table)
 {
     for (size_t i = 0; i < table->back_count; ++i) {
         const unsigned screen = (unsigned)table->backs[i].screen;
         const unsigned id = (unsigned)table->backs[i].row;
-        unsigned count = 0;
-        const N64cUiWidget *row = find_id(archive, screen, id, &count);
-        const N64cUiWidget *caption = NULL;
-        for (const N64cUiWidget *c = row ? row->child : NULL; c && !caption; c = c->next)
-            if (c->type == TYPE_TEXT && c->id == UNNAMED) caption = c;
-        char name[96];
-        snprintf(name, sizeof name, "screen %u Back row %u is an element with an unnamed caption text", screen, id);
-        check(row && count == 1 && row->type == TYPE_ELEMENT && caption != NULL, cart, name);
+        unsigned copies = 0, good = 0;
+        for (uint32_t w = 0; w < archive->screens[screen].widgetCount; ++w) {
+            const N64cUiWidget *row = &archive->screens[screen].widgets[w];
+            if (row->id != id) continue;
+            ++copies;
+            const N64cUiWidget *caption = NULL;
+            for (const N64cUiWidget *c = row->child; c && !caption; c = c->next)
+                if (c->type == TYPE_TEXT && c->id == UNNAMED) caption = c;
+            good += row->type == TYPE_ELEMENT && caption != NULL;
+        }
+        char name[112];
+        snprintf(name, sizeof name, "screen %u Back row %u is an element with an unnamed caption text in all %u copies",
+                 screen, id, copies);
+        check(copies >= 1 && copies <= 8 && good == copies, cart, name);
     }
 }
 

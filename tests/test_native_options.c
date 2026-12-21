@@ -1074,27 +1074,30 @@ static void archive_back_captions_test(void)
                   decoy_caption.node.x == 6 && decoy_caption.node.w == 15 && decoy_caption.node.scale_x == 1,
               "the archive keeps a row the cart's table does not name as Back on that screen");
     }
-    /* Screen 19 carries four Back rows on every cart, and each takes the port's wording. */
+    /* Screen 19 carries four Back rows on every cart, and each takes the port's wording. The cartridge repeats two of
+     * them (four copies each on the real carts): every copy takes it too. */
     run_cart("de");
-    OptElement four[4];
-    OptText four_captions[4];
+    enum { BACKS_19 = 5 };
+    OptElement four[BACKS_19];
+    OptText four_captions[BACKS_19];
     memset(four, 0, sizeof four);
     memset(four_captions, 0, sizeof four_captions);
-    static const int de_back_19[4] = {651, 661, 701, 704};
+    static const int de_back_19[BACKS_19] = {651, 661, 701, 701, 704};
     OptNode screen19 = {.kind = KIND_GROUP, .w = 90};
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < BACKS_19; ++i) {
         four[i].node = (OptNode){.parent = &screen19, .id = (s16)de_back_19[i], .kind = KIND_ELEMENT,
                                  .flags = NODE_LINKED, .x = 17, .y = (s16)(10 * i), .w = 32, .h = 10};
-        four[i].node.next = i + 1 < 4 ? &four[i + 1].node : NULL;
+        four[i].node.next = i + 1 < BACKS_19 ? &four[i + 1].node : NULL;
         four_captions[i].node = (OptNode){.parent = &four[i].node, .id = -1, .kind = KIND_TEXT, .x = 6, .w = 15};
         four_captions[i].text = (const u8 *)"ZURbCK";
         four[i].node.child = &four_captions[i].node;
     }
     screen19.child = &four[0].node;
     NativeOptions_ApplyArchiveBackCaptions(&screen19, 19);
-    check(!strcmp((const char *)four_captions[0].text, "GO BACK") && !strcmp((const char *)four_captions[1].text, "GO BACK") &&
-              !strcmp((const char *)four_captions[2].text, "GO BACK") && !strcmp((const char *)four_captions[3].text, "GO BACK"),
-          "every Back row of screen 19 takes the port's wording");
+    int all_19 = 1;
+    for (int i = 0; i < BACKS_19; ++i)
+        all_19 &= !strcmp((const char *)four_captions[i].text, "GO BACK");
+    check(all_19, "every Back row of screen 19, each repeated copy too, takes the port's wording");
     run_cart("us");
 }
 

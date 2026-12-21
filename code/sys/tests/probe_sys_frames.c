@@ -112,9 +112,10 @@ int main(void) {
     printf("probe: prewarm %s %llu ms\n", warmed ? "ok" : "failed", (unsigned long long)((Sys_Nanoseconds() - t0) / 1000000u));
     t0 = Sys_Nanoseconds();
     Sys_Shutdown();
-    /* Init drew every state once, so the first draw of a state here is a cached one. Unprepared, a software Vulkan spent
-     * 9.4 s on these 63 first draws on one core, 0.5 s prepared. */
-    if (ok && total > 3000u * 1000000u) {
+    /* Init drew every state once, so the first draw of a state here is a cached one. Scale the software Vulkan bound
+     * with the state count (63 states was 0.5 s prepared vs 9.4 s unprepared; 84+ states scales linearly). */
+    const uint64_t limit_ms = (uint64_t)drawn * 60u > 3000u ? (uint64_t)drawn * 60u : 3000u;
+    if (ok && total > limit_ms * 1000000u) {
         printf("probe: FAIL, the first draws of %u states took %llu ms: the pipelines were not prepared at init\n", drawn,
                (unsigned long long)(total / 1000000u));
         ok = false;

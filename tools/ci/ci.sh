@@ -107,6 +107,9 @@ set -- -DRAGE_DECOMP_ROM="${RAGE_DECOMP_ROM:-}" -DRAGE_INSTALL_ROM_DIR="${RAGE_I
 if [ -n "${RAGE_DEPS_DIR:-}" ]; then
     set -- -DRAGE_DEPS_DIR="$RAGE_DEPS_DIR" "$@"
 fi
+if [ -n "${CI_FETCHCONTENT_DIR:-}" ]; then
+    set -- -DFETCHCONTENT_BASE_DIR="$CI_FETCHCONTENT_DIR" "$@"
+fi
 case ${RAGE_DEPS_OFFLINE:-} in
     '') ;;
     0|OFF|off|false|FALSE) set -- -DRAGE_DEPS_OFFLINE=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=OFF "$@" ;;

@@ -68,10 +68,12 @@ rage_test_layer(audit .
     ci_android_apk ci_javadoc_lint ci_tidy_gate ci_layer_audit ci_unit_duration_gate weapon_action_record
     particle_graph_overlaps
     # These compile C with Clang or scan the repository in a shell, around 100 ms on a busy host: audit work, not unit work.
-    ci_release_scan ci_proof_build ci_playing_roms model_bindings build_host_tools dep_archive
+    ci_release_scan ci_proof_build ci_guest_gate ci_playing_roms model_bindings build_host_tools dep_archive
+    boot_pins prompt_marks particle_packed_cells cue_gain_range region_flags_word pickup_definition_layout
+    controller_pak_write_order port_presence_follow decomp_codewords csp_audio_slice
     decomp_prepare_failclosed decomp_image_build decomp_layout glyph_advance weighted_animation double_constants
     respawn_prompt float_tables target_facing_data record_layouts)
 rage_test_layer(audit tests/audit64
     audit64_class1_guest_globals audit64_class3_unpinned_set audit64_class6_float_abi)
 rage_test_layer(audit "${N64C_SHIM_DIR}/tests"
-    n64c_all_rdram_layouts n64c_host_text_words n64c_pose_prototypes n64c_boot_image_elf64)
+    n64c_all_rdram_layouts n64c_host_text_words n64c_pose_prototypes n64c_boot_image_elf64 n64c_pickup_ammo_bundle)

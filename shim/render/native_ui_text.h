@@ -28,10 +28,13 @@ typedef struct {
 #define N64C_UI_TEXT_CAPITAL 0.70f
 #define N64C_UI_TEXT_PITCH 1.15f
 
-/* Lays length characters out in the box for a ROM cell of cell_w by cell_h texels. The line is centred across the box when
- * centre is set and starts at its left edge otherwise, and is shrunk evenly when it is wider than the box. The capital
+/* Where a line sits across its box. */
+enum { N64C_UI_TEXT_LEFT = 0, N64C_UI_TEXT_CENTRE = 1, N64C_UI_TEXT_RIGHT = 2 };
+
+/* Lays length characters out in the box for a ROM cell of cell_w by cell_h texels. The line starts at the box's left edge,
+ * is centred across it or ends at its right edge by align, and is shrunk evenly when it is wider than the box. The capital
  * is centred in the box height. False for an empty box, a cell with no size or a length of zero. */
-bool n64c_native_ui_text_layout(size_t length, N64cUiTextBox box, int cell_w, int cell_h, bool centre,
+bool n64c_native_ui_text_layout(size_t length, N64cUiTextBox box, int cell_w, int cell_h, int align,
                                 N64cUiTextRun *run);
 
 /* The biggest digit or capital of the font cache under language: the ROM cell the layout is cut for. False when the cache
@@ -45,7 +48,7 @@ void n64c_native_ui_text_close(N64cUiText *text);
 /* Hands the sink each owned draw of the line (it takes ownership, true when it did). color is RGBA 0..1. *missing, when not
  * NULL, counts the characters whose ROM glyph the cache lacks, which are left blank. A cold font cache draws nothing and
  * is not a failure. False for a missing argument or a sink that refused a draw. */
-bool n64c_native_ui_text_emit(N64cUiText *text, const char *line, N64cUiTextBox box, bool centre, const float color[4],
+bool n64c_native_ui_text_emit(N64cUiText *text, const char *line, N64cUiTextBox box, int align, const float color[4],
                               int language, float target_w, float target_h, N64cUiSink sink, void *user,
                               int *missing);
 

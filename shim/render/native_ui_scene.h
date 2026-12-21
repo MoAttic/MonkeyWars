@@ -29,6 +29,8 @@ typedef struct {
     size_t (*skin_pixels)(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
     /* The words of a text key, or NULL when there are none. */
     const char *(*text)(void *user, const char *key);
+    /* The level of a slider row, 0 to 1, or NULL for a scene with no slider. */
+    float (*level)(void *user, int id);
     void *user;
 } N64cUiScene;
 

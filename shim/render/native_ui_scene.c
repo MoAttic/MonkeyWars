@@ -215,25 +215,69 @@ bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float targ
     int skins_skipped = 0;
     bool ok = n64c_native_ui_mesh_emit(boxes, n, scene.theme, scale, scene.focus_id, target_w, target_h, skin_callback,
                                        draw, sink, user, &skins_skipped);
+    const float pad = scene.theme->spacing.pad * scale;
+    const float track_w = scene.theme->spacing.slider_w * scale;
+    /* The track of a slider row and the fill of the share its level says, in the right of the row. */
+    static const MwuiNode k_track = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_SLIDER_TRACK};
+    static const MwuiNode k_fill = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_SLIDER_FILL};
+    if (ok && words_up && scene.level) {
+        MwuiBox bars[2 * N64C_UI_SCENE_MAX_BOXES];
+        int m = 0;
+        for (int i = 0; i < n; ++i) {
+            if (boxes[i].node->kind != MWUI_SLIDER)
+                continue;
+            float level = scene.level(scene.user, boxes[i].node->id);
+            level = level < 0.0f ? 0.0f : level > 1.0f ? 1.0f : level;
+            const float bar_h = fmaxf(2.0f, scene.theme->spacing.row_h * scale * 0.5f);
+            const float x1 = boxes[i].rect.x1 - pad, x0 = x1 - track_w;
+            const float y0 = (boxes[i].rect.y0 + boxes[i].rect.y1 - bar_h) * 0.5f;
+            if (!(x1 > x0) || m + 2 > 2 * N64C_UI_SCENE_MAX_BOXES)
+                continue;
+            bars[m++] = (MwuiBox){&k_track, {x0, y0, x1, y0 + bar_h}, boxes[i].depth + 1, 0};
+            if (level > 0.0f)
+                bars[m++] = (MwuiBox){&k_fill, {x0, y0, x0 + track_w * level, y0 + bar_h}, boxes[i].depth + 1, 0};
+        }
+        int bars_skipped = 0;
+        ok = n64c_native_ui_mesh_emit(bars, m, scene.theme, scale, 0, target_w, target_h, skin_callback, draw, sink,
+                                      user, &bars_skipped);
+        skins_skipped += bars_skipped;
+    }
     int words_skipped = 0;
     for (int i = 0; ok && words_up && i < n; ++i) {
         const MwuiNode *node = boxes[i].node;
-        if (!node->text_key)
-            continue;
-        const char *line = scene.text(scene.user, node->text_key);
-        if (!line) {
-            ++words_skipped;
-            continue;
-        }
+        const bool row = node->kind == MWUI_CHOICE || node->kind == MWUI_SLIDER;
+        const float rect[4] = {boxes[i].rect.x0, boxes[i].rect.y0, boxes[i].rect.x1, boxes[i].rect.y1};
+        const float x_left = row ? rect[0] + pad : rect[0], x_right = row ? rect[2] - pad : rect[2];
+        const float mid = row ? rect[0] + (rect[2] - rect[0]) * 0.55f : x_right;
         float color[4];
         argb_to_rgba(scene.theme->color[node->id != 0 && node->id == scene.focus_id ? MWUI_COLOR_TEXT_FOCUS
                                                                                     : MWUI_COLOR_TEXT],
                      color);
-        const N64cUiTextBox box = {boxes[i].rect.x0, boxes[i].rect.y0, boxes[i].rect.x1, boxes[i].rect.y1};
-        int missing = 0;
-        ok = n64c_native_ui_text_emit(draw->text, line, box, node->kind == MWUI_LABEL, color, scene.language,
-                                      target_w, target_h, sink, user, &missing);
-        words_skipped += missing;
+        for (int part = 0; part < 2; ++part) {
+            const char *key = part == 0 ? node->text_key : node->value_key;
+            if (!key)
+                continue;
+            const char *line = scene.text(scene.user, key);
+            if (!line) {
+                ++words_skipped;
+                continue;
+            }
+            N64cUiTextBox box;
+            int align;
+            if (part == 0) { /* the caption: centred on a label or a button, left on a row that holds a value */
+                box = (N64cUiTextBox){x_left, rect[1], row ? mid : x_right, rect[3]};
+                align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON) ? N64C_UI_TEXT_CENTRE
+                                                                                           : N64C_UI_TEXT_LEFT;
+            } else { /* the value: ends at the right edge of the row, before the track of a slider */
+                const float end = node->kind == MWUI_SLIDER ? x_right - track_w - pad : x_right;
+                box = (N64cUiTextBox){mid, rect[1], end, rect[3]};
+                align = N64C_UI_TEXT_RIGHT;
+            }
+            int missing = 0;
+            ok = ok && n64c_native_ui_text_emit(draw->text, line, box, align, color, scene.language, target_w,
+                                                target_h, sink, user, &missing);
+            words_skipped += missing;
+        }
     }
     draw->scene = NULL;
     if (skipped)

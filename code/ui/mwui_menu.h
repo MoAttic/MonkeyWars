@@ -25,8 +25,9 @@ typedef enum {
     MWUI_HBOX,      /* stacks its children left to right */
     MWUI_LABEL,     /* text, never focused */
     MWUI_BUTTON,    /* a focusable row */
-    MWUI_SLIDER,    /* a focusable row with a track */
-    MWUI_SPACER     /* empty room that takes a share of the free space */
+    MWUI_SLIDER,    /* a focusable row: its caption left, its value text right and a track with a fill between */
+    MWUI_SPACER,    /* empty room that takes a share of the free space */
+    MWUI_CHOICE     /* a focusable row: its caption left and the value of the choice it holds right, turned by left and right */
 } MwuiKind;
 
 typedef struct MwuiNode MwuiNode;
@@ -34,6 +35,7 @@ struct MwuiNode {
     MwuiKind kind;
     int id;               /* the id the screen's code receives; 0 for a node it never asks about */
     const char *text_key; /* the string table key of the text, or NULL */
+    const char *value_key; /* a choice or slider row: the key of the value it shows on the right, or NULL */
     MwuiSkin skin;        /* MWUI_SKIN_NONE takes the kind's default skin (a panel wears the panel skin) */
     float min_w, min_h;   /* design units; 0 takes the theme's row height or the content's size */
     float weight;         /* share of the free space along the parent's axis; 0 keeps the node at its size */

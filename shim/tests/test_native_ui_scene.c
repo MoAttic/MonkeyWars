@@ -68,6 +68,9 @@ static void layout(void) {
     N64cUiTextRun left;
     n64c_native_ui_text_layout(5, box, CELL, CELL, false, &left);
     check(near(left.x0, 100.0f), "a left line starts at the box's left edge");
+    N64cUiTextRun right;
+    n64c_native_ui_text_layout(5, box, CELL, CELL, N64C_UI_TEXT_RIGHT, &right);
+    check(near(right.x0 + right.advance * 5.0f, 300.0f), "a right line ends at the box's right edge");
     N64cUiTextRun wide;
     check(n64c_native_ui_text_layout(500, box, CELL, CELL, true, &wide), "a long line lays out");
     check(near(wide.advance * 500.0f, 200.0f) && near(wide.x0, 100.0f) && wide.scale < run.scale,
@@ -319,10 +322,57 @@ static void scene(void) {
     n64c_native_ui_scene_close(NULL);
 }
 
+static float g_level = 0.5f;
+
+static float level_of(void *user, int id) {
+    (void)user;
+    return id == 22 ? g_level : 0.0f;
+}
+
+static const char *row_words(void *user, const char *key) {
+    (void)user;
+    return strcmp(key, "other") == 0 ? NULL : "A";
+}
+
+/* A page of a choice, a slider and a button: each row is a button skin, a slider adds its track and the fill its level says,
+ * a row that holds a value draws its caption and its value, and a slider with no fill at level zero draws one less. */
+static void rows_with_values(void) {
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_CHOICE, .id = 21, .text_key = "mode", .value_key = "mode.value"},
+        {.kind = MWUI_SLIDER, .id = 22, .text_key = "volume", .value_key = "volume.value"},
+        {.kind = MWUI_BUTTON, .id = 23, .text_key = "back"},
+    };
+    static const MwuiNode page = {.kind = MWUI_PANEL, .min_w = 200.0f, MWUI_CHILDREN(rows)};
+    N64cUiScene scene = {.root = &page, .theme = mwui_theme_shared(), .design_w = 320, .design_h = 240,
+                         .language = LANGUAGE, .skin_pixels = skin_source, .text = row_words, .level = level_of};
+    N64cUiSceneDraw *draw = n64c_native_ui_scene_open();
+    int skipped = -1;
+    Taken half = fresh(), none = fresh(), plain = fresh();
+    n64c_native_ui_scene_clear();
+    check(n64c_native_ui_scene_set(&scene), "a page of value rows is set");
+    g_level = 0.5f;
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &half, &skipped) && skipped == 0,
+          "the page is emitted with every word found");
+    /* the panel, three rows, the track and the fill of the slider, and the glyphs of five words */
+    check(half.draws >= 1 + 3 + 2 + 1, "the panel, the three rows, the slider's track and fill and the words are drawn");
+    g_level = 0.0f;
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &none, &skipped), "a slider at level zero is emitted");
+    check(none.draws == half.draws - 1, "a slider at level zero draws no fill");
+    scene.level = NULL;
+    n64c_native_ui_scene_set(&scene);
+    check(n64c_native_ui_scene_emit(draw, 1920, 1080, take, &plain, &skipped) && plain.draws == none.draws - 1,
+          "a scene with no level callback draws no track either");
+    check(half.min_x >= 0.0f && half.max_x <= 1920.0f && half.min_y >= 0.0f && half.max_y <= 1080.0f,
+          "the value rows stay inside the target");
+    n64c_native_ui_scene_clear();
+    n64c_native_ui_scene_close(draw);
+}
+
 int main(void) {
     layout();
     text_from_the_cache();
     skin_pixels();
     scene();
+    rows_with_values();
     return failures ? 1 : 0;
 }

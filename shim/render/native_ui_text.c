@@ -18,7 +18,7 @@ struct N64cUiText {
     int language;
 };
 
-bool n64c_native_ui_text_layout(size_t length, N64cUiTextBox box, int cell_w, int cell_h, bool centre,
+bool n64c_native_ui_text_layout(size_t length, N64cUiTextBox box, int cell_w, int cell_h, int align,
                                 N64cUiTextRun *run) {
     if (!run || length == 0 || cell_w <= 0 || cell_h <= 0 || !isfinite(box.x0) || !isfinite(box.y0) ||
         !isfinite(box.x1) || !isfinite(box.y1) || !(box.x1 > box.x0) || !(box.y1 > box.y0))
@@ -36,7 +36,9 @@ bool n64c_native_ui_text_layout(size_t length, N64cUiTextBox box, int cell_w, in
     run->scale = scale;
     run->advance = advance;
     run->glyph_h = scale * (float)cell_h;
-    run->x0 = centre ? box.x0 + (box_w - width) * 0.5f : box.x0;
+    run->x0 = align == N64C_UI_TEXT_RIGHT ? box.x1 - width
+              : align == N64C_UI_TEXT_CENTRE ? box.x0 + (box_w - width) * 0.5f
+                                             : box.x0;
     run->y0 = box.y0 + (box_h - run->glyph_h) * 0.5f;
     return true;
 }
@@ -118,7 +120,7 @@ static bool build_stroke(N64cUiText *text, unsigned code) {
     return text->glyph[code] != R_MATERIAL_NONE;
 }
 
-bool n64c_native_ui_text_emit(N64cUiText *text, const char *line, N64cUiTextBox box, bool centre, const float color[4],
+bool n64c_native_ui_text_emit(N64cUiText *text, const char *line, N64cUiTextBox box, int align, const float color[4],
                               int language, float target_w, float target_h, N64cUiSink sink, void *user,
                               int *missing) {
     if (missing)
@@ -137,7 +139,7 @@ bool n64c_native_ui_text_emit(N64cUiText *text, const char *line, N64cUiTextBox 
     N64cUiTextRun run;
     if (length == 0 || !n64c_native_ui_text_cell(language, &cell_w, &cell_h))
         return true; /* nothing to say, or the font cache is still cold and the text follows */
-    if (!n64c_native_ui_text_layout(length, box, cell_w, cell_h, centre, &run))
+    if (!n64c_native_ui_text_layout(length, box, cell_w, cell_h, align, &run))
         return true;
     R_Quad *quads = malloc(length * sizeof *quads);
     if (!quads)

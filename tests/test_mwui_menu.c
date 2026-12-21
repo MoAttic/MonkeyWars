@@ -184,7 +184,7 @@ static void skins_cut_into_nine(void)
     Test_Check(mwui_box_slices(&boxes[4], t, 1.0f, cells) == 0 && rect_empty(cells[0].dst),
                "the spacer wears no skin and answers no cells");
     Test_Check(mwui_box_slices(&boxes[1], t, 1.0f, cells) == 0, "a label wears no skin");
-    Test_Check(mwui_box_slices(&boxes[5], t, 1.0f, cells) == 3, "a slider track is a 3-Slice");
+    Test_Check(mwui_box_slices(&boxes[5], t, 1.0f, cells) == 9, "a slider row is a button row: its track is the engine's");
     Test_Check(mwui_box_slices(NULL, t, 1.0f, cells) == 0, "no box answers no cells");
     Test_Check(mwui_node_skin(NULL) == MWUI_SKIN_NONE, "no node wears no skin");
     const MwuiNode own = {.kind = MWUI_LABEL, .skin = MWUI_SKIN_TAB};
@@ -214,6 +214,30 @@ static void hit_and_focus(void)
     Test_Check(mwui_focus_step(boxes, n, 0, MWUI_DIR_DOWN) == 1, "id zero starts from the first focusable box");
 }
 
+static const MwuiNode k_choice_rows[] = {
+    {.kind = MWUI_CHOICE, .id = 21, .text_key = "mode", .value_key = "mode.value"},
+    {.kind = MWUI_SLIDER, .id = 22, .text_key = "volume", .value_key = "volume.value"},
+    {.kind = MWUI_BUTTON, .id = 23, .text_key = "back"},
+};
+static const MwuiNode k_choice_page = {.kind = MWUI_PANEL, MWUI_CHILDREN(k_choice_rows)};
+
+static void choice_and_slider_rows(void)
+{
+    MwuiBox boxes[8];
+    const MwuiTheme *t = mwui_theme_shared();
+    const int n = mwui_layout(&k_choice_page, t, (MwuiRect){0, 0, 320, 240}, 1.0f, boxes, 8);
+    Test_Check(n == 4, "a panel of a choice, a slider and a button is four boxes");
+    Test_Check(boxes[1].focusable && boxes[2].focusable && boxes[3].focusable, "choice, slider and button rows are focusable");
+    Test_Check(mwui_node_skin(&k_choice_rows[0]) == MWUI_SKIN_BUTTON && mwui_node_skin(&k_choice_rows[1]) == MWUI_SKIN_BUTTON,
+               "a choice and a slider row wear the button skin");
+    Test_Check(near(boxes[1].rect.y1 - boxes[1].rect.y0, t->spacing.row_h), "a choice row takes the theme's row height");
+    Test_Check(near(boxes[1].rect.x1 - boxes[1].rect.x0, boxes[3].rect.x1 - boxes[3].rect.x0), "rows are as wide as each other");
+    Test_Check(mwui_hit(boxes, n, (boxes[1].rect.x0 + boxes[1].rect.x1) * 0.5f, (boxes[1].rect.y0 + boxes[1].rect.y1) * 0.5f) == 21,
+               "a point in a choice row hits its id");
+    Test_Check(mwui_focus_step(boxes, n, 21, MWUI_DIR_DOWN) == 22 && mwui_focus_step(boxes, n, 22, MWUI_DIR_DOWN) == 23,
+               "down goes through the choice, the slider and the button");
+}
+
 static void focus_in_a_row(void)
 {
     MwuiBox boxes[8];
@@ -236,5 +260,6 @@ int main(void)
     skins_cut_into_nine();
     hit_and_focus();
     focus_in_a_row();
+    choice_and_slider_rows();
     return 0;
 }

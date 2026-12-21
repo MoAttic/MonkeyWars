@@ -92,6 +92,25 @@ static void slider(void)
     Test_Check(a.kind == MWUI_ACT_NONE, "right on a button does nothing");
 }
 
+static void choice_row(void)
+{
+    static const MwuiNode rows[] = {
+        {.kind = MWUI_CHOICE, .id = 31, .text_key = "mode", .value_key = "mode.value"},
+        {.kind = MWUI_BUTTON, .id = 32},
+    };
+    static const MwuiNode page = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
+    MwuiBox b[4];
+    MwuiNav nav;
+    const int n = solve(&page, b);
+    mwui_nav_init(&nav, b, n);
+    MwuiAction a = mwui_nav_input(&nav, b, n, MWUI_IN_RIGHT, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == 31 && a.delta == 1, "right turns a focused choice to its next value");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_LEFT, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_ADJUST && a.id == 31 && a.delta == -1, "left turns it back");
+    a = mwui_nav_input(&nav, b, n, MWUI_IN_ACCEPT, 0, 0);
+    Test_Check(a.kind == MWUI_ACT_ACTIVATE && a.id == 31, "accept on a choice activates it, which a page takes as the next value");
+}
+
 static void refusals_and_stale_focus(void)
 {
     MwuiBox b[8];
@@ -118,6 +137,7 @@ int main(void)
     confirmation();
     pointer();
     slider();
+    choice_row();
     refusals_and_stale_focus();
     return 0;
 }

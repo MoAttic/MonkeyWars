@@ -66,18 +66,17 @@ static void skins_become_quads(void)
     fill_images();
     const int n = solve(boxes);
     const int cells = mwui_draw_cell_count(boxes, n, mwui_theme_shared(), 1.0f);
-    Test_Check(cells == 9 + 9 + 9 + 3, "a panel, two buttons and a slider track take 30 cells");
+    Test_Check(cells == 9 + 9 + 9 + 9, "a panel, two buttons and a slider row take 36 cells");
     Test_Check(begin(&ui, MWUI_SKIN_COUNT - 1), "the builder begins with one image per skin");
     Test_Check(mwui_draw(&ui, boxes, n, mwui_theme_shared(), 1.0f, &(MwuiDraw){0}), "a tree with no font draws its skins");
     Test_Check(ui.mesh.vertex_count == (size_t)cells * 4 && ui.mesh.index_count == (size_t)cells * 6,
                "every cell is one quad");
-    int panel = 0, button = 0, slider = 0;
+    int panel = 0, button = 0;
     for (size_t i = 0; i < ui.mesh.material_count; i++) {
         panel |= g_materials[i].texture_index == MWUI_SKIN_PANEL - 1;
         button |= g_materials[i].texture_index == MWUI_SKIN_BUTTON - 1;
-        slider |= g_materials[i].texture_index == MWUI_SKIN_SLIDER_TRACK - 1;
     }
-    Test_Check(panel && button && slider, "each skin draws from its own image");
+    Test_Check(panel && button, "each skin draws from its own image");
     Test_Check(mwui_draw_cell_count(NULL, 0, mwui_theme_shared(), 1.0f) == 0, "no boxes take no cells");
 }
 
@@ -93,7 +92,7 @@ static void focus_changes_skin_and_text(void)
     for (size_t i = 0; i < ui.mesh.material_count; i++)
         focus |= g_materials[i].texture_index == MWUI_SKIN_BUTTON_FOCUS - 1;
     Test_Check(focus, "the focused button draws from the focus skin");
-    Test_Check(ui.mesh.vertex_count == 30 * 4, "the focus skin cuts the same nine cells");
+    Test_Check(ui.mesh.vertex_count == 36 * 4, "the focus skin cuts the same nine cells");
 }
 
 static void text_is_drawn_from_the_table(void)
@@ -106,7 +105,7 @@ static void text_is_drawn_from_the_table(void)
     const int n = solve(boxes);
     Test_Check(begin(&ui, MWUI_SKIN_COUNT), "the builder begins with the font atlas as well");
     Test_Check(mwui_draw(&ui, boxes, n, mwui_theme_shared(), 1.0f, &draw), "a tree with text draws");
-    Test_Check(ui.mesh.vertex_count == (30 + 4) * 4, "four keyed nodes add one glyph quad each");
+    Test_Check(ui.mesh.vertex_count == (36 + 4) * 4, "four keyed nodes add one glyph quad each");
     MwuiNode bad[1] = {{.kind = MWUI_LABEL, .text_key = "missing"}};
     MwuiBox one[1] = {{&bad[0], {0, 0, 100, 12}, 0, 0}};
     Test_Check(begin(&ui, MWUI_SKIN_COUNT), "the builder begins again");

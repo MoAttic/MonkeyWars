@@ -27,7 +27,8 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
     if (!find(boxes, count, nav->focus))
         nav->focus = mwui_focus_first(boxes, count);
     const MwuiBox *focused = find(boxes, count, nav->focus);
-    if ((input == MWUI_IN_LEFT || input == MWUI_IN_RIGHT) && focused && focused->node->kind == MWUI_SLIDER)
+    if ((input == MWUI_IN_LEFT || input == MWUI_IN_RIGHT) && focused &&
+        (focused->node->kind == MWUI_SLIDER || focused->node->kind == MWUI_CHOICE))
         return act(MWUI_ACT_ADJUST, nav->focus, input == MWUI_IN_LEFT ? -1 : 1);
     switch (input) {
     case MWUI_IN_LEFT:

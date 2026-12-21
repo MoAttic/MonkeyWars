@@ -516,46 +516,53 @@ static void publish(const float *pcm, size_t frames)
     pthread_mutex_unlock(&device_lock);
 }
 
-static void audio_worker(void *context)
+/* One block request of the audio worker, run as a native task step: the worker's whole body was to wait for a frame count,
+ * mix that many frames and publish them, so it needs no thread and no stack of its own. */
+static void audio_worker_step(void *message, unsigned guest_word, void *context)
 {
+    (void)guest_word;
     (void)context;
-    for (;;) {
-        OSMesg message;
-        osRecvMesg(&audio.queue, &message, OS_MESG_BLOCK);
-        size_t frames = message.data32;
+    size_t frames = (uint32_t)(uintptr_t)message;
 #ifdef RAGE_NO_SDK_AUDIO
-        if (audio.stopped[0]) continue;
-        if (frames > audio.mix_frames) {
-            float *grown = realloc(audio.mix, frames * 2 * sizeof *grown);
-            if (!grown) {
-                stop("no memory for %zu audio frames", frames);
-                continue;
-            }
-            audio.mix = grown;
-            audio.mix_frames = frames;
-        }
-        audio_game_players_step(audio.mix, frames);
-        if (frames) publish(audio.mix, frames);
-#else
-        while (frames && audio.synth && !audio.stopped[0]) {
-            size_t count = frames > BLOCK ? BLOCK : frames;
-            float pcm[BLOCK * 2];
-            switch (mixer_scheduler_pull(audio.scheduler, pcm, count)) {
-            case MIXER_SCHEDULE_OK:
-                break;
-            case MIXER_SCHEDULE_INVALID: /* the scheduler disabled the player that asked for a negative delay, the rest play */
-                fprintf(stderr, "release-audio: a player returned a negative delay and was disabled\n");
-                break;
-            case MIXER_SCHEDULE_STALLED:
-                stop("the players call each other with no time between");
-                break;
-            }
-            if (audio.stopped[0]) break;
-            publish(pcm, count);
-            frames -= count;
-        }
-#endif
+    if (audio.stopped[0]) return;
+    if (frames == UINT32_MAX) { /* the pager mapped a page this worker asked for */
+        audio_game_players_resume();
+        return;
     }
+    if (audio_game_players_blocked()) { /* the game's audio update waits for a page: the frames are owed to a later tick */
+        S_TickDebtUnsent(&audio.debt, frames);
+        return;
+    }
+    if (frames > audio.mix_frames) {
+        float *grown = realloc(audio.mix, frames * 2 * sizeof *grown);
+        if (!grown) {
+            stop("no memory for %zu audio frames", frames);
+            return;
+        }
+        audio.mix = grown;
+        audio.mix_frames = frames;
+    }
+    audio_game_players_step(audio.mix, frames);
+    if (frames) publish(audio.mix, frames);
+#else
+    while (frames && audio.synth && !audio.stopped[0]) {
+        size_t count = frames > BLOCK ? BLOCK : frames;
+        float pcm[BLOCK * 2];
+        switch (mixer_scheduler_pull(audio.scheduler, pcm, count)) {
+        case MIXER_SCHEDULE_OK:
+            break;
+        case MIXER_SCHEDULE_INVALID: /* the scheduler disabled the player that asked for a negative delay, the rest play */
+            fprintf(stderr, "release-audio: a player returned a negative delay and was disabled\n");
+            break;
+        case MIXER_SCHEDULE_STALLED:
+            stop("the players call each other with no time between");
+            break;
+        }
+        if (audio.stopped[0]) break;
+        publish(pcm, count);
+        frames -= count;
+    }
+#endif
 }
 
 int release_audio_service(void)
@@ -693,7 +700,7 @@ void release_audio_start_worker(int physical_voices, unsigned effect_type, const
     }
     audio.started = true;
     osCreateMesgQueue(&audio.queue, &audio.message, 1);
-    osCreateThread(&audio.worker, 8, audio_worker, NULL, NULL, priority);
+    n64c_native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
     osStartThread(&audio.worker);
     pthread_mutex_lock(&device_lock);
     const char *mode = audio.device ? "SDL" : "silent";
@@ -711,7 +718,7 @@ void __wrap_Audiomgr_InitializeAudioWorker(ALSynConfig *config, s32 priority, vo
         config->outputRate = RATE;
         alInit(&g_audioSynthGlobals, config);
         osCreateMesgQueue(&audio.queue, &audio.message, 1);
-        osCreateThread(&audio.worker, 8, audio_worker, NULL, NULL, priority);
+        n64c_native_task_create(&audio.worker, 8, priority, &audio.queue, audio_worker_step, NULL);
         osStartThread(&audio.worker);
         char rates[96];
         rates_text(rates, sizeof rates);

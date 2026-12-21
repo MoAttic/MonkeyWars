@@ -137,6 +137,9 @@ void n64c_native_task_miss(void);                  /* note a request issued with
 unsigned n64c_native_task_take_misses(void);       /* the noted requests since the last take, and clear */
 void n64c_native_task_restart(void);               /* the running step asks its task to park the message and run it again */
 int n64c_native_task_take_restart(void);           /* the task reads and clears the restart ask and the opt in */
+int n64c_native_task_pages_ready(const void *start, size_t bytes); /* in a step: are the mapped pages of a range in, asking the pager for the first that is not */
+int n64c_native_task_take_page_wait(void);        /* true once after a pages_ready that answered no, and clear it */
+int n64c_native_task_request_page(u32 address);   /* a step asks the pager for a page it would have faulted on, and goes on */
 unsigned n64c_native_task_skips(void); /* host dispatches that passed a runnable native task over */
 unsigned n64c_native_task_steps(void); /* messages the native tasks have handled */
 void osStartThread(OSThread *t);

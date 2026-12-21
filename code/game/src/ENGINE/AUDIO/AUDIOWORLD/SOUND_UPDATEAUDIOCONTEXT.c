@@ -39,6 +39,9 @@ extern void *Gsky_FindNearestCamera(MenuMatchGlobals *menuMatchGlobals, CVector3
 
 
 
+/* Set while the update waits for a page the pager was asked for; the audio worker takes no tick meanwhile. */
+int g_audioPumpDeferred;
+
 s32 Sound_UpdateAudioContext(void *context) {
     char *object = context;
     u8 *bytes = &g_gameSettings.volume[1];
@@ -74,6 +77,18 @@ s32 Sound_UpdateAudioContext(void *context) {
     queue = (char *)&((GameAudioContext *)object)->panel;
     Audio_UpdateMusicFade(queue);
     Audio_UpdateMusicPlayback(queue);
+    if (n64c_native_task_take_page_wait()) {
+        /* The music update asked the pager for a page and cannot go on. A thread would be stopped here until the page is in, so
+         * the rest of the update waits too: SoundElement_ResumeMusic runs it. */
+        g_audioPumpDeferred = 1;
+        return -1;
+    }
+    return Sound_FinishAudioContext(object);
+}
+
+/* The rest of the audio context update, after its music step. */
+s32 Sound_FinishAudioContext(void *context) {
+    char *object = context;
 
     if (g_audioContextInitialized != 0 &&
         ((struct GameAudioContext *)(object))->spatialAudioEnabled != 0 &&

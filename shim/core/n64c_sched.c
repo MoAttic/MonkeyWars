@@ -752,6 +752,58 @@ int n64c_native_task_take_restart(void)
     native_misses = 0;
     return r;
 }
+/* A native task step cannot take a TLB miss: it has no thread the fault can stop. It asks for the page instead, as a thread
+ * that took the miss would: the same fault record on the task's own thread record and the same message to the fault queue,
+ * which the pager answers by reading the page and mapping it. The step then goes on without the page and looks again
+ * later with n64c_probe_tlb. Returns 0 when no step is running or no fault queue is set. */
+int n64c_native_task_request_page(u32 address)
+{
+    pthread_mutex_lock(&big);
+    HostThread *n = native_active;
+    OSMesgQueue *mq = events[OS_EVENT_FAULT].mq;
+    OSMesg msg = events[OS_EVENT_FAULT].msg;
+    if (!n || !mq) {
+        pthread_mutex_unlock(&big);
+        return 0;
+    }
+    OSThread *t = n->os;
+    const u32 cause = 2u << 2; /* TLBL: a load */
+    memcpy(t->context + CONTEXT_CAUSE, &cause, sizeof cause);
+    memcpy(t->context + CONTEXT_BADVADDR, &address, sizeof address);
+    t->flags |= FLAG_FAULT;
+    faulted_thread = t;
+    trace("fault", t);
+    pthread_mutex_unlock(&big);
+    osSendMesg(mq, msg, OS_MESG_NOBLOCK);
+    return 1;
+}
+/* Are the pager mapped pages of [start, start + bytes) all in? Outside a native step the answer is always yes, since a
+ * thread takes its own misses. In a step the first page that is not mapped is asked of the pager, once, and the answer is
+ * no: the step leaves the read for a later run. Addresses of the cached segments need no mapping. */
+static int page_wait; /* a step's pages_ready answered no and the step has not read that yet */
+int n64c_native_task_take_page_wait(void)
+{
+    const int was = page_wait;
+    page_wait = 0;
+    return was;
+}
+int n64c_native_task_pages_ready(const void *start, size_t bytes)
+{
+    static uintptr_t asked;
+    if (!n64c_native_task_active() || !bytes) return 1;
+    const uintptr_t first = (uintptr_t)start;
+    for (uintptr_t page = first & ~(uintptr_t)0xFFF; page < first + bytes; page += 0x1000) {
+        if (page >= 0x80000000u || n64c_probe_tlb((const void *)page) != UINT32_MAX) continue;
+        if (asked != page) {
+            asked = page;
+            (void)n64c_native_task_request_page((u32)(page > first ? page : first));
+        }
+        page_wait = 1;
+        return 0;
+    }
+    asked = 0;
+    return 1;
+}
 unsigned n64c_native_task_skips(void)
 {
     pthread_mutex_lock(&big);
@@ -772,6 +824,15 @@ void osStartThread(OSThread *t)
     if (native_trace_event) native_trace_event("first thread start");
     HostThread *h = hostof(t);
     pthread_mutex_lock(&big);
+    if (h->native && (t->flags & FLAG_FAULT)) {
+        /* The pager has answered a page request the task's step made (n64c_native_task_request_page). A thread would resume
+         * now, so the task gets a resume message: the all ones word, which its step knows. */
+        t->flags &= ~FLAG_FAULT;
+        OSMesgQueue *queue = h->nqueue;
+        pthread_mutex_unlock(&big);
+        if (queue) osSendMesg(queue, (OSMesg){.data32 = UINT32_MAX}, OS_MESG_NOBLOCK);
+        pthread_mutex_lock(&big);
+    }
     if (t->state == OS_STATE_STOPPED && !h->finished) {
         if (!h->created) {
             if (!h->native && n64c_host_guest_thread(&h->th, slot_stack(h->slot), STACK_BYTES, thread_main, h))

@@ -29,6 +29,8 @@ typedef struct MusicPlayer {
     const void *view_data; /* the pack bytes the game named, read again when the first read did not open */
     size_t view_size;
     bool retry;
+    bool waiting;       /* the pager has not mapped all the pages of its sequence yet */
+    bool start_pending; /* the game asked it to play while it waited: it starts when the pages are in */
 } MusicPlayer;
 
 typedef struct {
@@ -375,9 +377,22 @@ void rw_audio_cseq_new(void *sequence, const void *data, const uint32_t *pack, i
     memcpy(sequence, &view, sizeof view);
 }
 
-/* Copies the sequence the player was given and opens it. The copy is the player's own, so the pack can move on. */
+extern int n64c_native_task_pages_ready(const void *start, size_t bytes);
+
+/* Are the pager mapped pages of the player's sequence all in? The audio worker is a native task step with no thread a TLB
+ * miss could stop, so a page that is not mapped is asked of the pager here, as the miss would have asked, once, and the
+ * copy waits for a later step. Outside a step the copy reads the pages and takes the misses itself. */
+static bool sequence_resident(MusicPlayer *p)
+{
+    return n64c_native_task_pages_ready(p->view_data, p->view_size) != 0;
+}
+
+/* Copies the sequence the player was given and opens it. The copy is the player's own, so the pack can move on. False
+ * with waiting set means its pages are not all mapped yet. */
 static bool open_sequence(MusicPlayer *p)
 {
+    p->waiting = !sequence_resident(p);
+    if (p->waiting) return false;
     void *copy = p->view_size ? malloc(p->view_size) : NULL;
     if (copy) memcpy(copy, p->view_data, p->view_size);
     free(p->sequence_data);
@@ -396,12 +411,13 @@ void rw_audio_csp_set_seq(void *guest, const void *sequence)
     for (unsigned i = 0; i < AUDIO_MUSIC_NOTES; i++)
         audio_voice_clear(&clock_state, &p->music.notes[i].voice);
     p->music.playing = false;
+    p->start_pending = false;
     p->view_data = view.data;
     p->view_size = view.size;
     /* The game sets a sequence as its pager is still filling the pack's pages, so the bytes read now can be the
      * pager's blank fill. A sequence that does not open now is read again when it plays, and reported only then. */
     p->retry = !open_sequence(p);
-    p->reported = p->retry;
+    p->reported = p->retry && !p->waiting;
     Mods_FreeMusic(p->replacement);
     p->replacement = NULL;
     p->replacement_frames = p->position = 0;
@@ -421,10 +437,18 @@ void rw_audio_csp_set_bank(void *guest, const void *bank)
 void rw_audio_csp_play(void *guest)
 {
     MusicPlayer *p = find_music(guest);
+    if (p && p->waiting) {
+        p->start_pending = true; /* it starts from the top of the sequence once its pages are in */
+        return;
+    }
     if (p && p->retry && !p->music.playing) {
         p->retry = false;
         if (open_sequence(p)) {
             p->reported = false;
+        } else if (p->waiting) {
+            p->retry = true;
+            p->start_pending = true;
+            return;
         } else {
             uint32_t word[3] = {0};
             if (p->sequence_data && p->view_size >= sizeof word) memcpy(word, p->sequence_data, sizeof word);
@@ -440,6 +464,7 @@ void rw_audio_csp_stop(void *guest)
 {
     MusicPlayer *p = find_music(guest);
     if (!p) return;
+    p->start_pending = false;
     N64C_HOST_FPU_SCOPE();
     audio_music_stop(&clock_state, &p->music);
 }
@@ -447,7 +472,7 @@ void rw_audio_csp_stop(void *guest)
 int rw_audio_csp_state(void *guest)
 {
     MusicPlayer *p = find_music(guest);
-    return p && p->music.playing;
+    return p && (p->music.playing || p->start_pending);
 }
 
 void rw_audio_csp_set_vol(void *guest, int16_t volume)
@@ -701,6 +726,47 @@ void audio_game_players_render(float *pcm, size_t frames)
         }
         clock_state.now++;
     }
+}
+
+/* A sequence that waited for the pager opens once its pages are mapped, and starts if the game asked it to play. */
+static void resume_music(void)
+{
+    for (MusicPlayer *p = music_players; p; p = p->next) {
+        if (!p->waiting) continue;
+        const bool opened = open_sequence(p);
+        if (p->waiting) continue;
+        p->retry = false;
+        if (!opened) {
+            p->start_pending = false;
+            drop("invalid compact sequence (%zu bytes): the player stays silent", p->view_size);
+            continue;
+        }
+        p->reported = false;
+        if (p->start_pending) {
+            p->start_pending = false;
+            p->position = 0;
+            audio_music_start(&clock_state, &p->music);
+        }
+    }
+}
+
+extern void SoundElement_ResumeMusic(void);
+extern int n64c_native_task_take_page_wait(void);
+extern int g_audioPumpDeferred;
+
+/* The pager mapped a page this worker asked for: what waited for it goes on, and no audio tick is taken. */
+void audio_game_players_resume(void)
+{
+    N64C_HOST_FPU_SCOPE();
+    resume_music();
+    if (n64c_native_task_take_page_wait()) return; /* a sequence asked for its next page */
+    SoundElement_ResumeMusic();
+}
+
+/* The game's audio update is waiting for a page: a thread would be stopped in it, so no tick is taken meanwhile. */
+bool audio_game_players_blocked(void)
+{
+    return g_audioPumpDeferred != 0;
 }
 
 void audio_game_players_step(float *pcm, size_t frames)

@@ -18,5 +18,9 @@ uint32_t rw_audio_control_sound(uint32_t bank, int32_t index);
 void rw_audio_touch_container(unsigned step);
 void audio_game_players_render(float *pcm, size_t frames);
 void audio_game_players_step(float *pcm, size_t frames);
+/* A page the worker asked the pager for is mapped: whatever waited for it goes on. */
+void audio_game_players_resume(void);
+/* True while the game's audio update waits for a page: no tick is taken until the resume. */
+bool audio_game_players_blocked(void);
 void audio_game_players_close(void);
 #endif

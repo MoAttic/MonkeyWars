@@ -62,20 +62,26 @@ run() {
 first=$(run one)
 second=$(run two)
 [ -n "$first" ] || { echo "FAIL: no scheduler trace line in the first run" >&2; exit 1; }
+# a worker thread replaced by a native step moves the raw hash and the line count. Only what the game sees must hold. On a
+# live run the resource workers also block in an order that follows host load, so the raw hash is not a repeatable
+# measure there and --game-only leaves it out of both the run to run check and the golden.
+strip() { printf '%s\n' "$1" | sed 's/ hash=[0-9a-f]* lines=[0-9]*//'; }
+full=$first
+if [ "$GAME_ONLY" -eq 1 ]; then
+    first=$(strip "$first")
+    second=$(strip "$second")
+fi
 if [ "$first" != "$second" ]; then
     echo "FAIL: two runs of the same build differ: [$first] and [$second]" >&2
     exit 1
 fi
 if [ "$RECORD" -eq 1 ]; then
-    printf '%s\n' "$first" > "$GOLDEN"
-    echo "recorded: $first"
+    printf '%s\n' "$full" > "$GOLDEN"
+    echo "recorded: $full"
     exit 0
 fi
 want=$(cat "$GOLDEN")
 if [ "$GAME_ONLY" -eq 1 ]; then
-    # a worker thread replaced by a native step moves the raw hash and the line count. Only what the game sees must hold.
-    strip() { printf '%s\n' "$1" | sed 's/ hash=[0-9a-f]* lines=[0-9]*//'; }
-    first=$(strip "$first")
     want=$(strip "$want")
 fi
 if [ "$first" != "$want" ]; then

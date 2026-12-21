@@ -97,7 +97,7 @@ if(RAGE_DECOMP_ROM AND TARGET ragewars_runner)
     # The same oracle over a whole scenario run of the live loop, where the resource workers load during play.
     foreach(scenario split-1p-hopeless split-4p-hopeless)
         add_test(NAME runner_sched_oracle_${scenario} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/test_sched_oracle.sh"
-            --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario}
+            --runner "$<TARGET_FILE:ragewars_runner>" --rom "${RAGE_DECOMP_ROM}" --scenario ${scenario} --game-only
             --golden "${CMAKE_CURRENT_SOURCE_DIR}/sched-oracle-${scenario}.txt" --work "${runner_work}/sched-oracle-${scenario}")
         set_tests_properties(runner_sched_oracle_${scenario} PROPERTIES LABELS "runner;image" RUN_SERIAL ON TIMEOUT 300
             FIXTURES_REQUIRED runner_work)

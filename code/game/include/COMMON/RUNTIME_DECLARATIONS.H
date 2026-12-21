@@ -1686,8 +1686,6 @@ extern N64cGuestPtr g_matchResult5057TextEu[];
 extern char *g_matchResult5057TextEu[];
 #endif
 
-extern char g_pagerWorkerRomEntry[];
-
 extern char g_pakNoteIdRepairSucceededDialogResource[];
 
 extern unsigned int g_texturePaletteOverrideEnabled;

@@ -89,10 +89,10 @@ struct PagerState {
     char pad22[2];
     OSMesgQueue completion; /* pager completion queue, 0x18 bytes at +0x24 (g_resourcePagerCompletionQueue) */
     char list0Data[0xC0 - 0x3C];
-    char queue[0x2F0 - 0xC0]; /* thread 1 (osCreateThread) */
-    char pool[0x4F0 - 0x2F0]; /* its stack */
-    char queueData[0x720 - 0x4F0]; /* thread 2 (Vhandler_RunPagerDispatcher); its address is also thread 1's stack top */
-    char pool2[0x920 - 0x720]; /* thread 2's stack */
+    char queue[0x2F0 - 0xC0]; /* dispatcher task record (Vhandler_PagerDispatcherStep) */
+    char pool[0x4F0 - 0x2F0]; /* its unused stack bytes */
+    char queueData[0x720 - 0x4F0]; /* page read task record (Vhandler_PageLoadStep) */
+    char pool2[0x920 - 0x720]; /* its unused stack bytes */
     SlotVirtualInitializePagerEuroExtended slots[24];
     OSMesgQueue jobs;
     char list1Data[0xAD8 - 0xAB8];

@@ -481,10 +481,8 @@
     "osJamMesg": "osJamMesg",
     "__osPiRawStartDma": "osPiRawStartDma",
     "osSetTimer": "osSetTimer",
-    "g_pagerWorkerRomEntry": "Vhandler_RunPagerDispatcher",
     "g_Cache_RunResourceLoadWorkerPackedAddress24": "Cache_RunResourceLoadWorkerEuX",
     "osMapTLB": "osMapTLB",
-    "g_pagerDispatcherRomEntry": "Vhandler_RunPageLoadWorker",
     "D_auto_002953FC": "Tengine_QueryArtsendOverride",
     "osGetTime": "osGetTime",
     "osUnmapTLB": "osUnmapTLB",
@@ -847,7 +845,7 @@
       "rom": "0x28B264",
       "bytes": 58028,
       "kind": "alctl",
-      "evidence": "audio_section_table entries 0-1 (0x28B264..0x299510): Sound_InitializeContext (TEXTURE/80256220_14.CPP) maps it at 0x00800000 through the SCHED pager (Vhandler_AllocateVirtualRegion; the reader Vhandler_RunPageLoadWorker DMAs 4 KiB pages) and reads its header, ALBankFile (0x14, 0x38EC) and bank records in place; shim/tests/test_alctl.c walks the same graph (22 instruments, 356 sounds, 251 waves)"
+      "evidence": "audio_section_table entries 0-1 (0x28B264..0x299510): Sound_InitializeContext (TEXTURE/80256220_14.CPP) maps it at 0x00800000 through the SCHED pager (Vhandler_AllocateVirtualRegion; the reader Vhandler_PageLoadStep DMAs 4 KiB pages) and reads its header, ALBankFile (0x14, 0x38EC) and bank records in place; shim/tests/test_alctl.c walks the same graph (22 instruments, 356 sounds, 251 waves)"
     },
     {
       "name": "resource_root_directory",

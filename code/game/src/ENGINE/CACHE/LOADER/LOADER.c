@@ -92,6 +92,21 @@ void Cartridge_ReadChunksAndWait(struct CartridgeReadWorker *cartridgeReadWorker
     s32 length;
     Chunk *chunk;
 
+    if (n64c_native_task_active()) {
+        /* A native task step never blocks, and the read worker is itself a task that cannot run inside a step. The device
+         * read completes inside __osPiRawStartDma, so the step reads each chunk itself, as the worker's step does. */
+        OSMesg done;
+
+        remaining = byteCount;
+        do {
+            length = remaining < 8193 ? remaining : 0x2000;
+            __osPiRawStartDma(0, sourceAddress + (byteCount - remaining), (char *)extra + (byteCount - remaining), length);
+            osRecvMesg(&cartridgeReadWorker->completionQueueStorage, &done, 1);
+            remaining -= length;
+        } while (remaining != 0);
+        return;
+    }
+
 #if __SIZEOF_POINTER__ > 4
     u32 queue_pin = n64c_guest_pin(queue);
     osCreateMesgQueue(queue, (OSMesg *)&queue_init, 1);

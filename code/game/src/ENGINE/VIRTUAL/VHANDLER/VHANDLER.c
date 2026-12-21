@@ -39,8 +39,9 @@ extern void Cartridge_ReadChunksAndWait(void *dst, u32 rom, s32 size, void *extr
 extern u32 Defs_GetMemorySize(void);
 extern void Virtual_FinishPageJob(ResourcePageJob *req);
 extern void osMapTLB(s32 tlbIndex, s32 pageMask, s32 virtualAddress, u32 addr, s32 oddPhysicalAddress, s32 asid);
-extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 extern void osSetEventMesg(s32 count, void *list, s32 message);
+static void Vhandler_PagerDispatcherStep(void *message, unsigned guest_word, void *arg);
+static void Vhandler_PageLoadStep(void *message, unsigned guest_word, void *arg);
 
 static inline void fill(void *dst, u8 value, s32 n) {
     u8 *p = dst;
@@ -133,8 +134,11 @@ void Vhandler_InitializePagerEuroExtended(void) {
     g_resourcePager.f20 = 0;
     osSetEventMesg(12, &g_resourcePager.completion, GUEST_WORD(s32, &g_resourcePager.f20));
     XPlus_FillMemory(g_resourcePager.pool, 99, 0x200);
-    osCreateThread(g_resourcePager.queue, 99, g_pagerWorkerRomEntry, 0, g_resourcePager.queueData, 147);
+    XPlus_FillMemory(g_resourcePager.pool2, 98, sizeof(g_resourcePager.pool2));
+    n64c_native_task_create(g_resourcePager.queue, 99, 147, &g_resourcePager.completion, Vhandler_PagerDispatcherStep, 0);
+    n64c_native_task_create(g_resourcePager.queueData, 98, 148, &g_resourcePager.pending, Vhandler_PageLoadStep, 0);
     osStartThread(g_resourcePager.queue);
+    osStartThread(g_resourcePager.queueData);
 }
 
 /* VHANDLER_2.CPP */
@@ -790,89 +794,74 @@ void Vhandler_GetPagerCounters(struct PagerCounters *outCounters) {
     *outCounters = g_resourcePager.counters;
 }
 
-/* Resource manager thread setup and loop: fills a 0x200-byte stack with a marker, creates and starts the
- * thread object at g_resourcePagerDispatcherThread (entry g_pagerDispatcherRomEntry, stack top g_pagerPageMappings), then forever receives request
- * messages and dispatches on the request type to Vhandler_HandleResourcePageRequest, Virtual_FinishPageJob, Virtual_ReleaseVirtualRegion or
- * Virtual_AssignVirtualRegion. */
-extern char g_pagerDispatcherRomEntry[];
-
-void Vhandler_RunPagerDispatcher(void) {
-    OSMesg request;
-
-    XPlus_FillMemory(g_resourcePager.pool2, 98, sizeof(g_resourcePager.pool2));
-    osCreateThread(g_resourcePager.queueData, 98, g_pagerDispatcherRomEntry, 0, g_resourcePager.pool2 + sizeof(g_resourcePager.pool2), 148);
-    osStartThread(g_resourcePager.queueData);
-    for (;;) {
-        osRecvMesg(&g_resourcePager.completion, &request, 1);
+/* Resource manager request, run as a native task step with no thread and no stack: dispatches on the request type to
+ * Vhandler_HandleResourcePageRequest, Virtual_FinishPageJob, Virtual_ReleaseVirtualRegion or Virtual_AssignVirtualRegion. */
+static void Vhandler_PagerDispatcherStep(void *message, unsigned guest_word, void *arg) {
+    (void)arg;
 #if __SIZEOF_POINTER__ > 4
-        switch (GUEST_PTR(request, Request *)->type) {
-        case 0:
-            Vhandler_HandleResourcePageRequest();
-            break;
-        case 1:
-            Virtual_FinishPageJob(GUEST_PTR(request, ResourcePageJob *));
-            break;
-        case 3:
-            Virtual_AssignVirtualRegion(GUEST_PTR(request, RegionDesc *));
-            break;
-        case 2:
-            Virtual_ReleaseVirtualRegion(GUEST_PTR(request, VirtualRegionOwnerState *));
-            break;
-        }
+    (void)message;
+    switch (GUEST_PTR(guest_word, Request *)->type) {
+    case 0:
+        Vhandler_HandleResourcePageRequest();
+        break;
+    case 1:
+        Virtual_FinishPageJob(GUEST_PTR(guest_word, ResourcePageJob *));
+        break;
+    case 3:
+        Virtual_AssignVirtualRegion(GUEST_PTR(guest_word, RegionDesc *));
+        break;
+    case 2:
+        Virtual_ReleaseVirtualRegion(GUEST_PTR(guest_word, VirtualRegionOwnerState *));
+        break;
+    }
 #else
 #line 467
-        switch (((Request *)request)->type) {
-        case 0:
-            Vhandler_HandleResourcePageRequest();
-            break;
-        case 1:
-            Virtual_FinishPageJob(request);
-            break;
-        case 3:
-            Virtual_AssignVirtualRegion(request);
-            break;
-        case 2:
-            Virtual_ReleaseVirtualRegion(request);
-            break;
-        }
-#endif
-#line 481
+    (void)guest_word;
+    switch (((Request *)message)->type) {
+    case 0:
+        Vhandler_HandleResourcePageRequest();
+        break;
+    case 1:
+        Virtual_FinishPageJob(message);
+        break;
+    case 3:
+        Virtual_AssignVirtualRegion(message);
+        break;
+    case 2:
+        Virtual_ReleaseVirtualRegion(message);
+        break;
     }
+#endif
 }
 
 
-/* Resource page reader thread: takes page jobs from the pending queue, reads the page from the cartridge
- * into its slot of the page array, writes the data cache back and invalidates the instruction cache, then
- * returns the job to the manager. */
-void Vhandler_RunPageLoadWorker(void *unused) {
-    OSMesgQueue queue;
-    OSMesg queueMessage;
-    OSMesg message;
-
-    osCreateMesgQueue(&queue, &queueMessage, 1);
-    for (;;) {
-        osRecvMesg(&g_resourcePager.pending, &message, 1);
+/* Resource page reader step, run as a native task with no thread and no stack: takes one page job from the pending
+ * queue, reads the page from the cartridge into its slot of the page array (inside the step, since a native task step
+ * never blocks, see Cartridge_ReadChunksAndWait), then returns the job to the manager. */
+static void Vhandler_PageLoadStep(void *message, unsigned guest_word, void *arg) {
+    (void)arg;
 #if __SIZEOF_POINTER__ > 4
-        {
-            ResourcePageJob *job = GUEST_PTR(message, ResourcePageJob *);
-            if (*GUEST_GET(job->slot, u8 *) == 0xFF) {
-                s32 pageOff = GUEST_GET(job->mapping, ResourcePageMapping *)->index << 12;
-                Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, GUEST_GET_WORD(job->source), (s32)((job->size + 1) & ~1),
-                                 (u8 *)&g_pagerPageStorage + pageOff);
-            }
-            ((Request *)job)->type = 1;
+    (void)message;
+    {
+        ResourcePageJob *job = GUEST_PTR(guest_word, ResourcePageJob *);
+        if (*GUEST_GET(job->slot, u8 *) == 0xFF) {
+            s32 pageOff = GUEST_GET(job->mapping, ResourcePageMapping *)->index << 12;
+            Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, GUEST_GET_WORD(job->source), (s32)((job->size + 1) & ~1),
+                             (u8 *)&g_pagerPageStorage + pageOff);
         }
+        ((Request *)job)->type = 1;
+    }
+    osSendMesg(&g_resourcePager.completion, (OSMesg)guest_word, 1);
 #else
 #line 498
-        if (*((ResourcePageJob *)message)->slot == 0xFF) {
-            Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, (u32)((ResourcePageJob *)message)->source, ((((ResourcePageJob *)message)->size + 1) & ~1),
-                             (u8 *)&g_pagerPageStorage + (((ResourcePageJob *)message)->mapping->index << 12));
-        }
-        ((Request *)message)->type = 1;
-#endif
-#line 505
-        osSendMesg(&g_resourcePager.completion, message, 1);
+    (void)guest_word;
+    if (*((ResourcePageJob *)message)->slot == 0xFF) {
+        Cartridge_ReadChunksAndWait(g_cartridgeReadWorker, (u32)((ResourcePageJob *)message)->source, ((((ResourcePageJob *)message)->size + 1) & ~1),
+                         (u8 *)&g_pagerPageStorage + (((ResourcePageJob *)message)->mapping->index << 12));
     }
+    ((Request *)message)->type = 1;
+    osSendMesg(&g_resourcePager.completion, message, 1);
+#endif
 }
 
 #if __SIZEOF_POINTER__ > 4

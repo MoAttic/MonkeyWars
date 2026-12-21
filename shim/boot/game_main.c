@@ -968,9 +968,10 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
     }
     int ok=!result && (live ? n64c_boot_frame_live() : n64c_boot_frame_retrace(o->retrace,o->out_w,o->out_h));
 #ifdef RAGE_NATIVE_RELEASE_AUDIO
+    /* The device stops first: its callback and the players read guest memory, which the shutdown unmaps. */
+    if (!release_audio_close()) ok=0;
     n64c_boot_frame_close();
     n64c_shutdown();
-    if (!release_audio_close()) ok=0;
     return ok ? 0 : 1;
 #else
     const int rc=native_runon_end ? native_runon_end(ok ? 0 : 1) : ok ? 0 : 1;

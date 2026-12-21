@@ -44,7 +44,7 @@ static void screen_registry_declares_kinds_and_needs(void)
 {
     const int owners[] = {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
                           25, 26, 27, 28, 29, 30, 31, 32, 33, 20001, 20002, 20003, 20004, 20005, 20007, 20013,
-                          20017, 20018, 20020, 20021, 20022, 20023, 20027, 20028, 20030, 20031};
+                          20017, 20018, 20020, 20021, 20022, 20023, 20027, 20028, 20030, 20031, 20032, 20033};
     for (size_t i = 0; i < sizeof owners / sizeof owners[0]; ++i) {
         const MwuiScreen *screen = screen_find(owners[i]);
         Test_Check(screen && screen->owner == owners[i] && screen->name && *screen->name,
@@ -55,7 +55,7 @@ static void screen_registry_declares_kinds_and_needs(void)
                    !quickmatch->needs,
                "the Quickmatch player count is a frontend page like the Multiplayer page that opens it");
     Test_Check(!screen_find(20099) && !screen_find(34), "an owner nobody registered is not found");
-    Test_Check(screen_find(28)->needs & NEEDS_RAW_BUTTONS, "the Cheats screen needs raw buttons");
+    Test_Check(screen_find(20032)->needs & NEEDS_RAW_BUTTONS, "the native Cheats screen needs raw buttons");
     Test_Check(screen_find(24)->needs & NEEDS_TITLE_PRESS, "Press Any Button waits for the title press");
     Test_Check(!(screen_find(1)->needs & NEEDS_TITLE_PRESS), "the Title art is not the press prompt");
     Test_Check(screen_find(19)->needs & NEEDS_DPAD_STICK, "the Controller Pak picker moves on the stick");

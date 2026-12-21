@@ -114,7 +114,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {25, "Options transition", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {26, "Multiplayer player count", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {27, "Six choice menu", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {28, "Extra options and cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_RAW_BUTTONS, MWUI_CN, 0},
+        {28, "Cheats archive", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {29, "Controller Pak dialog", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_PAK_QUARTERS, CP, 0},
         {30, "Trial reset confirmation", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {31, "Confirmation", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},
@@ -137,6 +137,8 @@ static inline const MwuiScreen *screen_find(int owner)
         {20028, "Sound options", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20030, "Apply changes confirmation", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20031, "Player settings", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
+        {20032, "Cheats", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP | NEEDS_RAW_BUTTONS, MWUI_CN, 0},
+        {20033, "Credits", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
     };
     unsigned i; /* declared apart: the decomp's C89 units read the registry too */
 #undef CP

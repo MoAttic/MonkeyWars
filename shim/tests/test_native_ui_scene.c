@@ -170,6 +170,24 @@ static void skin_pixels(void) {
     check(texel(rgba, 72, 17, 36, 177, 137, 56, 255), "rule 4: the hairline D4A13B at 80 percent lies between frame and bay");
     check(texel(rgba, 72, 36, 36, 14, 16, 21, 230), "rule 5: the glass is 0E1015 at 90 percent");
     check(texel(rgba, 72, 36, 38, 11, 13, 17, 230), "rule 5: a scanline darkens the glass by 18 percent");
+    /* The owner's review of the cartridge panels (card U-YYIMWIMNtv): a stretched interior shows vertical stripes, an outer
+     * corner throws a stray shadow, and scanlines stop at the 4:3 frame. The frame has none of them: every row of the bay is
+     * the same across its width, the ring is opaque or clear and never a half shadow, and the scanlines run the whole bay. */
+    int stripes = 0, shadow = 0;
+    for (int y = 18; y < 54; ++y)
+        for (int x = 19; x < 54; ++x)
+            stripes += memcmp(&rgba[((size_t)y * 72 + (size_t)x) * 4u], &rgba[((size_t)y * 72 + 18u) * 4u], 4) != 0;
+    for (int y = 0; y < 72; ++y)
+        for (int x = 0; x < 72; ++x) {
+            const int ring = x < 18 || x >= 54 || y < 18 || y >= 54;
+            const uint8_t a = rgba[((size_t)y * 72 + (size_t)x) * 4u + 3u];
+            shadow += ring && a != 0 && a != 255;
+        }
+    check(stripes == 0, "the bay of the frame has no vertical stripes: each row is the same across its width");
+    check(shadow == 0, "the frame's ring is opaque or clear at every texel, so no corner throws a stray shadow");
+    check(texel(rgba, 72, 36, 36, 14, 16, 21, 230) && texel(rgba, 72, 36, 38, 11, 13, 17, 230) &&
+              texel(rgba, 72, 36, 52, 14, 16, 21, 230) && texel(rgba, 72, 36, 51, 11, 13, 17, 230),
+          "the scanlines run from the top of the bay to its bottom, and never stop short of the frame");
     /* The console drawer. */
     static uint8_t console[36 * 40 * 4];
     check(mwui_skin_pixels(theme, MWUI_SKIN_CONSOLE, console, sizeof console) == sizeof console, "the console skin has its theme size");

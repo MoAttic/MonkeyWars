@@ -2,7 +2,7 @@
 /* The game's audio heap objects on native handle words: bounded like the game's own heap, every failure changes nothing, and
  * every object is released exactly once. Run under ASan and UBSan with leak detection. */
 #include "../mixer/audio_game_heap.h"
-#include "../assets/asset_handle.h"
+#include "../../code/assets/asset_handle.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -10,7 +10,7 @@
 
 static const uint8_t *view(uint32_t word, uint32_t *size)
 {
-    return n64c_asset_handle_view(n64c_assets_global(), word, N64C_ASSET_AUDIO, size);
+    return native_asset_handle_view(n64c_assets_global(), word, N64C_ASSET_AUDIO, size);
 }
 
 static AudioGameHeap started(int32_t bytes)
@@ -27,7 +27,7 @@ static void test_take_and_bounds(void)
     const uint8_t *block = view(a, &size);
     CHECK(block && size == 16);
     for (uint32_t i = 0; i < size; i++) CHECK(block[i] == 0);
-    CHECK(n64c_assets_resolve(a) == block);
+    CHECK(native_assets_resolve(a) == block);
     /* a failure changes nothing */
     CHECK(audio_game_heap_take(&heap, 1, 40) == 0 && heap.cur == 0x80100010u && heap.count == 1);
     CHECK(audio_game_heap_take(&heap, 0, 8) == 0 && audio_game_heap_take(&heap, 8, 0) == 0);
@@ -38,12 +38,12 @@ static void test_take_and_bounds(void)
     CHECK(audio_game_heap_take(&heap, 1, 1) == 0 && heap.count == 2);
     CHECK(view(a, NULL) != view(b, NULL));
     /* a scene change keeps the audio objects */
-    CHECK(n64c_asset_table_flush(n64c_assets_global()) == 0);
+    CHECK(native_asset_table_flush(n64c_assets_global()) == 0);
     CHECK(view(a, NULL) == block && view(b, NULL));
     /* starting the heap again releases what it gave */
     audio_game_heap_forget(&heap);
-    CHECK(view(a, NULL) == NULL && view(b, NULL) == NULL && n64c_assets_resolve(a) == NULL);
-    CHECK(n64c_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(view(a, NULL) == NULL && view(b, NULL) == NULL && native_assets_resolve(a) == NULL);
+    CHECK(native_asset_table_live(n64c_assets_global()) == 0);
     audio_game_heap_forget(&heap); /* twice is harmless */
     audio_game_heap_forget(NULL);
     audio_game_heap_close();
@@ -74,7 +74,7 @@ static void test_fail_closed(void)
     heap = started(64);
     CHECK(audio_game_heap_take(&heap, 1, 1) != 0);
     audio_game_heap_close();
-    CHECK(n64c_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(native_asset_table_live(n64c_assets_global()) == 0);
 }
 
 static void test_limits(void)
@@ -96,19 +96,19 @@ static void test_limits(void)
     CHECK(audio_game_heap_take(&others[0], 1, 16) != 0);
     audio_game_heap_close();
     for (int i = 0; i < AUDIO_GAME_HEAP_MAX_OBJECTS; i++) CHECK(view(words[i], NULL) == NULL);
-    CHECK(n64c_asset_table_live(n64c_assets_global()) == 0);
+    CHECK(native_asset_table_live(n64c_assets_global()) == 0);
 }
 
 static void test_table_gone(void)
 {
     AudioGameHeap heap = started(64);
     CHECK(audio_game_heap_take(&heap, 1, 8));
-    n64c_assets_close(); /* releases the block */
+    native_assets_close(); /* releases the block */
     audio_game_heap_close(); /* nothing left to release, no crash */
     heap = started(64);
     CHECK(audio_game_heap_take(&heap, 1, 8) != 0); /* opens a table again */
     audio_game_heap_close();
-    n64c_assets_close();
+    native_assets_close();
 }
 
 int main(void)

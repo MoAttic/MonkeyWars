@@ -42,13 +42,13 @@ static const Item mouse_items[] = {
     ITEM(N64cMouseSettings, smoothing, "smoothing", false, PERCENT, 0),
 };
 static const Item keyboard_items[] = {
-    ITEM(N64cKeyboardSettings, walk_mode, "walk_mode", false, SWITCH, 0),
-    ITEM(N64cKeyboardSettings, walk_speed, "walk_speed", false, N64C_RANGE_WALK_SPEED_MIN, N64C_RANGE_WALK_SPEED_MAX, 50),
-    ITEM(N64cKeyboardSettings, wheel_key, "wheel_key", false, 0, N64C_WHEEL_KEY_MAX, 0),
-    ITEM(N64cKeyboardSettings, wheel_pick, "wheel_pick", false, SWITCH, 0),
-    ITEM(N64cKeyboardSettings, wheel_cursor_speed, "wheel_cursor_speed", false, SENS, 8),
-    ITEM(N64cKeyboardSettings, wheel_select, "wheel_select", false, SWITCH, 0),
-    ITEM(N64cKeyboardSettings, number_keys, "number_keys", true, SWITCH, 1),
+    ITEM(NativeKeyboardSettings, walk_mode, "walk_mode", false, SWITCH, 0),
+    ITEM(NativeKeyboardSettings, walk_speed, "walk_speed", false, N64C_RANGE_WALK_SPEED_MIN, N64C_RANGE_WALK_SPEED_MAX, 50),
+    ITEM(NativeKeyboardSettings, wheel_key, "wheel_key", false, 0, N64C_WHEEL_KEY_MAX, 0),
+    ITEM(NativeKeyboardSettings, wheel_pick, "wheel_pick", false, SWITCH, 0),
+    ITEM(NativeKeyboardSettings, wheel_cursor_speed, "wheel_cursor_speed", false, SENS, 8),
+    ITEM(NativeKeyboardSettings, wheel_select, "wheel_select", false, SWITCH, 0),
+    ITEM(NativeKeyboardSettings, number_keys, "number_keys", true, SWITCH, 1),
 };
 static const Item gamepad_items[] = {
     ITEM(N64cGamepadSettings, look_sensitivity, "look_sensitivity", false, SENS, 16),

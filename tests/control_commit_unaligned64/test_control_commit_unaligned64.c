@@ -65,7 +65,7 @@ unsigned menu_input_serial(void) {
     return menu_serial;
 }
 
-void n64c_cont_consume_buttons(int port, u16 buttons) {
+void native_cont_consume_buttons(int port, u16 buttons) {
     assert(port >= 0 && port < 4);
     consumed_buttons[port] = buttons;
     consume_calls++;

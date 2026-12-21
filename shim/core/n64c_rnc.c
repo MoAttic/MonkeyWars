@@ -7,7 +7,7 @@
  * (match, literal run) pairs. Code lengths are 4 bits, assigned canonically by
  * (length, symbol index), bit-reversed; symbols >= 2 carry symbol-1 extra bits. */
 #include "n64c_rnc.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +30,7 @@ static _Noreturn void corrupt_stop(const char *method, const char *why)
     snprintf(subject, sizeof subject, "%s-%s", method, why);
     if (escape && quiet)
         longjmp(*escape, 1);
-    if (escape && n64c_diag_stop && n64c_diag_stop(subject, 1))
+    if (escape && native_diag_stop && native_diag_stop(subject, 1))
         longjmp(*escape, 1);
     fprintf(stderr, "boot-missing: %s\n", subject);
     fflush(stderr);
@@ -258,7 +258,7 @@ static void rnc2_unpack(const void *header, const void *data, void *dst, s32 pac
     if (out != out_end) corrupt2("short");
     if (n64c_rnc_crc16(dst, (u32)unpacked_size) != be(h + 12, 2)) corrupt2("unpacked-crc");
 }
-/* The loader's entry (shim/assets/pack_loader.c): one whole RNC stream (18-byte big-endian header, then the packed bytes)
+/* The loader's entry (code/assets/pack_loader.c): one whole RNC stream (18-byte big-endian header, then the packed bytes)
  * inside length bytes, unpacked into dst of exactly unpacked_size bytes. Every size is checked against the header and the
  * buffer before a byte is written, both CRC-16s must match, and a corrupt stream returns 0 with no boot record and no exit. */
 #if defined(__GNUC__)

@@ -6,8 +6,8 @@ get_filename_component(N64C_CODE_DIR "${N64C_SHIM_DIR}/../code" ABSOLUTE)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 # os/ is the host seam: os_posix.c and os_win32.c each compile to nothing on the other OS (os/n64c_host.h).
-file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${N64C_SHIM_DIR}/audio/*.c" "${N64C_SHIM_DIR}/input/*.c" "${N64C_SHIM_DIR}/gfx/*.c" "${N64C_CODE_DIR}/ui/mwui_menu.c" "${N64C_CODE_DIR}/ui/mwui_theme.c" "${N64C_CODE_DIR}/ui/mwui_skin.c" "${N64C_CODE_DIR}/ui/mwui_transition.c" "${N64C_CODE_DIR}/ui/mwui_input.c" "${N64C_CODE_DIR}/ui/mwui_screen_*.c" "${N64C_SHIM_DIR}/debug/*.c" "${N64C_SHIM_DIR}/os/*.c"
-    "${N64C_SHIM_DIR}/assets/*.c")
+file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${PROJECT_SOURCE_DIR}/code/audio/*.c" "${PROJECT_SOURCE_DIR}/code/input/*.c" "${N64C_SHIM_DIR}/gfx/*.c" "${N64C_CODE_DIR}/ui/mwui_menu.c" "${N64C_CODE_DIR}/ui/mwui_theme.c" "${N64C_CODE_DIR}/ui/mwui_skin.c" "${N64C_CODE_DIR}/ui/mwui_transition.c" "${N64C_CODE_DIR}/ui/mwui_input.c" "${N64C_CODE_DIR}/ui/mwui_screen_*.c" "${PROJECT_SOURCE_DIR}/code/debug/*.c" "${N64C_SHIM_DIR}/os/*.c"
+    "${PROJECT_SOURCE_DIR}/code/assets/*.c")
 include("${N64C_CODE_DIR}/ui/ui_sources.cmake")
 list(APPEND n64compat_sources ${MWUI_PORT_C})
 if(TARGET rw_renderer)
@@ -18,20 +18,21 @@ if(TARGET rw_renderer)
     endif()
     list(APPEND n64compat_sources ${n64compat_render_sources})
 endif()
-# The debug flavour (n64c_debug.h): RAGE_DEBUG_SWITCHES links the units that carry the test rig, and its absence links their
+# The debug flavour (native_debug.h): RAGE_DEBUG_SWITCHES links the units that carry the test rig, and its absence links their
 # empty stand-ins. No other unit changes with the flag.
-set(n64c_debug_units debug/n64c_debug_boot debug/n64c_tas input/n64c_input_rig os/os_crash_hang os/os_fault_frame)
+set(n64c_debug_units "${PROJECT_SOURCE_DIR}/code/debug/native_debug_boot" "${PROJECT_SOURCE_DIR}/code/debug/native_tas"
+    "${PROJECT_SOURCE_DIR}/code/input/native_input_rig" "${N64C_SHIM_DIR}/os/os_crash_hang" "${N64C_SHIM_DIR}/os/os_fault_frame")
 foreach(unit IN LISTS n64c_debug_units)
     if(RAGE_DEBUG_SWITCHES)
-        list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/${unit}_off.c")
+        list(REMOVE_ITEM n64compat_sources "${unit}_off.c")
     else()
-        list(REMOVE_ITEM n64compat_sources "${N64C_SHIM_DIR}/${unit}.c")
+        list(REMOVE_ITEM n64compat_sources "${unit}.c")
     endif()
 endforeach()
 include("${CMAKE_CURRENT_LIST_DIR}/afile.cmake")
 add_library(n64compat STATIC ${n64compat_sources})
 if(RAGE_DEBUG_SWITCHES)
-    set_property(SOURCE "${N64C_SHIM_DIR}/debug/n64c_debug_switches.c" APPEND
+    set_property(SOURCE "${PROJECT_SOURCE_DIR}/code/debug/native_debug_switches.c" APPEND
         PROPERTY COMPILE_DEFINITIONS RAGE_DEBUG_SWITCHES=1)
 endif()
 target_include_directories(n64compat PUBLIC "${N64C_SHIM_DIR}" "${N64C_CODE_DIR}")
@@ -47,7 +48,7 @@ if(TARGET rw_native_controls)
 endif()
 if(TARGET SDL3::SDL3-static)
     target_link_libraries(n64compat PRIVATE SDL3::SDL3-static)
-    target_compile_definitions(n64compat PRIVATE N64C_AUDIO_SDL3 N64C_INPUT_SDL3)
+    target_compile_definitions(n64compat PRIVATE NATIVE_AUDIO_SDL3 NATIVE_INPUT_SDL3)
 endif()
 target_compile_features(n64compat PRIVATE c_std_11)
 # The shim is built 32-bit so structure sizes and pointer width match the original; 64-bit follows later.

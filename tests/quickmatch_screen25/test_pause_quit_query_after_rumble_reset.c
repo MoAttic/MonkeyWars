@@ -124,22 +124,22 @@ s32 osSendMesg(void *mq, void *msg, s32 flag)
 }
 s32 n64c_cont_start_read_data(void *mq) { (void)mq; ++running; return 0; }
 s32 n64c_cont_start_query(void *mq) { (void)mq; ++running; return 0; }
-void n64c_cont_bus_reset(void *mq, void *status) { (void)mq; (void)status; fail("no reset is asked for"); }
+void native_cont_bus_reset(void *mq, void *status) { (void)mq; (void)status; fail("no reset is asked for"); }
 void n64c_cont_get_read_data(void *pads) { (void)pads; }
 void n64c_cont_get_query(void *status) { (void)status; ++queries; }
-s32 n64c_cont_rescan(void *mq, void *status) { (void)mq; (void)status; return 0; }
+s32 native_cont_rescan(void *mq, void *status) { (void)mq; (void)status; return 0; }
 s32 osGetThreadId(void *thread) { (void)thread; return 1; }
 void Rumble_RecycleFinishedEffectNodes(void *pool) { (void)pool; }
 void Rumble_FreeAllPoolNodes(void *pool) { (void)pool; }
 s32 Rumble_InitPoolNodes(void *pool, void *nodes, s32 count) { (void)pool; (void)nodes; (void)count; return 0; }
 /* The motor calls answer each of their own exchanges before they return. */
-s32 n64c_motor_init(void *mq, void *pfs, s32 channel) { (void)mq; (void)pfs; (void)channel; ++resets; return 0; }
+s32 native_motor_init(void *mq, void *pfs, s32 channel) { (void)mq; (void)pfs; (void)channel; ++resets; return 0; }
 u32 Control_StopMotorEuX(void *motor) { (void)motor; return 0; }
-u32 n64c_motor_stop(void *motor) { (void)motor; return 0; }
+u32 native_motor_stop(void *motor) { (void)motor; return 0; }
 u32 Control_StopMotorDe(void *motor) { (void)motor; return 0; }
 /* A rumbling port asks the host for its motor level, never the serial bus. */
 f32 Rumble_GetSpatialEffectLevel(void *pool, ...) { (void)pool; return 0.0f; }
-int n64c_cont_rumble_level(int channel, float level) { (void)channel; (void)level; return 0; }
+int native_cont_rumble_level(int channel, float level) { (void)channel; (void)level; return 0; }
 void Cache_FreeMemory(void *block) { (void)block; }
 void Tsmos_SetModeOneFlag(s32 mode) { (void)mode; }
 

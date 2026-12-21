@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Movie replay overrides the live pad per guest poll, records what the game read,
  * hands the pad back to the live source after the movie, and exits cleanly a fixed
- * number of polls after the movie ends. N64C_INPUT feeds channel 0 from datagrams: the
+ * number of polls after the movie ends. NATIVE_INPUT feeds channel 0 from datagrams: the
  * newest wins, a press released before the poll still counts once, and every poll is recorded. */
-#include "../input/n64c_cont.h"
-#include "../debug/n64c_tas.h"
+#include "../../code/input/native_cont.h"
+#include "../../code/debug/native_tas.h"
 #include "../core/n64c_wake.h"
 #include <poll.h>
 #include <signal.h>
@@ -44,7 +44,7 @@ static void send_pad(const char *path, const char *text)
     close(fd);
 }
 
-/* A child with only N64C_INPUT + N64C_TAS_RECORD: the parent drives it through the socket, a pipe paces the polls. */
+/* A child with only NATIVE_INPUT + NATIVE_TAS_RECORD: the parent drives it through the socket, a pipe paces the polls. */
 static void live_input(void)
 {
     const char *sock = "n64c_test_tas.sock", *log = "n64c_test_tas.live";
@@ -53,20 +53,20 @@ static void live_input(void)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        unsetenv("N64C_TAS_PLAY");
-        unsetenv("N64C_TAS_EXIT_AFTER");
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        n64c_cont_set_input(NULL, NULL);
+        unsetenv("NATIVE_TAS_PLAY");
+        unsetenv("NATIVE_TAS_EXIT_AFTER");
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 4 && !code; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            if (i == 0 && (pads[0].button || n64c_tas_live_seq() != 0)) code = 4; /* nothing sent yet: neutral */
-            if (i == 1 && !(pads[0].button == 0x9000 && pads[0].stick_x == 10 && n64c_tas_live_seq() == 2)) code = 5;
+            if (i == 0 && (pads[0].button || native_tas_live_seq() != 0)) code = 4; /* nothing sent yet: neutral */
+            if (i == 1 && !(pads[0].button == 0x9000 && pads[0].stick_x == 10 && native_tas_live_seq() == 2)) code = 5;
             if (i == 2 && !(pads[0].button == 0x1000 && pads[0].stick_y == -20)) code = 6; /* A was released */
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
         }
@@ -106,20 +106,20 @@ static void take_over(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("N64C_TAS_PLAY", movie, 1);
-        setenv("N64C_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        n64c_cont_set_input(NULL, NULL);
+        setenv("NATIVE_TAS_PLAY", movie, 1);
+        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 6 && !code; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            if (i < 2 && n64c_tas_live_taken()) code = 4;
-            if (i == 2 && !(n64c_tas_live_taken() && pads[0].button == 0x0010)) code = 5;
+            if (i < 2 && native_tas_live_taken()) code = 4;
+            if (i == 2 && !(native_tas_live_taken() && pads[0].button == 0x0010)) code = 5;
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
         }
         _Exit(code);
@@ -156,20 +156,20 @@ static void release_after_take(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("N64C_TAS_PLAY", movie, 1);
-        setenv("N64C_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        n64c_cont_set_input(NULL, NULL);
+        setenv("NATIVE_TAS_PLAY", movie, 1);
+        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 7 && !code; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            if (i == 2 && !(n64c_tas_live_taken() && !n64c_tas_live_released() && pads[0].button == 0x0010)) code = 5;
-            if (i >= 4 && (n64c_tas_live_taken() || !n64c_tas_live_released() || pads[0].button || pads[0].stick_x)) code = 6;
+            if (i == 2 && !(native_tas_live_taken() && !native_tas_live_released() && pads[0].button == 0x0010)) code = 5;
+            if (i >= 4 && (native_tas_live_taken() || !native_tas_live_released() || pads[0].button || pads[0].stick_x)) code = 6;
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
         }
         _Exit(code);
@@ -197,7 +197,7 @@ static void release_after_take(const char *movie)
     close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-/* N64C_TAS_TAKE_AT=2: two movie polls, then the socket's pad from poll 3 with no "take" sent; the pad sent before
+/* NATIVE_TAS_TAKE_AT=2: two movie polls, then the socket's pad from poll 3 with no "take" sent; the pad sent before
  * that poll counts, exit_after no longer ends the run. */
 static void take_at(const char *movie)
 {
@@ -209,21 +209,21 @@ static void take_at(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("N64C_TAS_PLAY", movie, 1);
-        setenv("N64C_TAS_EXIT_AFTER", "0", 1);
-        setenv("N64C_TAS_TAKE_AT", "2", 1);
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        n64c_cont_set_input(NULL, NULL);
+        setenv("NATIVE_TAS_PLAY", movie, 1);
+        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
+        setenv("NATIVE_TAS_TAKE_AT", "2", 1);
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 5 && !code; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            if (i < 2 && n64c_tas_live_taken()) code = 4;
-            if (i == 2 && !(n64c_tas_live_taken() && pads[0].button == 0x0010)) code = 5;
+            if (i < 2 && native_tas_live_taken()) code = 4;
+            if (i == 2 && !(native_tas_live_taken() && pads[0].button == 0x0010)) code = 5;
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
         }
         _Exit(code);
@@ -246,7 +246,7 @@ static void take_at(const char *movie)
     close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-/* N64C_PADS=2: the guest sees two controllers, a movie line holds two triples, a recording writes both, and a live
+/* NATIVE_PADS=2: the guest sees two controllers, a movie line holds two triples, a recording writes both, and a live
  * datagram ending in a pad index drives that pad alone. */
 static void two_pads(void)
 {
@@ -260,14 +260,14 @@ static void two_pads(void)
     CHECK(pipe(go) == 0 && pipe(ready) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("N64C_PADS", "2", 1);
-        setenv("N64C_TAS_PLAY", movie, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_TAKE_AT", "2", 1);
-        unsetenv("N64C_TAS_EXIT_AFTER");
-        unsetenv("N64C_TAS_HASH");
-        n64c_cont_set_input(NULL, NULL);
+        setenv("NATIVE_PADS", "2", 1);
+        setenv("NATIVE_TAS_PLAY", movie, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_TAKE_AT", "2", 1);
+        unsetenv("NATIVE_TAS_EXIT_AFTER");
+        unsetenv("NATIVE_TAS_HASH");
+        native_cont_set_input(NULL, NULL);
         OSContStatus status[MAXCONTROLLERS];
         u8 pattern = 0;
         OSContPad pads[MAXCONTROLLERS];
@@ -346,22 +346,22 @@ static void take_holds(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0 && pipe(errp) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("N64C_TAS_PLAY", movie, 1);
-        setenv("N64C_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("N64C_TAS_HASH");
-        unsetenv("N64C_TAS_HOLD_AT");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
+        setenv("NATIVE_TAS_PLAY", movie, 1);
+        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("NATIVE_TAS_HASH");
+        unsetenv("NATIVE_TAS_HOLD_AT");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
-        n64c_cont_set_input(NULL, NULL);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         int code = 0;
         for (int i = 0; i < 4 && !code; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            if (i == 2 && !(n64c_tas_live_taken() && pads[0].button == 0x0010 && n64c_tas_poll_count() == 3)) _Exit(5); /* ends its stderr: the parent never waits on a hold that did not come */
+            if (i == 2 && !(native_tas_live_taken() && pads[0].button == 0x0010 && native_tas_poll_count() == 3)) _Exit(5); /* ends its stderr: the parent never waits on a hold that did not come */
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) code = 7;
         }
         _Exit(code);
@@ -393,7 +393,7 @@ static void take_holds(const char *movie)
     close(errp[0]); close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-/* The poll gate: a run held at poll 2 by N64C_TAS_HOLD_AT is stepped, sought and let go through its socket; the
+/* The poll gate: a run held at poll 2 by NATIVE_TAS_HOLD_AT is stepped, sought and let go through its socket; the
  * pipes pace the polls and the child's stderr says when it is held, so nothing here waits on a clock. */
 static void gate(void)
 {
@@ -405,21 +405,21 @@ static void gate(void)
     CHECK(pipe(go) == 0 && pipe(ready) == 0 && pipe(errp) == 0);
     pid_t child = fork();
     if (child == 0) {
-        unsetenv("N64C_TAS_PLAY");
-        unsetenv("N64C_TAS_EXIT_AFTER");
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        setenv("N64C_TAS_HOLD_AT", "2", 1);
+        unsetenv("NATIVE_TAS_PLAY");
+        unsetenv("NATIVE_TAS_EXIT_AFTER");
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("NATIVE_TAS_HOLD_AT", "2", 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
-        n64c_cont_set_input(NULL, NULL);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 9; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
-            if (n64c_tas_poll_count() != i + 1) _Exit(4);
+            if (native_tas_poll_count() != i + 1) _Exit(4);
             if (write(ready[1], "r", 1) != 1 || read(go[0], &c, 1) != 1) _Exit(5);
         }
         _Exit(0);
@@ -471,15 +471,15 @@ static void take_at_gate(const char *movie)
     CHECK(pipe(go) == 0 && pipe(ready) == 0 && pipe(errp) == 0);
     pid_t child = fork();
     if (child == 0) {
-        setenv("N64C_TAS_PLAY", movie, 1);
-        setenv("N64C_TAS_EXIT_AFTER", "0", 1);
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
-        setenv("N64C_TAS_HOLD_AT", "2", 1);
+        setenv("NATIVE_TAS_PLAY", movie, 1);
+        setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
+        setenv("NATIVE_TAS_HOLD_AT", "2", 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
-        n64c_cont_set_input(NULL, NULL);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 4; i++) {
@@ -515,7 +515,7 @@ static void take_at_gate(const char *movie)
     close(errp[0]); close(go[0]); close(go[1]); close(ready[0]); close(ready[1]);
 }
 
-int n64c_tas_pe_code_range(const void *image, uintptr_t *lo, uintptr_t *hi); /* n64c_tas.c, not in the header */
+int native_tas_pe_code_range(const void *image, uintptr_t *lo, uintptr_t *hi); /* native_tas.c, not in the header */
 /* SIGTERM while the guest sits in a hold (n64c_wake.h). The held poll comes back at the signal: no datagram, no timer, no
  * "run". With movie NULL the hold is the poll gate (HOLD_AT 2), else a take with no live pad yet. The child installs the
  * wake as the game does, reports the hold on its stderr, and exits 0 only when poll 3 returned with the quit seen. An
@@ -531,29 +531,29 @@ static void quit_while_held(const char *movie)
     pid_t child = fork();
     if (child == 0) {
         if (movie) {
-            setenv("N64C_TAS_PLAY", movie, 1);
-            setenv("N64C_TAS_EXIT_AFTER", "0", 1);
-            unsetenv("N64C_TAS_HOLD_AT");
+            setenv("NATIVE_TAS_PLAY", movie, 1);
+            setenv("NATIVE_TAS_EXIT_AFTER", "0", 1);
+            unsetenv("NATIVE_TAS_HOLD_AT");
         } else {
-            unsetenv("N64C_TAS_PLAY");
-            unsetenv("N64C_TAS_EXIT_AFTER");
-            setenv("N64C_TAS_HOLD_AT", "2", 1);
+            unsetenv("NATIVE_TAS_PLAY");
+            unsetenv("NATIVE_TAS_EXIT_AFTER");
+            setenv("NATIVE_TAS_HOLD_AT", "2", 1);
         }
-        unsetenv("N64C_TAS_HASH");
-        setenv("N64C_INPUT", sock, 1);
-        setenv("N64C_TAS_RECORD", log, 1);
+        unsetenv("NATIVE_TAS_HASH");
+        setenv("NATIVE_INPUT", sock, 1);
+        setenv("NATIVE_TAS_RECORD", log, 1);
         if (dup2(errp[1], 2) < 0) _Exit(7);
         close(errp[0]); close(errp[1]);
         if (n64c_wake_install()) _Exit(6);
         alarm(30);
-        n64c_cont_set_input(NULL, NULL);
+        native_cont_set_input(NULL, NULL);
         OSContPad pads[MAXCONTROLLERS];
         char c;
         for (int i = 0; i < 3; i++) {
             n64c_cont_start_read_data(NULL);
             n64c_cont_get_read_data(pads);
             if (i == 2) { /* the unwind a quit takes: n64c_shutdown closes the controllers, which writes the Controller Pak whole */
-                int ok = n64c_wake_requested() && n64c_tas_poll_count() <= 3;
+                int ok = n64c_wake_requested() && native_tas_poll_count() <= 3;
                 n64c_cont_close();
                 _Exit(ok ? 0 : 5);
             }
@@ -635,10 +635,10 @@ static void test_pe_code_range(void)
 {
     static unsigned char img[0x400];
     uintptr_t lo = 0, hi = 0, base = (uintptr_t)img;
-    CHECK(!n64c_tas_pe_code_range(img, &lo, &hi));                    /* no MZ */
+    CHECK(!native_tas_pe_code_range(img, &lo, &hi));                    /* no MZ */
     img[0] = 'M'; img[1] = 'Z';
     put32(img + 0x3C, 0x80);
-    CHECK(!n64c_tas_pe_code_range(img, &lo, &hi));                    /* no PE signature */
+    CHECK(!native_tas_pe_code_range(img, &lo, &hi));                    /* no PE signature */
     unsigned char *nt = img + 0x80;
     memcpy(nt, "PE\0\0", 4);
     put16(nt + 4, 0x14C);                                             /* IMAGE_FILE_MACHINE_I386 */
@@ -652,7 +652,7 @@ static void test_pe_code_range(void)
         {".bss", 0x43000, 0x9000, 0xC0000080u},
     };
     put16(nt + 6, 0);
-    CHECK(!n64c_tas_pe_code_range(img, &lo, &hi));                    /* no sections: no code */
+    CHECK(!native_tas_pe_code_range(img, &lo, &hi));                    /* no sections: no code */
     for (unsigned i = 0; i < sizeof s / sizeof s[0]; i++, sec += 40) {
         memcpy(sec, s[i].name, strlen(s[i].name));
         put32(sec + 8, s[i].size);
@@ -660,16 +660,16 @@ static void test_pe_code_range(void)
         put32(sec + 36, s[i].flags);
     }
     put16(nt + 6, 3);                                                 /* .text .data .rdata */
-    CHECK(n64c_tas_pe_code_range(img, &lo, &hi) && lo == base + 0x1000 && hi == base + 0x3b2f0);
+    CHECK(native_tas_pe_code_range(img, &lo, &hi) && lo == base + 0x1000 && hi == base + 0x3b2f0);
     put16(nt + 6, 5);                                                 /* .init extends the range past .rdata */
-    CHECK(n64c_tas_pe_code_range(img, &lo, &hi) && lo == base + 0x1000 && hi == base + 0x42024);
+    CHECK(native_tas_pe_code_range(img, &lo, &hi) && lo == base + 0x1000 && hi == base + 0x42024);
     /* An i686 image at its default base 0x400000: callback table words into .text and .init read as CODE (the one
      * range also covers the sections between them); guest pointers, a header address below .text and the word just
      * past the code stay. */
     lo = 0x400000u + (lo - base); hi = 0x400000u + (hi - base);
     uint32_t w[6] = {0x00401000u, 0x0043b2efu, 0x00442020u, 0x00400800u, 0x00442024u, 0x801043d8u};
-    CHECK(n64c_tas_canon_code(w, 6, lo, hi) == 3);
-    CHECK(w[0] == N64C_TAS_CODE_WORD && w[1] == N64C_TAS_CODE_WORD && w[2] == N64C_TAS_CODE_WORD);
+    CHECK(native_tas_canon_code(w, 6, lo, hi) == 3);
+    CHECK(w[0] == NATIVE_TAS_CODE_WORD && w[1] == NATIVE_TAS_CODE_WORD && w[2] == NATIVE_TAS_CODE_WORD);
     CHECK(w[3] == 0x00400800u && w[4] == 0x00442024u && w[5] == 0x801043d8u);
 }
 
@@ -685,25 +685,25 @@ void __lsan_do_leak_check(void)
 static void test_canon_tokens(void)
 {
     uint32_t w[5] = {0xCB000114u, 0x80123456u, 0xCB000001u, 7u, 0xCA000114u};
-    CHECK(n64c_tas_canon_tokens(w, 5) == 2);
-    CHECK(w[0] == N64C_TAS_CODE_WORD && w[2] == N64C_TAS_CODE_WORD);
+    CHECK(native_tas_canon_tokens(w, 5) == 2);
+    CHECK(w[0] == NATIVE_TAS_CODE_WORD && w[2] == NATIVE_TAS_CODE_WORD);
     CHECK(w[1] == 0x80123456u && w[3] == 7u && w[4] == 0xCA000114u);
 }
 /* A 64 bit build names a host object by a pin token where a 32 bit build holds its address: both read as CODE. */
 static void test_canon_pins(void)
 {
     uint32_t w[5] = {0xCE000003u, 0x80123456u, 0xCE000001u, 0xCF000003u, 0xCB000003u};
-    CHECK(n64c_tas_canon_pins(w, 5) == 2);
-    CHECK(w[0] == N64C_TAS_CODE_WORD && w[2] == N64C_TAS_CODE_WORD);
+    CHECK(native_tas_canon_pins(w, 5) == 2);
+    CHECK(w[0] == NATIVE_TAS_CODE_WORD && w[2] == NATIVE_TAS_CODE_WORD);
     CHECK(w[1] == 0x80123456u && w[3] == 0xCF000003u && w[4] == 0xCB000003u); /* a callback token is canon_tokens' */
     /* the host data of a 32 bit image and the pin token of the 64 bit build of the same object read alike */
     uint32_t x32[2] = {0x08a7ea7du, 0x08e8a340u}, x64[2] = {0xCE000005u, 0xCE00000Au}; /* not i386: gcc defines that name as 1 on a 32 bit target */
-    CHECK(n64c_tas_canon_code(x32, 2, 0x08048000u, 0x09210ec8u) == 2);
-    CHECK(n64c_tas_canon_pins(x64, 2) == 2);
+    CHECK(native_tas_canon_code(x32, 2, 0x08048000u, 0x09210ec8u) == 2);
+    CHECK(native_tas_canon_pins(x64, 2) == 2);
     CHECK(!memcmp(x32, x64, sizeof x32));
     /* a game constant above the shared end stays a constant on both builds */
     uint32_t k[1] = {0x09214b52u};
-    CHECK(n64c_tas_canon_code(k, 1, 0x08048000u, 0x09210ec8u) == 0 && k[0] == 0x09214b52u);
+    CHECK(native_tas_canon_code(k, 1, 0x08048000u, 0x09210ec8u) == 0 && k[0] == 0x09214b52u);
 }
 
 /* The address of a local of a guest thread differs by the depth of the call between the builds: both read as STKW. A word
@@ -711,39 +711,39 @@ static void test_canon_pins(void)
 static void test_canon_stack(void)
 {
     uint32_t a[5] = {0x601e7848u, 0x80123456u, 0x601e7340u, 0x60000000u, 0x64000000u};
-    CHECK(n64c_tas_canon_stack(a, 5, 0x60000000u, 0x64000000u) == 3);
-    CHECK(a[0] == N64C_TAS_STACK_WORD && a[2] == N64C_TAS_STACK_WORD && a[3] == N64C_TAS_STACK_WORD);
+    CHECK(native_tas_canon_stack(a, 5, 0x60000000u, 0x64000000u) == 3);
+    CHECK(a[0] == NATIVE_TAS_STACK_WORD && a[2] == NATIVE_TAS_STACK_WORD && a[3] == NATIVE_TAS_STACK_WORD);
     CHECK(a[1] == 0x80123456u && a[4] == 0x64000000u);
     uint32_t b[1] = {0x601e7848u};
-    CHECK(n64c_tas_canon_stack(b, 1, 0x60000000u, 0x60000000u) == 0 && b[0] == 0x601e7848u); /* no stacks */
+    CHECK(native_tas_canon_stack(b, 1, 0x60000000u, 0x60000000u) == 0 && b[0] == 0x601e7848u); /* no stacks */
 }
 
-/* N64C_TAS_SKIP: the ranges named leave the hash and the dump, and the hash of each range before the skip is kept, so a
+/* NATIVE_TAS_SKIP: the ranges named leave the hash and the dump, and the hash of each range before the skip is kept, so a
  * range two builds never differ in is told from one they do. */
 static void test_skip(void)
 {
-    N64cTasSkip r[4];
-    CHECK(n64c_tas_skip_parse("80103230-80104000,80156000-8015c000", r, 4) == 2);
+    NativeTasSkip r[4];
+    CHECK(native_tas_skip_parse("80103230-80104000,80156000-8015c000", r, 4) == 2);
     CHECK(r[0].lo == 0x80103230u && r[0].hi == 0x80104000u && r[1].lo == 0x80156000u && r[1].hi == 0x8015c000u);
-    CHECK(n64c_tas_skip_parse("", r, 4) == 0);
-    CHECK(n64c_tas_skip_parse("80103230", r, 4) == -1);       /* no end */
-    CHECK(n64c_tas_skip_parse("80104000-80103230", r, 4) == -1); /* backwards */
-    CHECK(n64c_tas_skip_parse("1-2,3-4,5-6", r, 2) == -1);    /* more than max */
-    CHECK(n64c_tas_skip_parse("1-2x", r, 4) == -1);
+    CHECK(native_tas_skip_parse("", r, 4) == 0);
+    CHECK(native_tas_skip_parse("80103230", r, 4) == -1);       /* no end */
+    CHECK(native_tas_skip_parse("80104000-80103230", r, 4) == -1); /* backwards */
+    CHECK(native_tas_skip_parse("1-2,3-4,5-6", r, 2) == -1);    /* more than max */
+    CHECK(native_tas_skip_parse("1-2x", r, 4) == -1);
     uint32_t a[8] = {1, 2, 3, 4, 5, 6, 7, 8}, b[8] = {1, 2, 9, 9, 5, 6, 7, 8}, c[8] = {1, 2, 3, 4, 5, 6, 7, 8};
     uint64_t ha[2], hb[2], hc[2];
-    N64cTasSkip s[2] = {{0x80000008u, 0x80000010u, "", ""}, {0x80000018u, 0x80000020u, "", ""}};
-    CHECK(n64c_tas_skip_apply(a, 8, 0x80000000u, s, 2, ha) == 4);
-    CHECK(n64c_tas_skip_apply(b, 8, 0x80000000u, s, 2, hb) == 4);
-    CHECK(n64c_tas_skip_apply(c, 8, 0x80000000u, s, 2, hc) == 4);
+    NativeTasSkip s[2] = {{0x80000008u, 0x80000010u, "", ""}, {0x80000018u, 0x80000020u, "", ""}};
+    CHECK(native_tas_skip_apply(a, 8, 0x80000000u, s, 2, ha) == 4);
+    CHECK(native_tas_skip_apply(b, 8, 0x80000000u, s, 2, hb) == 4);
+    CHECK(native_tas_skip_apply(c, 8, 0x80000000u, s, 2, hc) == 4);
     CHECK(!memcmp(a, b, sizeof a) && a[2] == 0 && a[3] == 0 && a[6] == 0 && a[7] == 0 && a[0] == 1 && a[4] == 5);
     CHECK(ha[0] != hb[0] && ha[1] == hb[1] && hc[0] == ha[0]); /* range 0 held other words in b, range 1 the same */
-    N64cTasSkip out[1] = {{0x70000000u, 0x70000010u, "", ""}};        /* below the base: nothing to skip */
+    NativeTasSkip out[1] = {{0x70000000u, 0x70000010u, "", ""}};        /* below the base: nothing to skip */
     uint64_t ho[1] = {7};
     uint32_t d[2] = {1, 2};
-    CHECK(n64c_tas_skip_apply(d, 2, 0x80000000u, out, 1, ho) == 0 && d[0] == 1 && ho[0] == 0);
-    N64cTasSkip over[1] = {{0x80000004u, 0x80000100u, "", ""}};       /* past the end: cut to the words held */
-    CHECK(n64c_tas_skip_apply(d, 2, 0x80000000u, over, 1, ho) == 1 && d[0] == 1 && d[1] == 0);
+    CHECK(native_tas_skip_apply(d, 2, 0x80000000u, out, 1, ho) == 0 && d[0] == 1 && ho[0] == 0);
+    NativeTasSkip over[1] = {{0x80000004u, 0x80000100u, "", ""}};       /* past the end: cut to the words held */
+    CHECK(native_tas_skip_apply(d, 2, 0x80000000u, over, 1, ho) == 1 && d[0] == 1 && d[1] == 0);
 }
 
 /* A range named by the words that hold a buffer's address and length is read from the build at every poll, so a buffer the
@@ -753,56 +753,56 @@ static void test_skip_read_from_the_build(void)
     /* word 0 holds the address of the buffer, word 1 its length in commands of 8 bytes, word 2 the index of a record, words 3 to 5 the
      * records of 4 bytes each; words 8 to 15 are the buffer when it sits at 0x80000020 */
     uint32_t ram[16] = {0x80000020u, 3, 1, 0x70, 0x71, 0x72, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8};
-    N64cTasSkip r[4];
+    NativeTasSkip r[4];
     uint64_t v;
-    CHECK(n64c_tas_expr_eval("[80000000]", ram, 16, 0x80000000u, &v) == 0 && v == 0x80000020u);
-    CHECK(n64c_tas_expr_eval("[80000004]*8+4", ram, 16, 0x80000000u, &v) == 0 && v == 28);
-    CHECK(n64c_tas_expr_eval("[80000000]-8-8", ram, 16, 0x80000000u, &v) == 0 && v == 0x80000010u);     /* - binds like + */
-    CHECK(n64c_tas_expr_eval("[80000004]-4", ram, 16, 0x80000000u, &v) == -2);                           /* below 0 reads nothing */
-    CHECK(n64c_tas_expr_eval("8-", ram, 16, 0x80000000u, &v) == -1 && n64c_tas_expr_eval("8--1", ram, 16, 0x80000000u, &v) == -1);
-    CHECK(n64c_tas_expr_eval("[[80000000]]", ram, 16, 0x80000000u, &v) == 0 && v == 1); /* the word at 0x80000020 is in range and holds 1 */
-    CHECK(n64c_tas_expr_eval("[[[80000000]]]", ram, 16, 0x80000000u, &v) == -2);        /* then 1 is not an address */
-    CHECK(n64c_tas_expr_eval("[90000000]", ram, 16, 0x80000000u, &v) == -2);     /* outside the words */
-    CHECK(n64c_tas_expr_eval("[80000002]", ram, 16, 0x80000000u, &v) == -2);     /* off a word */
-    CHECK(n64c_tas_expr_eval("[8000", ram, 16, 0x80000000u, &v) == -1);          /* unclosed */
-    CHECK(n64c_tas_expr_eval("1+", ram, 16, 0x80000000u, &v) == -1);
-    CHECK(n64c_tas_expr_eval("", ram, 16, 0x80000000u, &v) == -1);
-    CHECK(n64c_tas_skip_parse("[80000000]:[80000004]*8,80103230-80104000", r, 4) == 2);
+    CHECK(native_tas_expr_eval("[80000000]", ram, 16, 0x80000000u, &v) == 0 && v == 0x80000020u);
+    CHECK(native_tas_expr_eval("[80000004]*8+4", ram, 16, 0x80000000u, &v) == 0 && v == 28);
+    CHECK(native_tas_expr_eval("[80000000]-8-8", ram, 16, 0x80000000u, &v) == 0 && v == 0x80000010u);     /* - binds like + */
+    CHECK(native_tas_expr_eval("[80000004]-4", ram, 16, 0x80000000u, &v) == -2);                           /* below 0 reads nothing */
+    CHECK(native_tas_expr_eval("8-", ram, 16, 0x80000000u, &v) == -1 && native_tas_expr_eval("8--1", ram, 16, 0x80000000u, &v) == -1);
+    CHECK(native_tas_expr_eval("[[80000000]]", ram, 16, 0x80000000u, &v) == 0 && v == 1); /* the word at 0x80000020 is in range and holds 1 */
+    CHECK(native_tas_expr_eval("[[[80000000]]]", ram, 16, 0x80000000u, &v) == -2);        /* then 1 is not an address */
+    CHECK(native_tas_expr_eval("[90000000]", ram, 16, 0x80000000u, &v) == -2);     /* outside the words */
+    CHECK(native_tas_expr_eval("[80000002]", ram, 16, 0x80000000u, &v) == -2);     /* off a word */
+    CHECK(native_tas_expr_eval("[8000", ram, 16, 0x80000000u, &v) == -1);          /* unclosed */
+    CHECK(native_tas_expr_eval("1+", ram, 16, 0x80000000u, &v) == -1);
+    CHECK(native_tas_expr_eval("", ram, 16, 0x80000000u, &v) == -1);
+    CHECK(native_tas_skip_parse("[80000000]:[80000004]*8,80103230-80104000", r, 4) == 2);
     CHECK(!strcmp(r[0].start, "[80000000]") && !strcmp(r[0].size, "[80000004]*8") && r[1].start[0] == 0 && r[1].lo == 0x80103230u);
-    CHECK(n64c_tas_skip_parse("[80000000]:", r, 4) == -1 && n64c_tas_skip_parse(":8", r, 4) == -1);
-    CHECK(n64c_tas_skip_parse("[80000000:8", r, 4) == -1 && n64c_tas_skip_parse("[80000000]:8+", r, 4) == -1);
-    N64cTasSkip fixed[2];
-    CHECK(n64c_tas_skip_parse("[80000000]:[80000004]*8,80000008-8000000c", r, 4) == 2);
-    n64c_tas_skip_resolve(ram, 16, 0x80000000u, r, 2, fixed);
+    CHECK(native_tas_skip_parse("[80000000]:", r, 4) == -1 && native_tas_skip_parse(":8", r, 4) == -1);
+    CHECK(native_tas_skip_parse("[80000000:8", r, 4) == -1 && native_tas_skip_parse("[80000000]:8+", r, 4) == -1);
+    NativeTasSkip fixed[2];
+    CHECK(native_tas_skip_parse("[80000000]:[80000004]*8,80000008-8000000c", r, 4) == 2);
+    native_tas_skip_resolve(ram, 16, 0x80000000u, r, 2, fixed);
     CHECK(fixed[0].lo == 0x80000020u && fixed[0].hi == 0x80000038u && fixed[1].lo == 0x80000008u && fixed[1].hi == 0x8000000cu);
     /* the same words at another place: the range follows the address the build holds */
     uint32_t moved[16] = {0x80000028u, 3, 1, 0x70, 0x71, 0x72, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8};
-    n64c_tas_skip_resolve(moved, 16, 0x80000000u, r, 1, fixed);
+    native_tas_skip_resolve(moved, 16, 0x80000000u, r, 1, fixed);
     CHECK(fixed[0].lo == 0x80000028u && fixed[0].hi == 0x80000040u);
     /* an address of 0 (the buffer is not allocated yet), a size of 0 and an address off a word skip nothing */
     uint32_t none[16] = {0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    n64c_tas_skip_resolve(none, 16, 0x80000000u, r, 1, fixed);
+    native_tas_skip_resolve(none, 16, 0x80000000u, r, 1, fixed);
     CHECK(fixed[0].lo == 0 && fixed[0].hi == 0);
     none[0] = 0x80000021u;
-    n64c_tas_skip_resolve(none, 16, 0x80000000u, r, 1, fixed);
+    native_tas_skip_resolve(none, 16, 0x80000000u, r, 1, fixed);
     CHECK(fixed[0].lo == 0 && fixed[0].hi == 0);
     none[0] = 0x80000020u;
     none[1] = 0;
-    n64c_tas_skip_resolve(none, 16, 0x80000000u, r, 1, fixed);
+    native_tas_skip_resolve(none, 16, 0x80000000u, r, 1, fixed);
     CHECK(fixed[0].lo == 0 && fixed[0].hi == 0);
     /* a range that reads a word another range zeroes is resolved first: both read the image as it stood */
     uint32_t a[16], b[16];
     memcpy(a, ram, sizeof a);
     memcpy(b, ram, sizeof b);
     uint64_t ha[2], hb[2];
-    N64cTasSkip two[2];
-    CHECK(n64c_tas_skip_parse("80000000-80000008,[80000000]:[80000004]*8", two, 2) == 2);
-    n64c_tas_skip_resolve(a, 16, 0x80000000u, two, 2, fixed);
-    CHECK(n64c_tas_skip_apply(a, 16, 0x80000000u, fixed, 2, ha) == 8);
+    NativeTasSkip two[2];
+    CHECK(native_tas_skip_parse("80000000-80000008,[80000000]:[80000004]*8", two, 2) == 2);
+    native_tas_skip_resolve(a, 16, 0x80000000u, two, 2, fixed);
+    CHECK(native_tas_skip_apply(a, 16, 0x80000000u, fixed, 2, ha) == 8);
     CHECK(a[0] == 0 && a[1] == 0 && a[8] == 0 && a[13] == 0 && a[14] == 7);   /* 0x80000020 to 0x80000038 is words 8 to 13 */
     b[8] = 99;
-    n64c_tas_skip_resolve(b, 16, 0x80000000u, two, 2, fixed);
-    CHECK(n64c_tas_skip_apply(b, 16, 0x80000000u, fixed, 2, hb) == 8 && !memcmp(a, b, sizeof a) && ha[0] == hb[0] && ha[1] != hb[1]);
+    native_tas_skip_resolve(b, 16, 0x80000000u, two, 2, fixed);
+    CHECK(native_tas_skip_apply(b, 16, 0x80000000u, fixed, 2, hb) == 8 && !memcmp(a, b, sizeof a) && ha[0] == hb[0] && ha[1] != hb[1]);
 }
 int main(void)
 {
@@ -813,15 +813,15 @@ int main(void)
     test_pe_code_range();
     test_canon_tokens();
     const unsigned char a[11] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, b[11] = {2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11};
-    CHECK(n64c_tas_hash_bytes(a, sizeof a) == n64c_tas_hash_bytes(a, sizeof a));
-    CHECK(n64c_tas_hash_bytes(a, sizeof a) != n64c_tas_hash_bytes(b, sizeof b)); /* order sensitive */
-    CHECK(n64c_tas_hash_bytes(a, 10) != n64c_tas_hash_bytes(a, 11));             /* the tail counts */
+    CHECK(native_tas_hash_bytes(a, sizeof a) == native_tas_hash_bytes(a, sizeof a));
+    CHECK(native_tas_hash_bytes(a, sizeof a) != native_tas_hash_bytes(b, sizeof b)); /* order sensitive */
+    CHECK(native_tas_hash_bytes(a, 10) != native_tas_hash_bytes(a, 11));             /* the tail counts */
     {   /* the 2a14ec3b vs e9b5a50c poll-1 dumps: one callback table word, 0x180 apart between the builds */
         uint32_t x[4] = {0x08199e34u, 0x801043d8u, 0u, 0x081d0a10u}, y[4] = {0x08199cb4u, 0x801043d8u, 0u, 0x081d0890u};
-        CHECK(n64c_tas_canon_code(x, 4, 0x08000000u, 0x08400000u) == 2);
-        CHECK(n64c_tas_canon_code(y, 4, 0x08000000u, 0x08400000u) == 2);
-        CHECK(!memcmp(x, y, sizeof x) && x[0] == N64C_TAS_CODE_WORD && x[1] == 0x801043d8u); /* guest data stays */
-        CHECK(n64c_tas_canon_code(x, 4, 0x08400000u, 0x08400000u) == 0);                       /* an empty range */
+        CHECK(native_tas_canon_code(x, 4, 0x08000000u, 0x08400000u) == 2);
+        CHECK(native_tas_canon_code(y, 4, 0x08000000u, 0x08400000u) == 2);
+        CHECK(!memcmp(x, y, sizeof x) && x[0] == NATIVE_TAS_CODE_WORD && x[1] == 0x801043d8u); /* guest data stays */
+        CHECK(native_tas_canon_code(x, 4, 0x08400000u, 0x08400000u) == 0);                       /* an empty range */
     }
     const char *movie = "n64c_test_tas.movie", *log = "n64c_test_tas.log", *hashes = "n64c_test_tas.hash";
     FILE *f = fopen(movie, "w");
@@ -830,11 +830,11 @@ int main(void)
     fclose(f);
     remove(log);
     remove("n64c_test_tas.lsan");
-    setenv("N64C_TAS_PLAY", movie, 1);
-    setenv("N64C_TAS_RECORD", log, 1);
-    setenv("N64C_TAS_EXIT_AFTER", "2", 1);
-    setenv("N64C_TAS_HASH", hashes, 1);
-    n64c_cont_set_input(live, NULL);
+    setenv("NATIVE_TAS_PLAY", movie, 1);
+    setenv("NATIVE_TAS_RECORD", log, 1);
+    setenv("NATIVE_TAS_EXIT_AFTER", "2", 1);
+    setenv("NATIVE_TAS_HASH", hashes, 1);
+    native_cont_set_input(live, NULL);
     pid_t child = fork();
     if (child == 0) {
         OSContPad pads[MAXCONTROLLERS];
@@ -843,7 +843,7 @@ int main(void)
             n64c_cont_get_read_data(pads);
             if (i == 1) {
                 /* A sanitizer report is tagged with the poll it happened in: two polls are done. */
-                if (n64c_tas_poll_count() != 2) _Exit(6);
+                if (native_tas_poll_count() != 2) _Exit(6);
                 int saved = dup(2);
                 FILE *tag = freopen("n64c_test_tas.san", "w", stderr);
                 if (!tag) _Exit(7);
@@ -891,6 +891,6 @@ int main(void)
     quit_while_held(NULL); /* SIGTERM while the poll gate holds the guest */
     quit_cuts_pacing_sleep();
     quit_second_signal();
-    if (!fails) puts("n64c_tas ok");
+    if (!fails) puts("native_tas ok");
     return fails != 0;
 }

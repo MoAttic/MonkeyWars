@@ -8,7 +8,7 @@ facts (`N64C_PORT_DIR`, see ../README.md) and by `--source` (the fetched origina
 - `image_build.c` reads ELF and COFF objects, binds guest addresses and callback tokens, checks cartridge replacements and emits the data image, linker script and placement report.
 - `image_select autogen` resolves archive references and writes the effective manifest. `image_select bindings` validates the pinned addresses, compiles ROM byte-order layouts, and generates the linker script and boot tables.
 - `trace_table.h`/`trace.c`: boot-hit census.
-- `replay.c`: `N64C_REPLAY=PLAN` runs recorded function calls on the loaded image, each in a forked child (`decomp behave --replay`; format at the top of the file).
+- `replay.c`: `NATIVE_REPLAY=PLAN` runs recorded function calls on the loaded image, each in a forked child (`decomp behave --replay`; format at the top of the file).
 - `codewords.c`: cartridge code-word and native-data gate for the built image.
 - C side: `game_main.c` (reset entry and shutdown), `frame.c` (frame capture), `runon.c`, `missing.c`, `trace.c`, `stop.h`, `boot.h`, `native.h`.
 - Tests: native C and POSIX shell fixtures (`test_layout.c`, `test_image_build.sh`, `test_native_link.sh`, `test_selection.sh`, `test_unitstep.sh`, `test_prepare.sh`, `test_trace.sh`, `test_codewords.sh`, `test_jobs.sh`, `test_csp_slice.sh`).

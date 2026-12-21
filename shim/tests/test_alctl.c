@@ -2,7 +2,7 @@
 /* Control bank byte-order map: a hand-built big-endian container (one file, one bank, two instruments sharing a sound,
  * an ADPCM wave with loop and book, a raw wave) mapped field by field, malformed offsets refused, and, when
  * N64C_TEST_ROM names the game ROM, the game's own control bank (ROM 0x28B264, 58028 bytes, two files) mapped. */
-#include "../audio/n64c_alctl.h"
+#include "../../code/audio/native_alctl.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,14 +53,14 @@ static void synthetic(void)
     w32(c, RLOOP, 8); w32(c, RLOOP + 4, 200); w32(c, RLOOP + 8, 0xFFFFFFFF);
 
     u32 off = 0;
-    CHECK(n64c_al_ctl_file(c, LEN, 0, &off) == 1 && off == FILE_);
-    CHECK(n64c_al_ctl_file(c, LEN, 1, &off) == 0);
-    CHECK(n64c_al_ctl_file(c, LEN, 0, NULL) == 1);
+    CHECK(native_al_ctl_file(c, LEN, 0, &off) == 1 && off == FILE_);
+    CHECK(native_al_ctl_file(c, LEN, 1, &off) == 0);
+    CHECK(native_al_ctl_file(c, LEN, 0, NULL) == 1);
     u8 bad[LEN];
     /* byte-order map of the same container: field starts carry their width, bytes and the key map stay 0 */
     u8 wm[LEN];
     w32(c, BOOK + 4, 1);                      /* one predictor: the book ends at BOOK + 40 */
-    CHECK(n64c_al_ctl_widths(c, LEN, wm));
+    CHECK(native_al_ctl_widths(c, LEN, wm));
     CHECK(wm[0] == 4 && wm[4] == 4 && wm[8] == 4 && wm[12] == 0);
     CHECK(wm[FILE_] == 2 && wm[FILE_ + 2] == 2 && wm[FILE_ + 4] == 4);
     CHECK(wm[BANK] == 2 && wm[BANK + 2] == 0 && wm[BANK + 4] == 4 && wm[BANK + 8] == 4 && wm[BANK + 16] == 4);
@@ -72,10 +72,10 @@ static void synthetic(void)
     CHECK(wm[WAVE1 + 12] == 4 && wm[WAVE1 + 16] == 0 && wm[RLOOP + 8] == 4 && wm[RLOOP + 12] == 0);
     memcpy(bad, c, LEN);
     w32(bad, INST1 + 16, SND0 + 2);
-    CHECK(!n64c_al_ctl_widths(bad, LEN, wm));
+    CHECK(!native_al_ctl_widths(bad, LEN, wm));
     memcpy(bad, c, LEN);
     w32(bad, SND1 + 8, LEN - 8);  /* wave record running past the end */
-    CHECK(!n64c_al_ctl_widths(bad, LEN, wm));
+    CHECK(!native_al_ctl_widths(bad, LEN, wm));
 }
 
 static void game_bank(const char *romPath)
@@ -86,9 +86,9 @@ static void game_bank(const char *romPath)
     u8 *c = malloc(LEN);
     if (!c || fseek(fp, BASE, SEEK_SET) || fread(c, 1, LEN, fp) != LEN) { printf("skip: short ROM\n"); fclose(fp); free(c); return; }
     fclose(fp);
-    CHECK(n64c_al_ctl_file(c, LEN, 0, NULL) == 2);
+    CHECK(native_al_ctl_file(c, LEN, 0, NULL) == 2);
     u8 *wm = malloc(LEN);
-    CHECK(wm && n64c_al_ctl_widths(c, LEN, wm));
+    CHECK(wm && native_al_ctl_widths(c, LEN, wm));
     if (wm) {
         size_t fields = 0;
         for (u32 i = 0; i < LEN; i++) fields += wm[i] != 0;

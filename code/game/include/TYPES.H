@@ -328,7 +328,7 @@ struct OSPfs;
 
 struct Triple;
 
-extern u32 n64c_motor_stop(struct Triple *);
+extern u32 native_motor_stop(struct Triple *);
 
 extern u32 Control_StopMotorDe(struct Triple *);
 

@@ -595,10 +595,10 @@ void Persist_ClearFirstBinding(void)
     NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, N64C_POINTER_CONFIRM);
 }
 int Persist_BindingResetRow(void) { return BIND_RESET; }
-N64cBind Persist_FirstBinding(void)
+NativeBind Persist_FirstBinding(void)
 {
     const int action = bindings_action_at(BIND_FIRST);
-    if (action < 0) return (N64cBind){0};
+    if (action < 0) return (NativeBind){0};
     const int slot = s_bindings.cell_slot[0][s_bindings.slot & 1];
     return s_bindings.binds.player[s_bindings.player].slot[action][slot];
 }

@@ -2,9 +2,9 @@
 /* Pure C unit test that audio follows the native tick clock and not the render. A slow GPU frame stalls the loop. The
  * loop clock then owes catch-up ticks, each tick queues the frames the sample clock owes, and the device keeps pulling
  * on its own callback cadence. Virtual time makes every run identical. */
-#include "../audio/sample_clock.h"
-#include "../audio/snd_dma.h"
-#include "../audio/tick_debt.h"
+#include "../../code/audio/sample_clock.h"
+#include "../../code/audio/snd_dma.h"
+#include "../../code/audio/tick_debt.h"
 #include "../boot/loop_clock.h"
 
 #include <stdint.h>
@@ -58,7 +58,7 @@ static void run_device_until(Rig *rig, uint64_t until_ns)
  * render. No audio call waits on that render. */
 static void run_pass(Rig *rig, uint64_t render_ns)
 {
-    const N64cLoopStep step = n64c_loop_clock_advance(&rig->loop, rig->now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+    const N64cLoopStep step = n64c_loop_clock_advance(&rig->loop, rig->now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     if (step.steps > rig->max_steps_pass) rig->max_steps_pass = step.steps;
     for (uint32_t i = 0; i < step.steps; ++i) {
         const uint64_t frames = S_TickDebtTake(&rig->debt, RATE, N64C_GUEST_VI_HZ, 1);
@@ -121,7 +121,7 @@ static void slow_gpu_frames_do_not_starve(void)
         CHECK(rig.ring.underruns == 0);
         CHECK(rig.ring.overflows == 0);
         CHECK(rig.ring.state == S_PLAY);
-        CHECK(rig.max_steps_pass <= (uint32_t)N64C_SIM_MAX_STEPS_DEFAULT);
+        CHECK(rig.max_steps_pass <= (uint32_t)NATIVE_SIM_MAX_STEPS_DEFAULT);
         check_total_exact(&rig);
     }
 }
@@ -140,7 +140,7 @@ static void single_stall_recovers(void)
         CHECK(rig.ring.overflows == 0);
         CHECK(rig.ring.state == S_PLAY);
         CHECK(rig.ring.queued <= S_CapacityFrames(RATE));
-        CHECK(rig.max_steps_pass <= (uint32_t)N64C_SIM_MAX_STEPS_DEFAULT);
+        CHECK(rig.max_steps_pass <= (uint32_t)NATIVE_SIM_MAX_STEPS_DEFAULT);
     }
 }
 
@@ -155,7 +155,7 @@ static void single_stall_recovers(void)
 static void run_inline_pass(Rig *rig, uint64_t render_ns)
 {
     const uint64_t period_ns = NS * OS_VI_NTSC_HZ_DEN / OS_VI_NTSC_HZ_NUM;
-    const N64cLoopStep step = n64c_loop_clock_advance(&rig->loop, rig->now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+    const N64cLoopStep step = n64c_loop_clock_advance(&rig->loop, rig->now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     const uint64_t pass_start = rig->now_ns;
     if (CREDIT_DROPPED_TICKS) S_TickDebtOweNs(&rig->debt, step.dropped_ns, OS_VI_NTSC_HZ_NUM, OS_VI_NTSC_HZ_DEN);
     for (uint32_t s = 0; s < step.steps; ++s) {
@@ -214,7 +214,7 @@ static void sizing_holds_a_full_burst(void)
         }
         CHECK(most <= (uint64_t)rates[i] / 59u + 1u);
         /* A burst of 8 ticks fits beside what the device leaves of the target while it drained during the stall. */
-        CHECK((uint64_t)N64C_SIM_MAX_STEPS_DEFAULT * most <= S_CapacityFrames(rates[i]) - S_TargetFrames(rates[i]) +
+        CHECK((uint64_t)NATIVE_SIM_MAX_STEPS_DEFAULT * most <= S_CapacityFrames(rates[i]) - S_TargetFrames(rates[i]) +
                                                               rates[i] / 500u);
         CHECK(S_CapacityFrames(rates[i]) * 2 * sizeof(float) <= sizeof(((S_PcmRing *)0)->pcm));
     }

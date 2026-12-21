@@ -30,7 +30,7 @@ void *Polytrak2_GetResidentResource(void *object) {
 #include "PORT/ANIM_CLIP.H"
 
 /* The two joint samplers read the native clip through the token Gastate_PrepareAnimationFrames left in the track (see
- * shim/assets/anim_clip.h); a joint the clip does not hold samples as the identity. */
+ * code/assets/anim_clip.h); a joint the clip does not hold samples as the identity. */
 void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex, void *translationOut) {
     BoneRotationTrackView *o = animationLinks;
     unsigned int token = GUEST_GET_WORD(o->boneIndexPairs);
@@ -43,18 +43,18 @@ void Polytrak2_InterpolateJointTranslation(void *animationLinks, s32 jointIndex,
     f32 second[3];
 
     __builtin_memset(out, 0, sizeof(*out));
-    if (!n64c_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        a = n64c_anim_token_initial_position(token, (unsigned int)jointIndex);
+        a = native_anim_token_initial_position(token, (unsigned int)jointIndex);
         if (a != 0) {
             __builtin_memcpy(out, a, sizeof(*out));
         }
         return;
     }
-    a = n64c_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
-    b = n64c_anim_token_translation(token, translation, (unsigned int)o->translationNext);
+    a = native_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
+    b = native_anim_token_translation(token, translation, (unsigned int)o->translationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -79,11 +79,11 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
     out->y = 0.0f;
     out->z = 0.0f;
     out->w = 1.0f;
-    if (!n64c_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)jointIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = n64c_anim_token_initial_rotation(token, (unsigned int)jointIndex);
+        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)jointIndex);
 
         scale = g_jointInterpolationAngleScale;
         if (initial != 0) {
@@ -94,8 +94,8 @@ void Polytrak2_InterpolateJointQuaternion(void *animationLinks, s32 jointIndex, 
         }
         return;
     }
-    a = n64c_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = n64c_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
+    b = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }

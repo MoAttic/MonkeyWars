@@ -59,13 +59,13 @@ unsigned int n64c_guest_word(const void *host) {
     return host ? EVENT_WORD_FLAG : 0u;
 }
 
-unsigned int n64c_anim_clip_for_resource(unsigned int nodeWord, unsigned int packWord) {
+unsigned int native_anim_clip_for_resource(unsigned int nodeWord, unsigned int packWord) {
     assert(nodeWord == HANDLE_WORD && packWord == PACK_WORD);
     ++lookup_calls;
     return lookup_token;
 }
 
-int n64c_anim_token_frames(unsigned int token, float position, int frameCount, int loopStart, float *blend,
+int native_anim_token_frames(unsigned int token, float position, int frameCount, int loopStart, float *blend,
                            unsigned int frames[4]) {
     (void)token; (void)position; (void)frameCount; (void)loopStart;
     if (!frames_ok) return 0;

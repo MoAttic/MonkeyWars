@@ -11,7 +11,7 @@ int main(int argc, char **argv)
     static const uint32_t expected[10] = {2, 16, 24, 40, 0, 0, 4, 1, 24000, 0};
     if (argc != 3 || !n64c_pi_open(argv[1])) return 1;
     if (n64c_pi_register(0, sizeof words, N64C_RES_GRAPH, argv[2]) != 0 ||
-        n64c_pi_read(0, words, sizeof words) != 0) return 2;
+        native_pi_read(0, words, sizeof words) != 0) return 2;
     for (unsigned i = 0; i < 10; ++i) {
         if (words[i] != expected[i]) {
             fprintf(stderr, "model metadata word %u: got %u, expected %u\n", i, words[i], expected[i]);

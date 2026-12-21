@@ -11,7 +11,7 @@ list(TRANSFORM game_units PREPEND "${PROJECT_BINARY_DIR}/decomp/src/")
 list(TRANSFORM game_units APPEND ".o")
 set_source_files_properties(${game_units} PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
 add_executable(test_menu_stack_preview test_menu_stack_preview.c ${game_units})
-target_include_directories(test_menu_stack_preview PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/shim/boot")
+target_include_directories(test_menu_stack_preview PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/shim/boot")
 target_compile_options(test_menu_stack_preview PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_options(test_menu_stack_preview PRIVATE "LINKER:--gc-sections")

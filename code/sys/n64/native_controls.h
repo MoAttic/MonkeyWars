@@ -37,7 +37,7 @@ typedef struct {
     int wheel_cursor_speed;  /* 1..32 */
     int wheel_select;        /* 0 release, 1 click */
     int number_keys;         /* 0..1 */
-} N64cKeyboardSettings;
+} NativeKeyboardSettings;
 
 typedef struct {
     int look_sensitivity;       /* 1..32 */
@@ -70,7 +70,7 @@ typedef struct {
     int auto_assign;                    /* 0..1, 1 derives the assignment from the connected devices */
     int kbm_player;                     /* keyboard and mouse: N64C_CTL_UNSET, 0 none, 1..4 */
     N64cMouseSettings mouse;
-    N64cKeyboardSettings keyboard;
+    NativeKeyboardSettings keyboard;
     N64cGamepadSettings gamepad_default;
     char kbm_keyboard[N64C_CTL_BIND_MAX];  /* bindings.kbm.keyboard */
     char kbm_mouse[N64C_CTL_BIND_MAX];     /* bindings.kbm.mouse */

@@ -11,7 +11,7 @@ preserved feel. None of them is a tuning knob.
 | NTSC wall rate | 60000/1001 Hz | `OS_VI_NTSC_HZ_NUM` and `OS_VI_NTSC_HZ_DEN` in `shim/n64c_os.h` |
 | game clock | 15 units per second | `SETN64_UPDATEFRAMETIMING.c`, `g_frameTimingTicks * 15` |
 | tick step at 2 retraces | `2 * 15 / 60 = 0.5` | `shim/tests/test_physics_sacred.c` |
-| stick scale | 0.0125 per unit | `N64C_LOOK_STICK_FULL` is 80 |
+| stick scale | 0.0125 per unit | `NATIVE_LOOK_STICK_FULL` is 80 |
 
 ## Tick rule
 
@@ -20,8 +20,8 @@ preserved feel. None of them is a tuning knob.
   never at 60.
 - `Com_TickClock` (`code/qcommon/com_tick_core.h`) is the accumulator.
   `shim/boot/loop_clock.h` wraps it with anchoring, a stall clamp and a
-  step budget (`N64C_SIM_MAX_STEPS_DEFAULT`).
-- A 5 second stall yields at most `N64C_SIM_MAX_STEPS_DEFAULT` (8) ticks and
+  step budget (`NATIVE_SIM_MAX_STEPS_DEFAULT`).
+- A 5 second stall yields at most `NATIVE_SIM_MAX_STEPS_DEFAULT` (8) ticks and
   `elapsed_ns == N64C_SIM_MAX_ELAPSED_NS` (250000000). Time never runs
   backwards into extra ticks.
 - `shim/tests/test_tick_equivalence.c` holds the loop clock and the native
@@ -42,7 +42,7 @@ preserved feel. None of them is a tuning knob.
 - `code/qcommon/com_inputlatch.c` keeps every input sample since the last
   tick, oldest first, and folds them into one command per tick. A press and
   release inside one tick are both seen.
-- `n64c_padproc_move` output has magnitude 1 at 72 angles within 1e-4 and
+- `native_padproc_move` output has magnitude 1 at 72 angles within 1e-4 and
   keeps direction (dot above 0.9999). Port tuning never exceeds the cartridge
   stick range.
 - Commit `52cc434` adds the latch. Commit `b0ed297` moves the press latch out

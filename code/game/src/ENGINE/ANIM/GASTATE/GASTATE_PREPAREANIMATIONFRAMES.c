@@ -13,7 +13,7 @@ typedef StridedTable ObjRecV1;
 #if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
-/* The native animation clip of the handle (shim/assets/anim_clip.h) is decoded once, when the resource is first posed, and
+/* The native animation clip of the handle (code/assets/anim_clip.h) is decoded once, when the resource is first posed, and
  * the pose reads it through a token. AnimInfo keeps its guest layout: the token takes the first word, the other three
  * pointer words are zero, and the four frame numbers are record numbers into the clip's channels (the 32 bit build
  * keeps float indices). The 32 bit build writes AnimInfo only for a resident resource: a handle that is not resident
@@ -30,8 +30,8 @@ void Gastate_PrepareAnimationFrames(AnimationFramePreparationState *state, AnimI
     if (animationHandle != 0 && Cache_IsResourceRetained(animationHandle) != 0) {
         unsigned int packWord = GUEST_GET_WORD(*GUEST_GET(state->animationHandle, N64cGuestPtr *));
 
-        token = n64c_anim_clip_for_resource(GUEST_GET_WORD(state->animationHandle), packWord);
-        if (token != 0 && !n64c_anim_token_frames(token, state->framePosition, state->frameCount, state->loopStart, &blend, pick)) {
+        token = native_anim_clip_for_resource(GUEST_GET_WORD(state->animationHandle), packWord);
+        if (token != 0 && !native_anim_token_frames(token, state->framePosition, state->frameCount, state->loopStart, &blend, pick)) {
             token = 0;
         }
     }

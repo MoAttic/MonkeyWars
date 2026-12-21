@@ -19,8 +19,8 @@ set(binding_menu_sources test_binding_menu.c
     "${binding_root}/code/qcommon/com_matchspec.c"
     "${binding_root}/code/qcommon/com_matchcmd.c"
     "${binding_root}/code/qcommon/com_cvar.c"
-    "${binding_root}/shim/input/n64c_binds.c"
-    "${binding_root}/shim/input/n64c_input_config.c")
+    "${binding_root}/code/input/native_binds.c"
+    "${binding_root}/code/input/native_input_config.c")
 find_package(Threads REQUIRED)
 add_executable(test_binding_menu ${binding_menu_sources}
     "${binding_root}/code/sys/n64/resolution_settings.c"
@@ -33,7 +33,7 @@ target_include_directories(test_binding_menu PRIVATE "${binding_root}" "${bindin
 target_link_libraries(test_binding_menu PRIVATE SDL3::Headers Threads::Threads)
 # game_entry.c reads the Shimmy descriptor, paths and crash types; this test stubs every Shimmy call.
 target_include_directories(test_binding_menu PRIVATE $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
-target_compile_definitions(test_binding_menu PRIVATE N64C_INPUT_SDL3)
+target_compile_definitions(test_binding_menu PRIVATE NATIVE_INPUT_SDL3)
 set_target_properties(test_binding_menu PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(test_binding_menu PRIVATE /W4 /WX)
@@ -45,7 +45,7 @@ set_tests_properties(binding_menu PROPERTIES LABELS unit)
 add_executable(test_menu_archive ${binding_menu_sources})
 target_include_directories(test_menu_archive PRIVATE "${binding_root}/code" "${binding_root}/shim")
 target_link_libraries(test_menu_archive PRIVATE SDL3::Headers Threads::Threads)
-target_compile_definitions(test_menu_archive PRIVATE N64C_INPUT_SDL3 MENU_ARCHIVE_TEST=1)
+target_compile_definitions(test_menu_archive PRIVATE NATIVE_INPUT_SDL3 MENU_ARCHIVE_TEST=1)
 set_target_properties(test_menu_archive PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(test_menu_archive PRIVATE /W4 /WX)

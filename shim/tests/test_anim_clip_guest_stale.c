@@ -5,7 +5,7 @@
  * longer, a valid pack stood for every later call, so the actor posed as the identity for as long as the node lived. Both
  * must follow the bytes of the block. Runs on the 64 bit arena only. */
 #include "../core/n64c_memory.h"
-#include "../assets/anim_clip_guest.h"
+#include "../../code/assets/anim_clip_guest.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +31,7 @@ void n64c_memory_close(void) {}
 int main(void) {
     static uint8_t pack[16384];
     static uint8_t other[16384];
-    size_t size = build_pack(pack, sizeof pack, N64C_ANIM_ORDER_HOST);
+    size_t size = build_pack(pack, sizeof pack, NATIVE_ANIM_ORDER_HOST);
     const N64cMemoryConfig config = {.rdram_bytes = 0x400000u, .rom_bytes = 0x2000u, .video_clock_hz = 48681812u};
     if (!n64c_memory_open(&config)) {
         puts("anim_clip_guest_stale: skipped, this build opens no guest memory");
@@ -46,36 +46,36 @@ int main(void) {
         other[i] = (uint8_t)(other[i] ^ 0x5Au);
     }
     memcpy(host, pack, size);
-    uint32_t first = n64c_anim_clip_for_resource(NODE, BASE);
+    uint32_t first = native_anim_clip_for_resource(NODE, BASE);
     CHECK(first != 0);
-    CHECK(n64c_anim_clip_for_resource(NODE, BASE) == first); /* unchanged bytes: the clip stands */
-    float before = n64c_anim_token_translation(first, 2, 5)[3];
+    CHECK(native_anim_clip_for_resource(NODE, BASE) == first); /* unchanged bytes: the clip stands */
+    float before = native_anim_token_translation(first, 2, 5)[3];
     memcpy(host, other, size);
     /* the XOR may have made the pack undecodable (a refusal) or another clip: either way the old clip must not answer */
-    uint32_t second = n64c_anim_clip_for_resource(NODE, BASE);
+    uint32_t second = native_anim_clip_for_resource(NODE, BASE);
     CHECK(second != first);
-    CHECK(n64c_anim_clip_resolve(first) == NULL);
+    CHECK(native_anim_clip_resolve(first) == NULL);
     if (second != 0) {
-        CHECK(n64c_anim_token_translation(second, 2, 5)[3] != before);
+        CHECK(native_anim_token_translation(second, 2, 5)[3] != before);
     }
 
     /* 2. a refusal does not stand once the block holds a valid pack: bytes that were not a pack, then the pack */
-    n64c_anim_clip_drop_all();
+    native_anim_clip_drop_all();
     uint8_t *spot = n64c_guest_to_host(BASE + 0x8000u, (uint32_t)size);
     CHECK(spot != NULL);
     memcpy(spot, pack, size);
     spot[4u + 5u * 4u] = 0xFF; /* a section offset no longer in the table: the decoder refuses */
     spot[4u + 5u * 4u + 3u] = 0x7F;
-    CHECK(n64c_anim_clip_for_resource(NODE + 16u, BASE + 0x8000u) == 0);
-    CHECK(n64c_anim_clip_for_resource(NODE + 16u, BASE + 0x8000u) == 0); /* the same refused bytes: no second decode */
+    CHECK(native_anim_clip_for_resource(NODE + 16u, BASE + 0x8000u) == 0);
+    CHECK(native_anim_clip_for_resource(NODE + 16u, BASE + 0x8000u) == 0); /* the same refused bytes: no second decode */
     memcpy(spot, pack, size);
-    uint32_t healed = n64c_anim_clip_for_resource(NODE + 16u, BASE + 0x8000u);
+    uint32_t healed = native_anim_clip_for_resource(NODE + 16u, BASE + 0x8000u);
     CHECK(healed != 0);
-    CHECK(n64c_anim_clip_resolve(healed) != NULL);
-    CHECK(n64c_anim_clip_count() == 1);
+    CHECK(native_anim_clip_resolve(healed) != NULL);
+    CHECK(native_anim_clip_count() == 1);
 
-    n64c_anim_clip_drop_all();
-    CHECK(n64c_anim_clip_count() == 0 && n64c_anim_live_blocks() == 0);
+    native_anim_clip_drop_all();
+    CHECK(native_anim_clip_count() == 0 && native_anim_live_blocks() == 0);
     n64c_memory_close();
     puts("anim_clip_guest_stale: ok");
     return 0;

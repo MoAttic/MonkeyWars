@@ -7,8 +7,8 @@
 #define _GNU_SOURCE
 #include "n64c_system.h"
 #include "n64c_memory.h"
-#include "../debug/n64c_diag.h"
-#include "../debug/n64c_hook.h"
+#include "../../code/debug/native_diag.h"
+#include "../../code/debug/native_hook.h"
 #include <fenv.h>
 #include <stdio.h>
 #include <stdarg.h>
@@ -91,8 +91,8 @@ static _Noreturn void stop(const char *reason)
     char subject[64];
 
     snprintf(subject, sizeof subject, "system-%s", reason);
-    if (n64c_diag_stop) {
-        (void)n64c_diag_stop(subject, 0);
+    if (native_diag_stop) {
+        (void)native_diag_stop(subject, 0);
     }
     fprintf(stderr, "boot-missing: %s\n", subject);
     fflush(stderr);
@@ -289,7 +289,7 @@ void n64c_fpu_thread_start(void)
 {
     void (*const arm)(void) = thread_arm;
     if (arm) arm(); /* every guest thread starts here: its alternate stack for a stack overflow report */
-    if (N64C_LINKED(n64c_memory_thread_arm)) n64c_memory_thread_arm(); /* pre-allocate thread-local fault storage before any TLB or MMIO SIGSEGV */
+    if (NATIVE_LINKED(n64c_memory_thread_arm)) n64c_memory_thread_arm(); /* pre-allocate thread-local fault storage before any TLB or MMIO SIGSEGV */
 #if NATIVE_FPU
 #if !NATIVE_FPCR && N64C_FPU_SOFT_TRAPS
     soft_trap_enables=0;

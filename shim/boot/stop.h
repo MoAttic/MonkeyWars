@@ -4,7 +4,7 @@
 /* Boot stops (missing.c). A call into original code the port has not linked yet ends the run in
  * n64c_boot_missing: it reports the symbol, records it, gives n64c_boot_stop_hook (when set) the chance
  * to show it, and ends in n64c_boot_stopped, the hold point a supervising debugger breaks on.
- * The one exception is the walk's run-on diagnostic boot (runon.c, N64C_RUN_ON=1): it records the stop and the
+ * The one exception is the walk's run-on diagnostic boot (runon.c, NATIVE_RUN_ON=1): it records the stop and the
  * call returns 0 (eax:edx), so one boot lists every unlinked call in boot order.
  * A boot stop is a named, expected end (exit 78). Every other host end (a fault, an abort, a stack overflow, a hang) is a crash:
  * Shimmy's capture (sys/sys_crash.h) writes a crash record for it, and a hang ends with SIGABRT from the watchdog. */
@@ -14,8 +14,8 @@ extern void (*volatile n64c_boot_stop_hook)(const char *symbol);
 /* Coverage flavour (coverage.c): write the gcov counters. Call it before n64c_boot_stopped, where a debugger holds and
  * then kills the process. Absent (NULL) in every other build. */
 #ifdef _WIN32
-#include "../debug/n64c_hook.h"
-#define native_coverage_dump N64C_ABSENT(void (*)(void))
+#include "../../code/debug/native_hook.h"
+#define native_coverage_dump NATIVE_ABSENT(void (*)(void))
 #else
 void native_coverage_dump(void) __attribute__((weak));
 #endif

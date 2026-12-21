@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The frame loop's test rig (frame_rig.h, n64c_debug.h): what the live loop and its presentation do for a test and no
+/* The frame loop's test rig (frame_rig.h, native_debug.h): what the live loop and its presentation do for a test and no
  * player asks for. A viewer's picture of the run, a per-picture frame time trace,
  * the first display list written to a file, the options screen driven by a script, a check that the unlock machinery at
  * alpha 1 draws the game's own picture, and the run's speed. Linked only when RAGE_DEBUG_SWITCHES is on, in
  * place of frame_rig_off.c. It reads the loop only through the n64c_frame_* functions of frame.c. */
 #include "frame.h"
 #include "frame_rig.h"
-#include "../debug/n64c_debug_switches.h"
+#include "../../code/debug/native_debug_switches.h"
 #include "../render/native_host.h"
 #include "ui/menu.h"
 #include "../core/n64c_memory.h"
-#include "../debug/n64c_tas.h"
+#include "../../code/debug/native_tas.h"
 #include "os/n64c_host.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,10 +30,10 @@
 static FILE *fps_trace;
 void n64c_frame_rig_picture(int interpolated)
 {
-    if (!fps_trace || n64c_tas_gate_seeking()) return;
+    if (!fps_trace || native_tas_gate_seeking()) return;
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC,&now);
-    fprintf(fps_trace,"%ld,%lld,%d\n",n64c_tas_poll_count(),(long long)now.tv_sec*1000000000ll+now.tv_nsec,interpolated);
+    fprintf(fps_trace,"%ld,%lld,%d\n",native_tas_poll_count(),(long long)now.tv_sec*1000000000ll+now.tv_nsec,interpolated);
 }
 
 
@@ -72,7 +72,7 @@ int n64c_write_bmp_tagged(const char *path,const uint32_t *pixels,u32 width,u32 
 }
 /* N64C_VIEW: the latest presented picture for a live viewer, replaced whole (written beside it, then renamed) at
  * most the explicit presentation cap or, with AUTO/ORIGINAL, the legacy N64C_VIEW_FPS (15 by default, 60 for
- * live input or an unlocked run). The BMP's reserved header word carries n64c_tas_live_seq.
+ * live input or an unlocked run). The BMP's reserved header word carries native_tas_live_seq.
  * Host-only: guest RAM and the virtual clock are untouched, so the per-poll RAM hashes are the same with it on. */
 #define VIEW_FPS_DEFAULT 15
 #define VIEW_TIMER_SLACK_NS 2000000ll
@@ -102,7 +102,7 @@ void n64c_frame_rig_interval(void)
     if (on && cap!=CAP_AUTO) {
         view.interval_ns=hz ? 1000000000ll/hz : 0;
     } else {
-        const u32 fps=n64c_tas_live_taken() ? 60 : view.requested_fps ? view.requested_fps :
+        const u32 fps=native_tas_live_taken() ? 60 : view.requested_fps ? view.requested_fps :
                       on ? 60 : VIEW_FPS_DEFAULT;
         /* A timer wakes a little after its due time. The interval is shortened by that slack so a picture due at a
          * retrace is not pushed to the next one. The slack is the debug viewer's own allowance, not a measured value. */
@@ -111,10 +111,10 @@ void n64c_frame_rig_interval(void)
 }
 static void view_open(void)
 {
-    const char *path=n64c_debug_env(N64cDebugView);
+    const char *path=n64c_debug_env(NativeDebugView);
     view=(typeof(view)){0};
     if (!path || !*path) return;
-    const char *rate=n64c_debug_env(N64cDebugViewFps);
+    const char *rate=n64c_debug_env(NativeDebugViewFps);
     if (rate && *rate && !n64c_parse_view_fps(rate,&view.requested_fps)) {
         fprintf(stderr,"boot-frame: view fps must be 1..120, got %s; using %d\n",rate,VIEW_FPS_DEFAULT);
         view.requested_fps=VIEW_FPS_DEFAULT;
@@ -137,7 +137,7 @@ void n64c_frame_rig_view(int force)
     uint32_t *pixels=n64c_frame_read_presented(VIEW_WIDTH,VIEW_HEIGHT,1,1);
     if (!pixels) return;
     view.last=now;view.written=1;
-    int ok=n64c_write_bmp_tagged(view.tmp,pixels,VIEW_WIDTH,VIEW_HEIGHT,(u32)n64c_tas_live_seq()) &&
+    int ok=n64c_write_bmp_tagged(view.tmp,pixels,VIEW_WIDTH,VIEW_HEIGHT,(u32)native_tas_live_seq()) &&
            !rename(view.tmp,view.path);
     free(pixels);
     if (!ok) {
@@ -164,7 +164,7 @@ void n64c_frame_rig_unlock_check(int live)
             checked++;
             if (bad) {
                 mismatched++;if (bad>worst) worst=bad;
-                const char *dir=n64c_debug_env(N64cDebugFpsUnlockCheck);
+                const char *dir=n64c_debug_env(NativeDebugFpsUnlockCheck);
                 if (dir && dir[0]=='/' && mismatched<=12) { /* a directory: keep both pictures of the first differences */
                     char path[1100];
                     snprintf(path,sizeof path,"%s/drawn-%03llu.bmp",dir,mismatched);
@@ -186,7 +186,7 @@ void n64c_frame_rig_report(void)
 /* The first graphics task's display list, as little-endian words, to the file the switch names. */
 void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size)
 {
-    const char *path=n64c_debug_env(N64cDebugFirstGfxDl);
+    const char *path=n64c_debug_env(NativeDebugFirstGfxDl);
     if (!path || !*path) return;
     u32 physical=data_ptr ? n64c_memory_physical(data_ptr) : 0;
     const unsigned char *data=data_ptr && data_size && !(data_size%8)
@@ -209,14 +209,14 @@ void n64c_frame_rig_first_gfx(void *data_ptr,u32 data_size)
 
 int n64c_frame_rig_speed(u32 *speed)
 {
-    if (n64c_parse_speed(n64c_debug_env(N64cDebugSpeed),speed)) return 1;
-    fprintf(stderr,"boot-frame: speed must be 0..1000, got %s\n",n64c_debug_env(N64cDebugSpeed));
+    if (n64c_parse_speed(n64c_debug_env(NativeDebugSpeed),speed)) return 1;
+    fprintf(stderr,"boot-frame: speed must be 0..1000, got %s\n",n64c_debug_env(NativeDebugSpeed));
     return 0;
 }
 
 void n64c_frame_rig_unlock(PresentationSettings *presentation)
 {
-    const char *env=n64c_debug_env(N64cDebugFpsUnlock);
+    const char *env=n64c_debug_env(NativeDebugFpsUnlock);
     if (!env || !*env || !strcmp(env,"0")) return;
     presentation->unlock=1;
     if (!n64c_cap_parse(env,&presentation->cap_policy,&presentation->cap_hz)) {
@@ -229,8 +229,8 @@ void n64c_frame_rig_live_open(void)
 {
     view_open();
     checked=mismatched=0;worst=0;
-    check_on=n64c_debug_env(N64cDebugFpsUnlockCheck) && *n64c_debug_env(N64cDebugFpsUnlockCheck) && strcmp(n64c_debug_env(N64cDebugFpsUnlockCheck),"0");
-    const char *trace_path=n64c_debug_env(N64cDebugFpsTrace);
+    check_on=n64c_debug_env(NativeDebugFpsUnlockCheck) && *n64c_debug_env(NativeDebugFpsUnlockCheck) && strcmp(n64c_debug_env(NativeDebugFpsUnlockCheck),"0");
+    const char *trace_path=n64c_debug_env(NativeDebugFpsTrace);
     if (fps_trace) { fclose(fps_trace);fps_trace=NULL; }
     if (trace_path && *trace_path && (fps_trace=fopen(trace_path,"w"))) {
         fputs("poll,monotonic_ns,interpolated",fps_trace);
@@ -239,7 +239,7 @@ void n64c_frame_rig_live_open(void)
 }
 int n64c_frame_rig_traces_cursor(void)
 {
-    return n64c_debug_env(N64cDebugFpsTrace)!=NULL;
+    return n64c_debug_env(NativeDebugFpsTrace)!=NULL;
 }
 void n64c_frame_rig_flush(void)
 {

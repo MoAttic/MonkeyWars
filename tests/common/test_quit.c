@@ -60,7 +60,7 @@ int inst_user_prepare(const char *user) {
     (void)user;
     return 0;
 }
-int n64c_game_main(int argc, char **argv) {
+int native_game_main(int argc, char **argv) {
     (void)argc;
     (void)argv;
     return 0;

@@ -27,7 +27,7 @@ char g_resourceHeapLockQueue[256];
 
 unsigned int n64c_guest_word(const void *host) { return (unsigned int)(__UINTPTR_TYPE__)host; }
 
-unsigned int n64c_scene_section_handle(unsigned int key, const void *ramDirectory, unsigned int section, unsigned int *sizeOut) {
+unsigned int native_scene_section_handle(unsigned int key, const void *ramDirectory, unsigned int section, unsigned int *sizeOut) {
     (void)key;
     (void)ramDirectory;
     (void)section;
@@ -36,7 +36,7 @@ unsigned int n64c_scene_section_handle(unsigned int key, const void *ramDirector
     return 0x70000001u;
 }
 
-int n64c_scene_node_release_word(unsigned int word) {
+int native_scene_node_release_word(unsigned int word) {
     (void)word;
     return 1;
 }

@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Steel cap prompt icons: the button pack (shim/assets/ui/buttons) behind one lookup.
+/* Steel cap prompt icons: the button pack (code/assets/ui/buttons) behind one lookup.
  * Every bound input, keyboard key, mouse button and Xbox, PlayStation, Switch or N64 pad input, maps to one named
  * icon of the pack. An input the pack lacks draws as a blank steel cap holding its code, cut to 5 characters.
  * Pure C: no SDL, no file reads. cmake/steel_caps.cmake turns the pack into steel_data.c. */
 #ifndef STEEL_CAPS_H
 #define STEEL_CAPS_H
 
-#include "input/n64c_binds.h"
+#include "input/native_binds.h"
 #include "button_icons.h"
 #include <stdint.h>
 
@@ -55,7 +55,7 @@ int steel_cap_for_key(int scancode, SteelCap *out);
 int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out);
 int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out);
 int steel_cap_for_mouse_button(int button, SteelCap *out);
-int steel_cap_for_bind(InputFamily family, const N64cBind *bind, SteelCap *out);
+int steel_cap_for_bind(InputFamily family, const NativeBind *bind, SteelCap *out);
 void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out);
 
 /* The cap that names glyph for the device one player plays on: the primary bind of the glyph's menu action on that
@@ -64,7 +64,7 @@ void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out);
  * binds: the table the player is sampled from, or NULL for the family's own cap. Returns 1 with *out filled, and
  * *noun (when not NULL) the noun of the input the cap shows. */
 int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph,
-                              const N64cPlayerBinds *binds, SteelCap *out, PromptNoun *noun);
+                              const NativePlayerBinds *binds, SteelCap *out, PromptNoun *noun);
 
 /* Blank cap for any text: capitals, a character the font lacks becomes '?', first 5 characters kept. */
 void steel_cap_blank(const char *text, SteelCap *out);

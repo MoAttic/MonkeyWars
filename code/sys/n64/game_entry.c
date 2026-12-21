@@ -3,7 +3,7 @@
 #include "resolution_settings.h"
 #include "framerate_settings.h"
 #include "ui/binding_menu.h"
-#include "input/n64c_input.h"
+#include "input/native_input.h"
 #include "ui/menu.h"
 #include "render/native_ui_filter.h"
 #include "ui/notice.h"
@@ -75,7 +75,7 @@ static void open_mods(Com_Context *common, const char *user) {
 #include <stdlib.h>
 #include <string.h>
 
-int n64c_game_main(int argc, char **argv);
+int native_game_main(int argc, char **argv);
 #include "packaging/native/inst_shimmy.h"
 #if !defined(__ANDROID__)
 #include "shimmy/uninstall.h"
@@ -86,7 +86,7 @@ typedef struct {
     CL_FramerateSettings framerate;
     In_Bindings bindings;
     In_BindingMenu binding_menu;
-    N64cBinds live;
+    NativeBinds live;
     MwuiOptions effective;
     bool observed;
 } EntrySettings;
@@ -735,16 +735,16 @@ static void console_install(Com_Context *common) {
     }
     if (!Com_MatchConsoleInit(&match_console, common, console_start_match, common))
         fprintf(stderr, "console: cannot register the match commands\n");
-    n64c_input_set_console_offer(ConsoleInput_Offer);
-    n64c_input_set_console_open(console_is_open);
+    native_input_set_console_offer(ConsoleInput_Offer);
+    native_input_set_console_open(console_is_open);
     n64c_boot_frame_set_console_text(mwui_console_text);
     n64c_boot_frame_set_console_view(console_set_view);
 }
 static void console_remove(void) {
     n64c_boot_frame_set_console_view(NULL);
     n64c_boot_frame_set_console_text(NULL);
-    n64c_input_set_console_open(NULL);
-    n64c_input_set_console_offer(NULL);
+    native_input_set_console_open(NULL);
+    native_input_set_console_offer(NULL);
     Com_MatchConsoleShutdown(&match_console);
     console_detach();
 }
@@ -885,7 +885,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     bool no_dialog = false, offscreen = false, retrace = false;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "--version"))
-            return n64c_game_main(argc, argv);
+            return native_game_main(argc, argv);
         if (!strcmp(argv[i], "--extract-only")) {
             extract_only = true;
             continue;
@@ -945,7 +945,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     install_crash_reporter(override, crash_headless);
 #endif
     if (extract_only) {
-        int rc = n64c_game_main(argc, argv);
+        int rc = native_game_main(argc, argv);
         Sys_CrashUninstall();
         return rc;
     }
@@ -955,7 +955,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
     bool ready = Com_InitWithDefaults(common, user, base, NULL, runline->count != 0);
     EntrySettings settings = {0};
     bool settings_bound = false, bindings_bound = false;
-    n64c_binds_defaults(&settings.live);
+    native_binds_defaults(&settings.live);
     if (ready)
         ready = CL_ResolutionInit(&settings.resolution, common, apply_resolution, &settings) &&
             In_BindingsInit(&settings.bindings, common, &settings.live) &&
@@ -973,7 +973,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
         if (settings_bound)
             settings_video_caps(VIDEO_FRAME_RATE | MWUI_VIDEO_VSYNC | VIDEO_ASPECT_RATIO |
                                      VIDEO_ADVANCED);
-        bindings_bound = n64c_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
+        bindings_bound = native_input_host_bind(&settings.binding_menu, In_BindingMenuLoad, In_BindingMenuRequest);
         ready = settings_bound && bindings_bound;
     }
     if (ready) {
@@ -1086,7 +1086,7 @@ static int entry_main(int argc, char **argv, const Com_RunLine *runline) {
                 fprintf(stderr, "boot-config: r_nativeGlyph=%d\n", n64c_native_glyph_mode);
         }
         console_install(common);
-        result = n64c_game_main(args_count, args);
+        result = native_game_main(args_count, args);
         console_remove();
         free(args);
         SDL_RemoveEventWatch(dispatch_commands, common);
@@ -1105,7 +1105,7 @@ cleanup:
     Mods_Close();
     mod_context = NULL;
     if (bindings_bound)
-        n64c_input_host_unbind();
+        native_input_host_unbind();
     In_BindingMenuSetChangeHook(NULL, NULL);
     In_BindingMenuCancel(&settings.binding_menu);
     if (settings_bound)

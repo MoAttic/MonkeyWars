@@ -9,8 +9,8 @@ rage_host_tool(RAGE_IMAGE_SELECT image_select "${image_selector_adapter}/image_s
     DEPENDS "${image_selector_adapter}/image_layout.h" "${image_selector_adapter}/trace_table.h"
         "${image_selector_adapter}/linkall.h" "${image_selector_adapter}/link_bindings.h"
         "${image_selector_adapter}/link_layout.h" ARGS
-    "-I${image_selector_port}" "-I${image_selector_root}/shim/afile" "${image_selector_port}/native_json.c"
-    "${image_selector_root}/shim/afile/n64c_afile.c" -pthread -lm)
+    "-I${image_selector_port}" "-I${image_selector_root}/code/afile" "${image_selector_port}/native_json.c"
+    "${image_selector_root}/code/afile/native_afile.c" -pthread -lm)
 unset(image_selector_root)
 unset(image_selector_adapter)
 unset(image_selector_port)

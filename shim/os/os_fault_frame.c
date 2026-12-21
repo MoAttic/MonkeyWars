@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The fault record of the debug flavour (n64c_debug.h): N64C_FAULT_FRAME names the file a supervisor reads the registers, stack
  * and frames of a host fault from. Linked only when RAGE_DEBUG_SWITCHES is on, in place of os_fault_frame_off.c. */
-#include "../debug/n64c_debug_switches.h"
+#include "../../code/debug/native_debug_switches.h"
 #include "../core/n64c_memory.h"
 #include "n64c_host.h"
 

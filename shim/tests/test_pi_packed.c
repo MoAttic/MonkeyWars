@@ -7,7 +7,7 @@
 #include "../n64c_os.h"
 #include "../core/n64c_internal.h"
 #include "../core/n64c_pi.h"
-#include "../debug/n64c_probe.h"
+#include "../../code/debug/native_probe.h"
 #include "../core/n64c_rnc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,14 +43,14 @@ static void reader_test(void)
     u32 value = 0;
     n64c_pi_set_reader(read_slice,slice_range,slice);
     CHECK(n64c_pi_register(16,20,N64C_RES_SWAP32,NULL)==0);
-    CHECK(n64c_pi_read(0x10000010,&value,4)==0 && value==0x12345678);
+    CHECK(native_pi_read(0x10000010,&value,4)==0 && value==0x12345678);
     CHECK(osPiReadIo(0x10000010,&value)==0 && value==0x12345678);
-    CHECK(n64c_pi_read(0x10000014,&value,4)==-1);
+    CHECK(native_pi_read(0x10000014,&value,4)==-1);
     u32 window[8]={0};
     CHECK(n64c_pi_seed_window(window,sizeof window)==0 && window[4]==0x12345678);
     CHECK(window[3]==0 && window[5]==0);
     n64c_pi_close();
-    CHECK(n64c_pi_read(0x10000010,&value,4)==-1);
+    CHECK(native_pi_read(0x10000010,&value,4)==-1);
 }
 
 /* A cartridge reader that is itself asked for a DMA: the second read of the cut DMA below (the whole field, read while
@@ -61,7 +61,7 @@ static u32 nested_value;
 static int nested_reader(void *context,u32 offset,void *out,u32 bytes)
 {
     int rc=read_slice(context,offset,out,bytes);
-    if (++nested_calls==2) CHECK(n64c_pi_read(0x10000010,&nested_value,4)==0);
+    if (++nested_calls==2) CHECK(native_pi_read(0x10000010,&nested_value,4)==0);
     return rc;
 }
 static void nested_dma_test(void)
@@ -75,7 +75,7 @@ static void nested_dma_test(void)
     n64c_pi_set_reader(nested_reader,slice_range,slice);
     nested_calls=0;nested_value=0;
     /* ROM 18..20 is the second half of the field: guest bytes 2 and 3 arrive, 0 and 1 keep what the host held */
-    CHECK(n64c_pi_read(0x10000012,destination,2)==0);
+    CHECK(native_pi_read(0x10000012,destination,2)==0);
     CHECK(nested_calls>=2 && nested_value==0x12345678);
     CHECK(field[0]==0x78 && field[1]==0x56 && destination[0]==0xAA && destination[1]==0xBB);
     n64c_pi_close();
@@ -419,7 +419,7 @@ static void registry_count_test(void)
 }
 
 static u32 coverage_misses, coverage_bytes;
-void n64c_diag_layout(const char *what,u32 rom,u32 bytes,const void *ram)
+void native_diag_layout(const char *what,u32 rom,u32 bytes,const void *ram)
 {
     (void)what; (void)rom; (void)ram;
     coverage_misses++;
@@ -534,9 +534,9 @@ int main(void)
     CHECK(second && fwrite(other,1,sizeof other,second)==sizeof other && fclose(second)==0);
     u8 four[4];
     CHECK(n64c_pi_read_from("n64c_packed_other.rom",0x10,four,4)==0 && four[0]==0x5A && four[3]==0x5A);
-    CHECK(n64c_pi_read(0x10,four,4)==0 && memcmp(four,rom+0x10,4)==0);
+    CHECK(native_pi_read(0x10,four,4)==0 && memcmp(four,rom+0x10,4)==0);
     CHECK(n64c_pi_read_from("n64c_packed_missing.rom",0x10,four,4)==-1);
-    CHECK(n64c_pi_read(0x10,four,4)==0 && memcmp(four,rom+0x10,4)==0);
+    CHECK(native_pi_read(0x10,four,4)==0 && memcmp(four,rom+0x10,4)==0);
     remove("n64c_packed_other.rom");
     u8 out[SIZE+8];
     memset(out,0,sizeof out);
@@ -594,14 +594,14 @@ int main(void)
     CHECK(exits78(unfacted_dma));                                                      /* an RNC stream, no fact */
     dma(UNFACTED+4,ram,8);                                                             /* not its start: raw */
     CHECK(memcmp(ram,rom+UNFACTED+4,8)==0);
-    n64c_untyped_probe=serve_raw;                                                      /* diagnostic: raw */
+    native_untyped_probe=serve_raw;                                                      /* diagnostic: raw */
     dma(UNTYPED,ram,8);
     CHECK(memcmp(ram,rom+UNTYPED,8)==0);
     dma(PLANES2,ram,(u32)size4);
     memset(out,0,sizeof out);
     n64c_pi_rnc2_unpack(ram,out,size4-18,sizeof planes);
     CHECK(memcmp(out,planes,sizeof planes)==0);
-    n64c_untyped_probe=NULL;
+    native_untyped_probe=NULL;
     n64c_shutdown();
     CHECK(remove(path)==0);
     sized_tests();

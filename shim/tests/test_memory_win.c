@@ -6,7 +6,7 @@
 #endif
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
-#include "../input/n64c_cont.h"
+#include "../../code/input/native_cont.h"
 #include "../core/n64c_internal.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>
@@ -24,7 +24,7 @@ long long n64c_boot_missing(const char *symbol)
     fprintf(stderr,"boot-missing: %s\n",symbol);
     _Exit(78);
 }
-void n64c_boot_run_ended(void) {}
+void native_boot_run_ended(void) {}
 static OSMesgQueue events;
 static OSMesg slots[8];
 static unsigned order;
@@ -148,9 +148,9 @@ int main(int argc,char **argv)
         CHECK(*(volatile u32 *)(uintptr_t)(0x00800010u+4*i)==i+1000);
     }
     /* a file read into either side (a system call) reaches the other */
-    CHECK(n64c_pi_read(0x20,(void *)(uintptr_t)0x00800100u,16)==0);
+    CHECK(native_pi_read(0x20,(void *)(uintptr_t)0x00800100u,16)==0);
     CHECK(*(u32 *)n64c_memory_ram(0x100100,4)==*(volatile u32 *)(uintptr_t)0x00800100u);
-    CHECK(n64c_pi_read(0x20,n64c_memory_ram(0x100200,16),16)==0);
+    CHECK(native_pi_read(0x20,n64c_memory_ram(0x100200,16),16)==0);
     CHECK(*(volatile u32 *)(uintptr_t)0x00800200u==*(u32 *)n64c_memory_ram(0x100200,4));
     /* two virtual pages of one frame, and an unmap that writes the virtual side back */
     osMapTLB(4,0,(void *)(uintptr_t)0x00810000u,0x100000u,0xFFFFFFFFu,-1);

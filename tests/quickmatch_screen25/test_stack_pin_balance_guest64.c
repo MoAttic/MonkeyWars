@@ -205,11 +205,11 @@ void Graphu64_ConvertMatrixToFixed(void *a, void *b) { (void)a; (void)b; }
 void Graphu64_MultiplyAffineMatrices(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
 void Graphu64_InterpolateQuaternionArc(void *a, f32 b, void *c, void *d) { (void)a; (void)b; (void)c; (void)d; }
 s32 Graphu64_NextRandom(void) { return 0; }
-void n64c_anim_token_bone(void) {}
-void n64c_anim_token_initial_position(void) {}
-void n64c_anim_token_initial_rotation(void) {}
-void n64c_anim_token_rotation(void) {}
-void n64c_anim_token_translation(void) {}
+void native_anim_token_bone(void) {}
+void native_anim_token_initial_position(void) {}
+void native_anim_token_initial_rotation(void) {}
+void native_anim_token_rotation(void) {}
+void native_anim_token_translation(void) {}
 u32 n64c_f32_to_u32(f32 value) { return (u32)(s32)value; }
 s32 g_gameFrameCounter;
 f32 g_boneTwistImpulseCurve[16];

@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* n64compat_glue: the host frame driver and RSP task dispatch. This is the only place that ties the
  * adapters together (sched, vi, pi, cont, gfx); every function is a ledger-tracked adapter, no framework. */
-#include "../debug/n64c_prof.h"
+#include "../../code/debug/native_prof.h"
 #include "n64c_internal.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include "n64c_memory.h"
 #include "n64c_system.h"
 #include "n64c_host_fpu.h"
@@ -67,7 +67,7 @@ void osSpTaskStartGo(OSTask *t)
 s32 osDpSetNextBuffer(void *buffer, u64 size)
 {
     if (buffer && buffer == (void *)rendered_output) return 0;
-    if (n64c_diag_stop && n64c_diag_stop("rdp-buffer", 1)) { /* run-on: the buffer is dropped, the DP completes */
+    if (native_diag_stop && native_diag_stop("rdp-buffer", 1)) { /* run-on: the buffer is dropped, the DP completes */
         n64c_event_post(OS_EVENT_DP);
         return 0;
     }
@@ -83,7 +83,7 @@ void n64c_init(const N64cConfig *cfg)
     n64c_memory_close();
     n64c_vi_reset();
     n64c_pi_close();
-    n64c_cont_reset(cfg);
+    native_cont_reset(cfg);
     memset(handlers, 0, sizeof handlers);
     present_fn = NULL;
     rendered_output = NULL;
@@ -113,15 +113,15 @@ int n64c_frame_held(void)
 }
 int n64c_frame(void)
 {
-    N64C_ZONE(zr1,"game-run");
+    NATIVE_ZONE(zr1,"game-run");
     n64c_sched_run_idle();
-    N64C_ZONE_END(zr1);
-    N64C_ZONE(zvi,"vi-retrace");
+    NATIVE_ZONE_END(zr1);
+    NATIVE_ZONE(zvi,"vi-retrace");
     n64c_clock_advance_to(n64c_vi_next_retrace_time()); /* the retrace is a device event on the clock */
-    N64C_ZONE_END(zvi);
-    N64C_ZONE(zr2,"game-run");
+    NATIVE_ZONE_END(zvi);
+    NATIVE_ZONE(zr2,"game-run");
     n64c_sched_run_idle();
-    N64C_ZONE_END(zr2);
+    NATIVE_ZONE_END(zr2);
     if (present_fn) {
         N64C_HOST_FPU_SCOPE();
         present_fn(n64c_vi_current_fb(), present_user);

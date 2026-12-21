@@ -18,19 +18,19 @@ if [ -n "$rig_hits" ]; then
 fi
 
 # 2. No product source reads a debug switch.
-UNITS="debug/n64c_debug_boot debug/n64c_tas input/n64c_input_rig os/os_crash_hang os/os_fault_frame boot/frame_rig boot/replay_boot"
+UNITS="code/debug/native_debug_boot code/debug/native_tas code/input/native_input_rig shim/os/os_crash_hang shim/os/os_fault_frame shim/boot/frame_rig shim/boot/replay_boot"
 
 is_allowed_switch_file() {
     rel=$1
     case "$rel" in
         */tests/*|tests/*) return 0 ;;
         */debug_boot.c|*/debug_boot_off.c) return 0 ;;
-        shim/debug/n64c_debug_switches.c|shim/debug/n64c_debug_switches.h) return 0 ;;
+        code/debug/native_debug_switches.c|code/debug/native_debug_switches.h) return 0 ;;
         shim/boot/trace.c|shim/boot/runon.c) return 0 ;;
     esac
     for u in $UNITS; do
         case "$rel" in
-            "shim/$u.c"|"shim/${u}_off.c") return 0 ;;
+            "$u.c"|"${u}_off.c") return 0 ;;
         esac
     done
     return 1
@@ -67,9 +67,9 @@ END {
 # 4. Product files hold no rig code.
 for rel in \
     shim/mixer/release_audio_runtime.c shim/mixer/mixer_reverb.c shim/mixer/mixer_reverb.h \
-    shim/input/n64c_input.c shim/input/n64c_input_native.c \
-    shim/assets/ui_archive_host.c; do
-    if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|N64cDebugKeyScript|now_ms\(' "$ROOT/$rel"; then
+    code/input/native_input.c code/input/native_input_native.c \
+    code/assets/ui_archive_host.c; do
+    if grep -Eq 'N64cDebugReleaseAudio|TAP_LEAD_MS|dry_capture|mute_output|fopen\(|NativeDebugKeyScript|now_ms\(' "$ROOT/$rel"; then
         echo "FAIL: $rel holds banned rig token" >&2
         exit 1
     fi
@@ -89,11 +89,11 @@ done
 
 # 5. Each debug unit has both real and _off stand-in, and CMake references them.
 for u in $UNITS; do
-    [ -f "$ROOT/shim/$u.c" ] || { echo "FAIL: missing shim/$u.c" >&2; exit 1; }
-    [ -f "$ROOT/shim/${u}_off.c" ] || { echo "FAIL: missing shim/${u}_off.c" >&2; exit 1; }
+    [ -f "$ROOT/$u.c" ] || { echo "FAIL: missing $u.c" >&2; exit 1; }
+    [ -f "$ROOT/${u}_off.c" ] || { echo "FAIL: missing ${u}_off.c" >&2; exit 1; }
     case "$u" in
-        boot/*) ;;
-        *) grep -Fq "$u" "$ROOT/shim/cmake/n64compat.cmake" || { echo "FAIL: n64compat.cmake missing $u" >&2; exit 1; } ;;
+        shim/boot/*) ;;
+        *) grep -Fq "${u#*/}" "$ROOT/shim/cmake/n64compat.cmake" || { echo "FAIL: n64compat.cmake missing $u" >&2; exit 1; } ;;
     esac
 done
 grep -Fq "RAGE_DEBUG_SWITCHES" "$ROOT/shim/cmake/n64compat.cmake"

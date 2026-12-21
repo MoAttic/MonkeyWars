@@ -83,7 +83,7 @@ fi
 
 # 3. Compile instrumented fixture and verify hit census runs cleanly.
 cat > "$tmp/game.c" <<'EOF'
-extern void n64c_trace_event(const char *) __attribute__((weak));
+extern void native_trace_event(const char *) __attribute__((weak));
 void alpha(void) {}
 void beta(void) { alpha(); }
 void gamma_fn(void) {}
@@ -94,7 +94,7 @@ void native_api(void) {}
 void never_shim(void) {}
 volatile int take_shim;
 int real_main(void) {
-    n64c_trace_event("first thread start");
+    native_trace_event("first thread start");
     host_shim();
     host_shim();
     native_api();
@@ -108,19 +108,19 @@ EOF
 
 cat > "$tmp/driver.c" <<'EOF'
 extern void native_trace_init(void);
-extern void n64c_trace_summary(void);
+extern void native_trace_summary(void);
 extern int real_main(void);
 int main(void) {
     native_trace_init();
     int r = real_main();
-    n64c_trace_summary();
+    native_trace_summary();
     return r;
 }
 EOF
 
 "$CC" $ARCH -finstrument-functions -I"$ROOT" -I"$SHIM_DIR" -c "$tmp/game.c" -o "$tmp/game.o"
 "$CC" $ARCH -I"$ROOT" -I"$SHIM_DIR" -c "$ROOT/trace.c" -o "$tmp/trace.o"
-"$CC" $ARCH -DRAGE_DEBUG_SWITCHES=1 -I"$ROOT" -I"$SHIM_DIR" -c "$SHIM_DIR/debug/n64c_debug_switches.c" -o "$tmp/sw.o"
+"$CC" $ARCH -DRAGE_DEBUG_SWITCHES=1 -I"$ROOT" -I"$SHIM_DIR" -c "$SHIM_DIR/../code/debug/native_debug_switches.c" -o "$tmp/sw.o"
 "$CC" $ARCH -I"$ROOT" -I"$SHIM_DIR" -c "$table" -o "$tmp/table.o"
 "$CC" $ARCH -I"$ROOT" -I"$SHIM_DIR" -c "$ROOT/test_clock_stub.c" -o "$tmp/clock.o"
 "$CC" $ARCH -I"$ROOT" -c "$tmp/driver.c" -o "$tmp/driver.o"

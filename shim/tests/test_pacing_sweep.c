@@ -95,9 +95,9 @@ static uint64_t run_clock(uint32_t hz,double *time_out)
     while (now<end) {
         now+=(uint64_t)plan.period_ns;
         if (now>end) now=end;
-        const N64cLoopStep step=n64c_loop_clock_advance(&clock,now,N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step=n64c_loop_clock_advance(&clock,now,NATIVE_SIM_MAX_STEPS_DEFAULT);
         const double time=(double)clock.tick.ticks+step.alpha;
-        if (step.steps>N64C_SIM_MAX_STEPS_DEFAULT || step.dropped_ns || time+1e-9<prior_time) {
+        if (step.steps>NATIVE_SIM_MAX_STEPS_DEFAULT || step.dropped_ns || time+1e-9<prior_time) {
             fprintf(stderr,"FAIL: the tick clock stepped %u, dropped %" PRIu64 " ns or went back at %u Hz\n",step.steps,
                     step.dropped_ns,hz);
             exit(3);

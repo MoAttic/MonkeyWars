@@ -24,7 +24,7 @@ long long n64c_boot_missing(const char *symbol)
     fflush(stderr);
     _Exit(78);
 }
-void n64c_boot_run_ended(void) {}
+void native_boot_run_ended(void) {}
 
 #define K0 ((uintptr_t)0x80000000u)
 #define K1 ((uintptr_t)0xA0000000u)

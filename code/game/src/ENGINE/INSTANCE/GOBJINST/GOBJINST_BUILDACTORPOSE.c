@@ -149,11 +149,11 @@ static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
-    if (!n64c_anim_token_bone(token, (unsigned int)i, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)i, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        const float *initial = n64c_anim_token_initial_position(token, (unsigned int)i);
+        const float *initial = native_anim_token_initial_position(token, (unsigned int)i);
 
         if (initial != 0) {
             out->x = initial[0];
@@ -161,8 +161,8 @@ static inline void trackPos(AnimInfo *t, s32 i, CVector3 *out) {
             out->z = initial[2];
         }
     } else {
-        const float *a = n64c_anim_token_translation(token, translation, (unsigned int)t->translationFirst);
-        const float *b = n64c_anim_token_translation(token, translation, (unsigned int)t->translationNext);
+        const float *a = native_anim_token_translation(token, translation, (unsigned int)t->translationFirst);
+        const float *b = native_anim_token_translation(token, translation, (unsigned int)t->translationNext);
 
         if (a == 0 || b == 0) {
             return;
@@ -181,11 +181,11 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
     out->y = 0.0f;
     out->z = 0.0f;
     out->w = 1.0f;
-    if (!n64c_anim_token_bone(token, (unsigned int)i, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)i, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = n64c_anim_token_initial_rotation(token, (unsigned int)i);
+        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)i);
 
         if (initial != 0) {
             out->x = initial[0] * (1.0f / 32767.0f);
@@ -194,8 +194,8 @@ static inline void trackRot(AnimInfo *t, s32 i, CQuatern *out, s32 slerp) {
             out->w = initial[3] * (1.0f / 32767.0f);
         }
     } else {
-        const float *a = n64c_anim_token_rotation(token, rotation, (unsigned int)t->rotationFirst);
-        const float *b = n64c_anim_token_rotation(token, rotation, (unsigned int)t->rotationNext);
+        const float *a = native_anim_token_rotation(token, rotation, (unsigned int)t->rotationFirst);
+        const float *b = native_anim_token_rotation(token, rotation, (unsigned int)t->rotationNext);
 
         if (a == 0 || b == 0) {
             return;

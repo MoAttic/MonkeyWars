@@ -28,10 +28,10 @@
 #include "sys/n64/mods.h"
 #include "sys/n64/native_json.h"
 #include <ctype.h>
-#include "input/n64c_control_labels.h"
-#include "input/n64c_assign.h"
+#include "input/native_control_labels.h"
+#include "input/native_assign.h"
 #include "ui/steel_caps.h"
-#include "input/n64c_look_host.h"
+#include "input/native_look_host.h"
 #include "../game/include/PORT/NATIVE_OPTIONS.H"
 #include <stddef.h>
 #include <stdio.h>
@@ -142,10 +142,10 @@ typedef struct OptPage {
 } OptPage;
 
 
-enum { OPT_PAGE_BINDINGS = N64C_EDIT_BINDINGS_PAGE, OPT_PAGE_BINDINGS_RESET = 20013,
+enum { OPT_PAGE_BINDINGS = NATIVE_EDIT_BINDINGS_PAGE, OPT_PAGE_BINDINGS_RESET = 20013,
        OPT_PAGE_APPLY_CHANGES = 20030 };
 enum { BIND_CATEGORY, BIND_FIRST,
-       BIND_VISIBLE = N64C_BINDING_PAGE_ROWS, BIND_RESET = BIND_FIRST + BIND_VISIBLE };
+       BIND_VISIBLE = NATIVE_BINDING_PAGE_ROWS, BIND_RESET = BIND_FIRST + BIND_VISIBLE };
 /* Trials, Arcade Mode, and Main Menu Options are sized like the main menu: its panel width, row width and row slot. */
 enum { BIND_STATUS_ID = 3200, CONFIRM_YES = 986, CONFIRM_NO = 987, CONFIRM_ARCHIVE = 33 };
 /* What a confirmation page answered: YES, NO, or B (the question is put away and nothing is chosen). */
@@ -1966,19 +1966,19 @@ static const char *const k_binding_categories[] = {
 };
 
 static struct {
-    N64cBinds binds;
+    NativeBinds binds;
     AssignView view;
     unsigned devices;
     int player, layout, has_kbm, is_pad, slot, category, count, action, capturing, asking;
     int capture_slot, capture_other_slot;
     int actions[BIND_VISIBLE];
-    int cell_slot[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE];
+    int cell_slot[BIND_VISIBLE][NATIVE_SLOTS_PER_DEVICE];
     ControlEdit edit;
     char pad_id[ASSIGNVIEW_ID];
-    char labels[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE][32];
-    SteelCap caps[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE]; /* the steel cap each cell draws in place of its words */
-    unsigned char cap_ok[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE];
-    unsigned char bound[BIND_VISIBLE][N64C_SLOTS_PER_DEVICE]; /* the cell holds an input: it offers the [X] */
+    char labels[BIND_VISIBLE][NATIVE_SLOTS_PER_DEVICE][32];
+    SteelCap caps[BIND_VISIBLE][NATIVE_SLOTS_PER_DEVICE]; /* the steel cap each cell draws in place of its words */
+    unsigned char cap_ok[BIND_VISIBLE][NATIVE_SLOTS_PER_DEVICE];
+    unsigned char bound[BIND_VISIBLE][NATIVE_SLOTS_PER_DEVICE]; /* the cell holds an input: it offers the [X] */
     /* The pointer: the row index and column it is over (-1 for none). The layout bindings_draw placed, in the row's
      * own units: the two columns' left edges, their width, the row's width and the width of the [X]. */
     int hover_row, hover_col;
@@ -2033,7 +2033,7 @@ static int bindings_font_text(char *out, size_t cap, const char *in)
     return printable && !*in;
 }
 
-static void bindings_label(const N64cBind *bind, char out[32])
+static void bindings_label(const NativeBind *bind, char out[32])
 {
     static const struct { const char *raw, *name; } names[] = {
         {"LEFT", "LEFT ARROW"}, {"RIGHT", "RIGHT ARROW"}, {"UP", "UP ARROW"}, {"DOWN", "DOWN ARROW"},
@@ -2049,18 +2049,18 @@ static void bindings_label(const N64cBind *bind, char out[32])
     char raw[96], label[96];
     const char *name = label;
     size_t i;
-    if (bind->kind == N64C_BIND_NONE) {
+    if (bind->kind == NATIVE_BIND_NONE) {
         strcpy(out, "NONE");
         return;
     }
-    if (bind->kind == N64C_BIND_MOUSE_LOOK) {
+    if (bind->kind == NATIVE_BIND_MOUSE_LOOK) {
         const char *direction = bind->code == 0 ? (bind->dir > 0 ? "RIGHT" : "LEFT")
                                                : (bind->dir > 0 ? "DOWN" : "UP");
         snprintf(out, 32, "MOUSE %s", direction);
         return;
     }
     In_NativeBindingMenuLabel(bind, raw, sizeof raw);
-    if (bind->kind == N64C_BIND_KEY) {
+    if (bind->kind == NATIVE_BIND_KEY) {
         if (!strcmp(raw, "`")) {
             strcpy(label, raw);
         } else if (!bindings_font_text(label, sizeof label, raw) || !label[0] || !strcmp(label, "KEY ?")) {
@@ -2075,7 +2075,7 @@ static void bindings_label(const N64cBind *bind, char out[32])
             name = names[i].name;
             break;
         }
-    if (strlen(name) >= 32 && bind->kind == N64C_BIND_KEY)
+    if (strlen(name) >= 32 && bind->kind == NATIVE_BIND_KEY)
         snprintf(out, 32, "KEY %d", bind->code);
     else
         snprintf(out, 32, "%.31s", name);
@@ -2100,7 +2100,7 @@ static void bindings_error(const char *error)
 
 static int bindings_player_plugged_in(const AssignView *view, int player)
 {
-    if (!view || player < 0 || player >= N64C_PLAYERS) return 0;
+    if (!view || player < 0 || player >= NATIVE_PLAYERS) return 0;
     for (int i = 0; i < view->count; ++i)
         if (view->row[i].player == player + 1) return 1;
     return 0;
@@ -2114,9 +2114,9 @@ static int bindings_tab_enabled(int tab)
 static int bindings_first_plugged_player(int preferred)
 {
     assign_read(&s_bindings.view);
-    if (preferred >= 0 && preferred < N64C_PLAYERS && bindings_player_plugged_in(&s_bindings.view, preferred))
+    if (preferred >= 0 && preferred < NATIVE_PLAYERS && bindings_player_plugged_in(&s_bindings.view, preferred))
         return preferred;
-    for (int p = 0; p < N64C_PLAYERS; ++p)
+    for (int p = 0; p < NATIVE_PLAYERS; ++p)
         if (bindings_player_plugged_in(&s_bindings.view, p)) return p;
     return 0;
 }
@@ -2140,25 +2140,25 @@ static void bindings_sync_player_devices(void)
     s_bindings.is_pad = s_bindings.pad_id[0] != 0;
 }
 
-static void bindings_kbm_cells(const N64cPlayerBinds *effective, int action, int out_slots[N64C_SLOTS_PER_DEVICE])
+static void bindings_kbm_cells(const NativePlayerBinds *effective, int action, int out_slots[NATIVE_SLOTS_PER_DEVICE])
 {
     static const int k_kbm_order[4] = {
-        N64C_DEV_KEYBOARD * N64C_SLOTS_PER_DEVICE + 0,
-        N64C_DEV_MOUSE * N64C_SLOTS_PER_DEVICE + 0,
-        N64C_DEV_KEYBOARD * N64C_SLOTS_PER_DEVICE + 1,
-        N64C_DEV_MOUSE * N64C_SLOTS_PER_DEVICE + 1,
+        NATIVE_DEV_KEYBOARD * NATIVE_SLOTS_PER_DEVICE + 0,
+        NATIVE_DEV_MOUSE * NATIVE_SLOTS_PER_DEVICE + 0,
+        NATIVE_DEV_KEYBOARD * NATIVE_SLOTS_PER_DEVICE + 1,
+        NATIVE_DEV_MOUSE * NATIVE_SLOTS_PER_DEVICE + 1,
     };
     int count = 0;
-    for (int i = 0; i < 4 && count < N64C_SLOTS_PER_DEVICE; ++i) {
+    for (int i = 0; i < 4 && count < NATIVE_SLOTS_PER_DEVICE; ++i) {
         const int s = k_kbm_order[i];
-        if (effective->slot[action][s].kind != N64C_BIND_NONE) out_slots[count++] = s;
+        if (effective->slot[action][s].kind != NATIVE_BIND_NONE) out_slots[count++] = s;
     }
-    for (int i = 0; i < 4 && count < N64C_SLOTS_PER_DEVICE; ++i) {
+    for (int i = 0; i < 4 && count < NATIVE_SLOTS_PER_DEVICE; ++i) {
         const int s = k_kbm_order[i];
         if (count == 1 && out_slots[0] == s) continue;
-        if (effective->slot[action][s].kind == N64C_BIND_NONE) out_slots[count++] = s;
+        if (effective->slot[action][s].kind == NATIVE_BIND_NONE) out_slots[count++] = s;
     }
-    while (count < N64C_SLOTS_PER_DEVICE) {
+    while (count < NATIVE_SLOTS_PER_DEVICE) {
         const int fallback = count == 0 ? k_kbm_order[0] : k_kbm_order[2];
         out_slots[count++] = fallback;
     }
@@ -2176,7 +2176,7 @@ static int bindings_focused_slot(void)
     const int idx = bindings_row_index_for_action(s_bindings.action);
     const int col = s_bindings.slot & 1;
     if (idx >= 0) return s_bindings.cell_slot[idx][col];
-    return (s_bindings.is_pad ? N64C_DEV_GAMEPAD : N64C_DEV_KEYBOARD) * N64C_SLOTS_PER_DEVICE + col;
+    return (s_bindings.is_pad ? NATIVE_DEV_GAMEPAD : NATIVE_DEV_KEYBOARD) * NATIVE_SLOTS_PER_DEVICE + col;
 }
 
 static int bindings_other_slot(void)
@@ -2184,14 +2184,14 @@ static int bindings_other_slot(void)
     const int idx = bindings_row_index_for_action(s_bindings.action);
     const int col = (s_bindings.slot & 1) ^ 1;
     if (idx >= 0) return s_bindings.cell_slot[idx][col];
-    return (s_bindings.is_pad ? N64C_DEV_GAMEPAD : N64C_DEV_KEYBOARD) * N64C_SLOTS_PER_DEVICE + col;
+    return (s_bindings.is_pad ? NATIVE_DEV_GAMEPAD : NATIVE_DEV_KEYBOARD) * NATIVE_SLOTS_PER_DEVICE + col;
 }
 
 static int bindings_category_count(int layout, int category)
 {
     int count = 0;
-    for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
-        if (n64c_binding_category(layout, action) == category &&
+    for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
+        if (native_binding_category(layout, action) == category &&
             binding_action_label(layout, action))
             ++count;
     return count;
@@ -2236,7 +2236,7 @@ static void bindings_countdown_text(char out[16])
 static int bindings_clear_mark_row(void)
 {
     const int i = s_bindings.hover_row, col = s_bindings.hover_col;
-    if (i < 0 || i >= s_bindings.count || col < 0 || col >= N64C_SLOTS_PER_DEVICE) return -1;
+    if (i < 0 || i >= s_bindings.count || col < 0 || col >= NATIVE_SLOTS_PER_DEVICE) return -1;
     if (s_bindings.capturing || s_bindings.asking || !menu_pointer_cursor_visible()) return -1;
     return s_bindings.bound[i][col] ? i : -1;
 }
@@ -2257,7 +2257,7 @@ static int bindings_cell_at(int index, int x, int *on_clear)
 {
     *on_clear = 0;
     if (index < 0 || index >= s_bindings.count || s_bindings.cell_w <= 0) return -1;
-    for (int col = 0; col < N64C_SLOTS_PER_DEVICE; ++col) {
+    for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
         const int left = col == 0 ? s_bindings.prim_x : s_bindings.sec_x;
         if (x < left || x >= left + s_bindings.cell_w) continue;
         *on_clear = s_bindings.bound[index][col] && x >= left + s_bindings.cell_w - s_bindings.clear_w;
@@ -2272,7 +2272,7 @@ static void bindings_draw(OptLive *live)
     if (!panel) abort();
     const int panel_w = panel->w;
     const int is_pad = s_bindings.is_pad;
-    const int pad_primary = N64C_DEV_GAMEPAD * N64C_SLOTS_PER_DEVICE;
+    const int pad_primary = NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE;
 
     /* Centered < CATEGORY > selector row directly underneath < PLAYER N >. */
     OptNode *cat_row = find(opt_child(&live->root->node), OPT_ROW_ID + BIND_CATEGORY);
@@ -2285,17 +2285,17 @@ static void bindings_draw(OptLive *live)
     }
 
     /* Effective bindings and in-scheme conflict checks for the focused player's active scheme. */
-    N64cPlayerBinds effective;
-    N64cPadMap pad_map;
+    NativePlayerBinds effective;
+    NativePadMap pad_map;
     memset(&effective, 0, sizeof effective);
     if (is_pad) {
-        n64c_binds_compose_pad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
+        native_binds_compose_pad(&s_bindings.binds, s_bindings.pad_id, s_bindings.player, s_bindings.layout, &effective);
         binding_hide_inactive(&effective, s_bindings.layout);
-        for (int a = 0; a < N64C_ALL_ACT_COUNT; ++a)
-            for (int s = 0; s < N64C_SLOTS_PER_DEVICE; ++s)
+        for (int a = 0; a < NATIVE_ALL_ACT_COUNT; ++a)
+            for (int s = 0; s < NATIVE_SLOTS_PER_DEVICE; ++s)
                 pad_map.slot[a][s] = effective.slot[a][pad_primary + s];
     } else if (s_bindings.has_kbm) {
-        n64c_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
+        native_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
         binding_hide_inactive(&effective, s_bindings.layout);
     }
 
@@ -2330,24 +2330,24 @@ static void bindings_draw(OptLive *live)
         } else {
             bindings_kbm_cells(&effective, action, s_bindings.cell_slot[i]);
         }
-        for (int col = 0; col < N64C_SLOTS_PER_DEVICE; ++col) {
+        for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
             const int slot = s_bindings.cell_slot[i][col];
-            const N64cBind *bind = &effective.slot[action][slot];
+            const NativeBind *bind = &effective.slot[action][slot];
             if (s_bindings.asking && s_bindings.edit.kind == CONTROL_BIND &&
                 s_bindings.edit.action == action && s_bindings.edit.slot == slot)
                 bind = &s_bindings.edit.bind;
             char raw[32];
             bindings_label(bind, raw);
             const int conflict = is_pad
-                ? n64c_binds_pad_conflict(&pad_map, action, col, NULL)
-                : n64c_binds_kbm_conflict(&effective, action, slot, NULL);
+                ? native_binds_pad_conflict(&pad_map, action, col, NULL)
+                : native_binds_kbm_conflict(&effective, action, slot, NULL);
             char *label = s_bindings.labels[i][col];
             if (conflict) snprintf(label, 32, "! %.29s", raw);
             else snprintf(label, 32, "%.31s", raw);
             s_bindings.cap_ok[i][col] = !conflict && steel_cap_for_bind(
                 is_pad ? input_player_family(s_bindings.player) : INPUT_FAMILY_KBM, bind,
                 &s_bindings.caps[i][col]) >= 0;
-            s_bindings.bound[i][col] = effective.slot[action][slot].kind != N64C_BIND_NONE;
+            s_bindings.bound[i][col] = effective.slot[action][slot].kind != NATIVE_BIND_NONE;
             const int is_cap_cell = s_bindings.capturing && action == s_bindings.action && col == focused_col;
             const char *text = is_cap_cell ? countdown : label;
             OptText *cell = bindings_text(live, col == 0 ? OPT_VALUE_ID + BIND_FIRST + i : BIND_SECOND_ID + i);
@@ -2408,9 +2408,9 @@ static void bindings_draw(OptLive *live)
         OptNode *name_row = row->kind == KIND_ELEMENT ? row : opt_child(row);
         s_bindings.row_w = row->w;
         bindings_cell(caption_of(name_row), binding_action_label(s_bindings.layout, action), act_x, act_w);
-        for (int col = 0; col < N64C_SLOTS_PER_DEVICE; ++col) {
+        for (int col = 0; col < NATIVE_SLOTS_PER_DEVICE; ++col) {
             const int slot = s_bindings.cell_slot[i][col];
-            const int device = n64c_bind_slot_device(slot);
+            const int device = native_bind_slot_device(slot);
             const int enabled = (s_bindings.devices & (1u << device)) != 0;
             OptText *cell = bindings_text(live, col == 0 ? OPT_VALUE_ID + BIND_FIRST + i : BIND_SECOND_ID + i);
             cell->node.alpha = enabled && col == focused_col ? 255 : 180;
@@ -2447,7 +2447,7 @@ static void bindings_create(OptLive *live)
     s_bindings.hover_row = s_bindings.hover_col = -1;
     s_bindings.player = bindings_first_plugged_player(NativeControlOptions_SelectedPlayer());
     NativeControlOptions_SetSelectedPlayer(s_bindings.player);
-    s_bindings.layout = n64c_look_current_scheme(s_bindings.player);
+    s_bindings.layout = native_look_current_scheme(s_bindings.player);
     s_bindings.devices = In_NativeBindingMenuNow(&s_bindings.binds);
     bindings_sync_player_devices();
     In_NativeBindingMenuView(true);
@@ -2469,7 +2469,7 @@ static void bindings_player_changed(OptLive *live, int player)
     s_bindings.slot = 0;
     s_bindings.hover_row = s_bindings.hover_col = -1;
     NativeControlOptions_SetSelectedPlayer(player);
-    s_bindings.layout = n64c_look_current_scheme(s_bindings.player);
+    s_bindings.layout = native_look_current_scheme(s_bindings.player);
     bindings_sync_player_devices();
     In_NativeControlPulse(s_bindings.player + 1);
     bindings_error("");
@@ -2717,7 +2717,7 @@ static void trial_input_nodes(const OptPage *page, OptLive *live, OptRoot *root,
     }
 }
 
-static void bindings_ask_slot(int kind, int slot, int has_replace, int replace_slot, N64cBind bind)
+static void bindings_ask_slot(int kind, int slot, int has_replace, int replace_slot, NativeBind bind)
 {
     s_bindings.edit = (ControlEdit){
         .kind = kind, .player = s_bindings.player, .action = s_bindings.action,
@@ -2731,34 +2731,34 @@ static void bindings_ask_slot(int kind, int slot, int has_replace, int replace_s
     s_bindings.asking = 1;
 }
 
-static void bindings_ask(int kind, N64cBind bind)
+static void bindings_ask(int kind, NativeBind bind)
 {
     bindings_ask_slot(kind, bindings_focused_slot(), 0, 0, bind);
 }
 
-static int bindings_capture_target_slot(const N64cBind *bind, int *out_has_replace, int *out_replace_slot)
+static int bindings_capture_target_slot(const NativeBind *bind, int *out_has_replace, int *out_replace_slot)
 {
     *out_has_replace = 0;
     *out_replace_slot = 0;
     if (s_bindings.is_pad) return s_bindings.capture_slot;
-    const int new_dev = (bind->kind == N64C_BIND_MOUSE_BUTTON || bind->kind == N64C_BIND_MOUSE_LOOK)
-                            ? N64C_DEV_MOUSE
-                            : N64C_DEV_KEYBOARD;
+    const int new_dev = (bind->kind == NATIVE_BIND_MOUSE_BUTTON || bind->kind == NATIVE_BIND_MOUSE_LOOK)
+                            ? NATIVE_DEV_MOUSE
+                            : NATIVE_DEV_KEYBOARD;
     const int old_slot = s_bindings.capture_slot;
-    if (n64c_bind_slot_device(old_slot) == new_dev) return old_slot;
-    N64cPlayerBinds effective;
-    n64c_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
-    const int first = new_dev * N64C_SLOTS_PER_DEVICE;
+    if (native_bind_slot_device(old_slot) == new_dev) return old_slot;
+    NativePlayerBinds effective;
+    native_binds_player_effective(&s_bindings.binds, 0, s_bindings.layout, &effective);
+    const int first = new_dev * NATIVE_SLOTS_PER_DEVICE;
     int chosen = -1;
-    for (int s = first; s < first + N64C_SLOTS_PER_DEVICE; ++s) {
+    for (int s = first; s < first + NATIVE_SLOTS_PER_DEVICE; ++s) {
         if (s == s_bindings.capture_other_slot) continue;
-        if (effective.slot[s_bindings.action][s].kind == N64C_BIND_NONE) {
+        if (effective.slot[s_bindings.action][s].kind == NATIVE_BIND_NONE) {
             chosen = s;
             break;
         }
     }
     if (chosen < 0) {
-        for (int s = first; s < first + N64C_SLOTS_PER_DEVICE; ++s)
+        for (int s = first; s < first + NATIVE_SLOTS_PER_DEVICE; ++s)
             if (s != s_bindings.capture_other_slot) {
                 chosen = s;
                 break;
@@ -2785,7 +2785,7 @@ static void bindings_select(int row)
 static void bindings_frame(OptLive *live)
 {
     char error[sizeof s_bindings.status] = "";
-    N64cBind bind;
+    NativeBind bind;
     const int clear = In_NativeBindingMenuTakeClear();
     bindings_sync_player_devices();
     if (!bindings_has_device() || !s_bindings.count) {
@@ -2796,7 +2796,7 @@ static void bindings_frame(OptLive *live)
         s_bindings.player = bindings_first_plugged_player(s_bindings.player);
         s_bindings.slot = 0;
         NativeControlOptions_SetSelectedPlayer(s_bindings.player);
-        s_bindings.layout = n64c_look_current_scheme(s_bindings.player);
+        s_bindings.layout = native_look_current_scheme(s_bindings.player);
         bindings_sync_player_devices();
         bindings_category();
         show_section(&live->sections, s_bindings.player);
@@ -2814,7 +2814,7 @@ static void bindings_frame(OptLive *live)
                 bindings_ask_slot(CONTROL_BIND, target_slot, has_replace, replace_slot, bind);
             } else if (polled == BINDING_CAPTURE_EXPIRED) {
                 /* Four seconds with no input clear the cell: any player's way to empty or leave a slot. */
-                bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.capture_slot, 0, 0, (N64cBind){0});
+                bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.capture_slot, 0, 0, (NativeBind){0});
             } else if (error[0]) {
                 bindings_error(error);
             }
@@ -2830,7 +2830,7 @@ static void bindings_frame(OptLive *live)
         bindings_select(row);
         if (clear && bindings_has_device() && bindings_action_at(row) >= 0) {
             bindings_error("");
-            bindings_ask(N64C_CONTROL_CLEAR, (N64cBind){0});
+            bindings_ask(N64C_CONTROL_CLEAR, (NativeBind){0});
         }
     }
     s_bindings.devices = In_NativeBindingMenuNow(&s_bindings.binds);
@@ -2890,7 +2890,7 @@ static void bindings_direction(OptLive *live, s32 event, s32 press)
         bindings_category();
         show_section(&live->sections, s_bindings.player);
     } else if (bindings_action_at(row) >= 0) {
-        s_bindings.slot = (s_bindings.slot + step + N64C_SLOTS_PER_DEVICE) % N64C_SLOTS_PER_DEVICE;
+        s_bindings.slot = (s_bindings.slot + step + NATIVE_SLOTS_PER_DEVICE) % NATIVE_SLOTS_PER_DEVICE;
     } else {
         return;
     }
@@ -3625,7 +3625,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
     }
     if (col >= 0 && action == N64C_POINTER_CONFIRM && on_clear) {
         bindings_error("");
-        bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.cell_slot[index][col], 0, 0, (N64cBind){0});
+        bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.cell_slot[index][col], 0, 0, (NativeBind){0});
         bindings_draw(live);
         return 1;
     }
@@ -3636,7 +3636,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
 /* YES on the reset confirmation: only the bindings page asks it. */
 static void bindings_reset_confirmed(void)
 {
-    if (Menu_GetPreviousScreenOwner(0) == OPT_PAGE_BINDINGS) bindings_ask(CONTROL_RESET, (N64cBind){0});
+    if (Menu_GetPreviousScreenOwner(0) == OPT_PAGE_BINDINGS) bindings_ask(CONTROL_RESET, (NativeBind){0});
 }
 
 static int assign_hook_accept(const OptPage *page, OptLive *live, int row)

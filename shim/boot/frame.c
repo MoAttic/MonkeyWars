@@ -11,7 +11,7 @@
 #include "stop.h"
 #include "trace.h"
 #include "../render/native_host.h"
-#include "../input/n64c_look.h"
+#include "../../code/input/native_look.h"
 #include "ui/menu.h"
 #include "ui/screens.h"
 #include "../gfx/n64c_lights.h"
@@ -22,12 +22,12 @@
 #include "../core/n64c_memory.h"
 #include "../core/n64c_trace_hash.h"
 void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
-#include "../debug/n64c_diag.h"
-#include "../debug/n64c_tas.h"
+#include "../../code/debug/native_diag.h"
+#include "../../code/debug/native_tas.h"
 #include "../core/n64c_wake.h"
-#include "../debug/n64c_hook.h"
-#include "../debug/n64c_prof.h"
-#include "../audio/snd_sdl.h"
+#include "../../code/debug/native_hook.h"
+#include "../../code/debug/native_prof.h"
+#include "../../code/audio/snd_sdl.h"
 #include "os/n64c_host.h"
 #include <limits.h>
 #include <stdio.h>
@@ -122,7 +122,7 @@ static u32 audio_count(void)
 /* A task the native handlers refuse ends the boot; run-on (the walk's diagnostic boot) records it and drops the task. */
 static void task_stop(const char *subject,const char *message)
 {
-    if (n64c_diag_stop && n64c_diag_stop(subject,1)) return;
+    if (native_diag_stop && native_diag_stop(subject,1)) return;
     fprintf(stderr,"boot-frame: %s\n",message);
     _Exit(78);
 }
@@ -159,7 +159,7 @@ static void first_graphics(const OSTask *task)
     task_data(task, &dl_word, &data_ptr, &data_size);
     fprintf(stderr,"boot-gfx: first submit seq=%u retrace=%u data=0x%08x bytes=%u audio_before=%u\n",
             frame.submitted,n64c_vi_retrace_count(),dl_word,data_size,audio_count());
-    if (n64c_trace_event) n64c_trace_event("first graphics submission");
+    if (native_trace_event) native_trace_event("first graphics submission");
     n64c_frame_rig_first_gfx(data_ptr,data_size);
 }
 static void graphics_on_host(void *arg)
@@ -175,7 +175,7 @@ static void graphics_on_host(void *arg)
         return;
     }
     N64cDlStats stats;
-    N64C_ZONE(zg,"gfx-submit");
+    NATIVE_ZONE(zg,"gfx-submit");
     /* Every task is drawn natively: translated, its items drawn on the render target and kept for interpolation. */
     const u32 dl=dl_word;
     /* The camera culls for the picture the window shows: the target's Hor+ and Vert+ widening, kept current as it resizes. */
@@ -183,7 +183,7 @@ static void graphics_on_host(void *arg)
     n64c_native_host_target(frame.host,&target_w,&target_h);
     n64c_gu_set_cull_window(target_w,target_h);
     int commands=n64c_native_host_run_task(frame.host,&frame.memory,dl,&stats);
-    N64C_ZONE_END(zg);
+    NATIVE_ZONE_END(zg);
     if (commands<=0) {
         if (n64c_native_host_paused(frame.host)) return;
         task_stop("gfx-task-refused","graphics renderer refused task");
@@ -196,7 +196,7 @@ static void graphics_on_host(void *arg)
         task_stop(subject,message);
         return;
     }
-    if (!frame.tasks && n64c_trace_event) n64c_trace_event("first graphics task");
+    if (!frame.tasks && native_trace_event) native_trace_event("first graphics task");
     frame.tasks++;
     frame.commands+=(u32)commands;
     for (int op=0;op<256;op++) __atomic_fetch_add(&frame.ops[op],stats.by_op[op],__ATOMIC_RELAXED);
@@ -462,17 +462,17 @@ static void present(void *fb,void *user)
     (void)user;
     frame.presented=fb;
     u32 physical=fb ? n64c_memory_physical(fb) : 0;
-    N64C_ZONE(zp,"present");
+    NATIVE_ZONE(zp,"present");
     menu_update();
     if (!live_running && !poll_events()) frame.closed=1;
     /* Decide which picture to swap after all tasks and the VI latch have been observed. */
     if (!(live_running && unlock.on) && !flip_vi(physical)) frame.closed=1;
-    N64C_ZONE_END(zp);
+    NATIVE_ZONE_END(zp);
     /* Only new, successfully rendered work across a frame boundary proves
      * progress. An idle VI repaint must not conceal a blocked game thread. */
     if (!frame.closed && frame.tasks!=frame.progress_tasks) {
         frame.progress_tasks=frame.tasks;
-        if (n64c_diag_rendered_frame) n64c_diag_rendered_frame();
+        if (native_diag_rendered_frame) native_diag_rendered_frame();
     }
     if (fb && frame.tasks && !frame.shown++)
         fprintf(stderr,"boot-step: first presentation retrace=%u surface=0x%08x tasks=%u\n",
@@ -489,7 +489,7 @@ static void show_stop(const char *symbol)
     n64c_frame_rig_view(1);
     n64c_native_host_stop_text(frame.host,text);
     fprintf(stderr,"boot-step: stop shown: %s\n",symbol ? symbol : "?");
-    if (n64c_trace_summary) n64c_trace_summary();
+    if (native_trace_summary) native_trace_summary();
     fflush(stderr);
 }
 /* Live stop hook. The window belongs to the host thread: a stop on a guest thread parks that thread and the
@@ -1155,8 +1155,8 @@ static int flip_interpolated(float alpha)
     const int measure=!present_now.vsync;
     const long long t_draw=measure ? wall_ns() : 0;
     /* The newest mouse count turns this picture's camera now, not at the next 30 Hz tick. */
-    N64cMouseLook late;
-    (void)n64c_look_late_primary(&late,alpha);
+    NativeMouseLook late;
+    (void)native_look_late_primary(&late,alpha);
     n64c_native_host_interp_late_look(frame.host,(float)late.x,(float)late.y);
     if (!n64c_native_host_interp_draw(frame.host,alpha)) {
         unlock.live=0;
@@ -1215,9 +1215,9 @@ static int present_on_slots(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,R
     }
     const long long now=wall_ns();
     if (!ran_sim_tick && (uint64_t)pacer->render_next_ns>next_sim_ns && next_sim_ns>(uint64_t)now) {
-        N64C_ZONE(zw,"retrace-wait");
+        NATIVE_ZONE(zw,"retrace-wait");
         sleep_ns(next_sim_ns);
-        N64C_ZONE_END(zw);
+        NATIVE_ZONE_END(zw);
         return 0;
     }
     /* A draw that ran past its slot is shown when it is done, and its alpha counts from that actual time (under VRR the
@@ -1254,9 +1254,9 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
         const uint64_t now=(uint64_t)wall_ns();
         if (!ran_sim_tick && (unlock.final_shown ||
                               (unlock.drawn && unlock.cost_ns>0 && now+(uint64_t)unlock.cost_ns>=next_sim_ns))) {
-            N64C_ZONE(zw,"retrace-wait");
+            NATIVE_ZONE(zw,"retrace-wait");
             sleep_ns(next_sim_ns);
-            N64C_ZONE_END(zw);
+            NATIVE_ZONE_END(zw);
             return 0;
         }
         const uint64_t ahead_ns=now>sim->last_ns ? now-sim->last_ns : 0;
@@ -1302,14 +1302,14 @@ static int present_decoupled(const N64cLoopClock *sim,u32 pace,int ran_sim_tick,
         const long long now=wall_ns();
         if (now<target) {
             if (!ran_sim_tick && (uint64_t)target>next_sim_ns && next_sim_ns>(uint64_t)now) {
-                N64C_ZONE(zw,"retrace-wait");
+                NATIVE_ZONE(zw,"retrace-wait");
                 sleep_ns(next_sim_ns);
-                N64C_ZONE_END(zw);
+                NATIVE_ZONE_END(zw);
                 return 0;
             }
-            N64C_ZONE(zw,"retrace-wait");
+            NATIVE_ZONE(zw,"retrace-wait");
             sleep_ns((uint64_t)target);
-            N64C_ZONE_END(zw);
+            NATIVE_ZONE_END(zw);
         }
     }
 
@@ -1368,7 +1368,7 @@ static void fps_report(const char *why,u32 speed)
             why,unlock.on,speed,n64c_vi_retrace_count(),wall,unlock.flips,unlock.flips/wall,
             (unsigned long long)frame.tasks,frame.tasks/wall,unlock.interpolated,audio_underruns());
 }
-void n64c_boot_run_ended(void)
+void native_boot_run_ended(void)
 {
     fps_report("ended",live_speed);
 }
@@ -1398,7 +1398,7 @@ int n64c_boot_frame_live(void)
     live_running=1;
     unlock_rate_setup();
     const u32 run_speed=speed; /* the speed a release (live input handed back) returns to */
-    unsigned gate_seen=n64c_tas_gate_epoch();
+    unsigned gate_seen=native_tas_gate_epoch();
     int held_seen=0; /* the options screen holds the guest: no poll, no VI, no clock while it is open */
     int bg_seen=0; /* app is backgrounded or GL surface is paused: hold guest, audio, and clock */
     uint64_t lifecycle_epoch=n64c_native_host_lifecycle_epoch(frame.host);
@@ -1443,7 +1443,7 @@ int n64c_boot_frame_live(void)
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
             const int held_now=menu_is_open();
-            const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
+            const u32 resume_pace=held_now ? 1 : native_tas_gate_seeking() ? 0 : speed;
             native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
         }
@@ -1464,24 +1464,24 @@ int n64c_boot_frame_live(void)
             unlock.cost_ns=0;
             render_pacer_reset(&pacer);
             const int held_now=menu_is_open();
-            const u32 resume_pace=held_now ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
+            const u32 resume_pace=held_now ? 1 : native_tas_gate_seeking() ? 0 : speed;
             native_loop_clock_reset(&sim,resume_pace,resume_ns);
             n64c_loop_clock_prime(&sim);
         }
 
         int clock_reanchored=0;
-        if (speed!=1 && n64c_tas_live_taken()) {
+        if (speed!=1 && native_tas_live_taken()) {
             fprintf(stderr,"boot-frame: live input: real time from retrace %u\n",n64c_vi_retrace_count());
             speed=live_speed=1;
             clock_reanchored=1;
         }
-        if (speed!=run_speed && n64c_tas_live_released()) {
+        if (speed!=run_speed && native_tas_live_released()) {
             fprintf(stderr,"boot-frame: live input released: speed %u from retrace %u\n",run_speed,n64c_vi_retrace_count());
             speed=live_speed=run_speed;
             clock_reanchored=1;
         }
-        if (n64c_tas_gate_epoch()!=gate_seen) { /* held or released: pace from here, not from the time spent held */
-            gate_seen=n64c_tas_gate_epoch();
+        if (native_tas_gate_epoch()!=gate_seen) { /* held or released: pace from here, not from the time spent held */
+            gate_seen=native_tas_gate_epoch();
             clock_reanchored=1;
         }
         const int held=menu_is_open();
@@ -1489,7 +1489,7 @@ int n64c_boot_frame_live(void)
             held_seen=held;
             clock_reanchored=1;
         }
-        const u32 pace=held ? 1 : n64c_tas_gate_seeking() ? 0 : speed;
+        const u32 pace=held ? 1 : native_tas_gate_seeking() ? 0 : speed;
         if (clock_reanchored || pace!=sim.speed) {
             native_loop_clock_reset(&sim,pace,(uint64_t)wall_ns());
             n64c_loop_clock_prime(&sim);
@@ -1498,7 +1498,7 @@ int n64c_boot_frame_live(void)
 
         /* Advance the monotonic fixed-timestep simulation clock (0..N ticks due). */
         const uint64_t now_ns=(uint64_t)wall_ns();
-        const N64cLoopStep step=n64c_loop_clock_advance(&sim,now_ns,N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step=n64c_loop_clock_advance(&sim,now_ns,NATIVE_SIM_MAX_STEPS_DEFAULT);
         owe_audio_ns(step.dropped_ns,pace,held);
 
         int ran_sim_tick=0;
@@ -1541,7 +1541,7 @@ int n64c_boot_frame_live(void)
             n64c_frame_rig_interval();
             const u32 tasks_before=frame.tasks;
             if (unlock.on) n64c_native_host_group_begin(frame.host);
-            N64C_ZONE(zf,"frame");
+            NATIVE_ZONE(zf,"frame");
             const int alive=run_guest_tick(held);
             if (alive<0) { n64c_sched_trace(NULL,NULL);return 0; }
             if (!held) {
@@ -1550,9 +1550,9 @@ int n64c_boot_frame_live(void)
                 n64c_trace_hash_line(&live_oracle.game,mark);
             }
             telemetry_frame_done(); /* a frame completed, held or played: the hang watchdog's beat */
-            N64C_ZONE_END(zf);
-            N64C_FRAME_MARK();
-            if (sim_n%60==0) N64C_PROFILE_MEMORY();
+            NATIVE_ZONE_END(zf);
+            NATIVE_FRAME_MARK();
+            if (sim_n%60==0) NATIVE_PROFILE_MEMORY();
             const uint64_t tick_now=sim.tick.ticks-(uint64_t)(step.steps-1-s);
             if (unlock.on) unlock_commit(sim_n,tick_now);
             if (frame.tasks!=tasks_before) burst_live_gpu=1; /* a task is drawn when it runs */
@@ -1565,9 +1565,9 @@ int n64c_boot_frame_live(void)
                 fprintf(stderr,"boot-frame: no live original threads at retrace %u\n",n64c_vi_retrace_count());
                 return 0;
             }
-            N64C_ZONE(zv,"view-write");
+            NATIVE_ZONE(zv,"view-write");
             n64c_frame_rig_view(0);
-            N64C_ZONE_END(zv);
+            NATIVE_ZONE_END(zv);
             if (sim_n%600==0) {
                 fps_report("running",speed);
                 fprintf(stderr,"boot-step: retrace=%u tasks=%u audio=%u commands=%llu\n",n64c_vi_retrace_count(),
@@ -1609,9 +1609,9 @@ int n64c_boot_frame_live(void)
             const uint64_t wait_ns=n64c_loop_clock_next_ns(&sim);
             const uint64_t due_ns=sim.last_ns+wait_ns;
             if (wait_ns>0 && due_ns>(uint64_t)wall_ns()) {
-                N64C_ZONE(zw,"retrace-wait");
+                NATIVE_ZONE(zw,"retrace-wait");
                 sleep_ns(due_ns);
-                N64C_ZONE_END(zw);
+                NATIVE_ZONE_END(zw);
             }
         }
     }

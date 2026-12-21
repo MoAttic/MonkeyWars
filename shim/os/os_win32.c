@@ -25,7 +25,7 @@
 #include "win_space.h"
 #include "stack_place.h"
 #include "../core/n64c_memory.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include <fcntl.h>
 #include <io.h>
 #include <stdio.h>

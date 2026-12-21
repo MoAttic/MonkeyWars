@@ -13,7 +13,7 @@ list(TRANSFORM game_units PREPEND "${PROJECT_BINARY_DIR}/decomp/src/")
 list(TRANSFORM game_units APPEND ".o")
 set_source_files_properties(${game_units} PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
 add_executable(test_trials_whoosh test_trials_whoosh.c ${game_units})
-target_include_directories(test_trials_whoosh PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/shim/boot")
+target_include_directories(test_trials_whoosh PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/shim/boot")
 target_compile_options(test_trials_whoosh PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_options(test_trials_whoosh PRIVATE "LINKER:--gc-sections")

@@ -22,10 +22,10 @@ It holds no game facts: a port owns those in its own repository and hands them o
 The shim is hand-written C with no third-party code. `cmake/fast3d_grey_headers.txt` lists the pinned libultraship
 headers that are never linked.
 - `core/`: scheduler, VI/PI/MMIO/memory, RNC decompression, crash handler, FPU/FPCR, and frame glue (`n64c_sched.c`, `n64c_vi.c`, `n64c_pi.c`, `n64c_memory.c`, `n64compat_glue.c`).
-- `audio/`: SDL audio backend, DMA and audio control (`n64c_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
-- `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, bindings, and look (`n64c_input.c`, `n64c_cont.c`, `n64c_cpak.c`, `n64c_pfs.c`, `n64c_binds.c`).
+- `audio/`: SDL audio backend, DMA and audio control (`native_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
+- `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, bindings, and look (`native_input.c`, `native_cont.c`, `native_cpak.c`, `native_pfs.c`, `native_binds.c`).
 - `gfx/`: display-list boundary, lights, and DL tracing (`n64c_dl.c`, `n64c_lights.c`, `n64c_particle_lights.c`, `n64c_lava_lights.c`).
-- `debug/`: debug switches, probes, TAS playback, and diagnostics (`n64c_debug_switches.c`, `n64c_probe.c`, `n64c_tas.c`).
+- `debug/`: debug switches, probes, TAS playback, and diagnostics (`native_debug_switches.c`, `native_probe.c`, `native_tas.c`).
 - `tests/`: unit goldens and the Fast3D replay tool (`n64c_f3d_replay`). Build: cmake -DRAGE_N64COMPAT_ONLY=ON [-DRAGE_N64COMPAT_M32=ON].
 
 Audio: the native mixer in `mixer/` renders the game's sound and music data from the tick. There is no RSP audio
@@ -123,7 +123,7 @@ before the pager-mapped miss was silenced (job and revision in that file).
 
 ### Live controller input
 
-The visible SDL3 window installs `n64c_input` at creation and samples keyboard and
+The visible SDL3 window installs `native_input` at creation and samples keyboard and
 SDL_Gamepad state after its event pump. SI reads latch the last complete snapshot;
 they never call SDL from a guest thread. Channel zero remains present with or
 without a physical pad because its keyboard fallback is always available.
@@ -131,7 +131,7 @@ Offscreen/dummy video disables the provider.
 No SDL gamepad subsystem is opened in those modes; scripted providers stay usable.
 Closing/resetting the shim unregisters the provider and releases its gamepad.
 
-`n64c_input_config.c` holds the generic mapping table and raw axis thresholds.
+`native_input_config.c` holds the generic mapping table and raw axis thresholds.
 Applications can pass an immutable `N64cInputConfig` to change bindings. Defaults:
 arrows = stick; X/C/Z = A/B/Z; Enter = Start; A/S = L/R; I/K/J/L = C up/down/left/right.
 Gamepad south/east = A/B; west/north = C left/up; right stick = all four C buttons;

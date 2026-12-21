@@ -141,7 +141,7 @@ if(BUILD_TESTING AND TARGET n64compat AND TARGET rw_native_settings AND TARGET s
         endif()
         target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}" code code/ui code/sys/n64
             "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot" $<TARGET_PROPERTY:shimmy,INTERFACE_INCLUDE_DIRECTORIES>)
-        target_compile_definitions(${target} PRIVATE N64C_INPUT_SDL3)
+        target_compile_definitions(${target} PRIVATE NATIVE_INPUT_SDL3)
         target_link_libraries(${target} PRIVATE rw_native_settings n64compat rw_cpu_budget SDL3::SDL3-static
             Threads::Threads)
         if(TARGET rw_n64_platform)
@@ -160,7 +160,7 @@ endif()
 # Unit seams use real parsers and archives without creating a native window.
 function(rage_settings_tests)
     if(TARGET test_quit)
-        target_include_directories(test_quit PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot"
+        target_include_directories(test_quit PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code" "${N64C_SHIM_DIR}/boot"
             "${PROJECT_SOURCE_DIR}/code/sys/n64")
         # This unit includes the entry for dispatch; discard its unused game main.
         if(NOT MSVC)
@@ -174,20 +174,20 @@ function(rage_settings_tests)
     if(NOT TARGET test_framerate)
         add_subdirectory("${PROJECT_SOURCE_DIR}/tests/framerate" "${PROJECT_BINARY_DIR}/tests/framerate")
         add_executable(test_bindings "${PROJECT_SOURCE_DIR}/tests/common/test_bindings.c"
-            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${N64C_SHIM_DIR}/input/n64c_binds.c"
-            "${N64C_SHIM_DIR}/input/n64c_input_config.c")
-        target_compile_definitions(test_bindings PRIVATE N64C_INPUT_SDL3)
-        target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}")
+            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/native_binds.c"
+            "${PROJECT_SOURCE_DIR}/code/input/native_input_config.c")
+        target_compile_definitions(test_bindings PRIVATE NATIVE_INPUT_SDL3)
+        target_include_directories(test_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(test_bindings PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(test_bindings)
         add_test(NAME bindings COMMAND test_bindings)
         set_tests_properties(bindings PROPERTIES LABELS unit)
         # A real schema version 2 store kept from before the controls version existed must play the same controls (tests/common/test_controls_store_v2.c).
         add_executable(test_controls_store_v2 "${PROJECT_SOURCE_DIR}/tests/common/test_controls_store_v2.c"
-            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${N64C_SHIM_DIR}/input/n64c_binds.c"
-            "${N64C_SHIM_DIR}/input/n64c_input_config.c")
-        target_compile_definitions(test_controls_store_v2 PRIVATE N64C_INPUT_SDL3)
-        target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}")
+            "${PROJECT_SOURCE_DIR}/code/client/in_bindings.c" "${PROJECT_SOURCE_DIR}/code/input/native_binds.c"
+            "${PROJECT_SOURCE_DIR}/code/input/native_input_config.c")
+        target_compile_definitions(test_controls_store_v2 PRIVATE NATIVE_INPUT_SDL3)
+        target_include_directories(test_controls_store_v2 PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
         target_link_libraries(test_controls_store_v2 PRIVATE rw_common SDL3::SDL3-static)
         rw_warnings(test_controls_store_v2)
         set(store_golden "${PROJECT_SOURCE_DIR}/tests/fixtures/controls-store-v2.golden-native.txt")
@@ -219,13 +219,13 @@ function(rage_settings_tests)
     if(NOT WIN32 AND NOT TARGET n64c_test_debug_boot)
         # The debug flavour's game layer start (debug_boot.c) with fakes of the two functions it sets and the switch reader.
         add_executable(n64c_test_debug_boot "${PROJECT_SOURCE_DIR}/tests/common/test_debug_boot.c"
-            "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${N64C_SHIM_DIR}/debug/n64c_debug_switches.c")
+            "${PROJECT_SOURCE_DIR}/code/sys/n64/debug_boot.c" "${PROJECT_SOURCE_DIR}/code/debug/native_debug_switches.c")
         target_compile_definitions(n64c_test_debug_boot PRIVATE RAGE_DEBUG_SWITCHES=1)
         target_include_directories(n64c_test_debug_boot PRIVATE "${PROJECT_SOURCE_DIR}/code"
             "${PROJECT_SOURCE_DIR}/code/sys/n64" "${N64C_SHIM_DIR}")
         rw_warnings(n64c_test_debug_boot)
-        add_test(NAME n64c_debug_boot COMMAND n64c_test_debug_boot)
-        set_tests_properties(n64c_debug_boot PROPERTIES LABELS unit TIMEOUT 10)
+        add_test(NAME native_debug_boot COMMAND n64c_test_debug_boot)
+        set_tests_properties(native_debug_boot PROPERTIES LABELS unit TIMEOUT 10)
     endif()
     # Match the rig's unit-options target and test name conventions.
     foreach(test IN ITEMS framerate bindings binding_menu)
@@ -239,7 +239,7 @@ endfunction()
 
 if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET test_model_bindings)
     add_executable(test_model_bindings tests/test_model_bindings.c)
-    target_include_directories(test_model_bindings PRIVATE "${N64C_SHIM_DIR}")
+    target_include_directories(test_model_bindings PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
     target_link_libraries(test_model_bindings PRIVATE n64compat)
     add_test(NAME model_bindings COMMAND sh
         "${PROJECT_SOURCE_DIR}/tools/test_model_bindings.sh"

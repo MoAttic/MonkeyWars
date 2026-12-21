@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
 EOF
 "$CC" -std=gnu89 $ARCH -I"$SHIM_DIR" -DRAGE_DEBUG_SWITCHES=1 \
     "$tmp/t2/source.i" "$tmp/t2/stubs.c" \
-    "$SHIM_DIR/debug/n64c_debug_switches.c" "$SHIM_DIR/debug/n64c_probe.c" \
+    "$SHIM_DIR/../code/debug/native_debug_switches.c" "$SHIM_DIR/../code/debug/native_probe.c" \
     "$ROOT/missing.c" "$tmp/t2/main.c" -o "$tmp/t2/check"
 "$tmp/t2/check"
 rc=0
@@ -130,7 +130,7 @@ EOF
 printf 'extern double sum(int count, ...);\nint main(void) { return sum(2, 3.25, 7) != 10.25; }\n' > "$tmp/t5/main.c"
 "$CC" -std=gnu89 $ARCH -I"$SHIM_DIR" -DRAGE_DEBUG_SWITCHES=1 \
     "$tmp/t5/va.i" "$tmp/t5/stubs.c" \
-    "$SHIM_DIR/debug/n64c_debug_switches.c" "$SHIM_DIR/debug/n64c_probe.c" \
+    "$SHIM_DIR/../code/debug/native_debug_switches.c" "$SHIM_DIR/../code/debug/native_probe.c" \
     "$ROOT/missing.c" "$tmp/t5/main.c" -o "$tmp/t5/check"
 "$tmp/t5/check"
 

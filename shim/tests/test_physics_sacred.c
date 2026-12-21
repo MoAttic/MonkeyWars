@@ -14,8 +14,8 @@
  *     circle, the default tuning reaches the full stick exactly, and the arena's full stick maps to the forward speed 1.0
  *     the cartridge's own stick path gives it. */
 #include "../boot/loop_clock.h"
-#include "../input/n64c_look.h"
-#include "../input/n64c_padproc.h"
+#include "../../code/input/native_look.h"
+#include "../../code/input/native_padproc.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdint.h>
@@ -175,7 +175,7 @@ static void simulation_ticks_do_not_follow_the_display(void)
             if (step < 1) step = 1;
             if (now + step > total_ns) step = total_ns - now;
             now += step;
-            const N64cLoopStep out = n64c_loop_clock_advance(&clock, now, N64C_SIM_MAX_STEPS_DEFAULT);
+            const N64cLoopStep out = n64c_loop_clock_advance(&clock, now, NATIVE_SIM_MAX_STEPS_DEFAULT);
             CHECK(out.dropped_ns == 0);
             CHECK(out.alpha >= 0.0 && out.alpha < 1.0);
         }
@@ -194,22 +194,22 @@ static void simulation_ticks_do_not_follow_the_display(void)
     /* A stall never speeds the clock up: a 5 s hitch is bounded, not caught up. */
     N64cLoopClock clock;
     n64c_loop_clock_init(&clock, 1, 0);
-    const N64cLoopStep stall = n64c_loop_clock_advance(&clock, 5000000000ull, N64C_SIM_MAX_STEPS_DEFAULT);
-    CHECK(stall.steps <= N64C_SIM_MAX_STEPS_DEFAULT && stall.elapsed_ns == N64C_SIM_MAX_ELAPSED_NS);
+    const N64cLoopStep stall = n64c_loop_clock_advance(&clock, 5000000000ull, NATIVE_SIM_MAX_STEPS_DEFAULT);
+    CHECK(stall.steps <= NATIVE_SIM_MAX_STEPS_DEFAULT && stall.elapsed_ns == N64C_SIM_MAX_ELAPSED_NS);
     /* Time never runs backwards into extra ticks. */
-    const N64cLoopStep back = n64c_loop_clock_advance(&clock, 1000, N64C_SIM_MAX_STEPS_DEFAULT);
+    const N64cLoopStep back = n64c_loop_clock_advance(&clock, 1000, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(back.steps == 0 && back.elapsed_ns == 0);
 }
 
 static void the_move_stick_never_exceeds_the_cartridges(void)
 {
     /* The cartridge reads the stick bytes at 0.0125 a unit: the arena's full 80 is a forward speed of exactly 1. */
-    CHECK(N64C_LOOK_STICK_FULL * 0.0125f == 1.0f);
+    CHECK(NATIVE_LOOK_STICK_FULL * 0.0125f == 1.0f);
 
-    N64cPadTuning tuning = n64c_padproc_defaults();
+    NativePadTuning tuning = native_padproc_defaults();
     for (int degrees = 0; degrees < 360; degrees += 5) {
         const float x = cosf((float)degrees * 0.017453292f), y = sinf((float)degrees * 0.017453292f);
-        const N64cPadVec move = n64c_padproc_move(&tuning, x, y);
+        const NativePadVec move = native_padproc_move(&tuning, x, y);
         CHECK(fabsf(hypotf(move.x, move.y) - 1.0f) < 1e-4f);
         CHECK(move.x * x + move.y * y > 0.9999f); /* direction kept */
     }
@@ -217,17 +217,17 @@ static void the_move_stick_never_exceeds_the_cartridges(void)
         for (int sensitivity = 1; sensitivity <= 32; ++sensitivity)
             for (int dead = 0; dead <= 50; dead += 5)
                 for (int outer = 0; outer <= 20; outer += 5) {
-                    tuning = n64c_padproc_defaults();
+                    tuning = native_padproc_defaults();
                     tuning.dead_zone_shape = shape;
                     tuning.move_sensitivity = sensitivity;
                     tuning.move_dead_zone = dead;
                     tuning.outer_dead_zone = outer;
                     for (int ix = -10; ix <= 10; ++ix)
                         for (int iy = -10; iy <= 10; ++iy) {
-                            const N64cPadVec move = n64c_padproc_move(&tuning, (float)ix / 10.0f, (float)iy / 10.0f);
+                            const NativePadVec move = native_padproc_move(&tuning, (float)ix / 10.0f, (float)iy / 10.0f);
                             /* Radial tunings stay in the unit circle. An axial pad keeps each axis within the unit
                              * range, as the cartridge's own stick does. */
-                            if (shape == N64C_PAD_SHAPE_RADIAL) CHECK(hypotf(move.x, move.y) <= 1.0001f);
+                            if (shape == NATIVE_PAD_SHAPE_RADIAL) CHECK(hypotf(move.x, move.y) <= 1.0001f);
                             CHECK(fabsf(move.x) <= 1.0001f && fabsf(move.y) <= 1.0001f);
                         }
                 }

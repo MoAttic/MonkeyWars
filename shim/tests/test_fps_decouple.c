@@ -4,7 +4,7 @@
  * and triple-buffered vsync swaps (2 ms and 8.33 ms), and stall recovery that simulation ticks, animation elapsed
  * progress, and audio task/sample cadence remain locked to 1.0x real time (< 0.5% error) while render frames scale
  * smoothly to the target display rate. */
-#include "../audio/snd_dma.h"
+#include "../../code/audio/snd_dma.h"
 #include "../boot/loop_clock.h"
 
 #include <math.h>
@@ -86,7 +86,7 @@ static DecoupleStats run_decoupled_scenario(const char *name, uint64_t target_wa
     while (now_ns - start_ns < target_wall_ns) {
         const uint64_t dt_ns = delta_fn(delta_ctx, frame_idx++);
         now_ns += dt_ns;
-        const N64cLoopStep step = n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step = n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
 
         CHECK(step.alpha >= 0.0 && step.alpha < 1.0);
         if (step.steps == 0) st.zero_tick_renders++;
@@ -285,21 +285,21 @@ static void test_stall_recovery(void)
 
     /* 500 ms stall: elapsed clamped to 250 ms (~14.98 VIs), stepped bounded by max_steps = 8. */
     now_ns += 500000000ull;
-    N64cLoopStep s1 = n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep s1 = n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(s1.elapsed_ns == N64C_SIM_MAX_ELAPSED_NS);
-    CHECK(s1.steps == N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(s1.steps == NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(s1.dropped_ns > 250000000ull);
     CHECK(s1.alpha >= 0.0 && s1.alpha < 1.0);
 
     /* 5 second background/GC stall: still clamped cleanly, zero overflow, bounded steps. */
     now_ns += 5000000000ull;
-    N64cLoopStep s2 = n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep s2 = n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(s2.elapsed_ns == N64C_SIM_MAX_ELAPSED_NS);
-    CHECK(s2.steps == N64C_SIM_MAX_STEPS_DEFAULT);
+    CHECK(s2.steps == NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(s2.dropped_ns >= 4750000000ull);
 
     /* Backwards monotonic timestamp is safely clamped to 0 delta. */
-    N64cLoopStep sb = n64c_loop_clock_advance(&sim, now_ns - 1000000ull, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep sb = n64c_loop_clock_advance(&sim, now_ns - 1000000ull, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(sb.steps == 0 && sb.elapsed_ns == 0 && sb.dropped_ns == 0);
 
     /* Immediately after recovery, 10.01 s of 120 Hz frames run at exact 1.0x real time (600 ticks). */
@@ -308,7 +308,7 @@ static void test_stall_recovery(void)
     const uint64_t rec_start = now_ns;
     while (now_ns - rec_start < 10010000000ull) {
         now_ns += fixed_rate_delta(&rd, 0);
-        (void)n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+        (void)n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     }
     const uint64_t rec_ticks = sim.tick.ticks - ticks_before;
     const double rec_wall_s = (double)(now_ns - rec_start) / 1e9;
@@ -329,7 +329,7 @@ static void test_zero_drift_and_speeds(void)
     RationalDelta rd240 = {.num_ns = 1000000000ull, .den = 240, .rem = 0};
     for (uint64_t i = 0; i < 240240ull; ++i) {
         now_ns += fixed_rate_delta(&rd240, i);
-        (void)n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+        (void)n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     }
     CHECK(now_ns == 1001000000000ull);
     CHECK(sim.tick.ticks == 60000ull && sim.tick.accumulator == 0);
@@ -339,21 +339,21 @@ static void test_zero_drift_and_speeds(void)
     now_ns = 0;
     for (uint64_t i = 0; i < 1001; ++i) {
         now_ns += 10000000ull; /* 10 ms */
-        (void)n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+        (void)n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     }
     CHECK(sim.tick.ticks == 1200ull && sim.tick.accumulator == 0);
 
     n64c_loop_clock_init(&sim, 0, 0);
-    N64cLoopStep uncapped = n64c_loop_clock_advance(&sim, 0, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep uncapped = n64c_loop_clock_advance(&sim, 0, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(uncapped.steps == 1 && n64c_loop_clock_next_ns(&sim) == 0);
 
     /* n64c_loop_clock_next_ns wakes cleanly at or past the exact next tick boundary. */
     n64c_loop_clock_init(&sim, 1, 1000);
-    N64cLoopStep half = n64c_loop_clock_advance(&sim, 1000 + 8000000ull, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep half = n64c_loop_clock_advance(&sim, 1000 + 8000000ull, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(half.steps == 0);
     const uint64_t wait_ns = n64c_loop_clock_next_ns(&sim);
     CHECK(wait_ns > 0 && wait_ns < 9000000ull);
-    N64cLoopStep woke = n64c_loop_clock_advance(&sim, sim.last_ns + wait_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep woke = n64c_loop_clock_advance(&sim, sim.last_ns + wait_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(woke.steps == 1);
 }
 
@@ -372,7 +372,7 @@ static void test_heavy_gpu_burst_yield(void)
     uint64_t presents = 0, sim_ticks = 0, live_gpu_tasks = 0, max_present_gap_ns = 0;
     uint64_t last_present_ns = now_ns;
     while (now_ns < end_ns) {
-        const N64cLoopStep step = n64c_loop_clock_advance(&sim, now_ns, N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step = n64c_loop_clock_advance(&sim, now_ns, NATIVE_SIM_MAX_STEPS_DEFAULT);
         const uint64_t burst_start = now_ns;
         int burst_live_gpu = 0;
         for (uint32_t s = 0; s < step.steps; ++s) {

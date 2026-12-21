@@ -2,10 +2,10 @@
 /* Controller Pak: the card image, its serial-bus packets (address and data CRCs) and the file system over it,
  * including that a card persists in its file across runs and a damaged file is refused. */
 #include "../n64c_os.h"
-#include "../input/n64c_cont.h"
-#include "../input/n64c_cpak.h"
-#include "../input/n64c_pfs.h"
-#include "../input/n64c_si.h"
+#include "../../code/input/native_cont.h"
+#include "../../code/input/native_cpak.h"
+#include "../../code/input/native_pfs.h"
+#include "../../code/input/native_si.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_internal.h"
 #include <stdio.h>
@@ -25,7 +25,7 @@ static int exchange(u8 *packet)
 }
 static void field(u16 block, u8 *hi, u8 *lo)
 {
-    u16 f = (u16)((block << 5) | n64c_cpak_address_crc(block));
+    u16 f = (u16)((block << 5) | native_cpak_address_crc(block));
     *hi = (u8)(f >> 8); *lo = (u8)f;
 }
 static u64 fnv(const u8 *p, size_t n)
@@ -76,7 +76,7 @@ static void pfs_queue_word(void)
     mq = n64c_memory_ram(0x00100000u, sizeof *mq);
     CHECK(mq != NULL);
     osCreateMesgQueue(mq, buf, 4);
-    (void)n64c_motor_init(mq, &pfs, 0); /* the slot answer is no part of this test: the handle is bound before any packet */
+    (void)native_motor_init(mq, &pfs, 0); /* the slot answer is no part of this test: the handle is bound before any packet */
     word = n64c_guest_word(mq);
 #if __SIZEOF_POINTER__ > 4
     CHECK(pfs.queue == word && word >= 0x80000000u);
@@ -84,7 +84,7 @@ static void pfs_queue_word(void)
     CHECK((u32)(uintptr_t)pfs.queue == word);
 #endif
     osCreateMesgQueue(&host_mq, buf, 4);
-    (void)n64c_motor_init(&host_mq, &other, 0);
+    (void)native_motor_init(&host_mq, &other, 0);
 #if __SIZEOF_POINTER__ > 4
     CHECK(other.queue != 0 && other.queue < 0x80000000u);
 #endif
@@ -101,7 +101,7 @@ static void run(void)
     s32 file = -1, free_bytes = 0;
     n64c_init(&cfg);
     osCreateMesgQueue(&mq, buf, 4);
-    CHECK(n64c_cont_pak_present(0));
+    CHECK(native_cont_pak_present(0));
     /* the formatted card reads as a free card with 123 data pages */
     CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
     CHECK(osPfsFreeBlocks(&pfs, &free_bytes) == 0 && free_bytes == 123 * 256);
@@ -159,7 +159,7 @@ static void five_regions_roundtrip(void)
     OSPfs pfs;
     OSPfsState st;
     u8 name[16] = "RAGE WARS";
-    u8 payload[7 * 256], back[7 * 256], disk[N64C_CPAK_BYTES];
+    u8 payload[7 * 256], back[7 * 256], disk[NATIVE_CPAK_BYTES];
     s32 file = -1;
     FILE *f;
 
@@ -182,9 +182,9 @@ static void five_regions_roundtrip(void)
     CHECK(f != NULL && fread(disk, 1, sizeof disk, f) == sizeof disk && fgetc(f) == EOF);
     if (f)
         fclose(f);
-    CHECK(n64c_cpak_id_ok(disk + 0x20) && n64c_cpak_id_ok(disk + 0x60) && n64c_cpak_id_ok(disk + 0x80) &&
-          n64c_cpak_id_ok(disk + 0xC0));
-    CHECK(memcmp(disk + N64C_CPAK_PAGE, disk + 2 * N64C_CPAK_PAGE, N64C_CPAK_PAGE) == 0);
+    CHECK(native_cpak_id_ok(disk + 0x20) && native_cpak_id_ok(disk + 0x60) && native_cpak_id_ok(disk + 0x80) &&
+          native_cpak_id_ok(disk + 0xC0));
+    CHECK(memcmp(disk + NATIVE_CPAK_PAGE, disk + 2 * NATIVE_CPAK_PAGE, NATIVE_CPAK_PAGE) == 0);
 
     /* Reopen in a fresh session and verify all five regions' notes read back byte-for-byte. */
     n64c_init(&cfg);
@@ -209,7 +209,7 @@ static void five_regions_roundtrip(void)
     {
         N64cConfig off_cfg = {.pak_path = NULL};
         n64c_init(&off_cfg);
-        CHECK(!n64c_cont_pak_present(0));
+        CHECK(!native_cont_pak_present(0));
         osCreateMesgQueue(&mq, buf, 4);
         osSetEventMesg(OS_EVENT_SI, &mq, (OSMesg){0});
         memset(&pfs, 0, sizeof pfs);
@@ -221,7 +221,7 @@ static void five_regions_roundtrip(void)
  * 4160 byte header in front; a truncated one is refused and a raw .mpk stays exactly 32 KiB. */
 static void dexdrive(void)
 {
-    static u8 file[N64C_CPAK_DEX_BYTES], back[N64C_CPAK_DEX_BYTES + 1];
+    static u8 file[NATIVE_CPAK_DEX_BYTES], back[NATIVE_CPAK_DEX_BYTES + 1];
     const char *dex_path = "n64c_test_cpak_dex.n64";
     N64cConfig cfg = {.pak_path = dex_path};
     OSMesgQueue mq; OSMesg buf[4]; OSPfs pfs; OSPfsState st;
@@ -230,16 +230,16 @@ static void dexdrive(void)
     size_t len;
     FILE *f;
 
-    memset(file, 0xA5, N64C_CPAK_DEX_HEADER);
-    memcpy(file, N64C_CPAK_DEX_MAGIC, N64C_CPAK_DEX_MAGIC_BYTES);
-    for (unsigned i = N64C_CPAK_DEX_MAGIC_BYTES; i < N64C_CPAK_DEX_HEADER; i++)
+    memset(file, 0xA5, NATIVE_CPAK_DEX_HEADER);
+    memcpy(file, NATIVE_CPAK_DEX_MAGIC, NATIVE_CPAK_DEX_MAGIC_BYTES);
+    for (unsigned i = NATIVE_CPAK_DEX_MAGIC_BYTES; i < NATIVE_CPAK_DEX_HEADER; i++)
         file[i] = (u8)(i * 7u + 3u);
-    n64c_cpak_format(file + N64C_CPAK_DEX_HEADER);
+    native_cpak_format(file + NATIVE_CPAK_DEX_HEADER);
     f = fopen(dex_path, "wb"); fwrite(file, 1, sizeof file, f); fclose(f);
 
     n64c_init(&cfg);
-    CHECK(n64c_cont_pak_present(0));
-    CHECK(!memcmp(n64c_cont_pak_image(0), file + N64C_CPAK_DEX_HEADER, N64C_CPAK_BYTES));
+    CHECK(native_cont_pak_present(0));
+    CHECK(!memcmp(native_cont_pak_image(0), file + NATIVE_CPAK_DEX_HEADER, NATIVE_CPAK_BYTES));
     osCreateMesgQueue(&mq, buf, 4);
     CHECK(osPfsInitPak(&mq, &pfs, 0) == 0);
     for (size_t i = 0; i < sizeof payload; i++)
@@ -252,10 +252,10 @@ static void dexdrive(void)
     len = f ? fread(back, 1, sizeof back, f) : 0;
     if (f)
         fclose(f);
-    CHECK(len == N64C_CPAK_DEX_BYTES);
-    CHECK(!memcmp(back, file, N64C_CPAK_DEX_HEADER));
-    CHECK(memcmp(back + N64C_CPAK_DEX_HEADER, file + N64C_CPAK_DEX_HEADER, N64C_CPAK_BYTES) != 0);
-    CHECK(n64c_cpak_id_ok(back + N64C_CPAK_DEX_HEADER + 0x20));
+    CHECK(len == NATIVE_CPAK_DEX_BYTES);
+    CHECK(!memcmp(back, file, NATIVE_CPAK_DEX_HEADER));
+    CHECK(memcmp(back + NATIVE_CPAK_DEX_HEADER, file + NATIVE_CPAK_DEX_HEADER, NATIVE_CPAK_BYTES) != 0);
+    CHECK(native_cpak_id_ok(back + NATIVE_CPAK_DEX_HEADER + 0x20));
 
     n64c_init(&cfg);
     osCreateMesgQueue(&mq, buf, 4);
@@ -268,7 +268,7 @@ static void dexdrive(void)
     /* the magic with a wrong total size is not a card */
     f = fopen(dex_path, "wb"); fwrite(file, 1, sizeof file - 1, f); fclose(f);
     n64c_init(&cfg);
-    CHECK(!n64c_cont_pak_present(0));
+    CHECK(!native_cont_pak_present(0));
     n64c_shutdown();
     remove(dex_path);
 }
@@ -287,31 +287,31 @@ static void serial(void)
     memset(packet, 0, sizeof packet);
     packet[0] = 35; packet[1] = 1; packet[2] = 3; packet[3] = hi; packet[4] = lo;
     memcpy(packet + 5, block, 32); packet[38] = 0xFE; packet[63] = 1;
-    CHECK(exchange(packet) == 0 && packet[37] == n64c_cpak_data_crc(block));
+    CHECK(exchange(packet) == 0 && packet[37] == native_cpak_data_crc(block));
     memset(packet, 0, sizeof packet);
     packet[0] = 3; packet[1] = 33; packet[2] = 2; packet[3] = hi; packet[4] = lo; packet[38] = 0xFE; packet[63] = 1;
-    CHECK(exchange(packet) == 0 && !memcmp(packet + 5, block, 32) && packet[37] == n64c_cpak_data_crc(block));
+    CHECK(exchange(packet) == 0 && !memcmp(packet + 5, block, 32) && packet[37] == native_cpak_data_crc(block));
     /* a wrong address CRC is a failed transfer: the data CRC does not match */
     memset(packet, 0, sizeof packet);
     packet[0] = 3; packet[1] = 33; packet[2] = 2; packet[3] = hi; packet[4] = (u8)(lo ^ 1); packet[38] = 0xFE; packet[63] = 1;
-    CHECK(exchange(packet) == 0 && packet[37] != n64c_cpak_data_crc(packet + 5));
+    CHECK(exchange(packet) == 0 && packet[37] != native_cpak_data_crc(packet + 5));
     /* the accessory area answers zeros and takes writes without effect */
     field(0x400, &hi, &lo);
     CHECK(hi == 0x80 && lo == 0x01); /* the well-known address of the accessory control block */
     memset(packet, 0, sizeof packet);
     packet[0] = 3; packet[1] = 33; packet[2] = 2; packet[3] = hi; packet[4] = lo; packet[38] = 0xFE; packet[63] = 1;
-    CHECK(exchange(packet) == 0 && packet[5] == 0 && packet[36] == 0 && packet[37] == n64c_cpak_data_crc(packet + 5));
+    CHECK(exchange(packet) == 0 && packet[5] == 0 && packet[36] == 0 && packet[37] == native_cpak_data_crc(packet + 5));
     n64c_shutdown();
 }
 int main(void)
 {
-    u8 image[N64C_CPAK_BYTES], image2[N64C_CPAK_BYTES];
+    u8 image[NATIVE_CPAK_BYTES], image2[NATIVE_CPAK_BYTES];
     FILE *f;
     remove(path);
     /* a fresh card is always the same bytes (replays start from identical images) and is internally consistent */
-    n64c_cpak_format(image);
-    n64c_cpak_format(image2);
-    CHECK(!memcmp(image, image2, sizeof image) && n64c_cpak_id_ok(image + 0x20) && n64c_cpak_id_ok(image + 0xC0));
+    native_cpak_format(image);
+    native_cpak_format(image2);
+    CHECK(!memcmp(image, image2, sizeof image) && native_cpak_id_ok(image + 0x20) && native_cpak_id_ok(image + 0xC0));
     CHECK(!memcmp(image + 0x100, image + 0x200, 0x100));
     CHECK(fnv(image, sizeof image) == 0x5731d45387193563ull); /* the same constant tests/test_tas.py holds */
 #ifdef TEST_PAK_GAME_ENTRY
@@ -327,7 +327,7 @@ int main(void)
     {
         N64cConfig cfg = {.pak_path = path};
         n64c_init(&cfg);
-        CHECK(!n64c_cont_pak_present(0));
+        CHECK(!native_cont_pak_present(0));
         /* wave 6 R3: the cartridge's osPfsInitPak asks the status first; an empty slot leaves the handle untouched
          * (w6 dump poll 22: queue +4 and activebank +0x65 stay 0 on the oracle, the port had bound them) */
         OSMesgQueue mq; OSMesg messages[4]; OSPfs pfs;

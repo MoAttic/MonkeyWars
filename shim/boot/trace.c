@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Boot hit census: the -finstrument-functions entry hook of the original units. */
 #define _GNU_SOURCE
-#include "../debug/n64c_debug_switches.h"
+#include "../../code/debug/native_debug_switches.h"
 #include "trace.h"
 #include "reach.h"
 #include <elf.h>
@@ -129,9 +129,9 @@ NOINST static int expected_entry(void)
     return -1;
 }
 
-/* Per-call capture (N64C_CALLS=DIR, diagnostic flavour): records call/ret lines for the first N64C_CALLS_FIRST
+/* Per-call capture (N64C_CALLS=DIR, diagnostic flavour): records call/ret lines for the first NATIVE_CALLS_FIRST
  * (default 16) calls and power-of-two ordinals that each caller makes of each original function in DIR/calls.jsonl,
- * plus every call in N64C_CALLS_POLLS=FROM-TO. Each call records 8 argument words from the frame and, through an
+ * plus every call in NATIVE_CALLS_POLLS=FROM-TO. Each call records 8 argument words from the frame and, through an
  * i386 return trampoline, eax/edx/st(0) and return-time memory windows. */
 #if defined(__i386__)
 extern void *n64c_memory_ram(unsigned physical, unsigned bytes) __attribute__((weak));
@@ -151,10 +151,10 @@ static int ca_on, ca_log = -1;
 /* A small number per guest thread for the pair key (the line's thr stays the tid): 1..255, 0 past that. */
 static unsigned ca_threads;
 static __thread unsigned ca_thread;
-static unsigned ca_limit = CA_FIRST; /* calls of one pair recorded before power-of-two thinning (N64C_CALLS_FIRST) */
+static unsigned ca_limit = CA_FIRST; /* calls of one pair recorded before power-of-two thinning (NATIVE_CALLS_FIRST) */
 static long reach_poll;
 static pthread_mutex_t ca_lock = PTHREAD_MUTEX_INITIALIZER;
-static long ca_window_from = 1, ca_window_to = 0; /* N64C_CALLS_POLLS: every call in these polls is kept */
+static long ca_window_from = 1, ca_window_to = 0; /* NATIVE_CALLS_POLLS: every call in these polls is kept */
 #if defined(__i386__)
 typedef struct {
     unsigned long frame, ret;
@@ -317,7 +317,7 @@ NOINST static int ca_keeps(unsigned ordinal, unsigned first)
 }
 NOINST static void ca_init(void)
 {
-    const char *dir = n64c_debug_env(N64cDebugCalls), *first = n64c_debug_env(N64cDebugCallsFirst);
+    const char *dir = n64c_debug_env(NativeDebugCalls), *first = n64c_debug_env(NativeDebugCallsFirst);
     if (!dir || !*dir)
         return;
     char path[4096];
@@ -338,7 +338,7 @@ NOINST static void ca_init(void)
         return;
     }
     ca_limit = first && *first ? (unsigned)strtoul(first, NULL, 10) : CA_FIRST;
-    const char *window = n64c_debug_env(N64cDebugCallsPolls);
+    const char *window = n64c_debug_env(NativeDebugCallsPolls);
     if (window && *window) {
         char *end;
         ca_window_from = strtol(window, &end, 10);
@@ -512,8 +512,8 @@ NOINST static void ca_call(Slot *slot, void *call_site, const unsigned long *reg
 }
 /* Reach stream (GAME-RUNNER 10a). N64C_REACH_ROWS names the bake's fnrows.txt, one function name per fns.json row: every
  * function of the image's own symbol table with such a name gets its row. The entry hook counts entries per row, and
- * n64c_trace_reach_tick (once per poll, at most 30 a second) turns the counts into records for the datagram socket
- * N64C_INPUT + ".reach", which the run's server reads. A name the image does not link, or a build without both
+ * native_trace_reach_tick (once per poll, at most 30 a second) turns the counts into records for the datagram socket
+ * NATIVE_INPUT + ".reach", which the run's server reads. A name the image does not link, or a build without both
  * variables, simply has no rows or no stream. */
 typedef struct {
     void *fn;
@@ -590,7 +590,7 @@ NOINST static unsigned reach_names(const char *path, char **text, const char ***
 }
 NOINST static void reach_init(void)
 {
-    const char *rows_path = n64c_debug_env(N64cDebugReachRows), *input = n64c_debug_env(N64cDebugInput);
+    const char *rows_path = n64c_debug_env(NativeDebugReachRows), *input = n64c_debug_env(NativeDebugInput);
     if (!rows_path || !*rows_path || !input || input[0] != '@' || !syms)
         return;
     char *text = NULL;
@@ -672,7 +672,7 @@ out:
 }
 /* Once per poll: at most 30 records a second, each a datagram that is dropped when nothing listens or its queue is full
  * (the next full record heals the receiver). The first one is the full set so far. */
-NOINST void n64c_trace_reach_tick(long poll)
+NOINST void native_trace_reach_tick(long poll)
 {
     ca_totals(poll);
     reach_poll = poll;
@@ -856,7 +856,7 @@ NOINST void native_trace_init(void)
         }
     }
     reach_init();
-    const char *run_on = n64c_debug_env(N64cDebugRunOn);
+    const char *run_on = n64c_debug_env(NativeDebugRunOn);
     census_only = row_slots && !ca_on && !(run_on && !strcmp(run_on, "1"));
     if (!hooks_build())
         return;
@@ -1054,7 +1054,7 @@ NOINST unsigned native_trace_position(unsigned *total, const char **last)
         *total = native_trace_count;
     return n;
 }
-NOINST void n64c_trace_event(const char *kind)
+NOINST void native_trace_event(const char *kind)
 {
     pthread_mutex_lock(&lock);
     unsigned i = 0;
@@ -1067,7 +1067,7 @@ NOINST void n64c_trace_event(const char *kind)
     }
     pthread_mutex_unlock(&lock);
 }
-NOINST void n64c_trace_summary(void)
+NOINST void native_trace_summary(void)
 {
     reach_final();
     ca_totals(reach_poll + 1); /* the run's end: the calls of its last poll */

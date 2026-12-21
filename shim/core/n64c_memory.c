@@ -5,12 +5,12 @@
  * runs on a separate TLS stack after the fault handler returned, with the result written into the saved context. A resume
  * restores it past the instruction. No single-step (so the same under a debugger), guest CPU, ptrace or callbacks
  * in signal context. The decoder knows only the 32-bit mov forms; any other access stops by name. */
-#include "../debug/n64c_probe.h"
+#include "../../code/debug/native_probe.h"
 #include "n64c_memory.h"
-#include "../assets/asset_handle.h"
+#include "../../code/assets/asset_handle.h"
 #include "n64c_internal.h"
 #include "n64c_mmio.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,7 +188,7 @@ static int guest_virtual(uintptr_t address)
  * held with its stacks; otherwise the line is written and the process exits 78. `line` is "boot-missing: S\n". */
 static _Noreturn void named_stop(const char *line,size_t length)
 {
-    if (N64C_LINKED(n64c_boot_missing) && n64c_host_traced()) {
+    if (NATIVE_LINKED(n64c_boot_missing) && n64c_host_traced()) {
         char subject[64];
         size_t start=sizeof "boot-missing: "-1,n=length-start-1;
         if (n>=sizeof subject) n=sizeof subject-1;
@@ -360,7 +360,7 @@ int n64c_memory_on_fault(const N64cHostFault *fault)
     void *context=fault->context;
     if (guest_code_fetch(fault)) {
         n64c_host_describe("code-pointer call from",fault,1);
-        if (n64c_diag_code_pointer && n64c_diag_code_pointer((u32)fault->address,context)) return 1;
+        if (native_diag_code_pointer && native_diag_code_pointer((u32)fault->address,context)) return 1;
         code_pointer_stop((u32)fault->address);
     }
     u32 physical;
@@ -441,7 +441,7 @@ static _Noreturn __attribute__((no_instrument_function)) void dispatch(void)
     if (!ok) {
         char subject[32];
         snprintf(subject,sizeof subject,"MMIO-%08x",transaction.physical);
-        if (!n64c_diag_stop || !n64c_diag_stop(subject,transaction.stage==5)) {
+        if (!native_diag_stop || !native_diag_stop(subject,transaction.stage==5)) {
             fprintf(stderr,"boot-missing: %s\n",subject);
             fflush(stderr);
             _Exit(78);
@@ -474,7 +474,7 @@ static int map_pair(u32 physical,size_t bytes,int protection,size_t offset)
 }
 void osUnmapTLB(s32 index)
 {
-    N64C_TLB_PROBE(0,(int)index,0,NULL,0,0);
+    NATIVE_TLB_PROBE(0,(int)index,0,NULL,0,0);
     if (index<0 || index>=TLB_ENTRIES) {
         fprintf(stderr,"n64c: osUnmapTLB index %d outside the native TLB model\n",(int)index);
         fault_stop();
@@ -492,7 +492,7 @@ void osUnmapTLBAll(void)
 void osMapTLB(s32 index,u32 pm,void *vaddr,u32 evenpaddr,u32 oddpaddr,s32 asid)
 {
     (void)asid;
-    N64C_TLB_PROBE(1,(int)index,(unsigned)pm,vaddr,(unsigned)evenpaddr,(unsigned)oddpaddr);
+    NATIVE_TLB_PROBE(1,(int)index,(unsigned)pm,vaddr,(unsigned)evenpaddr,(unsigned)oddpaddr);
     const size_t page=(((size_t)pm|0x1FFFu)+1u)/2u;
     if (index<0 || index>=TLB_ENTRIES || !store_open || (uintptr_t)vaddr%(2*page)) {
         fprintf(stderr,"n64c: osMapTLB index %d vaddr %p outside the native TLB model\n",(int)index,vaddr);
@@ -681,7 +681,7 @@ int n64c_host_to_guest(const void *host,u32 bytes,u32 *guest)
 }
 _Noreturn void n64c_memory_stop(const char *subject)
 {
-    if (N64C_LINKED(n64c_boot_missing) && n64c_host_traced()) n64c_boot_missing(subject); /* prints the line itself; the process ends there */
+    if (NATIVE_LINKED(n64c_boot_missing) && n64c_host_traced()) n64c_boot_missing(subject); /* prints the line itself; the process ends there */
     fprintf(stderr,"boot-missing: %s\n",subject);
     fflush(stderr);
     _Exit(78);
@@ -732,7 +732,7 @@ void *guest_pointer(u32 word)
         u32 idx=word&N64C_PIN_MASK;
         return (idx>=1u && idx<=N64C_PIN_CAP) ? pin_slots[idx-1u] : NULL;
     }
-    if (n64c_asset_handle_is_word(word)) return n64c_assets_resolve(word); /* a native asset section, NULL when stale */
+    if (n64c_asset_handle_is_word(word)) return native_assets_resolve(word); /* a native asset section, NULL when stale */
     if (n64c_callback_is_token(word))
         return (void *)(uintptr_t)n64c_callback_resolve(word);
 #ifdef N64C_HOST_NATIVE

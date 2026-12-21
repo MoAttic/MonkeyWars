@@ -79,7 +79,7 @@ const char *button_icon_label(InputFamily family, PromptGlyph glyph);
 /* Name of the steel cap a family draws for a glyph, from the same row as its label. */
 const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph);
 
-/* Maps an N64cAction enum value to the closest standardized prompt glyph. */
+/* Maps an NativeAction enum value to the closest standardized prompt glyph. */
 PromptGlyph button_icon_glyph_for_action(int action);
 
 static inline int button_icon_width(int scale) {

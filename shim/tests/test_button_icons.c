@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../input/n64c_binds.h"
+#include "../../code/input/native_binds.h"
 #include "ui/button_icons.h"
 #include "ui/steel_caps.h"
 #include <stdint.h>
@@ -112,10 +112,10 @@ static void test_glyph_rendering_and_distinctness(void) {
     }
 
     /* Action-to-glyph mapping */
-    check(button_icon_glyph_for_action(N64C_ACT_A) == PROMPT_CONFIRM, "A -> CONFIRM");
-    check(button_icon_glyph_for_action(N64C_ACT_B) == PROMPT_BACK, "B -> BACK");
-    check(button_icon_glyph_for_action(N64C_ACT_CUP) == PROMPT_OPTION, "C-UP -> OPTION");
-    check(button_icon_glyph_for_action(N64C_ACT_START) == PROMPT_START, "START -> START");
+    check(button_icon_glyph_for_action(NATIVE_ACT_A) == PROMPT_CONFIRM, "A -> CONFIRM");
+    check(button_icon_glyph_for_action(NATIVE_ACT_B) == PROMPT_BACK, "B -> BACK");
+    check(button_icon_glyph_for_action(NATIVE_ACT_CUP) == PROMPT_OPTION, "C-UP -> OPTION");
+    check(button_icon_glyph_for_action(NATIVE_ACT_START) == PROMPT_START, "START -> START");
 }
 
 /* Gap 4: which family each virtual pad gets, from the values SDL would report, with nothing attached. */
@@ -207,7 +207,7 @@ static void test_cap_as_display_list_texture(void) {
  * bound. */
 static void test_player_prompt_caps(void) {
     SteelCap cap, want;
-    N64cPlayerBinds binds;
+    NativePlayerBinds binds;
     PromptNoun noun;
     memset(&binds, 0, sizeof binds);
     check(steel_cap_for_player(0, INPUT_FAMILY_XBOX, PROMPT_CONFIRM, &binds, &cap, &noun) == 0,
@@ -221,21 +221,21 @@ static void test_player_prompt_caps(void) {
         check(noun == (family == INPUT_FAMILY_KBM ? PROMPT_NOUN_KEY : PROMPT_NOUN_BUTTON),
               "the family's own cap is a key on the keyboard and a button on a pad");
     }
-    const N64cBind key = {.kind = N64C_BIND_KEY, .code = 20 /* SDL_SCANCODE_Q */};
-    const N64cBind second_key = {.kind = N64C_BIND_KEY, .code = 44 /* SDL_SCANCODE_SPACE */};
-    const N64cBind mouse = {.kind = N64C_BIND_MOUSE_BUTTON, .code = 1};
-    const N64cBind north = {.kind = N64C_BIND_PAD_BUTTON, .code = 3 /* SDL_GAMEPAD_BUTTON_NORTH */};
+    const NativeBind key = {.kind = NATIVE_BIND_KEY, .code = 20 /* SDL_SCANCODE_Q */};
+    const NativeBind second_key = {.kind = NATIVE_BIND_KEY, .code = 44 /* SDL_SCANCODE_SPACE */};
+    const NativeBind mouse = {.kind = NATIVE_BIND_MOUSE_BUTTON, .code = 1};
+    const NativeBind north = {.kind = NATIVE_BIND_PAD_BUTTON, .code = 3 /* SDL_GAMEPAD_BUTTON_NORTH */};
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &want);
     check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
               !strcmp(cap.icon, want.icon),
           "a keyboard with no confirm bind shows the family's key");
-    binds.slot[N64C_ACT_MENU_CONFIRM][4] = mouse;
+    binds.slot[NATIVE_ACT_MENU_CONFIRM][4] = mouse;
     steel_cap_for_bind(INPUT_FAMILY_KBM, &mouse, &want);
     check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
               !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) && noun == PROMPT_NOUN_BUTTON,
           "a keyboard whose confirm is only a mouse button shows that button, read as a button");
-    binds.slot[N64C_ACT_MENU_CONFIRM][1] = second_key;
-    binds.slot[N64C_ACT_MENU_CONFIRM][0] = key;
+    binds.slot[NATIVE_ACT_MENU_CONFIRM][1] = second_key;
+    binds.slot[NATIVE_ACT_MENU_CONFIRM][0] = key;
     steel_cap_for_bind(INPUT_FAMILY_KBM, &key, &want);
     check(steel_cap_for_player(1, INPUT_FAMILY_KBM, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
               !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) && noun == PROMPT_NOUN_KEY,
@@ -244,7 +244,7 @@ static void test_player_prompt_caps(void) {
     check(steel_cap_for_player(1, INPUT_FAMILY_PS4, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
               !strcmp(cap.icon, want.icon) && noun == PROMPT_NOUN_BUTTON,
           "a pad ignores the keyboard and mouse binds");
-    binds.slot[N64C_ACT_MENU_CONFIRM][3] = north;
+    binds.slot[NATIVE_ACT_MENU_CONFIRM][3] = north;
     steel_cap_for_bind(INPUT_FAMILY_PS4, &north, &want);
     check(steel_cap_for_player(1, INPUT_FAMILY_PS4, PROMPT_CONFIRM, &binds, &cap, &noun) == 1 &&
               !strcmp(cap.icon, want.icon) && !strcmp(cap.code, want.code) && noun == PROMPT_NOUN_BUTTON,

@@ -19,7 +19,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <process.h>
-/* The game's named stop (boot/missing.c), which the shim names without a weak reference on Windows (n64c_diag.h). */
+/* The game's named stop (boot/missing.c), which the shim names without a weak reference on Windows (native_diag.h). */
 long long n64c_boot_missing(const char *symbol)
 {
     fprintf(stderr, "boot-missing: %s\n", symbol);

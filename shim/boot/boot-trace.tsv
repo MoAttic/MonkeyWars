@@ -506,7 +506,7 @@ order	address	symbol	decomp_name
 505	0x8025B610	Audio_StopVoicesExceptKey
 506	0x80259938	AudioWorld_RecyclePendingSoundsExceptKey
 507	0x8025D1DC	Audio_StopDialogPlayer
-508	0x802BD0A8	n64c_motor_init
+508	0x802BD0A8	native_motor_init
 509	0x802BD950	func_802B8880_de
 510	0x802BDB70	func_802B8AA0_de
 511	0x802BDD10	func_802B8C40_de

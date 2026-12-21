@@ -5,9 +5,9 @@
  * exchange, a write and a read in Count ticks (46.875 MHz): 64 us + 256 us, plus 320 us when the channel's controller
  * answers. */
 #include "../n64c_os.h"
-#include "../input/n64c_cont.h"
-#include "../input/n64c_pfs.h"
-#include "../input/n64c_si.h"
+#include "../../code/input/native_cont.h"
+#include "../../code/input/native_pfs.h"
+#include "../../code/input/native_si.h"
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -56,7 +56,7 @@ static void pfs_packets(OSMesgQueue *mq)
     COSTS(osPfsReadWriteFile(&pfs, n, 0, 224, 64, block), 0, 20); /* crosses a page: the inode read */
     COSTS(osPfsFileState(&pfs, n, &state), 0, 18);
     COSTS(osPfsInitPak(mq, &pfs, 0), 0, 117); /* a named note walks its chain: its inode read and the cache's */
-    COSTS(n64c_pfs_check_id(&pfs), 0, 2);
+    COSTS(native_pfs_check_id(&pfs), 0, 2);
     /* id check, search 2, note, inode read, two pages summed, inode write, note cleared */
     COSTS(osPfsDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext), 0, 57);
     COSTS(osPfsDeleteFile(&pfs, 0x3031, 0x4E525745, name, ext), PFS_ERR_INVALID, 18);
@@ -84,25 +84,25 @@ static void run_pak(const char *path)
         CHECK(!memcmp(&pfs, &before, sizeof pfs));
         /* the empty slot's bad CRC on the first packet, then its status request */
         t = osGetTime();
-        CHECK(n64c_motor_init(&mq, &pfs, 0) == PFS_ERR_NOPACK && osGetTime() - t == 2 * TALKING);
+        CHECK(native_motor_init(&mq, &pfs, 0) == PFS_ERR_NOPACK && osGetTime() - t == 2 * TALKING);
     } else {
         CHECK(__osPfsGetStatus(&mq, 0) == 0);
         CHECK(osPfsInitPak(&mq, &pfs, 0) == 0 && pfs.status == PFS_INITIALIZED && pfs.dir_size == 16);
         OSTime t = osGetTime();
-        CHECK(n64c_motor_init(&mq, &pfs, 0) == PFS_ERR_DEVICE && pfs.activebank == 0x80 && osGetTime() - t == 4 * TALKING); /* the four probe packets */
+        CHECK(native_motor_init(&mq, &pfs, 0) == PFS_ERR_DEVICE && pfs.activebank == 0x80 && osGetTime() - t == 4 * TALKING); /* the four probe packets */
         pfs_packets(&mq);
     }
     /* a silent channel: one packet nobody answers; a channel out of range: no exchange */
     OSTime t = osGetTime();
     pfs.activebank = 0xFF;
-    CHECK(n64c_motor_init(&mq, &pfs, 1) == PFS_ERR_NOPACK && osGetTime() - t == SILENT);
+    CHECK(native_motor_init(&mq, &pfs, 1) == PFS_ERR_NOPACK && osGetTime() - t == SILENT);
     CHECK(pfs.activebank == 0x80); /* stored on entry, before any packet (M10), whatever the slot answers */
     pfs.activebank = 0xFF;
-    CHECK(n64c_motor_init(&mq, &pfs, 7) == PFS_ERR_NOPACK && pfs.activebank == 0x80);
+    CHECK(native_motor_init(&mq, &pfs, 7) == PFS_ERR_NOPACK && pfs.activebank == 0x80);
     t = osGetTime();
     CHECK(__osPfsGetStatus(&mq, 1) == PFS_ERR_NOPACK && __osPfsGetStatus(&mq, 7) == PFS_ERR_NOPACK);
     CHECK(osGetTime() - t == SILENT);
-    CHECK(osPfsInitPak(&mq, &pfs, 3) == PFS_ERR_NOPACK && pfs.channel == 7); /* untouched: n64c_motor_init's 7 */
+    CHECK(osPfsInitPak(&mq, &pfs, 3) == PFS_ERR_NOPACK && pfs.channel == 7); /* untouched: native_motor_init's 7 */
     pfs.channel = 3;
     /* a handle that never initialised cannot name files, and the motor is not driven */
     pfs.status = 0;
@@ -112,17 +112,17 @@ static void run_pak(const char *path)
     CHECK(osPfsDeleteFile(&pfs, 1, 2, name, ext) == PFS_ERR_INVALID);
     CHECK(osPfsAllocateFile(&pfs, 1, 2, name, ext, 256, &n) == PFS_ERR_INVALID && n == 77);
     CHECK(osPfsFindFile(&pfs, 1, 2, name, ext, &n) == PFS_ERR_INVALID && n == 77);
-    CHECK(n64c_motor_start(&pfs) == 0 && n64c_motor_stop(&pfs) == 0);
+    CHECK(native_motor_start(&pfs) == 0 && native_motor_stop(&pfs) == 0);
 #if __SIZEOF_POINTER__ > 4
-    n64c_pfs_set_queue(&pfs, &mq);
+    native_pfs_set_queue(&pfs, &mq);
 #else
     pfs.queue = &mq;
 #endif
     pfs.channel = 0;
-    CHECK((n64c_pfs_check_id(&pfs) != 0) == (path == NULL));
+    CHECK((native_pfs_check_id(&pfs) != 0) == (path == NULL));
     /* controller re-scan: status table, no message left behind */
     memset(st, 0xEE, sizeof st);
-    CHECK(n64c_cont_rescan(&mq, st) == 0);
+    CHECK(native_cont_rescan(&mq, st) == 0);
     CHECK(st[0].type == 0x0005 && st[0].errno_ == 0 && ((st[0].status & CONT_CARD_ON) != 0) == (path != NULL));
     CHECK(st[1].errno_ == CONT_ERR_NO_CONTROLLER && st[3].errno_ == CONT_ERR_NO_CONTROLLER);
     {
@@ -144,7 +144,7 @@ static int host_queues_stop(int count)
         N64cConfig cfg = {0};
         n64c_init(&cfg);
         for (int i = 0; i < count; ++i) {
-            n64c_pfs_set_queue(&pfs, &queues[i]);
+            native_pfs_set_queue(&pfs, &queues[i]);
             if (!pfs.queue) _exit(2); /* a queue with no token and no stop */
         }
         _exit(0);

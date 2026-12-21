@@ -29,7 +29,7 @@ static void test_free(void *p)
 #define calloc test_calloc
 #define malloc test_malloc
 #define free test_free
-#include "../assets/ui_archive.c"
+#include "../../code/assets/ui_archive.c"
 #undef calloc
 #undef malloc
 #undef free
@@ -105,12 +105,12 @@ static uint32_t resolve_reference(void *context, uint32_t screen, uint32_t offse
     return 0x1000u + screen * 0x100u + offset;
 }
 
-static N64cUiArchive *decode_exact(const uint8_t *a, size_t n)
+static NativeUiArchive *decode_exact(const uint8_t *a, size_t n)
 {
     uint8_t *copy = malloc(n ? n : 1); /* exact size, so a read past n is an ASan report */
-    N64cUiArchive *r;
+    NativeUiArchive *r;
     memcpy(copy, a, n);
-    r = n64c_ui_archive_decode(copy, n);
+    r = native_ui_archive_decode(copy, n);
     free(copy);
     return r;
 }
@@ -118,8 +118,8 @@ static N64cUiArchive *decode_exact(const uint8_t *a, size_t n)
 static int check_valid(void)
 {
     uint8_t a[TOTAL];
-    N64cUiArchive *d;
-    N64cUiWidget *copy;
+    NativeUiArchive *d;
+    NativeUiWidget *copy;
     uint32_t count = 0;
     build(a);
     d = decode_exact(a, TOTAL);
@@ -130,26 +130,26 @@ static int check_valid(void)
     CHECK(d->fonts[0].lineHeight == 12 && d->fonts[0].letterSpacing == 2 && d->fonts[0].clut[0] == 0xA0);
     CHECK(d->fonts[0].glyphs[0].bitmap == 16 && d->fonts[0].glyphs[0].width == 5 &&
           d->fonts[0].glyphs[0].offsetX == -1 && d->fonts[0].glyphs[0].offsetY == 2);
-    CHECK(d->languageCount == 1 && !strcmp(n64c_ui_string(d, 0, 1), "CD") && !strcmp(n64c_ui_string(d, 0, 2), "E"));
-    CHECK(!n64c_ui_string(d, 0, 3) && !n64c_ui_string(d, 1, 0) && !n64c_ui_string(d, 0, -1));
+    CHECK(d->languageCount == 1 && !strcmp(native_ui_string(d, 0, 1), "CD") && !strcmp(native_ui_string(d, 0, 2), "E"));
+    CHECK(!native_ui_string(d, 0, 3) && !native_ui_string(d, 1, 0) && !native_ui_string(d, 0, -1));
     CHECK(d->screenCount == 2 && d->screens[0].widgetCount == 3 && d->screens[1].widgetCount == 1);
     {
-        const N64cUiWidget *w = d->screens[0].widgets;
+        const NativeUiWidget *w = d->screens[0].widgets;
         CHECK(w[0].type == 1 && w[0].child == &w[1] && w[0].next == NULL);
         CHECK(w[1].type == 4 && w[1].next == &w[2] && w[1].tail[0] == 0x00010203 && w[1].tail[3] == 0);
         CHECK(w[2].type == 3 && w[2].tail[0] == 1 && w[1].scaleX == 1.0f);
     }
-    copy = n64c_ui_screen_clone(d, 0, &count);
+    copy = native_ui_screen_clone(d, 0, &count);
     CHECK(copy && count == 3 && copy[0].child == &copy[1] && copy[1].next == &copy[2]);
     copy[1].id = 99;
     CHECK(d->screens[0].widgets[1].id == 2);
-    n64c_ui_widgets_free(copy);
-    CHECK(!n64c_ui_screen_clone(d, 2, &count));
+    native_ui_widgets_free(copy);
+    CHECK(!native_ui_screen_clone(d, 2, &count));
     {
         /* the guest page: host order words, links as guest addresses, the type 4 text cache word cleared */
         uint8_t page[PAGE0];
         uint32_t word;
-        CHECK(n64c_ui_screen_emit(d, 0, page, sizeof page, 0x80100000u, NULL, NULL));
+        CHECK(native_ui_screen_emit(d, 0, page, sizeof page, 0x80100000u, NULL, NULL));
         memcpy(&word, page + 8, 4);
         CHECK(word == 0x80100000u + 0x2C);
         memcpy(&word, page + 0x2C + 4, 4);
@@ -163,7 +163,7 @@ static int check_valid(void)
         CHECK(word == 1);
         uint8_t button[PAGE1];
         int calls = 0;
-        CHECK(n64c_ui_screen_emit(d, 1, button, sizeof button, 0x80200000u, resolve_reference, &calls));
+        CHECK(native_ui_screen_emit(d, 1, button, sizeof button, 0x80200000u, resolve_reference, &calls));
         CHECK(calls == 2);
         memcpy(&word, button + 0x2C, 4);
         CHECK(word == 0x1010u);
@@ -171,21 +171,21 @@ static int check_valid(void)
         CHECK(word == 0x1104u);
         memcpy(&word, button + 0x34, 4);
         CHECK(word == 0);
-        CHECK(n64c_ui_screen_emit(d, 1, button, sizeof button, 0x80200000u, NULL, NULL)); /* unresolved: zero */
+        CHECK(native_ui_screen_emit(d, 1, button, sizeof button, 0x80200000u, NULL, NULL)); /* unresolved: zero */
         memcpy(&word, button + 0x2C, 4);
         CHECK(word == 0);
-        CHECK(!n64c_ui_screen_emit(d, 0, page, sizeof page - 1, 0x80100000u, NULL, NULL));
-        CHECK(!n64c_ui_screen_emit(d, 2, page, sizeof page, 0x80100000u, NULL, NULL));
-        CHECK(!n64c_ui_screen_emit(d, 0, page, sizeof page, 0xFFFFFFF0u, NULL, NULL));
+        CHECK(!native_ui_screen_emit(d, 0, page, sizeof page - 1, 0x80100000u, NULL, NULL));
+        CHECK(!native_ui_screen_emit(d, 2, page, sizeof page, 0x80100000u, NULL, NULL));
+        CHECK(!native_ui_screen_emit(d, 0, page, sizeof page, 0xFFFFFFF0u, NULL, NULL));
     }
-    n64c_ui_archive_free(d);
+    native_ui_archive_free(d);
     CHECK(g_live == 0);
     return 0;
 }
 
 static int expect_fail(const uint8_t *a, size_t n, int line)
 {
-    N64cUiArchive *d = decode_exact(a, n);
+    NativeUiArchive *d = decode_exact(a, n);
     if (d || g_live) {
         fprintf(stderr, "line %d: malformed archive decoded or leaked %ld\n", line, g_live);
         return 1;
@@ -214,9 +214,9 @@ static int check_corrupt(void)
     FAILS(a, TOTAL);
     build(a); put32(a, TEXTURES + 28 + 20, 32);            /* ends at 64 exactly */
     {
-        N64cUiArchive *fits = decode_exact(a, TOTAL);
+        NativeUiArchive *fits = decode_exact(a, TOTAL);
         CHECK(fits != NULL);
-        n64c_ui_archive_free(fits);
+        native_ui_archive_free(fits);
     }
     build(a); put32(a, PAGES + 8, 0x1000);                 /* child link past the page */
     FAILS(a, TOTAL);
@@ -264,17 +264,17 @@ static int check_corrupt(void)
 static int check_legacy(void)
 {
     uint8_t a[TOTAL];
-    N64cUiArchive *d;
+    NativeUiArchive *d;
     build(a);
     put32(a, PAGES + 0x68 + 0x2C, 2);
     d = decode_exact(a, TOTAL);
     CHECK(d && d->screens[0].widgets[2].tail[0] == 0);
-    n64c_ui_archive_free(d);
+    native_ui_archive_free(d);
     build(a);
     put32(a, PAGES + 0x68 + 0x2C, 0x80000000u);
     d = decode_exact(a, TOTAL);
     CHECK(d && d->screens[0].widgets[2].tail[0] == 0);
-    n64c_ui_archive_free(d);
+    native_ui_archive_free(d);
     CHECK(g_live == 0);
     return 0;
 }
@@ -288,10 +288,10 @@ static int check_fuzz(void)
     for (size_t at = 0; at < TOTAL; at++) {
         uint8_t keep = a[at];
         for (size_t v = 0; v < sizeof values; v++) {
-            N64cUiArchive *d;
+            NativeUiArchive *d;
             a[at] = values[v];
             d = decode_exact(a, TOTAL);
-            n64c_ui_archive_free(d);
+            native_ui_archive_free(d);
             CHECK(g_live == 0);
         }
         a[at] = keep;
@@ -305,13 +305,13 @@ static int check_oom(void)
     uint8_t a[TOTAL];
     build(a);
     for (long n = 1;; n++) {
-        N64cUiArchive *d;
+        NativeUiArchive *d;
         g_calls = 0;
         g_failAt = n;
         d = decode_exact(a, TOTAL);
         g_failAt = 0;
         if (d) {
-            n64c_ui_archive_free(d);
+            native_ui_archive_free(d);
             CHECK(g_live == 0 && n > 10);
             return 0;
         }
@@ -325,7 +325,7 @@ static int check_rom(const char *path)
     FILE *f = fopen(path, "rb");
     uint8_t *rom;
     long size;
-    N64cUiArchive *d;
+    NativeUiArchive *d;
     uint32_t widgets = 0;
     if (!f) { fprintf(stderr, "cannot open %s\n", path); return 1; }
     fseek(f, 0, SEEK_END);
@@ -335,13 +335,13 @@ static int check_rom(const char *path)
     rom = malloc((size_t)size);
     CHECK(rom && fread(rom, 1, (size_t)size, f) == (size_t)size);
     fclose(f);
-    d = n64c_ui_archive_decode(rom + 0x200000, (size_t)size - 0x200000);
+    d = native_ui_archive_decode(rom + 0x200000, (size_t)size - 0x200000);
     CHECK(d);
     CHECK(d->textureCount == 201 && d->fontCount == 3 && d->languageCount == 1 && d->screenCount == 36);
     CHECK(d->languages[0].count == 0x34C);
     for (uint32_t i = 0; i < d->screenCount; i++) widgets += d->screens[i].widgetCount;
     CHECK(widgets == 4260);
-    n64c_ui_archive_free(d);
+    native_ui_archive_free(d);
     free(rom);
     CHECK(g_live == 0);
     printf("Original archive: %u textures, %u fonts, %d strings, %u screens, %u widgets\n", 201u, 3u, 0x34C, 36u, widgets);

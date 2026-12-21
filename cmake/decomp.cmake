@@ -126,7 +126,7 @@ endif()
 if(RAGE_DECOMP_TRACE)
     list(APPEND decomp_flags -finstrument-functions -fno-omit-frame-pointer)
 endif()
-# The same build is the walk's run-on diagnostic boot (decomp/runon.c, N64C_RUN_ON=1): frame pointers let it return
+# The same build is the walk's run-on diagnostic boot (decomp/runon.c, NATIVE_RUN_ON=1): frame pointers let it return
 # from the original function a failure happened in, so one boot lists every failure.
 # gcov coverage (tas coverage; the dump hooks are the shim's boot/coverage.c): the original units are compiled with GCC's
 # own --coverage and the executable links libgcov, so each replay leaves .gcda counters (GCOV_PREFIX = the run folder)
@@ -271,7 +271,7 @@ if(RAGE_NATIVE_RELEASE_AUDIO)
             "${N64C_SHIM_DIR}/mixer/audio_game_players.c")
         target_compile_definitions(rage_release_audio PRIVATE RAGE_NO_SDK_AUDIO=1)
     endif()
-    target_include_directories(rage_release_audio PRIVATE "${N64C_SHIM_DIR}")
+    target_include_directories(rage_release_audio PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
     target_compile_options(rage_release_audio PRIVATE -iquote "${game_source_dir}/include")
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86|i[3-6]86|AMD64|x86_64)$")
         target_compile_options(rage_release_audio PRIVATE -msse2 -mfpmath=sse)
@@ -298,7 +298,7 @@ target_link_libraries(n64compat PRIVATE rw_native_settings)
 rw_warnings(rw_native_settings)
 if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(test_native_schema "${PROJECT_SOURCE_DIR}/tests/common/test_native_schema.c")
-    target_include_directories(test_native_schema PRIVATE "${N64C_SHIM_DIR}")
+    target_include_directories(test_native_schema PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
     target_link_libraries(test_native_schema PRIVATE rw_native_settings rw_afile Threads::Threads)
     if(TARGET rw_n64_platform)
         target_link_libraries(test_native_schema PRIVATE rw_n64_platform)
@@ -657,7 +657,7 @@ endif()
 set(RAGE_WIN_IMAGE_BASE 0x10000000 CACHE STRING "Windows: image base of the game executable (above the guest's TLB pages)")
 function(rage_game target install)
     # Keep the pinned shim read-only; its existing main is called after common config startup.
-    set_source_files_properties("${decomp_adapter}/game_main.c" PROPERTIES COMPILE_DEFINITIONS "main=n64c_game_main")
+    set_source_files_properties("${decomp_adapter}/game_main.c" PROPERTIES COMPILE_DEFINITIONS "main=native_game_main")
     if(ANDROID) # the game is the app's native library: the SDL activity loads it and calls the app's main()
         add_library(${target} SHARED ${boot_objects} "${boot_generated}/autodata.c" "${boot_generated}/bindings.c" "${boot_generated}/image.c"
             "${boot_generated}/bindings.ld" "${decomp_adapter}/game_main.c" "${decomp_port}/sched_glue.c"
@@ -677,7 +677,7 @@ function(rage_game target install)
     if(NOT "RUNNER" IN_LIST ARGN AND NOT install STREQUAL "rage_install_test")
         rage_release_lto(${target})
     endif()
-    # The frame loop's test rig and the function replay of the debug flavour (n64c_debug.h), or their empty stand-ins. The
+    # The frame loop's test rig and the function replay of the debug flavour (native_debug.h), or their empty stand-ins. The
     # runner variant's rig is the scenario runner itself (code/sys/n64/runner/runner.h), with no function replay.
     if("RUNNER" IN_LIST ARGN)
         set(runner_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/runner")
@@ -1023,7 +1023,7 @@ if(BUILD_TESTING AND NOT WIN32 AND NOT APPLE)
         add_executable(rage_test_mobile_render "${PROJECT_SOURCE_DIR}/tests/test_mobile_render.c" ${mobile_units})
         set_source_files_properties(${mobile_units} TARGET_DIRECTORY rage_test_mobile_render PROPERTIES
             COMPILE_OPTIONS "${decomp_flags};${decomp_preprocess};-w")
-        target_include_directories(rage_test_mobile_render PRIVATE "${N64C_SHIM_DIR}" "${N64C_SHIM_DIR}/boot")
+        target_include_directories(rage_test_mobile_render PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code" "${N64C_SHIM_DIR}/boot")
         target_compile_options(rage_test_mobile_render PRIVATE -idirafter "${game_source_dir}/include" ${RAGE_GUEST_TRAP_FLAGS})
         target_compile_definitions(rage_test_mobile_render PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
         target_link_libraries(rage_test_mobile_render PRIVATE n64compat m)

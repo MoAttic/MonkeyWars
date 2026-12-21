@@ -43,9 +43,9 @@ menu_hack code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c '"PRESS
 menu_hack code/game/src/UI/SMOS/CONTROLLER/math_controller_events.c 'CONTROLLER_PAK_SCREEN' G16
 menu_hack code/game/src/FRONTEND/WIDGET/WIDGET_DRAWTEXTWIDGET.c 'memcmp(text, "BUTTON"' N8
 menu_hack code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_DISPATCHPLAYMODEEVENT.c 'TAIL_TICKS' N9
-menu_hack shim/input/n64c_binds.c 'int s = 4;' I8
-menu_hack shim/input/n64c_padproc.h 'percent == 24' I14
-menu_hack shim/input/n64c_padproc.h 'percent == 50' I14
+menu_hack code/input/native_binds.c 'int s = 4;' I8
+menu_hack code/input/native_padproc.h 'percent == 24' I14
+menu_hack code/input/native_padproc.h 'percent == 50' I14
 
 # R21: HUD owns movie frame rate.
 grep -Fq 'hud_frame_rate_for' "$ROOT/code/ui/menu_native.c" ||
@@ -75,11 +75,11 @@ for tok in MenuMotion MenuTween MenuDifferences MenuSignature smooth_transitions
     fi
 done
 
-# I9: unified native n64c_input and menu units (no retired oracle units).
-for gone in shim/input/n64c_input_oracle.c code/ui/menu_oracle.c; do
+# I9: unified native native_input and menu units (no retired oracle units).
+for gone in code/input/n64c_input_oracle.c code/ui/menu_oracle.c; do
     [ ! -e "$ROOT/$gone" ] || bad "I9: retired oracle unit is back: $gone"
 done
-for pair in "shim/input:n64c_input" "code/ui:menu"; do
+for pair in "code/input:native_input" "code/ui:menu"; do
     folder=${pair%%:*}
     stem=${pair#*:}
     hooks=$(grep -Eo "${stem}_ed_[A-Za-z0-9_]+\(" "$ROOT/$folder/${stem}_edition.h" | sed 's/($//' | LC_ALL=C sort -u)
@@ -89,7 +89,7 @@ for pair in "shim/input:n64c_input" "code/ui:menu"; do
         grep -Eq "${h}\(" "$ROOT/$folder/${stem}_native.c" || bad "I9: ${stem}_native.c missing $h"
     done
 done
-[ -f "$ROOT/shim/input/n64c_input_native.c" ] || bad "I9: missing shim/input/n64c_input_native.c"
+[ -f "$ROOT/code/input/native_input_native.c" ] || bad "I9: missing code/input/native_input_native.c"
 [ -f "$ROOT/code/ui/menu_native.c" ] || bad "I9: missing code/ui/menu_native.c"
 
 # B10: single frame pacing in shim/boot/frame.c (and no per-tick GL context unbind ping-pong).

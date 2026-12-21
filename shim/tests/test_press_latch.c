@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The press latch (input/n64c_press_latch.h): a press lives until the game commits a sample holding it, so no tap is lost
+/* The press latch (input/native_press_latch.h): a press lives until the game commits a sample holding it, so no tap is lost
  * when the game commits every second retrace (30 game frames a second on 60 Hz retraces). Checked three ways: against the
  * rules it replaced, bit for bit over a million random steps; for zero loss over every commit rate and phase; and against
  * a latest-snapshot-only read, which does lose taps, so the loss check is not vacuous. */
-#include "../input/n64c_press_latch.h"
+#include "../../code/input/native_press_latch.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -16,7 +16,7 @@ static uint64_t Mix(uint64_t *seed) {
     return *seed >> 24;
 }
 
-/* The three rules as they stood in n64c_input.c before the latch moved out, written out again here. */
+/* The three rules as they stood in native_input.c before the latch moved out, written out again here. */
 typedef struct {
     uint16_t pending, sampled, snapshot;
 } Old;
@@ -45,7 +45,7 @@ static void OldConsume(Old *o, uint16_t buttons) {
 static void TestMatchesOldRules(void) {
     uint64_t seed = 99, consumes = 0;
     Old old = {0};
-    N64cPressLatch latch = {0};
+    NativePressLatch latch = {0};
     uint16_t snapshot = 0, last_read = 0;
     for (uint32_t step = 0; step < 1000000; ++step) {
         const uint64_t op = Mix(&seed) % 10;
@@ -53,15 +53,15 @@ static void TestMatchesOldRules(void) {
             const uint16_t first = (uint16_t)Mix(&seed);
             const uint16_t now = (uint16_t)(first & (uint16_t)Mix(&seed));
             const int accept = Mix(&seed) % 10 != 0;
-            n64c_press_latch_publish(&latch, snapshot, now, accept);
+            native_press_latch_publish(&latch, snapshot, now, accept);
             snapshot = now;
             OldPublish(&old, now, accept);
         } else if (op < 8) {
-            last_read = (uint16_t)(snapshot | n64c_press_latch_read(&latch));
+            last_read = (uint16_t)(snapshot | native_press_latch_read(&latch));
             CHECK(last_read == OldRead(&old));
         } else {
             const uint16_t buttons = op == 8 ? last_read : (uint16_t)Mix(&seed);
-            n64c_press_latch_consume(&latch, buttons);
+            native_press_latch_consume(&latch, buttons);
             OldConsume(&old, buttons);
             consumes++;
         }
@@ -81,7 +81,7 @@ typedef struct {
 static Outcome Run(uint32_t period, uint32_t phase, uint64_t seed, uint32_t retraces) {
     enum { A = 0x8000 };
     Outcome out = {0};
-    N64cPressLatch latch = {0};
+    NativePressLatch latch = {0};
     uint16_t snapshot = 0;
     uint32_t until = 0, gap = 1 + (uint32_t)(Mix(&seed) % 5);
     int pressed = 0, waiting_for_commit = 0;
@@ -99,10 +99,10 @@ static Outcome Run(uint32_t period, uint32_t phase, uint64_t seed, uint32_t retr
             out.taps++;
             waiting_for_commit = 1;
         }
-        n64c_press_latch_publish(&latch, snapshot, now, 1);
+        native_press_latch_publish(&latch, snapshot, now, 1);
         snapshot = now;
         if (r % period == phase) { /* the game commits */
-            const uint16_t sample = (uint16_t)(snapshot | n64c_press_latch_read(&latch));
+            const uint16_t sample = (uint16_t)(snapshot | native_press_latch_read(&latch));
             if (waiting_for_commit) {
                 out.windows++;
                 if (sample & A)
@@ -113,7 +113,7 @@ static Outcome Run(uint32_t period, uint32_t phase, uint64_t seed, uint32_t retr
                 out.ghosts++; /* a press with no tap pressed since the last commit */
             }
             waiting_for_commit = 0;
-            n64c_press_latch_consume(&latch, (uint16_t)(sample & A));
+            native_press_latch_consume(&latch, (uint16_t)(sample & A));
             out.commits++;
         }
     }
@@ -150,20 +150,20 @@ static void TestZeroLossAtEveryRate(void) {
 }
 
 static void TestFrameNumber(void) {
-    N64cPressLatch latch = {0};
+    NativePressLatch latch = {0};
     CHECK(latch.frame == 0);
-    n64c_press_latch_publish(&latch, 0, 1, 1);
-    (void)n64c_press_latch_read(&latch);
+    native_press_latch_publish(&latch, 0, 1, 1);
+    (void)native_press_latch_read(&latch);
     CHECK(latch.frame == 0); /* a read is not a commit */
-    n64c_press_latch_consume(&latch, 1);
-    n64c_press_latch_consume(&latch, 0);
+    native_press_latch_consume(&latch, 1);
+    native_press_latch_consume(&latch, 0);
     CHECK(latch.frame == 2 && latch.pending == 0);
     /* A press that arrives after the read is not consumed by a commit that could not have seen it. */
-    n64c_press_latch_publish(&latch, 0, 2, 1);
-    n64c_press_latch_consume(&latch, 2);
+    native_press_latch_publish(&latch, 0, 2, 1);
+    native_press_latch_consume(&latch, 2);
     CHECK(latch.pending == 2);
     /* A port that takes no input drops everything. */
-    n64c_press_latch_publish(&latch, 2, 2, 0);
+    native_press_latch_publish(&latch, 2, 2, 0);
     CHECK(latch.pending == 0 && latch.sampled == 0);
 }
 

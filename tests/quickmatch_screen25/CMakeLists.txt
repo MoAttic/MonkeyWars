@@ -6,7 +6,7 @@ function(rage_screen25_test name source)
     list(TRANSFORM units APPEND ".o")
     set_source_files_properties(${units} PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
     add_executable(${name} ${source} ${units})
-    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/shim/boot")
+    target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/shim" "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/shim/boot")
     target_compile_options(${name} PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections
         -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
     target_link_options(${name} PRIVATE "LINKER:--gc-sections")

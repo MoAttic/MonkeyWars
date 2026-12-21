@@ -224,7 +224,7 @@ s32 osPiStartDma(OSIoMesg *io, s32 pri, s32 dir, u32 devAddr, void *dram, size_t
 /* Register-level PI read: done on return; its completion interrupt posts OS_EVENT_PI. */
 s32 osPiRawStartDma(s32 dir, u32 devAddr, void *dram, u32 n);
 s32 osPiReadIo(u32 devAddr, u32 *data);
-/* controller / EEPROM / Pak (n64c_cont.c) */
+/* controller / EEPROM / Pak (native_cont.c) */
 #define MAXCONTROLLERS 4
 #define CONT_ABSOLUTE 0x0001
 #define CONT_ERR_NO_CONTROLLER 0x08

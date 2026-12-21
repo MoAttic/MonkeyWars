@@ -9,7 +9,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
-#include "../debug/n64c_probe.h"
+#include "debug/native_probe.h"
 
 void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
     f32 sx,sy,numberScale,offset,halfWidth,x,y;
@@ -30,19 +30,19 @@ void Playerai_DrawAmmoCounters(PowerHudPlayer *player, Shared_HudView *view) {
         if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&player->a,g_playerAmmoFirstMoverScript);
         else OnScreen_StartMoverScript(&player->a,g_playerAmmoFirstMoverScript+12);
         player->refreshA=0;
-        player->a.last=player->first; N64C_AMMO_PROBE(0, player->first);
+        player->a.last=player->first; NATIVE_AMMO_PROBE(0, player->first);
     }
     if(player->second!=player->b.last || player->refreshB) {
         if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&player->b,g_playerAmmoSecondMoverScript-12);
         else OnScreen_StartMoverScript(&player->b,g_playerAmmoSecondMoverScript);
         player->refreshB=0;
-        player->b.last=player->second; N64C_AMMO_PROBE(1, player->second);
+        player->b.last=player->second; NATIVE_AMMO_PROBE(1, player->second);
     }
     if(player->third!=player->c.last || player->refreshC) {
         if(Frontend_GetScreenMode()==0) OnScreen_StartMoverScript(&player->c,g_playerAmmoThirdMoverScriptStandard);
         else OnScreen_StartMoverScript(&player->c,g_playerAmmoThirdMoverScriptAlternate);
         player->refreshC=0;
-        player->c.last=player->third; N64C_AMMO_PROBE(2, player->third);
+        player->c.last=player->third; NATIVE_AMMO_PROBE(2, player->third);
     }
     if(Playerai_GetSelectedAmmoIcon(player)!=-1) {
 #if __SIZEOF_POINTER__ > 4

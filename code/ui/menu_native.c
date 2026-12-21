@@ -5,11 +5,11 @@
 #include "core/n64c_ranges.h"
 #include "button_icons.h"
 #include "hud.h"
-#include "input/n64c_look.h"
+#include "input/native_look.h"
 #include "menu_pointer.h"
 #include "pak_part.h"
 #include "screens.h"
-#include "debug/n64c_tas.h"
+#include "debug/native_tas.h"
 #include "gfx/n64c_world_scale.h"
 #include <stdatomic.h>
 #include <stdio.h>
@@ -101,7 +101,7 @@ const char *frontend_any_button_prompt(void)
 void control_scheme_set(int scheme)
 {
     if (atomic_exchange_explicit(&control_scheme, scheme, memory_order_relaxed) == scheme) return;
-    for (int player = 0; player < N64C_PLAYERS; ++player) n64c_look_scheme(player, scheme);
+    for (int player = 0; player < NATIVE_PLAYERS; ++player) native_look_scheme(player, scheme);
 }
 
 int mwui_control_scheme(void)
@@ -564,7 +564,7 @@ void hud_frame_rate_sample(int rate)
 
 int mwui_hud_frame_rate(void)
 {
-    return mwui_show_fps() ? hud_frame_rate_for(atomic_load(&hud_frame_rate), n64c_tas_playing()) : -1;
+    return mwui_show_fps() ? hud_frame_rate_for(atomic_load(&hud_frame_rate), native_tas_playing()) : -1;
 }
 
 int mwui_enhanced_menus(void)

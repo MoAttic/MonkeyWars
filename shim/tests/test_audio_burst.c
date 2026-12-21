@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Pure C unit test of the catch-up audio policy (snd_dma.h, boot/pacing.h). After a frame stall the loop runs up to
- * N64C_SIM_MAX_STEPS_DEFAULT ticks in one pass, and each tick queues one VI of audio before the device pulls again.
+ * NATIVE_SIM_MAX_STEPS_DEFAULT ticks in one pass, and each tick queues one VI of audio before the device pulls again.
  * The ring keeps the whole burst, so a sound that starts inside it plays from its first frame at its place in the
  * stream, and the PI tracker drains the excess back to the 3 VI setpoint with no skip. */
-#include "../audio/snd_dma.h"
+#include "../../code/audio/snd_dma.h"
 #include "../boot/pacing.h"
 
 #include <stdbool.h>
@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-_Static_assert((unsigned)S_CATCHUP_VIS == (unsigned)N64C_SIM_MAX_STEPS_DEFAULT,"the ring's catch-up headroom is the loop's burst bound");
+_Static_assert((unsigned)S_CATCHUP_VIS == (unsigned)NATIVE_SIM_MAX_STEPS_DEFAULT,"the ring's catch-up headroom is the loop's burst bound");
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
@@ -73,11 +73,11 @@ static void burst_keeps_sound_start(void)
     }
     CHECK(ring.state == S_PLAY && ring.underruns == 0 && ring.overflows == 0);
 
-    for (unsigned v = 0; v < N64C_SIM_MAX_STEPS_DEFAULT; ++v) pull_vi(&ring, &device);
+    for (unsigned v = 0; v < NATIVE_SIM_MAX_STEPS_DEFAULT; ++v) pull_vi(&ring, &device);
     CHECK(ring.state == S_BUFFERING && ring.queued == 0 && ring.underruns == 1);
 
     size_t burst = 0, before_onset = 0;
-    for (unsigned s = 0; s < N64C_SIM_MAX_STEPS_DEFAULT; ++s) {
+    for (unsigned s = 0; s < NATIVE_SIM_MAX_STEPS_DEFAULT; ++s) {
         producer.sounding = s >= ONSET_TICK;
         const size_t n = produce_tick(&ring, &producer);
         burst += n;
@@ -113,7 +113,7 @@ static void burst_keeps_sound_start(void)
     CHECK(later_value >= LATER && later_value <= LATER + 3);
     CHECK(ring.overflows == 0 && ring.underruns == 1);
     printf("ok   burst=%zu frames (%u ticks) tick0=%zu onset_at=%zu onset_value=%d value_at_+%d=%d cap=%zu\n", burst,
-           (unsigned)N64C_SIM_MAX_STEPS_DEFAULT, before_onset, onset, onset_value, LATER, later_value,
+           (unsigned)NATIVE_SIM_MAX_STEPS_DEFAULT, before_onset, onset, onset_value, LATER, later_value,
            S_CapacityFrames(RATE));
 
     /* No steady-state latency: the excess over target drains through the PI trim limit, never by a skip, and the
@@ -157,7 +157,7 @@ static void burst_on_setpoint_fits(void)
             if (!fill) return;
             S_QueuePcm(&ring, fill, S_TargetFrames(rates[r]), rates[r]);
             free(fill);
-            for (unsigned s = 0; s < N64C_SIM_MAX_STEPS_DEFAULT; ++s) produce_tick(&ring, &producer);
+            for (unsigned s = 0; s < NATIVE_SIM_MAX_STEPS_DEFAULT; ++s) produce_tick(&ring, &producer);
             CHECK(ring.overflows == 0);
             CHECK(ring.queued <= S_CapacityFrames(rates[r]));
         }

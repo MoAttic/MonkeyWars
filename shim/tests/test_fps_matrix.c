@@ -12,9 +12,9 @@
  *  - catch up: 15 Hz passes owe three or four ticks inside the step budget, and a stall clamps once and recovers;
  *  - slots: n slots are exactly n periods from the first, with no truncation drift;
  *  - audio: the stream follows the ticks to the frame with no underrun and no overflow. */
-#include "../audio/sample_clock.h"
-#include "../audio/snd_dma.h"
-#include "../audio/tick_debt.h"
+#include "../../code/audio/sample_clock.h"
+#include "../../code/audio/snd_dma.h"
+#include "../../code/audio/tick_debt.h"
 #include "../boot/loop_clock.h"
 
 #include <inttypes.h>
@@ -68,7 +68,7 @@ static void run_rate(uint32_t hz, uint32_t game_period, unsigned lead_slots)
     n64c_loop_clock_init(&clock, 1, 0);
     for (uint64_t k = 1; k <= passes; ++k) {
         const uint64_t t = pass_ns(k, hz);
-        const N64cLoopStep step = n64c_loop_clock_advance(&clock, t, N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step = n64c_loop_clock_advance(&clock, t, NATIVE_SIM_MAX_STEPS_DEFAULT);
         CHECK(step.dropped_ns == 0);
         CHECK(clock.tick.ticks == owed_ticks(t));
         CHECK(clock.tick.accumulator == owed_accumulator(t));
@@ -123,7 +123,7 @@ static void micro_dt(void)
         const uint64_t passes = dts[i] < 1000 ? 2000000u : 200000u;
         for (uint64_t k = 0; k < passes; ++k) {
             t += dts[i];
-            const N64cLoopStep step = n64c_loop_clock_advance(&clock, t, N64C_SIM_MAX_STEPS_DEFAULT);
+            const N64cLoopStep step = n64c_loop_clock_advance(&clock, t, NATIVE_SIM_MAX_STEPS_DEFAULT);
             CHECK(step.dropped_ns == 0 && step.steps <= 1);
         }
         CHECK(clock.tick.ticks == owed_ticks(t));
@@ -143,7 +143,7 @@ static void catch_up_15(void)
     for (uint64_t k = 1; k <= 15u * 60u; ++k) {
         if (k == 15u * 30u) late = NS; /* the stall: this pass and every one after land a second late */
         t = pass_ns(k, 15) + late;
-        const N64cLoopStep step = n64c_loop_clock_advance(&clock, t, N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step = n64c_loop_clock_advance(&clock, t, NATIVE_SIM_MAX_STEPS_DEFAULT);
         dropped += step.dropped_ns;
         CHECK(step.steps >= 3 && step.steps <= (k == 15u * 30u ? 8u : 4u));
         CHECK(clock.tick.ticks <= owed_ticks(t));
@@ -203,7 +203,7 @@ static void rig_run(Rig *rig, uint32_t hz, uint64_t from_k, uint64_t to_k)
             S_PaintPcm(&rig->ring, rig->out, CALLBACK_FRAMES, RATE);
             rig->next_callback_ns += (uint64_t)CALLBACK_FRAMES * NS / RATE;
         }
-        const N64cLoopStep step = n64c_loop_clock_advance(&rig->loop, t, N64C_SIM_MAX_STEPS_DEFAULT);
+        const N64cLoopStep step = n64c_loop_clock_advance(&rig->loop, t, NATIVE_SIM_MAX_STEPS_DEFAULT);
         S_TickDebtOweNs(&rig->debt, step.dropped_ns, OS_VI_NTSC_HZ_NUM, OS_VI_NTSC_HZ_DEN);
         for (uint32_t s = 0; s < step.steps; ++s) {
             const uint64_t frames = S_TickDebtTake(&rig->debt, RATE, N64C_GUEST_VI_HZ, 1);

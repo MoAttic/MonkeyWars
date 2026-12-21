@@ -21,7 +21,7 @@ extern u8 g_controllerPakFrontendState;
 extern u8 g_controllerPakChannelRecords[];
 
 
-extern s32 n64c_motor_init(u8 *a0, u8 *pfs, s32 channel);
+extern s32 native_motor_init(u8 *a0, u8 *pfs, s32 channel);
 
 extern s32 Note_UpdateStatus(s32 a0);
 
@@ -90,7 +90,7 @@ void Note_ProbeStatus(s32 kind)
         cur[0] = 0;
         ready = 0;
     } else {
-        cur[0] = n64c_motor_init(g_controllerSiMessageQueue, cur + 8, kind) == 0;
+        cur[0] = native_motor_init(g_controllerSiMessageQueue, cur + 8, kind) == 0;
         ready = cur[0];
     }
 

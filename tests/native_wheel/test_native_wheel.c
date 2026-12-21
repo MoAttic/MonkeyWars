@@ -19,7 +19,7 @@
 #include "MENU/TEAMMENU.H"
 #include "PORT/MOUSE_LOOK.H"
 #include "TYPES.H"
-#include "input/n64c_look_host.h"
+#include "input/native_look_host.h"
 #include "n64c_weapon_select.h"
 
 extern void ContPad_BuildControllerState(ControllerInput *input, Player *player);
@@ -70,16 +70,16 @@ N64cGuestPtr g_weaponInfoByType[22];
 N64cGuestPtr g_displayListCursor;
 
 static N64cWeaponInput fake_weapon_input;
-static N64cModernInput fake_modern_input;
+static NativeModernInput fake_modern_input;
 static int staged_look_calls;
 
 int mwui_control_scheme(void) { return 2; }
-int n64c_look_current_scheme(int port) { (void)port; return 2; }
-int n64c_look_scheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
+int native_look_current_scheme(int port) { (void)port; return 2; }
+int native_look_scheme(int port, int scheme) { (void)port; (void)scheme; return 1; }
 unsigned menu_current(void) { return 0; }
-N64cModernInput n64c_modern_input_read(int port) { (void)port; return fake_modern_input; }
-void n64c_look_stage(int port, N64cMouseLook look) { (void)port; (void)look; staged_look_calls++; }
-void n64c_look_defer_mouse(int port, N64cMouseLook mouse) { (void)port; (void)mouse; }
+NativeModernInput native_modern_input_read(int port) { (void)port; return fake_modern_input; }
+void native_look_stage(int port, NativeMouseLook look) { (void)port; (void)look; staged_look_calls++; }
+void native_look_defer_mouse(int port, NativeMouseLook mouse) { (void)port; (void)mouse; }
 N64cWeaponInput n64c_weapon_input_take(int port) {
     N64cWeaponInput out = fake_weapon_input;
     (void)port;
@@ -152,7 +152,7 @@ static void setup_player(unsigned serial) {
     actor->nextWeapon = 0;
     TeamSelect_ResetWeaponWheel(barrel_of());
     fake_weapon_input = (N64cWeaponInput){.serial = serial, .active = 1};
-    fake_modern_input = (N64cModernInput){.has_sample = 1};
+    fake_modern_input = (NativeModernInput){.has_sample = 1};
     staged_look_calls = 0;
 }
 

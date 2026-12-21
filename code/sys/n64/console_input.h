@@ -11,7 +11,7 @@ extern "C" {
 #endif
 
 /* Offers an SDL event. Answers nonzero when the console took it (a key down or typed text while open, or the toggle key).
- * Key ups, the mouse and the pads are never taken. This is the function n64c_input_set_console_offer takes. */
+ * Key ups, the mouse and the pads are never taken. This is the function native_input_set_console_offer takes. */
 int ConsoleInput_Offer(const SDL_Event *event);
 
 #ifdef __cplusplus

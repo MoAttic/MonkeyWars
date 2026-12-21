@@ -3,12 +3,12 @@
  * the Controller Pak and mod saves), with binding_menu.c, in_bindings.c, the resolution and frame rate adapters, the
  * native settings store and the real seam (menu.c) linked as the game links them. What is stubbed is what needs
  * a window or devices: the display and audio apply calls, the input adapter's device table (kept by the shim's own
- * assignment rules, n64c_assign.c) and capture, the crash reporter and the installer. */
+ * assignment rules, native_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
 #include "../../code/sys/n64/game_entry.c"
 #include "../console_host_stubs.h"
 #undef main
-#include "input/n64c_assign.h"
+#include "input/native_assign.h"
 #include "os/n64c_host.h"
 #include "persist.h"
 #include <time.h>
@@ -159,42 +159,42 @@ bool Mods_Saving(void) { return mod_pending >= 0; }
 void Mods_Follow(const char *fs_game) { mod_selected = fs_game && !strcmp(fs_game, mod_ids[1]); }
 
 /* ---- the input adapter: the shim's own assignment rules over the devices the test plugs in ---- */
-static N64cAssign assign;
-static N64cBinds window_binds;
+static NativeAssign assign;
+static NativeBinds window_binds;
 static void *assign_context;
-static N64cInputAssignLoadFn __attribute__((unused)) assign_load_fn;
-static N64cInputAssignRequestFn assign_request_fn;
-static const char *device_names[N64C_ASSIGN_DEVICES];
-static N64cBind next_capture;
+static NativeInputAssignLoadFn __attribute__((unused)) assign_load_fn;
+static NativeInputAssignRequestFn assign_request_fn;
+static const char *device_names[NATIVE_ASSIGN_DEVICES];
+static NativeBind next_capture;
 static int capture_state; /* 0 idle, 1 waiting: the next poll reads next_capture */
 
-/* The live table and the controls host bound to it, as shim/input/n64c_input.c keeps them: a commit asks the host
+/* The live table and the controls host bound to it, as code/input/native_input.c keeps them: a commit asks the host
  * (In_BindingMenuRequest, which saves) and a refusal puts the last accepted table back. */
-static N64cBinds window_committed;
+static NativeBinds window_committed;
 static void *controls_context;
-static N64cInputLoadFn controls_load;
-static N64cInputRequestFn controls_request;
-N64cBinds *n64c_input_binds(void) { return &window_binds; }
-bool n64c_input_host_bind(void *context, N64cInputLoadFn load, N64cInputRequestFn request)
+static NativeInputLoadFn controls_load;
+static NativeInputRequestFn controls_request;
+NativeBinds *native_input_binds(void) { return &window_binds; }
+bool native_input_host_bind(void *context, NativeInputLoadFn load, NativeInputRequestFn request)
 {
     if (!context || !load || !request) return false;
     controls_context = context;
     controls_load = load;
     controls_request = request;
-    n64c_binds_defaults(&window_binds);
+    native_binds_defaults(&window_binds);
     window_committed = window_binds;
     return true;
 }
-void n64c_input_host_unbind(void) { controls_context = NULL, controls_load = NULL, controls_request = NULL; }
+void native_input_host_unbind(void) { controls_context = NULL, controls_load = NULL, controls_request = NULL; }
 /* The input start reads the host's table (load_config of the shim). */
 static void controls_start(void)
 {
-    N64cBinds work = window_binds;
+    NativeBinds work = window_binds;
     if (controls_load && controls_load(controls_context, &work)) window_binds = window_committed = work;
 }
-bool n64c_input_binds_commit(char *error, size_t capacity)
+bool native_input_binds_commit(char *error, size_t capacity)
 {
-    const N64cBinds requested = window_binds;
+    const NativeBinds requested = window_binds;
     if (controls_request && controls_request(controls_context, &requested, error, capacity)) {
         window_committed = requested;
         return true;
@@ -202,100 +202,100 @@ bool n64c_input_binds_commit(char *error, size_t capacity)
     window_binds = window_committed;
     return false;
 }
-bool n64c_input_assign_bind(void *context, N64cInputAssignLoadFn load, N64cInputAssignRequestFn request)
+bool native_input_assign_bind(void *context, NativeInputAssignLoadFn load, NativeInputAssignRequestFn request)
 {
     assign_context = context;
     assign_load_fn = load;
     assign_request_fn = request;
-    N64cAssignStore store;
-    n64c_assign_init(&assign);
-    if (load && load(context, &store)) n64c_assign_import(&assign, &store);
+    NativeAssignStore store;
+    native_assign_init(&assign);
+    if (load && load(context, &store)) native_assign_import(&assign, &store);
     return true;
 }
 void Persist_AddDevice(const char *id, const char *name, int player)
 {
-    if (!strcmp(id, N64C_ASSIGN_KBM)) n64c_assign_set_kbm_present(&assign, 1);
-    else n64c_assign_connect(&assign, id);
-    const int at = n64c_assign_find(&assign, id);
+    if (!strcmp(id, NATIVE_ASSIGN_KBM)) native_assign_set_kbm_present(&assign, 1);
+    else native_assign_connect(&assign, id);
+    const int at = native_assign_find(&assign, id);
     if (at >= 0) device_names[at] = name;
-    if (player > 0) n64c_assign_set(&assign, id, player);
+    if (player > 0) native_assign_set(&assign, id, player);
 }
 static bool assign_staged;
 /* An edit the host refuses puts the table back, as the shim's assign_commit does. */
-static bool assign_commit(const N64cAssign *before, char *error, size_t capacity)
+static bool assign_commit(const NativeAssign *before, char *error, size_t capacity)
 {
     if (assign_staged) return true;
-    N64cAssignStore store;
-    n64c_assign_export(&assign, &store);
+    NativeAssignStore store;
+    native_assign_export(&assign, &store);
     if (!assign_request_fn || assign_request_fn(assign_context, &store, error, capacity)) return true;
     assign = *before;
     return false;
 }
-void n64c_input_assign_stage(bool staged) { assign_staged = staged; }
-bool n64c_input_assign_save(char *error, size_t capacity)
+void native_input_assign_stage(bool staged) { assign_staged = staged; }
+bool native_input_assign_save(char *error, size_t capacity)
 {
-    const N64cAssign before = assign;
+    const NativeAssign before = assign;
     assign_staged = false;
     return assign_commit(&before, error, capacity);
 }
-bool n64c_input_assign_player_plug(int player, bool on, char *error, size_t capacity)
+bool native_input_assign_player_plug(int player, bool on, char *error, size_t capacity)
 {
-    const N64cAssign before = assign;
-    if (!n64c_assign_player_plug(&assign, player, on)) {
+    const NativeAssign before = assign;
+    if (!native_assign_player_plug(&assign, player, on)) {
         snprintf(error, capacity, "cannot change player %d plug state", player);
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool n64c_input_assign_player_give(int player, const char *id, char *error, size_t capacity)
+bool native_input_assign_player_give(int player, const char *id, char *error, size_t capacity)
 {
-    const N64cAssign before = assign;
-    if (!n64c_assign_player_give(&assign, player, id)) {
+    const NativeAssign before = assign;
+    if (!native_assign_player_give(&assign, player, id)) {
         snprintf(error, capacity, "cannot assign input to player %d", player);
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool n64c_input_assign_set(const char *id, int player, char *error, size_t capacity)
+bool native_input_assign_set(const char *id, int player, char *error, size_t capacity)
 {
-    const N64cAssign before = assign;
-    if (!n64c_assign_set(&assign, id, player)) {
+    const NativeAssign before = assign;
+    if (!native_assign_set(&assign, id, player)) {
         snprintf(error, capacity, "no such input");
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool n64c_input_assign_auto(char *error, size_t capacity)
+bool native_input_assign_auto(char *error, size_t capacity)
 {
-    const N64cAssign before = assign;
-    n64c_assign_auto(&assign);
+    const NativeAssign before = assign;
+    native_assign_auto(&assign);
     return assign_commit(&before, error, capacity);
 }
-bool n64c_input_assign_plug(const char *id, int on, char *error, size_t capacity)
+bool native_input_assign_plug(const char *id, int on, char *error, size_t capacity)
 {
-    const N64cAssign before = assign;
-    if (!n64c_assign_plug(&assign, id, on)) {
+    const NativeAssign before = assign;
+    if (!native_assign_plug(&assign, id, on)) {
         snprintf(error, capacity, "no such input");
         return false;
     }
     return assign_commit(&before, error, capacity);
 }
-bool n64c_input_assign_defaults(const char *id, char *error, size_t capacity)
+bool native_input_assign_defaults(const char *id, char *error, size_t capacity)
 {
     (void)id;
     (void)error;
     (void)capacity;
     return true;
 }
-int n64c_input_devices(N64cInputDevice *out, int capacity)
+int native_input_devices(NativeInputDevice *out, int capacity)
 {
     int count = 0;
-    for (int i = 0; i < N64C_ASSIGN_DEVICES && count < capacity; ++i) {
-        const N64cAssignDevice *dev = &assign.dev[i];
+    for (int i = 0; i < NATIVE_ASSIGN_DEVICES && count < capacity; ++i) {
+        const NativeAssignDevice *dev = &assign.dev[i];
         if (!dev->id[0] || !dev->connected) continue;
-        int choices[N64C_ASSIGN_PLAYERS];
-        const int offered = n64c_assign_choices(&assign, dev->id, choices);
-        out[count] = (N64cInputDevice){.player = dev->owner};
+        int choices[NATIVE_ASSIGN_PLAYERS];
+        const int offered = native_assign_choices(&assign, dev->id, choices);
+        out[count] = (NativeInputDevice){.player = dev->owner};
         snprintf(out[count].id, sizeof out[count].id, "%s", dev->id);
         snprintf(out[count].name, sizeof out[count].name, "%s", device_names[i] ? device_names[i] : dev->id);
         for (int c = 0; c < offered; ++c) out[count].choices |= 1u << (choices[c] - 1);
@@ -303,54 +303,54 @@ int n64c_input_devices(N64cInputDevice *out, int capacity)
     }
     return count;
 }
-int n64c_input_assign_is_auto(void) { return assign.auto_mode; }
-const char *n64c_input_port_pad_id(int port)
+int native_input_assign_is_auto(void) { return assign.auto_mode; }
+const char *native_input_port_pad_id(int port)
 {
-    const int at = n64c_assign_pad_for_port(&assign, port);
+    const int at = native_assign_pad_for_port(&assign, port);
     return at >= 0 ? assign.dev[at].id : "";
 }
-int n64c_input_pad_label_swap(const char *pad_id)
+int native_input_pad_label_swap(const char *pad_id)
 {
     (void)pad_id;
     return 0;
 }
-void n64c_input_match_lock(int locked) { n64c_assign_lock(&assign, locked); }
-unsigned n64c_input_last_pad_serial(void) { return 0; }
-const char *n64c_input_last_pad(void) { return ""; }
-int n64c_input_identify(const char *id)
+void native_input_match_lock(int locked) { native_assign_lock(&assign, locked); }
+unsigned native_input_last_pad_serial(void) { return 0; }
+const char *native_input_last_pad(void) { return ""; }
+int native_input_identify(const char *id)
 {
     (void)id;
     return 1;
 }
-bool n64c_input_refresh_devices(void) { return true; }
-void n64c_input_configure_pulse_player(int player) { (void)player; }
-void n64c_input_focus_heartbeat(const char *id, int player)
+bool native_input_refresh_devices(void) { return true; }
+void native_input_configure_pulse_player(int player) { (void)player; }
+void native_input_focus_heartbeat(const char *id, int player)
 {
     (void)id;
     (void)player;
 }
-int n64c_input_capture_begin(int device)
+int native_input_capture_begin(int device)
 {
     (void)device;
     capture_state = 1;
     return 1;
 }
-int n64c_input_capture_begin_kbm(int allow_motion)
+int native_input_capture_begin_kbm(int allow_motion)
 {
     (void)allow_motion;
     capture_state = 1;
     return 1;
 }
-int n64c_input_capture_poll(N64cBind *out)
+int native_input_capture_poll(NativeBind *out)
 {
     if (capture_state != 1) return 0;
     *out = next_capture;
     capture_state = 0;
     return 1;
 }
-void n64c_input_capture_cancel(void) { capture_state = 0; }
-void Persist_NextCapture(N64cBind bind) { next_capture = bind; }
-void n64c_bind_label(const N64cBind *bind, char *out, size_t capacity)
+void native_input_capture_cancel(void) { capture_state = 0; }
+void Persist_NextCapture(NativeBind bind) { next_capture = bind; }
+void native_bind_label(const NativeBind *bind, char *out, size_t capacity)
 {
     snprintf(out, capacity, "%d:%d", bind->kind, bind->code);
 }
@@ -394,12 +394,12 @@ void Persist_OpenWindow(MwuiOptions *options)
 
 /* The adapters of the fresh start, as entry_main's EntrySettings holds them. */
 static EntrySettings fresh_settings;
-static N64cBinds fresh_live;
+static NativeBinds fresh_live;
 
 bool Persist_FreshLoad(Com_Context *fresh, const char *user)
 {
     fresh_settings = (EntrySettings){0};
-    n64c_binds_defaults(&fresh_live);
+    native_binds_defaults(&fresh_live);
     bool ready = Com_InitWithDefaults(fresh, user, user, NULL, false) &&
                  CL_ResolutionInit(&fresh_settings.resolution, fresh, NULL, NULL) &&
                  In_BindingsInit(&fresh_settings.bindings, fresh, &fresh_live) &&
@@ -421,9 +421,9 @@ bool Persist_ReadOptions(Com_Context *common, MwuiOptions *options)
     return fresh_settings.resolution.common == common && load_settings(&fresh_settings, options);
 }
 
-/* The game's main (shim/boot/game_main.c, built as n64c_game_main) starts with the process start: a program that ran in
+/* The game's main (shim/boot/game_main.c, built as native_game_main) starts with the process start: a program that ran in
  * another process returns that status at once. */
-int n64c_game_main(int argc, char **argv)
+int native_game_main(int argc, char **argv)
 {
     const int elsewhere = n64c_host_process_start(argc, argv);
     if (elsewhere >= 0) return elsewhere;

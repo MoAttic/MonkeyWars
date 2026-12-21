@@ -71,7 +71,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
 /* Run the original threads at the VI rate, showing every presentation, until the window closes (1) or
  * no original thread is left (0). Original stops exit the process. */
 /* The debug flavour's rig watches and steers the loop at the points named in frame_rig.h: N64C_VIEW, N64C_VIEW_FPS,
- * N64C_SPEED. A run that live input takes over (n64c_tas.h) drops to
+ * N64C_SPEED. A run that live input takes over (native_tas.h) drops to
  * speed 1 from that retrace on; the guest's clock is per retrace, so its timing is unchanged. */
 int n64c_boot_frame_live(void);
 /* Wall-clock pacing only: N64C_SPEED=k (default 1) makes retrace n due n*1001/(60000*k) s after start, 0 never
@@ -106,7 +106,7 @@ typedef struct {
     void (*frame_done)(void);
 } N64cCrashTelemetryHooks;
 void n64c_boot_frame_set_telemetry(const N64cCrashTelemetryHooks *hooks);
-/* The game's input, started with the window and fed its events (shim/input/n64c_input.h). start is called with 1 for a run
+/* The game's input, started with the window and fed its events (code/input/native_input.h). start is called with 1 for a run
  * with no display and returns 0 when the input could not start. event gets each window event as the platform raised it.
  * update is called once a poll while the window is shown, pause and resume when the window leaves and returns to the
  * front, and stop as the window closes. Any of them may be NULL. Before n64c_boot_frame_start. NULL removes them. */

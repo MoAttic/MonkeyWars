@@ -60,7 +60,7 @@ bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
     return true;
 }
 static int label_swapped_pad;
-int n64c_input_pad_label_swap(const char *pad_id) { return label_swapped_pad && !strcmp(pad_id, "pad:N:1"); }
+int native_input_pad_label_swap(const char *pad_id) { return label_swapped_pad && !strcmp(pad_id, "pad:N:1"); }
 static void check(bool passed, const char *message) {
     ++checks;
     Test_Check(passed, message);
@@ -77,28 +77,28 @@ static void archive(Com_Context *common, char out[COM_COMMAND_QUEUE]) {
 static void persistence(void) {
     Com_Context common;
     In_Bindings host;
-    N64cBinds live, requested, loaded;
+    NativeBinds live, requested, loaded;
     char error[64], disk[COM_COMMAND_QUEUE];
     exists = false;
-    n64c_binds_defaults(&live);
+    native_binds_defaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live),
           "persistence host init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(Com_CvarRegister(&common.cvars, "other_setting", "retained", COM_CVAR_ARCHIVE) != NULL,
           "unrelated archived setting");
     requested = live;
-    check(n64c_binds_set(&requested, 0, N64C_ACT_A, 0, (N64cBind){N64C_BIND_KEY, 0, 28}) &&
-          n64c_binds_set(&requested, 3, N64C_ACT_Z, 3, (N64cBind){0}),
+    check(native_binds_set(&requested, 0, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, 28}) &&
+          native_binds_set(&requested, 3, NATIVE_ACT_Z, 3, (NativeBind){0}),
           "native complete request edits keyboard and unbinds pad");
-    check(n64c_binds_set(&requested, 0, N64C_ACT_Z, 4, (N64cBind){N64C_BIND_MOUSE_BUTTON, 0, 1}) &&
-          n64c_binds_set(&requested, 0, N64C_ACT_LOOK_UP, 4, (N64cBind){N64C_BIND_MOUSE_LOOK, -1, 1}) &&
-          n64c_binds_tuning_set(&requested, N64C_TUNE_DEADZONE, 37) &&
-          n64c_binds_tuning_set(&requested, N64C_TUNE_MOUSE_INVERT, 1),
+    check(native_binds_set(&requested, 0, NATIVE_ACT_Z, 4, (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 1}) &&
+          native_binds_set(&requested, 0, NATIVE_ACT_LOOK_UP, 4, (NativeBind){NATIVE_BIND_MOUSE_LOOK, -1, 1}) &&
+          native_binds_tuning_set(&requested, NATIVE_TUNE_DEADZONE, 37) &&
+          native_binds_tuning_set(&requested, NATIVE_TUNE_MOUSE_INVERT, 1),
           "mouse button, look axis and tuning can be staged together");
     check(In_BindingsRequest(&host, &requested, error, sizeof(error)) && !error[0] &&
           !memcmp(&live, &requested, sizeof(live)), "request saves before publishing complete table");
     const Com_Cvar *mouse = Com_CvarFind(&common.cvars, "in_bind1_mouse");
-    check(mouse && In_BindingsValidate(N64C_DEV_MOUSE, mouse->value),
+    check(mouse && In_BindingsValidate(NATIVE_DEV_MOUSE, mouse->value),
           "the archived mouse validator accepts button and look binds");
     check(!Com_CvarSet(&common.cvars, "in_deadzone", "51") &&
           !Com_CvarSet(&common.cvars, "in_mouseSensitivity", "0"),
@@ -108,15 +108,15 @@ static void persistence(void) {
     strcpy(disk, saved);
     Com_Cvars original = common.cvars;
     unsigned initial_writes = writes;
-    N64cBinds invalid = requested;
-    invalid.player[3].slot[N64C_ACT_Z][3] = (N64cBind){N64C_BIND_PAD_AXIS, 0, 0};
+    NativeBinds invalid = requested;
+    invalid.player[3].slot[NATIVE_ACT_Z][3] = (NativeBind){NATIVE_BIND_PAD_AXIS, 0, 0};
     check(!In_BindingsRequest(&host, &invalid, error, sizeof(error)) && error[0] &&
           writes == initial_writes, "invalid late axis refuses before IO");
     invalid = requested;
-    invalid.player[0].slot[N64C_ACT_A][0] = (N64cBind){N64C_BIND_KEY, 0, SDL_SCANCODE_F10};
+    invalid.player[0].slot[NATIVE_ACT_A][0] = (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_F10};
     check(!In_BindingsRequest(&host, &invalid, error, sizeof(error)), "reserved key refused");
     invalid = requested;
-    invalid.player[0].slot[N64C_ACT_A][4] = (N64cBind){N64C_BIND_MOUSE_BUTTON, 1, 3};
+    invalid.player[0].slot[NATIVE_ACT_A][4] = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 1, 3};
     check(!In_BindingsRequest(&host, &invalid, error, sizeof(error)), "invalid mouse button direction refused");
     invalid = requested;
     ++invalid.deadzone;
@@ -124,7 +124,7 @@ static void persistence(void) {
     check(!In_BindingsRequest(NULL, &requested, error, sizeof(error)) &&
           !In_BindingsRequest(&host, NULL, error, sizeof(error)), "missing host or request refused");
     invalid = requested;
-    check(n64c_binds_set(&invalid, 1, N64C_ACT_B, 2, (N64cBind){N64C_BIND_PAD_BUTTON, 0, 2}),
+    check(native_binds_set(&invalid, 1, NATIVE_ACT_B, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, 2}),
           "valid second edit");
     refuse_write = true;
     char tiny[1] = {'x'};
@@ -154,7 +154,7 @@ static void persistence(void) {
     check(!In_BindingsLoad(NULL, &loaded) && !In_BindingsLoad(&host, NULL), "load nulls refused");
     Com_Shutdown(&common);
     check(!In_BindingsRequest(&host, &invalid, error, sizeof(error)), "stopped host refuses writes");
-    n64c_binds_defaults(&live);
+    native_binds_defaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "fresh restart init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&host) && In_BindingsLoad(&host, &loaded) &&
@@ -204,8 +204,8 @@ static void enhanced_defaults(void) {
         CL_ResolutionSettings resolution;
         CL_FramerateSettings framerate;
         In_Bindings bindings;
-        N64cBinds live;
-        n64c_binds_defaults(&live);
+        NativeBinds live;
+        native_binds_defaults(&live);
         Test_Check(Com_Init(&common, "user", "system/"), "initialize separate startup roots");
         Test_Check(CL_ResolutionInit(&resolution, &common, NULL, NULL), "register display");
         Test_Check(CL_FramerateInit(&framerate, &common, 0, NULL, NULL, NULL, NULL), "register frame unlock");
@@ -360,50 +360,50 @@ static void menu_preferences_persist(void)
 static void binding_pages(void) {
     int most = 0;
     for (int layout = BIND_NORMAL; layout <= BIND_PC; ++layout) {
-        int listed = 0, labelled = 0, page[N64C_ALL_ACT_COUNT];
-        for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action) labelled += binding_action_label(layout, action) != NULL;
+        int listed = 0, labelled = 0, page[NATIVE_ALL_ACT_COUNT];
+        for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action) labelled += binding_action_label(layout, action) != NULL;
         for (int category = 0; category < BIND_CATEGORY_COUNT; ++category) {
-            const int count = binding_page(layout, category, page, N64C_ALL_ACT_COUNT);
+            const int count = binding_page(layout, category, page, NATIVE_ALL_ACT_COUNT);
             check(count >= 0, "a page of a category lists");
             listed += count;
             if (count > most) most = count;
             if (category == BIND_MOVEMENT)
-                check(count > 0 && page[count - 1] == N64C_ACT_R, "jump closes the Movement page");
+                check(count > 0 && page[count - 1] == NATIVE_ACT_R, "jump closes the Movement page");
             if (count > 0)
                 check(binding_page(layout, category, page, count - 1) == -1, "a page too small for its category refuses");
         }
         check(listed == labelled, "every labelled action is on a page");
     }
-    check(most == N64C_BINDING_PAGE_ROWS, "the screen has the rows of the largest page");
+    check(most == NATIVE_BINDING_PAGE_ROWS, "the screen has the rows of the largest page");
 }
 static void binding_contexts(void) {
     Com_Context common;
     In_Bindings host;
-    N64cBinds map, defaults;
+    NativeBinds map, defaults;
     char error[128];
-    n64c_binds_defaults(&defaults);
+    native_binds_defaults(&defaults);
     map = defaults;
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &map), "binding contexts init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&host), "binding contexts load");
 
-    N64cBinds edited = defaults;
-    const N64cBind key = {N64C_BIND_KEY, 0, SDL_SCANCODE_SPACE};
-    const N64cBind mouse = {N64C_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_MIDDLE};
-    const N64cBind pad = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_LEFT_STICK};
-    const int game_actions[] = {N64C_ACT_Z, N64C_ACT_Z, N64C_ACT_R};
-    const int menu_actions[] = {N64C_ACT_MENU_CONFIRM, N64C_ACT_MENU_BACK, N64C_ACT_MENU_UP};
+    NativeBinds edited = defaults;
+    const NativeBind key = {NATIVE_BIND_KEY, 0, SDL_SCANCODE_SPACE};
+    const NativeBind mouse = {NATIVE_BIND_MOUSE_BUTTON, 0, SDL_BUTTON_MIDDLE};
+    const NativeBind pad = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_LEFT_STICK};
+    const int game_actions[] = {NATIVE_ACT_Z, NATIVE_ACT_Z, NATIVE_ACT_R};
+    const int menu_actions[] = {NATIVE_ACT_MENU_CONFIRM, NATIVE_ACT_MENU_BACK, NATIVE_ACT_MENU_UP};
     const int slots[] = {1, 5, 3};
-    const N64cBind controls[] = {key, mouse, pad};
+    const NativeBind controls[] = {key, mouse, pad};
     for (int i = 0; i < 3; ++i) {
-        check(n64c_binds_set(&edited, 0, game_actions[i], slots[i], controls[i]), "edit game binding");
-        check(n64c_binds_set(&edited, 0, menu_actions[i], slots[i], controls[i]), "edit menu binding");
-        check(!n64c_binds_conflict(&edited, 0, game_actions[i], slots[i], NULL, NULL) &&
-              !n64c_binds_conflict(&edited, 0, menu_actions[i], slots[i], NULL, NULL), "contexts may share a control");
+        check(native_binds_set(&edited, 0, game_actions[i], slots[i], controls[i]), "edit game binding");
+        check(native_binds_set(&edited, 0, menu_actions[i], slots[i], controls[i]), "edit menu binding");
+        check(!native_binds_conflict(&edited, 0, game_actions[i], slots[i], NULL, NULL) &&
+              !native_binds_conflict(&edited, 0, menu_actions[i], slots[i], NULL, NULL), "contexts may share a control");
     }
-    check(n64c_binds_set(&edited, 0, N64C_ACT_MENU_DOWN, 1, key) &&
-          n64c_binds_conflict(&edited, 0, N64C_ACT_MENU_DOWN, 1, NULL, NULL), "menu conflicts stay in the menu");
-    check(n64c_binds_set(&edited, 0, N64C_ACT_MENU_DOWN, 1, (N64cBind){0}), "clear a menu binding");
+    check(native_binds_set(&edited, 0, NATIVE_ACT_MENU_DOWN, 1, key) &&
+          native_binds_conflict(&edited, 0, NATIVE_ACT_MENU_DOWN, 1, NULL, NULL), "menu conflicts stay in the menu");
+    check(native_binds_set(&edited, 0, NATIVE_ACT_MENU_DOWN, 1, (NativeBind){0}), "clear a menu binding");
     check(In_BindingsRequest(&host, &edited, error, sizeof(error)), "archive gameplay bindings");
     Com_Shutdown(&common);
 
@@ -412,7 +412,7 @@ static void binding_contexts(void) {
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&host), "gameplay bindings reload");
     for (int i = 0; i < 3; ++i)
-        check(n64c_bind_equal(&map.player[0].slot[game_actions[i]][slots[i]], &controls[i]),
+        check(native_bind_equal(&map.player[0].slot[game_actions[i]][slots[i]], &controls[i]),
               "each device reloads its game binding");
     check(In_BindingsRequest(&host, &defaults, error, sizeof(error)), "archive gameplay factory reset");
     Com_Shutdown(&common);
@@ -427,143 +427,143 @@ static void binding_contexts(void) {
 /* LOOK is a binding of its own: the pad holds the right stick on the look actions beside the C buttons, the PC layout
  * plays the look actions only, and an edit of one never reaches into the other. */
 static void pad_look(void) {
-    const N64cBind stick_y = {N64C_BIND_PAD_AXIS, -1, SDL_GAMEPAD_AXIS_RIGHTY};
-    const N64cBind stick_x = {N64C_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHTX};
-    const N64cBind south = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_SOUTH};
-    N64cPadMap map;
-    n64c_binds_pad_defaults(&map);
-    check(n64c_bind_equal(&map.slot[N64C_ACT_LOOK_UP][0], &stick_y) && n64c_bind_equal(&map.slot[N64C_ACT_CUP][0], &stick_y) &&
-              n64c_bind_equal(&map.slot[N64C_ACT_LOOK_RIGHT][0], &stick_x) && n64c_bind_equal(&map.slot[N64C_ACT_CRIGHT][0], &stick_x),
+    const NativeBind stick_y = {NATIVE_BIND_PAD_AXIS, -1, SDL_GAMEPAD_AXIS_RIGHTY};
+    const NativeBind stick_x = {NATIVE_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHTX};
+    const NativeBind south = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_SOUTH};
+    NativePadMap map;
+    native_binds_pad_defaults(&map);
+    check(native_bind_equal(&map.slot[NATIVE_ACT_LOOK_UP][0], &stick_y) && native_bind_equal(&map.slot[NATIVE_ACT_CUP][0], &stick_y) &&
+              native_bind_equal(&map.slot[NATIVE_ACT_LOOK_RIGHT][0], &stick_x) && native_bind_equal(&map.slot[NATIVE_ACT_CRIGHT][0], &stick_x),
           "the pad default holds the right stick as look and as the C buttons");
 
-    N64cBinds *binds = calloc(1, sizeof *binds);
-    N64cPlayerBinds *port = calloc(1, sizeof *port);
-    check(binds && port && n64c_binds_pad_set(binds, "pad:A:1", 0, N64C_ACT_LOOK_UP, 0, south), "LOOK takes its own bind");
-    n64c_binds_compose_pad(binds, "pad:A:1", 0, 2, port);
-    check(n64c_bind_equal(&port->slot[N64C_ACT_LOOK_UP][2], &south) && !port->slot[N64C_ACT_LOOK_UP][3].kind &&
-              !port->slot[N64C_ACT_CUP][2].kind,
+    NativeBinds *binds = calloc(1, sizeof *binds);
+    NativePlayerBinds *port = calloc(1, sizeof *port);
+    check(binds && port && native_binds_pad_set(binds, "pad:A:1", 0, NATIVE_ACT_LOOK_UP, 0, south), "LOOK takes its own bind");
+    native_binds_compose_pad(binds, "pad:A:1", 0, 2, port);
+    check(native_bind_equal(&port->slot[NATIVE_ACT_LOOK_UP][2], &south) && !port->slot[NATIVE_ACT_LOOK_UP][3].kind &&
+              !port->slot[NATIVE_ACT_CUP][2].kind,
           "the PC layout plays the look bind as set and does not move the C stick into the look slot left free");
-    n64c_binds_compose_pad(binds, "pad:A:1", 0, 0, port);
-    check(n64c_bind_equal(&port->slot[N64C_ACT_CUP][2], &stick_y) && n64c_bind_equal(&port->slot[N64C_ACT_CRIGHT][2], &stick_x),
+    native_binds_compose_pad(binds, "pad:A:1", 0, 0, port);
+    check(native_bind_equal(&port->slot[NATIVE_ACT_CUP][2], &stick_y) && native_bind_equal(&port->slot[NATIVE_ACT_CRIGHT][2], &stick_x),
           "the other layouts play the C stick");
     free(port);
     free(binds);
 }
 static void pad_schemes(void) {
-    const N64cBind none = {0};
-    const N64cBind south = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_SOUTH};
-    const N64cBind north = {N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH};
-    N64cPadMap map;
-    n64c_binds_pad_defaults(&map);
+    const NativeBind none = {0};
+    const NativeBind south = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_SOUTH};
+    const NativeBind north = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH};
+    NativePadMap map;
+    native_binds_pad_defaults(&map);
     /* The position defaults: L1+South jump (R), R1 fire (Z), R2 alt fire (B), L2 weapon wheel (A),
      * West+D-Pad Left prev weapon (D-Left), East+D-Pad Right next weapon (D-Right). */
-    check(map.slot[N64C_ACT_R][0].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_R][0].code == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER &&
-              map.slot[N64C_ACT_R][1].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_R][1].code == SDL_GAMEPAD_BUTTON_SOUTH,
+    check(map.slot[NATIVE_ACT_R][0].kind == NATIVE_BIND_PAD_BUTTON && map.slot[NATIVE_ACT_R][0].code == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER &&
+              map.slot[NATIVE_ACT_R][1].kind == NATIVE_BIND_PAD_BUTTON && map.slot[NATIVE_ACT_R][1].code == SDL_GAMEPAD_BUTTON_SOUTH,
           "L1 and South are jump");
-    check(map.slot[N64C_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER && !map.slot[N64C_ACT_Z][1].kind &&
-              map.slot[N64C_ACT_Z][0].kind == N64C_BIND_PAD_BUTTON, "R1 is fire");
-    check(map.slot[N64C_ACT_B][0].kind == N64C_BIND_PAD_AXIS && map.slot[N64C_ACT_B][0].code == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER &&
-              map.slot[N64C_ACT_B][0].dir == 1 && !map.slot[N64C_ACT_B][1].kind, "R2 is alt fire");
-    check(map.slot[N64C_ACT_A][0].kind == N64C_BIND_PAD_AXIS && map.slot[N64C_ACT_A][0].code == SDL_GAMEPAD_AXIS_LEFT_TRIGGER &&
-              map.slot[N64C_ACT_A][0].dir == 1 && !map.slot[N64C_ACT_A][1].kind, "L2 is weapon wheel / A");
-    check(map.slot[N64C_ACT_DLEFT][0].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_DLEFT][0].code == SDL_GAMEPAD_BUTTON_WEST &&
-              map.slot[N64C_ACT_DLEFT][1].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_DLEFT][1].code == SDL_GAMEPAD_BUTTON_DPAD_LEFT,
+    check(map.slot[NATIVE_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER && !map.slot[NATIVE_ACT_Z][1].kind &&
+              map.slot[NATIVE_ACT_Z][0].kind == NATIVE_BIND_PAD_BUTTON, "R1 is fire");
+    check(map.slot[NATIVE_ACT_B][0].kind == NATIVE_BIND_PAD_AXIS && map.slot[NATIVE_ACT_B][0].code == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER &&
+              map.slot[NATIVE_ACT_B][0].dir == 1 && !map.slot[NATIVE_ACT_B][1].kind, "R2 is alt fire");
+    check(map.slot[NATIVE_ACT_A][0].kind == NATIVE_BIND_PAD_AXIS && map.slot[NATIVE_ACT_A][0].code == SDL_GAMEPAD_AXIS_LEFT_TRIGGER &&
+              map.slot[NATIVE_ACT_A][0].dir == 1 && !map.slot[NATIVE_ACT_A][1].kind, "L2 is weapon wheel / A");
+    check(map.slot[NATIVE_ACT_DLEFT][0].kind == NATIVE_BIND_PAD_BUTTON && map.slot[NATIVE_ACT_DLEFT][0].code == SDL_GAMEPAD_BUTTON_WEST &&
+              map.slot[NATIVE_ACT_DLEFT][1].kind == NATIVE_BIND_PAD_BUTTON && map.slot[NATIVE_ACT_DLEFT][1].code == SDL_GAMEPAD_BUTTON_DPAD_LEFT,
           "West and D-Pad Left are previous weapon");
-    check(map.slot[N64C_ACT_DRIGHT][0].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_DRIGHT][0].code == SDL_GAMEPAD_BUTTON_EAST &&
-              map.slot[N64C_ACT_DRIGHT][1].kind == N64C_BIND_PAD_BUTTON && map.slot[N64C_ACT_DRIGHT][1].code == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+    check(map.slot[NATIVE_ACT_DRIGHT][0].kind == NATIVE_BIND_PAD_BUTTON && map.slot[NATIVE_ACT_DRIGHT][0].code == SDL_GAMEPAD_BUTTON_EAST &&
+              map.slot[NATIVE_ACT_DRIGHT][1].kind == NATIVE_BIND_PAD_BUTTON && map.slot[NATIVE_ACT_DRIGHT][1].code == SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
           "East and D-Pad Right are next weapon");
-    check(map.slot[N64C_ACT_CUP][1].kind == N64C_BIND_PAD_BUTTON &&
-              map.slot[N64C_ACT_CUP][1].code == SDL_GAMEPAD_BUTTON_NORTH,
+    check(map.slot[NATIVE_ACT_CUP][1].kind == NATIVE_BIND_PAD_BUTTON &&
+              map.slot[NATIVE_ACT_CUP][1].code == SDL_GAMEPAD_BUTTON_NORTH,
           "C-Up secondary slot keeps North in shared pad base for Classic/Arcade");
     {
-        N64cBinds defs;
-        N64cPlayerBinds modern_pad, classic_pad;
-        n64c_binds_defaults(&defs);
+        NativeBinds defs;
+        NativePlayerBinds modern_pad, classic_pad;
+        native_binds_defaults(&defs);
         memset(&modern_pad, 0, sizeof modern_pad);
         memset(&classic_pad, 0, sizeof classic_pad);
-        n64c_binds_compose_pad(&defs, "pad:a:1", 0, 2, &modern_pad);
-        n64c_binds_compose_pad(&defs, "pad:a:1", 0, 0, &classic_pad);
-        check(!modern_pad.slot[N64C_ACT_CUP][3].kind &&
-                  classic_pad.slot[N64C_ACT_CUP][3].code == SDL_GAMEPAD_BUTTON_NORTH,
+        native_binds_compose_pad(&defs, "pad:a:1", 0, 2, &modern_pad);
+        native_binds_compose_pad(&defs, "pad:a:1", 0, 0, &classic_pad);
+        check(!modern_pad.slot[NATIVE_ACT_CUP][3].kind &&
+                  classic_pad.slot[NATIVE_ACT_CUP][3].code == SDL_GAMEPAD_BUTTON_NORTH,
               "Modern Dual-Stick leaves Y unbound on C-Up while Classic keeps it");
     }
-    check(!map.slot[N64C_ACT_CLEFT][1].kind, "C-Left secondary slot is clear for West");
-    check(!map.slot[N64C_ACT_L][0].kind && !map.slot[N64C_ACT_L][1].kind, "no default collides on L");
-    check(map.slot[N64C_ACT_START][0].code == SDL_GAMEPAD_BUTTON_START &&
-              map.slot[N64C_ACT_DUP][0].code == SDL_GAMEPAD_BUTTON_DPAD_UP &&
-              map.slot[N64C_ACT_STICK_LEFT][0].kind == N64C_BIND_PAD_AXIS &&
-              map.slot[N64C_ACT_CUP][0].code == SDL_GAMEPAD_AXIS_RIGHTY, "sticks, d-pad and start as before");
-    check(!n64c_binds_pad_is_previous_defaults(&map), "current defaults are not detected as previous defaults");
-    N64cPadMap prev = map;
-    prev.slot[N64C_ACT_R][1] = none;
-    prev.slot[N64C_ACT_B][0] = (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_EAST};
-    prev.slot[N64C_ACT_B][1] = (N64cBind){N64C_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
-    prev.slot[N64C_ACT_A][0] = south;
-    prev.slot[N64C_ACT_CLEFT][1] = (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST};
-    prev.slot[N64C_ACT_DLEFT][0] = (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_LEFT};
-    prev.slot[N64C_ACT_DLEFT][1] = none;
-    prev.slot[N64C_ACT_DRIGHT][0] = (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
-    prev.slot[N64C_ACT_DRIGHT][1] = none;
-    check(n64c_binds_pad_is_previous_defaults(&prev), "previous factory defaults are detected for migration");
-    N64cPadMap prev_edited = prev;
-    prev_edited.slot[N64C_ACT_Z][0] = north;
-    check(!n64c_binds_pad_is_previous_defaults(&prev_edited), "an edited previous scheme is preserved");
+    check(!map.slot[NATIVE_ACT_CLEFT][1].kind, "C-Left secondary slot is clear for West");
+    check(!map.slot[NATIVE_ACT_L][0].kind && !map.slot[NATIVE_ACT_L][1].kind, "no default collides on L");
+    check(map.slot[NATIVE_ACT_START][0].code == SDL_GAMEPAD_BUTTON_START &&
+              map.slot[NATIVE_ACT_DUP][0].code == SDL_GAMEPAD_BUTTON_DPAD_UP &&
+              map.slot[NATIVE_ACT_STICK_LEFT][0].kind == NATIVE_BIND_PAD_AXIS &&
+              map.slot[NATIVE_ACT_CUP][0].code == SDL_GAMEPAD_AXIS_RIGHTY, "sticks, d-pad and start as before");
+    check(!native_binds_pad_is_previous_defaults(&map), "current defaults are not detected as previous defaults");
+    NativePadMap prev = map;
+    prev.slot[NATIVE_ACT_R][1] = none;
+    prev.slot[NATIVE_ACT_B][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_EAST};
+    prev.slot[NATIVE_ACT_B][1] = (NativeBind){NATIVE_BIND_PAD_AXIS, 1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER};
+    prev.slot[NATIVE_ACT_A][0] = south;
+    prev.slot[NATIVE_ACT_CLEFT][1] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST};
+    prev.slot[NATIVE_ACT_DLEFT][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_LEFT};
+    prev.slot[NATIVE_ACT_DLEFT][1] = none;
+    prev.slot[NATIVE_ACT_DRIGHT][0] = (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
+    prev.slot[NATIVE_ACT_DRIGHT][1] = none;
+    check(native_binds_pad_is_previous_defaults(&prev), "previous factory defaults are detected for migration");
+    NativePadMap prev_edited = prev;
+    prev_edited.slot[NATIVE_ACT_Z][0] = north;
+    check(!native_binds_pad_is_previous_defaults(&prev_edited), "an edited previous scheme is preserved");
     int clashes = 0;
-    for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
-        for (int slot = 0; slot < N64C_SLOTS_PER_DEVICE; ++slot)
-            check(n64c_bind_fits(N64C_DEV_GAMEPAD, &map.slot[action][slot]), "every default fits a pad slot");
+    for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
+        for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
+            check(native_bind_fits(NATIVE_DEV_GAMEPAD, &map.slot[action][slot]), "every default fits a pad slot");
     /* The map holds the right stick twice, as look and as the C buttons, and each layout plays one of them. */
-    N64cBinds *plain = calloc(1, sizeof *plain);
-    N64cPlayerBinds *composed = calloc(1, sizeof *composed);
+    NativeBinds *plain = calloc(1, sizeof *plain);
+    NativePlayerBinds *composed = calloc(1, sizeof *composed);
     for (int layout = 0; plain && composed && layout <= 2; ++layout) {
-        n64c_binds_compose_pad(plain, "pad:A:1", 0, layout, composed);
-        N64cPadMap played;
-        for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
-            for (int slot = 0; slot < N64C_SLOTS_PER_DEVICE; ++slot)
-                played.slot[action][slot] = composed->slot[action][N64C_DEV_GAMEPAD * N64C_SLOTS_PER_DEVICE + slot];
-        for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
-            for (int slot = 0; slot < N64C_SLOTS_PER_DEVICE; ++slot)
-                clashes += n64c_binds_pad_conflict(&played, action, slot, NULL);
+        native_binds_compose_pad(plain, "pad:A:1", 0, layout, composed);
+        NativePadMap played;
+        for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
+            for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
+                played.slot[action][slot] = composed->slot[action][NATIVE_DEV_GAMEPAD * NATIVE_SLOTS_PER_DEVICE + slot];
+        for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
+            for (int slot = 0; slot < NATIVE_SLOTS_PER_DEVICE; ++slot)
+                clashes += native_binds_pad_conflict(&played, action, slot, NULL);
     }
     free(composed);
     free(plain);
     check(!clashes, "the defaults hold no conflict in any layout");
 
-    N64cBinds binds;
-    n64c_binds_defaults(&binds);
-    check(!binds.pad_count && !n64c_binds_pad_find(&binds, "pad:A:1"), "no scheme until an edit");
-    const N64cBinds before = binds;
-    N64cPadMap a, b;
-    n64c_binds_pad_map(&binds, "pad:A:1", 0, &a);
+    NativeBinds binds;
+    native_binds_defaults(&binds);
+    check(!binds.pad_count && !native_binds_pad_find(&binds, "pad:A:1"), "no scheme until an edit");
+    const NativeBinds before = binds;
+    NativePadMap a, b;
+    native_binds_pad_map(&binds, "pad:A:1", 0, &a);
     check(!memcmp(&a, &map, sizeof a), "a pad with no scheme and nothing stored plays the defaults");
-    check(n64c_binds_pad_set(&binds, "pad:B:1", 1, N64C_ACT_Z, 1, north) && binds.pad_count == 1 &&
+    check(native_binds_pad_set(&binds, "pad:B:1", 1, NATIVE_ACT_Z, 1, north) && binds.pad_count == 1 &&
               !strcmp(binds.pad[0].id, "pad:B:1"), "an edit adds the scheme of pad B");
-    n64c_binds_pad_map(&binds, "pad:A:1", 0, &a);
-    n64c_binds_pad_map(&binds, "pad:B:1", 1, &b);
+    native_binds_pad_map(&binds, "pad:A:1", 0, &a);
+    native_binds_pad_map(&binds, "pad:B:1", 1, &b);
     check(!memcmp(&a, &map, sizeof a), "pad A is unchanged");
-    check(n64c_bind_equal(&b.slot[N64C_ACT_Z][1], &north), "pad B holds the edit");
-    b.slot[N64C_ACT_Z][1] = none;
+    check(native_bind_equal(&b.slot[NATIVE_ACT_Z][1], &north), "pad B holds the edit");
+    b.slot[NATIVE_ACT_Z][1] = none;
     check(!memcmp(&b, &map, sizeof b), "pad B changed that one slot only");
     check(!memcmp(binds.player, before.player, sizeof binds.player) &&
               !memcmp(binds.device_override, before.device_override, sizeof binds.device_override),
           "the keyboard and mouse and every player table are unchanged");
-    check(!n64c_binds_pad_set(&binds, "pad:B:1", 1, N64C_ACT_Z, 2, north) &&
-              !n64c_binds_pad_set(&binds, "pad:B:1", 1, N64C_ACT_COUNT + 50, 0, north) &&
-              !n64c_binds_pad_set(&binds, "pad:B:1", 1, N64C_ACT_Z, 0, (N64cBind){N64C_BIND_KEY, 0, 4}) &&
-              !n64c_binds_pad_set(&binds, "", 1, N64C_ACT_Z, 0, north) && binds.pad_count == 1,
+    check(!native_binds_pad_set(&binds, "pad:B:1", 1, NATIVE_ACT_Z, 2, north) &&
+              !native_binds_pad_set(&binds, "pad:B:1", 1, NATIVE_ACT_COUNT + 50, 0, north) &&
+              !native_binds_pad_set(&binds, "pad:B:1", 1, NATIVE_ACT_Z, 0, (NativeBind){NATIVE_BIND_KEY, 0, 4}) &&
+              !native_binds_pad_set(&binds, "", 1, NATIVE_ACT_Z, 0, north) && binds.pad_count == 1,
           "a bad slot, action, key or id changes nothing");
     int other = -1;
-    check(n64c_binds_pad_set(&binds, "pad:B:1", 1, N64C_ACT_CUP, 1, south), "pad B takes south for a second action");
-    n64c_binds_pad_map(&binds, "pad:B:1", 1, &b);
-    check(n64c_binds_pad_conflict(&b, N64C_ACT_CUP, 1, &other) && other == N64C_ACT_R,
+    check(native_binds_pad_set(&binds, "pad:B:1", 1, NATIVE_ACT_CUP, 1, south), "pad B takes south for a second action");
+    native_binds_pad_map(&binds, "pad:B:1", 1, &b);
+    check(native_binds_pad_conflict(&b, NATIVE_ACT_CUP, 1, &other) && other == NATIVE_ACT_R,
           "a conflict is found inside the scheme and names the holder");
-    n64c_binds_pad_map(&binds, "pad:A:1", 0, &a);
-    check(!n64c_binds_pad_conflict(&a, N64C_ACT_R, 1, NULL), "pad A sees no conflict from pad B");
+    native_binds_pad_map(&binds, "pad:A:1", 0, &a);
+    check(!native_binds_pad_conflict(&a, NATIVE_ACT_R, 1, NULL), "pad A sees no conflict from pad B");
 
     /* The scheme travels through the store text and back. */
     char text[160], again[160];
     check(In_BindingsPadTextSize() <= sizeof text, "the test buffers hold a field");
-    N64cPadMap parsed = map;
+    NativePadMap parsed = map;
     check(In_BindingsPadText(&b, text, sizeof text) && strlen(text) == In_BindingsPadTextSize() - 1 && text[0] == 'v',
           "a scheme writes one field");
     check(strlen(text) < 128, "the field fits the store");
@@ -581,81 +581,81 @@ static void pad_schemes(void) {
     strcpy(bad, text);
     bad[0] = 'x';
     check(!In_BindingsPadParse(&parsed, bad), "a field without its version is refused");
-    N64cPadMap broken = b;
-    broken.slot[N64C_ACT_A][0] = (N64cBind){N64C_BIND_KEY, 0, 4};
+    NativePadMap broken = b;
+    broken.slot[NATIVE_ACT_A][0] = (NativeBind){NATIVE_BIND_KEY, 0, 4};
     check(!In_BindingsPadText(&broken, text, sizeof text), "a keyboard bind in a pad scheme is refused");
 
     /* Composing the port table. */
-    N64cPlayerBinds port;
+    NativePlayerBinds port;
     memset(&port, 0, sizeof port);
-    n64c_binds_compose_pad(&binds, "pad:B:1", 0, 0, &port);
-    check(n64c_bind_equal(&port.slot[N64C_ACT_CUP][2 + 1], &south) && port.slot[N64C_ACT_R][2].code == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
+    native_binds_compose_pad(&binds, "pad:B:1", 0, 0, &port);
+    check(native_bind_equal(&port.slot[NATIVE_ACT_CUP][2 + 1], &south) && port.slot[NATIVE_ACT_R][2].code == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER,
           "the port plays the scheme of its pad");
-    n64c_binds_compose_pad(&binds, "pad:A:1", 0, 0, &port);
-    check(!n64c_bind_equal(&port.slot[N64C_ACT_CUP][2 + 1], &south), "another pad on that port plays its own scheme");
-    n64c_binds_compose_pad(&binds, "", 0, 0, &port);
+    native_binds_compose_pad(&binds, "pad:A:1", 0, 0, &port);
+    check(!native_bind_equal(&port.slot[NATIVE_ACT_CUP][2 + 1], &south), "another pad on that port plays its own scheme");
+    native_binds_compose_pad(&binds, "", 0, 0, &port);
     bool empty = true;
-    for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
+    for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
         for (int slot = 2; slot < 4; ++slot) empty = empty && !port.slot[action][slot].kind;
     check(empty, "a port with no pad has no gamepad bind");
-    n64c_binds_compose_pad(&binds, "pad:A:1", 0, 2, &port);
-    check(!port.slot[N64C_ACT_CUP][2].kind && port.slot[N64C_ACT_LOOK_UP][2].kind == N64C_BIND_PAD_AXIS &&
-              port.slot[N64C_ACT_LOOK_UP][2].code == SDL_GAMEPAD_AXIS_RIGHTY && port.slot[N64C_ACT_LOOK_UP][2].dir == -1 &&
-              port.slot[N64C_ACT_LOOK_RIGHT][2].code == SDL_GAMEPAD_AXIS_RIGHTX &&
-              port.slot[N64C_ACT_STICK_LEFT][2].kind == N64C_BIND_PAD_AXIS && port.slot[N64C_ACT_R][2].kind == N64C_BIND_PAD_BUTTON,
+    native_binds_compose_pad(&binds, "pad:A:1", 0, 2, &port);
+    check(!port.slot[NATIVE_ACT_CUP][2].kind && port.slot[NATIVE_ACT_LOOK_UP][2].kind == NATIVE_BIND_PAD_AXIS &&
+              port.slot[NATIVE_ACT_LOOK_UP][2].code == SDL_GAMEPAD_AXIS_RIGHTY && port.slot[NATIVE_ACT_LOOK_UP][2].dir == -1 &&
+              port.slot[NATIVE_ACT_LOOK_RIGHT][2].code == SDL_GAMEPAD_AXIS_RIGHTX &&
+              port.slot[NATIVE_ACT_STICK_LEFT][2].kind == NATIVE_BIND_PAD_AXIS && port.slot[NATIVE_ACT_R][2].kind == NATIVE_BIND_PAD_BUTTON,
           "the PC layout looks with the right stick and moves with the left");
 
     /* Reset makes one scheme the position defaults. */
-    check(n64c_binds_pad_set(&binds, "pad:A:1", 0, N64C_ACT_B, 0, south) && binds.pad_count == 2, "pad A gets a scheme");
-    check(n64c_binds_pad_reset(&binds, "pad:B:1") && binds.pad_count == 2 && n64c_binds_pad_find(&binds, "pad:B:1") &&
-              n64c_binds_pad_find(&binds, "pad:A:1") && !n64c_binds_pad_reset(&binds, ""),
+    check(native_binds_pad_set(&binds, "pad:A:1", 0, NATIVE_ACT_B, 0, south) && binds.pad_count == 2, "pad A gets a scheme");
+    check(native_binds_pad_reset(&binds, "pad:B:1") && binds.pad_count == 2 && native_binds_pad_find(&binds, "pad:B:1") &&
+              native_binds_pad_find(&binds, "pad:A:1") && !native_binds_pad_reset(&binds, ""),
           "reset keeps both schemes");
-    n64c_binds_pad_map(&binds, "pad:B:1", 1, &b);
+    native_binds_pad_map(&binds, "pad:B:1", 1, &b);
     check(!memcmp(&b, &map, sizeof b), "pad B is back on the defaults");
-    n64c_binds_pad_map(&binds, "pad:A:1", 0, &a);
-    check(a.slot[N64C_ACT_B][0].code == SDL_GAMEPAD_BUTTON_SOUTH, "pad A keeps its edit");
+    native_binds_pad_map(&binds, "pad:A:1", 0, &a);
+    check(a.slot[NATIVE_ACT_B][0].code == SDL_GAMEPAD_BUTTON_SOUTH, "pad A keeps its edit");
 
     /* A file that holds edited gamepad bindings of an older build: a pad with no scheme of its own keeps them. */
-    N64cBinds legacy;
-    n64c_binds_defaults(&legacy);
-    check(!n64c_binds_legacy_pad(&legacy, 0, NULL) && !n64c_binds_legacy_pad(&legacy, 3, NULL),
+    NativeBinds legacy;
+    native_binds_defaults(&legacy);
+    check(!native_binds_legacy_pad(&legacy, 0, NULL) && !native_binds_legacy_pad(&legacy, 3, NULL),
           "factory per player gamepad bindings count as nothing edited");
-    check(n64c_binds_set(&legacy, 1, N64C_ACT_Z, 2, (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}) &&
-              !n64c_binds_legacy_pad(&legacy, 1, NULL), "a slot that differs from the factory but is not flagged is no edit");
-    legacy.device_override[1] |= 1u << N64C_DEV_GAMEPAD;
-    check(n64c_binds_legacy_pad(&legacy, 1, &a) && !n64c_binds_legacy_pad(&legacy, 0, NULL),
+    check(native_binds_set(&legacy, 1, NATIVE_ACT_Z, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}) &&
+              !native_binds_legacy_pad(&legacy, 1, NULL), "a slot that differs from the factory but is not flagged is no edit");
+    legacy.device_override[1] |= 1u << NATIVE_DEV_GAMEPAD;
+    check(native_binds_legacy_pad(&legacy, 1, &a) && !native_binds_legacy_pad(&legacy, 0, NULL),
           "an edit of the second player is found for that player only");
-    n64c_binds_pad_map(&legacy, "pad:C:1", 1, &a);
-    check(a.slot[N64C_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_NORTH, "a pad with no scheme on that port keeps the edit");
-    n64c_binds_pad_map(&legacy, "pad:C:1", 0, &a);
+    native_binds_pad_map(&legacy, "pad:C:1", 1, &a);
+    check(a.slot[NATIVE_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_NORTH, "a pad with no scheme on that port keeps the edit");
+    native_binds_pad_map(&legacy, "pad:C:1", 0, &a);
     check(!memcmp(&a, &map, sizeof a), "on another port it plays the defaults");
-    check(n64c_binds_pad_set(&legacy, "pad:C:1", 1, N64C_ACT_B, 0, south), "an edit starts from the old bindings");
-    n64c_binds_pad_map(&legacy, "pad:C:1", 1, &a);
-    check(a.slot[N64C_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_NORTH && a.slot[N64C_ACT_B][0].code == SDL_GAMEPAD_BUTTON_SOUTH,
+    check(native_binds_pad_set(&legacy, "pad:C:1", 1, NATIVE_ACT_B, 0, south), "an edit starts from the old bindings");
+    native_binds_pad_map(&legacy, "pad:C:1", 1, &a);
+    check(a.slot[NATIVE_ACT_Z][0].code == SDL_GAMEPAD_BUTTON_NORTH && a.slot[NATIVE_ACT_B][0].code == SDL_GAMEPAD_BUTTON_SOUTH,
           "the new scheme holds the old bindings and the edit");
-    n64c_binds_defaults(&legacy);
+    native_binds_defaults(&legacy);
     legacy.has_template = 1;
-    n64c_binds_pad_defaults(&legacy.pad_template);
-    legacy.pad_template.slot[N64C_ACT_Z][0] = north;
-    n64c_binds_pad_map(&legacy, "pad:D:1", 2, &a);
-    check(n64c_bind_equal(&a.slot[N64C_ACT_Z][0], &north), "an edited template is the start of a pad with no scheme");
-    n64c_binds_pad_map(&legacy, "pad:E:1", -1, &a);
-    check(n64c_bind_equal(&a.slot[N64C_ACT_Z][0], &north), "and on a port not known");
+    native_binds_pad_defaults(&legacy.pad_template);
+    legacy.pad_template.slot[NATIVE_ACT_Z][0] = north;
+    native_binds_pad_map(&legacy, "pad:D:1", 2, &a);
+    check(native_bind_equal(&a.slot[NATIVE_ACT_Z][0], &north), "an edited template is the start of a pad with no scheme");
+    native_binds_pad_map(&legacy, "pad:E:1", -1, &a);
+    check(native_bind_equal(&a.slot[NATIVE_ACT_Z][0], &north), "and on a port not known");
 
     /* The 17th scheme drops the oldest. */
-    n64c_binds_defaults(&binds);
+    native_binds_defaults(&binds);
     char said[256] = "";
-    for (int i = 0; i < N64C_BIND_PADS + 1; ++i) {
-        char id[N64C_BIND_ID_MAX];
+    for (int i = 0; i < NATIVE_BIND_PADS + 1; ++i) {
+        char id[NATIVE_BIND_ID_MAX];
         snprintf(id, sizeof id, "pad:P%d:1", i);
         /* the 17th is the one that evicts, and it has to say whose scheme it dropped */
-        const int log = i == N64C_BIND_PADS ? open("n64c_binds_evict.log", O_CREAT | O_RDWR | O_TRUNC, 0600) : -1;
+        const int log = i == NATIVE_BIND_PADS ? open("n64c_binds_evict.log", O_CREAT | O_RDWR | O_TRUNC, 0600) : -1;
         const int saved_err = log >= 0 ? dup(2) : -1;
         if (log >= 0) {
             fflush(stderr);
             dup2(log, 2);
         }
-        check(n64c_binds_pad_set(&binds, id, 0, N64C_ACT_A, 0, north), "a scheme is added");
+        check(native_binds_pad_set(&binds, id, 0, NATIVE_ACT_A, 0, north), "a scheme is added");
         if (log >= 0) {
             fflush(stderr);
             dup2(saved_err, 2);
@@ -668,8 +668,8 @@ static void pad_schemes(void) {
         }
     }
     check(strstr(said, "pad:P0:1") && strstr(said, "pad:P16:1"), "the log names the dropped scheme and the one that took its place");
-    check(binds.pad_count == N64C_BIND_PADS && !n64c_binds_pad_find(&binds, "pad:P0:1") &&
-              n64c_binds_pad_find(&binds, "pad:P16:1") && n64c_binds_pad_find(&binds, "pad:P1:1"),
+    check(binds.pad_count == NATIVE_BIND_PADS && !native_binds_pad_find(&binds, "pad:P0:1") &&
+              native_binds_pad_find(&binds, "pad:P16:1") && native_binds_pad_find(&binds, "pad:P1:1"),
           "at most 16 schemes, the oldest is dropped");
 }
 
@@ -678,21 +678,21 @@ static void pad_schemes(void) {
  * version is stamped, and a second load of what that wrote changes nothing. */
 static void store_migration(void) {
     static const char *const device_names[] = {"keyboard", "gamepad", "mouse"};
-    N64cBinds old, live, once, out_live;
-    N64cPlayerBinds effective;
+    NativeBinds old, live, once, out_live;
+    NativePlayerBinds effective;
     char config[COM_COMMAND_QUEUE], field[COM_VALUE];
-    n64c_binds_defaults(&old);
+    native_binds_defaults(&old);
     /* Player 1's keyboard (a legacy hex field: no look or walk bind), player 2's pad (hex too), player 3's keyboard with
      * a walk key (a v field). Player 4 is the factory. */
-    check(n64c_binds_set(&old, 0, N64C_ACT_A, 0, (N64cBind){N64C_BIND_KEY, 0, 28}) &&
-          n64c_binds_set(&old, 1, N64C_ACT_Z, 2, (N64cBind){N64C_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}) &&
-          n64c_binds_set(&old, 2, N64C_ACT_A, 0, (N64cBind){N64C_BIND_KEY, 0, 29}) &&
-          n64c_binds_set(&old, 2, N64C_ACT_WALK, 0, (N64cBind){N64C_BIND_KEY, 0, SDL_SCANCODE_LSHIFT}),
+    check(native_binds_set(&old, 0, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, 28}) &&
+          native_binds_set(&old, 1, NATIVE_ACT_Z, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_NORTH}) &&
+          native_binds_set(&old, 2, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, 29}) &&
+          native_binds_set(&old, 2, NATIVE_ACT_WALK, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_LSHIFT}),
           "an old store holds three edits");
     size_t used = 0;
     config[0] = '\0';
-    for (int player = 0; player < N64C_PLAYERS; ++player)
-        for (int device = 0; device < N64C_DEV_COUNT; ++device) {
+    for (int player = 0; player < NATIVE_PLAYERS; ++player)
+        for (int device = 0; device < NATIVE_DEV_COUNT; ++device) {
             In_BindingsFieldText(&old, player, device, field);
             used += (size_t)snprintf(config + used, sizeof config - used, "seta in_bind%d_%s \"%s\"\n", player + 1,
                                      device_names[device], field);
@@ -702,18 +702,18 @@ static void store_migration(void) {
     In_Bindings host;
     exists = true;
     strcpy(saved, config);
-    n64c_binds_defaults(&live);
-    n64c_binds_defaults(&out_live);
+    native_binds_defaults(&live);
+    native_binds_defaults(&out_live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "old store init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&host), "old store applies");
-    check(live.device_override[0] == (1u << N64C_DEV_KEYBOARD) && live.device_override[1] == (1u << N64C_DEV_GAMEPAD) &&
-              live.device_override[2] == (1u << N64C_DEV_KEYBOARD) && live.device_override[3] == 0,
+    check(live.device_override[0] == (1u << NATIVE_DEV_KEYBOARD) && live.device_override[1] == (1u << NATIVE_DEV_GAMEPAD) &&
+              live.device_override[2] == (1u << NATIVE_DEV_KEYBOARD) && live.device_override[3] == 0,
           "exactly the devices the player changed are flagged");
-    n64c_binds_player_effective(&live, 0, 0, &effective);
-    check(effective.slot[N64C_ACT_A][0].code == 28, "a migrated edit is played");
-    n64c_binds_player_effective(&live, 3, 0, &effective);
-    check(effective.slot[N64C_ACT_A][2].code == SDL_GAMEPAD_BUTTON_SOUTH, "the factory player follows the factory");
+    native_binds_player_effective(&live, 0, 0, &effective);
+    check(effective.slot[NATIVE_ACT_A][0].code == 28, "a migrated edit is played");
+    native_binds_player_effective(&live, 3, 0, &effective);
+    check(effective.slot[NATIVE_ACT_A][2].code == SDL_GAMEPAD_BUTTON_SOUTH, "the factory player follows the factory");
     const Com_Cvar *version = Com_CvarFind(&common.cvars, "in_controlsVersion");
     const Com_Cvar *keyboard = Com_CvarFind(&common.cvars, "in_bind1_keyboard");
     check(version && !strcmp(version->value, "1") && keyboard && keyboard->value[0] == 'w',
@@ -725,52 +725,52 @@ static void store_migration(void) {
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&host) && !memcmp(&out_live, &once, sizeof once), "the migrated store loads as it was");
     /* A deliberate edit equal to what the factory was is the player's from here on. */
-    check(n64c_binds_set(&out_live, 3, N64C_ACT_A, 0, (N64cBind){N64C_BIND_KEY, 0, SDL_SCANCODE_X}), "player 4 sets the factory key");
-    out_live.device_override[3] |= 1u << N64C_DEV_KEYBOARD;
+    check(native_binds_set(&out_live, 3, NATIVE_ACT_A, 0, (NativeBind){NATIVE_BIND_KEY, 0, SDL_SCANCODE_X}), "player 4 sets the factory key");
+    out_live.device_override[3] |= 1u << NATIVE_DEV_KEYBOARD;
     char error[64];
     check(In_BindingsRequest(&host, &out_live, error, sizeof error), "and keeps it");
     Com_Shutdown(&common);
-    n64c_binds_defaults(&live);
+    native_binds_defaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "kept store init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
-    check(In_BindingsApply(&host) && live.device_override[3] == (1u << N64C_DEV_KEYBOARD),
+    check(In_BindingsApply(&host) && live.device_override[3] == (1u << NATIVE_DEV_KEYBOARD),
           "the flag, not a comparison, keeps it across a load");
     /* The console bind is an edit of its device. */
     execute(&common, "bind 4 gamepad B 1 button:3");
-    check(live.device_override[3] & (1u << N64C_DEV_GAMEPAD), "a console bind flags its device");
+    check(live.device_override[3] & (1u << NATIVE_DEV_GAMEPAD), "a console bind flags its device");
     Com_Shutdown(&common);
     exists = false;
 }
 int main(void) {
     Com_Context common;
     In_Bindings bindings;
-    N64cBinds live, factory;
-    n64c_binds_defaults(&live);
+    NativeBinds live, factory;
+    native_binds_defaults(&live);
     factory = live;
     check(Com_Init(&common, "user", "user"), "common init");
     check(In_BindingsInit(&bindings, &common, &live), "binding init");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&bindings), "startup apply");
     check(!memcmp(&factory, &live, sizeof(live)), "every native default preserved");
-    check(live.player[0].slot[N64C_ACT_A][0].code == SDL_SCANCODE_X &&
-              live.player[3].slot[N64C_ACT_Z][3].kind == N64C_BIND_PAD_AXIS,
+    check(live.player[0].slot[NATIVE_ACT_A][0].code == SDL_SCANCODE_X &&
+              live.player[3].slot[NATIVE_ACT_Z][3].kind == NATIVE_BIND_PAD_AXIS,
           "real keyboard and secondary gamepad defaults");
     execute(&common, "bind 1 keyboard A 1 key:28");
-    check(live.player[0].slot[N64C_ACT_A][0].code == SDL_SCANCODE_Y,
+    check(live.player[0].slot[NATIVE_ACT_A][0].code == SDL_SCANCODE_Y,
           "new key replaces old X in sampled table");
     execute(&common, "bind 1 gamepad A 1 button:4");
-    check(live.player[0].slot[N64C_ACT_A][2].code == SDL_GAMEPAD_BUTTON_BACK,
+    check(live.player[0].slot[NATIVE_ACT_A][2].code == SDL_GAMEPAD_BUTTON_BACK,
           "Back/View/Select button is a supported pad control");
     execute(&common, "bind 1 gamepad A 1 button:2");
-    check(live.player[0].slot[N64C_ACT_A][2].code == SDL_GAMEPAD_BUTTON_WEST,
+    check(live.player[0].slot[NATIVE_ACT_A][2].code == SDL_GAMEPAD_BUTTON_WEST,
           "new pad button replaces south");
     execute(&common, "bind 2 gamepad STICK-UP 2 axis:5+");
-    check(live.player[1].slot[N64C_ACT_STICK_UP][3].code == 5 &&
-              live.player[1].slot[N64C_ACT_STICK_UP][3].dir == 1,
+    check(live.player[1].slot[NATIVE_ACT_STICK_UP][3].code == 5 &&
+              live.player[1].slot[NATIVE_ACT_STICK_UP][3].dir == 1,
           "axis side and secondary slot supported on another port");
     char before[COM_COMMAND_QUEUE], after[COM_COMMAND_QUEUE];
     archive(&common, before);
-    N64cBinds rebound = live;
+    NativeBinds rebound = live;
     static const char *const invalid[] = {
         "bind 0 keyboard A 1 key:4", "bind 5 keyboard A 1 key:4",
         "bind 1 mouse A 1 key:4", "bind 1 keyboard UNKNOWN 1 key:4",
@@ -794,7 +794,7 @@ int main(void) {
     execute(&common, "writeconfig " COM_CONFIG);
     check(exists && !strcmp(saved, before), "writeconfig uses only monkeywars.cfg");
     Com_Shutdown(&common);
-    n64c_binds_defaults(&live);
+    native_binds_defaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&bindings, &common, &live), "restart init");
     check(Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE) > 0 &&
               In_BindingsApply(&bindings), "exec archive on restart");
@@ -802,15 +802,15 @@ int main(void) {
     archive(&common, after);
     check(!strcmp(before, after), "identical bindings have identical archive bytes");
     execute(&common, "unbind 1 keyboard A 1;unbind 1 gamepad A 1");
-    check(live.player[0].slot[N64C_ACT_A][0].kind == N64C_BIND_NONE &&
-              live.player[0].slot[N64C_ACT_A][2].kind == N64C_BIND_NONE,
+    check(live.player[0].slot[NATIVE_ACT_A][0].kind == NATIVE_BIND_NONE &&
+              live.player[0].slot[NATIVE_ACT_A][2].kind == NATIVE_BIND_NONE,
           "unbind removes both device contributions");
-    check(live.player[1].slot[N64C_ACT_STICK_UP][3].code == 5,
+    check(live.player[1].slot[NATIVE_ACT_STICK_UP][3].code == 5,
           "unbind preserves unrelated ports and slots");
-    N64cBinds unbound = live;
+    NativeBinds unbound = live;
     execute(&common, "writeconfig " COM_CONFIG);
     Com_Shutdown(&common);
-    n64c_binds_defaults(&live);
+    native_binds_defaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&bindings, &common, &live), "unbind restart");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     check(In_BindingsApply(&bindings) && !memcmp(&live, &unbound, sizeof(live)),
@@ -847,17 +847,17 @@ int main(void) {
           "queue startup commands after configs");
     check(Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE) > 0 && !common.commands.length &&
               In_BindingsApply(&bindings), "drain configs and startup commands then apply");
-    N64cBinds expected = rebound;
-    check(n64c_binds_set(&expected, 0, N64C_ACT_B, 0,
-                        (N64cBind){N64C_BIND_KEY, 0, 29}) &&
-              n64c_binds_set(&expected, 1, N64C_ACT_A, 2,
-                             (N64cBind){N64C_BIND_PAD_BUTTON, 0, 3}) &&
-              n64c_binds_set(&expected, 3, N64C_ACT_Z, 3, (N64cBind){0}),
+    NativeBinds expected = rebound;
+    check(native_binds_set(&expected, 0, NATIVE_ACT_B, 0,
+                        (NativeBind){NATIVE_BIND_KEY, 0, 29}) &&
+              native_binds_set(&expected, 1, NATIVE_ACT_A, 2,
+                             (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, 3}) &&
+              native_binds_set(&expected, 3, NATIVE_ACT_Z, 3, (NativeBind){0}),
           "expected ordered bindings");
     /* A bound or unbound control flags the device it edits. */
-    expected.device_override[0] |= 1u << N64C_DEV_KEYBOARD;
-    expected.device_override[1] |= 1u << N64C_DEV_GAMEPAD;
-    expected.device_override[3] |= 1u << N64C_DEV_GAMEPAD;
+    expected.device_override[0] |= 1u << NATIVE_DEV_KEYBOARD;
+    expected.device_override[1] |= 1u << NATIVE_DEV_GAMEPAD;
+    expected.device_override[3] |= 1u << NATIVE_DEV_GAMEPAD;
     check(!memcmp(&live, &expected, sizeof(live)),
           "archive overrides default; autoexec and startup edits preserve all other slots");
     Com_Shutdown(&common);

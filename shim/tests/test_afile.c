@@ -5,7 +5,7 @@
 #ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
 #endif
-#include "../afile/n64c_afile.h"
+#include "../../code/afile/native_afile.h"
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -83,16 +83,16 @@ static void open_gate(void)
     pthread_mutex_unlock(&gate_lock);
 }
 
-static int put(const char *p, const char *text, N64cAFileJob **job)
+static int put(const char *p, const char *text, NativeAFileJob **job)
 {
-    *job = n64c_afile_submit(p, text, strlen(text), NULL, 0, N64C_AFILE_UNCHECKED, n64c_afile_replace);
+    *job = native_afile_submit(p, text, strlen(text), NULL, 0, NATIVE_AFILE_UNCHECKED, native_afile_replace);
     return *job != NULL;
 }
 
 int main(void)
 {
     char got[256];
-    N64cAFileJob *job;
+    NativeAFileJob *job;
     remove(tmp);
     rmdir(tmp);
     remove(path);
@@ -101,24 +101,24 @@ int main(void)
 
     /* atomic persistence: the file is whole after the save, no staging file is left, the old file's mode is kept */
     CHECK(put(path, "first", &job));
-    CHECK(n64c_afile_wait(job) == 0);
-    n64c_afile_release(job);
+    CHECK(native_afile_wait(job) == 0);
+    native_afile_release(job);
     CHECK(slurp(path, got, sizeof got) == 5 && !strcmp(got, "first"));
     CHECK(access(tmp, F_OK) != 0);
     CHECK(chmod(path, 0640) == 0);
-    CHECK(put(path, "second", &job) && n64c_afile_wait(job) == 0);
-    n64c_afile_release(job);
+    CHECK(put(path, "second", &job) && native_afile_wait(job) == 0);
+    native_afile_release(job);
     struct stat st;
     CHECK(stat(path, &st) == 0 && (st.st_mode & 07777) == 0640);
 
     /* a save that fails leaves the old file whole and reports it */
     CHECK(mkdir(tmp, 0777) == 0); /* a folder in the staging name fails the open for any user */
     CHECK(put(path, "lost", &job));
-    CHECK(n64c_afile_wait(job) != 0);
-    n64c_afile_release(job);
+    CHECK(native_afile_wait(job) != 0);
+    native_afile_release(job);
     CHECK(slurp(path, got, sizeof got) == 6 && !strcmp(got, "second"));
-    CHECK(n64c_afile_flush() == -1); /* the failure is reported once ... */
-    CHECK(n64c_afile_flush() == 0);  /* ... and then it is told */
+    CHECK(native_afile_flush() == -1); /* the failure is reported once ... */
+    CHECK(native_afile_flush() == 0);  /* ... and then it is told */
     CHECK(rmdir(tmp) == 0);
 
     /* a stale staging file from a run that died is overwritten, never read as the save */
@@ -128,43 +128,43 @@ int main(void)
         fputs("torn", f);
         fclose(f);
     }
-    CHECK(put(path, "third", &job) && n64c_afile_wait(job) == 0);
-    n64c_afile_release(job);
+    CHECK(put(path, "third", &job) && native_afile_wait(job) == 0);
+    native_afile_release(job);
     CHECK(slurp(path, got, sizeof got) == 5 && !strcmp(got, "third") && access(tmp, F_OK) != 0);
 
     /* write coalescing: while the first save is held in the writer, a burst of saves for the same file is queued. The
      * caller never waits, a reader sees the newest bytes, and the burst is one write of the last bytes. */
-    N64cAFileStats before, after;
-    n64c_afile_stats(&before);
-    N64cAFileJob *held = n64c_afile_submit(path, "held", 4, NULL, 0, N64C_AFILE_UNCHECKED, gated_commit);
+    NativeAFileStats before, after;
+    native_afile_stats(&before);
+    NativeAFileJob *held = native_afile_submit(path, "held", 4, NULL, 0, NATIVE_AFILE_UNCHECKED, gated_commit);
     CHECK(held != NULL);
     wait_entered(); /* the writer is inside the first save, and stays there */
-    N64cAFileJob *burst[5];
+    NativeAFileJob *burst[5];
     char text[16];
     for (int i = 0; i < 5; i++) {
         snprintf(text, sizeof text, "burst%d", i);
-        burst[i] = n64c_afile_submit(path, text, strlen(text), NULL, 0, N64C_AFILE_UNCHECKED, gated_commit);
+        burst[i] = native_afile_submit(path, text, strlen(text), NULL, 0, NATIVE_AFILE_UNCHECKED, gated_commit);
         CHECK(burst[i] != NULL);
-        CHECK(n64c_afile_poll(burst[i], NULL) > 0); /* queued, not written, and the call came back */
+        CHECK(native_afile_poll(burst[i], NULL) > 0); /* queued, not written, and the call came back */
     }
     void *peek = NULL;
     size_t peek_length = 0;
-    CHECK(n64c_afile_peek(path, &peek, &peek_length) && peek_length == 6 && !memcmp(peek, "burst4", 6));
+    CHECK(native_afile_peek(path, &peek, &peek_length) && peek_length == 6 && !memcmp(peek, "burst4", 6));
     free(peek);
-    CHECK(n64c_afile_poll(held, NULL) > 0);
+    CHECK(native_afile_poll(held, NULL) > 0);
     open_gate();
-    CHECK(n64c_afile_flush() == 0);
-    CHECK(n64c_afile_wait(held) == 0);
+    CHECK(native_afile_flush() == 0);
+    CHECK(native_afile_wait(held) == 0);
     for (int i = 0; i < 5; i++) {
-        CHECK(n64c_afile_wait(burst[i]) == 0); /* every caller's handle resolves with the one write */
-        n64c_afile_release(burst[i]);
+        CHECK(native_afile_wait(burst[i]) == 0); /* every caller's handle resolves with the one write */
+        native_afile_release(burst[i]);
     }
-    n64c_afile_release(held);
-    n64c_afile_stats(&after);
+    native_afile_release(held);
+    native_afile_stats(&after);
     CHECK(commits == 2 && !strcmp(seen[0], "held") && !strcmp(seen[1], "burst4"));
     CHECK(after.submitted - before.submitted == 6 && after.coalesced - before.coalesced == 4);
     CHECK(after.committed - before.committed == 2);
-    CHECK(n64c_afile_peek(path, &peek, &peek_length) == 0); /* nothing is queued once it is written */
+    CHECK(native_afile_peek(path, &peek, &peek_length) == 0); /* nothing is queued once it is written */
 
     /* the gated commits wrote nothing: the file still holds the last real save */
     CHECK(slurp(path, got, sizeof got) == 5 && !strcmp(got, "third"));
@@ -173,60 +173,60 @@ int main(void)
      * the failed job's base instead of the uncommitted bytes (both queued behind it and submitted right after). */
     gate_open = entered = commits = 0;
     fail_next = 1;
-    held = n64c_afile_submit(path, "v1", 2, NULL, 0, 0, gated_commit);
+    held = native_afile_submit(path, "v1", 2, NULL, 0, 0, gated_commit);
     CHECK(held != NULL);
     wait_entered();
-    N64cAFileJob *follow = n64c_afile_submit(path, "v2", 2, "v1", 2, 1, gated_commit);
+    NativeAFileJob *follow = native_afile_submit(path, "v2", 2, "v1", 2, 1, gated_commit);
     CHECK(follow != NULL);
     open_gate();
-    CHECK(n64c_afile_wait(held) != 0);
-    CHECK(n64c_afile_wait(follow) == 0);
-    n64c_afile_release(held);
-    n64c_afile_release(follow);
-    CHECK(n64c_afile_flush() == -1);
+    CHECK(native_afile_wait(held) != 0);
+    CHECK(native_afile_wait(follow) == 0);
+    native_afile_release(held);
+    native_afile_release(follow);
+    CHECK(native_afile_flush() == -1);
     CHECK(commits == 2 && seen_has_base[0] == 0 && seen_has_base[1] == 0);
 
     gate_open = entered = commits = 0;
     fail_next = 1;
-    held = n64c_afile_submit(path, "v3", 2, NULL, 0, 0, gated_commit);
+    held = native_afile_submit(path, "v3", 2, NULL, 0, 0, gated_commit);
     CHECK(held != NULL);
     wait_entered();
     open_gate();
-    CHECK(n64c_afile_wait(held) != 0);
-    n64c_afile_release(held);
-    CHECK(n64c_afile_flush() == -1);
-    follow = n64c_afile_submit(path, "v4", 2, "v3", 2, 1, gated_commit);
-    CHECK(follow != NULL && n64c_afile_wait(follow) == 0);
-    n64c_afile_release(follow);
-    CHECK(n64c_afile_flush() == 0);
+    CHECK(native_afile_wait(held) != 0);
+    native_afile_release(held);
+    CHECK(native_afile_flush() == -1);
+    follow = native_afile_submit(path, "v4", 2, "v3", 2, 1, gated_commit);
+    CHECK(follow != NULL && native_afile_wait(follow) == 0);
+    native_afile_release(follow);
+    CHECK(native_afile_flush() == 0);
     CHECK(commits == 2 && seen_has_base[0] == 0 && seen_has_base[1] == 0);
 
     /* clean shutdown: saves still queued when the writer is stopped are on the disk when the shutdown returns */
     remove(path);
     gate_open = entered = commits = 0;
-    held = n64c_afile_submit(path, "held", 4, NULL, 0, N64C_AFILE_UNCHECKED, gated_commit);
+    held = native_afile_submit(path, "held", 4, NULL, 0, NATIVE_AFILE_UNCHECKED, gated_commit);
     wait_entered();
     CHECK(put(path, "queued-1", &job));
-    n64c_afile_release(job);
+    native_afile_release(job);
     CHECK(put(path, "queued-2", &job));
-    n64c_afile_release(job);
+    native_afile_release(job);
     char other[128];
     snprintf(other, sizeof other, "%s.other", path);
     CHECK(put(other, "other-file", &job));
-    n64c_afile_release(job);
+    native_afile_release(job);
     open_gate();
-    n64c_afile_shutdown(); /* returns only when the queue is on the disk */
+    native_afile_shutdown(); /* returns only when the queue is on the disk */
     CHECK(slurp(other, got, sizeof got) == 10 && !strcmp(got, "other-file"));
-    n64c_afile_release(held);
+    native_afile_release(held);
     /* the gated commit never wrote the file: the replace commit of the last save did, with the last bytes */
     CHECK(slurp(path, got, sizeof got) == 8 && !strcmp(got, "queued-2"));
     CHECK(access(tmp, F_OK) != 0);
 
     /* the writer starts again after a shutdown */
-    CHECK(put(path, "again", &job) && n64c_afile_wait(job) == 0);
-    n64c_afile_release(job);
+    CHECK(put(path, "again", &job) && native_afile_wait(job) == 0);
+    native_afile_release(job);
     CHECK(slurp(path, got, sizeof got) == 5 && !strcmp(got, "again"));
-    n64c_afile_shutdown();
+    native_afile_shutdown();
 
     remove(path);
     remove(other);

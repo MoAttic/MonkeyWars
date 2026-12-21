@@ -13,8 +13,8 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/VECTOR4F.H"
 #include "MENU/TEAMMENU.H"
-#include "input/n64c_look.h"
-#include "input/n64c_look_host.h"
+#include "input/native_look.h"
+#include "input/native_look_host.h"
 #include "n64c_weapon_select.h"
 #include "PORT/MOUSE_LOOK.H"
 #include <math.h>
@@ -35,9 +35,9 @@ static int apply_native_control_scheme(AiProfile *profile, int port) {
         profile->controlMode = 2;
         profile->pitchMode = 0;
         profile->remap = 0;
-        n64c_look_scheme(port, 2);
+        native_look_scheme(port, 2);
     } else {
-        n64c_look_scheme(port, profile->controlMode);
+        native_look_scheme(port, profile->controlMode);
     }
     return 1;
 }
@@ -480,22 +480,22 @@ void ContPad_BuildControllerState(ControllerInput *input, Player *player) {
         input->strafe = 0.0f;
         input->turn = 0.0f;
         if (nativePort >= 0) {
-            const N64cModernInput modern = n64c_modern_input_read(nativePort);
+            const NativeModernInput modern = native_modern_input_read(nativePort);
             if (!player->locked) {
                 /* Recorded pads still supply the cartridge stick bytes. */
                 input->forward = modern.has_sample ? modern.move.y : controller->previousStickY * 0.0125f;
                 input->strafe = modern.has_sample ? modern.move.x : controller->previousStickX * 0.0125f;
                 if (!selectingWeapon && !(0.0f < player->cooldown)) {
-                    const double mouse_gain = N64C_LOOK_MOUSE_DEGREES_PER_UNIT * N64C_LOOK_RAD_PER_DEGREE;
-                    const double stick_step = N64C_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * N64C_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
-                    const double digital_x = N64C_LOOK_DIGITAL_LEVEL * (((buttons & 1) != 0) - ((buttons & 2) != 0));
-                    const double digital_y = N64C_LOOK_DIGITAL_LEVEL * (((buttons & 4) != 0) - ((buttons & 8) != 0));
-                    n64c_look_stage(nativePort, (N64cMouseLook){
+                    const double mouse_gain = NATIVE_LOOK_MOUSE_DEGREES_PER_UNIT * NATIVE_LOOK_RAD_PER_DEGREE;
+                    const double stick_step = NATIVE_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * NATIVE_LOOK_RAD_PER_DEGREE * g_frameElapsedTime;
+                    const double digital_x = NATIVE_LOOK_DIGITAL_LEVEL * (((buttons & 1) != 0) - ((buttons & 2) != 0));
+                    const double digital_y = NATIVE_LOOK_DIGITAL_LEVEL * (((buttons & 4) != 0) - ((buttons & 8) != 0));
+                    native_look_stage(nativePort, (NativeMouseLook){
                         modern.mouse.x * mouse_gain + (modern.aim.x + digital_x) * stick_step,
                         -modern.mouse.y * mouse_gain + (modern.aim.y + digital_y) * stick_step,
                     });
                 } else {
-                    n64c_look_defer_mouse(nativePort, modern.mouse);
+                    native_look_defer_mouse(nativePort, modern.mouse);
                 }
             }
             input->shapedStrafe = input->strafe;

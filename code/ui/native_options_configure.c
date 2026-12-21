@@ -65,9 +65,9 @@ static const ConfigureItem k_cfg_kbm[] = {
     {"ACCELERATION", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, acceleration), 1, CFG_FMT_CHOICE, k_toggles},
     {"ACCEL STRENGTH", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, accel_strength), 5, CFG_FMT_PERCENT, NULL},
     {"SMOOTHING", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, smoothing), 5, CFG_FMT_PERCENT, NULL},
-    {"WALK MODE", CFG_GRP_KEYBOARD, offsetof(N64cKeyboardSettings, walk_mode), 1, CFG_FMT_CHOICE, k_configure_walk},
-    {"WEAPON WHEEL", CFG_GRP_KEYBOARD, offsetof(N64cKeyboardSettings, wheel_key), 1, CFG_FMT_CHOICE, k_configure_wheel_key},
-    {"NUMBER KEYS", CFG_GRP_KEYBOARD, offsetof(N64cKeyboardSettings, number_keys), 1, CFG_FMT_CHOICE, k_toggles},
+    {"WALK MODE", CFG_GRP_KEYBOARD, offsetof(NativeKeyboardSettings, walk_mode), 1, CFG_FMT_CHOICE, k_configure_walk},
+    {"WEAPON WHEEL", CFG_GRP_KEYBOARD, offsetof(NativeKeyboardSettings, wheel_key), 1, CFG_FMT_CHOICE, k_configure_wheel_key},
+    {"NUMBER KEYS", CFG_GRP_KEYBOARD, offsetof(NativeKeyboardSettings, number_keys), 1, CFG_FMT_CHOICE, k_toggles},
 };
 
 enum {
@@ -438,7 +438,7 @@ static void configure_build(OptLive *live)
     s_configure.identify_pending = 0;
     s_configure.slide_want = 0;
     s_configure.player = NativeControlOptions_SelectedPlayer();
-    if (s_configure.player < 0 || s_configure.player >= N64C_PLAYERS) s_configure.player = 0;
+    if (s_configure.player < 0 || s_configure.player >= NATIVE_PLAYERS) s_configure.player = 0;
     s_configure.chosen_id[0] = 0;
     memset(s_configure.text, 0, sizeof s_configure.text);
     configure_read();

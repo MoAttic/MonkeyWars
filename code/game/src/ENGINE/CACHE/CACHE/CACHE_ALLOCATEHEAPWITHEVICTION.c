@@ -54,7 +54,7 @@ void Cache_ReleaseResourceCompletely(void *unused, struct IntrusiveList *resourc
         Cache_DetachResourceRequest(0, resource);
 #if __SIZEOF_POINTER__ > 4
         /* A native scene node keeps a handle word here, not a guest heap block: unbinding it is its whole release. */
-        if (!n64c_scene_node_release_word(GUEST_GET_WORD(*(N64cGuestPtr *)resource))) {
+        if (!native_scene_node_release_word(GUEST_GET_WORD(*(N64cGuestPtr *)resource))) {
             Heap_FreeAllocation(&g_runtimeHeap, GUEST_GET(*(N64cGuestPtr *)resource, void *));
         }
         Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, resource));
@@ -101,8 +101,8 @@ void *Cache_AcquirePendingResourceEntry(s32 unused0, s32 requestFlags) {
 #if __SIZEOF_POINTER__ > 4
     {
         /* A new owner of the node: the native animation clip decoded for an earlier owner is gone. */
-        extern void n64c_anim_clip_drop_node(unsigned int nodeWord);
-        n64c_anim_clip_drop_node(GUEST_WORD(unsigned int, cacheEntry));
+        extern void native_anim_clip_drop_node(unsigned int nodeWord);
+        native_anim_clip_drop_node(GUEST_WORD(unsigned int, cacheEntry));
     }
 #endif
 #line 99
@@ -121,8 +121,8 @@ void Cache_ReleasePendingResourceEntry(s32 unused0, s32 entryAddress) {
 #if __SIZEOF_POINTER__ > 4
     {
         /* The node leaves the cache: the native animation clip decoded from its block goes with it. */
-        extern void n64c_anim_clip_drop_node(unsigned int nodeWord);
-        n64c_anim_clip_drop_node((unsigned int)entryAddress);
+        extern void native_anim_clip_drop_node(unsigned int nodeWord);
+        native_anim_clip_drop_node((unsigned int)entryAddress);
     }
 #endif
     List_RemoveIntrusive((void *)&g_resourceRecencyList, GUEST_PTR(entryAddress, void *));

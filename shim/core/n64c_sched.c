@@ -10,8 +10,8 @@
 #include "n64c_system.h"
 #include "n64c_wake.h"
 #include "../os/n64c_host.h"
-#include "../debug/n64c_hook.h"
-#include "../input/n64c_si.h"
+#include "../../code/debug/native_hook.h"
+#include "../../code/input/native_si.h"
 #include <pthread.h>
 #include <errno.h>
 #include <setjmp.h>
@@ -769,7 +769,7 @@ unsigned n64c_native_task_steps(void)
 /* The boot census (boot/trace.c) notes the first thread start; absent when it is not linked. */
 void osStartThread(OSThread *t)
 {
-    if (n64c_trace_event) n64c_trace_event("first thread start");
+    if (native_trace_event) native_trace_event("first thread start");
     HostThread *h = hostof(t);
     pthread_mutex_lock(&big);
     if (t->state == OS_STATE_STOPPED && !h->finished) {

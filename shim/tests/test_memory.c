@@ -2,7 +2,7 @@
 #define _GNU_SOURCE
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
-#include "../input/n64c_cont.h"
+#include "../../code/input/native_cont.h"
 #include "../core/n64c_internal.h"
 #include "../os/n64c_host.h"
 #include <stdio.h>
@@ -377,7 +377,7 @@ int main(void)
     CHECK(n64c_frame()==0 && n64c_vi_current_framebuffer()==n64c_memory_ram(0x800,1));
     CHECK(mmio_read(&vi[1])==0x800);
 
-    n64c_cont_set_input(input,NULL);
+    native_cont_set_input(input,NULL);
     message.data32=13;
     osSetEventMesg(OS_EVENT_SI,&events,message);
     u8 *packet=n64c_memory_ram(0x300,64);

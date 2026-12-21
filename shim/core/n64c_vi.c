@@ -3,7 +3,7 @@
  * time 0, like the oracle's (hosts/n64recomp/RUNTIME.md "Virtual guest time");
  * n64c_vi_swap_buffer takes effect at the next retrace, like the hardware latching the origin register. */
 #include "n64c_internal.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,7 +45,7 @@ static _Noreturn void stop(const char *what, u32 value)
 {
     char subject[64];
     snprintf(subject, sizeof subject, "vi-%s", what);
-    if (n64c_diag_stop) (void)n64c_diag_stop(subject, 0); /* run-on: recorded; no way on */
+    if (native_diag_stop) (void)native_diag_stop(subject, 0); /* run-on: recorded; no way on */
     fprintf(stderr, "boot-missing: vi-%s 0x%x\n", what, (unsigned)value);
     fflush(stderr);
     _Exit(78);

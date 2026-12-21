@@ -102,7 +102,7 @@ void *guest_pointer(u32 word)
     return (void *)(uintptr_t)word;
 }
 /* Stands in for the decoded native UI descriptors: serves the static half of the unit's own entries. */
-int n64c_ui_texture(u32 texture, s16 *bitsPerPixel, s16 *width, s16 *height, s16 *clutColors, s32 *imageOffset,
+int native_ui_texture(u32 texture, s16 *bitsPerPixel, s16 *width, s16 *height, s16 *clutColors, s32 *imageOffset,
                     s32 *clutOffset)
 {
     if (texture >= 2) return 0;

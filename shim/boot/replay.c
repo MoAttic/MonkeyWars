@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Function replay (`decomp behave --replay`): run one native function on recorded inputs, in isolation.
  *
- * With N64C_REPLAY=PLAN the game executable opens its address windows and loads the data image as for a boot, then
+ * With NATIVE_REPLAY=PLAN the game executable opens its address windows and loads the data image as for a boot, then
  * calls native_replay_run instead of starting the game: no scheduler, no frame, no game thread. The plan is a text file
  * (the recorder's inputs already laid out in this build's native shape by the tool that writes it):
  *     out PATH              result file (appended; one write per line)

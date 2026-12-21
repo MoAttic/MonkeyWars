@@ -258,9 +258,9 @@ s32 Node_GetFirstResourceScreen(void) {
 
 s16 Node_GetTextureEntryWidth(s32 index) {
 #if __SIZEOF_POINTER__ > 4
-    extern int n64c_ui_texture_size(u32 texture, s16 *width, s16 *height);
+    extern int native_ui_texture_size(u32 texture, s16 *width, s16 *height);
     s16 width = 0, height = 0;
-    if (index < 0 || !n64c_ui_texture_size((u32)index, &width, &height)) return 0;
+    if (index < 0 || !native_ui_texture_size((u32)index, &width, &height)) return 0;
     return width;
 #else
 #line 199
@@ -271,9 +271,9 @@ s16 Node_GetTextureEntryWidth(s32 index) {
 
 s16 Node_GetTextureEntryHeight(s32 index) {
 #if __SIZEOF_POINTER__ > 4
-    extern int n64c_ui_texture_size(u32 texture, s16 *width, s16 *height);
+    extern int native_ui_texture_size(u32 texture, s16 *width, s16 *height);
     s16 width = 0, height = 0;
-    if (index < 0 || !n64c_ui_texture_size((u32)index, &width, &height)) return 0;
+    if (index < 0 || !native_ui_texture_size((u32)index, &width, &height)) return 0;
     return height;
 #else
 #line 203
@@ -343,9 +343,9 @@ void Node_ReleaseRetainedImageSlot(s32 i) {
 
 signed char Node_GetFontCharacterHeight(int entry, int index) {
 #if __SIZEOF_POINTER__ > 4
-    extern int n64c_ui_glyph_metrics(u32 font, u32 glyph, int *height, int *physicalWidth);
+    extern int native_ui_glyph_metrics(u32 font, u32 glyph, int *height, int *physicalWidth);
     int height = 0, physicalWidth = 0;
-    if (index < 0 || !n64c_ui_glyph_metrics((u32)index, (unsigned char)entry, &height, &physicalWidth)) return 0;
+    if (index < 0 || !native_ui_glyph_metrics((u32)index, (unsigned char)entry, &height, &physicalWidth)) return 0;
     return (signed char)height;
 #else
 #line 233
@@ -356,9 +356,9 @@ signed char Node_GetFontCharacterHeight(int entry, int index) {
 
 signed char Node_GetFontCharacterPhysicalWidth(int entry, int index) {
 #if __SIZEOF_POINTER__ > 4
-    extern int n64c_ui_glyph_metrics(u32 font, u32 glyph, int *height, int *physicalWidth);
+    extern int native_ui_glyph_metrics(u32 font, u32 glyph, int *height, int *physicalWidth);
     int height = 0, physicalWidth = 0;
-    if (index < 0 || !n64c_ui_glyph_metrics((u32)index, (unsigned char)entry, &height, &physicalWidth)) return 0;
+    if (index < 0 || !native_ui_glyph_metrics((u32)index, (unsigned char)entry, &height, &physicalWidth)) return 0;
     return (signed char)physicalWidth;
 #else
 #line 237

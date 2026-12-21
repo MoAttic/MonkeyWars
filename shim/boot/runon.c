@@ -1,21 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Run-on boot diagnostics: the walk's diagnostic boot (N64C_RUN_ON=1 in the environment, the instrumented walk build).
+/* Run-on boot diagnostics: the walk's diagnostic boot (NATIVE_RUN_ON=1 in the environment, the instrumented walk build).
  * The fail-fast boot ends at its first failure, so every boot names one problem. Here each failure is recorded as one
  * line, in boot order, and the boot goes on past it wherever that has a defined meaning:
  *     boot-diag: <class> <subject> at=<n>/<total> after=<last first hit> in=<function><caller<... [details]
  * classes: missing (a call into an unlinked function; it returns 0), stop (a shim stop; the site drops the task,
  * reads 0 or leaves the bytes raw), code-pointer (a call through a raw guest code address; it returns 0), fault (a
  * CPU fault; the innermost instrumented function returns 0), layout (guest DMA or RNC bytes no byte-order row
- * covers; they stay big-endian) and hang (no new hit, failure or rendered frame for N64C_RUN_ON_HANG seconds; the spinning function
+ * covers; they stay big-endian) and hang (no new hit, failure or rendered frame for NATIVE_RUN_ON_HANG seconds; the spinning function
  * returns 0). A failure with no way on ends the run as before, after the list. The run ends with
  *     boot-diag: end <failures> failures (<per class>), census <n>/<total>
  * Nothing here ships: the acceptance gate (fl0) and the stream tile run fail-fast. Values after a failure are
  * whatever the original code does with a 0, so a later failure may be a consequence of an earlier one; the list is
  * in boot order so the first entries are the independent ones. */
 #define _GNU_SOURCE
-#include "../debug/n64c_debug_switches.h"
+#include "../../code/debug/native_debug_switches.h"
 #include "trace.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
 #include <pthread.h>
@@ -49,7 +49,7 @@ static volatile int hang_broken;
 /* The frame driver is the single producer; only the watchdog reads this count.
  * Use an atomic counter rather than sharing renderer or scheduler internals. */
 static unsigned rendered_frames;
-NOINST void n64c_diag_rendered_frame(void)
+NOINST void native_diag_rendered_frame(void)
 {
     __atomic_add_fetch(&rendered_frames,1,__ATOMIC_RELAXED);
 }
@@ -100,8 +100,8 @@ NOINST static void print_end(const char *why)
     for (unsigned i = 0; i < n_seen; i++)
         if (seen[i].count > 1)
             fprintf(stderr, "boot-diag: repeat %s %s x%lu\n", class_names[seen[i].cls], seen[i].subject, seen[i].count);
-    if (n64c_trace_summary)
-        n64c_trace_summary();
+    if (native_trace_summary)
+        native_trace_summary();
     fflush(stderr);
 }
 NOINST static _Noreturn void give_up(const char *why)
@@ -154,14 +154,14 @@ NOINST static unsigned long record(int cls, const char *subject, const char *ski
 {
     return record_at(cls, subject, skip, details, NULL);
 }
-NOINST int n64c_diag_missing(const char *symbol)
+NOINST int native_diag_missing(const char *symbol)
 {
     if (!active)
         return 0;
     record(CLASS_MISSING, symbol, symbol, NULL);
     return 1;
 }
-NOINST int n64c_diag_stop(const char *subject, int can_continue)
+NOINST int native_diag_stop(const char *subject, int can_continue)
 {
     if (!active)
         return 0;
@@ -173,7 +173,7 @@ NOINST int n64c_diag_stop(const char *subject, int can_continue)
     }
     return can_continue;
 }
-NOINST void n64c_diag_layout(const char *what, u32 rom, u32 bytes, const void *ram)
+NOINST void native_diag_layout(const char *what, u32 rom, u32 bytes, const void *ram)
 {
     if (!active)
         return;
@@ -347,7 +347,7 @@ NOINST int n64c_diag_fault(int signal_number, void *info_opaque, void *context)
     }
     return fn != NULL;
 }
-NOINST int n64c_diag_code_pointer(u32 address, void *context)
+NOINST int native_diag_code_pointer(u32 address, void *context)
 {
     if (!active)
         return 0;
@@ -446,7 +446,7 @@ NOINST int n64c_diag_fault(int signal_number, void *info, void *context)
     (void)signal_number; (void)info; (void)context;
     return 0;
 }
-NOINST int n64c_diag_code_pointer(u32 address, void *context)
+NOINST int native_diag_code_pointer(u32 address, void *context)
 {
     (void)address; (void)context;
     return 0;
@@ -484,7 +484,7 @@ NOINST static void *watchdog(void *unused)
     }
     return NULL;
 }
-NOINST static unsigned seconds(N64cDebugSwitch option, unsigned fallback)
+NOINST static unsigned seconds(NativeDebugSwitch option, unsigned fallback)
 {
     const char *text = n64c_debug_env(option);
     char *end;
@@ -493,15 +493,15 @@ NOINST static unsigned seconds(N64cDebugSwitch option, unsigned fallback)
 }
 NOINST int native_runon_requested(void)
 {
-    const char *on = n64c_debug_env(N64cDebugRunOn);
+    const char *on = n64c_debug_env(NativeDebugRunOn);
     return on && strcmp(on, "1") == 0;
 }
 NOINST int native_runon_init(void)
 {
     if (!native_runon_requested())
         return 0;
-    hang_seconds = seconds(N64cDebugRunOnHang, 15);
-    limit_seconds = seconds(N64cDebugRunOnLimit, 0);
+    hang_seconds = seconds(NativeDebugRunOnHang, 15);
+    limit_seconds = seconds(NativeDebugRunOnLimit, 0);
     if (!install()) {
         fprintf(stderr, "boot-diag: run-on unavailable (signal handlers)\n");
         return 0;

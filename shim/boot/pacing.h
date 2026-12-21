@@ -246,7 +246,7 @@ static inline float n64c_interp_alpha_snap(float alpha,uint32_t lead_hz)
  * guard) and one pass runs at most this many ticks. The units of its accumulator are 1 / (1e9 * OS_VI_NTSC_HZ_DEN). */
 enum {
     N64C_SIM_MAX_ELAPSED_NS=250000000ull,
-    N64C_SIM_MAX_STEPS_DEFAULT=8
+    NATIVE_SIM_MAX_STEPS_DEFAULT=8
 };
 
 static inline uint64_t n64c_sim_clock_unit(void)

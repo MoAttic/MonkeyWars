@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "button_icons.h"
-#include "input/n64c_binds.h"
+#include "input/native_binds.h"
 #include "steel_caps.h"
 #include <stdatomic.h>
 #include <string.h>
@@ -129,32 +129,32 @@ const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph) {
 
 PromptGlyph button_icon_glyph_for_action(int action) {
     switch (action) {
-    case N64C_ACT_A:
+    case NATIVE_ACT_A:
         return PROMPT_CONFIRM;
-    case N64C_ACT_B:
+    case NATIVE_ACT_B:
         return PROMPT_BACK;
-    case N64C_ACT_CUP:
+    case NATIVE_ACT_CUP:
         return PROMPT_OPTION;
-    case N64C_ACT_Z:
+    case NATIVE_ACT_Z:
         return PROMPT_ACTION;
-    case N64C_ACT_START:
+    case NATIVE_ACT_START:
         return PROMPT_START;
-    case N64C_ACT_L:
+    case NATIVE_ACT_L:
         return PROMPT_BUMPER_L;
-    case N64C_ACT_R:
+    case NATIVE_ACT_R:
         return PROMPT_BUMPER_R;
-    case N64C_ACT_MENU_CONFIRM:
+    case NATIVE_ACT_MENU_CONFIRM:
         return PROMPT_CONFIRM;
-    case N64C_ACT_MENU_BACK:
+    case NATIVE_ACT_MENU_BACK:
         return PROMPT_BACK;
-    case N64C_ACT_MENU_PAUSE:
+    case NATIVE_ACT_MENU_PAUSE:
         return PROMPT_START;
     default:
         return PROMPT_CONFIRM;
     }
 }
 
-/* ---- Steel caps (shim/assets/ui/buttons): one cap per prompt, centred in the icon cell ---- */
+/* ---- Steel caps (code/assets/ui/buttons): one cap per prompt, centred in the icon cell ---- */
 void button_icon_size(InputFamily family, PromptGlyph glyph, int scale, int *w,
                            int *h) {
     SteelCap cap;

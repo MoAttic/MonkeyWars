@@ -21,5 +21,5 @@ void WhooshPacing_Start(unsigned hz, unsigned long long stall_ns) {
 unsigned WhooshPacing_NextPicture(void) {
     now += period + (pictures == 3 ? stall : 0);
     ++pictures;
-    return n64c_loop_clock_advance(&clock, now, N64C_SIM_MAX_STEPS_DEFAULT).steps;
+    return n64c_loop_clock_advance(&clock, now, NATIVE_SIM_MAX_STEPS_DEFAULT).steps;
 }

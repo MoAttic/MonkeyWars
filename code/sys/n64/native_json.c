@@ -4,7 +4,7 @@
 #define _DEFAULT_SOURCE 1 /* flock */
 #endif
 #include "native_json.h"
-#include "n64c_afile.h"
+#include "native_afile.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -1158,7 +1158,7 @@ NativeJsonRead NativeJson_ReadText(const char *path, NativeJsonText *text)
     text->present = false;
     void *queued = NULL;
     size_t length = 0;
-    if (n64c_afile_peek(path, &queued, &length)) {
+    if (native_afile_peek(path, &queued, &length)) {
         char *bytes = CopyBytes(queued, length);
         free(queued);
         if (!bytes)
@@ -1524,13 +1524,13 @@ static int Commit(const char *path, const void *data, size_t length, const void 
     return replaced ? 0 : -1;
 }
 
-static N64cAFileJob *Submit(const char *path, const NativeJson *document, const NativeJsonText *previous)
+static NativeAFileJob *Submit(const char *path, const NativeJson *document, const NativeJsonText *previous)
 {
     size_t length;
     char *text = NativeJson_Dump(document, 2, &length);
     if (!text)
         return NULL;
-    N64cAFileJob *job = NULL;
+    NativeAFileJob *job = NULL;
     if (length + 1 <= NATIVE_JSON_MAX_DOCUMENT_BYTES) {
         char *line = realloc(text, length + 2);
         if (line) {
@@ -1538,7 +1538,7 @@ static N64cAFileJob *Submit(const char *path, const NativeJson *document, const 
             text[length++] = '\n';
             text[length] = '\0';
             const bool base = previous && previous->present;
-            job = n64c_afile_submit(path, text, length, base ? previous->bytes : NULL, base ? previous->length : 0,
+            job = native_afile_submit(path, text, length, base ? previous->bytes : NULL, base ? previous->length : 0,
                                     base ? 1 : 0, Commit);
         }
     }
@@ -1548,21 +1548,21 @@ static N64cAFileJob *Submit(const char *path, const NativeJson *document, const 
 
 bool NativeJson_WriteAsync(const char *path, const NativeJson *document, const NativeJsonText *previous)
 {
-    N64cAFileJob *job = Submit(path, document, previous);
-    n64c_afile_release(job);
+    NativeAFileJob *job = Submit(path, document, previous);
+    native_afile_release(job);
     return job != NULL;
 }
 
 bool NativeJson_Write(const char *path, const NativeJson *document, const NativeJsonText *previous)
 {
-    N64cAFileJob *job = Submit(path, document, previous);
+    NativeAFileJob *job = Submit(path, document, previous);
     if (!job)
         return false;
-    const bool written = n64c_afile_wait(job) == 0;
-    n64c_afile_release(job);
+    const bool written = native_afile_wait(job) == 0;
+    native_afile_release(job);
     return written;
 }
 
-bool NativeJson_Flush(void) { return n64c_afile_flush() == 0; }
+bool NativeJson_Flush(void) { return native_afile_flush() == 0; }
 
-void NativeJson_Shutdown(void) { n64c_afile_shutdown(); }
+void NativeJson_Shutdown(void) { native_afile_shutdown(); }

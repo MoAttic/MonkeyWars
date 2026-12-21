@@ -3,7 +3,7 @@
 #include "native_json.h"
 #include "native_controls.h"
 #include "native_settings.h"
-#include "n64c_afile.h"
+#include "native_afile.h"
 #include "core/n64c_ranges.h"
 #include "../test_check.h"
 #include <errno.h>
@@ -944,8 +944,8 @@ static void burst(const char *root)
     Test_Check(Com_CvarSet(&common.cvars, "r_windowWidth", "640") && NativeSettings_Save(&common) && NativeJson_Flush(),
                "save the first settings file");
 
-    N64cAFileStats before;
-    n64c_afile_stats(&before);
+    NativeAFileStats before;
+    native_afile_stats(&before);
     pthread_mutex_lock(&gate_lock);
     hold_next_sync = true;
     pthread_mutex_unlock(&gate_lock);
@@ -969,8 +969,8 @@ static void burst(const char *root)
     pthread_mutex_unlock(&gate_lock);
     pthread_cond_broadcast(&gate_changed);
     Test_Check(NativeJson_Flush(), "the writer finishes the held save and the burst");
-    N64cAFileStats after;
-    n64c_afile_stats(&after);
+    NativeAFileStats after;
+    native_afile_stats(&after);
     Test_Check(after.submitted - before.submitted == 21 && after.coalesced - before.coalesced == 19 &&
                    after.committed - before.committed == 2,
                "twenty one saves are two writes");
@@ -999,9 +999,9 @@ static void ranges(void)
         {N64C_CONTROL_MOUSE, offsetof(N64cMouseSettings, vertical_ratio), N64C_RANGE_RATIO_MIN, N64C_RANGE_RATIO_MAX},
         {N64C_CONTROL_MOUSE, offsetof(N64cMouseSettings, accel_strength), 0, N64C_RANGE_PERCENT_MAX},
         {N64C_CONTROL_MOUSE, offsetof(N64cMouseSettings, invert_y), 0, N64C_RANGE_SWITCH_MAX},
-        {N64C_CONTROL_KEYBOARD, offsetof(N64cKeyboardSettings, walk_speed), N64C_RANGE_WALK_SPEED_MIN, N64C_RANGE_WALK_SPEED_MAX},
-        {N64C_CONTROL_KEYBOARD, offsetof(N64cKeyboardSettings, wheel_key), 0, N64C_WHEEL_KEY_MAX},
-        {N64C_CONTROL_KEYBOARD, offsetof(N64cKeyboardSettings, wheel_cursor_speed), N64C_RANGE_SENSITIVITY_MIN, N64C_RANGE_SENSITIVITY_MAX},
+        {N64C_CONTROL_KEYBOARD, offsetof(NativeKeyboardSettings, walk_speed), N64C_RANGE_WALK_SPEED_MIN, N64C_RANGE_WALK_SPEED_MAX},
+        {N64C_CONTROL_KEYBOARD, offsetof(NativeKeyboardSettings, wheel_key), 0, N64C_WHEEL_KEY_MAX},
+        {N64C_CONTROL_KEYBOARD, offsetof(NativeKeyboardSettings, wheel_cursor_speed), N64C_RANGE_SENSITIVITY_MIN, N64C_RANGE_SENSITIVITY_MAX},
         {N64C_CONTROL_GAMEPAD, offsetof(N64cGamepadSettings, look_curve), 0, N64C_LOOK_CURVE_MAX},
         {N64C_CONTROL_GAMEPAD, offsetof(N64cGamepadSettings, move_dead_zone), 0, N64C_RANGE_DEAD_ZONE_MAX},
         {N64C_CONTROL_GAMEPAD, offsetof(N64cGamepadSettings, outer_dead_zone), 0, N64C_RANGE_OUTER_DEAD_ZONE_MAX},

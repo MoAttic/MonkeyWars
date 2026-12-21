@@ -42,7 +42,7 @@ bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
     exists = true;
     return true;
 }
-int n64c_input_pad_label_swap(const char *pad_id) { (void)pad_id; return 0; }
+int native_input_pad_label_swap(const char *pad_id) { (void)pad_id; return 0; }
 
 static char *slurp(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -80,7 +80,7 @@ static void config_from_json(const char *json, char *config, size_t capacity) {
     size_t used = 0;
     char value[COM_VALUE];
     config[0] = '\0';
-    for (int player = 1; player <= N64C_PLAYERS; ++player)
+    for (int player = 1; player <= NATIVE_PLAYERS; ++player)
         for (int d = 0; d < 3; ++d) {
             char key[32];
             snprintf(key, sizeof key, "%d_%s", player, devices[d]);
@@ -94,29 +94,29 @@ static void config_from_json(const char *json, char *config, size_t capacity) {
         if (member(json, tuning[i].json, value, sizeof value))
             used += (size_t)snprintf(config + used, capacity - used, "seta %s \"%s\"\n", tuning[i].cvar, value);
 }
-static int dump_bind(char *out, size_t capacity, size_t *used, N64cBind b) {
+static int dump_bind(char *out, size_t capacity, size_t *used, NativeBind b) {
     int n = snprintf(out + *used, capacity - *used, " %d:%d:%d", b.kind, b.dir, b.code);
     if (n < 0 || (size_t)n >= capacity - *used) return 0;
     *used += (size_t)n;
     return 1;
 }
-static void dump(const N64cBinds *binds, char *out, size_t capacity) {
+static void dump(const NativeBinds *binds, char *out, size_t capacity) {
     size_t used = 0;
     int n = snprintf(out, capacity, "deadzone %d threshold %d\n", binds->deadzone, binds->button_threshold);
     used = (size_t)n;
-    for (int player = 0; player < N64C_PLAYERS; ++player)
+    for (int player = 0; player < NATIVE_PLAYERS; ++player)
         for (int layout = 0; layout < 3; ++layout) {
-            N64cPlayerBinds table, pad;
-            n64c_binds_player_effective(binds, player, layout, &table);
+            NativePlayerBinds table, pad;
+            native_binds_player_effective(binds, player, layout, &table);
             memset(&pad, 0, sizeof pad);
-            n64c_binds_compose_pad(binds, "pad:store:1", player, layout, &pad);
+            native_binds_compose_pad(binds, "pad:store:1", player, layout, &pad);
             n = snprintf(out + used, capacity - used, "player %d layout %d\n", player + 1, layout);
             used += (size_t)n;
-            for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action) {
-                n = snprintf(out + used, capacity - used, "%s", n64c_action_name(action));
+            for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action) {
+                n = snprintf(out + used, capacity - used, "%s", native_action_name(action));
                 used += (size_t)n;
-                for (int slot = 0; slot < N64C_SLOT_COUNT; ++slot) {
-                    const N64cBind b = n64c_bind_slot_device(slot) == N64C_DEV_GAMEPAD ? pad.slot[action][slot]
+                for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot) {
+                    const NativeBind b = native_bind_slot_device(slot) == NATIVE_DEV_GAMEPAD ? pad.slot[action][slot]
                                                                                       : table.slot[action][slot];
                     Test_Check(dump_bind(out, capacity, &used, b), "dump fits");
                 }
@@ -125,10 +125,10 @@ static void dump(const N64cBinds *binds, char *out, size_t capacity) {
             }
         }
 }
-static void load(const char *config, N64cBinds *live) {
+static void load(const char *config, NativeBinds *live) {
     Com_Context common;
     In_Bindings host;
-    n64c_binds_defaults(live);
+    native_binds_defaults(live);
     strcpy(saved, config);
     exists = true;
     Test_Check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, live), "init");
@@ -143,7 +143,7 @@ int main(int argc, char **argv) {
     static char config[COM_COMMAND_QUEUE], first[1 << 17], second[1 << 17];
     config_from_json(json, config, sizeof config);
     Test_Check(config[0], "the file holds controls");
-    N64cBinds live;
+    NativeBinds live;
     load(config, &live);
     dump(&live, first, sizeof first);
     if (argc >= 4 && !strcmp(argv[2], "--write")) {
@@ -164,7 +164,7 @@ int main(int argc, char **argv) {
     Com_Context common;
     In_Bindings host;
     char error[96];
-    n64c_binds_defaults(&live);
+    native_binds_defaults(&live);
     strcpy(saved, config);
     exists = true;
     Test_Check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &live), "init to save");
@@ -172,8 +172,8 @@ int main(int argc, char **argv) {
     Test_Check(In_BindingsApply(&host), "apply to save");
     Test_Check(In_BindingsRequest(&host, &live, error, sizeof error), "save");
     Com_Shutdown(&common);
-    N64cBinds again;
-    n64c_binds_defaults(&again);
+    NativeBinds again;
+    native_binds_defaults(&again);
     Test_Check(Com_Init(&common, "user", "user") && In_BindingsInit(&host, &common, &again), "init to reload");
     Com_CommandExecute(&common.commands, COM_COMMAND_QUEUE);
     Test_Check(In_BindingsApply(&host), "apply the saved store");

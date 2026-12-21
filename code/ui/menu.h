@@ -5,45 +5,45 @@
  * No SDL here: the host reports the display's sizes and applies what the screen asks for (menu_take). */
 #ifndef MENU_H
 #define MENU_H
-#include "input/n64c_cont.h"
+#include "input/native_cont.h"
 #include "prompt_marks.h"
 #include <stdbool.h>
 #include <stddef.h>
 #ifndef __cplusplus
-#include "input/n64c_control_labels.h"
+#include "input/native_control_labels.h"
 static inline const char *binding_action_label(int layout, int action)
 {
     static const char *const menu[] = {
         "MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", "MENU CONFIRM", "MENU BACK", "MENU PAUSE",
     };
-    if (action >= N64C_ACT_MENU_UP && action < N64C_ALL_ACT_COUNT) return menu[action - N64C_ACT_MENU_UP];
-    if (action == N64C_ACT_DUP && layout != BIND_PC) return "TOGGLE AIM";
-    if (action == N64C_ACT_DDOWN && layout != BIND_PC) return "GAME MENU DOWN";
+    if (action >= NATIVE_ACT_MENU_UP && action < NATIVE_ALL_ACT_COUNT) return menu[action - NATIVE_ACT_MENU_UP];
+    if (action == NATIVE_ACT_DUP && layout != BIND_PC) return "TOGGLE AIM";
+    if (action == NATIVE_ACT_DDOWN && layout != BIND_PC) return "GAME MENU DOWN";
     if (layout == BIND_PC) {
-        if (action == N64C_ACT_DLEFT) return "PREVIOUS WEAPON";
-        if (action == N64C_ACT_DRIGHT) return "NEXT WEAPON";
+        if (action == NATIVE_ACT_DLEFT) return "PREVIOUS WEAPON";
+        if (action == NATIVE_ACT_DRIGHT) return "NEXT WEAPON";
     }
-    return n64c_control_action_label(layout, action);
+    return native_control_action_label(layout, action);
 }
 /* The labelled actions of one category, in display order. Returns how many, or -1 when the page holds fewer than the
  * category lists: a page never drops an action. */
 static inline int binding_page(int layout, int category, int *actions, int capacity)
 {
     int count = 0;
-    for (size_t i = 0; i < sizeof n64c_binding_display_order; ++i) {
-        const int action = n64c_binding_display_order[i];
-        if (n64c_binding_category(layout, action) != category || !binding_action_label(layout, action)) continue;
+    for (size_t i = 0; i < sizeof native_binding_display_order; ++i) {
+        const int action = native_binding_display_order[i];
+        if (native_binding_category(layout, action) != category || !binding_action_label(layout, action)) continue;
         if (count == capacity) return -1;
         actions[count++] = action;
     }
     return count;
 }
-static inline void binding_hide_inactive(N64cPlayerBinds *binds, int layout)
+static inline void binding_hide_inactive(NativePlayerBinds *binds, int layout)
 {
-    const N64cBind empty = {0};
-    for (int action = 0; action < N64C_ALL_ACT_COUNT; ++action)
+    const NativeBind empty = {0};
+    for (int action = 0; action < NATIVE_ALL_ACT_COUNT; ++action)
         if (!binding_action_label(layout, action))
-            for (int slot = 0; slot < N64C_SLOT_COUNT; ++slot)
+            for (int slot = 0; slot < NATIVE_SLOT_COUNT; ++slot)
                 binds->slot[action][slot] = empty;
 }
 #endif
@@ -191,7 +191,7 @@ void options_default(MwuiOptions *o); /* windowed 640x480 at 100%; aspect AUTO, 
  *   observe: once at startup, when the window exists (n64c_boot_frame_options): the options as the window and the frame
  *            module realized them, display and presentation, never defaults. The host keeps them as observed state.
  * The context is borrowed: the host keeps it alive from bind until settings_unbind.
- * The registration is the host's and outlives n64c_game_main: the host binds before calling it, the game's boot binds its
+ * The registration is the host's and outlives native_game_main: the host binds before calling it, the game's boot binds its
  * own flags-only host only when none is bound, and only settings_unbind removes a binding (the one who bound it
  * unbinds it). There is one public name for it, this one; no other store is consulted. */
 typedef bool (*SettingsLoadFn)(void *context, MwuiOptions *options);
@@ -419,10 +419,10 @@ void settings_video_caps(unsigned available);
 /* The native guest posts a slot edit to the window owner with DO_CONTROLS. */
 enum { CONTROL_BIND, N64C_CONTROL_CLEAR, CONTROL_RESET, N64C_CONTROL_TUNE };
 typedef struct {
-    int kind, player, action, slot; /* TUNE uses action = N64cInputTuning, slot = value. */
+    int kind, player, action, slot; /* TUNE uses action = NativeInputTuning, slot = value. */
     int has_replace, replace_slot;  /* Optional old slot to clear atomically when moving a KBM bind between devices. */
-    N64cBind bind;
-    char scheme[N64C_BIND_ID_MAX]; /* empty: legacy player-targeted edit; "kbm" or "pad:<guid>:<n>": scheme-targeted */
+    NativeBind bind;
+    char scheme[NATIVE_BIND_ID_MAX]; /* empty: legacy player-targeted edit; "kbm" or "pad:<guid>:<n>": scheme-targeted */
 } ControlEdit;
 
 unsigned native_menu_take(MwuiOptions *now);
@@ -436,24 +436,24 @@ void native_controls_ask(const ControlEdit *edit, unsigned what);
 
 /* The native page only accesses copies of the input state. Capture start,
  * polling and cancellation on the SDL adapter run on the window owner. */
-unsigned In_NativeBindingMenuNow(N64cBinds *binds);
+unsigned In_NativeBindingMenuNow(NativeBinds *binds);
 bool In_NativeBindingMenuCapture(int player, int action, int slot);
 /* A capture runs for BINDING_CAPTURE_MS on the monotonic clock. Poll answers 1 with the captured input, -1 when
  * it was cancelled or failed, BINDING_CAPTURE_EXPIRED when the time ran out (the page then clears the slot), and
  * 0 while it waits. Countdown answers the whole seconds left (4 down to 1), 0 with no capture running. */
 enum { BINDING_CAPTURE_MS = 4000, BINDING_CAPTURE_EXPIRED = -2 };
-int In_NativeBindingMenuPoll(N64cBind *bind, char *error, size_t capacity);
+int In_NativeBindingMenuPoll(NativeBind *bind, char *error, size_t capacity);
 int In_NativeBindingMenuCountdown(void);
 void In_NativeBindingMenuCancel(void);
 int In_NativeBindingMenuAnswer(char *error, size_t capacity);
-void In_NativeBindingMenuLabel(const N64cBind *bind, char *label, size_t capacity);
+void In_NativeBindingMenuLabel(const NativeBind *bind, char *label, size_t capacity);
 void In_NativeBindingMenuView(bool open);
 bool In_NativeBindingMenuTakeClear(void);
 
 /* The Select Players page (Control Options, "SELECT PLAYERS") reads a copy of the connected inputs and posts its edits through a
  * mailbox that the window thread serves in native_menu_take, as the bindings page does. A row's player is 0 when the
  * input plays nobody and 1 to 4 otherwise. choices is the mask of players an input may take, bit p - 1 for player p.
- * Player 1 is always plugged in and players 2 to 4 are plugged in while a row plays them (n64c_assign_plugged_players).
+ * Player 1 is always plugged in and players 2 to 4 are plugged in while a row plays them (native_assign_plugged_players).
  * in_match is 1 while a match runs or is paused: the roster is read only then. press counts the pad button presses and
  * focus is the id of the pad pressed last. The asks: SET (id, player, 0 is OFF), PLUG (id, player 1 is ON and 0 is OFF),
  * IDENTIFY (the test of a pad), DEFAULTS (SET DEFAULT BINDINGS of an input), REFRESH (rescan connected SDL3 gamepads),
@@ -468,7 +468,7 @@ typedef struct {
     char id[ASSIGNVIEW_ID];
     char name[ASSIGNVIEW_NAME];
     int player;
-    unsigned choices; /* bit (p - 1): the row may show PLAYER p (n64c_assign_choices). NONE is always offered. */
+    unsigned choices; /* bit (p - 1): the row may show PLAYER p (native_assign_choices). NONE is always offered. */
 } AssignRow;
 typedef struct {
     int count, automatic, in_match;
@@ -481,7 +481,7 @@ void In_NativeAssignAsk(int kind, const char *id, int player);
 /* ASK_NONE when nothing was asked, PENDING until the window thread has served it, then APPLIED or REFUSED. */
 int In_NativeAssignAnswer(char *error, size_t capacity);
 /* The input Select Players shows for PLAYER player: a gamepad id beats that player's cadence rumble and LED
- * identification (n64c_input_focus_heartbeat), NULL or "" stops it at once. */
+ * identification (native_input_focus_heartbeat), NULL or "" stops it at once. */
 void In_NativeAssignPulse(const char *id, int player);
 /* The Options session. A page that opens stages: each change takes effect in memory and settings.json is not written,
  * and the window thread keeps the settings as saved. Each take says whether the settings differ from them (dirty) and

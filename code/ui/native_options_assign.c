@@ -7,11 +7,11 @@
  * under it belong to the chosen player: PLUGGED IN with OFF and ON, INPUT with the connected input that plays the player
  * (or NONE), REFRESH INPUTS to rescan connected SDL3 gamepads, and Go Back.
  * The players plugged in are contiguous: PLAYER N can be chosen only while PLAYER N - 1 is plugged in
- * (n64c_assign_player_selectable). Player 1 is always plugged in and its PLUGGED IN cannot be turned; with
+ * (native_assign_player_selectable). Player 1 is always plugged in and its PLUGGED IN cannot be turned; with
  * no physical keyboard and mouse and no gamepad its INPUT reads NONE, and the keyboard and mouse is never made up.
  * The gamepad the INPUT row shows beats the chosen player's cadence: PLAYER N rumbles and blinks its light N times
- * (n64c_input_focus_heartbeat), so a player can tell which pad plays them.
- * The window thread owns the assignment table (shim/n64c_assign.h). This page reads a copy of it and posts an edit through
+ * (native_input_focus_heartbeat), so a player can tell which pad plays them.
+ * The window thread owns the assignment table (shim/native_assign.h). This page reads a copy of it and posts an edit through
  * the mailbox of binding_menu.c, then shows what the table answered, so a refusal leaves the old value on show. An edit
  * plays at once and stays in the Options session until Go Back asks APPLY CHANGES? as every page does. The value rows
  * are button rows whose value text this page writes itself, as the bindings page does, so a name is never cut by the
@@ -81,12 +81,12 @@ static int assign_find(const AssignView *view, const char *id)
 }
 
 /* The players plugged in: Player 1 always, players 2 to 4 while an input plays them, as
- * n64c_assign_plugged_players counts them on the table. */
+ * native_assign_plugged_players counts them on the table. */
 static unsigned assign_plugged(const AssignView *view)
 {
     unsigned plugged = 1u;
     for (int i = 0; i < view->count; ++i)
-        if (view->row[i].player >= 1 && view->row[i].player <= N64C_PLAYERS) plugged |= 1u << (view->row[i].player - 1);
+        if (view->row[i].player >= 1 && view->row[i].player <= NATIVE_PLAYERS) plugged |= 1u << (view->row[i].player - 1);
     return plugged;
 }
 
@@ -102,8 +102,8 @@ static int assign_holder(const AssignView *view, int player)
  * highest player below it that can. */
 static int assign_current(const AssignView *view)
 {
-    if (s_assign.player < 1 || s_assign.player > N64C_PLAYERS) s_assign.player = 1;
-    while (s_assign.player > 1 && !n64c_assign_player_selectable(assign_plugged(view), s_assign.player))
+    if (s_assign.player < 1 || s_assign.player > NATIVE_PLAYERS) s_assign.player = 1;
+    while (s_assign.player > 1 && !native_assign_player_selectable(assign_plugged(view), s_assign.player))
         --s_assign.player;
     return s_assign.player;
 }
@@ -112,8 +112,8 @@ static int assign_current(const AssignView *view)
 static int assign_selectable_count(const AssignView *view)
 {
     int count = 0;
-    for (int player = 1; player <= N64C_PLAYERS; ++player)
-        count += n64c_assign_player_selectable(assign_plugged(view), player);
+    for (int player = 1; player <= NATIVE_PLAYERS; ++player)
+        count += native_assign_player_selectable(assign_plugged(view), player);
     return count;
 }
 
@@ -259,7 +259,7 @@ static void assign_show(OptLive *live, OptRoot *root)
     }
     /* Inside a match the roster is fixed. Player 1's PLUGGED IN never turns. INPUT works for a player plugged in when an
      * input is connected to give it. */
-    assign_enable(live, root, ASSIGN_PLUG_ROW, !view->in_match && n64c_assign_player_toggleable(plugged, player));
+    assign_enable(live, root, ASSIGN_PLUG_ROW, !view->in_match && native_assign_player_toggleable(plugged, player));
     assign_enable(live, root, ASSIGN_INPUT_ROW, !view->in_match && plugged_in && view->count > 0);
     /* the cadence rumble and LED identification of the pad that plays the chosen player */
     In_NativeAssignPulse((live->closing || !input || !strcmp(input->id, "kbm")) ? NULL : input->id, player);
@@ -291,9 +291,9 @@ static void assign_direction(OptLive *live, s32 event, s32 press)
     const int player = assign_current(view);
     if (row == ASSIGN_SELECT_ROW) {
         /* the next player that can be chosen, around the ends */
-        for (int n = 1; n < N64C_PLAYERS; ++n) {
-            const int next = (player - 1 + step * n + N64C_PLAYERS * N64C_PLAYERS) % N64C_PLAYERS + 1;
-            if (!n64c_assign_player_selectable(assign_plugged(view), next)) continue;
+        for (int n = 1; n < NATIVE_PLAYERS; ++n) {
+            const int next = (player - 1 + step * n + NATIVE_PLAYERS * NATIVE_PLAYERS) % NATIVE_PLAYERS + 1;
+            if (!native_assign_player_selectable(assign_plugged(view), next)) continue;
             s_assign.player = next;
             s_assign.press = view->press;
             if (view->focus[0]) snprintf(s_assign.last_focus, sizeof s_assign.last_focus, "%s", view->focus);

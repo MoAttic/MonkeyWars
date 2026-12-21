@@ -62,7 +62,7 @@ static void indexed_ranges(const char *path,const u8 *rom)
     const u8 image[8]={9,8,7,6,5,4,3,2};
     memcpy(expected,rom,sizeof expected);
     CHECK(n64c_pi_open(path));
-    CHECK(n64c_pi_read(0x40,got,8)==0 && memcmp(got,rom+0x40,8)==0); /* empty table */
+    CHECK(native_pi_read(0x40,got,8)==0 && memcmp(got,rom+0x40,8)==0); /* empty table */
     CHECK(n64c_pi_register(0x90,0x94,N64C_RES_RAW,NULL)==0);
     CHECK(n64c_pi_register(0x10,0xA0,N64C_RES_BYTE_STREAM,NULL)==0);
     CHECK(n64c_pi_register(0x40,0x50,N64C_RES_SWAP32,NULL)==0);
@@ -71,7 +71,7 @@ static void indexed_ranges(const char *path,const u8 *rom)
     memcpy(expected+0x20,image,sizeof image);
     for (unsigned at=0x40;at<0x50;at+=4)
         for (unsigned b=0;b<4;b++) expected[at+b]=rom[at+3-b];
-    CHECK(n64c_pi_read(0x40,got,8)==0 && memcmp(got,expected+0x40,8)==0);
+    CHECK(native_pi_read(0x40,got,8)==0 && memcmp(got,expected+0x40,8)==0);
     CHECK(n64c_pi_register(0x48,0x54,N64C_RES_SWAP32,NULL)==-1); /* overlap after sort */
     CHECK(n64c_pi_register(0x50,0x58,N64C_RES_SWAP16,NULL)==0); /* adjacent, late insert */
     for (unsigned at=0x50;at<0x58;at+=2) {
@@ -86,7 +86,7 @@ static void indexed_ranges(const char *path,const u8 *rom)
             u8 area[8+24+8],model[sizeof area];
             memset(area,0xEE,sizeof area);
             memset(model,0xEE,sizeof model);
-            CHECK(n64c_pi_read(at,area+8,bytes)==0);
+            CHECK(native_pi_read(at,area+8,bytes)==0);
             model_dma(model,at-8,guest,typed,2,at,bytes);
             CHECK(memcmp(area,model,sizeof area)==0);
         }
@@ -95,14 +95,14 @@ static void indexed_ranges(const char *path,const u8 *rom)
     for (u32 cut=0x3C;cut<=0x5C;cut++) {
         u8 area[0x20];
         memset(area,0xEE,sizeof area);
-        CHECK(n64c_pi_read(0x3C,area,cut-0x3C)==0);
-        CHECK(n64c_pi_read(cut,area+(cut-0x3C),0x5C-cut)==0);
+        CHECK(native_pi_read(0x3C,area,cut-0x3C)==0);
+        CHECK(native_pi_read(cut,area+(cut-0x3C),0x5C-cut)==0);
         CHECK(memcmp(area,expected+0x3C,sizeof area)==0);
     }
     n64c_pi_close();
     CHECK(n64c_pi_open(path));
     CHECK(n64c_pi_register(0,0xC0,N64C_RES_BYTE_STREAM,NULL)==0); /* coverage only */
-    CHECK(n64c_pi_read(0x40,got,8)==0 && memcmp(got,rom+0x40,8)==0);
+    CHECK(native_pi_read(0x40,got,8)==0 && memcmp(got,rom+0x40,8)==0);
     n64c_pi_close();
 }
 int main(void)

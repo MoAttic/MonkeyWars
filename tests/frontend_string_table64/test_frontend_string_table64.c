@@ -56,7 +56,7 @@ void Cache_FreeMemory(void *block) { (void)block; }
 
 static const char k_text[] = "ab\0cd\0efg\0";
 
-int n64c_ui_language(int language, const char **text, int *length, int *count) {
+int native_ui_language(int language, const char **text, int *length, int *count) {
     (void)language;
     *text = k_text;
     *length = (int)sizeof k_text;

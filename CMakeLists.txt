@@ -103,7 +103,7 @@ include(cmake/warnings.cmake)
 # It also holds the native JSON reader and writer (native_json.c) that the settings file and the mods read.
 include("${N64C_SHIM_DIR}/cmake/afile.cmake")
 add_library(rw_native_controls STATIC "${RAGE_PORT_DIR}/native_json.c" "${RAGE_PORT_DIR}/native_controls.c")
-target_include_directories(rw_native_controls PUBLIC "${RAGE_PORT_DIR}" PRIVATE "${N64C_SHIM_DIR}")
+target_include_directories(rw_native_controls PUBLIC "${RAGE_PORT_DIR}" PRIVATE "${N64C_SHIM_DIR}" "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(rw_native_controls PRIVATE rw_afile Threads::Threads)
 rw_warnings(rw_native_controls)
 set_target_properties(rw_native_controls PROPERTIES C_STANDARD 11)
@@ -131,8 +131,8 @@ endif()
 if(BUILD_TESTING OR RAGE_DECOMP_SRC)
     rage_host_tool(RAGE_IMAGE_BUILD image_build shim/boot/image_build.c
         DEPENDS "${N64C_SHIM_DIR}/boot/image_layout.h" "${N64C_SHIM_DIR}/boot/image_object.h" ARGS
-        "-I${PROJECT_SOURCE_DIR}/code" "-I${RAGE_PORT_DIR}" "-I${N64C_SHIM_DIR}/afile"
-        "${RAGE_PORT_DIR}/native_json.c" "${N64C_SHIM_DIR}/afile/n64c_afile.c"
+        "-I${PROJECT_SOURCE_DIR}/code" "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile"
+        "${RAGE_PORT_DIR}/native_json.c" "${PROJECT_SOURCE_DIR}/code/afile/native_afile.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_sha256.c" -pthread -lm)
     include(cmake/image_selector.cmake)
     rage_host_tool(RAGE_UNITSTEP unitstep shim/boot/unitstep.c "-I${PROJECT_SOURCE_DIR}/code"
@@ -380,8 +380,8 @@ if(BUILD_TESTING)
     set_tests_properties(decomp_jobs PROPERTIES LABELS unit)
     rage_host_tool(RAGE_TEST_LAYOUT test_layout shim/boot/test_layout.c
         DEPENDS "${N64C_SHIM_DIR}/boot/image_layout.h" ARGS
-        "-I${PROJECT_SOURCE_DIR}/code" "-I${RAGE_PORT_DIR}" "-I${N64C_SHIM_DIR}/afile"
-        "${RAGE_PORT_DIR}/native_json.c" "${N64C_SHIM_DIR}/afile/n64c_afile.c"
+        "-I${PROJECT_SOURCE_DIR}/code" "-I${RAGE_PORT_DIR}" "-I${PROJECT_SOURCE_DIR}/code/afile"
+        "${RAGE_PORT_DIR}/native_json.c" "${PROJECT_SOURCE_DIR}/code/afile/native_afile.c"
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_sha256.c" -pthread -lm)
     add_test(NAME decomp_layout COMMAND "${RAGE_TEST_LAYOUT}" "${PROJECT_SOURCE_DIR}/code/game/layout.json")
     set_tests_properties(decomp_layout PROPERTIES LABELS unit)

@@ -22,7 +22,7 @@ set_source_files_properties(test_cheat_code.c PROPERTIES
     COMPILE_OPTIONS "-include;${root}/shim/boot/native.h")
 set(target test_cheat_code_${CHEAT_CODE_BITS})
 add_executable(${target} test_cheat_code.c "${apply}" "${blob}")
-target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
+target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")

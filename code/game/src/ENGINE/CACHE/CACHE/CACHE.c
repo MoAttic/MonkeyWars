@@ -90,7 +90,7 @@ void Cache_ReplaceResourceBlock(s32 unused, struct CacheResourceBlockView **hand
     if (!(node->fourth & 0x702)) {
         Cache_DetachResourceRequest(0, node);
 #if __SIZEOF_POINTER__ > 4
-        if (!n64c_scene_node_release_word((u32)node->first)) {
+        if (!native_scene_node_release_word((u32)node->first)) {
             Heap_FreeAllocation(&g_runtimeHeap, GUEST_PTR(node->first, void *));
         }
         Cache_ReleasePendingResourceEntry(0, GUEST_WORD(s32, node));
@@ -404,7 +404,7 @@ extern void *Cache_AcquireResourceNodeWithEviction(s32, s32);
 
 /* The request of a section of a level pack on 64 bit. It takes the guest heap block of the 32 bit build, through the same guest request, so every later
  * heap block lands at the same address on both builds (the lockstep gate holds the two to one guest heap). A section served from the native heap
- * (shim/assets/scene_assets.c) left no guest block and shifted every block after it, so it is not used here. */
+ * (code/assets/scene_assets.c) left no guest block and shifted every block after it, so it is not used here. */
 void **Cache_RequestLevelSection(void *handle, s32 sectionSelector, s32 resourceKey, void *world, void *resourceTag, void *loadTag) {
     return Cache_RequestPackSection(0, handle, sectionSelector, resourceKey, world, resourceTag, loadTag);
 }

@@ -35,8 +35,8 @@ s32 SetN64_GetPackSize(s32 *bitSet) {
 /** Return the byte address named by an indexed word offset from the base. */
 void *SetN64_GetPackSection(void *table, s32 index) {
 #if __SIZEOF_POINTER__ > 4
-    /* The table, its entry word and the section it names are checked against the arena (shim/assets/pack_loader.c). */
-    return n64c_pack_ram_section(table, index);
+    /* The table, its entry word and the section it names are checked against the arena (code/assets/pack_loader.c). */
+    return native_pack_ram_section(table, index);
 #else
 #line 36
     s32 *entry = (s32 *)table + index;
@@ -49,7 +49,7 @@ s32 SetN64_GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSi
 
 #if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    n64c_pack_ram_span_words(guest_pointer((unsigned int)packAddress), sectionIndex, &offset, &size);
+    native_pack_ram_span_words(guest_pointer((unsigned int)packAddress), sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return packAddress + (s32)offset;
 #else
@@ -66,7 +66,7 @@ s32 SetN64_GetSizedPackSection(s32 packAddress, s32 sectionIndex, s32 *sectionSi
 s32 SetN64_GetPackSectionSize(s32 *table, s32 index) {
 #if __SIZEOF_POINTER__ > 4
     /* Most callers discard the size and pass a table that is no pack, so an unreadable or backwards pair is 0, not a stop. */
-    return n64c_pack_ram_section_size(table, index);
+    return native_pack_ram_section_size(table, index);
 #else
 #line 49
     s32 nextIndex = index + 1;
@@ -85,7 +85,7 @@ s32 SetN64_GetPackSectionSize(s32 *table, s32 index) {
 int SetN64_GetDirectoryEntry(int *directory, int bankOffset, int level) {
 #if __SIZEOF_POINTER__ > 4
     unsigned int offset;
-    n64c_pack_ram_offset(directory, level, &offset);
+    native_pack_ram_offset(directory, level, &offset);
     return bankOffset + (int)offset;
 #else
 #line 61
@@ -98,7 +98,7 @@ int SetN64_GetDirectoryEntry(int *directory, int bankOffset, int level) {
 s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, s32 *sectionSizeOut) {
 #if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    n64c_pack_ram_span_words(directory, sectionIndex, &offset, &size);
+    native_pack_ram_span_words(directory, sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return bankOffset + (s32)offset;
 #else
@@ -115,7 +115,7 @@ s32 SetN64_LocatePackSection(void *directory, s32 bankOffset, s32 sectionIndex, 
 s32 SetN64_GetPackSectionOffsetAndSize(s32 directoryAddress, s32 sectionIndex, s32 *sectionSizeOut) {
 #if __SIZEOF_POINTER__ > 4
     unsigned int offset, size;
-    n64c_pack_ram_span_words(guest_pointer((unsigned int)directoryAddress), sectionIndex, &offset, &size);
+    native_pack_ram_span_words(guest_pointer((unsigned int)directoryAddress), sectionIndex, &offset, &size);
     *sectionSizeOut = (s32)size;
     return (s32)offset;
 #else
@@ -133,7 +133,7 @@ void SetN64_GetPackBaseAndSize(int *directory, int **packBaseOut, int *packSizeO
 #if __SIZEOF_POINTER__ > 4
     unsigned int total;
     *packBaseOut = directory;
-    n64c_pack_ram_total(directory, &total);
+    native_pack_ram_total(directory, &total);
     *packSizeOut = (int)total;
 #else
 #line 82

@@ -53,10 +53,10 @@ static void test_mouse(void) {
     check(steel_cap_for_mouse_button(3, &c) == 1 && is_icon(&c, "mouse_right"), "right mouse");
     check(steel_cap_for_mouse_button(4, &c) == 1 && is_icon(&c, "mouse_4"), "mouse 4");
     check(steel_cap_for_mouse_button(5, &c) == 1 && is_icon(&c, "mouse_5"), "mouse 5");
-    check(steel_cap_for_mouse_button(N64C_MOUSE_WHEEL_UP, &c) == 1 && is_icon(&c, "mouse_wheel_up"), "wheel up");
-    check(steel_cap_for_mouse_button(N64C_MOUSE_WHEEL_DOWN, &c) == 1 && is_icon(&c, "mouse_wheel_down"),
+    check(steel_cap_for_mouse_button(NATIVE_MOUSE_WHEEL_UP, &c) == 1 && is_icon(&c, "mouse_wheel_up"), "wheel up");
+    check(steel_cap_for_mouse_button(NATIVE_MOUSE_WHEEL_DOWN, &c) == 1 && is_icon(&c, "mouse_wheel_down"),
           "wheel down");
-    N64cBind look = {N64C_BIND_MOUSE_LOOK, 1, 0};
+    NativeBind look = {NATIVE_BIND_MOUSE_LOOK, 1, 0};
     check(steel_cap_for_bind(INPUT_FAMILY_KBM, &look, &c) == 1 && is_icon(&c, "mouse_look_right"),
           "mouse look right");
     look.code = 1;
@@ -143,17 +143,17 @@ static void test_blank_cap_truncation(void) {
     check(!strcmp(c.code, "?"), "null text still draws a cap");
 
     /* an unrecognized bound code draws as a blank cap of at most 5 characters */
-    N64cBind key = {N64C_BIND_KEY, 0, 30000};
+    NativeBind key = {NATIVE_BIND_KEY, 0, 30000};
     check(steel_cap_for_bind(INPUT_FAMILY_KBM, &key, &c) == 0 && !c.icon[0] &&
               !strcmp(c.code, "K3000"),
           "unknown key code cut to 5");
-    N64cBind pad = {N64C_BIND_PAD_BUTTON, 0, 25};
+    NativeBind pad = {NATIVE_BIND_PAD_BUTTON, 0, 25};
     check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &pad, &c) == 0 && !strcmp(c.code, "B25"),
           "unknown pad button");
-    N64cBind axis = {N64C_BIND_PAD_AXIS, 1, 12345};
+    NativeBind axis = {NATIVE_BIND_PAD_AXIS, 1, 12345};
     check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &axis, &c) == 0 && !strcmp(c.code, "A1234"),
           "unknown axis code cut to 5");
-    N64cBind none = {N64C_BIND_NONE, 0, 0};
+    NativeBind none = {NATIVE_BIND_NONE, 0, 0};
     check(steel_cap_for_bind(INPUT_FAMILY_XBOX, &none, &c) == -1, "nothing bound draws no cap");
 
     /* the blank cap is drawn: width is text plus 8, left, middle and right slices, clear outside the rim */
@@ -190,9 +190,9 @@ static int render_opaque(const SteelCap *c, uint8_t *px, int *w) {
 
 /* Gap 3: an input code outside the atlas draws a real blank cap of at most 5 characters, never an empty box. */
 static void test_unknown_code_draws_pixels(void) {
-    static const N64cBind unknown[] = {
-        {N64C_BIND_KEY, 0, 30000},         {N64C_BIND_KEY, 0, 3},        {N64C_BIND_PAD_BUTTON, 0, 77},
-        {N64C_BIND_PAD_AXIS, 1, 9},        {N64C_BIND_MOUSE_BUTTON, 0, 9}, {N64C_BIND_MOUSE_BUTTON, 0, 12345},
+    static const NativeBind unknown[] = {
+        {NATIVE_BIND_KEY, 0, 30000},         {NATIVE_BIND_KEY, 0, 3},        {NATIVE_BIND_PAD_BUTTON, 0, 77},
+        {NATIVE_BIND_PAD_AXIS, 1, 9},        {NATIVE_BIND_MOUSE_BUTTON, 0, 9}, {NATIVE_BIND_MOUSE_BUTTON, 0, 12345},
     };
     uint8_t a[STEEL_CAP_MAX_W * STEEL_CAP_H * 4], b[sizeof a];
     uint8_t empty[sizeof a] = {0};
@@ -208,7 +208,7 @@ static void test_unknown_code_draws_pixels(void) {
     /* two different unknown codes draw two different pictures, and a lettered one differs from a blank code */
     SteelCap k1, k2, q;
     int w1, w2;
-    const N64cBind b1 = {N64C_BIND_KEY, 0, 30000}, b2 = {N64C_BIND_KEY, 0, 29999};
+    const NativeBind b1 = {NATIVE_BIND_KEY, 0, 30000}, b2 = {NATIVE_BIND_KEY, 0, 29999};
     steel_cap_for_bind(INPUT_FAMILY_KBM, &b1, &k1);
     steel_cap_for_bind(INPUT_FAMILY_KBM, &b2, &k2);
     render_opaque(&k1, a, &w1);

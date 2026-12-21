@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Drive the SDL boundary with explicit open and device-pull signals. */
-#include "../audio/snd_dma.h"
-#include "../audio/snd_sdl.h"
+#include "../../code/audio/snd_dma.h"
+#include "../../code/audio/snd_sdl.h"
 
 #include <SDL3/SDL.h>
 #include <assert.h>

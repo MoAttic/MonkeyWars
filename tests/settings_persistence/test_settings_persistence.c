@@ -24,7 +24,7 @@
 #include "native_json.h"
 #include "native_controls_json.h"
 #include "native_settings.h"
-#include "afile/n64c_afile.h"
+#include "afile/native_afile.h"
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_init.h>
 #include <errno.h>
@@ -107,16 +107,16 @@ static char *disk_bytes(size_t *length)
 
 static unsigned long saves_submitted(void)
 {
-    N64cAFileStats stats;
-    n64c_afile_stats(&stats);
+    NativeAFileStats stats;
+    native_afile_stats(&stats);
     return stats.submitted;
 }
 
 /* Every save handed to the writer is committed: nothing queued or running, and nothing failed. */
 static bool writer_idle(void)
 {
-    N64cAFileStats stats;
-    n64c_afile_stats(&stats);
+    NativeAFileStats stats;
+    native_afile_stats(&stats);
     return stats.failed == 0 && stats.submitted == stats.committed + stats.coalesced;
 }
 
@@ -776,7 +776,7 @@ static void binding_edit(const char *caption, void (*edit)(void))
 enum { KEY_F13 = 104, KEY_F14 = 105 }; /* SDL scancodes no default binding uses */
 static void capture_f13(void)
 {
-    Persist_NextCapture((N64cBind){N64C_BIND_KEY, 0, KEY_F13});
+    Persist_NextCapture((NativeBind){NATIVE_BIND_KEY, 0, KEY_F13});
     Persist_Accept(Persist_BindingFirstRow());
 }
 static void clear_binding(void) { Persist_ClearFirstBinding(); }
@@ -787,8 +787,8 @@ static void reset_bindings(void)
 }
 
 /* The first action row's cell bound to a key (F13), and bound back to the input it held. */
-static N64cBind first_binding;
-static void capture_first(N64cBind bind)
+static NativeBind first_binding;
+static void capture_first(NativeBind bind)
 {
     Persist_NextCapture(bind);
     Persist_Accept(Persist_BindingFirstRow());
@@ -798,7 +798,7 @@ static void capture_first(N64cBind bind)
 static void edit_binding(bool change)
 {
     if (change) first_binding = Persist_FirstBinding();
-    capture_first(change ? (N64cBind){N64C_BIND_KEY, 0, KEY_F13} : first_binding);
+    capture_first(change ? (NativeBind){NATIVE_BIND_KEY, 0, KEY_F13} : first_binding);
 }
 
 /* The keyboard and mouse plays player 2 once Select Players is done with it. Its first cell is bound once to the input
@@ -816,7 +816,7 @@ static void bindings_page(void)
     binding_edit("SET DEFAULT BINDINGS", reset_bindings);
     /* A key captured (the window starts the capture, then reads the key; the page then asks the edit), the edit
      * unanswered, then B. */
-    Persist_NextCapture((N64cBind){N64C_BIND_KEY, 0, KEY_F14});
+    Persist_NextCapture((NativeBind){NATIVE_BIND_KEY, 0, KEY_F14});
     Persist_Accept(Persist_BindingFirstRow());
     Persist_WindowTick();
     Persist_Frame();

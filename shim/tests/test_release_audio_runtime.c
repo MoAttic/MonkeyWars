@@ -2,8 +2,8 @@
 #include "mixer/audio_game_players.h"
 #include "mixer/mixout_sdl.h"
 #include "mixer/release_audio_runtime.h"
-#include "../audio/snd_dma.h"
-#include "../debug/n64c_debug_switches.h"
+#include "../../code/audio/snd_dma.h"
+#include "../../code/debug/native_debug_switches.h"
 #include "n64c_os.h"
 
 #include <assert.h>

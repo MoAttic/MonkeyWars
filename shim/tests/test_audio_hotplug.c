@@ -4,8 +4,8 @@
 #include "mixer/audio_game_players.h"
 #include "mixer/mixout_sdl.h"
 #include "mixer/release_audio_runtime.h"
-#include "../audio/snd_dma.h"
-#include "../debug/n64c_debug_switches.h"
+#include "../../code/audio/snd_dma.h"
+#include "../../code/debug/native_debug_switches.h"
 #include "n64c_os.h"
 
 #include <SDL3/SDL.h>
@@ -329,7 +329,7 @@ static const int fake_control;
 static float tone_l = 0.6f, tone_r = -0.4f;
 static size_t last_step_frames;
 
-const char *n64c_debug_env(N64cDebugSwitch option)
+const char *n64c_debug_env(NativeDebugSwitch option)
 {
     (void)option;
     return NULL;

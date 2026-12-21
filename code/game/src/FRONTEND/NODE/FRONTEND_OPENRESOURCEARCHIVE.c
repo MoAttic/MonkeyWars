@@ -170,14 +170,14 @@ extern void Node_AcquireArchiveEntry(s32 index);
 #include "FRONTEND/ARCHIVEDATA.H"
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 
-/* The native UI archive (shim/assets/ui_archive_host.c): the decoded descriptors the menu pages are built from. */
-extern int n64c_ui_open(u32 rom, u32 bytes);
-extern void n64c_ui_close(void);
-extern int n64c_ui_language(u32 language, const char **text, s32 *textLen, s32 *count);
-extern int n64c_ui_font_glyphs(u32 font, u8 *glyphs);
-extern const u8 *n64c_ui_font_clut(u32 font, s32 *stride, s32 *count);
-extern int n64c_ui_screen_extent(u32 screen, s32 *offset, s32 *size);
-extern int n64c_ui_emit_screen(u32 screen, void *dst, u32 bytes, u32 guestBase,
+/* The native UI archive (code/assets/ui_archive_host.c): the decoded descriptors the menu pages are built from. */
+extern int native_ui_open(u32 rom, u32 bytes);
+extern void native_ui_close(void);
+extern int native_ui_language(u32 language, const char **text, s32 *textLen, s32 *count);
+extern int native_ui_font_glyphs(u32 font, u8 *glyphs);
+extern const u8 *native_ui_font_clut(u32 font, s32 *stride, s32 *count);
+extern int native_ui_screen_extent(u32 screen, s32 *offset, s32 *size);
+extern int native_ui_emit_screen(u32 screen, void *dst, u32 bytes, u32 guestBase,
                                u32 (*resolve)(void *context, u32 screen, u32 offset), void *context);
 
 /* A type 8 widget's reference to a byte of another screen's page: the guest address of that byte, acquiring the
@@ -827,7 +827,7 @@ void Node_ReleaseActiveChunkImages(void) {
 void Node_BuildArchiveScreen(s32 index, void *data, s32 bytes) {
     u32 base;
     if (index < 0 || bytes < UI_WIDGET_HEADER_BYTES || !n64c_host_to_guest(data, bytes, &base)) return;
-    n64c_ui_emit_screen((u32)index, data, (u32)bytes, base, Node_ResolveScreenReference, 0);
+    native_ui_emit_screen((u32)index, data, (u32)bytes, base, Node_ResolveScreenReference, 0);
 }
 #else
 #line 479
@@ -945,7 +945,7 @@ void Node_LoadLanguageStrings(s32 languageIndex) {
         /* The language's string count and section length come from the decoded descriptor, not a guest table. */
         const char *languageText;
         s32 languageLen;
-        if (!n64c_ui_language(languageIndex, &languageText, &languageLen, &stringCount)) return;
+        if (!native_ui_language(languageIndex, &languageText, &languageLen, &stringCount)) return;
         bufferSize = languageLen;
     }
 #else
@@ -1021,7 +1021,7 @@ void Node_LoadLanguageStrings(s32 languageIndex) {
         const char *text;
         s32 textLen, count;
         if (!GUEST_GET_WORD(g_frontendResourceState.StringBuffer) ||
-            !n64c_ui_language(languageIndex, &text, &textLen, &count) || textLen != bufferSize || count != stringCount) {
+            !native_ui_language(languageIndex, &text, &textLen, &count) || textLen != bufferSize || count != stringCount) {
             return; /* the descriptor is fixed after open, so this only fails when the allocation does */
         }
         XPlus_CopyBytes(GUEST_GET(g_frontendResourceState.StringBuffer, void *), text, bufferSize);
@@ -1104,7 +1104,7 @@ void Node_OpenResourceArchive(u8 *name) {
 #if __SIZEOF_POINTER__ > 4
     /* The archive is decoded once into native descriptors, and every screen, string and glyph row below comes from
        them. An archive that fails validation does not open. */
-    if (!n64c_ui_open(0x200000, (u32)g_stdioResourceStream.size)) {
+    if (!native_ui_open(0x200000, (u32)g_stdioResourceStream.size)) {
         XStdio_CloseStream();
         res->In = 0;
         return;
@@ -1190,7 +1190,7 @@ void Node_OpenResourceArchive(u8 *name) {
                 for (languageIndex = 0; languageIndex < g_frontendResourceState.NLanguages; languageIndex++) {
                     const char *languageText;
                     s32 languageLen, languageCount;
-                    if (!n64c_ui_language(languageIndex, &languageText, &languageLen, &languageCount)) break;
+                    if (!native_ui_language(languageIndex, &languageText, &languageLen, &languageCount)) break;
                     entries[languageIndex].start = languageStart;
                     entries[languageIndex].count = languageCount;
                     languageStart += languageLen;
@@ -1222,7 +1222,7 @@ void Node_OpenResourceArchive(u8 *name) {
            (ScreenOriginal) are gone: a page is rebuilt from the pristine descriptor tree when it is needed. */
         for (i = 0; i < g_frontendResourceState.NScreens; i++) {
             s32 screenOffset, screenSize;
-            if (!n64c_ui_screen_extent(i, &screenOffset, &screenSize)) screenOffset = screenSize = 0;
+            if (!native_ui_screen_extent(i, &screenOffset, &screenSize)) screenOffset = screenSize = 0;
             GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[i].offset = screenOffset;
             GUEST_GET(g_frontendResourceState.Screen, ArchiveMapEntry *)[i].size = screenSize;
         }
@@ -1339,7 +1339,7 @@ void Node_OpenResourceArchive(u8 *name) {
 #endif
 #line 700
 #if __SIZEOF_POINTER__ > 4
-            n64c_ui_font_glyphs(n, (u8 *)font->CharInfo);
+            native_ui_font_glyphs(n, (u8 *)font->CharInfo);
 #else
             XStdio_SeekStream(res->In, g_frontendResourceState.Header.FontData + entry->glyphTableOffset, 0);
             XStdio_ReadStream(font->CharInfo, 8, 96, res->In);
@@ -1399,7 +1399,7 @@ void Node_OpenResourceArchive(u8 *name) {
                 {
                     /* the font's palettes as the descriptor holds them: the archive's own bitmapCount of them */
                     s32 descriptorStride, descriptorCount;
-                    const u8 *palettes = n64c_ui_font_clut(n, &descriptorStride, &descriptorCount);
+                    const u8 *palettes = native_ui_font_clut(n, &descriptorStride, &descriptorCount);
                     if (palettes && descriptorStride == stride) {
                         XPlus_CopyBytes(GUEST_GET(GUEST_GET(font->Clut, N64cGuestPtr *)[0], u8 *), palettes,
                                         descriptorCount * descriptorStride);

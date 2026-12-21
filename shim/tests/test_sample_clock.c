@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Pure C unit test of the native audio sample clock (audio/sample_clock.h): frames per simulation tick are exact, equal
  * the old per-VI accumulator at 60/1, never drift at 60000/1001, and do not depend on how ticks are batched. */
-#include "../audio/sample_clock.h"
+#include "../../code/audio/sample_clock.h"
 #include "../boot/pacing.h"
 
 #include <stdint.h>

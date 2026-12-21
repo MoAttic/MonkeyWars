@@ -53,14 +53,14 @@ int main(void)
     N64cLoopClock sim;
     n64c_loop_clock_init(&sim,1,0);
     n64c_loop_clock_prime(&sim);
-    N64cLoopStep st=n64c_loop_clock_advance(&sim,0,N64C_SIM_MAX_STEPS_DEFAULT);
+    N64cLoopStep st=n64c_loop_clock_advance(&sim,0,NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(st.steps==1 && st.alpha==0.0 && sim.tick.ticks==1);
-    st=n64c_loop_clock_advance(&sim,8333333ull,N64C_SIM_MAX_STEPS_DEFAULT);
+    st=n64c_loop_clock_advance(&sim,8333333ull,NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(st.steps==0 && st.alpha>0.49 && st.alpha<0.51 && sim.tick.ticks==1);
-    st=n64c_loop_clock_advance(&sim,16683334ull,N64C_SIM_MAX_STEPS_DEFAULT);
+    st=n64c_loop_clock_advance(&sim,16683334ull,NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(st.steps==1 && st.alpha<0.001 && sim.tick.ticks==2);
-    st=n64c_loop_clock_advance(&sim,16683334ull+1000000000ull,N64C_SIM_MAX_STEPS_DEFAULT);
-    CHECK(st.elapsed_ns==N64C_SIM_MAX_ELAPSED_NS && st.steps==N64C_SIM_MAX_STEPS_DEFAULT && st.dropped_ns>750000000ull);
+    st=n64c_loop_clock_advance(&sim,16683334ull+1000000000ull,NATIVE_SIM_MAX_STEPS_DEFAULT);
+    CHECK(st.elapsed_ns==N64C_SIM_MAX_ELAPSED_NS && st.steps==NATIVE_SIM_MAX_STEPS_DEFAULT && st.dropped_ns>750000000ull);
     CHECK(fabsf(n64c_sim_interp_alpha(10,0.5,10,2,0.5)-0.5f)<1e-6f);
     CHECK(fabsf(n64c_sim_interp_alpha(11,0.5,10,2,0.5)-1.0f)<1e-6f);
     /* a whole-Hz rate's picture period, and the shortest period it stands for (any true rate below hz+1) */
@@ -140,7 +140,7 @@ int main(void)
     CHECK(n64c_sim_clock_burst_should_yield(1,0,8,one_vi,1));
     CHECK(n64c_sim_clock_burst_should_yield(1,1,8,one_vi*4,1));
     n64c_loop_clock_init(&sim,1,0);
-    st=n64c_loop_clock_advance(&sim,n64c_vi_elapsed_ns(8,1)+1,N64C_SIM_MAX_STEPS_DEFAULT);
+    st=n64c_loop_clock_advance(&sim,n64c_vi_elapsed_ns(8,1)+1,NATIVE_SIM_MAX_STEPS_DEFAULT);
     CHECK(st.steps==8 && sim.tick.ticks==8);
     n64c_loop_clock_drop_steps(&sim,6);
     CHECK(sim.tick.ticks==2 && sim.tick.accumulator==0);

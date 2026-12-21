@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Regression tests for clean cross-platform audio underrun recovery and SDL3 audio frame configuration. */
-#include "../audio/audio_sink.h"
-#include "../audio/snd_dma.h"
+#include "../../code/audio/audio_sink.h"
+#include "../../code/audio/snd_dma.h"
 #include "../boot/pacing.h"
 
 #include <SDL3/SDL.h>

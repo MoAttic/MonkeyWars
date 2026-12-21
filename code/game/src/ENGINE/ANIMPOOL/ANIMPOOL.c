@@ -81,7 +81,7 @@ extern int censored_models_active(void);
 #if __SIZEOF_POINTER__ > 4
 #include "PORT/ANIM_CLIP.H"
 
-/* The two reads of the animation object's resources go through bounded decoders (shim/assets/anim_clip_guest.h): the
+/* The two reads of the animation object's resources go through bounded decoders (code/assets/anim_clip_guest.h): the
  * descriptor's section table, then the effect record of the clip pack. A descriptor or record that is cut short, or whose
  * offsets do not ascend, spawns nothing instead of being walked past its end. */
 SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant, s32 owner, CVector3 position, f32 scale, CVector3 direction,
@@ -105,10 +105,10 @@ SceneEffect *Animpool_SpawnAnimationObject(struct CAnimPool *scene, s32 variant,
         key = SetN64_GetDirectoryEntry(GUEST_PTR(((s32)GUEST_GET_WORD(g_world.indexedDirectory)), void *), g_world.indexedBank, id);
         descriptor = Cache_RequestResource(0, key, key, 24, 0, 0, 0, &s_animObjectIndexText, 1);
         if (descriptor != 0) {
-            if (n64c_anim_locate_section(GUEST_GET_WORD(*(N64cGuestPtr *)descriptor), key, 0, &clip, &size) != 0) {
+            if (native_anim_locate_section(GUEST_GET_WORD(*(N64cGuestPtr *)descriptor), key, 0, &clip, &size) != 0) {
                 resource = Cache_RequestResource(0, clip, clip, size, 0, 0, 0, &s_animObjectInfoText, 1);
                 if (resource != 0) {
-                    if (n64c_anim_object_info_for_resource(GUEST_GET_WORD(*(N64cGuestPtr *)resource), info) != 0) {
+                    if (native_anim_object_info_for_resource(GUEST_GET_WORD(*(N64cGuestPtr *)resource), info) != 0) {
                         count = GUEST_WORD(int, Scene_GetActorDefinition(&g_world, info[0]));
                         Graphu64_ScaleVector(&color, &color, Menu_ExpandFloatHighWord(info[1]));
                         effect = spawn_effect(scene, id, variant, count, owner, position, scale, direction, color, ref);

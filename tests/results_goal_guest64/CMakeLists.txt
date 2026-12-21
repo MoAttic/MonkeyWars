@@ -19,7 +19,7 @@ set_source_files_properties(test_results_goal_guest64.c PROPERTIES
 
 set(target_us test_results_goal_guest64)
 add_executable(${target_us} test_results_goal_guest64.c "${scene_src}" "${heading_src}" "${achieve_src}")
-target_include_directories(${target_us} PRIVATE "${root}/shim" "${root}/shim/boot")
+target_include_directories(${target_us} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
 target_compile_definitions(${target_us} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target_us} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")
@@ -33,7 +33,7 @@ set_tests_properties(results_goal_guest64 PROPERTIES LABELS unit)
 
 set(target_eu test_results_goal_eu_guest64)
 add_executable(${target_eu} test_results_goal_guest64.c "${scene_src}" "${heading_src}" "${achieve_src}")
-target_include_directories(${target_eu} PRIVATE "${root}/shim" "${root}/shim/boot")
+target_include_directories(${target_eu} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
 target_compile_definitions(${target_eu} PRIVATE NON_MATCHING VERSION_EU _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target_eu} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")

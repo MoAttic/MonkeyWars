@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../debug/n64c_probe.h"
+#include "../../code/debug/native_probe.h"
 #include "stop.h"
-#include "../debug/n64c_diag.h"
+#include "../../code/debug/native_diag.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,13 +18,13 @@ __attribute__((noinline, noreturn)) void n64c_boot_stopped(void)
 }
 long long n64c_boot_missing(const char *symbol)
 {
-    if (n64c_missing_probe && n64c_missing_probe(symbol))
-        return 0; /* the sweep boot (n64c_debug_boot.c): the call returns 0 so one run lists every stub the match reaches */
-    if (n64c_diag_missing && n64c_diag_missing(symbol))
+    if (native_missing_probe && native_missing_probe(symbol))
+        return 0; /* the sweep boot (native_debug_boot.c): the call returns 0 so one run lists every stub the match reaches */
+    if (native_diag_missing && native_diag_missing(symbol))
         return 0; /* run-on: recorded in boot order; the call returns 0 and the boot goes on */
     fprintf(stderr, "boot-missing: %s\n", symbol);
     fflush(stderr);
-    if (n64c_trace_summary) n64c_trace_summary();
+    if (native_trace_summary) native_trace_summary();
     /* A stub may be called on a shim worker. The run ends instead of returning an invented value
      * or stranding the scheduler's baton. */
     n64c_boot_stop_symbol = symbol;

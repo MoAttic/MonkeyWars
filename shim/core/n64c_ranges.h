@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Every range a setting may take, and every count of choices, named once. The tuning cvars (n64c_binds.c), the controls
+/* Every range a setting may take, and every count of choices, named once. The tuning cvars (native_binds.c), the controls
  * store (native_controls.c), the settings file (native_settings.c), the entry's request check (game_entry.c) and
  * the cvar validators (native_settings_cvars.h) all take their limits from here, and the menu rows take theirs from
  * the controls store (N64cControls_Range), so a range changes in one place and every reader follows it. */

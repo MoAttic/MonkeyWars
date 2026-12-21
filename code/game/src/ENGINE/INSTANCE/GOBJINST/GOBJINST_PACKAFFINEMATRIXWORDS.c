@@ -224,7 +224,7 @@ void Gobjinst_InterpolatePoseRotation(void *cQuatern, f32 t, void *a, void *b) {
 #include "PORT/ANIM_CLIP.H"
 
 /* These three sample the pose track Gastate_PrepareAnimationFrames prepared: on a 64 bit host AnimInfo holds a token for the
- * native clip (shim/assets/anim_clip.h) and record numbers, so each reads the clip and never the guest resource. A joint the
+ * native clip (code/assets/anim_clip.h) and record numbers, so each reads the clip and never the guest resource. A joint the
  * clip does not hold, or a track with no clip, samples as the identity. */
 void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTranslation) {
     AnimInfo *o = poseTrack;
@@ -239,11 +239,11 @@ void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTra
     out->x = 0.0f;
     out->y = 0.0f;
     out->z = 0.0f;
-    if (!n64c_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
         return;
     }
     if (translation == -1) {
-        a = n64c_anim_token_initial_position(token, (unsigned int)boneIndex);
+        a = native_anim_token_initial_position(token, (unsigned int)boneIndex);
         if (a != 0) {
             out->x = a[0];
             out->y = a[1];
@@ -251,8 +251,8 @@ void Gobjinst_SampleBoneTranslation(void *poseTrack, s32 boneIndex, void *outTra
         }
         return;
     }
-    a = n64c_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
-    b = n64c_anim_token_translation(token, translation, (unsigned int)o->translationNext);
+    a = native_anim_token_translation(token, translation, (unsigned int)o->translationFirst);
+    b = native_anim_token_translation(token, translation, (unsigned int)o->translationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -275,11 +275,11 @@ void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRo
     outRotation->y = 0.0f;
     outRotation->z = 0.0f;
     outRotation->w = 1.0f;
-    if (!n64c_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = n64c_anim_token_initial_rotation(token, (unsigned int)boneIndex);
+        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)boneIndex);
 
         scale = (3.0518509447574615e-05f);
         if (initial != 0) {
@@ -290,8 +290,8 @@ void Gobjinst_SampleBoneRotation(void *poseTrack, s32 boneIndex, CQuatern *outRo
         }
         return;
     }
-    a = n64c_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = n64c_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
+    b = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }
@@ -315,11 +315,11 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
     rotationOut->y = 0.0f;
     rotationOut->z = 0.0f;
     rotationOut->w = 1.0f;
-    if (!n64c_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
+    if (!native_anim_token_bone(token, (unsigned int)boneIndex, &translation, &rotation)) {
         return;
     }
     if (rotation == -1) {
-        const short *initial = n64c_anim_token_initial_rotation(token, (unsigned int)boneIndex);
+        const short *initial = native_anim_token_initial_rotation(token, (unsigned int)boneIndex);
 
         scale = g_maskedModelViewEffectScale;
         if (initial != 0) {
@@ -330,8 +330,8 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
         }
         return;
     }
-    a = n64c_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
-    b = n64c_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
+    a = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationFirst);
+    b = native_anim_token_rotation(token, rotation, (unsigned int)o->rotationNext);
     if (a == 0 || b == 0) {
         return;
     }

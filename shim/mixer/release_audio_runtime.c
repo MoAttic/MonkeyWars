@@ -16,9 +16,9 @@
 #include "mixout_sdl.h"
 #include "release_audio_bank.h"
 #include "release_audio_bridge.h"
-#include "../audio/sample_clock.h"
-#include "../audio/tick_debt.h"
-#include "../audio/snd_dma.h"
+#include "../../code/audio/sample_clock.h"
+#include "../../code/audio/tick_debt.h"
+#include "../../code/audio/snd_dma.h"
 #include "../../code/sys/audio_dsp.h"
 #include <stdatomic.h>
 

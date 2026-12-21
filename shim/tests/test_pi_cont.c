@@ -4,7 +4,7 @@
 #include "../core/n64c_internal.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
-#include "../input/n64c_cont.h"
+#include "../../code/input/native_cont.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -69,7 +69,7 @@ int main(void)
     u32 word;
     CHECK(osPiReadIo(0x20, &word) == 0 && word == 0x20212223u);
     /* controller */
-    n64c_cont_set_input(pad_source, NULL);
+    native_cont_set_input(pad_source, NULL);
     u8 bits = 0;
     OSContStatus st[MAXCONTROLLERS];
     OSContPad pad[MAXCONTROLLERS];

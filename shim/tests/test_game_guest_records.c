@@ -48,5 +48,5 @@ void test_game_guest_records(unsigned char *ram) {
     rw_audio_heap_init(&heap, ram + 1, 47); /* started again: the object is released, its word is stale */
     assert(!guest_pointer(first));
     audio_game_heap_close();
-    n64c_assets_close();
+    native_assets_close();
 }

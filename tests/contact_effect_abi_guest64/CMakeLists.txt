@@ -32,7 +32,7 @@ add_executable(${target}
     "${inc_nearby}"
     "${post_msg}"
     "${play_clip}")
-target_include_directories(${target} PRIVATE "${root}/shim" "${root}/shim/boot")
+target_include_directories(${target} PRIVATE "${root}/shim" "${root}/code" "${root}/shim/boot")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US VERSION_US_REV1 _LANGUAGE_C F3DEX_GBI_2)
 target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -Werror -UNDEBUG -idirafter "${root}/code/game/include")

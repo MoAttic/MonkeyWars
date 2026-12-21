@@ -1,0 +1,85 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The declarative menu framework. A screen is a constant tree of nodes in the style of Godot's Control scenes: a panel
+ * wears a 9 rect skin, a vertical or horizontal box stacks its children, and a label, button or slider is a leaf. The
+ * tree names ids, skins and text keys and holds no pixel position, no inset and no color: the theme table
+ * (mwui_theme.h) holds those, and mwui_layout solves every rect from the window.
+ *
+ * Pure C, no SDL, no GL, no file reads, no allocation. The caller passes the output array and the layout answers how many
+ * boxes it wrote, or -1 when the array was too small, never a cut tree. A box wearing a skin cuts into nine cells through
+ * the 9 rect solver (n64c_ninepatch.h) with mwui_box_slices. */
+#ifndef MWUI_MENU_H
+#define MWUI_MENU_H
+
+#include "mwui_theme.h"
+#include "n64c_ninepatch.h"
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    MWUI_PANEL = 0, /* a skinned box that stacks its children top to bottom inside its border */
+    MWUI_VBOX,      /* stacks its children top to bottom */
+    MWUI_HBOX,      /* stacks its children left to right */
+    MWUI_LABEL,     /* text, never focused */
+    MWUI_BUTTON,    /* a focusable row */
+    MWUI_SLIDER,    /* a focusable row with a track */
+    MWUI_SPACER     /* empty room that takes a share of the free space */
+} MwuiKind;
+
+typedef struct MwuiNode MwuiNode;
+struct MwuiNode {
+    MwuiKind kind;
+    int id;               /* the id the screen's code receives; 0 for a node it never asks about */
+    const char *text_key; /* the string table key of the text, or NULL */
+    MwuiSkin skin;        /* MWUI_SKIN_NONE takes the kind's default skin (a panel wears the panel skin) */
+    float min_w, min_h;   /* design units; 0 takes the theme's row height or the content's size */
+    float weight;         /* share of the free space along the parent's axis; 0 keeps the node at its size */
+    const MwuiNode *children;
+    int child_count;
+};
+
+/* Declares the children of a node from a constant array in one place. */
+#define MWUI_CHILDREN(array) .children = (array), .child_count = (int)(sizeof(array) / sizeof((array)[0]))
+
+typedef struct {
+    float x0, y0, x1, y1;
+} MwuiRect;
+
+typedef struct {
+    const MwuiNode *node;
+    MwuiRect rect; /* window pixels */
+    int depth;     /* 0 for the root */
+    int focusable; /* 1 for a button or slider */
+} MwuiBox;
+
+/* The skin a node wears: its own, or the default of its kind. */
+MwuiSkin mwui_node_skin(const MwuiNode *node);
+
+/* Solves the tree into view. scale is window pixels per design unit. Writes the boxes in tree order (parents before
+ * children) and returns their count, or -1 for a missing argument, a scale not above zero, an empty view or a capacity
+ * too small to hold the tree. A box never leaves its parent: a tree that cannot fit shrinks its weighted children first,
+ * then every fixed child evenly. */
+int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, float scale, MwuiBox *out, int capacity);
+
+/* The nine cells of a box wearing a skin. Returns how many are not empty, 0 for a box with no skin. */
+int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64cNineSlice out[N64C_NINE_CELLS]);
+
+typedef enum { MWUI_DIR_UP, MWUI_DIR_DOWN, MWUI_DIR_LEFT, MWUI_DIR_RIGHT } MwuiDir;
+
+/* The id of the focusable box under a point, deepest first, or 0 when none is. */
+int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
+
+/* The id of the first focusable box in tree order, or 0 when there is none. */
+int mwui_focus_first(const MwuiBox *boxes, int count);
+
+/* The id of the focusable box nearest the current one in a direction, or the current id when none lies that way. A current
+ * id that is not focusable starts from the first focusable box. */
+int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

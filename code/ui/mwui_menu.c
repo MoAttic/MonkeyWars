@@ -1,0 +1,268 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The declarative menu framework: tree layout, 9 rect slices, hit test and focus steps. See mwui_menu.h. */
+#include "mwui_menu.h"
+#include <math.h>
+
+enum { MAX_DEPTH = 32, MAX_CHILDREN = 64 };
+
+MwuiSkin mwui_node_skin(const MwuiNode *node)
+{
+    if (!node)
+        return MWUI_SKIN_NONE;
+    if (node->skin != MWUI_SKIN_NONE)
+        return node->skin;
+    switch (node->kind) {
+    case MWUI_PANEL:
+        return MWUI_SKIN_PANEL;
+    case MWUI_BUTTON:
+        return MWUI_SKIN_BUTTON;
+    case MWUI_SLIDER:
+        return MWUI_SKIN_SLIDER_TRACK;
+    default:
+        return MWUI_SKIN_NONE;
+    }
+}
+
+static int is_container(const MwuiNode *n)
+{
+    return n->kind == MWUI_PANEL || n->kind == MWUI_VBOX || n->kind == MWUI_HBOX;
+}
+
+static int is_focusable(const MwuiNode *n)
+{
+    return n->kind == MWUI_BUTTON || n->kind == MWUI_SLIDER;
+}
+
+typedef struct {
+    float l, r, t, b;
+} Border;
+
+/* Only a container that wears a skin has a border: the skin's insets and the theme's padding, both scaled. */
+static Border border_of(const MwuiNode *n, const MwuiTheme *theme, float scale)
+{
+    Border b = {0, 0, 0, 0};
+    const MwuiSkinSpec *spec = is_container(n) ? mwui_theme_skin(theme, mwui_node_skin(n)) : NULL;
+    if (!spec)
+        return b;
+    const float pad = theme->spacing.pad * scale;
+    b.l = (float)spec->inset_left * scale + pad;
+    b.r = (float)spec->inset_right * scale + pad;
+    b.t = (float)spec->inset_top * scale + pad;
+    b.b = (float)spec->inset_bottom * scale + pad;
+    return b;
+}
+
+typedef struct {
+    float w, h;
+} Size;
+
+static Size measure(const MwuiNode *n, const MwuiTheme *theme, float scale, int depth)
+{
+    Size s = {0, 0};
+    if (depth > MAX_DEPTH)
+        return s;
+    if (is_container(n)) {
+        const Border b = border_of(n, theme, scale);
+        const int count = n->child_count < MAX_CHILDREN ? n->child_count : MAX_CHILDREN;
+        const float gap = theme->spacing.gap * scale;
+        float main = 0, cross = 0;
+        const int horizontal = n->kind == MWUI_HBOX;
+        for (int i = 0; i < count; i++) {
+            const Size c = measure(&n->children[i], theme, scale, depth + 1);
+            main += horizontal ? c.w : c.h;
+            const float x = horizontal ? c.h : c.w;
+            if (x > cross)
+                cross = x;
+        }
+        if (count > 1)
+            main += gap * (float)(count - 1);
+        s.w = (horizontal ? main : cross) + b.l + b.r;
+        s.h = (horizontal ? cross : main) + b.t + b.b;
+    } else if (n->kind == MWUI_SLIDER) {
+        s.w = theme->spacing.slider_w * scale;
+        s.h = theme->spacing.row_h * scale;
+    } else if (n->kind != MWUI_SPACER) {
+        s.h = theme->spacing.row_h * scale;
+    }
+    if (n->min_w * scale > s.w)
+        s.w = n->min_w * scale;
+    if (n->min_h * scale > s.h)
+        s.h = n->min_h * scale;
+    return s;
+}
+
+static int count_nodes(const MwuiNode *n, int depth)
+{
+    if (depth > MAX_DEPTH)
+        return -1;
+    int total = 1;
+    if (is_container(n)) {
+        if (n->child_count > MAX_CHILDREN)
+            return -1;
+        for (int i = 0; i < n->child_count; i++) {
+            const int c = count_nodes(&n->children[i], depth + 1);
+            if (c < 0)
+                return -1;
+            total += c;
+        }
+    }
+    return total;
+}
+
+typedef struct {
+    const MwuiTheme *theme;
+    float scale;
+    MwuiBox *out;
+    int written;
+} Solve;
+
+static void place(Solve *s, const MwuiNode *n, MwuiRect rect, int depth)
+{
+    MwuiBox *box = &s->out[s->written++];
+    box->node = n;
+    box->rect = rect;
+    box->depth = depth;
+    box->focusable = is_focusable(n);
+    if (!is_container(n))
+        return;
+    const Border b = border_of(n, s->theme, s->scale);
+    MwuiRect in = {rect.x0 + b.l, rect.y0 + b.t, rect.x1 - b.r, rect.y1 - b.b};
+    if (in.x1 < in.x0)
+        in.x1 = in.x0;
+    if (in.y1 < in.y0)
+        in.y1 = in.y0;
+    const int count = n->child_count;
+    const int horizontal = n->kind == MWUI_HBOX;
+    const float room = horizontal ? in.x1 - in.x0 : in.y1 - in.y0;
+    float size[MAX_CHILDREN];
+    float fixed = 0, weighted = 0, weight_sum = 0;
+    for (int i = 0; i < count; i++) {
+        const Size c = measure(&n->children[i], s->theme, s->scale, depth + 1);
+        size[i] = horizontal ? c.w : c.h;
+        if (n->children[i].weight > 0.0f) {
+            weighted += size[i];
+            weight_sum += n->children[i].weight;
+        } else {
+            fixed += size[i];
+        }
+    }
+    float gap = count > 1 ? s->theme->spacing.gap * s->scale : 0.0f;
+    if (count > 1 && gap * (float)(count - 1) > room)
+        gap = room / (float)(count - 1);
+    const float free_room = room - fixed - weighted - gap * (float)(count > 1 ? count - 1 : 0);
+    if (free_room >= 0.0f) {
+        for (int i = 0; i < count; i++)
+            if (n->children[i].weight > 0.0f)
+                size[i] += free_room * n->children[i].weight / weight_sum;
+    } else {
+        float deficit = -free_room;
+        const float take = deficit < weighted ? deficit : weighted;
+        if (weighted > 0.0f)
+            for (int i = 0; i < count; i++)
+                if (n->children[i].weight > 0.0f)
+                    size[i] *= 1.0f - take / weighted;
+        deficit -= take;
+        if (deficit > 0.0f && fixed > 0.0f) {
+            const float k = deficit < fixed ? 1.0f - deficit / fixed : 0.0f;
+            for (int i = 0; i < count; i++)
+                if (n->children[i].weight <= 0.0f)
+                    size[i] *= k;
+        }
+    }
+    float at = horizontal ? in.x0 : in.y0;
+    for (int i = 0; i < count; i++) {
+        MwuiRect r = in;
+        if (horizontal) {
+            r.x0 = at;
+            r.x1 = at + size[i];
+        } else {
+            r.y0 = at;
+            r.y1 = at + size[i];
+        }
+        at += size[i] + gap;
+        place(s, &n->children[i], r, depth + 1);
+    }
+}
+
+int mwui_layout(const MwuiNode *root, const MwuiTheme *theme, MwuiRect view, float scale, MwuiBox *out, int capacity)
+{
+    if (!root || !theme || !out || !isfinite(scale) || !(scale > 0.0f))
+        return -1;
+    if (!isfinite(view.x0) || !isfinite(view.y0) || !isfinite(view.x1) || !isfinite(view.y1) ||
+        !(view.x1 > view.x0) || !(view.y1 > view.y0))
+        return -1;
+    const int need = count_nodes(root, 0);
+    if (need < 0 || need > capacity)
+        return -1;
+    Solve s = {theme, scale, out, 0};
+    place(&s, root, view, 0);
+    return s.written;
+}
+
+int mwui_box_slices(const MwuiBox *box, const MwuiTheme *theme, float scale, N64cNineSlice out[N64C_NINE_CELLS])
+{
+    const MwuiSkinSpec *spec = box ? mwui_theme_skin(theme, mwui_node_skin(box->node)) : NULL;
+    if (!spec) {
+        for (int i = 0; i < N64C_NINE_CELLS; i++)
+            out[i] = (N64cNineSlice){{0, 0, 0, 0}, {0, 0, 0, 0}};
+        return 0;
+    }
+    const N64cRect dst = {box->rect.x0, box->rect.y0, box->rect.x1, box->rect.y1};
+    const N64cNineInsets insets = {spec->inset_left, spec->inset_right, spec->inset_top, spec->inset_bottom};
+    return n64c_ninepatch_solve(dst, spec->width, spec->height, insets, scale, out);
+}
+
+int mwui_hit(const MwuiBox *boxes, int count, float x, float y)
+{
+    int id = 0;
+    for (int i = 0; boxes && i < count; i++) {
+        const MwuiBox *b = &boxes[i];
+        if (b->focusable && b->node->id != 0 && x >= b->rect.x0 && x < b->rect.x1 && y >= b->rect.y0 &&
+            y < b->rect.y1)
+            id = b->node->id;
+    }
+    return id;
+}
+
+int mwui_focus_first(const MwuiBox *boxes, int count)
+{
+    for (int i = 0; boxes && i < count; i++)
+        if (boxes[i].focusable && boxes[i].node->id != 0)
+            return boxes[i].node->id;
+    return 0;
+}
+
+int mwui_focus_step(const MwuiBox *boxes, int count, int current, MwuiDir dir)
+{
+    const MwuiBox *from = NULL;
+    for (int i = 0; boxes && i < count; i++)
+        if (boxes[i].focusable && boxes[i].node->id == current && current != 0) {
+            from = &boxes[i];
+            break;
+        }
+    if (!from)
+        return mwui_focus_first(boxes, count);
+    const float fx = (from->rect.x0 + from->rect.x1) * 0.5f;
+    const float fy = (from->rect.y0 + from->rect.y1) * 0.5f;
+    const int vertical = dir == MWUI_DIR_UP || dir == MWUI_DIR_DOWN;
+    int best = current;
+    float best_score = 0;
+    for (int i = 0; i < count; i++) {
+        const MwuiBox *b = &boxes[i];
+        if (!b->focusable || b->node->id == 0 || b == from)
+            continue;
+        const float dx = (b->rect.x0 + b->rect.x1) * 0.5f - fx;
+        const float dy = (b->rect.y0 + b->rect.y1) * 0.5f - fy;
+        const float main = vertical ? dy : dx;
+        const float cross = vertical ? dx : dy;
+        const float along = (dir == MWUI_DIR_DOWN || dir == MWUI_DIR_RIGHT) ? main : -main;
+        if (!(along > 0.0f))
+            continue;
+        const float score = along + 4.0f * fabsf(cross);
+        if (best == current || score < best_score) {
+            best = b->node->id;
+            best_score = score;
+        }
+    }
+    return best;
+}

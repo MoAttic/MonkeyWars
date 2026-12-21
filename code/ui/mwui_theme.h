@@ -1,0 +1,80 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The shared C theme table of the declarative menu UI. One struct names every 9 rect texture a menu skin uses (its pack
+ * path, source size and four insets), every color and every spacing number. A menu node names a skin and a color by id and
+ * never writes a pixel size, an inset or a color itself, so the look of every screen changes in this one table.
+ *
+ * Pure C, no SDL, no GL, no file reads. The textures are the ROM's own art, installed as editable pack PNGs, so the table
+ * holds their pack paths and sizes and the renderer loads them. mwui_theme_audit is the Artist audit: it answers the list
+ * of defects of a theme table, and the unit test runs it on the shared table. */
+#ifndef MWUI_THEME_H
+#define MWUI_THEME_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The skins a node can wear. MWUI_SKIN_NONE draws no texture. */
+typedef enum {
+    MWUI_SKIN_NONE = 0,
+    MWUI_SKIN_PANEL,
+    MWUI_SKIN_BUTTON,
+    MWUI_SKIN_BUTTON_FOCUS,
+    MWUI_SKIN_SLIDER_TRACK,
+    MWUI_SKIN_SLIDER_FILL,
+    MWUI_SKIN_SCROLL_TRACK,
+    MWUI_SKIN_TAB,
+    MWUI_SKIN_COUNT
+} MwuiSkin;
+
+typedef enum {
+    MWUI_COLOR_TEXT = 0,
+    MWUI_COLOR_TEXT_FOCUS,
+    MWUI_COLOR_TEXT_DISABLED,
+    MWUI_COLOR_TEXT_SHADOW,
+    MWUI_COLOR_BACKDROP_DIM,
+    MWUI_COLOR_RIM,
+    MWUI_COLOR_COUNT
+} MwuiColor;
+
+/* One 9 rect texture: where the pack keeps it, its size in source pixels and the four insets that cut it. */
+typedef struct {
+    const char *pack_path;
+    int width, height;
+    int inset_left, inset_right, inset_top, inset_bottom;
+} MwuiSkinSpec;
+
+/* Spacing in design units. The layout multiplies each by the one uniform scale of the window. */
+typedef struct {
+    float pad;       /* between a panel's border and its children */
+    float gap;       /* between two siblings in a box */
+    float row_h;     /* the height of a label, button or slider row */
+    float slider_w;  /* the least width of a slider */
+    float scroll_w;  /* the width of a scroll bar */
+} MwuiSpacing;
+
+typedef struct {
+    const char *name;
+    MwuiSkinSpec skin[MWUI_SKIN_COUNT];
+    uint32_t color[MWUI_COLOR_COUNT]; /* 0xAARRGGBB */
+    MwuiSpacing spacing;
+} MwuiTheme;
+
+/* The one theme table every screen reads. */
+const MwuiTheme *mwui_theme_shared(void);
+
+/* The skin spec of an id, or NULL for MWUI_SKIN_NONE and an id out of range. */
+const MwuiSkinSpec *mwui_theme_skin(const MwuiTheme *theme, MwuiSkin skin);
+
+/* The Artist audit. Writes one line per defect into report (when not NULL, always NUL ended, cut at capacity) and returns
+ * the defect count. A clean table answers 0. It checks that each skin has a pack path and a size, that its insets are not
+ * negative and leave a centre, that no two skins share a pack path, that every color is visible, that the focus color
+ * differs from the plain one and that every spacing number is above zero. */
+int mwui_theme_audit(const MwuiTheme *theme, char *report, int capacity);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

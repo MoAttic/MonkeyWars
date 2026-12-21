@@ -1,0 +1,230 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* The declarative menu framework and the shared theme table (code/ui/mwui_menu.c, code/ui/mwui_theme.c). */
+#include "ui/mwui_menu.h"
+#include "ui/mwui_theme.h"
+#include "test_check.h"
+#include <math.h>
+#include <string.h>
+
+static int near(float a, float b)
+{
+    return fabsf(a - b) < 1e-3f;
+}
+
+/* A panel with a title, three buttons, a flexible spacer and a slider. */
+static const MwuiNode k_rows[] = {
+    {.kind = MWUI_LABEL, .id = 0, .text_key = "menu.title"},
+    {.kind = MWUI_BUTTON, .id = 1, .text_key = "menu.play"},
+    {.kind = MWUI_BUTTON, .id = 2, .text_key = "menu.options"},
+    {.kind = MWUI_SPACER, .weight = 1.0f},
+    {.kind = MWUI_SLIDER, .id = 3, .text_key = "menu.volume"},
+    {.kind = MWUI_BUTTON, .id = 4, .text_key = "menu.quit"},
+};
+static const MwuiNode k_screen = {.kind = MWUI_PANEL, MWUI_CHILDREN(k_rows)};
+
+static const MwuiNode k_buttons[] = {
+    {.kind = MWUI_BUTTON, .id = 10, .weight = 1.0f},
+    {.kind = MWUI_BUTTON, .id = 11, .weight = 1.0f},
+};
+static const MwuiNode k_tabs[] = {
+    {.kind = MWUI_HBOX, MWUI_CHILDREN(k_buttons)},
+    {.kind = MWUI_BUTTON, .id = 12},
+};
+static const MwuiNode k_two_rows = {.kind = MWUI_VBOX, MWUI_CHILDREN(k_tabs)};
+
+static void theme_is_clean(void)
+{
+    char report[512];
+    const MwuiTheme *t = mwui_theme_shared();
+    Test_Check(t != NULL && strcmp(t->name, "monkeywars") == 0, "the shared theme table exists and is named");
+    Test_Check(mwui_theme_audit(t, report, (int)sizeof report) == 0, "the shared theme passes the Artist audit");
+    Test_Check(report[0] == '\0', "a clean audit writes no report");
+    Test_Check(mwui_theme_skin(t, MWUI_SKIN_NONE) == NULL && mwui_theme_skin(t, MWUI_SKIN_COUNT) == NULL &&
+                   mwui_theme_skin(NULL, MWUI_SKIN_PANEL) == NULL,
+               "a skin lookup refuses none, out of range and a missing theme");
+    Test_Check(mwui_theme_skin(t, MWUI_SKIN_PANEL) == &t->skin[MWUI_SKIN_PANEL], "a skin lookup finds its entry");
+}
+
+static void audit_finds_defects(void)
+{
+    char report[512];
+    MwuiTheme t = *mwui_theme_shared();
+    t.skin[MWUI_SKIN_BUTTON].pack_path = NULL;
+    Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "button: no pack path"),
+               "a skin with no pack path is a defect");
+    t = *mwui_theme_shared();
+    t.skin[MWUI_SKIN_PANEL].inset_left = 40;
+    t.skin[MWUI_SKIN_PANEL].inset_right = 30;
+    Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "no centre"),
+               "insets that leave no centre are a defect");
+    t = *mwui_theme_shared();
+    t.skin[MWUI_SKIN_TAB].inset_top = -1;
+    Test_Check(mwui_theme_audit(&t, NULL, 0) == 1, "a negative inset is a defect and a NULL report is allowed");
+    t = *mwui_theme_shared();
+    t.skin[MWUI_SKIN_TAB].width = 0;
+    Test_Check(mwui_theme_audit(&t, NULL, 0) >= 1, "a skin with no size is a defect");
+    t = *mwui_theme_shared();
+    t.skin[MWUI_SKIN_TAB].pack_path = t.skin[MWUI_SKIN_PANEL].pack_path;
+    Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 1 && strstr(report, "shares a pack path"),
+               "two skins on one pack path are a defect");
+    t = *mwui_theme_shared();
+    t.color[MWUI_COLOR_RIM] = 0x00FFFFFFu;
+    t.color[MWUI_COLOR_TEXT_FOCUS] = t.color[MWUI_COLOR_TEXT];
+    Test_Check(mwui_theme_audit(&t, report, (int)sizeof report) == 2, "a clear color and a focus color equal to text are defects");
+    t = *mwui_theme_shared();
+    t.spacing.gap = 0.0f;
+    t.spacing.row_h = -2.0f;
+    Test_Check(mwui_theme_audit(&t, NULL, 0) == 2, "spacing at or below zero is a defect");
+    Test_Check(mwui_theme_audit(NULL, report, (int)sizeof report) == 1, "a missing theme is one defect");
+    t = *mwui_theme_shared();
+    t.name = "";
+    t.skin[MWUI_SKIN_PANEL].pack_path = "";
+    t.skin[MWUI_SKIN_BUTTON].pack_path = "";
+    char small[16];
+    Test_Check(mwui_theme_audit(&t, small, (int)sizeof small) == 3 && strlen(small) < sizeof small,
+               "a short report buffer is cut and still ends in NUL while every defect is counted");
+}
+
+static void layout_stacks_rows(void)
+{
+    MwuiBox boxes[16];
+    const MwuiTheme *t = mwui_theme_shared();
+    const MwuiRect view = {0, 0, 400, 300};
+    const int n = mwui_layout(&k_screen, t, view, 1.0f, boxes, 16);
+    Test_Check(n == 7, "a panel and its six children are seven boxes");
+    Test_Check(boxes[0].node == &k_screen && boxes[0].depth == 0 && boxes[1].depth == 1, "boxes come in tree order with depth");
+    const MwuiSkinSpec *p = mwui_theme_skin(t, MWUI_SKIN_PANEL);
+    const float border = (float)p->inset_left + t->spacing.pad;
+    Test_Check(near(boxes[1].rect.x0, border) && near(boxes[1].rect.x1, 400 - border),
+               "children stretch across the panel inside its border and padding");
+    Test_Check(near(boxes[1].rect.y0, (float)p->inset_top + t->spacing.pad), "the first child starts under the border");
+    Test_Check(near(boxes[2].rect.y0, boxes[1].rect.y1 + t->spacing.gap), "siblings keep the theme gap");
+    Test_Check(near(boxes[6].rect.y1, 300 - (float)p->inset_bottom - t->spacing.pad),
+               "the spacer pushes the last row to the panel's bottom");
+    Test_Check(boxes[1].focusable == 0 && boxes[2].focusable == 1 && boxes[4].focusable == 0 && boxes[5].focusable == 1,
+               "buttons and sliders are focusable and labels and spacers are not");
+    Test_Check(near(boxes[2].rect.y1 - boxes[2].rect.y0, t->spacing.row_h), "a button takes the theme row height");
+}
+
+static void layout_scales_and_places(void)
+{
+    MwuiBox a[16], b[16];
+    const MwuiTheme *t = mwui_theme_shared();
+    mwui_layout(&k_screen, t, (MwuiRect){0, 0, 400, 300}, 1.0f, a, 16);
+    mwui_layout(&k_screen, t, (MwuiRect){0, 0, 800, 600}, 2.0f, b, 16);
+    Test_Check(near(b[2].rect.y1 - b[2].rect.y0, 2.0f * (a[2].rect.y1 - a[2].rect.y0)), "rows grow with the scale");
+    Test_Check(near(b[1].rect.x0, 2.0f * a[1].rect.x0), "the border and padding grow with the scale");
+    mwui_layout(&k_screen, t, (MwuiRect){100, 50, 500, 350}, 1.0f, b, 16);
+    Test_Check(near(b[1].rect.x0, 100.0f + a[1].rect.x0) && near(b[1].rect.y0, 50.0f + a[1].rect.y0),
+               "the view origin offsets every box");
+    MwuiBox wide[16], tall[16];
+    Test_Check(mwui_layout(&k_screen, t, (MwuiRect){0, 0, 3200, 900}, 1.0f, wide, 16) == 7, "a 32 by 9 window lays out");
+    Test_Check(mwui_layout(&k_screen, t, (MwuiRect){0, 0, 450, 1600}, 1.0f, tall, 16) == 7, "a 9 by 32 window lays out");
+    Test_Check(near(wide[0].rect.x1 - wide[0].rect.x0, 3200) && near(tall[0].rect.y1 - tall[0].rect.y0, 1600),
+               "the root fills any aspect");
+}
+
+static void layout_weights_and_squeeze(void)
+{
+    MwuiBox boxes[8];
+    const MwuiTheme *t = mwui_theme_shared();
+    Test_Check(mwui_layout(&k_two_rows, t, (MwuiRect){0, 0, 200, 100}, 1.0f, boxes, 8) == 5, "a box of a row box and a button");
+    const float w0 = boxes[2].rect.x1 - boxes[2].rect.x0, w1 = boxes[3].rect.x1 - boxes[3].rect.x0;
+    Test_Check(near(w0, w1) && near(w0 + w1 + t->spacing.gap, 200), "equal weights share the width after the gap");
+    Test_Check(near(boxes[1].rect.x0, 0) && near(boxes[2].rect.x1 + t->spacing.gap, boxes[3].rect.x0),
+               "weighted children sit side by side");
+    Test_Check(mwui_layout(&k_two_rows, t, (MwuiRect){0, 0, 200, 20}, 1.0f, boxes, 8) == 5, "a squeezed window still lays out");
+    int inside = 1;
+    for (int i = 1; i < 5; i++)
+        if (boxes[i].rect.y1 > 20.001f || boxes[i].rect.y0 < -0.001f || boxes[i].rect.y1 < boxes[i].rect.y0)
+            inside = 0;
+    Test_Check(inside, "a box never leaves its parent and never has a negative height");
+    Test_Check(mwui_layout(&k_two_rows, t, (MwuiRect){0, 0, 200, 1}, 1.0f, boxes, 8) == 5, "a one row window lays out");
+    for (int i = 1; i < 5; i++)
+        if (boxes[i].rect.y1 > 1.001f || boxes[i].rect.y1 < boxes[i].rect.y0)
+            inside = 0;
+    Test_Check(inside, "a tree far larger than the view still stays inside it");
+}
+
+static void layout_refuses(void)
+{
+    MwuiBox boxes[16];
+    const MwuiTheme *t = mwui_theme_shared();
+    const MwuiRect view = {0, 0, 400, 300};
+    Test_Check(mwui_layout(&k_screen, t, view, 1.0f, boxes, 6) == -1, "a capacity too small answers -1 and not a cut tree");
+    Test_Check(mwui_layout(NULL, t, view, 1.0f, boxes, 16) == -1, "no root answers -1");
+    Test_Check(mwui_layout(&k_screen, NULL, view, 1.0f, boxes, 16) == -1, "no theme answers -1");
+    Test_Check(mwui_layout(&k_screen, t, view, 1.0f, NULL, 16) == -1, "no output answers -1");
+    Test_Check(mwui_layout(&k_screen, t, view, 0.0f, boxes, 16) == -1, "a scale of zero answers -1");
+    Test_Check(mwui_layout(&k_screen, t, view, NAN, boxes, 16) == -1, "a scale that is not a number answers -1");
+    Test_Check(mwui_layout(&k_screen, t, (MwuiRect){10, 10, 10, 50}, 1.0f, boxes, 16) == -1, "an empty view answers -1");
+    Test_Check(mwui_layout(&k_screen, t, (MwuiRect){0, 0, INFINITY, 50}, 1.0f, boxes, 16) == -1, "an infinite view answers -1");
+}
+
+static void skins_cut_into_nine(void)
+{
+    MwuiBox boxes[16];
+    N64cNineSlice cells[N64C_NINE_CELLS];
+    const MwuiTheme *t = mwui_theme_shared();
+    mwui_layout(&k_screen, t, (MwuiRect){0, 0, 400, 300}, 1.0f, boxes, 16);
+    Test_Check(mwui_box_slices(&boxes[0], t, 1.0f, cells) == 9, "a panel cuts into nine cells");
+    Test_Check(near((float)cells[0].dst.x1, (float)t->skin[MWUI_SKIN_PANEL].inset_left), "the corner keeps its source size");
+    Test_Check(near((float)cells[4].dst.x1, 400.0f - (float)t->skin[MWUI_SKIN_PANEL].inset_right), "the centre takes the rest");
+    Test_Check(mwui_box_slices(&boxes[2], t, 1.0f, cells) == 9, "a button cuts into nine cells");
+    Test_Check(mwui_box_slices(&boxes[4], t, 1.0f, cells) == 0 && n64c_rect_empty(cells[0].dst),
+               "the spacer wears no skin and answers no cells");
+    Test_Check(mwui_box_slices(&boxes[1], t, 1.0f, cells) == 0, "a label wears no skin");
+    Test_Check(mwui_box_slices(&boxes[5], t, 1.0f, cells) == 3, "a slider track is a 3-Slice");
+    Test_Check(mwui_box_slices(NULL, t, 1.0f, cells) == 0, "no box answers no cells");
+    Test_Check(mwui_node_skin(NULL) == MWUI_SKIN_NONE, "no node wears no skin");
+    const MwuiNode own = {.kind = MWUI_LABEL, .skin = MWUI_SKIN_TAB};
+    Test_Check(mwui_node_skin(&own) == MWUI_SKIN_TAB, "a node's own skin wins over its kind's default");
+}
+
+static void hit_and_focus(void)
+{
+    MwuiBox boxes[16];
+    const MwuiTheme *t = mwui_theme_shared();
+    const int n = mwui_layout(&k_screen, t, (MwuiRect){0, 0, 400, 300}, 1.0f, boxes, 16);
+    const MwuiRect r2 = boxes[3].rect;
+    Test_Check(mwui_hit(boxes, n, (r2.x0 + r2.x1) * 0.5f, (r2.y0 + r2.y1) * 0.5f) == 2, "a point in a button hits its id");
+    Test_Check(mwui_hit(boxes, n, r2.x0, r2.y0) == 2, "the top left edge is inside");
+    Test_Check(mwui_hit(boxes, n, r2.x1, r2.y1) != 2, "the bottom right edge is outside");
+    Test_Check(mwui_hit(boxes, n, 1.0f, 1.0f) == 0, "a point on the panel border hits nothing");
+    Test_Check(mwui_hit(NULL, 0, 1.0f, 1.0f) == 0, "no boxes hit nothing");
+    Test_Check(mwui_focus_first(boxes, n) == 1, "the first focusable box in tree order is focused first");
+    Test_Check(mwui_focus_first(NULL, 0) == 0, "no boxes focus nothing");
+    Test_Check(mwui_focus_step(boxes, n, 1, MWUI_DIR_DOWN) == 2, "down moves to the next row");
+    Test_Check(mwui_focus_step(boxes, n, 2, MWUI_DIR_DOWN) == 3, "down skips the spacer");
+    Test_Check(mwui_focus_step(boxes, n, 4, MWUI_DIR_DOWN) == 4, "down from the last row stays");
+    Test_Check(mwui_focus_step(boxes, n, 4, MWUI_DIR_UP) == 3, "up moves to the row above");
+    Test_Check(mwui_focus_step(boxes, n, 1, MWUI_DIR_UP) == 1, "up from the first row stays");
+    Test_Check(mwui_focus_step(boxes, n, 1, MWUI_DIR_LEFT) == 1, "left in a column stays");
+    Test_Check(mwui_focus_step(boxes, n, 99, MWUI_DIR_DOWN) == 1, "an unknown current id starts from the first focusable box");
+    Test_Check(mwui_focus_step(boxes, n, 0, MWUI_DIR_DOWN) == 1, "id zero starts from the first focusable box");
+}
+
+static void focus_in_a_row(void)
+{
+    MwuiBox boxes[8];
+    const int n = mwui_layout(&k_two_rows, mwui_theme_shared(), (MwuiRect){0, 0, 200, 100}, 1.0f, boxes, 8);
+    Test_Check(mwui_focus_step(boxes, n, 10, MWUI_DIR_RIGHT) == 11, "right moves along a row");
+    Test_Check(mwui_focus_step(boxes, n, 11, MWUI_DIR_LEFT) == 10, "left moves back along a row");
+    Test_Check(mwui_focus_step(boxes, n, 11, MWUI_DIR_RIGHT) == 11, "right from the last button stays");
+    Test_Check(mwui_focus_step(boxes, n, 10, MWUI_DIR_DOWN) == 12, "down leaves the row for the button under it");
+    Test_Check(mwui_focus_step(boxes, n, 12, MWUI_DIR_UP) == 10, "up from the lower button picks the nearest above it");
+}
+
+int main(void)
+{
+    theme_is_clean();
+    audit_finds_defects();
+    layout_stacks_rows();
+    layout_scales_and_places();
+    layout_weights_and_squeeze();
+    layout_refuses();
+    skins_cut_into_nine();
+    hit_and_focus();
+    focus_in_a_row();
+    return 0;
+}

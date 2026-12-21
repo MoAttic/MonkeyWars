@@ -97,6 +97,16 @@ if(UNIX AND NOT ANDROID)
     rw_warnings(test_import)
     add_test(NAME install_import COMMAND test_import "${RAGE_INSTALL_ROM_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/import")
     set_tests_properties(install_import PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
+    # Exhaustive ROM combination, permutation, sequential overwrite, and byte-order install tests.
+    add_executable(test_rom_permutations test_rom_permutations.c)
+    target_link_libraries(test_rom_permutations PRIVATE rage_install_test motech_pack)
+    rw_warnings(test_rom_permutations)
+    add_test(NAME install_rom_permutations_unit COMMAND test_rom_permutations --unit
+        "${CMAKE_CURRENT_BINARY_DIR}/rom_perm_unit")
+    set_tests_properties(install_rom_permutations_unit PROPERTIES LABELS "install;unit" TIMEOUT 60)
+    add_test(NAME install_rom_permutations_real COMMAND test_rom_permutations --real "${RAGE_INSTALL_ROM_DIR}"
+        "${CMAKE_CURRENT_BINARY_DIR}/rom_perm_real")
+    set_tests_properties(install_rom_permutations_real PROPERTIES LABELS install TIMEOUT 900 SKIP_RETURN_CODE 77)
     add_executable(test_layout test_layout.c)
     target_link_libraries(test_layout PRIVATE rage_install)
     rw_warnings(test_layout)

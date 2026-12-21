@@ -6,7 +6,7 @@
  * user folder. The whole check is capped at UPDATE_TIMEOUT_MS and never runs on the caller's thread. */
 #ifndef RWE_UPDATE_CHECK_H
 #define RWE_UPDATE_CHECK_H
-#include "qcommon/com_public.h"
+#include "motech/cvar.h"
 #include <SDL3/SDL_stdinc.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -14,7 +14,7 @@
 #define UPDATE_ENABLE_CVAR "com_updateCheck"
 #define UPDATE_URL_CVAR "com_updateUrl"
 #define UPDATE_TIMEOUT_MS 2000u
-enum { UPDATE_BODY = 512, UPDATE_NOTICE = 160 };
+enum { UPDATE_BODY = 512, UPDATE_NOTICE = 160, UPDATE_URL = 256 };
 
 typedef enum {
     UPDATE_NEWER,       /* the served version is newer than this build */
@@ -32,7 +32,7 @@ typedef bool (*UpdateFetchFn)(void *context, const char *url, unsigned timeout_m
 typedef void (*UpdateNoticeFn)(void *context, const char *line);
 
 /* Registers com_updateCheck (archived, default 0, only 0 or 1) and com_updateUrl (archived, default empty, no spaces). */
-bool Update_Register(Com_Cvars *vars);
+bool Update_Register(MoTechCvarRegistry *vars);
 /* Version text of the VERSION format: the first line's second word is the semver, the first is the package.
  * False when the text has no such line or the version is not MAJOR.MINOR.PATCH with an optional -prerelease. */
 bool Update_ParseVersion(const char *text, char *package, size_t package_capacity, char *version,
@@ -47,7 +47,7 @@ UpdateResult Update_Check(const char *local, const char *url, UpdateFetchFn fetc
 void Update_FormatNotice(char *line, size_t capacity, const char *version, const char *url);
 /* Reads the cvars once. When the check is on and a URL is set, starts the worker and returns true at once, without
  * waiting. fetch NULL means the platform HTTP (update_http.c). Returns false when nothing was started. */
-bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
+bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context);
 /* The clock seam: milliseconds the cap of Update_Check is measured with. NULL restores SDL_GetTicks. */
 typedef Uint64 (*UpdateClockFn)(void);

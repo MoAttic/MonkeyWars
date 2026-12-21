@@ -150,7 +150,7 @@ static bool send_all(Socket socket_id, const char *data, size_t length, Uint64 s
 bool Update_HttpFetch(void *context, const char *url, unsigned timeout_ms, char *body, size_t capacity,
                       size_t *length) {
     (void)context;
-    char host[128], port[8], path[COM_VALUE];
+    char host[128], port[8], path[UPDATE_URL];
     if (!url || !body || !capacity || !length || !split_url(url, host, sizeof host, port, sizeof port, path, sizeof path))
         return false;
     *length = 0;

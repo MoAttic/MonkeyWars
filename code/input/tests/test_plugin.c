@@ -1,0 +1,216 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The Input plugin end to end on a MoTech engine: SDL events become MoTechInputEvent, the shared map follows the
+ * binds of the config, and the pad read of the game goes through the map.
+ */
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_scancode.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "in_pad.h"
+#include "in_keymap.h"
+#include "in_life.h"
+#include "in_plugin.h"
+#include "in_script.h"
+#include "in_sdl.h"
+#include "in_test_support.h"
+
+enum { TICK_NUMERATOR = 1, TICK_DENOMINATOR = 60 };
+
+/**
+ * Reads one player for one tick and checks that the read succeeds.
+ * @param player Zero based player.
+ * @param frame Receives the frame.
+ */
+static void read_player(int player, IN_PadFrame *frame)
+{
+    TEST_CHECK(IN_PadRead(player, (double)TICK_NUMERATOR / TICK_DENOMINATOR, frame) == MOTECH_OK);
+}
+
+/**
+ * Presses a mouse button through the SDL event path.
+ * @param button SDL button number.
+ * @param down True for a press.
+ */
+static void mouse_button(int button, bool down)
+{
+    SDL_Event event = {0};
+    event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.button = (Uint8)button;
+    event.button.down = down;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * The plugin registers on the engine as the Input kind and builds one map of the contract size.
+ */
+static void builds_and_registers(void)
+{
+    TEST_CHECK(InTest_Engine() != nullptr);
+    const MoTechPluginInfo info = IN_Plugin();
+    TEST_CHECK(info.kind == MOTECH_PLUGIN_INPUT && info.api == IN_InputApi());
+    TEST_CHECK(motech_engine_register_plugin(InTest_Engine(), &info) == MOTECH_OK);
+    TEST_CHECK(IN_Map() != nullptr && IN_Config() != nullptr);
+    TEST_CHECK(motech_input_find_action(IN_Map(), "p1_a") >= 0 && motech_input_find_action(IN_Map(), "p4_dright") >= 0);
+    TEST_CHECK(motech_input_find_axis(IN_Map(), "p2_move_x") >= 0 && motech_input_find_axis(IN_Map(), "mouse_y") >= 0);
+    TEST_CHECK(IN_Plugin().api == info.api);
+}
+
+/**
+ * A factory bound key moves the player and a release stops it.
+ */
+static void keyboard_moves_the_player(void)
+{
+    IN_PadFrame frame;
+    TEST_CHECK(InTest_Frame() == 0);
+    InTest_Key(SDL_SCANCODE_W, true);
+    TEST_CHECK(InTest_Frame() == 1);
+    read_player(0, &frame);
+    TEST_CHECK(frame.connected && frame.stick_y == IN_STICK_MAX && frame.stick_x == 0);
+    InTest_Key(SDL_SCANCODE_W, false);
+    TEST_CHECK(InTest_Frame() == 1);
+    read_player(0, &frame);
+    TEST_CHECK(frame.stick_y == 0);
+    InTest_Key(SDL_SCANCODE_A, true);
+    InTest_Key(SDL_SCANCODE_W, true);
+    TEST_CHECK(InTest_Frame() == 2);
+    read_player(0, &frame);
+    TEST_CHECK(frame.stick_x < 0 && frame.stick_y > 0);
+    InTest_Key(SDL_SCANCODE_A, false);
+    InTest_Key(SDL_SCANCODE_W, false);
+    (void)InTest_Frame();
+}
+
+/**
+ * Mouse buttons and menu actions follow the factory binds.
+ */
+static void mouse_and_menu_follow_binds(void)
+{
+    IN_PadFrame frame;
+    mouse_button(1, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK((frame.buttons & IN_PAD_Z) != 0 && IN_MenuDown(IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
+    mouse_button(1, false);
+    (void)InTest_Frame();
+    TEST_CHECK(!IN_MenuDown(IN_MENU_CONFIRM) && !IN_ActionDown(0, IN_ACT_Z));
+    InTest_Key(SDL_SCANCODE_UP, true);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_MenuDown(IN_MENU_UP) && IN_MenuPressed(IN_MENU_UP));
+    (void)InTest_Frame();
+    TEST_CHECK(IN_MenuDown(IN_MENU_UP) && !IN_MenuPressed(IN_MENU_UP));
+    InTest_Key(SDL_SCANCODE_UP, false);
+    (void)InTest_Frame();
+}
+
+/**
+ * A bind written to the config reaches the map at the next frame and renders back into config.cfg text.
+ */
+static void rebinding_follows_the_config(void)
+{
+    IN_PadFrame frame;
+    TEST_CHECK(IN_KeymapAssign(IN_Config(), "x", 0, IN_ACT_A) == MOTECH_OK);
+    InTest_Key(SDL_SCANCODE_X, true);
+    (void)InTest_Frame();
+    TEST_CHECK(IN_ActionDown(0, IN_ACT_A));
+    InTest_Key(SDL_SCANCODE_X, false);
+    (void)InTest_Frame();
+    const char *keys[8];
+    const size_t count = IN_KeymapKeysFor(IN_Config(), 0, IN_ACT_A, keys, 8);
+    bool has_x = false;
+    for (size_t i = 0; i < count; ++i)
+        has_x |= !strcmp(keys[i], "x");
+    TEST_CHECK(count >= 2 && has_x);
+    char *text = nullptr;
+    TEST_CHECK(motech_config_render(IN_Config(), &text) == MOTECH_OK && strstr(text, "+p1_a") != nullptr);
+    free(text);
+    TEST_CHECK(IN_KeymapAssignMenu(IN_Config(), "x", IN_MENU_BACK) == MOTECH_OK);
+    TEST_CHECK(motech_config_binding(IN_Config(), "x") != nullptr && strstr(motech_config_binding(IN_Config(), "x"), "+menu_back") &&
+               strstr(motech_config_binding(IN_Config(), "x"), "+p1_a"));
+    TEST_CHECK(IN_KeymapAssign(IN_Config(), "no such key", 0, IN_ACT_A) < 0);
+    TEST_CHECK(IN_KeymapAssign(IN_Config(), "x", IN_PLAYERS, IN_ACT_A) < 0);
+    read_player(0, &frame);
+}
+
+/**
+ * An open console takes the keyboard from the game and gives it back.
+ */
+static void console_takes_the_keyboard(void)
+{
+    IN_PadFrame frame;
+    MoTechConsole *console = motech_engine_console(InTest_Engine());
+    InTest_Key(SDL_SCANCODE_W, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK(frame.stick_y == IN_STICK_MAX);
+    motech_console_set_open(console, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK(frame.stick_y == 0);
+    InTest_Key(SDL_SCANCODE_W, false);
+    InTest_Key(SDL_SCANCODE_W, true);
+    (void)InTest_Frame();
+    read_player(0, &frame);
+    TEST_CHECK(frame.stick_y == 0);
+    motech_console_set_open(console, false);
+    InTest_Key(SDL_SCANCODE_W, false);
+    (void)InTest_Frame();
+}
+
+/**
+ * The scenario runner presses a pad through the map, and the cartridge records show the pad.
+ */
+static void script_pad_goes_through_the_map(void)
+{
+    IN_PadFrame frame;
+    IN_ContPad pads[IN_PLAYERS];
+    IN_ContStatus status[IN_PLAYERS];
+    IN_PadStatusAll(status);
+    TEST_CHECK(status[1].errno_ == IN_CONT_NO_CONTROLLER && status[1].type == 0);
+    TEST_CHECK(IN_ScriptPad(1, IN_PAD_START | IN_PAD_CUP, 40, -20) == MOTECH_OK);
+    TEST_CHECK(InTest_Frame() >= 3);
+    read_player(1, &frame);
+    TEST_CHECK(frame.connected && (frame.buttons & IN_PAD_START) && (frame.buttons & IN_PAD_CUP));
+    TEST_CHECK(frame.stick_x > 0 && frame.stick_y < 0);
+    IN_PadReadAll((double)TICK_NUMERATOR / TICK_DENOMINATOR, pads);
+    TEST_CHECK(pads[1].errno_ == 0 && (pads[1].button & IN_PAD_START) && pads[2].errno_ == IN_CONT_NO_CONTROLLER);
+    IN_PadStatusAll(status);
+    TEST_CHECK(status[1].type == IN_CONT_TYPE_STANDARD && (IN_PadPresence() & 2u) != 0);
+    TEST_CHECK(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK);
+    (void)InTest_Frame();
+    read_player(1, &frame);
+    TEST_CHECK(frame.buttons == 0 && frame.stick_x == 0 && frame.stick_y == 0);
+    TEST_CHECK(IN_ScriptPad(4, 0, 0, 0) == MOTECH_ERR_INVALID && IN_ScriptPad(0, 0, 81, 0) == MOTECH_ERR_INVALID);
+}
+
+/**
+ * Rumble refuses what it cannot do and says why.
+ */
+static void rumble_reports_its_refusals(void)
+{
+    TEST_CHECK(IN_Rumble(0, 0.5f, 10) == MOTECH_ERR_NOT_FOUND);
+    TEST_CHECK(IN_Rumble(IN_PLAYERS, 0.5f, 10) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_Rumble(0, 1.5f, 10) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_Rumble(0, -0.5f, 10) == MOTECH_ERR_INVALID);
+}
+
+/**
+ * Runs the plugin tests in order, since each step builds on the state of the map.
+ * @return Zero when every check held.
+ */
+int main(void)
+{
+    builds_and_registers();
+    keyboard_moves_the_player();
+    mouse_and_menu_follow_binds();
+    rebinding_follows_the_config();
+    console_takes_the_keyboard();
+    script_pad_goes_through_the_map();
+    rumble_reports_its_refusals();
+    IN_Shutdown();
+    InTest_Destroy();
+    printf("input plugin passed\n");
+    return 0;
+}

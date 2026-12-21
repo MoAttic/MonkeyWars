@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "cl_resolution.h"
-#include "frame.h"
 #include "renderer/r_world_scale.h"
 #include "ui/ui_menu.h"
 #include "input/in_ranges.h"
@@ -78,31 +77,9 @@ static bool restored_display(const CL_Resolution *prior, const CL_Resolution *ac
             (actual->width == prior->width && actual->height == prior->height));
 }
 
-bool CL_ResolutionNativeApply(void *context, const CL_Resolution *requested,
-                              CL_Resolution *effective, char *error, size_t capacity) {
-    (void)context;
-    if (!valid(requested) || !effective) {
-        snprintf(error, capacity, "resolution: invalid native display request");
-        return false;
-    }
-    const DisplaySettings native = {.width = (u32)requested->width,
-        .height = (u32)requested->height, .fullscreen = requested->fullscreen,
-        .render_scale = requested->render_scale, .aspect_ratio = requested->aspect_ratio};
-    DisplaySettings actual = {0};
-    if (!n64c_display_apply(&native, &actual, error, capacity))
-        return false;
-    /* A successful host call changed the window. Invalid readback must reach the
-     * controller as success so it restores the prior display rather than assuming
-     * the failed-call contract (unchanged window). */
-    *effective = (CL_Resolution){actual.width <= INT_MAX ? (int)actual.width : 0,
-        actual.height <= INT_MAX ? (int)actual.height : 0,
-        actual.fullscreen, actual.render_scale, actual.aspect_ratio};
-    return true;
-}
-
 static void failure(CL_ResolutionSettings *settings, const char *message) {
     snprintf(settings->error, sizeof settings->error, "%s", message);
-    Com_Print(settings->common, settings->error);
+    motech_console_print(settings->console, settings->error);
 }
 
 static void archive(CL_ResolutionSettings *settings, const CL_Resolution *value) {
@@ -110,16 +87,16 @@ static void archive(CL_ResolutionSettings *settings, const CL_Resolution *value)
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
         char text[16];
         snprintf(text, sizeof text, "%d", fields[i]);
-        (void)Com_CvarSet(&settings->common->cvars, names[i], text);
+        (void)motech_cvar_set_force(settings->cvars, names[i], text);
     }
 }
 
 bool CL_ResolutionRead(CL_ResolutionSettings *settings, CL_Resolution *requested) {
     int fields[DISPLAY_FIELDS];
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
-        const Com_Cvar *var = Com_CvarFind(&settings->common->cvars, names[i]);
-        if (!var || !integer(var->value, i, &fields[i])) {
-            char error[COM_COMMAND_TEXT];
+        const MoTechCvar *var = motech_cvar_find(settings->cvars, names[i]);
+        if (!var || !integer(var->string, i, &fields[i])) {
+            char error[CL_RESOLUTION_MESSAGE];
             snprintf(error, sizeof error, "resolution: %s requires an integer %d..%d; display unchanged",
                      names[i], minimum[i], maximum[i]);
             failure(settings, error);
@@ -161,7 +138,7 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
         return false;
     }
     CL_Resolution effective = {0};
-    char error[COM_COMMAND_TEXT] = "window owner did not provide an apply callback";
+    char error[CL_RESOLUTION_MESSAGE] = "window owner did not provide an apply callback";
     if (!settings->apply ||
         !settings->apply(settings->context, &candidate, &effective, error, sizeof error)) {
         error[sizeof error - 1] = '\0';
@@ -172,7 +149,7 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
     const bool supported = realized(&candidate, &effective);
     if (supported)
         archive(settings, &effective);
-    if (!supported || !Com_WriteConfig(settings->common, COM_CONFIG)) {
+    if (!supported || motech_config_save(settings->config, "config.cfg") < 0) {
         /* Preferences remain the last confirmed values even if the host cannot
          * restore its display. A later writeconfig/quit must not save the rejected
          * candidate merely because display knowledge has been invalidated. */
@@ -193,33 +170,36 @@ bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *re
     }
     settings->working = effective;
     settings->error[0] = '\0';
-    char message[COM_COMMAND_TEXT];
+    char message[CL_RESOLUTION_MESSAGE];
     snprintf(message, sizeof message, "resolution: applied window=%dx%d fullscreen=%d renderScale=%d",
              effective.width, effective.height, effective.fullscreen, effective.render_scale);
-    Com_Print(settings->common, message);
+    motech_console_print(settings->console, message);
     return true;
 }
 
-static void apply_command(void *context, const Com_Command *command) {
+static void apply_command(MoTechConsole *console, void *context, int argc, const char *const *argv) {
+    (void)argv;
     CL_ResolutionSettings *settings = context;
-    if (command->argc != 1) {
-        Com_Print(settings->common, "vid_apply: takes no arguments");
+    if (argc != 1) {
+        motech_console_print(console, "vid_apply: takes no arguments");
         return;
     }
-    (void)CL_ResolutionApply(settings, NULL);
+    (void)CL_ResolutionApply(settings, nullptr);
 }
 
-bool CL_ResolutionInit(CL_ResolutionSettings *settings, Com_Context *common,
+bool CL_ResolutionInit(CL_ResolutionSettings *settings, MoTechEngine *engine,
                        CL_ResolutionApplyFn apply, void *context) {
-    *settings = (CL_ResolutionSettings){.common = common,
+    *settings = (CL_ResolutionSettings){.cvars = motech_engine_cvars(engine),
+                                        .console = motech_engine_console(engine),
+                                        .config = motech_engine_config(engine),
                                         .apply = apply, .context = context};
     static const char *const defaults[] = {"640", "480", "2", "100", "0"};
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i) {
-        Com_Cvar *var = Com_CvarRegister(&common->cvars, names[i], defaults[i], COM_CVAR_ARCHIVE);
-        if (!var || (var->flags & COM_CVAR_READONLY) ||
-            !Com_CvarSetValidator(&common->cvars, names[i], validate_cvar, (void *)names[i]))
+        const MoTechCvar *var = motech_cvar_register(settings->cvars, names[i], defaults[i], MOTECH_CVAR_ARCHIVE);
+        if (!var || (var->flags & MOTECH_CVAR_READONLY) ||
+            motech_cvar_set_validator(settings->cvars, names[i], validate_cvar, (void *)names[i]) < 0)
             return false;
-        var->flags |= COM_CVAR_ARCHIVE;
     }
-    return Com_CommandRegister(&common->commands, "vid_apply", apply_command, settings);
+    return motech_console_register(settings->console, "vid_apply", apply_command, settings,
+                                   "applies the display cvars and saves config.cfg") == MOTECH_OK;
 }

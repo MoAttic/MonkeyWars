@@ -5,7 +5,7 @@
  * The ids are the ones tests/e2e/runner/CMakeLists.txt runs: they must be exactly the catalog's default set, and the policy
  * must hold a floor for each gated one. */
 #include "cl_runner_catalog.h"
-#include "../../../code/client/cl_match_bridge.h"
+#include "cl_runner_match.h"
 #include "cl_runner_script.h"
 #include "cl_runner_stats.h"
 #include <stdarg.h>
@@ -785,18 +785,18 @@ static void test_match_spec(void)
         const RunnerDemo *d = runner_demo(i);
         CHECK(Com_MatchSpecDemo(i, &spec) && spec.bots == d->bots && spec.map == d->level && !spec.players,
               "demo %zu is the spec's demo", i);
-        NativeMatch_FromSpec(&match, &spec);
+        Runner_MatchFromSpec(&match, &spec);
         CHECK(match.start == RUNNER_ATTRACT && match.bots == d->bots && match.level == d->level &&
                   match.kind == RUNNER_DEMO_KIND && match.humans == 0,
               "demo %zu runs as the runner's attract match", i);
-        CL_Match_ToSpec(&back, &match);
+        Runner_MatchToSpec(&back, &match);
         CHECK(!memcmp(&spec, &back, sizeof spec), "demo %zu survives the round trip", i);
     }
     /* A seed applied through the runner flags and through the spec lands in the same match. */
     Com_MatchSpecDefault(&spec);
     CHECK(Com_MatchSpecParse(&spec, "map=cathedral players=2 bots=2 weapons=minigun,-,shotgun chars=0,3", err, sizeof err),
           "spec text: %s", err);
-    NativeMatch_FromSpec(&match, &spec);
+    Runner_MatchFromSpec(&match, &spec);
     CHECK(match.start == RUNNER_QUICKMATCH && match.humans == 2 && match.level == RUNNER_LEVEL_CATHEDRAL &&
               match.loadouts[0] == 6 && match.loadouts[1] == -1 && match.loadouts[2] == 4 && match.characters[1] == 3,
           "a Quickmatch spec seats a Quickmatch match");
@@ -805,38 +805,38 @@ static void test_match_spec(void)
     Com_MatchSpecDefault(&base);
     base.players = 2;
     base.bots = 2;
-    NativeMatch_FromSpec(&seeded, &base);
+    Runner_MatchFromSpec(&seeded, &base);
     CHECK(runner_seed_apply(&seeded, RUNNER_SEED_ARENA, "cathedral", err, sizeof err) &&
               runner_seed_apply(&seeded, RUNNER_SEED_LOADOUTS, "minigun,-,shotgun", err, sizeof err) &&
               runner_seed_apply(&seeded, RUNNER_SEED_CHARACTERS, "0,3", err, sizeof err) &&
               !memcmp(&seeded, &match, sizeof match),
           "the runner flags give the spec's match");
-    /* The console loader's request: one pending match, taken once, only from a screen the cartridge starts it from. */
+    /* The console request: one pending match, taken once, only from a screen the cartridge starts it from. */
     RunnerMatch taken;
     Com_MatchSpec invalid = spec;
     invalid.map = 99;
-    CHECK(!CL_Console_MatchPending() && !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
+    CHECK(!Runner_MatchPending() && !Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &taken),
           "no request, nothing to take");
-    CHECK(!CL_Console_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !CL_Console_MatchPending(),
+    CHECK(!Runner_RequestMatch(&invalid, err, sizeof err) && strstr(err, "arena") && !Runner_MatchPending(),
           "an invalid spec is refused and queues nothing");
-    CHECK(CL_Console_RequestMatch(&spec, err, sizeof err) && CL_Console_MatchPending(), "a valid spec queues");
-    CHECK(!CL_Console_TakeMatch(RUNNER_OWNER_PAUSE_ROOT, &taken) && CL_Console_MatchPending(),
+    CHECK(Runner_RequestMatch(&spec, err, sizeof err) && Runner_MatchPending(), "a valid spec queues");
+    CHECK(!Runner_TakeConsoleMatch(RUNNER_OWNER_PAUSE_ROOT, &taken) && Runner_MatchPending(),
           "a Quickmatch request waits out every screen but the main menu");
-    CHECK(!CL_Console_TakeMatch(CL_MATCH_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
-    CHECK(CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
-              !CL_Console_MatchPending() && !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
+    CHECK(!Runner_TakeConsoleMatch(RUNNER_OWNER_PRESS_ANY_BUTTON, &taken), "and Press Any Button");
+    CHECK(Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &taken) && !memcmp(&taken, &match, sizeof match) &&
+              !Runner_MatchPending() && !Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &taken),
           "the main menu takes the match once, as the spec seats it");
-    CHECK(Com_MatchSpecDemo(2, &spec) && CL_Console_RequestMatch(&spec, err, sizeof err) &&
-              CL_Console_TakeMatch(CL_MATCH_OWNER_PRESS_ANY_BUTTON, &taken) &&
+    CHECK(Com_MatchSpecDemo(2, &spec) && Runner_RequestMatch(&spec, err, sizeof err) &&
+              Runner_TakeConsoleMatch(RUNNER_OWNER_PRESS_ANY_BUTTON, &taken) &&
               taken.start == RUNNER_ATTRACT && taken.level == 27 && taken.bots == 2,
           "a demo also starts from Press Any Button");
-    CHECK(CL_Console_RequestMatch(&spec, err, sizeof err) && (CL_Console_CancelMatch(), !CL_Console_MatchPending()) &&
-              !CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken),
+    CHECK(Runner_RequestMatch(&spec, err, sizeof err) && (Runner_CancelMatch(), !Runner_MatchPending()) &&
+              !Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &taken),
           "a cancelled request never starts");
     Com_MatchSpecDefault(&spec);
     spec.map = 9;
-    CHECK(CL_Console_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, CL_Console_RequestMatch(&spec, err, sizeof err)) &&
-              CL_Console_TakeMatch(CL_MATCH_OWNER_MAIN_MENU, &taken) && taken.level == 10,
+    CHECK(Runner_RequestMatch(&spec, err, sizeof err) && (spec.map = 10, Runner_RequestMatch(&spec, err, sizeof err)) &&
+              Runner_TakeConsoleMatch(RUNNER_OWNER_MAIN_MENU, &taken) && taken.level == 10,
           "a newer request replaces one that has not started");
 }
 

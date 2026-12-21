@@ -11,34 +11,24 @@
 #include "COMMON/RECORDRECAT1C.H"
 #include "MENU/PAK/NOTE_REFRESHNOTES.H"
 #include "COMMON/ENTRYRECAT0V3.H"
-#include "n64c_guest_os.h"
+#include "input/in_pfs.h"
 
 /* Refreshes the cached directory of the Controller Pak on channel ch: when the directory buffer
-   exists it reads the state of each of the 16 notes through osPfsFileState (osPfsFileState),
-   retrying a failure once and clearing the cached note when it does not exist (5), then reads the
-   free space through osPfsFreeBlocks into the buffer on success and returns that result. */
+   exists it reads the state of each of the 16 notes through IN_PfsFileState, retrying a failure once
+   and clearing the cached note when it does not exist (5), then reads the free space through
+   IN_PfsFreeBytes into the buffer on success and returns that result. */
 
 
 
 
 
 
-
-extern OSPfs g_controllerPakFileSystems[];
 
 extern void *g_controllerPakNoteLists;
-
-extern s32 osPfsFileState(OSPfs *pfs, s32 file_no, NoteState *state);
-
-extern s32 osPfsFreeBlocks(OSPfs *pfs, s32 *free);
-
-static inline void *pak27(s32 ch) {return &g_controllerPakFileSystems[ch];}
 
 extern u8 g_controllerPakFrontendState;
 
 extern PakRecord g_controllerPakChannelRecords[];
-
-s32 IN_MotorInit(OSMesgQueue *mq, OSPfs *pfs, int channel);
 
 extern s32 Note_UpdateStatus(s32);
 
@@ -49,11 +39,6 @@ extern u8 g_controllerPakFilenameAlphabet[];
 extern s32 XPlus_UppercaseCharacter(s32 c);
 
 
-
-extern s32 osPfsAllocateFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name,
-                         s32 size, s32 *file_no);
-
-extern s32 IN_PakReadWriteFile(OSPfs *pfs, s32 file_no, s32 flag, s32 offset, s32 size, void *data);
 
 static inline void Note_EncodeUppercaseFilename(u8 *dst, u8 *src, s32 n) {
     s32 i;
@@ -83,9 +68,9 @@ s32 Note_RefreshNotes(s32 ch) {
 
     if (((PakDirectory *)(g_controllerPakNoteLists)) != 0) {
         for (i = 0; i < 16; i++) {
-            result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
+            result = IN_PfsFileState(ch, i, (IN_PfsState *)&((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
             if (result != 0 && result != 5) {
-                result = osPfsFileState(&g_controllerPakFileSystems[ch], i, &((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
+                result = IN_PfsFileState(ch, i, (IN_PfsState *)&((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i]);
             }
             if (result == 5) {
                 ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[i].file_size = 0;
@@ -96,7 +81,7 @@ s32 Note_RefreshNotes(s32 ch) {
             }
         }
     }
-    result = osPfsFreeBlocks(&g_controllerPakFileSystems[ch], &free);
+    result = IN_PfsFreeBytes(ch, &free);
     if (result == 0) {
         ((PakDirectory *)(g_controllerPakNoteLists))[ch].free = free;
     }
@@ -106,16 +91,13 @@ s32 Note_RefreshNotes(s32 ch) {
 s32 Note_UpdateStatus(s32 ch) {
     s32 tries;
     s32 result;
-    void *pfs;
-    OSPfs *base;
     if(g_controllerQueryStatus[ch * 4 + 3] != 0) {
         g_controllerPakChannelStatuses[ch]=-2;
         return 0;
     }
     tries=0;
     do {
-        pfs=pak27(ch);
-        result=osPfsInitPak(&g_controllerSiMessageQueue,pfs,ch);
+        result=IN_PfsInit(ch);
         switch(result) {
         case 0: case 2:
             g_controllerPakChannelStatuses[ch]=-5;
@@ -156,7 +138,7 @@ void Note_ProbeAllChannels(void) {
             present = 0;
             record->present = 0;
         } else {
-            record->present = IN_MotorInit(&g_controllerSiMessageQueue, &record->pak, channel) == 0;
+            record->present = IN_PfsMotorProbe(channel) == 0;
             present = record->present;
         }
         if (Note_UpdateStatus(channel) != 0) g_controllerPakChannelStates[channel] = 3;
@@ -170,14 +152,12 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
 
 s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *file_no, u8 *ext_name,
                   u8 *company, u8 *code) {
-    extern s32 IN_PakDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, u8 *game_name, u8 *ext_name);
     extern s32 Note_UpdateStatus(s32 ch);
     s32 result;
     u8 name[16];
     u8 ext[4];
     u16 company_code;
     u32 game_code;
-    OSPfs *pfs;
     s32 offset;
 
     if (g_controllerPakChannelStates[ch] != 3) {
@@ -192,45 +172,21 @@ s32 Note_CreateAndWriteNote(s32 ch, s32 size, void *data, u8 *game_name, s32 *fi
         size = (size + 0xFF) & ~0xFF;
         native_copy_bytes(name, game_name, 16);
         Note_EncodeUppercaseFilename(name, game_name, 16);
-        pfs = &g_controllerPakFileSystems[ch];
         company_code = (company[0] << 8) | company[1];
         game_code = (code[0] << 24) | (code[1] << 16) | (code[2] << 8) | code[3];
-        result = osPfsAllocateFile(pfs, company_code, game_code, name, ext, size, file_no);
+        result = IN_PfsAllocateFile(ch, company_code, game_code, name, ext, size, file_no);
         if (result != 0) {
             result = -1;
         }
         offset = 0;
         if (result == 0) {
-            result = IN_PakReadWriteFile(pfs, *file_no, 1, offset, size, data);
+            result = IN_PfsReadWriteFile(ch, *file_no, 1, offset, size, data);
             if (result != 0) {
-                IN_PakDeleteFile(pfs, company_code, game_code, name, ext);
+                IN_PfsDeleteFile(ch, company_code, game_code, name, ext);
                 result = -1;
             }
         }
         Note_UpdateStatus(ch);
-    }
-    Control_ReleasePakLock();
-    return result;
-}
-
-/* Writes length bytes over the data of the note at noteIndex on channel ch, rounded up to whole pages. The note keeps
-   its name, extension and pages. Returns 0 when written, -2 when the pak is not ready, -1 on a write failure. It
-   rewrites a note an earlier port stored in host byte order, once, in the cartridge's order. */
-s32 Note_RewriteNoteData(s32 ch, s32 noteIndex, s32 length, void *data) {
-    s32 result;
-
-    if (g_controllerPakChannelStates[ch] != 3) {
-        return -2;
-    }
-    ((void (*)(s32))Control_AcquireControllerLock)(1);
-    Control_ReadControllerStates();
-    result = g_controllerPakChannelStatuses[ch];
-    g_controllerPakFrontendState = 2;
-    if (result == 0) {
-        result = IN_PakReadWriteFile(&g_controllerPakFileSystems[ch], noteIndex, 1, 0, (length + 0xFF) & ~0xFF, data);
-        if (result != 0) {
-            result = -1;
-        }
     }
     Control_ReleasePakLock();
     return result;

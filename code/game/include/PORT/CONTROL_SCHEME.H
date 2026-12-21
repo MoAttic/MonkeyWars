@@ -6,24 +6,20 @@
 
 enum { PC_CONTROL_SCHEME = 2 };
 
-extern int mwui_control_scheme(void);
 extern int IN_LookCurrentScheme(int player);
 extern int IN_LookScheme(int player, int scheme);
 
-/* Native builds supersede legacy control setups with Player Options (Game Bindings + Input Devices) and keep every
-   player in Modern (PC_CONTROL_SCHEME, no legacy look-spring). Without a host scheme (1:1 build), the record stays as is. */
+/* Every player plays the PC scheme (PC_CONTROL_SCHEME, no look spring): the Game Bindings pages edit the binds in
+ * config.cfg and no other scheme exists. A profile record always shows that scheme. */
 static inline void Port_ShowProfileScheme(signed char *schemeByte, unsigned char *springByte, int player) {
     (void)player;
-    if (mwui_control_scheme() < 0)
-        return;
     *schemeByte = PC_CONTROL_SCHEME;
     *springByte = 0;
 }
 
 static inline void Port_StoreProfileScheme(int player, int scheme) {
     (void)scheme;
-    if (mwui_control_scheme() >= 0)
-        IN_LookScheme(player, PC_CONTROL_SCHEME);
+    (void)IN_LookScheme(player, PC_CONTROL_SCHEME);
 }
 
 #endif

@@ -12,19 +12,18 @@ extern void Cache_ReleaseResource(void *, void *);
 #include "TYPES.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
+#include "input/in_pfs.h"
 
 /* Writes a note to the Controller Pak on channel ch: refuses with -2 unless the pak is ready,
    takes the controller lock and, when the pak has no pending error, converts the extension and
    game name to pak font codes, allocates the note rounded up to whole 256-byte blocks through
-   osPfsAllocateFile (osPfsAllocateFile), writes the data through IN_PakReadWriteFile (IN_PakReadWriteFile),
+   IN_PfsAllocateFile, writes the data through IN_PfsReadWriteFile,
    deletes the note again if the write fails, refreshes the pak state through Note_UpdateStatus and
    returns 0 or -1. */
 
 
 
 
-
-extern OSPfs g_controllerPakFileSystems[];
 
 extern void *g_controllerPakNoteLists;
 
@@ -37,8 +36,6 @@ extern void Control_ReadControllerStates(void);
 extern void Control_ReleasePakLock(void);
 
 
-
-extern s32 IN_PakReadWriteFile(OSPfs *pfs, s32 file_no, s32 flag, s32 offset, s32 size, void *data);
 
 /* Inline copy of Note_DecodeNoteText: decodes the n pak font codes at src into dst as text (codes from
    0x42 up become '~', leading zero codes blanks), trims trailing blanks and terminates dst. */
@@ -119,7 +116,7 @@ static inline s32 Note_ReadFileIntoBuffer(s32 ch, s32 file_no, void *dst, s32 si
     result = g_controllerPakChannelStatuses[ch];
     g_controllerPakFrontendState = 2;
     if (result == 0) {
-        if ((result = IN_PakReadWriteFile(&g_controllerPakFileSystems[ch], file_no, 0, 0, blocks, buf)) != 0) {
+        if ((result = IN_PfsReadWriteFile(ch, file_no, 0, 0, blocks, (u8 *)buf)) != 0) {
             result = -1;
         }
         if (result == 0) {
@@ -161,7 +158,6 @@ s32 Note_ReadNoteInfo(s32 ch, s32 index, s32 *exists, u8 *name, u8 *ext, s32 *si
 }
 
 s32 Note_DeleteNote(s32 ch, s32 index) {
-    extern s32 IN_PakDeleteFile(OSPfs *pfs, u16 company_code, u32 game_code, char *game_name, char *ext_name);
     extern s32 Note_UpdateStatus(s32 ch);
     s32 result = 0;
 
@@ -173,10 +169,10 @@ s32 Note_DeleteNote(s32 ch, s32 index) {
     result = g_controllerPakChannelStatuses[ch];
     g_controllerPakFrontendState = 2;
     if (result == 0) {
-        result = IN_PakDeleteFile(&g_controllerPakFileSystems[ch], ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].company_code,
+        result = IN_PfsDeleteFile(ch, ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].company_code,
                                ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].game_code,
-                               ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].game_name,
-                               ((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].ext_name);
+                               (const u8 *)((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].game_name,
+                               (const u8 *)((PakDirectory *)(g_controllerPakNoteLists))[ch].notes[index].ext_name);
         if (result != 0) {
             result = -1;
         }

@@ -1,26 +1,78 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The frame loop's rig calls the runner implements (the runner variant's stand-in for shim/boot/frame_rig.c), and the
- * frame loop's own functions it reads. Declared here with the runner's own types only, so cl_runner.c includes no
- * renderer header. The signatures are the loop's: frame.c calls these by name. */
+/**
+ * @module The frame loop's calls into the scenario runner, and the frame loop's picture reader the runner uses.
+ *
+ * The frame owner (sys_frame.c) binds the picture reader once, then calls the rig functions at the points their
+ * names give. Every call does nothing when no scenario runs, so the loop calls them in every program.
+ */
 #ifndef RAGE_RUNNER_RIG_H
 #define RAGE_RUNNER_RIG_H
-#include "frame.h"
 #include <stdint.h>
 
-/* ---- read by the runner, defined by frame.c */
-/* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */
-uint32_t *n64c_frame_read_presented(u32 width, u32 height, int quiet, int shown);
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-/* ---- called by the loop, defined by cl_runner.c */
-int n64c_frame_rig_speed(u32 *speed);
-void n64c_frame_rig_unlock(PresentationSettings *presentation);
-void n64c_frame_rig_live_open(void);
-void n64c_frame_rig_live_close(void);
-void n64c_frame_rig_view(int force);
-void n64c_frame_rig_interval(void);
-int n64c_frame_rig_traces_cursor(void);
-void n64c_frame_rig_picture(int interpolated);
-void n64c_frame_rig_unlock_check(int live);
-void n64c_frame_rig_report(void);
-void n64c_frame_rig_flush(void);
+/** The presentation the runner forces for a measured run. */
+typedef struct RunnerPresentation {
+    int unlock;  /* 1: frames are not capped to the simulation rate */
+    int vsync;   /* 0: the swap does not wait */
+    int cap_max; /* 1: no frame rate cap */
+} RunnerPresentation;
+
+/** What the runner reads from the frame owner. */
+typedef struct RunnerFrameHost {
+    /* The presented image scaled to width by height (caller frees), nullptr when never rendered. shown selects the
+     * window's picture instead of the game's own. quiet suppresses the log line of a missing picture. */
+    uint32_t *(*read_presented)(uint32_t width, uint32_t height, int quiet, int shown);
+} RunnerFrameHost;
+
+/**
+ * Binds the frame owner's picture reader.
+ * @param host The reader table, copied. nullptr removes it.
+ */
+void RageRunner_BindFrame(const RunnerFrameHost *host);
+
+/**
+ * Gives the speed of the run.
+ * @return The simulation speed multiplier, 1 when no scenario runs.
+ */
+uint32_t RageRunner_Speed(void);
+
+/**
+ * Forces the presentation of a measured run.
+ * @param presentation Edited in place when a scenario runs.
+ */
+void RageRunner_Unlock(RunnerPresentation *presentation);
+
+/** The window opened: the run clock starts. */
+void RageRunner_LiveOpen(void);
+
+/** The window is closing: a run that ended early is reported failed. */
+void RageRunner_LiveClose(void);
+
+/** Before each frame: once the script ended the report is written and the window closes. */
+void RageRunner_Interval(void);
+
+/**
+ * After each presented picture: times it and records it.
+ * @param interpolated Nonzero when the picture is an interpolation between two simulation frames.
+ */
+void RageRunner_Picture(int interpolated);
+
+/**
+ * After each frame: counts the simulation frames and hashes the game picture.
+ * @param live Nonzero when the frame ran the simulation.
+ */
+void RageRunner_UnlockCheck(int live);
+
+/**
+ * Once per simulation tick before the game ticks: runs the script and presses the scripted pads through the map.
+ */
+void RageRunner_Poll(void);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif

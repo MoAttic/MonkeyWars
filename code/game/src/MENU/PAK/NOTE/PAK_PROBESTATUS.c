@@ -1,7 +1,7 @@
 #include "COMMON/RECORDRECAT1C.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ENTRYRECAT0V3.H"
-#include "COMMON/LONE/CONTROLLER_SI_MESSAGE_QUEUE.H"
+#include "input/in_pfs.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/CACHE_ALLOCATERESOURCE.H"
 #include "TYPES.H"
@@ -23,7 +23,6 @@ extern u8 g_controllerPakFrontendState;
 extern PakRecord g_controllerPakChannelRecords[];
 
 
-extern s32 IN_MotorInit(u8 *a0, u8 *pfs, s32 channel);
 
 extern s32 Note_UpdateStatus(s32 a0);
 
@@ -67,7 +66,7 @@ void Note_ProbeStatus(s32 kind)
         cur->present = 0;
         ready = 0;
     } else {
-        cur->present = IN_MotorInit(&g_controllerSiMessageQueue, &cur->pak, kind) == 0;
+        cur->present = IN_PfsMotorProbe(kind) == 0;
         ready = cur->present;
     }
 

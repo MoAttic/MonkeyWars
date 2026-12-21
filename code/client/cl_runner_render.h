@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The runner's seam to the renderer. cl_runner.c reads the renderer's diagnostics only through the hook here, so it
- * links no renderer and no window: the host that has them (cl_runner_render.c, with N64C_NATIVE_SHADOW=1) installs it
- * from a constructor, and a run without it reports "render": {"available": 0}. */
+ * links no renderer and no window: the frame owner that has them calls runner_render_install once before the run, and
+ * a run without it reports "render": {"available": 0}. */
 #ifndef RAGE_RUNNER_RENDER_H
 #define RAGE_RUNNER_RENDER_H
 #include <stdbool.h>
@@ -11,7 +11,7 @@
 /* What the renderer did with the last graphics task (R_PresentStats). */
 typedef struct {
     size_t items, fills, texrects, draws, passes;
-    size_t skipped_unsupported; /* draws that need the guest's own matrices or the frame's lights */
+    size_t skipped_unsupported; /* draws the renderer could not express */
     size_t skipped_missing;     /* draws, textures or materials that were not there or were refused */
 } RunnerRenderFrame;
 

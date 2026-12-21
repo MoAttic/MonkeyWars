@@ -14,13 +14,17 @@
 #include "n64c_guest_os.h"
 extern float g_controllerInputScale;
 extern unsigned UI_MenuInputSerial(void);
-extern int IN_ContRumbleLevel(int channel, float level);
 #include "TYPES.H"
 #include "n64c_guest_os.h"
+#include "input/in_pfs.h"
+#include "input/in_plugin.h"
+#include "sys/sys_public.h"
 
 /* 80263760_6.CPP */
 extern void Rumble_FreeAllPoolNodes(void *);
-extern void IN_ContConsumeButtons(int port, u16 buttons);
+
+/* The rumble motor runs for this long after each tick that asks for it, so a lost tick lets it stop by itself. */
+enum { CONTROL_RUMBLE_MILLISECONDS = 100 };
 
 void Control_UpdateControllerRumble(ControllerProfile *profile) {
     if (!profile->pakActive) return;
@@ -42,18 +46,20 @@ void Control_UpdateControllerRumble(ControllerProfile *profile) {
             profile->pakTimer -= g_controllerRumbleUpdateInterval;
         level = profile->pakAmount / g_controllerRumbleUpdateInterval;
     }
-    IN_ContRumbleLevel(profile->pak.channel, level);
+    /* The controller without a rumble motor answers MOTECH_ERR_UNSUPPORTED and a missing one NOT_FOUND:
+       a player without haptics is not a fault of the tick. */
+    const int status = IN_Rumble(profile->port, level > 1.0f ? 1.0f : level,
+                                 level > 0.0f ? CONTROL_RUMBLE_MILLISECONDS : 0u);
+    if (status != MOTECH_OK && status != MOTECH_ERR_UNSUPPORTED && status != MOTECH_ERR_NOT_FOUND) {
+        Sys_Log("rumble: the motor request was refused");
+    }
 }
 
 extern u8 g_controllerInputReady;
 
 extern s8 g_controllerPakFrontendState;
 
-extern OSMesgQueue g_controllerSiMessageQueue;
-
 extern void Rumble_InitPoolNodes(void *, void *, s32);
-
-extern s32 IN_MotorInit(void *, void *, s32);
 
 extern void Controller_DispatchControllerProfileChanges(void *controllerProfile);
 
@@ -66,10 +72,8 @@ void Control_ResetControllerPak(ControllerProfile *profile) {
     profile->pakAmount = 0;
     profile->pakTimer = 0;
     Rumble_InitPoolNodes(&profile->effectPool, profile->effectNodes, 3);
-    IN_MotorInit(&g_controllerSiMessageQueue, &profile->pak, profile->port);
-    IN_MotorStop((void *)&profile->pak);
-    IN_MotorStop((void *)&profile->pak);
-    profile->pakActive = IN_MotorInit(&g_controllerSiMessageQueue, &profile->pak, profile->port) == 0;
+    (void)IN_Rumble(profile->port, 0.0f, 0u); /* the motor stops */
+    profile->pakActive = IN_PfsMotorProbe(profile->port) == 0;
     g_controllerPakFrontendState = 2;
     Control_ReleasePakLock();
 }
@@ -148,9 +152,6 @@ void Control_CommitControllerInputs(void) {
         if (changed_context) Control_ClearInputSample(&g_combinedControllerProfile);
             x += p->previousStickX;
             y += p->previousStickY;
-            if (p->connected != 0) {
-                IN_ContConsumeButtons(i, (u16)p->buttons);
-            }
             frontendActive = Tsmos_IsFrontendActive();
             if (frontendActive != one) {
                 continue;

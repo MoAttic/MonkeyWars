@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The scenario runner's program side. The runner variant of the game (ragewars_runner) links cl_runner.c, which also is
- * the frame loop's rig (shim/boot/frame_rig.h); every other program links cl_runner_off.c, whose calls do nothing.
+/* The scenario runner's program side. Every program links cl_runner.c. Without a --runner option no scenario runs, no
+ * match is asked for and the rig calls of the frame loop (cl_runner_rig.h) do nothing. The same unit holds the one
+ * pending match request of the console commands (cl_runner_match.h).
  *
  *   ragewars_runner --runner <scenario> [--runner-report <file.json>] [--runner-floors <file>] --rom <rom>
  *                    --user-dir <dir> --offscreen --no-dialog

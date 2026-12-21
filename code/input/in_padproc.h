@@ -6,7 +6,7 @@
 #define IN_PADPROC_H
 #include <math.h>
 
-#include "in_binds.h"
+#include "in_ranges.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -48,7 +48,7 @@ static inline IN_PadTuning IN_PadprocDefaults(void)
 }
 
 /* Raw SDL axis units. Each row is linear in raw units on the scale where its factory setting is the raw value the shim
- * used before the settings existed (IN_DEADZONE_FACTORY_RAW and IN_BUTTON_THRESHOLD_FACTORY_RAW, in_binds.h), the
+ * used before the settings existed (IN_DEADZONE_FACTORY_RAW and IN_BUTTON_THRESHOLD_FACTORY_RAW, in_ranges.h), the
  * line IN_DeadzoneFromPercent draws, so the defaults keep those values and every other setting lies on the same
  * line. */
 static inline int IN_PadprocDeadRaw(int percent)

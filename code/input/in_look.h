@@ -17,7 +17,7 @@ extern "C" {
 /* The game clock advances 15 units a second. A look rate of one stick unit (IN_ModernInput.aim, sensitivity units) turns
  * 10/15 degree for each game clock unit, which is 10 degrees a second for each stick unit. Tuned. */
 #define IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT (10.0 / 15.0)
-/* The arena's full stick, in stick units (in_input.c STICK_MAX), and what one unit of it turned in the legacy view: 80 units
+/* The arena's full stick, in stick units (in_pad.h IN_STICK_MAX), and what one unit of it turned in the legacy view: 80 units
  * at 0.71619713 degrees is 57.2958 degrees, one radian, the pitch a full stick reaches. */
 #define NATIVE_LOOK_STICK_FULL 80.0f
 #define IN_LOOK_LEGACY_DEGREES_PER_STICK_UNIT 0.71619713f

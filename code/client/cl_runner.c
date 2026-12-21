@@ -1,19 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The scenario runner (cl_runner.h). Three threads meet here, each through its own seam:
- *   the game thread polls the pads (IN_ContSetInput) and asks for a match (Runner_*, PORT/RUNNER_MATCH.H);
- *   the window thread presents pictures and runs the frame loop's rig calls (frame_rig.h), which time every picture;
+ *   the game thread runs the script once per tick (RageRunner_Poll, which presses the scripted pads through the input
+ *   map) and asks for a match (Runner_*, PORT/RUNNER_MATCH.H);
+ *   the window thread presents pictures and runs the frame loop's rig calls (cl_runner_rig.h), which time every picture;
  *   the runner's state crosses between them in atomics, and the report is written on the window thread once the script
  *   ended, after the last picture of the measured window was counted. */
 #include "cl_runner.h"
 #include "cl_runner_catalog.h"
+#include "cl_runner_match.h"
 #include "cl_runner_script.h"
 #include "cl_runner_stats.h"
 #include "cl_runner_render.h"
 #include "cl_runner_rig.h"
-#include "input/in_cont.h"
+#include "input/in_script.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
-#include "os/n64c_host.h"
 #include <SDL3/SDL.h>
 #include <stdatomic.h>
 #include <stdio.h>
@@ -276,8 +277,6 @@ int RageRunner_Boot(int *argc, char ***argv)
         }
         else if (!strcmp(in[i], "--runner-floors") && value) run.floors_path = in[++i];
         else if (!strcmp(in[i], "--runner-speed") && value) run.speed = atoi(in[++i]);
-        else if (!strcmp(in[i], "--runner-virtual-clock") && value) n64c_frame_virtual_clock((unsigned)atoi(in[++i]));
-        else if (!strcmp(in[i], "--runner-hang") && value) n64c_crash_hang_set((unsigned)strtoul(in[++i], NULL, 10));
         else if (!strcmp(in[i], "--runner-steps") && value) steps_text = in[++i];
         else if (!strcmp(in[i], "--runner-bots") && value) seeds[RUNNER_SEED_BOTS] = in[++i], seeded = 1;
         else if (!strcmp(in[i], "--runner-arena") && value) seeds[RUNNER_SEED_ARENA] = in[++i], seeded = 1;
@@ -380,10 +379,13 @@ static void push_console_line(const char *line)
     fprintf(stderr, "runner: console line typed at poll %ld: %s\n", run.script.poll, line);
 }
 
-static void pad_input(int port, IN_PadState *pad, void *user)
+/**
+ * Once per simulation tick: runs the script against what the game shows and presses the scripted pads through the map.
+ */
+void RageRunner_Poll(void)
 {
-    (void)user;
-    if (port == 0) {
+    if (!run.scenario) return;
+    {
         RunnerView view = {RUNNER_OWNER_NONE, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0};
         const MenuPresentation shown = UI_MenuPresentation();
         view.owner = shown.owner;
@@ -436,28 +438,15 @@ static void pad_input(int port, IN_PadState *pad, void *user)
             memset(run.pads, 0, sizeof run.pads);
         }
     }
-    if (port < 0 || port >= RUNNER_PADS) return;
-    pad->button = run.pads[port].buttons;
-    pad->stick_x = run.pads[port].x;
-    pad->stick_y = run.pads[port].y;
-    pad->errno_ = 0;
-}
-
-static int pad_present(int port, void *user)
-{
-    (void)user;
-    return port >= 0 && port < RUNNER_PADS;
-}
-
-static void attach_pads(void)
-{
-    if (!run.scenario) return;
-    IN_ContSetPresence(pad_present, NULL);
-    IN_ContSetInput(pad_input, NULL);
+    for (int port = 0; port < RUNNER_PADS; ++port) {
+        const int status = IN_ScriptPad(port, run.pads[port].buttons, run.pads[port].x, run.pads[port].y);
+        if (status != 0) fprintf(stderr, "runner: the scripted pad of port %d was refused, status %d\n", port, status);
+    }
 }
 
 int Runner_TakeMatch(int owner, RunnerMatch *match)
 {
+    if (Runner_TakeConsoleMatch(owner, match)) return 1;
     if (!run.scenario || !run.script.match_requested) return 0;
     /* The idle demo starts from the main menu or Press Any Button; Quickmatch is a main menu choice. */
     const int ready = run.scenario->match.start == RUNNER_ATTRACT
@@ -487,6 +476,7 @@ int Runner_TakeRoundEnd(int kind)
 
 void Runner_NoteMatch(const RunnerMatch *seated)
 {
+    if (!run.scenario) return;
     run.seated = *seated;
     run.seated_known = 1;
     fprintf(stderr, "runner: match seated: %d humans, %d bots, level %d %s, characters %d %d %d %d, %d viewports, loadouts %d %d %d %d\n",
@@ -500,7 +490,7 @@ void Runner_NoteMatch(const RunnerMatch *seated)
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name)
 {
     static int last[8] = {-2, -2, -2, -2, -2, -2, -2, -2};
-    if (seat < 0 || seat >= 8 || last[seat] == selected) return;
+    if (!run.scenario || seat < 0 || seat >= 8 || last[seat] == selected) return;
     last[seat] = selected;
     fprintf(stderr, "runner: seat %d pinned to weapon %d (%.24s), has %d selected\n", seat, pinned, name ? name : "?",
             selected);
@@ -521,6 +511,7 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield)
 
 void Runner_NoteCheats(int matched, int flags)
 {
+    if (!run.scenario) return;
     run.cheats_matched = matched;
     run.cheat_flags = flags;
     run.cheats_known = 1;
@@ -686,33 +677,62 @@ static void write_report(void)
     if (fclose(f)) atomic_store(&run.status, 1);
 }
 
-int n64c_frame_rig_speed(u32 *speed)
+static RunnerFrameHost frame_host;
+
+/**
+ * Binds the frame owner's picture reader.
+ * @param host The reader table, copied. nullptr removes it.
+ */
+void RageRunner_BindFrame(const RunnerFrameHost *host)
 {
-    *speed = run.scenario ? (u32)run.speed : 1u;
-    return 1;
+    frame_host = host ? *host : (RunnerFrameHost){0};
 }
 
-void n64c_frame_rig_unlock(PresentationSettings *presentation)
+/**
+ * Reads the presented picture through the bound frame owner.
+ * @param width Width of the scaled picture.
+ * @param height Height of the scaled picture.
+ * @param quiet Nonzero to suppress the log line of a missing picture.
+ * @param shown Nonzero for the window's picture.
+ * @return The picture (caller frees), or nullptr when none was rendered or no frame owner is bound.
+ */
+static uint32_t *read_presented(uint32_t width, uint32_t height, int quiet, int shown)
+{
+    return frame_host.read_presented ? frame_host.read_presented(width, height, quiet, shown) : nullptr;
+}
+
+/**
+ * Gives the speed of the run.
+ * @return The simulation speed multiplier, 1 when no scenario runs.
+ */
+uint32_t RageRunner_Speed(void)
+{
+    return run.scenario ? (uint32_t)run.speed : 1u;
+}
+
+/**
+ * Forces the presentation of a measured run.
+ * @param presentation Edited in place when a scenario runs.
+ */
+void RageRunner_Unlock(RunnerPresentation *presentation)
 {
     if (!run.scenario) return;
     presentation->unlock = 1;
     presentation->vsync = 0;
-    presentation->cap_policy = UI_CAP_MAX;
-    presentation->cap_hz = 0;
-    attach_pads();
+    presentation->cap_max = 1;
 }
 
-void n64c_frame_rig_live_open(void)
+/** The window opened: the run clock starts. */
+void RageRunner_LiveOpen(void)
 {
     run.start_ns = SDL_GetTicksNS();
-    attach_pads();
 }
 
 /* The picture the window just showed, hashed (FNV-1a over the pixels read at the size of the pixel check), and checked
  * against the one before it when the pause menu is up. */
 static void note_presented_picture(int interpolated)
 {
-    uint32_t *picture = n64c_frame_read_presented(PIXEL_W, PIXEL_H, 1, 1);
+    uint32_t *picture = read_presented(PIXEL_W, PIXEL_H, 1, 1);
     if (!picture) return;
     unsigned long long hash = 1469598103934665603ull;
     for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
@@ -726,7 +746,7 @@ static void note_presented_picture(int interpolated)
             flicker ? " flicker" : "");
 }
 
-void n64c_frame_rig_picture(int interpolated)
+void RageRunner_Picture(int interpolated)
 {
     if (!run.scenario) return;
     if (run.present_file) note_presented_picture(interpolated);
@@ -748,7 +768,7 @@ void n64c_frame_rig_picture(int interpolated)
 }
 
 /* Before each frame: once the script ended, the report, then the window closes. */
-void n64c_frame_rig_interval(void)
+void RageRunner_Interval(void)
 {
     if (!run.scenario || !atomic_load(&run.ended) || atomic_exchange(&run.reported, 1)) return;
     write_report();
@@ -756,7 +776,7 @@ void n64c_frame_rig_interval(void)
     if (!SDL_PushEvent(&quit)) fprintf(stderr, "runner: cannot queue the quit: %s\n", SDL_GetError());
 }
 
-void n64c_frame_rig_live_close(void)
+void RageRunner_LiveClose(void)
 {
     if (run.scenario && !atomic_load(&run.reported)) {
         /* The game ended before the script did. */
@@ -769,12 +789,10 @@ void n64c_frame_rig_live_close(void)
     }
 }
 
-void n64c_frame_rig_view(int force) { (void)force; }
-int n64c_frame_rig_traces_cursor(void) { return 0; }
 /* The game's own picture of the frame, hashed (FNV-1a over the pixels read at PIXEL_W x PIXEL_H). */
 static void hash_game_picture(void)
 {
-    uint32_t *picture = n64c_frame_read_presented(PIXEL_W, PIXEL_H, 1, 0);
+    uint32_t *picture = read_presented(PIXEL_W, PIXEL_H, 1, 0);
     if (!picture) return;
     unsigned long long hash = 1469598103934665603ull;
     for (int i = 0; i < PIXEL_W * PIXEL_H; ++i) {
@@ -785,13 +803,11 @@ static void hash_game_picture(void)
     free(picture);
 }
 
-void n64c_frame_rig_unlock_check(int live)
+void RageRunner_UnlockCheck(int live)
 {
     if (live) __atomic_fetch_add(&run.game_frames, 1ull, __ATOMIC_RELAXED);
     if (live && run.hash_file) hash_game_picture();
 }
-void n64c_frame_rig_report(void) {}
-void n64c_frame_rig_flush(void) {}
 
 int RageRunner_Exit(int status)
 {

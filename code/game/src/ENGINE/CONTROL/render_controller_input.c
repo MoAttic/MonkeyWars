@@ -11,6 +11,9 @@
 #include "TYPES.H"
 #include "n64c_guest_os.h"
 #include "COMMON/CONTROLLER_READ_IMPORTS.H"
+#include "input/in_pad.h"
+#include "motech/engine.h"
+#include "sys/sys_engine.h"
 /* Reads the four controllers once per frame and folds them into the combined input record g_combinedControllerProfile.
  * State 0 starts a read through the message queue, converts the pads to the four per-player input
  * records (Control_UpdateControllerInput), ORs their button words into the combined record, adds the stick
@@ -19,9 +22,11 @@
 extern u8 g_controllerPakFrontendState;
 extern OSMesgQueue g_controllerSiMessageQueue;
 extern ContPad g_controllerPadData[4];
-extern void in_cont_get_query(void *);
-extern void IN_ContBusReset(void *, void *);
-extern s32 IN_ContRescan(void *, void *);
+
+/* The length of one game tick in seconds, for the mouse filter of the pad read. */
+static double Control_TickSeconds(void) {
+    return motech_engine_fixed_dt(Sys_Engine());
+}
 
 /* A pad is assigned to a player in a menu while the game runs, so the ports that answer change after the one status
  * request the cartridge makes at start. Read the status again and let each profile follow it, as the query state does,
@@ -30,7 +35,7 @@ extern s32 IN_ContRescan(void *, void *);
 static void Control_FollowPortPresence(void) {
     s32 i;
 
-    IN_ContRescan(0, g_controllerQueryStatus);
+    IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
     for (i = 0; i < 4; i++) {
         s32 mode = g_controllerProfiles[i].mode;
 
@@ -45,8 +50,7 @@ void Control_ReadControllerStates(void) {
 
     switch (g_controllerPakFrontendState) {
     case 0:
-        osRecvMesg(&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
-        in_cont_get_read_data(g_controllerPadData);
+        IN_PadReadAll(Control_TickSeconds(), (IN_ContPad *)g_controllerPadData);
         Control_FollowPortPresence();
         g_combinedControllerProfile.port = -1;
         g_combinedControllerProfile.connected = 0;
@@ -94,8 +98,7 @@ void Control_ReadControllerStates(void) {
         g_combinedControllerProfile.previousStickY = (s32)(g_combinedControllerProfile.previousStickY * scale);
         break;
     case 1:
-        osRecvMesg(&g_controllerSiMessageQueue, (OSMesg *)g_controllerSiMessageBuffer, 1);
-        in_cont_get_query(g_controllerQueryStatus);
+        IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
         for (i = 0; i < 4; i++) {
             Control_RefreshControllerConnection(&g_controllerProfiles[i]);
         }
@@ -103,24 +106,21 @@ void Control_ReadControllerStates(void) {
     case 2:
         break;
     case 3:
-        IN_ContBusReset(&g_controllerSiMessageQueue, g_controllerQueryStatus);
+        IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
         break;
     }
 }
 
 /* Polls the controller paks when they are enabled: after Rumble_RecycleFinishedEffectNodes it tries to take the pak lock
  * g_controllerReadMessageQueue without blocking and, holding it, refreshes the four pak entries through Control_UpdateControllerRumble and
- * advances the pak state (state 0 opens the pak through in_cont_start_query once Control_IsAnyControllerPakEnabled detects it,
- * otherwise closes it through in_cont_start_read_data; states 1 to 3 reset to 0 and close it), then releases the
- * lock. */
+ * advances the pak state (state 0 moves to state 1, the status query, once Control_IsAnyControllerPakEnabled detects a
+ * pak; states 1 to 3 reset to 0), then releases the lock. */
 
 extern u8 g_controllerInputReady;
 extern char g_controllerRumblePool;
 
 
 extern void Control_UpdateControllerRumble(ControllerProfile *);
-extern void in_cont_start_query(void *);
-extern void in_cont_start_read_data(void *);
 
 void Control_PollControllerPaks(void) {
     s32 locked;
@@ -140,16 +140,12 @@ void Control_PollControllerPaks(void) {
             case 0:
                 if (Control_IsAnyControllerPakEnabled() != 0) {
                     g_controllerPakFrontendState = 1;
-                    in_cont_start_query(&g_controllerSiMessageQueue);
-                } else {
-                    in_cont_start_read_data(&g_controllerSiMessageQueue);
                 }
                 break;
             case 1:
             case 2:
             case 3:
                 g_controllerPakFrontendState = 0;
-                in_cont_start_read_data(&g_controllerSiMessageQueue);
                 break;
             }
             g_controllerAudioThreadId = -1;

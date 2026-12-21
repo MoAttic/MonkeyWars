@@ -9,7 +9,6 @@
 #ifndef IN_CPAK_H
 #define IN_CPAK_H
 #include <stdint.h>
-#include "../../shim/n64c_os.h"
 #ifdef __cplusplus
 extern "C" {
 #endif

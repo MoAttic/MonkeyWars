@@ -1,44 +1,38 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The input test rig of the debug flavour (dbg_public.h): virtual gamepads a headless run plugs in and presses by input frame,
- * and a script that holds keyboard keys by guest controller poll. A build with RAGE_DEBUG_SWITCHES off links the empty
- * stand-ins (in_rig_off.c), so the input code is the same with or without a rig. */
-#ifndef IN_INPUT_RIG_H
-#define IN_INPUT_RIG_H
-#include <stdbool.h>
-#ifdef IN_INPUT_SDL3
-#include <SDL3/SDL_gamepad.h>
-#endif
+/**
+ * @module The input test rig: virtual gamepads a headless run plugs in and presses by input frame, and a script that
+ * holds keyboard keys by input frame.
+ *
+ * IN_VIRTUAL_PADS=N attaches N SDL virtual gamepads, so a headless run has one pad per player. IN_VPAD_SCRIPT=FILE
+ * presses their buttons: a line is "FRAME PLAYER BUTTON down|up" (BUTTON is an SDL gamepad button name such as a, b,
+ * start, dpup), applied when the input frame count reaches FRAME, or "FRAME PLAYER plug [xbox|ps5|switch]" and
+ * "FRAME PLAYER unplug" to hot plug the pad of that player. IN_KEY_SCRIPT=FILE holds keys: a line is
+ * "FRAME SCANCODE 1|0", an SDL scancode pressed or released when the frame count reaches FRAME.
+ */
+#ifndef IN_RIG_H
+#define IN_RIG_H
+
 #ifdef __cplusplus
 extern "C" {
 #endif
-/* The most lines a key script holds, so the most keys one call can press. */
-enum { IN_RIG_KEYS_MAX = 64 };
-/* Once as live input starts: IN_VIRTUAL_PADS=N attaches N SDL virtual gamepads, so a headless run (Xvfb) has one pad per
- * port, and IN_VPAD_SCRIPT=FILE presses their buttons. A line is "FRAME PORT BUTTON down|up" (BUTTON is an SDL gamepad
- * button name: a, b, start, dpup ...), applied when the input frame count reaches FRAME, or "FRAME PORT plug [xbox|ps5|switch]"
- * and "FRAME PORT unplug" to hot-plug that port's pad (the make a plug names gives the pad that make's name and USB ids). */
+
+/**
+ * Attaches the virtual pads and loads the scripts named by the environment. Run once as the plugin is built.
+ */
 void IN_RigStart(void);
-/* Once as live input stops: the virtual pads go. */
+
+/**
+ * Detaches the virtual pads and drops the scripts.
+ */
 void IN_RigStop(void);
-/* Once per input update: the script lines due at this input frame are applied. */
+
+/**
+ * Applies the script lines due at the next input frame. Run once per polled frame.
+ */
 void IN_RigTick(void);
-/* IN_KEY_SCRIPT=FILE, lines "POLL SCANCODE 1|0": the script holds or releases a keyboard key from guest controller poll POLL
- * on, so a movie run can hold a key the pad movie cannot carry. Answers -1 when no script is loaded. Else it sets held[code]
- * for each of the count keys the script holds now, stores in pressed (at most cap) the codes it pressed since the last call
- * and answers how many. has_focus is only logged. */
-int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, int cap);
-#ifdef IN_INPUT_SDL3
-/* The input log, IN_INPUT_LOG=1: one stderr line where the input code changes the ports present, opens a pad, drains its
- * queue, sees a pad button, steps the weapon wheel or moves the keyboard and mouse to a port. A change-only line prints once
- * per change. The input code calls them and decides nothing from the log. */
-void IN_RigLogPorts(const int *present, SDL_Gamepad *const *pads, int count);
-void IN_RigLogPadOpen(SDL_Gamepad *pad, const char *id, int port, int nintendo_confirm, unsigned aliased_triggers);
-void IN_RigLogDrain(int context, int focused);
-void IN_RigLogPadButton(unsigned which, int button, int context);
-void IN_RigLogWheel(int port, int key, int held, int mode);
-void IN_RigLogKeyboard(int port, int context, int focus, int scheme);
-#endif
+
 #ifdef __cplusplus
 }
 #endif
+
 #endif

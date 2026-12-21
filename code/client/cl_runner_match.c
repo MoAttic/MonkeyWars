@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The one pending match request of the console commands, and the match spec conversions.
+ */
+#include "cl_runner_match.h"
+
+#include <pthread.h>
+
+#include "cl_runner_catalog.h"
+
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static RunnerMatch pending;
+static bool waiting;
+
+/**
+ * Converts a match spec to the match request the game takes.
+ * @param match Receives the request.
+ * @param spec The spec.
+ */
+void Runner_MatchFromSpec(RunnerMatch *match, const Com_MatchSpec *spec)
+{
+    *match = (RunnerMatch){
+        .start = spec->players ? RUNNER_QUICKMATCH : RUNNER_ATTRACT,
+        .humans = spec->players,
+        .bots = spec->bots,
+        .level = spec->map,
+        .kind = spec->mode,
+        .minutes = spec->minutes,
+        .frag_limit = spec->frag_limit,
+        .tag_limit = spec->tag_limit,
+        .skill = spec->difficulty,
+        .viewports = spec->viewports,
+    };
+    for (int i = 0; i < RUNNER_SEATS; ++i) {
+        match->characters[i] = spec->characters[i];
+        match->loadouts[i] = spec->weapons[i];
+    }
+}
+
+/**
+ * Converts a match request back to a spec.
+ * @param spec Receives the spec.
+ * @param match The request.
+ */
+void Runner_MatchToSpec(Com_MatchSpec *spec, const RunnerMatch *match)
+{
+    *spec = (Com_MatchSpec){
+        .map = match->level,
+        .mode = match->kind,
+        .players = match->humans,
+        .bots = match->bots,
+        .difficulty = match->skill,
+        .minutes = match->minutes,
+        .frag_limit = match->frag_limit,
+        .tag_limit = match->tag_limit,
+        .viewports = match->viewports,
+    };
+    for (int i = 0; i < RUNNER_SEATS; ++i) {
+        spec->characters[i] = match->characters[i];
+        spec->weapons[i] = match->loadouts[i];
+    }
+}
+
+/**
+ * A console command asks for a match. The spec is validated and kept as the one pending request, replacing an older
+ * one that has not started. Any thread.
+ * @param spec The match.
+ * @param err Receives the reason of a refusal.
+ * @param err_size Size of err.
+ * @return True when the request is pending, false with the reason in err for an invalid spec.
+ */
+bool Runner_RequestMatch(const Com_MatchSpec *spec, char *err, size_t err_size)
+{
+    if (!Com_MatchSpecValidate(spec, err, err_size))
+        return false;
+    pthread_mutex_lock(&lock);
+    Runner_MatchFromSpec(&pending, spec);
+    waiting = true;
+    pthread_mutex_unlock(&lock);
+    return true;
+}
+
+/**
+ * Tests for a console request the frontend has not taken.
+ * @return True while a request waits.
+ */
+bool Runner_MatchPending(void)
+{
+    pthread_mutex_lock(&lock);
+    const bool result = waiting;
+    pthread_mutex_unlock(&lock);
+    return result;
+}
+
+/**
+ * Drops a waiting console request.
+ */
+void Runner_CancelMatch(void)
+{
+    pthread_mutex_lock(&lock);
+    waiting = false;
+    pthread_mutex_unlock(&lock);
+}
+
+/**
+ * The frontend's side of a console request: the idle demo starts from the main menu or Press Any Button, and a
+ * Quickmatch match from the main menu.
+ * @param owner The screen owner the frontend shows.
+ * @param match Receives the request when it starts from this owner.
+ * @return 1 once per request when it was taken, else 0.
+ */
+int Runner_TakeConsoleMatch(int owner, RunnerMatch *match)
+{
+    int taken = 0;
+    pthread_mutex_lock(&lock);
+    if (waiting) {
+        const bool ready = pending.start == RUNNER_ATTRACT
+                               ? owner == RUNNER_OWNER_MAIN_MENU || owner == RUNNER_OWNER_PRESS_ANY_BUTTON
+                               : owner == RUNNER_OWNER_MAIN_MENU;
+        if (ready) {
+            *match = pending;
+            waiting = false;
+            taken = 1;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    return taken;
+}

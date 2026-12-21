@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_look_host.h"
-#include "in_binds.h"
+#include "in_actions.h"
 #include "in_look_math.h"
+#include "in_ranges.h"
 #include <pthread.h>
 #include <stdio.h>
 
@@ -11,19 +12,19 @@ static struct {
     IN_ModernInput input;
     NativeMouseLook step;
     IN_LateLatch late;
-} look[NATIVE_PLAYERS];
+} look[IN_PLAYERS];
 /* The game thread alone reads and writes these. */
-static IN_TurnTrack turn_track[NATIVE_PLAYERS];
+static IN_TurnTrack turn_track[IN_PLAYERS];
 
 IN_TurnTrack *IN_TurnTracker(int player)
 {
-    return (unsigned)player < NATIVE_PLAYERS ? &turn_track[player] : NULL;
+    return (unsigned)player < IN_PLAYERS ? &turn_track[player] : NULL;
 }
 
 float IN_TurnSpringScaleNow(void)
 {
     float scale = 1.0f;
-    for (int i = 0; i < NATIVE_PLAYERS; i++) {
+    for (int i = 0; i < IN_PLAYERS; i++) {
         const float each = IN_TurnSpringScale(&turn_track[i]);
         if (each < scale) scale = each;
     }
@@ -33,7 +34,7 @@ float IN_TurnSpringScaleNow(void)
 IN_ModernInput IN_ModernInputRead(int player)
 {
     IN_ModernInput input = {0};
-    if ((unsigned)player < NATIVE_PLAYERS) {
+    if ((unsigned)player < IN_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         input = look[player].input;
         look[player].input.mouse = (NativeMouseLook){0};
@@ -47,7 +48,7 @@ IN_ModernInput IN_ModernInputRead(int player)
 
 void IN_LookDeferMouse(int player, NativeMouseLook mouse)
 {
-    if ((unsigned)player >= NATIVE_PLAYERS) return;
+    if ((unsigned)player >= IN_PLAYERS) return;
     pthread_mutex_lock(&look_lock);
     look[player].input.mouse.x += mouse.x;
     look[player].input.mouse.y += mouse.y;
@@ -57,7 +58,7 @@ void IN_LookDeferMouse(int player, NativeMouseLook mouse)
 NativeMouseLook IN_LookLateOffset(int player, double alpha)
 {
     NativeMouseLook offset = {0};
-    if ((unsigned)player < NATIVE_PLAYERS) {
+    if ((unsigned)player < IN_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         const IN_LateOffset shown = IN_LateLatchPicture(&look[player].late, alpha);
         pthread_mutex_unlock(&look_lock);
@@ -68,7 +69,7 @@ NativeMouseLook IN_LookLateOffset(int player, double alpha)
 
 int IN_LookLatePrimary(NativeMouseLook *offset, double alpha)
 {
-    for (int i = 0; i < NATIVE_PLAYERS; i++) {
+    for (int i = 0; i < IN_PLAYERS; i++) {
         const NativeMouseLook each = IN_LookLateOffset(i, alpha);
         if (each.x != 0.0 || each.y != 0.0) {
             *offset = each;
@@ -81,7 +82,7 @@ int IN_LookLatePrimary(NativeMouseLook *offset, double alpha)
 
 void IN_LookStage(int player, NativeMouseLook angles)
 {
-    if ((unsigned)player >= NATIVE_PLAYERS) return;
+    if ((unsigned)player >= IN_PLAYERS) return;
     pthread_mutex_lock(&look_lock);
     look[player].step = angles;
     pthread_mutex_unlock(&look_lock);
@@ -90,7 +91,7 @@ void IN_LookStage(int player, NativeMouseLook angles)
 NativeMouseLook IN_LookTakeStep(int player)
 {
     NativeMouseLook step = {0};
-    if ((unsigned)player < NATIVE_PLAYERS) {
+    if ((unsigned)player < IN_PLAYERS) {
         pthread_mutex_lock(&look_lock);
         step = look[player].step;
         look[player].step = (NativeMouseLook){0};
@@ -115,7 +116,7 @@ void IN_LookClear(int player)
 
 int IN_LookScheme(int player, int scheme)
 {
-    if (player < 0 || player >= NATIVE_PLAYERS || scheme < 0 || scheme >= IN_SCHEMES) {
+    if (player < 0 || player >= IN_PLAYERS || scheme < 0 || scheme >= IN_SCHEMES) {
         fprintf(stderr, "in_look: scheme %d for player %d refused\n", scheme, player);
         return 0;
     }

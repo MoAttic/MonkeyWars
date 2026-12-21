@@ -1,0 +1,456 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The one SDL gamepad owner and the translation of SDL events into MoTechInputEvent.
+ */
+#include "in_sdl.h"
+
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_init.h>
+#include <SDL3/SDL_keyboard.h>
+#include <math.h>
+#include <stdatomic.h>
+#include <string.h>
+
+#include "in_actions.h"
+#include "in_keymap.h"
+#include "in_log.h"
+#include "in_pad.h"
+#include "in_plugin.h"
+#include "in_tune.h"
+#include "motech/engine.h"
+#include "sys/sys_engine.h"
+
+enum { RING_SIZE = 1024, HELD_MAX = 128, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16 };
+
+typedef struct Pad {
+    SDL_Gamepad *pad;
+    SDL_JoystickID id;
+    bool half[IN_PAD_HALF_AXES];
+} Pad;
+
+typedef struct Held {
+    uint32_t device;
+    uint32_t code;
+} Held;
+
+static Pad pads[IN_PLAYERS];
+static MoTechInputEvent ring[RING_SIZE];
+static _Atomic size_t ring_head;
+static _Atomic size_t ring_tail;
+static _Atomic unsigned dropped;
+static Held held[HELD_MAX];
+static size_t held_count;
+
+/**
+ * Queues one event, dropping it and counting the drop when the ring is full.
+ * @param event The event.
+ * @return MOTECH_OK, or MOTECH_ERR_FULL.
+ */
+static int queue(const MoTechInputEvent *event)
+{
+    const size_t head = atomic_load_explicit(&ring_head, memory_order_relaxed);
+    const size_t next = (head + 1) % RING_SIZE;
+    if (next == atomic_load_explicit(&ring_tail, memory_order_acquire)) {
+        atomic_fetch_add(&dropped, 1);
+        return MOTECH_ERR_FULL;
+    }
+    ring[head] = *event;
+    atomic_store_explicit(&ring_head, next, memory_order_release);
+    return MOTECH_OK;
+}
+
+/**
+ * Records a button as held or released.
+ * @param device Device of the button.
+ * @param code Code of the button.
+ * @param down True for a press.
+ */
+static void track(uint32_t device, uint32_t code, bool down)
+{
+    for (size_t i = 0; i < held_count; ++i) {
+        if (held[i].device == device && held[i].code == code) {
+            if (!down)
+                held[i] = held[--held_count];
+            return;
+        }
+    }
+    if (down && held_count < HELD_MAX)
+        held[held_count++] = (Held){device, code};
+}
+
+/**
+ * Queues one button event and tracks it.
+ * @param device Device of the button.
+ * @param code Code of the button.
+ * @param down True for a press.
+ */
+static void emit_button(uint32_t device, uint32_t code, bool down)
+{
+    const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON, .device = device, .code = code, .value = down ? 1.0f : 0.0f};
+    track(device, code, down);
+    (void)queue(&event);
+}
+
+/**
+ * Queues the events of one gamepad button, for its player and for the shared menu owner.
+ * @param player Zero based player.
+ * @param index Pad key number.
+ * @param down True for a press.
+ */
+static void emit_pad(int player, int index, bool down)
+{
+    emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(player, index), down);
+    emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_OWNER, index), down);
+}
+
+/**
+ * Maps an SDL gamepad button to the pad key number the config names.
+ * @param button SDL button.
+ * @return The key number, or -1 for a button the config cannot name.
+ */
+static int pad_index(SDL_GamepadButton button)
+{
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: return 0;
+    case SDL_GAMEPAD_BUTTON_EAST: return 1;
+    case SDL_GAMEPAD_BUTTON_WEST: return 2;
+    case SDL_GAMEPAD_BUTTON_NORTH: return 3;
+    case SDL_GAMEPAD_BUTTON_BACK: return 4;
+    case SDL_GAMEPAD_BUTTON_START: return 5;
+    case SDL_GAMEPAD_BUTTON_LEFT_STICK: return 6;
+    case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return 7;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return 8;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return 9;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return 10;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return 11;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return 12;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return 13;
+    case SDL_GAMEPAD_BUTTON_GUIDE: return 14;
+    case SDL_GAMEPAD_BUTTON_MISC1: return 15;
+    default: return -1;
+    }
+}
+
+/**
+ * Finds the player slot of an SDL joystick id.
+ * @param id The id.
+ * @return The slot, or -1.
+ */
+static int slot_of(SDL_JoystickID id)
+{
+    for (int i = 0; i < IN_PLAYERS; ++i)
+        if (pads[i].pad && pads[i].id == id)
+            return i;
+    return -1;
+}
+
+/**
+ * Opens a pad in the first free slot.
+ * @param id The SDL joystick id.
+ * @return True when the pad was opened.
+ */
+static bool open_pad(SDL_JoystickID id)
+{
+    if (slot_of(id) >= 0)
+        return false;
+    for (int i = 0; i < IN_PLAYERS; ++i) {
+        if (pads[i].pad)
+            continue;
+        SDL_Gamepad *pad = SDL_OpenGamepad(id);
+        if (!pad) {
+            IN_Log(MOTECH_LOG_ERROR, "cannot open the gamepad %u: %s", (unsigned)id, SDL_GetError());
+            return false;
+        }
+        pads[i] = (Pad){.pad = pad, .id = id};
+        SDL_SetGamepadPlayerIndex(pad, i);
+        IN_Log(MOTECH_LOG_INFO, "player %d plays on %s", i + 1, SDL_GetGamepadName(pad));
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Releases every held button of a player and closes the pad.
+ * @param slot The player slot.
+ */
+static void close_pad(int slot)
+{
+    for (size_t i = 0; i < held_count;) {
+        const uint32_t owner = (held[i].code >> 8) & 0xFFu;
+        if (held[i].device == MOTECH_DEVICE_GAMEPAD && (owner == (uint32_t)slot || owner == IN_PAD_MENU_OWNER))
+            emit_button(MOTECH_DEVICE_GAMEPAD, held[i].code, false);
+        else
+            ++i;
+    }
+    SDL_CloseGamepad(pads[slot].pad);
+    pads[slot] = (Pad){0};
+}
+
+/**
+ * Raises or drops one derived half axis button with a hysteresis of a tenth.
+ * @param slot Player slot.
+ * @param index Pad key number of the half axis, 16 to 25.
+ * @param level Axis magnitude in the direction of the half, 0 to 1.
+ * @param threshold Level at which the button goes down.
+ */
+static void half_axis(int slot, int index, float level, float threshold)
+{
+    bool *down = &pads[slot].half[index - HALF_BASE];
+    if (!*down && level >= threshold) {
+        *down = true;
+        emit_pad(slot, index, true);
+    } else if (*down && level < threshold - 0.1f) {
+        *down = false;
+        emit_pad(slot, index, false);
+    }
+}
+
+/**
+ * Translates one gamepad axis event.
+ * @param slot Player slot.
+ * @param axis SDL axis number.
+ * @param raw Raw axis value.
+ */
+static void gamepad_axis(int slot, int axis, int16_t raw)
+{
+    const float value = raw < 0 ? (float)raw / 32768.0f : (float)raw / 32767.0f;
+    const MoTechInputEvent event = {.type = MOTECH_INPUT_AXIS,
+                                    .device = MOTECH_DEVICE_GAMEPAD,
+                                    .code = IN_CODE_PAD(slot, IN_PAD_ANALOG_BASE + axis),
+                                    .value = value};
+    (void)queue(&event);
+    if (axis < STICK_AXES) {
+        const float stick = (float)IN_BUTTON_THRESHOLD_FACTORY_RAW / 32767.0f;
+        half_axis(slot, HALF_BASE + axis * 2, value < 0 ? -value : 0.0f, stick);
+        half_axis(slot, HALF_BASE + axis * 2 + 1, value > 0 ? value : 0.0f, stick);
+    } else if (axis < TRIGGER_FIRST + 2) {
+        half_axis(slot, HALF_BASE + 8 + (axis - TRIGGER_FIRST), value, (float)IN_TuneGet(IN_TUNE_TRIGGER_THRESHOLD) / 100.0f);
+    }
+}
+
+/**
+ * Gives the console of the engine.
+ * @return The console, or nullptr before the engine exists.
+ */
+static MoTechConsole *console(void)
+{
+    MoTechEngine *engine = Sys_Engine();
+    return engine ? motech_engine_console(engine) : nullptr;
+}
+
+/**
+ * Translates one SDL event and queues the input events it makes.
+ * @param event The event as SDL delivered it.
+ */
+void IN_SdlEvent(const SDL_Event *event)
+{
+    switch (event->type) {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_KEY_UP: {
+        if (event->key.repeat)
+            return;
+        const uint32_t code = IN_KeymapKeyCode((int)event->key.scancode);
+        if (code)
+            emit_button(MOTECH_DEVICE_KEYBOARD, code, event->key.down);
+        if (event->key.down && event->key.scancode >= SDL_SCANCODE_1 && event->key.scancode <= SDL_SCANCODE_0)
+            IN_PadNumberKey(event->key.scancode - SDL_SCANCODE_1 + 1);
+        return;
+    }
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP: {
+        const uint32_t code = IN_KeymapMouseCode(event->button.button);
+        if (code)
+            emit_button(MOTECH_DEVICE_MOUSE, code, event->button.down);
+        return;
+    }
+    case SDL_EVENT_MOUSE_MOTION: {
+        const MoTechInputEvent motion = {.type = MOTECH_INPUT_MOTION, .device = MOTECH_DEVICE_MOUSE, .dx = event->motion.xrel, .dy = event->motion.yrel};
+        (void)queue(&motion);
+        return;
+    }
+    case SDL_EVENT_MOUSE_WHEEL: {
+        const uint32_t code = event->wheel.y > 0 ? IN_CODE_WHEEL_UP : IN_CODE_WHEEL_DOWN;
+        const int notches = (int)lroundf(fabsf(event->wheel.y));
+        for (int i = 0; i < notches; ++i) {
+            emit_button(MOTECH_DEVICE_MOUSE, code, true);
+            emit_button(MOTECH_DEVICE_MOUSE, code, false);
+        }
+        return;
+    }
+    case SDL_EVENT_TEXT_INPUT: {
+        MoTechConsole *c = console();
+        if (c && motech_console_is_open(c))
+            motech_console_input_text(c, event->text.text);
+        return;
+    }
+    case SDL_EVENT_GAMEPAD_ADDED:
+        (void)open_pad(event->gdevice.which);
+        return;
+    case SDL_EVENT_GAMEPAD_REMOVED: {
+        const int slot = slot_of(event->gdevice.which);
+        if (slot >= 0)
+            close_pad(slot);
+        return;
+    }
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+        const int slot = slot_of(event->gbutton.which);
+        const int index = pad_index((SDL_GamepadButton)event->gbutton.button);
+        if (slot >= 0 && index >= 0)
+            emit_pad(slot, index, event->gbutton.down);
+        return;
+    }
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        const int slot = slot_of(event->gaxis.which);
+        if (slot >= 0)
+            gamepad_axis(slot, event->gaxis.axis, event->gaxis.value);
+        return;
+    }
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+        for (size_t i = 0; i < held_count;)
+            emit_button(held[i].device, held[i].code, false);
+        return;
+    default:
+        return;
+    }
+}
+
+/**
+ * Queues one event made by the plugin, such as a scripted press of the scenario runner.
+ * @param event The event to queue.
+ * @return MOTECH_OK, or MOTECH_ERR_FULL when the ring is full.
+ */
+int IN_SdlPush(const MoTechInputEvent *event)
+{
+    if (event->type == MOTECH_INPUT_BUTTON)
+        track(event->device, event->code, event->value != 0.0f);
+    return queue(event);
+}
+
+/**
+ * Takes the oldest queued event.
+ * @param out Receives the event.
+ * @return 1 when an event was written, 0 when the ring is empty.
+ */
+int IN_SdlPop(MoTechInputEvent *out)
+{
+    const size_t tail = atomic_load_explicit(&ring_tail, memory_order_relaxed);
+    if (tail == atomic_load_explicit(&ring_head, memory_order_acquire))
+        return 0;
+    *out = ring[tail];
+    atomic_store_explicit(&ring_tail, (tail + 1) % RING_SIZE, memory_order_release);
+    return 1;
+}
+
+/**
+ * Lists a release event for every button that is held down.
+ * @param out Receives up to capacity events.
+ * @param capacity Size of out.
+ * @return The number of events written.
+ */
+size_t IN_SdlHeld(MoTechInputEvent *out, size_t capacity)
+{
+    size_t count = 0;
+    for (size_t i = 0; i < held_count && count < capacity; ++i)
+        out[count++] = (MoTechInputEvent){.type = MOTECH_INPUT_BUTTON, .device = held[i].device, .code = held[i].code};
+    return count;
+}
+
+/**
+ * Counts the events dropped because the ring was full.
+ * @return The number dropped since start.
+ */
+unsigned IN_SdlDropped(void)
+{
+    return atomic_load(&dropped);
+}
+
+/**
+ * Opens every connected gamepad that no slot holds yet.
+ * @return The number of pads opened.
+ */
+int IN_SdlScan(void)
+{
+    if (!SDL_WasInit(SDL_INIT_GAMEPAD))
+        return 0;
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (!ids) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
+        return 0;
+    }
+    int opened = 0;
+    for (int i = 0; i < count; ++i)
+        opened += open_pad(ids[i]);
+    SDL_free(ids);
+    return opened;
+}
+
+/**
+ * Tests a player slot for a connected gamepad.
+ * @param player Zero based player.
+ * @return True when a pad is open in the slot.
+ */
+bool IN_SdlPadConnected(int player)
+{
+    return player >= 0 && player < IN_PLAYERS && pads[player].pad && SDL_GamepadConnected(pads[player].pad);
+}
+
+/**
+ * Tests a player slot for a rumble motor.
+ * @param player Zero based player.
+ * @return True when the pad of the slot reports a rumble motor.
+ */
+bool IN_SdlRumblePresent(int player)
+{
+    return IN_SdlPadConnected(player) &&
+           SDL_GetBooleanProperty(SDL_GetGamepadProperties(pads[player].pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
+}
+
+/**
+ * Names the pad of a player slot.
+ * @param player Zero based player.
+ * @return The name SDL gives the pad, or nullptr for an empty slot.
+ */
+const char *IN_SdlPadName(int player)
+{
+    return player >= 0 && player < IN_PLAYERS && pads[player].pad ? SDL_GetGamepadName(pads[player].pad) : nullptr;
+}
+
+/**
+ * Starts or stops rumble on the pad of a player slot.
+ * @param player Zero based player.
+ * @param strength 0.0 to 1.0, 0 stops the motor.
+ * @param milliseconds Duration.
+ * @return MOTECH_OK, or a negative MoTechStatus.
+ */
+int IN_SdlRumble(int player, float strength, uint32_t milliseconds)
+{
+    if (player < 0 || player >= IN_PLAYERS || !(strength >= 0.0f && strength <= 1.0f))
+        return MOTECH_ERR_INVALID;
+    if (!IN_SdlPadConnected(player))
+        return MOTECH_ERR_NOT_FOUND;
+    if (!IN_SdlRumblePresent(player))
+        return MOTECH_ERR_UNSUPPORTED;
+    if (strength > 0.0f && !IN_TuneGet(IN_TUNE_VIBRATION))
+        return MOTECH_OK;
+    const float scaled = strength * (float)IN_TuneGet(IN_TUNE_VIBRATION_STRENGTH) / 100.0f;
+    const uint16_t motor = (uint16_t)(scaled * 65535.0f);
+    if (!SDL_RumbleGamepad(pads[player].pad, motor, motor, milliseconds)) {
+        IN_Log(MOTECH_LOG_ERROR, "rumble on player %d failed: %s", player + 1, SDL_GetError());
+        return MOTECH_ERR_IO;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Closes every pad and empties the ring.
+ */
+void IN_SdlShutdown(void)
+{
+    for (int i = 0; i < IN_PLAYERS; ++i)
+        if (pads[i].pad)
+            close_pad(i);
+    held_count = 0;
+    atomic_store(&ring_tail, atomic_load(&ring_head));
+}

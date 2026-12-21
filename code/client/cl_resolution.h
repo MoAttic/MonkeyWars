@@ -1,9 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef CL_RESOLUTION_H
 #define CL_RESOLUTION_H
-#include "qcommon/com_public.h"
+#include <stddef.h>
+
+#include "motech/engine.h"
 
 #define CL_ASPECT_RATIO "r_aspectRatio"
+
+enum { CL_RESOLUTION_MESSAGE = 256 };
 
 typedef struct {
     int width, height;
@@ -18,16 +22,19 @@ typedef struct {
 typedef bool (*CL_ResolutionApplyFn)(void *context, const CL_Resolution *requested,
                                      CL_Resolution *effective, char *error, size_t capacity);
 typedef struct {
-    Com_Context *common;
+    MoTechCvarRegistry *cvars;
+    MoTechConsole *console;
+    MoTechConfig *config;
     CL_Resolution working;
     bool working_valid; /* False before startup confirmation or after failed restoration. */
     CL_ResolutionApplyFn apply;
     void *context;
-    char error[COM_COMMAND_TEXT]; /* Visible reason for the existing menu on a refused request. */
+    char error[CL_RESOLUTION_MESSAGE]; /* Visible reason for the existing menu on a refused request. */
 } CL_ResolutionSettings;
 
-/* Register before executing startup configs; keep settings alive for the runtime command. */
-bool CL_ResolutionInit(CL_ResolutionSettings *settings, Com_Context *common,
+/* Register before config.cfg runs; keep settings alive for the runtime command. The cvars, the console and the config
+ * come from the engine. The apply callback of the window owner is mandatory: without it every request is refused. */
+bool CL_ResolutionInit(CL_ResolutionSettings *settings, MoTechEngine *engine,
                        CL_ResolutionApplyFn apply, void *context);
 /* Read validated startup values without touching a window that has not been created yet. */
 bool CL_ResolutionRead(CL_ResolutionSettings *settings, CL_Resolution *requested);
@@ -36,15 +43,11 @@ bool CL_ResolutionRead(CL_ResolutionSettings *settings, CL_Resolution *requested
 bool CL_ResolutionConfirm(CL_ResolutionSettings *settings, const CL_Resolution *effective);
 /* For the cvar owner's pre-set validation hook. Unrelated cvars are accepted. */
 bool CL_ResolutionValidate(const char *name, const char *value);
-/* Native adapter for Init: one n64c_display_apply call, with effective readback.
- * No nested settings/menu callback; invoke only on the window owner thread. */
-bool CL_ResolutionNativeApply(void *context, const CL_Resolution *requested,
-                              CL_Resolution *effective, char *error, size_t capacity);
-/* Menu and vid_apply share apply + atomic Com_WriteConfig(COM_CONFIG).
+/* Menu and vid_apply share apply + motech_config_save of config.cfg.
  * NULL reads archived cvars. Success archives actual drawable dimensions/scale;
  * failure restores the confirmed display and preferences. A failed restoration
  * invalidates working state and visibly refuses further transactions; preferences
  * retain the last confirmed values even when the display cannot be restored.
- * Native apply and Sys_WriteFile must preserve their prior state on false. */
+ * The apply callback must preserve its prior state on false. */
 bool CL_ResolutionApply(CL_ResolutionSettings *settings, const CL_Resolution *requested);
 #endif

@@ -1,9 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Keyboard behavior of the Control Options design, section 6: walk mode and speed, and the weapon wheel key
  * (hold, toggle or off, select on release or click). Pure C, no SDL, so the state machines are unit tested on
- * their own. in_input.c feeds them one sample per update and acts on what they return. The tuning struct has
- * the same fields and ranges as NativeKeyboardSettings in the settings store (in_controls.h), which the host
- * copies in through IN_KeyboardSource. */
+ * their own. in_pad.c feeds them one sample per update and acts on what they return. The tuning struct has
+ * the fields and ranges of the in_walk and in_wheel cvars (in_tune.c). */
 #ifndef IN_KEYBOARD_H
 #define IN_KEYBOARD_H
 #ifdef __cplusplus

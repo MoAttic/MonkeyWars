@@ -1,10 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Every range a setting may take, and every count of choices, named once. The tuning cvars (in_binds.c), the controls
- * store (in_controls.c), the settings file (com_config.c), the entry's request check (game_entry.c) and
- * the cvar validators (com_config_cvars.h) all take their limits from here, and the menu rows take theirs from
- * the controls store (IN_ControlsRange), so a range changes in one place and every reader follows it. */
+/**
+ * @module Every range an input setting may take, and every count of choices, named once.
+ *
+ * The tuning cvars (in_tune.c) and the menu rows take their limits from here, so a range changes in one place and
+ * every reader follows it.
+ */
 #ifndef IN_RANGES_H
 #define IN_RANGES_H
+
+/* Raw SDL axis units. The factory stick dead zone and the value past which a pad axis counts as a pressed button. */
+enum { IN_DEADZONE_FACTORY_RAW = 8000, IN_BUTTON_THRESHOLD_FACTORY_RAW = 16000 };
+
+/* The control schemes a player plays, by number: 0 NORMAL, 1 ARCADE, 2 PC. */
+enum { IN_SCHEMES = 3 };
 
 enum {
     IN_RANGE_SWITCH_MAX = 1,       /* an on and off setting is 0 or 1 */

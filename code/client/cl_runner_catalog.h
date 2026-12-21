@@ -78,7 +78,7 @@ enum {
 
 enum { RUNNER_MEASURE_NEUTRAL = 0, RUNNER_MEASURE_COMBAT = 1, RUNNER_MEASURE_TAP = 2, RUNNER_TAP_POLLS = 16 };
 
-/* legacy pad buttons, as IN_PadState.button holds them. */
+/* The cartridge pad word bits, as IN_PadFrame.buttons holds them (input/in_pad.h). */
 enum {
     RUNNER_A = 0x8000, RUNNER_B = 0x4000, RUNNER_Z = 0x2000, RUNNER_START = 0x1000,
     RUNNER_DU = 0x0800, RUNNER_DD = 0x0400, RUNNER_DL = 0x0200, RUNNER_DR = 0x0100,

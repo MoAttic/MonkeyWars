@@ -21,20 +21,12 @@ s32 Note_ReadNoteInfo(s32, s32, s32 *, u8 *, u8 *, s32 *, u8 *, u8 *);
 s32 XPlus_StringLength(u8 *);
 s32 Note_ReadNoteData(s32, s32, void *, s32);
 u32 Note_Crc32(u8 *, u32, u32);
-s32 Note_RewriteNoteData(s32, s32, s32, void *);
 s32 Note_ContainsInvalidNameByte(u8 *, s32);
 u8 *XPlus_CopyString(u8 *, u8 *);
 void *Menu_OpenDialog(struct MenuCreationOwnerView *, struct Dialog *, intptr_t, intptr_t, intptr_t);
 s32 Snapshot_CheckStatusPrompt(void *, s32, s32);
 static __inline__ s32 pak_note_has_game_id(u8 *company, u8 *code) { if ((XPlus_StringLength(code) == 4) && (XPlus_StringLength(company) == 2) && (XPlus_CompareStrings(code, rw_pak_game_code(&g_playerViewRenderContext.game)) == 0) && (XPlus_CompareStrings(company, rw_pak_company(&g_playerViewRenderContext.game)) == 0)) return 1; return 0; }
 static __inline__ s32 pak_block_has_size(u8 *data,s32 expected) { return *(s32 *)data==expected; }
-/* The controller record read in host order from a note the port wrote before it kept the cartridge's order is written
- * back once in that order. The record stays in host order afterwards. */
-static void pak_rewrite_control_record(s32 channel, s32 noteIndex) {
-    in_pakfmt_control_encode((u8 *)&g_pakControllerRecord);
-    Note_RewriteNoteData(channel, noteIndex, 24, &g_pakControllerRecord);
-    in_pakfmt_control_decode((u8 *)&g_pakControllerRecord);
-}
 /* Load a Controller Pak note, validate its profile or save-block
  * checksum, and open the corresponding selection or error dialog. */
 s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
@@ -108,7 +100,6 @@ s32 Snapshot_SelectNote(s32 *selection, Shared_PakMenu *menu) {
                     profileMatches=0;
                     goto profile_failed;
                 }
-                if (pakFormat == IN_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
                     *rw_pak_loaded_profile() =g_pakControllerRecord;
                     g_controllerPakOverwriteNoteIndex=noteIndex;
                     Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_selected_profile_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), ((intptr_t)((uintptr_t)(menu->dialogData))));
@@ -209,7 +200,6 @@ profile_failed:
                     readError=1;
                     goto done;
                 }
-                if (pakFormat == IN_PAKFMT_LEGACY) pak_rewrite_control_record(channel, noteIndex);
                     *rw_pak_loaded_profile() =g_pakControllerRecord;
                     Menu_OpenDialog(&g_playerViewRenderContext.dialogOwner, rw_pak_loaded_profile_dialog(), ((intptr_t)((uintptr_t)(menu->player))), ((intptr_t)((uintptr_t)(menu->slot))), 0);
 #line 192

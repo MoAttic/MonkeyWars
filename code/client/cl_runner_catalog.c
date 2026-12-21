@@ -31,7 +31,7 @@ int runner_demo_character(int index)
     return Com_MatchDemoCharacter(index);
 }
 
-/* The spec and match conversion is match_bridge.h's (NativeMatch_FromSpec), shared with the console loader. */
+/* The spec and match conversion is cl_runner.h's (Runner_MatchFromSpec), shared with the console request. */
 
 /* Every demo the cartridge can draw, by bot count then by its level list. */
 static const RunnerDemo demos[] = {

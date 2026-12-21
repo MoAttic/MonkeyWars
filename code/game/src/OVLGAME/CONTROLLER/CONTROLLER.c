@@ -18,22 +18,20 @@
 #include "COMMON/PAKQUEUESTATE.H"
 #include "COMMON/THREAD_IDENTIFIER_VIEW.H"
 #include "n64c_guest_os.h"
+#include "input/in_pad.h"
 
-/* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, osCreateMesgQueue, osSetEventMesg_Controller, in_cont_init, osGetThreadId and osSendMesg_Mutex, then for slots 3 down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
+/* Resets the controller and profile state for a new session: reinitialises the input buffers and stream through Rumble_InitPoolNodes_Controller, osCreateMesgQueue, IN_PadStatusAll, IN_PadPresence, osGetThreadId and osSendMesg_Mutex, then for slots 3 down to 0 clears the slot's three state words, refreshes its pad through Control_DisableControllerPakDe and counts the profiles Ovlgame_ResetControllerProfile accepts in g_connectedControllerProfileCount, remembering the lowest accepted slot in g_firstConnectedControllerPort; finally checks the profile just below slot 0 with mode 4, marks the session reset and returns the remembered slot. */
 
 
 extern char g_controllerRumblePool;
 #define g_controllerRumblePool STORAGE_VIEW(g_controllerRumblePool, char [])
 extern signed char g_controllerPakFrontendState;
-extern OSMesgQueue g_controllerSiMessageQueue;
 
 
 
 extern u8 g_controllerInputReady;
 
 extern void Rumble_InitPoolNodes(char *, char *, s32);
-extern void osSetEventMesg(s32, OSMesgQueue *, s32);
-extern void in_cont_init(char *, char *, char *);
 extern void Control_DisableControllerPak(s32);
 
 extern ControllerProfile g_combinedControllerProfile;
@@ -43,10 +41,9 @@ s16 Ovlgame_InitializeControllerSession(void) {
 
     Rumble_InitPoolNodes(g_controllerRumblePool, g_controllerRumbleNodes, 8);
     g_controllerPakFrontendState = 2;
-    osCreateMesgQueue(&g_controllerSiMessageQueue, g_controllerSiMessageBuffer, 1);
     osCreateMesgQueue(&g_controllerReadMessageQueue, g_controllerAccessMessages, 1);
-    osSetEventMesg(5, &g_controllerSiMessageQueue, 1);
-    in_cont_init(&g_controllerSiMessageQueue, g_controllerPresenceBits, g_controllerQueryStatus);
+    IN_PadStatusAll((IN_ContStatus *)g_controllerQueryStatus);
+    g_controllerPresenceBits[0] = IN_PadPresence();
     osGetThreadId(0);
     g_controllerAudioThreadId = -1;
     osSendMesg(&g_controllerReadMessageQueue, 0, 1);

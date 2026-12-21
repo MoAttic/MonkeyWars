@@ -24,8 +24,8 @@ int Runner_TakeRoundEnd(int kind);
 void Runner_NoteStageOpponent(int kind, int control_mode, int shield);
 
 /* The scenario runner (code/client/cl_runner) asks the game for a match
- * through these calls, and the game answers them at the points where the cartridge itself starts one. The runner
- * variant of the program links runner.c; every other program links runner_off.c, whose calls answer 0, so a shipped
+ * through these calls, and the game answers them at the points where the cartridge itself starts one. Every program
+ * links cl_runner.c, whose calls answer 0 while no scenario runs and no console command asked for a match, so a shipped
  * game never starts a match the player did not ask for. Plain ints only:
  * the game's units and the host's read the same struct. */
 
@@ -85,11 +85,9 @@ void Random_NoteRunnerWeapon(const void *record, int selected, const char *name)
 void Runner_NoteWeapon(int seat, int pinned, int selected, const char *name);
 
 /* The frontend (Tsmos_UpdateFrontend) asks once per frame while the screen owner is one an idle attract demo may start
- * from. Answers 1 once per request with the match to start and fills *match. */
+ * from. Answers 1 once per request with the match to start and fills *match. The request is a scenario step or a
+ * console command (Runner_RequestMatch in code/client/cl_runner.h): one queue serves both. */
 int Runner_TakeMatch(int owner, RunnerMatch *match);
-/* The console's loader (code/client/cl_match_bridge.c, in every program): the frontend asks beside Runner_TakeMatch.
- * Answers 1 once per request a console command made (map, demo) when the owner can start it, and fills *match. */
-int CL_Console_TakeMatch(int owner, RunnerMatch *match);
 /* Answers 1 once per request: the frontend then enters every cartridge cheat code through Encoded_ApplyCheatCode. */
 int Runner_TakeCheats(void);
 /* The game tells the runner what it did: the match it seated (characters as seated, after any random pick), and the

@@ -1,35 +1,97 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef IN_BINDING_MENU_H
-#define IN_BINDING_MENU_H
-#include "client/in_bindings.h"
+/**
+ * @module The Game Bindings editor over the config binds.
+ *
+ * Every edit changes a bind of the engine config and saves config.cfg. The input map follows the config by itself, so
+ * no second store exists. All calls run on the window thread.
+ */
+#ifndef UI_BINDING_MENU_H
+#define UI_BINDING_MENU_H
 
-/* Window-thread adapter. Entry owns registration and must keep both objects alive
- * until IN_HostUnbind. No registration or input pumping happens here. */
-typedef struct {
-    In_Bindings *bindings;
-    int player, action, slot;
-    bool capturing, pending;
-    NativeBind replacement;
-    char error[COM_COMMAND_TEXT];
-} In_BindingMenu;
-bool In_BindingMenuInit(In_BindingMenu *menu, In_Bindings *bindings);
-/* IN_HostBind callbacks: all changes use the binding module's atomic
- * request, writing only config.cfg. False preserves live state and preferences;
- * the refusal is retained in menu->error and copied into the supplied error buffer. */
-bool In_BindingMenuLoad(void *context, NativeBinds *binds);
-bool In_BindingMenuRequest(void *context, const NativeBinds *requested, char *error, size_t capacity);
-/* Indices are zero based; slot is an absolute NativeBinds slot (0..3 supported).
- * Begin refuses an existing capture/pending replacement. Poll is called only on
- * input events: 0 waiting, 1 replacement ready, -1 cancelled/refused. Apply keeps
- * a pending replacement on refusal so the user can retry or cancel explicitly. */
-bool In_BindingMenuCapture(In_BindingMenu *menu, int player, int action, int slot);
-int In_BindingMenuPoll(In_BindingMenu *menu);
-void In_BindingMenuCancel(In_BindingMenu *menu);
-bool In_BindingMenuApply(In_BindingMenu *menu);
-bool In_BindingMenuUnbind(In_BindingMenu *menu, int player, int action, int slot);
-typedef void (*In_BindingMenuNotifyFn)(void *context);
-void In_BindingMenuSetChangeHook(In_BindingMenuNotifyFn fn, void *context);
-#include "../input/in_controls.h"
-/* Sets every tuning of binds from the controls store, each checked. False names the first setting the archive refuses. */
-bool In_BindingsTuningFromStore(NativeBinds *binds, const IN_ControlSettings *store, char *error, size_t capacity);
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** The size of a key name label. */
+enum { UI_BINDING_LABEL = 24 };
+
+/**
+ * Starts capturing the next key, mouse button or gamepad button for a game target.
+ * @param player Zero based player. A gamepad button applies to the pad of every player.
+ * @param target An IN_Target value.
+ * @return True when the capture started, false for a bad target or while another capture runs.
+ */
+bool UI_BindingCapture(int player, int target);
+
+/**
+ * Starts capturing the next key, mouse button or gamepad button for a menu target.
+ * @param target An IN_MenuTarget value.
+ * @return True when the capture started, false for a bad target or while another capture runs.
+ */
+bool UI_BindingCaptureMenu(int target);
+
+/**
+ * Polls the running capture and applies the key it caught.
+ * @return 0 while waiting, 1 when the bind was applied and saved, -1 when the capture was cancelled or refused. A
+ * refusal leaves its reason in UI_BindingError.
+ */
+int UI_BindingPoll(void);
+
+/**
+ * Cancels a running capture.
+ */
+void UI_BindingCancel(void);
+
+/**
+ * Drops one key bind and saves config.cfg.
+ * @param key A MoTech key name.
+ * @return True when the bind was dropped and saved.
+ */
+bool UI_BindingUnbind(const char *key);
+
+/**
+ * Restores the factory binds and saves config.cfg.
+ * @return True when the factory binds were applied and saved.
+ */
+bool UI_BindingReset(void);
+
+/**
+ * Lists the keys bound to a game target.
+ * @param player Zero based player.
+ * @param target An IN_Target value.
+ * @param names Receives up to capacity key names.
+ * @param capacity Size of names.
+ * @return The number of keys written.
+ */
+size_t UI_BindingKeys(int player, int target, const char *names[], size_t capacity);
+
+/**
+ * Lists the keys bound to a menu target.
+ * @param target An IN_MenuTarget value.
+ * @param names Receives up to capacity key names.
+ * @param capacity Size of names.
+ * @return The number of keys written.
+ */
+size_t UI_BindingMenuKeys(int target, const char *names[], size_t capacity);
+
+/**
+ * Formats a key name for display, upper case with the pad buttons named by their position.
+ * @param key A MoTech key name.
+ * @param out Receives the label.
+ * @param capacity Size of out, UI_BINDING_LABEL is enough.
+ */
+void UI_BindingLabel(const char *key, char *out, size_t capacity);
+
+/**
+ * Gives the reason of the last refused edit.
+ * @return The text, empty after a success.
+ */
+const char *UI_BindingError(void);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif

@@ -4,8 +4,7 @@
    payload of the file and keeps the payload the game asks to save.
 
    Fixtures (tests/pak_players/fixtures, each a 32 KiB .mpk):
-     oracle-<version>.mpk  a pak the original cartridge wrote with one player, made on the CakeTaste64 oracle.
-     legacy-owner.mpk      a pak the port wrote before the notes kept the cartridge's order (the owner's, one player A). */
+     oracle-<version>.mpk  a pak the original cartridge wrote with one player, made on the CakeTaste64 oracle. */
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -58,11 +57,11 @@ N64cGuestPtr g_pakProfileGameNameFixed, g_pakLegacySnapshotGameNameFixed;
 
 static s32 last_widget_id;
 
-/* The note layer: one payload to read, and what the game asked to write or rewrite. */
+/* The note layer: one payload to read, and what the game asked to write. */
 static unsigned char note_payload[1792];
 static int note_present;
-static int deleted, rewritten_calls, panel_refreshes;
-static unsigned char saved[1792], rewritten[1792];
+static int deleted, panel_refreshes;
+static unsigned char saved[1792];
 static int saved_size, saved_calls;
 static char saved_name[16], saved_code[8];
 
@@ -80,14 +79,6 @@ s32 Note_DeleteNote(s32 ch, s32 index)
     (void)ch;
     (void)index;
     deleted++;
-    return 0;
-}
-s32 Note_RewriteNoteData(s32 ch, s32 noteIndex, s32 length, void *data)
-{
-    (void)ch;
-    (void)noteIndex;
-    memcpy(rewritten, data, (size_t)length);
-    rewritten_calls++;
     return 0;
 }
 s32 Note_FindNoteByName(void *name, s32 channel, s32 *noteIndex)
@@ -225,9 +216,8 @@ static void reset(void)
     strcpy(arena.strings + 16, "NRWE");
     g_pakProfileGameNameFixed.gword = n64c_guest_word(arena.strings);
     g_pakLegacySnapshotGameNameFixed.gword = n64c_guest_word(arena.strings + 16);
-    deleted = rewritten_calls = panel_refreshes = saved_calls = 0;
+    deleted = panel_refreshes = saved_calls = 0;
     memset(saved, 0, sizeof saved);
-    memset(rewritten, 0, sizeof rewritten);
 }
 
 static u32 word_be(const unsigned char *p) { return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | p[3]; }
@@ -241,7 +231,7 @@ static void reads_cartridge_pak(const char *fixture)
     card = note_payload;
     assert(word_be(card + 0x644) == in_pakfmt_crc32(card, 1600, 7));
     assert(PAKInterface_ReadRecordsNote(0, 0) == EXPECT_OK);
-    assert(deleted == 0 && rewritten_calls == 0);
+    assert(deleted == 0);
     assert(menu()->players[0].state != 2);
     /* the record the cartridge made: its first profile carries a name and the chosen profile id as the cartridge stored it */
     assert(menu()->players[0].records[0].name[0] != 0);
@@ -250,30 +240,12 @@ static void reads_cartridge_pak(const char *fixture)
     printf("%s: players found, profile id %u\n", fixture, (unsigned)menu()->players[0].profile);
 }
 
-/* The port's own earlier note (host byte order) is read once and written back in the cartridge's order. */
-static void converts_legacy_pak(void)
-{
-    reset();
-    assert(load_pak_note("legacy-owner.mpk"));
-    assert(PAKInterface_ReadRecordsNote(0, 0) == EXPECT_OK);
-    assert(deleted == 0);
-    assert(menu()->players[0].records[0].name[0] == 'A');
-    assert((u32)menu()->players[0].profile == 9669582u && (u32)menu()->players[0].records[0].time == 9669582u);
-    assert(rewritten_calls == 1);
-    assert(word_be(rewritten + 0x644) == in_pakfmt_crc32(rewritten, 1600, 7));
-    assert(word_be(rewritten + 0x640) == 9669582u && word_be(rewritten + 8) == 9669582u);
-    /* a second read of the rewritten bytes is the cartridge's own and needs no more writing */
-    memcpy(note_payload, rewritten, sizeof note_payload);
-    rewritten_calls = 0;
-    assert(PAKInterface_ReadRecordsNote(0, 0) == EXPECT_OK && rewritten_calls == 0 && deleted == 0);
-    printf("legacy-owner.mpk: converted\n");
-}
-
-/* A note whose checksum fits neither order is damaged: it is deleted and the player panel returns to its error state. */
+/* A note whose checksum does not fit the card order is damaged: it is deleted and the player panel returns to its error
+   state. */
 static void deletes_damaged_note(void)
 {
     reset();
-    assert(load_pak_note("legacy-owner.mpk"));
+    assert(load_pak_note("oracle-us-rev1.mpk"));
     note_payload[20] ^= 0x40;
     assert(PAKInterface_ReadRecordsNote(0, 0) == 0);
     assert(deleted == 1 && menu()->players[0].state == 2);
@@ -296,7 +268,7 @@ static void saves_cartridge_bytes(const char *fixture)
     printf("%s: saved bytes equal the cartridge's\n", fixture);
 }
 
-/* The pak the port writes: the owner's player A from the port's earlier pak is read, saved again through the real
+/* The pak the port writes: the players of the oracle's pak are read, saved again through the real
    writer and laid into the cartridge's card (the note table and page chain of the oracle's pak), the title encoded
    through the real character table. PAK_WRITE_OUT names the file; the oracle loads it in the proof run. */
 static void writes_port_pak(const char *out_path)
@@ -307,7 +279,7 @@ static void writes_port_pak(const char *out_path)
     unsigned page;
     int pages = 0;
     reset();
-    assert(load_pak_note("legacy-owner.mpk"));
+    assert(load_pak_note("oracle-us-rev1.mpk"));
     assert(PAKInterface_ReadRecordsNote(0, 0) == EXPECT_OK);
     assert(PAKInterface_SavePlayerRecords(0) == 1 && saved_size == NOTE_BYTES);
     snprintf(path, sizeof path, "%s/oracle-us-rev1.mpk", PAK_FIXTURES);
@@ -399,7 +371,6 @@ int main(void)
         saves_cartridge_bytes(oracle[i]);
     }
     scrolls_note_list();
-    converts_legacy_pak();
     deletes_damaged_note();
     if (getenv("PAK_WRITE_OUT"))
         writes_port_pak(getenv("PAK_WRITE_OUT"));

@@ -1,0 +1,93 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The bind command grammar of the Input plugin: every game and menu target formats to a command that parses back.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "in_actions.h"
+#include "in_map.h"
+#include "in_test_support.h"
+
+/**
+ * Every game target of every player formats to "+p<n>_<name>" and parses back to the same player and target.
+ */
+static void game_targets_round_trip(void)
+{
+    char command[40];
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        for (int target = 0; target < IN_ACT_GAME_COUNT; ++target) {
+            int parsed_player = -9;
+            int parsed_target = -9;
+            TEST_CHECK(IN_TargetCommand(player, target, command, sizeof command));
+            TEST_CHECK(IN_CommandParse(command, &parsed_player, &parsed_target));
+            TEST_CHECK(parsed_player == player && parsed_target == target);
+        }
+    }
+    TEST_CHECK(IN_TargetCommand(0, IN_ACT_A, command, sizeof command) && !strcmp(command, "+p1_a"));
+    TEST_CHECK(IN_TargetCommand(3, IN_ACT_STICK_RIGHT, command, sizeof command) && !strcmp(command, "+p4_stick_right"));
+}
+
+/**
+ * The pad form has no player and the menu form has none either.
+ */
+static void pad_and_menu_forms(void)
+{
+    char command[40];
+    int player = 0;
+    int target = 0;
+    for (int t = 0; t < IN_ACT_GAME_COUNT; ++t) {
+        TEST_CHECK(IN_PadTargetCommand(t, command, sizeof command));
+        TEST_CHECK(IN_CommandParse(command, &player, &target) && player == IN_PLAYER_ANY && target == t);
+    }
+    for (int t = 0; t < IN_MENU_COUNT; ++t) {
+        TEST_CHECK(IN_MenuCommand(t, command, sizeof command));
+        TEST_CHECK(IN_CommandParse(command, &player, &target) && player == IN_PLAYER_MENU && target == t);
+    }
+    TEST_CHECK(IN_MenuCommand(IN_MENU_BACK, command, sizeof command) && !strcmp(command, "+menu_back"));
+}
+
+/**
+ * Commands that are not targets of the plugin are refused, and a short buffer is refused.
+ */
+static void foreign_commands_are_refused(void)
+{
+    int player = 0;
+    int target = 0;
+    char tiny[4];
+    TEST_CHECK(!IN_CommandParse("+attack", &player, &target) && !IN_CommandParse("jump", &player, &target));
+    TEST_CHECK(!IN_CommandParse("+p5_a", &player, &target) && !IN_CommandParse("+p1_", &player, &target));
+    TEST_CHECK(!IN_CommandParse("+menu_pause", &player, &target) && !IN_CommandParse(nullptr, &player, &target));
+    TEST_CHECK(!IN_TargetCommand(4, IN_ACT_A, tiny, sizeof tiny) && !IN_TargetCommand(0, IN_ACT_GAME_COUNT, tiny, sizeof tiny));
+    TEST_CHECK(!IN_TargetCommand(0, IN_ACT_A, tiny, sizeof tiny) && !IN_MenuCommand(IN_MENU_COUNT, tiny, sizeof tiny));
+    TEST_CHECK(IN_TargetName(IN_ACT_GAME_COUNT) == nullptr && IN_MenuTargetName(-1) == nullptr);
+}
+
+/**
+ * The plugin defines exactly the actions and axes the map can hold, with distinct ids.
+ */
+static void map_holds_every_target(void)
+{
+    MoTechInputMap *map = motech_input_create();
+    IN_MapIds ids;
+    TEST_CHECK(map != nullptr && IN_MapDefine(map, &ids) == MOTECH_OK);
+    TEST_CHECK(motech_input_define_action(map, "one_more") < 0); /* the plugin fills the 64 actions of the map */
+    TEST_CHECK(ids.action[0][IN_ACT_A] != ids.action[1][IN_ACT_A] && ids.menu[IN_MENU_UP] != ids.wheel[IN_WHEEL_UP]);
+    TEST_CHECK(ids.axis[0][IN_AXIS_MOVE_X] != ids.axis[0][IN_AXIS_MOVE_Y] && ids.mouse_x != ids.mouse_y);
+    motech_input_destroy(map);
+}
+
+/**
+ * Runs the grammar tests.
+ * @return Zero when every check held.
+ */
+int main(void)
+{
+    game_targets_round_trip();
+    pad_and_menu_forms();
+    foreign_commands_are_refused();
+    map_holds_every_target();
+    printf("input actions passed\n");
+    return 0;
+}

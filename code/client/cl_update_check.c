@@ -34,11 +34,11 @@ static bool validate_url(void *context, const char *value) {
     return true;
 }
 
-bool Update_Register(Com_Cvars *vars) {
-    return Com_CvarRegister(vars, UPDATE_ENABLE_CVAR, "0", COM_CVAR_ARCHIVE) &&
-           Com_CvarSetValidator(vars, UPDATE_ENABLE_CVAR, validate_toggle, NULL) &&
-           Com_CvarRegister(vars, UPDATE_URL_CVAR, "", COM_CVAR_ARCHIVE) &&
-           Com_CvarSetValidator(vars, UPDATE_URL_CVAR, validate_url, NULL);
+bool Update_Register(MoTechCvarRegistry *vars) {
+    return motech_cvar_register(vars, UPDATE_ENABLE_CVAR, "0", MOTECH_CVAR_ARCHIVE) &&
+           motech_cvar_set_validator(vars, UPDATE_ENABLE_CVAR, validate_toggle, nullptr) == MOTECH_OK &&
+           motech_cvar_register(vars, UPDATE_URL_CVAR, "", MOTECH_CVAR_ARCHIVE) &&
+           motech_cvar_set_validator(vars, UPDATE_URL_CVAR, validate_url, nullptr) == MOTECH_OK;
 }
 
 static bool is_blank(char c) { return c == ' ' || c == '\t'; }
@@ -237,7 +237,7 @@ void Update_FormatNotice(char *line, size_t capacity, const char *version, const
 
 typedef struct {
     char local[VERSION_TEXT * 2];
-    char url[COM_VALUE];
+    char url[UPDATE_URL];
     UpdateFetchFn fetch;
     void *fetch_context;
     UpdateNoticeFn notice;
@@ -259,19 +259,19 @@ static int SDLCALL update_worker(void *data) {
     return 0;
 }
 
-bool Update_Start(const Com_Cvars *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
+bool Update_Start(const MoTechCvarRegistry *vars, const char *local, UpdateFetchFn fetch, void *fetch_context,
                   UpdateNoticeFn notice, void *notice_context) {
     const char *recomp_launcher = getenv("RECOMPLAUNCHER");
     if (recomp_launcher && recomp_launcher[0] && strcmp(recomp_launcher, "0"))
         return false;
-    const Com_Cvar *enable = Com_CvarFind(vars, UPDATE_ENABLE_CVAR), *url = Com_CvarFind(vars, UPDATE_URL_CVAR);
-    if (!enable || !url || strcmp(enable->value, "1") || !url->value[0] || !local)
+    const MoTechCvar *enable = motech_cvar_find(vars, UPDATE_ENABLE_CVAR), *url = motech_cvar_find(vars, UPDATE_URL_CVAR);
+    if (!enable || !url || strcmp(enable->string, "1") || !url->string[0] || !local)
         return false;
     UpdateJob *job = calloc(1, sizeof *job);
     if (!job)
         return false;
     if (snprintf(job->local, sizeof job->local, "%s", local) >= (int)sizeof job->local ||
-        snprintf(job->url, sizeof job->url, "%s", url->value) >= (int)sizeof job->url) {
+        snprintf(job->url, sizeof job->url, "%s", url->string) >= (int)sizeof job->url) {
         free(job);
         return false;
     }

@@ -6,6 +6,7 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "OVLGAME/NOTE_ENCODENOTETEXT.H"
 #include "RESMGR/X_PLUS.H"
+#include "input/in_pfs.h"
 
 /* Chooses a free extension letter for a new note on the Controller Pak on channel ch: refuses with
    -2 unless the pak is ready, queries each of the 16 notes through Note_ReadNoteInfo (failing with -1
@@ -63,21 +64,19 @@ s32 Note_NeedsIdRepair(s32 index) {
     return g_controllerPakChannelStatuses[index] == -4;
 }
 
-/* Marks the given controller port's 0x70-byte pak record in g_controllerPakChannelRecords present when the port's g_controllerReadStatusBytes status byte is clear and IN_MotorInit initialises the pak block at offset 8 of the record through g_controllerSiMessageQueue without error, clearing the mark otherwise, and returns the mark.
+/* Marks the given controller port's 0x70-byte pak record in g_controllerPakChannelRecords present when the port's g_controllerReadStatusBytes status byte is clear and IN_PfsMotorProbe finds a rumble motor on the controller, clearing the mark otherwise, and returns the mark.
    Adapted from Scene_GetModelRecordByIndexPointer with the record reached by port index, the status byte guard and the initialisation result stored as a byte flag changed. */
 
 
 
-extern OSMesgQueue g_controllerSiMessageQueue;
 extern PakRecord g_controllerPakChannelRecords[];
-extern s32 IN_MotorInit(void *queue, void *pak, s32 channel);
 
 s32 Note_ProbeAccessoryPresence(s32 channel) {
     PakRecord *record = &g_controllerPakChannelRecords[channel];
     s32 result;
 
     if (g_controllerQueryStatus[channel * 4 + 3] == 0) {
-        record->present = IN_MotorInit(&g_controllerSiMessageQueue, &record->pak, channel) == 0;
+        record->present = IN_PfsMotorProbe(channel) == 0;
         result = record->present;
     } else {
         record->present = 0;

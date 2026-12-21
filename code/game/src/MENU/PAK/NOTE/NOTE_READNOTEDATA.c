@@ -7,6 +7,7 @@
 #include "stddef.h"
 #include "TYPES.H"
 #include "MENU/PAK/NOTE_GETNOTEPAGECOUNT.H"
+#include "input/in_pfs.h"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
 /* Loads a page-aligned resource into the selected device slot and reports the result. */
@@ -34,8 +35,6 @@ extern void Control_ReleasePakLock(void);
 
 
 
-extern s32 IN_PakReadWriteFile(OSPfs *, s32, s32, s32, s32, void *);
-
 /* For a player slot whose state g_controllerPakChannelStates is 3, writes its score (the first word of its 0x204-byte
    record in g_controllerPakNoteLists divided by 256, or 0 when the flag g_controllerPakChannelStatuses is set) and returns the flag;
    other states return -2. */
@@ -52,9 +51,6 @@ void Control_ReleasePakLock(void);
 
  /* extern */
 s32 Note_UpdateStatus(s32);
-
- /* extern */
-s32 IN_PfsCheckId(void *);
 
 /* Reports the address of the field at offset 0xE of entry j in record i of the table g_controllerPakNoteLists
    points to, returning zero, or returns -2 when record i's state in g_controllerPakChannelStates is not 3. */
@@ -88,8 +84,6 @@ extern u32 Note_BytesToPakPages(u32);
 
 extern void *g_controllerPakNoteLists;
 
-extern OSPfs g_controllerPakFileSystems[];
-
 s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
 {
   s32 size;
@@ -117,7 +111,7 @@ s32 Note_ReadNoteData(s32 slot, s32 noteIndex, void *destination, s32 length)
   g_controllerPakFrontendState = 2;
   if (result == 0)
   {
-    result = IN_PakReadWriteFile(&g_controllerPakFileSystems[slot], noteIndex, zero, zero, size, ((void *)(addr)));
+    result = IN_PfsReadWriteFile(slot, noteIndex, zero, zero, size, ((u8 *)(addr)));
     if (result != zero)
     {
       result = -1;
@@ -179,7 +173,7 @@ s32 Note_RepairIdIfNeeded(s32 channel) {
     result = g_controllerPakChannelStatuses[channel];
     g_controllerPakFrontendState = 2;
     if (result == -4) {
-        result = IN_PfsCheckId(&g_controllerPakFileSystems[channel]);
+        result = IN_PfsCheckId(channel);
         if (result != 0) {
             result = -1;
         }
@@ -197,7 +191,7 @@ s32 Note_RepairId(s32 channel) {
     ((void (*)(s32))Control_AcquireControllerLock)(1);
     Control_ReadControllerStates();
     g_controllerPakFrontendState = 2;
-    result = IN_PfsCheckId(&g_controllerPakFileSystems[channel]);
+    result = IN_PfsCheckId(channel);
     if (result != 0) {
         result = -1;
     }

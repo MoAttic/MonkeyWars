@@ -17,9 +17,9 @@ static bool validate_unlock(void *context, const char *value) {
     return parse_unlock(value, &unlock);
 }
 
-bool CL_FramerateRead(const Com_Cvars *vars, int *unlock) {
-    const Com_Cvar *var = Com_CvarFind(vars, CL_FPS_UNLOCK);
-    return var && unlock && parse_unlock(var->value, unlock);
+bool CL_FramerateRead(const MoTechCvarRegistry *cvars, int *unlock) {
+    const MoTechCvar *var = motech_cvar_find(cvars, CL_FPS_UNLOCK);
+    return var && unlock && parse_unlock(var->string, unlock);
 }
 
 static bool read_option(const char *name, const char *value, PresentationSettings *p) {
@@ -36,7 +36,7 @@ static bool read_option(const char *name, const char *value, PresentationSetting
     }
     if (value[strspn(value, "0123456789")])
         return false;
-    const unsigned long hz = strtoul(value, NULL, 10);
+    const unsigned long hz = strtoul(value, nullptr, 10);
     if (hz < UI_CAP_HZ_MIN || hz > CAP_HZ_MAX)
         return false;
     p->cap_policy = CAP_FIXED;
@@ -49,28 +49,27 @@ static bool validate_option(void *context, const char *value) {
     return read_option(context, value, &presentation);
 }
 
-bool CL_FramerateInitDisplay(Com_Cvars *vars) {
-    const char *names[] = {CL_FPS_CAP, CL_VSYNC, CL_VRR};
-    const char *defaults[] = {"auto", "1", "0"};
+bool CL_FramerateInitDisplay(MoTechCvarRegistry *cvars) {
+    static const char *const names[] = {CL_FPS_CAP, CL_VSYNC, CL_VRR};
+    static const char *const defaults[] = {"auto", "1", "0"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
-        Com_Cvar *var = Com_CvarRegister(vars, names[i], defaults[i], COM_CVAR_ARCHIVE);
-        if (!var || (var->flags & COM_CVAR_READONLY) ||
-            !Com_CvarSetValidator(vars, names[i], validate_option, (void *)names[i]))
+        const MoTechCvar *var = motech_cvar_register(cvars, names[i], defaults[i], MOTECH_CVAR_ARCHIVE);
+        if (!var || (var->flags & MOTECH_CVAR_READONLY) ||
+            motech_cvar_set_validator(cvars, names[i], validate_option, (void *)names[i]) < 0)
             return false;
-        var->flags |= COM_CVAR_ARCHIVE;
     }
     return true;
 }
 
-bool CL_FramerateReadDisplay(const Com_Cvars *vars, PresentationSettings *presentation) {
-    const Com_Cvar *cap = Com_CvarFind(vars, CL_FPS_CAP);
-    const Com_Cvar *vsync = Com_CvarFind(vars, CL_VSYNC);
-    const Com_Cvar *vrr = Com_CvarFind(vars, CL_VRR);
+bool CL_FramerateReadDisplay(const MoTechCvarRegistry *cvars, PresentationSettings *presentation) {
+    const MoTechCvar *cap = motech_cvar_find(cvars, CL_FPS_CAP);
+    const MoTechCvar *vsync = motech_cvar_find(cvars, CL_VSYNC);
+    const MoTechCvar *vrr = motech_cvar_find(cvars, CL_VRR);
     PresentationSettings out = {0};
-    if (!cap || !vsync || !vrr || !CL_FramerateRead(vars, &out.unlock) ||
-        !read_option(CL_FPS_CAP, cap->value, &out) ||
-        !read_option(CL_VSYNC, vsync->value, &out) ||
-        !read_option(CL_VRR, vrr->value, &out))
+    if (!cap || !vsync || !vrr || !CL_FramerateRead(cvars, &out.unlock) ||
+        !read_option(CL_FPS_CAP, cap->string, &out) ||
+        !read_option(CL_VSYNC, vsync->string, &out) ||
+        !read_option(CL_VRR, vrr->string, &out))
         return false;
     *presentation = out;
     return true;
@@ -92,13 +91,13 @@ static CL_FramerateResult refuse(CL_FramerateSettings *settings, CL_FramerateRes
 
 static void restore_archive(CL_FramerateSettings *settings) {
     /* Init guarantees this writable entry exists throughout the borrowed lifetime. */
-    (void)Com_CvarSet(&settings->common->cvars, CL_FPS_UNLOCK, settings->committed);
+    (void)motech_cvar_set_force(settings->cvars, CL_FPS_UNLOCK, settings->committed);
 }
 
 static CL_FramerateResult restore_native(CL_FramerateSettings *settings,
                                          CL_FramerateResult failure, const char *reason) {
     int effective = -1;
-    char error[COM_COMMAND_TEXT] = {0};
+    char error[CL_FRAMERATE_MESSAGE] = {0};
     bool restored = settings->apply(settings->context, settings->effective, &effective,
                                     error, sizeof(error));
     restore_archive(settings);
@@ -114,10 +113,10 @@ CL_FramerateResult CL_FramerateApply(CL_FramerateSettings *settings, const int *
     int requested;
     if (!settings->effective_known)
         return refuse(settings, CL_FPS_ROLLBACK_FAILED,
-                      "fps: effective unlock unknown; native readback required");
+                      "fps: effective unlock unknown; display readback required");
     if (menu_unlock) {
         requested = *menu_unlock;
-    } else if (!CL_FramerateRead(&settings->common->cvars, &requested)) {
+    } else if (!CL_FramerateRead(settings->cvars, &requested)) {
         restore_archive(settings);
         return refuse(settings, CL_FPS_INVALID, "fps: r_fpsUnlock requires exactly 0 or 1");
     }
@@ -128,10 +127,10 @@ CL_FramerateResult CL_FramerateApply(CL_FramerateSettings *settings, const int *
     if (!settings->apply || !settings->save) {
         restore_archive(settings);
         return refuse(settings, CL_FPS_UNSUPPORTED,
-                      "fps: runtime presentation and atomic archive hooks are required");
+                      "fps: runtime presentation and archive hooks are required");
     }
     int effective = -1;
-    char error[COM_COMMAND_TEXT] = {0};
+    char error[CL_FRAMERATE_MESSAGE] = {0};
     bool applied = settings->apply(settings->context, requested, &effective, error, sizeof(error));
     error[sizeof(error) - 1] = '\0';
     if (!applied) {
@@ -139,10 +138,10 @@ CL_FramerateResult CL_FramerateApply(CL_FramerateSettings *settings, const int *
         return refuse(settings, CL_FPS_APPLY_FAILED, error[0] ? error : "fps: presentation refused");
     }
     if (effective != 0 && effective != 1)
-        return restore_native(settings, CL_FPS_APPLY_FAILED, "fps: invalid native effective unlock");
-    (void)Com_CvarSet(&settings->common->cvars, CL_FPS_UNLOCK, effective ? "1" : "0");
+        return restore_native(settings, CL_FPS_APPLY_FAILED, "fps: invalid effective unlock");
+    (void)motech_cvar_set_force(settings->cvars, CL_FPS_UNLOCK, effective ? "1" : "0");
     error[0] = '\0';
-    bool saved = settings->save(settings->context, settings->common, error, sizeof(error));
+    bool saved = settings->save(settings->context, settings->config, error, sizeof(error));
     error[sizeof(error) - 1] = '\0';
     if (!saved)
         return restore_native(settings, CL_FPS_SAVE_FAILED,
@@ -154,70 +153,66 @@ CL_FramerateResult CL_FramerateApply(CL_FramerateSettings *settings, const int *
     return CL_FPS_OK;
 }
 
-static void settings_command(void *context, const Com_Command *command) {
+static void settings_command(MoTechConsole *console, void *context, int argc, const char *const *argv) {
+    (void)argv;
     CL_FramerateSettings *settings = context;
-    if (command->argc != 1) {
+    if (argc != 1) {
         refuse(settings, CL_FPS_INVALID, "fps_settings: no arguments expected");
-        Com_Print(settings->common, settings->error);
+        motech_console_print(console, settings->error);
         return;
     }
-    const Com_Cvar *var = Com_CvarFind(&settings->common->cvars, CL_FPS_UNLOCK);
-    char line[COM_COMMAND_TEXT];
-    const Com_Cvar *cap = Com_CvarFind(&settings->common->cvars, CL_FPS_CAP);
-    const Com_Cvar *vsync = Com_CvarFind(&settings->common->cvars, CL_VSYNC);
+    const MoTechCvar *var = motech_cvar_find(settings->cvars, CL_FPS_UNLOCK);
+    char line[CL_FRAMERATE_MESSAGE];
+    const MoTechCvar *cap = motech_cvar_find(settings->cvars, CL_FPS_CAP);
+    const MoTechCvar *vsync = motech_cvar_find(settings->cvars, CL_VSYNC);
     snprintf(line, sizeof(line), "fps: requested unlock=%s effective unlock=%s cap=%.16s vsync=%.16s",
-             var->value, settings->effective_known ? (settings->effective ? "1" : "0") : "unknown",
-             cap ? cap->value : "unsupported", vsync ? vsync->value : "unsupported");
-    Com_Print(settings->common, line);
+             var->string, settings->effective_known ? (settings->effective ? "1" : "0") : "unknown",
+             cap ? cap->string : "unsupported", vsync ? vsync->string : "unsupported");
+    motech_console_print(console, line);
 }
 
-static void apply_command(void *context, const Com_Command *command) {
+static void apply_command(MoTechConsole *console, void *context, int argc, const char *const *argv) {
     CL_FramerateSettings *settings = context;
-    if (command->argc >= 2 &&
-        (!strcmp(command->argv[1], "cap") || !strcmp(command->argv[1], "vsync"))) {
+    if (argc >= 2 && (!strcmp(argv[1], "cap") || !strcmp(argv[1], "vsync"))) {
         refuse(settings, CL_FPS_UNSUPPORTED, "fps: renderer has no public cap/vsync apply or readback");
-    } else if (command->argc != 1) {
+    } else if (argc != 1) {
         refuse(settings, CL_FPS_INVALID, "fps_apply: no arguments expected; set r_fpsUnlock then apply");
     } else {
-        (void)CL_FramerateApply(settings, NULL);
+        (void)CL_FramerateApply(settings, nullptr);
     }
-    Com_Print(settings->common, settings->result == CL_FPS_OK ? "fps: applied and archived" : settings->error);
+    motech_console_print(console, settings->result == CL_FPS_OK ? "fps: applied and archived" : settings->error);
 }
 
-bool CL_FramerateInit(CL_FramerateSettings *settings, Com_Context *common,
+bool CL_FramerateInit(CL_FramerateSettings *settings, MoTechEngine *engine,
                       int observed_unlock, const int *cl_unlock, CL_FramerateApplyFn apply,
                       CL_FramerateSaveFn save, void *context) {
-    if (!settings || !common || (observed_unlock != 0 && observed_unlock != 1) ||
+    if (!settings || !engine || (observed_unlock != 0 && observed_unlock != 1) ||
         (cl_unlock && *cl_unlock != 0 && *cl_unlock != 1))
         return false;
-    const Com_Cvar *old = Com_CvarFind(&common->cvars, CL_FPS_UNLOCK);
+    MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    MoTechConsole *console = motech_engine_console(engine);
+    const MoTechCvar *old = motech_cvar_find(cvars, CL_FPS_UNLOCK);
     int requested;
-    if ((old && ((old->flags & COM_CVAR_READONLY) || old->validate ||
-                 !parse_unlock(old->value, &requested))) ||
-        (!old && common->cvars.count == COM_CVARS)) {
+    if (old && ((old->flags & MOTECH_CVAR_READONLY) || !parse_unlock(old->string, &requested)))
         return false;
-    }
-    if (Com_CommandFind(&common->commands, "fps_apply") || Com_CommandFind(&common->commands, "fps_settings"))
+    if (motech_console_has_command(console, "fps_apply") || motech_console_has_command(console, "fps_settings"))
         return false;
-    /* Use the common write boundary for set, seta, exec and direct callers.
-     * The stateless validator never borrows the settings adapter's lifetime. */
     const char *initial = cl_unlock ? (*cl_unlock ? "1" : "0") :
-                          old ? old->value : (observed_unlock ? "1" : "0");
+                          old ? old->string : (observed_unlock ? "1" : "0");
     char selected[2] = {initial[0], '\0'};
-    Com_Cvar *var = Com_CvarRegister(&common->cvars, CL_FPS_UNLOCK, selected, COM_CVAR_ARCHIVE);
-    if (!var || !Com_CvarSetValidator(&common->cvars, CL_FPS_UNLOCK, validate_unlock, NULL))
+    const MoTechCvar *var = motech_cvar_register(cvars, CL_FPS_UNLOCK, selected, MOTECH_CVAR_ARCHIVE);
+    if (!var || motech_cvar_set_validator(cvars, CL_FPS_UNLOCK, validate_unlock, nullptr) < 0)
         return false;
-    (void)Com_CvarSet(&common->cvars, CL_FPS_UNLOCK, selected);
-    var->flags |= COM_CVAR_ARCHIVE;
-    *settings = (CL_FramerateSettings){.common = common, .apply = apply, .save = save,
+    (void)motech_cvar_set_force(cvars, CL_FPS_UNLOCK, selected);
+    *settings = (CL_FramerateSettings){.cvars = cvars, .console = console, .config = motech_engine_config(engine),
+                                      .apply = apply, .save = save,
                                       .context = context, .effective = observed_unlock,
                                       .effective_known = true};
-    snprintf(settings->committed, sizeof(settings->committed), "%s", var->value);
-    /* The names are free (checked above); memory is the only way registration can refuse, and then none stays. */
-    if (!Com_CommandRegister(&common->commands, "fps_apply", apply_command, settings))
+    snprintf(settings->committed, sizeof(settings->committed), "%s", var->string);
+    if (motech_console_register(console, "fps_apply", apply_command, settings, "applies r_fpsUnlock and saves config.cfg") != MOTECH_OK)
         return false;
-    if (!Com_CommandRegister(&common->commands, "fps_settings", settings_command, settings)) {
-        (void)Com_CommandUnregister(&common->commands, "fps_apply");
+    if (motech_console_register(console, "fps_settings", settings_command, settings, "prints the frame rate settings") != MOTECH_OK) {
+        (void)motech_console_unregister(console, "fps_apply");
         return false;
     }
     return true;

@@ -1,28 +1,65 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The input rig of the debug flavour (in_rig.h). Linked only when RAGE_DEBUG_SWITCHES is on, in place of
- * in_rig_off.c. It also holds the input log (IN_INPUT_LOG). */
-#ifdef IN_INPUT_SDL3
-#include "../debug/dbg_switches.h"
-#include "in_input.h"
+/**
+ * @module The input test rig: virtual gamepads and a key script driven by the input frame count.
+ */
 #include "in_rig.h"
-#include <SDL3/SDL.h>
+
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_joystick.h>
+#include <SDL3/SDL_scancode.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum { VPAD_MAX = NATIVE_PLAYERS, VPAD_SCRIPT_MAX = 512 };
-static SDL_Joystick *vpads[VPAD_MAX];
-static struct { long frame; int port, button, down; char kind[8]; } vscript[VPAD_SCRIPT_MAX];
-/* A plug line may name the pad's make, "FRAME PORT plug xbox|ps5|switch": the pad then reports that make's name and USB ids,
- * so SDL maps the pad to that family's gamepad type and prompts. Any other word is a plain pad. */
-static const struct { const char *kind, *name; Uint16 vendor, product; } vpad_makes[] = {
+#include "../debug/dbg_switches.h"
+#include "in_actions.h"
+#include "in_keymap.h"
+#include "in_log.h"
+#include "in_sdl.h"
+
+enum { VPAD_SCRIPT_MAX = 512, KEY_SCRIPT_MAX = 64, VSCRIPT_PLUG = -1, VSCRIPT_UNPLUG = -2 };
+
+typedef struct PadLine {
+    long frame;
+    int player;
+    int button;
+    int down;
+    char kind[8];
+} PadLine;
+
+typedef struct KeyLine {
+    long frame;
+    int scancode;
+    int down;
+} KeyLine;
+
+static SDL_Joystick *vpads[IN_PLAYERS];
+static PadLine pad_script[VPAD_SCRIPT_MAX];
+static int pad_count;
+static int pad_next;
+static KeyLine key_script[KEY_SCRIPT_MAX];
+static int key_count;
+static int key_next;
+static long rig_frame;
+
+/* A plug line may name the make of the pad: the pad then reports that make's name and USB ids, so SDL maps it to
+ * the gamepad type and prompts of that family. Any other word is a plain pad. */
+static const struct {
+    const char *kind;
+    const char *name;
+    Uint16 vendor;
+    Uint16 product;
+} makes[] = {
     {"xbox", "Virtual Xbox 360 pad", 0x045e, 0x028e},
     {"ps5", "Virtual DualSense pad", 0x054c, 0x0ce6},
     {"switch", "Virtual Switch Pro Controller", 0x057e, 0x2009},
 };
-static int vscript_count, vscript_next;
-static long vframe;
-enum { VSCRIPT_PLUG = -1, VSCRIPT_UNPLUG = -2 };
+
+/**
+ * Plugs a virtual pad into a player slot.
+ * @param slot Zero based player.
+ * @param kind Name of a make in the table, or nullptr for a plain pad.
+ */
 static void vpad_plug(int slot, const char *kind)
 {
     SDL_VirtualJoystickDesc desc;
@@ -31,169 +68,150 @@ static void vpad_plug(int slot, const char *kind)
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     desc.name = "virtual pad";
-    for (size_t i = 0; kind && i < sizeof vpad_makes / sizeof *vpad_makes; ++i) {
-        if (strcmp(kind, vpad_makes[i].kind)) continue;
-        desc.name = vpad_makes[i].name;
-        desc.vendor_id = vpad_makes[i].vendor;
-        desc.product_id = vpad_makes[i].product;
+    for (size_t i = 0; kind && i < sizeof makes / sizeof makes[0]; ++i) {
+        if (strcmp(kind, makes[i].kind))
+            continue;
+        desc.name = makes[i].name;
+        desc.vendor_id = makes[i].vendor;
+        desc.product_id = makes[i].product;
     }
-    if (vpads[slot]) return;
-    SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
-    if (id) vpads[slot] = SDL_OpenJoystick(id);
+    if (vpads[slot])
+        return;
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    if (!id) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot attach the virtual pad of player %d: %s", slot + 1, SDL_GetError());
+        return;
+    }
+    vpads[slot] = SDL_OpenJoystick(id);
 }
+
+/**
+ * Unplugs the virtual pad of a player slot.
+ * @param slot Zero based player.
+ */
 static void vpad_unplug(int slot)
 {
-    if (!vpads[slot]) return;
-    SDL_JoystickID id = SDL_GetJoystickID(vpads[slot]);
+    if (!vpads[slot])
+        return;
+    const SDL_JoystickID id = SDL_GetJoystickID(vpads[slot]);
     SDL_CloseJoystick(vpads[slot]);
     SDL_DetachVirtualJoystick(id);
-    vpads[slot] = NULL;
+    vpads[slot] = nullptr;
 }
-static void vpad_attach(int count)
-{
-    for (int i = 0; i < count && i < VPAD_MAX; ++i) vpad_plug(i, NULL);
-}
-static void vpad_load_script(const char *path)
+
+/**
+ * Loads the pad script.
+ * @param path File named by IN_VPAD_SCRIPT.
+ */
+static void load_pad_script(const char *path)
 {
     FILE *f = fopen(path, "r");
-    char line[96], name[32], dir[8];
-    long frame;
-    int port;
-    vscript_count = vscript_next = 0;
-    vframe = 0;
-    while (f && vscript_count < VPAD_SCRIPT_MAX && fgets(line, sizeof line, f)) {
-        dir[0] = 0;
-        if (sscanf(line, "%ld %d %31s %7s", &frame, &port, name, dir) < 3) continue;
-        const int plug = !strcmp(name, "plug"), unplug = !strcmp(name, "unplug");
-        SDL_GamepadButton b = plug || unplug ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(name);
-        if ((b == SDL_GAMEPAD_BUTTON_INVALID && !plug && !unplug) || port < 1 || port > VPAD_MAX) continue;
-        vscript[vscript_count].frame = frame;
-        vscript[vscript_count].port = port - 1;
-        vscript[vscript_count].button = plug ? VSCRIPT_PLUG : unplug ? VSCRIPT_UNPLUG : (int)b;
-        snprintf(vscript[vscript_count].kind, sizeof vscript[vscript_count].kind, "%s", plug ? dir : "");
-        vscript[vscript_count++].down = !strcmp(dir, "down");
+    if (!f) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot read the pad script %s", path);
+        return;
     }
-    if (f) fclose(f);
+    char line[96];
+    char name[32];
+    char dir[8];
+    long frame;
+    int player;
+    while (pad_count < VPAD_SCRIPT_MAX && fgets(line, sizeof line, f)) {
+        dir[0] = 0;
+        if (sscanf(line, "%ld %d %31s %7s", &frame, &player, name, dir) < 3)
+            continue;
+        const bool plug = !strcmp(name, "plug");
+        const bool unplug = !strcmp(name, "unplug");
+        const SDL_GamepadButton button = plug || unplug ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GetGamepadButtonFromString(name);
+        if ((button == SDL_GAMEPAD_BUTTON_INVALID && !plug && !unplug) || player < 1 || player > IN_PLAYERS) {
+            IN_Log(MOTECH_LOG_ERROR, "pad script line refused: %s", name);
+            continue;
+        }
+        PadLine *entry = &pad_script[pad_count++];
+        entry->frame = frame;
+        entry->player = player - 1;
+        entry->button = plug ? VSCRIPT_PLUG : unplug ? VSCRIPT_UNPLUG : (int)button;
+        snprintf(entry->kind, sizeof entry->kind, "%s", plug ? dir : "");
+        entry->down = !strcmp(dir, "down");
+    }
+    fclose(f);
 }
 
+/**
+ * Loads the key script.
+ * @param path File named by IN_KEY_SCRIPT.
+ */
+static void load_key_script(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot read the key script %s", path);
+        return;
+    }
+    char line[64];
+    while (key_count < KEY_SCRIPT_MAX && fgets(line, sizeof line, f)) {
+        long frame;
+        int scancode;
+        int down;
+        if (sscanf(line, "%ld %d %d", &frame, &scancode, &down) != 3 || scancode <= 0 || scancode >= SDL_SCANCODE_COUNT) {
+            IN_Log(MOTECH_LOG_ERROR, "key script line refused: %s", line);
+            continue;
+        }
+        key_script[key_count++] = (KeyLine){frame, scancode, down != 0};
+    }
+    fclose(f);
+}
+
+/**
+ * Attaches the virtual pads and loads the scripts named by the environment. Run once as the plugin is built.
+ */
 void IN_RigStart(void)
 {
-    const char *virt = dbg_env(IN_DebugVirtualPads), *script = dbg_env(IN_DebugVpadScript);
-    if (virt && atoi(virt) > 0) vpad_attach(atoi(virt));
-    if (script && *script) vpad_load_script(script);
+    const char *virt = dbg_env(IN_DebugVirtualPads);
+    const char *pads = dbg_env(IN_DebugVpadScript);
+    const char *keys = dbg_env(IN_DebugKeyScript);
+    if (virt && atoi(virt) > 0)
+        for (int i = 0; i < atoi(virt) && i < IN_PLAYERS; ++i)
+            vpad_plug(i, nullptr);
+    if (pads && *pads)
+        load_pad_script(pads);
+    if (keys && *keys)
+        load_key_script(keys);
 }
 
+/**
+ * Detaches the virtual pads and drops the scripts.
+ */
 void IN_RigStop(void)
 {
-    for (int i = 0; i < VPAD_MAX; ++i) vpad_unplug(i);
-    vscript_count = vscript_next = 0;
+    for (int i = 0; i < IN_PLAYERS; ++i)
+        vpad_unplug(i);
+    pad_count = pad_next = key_count = key_next = 0;
+    rig_frame = 0;
 }
 
+/**
+ * Applies the script lines due at the next input frame. Run once per polled frame.
+ */
 void IN_RigTick(void)
 {
-    ++vframe;
-    while (vscript_next < vscript_count && vscript[vscript_next].frame <= vframe) {
-        const int port = vscript[vscript_next].port, button = vscript[vscript_next].button;
-        if (button == VSCRIPT_PLUG) vpad_plug(port, vscript[vscript_next].kind);
-        else if (button == VSCRIPT_UNPLUG) vpad_unplug(port);
-        else if (vpads[port]) SDL_SetJoystickVirtualButton(vpads[port], button, vscript[vscript_next].down != 0);
-        ++vscript_next;
+    ++rig_frame;
+    while (pad_next < pad_count && pad_script[pad_next].frame <= rig_frame) {
+        const PadLine *entry = &pad_script[pad_next++];
+        if (entry->button == VSCRIPT_PLUG)
+            vpad_plug(entry->player, entry->kind);
+        else if (entry->button == VSCRIPT_UNPLUG)
+            vpad_unplug(entry->player);
+        else if (vpads[entry->player])
+            SDL_SetJoystickVirtualButton(vpads[entry->player], entry->button, entry->down != 0);
     }
-}
-
-static struct { long poll; int code, down; } key_script[IN_RIG_KEYS_MAX];
-static int key_script_count, key_script_next, key_script_state;
-static bool key_script_down[SDL_SCANCODE_COUNT];
-
-int IN_RigKeys(long poll, int has_focus, bool *held, int count, int *pressed, int cap)
-{
-    if (key_script_state == 0) {
-        key_script_state = -1;
-        const char *path = dbg_env(IN_DebugKeyScript);
-        FILE *f = path && *path ? fopen(path, "r") : NULL;
-        char line[64];
-        while (f && key_script_count < IN_RIG_KEYS_MAX && fgets(line, sizeof line, f)) {
-            long at;
-            int code, down;
-            if (sscanf(line, "%ld %d %d", &at, &code, &down) != 3 || code <= 0 || code >= SDL_SCANCODE_COUNT) continue;
-            key_script[key_script_count].poll = at;
-            key_script[key_script_count].code = code;
-            key_script[key_script_count++].down = down != 0;
+    while (key_next < key_count && key_script[key_next].frame <= rig_frame) {
+        const KeyLine *entry = &key_script[key_next++];
+        const uint32_t code = IN_KeymapKeyCode(entry->scancode);
+        if (!code) {
+            IN_Log(MOTECH_LOG_ERROR, "key script scancode %d has no key name", entry->scancode);
+            continue;
         }
-        const int opened = f != NULL;
-        if (f) fclose(f);
-        if (path && *path) fprintf(stderr, "input: key script %s opened %d lines %d\n", path, opened, key_script_count);
-        if (key_script_count) key_script_state = 1;
+        const MoTechInputEvent event = {.type = MOTECH_INPUT_BUTTON, .device = MOTECH_DEVICE_KEYBOARD, .code = code, .value = entry->down ? 1.0f : 0.0f};
+        (void)IN_SdlPush(&event);
     }
-    if (key_script_state < 0) return -1;
-    int fresh = 0;
-    while (key_script_next < key_script_count && key_script[key_script_next].poll <= poll) {
-        const int code = key_script[key_script_next].code, down = key_script[key_script_next].down;
-        key_script_down[code] = down != 0;
-        if (down && fresh < cap) pressed[fresh++] = code;
-        fprintf(stderr, "input: key script poll %ld key %d %s focus %d\n", poll, code, down ? "down" : "up", has_focus);
-        ++key_script_next;
-    }
-    for (int key = 0; key < count && key < SDL_SCANCODE_COUNT; ++key) held[key] = key_script_down[key];
-    return fresh;
 }
-
-/* The input log (IN_INPUT_LOG): each line prints when the thing it reports changes, or at the event it names. */
-static bool log_on(void)
-{
-    return dbg_env(IN_DebugInputLog) != NULL;
-}
-void IN_RigLogPorts(const int *present, SDL_Gamepad *const *pads, int count)
-{
-    if (!log_on()) return;
-    static int last_mask = -1, last_pads = -1;
-    int mask = 0, pad_mask = 0;
-    for (int p = 0; p < count; ++p) {
-        mask |= present[p] << p;
-        pad_mask |= (pads[p] != NULL) << p;
-    }
-    if (mask != last_mask || pad_mask != last_pads)
-        fprintf(stderr, "input: ports present 0x%x, gamepad on ports 0x%x\n", mask, pad_mask);
-    last_mask = mask;
-    last_pads = pad_mask;
-}
-void IN_RigLogPadOpen(SDL_Gamepad *pad, const char *id, int port, int nintendo_confirm, unsigned aliased_triggers)
-{
-    if (!log_on()) return;
-    char *mapping = SDL_GetGamepadMapping(pad);
-    const char *name = SDL_GetGamepadName(pad);
-    fprintf(stderr, "input: pad %s plays port %d opened name='%s' nintendo_confirm=%d aliased_triggers=0x%x mapping=%s\n",
-            id, port, name ? name : "?", nintendo_confirm, aliased_triggers, mapping ? mapping : "(none)");
-    SDL_free(mapping);
-}
-void IN_RigLogDrain(int context, int focused)
-{
-    if (!log_on()) return;
-    fprintf(stderr, "input: drain context %d focused %d mouse state 0x%x\n", context, focused,
-            (unsigned)SDL_GetMouseState(NULL, NULL));
-}
-void IN_RigLogPadButton(unsigned which, int button, int context)
-{
-    if (!log_on()) return;
-    fprintf(stderr, "input: pad button down id=%u button=%d context=%d\n", which, button, context);
-}
-void IN_RigLogWheel(int port, int key, int held, int mode)
-{
-    if (!log_on()) return;
-    static int last_key = -1, last_held = -1;
-    if (last_key != key || last_held != held)
-        fprintf(stderr, "input: wheel port %d key %d held %d mode %d\n", port, key, held, mode);
-    last_key = key;
-    last_held = held;
-}
-void IN_RigLogKeyboard(int port, int context, int focus, int scheme)
-{
-    if (!log_on()) return;
-    static int last_port = -2, last_context = -1, last_focus = -1;
-    if (port != last_port || context != last_context || focus != last_focus)
-        fprintf(stderr, "input: keyboard and mouse port %d context %d focus %d scheme %d\n", port, context, focus, scheme);
-    last_port = port;
-    last_context = context;
-    last_focus = focus;
-}
-#endif

@@ -10,7 +10,6 @@
 #include "RESMGR/X_PLUS.H"
 
 
-extern void osCreateThread(void *, s32, void *, void *, void *, s32);
 #line 14
 
 
@@ -37,18 +36,12 @@ void SetN64_StartBootstrapThread(void) {
     SetN64_StartGameThreadAndIdle(&g_gameSession, 0);
 }
 
+/* The game has no thread: the frame driver calls it for every scheduler message, and Sys_OsStartGame owes it its first call. */
+extern void Sys_OsStartGame(void);
 void SetN64_StartGameThreadAndIdle(s32 *gameSession, s32 threadArgument) {
-#if __SIZEOF_POINTER__ > 4
-    XPlus_FillMemory(g_gameThreadStack, 1, 0x8000);
-    osCreateThread(g_gameThread, 1, g_SetN64_RunGameThreadPackedAddress24, (void *)(__UINTPTR_TYPE__)(u32)threadArgument, g_schedulerThreadStack, g_gameThreadPriority);
-#else
-#line 40
-    XPlus_FillMemory(GUEST_PTR(g_gameThreadStack, void *), 1, 0x8000);
-    osCreateThread(g_gameThread, 1, g_SetN64_RunGameThreadPackedAddress24, GUEST_PTR(threadArgument, void *), g_schedulerThreadStack, g_gameThreadPriority);
-#endif
-#line 42
-    osStartThread(g_gameThread);
+    (void)threadArgument;
     ((GameSession *)gameSession)->enabled = 0;
+    Sys_OsStartGame();
 }
 
 void SetN64_AdvanceDisplayFrame(Display *display) {

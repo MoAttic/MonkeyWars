@@ -145,7 +145,7 @@ int n64c_host_process_start(int argc, char **argv);
  * thread has the small stack that keeps it out of the guest's address range (see os/os_win32.c); Linux calls it. */
 int n64c_host_run(int (*body)(int, char **), int argc, char **argv);
 
-/* ---- guest threads (n64c_sched.c) ---- */
+/* ---- the game's stack (sys_os.c) ---- */
 /* Every guest thread slot has a stack of N64C_GUEST_STACK_BYTES with a guard below it, N64C_GUEST_STACK_SLOTS slots in all. */
 #define N64C_GUEST_STACK_BYTES (1u << 20)
 #define N64C_GUEST_STACK_GUARD 0x10000u
@@ -166,9 +166,9 @@ void *n64c_host_guest_stack(int slot, size_t bytes, size_t slot_bytes, size_t gu
 int n64c_host_in_guest_stack(uintptr_t addr);
 /* The host range [*lo, *hi) of every guest thread stack; 0 where there is none (Windows i386, or before the first thread). */
 int n64c_host_guest_stack_range(uintptr_t *lo, uintptr_t *hi);
-/* Start a guest thread: entry(arg) runs on stack (bytes long, from n64c_host_guest_stack) or, when stack is NULL, on a
- * system stack of that size. Returns pthread_create's status. */
-int n64c_host_guest_thread(pthread_t *thread, void *stack, size_t bytes, void *(*entry)(void *), void *arg);
+/* Run fn(arg) to its end on stack (bytes long, from n64c_host_guest_stack) and return to the caller's stack. A NULL stack,
+ * or a host whose stack addresses are guest words already, runs it where it stands. Not reentrant. */
+void n64c_host_run_on_stack(void *stack, size_t bytes, void (*fn)(void *), void *arg);
 
 /* ---- boot (boot/game_main.c) ---- */
 /* stderr also goes to path: the OS copies the stream to both so nothing is lost when the process dies. */

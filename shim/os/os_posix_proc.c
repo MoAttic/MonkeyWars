@@ -16,6 +16,7 @@
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <time.h>
+#include <ucontext.h>
 #include <unistd.h>
 
 int n64c_host_process_start(int argc, char **argv) { (void)argc; (void)argv; return -1; }
@@ -149,17 +150,24 @@ int n64c_host_guest_stack_range(uintptr_t *lo,uintptr_t *hi)
     *hi=base+guest_stacks_bytes;
     return 1;
 }
-int n64c_host_guest_thread(pthread_t *thread,void *stack,size_t bytes,void *(*entry)(void *),void *arg)
+static ucontext_t run_caller, run_guest;
+static void (*run_fn)(void *);
+static void *run_arg;
+static void run_entry(void) { run_fn(run_arg); }
+void n64c_host_run_on_stack(void *stack,size_t bytes,void (*fn)(void *),void *arg)
 {
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    if (stack)
-        pthread_attr_setstack(&attr,stack,bytes);
-    else
-        pthread_attr_setstacksize(&attr,bytes);
-    const int status=pthread_create(thread,&attr,entry,arg);
-    pthread_attr_destroy(&attr);
-    return status;
+    if (!stack) {
+        fn(arg);
+        return;
+    }
+    run_fn=fn;
+    run_arg=arg;
+    if (getcontext(&run_guest)!=0) abort();
+    run_guest.uc_stack.ss_sp=stack;
+    run_guest.uc_stack.ss_size=bytes;
+    run_guest.uc_link=&run_caller;
+    makecontext(&run_guest,run_entry,0);
+    if (swapcontext(&run_caller,&run_guest)!=0) abort();
 }
 
 static pid_t tee_child;

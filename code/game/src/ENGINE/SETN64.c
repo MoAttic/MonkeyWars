@@ -142,11 +142,14 @@ static inline Shared_Game *currentGame(void) {
 static inline CGameStatus *gameStatus(void) {
     return &g_gameSettings.counters;
 }
-/* Main game thread: brings up video and the overlays, clears the frame buffers, starts the menu and
-   player state, then serves the scheduler's messages forever. */
+/* The game: the first call brings up video and the overlays, clears the frame buffers and starts the menu and
+   player state. Every later call serves the one scheduler message that is waiting, and returns. */
 void SetN64_RunGameLoop(GameSession *session) {
+    static int ready;
     u32 i;
     s16 *msg;
+    if (!ready) {
+    ready = 1;
     Audiomgr_InitHeap();
 #if defined(VERSION_EU)
     System_CreateVideoManagerEu(254);
@@ -222,18 +225,20 @@ void SetN64_RunGameLoop(GameSession *session) {
     Control_EnableAllControllerPaks();
     gameStatus()->transitionActive = 0;
     SetN64_BeginModeTransition(session, 0);
-    for (;;) {
+    return;
+    }
+    {
         Shared_Game *game = currentGame();
 #if __SIZEOF_POINTER__ > 4
         {
             OSMesg schedMsg;
-            osRecvMesg(&g_gameSchedulerMessageQueue, &schedMsg, 1);
+            if (osRecvMesg(&g_gameSchedulerMessageQueue, &schedMsg, 0) != 0) return;
             msg = GUEST_PTR(schedMsg, s32 *);
             GUEST_SET(g_gameSchedulerMessage, msg);
         }
 #else
 #line 222
-        osRecvMesg(&g_gameSchedulerMessageQueue, (OSMesg *)&g_gameSchedulerMessage, 1);
+        if (osRecvMesg(&g_gameSchedulerMessageQueue, (OSMesg *)&g_gameSchedulerMessage, 0) != 0) return;
         msg = g_gameSchedulerMessage;
 #endif
 #line 224

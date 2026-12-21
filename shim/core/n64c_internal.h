@@ -3,9 +3,9 @@
 #ifndef N64C_INTERNAL_H
 #define N64C_INTERNAL_H
 #include "../n64c_os.h"
-/* n64c_sched.c */
+/* sys_os.c */
 void n64c_sched_reset(void);
-void n64c_sched_run_idle(void);               /* host: step guest threads until all blocked */
+void n64c_sched_run_idle(void);               /* host: run the game and the native tasks until nothing is waiting */
 int n64c_sched_alive(void);
 uint32_t n64c_sched_waiting(void);
 void n64c_event_post(u32 event);              /* non-blocking send to the queue set by osSetEventMesg */
@@ -19,7 +19,6 @@ OSTime n64c_clock_now_ns(void);                      /* the virtual clock in nan
 int n64c_clock_si_armed(void);                       /* a serial interface DMA is running (its completion not yet delivered) */
 u32 n64c_int_disable(void);                          /* clear the global interrupt enable bit and return its prior state */
 void n64c_int_restore(u32 mask);                     /* set the bit from a prior state, then deliver what came due while it was clear */
-void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 /* n64c_vi.c */
 void n64c_vi_reset(void);
 OSTime n64c_vi_next_retrace_time(void);

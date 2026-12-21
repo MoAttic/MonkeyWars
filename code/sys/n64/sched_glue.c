@@ -347,8 +347,26 @@ void n64c_game_prenmi(OSSched *sc)
         osSendMesg(c->msgQ, (OSMesg){.ptr = &sc->prenmiMsg}, OS_MESG_NOBLOCK);
 }
 
+/* The game has no thread. The first tick is the game's start (version text, floating point control, bring up); every later one
+ * serves the scheduler message that is waiting in the game's queue. */
+extern OSMesgQueue g_gameSchedulerMessageQueue;
+extern void SetN64_RunGameThread(void);
+extern void SetN64_RunGameLoop(void *session);
+static int game_started;
+static void game_tick(void)
+{
+    if (!game_started) {
+        game_started = 1;
+        SetN64_RunGameThread();
+        return;
+    }
+    SetN64_RunGameLoop(N64C_GAME_SESSION);
+}
+
 void n64c_game_scheduler_attach(void)
 {
+    game_started = 0;
+    Sys_OsSetTick(&g_gameSchedulerMessageQueue, game_tick);
     n64c_sc_set_pre_retrace_hook(n64c_game_pre_retrace);
     n64c_sc_set_retrace_hook(n64c_game_retrace);
     n64c_sc_set_task_hook(n64c_game_task_event);

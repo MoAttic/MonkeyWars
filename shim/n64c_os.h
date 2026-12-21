@@ -67,7 +67,7 @@ static inline uintptr_t n64c_mesg_key(OSMesg msg) { return (uintptr_t)msg.ptr; }
 #if __SIZEOF_POINTER__ > 4
 /* Match the 0x1B0-byte N64 OSThread layout so guest RDRAM threads (and VHANDLER's
  * ResourcePageThread offsets +0x12/+0x17/+0x120/+0x124) align byte-for-byte.
- * Host wait-queue links live in HostThread inside n64c_sched.c. */
+ * A thread keeps no host state: its slot is a native task's (sys_os.c). */
 typedef struct OSThread {
     u32 next;                  /* 0x00: guest word */
     OSPri priority;            /* 0x04 */
@@ -120,13 +120,19 @@ typedef struct OSTimer {
 enum { OS_EVENT_SW1, OS_EVENT_SW2, OS_EVENT_CART, OS_EVENT_COUNTER, OS_EVENT_SP, OS_EVENT_SI, OS_EVENT_AI,
        OS_EVENT_VI, OS_EVENT_PI, OS_EVENT_DP, OS_EVENT_CPU_BREAK, OS_EVENT_SP_BREAK,
        OS_EVENT_FAULT, OS_EVENT_THREADSTATUS, OS_EVENT_PRENMI, OS_NUM_EVENTS };
-/* scheduler / mesg (n64c_sched.c) */
+/* messages, events, timers and native tasks (sys_os.c) */
 void osCreateMesgQueue(OSMesgQueue *mq, OSMesg *buf, s32 count);
 s32 osSendMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 s32 osJamMesg(OSMesgQueue *mq, OSMesg msg, s32 flag);
 s32 osRecvMesg(OSMesgQueue *mq, OSMesg *msg, s32 flag);
 void osSetEventMesg(u32 event, OSMesgQueue *mq, OSMesg msg);
-void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void *sp, OSPri pri);
+void osCreateThread(OSThread *t, OSId id, void (*entry)(void *), void *arg, void *sp, OSPri pri); /* records the thread; starting it is a named stop */
+/* The game runs on the caller's stack: tick is called once for each message waiting in queue, and once first after
+ * Sys_OsStartGame. A receive on an empty queue runs the native tasks and moves the clock to the next event. */
+void Sys_OsSetTick(OSMesgQueue *queue, void (*tick)(void));
+void Sys_OsStartGame(void);
+void Sys_OsSetDrain(void (*fn)(void)); /* runs between two rounds, on the host's own stack */
+s32 n64c_sched_recv(OSMesgQueue *mq, OSMesg *host_msg, u32 *guest_msg); /* a receive that never waits */
 /* A thread that only waits on mq, handles each message with step and loops, as a task with no host thread and no stack.
  * osStartThread and osSetThreadPri work on it as on a thread. step must not block. */
 void Sys_TaskCreate(OSThread *t, OSId id, OSPri pri, OSMesgQueue *mq, void (*step)(void *, unsigned, void *), void *arg);
@@ -415,28 +421,27 @@ typedef struct IN_Config {
 } IN_Config;
 void n64c_init(const IN_Config *cfg);
 void n64c_shutdown(void);
-/* Run one video retrace: advance virtual time, fire timers, deliver VI/event messages, step guest threads until
- * all are blocked, then present. Returns the number of guest threads still alive. */
+/* Run one video retrace: advance virtual time, fire timers, deliver VI/event messages, run the game and the native
+ * tasks until nothing is waiting, then present. Returns 1 while the game lives. */
 int n64c_frame(void);
-int n64c_frame_held(void); /* present only: the guest is held (no thread runs, the clock does not advance) */
-/* Run guest threads until none is runnable (used after setup and by tests). */
+int n64c_frame_held(void); /* present only: the game is held (nothing runs, the clock does not advance) */
+/* Run the game and the native tasks until nothing is waiting (used after setup and by tests). */
 void n64c_run_idle(void);
 typedef void (*R_PresentFn)(void *framebuffer, void *user);
 void n64c_set_present(R_PresentFn fn, void *user);
 uint32_t n64c_waiting_threads(void);
 int n64c_thread_count(void);
-/* Run stops (n64c_sched.c). n64c_sched_halt: called on a guest thread, ends the run there (never returns):
- * the thread is parked, the host owns the baton and nothing is dispatched again until n64c_shutdown.
- * n64c_sched_halted: nonzero once a guest halted. n64c_sched_on_guest: nonzero on a guest thread. */
+/* Run stops (sys_os.c). n64c_sched_halt: called inside the game or a native step, ends the run there (never returns):
+ * control leaves the tick and nothing runs again until n64c_shutdown.
+ * n64c_sched_halted: nonzero once a stop halted the run. n64c_sched_on_guest: nonzero inside the game or a native step. */
 __attribute__((noreturn)) void n64c_sched_halt(void);
 int n64c_sched_halted(void);
 int n64c_sched_on_guest(void);
-/* Execute fn(arg) synchronously on the host/main thread (directly if already on the host thread; marshaled via the
- * scheduler baton if called from a guest thread). Keeps single-threaded host resources such as OpenGL on one thread. */
+/* Execute fn(arg) now: the game and the host driver are one stack. */
 void n64c_sched_run_on_host(void (*fn)(void *), void *arg);
-/* A TLB miss of the running guest thread (the libultra fault path): the thread is stopped with OS_FLAG_FAULT,
- * its context records cause and badvaddr, OS_EVENT_FAULT is posted, and the call returns once osStartThread
- * resumes it. Returns 0 (nothing changed) off a guest thread or when no queue receives OS_EVENT_FAULT. */
+/* A TLB miss of the game (the libultra fault path): its context records cause and badvaddr, OS_EVENT_FAULT is posted,
+ * and the pager's tasks run until osStartThread resumes it. Returns 0 (nothing changed) outside the game or when no queue
+ * receives OS_EVENT_FAULT. */
 int n64c_sched_fault(u32 cause, u32 badvaddr);
 #ifdef __cplusplus
 }

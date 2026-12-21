@@ -190,40 +190,34 @@ __asm__(".text\n"
         "    retq\n"
         ".seh_endproc\n");
 
-typedef struct { void *(*entry)(void *); void *arg; unsigned char *bottom, *top; } GuestStart;
-static void *guest_start(void *p)
+static void (*run_fn)(void *);
+static void *run_arg;
+static void *run_entry(void *unused)
 {
-    const GuestStart start=*(GuestStart *)p;
-    free(p);
-    /* Exception dispatch and unwinding accept a frame only between the thread's StackLimit and StackBase. While the guest runs
-     * those bounds take in both stacks: the slot stack and the system stack the entry frames are on. */
+    (void)unused;
+    run_fn(run_arg);
+    return NULL;
+}
+/* fn(arg) on the slot stack. Exception dispatch and unwinding accept a frame only between the thread's StackLimit and
+ * StackBase, so while the game runs those bounds take in both stacks: the slot stack and the system stack the entry frames
+ * are on. */
+void n64c_host_run_on_stack(void *stack,size_t bytes,void (*fn)(void *),void *arg)
+{
+    if (!stack) {
+        fn(arg);
+        return;
+    }
+    run_fn=fn;
+    run_arg=arg;
     NT_TIB *tib;
     __asm__("movq %%gs:0x30, %0" : "=r"(tib)); /* NT_TIB.Self: the thread's own TIB (gs addresses it on x64) */
     void *const limit=tib->StackLimit, *const base=tib->StackBase;
-    tib->StackLimit=(unsigned char *)limit<start.bottom ? limit : start.bottom;
-    tib->StackBase=(unsigned char *)base>start.top ? base : start.top;
-    void *result=n64c_host_call_on_stack(start.top,start.entry,start.arg);
+    unsigned char *const bottom=stack, *const top=(unsigned char *)stack+bytes;
+    tib->StackLimit=(unsigned char *)limit<bottom ? limit : bottom;
+    tib->StackBase=(unsigned char *)base>top ? base : top;
+    (void)n64c_host_call_on_stack(top,run_entry,NULL);
     tib->StackLimit=limit;
     tib->StackBase=base;
-    return result;
-}
-int n64c_host_guest_thread(pthread_t *thread,void *stack,size_t bytes,void *(*entry)(void *),void *arg)
-{
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr,stack ? 64u<<10 : bytes); /* the entry frames only, when the guest runs on its slot stack */
-    int status;
-    if (stack) {
-        GuestStart *start=malloc(sizeof *start);
-        if (!start) abort();
-        *start=(GuestStart){entry,arg,stack,(unsigned char *)stack+bytes};
-        status=pthread_create(thread,&attr,guest_start,start);
-        if (status) free(start);
-    } else {
-        status=pthread_create(thread,&attr,entry,arg);
-    }
-    pthread_attr_destroy(&attr);
-    return status;
 }
 #else
 int n64c_host_guest_stack_reserve(size_t slot_bytes) { (void)slot_bytes; return 1; } /* the system places i386 stacks */
@@ -234,15 +228,12 @@ void *n64c_host_guest_stack(int slot,size_t bytes,size_t slot_bytes,size_t guard
 }
 int n64c_host_in_guest_stack(uintptr_t addr) { (void)addr; return 0; }
 int n64c_host_guest_stack_range(uintptr_t *lo, uintptr_t *hi) { (void)lo; (void)hi; return 0; }
-int n64c_host_guest_thread(pthread_t *thread,void *stack,size_t bytes,void *(*entry)(void *),void *arg)
+/* i386 stores host pointers, which fit a guest word wherever the system places the stack: the game runs where it stands. */
+void n64c_host_run_on_stack(void *stack,size_t bytes,void (*fn)(void *),void *arg)
 {
     (void)stack;
-    pthread_attr_t attr;
-    pthread_attr_init(&attr);
-    pthread_attr_setstacksize(&attr,bytes);
-    const int status=pthread_create(thread,&attr,entry,arg);
-    pthread_attr_destroy(&attr);
-    return status;
+    (void)bytes;
+    fn(arg);
 }
 #endif
 /* Windows writes stderr to the log file itself: the program is a GUI process with no console to copy to, and a

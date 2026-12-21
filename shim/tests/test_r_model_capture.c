@@ -3,7 +3,7 @@
  * bone each keeps, triangles and double triangles, a texture coordinate change that leaves earlier triangles alone, the
  * packs it refuses, the fixed point matrix and the CPU pose. */
 #include "render/r_model_capture.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -379,16 +379,16 @@ typedef struct {
 static Stored take_stored(uint64_t id) {
     Stored s;
     memset(&s, 0, sizeof s);
-    const R_NativeDraw *d = id ? n64c_native_render_draw_acquire(id) : NULL;
+    const R_NativeDraw *d = id ? R_RenderDrawAcquire(id) : NULL;
     if (d) {
         s.found = true;
         s.draw = *d;
         for (size_t i = 0; i < 4 && i < d->vertex_count; ++i)
             s.v[i] = d->vertices[i];
-        n64c_native_render_draw_put(id);
+        R_RenderDrawPut(id);
     }
     if (id)
-        n64c_native_render_release(id);
+        R_RenderRelease(id);
     return s;
 }
 

@@ -91,10 +91,10 @@ inline const bool g_item_place_registered =
 
 // A build that links the interpreter without the sprite builder (a bare interpreter test) has nothing to register with,
 // so the reference is weak and the registration is skipped when it is absent.
-extern "C" __attribute__((weak)) void n64c_native_render_set_place(N64cNativePlaceFn place);
+extern "C" __attribute__((weak)) void R_RenderSetPlace(N64cNativePlaceFn place);
 
 // Registers the placement with the sprite builder when the interpreter's code is loaded.
-inline const bool g_ui_live_registered = (n64c_native_render_set_place ? (n64c_native_render_set_place(&UiLivePlace), true)
+inline const bool g_ui_live_registered = (R_RenderSetPlace ? (R_RenderSetPlace(&UiLivePlace), true)
                                                                        : false);
 
 } // namespace N64c

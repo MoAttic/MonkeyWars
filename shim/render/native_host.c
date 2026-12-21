@@ -4,7 +4,7 @@
 #include "gfx/n64c_native_markers.h"
 #include "native_overlay_text.h"
 #include "r_queue.h"
-#include "native_render.h"
+#include "r_render.h"
 
 #include <stdatomic.h>
 #include <stdio.h>
@@ -138,7 +138,7 @@ N64cNativeHost *n64c_native_host_open(const N64cHostSys *sys, const N64cNativeHo
     host->translate.interp = host->interp;
     /* The extractor keeps the factors of the matrices that move only through this lookup. Without it every frame is a
      * still frame and the present waits for the 60 Hz retrace. */
-    n64c_native_render_set_matrix_sample(R_FrameInterpMatrixSample, host->interp);
+    R_RenderSetMatrixSample(R_FrameInterpMatrixSample, host->interp);
     n64c_native_host_target(host, &host->target_w, &host->target_h);
     R_FrameInterpSetTarget(host->interp, host->target_w, host->target_h);
     return host;
@@ -154,8 +154,8 @@ void n64c_native_host_close(N64cNativeHost *host) {
     if (host->sys_open && host->sys.set_event_hook)
         host->sys.set_event_hook(NULL, NULL);
     /* The lookup points into the interpolation, so it goes first, and only when it is this host's. */
-    if (host->interp && n64c_native_render_matrix_sample_user() == host->interp)
-        n64c_native_render_set_matrix_sample(NULL, NULL);
+    if (host->interp && R_RenderMatrixSampleUser() == host->interp)
+        R_RenderSetMatrixSample(NULL, NULL);
     R_FrameInterpClose(host->interp);
     n64c_native_present_close(host->present);
     n64c_dl_arena_free(&host->arena);

@@ -8,7 +8,7 @@
 #include "gfx/n64c_dl.h"
 #include "render/r_frame_interp.h"
 #include "render/native_present.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_native.h"
 #include <math.h>
@@ -85,7 +85,7 @@ static uint64_t store_draw(R_MaterialHandle material, const R_NativeInterpFactor
     translation(draw.model, f->curr[12]);
     draw.model_factors = f;
     draw.model_factor_count = 1;
-    return n64c_native_render_submit_draw(&draw);
+    return R_RenderSubmitDraw(&draw);
 }
 
 /* One group of one task whose list is the one draw. Returns the group's result. */

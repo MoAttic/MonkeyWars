@@ -3,7 +3,7 @@
  * a call into a second list and a stored draw is translated by n64c_dl_translate and drawn as passes in list order, and the
  * native picture is written beside a shot. */
 #include "gfx/n64c_dl.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include "render/r_shadow.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -103,7 +103,7 @@ int main(void) {
     check(built != NULL, "build a quad draw");
     if (!built)
         return EXIT_FAILURE;
-    const uint64_t draw_id = n64c_native_render_submit_draw(built);
+    const uint64_t draw_id = R_RenderSubmitDraw(built);
     R_NativeDrawFree(built);
     check(draw_id != 0, "store the quad draw");
 
@@ -137,7 +137,7 @@ int main(void) {
     check(fake.opens == 2, "after a reset the backend opens again");
     R_ShadowInstall(NULL);
     check(!R_ShadowActive(), "installing none turns it off");
-    n64c_native_render_reset();
+    R_RenderReset();
 
     if (failures) {
         fprintf(stderr, "r_shadow: %d failures\n", failures);

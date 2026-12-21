@@ -8,7 +8,7 @@ a guest display list. Nothing here has a fixed count. Storage grows with the fra
 - `r_public.h` is the data model: vertices, meshes, passes, draw states and `R_CommandList` for `Sys_Render`.
 - `r_native.h` is the Quake 3 style API below. `r_native.c` holds the registry.
 - `r_ui.h` builds 2D meshes and text. `r_frame.h` prepares viewports, scissors and light for a view.
-- `shim/render/native_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
+- `shim/render/r_render.h` stores submitted draws and `shim/fast3d` draws them in order with the guest.
 
 ## The API
 
@@ -26,14 +26,14 @@ material, fog, a lit flag, and a viewport and scissor.
 ```c
 R_NativeDraw d; R_NativeDrawInit(&d);
 d.vertices = v; d.vertex_count = nv; d.indices = ix; d.index_count = ni; d.material = m;
-uint64_t id = n64c_native_render_submit_draw(&d);       /* copies it, returns an id, 0 if refused */
+uint64_t id = R_RenderSubmitDraw(&d);       /* copies it, returns an id, 0 if refused */
 ```
 
 2D quads for UI and fonts use a design space (for example 320 by 240) with the origin at the top left. A font is a
 glyph atlas texture and one `R_Quad` per glyph.
 
 ```c
-uint64_t id = n64c_native_render_submit_quads(quads, n, m, 320.0f, 240.0f, &scissor);
+uint64_t id = R_RenderSubmitQuads(quads, n, m, 320.0f, 240.0f, &scissor);
 ```
 
 Place the draw in the guest list with one tagged no-op, at the place it must draw:
@@ -45,7 +45,7 @@ cmd->words.w1 = n64c_dl_draw_w1(id);
 
 The interpreter draws the draw there into the colour surface and depth buffer the guest draws are drawing into.
 The list names the draw by id, so a replay of the list draws it again. Release draws no replay needs with
-`n64c_native_render_release_before(mark)` where `mark` came from `n64c_native_render_next_draw_id()` a frame or two ago.
+`R_RenderReleaseBefore(mark)` where `mark` came from `R_RenderNextDrawId()` a frame or two ago.
 
 ## Conventions
 

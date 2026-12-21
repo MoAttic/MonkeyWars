@@ -202,8 +202,8 @@ void Combine_DrawClippedGradientQuad(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 c
 
 #if __SIZEOF_POINTER__ > 4
 extern _Bool n64c_native_ui_part(const char *name);
-extern _Bool n64c_native_render_widescreen(void);
-extern uint64_t n64c_native_render_submit_gradient(float left, float top, float right, float bottom,
+extern _Bool R_RenderWidescreen(void);
+extern uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom,
                                                    const uint8_t rgba[4][4], float ref_width, float ref_height);
 
 /* Draws the gradient quad natively: one tagged mesh draw with a colour on each corner, in place of the commands that set
@@ -236,7 +236,7 @@ int Combine_DrawGradientQuadNative(f32 x, f32 y, f32 w, f32 h, u32 col0, u32 col
         rgba[corner][3] = (uint8_t)(c >> 24);
     }
     /* The quad is in the menu's 284 by 222 virtual screen, matching combine_native_image_rect. */
-    id = n64c_native_render_submit_gradient(g.x, g.y, g.right, g.bottom, rgba, 284.0f, 222.0f);
+    id = R_RenderSubmitGradient(g.x, g.y, g.right, g.bottom, rgba, 284.0f, 222.0f);
     if (id == 0) {
         return 0;
     }

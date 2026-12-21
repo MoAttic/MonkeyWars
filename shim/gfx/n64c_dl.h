@@ -152,7 +152,7 @@ void n64c_dl_arena_free(N64cDlArena *arena);
 /* Translate the list at dl. Returns the host copy of the root list as pairs of pointer-width words
  * (a display-list command in host renderers: 8 bytes on the 32-bit port), or NULL when the arena
  * cannot grow. hooks may be NULL. */
-/* The native renderer's look at a translated root, set once when it starts (native_render.c) and null in tests that do
+/* The native renderer's look at a translated root, set once when it starts (r_render.c) and null in tests that do
  * not link it. It returns a replacement root that lives as long as the translated list does, or NULL to keep the root
  * the walker made. It runs on every translation, so it must be quick when it has nothing to do. */
 typedef const uintptr_t *(*N64cDlRootObserver)(const uintptr_t *root, const N64cDlStats *stats, N64cDlArena *arena);

@@ -6,7 +6,7 @@
 #include "gfx/n64c_dl.h"
 #include "render/native_list.h"
 #include "render/native_present.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -80,7 +80,7 @@ int main(void) {
     for (int t = 0; t < TEXTURES; ++t) {
         for (size_t i = 0; i < sizeof(texels[t]); ++i)
             texels[t][i] = (uint8_t)(i * 7u + (size_t)t * 31u);
-        texture[t] = n64c_native_texture_register(64, 64, texels[t]);
+        texture[t] = R_TextureStoreRegister(64, 64, texels[t]);
         check(texture[t] != 0, "register a texture");
     }
     const R_TextureHandle quad_texture = R_RegisterTexture(64, 64, texels[0]);
@@ -95,7 +95,7 @@ int main(void) {
         check(built != NULL, "build a quad draw");
         if (!built)
             return EXIT_FAILURE;
-        draw_ids[i] = n64c_native_render_submit_draw(built);
+        draw_ids[i] = R_RenderSubmitDraw(built);
         R_NativeDrawFree(built);
     }
 

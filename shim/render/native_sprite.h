@@ -12,7 +12,7 @@
 extern "C" {
 #endif
 
-/* One textured rectangle of a draw, in the guest's reference space (N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT). The
+/* One textured rectangle of a draw, in the guest's reference space (R_REF_WIDTH by R_REF_HEIGHT). The
  * texture area u0,v0 to u1,v1 is in texels of the registered texture and is drawn modulated by the colour. */
 typedef struct {
     uint32_t texture;
@@ -30,7 +30,7 @@ typedef struct {
  * the sprite's edges are taken as the reference space scaled to the viewport. The renderer's own code sets it, since
  * only it knows the live HUD, panel and zoom of the list being drawn. */
 typedef bool (*N64cNativePlaceFn)(N64cNativeSprite *sprite, uint32_t viewport_width, uint32_t viewport_height);
-void n64c_native_render_set_place(N64cNativePlaceFn place);
+void R_RenderSetPlace(N64cNativePlaceFn place);
 
 #ifdef __cplusplus
 }

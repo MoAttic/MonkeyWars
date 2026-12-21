@@ -2,7 +2,7 @@
 /* Menu image parity: the native packet of a bound menu image carries the texels, tint and rectangle the guest's own
  * texture load and rectangle would draw. Checked at the packet and at the sprite list the interpreter builds from it. */
 #include "render/native_ui.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include "gfx/n64c_dl_tags.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,11 +88,11 @@ int main(void) {
     n64c_native_ui_set_enabled(false);
     check(!n64c_native_ui_active(), "off by default");
     n64c_native_ui_set_enabled(true);
-    n64c_native_render_set_widescreen(false);
+    R_RenderSetWidescreen(false);
     check(n64c_native_ui_active(), "on for a 4:3 picture");
-    n64c_native_render_set_widescreen(true);
+    R_RenderSetWidescreen(true);
     check(n64c_native_ui_active(), "on for a widescreen picture");
-    n64c_native_render_set_widescreen(false);
+    R_RenderSetWidescreen(false);
 
     /* A packet for the whole 4 by 2 image drawn at 10,20 to 18,24 (twice the size). */
     N64cUiImage image = {.pixels = ci4,
@@ -122,7 +122,7 @@ int main(void) {
     check(rect.rgba == 0xffffffc0u, "tint carries the primitive alpha");
     check((rect.flags & N64C_DL_TEXRECT_FILTER_LINEAR) != 0, "menu art is bilinear");
     R_Texture texture;
-    check(n64c_native_texture_get(rect.texture, &texture) && texture.width == 4 && texture.height == 2,
+    check(R_TextureStoreGet(rect.texture, &texture) && texture.width == 4 && texture.height == 2,
           "the registered texture is the whole image");
 
     /* The same packet becomes a sprite list the renderer draws. */
@@ -142,12 +142,12 @@ int main(void) {
                                .linear = true,
                                .ref_width = 320,
                                .ref_height = 240};
-    N64cNativeRenderScratch scratch = {0};
+    R_RenderScratch scratch = {0};
     R_CommandList list = {0};
-    check(n64c_native_render_build_sprite_list(&sprite, 640, 480, &scratch, &list, NULL), "sprite list builds");
+    check(R_RenderBuildSpriteList(&sprite, 640, 480, &scratch, &list, NULL), "sprite list builds");
     check(R_Validate(&list) && list.pass_count == 1, "sprite list is valid");
     R_Free(&list);
-    n64c_native_render_scratch_release(&scratch);
+    R_RenderScratchRelease(&scratch);
 
     /* A rectangle in a 284 by 222 menu surface is carried over by its share of the surface: the whole surface is the
      * whole 320 by 240 reference. */

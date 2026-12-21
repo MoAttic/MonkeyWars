@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "native_render.h"
+#include "r_render.h"
 #include "native_ui_filter.h"
 #include "r_glyph.h"
 #include "native_report.h"
@@ -18,9 +18,9 @@
 static pthread_mutex_t g_native_render_lock = PTHREAD_MUTEX_INITIALIZER;
 /* The frame's overlays in submit order. The array grows by doubling and has no fixed size. The consumer
  * takes it whole and hands it back as the spare, so a steady frame allocates nothing. */
-static N64cNativeOverlay *g_pending_overlays;
+static R_Overlay *g_pending_overlays;
 static size_t g_pending_count, g_pending_cap;
-static N64cNativeOverlay *g_spare_overlays;
+static R_Overlay *g_spare_overlays;
 static size_t g_spare_cap;
 static R_RenderStats g_last_stats;
 static bool g_has_stats;
@@ -102,7 +102,7 @@ static uint64_t store_draw(R_NativeDraw *owned) {
     return id;
 }
 
-uint64_t n64c_native_render_submit_draw(const R_NativeDraw *draw) {
+uint64_t R_RenderSubmitDraw(const R_NativeDraw *draw) {
     R_NativeDraw *owned = R_NativeDrawClone(draw);
     if (!owned) {
         n64c_report_cause(&g_draw_refused, "native draw refused: the draw is not valid");
@@ -111,7 +111,7 @@ uint64_t n64c_native_render_submit_draw(const R_NativeDraw *draw) {
     return store_draw(owned);
 }
 
-uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_MaterialHandle material,
+uint64_t R_RenderSubmitQuads(const R_Quad *quads, size_t count, R_MaterialHandle material,
                                          float ref_width, float ref_height, const R_Scissor *scissor) {
     R_NativeDraw *owned = R_NativeDrawFromQuads(quads, count, material, ref_width, ref_height, scissor);
     if (!owned) {
@@ -121,7 +121,7 @@ uint64_t n64c_native_render_submit_quads(const R_Quad *quads, size_t count, R_Ma
     return store_draw(owned);
 }
 
-uint64_t n64c_native_render_submit_gradient(float left, float top, float right, float bottom, const uint8_t rgba[4][4],
+uint64_t R_RenderSubmitGradient(float left, float top, float right, float bottom, const uint8_t rgba[4][4],
                                             float ref_width, float ref_height) {
     if (!rgba || !(right > left) || !(bottom > top) || !(ref_width > 0.0f) || !(ref_height > 0.0f))
         return 0;
@@ -153,17 +153,17 @@ uint64_t n64c_native_render_submit_gradient(float left, float top, float right, 
     draw.material = material;
     draw.ref_width = ref_width;
     draw.ref_height = ref_height;
-    return n64c_native_render_submit_draw(&draw);
+    return R_RenderSubmitDraw(&draw);
 }
 
-uint64_t n64c_native_render_next_draw_id(void) {
+uint64_t R_RenderNextDrawId(void) {
     pthread_mutex_lock(&g_native_render_lock);
     const uint64_t id = g_next_draw_id;
     pthread_mutex_unlock(&g_native_render_lock);
     return id;
 }
 
-void n64c_native_render_release_before(uint64_t id) {
+void R_RenderReleaseBefore(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     for (size_t i = g_slot_head; i < g_slot_end && g_slots[i].id < id; ++i)
         if (g_slots[i].draw && !g_slots[i].retired)
@@ -172,7 +172,7 @@ void n64c_native_render_release_before(uint64_t id) {
     pthread_mutex_unlock(&g_native_render_lock);
 }
 
-void n64c_native_render_release(uint64_t id) {
+void R_RenderRelease(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     DrawSlot *slot = slot_find(id);
     if (slot && slot->draw && !slot->retired)
@@ -181,7 +181,7 @@ void n64c_native_render_release(uint64_t id) {
     pthread_mutex_unlock(&g_native_render_lock);
 }
 
-const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id) {
+const R_NativeDraw *R_RenderDrawAcquire(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     DrawSlot *slot = slot_find(id);
     const R_NativeDraw *draw = NULL;
@@ -195,7 +195,7 @@ const R_NativeDraw *n64c_native_render_draw_acquire(uint64_t id) {
     return draw;
 }
 
-void n64c_native_render_draw_put(uint64_t id) {
+void R_RenderDrawPut(uint64_t id) {
     pthread_mutex_lock(&g_native_render_lock);
     DrawSlot *slot = slot_find(id);
     if (slot && slot->refs) {
@@ -209,7 +209,7 @@ void n64c_native_render_draw_put(uint64_t id) {
     pthread_mutex_unlock(&g_native_render_lock);
 }
 
-size_t n64c_native_render_draw_count(void) {
+size_t R_RenderDrawCount(void) {
     pthread_mutex_lock(&g_native_render_lock);
     size_t count = 0;
     for (size_t i = g_slot_head; i < g_slot_end; ++i)
@@ -218,7 +218,7 @@ size_t n64c_native_render_draw_count(void) {
     return count;
 }
 
-void n64c_native_render_reset(void) {
+void R_RenderReset(void) {
     pthread_mutex_lock(&g_native_render_lock);
     for (size_t i = g_slot_head; i < g_slot_end; ++i)
         if (g_slots[i].draw && !g_slots[i].retired)
@@ -244,7 +244,7 @@ static bool pending_grow(void) {
     const size_t cap = g_pending_cap ? g_pending_cap * 2 : 64;
     if (cap <= g_pending_cap || cap > SIZE_MAX / sizeof(*g_pending_overlays))
         return false;
-    N64cNativeOverlay *grown = realloc(g_pending_overlays, cap * sizeof(*grown));
+    R_Overlay *grown = realloc(g_pending_overlays, cap * sizeof(*grown));
     if (!grown)
         return false;
     g_pending_overlays = grown;
@@ -252,7 +252,7 @@ static bool pending_grow(void) {
     return true;
 }
 
-void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8_t a, int32_t left,
+void R_RenderSubmitColorRect(uint8_t r, uint8_t g, uint8_t b, uint8_t a, int32_t left,
                                           int32_t top, int32_t right, int32_t bottom,
                                           int32_t ref_width, int32_t ref_height) {
     if (ref_width <= 0 || ref_height <= 0) {
@@ -265,7 +265,7 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
     pthread_mutex_lock(&g_native_render_lock);
     const bool room = pending_grow();
     if (room)
-        g_pending_overlays[g_pending_count++] = (N64cNativeOverlay){.r = r,
+        g_pending_overlays[g_pending_count++] = (R_Overlay){.r = r,
                                                                     .g = g,
                                                                     .b = b,
                                                                     .a = a,
@@ -282,11 +282,11 @@ void n64c_native_render_submit_color_rect(uint8_t r, uint8_t g, uint8_t b, uint8
 
 static atomic_bool g_widescreen;
 
-void n64c_native_render_set_widescreen(bool on) { atomic_store(&g_widescreen, on); }
+void R_RenderSetWidescreen(bool on) { atomic_store(&g_widescreen, on); }
 
-bool n64c_native_render_widescreen(void) { return atomic_load(&g_widescreen); }
+bool R_RenderWidescreen(void) { return atomic_load(&g_widescreen); }
 
-bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t right, int32_t bottom) {
+bool R_RenderFillInListExact(int32_t left, int32_t top, int32_t right, int32_t bottom) {
     const int32_t most = 1023; /* the list holds each edge in 10 bits */
     if (left < 0 || top < 0 || right > most || bottom > most || right <= left || bottom <= top)
         return false;
@@ -296,30 +296,30 @@ bool n64c_native_render_fill_in_list_exact(int32_t left, int32_t top, int32_t ri
     return true;
 }
 
-void n64c_native_render_submit_transition_overlay(uint8_t r, uint8_t g, uint8_t b, uint8_t a,
+void R_RenderSubmitTransitionOverlay(uint8_t r, uint8_t g, uint8_t b, uint8_t a,
                                                   int32_t ref_width, int32_t ref_height) {
-    n64c_native_render_submit_color_rect(r, g, b, a, 0, 0, ref_width, ref_height, ref_width, ref_height);
+    R_RenderSubmitColorRect(r, g, b, a, 0, 0, ref_width, ref_height, ref_width, ref_height);
 }
 
-unsigned long n64c_native_render_dropped_count(void) { return n64c_report_count(&g_overlay_full); }
+unsigned long R_RenderDroppedCount(void) { return n64c_report_count(&g_overlay_full); }
 
-unsigned long n64c_native_render_refused_count(void) { return n64c_report_count(&g_overlay_no_reference); }
+unsigned long R_RenderRefusedCount(void) { return n64c_report_count(&g_overlay_no_reference); }
 
-bool n64c_native_render_has_pending(void) {
+bool R_RenderHasPending(void) {
     pthread_mutex_lock(&g_native_render_lock);
     const bool pending = g_pending_count > 0;
     pthread_mutex_unlock(&g_native_render_lock);
     return pending;
 }
 
-bool n64c_native_render_take_overlays(N64cNativeOverlay **out, size_t *count) {
+bool R_RenderTakeOverlays(R_Overlay **out, size_t *count) {
     if (!out || !count)
         return false;
     *out = NULL;
     *count = 0;
     pthread_mutex_lock(&g_native_render_lock);
     const size_t pending = g_pending_count;
-    N64cNativeOverlay *copy = NULL;
+    R_Overlay *copy = NULL;
     if (pending > 0 && pending <= SIZE_MAX / sizeof(*copy)) {
         copy = malloc(pending * sizeof(*copy));
         if (copy) {
@@ -338,14 +338,14 @@ bool n64c_native_render_take_overlays(N64cNativeOverlay **out, size_t *count) {
     return true;
 }
 
-size_t n64c_native_render_pending_count(void) {
+size_t R_RenderPendingCount(void) {
     pthread_mutex_lock(&g_native_render_lock);
     const size_t count = g_pending_count;
     pthread_mutex_unlock(&g_native_render_lock);
     return count;
 }
 
-void n64c_native_render_scratch_release(N64cNativeRenderScratch *scratch) {
+void R_RenderScratchRelease(R_RenderScratch *scratch) {
     if (!scratch)
         return;
     free(scratch->vertices);
@@ -357,7 +357,7 @@ void n64c_native_render_scratch_release(N64cNativeRenderScratch *scratch) {
 }
 
 /* Makes the scratch hold at least count overlays. False when the size overflows or memory runs out. */
-static bool scratch_reserve(N64cNativeRenderScratch *scratch, size_t count) {
+static bool scratch_reserve(R_RenderScratch *scratch, size_t count) {
     if (scratch->capacity >= count)
         return true;
     if (count > UINT32_MAX / 6 || count > SIZE_MAX / (4 * sizeof(R_Vertex)) ||
@@ -402,9 +402,9 @@ static bool submit_overlay_pass(R_CommandList *list, const R_Mesh *mesh, R_DrawS
     return R_SubmitPass(list, &pass);
 }
 
-bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, size_t overlay_count,
+bool R_RenderBuildOverlayList(const R_Overlay *overlays, size_t overlay_count,
                                            uint32_t viewport_width, uint32_t viewport_height,
-                                           N64cNativeRenderScratch *scratch,
+                                           R_RenderScratch *scratch,
                                            R_CommandList *out_list, R_RenderStats *out_stats,
                                            size_t *used) {
     if (used)
@@ -447,7 +447,7 @@ bool n64c_native_render_build_overlay_list(const N64cNativeOverlay *overlays, si
             return false;
         size_t in_mesh = 0;
         while (next < overlay_count) {
-            const N64cNativeOverlay *ov = &overlays[next];
+            const R_Overlay *ov = &overlays[next];
             if (ov->a == 0 || ov->right <= ov->left || ov->bottom <= ov->top || ov->ref_width <= 0 ||
                 ov->ref_height <= 0) {
                 ++next;
@@ -541,7 +541,7 @@ static bool texture_slots_grow(size_t count) {
     return true;
 }
 
-uint32_t n64c_native_texture_register(uint32_t width, uint32_t height, const uint8_t *rgba8) {
+uint32_t R_TextureStoreRegister(uint32_t width, uint32_t height, const uint8_t *rgba8) {
     if (!rgba8 || !width || !height || (size_t)width > SIZE_MAX / 4u / height)
         return 0; /* no fixed size: only a texture whose byte count overflows is refused */
     const size_t bytes = (size_t)width * height * 4u;
@@ -560,7 +560,7 @@ uint32_t n64c_native_texture_register(uint32_t width, uint32_t height, const uin
             at = (at + 1) & (g_texture_slot_cap - 1);
         }
     }
-    if (!id && g_texture_count < N64C_NATIVE_TEXTURE_MAX_ID && texture_slots_grow(g_texture_count + 1)) {
+    if (!id && g_texture_count < R_TEXTURE_STORE_MAX_ID && texture_slots_grow(g_texture_count + 1)) {
         uint8_t *copy = malloc(bytes);
         bool room = copy != NULL;
         if (room && g_texture_count == g_texture_cap) {
@@ -591,7 +591,7 @@ uint32_t n64c_native_texture_register(uint32_t width, uint32_t height, const uin
     return id;
 }
 
-bool n64c_native_texture_get(uint32_t id, R_Texture *out) {
+bool R_TextureStoreGet(uint32_t id, R_Texture *out) {
     bool found = false;
     pthread_mutex_lock(&g_native_render_lock);
     if (id && id <= g_texture_count) {
@@ -604,7 +604,7 @@ bool n64c_native_texture_get(uint32_t id, R_Texture *out) {
     return found;
 }
 
-size_t n64c_native_texture_count(void) {
+size_t R_TextureStoreCount(void) {
     pthread_mutex_lock(&g_native_render_lock);
     const size_t count = g_texture_count;
     pthread_mutex_unlock(&g_native_render_lock);
@@ -615,7 +615,7 @@ size_t n64c_native_texture_count(void) {
  * the source it covers, with the fractional edges weighted by their coverage and colour weighted by alpha. The renderer
  * samples two texels a pixel and has no mip chain, so a sprite that shrinks its texture many times would show stripes
  * the cartridge's picture averages away. The result is in the scratch. False when memory runs out. */
-static bool box_minify(N64cNativeRenderScratch *scratch, const R_Texture *tex, float u0, float v0, float u1, float v1,
+static bool box_minify(R_RenderScratch *scratch, const R_Texture *tex, float u0, float v0, float u1, float v1,
                        uint32_t out_w, uint32_t out_h) {
     if (out_w == 0 || out_h == 0 || (size_t)out_w > SIZE_MAX / 4u / (size_t)out_h)
         return false;
@@ -664,16 +664,16 @@ static bool box_minify(N64cNativeRenderScratch *scratch, const R_Texture *tex, f
 
 static _Atomic(N64cNativePlaceFn) g_sprite_place;
 
-void n64c_native_render_set_place(N64cNativePlaceFn place) { atomic_store(&g_sprite_place, place); }
+void R_RenderSetPlace(N64cNativePlaceFn place) { atomic_store(&g_sprite_place, place); }
 
-bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32_t viewport_width,
-                                          uint32_t viewport_height, N64cNativeRenderScratch *scratch,
+bool R_RenderBuildSpriteList(const N64cNativeSprite *sprite, uint32_t viewport_width,
+                                          uint32_t viewport_height, R_RenderScratch *scratch,
                                           R_CommandList *out_list, R_RenderStats *out_stats) {
     R_Texture image;
     N64cNativeSprite placed;
     if (!sprite || !scratch || !out_list || !viewport_width || !viewport_height || sprite->ref_width <= 0 ||
         sprite->ref_height <= 0 || sprite->right <= sprite->left || sprite->bottom <= sprite->top ||
-        sprite->u1 <= sprite->u0 || sprite->v1 <= sprite->v0 || !n64c_native_texture_get(sprite->texture, &image) ||
+        sprite->u1 <= sprite->u0 || sprite->v1 <= sprite->v0 || !R_TextureStoreGet(sprite->texture, &image) ||
         !scratch_reserve(scratch, 1))
         return false;
     N64cNativePlaceFn place = atomic_load(&g_sprite_place);
@@ -748,10 +748,10 @@ bool n64c_native_render_build_sprite_list(const N64cNativeSprite *sprite, uint32
     return true;
 }
 
-bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t viewport_height,
-                                             N64cNativeRenderScratch *scratch,
+bool R_RenderConsumeCommandList(uint32_t viewport_width, uint32_t viewport_height,
+                                             R_RenderScratch *scratch,
                                              R_CommandList *out_list, R_RenderStats *out_stats) {
-    N64cNativeOverlay *taken = NULL;
+    R_Overlay *taken = NULL;
     size_t count = 0, cap = 0;
     pthread_mutex_lock(&g_native_render_lock);
     if (g_pending_count > 0) {
@@ -767,7 +767,7 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
         return false;
     R_RenderStats stats = {0};
     size_t used = 0;
-    const bool built = n64c_native_render_build_overlay_list(taken, count, viewport_width, viewport_height,
+    const bool built = R_RenderBuildOverlayList(taken, count, viewport_width, viewport_height,
                                                              scratch, out_list, &stats, &used);
     pthread_mutex_lock(&g_native_render_lock);
     if (used > 0 && used < count) {
@@ -775,7 +775,7 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
         const size_t rest = count - used;
         const size_t need = rest + g_pending_count;
         if (need <= g_pending_cap || need <= SIZE_MAX / sizeof(*taken)) {
-            N64cNativeOverlay *queue = need <= g_pending_cap
+            R_Overlay *queue = need <= g_pending_cap
                                            ? g_pending_overlays
                                            : realloc(g_pending_overlays, need * sizeof(*queue));
             if (queue) {
@@ -792,7 +792,7 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
     }
     /* The array goes back as the spare, the larger of two kept. */
     if (!g_spare_overlays || g_spare_cap < cap) {
-        N64cNativeOverlay *smaller = g_spare_overlays;
+        R_Overlay *smaller = g_spare_overlays;
         g_spare_overlays = taken;
         g_spare_cap = cap;
         taken = smaller;
@@ -801,13 +801,13 @@ bool n64c_native_render_consume_command_list(uint32_t viewport_width, uint32_t v
     free(taken);
     if (!built)
         return false;
-    n64c_native_render_record_stats(&stats);
+    R_RenderRecordStats(&stats);
     if (out_stats)
         *out_stats = stats;
     return true;
 }
 
-void n64c_native_render_record_stats(const R_RenderStats *stats) {
+void R_RenderRecordStats(const R_RenderStats *stats) {
     if (!stats)
         return;
     pthread_mutex_lock(&g_native_render_lock);
@@ -867,7 +867,7 @@ static uint64_t sky_fan_submit(const R_SkyFanSubmit *fan) {
     draw.index_count = mesh.index_count;
     draw.material = material;
     draw.use_guest_matrices = true;
-    const uint64_t id = n64c_native_render_submit_draw(&draw);
+    const uint64_t id = R_RenderSubmitDraw(&draw);
     if (id != 0) {
         /* A scene that draws a sky fan is found by this line, so the parity runs can pick it. */
         static atomic_ullong fans;
@@ -904,7 +904,7 @@ static int flare_tile(const R_SkyFlareTile *tile, uint64_t parts[4]) {
         const uint8_t v = (uint8_t)(((i & 1u) ? (byte & 0xfu) : (byte >> 4)) * 17u);
         rgba[i * 4 + 0] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = rgba[i * 4 + 3] = v;
     }
-    const uint32_t texture = n64c_native_texture_register(tile->width, tile->height, rgba);
+    const uint32_t texture = R_TextureStoreRegister(tile->width, tile->height, rgba);
     free(rgba);
     if (!texture)
         return 0;
@@ -1000,7 +1000,7 @@ typedef struct {
 static void release_root_ids(void *user) {
     RootIds *ids = user;
     for (size_t i = 0; i < ids->count; i++)
-        n64c_native_render_release(ids->ids[i]);
+        R_RenderRelease(ids->ids[i]);
     free(ids->ids);
     free(ids);
 }
@@ -1024,7 +1024,7 @@ static uint64_t rewrite_submit(void *user, const R_NativeDraw *draw) {
         ids->ids = bigger;
         ids->capacity = grown;
     }
-    const uint64_t id = n64c_native_render_submit_draw(draw);
+    const uint64_t id = R_RenderSubmitDraw(draw);
     if (id)
         ids->ids[ids->count++] = id;
     return id;
@@ -1088,13 +1088,13 @@ static void print_combiners(void) {
 static _Atomic(bool (*)(void *, const void *, R_NativeInterpFactor *)) g_matrix_sample;
 static _Atomic(void *) g_matrix_sample_user;
 
-void n64c_native_render_set_matrix_sample(bool (*sample)(void *user, const void *matrix, R_NativeInterpFactor *out),
+void R_RenderSetMatrixSample(bool (*sample)(void *user, const void *matrix, R_NativeInterpFactor *out),
                                           void *user) {
     atomic_store(&g_matrix_sample_user, user);
     atomic_store(&g_matrix_sample, sample);
 }
 
-void *n64c_native_render_matrix_sample_user(void) {
+void *R_RenderMatrixSampleUser(void) {
     return atomic_load(&g_matrix_sample) ? atomic_load(&g_matrix_sample_user) : NULL;
 }
 
@@ -1106,7 +1106,7 @@ static bool matrix_sample_hook(void *unused, const void *matrix, R_NativeInterpF
     return sample && sample(atomic_load(&g_matrix_sample_user), matrix, out);
 }
 
-bool native_render_sample(const void *matrix, R_NativeInterpFactor *out) { return matrix_sample_hook(NULL, matrix, out); }
+bool R_RenderSample(const void *matrix, R_NativeInterpFactor *out) { return matrix_sample_hook(NULL, matrix, out); }
 
 static atomic_ullong g_rw_roots, g_rw_rewritten, g_rw_draws, g_rw_covered, g_rw_kept, g_rw_poisoned;
 static atomic_ullong g_rw_poison_op[256], g_rw_refused_op[256], g_rw_kept_why[3], g_rw_kept_detail[16];
@@ -1278,9 +1278,9 @@ static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
     quad.color[2] = (float)glyph->prim[2] / 255.0f;
     quad.color[3] = (float)glyph->env_alpha / 255.0f;
     /* The rectangle is laid out on the colour image it was drawn on, 480 by 360 for a match and not 320 by 240. */
-    const float ref_w = glyph->ref_width > 0 ? (float)glyph->ref_width : (float)N64C_NATIVE_REF_WIDTH;
-    const float ref_h = glyph->ref_height > 0 ? (float)glyph->ref_height : (float)N64C_NATIVE_REF_HEIGHT;
-    const uint64_t id = n64c_native_render_submit_quads(&quad, 1, material, ref_w, ref_h, NULL);
+    const float ref_w = glyph->ref_width > 0 ? (float)glyph->ref_width : (float)R_REF_WIDTH;
+    const float ref_h = glyph->ref_height > 0 ? (float)glyph->ref_height : (float)R_REF_HEIGHT;
+    const uint64_t id = R_RenderSubmitQuads(&quad, 1, material, ref_w, ref_h, NULL);
     if (id != 0) {
         /* A scene that draws text natively is found by this line, so the parity runs can pick it. */
         static atomic_ullong glyphs;
@@ -1295,7 +1295,7 @@ __attribute__((constructor)) static void install_glyph_submit(void) {
     R_GlyphSubmit = glyph_submit;
 }
 
-bool n64c_native_render_last_stats(R_RenderStats *out_stats) {
+bool R_RenderLastStats(R_RenderStats *out_stats) {
     if (!out_stats)
         return false;
     pthread_mutex_lock(&g_native_render_lock);

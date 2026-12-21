@@ -42,7 +42,7 @@ static inline int R_GlyphRectDrawable(int32_t xl, int32_t yl, int32_t xh, int32_
 }
 
 /* The renderer sets it when it opens. It is null in the game's own unit tests. The submit returns the id of a stored draw
- * (render/native_render.h) or 0 when the glyph is not drawn natively. */
+ * (render/r_render.h) or 0 when the glyph is not drawn natively. */
 extern uint64_t (*R_GlyphSubmit)(const R_GlyphSubmitFn *glyph);
 
 /* The image as RGBA8, rows top to bottom: the 4 bit intensity i becomes i * 17 in all four channels, as the interpreter

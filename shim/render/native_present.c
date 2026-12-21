@@ -4,7 +4,7 @@
 #include "native_console.h"
 #include "native_ui_scene.h"
 #include "native_list.h"
-#include "native_render.h"
+#include "r_render.h"
 #include "native_ui.h"
 #include "gfx/n64c_lights.h"
 #include "ui/design.h"
@@ -58,8 +58,8 @@ static bool place_rect(const R_ListPlace *place, bool fill, float target_w, floa
         return placed;
     }
     /* A fill's edges are in the colour image it was drawn on, every other item's in the 320 by 240 screen. */
-    const float sx = target_w / (fill ? R_PlaceFillRefWidth(place) : (float)N64C_NATIVE_REF_WIDTH);
-    const float sy = target_h / (fill ? R_PlaceFillRefHeight(place) : (float)N64C_NATIVE_REF_HEIGHT);
+    const float sx = target_w / (fill ? R_PlaceFillRefWidth(place) : (float)R_REF_WIDTH);
+    const float sy = target_h / (fill ? R_PlaceFillRefHeight(place) : (float)R_REF_HEIGHT);
     rect[0] *= sx;
     rect[1] *= sy;
     rect[2] *= sx;
@@ -73,7 +73,7 @@ static bool place_rect(const R_ListPlace *place, bool fill, float target_w, floa
 static void layout_sources_from_list(MenuLayout *layout, const N64cList *list) {
     float left[4], right[4], rows[2];
     bool have_left = false, have_right = false, have_rows = false;
-    const float ref_w = (float)N64C_NATIVE_REF_WIDTH, ref_h = (float)N64C_NATIVE_REF_HEIGHT;
+    const float ref_w = (float)R_REF_WIDTH, ref_h = (float)R_REF_HEIGHT;
     for (size_t i = 0; i < list->count; ++i) {
         const N64cListItem *it = &list->items[i];
         if (it->kind != N64C_LIST_TEXRECT)
@@ -82,7 +82,7 @@ static void layout_sources_from_list(MenuLayout *layout, const N64cList *list) {
         if (role != MENU_ROLE_RAIL_LEFT && role != MENU_ROLE_RAIL_RIGHT && role != MENU_ROLE_ROCK)
             continue;
         R_Texture texture;
-        if (!n64c_native_texture_get(it->rect.texture, &texture))
+        if (!R_TextureStoreGet(it->rect.texture, &texture))
             continue;
         float rect[4] = {(float)it->rect.left / N64C_PRESENT_QUARTERS, (float)it->rect.top / N64C_PRESENT_QUARTERS,
                          (float)it->rect.right / N64C_PRESENT_QUARTERS, (float)it->rect.bottom / N64C_PRESENT_QUARTERS};
@@ -169,7 +169,7 @@ static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw,
                                     float target_h) {
     const R_ListPlace *place = place_in;
     const R_ItemPlaceFn place_fn = atomic_load(&g_item_place);
-    enum { REF_W = N64C_NATIVE_REF_WIDTH, REF_H = N64C_NATIVE_REF_HEIGHT };
+    enum { REF_W = R_REF_WIDTH, REF_H = R_REF_HEIGHT };
     if (!place_fn || place->hud_anchor == 0 || !draw->vertices || !draw->vertex_count || draw->fit_frame ||
         target_w <= 0.0f || target_h <= 0.0f)
         return NULL;
@@ -258,8 +258,8 @@ static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw
                          (v[2].position[0] + 1.0f) * 0.5f * draw->ref_width,
                          (1.0f - v[2].position[1]) * 0.5f * draw->ref_height};
         /* The design space of the draw is the reference of the rectangle. */
-        const float to_ref_x = (float)N64C_NATIVE_REF_WIDTH / draw->ref_width;
-        const float to_ref_y = (float)N64C_NATIVE_REF_HEIGHT / draw->ref_height;
+        const float to_ref_x = (float)R_REF_WIDTH / draw->ref_width;
+        const float to_ref_y = (float)R_REF_HEIGHT / draw->ref_height;
         rect[0] *= to_ref_x;
         rect[2] *= to_ref_x;
         rect[1] *= to_ref_y;
@@ -267,7 +267,7 @@ static R_NativeDraw *place_quad_draw(FrameDraws *frame, const R_NativeDraw *draw
         float uv[4] = {v[0].uv[0], v[0].uv[1], v[2].uv[0], v[2].uv[1]};
         const bool ok = use_container
                             ? menu_layout_place_2d(menu_layout, MENU_ROLE_NONE, false,
-                                                        (float)N64C_NATIVE_REF_WIDTH, (float)N64C_NATIVE_REF_HEIGHT,
+                                                        (float)R_REF_WIDTH, (float)R_REF_HEIGHT,
                                                         rect, uv)
                             : place_rect(place, false, target_w, target_h, rect, uv);
         if (!ok) {
@@ -454,7 +454,7 @@ static bool texture_material(N64cNativePresent *present, uint32_t id, const R_Te
                              R_MaterialHandle *material) {
     const uint64_t epoch = R_RegistryEpoch() + 1u;
     TextureSlot *slot = NULL;
-    if (id < N64C_NATIVE_TEXTURE_MAX_ID) {
+    if (id < R_TEXTURE_STORE_MAX_ID) {
         if (id >= present->texture_capacity) {
             size_t grown = present->texture_capacity ? present->texture_capacity : 256;
             while (grown <= id)
@@ -708,7 +708,7 @@ static void frame_lights_fill(FrameLights *out) {
 /* Ends the frame: the held draws go back and the draws it made are dropped. The arrays and the arena stay for the next. */
 static void release_frame(FrameDraws *f) {
     for (size_t i = 0; i < f->held_count; ++i)
-        n64c_native_render_draw_put(f->held[i]);
+        R_RenderDrawPut(f->held[i]);
     for (size_t i = 0; i < f->owned_count; ++i)
         R_NativeDrawFree(f->owned[i]);
     f->count = f->owned_count = f->held_count = 0;
@@ -805,7 +805,7 @@ static bool emit_rail_fx(N64cNativePresent *present, FrameDraws *frame, const Me
             bool drew_rom_bar = false;
             const uint32_t bar_tex_id = n64c_native_ui_medallion_bar_texture();
             R_Texture bar_tex;
-            if (bar_tex_id != 0 && n64c_native_texture_get(bar_tex_id, &bar_tex)) {
+            if (bar_tex_id != 0 && R_TextureStoreGet(bar_tex_id, &bar_tex)) {
                 const R_TextureHandle h = R_RegisterTexture(bar_tex.width, bar_tex.height, bar_tex.rgba8);
                 if (h != R_TEXTURE_NONE) {
                     R_MaterialDef def = R_MaterialDefault(h);
@@ -1111,7 +1111,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
     for (size_t i = 0; ok && i < list.count; ++i) {
         const N64cListItem *item = &list.items[i];
         if (item->kind == N64C_LIST_DRAW) {
-            const R_NativeDraw *draw = n64c_native_render_draw_acquire(item->draw);
+            const R_NativeDraw *draw = R_RenderDrawAcquire(item->draw);
             if (!draw) {
                 stats->skipped_missing++;
                 continue;
@@ -1119,7 +1119,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             /* The sky fan needs the guest's own matrices, which the pass builder refuses, so it waits for its own
              * extraction. A lit draw reads the frame's lights, which are set before the passes are built. */
             if (draw->use_guest_matrices) {
-                n64c_native_render_draw_put(item->draw);
+                R_RenderDrawPut(item->draw);
                 stats->skipped_unsupported++;
                 continue;
             }
@@ -1133,7 +1133,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                     if (ok && backdrop_end == 0)
                         backdrop_end = frame.count;
                 }
-                n64c_native_render_draw_put(item->draw);
+                R_RenderDrawPut(item->draw);
                 stats->draws++;
                 if (ok)
                     ok = add_draw(&frame, placed);
@@ -1151,14 +1151,14 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 const size_t framed_bytes = R_NativeDrawCloneBytes(draw);
                 R_NativeDraw *framed = framed_bytes ? R_NativeDrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
                 if (!framed) {
-                    n64c_native_render_draw_put(item->draw);
+                    R_RenderDrawPut(item->draw);
                     ok = false;
                     break;
                 }
                 framed->fit_frame = true;
                 if (use_container)
                     preview_apply_container_box(framed, &menu_layout);
-                n64c_native_render_draw_put(item->draw);
+                R_RenderDrawPut(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, framed);
                 continue;
@@ -1166,7 +1166,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             R_NativeDraw *hud = place_hud_mesh(&frame, standin ? standin : draw, &item->place, (float)target_width,
                                                (float)target_height);
             if (hud) { /* a copy of its own: the stored draw is let go */
-                n64c_native_render_draw_put(item->draw);
+                R_RenderDrawPut(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, hud);
                 continue;
@@ -1176,7 +1176,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 if (preview && use_container)
                     preview_apply_container_box(standin, &menu_layout);
                 if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
-                    n64c_native_render_draw_put(item->draw);
+                    R_RenderDrawPut(item->draw);
                     ok = false;
                     break;
                 }
@@ -1186,7 +1186,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 continue;
             }
             if (!add_held(&frame, item->draw, draw)) {
-                n64c_native_render_draw_put(item->draw);
+                R_RenderDrawPut(item->draw);
                 ok = false;
                 break;
             }
@@ -1246,7 +1246,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             ok = add_draw(&frame, draw);
         } else if (item->kind == N64C_LIST_TEXRECT) {
             R_Texture texture;
-            if (!n64c_native_texture_get(item->rect.texture, &texture)) {
+            if (!R_TextureStoreGet(item->rect.texture, &texture)) {
                 stats->skipped_missing++;
                 continue;
             }
@@ -1274,8 +1274,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
                                     ? menu_layout_place_2d(&menu_layout, role, is_rock,
-                                                                (float)N64C_NATIVE_REF_WIDTH,
-                                                                (float)N64C_NATIVE_REF_HEIGHT, rect, uv)
+                                                                (float)R_REF_WIDTH,
+                                                                (float)R_REF_HEIGHT, rect, uv)
                                     : place_rect(&item->place, false, (float)target_width, (float)target_height, rect, uv);
             if (!placed) {
                 stats->skipped_missing++;

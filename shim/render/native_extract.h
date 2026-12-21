@@ -12,7 +12,7 @@ extern "C" {
  * n64c_dl_translate returns, F3DEX2 words with host operand pointers) once and builds native draws from it: vertices,
  * triangles, the model view and projection matrices, the combiner, depth, cull and alpha state, and the texture the
  * tile names. The result is cached by the caller, so a static room is decoded once and drawn every frame from the
- * stored draws (n64c_native_render_submit_draw).
+ * stored draws (R_RenderSubmitDraw).
  *
  * Lit actors: G_MOVEMEM lights and G_MW_NUMLIGHT are read, and under G_LIGHTING each vertex is lit on the CPU at load
  * time (ambient plus clamped directional cosine, through the current pose matrix) into its colour. The draw also carries

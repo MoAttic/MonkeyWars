@@ -3,7 +3,7 @@
  * list, in list order. The draws it cannot make yet and the guest commands are counted and not drawn. */
 #include "gfx/n64c_dl.h"
 #include "render/native_present.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -92,7 +92,7 @@ int main(void) {
     /* The things a frame names: a registered texture for the rectangle, a stored quad draw, and a stored draw that names
      * the guest's matrices. */
     const uint8_t texels[16] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
-    const uint32_t texture = n64c_native_texture_register(2, 2, texels);
+    const uint32_t texture = R_TextureStoreRegister(2, 2, texels);
     check(texture != 0, "register a texture");
     const R_TextureHandle quad_texture = R_RegisterTexture(2, 2, texels);
     R_MaterialDef def = R_MaterialDefault(quad_texture);
@@ -104,9 +104,9 @@ int main(void) {
     check(built != NULL, "build a quad draw");
     if (!built)
         return EXIT_FAILURE;
-    const uint64_t quad_id = n64c_native_render_submit_draw(built);
+    const uint64_t quad_id = R_RenderSubmitDraw(built);
     built->use_guest_matrices = true;
-    const uint64_t guest_id = n64c_native_render_submit_draw(built);
+    const uint64_t guest_id = R_RenderSubmitDraw(built);
     R_NativeDrawFree(built);
     check(quad_id != 0 && guest_id != 0 && quad_id != guest_id, "store a quad draw and a guest matrix draw");
 
@@ -146,7 +146,7 @@ int main(void) {
     /* The same frame again: drawn again, with the stored draws held and put back each time. */
     check(n64c_native_present_frame(present, list, 640, 480, NULL, &stats) && fake.renders == 2 && stats.passes == 3,
           "the same frame draws again");
-    n64c_native_render_release_before(n64c_native_render_next_draw_id());
+    R_RenderReleaseBefore(R_RenderNextDrawId());
     check(n64c_native_present_frame(present, list, 640, 480, NULL, &stats) && stats.draws == 0 && stats.skipped_missing == 3 &&
               stats.passes == 2,
           "released draws are missing and the rest still draws");
@@ -169,7 +169,7 @@ int main(void) {
      * answers is what is drawn. A hook that moves everything by 10 pixels and refuses the fill. */
     place_calls = place_fills = 0;
     n64c_native_present_set_place(test_place);
-    n64c_native_render_release_before(n64c_native_render_next_draw_id());
+    R_RenderReleaseBefore(R_RenderNextDrawId());
     check(n64c_native_present_frame(present, list, 1280, 720, NULL, &stats), "a frame with a placement hook is presented");
     check(place_calls == 2 && place_fills == 1 && place_target_w == 1280.0f && place_target_h == 720.0f,
           "the hook is asked for the fill and the rectangle with the target size");
@@ -183,7 +183,7 @@ int main(void) {
         R_NativeDraw *again = R_NativeDrawFromQuads(&quad, 1, material, 320, 240, NULL);
         check(again != NULL, "build a second quad draw");
         if (again) {
-            const uint64_t id = n64c_native_render_submit_draw(again);
+            const uint64_t id = R_RenderSubmitDraw(again);
             R_NativeDrawFree(again);
             uintptr_t zl[32];
             memset(zl, 0, sizeof zl);
@@ -299,7 +299,7 @@ int main(void) {
 
     n64c_native_present_close(present);
     n64c_native_present_close(NULL);
-    n64c_native_render_reset();
+    R_RenderReset();
     if (failures) {
         fprintf(stderr, "native_present: %d failures\n", failures);
         return EXIT_FAILURE;

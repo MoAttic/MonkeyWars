@@ -26,7 +26,7 @@ static inline uint32_t n64c_dl_fill_rect_w1(uint32_t right, uint32_t bottom)
 static inline int n64c_dl_is_fill_color(uint32_t w1) { return (w1 >> 20) == N64C_DL_FILL_COLOR_TAG; }
 static inline int n64c_dl_is_fill_rect(uint32_t w1) { return (w1 >> 20) == N64C_DL_FILL_RECT_TAG; }
 
-/* A native mesh or quad draw the renderer holds by id (render/native_render.h). One no-op carries the id: its low 24 bits
+/* A native mesh or quad draw the renderer holds by id (render/r_render.h). One no-op carries the id: its low 24 bits
  * in word 0 (the top byte of word 0 is the no-op opcode, zero) and the next 20 bits in the low bits of word 1, under the
  * command name in the top 12 bits. That is a 44 bit id, so ids do not run out in a session. The walker turns it into a
  * marker with both top bits set, so the list names the draw and a replay of the list draws it again at the same place. */
@@ -62,7 +62,7 @@ static inline uint64_t n64c_dl_fill_rect_marker(uint32_t w0, uint32_t w1)
 }
 
 /* A textured rectangle the renderer draws natively at its place in the list, from a texture registered by content
- * (n64c_native_texture_register). Four no-op commands carry one packet, so the draw lives in the list and a replay of the
+ * (R_TextureStoreRegister). Four no-op commands carry one packet, so the draw lives in the list and a replay of the
  * list draws it again. Each no-op holds 44 bits: the low 24 bits of word 0 and the low 20 bits of word 1. The top 12 bits
  * of word 1 name the part (N64C_DL_TEXRECT_TAG + part). The packet is the fields below in this order, packed low bit
  * first across the four parts. The rectangle is in the RDP's native screen in quarter pixels (10.2), the texture start in
@@ -85,7 +85,7 @@ static inline uint32_t n64c_dl_texrect_with_role(uint32_t flags, uint32_t role)
 }
 
 typedef struct {
-    uint32_t texture; /* id from n64c_native_texture_register, 24 bits */
+    uint32_t texture; /* id from R_TextureStoreRegister, 24 bits */
     uint32_t left, top, right, bottom; /* 12 bits each, quarter pixels */
     int32_t s, t, dsdx, dtdy; /* 16 bits each */
     uint32_t rgba;

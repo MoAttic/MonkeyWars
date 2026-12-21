@@ -8,7 +8,7 @@
 #include "gfx/n64c_lights.h"
 #include "render/native_list.h"
 #include "render/native_present.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -162,7 +162,7 @@ int main(void) {
         check(stored != NULL, "a mesh draw is valid");
         if (!stored)
             return EXIT_FAILURE;
-        ids[m] = n64c_native_render_submit_draw(stored);
+        ids[m] = R_RenderSubmitDraw(stored);
         R_NativeDrawFree(stored);
         check(ids[m] != 0, "the draw store takes the mesh");
     }

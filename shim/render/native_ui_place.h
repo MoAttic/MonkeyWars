@@ -259,7 +259,7 @@ inline bool UiShiftVertical(bool top, float target_h, float ky, UiRect& r)
 inline bool UiItemPlace(const R_ListPlace* place, bool fill, float target_w, float target_h, float rect[4],
                         float uv[4])
 {
-    // The RDP's screen, N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT, or for a fill the colour image it was drawn on.
+    // The RDP's screen, R_REF_WIDTH by R_REF_HEIGHT, or for a fill the colour image it was drawn on.
     const float ref_w = fill ? R_PlaceFillRefWidth(place) : 320.0f;
     const float ref_h = fill ? R_PlaceFillRefHeight(place) : 240.0f;
     if (!(target_w > 0.0f) || !(target_h > 0.0f))

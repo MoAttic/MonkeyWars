@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_frame_interp.h"
-#include "native_render.h"
+#include "r_render.h"
 #include "renderer/r_interp.h"
 
 #include <math.h>
@@ -53,7 +53,7 @@ struct R_FrameInterp {
 
 static void frame_release(Frame *f) {
     for (size_t i = 0; i < f->held_count; ++i)
-        n64c_native_render_draw_put(f->held[i]);
+        R_RenderDrawPut(f->held[i]);
     free(f->held);
     n64c_native_list_free(&f->list);
     memset(f, 0, sizeof *f);
@@ -253,11 +253,11 @@ void R_FrameInterpTask(R_FrameInterp *interp, const uintptr_t *root, uint32_t su
         const N64cListItem *item = &f->list.items[i];
         if (item->kind != N64C_LIST_DRAW)
             continue;
-        const R_NativeDraw *draw = n64c_native_render_draw_acquire(item->draw);
+        const R_NativeDraw *draw = R_RenderDrawAcquire(item->draw);
         if (!draw)
             continue;
         if (!frame_hold(f, item->draw)) {
-            n64c_native_render_draw_put(item->draw);
+            R_RenderDrawPut(item->draw);
             interp->pending_tasks = 2;
             return;
         }

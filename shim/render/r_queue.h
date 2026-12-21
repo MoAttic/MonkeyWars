@@ -24,7 +24,7 @@ void R_QueueBegin(const void *root);
 /* A colour fill in whole pixels of the RDP's native screen. Edges past N64C_DL_FILL_MAX are cut to it. */
 void R_QueueFill(const void *at, uint32_t r, uint32_t g, uint32_t b, uint32_t a, uint32_t left, uint32_t top,
                             uint32_t right, uint32_t bottom);
-/* A draw the renderer holds by id (n64c_native_render_submit_draw and its kin). Id 0 is no draw and is dropped. */
+/* A draw the renderer holds by id (R_RenderSubmitDraw and its kin). Id 0 is no draw and is dropped. */
 void R_QueueDraw(const void *at, uint64_t id);
 /* A textured rectangle, as the four packed parts of n64c_dl_texrect_pack. */
 void R_QueueTexrect(const void *at, const uint64_t part[4]);

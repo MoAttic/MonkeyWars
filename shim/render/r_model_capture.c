@@ -2,7 +2,7 @@
 /* The load time model converter (r_model_capture.h). */
 #include "r_model_capture.h"
 #include "r_queue.h"
-#include "native_render.h"
+#include "r_render.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -770,11 +770,11 @@ static void attach_frame(R_NativeDraw *draw, R_Vertex *vertices, size_t count, c
             vertices[i].position[k] = x * inv[k] + y * inv[4 + k] + z * inv[8 + k] + inv[12 + k];
     }
     memcpy(draw->model, ref, sizeof draw->model); /* row major rows: the column major matrix of the same memory */
-    if (ref_record && native_render_sample(ref_record, &factors[0])) {
+    if (ref_record && R_RenderSample(ref_record, &factors[0])) {
         draw->model_factors = &factors[0];
         draw->model_factor_count = 1;
     }
-    if (view.projection_record && native_render_sample(view.projection_record, &factors[1])) {
+    if (view.projection_record && R_RenderSample(view.projection_record, &factors[1])) {
         draw->projection_factors = &factors[1];
         draw->projection_factor_count = 1;
     }
@@ -956,7 +956,7 @@ uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_c
         }
         R_NativeInterpFactor factors[2];
         attach_frame(&draw, vertices, count, ref, ref_record, factors);
-        id = n64c_native_render_submit_draw(&draw);
+        id = R_RenderSubmitDraw(&draw);
     }
     free(vertices);
     free(wide);
@@ -1177,7 +1177,7 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
             R_NativeInterpFactor factors[2];
             attach_frame(&draw, vertices, model->vertex_count, matrices[ref], (const uint8_t *)bones + (size_t)ref * 64,
                          factors);
-            id = n64c_native_render_submit_draw(&draw);
+            id = R_RenderSubmitDraw(&draw);
         }
     }
     free(matrices);

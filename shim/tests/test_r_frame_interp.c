@@ -5,7 +5,7 @@
 #include "gfx/n64c_dl.h"
 #include "render/r_frame_interp.h"
 #include "render/native_present.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include "renderer/r_interp.h"
 #include <math.h>
 #include <stdio.h>
@@ -113,7 +113,7 @@ static uint64_t store_draw(R_MaterialHandle material, const R_NativeInterpFactor
     translation(draw.model, cur_x, cur_y);
     draw.model_factors = count ? factors : NULL;
     draw.model_factor_count = count;
-    return n64c_native_render_submit_draw(&draw);
+    return R_RenderSubmitDraw(&draw);
 }
 
 /* One group of one task whose list is the one draw. Returns the group's result. */
@@ -151,11 +151,11 @@ int main(void) {
     const R_NativeInterpFactor one = moving(0.0f, 10.0f, R_INTERP_SIMPLE);
     const uint64_t id = store_draw(material, &one, 1, 10.0f, 0.0f);
     check(id != 0, "store a draw with a moving matrix");
-    const R_NativeDraw *held = n64c_native_render_draw_acquire(id);
+    const R_NativeDraw *held = R_RenderDrawAcquire(id);
     check(held && held->model_factor_count == 1 && held->model_factors && near_to(held->model_factors[0].curr[12], 10.0f),
           "the store keeps the factors of a draw");
     if (held)
-        n64c_native_render_draw_put(id);
+        R_RenderDrawPut(id);
 
     /* Nothing runs: no group, no frame, nothing to draw. */
     check(R_FrameInterpGroupEnd(interp) == 0, "a group with no task is empty");
@@ -178,7 +178,7 @@ int main(void) {
     check(R_FrameInterpActiveTransforms(interp) == 0, "alpha 1 draws the stored matrices untouched");
     /* The host resets its arena for the next task and releases the draws of the list the kept frame came from. The frame
      * holds them, so it still draws, picture after picture, until the next group replaces it. */
-    n64c_native_render_release(id);
+    R_RenderRelease(id);
     check(R_FrameInterpDraw(interp, 0.5f) == 1 && near_to(fake.tx, 5.0f) && fake.passes == 1,
           "a kept frame still draws its released draws");
     check(R_FrameInterpDraw(interp, -3.0f) == 1 && near_to(fake.tx, 0.0f), "alpha below 0 is cut to 0");
@@ -266,7 +266,7 @@ int main(void) {
         const uint64_t still_id = store_draw(material, &still, 1, 0.0f, 0.0f);
         check(run_group(interp, still_id, 0x1000) == 1, "a frame with no moving matrix is not kept");
         check(R_FrameInterpSelect(interp, 0x1000, 0) == 0, "its image keeps no older frame to glide from");
-        n64c_native_render_release(still_id);
+        R_RenderRelease(still_id);
 
         /* The next tick the owner moves again: the sample moves and carries both poses. */
         float m2[16];

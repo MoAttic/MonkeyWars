@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "native_ui.h"
-#include "native_render.h"
+#include "r_render.h"
 #include "r_shadow.h"
 #include "gfx/n64c_dl_tags.h"
 #include <math.h>
@@ -29,7 +29,7 @@ bool n64c_native_ui_part(const char *name) {
 }
 
 bool n64c_native_fill_wanted(int left, int top, int right, int bottom) {
-    return n64c_native_ui_part("fill") && n64c_native_render_fill_in_list_exact(left, top, right, bottom);
+    return n64c_native_ui_part("fill") && R_RenderFillInListExact(left, top, right, bottom);
 }
 
 bool n64c_native_spans_wanted(void) { return n64c_native_ui_active() || R_ShadowActive(); }
@@ -183,11 +183,11 @@ static int quarter(float v) {
 bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
     if (!image || !words)
         return false;
-    /* The packet's rectangle is in the draw handler's reference (N64C_NATIVE_REF_WIDTH by N64C_NATIVE_REF_HEIGHT). The
+    /* The packet's rectangle is in the draw handler's reference (R_REF_WIDTH by R_REF_HEIGHT). The
      * game's rectangle is in its own surface, 284 by 222 for a menu. The placement depends only on where an edge lies
      * as a share of the surface, so the edges are carried over by that share. */
-    const float to_ref_x = image->surface_w > 0.0f ? (float)N64C_NATIVE_REF_WIDTH / image->surface_w : 1.0f;
-    const float to_ref_y = image->surface_h > 0.0f ? (float)N64C_NATIVE_REF_HEIGHT / image->surface_h : 1.0f;
+    const float to_ref_x = image->surface_w > 0.0f ? (float)R_REF_WIDTH / image->surface_w : 1.0f;
+    const float to_ref_y = image->surface_h > 0.0f ? (float)R_REF_HEIGHT / image->surface_h : 1.0f;
     const int left = quarter(image->x0 * to_ref_x), top = quarter(image->y0 * to_ref_y),
               right = quarter(image->x1 * to_ref_x), bottom = quarter(image->y1 * to_ref_y);
     if (left < 0 || top < 0 || right <= left || bottom <= top || image->u1 < image->u0 || image->v1 < image->v0 ||
@@ -226,15 +226,15 @@ bool n64c_native_ui_image_packet(const N64cUiImage *image, uint32_t words[8]) {
         }
     }
     n64c_native_ui_fade_edges(rgba, image->width, image->height, image->fade_edges);
-    const size_t known = n64c_native_texture_count();
-    const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
+    const size_t known = R_TextureStoreCount();
+    const uint32_t id = R_TextureStoreRegister((uint32_t)image->width, (uint32_t)image->height, rgba);
     if (!id) {
         free(rgba);
         return false;
     }
     /* N64C_NATIVE_UI_TRACE names each image the first time it is registered, for a parity run to read.
      * N64C_NATIVE_UI_DUMP=dir also writes each new image there as a ppm, texels with alpha 0 in magenta. */
-    if (n64c_native_texture_count() > known) {
+    if (R_TextureStoreCount() > known) {
         const char *dir = getenv("N64C_NATIVE_UI_DUMP");
         if (dir && dir[0]) {
             char path[1024];
@@ -294,13 +294,13 @@ void n64c_native_ui_set_medallion_bar(const N64cUiImage *image) {
         return;
     const uint32_t prev = (uint32_t)atomic_load(&g_medallion_bar_tex);
     R_Texture existing;
-    if (prev != 0 && n64c_native_texture_get(prev, &existing))
+    if (prev != 0 && R_TextureStoreGet(prev, &existing))
         return;
     uint8_t *rgba = n64c_native_ui_decode(image->pixels, image->palette, image->pixel_type, image->width, image->height,
                                           image->stride, image->rows, image->mask_component, image->swizzled);
     if (!rgba)
         return;
-    const uint32_t id = n64c_native_texture_register((uint32_t)image->width, (uint32_t)image->height, rgba);
+    const uint32_t id = R_TextureStoreRegister((uint32_t)image->width, (uint32_t)image->height, rgba);
     free(rgba);
     if (id != 0)
         atomic_store(&g_medallion_bar_tex, id);
@@ -309,5 +309,5 @@ void n64c_native_ui_set_medallion_bar(const N64cUiImage *image) {
 uint32_t n64c_native_ui_medallion_bar_texture(void) {
     const uint32_t id = (uint32_t)atomic_load(&g_medallion_bar_tex);
     R_Texture existing;
-    return (id != 0 && n64c_native_texture_get(id, &existing)) ? id : 0;
+    return (id != 0 && R_TextureStoreGet(id, &existing)) ? id : 0;
 }

@@ -6,7 +6,7 @@
 #include "gfx/n64c_dl.h"
 #include "native_host_fake.h"
 #include "render/native_overlay_text.h"
-#include "render/native_render.h"
+#include "render/r_render.h"
 #include "renderer/r_interp.h"
 
 static int failures;
@@ -75,7 +75,7 @@ int main(void) {
     check(built != NULL, "build a quad draw");
     if (!built)
         return EXIT_FAILURE;
-    const uint64_t draw_id = n64c_native_render_submit_draw(built);
+    const uint64_t draw_id = R_RenderSubmitDraw(built);
     R_NativeDrawFree(built);
     check(draw_id != 0, "store the quad draw");
 
@@ -248,15 +248,15 @@ int main(void) {
               "the optional ops are false when the platform has none");
         n64c_native_host_close(plain);
     }
-    n64c_native_render_reset();
+    R_RenderReset();
 
     /* An open host hands the extractor the interpolation's matrix lookup, so moving matrices keep their factors and the
      * frames glide. A host that closes takes it back, and another host's lookup is left alone. */
-    check(n64c_native_render_matrix_sample_user() == NULL, "no lookup before a host opens");
+    check(R_RenderMatrixSampleUser() == NULL, "no lookup before a host opens");
     N64cNativeHost *glide = n64c_native_host_open(&host_fake_table, &config);
     check(glide != NULL, "a host opens for the lookup check");
     if (glide) {
-        void *interp = n64c_native_render_matrix_sample_user();
+        void *interp = R_RenderMatrixSampleUser();
         check(interp != NULL, "an open host sets the matrix lookup");
         float m0[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         float m1[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
@@ -276,7 +276,7 @@ int main(void) {
               "the lookup the host set gives a moving matrix a moved factor, so frames are interpolated");
         n64c_native_host_group_end(glide);
         n64c_native_host_close(glide);
-        check(n64c_native_render_matrix_sample_user() == NULL, "a closed host takes the lookup back");
+        check(R_RenderMatrixSampleUser() == NULL, "a closed host takes the lookup back");
     }
 
     if (failures) {

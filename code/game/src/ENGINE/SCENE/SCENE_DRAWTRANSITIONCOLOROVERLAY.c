@@ -25,7 +25,7 @@ extern void * Rumble_AllocatePoolNode(void *, void *, CVector3, f32, f32, void *
 #line 25
 
 #if __SIZEOF_POINTER__ > 4
-extern void n64c_native_render_submit_transition_overlay(u8 r, u8 g, u8 b, u8 a,
+extern void R_RenderSubmitTransitionOverlay(u8 r, u8 g, u8 b, u8 a,
                                                          s32 ref_width, s32 ref_height);
 #else
 #line 26
@@ -289,7 +289,7 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
             }
             color[3] = converted;
 #if __SIZEOF_POINTER__ > 4
-            n64c_native_render_submit_transition_overlay((u8)color[0], (u8)color[1], (u8)color[2],
+            R_RenderSubmitTransitionOverlay((u8)color[0], (u8)color[1], (u8)color[2],
                                                          (u8)color[3], g_hudReferenceViewportWidth,
                                                          g_hudReferenceViewportHeight);
 #else

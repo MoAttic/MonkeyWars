@@ -200,7 +200,7 @@ void (options_ask)(const MwuiOptions *wanted, unsigned what)
         opts.advanced_video.value[MWUI_FOV] = opts.player_fov[0];
     menu_error[0] = 0;
     changes |= what;
-    ask_state = N64C_ASK_PENDING;
+    ask_state = IN_ASK_PENDING;
     ask_serial++;
     pthread_mutex_unlock(&menu_lock);
 }
@@ -218,7 +218,7 @@ bool options_reload(void)
     opts = loaded;
     menu_error[0] = 0;
     changes |= SETTINGS_ALL;
-    ask_state = N64C_ASK_PENDING;
+    ask_state = IN_ASK_PENDING;
     ask_serial++;
     pthread_mutex_unlock(&menu_lock);
     MwuiOptions now;
@@ -234,7 +234,7 @@ int options_answer(char *error, size_t capacity)
 {
     pthread_mutex_lock(&menu_lock);
     const int state = ask_state;
-    if (capacity) snprintf(error, capacity, "%s", state == N64C_ASK_REFUSED ? menu_error : "");
+    if (capacity) snprintf(error, capacity, "%s", state == IN_ASK_REFUSED ? menu_error : "");
     pthread_mutex_unlock(&menu_lock);
     return state;
 }
@@ -767,7 +767,7 @@ unsigned UI_MenuTake(MwuiOptions *now)
         const unsigned asked = changes;
         const MwuiOptions requested = opts;
         const Host h = host;
-        const int asking = ask_state == N64C_ASK_PENDING;
+        const int asking = ask_state == IN_ASK_PENDING;
         const unsigned serial = ask_serial;
         changes = 0;
         pthread_mutex_unlock(&menu_lock);
@@ -790,7 +790,7 @@ unsigned UI_MenuTake(MwuiOptions *now)
             snprintf(menu_error, sizeof menu_error, "%s", error[0] ? error : "the host refused the change");
         }
         /* a refusal drops every waiting change, a later request too; a success answers only the request it applied */
-        if (!ok) { if (ask_state == N64C_ASK_PENDING) ask_state = N64C_ASK_REFUSED; }
+        if (!ok) { if (ask_state == IN_ASK_PENDING) ask_state = IN_ASK_REFUSED; }
         else if (asking && serial == ask_serial) ask_state = ASK_APPLIED;
     }
     *now = UI_MenuCommitted;

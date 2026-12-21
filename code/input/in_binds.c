@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_binds.h"
-#include "../../shim/core/n64c_ranges.h"
+#include "input/in_ranges.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,12 +16,12 @@ const char *IN_ActionName(int action)
     return action >= 0 && action < NATIVE_ALL_ACT_COUNT ? action_names[action] : "?";
 }
 const IN_TuningRange IN_TuningRanges[NATIVE_TUNE_COUNT] = {
-    [NATIVE_TUNE_MOUSE_SENSITIVITY] = {"in_mouseSensitivity", N64C_RANGE_SENSITIVITY_MIN, N64C_RANGE_SENSITIVITY_MAX, 8},
-    [NATIVE_TUNE_MOUSE_INVERT] = {"in_mouseInvert", 0, N64C_RANGE_SWITCH_MAX, 0},
-    [NATIVE_TUNE_DEADZONE] = {"in_deadzone", 0, N64C_RANGE_DEAD_ZONE_MAX, 24},
-    [NATIVE_TUNE_LOOK_SENSITIVITY] = {"in_lookSensitivity", N64C_RANGE_SENSITIVITY_MIN, N64C_RANGE_SENSITIVITY_MAX, 16},
-    [NATIVE_TUNE_WALK_TOGGLE] = {"in_walkToggle", 0, N64C_RANGE_SWITCH_MAX, 0},
-    [NATIVE_TUNE_RUMBLE] = {"in_rumble", 0, N64C_RANGE_SWITCH_MAX, 1},
+    [NATIVE_TUNE_MOUSE_SENSITIVITY] = {"in_mouseSensitivity", IN_RANGE_SENSITIVITY_MIN, IN_RANGE_SENSITIVITY_MAX, 8},
+    [NATIVE_TUNE_MOUSE_INVERT] = {"in_mouseInvert", 0, IN_RANGE_SWITCH_MAX, 0},
+    [NATIVE_TUNE_DEADZONE] = {"in_deadzone", 0, IN_RANGE_DEAD_ZONE_MAX, 24},
+    [NATIVE_TUNE_LOOK_SENSITIVITY] = {"in_lookSensitivity", IN_RANGE_SENSITIVITY_MIN, IN_RANGE_SENSITIVITY_MAX, 16},
+    [NATIVE_TUNE_WALK_TOGGLE] = {"in_walkToggle", 0, IN_RANGE_SWITCH_MAX, 0},
+    [NATIVE_TUNE_RUMBLE] = {"in_rumble", 0, IN_RANGE_SWITCH_MAX, 1},
 };
 /* The dead zone setting is linear in raw axis units, on the scale where its factory setting (the tuning table's initial)
  * is the factory dead zone IN_DEADZONE_FACTORY_RAW, so the factory setting keeps the raw value the controls always had

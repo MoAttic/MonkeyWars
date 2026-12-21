@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "core/n64c_ranges.h"
+#include "input/in_ranges.h"
 #include "input/in_control_labels.h"
 #include "ui/ui_menu.h"
 #include "input/in_look_host.h"
@@ -158,23 +158,23 @@ static bool register_menu_archive(In_Bindings *bindings)
     return true;
 }
 
-_Static_assert((int)NATIVE_BIND_ID_MAX == (int)N64C_CTL_ID_MAX, "the shim pad schemes and the store agree on the ids");
-_Static_assert((int)NATIVE_BIND_PADS == (int)N64C_CTL_PADS_MAX, "the shim pad schemes and the store agree on the pads");
+_Static_assert((int)NATIVE_BIND_ID_MAX == (int)IN_CTL_ID_MAX, "the shim pad schemes and the store agree on the ids");
+_Static_assert((int)NATIVE_BIND_PADS == (int)IN_CTL_PADS_MAX, "the shim pad schemes and the store agree on the pads");
 /* Keyboard and mouse is the keyboard and mouse slots of the first player. Each pad scheme is the binding field of its pad.
  * A pad with no scheme left has its field emptied, which means the position defaults. */
 static bool schemes_to_store(const NativeBinds *binds, char *error, size_t capacity)
 {
-    N64cControlSettings store;
+    IN_ControlSettings store;
     IN_ControlsGet(&store);
     for (int i = 0; i < store.pad_count; ++i)
         if (!IN_BindsPadFind(binds, store.pads[i].id)) store.pads[i].bindings[0] = 0;
     for (int i = 0; i < binds->pad_count; ++i) {
         const NativePadScheme *scheme = &binds->pad[i];
-        char text[N64C_CTL_BIND_MAX];
+        char text[IN_CTL_BIND_MAX];
         if (!In_BindingsPadText(&scheme->map, text, sizeof text)) return refuse(error, capacity, "bindings: invalid pad control");
-        N64cStoredPad *pad = N64cControls_FindPad(&store, scheme->id);
+        IN_StoredPad *pad = IN_ControlsFindPad(&store, scheme->id);
         if (pad && !strcmp(pad->bindings, text)) continue;
-        pad = N64cControls_TouchPad(&store, scheme->id);
+        pad = IN_ControlsTouchPad(&store, scheme->id);
         if (!pad) return refuse(error, capacity, "bindings: the store cannot hold this pad");
         snprintf(pad->bindings, sizeof pad->bindings, "%s", text);
     }
@@ -192,7 +192,7 @@ static bool schemes_to_store(const NativeBinds *binds, char *error, size_t capac
  * defaults. */
 static void schemes_from_store(NativeBinds *binds)
 {
-    N64cControlSettings store;
+    IN_ControlSettings store;
     IN_ControlsGet(&store);
     binds->pad_count = 0;
     memset(binds->pad, 0, sizeof binds->pad);
@@ -239,7 +239,7 @@ static bool archive_menu(In_BindingMenu *menu, const NativeBinds *requested)
     }
     /* The pad schemes and the keyboard and mouse text go to the controls store the config write captures. A refused
      * write puts the store back. */
-    N64cControlSettings before;
+    IN_ControlSettings before;
     IN_ControlsGet(&before);
     if (!schemes_to_store(requested, menu->error, sizeof(menu->error))) return false;
     NativeBinds live;
@@ -482,7 +482,7 @@ static void editor_filter_update(In_BindingMenu *menu)
 }
 
 static struct {
-    N64cControlSettings requested;
+    IN_ControlSettings requested;
     int answer;
     int pulse_player;
     char error[96];
@@ -582,7 +582,7 @@ void UI_ControlsAsk(const ControlEdit *edit, unsigned what)
 {
     pthread_mutex_lock(&native_lock);
     native.edit = *edit;
-    native.answer = what == DO_CONTROLS ? N64C_ASK_PENDING : N64C_ASK_REFUSED;
+    native.answer = what == DO_CONTROLS ? IN_ASK_PENDING : IN_ASK_REFUSED;
     snprintf(native.request_error, sizeof native.request_error, "%s",
              what == DO_CONTROLS ? "" : "bindings: invalid request");
     pthread_mutex_unlock(&native_lock);
@@ -593,7 +593,7 @@ int In_NativeBindingMenuAnswer(char *error, size_t capacity)
     pthread_mutex_lock(&native_lock);
     int answer = native.answer;
     if (error && capacity)
-        snprintf(error, capacity, "%s", answer == N64C_ASK_REFUSED ? native.request_error : "");
+        snprintf(error, capacity, "%s", answer == IN_ASK_REFUSED ? native.request_error : "");
     pthread_mutex_unlock(&native_lock);
     return answer;
 }
@@ -830,7 +830,7 @@ static bool native_apply(In_BindingMenu *menu, const ControlEdit *edit, char *er
     if (!active(menu))
         return refuse(error, capacity, "bindings: no active menu host");
     NativeBinds candidate = *IN_Binds();
-    if (edit->kind == N64C_CONTROL_TUNE) {
+    if (edit->kind == IN_CONTROL_TUNE) {
         if (!IN_BindsTuningSet(&candidate, edit->action, edit->slot))
             return refuse(error, capacity, "bindings: invalid tuning value");
         return native_commit(&candidate, error, capacity);
@@ -907,14 +907,14 @@ static bool native_apply(In_BindingMenu *menu, const ControlEdit *edit, char *er
 }
 
 /* The assignment and the controls store. The shim keeps the live table, the store keeps what the next save writes. */
-_Static_assert((int)NATIVE_ASSIGN_ID_MAX == (int)N64C_CTL_ID_MAX, "the shim table and the store agree on the ids");
-_Static_assert((int)NATIVE_ASSIGN_PADS == (int)N64C_CTL_PADS_MAX, "the shim table and the store agree on the pads");
+_Static_assert((int)NATIVE_ASSIGN_ID_MAX == (int)IN_CTL_ID_MAX, "the shim table and the store agree on the ids");
+_Static_assert((int)NATIVE_ASSIGN_PADS == (int)IN_CTL_PADS_MAX, "the shim table and the store agree on the pads");
 _Static_assert((int)NATIVE_ASSIGN_ID_MAX == (int)ASSIGNVIEW_ID, "the shim table and the view agree on the ids");
-_Static_assert((int)NATIVE_ASSIGN_UNSET == (int)N64C_CTL_UNSET, "the shim table and the store agree on unset");
+_Static_assert((int)NATIVE_ASSIGN_UNSET == (int)IN_CTL_UNSET, "the shim table and the store agree on unset");
 static bool assign_load(void *context, NativeAssignStore *store)
 {
     (void)context;
-    N64cControlSettings settings;
+    IN_ControlSettings settings;
     IN_ControlsGet(&settings);
     store->auto_assign = settings.auto_assign;
     store->kbm_player = settings.kbm_player;
@@ -929,13 +929,13 @@ static bool assign_load(void *context, NativeAssignStore *store)
 static bool assign_request(void *context, const NativeAssignStore *store, char *error, size_t capacity)
 {
     (void)context;
-    N64cControlSettings settings;
+    IN_ControlSettings settings;
     IN_ControlsGet(&settings);
     settings.auto_assign = store->auto_assign;
     settings.kbm_player = store->kbm_player;
-    for (int i = 0; i < settings.pad_count; ++i) settings.pads[i].player = N64C_CTL_UNSET;
+    for (int i = 0; i < settings.pad_count; ++i) settings.pads[i].player = IN_CTL_UNSET;
     for (int i = 0; i < store->pad_count; ++i) {
-        N64cStoredPad *pad = N64cControls_TouchPad(&settings, store->pad[i].id);
+        IN_StoredPad *pad = IN_ControlsTouchPad(&settings, store->pad[i].id);
         if (pad) pad->player = store->pad[i].player;
     }
     const bool ok = IN_ControlsSet(&settings, error, capacity);
@@ -943,26 +943,26 @@ static bool assign_request(void *context, const NativeAssignStore *store, char *
     return ok;
 }
 
-void In_NativeControlSettingsNow(N64cControlSettings *out)
+void IN_ControlSettingsNow(IN_ControlSettings *out)
 {
     if (out) IN_ControlsGet(out);
 }
 
-void In_NativeControlSettingsAsk(const N64cControlSettings *requested)
+void IN_ControlSettingsAsk(const IN_ControlSettings *requested)
 {
     if (!requested) return;
     pthread_mutex_lock(&native_lock);
     controls_menu.requested = *requested;
     controls_menu.error[0] = 0;
-    controls_menu.answer = N64C_ASK_PENDING;
+    controls_menu.answer = IN_ASK_PENDING;
     pthread_mutex_unlock(&native_lock);
 }
 
-int In_NativeControlSettingsAnswer(char *error, size_t capacity)
+int IN_ControlSettingsAnswer(char *error, size_t capacity)
 {
     pthread_mutex_lock(&native_lock);
     const int answer = controls_menu.answer;
-    if (error && capacity) snprintf(error, capacity, "%s", answer == N64C_ASK_REFUSED ? controls_menu.error : "");
+    if (error && capacity) snprintf(error, capacity, "%s", answer == IN_ASK_REFUSED ? controls_menu.error : "");
     pthread_mutex_unlock(&native_lock);
     return answer;
 }
@@ -977,18 +977,18 @@ void In_NativeControlPulse(int player)
 /* The tuning the archive keeps beside the bindings is the store's: the mouse and keyboard settings and the default pad's.
  * A value the archive refuses refuses the save, naming the setting. Every pad's own settings are read from the store by
  * pad id where they play, so they are not copied. */
-bool In_BindingsTuningFromStore(NativeBinds *binds, const N64cControlSettings *store, char *error, size_t capacity)
+bool In_BindingsTuningFromStore(NativeBinds *binds, const IN_ControlSettings *store, char *error, size_t capacity)
 {
-    if (store->mouse.sensitivity < N64C_RANGE_MOUSE_SENSITIVITY_MIN ||
-        store->mouse.sensitivity > N64C_RANGE_MOUSE_SENSITIVITY_MAX) {
+    if (store->mouse.sensitivity < IN_RANGE_MOUSE_SENSITIVITY_MIN ||
+        store->mouse.sensitivity > IN_RANGE_MOUSE_SENSITIVITY_MAX) {
         if (error && capacity)
             snprintf(error, capacity, "settings: %s %d is outside the archive range",
                      IN_TuningRanges[NATIVE_TUNE_MOUSE_SENSITIVITY].cvar, store->mouse.sensitivity);
         return false;
     }
-    int legacy_mouse = (store->mouse.sensitivity + N64C_RANGE_MOUSE_SENSITIVITY_SCALE / 2) /
-                       N64C_RANGE_MOUSE_SENSITIVITY_SCALE;
-    if (legacy_mouse < N64C_RANGE_SENSITIVITY_MIN) legacy_mouse = N64C_RANGE_SENSITIVITY_MIN;
+    int legacy_mouse = (store->mouse.sensitivity + IN_RANGE_MOUSE_SENSITIVITY_SCALE / 2) /
+                       IN_RANGE_MOUSE_SENSITIVITY_SCALE;
+    if (legacy_mouse < IN_RANGE_SENSITIVITY_MIN) legacy_mouse = IN_RANGE_SENSITIVITY_MIN;
     const int values[NATIVE_TUNE_COUNT] = {
         [NATIVE_TUNE_MOUSE_SENSITIVITY] = legacy_mouse,
         [NATIVE_TUNE_MOUSE_INVERT] = store->mouse.invert_y,
@@ -1006,7 +1006,7 @@ bool In_BindingsTuningFromStore(NativeBinds *binds, const N64cControlSettings *s
     return true;
 }
 
-static bool controls_settings_apply(In_BindingMenu *menu, const N64cControlSettings *requested, char *error,
+static bool controls_settings_apply(In_BindingMenu *menu, const IN_ControlSettings *requested, char *error,
                                     size_t capacity)
 {
     NativeBinds *live = IN_Binds();
@@ -1019,7 +1019,7 @@ static bool controls_settings_apply(In_BindingMenu *menu, const N64cControlSetti
         free(tuned);
         if (!fits) return false;
     }
-    N64cControlSettings before;
+    IN_ControlSettings before;
     IN_ControlsGet(&before);
     if (!IN_ControlsSet(requested, error, capacity)) return false;
     if (active(menu) && !Com_WriteConfig(menu->bindings->common, COM_CONFIG)) {
@@ -1053,7 +1053,7 @@ void In_NativeAssignAsk(int kind, const char *id, int player)
     assign_menu.player = player;
     snprintf(assign_menu.id, sizeof assign_menu.id, "%s", id ? id : "");
     assign_menu.error[0] = 0;
-    assign_menu.answer = N64C_ASK_PENDING;
+    assign_menu.answer = IN_ASK_PENDING;
     pthread_mutex_unlock(&native_lock);
 }
 
@@ -1061,7 +1061,7 @@ int In_NativeAssignAnswer(char *error, size_t capacity)
 {
     pthread_mutex_lock(&native_lock);
     const int answer = assign_menu.answer;
-    if (error && capacity) snprintf(error, capacity, "%s", answer == N64C_ASK_REFUSED ? assign_menu.error : "");
+    if (error && capacity) snprintf(error, capacity, "%s", answer == IN_ASK_REFUSED ? assign_menu.error : "");
     pthread_mutex_unlock(&native_lock);
     return answer;
 }
@@ -1082,7 +1082,7 @@ static void assign_service(In_BindingMenu *menu)
     if (in_match != assign_menu.in_match) IN_MatchLock(in_match);
     assign_menu.in_match = in_match;
 
-    if (assign_menu.answer == N64C_ASK_PENDING) {
+    if (assign_menu.answer == IN_ASK_PENDING) {
         bool ok;
         assign_menu.error[0] = 0;
         if (assign_menu.kind == ASSIGN_ASK_SET)
@@ -1092,16 +1092,16 @@ static void assign_service(In_BindingMenu *menu)
         else if (assign_menu.kind == ASSIGN_ASK_PLUG)
             ok = IN_InputAssignPlug(assign_menu.id, assign_menu.player != 0, assign_menu.error,
                                         sizeof assign_menu.error);
-        else if (assign_menu.kind == N64C_ASSIGN_ASK_DEFAULTS)
+        else if (assign_menu.kind == IN_ASSIGN_ASK_DEFAULTS)
             ok = IN_AssignDefaults(assign_menu.id, assign_menu.error, sizeof assign_menu.error);
-        else if (assign_menu.kind == N64C_ASSIGN_ASK_IDENTIFY)
+        else if (assign_menu.kind == IN_ASSIGN_ASK_IDENTIFY)
             ok = IN_Identify(assign_menu.id) != 0;
         else if (assign_menu.kind == ASSIGN_ASK_REFRESH)
             ok = IN_RefreshDevices();
-        else if (assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON || assign_menu.kind == ASSIGN_ASK_PLAYER_OFF) {
-            ok = IN_InputAssignPlayerPlug(assign_menu.player, assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON,
+        else if (assign_menu.kind == IN_ASSIGN_ASK_PLAYER_ON || assign_menu.kind == ASSIGN_ASK_PLAYER_OFF) {
+            ok = IN_InputAssignPlayerPlug(assign_menu.player, assign_menu.kind == IN_ASSIGN_ASK_PLAYER_ON,
                                                assign_menu.error, sizeof assign_menu.error);
-        } else if (assign_menu.kind == N64C_ASSIGN_ASK_GIVE) {
+        } else if (assign_menu.kind == IN_ASSIGN_ASK_GIVE) {
             ok = IN_InputAssignPlayerGive(assign_menu.player, assign_menu.id, assign_menu.error,
                                                sizeof assign_menu.error);
         } else
@@ -1110,15 +1110,15 @@ static void assign_service(In_BindingMenu *menu)
          * change is, and the Options session keeps it on YES or puts it back on NO. Identify and refresh change nothing
          * kept. */
         const bool kept = assign_menu.kind == ASSIGN_ASK_SET || assign_menu.kind == ASSIGN_ASK_AUTO ||
-                          assign_menu.kind == ASSIGN_ASK_PLUG || assign_menu.kind == N64C_ASSIGN_ASK_DEFAULTS ||
-                          assign_menu.kind == N64C_ASSIGN_ASK_PLAYER_ON || assign_menu.kind == ASSIGN_ASK_PLAYER_OFF ||
-                          assign_menu.kind == N64C_ASSIGN_ASK_GIVE;
+                          assign_menu.kind == ASSIGN_ASK_PLUG || assign_menu.kind == IN_ASSIGN_ASK_DEFAULTS ||
+                          assign_menu.kind == IN_ASSIGN_ASK_PLAYER_ON || assign_menu.kind == ASSIGN_ASK_PLAYER_OFF ||
+                          assign_menu.kind == IN_ASSIGN_ASK_GIVE;
         if (ok && kept && active(menu) && !Com_WriteConfig(menu->bindings->common, COM_CONFIG))
             ok = refuse(assign_menu.error, sizeof assign_menu.error, "settings: cannot save config.cfg");
         if (!ok && !assign_menu.error[0])
             snprintf(assign_menu.error, sizeof assign_menu.error, "%s",
-                     assign_menu.kind == N64C_ASSIGN_ASK_IDENTIFY ? "NO VIBRATION OR LIGHT" : "REFUSED");
-        assign_menu.answer = ok ? ASK_APPLIED : N64C_ASK_REFUSED;
+                     assign_menu.kind == IN_ASSIGN_ASK_IDENTIFY ? "NO VIBRATION OR LIGHT" : "REFUSED");
+        assign_menu.answer = ok ? ASK_APPLIED : IN_ASK_REFUSED;
     }
 
     IN_FocusHeartbeat(assign_menu.pulse_id, assign_menu.pulse_player);
@@ -1152,7 +1152,7 @@ static void settings_end(int end)
 {
     pthread_mutex_lock(&native_lock);
     settings_session.end = end;
-    settings_session.answer = N64C_ASK_PENDING;
+    settings_session.answer = IN_ASK_PENDING;
     pthread_mutex_unlock(&native_lock);
 }
 
@@ -1178,7 +1178,7 @@ int In_ConfigDirty(unsigned *serial)
 }
 
 /* The assignment the store keeps, laid onto the inputs connected now: each one plays for the player the store names. */
-static void assign_follow(const N64cControlSettings *store)
+static void assign_follow(const IN_ControlSettings *store)
 {
     char error[96];
     if (store->auto_assign) {
@@ -1188,10 +1188,10 @@ static void assign_follow(const N64cControlSettings *store)
     NativeInputDevice devices[ASSIGNVIEW_ROWS];
     const int count = IN_Devices(devices, ASSIGNVIEW_ROWS);
     for (int i = 0; i < count; ++i) {
-        int player = !strcmp(devices[i].id, "kbm") ? store->kbm_player : N64C_CTL_UNSET;
+        int player = !strcmp(devices[i].id, "kbm") ? store->kbm_player : IN_CTL_UNSET;
         for (int p = 0; p < store->pad_count; ++p)
             if (!strcmp(store->pads[p].id, devices[i].id)) player = store->pads[p].player;
-        if (player != N64C_CTL_UNSET && player != devices[i].player)
+        if (player != IN_CTL_UNSET && player != devices[i].player)
             (void)IN_InputAssignSet(devices[i].id, player, error, sizeof error);
     }
 }
@@ -1207,7 +1207,7 @@ static bool settings_discard(In_BindingMenu *menu)
         Com_ConfigDiscard(common);
         return true;
     }
-    N64cControlSettings store;
+    IN_ControlSettings store;
     IN_ControlsGet(&store);
     bool ok = options_reload();
     NativeBinds *loaded = malloc(sizeof *loaded);
@@ -1240,27 +1240,27 @@ unsigned UI_BindingTake(MwuiOptions *now)
         editor_filter_update(menu);
         native_capture_take(menu);
     }
-    if (native.answer == N64C_ASK_PENDING) {
+    if (native.answer == IN_ASK_PENDING) {
         bool kept = native_apply(menu, &native.edit, native.request_error, sizeof native.request_error);
-        native.answer = kept ? ASK_APPLIED : N64C_ASK_REFUSED;
+        native.answer = kept ? ASK_APPLIED : IN_ASK_REFUSED;
     }
-    if (controls_menu.answer == N64C_ASK_PENDING) {
+    if (controls_menu.answer == IN_ASK_PENDING) {
         bool kept = controls_settings_apply(menu, &controls_menu.requested, controls_menu.error,
                                             sizeof controls_menu.error);
-        controls_menu.answer = kept ? ASK_APPLIED : N64C_ASK_REFUSED;
+        controls_menu.answer = kept ? ASK_APPLIED : IN_ASK_REFUSED;
     }
     IN_ConfigurePulsePlayer(controls_menu.pulse_player);
     native.binds = *IN_Binds();
     assign_service(menu);
     /* Last: the end comes after every request the page posted before it, so their changes are in the one save. A
      * commit first hands the session the bindings Game Bindings staged (In_BindingsFlush), so they are in that save. */
-    if (settings_session.answer == N64C_ASK_PENDING) {
+    if (settings_session.answer == IN_ASK_PENDING) {
         bool ok = true;
         if (active(menu) && settings_session.end == SETTINGS_DISCARD)
             ok = settings_discard(menu);
         else if (active(menu))
             ok = In_BindingsFlush(menu->bindings, NULL, 0) && Com_ConfigCommit(menu->bindings->common);
-        settings_session.answer = ok ? ASK_APPLIED : N64C_ASK_REFUSED;
+        settings_session.answer = ok ? ASK_APPLIED : IN_ASK_REFUSED;
     }
     settings_session.dirty = active(menu) && Com_ConfigDirty(menu->bindings->common);
     settings_session.serial++;

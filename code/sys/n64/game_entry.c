@@ -130,7 +130,7 @@ static void SDLCALL boot_pak_save(void *request) {
         return;
     }
     Com_Print(common, "Cannot save Controller Pak setting to " COM_CONFIG ".");
-    atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
+    atomic_store(&boot_pak_reply, IN_ASK_REFUSED);
 }
 
 int boot_pak_enabled(MwuiPak pak) {
@@ -138,10 +138,10 @@ int boot_pak_enabled(MwuiPak pak) {
 }
 
 void boot_pak_ask(MwuiPak pak, int enabled) {
-    if (atomic_exchange(&boot_pak_reply, N64C_ASK_PENDING) == N64C_ASK_PENDING) return;
+    if (atomic_exchange(&boot_pak_reply, IN_ASK_PENDING) == IN_ASK_PENDING) return;
     const uintptr_t change = ((uintptr_t)pak << 1) | (enabled != 0);
     if (!SDL_RunOnMainThread(boot_pak_save, (void *)change, false))
-        atomic_store(&boot_pak_reply, N64C_ASK_REFUSED);
+        atomic_store(&boot_pak_reply, IN_ASK_REFUSED);
 }
 
 int boot_pak_answer(void) {
@@ -157,7 +157,7 @@ static void record_crash_settings(const Com_Context *common) {
     if (!common)
         return;
     Sys_CrashRecordCvars(&common->cvars);
-    N64cControlSettings ctl;
+    IN_ControlSettings ctl;
     IN_ControlsGet(&ctl);
     /* Reuse the settings writer so per-pad overrides and bindings stay complete. */
     Com_Json *document = Com_JsonObject();
@@ -248,7 +248,7 @@ static bool read_native_options(const Com_Cvars *vars, MwuiOptions *options) {
     options->base_version = base_version_index(base_version);
     const long brightness_val = strtol(brightness, NULL, 10);
     options->brightness = brightness_val < 0 ? 0
-                        : brightness_val > N64C_RANGE_PERCENT_MAX ? N64C_RANGE_PERCENT_MAX
+                        : brightness_val > IN_RANGE_PERCENT_MAX ? IN_RANGE_PERCENT_MAX
                         : (int)brightness_val;
     const long weapon_models_val = strtol(weapon_models, NULL, 10);
     options->weapon_models = weapon_models_val < 0 ? WEAPON_MODELS_HIGH
@@ -413,10 +413,10 @@ static bool request_standard(void *context, const MwuiOptions *requested,
     bool native_changed = false;
     for (size_t i = HUD; i < FIELDS; ++i) {
         const int wanted = native[i - HUD].wanted;
-        const int maximum = i == BRIGHTNESS ? N64C_RANGE_PERCENT_MAX
+        const int maximum = i == BRIGHTNESS ? IN_RANGE_PERCENT_MAX
                           : i == WEAPON_MODELS ? WEAPON_MODELS_MAX
                           : i == THREE_PLAYER_LAYOUT ? THREE_PLAYER_MAX
-                          : N64C_RANGE_SWITCH_MAX;
+                          : IN_RANGE_SWITCH_MAX;
         if (i == BASE_VERSION || i == LANGUAGE_CHOICE) {
             /* The cvar holds the cart id, or the language tag. A change of base is saved now and read by the next start.
              * A language is live: the menu reads the committed choice. */
@@ -686,7 +686,7 @@ static void boot_output(const Com_Cvars *vars) {
 static void execute_commands(Com_Context *common) {
     Com_CommandExecute(&common->commands, SIZE_MAX);
     /* Native builds default every player cleanly to Modern (scheme 2, BIND_PC) so Game Bindings and Input Devices own controls. */
-    control_scheme_set(N64C_CONTROL_SCHEME_MAX);
+    control_scheme_set(IN_CONTROL_SCHEME_MAX);
 }
 
 /* Event watches may also run on producer threads. Only the window thread owns

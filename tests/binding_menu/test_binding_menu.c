@@ -159,7 +159,7 @@ static struct {
     NativeInputDevice device[ASSIGNVIEW_ROWS];
 } shim_assign;
 /* A store holds every value in its range, as the real one does. */
-static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
+static IN_ControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
 bool IN_AssignBind(void *context, IN_InputAssignLoadFn load, IN_InputAssignRequestFn request)
 {
     (void)context;
@@ -271,9 +271,9 @@ bool IN_AssignDefaults(const char *id, char *error, size_t capacity)
     snprintf(shim_assign.defaults_id, sizeof shim_assign.defaults_id, "%s", id);
     return true;
 }
-void IN_ControlsGet(N64cControlSettings *out) { *out = controls_store; }
+void IN_ControlsGet(IN_ControlSettings *out) { *out = controls_store; }
 /* The ctl commands never run here: the entry registers them and no test line executes one. */
-bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+bool IN_ControlsApplyCommand(IN_ControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
 {
     (void)settings;
     (void)argc;
@@ -282,26 +282,26 @@ bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *cons
         why[0] = '\0';
     return false;
 }
-bool IN_ControlsSet(const N64cControlSettings *settings, char *why, size_t capacity)
+bool IN_ControlsSet(const IN_ControlSettings *settings, char *why, size_t capacity)
 {
     (void)why;
     (void)capacity;
     controls_store = *settings;
     return true;
 }
-N64cStoredPad *N64cControls_FindPad(N64cControlSettings *settings, const char *id)
+IN_StoredPad *IN_ControlsFindPad(IN_ControlSettings *settings, const char *id)
 {
     for (int i = 0; i < settings->pad_count; ++i)
         if (!strcmp(settings->pads[i].id, id)) return &settings->pads[i];
     return NULL;
 }
-N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *id)
+IN_StoredPad *IN_ControlsTouchPad(IN_ControlSettings *settings, const char *id)
 {
     for (int i = 0; i < settings->pad_count; ++i)
         if (!strcmp(settings->pads[i].id, id)) return &settings->pads[i];
-    N64cStoredPad *pad = &settings->pads[settings->pad_count++];
+    IN_StoredPad *pad = &settings->pads[settings->pad_count++];
     snprintf(pad->id, sizeof pad->id, "%s", id);
-    pad->player = N64C_CTL_UNSET;
+    pad->player = IN_CTL_UNSET;
     return pad;
 }
 /* The settings store's Options staging (com_config.c): this archive test saves through config.cfg at once. */
@@ -335,9 +335,9 @@ static void assign_bridge_test(void)
     controls_store.gamepad_default.look_sensitivity = 16;
     controls_store.auto_assign = 0;
     controls_store.kbm_player = 2;
-    N64cStoredPad *old = N64cControls_TouchPad(&controls_store, "pad:old:1");
+    IN_StoredPad *old = IN_ControlsTouchPad(&controls_store, "pad:old:1");
     old->player = 3;
-    N64cStoredPad *kept = N64cControls_TouchPad(&controls_store, "pad:aa:1");
+    IN_StoredPad *kept = IN_ControlsTouchPad(&controls_store, "pad:aa:1");
     kept->player = 1;
     kept->settings.look_sensitivity = 9;
     check(shim_assign.load(NULL, &store) && !store.auto_assign && store.kbm_player == 2 && store.pad_count == 2 &&
@@ -349,9 +349,9 @@ static void assign_bridge_test(void)
     snprintf(store.pad[0].id, sizeof store.pad[0].id, "pad:aa:1");
     store.pad[0].player = 4;
     check(shim_assign.request(NULL, &store, error, sizeof error) && controls_store.auto_assign &&
-              controls_store.kbm_player == N64C_CTL_UNSET && controls_store.pad_count == 2 &&
+              controls_store.kbm_player == IN_CTL_UNSET && controls_store.pad_count == 2 &&
               controls_store.pads[1].player == 4 && controls_store.pads[1].settings.look_sensitivity == 9 &&
-              controls_store.pads[0].player == N64C_CTL_UNSET,
+              controls_store.pads[0].player == IN_CTL_UNSET,
           "the request callback writes the assignment and keeps each pad's other settings");
 
     /* The mailbox: a report each tick, an edit served on the window thread. */
@@ -372,7 +372,7 @@ static void assign_bridge_test(void)
           "the report lists the inputs, their players, the last pad pressed and that no match runs");
     check(In_NativeAssignAnswer(error, sizeof error) == ASK_NONE, "nothing asked, nothing answered");
     In_NativeAssignAsk(ASSIGN_ASK_SET, "pad:aa:1", 3);
-    check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_PENDING, "an edit waits for the window thread");
+    check(In_NativeAssignAnswer(error, sizeof error) == IN_ASK_PENDING, "an edit waits for the window thread");
     UI_BindingTake(NULL);
     check(In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED && shim_assign.sets == 1 &&
               !strcmp(shim_assign.set_id, "pad:aa:1") && shim_assign.set_player == 3,
@@ -380,12 +380,12 @@ static void assign_bridge_test(void)
     shim_assign.refuse = true;
     In_NativeAssignAsk(ASSIGN_ASK_SET, "pad:aa:1", 3);
     UI_BindingTake(NULL);
-    check(In_NativeAssignAnswer(error, sizeof error) == N64C_ASK_REFUSED && !strcmp(error, "no such input"),
+    check(In_NativeAssignAnswer(error, sizeof error) == IN_ASK_REFUSED && !strcmp(error, "no such input"),
           "a refusal carries the shim's reason");
     shim_assign.refuse = false;
     In_NativeAssignAsk(ASSIGN_ASK_AUTO, "", 0);
     UI_BindingTake(NULL);
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_IDENTIFY, "pad:aa:1", 0);
+    In_NativeAssignAsk(IN_ASSIGN_ASK_IDENTIFY, "pad:aa:1", 0);
     UI_BindingTake(NULL);
     check(shim_assign.autos == 1 && shim_assign.buzzes == 1 && !strcmp(shim_assign.buzz_id, "pad:aa:1") &&
               In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
@@ -398,7 +398,7 @@ static void assign_bridge_test(void)
     In_NativeAssignAsk(ASSIGN_ASK_PLUG, "pad:aa:1", 0);
     UI_BindingTake(NULL);
     check(shim_assign.plugs == 2 && shim_assign.plug_on == 0, "PLUGGED IN OFF reaches the shim");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_DEFAULTS, "pad:aa:1", 0);
+    In_NativeAssignAsk(IN_ASSIGN_ASK_DEFAULTS, "pad:aa:1", 0);
     UI_BindingTake(NULL);
     check(shim_assign.defaults == 1 && !strcmp(shim_assign.defaults_id, "pad:aa:1"),
           "SET DEFAULT BINDINGS reaches the shim");
@@ -416,7 +416,7 @@ static void assign_bridge_test(void)
 
     /* The player first asks reach the shim at once, unstaged there: the Options session stages them as every Options
      * change, so Go Back keeps them with YES or puts them back with NO (APPLY CHANGES?). */
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_PLAYER_ON, "", 3);
+    In_NativeAssignAsk(IN_ASSIGN_ASK_PLAYER_ON, "", 3);
     UI_BindingTake(NULL);
     check(shim_player_plugs == 1 && shim_player_plug_player == 3 && shim_player_plug_on && !shim_staged &&
               In_NativeAssignAnswer(error, sizeof error) == ASK_APPLIED,
@@ -425,7 +425,7 @@ static void assign_bridge_test(void)
     UI_BindingTake(NULL);
     check(shim_player_plugs == 2 && shim_player_plug_player == 3 && !shim_player_plug_on && !shim_staged,
           "PLUGGED IN OFF of PLAYER 3 reaches the shim");
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_GIVE, "pad:aa:1", 2);
+    In_NativeAssignAsk(IN_ASSIGN_ASK_GIVE, "pad:aa:1", 2);
     UI_BindingTake(NULL);
     check(shim_gives == 1 && shim_give_player == 2 && !strcmp(shim_give_id, "pad:aa:1") && !shim_staged &&
               shim_stages == 0 && shim_saves == 0,
@@ -461,19 +461,19 @@ static void assign_bridge_test(void)
           "the game reporting the end frees the roster");
 
     /* Control settings mailbox and periodic pulse forwarding. */
-    N64cControlSettings cfg;
-    In_NativeControlSettingsNow(&cfg);
+    IN_ControlSettings cfg;
+    IN_ControlSettingsNow(&cfg);
     cfg.gamepad_default.move_sensitivity = 24;
     cfg.gamepad_default.move_invert_x = 1;
     cfg.gamepad_default.look_invert_x = 1;
-    In_NativeControlSettingsAsk(&cfg);
-    check(In_NativeControlSettingsAnswer(error, sizeof error) == N64C_ASK_PENDING, "control settings edit waits for window thread");
+    IN_ControlSettingsAsk(&cfg);
+    check(IN_ControlSettingsAnswer(error, sizeof error) == IN_ASK_PENDING, "control settings edit waits for window thread");
     In_NativeControlPulse(2);
     UI_BindingTake(NULL);
-    check(In_NativeControlSettingsAnswer(error, sizeof error) == ASK_APPLIED && shim_pulse_player == 2,
+    check(IN_ControlSettingsAnswer(error, sizeof error) == ASK_APPLIED && shim_pulse_player == 2,
           "control settings edit applies and pulse player forwards to shim");
-    N64cControlSettings after;
-    In_NativeControlSettingsNow(&after);
+    IN_ControlSettings after;
+    IN_ControlSettingsNow(&after);
     check(after.gamepad_default.move_sensitivity == 24 && after.gamepad_default.move_invert_x == 1 &&
               after.gamepad_default.look_invert_x == 1,
           "per stick settings survive through the controls store");
@@ -653,7 +653,7 @@ int main(void)
     check(shown.player[0].slot[NATIVE_ACT_CUP][3].code == SDL_GAMEPAD_BUTTON_MISC1 &&
               shown.player[1].slot[NATIVE_ACT_CUP][3].code != SDL_GAMEPAD_BUTTON_MISC1,
           "the page shows the scheme of the pad on each player");
-    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 2, .action = NATIVE_ACT_CUP, .slot = 3, .bind = home}, error) == N64C_ASK_REFUSED,
+    check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 2, .action = NATIVE_ACT_CUP, .slot = 3, .bind = home}, error) == IN_ASK_REFUSED,
           "a player with no pad has no gamepad scheme to edit");
     check(native_request((ControlEdit){.kind = CONTROL_BIND, .player = 1, .action = IN_ACT_CLEFT, .slot = 2,
                                            .bind = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_TOUCHPAD}}, error) == ASK_APPLIED &&
@@ -684,9 +684,9 @@ int main(void)
           "reset of the first player makes its pad's scheme the position defaults and leaves the other pad");
     In_NativeBindingMenuView(false);
     UI_BindingTake(NULL);
-    N64cControlSettings kept;
+    IN_ControlSettings kept;
     IN_ControlsGet(&kept);
-    N64cStoredPad *stored = N64cControls_FindPad(&kept, "pad:aa:1");
+    IN_StoredPad *stored = IN_ControlsFindPad(&kept, "pad:aa:1");
     check(stored && stored->bindings[0], "the store keeps the reset scheme");
 
     /* Scheme-targeted edits (GAME BINDINGS page): conflicts stay inside the focused scheme and reset touches only it. */
@@ -704,7 +704,7 @@ int main(void)
           "conflict inside keyboard and mouse scheme auto-clears the prior action");
     ControlEdit kbm_wrong = {.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_A, .slot = 2,
                                  .bind = home, .scheme = "kbm"};
-    check(native_request(kbm_wrong, error) == N64C_ASK_REFUSED, "gamepad slot is refused on kbm scheme");
+    check(native_request(kbm_wrong, error) == IN_ASK_REFUSED, "gamepad slot is refused on kbm scheme");
     ControlEdit pad_back_edit = {.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_B, .slot = 3,
                                      .bind = {NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_BACK}, .scheme = "pad:aa:1"};
     check(native_request(pad_back_edit, error) == ASK_APPLIED,
@@ -729,7 +729,7 @@ int main(void)
           "duplicate button inside one pad scheme auto-clears the prior action");
     ControlEdit pad_wrong = {.kind = CONTROL_BIND, .player = 0, .action = NATIVE_ACT_A, .slot = 0,
                                  .bind = {NATIVE_BIND_KEY, 0, SDL_SCANCODE_Y}, .scheme = "pad:aa:1"};
-    check(native_request(pad_wrong, error) == N64C_ASK_REFUSED, "keyboard slot is refused on pad scheme");
+    check(native_request(pad_wrong, error) == IN_ASK_REFUSED, "keyboard slot is refused on pad scheme");
     ControlEdit pad_a_reset = {.kind = CONTROL_RESET, .scheme = "pad:aa:1"};
     check(native_request(pad_a_reset, error) == ASK_APPLIED, "focused pad reset applies");
     const NativePadScheme *after_pad_reset_a = IN_BindsPadFind(&window_binds, "pad:aa:1");
@@ -756,7 +756,7 @@ int main(void)
           "a LOOK edit leaves the right stick on its look slot and on the C button");
 
     /* The tuning the archive keeps comes from the store, each value checked and the refusal named. */
-    N64cControlSettings tuning = {0};
+    IN_ControlSettings tuning = {0};
     tuning.mouse.sensitivity = 80;
     tuning.gamepad_default.look_sensitivity = 16;
     NativeBinds *tuned = calloc(1, sizeof *tuned);
@@ -785,7 +785,7 @@ int main(void)
     check(IN_BindsSet(&old, 0, NATIVE_ACT_A, 2, (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_WEST}), "an old edit");
     char field[COM_VALUE];
     In_BindingsFieldText(&old, 0, NATIVE_DEV_GAMEPAD, field);
-    N64cControlSettings file;
+    IN_ControlSettings file;
     memset(&file, 0, sizeof file);
     snprintf(file.pad_template, sizeof file.pad_template, "%s", field);
     IN_ControlsSet(&file, NULL, 0);
@@ -821,8 +821,8 @@ int main(void)
     NativePadMap custom = prior;
     custom.slot[NATIVE_ACT_Z][0] = home;
     memset(&file, 0, sizeof file);
-    N64cStoredPad *old_pad = N64cControls_TouchPad(&file, "pad:old:1");
-    N64cStoredPad *edited_pad = N64cControls_TouchPad(&file, "pad:edit:1");
+    IN_StoredPad *old_pad = IN_ControlsTouchPad(&file, "pad:old:1");
+    IN_StoredPad *edited_pad = IN_ControlsTouchPad(&file, "pad:edit:1");
     check(old_pad && edited_pad && In_BindingsPadText(&prior, old_pad->bindings, sizeof old_pad->bindings) &&
               In_BindingsPadText(&custom, edited_pad->bindings, sizeof edited_pad->bindings),
           "prior default and edited pad schemes serialize into the controls store");
@@ -859,7 +859,7 @@ static bool refuse_registration;
 static unsigned games, unbinds, watches;
 static NativeBinds window_binds;
 static In_BindingMenu *window_menu;
-static N64cControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
+static IN_ControlSettings controls_store = {.mouse = {.sensitivity = 8}, .gamepad_default = {.look_sensitivity = 16}};
 NativeBinds *IN_Binds(void) { return &window_binds; }
 int IN_PadLabelSwap(const char *pad_id) { (void)pad_id; return 0; }
 const char *IN_PortPadId(int port) { (void)port; return ""; }
@@ -905,8 +905,8 @@ bool IN_InputAssignPlug(const char *id, int on, char *error, size_t capacity) {
 bool IN_AssignDefaults(const char *id, char *error, size_t capacity) {
     (void)id; (void)error; (void)capacity; return true;
 }
-void IN_ControlsGet(N64cControlSettings *out) { *out = controls_store; }
-bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
+void IN_ControlsGet(IN_ControlSettings *out) { *out = controls_store; }
+bool IN_ControlsApplyCommand(IN_ControlSettings *settings, int argc, char *const *argv, char *why, size_t capacity)
 {
     (void)settings;
     (void)argc;
@@ -915,23 +915,23 @@ bool IN_ControlsApplyCommand(N64cControlSettings *settings, int argc, char *cons
         why[0] = '\0';
     return false;
 }
-bool IN_ControlsSet(const N64cControlSettings *settings, char *why, size_t capacity) {
+bool IN_ControlsSet(const IN_ControlSettings *settings, char *why, size_t capacity) {
     (void)why; (void)capacity; controls_store = *settings; return true;
 }
-bool IN_ControlsWrite(Com_Json *document, const N64cControlSettings *settings) {
+bool IN_ControlsWrite(Com_Json *document, const IN_ControlSettings *settings) {
     (void)document; (void)settings; return false;
 }
-N64cStoredPad *N64cControls_FindPad(N64cControlSettings *settings, const char *id) {
+IN_StoredPad *IN_ControlsFindPad(IN_ControlSettings *settings, const char *id) {
     for (int i = 0; i < settings->pad_count; ++i)
         if (!strcmp(settings->pads[i].id, id)) return &settings->pads[i];
     return NULL;
 }
-N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *id) {
+IN_StoredPad *IN_ControlsTouchPad(IN_ControlSettings *settings, const char *id) {
     for (int i = 0; i < settings->pad_count; ++i)
         if (!strcmp(settings->pads[i].id, id)) return &settings->pads[i];
-    N64cStoredPad *pad = &settings->pads[settings->pad_count++];
+    IN_StoredPad *pad = &settings->pads[settings->pad_count++];
     snprintf(pad->id, sizeof pad->id, "%s", id);
-    pad->player = N64C_CTL_UNSET;
+    pad->player = IN_CTL_UNSET;
     return pad;
 }
 Com_Json *Com_JsonObject(void) { return NULL; }

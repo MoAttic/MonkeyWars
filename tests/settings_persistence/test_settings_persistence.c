@@ -81,7 +81,7 @@ static void settle(void)
 /* The controls store as the command lines config.cfg keeps it in (malloc'd, NULL when it does not fit). */
 static char *controls_text(void)
 {
-    N64cControlSettings controls;
+    IN_ControlSettings controls;
     IN_ControlsGet(&controls);
     char *text = malloc(1 << 16);
     if (text && !IN_ControlsFormatCommands(&controls, text, 1 << 16)) {

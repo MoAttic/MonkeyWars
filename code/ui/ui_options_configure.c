@@ -48,23 +48,23 @@ static const char *const k_configure_wheel_key[] = {"HOLD", "TOGGLE", "OFF", NUL
 static const char *const k_configure_value_sample[] = {"SOUTHPAW", "DYNAMIC", "TOGGLE", "100%", NULL};
 
 static const ConfigureItem k_cfg_pad[] = {
-    {"LOOK SENSITIVITY", CFG_GRP_PAD, offsetof(N64cGamepadSettings, look_sensitivity), 1, CFG_FMT_INT, NULL},
-    {"INVERT LOOK", CFG_GRP_PAD, offsetof(N64cGamepadSettings, invert_y), 1, CFG_FMT_CHOICE, k_toggles},
-    {"LOOK CURVE", CFG_GRP_PAD, offsetof(N64cGamepadSettings, look_curve), 1, CFG_FMT_CHOICE, k_configure_curve},
-    {"MOVE DEAD ZONE", CFG_GRP_PAD, offsetof(N64cGamepadSettings, move_dead_zone), 1, CFG_FMT_PERCENT, NULL},
-    {"LOOK DEAD ZONE", CFG_GRP_PAD, offsetof(N64cGamepadSettings, look_dead_zone), 1, CFG_FMT_PERCENT, NULL},
-    {"STICK LAYOUT", CFG_GRP_PAD, offsetof(N64cGamepadSettings, stick_layout), 1, CFG_FMT_CHOICE, k_configure_layout},
-    {"RUMBLE", CFG_GRP_PAD, offsetof(N64cGamepadSettings, vibration), 1, CFG_FMT_CHOICE, k_toggles},
-    {"RUMBLE POWER", CFG_GRP_PAD, offsetof(N64cGamepadSettings, vibration_strength), 10, CFG_FMT_PERCENT, NULL},
+    {"LOOK SENSITIVITY", CFG_GRP_PAD, offsetof(IN_GamepadSettings, look_sensitivity), 1, CFG_FMT_INT, NULL},
+    {"INVERT LOOK", CFG_GRP_PAD, offsetof(IN_GamepadSettings, invert_y), 1, CFG_FMT_CHOICE, k_toggles},
+    {"LOOK CURVE", CFG_GRP_PAD, offsetof(IN_GamepadSettings, look_curve), 1, CFG_FMT_CHOICE, k_configure_curve},
+    {"MOVE DEAD ZONE", CFG_GRP_PAD, offsetof(IN_GamepadSettings, move_dead_zone), 1, CFG_FMT_PERCENT, NULL},
+    {"LOOK DEAD ZONE", CFG_GRP_PAD, offsetof(IN_GamepadSettings, look_dead_zone), 1, CFG_FMT_PERCENT, NULL},
+    {"STICK LAYOUT", CFG_GRP_PAD, offsetof(IN_GamepadSettings, stick_layout), 1, CFG_FMT_CHOICE, k_configure_layout},
+    {"RUMBLE", CFG_GRP_PAD, offsetof(IN_GamepadSettings, vibration), 1, CFG_FMT_CHOICE, k_toggles},
+    {"RUMBLE POWER", CFG_GRP_PAD, offsetof(IN_GamepadSettings, vibration_strength), 10, CFG_FMT_PERCENT, NULL},
 };
 
 static const ConfigureItem k_cfg_kbm[] = {
-    {"MOUSE SENSITIVITY", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, sensitivity), 1, CFG_FMT_TENTHS, NULL},
-    {"INVERT Y", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, invert_y), 1, CFG_FMT_CHOICE, k_toggles},
-    {"RAW INPUT", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, raw_input), 1, CFG_FMT_CHOICE, k_toggles},
-    {"ACCELERATION", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, acceleration), 1, CFG_FMT_CHOICE, k_toggles},
-    {"ACCEL STRENGTH", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, accel_strength), 5, CFG_FMT_PERCENT, NULL},
-    {"SMOOTHING", CFG_GRP_MOUSE, offsetof(N64cMouseSettings, smoothing), 5, CFG_FMT_PERCENT, NULL},
+    {"MOUSE SENSITIVITY", CFG_GRP_MOUSE, offsetof(IN_MouseSettings, sensitivity), 1, CFG_FMT_TENTHS, NULL},
+    {"INVERT Y", CFG_GRP_MOUSE, offsetof(IN_MouseSettings, invert_y), 1, CFG_FMT_CHOICE, k_toggles},
+    {"RAW INPUT", CFG_GRP_MOUSE, offsetof(IN_MouseSettings, raw_input), 1, CFG_FMT_CHOICE, k_toggles},
+    {"ACCELERATION", CFG_GRP_MOUSE, offsetof(IN_MouseSettings, acceleration), 1, CFG_FMT_CHOICE, k_toggles},
+    {"ACCEL STRENGTH", CFG_GRP_MOUSE, offsetof(IN_MouseSettings, accel_strength), 5, CFG_FMT_PERCENT, NULL},
+    {"SMOOTHING", CFG_GRP_MOUSE, offsetof(IN_MouseSettings, smoothing), 5, CFG_FMT_PERCENT, NULL},
     {"WALK MODE", CFG_GRP_KEYBOARD, offsetof(NativeKeyboardSettings, walk_mode), 1, CFG_FMT_CHOICE, k_configure_walk},
     {"WEAPON WHEEL", CFG_GRP_KEYBOARD, offsetof(NativeKeyboardSettings, wheel_key), 1, CFG_FMT_CHOICE, k_configure_wheel_key},
     {"NUMBER KEYS", CFG_GRP_KEYBOARD, offsetof(NativeKeyboardSettings, number_keys), 1, CFG_FMT_CHOICE, k_toggles},
@@ -95,13 +95,13 @@ static const OptRow k_configure_rows[CONFIGURE_ROW_COUNT] = {
 };
 
 static struct {
-    N64cControlSettings store;
+    IN_ControlSettings store;
     AssignRow devices[ASSIGNVIEW_ROWS];  /* devices assigned to the selected player */
     int device_count;                             /* number of devices assigned to the selected player */
     int device_index;                             /* active index in devices[], or 0 when empty */
     int player;                                   /* 0..3 matching PLAYER 1..PLAYER 4 */
     char chosen_id[ASSIGNVIEW_ID];           /* selected device id kept across refreshes */
-    char pad_id[N64C_CTL_ID_MAX];                 /* selected pad id, or "" when kbm or none */
+    char pad_id[IN_CTL_ID_MAX];                 /* selected pad id, or "" when kbm or none */
     char text[CONFIGURE_BACK_ROW][CONFIGURE_TEXT]; /* value text each row shows now */
     int pending;                                  /* 1 while waiting on settings save */
     int identify_pending;                         /* 1 while waiting on vibration test answer */
@@ -146,7 +146,7 @@ static void configure_test_activate(void)
     if (!configure_selected_is_pad() || s_configure.identify_pending) return;
     const char *id = s_configure.devices[s_configure.device_index].id;
     if (!id[0]) return;
-    In_NativeAssignAsk(N64C_ASSIGN_ASK_IDENTIFY, id, 0);
+    In_NativeAssignAsk(IN_ASSIGN_ASK_IDENTIFY, id, 0);
     s_configure.identify_pending = 1;
 }
 
@@ -182,7 +182,7 @@ static int configure_refresh_devices(void)
         snprintf(s_configure.chosen_id, sizeof s_configure.chosen_id, "%.*s", ASSIGNVIEW_ID - 1,
                  next[next_index].id);
         if (strcmp(next[next_index].id, "kbm") != 0)
-            snprintf(s_configure.pad_id, sizeof s_configure.pad_id, "%.*s", N64C_CTL_ID_MAX - 1, next[next_index].id);
+            snprintf(s_configure.pad_id, sizeof s_configure.pad_id, "%.*s", IN_CTL_ID_MAX - 1, next[next_index].id);
         else
             s_configure.pad_id[0] = 0;
     } else {
@@ -192,28 +192,28 @@ static int configure_refresh_devices(void)
     return old_count != next_count || strcmp(old_id, s_configure.chosen_id) != 0;
 }
 
-static N64cStoredPad *configure_find_pad(N64cControlSettings *store, const char *id)
+static IN_StoredPad *configure_find_pad(IN_ControlSettings *store, const char *id)
 {
     if (!id || !*id) return NULL;
-    for (int i = 0; i < store->pad_count && i < N64C_CTL_PADS_MAX; ++i)
-        if (!strncmp(store->pads[i].id, id, N64C_CTL_ID_MAX)) return &store->pads[i];
+    for (int i = 0; i < store->pad_count && i < IN_CTL_PADS_MAX; ++i)
+        if (!strncmp(store->pads[i].id, id, IN_CTL_ID_MAX)) return &store->pads[i];
     return NULL;
 }
 
-static N64cStoredPad *configure_touch_pad(N64cControlSettings *store, const char *id)
+static IN_StoredPad *configure_touch_pad(IN_ControlSettings *store, const char *id)
 {
     /* The store's own touch: a pad already the newest keeps its order of use, so an edit put back changes nothing. */
     if (!id || strncmp(id, "pad:", 4) != 0) return NULL;
-    return N64cControls_TouchPad(store, id);
+    return IN_ControlsTouchPad(store, id);
 }
 
-static int *configure_field_ptr(N64cControlSettings *store, const char *pad_id, const ConfigureItem *item, int create)
+static int *configure_field_ptr(IN_ControlSettings *store, const char *pad_id, const ConfigureItem *item, int create)
 {
     if (item->group == CFG_GRP_MOUSE) return (int *)((char *)&store->mouse + item->offset);
     if (item->group == CFG_GRP_KEYBOARD) return (int *)((char *)&store->keyboard + item->offset);
-    N64cGamepadSettings *pad_cfg = &store->gamepad_default;
+    IN_GamepadSettings *pad_cfg = &store->gamepad_default;
     if (pad_id && *pad_id) {
-        N64cStoredPad *pad = create ? configure_touch_pad(store, pad_id) : configure_find_pad(store, pad_id);
+        IN_StoredPad *pad = create ? configure_touch_pad(store, pad_id) : configure_find_pad(store, pad_id);
         if (pad) pad_cfg = &pad->settings;
     }
     return (int *)((char *)pad_cfg + item->offset);
@@ -221,14 +221,14 @@ static int *configure_field_ptr(N64cControlSettings *store, const char *pad_id, 
 
 static void configure_read(void)
 {
-    In_NativeControlSettingsNow(&s_configure.store);
+    IN_ControlSettingsNow(&s_configure.store);
     configure_refresh_devices();
 }
 
 static void configure_format(char *out, size_t capacity, const ConfigureItem *item, int value)
 {
     if (item->fmt == CFG_FMT_TENTHS) {
-        const int scale = N64C_RANGE_MOUSE_SENSITIVITY_SCALE;
+        const int scale = IN_RANGE_MOUSE_SENSITIVITY_SCALE;
         const int frac = value % scale;
         snprintf(out, capacity, "%d.%d", value / scale, frac < 0 ? -frac : frac);
     } else if (item->fmt == CFG_FMT_PERCENT) {
@@ -251,13 +251,13 @@ static OptText *configure_caption(OptRoot *root, int row)
     return inner ? caption_of(inner) : NULL;
 }
 
-/* The limits of an item are the controls store's (N64cControls_Range), so the row and the file never disagree. An item
+/* The limits of an item are the controls store's (IN_ControlsRange), so the row and the file never disagree. An item
  * the store has no value for is a defect of the table above: stop with its caption. */
 static void configure_range(const ConfigureItem *item, int *minimum, int *maximum)
 {
-    const N64cControlGroup group = item->group == CFG_GRP_PAD ? N64C_CONTROL_GAMEPAD
-                                   : item->group == CFG_GRP_MOUSE ? N64C_CONTROL_MOUSE : N64C_CONTROL_KEYBOARD;
-    if (N64cControls_Range(group, item->offset, minimum, maximum)) return;
+    const IN_ControlGroup group = item->group == CFG_GRP_PAD ? IN_CONTROL_GAMEPAD
+                                   : item->group == CFG_GRP_MOUSE ? IN_CONTROL_MOUSE : IN_CONTROL_KEYBOARD;
+    if (IN_ControlsRange(group, item->offset, minimum, maximum)) return;
     fprintf(stderr, "boot-options: configure refused: the controls store has no value for %s\n", item->caption);
     abort();
 }
@@ -266,7 +266,7 @@ static int configure_is_percent_bar(const ConfigureItem *item)
 {
     int minimum, maximum;
     configure_range(item, &minimum, &maximum);
-    return item->fmt == CFG_FMT_PERCENT && minimum == 0 && maximum == N64C_RANGE_PERCENT_MAX;
+    return item->fmt == CFG_FMT_PERCENT && minimum == 0 && maximum == IN_RANGE_PERCENT_MAX;
 }
 
 /* Writes the device selector and tuning rows into the live widgets, keeping every caption and value at scale_x == 1.0f.
@@ -471,7 +471,7 @@ static int configure_edit(OptLive *live, int row, int event)
         snprintf(s_configure.chosen_id, sizeof s_configure.chosen_id, "%s",
                  s_configure.devices[s_configure.device_index].id);
         if (strcmp(s_configure.chosen_id, "kbm") != 0)
-            snprintf(s_configure.pad_id, sizeof s_configure.pad_id, "%.*s", N64C_CTL_ID_MAX - 1, s_configure.chosen_id);
+            snprintf(s_configure.pad_id, sizeof s_configure.pad_id, "%.*s", IN_CTL_ID_MAX - 1, s_configure.chosen_id);
         else
             s_configure.pad_id[0] = 0;
         configure_tab(live);
@@ -488,7 +488,7 @@ static int configure_edit(OptLive *live, int row, int event)
     const int next = configure_next_value(item, *field, event);
     if (next == *field) return 1;
     *field = next;
-    In_NativeControlSettingsAsk(&s_configure.store);
+    IN_ControlSettingsAsk(&s_configure.store);
     s_configure.pending = 1;
     configure_show(live);
     return 1;
@@ -512,7 +512,7 @@ static void configure_slide_apply(OptLive *live, int slot, int level)
     int *field = configure_field_ptr(&s_configure.store, s_configure.pad_id, item, 1);
     if (*field == level) return;
     *field = level;
-    In_NativeControlSettingsAsk(&s_configure.store);
+    IN_ControlSettingsAsk(&s_configure.store);
     s_configure.pending = 1;
     configure_show(live);
 }
@@ -529,7 +529,7 @@ static int configure_hook_slide(OptLive *live, int row, float x, int mode)
     const int frame_x = panel->w - OPT_MARGIN - OPT_SLIDER_WIDTH;
     if (mode == SLIDE_PRESS && (x < (float)frame_x || x >= (float)(frame_x + OPT_SLIDER_WIDTH))) return 0;
     const int level = UI_PointerSlideLevel(x, (float)(frame_x + 2), (float)(OPT_SLIDER_WIDTH - 4),
-                                                    N64C_RANGE_PERCENT_MAX);
+                                                    IN_RANGE_PERCENT_MAX);
     if (s_configure.pending) {
         s_configure.slide_want = 1;
         s_configure.slide_slot = slot;
@@ -545,10 +545,10 @@ static int configure_hook_settling(void)
 {
     char error[96];
     if (!s_configure.pending) return 0;
-    const int answer = In_NativeControlSettingsAnswer(error, sizeof error);
-    if (answer == N64C_ASK_PENDING) return 1;
+    const int answer = IN_ControlSettingsAnswer(error, sizeof error);
+    if (answer == IN_ASK_PENDING) return 1;
     s_configure.pending = 0;
-    if (answer == N64C_ASK_REFUSED) fprintf(stderr, "boot-options: page configure refused: %s\n", error);
+    if (answer == IN_ASK_REFUSED) fprintf(stderr, "boot-options: page configure refused: %s\n", error);
     return 0;
 }
 
@@ -567,19 +567,19 @@ static void configure_frame(OptLive *live)
     char error[96];
     if (s_configure.identify_pending) {
         const int answer = In_NativeAssignAnswer(error, sizeof error);
-        if (answer != N64C_ASK_PENDING) {
+        if (answer != IN_ASK_PENDING) {
             s_configure.identify_pending = 0;
-            if (answer == N64C_ASK_REFUSED)
+            if (answer == IN_ASK_REFUSED)
                 fprintf(stderr, "boot-options: page configure identify refused: %s\n", error);
         }
     }
     if (s_configure.pending) {
-        const int answer = In_NativeControlSettingsAnswer(error, sizeof error);
-        if (answer == N64C_ASK_PENDING) return;
+        const int answer = IN_ControlSettingsAnswer(error, sizeof error);
+        if (answer == IN_ASK_PENDING) return;
         s_configure.pending = 0;
-        if (answer == N64C_ASK_REFUSED)
+        if (answer == IN_ASK_REFUSED)
             fprintf(stderr, "boot-options: page configure refused: %s\n", error);
-        In_NativeControlSettingsNow(&s_configure.store);
+        IN_ControlSettingsNow(&s_configure.store);
         if (configure_refresh_devices()) configure_tab(live);
         configure_show(live);
         if (s_configure.slide_want) {

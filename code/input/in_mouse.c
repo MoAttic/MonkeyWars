@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "in_mouse.h"
-#include "../../shim/core/n64c_ranges.h"
+#include "input/in_ranges.h"
 
 #include <math.h>
 
@@ -10,9 +10,9 @@
 
 double IN_MouseSensitivityScale(int sensitivity)
 {
-    if (sensitivity < N64C_RANGE_MOUSE_SENSITIVITY_MIN) sensitivity = N64C_RANGE_MOUSE_SENSITIVITY_MIN;
-    if (sensitivity > N64C_RANGE_MOUSE_SENSITIVITY_MAX) sensitivity = N64C_RANGE_MOUSE_SENSITIVITY_MAX;
-    return (double)sensitivity / (double)N64C_RANGE_MOUSE_SENSITIVITY_SCALE;
+    if (sensitivity < IN_RANGE_MOUSE_SENSITIVITY_MIN) sensitivity = IN_RANGE_MOUSE_SENSITIVITY_MIN;
+    if (sensitivity > IN_RANGE_MOUSE_SENSITIVITY_MAX) sensitivity = IN_RANGE_MOUSE_SENSITIVITY_MAX;
+    return (double)sensitivity / (double)IN_RANGE_MOUSE_SENSITIVITY_SCALE;
 }
 
 double IN_MouseAccelGain(int strength, double speed)

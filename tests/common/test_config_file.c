@@ -76,9 +76,9 @@ static const char *Value(const Com_Context *common, const char *name)
 
 static void Defaults(void)
 {
-    N64cControlSettings store;
+    IN_ControlSettings store;
     char why[128];
-    N64cControls_Defaults(&store);
+    IN_ControlsDefaults(&store);
     Test_Check(IN_ControlsSet(&store, why, sizeof why), "the live store takes the factory values");
 }
 
@@ -92,10 +92,10 @@ static void Saving(void)
                    Com_CvarRegister(&common.cvars, "unlisted", "", COM_CVAR_ARCHIVE) &&
                    Com_CvarSet(&common.cvars, "unlisted", "a \"quoted\" word"),
                "change settings");
-    N64cControlSettings store;
+    IN_ControlSettings store;
     IN_ControlsGet(&store);
     store.mouse.sensitivity = 150;
-    N64cStoredPad *pad = N64cControls_TouchPad(&store, "pad:0300abcd:1");
+    IN_StoredPad *pad = IN_ControlsTouchPad(&store, "pad:0300abcd:1");
     Test_Check(pad != NULL, "a stored pad");
     pad->player = 2;
     snprintf(pad->bindings, sizeof pad->bindings, "vPad");
@@ -148,7 +148,7 @@ static void Damaged(void)
     mkdir(Path("damaged", ""), 0755);
     Put(Path("damaged", COM_CONFIG), "seta r_brightness \"900\"\nseta r_showFps \"1\"\nctl mouse sensitivity 99999\nctl mouse invert_y 1\n");
     Start(&common, "damaged");
-    N64cControlSettings store;
+    IN_ControlSettings store;
     IN_ControlsGet(&store);
     Test_Check(!strcmp(Value(&common, "r_brightness"), "50") && !strcmp(Value(&common, "r_showFps"), "1"),
                "a value the variable refuses is dropped and the rest are kept");

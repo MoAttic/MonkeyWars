@@ -546,7 +546,7 @@ static void ask_tests(void)
     Test_Check(want.display.fullscreen == WIN_WINDOWED && want.display.width == 640, "the options in force are readable");
     want.display.fullscreen = WIN_FULLSCREEN;
     options_ask(&want, DO_WINDOW);
-    Test_Check(options_answer(NULL, 0) == N64C_ASK_PENDING && host.applies == 0, "a posted request waits for the take");
+    Test_Check(options_answer(NULL, 0) == IN_ASK_PENDING && host.applies == 0, "a posted request waits for the take");
     options_now(&now);
     Test_Check(now.display.fullscreen == WIN_WINDOWED, "and is not in force before it");
     Test_Check((UI_MenuTake(&now) & DO_WINDOW) && host.applies == 1 && host.records == 1 &&
@@ -561,11 +561,11 @@ static void ask_tests(void)
     options_ask(&want, DO_WINDOW);
     Test_Check(UI_MenuTake(&now) == 0 && now.display.fullscreen == WIN_FULLSCREEN && host.records == 1,
                "a refused request changes nothing");
-    Test_Check(options_answer(error, sizeof error) == N64C_ASK_REFUSED && strstr(error, "the display refused") != NULL,
+    Test_Check(options_answer(error, sizeof error) == IN_ASK_REFUSED && strstr(error, "the display refused") != NULL,
                "and the answer carries the host's message");
     host.refuse = false;
     options_ask(&want, DO_WINDOW);
-    Test_Check(options_answer(error, sizeof error) == N64C_ASK_PENDING && !error[0], "a new request clears the old answer");
+    Test_Check(options_answer(error, sizeof error) == IN_ASK_PENDING && !error[0], "a new request clears the old answer");
     Test_Check((UI_MenuTake(&now) & DO_WINDOW) && now.display.fullscreen == N64C_WIN_BORDERLESS &&
                    options_answer(NULL, 0) == ASK_APPLIED, "and applies");
     Test_Check(UI_MenuTake(&now) == 0 && host.applies == 3, "a request is applied once");
@@ -575,7 +575,7 @@ static void ask_tests(void)
     want.display.height = 567;
     host.refuse = true;
     options_ask(&want, DO_WINDOW);
-    Test_Check(UI_MenuTake(&now) == 0 && options_answer(NULL, 0) == N64C_ASK_REFUSED,
+    Test_Check(UI_MenuTake(&now) == 0 && options_answer(NULL, 0) == IN_ASK_REFUSED,
                "the host can refuse an edited size");
     options_now(&want);
     Test_Check(want.display.width == priorWidth && want.display.height == priorHeight &&
@@ -594,7 +594,7 @@ static void ask_tests(void)
     options_ask(&want, DO_WINDOW);
     Test_Check(UI_MenuTake(&now) == 0 && now.display.aspect_ratio == ASPECT_4_3 &&
                    host.stored.display.aspect_ratio == ASPECT_4_3 &&
-                   options_answer(NULL, 0) == N64C_ASK_REFUSED, "refusal preserves applied and stored aspect ratio");
+                   options_answer(NULL, 0) == IN_ASK_REFUSED, "refusal preserves applied and stored aspect ratio");
     settings_unbind();
 }
 
@@ -625,7 +625,7 @@ static void hud_round_trip_tests(void)
     host.refuse = true;
     options_ask(&options, DO_SHOW_FPS);
     Test_Check(UI_MenuTake(&now) == 0 && mwui_show_fps() == 1 &&
-               options_answer(NULL, 0) == N64C_ASK_REFUSED, "show_fps save failure leaves the old value");
+               options_answer(NULL, 0) == IN_ASK_REFUSED, "show_fps save failure leaves the old value");
     host.refuse = false;
     options_ask(&options, DO_SHOW_FPS);
     Test_Check(UI_MenuTake(&now) == DO_SHOW_FPS && host.stored.show_fps == 0 &&
@@ -643,7 +643,7 @@ static void hud_round_trip_tests(void)
     host.refuse = true;
     options_ask(&options, DO_HUD);
     Test_Check(UI_MenuTake(&now) == 0 && mwui_hud_corners() == 0 &&
-               options_answer(NULL, 0) == N64C_ASK_REFUSED, "HUD save failure leaves the old value");
+               options_answer(NULL, 0) == IN_ASK_REFUSED, "HUD save failure leaves the old value");
     host.refuse = false;
     options_ask(&options, DO_HUD);
     Test_Check(UI_MenuTake(&now) == DO_HUD && host.stored.hud_corners == 1 &&

@@ -40,9 +40,9 @@ static void run(Com_Context *common, const char *text) {
     Com_CommandExecute(&common->commands, COM_COMMAND_QUEUE);
 }
 
-static N64cControlSettings sample(void) {
-    N64cControlSettings store;
-    N64cControls_Defaults(&store);
+static IN_ControlSettings sample(void) {
+    IN_ControlSettings store;
+    IN_ControlsDefaults(&store);
     store.auto_assign = 0;
     store.kbm_player = 2;
     store.mouse.sensitivity = 123;
@@ -53,16 +53,16 @@ static N64cControlSettings sample(void) {
     snprintf(store.pad_template, sizeof store.pad_template, "wTemplate");
     const char *const ids[] = {"pad:0300aaaa:0", "pad:0300bbbb:1", "pad:0300cccc:2"};
     /* Touch the pads in an order that is not the order of the array, so the seen order has to survive. */
-    N64cStoredPad *pad = N64cControls_TouchPad(&store, ids[1]);
+    IN_StoredPad *pad = IN_ControlsTouchPad(&store, ids[1]);
     Test_Check(pad != NULL, "pad one");
     pad->player = 3;
     pad->settings.look_sensitivity = 5;
     snprintf(pad->bindings, sizeof pad->bindings, "vPad1");
-    pad = N64cControls_TouchPad(&store, ids[0]);
+    pad = IN_ControlsTouchPad(&store, ids[0]);
     Test_Check(pad != NULL, "pad two");
-    pad->player = N64C_CTL_UNSET;
+    pad->player = IN_CTL_UNSET;
     pad->settings.vibration = 0;
-    pad = N64cControls_TouchPad(&store, ids[2]);
+    pad = IN_ControlsTouchPad(&store, ids[2]);
     Test_Check(pad != NULL, "pad three");
     pad->player = 1;
     pad->settings.trigger_threshold = 77;
@@ -70,7 +70,7 @@ static N64cControlSettings sample(void) {
 }
 
 int main(void) {
-    N64cControlSettings store = sample();
+    IN_ControlSettings store = sample();
     char text[8192];
     const size_t length = IN_ControlsFormatCommands(&store, text, sizeof text);
     Test_Check(length > 0 && length < sizeof text && text[length] == '\0', "the store formats");
@@ -89,20 +89,20 @@ int main(void) {
     Test_Check(Com_ConfigControlsInit(&common) && common.commands.count == 3 && !Com_ConfigControlsInit(&common),
                "three commands register once");
     {
-        N64cControlSettings defaults;
+        IN_ControlSettings defaults;
         char why[128];
-        N64cControls_Defaults(&defaults);
+        IN_ControlsDefaults(&defaults);
         Test_Check(IN_ControlsSet(&defaults, why, sizeof why), "the live store starts from the factory values");
     }
     run(&common, text);
-    N64cControlSettings back;
+    IN_ControlSettings back;
     IN_ControlsGet(&back);
     Test_Check(back.auto_assign == 0 && back.kbm_player == 2 && back.mouse.sensitivity == 123 && back.mouse.invert_y == 1 &&
                    back.keyboard.walk_speed == 70 && back.gamepad_default.look_sensitivity == 21 &&
                    !strcmp(back.kbm_keyboard, "v0Ab-_") && !strcmp(back.pad_template, "wTemplate") && !back.kbm_mouse[0],
                "the settings come back");
     Test_Check(back.pad_count == 3 && !strcmp(back.pads[0].id, "pad:0300bbbb:1") && !strcmp(back.pads[1].id, "pad:0300aaaa:0") &&
-                   !strcmp(back.pads[2].id, "pad:0300cccc:2") && back.pads[0].player == 3 && back.pads[1].player == N64C_CTL_UNSET &&
+                   !strcmp(back.pads[2].id, "pad:0300cccc:2") && back.pads[0].player == 3 && back.pads[1].player == IN_CTL_UNSET &&
                    back.pads[2].player == 1 && back.pads[0].settings.look_sensitivity == 5 && back.pads[1].settings.vibration == 0 &&
                    back.pads[2].settings.trigger_threshold == 77 && !strcmp(back.pads[0].bindings, "vPad1") &&
                    !back.pads[1].bindings[0] && back.pads[0].seen < back.pads[1].seen && back.pads[1].seen < back.pads[2].seen,
@@ -133,7 +133,7 @@ int main(void) {
                "nothing of that changed the store");
 
     /* A pad id the command parser could not read back is left out of the text. */
-    N64cControlSettings odd = sample();
+    IN_ControlSettings odd = sample();
     snprintf(odd.pads[1].id, sizeof odd.pads[1].id, "pad:semi;colon");
     Test_Check(IN_ControlsFormatCommands(&odd, text, sizeof text) > 0 && !strstr(text, "semi;colon") &&
                    strstr(text, "pad:0300bbbb:1") && strstr(text, "pad:0300cccc:2"),

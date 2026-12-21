@@ -212,21 +212,21 @@ bool SDL_SetHint(const char *name, const char *value)
     return true;
 }
 /* The settings store as the input shim reads it. Tests edit this struct the way a menu page would. */
-static N64cControlSettings test_controls;
-void IN_ControlsGet(N64cControlSettings *out) { *out = test_controls; }
-N64cStoredPad *N64cControls_FindPad(N64cControlSettings *settings, const char *id)
+static IN_ControlSettings test_controls;
+void IN_ControlsGet(IN_ControlSettings *out) { *out = test_controls; }
+IN_StoredPad *IN_ControlsFindPad(IN_ControlSettings *settings, const char *id)
 {
-    for (int i = 0; i < settings->pad_count && i < N64C_CTL_PADS_MAX; ++i)
-        if (!strncmp(settings->pads[i].id, id, N64C_CTL_ID_MAX)) return &settings->pads[i];
+    for (int i = 0; i < settings->pad_count && i < IN_CTL_PADS_MAX; ++i)
+        if (!strncmp(settings->pads[i].id, id, IN_CTL_ID_MAX)) return &settings->pads[i];
     return NULL;
 }
 static void reset_test_controls(void)
 {
     memset(&test_controls, 0, sizeof test_controls);
-    test_controls.mouse = (N64cMouseSettings){.sensitivity = 80, .vertical_ratio = 100, .raw_input = 1,
+    test_controls.mouse = (IN_MouseSettings){.sensitivity = 80, .vertical_ratio = 100, .raw_input = 1,
                                               .accel_strength = 30};
     /* The shipped gamepad defaults. A zeroed store would give no dead zone and no trigger threshold. */
-    test_controls.gamepad_default = (N64cGamepadSettings){.look_sensitivity = 16, .look_vertical_ratio = 100,
+    test_controls.gamepad_default = (IN_GamepadSettings){.look_sensitivity = 16, .look_vertical_ratio = 100,
                                                           .move_dead_zone = 24, .look_dead_zone = 24,
                                                           .trigger_threshold = 50, .vibration = 1,
                                                           .vibration_strength = 100};
@@ -1466,7 +1466,7 @@ static void pc_mouse_processing(void)
     CHECK(IN_Start(window, 0));
     IN_LookScheme(0, 2);
     check_neutral(sample());
-    N64cMouseSettings *mouse = &test_controls.mouse;
+    IN_MouseSettings *mouse = &test_controls.mouse;
 
     /* Raw input and warp suppression hints are configured cleanly. */
     CHECK(relative_warp_sets >= 1 && !strcmp(relative_warp_hint, "0"));

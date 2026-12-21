@@ -26,12 +26,12 @@ static int look_dead_raw(int port) { return IN_PadprocDeadRaw(pad_tuning[port].l
 static int trigger_raw(int port) { return IN_PadprocTriggerRaw(pad_tuning[port].trigger_threshold); }
 static void refresh_pad_tuning(void)
 {
-    N64cControlSettings store;
+    IN_ControlSettings store;
     IN_ControlsGet(&store);
     for (int p = 0; p < NATIVE_PLAYERS; ++p) {
         const char *id = IN_PortPadId(p);
-        const N64cStoredPad *stored = *id ? N64cControls_FindPad(&store, id) : NULL;
-        const N64cGamepadSettings *g = stored ? &stored->settings : &store.gamepad_default;
+        const IN_StoredPad *stored = *id ? IN_ControlsFindPad(&store, id) : NULL;
+        const IN_GamepadSettings *g = stored ? &stored->settings : &store.gamepad_default;
         pad_tuning[p] = (IN_PadTuning){g->look_sensitivity, g->look_vertical_ratio, g->invert_y, g->look_invert_x,
                                         g->look_curve, g->move_dead_zone, g->move_sensitivity, g->move_invert_x,
                                         g->move_invert_y, g->look_dead_zone, g->outer_dead_zone, g->dead_zone_shape,
@@ -72,7 +72,7 @@ static double mouse_carry_x, mouse_carry_y; /* the fraction of a count not yet h
 /* look_pixels is the raw relative motion of the frame. look_moved is the same motion after the mouse processing of
    the Control Options design, section 6. mouse_cfg is the settings store read once per update. */
 static double look_moved_x, look_moved_y;
-static N64cMouseSettings mouse_cfg;
+static IN_MouseSettings mouse_cfg;
 static IN_MouseState mouse_state;
 static Uint64 mouse_frame_ns;
 static int mouse_raw_applied = -1;
@@ -233,7 +233,7 @@ static void set_relative_mouse(bool enabled)
 /* Read the mouse settings, set the raw input hint and run the frame's motion through the mouse processing. */
 static void prepare_mouse(bool game)
 {
-    N64cControlSettings controls;
+    IN_ControlSettings controls;
     IN_ControlsGet(&controls);
     mouse_cfg = controls.mouse;
     if (mouse_raw_applied != mouse_cfg.raw_input) {
@@ -429,7 +429,7 @@ int IN_EdCaptureWheel(const SDL_Event *event, NativeBind *out)
 int IN_EdKeyboardDefault(IN_KeyboardTuning *out)
 {
     /* No host override: the settings store is the source. */
-    N64cControlSettings controls;
+    IN_ControlSettings controls;
     IN_ControlsGet(&controls);
     *out = (IN_KeyboardTuning){controls.keyboard.walk_mode, controls.keyboard.walk_speed,
                                 controls.keyboard.wheel_key, controls.keyboard.wheel_pick,

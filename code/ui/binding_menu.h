@@ -31,5 +31,5 @@ typedef void (*In_BindingMenuNotifyFn)(void *context);
 void In_BindingMenuSetChangeHook(In_BindingMenuNotifyFn fn, void *context);
 #include "../input/in_controls.h"
 /* Sets every tuning of binds from the controls store, each checked. False names the first setting the archive refuses. */
-bool In_BindingsTuningFromStore(NativeBinds *binds, const N64cControlSettings *store, char *error, size_t capacity);
+bool In_BindingsTuningFromStore(NativeBinds *binds, const IN_ControlSettings *store, char *error, size_t capacity);
 #endif

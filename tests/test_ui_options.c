@@ -559,8 +559,8 @@ void UI_ControlOptions_SetSelectedPlayer(int player)
 static int pulse_player;
 void In_NativeControlPulse(int player) { pulse_player = player; }
 static struct {
-    N64cControlSettings current;
-    N64cControlSettings pending;
+    IN_ControlSettings current;
+    IN_ControlSettings pending;
     int asks, answer;
     const char *error;
 } cfg_host;
@@ -568,23 +568,23 @@ static void cfg_host_defaults(void)
 {
     memset(&cfg_host, 0, sizeof cfg_host);
     cfg_host.current.auto_assign = 1;
-    cfg_host.current.kbm_player = N64C_CTL_UNSET;
-    cfg_host.current.mouse = (N64cMouseSettings){80, 100, 0, 1, 0, 30, 0};
+    cfg_host.current.kbm_player = IN_CTL_UNSET;
+    cfg_host.current.mouse = (IN_MouseSettings){80, 100, 0, 1, 0, 30, 0};
     cfg_host.current.keyboard = (NativeKeyboardSettings){0, 50, 0, 0, 8, 0, 1};
-    cfg_host.current.gamepad_default = (N64cGamepadSettings){16, 100, 0, 0, 0, 24, 16, 0, 0, 24, 0, 0, 50, 0, 1, 100};
+    cfg_host.current.gamepad_default = (IN_GamepadSettings){16, 100, 0, 0, 0, 24, 16, 0, 0, 24, 0, 0, 50, 0, 1, 100};
     cfg_host.answer = ASK_NONE;
 }
-void In_NativeControlSettingsNow(N64cControlSettings *out) { *out = cfg_host.current; }
-void In_NativeControlSettingsAsk(const N64cControlSettings *requested)
+void IN_ControlSettingsNow(IN_ControlSettings *out) { *out = cfg_host.current; }
+void IN_ControlSettingsAsk(const IN_ControlSettings *requested)
 {
     cfg_host.asks++;
     cfg_host.pending = *requested;
-    cfg_host.answer = N64C_ASK_PENDING;
+    cfg_host.answer = IN_ASK_PENDING;
 }
-int In_NativeControlSettingsAnswer(char *error, size_t capacity)
+int IN_ControlSettingsAnswer(char *error, size_t capacity)
 {
     if (error && capacity)
-        snprintf(error, capacity, "%s", cfg_host.answer == N64C_ASK_REFUSED && cfg_host.error ? cfg_host.error : "");
+        snprintf(error, capacity, "%s", cfg_host.answer == IN_ASK_REFUSED && cfg_host.error ? cfg_host.error : "");
     return cfg_host.answer;
 }
 /* The assign mailbox of the window thread: the report it makes, and an edit it answers on the next read. */
@@ -602,11 +602,11 @@ void In_NativeAssignAsk(int kind, const char *id, int player)
     assign_host.kind = kind;
     assign_host.player = player;
     snprintf(assign_host.id, sizeof assign_host.id, "%s", id);
-    assign_host.answer = N64C_ASK_PENDING;
+    assign_host.answer = IN_ASK_PENDING;
 }
 int In_NativeAssignAnswer(char *error, size_t capacity)
 {
-    if (error && capacity) snprintf(error, capacity, "%s", assign_host.answer == N64C_ASK_REFUSED ? "refused" : "");
+    if (error && capacity) snprintf(error, capacity, "%s", assign_host.answer == IN_ASK_REFUSED ? "refused" : "");
     return assign_host.answer;
 }
 /* The Options session: pages stage while open, GO BACK reads whether the settings differ from the saved ones, and Go
@@ -625,13 +625,13 @@ int In_ConfigDirty(unsigned *serial)
 void In_ConfigCommit(void)
 {
     commit_host.commits++;
-    commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : ASK_APPLIED;
+    commit_host.answer = commit_host.hold ? IN_ASK_PENDING : ASK_APPLIED;
 }
 void In_ConfigDiscard(void)
 {
     commit_host.discards++;
     commit_host.dirty = 0;
-    commit_host.answer = commit_host.hold ? N64C_ASK_PENDING : ASK_APPLIED;
+    commit_host.answer = commit_host.hold ? IN_ASK_PENDING : ASK_APPLIED;
 }
 int In_ConfigAnswer(void) { return commit_host.answer; }
 void In_NativeAssignPulse(const char *id, int player)
@@ -761,7 +761,7 @@ void boot_pak_ask(MwuiPak pak, int enabled)
 {
     pak_host.pending = pak;
     pak_host.enabled = enabled;
-    pak_host.answer = N64C_ASK_PENDING;
+    pak_host.answer = IN_ASK_PENDING;
 }
 
 int boot_pak_answer(void) { return pak_host.answer; }
@@ -805,7 +805,7 @@ void UI_ControlsAsk(const ControlEdit *edit, unsigned what)
     check(what == DO_CONTROLS, "the page sends a controls request through the settings seam");
     controls.edit = *edit;
     controls.requests++;
-    controls.answer = N64C_ASK_PENDING;
+    controls.answer = IN_ASK_PENDING;
 }
 int In_NativeBindingMenuAnswer(char *error, size_t capacity)
 {
@@ -825,13 +825,13 @@ void In_NativeBindingMenuLabel(const NativeBind *bind, char *label, size_t capac
 }
 unsigned UI_BindingTake(MwuiOptions *now)
 {
-    if (controls.answer == N64C_ASK_PENDING) {
+    if (controls.answer == IN_ASK_PENDING) {
         const ControlEdit *edit = &controls.edit;
         NativeBind (*slots)[NATIVE_SLOT_COUNT] = controls.current.player[edit->player].slot;
         if (controls.error) {
-            controls.answer = N64C_ASK_REFUSED;
+            controls.answer = IN_ASK_REFUSED;
         } else {
-            if (edit->kind == N64C_CONTROL_TUNE) {
+            if (edit->kind == IN_CONTROL_TUNE) {
                 check(IN_BindsTuningSet(&controls.current, edit->action, edit->slot), "mock accepts valid tuning");
             } else if (edit->scheme[0]) {
                 if (!strcmp(edit->scheme, "kbm")) {
@@ -1382,9 +1382,9 @@ static void video_tests(void)
     check(!disabled(0), "DISPLAY MODE is available");
     host_opens();
     player_moves(list_at(0), WIN_FULLSCREEN); /* the list moved on right, right */
-    check(options_answer(NULL, 0) == N64C_ASK_PENDING, "a moved list asks the host at the move, not at the next frame");
+    check(options_answer(NULL, 0) == IN_ASK_PENDING, "a moved list asks the host at the move, not at the next frame");
     frame();
-    check(options_answer(NULL, 0) == N64C_ASK_PENDING && host.applies == 0, "a moved list asks the host for its value");
+    check(options_answer(NULL, 0) == IN_ASK_PENDING && host.applies == 0, "a moved list asks the host for its value");
     frame();
     check(list_at(0)->selected == WIN_FULLSCREEN && host.applies == 0, "and shows it while the host has not answered");
     check(UI_MenuTake(&now) == DO_WINDOW && host.applies == 1 && host.stored.display.fullscreen == WIN_FULLSCREEN,
@@ -1579,7 +1579,7 @@ static void pak_tests(void)
         const int rows[2] = {GAME_LEGACY_CPAK, GAME_LEGACY_EPAK};
         for (int i = 0; i < 2; ++i) {
             step(list_at(rows[i]), next ? 1 : -1);
-            check(pak_host.answer == N64C_ASK_PENDING && pak_host.pending == paks[i] && pak_host.enabled == next,
+            check(pak_host.answer == IN_ASK_PENDING && pak_host.pending == paks[i] && pak_host.enabled == next,
                   "a boot Pak queues the chosen value");
             pak_host.answer = ASK_APPLIED;
             check(Com_CvarSet(&pak_host.vars, cvars[i], values[next][i]), "the host accepts the Pak value");
@@ -1590,7 +1590,7 @@ static void pak_tests(void)
     }
 
     step(list_at(GAME_LEGACY_CPAK), -1);
-    pak_host.answer = N64C_ASK_REFUSED;
+    pak_host.answer = IN_ASK_REFUSED;
     frame();
     check(list_at(GAME_LEGACY_CPAK)->selected == 1, "a refused Pak write restores the archived selection");
     pak_archive_is(enabled);
@@ -1647,7 +1647,7 @@ static void resolution_tests(void)
     check(!strcmp(list->widget.entries[list->selected], "1440X850"),
           "a manual window resize updates the output size");
     step(list, 1);
-    check(options_answer(NULL, 0) == N64C_ASK_PENDING && UI_MenuTake(&now) == DO_WINDOW &&
+    check(options_answer(NULL, 0) == IN_ASK_PENDING && UI_MenuTake(&now) == DO_WINDOW &&
           now.display.width == 1600 && now.display.height == 900 && now.display.render_scale == 75,
           "a right step applies the next output size and preserves the saved renderer setting");
     frame();
@@ -1788,7 +1788,7 @@ static void video_value_tests(void)
 
         host.refuse = true;
         step(list, -1);
-        refused = UI_MenuTake(&now) == 0 && options_answer(error, sizeof error) == N64C_ASK_REFUSED &&
+        refused = UI_MenuTake(&now) == 0 && options_answer(error, sizeof error) == IN_ASK_REFUSED &&
                   !strcmp(error, "the display refused mode 0");
         frame();
         snprintf(name, sizeof name, "%s restores the selection and keeps the host's refusal reason", rows[i].name);
@@ -2413,7 +2413,7 @@ static void brightness_tests(void)
 {
     MwuiOptions now;
     options_all_off(&now);
-    check(now.brightness == N64C_BRIGHTNESS_DEFAULT && N64C_BRIGHTNESS_DEFAULT == 50,
+    check(now.brightness == IN_BRIGHTNESS_DEFAULT && IN_BRIGHTNESS_DEFAULT == 50,
           "fresh default brightness is 50 percent neutral picture");
     UI_MenuConfigure(&now, 0, &(PresentationCaps){1, 1, 60, 0});
     stack_is(2, 3, GAME_PAGE_TAB_OPTIONS, 0, 0);
@@ -2421,7 +2421,7 @@ static void brightness_tests(void)
     stack_is(3, 3, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_VIDEO, 0);
     const int pct_id = OPT_SLIDER_TEXT_ID + VIDEO_BRIGHTNESS;
     check(slider.row == OPT_ROW_ID + VIDEO_BRIGHTNESS && slider.bar == OPT_VALUE_ID + VIDEO_BRIGHTNESS &&
-              slider.max == N64C_RANGE_PERCENT_MAX && slider.value == 50 &&
+              slider.max == IN_RANGE_PERCENT_MAX && slider.value == 50 &&
               !strcmp(percent_text(pct_id), "50%") &&
               label_is(OPT_ROW_ID + VIDEO_BRIGHTNESS, "BRIGHTNESS:"),
           "Video Options creates the brightness slider at 50 percent default with half filled range");
@@ -2431,7 +2431,7 @@ static void brightness_tests(void)
 
     slider.value = 25;
     frame();
-    check(!strcmp(percent_text(pct_id), "25%") && options_answer(NULL, 0) == N64C_ASK_PENDING,
+    check(!strcmp(percent_text(pct_id), "25%") && options_answer(NULL, 0) == IN_ASK_PENDING,
           "moving brightness below 50 percent updates the label and asks the host");
     check((UI_MenuTake(&now) & DO_BRIGHTNESS) != 0 && now.brightness == 25 && mwui_brightness() == 25,
           "the host commits darker brightness 25 percent");
@@ -2611,7 +2611,7 @@ static void overlay_gateway_tests(s32 gateway)
     check(over != NULL && (over->root->node.flags & NODE_OVERLAY) && UI_SceneActive() &&
               over->hs.vroot[over->hs.vactive].child_count == 8 &&
               over->hs.vrows[over->hs.vactive][0].kind == MWUI_TABS &&
-              over->hs.vrows[over->hs.vactive][7].id == 80 && slider.max == N64C_RANGE_PERCENT_MAX &&
+              over->hs.vrows[over->hs.vactive][7].id == 80 && slider.max == IN_RANGE_PERCENT_MAX &&
               caption_is(80, "GO BACK", 195, ALIGN_CENTRE),
           "both gateways use the shared panel and keep Back last in compact mode");
     check(over && list_at(0)->widget.count == 3 && !over->root->node.child,
@@ -4640,7 +4640,7 @@ static void assign_tests(void)
 
     /* PLUGGED IN of PLAYER 3 asks once and keeps the row while the answer is pending. */
     binding_input(plug, EVENT_RIGHT);
-    check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_PLAYER_ON && assign_host.player == 3,
+    check(assign_host.asks == 1 && assign_host.kind == IN_ASSIGN_ASK_PLAYER_ON && assign_host.player == 3,
           "PLUGGED IN turned on asks the shim to plug in PLAYER 3");
     binding_input(plug, EVENT_LEFT);
     frame();
@@ -4654,15 +4654,15 @@ static void assign_tests(void)
 
     /* INPUT turns through the connected inputs. A refusal leaves the input in force on show. */
     binding_input(input, EVENT_RIGHT);
-    check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && assign_host.player == 3 &&
+    check(assign_host.asks == 2 && assign_host.kind == IN_ASSIGN_ASK_GIVE && assign_host.player == 3 &&
               !strcmp(assign_host.id, "pad:bb:2"),
           "right on INPUT gives PLAYER 3 the next input");
-    assign_host.answer = N64C_ASK_REFUSED;
+    assign_host.answer = IN_ASK_REFUSED;
     frame();
     check(!strcmp(value_text(ASSIGN_INPUT_ROW), "PAD B") && assign_host.asks == 2,
           "a refused edit leaves the input in force on show");
     binding_input(input, EVENT_LEFT);
-    check(assign_host.asks == 3 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "pad:aa:1"),
+    check(assign_host.asks == 3 && assign_host.kind == IN_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "pad:aa:1"),
           "left on INPUT gives PLAYER 3 the input before (a swap the shim makes)");
     assign_host.answer = ASK_APPLIED;
     frame();
@@ -4998,13 +4998,13 @@ static void assign_peer_and_empty_tests(void)
     stack_is(2, OPT_PAGE_CONTROL, assign_page, 0, 0);
     open_page(assign_page);
     binding_input(input, EVENT_LEFT);
-    check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "pad:aa:1") &&
+    check(assign_host.asks == 1 && assign_host.kind == IN_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "pad:aa:1") &&
               assign_host.player == 2,
           "left on INPUT of PLAYER 2 asks for the input before Pad B");
-    assign_host.answer = N64C_ASK_REFUSED;
+    assign_host.answer = IN_ASK_REFUSED;
     frame();
     binding_input(input, EVENT_RIGHT);
-    check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "kbm") &&
+    check(assign_host.asks == 2 && assign_host.kind == IN_ASSIGN_ASK_GIVE && !strcmp(assign_host.id, "kbm") &&
               assign_host.player == 2,
           "right on INPUT of PLAYER 2 wraps to the keyboard and mouse");
     assign_host.answer = ASK_APPLIED;
@@ -5029,9 +5029,9 @@ static void assign_peer_and_empty_tests(void)
 /* CONFIGURE INPUT DEVICES: PLAYER 1..4 top selector, category selector, full per-stick/mouse/keyboard tuning. */
 static void cfg_host_settle(void)
 {
-    if (cfg_host.answer == N64C_ASK_PENDING) {
+    if (cfg_host.answer == IN_ASK_PENDING) {
         if (cfg_host.error) {
-            cfg_host.answer = N64C_ASK_REFUSED;
+            cfg_host.answer = IN_ASK_REFUSED;
         } else {
             cfg_host.current = cfg_host.pending;
             cfg_host.answer = ASK_APPLIED;
@@ -5150,7 +5150,7 @@ static void configure_tests(void)
 
     /* TEST VIBRATION asks the host to identify the selected pad without closing the page. */
     binding_input(test_row, EVENT_ACCEPT);
-    check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY &&
+    check(assign_host.asks == 1 && assign_host.kind == IN_ASSIGN_ASK_IDENTIFY &&
               !strcmp(assign_host.id, "pad:p1:1") && switches == 0 && !closing_started(page),
           "TEST VIBRATION rumbles and lights P1 selected pad without closing the page");
     assign_host.answer = ASK_APPLIED;
@@ -5192,7 +5192,7 @@ static void configure_tests(void)
     check(!strcmp(value_text(CONFIGURE_DEVICE_ROW), "XBOX SERIES X"),
           "turning single-device second selector keeps that device");
     binding_input(test_row, EVENT_ACCEPT);
-    check(assign_host.asks == 2 && assign_host.kind == N64C_ASSIGN_ASK_IDENTIFY && !strcmp(assign_host.id, "pad:p2:1"),
+    check(assign_host.asks == 2 && assign_host.kind == IN_ASSIGN_ASK_IDENTIFY && !strcmp(assign_host.id, "pad:p2:1"),
           "TEST VIBRATION on P2 targets pad:p2:1");
     assign_host.answer = ASK_APPLIED;
     frame();
@@ -5373,7 +5373,7 @@ static void click_accept_wrap_tests(void)
         check(s_assign.player == 1, "A on the player selector wraps past PLAYER 4 to PLAYER 1");
 
         binding_input(OPT_ROW_ID + ASSIGN_INPUT_ROW, EVENT_ACCEPT);
-        check(assign_host.asks == 1 && assign_host.kind == N64C_ASSIGN_ASK_GIVE && assign_host.player == 1 &&
+        check(assign_host.asks == 1 && assign_host.kind == IN_ASSIGN_ASK_GIVE && assign_host.player == 1 &&
                   !strcmp(assign_host.id, "pad:0"),
               "A on INPUT gives PLAYER 1 the next input");
         assign_host.answer = ASK_APPLIED;

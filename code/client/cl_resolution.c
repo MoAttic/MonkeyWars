@@ -3,7 +3,7 @@
 #include "frame.h"
 #include "renderer/r_world_scale.h"
 #include "ui/ui_menu.h"
-#include "core/n64c_ranges.h"
+#include "input/in_ranges.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -18,7 +18,7 @@ static const int minimum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = 1, [FIELD_HEIGHT] = 
                                             [FIELD_RENDER_SCALE] = 0, [FIELD_ASPECT_RATIO] = ASPECT_AUTO};
 static const int maximum[DISPLAY_FIELDS] = {[FIELD_WIDTH] = INT_MAX, [FIELD_HEIGHT] = INT_MAX,
                                             [FIELD_FULLSCREEN] = WIN_FULLSCREEN,
-                                            [FIELD_RENDER_SCALE] = N64C_RANGE_RENDER_SCALE_MAX,
+                                            [FIELD_RENDER_SCALE] = IN_RANGE_RENDER_SCALE_MAX,
                                             [FIELD_ASPECT_RATIO] = ASPECT_MAX};
 
 /* Decimal integers only: no whitespace, signs, trailing text, NaN or overflow. */

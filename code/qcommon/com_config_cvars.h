@@ -3,7 +3,7 @@
 #define RW_COM_CONFIG_CVARS_H
 
 #include "ui/ui_menu.h"
-#include "core/n64c_ranges.h"
+#include "input/in_ranges.h"
 #include "qcommon/com_public.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -32,7 +32,7 @@ static inline void *range_context(int maximum) {
 static inline bool register_control_scheme(Com_Cvars *vars) {
     if (!Com_CvarRegister(vars, control_scheme_cvar, "2", COM_CVAR_ARCHIVE))
         return false;
-    return Com_CvarSetValidator(vars, control_scheme_cvar, validate_range, range_context(N64C_CONTROL_SCHEME_MAX));
+    return Com_CvarSetValidator(vars, control_scheme_cvar, validate_range, range_context(IN_CONTROL_SCHEME_MAX));
 }
 
 static const char show_fps_cvar[] = "r_showFps";
@@ -233,7 +233,7 @@ static inline bool Com_ConfigRegister(Com_Cvars *vars) {
         !Com_CvarRegister(vars, enable_all_unlocks_cvar, "0", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, enable_all_unlocks_cvar, validate_toggle, NULL) ||
         !Com_CvarRegister(vars, brightness_cvar, "50", COM_CVAR_ARCHIVE) ||
-        !Com_CvarSetValidator(vars, brightness_cvar, validate_range, range_context(N64C_RANGE_PERCENT_MAX)) ||
+        !Com_CvarSetValidator(vars, brightness_cvar, validate_range, range_context(IN_RANGE_PERCENT_MAX)) ||
         !Com_CvarRegister(vars, weapon_models_cvar, "0", COM_CVAR_ARCHIVE) ||
         !Com_CvarSetValidator(vars, weapon_models_cvar, validate_range, range_context(WEAPON_MODELS_MAX)) ||
         !Com_CvarRegister(vars, three_player_layout_cvar, "0", COM_CVAR_ARCHIVE) ||

@@ -2,7 +2,7 @@
 /* The native options screen (ui_edition.h): the game's own menu pages, the pause session, the
  * title press, the frontend translation and the PC settings the host applies. */
 #include "ui_edition.h"
-#include "core/n64c_ranges.h"
+#include "input/in_ranges.h"
 #include "button_icons.h"
 #include "hud.h"
 #include "input/in_look.h"
@@ -17,7 +17,7 @@
 #include <string.h>
 
 MwuiOptions UI_MenuCommitted = {.hud_corners = 1, .show_fps = 0, .enhanced_menus = 1, .remastered_look = 1,
-                                   .menu_cursor = 1, .ui_smooth = 1, .brightness = N64C_BRIGHTNESS_DEFAULT,
+                                   .menu_cursor = 1, .ui_smooth = 1, .brightness = IN_BRIGHTNESS_DEFAULT,
                                    .weapon_models = WEAPON_MODELS_HIGH,
                                    .three_player_layout = THREE_PLAYER_CENTRE};
 static atomic_int control_scheme = -1;
@@ -294,7 +294,7 @@ void UI_EditionDefaultOptions(MwuiOptions *o)
     o->remastered_look = 1;
     o->menu_cursor = 1;
     o->ui_smooth = 1;
-    o->brightness = N64C_BRIGHTNESS_DEFAULT;
+    o->brightness = IN_BRIGHTNESS_DEFAULT;
     o->weapon_models = WEAPON_MODELS_HIGH;
     o->advanced_video.value[DYNAMIC_LIGHTING] = 1;
     o->advanced_video.value[N64C_LIGHTING_MODE] = N64C_LIGHTING_HYBRID;

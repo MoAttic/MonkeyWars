@@ -19,7 +19,7 @@ static char *Capture(const Com_Context *common)
     if (!text)
         return NULL;
     const size_t size = Com_CvarWriteArchive(&common->cvars, text, CONFIG_BYTES);
-    N64cControlSettings controls;
+    IN_ControlSettings controls;
     IN_ControlsGet(&controls);
     const size_t more = size ? IN_ControlsFormatCommands(&controls, text + size, CONFIG_BYTES - size) : 0;
     if (!size || !more) {
@@ -58,7 +58,7 @@ static bool WriteText(Com_Context *common, const char *text)
 static atomic_bool staging, owed;
 static struct {
     Com_Cvars *cvars;
-    N64cControlSettings controls;
+    IN_ControlSettings controls;
     char *captured;
 } kept;
 

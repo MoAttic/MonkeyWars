@@ -321,7 +321,7 @@ unsigned UI_MenuTake(MwuiOptions *now);
  * in force only once that take succeeded. options_answer says how the last request ended (N64C_ASK_*) and, for a
  * refused one, writes the host's message into error (capacity bytes; may be NULL with capacity 0). A request posted
  * while another is pending replaces it. In the native build a quit-only ask can pass NULL and queues quit independently. */
-enum { ASK_NONE, N64C_ASK_PENDING, ASK_APPLIED, N64C_ASK_REFUSED };
+enum { ASK_NONE, IN_ASK_PENDING, ASK_APPLIED, IN_ASK_REFUSED };
 void options_now(MwuiOptions *now);
 void options_ask(const MwuiOptions *wanted, unsigned what);
 int options_answer(char *error, size_t capacity);
@@ -417,7 +417,7 @@ void settings_video_msaa_caps(unsigned levels);
 void settings_video_caps(unsigned available);
 #if !defined(__cplusplus)
 /* The native guest posts a slot edit to the window owner with DO_CONTROLS. */
-enum { CONTROL_BIND, CONTROL_CLEAR, CONTROL_RESET, N64C_CONTROL_TUNE };
+enum { CONTROL_BIND, CONTROL_CLEAR, CONTROL_RESET, IN_CONTROL_TUNE };
 typedef struct {
     int kind, player, action, slot; /* TUNE uses action = NativeInputTuning, slot = value. */
     int has_replace, replace_slot;  /* Optional old slot to clear atomically when moving a KBM bind between devices. */
@@ -461,9 +461,9 @@ bool In_NativeBindingMenuTakeClear(void);
  * host. The page's edits play at once and stay in the Options session until Go Back keeps them (YES) or puts the
  * saved assignment back (NO). */
 enum { ASSIGNVIEW_ROWS = 17, ASSIGNVIEW_ID = 96, ASSIGNVIEW_NAME = 64,
-       ASSIGN_ASK_SET = 1, ASSIGN_ASK_AUTO, N64C_ASSIGN_ASK_IDENTIFY, ASSIGN_ASK_PLUG,
-       N64C_ASSIGN_ASK_DEFAULTS, ASSIGN_ASK_REFRESH, N64C_ASSIGN_ASK_PLAYER_ON, ASSIGN_ASK_PLAYER_OFF,
-       N64C_ASSIGN_ASK_GIVE };
+       ASSIGN_ASK_SET = 1, ASSIGN_ASK_AUTO, IN_ASSIGN_ASK_IDENTIFY, ASSIGN_ASK_PLUG,
+       IN_ASSIGN_ASK_DEFAULTS, ASSIGN_ASK_REFRESH, IN_ASSIGN_ASK_PLAYER_ON, ASSIGN_ASK_PLAYER_OFF,
+       IN_ASSIGN_ASK_GIVE };
 typedef struct {
     char id[ASSIGNVIEW_ID];
     char name[ASSIGNVIEW_NAME];

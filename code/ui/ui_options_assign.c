@@ -298,7 +298,7 @@ static void assign_direction(OptLive *live, s32 event, s32 press)
     MarkMenuEventHandled();
     if (row == ASSIGN_PLUG_ROW) {
         const int plugged_in = (assign_plugged(view) & (1u << (player - 1))) != 0;
-        assign_ask(plugged_in ? ASSIGN_ASK_PLAYER_OFF : N64C_ASSIGN_ASK_PLAYER_ON, "", player);
+        assign_ask(plugged_in ? ASSIGN_ASK_PLAYER_OFF : IN_ASSIGN_ASK_PLAYER_ON, "", player);
         return;
     }
     /* INPUT: the next connected input, around the ends */
@@ -306,7 +306,7 @@ static void assign_direction(OptLive *live, s32 event, s32 press)
     const int at = assign_holder(view, player);
     const int next = at < 0 ? (step > 0 ? 0 : view->count - 1) : (at + step + view->count) % view->count;
     if (next == at) return;
-    assign_ask(N64C_ASSIGN_ASK_GIVE, view->row[next].id, player);
+    assign_ask(IN_ASSIGN_ASK_GIVE, view->row[next].id, player);
 }
 
 /* An edit the window thread has not answered. The page's frame hook stops while it closes, so this reads it. */
@@ -315,9 +315,9 @@ static int assign_hook_settling(void)
     char error[96];
     if (!s_assign.pending) return 0;
     const int answer = In_NativeAssignAnswer(error, sizeof error);
-    if (answer == N64C_ASK_PENDING) return 1;
+    if (answer == IN_ASK_PENDING) return 1;
     s_assign.pending = 0;
-    if (answer == N64C_ASK_REFUSED)
+    if (answer == IN_ASK_REFUSED)
         fprintf(stderr, "boot-options: page assign ask %d refused: %s\n", s_assign.asked_kind, error);
     s_assign.asked_kind = 0;
     return 0;
@@ -330,9 +330,9 @@ static void assign_frame(OptLive *live)
     OptRoot *root = live->root;
     if (s_assign.pending) {
         const int answer = In_NativeAssignAnswer(error, sizeof error);
-        if (answer == N64C_ASK_PENDING) return;
+        if (answer == IN_ASK_PENDING) return;
         s_assign.pending = 0;
-        if (answer == N64C_ASK_REFUSED)
+        if (answer == IN_ASK_REFUSED)
             fprintf(stderr, "boot-options: page assign ask %d refused: %s\n", s_assign.asked_kind, error);
         s_assign.asked_kind = 0;
     }

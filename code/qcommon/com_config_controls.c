@@ -7,7 +7,7 @@
 static void control_command(void *context, const Com_Command *command)
 {
     Com_Context *common = context;
-    N64cControlSettings work;
+    IN_ControlSettings work;
     char why[128], line[COM_COMMAND_TEXT];
     IN_ControlsGet(&work);
     if (!IN_ControlsApplyCommand(&work, (int)command->argc, command->argv, why, sizeof why) ||

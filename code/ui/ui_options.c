@@ -24,7 +24,7 @@
 #include "ui/mwui_transition.h"
 #include "ui/ui_scene.h"
 #include "../input/in_controls.h"
-#include "core/n64c_ranges.h"
+#include "input/in_ranges.h"
 #include "ui_options_rows.h"
 #include "../qcommon/pack_mods.h"
 #include "../qcommon/com_json.h"
@@ -1241,7 +1241,7 @@ static int row_at(const OptPage *page, const OptLook *look, int node_id)
 }
 
 enum { RES_LEFT, RES_CURRENT, RES_RIGHT, RES_CHOICES };
-enum { BRIGHTNESS_MAX = N64C_RANGE_PERCENT_MAX };
+enum { BRIGHTNESS_MAX = IN_RANGE_PERCENT_MAX };
 
 /* A slider row is either the host's brightness (a percent, asked of the host) or a bar of the game's own state: one that
  * names its own maximum and its read and write, and is changed directly and live. */
@@ -1442,9 +1442,9 @@ static void pak_follow(const OptRow *row, OptLive *live, int i)
     const MwuiPak pak = row->what;
     if (live->asked == i) {
         const int answer = boot_pak_answer();
-        if (answer == N64C_ASK_PENDING) return;
+        if (answer == IN_ASK_PENDING) return;
         live->asked = -1;
-        if (answer == N64C_ASK_REFUSED)
+        if (answer == IN_ASK_REFUSED)
             fprintf(stderr, "boot-options: %s Cannot save Pak setting\n", row->caption);
         list_show(row, live, i, NULL);
         return;
@@ -2281,9 +2281,9 @@ static void bindings_frame(OptLive *live)
         }
     } else if (s_bindings.asking) {
         int answer = In_NativeBindingMenuAnswer(error, sizeof error);
-        if (answer != N64C_ASK_PENDING) {
+        if (answer != IN_ASK_PENDING) {
             s_bindings.asking = 0;
-            if (answer == N64C_ASK_REFUSED) bindings_error(error);
+            if (answer == IN_ASK_REFUSED) bindings_error(error);
         }
     } else {
         int row = bindings_focus_row(live);
@@ -2481,8 +2481,8 @@ static int options_leave_step(OptLeave *leave, int settling, const char *name)
     unsigned take;
     if (leave->ending) {
         const int answer = In_ConfigAnswer();
-        if (answer == N64C_ASK_PENDING) return LEAVE_WAIT;
-        if (answer == N64C_ASK_REFUSED) fprintf(stderr, "boot-options: %s could not save settings.json\n", name);
+        if (answer == IN_ASK_PENDING) return LEAVE_WAIT;
+        if (answer == IN_ASK_REFUSED) fprintf(stderr, "boot-options: %s could not save settings.json\n", name);
         options_session_ended(leave->ending);
         leave->ending = 0;
         if (!Com_JsonFlush()) fprintf(stderr, "boot-options: %s left with a settings.json save that failed\n", name);
@@ -2708,15 +2708,15 @@ static void list_follow(const OptPage *page, OptLive *live, int i)
     }
     if (live->asked == i) {
         answer = options_answer(error, sizeof error);
-        if (answer != N64C_ASK_PENDING) live->asked = -1;
+        if (answer != IN_ASK_PENDING) live->asked = -1;
     }
     options_now(&now);
-    if (answer == N64C_ASK_REFUSED) {
+    if (answer == IN_ASK_REFUSED) {
         fprintf(stderr, "boot-options: page %s row %s refused: %s\n", page->name, row->caption, error);
         list_show(row, live, i, &now);
         return;
     }
-    if (answer == N64C_ASK_PENDING) return;
+    if (answer == IN_ASK_PENDING) return;
     if (row->kind == ROW_RESOLUTION) {
         const int windowed = now.display.fullscreen == WIN_WINDOWED;
         if (answer == ASK_APPLIED || windowed != (live->shown[i] == RES_CURRENT) ||
@@ -2763,9 +2763,9 @@ static void slider_follow(const OptPage *page, OptLive *live, int row)
     int answer = ASK_NONE;
     if (live->asked == row) {
         answer = options_answer(error, sizeof error);
-        if (answer != N64C_ASK_PENDING) live->asked = -1;
+        if (answer != IN_ASK_PENDING) live->asked = -1;
     }
-    if (answer == N64C_ASK_REFUSED)
+    if (answer == IN_ASK_REFUSED)
         fprintf(stderr, "boot-options: page %s row %s refused: %s\n", page->name, page->rows[row].caption, error);
     if (slider_direct(&page->rows[row])) {
         const int level = slider_clamp(&page->rows[row], page->rows[row].level_read());
@@ -2774,11 +2774,11 @@ static void slider_follow(const OptPage *page, OptLive *live, int row)
     }
     options_now(&now);
     const int level = slider_level_of(&page->rows[row], &now);
-    if (answer == N64C_ASK_REFUSED) {
+    if (answer == IN_ASK_REFUSED) {
         slider_show(page, live, row, level);
         return;
     }
-    if (answer == N64C_ASK_PENDING) return;
+    if (answer == IN_ASK_PENDING) return;
     if (level != live->slider_level[row]) slider_show(page, live, row, level);
 }
 
@@ -3154,9 +3154,9 @@ static int bindings_hook_settling(void)
     char error[sizeof s_bindings.status];
     if (!s_bindings.asking) return 0;
     const int answer = In_NativeBindingMenuAnswer(error, sizeof error);
-    if (answer == N64C_ASK_PENDING) return 1;
+    if (answer == IN_ASK_PENDING) return 1;
     s_bindings.asking = 0;
-    if (answer == N64C_ASK_REFUSED) fprintf(stderr, "boot-options: page bindings refused: %s\n", error);
+    if (answer == IN_ASK_REFUSED) fprintf(stderr, "boot-options: page bindings refused: %s\n", error);
     return 0;
 }
 

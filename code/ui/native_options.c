@@ -3562,17 +3562,17 @@ int NativeOptions_HostPointer(float x, float y, int action)
     MwuiInput input;
     switch (action) {
     case POINTER_HOVER: input = MWUI_IN_POINTER_MOVE; break;
-    case N64C_POINTER_CONFIRM: input = MWUI_IN_POINTER_PRESS; break;
+    case POINTER_CONFIRM: input = MWUI_IN_POINTER_PRESS; break;
     case POINTER_BACK: input = MWUI_IN_BACK; break;
-    case N64C_POINTER_WHEEL_UP:
-    case N64C_POINTER_STEP_UP: input = MWUI_IN_UP; break;
+    case POINTER_WHEEL_UP:
+    case POINTER_STEP_UP: input = MWUI_IN_UP; break;
     case POINTER_WHEEL_DOWN:
     case POINTER_STEP_DOWN: input = MWUI_IN_DOWN; break;
-    case N64C_POINTER_STEP_LEFT: input = MWUI_IN_LEFT; break;
+    case POINTER_STEP_LEFT: input = MWUI_IN_LEFT; break;
     case POINTER_STEP_RIGHT: input = MWUI_IN_RIGHT; break;
-    case N64C_POINTER_PRESS:
+    case POINTER_PRESS:
     case POINTER_DRAG:
-    case N64C_POINTER_RELEASE: /* a bar's press, drag and release: a confirmation has none */
+    case POINTER_RELEASE: /* a bar's press, drag and release: a confirmation has none */
         if (!question) host_slide(owner_page, live, action, wx, wy);
         return 1;
     default: return 1;
@@ -3815,7 +3815,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
     s_bindings.hover_row = s_bindings.hover_col = -1;
     if (s_bindings.capturing || s_bindings.asking || live->closing || !bindings_has_device()) return 0;
     int on_clear = 0;
-    const int col = (action == POINTER_HOVER || action == N64C_POINTER_CONFIRM)
+    const int col = (action == POINTER_HOVER || action == POINTER_CONFIRM)
         ? bindings_cell_at(index, (int)(across * (float)s_bindings.row_w), &on_clear) : -1;
     if (col >= 0) {
         s_bindings.hover_row = index;
@@ -3823,7 +3823,7 @@ static int bindings_pointer_cell(OptLive *live, int row, float across, int actio
         s_bindings.slot = col;
         s_bindings.action = s_bindings.actions[index];
     }
-    if (col >= 0 && action == N64C_POINTER_CONFIRM && on_clear) {
+    if (col >= 0 && action == POINTER_CONFIRM && on_clear) {
         bindings_error("");
         bindings_ask_slot(N64C_CONTROL_CLEAR, s_bindings.cell_slot[index][col], 0, 0, (NativeBind){0});
         bindings_draw(live);
@@ -3978,7 +3978,7 @@ int NativeOptions_PointerClick(int owner, int row, float across)
     const OptPage *page = page_of(owner);
     if ((row == SECTION_ROW || (page && page->hooks && page->hooks->edge_arrows && page->hooks->edge_arrows(row))) &&
         NativeOptions_PointerValueRow(owner, row)) {
-        if (across < 0.4f) return N64C_POINTER_STEP_LEFT;
+        if (across < 0.4f) return POINTER_STEP_LEFT;
         return POINTER_STEP_RIGHT;
     }
     return menu_pointer_value_click(across);

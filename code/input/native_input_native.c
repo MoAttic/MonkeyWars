@@ -487,7 +487,7 @@ void native_input_ed_send_page_pointer(enum PointerPage page, MenuPointer pointe
 
 static enum PointerPage menu_pointer_page(void)
 {
-    return menu_is_open() ? N64C_POINTER_OPTIONS : POINTER_GAME;
+    return menu_is_open() ? POINTER_OPTIONS : POINTER_GAME;
 }
 
 static int pointer_action(int code)
@@ -556,7 +556,7 @@ static int menu_pointer_event(const SDL_Event *event)
             if (!event->wheel.x || page != POINTER_GAME) return 1;
             const int right = (event->wheel.x > 0) != (event->wheel.direction == SDL_MOUSEWHEEL_FLIPPED);
             pointer = (MenuPointer){event->wheel.mouse_x, event->wheel.mouse_y,
-                right ? POINTER_STEP_RIGHT : N64C_POINTER_STEP_LEFT};
+                right ? POINTER_STEP_RIGHT : POINTER_STEP_LEFT};
             steps = native_input_wheel_steps(event->wheel.x);
             break;
         }
@@ -565,11 +565,11 @@ static int menu_pointer_event(const SDL_Event *event)
         const int action = pointer_action(positive ? NATIVE_MOUSE_WHEEL_UP : NATIVE_MOUSE_WHEEL_DOWN);
         enum PointerAction direction;
         switch (action) {
-        case NATIVE_ACT_MENU_UP: direction = N64C_POINTER_WHEEL_UP; break;
+        case NATIVE_ACT_MENU_UP: direction = POINTER_WHEEL_UP; break;
         case NATIVE_ACT_MENU_DOWN: direction = POINTER_WHEEL_DOWN; break;
-        case NATIVE_ACT_MENU_LEFT: direction = N64C_POINTER_STEP_LEFT; break;
+        case NATIVE_ACT_MENU_LEFT: direction = POINTER_STEP_LEFT; break;
         case NATIVE_ACT_MENU_RIGHT: direction = POINTER_STEP_RIGHT; break;
-        case NATIVE_ACT_MENU_CONFIRM: direction = N64C_POINTER_CONFIRM; steps = 1; break;
+        case NATIVE_ACT_MENU_CONFIRM: direction = POINTER_CONFIRM; steps = 1; break;
         case NATIVE_ACT_MENU_BACK: direction = POINTER_BACK; steps = 1; break;
         default: return 0;
         }
@@ -598,7 +598,7 @@ static int menu_pointer_event(const SDL_Event *event)
          * only a pointer resting on one makes this a slider's gesture: every other press waits for its release. */
         menu_gesture.slide = page == POINTER_GAME && menu_pointer_slider_hovered();
         if (menu_gesture.slide) {
-            pointer.action = N64C_POINTER_PRESS;
+            pointer.action = POINTER_PRESS;
             native_input_send_menu_pointer(page, pointer, epoch, width, height, 1);
         }
         return 1;
@@ -630,14 +630,14 @@ static int menu_pointer_event(const SDL_Event *event)
         steps = native_input_wheel_steps(delta);
         menu_gesture.step += (delta > 0 ? 1 : -1) * steps * size;
         pointer = (MenuPointer){menu_gesture.x, menu_gesture.y,
-            horizontal ? (delta > 0 ? POINTER_STEP_RIGHT : N64C_POINTER_STEP_LEFT) :
-                         (delta > 0 ? POINTER_STEP_DOWN : N64C_POINTER_STEP_UP)};
+            horizontal ? (delta > 0 ? POINTER_STEP_RIGHT : POINTER_STEP_LEFT) :
+                         (delta > 0 ? POINTER_STEP_DOWN : POINTER_STEP_UP)};
     }
     if (up) {
         if (!menu_gesture.active) return 1;
         menu_gesture.active = 0;
         if (menu_gesture.slide) {
-            const MenuPointer release = {pointer.x, pointer.y, N64C_POINTER_RELEASE};
+            const MenuPointer release = {pointer.x, pointer.y, POINTER_RELEASE};
             menu_gesture.slide = 0;
             native_input_send_menu_pointer(page, release, epoch, width, height, 1);
             return 1;
@@ -645,9 +645,9 @@ static int menu_pointer_event(const SDL_Event *event)
         if (menu_gesture.drag_axis || fabsf(pointer.x - menu_gesture.x) >= step_width ||
             fabsf(pointer.y - menu_gesture.y) >= step_height)
             return 1;
-        pointer = (MenuPointer){menu_gesture.x, menu_gesture.y, N64C_POINTER_CONFIRM};
+        pointer = (MenuPointer){menu_gesture.x, menu_gesture.y, POINTER_CONFIRM};
     }
-    if (pointer.action == N64C_POINTER_CONFIRM || pointer.action == POINTER_BACK) {
+    if (pointer.action == POINTER_CONFIRM || pointer.action == POINTER_BACK) {
         const Uint64 timestamp = event->common.timestamp ? event->common.timestamp : SDL_GetTicksNS();
         const Uint64 device =
             event->type == SDL_EVENT_MOUSE_WHEEL ? (Uint64)event->wheel.which : (Uint64)event->button.which;

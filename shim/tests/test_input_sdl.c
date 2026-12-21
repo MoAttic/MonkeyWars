@@ -3227,7 +3227,7 @@ static void guest_menu_single_activation(void)
     pointer_motion(x + 3, y + 2);
     pointer_motion(x - 3, y - 2);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x + 2, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
     menu_pointer_dispatch(pointer.action, 0, 0, 0, guest_focus, guest_route, NULL);
     CHECK(guest_presses == 1 && guest_releases == 1 && guest_event == MENU_CONFIRM);
     CHECK(!menu_pointer_take(&pointer));
@@ -3309,13 +3309,13 @@ static void menu_arrangement_gestures(void)
         int wheel, drag;
     } arrangements[] = {
         {3, {46, 90, 195, 12}, POINTER_LIST, MENU_UP, MENU_DOWN},
-        {20002, {48, 105, 189, 12}, N64C_POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
-        {21, {93, 58, 180, 12}, N64C_POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
+        {20002, {48, 105, 189, 12}, POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
+        {21, {93, 58, 180, 12}, POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
         {26, {92, 116, 100, 12}, POINTER_VERTICAL, MENU_UP, MENU_DOWN},
         {7, {160, 78, 27, 30}, POINTER_VERTICAL, MENU_UP, MENU_DOWN},
         {20, {164, 23, 21, 31}, POINTER_VERTICAL, MENU_UP, MENU_DOWN},
         {22, {108, 91, 165, 12}, POINTER_LIST, MENU_UP, MENU_DOWN},
-        {23, {100, 43, 78, 88}, N64C_POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
+        {23, {100, 43, 78, 88}, POINTER_HORIZONTAL, MENU_RIGHT, MENU_RIGHT},
     };
     const MenuRect guest = {0, 0, 284, 222};
     const struct { int width, height, dpi; } display[] = {{1280, 720, 1}, {960, 720, 2}};
@@ -3352,26 +3352,26 @@ static void menu_arrangement_gestures(void)
             CHECK(!menu_pointer_hit(box.x, box.y + box.height, box, guest, &across));
 
             pointer_click(SDL_BUTTON_LEFT, x, y);
-            CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+            CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
             CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height, box, guest, &across));
             guest_row = -1;
             guest_presses = guest_releases = 0;
             menu_pointer_dispatch(pointer.action, 4, guest_row, axis, guest_focus, guest_route, NULL);
             CHECK(guest_row == 4 && guest_event == MENU_CONFIRM && guest_presses == 1 && guest_releases == 1);
             guest_focus_changes = 0;
-            menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, guest_row, POINTER_LIST,
+            menu_pointer_dispatch(POINTER_CONFIRM, -1, guest_row, POINTER_LIST,
                                        guest_focus, guest_route, NULL);
             CHECK(guest_row == 4 && guest_focus_changes == 0 && guest_event == MENU_CONFIRM &&
                   guest_presses == 2 && guest_releases == 2);
             guest_presses = guest_releases = 1;
 
-            if (axis == N64C_POINTER_HORIZONTAL) {
+            if (axis == POINTER_HORIZONTAL) {
                 const float clicks[] = {0.1f, 0.5f, 0.9f};
                 for (size_t c = 0; c < sizeof clicks / sizeof *clicks; ++c) {
                     const float click_x = left + (box.x + box.width * clicks[c]) *
                         picture_width / guest.width;
                     pointer_click(SDL_BUTTON_LEFT, click_x, y);
-                    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+                    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
                     CHECK(menu_pointer_hit(pointer.x * guest.width, pointer.y * guest.height,
                                                 box, guest, &across));
                     const enum PointerAction step = menu_pointer_value_click(across);
@@ -3383,8 +3383,8 @@ static void menu_arrangement_gestures(void)
             CHECK(menu_pointer_take(&pointer));
             CHECK(menu_pointer_direction(pointer.action, axis) == arrangements[i].wheel);
             pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-            pointer_motion(x + (axis == N64C_POINTER_HORIZONTAL ? picture_width * 0.03f : 0),
-                           y + (axis != N64C_POINTER_HORIZONTAL ? window_height * 0.03f : 0));
+            pointer_motion(x + (axis == POINTER_HORIZONTAL ? picture_width * 0.03f : 0),
+                           y + (axis != POINTER_HORIZONTAL ? window_height * 0.03f : 0));
             pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x, y);
             CHECK(menu_pointer_take(&pointer));
             CHECK(menu_pointer_direction(pointer.action, axis) == arrangements[i].drag);
@@ -3485,7 +3485,7 @@ static void title_any_button(void)
     pointer_motion(x, y);
     CHECK(menu_pointer_take(&pointer));
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
     menu_context_with_owner(MENU_MAIN, 3, 20001, 2);
     menu_pointer_target(3, &submenu, 0);
@@ -3493,7 +3493,7 @@ static void title_any_button(void)
     CHECK(!menu_pointer_take(&pointer));
     check_neutral(sample());
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
     CHECK(!menu_pointer_take(&pointer));
     native_input_stop();
 }
@@ -3717,7 +3717,7 @@ static void shim_menu_pointer(void)
         else if (++columns > longest) longest = columns;
     }
     const int cell_width = 16;
-    menu_pointer_view(N64C_POINTER_OPTIONS, (MenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, RASTER_PICTURE);
+    menu_pointer_view(POINTER_OPTIONS, (MenuRect){200, 100, (longest + 2) * cell_width, lines * 20}, 1600, 900, RASTER_PICTURE);
     const int scale_line = 2 + menu_position(N64C_ROW_SCALE);
     const float scale_y = 100 + (scale_line + 0.5f) * 20;
     pointer_motion(500, scale_y);
@@ -4814,7 +4814,7 @@ static void rapid_mouse_clicks(void)
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, 800, 300);
     check_neutral(sample()); /* Mouse is physically up: stale drag and mouse_down clear. */
     pointer_click(SDL_BUTTON_LEFT, 800, 300);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM);
 
     menu_context(0, -1);
     native_input_stop();
@@ -4838,17 +4838,17 @@ static void menu_slider_gesture(void)
 
     menu_pointer_slider_hover(0);
     pointer_click(SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM && !menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM && !menu_pointer_take(&pointer));
 
     menu_pointer_slider_hover(1);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_BUTTON_LEFT, x, y);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_PRESS);
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_PRESS);
     pointer_motion(x + 200, y + 300); /* far past the bar, up or down */
     CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_DRAG && pointer.x > 0.5f);
     pointer_motion(x - 200, y - 300);
     CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_DRAG && pointer.x < 0.5f);
     pointer_button(SDL_EVENT_MOUSE_BUTTON_UP, SDL_BUTTON_LEFT, x - 200, y - 300);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_RELEASE && !menu_pointer_take(&pointer));
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_RELEASE && !menu_pointer_take(&pointer));
     menu_pointer_slider_hover(0);
     menu_context(0, -1);
     native_input_stop();
@@ -4885,7 +4885,7 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     CHECK(menu_pointer_armed() && menu_pointer_take(&pointer) && pointer.action == POINTER_HOVER);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
-    CHECK(menu_pointer_take(&pointer) && pointer.action == N64C_POINTER_CONFIRM &&
+    CHECK(menu_pointer_take(&pointer) && pointer.action == POINTER_CONFIRM &&
           fabsf(pointer.x - 0.5f) < 1e-5f && fabsf(pointer.y - 0.5f) < 1e-5f && !menu_pointer_take(&pointer));
 
     /* A button held when the window loses focus is released elsewhere: that gesture must not swallow the clicks after it. */
@@ -4898,7 +4898,7 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
     bool confirmed = false;
-    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == N64C_POINTER_CONFIRM;
+    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == POINTER_CONFIRM;
     CHECK(confirmed);
 
     /* The same through the app being sent to the background. */
@@ -4910,7 +4910,7 @@ static void menu_click_survives_lost_focus(void)
     pointer_motion(960, 540);
     pointer_click(SDL_BUTTON_LEFT, 960, 540);
     confirmed = false;
-    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == N64C_POINTER_CONFIRM;
+    while (menu_pointer_take(&pointer)) confirmed |= pointer.action == POINTER_CONFIRM;
     CHECK(confirmed);
 
     window_width = old_width;

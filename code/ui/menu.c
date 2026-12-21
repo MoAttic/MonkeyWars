@@ -291,8 +291,8 @@ int menu_pointer_delta(enum PointerAction action)
 {
     const int step = menu_ed_pointer_step_delta(action);
     if (step) return step;
-    if (action == N64C_POINTER_WHEEL_UP || action == POINTER_STEP_RIGHT) return 1;
-    if (action == POINTER_WHEEL_DOWN || action == N64C_POINTER_STEP_LEFT) return -1;
+    if (action == POINTER_WHEEL_UP || action == POINTER_STEP_RIGHT) return 1;
+    if (action == POINTER_WHEEL_DOWN || action == POINTER_STEP_LEFT) return -1;
     return 0;
 }
 
@@ -399,7 +399,7 @@ int menu_pointer_accepts(MenuPointer pointer)
     if (!menu_pointer_armed()) return 0;
     /* A held slider follows the cursor past the menu's edge and is let go wherever the button comes up. */
     return pointer.action == POINTER_HOVER || pointer.action == POINTER_DRAG ||
-           pointer.action == N64C_POINTER_RELEASE || menu_pointer_inside(pointer);
+           pointer.action == POINTER_RELEASE || menu_pointer_inside(pointer);
 }
 
 int menu_pointer_submit(MenuPointer pointer, unsigned epoch)
@@ -433,7 +433,7 @@ int menu_pointer_take(MenuPointer *pointer)
         *pointer = pointer_queue[pointer_head];
         pointer_head = (pointer_head + 1) % POINTER_QUEUE_CAPACITY;
         --pointer_count;
-        if (pointer->action == N64C_POINTER_CONFIRM || pointer->action == POINTER_BACK) {
+        if (pointer->action == POINTER_CONFIRM || pointer->action == POINTER_BACK) {
             const unsigned last = (pointer_head + pointer_count + POINTER_QUEUE_CAPACITY - 1) % POINTER_QUEUE_CAPACITY;
             const int moved = menu_ed_keeps_hover_after_click() && pointer_count &&
                               pointer_queue[last].action == POINTER_HOVER;
@@ -571,13 +571,13 @@ void menu_pointer_options(MenuPointer pointer)
         } else if (row >= 0) {
             const int value = pointer_option_widget[row].left.width > 0;
             const int delta = menu_pointer_delta(pointer.action);
-            const int wheel = pointer.action == N64C_POINTER_WHEEL_UP || pointer.action == POINTER_WHEEL_DOWN;
+            const int wheel = pointer.action == POINTER_WHEEL_UP || pointer.action == POINTER_WHEEL_DOWN;
             if ((!delta || value) && selected != row) {
                 quit_armed = 0;
                 selected = row;
                 repeat_count = 0;
             }
-            if (pointer.action == N64C_POINTER_CONFIRM) {
+            if (pointer.action == POINTER_CONFIRM) {
                 if (in_cells(pointer_option_widget[row].left, cell_x, cell_y)) press(PAD_LEFT);
                 else if (in_cells(pointer_option_widget[row].right, cell_x, cell_y)) press(PAD_RIGHT);
                 else press(PAD_A);

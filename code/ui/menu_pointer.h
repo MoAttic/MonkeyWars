@@ -8,19 +8,19 @@ extern "C" {
 
 enum PointerAction {
     POINTER_HOVER,
-    N64C_POINTER_CONFIRM,
+    POINTER_CONFIRM,
     POINTER_BACK,
-    N64C_POINTER_WHEEL_UP,
+    POINTER_WHEEL_UP,
     POINTER_WHEEL_DOWN,
-    N64C_POINTER_STEP_LEFT,
+    POINTER_STEP_LEFT,
     POINTER_STEP_RIGHT,
-    N64C_POINTER_STEP_UP,
+    POINTER_STEP_UP,
     POINTER_STEP_DOWN,
     /* A held left button on a menu slider: PRESS where it went down, DRAG at every move until RELEASE. They carry the
      * pointer's own position, so a drag follows the cursor even when it leaves the bar. */
-    N64C_POINTER_PRESS,
+    POINTER_PRESS,
     POINTER_DRAG,
-    N64C_POINTER_RELEASE,
+    POINTER_RELEASE,
 };
 
 typedef struct {
@@ -29,7 +29,7 @@ typedef struct {
 } MenuPointer;
 
 typedef struct { float x, y, width, height; } MenuRect;
-enum PointerPage { POINTER_GAME, N64C_POINTER_OPTIONS, POINTER_PAGES };
+enum PointerPage { POINTER_GAME, POINTER_OPTIONS, POINTER_PAGES };
 
 /* What the rectangle of a page is the picture of. The renderer knows which raster it presented. A pause tab presents a
  * frontend raster, and the pause picture then stays where the live pause frame was drawn. */
@@ -92,7 +92,7 @@ enum MwuiMenuEvent {
 };
 typedef void (*PointerFocus)(int row);
 typedef void (*PointerRoute)(void *target, int event, int pressed);
-enum PointerAxis { POINTER_LIST, N64C_POINTER_HORIZONTAL, POINTER_VERTICAL };
+enum PointerAxis { POINTER_LIST, POINTER_HORIZONTAL, POINTER_VERTICAL };
 /* Both rectangles are in draw coordinates. The clip never changes the position within the widget. */
 int menu_pointer_hit(float x, float y, MenuRect widget, MenuRect clip, float *across);
 enum PointerAction menu_pointer_value_click(float across);

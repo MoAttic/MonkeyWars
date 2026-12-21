@@ -690,7 +690,7 @@ static void pointer_queue_transitions(void)
 {
     start(0);
     const int first = 0, second = 1;
-    const MenuPointer confirm = {0.5f, 0.5f, N64C_POINTER_CONFIRM};
+    const MenuPointer confirm = {0.5f, 0.5f, POINTER_CONFIRM};
     const MenuPointer back = {0, 0, POINTER_BACK};
     const MenuPointer drag = {0.5f, 0.5f, POINTER_STEP_RIGHT};
     MenuPointer received;
@@ -700,7 +700,7 @@ static void pointer_queue_transitions(void)
     Test_Check(menu_pointer_submit(confirm, epoch), "the first confirm is queued");
     Test_Check(menu_pointer_submit(confirm, epoch) && menu_pointer_submit(drag, epoch),
                "later arrivals can be waiting at dispatch");
-    Test_Check(menu_pointer_take(&received) && received.action == N64C_POINTER_CONFIRM,
+    Test_Check(menu_pointer_take(&received) && received.action == POINTER_CONFIRM,
                "the first confirm reaches the screen");
     Test_Check(!menu_pointer_take(&received) && !menu_pointer_submit(confirm, epoch),
                "dispatch clears queued events and invalidates an unfinished gesture");
@@ -825,7 +825,7 @@ static void hover_after_activation(void)
 {
     start(0);
     const int page = 0, next_page = 1;
-    const MenuPointer confirm = {0.5f, 0.4f, N64C_POINTER_CONFIRM};
+    const MenuPointer confirm = {0.5f, 0.4f, POINTER_CONFIRM};
     const MenuPointer old_hover = {0.5f, 0.55f, POINTER_HOVER};
     const MenuPointer new_hover = {0.5f, 0.65f, POINTER_HOVER};
     MenuPointer received;
@@ -834,7 +834,7 @@ static void hover_after_activation(void)
     unsigned epoch = menu_pointer_epoch();
     Test_Check(menu_pointer_submit(confirm, epoch) && menu_pointer_submit(old_hover, epoch) &&
                menu_pointer_submit(new_hover, epoch), "a click and subsequent movement can arrive together");
-    Test_Check(menu_pointer_take(&received) && received.action == N64C_POINTER_CONFIRM, "dispatch keeps the click first");
+    Test_Check(menu_pointer_take(&received) && received.action == POINTER_CONFIRM, "dispatch keeps the click first");
     Test_Check(menu_pointer_take(&received) && received.action == POINTER_HOVER && received.y == new_hover.y,
                "the current page receives the latest hover after a click");
     epoch = menu_pointer_epoch();
@@ -865,7 +865,7 @@ static void pause_tab_pointer_frame(void)
         menu_pointer_view(POINTER_GAME, (MenuRect){0}, width, height, RASTER_PICTURE);
         menu_pointer_view(POINTER_GAME, displays[i].tab, width, height, N64C_RASTER_FRONTEND);
         const MenuPointer click = {
-            pause.x + pause.width * 183 / 284, pause.y + pause.height * 110 / 222, N64C_POINTER_CONFIRM
+            pause.x + pause.width * 183 / 284, pause.y + pause.height * 110 / 222, POINTER_CONFIRM
         };
         MenuPointer mapped = menu_pointer_map(POINTER_GAME, click, width, height);
         float across;
@@ -907,7 +907,7 @@ static void pause_root_zoom_pointer(void)
         menu_pointer_view(POINTER_GAME, surface, width, height, RASTER_PICTURE);
         /* A widget the game put at 0.40 across and 0.60 down shows at the centre plus 1.75 times its offset. */
         MenuPointer click = {width * (0.5f + (0.40f - 0.5f) * 1.75f), height * (0.5f + (0.60f - 0.5f) * 1.75f),
-                                 N64C_POINTER_CONFIRM};
+                                 POINTER_CONFIRM};
         MenuPointer mapped = menu_pointer_map(POINTER_GAME, click, width, height);
         Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f) && menu_pointer_inside(mapped),
                    "A zoomed pause root maps a click back to the widget the game placed");
@@ -939,7 +939,7 @@ static void pause_root_zoom_pointer(void)
             menu_pointer_zoom(1.75f);
             menu_pointer_view(POINTER_GAME, surface, width, height, RASTER_PICTURE);
             click = (MenuPointer){width * (0.5f + (0.40f - 0.5f) * 1.75f),
-                                      height * (0.5f + (0.60f - 0.5f) * 1.75f), N64C_POINTER_CONFIRM};
+                                      height * (0.5f + (0.60f - 0.5f) * 1.75f), POINTER_CONFIRM};
             mapped = menu_pointer_map(POINTER_GAME, click, width, height);
             Test_Check(near_to(mapped.x, 0.40f) && near_to(mapped.y, 0.60f) && menu_pointer_inside(mapped),
                        "Zoomed pause confirmation maps pointer clicks back to widget coordinates");
@@ -955,9 +955,9 @@ static void pak_wide_pointer_bounds(void)
     menu_pointer_motion();
     const float wide_extend = mwui_pak_extend(4.0f / 3.0f);
     const float margin = wide_extend / PAK_FRAME_W;
-    const MenuPointer left_pillar = {-margin * 0.5f, 0.25f, N64C_POINTER_CONFIRM};
-    const MenuPointer right_pillar = {1.0f + margin * 0.5f, 0.25f, N64C_POINTER_CONFIRM};
-    const MenuPointer past_left = {-margin - 0.05f, 0.25f, N64C_POINTER_CONFIRM};
+    const MenuPointer left_pillar = {-margin * 0.5f, 0.25f, POINTER_CONFIRM};
+    const MenuPointer right_pillar = {1.0f + margin * 0.5f, 0.25f, POINTER_CONFIRM};
+    const MenuPointer past_left = {-margin - 0.05f, 0.25f, POINTER_CONFIRM};
 
     Test_Check(menu_pointer_pak_extend_get() == 0.0f, "pak extend starts at zero");
     Test_Check(!menu_pointer_inside(left_pillar) && !menu_pointer_accepts(left_pillar),
@@ -1030,12 +1030,12 @@ static void pointer_bounds_and_visibility(void)
 {
     start(0);
     const int page = 0;
-    const MenuPointer inside = {0.5f, 0.5f, N64C_POINTER_CONFIRM};
-    const MenuPointer edge = {0, 0.999f, N64C_POINTER_CONFIRM};
-    const MenuPointer outside[] = {{1.5f, 0.5f, N64C_POINTER_CONFIRM}, {-0.1f, 0.5f, N64C_POINTER_CONFIRM},
-                                       {0.5f, 1.0f, N64C_POINTER_CONFIRM}, {0.5f, -0.2f, N64C_POINTER_CONFIRM},
-                                       {2.0f, 2.0f, POINTER_BACK}, {0.5f, 1.5f, N64C_POINTER_WHEEL_UP},
-                                       {-1, -1, N64C_POINTER_CONFIRM}, {1.1f, 0.5f, POINTER_STEP_RIGHT}};
+    const MenuPointer inside = {0.5f, 0.5f, POINTER_CONFIRM};
+    const MenuPointer edge = {0, 0.999f, POINTER_CONFIRM};
+    const MenuPointer outside[] = {{1.5f, 0.5f, POINTER_CONFIRM}, {-0.1f, 0.5f, POINTER_CONFIRM},
+                                       {0.5f, 1.0f, POINTER_CONFIRM}, {0.5f, -0.2f, POINTER_CONFIRM},
+                                       {2.0f, 2.0f, POINTER_BACK}, {0.5f, 1.5f, POINTER_WHEEL_UP},
+                                       {-1, -1, POINTER_CONFIRM}, {1.1f, 0.5f, POINTER_STEP_RIGHT}};
     MenuPointer received;
     menu_context(MENU_MAIN, 2);
     menu_pointer_target(2, &page, 0);
@@ -1048,7 +1048,7 @@ static void pointer_bounds_and_visibility(void)
                "hover tracking is not a click and stays allowed");
     epoch = menu_pointer_epoch();
     Test_Check(menu_pointer_submit(inside, epoch) && menu_pointer_take(&received) &&
-               received.action == N64C_POINTER_CONFIRM, "a click inside the bounds activates while the cursor is visible");
+               received.action == POINTER_CONFIRM, "a click inside the bounds activates while the cursor is visible");
     epoch = menu_pointer_epoch();
     Test_Check(menu_pointer_submit(edge, epoch) && menu_pointer_take(&received), "the menu's own edge is inside");
     epoch = menu_pointer_epoch();

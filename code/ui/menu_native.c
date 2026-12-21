@@ -825,12 +825,12 @@ int menu_pointer_slide_level(float x, float track_x, float track_w, int max)
 int menu_pointer_direction(enum PointerAction action, enum PointerAxis axis)
 {
     switch (action) {
-    case N64C_POINTER_STEP_LEFT: return N64C_MENU_LEFT;
+    case POINTER_STEP_LEFT: return N64C_MENU_LEFT;
     case POINTER_STEP_RIGHT: return MENU_RIGHT;
-    case N64C_POINTER_STEP_UP: return axis == N64C_POINTER_HORIZONTAL ? 0 : MENU_UP;
-    case POINTER_STEP_DOWN: return axis == N64C_POINTER_HORIZONTAL ? 0 : MENU_DOWN;
-    case N64C_POINTER_WHEEL_UP: return axis == N64C_POINTER_HORIZONTAL ? MENU_RIGHT : MENU_UP;
-    case POINTER_WHEEL_DOWN: return axis == N64C_POINTER_HORIZONTAL ? N64C_MENU_LEFT : MENU_DOWN;
+    case POINTER_STEP_UP: return axis == POINTER_HORIZONTAL ? 0 : MENU_UP;
+    case POINTER_STEP_DOWN: return axis == POINTER_HORIZONTAL ? 0 : MENU_DOWN;
+    case POINTER_WHEEL_UP: return axis == POINTER_HORIZONTAL ? MENU_RIGHT : MENU_UP;
+    case POINTER_WHEEL_DOWN: return axis == POINTER_HORIZONTAL ? N64C_MENU_LEFT : MENU_DOWN;
     default: return 0;
     }
 }
@@ -841,13 +841,13 @@ void menu_pointer_dispatch(enum PointerAction action, int hit, int focused, enum
     int event;
     if (action == POINTER_BACK) event = MENU_BACK;
     else {
-        if (hit < 0 && action == N64C_POINTER_CONFIRM && focused >= 0) hit = focused;
+        if (hit < 0 && action == POINTER_CONFIRM && focused >= 0) hit = focused;
         if (hit < 0) return;
         event = menu_pointer_direction(action, axis);
-        if (hit != focused && (action == POINTER_HOVER || action == N64C_POINTER_CONFIRM ||
+        if (hit != focused && (action == POINTER_HOVER || action == POINTER_CONFIRM ||
                                (event && (axis != POINTER_LIST || focused < 0))))
             focus(hit);
-        if (action == N64C_POINTER_CONFIRM) event = MENU_CONFIRM;
+        if (action == POINTER_CONFIRM) event = MENU_CONFIRM;
         if (!event) return;
     }
     route(target, event, 1);
@@ -856,7 +856,7 @@ void menu_pointer_dispatch(enum PointerAction action, int hit, int focused, enum
 
 int menu_ed_pointer_step_delta(enum PointerAction action)
 {
-    if (action == N64C_POINTER_STEP_UP) return 1;
+    if (action == POINTER_STEP_UP) return 1;
     if (action == POINTER_STEP_DOWN) return -1;
     return 0;
 }

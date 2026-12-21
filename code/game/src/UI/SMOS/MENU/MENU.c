@@ -471,7 +471,7 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
     if (!shown || overlay->locked[0]) return;
 
     if (pointerRole == POINTER_CHARACTER_VARIANT) {
-        if (action != N64C_POINTER_CONFIRM && !menu_pointer_delta(action)) return;
+        if (action != POINTER_CONFIRM && !menu_pointer_delta(action)) return;
         if (player->kind < 0) return;
         if (pointerSlot >= 0) {
             const SlotSelectionLayout *layout = &g_characterSelectionMenuEntries[0];
@@ -511,7 +511,7 @@ static void character_pointer(MenuPointerTarget *target, enum PointerAction acti
     }
     if (!card) return;
     if (shown != card) SmpOverlay_ShowSlotNode(overlay, 0, (void *)card);
-    if (action == N64C_POINTER_CONFIRM) {
+    if (action == POINTER_CONFIRM) {
         if (shown != card && card->id == CHARACTER_EMPTY_SLOT) Menu_RandomizeCharacterPreview(0);
         pointer_press(target, MENU_CONFIRM);
     }
@@ -527,11 +527,11 @@ static void equipment_pointer(MenuPointerTarget *target, enum PointerAction acti
     if ((player->mode == 0 && pointerSlot != 5) ||
         (player->mode == 1 && pointerSlot >= 3 && pointerSlot != 5)) return;
     if (player->selection != pointerSlot) Equip_SelectEquipmentColumn(0, pointerSlot);
-    if (action == N64C_POINTER_CONFIRM) {
+    if (action == POINTER_CONFIRM) {
         pointer_press(target, pointerSlot == 5 ? MENU_CONFIRM :
                       (pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT));
     } else {
-        const s32 direction = menu_pointer_direction(action, N64C_POINTER_HORIZONTAL);
+        const s32 direction = menu_pointer_direction(action, POINTER_HORIZONTAL);
         if (direction) pointer_press(target, direction);
     }
 }
@@ -549,13 +549,13 @@ static void overlay_pointer(MenuPointerTarget *target, enum PointerAction action
         SmpOverlay_ShowSlotNode(overlay, 0, (void *)pointerHit);
         if (pointerOwner == CONTROLLER_PAK) Frontend_PakPointerRefresh();
     }
-    if (action == N64C_POINTER_CONFIRM) pointer_press(target, MENU_CONFIRM);
+    if (action == POINTER_CONFIRM) pointer_press(target, MENU_CONFIRM);
 }
 
 static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
 {
     const s32 direction = menu_pointer_direction(action, POINTER_VERTICAL);
-    if (action == N64C_POINTER_STEP_UP || action == POINTER_STEP_DOWN) {
+    if (action == POINTER_STEP_UP || action == POINTER_STEP_DOWN) {
         pointer_press(target, direction);
         return;
     }
@@ -563,7 +563,7 @@ static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
     if (action == POINTER_HOVER) return;
     if (pointerRole == POINTER_BOT_RANK || NativeOptions_IsTabBotParent(Menu_GetPreviousScreenOwner(0))) {
         pointer_shortcut(target, 0);
-    } else if (action == N64C_POINTER_CONFIRM) {
+    } else if (action == POINTER_CONFIRM) {
         pointer_press(target, pointerHitX < 0.5f ? N64C_MENU_LEFT : MENU_RIGHT);
     } else {
         pointer_press(target, menu_pointer_delta(action) > 0 ? MENU_RIGHT : N64C_MENU_LEFT);
@@ -576,9 +576,9 @@ static void bot_pointer(MenuPointerTarget *target, enum PointerAction action)
  * follows on release. */
 static void slide_pointer(MenuPointerTarget *target, enum PointerAction action, s32 focused)
 {
-    if (action == N64C_POINTER_RELEASE) {
+    if (action == POINTER_RELEASE) {
         scrubRow = -1;
-    } else if (action == N64C_POINTER_PRESS) {
+    } else if (action == POINTER_PRESS) {
         Element *hit = pointerRole == POINTER_FOCUS ? FindMenuElement(pointerHitId) : 0;
         scrubRow = -1;
         if (!hit || hit != pointerHit || (hit->flags & 0x100) || pointerHitWidth <= 0.0f) return;
@@ -611,14 +611,14 @@ static void finish_pointer(MenuPointerTarget *target)
             (under && under == pointerHit && !(under->flags & 0x100) &&
              NativeOptions_PointerSliderRow(screen->owner, under->id)));
     }
-    if (action == N64C_POINTER_PRESS || action == POINTER_DRAG || action == N64C_POINTER_RELEASE) {
+    if (action == POINTER_PRESS || action == POINTER_DRAG || action == POINTER_RELEASE) {
         /* Never a list's, a card's or a cell's: those read these as the step they last knew. */
-        if (menu_pointer_armed() || action == N64C_POINTER_RELEASE) slide_pointer(target, action, focused);
+        if (menu_pointer_armed() || action == POINTER_RELEASE) slide_pointer(target, action, focused);
     } else if (!menu_pointer_armed()) {
         /* A hidden cursor never activates anything. */
     } else if (action == POINTER_BACK) {
         if (menu_pointer_inside(menuPointer)) pointer_press(target, MENU_BACK);
-    } else if (screen->owner == MATCH_TRANSITION && action == N64C_POINTER_CONFIRM &&
+    } else if (screen->owner == MATCH_TRANSITION && action == POINTER_CONFIRM &&
                menu_pointer_inside(menuPointer)) {
         pointer_press(target, MENU_CONFIRM);
     } else if (pointerRole >= POINTER_CHARACTER_CARD && pointerRole <= POINTER_CHARACTER_VARIANT) {
@@ -626,7 +626,7 @@ static void finish_pointer(MenuPointerTarget *target)
     } else if (pointerRole == POINTER_EQUIPMENT) {
         equipment_pointer(target, action);
     } else if (pointerRole == POINTER_EQUIPMENT_DEFAULT) {
-        if (action == N64C_POINTER_CONFIRM) pointer_shortcut(target, 0);
+        if (action == POINTER_CONFIRM) pointer_shortcut(target, 0);
     } else if (pointerRole == POINTER_OVERLAY) {
         overlay_pointer(target, action);
     } else if (pointerRole == POINTER_BOT || pointerRole == POINTER_BOT_RANK) {
@@ -639,7 +639,7 @@ static void finish_pointer(MenuPointerTarget *target)
             s32 accept = 1;
             if (pointerRole == POINTER_ARENA) accept = Frontend_ArenaPointerSelect(pointerSlot);
             if (pointerRole == POINTER_TRIAL) accept = Frontend_TrialPointerSelect(pointerSlot);
-            if (action == N64C_POINTER_CONFIRM) {
+            if (action == POINTER_CONFIRM) {
                 if (accept > 0) pointer_press(target, MENU_CONFIRM);
                 else if (accept == 0) pointer_shortcut(target, 0);
             }
@@ -658,18 +658,18 @@ static void finish_pointer(MenuPointerTarget *target)
         if (hit && screen->owner == PLAYER_COUNT) axis = POINTER_VERTICAL;
         else if (hit && (hit->kind == MENU_KIND_SLIDER || hit->kind == MENU_KIND_LIST || hit->kind == MENU_KIND_NUMERIC ||
                          NativeOptions_PointerValueRow(screen->owner, row)))
-            axis = N64C_POINTER_HORIZONTAL;
+            axis = POINTER_HORIZONTAL;
 
-        if (hit && action == N64C_POINTER_CONFIRM && NativeOptions_PointerSlide(screen->owner, row, pointerHitX, 1))
+        if (hit && action == POINTER_CONFIRM && NativeOptions_PointerSlide(screen->owner, row, pointerHitX, 1))
             action = POINTER_HOVER; /* a click that came with no press ahead of it still jumps the bar */
-        else if (hit && (axis == N64C_POINTER_HORIZONTAL || screen->owner == PLAYER_COUNT) &&
-            action == N64C_POINTER_CONFIRM)
+        else if (hit && (axis == POINTER_HORIZONTAL || screen->owner == PLAYER_COUNT) &&
+            action == POINTER_CONFIRM)
             action = NativeOptions_PointerClick(screen->owner, row, pointerHitX);
         if (screen->owner == PLAYER_COUNT) {
-            if (action == N64C_POINTER_STEP_LEFT) action = POINTER_STEP_DOWN;
-            if (action == POINTER_STEP_RIGHT) action = N64C_POINTER_STEP_UP;
+            if (action == POINTER_STEP_LEFT) action = POINTER_STEP_DOWN;
+            if (action == POINTER_STEP_RIGHT) action = POINTER_STEP_UP;
         }
-        if (!hit && action == N64C_POINTER_CONFIRM) {
+        if (!hit && action == POINTER_CONFIRM) {
             /* A click on the menu's own empty space confirms the focused row. One outside the menu does nothing. */
             if (!menu_pointer_inside(menuPointer) || !focusEl || (focusEl->flags & 0x100)) {
                 update_pointer_target();
@@ -677,7 +677,7 @@ static void finish_pointer(MenuPointerTarget *target)
             }
             row = focused;
         } else if (!hit && menu_pointer_inside(menuPointer) &&
-                   (action == N64C_POINTER_WHEEL_UP || action == POINTER_WHEEL_DOWN))
+                   (action == POINTER_WHEEL_UP || action == POINTER_WHEEL_DOWN))
             row = focused;
         menu_pointer_dispatch(action, row, focused, axis, Menu_SetFocusedElement, route_pointer, target);
     }

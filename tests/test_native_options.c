@@ -1296,7 +1296,7 @@ static void root_tests(void)
         NativeOptions_HostPointer(0.5f, y, POINTER_HOVER);
         if (native_ui_scene_focus() == 3002) {
             switches = switch_asked = 0;
-            NativeOptions_HostPointer(0.5f, y, N64C_POINTER_CONFIRM);
+            NativeOptions_HostPointer(0.5f, y, POINTER_CONFIRM);
             hit = 1;
             check(root_live->view.state == MWUI_CLOSING || root_live->view.state == MWUI_CLOSED,
                   "a pointer press on a row is the page's A and starts closing the panel");
@@ -2019,18 +2019,18 @@ static void sound_volume_tests(void)
         check(menu_pointer_slide_level(10.0f, 10.0f, 64.0f, 100) == 0 && menu_pointer_slide_level(74.0f, 10.0f, 64.0f, 100) == 100 &&
                   menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 100) == 50 && menu_pointer_slide_level(42.0f, 10.0f, 64.0f, 255) == 128,
               "a pointer maps to the nearest level, both ends clamp");
-        check(NativeOptions_HostPointer(x1 - 0.0005f, y, N64C_POINTER_PRESS) == 1 && sound->host_level[SOUND_MUSIC] == 255,
+        check(NativeOptions_HostPointer(x1 - 0.0005f, y, POINTER_PRESS) == 1 && sound->host_level[SOUND_MUSIC] == 255,
               "a press at the 100 percent end of the Music bar jumps it to 100 percent at once");
-        NativeOptions_HostPointer(x1, y, N64C_POINTER_RELEASE);
+        NativeOptions_HostPointer(x1, y, POINTER_RELEASE);
         frame();
         check(menu_take(&now) == DO_GAME_SETTINGS && now.game.value[GAME_MUSIC_VOLUME] == 255,
               "the jump is archived by the host like any other move");
-        NativeOptions_HostPointer(x0 + 0.0005f, y, N64C_POINTER_PRESS);
+        NativeOptions_HostPointer(x0 + 0.0005f, y, POINTER_PRESS);
         check(sound->host_level[SOUND_MUSIC] == 0, "a press at the empty end jumps the Music bar to 0");
-        NativeOptions_HostPointer(x0, y, N64C_POINTER_RELEASE);
-        NativeOptions_HostPointer(x1 + 0.05f, y, N64C_POINTER_PRESS);
+        NativeOptions_HostPointer(x0, y, POINTER_RELEASE);
+        NativeOptions_HostPointer(x1 + 0.05f, y, POINTER_PRESS);
         check(sound->host_level[SOUND_MUSIC] == 0, "a press on the row but off the bar takes nothing");
-        NativeOptions_HostPointer(x1 + 0.05f, y, N64C_POINTER_RELEASE);
+        NativeOptions_HostPointer(x1 + 0.05f, y, POINTER_RELEASE);
         float output_y = 0;
         const int output = OPT_ROW_ID + SOUND_OUTPUT;
         check(!native_ui_scene_track(output, &x0, &x1) && !native_ui_scene_track(-1, &x0, &x1),
@@ -2041,7 +2041,7 @@ static void sound_volume_tests(void)
 
         /* A drag follows the pointer along and past the track, left to right and back. */
         int rising = 1, falling = 1, last = -1, saw_zero = 0, saw_full = 0;
-        NativeOptions_HostPointer(bx0 + 0.0005f, y, N64C_POINTER_PRESS);
+        NativeOptions_HostPointer(bx0 + 0.0005f, y, POINTER_PRESS);
         for (int step = -4; step <= 36; ++step) {
             NativeOptions_HostPointer(bx0 + (bx1 - bx0) * (float)step / 32.0f, y, POINTER_DRAG);
             const int level = sound->host_level[SOUND_MUSIC];
@@ -2059,7 +2059,7 @@ static void sound_volume_tests(void)
         check(rising && falling && saw_zero && saw_full && sound->host_level[SOUND_MUSIC] == 0,
               "a scrub follows the pointer both ways, reaches both ends and clamps past them");
         NativeOptions_HostPointer(bx0 + (bx1 - bx0) * 0.5f, y, POINTER_DRAG);
-        NativeOptions_HostPointer(bx0, y, N64C_POINTER_RELEASE);
+        NativeOptions_HostPointer(bx0, y, POINTER_RELEASE);
         NativeOptions_HostPointer(bx0 + (bx1 - bx0) * 0.9f, y, POINTER_DRAG); /* released: no drag follows */
         frame();
         menu_take(&now);
@@ -2959,7 +2959,7 @@ static void confirm_pointer(int row)
         const float y = (float)step / 100.0f;
         NativeOptions_HostPointer(0.5f, y, POINTER_HOVER);
         if (native_ui_scene_focus() == row) {
-            check(NativeOptions_HostPointer(0.5f, y, N64C_POINTER_CONFIRM) == 1, "the confirmation takes the press");
+            check(NativeOptions_HostPointer(0.5f, y, POINTER_CONFIRM) == 1, "the confirmation takes the press");
             return;
         }
     }
@@ -3051,7 +3051,7 @@ static void section_tests(void)
         check(!blocks, "closing frees the section archive and page");
     }
     check(NativeOptions_PointerValueRow(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW) &&
-              NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW, 0.29f) == N64C_POINTER_STEP_LEFT &&
+              NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW, 0.29f) == POINTER_STEP_LEFT &&
               NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, SECTION_ROW, 0.82f) == POINTER_STEP_RIGHT,
           "the same arrow click regions select control tabs");
 }
@@ -3145,7 +3145,7 @@ static void binding_cell_tests(int page)
 
     /* A click on Primary captures into Primary, and the countdown runs in the cell with no footer. */
     const int prim_slot = s_bindings.cell_slot[0][0];
-    binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(0, 0));
+    binding_pointer_cell(POINTER_CONFIRM, first, binding_across(0, 0));
     check(s_bindings.capturing && controls.slot == prim_slot && s_bindings.slot == 0 && binding_cell_bracketed(0, 0),
           "clicking Primary starts capture for Primary");
     for (int left = BINDING_CAPTURE_MS / 1000; left >= 1; --left) {
@@ -3178,7 +3178,7 @@ static void binding_cell_tests(int page)
 
     /* A click on Secondary captures into Secondary, where a plain right click binds the right mouse button. */
     frame();
-    binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(1, 0));
+    binding_pointer_cell(POINTER_CONFIRM, first, binding_across(1, 0));
     check(s_bindings.capturing && controls.slot == s_bindings.cell_slot[0][1] && s_bindings.slot == 1,
           "clicking Secondary starts capture for Secondary");
     controls.countdown = 4;
@@ -3200,7 +3200,7 @@ static void binding_cell_tests(int page)
     check(s_bindings.cell_slot[0][col] == right_slot, "the right button shows in a cell of the row");
     binding_pointer_cell(POINTER_HOVER, first, binding_across(col, 1));
     const int starts = controls.starts;
-    check(binding_mark_shown() && NativeOptions_PointerCell(page, first, binding_across(col, 1), N64C_POINTER_CONFIRM),
+    check(binding_mark_shown() && NativeOptions_PointerCell(page, first, binding_across(col, 1), POINTER_CONFIRM),
           "the page takes a click on the [X]");
     check(controls.starts == starts && !s_bindings.capturing && controls.edit.kind == N64C_CONTROL_CLEAR &&
               controls.edit.slot == right_slot,
@@ -3325,7 +3325,7 @@ static void binding_single_device_tests(void)
         /* Secondary of the first row: focus, capture, bind. */
         if (mouse) {
             binding_pointer_cell(POINTER_HOVER, first, binding_across(1, 0));
-            binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(1, 0));
+            binding_pointer_cell(POINTER_CONFIRM, first, binding_across(1, 0));
         } else {
             binding_navigation(NULL, EVENT_DOWN, 1);
             binding_input(focused, EVENT_RIGHT);
@@ -3346,7 +3346,7 @@ static void binding_single_device_tests(void)
         /* Primary of the same row: focus and clear. */
         if (mouse) {
             binding_pointer_cell(POINTER_HOVER, first, binding_across(0, 1));
-            binding_pointer_cell(N64C_POINTER_CONFIRM, first, binding_across(0, 1));
+            binding_pointer_cell(POINTER_CONFIRM, first, binding_across(0, 1));
         } else {
             binding_input(focused, EVENT_LEFT);
             controls.clear = true; /* Delete on a keyboard, Pad X on a gamepad */
@@ -3360,7 +3360,7 @@ static void binding_single_device_tests(void)
 
         /* RESET DEFAULTS and its YES. */
         if (mouse) {
-            binding_pointer(N64C_POINTER_CONFIRM, reset);
+            binding_pointer(POINTER_CONFIRM, reset);
         } else {
             for (int step = 0; step < BIND_VISIBLE + 2 && focused != reset; ++step) binding_navigation(NULL, EVENT_DOWN, 1);
             binding_input(focused, EVENT_ACCEPT);
@@ -3554,7 +3554,7 @@ static void binding_tests(void)
               on_page(BIND_SECOND_ID)->scale_x == 1.0f,
           "bindings text keeps horizontal scale 1.0");
     check(NativeOptions_PointerValueRow(page, category) &&
-              NativeOptions_PointerClick(page, category, 0.29f) == N64C_POINTER_STEP_LEFT &&
+              NativeOptions_PointerClick(page, category, 0.29f) == POINTER_STEP_LEFT &&
               NativeOptions_PointerClick(page, category, 0.82f) == POINTER_STEP_RIGHT,
           "category < > selector supports pointer left and right arrow clicks");
 
@@ -3573,7 +3573,7 @@ static void binding_tests(void)
     check(s_bindings.slot == 1 && on_page(BIND_SECONDARY_HEADING)->alpha == 255 &&
               on_page(BIND_PRIMARY_HEADING)->alpha == 180,
           "action left and right choose primary or secondary column");
-    binding_pointer(N64C_POINTER_CONFIRM, first);
+    binding_pointer(POINTER_CONFIRM, first);
     check(controls.player == 0 && controls.action == NATIVE_ACT_STICK_UP &&
               NativeOptions_PointerFocusLocked(page), "click captures the selected player and secondary slot");
     binding_input(first, EVENT_BACK);
@@ -3616,7 +3616,7 @@ static void binding_tests(void)
           "clear shortcut erases the focused kbm slot");
 
     /* Without any INPUT selector, capturing a mouse button on a KBM cell binds mouse directly and replaces cleanly. */
-    binding_pointer(N64C_POINTER_CONFIRM, first);
+    binding_pointer(POINTER_CONFIRM, first);
     controls.result = (NativeBind){NATIVE_BIND_MOUSE_BUTTON, 0, 5};
     controls.polling = 1;
     frame();
@@ -5620,7 +5620,7 @@ static void click_accept_wrap_tests(void)
               NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.50f) == POINTER_STEP_RIGHT &&
               NativeOptions_PointerClick(OPT_PAGE_VIDEO, OPT_ROW_ID + 0, 0.90f) == POINTER_STEP_RIGHT,
           "clicking left, middle, or right of a value row increments");
-    check(NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.25f) == N64C_POINTER_STEP_LEFT &&
+    check(NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.25f) == POINTER_STEP_LEFT &&
               NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.50f) == POINTER_STEP_RIGHT &&
               NativeOptions_PointerClick(OPT_PAGE_VIDEO, SECTION_ROW, 0.85f) == POINTER_STEP_RIGHT,
           "section header left arrow steps left while middle and right step right");
@@ -5748,7 +5748,7 @@ static void click_accept_wrap_tests(void)
 
         /* Device selector cycles on A and pointer left/right. */
         check(NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_DEVICE_ROW, 0.20f) ==
-                  N64C_POINTER_STEP_LEFT &&
+                  POINTER_STEP_LEFT &&
               NativeOptions_PointerClick(OPT_PAGE_CONTROL_SETTINGS, OPT_ROW_ID + CONFIGURE_DEVICE_ROW, 0.80f) ==
                   POINTER_STEP_RIGHT,
               "configure device selector left arrow steps left and right arrow steps right");
@@ -6149,7 +6149,7 @@ static void main_menu_hover_and_click_tests(void)
     open_page(OPT_PAGE_ROOT);
     focused = OPT_ROW_ID; /* VIDEO OPTIONS is visually highlighted */
     switches = switch_asked = returns = 0;
-    menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, focused, POINTER_LIST,
+    menu_pointer_dispatch(POINTER_CONFIRM, -1, focused, POINTER_LIST,
                                binding_pointer_focus, binding_navigation, NULL);
     fade.mode = FADE_CLOSED;
     frame();
@@ -6163,7 +6163,7 @@ static void main_menu_hover_and_click_tests(void)
     focused = OPT_ROW_ID; /* first video list row */
     OptList *mode_list = s_live[page_of(OPT_PAGE_VIDEO) - k_pages].lists[0];
     const int before = mode_list ? SmpButton_GetListSelection(mode_list) : -1;
-    menu_pointer_dispatch(N64C_POINTER_CONFIRM, -1, focused, POINTER_LIST,
+    menu_pointer_dispatch(POINTER_CONFIRM, -1, focused, POINTER_LIST,
                                binding_pointer_focus, binding_navigation, NULL);
     const int after = mode_list ? SmpButton_GetListSelection(mode_list) : -1;
     check(focused == OPT_ROW_ID && mode_list && after == (before + 1) % mode_list->count,

@@ -645,7 +645,7 @@ void Persist_ClearFirstBinding(void)
     const float across = ((float)(s_bindings.prim_x + s_bindings.cell_w - 1) + 0.5f) / (float)s_bindings.row_w;
     menu_pointer_motion();
     NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, POINTER_HOVER);
-    NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, N64C_POINTER_CONFIRM);
+    NativeOptions_PointerCell(OPT_PAGE_BINDINGS, OPT_ROW_ID + BIND_FIRST, across, POINTER_CONFIRM);
 }
 int Persist_BindingResetRow(void) { return BIND_RESET; }
 NativeBind Persist_FirstBinding(void)

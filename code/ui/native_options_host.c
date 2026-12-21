@@ -360,12 +360,12 @@ static int slide_level(float x, float x0, float x1, int max)
 static void host_slide(const OptPage *page, OptLive *live, int action, float wx, float wy)
 {
     static int s_drag; /* the id of the bar being dragged, 0 for none */
-    if (action == N64C_POINTER_RELEASE) {
+    if (action == POINTER_RELEASE) {
         s_drag = 0;
         return;
     }
     if (live->closing) return;
-    if (action == N64C_POINTER_PRESS) {
+    if (action == POINTER_PRESS) {
         s_drag = 0;
         const int id = native_ui_scene_hit_at(wx, wy);
         const int i = id ? row_at(page, live->look, id) : -1;

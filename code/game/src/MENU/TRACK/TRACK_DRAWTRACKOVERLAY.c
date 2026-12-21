@@ -19,9 +19,9 @@
 
 extern void SetN64_DrawColorRectangle(void *,u8 *,s32,s32,s32,s32);
 static inline u32 toUnsigned(f32 v,f32 limit) {
-    extern u32 n64c_f32_to_u32(f32);
+    extern u32 R_F32ToU32(f32);
     (void)limit;
-    return n64c_f32_to_u32(v);
+    return R_F32ToU32(v);
 }
 static inline f32 unsignedWidth(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayWidthUnsignedBias; return (f32)d; }
 static inline f32 unsignedHeight(u32 v) { f64 d=(s32)v; if((s32)v<0)d+=g_trackOverlayHeightUnsignedBias; return (f32)d; }

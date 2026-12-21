@@ -44,8 +44,8 @@ void Encoded_DrawTextEntryCursor(void *menu, MenuLocalizedTextItemView *item, vo
         alpha = style->alpha * (style->fade * (128.0f));
         OnScreen_SetupFillMode();
         {
-            extern u32 n64c_f32_to_u32(f32);
-            bits = n64c_f32_to_u32(alpha);
+            extern u32 R_F32ToU32(f32);
+            bits = R_F32ToU32(alpha);
             OnScreen_DrawBevelBox(x, item->y, (f32)x + width, item->y + 2, 0, 0, 0xFF, 0xFF, 0xFF, (u8)bits);
         }
     }

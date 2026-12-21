@@ -8,7 +8,7 @@
 #include "../core/n64c_memory.h"
 #include "../../code/debug/dbg_tas.h"
 #include "../../code/debug/dbg_diag.h"
-#include "../core/n64c_gu.h"
+#include "../../code/renderer/r_math.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -502,7 +502,7 @@ static void advanced_video_test(void)
     n64c_advanced_video_commit(&video);
     n64c_brightness_commit(75);
     float fovy=75.0f;
-    CHECK(current_samples==4 && current_brightness==75 && n64c_gu_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
+    CHECK(current_samples==4 && current_brightness==75 && R_Lens_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
     /* Software renderers default MSAA off at boot even when a saved config requests a supported level. */
     software_now=1;
     video.value[UI_MSAA]=4;
@@ -510,7 +510,7 @@ static void advanced_video_test(void)
     CHECK(video.value[UI_MSAA]==0 && current_samples==0);
     software_now=0;
     n64c_boot_frame_close();
-    CHECK(!n64c_gu_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
+    CHECK(!R_Lens_gameplay_fovy(0.0f,3.0f,&fovy) && fovy==100.0f);
 }
 /* Presentation and display: what the window realized is what is reported; unlock and cap take effect at the frame
  * boundary (never inside an open picture group); vsync and unlock never touch the guest's retrace count. */

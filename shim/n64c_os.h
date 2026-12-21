@@ -170,7 +170,7 @@ u32 osVirtualToPhysical(void *p);
 /* Native extension for the TLB probe: physical address or UINT32_MAX if unmapped. */
 u32 n64c_probe_tlb(const void *pointer);
 /* Packed 4x4 signed 16.16 matrix, in host word order (64 bytes). */
-void guMtxIdent(void *matrix);
+void R_MtxIdent(void *matrix);
 /* The display: retraces and the buffer handoff (sys_display.c) */
 #include "vi_rate.h" /* OS_VI_GUEST_HZ: the guest clock's retraces per guest second */
 #define OS_VI_NTSC_HZ_NUM 60000u /* 60000/1001 retraces per second */

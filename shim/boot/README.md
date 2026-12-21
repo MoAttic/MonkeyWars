@@ -25,7 +25,7 @@ from the shim's implemented API and caller signatures, with no SDK header
 content. The audio calls land in the decomp audio library, built as original
 units (code/game/src/LIBAUDIO), not in the shim. They describe the original 32-bit calling boundary: a game keeps
 its own records and passes pointers or one-word handles. Native shim units
-continue to include `n64c_os.h` and `n64c_gu.h`; the two C type
+continue to include `n64c_os.h` and `r_math.h`; the two C type
 models belong in separate translation units. Ports resolve guest names through
 their explicit shim binding ledger. Unsupported calls still fail through the
 existing boot policy, rather than importing SDK implementations.

@@ -11,7 +11,7 @@ osGetTime osGetTime sdk/libultra/os/gettime.c:10-20 __osDisableInt, osGetCount -
 osSetIntMask osSetIntMask ROM 0xC2E60 (us-rev1 0x802C2260): mfc0 SR, __OSGlobalIntMask 0x800D9288, MI_INTR_MASK 0xA430000C via __osRcpImTable 0x800CCCC0, returns the old mask
 __osGetCurrFaultedThread osGetCurrFaultedThread us-rev1 0x802BFE60 returns __osFaultedThread, which the exception handler (System_ExceptionEntryUsRev1 asm at 0x802C1328) sets to the faulting thread before stopping it, while __osRunningThread (0x800D92A0) is __osRunningThread; its only caller, the pager SCHED/8023A284_15.CPP:190, reads the thread's cause (+0x120) and badvaddr (+0x124) after OS_EVENT_FAULT (SCHED/8023A284_11.CPP:90)
 osUnmapTLB osUnmapTLB pinned us-rev1 0x802B24C0: invalidate both pages at the requested TLB index (public osMapTLB family contract)
-guMtxIdent guMtxIdent ROM 0xBC850 (us-rev1 0x802BBC50): writes a 4x4 identity then packs the 16.16 integer/fraction halves; original main uses it for g_skyEffectProjectionMatrix
+R_MtxIdent R_MtxIdent ROM 0xBC850 (us-rev1 0x802BBC50): writes a 4x4 identity then packs the 16.16 integer/fraction halves; original main uses it for g_skyEffectProjectionMatrix
 System_TranslateTlbVirtualAddress n64c_probe_tlb ROM 0xC2D70 (us-rev1 0x802C2170): TLB probe with page selection/valid test, returns physical address or -1; native extension uses owned mappings only
 Libc_FormatString n64c_sprintf include/SDK/AUDIO/802BD1A8_19.H:5 variadic buffer/format API; RENDER/80291054_9.CPP:99 startup formatting; host ISO C sprintf contract
 Sched_GetInterruptQueueAddress osScGetCmdQ src/ENGINE/SCHED/SCHED_SENDSCHEDULERTASK.c:5-8 clients post tasks and the command message to the queue at scheduler offset 0x40
@@ -35,16 +35,16 @@ osPfsDeleteFile IN_PakDeleteFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:205
 osPfsAllocateFile osPfsAllocateFile src/MENU/PAK/NOTE/NOTE_CREATEANDWRITENOTE.c:197 (handle, company, game code, name, ext, size, file index out)
 osPfsFindFile IN_PakFindFile sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:104 (handle, company, game code, name, ext, file index out) directory scan
 osPfsRepairId IN_PfsCheckId src/MENU/PAK/NOTE/NOTE_READNOTEDATA.c:178 reads page 1, verifies/repairs the id block and loads the layout into the handle; sdk/libultra/pfs/ospfsrepairid/ospfsrepairid.CPP:28
-Math_Cosf n64c_cosf src/sdk/lib_802BB630/802BB630.CPP:22-60 cos of a float, zero beyond 2^28; called as cot = cos/sin in 802BBEC0.CPP:48,100
-Gu_Sinf n64c_sinf src/sdk/lib_802BB630/802BC200.CPP:13-50 sin of a float, zero beyond 2^28; divisor of the cotangent in 802BBEC0.CPP:48,100
-Gu_Sqrtf n64c_sqrtf src/sdk/lib_802BB630/802BC380.CPP:4-6 returns the square root of its argument; normalises the axes in 802BB740.CPP:19-33
-guLookAtF guLookAtF src/sdk/lib_802BB630/802BB740.CPP:46-96 identity, look axis scaled by -1/length (ROM 0xCD6C8 = -1.0), right = up x look, up = look x right, eye dot axis in row 3
-func_802B6670_de guLookAt src/sdk/lib_802BB630/802BB740.CPP:11-40 same algebra as guLookAtF, result converted with guMtxF2L
-guMtxIdentF guMtxIdentF src/sdk/lib_802BB630/802BBC50.CPP:76-102 float 4x4 diagonal 1.0, others 0 (used by guLookAtF/guPerspectiveF)
-guMtxF2L guMtxF2L src/sdk/lib_802BB630/802BBC50.CPP:104-142 element*65536 truncated, integer halves in words 0..7, fractions in words 8..15
-func_802B6D54_de guMtxL2F src/sdk/lib_802BB630/802BBC50.CPP:144-176 inverse of guMtxF2L: halves recombined, scaled by 1/65536
-guPerspectiveF guPerspectiveF src/sdk/lib_802BB630/802BBEC0.CPP:76-125 cot(fovy*pi/360), mf[2][3] = -1, persp norm u16 from 131072/(near+far)
-guPerspective guPerspective src/sdk/lib_802BB630/802BBEC0.CPP:31-74 same projection converted with guMtxF2L
+Math_Cosf R_Cosf src/sdk/lib_802BB630/802BB630.CPP:22-60 cos of a float, zero beyond 2^28; called as cot = cos/sin in 802BBEC0.CPP:48,100
+Gu_Sinf R_Sinf src/sdk/lib_802BB630/802BC200.CPP:13-50 sin of a float, zero beyond 2^28; divisor of the cotangent in 802BBEC0.CPP:48,100
+Gu_Sqrtf R_Sqrtf src/sdk/lib_802BB630/802BC380.CPP:4-6 returns the square root of its argument; normalises the axes in 802BB740.CPP:19-33
+R_LookAtF R_LookAtF src/sdk/lib_802BB630/802BB740.CPP:46-96 identity, look axis scaled by -1/length (ROM 0xCD6C8 = -1.0), right = up x look, up = look x right, eye dot axis in row 3
+func_802B6670_de R_LookAt src/sdk/lib_802BB630/802BB740.CPP:11-40 same algebra as R_LookAtF, result converted with R_MtxF2L
+R_MtxIdentF R_MtxIdentF src/sdk/lib_802BB630/802BBC50.CPP:76-102 float 4x4 diagonal 1.0, others 0 (used by R_LookAtF/R_PerspectiveF)
+R_MtxF2L R_MtxF2L src/sdk/lib_802BB630/802BBC50.CPP:104-142 element*65536 truncated, integer halves in words 0..7, fractions in words 8..15
+func_802B6D54_de R_MtxL2F src/sdk/lib_802BB630/802BBC50.CPP:144-176 inverse of R_MtxF2L: halves recombined, scaled by 1/65536
+R_PerspectiveF R_PerspectiveF src/sdk/lib_802BB630/802BBEC0.CPP:76-125 cot(fovy*pi/360), mf[2][3] = -1, persp norm u16 from 131072/(near+far)
+R_Perspective R_Perspective src/sdk/lib_802BB630/802BBEC0.CPP:31-74 same projection converted with R_MtxF2L
 osVirtualToPhysical osVirtualToPhysical sdk/libultra/os/osyieldthread.CPP:11-19 KSEG0/KSEG1 masked with 0x1FFFFFFF, other addresses through the TLB probe System_TranslateTlbVirtualAddress
 func_802BA310_de Boot_DisplayCurrent sdk/libultra/io/vigetcurrframebuf.c:12-16 buffer field of the current VI context __osViCurr read under interrupt disable (the next context is __osViNext, 802BA5F0_24.CPP:14-21)
 Libultra_SetDebugLinkCallback n64c_dev_handler_set src/ENGINE/SETN64.c:152 and sdk/libultra/libultra_exchangedebuglinkwords.CPP:1097-1099 store a handler in g_debugLinkCallbackAddress that 802AE260_7.CPP:45-46 calls only after the development-cartridge handshake port answers

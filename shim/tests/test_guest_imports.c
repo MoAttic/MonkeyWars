@@ -36,7 +36,7 @@ int main(void)
     CHECK(osRecvMesg(&queue, &received, 0) == 0 && received == &first);
     CHECK(osRecvMesg(&queue, &received, 0) == 0 && received == &second);
     CHECK(queue.validCount == 0);
-    guMtxIdentF((unsigned char *)matrix);
+    R_MtxIdentF((unsigned char *)matrix);
     for (row = 0; row < 4; ++row)
         for (column = 0; column < 4; ++column)
             CHECK(matrix[row][column] == (row == column ? 1.0f : 0.0f));

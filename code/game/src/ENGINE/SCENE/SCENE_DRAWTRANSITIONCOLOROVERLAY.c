@@ -284,8 +284,8 @@ void Scene_DrawTransitionColorOverlay(Shared_World *world) {
             alpha = (world->selectionTimer * g_transitionAlphaScaleTable[1]) /
                     entry->value;
             {
-                extern u32 n64c_f32_to_u32(f32);
-                converted = (s32)n64c_f32_to_u32(alpha);
+                extern u32 R_F32ToU32(f32);
+                converted = (s32)R_F32ToU32(alpha);
             }
             color[3] = converted;
 #if __SIZEOF_POINTER__ > 4

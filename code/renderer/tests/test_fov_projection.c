@@ -4,8 +4,8 @@
  * and the player layouts (1P, 2P either way, 3P, 4P).
  *
  * The model mirrors the camera's lens path in code/game/src/CAMERA/CAMERA/CAMERA.c step for step: the cartridge's nominal
- * degrees give a vertical tangent, the port retargets the lens (n64c_gu_gameplay_fovy, n64c_gu_apply_camera_fov), the
- * projection is built by guPerspectiveF, and the fast3d layer compresses clip x by 1/k (Hor+) or opens clip y by ky (Vert+)
+ * degrees give a vertical tangent, the port retargets the lens (R_Lens_gameplay_fovy, R_Lens_apply_camera_fov), the
+ * projection is built by R_PerspectiveF, and the fast3d layer compresses clip x by 1/k (Hor+) or opens clip y by ky (Vert+)
  * for the window. What this locks:
  *   - the setting is the vertical angle and stays put as the window widens (Hor+): the horizontal angle across the window is
  *     2 atan(tan(vertical / 2) * window aspect), the Quake 3 relation, and a narrow window keeps the horizontal angle (Vert+)
@@ -15,7 +15,7 @@
  *   - ORIGINAL leaves the cartridge's lens and culling untouched
  *   - the projection aspect is the cartridge's whatever the setting, so a split screen panel is distorted exactly as much
  *     as the cartridge's and no more. */
-#include "../core/n64c_gu.h"
+#include "../r_math.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,7 +27,7 @@ static const double game_aspect = 1.333333;
 static const f32 far_plane = 7168.0f;
 
 typedef struct {
-    f32 fovy, aspect;         /* what guPerspectiveF is given */
+    f32 fovy, aspect;         /* what R_PerspectiveF is given */
     f32 vertical, horizontal; /* the slopes the culling frustum starts from */
     double vtan, htan;        /* tangent of the half angle the projection draws, vertical and horizontal */
     int custom;
@@ -36,10 +36,10 @@ typedef struct {
 /* The camera's lens for a field of view setting (0 is ORIGINAL), zoom blend and camera effect stretch. */
 static Lens camera_lens(int setting, f32 zoom_blend, f32 zoom_fov, f32 stretch_x, f32 stretch_y)
 {
-    n64c_gu_set_fov(setting);
+    R_Lens_set_fov(setting);
     const f32 nominal = zoom_blend != 0.0f ? zoom_blend * (zoom_fov - 75.0f) + 75.0f : 75.0f;
     const f32 radians = nominal * 0.017453294f;
-    const f32 base_horizontal = n64c_sinf(radians) / n64c_cosf(radians) * 1.2792794f;
+    const f32 base_horizontal = R_Sinf(radians) / R_Cosf(radians) * 1.2792794f;
     f32 vertical = base_horizontal / 1.333333f;
     const f32 neutral = vertical;
     vertical /= stretch_y;
@@ -48,15 +48,15 @@ static Lens camera_lens(int setting, f32 zoom_blend, f32 zoom_fov, f32 stretch_x
     lens.fovy = atanf(vertical) * 57.295776f;
     lens.aspect = horizontal / vertical;
     f32 requested;
-    lens.custom = n64c_gu_gameplay_fovy(zoom_blend, zoom_fov, &requested);
-    if (lens.custom) lens.fovy = n64c_gu_apply_camera_fov(requested, neutral, &vertical, &horizontal);
+    lens.custom = R_Lens_gameplay_fovy(zoom_blend, zoom_fov, &requested);
+    if (lens.custom) lens.fovy = R_Lens_apply_camera_fov(requested, neutral, &vertical, &horizontal);
     lens.vertical = vertical;
     lens.horizontal = horizontal;
     f32 matrix[4][4];
-    guPerspectiveF(matrix, NULL, lens.fovy, lens.aspect, 16.0f, far_plane, 1.0f);
+    R_PerspectiveF(matrix, NULL, lens.fovy, lens.aspect, 16.0f, far_plane, 1.0f);
     lens.vtan = 1.0 / matrix[1][1];
     lens.htan = 1.0 / matrix[0][0];
-    n64c_gu_set_fov(0);
+    R_Lens_set_fov(0);
     return lens;
 }
 
@@ -152,19 +152,19 @@ static void gameplay_fovy_is_bounded(void)
 {
     const f32 extremes[] = {-500.0f, 0.0f, 0.5f, 179.0f, 180.0f, 1000.0f};
     for (unsigned s = 1; s < SETTINGS; ++s) {
-        n64c_gu_set_fov(settings[s]);
+        R_Lens_set_fov(settings[s]);
         for (unsigned z = 0; z < sizeof extremes / sizeof extremes[0]; ++z)
             for (unsigned b = 0; b < BLENDS; ++b) {
                 f32 fovy = 0.0f;
-                CHECK(n64c_gu_gameplay_fovy(blends[b], extremes[z], &fovy));
+                CHECK(R_Lens_gameplay_fovy(blends[b], extremes[z], &fovy));
                 CHECK(fovy >= 1.0f && fovy <= 179.0f);
             }
     }
-    n64c_gu_set_fov(0);
+    R_Lens_set_fov(0);
 }
 
 /* The culling frustum, as camera_update_frustum_bounds builds it for a retargeted lens: the far face the cartridge culls
- * with is half the slope scaled far plane, grown by n64c_gu_cull_extents to the window's picture. */
+ * with is half the slope scaled far plane, grown by R_Lens_cull_extents to the window's picture. */
 static void culling_holds_what_the_window_shows(void)
 {
     for (unsigned s = 0; s < SETTINGS; ++s)
@@ -172,21 +172,21 @@ static void culling_holds_what_the_window_shows(void)
             for (unsigned w = 0; w < WINDOWS; ++w) {
                 const Lens lens = camera_lens(settings[s], blends[b], 30.0f, 0.9f, 0.85f);
                 const double k = window_k(windows[w].aspect), ky = window_ky(windows[w].aspect);
-                n64c_gu_set_cull_widening((f32)k);
-                n64c_gu_set_cull_heightening((f32)ky);
+                R_Lens_set_cull_widening((f32)k);
+                R_Lens_set_cull_heightening((f32)ky);
                 const double shown_x = far_plane * lens.htan * k, shown_y = far_plane * lens.vtan * ky;
                 /* The cartridge's own margin, and the worst case: nothing to start from. */
                 const f32 starts[][2] = {{far_plane * lens.horizontal * 0.5f, far_plane * lens.vertical * 0.5f}, {0.0f, 0.0f}};
                 for (unsigned t = 0; t < 2; ++t) {
                     f32 x = starts[t][0], y = starts[t][1];
-                    n64c_gu_cull_extents(far_plane, lens.fovy, lens.aspect, &x, &y);
+                    R_Lens_cull_extents(far_plane, lens.fovy, lens.aspect, &x, &y);
                     CHECK(x >= shown_x * (1.0 - 1e-4));
                     CHECK(y >= shown_y * (1.0 - 1e-4));
                     CHECK(x >= starts[t][0] && y >= starts[t][1]);
                 }
             }
-    n64c_gu_set_cull_widening(1.0f);
-    n64c_gu_set_cull_heightening(1.0f);
+    R_Lens_set_cull_widening(1.0f);
+    R_Lens_set_cull_heightening(1.0f);
 }
 
 static void original_is_untouched(void)
@@ -196,15 +196,15 @@ static void original_is_untouched(void)
     CHECK(!lens.custom);
     f32 x = far_plane * lens.horizontal * 0.5f, y = far_plane * lens.vertical * 0.5f;
     const f32 before_x = x, before_y = y;
-    CHECK(!n64c_gu_cull_extents(far_plane, lens.fovy, lens.aspect, &x, &y));
+    CHECK(!R_Lens_cull_extents(far_plane, lens.fovy, lens.aspect, &x, &y));
     CHECK(x == before_x && y == before_y);
     /* The cartridge's own margin is wider than what it draws, at 4:3. */
     CHECK(x >= far_plane * lens.htan && y >= far_plane * lens.vtan);
 
     f32 fovy = 12.5f;
-    n64c_gu_set_fov(0);
-    CHECK(!n64c_gu_gameplay_fovy(0.0f, 3.0f, &fovy) && fovy == 12.5f);
-    CHECK(!n64c_gu_gameplay_fovy(1.0f, 3.0f, &fovy) && fovy == 12.5f);
+    R_Lens_set_fov(0);
+    CHECK(!R_Lens_gameplay_fovy(0.0f, 3.0f, &fovy) && fovy == 12.5f);
+    CHECK(!R_Lens_gameplay_fovy(1.0f, 3.0f, &fovy) && fovy == 12.5f);
 }
 
 /* Player layouts: the lens takes no panel, so every layout sees the same angles. The cartridge draws a panel with its own

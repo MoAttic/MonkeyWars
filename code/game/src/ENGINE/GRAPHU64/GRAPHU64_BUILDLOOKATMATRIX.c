@@ -20,7 +20,7 @@ extern f32 g_boundedIntegrationAndEaseConstants[2];
 
 
 
-/* Builds a look-at view matrix (ultralib guLookAtF) from an eye, a target and an up vector,
+/* Builds a look-at view matrix (ultralib R_LookAtF) from an eye, a target and an up vector,
    substituting a fallback x component when the up vector is parallel to the view direction.
    Adapted from ultralib gu/lookat.c with single-precision const extern constants, the degenerate check and the 1.0 held in a temporary. */
 
@@ -545,7 +545,7 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
 {
     float one, len, xLook, yLook, zLook, xRight, yRight, zRight;
 
-    guMtxIdentF(mf);
+    R_MtxIdentF(mf);
 
     xLook = xAt - xEye;
     yLook = yAt - yEye;

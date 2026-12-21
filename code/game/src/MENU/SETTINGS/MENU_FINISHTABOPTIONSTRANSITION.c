@@ -48,7 +48,7 @@ extern f32 Gu_Sqrtf(f32);
 extern f32 Graphu64_ArcCos(f32);
 extern void Graphu64_ClampMatrixToFixedRange(f32 *);
 extern void GraphU64_PackFixedMatrix(f32 *, void *);
-extern void guPerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
+extern void R_PerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale);
 extern void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced);
 extern void *Cache_AllocateMemory(s32 size);
 extern void Preview_DrawModelPreview(ModelPreview *);
@@ -186,7 +186,7 @@ void Menu_DrawPauseBayModel(void) {
         if (!UI_Options_PauseBayRect(g_screenDrawWidth, g_screenDrawHeight, bay)) {
             return;
         }
-        guPerspectiveF(proj, 0, fovy, DESIGN_ASPECT, DESIGN_MENU_CAMERA_NEAR, DESIGN_MENU_CAMERA_FAR, 1.0f);
+        R_PerspectiveF(proj, 0, fovy, DESIGN_ASPECT, DESIGN_MENU_CAMERA_NEAR, DESIGN_MENU_CAMERA_FAR, 1.0f);
         /* Frontend camera composes with scale(-1, 1, 1): negate column 0 of the projection matrix. */
         for (i = 0; i < 4; i++) {
             proj[i][0] = -proj[i][0];

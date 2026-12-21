@@ -346,10 +346,10 @@ void Lighting_AccumulateVertexLighting(SceneLightVolume **lights, s32 lightCount
             if (mode == 2) {
                 pattern = 0;
                 {
-                    extern u32 n64c_f32_to_u32(f32);
-                    pattern += n64c_f32_to_u32(worldPosition.x) / 10;
-                    pattern += n64c_f32_to_u32(worldPosition.y) / 10;
-                    pattern += n64c_f32_to_u32(worldPosition.z) / 10;
+                    extern u32 R_F32ToU32(f32);
+                    pattern += R_F32ToU32(worldPosition.x) / 10;
+                    pattern += R_F32ToU32(worldPosition.y) / 10;
+                    pattern += R_F32ToU32(worldPosition.z) / 10;
                 }
                 pattern = pattern % 7 + 1;
                 vertex->flags = (vertex->flags & 0xFF8F) |

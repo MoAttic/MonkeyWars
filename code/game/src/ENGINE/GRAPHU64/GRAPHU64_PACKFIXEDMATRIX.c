@@ -246,13 +246,13 @@ void Graphu64_MultiplyMatrices(f32 *out, f32 *left, f32 *right)
 void GraphU64_PackFixedMatrix(f32 *src, PackedMatrixWords *dst) {
     /* Use the same bounded signed 16.16 conversion as the other host matrices.
      * The guest enables invalid-operation traps, including for float-to-int. */
-    extern void guMtxF2L(f32 [4][4], void *);
-    guMtxF2L((f32 (*)[4])src, dst);
+    extern void R_MtxF2L(f32 [4][4], void *);
+    R_MtxF2L((f32 (*)[4])src, dst);
 }
 
 void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
     /* Use bounded signed 16.16 conversion with affine column 3 fixed to (0, 0, 0, 1). */
-    extern void guMtxF2L(f32 [4][4], void *);
+    extern void R_MtxF2L(f32 [4][4], void *);
     f32 affine[4][4];
     affine[0][0] = src[0];
     affine[0][1] = src[1];
@@ -270,7 +270,7 @@ void Graphu64_ConvertMatrixToFixed(f32 *src, PackedMatrixWords *dst) {
     affine[3][1] = src[13];
     affine[3][2] = src[14];
     affine[3][3] = 1.0f;
-    guMtxF2L(affine, dst);
+    R_MtxF2L(affine, dst);
 }
 
 void Graphu64_UnpackFixedMatrix(f32 *dst, PackedMatrixWords *src) {

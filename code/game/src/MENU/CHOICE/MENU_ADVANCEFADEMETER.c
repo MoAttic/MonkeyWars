@@ -426,8 +426,8 @@ s32 Menu_AdvanceFadeMeter(struct Meter *meter, s32 step) {
 #endif
 #line 290
                 {
-                    extern u32 n64c_f32_to_u32(f32);
-                    level = (s32)n64c_f32_to_u32(value);
+                    extern u32 R_F32ToU32(f32);
+                    level = (s32)R_F32ToU32(value);
                 }
                 bar->value = level;
             } else {
@@ -453,8 +453,8 @@ s32 Menu_AdvanceFadeMeter(struct Meter *meter, s32 step) {
 #endif
 #line 306
                 {
-                    extern u32 n64c_f32_to_u32(f32);
-                    level = (s32)n64c_f32_to_u32(value);
+                    extern u32 R_F32ToU32(f32);
+                    level = (s32)R_F32ToU32(value);
                 }
                 bar->value = level;
             } else {

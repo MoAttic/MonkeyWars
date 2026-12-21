@@ -51,7 +51,7 @@ void SetN64_InitFrameRing(RenderState *state) {
 #line 45
     g_displayListCursor = 0;
 #endif
-    guMtxIdent((void *)&g_skyEffectProjectionMatrix);
+    R_MtxIdent((void *)&g_skyEffectProjectionMatrix);
     if (g_systemBootMarkerComparison) {
         Control_ResetActorSnapshot();
         Items_ResetGameOptions(&g_gameSettings);

@@ -209,7 +209,7 @@ void pack_anim_token_initial_position(void) {}
 void pack_anim_token_initial_rotation(void) {}
 void pack_anim_token_rotation(void) {}
 void pack_anim_token_translation(void) {}
-u32 n64c_f32_to_u32(f32 value) { return (u32)(s32)value; }
+u32 R_F32ToU32(f32 value) { return (u32)(s32)value; }
 s32 g_gameFrameCounter;
 f32 g_boneTwistImpulseCurve[16];
 void Graphu64_BuildAxisAngleMatrix(void) {}

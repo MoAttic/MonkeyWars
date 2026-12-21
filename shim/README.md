@@ -93,13 +93,13 @@ and [TLB management](https://ultra64.ca/files/documentation/online-manuals/man-v
 
 `n64c_vi_create_manager` uses the VI/timer service already owned by the native
 host driver after `n64c_init`; repeated calls preserve its current state.
-Its priority does not create a guest thread. `guMtxIdent` writes the documented
+Its priority does not create a guest thread. `R_MtxIdent` writes the documented
 64-byte packed identity matrix in host word order. `n64c_probe_tlb` is the native
 extension for a TLB-only lookup and returns UINT32_MAX for no mapping.
 `osVirtualToPhysical` now resolves mapped TLB aliases using that same table,
 while direct RDRAM and native host pointer handling keep their existing roles.
 Contracts: [VI manager](https://ultra64.ca/files/documentation/online-manuals/man-v5-2/allman52/n64man/os/n64c_vi_create_manager.htm),
-[identity matrix](https://ultra64.ca/files/documentation/online-manuals/man-v5-2/allman52/n64man/gu/guMtxIdent.htm).
+[identity matrix](https://ultra64.ca/files/documentation/online-manuals/man-v5-2/allman52/n64man/gu/R_MtxIdent.htm).
 
 The virtual clock moves when the host advances it (frames, idle), and a guest
 thread holding the CPU keeps the host from running. So a thread that waits on

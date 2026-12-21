@@ -317,41 +317,41 @@ static inline void quatToMtx(PoseMatrix m, CQuatern *q, CVector3 *t) {
 }
 
 static inline void packMtx(u32 *out, PoseMatrix m) {
-    extern u32 n64c_f32_to_u32(f32);
+    extern u32 R_F32ToU32(f32);
     u32 *hi = out;
     u32 *lo = out + 8;
     u32 e1;
     u32 e2;
 
-        e1 = n64c_f32_to_u32(m[0][0]);
-        e2 = n64c_f32_to_u32(m[0][1]);
+        e1 = R_F32ToU32(m[0][0]);
+        e2 = R_F32ToU32(m[0][1]);
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[0][2]);
+        e1 = R_F32ToU32(m[0][2]);
         e2 = 0;
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[1][0]);
-        e2 = n64c_f32_to_u32(m[1][1]);
+        e1 = R_F32ToU32(m[1][0]);
+        e2 = R_F32ToU32(m[1][1]);
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[1][2]);
+        e1 = R_F32ToU32(m[1][2]);
         e2 = 0;
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[2][0]);
-        e2 = n64c_f32_to_u32(m[2][1]);
+        e1 = R_F32ToU32(m[2][0]);
+        e2 = R_F32ToU32(m[2][1]);
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[2][2]);
+        e1 = R_F32ToU32(m[2][2]);
         e2 = 0;
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[3][0]);
-        e2 = n64c_f32_to_u32(m[3][1]);
+        e1 = R_F32ToU32(m[3][0]);
+        e2 = R_F32ToU32(m[3][1]);
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);
-        e1 = n64c_f32_to_u32(m[3][2]);
+        e1 = R_F32ToU32(m[3][2]);
         e2 = 65536;
         *hi++ = (e1 & 0xFFFF0000u) | (e2 >> 16);
         *lo++ = (e1 << 16) | (e2 & 0xFFFFu);

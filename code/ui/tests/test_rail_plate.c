@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The metal plate patches over the left rail (code/ui/rail_plate.c): the prompt cap in the C-UP socket, the slot 4 box
  * and outline masks, the bust scissor clamp, and the pause pages that take the Pause Bay's rails. */
-#include "test_check.h"
+#include "../../../shim/tests/test_check.h"
 #include "ui/prompt_marks.h"
 #include "ui/rail_plate.h"
 #include "ui/screens.h"

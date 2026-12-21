@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Public guMtxIdent/gSPMatrix format: the first eight words hold paired
+/* Public R_MtxIdent/gSPMatrix format: the first eight words hold paired
  * signed integer halves, the next eight paired unsigned fractional halves.
  * The float helpers are written from the documented gu contracts (matrix
  * layout, view and projection algebra) and the host libm, without an SDK implementation; sin and cos follow the
  * cartridge's own routines bit for bit (below). */
-#include "n64c_gu.h"
+#include "r_math.h"
 #include <math.h>
 #include <string.h>
 #include <stdatomic.h>
@@ -15,22 +15,22 @@ static _Atomic(float) cull_widening = 1.0f;
 static _Atomic(float) cull_heightening = 1.0f;
 
 /* Keep the exact projection scale. Rounding down can cull a visible edge. */
-void n64c_gu_set_cull_widening(f32 widening)
+void R_Lens_set_cull_widening(f32 widening)
 {
     atomic_store_explicit(&cull_widening, fmaxf(1.0f, widening), memory_order_relaxed);
 }
 
-f32 n64c_gu_cull_widening(void)
+f32 R_Lens_cull_widening(void)
 {
     return atomic_load_explicit(&cull_widening, memory_order_relaxed);
 }
 
-void n64c_gu_set_cull_heightening(f32 heightening)
+void R_Lens_set_cull_heightening(f32 heightening)
 {
     atomic_store_explicit(&cull_heightening, fmaxf(1.0f, heightening), memory_order_relaxed);
 }
 
-void n64c_gu_set_cull_window(unsigned width, unsigned height)
+void R_Lens_set_cull_window(unsigned width, unsigned height)
 {
     f32 widening = 1.0f, heightening = 1.0f;
     if (width && height) {
@@ -38,27 +38,27 @@ void n64c_gu_set_cull_window(unsigned width, unsigned height)
         if (ratio > 1.0f) widening = ratio;
         else heightening = 1.0f / ratio;
     }
-    n64c_gu_set_cull_widening(widening);
-    n64c_gu_set_cull_heightening(heightening);}
+    R_Lens_set_cull_widening(widening);
+    R_Lens_set_cull_heightening(heightening);}
 
-f32 n64c_gu_cull_heightening(void)
+f32 R_Lens_cull_heightening(void)
 {
     return atomic_load_explicit(&cull_heightening, memory_order_relaxed);
 }
 
-void n64c_gu_set_fov(int degrees)
+void R_Lens_set_fov(int degrees)
 {
     for (int i = 0; i < N64C_GU_PLAYERS; ++i)
         atomic_store_explicit(&gameplay_fov[i], degrees, memory_order_relaxed);
 }
 
-void n64c_gu_set_player_fov(int player, int degrees)
+void R_Lens_set_player_fov(int player, int degrees)
 {
     if (player < 0 || player >= N64C_GU_PLAYERS) return;
     atomic_store_explicit(&gameplay_fov[player], degrees, memory_order_relaxed);
 }
 
-int n64c_gu_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy)
+int R_Lens_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fovy)
 {
     const int slot = player >= 0 && player < N64C_GU_PLAYERS ? player : 0;
     const int degrees = atomic_load_explicit(&gameplay_fov[slot], memory_order_relaxed);
@@ -68,18 +68,18 @@ int n64c_gu_gameplay_fovy_for(int player, f32 zoom_blend, f32 zoom_fov, f32 *fov
     return 1;
 }
 
-int n64c_gu_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy)
+int R_Lens_gameplay_fovy(f32 zoom_blend, f32 zoom_fov, f32 *fovy)
 {
-    return n64c_gu_gameplay_fovy_for(0, zoom_blend, zoom_fov, fovy);
+    return R_Lens_gameplay_fovy_for(0, zoom_blend, zoom_fov, fovy);
 }
 
-/* The game passes atan(slope) to guPerspectiveF, which halves its input. */
+/* The game passes atan(slope) to R_PerspectiveF, which halves its input. */
 static f32 camera_projection_slope(f32 slope)
 {
     return slope / (sqrtf(1.0f + slope * slope) + 1.0f);
 }
 
-f32 n64c_gu_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope)
+f32 R_Lens_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_slope, f32 *horizontal_slope)
 {
     const f32 neutral = camera_projection_slope(neutral_slope);
     if (neutral <= 0.0f) return custom_fovy;
@@ -95,7 +95,7 @@ f32 n64c_gu_apply_camera_fov(f32 custom_fovy, f32 neutral_slope, f32 *vertical_s
 /* The cartridge's half angle in radians for one degree (the camera's g_cameraFrustumAngleConstants[0]). */
 #define CULL_HALF_RADIANS_PER_DEGREE 0.008726647f
 
-int n64c_gu_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *half_y)
+int R_Lens_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *half_y)
 {
     f32 x = *half_x;
     f32 y = *half_y;
@@ -103,18 +103,18 @@ int n64c_gu_cull_extents(f32 far_plane, f32 fovy, f32 aspect, f32 *half_x, f32 *
      * before roll. */
     if (fovy > 0.0f && fovy < 180.0f) {
         const f32 half = fovy * CULL_HALF_RADIANS_PER_DEGREE;
-        const f32 projected_y = far_plane * n64c_sinf(half) / n64c_cosf(half);
+        const f32 projected_y = far_plane * R_Sinf(half) / R_Cosf(half);
         const f32 projected_x = projected_y * aspect;
         if (x < projected_x) x = projected_x;
         if (y < projected_y) y = projected_y;
     }
-    x *= n64c_gu_cull_widening();
-    y *= n64c_gu_cull_heightening();
+    x *= R_Lens_cull_widening();
+    y *= R_Lens_cull_heightening();
     const int changed = x != *half_x || y != *half_y;    *half_x = x;
     *half_y = y;
     return changed;
 }
-void guMtxIdent(void *matrix)
+void R_MtxIdent(void *matrix)
 {
     const u32 identity[16] = {
         0x00010000u, 0, 0x00000001u, 0,
@@ -123,7 +123,7 @@ void guMtxIdent(void *matrix)
     };
     memcpy(matrix, identity, sizeof identity);
 }
-void guMtxIdentF(f32 mf[4][4])
+void R_MtxIdentF(f32 mf[4][4])
 {
     for (int r = 0; r < 4; r++)
         for (int c = 0; c < 4; c++) mf[r][c] = r == c ? 1.0f : 0.0f;
@@ -148,7 +148,7 @@ static s32 fixed16(f32 value)
     u32 mag = exp >= 134u ? (mant << (exp - 134u)) : (mant >> (134u - exp));
     return sign ? -(s32)mag : (s32)mag;
 }
-u32 n64c_f32_to_u32(f32 value)
+u32 R_F32ToU32(f32 value)
 {
     u32 bits;
     memcpy(&bits, &value, sizeof bits);
@@ -169,7 +169,7 @@ u32 n64c_f32_to_u32(f32 value)
     u32 mag = exp >= 150u ? (mant << (exp - 150u)) : (mant >> (150u - exp));
     return sign ? (u32)(0u - mag) : mag;
 }
-void guMtxF2L(f32 mf[4][4], void *mtx)
+void R_MtxF2L(f32 mf[4][4], void *mtx)
 {
     u32 *words = mtx;
     for (int index = 0; index < 16; index += 2) {
@@ -179,7 +179,7 @@ void guMtxF2L(f32 mf[4][4], void *mtx)
         words[index / 2 + 8] = (even << 16) | (odd & 0xFFFFu);
     }
 }
-void guMtxL2F(f32 mf[4][4], const void *mtx)
+void R_MtxL2F(f32 mf[4][4], const void *mtx)
 {
     const u32 *words = mtx;
     for (int index = 0; index < 16; index += 2) {
@@ -190,9 +190,9 @@ void guMtxL2F(f32 mf[4][4], const void *mtx)
         mf[index / 4][index % 4 + 1] = (f32)odd / 65536.0f;
     }
 }
-void guLookAtF(f32 mf[4][4], f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32 zAt, f32 xUp, f32 yUp, f32 zUp)
+void R_LookAtF(f32 mf[4][4], f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32 zAt, f32 xUp, f32 yUp, f32 zUp)
 {
-    guMtxIdentF(mf);
+    R_MtxIdentF(mf);
     /* Look axis, negated and normalised. */
     f32 xLook = xAt - xEye, yLook = yAt - yEye, zLook = zAt - zEye;
     f32 length = -1.0f / sqrtf(xLook * xLook + yLook * yLook + zLook * zLook);
@@ -217,18 +217,18 @@ void guLookAtF(f32 mf[4][4], f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32
     mf[3][2] = -(xEye * xLook + yEye * yLook + zEye * zLook);
     mf[0][3] = 0.0f; mf[1][3] = 0.0f; mf[2][3] = 0.0f; mf[3][3] = 1.0f;
 }
-void guLookAt(void *mtx, f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32 zAt, f32 xUp, f32 yUp, f32 zUp)
+void R_LookAt(void *mtx, f32 xEye, f32 yEye, f32 zEye, f32 xAt, f32 yAt, f32 zAt, f32 xUp, f32 yUp, f32 zUp)
 {
     f32 mf[4][4];
-    guLookAtF(mf, xEye, yEye, zEye, xAt, yAt, zAt, xUp, yUp, zUp);
-    guMtxF2L(mf, mtx);
+    R_LookAtF(mf, xEye, yEye, zEye, xAt, yAt, zAt, xUp, yUp, zUp);
+    R_MtxF2L(mf, mtx);
 }
-void guPerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale)
+void R_PerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale)
 {
-    guMtxIdentF(mf);
+    R_MtxIdentF(mf);
     /* The cartridge multiplies by its single-precision degrees-to-radians constant. */
     f32 angle = (fovy * 0x1.1df46ap-6f) * 0.5f;
-    f32 cot = n64c_cosf(angle) / n64c_sinf(angle);
+    f32 cot = R_Cosf(angle) / R_Sinf(angle);
     mf[0][0] = cot / aspect;
     mf[1][1] = cot;
     mf[2][2] = (near + far) / (near - far);
@@ -246,11 +246,11 @@ void guPerspectiveF(f32 mf[4][4], u16 *perspNorm, f32 fovy, f32 aspect, f32 near
         }
     }
 }
-void guPerspective(void *mtx, u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale)
+void R_Perspective(void *mtx, u16 *perspNorm, f32 fovy, f32 aspect, f32 near, f32 far, f32 scale)
 {
     f32 mf[4][4];
-    guPerspectiveF(mf, perspNorm, fovy, aspect, near, far, scale);
-    guMtxF2L(mf, mtx);
+    R_PerspectiveF(mf, perspNorm, fovy, aspect, near, far, scale);
+    R_MtxF2L(mf, mtx);
 }
 /* sin and cos as the cartridge computes them (us-rev1 0x802BC200 and 0x802BB630): a reduction by pi split in two
  * doubles and an odd degree-9 polynomial in double, with the single-precision steps sinf takes (its argument, the
@@ -272,7 +272,7 @@ static double trig_poly_tail(double xsq)
 {
     return ((trig_poly[4] * xsq + trig_poly[3]) * xsq + trig_poly[2]) * xsq + trig_poly[1];
 }
-f32 n64c_sinf(f32 x)
+f32 R_Sinf(f32 x)
 {
     u32 xpt = trig_exponent(x);
     if (xpt < 255) {
@@ -294,7 +294,7 @@ f32 n64c_sinf(f32 x)
     f32 result = x + term * poly;
     return (n & 1) ? -result : result;
 }
-f32 n64c_cosf(f32 x)
+f32 R_Cosf(f32 x)
 {
     if (trig_exponent(x) >= 310) return 0.0f;
     double dx = (double)fabsf(x);
@@ -309,4 +309,4 @@ f32 n64c_cosf(f32 x)
     f32 result = (f32)(dx + term * poly);
     return (n & 1) ? -result : result;
 }
-f32 n64c_sqrtf(f32 x) { return sqrtf(x); }
+f32 R_Sqrtf(f32 x) { return sqrtf(x); }

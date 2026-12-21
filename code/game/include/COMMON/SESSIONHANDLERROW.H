@@ -64,7 +64,7 @@ extern void *g_colorImageBuffers[];
 #endif
 extern void Sched_InitializeSchedulerThread(Panel *, s32, s32, s32, u8);
 #include "COMMON/SCHEDULER_OPERATIONS.H"
-extern void guMtxIdent(s32 *);
+extern void R_MtxIdent(s32 *);
 extern void Items_ResetGameOptions(void *);
 
 typedef Node_Pak_CountLiveNodes TimingQueue;

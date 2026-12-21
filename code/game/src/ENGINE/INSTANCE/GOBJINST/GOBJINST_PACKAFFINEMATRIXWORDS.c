@@ -448,37 +448,37 @@ void Gobjinst_SampleInterpolatedBoneRotation(BoneRotationTrackView *animation, s
 
 /* Converts the twelve used entries of a 4x4 float matrix to unsigned integers, splitting each pair into the high and low halfword arrays of a packed matrix and setting the final high word's low bit. Adapted from Graphu64_ConvertMatrixToFixed with the per-entry scale multiplies removed, the converted value scoped to each conversion block, and the g_affinePackUnsignedThresholdsRowZero thresholds changed. */
 void Gobjinst_PackAffineMatrixWords(f32 *src, PackedMatrixWords *dst) {
-    extern u32 n64c_f32_to_u32(f32);
+    extern u32 R_F32ToU32(f32);
     u32 *upper = dst->upper;
     u32 *lower = dst->lower;
     u32 a;
     u32 b;
-    a = n64c_f32_to_u32(src[0]);
-    b = n64c_f32_to_u32(src[1]);
+    a = R_F32ToU32(src[0]);
+    b = R_F32ToU32(src[1]);
     upper[0] = (a & 0xFFFF0000u) | (b >> 16);
     lower[0] = (a << 16) | (b & 0xFFFFu);
-    a = n64c_f32_to_u32(src[2]);
+    a = R_F32ToU32(src[2]);
     upper[1] = a & 0xFFFF0000u;
     lower[1] = a << 16;
-    a = n64c_f32_to_u32(src[4]);
-    b = n64c_f32_to_u32(src[5]);
+    a = R_F32ToU32(src[4]);
+    b = R_F32ToU32(src[5]);
     upper[2] = (a & 0xFFFF0000u) | (b >> 16);
     lower[2] = (a << 16) | (b & 0xFFFFu);
-    a = n64c_f32_to_u32(src[6]);
+    a = R_F32ToU32(src[6]);
     upper[3] = a & 0xFFFF0000u;
     lower[3] = a << 16;
-    a = n64c_f32_to_u32(src[8]);
-    b = n64c_f32_to_u32(src[9]);
+    a = R_F32ToU32(src[8]);
+    b = R_F32ToU32(src[9]);
     upper[4] = (a & 0xFFFF0000u) | (b >> 16);
     lower[4] = (a << 16) | (b & 0xFFFFu);
-    a = n64c_f32_to_u32(src[10]);
+    a = R_F32ToU32(src[10]);
     upper[5] = a & 0xFFFF0000u;
     lower[5] = a << 16;
-    a = n64c_f32_to_u32(src[12]);
-    b = n64c_f32_to_u32(src[13]);
+    a = R_F32ToU32(src[12]);
+    b = R_F32ToU32(src[13]);
     upper[6] = (a & 0xFFFF0000u) | (b >> 16);
     lower[6] = (a << 16) | (b & 0xFFFFu);
-    a = n64c_f32_to_u32(src[14]);
+    a = R_F32ToU32(src[14]);
     upper[7] = (a & 0xFFFF0000u) | 1u;
     lower[7] = a << 16;
 }

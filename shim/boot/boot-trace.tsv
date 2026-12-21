@@ -54,7 +54,7 @@ order	address	symbol	decomp_name
 53	0x8028E910	Sched_RunEventLoop
 54	0x8028F844	osScAddClient
 55	0x80293574	SetN64_BeginSessionFadeIn
-56	0x802BBC50	guMtxIdent
+56	0x802BBC50	R_MtxIdent
 57	0x80264B64	Control_ResetActorSnapshot
 58	0x80444030	func_80445074_eu
 59	0x80444260	Items_SetDefaultPlayerName
@@ -188,8 +188,8 @@ order	address	symbol	decomp_name
 187	0x802343B8	Camera_BlendEnvironmentColors
 188	0x80245788	Cinema_IsSequenceInWindow
 189	0x80239FBC	Gsky_FloorSurfaceNoOp
-190	0x802BB9D0	guLookAtF
-191	0x802BBD3C	guMtxIdentF
+190	0x802BB9D0	R_LookAtF
+191	0x802BBD3C	R_MtxIdentF
 192	0x802349B0	Camera_BuildShakenViewTransform
 193	0x80239E94	Gsky_GetFloorSurfaceShake
 194	0x8028B2D4	Scene_GetModelRecordByIndexPointer
@@ -212,7 +212,7 @@ order	address	symbol	decomp_name
 211	0x8027302C	CopyMatrix
 212	0x802A33AC	Tsmos_IsFrontendActive
 213	0x80274640	Graphu64_ArcCos
-214	0x802BC06C	guPerspectiveF
+214	0x802BC06C	R_PerspectiveF
 215	0x80272D20	Graphu64_BuildScaleMatrix
 216	0x8026F908	Graphu64_MultiplyMatrices
 217	0x80272898	Graphu64_ClampMatrixToFixedRange
@@ -622,7 +622,7 @@ order	address	symbol	decomp_name
 621	0x8029FB14	XMath_SetIdentityMatrix
 622	0x804194B0	func_80419430_de
 623	0x802A25E4	ESmem_AllocateFrameHeapHigh
-624	0x802BBD8C	guMtxF2L
+624	0x802BBD8C	R_MtxF2L
 625	0x80415D10	Combine_DrawClippedGradientQuad
 626	0x802A2898	N64Eng_GetClipBounds
 627	0x8040D350	Widget_DrawTextWidget

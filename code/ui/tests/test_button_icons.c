@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/input/in_binds.h"
+#include "../../input/in_binds.h"
 #include "ui/button_icons.h"
 #include "ui/steel_caps.h"
 #include <stdint.h>

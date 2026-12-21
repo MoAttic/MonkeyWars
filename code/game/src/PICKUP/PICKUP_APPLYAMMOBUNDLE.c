@@ -176,8 +176,8 @@ s32 Pickup_ToggleEffectAndFlash(Shared_ActorView *actorView) {
 #line 113
         value = Graphu64_RandomFloat(input);
         {
-            extern u32 n64c_f32_to_u32(f32);
-            converted = (s32)n64c_f32_to_u32(value);
+            extern u32 R_F32ToU32(f32);
+            converted = (s32)R_F32ToU32(value);
         }
 #if __SIZEOF_POINTER__ > 4
         Gsky_StartFade(GUEST_GET(actorView->message, void *), 0xFF, 0xFF, 0xFF,

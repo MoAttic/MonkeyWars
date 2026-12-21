@@ -85,8 +85,8 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
                   &owner->position);
     distanceSquared = cameraOffset.x * cameraOffset.x + cameraOffset.y * cameraOffset.y + cameraOffset.z * cameraOffset.z;
     {
-        extern u32 n64c_f32_to_u32(f32);
-        unsignedDistanceSquared = (s32)n64c_f32_to_u32(distanceSquared);
+        extern u32 R_F32ToU32(f32);
+        unsignedDistanceSquared = (s32)R_F32ToU32(distanceSquared);
     }
 #if __SIZEOF_POINTER__ > 4
     descriptor = GUEST_GET(owner->descriptor, StaticModelAnimationDescriptor *);

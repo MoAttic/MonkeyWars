@@ -3,7 +3,7 @@
 #include "TYPES.H"
 
 
-extern void guMtxL2F(f32 *floatMatrix, s32 *fixedMatrix);
+extern void R_MtxL2F(f32 *floatMatrix, s32 *fixedMatrix);
 
 extern float g_matrixLongToFloatScale;
 

@@ -8,18 +8,18 @@
 
 extern void Camera_UpdateFrustumBounds(GameplayCamera *);
 extern int Visdata_TestBoxAgainstFrustum(void *, float *);
-extern void guPerspectiveF(float [4][4], u16 *, float, float, float, float, float);
-extern void n64c_gu_set_cull_widening(float);
-extern void n64c_gu_set_cull_heightening(float);
+extern void R_PerspectiveF(float [4][4], u16 *, float, float, float, float, float);
+extern void R_Lens_set_cull_widening(float);
+extern void R_Lens_set_cull_heightening(float);
 
 Shared_Game g_gameSettings;
 const float g_cameraFrustumAngleConstants[] = {0.008726647f, 0.5f};
 const float g_cameraFrustumHeightScale = 1.5f;
 float g_vectorNormalizeUnitScale = 1.0f;
-extern float n64c_sinf(float);
-extern float n64c_cosf(float);
-float Gu_Sinf(float x) { return n64c_sinf(x); }
-float Math_Cosf(float x) { return n64c_cosf(x); }
+extern float R_Sinf(float);
+extern float R_Cosf(float);
+float Gu_Sinf(float x) { return R_Sinf(x); }
+float Math_Cosf(float x) { return R_Cosf(x); }
 float Gu_Sqrtf(float x) { return sqrtf(x); }
 
 /* A distant patch seen near the left edge when the view rolls on death. */
@@ -28,8 +28,8 @@ static int patch(int width, int height, float roll, float depth, float clip[4]) 
     float projection[4][4];
     float k = (float)width / height * .75f;
     float sx = fmaxf(1, k), sy = fmaxf(1, 1 / k);
-    n64c_gu_set_cull_widening(sx);
-    n64c_gu_set_cull_heightening(sy);
+    R_Lens_set_cull_widening(sx);
+    R_Lens_set_cull_heightening(sy);
     camera.dirty = 1;
     camera.farPlane = 7168;
     camera.aspect = 4.f / 3;
@@ -40,7 +40,7 @@ static int patch(int width, int height, float roll, float depth, float clip[4]) 
     camera.viewOrient[1] = sinf(roll);
     camera.viewOrient[4] = -sinf(roll);
     camera.viewOrient[10] = camera.viewOrient[15] = 1;
-    guPerspectiveF(projection, NULL, camera.fovY, camera.aspect, 16, camera.farPlane, 1);
+    R_PerspectiveF(projection, NULL, camera.fovY, camera.aspect, 16, camera.farPlane, 1);
     Camera_UpdateFrustumBounds(&camera);
     float x = -.92f * depth * sx / projection[0][0];
     float y = .92f * depth * sy / projection[1][1];

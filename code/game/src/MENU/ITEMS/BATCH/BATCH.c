@@ -3,7 +3,7 @@
 #include "TYPES.H"
 #include "COMMON/LONE/PARTICLE_PITCH_MATRIX_SCRATCH.H"
 
-extern void guMtxIdent(s32 *);
+extern void R_MtxIdent(s32 *);
 extern void List_InitializeIntrusive(void *list, s32 nextOffset, s32 prevOffset);
 extern void List_AppendIntrusive(void *list, void *node);
 extern void Playerai_InitializeCompactAnimationState(void *definition);
@@ -75,7 +75,7 @@ typedef struct SlotPool {
 } SlotPool;
 
 /* Sets up a batch of count 0x40-byte entries starting at entries: remembers the block and half its count, runs
- * guMtxIdent on every entry, then hands the batch to Map_ResetFramePool. */
+ * R_MtxIdent on every entry, then hands the batch to Map_ResetFramePool. */
 void Batch_InitEntryBatch(EntryBlock *batch, s32 *entries, s32 count) {
     s32 i;
 
@@ -87,7 +87,7 @@ void Batch_InitEntryBatch(EntryBlock *batch, s32 *entries, s32 count) {
 #endif
     batch->half = count / 2;
     for (i = 0; i < count; i++) {
-        guMtxIdent(&entries[i * 16]);
+        R_MtxIdent(&entries[i * 16]);
     }
     Map_ResetFramePool(batch);
 }

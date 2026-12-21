@@ -21,10 +21,10 @@ typedef struct {
 extern int Pack_Open(const char *path);
 extern int n64c_memory_open(const N64cMemoryConfig *config);
 extern void n64c_memory_close(void);
-extern void guMtxL2F(f32 mf[4][4], const void *mtx);
-extern f32 n64c_sinf(f32 x);
-extern f32 n64c_cosf(f32 x);
-extern f32 n64c_sqrtf(f32 x);
+extern void R_MtxL2F(f32 mf[4][4], const void *mtx);
+extern f32 R_Sinf(f32 x);
+extern f32 R_Cosf(f32 x);
+extern f32 R_Sqrtf(f32 x);
 
 extern void GraphU64_PackFixedMatrix(float *, void *);
 extern void Graphu64_ConvertMatrixToFixed(float *, void *);
@@ -138,9 +138,9 @@ void Ghot_DispatchAttachmentEffects(void *a, s32 b, void *c, void *d, void *e)
 }
 void Fx_AddActorRibbonSamples(void *a, s32 b, void *c) { (void)a; (void)b; (void)c; }
 void Scene_SampleWorldLighting(void *a, void *b, void *c) { (void)a; (void)b; (void)c; }
-f32 Gu_Sinf(f32 x) { return n64c_sinf(x); }
-f32 Math_Cosf(f32 x) { return n64c_cosf(x); }
-f32 Gu_Sqrtf(f32 x) { return n64c_sqrtf(x); }
+f32 Gu_Sinf(f32 x) { return R_Sinf(x); }
+f32 Math_Cosf(f32 x) { return R_Cosf(x); }
+f32 Gu_Sqrtf(f32 x) { return R_Sqrtf(x); }
 
 /* Pose callback applying a 90-degree Z rotation and negative local translation on bone 1. */
 static void test_child_bone_callback(f32 m[4][4], Shared_PoseContext *ctx)
@@ -329,8 +329,8 @@ int main(void)
         } else {
             const u32 *packed_bones = n64c_guest_to_host(test_pose_handle, 128);
             f32 bone0[4][4], bone1[4][4];
-            guMtxL2F(bone0, packed_bones);
-            guMtxL2F(bone1, packed_bones + 16);
+            R_MtxL2F(bone0, packed_bones);
+            R_MtxL2F(bone1, packed_bones + 16);
             const f32 want0[4][4] = {
                 {-1.0f, 0.0f, 0.0f, 0.0f},
                 {0.0f, 1.0f, 0.0f, 0.0f},
@@ -348,7 +348,7 @@ int main(void)
             failed |= check_mat_near("Gobjinst_BuildActorPose bone1", bone1, want1);
         }
 
-        /* Out-of-range and quiet non-finite bone inputs must pack via n64c_f32_to_u32 without FE_INVALID. */
+        /* Out-of-range and quiet non-finite bone inputs must pack via R_F32ToU32 without FE_INVALID. */
         actor->flags = 8 | 1;
         actor->mtx.right.x = -200000.0f;
         actor->mtx.up.y = 200000.0f;

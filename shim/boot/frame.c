@@ -20,7 +20,7 @@
 #include "../../code/renderer/r_overlay_text.h"
 #include "../../code/renderer/r_console.h"
 #include "ui/notice.h"
-#include "../core/n64c_gu.h"
+#include "../../code/renderer/r_math.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_trace_hash.h"
 #include "../../code/debug/dbg_diag.h"
@@ -173,7 +173,7 @@ static void graphics(OSTask *task,void *user)
     /* The camera culls for the picture the window shows: the target's Hor+ and Vert+ widening, kept current as it resizes. */
     u32 target_w=0,target_h=0;
     R_HostTarget(frame.host,&target_w,&target_h);
-    n64c_gu_set_cull_window(target_w,target_h);
+    R_Lens_set_cull_window(target_w,target_h);
     int commands=R_HostPresentScene(frame.host,data_ptr);
     NATIVE_ZONE_END(zg);
     if (commands<=0) {
@@ -670,7 +670,7 @@ int n64c_boot_frame_start(u32 width,u32 height,u32 ram_bytes,u32 window_width,u3
     R_HostAudioHook(frame.host,on_audio_device_event,NULL);
     (void)R_HostEventHook(frame.host,window_event,NULL);
     publish_topology();
-    n64c_gu_set_cull_window(target_w,target_h); /* the first camera culls for the window before any frame draws */
+    R_Lens_set_cull_window(target_w,target_h); /* the first camera culls for the window before any frame draws */
     n64c_set_task_handler(M_GFXTASK,graphics,NULL);
     n64c_set_task_handler(M_AUDTASK,unsupported_task,NULL);
     n64c_set_present(present,NULL);
@@ -892,7 +892,7 @@ void n64c_advanced_video_commit(const AdvancedVideoSettings *settings)
     (void)R_HostTextureFilter(frame.host,settings->value[TEXTURE_FILTER]);
     (void)R_HostMsaa(frame.host,settings->value[UI_MSAA]>0 ? (uint32_t)settings->value[UI_MSAA] : 1u);
     (void)R_HostWorldSmooth(frame.host,settings->value[UI_WORLD_SMOOTH]);
-    n64c_gu_set_player_fov(0,settings->value[MWUI_FOV]);
+    R_Lens_set_player_fov(0,settings->value[MWUI_FOV]);
     R_LightsSetMode(settings->value[UI_LIGHTING_MODE]);
     R_LightsSetShadowQuality(settings->value[SHADOW_QUALITY]);
     R_LightsSetEnabled(R_LightsDynamicActive(settings->value[DYNAMIC_LIGHTING],
@@ -912,7 +912,7 @@ _Static_assert((int)SHADOW_QUALITY_OFF == (int)R_SHADOW_OFF &&
 void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS])
 {
     for (int p=0;p<MWUI_PLAYER_SLOTS;++p)
-        n64c_gu_set_player_fov(p,fov[p]);
+        R_Lens_set_player_fov(p,fov[p]);
 }
 
 void n64c_boot_frame_advanced_video(AdvancedVideoSettings *settings)
@@ -1599,7 +1599,7 @@ void n64c_boot_frame_close(void)
 #endif
     if (frame.input && input_hooks.stop) input_hooks.stop();
     R_HostClose(frame.host);
-    n64c_gu_set_fov(FOV_ORIGINAL);
+    R_Lens_set_fov(FOV_ORIGINAL);
     frame=(typeof(frame)){0};
     live_running=0;
 }

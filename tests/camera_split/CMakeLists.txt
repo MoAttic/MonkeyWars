@@ -16,7 +16,7 @@ set(world_units
 set_source_files_properties("${camera_unit}" ${world_units} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-w;-include;${root}/shim/boot/native.h")
-add_executable(test_camera_far test_camera_far.c "${camera_unit}" ${world_units} "${root}/shim/core/n64c_gu.c" "${root}/code/renderer/r_interp.c")
+add_executable(test_camera_far test_camera_far.c "${camera_unit}" ${world_units} "${root}/code/renderer/r_math.c" "${root}/code/renderer/r_interp.c")
 set_source_files_properties(test_camera_split.c PROPERTIES
     COMPILE_OPTIONS "-Wno-incompatible-pointer-types;-include;${root}/shim/boot/native.h")
 # The test's own stubs come first and win over the cartridge copies the layout reaches.

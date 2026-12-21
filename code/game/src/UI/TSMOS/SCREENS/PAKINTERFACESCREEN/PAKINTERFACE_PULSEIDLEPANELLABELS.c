@@ -12,13 +12,16 @@
 enum { PULSE_LABEL_WIDGET_FIRST = 706, PULSE_LABEL_WIDGET_SECOND = 707 };
 
 extern struct ResourceSmpFlickerCreateFlickerWidget *Node_FindWidgetByResourceId(void *, s32);
-extern u32 n64c_f32_to_u32(f32);
+/* A pulse below zero wraps through the signed integer, so the alpha byte keeps the low byte of the two's complement. */
+static u32 pulse_to_alpha(float pulse) {
+    return (u32)(long long)pulse;
+}
 
 void PAKInterface_PulseIdlePanelLabels(s32 index) {
     struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
     const float phase = (float)menu->selected[index] * g_pakPanelPulsePhaseScale[0];
     const float pulse = Math_Cosf((float)index + phase) * g_pakPanelPulsePhaseScale[1] + g_pakPanelPulseUnsignedThreshold[0];
-    const u32 alpha = n64c_f32_to_u32(pulse);
+    const u32 alpha = pulse_to_alpha(pulse);
     const struct EntryPAKInterfacePulseIdlePanelLabels *entry =
         (const struct EntryPAKInterfacePulseIdlePanelLabels *)((char *)menu + index * sizeof(PakProfilePanelState));
     void *window = GUEST_GET(entry->window, void *);

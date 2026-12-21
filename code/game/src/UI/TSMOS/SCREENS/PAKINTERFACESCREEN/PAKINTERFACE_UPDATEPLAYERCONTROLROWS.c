@@ -4,105 +4,28 @@
 #include "TYPES.H"
 #include "FRONTEND/NODE_FINDWIDGETBYRESOURCEID.H"
 
-/* Updates the four player control rows, their visibility, and the selected player label. */
+/* Updates the four player control rows (ids 665, 667, 669 and 671): a row shows when its controller is not connected,
+   and the row that is player p's focus carries p's chosen slot as its label text, every other row has none. */
+
+enum { CONTROL_ROWS = 4, FIRST_CONTROL_ROW_ID = 665, CONTROL_ROW_ID_STEP = 2 };
+
 extern s32 Control_IsControllerConnected(s32);
 extern void Widget_SetWidgetFlag100(MenuWidget *record, int enable);
 extern struct Shared_Item *SmpOverlay_GetSlotValue(void *, s32);
+
 void PAKInterface_UpdatePlayerControlRows(s32 player) {
-    struct Shared_Item *item;
-    struct WidgetLabelTextView *label;
-    u16 id;
-    s32 i;
-    i = 0;
-    do {
-        if (i == 1) goto row_one;
-        if (i < 2) {
-            if (i == 0) goto row_zero;
-#if defined(VERSION_DE)
-            id = 662 + 6;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-            id = 665 + 6;
-#elif defined(VERSION_EU_X)
-            id = 671 + 6;
-#endif
-            goto row_done;
-        }
-        if (i == 2) goto row_two;
-#if defined(VERSION_DE)
-        id = 662 + 6;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 665 + 6;
-#elif defined(VERSION_EU_X)
-        id = 671 + 6;
-#endif
-        goto row_done;
-    row_zero:
-#if defined(VERSION_DE)
-        id = 662;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 665;
-#elif defined(VERSION_EU_X)
-        id = 671;
-#endif
-        goto row_done;
-    row_one:
-#if defined(VERSION_DE)
-        id = 662 + 2;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 665 + 2;
-#elif defined(VERSION_EU_X)
-        id = 671 + 2;
-#endif
-        goto row_done;
-    row_two:
-#if defined(VERSION_DE)
-        id = 662 + 4;
-#elif defined(VERSION_EU) || defined(VERSION_US) || defined(VERSION_US_REV1)
-        id = 665 + 4;
-#elif defined(VERSION_EU_X)
-        id = 671 + 4;
-#endif
-    row_done:
-#if __SIZEOF_POINTER__ > 4
-        item = Node_FindWidgetByResourceId(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->window, void *), id);
-#else
-#line 66
-        item = Node_FindWidgetByResourceId(g_pakProfileScreenState->window, id);
-#endif
-        if (Control_IsControllerConnected(i) == 1) {
-            Widget_SetWidgetFlag100(item, 0);
-        } else {
-            Widget_SetWidgetFlag100(item, 1);
-        }
-#if __SIZEOF_POINTER__ > 4
+    struct PakMenuController *menu = GUEST_GET(g_pakProfileScreenState, struct PakMenuController *);
+    s32 row;
+    for (row = 0; row < CONTROL_ROWS; row++) {
+        struct Shared_Item *item = Node_FindWidgetByResourceId(
+            GUEST_GET(menu->window, void *), (u16)(FIRST_CONTROL_ROW_ID + CONTROL_ROW_ID_STEP * row));
+        struct WidgetLabelTextView *label;
+        Widget_SetWidgetFlag100(item, Control_IsControllerConnected(row) == 1 ? 0 : 1);
         label = GUEST_GET(item->label, struct WidgetLabelTextView *);
-#else
-#line 72
-        label = item->label;
-#endif
-#line 73
-#if __SIZEOF_POINTER__ > 4
-        if (player != -1 && item == SmpOverlay_GetSlotValue(GUEST_GET(GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->list, void *), player)) {
-#else
-#line 73
-        if (player != -1 && item == SmpOverlay_GetSlotValue(g_pakProfileScreenState->list, player)) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-            GUEST_SET(label->text, GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].slots[GUEST_GET(g_pakProfileScreenState, struct PakMenuController *)->players[player].chosen]);
-#else
-#line 74
-            label->text = g_pakProfileScreenState->players[player].slots[g_pakProfileScreenState->players[player].chosen];
-#endif
-#line 75
+        if (player != -1 && item == SmpOverlay_GetSlotValue(GUEST_GET(menu->list, void *), player)) {
+            GUEST_SET(label->text, menu->players[player].slots[menu->players[player].chosen]);
         } else {
-#if __SIZEOF_POINTER__ > 4
             GUEST_SET_WORD(label->text, 0);
-#else
-#line 76
-            label->text = 0;
-#endif
-#line 77
         }
-        i += 1;
-    } while (i < 4);
+    }
 }

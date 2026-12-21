@@ -1230,7 +1230,6 @@
 4 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_BUILDPROFILESLOTLIST.c
 2 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_HANDLENEXTPANELSELECTION.c
 3 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_LOADNOTELIST.c
-2 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_PULSEIDLEPANELLABELS.c
 7 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_READRECORDSNOTE.c
 6 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_REFRESHPLAYERPANEL.c
 4 code/game/src/UI/TSMOS/SCREENS/PAKINTERFACESCREEN/PAKINTERFACE_SAVEPLAYERRECORDS.c
@@ -1615,6 +1614,7 @@
 1 tests/owner_height_guest64/test_owner_height_guest64.c
 7 tests/pak_name_entry_guest64/test_pak_name_entry.c
 8 tests/pak_players/test_pak_players.c
+1 tests/pak_rows/guest_words.c
 10 tests/pause_options/test_pause_options.c
 2 tests/pause_quit_guest64/test_pause_quit_guest64.c
 2 tests/pickup_special_guest64/test_pickup_special_guest64.c

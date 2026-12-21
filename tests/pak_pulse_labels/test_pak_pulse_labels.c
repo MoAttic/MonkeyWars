@@ -17,7 +17,8 @@
 #error "this test covers the 64 bit guest pointer path"
 #endif
 
-enum { PANELS = 4, PANEL_BYTES = 2920, GUEST_BASE = 0x1000, FIRST_ID = 706, SECOND_ID = 707 };
+enum { PANELS = 4, GUEST_BASE = 0x1000, FIRST_ID = 706, SECOND_ID = 707 };
+#define PANEL_BYTES 2920L
 
 static struct {
     char menu[PANELS * PANEL_BYTES];
@@ -26,7 +27,7 @@ static struct {
 
 float g_pakPanelPulseUnsignedThreshold[2];
 float g_pakPanelPulsePhaseScale[2];
-N64cGuestPtr g_pakProfileScreenState;
+__typeof__(g_pakProfileScreenState) g_pakProfileScreenState;
 
 static int lookups;
 static int lookup_id[8];
@@ -38,14 +39,11 @@ void *guest_pointer(unsigned int word) {
     return (char *)&arena + (word - GUEST_BASE);
 }
 
-unsigned int n64c_guest_word(const void *host) {
-    return (unsigned int)((const char *)host - (const char *)&arena) + GUEST_BASE;
+static unsigned int word_of(const void *host) {
+    return (unsigned int)((__UINTPTR_TYPE__)host - (__UINTPTR_TYPE__)&arena) + GUEST_BASE;
 }
 
 float Math_Cosf(float x) { return cosf(x); }
-
-/* The shim's rule: a negative value wraps through the signed integer. */
-u32 n64c_f32_to_u32(f32 value) { return value < 0.0f ? (u32)(s32)value : (u32)value; }
 
 struct ResourceSmpFlickerCreateFlickerWidget *Node_FindWidgetByResourceId(void *window, s32 id) {
     const int panel = (int)(((char *)window - (char *)arena.widget) / (long)sizeof arena.widget[0]);
@@ -67,14 +65,14 @@ static void set_up(void) {
     for (panel = 0; panel < PANELS; ++panel) {
         struct EntryPAKInterfacePulseIdlePanelLabels *entry =
             (struct EntryPAKInterfacePulseIdlePanelLabels *)(arena.menu + panel * PANEL_BYTES);
-        entry->window.gword = n64c_guest_word(arena.widget[panel]);
+        entry->window.gword = word_of(arena.widget[panel]);
     }
 }
 
 static unsigned char expected_alpha(int panel, int phase) {
     const float pulse = cosf((float)panel + (float)phase * g_pakPanelPulsePhaseScale[0]) * g_pakPanelPulsePhaseScale[1] +
                         g_pakPanelPulseUnsignedThreshold[0];
-    return (unsigned char)n64c_f32_to_u32(pulse);
+    return pulse < 0.0f ? (unsigned char)(unsigned)(int)pulse : (unsigned char)(unsigned)pulse;
 }
 
 static void set_phase(int panel, int phase) {
@@ -84,7 +82,7 @@ static void set_phase(int panel, int phase) {
 static void test_each_panel_pulses_its_own_widgets(void) {
     int panel;
     set_up();
-    assert(sizeof(PakProfilePanelState) == PANEL_BYTES);
+    _Static_assert(sizeof(PakProfilePanelState) == PANEL_BYTES, "panel record size");
     for (panel = 0; panel < PANELS; ++panel) set_phase(panel, 3 * panel + 1);
     for (panel = 0; panel < PANELS; ++panel) {
         int other;

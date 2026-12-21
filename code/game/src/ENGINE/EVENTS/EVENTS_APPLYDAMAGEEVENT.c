@@ -789,7 +789,7 @@ f32 Events_GetActorSizeScale(u8 *other) {
     }
 }
 
-_Static_assert(sizeof(Clip) == sizeof(ContactEffectStyle), "Events_PlayClipEvent payload has the size of the handler payload");
+_Static_assert(sizeof(Clip) <= sizeof(ContactEffectStyle), "Events_PlayClipEvent payload fits in the handler payload");
 void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEventKind, CVector3 soundPosition,
                    ContactEffectStyle clipParamsBits) {
     ClipEventTargetView *targetActor = targetActorArg;

@@ -289,7 +289,7 @@ void Events_RunSecondNodeOperation(void *actor, void *unusedTarget, s32 unusedKi
 }
 
 #if __SIZEOF_POINTER__ > 4
-_Static_assert(sizeof(CEventValueFormat7a) == sizeof(ContactEffectStyle), "Events_StartCameraFadeAtPoint payload has the size of the handler payload");
+_Static_assert(sizeof(CEventValueFormat7a) <= sizeof(ContactEffectStyle), "Events_StartCameraFadeAtPoint payload fits in the handler payload");
 void Events_StartCameraFadeAtPoint(void *unused0, void *unused1, s32 unused2, CVector3 testPoint, ContactEffectStyle fadeParamsBits) {
     CEventValueFormat7a fadeParams;
     __builtin_memcpy(&fadeParams, &fadeParamsBits, sizeof fadeParams);

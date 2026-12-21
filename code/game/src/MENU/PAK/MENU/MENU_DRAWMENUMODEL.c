@@ -140,7 +140,7 @@ void Menu_DrawLayeredMenuText(LayeredText *source, MenuOptionBox *position, Menu
 
 #include "COMMON/WORLD.H"
 #include "COMMON/OBJECTRECAT28.H"
-#include "gbi.h"
+extern void R_CaptureViewProjection(const void *);
 #include "COMMON/MATH_HELPERS.H"
 typedef struct PakModelDefinition {
     s32 kind, model, variant;
@@ -185,12 +185,6 @@ typedef struct PakModelContext {
     u8 reserved38[8];
     MenuModelScreen *screen;
 } PakModelContext;
-#endif
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 166
-extern Gfx *g_displayListCursor;
 #endif
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth, g_gameLoopFrameCount;
 extern f32 literals_Scene_GetPlatformRoutePoint;
@@ -263,12 +257,7 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
 #endif
     draw = &widget->actor;
     if (widget->active == 0) return;
-#if __SIZEOF_POINTER__ > 4
-    gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &GUEST_GET(context->screen, MenuModelScreen *)->matrices[g_lightingBufferIndex], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-#else
-#line 223
-    gSPMatrix(g_displayListCursor++, &context->screen->matrices[g_lightingBufferIndex], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-#endif
+    R_CaptureViewProjection(&GUEST_GET(context->screen, MenuModelScreen *)->matrices[g_lightingBufferIndex]);
     {
 #if __SIZEOF_POINTER__ > 4
         MenuModelScreen *screen = GUEST_GET(context->screen, MenuModelScreen *);
@@ -342,30 +331,6 @@ void Menu_DrawMenuModel(PakModelEntry *entry, PakMenuCursor *cursor, void *unuse
     }
     if (g_multiplayerItemRenderState != 4) {
         g_multiplayerItemRenderState = 4;
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 222
-        gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
-#else
-#line 223
-        gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetTexturePersp(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TP_PERSP);
-#else
-#line 224
-        gDPSetTexturePersp(g_displayListCursor++, G_TP_PERSP);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 225
-        gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
-#endif
     }
     draw->scale = scaled;
     draw->position0 = placed;

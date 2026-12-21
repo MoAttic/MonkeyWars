@@ -47,7 +47,6 @@ extern float g_quaternionInterpolationThresholdConstants[2];
 
 extern float g_matrixAndSlerpUnitConstants[2];
 
-extern void Geometry_SwitchRenderMicrocode(void);
 
 extern float g_fullFixedMatrixElement3ConversionConstants[2];
 
@@ -131,7 +130,6 @@ extern float g_fullFixedMatrixElement1ConversionConstants[2];
 
 extern float g_affineFixedMatrixElement1ConversionConstants[2];
 
-extern void Geometry_LoadRenderMicrocode(void);
 
 struct ModelAttachmentEffect;
 typedef struct ModelAttachmentEffect ModelAttachmentEffect;

@@ -533,7 +533,7 @@ typedef struct CollisionVertex {
 } CollisionVertex;
 
 
-extern void PolyCol_TraceMeshDisplayList(ContextB0 *context, void *resource);
+extern void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index);
 
 extern void CPolyCollision_SwapSortedHits();
 extern void CPolyCollision_CompareSortedHits();

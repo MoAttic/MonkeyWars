@@ -32,9 +32,7 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/LONE/g_defaultCameraSurfaceType.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "GAME/BUILDDIRECTIONMATRIX.H"
-#include "COMMON/GFX.H"
 #include "COMMON/VIDEO_DIMENSIONS.H"
-#include "gbi.h"
 #include "COMMON/DISPLAY.H"
 #include "COMMON/RESULTS.H"
 #include "RENDER/SETN64_ONWORLDVIEWDRAW.H"
@@ -48,6 +46,8 @@ extern int Geometry_SetModePreset(int);
 #if __SIZEOF_POINTER__ > 4
 /* The view the native part draws use (code/renderer/r_model_capture.h), captured where the camera loads it. */
 extern void R_CaptureViewProjection(const void *record);
+extern void R_CaptureViewport(const void *record);
+extern void R_CaptureScissor(unsigned int, unsigned int, unsigned int, unsigned int);
 #endif
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
@@ -1255,12 +1255,7 @@ actor_found:
 
 extern s32 g_lightingBufferIndex;
 extern s32 g_hudReferenceViewportWidth;
-#if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
-#else
-#line 1264
-extern Gfx *g_displayListCursor;
-#endif
 #undef g_playerWeaponClassMode
 extern unsigned char g_playerWeaponClassMode[];
 #define g_playerWeaponClassMode STORAGE_VIEW(g_playerWeaponClassMode, SharedCameraRenderView)
@@ -1273,7 +1268,6 @@ extern s32 GetMenuScreenOwner(void);
 extern void SetN64_ClearDepthRect(void *, s32, s32, s32, s32, s32);
 extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
-extern void Geometry_SetColorDither(s32);
 #include "renderer/r_tags.h"
 #include "renderer/r_lights.h"
 #line 1204
@@ -1285,7 +1279,7 @@ static inline void Camera_UnpackColor(u32 color, u8 *red, u8 *green, u8 *blue) {
     *red = color;
 }
 
-/* Set projection, viewport and look-at, then draw the view's clear rectangle and fog. */
+/* Capture the projection and viewport before clearing the view. */
 void Camera_SetupViewportAndFog(RacerViewport *view) {
     u8 red, green, blue;
     s16 uly, ulx, lrx, lry;
@@ -1294,22 +1288,7 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     s16 vx, vy;
     s16 maxx, maxy;
     f32 width, height, x, y;
-    Frame *buffer;
     s32 frame;
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((&g_cameraViewDisplayListFirst)));
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((&g_cameraViewDisplayListSecond_de)));
-#else
-#line 1223
-    Gfx **gfx = &g_displayListCursor;
-
-    gDPPipeSync((*gfx)++);
-    gSPDisplayList((*gfx)++, ((&g_cameraViewDisplayListFirst)));
-    gSPDisplayList((*gfx)++, ((&g_cameraViewDisplayListSecond_de)));
-#endif
-    view->screenScaleX = 1.0f;
-    view->screenScaleY = 1.0f;
     view->screenScaleX = view->viewportScaleX;
     view->screenScaleY = view->viewportScaleY;
     x = view->viewportX;
@@ -1336,70 +1315,27 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
     if (lry > SCREEN_HT - 1) {
         lry = maxy;
     }
-#if __SIZEOF_POINTER__ > 4
-    buffer = GUEST_GET(g_gameSession.ring.current, Frame *);
-#else
-#line 1256
-    buffer = g_gameSession.ring.current;
-#endif
-#line 1257
     frame = g_lightingBufferIndex;
-#if __SIZEOF_POINTER__ > 4
     R_CaptureViewProjection(view->projectionMatrices[frame]);
-    gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), view->projectionMatrices[frame], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-    gSPPerspNormalize(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), view->perspectiveNorm);
     view->viewports[frame].vscale[0] = vx;
     view->viewports[frame].vscale[1] = vy;
     view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
     view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
-    gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->viewports[frame]);
-    gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, ulx, uly, lrx, lry);
-    gSPLookAtX(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->lights[frame][0]);
-    gSPLookAtY(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &view->lights[frame][4]);
-#else
-#line 1258
-    gSPMatrix((*gfx)++, view->projectionMatrices[frame], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-    gSPPerspNormalize((*gfx)++, view->perspectiveNorm);
-    view->viewports[frame].vscale[0] = vx;
-    view->viewports[frame].vscale[1] = vy;
-    view->viewports[frame].vtrans[0] = (vx * 0.25f + view->viewportX) * 4.0f;
-    view->viewports[frame].vtrans[1] = (vy * 0.25f + view->viewportY) * 4.0f;
-    gSPViewport((*gfx)++, &view->viewports[frame]);
-    gDPSetScissor((*gfx)++, G_SC_NON_INTERLACE, ulx, uly, lrx, lry);
-    gSPLookAtX((*gfx)++, &view->lights[frame][0]);
-    gSPLookAtY((*gfx)++, &view->lights[frame][4]);
-#endif
+    R_CaptureViewport(&view->viewports[frame]);
+    R_CaptureScissor(ulx * 4, uly * 4, lrx * 4, lry * 4);
     Geometry_SetViewEffect(view->effect);
     if (view != &g_playerWeaponClassMode.view) {
         Textload_SetTextureEffect(view->effect);
     }
     Geometry_SelectEffectModes();
     TextLoad_ResetTextureCache();
-#if __SIZEOF_POINTER__ > 4
-    gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 1274
-    gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
-#endif
     flag = 0;
     if (Tsmos_IsFrontendActive() != 0) {
         flag = GetMenuScreenOwner() != 2;
     }
     if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.renderMode == 0 || flag != 0) {
         Geometry_SetModePreset(20);
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1281
-        gDPPipeSync(g_displayListCursor++);
-#endif
         SetN64_ClearDepthRect(&g_gameSession, ulx, lrx, uly, lry, view->effect);
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_FILL);
-#else
-#line 1283
-        gDPSetCycleType(g_displayListCursor++, G_CYC_FILL);
-#endif
         if (g_gameSettings.flags & 0x4000) {
             red = 0;
             green = 0;
@@ -1415,110 +1351,18 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
                 Camera_UnpackColor(color, &red, &green, &blue);
             }
         }
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_FOG);
-#else
-#line 1299
-        gSPGeometryMode(g_displayListCursor++, 0, G_FOG);
-#endif
-        if (view->effect != 0) {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetFogColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 255);
-#else
-#line 1301
-            gDPSetFogColor(g_displayListCursor++, 0, 0, 0, 255);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gSPFogPosition(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 995, 1000);
-#else
-#line 1302
-            gSPFogPosition(g_displayListCursor++, 995, 1000);
-#endif
-        } else {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetFogColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), red, green, blue, 255);
-#else
-#line 1304
-            gDPSetFogColor(g_displayListCursor++, red, green, blue, 255);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gSPFogPosition(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (u16)view->fogNear, 1000);
-#else
-#line 1305
-            gSPFogPosition(g_displayListCursor++, (u16)view->fogNear, 1000);
-#endif
-        }
-#if __SIZEOF_POINTER__ > 4
-        gDPSetColorImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_WD, buffer->colorImage);
-#else
-#line 1307
-        gDPSetColorImage(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_WD, buffer->colorImage);
-#endif
-        if (view->effect != 0) {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetFillColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (GPACK_RGBA5551(0, 0, 0, 1) << 16) | GPACK_RGBA5551(0, 0, 0, 1));
-#else
-#line 1309
-            gDPSetFillColor(g_displayListCursor++, (GPACK_RGBA5551(0, 0, 0, 1) << 16) | GPACK_RGBA5551(0, 0, 0, 1));
-#endif
-        } else {
-#if __SIZEOF_POINTER__ > 4
-            gDPSetFillColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (GPACK_RGBA5551(red, green, blue, 1) << 16) |
-                                              GPACK_RGBA5551(red, green, blue, 1));
-#else
-#line 1311
-            gDPSetFillColor(g_displayListCursor++, (GPACK_RGBA5551(red, green, blue, 1) << 16) |
-                                              GPACK_RGBA5551(red, green, blue, 1));
-#endif
-        }
         if (view != &g_playerWeaponClassMode.view || g_playerWeaponClassMode.state.mode == 3) {
-#if __SIZEOF_POINTER__ > 4
-            /* The view's clear fill as a native fill in the list, in the colour the 5551 fill word above rounds to. A fill
-               rectangle in fill cycle includes its last row and column, a native fill ends before its right and bottom
-               edge, so those are one past. */
-            if (UI_FillWanted(ulx, uly, lrx + 1, lry + 1)) {
-                if (view->effect != 0) {
-                    R_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
-                } else {
-                    R_FILL_RECT(R_RGB5_TO_8(red), R_RGB5_TO_8(green), R_RGB5_TO_8(blue), 255, ulx,
-                                     uly, lrx + 1, lry + 1);
-                }
-            } else
-            gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ulx, uly, lrx, lry);
-#else
-#line 1315
-            gDPFillRectangle(g_displayListCursor++, ulx, uly, lrx, lry);
-#endif
+            if (view->effect != 0) {
+                R_FILL_RECT(0, 0, 0, 255, ulx, uly, lrx + 1, lry + 1);
+            } else {
+                R_FILL_RECT(R_RGB5_TO_8(red), R_RGB5_TO_8(green), R_RGB5_TO_8(blue), 255, ulx,
+                                 uly, lrx + 1, lry + 1);
+            }
         }
     }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1318
-    gDPPipeSync(g_displayListCursor++);
-#endif
-    Geometry_SetColorDither(0);
-#if __SIZEOF_POINTER__ > 4
-    gDPSetAlphaDither(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_AD_NOTPATTERN);
-#else
-#line 1320
-    gDPSetAlphaDither(g_displayListCursor++, G_AD_NOTPATTERN);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
-#else
-#line 1321
-    gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
-#endif
     if (view != &g_playerWeaponClassMode.view) {
         Defs_SetupPointLights(view);
     }
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1325
-    gDPPipeSync(g_displayListCursor++);
-#endif
 }
 
 /* 80233920_7.CPP */
@@ -1529,12 +1373,6 @@ void Camera_SetupViewportAndFog(RacerViewport *view) {
  * depth with a fill-rectangle command. */
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 1418
-extern Gfx *g_displayListCursor;
-#endif
 
 extern s32 Cinema_IsSequenceInWindow(void);
 extern void Playerai_UpdateViewModelBounds(void *, char *);
@@ -1559,7 +1397,6 @@ extern void Playerai_DrawViewPlayer(void *, char *);
 
 
 void Camera_DrawWorldViewLayers(char *view, char *world) {
-    f32 right;
 
     SetN64_OnWorldViewDraw();
     Scene_DrawVisibleInstances(world, view);
@@ -1604,82 +1441,20 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
                                          ((uint64_t)(Cinema_IsSequenceInWindow() != 0) << 32),
                                      (uintptr_t)GUEST_PTR(weaponMatrix, void *), weaponProjection->matrix,
                                      R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
                 R_CaptureViewProjection(GUEST_PTR(weaponMatrix, void *));
-                gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), weaponMatrix, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-#else
-#line 1244
-                gSPMatrix(g_displayListCursor++, weaponMatrix, G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-#endif
             }
         }
-        /* The held weapon's commands lie between its begin and end, submitted to the native renderer at their places. */
-#if __SIZEOF_POINTER__ > 4
         R_QueueWeapon(R_LIST_CURSOR(), 1);
-#else
-        gDPNoOpTag(g_displayListCursor++, R_TAG_WEAPON_BEGIN);
-#endif
         Playerai_DrawViewPlayer(&g_playerViewRenderContext, view);
-#if __SIZEOF_POINTER__ > 4
         R_QueueWeapon(R_LIST_CURSOR(), 0);
-#else
-        gDPNoOpTag(g_displayListCursor++, R_TAG_WEAPON_END);
-#endif
         if (weaponMatrix != 0) {
             const ParticlePass weaponPass = {PARTICLE_PASS_WEAPON, weaponProjection->fovy};
             Scene_DrawWorldParticlesPass(world, view, weaponPass);
-#if __SIZEOF_POINTER__ > 4
             R_CaptureViewProjection(camera->projection[g_lightingBufferIndex]);
-            gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), camera->projection[g_lightingBufferIndex], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-#else
-#line 1249
-            gSPMatrix(g_displayListCursor++, camera->projection[g_lightingBufferIndex], G_MTX_PROJECTION | G_MTX_LOAD | G_MTX_NOPUSH);
-#endif
         }
     }
     if (g_gameSettings.flags & 0x200) {
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1238
-        gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 1239
-        gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetBlendColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 255, 255, 255, 255);
-#else
-#line 1240
-        gDPSetBlendColor(g_displayListCursor++, 255, 255, 255, 255);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetPrimDepth(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 65535, 65535);
-#else
-#line 1241
-        gDPSetPrimDepth(g_displayListCursor++, 65535, 65535);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetDepthSource(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_ZS_PRIM);
-#else
-#line 1242
-        gDPSetDepthSource(g_displayListCursor++, G_ZS_PRIM);
-#endif
-        Geometry_SetModePreset(22);
-        {
-            Gfx *_g;
-
-            right = ((GameplayCamera *)(view))->viewLeft + ((GameplayCamera *)(view))->viewWidth;
-#if __SIZEOF_POINTER__ > 4
-            gDPFillRectangle((Gfx *)(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))), ((GameplayCamera *)(view))->viewLeft, ((GameplayCamera *)(view))->viewTop, right, ((GameplayCamera *)(view))->viewTop + ((GameplayCamera *)(view))->viewHeight);
-#else
-#line 1248
-            gDPFillRectangle((Gfx *)(g_displayListCursor++), ((GameplayCamera *)(view))->viewLeft, ((GameplayCamera *)(view))->viewTop, right, ((GameplayCamera *)(view))->viewTop + ((GameplayCamera *)(view))->viewHeight);
-#endif
-        }
+        R_QueueDepthClear(R_LIST_CURSOR());
     }
     R_LightsCommitFrame();
 }
@@ -2112,17 +1887,9 @@ const float k_CameraHalfWords[1] = {
 #endif
 
 /* 80233920_9.CPP */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 2025
-extern Gfx *g_displayListCursor;
-#endif
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
-extern char g_cameraViewDisplayListFirst;
-extern char g_cameraViewDisplayListSecond_de;
 extern void Cache_MarkResourceInUse(s32, void *);
 extern void Gsky_DrawViewportEffectNoOp(void);
 extern void Menu_DispatchMenuListCallback(void *);
@@ -2156,80 +1923,13 @@ void Camera_DrawActiveViews(Race *race, s32 world)
 #endif
 #line 1666
         if (racer != 0) {
-#if __SIZEOF_POINTER__ > 4
-            gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1667
-            gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((&g_cameraViewDisplayListFirst)));
-#else
-#line 1668
-            gSPDisplayList(g_displayListCursor++, ((&g_cameraViewDisplayListFirst)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((&g_cameraViewDisplayListSecond_de)));
-#else
-#line 1669
-            gSPDisplayList(g_displayListCursor++, ((&g_cameraViewDisplayListSecond_de)));
-#endif
             racer->viewports[g_lightingBufferIndex].vscale[0] = SCREEN_WD;
             racer->viewports[g_lightingBufferIndex].vscale[1] = SCREEN_HT;
             racer->viewports[g_lightingBufferIndex].vtrans[0] = SCREEN_WD;
             racer->viewports[g_lightingBufferIndex].vtrans[1] = SCREEN_HT;
-#if __SIZEOF_POINTER__ > 4
-            gSPMoveMem(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MV_VIEWPORT, 0, 16, ((&racer->viewports[g_lightingBufferIndex])));
-#else
-#line 1674
-            gSPMoveMem(g_displayListCursor++, G_MV_VIEWPORT, 0, 16, ((&racer->viewports[g_lightingBufferIndex])));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#else
-#line 1675
-            gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetColorImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_WD, (u32)((GUEST_GET(g_currentRenderFrame, Frame *)->colorImage)));
-#else
-#line 1676
-            gDPSetColorImage(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, SCREEN_WD, (u32)((g_currentRenderFrame->colorImage)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_FILL);
-#else
-#line 1677
-            gDPSetCycleType(g_displayListCursor++, G_CYC_FILL);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE);
-#else
-#line 1678
-            gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE, 0, 0, 0, SHADE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((0)), 0);
-#else
-#line 1679
-            gDPSetRenderMode(g_displayListCursor++, ((0)), 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-            gDPSetFillColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), ((0x10001)));
-#else
-#line 1680
-            gDPSetFillColor(g_displayListCursor++, ((0x10001)));
-#endif
-#if __SIZEOF_POINTER__ > 4
-            /* The whole picture's black clear (the fill word above is 0x10001) as a native fill in the list. */
-            if (UI_FillWanted(0, 0, SCREEN_WD, SCREEN_HT)) {
-                R_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
-            } else
-            gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, (SCREEN_WD), (SCREEN_HT));
-#else
-#line 1681
-            gDPFillRectangle(g_displayListCursor++, 0, 0, (SCREEN_WD), (SCREEN_HT));
-#endif
+            R_CaptureViewport(&racer->viewports[g_lightingBufferIndex]);
+            R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
+            R_FILL_RECT(0, 0, 0, 255, 0, 0, SCREEN_WD, SCREEN_HT);
             Geometry_InvalidateMaterialKeys();
         }
     }
@@ -2240,12 +1940,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
     for (racer = race->header.views.head; racer != 0;) {
 #endif
 #line 1686
-#if __SIZEOF_POINTER__ > 4
-        Gfx *world_begin = GUEST_GET(g_displayListCursor, Gfx *);
-#else
-#line 1687
-        Gfx *world_begin = g_displayListCursor;
-#endif
+        const void *world_begin = R_LIST_CURSOR();
         HUD_PANEL_BEGIN_PLAYER(race->header.views.count, camera_owner_port(find_owner((View *)racer)), racer->viewportX, racer->viewportWidth); Camera_SetupViewportAndFog(racer);
 #if __SIZEOF_POINTER__ > 4
         Camera_DrawWorldViewLayers((char *) racer, GUEST_PTR(world, char *));
@@ -2259,7 +1954,7 @@ void Camera_DrawActiveViews(Race *race, s32 world)
          * split views seal in place over each view's own viewport and scissor. */
         if (racer != &g_playerWeaponClassMode.view && racer->effect == 0)
 #if __SIZEOF_POINTER__ > 4
-            R_MarkWorldRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), world_begin, GUEST_GET(g_displayListCursor, Gfx *),
+            R_MarkWorldRange(GUEST_PTR(GUEST_GET(g_currentTaskFrame, Frame *)->commands, const void *), world_begin, R_LIST_CURSOR(),
                                  racer, racer->projectionMatrices[g_lightingBufferIndex]);
 #else
 #line 1696
@@ -2318,126 +2013,18 @@ void Camera_DrawViewportBorder(RacerViewport *racer) {
     y = entity->viewport[3];
     width = entity->viewport[0];
     height = entity->viewport[1];
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1738
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_1CYCLE);
-#else
-#line 1739
-    gDPSetCycleType(g_displayListCursor++, G_CYC_1CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE,
-                     0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE);
-#else
-#line 1740
-    gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE,
-                     0, 0, 0, PRIMITIVE, 0, 0, 0, PRIMITIVE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_RM_XLU_SURF, G_RM_XLU_SURF2);
-#else
-#line 1742
-    gDPSetRenderMode(g_displayListCursor++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetPrimColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, 0, 0, 0);
-#else
-#line 1743
-    gDPSetPrimColor(g_displayListCursor++, 0, 0, 0, 0, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y + 2.0f)); HUD_BORDER_END();
-#else
-#line 1744
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(g_displayListCursor++, x, y, (x + width) - 1.0f, y + 2.0f); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 2.0f,
-                    (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
-#else
-#line 1745
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); gDPFillRectangle(g_displayListCursor++, x, (y + height) - 2.0f,
-                    (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x + 2.0f, (y + height) - 1.0f)); HUD_BORDER_END();
-#else
-#line 1747
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(g_displayListCursor++, x, y, x + 2.0f, (y + height) - 1.0f); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); R_FILL_INVISIBLE(gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 2.0f, y,
-                    (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
-#else
-#line 1748
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); gDPFillRectangle(g_displayListCursor++, (x + width) - 2.0f, y,
-                    (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 1750
-    gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_FILL);
-#else
-#line 1751
-    gDPSetCycleType(g_displayListCursor++, G_CYC_FILL);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0, 0, SHADE, 0, 0, 0, SHADE,
-                     0, 0, 0, SHADE, 0, 0, 0, SHADE);
-#else
-#line 1752
-    gDPSetCombineLERP(g_displayListCursor++, 0, 0, 0, SHADE, 0, 0, 0, SHADE,
-                     0, 0, 0, SHADE, 0, 0, 0, SHADE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_RM_NOOP, G_RM_NOOP2);
-#else
-#line 1754
-    gDPSetRenderMode(g_displayListCursor++, G_RM_NOOP, G_RM_NOOP2);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetFillColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (1 << 16) | 1);
-#else
-#line 1755
-    gDPSetFillColor(g_displayListCursor++, (1 << 16) | 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); R_FILL_BLACK_INCLUSIVE(x, y, (x + width) - 1.0f, y, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, (x + width) - 1.0f, y)); HUD_BORDER_END();
-#else
-#line 1756
-    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP); gDPFillRectangle(g_displayListCursor++, x, y, (x + width) - 1.0f, y); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); R_FILL_BLACK_INCLUSIVE(x, (y + height) - 1.0f, (x + width) - 1.0f, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, (y + height) - 1.0f,
-                    (x + width) - 1.0f, (y + height) - 1.0f)); HUD_BORDER_END();
-#else
-#line 1757
-    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM); gDPFillRectangle(g_displayListCursor++, x, (y + height) - 1.0f,
-                    (x + width) - 1.0f, (y + height) - 1.0f); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); R_FILL_BLACK_INCLUSIVE(x, y, x, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), x, y, x, (y + height) - 1.0f)); HUD_BORDER_END();
-#else
-#line 1759
-    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT); gDPFillRectangle(g_displayListCursor++, x, y, x, (y + height) - 1.0f); HUD_BORDER_END();
-#endif
-#if __SIZEOF_POINTER__ > 4
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); R_FILL_BLACK_INCLUSIVE((x + width) - 1.0f, y, x + width, (y + height) - 1.0f, gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), (x + width) - 1.0f, y,
-                    x + width, (y + height) - 1.0f)); HUD_BORDER_END();
-#else
-#line 1760
-    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT); gDPFillRectangle(g_displayListCursor++, (x + width) - 1.0f, y,
-                    x + width, (y + height) - 1.0f); HUD_BORDER_END();
-#endif
+    HUD_BORDER_BEGIN(HUD_ANCHOR_TOP);
+    R_FILL_RECT(0, 0, 0, 255, x, y, x + width, y + 1);
+    HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_BOTTOM);
+    R_FILL_RECT(0, 0, 0, 255, x, y + height - 1, x + width, y + height);
+    HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_LEFT);
+    R_FILL_RECT(0, 0, 0, 255, x, y, x + 1, y + height);
+    HUD_BORDER_END();
+    HUD_BORDER_BEGIN(HUD_ANCHOR_RIGHT);
+    R_FILL_RECT(0, 0, 0, 255, x + width - 1, y, x + width + 1, y + height);
+    HUD_BORDER_END();
 }
 
 /* Posts a text as on-screen messages, one per line: when Cinema_IsSequenceActive reports it, the messages already in

@@ -45,15 +45,15 @@ void R_QueueWeapon(const void *at, bool begin);
  * R_QUEUE_DEPTH_CLEAR_MARK, a payload no placement span uses. */
 enum { R_QUEUE_DEPTH_CLEAR_MARK = 31 };
 void R_QueueDepthClear(const void *at);
-/* The low 16 bits of the simulation tick the game builds the open frame on. The latest one wins. */
-void R_QueueBuildTick(uint32_t tick16);
+/* The presentation surface and low 16 bits of the simulation tick the game builds the open frame on. The latest one wins. */
+void R_QueueFrameTarget(uint32_t surface, uint32_t tick16);
 
 /* Hands every item queued for root to emit, in submission order, with its byte offset from root and the two marker words
  * the translation inserts there, and forgets them. Returns the count emitted. */
 size_t R_QueueTake(const void *root, void (*emit)(void *user, size_t offset, uintptr_t w0, uintptr_t w1),
                               void *user);
-/* The build tick submitted for root since the last take of it. False when none was. */
-bool R_QueueTakeBuildTick(const void *root, uint32_t *tick16);
+/* The presentation surface and build tick submitted for root since the last take of it. False when none was. */
+bool R_QueueTakeFrameTarget(const void *root, uint32_t *surface, uint32_t *tick16);
 /* Items queued for every root and not yet taken. */
 size_t R_QueuePending(void);
 /* Submissions dropped because no frame was open or they lay before its root. */

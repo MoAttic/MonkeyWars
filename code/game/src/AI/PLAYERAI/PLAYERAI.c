@@ -7,7 +7,7 @@
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "TYPES.H"
-#include "gbi.h"
+
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/LIBSN_AND_RESIDENT_CALLBACKS.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -144,7 +144,6 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
     f32 first[16];
     f32 second[16];
     s32 output[4];
-    Gfx *command;
     f32 x;
     f32 y;
     f32 z;
@@ -156,23 +155,8 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
         return;
     }
 
-    Geometry_SetColorDither(192);
     Geometry_SetPrimitiveAlphaOverride(1, 32);
 
-#if __SIZEOF_POINTER__ > 4
-    command = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 159
-    command = g_displayListCursor++;
-#endif
-    gDPSetTexturePersp(command, G_TP_PERSP);
-#if __SIZEOF_POINTER__ > 4
-    command = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 161
-    command = g_displayListCursor++;
-#endif
-    gDPSetTextureFilter(command, G_TF_BILERP);
     Geometry_BeginModelBatch();
 
     x = ((GameplayCamera *)(camera))->viewLeft;
@@ -217,7 +201,6 @@ void Playerai_DrawAnimatedSprite(char *object, char *camera) {
 #line 193
     }
     Geometry_FlushModelBatch();
-    Geometry_SetColorDither(0);
     Geometry_SetPrimitiveAlphaOverride(0, 32);
 }
 

@@ -4,8 +4,7 @@
 /* The load time model converter. A model pack holds its vertices (section 0: an eight byte header, then 16 byte vertex
  * records: position s16 x3, a flag, texture coordinates s16 x2 in s10.5, then colour or normal bytes x4) and its parts
  * (section 2: one pack per part, whose section 0 is the part's material record and section 1 its packed command bytes).
- * Geometry_ExpandModelCommands turns the packed commands into guest display lists. This module reads the same bytes into
- * one native mesh instead, so the game can submit the model with R_Draw and no display list opcode at run time.
+ * The expanded pack retains materials and vertices. Rendering and collision share the decoded indexed mesh.
  *
  * The packed commands, as Geometry_ExpandModelCommands reads them (bytes, big end first in each pair):
  *   0x80 set: one triangle, three 5 bit vertex slots in bits 10 to 14, 5 to 9 and 0 to 4 of the pair. A second pair
@@ -42,7 +41,7 @@ typedef struct {
 typedef struct {
     const uint8_t *material;  /* the part's material record (section 0 of the part pack), borrowed from the pack */
     size_t material_bytes;
-    const uint8_t *list;      /* the part's expanded display list (section 1 of the expanded part pack), when kept */
+    const uint8_t *record;    /* expanded part header used by material batches */
     uint32_t first_index;     /* the part's triangles are indices [first_index, first_index + index_count) */
     uint32_t index_count;
 } R_CaptureModelPart;
@@ -171,9 +170,7 @@ typedef struct {
     R_CaptureTexFrame tex;
     float prim[4], env[4];
 } R_CaptureMaterial;
-/* The registered material of the capture. False when the capture chose something the native path does not model (a
- * combine mode past the table, a texture the lookup has no picture for, no combine mode at all): the caller keeps the
- * part's display list. The texture of a pack, frame and palette is looked up once and kept. */
+/* Register the captured material. Reject unknown modes and unavailable textures. */
 bool R_CaptureMaterialBuild(R_CaptureMaterial *out);
 
 /* ---- the view the game loaded for the draws that follow, captured where it loads it.
@@ -214,19 +211,7 @@ uint64_t R_CaptureRibbon(const void *first, const void *second, const void *m0, 
 uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_count, const uint16_t *indices,
                                   uint32_t index_count);
 
-/* While the game records a display list it keeps and plays again on later frames (the scene cache, the scene's object
- * lists), on is set: R_CaptureModelSubmitPart then draws nothing native, so every part writes its display list call into
- * the kept list and each replay draws it. A native draw is one frame's and would be missing from every replay. Calls
- * nest. */
-void R_CaptureModelRecording(bool on);
-
-/* A kept list of native part draws beside a kept display list (the scene cache). Between R_CaptureReplayBegin and
- * R_CaptureReplayEnd every part the game submits keeps its display list call, so the kept display list stays whole, and
- * joins the replay of key with the material and lights chosen when it was recorded. Each frame R_CaptureReplaySubmit draws
- * the replay at the list place at, with the view loaded now, and returns the draws made. It returns 0, drawing nothing,
- * when the replay is not whole (a part the native path could not draw when it was recorded), a part's model is no longer
- * kept, or no projection is loaded: the caller then plays the kept display list. A new begin of the same key replaces
- * the replay. */
+/* Record material and light choices per part. Replay poses the mesh for the current view. */
 void R_CaptureReplayBegin(const void *key);
 void R_CaptureReplayEnd(void);
 size_t R_CaptureReplaySubmit(const void *key, const void *at);
@@ -245,20 +230,18 @@ size_t R_CaptureReplaySubmit(const void *key, const void *at);
  * triangles, bones and texture coordinates from the model. */
 uint64_t R_CaptureModelSubmitPart(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base);
-/* R_CaptureModelSubmitPart for the part whose expanded display list is list (the batched draws of
- * Geometry_DrawMaterialGroups hold a part by its list). 0 when no kept model has a part with that list. */
-uint64_t R_CaptureModelSubmitList(const void *list, const void *bones, uint32_t bone_count, bool lit,
-                                  const void *vertex_base);
+void R_CaptureDrawPart(const void *at, const void *record, const void *bones, uint32_t bone_count,
+                       bool lit, const void *vertex_base);
 
 /* ---- the models of the running game, kept from load time to draw time.
  * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands
- * now a guest display list and its material record the 32 byte MeshMaterial). At that moment it hands both to
+ * now decoded into native triangles and its material record the 32 byte MeshMaterial). At that moment it hands both to
  * R_CaptureModelRemember, which decodes the packed commands and keeps the mesh for the expanded pack, its part
  * materials pointing at the expanded records. A draw finds the mesh by the expanded pack. The entry also keeps a check of
  * the expanded pack's bytes, so an address the resource cache reuses for other bytes finds nothing and never a stale mesh.
  * Both read a pack's size from its own closing offset. Thread safe. */
 
-/* Decodes packed and keeps the mesh for expanded. False when packed does not decode (the game keeps its display lists)
+/* Decodes packed and keeps the mesh for expanded. False when packed does not decode
  * or memory ran out. A second call for the same expanded pack replaces the first. */
 bool R_CaptureModelRemember(const void *packed, const void *expanded);
 /* The mesh kept for expanded, or NULL. It stays valid until the next remember of the same address or the reset. */

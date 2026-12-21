@@ -1,18 +1,11 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "RENDER/PLAYER_CONTROLLER_RESET_VIEWS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
-#include "gbi.h"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "TYPES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "renderer/r_interp.h"
-#if __SIZEOF_POINTER__ > 4
-/* The vertex triangles drawn natively (renderer/r_model_capture.h, renderer/r_queue.h). */
-extern void R_CaptureMaterialUntextured(void);
-extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
-                                                       const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
 
 /* Draws a player's marker when it is enabled at 0x1214: loads the player's matrix for the current view
    g_lightingBufferIndex from its table at 0x1500, sets the render and geometry modes, fills the eight vertices of
@@ -42,36 +35,13 @@ void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 0, 0,
                                         (uintptr_t)&player->views[g_lightingBufferIndex],
                                         &player->views[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-        gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &player->views[g_lightingBufferIndex], G_MTX_LOAD);
-#else
-#line 34
-        gSPMatrix(g_displayListCursor++, &player->views[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 35
-        gDPPipeSync(g_displayListCursor++);
-#endif
+        R_CaptureViewModelview(&player->views[g_lightingBufferIndex]);
         Geometry_InvalidateMaterialKeys();
         Geometry_SetModePreset(14);
         Geometry_SetCombineMode(28);
         red = 200;
         low = 100;
         high = 150;
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#else
-#line 42
-        gSPGeometryMode(g_displayListCursor++, G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_SHADE | G_SHADING_SMOOTH);
-#else
-#line 43
-        gSPGeometryMode(g_displayListCursor++, 0, G_SHADE | G_SHADING_SMOOTH);
-#endif
         g_playerDeathEffectVertices[0].x = 0;
         g_playerDeathEffectVertices[0].y = 1;
         g_playerDeathEffectVertices[0].z = 0;
@@ -152,54 +122,10 @@ void Player_DrawRedMarkerPrism(PlayerMarkerPrismView *player) {
         g_playerDeathEffectVertices[7].g = 0;
         g_playerDeathEffectVertices[7].b = 0;
         g_playerDeathEffectVertices[7].a = low;
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, g_playerDeathEffectVertices), 8, 0);
-#else
-#line 124
-        gSPVertex(g_displayListCursor++, (u32) g_playerDeathEffectVertices, 8, 0);
-#endif
-#line 125
-#if __SIZEOF_POINTER__ > 4
-        { static const unsigned short tris_[24] = {0, 1, 4, 1, 4, 5, 1, 2, 5, 2, 5, 6, 2, 3, 6, 3, 6, 7, 3, 0, 7, 0, 7, 4}; unsigned long long drawId_; R_CaptureMaterialUntextured(); drawId_ = R_CaptureModelSubmitVertices(GUEST_PTR(GUEST_WORD(u32, g_playerDeathEffectVertices), const void *), 8, tris_, 24); if (drawId_ != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), drawId_); } else { gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 4, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 4, 5, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 2, 5, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 2, 5, 6, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 2, 3, 6, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 3, 6, 7, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 3, 0, 7, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 7, 4, 0); } }
-#else
-#line 125
-        gSP1Triangle(g_displayListCursor++, 0, 1, 4, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 126
-        gSP1Triangle(g_displayListCursor++, 1, 4, 5, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 127
-        gSP1Triangle(g_displayListCursor++, 1, 2, 5, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 128
-        gSP1Triangle(g_displayListCursor++, 2, 5, 6, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 129
-        gSP1Triangle(g_displayListCursor++, 2, 3, 6, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 130
-        gSP1Triangle(g_displayListCursor++, 3, 6, 7, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 131
-        gSP1Triangle(g_displayListCursor++, 3, 0, 7, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 132
-        gSP1Triangle(g_displayListCursor++, 0, 7, 4, 0);
-#endif
+        static const uint16_t indices[] = {0, 1, 4, 1, 4, 5, 1, 2, 5, 2, 5, 6, 2, 3, 6, 3, 6, 7, 3, 0, 7, 0, 7, 4};
+        R_CaptureMaterialUntextured();
+        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+                     R_CaptureModelSubmitVertices(g_playerDeathEffectVertices, 8, indices, 24));
         if (player->second != 0) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 1, 0,
                                             (uintptr_t)&player->markers[g_lightingBufferIndex],

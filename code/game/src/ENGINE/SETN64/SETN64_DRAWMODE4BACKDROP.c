@@ -2,7 +2,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/AIPROFILE.H"
-#include "gbi.h"
 #include "COMMON/GFX.H"
 #include "COMMON/WORLD.H"
 #include "TYPES.H"
@@ -20,12 +19,6 @@
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 23
-extern Gfx *g_displayListCursor;
-#endif
 
 #include "COMMON/DISPLAY.H"
 
@@ -61,17 +54,10 @@ void SetN64_AdvanceToModeEight(struct GameSession *session) {
 void SetN64_DrawMode4Backdrop(void) {
     s32 width;
     s32 height;
-    Gfx *cmd;
 
     g_geometryFogEffectEnabled = 0;
     width = 0;
     height = 0;
-#if __SIZEOF_POINTER__ > 4
-    gDPSetColorImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, g_hudReferenceViewportWidth, (u32)GUEST_GET(g_currentRenderFrame, Frame *)->colorImage);
-#else
-#line 64
-    gDPSetColorImage(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, g_hudReferenceViewportWidth, (u32)g_currentRenderFrame->colorImage);
-#endif
     OnScreen_GetImageDimensions(905, 0, &width, &height);
     if ((width != 0) && (height != 0)) {
         OnScreen_DrawSpriteResource(905, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));

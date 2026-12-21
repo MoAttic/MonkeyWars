@@ -5,8 +5,7 @@
 #include "abi.h"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+
 #include "COMMON/MATH_HELPERS.H"
 #include "TYPES.H"
 #include "ENGINE/PARTICLE.H"
@@ -16,7 +15,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
-/* Draws an actor's ground shadow: probes the ground under the actor through Collision_ProbeGround_de into g_currentActorInstance, and when ground is found tilts the shadow model from g_actorMatrixPool to the ground normal, scales it by the actor's size shrinking with height above the ground, fades it with height (and with lost health for actors flagged 1), places it on the ground and draws it through Geometry_DrawIntensityMask between render-mode commands. */
+/* Draws an actor's ground shadow: probes the ground under the actor through Collision_ProbeGround_de into g_currentActorInstance, and when ground is found tilts the shadow model from g_actorMatrixPool to the ground normal, scales it by the actor's size shrinking with height above the ground, fades it with height (and with lost health for actors flagged 1), places it on the ground and draws it through Geometry_DrawIntensityMask. */
 extern char g_actorMatrixPool;
 
 extern struct CollisionInfo g_defaultProbeMotionSettings;
@@ -26,12 +25,6 @@ extern GUEST_PTR_FIELD(void *) g_currentActorInstance;
 #define g_currentActorInstance STORAGE_VIEW(g_currentActorInstance, Ground)
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 26
-extern Gfx *g_displayListCursor;
-#endif
 
 extern s32 Unicol_MoveActorWithCollision(Shared_ParticleInstance *, CVector3, void *);
 
@@ -164,39 +157,7 @@ void Particle_DrawGroundShadow(Shared_Particle *actor, GameplayCamera *view) {
     ScaleMatrixLocal(matrix, size, 1.0f, size);
     TranslateMatrix(matrix, point.x, point.y, point.z);
     Graphu64_ConvertMatrixToFixed(matrix, model);
-    {
-#if __SIZEOF_POINTER__ > 4
-        Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 138
-        Gfx *cmd = g_displayListCursor++;
-#endif
-        gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 140
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetCycleType(cmd, G_CYC_2CYCLE);
-    }
     Geometry_DrawIntensityMask(model, 1, (u32)alpha);
-    {
-#if __SIZEOF_POINTER__ > 4
-        Gfx *cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 145
-        Gfx *cmd = g_displayListCursor++;
-#endif
-        gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-        cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 147
-        cmd = g_displayListCursor++;
-#endif
-        gDPSetCycleType(cmd, G_CYC_1CYCLE);
-    }
 }
 
 void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view) {

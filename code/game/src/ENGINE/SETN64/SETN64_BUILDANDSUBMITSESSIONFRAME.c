@@ -82,11 +82,8 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     Geometry_InitializeModelRenderState();
     SetN64_BeginFrameDisplayList(world);
     /* The frame names the tick it is built on: the renderer may translate it on a later tick. */
-#if __SIZEOF_POINTER__ > 4
-    R_QueueBuildTick(R_InterpTick(R_InterpGlobal()));
-#else
-    gDPNoOpTag(g_displayListCursor++, R_TAG_BUILD_TICK(R_InterpTick(R_InterpGlobal())));
-#endif
+    R_QueueFrameTarget(GUEST_GET(g_currentTaskFrame, Frame *)->colorImage & 0x1FFFFFFFu,
+                       R_InterpTick(R_InterpGlobal()));
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(&world->viewport);
@@ -130,52 +127,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
             Frontend_AdvanceVideoMode();
         }
         SetN64_ClearDepthRect(world, 0, 480, 0, 360, 0);
-#if __SIZEOF_POINTER__ > 4
-        gDPSetScissorFrac(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),0,0,0,0x77C,0x59C);
-#else
-#line 100
-        gDPSetScissorFrac(g_displayListCursor++,0,0,0,0x77C,0x59C);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetColorImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),G_IM_FMT_RGBA,G_IM_SIZ_16b,480,GUEST_GET(g_currentTaskFrame, Frame *)->colorImage);
-#else
-#line 101
-        gDPSetColorImage(g_displayListCursor++,G_IM_FMT_RGBA,G_IM_SIZ_16b,480,g_currentTaskFrame->colorImage);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),G_CYC_FILL);
-#else
-#line 102
-        gDPSetCycleType(g_displayListCursor++,G_CYC_FILL);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCombineLERP(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),0,0,0,SHADE,0,0,0,SHADE,0,0,0,SHADE,0,0,0,SHADE);
-#else
-#line 103
-        gDPSetCombineLERP(g_displayListCursor++,0,0,0,SHADE,0,0,0,SHADE,0,0,0,SHADE,0,0,0,SHADE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetRenderMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),G_RM_NOOP,G_RM_NOOP2);
-#else
-#line 104
-        gDPSetRenderMode(g_displayListCursor++,G_RM_NOOP,G_RM_NOOP2);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetFillColor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),0x10001);
-#else
-#line 105
-        gDPSetFillColor(g_displayListCursor++,0x10001);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        /* The video mode change's black frame (the fill word above is 0x10001) as a native fill in the list. */
-        if (UI_FillWanted(0, 0, 480, 360)) {
-            R_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
-        } else
-        gDPFillRectangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))),0,0,480,360);
-#else
-#line 106
-        gDPFillRectangle(g_displayListCursor++,0,0,480,360);
-#endif
+        R_FILL_RECT(0, 0, 0, 255, 0, 0, 480, 360);
         g_selectionMessageStage--;
     }
 #if __SIZEOF_POINTER__ > 4

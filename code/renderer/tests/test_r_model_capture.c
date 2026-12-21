@@ -451,14 +451,10 @@ static void test_submit_part(void) {
     identity_record(projection, 0);
     check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0, "no projection loaded draws nothing native");
     R_CaptureViewProjection(projection);
-    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, true, NULL) == 0, "a lit part keeps its display list");
-    check(R_CaptureModelSubmitPart(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model keeps its list");
+    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, true, NULL) == 0, "a lit part needs lights");
+    check(R_CaptureModelSubmitPart(expanded, 1, bone, 1, false, NULL) == 0, "a part past the model is rejected");
     const uint64_t id = R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);
     check(id != 0, "an unlit part on a loaded view is drawn natively");
-    R_CaptureModelRecording(true);
-    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
-          "a part recorded into a kept list keeps its display list call");
-    R_CaptureModelRecording(false);
     const Stored draw = take_stored(id);
     check(draw.found && draw.draw.vertex_count == 3 && draw.draw.index_count == 3 && draw.draw.override_colors &&
               fabsf(draw.draw.prim_color[1] - 20.0f / 255.0f) < 1e-6f,
@@ -488,12 +484,8 @@ static void test_submit_part(void) {
     check(moved.found && fabsf(moved.v[2].position[0] + moved.draw.model[12] - 105.0f) < 1e-3f && fabsf(moved.v[2].color[0] - 7.0f / 255.0f) < 1e-6f &&
               fabsf(moved.v[1].position[0] + moved.draw.model[12] - 15.0f) < 1e-3f,
           "another vertex buffer gives the positions and colours of its records");
-    /* a batched mesh names its part by the part's expanded display list */
     const R_CaptureModel *kept_model = R_CaptureModelFind(expanded);
-    check(kept_model && kept_model->parts[0].list != NULL &&
-              take_stored(R_CaptureModelSubmitList(kept_model->parts[0].list, bone, 1, false, NULL)).found,
-          "a part is found and drawn by its expanded list");
-    check(R_CaptureModelSubmitList(base, bone, 1, false, NULL) == 0, "a list no kept part has draws nothing");
+    check(kept_model && kept_model->parts[0].record != NULL, "the material batch retains its part header");
     /* loose vertex records, as a particle's quad: posed by the captured modelview */
     const uint16_t tri[3] = {0, 1, 2}, bad[3] = {0, 1, 3};
     check(R_CaptureModelSubmitVertices(base + 8, 3, tri, 3) == 0, "no modelview loaded draws no loose triangles");
@@ -513,11 +505,10 @@ static void test_submit_part(void) {
     check(ribbon.found && ribbon.draw.vertex_count == 6 && fabsf(ribbon.v[0].position[0] + ribbon.draw.model[12] - 5.0f) < 1e-3f &&
               fabsf(ribbon.v[3].position[0] + ribbon.draw.model[12] - 1000.0f) < 1e-2f,
           "each run is posed by its own matrix");
-    /* a kept list: recorded once with its display list calls, then drawn natively every frame */
+    /* A material batch records a part once for each frame to draw. */
     static const char scene_key[1] = {0};
     R_CaptureReplayBegin(scene_key);
-    check(R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL) == 0,
-          "a part recorded into a kept list keeps its display list call");
+    R_CaptureDrawPart(base, kept_model->parts[0].record, bone, 1, false, NULL);
     R_CaptureReplayEnd();
     check(R_CaptureReplaySubmit(scene_key, base) == 1, "the replay draws its part natively each frame");
     check(R_CaptureReplaySubmit(scene_key, base) == 1, "and again on the next frame");
@@ -526,7 +517,7 @@ static void test_submit_part(void) {
     (void)R_CaptureModelSubmitPart(expanded, 0, bone, 1, false, NULL);
     R_CaptureMaterialCombine(19);
     R_CaptureReplayEnd();
-    check(R_CaptureReplaySubmit(scene_key, base) == 0, "a replay with a part it cannot draw plays the kept list instead");
+    check(R_CaptureReplaySubmit(scene_key, base) == 0, "a replay with a part it cannot draw is rejected");
     R_CaptureModelReset();
     R_CaptureViewReset();
 }

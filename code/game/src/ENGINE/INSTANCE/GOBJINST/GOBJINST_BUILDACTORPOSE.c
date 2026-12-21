@@ -841,14 +841,7 @@ s32 Gobjinst_BuildActorPose(Shared_PoseActor *actor, void *modelPack, s32 model)
 }
 
 #include "COMMON/VIEWFLAGS.H"
-#include "gbi.h"
 extern char s_actorModelVariantResourceTag[];
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 785
-extern Gfx *g_displayListCursor;
-#endif
 typedef struct SceneModelRef {
     u8 pad0[0x1C];
     u32 viewMask; /* 0x1C */
@@ -911,7 +904,7 @@ struct SceneObject {
     u8 pad18[0x5C];
     f32 transform[16]; /* 0x74 */
     u8 padB4[0xC];
-    Gfx *cached; /* 0xC0 */
+    u32 cached;
     s32 resource; /* 0xC4 */
     u8 padC8[8];
     s32 resourceFlags; /* 0xD0 */
@@ -929,10 +922,6 @@ struct SceneObject {
 extern void *Gobjinst_RequestAnimatedModelVariant(SceneObject *, s32);
 extern s32 Visdata_TestBoxAgainstFrustum(void *, void *);
 extern void TextLoad_ResetTextureCache(void);
-/* Draws one scene object: loads its model, culls its bounding box against the camera's clip box and plane test,
- * then records the object's draw callback into a display list cached on the object (a branch placeholder is
- * patched at the end) or replays the cached list.
- * Byte-exact for us-rev1. */
 void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *camera) {
     void **mem;
     void *model;
@@ -1019,22 +1008,6 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
     }
     Geometry_InvalidateMaterialKeys();
     TextLoad_ResetTextureCache();
-#if __SIZEOF_POINTER__ > 4
-    if (GUEST_GET(object->cached, Gfx *) != 0) {
-#else
-#line 675
-    if (object->cached != 0) {
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), n64c_guest_word(GUEST_GET(object->cached, Gfx *)));
-#else
-#line 676
-        gSPDisplayList(g_displayListCursor++, (unsigned int)object->cached);
-#endif
-#line 677
-        Cache_UnlockResource(0, mem);
-        return;
-    }
     first = Gobjinst_RequestAnimatedModelVariant(object, object->firstKey);
     if (first == 0) {
         Cache_UnlockResource(0, mem);
@@ -1088,37 +1061,11 @@ void Gobjinst_DrawVisibleCachedActor(SceneObject *object, struct RacerViewport *
 #endif
     context.pad = 0;
 #if __SIZEOF_POINTER__ > 4
-    GUEST_SET(object->cached, GUEST_GET(g_displayListCursor, Gfx *));
-#else
-#line 704
-    object->cached = g_displayListCursor;
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPBranchList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0);
-#else
-#line 705
-    gSPBranchList(g_displayListCursor++, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
     GUEST_GET_CB(object->draw, void (*)(SceneObject *, void *, DrawContext *))(object, &object->behaviorFlags, &context);
     n64c_guest_unpin(offset_pin);
 #else
 #line 706
     object->draw(object, &object->behaviorFlags, &context);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPEndDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 707
-    gSPEndDisplayList(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPBranchList(((Gfx *)n64c_guest_postinc(&object->cached, (long)sizeof(Gfx))), n64c_guest_word(GUEST_GET(g_displayListCursor, Gfx *)));
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), n64c_guest_word(GUEST_GET(object->cached, Gfx *)));
-#else
-#line 708
-    gSPBranchList(object->cached++, (unsigned int)g_displayListCursor);
-    gSPDisplayList(g_displayListCursor++, (unsigned int)object->cached);
 #endif
 #line 710
     Cache_UnlockResource(0, first);

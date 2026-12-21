@@ -5,7 +5,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "gbi.h"
+
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
@@ -39,7 +39,6 @@ extern void SetN64_ClearDepthRect(void *unused, s32 left, s32 right, s32 top,
 void Player_DrawPlayerModel(void *player, void *camera) {
     CVector3 pos;
     s32 value;
-    Gfx *cmd;
 
     pos = ((LevelActor *)player)->position0;
     pos.y += ((LevelActor *)player)->eyeHeight;
@@ -79,55 +78,6 @@ void Player_DrawPlayerModel(void *player, void *camera) {
     ((void (*)(void *, void *, s32, s32))Scene_ChangeInstanceModel)(&g_world, player, value,
                   ((Shared_ActorView *)player)->effectId);
 
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 62
-    cmd = g_displayListCursor++;
-#endif
-    gDPPipeSync(cmd);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 64
-    cmd = g_displayListCursor++;
-#endif
-    gDPSetCycleType(cmd, G_CYC_2CYCLE);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 66
-    cmd = g_displayListCursor++;
-#endif
-    gSPGeometryMode(cmd, 0, G_FOG);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 68
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 4, 2);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 70
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 12, 2);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 72
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 20, 0xFFFE);
-#if __SIZEOF_POINTER__ > 4
-    cmd = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 74
-    cmd = g_displayListCursor++;
-#endif
-    gSPMoveWord(cmd, G_MW_CLIP, 28, 0xFFFE);
 
     Gobjinst_DrawVisibleCachedActor(player, camera);
     if (((Shared_ActorView *)player)->targeting != 0) {
@@ -147,18 +97,6 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
 
     if ((((Shared_ActorView *)player)->selectedAction != -1) &&
         (((Shared_ActorView *)player)->lives != 0)) {
-#if __SIZEOF_POINTER__ > 4
-        gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 95
-        gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetTexturePersp(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TP_PERSP);
-#else
-#line 96
-        gDPSetTexturePersp(g_displayListCursor++, G_TP_PERSP);
-#endif
         Geometry_InvalidateMaterialKeys();
 
 #if __SIZEOF_POINTER__ > 4
@@ -177,36 +115,6 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
         SetN64_ClearDepthRect(&g_gameSession, (s32)left, (s32)right, (s32)top,
                       (s32)bottom, camera->clipMode);
 
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_FOG);
-#else
-#line 110
-        gSPGeometryMode(g_displayListCursor++, 0, G_FOG);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 4, 1);
-#else
-#line 111
-        gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 4, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 12, 1);
-#else
-#line 112
-        gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 12, 1);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 20, 0xFFFF);
-#else
-#line 113
-        gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 20, 0xFFFF);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPMoveWord(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_MW_CLIP, 28, 0xFFFF);
-#else
-#line 114
-        gSPMoveWord(g_displayListCursor++, G_MW_CLIP, 28, 0xFFFF);
-#endif
         Geometry_BeginModelBatch();
         Gobjinst_DrawVisibleCachedActor(&((Shared_ActorView *)player)->weapon, camera);
         Geometry_FlushModelBatch();

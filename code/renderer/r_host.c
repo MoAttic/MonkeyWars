@@ -83,14 +83,6 @@ static void on_lifecycle(void *context, Sys_LifecycleEvent event, uint64_t epoch
         host->lifecycle(host->lifecycle_user, paused);
 }
 
-static int hook_color_image(void *user, uint32_t phys, uint32_t width, uint32_t height, uintptr_t extra[2]) {
-    (void)width;
-    (void)height;
-    (void)extra;
-    ((TranslateContext *)user)->surface = phys;
-    return 0; /* nothing is added to the list */
-}
-
 static void hook_matrix_bound(void *user, const uintptr_t cmd[2], uintptr_t guest_addr) {
     R_FrameInterpMatrixBound(((TranslateContext *)user)->interp, cmd, guest_addr);
 }
@@ -388,14 +380,13 @@ int R_HostRunTask(R_Host *host, const R_GuestMem *mem, uint32_t dl, R_TranslateS
     host->translate.surface = 0;
     uint32_t tick16 = 0;
     if (mem->base && !mem->replay &&
-        R_QueueTakeBuildTick(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &tick16))
+        R_QueueTakeFrameTarget(mem->base + ((dl & 0x1FFFFFFFu) & mem->mask), &host->translate.surface, &tick16))
         R_FrameInterpBuildTick(host->interp, tick16); /* before the translation binds the frame's matrices */
     size_t marker_count = 0;
     R_TranslateMarker *markers = collect_markers(host, mem, dl, &marker_count);
     R_TranslateHooks hooks;
     memset(&hooks, 0, sizeof hooks);
     hooks.user = &host->translate;
-    hooks.color_image = hook_color_image;
     hooks.matrix_bound = hook_matrix_bound;
     hooks.markers = markers;
     hooks.marker_count = marker_count;

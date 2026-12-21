@@ -5,8 +5,7 @@
 #include "COMMON/HOST_LIBC.H"
 #include "COMMON/LIGHTDATA.H"
 #include "COMMON/VECTOR4F.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+
 #include "TYPES.H"
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
@@ -65,13 +64,7 @@ extern char g_resourceWordRequestLabel;
 
 extern void Cache_UnlockResource(void *, void *);
 
-/* Loads the scene's point lights into the display list: with no light in g_dynamicLightPool it clears geometry mode bit 0x80, otherwise it sets it and fills eight light slots from the light list, transforming each active light's position into the view, storing its negated view direction, its colour scaled by its intensity, its falloff and a fixed range, marking unused slots off, and emits the light-move command for each slot, then advances the light buffer. The first direction component is truncated into a local before negating. */
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 54
-extern Gfx *g_displayListCursor;
-#endif
+/* Update the active view lights and advance its eight slots. */
 
 extern s32 g_pointLightBufferOffset;
 
@@ -487,22 +480,9 @@ void Defs_SetupPointLights(char *view) {
 #endif
 #line 400
     if (node == 0) {
-#if __SIZEOF_POINTER__ > 4
-        Gfx *g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 401
-        Gfx *g = g_displayListCursor++;
-#endif
-        gSPGeometryMode(g, 0x80, 0);
         g_pointLightBufferOffset += 8;
         return;
     }
-#if __SIZEOF_POINTER__ > 4
-    gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0x80);
-#else
-#line 406
-    gSPGeometryMode(g_displayListCursor++, 0, 0x80);
-#endif
     for (i = 0; i < 8; i++) {
         if (node != 0 && node->active != 0) {
 #if __SIZEOF_POINTER__ > 4
@@ -550,15 +530,6 @@ void Defs_SetupPointLights(char *view) {
             node = GUEST_PTR(Gdynlight_GetNextLight(&g_dynamicLightPool, node), void *);
 #endif
 #line 430
-        }
-        {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 432
-            Gfx *g = g_displayListCursor++;
-#endif
-            gSPMoveMem(g, 10, ((i + 1) * 2 + 10) * 8, 16, &g_pointLightBuffer[i + g_pointLightBufferOffset]);
         }
     }
     g_pointLightBufferOffset += 8;

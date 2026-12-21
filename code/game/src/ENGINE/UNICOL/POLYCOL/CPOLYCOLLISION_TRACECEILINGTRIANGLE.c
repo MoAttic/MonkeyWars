@@ -43,8 +43,8 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     void *collisionElement;
     void **meshResource;
     void *meshData;
-    s32 *displayListTable;
-    s32 displayListCount;
+    s32 *parts;
+    s32 partCount;
     s32 index;
 
 #if __SIZEOF_POINTER__ > 4
@@ -75,14 +75,14 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
         ((ContextB0 *)contextAddress)->vertices = SetN64_GetPackSection(meshData, 0);
 #endif
 #line 56
-        displayListTable = SetN64_GetPackSection(meshData, 2);
-        displayListCount = *displayListTable;
+        parts = SetN64_GetPackSection(meshData, 2);
+        partCount = *parts;
         index = 0;
-        if (displayListCount > 0) {
+        if (partCount > 0) {
             do {
-                PolyCol_TraceMeshDisplayList(contextAddress, SetN64_GetPackSection((void *) displayListTable, index));
+                PolyCol_TraceMeshPart(contextAddress, meshData, index);
                 index += 1;
-            } while (index < displayListCount);
+            } while (index < partCount);
         }
     }
 }

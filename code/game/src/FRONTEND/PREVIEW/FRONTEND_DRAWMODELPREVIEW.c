@@ -104,7 +104,6 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
         }
     }
 }
-#include "COMMON/GFX.H"
 #include "COMMON/GLOBALS.H"
 #include "COMMON/INTEGERSTATEB0.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
@@ -114,7 +113,7 @@ void Preview_SelectMatchingPreviewModel(ModelPreview *preview, s32 id, s32 extra
 #include "COMMON/TRIPLE.H"
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "TYPES.H"
-#include "gbi.h"
+extern void R_CaptureViewProjection(const void *);
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "ui/preview_idle.h"
 s32 Gobjinst_UpdateActorRootDisplacement(void *);
@@ -144,62 +143,16 @@ void Preview_DrawModelPreview(ModelPreview *self) {
     if (self->modelLoaded != 0) {
         saved = g_geometryFogEffectEnabled;
         g_geometryFogEffectEnabled = 0;
-        {
-#if __SIZEOF_POINTER__ > 4
-            Gfx *g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-            u32 address;
-            if (s_preview_proj_override != 0) {
-                address = GUEST_WORD(u32, s_preview_proj_override);
-            } else {
-                address = (u32)(g_lightingBufferIndex << 6);
-                address += ((ptrdiff_t)offsetof(GameplayCamera, projection));
-                address += GUEST_WORD(u32, view);
-            }
-#else
-#line 92
-            Gfx *g = g_displayListCursor++;
-            u32 address;
-            if (s_preview_proj_override != 0) {
-                address = (u32)s_preview_proj_override;
-            } else {
-                address = (u32)(g_lightingBufferIndex << 6);
-                address += ((ptrdiff_t)offsetof(GameplayCamera, projection));
-                address += (u32)view;
-            }
-#endif
-#line 96
-            gSPMatrix(g, (u32)address, G_MTX_LOAD | G_MTX_PROJECTION);
-        }
+        const void *projection = s_preview_proj_override;
+        if (!projection)
+            projection = (const char *)view + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex;
+        R_CaptureViewProjection(projection);
         local10 = self->facing;
         Graphu64_TransformPoint(&view->camera, &local10, &local20);
         if (Cache_GetResourceActivityState() == 0) {
             Cache_SetResourceActivityState(1);
         }
         Combine_ConfigurePrimitiveRenderFlags(0x33335);
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 104
-        gDPPipeSync(g_displayListCursor++);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
-#else
-#line 105
-        gDPSetCycleType(g_displayListCursor++, G_CYC_2CYCLE);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetTexturePersp(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TP_PERSP);
-#else
-#line 106
-        gDPSetTexturePersp(g_displayListCursor++, G_TP_PERSP);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gDPSetTextureFilter(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_TF_BILERP);
-#else
-#line 107
-        gDPSetTextureFilter(g_displayListCursor++, G_TF_BILERP);
-#endif
         Geometry_InitializeModelRenderState();
         draw->position = local20;
         draw->referencePosition = local20;
@@ -226,13 +179,6 @@ void Preview_DrawModelPreview(ModelPreview *self) {
         draw->lightingZero = g_menuModelPreviewLighting;
         draw->lightingOne = g_menuModelPreviewLighting;
         Geometry_FlushModelBatch();
-        /* Gobjinst_DrawVisibleCachedActor caches g_displayListCursor in padC0 (+0xC0) for same-frame
-         * reuse; Gobjinst_RotatePoseMatrixBuffers zeroes it next frame, and freeing the preview screen
-         * otherwise leaves a stale display-list cursor word in freed heap memory. */
-        draw->padC0[0] = 0;
-        draw->padC0[1] = 0;
-        draw->padC0[2] = 0;
-        draw->padC0[3] = 0;
         g_geometryFogEffectEnabled = saved;
     }
 }
@@ -252,23 +198,11 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     CVector3 local80;
     MenuModelScreen *view;
     ModelPreviewActor *draw;
-    Gfx *g;
     f32 ratio;
     PreviewActorDefinition *source;
     XPlus_FillMemory(&local60, 0, sizeof(local60));
-#if __SIZEOF_POINTER__ > 4
-    g = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 151
-    g = g_displayListCursor++;
-#endif
     view = g_fallbackScreenMessageEmitter;
-#if __SIZEOF_POINTER__ > 4
-    gSPMatrix(g, GUEST_WORD(u32, &view->matrices[g_lightingBufferIndex]), G_MTX_LOAD | G_MTX_PROJECTION);
-#else
-#line 153
-    gSPMatrix(g, &view->matrices[g_lightingBufferIndex], G_MTX_LOAD | G_MTX_PROJECTION);
-#endif
+    R_CaptureViewProjection(&view->matrices[g_lightingBufferIndex]);
     self->updatePose = 1;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;

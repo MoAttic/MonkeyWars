@@ -4,8 +4,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
@@ -18,13 +17,6 @@
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "RENDER/SOUNDELEMENT_PLAYFLATSOUND.H"
 #include "renderer/r_interp.h"
-#if __SIZEOF_POINTER__ > 4
-/* The vertex triangles drawn natively (renderer/r_model_capture.h, renderer/r_queue.h). */
-extern void R_CaptureMaterialUntextured(void);
-extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
-                                                       const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
 
 extern s32 Playerai_PlayerHasAmmoForWeapon(void *player, s32 requestedWeaponType);
 
@@ -50,35 +42,11 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 2, 0,
                                         (uintptr_t)&node->matrices[g_lightingBufferIndex],
                                         &node->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-#if __SIZEOF_POINTER__ > 4
-        gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &node->matrices[g_lightingBufferIndex]), G_MTX_LOAD);
-#else
-#line 34
-        gSPMatrix(g_displayListCursor++, (u32)&node->matrices[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
-#line 35
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 35
-        gDPPipeSync(g_displayListCursor++);
-#endif
+        R_CaptureViewModelview(&node->matrices[g_lightingBufferIndex]);
         Geometry_InvalidateMaterialKeys();
         Geometry_SetModePreset(14);
         Geometry_SetCombineMode(28);
         red=200; alpha=150;
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#else
-#line 40
-        gSPGeometryMode(g_displayListCursor++, G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_SHADE | G_SHADING_SMOOTH);
-#else
-#line 41
-        gSPGeometryMode(g_displayListCursor++, 0, G_SHADE | G_SHADING_SMOOTH);
-#endif
         g_weaponRedMarkerVertices[0].x=1;
         g_weaponRedMarkerVertices[0].y=1;
         g_weaponRedMarkerVertices[0].z=0;
@@ -119,28 +87,16 @@ void Weaponai_DrawRedMarkerQuad(void *object, void *unused) {
         g_weaponRedMarkerVertices[3].g=0;
         g_weaponRedMarkerVertices[3].b=0;
         g_weaponRedMarkerVertices[3].a=alpha;
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, g_weaponRedMarkerVertices), 4, 0);
-        { static const unsigned short tris_[6] = {0, 1, 2, 1, 2, 3}; unsigned long long drawId_; R_CaptureMaterialUntextured(); drawId_ = R_CaptureModelSubmitVertices(GUEST_PTR(GUEST_WORD(u32, g_weaponRedMarkerVertices), const void *), 4, tris_, 6); if (drawId_ != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), drawId_); } else { gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 1, 2, 3, 0); } }
+        static const uint16_t indices[] = {0, 1, 2, 1, 2, 3};
+        R_CaptureMaterialUntextured();
+        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+                     R_CaptureModelSubmitVertices(g_weaponRedMarkerVertices, 4, indices, 6));
         if(node->extra) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
                                             (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],
                                             &node->extraMatrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
             Fx_DrawRedParticleQuad(GUEST_WORD(u32, &node->extraMatrices[g_lightingBufferIndex]));
         }
-#else
-#line 82
-        gSPVertex(g_displayListCursor++, (u32)g_weaponRedMarkerVertices, 4, 0);
-        gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
-        gSP1Triangle(g_displayListCursor++, 1, 2, 3, 0);
-        if(node->extra) {
-            R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)node, R_INTERP_MARKER, 3, 0,
-                                            (uintptr_t)&node->extraMatrices[g_lightingBufferIndex],
-                                            &node->extraMatrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-            Fx_DrawRedParticleQuad((u32)&node->extraMatrices[g_lightingBufferIndex]);
-        }
-#endif
-#line 86
     }
 }
 

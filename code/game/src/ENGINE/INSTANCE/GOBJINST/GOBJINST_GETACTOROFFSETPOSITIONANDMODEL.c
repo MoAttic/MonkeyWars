@@ -2,8 +2,7 @@
 #include "COMMON/ACTORRESOURCEHEADER.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+extern void R_CaptureViewProjection(const void *record);
 #include "TYPES.H"
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
@@ -43,8 +42,6 @@ void Gobjinst_DrawModelWithProjection(void *actor, Camera *camera, f32 *transfor
     f32 mf[16];
     s32 mtx;
     s32 matrices;
-    Gfx *restore;
-    Gfx *load;
     s32 offset;
 
 #if __SIZEOF_POINTER__ > 4
@@ -75,12 +72,7 @@ void Gobjinst_DrawModelWithProjection(void *actor, Camera *camera, f32 *transfor
                                  (uint32_t)((uintptr_t)camera >> 3) ^ ((uint32_t)layer << 24), (uint64_t)layer,
                                  (uintptr_t)GUEST_PTR(mtx, void *), mf, R_INTERP_FLAG_NONE);
 #line 52
-#if __SIZEOF_POINTER__ > 4
-            gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), mtx, G_MTX_LOAD | G_MTX_PROJECTION);
-#else
-#line 52
-            gSPMatrix(g_displayListCursor++, mtx, G_MTX_LOAD | G_MTX_PROJECTION);
-#endif
+            R_CaptureViewProjection(GUEST_PTR(mtx, const void *));
 #if __SIZEOF_POINTER__ > 4
             Geometry_DrawResourceModel(layer, camera->style, GUEST_GET(object->animationMatrices, void *), 1,
 #else
@@ -89,14 +81,8 @@ void Gobjinst_DrawModelWithProjection(void *actor, Camera *camera, f32 *transfor
 #endif
 #line 54
                           &object->lighting[g_lightingBufferIndex], 0, object->renderPass);
-#if __SIZEOF_POINTER__ > 4
-            restore = ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)));
-#else
-#line 55
-            restore = g_displayListCursor++;
-#endif
             offset = (g_lightingBufferIndex << 6) + 896;
-            gSPMatrix(restore, matrices + offset, G_MTX_LOAD | G_MTX_PROJECTION);
+            R_CaptureViewProjection(GUEST_PTR(matrices + offset, const void *));
         }
     }
 }

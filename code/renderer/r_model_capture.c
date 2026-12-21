@@ -462,17 +462,16 @@ bool R_CaptureModelRemember(const void *packed, const void *expanded) {
     }
     /* The materials the draws read are the expanded records: the packed ones go with the packed pack. */
     for (size_t i = 0; i < model.part_count; ++i) {
-        const uint8_t *part, *material, *list;
-        size_t part_bytes, material_bytes, list_bytes;
+        const uint8_t *part, *material;
+        size_t part_bytes, material_bytes;
         if (!R_CaptureModelPackSection(out_parts, out_parts_bytes, (uint32_t)i, &part, &part_bytes) ||
-            !R_CaptureModelPackSection(part, part_bytes, 0, &material, &material_bytes) ||
-            !R_CaptureModelPackSection(part, part_bytes, 1, &list, &list_bytes)) {
+            !R_CaptureModelPackSection(part, part_bytes, 0, &material, &material_bytes)) {
             R_CaptureModelFree(&model);
             return false;
         }
         model.parts[i].material = material;
         model.parts[i].material_bytes = material_bytes;
-        model.parts[i].list = list;
+        model.parts[i].record = part;
     }
     const uint64_t check = pack_check(out, out_bytes);
     pthread_mutex_lock(&kept_lock);
@@ -897,7 +896,6 @@ void R_CaptureViewModelview(const void *record) {
     view.modelview_record = record;
 }
 
-static int recording;
 
 bool R_CaptureApplyView(R_Draw *draw) {
     if (!view.projection_set || !view.modelview_set)
@@ -946,7 +944,7 @@ uint64_t R_CaptureModelSubmitRuns(const R_CaptureVertexRun *runs, uint32_t run_c
         count += runs[r].count;
         needs_modelview |= runs[r].matrix == NULL;
     }
-    if (recording || !count || !indices || !index_count || !view.projection_set ||
+    if (!count || !indices || !index_count || !view.projection_set ||
         (needs_modelview && !view.modelview_set) || !R_CaptureMaterialBuild(&material))
         return 0;
     for (uint32_t i = 0; i < index_count; ++i)
@@ -1024,31 +1022,6 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
  * material, a kept list being recorded. */
 static unsigned long refused[7];
 
-void R_CaptureModelRecording(bool on) {
-    recording += on ? 1 : -1;
-    if (recording < 0)
-        recording = 0;
-}
-
-uint64_t R_CaptureModelSubmitList(const void *list, const void *bones, uint32_t bone_count, bool lit,
-                                  const void *vertex_base) {
-    uintptr_t expanded = 0;
-    uint32_t part = 0;
-    if (!list)
-        return 0;
-    pthread_mutex_lock(&kept_lock);
-    for (size_t m = 0; m < kept_count && !expanded; ++m)
-        for (size_t p = 0; p < kept[m].model.part_count; ++p)
-            if (kept[m].model.parts[p].list == list) {
-                expanded = kept[m].expanded;
-                part = (uint32_t)p;
-                break;
-            }
-    pthread_mutex_unlock(&kept_lock);
-    /* the submit finds the model again by its expanded pack and its check, so a reused address draws nothing stale */
-    return expanded ? R_CaptureModelSubmitPart((const void *)expanded, part, bones, bone_count, lit, vertex_base) : 0;
-}
-
 /* ---- kept lists of native part draws (native_replay_*) */
 typedef struct {
     uintptr_t expanded;
@@ -1095,7 +1068,7 @@ static void replay_record(const void *expanded, uint32_t part, const void *bones
     ReplayEntry e = {(uintptr_t)expanded, part, bone_count, bones, vertex_base, lit, {0}, lights};
     if (!R_CaptureMaterialBuild(&e.material) || (lit && !lights.set) ||
         !grow((void **)&replay_open->entries, &replay_open->capacity, replay_open->count + 1, sizeof e)) {
-        replay_open->valid = false; /* a part the native path cannot draw: the whole kept list stays on its display list */
+        replay_open->valid = false;
         return;
     }
     replay_open->entries[replay_open->count++] = e;
@@ -1103,7 +1076,7 @@ static void replay_record(const void *expanded, uint32_t part, const void *bones
 
 size_t R_CaptureReplaySubmit(const void *key, const void *at) {
     Replay *r = key ? find_replay((uintptr_t)key, false) : NULL;
-    if (!r || !r->valid || !r->count || !view.projection_set || recording || replay_open)
+    if (!r || !r->valid || !r->count || !view.projection_set || replay_open)
         return 0;
     for (size_t i = 0; i < r->count; ++i) /* every part must still be kept, or none is drawn natively */
         if (!R_CaptureModelFind((const void *)r->entries[i].expanded))
@@ -1117,18 +1090,48 @@ size_t R_CaptureReplaySubmit(const void *key, const void *at) {
         const uint64_t id = R_CaptureModelSubmitPart((const void *)e->expanded, e->part, e->bones, e->bone_count, e->lit,
                                                      e->vertex_base);
         material_override = NULL;
-        if (id) {
-            R_QueueDraw(at, id);
-            ++drawn;
-        }
+        if (!id)
+            abort();
+        R_QueueDraw(at, id);
+        ++drawn;
     }
     lights = saved;
     return drawn;
 }
 
+void R_CaptureDrawPart(const void *at, const void *record, const void *bones, uint32_t bone_count,
+                       bool lit, const void *vertex_base) {
+    const void *expanded = NULL;
+    uint32_t part = 0;
+    pthread_mutex_lock(&kept_lock);
+    for (size_t m = 0; m < kept_count && !expanded; ++m) {
+        const R_CaptureModel *model = &kept[m].model;
+        for (size_t p = 0; p < model->part_count; ++p) {
+            if (model->parts[p].record == record) {
+                expanded = (const void *)kept[m].expanded;
+                part = (uint32_t)p;
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&kept_lock);
+    if (!expanded) {
+        fprintf(stderr, "geometry: unknown mesh part %p\n", record);
+        abort();
+    }
+    const uint64_t id = R_CaptureModelSubmitPart(expanded, part, bones, bone_count, lit, vertex_base);
+    if (replay_open && replay_open->valid)
+        return;
+    if (!id) {
+        fprintf(stderr, "geometry: rejected mesh %p part %u\n", expanded, part);
+        abort();
+    }
+    R_QueueDraw(at, id);
+}
+
 uint64_t R_CaptureModelSubmitPart(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit, const void *vertex_base) {
-    if (replay_open) { /* the game records a kept list: the part keeps its display list call and joins the replay */
+    if (replay_open) {
         replay_record(expanded, part, bones, bone_count, lit, vertex_base);
         return 0;
     }
@@ -1171,8 +1174,7 @@ static uint64_t submit_part(const R_CaptureModel *model, uint32_t part, const vo
     if (model && bone_count == 0) /* the matrix array of a segment: as many records as the model selects */
         bone_count = model->bone_count ? model->bone_count : 1;
     const bool shaded = lit || lights.set;
-    const int why = recording                                                      ? 6
-                    : !model                                                       ? 0
+    const int why = !model ? 0
                     : part >= model->part_count || !model->parts[part].index_count ? 1
                     : !view.projection_set                                         ? 2
                     : shaded && !lights.set                                        ? 3

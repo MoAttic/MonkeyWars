@@ -53,11 +53,11 @@ static void test_frame_keeping(void) {
     check(R_QueueTake(a, emit, &t) == 0, "a take forgets what it took");
     R_QueueBegin(b);
     check(R_QueueTake(b, emit, &t) == 0, "opening a root again drops what no take took");
-    R_QueueBuildTick(0x1234A);
-    uint32_t tick = 0;
-    check(!R_QueueTakeBuildTick(a, &tick), "the tick belongs to the open root");
-    check(R_QueueTakeBuildTick(b, &tick) && tick == 0x234A, "the tick keeps its low 16 bits");
-    check(!R_QueueTakeBuildTick(b, &tick), "a tick is taken once");
+    R_QueueFrameTarget(0x4560, 0x1234A);
+    uint32_t tick = 0, surface = 0;
+    check(!R_QueueTakeFrameTarget(a, &surface, &tick), "the tick belongs to the open root");
+    check(R_QueueTakeFrameTarget(b, &surface, &tick) && surface == 0x4560 && tick == 0x234A, "the tick keeps its low 16 bits");
+    check(!R_QueueTakeFrameTarget(b, &surface, &tick), "a tick is taken once");
     R_QueueReset();
 }
 

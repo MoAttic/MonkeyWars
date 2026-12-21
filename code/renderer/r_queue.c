@@ -18,7 +18,7 @@ typedef struct {
     R_ListPlace placement;
     QueueItem *items;
     size_t count, capacity;
-    uint32_t build_tick;
+    uint32_t surface, build_tick;
     bool build_tick_set;
 } RootQueue;
 
@@ -199,13 +199,14 @@ void R_QueueDepthClear(const void *at) {
     push(at, words, 1);
 }
 
-void R_QueueBuildTick(uint32_t tick16) {
+void R_QueueFrameTarget(uint32_t surface, uint32_t tick16) {
     pthread_mutex_lock(&lock);
     RootQueue *q = current ? find_root(current, true) : NULL;
-    if (q) {
-        q->build_tick = tick16 & 0xFFFFu;
-        q->build_tick_set = true;
-    }
+    if (!q || !surface)
+        abort();
+    q->surface = surface;
+    q->build_tick = tick16 & 0xFFFFu;
+    q->build_tick_set = true;
     pthread_mutex_unlock(&lock);
 }
 
@@ -228,11 +229,12 @@ size_t R_QueueTake(const void *root, void (*emit)(void *user, size_t offset, uin
     return emit ? n : 0;
 }
 
-bool R_QueueTakeBuildTick(const void *root, uint32_t *tick16) {
+bool R_QueueTakeFrameTarget(const void *root, uint32_t *surface, uint32_t *tick16) {
     pthread_mutex_lock(&lock);
     RootQueue *q = root ? find_root((uintptr_t)root, false) : NULL;
     const bool set = q && q->build_tick_set;
     if (set) {
+        *surface = q->surface;
         if (tick16)
             *tick16 = q->build_tick;
         q->build_tick_set = false;

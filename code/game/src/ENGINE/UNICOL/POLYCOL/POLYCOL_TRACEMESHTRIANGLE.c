@@ -19,91 +19,51 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
-/* 802412C0_6.CPP */
-/* Walks one mesh display list of the element being traced: VTX commands transform their model vertices
- * into the trace space and record per-vertex clip bits, TRI1/TRI2 commands trace every triangle whose
- * vertices are not all outside one clip plane, ENDDL stops. Section 0 of the resource holds the mesh
- * flags, section 1 the commands. */
-void PolyCol_TraceMeshDisplayList(ContextB0 *context, void *resource) {
-    CollisionVertex vertices[32];
-    CollisionVertex *triangle[3];
-    CVector3 point;
-    CollisionVertex *saved;
-    CollisionVertex *vertex;
-    u32 *flags;
-    u32 *commands = resource;
-    u8 opcode;
-    s32 reverse;
-    s32 count;
-    s16 *source;
-    Ray180 *ray;
-    flags = SetN64_GetPackSection(commands, 0);
-#if __SIZEOF_POINTER__ > 4
-    ray = GUEST_GET(context->ray, Ray180 *);
-#else
-#line 41
-    ray = context->ray;
-#endif
-#line 42
-    context->flags = *flags;
-    reverse = *flags & 4;
-    switch (context->kind) {
-    case 1:
-    case 7:
-    case 8:
-        reverse = 1;
-        break;
-    }
-    commands = SetN64_GetPackSection(commands, 1);
-    do {
-        opcode = (u8)(commands[0] >> 24);
-        switch (opcode) {
-        case MESH_CMD_TRI2:
-            TRACE_TRIANGLE(context, vertices, triangle, commands + 1, reverse, saved);
-            /* fall through */
-        case MESH_CMD_TRI1:
-            TRACE_TRIANGLE(context, vertices, triangle, commands, reverse, saved);
-            break;
-        case MESH_CMD_VTX:
-            /* Segmented address of the first 16-byte model vertex, count, and the last slot it loads. */
-#if __SIZEOF_POINTER__ > 4
-            source = GUEST_PTR(((commands[1] & 0xFFFFFF) + ((u32)GUEST_GET_WORD(context->vertices))), s16 *);
-#else
-#line 63
-            source = (s16 *)((commands[1] & 0xFFFFFF) + (u32)context->vertices);
-#endif
-#line 64
-            count = (commands[0] >> 12) & 0xFF;
-            vertex = &vertices[((commands[0] & 0xFE) >> 1) - count];
-            do {
-#if __SIZEOF_POINTER__ > 4
-                GUEST_SET(vertex->position, source);
-#else
-#line 67
-                vertex->position = source;
-#endif
-#line 68
-                point.x = source[0];
-                point.y = source[1];
-                point.z = source[2];
-                vertex->x = context->transform.m[0][0] * point.x + context->transform.m[1][0] * point.y +
-                    context->transform.m[2][0] * point.z + context->transform.m[3][0];
-                vertex->clipFlags = Clip_AxisOutside(&vertex->x, &ray->radius, 0);
-                vertex->y = context->transform.m[0][1] * point.x + context->transform.m[1][1] * point.y +
-                    context->transform.m[2][1] * point.z + context->transform.m[3][1];
-                vertex->clipFlags |= Clip_AxisOutside(&vertex->y, &ray->radius, 2);
-                vertex->z = context->transform.m[0][2] * point.x + context->transform.m[1][2] * point.y +
-                    context->transform.m[2][2] * point.z + context->transform.m[3][2];
-                vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->radius) << 4;
-                vertex->clipFlags |= Clip_BeyondNegative(&vertex->z, &context->reach) << 5;
-                source += 8;
-                vertex++;
-                count--;
-            } while (count != 0);
-            break;
+#include "renderer/r_model_capture.h"
+#include <stdlib.h>
+
+/* Use the source record for each corner so the collision result still points into the live vertex buffer. */
+void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
+    const R_CaptureModel *model = R_CaptureModelFind(mesh);
+    if (!model || index >= model->part_count)
+        abort();
+    const R_CaptureModelPart *part = &model->parts[index];
+    Ray180 *ray = GUEST_GET(context->ray, Ray180 *);
+    s16 *positions = GUEST_GET(context->vertices, s16 *) + 4;
+    context->flags = *(const u32 *)part->material;
+    const int reverse = (context->flags & 4) || context->kind == 1 || context->kind == 7 || context->kind == 8;
+    for (u32 i = 0; i < part->index_count; i += 3) {
+        CollisionVertex vertices[3];
+        CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
+        for (u32 corner = 0; corner < 3; ++corner) {
+            const u32 v = model->indices[part->first_index + i + corner];
+            s16 *source = positions + 8 * model->vertices[v].record;
+            CollisionVertex *vertex = triangle[corner];
+            CVector3 point;
+            GUEST_SET(vertex->position, source);
+            point.x = source[0];
+            point.y = source[1];
+            point.z = source[2];
+            vertex->x = context->transform.m[0][0] * point.x + context->transform.m[1][0] * point.y +
+                context->transform.m[2][0] * point.z + context->transform.m[3][0];
+            vertex->clipFlags = Clip_AxisOutside(&vertex->x, &ray->radius, 0);
+            vertex->y = context->transform.m[0][1] * point.x + context->transform.m[1][1] * point.y +
+                context->transform.m[2][1] * point.z + context->transform.m[3][1];
+            vertex->clipFlags |= Clip_AxisOutside(&vertex->y, &ray->radius, 2);
+            vertex->z = context->transform.m[0][2] * point.x + context->transform.m[1][2] * point.y +
+                context->transform.m[2][2] * point.z + context->transform.m[3][2];
+            vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->radius) << 4;
+            vertex->clipFlags |= Clip_BeyondNegative(&vertex->z, &context->reach) << 5;
         }
-        commands += 2;
-    } while (opcode != MESH_CMD_ENDDL);
+        if (vertices[0].clipFlags & vertices[1].clipFlags & vertices[2].clipFlags)
+            continue;
+        PolyCol_TraceMeshTriangle(context, triangle);
+        if (reverse) {
+            triangle[0] = vertices + 2;
+            triangle[2] = vertices;
+            PolyCol_TraceMeshTriangle(context, triangle);
+        }
+    }
 }
 
 /* 80241940_5.CPP */

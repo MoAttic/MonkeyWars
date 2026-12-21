@@ -6,7 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "gbi.h"
 #include "COMMON/WORLD.H"
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
@@ -34,12 +33,6 @@ extern u32 Defs_GetMemorySize(void);
 
 
 
-#if __SIZEOF_POINTER__ > 4
-extern N64cGuestPtr g_displayListCursor;
-#else
-#line 36
-extern Gfx *g_displayListCursor;
-#endif
 
 #include "COMMON/DISPLAY.H"
 
@@ -122,16 +115,9 @@ void SetN64_AdvanceIntroForMemorySize(GameSession *session) {
 void SetN64_DrawIntroBackdrop(void) {
     s32 width;
     s32 height;
-    Gfx *cmd;
 
     width = 0;
     height = 0;
-#if __SIZEOF_POINTER__ > 4
-    gDPSetColorImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_IM_FMT_RGBA, G_IM_SIZ_16b, g_hudReferenceViewportWidth, (u32)GUEST_GET(g_currentRenderFrame, Frame *)->colorImage);
-#else
-#line 123
-    gDPSetColorImage(g_displayListCursor++, G_IM_FMT_RGBA, G_IM_SIZ_16b, g_hudReferenceViewportWidth, (u32)g_currentRenderFrame->colorImage);
-#endif
     OnScreen_GetImageDimensions(904, 0, &width, &height);
     if ((width != 0) && (height != 0)) {
         OnScreen_DrawSpriteResource(904, 0, 0, 0, (f32)g_hudReferenceViewportWidth / (f32)width, (f32)g_hudReferenceViewportHeight / (f32)height, 1, (0xffffff00u | (u8)(250)));

@@ -4,8 +4,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
-#include "gbi.h"
-#include "COMMON/GFX.H"
+#include "RENDER/NATIVE_EFFECT.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/INTEGERSTATE1250.H"
@@ -16,13 +15,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.H"
 #include "renderer/r_interp.h"
-#if __SIZEOF_POINTER__ > 4
-/* The vertex triangles drawn natively (renderer/r_model_capture.h, renderer/r_queue.h). */
-extern void R_CaptureMaterialUntextured(void);
-extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
-                                                       const unsigned short *indices, unsigned int index_count);
-extern void R_QueueDraw(const void *at, unsigned long long id);
-#endif
 
 /* Draws the marker over a player that is alive at 0x5E4: loads the player's matrix from its table at
    0x1640 (the first entry while Tsmos_IsFrontendActive reports a shared view, otherwise the entry for the current
@@ -32,12 +24,7 @@ extern void R_QueueDraw(const void *at, unsigned long long id);
 extern s32 g_lightingBufferIndex;
 
 
-#if __SIZEOF_POINTER__ > 4
 extern N64cGuestPtr g_displayListCursor;
-#else
-#line 26
-extern Gfx *g_displayListCursor;
-#endif
 
 extern s32 Tsmos_IsFrontendActive(void);
 
@@ -268,43 +255,13 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
             R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)player, R_INTERP_MARKER, 4, 0,
                                             (uintptr_t)&player->markers[marker_idx], &player->markers[marker_idx],
                                             R_INTERP_FLAG_NONE);
+            R_CaptureViewModelview(&player->markers[marker_idx]);
         }
-        if (Tsmos_IsFrontendActive() != 0) {
-#if __SIZEOF_POINTER__ > 4
-            gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &player->markers[0]), G_MTX_LOAD);
-        } else {
-            gSPMatrix(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &player->markers[g_lightingBufferIndex]), G_MTX_LOAD);
-#else
-#line 229
-            gSPMatrix(g_displayListCursor++, (u32) &player->markers[0], G_MTX_LOAD);
-        } else {
-            gSPMatrix(g_displayListCursor++, (u32) &player->markers[g_lightingBufferIndex], G_MTX_LOAD);
-#endif
-#line 232
-        }
-#if __SIZEOF_POINTER__ > 4
-        gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
-#else
-#line 233
-        gDPPipeSync(g_displayListCursor++);
-#endif
         Geometry_InvalidateMaterialKeys();
         Geometry_SetModePreset(14);
         Geometry_SetCombineMode(28);
         green = 200;
         alpha = 150;
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#else
-#line 239
-        gSPGeometryMode(g_displayListCursor++, G_CULL_BACK | G_FOG | G_LIGHTING | G_TEXTURE_GEN | 0x80, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-        gSPGeometryMode(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, G_SHADE | G_SHADING_SMOOTH);
-#else
-#line 240
-        gSPGeometryMode(g_displayListCursor++, 0, G_SHADE | G_SHADING_SMOOTH);
-#endif
         g_playerAimMarkerVertices[0].x = 0;
         g_playerAimMarkerVertices[0].y = 0;
         g_playerAimMarkerVertices[0].z = 0;
@@ -355,34 +312,10 @@ void Playerai_DrawAimMarker(Player16C0 *player) {
         g_playerAimMarkerVertices[4].g = green;
         g_playerAimMarkerVertices[4].b = 0;
         g_playerAimMarkerVertices[4].a = alpha;
-#if __SIZEOF_POINTER__ > 4
-        gSPVertex(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, g_playerAimMarkerVertices), 5, 0);
-#else
-#line 291
-        gSPVertex(g_displayListCursor++, (u32) g_playerAimMarkerVertices, 5, 0);
-#endif
-#line 292
-#if __SIZEOF_POINTER__ > 4
-        { static const unsigned short tris_[12] = {0, 1, 2, 0, 1, 4, 0, 2, 3, 0, 3, 4}; unsigned long long drawId_; R_CaptureMaterialUntextured(); drawId_ = R_CaptureModelSubmitVertices(GUEST_PTR(GUEST_WORD(u32, g_playerAimMarkerVertices), const void *), 5, tris_, 12); if (drawId_ != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), drawId_); } else { gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 4, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 2, 3, 0); gSP1Triangle(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 3, 4, 0); } }
-#else
-#line 292
-        gSP1Triangle(g_displayListCursor++, 0, 1, 2, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 293
-        gSP1Triangle(g_displayListCursor++, 0, 1, 4, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 294
-        gSP1Triangle(g_displayListCursor++, 0, 2, 3, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-#else
-#line 295
-        gSP1Triangle(g_displayListCursor++, 0, 3, 4, 0);
-#endif
+        static const uint16_t indices[] = {0, 1, 2, 0, 1, 4, 0, 2, 3, 0, 3, 4};
+        R_CaptureMaterialUntextured();
+        SubmitEffect(GUEST_GET(g_displayListCursor, const void *),
+                     R_CaptureModelSubmitVertices(g_playerAimMarkerVertices, 5, indices, 12));
     }
 }
 

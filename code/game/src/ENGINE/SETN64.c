@@ -287,11 +287,9 @@ void SetN64_RunGameLoop(GameSession *session) {
 
 #include "abi.h"
 #include "TYPES.H"
-#include "COMMON/GFX.H"
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
-#include "gbi.h"
 
 #include "COMMON/DISPLAY.H"
 extern UnitVp g_fullScreenViewports[];
@@ -302,45 +300,15 @@ extern s32 g_lightingBufferIndex;
 #include "renderer/r_queue.h"
 extern void R_CaptureViewReset(void);
 #endif
-/* Starts the frame display list in the current ring buffer: segment 0, the two setup lists, the depth image, a
- * full-screen viewport (SCREEN_WD x SCREEN_HT) in g_fullScreenViewports_Setn64[g_lightingBufferIndex] and a full-screen scissor. */
+extern void R_CaptureViewport(const void *);
+extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 void SetN64_BeginFrameDisplayList(void *world) {
     UnitVp *viewport;
-#if __SIZEOF_POINTER__ > 4
-    GUEST_SET(g_displayListCursor, GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, Gfx *));
-    /* The native submissions of this frame belong to its list (renderer/r_queue.h), on no view loaded yet. */
-    R_QueueBegin(GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, const void *));
+    const void *root = GUEST_PTR(GUEST_GET(g_gameSession.ring.current, Frame *)->commands, const void *);
+    GUEST_SET(g_displayListCursor, root);
+    R_QueueBegin(root);
     R_CaptureViewReset();
-#else
-#line 260
-    g_displayListCursor = g_gameSession.ring.current->commands;
-#endif
-#line 261
-#if __SIZEOF_POINTER__ > 4
-    gSPSegment(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 0);
-#else
-#line 261
-    gSPSegment(g_displayListCursor++, 0, 0);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &g_cameraViewDisplayListFirst);
-#else
-#line 262
-    gSPDisplayList(g_displayListCursor++, &g_cameraViewDisplayListFirst);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), &g_cameraViewDisplayListSecond_de);
-#else
-#line 263
-    gSPDisplayList(g_displayListCursor++, &g_cameraViewDisplayListSecond_de);
-#endif
     viewport = &g_fullScreenViewports[g_lightingBufferIndex];
-#if __SIZEOF_POINTER__ > 4
-    gDPSetDepthImage(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_GET(g_depthImageBuffer, void *));
-#else
-#line 265
-    gDPSetDepthImage(g_displayListCursor++, g_depthImageBuffer);
-#endif
     viewport->vscale[0] = SCREEN_WD * 2;
     viewport->vscale[1] = SCREEN_HT * 2;
     viewport->vscale[2] = 1023;
@@ -349,18 +317,8 @@ void SetN64_BeginFrameDisplayList(void *world) {
     viewport->vtrans[1] = SCREEN_HT * 2;
     viewport->vtrans[2] = 0;
     viewport->vtrans[3] = 0;
-#if __SIZEOF_POINTER__ > 4
-    gSPViewport(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), viewport);
-#else
-#line 274
-    gSPViewport(g_displayListCursor++, viewport);
-#endif
-#if __SIZEOF_POINTER__ > 4
-    gDPSetScissor(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#else
-#line 275
-    gDPSetScissor(g_displayListCursor++, G_SC_NON_INTERLACE, 0, 0, SCREEN_WD - 1, SCREEN_HT - 1);
-#endif
+    R_CaptureViewport(viewport);
+    R_CaptureScissor(0, 0, (SCREEN_WD - 1) * 4, (SCREEN_HT - 1) * 4);
 }
 
 /* rspboot text is 0xD0 bytes: it ends where the first graphics microcode text (g_graphicsMicrocodeText) starts. */

@@ -261,7 +261,6 @@ extern N64cGuestPtr g_fragTagObjectiveActor;
 extern void *g_fragTagObjectiveActor;
 #endif
 
-extern void Geometry_SetColorDither(s32 ditherMode);
 extern void Geometry_SetPrimitiveAlphaOverride(s32 enabled, s32 alpha);
 extern void YawMatrix(void *matrix, f32 yawAngle);
 /* guest layout checks: tools/ci/gen_guest_checks.py */

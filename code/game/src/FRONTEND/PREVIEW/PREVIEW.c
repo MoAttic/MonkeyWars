@@ -13,25 +13,14 @@
 #include "COMMON/OBJECTRECAT28.H"
 #include "abi.h"
 #include "TYPES.H"
-#include "gbi.h"
+extern void R_CaptureViewProjection(const void *);
 #include "MENU/GFX/COMBINE_CONFIGUREPRIMITIVERENDERFLAGS.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "stddef.h"
 
 /* 8043962C_13.CPP */
-/* Draws a menu model with screen-scaled translation, animated and fixed rotations, restoring the render-state flag afterward; the unsigned offset-to-pointer cast preserves matrix-address scheduling. */
-#if __SIZEOF_POINTER__ > 4
-#define PREVIEW_DL_NEXT() ((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx)))
-extern MenuModelScreen g_fallbackScreenMessageEmitter[]; extern N64cGuestPtr g_displayListCursor;
-#else
-#define PREVIEW_DL_NEXT() (g_displayListCursor++)
-#line 21
-#undef g_fallbackScreenMessageEmitter
-extern unsigned char g_fallbackScreenMessageEmitter[];
-#define g_fallbackScreenMessageEmitter STORAGE_VIEW(g_fallbackScreenMessageEmitter, MenuModelScreen [])
-extern Gfx *g_displayListCursor;
-#endif
+extern MenuModelScreen g_fallbackScreenMessageEmitter[];
 extern s32 g_lightingBufferIndex, g_hudReferenceViewportWidth;
 #if defined(VERSION_DE)
 extern float g_menuModelPreviewPitchSpeedScale;
@@ -68,17 +57,8 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
  saved=g_geometryFogEffectEnabled; g_geometryFogEffectEnabled=0;
  if (item->model != -1) {
   Combine_ConfigurePrimitiveRenderFlags(0x33335);
-  gDPPipeSync(PREVIEW_DL_NEXT());
-  gDPSetCycleType(PREVIEW_DL_NEXT(), G_CYC_2CYCLE);
-  gDPSetTexturePersp(PREVIEW_DL_NEXT(), G_TP_PERSP);
-  gDPSetTextureFilter(PREVIEW_DL_NEXT(), G_TF_BILERP);
   Geometry_InitializeModelRenderState();
-#if __SIZEOF_POINTER__ > 4
-  {Gfx *g=PREVIEW_DL_NEXT(); /* the projection of camera g_lightingBufferIndex in g_fallbackScreenMessageEmitter, as a segment address */ u32 address=(u32)(g_lightingBufferIndex<<6) + (u32)((ptrdiff_t)offsetof(GameplayCamera, projection)) + GUEST_WORD(u32, g_fallbackScreenMessageEmitter); gSPMatrix(g, address, G_MTX_LOAD | G_MTX_PROJECTION);}
-#else
-#line 64
-  {Gfx *g=PREVIEW_DL_NEXT(); /* the projection of camera g_lightingBufferIndex in g_fallbackScreenMessageEmitter, as a segment address */ u32 address=(u32)(g_lightingBufferIndex<<6) + (u32)((ptrdiff_t)offsetof(GameplayCamera, projection)) + (u32)g_fallbackScreenMessageEmitter; gSPMatrix(g, address, G_MTX_LOAD | G_MTX_PROJECTION);}
-#endif
+  R_CaptureViewProjection((const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex);
 #line 65
   position=item->position;
   Graphu64_TransformPoint(&g_fallbackScreenMessageEmitter[0].camera,&position,&transformed);

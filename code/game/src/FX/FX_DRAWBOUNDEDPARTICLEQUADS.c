@@ -20,6 +20,17 @@
 #include "LISTS/LISTS.H"
 #include "SYSTEM/LIST.H"
 #include "renderer/r_interp.h"
+#if __SIZEOF_POINTER__ > 4
+/* The vertex triangles drawn natively (render/r_model_capture.h, render/r_queue.h). */
+extern void R_CaptureMaterialUntextured(void);
+extern void R_CaptureMaterialIntensity(const void *texels, unsigned int width, unsigned int height);
+extern void R_CaptureMaterialCombine(unsigned int mode);
+extern void R_CaptureMaterialRender(unsigned int c1, unsigned int c2);
+extern void R_CaptureMaterialScale(unsigned int scale_s, unsigned int scale_t);
+extern unsigned long long R_CaptureModelSubmitVertices(const void *records, unsigned int count,
+                                                       const unsigned short *indices, unsigned int index_count);
+extern void R_QueueDraw(const void *at, unsigned long long id);
+#endif
 
 
 extern void Graphu64_CrossVectors(CVector3 *out, CVector3 *a, CVector3 *b);
@@ -186,6 +197,11 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
     gDPSetPrimColor(g_displayListCursor++, 0, 0, 255, 255, 255, 200);
 #endif
 #if __SIZEOF_POINTER__ > 4
+    /* the material g_particleQuadRenderSetup sets, told to the native capture (render/r_model_capture.h) */
+    R_CaptureMaterialIntensity(&g_materialIntensityMaskTexture, 16, 16);
+    R_CaptureMaterialCombine(34);
+    R_CaptureMaterialRender(0xC8104B50u, 0);
+    R_CaptureMaterialScale(0x8000u, 0x8000u);
     gSPDisplayList(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), GUEST_WORD(u32, &g_particleQuadRenderSetup));
 #else
 #line 133
@@ -232,7 +248,7 @@ void Fx_DrawBoundedParticleQuads(ParticleQuadPoolScene *scene) {
 #endif
 #line 152
 #if __SIZEOF_POINTER__ > 4
-                gSP2Triangles(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0, 2, 3, 0, 0);
+                { static const unsigned short tris_[6] = {0, 1, 2, 2, 3, 0}; unsigned long long drawId_; drawId_ = R_CaptureModelSubmitVertices(GUEST_PTR(GUEST_WORD(u32, &g_particleQuadVertices), const void *), 4, tris_, 6); if (drawId_ != 0) { R_QueueDraw(GUEST_GET(g_displayListCursor, Gfx *), drawId_); } else { gSP2Triangles(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), 0, 1, 2, 0, 2, 3, 0, 0); } }
 #else
 #line 152
                 gSP2Triangles(g_displayListCursor++, 0, 1, 2, 0, 2, 3, 0, 0);

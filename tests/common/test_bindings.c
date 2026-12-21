@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "client/in_bindings.h"
+#include "qcommon/com_settings.h"
 #include "sys/sys_public.h"
 #include "../test_check.h"
 #include "ui/menu.h"
@@ -213,6 +214,13 @@ static void enhanced_defaults(void) {
         Test_Check(In_BindingsInit(&bindings, &common, &live), "register input");
         Test_Check(register_native_settings(&common.cvars), "register native options");
         Test_Check(Update_Register(&common.cvars), "register the update check");
+        /* Every setting the console lists is a variable the startup registers. Two come from later owners: the quick
+         * match skill and the console's scrollback. */
+        for (size_t i = 0; i < Com_SettingCount(); ++i) {
+            const Com_Setting *setting = Com_SettingAt(i);
+            if (strcmp(setting->name, "g_quickSkill") && strcmp(setting->name, "con_scrollback"))
+                Test_Check(Com_CvarFind(&common.cvars, setting->name), setting->name);
+        }
         const Com_Cvar *enhanced = Com_CvarFind(&common.cvars, "ui_enhancedMenus");
         Test_Check(enhanced && (enhanced->flags & COM_CVAR_ARCHIVE) && !strcmp(enhanced->value, "1"),
                    "Enhanced Menus is archived and On by default");
@@ -792,7 +800,7 @@ int main(void) {
               "explicit refusal diagnostic");
     }
     execute(&common, "writeconfig " COM_CONFIG);
-    check(exists && !strcmp(saved, before), "writeconfig uses only monkeywars.cfg");
+    check(exists && !strcmp(saved, before), "writeconfig uses only config.cfg");
     Com_Shutdown(&common);
     native_binds_defaults(&live);
     check(Com_Init(&common, "user", "user") && In_BindingsInit(&bindings, &common, &live), "restart init");

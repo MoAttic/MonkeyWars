@@ -756,14 +756,14 @@ static const char *layout_user(const char *name) {
     snprintf(kept, sizeof kept, "%s", path(work, name));
     Test_Check(!inst_user_prepare(kept), "user tree for the layout");
     spit(path(kept, "controller-pak.mpk"), "controller data");
-    spit(path(kept, "monkeywars.cfg"), "saved setting");
+    spit(path(kept, "config.cfg"), "saved setting");
     spit(path(kept, "settings.json"), "{\"game\":{\"base_version\":\"de\"}}");
     spit(path(kept, "saves/slot1.sav"), "save data");
     return kept;
 }
 
 static void layout_user_files_kept(const char *user, const char *what) {
-    static const char *const names[] = {"controller-pak.mpk", "monkeywars.cfg", "settings.json", "saves/slot1.sav"};
+    static const char *const names[] = {"controller-pak.mpk", "config.cfg", "settings.json", "saves/slot1.sav"};
     static const char *const bodies[] = {"controller data", "saved setting", "{\"game\":{\"base_version\":\"de\"}}",
                                          "save data"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {

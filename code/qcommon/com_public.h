@@ -6,9 +6,9 @@
 #include <stdint.h>
 #include "com_fs.h"
 
-#define COM_CONFIG "monkeywars.cfg" /* the archived config Com_WriteConfig writes (ioq3 q3config.cfg) */
+#define COM_CONFIG "config.cfg" /* the archived config Com_WriteConfig writes (ioq3 q3config.cfg) */
 
-/* The Controller Pak card file or off, set with seta in monkeywars.cfg; --cpak on the command line wins. */
+/* The Controller Pak card file or off, set with seta in config.cfg; --cpak on the command line wins. */
 #define COM_CONTROLLER_PAK "com_controllerPak"
 
 /* Quake 3 style output cvars of the native build. r_renderer: auto, opengl, vulkan or software. r_adapter: auto or the

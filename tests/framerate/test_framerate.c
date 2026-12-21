@@ -279,7 +279,7 @@ int main(void) {
     Test_Check(settings.result == CL_FPS_OK && native.native == 1 && settings.effective == 1 &&
                    native.applied_event == 41 && native.guest_ticks == 9001 && writes == 1 &&
                    strstr(disk, "seta r_fpsUnlock \"1\""), "configured frame apply and archive");
-    command(&common, "writeconfig monkeywars.cfg");
+    command(&common, "writeconfig config.cfg");
     Test_Check(writes == 2, "real writeconfig command uses owned store");
     char saved[sizeof(disk)];
     memcpy(saved, disk, sizeof(saved));
@@ -306,10 +306,10 @@ int main(void) {
                "public set reports invalid value");
     command(&common, "seta r_fpsUnlock 01");
     snprintf(disk, sizeof(disk), "seta r_fpsUnlock 2\n");
-    command(&common, "exec monkeywars.cfg");
+    command(&common, "exec config.cfg");
     Test_Check(!strcmp(value(&common), "1") && native.calls == prior_calls && writes == prior_writes,
                "set/seta/exec invalid values cannot stage or persist");
-    command(&common, "writeconfig monkeywars.cfg");
+    command(&common, "writeconfig config.cfg");
     Test_Check(strstr(disk, "seta r_fpsUnlock \"1\"") && !strstr(disk, "r_fpsUnlock \"2\""),
                "writeconfig serializes only the accepted value after rejected exec");
     command(&common, "set r_fpsUnlock 0;seta r_fpsUnlock 1");

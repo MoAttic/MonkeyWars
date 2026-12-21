@@ -2,6 +2,8 @@
 #include "ui/binding_menu.h"
 #include "input/native_input.h"
 #include "../test_check.h"
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_keyboard.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -69,6 +71,22 @@ static NativeBind captured;
 const char *SDL_GetScancodeName(SDL_Scancode code) {
     return code > 0 && code < SDL_SCANCODE_COUNT ? "test key" : "";
 }
+/* The binding console reads control names through these; the entry never runs a command here. */
+SDL_Scancode SDL_GetScancodeFromName(const char *name) { (void)name; return SDL_SCANCODE_UNKNOWN; }
+SDL_GamepadAxis SDL_GetGamepadAxisFromString(const char *name) { (void)name; return SDL_GAMEPAD_AXIS_INVALID; }
+SDL_GamepadButton SDL_GetGamepadButtonFromString(const char *name) { (void)name; return SDL_GAMEPAD_BUTTON_INVALID; }
+const char *SDL_GetGamepadStringForAxis(SDL_GamepadAxis axis) { (void)axis; return NULL; }
+const char *SDL_GetGamepadStringForButton(SDL_GamepadButton button) { (void)button; return NULL; }
+/* The game's profile and cheat calls the console reads: no profile in use and every cheat locked. */
+int Award_Present(int profile) { (void)profile; return 0; }
+int Award_Get(int profile, int bank, int index) { (void)profile; (void)bank; (void)index; return 0; }
+void Award_Set(int profile, int bank, int index, int on) { (void)profile; (void)bank; (void)index; (void)on; }
+int Cheat_IsOn(int i) { (void)i; return 0; }
+void Cheat_Set(int i, int on) { (void)i; (void)on; }
+int Cheat_Need(int i) { (void)i; return 0; }
+int Cheat_Total(void) { return 0; }
+int Cheat_Locked(int i) { (void)i; return 1; }
+void Cheat_UnlockAll(void) {}
 int native_input_capture_begin(int device) {
     ++starts;
     capture_device = device;
@@ -280,7 +298,7 @@ N64cStoredPad *N64cControls_TouchPad(N64cControlSettings *settings, const char *
     pad->player = N64C_CTL_UNSET;
     return pad;
 }
-/* The settings store's Options staging (native_settings.c): this archive test saves through monkeywars.cfg at once. */
+/* The settings store's Options staging (native_settings.c): this archive test saves through config.cfg at once. */
 void NativeSettings_Stage(void) {}
 void NativeSettings_Keep(Com_Context *common) { (void)common; }
 bool NativeSettings_Dirty(Com_Context *common)
@@ -1185,7 +1203,7 @@ static void display_archive_round_trip(void) {
             fail_write = false;
             check(request_settings(&settings, &options, &effective, error, sizeof error) &&
                   effective.display.aspect_ratio == ASPECT_4_3 && strstr(disk, "seta r_aspectRatio \"1\""),
-                  "bound host saves effective aspect ratio 4:3 to monkeywars.cfg");
+                  "bound host saves effective aspect ratio 4:3 to config.cfg");
         }
         Com_Shutdown(&common);
     }
@@ -1273,7 +1291,7 @@ int main(void) {
     native_binds_defaults(&fresh);
     check(Com_Init(&restart, "user", "user") && In_BindingsInit(&restarted, &restart, &fresh), "fresh host init");
     Com_CommandExecute(&restart.commands, COM_COMMAND_QUEUE);
-    check(In_BindingsApply(&restarted) && !memcmp(&live, &fresh, sizeof(live)), "restart reads same mapping from monkeywars.cfg");
+    check(In_BindingsApply(&restarted) && !memcmp(&live, &fresh, sizeof(live)), "restart reads same mapping from config.cfg");
     common.running = false;
     check(!In_BindingMenuApply(&menu) && !In_BindingMenuLoad(&menu, &loaded) &&
           !In_BindingMenuRequest(&menu, &live, error, sizeof(error)), "stopped host refuses");

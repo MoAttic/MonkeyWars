@@ -1479,7 +1479,7 @@ static void pak_archive_is(const char *expected)
 {
     char config[512];
     check(Com_CvarWriteArchive(&pak_host.vars, config, sizeof config) == strlen(expected) &&
-              !strcmp(config, expected), "the mock host stores the selected values in the monkeywars.cfg format");
+              !strcmp(config, expected), "the mock host stores the selected values in the config.cfg format");
 }
 
 static void binding_input(int row, int event);

@@ -48,7 +48,7 @@ command queue and the 8191 byte `exec` file.
   the whole bank, bit n is award n, so any combination is one line.
 - `cheat` (`code/qcommon/com_cheatcmd.h`) runs `list`, `on`, `off`, `toggle`
   and `unlock` over the Cheats screen calls in `PORT/CHEATS.H`.
-- `settings [group]` lists video, sound, player, game or match settings with
+- `settings [group]` lists video, sound, player, game, match or system settings with
   value, range and default. `settingreset <group|all|variable>` restores
   defaults and `toggle <variable> [value ...]` flips or steps a variable
   (`code/qcommon/com_settings.h`). `set` writes any value, and each

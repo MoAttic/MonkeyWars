@@ -9,7 +9,8 @@
  *   settingreset <group|all|variable>   put the settings back to their defaults
  *   toggle <variable> [value ...]  flip a 0 or 1 variable, or step through the values given
  *
- * The groups are video, sound, player, game and match. */
+ * The groups are video, sound, player, game, match and system (the files and the console). A setting is in the
+ * table only when something registers the variable: the registration test in tests/common/test_bindings.c checks it. */
 #ifndef COM_SETTINGS_H
 #define COM_SETTINGS_H
 #include "com_public.h"
@@ -29,7 +30,7 @@ typedef struct {
     const char *fallback; /* the default, NULL when the variable's own registration sets it */
 } Com_Setting;
 
-enum { COM_SETTING_GROUPS = 5 };
+enum { COM_SETTING_GROUPS = 6 };
 const char *Com_SettingGroupName(int group);
 /* The table: every setting in group order. */
 size_t Com_SettingCount(void);

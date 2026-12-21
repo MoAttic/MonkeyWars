@@ -14,7 +14,7 @@ typedef struct {
 } In_BindingMenu;
 bool In_BindingMenuInit(In_BindingMenu *menu, In_Bindings *bindings);
 /* native_input_host_bind callbacks: all changes use the binding module's atomic
- * request, writing only monkeywars.cfg. False preserves live state and preferences;
+ * request, writing only config.cfg. False preserves live state and preferences;
  * the refusal is retained in menu->error and copied into the supplied error buffer. */
 bool In_BindingMenuLoad(void *context, NativeBinds *binds);
 bool In_BindingMenuRequest(void *context, const NativeBinds *requested, char *error, size_t capacity);

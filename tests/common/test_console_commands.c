@@ -309,11 +309,11 @@ static void settings_commands(void) {
                "variables register");
 
     line(&common, "settings");
-    Test_Check(!strcmp(last_line(&common), "settings <group> lists one group") && strstr(line_back(&common, 1), "match: 1 settings") &&
-                   strstr(line_back(&common, 5), "video: "),
+    Test_Check(!strcmp(last_line(&common), "settings <group> lists one group") && strstr(line_back(&common, 1), "system: 4 settings") &&
+                   strstr(line_back(&common, 2), "match: 1 settings") && strstr(line_back(&common, 6), "video: "),
                "settings lists the groups");
     line(&common, "settings game");
-    Test_Check(strstr(line_back(&common, 0), "com_updateCheck") && strstr(line_back(&common, 2), "ui_enhancedMenus"),
+    Test_Check(strstr(line_back(&common, 0), "ui_enhancedMenus") && strstr(line_back(&common, 2), "g_bloodColor"),
                "a group lists its settings");
     line(&common, "settings video");
     bool found = false;
@@ -324,6 +324,8 @@ static void settings_commands(void) {
     Test_Check(strstr(line_back(&common, 0), "timelimit fraglimit taglimit characters") &&
                    strstr(line_back(&common, 1), "g_quickSkill \"unset\" (0 to 4, default \"set at start\")"),
                "match lists its variable and names its commands");
+    line(&common, "settings system");
+    Test_Check(strstr(line_back(&common, 0), "con_scrollback") && strstr(line_back(&common, 3), "fs_game"), "system lists");
     line(&common, "settings sound");
     Test_Check(strstr(line_back(&common, 0), "s_spatial") || strstr(line_back(&common, 0), "s_channels"), "sound lists");
     line(&common, "settings nope");

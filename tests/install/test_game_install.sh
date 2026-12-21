@@ -19,11 +19,11 @@ run_game() {
         "$BINARY" ${user:+--user-dir "$user"} "$@"
 }
 
-# 1. Unknown +set cvar exits 2 with one error line and preserves monkeywars.cfg.
+# 1. Unknown +set cvar exits 2 with one error line and preserves config.cfg.
 u="$WORK/runline/user"
 rm -rf -- "$WORK/runline"
 mkdir -p "$u"
-printf 'seta r_fpsUnlock "0"\n' > "$u/monkeywars.cfg"
+printf 'seta r_fpsUnlock "0"\n' > "$u/config.cfg"
 printf 'echo "startup marker"\n' > "$u/autoexec.cfg"
 printf 'echo "session marker"\n' > "$u/session.cfg"
 rc=0
@@ -31,7 +31,7 @@ run_game "$u" --no-dialog +exec session.cfg +set r_runline_nonexistent 1 >"$WORK
 [ "$rc" -eq 2 ]
 [ ! -s "$WORK/runline/out" ]
 [ "$(cat "$WORK/runline/err")" = "runline: unknown cvar: r_runline_nonexistent" ]
-[ "$(cat "$u/monkeywars.cfg")" = 'seta r_fpsUnlock "0"' ]
+[ "$(cat "$u/config.cfg")" = 'seta r_fpsUnlock "0"' ]
 
 # 2. Extract and fast path (v64 of same dump does not rewrite).
 u="$WORK/extract/user"

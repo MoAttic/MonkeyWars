@@ -37,7 +37,7 @@ bool inst_cart_censored_models(const InstCartSelection *carts, size_t count);
 /* Reconcile a requested set without opening or changing the installation.
  * Inputs and output borrow catalogue rows and source paths from the caller.
  * A confirmed empty set retires game packs only. The activation caller keeps
- * player files such as controller-pak.mpk and monkeywars.cfg outside that scope. */
+ * player files such as controller-pak.mpk and config.cfg outside that scope. */
 bool inst_cart_plan(const InstGame *game, const InstCartSelection *installed, size_t installed_count,
                     const InstCartSelection *added, size_t added_count, const char *const *removed,
                     size_t removed_count, InstCartPlan *plan, char *error, size_t error_size);

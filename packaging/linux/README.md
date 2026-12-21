@@ -9,7 +9,7 @@ no ROM. Start it once with `monkeywars --rom /path/to/rom.z64` to validate the p
 data.
 
 The deb supplies `/usr/lib/games/monkeywars/default.cfg`.
-The game reads it before the user's `monkeywars.cfg` and `autoexec.cfg`.
+The game reads it before the user's `config.cfg` and `autoexec.cfg`.
 The package does not write a user config.
 `in_controlScheme` accepts 0 for Normal, 1 for Arcade and 2 for PC.
 A change applies to all four players.

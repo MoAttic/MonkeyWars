@@ -19,7 +19,7 @@ typedef enum {
 
 /* Apply is synchronous at a presentation boundary, reports actual effective unlock,
  * and leaves native state unchanged on false. It must never change guest time.
- * Save uses the application's atomic monkeywars.cfg writer; false preserves disk.
+ * Save uses the application's atomic config.cfg writer; false preserves disk.
  * NULL hooks explicitly refuse requests. No native implementation is implied. */
 typedef bool (*CL_FramerateApplyFn)(void *context, int requested, int *effective,
                                    char *error, size_t capacity);

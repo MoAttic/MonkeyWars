@@ -18,6 +18,12 @@ set(binding_menu_sources test_binding_menu.c
     "${binding_root}/code/qcommon/com_cmd.c"
     "${binding_root}/code/qcommon/com_matchspec.c"
     "${binding_root}/code/qcommon/com_matchcmd.c"
+    "${binding_root}/code/qcommon/com_award.c"
+    "${binding_root}/code/qcommon/com_bindcmd.c"
+    "${binding_root}/code/qcommon/com_cheatcmd.c"
+    "${binding_root}/code/qcommon/com_cvarcmd.c"
+    "${binding_root}/code/qcommon/com_settings.c"
+    "${binding_root}/code/client/in_bindcmd.c"
     "${binding_root}/code/qcommon/com_cvar.c"
     "${binding_root}/code/input/native_binds.c"
     "${binding_root}/code/input/native_input_config.c")

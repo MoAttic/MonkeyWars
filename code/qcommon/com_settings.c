@@ -30,7 +30,6 @@ static const Com_Setting settings[] = {
     SW("video", "r_dynamicLighting", "1"),
     RANGE("video", "r_lightingMode", 0, 2, "1"),
     RANGE("video", "r_shadowQuality", 0, 3, "0"),
-    TEXT("video", "r_screenFilter", NULL),
     SW("video", "r_showFps", "0"),
     SW("video", "r_hudCorners", "1"),
     SW("video", "r_menuRemasteredLook", "1"),
@@ -40,8 +39,6 @@ static const Com_Setting settings[] = {
     TEXT("sound", "volume", "0.15"),
     CHOSEN("sound", "s_musicVolume", 255),
     CHOSEN("sound", "s_soundVolume", 255),
-    TEXT("sound", "s_musicSource", NULL),
-    TEXT("sound", "s_reverb", NULL),
     TEXT("sound", "s_device", "auto"),
     TEXT("sound", "s_channels", "auto"),
     TEXT("sound", "s_spatial", "off"),
@@ -75,14 +72,17 @@ static const Com_Setting settings[] = {
     CHOSEN("game", "g_bloodColor", 2),
     CHOSEN("game", "g_twoPlayerLayout", 1),
     SW("game", "ui_enhancedMenus", "1"),
-    SW("game", "com_expansionPak", "1"),
-    SW("game", "com_updateCheck", NULL),
 
     RANGE("match", "g_quickSkill", 0, 4, NULL),
+
+    TEXT("system", "fs_game", ""),
+    SW("system", "com_expansionPak", "1"),
+    SW("system", "com_updateCheck", NULL),
+    RANGE("system", "con_scrollback", 0, 1000000, "4096"),
 };
 #define SETTINGS (sizeof settings / sizeof settings[0])
 
-static const char *const groups[COM_SETTING_GROUPS] = {"video", "sound", "player", "game", "match"};
+static const char *const groups[COM_SETTING_GROUPS] = {"video", "sound", "player", "game", "match", "system"};
 const char *Com_SettingGroupName(int group) {
     return group >= 0 && group < COM_SETTING_GROUPS ? groups[group] : NULL;
 }
@@ -125,7 +125,7 @@ static void range_text(const Com_Setting *setting, char *out, size_t capacity) {
 static void settings_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
     if (command->argc > 2) {
-        say(common, "usage: settings [video|sound|player|game|match]");
+        say(common, "usage: settings [video|sound|player|game|match|system]");
         return;
     }
     if (command->argc == 1) {
@@ -136,7 +136,7 @@ static void settings_command(void *context, const Com_Command *command) {
     }
     const char *group = command->argv[1];
     if (!Com_SettingGroupCount(group)) {
-        say(common, "settings: no such group \"%s\", use video, sound, player, game or match", group);
+        say(common, "settings: no such group \"%s\", use video, sound, player, game, match or system", group);
         return;
     }
     for (size_t i = 0; i < SETTINGS; ++i) {
@@ -166,7 +166,7 @@ static int reset_one(Com_Context *common, const Com_Setting *setting) {
 static void reset_command(void *context, const Com_Command *command) {
     Com_Context *common = context;
     if (command->argc != 2) {
-        say(common, "usage: settingreset <video|sound|player|game|match|all|variable>");
+        say(common, "usage: settingreset <video|sound|player|game|match|system|all|variable>");
         return;
     }
     const char *target = command->argv[1];
@@ -227,7 +227,7 @@ static const struct {
     const char *name, *help;
     Com_CommandFn function;
 } commands[] = {
-    {"settings", "settings [group] : list the video, sound, player, game or match settings", settings_command},
+    {"settings", "settings [group] : list the video, sound, player, game, match or system settings", settings_command},
     {"settingreset", "settingreset <group|all|variable> : put settings back to their defaults", reset_command},
     {"toggle", "toggle <variable> [value ...] : flip a 0 or 1 variable, or step through the values", toggle_command},
 };

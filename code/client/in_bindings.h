@@ -5,7 +5,7 @@
 #include "input/native_binds.h"
 
 /* Window-thread owner only. After Com_Init, register before draining its queued
- * default.cfg/monkeywars.cfg/autoexec.cfg commands; apply after the drain.
+ * default.cfg/config.cfg/autoexec.cfg commands; apply after the drain.
  * Init installs both commands and all guarded archived cvars atomically.
  * The caller owns both objects for the entire command-buffer lifetime. */
 typedef struct {

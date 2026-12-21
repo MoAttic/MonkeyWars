@@ -144,6 +144,81 @@ static void *frame_alloc(FrameDraws *f, size_t bytes) {
     return base;
 }
 
+/* Lets go of a stored draw the frame read (render/native_render.h). */
+static void let_go(uint64_t id) { n64c_native_render_draw_put(id); }
+
+/* Places a 3D draw of a HUD element (the skull, hourglass and pickup icons the game draws as models inside its HUD spans)
+ * where the HUD rules put the element: its picture is projected to a box on the reference screen, the placement hook
+ * says where that box lands on the target, and the draw is moved there through a viewport of the whole reference shifted
+ * by the difference, which keeps its aspect correction and its size. NULL when the draw is no HUD mesh, has nothing on
+ * screen, or stays where it is. */
+static R_NativeDraw *place_hud_mesh(FrameDraws *frame, const R_NativeDraw *draw, const void *place_in, float target_w,
+                                    float target_h) {
+    const N64cListPlace *place = place_in;
+    const N64cItemPlaceFn place_fn = atomic_load(&g_item_place);
+    enum { REF_W = N64C_NATIVE_REF_WIDTH, REF_H = N64C_NATIVE_REF_HEIGHT };
+    if (!place_fn || place->hud_anchor == 0 || !draw->vertices || !draw->vertex_count || draw->fit_frame ||
+        target_w <= 0.0f || target_h <= 0.0f)
+        return NULL;
+    float mv[16], mvp[16];
+    R_MatrixMultiply(mv, draw->view, draw->model);
+    R_MatrixMultiply(mvp, draw->projection, mv);
+    float box[4] = {1e30f, 1e30f, -1e30f, -1e30f};
+    const bool vp = draw->viewport.enabled && draw->ref_width > 0.0f && draw->ref_height > 0.0f;
+    for (size_t i = 0; i < draw->vertex_count; ++i) {
+        const float *p = draw->vertices[i].position;
+        const float cx = mvp[0] * p[0] + mvp[4] * p[1] + mvp[8] * p[2] + mvp[12];
+        const float cy = mvp[1] * p[0] + mvp[5] * p[1] + mvp[9] * p[2] + mvp[13];
+        const float cw = mvp[3] * p[0] + mvp[7] * p[1] + mvp[11] * p[2] + mvp[15];
+        if (cw <= 1e-6f)
+            continue;
+        float x = (cx / cw + 1.0f) * 0.5f, y = (1.0f - cy / cw) * 0.5f; /* 0 to 1 across the view */
+        if (vp) {
+            x = (draw->viewport.x + x * draw->viewport.width) / draw->ref_width;
+            y = (draw->viewport.y + y * draw->viewport.height) / draw->ref_height;
+        }
+        box[0] = fminf(box[0], x * REF_W), box[1] = fminf(box[1], y * REF_H);
+        box[2] = fmaxf(box[2], x * REF_W), box[3] = fmaxf(box[3], y * REF_H);
+    }
+    if (box[0] > box[2])
+        return NULL;
+    const float centre_x = (box[0] + box[2]) * 0.5f, centre_y = (box[1] + box[3]) * 0.5f;
+    float rect[4] = {box[0], box[1], box[2], box[3]};
+    if (!place_fn(place, false, target_w, target_h, rect, NULL))
+        return NULL;
+    /* Where the draw lands unplaced: a perspective picture keeps its 4:3 height and widens (Hor+) or keeps its width and
+     * grows (Vert+) about the centre; any other projection stretches over the target. */
+    float at_x, at_y;
+    if (R_NativeIsPerspective(draw->projection)) {
+        const float scale = target_w * REF_H >= target_h * REF_W ? target_h / REF_H : target_w / REF_W;
+        at_x = target_w * 0.5f + (centre_x - REF_W * 0.5f) * scale;
+        at_y = target_h * 0.5f + (centre_y - REF_H * 0.5f) * scale;
+    } else {
+        at_x = centre_x / REF_W * target_w;
+        at_y = centre_y / REF_H * target_h;
+    }
+    const float dx = (rect[0] + rect[2]) * 0.5f - at_x, dy = (rect[1] + rect[3]) * 0.5f - at_y;
+    if (fabsf(dx) < 0.5f && fabsf(dy) < 0.5f)
+        return NULL;
+    const size_t bytes = R_NativeDrawCloneBytes(draw);
+    R_NativeDraw *moved = bytes ? R_NativeDrawCloneInto(frame_alloc(frame, bytes), draw) : NULL;
+    if (!moved)
+        return NULL;
+    if (!vp) {
+        moved->ref_width = REF_W;
+        moved->ref_height = REF_H;
+        moved->viewport = (R_Viewport){0.0f, 0.0f, REF_W, REF_H, 0.0f, 1.0f, true};
+    }
+    const float to_ref_x = moved->ref_width / target_w, to_ref_y = moved->ref_height / target_h;
+    moved->viewport.x += dx * to_ref_x;
+    moved->viewport.y += dy * to_ref_y;
+    if (moved->scissor.enabled) {
+        moved->scissor.x += (int32_t)lroundf(dx * to_ref_x);
+        moved->scissor.y += (int32_t)lroundf(dy * to_ref_y);
+    }
+    return moved;
+}
+
 /* Places the quads of a 2D draw (the glyphs and the quads of R_NativeDrawFromQuads: four vertices a quad, top left, top
  * right, bottom right, bottom left, no depth, in the design space of the draw). Returns a copy in the frame's arena laid
  * out in target pixels, or NULL when the draw is not such a quad draw or nothing of it is left. */
@@ -1019,7 +1094,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             /* The sky fan needs the guest's own matrices, which the pass builder refuses, so it waits for its own
              * extraction. A lit draw reads the frame's lights, which are set before the passes are built. */
             if (draw->use_guest_matrices) {
-                n64c_native_render_draw_put(item->draw);
+                let_go(item->draw);
                 stats->skipped_unsupported++;
                 continue;
             }
@@ -1033,7 +1108,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                     if (ok && backdrop_end == 0)
                         backdrop_end = frame.count;
                 }
-                n64c_native_render_draw_put(item->draw);
+                let_go(item->draw);
                 stats->draws++;
                 if (ok)
                     ok = add_draw(&frame, placed);
@@ -1046,21 +1121,29 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             /* A mesh draw through a partial viewport or scissor and no split screen panel is a menu's 3D preview (the
              * Character Select, Trial Catalog, and Pause bay previews). Under the Container layout it maps directly
              * into its solved rail bay; outside a Container it maps into the centred 4:3 frame. */
-            const bool preview = n64c_native_present_is_preview(draw, &item->place);
+            const bool preview = item->place.hud_anchor == 0 && n64c_native_present_is_preview(draw, &item->place);
             if (preview && !standin) {
                 const size_t framed_bytes = R_NativeDrawCloneBytes(draw);
                 R_NativeDraw *framed = framed_bytes ? R_NativeDrawCloneInto(frame_alloc(&frame, framed_bytes), draw) : NULL;
                 if (!framed) {
-                    n64c_native_render_draw_put(item->draw);
+                    let_go(item->draw);
                     ok = false;
                     break;
                 }
                 framed->fit_frame = true;
                 if (use_container)
                     preview_apply_container_box(framed, &menu_layout);
-                n64c_native_render_draw_put(item->draw);
+                let_go(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, framed);
+                continue;
+            }
+            R_NativeDraw *hud = place_hud_mesh(&frame, standin ? standin : draw, &item->place, (float)target_width,
+                                               (float)target_height);
+            if (hud) { /* a copy of its own: the stored draw is let go */
+                let_go(item->draw);
+                stats->draws++;
+                ok = add_draw(&frame, hud);
                 continue;
             }
             if (standin) {
@@ -1068,7 +1151,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 if (preview && use_container)
                     preview_apply_container_box(standin, &menu_layout);
                 if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
-                    n64c_native_render_draw_put(item->draw);
+                    let_go(item->draw);
                     ok = false;
                     break;
                 }
@@ -1078,7 +1161,7 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
                 continue;
             }
             if (!add_held(&frame, item->draw, draw)) {
-                n64c_native_render_draw_put(item->draw);
+                let_go(item->draw);
                 ok = false;
                 break;
             }

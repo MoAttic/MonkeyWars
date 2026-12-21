@@ -900,7 +900,7 @@ static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const c
         }
     }
     if (n64c_boot_system.initialized) {
-        n64c_system_bind(&n64c_boot_system, n64c_boot_tv_type, n64c_boot_reset_type, ram_bytes);
+        n64c_system_bind(&n64c_boot_system, ram_bytes);
     }
     int replay_result;
     if (native_replay_boot(&replay_result)) {

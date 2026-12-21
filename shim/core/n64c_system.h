@@ -4,16 +4,17 @@
 #include <stdarg.h>
 #include "../n64c_os.h"
 /* SDK-owned state lives in the original bound memory, not a second store. bind seeds the boot words IPL3 leaves
- * at 0x80000300 the way the recomp's boot does: osTvType, osRomBase, osResetType and osMemSize. */
+ * at 0x80000300 the way the recomp's boot does: osRomBase and osMemSize. */
 typedef struct {
-    u32 *initialized, *tv_type, *reset_type, *memory_size, *video_clock;
+    u32 *initialized, *memory_size, *video_clock;
     u64 *clock_rate;
-    u8 *nmi_buffer; /* exactly 64 bytes, preserved on warm reset */
+    u8 *nmi_buffer; /* exactly 64 bytes */
     u32 *rom_base; /* osRomBase: the PI cartridge base IPL3 stores (KSEG1 0xB0000000) */
 } N64cSystemGlobals;
 #define N64C_BOOT_ROM_BASE 0xB0000000u /* PI domain 1 address 2 (cartridge ROM) through KSEG1 */
+#define N64C_VIDEO_CLOCK_HZ 48681812u /* the NTSC video clock, the one the game runs on */
 /* Invalid bindings stop with a field-specific system diagnostic (exit 78). */
-void n64c_system_bind(const N64cSystemGlobals *globals, u32 tv_type, u32 reset_type, u32 memory_size);
+void n64c_system_bind(const N64cSystemGlobals *globals, u32 memory_size);
 #define N64C_IPL3_ROM_START 0x1000u /* the first ROM byte past the header and IPL3 */
 #define N64C_IPL3_COPY_BYTES 0x100000u /* IPL3 copies 1 MiB to the header entry point */
 /* The IPL3 boot copy into RDRAM, host-order words; -1 when the header entry or the RAM cannot hold it. */

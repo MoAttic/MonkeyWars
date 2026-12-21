@@ -47,6 +47,5 @@ extern const size_t n64c_boot_packed_count;
 extern const u32 n64c_boot_ram_bytes, n64c_boot_video_clock;
 extern const u32 n64c_boot_rom_bytes;
 extern const N64cSystemGlobals n64c_boot_system;
-extern const u32 n64c_boot_tv_type, n64c_boot_reset_type;
 int n64c_boot_entry(void);
 #endif

@@ -47,7 +47,7 @@ __attribute__((constructor)) static void arm_coverage_signals(void)
 }
 
 
-void native_coverage_dump(void)
+void Boot_CoverageDump(void)
 {
     __gcov_dump();
 }

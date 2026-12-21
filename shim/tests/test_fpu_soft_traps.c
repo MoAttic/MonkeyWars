@@ -213,10 +213,10 @@ static void test_mask_restore_and_reset(void)
     n64c_system_reset();
     CHECK(fesetround(FE_DOWNWARD) == 0);
     unsigned host_csr = _mm_getcsr();
-    u32 initialized = 0, tv = 0, reset = 0, mem = 0, video = 0, rom = 0;
+    u32 initialized = 0, mem = 0, video = 0, rom = 0;
     u64 rate = 0;
     u8 nmi[64] = {0};
-    N64cSystemGlobals globals = {&initialized, &tv, &reset, &mem, &video, &rate, nmi, &rom};
+    N64cSystemGlobals globals = {&initialized, &mem, &video, &rate, nmi, &rom};
     char rom_path[] = "/tmp/n64c_soft_traps_rom_XXXXXX";
     int rom_fd = mkstemp(rom_path);
     CHECK(rom_fd >= 0);
@@ -226,7 +226,7 @@ static void test_mask_restore_and_reset(void)
     close(rom_fd);
     CHECK(n64c_pi_open(rom_path));
     unlink(rom_path);
-    n64c_system_bind(&globals, 1, 0, 0x800000u);
+    n64c_system_bind(&globals, 0x800000u);
     n64c_system_initialize();
     CHECK(n64c_fpu_get_control() == 0x01000800u);
     check_hw_traps_masked();

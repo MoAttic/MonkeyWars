@@ -26,10 +26,10 @@ static void rom_header(u32 value)
     CHECK(n64c_pi_open(path));
     unlink(path);
 }
-static u32 initialized,tv,reset,mem,video,rom;
+static u32 initialized,mem,video,rom;
 static u64 rate;
 static u8 buffer[66];
-static const N64cSystemGlobals globals={&initialized,&tv,&reset,&mem,&video,&rate,buffer+1,&rom};
+static const N64cSystemGlobals globals={&initialized,&mem,&video,&rate,buffer+1,&rom};
 
 static void failure(int kind,const char *message,int signal_number)
 {
@@ -40,7 +40,6 @@ static void failure(int kind,const char *message,int signal_number)
         if (kind==1) n64c_system_reset();
         if (kind==2) rom_header(50000000);
         if (kind==3) rom_header(0);
-        if (kind==4) tv=3;
         n64c_system_initialize();
         if (kind==5) { volatile float zero=0; volatile float invalid=zero/zero;(void)invalid; }
         _Exit(1);
@@ -59,8 +58,7 @@ static s32 call_printf(void *(*emit)(void *, const void *, s32), void *target, c
     va_end(args);
     return count;
 }
-static void bind_failure(const N64cSystemGlobals *binding, u32 tv_type,
-                         u32 reset_type, u32 memory_size, const char *expected)
+static void bind_failure(const N64cSystemGlobals *binding, u32 memory_size, const char *expected)
 {
     int fd[2];
     int status;
@@ -73,7 +71,7 @@ static void bind_failure(const N64cSystemGlobals *binding, u32 tv_type,
         close(fd[0]);
         CHECK(dup2(fd[1], STDERR_FILENO) >= 0);
         close(fd[1]);
-        n64c_system_bind(binding, tv_type, reset_type, memory_size);
+        n64c_system_bind(binding, memory_size);
         _Exit(1);
     }
     close(fd[1]);
@@ -87,14 +85,12 @@ static void bind_failure(const N64cSystemGlobals *binding, u32 tv_type,
 static void test_boot_globals(void)
 {
     /* 0x80000300..0x8000035F of the oracle's page 0 at poll 1 of boot-idle (page hash 4ea2f16bbb853fb6), word for word:
-     * the recomp's IPL3 seeding (osTvType 1, osRomBase B0000000, osResetType 0, osMemSize 8 MiB), the rest zero. */
-    static const u32 expected[24] = {1, 0, 0xB0000000u, 0, 0, 0, 0x800000u};
+     * the recomp's IPL3 seeding (osRomBase B0000000, osMemSize 8 MiB), the rest zero. */
+    static const u32 expected[24] = {0, 0, 0xB0000000u, 0, 0, 0, 0x800000u};
     u32 boot[24] = {0};
     u64 boot_rate = 0;
     const N64cSystemGlobals bound = {
         .initialized = &initialized,
-        .tv_type = &boot[0],
-        .reset_type = &boot[3],
         .memory_size = &boot[6],
         .video_clock = &video,
         .clock_rate = &boot_rate,
@@ -105,16 +101,15 @@ static void test_boot_globals(void)
 
     /* Missing ROM binding refuses by name before any guest state is seeded. */
     incomplete.rom_base = NULL;
-    bind_failure(&incomplete, 1, 0, 0x800000u, "boot-missing: system-global-rom_base\n");
+    bind_failure(&incomplete, 0x800000u, "boot-missing: system-global-rom_base\n");
     for (u32 i = 0; i < 24; i++) {
         CHECK(boot[i] == 0);
     }
-    n64c_system_bind(&bound, 1, 0, 0x800000u);
+    n64c_system_bind(&bound, 0x800000u);
     CHECK(memcmp(boot, expected, sizeof boot) == 0);
     n64c_system_reset();
-    n64c_system_bind(&bound, 2, 1, 0x400000u);
-    CHECK(boot[0] == 2 && boot[2] == 0xB0000000u);
-    CHECK(boot[3] == 1 && boot[6] == 0x400000u);
+    n64c_system_bind(&bound, 0x400000u);
+    CHECK(boot[2] == 0xB0000000u && boot[6] == 0x400000u);
     n64c_system_reset();
 }
 
@@ -249,13 +244,11 @@ int main(void)
     CHECK(fesetround(FE_DOWNWARD)==0);
     unsigned host_csr=_mm_getcsr();int host_excepts=fegetexcept();
     memset(buffer,0xA5,sizeof buffer);
-    bind_failure(NULL,1,0,0x800000, "boot-missing: system-globals\n");
-    bind_failure(&globals,3,0,0x800000, "boot-missing: system-tv-type\n");
-    bind_failure(&globals,1,2,0x800000, "boot-missing: system-reset-type\n");
-    bind_failure(&globals,1,0,0x100000, "boot-missing: system-memory-size\n");
-    n64c_system_bind(&globals,1,0,0x800000);
-    bind_failure(&globals,0,1,0x400000, "boot-missing: system-already-bound\n");
-    CHECK(tv==1 && reset==0 && mem==0x800000 && rom==0xB0000000u);
+    bind_failure(NULL,0x800000, "boot-missing: system-globals\n");
+    bind_failure(&globals,0x100000, "boot-missing: system-memory-size\n");
+    n64c_system_bind(&globals,0x800000);
+    bind_failure(&globals,0x400000, "boot-missing: system-already-bound\n");
+    CHECK(mem==0x800000 && rom==0xB0000000u);
     n64c_system_initialize();
     CHECK(initialized==1 && rate==46875000 && video==48681812);
     CHECK(buffer[0]==0xA5 && buffer[65]==0xA5);
@@ -268,17 +261,16 @@ int main(void)
     failure(1,"boot-missing: system-globals\n",0);
     failure(2,"boot-missing: system-counter-rate\n",0);
     failure(3,"boot-missing: system-ROM-clock\n",0);
-    failure(4,"boot-missing: system-boot-values\n",0);
     failure(5,"",SIGFPE);
     n64c_system_reset();
     CHECK(_mm_getcsr()==host_csr && fegetround()==FE_DOWNWARD && fegetexcept()==host_excepts);
-    const u32 clocks[]={49656530,48681812,48628316};
-    for (u32 type=0;type<3;type++) {
+    {
         memset(buffer,0x5A,sizeof buffer);initialized=0;rom_header(62500015);
-        n64c_system_bind(&globals,type,1,0x400000);
+        n64c_system_bind(&globals,0x400000);
         n64c_system_initialize();
-        CHECK(initialized==1 && video==clocks[type] && rate==OS_CPU_COUNTER && mem==0x400000);
-        for (int i=0;i<66;i++) CHECK(buffer[i]==0x5A);
+        CHECK(initialized==1 && video==N64C_VIDEO_CLOCK_HZ && rate==OS_CPU_COUNTER && mem==0x400000);
+        CHECK(buffer[0]==0x5A && buffer[65]==0x5A);
+        for (int i=1;i<65;i++) CHECK(buffer[i]==0);
         n64c_system_initialize();CHECK(rate==OS_CPU_COUNTER);
         n64c_system_reset();
         CHECK(_mm_getcsr()==host_csr);

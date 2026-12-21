@@ -425,37 +425,31 @@ static void resources(FILE *c) {
 static void system_fields(FILE *c) {
     Json *system = member(project, "system");
     if (!countof(system)) {
-        fputs("const N64cSystemGlobals n64c_boot_system = {0};\nconst u32 n64c_boot_tv_type = 0, "
-              "n64c_boot_reset_type = 0;\n",
-              c);
+        fputs("const N64cSystemGlobals n64c_boot_system = {0};\n", c);
     } else {
-        const char *names[] = {"initialized", "tv_type",    "reset_type", "memory_size",
-                               "video_clock", "clock_rate", "nmi_buffer", "rom_base"};
+        const char *names[] = {"initialized", "memory_size", "video_clock",
+                               "clock_rate",  "nmi_buffer",  "rom_base"};
         Json *globals = member(system, "globals");
-        unsigned tv = number(member(system, "tv_type")),
-                 reset = number(member(system, "reset_type"));
-        if (countof(globals) != 8 || tv > 2 || reset > 1)
+        if (countof(globals) != 6)
             fail("invalid system fields", "boot");
         Ranges used = {0};
         fputs("const N64cSystemGlobals n64c_boot_system = {\n", c);
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 6; i++) {
             const char *sym = symbol_name(str(member(globals, names[i])));
-            unsigned addr = number(member(member(project, "data"), sym)), size = i == 5   ? 8
-                                                                                 : i == 6 ? 64
+            unsigned addr = number(member(member(project, "data"), sym)), size = i == 3   ? 8
+                                                                                 : i == 4 ? 64
                                                                                           : 4;
             if (addr % 4)
                 fail("unaligned system global", sym);
             reserve_range(&used, (Span){addr, addr + size}, 0x80000000u + ram_size, sym);
             fprintf(c, "    .%s = (%s *)0x%08xu,\n", names[i],
-                    i == 5   ? "u64"
-                    : i == 6 ? "u8"
+                    i == 3   ? "u64"
+                    : i == 4 ? "u8"
                              : "u32",
                     addr);
         }
         free(used.rows);
-        fprintf(c,
-                "};\nconst u32 n64c_boot_tv_type = %uu;\nconst u32 n64c_boot_reset_type = %uu;\n",
-                tv, reset);
+        fputs("};\n", c);
     }
 }
 static void sanitize_sources(void) {

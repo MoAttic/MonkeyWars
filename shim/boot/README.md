@@ -16,7 +16,7 @@ facts (`N64C_PORT_DIR`, see ../README.md) and by `--source` (the fetched origina
 ## Coverage flavour
 A port built with `-DRAGE_DECOMP_COVERAGE=ON` compiles the original units with GCC `--coverage` and links libgcov;
 `coverage.c` then writes the gcov counters on every way the process ends (the linker wraps `_Exit`, `_exit` and
-`abort`; fatal signals are armed; `native_coverage_dump` is called before the boot stop, where a debugger holds and
+`abort`; fatal signals are armed; `Boot_CoverageDump` is called before the boot stop, where a debugger holds and
 kills the process). `GCOV_PREFIX` sends the counters to a per-run folder; the tas tooling turns them into gcovr reports.
 
 Original C units import OS, audio and matrix calls through `n64c_guest_os.h`,

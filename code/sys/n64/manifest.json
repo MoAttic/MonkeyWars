@@ -164,9 +164,7 @@
     "g_buildDateTimeTextRev1": "0x800CA4F8",
     "g_buildVersionSuffix": "0x800CA504",
     "__osFinalrom": "0x8014FD98",
-    "g_consoleTvType": "0x80000300",
     "g_cartridgeRomBaseAddress": "0x80000308",
-    "osResetType": "0x8000030C",
     "osMemSize": "0x80000318",
     "g_audioClockRate": "0x800D9280",
     "g_systemClockFrequency": "0x8014FD90",
@@ -2244,16 +2242,12 @@
   "system": {
     "globals": {
       "initialized": "__osFinalrom",
-      "tv_type": "g_consoleTvType",
-      "reset_type": "osResetType",
       "memory_size": "osMemSize",
       "video_clock": "g_audioClockRate",
       "clock_rate": "g_systemClockFrequency",
       "nmi_buffer": "osAppNMIBuffer",
       "rom_base": "g_cartridgeRomBaseAddress"
     },
-    "tv_type": 1,
-    "reset_type": 0,
     "evidence": "AUDIO_3/802BFF30.CPP:82-140; documented OS globals, primary SDK manuals; N64 boot words at300,308,30C,318,31C; osRomBase b0000000 from the oracle page 0 at poll 1 (LOCKSTEP-MEM-BOOT-GLOBALS)"
   },
   "frame_gate": {

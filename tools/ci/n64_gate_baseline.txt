@@ -1377,7 +1377,7 @@
 27 shim/README.md
 6 shim/boot/README.md
 62 shim/boot/boot-trace.tsv
-22 shim/boot/boot.h
+21 shim/boot/boot.h
 70 shim/boot/code-words.tsv
 9 shim/boot/codewords.c
 1 shim/boot/fixtures/names-boot-idle.jsonl
@@ -1390,7 +1390,7 @@
 128 shim/boot/game_main.c
 20 shim/boot/image_build.c
 5 shim/boot/image_padding.h
-17 shim/boot/link_bindings.h
+15 shim/boot/link_bindings.h
 1 shim/boot/link_layout.h
 7 shim/boot/linkall.h
 17 shim/boot/loop_clock.h
@@ -1441,8 +1441,8 @@
 8 shim/core/n64c_rnc.h
 105 shim/core/n64c_sched.c
 90 shim/core/n64c_scsched.c
-70 shim/core/n64c_system.c
-30 shim/core/n64c_system.h
+71 shim/core/n64c_system.c
+31 shim/core/n64c_system.h
 12 shim/core/n64c_trace_hash.h
 30 shim/core/n64c_vi.c
 13 shim/core/n64c_wake.c
@@ -1651,7 +1651,7 @@
 22 shim/tests/test_si_timing.c
 26 shim/tests/test_stack_place.c
 14 shim/tests/test_steel_caps.c
-52 shim/tests/test_system.c
+53 shim/tests/test_system.c
 59 shim/tests/test_tas.c
 8 shim/tests/test_tick_equivalence.c
 1 shim/tests/test_title_prompt.c

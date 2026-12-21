@@ -40,7 +40,7 @@ void n64c_sched_trace(void (*sink)(const char *line, void *user), void *user);
 #include <io.h>
 #endif
 /* A new file for writing that must not exist yet (fopen's "wbx"; the C runtime of Windows has no "x"). */
-FILE *native_frame_fopen_new(const char *path)
+FILE *Boot_FopenNew(const char *path)
 {
 #ifdef _WIN32
     const int fd=_open(path,_O_WRONLY|_O_CREAT|_O_EXCL|_O_BINARY,0644);
@@ -1368,7 +1368,7 @@ static void fps_report(const char *why,u32 speed)
             why,unlock.on,speed,n64c_vi_retrace_count(),wall,unlock.flips,unlock.flips/wall,
             (unsigned long long)frame.tasks,frame.tasks/wall,unlock.interpolated,audio_underruns());
 }
-void native_boot_run_ended(void)
+void Boot_RunEnded(void)
 {
     fps_report("ended",live_speed);
 }
@@ -1558,7 +1558,7 @@ int n64c_boot_frame_live(void)
             if (frame.tasks!=tasks_before) burst_live_gpu=1; /* a task is drawn when it runs */
             if (n64c_sched_halted()) {
                 show_stop(n64c_boot_stop_symbol);
-                if (native_coverage_dump) native_coverage_dump();
+                if (Boot_CoverageDump) Boot_CoverageDump();
                 n64c_boot_stopped();
             }
             if (!alive) {
@@ -1645,7 +1645,7 @@ void n64c_boot_frame_close(void)
 
 /* ---- what the rig reads of the loop (frame_rig.h) */
 N64cNativeHost *n64c_frame_native_host(void) { return frame.host; }
-int native_frame_has_picture(void) { return frame.presented && frame.tasks; }
+int Boot_FrameHasPicture(void) { return frame.presented && frame.tasks; }
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown) { return read_presented(width,height,quiet,shown); }
 int n64c_frame_unlock(u32 *hz,int *cap_policy)
 {

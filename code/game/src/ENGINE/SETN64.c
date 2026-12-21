@@ -154,14 +154,6 @@ void SetN64_RunGameLoop(GameSession *session) {
     System_CreateVideoManager(254);
 #endif
     n64c_vi_black(1);
-#if defined(VERSION_US) || defined(VERSION_US_REV1)
-    if (g_consoleTvType != 1 && g_consoleTvType != 2) {
-#else
-    if (g_consoleTvType != 0) {
-#endif
-        for (;;) {
-        }
-    }
     Note_ClearRenderRecord(&g_renderResourceRecord);
     Note_AllocateRenderBuffers(&g_renderResourceRecord);
 #if __SIZEOF_POINTER__ > 4
@@ -172,7 +164,7 @@ void SetN64_RunGameLoop(GameSession *session) {
 #endif
 #line 149
     n64c_vi_black(0);
-    if (g_consoleTvType == 0) {
+    if (CONSOLE_TV_TYPE == 0) {
         g_displayedFramebufferAndRefreshRate[1] = 50.0f;
     } else {
         g_displayedFramebufferAndRefreshRate[1] = 60.0f;

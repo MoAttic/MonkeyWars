@@ -15,9 +15,9 @@ extern void (*volatile n64c_boot_stop_hook)(const char *symbol);
  * then kills the process. Absent (NULL) in every other build. */
 #ifdef _WIN32
 #include "../../code/debug/native_hook.h"
-#define native_coverage_dump NATIVE_ABSENT(void (*)(void))
+#define Boot_CoverageDump NATIVE_ABSENT(void (*)(void))
 #else
-void native_coverage_dump(void) __attribute__((weak));
+void Boot_CoverageDump(void) __attribute__((weak));
 #endif
 __attribute__((noreturn)) void n64c_boot_stopped(void);
 long long n64c_boot_missing(const char *symbol);

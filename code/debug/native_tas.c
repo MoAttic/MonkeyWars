@@ -644,9 +644,9 @@ static void state_poll(void)
 
 /* Defined by the boot's frame loop (boot/frame.c): its closing frame-rate line, written before the process ends here. */
 #ifdef _WIN32
-void native_boot_run_ended(void); /* boot/frame.c, always linked into the Windows game */
+void Boot_RunEnded(void); /* boot/frame.c, always linked into the Windows game */
 #else
-void native_boot_run_ended(void) __attribute__((weak));
+void Boot_RunEnded(void) __attribute__((weak));
 #endif
 int native_tas_pads(void)
 {
@@ -717,8 +717,8 @@ void native_tas_poll(OSContPad *pad)
         if (play_done) {
             if (exit_after >= 0 && polls - played >= exit_after) {
                 fprintf(stderr, "n64c-tas: done polls=%ld\n", polls);
-                if (NATIVE_LINKED(native_boot_run_ended))
-                    native_boot_run_ended();
+                if (NATIVE_LINKED(Boot_RunEnded))
+                    Boot_RunEnded();
                 fflush(stderr);
                 if (__lsan_do_leak_check) /* _Exit skips LSan's atexit check: a sanitized run reports its leaks here */
                     __lsan_do_leak_check();

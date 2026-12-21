@@ -12,11 +12,11 @@
 /* ---- read by the rig, defined by frame.c */
 N64cNativeHost *n64c_frame_native_host(void);
 /* 1 once a picture was presented by a task that was accepted. */
-int native_frame_has_picture(void);
+int Boot_FrameHasPicture(void);
 /* The presented image scaled to width x height (caller frees), NULL when never rendered. shown: the window's picture. */
 uint32_t *n64c_frame_read_presented(u32 width,u32 height,int quiet,int shown);
 /* A new file for writing that must not exist yet. */
-FILE *native_frame_fopen_new(const char *path);
+FILE *Boot_FopenNew(const char *path);
 /* 1 while the frame-rate unlock machinery runs, with the rate it presents at (*hz, 0: no limit) and the cap policy in force. */
 int n64c_frame_unlock(u32 *hz,int *cap_policy);
 

@@ -99,7 +99,7 @@ static _Noreturn void stop(const char *reason)
     _Exit(78);
 }
 
-void n64c_system_bind(const N64cSystemGlobals *globals, u32 tv_type, u32 reset_type, u32 memory_size)
+void n64c_system_bind(const N64cSystemGlobals *globals, u32 memory_size)
 {
     if (!globals) {
         stop("globals");
@@ -109,12 +109,6 @@ void n64c_system_bind(const N64cSystemGlobals *globals, u32 tv_type, u32 reset_t
     }
     if (!globals->initialized) {
         stop("global-initialized");
-    }
-    if (!globals->tv_type) {
-        stop("global-tv_type");
-    }
-    if (!globals->reset_type) {
-        stop("global-reset_type");
     }
     if (!globals->memory_size) {
         stop("global-memory_size");
@@ -131,19 +125,11 @@ void n64c_system_bind(const N64cSystemGlobals *globals, u32 tv_type, u32 reset_t
     if (!globals->rom_base) {
         stop("global-rom_base");
     }
-    if (tv_type > 2) {
-        stop("tv-type");
-    }
-    if (reset_type > 1) {
-        stop("reset-type");
-    }
     if (memory_size != 0x400000u && memory_size != 0x800000u) {
         stop("memory-size");
     }
 
     state = *globals;
-    *state.tv_type = tv_type;
-    *state.reset_type = reset_type;
     *state.memory_size = memory_size;
     *state.rom_base = N64C_BOOT_ROM_BASE;
 }
@@ -317,7 +303,6 @@ void n64c_system_initialize(void)
      * rate until that clock contract can represent it consistently. */
     u64 counter=(u64)clock*3u/4u;
     if (counter!=OS_CPU_COUNTER) stop("counter-rate");
-    if (*state.tv_type>2 || *state.reset_type>1) stop("boot-values");
 #if NATIVE_FPU
     if (!environment_saved) {
         if (fegetenv(&host_environment)!=0) stop("FPU-save");
@@ -327,10 +312,9 @@ void n64c_system_initialize(void)
 #else
     stop("FPU-platform");
 #endif
-    static const u32 video_clocks[]={49656530u,48681812u,48628316u};
     *state.clock_rate=counter;
-    *state.video_clock=video_clocks[*state.tv_type];
-    if (!*state.reset_type) memset(state.nmi_buffer,0,64);
+    *state.video_clock=N64C_VIDEO_CLOCK_HZ;
+    memset(state.nmi_buffer,0,64);
     *state.initialized=1;
 }
 

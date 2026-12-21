@@ -24,7 +24,7 @@ long long n64c_boot_missing(const char *symbol)
     fprintf(stderr,"boot-missing: %s\n",symbol);
     _Exit(78);
 }
-void native_boot_run_ended(void) {}
+void Boot_RunEnded(void) {}
 static OSMesgQueue events;
 static OSMesg slots[8];
 static unsigned order;

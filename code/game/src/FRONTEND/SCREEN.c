@@ -54,7 +54,7 @@ void Frontend_ApplyVideoMode(void) {
         }
         g_frontendSavedVideoModeIndex = (u8)g_frontendCurrentVideoModeIndex;
     }
-    switch(g_consoleTvType) {
+    switch(CONSOLE_TV_TYPE) {
     case 1: videoMode=&((struct FrontendVideoModeParameters *)g_frontendRegionVideoModes)[g_frontendCurrentVideoModeIndex];break;
     case 0:case 2:videoMode=&g_frontendDefaultVideoModes[g_frontendCurrentVideoModeIndex];break;
     }
@@ -144,7 +144,7 @@ void Frontend_AdvanceVideoMode(void)
   int w;
   int h;
   int *mode;
-  switch (g_consoleTvType)
+  switch (CONSOLE_TV_TYPE)
   {
     case 0:
     case 2:
@@ -250,7 +250,7 @@ s32 Frontend_GetScreenMode(void) {
     return g_frontendCurrentVideoModeIndex;
 }
 /* Selects the video mode and resets viewport dimensions on the linked views. */
-extern int g_consoleTvType, g_frontendVideoModeVariantBit;
+extern int g_frontendVideoModeVariantBit;
 extern unsigned int VideoModeIds[3][8];
 #if __SIZEOF_POINTER__ > 4
 struct VideoViewList {
@@ -275,7 +275,7 @@ void Frontend_SetVideoModeAndViewports(unsigned width, int viewportHeight, int o
     FrontendScreenViewport *node;
     float height;
 
-    switch (g_consoleTvType) {
+    switch (CONSOLE_TV_TYPE) {
     case 0: region = 1; break;
     case 1: break;
     case 2: region = 2; break;

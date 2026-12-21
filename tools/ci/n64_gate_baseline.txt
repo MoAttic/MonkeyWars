@@ -1290,7 +1290,7 @@
 6 code/sys/n64/console_input.c
 2 code/sys/n64/debug_boot.c
 3 code/sys/n64/framerate_settings.c
-47 code/sys/n64/game_entry.c
+45 code/sys/n64/game_entry.c
 63 code/sys/n64/manifest.json
 1 code/sys/n64/memory_config.h
 23 code/sys/n64/mods.c
@@ -1532,8 +1532,8 @@
 6 shim/render/native_sprite.h
 3 shim/render/native_texture.c
 4 shim/render/native_texture.h
-61 shim/render/native_ui.c
-33 shim/render/native_ui.h
+59 shim/render/native_ui.c
+32 shim/render/native_ui.h
 6 shim/render/native_ui_filter.c
 8 shim/render/native_ui_filter.h
 13 shim/render/native_ui_live.h

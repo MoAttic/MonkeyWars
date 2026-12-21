@@ -91,6 +91,7 @@ MenuMatchGlobals g_frontendScreenStatus;
 static int sprite_draws;
 static s32 last_sprite_icon;
 void Onscrn_SetupSpriteMode(s32 alpha) { (void)alpha; }
+void Onscrn_SetSpriteEnvColor(s32 r, s32 g, s32 b, s32 a) { (void)r; (void)g; (void)b; (void)a; }
 f32 Graphu64_ApproachValue(f32 cur, f32 target, f32 step) { (void)cur; (void)step; return target; }
 void Graphu64_IdentityMatrix(Matrix *m) { memset(m, 0, sizeof *m); }
 void RollMatrix(Matrix *m, f32 angle) { (void)m; (void)angle; }

@@ -48,6 +48,7 @@ void R_QueueSpan(const void *at, unsigned int kind, unsigned int data) { (void)a
 int UI_SpanPanelSkipped(void) { return 0; }
 
 void Onscrn_SetupSpriteMode(s32 color) { (void)color; sprite_mode_anchor_seen = anchor; }
+void Onscrn_SetSpriteEnvColor(s32 r, s32 g, s32 b, s32 a) { (void)r; (void)g; (void)b; (void)a; }
 void Cteamselect_DrawTeamWheel(s32 menu, s32 unused1, s32 player) {
     (void)menu; (void)unused1; (void)player;
     ++wheel_draws;

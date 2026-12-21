@@ -29,6 +29,7 @@ int NativeOptions_FlyoverRun(void) { return run_option; }
 s32 Playerai_IsRoundEndState(void *player) { (void)player; return 0; }
 void *n64c_guest_pointer(u32 word) { (void)word; return guest_scratch; }
 u32 n64c_guest_word(const void *host) { (void)host; return 0u; }
+void (*n64c_callback_resolve(unsigned int token))(void) { (void)token; return 0; }
 
 static SharedPlayer player;
 

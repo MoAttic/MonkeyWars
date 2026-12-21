@@ -624,7 +624,8 @@ if(RAGE_DECOMP_TRACE)
     # so --gc-sections still drops code the boot never reaches).
     set(trace_generated "${CMAKE_CURRENT_BINARY_DIR}/decomp-trace")
     file(GLOB_RECURSE trace_sources CONFIGURE_DEPENDS
-        "${N64C_SHIM_DIR}/n64c_*.c" "${N64C_SHIM_DIR}/n64c_*.h")
+        "${N64C_SHIM_DIR}/n64c_*.c" "${N64C_SHIM_DIR}/n64c_*.h" "${N64C_SHIM_DIR}/core/boot_*.c" "${N64C_SHIM_DIR}/core/boot_*.h"
+        "${N64C_SHIM_DIR}/core/sys_*.c" "${N64C_SHIM_DIR}/core/sys_*.h" "${N64C_SHIM_DIR}/core/pack_*.c" "${N64C_SHIM_DIR}/core/pack_*.h")
     include("${PROJECT_SOURCE_DIR}/code/ui/ui_sources.cmake")
     list(APPEND trace_sources ${MWUI_PORT_C} ${MWUI_PORT_H})
     add_custom_command(OUTPUT "${trace_generated}/trace_table.c"

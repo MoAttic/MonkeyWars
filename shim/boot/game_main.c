@@ -28,6 +28,7 @@
 #include "../core/n64c_internal.h"
 #include "ui/menu.h"
 #include "render/r_model_capture.h"
+#include "render/r_sources.h"
 #include "render/native_ui_filter.h"
 #include "../core/n64c_memory.h"
 #include "../core/n64c_pi.h"
@@ -644,7 +645,15 @@ static bool world_texture_lookup(void *user,const uint8_t info[4],const uint8_t 
                                  const uint8_t *palette,size_t palette_size,uint32_t *width,uint32_t *height,uint8_t **rgba)
 {
     InstWorldImage image;
-    if (inst_texture_pack_image(user,info,frame,frame_size,palette,palette_size,&image)) return false;
+    if (inst_texture_pack_image(user,info,frame,frame_size,palette,palette_size,&image)) {
+        static unsigned misses;
+        if (++misses<=8) /* the first textures with no PNG, with the keys they were looked up by */
+            fprintf(stderr,"world-textures: no picture for format %u log2 %ux%u, frame %zu bytes key %016llx, "
+                    "palette %zu bytes key %016llx\n",info[0],info[2],info[3],frame_size,
+                    (unsigned long long)inst_world_frame_key(info,frame,frame_size),palette ? palette_size : 0,
+                    palette ? (unsigned long long)inst_world_palette_key(palette,palette_size) : 0ull);
+        return false;
+    }
     *width=image.width;
     *height=image.height;
     *rgba=image.rgba;
@@ -666,6 +675,9 @@ static void open_world_textures(const char *dir)
 
 static int boot(const Options *o,const InstAssets *assets,InstPack *pack,const char *user)
 {
+    /* the guest triangle source count starts with the boot; the call also links its unit, which the gbi.h macros reach
+     * only through weak references (render/r_sources.h) */
+    R_SourceReset();
     /* the world textures lie in the folder of the pack in use: on the pack installer path the assets name none */
     open_world_textures(pack ? inst_pack_dir(pack) : assets->dir[0] ? assets->dir : NULL);
     const InstCartSelection base_cart={.dump=pack ? inst_ragewars_pack_dump(pack) : assets->dump};

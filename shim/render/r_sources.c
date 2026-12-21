@@ -11,7 +11,7 @@ extern void *guest_pointer(unsigned int word);
 enum {
     OP_TRI1 = 0x05, OP_TRI2 = 0x06, OP_QUAD = 0x07, OP_DL = 0xDE, OP_ENDDL = 0xDF,
     MAX_DEPTH = 8, MAX_FILES = 512,
-    COUNTED_CALLS = 300000, REPORT_EVERY = 50000, SCAN_COMMANDS = 16384
+    COUNTED_CALLS = 300000, REPORT_EVERY = 5000, SCAN_COMMANDS = 16384 /* a short match makes some 30000 calls */
 };
 
 static uint32_t word_at(const unsigned char *p) {

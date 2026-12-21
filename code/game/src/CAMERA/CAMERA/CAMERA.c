@@ -43,12 +43,10 @@ extern int Geometry_SetModePreset(int);
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "PORT/HUD_ANCHOR.H"
 #include "PORT/RENDER_SPAN.H"
-#if __SIZEOF_POINTER__ > 4
 /* The view the native part draws use (code/renderer/r_model_capture.h), captured where the camera loads it. */
 extern void R_CaptureViewProjection(const void *record);
 extern void R_CaptureViewport(const void *record);
 extern void R_CaptureScissor(unsigned int, unsigned int, unsigned int, unsigned int);
-#endif
 #include "PORT/FRAME_RATE_HUD.H"
 #include "PORT/MOUSE_LOOK.H"
 #line 48

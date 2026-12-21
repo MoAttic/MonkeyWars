@@ -296,10 +296,8 @@ extern UnitVp g_fullScreenViewports[];
 extern s32 g_lightingBufferIndex;
 
 #include "COMMON/VIDEO_DIMENSIONS.H"
-#if __SIZEOF_POINTER__ > 4
 #include "renderer/r_queue.h"
 extern void R_CaptureViewReset(void);
-#endif
 extern void R_CaptureViewport(const void *);
 extern void R_CaptureScissor(unsigned, unsigned, unsigned, unsigned);
 void SetN64_BeginFrameDisplayList(void *world) {

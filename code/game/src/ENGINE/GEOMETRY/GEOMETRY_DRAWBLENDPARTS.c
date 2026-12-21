@@ -188,7 +188,7 @@ void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, void *e, s32
     if (vertexBase == 0) {
         vertexBase = SetN64_GetPackSection(modelHeader, 0);
     }
-    if ((g_modelBatchResource != GUEST_WORD(s32, a)) || (g_modelBatchPass != f) || (g_modelInstanceQueueCount == 32)) {
+    if ((GUEST_WORD(u32, g_modelBatchResource) != GUEST_WORD(u32, a)) || (g_modelBatchPass != f) || (g_modelInstanceQueueCount == 32)) {
         Geometry_GroupModelInstances();
         if (g_modelBatchResourceCount != 256) {
             Cache_LockResource(0, GUEST_PTR(GUEST_WORD(s32, a), CacheResourceNode *));
@@ -200,7 +200,7 @@ void Geometry_QueueModelInstance(void **a, void *b, s32 c, void *d, void *e, s32
         }
     } else {
 block_7:
-        g_modelBatchResource = GUEST_WORD(s32, a);
+        g_modelBatchResource = GUEST_WORD(GUEST_FIELD(void *), a);
         g_modelBatchPass = f;
         queue_countp = &g_modelInstanceQueueCount;
         instanceCount = *queue_countp;

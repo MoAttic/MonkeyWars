@@ -1356,7 +1356,7 @@
 9 shim/boot/missing.c
 1 shim/boot/n64c_guest_gu.h
 1 shim/boot/n64c_guest_os.h
-40 shim/boot/native.h
+39 shim/boot/native.h
 51 shim/boot/pacing.h
 1 shim/boot/prepare.c
 16 shim/boot/reach.h

@@ -34,14 +34,20 @@
  *   GUEST_FIELD(type)           a record member that holds a pointer: the pointer, or its 32 bit word
  *   GUEST_PAD(size)             the padding that reaches a recorded offset
  *   GUEST_LAYOUT(check)         a size or offset check that states the 32 bit layout */
-#if __SIZEOF_POINTER__ > 4
 #ifndef N64C_GUEST_PTR_TYPE_DEFINED
 #define N64C_GUEST_PTR_TYPE_DEFINED
-typedef struct N64cGuestPtr {
-    unsigned int gword;
-} N64cGuestPtr;
+typedef
+#if __SIZEOF_POINTER__ > 4
+    struct { unsigned int gword; }
+#else
+    void *
+#endif
+    N64cGuestPtr;
+#if __SIZEOF_POINTER__ > 4
 static inline unsigned int n64c_gp_word(N64cGuestPtr p) { return p.gword; }
 #endif
+#endif
+#if __SIZEOF_POINTER__ > 4
 extern void *guest_pointer(unsigned int word);
 extern unsigned int n64c_guest_word(const void *host);
 extern unsigned int guest_pin(void *host);
@@ -127,7 +133,7 @@ static inline void *n64c_guest_set_ret(N64cGuestPtr *p, void *val) {
 #ifndef N64C_GUEST_PTR_DEFINED
 #define N64C_GUEST_PTR_DEFINED
 #define GUEST_PTR_FIELD(...) __VA_ARGS__
-#define GUEST_GET(field, ...) (field)
+#define GUEST_GET(field, ...) ((__VA_ARGS__)(field))
 #define GUEST_SET(field, val) ((field) = (val))
 #define GUEST_GET_WORD(field) ((unsigned int)(field))
 #define GUEST_SET_WORD(field, word) ((field) = (void *)(word))

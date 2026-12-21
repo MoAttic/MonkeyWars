@@ -82,7 +82,7 @@ void SetN64_BuildAndSubmitSessionFrame(TimingWorld *world) {
     Geometry_InitializeModelRenderState();
     SetN64_BeginFrameDisplayList(world);
     /* The frame names the tick it is built on: the renderer may translate it on a later tick. */
-    R_QueueFrameTarget(GUEST_GET(g_currentTaskFrame, Frame *)->colorImage & 0x1FFFFFFFu,
+    R_QueueFrameTarget(GUEST_WORD(u32, GUEST_GET(g_currentTaskFrame, Frame *)->colorImage) & 0x1FFFFFFFu,
                        R_InterpTick(R_InterpGlobal()));
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();

@@ -6,7 +6,6 @@
    reader wants them (the native menu switch or the native shadow, UI_SpansWanted).
 
    Including files need Gfx and g_displayListCursor, as HUD_ANCHOR.H does. */
-#if __SIZEOF_POINTER__ > 4
 #include <stdint.h>
 #include "renderer/r_tags.h"
 #include "renderer/r_item_place.h"
@@ -88,10 +87,4 @@ extern _Bool UI_ImagesPart(const char *name);
                    0)
 #define R_SPAN_PANEL_BEGIN(left, right) \
     R_SpanTag(R_MARK_PANEL_BEGIN_BASE, R_SpanQuarter(left) | R_SpanQuarter(right) << 12)
-#else
-#define R_SPAN(kind, data) ((void)0)
-#define R_SPAN_HUD_BEGIN(anchor, in_panel) ((void)0)
-#define R_SPAN_BORDER_BEGIN(side) ((void)0)
-#define R_SPAN_PANEL_BEGIN(left, right) ((void)0)
-#endif
 #endif

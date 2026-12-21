@@ -25,9 +25,20 @@ extern s32 Geometry_SetModePreset(s32 mode);
 
 
 
+#if __SIZEOF_POINTER__ > 4
+extern void native_queue_depth_clear(const void *at); /* render/native_queue.h */
+#endif
 void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32 interlaced) {
     s32 y;
 
+#if __SIZEOF_POINTER__ > 4
+    /* The depth clear as a native item at this place in the list (render/native_queue.h): the walker treats any
+     * fill of the depth image as a clear of the whole depth buffer, so the rectangle and the interlace rows of the
+     * cartridge's fills draw the same. */
+    Geometry_SetModePreset(20);
+    native_queue_depth_clear(GUEST_GET(g_displayListCursor, Gfx *));
+    goto restore_cycle;
+#endif
 #if __SIZEOF_POINTER__ > 4
     gDPPipeSync(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))));
 #else
@@ -144,6 +155,7 @@ void SetN64_ClearDepthRect(void *unused, s32 ulx, s32 lrx, s32 uly, s32 lry, s32
     gDPPipeSync(g_displayListCursor++);
 #endif
 #if __SIZEOF_POINTER__ > 4
+restore_cycle:
     gDPSetCycleType(((Gfx *)n64c_guest_postinc(&g_displayListCursor, (long)sizeof(Gfx))), G_CYC_2CYCLE);
 #else
 #line 64

@@ -235,7 +235,71 @@ static void test_kept(void) {
     check(n64c_native_model_count() == 0, "the reset drops every model");
 }
 
+static void test_combine(void) {
+    R_DrawState s;
+    memset(&s, 0, sizeof s);
+    check(n64c_model_combine_mode(13, &s) && s.combiner_mode == R_COMBINER_N64 && s.two_cycle,
+          "a modelled combine mode sets the N64 combiner");
+    /* mode 13: TEXEL0, 0, SHADE, 0 then TEXEL0, 0, PRIMITIVE, 0; the second cycle passes COMBINED */
+    check(s.combine[R_COMBINE_SLOT(0, 0, 0)] == R_CI_TEXEL && s.combine[R_COMBINE_SLOT(0, 0, 1)] == R_CI_ZERO &&
+              s.combine[R_COMBINE_SLOT(0, 0, 2)] == R_CI_SHADE && s.combine[R_COMBINE_SLOT(0, 1, 2)] == R_CI_PRIM &&
+              s.combine[R_COMBINE_SLOT(1, 0, 3)] == R_CI_COMBINED && s.combine[R_COMBINE_SLOT(1, 1, 3)] == R_CI_COMBINED,
+          "the selectors follow the gDPSetCombineLERP order");
+    check(n64c_model_combine_mode(8, &s) && s.combine[R_COMBINE_SLOT(1, 0, 2)] == R_CI_ENV_ALPHA,
+          "the environment alpha input maps");
+    memset(&s, 0, sizeof s);
+    check(!n64c_model_combine_mode(5, &s) && s.combiner_mode == 0, "a mode reading the second texel is refused untouched");
+    check(!n64c_model_combine_mode(N64C_MODEL_COMBINE_MODES, &s), "a mode past the table is refused");
+}
+
+static void test_render_mode(void) {
+    R_DrawState s;
+    memset(&s, 0, sizeof s);
+    n64c_model_render_mode(0x00000030u, true, &s); /* Z_CMP and Z_UPD, opaque z mode */
+    check(s.depth_test && s.depth_write && s.blend_mode == R_BLEND_NONE, "an opaque surface tests and writes depth");
+    n64c_model_render_mode(0x00004830u, true, &s); /* translucent z mode (2) under FORCE_BL */
+    check(s.depth_test && !s.depth_write && s.blend_mode == R_BLEND_ALPHA, "a translucent surface blends and keeps depth");
+    n64c_model_render_mode(0x00000030u, false, &s);
+    check(!s.depth_test && !s.depth_write, "with the z buffer off nothing tests or writes");
+}
+
+static void test_material_capture(void) {
+    N64cModelMaterial m;
+    n64c_native_material_begin();
+    check(!n64c_native_material_build(&m), "a capture with no combine mode is refused");
+    uint8_t palette[32] = {0};
+    palette[2] = 0xF8;
+    palette[3] = 0x01;
+    const uint8_t ci4[2] = {0x11, 0x11};
+    static uint8_t texture[256];
+    const size_t bytes = build_texture(1, ci4, sizeof ci4, palette, sizeof palette);
+    memcpy(texture, pack, bytes);
+    n64c_native_material_begin();
+    n64c_native_material_combine(13);
+    n64c_native_material_render(0x00500000u, 0x00000030u);
+    n64c_native_material_texture(texture, 0, 0, 2u, 1u);
+    n64c_native_material_scale(32768u, 65536u);
+    n64c_native_material_prim(255, 128, 0, 255);
+    check(n64c_native_material_build(&m), "the game's choice builds a material");
+    R_MaterialDef def;
+    check(R_MaterialFromHandle(m.material, &def) && def.state.combiner_mode == R_COMBINER_N64 &&
+              def.texture != R_TEXTURE_NONE && def.state.sampler.wrap_u == R_WRAP_CLAMP &&
+              def.state.sampler.wrap_v == R_WRAP_MIRROR && def.state.depth_write,
+          "the material holds the combiner, the texture, the wraps and the depth");
+    check(m.tex.width == 2.0f && m.tex.scale_s == 32768u && fabsf(m.prim[1] - 128.0f / 255.0f) < 1e-6f,
+          "the texture frame and the colours come with it");
+    N64cModelMaterial again;
+    check(n64c_native_material_build(&again) && again.material == m.material, "the same choice is the same material");
+    n64c_native_material_combine(5);
+    check(!n64c_native_material_build(&again), "a combine mode reading the second texel is refused");
+    n64c_native_material_combine(13);
+    check(n64c_native_material_build(&again) && again.material == m.material, "a kept texture is reused");
+}
+
 int main(void) {
+    test_render_mode();
+    test_material_capture();
+    test_combine();
     test_kept();
     test_texture();
     test_part_draw();

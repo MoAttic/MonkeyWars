@@ -302,6 +302,75 @@ size_t n64c_model_skin(const N64cModel *model, const float (*bones)[16], size_t 
     return model->vertex_count;
 }
 
+/* Geometry_SetCombineMode's table (code/game/src/ENGINE/GEOMETRY/GEOMETRY_SETUPMATERIAL.c), each row the sixteen
+ * gDPSetCombineLERP arguments: colour a b c d, alpha a b c d of the first cycle, then the same of the second. K_X is an
+ * input the renderer does not model (TEXEL1, LOD_FRACTION). */
+enum { K_C, K_T, K_P, K_S, K_E, K_I, K_Z, K_EA, K_CA, K_X };
+static const uint8_t k_combine_modes[N64C_MODEL_COMBINE_MODES][16] = {
+    /*  0 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /*  1 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
+    /*  2 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /*  3 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_C},
+    /*  4 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_C},
+    /*  5 */ {K_X, K_T, K_X, K_T, K_X, K_T, K_X, K_T, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_S},
+    /*  6 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /*  7 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
+    /*  8 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_Z, K_Z, K_Z, K_C},
+    /*  9 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_E, K_C, K_S, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 10 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_E, K_C, K_Z, K_E, K_Z},
+    /* 11 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_C, K_Z, K_P, K_Z},
+    /* 12 */ {K_X, K_T, K_X, K_T, K_X, K_T, K_X, K_T, K_C, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S},
+    /* 13 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 14 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
+    /* 15 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 16 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_E, K_C, K_Z, K_E, K_Z},
+    /* 17 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_P, K_Z, K_E, K_C, K_EA, K_C, K_C, K_Z, K_P, K_Z},
+    /* 18 */ {K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 19 */ {K_P, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 20 */ {K_P, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_C, K_C, K_Z, K_E, K_Z},
+    /* 21 */ {K_P, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_P, K_E, K_C, K_EA, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 22 */ {K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P, K_E, K_C, K_S, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 23 */ {K_P, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_E, K_C, K_Z, K_E, K_Z},
+    /* 24 */ {K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_T, K_T, K_Z, K_P, K_Z},
+    /* 25 */ {K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_P},
+    /* 26 */ {K_E, K_P, K_X, K_P, K_T, K_Z, K_E, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 27 */ {K_T, K_Z, K_E, K_Z, K_X, K_Z, K_E, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 28 */ {K_Z, K_Z, K_Z, K_S, K_Z, K_Z, K_Z, K_S, K_Z, K_Z, K_Z, K_S, K_Z, K_Z, K_Z, K_S},
+    /* 29 */ {K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z, K_P, K_E, K_T, K_E, K_T, K_Z, K_P, K_Z},
+    /* 30 */ {K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_I, K_Z, K_Z, K_Z, K_P, K_Z, K_Z, K_Z, K_I},
+    /* 31 */ {K_Z, K_Z, K_Z, K_E, K_Z, K_Z, K_Z, K_I, K_Z, K_Z, K_Z, K_E, K_Z, K_Z, K_Z, K_I},
+    /* 32 */ {K_E, K_S, K_T, K_S, K_S, K_Z, K_T, K_Z, K_E, K_S, K_T, K_S, K_S, K_Z, K_T, K_Z},
+    /* 33 */ {K_T, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S, K_T, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_S},
+    /* 34 */ {K_Z, K_Z, K_Z, K_Z, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 35 */ {K_X, K_T, K_X, K_T, K_Z, K_Z, K_Z, K_P, K_P, K_E, K_C, K_E, K_Z, K_Z, K_Z, K_C},
+    /* 36 */ {K_P, K_Z, K_S, K_Z, K_X, K_T, K_X, K_T, K_C, K_E, K_CA, K_E, K_Z, K_Z, K_Z, K_P},
+    /* 37 */ {K_E, K_Z, K_S, K_Z, K_X, K_T, K_X, K_T, K_P, K_C, K_CA, K_C, K_Z, K_Z, K_Z, K_P},
+    /* 38 */ {K_Z, K_Z, K_Z, K_I, K_T, K_Z, K_P, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 39 */ {K_Z, K_Z, K_Z, K_I, K_T, K_Z, K_S, K_Z, K_Z, K_Z, K_Z, K_C, K_Z, K_Z, K_Z, K_C},
+    /* 40 */ {K_T, K_Z, K_S, K_Z, K_T, K_Z, K_S, K_Z, K_T, K_Z, K_S, K_Z, K_T, K_Z, K_S, K_Z},
+    /* 41 */ {K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z, K_P, K_E, K_T, K_E, K_S, K_Z, K_T, K_Z},
+};
+
+bool n64c_model_combine_mode(uint32_t mode, R_DrawState *state) {
+    static const uint32_t input[] = {
+        [K_C] = R_CI_COMBINED, [K_T] = R_CI_TEXEL,  [K_P] = R_CI_PRIM,     [K_S] = R_CI_SHADE,
+        [K_E] = R_CI_ENV,      [K_I] = R_CI_ONE,    [K_Z] = R_CI_ZERO,     [K_EA] = R_CI_ENV_ALPHA,
+        [K_CA] = R_CI_COMBINED_ALPHA};
+    if (mode >= N64C_MODEL_COMBINE_MODES || !state)
+        return false;
+    const uint8_t *row = k_combine_modes[mode];
+    for (unsigned i = 0; i < 16; ++i)
+        if (row[i] == K_X)
+            return false;
+    for (unsigned cycle = 0; cycle < 2; ++cycle)
+        for (unsigned channel = 0; channel < 2; ++channel)
+            for (unsigned slot = 0; slot < 4; ++slot)
+                state->combine[R_COMBINE_SLOT(cycle, channel, slot)] = input[row[cycle * 8 + channel * 4 + slot]];
+    state->combiner_mode = R_COMBINER_N64;
+    state->two_cycle = true;
+    return true;
+}
+
 /* A pack's size from its closing offset, 0 when its count is not a pack's. */
 static size_t pack_size(const uint8_t *pack) {
     int32_t count, end;
@@ -403,4 +472,122 @@ void n64c_native_model_reset(void) {
     kept = NULL;
     kept_count = kept_capacity = 0;
     pthread_mutex_unlock(&kept_lock);
+}
+
+enum { OML_Z_CMP = 0x10, OML_Z_UPD = 0x20, OML_ZMODE_SHIFT = 10, OML_FORCE_BL = 0x4000 };
+
+void n64c_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *state) {
+    if (!state)
+        return;
+    state->depth_test = zbuffer && (mode_word & OML_Z_CMP);
+    state->depth_write = zbuffer && (mode_word & OML_Z_UPD) && (mode_word >> OML_ZMODE_SHIFT & 3u) < 2u;
+    state->blend_mode = (mode_word & OML_FORCE_BL) ? R_BLEND_ALPHA : R_BLEND_NONE;
+}
+
+typedef struct {
+    bool combine_set, render_set, textured;
+    uint32_t combine, render;
+    uint8_t prim[4], env[4];
+    const void *pack;
+    uint32_t frame, palette, wrap_s, wrap_t;
+    uint32_t scale_s, scale_t;
+} Capture;
+
+static Capture capture = {.scale_s = 65536u, .scale_t = 65536u};
+
+void n64c_native_material_begin(void) {
+    const uint32_t s = capture.scale_s, t = capture.scale_t;
+    memset(&capture, 0, sizeof capture);
+    capture.scale_s = s;
+    capture.scale_t = t;
+}
+void n64c_native_material_combine(uint32_t mode) {
+    capture.combine = mode;
+    capture.combine_set = true;
+}
+void n64c_native_material_render(uint32_t c1, uint32_t c2) {
+    capture.render = c1 | c2;
+    capture.render_set = true;
+}
+void n64c_native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
+    capture.prim[0] = (uint8_t)r, capture.prim[1] = (uint8_t)g, capture.prim[2] = (uint8_t)b, capture.prim[3] = (uint8_t)a;
+}
+void n64c_native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a) {
+    capture.env[0] = (uint8_t)r, capture.env[1] = (uint8_t)g, capture.env[2] = (uint8_t)b, capture.env[3] = (uint8_t)a;
+}
+void n64c_native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t) {
+    capture.pack = pack;
+    capture.frame = frame;
+    capture.palette = palette;
+    capture.wrap_s = wrap_s;
+    capture.wrap_t = wrap_t;
+    capture.textured = pack != NULL;
+}
+void n64c_native_material_untextured(void) {
+    capture.textured = false;
+    capture.pack = NULL;
+}
+void n64c_native_material_scale(uint32_t scale_s, uint32_t scale_t) {
+    capture.scale_s = scale_s;
+    capture.scale_t = scale_t;
+}
+
+/* The textures decoded so far, by pack, frame, palette and the pack's check. */
+typedef struct {
+    uintptr_t pack;
+    uint64_t check;
+    uint32_t frame, palette, width, height;
+    R_TextureHandle handle;
+    uint64_t epoch;
+} KeptTexture;
+static KeptTexture *kept_textures;
+static size_t kept_texture_count, kept_texture_capacity;
+
+static R_TextureHandle capture_texture(uint32_t *width, uint32_t *height) {
+    const size_t bytes = pack_size(capture.pack);
+    if (!bytes)
+        return R_TEXTURE_NONE;
+    const uint64_t check = pack_check(capture.pack, bytes), epoch = R_RegistryEpoch();
+    for (size_t i = 0; i < kept_texture_count; ++i) {
+        KeptTexture *k = &kept_textures[i];
+        if (k->pack == (uintptr_t)capture.pack && k->frame == capture.frame && k->palette == capture.palette &&
+            k->check == check && k->epoch == epoch) {
+            *width = k->width;
+            *height = k->height;
+            return k->handle;
+        }
+    }
+    const R_TextureHandle handle = n64c_model_texture(capture.pack, bytes, capture.frame, capture.palette, width, height);
+    if (handle != R_TEXTURE_NONE &&
+        grow((void **)&kept_textures, &kept_texture_capacity, kept_texture_count + 1, sizeof *kept_textures))
+        kept_textures[kept_texture_count++] =
+            (KeptTexture){(uintptr_t)capture.pack, check, capture.frame, capture.palette, *width, *height, handle, epoch};
+    return handle;
+}
+
+static uint32_t wrap_of(uint32_t g_tx) { return (g_tx & 2u) ? R_WRAP_CLAMP : (g_tx & 1u) ? R_WRAP_MIRROR : R_WRAP_REPEAT; }
+
+bool n64c_native_material_build(N64cModelMaterial *out) {
+    if (!out || !capture.combine_set)
+        return false;
+    uint32_t w = 1, h = 1;
+    R_TextureHandle texture = R_TEXTURE_NONE;
+    if (capture.textured && (texture = capture_texture(&w, &h)) == R_TEXTURE_NONE)
+        return false;
+    R_MaterialDef def = R_MaterialDefault(texture);
+    if (!n64c_model_combine_mode(capture.combine, &def.state))
+        return false;
+    if (capture.render_set)
+        n64c_model_render_mode(capture.render, true, &def.state);
+    def.state.sampler.wrap_u = wrap_of(capture.wrap_s);
+    def.state.sampler.wrap_v = wrap_of(capture.wrap_t);
+    out->material = R_RegisterMaterial(&def);
+    if (out->material == R_MATERIAL_NONE)
+        return false;
+    out->tex = (N64cModelTexFrame){(float)w, (float)h, capture.scale_s, capture.scale_t};
+    for (int k = 0; k < 4; ++k) {
+        out->prim[k] = (float)capture.prim[k] / 255.0f;
+        out->env[k] = (float)capture.env[k] / 255.0f;
+    }
+    return true;
 }

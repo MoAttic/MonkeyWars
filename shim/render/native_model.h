@@ -112,6 +112,45 @@ typedef struct {
 bool n64c_model_part_draw(const N64cModel *model, size_t part, const float (*posed)[3], const N64cModelTexFrame *tex,
                           R_MaterialHandle material, R_Vertex *vertices, uint32_t *indices, R_NativeDraw *draw);
 
+/* The colour combiner Geometry_SetCombineMode(mode) selects, as the renderer's own N64 combiner: sets state's combiner
+ * mode to R_COMBINER_N64, both cycles' selectors (a, b, c and d of colour then alpha, as gDPSetCombineLERP names them)
+ * and two_cycle. False, leaving state as it was, for a mode past the game's table or one that reads the second texel or
+ * the level of detail fraction, which the renderer does not model. */
+bool n64c_model_combine_mode(uint32_t mode, R_DrawState *state);
+/* The number of combine modes the game's table holds. */
+enum { N64C_MODEL_COMBINE_MODES = 42 };
+
+/* The depth and blend a render mode word selects (gDPSetRenderMode's two cycle words or'ed), as the native path has always
+ * read them: depth tested on Z_CMP and written on Z_UPD for the opaque and interpenetrating z modes, alpha blended under
+ * FORCE_BL. zbuffer false (the geometry mode's G_ZBUFFER off) tests and writes nothing. */
+void n64c_model_render_mode(uint32_t mode_word, bool zbuffer, R_DrawState *state);
+
+/* ---- the material the game's own material code chose, captured for the native part draw.
+ * Geometry_SetupMaterial decides a part's look through Geometry_SetCombineMode, Geometry_SetModePreset, the texture frame
+ * loader and its primitive and environment colours. Each of those also reports its choice here, so the native draw takes
+ * exactly the game's decision without a display list. The state lives on the game thread that builds the frame. */
+void n64c_native_material_combine(uint32_t mode);
+void n64c_native_material_render(uint32_t c1, uint32_t c2);
+void n64c_native_material_prim(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
+void n64c_native_material_env(uint32_t r, uint32_t g, uint32_t b, uint32_t a);
+/* The texture frame the part samples: its texture pack, the frame and palette, and the G_TX wrap flags of s and t. */
+void n64c_native_material_texture(const void *pack, uint32_t frame, uint32_t palette, uint32_t wrap_s, uint32_t wrap_t);
+void n64c_native_material_untextured(void);
+/* The G_TEXTURE scale of the loads that follow (0.16 fixed point). */
+void n64c_native_material_scale(uint32_t scale_s, uint32_t scale_t);
+/* Starts a part's capture: nothing chosen yet. */
+void n64c_native_material_begin(void);
+
+typedef struct {
+    R_MaterialHandle material;
+    N64cModelTexFrame tex;
+    float prim[4], env[4];
+} N64cModelMaterial;
+/* The registered material of the capture. False when the capture chose something the native path does not model (a
+ * combine mode reading the second texel, a texture format it cannot decode, no combine mode at all): the caller keeps the
+ * part's display list. The texture of a pack, frame and palette is decoded once and kept. */
+bool n64c_native_material_build(N64cModelMaterial *out);
+
 /* ---- the models of the running game, kept from load time to draw time.
  * Geometry_ExpandModelCommands replaces a packed model with its expanded pack (the same sections, each part's commands
  * now a guest display list and its material record the 32 byte MeshMaterial). At that moment it hands both to

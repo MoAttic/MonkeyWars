@@ -138,6 +138,10 @@ void n64c_native_material_texture(const void *pack, uint32_t frame, uint32_t pal
 void n64c_native_material_untextured(void);
 /* The G_TEXTURE scale of the loads that follow (0.16 fixed point). */
 void n64c_native_material_scale(uint32_t scale_s, uint32_t scale_t);
+/* The lights a lit model is shaded by, as Geometry_ApplyMaterialLighting loads them: the ambient record (colour bytes) and
+ * one directional record (colour bytes, then the direction as three signed bytes at offset 8). Both NULL forgets them
+ * (a model with no lights). */
+void n64c_native_material_lights(const void *ambient, const void *directional);
 /* Starts a part's capture: nothing chosen yet. */
 void n64c_native_material_begin(void);
 
@@ -163,9 +167,11 @@ void n64c_native_view_reset(void);
  * id (n64c_native_render_submit_draw) for the caller to queue at its list place (n64c_native_queue_draw). bones are the
  * part's matrix records (64 byte fixed point modelview records, the camera already in them), bone_count of them: one
  * record poses every vertex whatever bone it names, and 0 reads as many records as the model selects (the game's matrix
- * array of segment 1). Returns 0, and the caller keeps the part's display list,
- * when no model or projection is kept, the part is lit (lit parts carry normals in place of colours, not modelled yet),
- * the material is not modelled, or the model selects a bone past bone_count. */
+ * array of segment 1). A part is lit when lit is set or lights were captured for its model: its colour bytes are then a
+ * signed normal, and each vertex is shaded on the CPU as the RSP does, the ambient plus the directional colour times
+ * the clamped cosine of the posed normal and the light direction. Returns 0, and the caller keeps the part's display
+ * list, when no model or projection is kept, a lit part has no captured lights, the material is not modelled, or the
+ * model selects a bone past bone_count. */
 uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, const void *bones, uint32_t bone_count,
                                        bool lit);
 

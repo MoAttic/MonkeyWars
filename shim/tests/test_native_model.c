@@ -340,6 +340,20 @@ static void test_submit_part(void) {
     if (draw)
         n64c_native_render_draw_put(id);
     n64c_native_render_release(id);
+    /* lit: ambient 0.2 grey, a red light straight down z; record 1's colour bytes 50, 50, 50 are its normal */
+    const uint8_t ambient[8] = {51, 51, 51, 0, 51, 51, 51, 0};
+    const uint8_t directional[16] = {204, 0, 0, 0, 204, 0, 0, 0, 0, 0, 127, 0};
+    n64c_native_material_lights(ambient, directional);
+    const uint64_t lit_id = n64c_native_model_submit_part(expanded, 0, bone, 1, true);
+    const R_NativeDraw *lit = n64c_native_render_draw_acquire(lit_id);
+    const float want = 0.2f + 0.8f * 0.57735027f;
+    check(lit_id != 0 && lit && fabsf(lit->vertices[1].color[0] - want) < 1e-4f &&
+              fabsf(lit->vertices[1].color[1] - 0.2f) < 1e-4f && fabsf(lit->vertices[0].color[0] - 0.2f) < 1e-4f,
+          "a lit part is shaded by the ambient and the clamped cosine of its posed normal");
+    if (lit)
+        n64c_native_render_draw_put(lit_id);
+    n64c_native_render_release(lit_id);
+    n64c_native_material_lights(NULL, NULL);
     n64c_native_model_reset();
     n64c_native_view_reset();
 }

@@ -3,6 +3,7 @@
 #include "native_model.h"
 #include "native_render.h"
 #include "native_sky_data.h"
+#include <math.h>
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -524,6 +525,30 @@ void n64c_native_material_texture(const void *pack, uint32_t frame, uint32_t pal
     capture.wrap_t = wrap_t;
     capture.textured = pack != NULL;
 }
+typedef struct {
+    bool set;
+    float ambient[3], color[3], dir[3];
+} LightCapture;
+static LightCapture lights;
+
+void n64c_native_material_lights(const void *ambient, const void *directional) {
+    if (!ambient || !directional) {
+        lights.set = false;
+        return;
+    }
+    const uint8_t *a = ambient, *d = directional;
+    float n[3];
+    for (int k = 0; k < 3; ++k) {
+        lights.ambient[k] = (float)a[k] / 255.0f;
+        lights.color[k] = (float)d[k] / 255.0f;
+        n[k] = (float)(int8_t)d[8 + k];
+    }
+    const float len = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    for (int k = 0; k < 3; ++k)
+        lights.dir[k] = len > 0.0f ? n[k] / len : 0.0f;
+    lights.set = true;
+}
+
 void n64c_native_material_untextured(void) {
     capture.textured = false;
     capture.pack = NULL;
@@ -632,7 +657,9 @@ uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, cons
     N64cModelMaterial material;
     if (model && bone_count == 0) /* the matrix array of a segment: as many records as the model selects */
         bone_count = model->bone_count ? model->bone_count : 1;
-    if (!model || part >= model->part_count || !model->parts[part].index_count || !view.projection_set || lit || !bones ||
+    const bool shaded = lit || lights.set;
+    if (!model || part >= model->part_count || !model->parts[part].index_count || !view.projection_set ||
+        (shaded && !lights.set) || !bones ||
         !bone_count || (model->bone_count > bone_count && bone_count != 1) || !n64c_native_material_build(&material))
         return 0;
     float (*matrices)[16] = malloc((size_t)bone_count * sizeof *matrices);
@@ -658,6 +685,22 @@ uint64_t n64c_native_model_submit_part(const void *expanded, uint32_t part, cons
         R_NativeDraw draw;
         if (n64c_model_part_draw(model, part, (const float (*)[3])posed, &material.tex, material.material, vertices,
                                  indices, &draw)) {
+            for (size_t i = 0; shaded && i < model->vertex_count; ++i) {
+                /* the colour bytes are a signed normal: pose it, then light it as the RSP does */
+                const N64cModelVertex *v = &model->vertices[i];
+                const float *m = bone_count == 1 ? matrices[0] : v->bone < bone_count ? matrices[v->bone] : NULL;
+                float n[3] = {(float)(int8_t)v->color[0], (float)(int8_t)v->color[1], (float)(int8_t)v->color[2]}, p[3];
+                for (int k = 0; k < 3; ++k)
+                    p[k] = m ? n[0] * m[k] + n[1] * m[4 + k] + n[2] * m[8 + k] : n[k];
+                const float len = sqrtf(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+                float cosine = len > 0.0f ? (p[0] * lights.dir[0] + p[1] * lights.dir[1] + p[2] * lights.dir[2]) / len : 0.0f;
+                if (cosine < 0.0f)
+                    cosine = 0.0f;
+                for (int k = 0; k < 3; ++k) {
+                    const float c = lights.ambient[k] + lights.color[k] * cosine;
+                    vertices[i].color[k] = c > 1.0f ? 1.0f : c;
+                }
+            }
             memcpy(draw.projection, view.projection, sizeof draw.projection);
             if (view.viewport_set) {
                 draw.ref_width = view.ref_width;

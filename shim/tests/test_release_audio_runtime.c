@@ -11,6 +11,34 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The audio worker is a native task, which runs on a guest thread that gives up the CPU. This thread does nothing else: a
+ * run of the idle loop wakes it, it blocks again at once, and the worker's step runs as it blocks. */
+static OSThread pump_thread;
+static OSMesgQueue pump_queue;
+static OSMesg pump_slot[1];
+static int pump_ready;
+static void pump_main(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        OSMesg message;
+        osRecvMesg(&pump_queue, &message, OS_MESG_BLOCK);
+    }
+}
+static void run_idle_with_pump(void)
+{
+    if (!pump_ready) {
+        osCreateMesgQueue(&pump_queue, pump_slot, 1);
+        osCreateThread(&pump_thread, 99, pump_main, NULL, NULL, 1);
+        osStartThread(&pump_thread);
+        pump_ready = 1;
+    }
+    (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
+    n64c_run_idle();
+}
+#define n64c_run_idle() run_idle_with_pump()
+#define n64c_shutdown() (pump_ready = 0, n64c_shutdown())
+
 enum { RATE = 22050, BLOCK = 512, RAMP = RATE / S_RAMP_CUTOFF_HZ };
 static const float tone[2] = {0.75f, -0.5f};
 static const float silence[2];
@@ -180,6 +208,8 @@ void audio_game_players_step(float *pcm, size_t frames)
 }
 
 void audio_game_players_close(void) {}
+void audio_game_players_resume(void) {}
+bool audio_game_players_blocked(void) { return false; }
 void audio_game_heap_close(void) {}
 
 static void start_effect(unsigned type, const int32_t *effect)

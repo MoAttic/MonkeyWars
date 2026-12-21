@@ -6,7 +6,7 @@ get_filename_component(N64C_CODE_DIR "${N64C_SHIM_DIR}/../code" ABSOLUTE)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 # os/ is the host seam: os_posix.c and os_win32.c each compile to nothing on the other OS (os/n64c_host.h).
-file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${N64C_SHIM_DIR}/audio/*.c" "${N64C_SHIM_DIR}/input/*.c" "${N64C_SHIM_DIR}/gfx/*.c" "${N64C_CODE_DIR}/ui/n64c_*.c" "${N64C_CODE_DIR}/ui/mwui_menu.c" "${N64C_CODE_DIR}/ui/mwui_theme.c" "${N64C_CODE_DIR}/ui/mwui_screen_*.c" "${N64C_SHIM_DIR}/debug/*.c" "${N64C_SHIM_DIR}/os/*.c"
+file(GLOB n64compat_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/core/*.c" "${N64C_SHIM_DIR}/audio/*.c" "${N64C_SHIM_DIR}/input/*.c" "${N64C_SHIM_DIR}/gfx/*.c" "${N64C_CODE_DIR}/ui/n64c_*.c" "${N64C_CODE_DIR}/ui/mwui_menu.c" "${N64C_CODE_DIR}/ui/mwui_theme.c" "${N64C_CODE_DIR}/ui/mwui_skin.c" "${N64C_CODE_DIR}/ui/mwui_screen_*.c" "${N64C_SHIM_DIR}/debug/*.c" "${N64C_SHIM_DIR}/os/*.c"
     "${N64C_SHIM_DIR}/assets/*.c")
 if(TARGET rw_renderer)
     file(GLOB n64compat_render_sources CONFIGURE_DEPENDS "${N64C_SHIM_DIR}/render/*.c")

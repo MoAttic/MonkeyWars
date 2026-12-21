@@ -7,6 +7,10 @@ static const MwuiNode k_lines[MWUI_NOTICE_MAX_LINES] = {
     {.kind = MWUI_LABEL, .text_key = "notice.line1"},
     {.kind = MWUI_LABEL, .text_key = "notice.line2"},
     {.kind = MWUI_LABEL, .text_key = "notice.line3"},
+    {.kind = MWUI_LABEL, .text_key = "notice.line4"},
+    {.kind = MWUI_LABEL, .text_key = "notice.line5"},
+    {.kind = MWUI_LABEL, .text_key = "notice.line6"},
+    {.kind = MWUI_LABEL, .text_key = "notice.line7"},
 };
 
 MwuiNode mwui_screen_notice(int lines)

@@ -15,7 +15,7 @@ extern "C" {
 /* The game's screen id of the notice. */
 #define MWUI_NOTICE_SCREEN 25
 /* The most lines the notice shows. */
-#define MWUI_NOTICE_MAX_LINES 4
+#define MWUI_NOTICE_MAX_LINES 8
 /* The Main Menu's panel width in design units. */
 #define MWUI_NOTICE_PANEL_W 156
 

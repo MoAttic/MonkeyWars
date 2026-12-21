@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#ifndef N64C_NATIVE_UI_SCENE_H
+#define N64C_NATIVE_UI_SCENE_H
+
+#include "native_ui_text.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The one declarative menu the game mod has up. The mod sets a scene and clears it. Every frame the present asks the engine
+ * to emit it: the engine centres the tree in the target at the one scale that fits the design size, solves it, and hands
+ * the renderer the skins and then the text. The engine names no screen: the tree, the theme, the skin pixels and the
+ * words are the mod's. Any thread may set and clear. */
+
+typedef struct {
+    const MwuiNode *root;      /* the tree, in storage that lasts until the scene is cleared */
+    const MwuiTheme *theme;
+    float design_w, design_h;  /* the surface the theme's numbers are laid for, such as 320 by 240 */
+    int language;              /* the font cache language the text is read under */
+    int focus_id;              /* the focused button, 0 for none */
+    /* Fills rgba with the skin's texels at the theme's size and returns the byte count, 0 for a skin it has none of. */
+    size_t (*skin_pixels)(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
+    /* The words of a text key, or NULL when there are none. */
+    const char *(*text)(void *user, const char *key);
+    void *user;
+} N64cUiScene;
+
+/* Most boxes of one scene. */
+enum { N64C_UI_SCENE_MAX_BOXES = 64 };
+
+/* Sets the scene, replacing any. False for a scene with no tree, theme, skin source or words, or a design size of zero. */
+bool n64c_native_ui_scene_set(const N64cUiScene *scene);
+void n64c_native_ui_scene_clear(void);
+bool n64c_native_ui_scene_active(void);
+
+typedef struct N64cUiSceneDraw N64cUiSceneDraw;
+N64cUiSceneDraw *n64c_native_ui_scene_open(void);
+void n64c_native_ui_scene_close(N64cUiSceneDraw *draw);
+
+/* Hands the sink the draws of the scene for a target (it takes ownership of each, true when it did). Nothing while no
+ * scene is set. *skipped, when not NULL, counts the skins and words the scene named and the engine could not draw. False
+ * for a missing argument, a tree too big or a sink that refused a draw. */
+bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float target_h, N64cUiSink sink, void *user,
+                               int *skipped);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

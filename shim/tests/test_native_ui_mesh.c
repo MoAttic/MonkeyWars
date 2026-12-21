@@ -106,7 +106,7 @@ static void notice_tree(void) {
     const MwuiTheme *theme = mwui_theme_shared();
     check(mwui_screen_notice(0).child_count == 1 && mwui_screen_notice(9).child_count == MWUI_NOTICE_MAX_LINES &&
               mwui_screen_notice(3).child_count == 3,
-          "the notice keeps one to four lines");
+          "the notice keeps one to eight lines");
     check(mwui_screen_notice(1).id == MWUI_NOTICE_SCREEN && mwui_screen_notice(1).skin == MWUI_SKIN_PANEL,
           "the notice is Screen 25 on the panel skin");
     float w, h;

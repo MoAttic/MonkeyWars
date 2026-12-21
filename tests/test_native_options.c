@@ -154,6 +154,8 @@ static OptNode *add_player_selector(OptNode *panel, const OptSelectorIds *ids)
     return row;
 }
 
+s32 g_creditsTextDrawingEnabled; /* the game's text language, read when the notice is laid out */
+
 void *Node_ReadArchiveEntryCopy(s32 index)
 {
     enum { ROWS = 7 };
@@ -6701,7 +6703,6 @@ static void widescreen_frame_tests(void)
  * force a solid backdrop over underlying setup scenes. */
 static void quickmatch_notice_tests(void)
 {
-    static const int line_y[] = {0, 26, 13, 39, 53, 91, 105};
     const int saved_glyph = glyph_width;
     const N64cScreen *rumble_screen = n64c_screen_find(GAME_PAGE_RUMBLE_NOTICE);
     const N64cScreen *pak_menu_screen = n64c_screen_find(19);
@@ -6736,10 +6737,9 @@ static void quickmatch_notice_tests(void)
         gateway_root = NULL;
         Cache_FreeMemory(root);
     }
-    for (int wide = 0; wide < 2; wide++) {
-        glyph_width = wide ? 7 : 5;
-        const int widest = glyph_width * (int)strlen("YOU WISH TO PLAY WITH IT.") - 1 + 2;
-        const int panel_w = widest + 2 * OPT_MARGIN > MAIN_PANEL_WIDTH ? widest + 2 * OPT_MARGIN : MAIN_PANEL_WIDTH;
+    /* Quickmatch's Screen 25 is a declarative scene the host draws: it reads no archive page, builds no panel, fade or
+     * flicker widget, takes the cartridge's lines out of the guest's draw and hands their words to the engine. */
+    {
         OptRoot *root = Node_ReadArchiveEntryCopy(GAME_PAGE_RUMBLE_NOTICE);
         const int before = blocks;
         reads = 0;
@@ -6747,78 +6747,49 @@ static void quickmatch_notice_tests(void)
         gateway_root = root;
         fade_frame = fade_item = flicker_group = flicker_alpha = 0;
         fade.mode = 0;
+        n64c_native_ui_scene_clear();
         NativeOptions_LayoutQuickmatchNotice(root);
-        check(reads == 1 && blocks == before + 1, "the notice reads page 4 once and keeps one block");
+        check(reads == 0 && blocks == before, "the notice reads no archive page and keeps no block");
         check(root->node.id == GAME_PAGE_RUMBLE_NOTICE, "the screen stays Screen 25");
-        int backdrop_grads = 0;
-        for (OptNode *child = root->node.child; child; child = child->next)
-            backdrop_grads += child->kind == KIND_GRADIENT;
-        check(backdrop_grads >= 1, "Screen 25 carries archive page 4 backdrop nodes onto its root");
-        check(fade_frame == k_main_look.panel && fade_item == k_main_look.fade_item,
-              "Screen 25 creates the standard panel fade animation widget");
-        check(flicker_group == k_main_look.flicker && flicker_alpha == k_main_look.flicker_alpha,
-              "Screen 25 creates the standard translucent scanline flicker widget");
-        OptNode *panel = find(root->node.child, k_main_look.panel);
-        check(panel && panel->parent == &root->node && panel->w == panel_w && panel->x == (root->node.w - panel_w) / 2,
-              wide ? "a line wider than the main menu widens the panel" : "the panel takes the main menu's width");
-        int rows = 0, groups = 0;
-        for (OptNode *child = panel ? panel->child : NULL; child; child = child->next) rows += child->kind == KIND_ELEMENT;
-        for (OptNode *child = root->node.child; child; child = child->next) groups += child->kind == KIND_GROUP;
-        check(panel && rows == 0 && groups == 1, "the panel brings no rows and the lines left the frame for it");
-        OptNode *lines = NULL;
-        for (OptNode *child = panel ? panel->child : NULL; child; child = child->next)
-            if (child->kind == KIND_GROUP && child->child && child->child->kind == KIND_TEXT) lines = child;
-        check(lines && lines->x == 0 && lines->w == panel->w && lines->h == 117, "the lines lie across the panel");
-        check(lines && panel->h % OPT_STRIPE_HEIGHT == 0 && panel->h >= lines->h + 2 * OPT_PANEL_PADDING &&
-                  lines->y == (panel->h - lines->h) / 2,
-              "the panel holds the lines with its padding, centred");
-        int index = 0, centred = 1;
-        for (OptNode *line = lines ? lines->child : NULL; line; line = line->next, index++) {
-            const OptText *words = (const OptText *)(void *)line;
-            centred &= line->x == 0 && line->w == panel->w && (words->align & ALIGN_MASK) == ALIGN_CENTRE &&
-                       line->y == line_y[index];
+        check(fade_frame == 0 && flicker_group == 0 && fade.mode == 0, "the notice creates no fade or flicker widget");
+        int groups = 0, gradients = 0;
+        for (OptNode *child = root->node.child; child; child = child->next) {
+            groups += child->kind == KIND_GROUP;
+            gradients += child->kind == KIND_GRADIENT;
         }
-        check(index == 7 && centred, "every line is centred across the panel at its page 25 height");
+        check(groups == 0 && gradients == 0, "the cartridge's lines left the guest's draw and no backdrop node came");
+        check(n64c_native_ui_scene_active(), "the engine holds the notice scene");
+        check(s_quickmatch_notice.root.child_count == 7 && s_quickmatch_notice.root.id == MWUI_NOTICE_SCREEN,
+              "the notice is Screen 25 with the cartridge's seven lines");
+        check(notice_text(NULL, "notice.line0") != NULL && notice_text(NULL, "notice.line6") != NULL &&
+                  notice_text(NULL, "notice.line7") == NULL && notice_text(NULL, "other") == NULL,
+              "the notice answers the words of its seven lines and no other key");
         OptNode *confirm = find(root->node.child, 318);
         check(confirm && confirm->parent == &root->node, "the confirm element stays Screen 25's");
-        check(blocks == before + 1 && fade.mode == 3,
-              "Quickmatch keeps the panel open and its page alive until release");
         NativeOptions_ReleaseQuickmatchNotice();
-        check(blocks == before, "the release frees the page 4 block");
+        check(!n64c_native_ui_scene_active() && blocks == before, "the release takes the scene down and frees nothing");
         NativeOptions_ReleaseQuickmatchNotice();
-        check(blocks == before, "a Screen 25 with no notice panel frees nothing");
+        check(!n64c_native_ui_scene_active(), "a second release is a no-op");
         gateway_root = NULL;
         Cache_FreeMemory(root);
     }
-    /* All five cart tables resolve Screen 25 page 4 panel, fade and flicker ids without closing before whoosh. */
+    /* All five carts lay the notice out the same way: it never needs a cart's page 4 ids. */
     {
-        static const struct { const char *cart; int variant; const OptLook *look; } cart_cases[] = {
-            {"us-rev1", 0, &k_main_look},
-            {"us", 0, &k_main_look},
-            {"eu", 0, &k_main_look},
-            {"de", 1, &k_main_look_de},
-            {"eu-x", 2, &k_main_look_eux},
-        };
-        for (size_t c = 0; c < sizeof cart_cases / sizeof cart_cases[0]; ++c) {
-            run_cart(cart_cases[c].cart);
-            archive_page4_variant = cart_cases[c].variant;
+        static const char *const carts[] = {"us-rev1", "us", "eu", "de", "eu-x"};
+        for (size_t c = 0; c < sizeof carts / sizeof carts[0]; ++c) {
+            run_cart(carts[c]);
             OptRoot *root = Node_ReadArchiveEntryCopy(GAME_PAGE_RUMBLE_NOTICE);
-            const int before = blocks;
             owner = GAME_PAGE_RUMBLE_NOTICE;
             gateway_root = root;
-            fade_frame = fade_item = flicker_group = flicker_alpha = 0;
-            fade.mode = 0;
+            reads = 0;
             NativeOptions_LayoutQuickmatchNotice(root);
-            check(fade_frame == cart_cases[c].look->panel && fade_item == cart_cases[c].look->fade_item &&
-                      flicker_group == cart_cases[c].look->flicker && flicker_alpha == cart_cases[c].look->flicker_alpha &&
-                      fade.mode == 3,
-                  "Screen 25 resolves each cart's page 4 panel, fade and flicker ids without closing early");
+            check(reads == 0 && n64c_native_ui_scene_active() && s_quickmatch_notice.root.child_count == 7,
+                  "Screen 25 lays out the same on each cart and reads no archive page");
             NativeOptions_ReleaseQuickmatchNotice();
-            check(blocks == before, "each cart's Screen 25 release frees its page 4 block");
+            check(!n64c_native_ui_scene_active(), "each cart's Screen 25 release takes the scene down");
             gateway_root = NULL;
             Cache_FreeMemory(root);
         }
-        archive_page4_variant = 0;
         run_cart("us");
     }
     glyph_width = saved_glyph;

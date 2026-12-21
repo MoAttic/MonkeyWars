@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Quickmatch through screen 25 to the match start. The real Frontend_StartQuickmatch and the real options image transition
  * run. Everything around them is a stub that writes its name to a log, so the test reads the order the game takes:
- * Quickmatch opens no scenario setup: it commits the rolled arena itself and opens Screen 25, which lays itself out on
- * the basic menu panel (archive page 4 with fade and flicker) for Quickmatch alone, stays visible on confirm and starts
- * the canonical whoosh transition immediately without closing the panel first, and keeps its page 4 block alive until
- * archive buffer release. Quickmatch releases no options scene and no selection indicators, which a setup built
+ * Quickmatch opens no scenario setup: it commits the rolled arena itself and opens Screen 25, which lays itself out as
+ * the host's declarative notice for Quickmatch alone, stays visible on confirm and starts the canonical whoosh
+ * transition immediately without closing the panel first, and keeps the notice up until archive buffer release.
+ * Quickmatch releases no options scene and no selection indicators, which a setup built
  * match does. Multiplayer, Trials, and every other non-Quickmatch entry into Screen 25 keep the standard cartridge UI
  * and never invoke the Quickmatch notice layout or release hooks.
  * Only Quickmatch keeps its intro overlay and returns to the main menu on exit. */

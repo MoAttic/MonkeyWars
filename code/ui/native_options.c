@@ -18,6 +18,9 @@
 #include "ui/n64c_menu_pointer.h"
 #include "ui/n64c_screens.h"
 #include "ui/n64c_design.h"
+#include "ui/mwui_screen_notice.h"
+#include "ui/mwui_skin.h"
+#include "render/native_ui_scene.h"
 #include "sys/n64/native_controls.h"
 #include "core/n64c_ranges.h"
 #include "native_options_rows.h"
@@ -1313,88 +1316,73 @@ static OptNode *only_child(const OptPage *page, OptRoot *root, int kind)
     return found;
 }
 
-/* Quickmatch's Rumble Pak notice (Screen 25): laid out on archive page 4's basic menu frame and animated panel for
- * Quickmatch alone, because Quickmatch opens Screen 25 from the main menu with no setup frame under it. Multiplayer,
- * Trials, and every other flow keep Screen 25's standard cartridge UI over their setup scene. Screen 25 reads archive
- * page 4 once, moves page 4's backdrop nodes and panel onto Screen 25's root, moves Screen 25's lines into the panel
- * centred at their page 25 heights, and creates the fade (open animation) and translucent scanline flicker widgets. On
- * confirm, Screen 25 stays visible and whooshes away directly via the canonical menu image transition without closing
- * the panel first. The screen stays Screen 25: its owner, its event table and its lines' string ids (and so the
- * prompt's cap and word) are the cartridge's. The page 4 block stays live through EVENT_DESTROY so child destroy
- * traversal frees the fade and flicker widgets cleanly; then NativeOptions_ReleaseQuickmatchNotice frees it when
- * Screen 25's buffer is released. */
+/* Quickmatch's Rumble Pak notice (Screen 25): a declarative screen of the game mod (mwui_screen_notice.h), drawn by the
+ * engine's host menu (render/native_ui_scene.h) for Quickmatch alone, because Quickmatch opens Screen 25 from the main
+ * menu with no setup frame under it. Multiplayer, Trials, and every other flow keep Screen 25's standard cartridge UI
+ * over their setup scene. The cartridge's lines are read once, by their string ids, into the notice's own text, and the
+ * cartridge's lines group is taken out so the guest draws none of it: the host draws the panel and the words, in the
+ * language of the cartridge's string table. On confirm, Screen 25 stays visible and whooshes away directly via the
+ * canonical menu image transition without closing the panel first. The screen stays Screen 25: its owner and its event
+ * table are the cartridge's. NativeOptions_ReleaseQuickmatchNotice takes the scene down when Screen 25's buffer is
+ * released. */
+extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
 static const OptPage k_quickmatch_notice = {GAME_PAGE_RUMBLE_NOTICE, "quickmatch notice", &k_main_look, NULL, 0, NULL};
+enum { NOTICE_LINE_BYTES = 160 };
 static struct {
-    void *nodes;
-    OptImage stripes[OPT_EXTRA_STRIPES];
+    MwuiNode root; /* the scene's tree, in storage that lasts until the release */
+    char line[MWUI_NOTICE_MAX_LINES][NOTICE_LINE_BYTES];
+    int up;
 } s_quickmatch_notice;
+
+static const char *notice_text(void *user, const char *key)
+{
+    (void)user;
+    for (int i = 0; i < s_quickmatch_notice.root.child_count; i++)
+        if (strcmp(key, s_quickmatch_notice.root.children[i].text_key) == 0) return s_quickmatch_notice.line[i];
+    return NULL;
+}
+
+static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity)
+{
+    (void)user;
+    return mwui_skin_pixels(mwui_theme_shared(), skin, rgba, capacity);
+}
 
 void NativeOptions_LayoutQuickmatchNotice(void *screen)
 {
     const OptPage *page = &k_quickmatch_notice;
     OptRoot *root = screen;
-    if (!root || root->node.id != GAME_PAGE_RUMBLE_NOTICE || s_quickmatch_notice.nodes)
+    if (!root || root->node.id != GAME_PAGE_RUMBLE_NOTICE || s_quickmatch_notice.up)
         NativeOptions_Stop("the quickmatch notice lays out one open Screen 25");
-    const OptLook *look = resolve_look(page, &k_main_look);
-    OptRoot *menu = Node_ReadArchiveEntryCopy(look->archive_page);
-    s_quickmatch_notice.nodes = menu;
-    OptNode *panel = need(page, menu, look->panel, KIND_GROUP);
-    /* The panel's rows are the archive options page's, and the notice has none. */
-    for (OptNode *child = opt_child(panel), *next; child; child = next) {
-        next = opt_next(child);
-        if (child->kind == KIND_ELEMENT) take_out(child);
-    }
-    OptNode *pattern = find(opt_child(panel), look->flicker);
-    if (!pattern || pattern->kind != KIND_GROUP) refuse(page, "the main menu panel has no stripe pattern", look->flicker);
     OptNode *lines = only_child(page, root, KIND_GROUP);
-
-    int widest = 0;
-    for (OptNode *line = opt_child(lines); line; line = opt_next(line)) {
+    int count = 0;
+    for (OptNode *line = opt_child(lines); line; line = opt_next(line), count++) {
         if (line->kind != KIND_TEXT) refuse(page, "the notice holds a node that is no line, kind", line->kind);
+        if (count == MWUI_NOTICE_MAX_LINES) refuse(page, "the notice holds more lines than the screen shows", count);
         const OptText *words = (const OptText *)(void *)line;
-        const char *const one[] = {Node_GetStringByIndex(words->string_id), NULL};
-        const int width = widest_label(words, one);
-        if (width > widest) widest = width;
+        const char *spoken = Node_GetStringByIndex(words->string_id);
+        if (!spoken) refuse(page, "the notice line has no string, id", words->string_id);
+        snprintf(s_quickmatch_notice.line[count], NOTICE_LINE_BYTES, "%s", spoken);
     }
-    /* The main menu's width, unless a line needs more. */
-    const int max_panel = options_panel_max_width(root->node.w);
-    int panel_w = widest + 2 * OPT_MARGIN > MAIN_PANEL_WIDTH ? widest + 2 * OPT_MARGIN : MAIN_PANEL_WIDTH;
-    if (panel_w > max_panel) panel_w = max_panel;
-    widen_node_tree(panel, panel->w, (s16)panel_w);
-    panel->x = (s16)options_panel_x(root->node.w, panel->w);
-    panel->offset_x = 0;
-    take_out(lines);
-    lines->x = 0;
-    lines->offset_x = 0;
-    lines->offset_y = 0;
-    lines->w = panel->w;
-    for (OptNode *line = opt_child(lines); line; line = opt_next(line)) {
-        OptText *words = (OptText *)(void *)line;
-        line->x = 0;
-        line->offset_x = 0;
-        line->w = panel->w;
-        words->align = (u8)((words->align & ~ALIGN_MASK) | ALIGN_CENTRE);
-    }
-    put_last(panel, lines);
-    /* Move archive page 4's backdrop nodes and panel onto Screen 25's root in archive order. */
-    for (OptNode *child = opt_child(&menu->node), *next; child; child = next) {
-        next = opt_next(child);
-        take_out(child);
-        put_last(&root->node, child);
-    }
-    panel->h = 0; /* the fit grows it to just hold the lines, centred on the screen */
-    options_fit_panel_pad_bg(panel, pattern, s_quickmatch_notice.stripes, lines->h, OPT_PANEL_PADDING,
-                             look->fade_item);
-    lines->y = (s16)((panel->h - lines->h) / 2);
-    SmpFade_CreateFadeWidget(look->panel, look->fade_item);
-    SmpFlicker_CreateFlickerWidget(look->flicker, look->flicker_alpha);
+    if (count == 0) refuse(page, "the notice holds no line", 0);
+    take_out(lines); /* the guest draws no line: the host draws them */
+    s_quickmatch_notice.root = mwui_screen_notice(count);
+    const N64cUiScene scene = {.root = &s_quickmatch_notice.root,
+                               .theme = mwui_theme_shared(),
+                               .design_w = N64C_DESIGN_MENU_W,
+                               .design_h = N64C_DESIGN_MENU_H,
+                               .language = (int)g_creditsTextDrawingEnabled,
+                               .skin_pixels = notice_skin,
+                               .text = notice_text};
+    if (!n64c_native_ui_scene_set(&scene)) refuse(page, "the engine refused the notice scene", count);
+    s_quickmatch_notice.up = 1;
 }
 
 void NativeOptions_ReleaseQuickmatchNotice(void)
 {
-    if (!s_quickmatch_notice.nodes) return; /* this Screen 25 kept its cartridge layout */
-    Cache_FreeMemory(s_quickmatch_notice.nodes);
-    s_quickmatch_notice.nodes = NULL;
+    if (!s_quickmatch_notice.up) return; /* this Screen 25 kept its cartridge layout */
+    n64c_native_ui_scene_clear();
+    s_quickmatch_notice.up = 0;
 }
 
 static OptText *make_slider_text(const OptPage *page, const OptNode *text_tpl, OptNode *parent, int id,

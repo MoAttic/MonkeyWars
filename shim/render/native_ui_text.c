@@ -1,0 +1,193 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Host text for a declarative menu. See native_ui_text.h. */
+#include "native_ui_text.h"
+#include "native_console.h"
+#include "native_font.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+enum { GLYPH_FIRST = 0x21, GLYPH_LAST = 0x5f, GLYPH_COUNT = 128, STROKE_BLOCK = 4 };
+enum { STROKE_W = N64C_CONSOLE_STROKE_COLS * STROKE_BLOCK, STROKE_H = N64C_CONSOLE_STROKE_ROWS * STROKE_BLOCK };
+
+struct N64cUiText {
+    R_MaterialHandle glyph[GLYPH_COUNT];
+    bool built[GLYPH_COUNT];
+    uint64_t epoch;
+    bool have_epoch;
+    int language;
+};
+
+bool n64c_native_ui_text_layout(size_t length, N64cUiTextBox box, int cell_w, int cell_h, bool centre,
+                                N64cUiTextRun *run) {
+    if (!run || length == 0 || cell_w <= 0 || cell_h <= 0 || !isfinite(box.x0) || !isfinite(box.y0) ||
+        !isfinite(box.x1) || !isfinite(box.y1) || !(box.x1 > box.x0) || !(box.y1 > box.y0))
+        return false;
+    const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
+    float scale = box_h * N64C_UI_TEXT_CAPITAL / (float)cell_h;
+    float advance = (float)cell_w * scale * N64C_UI_TEXT_PITCH;
+    const float total = advance * (float)length;
+    if (total > box_w) {
+        const float shrink = box_w / total;
+        scale *= shrink;
+        advance *= shrink;
+    }
+    const float width = advance * (float)length;
+    run->scale = scale;
+    run->advance = advance;
+    run->glyph_h = scale * (float)cell_h;
+    run->x0 = centre ? box.x0 + (box_w - width) * 0.5f : box.x0;
+    run->y0 = box.y0 + (box_h - run->glyph_h) * 0.5f;
+    return true;
+}
+
+bool n64c_native_ui_text_cell(int language, int *cell_w, int *cell_h) {
+    int w = 0, h = 0;
+    for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
+        N64cFontGlyph glyph;
+        if (n64c_native_console_glyph_from_rom(code) && n64c_native_font_glyph(language, code, &glyph)) {
+            if (glyph.width > w)
+                w = glyph.width;
+            if (glyph.height > h)
+                h = glyph.height;
+        }
+    }
+    if (w <= 0 || h <= 0)
+        return false;
+    if (cell_w)
+        *cell_w = w;
+    if (cell_h)
+        *cell_h = h;
+    return true;
+}
+
+N64cUiText *n64c_native_ui_text_open(void) {
+    return calloc(1, sizeof(N64cUiText));
+}
+
+void n64c_native_ui_text_close(N64cUiText *text) {
+    free(text);
+}
+
+static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba) {
+    const R_TextureHandle tex = R_RegisterTexture(w, h, rgba);
+    if (tex == R_TEXTURE_NONE)
+        return R_MATERIAL_NONE;
+    R_MaterialDef def = R_MaterialDefault(tex);
+    def.state.depth_test = false;
+    def.state.depth_write = false;
+    def.state.blend_mode = R_BLEND_ALPHA;
+    def.state.sampler.wrap_u = R_WRAP_CLAMP;
+    def.state.sampler.wrap_v = R_WRAP_CLAMP;
+    def.state.sampler.filter = R_FILTER_LINEAR;
+    return R_RegisterMaterial(&def);
+}
+
+/* One ROM glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
+static bool build_rom(N64cUiText *text, int language, unsigned code) {
+    N64cFontGlyph glyph;
+    if (!n64c_native_font_glyph(language, code, &glyph) || glyph.width <= 0 || glyph.height <= 0)
+        return false;
+    const size_t texels = (size_t)glyph.width * (size_t)glyph.height;
+    uint8_t *rgba = malloc(texels * 4u);
+    if (!rgba)
+        return false;
+    for (size_t i = 0; i < texels; ++i) {
+        const unsigned nibble = i & 1u ? glyph.texels[i >> 1] & 15u : (unsigned)glyph.texels[i >> 1] >> 4;
+        memset(rgba + i * 4u, 255, 3);
+        rgba[i * 4u + 3u] = (uint8_t)(nibble * 17u);
+    }
+    text->glyph[code] = material_of((uint32_t)glyph.width, (uint32_t)glyph.height, rgba);
+    free(rgba);
+    return text->glyph[code] != R_MATERIAL_NONE;
+}
+
+/* A stroke glyph: each of the 5 by 7 dots a solid block of texels, so the filter leaves a clean edge. */
+static bool build_stroke(N64cUiText *text, unsigned code) {
+    const uint8_t *rows = n64c_native_console_stroke_rows(code);
+    if (!rows)
+        return false;
+    uint8_t rgba[STROKE_W * STROKE_H * 4];
+    memset(rgba, 255, sizeof rgba);
+    for (int y = 0; y < STROKE_H; ++y)
+        for (int x = 0; x < STROKE_W; ++x) {
+            const int dot = (rows[y / STROKE_BLOCK] >> (N64C_CONSOLE_STROKE_COLS - 1 - x / STROKE_BLOCK)) & 1;
+            rgba[((size_t)y * STROKE_W + (size_t)x) * 4u + 3u] = dot ? 255 : 0;
+        }
+    text->glyph[code] = material_of(STROKE_W, STROKE_H, rgba);
+    return text->glyph[code] != R_MATERIAL_NONE;
+}
+
+bool n64c_native_ui_text_emit(N64cUiText *text, const char *line, N64cUiTextBox box, bool centre, const float color[4],
+                              int language, float target_w, float target_h, N64cUiSink sink, void *user,
+                              int *missing) {
+    if (missing)
+        *missing = 0;
+    if (!text || !line || !color || !sink || !(target_w > 0.0f) || !(target_h > 0.0f))
+        return false;
+    const uint64_t epoch = R_RegistryEpoch();
+    if (!text->have_epoch || text->epoch != epoch || text->language != language) {
+        text->have_epoch = true;
+        text->epoch = epoch;
+        text->language = language;
+        memset(text->built, 0, sizeof text->built);
+    }
+    const size_t length = strlen(line);
+    int cell_w, cell_h;
+    N64cUiTextRun run;
+    if (length == 0 || !n64c_native_ui_text_cell(language, &cell_w, &cell_h))
+        return true; /* nothing to say, or the font cache is still cold and the text follows */
+    if (!n64c_native_ui_text_layout(length, box, cell_w, cell_h, centre, &run))
+        return true;
+    R_Quad *quads = malloc(length * sizeof *quads);
+    if (!quads)
+        return false;
+    bool ok = true;
+    for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && ok; ++code) {
+        const bool rom = n64c_native_console_glyph_from_rom(code);
+        size_t count = 0;
+        for (size_t i = 0; i < length; ++i) {
+            unsigned char c = (unsigned char)line[i];
+            if (c >= 'a' && c <= 'z')
+                c = (unsigned char)(c - 'a' + 'A');
+            if (c != code)
+                continue;
+            if (!text->built[code])
+                text->built[code] = rom ? build_rom(text, language, code) : build_stroke(text, code);
+            if (!text->built[code]) {
+                if (missing)
+                    ++*missing;
+                continue;
+            }
+            float dw = run.glyph_h * (float)N64C_CONSOLE_STROKE_COLS / (float)N64C_CONSOLE_STROKE_ROWS;
+            float dh = run.glyph_h, src_w = (float)STROKE_W, src_h = (float)STROKE_H;
+            if (rom) {
+                N64cFontGlyph glyph;
+                if (!n64c_native_font_glyph(language, code, &glyph))
+                    continue;
+                src_w = (float)glyph.width;
+                src_h = (float)glyph.height;
+                dw = src_w * run.scale;
+                dh = src_h * run.scale;
+            }
+            const float gx = run.x0 + (float)i * run.advance + (run.advance - dw) * 0.5f;
+            const float gy = run.y0 + (run.glyph_h - dh) * 0.5f;
+            R_Quad *q = &quads[count++];
+            memset(q, 0, sizeof *q);
+            q->x = gx;
+            q->y = gy;
+            q->width = dw;
+            q->height = dh;
+            q->src_width = src_w;
+            q->src_height = src_h;
+            memcpy(q->color, color, sizeof q->color);
+        }
+        if (count) {
+            R_NativeDraw *draw = R_NativeDrawFromQuads(quads, count, text->glyph[code], target_w, target_h, NULL);
+            if (draw)
+                ok = sink(user, draw); /* a draw the renderer refuses is left out, not the line */
+        }
+    }
+    free(quads);
+    return ok;
+}

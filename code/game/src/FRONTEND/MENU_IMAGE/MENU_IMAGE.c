@@ -453,7 +453,7 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
         if (menu->image == 103 && frame >= 12) {
             const s32 width = g_frontendViewportWidth > 0 ? g_frontendViewportWidth : 320;
             const s32 height = g_frontendViewportHeight > 0 ? g_frontendViewportHeight : 240;
-            const u32 solid = 0xFF000000u | (((u32)(u8)menu->red) << 16) | (((u32)(u8)menu->green) << 8) |
+            const u32 solid = 0xFF000000u | (((u32)(u8)menu->red) << 16u) | (((u32)(u8)menu->green) << 8u) |
                               (u32)(u8)menu->blue;
             s32 clipLeft = 0, clipTop = 0, clipRight = width - 1, clipBottom = height - 1;
 #if __SIZEOF_POINTER__ > 4
@@ -502,8 +502,11 @@ void Frontend_DrawMenuImage(MenuImage *menu) {
             a = 1.6901408f;
             b = 1.0810812f;
             break;
+        default:
+            break;
         }
-        const u32 tint = ((u32)(u8)menu->red << 24) | ((u32)(u8)menu->green << 16) | ((u32)(u8)menu->blue << 8) | 255u;
+        const u32 tint =
+            ((u32)(u8)menu->red << 24u) | ((u32)(u8)menu->green << 16u) | ((u32)(u8)menu->blue << 8u) | 255u;
         {
 #if __SIZEOF_POINTER__ > 4
             const void *wideBegin = GUEST_GET(g_displayListCursor, const void *);

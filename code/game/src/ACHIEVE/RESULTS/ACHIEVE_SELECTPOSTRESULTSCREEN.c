@@ -1,58 +1,70 @@
-#include "TYPES.H"
-#include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/RESIDENT_EVENT_HANDLER.H"
-#include "COMMON/INTEGERSTATEB0.H"
-#include "COMMON/MENULISTSCREEN.H"
-#include "TYPES.H"
-#include "COMMON/RUNTIME_DECLARATIONS.H"
-#include "COMMON/SHARED_MENUREPLY.H"
-#include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/MENUSELECTIONMESSAGE.H"
-#include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Opens the results screens and picks the screen that follows them.
+ */
+#include <stdio.h>
 
-/* Calls InitFrontendMenus and Tsmos_DeactivateControllerState, then SmXlate_SwitchScreen with 0x12. */
-#if defined(VERSION_EU)
-extern void Tsmos_InitializeEuropeanFrontend(void);
-#else
-extern void InitFrontendMenus(void);
-#endif
+#include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
+#include "TYPES.H"
+#include "motech/status.h"
+#include "ui/ui_screen.h"
+
+/** Owner id of the one player results screen. */
+constexpr int RESULTS_SCREEN = 18;
+/** Owner id of the main menu. */
+constexpr int RESULTS_NEXT_MAIN = 3;
+/** Owner id of the character select. */
+constexpr int RESULTS_NEXT_CHARACTER = 7;
+/** Owner id of the trial catalog. */
+constexpr int RESULTS_NEXT_CATALOG = 10;
+/** First level id past the trials ladder. */
+constexpr int RESULTS_LADDER_END = 35;
 
 extern void Tsmos_DeactivateControllerState(void);
 
-void Achieve_OpenResultsFrontend(void) {
-
-#if defined(VERSION_EU)
-Tsmos_InitializeEuropeanFrontend
-#else
-InitFrontendMenus
-#endif
-();
-    Tsmos_DeactivateControllerState();
-    SmXlate_SwitchScreen(18);
+/**
+ * Takes down the menu screen on top and opens another.
+ * @param next Owner id to open.
+ * @behavior A refused close or open is reported to stderr with the owner ids and the status.
+ */
+static void results_switch(int next) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    if (top >= 0) {
+        const int closed = UI_ScreenClose(top);
+        if (closed != MOTECH_OK) {
+            (void)fprintf(stderr, "results: closing screen %d refused, status %d\n", top, closed);
+            return;
+        }
+    }
+    const int opened = UI_ScreenOpen(next);
+    if (opened != MOTECH_OK) {
+        (void)fprintf(stderr, "results: opening screen %d refused, status %d\n", next, opened);
+    }
 }
 
+/**
+ * Releases the controller state and opens the one player results screen.
+ */
+void Achieve_OpenResultsFrontend(void) {
+    Tsmos_DeactivateControllerState();
+    results_switch(RESULTS_SCREEN);
+}
+
+/**
+ * Clears the capture and frag tag flags and opens the screen after the results. The main menu or character select
+ * follows a human win of the final ladder level, the trial catalog follows anything else.
+ */
 void Achieve_SelectPostResultScreen(void) {
-    s32 next;
+    int next;
     CGameStatus *layout = &g_gameSettings.counters;
     layout->m_bCTFOn = 0;
     layout->m_bFragTagOn = 0;
-    if (layout->humanWon == 1 && g_selectedLevelId >= 35) {
-        switch (g_gameSettings.controllerMode) {
-        case 4:
-            next = 3;
-            break;
-        default:
-            next = 3;
-            break;
-        case 1:
-            next = 7;
-            break;
-        case 3:
-            next = 3;
-            break;
-        }
+    if (layout->humanWon == 1 && g_selectedLevelId >= RESULTS_LADDER_END) {
+        next = g_gameSettings.controllerMode == 1 ? RESULTS_NEXT_CHARACTER : RESULTS_NEXT_MAIN;
     } else {
-        next = 10;
+        next = RESULTS_NEXT_CATALOG;
     }
-    SmXlate_SwitchScreen(next);
+    results_switch(next);
 }

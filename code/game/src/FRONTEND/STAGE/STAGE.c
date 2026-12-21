@@ -7,10 +7,18 @@
 #include "TYPES.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "FRONTEND/STAGE_PLACESTAGEOPPONENTS.H"
-#include "SYSTEM/SOUND_CONTEXT_MUSIC_AND_VOICE_CONTROL.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "FRONTEND/SCREEN.H"
+#include "PORT/MUSIC_TRACKS.H"
 #include "PORT/RUNNER_MATCH.H"
+#include "audio/s_events.h"
+#include "motech/status.h"
+#include "ui/ui_screen.h"
+
+#include <stdio.h>
+
+/** Owner id of the in match screen the stage start opens. */
+constexpr int STAGE_GAME_SCREEN = 2;
 
 /* Prepares a match: stops the current screen, starts screen 2, resets the eight player status
    records (clearing bytes 0x94 and 0x95 and, for human slots, the team byte 0x92) while counting
@@ -18,7 +26,7 @@
    first active player through Achieve_CopyPreset and resets the round state. It then runs the setup of
    the current rule set g_currentResultMode, copies each active human's name and the five profile bytes at 0x189
    of their player record into status bytes 0x7B, 0x7D, 0x79, 0x7A and 0x82, sets the game mode (team mode 2 falls back to 1 with fewer than two
-   humans) and, when SoundElement_GetMusicPlaybackEnabled allows, picks a random arena 0x38 to 0x3B. */
+   humans) and plays a random arena music track 0x38 to 0x3B through S_MusicTrack. */
 
 
 
@@ -37,8 +45,8 @@ extern void *g_currentStagePreset;
 extern s32 g_selectedLevelId;
 
 extern void MarkMenuEventHandled(void);
-extern void SmXlate_SwitchScreen(s32);
 extern void Tsmos_RequestFrontendShutdown(void);
+extern s32 Graphu64_NextRandom(void);
 
 
 
@@ -54,13 +62,14 @@ void Stage_StartConfiguredMatch(void) {
     s32 humans;
     s32 i;
     s32 first;
+    int status_code;
     CGameStatus *match;
 
-    extern void UI_SequenceBegin(void); extern void UI_SequenceEnd(void);
-    UI_SequenceBegin();
-#line 56
     MarkMenuEventHandled();
-    SmXlate_SwitchScreen(2);
+    status_code = UI_ScreenOpen(STAGE_GAME_SCREEN);
+    if (status_code != MOTECH_OK) {
+        (void)fprintf(stderr, "stage start: game screen refused, status %d\n", status_code);
+    }
     Tsmos_RequestFrontendShutdown();
     humans = 0;
     settings = (u8 *)&g_gameSettings;
@@ -138,8 +147,10 @@ void Stage_StartConfiguredMatch(void) {
     } else {
         Frontend_RequestScreenMode(config[1408]);
     }
-    if (SoundElement_GetMusicPlaybackEnabled() != 0) {
-        SoundElement_SetMusicPlaybackEnabled(Graphu64_NextRandom() % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST);
+    status_code = S_MusicTrack((uint32_t)(Graphu64_NextRandom() % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST),
+                               1.0f, true);
+    if (status_code != MOTECH_OK) {
+        (void)fprintf(stderr, "stage start: arena music refused, status %d\n", status_code);
     }
 }
 

@@ -1,335 +1,217 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Trials transitions whoosh exactly where the us-rev1 cartridge whooshes. On the cartridge the menu image whoosh
- * (Frontend_StartMenuImageTransition, image 103, sound 3715) is started by the screens themselves, never by the screen
- * switch. Inside Trials that is screen 25 starting the match, the two results screens opening, their HIDE choices and the
- * Controller Pak save after a match. Every move between the Trials menus (main menu, Trials submenu, Controller Pak
- * profile, ladder list, character select, equipment, catalogue, trial options) is a plain switch with no whoosh.
+/* Trials screens never whoosh. The six Trials screens (catalog 10, options 15, stats 16, reset 30, submenu 20020 and
+ * notice 20021) are UI_Scene trees and G_MenuTrialsAction answers their actions. Every move between them is a plain
+ * open and close of the screen registry with no audio event. Only screen 25, which belongs to another slice, starts the
+ * match and whooshes.
  *
- * The game's own objects run: the real main menu choice (Frontend_ApplyModeChoice), the real screen switch
- * (SmXlate_SwitchScreen), the real screen 25 transition and the real menu image. Only what surrounds them is faked: the
- * screen archive, the sound, the slider, the controller gate and the match start. A switch that whooshes keeps the old
- * screen current and plays sound 3715, so each case reads the screen stack and the sound log after the call. */
+ * The game's own G_MenuTrialsAction and the real trial trees run. Only what surrounds them is faked: the screen registry
+ * is a recording stack, the audio events count their calls, the controllers are a bit mask and the profile storage is a
+ * counter. */
 #include <assert.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
-#include "COMMON/INTEGERSTATE530.H"
-#include "COMMON/PLAYERPROFILES.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "FRONTEND/MENUIMAGE.H"
-#include "PORT/UI_OPTIONS.H"
+#include "PORT/MENU_SEAM.H"
+#include "audio/s_events.h"
+#include "input/in_pad.h"
+#include "motech/status.h"
+#include "ui/screens/trials_screens.h"
+#include "ui/ui_screen.h"
 
-/* The us-rev1 screen ids (Level_GetScreenEventTable) and the native pages the port puts in front of them. */
-enum {
-    GAME = 2, MAIN = 3, GAME_OPTIONS = 4, CHARACTER_SELECT = 7, EQUIPMENT = 8, LADDER = 9, CATALOGUE = 10,
-    MATCH_MENU = 14, TRIAL_OPTIONS = 15, PLAYER_STATS = 16, RESULTS_2P = 17, RESULTS_1P = 18, PAK_PROFILE = 19,
-    SCENARIO_SETUP = 20, MATCH_START = 25, PLAYER_COUNT = 26, PAK_DIALOG = 29
-};
-/* The us-rev1 main menu rows (WID_45, WID_46 and WID_4C in FRONTEND_INITPLAYMODEMENU.c). */
-enum { ROW_ARCADE = 69, ROW_ENTER_TRIALS = 70, ROW_PLAYER_STATS = 76 };
-enum { WHOOSH_SOUND = 3715, WHOOSH_IMAGE = 103, SLIDE_OUT = 2, STACK_DEPTH = 8 };
-
-extern s32 Frontend_ApplyModeChoice(void);
-extern s32 Menu_CreateOptionsImageTransition(void);
-extern s32 Menu_DestroyOptionsImageTransition(void);
-extern s32 Menu_RequestOptionsImageTransition(void);
-extern s32 Menu_StartOptionsImageTransition(void);
-extern s32 Menu_DrawOptionsImageTransition(s32 unused0, s32 unused1, s32 event);
-extern void Menu_SetQuickmatchOptionsTransition(s32 active);
-extern void SmXlate_SwitchScreen(s32 index);
+enum { MAX_DEFS = 16, MAX_OPEN = 8, PAK_PROFILE = 19, PRESET_BYTE = 13 };
 
 static int failures;
-static void check(int ok, const char *what)
-{
+static void check(int ok, const char *what) {
     printf("%s: %s\n", ok ? "ok" : "FAIL", what);
     if (!ok) ++failures;
 }
 
-/* Guest words for the few host blocks the game objects hold through 32 bit pointers. */
-static const void *guest_table[32];
-static unsigned guest_table_count;
-void *guest_pointer(u32 word)
-{
-    if (word < 0x80010000u || (word & 3u)) return NULL;
-    unsigned idx = (word - 0x80010000u) >> 2;
-    return idx < guest_table_count ? (void *)guest_table[idx] : NULL;
-}
-u32 n64c_guest_word(const void *host)
-{
-    if (!host) return 0u;
-    for (unsigned i = 0; i < guest_table_count; ++i)
-        if (guest_table[i] == host) return 0x80010000u + (i << 2);
-    assert(guest_table_count < sizeof guest_table / sizeof guest_table[0]);
-    guest_table[guest_table_count] = host;
-    return 0x80010000u + (guest_table_count++ << 2);
-}
-/* No callback is registered here: a null word resolves to no callback. */
-void (*n64c_callback_resolve(unsigned int token))(void)
-{
-    assert(token == 0);
-    return NULL;
-}
-unsigned int n64c_callback_register(void (*function)(void))
-{
-    assert(function == NULL);
-    return 0;
-}
-
-/* The game data the objects read. */
+/* The game data G_MenuTrialsAction reads. */
 Shared_Game g_gameSettings;
-#undef g_localPlayerProfiles
-_Alignas(Profile) unsigned char g_localPlayerProfiles[4 * sizeof(Profile)];
-s32 g_currentStagePreset;
-N64cGuestPtr g_playModeMenuState;
-N64cGuestPtr g_optionsImageTransition;
-N64cGuestPtr g_screenDefaultFocus;
-u32 g_screenManagerWord; /* the header names its symbol g_screenManager */
+s32 g_selectedLevelId;
 
-/* The screen manager the real switch walks: one screen per test, the one the player is on. */
-static ScreenManager manager;
-static ScreenEntry stack[STACK_DEPTH];
-static unsigned char screen_data[256]; /* the archive's screen record: no flags, no default focus */
-static unsigned char play_mode_menu[512]; /* the main menu record Frontend_ApplyModeChoice writes */
+/* The recording screen registry. */
+static UI_ScreenDef defs[MAX_DEFS];
+static int def_count;
+static int open_stack[MAX_OPEN];
+static int open_count;
+static int refreshed;
+static int sounds, profile_resets, pads;
 
-static int sounds, last_sound, slides, controller_off, matches_started, mode_after_match;
-static int focused_row;
-
-s32 SoundElement_PlayFlatSound(s32 id)
-{
-    ++sounds;
-    last_sound = id;
-    return 0;
+int UI_ScreenRegister(const UI_ScreenDef *def) {
+    assert(def_count < MAX_DEFS);
+    defs[def_count++] = *def;
+    return MOTECH_OK;
 }
-s32 GetMenuScreenOwner(void) { return manager.current >= 0 ? stack[manager.current].owner : -1; }
-void Menu_PopScreen(void) { --manager.current; }
-void *Node_GetScreenData(s32 index) { (void)index; return screen_data; }
-void Node_AcquireArchiveEntry(s32 index) { (void)index; }
-void Node_ReleaseReferencedBuffer(s32 index) { (void)index; }
-s32 Node_IsValidScreenIndex(s32 index) { return index > 0; }
-void StreamBufferFree(void *buffer) { (void)buffer; }
-void Stream_DrainResourceWork(void) {}
-f64 ENG_GetTimeSeconds(void) { return 0.0; }
-s32 SmSmngr_DispatchPrimaryScreenEvent(s32 event, s32 a, s32 b, s32 c) { (void)event; (void)a; (void)b; (void)c; return 0; }
-void SmSmngr_InitializeCurrentScreen(void) {}
-s32 DispatchCurrentScreenEvent(s32 recurse, s32 event, s32 value, s32 argument, s32 context)
-{
-    (void)recurse; (void)event; (void)value; (void)argument; (void)context;
-    return 0;
+static int layer_of(int owner) {
+    for (int i = 0; i < def_count; ++i)
+        if (defs[i].owner == owner) return defs[i].layer;
+    return UI_LAYER_MENU;
 }
-s32 DispatchElementEvent(s32 id, s32 event, s32 a, s32 b, s32 c) { (void)id; (void)event; (void)a; (void)b; (void)c; return 0; }
-/* The gateway opens the port's OPTIONS page in place of the game's page 4 and keeps every other id. The game objects
- * call it by its build name (UI_OPTIONS.H maps UI_Options_Gateway to it). */
-int UI_ControlOptions_Gateway(int id) { return id == GAME_OPTIONS ? OPT_PAGE_ROOT : id; }
-
-/* The main menu's collaborators. */
-void MarkMenuEventHandled(void) {}
-s16 Menu_GetFocusedElementId(void) { return (s16)focused_row; }
-s32 SmpSlider_GetTransitionMode(void *slider) { (void)slider; return 0; }
-void SmpSlider_SetTransitionMode(void *slider, s32 mode) { (void)slider; if (mode == SLIDE_OUT) ++slides; }
-static int quit_whoosh_requests;
-int Frontend_MainMenuWhooshActive(void) { return 0; }
-int Frontend_RequestMainMenuQuit(void) { ++quit_whoosh_requests; return 1; }
-void Frontend_ResetMainMenuWhoosh(void) {}
-void UI_Options_QuitGame(void) {}
-void UI_Options_ConfigureAcquiredScreen(int screen, void *data) { (void)screen; (void)data; }
-static int notice_layouts;
-void UI_Options_LayoutRumbleNotice(void *screen) { (void)screen; ++notice_layouts; }
-void UI_Options_StepRumbleNotice(void) {}
-void UI_Options_ReleaseRumbleNotice(void) {}
-void Player_InitializeProfileSlot(s32 slot) { (void)slot; }
-void Player_InitializeProfile(char *profile) { (void)profile; }
-void Player_SetAchievementFlag7(char *profile, s32 flag) { (void)profile; (void)flag; }
-void PAKInterface_SetScreenPhase(s32 phase) { (void)phase; }
-
-/* Screen 25's collaborators. */
-void Tsmos_ActivateControllerState(void) { controller_off = 0; }
-void Tsmos_DeactivateControllerState(void) { controller_off = 1; }
-void *Cache_AllocateMemory(s32 size)
-{
-    static s32 block[16];
-    assert(size <= (s32)sizeof block);
-    memset(block, 0, sizeof block);
-    return block;
+int UI_ScreenOpen(int owner) {
+    assert(open_count < MAX_OPEN);
+    open_stack[open_count++] = owner;
+    return MOTECH_OK;
 }
-void Cache_FreeMemory(void *block) { (void)block; }
-void Frontend_DrawMenuImage(void *record)
-{
-    assert(((MenuImageState *)record)->resource == WHOOSH_IMAGE);
+int UI_ScreenClose(int owner) {
+    for (int i = 0; i < open_count; ++i) {
+        if (open_stack[i] == owner) {
+            memmove(&open_stack[i], &open_stack[i + 1], (size_t)(open_count - i - 1) * sizeof open_stack[0]);
+            --open_count;
+            return MOTECH_OK;
+        }
+    }
+    return MOTECH_ERR_NOT_FOUND;
 }
-void Cinema_ReleaseSequenceContext(void) {}
-void ScenarioSetup_ResetSelectionIndicators(void) {}
-void Menu_ReleaseOptionsScene(void) {}
-void CL_QuickMatch_ClearIntroOverlay(void) {}
-void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character)) { (void)melee_only; }
-void CL_QuickMatch_NoteHumans(int humans) { (void)humans; }
-int CL_QuickMatch_Shuffle(CL_QuickMatchSetup *setup, int (*arena_count)(int kind), int *humans)
-{
-    (void)setup; (void)arena_count; (void)humans;
-    return 0;
+int UI_ScreenRefresh(int owner) {
+    for (int i = 0; i < open_count; ++i)
+        if (open_stack[i] == owner) return ++refreshed, MOTECH_OK;
+    return MOTECH_ERR_NOT_FOUND;
 }
-void Stage_StartConfiguredMatch(void) { ++matches_started; }
-void Control_SetControllerMode(s32 mode) { mode_after_match = mode; }
-
-/* The player stands on `from`, with `mode` the controllerMode the menus left behind. */
-static void stand_on(int from, int mode)
-{
-    memset(&manager, 0, sizeof manager);
-    memset(stack, 0, sizeof stack);
-    manager.current = 0;
-    manager.lowIndex = 0;
-    manager.screens.gword = n64c_guest_word(stack);
-    stack[0].owner = from;
-    g_screenManagerWord = n64c_guest_word(&manager);
-    g_gameSettings.controllerMode = (s8)mode;
-    sounds = last_sound = 0;
+int UI_ScreenTop(int layer) {
+    for (int i = open_count - 1; i >= 0; --i)
+        if (layer_of(open_stack[i]) == layer) return open_stack[i];
+    return -1;
 }
 
-/* The game's switch, made from the screen the player stands on. True when the target was built at once with no whoosh:
- * it is the current screen and no sound played. */
-static int switches_without_whoosh(int from, int to, int mode)
-{
-    stand_on(from, mode);
-    SmXlate_SwitchScreen(to);
-    return GetMenuScreenOwner() == to && sounds == 0;
+/* The audio events: a Trials move must never call one. */
+int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
+    (void)cue; (void)source; (void)voice;
+    return ++sounds, MOTECH_OK;
+}
+int S_MusicTrack(uint32_t track, float gain, bool loop) {
+    (void)track; (void)gain; (void)loop;
+    return ++sounds, MOTECH_OK;
 }
 
-/* The main menu choice, made the way the player makes it: the row is focused and the choice is applied. The menu then
- * slides out and Frontend_UpdatePlayModeMenu switches to the page the choice picked. */
-static void choose_main_menu_row(int row)
-{
-    stand_on(MAIN, 0);
-    focused_row = row;
-    slides = 0;
-    memset(play_mode_menu, 0, sizeof play_mode_menu);
-    g_playModeMenuState.gword = n64c_guest_word(play_mode_menu);
-    Frontend_ApplyModeChoice();
-    assert(slides == 1);
+uint8_t IN_PadPresence(void) { return (uint8_t)pads; }
+void Player_InitializeProfileSlot(s32 slot) { (void)slot; ++profile_resets; }
+int G_TrialsStat(int player, int stat, int *value) {
+    if (player < 0 || player >= 4 || !value) return MOTECH_ERR_INVALID;
+    *value = stat == TRIALS_STAT_KILLS ? 100 + player : 200 + player;
+    return MOTECH_OK;
 }
 
-static const struct Move {
-    int from, to, mode;
-    const char *what;
-} trials_moves[] = {
-    {MAIN, OPT_PAGE_TRIALS, 0, "main menu to the Trials submenu"},
-    {OPT_PAGE_TRIALS, PAK_PROFILE, 1, "Trials submenu to the 1 Player Controller Pak profile"},
-    {OPT_PAGE_TRIALS, CHARACTER_SELECT, 2, "Trials submenu to 2 Player character select"},
-    {OPT_PAGE_TRIALS, OPT_PAGE_TRIAL_INPUT, 0, "Trials submenu to the 2 Player controller prompt"},
-    {OPT_PAGE_TRIAL_INPUT, OPT_PAGE_TRIALS, 0, "controller prompt back to the Trials submenu"},
-    {OPT_PAGE_TRIALS, MAIN, 0, "Trials submenu back to the main menu"},
-    {PAK_PROFILE, LADDER, 1, "Controller Pak profile to the ladder list"},
-    {PAK_PROFILE, MAIN, 1, "Controller Pak profile back to the main menu"},
-    {PAK_PROFILE, PAK_DIALOG, 1, "Controller Pak profile to the pak dialog"},
-    {PAK_DIALOG, PAK_PROFILE, 1, "pak dialog back to the Controller Pak profile"},
-    {LADDER, CHARACTER_SELECT, 1, "ladder list to character select"},
-    {LADDER, CATALOGUE, 1, "ladder list to the trial catalogue"},
-    {LADDER, MAIN, 1, "ladder list back to the main menu"},
-    {CHARACTER_SELECT, CATALOGUE, 1, "1 Player character select to the trial catalogue"},
-    {CHARACTER_SELECT, EQUIPMENT, 2, "2 Player character select to equipment"},
-    {CHARACTER_SELECT, MAIN, 2, "character select back to the main menu"},
-    {EQUIPMENT, TRIAL_OPTIONS, 2, "equipment to the trial options"},
-    {EQUIPMENT, CHARACTER_SELECT, 2, "equipment back to character select"},
-    {CATALOGUE, CHARACTER_SELECT, 1, "trial catalogue back to character select"},
-    {CATALOGUE, MATCH_MENU, 1, "trial catalogue to the match menu"},
-    {MATCH_MENU, CATALOGUE, 1, "match menu back to the trial catalogue"},
-    {TRIAL_OPTIONS, CHARACTER_SELECT, 2, "trial options back to character select"},
-    {RESULTS_2P, PAK_PROFILE, 2, "2 Player results SAVE to the Controller Pak"},
-    {RESULTS_2P, TRIAL_OPTIONS, 2, "2 Player results CONTINUE to the trial options"},
-    {RESULTS_1P, PAK_PROFILE, 1, "1 Player results BACK to the Controller Pak"},
-    {CATALOGUE, MATCH_START, 1, "trial catalogue into screen 25 (screen 25 whooshes itself)"},
-};
+/* A fresh world with exactly one screen up. */
+static void stand_on(int owner, int mode) {
+    open_count = 0;
+    refreshed = sounds = profile_resets = 0;
+    pads = 3;
+    g_gameSettings.controllerMode = (u8)mode;
+    UI_ScreenOpen(owner);
+}
+static int act(int owner, MwuiActionKind kind, int id, int delta) {
+    const MwuiAction action = {.kind = kind, .id = id, .delta = delta};
+    return G_MenuTrialsAction(owner, &action);
+}
+static int top(void) { return open_count ? open_stack[open_count - 1] : -1; }
 
-/* Quickmatch and the menus after it are not Trials and never whooshed on the cartridge either. */
-static const struct Move other_moves[] = {
-    {MAIN, OPT_PAGE_MULTIPLAYER, 0, "main menu to the multiplayer page"},
-    {OPT_PAGE_MULTIPLAYER, OPT_PAGE_QUICKMATCH_PLAYERS, 0, "multiplayer page to the Quickmatch player count"},
-    {OPT_PAGE_QUICKMATCH_PLAYERS, SCENARIO_SETUP, 0, "Quickmatch player count to scenario setup"},
-    {SCENARIO_SETUP, MATCH_START, 0, "scenario setup into screen 25"},
-    {GAME, MAIN, 0, "Quickmatch match back to the main menu"},
-    {MAIN, OPT_PAGE_MULTIPLAYER, 1, "main menu to the multiplayer page after Trials left controllerMode 1"},
-    {OPT_PAGE_MULTIPLAYER, MAIN, 2, "multiplayer page back to the main menu with controllerMode 2"},
-    {MAIN, GAME_OPTIONS, 1, "main menu to OPTIONS after a Quickmatch"},
-    {OPT_PAGE_ROOT, MAIN, 1, "OPTIONS back to the main menu after a Quickmatch"},
-    {MAIN, PLAYER_STATS, 0, "main menu to player stats"},
-    {MAIN, PLAYER_COUNT, 0, "main menu to the multiplayer player count"},
-};
+/* Every node of a tree: its words come back, and each focusable row is answered. */
+static int walk(const UI_ScreenDef *def, const MwuiNode *node, int *rows) {
+    int ok = 1;
+    if (node->text_key && !def->text(def->state, node->text_key)) ok = 0;
+    if (node->value_key && !def->text(def->state, node->value_key)) ok = 0;
+    if (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE || node->kind == MWUI_TABS) {
+        ++*rows;
+        stand_on(def->owner, 0);
+        ok = ok && act(def->owner, MWUI_ACT_ACTIVATE, node->id, 0) == MOTECH_OK && sounds == 0;
+    }
+    for (int i = 0; i < node->child_count; ++i) ok = walk(def, &node->children[i], rows) && ok;
+    return ok;
+}
 
-static void walk(const struct Move *moves, size_t count, const char *flow)
-{
-    char what[160];
-    for (size_t i = 0; i < count; ++i) {
-        int to = UI_ControlOptions_Gateway(moves[i].to);
-        stand_on(moves[i].from, moves[i].mode);
-        SmXlate_SwitchScreen(moves[i].to);
-        snprintf(what, sizeof what, "%s: %s switches at once with no whoosh", flow, moves[i].what);
-        check(GetMenuScreenOwner() == to && sounds == 0, what);
+static void trees(void) {
+    static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS, TRIALS_OWNER_STATS,
+                                 TRIALS_OWNER_RESET,   TRIALS_OWNER_SUBMENU, TRIALS_OWNER_NOTICE};
+    char why[96] = "";
+    UI_ScreensTrials();
+    check(def_count == 6, "six Trials screens register");
+    for (int i = 0; i < def_count; ++i) {
+        int focus = 0, rows = 0;
+        char line[160];
+        snprintf(line, sizeof line, "screen %d is registered, valid and answers every row", owners[i]);
+        const int valid = defs[i].owner == owners[i] && UI_ScreenCheck(&defs[i], why, sizeof why) == MOTECH_OK;
+        const MwuiNode *root = valid ? defs[i].build(defs[i].state, &focus) : nullptr;
+        check(valid && root && focus > 0 && walk(&defs[i], root, &rows) && rows > 0, line);
     }
 }
 
-/* Entering Trials from the main menu, then walking every Trials move: none whooshes. */
-static void trials_menus_never_whoosh(void)
-{
-    choose_main_menu_row(ROW_ENTER_TRIALS);
-    check(switches_without_whoosh(MAIN, OPT_PAGE_TRIALS, 0), "ENTER TRIALS opens the Trials submenu with no whoosh");
-    walk(trials_moves, sizeof trials_moves / sizeof trials_moves[0], "Trials");
+static void moves(void) {
+    stand_on(TRIALS_OWNER_CATALOG, 1);
+    check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
+              open_count == 1 && g_selectedLevelId == 3,
+          "catalog trial opens screen 25 with the trial selected");
+    stand_on(TRIALS_OWNER_CATALOG, 1);
+    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER && open_count == 1,
+          "catalog back opens character select");
+    check(act(10, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "catalog refuses an id it does not own");
+
+    int rules = -1, level = -1, player = -1;
+    stand_on(TRIALS_OWNER_OPTIONS, 2);
+    G_TrialsChoices(&rules, &level, &player);
+    act(15, MWUI_ACT_ADJUST, TRIALS_ID_RULES, -rules); /* the tree walk left the choice anywhere: back to zero */
+    check(act(15, MWUI_ACT_ADJUST, TRIALS_ID_RULES, -1) == MOTECH_OK, "options rules turn left");
+    G_TrialsChoices(&rules, &level, &player);
+    check(rules == TRIALS_RULES_COUNT - 1, "options rules wrap below zero to the last rule set");
+    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_START, 0) == MOTECH_OK && top() == TRIALS_NEXT_MATCH_START &&
+              ((unsigned char *)&g_gameSettings)[PRESET_BYTE] == TRIALS_RULES_COUNT,
+          "options start sets the preset and opens screen 25");
+    stand_on(TRIALS_OWNER_OPTIONS, 2);
+    check(act(15, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER, "options back opens character select");
+
+    stand_on(TRIALS_OWNER_STATS, 0);
+    G_TrialsChoices(&rules, &level, &player);
+    act(16, MWUI_ACT_ADJUST, TRIALS_ID_PLAYER, -player); /* back to player one */
+    stand_on(TRIALS_OWNER_STATS, 0);
+    check(act(16, MWUI_ACT_ADJUST, TRIALS_ID_PLAYER, -1) == MOTECH_OK && refreshed == 1, "stats player tab refreshes");
+    G_TrialsChoices(&rules, &level, &player);
+    check(player == 3, "stats player tab wraps below zero to player four");
+    check(act(16, MWUI_ACT_ACTIVATE, TRIALS_ID_RESET, 0) == MOTECH_OK && top() == TRIALS_OWNER_RESET && open_count == 2,
+          "stats reset raises the confirmation over the stats");
+    check(act(30, MWUI_ACT_ACTIVATE, TRIALS_ID_NO, 0) == MOTECH_OK && top() == TRIALS_OWNER_STATS && open_count == 1 &&
+              profile_resets == 0,
+          "reset no returns to the stats and clears nothing");
+    act(16, MWUI_ACT_ACTIVATE, TRIALS_ID_RESET, 0);
+    check(act(30, MWUI_ACT_ACTIVATE, TRIALS_ID_YES, 0) == MOTECH_OK && profile_resets == 4 && top() == TRIALS_NEXT_MAIN &&
+              open_count == 1,
+          "reset yes clears four profiles and opens the main menu");
+    stand_on(TRIALS_OWNER_STATS, 0);
+    check(act(16, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "stats back opens the main menu");
+
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_ONE_PLAYER, 0) == MOTECH_OK && top() == PAK_PROFILE &&
+              g_gameSettings.controllerMode == 1,
+          "submenu one player opens the Controller Pak profile");
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_NEXT_CHARACTER &&
+              g_gameSettings.controllerMode == 2,
+          "submenu two players opens character select");
+    stand_on(TRIALS_OWNER_SUBMENU, 0);
+    pads = 1;
+    check(act(20020, MWUI_ACT_ACTIVATE, TRIALS_ID_TWO_PLAYER, 0) == MOTECH_OK && top() == TRIALS_OWNER_NOTICE &&
+              open_count == 2 && g_gameSettings.controllerMode == 0,
+          "submenu two players with one controller raises the notice");
+    check(act(20021, MWUI_ACT_ACTIVATE, TRIALS_ID_OK, 0) == MOTECH_OK && top() == TRIALS_OWNER_SUBMENU && open_count == 1,
+          "notice ok returns to the submenu");
+    check(act(20020, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && top() == TRIALS_NEXT_MAIN, "submenu back opens the main menu");
+    check(sounds == 0, "no Trials move plays an audio event");
 }
 
-/* A Quickmatch, the match exit and every menu after it: none whooshes, Trials visited before or not. */
-static void quickmatch_menus_never_whoosh(void)
-{
-    walk(other_moves, sizeof other_moves / sizeof other_moves[0], "Quickmatch");
-    choose_main_menu_row(ROW_ENTER_TRIALS);
-    walk(other_moves, sizeof other_moves / sizeof other_moves[0], "after Trials");
-    choose_main_menu_row(ROW_ARCADE);
-    walk(other_moves, sizeof other_moves / sizeof other_moves[0], "after ARCADE MODE");
-    choose_main_menu_row(ROW_PLAYER_STATS);
-    walk(trials_moves, sizeof trials_moves / sizeof trials_moves[0], "after PLAYER STATS");
+static void refusals(void) {
+    const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = TRIALS_ID_BACK};
+    check(G_MenuTrialsAction(TRIALS_OWNER_CATALOG, nullptr) == MOTECH_ERR_INVALID, "a missing action is invalid");
+    check(G_MenuTrialsAction(1, &action) == MOTECH_ERR_NOT_FOUND, "an owner of another slice is not found");
+    stand_on(TRIALS_OWNER_CATALOG, 0);
+    open_count = 0;
+    check(act(10, MWUI_ACT_BACK, 0, 0) == MOTECH_ERR_NOT_FOUND, "closing a screen that is not up is an error");
 }
 
-/* Screen 25 in a trial: the switch into it builds it at once, then the screen itself starts the one whoosh, keeps the
- * controller off while the image covers the screen and starts the match when the image is done. */
-static void trial_match_start_whooshes_once(int mode, const char *what)
-{
-    char line[160];
-    int frames = 0;
-
-    Menu_SetQuickmatchOptionsTransition(0);
-    notice_layouts = 0;
-    check(switches_without_whoosh(CATALOGUE, MATCH_START, mode), "the switch into screen 25 adds no whoosh");
-    Menu_CreateOptionsImageTransition();
-    snprintf(line, sizeof line, "%s: screen 25 raises the one host notice, as Quickmatch does", what);
-    check(notice_layouts == 1, line);
-    Menu_RequestOptionsImageTransition();
-    matches_started = 0;
-    mode_after_match = -1;
-    Menu_StartOptionsImageTransition();
-    snprintf(line, sizeof line, "%s: screen 25 starts the menu image whoosh with sound 3715 without basic panel fade", what);
-    check(sounds == 1 && last_sound == WHOOSH_SOUND && controller_off, line);
-    while (matches_started == 0 && frames < 64) {
-        Menu_DrawOptionsImageTransition(0, 0, 1);
-        ++frames;
-    }
-    Menu_DestroyOptionsImageTransition();
-    snprintf(line, sizeof line, "%s: the match starts once the 13 frame image is done, after one whoosh only", what);
-    check(matches_started == 1 && frames == 13 && sounds == 1 && mode_after_match == 1 && notice_layouts == 1, line);
-}
-
-int main(void)
-{
-    trials_menus_never_whoosh();
-    quickmatch_menus_never_whoosh();
-    trial_match_start_whooshes_once(1, "1 Player Trials");
-    trial_match_start_whooshes_once(2, "2 Player Trials");
-    /* Quit Game on Main Menu requests the menu image whoosh without sliding the panel closed first. */
-    stand_on(MAIN, 0);
-    focused_row = MAIN_EXIT_ROW;
-    slides = 0;
-    quit_whoosh_requests = 0;
-    memset(play_mode_menu, 0, sizeof play_mode_menu);
-    g_playModeMenuState.gword = n64c_guest_word(play_mode_menu);
-    Frontend_ApplyModeChoice();
-    check(quit_whoosh_requests == 1 && slides == 0,
-          "Quit Game on Main Menu triggers the menu whoosh without closing the panel");
+int main(void) {
+    trees();
+    moves();
+    refusals();
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

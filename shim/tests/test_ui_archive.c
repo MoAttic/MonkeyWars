@@ -119,8 +119,6 @@ static int check_valid(void)
 {
     uint8_t a[TOTAL];
     Pack_UiArchive *d;
-    Pack_UiWidget *copy;
-    uint32_t count = 0;
     build(a);
     d = decode_exact(a, TOTAL);
     CHECK(d && g_live > 0);
@@ -139,12 +137,6 @@ static int check_valid(void)
         CHECK(w[1].type == 4 && w[1].next == &w[2] && w[1].tail[0] == 0x00010203 && w[1].tail[3] == 0);
         CHECK(w[2].type == 3 && w[2].tail[0] == 1 && w[1].scaleX == 1.0f);
     }
-    copy = pack_ui_screen_clone(d, 0, &count);
-    CHECK(copy && count == 3 && copy[0].child == &copy[1] && copy[1].next == &copy[2]);
-    copy[1].id = 99;
-    CHECK(d->screens[0].widgets[1].id == 2);
-    pack_ui_widgets_free(copy);
-    CHECK(!pack_ui_screen_clone(d, 2, &count));
     {
         /* the guest page: host order words, links as guest addresses, the type 4 text cache word cleared */
         uint8_t page[PAGE0];

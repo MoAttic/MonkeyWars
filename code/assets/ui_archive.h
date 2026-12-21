@@ -110,12 +110,6 @@ void pack_ui_archive_free(Pack_UiArchive *archive);
 /* The reason the last refused decode gave, for the loader's log. Valid until the next decode. */
 const char *pack_ui_archive_refusal(void);
 
-/* A fresh copy of one screen's widget tree (the tree a menu mutates while it is open): links point into the copy.
- * Returns NULL when the index is out of range, the screen has no widgets or the allocation fails. *count is the
- * number of records. Free with pack_ui_widgets_free. */
-Pack_UiWidget *pack_ui_screen_clone(const Pack_UiArchive *archive, uint32_t screen, uint32_t *count);
-void pack_ui_widgets_free(Pack_UiWidget *widgets);
-
 /* Native heap bytes the descriptor holds, for the boot telemetry. */
 size_t pack_ui_archive_bytes(const Pack_UiArchive *archive);
 

@@ -390,32 +390,6 @@ Pack_UiArchive *pack_ui_archive_decode(const uint8_t *data, size_t size)
     return a;
 }
 
-Pack_UiWidget *pack_ui_screen_clone(const Pack_UiArchive *a, uint32_t screen, uint32_t *count)
-{
-    const Pack_UiScreen *s;
-    Pack_UiWidget *copy;
-    if (!a || screen >= a->screenCount || !a->screens[screen].widgets) return NULL;
-    s = &a->screens[screen];
-    copy = alloc_array(s->widgetCount, sizeof *copy);
-    if (!copy) return NULL;
-    for (uint32_t i = 0; i < s->widgetCount; i++) {
-        const Pack_UiWidget *from = &s->widgets[i];
-        Pack_UiWidget *to = &copy[i];
-        *to = *from;
-#define REBASE(p) do { if (from->p) to->p = copy + (from->p - s->widgets); } while (0)
-        REBASE(parent);
-        REBASE(next);
-        REBASE(child);
-        REBASE(extra);
-        for (int k = 0; k < 4; k++) REBASE(link[k]);
-#undef REBASE
-    }
-    if (count) *count = s->widgetCount;
-    return copy;
-}
-
-void pack_ui_widgets_free(Pack_UiWidget *widgets) { free(widgets); }
-
 static void put_u16(uint8_t *p, uint16_t v) { memcpy(p, &v, sizeof v); }
 static void put_u32(uint8_t *p, uint32_t v) { memcpy(p, &v, sizeof v); }
 

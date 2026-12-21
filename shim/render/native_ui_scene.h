@@ -45,6 +45,10 @@ void n64c_native_ui_scene_clear(void);
  * frame emitted, or the scene's design size before one. False when no scene is up or its tree does not solve. */
 bool n64c_native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out);
 
+/* The same, with the pointer as fractions of the window (0 to 1 from its top left), for a caller that does not know the
+ * target's size in pixels. The scene takes the input at its full size even while it opens. */
+bool n64c_native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out);
+
 /* The id of the focused button or slider of the scene now up, 0 for none. */
 int n64c_native_ui_scene_focus(void);
 

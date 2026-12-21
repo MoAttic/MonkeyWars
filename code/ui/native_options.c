@@ -1249,83 +1249,76 @@ static int widest_mod_label(const OptText *text)
     return widest;
 }
 
-/* Build confirmation menus on the standard dark translucent scanline panel from archive page 4, as a compact standard
- * menu panel: the Main Menu's width unless the prompt or an answer needs more, and just tall enough for the prompt,
- * YES and NO with the standard padding, centred on the screen. */
+/* A confirmation is a declarative scene the host draws (render/native_ui_scene.h): a panel of the prompt, YES and NO, the
+ * Main Menu's width unless the prompt needs more and just tall enough, centred on the screen, opening on the cartridge's
+ * fade curve. The page keeps a bare root so the screen manager has a screen to hold, and nothing is copied from the
+ * archive. The answer comes from the scene's input: directions move the focus, A and a press answer, B backs out. */
+static size_t notice_skin(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity);
+extern s32 g_creditsTextDrawingEnabled; /* the game's text language, which keys the font cache the host text reads */
+static struct {
+    MwuiNode rows[3];
+    MwuiNode root;
+    char prompt[160];
+    MwuiTransition transition; /* the panel's open and close */
+    OptLive *live;             /* the confirmation whose scene is up, NULL for none */
+} s_confirm;
+
+static const char *confirm_text(void *user, const char *key)
+{
+    (void)user;
+    if (strcmp(key, "confirm.prompt") == 0) return s_confirm.prompt;
+    if (strcmp(key, "confirm.yes") == 0) return "YES";
+    if (strcmp(key, "confirm.no") == 0) return "NO";
+    return NULL;
+}
+
 static void build_confirm(const OptPage *page, OptLive *live)
 {
-    OptRoot *root = Node_ReadArchiveEntryCopy(k_main_look.archive_page);
-    const OptLook *look = resolve_look(page, &k_main_look);
-    OptNode *panel = need(page, root, look->panel, KIND_GROUP);
-    OptNode *button = need(page, root, look->button, KIND_ELEMENT);
-    OptNode *text_tpl = need(page, root, look->list_value, KIND_TEXT);
-    const size_t room = tree_size(page, text_tpl) + 2 * tree_size(page, button);
-    u8 *at = Cache_AllocateMemory((s32)room);
-    live->rows = at;
-
-    const char *const asked[] = {page->hooks->prompt, NULL};
-    static const char *const answers[] = {"YES", "NO", NULL};
-    const OptText *answer_tpl = caption_of(button);
-    int words = widest_label((const OptText *)(void *)text_tpl, asked);
-    if (answer_tpl) {
-        const int answer_w = widest_label(answer_tpl, answers);
-        if (answer_w > words) words = answer_w;
-    }
-    int panel_w = words + 2 * OPT_MARGIN > MAIN_PANEL_WIDTH ? words + 2 * OPT_MARGIN : MAIN_PANEL_WIDTH;
-    const int max_panel = options_panel_max_width(root->node.w);
-    if (panel_w > max_panel) panel_w = max_panel;
-    widen_node_tree(panel, panel->w, (s16)panel_w);
-    panel->x = (s16)options_panel_x(root->node.w, panel->w);
-    panel->offset_x = 0;
-    panel->h = 0; /* the layout below grows it to just fit the prompt and the answers */
-
-    OptText *prompt = (OptText *)(void *)copy_tree(page, text_tpl, NULL, &at);
-    prompt->node.id = -1;
-    prompt->node.flags |= NODE_VISIBLE;
-    prompt->node.offset_x = 0;
-    prompt->node.x = 0;
-    prompt->node.w = panel->w;
-    set_button_caption(prompt, page->hooks->prompt, panel->w);
-
-    OptElement *yes = (OptElement *)(void *)copy_tree(page, button, NULL, &at);
-    widen_node_tree(&yes->node, yes->node.w, panel->w);
-    yes->node.id = CONFIRM_YES;
-    yes->node.offset_x = 0;
-    yes->node.x = (s16)((panel->w - yes->node.w) / 2);
-    yes->node.flags |= NODE_VISIBLE | NODE_LINKED;
-    yes->linked_id = 0;
-    yes->links[2] = yes->links[3] = opt_node_set(NULL);
-    set_button_caption(caption_of(&yes->node), "YES", yes->node.w);
-
-    OptElement *no = (OptElement *)(void *)copy_tree(page, button, NULL, &at);
-    widen_node_tree(&no->node, no->node.w, panel->w);
-    no->node.id = CONFIRM_NO;
-    no->node.offset_x = 0;
-    no->node.x = (s16)((panel->w - no->node.w) / 2);
-    no->node.flags |= NODE_VISIBLE | NODE_LINKED;
-    no->linked_id = 0;
-    no->links[2] = no->links[3] = opt_node_set(NULL);
-    set_button_caption(caption_of(&no->node), "NO", no->node.w);
-
-    yes->links[0] = yes->links[1] = opt_node_set(&no->node);
-    no->links[0] = no->links[1] = opt_node_set(&yes->node);
-
-    put_last(panel, &prompt->node);
-    put_last(panel, &yes->node);
-    put_last(panel, &no->node);
-
-    for (int i = 0; i < OPT_ROWS && look->own_rows[i]; i++)
-        take_out(need(page, root, look->own_rows[i], KIND_ELEMENT));
-    take_out(need(page, root, look->back, KIND_ELEMENT));
-
-    if (live->compact) root->node.flags |= NODE_OVERLAY;
-    OptNode *pattern = need(page, root, look->flicker, KIND_GROUP);
-    if (live->compact) pattern->alpha = (u8)look->flicker_alpha;
-    OptNode *layout[3] = {&prompt->node, &yes->node, &no->node};
-    options_layout_rows_bg(panel, pattern, live->stripes, layout, 3, look->fade_item);
-    root->focus = opt_node_set(&no->node);
+    OptRoot *root = Cache_AllocateMemory((s32)sizeof *root);
+    memset(root, 0, sizeof *root);
+    root->node.kind = KIND_ROOT;
     root->node.id = (s16)page->id;
+    root->node.flags = NODE_VISIBLE;
+    root->node.w = DESIGN_MENU_W;
+    root->node.h = DESIGN_MENU_H;
+    if (live->compact) root->node.flags |= NODE_OVERLAY;
     live->root = root;
+    live->rows = NULL;
+    snprintf(s_confirm.prompt, sizeof s_confirm.prompt, "%s", page->hooks->prompt);
+    s_confirm.rows[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "confirm.prompt"};
+    s_confirm.rows[1] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONFIRM_YES, .text_key = "confirm.yes"};
+    s_confirm.rows[2] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONFIRM_NO, .text_key = "confirm.no"};
+    s_confirm.root = (MwuiNode){.kind = MWUI_PANEL, .id = page->id, .skin = MWUI_SKIN_PANEL,
+                                .min_w = MAIN_PANEL_WIDTH, .children = s_confirm.rows, .child_count = 3};
+}
+
+/* The confirmation's scene goes up when the page is created: the panel starts opening and plays the open sound, and the
+ * focus starts on NO. */
+static void confirm_raise(OptLive *live)
+{
+    mwui_transition_init(&s_confirm.transition);
+    const int started = mwui_transition_open(&s_confirm.transition);
+    const N64cUiScene scene = {.root = &s_confirm.root,
+                               .theme = mwui_theme_shared(),
+                               .design_w = DESIGN_MENU_W,
+                               .design_h = DESIGN_MENU_H,
+                               .language = (int)g_creditsTextDrawingEnabled,
+                               .focus_id = CONFIRM_NO,
+                               .animated = true,
+                               .open_x = s_confirm.transition.x,
+                               .open_y = s_confirm.transition.y,
+                               .skin_pixels = notice_skin,
+                               .text = confirm_text};
+    if (!n64c_native_ui_scene_set(&scene)) NativeOptions_Stop("the engine refused the confirmation scene");
+    s_confirm.live = live;
+    if (started & MWUI_EVENT_OPEN_SOUND) SoundElement_PlayFlatSound(MWUI_SOUND_OPEN);
+}
+
+static void confirm_lower(OptLive *live)
+{
+    if (s_confirm.live != live) return;
+    n64c_native_ui_scene_clear();
+    s_confirm.live = NULL;
 }
 
 /* The one child of the given kind under root. A page of another shape is a refusal. */
@@ -3080,14 +3073,10 @@ static s32 page_create(const OptPage *page, OptLive *live)
     live->closing = 0;
     live->unseen = 0;
     if (!look) {
-        const OptLook *confirm_look = resolve_look(page, &k_main_look);
-        /* A question opens as every page does, with the panel's fade (its opening animation and opening sound), and it
-         * closes with that fade too (confirm_frame): one opening and one closing sound each, and never a panel that
+        /* A question opens as every page does, with the panel's fade curve (its opening animation and opening sound), and
+         * it closes with that curve too (confirm_frame): one opening and one closing sound each, and never a panel that
          * pops on or off with none. */
-        live->fade = SmpFade_CreateFadeWidget(confirm_look->panel, confirm_look->fade_item);
-        SmpButton_WrapButtonWidget(CONFIRM_YES);
-        SmpButton_WrapButtonWidget(CONFIRM_NO);
-        SmpFlicker_CreateFlickerWidget(confirm_look->flicker, confirm_look->flicker_alpha);
+        confirm_raise(live);
         return 0;
     }
     memset(live->sliders, 0, sizeof live->sliders);
@@ -3379,7 +3368,10 @@ static int page_settling(const OptPage *page, OptLive *live)
 /* A confirmation that was answered closes its fade, then gives its answer and returns to the screen before it. */
 static s32 confirm_frame(const OptPage *page, OptLive *live)
 {
-    if (!live->closing || (live->fade && SmpSlider_GetTransitionMode(live->fade) != FADE_CLOSED)) return 0;
+    if (s_confirm.live != live) return 0;
+    mwui_transition_step(&s_confirm.transition); /* one menu tick of the panel's open or close */
+    n64c_native_ui_scene_set_open(s_confirm.transition.x, s_confirm.transition.y);
+    if (!live->closing || s_confirm.transition.state != MWUI_CLOSED) return 0;
     const int answer = live->confirm_answer;
     live->closing = 0;
     MarkMenuEventHandled();
@@ -3395,7 +3387,51 @@ static void confirm_close(OptLive *live, int answer)
     if (live->closing) return;
     live->confirm_answer = answer;
     live->closing = 1;
-    if (live->fade) SmpSlider_SetTransitionMode(live->fade, FADE_CLOSING);
+    if (s_confirm.live == live && (mwui_transition_close(&s_confirm.transition) & MWUI_EVENT_CLOSE_SOUND))
+        SoundElement_PlayFlatSound(MWUI_SOUND_CLOSE);
+}
+
+/* The confirmation's own input: a direction moves the focus between YES and NO and ticks, a press or A answers. */
+static void confirm_input(OptLive *live, MwuiInput input, float x, float y)
+{
+    MwuiAction action;
+    if (s_confirm.live != live || live->closing) return;
+    if (!n64c_native_ui_scene_input(input, x, y, &action)) return;
+    if (action.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
+    if (action.kind == MWUI_ACT_ACTIVATE) confirm_close(live, action.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
+    if (action.kind == MWUI_ACT_BACK) confirm_close(live, CONFIRM_ANSWER_BACK);
+}
+
+/* The pointer over a confirmation, as the game hands it to MENU.c: the page's host scene takes it whole while one is up.
+ * Returns 1 when it took the event. (x, y) are fractions of the menu page, which the game page's rectangle puts into
+ * the window. */
+int NativeOptions_HostPointer(float x, float y, int action)
+{
+    OptLive *live = s_confirm.live;
+    if (!live || live->uses <= 0) return 0;
+    const MenuRect page = menu_pointer_rect(POINTER_GAME);
+    const float wx = page.width > 0.0f ? page.x + x * page.width : x;
+    const float wy = page.height > 0.0f ? page.y + y * page.height : y;
+    MwuiInput input;
+    switch (action) {
+    case POINTER_HOVER: input = MWUI_IN_POINTER_MOVE; break;
+    case N64C_POINTER_CONFIRM: input = MWUI_IN_POINTER_PRESS; break;
+    case POINTER_BACK: input = MWUI_IN_BACK; break;
+    case N64C_POINTER_WHEEL_UP:
+    case N64C_POINTER_STEP_UP: input = MWUI_IN_UP; break;
+    case POINTER_WHEEL_DOWN:
+    case POINTER_STEP_DOWN: input = MWUI_IN_DOWN; break;
+    case N64C_POINTER_STEP_LEFT: input = MWUI_IN_LEFT; break;
+    case POINTER_STEP_RIGHT: input = MWUI_IN_RIGHT; break;
+    default: return 1; /* a press, drag or release of a slider: a confirmation has none */
+    }
+    MwuiAction taken;
+    if (!live->closing && n64c_native_ui_scene_input_at(input, wx, wy, &taken)) {
+        if (taken.kind == MWUI_ACT_FOCUS) SoundElement_PlayFlatSound(3700);
+        if (taken.kind == MWUI_ACT_ACTIVATE) confirm_close(live, taken.id == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
+        if (taken.kind == MWUI_ACT_BACK) confirm_close(live, CONFIRM_ANSWER_BACK);
+    }
+    return 1;
 }
 
 /* The frame event (Frontend_UpdateOptionsPageExit): when the closing fade has ended, go where A or B said. The
@@ -3480,7 +3516,7 @@ static s32 page_accept(const OptPage *page, OptLive *live)
     int i;
     MarkMenuEventHandled();
     if (!live->look) {
-        confirm_close(live, Menu_GetFocusedElementId() == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
+        confirm_close(live, n64c_native_ui_scene_focus() == CONFIRM_YES ? CONFIRM_ANSWER_YES : CONFIRM_ANSWER_NO);
         return 0;
     }
     if (Menu_GetFocusedElementId() == SECTION_ROW && live->sections.spec) {
@@ -3554,6 +3590,7 @@ static s32 page_back(const OptPage *page, OptLive *live)
 static s32 page_destroy(const OptPage *page, OptLive *live)
 {
     if (page->hooks && page->hooks->destroy) page->hooks->destroy(live);
+    confirm_lower(live);
     live->fade = NULL;
     memset(live->sliders, 0, sizeof live->sliders);
     live->closing = 0;
@@ -3706,6 +3743,12 @@ static s32 page_dispatch(void *actor, s32 event, s32 a, s32 b, s32 c)
     if (!page) return 0;
     live = &s_live[page - k_pages];
     if (event >= EVENT_UP && event <= EVENT_RIGHT) {
+        if (!live->look) {
+            /* A confirmation's focus is its scene's: a press moves it. */
+            if (b) confirm_input(live, event == EVENT_UP ? MWUI_IN_UP : event == EVENT_DOWN ? MWUI_IN_DOWN
+                                       : event == EVENT_LEFT ? MWUI_IN_LEFT : MWUI_IN_RIGHT, 0.0f, 0.0f);
+            return 0;
+        }
         if (turn_section(live, event, b)) return 0;
         if (page->hooks && page->hooks->direction) page->hooks->direction(live, event, b);
         return 0;
@@ -3903,6 +3946,7 @@ void NativeOptions_ReleasePage(s32 id)
         Cache_FreeMemory(live->sections.archive);
         live->sections = (OptSections){0};
     }
+    confirm_lower(live);
     Cache_FreeMemory(live->root);
     if (live->rows) Cache_FreeMemory(live->rows);
     live->root = NULL;

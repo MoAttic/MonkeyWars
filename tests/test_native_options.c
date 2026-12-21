@@ -876,12 +876,12 @@ static void close_page(s32 page)
     NativeOptions_ReleasePage(page);
 }
 static void frame(void) { send(owner, NativeOptions_PageData(owner), EVENT_FRAME); }
-/* A confirmation takes its answer by closing its fade first: the answer and the return come once the fade has closed. */
+/* A confirmation takes its answer by closing its panel first: the answer and the return come once the panel has closed,
+ * after the seven ticks of the cartridge's closing curve and with its close sound. */
 static void confirm_closes(void)
 {
-    check(fade.mode == FADE_CLOSING, "a confirmation closes its fade before it answers");
-    fade.mode = FADE_CLOSED;
-    frame();
+    check(s_confirm.transition.state == MWUI_CLOSING, "a confirmation closes its panel before it answers");
+    for (int tick = 0; tick < MWUI_CLOSE_TICKS; tick++) frame();
 }
 /* A row by id: the element, or the game's button wrapper that holds it, which carries the row's links. */
 static OptElement *row_node(int id)
@@ -2781,7 +2781,31 @@ static void binding_input(int row, int event)
 {
     s32 (*dispatch)(void *, s32, s32, s32, s32) = (s32 (*)(void *, s32, s32, s32, s32))(size_t)NativeOptions_PageDispatcher(owner);
     focused = (s16)row;
+    if ((row == CONFIRM_YES || row == CONFIRM_NO) && n64c_native_ui_scene_active()) {
+        /* A confirmation's focus is its scene's: move it to the row the way the pad would. */
+        MwuiAction moved;
+        for (int guard = 0; n64c_native_ui_scene_focus() != row && guard < 3; ++guard)
+            n64c_native_ui_scene_input(row == CONFIRM_YES ? MWUI_IN_UP : MWUI_IN_DOWN, 0.0f, 0.0f, &moved);
+    }
     dispatch(NativeOptions_PageData(owner), event, 0, 1, 0);
+}
+
+/* The pointer on a confirmation's button: moved over it along the middle of the window until the scene focuses it, then
+ * pressed, as MENU.c hands the pointer to the page. */
+static void confirm_pointer(int row)
+{
+    MwuiAction moved;
+    if (n64c_native_ui_scene_focus() == row) /* start from the other button so a hover has a move to make */
+        n64c_native_ui_scene_input(row == CONFIRM_YES ? MWUI_IN_DOWN : MWUI_IN_UP, 0.0f, 0.0f, &moved);
+    for (int step = 1; step < 100; ++step) {
+        const float y = (float)step / 100.0f;
+        NativeOptions_HostPointer(0.5f, y, POINTER_HOVER);
+        if (n64c_native_ui_scene_focus() == row) {
+            check(NativeOptions_HostPointer(0.5f, y, N64C_POINTER_CONFIRM) == 1, "the confirmation takes the press");
+            return;
+        }
+    }
+    check(0, "the pointer finds the confirmation's button");
 }
 
 #include "binding_menu/test_binding_action_names.h"
@@ -3188,7 +3212,7 @@ static void binding_single_device_tests(void)
         stack_is(3, OPT_PAGE_CONTROL_SETTINGS, page, OPT_PAGE_BINDINGS_RESET, 0);
         open_page(OPT_PAGE_BINDINGS_RESET);
         if (mouse) {
-            binding_pointer(N64C_POINTER_CONFIRM, CONFIRM_YES);
+            confirm_pointer(CONFIRM_YES);
         } else {
             binding_input(CONFIRM_YES, EVENT_ACCEPT); /* Left from the NO it opens on, then Enter or A */
         }
@@ -3460,7 +3484,7 @@ static void binding_tests(void)
     check(switch_opened == OPT_PAGE_BINDINGS_RESET, "reset has a confirmation");
     stack_is(3, OPT_PAGE_CONTROL_SETTINGS, page, OPT_PAGE_BINDINGS_RESET, 0);
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "confirmation defaults to No");
+    check(n64c_native_ui_scene_focus() == CONFIRM_NO, "confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
     confirm_closes();
     check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, "kbm"),
@@ -3484,7 +3508,7 @@ static void binding_tests(void)
     check(switch_opened == OPT_PAGE_BINDINGS_RESET, "gamepad RESET DEFAULTS opens confirmation");
     stack_is(3, OPT_PAGE_CONTROL_SETTINGS, page, OPT_PAGE_BINDINGS_RESET, 0);
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO, "gamepad reset confirmation defaults to No");
+    check(n64c_native_ui_scene_focus() == CONFIRM_NO, "gamepad reset confirmation defaults to No");
     binding_input(CONFIRM_YES, EVENT_ACCEPT);
     confirm_closes();
     check(controls.edit.kind == CONTROL_RESET && !strcmp(controls.edit.scheme, "pad:p2:1"),
@@ -6040,7 +6064,7 @@ static void german_archive_without_blood_row_test(void)
         check(on_page(OPT_ROW_ID) != NULL, "Video menu (with slider) builds on DE and EU-X archive page 4");
         close_page(OPT_PAGE_VIDEO);
         open_page(OPT_PAGE_BINDINGS_RESET);
-        check(on_page(CONFIRM_YES) != NULL, "Confirm page builds on DE and EU-X archive page 4");
+        check(n64c_native_ui_scene_active() && s_confirm.live != NULL, "Confirm page raises its scene on every cart");
         close_page(OPT_PAGE_BINDINGS_RESET);
     }
     archive_page4_variant = 0;
@@ -6820,8 +6844,9 @@ static void options_submenu_transition_tests(void)
     fade.mode = 3; /* FADE_OPEN */
     stack_is(3, 1, GAME_PAGE_TAB_OPTIONS, OPT_PAGE_CONTROL, 0);
     open_page(OPT_PAGE_BINDINGS_RESET);
-    check(flicker_group == 79, "compact confirm dialog keeps scanline flicker");
+    check(n64c_native_ui_scene_active() && fade.mode == 3, "compact confirm dialog is a host scene and leaves the parent's fade alone");
     close_page(OPT_PAGE_BINDINGS_RESET);
+    check(!n64c_native_ui_scene_active(), "closing the confirm dialog takes its scene down");
     check((ctrl_root->node.flags & NODE_VISIBLE) && fade.mode == 3,
           "closing a confirm modal over an open parent does not re-trigger FADE_OPENING");
     close_page(OPT_PAGE_CONTROL);
@@ -7156,10 +7181,10 @@ static void apply_changes_sfx_tests(void)
         const OptLive *ask = &s_live[page_of(OPT_PAGE_APPLY_CHANGES) - k_pages];
         sfx_count = 0;
         open_page(OPT_PAGE_APPLY_CHANGES);
-        check(sfx_count == 1 && sfx_trace[0] == 3703 && ask->fade == &fade,
-              "APPLY CHANGES? opens with its fade and the one opening sound of every page");
-        check(fade_frame == k_main_look.panel && fade_item == k_main_look.fade_item,
-              "its fade animates the panel the prompt and the answers sit on");
+        check(sfx_count == 1 && sfx_trace[0] == 3703 && s_confirm.live == ask,
+              "APPLY CHANGES? opens with its panel and the one opening sound of every page");
+        check(n64c_native_ui_scene_active() && s_confirm.transition.state == MWUI_OPENING,
+              "its panel opens on the cartridge's curve");
         check(ask->hidden_parent != NULL && ask->hidden_owner == asker && !(ask->hidden_parent->flags & NODE_VISIBLE),
               "it hides the panel of the page that asked");
         close_page(OPT_PAGE_SOUND);
@@ -7168,19 +7193,20 @@ static void apply_changes_sfx_tests(void)
 
         owner = OPT_PAGE_APPLY_CHANGES;
         stack_is(4, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, OPT_PAGE_APPLY_CHANGES);
+        for (int tick = 0; tick < MWUI_OPEN_TICKS; tick++) frame(); /* the panel opens fully on the seven ticks of the curve */
+        check(s_confirm.transition.state == MWUI_OPEN, "seven frames open the confirmation panel");
         sfx_count = 0;
         returns = 0;
         binding_input(row, event);
-        check(fade.mode == FADE_CLOSING && sfx_count == 1 && sfx_trace[0] == 3702 && returns == 0,
-              "the answer starts the closing fade with its one closing sound and returns nothing yet");
+        check(s_confirm.transition.state == MWUI_CLOSING && sfx_count == 1 && sfx_trace[0] == 3702 && returns == 0,
+              "the answer starts the closing curve with its one closing sound and returns nothing yet");
         binding_input(row, event);
         binding_input(CONFIRM_YES, EVENT_ACCEPT);
         binding_input(CONFIRM_NO, EVENT_BACK);
         frame();
-        check(sfx_count == 1 && returns == 0, "a press while it closes is ignored and it waits for the fade");
-        fade.mode = FADE_CLOSED;
-        frame();
-        check(returns == 1 && sfx_count == 1, "it returns once the fade has closed, with no other sound");
+        check(sfx_count == 1 && returns == 0, "a press while it closes is ignored and it waits for the curve");
+        for (int tick = 1; tick < MWUI_CLOSE_TICKS; tick++) frame();
+        check(returns == 1 && sfx_count == 1, "it returns once the curve has closed, with no other sound");
         close_page(OPT_PAGE_APPLY_CHANGES);
 
         stack_is(3, 3, OPT_PAGE_ROOT, OPT_PAGE_SOUND, 0);
@@ -7252,31 +7278,17 @@ static void apply_changes_tests(void)
         stack_is(4, 3, OPT_PAGE_ROOT, page, OPT_PAGE_APPLY_CHANGES);
         open_page(OPT_PAGE_APPLY_CHANGES);
         {
-            OptNode *cpanel = on_page(k_main_look.panel);
-            OptText *prompt = NULL;
-            for (OptNode *c = cpanel ? cpanel->child : NULL; c; c = c->next)
-                if (c->kind == KIND_TEXT) prompt = (OptText *)(void *)c;
-            check(prompt && prompt->text && !strcmp((const char *)prompt->text, "APPLY CHANGES?") &&
-                      caption_is(CONFIRM_YES, "YES", cpanel->w, ALIGN_CENTRE) &&
-                      caption_is(CONFIRM_NO, "NO", cpanel->w, ALIGN_CENTRE) &&
-                      ((OptRoot *)NativeOptions_PageData(owner))->focus->id == CONFIRM_NO &&
-                      flicker_group == k_main_look.flicker,
-                  "APPLY CHANGES? is the standard confirmation panel with YES and NO, focused on NO");
-            /* A compact standard menu panel: the Main Menu's width unless the prompt needs more, and just tall enough
-             * for the prompt, YES and NO with the standard padding, centred on the screen. */
-            const int words = Node_MeasureTextPrefix(prompt->font, (u8 *)"APPLY CHANGES?", 14) + 2 + 2 * OPT_MARGIN;
-            const int fit_h = (3 * 12 + 2 * OPT_ROW_GAP + 2 * OPT_PANEL_PADDING + OPT_STRIPE_HEIGHT - 1) /
-                              OPT_STRIPE_HEIGHT * OPT_STRIPE_HEIGHT;
-            const OptRoot *croot = NativeOptions_PageData(owner);
-            if (cpanel->w != (words > MAIN_PANEL_WIDTH ? words : MAIN_PANEL_WIDTH) || cpanel->h != fit_h ||
-                cpanel->x != (croot->node.w - cpanel->w) / 2 || cpanel->y != (cpanel->parent->h - cpanel->h) / 2 ||
-                prompt->node.w != cpanel->w)
-                printf("FAIL APPLY CHANGES? panel x=%d y=%d w=%d h=%d (want w=%d h=%d)\n", cpanel->x, cpanel->y,
-                       cpanel->w, cpanel->h, words > MAIN_PANEL_WIDTH ? words : MAIN_PANEL_WIDTH, fit_h);
-            check(cpanel->w == (words > MAIN_PANEL_WIDTH ? words : MAIN_PANEL_WIDTH) && cpanel->h == fit_h &&
-                      cpanel->x == (croot->node.w - cpanel->w) / 2 &&
-                      cpanel->y == (cpanel->parent->h - cpanel->h) / 2 && prompt->node.w == cpanel->w,
-                  "APPLY CHANGES? is a compact panel fitted to its prompt, YES and NO");
+            /* The question is a host scene: a panel of the prompt, YES and NO at the Main Menu's width, focused on NO,
+             * opening on the cartridge's curve with its sound, and no guest node of its own to draw. */
+            check(s_confirm.live != NULL && !strcmp(confirm_text(NULL, "confirm.prompt"), "APPLY CHANGES?") &&
+                      !strcmp(confirm_text(NULL, "confirm.yes"), "YES") && !strcmp(confirm_text(NULL, "confirm.no"), "NO") &&
+                      confirm_text(NULL, "other") == NULL && n64c_native_ui_scene_focus() == CONFIRM_NO,
+                  "APPLY CHANGES? is the host confirmation panel with YES and NO, focused on NO");
+            check(s_confirm.root.kind == MWUI_PANEL && s_confirm.root.min_w == MAIN_PANEL_WIDTH &&
+                      s_confirm.root.child_count == 3 && s_confirm.rows[1].id == CONFIRM_YES &&
+                      s_confirm.rows[2].id == CONFIRM_NO && s_confirm.transition.state == MWUI_OPENING,
+                  "APPLY CHANGES? is a Main Menu wide panel of the prompt, YES and NO that is opening");
+            check(!on_page(k_main_look.panel) && !on_page(CONFIRM_YES), "the question has no guest nodes of its own");
         }
         close_page(OPT_PAGE_APPLY_CHANGES);
         apply_changes_answer(page, CONFIRM_YES, EVENT_BACK);

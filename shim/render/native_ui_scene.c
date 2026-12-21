@@ -15,13 +15,13 @@ static float g_target_w, g_target_h; /* the target of the last emit, which the i
 /* Solves the scene for a target: centred at the one scale that fits its design size, at the open fractions an animated
  * scene has. Answers 1 for a solved tree, 0 for an animated scene with no extent and -1 for a tree that does not solve. */
 static int solve_scene(const N64cUiScene *scene, float target_w, float target_h, MwuiBox *boxes, int *count,
-                       float *scale_out, bool *words_up) {
+                       float *scale_out, bool *words_up, bool at_full_size) {
     const float scale = fminf(target_w / scene->design_w, target_h / scene->design_h);
     float w, h;
     if (!mwui_measure(scene->root, scene->theme, scale, &w, &h))
         return -1;
     *words_up = true;
-    if (scene->animated) {
+    if (scene->animated && !at_full_size) {
         if (!(scene->open_x > 0.0f) || !(scene->open_y > 0.0f))
             return 0;
         w *= scene->open_x;
@@ -60,6 +60,13 @@ void n64c_native_ui_scene_clear(void) {
     pthread_mutex_unlock(&g_lock);
 }
 
+bool n64c_native_ui_scene_input_at(MwuiInput input, float window_x, float window_y, MwuiAction *out) {
+    pthread_mutex_lock(&g_lock);
+    const float x = window_x * g_target_w, y = window_y * g_target_h;
+    pthread_mutex_unlock(&g_lock);
+    return n64c_native_ui_scene_input(input, x, y, out);
+}
+
 bool n64c_native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *out) {
     MwuiAction none = {MWUI_ACT_NONE, 0, 0};
     if (out)
@@ -69,7 +76,8 @@ bool n64c_native_ui_scene_input(MwuiInput input, float x, float y, MwuiAction *o
     int n = 0;
     float scale = 0.0f;
     bool words_up = true;
-    const bool ok = g_have && solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up) == 1;
+    /* An input meets the tree at its full size: a panel still opening takes a press as one that stands does. */
+    const bool ok = g_have && solve_scene(&g_scene, g_target_w, g_target_h, boxes, &n, &scale, &words_up, true) == 1;
     if (ok) {
         if (g_nav.focus == 0)
             mwui_nav_init(&g_nav, boxes, n);
@@ -199,7 +207,7 @@ bool n64c_native_ui_scene_emit(N64cUiSceneDraw *draw, float target_w, float targ
     int n = 0;
     float scale = 0.0f;
     bool words_up = true;
-    const int solved = solve_scene(&scene, target_w, target_h, boxes, &n, &scale, &words_up);
+    const int solved = solve_scene(&scene, target_w, target_h, boxes, &n, &scale, &words_up, false);
     if (solved < 0)
         return false;
     if (solved == 0)

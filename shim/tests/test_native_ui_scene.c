@@ -301,8 +301,16 @@ static void scene(void) {
     hidden.open_x = 0.0f;
     hidden.open_y = 0.05f;
     n64c_native_ui_scene_set(&hidden);
-    check(!n64c_native_ui_scene_input(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_NONE,
-          "a panel with no extent takes no input");
+    check(n64c_native_ui_scene_input(MWUI_IN_ACCEPT, 0, 0, &action) && action.kind == MWUI_ACT_ACTIVATE && action.id == 986,
+          "a panel still opening takes input as one at full size does");
+    /* The pointer as window fractions: the middle of the first button, found by a press at fractions that hit it. */
+    n64c_native_ui_scene_set(&ask);
+    bool pressed = false;
+    for (int step = 1; step < 100 && !pressed; ++step)
+        pressed = n64c_native_ui_scene_input_at(MWUI_IN_POINTER_PRESS, 0.5f, (float)step / 100.0f, &action) &&
+                  action.kind == MWUI_ACT_ACTIVATE;
+    check(pressed && (action.id == 986 || action.id == 987), "a press at window fractions finds a button down the middle");
+    n64c_native_ui_scene_input_at(MWUI_IN_POINTER_MOVE, 0.5f, 0.5f, NULL); /* a missing output is allowed */
     n64c_native_ui_scene_clear();
     t = fresh();
     check(n64c_native_ui_scene_emit(draw, 320, 240, take, &t, &skipped) && t.draws == 0 && !n64c_native_ui_scene_active(),

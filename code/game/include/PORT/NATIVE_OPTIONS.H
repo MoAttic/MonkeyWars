@@ -90,6 +90,9 @@ void NativeOptions_QuitGame(void);
  * that open and is a no-op when no notice is up. On confirm, Screen 25 stays visible and whooshes away directly via the
  * canonical menu image transition without closing the panel first. Release takes the host scene down when Screen 25's
  * archive buffer is released. */
+/* The pointer over a host drawn confirmation (an APPLY CHANGES? or reset question): x and y are fractions of the menu page
+ * and action is the menu pointer's action. Returns 1 when a confirmation scene took the event, 0 when none is up. */
+int NativeOptions_HostPointer(float x, float y, int action);
 void NativeOptions_LayoutRumbleNotice(void *screen);
 void NativeOptions_StepRumbleNotice(void);
 void NativeOptions_ReleaseRumbleNotice(void);

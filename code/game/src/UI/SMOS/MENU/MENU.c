@@ -734,7 +734,9 @@ void Menu_DrawScreenStack(void) {
 
     index = g_screenManager->lowIndex;
     MenuPointerTarget target = update_pointer_target();
-    const s32 pointerReady = target.root && target.index >= index && menu_pointer_take(&menuPointer);
+    s32 pointerReady = target.root && target.index >= index && menu_pointer_take(&menuPointer);
+    /* A host drawn confirmation has no guest nodes to hit: its scene takes the pointer whole. */
+    if (pointerReady && NativeOptions_HostPointer(menuPointer.x, menuPointer.y, (s32)menuPointer.action)) pointerReady = 0;
     if (pointerReady) {
         int width, height;
         /* The menu manager cached its clip size before the frontend selected this video mode. */

@@ -4,6 +4,7 @@
 #   rw_framequeue  code/renderer/r_framequeue.c: immutable frame packets between the simulation and present
 #   rw_sthread     code/audio/s_thread.c: the lock-free command ring and the OS audio thread
 #   rw_simloop     code/qcommon/com_simloop.c and com_threads.c: the fixed tick coordinator and the thread layout
+#   rw_imagecache  code/renderer/r_imagecache.c: async image decoding on the worker pool
 # rage_threading_libraries(<sdl target>) defines them once. Both the native build and the game build call it after
 # rw_common and rw_renderer exist.
 include_guard(GLOBAL)
@@ -32,4 +33,8 @@ function(rage_threading_libraries sdl_target)
         "${PROJECT_SOURCE_DIR}/code/qcommon/com_threads.c")
     target_link_libraries(rw_simloop PUBLIC rw_common rw_framequeue)
     rw_warnings(rw_simloop)
+
+    add_library(rw_imagecache STATIC "${PROJECT_SOURCE_DIR}/code/renderer/r_imagecache.c")
+    target_link_libraries(rw_imagecache PUBLIC rw_thread)
+    rw_warnings(rw_imagecache)
 endfunction()

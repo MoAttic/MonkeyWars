@@ -15,6 +15,11 @@ foreach(module framequeue framequeue_stress)
     add_test(NAME ${module} COMMAND test_${module})
 endforeach()
 set_tests_properties(framequeue_stress PROPERTIES TIMEOUT 120)
+# Async image decoding on the worker pool, as the PNG texture packs load.
+add_executable(test_imagecache test_imagecache.c)
+target_link_libraries(test_imagecache PRIVATE rw_imagecache)
+rw_warnings(test_imagecache)
+add_test(NAME imagecache COMMAND test_imagecache)
 # Missing displays fail this separate device target; they never silently skip it.
 add_executable(test_gpu test_gpu.c)
 target_link_libraries(test_gpu PRIVATE rw_renderer rw_platform)

@@ -22,6 +22,8 @@
 #include "com_config.h"
 #include "qcommon/com_fs.h"
 #include "qcommon/com_sha256.h"
+#include "qcommon/com_threads.h"
+#include "renderer/r_imagecache.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_public.h"
 #include "../../code/input/in_input.h"
@@ -50,6 +52,7 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -638,22 +641,56 @@ static void publish_languages(const InstI18nLocale *locale)
     languages_set(codes,names,count);
 }
 
-/* The world textures the installer wrote as PNG files, which the native material capture looks a texture up in. */
+/* The world textures the installer wrote as PNG files, which the native material capture looks a texture up in. The
+ * PNG reads and inflates run on the shared worker pool (R_ImageCache): a texture the capture asks for the first time
+ * answers not yet, its material keeps the display list for that frame, and a later frame takes the decoded picture.
+ * With com_workerThreads 0 the decode runs inside the ask, as it always did. */
 static InstTexturePack *world_textures;
+static R_ImageCache *world_images;
+
+/* A lookup as the decode job carries it: the info bytes, whether a palette came, the two lengths, then the bytes. */
+typedef struct {
+    uint8_t info[4];
+    uint8_t has_palette;
+    uint64_t frame_size, palette_size;
+} WorldTextureAsk;
+
+static bool world_texture_decode(void *context,const unsigned char *input,size_t size,R_DecodedImage *out)
+{
+    WorldTextureAsk ask;
+    if (size<sizeof ask) return false;
+    memcpy(&ask,input,sizeof ask);
+    if (ask.frame_size>size-sizeof ask || ask.palette_size!=size-sizeof ask-ask.frame_size) return false;
+    const uint8_t *frame=input+sizeof ask,*palette=frame+ask.frame_size;
+    const uint8_t *colours=ask.has_palette ? palette : NULL;
+    InstWorldImage image;
+    if (inst_texture_pack_image(context,ask.info,frame,(size_t)ask.frame_size,colours,(size_t)ask.palette_size,&image)) {
+        static _Atomic unsigned misses; /* decodes run on the workers */
+        if (atomic_fetch_add(&misses,1u)<8) /* the first textures with no PNG, with the keys they were looked up by */
+            fprintf(stderr,"world-textures: no picture for format %u log2 %ux%u, frame %zu bytes key %016llx, "
+                    "palette %zu bytes key %016llx\n",ask.info[0],ask.info[2],ask.info[3],(size_t)ask.frame_size,
+                    (unsigned long long)inst_world_frame_key(ask.info,frame,(size_t)ask.frame_size),
+                    colours ? (size_t)ask.palette_size : 0,
+                    colours ? (unsigned long long)inst_world_palette_key(colours,(size_t)ask.palette_size) : 0ull);
+        return false;
+    }
+    *out=(R_DecodedImage){image.width,image.height,image.rgba};
+    return true;
+}
 
 static bool world_texture_lookup(void *user,const uint8_t info[4],const uint8_t *frame,size_t frame_size,
                                  const uint8_t *palette,size_t palette_size,uint32_t *width,uint32_t *height,uint8_t **rgba)
 {
-    InstWorldImage image;
-    if (inst_texture_pack_image(user,info,frame,frame_size,palette,palette_size,&image)) {
-        static unsigned misses;
-        if (++misses<=8) /* the first textures with no PNG, with the keys they were looked up by */
-            fprintf(stderr,"world-textures: no picture for format %u log2 %ux%u, frame %zu bytes key %016llx, "
-                    "palette %zu bytes key %016llx\n",info[0],info[2],info[3],frame_size,
-                    (unsigned long long)inst_world_frame_key(info,frame,frame_size),palette ? palette_size : 0,
-                    palette ? (unsigned long long)inst_world_palette_key(palette,palette_size) : 0ull);
-        return false;
-    }
+    (void)user;
+    WorldTextureAsk ask;
+    memset(&ask,0,sizeof ask);
+    memcpy(ask.info,info,sizeof ask.info);
+    ask.has_palette=palette!=NULL;
+    ask.frame_size=frame_size;
+    ask.palette_size=palette ? palette_size : 0;
+    const R_ImagePart parts[3]={{&ask,sizeof ask},{frame,frame_size},{palette,(size_t)ask.palette_size}};
+    R_DecodedImage image;
+    if (R_ImageCacheRequest(world_images,parts,3,&image)!=R_IMAGE_READY) return false;
     *width=image.width;
     *height=image.height;
     *rgba=image.rgba;
@@ -662,8 +699,15 @@ static bool world_texture_lookup(void *user,const uint8_t info[4],const uint8_t 
 
 static void open_world_textures(const char *dir)
 {
+    /* The decodes of the old pack read it: they finish before it closes. */
+    R_ImageCacheDestroy(world_images);
+    world_images=NULL;
     inst_texture_pack_close(world_textures);
     world_textures=dir ? inst_texture_pack_open(dir) : NULL;
+    if (world_textures && !(world_images=R_ImageCacheCreate(Com_ThreadsJobs(),world_texture_decode,world_textures))) {
+        inst_texture_pack_close(world_textures);
+        world_textures=NULL;
+    }
     R_CaptureModelSetTextureLookup(world_textures ? world_texture_lookup : NULL,world_textures);
     if (world_textures)
         fprintf(stderr,"world-textures: %zu frames and %zu palettes from %s\n",inst_texture_pack_frames(world_textures),

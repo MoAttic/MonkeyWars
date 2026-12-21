@@ -1310,7 +1310,7 @@
 1 code/sys/android/android_installer_jni.c
 2 code/sys/android/sys_video_gles.c
 21 code/sys/n64/game_entry.c
-47 code/sys/n64/manifest.json
+41 code/sys/n64/manifest.json
 1 code/sys/n64/memory_config.h
 3 code/sys/n64/release-image.json
 20 code/sys/n64/runner/runner.c
@@ -1318,7 +1318,7 @@
 1 code/sys/n64/runner/runner_render.c
 1 code/sys/n64/runner/runner_render.h
 13 code/sys/n64/runner/runner_rig.h
-57 code/sys/n64/sched_glue.c
+71 code/sys/n64/sched_glue.c
 14 code/sys/n64/sched_glue.h
 7 code/sys/shaders/triangle.frag
 1 code/sys/tests/CMakeLists.txt
@@ -1374,7 +1374,7 @@
 16 shim/boot/reach.h
 3 shim/boot/replay.c
 3 shim/boot/runon.c
-25 shim/boot/shim-bindings.txt
+19 shim/boot/shim-bindings.txt
 1 shim/boot/start_options.h
 6 shim/boot/stop.h
 1 shim/boot/test_clock_stub.c
@@ -1402,9 +1402,8 @@
 63 shim/core/n64c_memory.h
 14 shim/core/n64c_mmio.c
 6 shim/core/n64c_mmio.h
-83 shim/core/n64c_scsched.c
 12 shim/core/n64c_trace_hash.h
-37 shim/core/n64compat_glue.c
+36 shim/core/n64compat_glue.c
 66 shim/core/pack_cart.c
 9 shim/core/pack_cart.h
 1 shim/core/pack_rnc.h
@@ -1412,7 +1411,7 @@
 3 shim/core/sys_fpcr.c
 3 shim/core/sys_fpcr.h
 71 shim/core/sys_os.c
-70 shim/n64c_os.h
+57 shim/n64c_os.h
 72 shim/os/n64c_host.h
 4 shim/os/os_crash_hang.c
 4 shim/os/os_crash_hang_off.c
@@ -1476,7 +1475,6 @@
 4 shim/tests/test_rail_plate.c
 15 shim/tests/test_rdram_layouts.c
 19 shim/tests/test_reach.c
-48 shim/tests/test_scsched.c
 26 shim/tests/test_stack_place.c
 29 shim/tests/test_system.c
 8 shim/tests/test_tick_equivalence.c

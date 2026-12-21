@@ -24,11 +24,12 @@ enum {
     RAIL_PLATE_TEX = 64,        /* edge of the plate and disc textures, texels */
     RAIL_PLATE_TILE = 16,       /* the art rail units one plate texture covers, on both axes */
     RAIL_PLATE_PATCH_MAX = 6,
-    RAIL_PLATE_TILE_MAX = 16,   /* tiles one patch may take */
+    RAIL_PLATE_TILE_MAX = 64,   /* tiles one patch may take */
     RAIL_OWNER_CHARACTER_SELECT = 7,
     RAIL_OWNER_WEAPON_LOADOUT = 8,
     RAIL_OWNER_TRIAL_CATALOG = 10,
     RAIL_OWNER_PLAYER_STATS = 16,
+    RAIL_OWNER_PAUSE_BAY = 22,
     MWUI_RAIL_LEFT = 0,
     MWUI_RAIL_RIGHT = 1
 };
@@ -41,6 +42,8 @@ typedef enum {
     RAIL_PATCH_SLOT4_BOX,       /* the empty framed box below the fourth weapon slot */
     UI_RAIL_PATCH_OUTLINE_TOP,     /* the outer 1 px dark outline of the combined container, top */
     RAIL_PATCH_OUTLINE_RIGHT,
+    RAIL_PATCH_TRIM,
+    RAIL_PATCH_BLANK,
     UI_RAIL_PATCH_OUTLINE_BOTTOM
 } RailPatchKind;
 
@@ -55,6 +58,11 @@ typedef struct {
  * weapon loadout) the socket of each rail. Returns the count, 0 for any other page. The left side of the outline is not
  * patched: it lies on the rail's dark chrome edge and has no outline to remove. */
 int rail_plate_patches(int owner, RailPatch *out, int cap);
+
+/* Character preview bits run across each row before moving down. */
+enum { RAIL_CHARACTER_PATCH_MAX = 16 };
+int rail_character_patches(unsigned occupied, RailPatch out[RAIL_CHARACTER_PATCH_MAX]);
+int rail_empty_bay(int owner, RailPatch *out);
 
 /* The fill of the empty space under the weapon slots: the dark recessed bay colour the Pause Bay's bays have. */
 #define RAIL_BAY_FILL_RGB 0x00141518u

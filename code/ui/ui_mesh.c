@@ -108,6 +108,9 @@ bool UI_MeshEmit(const MwuiBox *boxes, int count, const MwuiTheme *theme, float 
         NineSlice cells[NINE_CELLS];
         if (mwui_box_slices(&as_drawn, theme, scale, cells) == 0)
             continue;
+        /* The sidebar frames live portraits and controls. Its centre must leave them visible. */
+        if (skin == MWUI_SKIN_SIDEBAR)
+            cells[4].dst = (NineRect){0};
         const double texel_px = (double)mwui_skin_texel(spec) * (double)scale;
         Tiling tiling[NINE_CELLS];
         size_t total = 0;

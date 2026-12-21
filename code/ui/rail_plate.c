@@ -56,6 +56,36 @@ int rail_plate_has_socket(int owner) {
            owner == RAIL_OWNER_CHARACTER_SELECT || owner == RAIL_OWNER_WEAPON_LOADOUT;
 }
 
+int rail_empty_bay(int owner, RailPatch *out) {
+    if (owner != RAIL_OWNER_TRIAL_CATALOG && owner != RAIL_OWNER_PAUSE_BAY)
+        return 0;
+    set_patch(out, RAIL_PATCH_SLOT4_BOX, MWUI_RAIL_LEFT, k_slot4);
+    return 1;
+}
+
+/* The frame and dots are baked into empty seats. Cover the complete recess, including its one unit lip. */
+int rail_character_patches(unsigned occupied, RailPatch out[RAIL_CHARACTER_PATCH_MAX]) {
+    int n = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        const int right = (int)(i & 1u);
+        const float x = right ? 49.0f : 14.0f;
+        const float y = i < 2 ? 10.0f : 123.0f;
+        const float box[4] = {x, y, x + 37.0f, y + 83.0f};
+        const int rail = right ? MWUI_RAIL_RIGHT : MWUI_RAIL_LEFT;
+        if (!(occupied & (1u << i))) {
+            set_patch(&out[n++], RAIL_PATCH_BLANK, rail, box);
+            continue;
+        }
+        for (unsigned edge = 0; edge < 4; ++edge) {
+            float trim[4];
+            memcpy(trim, box, sizeof trim);
+            trim[edge ^ 2u] = box[edge] + (edge < 2 ? 1.0f : -1.0f);
+            set_patch(&out[n++], RAIL_PATCH_TRIM, rail, trim);
+        }
+    }
+    return n;
+}
+
 int rail_plate_patches(int owner, RailPatch *out, int cap) {
     float rect[4];
     int n = 0;
@@ -71,7 +101,7 @@ int rail_plate_patches(int owner, RailPatch *out, int cap) {
     }
     if (owner == RAIL_OWNER_TRIAL_CATALOG) {
         if (n < cap)
-            set_patch(&out[n++], RAIL_PATCH_SLOT4_BOX, MWUI_RAIL_LEFT, k_slot4);
+            n += rail_empty_bay(owner, &out[n]);
         if (n < cap)
             set_patch(&out[n++], UI_RAIL_PATCH_OUTLINE_TOP, MWUI_RAIL_LEFT, k_outline_top);
         if (n < cap)

@@ -140,6 +140,10 @@ bool UI_LayoutNinePlace(const MenuLayout *layout, float ref_w, float ref_h, floa
 
 /* The Controller Pak centre well's inner rect in window pixels: false when the layout is not the nine rect page. */
 bool UI_LayoutPakWell(const MenuLayout *layout, float rect[4]);
+/* The wood strips and their side pieces give way to a single continuous well. */
+bool UI_PakWellStrip(const float rect[4]);
+/* Span of a repeated background row, in tiles relative to the centre of the window. */
+bool UI_GlassTiles(const MenuLayout *layout, float pitch, float uv[2]);
 
 /* Computes the target pixel frame_box [fx, fy, fw, fh] for a 3D menu preview draw (given its cartridge design surface
  * ref_w by ref_h and its cartridge scissor or viewport [x, y, w, h]) so the draw's bay lands inside the solved

@@ -7,6 +7,9 @@
 #include "renderer/r_list_present.h"
 #include "renderer/r_present.h"
 #include "renderer/r_render.h"
+#include "ui/ui_menu.h"
+#include "ui/ui_layout.h"
+#include "ui/rail_plate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -131,6 +134,26 @@ int main(void) {
     Test_Check(t->first_clears_all, "a lone preview pass clears the whole target");
     Test_Check(count_garbage(t) == 0, "a lone preview leaves no stale pixel");
 
+    /* Exercise actual presentation, including the rail masks and the two shared loadout layers. */
+    const uint8_t white[4] = {255, 255, 255, 255};
+    const uint32_t texture = R_TextureStoreRegister(1, 1, white);
+    Test_Check(texture != 0, "a rock fixture registers");
+    R_ListItem surface[] = {
+        {.kind = R_LIST_TEXRECT, .rect = {.texture = texture, .role = MENU_ROLE_ROCK, .right = 1280, .bottom = 960,
+                                         .dsdx = 3, .dtdy = 4, .rgba = 0xffffffffu}},
+        {.kind = R_LIST_TEXRECT, .rect = {.texture = texture, .left = 464, .top = 236, .right = 508, .bottom = 708,
+                                         .dsdx = 90, .dtdy = 8, .rgba = 0xffffffffu}}};
+    const int owners[] = {RAIL_OWNER_CHARACTER_SELECT, RAIL_OWNER_PLAYER_STATS, RAIL_OWNER_TRIAL_CATALOG,
+                          RAIL_OWNER_PAUSE_BAY, PAK_PAGE_OWNER};
+    for (size_t i = 0; i < sizeof owners / sizeof *owners; ++i) {
+        UI_MenuContextWithOwner(MENU_MAIN, 1, owners[i], 2);
+        R_List page = {.items = surface, .count = owners[i] == PAK_PAGE_OWNER ? 2u : 1u, .capacity = 2};
+        R_PresentStats stats;
+        Test_Check(R_PresentList(present, &page, true, 1920, 1080, NULL, &stats), "1080p menu draws");
+        Test_Check(stats.texrects == 1 && !stats.skipped_missing && !stats.skipped_unsupported,
+                   "rock survives and the Pak side strip is replaced without a missing resource");
+    }
+    UI_MenuContext(0, -1);
     R_PresentClose(present);
     R_RenderReset();
     free(t);

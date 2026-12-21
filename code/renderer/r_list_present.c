@@ -12,6 +12,7 @@
 #include "ui/ui_layout.h"
 #include "ui/prompt.h"
 #include "ui/rail_plate.h"
+#include "ui/mwui_skin.h"
 
 extern __attribute__((weak)) int input_menu_prompt_cap(int glyph, SteelCap *out, PromptNoun *noun);
 #include "ui/shade.h"
@@ -305,6 +306,8 @@ typedef struct {
     R_MaterialHandle band_title;  /* the black band behind the header text, solid at the top */
     R_MaterialHandle band_footer; /* the black band behind the footer text, solid at the bottom */
     R_MaterialHandle plate;       /* the tileable metal plate laid over the baked art of the left rail */
+    R_MaterialHandle grid;
+    R_MaterialHandle keyboard;
     R_MaterialHandle disc;        /* the chrome disc laid over a baked button socket */
     R_MaterialHandle socket_cap;  /* the prompt cap drawn in the rail's socket, for socket_key */
     char socket_key[48];
@@ -366,7 +369,32 @@ static void menu_shade_sync(MenuShadeCache *cache, double glass_h) {
         cache->epoch = epoch;
         cache->backdrop = cache->scan_mul = cache->amber_add = cache->medallion = R_MATERIAL_NONE;
         cache->band_title = cache->band_footer = R_MATERIAL_NONE;
-        cache->plate = cache->disc = cache->socket_cap = R_MATERIAL_NONE;
+        cache->plate = cache->grid = cache->keyboard = cache->disc = cache->socket_cap = R_MATERIAL_NONE;
+    }
+    if (cache->grid == R_MATERIAL_NONE) {
+        /* A thirty unit character cell with clipped corners and a clear centre. */
+        enum { side = 60 };
+        uint8_t grid[side * side * 4];
+        for (int y = 0; y < side; ++y) {
+            for (int x = 0; x < side; ++x) {
+                const int dx = abs(2 * x + 1 - side), dy = abs(2 * y + 1 - side);
+                const int edge = dx > dy ? dx : dy;
+                uint8_t *p = grid + ((size_t)y * side + (size_t)x) * 4u;
+                p[0] = 194;
+                p[1] = 130;
+                p[2] = 36;
+                p[3] = (edge >= 56 || dx + dy >= 100) && dx + dy <= 106 ? 44 : 0;
+            }
+        }
+        cache->grid = register_procedural_material(side, side, grid, R_BLEND_ALPHA, R_WRAP_REPEAT);
+    }
+    if (cache->keyboard == R_MATERIAL_NONE) {
+        const MwuiTheme *theme = mwui_theme_shared();
+        const MwuiSkinSpec *spec = mwui_theme_skin(theme, MWUI_SKIN_SOCKET);
+        uint8_t pixels[36 * 36 * 4];
+        if (mwui_skin_pixels(theme, MWUI_SKIN_SOCKET, pixels, sizeof pixels) == sizeof pixels)
+            cache->keyboard = register_procedural_material((uint32_t)spec->width, (uint32_t)spec->height, pixels,
+                                                           R_BLEND_NONE, R_WRAP_CLAMP);
     }
     if (cache->disc == R_MATERIAL_NONE) {
         uint8_t *buf = malloc((size_t)RAIL_PLATE_TEX * RAIL_PLATE_TEX * 4u);
@@ -763,6 +791,24 @@ static bool emit_glass_fx(R_Present *present, FrameDraws *frame, const MenuLayou
         if (!add || !add_draw(frame, add))
             return false;
     }
+    if (UI_MenuPresentation().owner == RAIL_OWNER_CHARACTER_SELECT && !layout->container.portrait) {
+        /* Continue the three original columns at the rail scale, cutting partial cells at both rails. */
+        const float pitch = (layout->left_rail[3] - layout->left_rail[1]) * 30.0f / (float)RAIL_ART_H;
+        float u[2];
+        if (!UI_GlassTiles(layout, pitch, u))
+            return false;
+        const float mid = (layout->glass[0] + layout->glass[2]) * 0.5f;
+        for (int i = 0; i < 2; ++i) {
+            const float a = i ? 2.0f : u[0], b = i ? u[1] : -1.0f;
+            if (b <= a)
+                continue;
+            R_Draw *grid = make_rect_quad(frame, present->shade.grid, mid + (a - 0.5f) * pitch, g[1],
+                                          mid + (b - 0.5f) * pitch, g[3], a, -0.25f, b,
+                                          (g[3] - g[1]) / pitch - 0.25f, white, tw, th);
+            if (!grid || !add_draw(frame, grid))
+                return false;
+        }
+    }
     /* The black bands behind the header and footer text of a split rail page, over the glass and under its text. */
     const struct {
         R_MaterialHandle material;
@@ -856,7 +902,7 @@ static bool emit_rail_fx(R_Present *present, FrameDraws *frame, const MenuLayout
     return true;
 }
 
-static bool preview_apply_container_box(R_Draw *draw, const MenuLayout *layout) {
+static bool preview_apply_container_box(R_Draw *draw, const MenuLayout *layout, unsigned *occupied) {
     if (!draw || !layout || !layout->active || !(draw->ref_width > 0.0f) || !(draw->ref_height > 0.0f))
         return false;
     float clip[4];
@@ -876,6 +922,10 @@ static bool preview_apply_container_box(R_Draw *draw, const MenuLayout *layout) 
     float fb[4];
     if (!UI_LayoutPreviewFrameBox(layout, draw->ref_width, draw->ref_height, clip, fb))
         return false;
+    const float cx = (clip[0] + clip[2] * 0.5f) / draw->ref_width;
+    const float cy = (clip[1] + clip[3] * 0.5f) / draw->ref_height;
+    if (cx < layout->src_left[2] || cx > layout->src_right[0])
+        *occupied |= 1u << ((cx > layout->src_right[0] ? 1u : 0u) + (cy >= 0.5f ? 2u : 0u));
     draw->has_frame_box = true;
     memcpy(draw->frame_box, fb, sizeof fb);
     /* The Trial Catalog's bust is held strictly inside its bay's inner bezel: the scissor takes the bezel's rect in. */
@@ -900,8 +950,7 @@ static void move_last_to(FrameDraws *f, size_t at, size_t count) {
 }
 
 /* The Controller Pak page's centre well: one dark scanline panel over the whole inner rect of the silver frame, laid down
- * just after the page's rock and so under the strips, the frame and the words. The cartridge's own strips leave two seams
- * of bare stone there. */
+ * after the rock and before the frame and words. It replaces the split wood strips and both side shadows. */
 static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayout *layout, size_t at) {
     float well[4];
     if (!UI_LayoutPakWell(layout, well) || !(well[2] > well[0]) || !(well[3] > well[1]))
@@ -912,12 +961,12 @@ static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayou
     const R_MaterialHandle flat = ensure_flat_material(present);
     R_Draw *base = make_rect_quad(frame, flat, well[0], well[1], well[2], well[3], 0.0f, 0.0f, 1.0f, 1.0f, wood,
                                         layout->target_w, layout->target_h);
-    if (base && !add_draw(frame, base))
+    if (!base || !add_draw(frame, base))
         return false;
     if (present->shade.scan_mul != R_MATERIAL_NONE) {
         R_Draw *lines = make_rect_quad(frame, present->shade.scan_mul, well[0], well[1], well[2], well[3], 0.0f,
                                              0.0f, 1.0f, 1.0f, white, layout->target_w, layout->target_h);
-        if (lines && !add_draw(frame, lines))
+        if (!lines || !add_draw(frame, lines))
             return false;
     }
     move_last_to(frame, at < before ? at : before, frame->count - before);
@@ -927,11 +976,10 @@ static bool emit_pak_well(R_Present *present, FrameDraws *frame, const MenuLayou
 /* What a game screen wears from the mod's theme: Character Select the full bleed scanlines, and the Trial Catalog and the
  * Pause Bay the loadout bay (the shared dark steel backdrop, the scanlines and the inset frame). The Trial Catalog's left
  * rail also takes the diagonal sidebar bevel. */
-enum { OWNER_CHARACTER_SELECT = 7, OWNER_PAUSE_BAY = 22 };
 static int screen_layer_backdrop(int owner) {
-    if (owner == OWNER_CHARACTER_SELECT)
+    if (owner == RAIL_OWNER_CHARACTER_SELECT || owner == RAIL_OWNER_PLAYER_STATS)
         return UI_BACKDROP_SCANLINES;
-    if (owner == RAIL_OWNER_TRIAL_CATALOG || owner == OWNER_PAUSE_BAY)
+    if (owner == RAIL_OWNER_TRIAL_CATALOG || owner == RAIL_OWNER_PAUSE_BAY)
         return UI_BACKDROP_LOADOUT;
     return UI_BACKDROP_NONE;
 }
@@ -950,26 +998,32 @@ static bool emit_screen_layers(UI_SceneDraw **cache, FrameDraws *frame, const Me
     if (!*cache)
         *cache = UI_SceneOpen();
     if (!*cache)
-        return true;
+        return false;
     const size_t before = frame->count;
     int skipped = 0;
     const bool ok = UI_LayersEmit(*cache, &layers, layout->target_w, layout->target_h, console_sink,
                                           frame, &skipped);
     if (inserted)
         *inserted = frame->count - before;
-    return ok;
+    return ok && skipped == 0;
 }
 
 /* The metal plate over what the cartridge baked into the left rail art (rail_plate.h) and the prompt cap of the active
  * input device in the socket. A patch is taken out to whole pixels so no edge of the baked art shows past it. */
-static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLayout *layout) {
-    RailPatch patches[RAIL_PLATE_PATCH_MAX];
+static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLayout *layout, unsigned occupied) {
+    RailPatch patches[RAIL_PLATE_PATCH_MAX + RAIL_CHARACTER_PATCH_MAX];
     static const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     if ((layout->screen_kind != SCREEN_CONTAINER_SPLIT_RAIL &&
          layout->screen_kind != SCREEN_CONTAINER_THREE_COLUMN) ||
-        layout->container.portrait || present->shade.plate == R_MATERIAL_NONE || present->shade.disc == R_MATERIAL_NONE)
+        layout->container.portrait)
         return true;
-    const int count = rail_plate_patches(UI_MenuPresentation().owner, patches, RAIL_PLATE_PATCH_MAX);
+    const int owner = UI_MenuPresentation().owner;
+    int count = rail_plate_patches(owner, patches, RAIL_PLATE_PATCH_MAX);
+    if (owner == RAIL_OWNER_PAUSE_BAY)
+        count = rail_empty_bay(owner, patches);
+    if (owner == RAIL_OWNER_CHARACTER_SELECT)
+        count += rail_character_patches(occupied, patches + count);
+    const bool keyboard = count > 0 && input_menu_family() == INPUT_FAMILY_KBM;
     for (int i = 0; i < count; ++i) {
         RailPlateQuad tiles[RAIL_PLATE_TILE_MAX];
         const float *rail = patches[i].rail == MWUI_RAIL_RIGHT ? layout->right_rail : layout->left_rail;
@@ -977,12 +1031,17 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
         if (!(rail[2] > rail[0]) || !(rail[3] > rail[1]))
             continue;
         if (patches[i].kind == RAIL_PATCH_SOCKET) {
-            /* The socket is a chrome disc over the baked ring and its yellow face, the cap goes on it below. */
+            /* A keyboard recess covers the complete baked ring, including the corners of its bounding box. */
             float px[4];
+            if (keyboard) {
+                patches[i].rect[0] -= 1.5f;
+                patches[i].rect[2] += 1.5f;
+            }
             rail_plate_to_pixels(rail, patches[i].rect, px);
-            R_Draw *disc = make_rect_quad(frame, present->shade.disc, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
-                                                1.0f, white, layout->target_w, layout->target_h);
-            if (disc && !add_draw(frame, disc))
+            const R_MaterialHandle socket = keyboard ? present->shade.keyboard : present->shade.disc;
+            R_Draw *recess = make_rect_quad(frame, socket, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f,
+                                            1.0f, white, layout->target_w, layout->target_h);
+            if (!recess || !add_draw(frame, recess))
                 return false;
             continue;
         }
@@ -1000,7 +1059,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
             px[3] = ceilf(px[3]);
             R_Draw *bay = make_rect_quad(frame, flat, px[0], px[1], px[2], px[3], 0.0f, 0.0f, 1.0f, 1.0f, color,
                                                layout->target_w, layout->target_h);
-            if (bay && !add_draw(frame, bay))
+            if (!bay || !add_draw(frame, bay))
                 return false;
             continue;
         }
@@ -1020,7 +1079,7 @@ static bool emit_rail_plates(R_Present *present, FrameDraws *frame, const MenuLa
             R_Draw *quad = make_rect_quad(frame, present->shade.plate, px[0], px[1], px[2], px[3],
                                                 tiles[t].uv[0], tiles[t].uv[1], tiles[t].uv[2], tiles[t].uv[3], white,
                                                 layout->target_w, layout->target_h);
-            if (quad && !add_draw(frame, quad))
+            if (!quad || !add_draw(frame, quad))
                 return false;
         }
     }
@@ -1092,6 +1151,9 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
     FrameDraws frame = present->frame; /* the arrays and arena of the last frame, empty, handed back at the end */
     bool ok = list_ok;
     bool emitted_obsidian = false;
+    const bool pak = use_container && menu_layout.screen_kind == SCREEN_CONTAINER_NINE_PAGE &&
+                     UI_MenuPresentation().owner == PAK_PAGE_OWNER;
+    unsigned occupied = 0;
     bool emitted_glass_fx = false;
     size_t backdrop_end = 0; /* the draws up to and including the first rectangle that covers the whole target or glass */
     stats->items = list.count;
@@ -1144,7 +1206,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
                 }
                 framed->fit_frame = true;
                 if (use_container)
-                    preview_apply_container_box(framed, &menu_layout);
+                    preview_apply_container_box(framed, &menu_layout, &occupied);
                 R_RenderDrawPut(item->draw);
                 stats->draws++;
                 ok = add_draw(&frame, framed);
@@ -1161,7 +1223,7 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             if (standin) {
                 standin->fit_frame = preview;
                 if (preview && use_container)
-                    preview_apply_container_box(standin, &menu_layout);
+                    preview_apply_container_box(standin, &menu_layout, &occupied);
                 if (!grow((void **)&frame.held, &frame.held_capacity, frame.held_count, sizeof *frame.held)) {
                     R_RenderDrawPut(item->draw);
                     ok = false;
@@ -1257,6 +1319,8 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             quad.color[3] = (float)(item->rect.rgba & 0xffu) / 255.0f;
             float rect[4] = {quad.x, quad.y, quad.x + quad.width, quad.y + quad.height};
             float uv[4] = {quad.src_x, quad.src_y, quad.src_x + quad.src_width, quad.src_y + quad.src_height};
+            if (pak && UI_PakWellStrip(rect))
+                continue;
             const int role = (int)item->rect.role;
             const bool is_rock = use_container && (role == MENU_ROLE_ROCK || item->place.backdrop);
             const bool placed = use_container
@@ -1318,11 +1382,10 @@ bool R_PresentList(R_Present *present, const R_List *list_in, bool list_ok, uint
             backdrop_end += under;
         }
     }
-    if (ok && use_container && menu_layout.screen_kind == SCREEN_CONTAINER_NINE_PAGE &&
-        UI_MenuPresentation().owner == PAK_PAGE_OWNER)
+    if (ok && pak)
         ok = emit_pak_well(present, &frame, &menu_layout, backdrop_end);
     if (ok && use_container)
-        ok = emit_rail_plates(present, &frame, &menu_layout);
+        ok = emit_rail_plates(present, &frame, &menu_layout, occupied);
     if (ok && use_container)
         ok = emit_rail_fx(present, &frame, &menu_layout);
     if (ok && use_container)

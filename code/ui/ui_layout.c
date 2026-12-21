@@ -7,6 +7,24 @@
 #include <math.h>
 #include <string.h>
 
+bool UI_PakWellStrip(const float rect[4])
+{
+    const float w = rect[2] - rect[0], h = rect[3] - rect[1];
+    return rect[0] >= MENU_PAK_WELL_X0 - 2.0f && rect[2] <= MENU_PAK_WELL_X1 + 2.0f &&
+           rect[1] >= MENU_PAK_WELL_Y0 - 3.0f && rect[3] <= MENU_PAK_WELL_Y1 + 3.0f &&
+           ((w >= 48.0f && h <= 14.0f) || (w <= 20.0f && h >= 96.0f));
+}
+
+bool UI_GlassTiles(const MenuLayout *layout, float pitch, float uv[2])
+{
+    if (!layout || !layout->active || !uv || !(pitch > 0.0f) || !isfinite(pitch))
+        return false;
+    const float mid = (layout->glass[0] + layout->glass[2]) * 0.5f;
+    uv[0] = 0.5f + (layout->glass_fill[0] - mid) / pitch;
+    uv[1] = 0.5f + (layout->glass_fill[2] - mid) / pitch;
+    return uv[1] > uv[0];
+}
+
 static void rect_to_px(NineRect norm, float target_w, float target_h, float out[4])
 {
     out[0] = (float)(norm.x0 * target_w);
@@ -335,7 +353,16 @@ static bool place_landscape(const MenuLayout *l, int role, float ref_w, float re
     const float *L = l->src_left, *R = l->src_right;
     float px[4];
     const float *box;
-    if (role == MENU_ROLE_GLASS_PANEL) {
+    const float margin = (R[0] - L[2]) * MENU_GLASS_SNAP;
+    const bool spans = f[0] <= L[2] + margin && f[2] >= R[0] - margin;
+    if (spans && (role == MENU_ROLE_GLASS_PANEL || (mid_x >= L[2] && (!m.right || mid_x <= R[0])))) {
+        /* Full rows tuck under both rails. Narrow curved strips keep the original rail intersection. */
+        px[0] = l->glass_fill[0];
+        px[2] = l->glass_fill[2];
+        px[1] = glass_y(l, &m, f[1]);
+        px[3] = glass_y(l, &m, f[3]);
+        box = l->glass_fill;
+    } else if (role == MENU_ROLE_GLASS_PANEL) {
         /* A glass strip keeps its place against the rail edge it straddles and runs the height of the glass. */
         px[0] = console_x(l, &m, f[0]);
         px[2] = console_x(l, &m, f[2]);
@@ -354,15 +381,6 @@ static bool place_landscape(const MenuLayout *l, int role, float ref_w, float re
         px[1] = right_y(l, &m, f[1]);
         px[3] = right_y(l, &m, f[3]);
         box = l->right_rail;
-    } else if (f[0] <= L[2] + (R[0] - L[2]) * MENU_GLASS_SNAP &&
-               f[2] >= R[0] - (R[0] - L[2]) * MENU_GLASS_SNAP) {
-        /* Spans the glass, or all but a margin of it (the scanline rows, the dark panel): stretched down it and out to
-         * the filled glass edges on both sides, so no strip of amber is left between the piece and a rail. */
-        px[0] = l->glass_fill[0];
-        px[2] = l->glass_fill[2];
-        px[1] = glass_y(l, &m, f[1]);
-        px[3] = glass_y(l, &m, f[3]);
-        box = l->glass_fill;
     } else {
         /* Glass foreground (text, medals, the circuit tree): one unstretched map at the rail's scale about the glass
          * centre, so a line of glyphs keeps its spacing and the content sits centred in a glass of any width. */
@@ -445,6 +463,19 @@ static bool place_nine(const MenuLayout *l, float ref_w, float ref_h, float rect
     const float rw = rect[2] - rect[0], rh = rect[3] - rect[1];
     float px[4];
     if (rw >= ref_w * MENU_NINE_ART || rh >= ref_h * MENU_NINE_ART) {
+        /* The Pak rail texture has a one texel shadow at the outside ends. Clip it in source
+         * space and extend the metal itself to the window, without shifting the inner corners. */
+        if (uv && rw >= ref_w * MENU_NINE_ART) {
+            const float step = (uv[2] - uv[0]) / rw * ref_w / 320.0f;
+            if (rect[0] <= ref_w / 320.0f) {
+                uv[0] += step;
+                rect[0] = 0.0f;
+            }
+            if (rect[2] >= ref_w * 319.0f / 320.0f) {
+                uv[2] -= step;
+                rect[2] = ref_w;
+            }
+        }
         px[0] = nine_px_x(&m, rect[0]);
         px[2] = nine_px_x(&m, rect[2]);
         px[1] = nine_px_y(&m, rect[1]);

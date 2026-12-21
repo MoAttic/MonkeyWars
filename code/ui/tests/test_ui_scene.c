@@ -3,6 +3,8 @@
  * (ui/ui_scene.h) and the pixels of the theme's skins (ui/mwui_skin.h). */
 #include "renderer/r_font.h"
 #include "ui/ui_scene.h"
+#include "ui/rail_plate.h"
+#include "ui/ui_layout.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
 #include <math.h>
@@ -268,6 +270,7 @@ static void skin_pixels(void) {
               texel(other, 80, 10, 10, 248, 204, 88, 255) && texel(other, 80, 40, 2, 248, 204, 88, 255) &&
               !texel(other, 80, 40, 3, 248, 204, 88, 255) && texel(other, 80, 40, 40, 18, 24, 30, 240),
           "the sidebar cuts its corner on the diagonal, trims it 3 texels in F8CC58 and bevels 20 texels in");
+    check(texel(other, 80, 9, 9, 248, 204, 88, 128), "the diagonal has a half covered edge");
     int diag_off = 0;
     for (int d = 3; d < 20; ++d) { /* down the top edge, then down the corner's own diagonal at x = d, y = 20 */
         diag_off += !on_gunmetal(&other[((size_t)d * 80 + 40u) * 4u]);
@@ -481,7 +484,52 @@ static void rows_with_values(void) {
     UI_SceneClose(draw);
 }
 
+static void menu_surfaces(void) {
+    UI_SceneDraw *draw = UI_SceneOpen();
+    for (int width = 1920; width <= 2560; width += 640) {
+        const float w = (float)width;
+        MenuLayout layout;
+        check(UI_LayoutSolve(&layout, SCREEN_CONTAINER_THREE_COLUMN, w, 1080), "character layout");
+        float uv[2];
+        check(UI_GlassTiles(&layout, 150, uv) && uv[0] < -1 && uv[1] > 2 &&
+                  near((uv[1] - uv[0]) * 150, layout.glass_fill[2] - layout.glass_fill[0]),
+              "partial cells fill both sides without stretching");
+        float strip[4] = {118, 20, 202, 28};
+        check(UI_LayoutPlace2d(&layout, MENU_ROLE_GLASS_PANEL, false, 320, 240, strip, NULL) &&
+                  near(strip[0], layout.glass_fill[0]) && near(strip[2], layout.glass_fill[2]), "strip meets both rails");
+        UI_Layers layers = {UI_BACKDROP_SCANLINES, UI_LAYER_OVER, {0}};
+        Taken t = fresh();
+        int skipped = 0;
+        check(UI_LayersEmit(draw, &layers, w, 1080, take, &t, &skipped) && !skipped && t.draws == 1 &&
+                  near(t.min_x, 0) && near(t.max_x, w) && near(t.min_y, 0) && near(t.max_y, 1080),
+              "scanline vertices cover the target");
+        check(UI_LayoutSolve(&layout, SCREEN_CONTAINER_NINE_PAGE, w, 1080), "Pak layout");
+        float bar[4] = {1, 90, 160, 120}, src[4] = {0, 0, 159, 30};
+        check(UI_LayoutPlace2d(&layout, MENU_ROLE_NONE, false, 320, 240, bar, src) &&
+                  near(bar[0], 0) && near(src[0], 1), "left rail reaches the edge without sampling its shadow");
+    }
+    UI_SceneClose(draw);
+    check(UI_PakWellStrip((float[4]){116, 59, 127, 177}) && UI_PakWellStrip((float[4]){127, 70, 195, 80}) &&
+              !UI_PakWellStrip((float[4]){140, 70, 148, 80}), "replace side and horizontal strips but keep glyphs");
+    RailPatch trial, pause;
+    check(rail_empty_bay(RAIL_OWNER_TRIAL_CATALOG, &trial) && rail_empty_bay(RAIL_OWNER_PAUSE_BAY, &pause) &&
+              trial.kind == pause.kind && trial.rail == pause.rail && near(trial.rect[0], pause.rect[0]) &&
+              near(trial.rect[1], pause.rect[1]) && near(trial.rect[2], pause.rect[2]) && near(trial.rect[3], pause.rect[3]),
+          "shared empty weapon bay");
+    for (unsigned players = 1; players <= 4; ++players) {
+        RailPatch p[RAIL_CHARACTER_PATCH_MAX];
+        const int n = rail_character_patches((1u << players) - 1u, p);
+        unsigned blank = 0, trim = 0;
+        for (int i = 0; i < n; ++i) {
+            blank += p[i].kind == RAIL_PATCH_BLANK;
+            trim += p[i].kind == RAIL_PATCH_TRIM;
+        }
+        check(blank == 4u - players && trim == players * 4u, "only active bays keep their portraits");
+    }
+}
+
 int main(void) {
+    menu_surfaces();
     layout();
     text_from_the_cache();
     skin_pixels();

@@ -136,6 +136,9 @@ static Texel sidebar_texel(int x, int y, int w, int h)
     int depth = m;
     if (cx < E && cy < E) {
         depth = cx + cy - (E - 1);
+        /* Half coverage on the outside diagonal keeps the cut smooth under linear filtering. */
+        if (depth == -1)
+            return solid(AMBER_OUTER, 128);
         if (depth < 0)
             return (Texel){0, 0, 0, 0};
     }

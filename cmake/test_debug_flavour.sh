@@ -18,7 +18,7 @@ if [ -n "$rig_hits" ]; then
 fi
 
 # 2. No product source reads a debug switch.
-UNITS="code/debug/dbg_boot code/debug/dbg_tas code/input/in_rigshim/os/os_crash_hang shim/os/os_fault_frame shim/boot/frame_rig shim/boot/replay_boot"
+UNITS="code/debug/dbg_boot code/debug/dbg_tas code/input/in_rig shim/os/os_crash_hang shim/os/os_fault_frame shim/boot/frame_rig shim/boot/replay_boot"
 
 is_allowed_switch_file() {
     rel=$1

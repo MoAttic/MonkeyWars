@@ -56,7 +56,7 @@ set_tests_properties(pak_name_edit PROPERTIES LABELS unit)
 # The linked profile modules, on the same guest word arena.
 set(links_sources "${rows_dir}/PAKINTERFACE_JOINCHOSENPROFILE.c" "${rows_dir}/PAKINTERFACE_BUILDSAVEPACKET.c"
     "${rows_dir}/PAKINTERFACE_LOADLINKEDPLAYERPROFILE.c" "${rows_dir}/PAKINTERFACE_BEGINLINKEDPROFILETRANSFER.c"
-    "${rows_dir}/PAKINTERFACE_LOADALLLINKEDPROFILES.c")
+    "${rows_dir}/PAKINTERFACE_LOADALLLINKEDPROFILES.c" "${rows_dir}/PAKINTERFACE_REASSIGNLOCALPROFILES.c")
 set_source_files_properties(${links_sources} PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-std=gnu89;-Wno-incompatible-pointer-types;-Wno-int-conversion;-include;${root}/shim/boot/native.h")

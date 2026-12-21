@@ -26,6 +26,7 @@ extern void PAKInterface_LoadLinkedPlayerProfile(s32 linkIndex);
 extern s32 PAKInterface_JoinChosenProfile(s32 player);
 extern void PAKInterface_BuildSavePacket(s32 index);
 extern void PAKInterface_BeginLinkedProfileTransfer(s32 player);
+extern void PAKInterface_ReassignLocalProfiles(void);
 
 enum { PLAYERS = 4, LINKS = 4, SLOT_BYTES = 400, PANEL_BYTES = 2920, SAVED_PROFILE_OFFSET = 3004, PROFILE_ARRAY_BYTES = 1600 };
 
@@ -74,6 +75,15 @@ void PAKInterface_RefreshPlayerPanel(s32 player) {
 void PAKInterface_UpdatePlayerControlRows(s32 player) {
     control_rows_at = ++sequence;
     control_rows_player = player;
+}
+
+static int initialized_profiles;
+
+/* A reset profile is empty and has no owner. */
+void Player_InitializeProfile(struct RecordPAKInterfaceReassignLocalProfiles *record) {
+    memset(record, 0, SLOT_BYTES);
+    record->owner = -1;
+    ++initialized_profiles;
 }
 
 static struct PakMenuController *menu(void) { return &arena.menu; }
@@ -224,7 +234,44 @@ static void test_begin_linked_profile_transfer(void) {
     assert(set_slot_at == 1 && refresh_at == 2 && control_rows_at == 3); /* the slot is set first, the rows refresh last */
 }
 
+/* Profile 0 to 3 start with the first byte 10, 20, 30 and 40 and owners 5, 1, -1 and 3. Players 0 and 2 chose profiles
+   2 and 0, so those swap. Profiles 1 and 3 were chosen by nobody and have owners, so they fill the first places that
+   are still ownerless, 0 and then 1. Place 3 stays reset. */
+static void test_reassign_local_profiles(void) {
+    static const signed char owners[4] = {5, 1, -1, 3};
+    int profile_index;
+    set_up();
+    initialized_profiles = 0;
+    for (profile_index = 0; profile_index < 4; ++profile_index) {
+        memset(profile(profile_index), 10 * (profile_index + 1), SLOT_BYTES);
+        profile(profile_index)[13] = (unsigned char)owners[profile_index];
+    }
+    menu()->players[0].port = 2;
+    menu()->players[1].port = -1;
+    menu()->players[2].port = 0;
+    menu()->players[3].port = -1;
+    PAKInterface_ReassignLocalProfiles();
+    assert(initialized_profiles == 4);
+    assert(profile(0)[0] == 20 && profile(0)[13] == 1);
+    assert(profile(1)[0] == 40 && profile(1)[13] == 3);
+    assert(profile(2)[0] == 10 && profile(2)[13] == 5);
+    assert(profile(3)[0] == 0 && profile(3)[13] == 0xFF);
+    /* The packet holds the profiles as they were before the reset. */
+    assert(menu()->packet.saved[2].player == -1 && ((unsigned char *)menu()->packet.saved)[2L * SLOT_BYTES] == 30);
+
+    /* With everyone choosing and no ownerless place left, nothing else moves. */
+    set_up();
+    for (profile_index = 0; profile_index < 4; ++profile_index) {
+        memset(profile(profile_index), 10 * (profile_index + 1), SLOT_BYTES);
+        profile(profile_index)[13] = (unsigned char)profile_index;
+        menu()->players[profile_index].port = 3 - profile_index;
+    }
+    PAKInterface_ReassignLocalProfiles();
+    for (profile_index = 0; profile_index < 4; ++profile_index) assert(profile(profile_index)[0] == 10 * (4 - profile_index));
+}
+
 int main(void) {
+    test_reassign_local_profiles();
     test_active_panel_count();
     test_load_all_linked_profiles();
     test_load_linked_player_profile();

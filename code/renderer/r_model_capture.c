@@ -437,6 +437,7 @@ static uint64_t pack_check(const uint8_t *pack, size_t bytes) {
 
 typedef struct {
     uintptr_t expanded;
+    size_t bytes; /* the pack's size when it was kept */
     uint64_t check;
     R_CaptureModel model;
 } KeptModel;
@@ -444,6 +445,20 @@ typedef struct {
 static pthread_mutex_t kept_lock = PTHREAD_MUTEX_INITIALIZER;
 static KeptModel *kept;
 static size_t kept_count, kept_capacity;
+
+/* A kept model is of the pack's current generation while the memory at its address still holds the pack it was kept
+ * from. Once the game reloads or overwrites that memory the pack is another one and the mesh is stale. */
+static bool kept_current(const KeptModel *k) {
+    const uint8_t *at = (const uint8_t *)k->expanded;
+    return pack_size(at) == k->bytes && pack_check(at, k->bytes) == k->check;
+}
+
+/* Drops kept[i] and its mesh, keeping the order of the rest. The caller holds kept_lock. */
+static void kept_evict(size_t i) {
+    R_CaptureModelFree(&kept[i].model);
+    memmove(&kept[i], &kept[i + 1], (kept_count - i - 1) * sizeof *kept);
+    --kept_count;
+}
 
 static bool keep_model(const void *expanded, R_CaptureModel model);
 
@@ -522,6 +537,14 @@ static bool keep_model(const void *expanded, R_CaptureModel model) {
     }
     const uint64_t check = pack_check(out, out_bytes);
     pthread_mutex_lock(&kept_lock);
+    /* the new pack's memory is its own now: a model kept from any other pack that overlaps it is a past generation */
+    for (size_t i = 0; i < kept_count;) {
+        const uintptr_t begin = kept[i].expanded, end = begin + kept[i].bytes;
+        if (begin != (uintptr_t)expanded && begin < (uintptr_t)expanded + out_bytes && (uintptr_t)expanded < end)
+            kept_evict(i);
+        else
+            ++i;
+    }
     KeptModel *slot = NULL;
     for (size_t i = 0; i < kept_count && !slot; ++i)
         if (kept[i].expanded == (uintptr_t)expanded)
@@ -532,7 +555,7 @@ static bool keep_model(const void *expanded, R_CaptureModel model) {
         slot = &kept[kept_count++];
     }
     if (slot)
-        *slot = (KeptModel){(uintptr_t)expanded, check, model};
+        *slot = (KeptModel){(uintptr_t)expanded, out_bytes, check, model};
     pthread_mutex_unlock(&kept_lock);
     if (!slot)
         R_CaptureModelFree(&model);
@@ -540,15 +563,39 @@ static bool keep_model(const void *expanded, R_CaptureModel model) {
 }
 
 const R_CaptureModel *R_CaptureModelFind(const void *expanded) {
-    const size_t bytes = pack_size(expanded);
-    if (!bytes)
-        return NULL;
-    const uint64_t check = pack_check(expanded, bytes);
     const R_CaptureModel *found = NULL;
     pthread_mutex_lock(&kept_lock);
-    for (size_t i = 0; i < kept_count && !found; ++i)
-        if (kept[i].expanded == (uintptr_t)expanded && kept[i].check == check)
+    for (size_t i = 0; i < kept_count; ++i) {
+        if (kept[i].expanded != (uintptr_t)expanded)
+            continue;
+        if (kept_current(&kept[i]))
             found = &kept[i].model;
+        else
+            kept_evict(i); /* the address holds another generation: the stale mesh goes */
+        break;
+    }
+    pthread_mutex_unlock(&kept_lock);
+    return found;
+}
+
+bool R_CaptureModelFindPart(const void *record, const void **expanded, uint32_t *part) {
+    bool found = false;
+    pthread_mutex_lock(&kept_lock);
+    for (size_t m = 0; m < kept_count && !found;) {
+        const R_CaptureModel *model = &kept[m].model;
+        size_t p = 0;
+        while (p < model->part_count && model->parts[p].record != record)
+            ++p;
+        if (p == model->part_count) {
+            ++m;
+        } else if (kept_current(&kept[m])) {
+            *expanded = (const void *)kept[m].expanded;
+            *part = (uint32_t)p;
+            found = true;
+        } else {
+            kept_evict(m); /* a past generation's part at this address: drop it and look on */
+        }
+    }
     pthread_mutex_unlock(&kept_lock);
     return found;
 }
@@ -1150,19 +1197,7 @@ void R_CaptureDrawPart(const void *at, const void *record, const void *bones, ui
                        bool lit, const void *vertex_base) {
     const void *expanded = NULL;
     uint32_t part = 0;
-    pthread_mutex_lock(&kept_lock);
-    for (size_t m = 0; m < kept_count && !expanded; ++m) {
-        const R_CaptureModel *model = &kept[m].model;
-        for (size_t p = 0; p < model->part_count; ++p) {
-            if (model->parts[p].record == record) {
-                expanded = (const void *)kept[m].expanded;
-                part = (uint32_t)p;
-                break;
-            }
-        }
-    }
-    pthread_mutex_unlock(&kept_lock);
-    if (!expanded) {
+    if (!R_CaptureModelFindPart(record, &expanded, &part)) {
         (void)fprintf(stderr, "geometry: unknown mesh part %p\n", record);
         abort();
     }

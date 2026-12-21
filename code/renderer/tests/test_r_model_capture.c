@@ -533,7 +533,53 @@ static void test_submit_part(void) {
     R_CaptureViewReset();
 }
 
+/* A pack address the game reuses: the first-by-address part lookup must never land on the dead generation. */
+static void test_reused_address(void) {
+    static uint8_t packed[1024], arena[4096];
+    const uint8_t commands[] = {0x20, 0x03, 0x80, 0x22, 0x00};
+    const size_t bytes = build_model(commands, sizeof commands, 3);
+    memcpy(packed, pack, bytes);
+    uint8_t *first = arena, *second = arena + 2048;
+    R_CaptureModelReset();
+    memcpy(first, pack, bytes);
+    check(R_CaptureModelRemember(packed, first), "the first generation is kept");
+    const R_CaptureModel *m = R_CaptureModelFind(first);
+    const void *record = m ? m->parts[0].record : NULL, *found = NULL;
+    uint32_t part = 9;
+    check(record && R_CaptureModelFindPart(record, &found, &part) && found == first && part == 0,
+          "a part record finds its current model");
+
+    /* the pack is overwritten: its count word now reads above 4096 */
+    const int32_t junk = 0x22598;
+    memcpy(first, &junk, 4);
+    found = NULL;
+    check(!R_CaptureModelFindPart(record, &found, &part), "an overwritten pack's part is not found");
+    check(R_CaptureModelCount() == 0, "the overwritten pack's model is dropped");
+
+    /* a reload at another address covering the old record: the old generation must not shadow it */
+    memcpy(first, pack, bytes);
+    check(R_CaptureModelRemember(packed, first), "the old generation is kept again");
+    memcpy(second, pack, bytes);
+    memset(first, 0xA5, bytes); /* the first pack's memory is reused for other data */
+    check(R_CaptureModelRemember(packed, second), "the reloaded pack is kept");
+    const R_CaptureModel *n = R_CaptureModelFind(second);
+    check(n && R_CaptureModelFindPart(n->parts[0].record, &found, &part) && found == second,
+          "the reloaded pack's part is found at its own address");
+    check(R_CaptureModelFind(first) == NULL && R_CaptureModelCount() == 1, "the dead generation is gone");
+
+    /* a pack kept over the memory of another kept pack takes it over */
+    memcpy(first, pack, bytes);
+    check(R_CaptureModelRemember(packed, first), "a pack is kept at the first address");
+    memcpy(second, pack, bytes);
+    uint8_t *overlap = second + 16;
+    memcpy(overlap, pack, bytes);
+    check(R_CaptureModelRemember(packed, overlap), "a pack is kept over the second pack's memory");
+    check(R_CaptureModelCount() == 2 && R_CaptureModelFind(overlap) != NULL, "the overlapped generation is dropped");
+    R_CaptureModelReset();
+}
+
 int main(void) {
+    test_reused_address();
     test_submit_part();
     test_render_mode();
     test_texture_lookup();

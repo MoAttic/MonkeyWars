@@ -247,8 +247,12 @@ void R_CaptureDrawPart(const void *at, const void *record, const void *bones, ui
 /* Decodes packed and keeps the mesh for expanded. False when packed does not decode
  * or memory ran out. A second call for the same expanded pack replaces the first. */
 bool R_CaptureModelRemember(const void *packed, const void *expanded);
-/* The mesh kept for expanded, or NULL. It stays valid until the next remember of the same address or the reset. */
+/* The mesh kept for expanded, or NULL. It stays valid until the next remember of an overlapping pack, the next find that
+ * sees the address reused, or the reset. A model whose pack memory now holds another generation is dropped, never found. */
 const R_CaptureModel *R_CaptureModelFind(const void *expanded);
+/* The current model and part index whose expanded part record is record. Kept models whose pack memory was reused are
+ * dropped on the way. False when no current model holds the record. */
+bool R_CaptureModelFindPart(const void *record, const void **expanded, uint32_t *part);
 /* Models kept. */
 size_t R_CaptureModelCount(void);
 /* Drops every kept model (a run's end, and between unit tests). */

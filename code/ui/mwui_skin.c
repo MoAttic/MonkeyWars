@@ -181,18 +181,20 @@ enum { GLOW_ROWS = 8 };
 typedef struct {
     uint32_t fill;    /* 0xAARRGGBB of the body, or 0 to take the theme's rim color */
     unsigned fill_a;  /* alpha of the body */
-    unsigned rim_a;   /* alpha of the one texel rim in the theme's rim color */
+    unsigned rim_a;   /* alpha of the one texel rim */
     int glow;         /* 1 for the amber glow settling from the top edge, as the cartridge's panel frame has it */
+    uint32_t rim;     /* the rim's color, or 0 to take the theme's rim color */
 } Look;
 
-/* Indexed by skin, for the plain skins that are not part of the metallic template. */
+/* Indexed by skin, for the plain skins that are not part of the metallic template. A row rests as dark steel in a gunmetal
+ * rim and the focused row takes the theme's gold. */
 static const Look k_look[MWUI_SKIN_COUNT] = {
-    [MWUI_SKIN_BUTTON] = {0x00100C08u, 0x60, 0x60, 0},
-    [MWUI_SKIN_BUTTON_FOCUS] = {0, 0x70, 0xFF, 0},
-    [MWUI_SKIN_SLIDER_TRACK] = {0x00100C08u, 0xA0, 0x80, 0},
-    [MWUI_SKIN_SLIDER_FILL] = {0, 0xC0, 0xC0, 0},
-    [MWUI_SKIN_SCROLL_TRACK] = {0x00100C08u, 0x80, 0x60, 0},
-    [MWUI_SKIN_TAB] = {0x00100C08u, 0xC8, 0xB0, 1},
+    [MWUI_SKIN_BUTTON] = {0x0012181Eu, 0xB0, 0xFF, 0, 0x00313131u},
+    [MWUI_SKIN_BUTTON_FOCUS] = {0x00202A34u, 0xD0, 0xFF, 0, 0},
+    [MWUI_SKIN_SLIDER_TRACK] = {0x000C1014u, 0xE0, 0xFF, 0, 0x00292929u},
+    [MWUI_SKIN_SLIDER_FILL] = {0, 0xE0, 0xE0, 0, 0},
+    [MWUI_SKIN_SCROLL_TRACK] = {0x000C1014u, 0xC0, 0xFF, 0, 0x00292929u},
+    [MWUI_SKIN_TAB] = {0x00182028u, 0xE0, 0xFF, 0, 0x00DA9822u},
 };
 
 static unsigned channel(uint32_t argb, int shift)
@@ -203,8 +205,9 @@ static unsigned channel(uint32_t argb, int shift)
 static Texel plain_texel(const MwuiTheme *theme, MwuiSkin skin, int x, int y, int w, int h)
 {
     const Look *look = &k_look[skin];
-    const uint32_t rim = theme->color[MWUI_COLOR_RIM];
-    const uint32_t body = look->fill ? look->fill : rim;
+    const uint32_t theme_rim = theme->color[MWUI_COLOR_RIM];
+    const uint32_t rim = look->rim ? look->rim : theme_rim;
+    const uint32_t body = look->fill ? look->fill : theme_rim;
     const int edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
     Texel t = {channel(edge ? rim : body, 16), channel(edge ? rim : body, 8), channel(edge ? rim : body, 0),
                edge ? look->rim_a : look->fill_a};
@@ -214,6 +217,14 @@ static Texel plain_texel(const MwuiTheme *theme, MwuiSkin skin, int x, int y, in
         t.r = (t.r * (100u - k) + channel(rim, 16) * k) / 100u;
         t.g = (t.g * (100u - k) + channel(rim, 8) * k) / 100u;
         t.b = (t.b * (100u - k) + channel(rim, 0) * k) / 100u;
+    }
+    if (skin == MWUI_SKIN_TAB) {
+        /* The tab selector's chevrons: a "<" in the left cap and a ">" in the right, in the rim color, two texels thick. */
+        const int side = x < w / 2 ? x : w - 1 - x;
+        const int dy = y > 14 ? y - 14 : 14 - y;
+        const int arm = (side - 2) * 2;
+        if (side >= 2 && side <= 6 && y >= 4 && (dy == arm || dy == arm + 1))
+            t = (Texel){channel(rim, 16), channel(rim, 8), channel(rim, 0), 255};
     }
     return t;
 }

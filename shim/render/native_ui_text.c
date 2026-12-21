@@ -24,16 +24,18 @@ bool native_ui_text_layout(size_t length, NativeUiTextBox box, int cell_w, int c
         !isfinite(box.x1) || !isfinite(box.y1) || !(box.x1 > box.x0) || !(box.y1 > box.y0))
         return false;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
-    float scale = box_h * NATIVE_UI_TEXT_CAPITAL / (float)cell_h;
-    float advance = (float)cell_w * scale * NATIVE_UI_TEXT_PITCH;
+    const float scale = box_h * NATIVE_UI_TEXT_CAPITAL / (float)cell_h;
+    float aspect = NATIVE_UI_TEXT_ASPECT;
+    float advance = (float)cell_w * scale * aspect * NATIVE_UI_TEXT_PITCH;
     const float total = advance * (float)length;
     if (total > box_w) {
         const float shrink = box_w / total;
-        scale *= shrink;
+        aspect *= shrink; /* squeezed across, the height stays */
         advance *= shrink;
     }
     const float width = advance * (float)length;
     run->scale = scale;
+    run->aspect = aspect;
     run->advance = advance;
     run->glyph_h = scale * (float)cell_h;
     run->x0 = align == NATIVE_UI_TEXT_RIGHT ? box.x1 - width
@@ -161,7 +163,8 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
                     ++*missing;
                 continue;
             }
-            float dw = run.glyph_h * (float)N64C_CONSOLE_STROKE_COLS / (float)N64C_CONSOLE_STROKE_ROWS;
+            float dw = run.glyph_h * (float)N64C_CONSOLE_STROKE_COLS / (float)N64C_CONSOLE_STROKE_ROWS * run.aspect /
+                       NATIVE_UI_TEXT_ASPECT;
             float dh = run.glyph_h, src_w = (float)STROKE_W, src_h = (float)STROKE_H;
             if (rom) {
                 N64cFontGlyph glyph;
@@ -169,7 +172,7 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
                     continue;
                 src_w = (float)glyph.width;
                 src_h = (float)glyph.height;
-                dw = src_w * run.scale;
+                dw = src_w * run.scale * run.aspect;
                 dh = src_h * run.scale;
             }
             const float gx = run.x0 + (float)i * run.advance + (run.advance - dw) * 0.5f;

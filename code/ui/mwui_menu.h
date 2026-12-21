@@ -27,7 +27,8 @@ typedef enum {
     MWUI_BUTTON,    /* a focusable row */
     MWUI_SLIDER,    /* a focusable row: its caption left, its value text right and a track with a fill between */
     MWUI_SPACER,    /* empty room that takes a share of the free space */
-    MWUI_CHOICE     /* a focusable row: its caption left and the value of the choice it holds right, turned by left and right */
+    MWUI_CHOICE,    /* a focusable row: its caption left and the value of the choice it holds right, turned by left and right */
+    MWUI_TABS       /* a focusable tab selector: the name of the tab centred between two chevrons, turned by left and right */
 } MwuiKind;
 
 typedef struct MwuiNode MwuiNode;

@@ -18,6 +18,7 @@
 #include "ui/menu_pointer.h"
 #include "ui/screens.h"
 #include "ui/design.h"
+#include "ui/hud.h"
 #include "ui/mwui_screen_notice.h"
 #include "ui/mwui_skin.h"
 #include "ui/mwui_transition.h"

@@ -324,7 +324,8 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
             int align;
             if (part == 0) { /* the caption: centred on a label or a button, left on a row that holds a value */
                 box = (NativeUiTextBox){x_left, rect[1], row ? mid : x_right, rect[3]};
-                align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON) ? NATIVE_UI_TEXT_CENTRE
+                align = !row && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON || node->kind == MWUI_TABS)
+                            ? NATIVE_UI_TEXT_CENTRE
                                                                                            : NATIVE_UI_TEXT_LEFT;
             } else { /* the value: ends at the right edge of the row, before the track of a slider */
                 const float end = node->kind == MWUI_SLIDER ? x_right - track_w - pad : x_right;

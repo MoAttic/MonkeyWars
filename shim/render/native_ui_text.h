@@ -19,14 +19,18 @@ typedef struct {
     float x0, y0, x1, y1;
 } NativeUiTextBox;
 
-/* Where a line sits. scale is pixels per ROM texel, advance the pitch of one column, glyph_h the height of a capital. */
+/* Where a line sits. scale is pixels per ROM texel down a glyph, aspect the share of that a glyph takes across (the menu
+ * font is drawn narrower than its texels are wide), advance the pitch of one column, glyph_h the height of a capital. */
 typedef struct {
-    float scale, advance, glyph_h, x0, y0;
+    float scale, aspect, advance, glyph_h, x0, y0;
 } NativeUiTextRun;
 
-/* The share of the box height a capital takes, and the column pitch as a share of a ROM cell's width. */
+/* The share of the box height a capital takes, the share of a texel's height it takes across and the column pitch as a share
+ * of a glyph's width. A line wider than its box is squeezed across and keeps its height, so every row of a page reads at one
+ * size. */
 #define NATIVE_UI_TEXT_CAPITAL 0.70f
-#define NATIVE_UI_TEXT_PITCH 1.15f
+#define NATIVE_UI_TEXT_ASPECT 0.70f
+#define NATIVE_UI_TEXT_PITCH 1.08f
 
 /* Where a line sits across its box. */
 enum { NATIVE_UI_TEXT_LEFT = 0, NATIVE_UI_TEXT_CENTRE = 1, NATIVE_UI_TEXT_RIGHT = 2 };

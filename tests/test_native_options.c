@@ -1932,6 +1932,12 @@ static void sound_volume_tests(void)
     OptLive *sound = host_live_of(OPT_PAGE_SOUND);
     check(NativeOptions_IsPage(OPT_PAGE_SOUND) && sound != NULL && native_ui_scene_active(),
           "Sound Options is a host page with its scene up");
+    {
+        const OptImage *rock = sound ? (const OptImage *)(const void *)opt_child(&sound->root->node) : NULL;
+        check(rock && rock->node.kind == KIND_IMAGE && rock->image == MENU_ART_ROCK_IMAGE && rock->node.w >= 280 &&
+                  rock->node.h >= 180 && (rock->node.flags & NODE_VISIBLE),
+              "a host page keeps the cartridge's rock as its full bleed backdrop under the scene");
+    }
     check(host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_MUSIC, "MUSIC:") &&
               host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_EFFECTS, "SOUND:") &&
               host_caption_is(OPT_PAGE_SOUND, OPT_ROW_ID + SOUND_OUTPUT, "AUDIO OUTPUT >") &&

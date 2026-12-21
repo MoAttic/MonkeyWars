@@ -78,14 +78,32 @@ static float host_level(void *user, int id)
 /* The scene of a page: a panel at the Main Menu's width of a button for each row and Go Back last. */
 static void build_host_page(const OptPage *page, OptLive *live)
 {
-    OptRoot *root = Cache_AllocateMemory((s32)sizeof *root);
-    memset(root, 0, sizeof *root);
+    OptRoot *root = Cache_AllocateMemory((s32)(sizeof *root + sizeof(OptImage)));
+    memset(root, 0, sizeof *root + sizeof(OptImage));
     root->node.kind = KIND_ROOT;
     root->node.id = (s16)page->id;
     root->node.flags = NODE_VISIBLE;
     root->node.w = DESIGN_MENU_W;
     root->node.h = DESIGN_MENU_H;
-    if (live->compact) root->node.flags |= NODE_OVERLAY;
+    if (live->compact) {
+        root->node.flags |= NODE_OVERLAY;
+    } else {
+        /* The page's stone: the one image of the cartridge's rock, which the front end draws as the full bleed backdrop
+         * behind a scene (menu_layout covers the glass with it). A page that lies over a running game draws none. */
+        OptImage *rock = (OptImage *)(void *)(root + 1);
+        rock->node.kind = KIND_IMAGE;
+        rock->node.id = 1;
+        rock->node.flags = NODE_VISIBLE;
+        rock->node.alpha = 255;
+        rock->node.x = 18;
+        rock->node.y = DESIGN_ROCK_Y;
+        rock->node.w = 284;
+        rock->node.h = DESIGN_ROCK_H;
+        rock->node.scale_x = rock->node.scale_y = 1.0f;
+        rock->image = MENU_ART_ROCK_IMAGE;
+        opt_set_parent(&rock->node, &root->node);
+        root->node.child = opt_node_set(&rock->node);
+    }
     live->root = root;
     live->rows = NULL;
     live->host = true;

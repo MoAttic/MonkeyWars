@@ -73,8 +73,9 @@ static void layout(void) {
     check(near(right.x0 + right.advance * 5.0f, 300.0f), "a right line ends at the box's right edge");
     NativeUiTextRun wide;
     check(native_ui_text_layout(500, box, CELL, CELL, true, &wide), "a long line lays out");
-    check(near(wide.advance * 500.0f, 200.0f) && near(wide.x0, 100.0f) && wide.scale < run.scale,
-          "a line wider than the box is shrunk evenly to fit it");
+    check(near(wide.advance * 500.0f, 200.0f) && near(wide.x0, 100.0f) && wide.aspect < run.aspect &&
+              near(wide.glyph_h, run.glyph_h),
+          "a line wider than the box is squeezed across to fit it and keeps its height");
     check(!native_ui_text_layout(0, box, CELL, CELL, true, &run), "no characters is a refusal");
     check(!native_ui_text_layout(3, box, 0, CELL, true, &run) && !native_ui_text_layout(3, box, CELL, -1, true, &run),
           "a cell with no size is a refusal");

@@ -1,4 +1,4 @@
-code/afile/native_afile.c 11
+code/afile/fs_async.c 11
 code/assets/anim_clip.c 5
 code/assets/anim_clip_guest.c 7
 code/assets/asset_handle.c 3
@@ -178,12 +178,12 @@ code/sys/audio_dsp.h 4
 code/sys/@/com_config.c 3
 code/sys/@/com_config_controls.c 1
 code/sys/@/com_config_cvars.h 10
+code/sys/@/com_json.c 38
 code/sys/@/config_platform.c 1
 code/sys/@/framerate_settings.c 12
 code/sys/@/game_entry.c 105
+code/sys/@/in_controls.c 12
 code/sys/@/mods.c 97
-code/sys/@/native_controls.c 12
-code/sys/@/native_json.c 44
 code/sys/@/quick_match.c 16
 code/sys/@/quick_match_cvars.h 1
 code/sys/@/resolution_settings.c 7

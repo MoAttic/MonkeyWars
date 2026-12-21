@@ -313,7 +313,6 @@
 1 code/game/include/PORT/GUEST_CHECKS/INCLUDE_MATH_N64_ENG_H.H
 1 code/game/include/PORT/GUEST_CHECKS/INCLUDE_RENDER_SETN64_DRAWINTROBACKDROP_H.H
 1 code/game/include/PORT/GUEST_CHECKS/INCLUDE_RENDER_SETN64_STARTROUND_H.H
-12 code/game/include/PORT/GUEST_CHECKS/SRC_ENGINE_CONTPAD_N64C_WEAPON_SELECT_H.H
 18 code/game/include/PORT/GUEST_LAYOUT.H
 4 code/game/include/PORT/QUICKMATCH.H
 1 code/game/include/PORT/RUNNER_MATCH.H
@@ -853,8 +852,7 @@
 1 code/game/src/ENGINE/CHEATS/S_WEAPONHIDDENTEXT.c
 1 code/game/src/ENGINE/CHEATS/S_WEAPONVISTEXT.c
 1 code/game/src/ENGINE/CINEMA/CINEMA/CINEMA.c
-18 code/game/src/ENGINE/CONTPAD/CONTPAD.c
-12 code/game/src/ENGINE/CONTPAD/n64c_weapon_select.h
+3 code/game/src/ENGINE/CONTPAD/CONTPAD.c
 2 code/game/src/ENGINE/CONTROL/CONTROL.c
 3 code/game/src/ENGINE/CONTROL/CONTROL_CYCLEACTORSNAPSHOTMODE.c
 11 code/game/src/ENGINE/CONTROL/render_controller_input.c
@@ -1272,9 +1270,8 @@
 3 code/input/in_controls_json.h
 2 code/input/in_cpak.h
 1 code/input/in_edition.h
-13 code/input/in_host.c
+8 code/input/in_host.c
 6 code/input/in_input.c
-1 code/input/in_input.h
 4 code/input/in_mouse.c
 22 code/input/in_pakfmt.c
 3 code/input/in_pfs.c
@@ -1503,7 +1500,7 @@
 9 shim/tests/test_guest_stack_word.c
 14 shim/tests/test_guest_wait.c
 6 shim/tests/test_host_fpu.c
-126 shim/tests/test_input_sdl.c
+69 shim/tests/test_input_sdl.c
 14 shim/tests/test_int_pair.c
 36 shim/tests/test_interrupts.c
 31 shim/tests/test_kseg_win.c
@@ -1615,7 +1612,7 @@
 3 tests/main_menu_back_title/whoosh_pacing.c
 1 tests/menu_stack_preview/CMakeLists.txt
 12 tests/menu_stack_preview/test_menu_stack_preview.c
-8 tests/native_wheel/test_native_wheel.c
+3 tests/native_wheel/test_native_wheel.c
 1 tests/owner_height_guest64/test_owner_height_guest64.c
 7 tests/pak_name_entry_guest64/test_pak_name_entry.c
 8 tests/pak_players/test_pak_players.c

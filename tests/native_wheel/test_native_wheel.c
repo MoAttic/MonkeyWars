@@ -20,7 +20,7 @@
 #include "PORT/MOUSE_LOOK.H"
 #include "TYPES.H"
 #include "input/in_look_host.h"
-#include "n64c_weapon_select.h"
+#include "weapon_select.h"
 
 extern void ContPad_BuildControllerState(ControllerInput *input, Player *player);
 extern int ContPad_NativeWeaponWheelHeld(const void *player);
@@ -69,7 +69,7 @@ ButtonRemap g_controllerButtonRemap[1] = {{0, 0}};
 N64cGuestPtr g_weaponInfoByType[22];
 N64cGuestPtr g_displayListCursor;
 
-static N64cWeaponInput fake_weapon_input;
+static WeaponWheelInput fake_weapon_input;
 static IN_ModernInput fake_modern_input;
 static int staged_look_calls;
 
@@ -80,8 +80,8 @@ unsigned UI_MenuCurrent(void) { return 0; }
 IN_ModernInput IN_ModernInputRead(int port) { (void)port; return fake_modern_input; }
 void IN_LookStage(int port, NativeMouseLook look) { (void)port; (void)look; staged_look_calls++; }
 void IN_LookDeferMouse(int port, NativeMouseLook mouse) { (void)port; (void)mouse; }
-N64cWeaponInput n64c_weapon_input_take(int port) {
-    N64cWeaponInput out = fake_weapon_input;
+WeaponWheelInput IN_TakeWeaponInput(int port) {
+    WeaponWheelInput out = fake_weapon_input;
     (void)port;
     fake_weapon_input.pressed = 0;
     fake_weapon_input.direct = 0;
@@ -151,7 +151,7 @@ static void setup_player(unsigned serial) {
     actor->selectedAction = 0;
     actor->nextWeapon = 0;
     TeamSelect_ResetWeaponWheel(barrel_of());
-    fake_weapon_input = (N64cWeaponInput){.serial = serial, .active = 1};
+    fake_weapon_input = (WeaponWheelInput){.serial = serial, .active = 1};
     fake_modern_input = (IN_ModernInput){.has_sample = 1};
     staged_look_calls = 0;
 }

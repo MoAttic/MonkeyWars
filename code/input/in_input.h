@@ -17,7 +17,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#include "game/src/ENGINE/CONTPAD/n64c_weapon_select.h"
+#include "game/src/ENGINE/CONTPAD/weapon_select.h"
 int IN_RumblePresent(int port);
 int IN_Rumble(int port, int on);
 int IN_RumbleLevel(int port, float level);

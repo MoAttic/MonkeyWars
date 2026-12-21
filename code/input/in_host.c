@@ -56,7 +56,7 @@ static enum { INPUT_GAME, INPUT_TITLE, INPUT_MENU, INPUT_OPTIONS, INPUT_CAPTURE 
 static bool input_focused, input_background;
 static unsigned input_context_serial;
 static unsigned snapshot_serial[NATIVE_PLAYERS];
-static N64cWeaponInput weapon_input[NATIVE_PLAYERS];
+static WeaponWheelInput weapon_input[NATIVE_PLAYERS];
 static int weapon_number_key;
 static struct {
     int active, drag_axis;
@@ -159,7 +159,7 @@ void IN_EdPadOpened(PadDevice *d, const char *id, int owner)
 static void reset_weapon_input(int port)
 {
     pthread_mutex_lock(&IN_In.snapshot_mutex);
-    weapon_input[port] = (N64cWeaponInput){.serial = weapon_input[port].serial + 1};
+    weapon_input[port] = (WeaponWheelInput){.serial = weapon_input[port].serial + 1};
     pthread_mutex_unlock(&IN_In.snapshot_mutex);
     wheel_key[port] = (IN_WheelKey){0};
 }
@@ -181,10 +181,10 @@ void IN_EdStampSnapshot(int port) { snapshot_serial[port] = input_context_serial
 
 int IN_EdSnapshotStale(int port) { return snapshot_serial[port] != UI_MenuInputSerial(); }
 
-N64cWeaponInput n64c_weapon_input_take(int port)
+WeaponWheelInput IN_TakeWeaponInput(int port)
 {
     pthread_mutex_lock(&IN_In.snapshot_mutex);
-    const N64cWeaponInput input = weapon_input[port];
+    const WeaponWheelInput input = weapon_input[port];
     weapon_input[port].direct = weapon_input[port].pressed = weapon_input[port].cancel = 0;
     weapon_input[port].mouse_x = weapon_input[port].mouse_y = 0;
     if (!input.held) weapon_input[port].stick_x = weapon_input[port].stick_y = 0;
@@ -1130,7 +1130,7 @@ static bool sample_weapon_input(int port, IN_PadState *pad, IN_ModernInput *mode
     }
     const float gain = IN_WheelCursorGain(tuning);
     pthread_mutex_lock(&IN_In.snapshot_mutex);
-    N64cWeaponInput *input = &weapon_input[port];
+    WeaponWheelInput *input = &weapon_input[port];
     const bool opening = held && !input->held;
     input->active = 1;
     input->pressed |= opening;

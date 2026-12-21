@@ -15,7 +15,7 @@
 #include "MENU/TEAMMENU.H"
 #include "input/in_look.h"
 #include "input/in_look_host.h"
-#include "n64c_weapon_select.h"
+#include "weapon_select.h"
 #include "PORT/MOUSE_LOOK.H"
 #include <math.h>
 
@@ -69,7 +69,7 @@ static s16 previous_available_weapon(Shared_ActorView *player) {
 
 typedef struct {
     int count;
-    s16 weapon[N64C_WEAPON_TYPES];
+    s16 weapon[WEAPON_TYPES];
 } WeaponInventory;
 
 typedef struct {
@@ -79,7 +79,7 @@ typedef struct {
     float mouseX, mouseY;
 } WeaponGesture;
 
-static WeaponGesture weaponGesture[N64C_WEAPON_PORTS];
+static WeaponGesture weaponGesture[WEAPON_PORTS];
 
 static CBarrel *player_weapon_barrel(Player *player) {
     return (CBarrel *)(void *)&((SharedPlayer *)player)->views5E8.view938_162.weaponWheel;
@@ -87,7 +87,7 @@ static CBarrel *player_weapon_barrel(Player *player) {
 
 int ContPad_NativeWeaponWheelHeld(const void *player) {
     int port;
-    for (port = 0; port < N64C_WEAPON_PORTS; ++port)
+    for (port = 0; port < WEAPON_PORTS; ++port)
         if (weaponGesture[port].owner == (const Player *)player && weaponGesture[port].open) return 1;
     return 0;
 }
@@ -97,7 +97,7 @@ static WeaponInventory available_weapons(Shared_ActorView *actor) {
     int weapon;
     /* The original barrel stores a holding flag and an ordered slot per weapon.
        Insert by slot and keep weapon ID order within a shared slot. */
-    for (weapon = 0; weapon < N64C_WEAPON_TYPES; ++weapon) {
+    for (weapon = 0; weapon < WEAPON_TYPES; ++weapon) {
         const Shared_ActionSlot action = actor->actions[weapon];
         int at;
         /* The game falls back to weapon zero when the barrel has no melee entry. */
@@ -131,7 +131,7 @@ static void open_native_wheel(WeaponGesture *gesture, CBarrel *barrel, Player *p
     barrel->m_Time = 0.0f;
     TeamSelect_InitWeaponChoices(barrel, 1, (TeamWeaponPlayer *)player);
     barrel->m_Mode = 1;
-    if (barrel->m_Selected < 0 && (unsigned)current < N64C_WEAPON_TYPES) {
+    if (barrel->m_Selected < 0 && (unsigned)current < WEAPON_TYPES) {
         const int currentSlot = actor->actions[current].category;
         if ((unsigned)currentSlot < 8 && barrel->m_WeaponList[currentSlot].m_Weapon >= 0)
             barrel->m_Selected = currentSlot;
@@ -150,9 +150,9 @@ static void close_native_wheel(CBarrel *barrel) {
 }
 
 /* Native CBarrel slots sit clockwise from twelve o'clock at slot->m_Rot radians. */
-static void aim_native_wheel(WeaponGesture *gesture, CBarrel *barrel, N64cWeaponInput input) {
+static void aim_native_wheel(WeaponGesture *gesture, CBarrel *barrel, WeaponWheelInput input) {
     float x = input.stick_x, y = input.stick_y;
-    const int stickActive = x * x + y * y >= N64C_WHEEL_STICK_DEAD * N64C_WHEEL_STICK_DEAD;
+    const int stickActive = x * x + y * y >= WHEEL_STICK_DEAD * WHEEL_STICK_DEAD;
     const int mouseMoved = input.mouse_x != 0.0f || input.mouse_y != 0.0f;
     if (stickActive && !mouseMoved) {
         gesture->mouseX = 0.0f;
@@ -161,11 +161,11 @@ static void aim_native_wheel(WeaponGesture *gesture, CBarrel *barrel, N64cWeapon
     gesture->mouseX += input.mouse_x;
     gesture->mouseY += input.mouse_y;
     const float distance = hypotf(gesture->mouseX, gesture->mouseY);
-    if (distance > N64C_WHEEL_MOUSE_RADIUS) {
-        gesture->mouseX *= N64C_WHEEL_MOUSE_RADIUS / distance;
-        gesture->mouseY *= N64C_WHEEL_MOUSE_RADIUS / distance;
+    if (distance > WHEEL_MOUSE_RADIUS) {
+        gesture->mouseX *= WHEEL_MOUSE_RADIUS / distance;
+        gesture->mouseY *= WHEEL_MOUSE_RADIUS / distance;
     }
-    if (distance >= N64C_WHEEL_MOUSE_DEAD) {
+    if (distance >= WHEEL_MOUSE_DEAD) {
         x = gesture->mouseX;
         y = gesture->mouseY;
     } else if (!stickActive) {
@@ -179,7 +179,7 @@ static void aim_native_wheel(WeaponGesture *gesture, CBarrel *barrel, N64cWeapon
     int i;
     for (i = 0; i < 8; ++i) {
         const CBarrelWeapon *slot = &barrel->m_WeaponList[i];
-        if (slot->m_Weapon < 0 || slot->m_Weapon >= N64C_WEAPON_TYPES || !slot->m_bEnabled) continue;
+        if (slot->m_Weapon < 0 || slot->m_Weapon >= WEAPON_TYPES || !slot->m_bEnabled) continue;
         const float dot = dx * sinf(slot->m_Rot) - dy * cosf(slot->m_Rot);
         if (dot > bestDot) {
             bestDot = dot;
@@ -193,7 +193,7 @@ static void aim_native_wheel(WeaponGesture *gesture, CBarrel *barrel, N64cWeapon
     }
 }
 
-static int update_weapon_gesture(Player *player, int port, N64cWeaponInput input, int cycle) {
+static int update_weapon_gesture(Player *player, int port, WeaponWheelInput input, int cycle) {
     Shared_ActorView *actor = (Shared_ActorView *)player;
     CBarrel *barrel = player_weapon_barrel(player);
     WeaponGesture *gesture = &weaponGesture[port];
@@ -255,7 +255,7 @@ static int apply_modern_actions(Player *player, ControllerInput *input, int port
     Shared_ActorView *weapons = (Shared_ActorView *)player;
     const u8 itemMenuState = *(const u8 *)&((const SharedPlayer *)player)->views5E8.viewD40_165.toggleMenu;
     const int itemMenuActive = (input->buttons & ITEM_MENU_BUTTON) != 0 || itemMenuState != 0;
-    const N64cWeaponInput weaponInput = n64c_weapon_input_take(port);
+    const WeaponWheelInput weaponInput = IN_TakeWeaponInput(port);
     const int cycle = itemMenuActive ? 0 : (input->pressedButtons & PREVIOUS_WEAPON ? -1 : (input->pressedButtons & NEXT_WEAPON ? 1 : 0));
     const int selecting = update_weapon_gesture(player, port, weaponInput, cycle);
     if (!itemMenuActive && !weaponInput.active && !player->locked && weapons->health > 0 &&

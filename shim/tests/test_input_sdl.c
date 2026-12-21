@@ -1332,9 +1332,9 @@ static void pc_button_defaults(void)
     CHECK(sample_port(1).button == IN_PAD_B);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
-    CHECK(sample_port(1).button == 0 && n64c_weapon_input_take(1).held);
+    CHECK(sample_port(1).button == 0 && IN_TakeWeaponInput(1).held);
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
-    CHECK(sample_port(1).button == 0 && !n64c_weapon_input_take(1).held);
+    CHECK(sample_port(1).button == 0 && !IN_TakeWeaponInput(1).held);
 
     NativeBinds *binds = IN_Binds();
     IN_BindsPlayerSchemeDefaults(binds, 0, 2);
@@ -1562,10 +1562,10 @@ static void menu_game_contexts(void)
     CHECK(sample().stick_x == -80);
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFTX] = 0;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
-    CHECK(sample().button == 0 && n64c_weapon_input_take(0).held); /* L2 is the weapon wheel trigger in the PC layout */
+    CHECK(sample().button == 0 && IN_TakeWeaponInput(0).held); /* L2 is the weapon wheel trigger in the PC layout */
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
 
     NativeBinds *map = IN_Binds();
     IN_BindsPlayerSchemeDefaults(map, 0, 2);
@@ -1764,16 +1764,16 @@ static void keyboard_wheel_modes(void)
     key_event(SDL_SCANCODE_TAB, false);
     mouse_motion(10.f, -6.f);
     check_neutral(sample());
-    N64cWeaponInput input = n64c_weapon_input_take(0);
+    WeaponWheelInput input = IN_TakeWeaponInput(0);
     CHECK(input.held && input.pressed && input.mouse_x == 20 && input.mouse_y == -12);
     host_keyboard.wheel_cursor_speed = 4;
     mouse_motion(10.f, -6.f);
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && input.mouse_x == 5 && input.mouse_y == -3);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(!input.held && !input.cancel);
     host_keyboard.wheel_cursor_speed = 8;
 
@@ -1781,18 +1781,18 @@ static void keyboard_wheel_modes(void)
     host_keyboard.number_keys = 0;
     key_event(SDL_SCANCODE_3, false);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).direct == 0);
+    CHECK(IN_TakeWeaponInput(0).direct == 0);
     host_keyboard.number_keys = 1;
     key_event(SDL_SCANCODE_3, false);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).direct == 3);
+    CHECK(IN_TakeWeaponInput(0).direct == 3);
 
     /* OFF: Tab opens nothing. */
     host_keyboard.wheel_key = IN_WHEEL_KEY_OFF;
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
 
@@ -1801,15 +1801,15 @@ static void keyboard_wheel_modes(void)
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).held);
+    CHECK(IN_TakeWeaponInput(0).held);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && !input.pressed);
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(!input.held && !input.cancel);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
@@ -1820,10 +1820,10 @@ static void keyboard_wheel_modes(void)
     check_neutral(sample());
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).held);
+    CHECK(IN_TakeWeaponInput(0).held);
     mouse_click();
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(!input.held && !input.cancel);
 
     /* TOGGLE closed by Escape cancels. */
@@ -1832,12 +1832,12 @@ static void keyboard_wheel_modes(void)
     sample();
     keyboard[SDL_SCANCODE_TAB] = false;
     sample();
-    CHECK(n64c_weapon_input_take(0).held);
+    CHECK(IN_TakeWeaponInput(0).held);
     key_event(SDL_SCANCODE_ESCAPE, false);
     sample();
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(!input.held && input.cancel);
-    CHECK(!n64c_weapon_input_take(0).cancel);
+    CHECK(!IN_TakeWeaponInput(0).cancel);
 
     /* HOLD with select on click: the click picks, a plain release cancels. */
     host_keyboard.wheel_key = IN_WHEEL_KEY_HOLD;
@@ -1845,22 +1845,22 @@ static void keyboard_wheel_modes(void)
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).held);
+    CHECK(IN_TakeWeaponInput(0).held);
     mouse_click();
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(!input.held && !input.cancel);
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).held);
+    CHECK(IN_TakeWeaponInput(0).held);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(!input.held && input.cancel);
     host_keyboard.wheel_select = IN_WHEEL_SELECT_RELEASE;
 
@@ -1871,17 +1871,17 @@ static void keyboard_wheel_modes(void)
     keyboard[SDL_SCANCODE_D] = true;
     mouse_motion(40.f, 40.f);
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && input.stick_x == 1.f && input.stick_y == 0 && input.mouse_x == 0 && input.mouse_y == 0);
     keyboard[SDL_SCANCODE_D] = false;
     keyboard[SDL_SCANCODE_W] = true;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && input.stick_x == 0 && input.stick_y == -1.f);
     keyboard[SDL_SCANCODE_W] = false;
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
 
     /* The pad L2 trigger still holds the wheel in any key mode. */
     plug_in_pads();
@@ -1890,10 +1890,10 @@ static void keyboard_wheel_modes(void)
     host_keyboard.wheel_pick = IN_WHEEL_PICK_MOUSE;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).held);
+    CHECK(IN_TakeWeaponInput(0).held);
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
     IN_KeyboardSource(NULL);
     IN_Stop();
 }
@@ -1938,25 +1938,25 @@ static void modern_weapon_input(void)
     CHECK(IN_Start(window, 0));
     IN_LookScheme(0, 2);
     check_neutral(sample());
-    for (int i = 0; i < N64C_WEAPON_NUMBER_KEYS; ++i) {
+    for (int i = 0; i < WEAPON_NUMBER_KEYS; ++i) {
         key_event(SDL_SCANCODE_1 + i, false);
         check_neutral(sample());
-        CHECK(n64c_weapon_input_take(0).direct == i + 1);
-        CHECK(n64c_weapon_input_take(0).direct == 0);
+        CHECK(IN_TakeWeaponInput(0).direct == i + 1);
+        CHECK(IN_TakeWeaponInput(0).direct == 0);
     }
     key_event(SDL_SCANCODE_2, true);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).direct == 0);
+    CHECK(IN_TakeWeaponInput(0).direct == 0);
 
     keyboard[SDL_SCANCODE_TAB] = true;
     key_event(SDL_SCANCODE_TAB, false);
     check_neutral(sample());
-    N64cWeaponInput input = n64c_weapon_input_take(0);
+    WeaponWheelInput input = IN_TakeWeaponInput(0);
     CHECK(input.active && input.pressed && input.held && !input.direct);
     CHECK(!input.mouse_x && !input.mouse_y && !input.stick_x && !input.stick_y);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.active && !input.pressed && !input.held && !input.direct);
 
     /* Camera motion can be pending when the first wheel sample arrives. */
@@ -1966,15 +1966,15 @@ static void modern_weapon_input(void)
     key_event(SDL_SCANCODE_TAB, false);
     mouse_motion(28.f, -16.f);
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.active && input.pressed && input.held && input.mouse_x == 28 && input.mouse_y == -16);
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && !input.pressed && input.mouse_x == 0 && input.mouse_y == 0);
     IN_ModernInput camera = IN_ModernInputRead(0);
     CHECK(camera.mouse.x == 0 && camera.mouse.y == 0);
     keyboard[SDL_SCANCODE_TAB] = false;
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
 
     /* Assign Pad 0 to Player 1: L2 opens the wheel and right stick aims it while suppressing camera aim. */
     plug_in_pads();
@@ -1983,33 +1983,33 @@ static void modern_weapon_input(void)
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 32767;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_DPAD_LEFT] = true;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && input.pressed && input.stick_x == 1.f && input.stick_y == 0);
     camera = IN_ModernInputRead(0);
     CHECK(camera.aim.x == 0 && camera.aim.y == 0);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = IN_Binds()->deadzone;
     devices[0].buttons[SDL_GAMEPAD_BUTTON_DPAD_LEFT] = false;
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).stick_x == 0);
+    CHECK(IN_TakeWeaponInput(0).stick_x == 0);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 0;
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTY] = SDL_MIN_SINT16;
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.held && input.stick_y == -1.f);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHTY] = 0;
     devices[0].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).held);
+    CHECK(!IN_TakeWeaponInput(0).held);
     CHECK(IN_InputAssignPlug(IN_ASSIGN_KBM, 1, NULL, 0));
     CHECK(IN_InputAssignSet(IN_ASSIGN_KBM, 1, NULL, 0));
     check_neutral(sample());
     UI_MenuContext(MENU_MAIN, 3);
     key_event(SDL_SCANCODE_3, false);
     check_neutral(sample());
-    CHECK(!n64c_weapon_input_take(0).active);
+    CHECK(!IN_TakeWeaponInput(0).active);
     UI_MenuContext(0, -1);
     check_neutral(sample());
-    input = n64c_weapon_input_take(0);
+    input = IN_TakeWeaponInput(0);
     CHECK(input.active && !input.held && !input.direct);
 
     CHECK(IN_CaptureBegin(NATIVE_DEV_KEYBOARD));
@@ -2017,7 +2017,7 @@ static void modern_weapon_input(void)
     NativeBind binding;
     CHECK(IN_CapturePoll(&binding) == 1 && binding.code == SDL_SCANCODE_6);
     check_neutral(sample());
-    CHECK(n64c_weapon_input_take(0).direct == 0);
+    CHECK(IN_TakeWeaponInput(0).direct == 0);
     IN_Stop();
 }
 
@@ -3943,9 +3943,9 @@ static void switch_magic_ns_and_aliased_trigger(void)
     IN_LookScheme(0, 2);
     UI_MenuContext(0, -1);
     check_neutral(sample());
-    CHECK((sample().button & (IN_PAD_Z | IN_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
+    CHECK((sample().button & (IN_PAD_Z | IN_PAD_B)) == 0 && !IN_TakeWeaponInput(0).held);
     devices[0].axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
-    CHECK((sample().button & (IN_PAD_Z | IN_PAD_B)) == 0 && !n64c_weapon_input_take(0).held);
+    CHECK((sample().button & (IN_PAD_Z | IN_PAD_B)) == 0 && !IN_TakeWeaponInput(0).held);
     devices[0].alias_triggers_to_right_stick = false;
     IN_Stop();
 
@@ -5766,8 +5766,8 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[1].buttons[SDL_GAMEPAD_BUTTON_WEST] = true; /* suppressed while wheel is held */
     IN_Update();
     CHECK(read_port(1, NULL).button == 0);
-    N64cWeaponInput w1 = n64c_weapon_input_take(1);
-    N64cWeaponInput w0 = n64c_weapon_input_take(0);
+    WeaponWheelInput w1 = IN_TakeWeaponInput(1);
+    WeaponWheelInput w0 = IN_TakeWeaponInput(0);
     CHECK(w1.active && w1.held && w1.pressed && w1.stick_x == 1.0f && w1.stick_y == 0.0f);
     CHECK(w0.active && !w0.held);
     CHECK(IN_ModernInputRead(1).aim.x == 0.0f && IN_ModernInputRead(1).aim.y == 0.0f);
@@ -5779,20 +5779,20 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 0;
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTY] = 32767;
     IN_Update();
-    w1 = n64c_weapon_input_take(1);
+    w1 = IN_TakeWeaponInput(1);
     CHECK(w1.held && !w1.pressed && w1.stick_x == 0.0f && w1.stick_y == 1.0f);
     CHECK(IN_ModernInputRead(1).aim.x == 0.0f && IN_ModernInputRead(1).aim.y == 0.0f);
 
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTX] = SDL_MIN_SINT16;
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTY] = 0;
     IN_Update();
-    w1 = n64c_weapon_input_take(1);
+    w1 = IN_TakeWeaponInput(1);
     CHECK(w1.held && w1.stick_x == -1.0f && w1.stick_y == 0.0f);
 
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 0;
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTY] = SDL_MIN_SINT16;
     IN_Update();
-    w1 = n64c_weapon_input_take(1);
+    w1 = IN_TakeWeaponInput(1);
     CHECK(w1.held && w1.stick_x == 0.0f && w1.stick_y == -1.0f);
 
     /* Release L2: closes cleanly without cancel, right stick resumes camera look. */
@@ -5800,7 +5800,7 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 32767;
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTY] = 0;
     IN_Update();
-    w1 = n64c_weapon_input_take(1);
+    w1 = IN_TakeWeaponInput(1);
     CHECK(w1.active && !w1.held && !w1.cancel);
     CHECK(IN_ModernInputRead(1).aim.x > 0.0f);
     devices[1].axes[SDL_GAMEPAD_AXIS_RIGHTX] = 0;
@@ -5812,13 +5812,13 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 200;
     UI_MenuContext(0, -1);
     IN_Update();
-    CHECK(!n64c_weapon_input_take(2).held);
+    CHECK(!IN_TakeWeaponInput(2).held);
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
     IN_Update();
-    CHECK(n64c_weapon_input_take(2).held);
+    CHECK(IN_TakeWeaponInput(2).held);
     devices[2].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
     IN_Update();
-    CHECK(!n64c_weapon_input_take(2).held);
+    CHECK(!IN_TakeWeaponInput(2).held);
 
     /* Face buttons WEST / EAST cycle prev / next weapon on ports 3 and 4 as well. */
     devices[2].buttons[SDL_GAMEPAD_BUTTON_WEST] = true;
@@ -5834,11 +5834,11 @@ static void gamepad_weapon_wheel_and_face_cycle(void)
                                       (NativeBind){NATIVE_BIND_PAD_BUTTON, 0, SDL_GAMEPAD_BUTTON_LEFT_STICK}));
     devices[3].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 32767;
     IN_Update();
-    CHECK(!n64c_weapon_input_take(3).held);
+    CHECK(!IN_TakeWeaponInput(3).held);
     devices[3].axes[SDL_GAMEPAD_AXIS_LEFT_TRIGGER] = 0;
     devices[3].buttons[SDL_GAMEPAD_BUTTON_LEFT_STICK] = true;
     IN_Update();
-    CHECK(n64c_weapon_input_take(3).held);
+    CHECK(IN_TakeWeaponInput(3).held);
     devices[3].buttons[SDL_GAMEPAD_BUTTON_LEFT_STICK] = false;
 
     devices[0].nintendo_face = false;

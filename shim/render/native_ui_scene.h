@@ -87,6 +87,19 @@ void native_ui_scene_close(NativeUiSceneDraw *draw);
 bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_h, NativeUiSink sink, void *user,
                                int *skipped);
 
+/* The layers a game screen wears from the mod's menu theme without a tree of its own: the shared dark steel Bayer backdrop
+ * under the screen's art (NATIVE_UI_LAYER_UNDER), then over the art the full bleed scanlines, the 14 texel inset frame and a
+ * sidebar bevel over a rect in target pixels (NATIVE_UI_LAYER_OVER). backdrop is a NATIVE_UI_BACKDROP_ value: scanlines alone
+ * for Character Select, the loadout bay for Trial Catalog and Pause Bay Options. */
+enum { NATIVE_UI_LAYER_UNDER = 0, NATIVE_UI_LAYER_OVER };
+typedef struct {
+    int backdrop;
+    int part;
+    float sidebar[4]; /* x0, y0, x1, y1 in target pixels, an empty rect for none */
+} NativeUiLayers;
+bool native_ui_layers_emit(NativeUiSceneDraw *draw, const NativeUiLayers *layers, float target_w, float target_h,
+                           NativeUiSink sink, void *user, int *skipped);
+
 #ifdef __cplusplus
 }
 #endif

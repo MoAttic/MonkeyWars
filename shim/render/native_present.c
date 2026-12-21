@@ -315,6 +315,7 @@ struct N64cNativePresent {
     N64cPresentDrawFilter filter;
     void *filter_user;
     N64cNativeConsole *console; /* the drop down console, drawn over every frame (native_console.h) */
+    NativeUiSceneDraw *ui_layers; /* the layers a game screen wears from the mod's theme (native_ui_scene.h) */
     NativeUiSceneDraw *ui_scene;  /* the declarative menu the game mod has up, under the console (native_ui_scene.h) */
     FrameDraws frame;           /* the frame's arrays and draw memory, kept from frame to frame */
     R_CommandList commands;     /* the frame's passes, kept so a frame reuses the pass array */
@@ -540,6 +541,7 @@ void n64c_native_present_close(N64cNativePresent *present) {
     free(present->textures);
     n64c_native_console_close(present->console);
     native_ui_scene_close(present->ui_scene);
+    native_ui_scene_close(present->ui_layers);
     free(present);
 }
 
@@ -921,6 +923,42 @@ static bool emit_pak_well(N64cNativePresent *present, FrameDraws *frame, const M
     return true;
 }
 
+/* What a game screen wears from the mod's theme: Character Select the full bleed scanlines, and the Trial Catalog and the
+ * Pause Bay the loadout bay (the shared dark steel backdrop, the scanlines and the inset frame). The Trial Catalog's left
+ * rail also takes the diagonal sidebar bevel. */
+enum { OWNER_CHARACTER_SELECT = 7, OWNER_PAUSE_BAY = 22 };
+static int screen_layer_backdrop(int owner) {
+    if (owner == OWNER_CHARACTER_SELECT)
+        return NATIVE_UI_BACKDROP_SCANLINES;
+    if (owner == RAIL_OWNER_TRIAL_CATALOG || owner == OWNER_PAUSE_BAY)
+        return NATIVE_UI_BACKDROP_LOADOUT;
+    return NATIVE_UI_BACKDROP_NONE;
+}
+
+static bool emit_screen_layers(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout, int part,
+                               size_t *inserted) {
+    const int owner = menu_presentation().owner;
+    NativeUiLayers layers = {screen_layer_backdrop(owner), part, {0.0f, 0.0f, 0.0f, 0.0f}};
+    if (inserted)
+        *inserted = 0;
+    if (layers.backdrop == NATIVE_UI_BACKDROP_NONE || layout->container.portrait)
+        return true;
+    if (owner == RAIL_OWNER_TRIAL_CATALOG && layout->left_rail[2] > layout->left_rail[0]) {
+        memcpy(layers.sidebar, layout->left_rail, sizeof layers.sidebar);
+    }
+    if (!present->ui_layers)
+        present->ui_layers = native_ui_scene_open();
+    if (!present->ui_layers)
+        return true;
+    const size_t before = frame->count;
+    int skipped = 0;
+    const bool ok = native_ui_layers_emit(present->ui_layers, &layers, layout->target_w, layout->target_h, console_sink,
+                                          frame, &skipped);
+    if (inserted)
+        *inserted = frame->count - before;
+    return ok;
+}
+
 /* The metal plate over what the cartridge baked into the left rail art (rail_plate.h) and the prompt cap of the active
  * input device in the socket. A patch is taken out to whole pixels so no edge of the baked art shows past it. */
 static bool emit_rail_plates(N64cNativePresent *present, FrameDraws *frame, const MenuLayout *layout) {
@@ -1272,6 +1310,14 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
             }
         }
     }
+    if (ok && use_container) { /* the loadout backdrop lies over the rock and its glass and under the rails */
+        size_t under = 0;
+        ok = emit_screen_layers(present, &frame, &menu_layout, NATIVE_UI_LAYER_UNDER, &under);
+        if (ok && under > 0) {
+            move_last_to(&frame, backdrop_end, under);
+            backdrop_end += under;
+        }
+    }
     if (ok && use_container && menu_layout.screen_kind == SCREEN_CONTAINER_NINE_PAGE &&
         menu_presentation().owner == PAK_PAGE_OWNER)
         ok = emit_pak_well(present, &frame, &menu_layout, backdrop_end);
@@ -1279,6 +1325,8 @@ bool n64c_native_present_list(N64cNativePresent *present, const N64cList *list_i
         ok = emit_rail_plates(present, &frame, &menu_layout);
     if (ok && use_container)
         ok = emit_rail_fx(present, &frame, &menu_layout);
+    if (ok && use_container)
+        ok = emit_screen_layers(present, &frame, &menu_layout, NATIVE_UI_LAYER_OVER, NULL);
     if (ok && native_ui_scene_active()) {
         if (!present->ui_scene)
             present->ui_scene = native_ui_scene_open();

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The one declarative menu the game mod has up. See native_ui_scene.h. */
 #include "native_ui_scene.h"
+#include "ui/mwui_skin.h"
 #include <math.h>
 #include <pthread.h>
 #include <stdlib.h>
@@ -363,5 +364,52 @@ bool native_ui_scene_emit(NativeUiSceneDraw *draw, float target_w, float target_
     draw->scene = NULL;
     if (skipped)
         *skipped = skins_skipped + words_skipped;
+    return ok;
+}
+
+static size_t layer_pixels(void *user, MwuiSkin skin, uint8_t *rgba, size_t capacity) {
+    (void)user;
+    return mwui_skin_pixels(mwui_theme_shared(), skin, rgba, capacity);
+}
+
+bool native_ui_layers_emit(NativeUiSceneDraw *draw, const NativeUiLayers *layers, float target_w, float target_h,
+                           NativeUiSink sink, void *user, int *skipped) {
+    if (skipped)
+        *skipped = 0;
+    if (!draw || !layers || !sink || !(target_w > 0.0f) || !(target_h > 0.0f))
+        return false;
+    const NativeUiScene local = {.theme = mwui_theme_shared(), .skin_pixels = layer_pixels};
+    draw->scene = &local;
+    const uint64_t epoch = R_RegistryEpoch();
+    if (!draw->have_epoch || draw->epoch != epoch) {
+        draw->have_epoch = true;
+        draw->epoch = epoch;
+        memset(draw->built, 0, sizeof draw->built);
+    }
+    /* The texel is a design row of the 240 row page, as every menu skin is, so one scale covers every window shape. */
+    const float scale = target_h / 240.0f;
+    static const MwuiNode k_back = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_BACKDROP};
+    static const MwuiNode k_lines = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_SCANLINES};
+    static const MwuiNode k_inset = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_FRAME_INSET};
+    static const MwuiNode k_side = {.kind = MWUI_SPACER, .skin = MWUI_SKIN_SIDEBAR};
+    const MwuiRect whole = {0.0f, 0.0f, target_w, target_h};
+    MwuiBox boxes[4];
+    int n = 0;
+    if (layers->backdrop == NATIVE_UI_BACKDROP_LOADOUT && layers->part == NATIVE_UI_LAYER_UNDER)
+        boxes[n++] = (MwuiBox){&k_back, whole, 0, 0};
+    if (layers->part == NATIVE_UI_LAYER_OVER) {
+        if (layers->backdrop != NATIVE_UI_BACKDROP_NONE)
+            boxes[n++] = (MwuiBox){&k_lines, whole, 0, 0};
+        if (layers->backdrop == NATIVE_UI_BACKDROP_LOADOUT)
+            boxes[n++] = (MwuiBox){&k_inset, whole, 0, 0};
+        if (layers->sidebar[2] > layers->sidebar[0] && layers->sidebar[3] > layers->sidebar[1])
+            boxes[n++] = (MwuiBox){&k_side, {layers->sidebar[0], layers->sidebar[1], layers->sidebar[2], layers->sidebar[3]}, 0, 0};
+    }
+    int layer_skipped = 0;
+    const bool ok = n == 0 || native_ui_mesh_emit(boxes, n, local.theme, scale, 0, target_w, target_h, skin_callback, draw,
+                                                  sink, user, &layer_skipped);
+    draw->scene = NULL;
+    if (skipped)
+        *skipped = layer_skipped;
     return ok;
 }

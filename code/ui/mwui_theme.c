@@ -9,12 +9,12 @@ static const MwuiTheme k_shared = {
     .skin =
         {
             [MWUI_SKIN_PANEL] = {"ui/panel.png", 64, 64, 12, 12, 12, 12},
-            [MWUI_SKIN_BUTTON] = {"ui/button.png", 48, 24, 8, 8, 6, 6},
-            [MWUI_SKIN_BUTTON_FOCUS] = {"ui/button_focus.png", 48, 24, 8, 8, 6, 6},
-            [MWUI_SKIN_SLIDER_TRACK] = {"ui/slider_track.png", 32, 12, 6, 6, 0, 0},
-            [MWUI_SKIN_SLIDER_FILL] = {"ui/slider_fill.png", 32, 12, 6, 6, 0, 0},
+            [MWUI_SKIN_BUTTON] = {"ui/button.png", 48, 24, 8, 8, 4, 4},
+            [MWUI_SKIN_BUTTON_FOCUS] = {"ui/button_focus.png", 48, 24, 8, 8, 4, 4},
+            [MWUI_SKIN_SLIDER_TRACK] = {"ui/slider_track.png", 68, 12, 2, 2, 0, 0},
+            [MWUI_SKIN_SLIDER_FILL] = {"ui/slider_fill.png", 64, 12, 2, 2, 0, 0},
             [MWUI_SKIN_SCROLL_TRACK] = {"ui/scroll_track.png", 12, 32, 0, 0, 6, 6},
-            [MWUI_SKIN_TAB] = {"ui/tab.png", 48, 24, 8, 8, 6, 0},
+            [MWUI_SKIN_TAB] = {"ui/tab.png", 48, 24, 8, 8, 4, 0},
         },
     .color =
         {
@@ -25,7 +25,9 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_BACKDROP_DIM] = 0x80000000u,
             [MWUI_COLOR_RIM] = 0xFFD08C24u,
         },
-    .spacing = {.pad = 6.0f, .gap = 4.0f, .row_h = 16.0f, .slider_w = 96.0f, .scroll_w = 8.0f},
+    /* The cartridge's own numbers, read from the options pages: panel padding 8, row slot 12, row gap 3 and the slider
+     * frame 68 wide (native_options_rows.h, native_options.c). */
+    .spacing = {.pad = 8.0f, .gap = 3.0f, .row_h = 12.0f, .slider_w = 68.0f, .scroll_w = 8.0f},
 };
 
 const MwuiTheme *mwui_theme_shared(void)

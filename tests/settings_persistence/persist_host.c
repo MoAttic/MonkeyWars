@@ -6,6 +6,7 @@
  * assignment rules, native_assign.c) and capture, the crash reporter and the installer. */
 #define main persist_game_entry_main
 #include "../../code/sys/n64/game_entry.c"
+#define CONSOLE_HOST_STUBS_REAL_MODEL
 #include "../console_host_stubs.h"
 #undef main
 #include "input/native_assign.h"

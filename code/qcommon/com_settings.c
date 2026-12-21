@@ -79,6 +79,10 @@ static const Com_Setting settings[] = {
     SW("system", "com_expansionPak", "1"),
     SW("system", "com_updateCheck", NULL),
     RANGE("system", "con_scrollback", 0, 1000000, "4096"),
+    /* Registered by Com_ThreadingRegisterCvars (com_simloop.h) and read once at start. */
+    RANGE("system", "com_workerThreads", -1, 16, NULL),
+    SW("system", "r_smp", NULL),
+    SW("system", "s_threaded", NULL),
 };
 #define SETTINGS (sizeof settings / sizeof settings[0])
 

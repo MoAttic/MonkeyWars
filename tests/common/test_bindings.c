@@ -215,10 +215,12 @@ static void enhanced_defaults(void) {
         Test_Check(Com_ConfigRegister(&common.cvars), "register native options");
         Test_Check(Update_Register(&common.cvars), "register the update check");
         /* Every setting the console lists is a variable the startup registers. Two come from later owners: the quick
-         * match skill and the console's scrollback. */
+         * match skill and the console's scrollback. The three threading variables are checked in test_simloop. */
         for (size_t i = 0; i < Com_SettingCount(); ++i) {
             const Com_Setting *setting = Com_SettingAt(i);
-            if (strcmp(setting->name, "g_quickSkill") && strcmp(setting->name, "con_scrollback"))
+            if (strcmp(setting->name, "g_quickSkill") && strcmp(setting->name, "con_scrollback") &&
+                strcmp(setting->name, "com_workerThreads") && strcmp(setting->name, "r_smp") &&
+                strcmp(setting->name, "s_threaded"))
                 Test_Check(Com_CvarFind(&common.cvars, setting->name), setting->name);
         }
         const Com_Cvar *enhanced = Com_CvarFind(&common.cvars, "ui_enhancedMenus");

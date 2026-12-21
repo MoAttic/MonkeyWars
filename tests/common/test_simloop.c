@@ -1,9 +1,35 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "simloop_scene.h"
 #include "audio/s_thread.h"
+#include "qcommon/com_settings.h"
 #include "sys/sys_jobs.h"
+#include "sys/sys_public.h"
 #include "../test_check.h"
+#include <stdlib.h>
 #include <string.h>
+
+/* The settings table prints through Com_Print, so the platform I/O under it is stubbed. */
+void Sys_Log(const char *message) { (void)message; }
+void Sys_Free(void *memory) { free(memory); }
+void *Sys_LoadFile(const char *path, size_t maximum, size_t *size) {
+    (void)path;
+    (void)maximum;
+    *size = 0;
+    return NULL;
+}
+bool Sys_ReadFile(const char *path, void *buffer, size_t capacity, size_t *size) {
+    (void)path;
+    (void)buffer;
+    (void)capacity;
+    *size = 0;
+    return false;
+}
+bool Sys_WriteFile(const char *path, const void *buffer, size_t size) {
+    (void)path;
+    (void)buffer;
+    (void)size;
+    return false;
+}
 
 /* The threading cvars, then the coordinator on a fake clock: inline present sees the frame it just built, whole ticks
  * only, a refused build publishes nothing, a stall drops time and not ticks, and a short smp run hands its frames to
@@ -15,6 +41,10 @@ static void check_cvars(void) {
     Test_Check(Com_CvarRegister(&vars, R_CVAR_SMP, "banana", COM_CVAR_ARCHIVE) != NULL, "a damaged config value");
     Test_Check(Com_ThreadingRegisterCvars(&vars), "register");
     Test_Check(Com_ThreadingRegisterCvars(&vars), "registering again is harmless");
+    /* The settings console lists exactly these three as the system threading settings. */
+    const char *const listed[] = {SYS_CVAR_WORKER_THREADS, R_CVAR_SMP, S_CVAR_THREADED};
+    for (size_t i = 0; i < sizeof listed / sizeof *listed; ++i)
+        Test_Check(Com_SettingFind(listed[i]) && Com_CvarFind(&vars, listed[i]), "the settings table names a registered variable");
     Com_ThreadingSettings settings = Com_ThreadingSettingsRead(&vars);
     Test_Check(settings.worker_threads == SYS_JOBS_AUTO && !settings.smp && settings.audio_threaded,
                "defaults, and the damaged value reset");

@@ -309,7 +309,7 @@ static void settings_commands(void) {
                "variables register");
 
     line(&common, "settings");
-    Test_Check(!strcmp(last_line(&common), "settings <group> lists one group") && strstr(line_back(&common, 1), "system: 4 settings") &&
+    Test_Check(!strcmp(last_line(&common), "settings <group> lists one group") && strstr(line_back(&common, 1), "system: 7 settings") &&
                    strstr(line_back(&common, 2), "match: 1 settings") && strstr(line_back(&common, 6), "video: "),
                "settings lists the groups");
     line(&common, "settings game");
@@ -325,7 +325,9 @@ static void settings_commands(void) {
                    strstr(line_back(&common, 1), "g_quickSkill \"unset\" (0 to 4, default \"set at start\")"),
                "match lists its variable and names its commands");
     line(&common, "settings system");
-    Test_Check(strstr(line_back(&common, 0), "con_scrollback") && strstr(line_back(&common, 3), "fs_game"), "system lists");
+    Test_Check(strstr(line_back(&common, 0), "s_threaded") && strstr(line_back(&common, 6), "fs_game") &&
+                   strstr(line_back(&common, 2), "com_workerThreads \"unset\" (-1 to 16"),
+               "system lists");
     line(&common, "settings sound");
     Test_Check(strstr(line_back(&common, 0), "s_spatial") || strstr(line_back(&common, 0), "s_channels"), "sound lists");
     line(&common, "settings nope");

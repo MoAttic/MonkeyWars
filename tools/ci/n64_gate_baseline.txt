@@ -1300,10 +1300,10 @@
 3 code/sys/n64/release-image.json
 3 code/sys/n64/resolution_settings.c
 2 code/sys/n64/resolution_settings.h
-1 code/sys/n64/runner/native_shadow_host.c
 21 code/sys/n64/runner/runner.c
 1 code/sys/n64/runner/runner_catalog.h
-1 code/sys/n64/runner/runner_native.h
+1 code/sys/n64/runner/runner_render.c
+1 code/sys/n64/runner/runner_render.h
 13 code/sys/n64/runner/runner_rig.h
 57 code/sys/n64/sched_glue.c
 14 code/sys/n64/sched_glue.h

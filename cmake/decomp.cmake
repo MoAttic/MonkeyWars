@@ -669,8 +669,8 @@ function(rage_game target install)
         set(runner_dir "${PROJECT_SOURCE_DIR}/code/sys/n64/runner")
         target_sources(${target} PRIVATE "${runner_dir}/runner.c" "${runner_dir}/runner_catalog.c"
             "${runner_dir}/runner_script.c" "${runner_dir}/runner_stats.c" "${decomp_adapter}/replay_boot_off.c")
-        # What the native renderer drew last and the size of its target, for the runner's report.
-        target_sources(${target} PRIVATE "${runner_dir}/native_shadow_host.c")
+        # What the renderer drew last and the size of its target, for the runner's report.
+        target_sources(${target} PRIVATE "${runner_dir}/runner_render.c")
         if(WIN32)
             target_link_libraries(${target} PRIVATE psapi)
         endif()

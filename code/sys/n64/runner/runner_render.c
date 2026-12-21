@@ -1,17 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The runner build's side of the native renderer (runner_native.h). The boot frame loop draws every graphics task on the
- * native host (render/r_host.h), so the runner reads what the host drew last
+/* The runner build's side of the renderer (runner_render.h). The boot frame loop draws every graphics task on the
+ * render host (render/r_host.h), so the runner reads what the host drew last
  * through a hook, installed from a constructor so the game's entry and the unit tests that build it need no change. */
 #include "frame_rig.h"
-#include "runner_native.h"
+#include "runner_render.h"
 #include "render/r_host.h"
 #include <stdio.h>
 
-static bool runner_last(RunnerNativeFrame *out) {
+static bool runner_last(RunnerRenderFrame *out) {
     R_PresentStats stats;
     if (!R_HostLast(n64c_frame_native_host(), &stats))
         return false;
-    *out = (RunnerNativeFrame){.items = stats.items,
+    *out = (RunnerRenderFrame){.items = stats.items,
                                 .fills = stats.fills,
                                 .texrects = stats.texrects,
                                 .draws = stats.draws,
@@ -22,7 +22,7 @@ static bool runner_last(RunnerNativeFrame *out) {
     return true;
 }
 
-__attribute__((constructor)) static void install_native_hooks(void) {
-    const RunnerNativeHooks diagnostics = {runner_last};
-    runner_native_install(&diagnostics);
+__attribute__((constructor)) static void install_render_hooks(void) {
+    const RunnerRenderHooks diagnostics = {runner_last};
+    runner_render_install(&diagnostics);
 }

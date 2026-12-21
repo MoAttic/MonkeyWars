@@ -8,7 +8,7 @@
 #include "runner_catalog.h"
 #include "runner_script.h"
 #include "runner_stats.h"
-#include "runner_native.h"
+#include "runner_render.h"
 #include "runner_rig.h"
 #include "input/in_cont.h"
 #include "ui/ui_menu.h"
@@ -43,8 +43,8 @@ static struct {
     unsigned boss_kinds;
     int boss_control[RUNNER_BOSS_KINDS], boss_shield[RUNNER_BOSS_KINDS], boss_count[RUNNER_BOSS_KINDS];
     int match_was_running, match_level;
-    /* The native renderer's diagnostics (runner_native.h) summed over the measured window, and the game frames at both ends of it. */
-    RunnerNativeTotals native_totals;
+    /* The renderer's diagnostics (runner_render.h) summed over the measured window, and the game frames at both ends of it. */
+    RunnerRenderTotals render_totals;
     int window_began, window_ended;
     unsigned long long frames_begin, frames_end;
     double cpu_begin, cpu_end; /* process CPU time (ms) at both ends of the measured window */
@@ -75,21 +75,21 @@ static float cpu_series_storage[FRAME_CAPACITY], gpu_series_storage[FRAME_CAPACI
 static uint32_t frame_storage[FRAME_CAPACITY];
 static double process_cpu_ms(void);
 
-/* ---- the native renderer's diagnostics (runner_native.h) */
+/* ---- the renderer's diagnostics (runner_render.h) */
 
-static RunnerNativeHooks native_hooks;
+static RunnerRenderHooks render_hooks;
 
-void runner_native_install(const RunnerNativeHooks *hooks)
+void runner_render_install(const RunnerRenderHooks *hooks)
 {
-    native_hooks = hooks ? *hooks : (RunnerNativeHooks){0};
+    render_hooks = hooks ? *hooks : (RunnerRenderHooks){0};
 }
 
-static int runner_native_last(RunnerNativeFrame *out)
+static int runner_render_last(RunnerRenderFrame *out)
 {
-    return native_hooks.last && native_hooks.last(out);
+    return render_hooks.last && render_hooks.last(out);
 }
 
-static void runner_native_add(RunnerNativeTotals *totals, const RunnerNativeFrame *frame)
+static void runner_render_add(RunnerRenderTotals *totals, const RunnerRenderFrame *frame)
 {
     ++totals->pictures;
     totals->frame.items += frame->items;
@@ -649,15 +649,15 @@ static void write_report(void)
         first = 0;
     }
     fprintf(f, "}");
-    /* What the native renderer drew over the measured window (runner_native.h), summed over the pictures shown. All zero,
-     * with available 0, in a run that has no native renderer installed. */
-    fprintf(f, ",\n \"native\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
+    /* What the renderer drew over the measured window (runner_render.h), summed over the pictures shown. All zero,
+     * with available 0, in a run that has no renderer installed. */
+    fprintf(f, ",\n \"render\": {\"available\": %d, \"pictures\": %llu, \"items\": %llu, \"fills\": %llu, "
                "\"texrects\": %llu, \"draws\": %llu, \"passes\": %llu, \"foreign\": %llu, "
                "\"skipped_unsupported\": %llu, \"skipped_missing\": %llu}",
-            run.native_totals.pictures ? 1 : 0, run.native_totals.pictures, run.native_totals.frame.items,
-            run.native_totals.frame.fills, run.native_totals.frame.texrects, run.native_totals.frame.draws,
-            run.native_totals.frame.passes, run.native_totals.frame.foreign,
-            run.native_totals.frame.skipped_unsupported, run.native_totals.frame.skipped_missing);
+            run.render_totals.pictures ? 1 : 0, run.render_totals.pictures, run.render_totals.frame.items,
+            run.render_totals.frame.fills, run.render_totals.frame.texrects, run.render_totals.frame.draws,
+            run.render_totals.frame.passes, run.render_totals.frame.foreign,
+            run.render_totals.frame.skipped_unsupported, run.render_totals.frame.skipped_missing);
     const double pictures = stats.frames ? (double)stats.frames : 1.0;
     /* The CPU the process spent over the same window, by picture and by game frame: the cost of one picture that
      * does not move with the load on the host. */
@@ -750,13 +750,13 @@ void n64c_frame_rig_picture(int interpolated)
     if (!run.scenario) return;
     if (run.present_file) note_presented_picture(interpolated);
     const uint64_t now = SDL_GetTicksNS();
-    /* The native renderer's own diagnostics of the picture, summed over the measured window. The renderer times no GPU
+    /* The renderer's own diagnostics of the picture, summed over the measured window. The renderer times no GPU
      * pass the runner can read, so the GPU series stays zero. */
     const double cpu_ms = process_cpu_ms(), gpu_ms = run.last_gpu_ms;
-    RunnerNativeFrame native = {0};
-    const int have_native = runner_native_last(&native);
+    RunnerRenderFrame drawn = {0};
+    const int have_render = runner_render_last(&drawn);
     if (atomic_load(&run.measuring) && run.last_picture_ns) {
-        if (have_native) runner_native_add(&run.native_totals, &native);
+        if (have_render) runner_render_add(&run.render_totals, &drawn);
         runner_frames_add(&run.frames, now - run.last_picture_ns);
         runner_series_add(&run.cpu_series, cpu_ms - run.last_cpu_ms);
         runner_series_add(&run.gpu_series, gpu_ms - run.last_gpu_ms);

@@ -2,6 +2,7 @@
 /* Real adapter + SI boundary, fake SDL devices. No display or timing dependency. */
 #define _POSIX_C_SOURCE 200809L
 #include "ui/cursor.h"
+#include "../../code/game/include/PORT/UI_OPTIONS.H"
 #include "../../code/input/in_input.h"
 #include "../../code/input/in_edition.h"
 #include "ui/ui_menu.h"
@@ -520,10 +521,23 @@ static void fresh(void)
     CHECK(IN_HostBind(&controls_host, host_load, host_request));
     IN_BindsDefaults(IN_Binds());
 }
+static int console_events;
+static int accept_console_event(const SDL_Event *event)
+{
+    if (event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_TEXT_INPUT) ++console_events;
+    return 1;
+}
 static void policy(void)
 {
     CHECK(IN_Start(NULL, 0));
     CHECK(IN_Start(window, 1)); /* headless: the host says so, whatever the driver is called */
+    IN_SetConsoleOffer(accept_console_event);
+    key_event(SDL_SCANCODE_GRAVE, false);
+    SDL_Event line = {.type = SDL_EVENT_TEXT_INPUT};
+    line.text.text = "players 2";
+    IN_Event(&line);
+    CHECK(console_events == 2);
+    IN_SetConsoleOffer(NULL);
     driver = "dummy";
     CHECK(IN_Start(window, 1));
     CHECK(inits == 0 && opens == 0 && pumps == 0);
@@ -4118,11 +4132,11 @@ static void cheats_screen_menu_combo(void)
     plug_in_pads();
     for (size_t si = 0; si < sizeof schemes / sizeof *schemes; ++si) {
         IN_LookScheme(0, schemes[si]);
-        UI_MenuContextWithOwner(MENU_MAIN, 2, 28, 3);
+        UI_MenuContextWithOwner(MENU_MAIN, 2, OPT_PAGE_CHEATS, 3);
         check_neutral(sample());
         check_neutral(sample());
 
-        /* Individual gamepad cheat buttons on Screen 28. */
+        /* Individual gamepad cheat buttons on the native Cheats page. */
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = true;
         CHECK(sample().button == IN_PAD_L);
         devices[0].buttons[SDL_GAMEPAD_BUTTON_LEFT_SHOULDER] = false;
@@ -4167,7 +4181,7 @@ static void cheats_screen_menu_combo(void)
         keyboard[SDL_SCANCODE_L] = false;
         check_neutral(sample());
 
-        /* Normal menu navigation on Screen 28 stays intact. */
+        /* Normal menu navigation on Cheats stays intact. */
         keyboard[SDL_SCANCODE_RETURN] = true;
         CHECK(sample().button == IN_PAD_A);
         keyboard[SDL_SCANCODE_RETURN] = false;

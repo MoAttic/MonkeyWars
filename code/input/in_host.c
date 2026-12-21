@@ -724,9 +724,9 @@ void IN_BackgroundResume(void)
 
 void IN_Event(const SDL_Event *event)
 {
-    if (!IN_In.window) return;
-    /* The in game console comes first: while it is open its keys and typed text never reach the game's controls. */
+    /* Console events also arrive during offscreen runs with no device window. */
     if ((event->type == SDL_EVENT_KEY_DOWN || event->type == SDL_EVENT_TEXT_INPUT) && IN_ConsoleOffer(event)) return;
+    if (!IN_In.window) return;
     if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND || event->type == SDL_EVENT_DID_ENTER_BACKGROUND) {
         IN_BackgroundPause();
         return;

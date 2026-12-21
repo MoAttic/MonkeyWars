@@ -48,8 +48,11 @@ void Snapshot_BeginProfileLoad(Shared_PakMenu *menu) {
     items[FLAGGED_MENU_ITEM].flags &= ~PAK_MENU_ITEM_FLAG;
     if (g_pakPlayerMessagePending != 0) {
         g_pakMenuPromptAccepted = 1;
-        Menu_OpenDialog((char *)&(GUEST_GET(GUEST_GET(menu->player, ActorOwnerView *)->owner, GameplayCamera *))->messageList,
-                        g_pakStatusPromptAlternate, player, slot, 0);
+        Menu_OpenDialog(
+            (char *)&((GameplayCamera *)GUEST_GET(((ActorOwnerView *)GUEST_GET(menu->player, ActorOwnerView *))->owner,
+                                                  GameplayCamera *))
+                         ->messageList,
+            g_pakStatusPromptAlternate, player, slot, 0);
         return;
     }
     Note_ProbeStatus(ch);

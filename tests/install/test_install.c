@@ -304,8 +304,11 @@ static void legacy_media(const InstGame *game, const InstRom *rom, const InstPac
         Test_Check(inst_pack_range(pack, i, &slices[i].offset, &slices[i].size), "legacy range");
     }
     InstFile files[INST_MAX_FILES];
-    Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files) &&
-                   inst_manifest_format(&manifest, text, sizeof text), "legacy flat pack");
+    Test_Check(!inst_pack_extract_slices(rom, old, slices, manifest.file_count, files), "legacy flat pack");
+    /* a flat pack's digests are those of the whole slices, whatever the files of the source pack leave out of theirs */
+    for (size_t i = 0; i < manifest.file_count; ++i)
+        snprintf(manifest.files[i].sha256, sizeof manifest.files[i].sha256, "%s", files[i].sha256);
+    Test_Check(inst_manifest_format(&manifest, text, sizeof text), "legacy flat manifest");
     spit(path(old, "pack.json"), text);
     Test_Check(!inst_layout_upgrade(game, user, base, error, sizeof error), error);
     InstPack *source = inst_layout_open(game, user, rom->dump);

@@ -41,6 +41,8 @@ static Sys_LifecycleHook lifecycle_hook;
 static void *lifecycle_context;
 static uint64_t lifecycle_epoch;
 static SDL_AtomicInt window_paused;
+static SDL_AtomicInt cached_window_w;
+static SDL_AtomicInt cached_window_h;
 /* An armed capture: a download made inside the frame that draws, read once its fence has signalled. */
 static SDL_GPUTransferBuffer *armed_download;
 static SDL_GPUFence *armed_fence;
@@ -695,11 +697,34 @@ static void lifecycle_fire(Sys_LifecycleEvent event) {
         lifecycle_hook(lifecycle_context, event, lifecycle_epoch);
 }
 
+static void cache_window_size(int fallback_w, int fallback_h) {
+    int w = fallback_w;
+    int h = fallback_h;
+    if (sys_window) {
+        int pw = 0;
+        int ph = 0;
+        if (SDL_GetWindowSizeInPixels(sys_window, &pw, &ph) && pw > 0 && ph > 0) {
+            w = pw;
+            h = ph;
+        }
+    }
+    if (w > 0 && h > 0) {
+        SDL_SetAtomicInt(&cached_window_w, w);
+        SDL_SetAtomicInt(&cached_window_h, h);
+    }
+}
+
 /* Watches the window events the input poll does not hand on: minimized and restored windows, and the mobile suspend and
  * resume. It runs on whatever thread SDL raises the event on, so it only sets flags and calls the hook. */
 static bool SDLCALL video_event_watch(void *userdata, SDL_Event *event) {
     (void)userdata;
     switch (event->type) {
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        if (event->window.data1 > 0 && event->window.data2 > 0) {
+            SDL_SetAtomicInt(&cached_window_w, event->window.data1);
+            SDL_SetAtomicInt(&cached_window_h, event->window.data2);
+        }
+        break;
     case SDL_EVENT_WINDOW_MINIMIZED:
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         SDL_SetAtomicInt(&window_paused, 1);
@@ -736,6 +761,7 @@ static bool video_init_masked(const char *title, int width, int height) {
     sys_window = SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE);
     if (!sys_window)
         return video_fail("create window");
+    cache_window_size(width, height);
     (void)SDL_AddEventWatch(video_event_watch, NULL);
     const char *driver = SDL_GetCurrentVideoDriver();
     if (driver && !strcmp(driver, "dummy"))
@@ -979,7 +1005,7 @@ static bool pass_resources_ok(const R_Pass *passes, size_t pass_count) {
     for (size_t p = 0; p < pass_count; ++p) {
         if (!passes[p].has_mesh || passes[p].mesh.texture_count == 0)
             continue;
-        if (!resources.ready || passes[p].mesh.textures != resources.source_textures ||
+        if (!resources.ready || !passes[p].mesh.textures ||
             passes[p].mesh.texture_count != resources.texture_count)
             return false;
     }
@@ -1045,8 +1071,9 @@ static bool render_masked(const R_CommandList *commands) {
     uint32_t width = 0;
     uint32_t height = 0;
     {
-        int w, h;
-        if (!SDL_GetWindowSizeInPixels(sys_window, &w, &h) || w < 1 || h < 1) {
+        const int w = SDL_GetAtomicInt(&cached_window_w);
+        const int h = SDL_GetAtomicInt(&cached_window_h);
+        if (w < 1 || h < 1) {
             (void)SDL_CancelGPUCommandBuffer(buffer);
             return video_fail("get window size for the render target");
         }
@@ -1487,7 +1514,10 @@ SDL_Window *Sys_Window(void) { return sys_headless ? NULL : sys_window; }
 bool Sys_SetWindowSize(uint32_t width, uint32_t height) {
     if (sys_headless || !sys_window || !width || !height || width > INT32_MAX || height > INT32_MAX)
         return false;
-    return SDL_SetWindowSize(sys_window, (int)width, (int)height) && SDL_SyncWindow(sys_window);
+    const bool ok = SDL_SetWindowSize(sys_window, (int)width, (int)height) && SDL_SyncWindow(sys_window);
+    if (ok)
+        cache_window_size((int)width, (int)height);
+    return ok;
 }
 
 bool Sys_RenderTargetSize(uint32_t *width, uint32_t *height) {
@@ -1945,6 +1975,7 @@ bool Sys_ApplyDisplay(const Sys_DisplayRequest *request, float *applied_scale, c
     }
     if (!ok && error && error_size)
         (void)snprintf(error, error_size, "%s", last_error);
+    cache_window_size(0, 0);
     if (applied_scale)
         *applied_scale = render_scale;
     return ok;
@@ -2117,6 +2148,8 @@ void Sys_VideoShutdown(void) {
     vertex_transfer = NULL;
     index_transfer = NULL;
     sys_window = NULL;
+    SDL_SetAtomicInt(&cached_window_w, 0);
+    SDL_SetAtomicInt(&cached_window_h, 0);
     vertex_capacity = 0;
     index_capacity = 0;
     normal_buffer = NULL;

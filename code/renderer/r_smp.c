@@ -77,7 +77,7 @@ static void stop_thread(void) {
  */
 static bool smp_render(const R_CommandList *commands) {
     R_FramePacket *packet = R_FrameQueueBeginWrite(smp.queue);
-    if (packet && R_FramePacketCapture(packet, commands, R_TEXELS_COPY)) {
+    if (packet && R_FramePacketCapture(packet, commands, R_TEXELS_BORROW)) {
         R_FrameQueuePublish(smp.queue, packet);
         smp.published = packet->sequence;
         return !atomic_exchange(&smp.refused, false);
@@ -221,6 +221,10 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
     stop_thread();
     if (!sys || !smp_on || !sys->render)
         return sys;
+#ifdef __ANDROID__
+    fprintf(stderr, "r_smp: GLES context stays on the frame thread, drawing on the frame thread\n");
+    return sys;
+#endif
     smp.inner = sys;
     atomic_store(&smp.refused, false);
     smp.published = 0;

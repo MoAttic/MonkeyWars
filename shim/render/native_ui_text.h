@@ -31,6 +31,9 @@ typedef struct {
 #define NATIVE_UI_TEXT_CAPITAL 0.70f
 #define NATIVE_UI_TEXT_ASPECT 0.70f
 #define NATIVE_UI_TEXT_PITCH 1.08f
+/* The gap between two letters and the room of a blank, as shares of the capital height. */
+#define NATIVE_UI_TEXT_GAP 0.10f
+#define NATIVE_UI_TEXT_SPACE 0.45f
 
 /* Where a line sits across its box. */
 enum { NATIVE_UI_TEXT_LEFT = 0, NATIVE_UI_TEXT_CENTRE = 1, NATIVE_UI_TEXT_RIGHT = 2 };

@@ -45,11 +45,29 @@ bool native_ui_text_layout(size_t length, NativeUiTextBox box, int cell_w, int c
     return true;
 }
 
+/* A ROM glyph of the font cache under language: only the digits and capitals are read from it. */
+typedef struct {
+    int width, height;
+    const uint8_t *texels;
+} UiGlyph;
+
+static bool rom_code(unsigned code) {
+    return n64c_native_console_glyph_from_rom(code);
+}
+
+static bool rom_glyph(int language, unsigned code, UiGlyph *out) {
+    N64cFontGlyph raw;
+    if (!rom_code(code) || !n64c_native_font_glyph(language, code, &raw) || raw.width <= 0 || raw.height <= 0)
+        return false;
+    *out = (UiGlyph){raw.width, raw.height, raw.texels};
+    return true;
+}
+
 bool native_ui_text_cell(int language, int *cell_w, int *cell_h) {
     int w = 0, h = 0;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST; ++code) {
-        N64cFontGlyph glyph;
-        if (n64c_native_console_glyph_from_rom(code) && n64c_native_font_glyph(language, code, &glyph)) {
+        UiGlyph glyph;
+        if (rom_glyph(language, code, &glyph)) {
             if (glyph.width > w)
                 w = glyph.width;
             if (glyph.height > h)
@@ -89,8 +107,8 @@ static R_MaterialHandle material_of(uint32_t w, uint32_t h, const uint8_t *rgba)
 
 /* One ROM glyph as white texels whose alpha is its 4 bit intensity, two texels a byte, the high nibble first. */
 static bool build_rom(NativeUiText *text, int language, unsigned code) {
-    N64cFontGlyph glyph;
-    if (!n64c_native_font_glyph(language, code, &glyph) || glyph.width <= 0 || glyph.height <= 0)
+    UiGlyph glyph;
+    if (!rom_glyph(language, code, &glyph))
         return false;
     const size_t texels = (size_t)glyph.width * (size_t)glyph.height;
     uint8_t *rgba = malloc(texels * 4u);
@@ -143,12 +161,43 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
         return true; /* nothing to say, or the font cache is still cold and the text follows */
     if (!native_ui_text_layout(length, box, cell_w, cell_h, align, &run))
         return true;
+    /* A letter is as wide as its own glyph is at the capital height, so a narrow letter takes less room than a wide one
+     * and no glyph is stretched to a common cell. The line is squeezed across when it is wider than its box. */
+    float *advance = malloc(length * 2u * sizeof *advance);
     R_Quad *quads = malloc(length * sizeof *quads);
-    if (!quads)
+    if (!advance || !quads) {
+        free(advance);
+        free(quads);
         return false;
+    }
+    float *left = advance + length;
+    const float gap = run.glyph_h * NATIVE_UI_TEXT_GAP;
+    float total = 0.0f;
+    for (size_t i = 0; i < length; ++i) {
+        unsigned char c = (unsigned char)line[i];
+        UiGlyph glyph;
+        if (c >= 'a' && c <= 'z')
+            c = (unsigned char)(c - 'a' + 'A');
+        if (rom_glyph(language, c, &glyph))
+            advance[i] = (float)glyph.width / (float)glyph.height * run.glyph_h * NATIVE_UI_TEXT_ASPECT;
+        else if (!rom_code(c) && n64c_native_console_stroke_rows(c))
+            advance[i] = run.glyph_h * (float)STROKE_W / (float)STROKE_H;
+        else
+            advance[i] = run.glyph_h * NATIVE_UI_TEXT_SPACE;
+        total += advance[i] + (i + 1 < length ? gap : 0.0f);
+    }
+    const float box_w = box.x1 - box.x0;
+    const float squeeze = total > box_w ? box_w / total : 1.0f;
+    float x = align == NATIVE_UI_TEXT_RIGHT    ? box.x1 - total * squeeze
+              : align == NATIVE_UI_TEXT_CENTRE ? box.x0 + (box_w - total * squeeze) * 0.5f
+                                               : box.x0;
+    for (size_t i = 0; i < length; ++i) {
+        left[i] = x;
+        x += (advance[i] + gap) * squeeze;
+    }
     bool ok = true;
     for (unsigned code = GLYPH_FIRST; code <= GLYPH_LAST && ok; ++code) {
-        const bool rom = n64c_native_console_glyph_from_rom(code);
+        const bool rom = rom_code(code);
         size_t count = 0;
         for (size_t i = 0; i < length; ++i) {
             unsigned char c = (unsigned char)line[i];
@@ -163,26 +212,20 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
                     ++*missing;
                 continue;
             }
-            float dw = run.glyph_h * (float)N64C_CONSOLE_STROKE_COLS / (float)N64C_CONSOLE_STROKE_ROWS * run.aspect /
-                       NATIVE_UI_TEXT_ASPECT;
-            float dh = run.glyph_h, src_w = (float)STROKE_W, src_h = (float)STROKE_H;
+            float src_w = (float)STROKE_W, src_h = (float)STROKE_H;
             if (rom) {
-                N64cFontGlyph glyph;
-                if (!n64c_native_font_glyph(language, code, &glyph))
+                UiGlyph glyph;
+                if (!rom_glyph(language, code, &glyph))
                     continue;
                 src_w = (float)glyph.width;
                 src_h = (float)glyph.height;
-                dw = src_w * run.scale * run.aspect;
-                dh = src_h * run.scale;
             }
-            const float gx = run.x0 + (float)i * run.advance + (run.advance - dw) * 0.5f;
-            const float gy = run.y0 + (run.glyph_h - dh) * 0.5f;
             R_Quad *q = &quads[count++];
             memset(q, 0, sizeof *q);
-            q->x = gx;
-            q->y = gy;
-            q->width = dw;
-            q->height = dh;
+            q->x = left[i];
+            q->y = run.y0;
+            q->width = advance[i] * squeeze;
+            q->height = run.glyph_h;
             q->src_width = src_w;
             q->src_height = src_h;
             memcpy(q->color, color, sizeof q->color);
@@ -193,6 +236,7 @@ bool native_ui_text_emit(NativeUiText *text, const char *line, NativeUiTextBox b
                 ok = sink(user, draw); /* a draw the renderer refuses is left out, not the line */
         }
     }
+    free(advance);
     free(quads);
     return ok;
 }

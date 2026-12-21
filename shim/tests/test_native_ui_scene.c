@@ -23,6 +23,11 @@ static int near(float a, float b) { return fabsf(a - b) < 0.01f; }
 
 enum { LANGUAGE = 3, CELL = 8 };
 
+/* The game hands a glyph it drew to the font cache. */
+static void remember(int language, unsigned code, const uint8_t *texels, int width, int height) {
+    n64c_native_font_remember(language, code, texels, width, height);
+}
+
 /* The game's font cache as the game fills it: every digit and capital but Q, each CELL by CELL texels. */
 static void warm_font_cache(void) {
     uint8_t texels[CELL * CELL / 2];
@@ -30,7 +35,7 @@ static void warm_font_cache(void) {
     for (unsigned code = '0'; code <= 'Z'; ++code) {
         if ((code > '9' && code < 'A') || code == 'Q')
             continue;
-        n64c_native_font_remember(LANGUAGE, code, texels, CELL, CELL);
+        remember(LANGUAGE, code, texels, CELL, CELL);
     }
 }
 
@@ -112,6 +117,33 @@ static void text_from_the_cache(void) {
     check(native_ui_text_emit(text, "A.", box, false, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 2 &&
               missing == 0,
           "punctuation is drawn from the console's strokes");
+    /* The game drew its letters at different sizes (a narrow I, a wide W, a G from a larger font). Each keeps its own
+     * proportions at one capital height, and none is stretched to the widest cell. */
+    {
+        uint8_t texels[16 * 16 / 2];
+        memset(texels, 0xFF, sizeof texels);
+        remember(LANGUAGE + 1, 'I', texels, 4, 8);
+        remember(LANGUAGE + 1, 'W', texels, 12, 8);
+        remember(LANGUAGE + 1, 'G', texels, 16, 16);
+        Taken narrow = fresh(), wide = fresh(), big = fresh();
+        const NativeUiTextBox tall = {0, 0, 400, 20};
+        check(native_ui_text_emit(text, "I", tall, false, white, LANGUAGE + 1, 640, 480, take, &narrow, &missing) &&
+                  native_ui_text_emit(text, "W", tall, false, white, LANGUAGE + 1, 640, 480, take, &wide, &missing) &&
+                  native_ui_text_emit(text, "G", tall, false, white, LANGUAGE + 1, 640, 480, take, &big, &missing),
+              "letters of different cached sizes are emitted");
+        check(near(narrow.max_y - narrow.min_y, wide.max_y - wide.min_y) &&
+                  near(wide.max_y - wide.min_y, big.max_y - big.min_y),
+              "every letter stands at the one capital height");
+        check(near((wide.max_x - wide.min_x) / (narrow.max_x - narrow.min_x), 3.0f),
+              "a wide letter is three times a narrow one, not the same cell");
+        check(near((big.max_x - big.min_x) / (big.max_y - big.min_y), NATIVE_UI_TEXT_ASPECT),
+              "a square glyph keeps its proportion at the menu font's narrowing");
+        Taken pair = fresh();
+        check(native_ui_text_emit(text, "IW", tall, true, white, LANGUAGE + 1, 640, 480, take, &pair, &missing) &&
+                  pair.max_x - pair.min_x < (wide.max_x - wide.min_x) + (narrow.max_x - narrow.min_x) + 20.0f * 0.2f &&
+                  near((pair.min_x + pair.max_x) * 0.5f, 200.0f),
+              "a line is as wide as its letters and a small gap, and is centred");
+    }
     t = fresh();
     check(native_ui_text_emit(text, "", box, true, white, LANGUAGE, 320, 240, take, &t, &missing) && t.draws == 0,
           "an empty line draws nothing");

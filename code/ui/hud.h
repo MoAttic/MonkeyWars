@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #ifndef HUD_H
 #define HUD_H
-#include "gfx/n64c_native_markers.h"
+#include "render/r_marks.h"
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
@@ -28,7 +28,7 @@ static inline int hud_frame_rate_for(int measured, int movie_playing)
  * (PORT/NATIVE_SPAN.H) so the native list walker needs no menu table. */
 float native_menu_zoom(void);
 /* Whether the panel a pause page's window view opens is no split screen panel: the interpreter skips it
- * (n64c_native_panel_begin_player), so the game does not write its span either. */
+ * (R_MarkPanelBeginPlayer), so the game does not write its span either. */
 int native_span_panel_skipped(void);
 /* The front end's rock art and its inset, as menu archive texture ids. Both are CI8 image widgets: the rock is 284x183
  * and sits at row 18, the inset is 67x73 and sits at row 128. They carry these ids on every page that draws them (20

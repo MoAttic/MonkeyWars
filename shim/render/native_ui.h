@@ -2,7 +2,7 @@
 #ifndef N64C_NATIVE_UI_H
 #define N64C_NATIVE_UI_H
 
-#include "gfx/n64c_native_markers.h"
+#include "render/r_marks.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -78,10 +78,10 @@ typedef struct N64cUiImage {
 } N64cUiImage;
 
 enum {
-    N64C_UI_EDGE_LEFT = N64C_NATIVE_FADE_LEFT,
-    N64C_UI_EDGE_RIGHT = N64C_NATIVE_FADE_RIGHT,
-    N64C_UI_EDGE_TOP = N64C_NATIVE_FADE_TOP,
-    N64C_UI_EDGE_BOTTOM = N64C_NATIVE_FADE_BOTTOM
+    N64C_UI_EDGE_LEFT = R_FADE_LEFT,
+    N64C_UI_EDGE_RIGHT = R_FADE_RIGHT,
+    N64C_UI_EDGE_TOP = R_FADE_TOP,
+    N64C_UI_EDGE_BOTTOM = R_FADE_BOTTOM
 };
 /* How far a faded edge reaches into the image: a share of the image's width (sides) or height (top and bottom). */
 #define N64C_UI_FADE_SPAN_X 0.5f

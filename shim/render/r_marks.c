@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The spans the game's list writers declare (gfx/n64c_native_markers.h), recorded by byte offset from the task's root
+/* The spans the game's list writers declare (render/r_marks.h), recorded by byte offset from the task's root
  * list for the native list walker. Same rules as the interpreter's emitters had: one view span open at a time, a split
  * screen panel is a point in the list, a menu section holds its page, item, art, cursor and frame edge records, and a
  * section that starts before the last one ended drops the older ones (a new frame). */
-#include "gfx/n64c_native_markers.h"
+#include "render/r_marks.h"
 #include "r_item_place.h"
 #include "renderer/r_interp.h"
 #include "ui/pak_part.h"
@@ -16,26 +16,26 @@
 
 enum { MENU_WIDTH = 284 };
 
-/* The placement payloads and the C copy's equality with native_markers.h are held in shim/tests. */
-_Static_assert((int)N64C_NATIVE_EDGE_LEFT == (int)R_PLACE_LEFT && (int)N64C_NATIVE_EDGE_RIGHT == (int)R_PLACE_RIGHT &&
-                   (int)N64C_NATIVE_EDGE_TOP == (int)R_PLACE_TOP && (int)N64C_NATIVE_EDGE_BOTTOM == (int)R_PLACE_BOTTOM,
+/* The placement payloads are written once, in r_item_place.h, and held in shim/tests. */
+_Static_assert((int)R_EDGE_LEFT == (int)R_PLACE_LEFT && (int)R_EDGE_RIGHT == (int)R_PLACE_RIGHT &&
+                   (int)R_EDGE_TOP == (int)R_PLACE_TOP && (int)R_EDGE_BOTTOM == (int)R_PLACE_BOTTOM,
                "the edges are the placement edges");
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static N64cMarkersStop stop_handler;
+static R_MarkersStopFn stop_handler;
 static atomic_int shown_cursor[2] = {-1, -1};
 
 typedef struct {
     uintptr_t root;
-    N64cMarkerSection *sections;
+    R_MarkerSection *sections;
     size_t count, capacity;
 } RootSections;
 static struct {
     RootSections *roots;
     size_t count, capacity;
-} sets[N64C_MARKERS_SETS];
+} sets[R_MARKERS_SETS];
 
-void n64c_native_markers_set_stop(N64cMarkersStop handler) { stop_handler = handler; }
+void R_MarkersSetStop(R_MarkersStopFn handler) { stop_handler = handler; }
 
 static void stop(const char *cause)
 {
@@ -63,23 +63,23 @@ static bool grow(void **array, size_t *count, size_t *capacity, size_t size)
     return true;
 }
 
-static void free_section(N64cMarkerSection *section)
+static void free_section(R_MarkerSection *section)
 {
     free(section->source);
     free(section->items);
     free(section->pak_spans);
     free(section->art);
-    *section = (N64cMarkerSection){0};
+    *section = (R_MarkerSection){0};
 }
 
-void n64c_native_markers_free(N64cMarkerSection *sections, size_t count)
+void R_MarkersFree(R_MarkerSection *sections, size_t count)
 {
     for (size_t i = 0; i < count; ++i)
         free_section(&sections[i]);
     free(sections);
 }
 
-static RootSections *find_root(N64cMarkerSet set, uintptr_t root, bool create)
+static RootSections *find_root(R_MarkerSet set, uintptr_t root, bool create)
 {
     for (size_t i = 0; i < sets[set].count; ++i)
         if (sets[set].roots[i].root == root)
@@ -92,11 +92,11 @@ static RootSections *find_root(N64cMarkerSet set, uintptr_t root, bool create)
 }
 
 /* Takes ownership of the section. A section that starts before the last one ended is a new frame's: the older ones go. */
-static void record(N64cMarkerSet set, uintptr_t root, N64cMarkerSection section)
+static void record(R_MarkerSet set, uintptr_t root, R_MarkerSection section)
 {
     pthread_mutex_lock(&lock);
     RootSections *list = find_root(set, root, true);
-    if (!list || !grow((void **)&list->sections, &list->count, &list->capacity, sizeof(N64cMarkerSection))) {
+    if (!list || !grow((void **)&list->sections, &list->count, &list->capacity, sizeof(R_MarkerSection))) {
         pthread_mutex_unlock(&lock);
         free_section(&section);
         return;
@@ -110,10 +110,10 @@ static void record(N64cMarkerSet set, uintptr_t root, N64cMarkerSection section)
     pthread_mutex_unlock(&lock);
 }
 
-size_t n64c_native_markers_take(N64cMarkerSet set, const void *root, N64cMarkerSection **out)
+size_t R_MarkersTake(R_MarkerSet set, const void *root, R_MarkerSection **out)
 {
     *out = NULL;
-    if ((unsigned)set >= N64C_MARKERS_SETS)
+    if ((unsigned)set >= R_MARKERS_SETS)
         return 0;
     pthread_mutex_lock(&lock);
     RootSections *list = find_root(set, (uintptr_t)root, false);
@@ -132,7 +132,7 @@ size_t n64c_native_markers_take(N64cMarkerSet set, const void *root, N64cMarkerS
 }
 
 /* The section of a range of whole commands [begin, end) of the root list, or false when it is no such range. */
-static bool range_section(const void *root_list, const void *first, const void *last, N64cMarkerSection *section)
+static bool range_section(const void *root_list, const void *first, const void *last, R_MarkerSection *section)
 {
     const uintptr_t root = (uintptr_t)root_list, begin = (uintptr_t)first, end = (uintptr_t)last;
     if (!root || begin < root || end <= begin || (begin - root) % 8 || (end - begin) % 8)
@@ -143,36 +143,36 @@ static bool range_section(const void *root_list, const void *first, const void *
         return false;
     }
     memcpy(source, first, end - begin);
-    *section = (N64cMarkerSection){.begin = begin - root, .source = source, .source_size = end - begin, .panel_player = -1,
+    *section = (R_MarkerSection){.begin = begin - root, .source = source, .source_size = end - begin, .panel_player = -1,
                                    .cursor_x = -1, .cursor_y = -1, .frame_edges = {-1, -1, 0, 0, 1.0f, 1.0f}};
     return true;
 }
 
-static void range(N64cMarkerSet set, const void *root, const void *first, const void *last)
+static void range(R_MarkerSet set, const void *root, const void *first, const void *last)
 {
-    N64cMarkerSection section;
+    R_MarkerSection section;
     if (range_section(root, first, last, &section))
         record(set, (uintptr_t)root, section);
 }
 
-void n64c_native_full_wide_range(const void *root, const void *begin, const void *end)
+void R_MarkFullWideRange(const void *root, const void *begin, const void *end)
 {
-    range(N64C_MARKERS_FULL_WIDE, root, begin, end);
+    range(R_MARKERS_FULL_WIDE, root, begin, end);
 }
-void n64c_native_menu_font_range(const void *root, const void *begin, const void *end)
+void R_MarkMenuFontRange(const void *root, const void *begin, const void *end)
 {
-    range(N64C_MARKERS_MENU_FONT, root, begin, end);
+    range(R_MARKERS_MENU_FONT, root, begin, end);
 }
-void n64c_native_world_range(const void *root, const void *begin, const void *end, const void *camera,
+void R_MarkWorldRange(const void *root, const void *begin, const void *end, const void *camera,
                              const void *projection)
 {
     (void)camera;
     (void)projection;
-    range(N64C_MARKERS_WORLD, root, begin, end);
+    range(R_MARKERS_WORLD, root, begin, end);
 }
 
 /* The game placed this camera somewhere new: its next world range is a camera cut, not a glide. */
-void n64c_native_camera_cut(const void *camera)
+void R_MarkCameraCut(const void *camera)
 {
     if (!camera)
         return;
@@ -214,23 +214,23 @@ static void view_span_end(const void *cursor)
         stop("a view span does not lie on whole commands of its list");
         return;
     }
-    N64cMarkerSection section;
+    R_MarkerSection section;
     if (!range_section((const void *)root, (const void *)begin, cursor, &section))
         return;
     section.begin_marker = view_span.begin_marker;
     section.end_marker = view_span.end_marker;
-    record(N64C_MARKERS_HUD, root, section);
+    record(R_MARKERS_HUD, root, section);
 }
 
 /* A HUD element of the one whole-screen view moves into the screen's pillars; an element of a split screen view (more
  * than one view) moves to the edges of its own panel. */
-void n64c_native_hud_begin(int anchor, const void *root, const void *cursor, int viewport_count)
+void R_MarkHudBegin(int anchor, const void *root, const void *cursor, int viewport_count)
 {
     const bool split = viewport_count > 1;
-    const uintptr_t marker = anchor == N64C_NATIVE_EDGE_LEFT    ? (split ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)
-                             : anchor == N64C_NATIVE_EDGE_RIGHT ? (split ? N64C_MARK_HUD_PANEL_RIGHT_BEGIN : N64C_MARK_HUD_RIGHT_BEGIN)
-                             : anchor == N64C_NATIVE_EDGE_TOP    ? N64C_MARK_HUD_TOP_BEGIN
-                             : anchor == N64C_NATIVE_EDGE_BOTTOM ? N64C_MARK_HUD_BOTTOM_BEGIN
+    const uintptr_t marker = anchor == R_EDGE_LEFT    ? (split ? N64C_MARK_HUD_PANEL_LEFT_BEGIN : N64C_MARK_HUD_LEFT_BEGIN)
+                             : anchor == R_EDGE_RIGHT ? (split ? N64C_MARK_HUD_PANEL_RIGHT_BEGIN : N64C_MARK_HUD_RIGHT_BEGIN)
+                             : anchor == R_EDGE_TOP    ? N64C_MARK_HUD_TOP_BEGIN
+                             : anchor == R_EDGE_BOTTOM ? N64C_MARK_HUD_BOTTOM_BEGIN
                                                                  : 0;
     if (!marker) {
         stop("a HUD span declared an anchor that is not one of the four view edges");
@@ -238,14 +238,14 @@ void n64c_native_hud_begin(int anchor, const void *root, const void *cursor, int
     }
     view_span_begin(marker, N64C_MARK_HUD_END, root, cursor);
 }
-void n64c_native_hud_end(const void *cursor) { view_span_end(cursor); }
+void R_MarkHudEnd(const void *cursor) { view_span_end(cursor); }
 
-void n64c_native_border_begin(int side, const void *root, const void *cursor)
+void R_MarkBorderBegin(int side, const void *root, const void *cursor)
 {
-    const uintptr_t marker = side == N64C_NATIVE_EDGE_LEFT     ? N64C_MARK_BORDER_LEFT_BEGIN
-                             : side == N64C_NATIVE_EDGE_RIGHT  ? N64C_MARK_BORDER_RIGHT_BEGIN
-                             : side == N64C_NATIVE_EDGE_TOP    ? N64C_MARK_BORDER_TOP_BEGIN
-                             : side == N64C_NATIVE_EDGE_BOTTOM ? N64C_MARK_BORDER_BOTTOM_BEGIN
+    const uintptr_t marker = side == R_EDGE_LEFT     ? N64C_MARK_BORDER_LEFT_BEGIN
+                             : side == R_EDGE_RIGHT  ? N64C_MARK_BORDER_RIGHT_BEGIN
+                             : side == R_EDGE_TOP    ? N64C_MARK_BORDER_TOP_BEGIN
+                             : side == R_EDGE_BOTTOM ? N64C_MARK_BORDER_BOTTOM_BEGIN
                                                                : 0;
     if (!marker) {
         stop("a view border span declared an unknown side");
@@ -253,14 +253,14 @@ void n64c_native_border_begin(int side, const void *root, const void *cursor)
     }
     view_span_begin(marker, N64C_MARK_BORDER_END, root, cursor);
 }
-void n64c_native_border_end(const void *cursor) { view_span_end(cursor); }
+void R_MarkBorderEnd(const void *cursor) { view_span_end(cursor); }
 
 /* ---- split screen panels: points in the list with no commands of their own */
 
 static _Thread_local bool panel_open;
 static _Thread_local bool panel_skipped; /* the open panel was not declared: a pause page's window view */
 
-static void panel_point(const void *root, const void *cursor, N64cMarkerPanel kind, float left, float right, int player)
+static void panel_point(const void *root, const void *cursor, R_MarkerPanel kind, float left, float right, int player)
 {
     const uintptr_t base = (uintptr_t)root, at = (uintptr_t)cursor;
     if (!base)
@@ -269,14 +269,14 @@ static void panel_point(const void *root, const void *cursor, N64cMarkerPanel ki
         stop("a split screen panel does not lie on a whole command of its list");
         return;
     }
-    N64cMarkerSection section = {.begin = at - base, .panel = kind, .panel_left = left, .panel_right = right,
+    R_MarkerSection section = {.begin = at - base, .panel = kind, .panel_left = left, .panel_right = right,
                                  .panel_player = player, .cursor_x = -1, .cursor_y = -1,
                                  .frame_edges = {-1, -1, 0, 0, 1.0f, 1.0f}};
-    section.begin_marker = section.end_marker = kind == N64C_MARKER_PANEL_END ? N64C_MARK_PANEL_END : N64C_MARK_PANEL_BEGIN_BASE;
-    record(N64C_MARKERS_HUD, base, section);
+    section.begin_marker = section.end_marker = kind == R_MARKER_PANEL_END ? N64C_MARK_PANEL_END : N64C_MARK_PANEL_BEGIN_BASE;
+    record(R_MARKERS_HUD, base, section);
 }
 
-void n64c_native_panel_begin_player(const void *root, const void *cursor, int viewport_count, int player, float left,
+void R_MarkPanelBeginPlayer(const void *root, const void *cursor, int viewport_count, int player, float left,
                                     float right)
 {
     if (viewport_count <= 1)
@@ -291,7 +291,7 @@ void n64c_native_panel_begin_player(const void *root, const void *cursor, int vi
         return;
     }
     panel_open = true;
-    panel_point(root, cursor, N64C_MARKER_PANEL_BEGIN, left, right, player);
+    panel_point(root, cursor, R_MARKER_PANEL_BEGIN, left, right, player);
     static unsigned long logged;
     if (logged < 64) { /* card xcNMc5gz-DPj: each split screen player's panel span as declared (one view has none) */
         logged++;
@@ -300,12 +300,12 @@ void n64c_native_panel_begin_player(const void *root, const void *cursor, int vi
     }
 }
 
-void n64c_native_panel_begin(const void *root, const void *cursor, int viewport_count, float left, float right)
+void R_MarkPanelBegin(const void *root, const void *cursor, int viewport_count, float left, float right)
 {
-    n64c_native_panel_begin_player(root, cursor, viewport_count, -1, left, right);
+    R_MarkPanelBeginPlayer(root, cursor, viewport_count, -1, left, right);
 }
 
-void n64c_native_panel_end(const void *root, const void *cursor, int viewport_count)
+void R_MarkPanelEnd(const void *root, const void *cursor, int viewport_count)
 {
     if (viewport_count <= 1 && !panel_open)
         return;
@@ -318,7 +318,7 @@ void n64c_native_panel_end(const void *root, const void *cursor, int viewport_co
         return;
     }
     panel_open = false;
-    panel_point(root, cursor, N64C_MARKER_PANEL_END, 0.0f, 0.0f, -1);
+    panel_point(root, cursor, R_MARKER_PANEL_END, 0.0f, 0.0f, -1);
 }
 
 /* ---- the menu section: the span of list the menu code writes between begin and end */
@@ -326,13 +326,13 @@ void n64c_native_panel_end(const void *root, const void *cursor, int viewport_co
 static _Thread_local struct {
     uintptr_t root, begin, next, page;
     bool open;
-    N64cMarkerMenuSpan *items;
+    R_MarkerMenuSpan *items;
     size_t item_count, item_capacity;
-    N64cMarkerFrameEdges frame_edges;
-    N64cMarkerPakSpan *pak_spans;
+    R_MarkerFrameEdges frame_edges;
+    R_MarkerPakSpan *pak_spans;
     size_t pak_count, pak_capacity;
     int cursor_x, cursor_y;
-    N64cMarkerArt *art;
+    R_MarkerArt *art;
     size_t art_count, art_capacity;
 } menu_build;
 
@@ -342,7 +342,7 @@ static void menu_build_clear(void)
     free(menu_build.pak_spans);
     free(menu_build.art);
     memset(&menu_build, 0, sizeof menu_build);
-    menu_build.frame_edges = (N64cMarkerFrameEdges){-1, -1, 0, 0, 1.0f, 1.0f};
+    menu_build.frame_edges = (R_MarkerFrameEdges){-1, -1, 0, 0, 1.0f, 1.0f};
     menu_build.cursor_x = menu_build.cursor_y = -1;
 }
 
@@ -355,14 +355,14 @@ static float alpha_of(int alpha)
 static void menu_span(uintptr_t end, uintptr_t widget, unsigned part)
 {
     if (menu_build.page && end > menu_build.next && (end - menu_build.begin) % 8 == 0 &&
-        grow((void **)&menu_build.items, &menu_build.item_count, &menu_build.item_capacity, sizeof(N64cMarkerMenuSpan))) {
-        menu_build.items[menu_build.item_count++] = (N64cMarkerMenuSpan){
+        grow((void **)&menu_build.items, &menu_build.item_count, &menu_build.item_capacity, sizeof(R_MarkerMenuSpan))) {
+        menu_build.items[menu_build.item_count++] = (R_MarkerMenuSpan){
             menu_build.next - menu_build.begin, end - menu_build.begin, menu_build.page, widget, part};
     }
     menu_build.next = end;
 }
 
-void n64c_native_menu_page(const void *page, const void *cursor)
+void R_MarkMenuPage(const void *page, const void *cursor)
 {
     if (!menu_build.open)
         return;
@@ -370,39 +370,39 @@ void n64c_native_menu_page(const void *page, const void *cursor)
     menu_build.page = (uintptr_t)page;
 }
 
-void n64c_native_menu_item(const void *first, const void *last, const void *widget, unsigned part, unsigned pak_part)
+void R_MarkMenuItem(const void *first, const void *last, const void *widget, unsigned part, unsigned pak_part)
 {
     if (!menu_build.open || (uintptr_t)first < menu_build.next || (uintptr_t)last <= (uintptr_t)first)
         return;
     menu_span((uintptr_t)first, menu_build.page, UINT32_MAX);
     const unsigned base_part = pak_part & ~PAK_PART_BIASED_FLAG;
     if (base_part != PAK_NONE && base_part < N64C_PAK_COUNT && ((uintptr_t)last - menu_build.begin) % 8 == 0 &&
-        grow((void **)&menu_build.pak_spans, &menu_build.pak_count, &menu_build.pak_capacity, sizeof(N64cMarkerPakSpan))) {
-        menu_build.pak_spans[menu_build.pak_count++] = (N64cMarkerPakSpan){
+        grow((void **)&menu_build.pak_spans, &menu_build.pak_count, &menu_build.pak_capacity, sizeof(R_MarkerPakSpan))) {
+        menu_build.pak_spans[menu_build.pak_count++] = (R_MarkerPakSpan){
             (size_t)((uintptr_t)first - menu_build.begin), (size_t)((uintptr_t)last - menu_build.begin), (uint8_t)pak_part};
     }
     menu_span((uintptr_t)last, (uintptr_t)widget, part);
 }
 
-void n64c_native_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
+void R_MarkMenuArt(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                           int alpha)
 {
-    if (!menu_build.open || (image != N64C_NATIVE_MENU_ART_ROCK_IMAGE && image != N64C_NATIVE_MENU_ART_INSET_IMAGE) ||
+    if (!menu_build.open || (image != R_MENU_ART_ROCK_IMAGE && image != R_MENU_ART_INSET_IMAGE) ||
         (uintptr_t)first < menu_build.begin || (uintptr_t)last <= (uintptr_t)first ||
         ((uintptr_t)first - menu_build.begin) % 8 || ((uintptr_t)last - menu_build.begin) % 8 || top < 0 || bottom <= top ||
         left < 0 || right <= left)
         return;
-    if (!grow((void **)&menu_build.art, &menu_build.art_count, &menu_build.art_capacity, sizeof(N64cMarkerArt)))
+    if (!grow((void **)&menu_build.art, &menu_build.art_count, &menu_build.art_capacity, sizeof(R_MarkerArt)))
         return;
-    menu_build.art[menu_build.art_count++] = (N64cMarkerArt){(size_t)((uintptr_t)first - menu_build.begin),
+    menu_build.art[menu_build.art_count++] = (R_MarkerArt){(size_t)((uintptr_t)first - menu_build.begin),
                                                              (size_t)((uintptr_t)last - menu_build.begin),
-                                                             image == N64C_NATIVE_MENU_ART_ROCK_IMAGE, (unsigned)top,
+                                                             image == R_MENU_ART_ROCK_IMAGE, (unsigned)top,
                                                              (unsigned)bottom, (unsigned)left, (unsigned)right,
                                                              alpha_of(alpha)};
 }
 
 /* The first choice drawn with the selection publishes its corner; later ones in the bracket are ignored. */
-void n64c_native_menu_cursor(int x, int y)
+void R_MarkMenuCursor(int x, int y)
 {
     if (!menu_build.open || menu_build.cursor_x >= 0)
         return;
@@ -410,14 +410,14 @@ void n64c_native_menu_cursor(int x, int y)
     menu_build.cursor_y = y;
 }
 
-void n64c_native_menu_frame_edge(int right_side, int native_x, int alpha)
+void R_MarkMenuFrameEdge(int right_side, int native_x, int alpha)
 {
     if (!menu_build.open)
         return;
     const float clamped = alpha_of(alpha);
     const size_t offset = menu_build.next - menu_build.root;
     const int x = native_x < 0 ? 0 : native_x > MENU_WIDTH ? MENU_WIDTH : native_x;
-    N64cMarkerFrameEdges *edges = &menu_build.frame_edges;
+    R_MarkerFrameEdges *edges = &menu_build.frame_edges;
     if (!right_side) {
         edges->left = edges->left < 0 ? x : (x < edges->left ? x : edges->left);
         if (offset >= edges->left_offset) {
@@ -433,7 +433,7 @@ void n64c_native_menu_frame_edge(int right_side, int native_x, int alpha)
     }
 }
 
-void n64c_native_menu_section(const void *root, const void *cursor, int begin)
+void R_MarkMenuSection(const void *root, const void *cursor, int begin)
 {
     const uintptr_t list = (uintptr_t)root, at = (uintptr_t)cursor;
     if (begin) {
@@ -451,7 +451,7 @@ void n64c_native_menu_section(const void *root, const void *cursor, int begin)
     if (at <= first || at < menu_build.next || (first - list) % 8 || (at - first) % 8)
         return;
     menu_span(at, menu_build.page, UINT32_MAX);
-    N64cMarkerSection section;
+    R_MarkerSection section;
     if (!range_section(root, (const void *)first, cursor, &section))
         return;
     section.items = menu_build.items;
@@ -466,26 +466,26 @@ void n64c_native_menu_section(const void *root, const void *cursor, int begin)
     menu_build.items = NULL;
     menu_build.pak_spans = NULL;
     menu_build.art = NULL;
-    record(N64C_MARKERS_MENU, list, section);
+    record(R_MARKERS_MENU, list, section);
 }
 
 /* ---- the presented selection */
 
-void n64c_native_markers_show_cursor(int x, int y)
+void R_MarkersShowCursor(int x, int y)
 {
     atomic_store(&shown_cursor[0], x);
     atomic_store(&shown_cursor[1], y);
 }
-void n64c_native_shown_cursor(int *x, int *y)
+void R_MarkShownCursor(int *x, int *y)
 {
     *x = atomic_load(&shown_cursor[0]);
     *y = atomic_load(&shown_cursor[1]);
 }
 
-void n64c_native_markers_reset(void)
+void R_MarkersReset(void)
 {
     pthread_mutex_lock(&lock);
-    for (size_t set = 0; set < N64C_MARKERS_SETS; ++set) {
+    for (size_t set = 0; set < R_MARKERS_SETS; ++set) {
         for (size_t r = 0; r < sets[set].count; ++r) {
             for (size_t i = 0; i < sets[set].roots[r].count; ++i)
                 free_section(&sets[set].roots[r].sections[i]);

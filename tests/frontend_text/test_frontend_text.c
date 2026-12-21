@@ -162,7 +162,7 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 
 
 static const void *lastItemFirst;
 static unsigned lastItemPak;
-void n64c_native_menu_item(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
+void R_MarkMenuItem(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
     (void)widget; /* the selected choice's draws carry no widget (the rows share it) */
     lastItemFirst = first;
     lastItemPak = pak;
@@ -172,7 +172,7 @@ void n64c_native_menu_item(const void *first, const void *last, const void *widg
 
 static int artCalls, artImage, artTop, artBottom, artAlpha;
 static const void *lastArtFirst;
-void n64c_native_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
+void R_MarkMenuArt(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                        int alpha) {
     (void)last; (void)left; (void)right;
     artCalls++;
@@ -184,18 +184,18 @@ void n64c_native_menu_art(const void *first, const void *last, int image, int to
 }
 
 static int cursorCalls, cursorX, cursorY;
-void n64c_native_menu_cursor(int x, int y) {
+void R_MarkMenuCursor(int x, int y) {
     cursorCalls++;
     cursorX = x;
     cursorY = y;
 }
 
-void n64c_native_full_wide_range(const void *root, const void *begin, const void *end) {
+void R_MarkFullWideRange(const void *root, const void *begin, const void *end) {
     (void)root; (void)begin; (void)end;
     fullWideCount++;
 }
 
-void n64c_native_menu_font_range(const void *root, const void *begin, const void *end) {
+void R_MarkMenuFontRange(const void *root, const void *begin, const void *end) {
     (void)root; (void)begin; (void)end;
     menuFontCount++;
 }
@@ -205,7 +205,7 @@ int input_player_prompt_cap(int port, int glyph, SteelCap *out, PromptNoun *noun
     return 0;
 }
 
-void n64c_native_menu_frame_edge(int right_side, int native_x, int alpha) {
+void R_MarkMenuFrameEdge(int right_side, int native_x, int alpha) {
     edgeCalls++;
     edgeSide = right_side;
     edgeX = native_x;
@@ -741,9 +741,9 @@ int main(void) {
         static Gfx artCmds[16];
         g_displayListCursor = artCmds;
         artCalls = 0;
-        w.img.image = N64C_NATIVE_MENU_ART_ROCK_IMAGE;
+        w.img.image = R_MENU_ART_ROCK_IMAGE;
         Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 1 && artImage == N64C_NATIVE_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
+        assert(artCalls == 1 && artImage == R_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
                artAlpha == 255);
         assert(lastArtFirst < lastItemFirst); /* rock art tag starts before Combine_BindImageTexture TLUT load */
         /* The inset is baked into the rock: its own widget draws nothing, on any page, at any opacity, so the wallpaper
@@ -751,7 +751,7 @@ int main(void) {
         for (solidBackdrop = 0; solidBackdrop < 2; solidBackdrop++) {
             args.alpha = 128;
             w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
-            w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
+            w.img.image = R_MENU_ART_INSET_IMAGE;
             gradDrawCount = 0;
             imgRectY = imgRectH = 0;
             Widget_DrawImageWidget(&w.img, args);

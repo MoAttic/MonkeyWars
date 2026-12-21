@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_host.h"
 
-#include "gfx/n64c_native_markers.h"
+#include "render/r_marks.h"
 #include "r_overlay_text.h"
 #include "r_queue.h"
 #include "r_render.h"
@@ -329,23 +329,23 @@ static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32
     OrderedMarker *ordered = host->ordered;
     size_t count = 0, cap = host->ordered_capacity;
     unsigned panel_slot = 0;
-    for (int set = 0; set < (int)N64C_MARKERS_SETS; ++set) {
-        N64cMarkerSection *sections = NULL;
-        const size_t n = n64c_native_markers_take((N64cMarkerSet)set, root_host, &sections);
+    for (int set = 0; set < (int)R_MARKERS_SETS; ++set) {
+        R_MarkerSection *sections = NULL;
+        const size_t n = R_MarkersTake((R_MarkerSet)set, root_host, &sections);
         for (size_t i = 0; i < n; ++i) {
-            const N64cMarkerSection *s = &sections[i];
+            const R_MarkerSection *s = &sections[i];
             const uint32_t p0 = dl_phys + (uint32_t)s->begin;
             const uint32_t p1 = p0 + (uint32_t)s->source_size;
-            if (set == N64C_MARKERS_FULL_WIDE) {
+            if (set == R_MARKERS_FULL_WIDE) {
                 (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, N64C_MARK_FULL_WIDE_BEGIN);
                 (void)push_marker(&ordered, &count, &cap, p1, N64C_DL_MARKER, N64C_MARK_FULL_WIDE_END);
-            } else if (set == N64C_MARKERS_HUD) {
-                if (s->panel == N64C_MARKER_PANEL_BEGIN) {
+            } else if (set == R_MARKERS_HUD) {
+                if (s->panel == R_MARKER_PANEL_BEGIN) {
                     const uint32_t kind = N64C_MARK_PANEL_BEGIN_BASE + (panel_slot++ % N64C_MARK_PANEL_SLOTS);
                     const uint32_t data = clamp_q12(s->panel_left) | (clamp_q12(s->panel_right) << 12);
                     (void)push_marker(&ordered, &count, &cap, p0, n64c_dl_span_w0(kind, data),
                                       n64c_dl_span_w1(kind, data));
-                } else if (s->panel == N64C_MARKER_PANEL_END) {
+                } else if (s->panel == R_MARKER_PANEL_END) {
                     (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, N64C_MARK_PANEL_END);
                 } else if (s->begin_marker && s->end_marker) {
                     (void)push_marker(&ordered, &count, &cap, p0, N64C_DL_MARKER, s->begin_marker);
@@ -353,7 +353,7 @@ static N64cDlMarker *collect_markers(R_Host *host, const N64cGfxMem *mem, uint32
                 }
             }
         }
-        n64c_native_markers_free(sections, n);
+        R_MarkersFree(sections, n);
     }
     QueueEmit queued = {&ordered, &count, &cap, dl_phys, mem->mask};
     const size_t taken = R_QueueTake(root_host, emit_queued, &queued);

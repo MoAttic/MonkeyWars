@@ -36,29 +36,29 @@
 #define HUD_ANCHOR_BEGIN(anchor)                                                                                      \
     do {                                                                                                              \
         int hudViews_ = ((TimingWorld *)&g_gameSession)->viewport.header.views.count;                                 \
-        n64c_native_hud_begin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), hudViews_);                                  \
+        R_MarkHudBegin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), hudViews_);                                  \
         NATIVE_SPAN_HUD_BEGIN((anchor), hudViews_ > 1);                                                               \
     } while (0)
 /* An element of the whole screen, whatever the view count. */
 #define HUD_SCREEN_ANCHOR_BEGIN(anchor)                                                                               \
     do {                                                                                                              \
-        n64c_native_hud_begin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), 1);                                          \
+        R_MarkHudBegin((anchor), HUD_LIST_ROOT(), HUD_LIST_CURSOR(), 1);                                          \
         NATIVE_SPAN_HUD_BEGIN((anchor), 0);                                                                           \
     } while (0)
 #define HUD_ANCHOR_END()                                                                                              \
     do {                                                                                                              \
-        n64c_native_hud_end(HUD_LIST_CURSOR());                                                                          \
+        R_MarkHudEnd(HUD_LIST_CURSOR());                                                                          \
         NATIVE_SPAN(N64C_MARK_HUD_END, 0);                                                                            \
     } while (0)
 
 #define HUD_BORDER_BEGIN(side)                                                                                        \
     do {                                                                                                              \
-        n64c_native_border_begin((side), HUD_LIST_ROOT(), HUD_LIST_CURSOR());                                            \
+        R_MarkBorderBegin((side), HUD_LIST_ROOT(), HUD_LIST_CURSOR());                                            \
         NATIVE_SPAN_BORDER_BEGIN(side);                                                                               \
     } while (0)
 #define HUD_BORDER_END()                                                                                              \
     do {                                                                                                              \
-        n64c_native_border_end(HUD_LIST_CURSOR());                                                                       \
+        R_MarkBorderEnd(HUD_LIST_CURSOR());                                                                       \
         NATIVE_SPAN(N64C_MARK_BORDER_END, 0);                                                                         \
     } while (0)
 
@@ -66,7 +66,7 @@
    left and width the view's x span in colour image pixels. */
 #define HUD_PANEL_BEGIN(views, left, width)                                                                           \
     do {                                                                                                              \
-        n64c_native_panel_begin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width));                  \
+        R_MarkPanelBegin(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (left), (left) + (width));                  \
         if ((views) > 1) {                                                                                            \
             NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
         }                                                                                                             \
@@ -74,14 +74,14 @@
 /* A pause page's window view is no panel: the interpreter skips it, so the span is not written for it either. */
 #define HUD_PANEL_BEGIN_PLAYER(views, player, left, width)                                                            \
     do {                                                                                                              \
-        n64c_native_panel_begin_player(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
+        R_MarkPanelBeginPlayer(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views), (player), (left), (left) + (width)); \
         if ((views) > 1 && !native_span_panel_skipped()) {                                                       \
             NATIVE_SPAN_PANEL_BEGIN((left), (left) + (width));                                                        \
         }                                                                                                             \
     } while (0)
 #define HUD_PANEL_END(views)                                                                                          \
     do {                                                                                                              \
-        n64c_native_panel_end(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views));                                              \
+        R_MarkPanelEnd(HUD_LIST_ROOT(), HUD_LIST_CURSOR(), (views));                                              \
         if ((views) > 1) {                                                                                            \
             NATIVE_SPAN(N64C_MARK_PANEL_END, 0);                                                                      \
         }                                                                                                             \

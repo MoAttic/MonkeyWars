@@ -45,14 +45,14 @@ enum { MAX_SPANS = 16 };
 static struct { int side; const Gfx *begin, *end; } spans[MAX_SPANS];
 static int span_count;
 static int open_span = -1;
-void n64c_native_border_begin(int side, const void *root, const void *cursor) {
+void R_MarkBorderBegin(int side, const void *root, const void *cursor) {
     assert(open_span < 0 && span_count < MAX_SPANS);
     assert(root == (const void *)list);
     spans[span_count].side = side;
     spans[span_count].begin = cursor;
     open_span = span_count++;
 }
-void n64c_native_border_end(const void *cursor) {
+void R_MarkBorderEnd(const void *cursor) {
     assert(open_span >= 0);
     spans[open_span].end = cursor;
     open_span = -1;

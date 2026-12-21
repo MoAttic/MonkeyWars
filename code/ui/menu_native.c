@@ -940,7 +940,7 @@ float native_menu_zoom(void)
 }
 
 /* A pause page draws one world picture into its door window: that is no split screen panel
- * (n64c_native_panel_begin_player skips it), so its span is not written. */
+ * (R_MarkPanelBeginPlayer skips it), so its span is not written. */
 int native_span_panel_skipped(void)
 {
     const MenuPresentation menu = menu_presentation();

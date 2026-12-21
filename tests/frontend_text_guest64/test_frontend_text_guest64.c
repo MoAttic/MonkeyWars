@@ -322,7 +322,7 @@ void Rect_DrawGradientRectangle(f32 x, f32 y, s32 z, f32 width, f32 height, s32 
     clipUsedBottom = clipCurBottom;
     gradDrawCount++;
 }
-void n64c_native_menu_item(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
+void R_MarkMenuItem(const void *first, const void *last, const void *widget, unsigned part, unsigned pak) {
     (void)widget;
     if (recordItemPaks && itemPakCount < 16) itemPaks[itemPakCount++] = pak;
     if (drawCount == 0) return;
@@ -336,7 +336,7 @@ long long n64c_boot_missing(const char *symbol) {
     stoppedFor = symbol;
     return 0;
 }
-void n64c_native_menu_cursor(int x, int y) { (void)x; (void)y; }
+void R_MarkMenuCursor(int x, int y) { (void)x; (void)y; }
 static int artCalls, artImage, artTop, artBottom, artAlpha;
 static int underlayEverOn, underlayNow, underlayX, underlayY;
 static unsigned fadeNow, fadeLast, roleNow, roleLast;
@@ -356,7 +356,7 @@ void Combine_SetNativeImageUnderlay(void *under, int texelX, int texelY) {
     underlayX = texelX;
     underlayY = texelY;
 }
-void n64c_native_menu_art(const void *first, const void *last, int image, int top, int bottom, int left, int right,
+void R_MarkMenuArt(const void *first, const void *last, int image, int top, int bottom, int left, int right,
                        int alpha) {
     (void)first; (void)last; (void)left; (void)right;
     artCalls++;
@@ -365,17 +365,17 @@ void n64c_native_menu_art(const void *first, const void *last, int image, int to
     artBottom = bottom;
     artAlpha = alpha;
 }
-void n64c_native_full_wide_range(const void *root, const void *begin, const void *end) {
+void R_MarkFullWideRange(const void *root, const void *begin, const void *end) {
     (void)root; (void)begin; (void)end;
     fullWideCount++;
 }
-void n64c_native_menu_font_range(const void *root, const void *begin, const void *end) {
+void R_MarkMenuFontRange(const void *root, const void *begin, const void *end) {
     (void)root;
     menuFontCount++;
     menuFontBegin = begin;
     menuFontEnd = end;
 }
-void n64c_native_menu_frame_edge(int right_side, int native_x, int alpha) {
+void R_MarkMenuFrameEdge(int right_side, int native_x, int alpha) {
     edgeCalls++;
     edgeSide = right_side;
     edgeX = native_x;
@@ -1298,16 +1298,16 @@ int main(void) {
         sm_dldc args = {.alpha = 255, .XScale = 1, .YScale = 1};
         artCalls = 0;
         underlayEverOn = 0;
-        w.img.image = N64C_NATIVE_MENU_ART_ROCK_IMAGE;
+        w.img.image = R_MENU_ART_ROCK_IMAGE;
         Widget_DrawImageWidget(&w.img, args);
-        assert(artCalls == 1 && artImage == N64C_NATIVE_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
+        assert(artCalls == 1 && artImage == R_MENU_ART_ROCK_IMAGE && artTop == 18 && artBottom == 201 &&
                artAlpha == 255);
         /* The rock draw asks for the inset to fill its window at the window's texel, and the request ends with it. */
         assert(underlayEverOn == 1 && underlayNow == 0 && underlayX == 18 && underlayY == 110);
         /* The inset is baked into the rock: its own widget draws nothing, so the wallpaper is one image. */
         args.alpha = 128;
         w.lay.x = 18; w.lay.y = 128; w.lay.width = 67; w.lay.height = 73;
-        w.img.image = N64C_NATIVE_MENU_ART_INSET_IMAGE;
+        w.img.image = R_MENU_ART_INSET_IMAGE;
         imgRectY = imgRectH = 0;
         Widget_DrawImageWidget(&w.img, args);
         assert(artCalls == 1 && imgRectY == 0 && imgRectH == 0);

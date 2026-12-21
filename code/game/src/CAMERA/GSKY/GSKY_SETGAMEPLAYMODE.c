@@ -23,8 +23,8 @@ void Gsky_SetGameplayMode(void *gameplayCamera, s16 requestedMode) {
     ((GameplayCamera *)gameplayCamera)->stateCounter = 0;
     {
         /* A new camera mode starts from its own place: the picture before it is not a step toward this one. */
-        extern void n64c_native_camera_cut(const void *camera);
-        n64c_native_camera_cut(gameplayCamera);
+        extern void R_MarkCameraCut(const void *camera);
+        R_MarkCameraCut(gameplayCamera);
     }
 #if __SIZEOF_POINTER__ > 4
     fn = GUEST_GET_CB(g_cameraGameplayModeCallbacks[((GameplayCamera *)gameplayCamera)->mode][0], FuncPtr);

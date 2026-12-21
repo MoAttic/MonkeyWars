@@ -6,7 +6,7 @@
  * The page is one widget tree whose root's children are the same in every dump of the game (US, US Rev A, Europe and
  * Europe multi language read the same layout): the frame widgets have no resource id of their own, so each one is named
  * by its slot among the root's children, and each strip of the wood by its slot in the strip group. The game tags every
- * draw its widgets make with the part (n64c_native_menu_item), the display list carries the tag to the renderer, and the
+ * draw its widgets make with the part (R_MarkMenuItem), the display list carries the tag to the renderer, and the
  * widescreen placement places by the tag alone.
  *
  * The page's drawn picture, from the root's children in slot order:

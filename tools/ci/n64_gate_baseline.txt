@@ -1506,7 +1506,7 @@
 20 shim/render/native_interp.h
 2 shim/render/native_item_place.cpp
 34 shim/render/native_item_place.h
-57 shim/render/native_list.c
+56 shim/render/native_list.c
 22 shim/render/native_list.h
 80 shim/render/native_markers.c
 5 shim/render/native_markers.h
@@ -1517,7 +1517,7 @@
 4 shim/render/native_place.h
 110 shim/render/native_present.c
 21 shim/render/native_present.h
-20 shim/render/native_queue.c
+19 shim/render/native_queue.c
 7 shim/render/native_queue.h
 106 shim/render/native_render.c
 45 shim/render/native_render.h
@@ -1615,7 +1615,7 @@
 58 shim/tests/test_native_interp.c
 67 shim/tests/test_native_list.c
 144 shim/tests/test_native_markers.c
-12 shim/tests/test_native_model.c
+6 shim/tests/test_native_model.c
 19 shim/tests/test_native_overlay_text.c
 16 shim/tests/test_native_pause.c
 65 shim/tests/test_native_present.c

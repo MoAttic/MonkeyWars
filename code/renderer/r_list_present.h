@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#ifndef R_PRESENT_H
-#define R_PRESENT_H
+#ifndef R_LIST_PRESENT_H
+#define R_LIST_PRESENT_H
 
 #include "r_item_place.h"
 #include "r_list.h"

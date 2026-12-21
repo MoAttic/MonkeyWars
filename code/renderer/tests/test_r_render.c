@@ -461,7 +461,9 @@ int main(void) {
         check(R_GlyphSubmit(&glyph) == 0, "an empty rectangle is declined");
         glyph.xh = 464;
         R_RenderSetWidescreen(true);
-        check(R_GlyphSubmit(&glyph) == 0, "a widescreen picture is declined");
+        const uint64_t wide = R_GlyphSubmit(&glyph);
+        check(wide != 0, "a widescreen picture draws the glyph natively");
+        R_RenderDrawPut(wide);
         R_RenderSetWidescreen(false);
         check(R_GlyphSubmit(&glyph) != 0, "the glyph draws again on the normal picture");
         /* The right half of a centred line on the 480 by 360 match picture: edges past 1023 quarter pixels (256 pixels)

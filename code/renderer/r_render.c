@@ -951,7 +951,7 @@ bool R_RenderSample(const void *matrix, R_InterpFactor *out) {
 /* A text glyph as one native quad under R_COMBINER_GLYPH (the clean sampling and drop shadow of the guest's 2D enhance
  * pass, in the standalone backend's shader). The quad is the guest's texture rectangle: its edges in quarter pixels of the
  * 320 by 240 screen, and the texture span it covers from the guest's step per pixel. */
-int R_GlyphNativeDraws(void) { return R_GlyphSubmit != NULL && !atomic_load(&g_widescreen); }
+int R_GlyphNativeDraws(void) { return R_GlyphSubmit != NULL; }
 
 static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
     if (!glyph || !glyph->texels || glyph->width <= 0 || glyph->height <= 0 || glyph->xh <= glyph->xl ||
@@ -959,9 +959,6 @@ static uint64_t glyph_submit(const R_GlyphSubmitFn *glyph) {
         return 0;
     /* Any width draws: the texels are packed two a byte with no row padding, which is how the image is stored. The guest
      * reads a width that is not a multiple of 16 at an 8 byte row stride (an old N64 quirk, erased here). */
-    /* A widescreen picture places the rectangle by the interpreter's own rules, which a quad draw does not carry yet. */
-    if (atomic_load(&g_widescreen))
-        return 0;
     if ((size_t)glyph->height > SIZE_MAX / 4u / (size_t)glyph->width)
         return 0;
     /* N64C_NATIVE_GLYPH_TRACE=1 names the first 200 glyphs the game hands over: their size and first bytes, for a parity

@@ -22,7 +22,8 @@ extern int R_GlyphMode;
  * steps per pixel (s5.10), so the native quad covers what the guest's rectangle covers.
  * The native draw takes an image of any width, read as packed texels. The guest reads a width that is not a multiple of 16
  * at a row stride of 8 bytes, which smears the rows (an old N64 quirk the native draw does not reproduce). It still
- * declines on a widescreen picture, where the interpreter places the rectangle by its own rules. */
+ * draws on a widescreen picture too: the rectangle is laid out on the colour image it was drawn on (ref_width by ref_height,
+ * wider than 4:3 in widescreen), so the quad keeps the HUD aspect and anchoring the guest gave it. */
 typedef struct {
     const uint8_t *texels; /* the image as the cartridge stores it: two texels a byte, the high nibble first */
     int32_t width, height;
@@ -42,8 +43,8 @@ typedef struct {
  * one, else the guest's quarter pixel edges. */
 void R_GlyphQuadRect(const R_GlyphSubmitFn *glyph, float out[4]);
 
-/* 1 when the renderer draws a glyph natively now: it is installed and the picture is not widescreen, so the text path may
- * keep the exact pen where it would otherwise snap each glyph to the guest's rectangle grid. */
+/* 1 when the renderer draws a glyph natively now: it is installed, so the text path may keep the exact pen where it would
+ * otherwise snap each glyph to the guest's rectangle grid. */
 int R_GlyphNativeDraws(void);
 
 /* Whether a glyph rectangle (quarter pixels of the colour image, the RDP's 10.2 edges) covers any pixel and so goes to the

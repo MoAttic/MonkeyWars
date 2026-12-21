@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Preview_DrawMenuModelItem on the 64 bit build keeps the display list cursor a 4 byte guest word. The cursor sits
-   beside a guard word. One draw writes five commands, so the cursor must move five commands in guest bytes and the
-   guard must stay as it was. An 8 byte host pointer would overwrite the guard and walk off the arena. */
+/* Preview_DrawMenuModelItem submits the preview projection natively through R_CaptureViewProjection without writing
+   display list commands or disturbing g_displayListCursor and its neighbor guard word. */
 #include <assert.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -67,6 +67,13 @@ Shared_World g_world;
 Shared_ParticleLighting g_defaultParticleLighting;
 
 static int modelBatches;
+static int projectionCalls;
+static const void *lastProjection;
+
+void R_CaptureViewProjection(const void *record) {
+    projectionCalls++;
+    lastProjection = record;
+}
 
 void Combine_ConfigurePrimitiveRenderFlags(s32 flags) { (void)flags; }
 void Geometry_InitializeModelRenderState(void) {}
@@ -97,6 +104,8 @@ static int listWordIsZero(int index) {
 int main(void) {
     static MenuModelItem item;
     unsigned int start = GUEST_BASE + (unsigned int)((char *)arena.list - (char *)&arena);
+    const void *expectedProjection =
+        (const char *)g_fallbackScreenMessageEmitter + offsetof(GameplayCamera, projection) + 64 * g_lightingBufferIndex;
     int i;
 
     assert(sizeof(N64cGuestPtr) == 4);
@@ -107,16 +116,17 @@ int main(void) {
     g_cursorBlock.cursor.gword = start;
     g_cursorBlock.guard = GUARD;
     Preview_DrawMenuModelItem(&item);
-    assert(g_cursorBlock.cursor.gword == start + 5 * sizeof(Gfx));
+    assert(projectionCalls == 1 && lastProjection == expectedProjection);
+    assert(g_cursorBlock.cursor.gword == start);
     assert(g_cursorBlock.guard == GUARD);
-    for (i = 0; i < 5; i++) assert(!listWordIsZero(i));
-    for (i = 5; i < 16; i++) assert(listWordIsZero(i));
+    for (i = 0; i < 16; i++) assert(listWordIsZero(i));
     assert(modelBatches == 1);
 
-    /* A model of minus one draws nothing and leaves the cursor and the guard alone. */
+    /* A model of minus one draws nothing and leaves projection, cursor and guard alone. */
     item.model = -1;
     Preview_DrawMenuModelItem(&item);
-    assert(g_cursorBlock.cursor.gword == start + 5 * sizeof(Gfx));
+    assert(projectionCalls == 1);
+    assert(g_cursorBlock.cursor.gword == start);
     assert(g_cursorBlock.guard == GUARD);
     assert(modelBatches == 1);
 

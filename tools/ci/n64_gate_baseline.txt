@@ -1491,7 +1491,6 @@
 2 tests/frontend_langtable64/test_frontend_langtable64.c
 3 tests/frontend_string_table64/test_frontend_string_table64.c
 5 tests/frontend_text/test_frontend_text.c
-3 tests/frontend_text_guest64/test_chunk_texture_clamp.c
 21 tests/frontend_text_guest64/test_frontend_text_guest64.c
 1 tests/glyph_reference/glyph_golden.h
 2 tests/guest_list_unlink64/CMakeLists.txt

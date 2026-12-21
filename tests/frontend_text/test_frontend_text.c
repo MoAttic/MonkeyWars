@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include <assert.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "COMMON/DISPLAY.H"
@@ -198,6 +199,11 @@ void R_MarkFullWideRange(const void *root, const void *begin, const void *end) {
 void R_MarkMenuFontRange(const void *root, const void *begin, const void *end) {
     (void)root; (void)begin; (void)end;
     menuFontCount++;
+}
+
+_Bool UI_SpansWanted(void) { return 0; }
+void R_QueueSpan(const void *at, uint32_t kind, uint32_t data) {
+    (void)at; (void)kind; (void)data;
 }
 
 int input_player_prompt_cap(int port, int glyph, SteelCap *out, PromptNoun *noun) {

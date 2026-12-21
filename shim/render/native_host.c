@@ -356,7 +356,11 @@ static N64cDlMarker *collect_markers(N64cNativeHost *host, const N64cGfxMem *mem
         n64c_native_markers_free(sections, n);
     }
     QueueEmit queued = {&ordered, &count, &cap, dl_phys, mem->mask};
-    (void)n64c_native_queue_take(root_host, emit_queued, &queued);
+    const size_t taken = n64c_native_queue_take(root_host, emit_queued, &queued);
+    static unsigned long tasks;
+    if (++tasks <= 8 || tasks % 600 == 0) /* the first tasks and then a count: what the native queue hands each root */
+        fprintf(stderr, "native-queue: task %lu root %p took %zu items, %zu pending, %zu dropped\n", tasks, root_host,
+                taken, n64c_native_queue_pending(), n64c_native_queue_dropped());
     host->ordered = ordered; /* push_marker may have grown it */
     host->ordered_capacity = cap;
     if (!count)

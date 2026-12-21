@@ -3,6 +3,7 @@
 #include "native_queue.h"
 #include "gfx/n64c_dl.h"
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 typedef struct {
@@ -43,6 +44,9 @@ static RootQueue *find_root(uintptr_t root, bool create) {
 }
 
 void n64c_native_queue_begin(const void *root) {
+    static unsigned long begun;
+    if (++begun <= 8) /* the first frames opened, to compare with the roots the tasks translate */
+        fprintf(stderr, "native-queue: frame %lu opened on root %p\n", begun, root);
     pthread_mutex_lock(&lock);
     current = (uintptr_t)root;
     RootQueue *q = root ? find_root(current, true) : NULL;

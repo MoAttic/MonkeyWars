@@ -172,8 +172,8 @@ void n64c_game_task_command(OSScTask *task)
     if (glue_task_type(task) == M_GFXTASK)
         n64c_game_sync_menu_context();
     if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK)) {
-        extern void n64c_lights_finish_frame(void);
-        n64c_lights_finish_frame();
+        extern void R_LightsFinishFrame(void);
+        R_LightsFinishFrame();
     }
     if (glue_task_type(task) == M_GFXTASK && (glue_task_flags(task) & OS_SC_LAST_TASK) && g_resourceLoadPriorityBoost == 0) {
         g_resourceLoadPriorityBoost = 2;

@@ -498,8 +498,8 @@ extern void Geometry_SetColorDither(s32 ditherMode);
 extern s32 Visdata_TestBoxAgainstFrustum(CQuatern *planes, Box *box);
 extern void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view);
 extern void Fx_AddParticleRibbonSamples(ParticleRibbonStorageView *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
-#include "gfx/n64c_lights.h"
-#include "gfx/n64c_particle_lights.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_particle_lights.h"
 #include "PORT/PARTICLE_PASS.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
 /* The pass says which particles one draw call emits and the lens it builds them with (PORT/PARTICLE_PASS.H). */
@@ -580,8 +580,8 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
 #line 324
             /* Deployed mines, traps and waiting napalm gel shine no dynamic light, seen or not: the pool light the
              * game allocated for one is dropped from the frame Defs_SetupPointLights built. */
-            if (node->particle.handle != 0 && n64c_particle_light_dark((unsigned)node->particle.inst.type)) {
-                n64c_lights_drop_source((unsigned)node->particle.handle);
+            if (node->particle.handle != 0 && R_ParticleLightDark((unsigned)node->particle.inst.type)) {
+                R_LightsDropSource((unsigned)node->particle.handle);
             }
             if (!ParticlePass_Draws(pass, ParticlePass_Splits(pass) &&
                                               particle_is_view_weapon_effect(&node->particle, view))) {
@@ -661,7 +661,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                          * replaces the light Defs_SetupPointLights added for that handle. A particle with no
                          * profile leaves its pool light as the game shines it. */
                         const Shared_Particle *sp = &node->particle;
-                        const N64cParticleLight *light = n64c_particle_light((unsigned)sp->inst.type);
+                        const R_ParticleLight *light = R_ParticleLightFor((unsigned)sp->inst.type);
                         f32 lifeIntScale = 1.0f;
                         f32 lifeRadScale = 1.0f;
                         if (light != 0 && (sp->handle == 0 || light->upgrades_own != 0)) {
@@ -674,17 +674,17 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                             const f32 cr = pr * inv + light->tint[0] * m;
                             const f32 cg = pg * inv + light->tint[1] * m;
                             const f32 cb = pb * inv + light->tint[2] * m;
-                            if ((light->flags & N64C_LIGHT_FLARE) != 0) {
-                                n64c_flare_lifetime_decay(sp->time, (f32)sp->life, &lifeIntScale, &lifeRadScale);
+                            if ((light->flags & R_LIGHT_FLARE) != 0) {
+                                R_FlareLifetimeDecay(sp->time, (f32)sp->life, &lifeIntScale, &lifeRadScale);
                             }
                             if (sp->handle != 0) {
-                                n64c_lights_upgrade_source((unsigned)sp->handle,
+                                R_LightsUpgradeSource((unsigned)sp->handle,
                                                            sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
                                                            light->radius * lifeRadScale, cr, cg, cb,
                                                            light->intensity * alphaNorm * lifeIntScale,
                                                            light->falloff, light->wrap, light->spec_scale, light->flags);
                             } else {
-                                n64c_lights_add_ex(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
+                                R_LightsAddEx(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z,
                                                    light->radius * lifeRadScale, cr, cg, cb,
                                                    light->intensity * alphaNorm * lifeIntScale,
                                                    light->falloff, light->wrap, light->spec_scale, light->flags);
@@ -692,8 +692,8 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                         }
                         {
                             /* A sidearm flash the weapon pass would soften to nothing also lights the shooter's own
-                             * first person gun (N64C_LIGHT_VIEWMODEL), never the room or another player's view. */
-                            const N64cParticleLight *flash = n64c_viewmodel_flash_light((unsigned)sp->inst.type);
+                             * first person gun (R_LIGHT_VIEWMODEL), never the room or another player's view. */
+                            const R_ParticleLight *flash = R_ViewmodelFlashLight((unsigned)sp->inst.type);
                             if (flash != 0 && particle_is_shot_by_view(sp, view)) {
                                 const f32 alphaNorm = sp->opacity * (1.0f / 255.0f);
                                 const f32 pr = (f32)(sp->prim[0] > sp->env[0] ? sp->prim[0] : sp->env[0]) * (1.0f / 255.0f);
@@ -701,7 +701,7 @@ void Particle_DrawRenderListPass(ParticleDrawWorld *world, GameplayCamera *view,
                                 const f32 pb = (f32)(sp->prim[2] > sp->env[2] ? sp->prim[2] : sp->env[2]) * (1.0f / 255.0f);
                                 const f32 m = flash->tint_mix;
                                 const f32 inv = 1.0f - m;
-                                n64c_lights_add_ex(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z, flash->radius,
+                                R_LightsAddEx(sp->inst.pos.x, sp->inst.pos.y, sp->inst.pos.z, flash->radius,
                                                    pr * inv + flash->tint[0] * m, pg * inv + flash->tint[1] * m,
                                                    pb * inv + flash->tint[2] * m, flash->intensity * alphaNorm,
                                                    flash->falloff, flash->wrap, flash->spec_scale, flash->flags);

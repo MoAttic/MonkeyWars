@@ -107,7 +107,7 @@ void Particle_DrawModel(Shared_Particle *particle, GameplayCamera *view)
     (void)view;
     if (drawn_count < 16) drawn[drawn_count++] = particle;
 }
-void n64c_lights_add(float x, float y, float z, float radius,
+void R_LightsAdd(float x, float y, float z, float radius,
                      float r, float g, float b, float intensity, unsigned flags)
 {
     (void)x; (void)y; (void)z; (void)radius; (void)r; (void)g; (void)b; (void)intensity; (void)flags;
@@ -120,22 +120,22 @@ static unsigned upgraded_source;
 static float upgraded_intensity;
 static int lights_dropped;
 static unsigned dropped_source;
-void n64c_lights_add_ex(float x, float y, float z, float radius,
+void R_LightsAddEx(float x, float y, float z, float radius,
                         float r, float g, float b, float intensity,
                         float falloff, float wrap, float spec_scale, unsigned flags)
 {
     (void)x; (void)y; (void)z; (void)radius; (void)r; (void)g; (void)b; (void)intensity;
     (void)falloff; (void)wrap; (void)spec_scale;
     ++lights_added;
-    if (flags & (1u << 9)) /* N64C_LIGHT_VIEWMODEL */
+    if (flags & (1u << 9)) /* R_LIGHT_VIEWMODEL */
         ++viewmodel_lights_added;
 }
-void n64c_lights_drop_source(unsigned source)
+void R_LightsDropSource(unsigned source)
 {
     ++lights_dropped;
     dropped_source = source;
 }
-void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, float radius,
+void R_LightsUpgradeSource(unsigned source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags)
 {
@@ -145,20 +145,20 @@ void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, floa
     upgraded_source = source;
     upgraded_intensity = intensity;
 }
-#include "gfx/n64c_lights.h"
-#include "gfx/n64c_particle_lights.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_particle_lights.h"
 /* One effect that upgrades its own pool light and decays as a flare. Every other effect shines no light. */
 enum { OWN_FLARE_TYPE = 1027 };
-static const N64cParticleLight own_flare = {OWN_FLARE_TYPE, 300.0f, 2.0f, 1.3f, 0.6f, 0.6f, {0.6f, 1.0f, 0.3f}, 0.6f,
-                                            N64C_LIGHT_FLARE | N64C_LIGHT_SHADOW, 1};
-const N64cParticleLight *n64c_particle_light(unsigned type) { return type == OWN_FLARE_TYPE ? &own_flare : 0; }
+static const R_ParticleLight own_flare = {OWN_FLARE_TYPE, 300.0f, 2.0f, 1.3f, 0.6f, 0.6f, {0.6f, 1.0f, 0.3f}, 0.6f,
+                                            R_LIGHT_FLARE | R_LIGHT_SHADOW, 1};
+const R_ParticleLight *R_ParticleLightFor(unsigned type) { return type == OWN_FLARE_TYPE ? &own_flare : 0; }
 /* A deployed PFM mine is dark. The Mag 60 shot has a gun flash. */
 enum { DARK_MINE_TYPE = 1034, MAG60_TYPE = 1009 };
-int n64c_particle_light_dark(unsigned type) { return type == DARK_MINE_TYPE; }
-static const N64cParticleLight mag60_flash = {MAG60_TYPE, 150.0f, 3.2f, 1.4f, 0.4f, 1.1f, {1.0f, 0.86f, 0.58f}, 0.8f,
-                                              N64C_LIGHT_MUZZLE | N64C_LIGHT_VIEWMODEL, 0};
-const N64cParticleLight *n64c_viewmodel_flash_light(unsigned type) { return type == MAG60_TYPE ? &mag60_flash : 0; }
-void n64c_flare_lifetime_decay(float elapsed, float total, float *intensity_scale, float *radius_scale)
+int R_ParticleLightDark(unsigned type) { return type == DARK_MINE_TYPE; }
+static const R_ParticleLight mag60_flash = {MAG60_TYPE, 150.0f, 3.2f, 1.4f, 0.4f, 1.1f, {1.0f, 0.86f, 0.58f}, 0.8f,
+                                              R_LIGHT_MUZZLE | R_LIGHT_VIEWMODEL, 0};
+const R_ParticleLight *R_ViewmodelFlashLight(unsigned type) { return type == MAG60_TYPE ? &mag60_flash : 0; }
+void R_FlareLifetimeDecay(float elapsed, float total, float *intensity_scale, float *radius_scale)
 {
     (void)elapsed; (void)total;
     if (intensity_scale) *intensity_scale = 0.5f;

@@ -12,9 +12,9 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 
 /* 80265370.CPP */
-#include "gfx/n64c_lights.h"
-#include "gfx/n64c_particle_lights.h"
-/* The N64cWorldLightKind of a pool light descriptor (PLAYER_UPDATEPLAYEREFFECTLIGHTS.c). */
+#include "renderer/r_lights.h"
+#include "renderer/r_particle_lights.h"
+/* The R_WorldLightKind of a pool light descriptor (PLAYER_UPDATEPLAYEREFFECTLIGHTS.c). */
 extern s32 Player_EffectLightKind(const void *pattern);
 /* Adds the lava lights of a camera (SCENE_DRAWTRANSPARENTOBJECTS.c). */
 extern void Scene_NativeLavaLights(f32 x, f32 y, f32 z);
@@ -474,10 +474,9 @@ void Defs_SetupPointLights(char *view) {
 
     {
         const GameplayCamera *cam = (const GameplayCamera *)view;
-        n64c_lights_begin_frame();
-        n64c_lights_set_camera(cam->position.x, cam->position.y, cam->position.z,
-                               -cam->worldToView[2], -cam->worldToView[6], -cam->worldToView[10]);
-        /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, n64c_lava_lights.h). */
+        R_LightsBeginFrame();
+        R_LightsSetCamera((const float[3]){cam->position.x, cam->position.y, cam->position.z}, (const float[3]){-cam->worldToView[2], -cam->worldToView[6], -cam->worldToView[10]});
+        /* The red glow of the lava nearest this camera (SCENE_DRAWTRANSPARENTOBJECTS.c, r_lava_lights.h). */
         Scene_NativeLavaLights(cam->position.x, cam->position.y, cam->position.z);
     }
 #if __SIZEOF_POINTER__ > 4
@@ -534,8 +533,8 @@ void Defs_SetupPointLights(char *view) {
                  * colour and intensity are the node's own. The descriptor the node was allocated with names its
                  * kind, which sets only the curve, wrap and gleam. The node's guest word is the handle a particle
                  * that owns this light holds, so that particle can replace it with its own profile. */
-                const N64cWorldLightProfile *shape = n64c_world_light_profile((unsigned)Player_EffectLightKind(data));
-                n64c_lights_add_world(GUEST_WORD(u32, node), position[0], position[1], position[2],
+                const R_WorldLightProfile *shape = R_WorldLightProfileFor((unsigned)Player_EffectLightKind(data));
+                R_LightsAddWorld(GUEST_WORD(u32, node), position[0], position[1], position[2],
                                       (f32)data->falloff, (f32)data->color[0] * (1.0f / 255.0f),
                                       (f32)data->color[1] * (1.0f / 255.0f), (f32)data->color[2] * (1.0f / 255.0f),
                                       node->intensity, shape->falloff, shape->wrap, shape->spec_scale, shape->flags);

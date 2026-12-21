@@ -4,7 +4,7 @@
 #include "ui_edition.h"
 #include "ui_pointer.h"
 #include "design.h"
-#include "gfx/n64c_world_scale.h"
+#include "renderer/r_world_scale.h"
 #include <ctype.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -490,10 +490,10 @@ static void adjust(int row, int delta)
         opts.display.fullscreen = (opts.display.fullscreen + delta + 3) % 3;
         changed(DO_WINDOW);
     } else if (row == N64C_ROW_SCALE) {
-        int choice = n64c_world_scale_index(opts.display.render_scale) + delta;
+        int choice = R_WorldScaleIndex(opts.display.render_scale) + delta;
         if (choice < 0) choice = 0;
         const int top = UI_EditionScaleTop();
-        opts.display.render_scale = n64c_world_scale_choice(choice > top ? top : choice);
+        opts.display.render_scale = R_WorldScaleChoice(choice > top ? top : choice);
         changed(DO_SCALE);
     } else if (row == ROW_UNLOCK) {
         if (!caps.unlock_available) snprintf(menu_error, sizeof menu_error, "this window cannot draw extra pictures");
@@ -708,7 +708,7 @@ size_t UI_MenuText(char *buf, size_t cap, int *selected_line, int *scale)
             break;
         case N64C_ROW_SCALE:
             label = "RENDER SCALE";
-            snprintf(choice, sizeof choice, "%s", n64c_world_scale_label(opts.display.render_scale));
+            snprintf(choice, sizeof choice, "%s", R_WorldScaleLabel(opts.display.render_scale));
             if (render_width != 0 && render_height != 0) snprintf(tail, sizeof tail, " %uX%u", render_width, render_height);
             break;
         case ROW_UNLOCK: label = "FRAMERATE UNLOCK"; snprintf(choice, sizeof choice, "%s", opts.presentation.unlock ? "ON" : "OFF"); break;

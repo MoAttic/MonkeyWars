@@ -10,7 +10,7 @@
 #include "pak_part.h"
 #include "screens.h"
 #include "debug/dbg_tas.h"
-#include "gfx/n64c_world_scale.h"
+#include "renderer/r_world_scale.h"
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1064,7 +1064,7 @@ int UI_EditionRowCount(int mobile)
 
 int UI_EditionScaleTop(void)
 {
-    return N64C_WORLD_SCALE_CHOICES - 1;
+    return R_WORLD_SCALE_CHOICES - 1;
 }
 
 const char *UI_EditionRowLabel(int row, int quit_armed)

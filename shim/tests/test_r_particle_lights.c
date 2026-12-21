@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Validate the art-directed per-use-case dynamic lighting catalog across every weapon, AI variant,
  * flare, dark deployed ordnance, red hammer, Mag 60 viewmodel flash, explosion, spark, pickup, and pool light kind. */
-#include "../gfx/n64c_lights.h"
-#include "../gfx/n64c_particle_lights.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_particle_lights.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -40,18 +40,18 @@ static int near_f(float a, float b) { return fabsf(a - b) < 1e-3f; }
 static void test_table_shape_and_bounds(void)
 {
     unsigned count = 0;
-    const N64cParticleLight *table = n64c_particle_light_table(&count);
+    const R_ParticleLight *table = R_ParticleLightTable(&count);
     CHECK(count >= 60);
     for (unsigned i = 1; i < count; ++i)
         CHECK(table[i - 1].type < table[i].type); /* strictly sorted and unique for binary search */
     for (unsigned i = 0; i < count; ++i) {
-        const N64cParticleLight *r = &table[i];
-        CHECK(n64c_particle_light(r->type) == r);
+        const R_ParticleLight *r = &table[i];
+        CHECK(R_ParticleLightFor(r->type) == r);
         CHECK(r->radius >= 80.0f && r->radius <= 650.0f);
         CHECK(r->intensity >= 0.4f && r->intensity <= 4.0f);
-        CHECK(r->falloff >= N64C_LIGHT_FALLOFF_MIN && r->falloff <= N64C_LIGHT_FALLOFF_MAX);
-        CHECK(r->wrap >= N64C_LIGHT_WRAP_MIN && r->wrap <= N64C_LIGHT_WRAP_MAX);
-        CHECK(r->spec_scale >= N64C_LIGHT_SPEC_MIN && r->spec_scale <= N64C_LIGHT_SPEC_MAX);
+        CHECK(r->falloff >= R_LIGHT_FALLOFF_MIN && r->falloff <= R_LIGHT_FALLOFF_MAX);
+        CHECK(r->wrap >= R_LIGHT_WRAP_MIN && r->wrap <= R_LIGHT_WRAP_MAX);
+        CHECK(r->spec_scale >= R_LIGHT_SPEC_MIN && r->spec_scale <= R_LIGHT_SPEC_MAX);
         CHECK(r->tint[0] >= 0.0f && r->tint[0] <= 1.0f);
         CHECK(r->tint[1] >= 0.0f && r->tint[1] <= 1.0f);
         CHECK(r->tint[2] >= 0.0f && r->tint[2] <= 1.0f);
@@ -61,15 +61,15 @@ static void test_table_shape_and_bounds(void)
     }
 
     unsigned pcount = 0;
-    const N64cParticleLight *ptable = n64c_pickup_light_table(&pcount);
+    const R_ParticleLight *ptable = R_PickupLightTable(&pcount);
     CHECK(pcount >= 30);
     for (unsigned i = 1; i < pcount; ++i)
         CHECK(ptable[i - 1].type < ptable[i].type);
     for (unsigned i = 0; i < pcount; ++i) {
-        const N64cParticleLight *p = &ptable[i];
-        CHECK(n64c_pickup_light(p->type) == p);
-        CHECK((p->flags & N64C_LIGHT_PICKUP) != 0);
-        CHECK((p->flags & N64C_LIGHT_SHADOW) == 0);
+        const R_ParticleLight *p = &ptable[i];
+        CHECK(R_PickupLight(p->type) == p);
+        CHECK((p->flags & R_LIGHT_PICKUP) != 0);
+        CHECK((p->flags & R_LIGHT_SHADOW) == 0);
         CHECK(p->radius >= 80.0f && p->radius <= 160.0f);
         CHECK(p->intensity >= 0.50f && p->intensity <= 1.25f);
     }
@@ -78,7 +78,7 @@ static void test_table_shape_and_bounds(void)
 static void test_zero_flat_uniform_weapon_defaults(void)
 {
     unsigned count = 0;
-    const N64cParticleLight *table = n64c_particle_light_table(&count);
+    const R_ParticleLight *table = R_ParticleLightTable(&count);
     /* No row may carry the old flat shared FIRE_RADIUS=170.0f / FIRE_INTENSITY=1.15f pair. */
     for (unsigned i = 0; i < count; ++i) {
         CHECK(!(near_f(table[i].radius, 170.0f) && near_f(table[i].intensity, 1.15f)));
@@ -88,12 +88,12 @@ static void test_zero_flat_uniform_weapon_defaults(void)
     unsigned distinct_ri = 0;
     unsigned distinct_falloff = 0;
     for (unsigned i = 0; i < sizeof k_all_weapon_fire_kinds / sizeof k_all_weapon_fire_kinds[0]; ++i) {
-        const N64cParticleLight *a = n64c_particle_light(k_all_weapon_fire_kinds[i]);
+        const R_ParticleLight *a = R_ParticleLightFor(k_all_weapon_fire_kinds[i]);
         CHECK(a != NULL);
         if (!a) continue;
         int seen_ri = 0, seen_fo = 0;
         for (unsigned j = 0; j < i; ++j) {
-            const N64cParticleLight *b = n64c_particle_light(k_all_weapon_fire_kinds[j]);
+            const R_ParticleLight *b = R_ParticleLightFor(k_all_weapon_fire_kinds[j]);
             if (!b) continue;
             if (near_f(a->radius, b->radius) && near_f(a->intensity, b->intensity)) seen_ri = 1;
             if (near_f(a->falloff, b->falloff)) seen_fo = 1;
@@ -109,15 +109,15 @@ static void test_artistic_benchmarks(void)
 {
     /* 1. Minigun (1017 player, 1227 AI, 1065 FP flash): punchy warm-amber, shadow casting, held a little lower than
      * before at the third person barrel. */
-    const N64cParticleLight *minigun = n64c_particle_light(1017);
-    const N64cParticleLight *minigun_ai = n64c_particle_light(1227);
-    const N64cParticleLight *fp_muzzle = n64c_particle_light(1065);
-    const N64cParticleLight *mag60 = n64c_particle_light(1009);
-    const N64cParticleLight *assault = n64c_particle_light(1075);
+    const R_ParticleLight *minigun = R_ParticleLightFor(1017);
+    const R_ParticleLight *minigun_ai = R_ParticleLightFor(1227);
+    const R_ParticleLight *fp_muzzle = R_ParticleLightFor(1065);
+    const R_ParticleLight *mag60 = R_ParticleLightFor(1009);
+    const R_ParticleLight *assault = R_ParticleLightFor(1075);
     CHECK(minigun != NULL && minigun_ai != NULL && fp_muzzle != NULL && mag60 != NULL && assault != NULL);
     CHECK(minigun->radius >= 300.0f && minigun->intensity >= 2.15f);
     CHECK(minigun->tint[0] > minigun->tint[1] && minigun->tint[1] > minigun->tint[2]); /* warm amber */
-    CHECK((minigun->flags & (N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW)) == (N64C_LIGHT_MUZZLE | N64C_LIGHT_SHADOW));
+    CHECK((minigun->flags & (R_LIGHT_MUZZLE | R_LIGHT_SHADOW)) == (R_LIGHT_MUZZLE | R_LIGHT_SHADOW));
     CHECK(minigun->intensity > assault->intensity + 0.5f);
     CHECK(minigun->intensity > mag60->intensity + 0.7f);
     CHECK(minigun_ai->radius >= 300.0f && minigun_ai->intensity >= 2.10f);
@@ -125,10 +125,10 @@ static void test_artistic_benchmarks(void)
 
     /* 2. Flares (1025 primary, 1027 alt super-flare, 86/294 stuck flares):
      * tasteful radioactive glow (brighter and wider than old 170/1.15, never overdone/blinding). */
-    const N64cParticleLight *flare_p = n64c_particle_light(1025);
-    const N64cParticleLight *flare_a = n64c_particle_light(1027);
-    const N64cParticleLight *flare_wall_86 = n64c_particle_light(86);
-    const N64cParticleLight *flare_wall_294 = n64c_particle_light(294);
+    const R_ParticleLight *flare_p = R_ParticleLightFor(1025);
+    const R_ParticleLight *flare_a = R_ParticleLightFor(1027);
+    const R_ParticleLight *flare_wall_86 = R_ParticleLightFor(86);
+    const R_ParticleLight *flare_wall_294 = R_ParticleLightFor(294);
     CHECK(flare_p != NULL && flare_a != NULL && flare_wall_86 != NULL && flare_wall_294 != NULL);
     CHECK(flare_p->radius >= 320.0f && flare_p->radius <= 380.0f);
     CHECK(flare_p->intensity >= 1.85f && flare_p->intensity <= 2.30f);
@@ -138,47 +138,47 @@ static void test_artistic_benchmarks(void)
     /* Tasteful radioactive yellow-green tint: green dominant over red and blue. */
     CHECK(flare_p->tint[1] > flare_p->tint[0] && flare_p->tint[0] > flare_p->tint[2]);
     CHECK(flare_a->tint[1] > flare_a->tint[0] && flare_a->tint[0] > flare_a->tint[2]);
-    CHECK((flare_p->flags & (N64C_LIGHT_FLARE | N64C_LIGHT_SHADOW)) == (N64C_LIGHT_FLARE | N64C_LIGHT_SHADOW));
+    CHECK((flare_p->flags & (R_LIGHT_FLARE | R_LIGHT_SHADOW)) == (R_LIGHT_FLARE | R_LIGHT_SHADOW));
     CHECK(flare_wall_86->wrap >= 0.54f && flare_wall_294->wrap >= 0.56f);
 
     /* 3. Traps: deployed mines are dark, the Iron Claw shock discharge (1039) still surges blue-white on the wall. */
-    const N64cParticleLight *shock_trap = n64c_particle_light(1039);
+    const R_ParticleLight *shock_trap = R_ParticleLightFor(1039);
     CHECK(shock_trap != NULL);
     CHECK(shock_trap->radius >= 320.0f && shock_trap->intensity >= 2.45f && shock_trap->wrap >= 0.60f);
     CHECK(shock_trap->tint[2] > shock_trap->tint[0]); /* electric blue-white */
-    CHECK(n64c_particle_light(1034) == NULL && n64c_particle_light(34) == NULL && n64c_particle_light(1038) == NULL);
+    CHECK(R_ParticleLightFor(1034) == NULL && R_ParticleLightFor(34) == NULL && R_ParticleLightFor(1038) == NULL);
 
     /* 4. Red Hammer (Warhammer, weapon 0): vivid rich red idle glow and stronger swing surge. */
-    const N64cHeldWeaponLight *hammer = n64c_held_weapon_light(0);
+    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
     CHECK(hammer != NULL);
-    const N64cParticleLight *hammer_idle = n64c_held_weapon_light_profile(hammer, 1);
-    const N64cParticleLight *hammer_swing = n64c_held_weapon_light_profile(hammer, 4);
+    const R_ParticleLight *hammer_idle = R_HeldWeaponLightProfile(hammer, 1);
+    const R_ParticleLight *hammer_swing = R_HeldWeaponLightProfile(hammer, 4);
     CHECK(hammer_idle != NULL && hammer_swing != NULL);
-    CHECK(n64c_held_weapon_light(5) == NULL && n64c_held_weapon_light(6) == NULL && n64c_held_weapon_light(-1) == NULL);
+    CHECK(R_HeldWeaponLightFor(5) == NULL && R_HeldWeaponLightFor(6) == NULL && R_HeldWeaponLightFor(-1) == NULL);
     CHECK(hammer_idle->tint[0] >= 0.95f && hammer_idle->tint[1] <= 0.15f && hammer_idle->tint[2] <= 0.10f);
     CHECK(hammer_swing->tint[0] >= 0.95f && hammer_swing->tint[1] <= 0.16f && hammer_swing->tint[2] <= 0.10f);
     CHECK(hammer_swing->intensity > hammer_idle->intensity + 0.75f);
     CHECK(hammer_swing->radius > hammer_idle->radius + 80.0f);
-    CHECK((hammer_swing->flags & (N64C_LIGHT_MELEE | N64C_LIGHT_SHADOW)) == (N64C_LIGHT_MELEE | N64C_LIGHT_SHADOW));
+    CHECK((hammer_swing->flags & (R_LIGHT_MELEE | R_LIGHT_SHADOW)) == (R_LIGHT_MELEE | R_LIGHT_SHADOW));
 
     /* 5. Chromatic identity across all other weapon families. */
-    const N64cParticleLight *shotgun_p = n64c_particle_light(7);
-    const N64cParticleLight *shotgun_a = n64c_particle_light(1081);
-    const N64cParticleLight *plasma_p = n64c_particle_light(1013);
-    const N64cParticleLight *freeze_p = n64c_particle_light(1029);
-    const N64cParticleLight *freeze_a = n64c_particle_light(1051);
-    const N64cParticleLight *inflator_p = n64c_particle_light(1032);
-    const N64cParticleLight *chest_p = n64c_particle_light(1023);
-    const N64cParticleLight *scorpion = n64c_particle_light(1004);
-    const N64cParticleLight *emaciator_a = n64c_particle_light(1022);
-    const N64cParticleLight *tek_p = n64c_particle_light(1000);
-    const N64cParticleLight *tek_a = n64c_particle_light(1003);
-    const N64cParticleLight *tranq = n64c_particle_light(1061);
-    const N64cParticleLight *razor_p = n64c_particle_light(1044);
-    const N64cParticleLight *razor_a = n64c_particle_light(1069);
-    const N64cParticleLight *bore = n64c_particle_light(297);
-    const N64cParticleLight *spark = n64c_particle_light(1283);
-    const N64cParticleLight *ricochet = n64c_particle_light(1010);
+    const R_ParticleLight *shotgun_p = R_ParticleLightFor(7);
+    const R_ParticleLight *shotgun_a = R_ParticleLightFor(1081);
+    const R_ParticleLight *plasma_p = R_ParticleLightFor(1013);
+    const R_ParticleLight *freeze_p = R_ParticleLightFor(1029);
+    const R_ParticleLight *freeze_a = R_ParticleLightFor(1051);
+    const R_ParticleLight *inflator_p = R_ParticleLightFor(1032);
+    const R_ParticleLight *chest_p = R_ParticleLightFor(1023);
+    const R_ParticleLight *scorpion = R_ParticleLightFor(1004);
+    const R_ParticleLight *emaciator_a = R_ParticleLightFor(1022);
+    const R_ParticleLight *tek_p = R_ParticleLightFor(1000);
+    const R_ParticleLight *tek_a = R_ParticleLightFor(1003);
+    const R_ParticleLight *tranq = R_ParticleLightFor(1061);
+    const R_ParticleLight *razor_p = R_ParticleLightFor(1044);
+    const R_ParticleLight *razor_a = R_ParticleLightFor(1069);
+    const R_ParticleLight *bore = R_ParticleLightFor(297);
+    const R_ParticleLight *spark = R_ParticleLightFor(1283);
+    const R_ParticleLight *ricochet = R_ParticleLightFor(1010);
     CHECK(shotgun_p && shotgun_a && plasma_p && freeze_p && freeze_a && inflator_p && chest_p);
     CHECK(scorpion && emaciator_a && tek_p && tek_a && tranq && razor_p && razor_a && bore && spark && ricochet);
     CHECK(shotgun_a->intensity > shotgun_p->intensity);
@@ -193,63 +193,63 @@ static void test_artistic_benchmarks(void)
     CHECK(tek_a->tint[0] > tek_a->tint[2]);             /* orange explosive tek bolt */
     CHECK(tranq->tint[1] > tranq->tint[0]);             /* toxic-teal tranquilizer */
     CHECK(bore->tint[1] > bore->tint[0]);               /* emerald lock-on */
-    CHECK((spark->flags & N64C_LIGHT_SHADOW) == 0);     /* sparks do not cast hard shadows */
+    CHECK((spark->flags & R_LIGHT_SHADOW) == 0);     /* sparks do not cast hard shadows */
     CHECK(ricochet->intensity < spark->intensity);      /* subtle grey ricochet puff */
 }
 
 static void test_rows_by_identity(void)
 {
     for (unsigned i = 0; i < sizeof k_all_weapon_fire_kinds / sizeof k_all_weapon_fire_kinds[0]; ++i)
-        CHECK(n64c_particle_light(k_all_weapon_fire_kinds[i]) != NULL);
+        CHECK(R_ParticleLightFor(k_all_weapon_fire_kinds[i]) != NULL);
     for (unsigned i = 0; i < sizeof k_own_light_kinds / sizeof k_own_light_kinds[0]; ++i) {
-        const N64cParticleLight *r = n64c_particle_light(k_own_light_kinds[i]);
+        const R_ParticleLight *r = R_ParticleLightFor(k_own_light_kinds[i]);
         CHECK(r != NULL && r->upgrades_own == 1);
     }
     /* The damage effect (233) is dark red and a held weapon effect: not a light. */
-    CHECK(n64c_particle_light(233) == NULL);
-    CHECK(n64c_particle_light(0) == NULL);
-    CHECK(n64c_particle_light(0xFFFFFFFFu) == NULL);
+    CHECK(R_ParticleLightFor(233) == NULL);
+    CHECK(R_ParticleLightFor(0) == NULL);
+    CHECK(R_ParticleLightFor(0xFFFFFFFFu) == NULL);
 
     /* Pickups: health, ultra health, ammo, powerup, special all distinct and dimmer than combat flashes. */
-    const N64cParticleLight *hp = n64c_pickup_light(0x06A6u);
-    const N64cParticleLight *ultra = n64c_pickup_light(0x06A8u);
-    const N64cParticleLight *ammo = n64c_pickup_light(0x0BC6u);
-    const N64cParticleLight *mine_pu = n64c_pickup_light(0x084Cu);
-    const N64cParticleLight *core = n64c_pickup_light(0x0BD7u);
+    const R_ParticleLight *hp = R_PickupLight(0x06A6u);
+    const R_ParticleLight *ultra = R_PickupLight(0x06A8u);
+    const R_ParticleLight *ammo = R_PickupLight(0x0BC6u);
+    const R_ParticleLight *mine_pu = R_PickupLight(0x084Cu);
+    const R_ParticleLight *core = R_PickupLight(0x0BD7u);
     CHECK(hp && ultra && ammo && mine_pu && core);
     CHECK(hp->tint[1] > hp->tint[0]);
     CHECK(ultra->intensity > hp->intensity);
     CHECK(ammo->tint[0] > ammo->tint[2]);
     CHECK(mine_pu->tint[0] > mine_pu->tint[1]);
-    CHECK(core->intensity < n64c_particle_light(1017)->intensity);
-    CHECK(n64c_pickup_light(0) == NULL);
+    CHECK(core->intensity < R_ParticleLightFor(1017)->intensity);
+    CHECK(R_PickupLight(0) == NULL);
 }
 
 static void test_world_light_kinds(void)
 {
     /* Every kind has a profile, and nothing outside the kinds does. */
-    for (unsigned k = 0; k < N64C_WORLD_LIGHT_KIND_COUNT; ++k) {
-        const N64cWorldLightProfile *p = n64c_world_light_profile(k);
+    for (unsigned k = 0; k < R_WORLD_LIGHT_KIND_COUNT; ++k) {
+        const R_WorldLightProfile *p = R_WorldLightProfileFor(k);
         CHECK(p != NULL);
-        CHECK(p != NULL && (p->flags & N64C_LIGHT_WORLD) != 0);
-        CHECK(p != NULL && p->falloff >= N64C_LIGHT_FALLOFF_MIN && p->falloff <= N64C_LIGHT_FALLOFF_MAX);
-        CHECK(p != NULL && p->wrap >= N64C_LIGHT_WRAP_MIN && p->wrap <= N64C_LIGHT_WRAP_MAX);
-        CHECK(p != NULL && p->spec_scale >= N64C_LIGHT_SPEC_MIN && p->spec_scale <= N64C_LIGHT_SPEC_MAX);
+        CHECK(p != NULL && (p->flags & R_LIGHT_WORLD) != 0);
+        CHECK(p != NULL && p->falloff >= R_LIGHT_FALLOFF_MIN && p->falloff <= R_LIGHT_FALLOFF_MAX);
+        CHECK(p != NULL && p->wrap >= R_LIGHT_WRAP_MIN && p->wrap <= R_LIGHT_WRAP_MAX);
+        CHECK(p != NULL && p->spec_scale >= R_LIGHT_SPEC_MIN && p->spec_scale <= R_LIGHT_SPEC_MAX);
     }
-    CHECK(n64c_world_light_profile(N64C_WORLD_LIGHT_KIND_COUNT) == NULL);
-    CHECK(n64c_world_light_profile(0xFFFFFFFFu) == NULL);
+    CHECK(R_WorldLightProfileFor(R_WORLD_LIGHT_KIND_COUNT) == NULL);
+    CHECK(R_WorldLightProfileFor(0xFFFFFFFFu) == NULL);
 
     /* An effect light keeps the renderer defaults. */
-    const N64cWorldLightProfile *effect = n64c_world_light_profile(N64C_WORLD_LIGHT_EFFECT);
-    CHECK(effect->falloff == N64C_LIGHT_FALLOFF_DEFAULT && effect->wrap == N64C_LIGHT_WRAP_DEFAULT &&
-          effect->spec_scale == N64C_LIGHT_SPEC_DEFAULT);
-    CHECK(effect->flags == (N64C_LIGHT_WORLD | N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW));
+    const R_WorldLightProfile *effect = R_WorldLightProfileFor(R_WORLD_LIGHT_EFFECT);
+    CHECK(effect->falloff == R_LIGHT_FALLOFF_DEFAULT && effect->wrap == R_LIGHT_WRAP_DEFAULT &&
+          effect->spec_scale == R_LIGHT_SPEC_DEFAULT);
+    CHECK(effect->flags == (R_LIGHT_WORLD | R_LIGHT_ROCKET | R_LIGHT_SHADOW));
 
     /* The player's lamps cast shadows and are no blast. The mode light is the wider glow of the two. */
-    const N64cWorldLightProfile *range = n64c_world_light_profile(N64C_WORLD_LIGHT_PLAYER_RANGE);
-    const N64cWorldLightProfile *mode = n64c_world_light_profile(N64C_WORLD_LIGHT_PLAYER_MODE);
-    CHECK(range->flags == (N64C_LIGHT_WORLD | N64C_LIGHT_SHADOW));
-    CHECK(mode->flags == (N64C_LIGHT_WORLD | N64C_LIGHT_SHADOW));
+    const R_WorldLightProfile *range = R_WorldLightProfileFor(R_WORLD_LIGHT_PLAYER_RANGE);
+    const R_WorldLightProfile *mode = R_WorldLightProfileFor(R_WORLD_LIGHT_PLAYER_MODE);
+    CHECK(range->flags == (R_LIGHT_WORLD | R_LIGHT_SHADOW));
+    CHECK(mode->flags == (R_LIGHT_WORLD | R_LIGHT_SHADOW));
     CHECK(range->falloff < effect->falloff && mode->falloff < range->falloff);
     CHECK(mode->wrap > range->wrap);
 }
@@ -258,21 +258,21 @@ static void test_world_light_kinds(void)
  * shape holds nothing that scales the game's radius or intensity. */
 static void test_world_light_shape_ignores_colour(void)
 {
-    const N64cWorldLightProfile *p = n64c_world_light_profile(N64C_WORLD_LIGHT_EFFECT);
-    n64c_lights_reset();
-    n64c_lights_begin_frame();
-    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-    n64c_lights_add_world(0x80203000u, 0.0f, 0.0f, -50.0f, 200.0f, 1.0f, 0.15f, 0.10f, 1.0f,
+    const R_WorldLightProfile *p = R_WorldLightProfileFor(R_WORLD_LIGHT_EFFECT);
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsAddWorld(0x80203000u, 0.0f, 0.0f, -50.0f, 200.0f, 1.0f, 0.15f, 0.10f, 1.0f,
                           p->falloff, p->wrap, p->spec_scale, p->flags);
-    n64c_lights_add_world(0x80203020u, 0.0f, 0.0f, -350.0f, 200.0f, 0.20f, 0.60f, 1.0f, 1.0f,
+    R_LightsAddWorld(0x80203020u, 0.0f, 0.0f, -350.0f, 200.0f, 0.20f, 0.60f, 1.0f, 1.0f,
                           p->falloff, p->wrap, p->spec_scale, p->flags);
-    n64c_lights_commit_frame();
-    N64cLightFrame snap;
-    n64c_lights_snapshot(&snap);
+    R_LightsCommitFrame();
+    R_LightFrame snap;
+    R_LightsSnapshot(&snap);
     CHECK(snap.count == 2);
     for (int i = 0; i < snap.count && i < 2; ++i) {
-        CHECK(fabsf(snap.lights[i].radius - 200.0f * N64C_LIGHT_BOOST_RADIUS) < 1e-3f);
-        CHECK(fabsf(snap.lights[i].intensity - N64C_LIGHT_BOOST_INTENSITY) < 1e-3f);
+        CHECK(fabsf(snap.lights[i].radius - 200.0f * R_LIGHT_BOOST_RADIUS) < 1e-3f);
+        CHECK(fabsf(snap.lights[i].intensity - R_LIGHT_BOOST_INTENSITY) < 1e-3f);
         CHECK(snap.lights[i].falloff == snap.lights[0].falloff && snap.lights[i].wrap == snap.lights[0].wrap);
         CHECK(snap.lights[i].flags == snap.lights[0].flags);
     }
@@ -281,7 +281,7 @@ static void test_world_light_shape_ignores_colour(void)
 
 static void test_held_weapon_descriptors(void)
 {
-    const N64cHeldWeaponLight *hammer = n64c_held_weapon_light(0);
+    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
     CHECK(hammer != NULL);
     if (hammer == NULL)
         return;
@@ -292,12 +292,12 @@ static void test_held_weapon_descriptors(void)
     /* The ready, release and reset states rest. Each attack state swings. */
     for (int state = 0; state <= 7; ++state) {
         const int swinging = state >= 3 && state <= 5;
-        const N64cParticleLight *view = n64c_held_weapon_light_profile(hammer, state);
+        const R_ParticleLight *view = R_HeldWeaponLightProfile(hammer, state);
         CHECK(view == (swinging ? &hammer->view_swing : &hammer->view_idle));
         /* Every profile of the red hammer glows on the first person viewmodel alone, never on the character. */
-        CHECK(view != NULL && (view->flags & N64C_LIGHT_VIEWMODEL) != 0);
+        CHECK(view != NULL && (view->flags & R_LIGHT_VIEWMODEL) != 0);
     }
-    CHECK(n64c_held_weapon_light_profile(NULL, 4) == NULL);
+    CHECK(R_HeldWeaponLightProfile(NULL, 4) == NULL);
 }
 
 /* The red hammer glow is scoped to the first person weapon viewmodel: the frame keeps its viewmodel flag, so the
@@ -305,30 +305,30 @@ static void test_held_weapon_descriptors(void)
  * (test_f3d_dynamic_lights checks the renderer side). No other held weapon light lacks the flag. */
 static void test_held_weapon_glow_is_viewmodel_only(void)
 {
-    n64c_lights_reset();
-    n64c_lights_set_enabled(1);
-    n64c_lights_begin_frame();
-    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
-    const N64cHeldWeaponLight *hammer = n64c_held_weapon_light(0);
+    R_LightsReset();
+    R_LightsSetEnabled(1);
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, 1.0f});
+    const R_HeldWeaponLight *hammer = R_HeldWeaponLightFor(0);
     CHECK(hammer != NULL);
     if (hammer == NULL)
         return;
-    const N64cParticleLight *glow = n64c_held_weapon_light_profile(hammer, 1);
-    n64c_lights_add_ex(0.0f, 50.0f, 0.0f, glow->radius, glow->tint[0], glow->tint[1], glow->tint[2], glow->intensity,
+    const R_ParticleLight *glow = R_HeldWeaponLightProfile(hammer, 1);
+    R_LightsAddEx(0.0f, 50.0f, 0.0f, glow->radius, glow->tint[0], glow->tint[1], glow->tint[2], glow->intensity,
                        glow->falloff, glow->wrap, glow->spec_scale, glow->flags);
-    n64c_lights_commit_frame();
-    N64cLightFrame snap;
-    n64c_lights_snapshot(&snap);
+    R_LightsCommitFrame();
+    R_LightFrame snap;
+    R_LightsSnapshot(&snap);
     CHECK(snap.count == 1);
     if (snap.count == 1)
-        CHECK((snap.lights[0].flags & N64C_LIGHT_VIEWMODEL) != 0);
+        CHECK((snap.lights[0].flags & R_LIGHT_VIEWMODEL) != 0);
     for (int weapon = -1; weapon < 32; ++weapon) {
-        const N64cHeldWeaponLight *held = n64c_held_weapon_light(weapon);
+        const R_HeldWeaponLight *held = R_HeldWeaponLightFor(weapon);
         if (!held)
             continue;
-        CHECK((held->view_idle.flags & N64C_LIGHT_VIEWMODEL) && (held->view_swing.flags & N64C_LIGHT_VIEWMODEL));
+        CHECK((held->view_idle.flags & R_LIGHT_VIEWMODEL) && (held->view_swing.flags & R_LIGHT_VIEWMODEL));
     }
-    n64c_lights_reset();
+    R_LightsReset();
 }
 
 static void test_flare_lifetime_fade_curve(void)
@@ -338,23 +338,23 @@ static void test_flare_lifetime_fade_curve(void)
     float i_end = 1.0f, r_end = 1.0f;
 
     /* At spawn (elapsed = 0), flare shines at full strength and full radius. */
-    n64c_flare_lifetime_decay(0.0f, 180.0f, &i0, &r0);
+    R_FlareLifetimeDecay(0.0f, 180.0f, &i0, &r0);
     CHECK(near_f(i0, 1.0f) && near_f(r0, 1.0f));
 
     /* Mid-life (elapsed = 90/180): smoothly attenuated intensity and contracted radius. */
-    n64c_flare_lifetime_decay(90.0f, 180.0f, &i_mid, &r_mid);
+    R_FlareLifetimeDecay(90.0f, 180.0f, &i_mid, &r_mid);
     CHECK(i_mid > 0.40f && i_mid < 0.60f);
     CHECK(r_mid > 0.65f && r_mid < 0.85f);
 
     /* At expiry (elapsed = 180/180): intensity reaches 0 cleanly (no abrupt cut) and radius contracts. */
-    n64c_flare_lifetime_decay(180.0f, 180.0f, &i_end, &r_end);
+    R_FlareLifetimeDecay(180.0f, 180.0f, &i_end, &r_end);
     CHECK(near_f(i_end, 0.0f) && r_end >= 0.20f && r_end <= 0.30f);
 
     /* Across 100 uniform lifetime steps: strictly monotonic decay and smooth per-step slope (no abrupt jump). */
     float prev_i = 1.01f, prev_r = 1.01f;
     for (int step = 0; step <= 100; ++step) {
         float ic = 0.0f, rc = 0.0f;
-        n64c_flare_lifetime_decay((float)step, 100.0f, &ic, &rc);
+        R_FlareLifetimeDecay((float)step, 100.0f, &ic, &rc);
         CHECK(ic <= prev_i && rc <= prev_r);
         if (step > 0) {
             CHECK((prev_i - ic) < 0.02f);
@@ -366,27 +366,27 @@ static void test_flare_lifetime_fade_curve(void)
 
     /* Degenerate total <= 1 frame returns safe 1.0/1.0 passthrough. */
     float id = 0.0f, rd = 0.0f;
-    n64c_flare_lifetime_decay(0.0f, 1.0f, &id, &rd);
+    R_FlareLifetimeDecay(0.0f, 1.0f, &id, &rd);
     CHECK(near_f(id, 1.0f) && near_f(rd, 1.0f));
 
     /* End-to-end flare lifetime fade through the sidecar: intensity and radius fall smoothly to 0. */
-    const N64cParticleLight *flare = n64c_particle_light(1025);
+    const R_ParticleLight *flare = R_ParticleLightFor(1025);
     CHECK(flare != NULL);
-    n64c_lights_reset();
+    R_LightsReset();
     float last_int = 1e9f, last_rad = 1e9f;
     const float sample_fracs[4] = {0.0f, 0.35f, 0.70f, 0.92f};
     for (int k = 0; k < 4; ++k) {
         float isc = 1.0f, rsc = 1.0f;
-        n64c_flare_lifetime_decay(sample_fracs[k] * 180.0f, 180.0f, &isc, &rsc);
-        n64c_lights_reset();
-        n64c_lights_begin_frame();
-        n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-        n64c_lights_add_ex(0.0f, 0.0f, -60.0f, flare->radius * rsc,
+        R_FlareLifetimeDecay(sample_fracs[k] * 180.0f, 180.0f, &isc, &rsc);
+        R_LightsReset();
+        R_LightsBeginFrame();
+        R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+        R_LightsAddEx(0.0f, 0.0f, -60.0f, flare->radius * rsc,
                            flare->tint[0], flare->tint[1], flare->tint[2],
                            flare->intensity * isc, flare->falloff, flare->wrap, flare->spec_scale, flare->flags);
-        n64c_lights_commit_frame();
-        N64cLightFrame snap;
-        n64c_lights_snapshot(&snap);
+        R_LightsCommitFrame();
+        R_LightFrame snap;
+        R_LightsSnapshot(&snap);
         CHECK(snap.count == 1);
         CHECK(snap.lights[0].intensity < last_int && snap.lights[0].radius < last_rad);
         last_int = snap.lights[0].intensity;
@@ -394,57 +394,57 @@ static void test_flare_lifetime_fade_curve(void)
     }
     /* At expiry (u = 1.0), the flare light smoothly drops to invisible with zero abrupt pop. */
     float end_isc = 1.0f, end_rsc = 1.0f;
-    n64c_flare_lifetime_decay(180.0f, 180.0f, &end_isc, &end_rsc);
-    n64c_lights_reset();
-    n64c_lights_begin_frame();
-    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-    n64c_lights_add_ex(0.0f, 0.0f, -60.0f, flare->radius * end_rsc,
+    R_FlareLifetimeDecay(180.0f, 180.0f, &end_isc, &end_rsc);
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsAddEx(0.0f, 0.0f, -60.0f, flare->radius * end_rsc,
                        flare->tint[0], flare->tint[1], flare->tint[2],
                        flare->intensity * end_isc, flare->falloff, flare->wrap, flare->spec_scale, flare->flags);
-    n64c_lights_commit_frame();
-    N64cLightFrame snap_end;
-    n64c_lights_snapshot(&snap_end);
+    R_LightsCommitFrame();
+    R_LightFrame snap_end;
+    R_LightsSnapshot(&snap_end);
     CHECK(snap_end.count == 0);
 }
 
 /* Each row, shone for ten frames through the sidecar the way the particle pass adds it. */
-static void shine_row(const N64cParticleLight *row, int frames)
+static void shine_row(const R_ParticleLight *row, int frames)
 {
     for (int f = 0; f < frames; ++f) {
-        n64c_lights_begin_frame();
-        n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-        n64c_lights_add_ex(0.0f, 0.0f, -50.0f, row->radius,
+        R_LightsBeginFrame();
+        R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+        R_LightsAddEx(0.0f, 0.0f, -50.0f, row->radius,
                            row->tint[0], row->tint[1], row->tint[2],
                            row->intensity, row->falloff, row->wrap, row->spec_scale, row->flags);
-        n64c_lights_commit_frame();
+        R_LightsCommitFrame();
     }
 }
 
 static void test_on_versus_off(void)
 {
     unsigned count = 0;
-    const N64cParticleLight *table = n64c_particle_light_table(&count);
+    const R_ParticleLight *table = R_ParticleLightTable(&count);
     for (unsigned i = 0; i < count; ++i) {
-        const N64cParticleLight *row = &table[i];
-        N64cLightFrame snap;
+        const R_ParticleLight *row = &table[i];
+        R_LightFrame snap;
 
         /* OFF: the original look, nothing is added to the frame. */
-        n64c_lights_reset();
-        n64c_lights_set_enabled(0);
+        R_LightsReset();
+        R_LightsSetEnabled(0);
         shine_row(row, 10);
-        n64c_lights_snapshot(&snap);
+        R_LightsSnapshot(&snap);
         CHECK(snap.enabled == 0 && snap.count == 0);
 
         /* ON: wider and brighter by the boost, clamped to the renderer's span, preserving bespoke shaping. */
-        n64c_lights_reset();
-        n64c_lights_set_enabled(1);
+        R_LightsReset();
+        R_LightsSetEnabled(1);
         shine_row(row, 10);
-        n64c_lights_snapshot(&snap);
+        R_LightsSnapshot(&snap);
         CHECK(snap.enabled == 1 && snap.count == 1);
-        float want_radius = row->radius * N64C_LIGHT_BOOST_RADIUS;
-        float want_intensity = row->intensity * N64C_LIGHT_BOOST_INTENSITY;
-        if (want_radius > N64C_LIGHT_RADIUS_MAX) want_radius = N64C_LIGHT_RADIUS_MAX;
-        if (want_intensity > N64C_LIGHT_INTENSITY_MAX) want_intensity = N64C_LIGHT_INTENSITY_MAX;
+        float want_radius = row->radius * R_LIGHT_BOOST_RADIUS;
+        float want_intensity = row->intensity * R_LIGHT_BOOST_INTENSITY;
+        if (want_radius > R_LIGHT_RADIUS_MAX) want_radius = R_LIGHT_RADIUS_MAX;
+        if (want_intensity > R_LIGHT_INTENSITY_MAX) want_intensity = R_LIGHT_INTENSITY_MAX;
         CHECK(snap.lights[0].radius > row->radius && near_f(snap.lights[0].radius, want_radius));
         CHECK(snap.lights[0].intensity > row->intensity && near_f(snap.lights[0].intensity, want_intensity));
         CHECK(near_f(snap.lights[0].falloff, row->falloff));
@@ -453,15 +453,15 @@ static void test_on_versus_off(void)
 
         /* ON lasts longer: after the effect ends the light holds on, fading, for the afterglow. */
         int tail = 0;
-        for (int f = 0; f < N64C_LIGHT_TAIL_MAX_FRAMES + 2; ++f) {
-            n64c_lights_begin_frame();
-            n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-            n64c_lights_commit_frame();
-            n64c_lights_snapshot(&snap);
+        for (int f = 0; f < R_LIGHT_TAIL_MAX_FRAMES + 2; ++f) {
+            R_LightsBeginFrame();
+            R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+            R_LightsCommitFrame();
+            R_LightsSnapshot(&snap);
             if (snap.count == 0) break;
             ++tail;
         }
-        CHECK(tail == n64c_lights_tail_frames(10) && tail > 0);
+        CHECK(tail == R_LightsTailFrames(10) && tail > 0);
     }
 }
 
@@ -470,58 +470,58 @@ static void test_on_versus_off(void)
 static void test_deployed_ordnance_is_dark(void)
 {
     unsigned count = 0;
-    const unsigned *dark = n64c_particle_light_dark_table(&count);
+    const unsigned *dark = R_ParticleLightDarkTable(&count);
     CHECK(count == sizeof k_dark_kinds / sizeof k_dark_kinds[0]);
     for (unsigned i = 1; i < count; ++i)
         CHECK(dark[i - 1] < dark[i]);
     for (unsigned i = 0; i < sizeof k_dark_kinds / sizeof k_dark_kinds[0]; ++i) {
-        CHECK(n64c_particle_light_dark(k_dark_kinds[i]));
-        CHECK(n64c_particle_light(k_dark_kinds[i]) == NULL);
-        CHECK(n64c_viewmodel_flash_light(k_dark_kinds[i]) == NULL);
+        CHECK(R_ParticleLightDark(k_dark_kinds[i]));
+        CHECK(R_ParticleLightFor(k_dark_kinds[i]) == NULL);
+        CHECK(R_ViewmodelFlashLight(k_dark_kinds[i]) == NULL);
     }
     for (unsigned i = 0; i < sizeof k_triggered_and_flare_kinds / sizeof k_triggered_and_flare_kinds[0]; ++i) {
-        const N64cParticleLight *r = n64c_particle_light(k_triggered_and_flare_kinds[i]);
-        CHECK(!n64c_particle_light_dark(k_triggered_and_flare_kinds[i]));
+        const R_ParticleLight *r = R_ParticleLightFor(k_triggered_and_flare_kinds[i]);
+        CHECK(!R_ParticleLightDark(k_triggered_and_flare_kinds[i]));
         CHECK(r != NULL && r->intensity >= 1.9f && r->radius >= 280.0f);
     }
     /* No row left in the catalog is a deployed mine light. */
     unsigned rows = 0;
-    const N64cParticleLight *table = n64c_particle_light_table(&rows);
+    const R_ParticleLight *table = R_ParticleLightTable(&rows);
     for (unsigned i = 0; i < rows; ++i) {
-        CHECK(!n64c_particle_light_dark(table[i].type));
-        if (table[i].flags & N64C_LIGHT_MINE)
+        CHECK(!R_ParticleLightDark(table[i].type));
+        if (table[i].flags & R_LIGHT_MINE)
             CHECK(table[i].type == 1039); /* the discharge alone keeps the trap kind */
     }
     /* Flares stay cleanly lit and keep their lifetime fade. */
     const unsigned flares[] = {86, 294, 1025, 1027};
     for (unsigned i = 0; i < 4; ++i) {
-        const N64cParticleLight *f = n64c_particle_light(flares[i]);
-        CHECK(f != NULL && (f->flags & N64C_LIGHT_FLARE) != 0 && f->tint[1] >= f->tint[0]);
+        const R_ParticleLight *f = R_ParticleLightFor(flares[i]);
+        CHECK(f != NULL && (f->flags & R_LIGHT_FLARE) != 0 && f->tint[1] >= f->tint[0]);
     }
-    CHECK(!n64c_particle_light_dark(0) && !n64c_particle_light_dark(0xFFFFFFFFu));
+    CHECK(!R_ParticleLightDark(0) && !R_ParticleLightDark(0xFFFFFFFFu));
 
     /* Through the sidecar: a dark particle's pool light is added by Defs_SetupPointLights, then dropped by the
      * particle pass. The flare's and the blast's pool lights stay. */
-    const N64cWorldLightProfile *p = n64c_world_light_profile(N64C_WORLD_LIGHT_EFFECT);
-    n64c_lights_reset();
-    n64c_lights_begin_frame();
-    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-    n64c_lights_add_world(0x80201000u, 0.0f, 0.0f, -60.0f, 180.0f, 1.0f, 0.2f, 0.1f, 1.0f,
+    const R_WorldLightProfile *p = R_WorldLightProfileFor(R_WORLD_LIGHT_EFFECT);
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsAddWorld(0x80201000u, 0.0f, 0.0f, -60.0f, 180.0f, 1.0f, 0.2f, 0.1f, 1.0f,
                           p->falloff, p->wrap, p->spec_scale, p->flags); /* a PFM mine's pool light */
-    n64c_lights_add_world(0x80201020u, 90.0f, 0.0f, -60.0f, 180.0f, 1.0f, 0.4f, 0.1f, 1.0f,
+    R_LightsAddWorld(0x80201020u, 90.0f, 0.0f, -60.0f, 180.0f, 1.0f, 0.4f, 0.1f, 1.0f,
                           p->falloff, p->wrap, p->spec_scale, p->flags); /* napalm gel 1054 */
-    n64c_lights_add_world(0x80201040u, -90.0f, 0.0f, -60.0f, 180.0f, 0.6f, 1.0f, 0.3f, 1.0f,
+    R_LightsAddWorld(0x80201040u, -90.0f, 0.0f, -60.0f, 180.0f, 0.6f, 1.0f, 0.3f, 1.0f,
                           p->falloff, p->wrap, p->spec_scale, p->flags); /* a flare's pool light */
-    const N64cParticleLight *blast = n64c_particle_light(1006);
-    n64c_lights_upgrade_source(0x80201060u, 0.0f, 50.0f, -60.0f, blast->radius, blast->tint[0], blast->tint[1],
+    const R_ParticleLight *blast = R_ParticleLightFor(1006);
+    R_LightsUpgradeSource(0x80201060u, 0.0f, 50.0f, -60.0f, blast->radius, blast->tint[0], blast->tint[1],
                                blast->tint[2], blast->intensity, blast->falloff, blast->wrap, blast->spec_scale,
                                blast->flags);
-    n64c_lights_drop_source(0x80201000u);
-    n64c_lights_drop_source(0x80201020u);
-    n64c_lights_drop_source(0u); /* a particle with no pool light drops nothing */
-    n64c_lights_commit_frame();
-    N64cLightFrame snap;
-    n64c_lights_snapshot(&snap);
+    R_LightsDropSource(0x80201000u);
+    R_LightsDropSource(0x80201020u);
+    R_LightsDropSource(0u); /* a particle with no pool light drops nothing */
+    R_LightsCommitFrame();
+    R_LightFrame snap;
+    R_LightsSnapshot(&snap);
     CHECK(snap.count == 2);
     int flare_seen = 0, blast_seen = 0;
     for (int i = 0; i < snap.count; ++i) {
@@ -531,13 +531,13 @@ static void test_deployed_ordnance_is_dark(void)
     }
     CHECK(flare_seen && blast_seen);
     /* A dropped mine leaves no afterglow either: it never reached a committed frame. */
-    n64c_lights_begin_frame();
-    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-    n64c_lights_commit_frame();
-    n64c_lights_snapshot(&snap);
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsCommitFrame();
+    R_LightsSnapshot(&snap);
     for (int i = 0; i < snap.count; ++i)
         CHECK(fabsf(snap.lights[i].pos[0]) > 1.0f || fabsf(snap.lights[i].pos[1]) > 1.0f);
-    n64c_lights_reset();
+    R_LightsReset();
 }
 
 /* The Mag 60 shot lights its own first person gun with a strong close flash (viewmodel only), far brighter on the gun
@@ -545,48 +545,48 @@ static void test_deployed_ordnance_is_dark(void)
 static void test_mag60_viewmodel_flash(void)
 {
     unsigned count = 0;
-    const N64cParticleLight *table = n64c_viewmodel_flash_light_table(&count);
+    const R_ParticleLight *table = R_ViewmodelFlashLightTable(&count);
     CHECK(count == 2);
     for (unsigned i = 1; i < count; ++i)
         CHECK(table[i - 1].type < table[i].type);
     const unsigned shots[2] = {1009, 1073};
     for (unsigned i = 0; i < 2; ++i) {
-        const N64cParticleLight *world = n64c_particle_light(shots[i]);
-        const N64cParticleLight *flash = n64c_viewmodel_flash_light(shots[i]);
+        const R_ParticleLight *world = R_ParticleLightFor(shots[i]);
+        const R_ParticleLight *flash = R_ViewmodelFlashLight(shots[i]);
         CHECK(world != NULL && flash != NULL);
         if (!world || !flash)
             continue;
-        CHECK((flash->flags & N64C_LIGHT_VIEWMODEL) != 0 && (flash->flags & N64C_LIGHT_MUZZLE) != 0);
-        CHECK((flash->flags & N64C_LIGHT_SHADOW) == 0);
-        CHECK((world->flags & N64C_LIGHT_VIEWMODEL) == 0); /* the room's flash is unchanged */
+        CHECK((flash->flags & R_LIGHT_VIEWMODEL) != 0 && (flash->flags & R_LIGHT_MUZZLE) != 0);
+        CHECK((flash->flags & R_LIGHT_SHADOW) == 0);
+        CHECK((world->flags & R_LIGHT_VIEWMODEL) == 0); /* the room's flash is unchanged */
         CHECK(flash->intensity >= world->intensity * 1.8f);
         CHECK(flash->radius < world->radius); /* tight: the gun, not the room */
         CHECK(flash->tint[0] >= flash->tint[1] && flash->tint[1] > flash->tint[2]); /* warm white */
         CHECK(flash->spec_scale > world->spec_scale);
     }
     /* Bots have no first person gun, and no other weapon gains a viewmodel flash. */
-    CHECK(n64c_viewmodel_flash_light(1211) == NULL && n64c_viewmodel_flash_light(1212) == NULL);
-    CHECK(n64c_viewmodel_flash_light(1017) == NULL && n64c_viewmodel_flash_light(1065) == NULL);
+    CHECK(R_ViewmodelFlashLight(1211) == NULL && R_ViewmodelFlashLight(1212) == NULL);
+    CHECK(R_ViewmodelFlashLight(1017) == NULL && R_ViewmodelFlashLight(1065) == NULL);
 
     /* The frame carries both: the world flash for every draw and the viewmodel flash for the gun alone. */
-    const N64cParticleLight *world = n64c_particle_light(1009);
-    const N64cParticleLight *flash = n64c_viewmodel_flash_light(1009);
-    n64c_lights_reset();
-    n64c_lights_begin_frame();
-    n64c_lights_set_camera(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, -1.0f);
-    n64c_lights_add_ex(6.0f, -4.0f, -24.0f, world->radius, world->tint[0], world->tint[1], world->tint[2],
+    const R_ParticleLight *world = R_ParticleLightFor(1009);
+    const R_ParticleLight *flash = R_ViewmodelFlashLight(1009);
+    R_LightsReset();
+    R_LightsBeginFrame();
+    R_LightsSetCamera((const float[3]){0.0f, 0.0f, 0.0f}, (const float[3]){0.0f, 0.0f, -1.0f});
+    R_LightsAddEx(6.0f, -4.0f, -24.0f, world->radius, world->tint[0], world->tint[1], world->tint[2],
                        world->intensity, world->falloff, world->wrap, world->spec_scale, world->flags);
-    n64c_lights_add_ex(6.0f, -4.0f, -24.0f, flash->radius, flash->tint[0], flash->tint[1], flash->tint[2],
+    R_LightsAddEx(6.0f, -4.0f, -24.0f, flash->radius, flash->tint[0], flash->tint[1], flash->tint[2],
                        flash->intensity, flash->falloff, flash->wrap, flash->spec_scale, flash->flags);
-    n64c_lights_commit_frame();
-    N64cLightFrame snap;
-    n64c_lights_snapshot(&snap);
+    R_LightsCommitFrame();
+    R_LightFrame snap;
+    R_LightsSnapshot(&snap);
     CHECK(snap.count == 2);
     int viewmodel = 0;
     for (int i = 0; i < snap.count; ++i)
-        viewmodel += (snap.lights[i].flags & N64C_LIGHT_VIEWMODEL) != 0;
+        viewmodel += (snap.lights[i].flags & R_LIGHT_VIEWMODEL) != 0;
     CHECK(viewmodel == 1);
-    n64c_lights_reset();
+    R_LightsReset();
 }
 
 /* The third person Minigun flash is slightly lower than it was: 8 to 16 percent less intensity and less wall wrap, so
@@ -594,10 +594,10 @@ static void test_mag60_viewmodel_flash(void)
  * (1065) keeps its strength. */
 static void test_minigun_third_person_slightly_lower(void)
 {
-    const N64cParticleLight *minigun = n64c_particle_light(1017);
-    const N64cParticleLight *minigun_ai = n64c_particle_light(1227);
-    const N64cParticleLight *assault = n64c_particle_light(1075);
-    const N64cParticleLight *fp = n64c_particle_light(1065);
+    const R_ParticleLight *minigun = R_ParticleLightFor(1017);
+    const R_ParticleLight *minigun_ai = R_ParticleLightFor(1227);
+    const R_ParticleLight *assault = R_ParticleLightFor(1075);
+    const R_ParticleLight *fp = R_ParticleLightFor(1065);
     CHECK(minigun && minigun_ai && assault && fp);
     if (!minigun || !minigun_ai || !assault || !fp)
         return;

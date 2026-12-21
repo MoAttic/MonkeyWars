@@ -1,11 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The red glow of lava, as a few dynamic lights near the camera (n64c_lava_lights.h). */
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L /* clock_gettime */
-#endif
-#include "n64c_lava_lights.h"
+/* The red glow of lava, as a few dynamic lights near the camera (r_lava_lights.h). */
+#include "r_lava_lights.h"
 
-#include "n64c_lights.h"
+#include "r_lights.h"
 
 #include <math.h>
 #include <string.h>
@@ -35,16 +32,16 @@ typedef struct LavaAccum {
     float hi[3];
 } LavaAccum;
 
-static LavaAccum g_accum[N64C_LAVA_MAX_CLUSTERS];
-static N64cLavaCluster g_clusters[N64C_LAVA_MAX_CLUSTERS];
-static short g_hash[N64C_LAVA_HASH_SLOTS]; /* cluster index + 1, 0 free */
+static LavaAccum g_accum[R_LAVA_MAX_CLUSTERS];
+static R_LavaCluster g_clusters[R_LAVA_MAX_CLUSTERS];
+static short g_hash[R_LAVA_HASH_SLOTS]; /* cluster index + 1, 0 free */
 static int g_count;
 static int g_scanned;
 static int g_merged;
 static unsigned g_key;
 static int g_have_key;
 
-void n64c_lava_reset(void)
+void R_LavaReset(void)
 {
     memset(g_hash, 0, sizeof g_hash);
     g_count = 0;
@@ -54,14 +51,14 @@ void n64c_lava_reset(void)
     g_have_key = 0;
 }
 
-int n64c_lava_needs_scan(unsigned key)
+int R_LavaNeedsScan(unsigned key)
 {
     return !g_have_key || g_key != key;
 }
 
-void n64c_lava_scan_begin(unsigned key)
+void R_LavaScanBegin(unsigned key)
 {
-    n64c_lava_reset();
+    R_LavaReset();
     g_key = key;
     g_have_key = 1;
 }
@@ -69,7 +66,7 @@ void n64c_lava_scan_begin(unsigned key)
 static unsigned cell_hash(const int cell[3])
 {
     unsigned h = (unsigned)cell[0] * 73856093u ^ (unsigned)cell[1] * 19349663u ^ (unsigned)cell[2] * 83492791u;
-    return h & (N64C_LAVA_HASH_SLOTS - 1);
+    return h & (R_LAVA_HASH_SLOTS - 1u);
 }
 
 static void accum_add(LavaAccum *acc, const float centroid[3], float area, const float lo[3], const float hi[3])
@@ -82,7 +79,7 @@ static void accum_add(LavaAccum *acc, const float centroid[3], float area, const
     acc->area += area;
 }
 
-/* The cluster of a full table nearest the polygon: one pass over at most N64C_LAVA_MAX_CLUSTERS clusters. */
+/* The cluster of a full table nearest the polygon: one pass over at most R_LAVA_MAX_CLUSTERS clusters. */
 static int nearest_cluster(const float centroid[3])
 {
     int best = 0;
@@ -103,7 +100,7 @@ static int nearest_cluster(const float centroid[3])
     return best;
 }
 
-void n64c_lava_add_triangle(const float a[3], const float b[3], const float c[3])
+void R_LavaAddTriangle(const float a[3], const float b[3], const float c[3])
 {
     if (!a || !b || !c)
         return;
@@ -115,7 +112,7 @@ void n64c_lava_add_triangle(const float a[3], const float b[3], const float c[3]
     const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const float cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
     const float area = 0.5f * sqrtf(cx * cx + cy * cy + cz * cz);
-    if (!(area >= N64C_LAVA_MIN_AREA))
+    if (!(area >= R_LAVA_MIN_AREA))
         return;
     float centroid[3], lo[3], hi[3];
     int cell[3];
@@ -123,12 +120,12 @@ void n64c_lava_add_triangle(const float a[3], const float b[3], const float c[3]
         centroid[k] = (a[k] + b[k] + c[k]) * (1.0f / 3.0f);
         lo[k] = fminf(a[k], fminf(b[k], c[k]));
         hi[k] = fmaxf(a[k], fmaxf(b[k], c[k]));
-        cell[k] = (int)floorf(centroid[k] / N64C_LAVA_CELL);
+        cell[k] = (int)floorf(centroid[k] / R_LAVA_CELL);
     }
     ++g_scanned;
 
     unsigned slot = cell_hash(cell);
-    for (int probe = 0; probe < N64C_LAVA_HASH_SLOTS; ++probe) {
+    for (int probe = 0; probe < R_LAVA_HASH_SLOTS; ++probe) {
         const int held = g_hash[slot];
         if (held == 0)
             break;
@@ -137,9 +134,9 @@ void n64c_lava_add_triangle(const float a[3], const float b[3], const float c[3]
             accum_add(acc, centroid, area, lo, hi);
             return;
         }
-        slot = (slot + 1u) & (N64C_LAVA_HASH_SLOTS - 1);
+        slot = (slot + 1u) & (R_LAVA_HASH_SLOTS - 1u);
     }
-    if (g_count < N64C_LAVA_MAX_CLUSTERS) {
+    if (g_count < R_LAVA_MAX_CLUSTERS) {
         LavaAccum *acc = &g_accum[g_count];
         memset(acc, 0, sizeof *acc);
         memcpy(acc->cell, cell, sizeof cell);
@@ -156,11 +153,11 @@ void n64c_lava_add_triangle(const float a[3], const float b[3], const float c[3]
     ++g_merged;
 }
 
-void n64c_lava_scan_end(void)
+void R_LavaScanEnd(void)
 {
     for (int i = 0; i < g_count; ++i) {
         const LavaAccum *acc = &g_accum[i];
-        N64cLavaCluster *out = &g_clusters[i];
+        R_LavaCluster *out = &g_clusters[i];
         float diag2 = 0.0f;
         for (int k = 0; k < 3; ++k) {
             out->pos[k] = acc->weighted[k] / acc->area;
@@ -172,44 +169,44 @@ void n64c_lava_scan_end(void)
     }
 }
 
-const N64cLavaCluster *n64c_lava_clusters(int *count)
+const R_LavaCluster *R_LavaClusters(int *count)
 {
     if (count) *count = g_count;
     return g_clusters;
 }
 
-int n64c_lava_scanned_triangles(void)
+int R_LavaScannedTriangles(void)
 {
     return g_scanned;
 }
 
-int n64c_lava_merged_triangles(void)
+int R_LavaMergedTriangles(void)
 {
     return g_merged;
 }
 
-static float cluster_radius(const N64cLavaCluster *c)
+static float cluster_radius(const R_LavaCluster *c)
 {
     const float r = c->extent + LAVA_REACH;
     return r < LAVA_RADIUS_MIN ? LAVA_RADIUS_MIN : (r > LAVA_RADIUS_MAX ? LAVA_RADIUS_MAX : r);
 }
 
-int n64c_lava_select(float x, float y, float z, int out[N64C_LAVA_MAX_LIGHTS])
+int R_LavaSelect(float x, float y, float z, int out[R_LAVA_MAX_LIGHTS])
 {
-    float best_d[N64C_LAVA_MAX_LIGHTS] = {0};
+    float best_d[R_LAVA_MAX_LIGHTS] = {0};
     int n = 0;
     if (!isfinite(x) || !isfinite(y) || !isfinite(z))
         return 0;
     for (int i = 0; i < g_count; ++i) {
-        const N64cLavaCluster *c = &g_clusters[i];
-        const float dx = c->pos[0] - x, dy = c->pos[1] + N64C_LAVA_LIFT - y, dz = c->pos[2] - z;
+        const R_LavaCluster *c = &g_clusters[i];
+        const float dx = c->pos[0] - x, dy = c->pos[1] + R_LAVA_LIFT - y, dz = c->pos[2] - z;
         const float edge = fmaxf(sqrtf(dx * dx + dy * dy + dz * dz) - c->extent, 0.0f);
         /* Out of the boosted reach of its own light, a cluster shows the camera nothing. */
-        if (edge >= cluster_radius(c) * N64C_LIGHT_BOOST_RADIUS)
+        if (edge >= cluster_radius(c) * R_LIGHT_BOOST_RADIUS)
             continue;
-        if (n == N64C_LAVA_MAX_LIGHTS && edge >= best_d[n - 1])
+        if (n == R_LAVA_MAX_LIGHTS && edge >= best_d[n - 1])
             continue;
-        int at = n < N64C_LAVA_MAX_LIGHTS ? n++ : n - 1;
+        int at = n < R_LAVA_MAX_LIGHTS ? n++ : n - 1;
         while (at > 0 && best_d[at - 1] > edge) {
             best_d[at] = best_d[at - 1];
             out[at] = out[at - 1];
@@ -221,9 +218,9 @@ int n64c_lava_select(float x, float y, float z, int out[N64C_LAVA_MAX_LIGHTS])
     return n;
 }
 
-void n64c_lava_light(const N64cLavaCluster *cluster, int index, float t, N64cLavaLight *out)
+void R_LavaClusterLight(const R_LavaCluster *cluster, int index, float t, R_LavaLight *out)
 {
-    const float quarter_cell = N64C_LAVA_CELL * N64C_LAVA_CELL * 0.25f;
+    const float quarter_cell = R_LAVA_CELL * R_LAVA_CELL * 0.25f;
     float intensity = LAVA_INTENSITY_BASE + LAVA_INTENSITY_GROWTH * log2f(1.0f + cluster->area / quarter_cell);
     if (intensity > LAVA_INTENSITY_MAX) intensity = LAVA_INTENSITY_MAX;
     /* Two slow waves out of step per cluster, so neighbouring pools never pulse together. */
@@ -231,7 +228,7 @@ void n64c_lava_light(const N64cLavaCluster *cluster, int index, float t, N64cLav
     const float tt = isfinite(t) ? t : 0.0f;
     const float wave = 0.6f * sinf(1.30f * tt + phase) + 0.4f * sinf(3.10f * tt + 2.0f * phase);
     out->pos[0] = cluster->pos[0];
-    out->pos[1] = cluster->pos[1] + N64C_LAVA_LIFT;
+    out->pos[1] = cluster->pos[1] + R_LAVA_LIFT;
     out->pos[2] = cluster->pos[2];
     out->radius = cluster_radius(cluster);
     out->color[0] = k_lava_color[0];
@@ -241,30 +238,30 @@ void n64c_lava_light(const N64cLavaCluster *cluster, int index, float t, N64cLav
     out->falloff = LAVA_FALLOFF;
     out->wrap = LAVA_WRAP;
     out->spec_scale = LAVA_SPEC;
-    out->flags = N64C_LIGHT_LAVA;
+    out->flags = R_LIGHT_LAVA;
 }
 
-int n64c_lava_emit(float x, float y, float z, float t)
+int R_LavaEmit(float x, float y, float z, float t)
 {
-    int picked[N64C_LAVA_MAX_LIGHTS];
-    if (g_count == 0 || !n64c_lights_enabled())
+    int picked[R_LAVA_MAX_LIGHTS];
+    if (g_count == 0 || !R_LightsEnabled())
         return 0;
-    const int n = n64c_lava_select(x, y, z, picked);
+    const int n = R_LavaSelect(x, y, z, picked);
     for (int i = 0; i < n; ++i) {
-        N64cLavaLight l;
-        n64c_lava_light(&g_clusters[picked[i]], picked[i], t, &l);
-        n64c_lights_add_ex(l.pos[0], l.pos[1], l.pos[2], l.radius, l.color[0], l.color[1], l.color[2], l.intensity,
+        R_LavaLight l;
+        R_LavaClusterLight(&g_clusters[picked[i]], picked[i], t, &l);
+        R_LightsAddEx(l.pos[0], l.pos[1], l.pos[2], l.radius, l.color[0], l.color[1], l.color[2], l.intensity,
                            l.falloff, l.wrap, l.spec_scale, l.flags);
     }
     return n;
 }
 
-float n64c_lava_clock(void)
+float R_LavaClock(void)
 {
     static int started;
     static struct timespec start;
     struct timespec now;
-    clock_gettime(CLOCK_MONOTONIC, &now);
+    (void)timespec_get(&now, TIME_UTC);
     if (!started) {
         start = now;
         started = 1;

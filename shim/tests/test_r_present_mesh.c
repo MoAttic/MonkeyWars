@@ -5,7 +5,7 @@
  * texture and draw state, in the order the list gave. The backend here is a fake that reads the passes at the moment a
  * real one would encode them. */
 #include "gfx/n64c_dl.h"
-#include "gfx/n64c_lights.h"
+#include "renderer/r_lights.h"
 #include "render/r_list.h"
 #include "render/r_present.h"
 #include "render/r_render.h"
@@ -93,11 +93,11 @@ int main(void) {
     R_RegistryClear();
 
     /* One light in the frame, as a level's torch is: the world meshes it shades get derived normals. */
-    n64c_lights_set_enabled(1);
-    n64c_lights_set_mode(N64C_LIGHT_MODE_HYBRID);
-    n64c_lights_begin_frame();
-    n64c_lights_add(0.0f, 0.0f, -2.0f, 200.0f, 1.0f, 0.8f, 0.6f, 1.0f, N64C_LIGHT_WORLD);
-    n64c_lights_commit_frame();
+    R_LightsSetEnabled(1);
+    R_LightsSetMode(R_LIGHT_MODE_HYBRID);
+    R_LightsBeginFrame();
+    R_LightsAdd(0.0f, 0.0f, -2.0f, 200.0f, 1.0f, 0.8f, 0.6f, 1.0f, R_LIGHT_WORLD);
+    R_LightsCommitFrame();
 
     /* Three meshes of 40 triangles each, each with its own texture, colours and normals: the first is lit by its own
      * normals, the second is plain and the third a world mesh the frame's light shades. Their depth state is the one a

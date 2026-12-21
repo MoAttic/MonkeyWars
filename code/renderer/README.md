@@ -51,7 +51,7 @@ The list names the draw by id, so a replay of the list draws it again. Release d
 
 - Depth is the clip depth the interpreter's own draws write, so native and guest draws test against each other.
 - Fog depth in linear mode is clip depth times one half plus one half. Vertex factor mode takes the vertex alpha.
-- `lit` applies the frame's dynamic lights (`n64c_lights.c`) with the same shader text the interpreter uses. It
+- `lit` applies the frame's dynamic lights (`r_lights.c`) with the same shader text the interpreter uses. It
   needs normals and a model matrix that writes the space the lights are in.
 - Viewport and scissor are in surface pixels, or in the design space when `ref_width` is set.
 - No edge or count is capped here. A texture edge only has to be nonzero with a byte size that fits `size_t`, and a

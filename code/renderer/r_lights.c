@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Per-frame dynamic point light and shadow caster sidecar. */
-#include "n64c_lights.h"
+#include "r_lights.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -8,37 +8,37 @@
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_enabled = 1;
-static int g_mode = N64C_LIGHT_MODE_HYBRID;
-static int g_shadow_quality = N64C_SHADOW_OFF;
+static int g_mode = R_LIGHT_MODE_HYBRID;
+static int g_shadow_quality = R_SHADOW_OFF;
 static int g_build_dirty = 0;
-static N64cLightFrame g_build;
-static N64cLightFrame g_committed;
+static R_LightFrame g_build;
+static R_LightFrame g_committed;
 
 /* Afterglow tracking: lights seen last frame with their age, and held ghosts of lights that just ended. */
 typedef struct LightTrack {
-    N64cDynamicLight light;
+    R_DynamicLight light;
     int age;
     int ghost_left;
     int ghost_total;
 } LightTrack;
-enum { TRACK_MAX = N64C_MAX_DYNAMIC_LIGHTS * 2 };
+enum { TRACK_MAX = R_MAX_DYNAMIC_LIGHTS * 2 };
 static LightTrack g_track[TRACK_MAX];
 static int g_track_count;
 #define TRACK_MATCH_DIST_SQ (48.0f * 48.0f)
-#define TRACK_KIND (N64C_LIGHT_WORLD | N64C_LIGHT_SPARK | N64C_LIGHT_ROCKET | N64C_LIGHT_MUZZLE | \
-                    N64C_LIGHT_PICKUP | N64C_LIGHT_FLARE | N64C_LIGHT_MINE | N64C_LIGHT_MELEE | N64C_LIGHT_LAVA)
+#define TRACK_KIND (R_LIGHT_WORLD | R_LIGHT_SPARK | R_LIGHT_ROCKET | R_LIGHT_MUZZLE | \
+                    R_LIGHT_PICKUP | R_LIGHT_FLARE | R_LIGHT_MINE | R_LIGHT_MELEE | R_LIGHT_LAVA)
 
-void n64c_lights_boost(float *radius, float *intensity)
+void R_LightsBoost(float *radius, float *intensity)
 {
-    if (radius) *radius *= N64C_LIGHT_BOOST_RADIUS;
-    if (intensity) *intensity *= N64C_LIGHT_BOOST_INTENSITY;
+    if (radius) *radius *= R_LIGHT_BOOST_RADIUS;
+    if (intensity) *intensity *= R_LIGHT_BOOST_INTENSITY;
 }
 
-int n64c_lights_tail_frames(int age_frames)
+int R_LightsTailFrames(int age_frames)
 {
     if (age_frames <= 0) return 0;
-    int t = (int)ceilf((float)age_frames * N64C_LIGHT_TAIL_RATIO);
-    return t > N64C_LIGHT_TAIL_MAX_FRAMES ? N64C_LIGHT_TAIL_MAX_FRAMES : t;
+    int t = (int)ceilf((float)age_frames * R_LIGHT_TAIL_RATIO);
+    return t > R_LIGHT_TAIL_MAX_FRAMES ? R_LIGHT_TAIL_MAX_FRAMES : t;
 }
 
 static float clampf(float v, float lo, float hi)
@@ -46,13 +46,13 @@ static float clampf(float v, float lo, float hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-/* The light's illuminance at the camera (the budget model in n64c_lights.h). */
-static float light_score(const N64cDynamicLight *l, const N64cLightFrame *f)
+/* The light's illuminance at the camera (the budget model in r_lights.h). */
+static float light_score(const R_DynamicLight *l, const R_LightFrame *f)
 {
     const float lum = 0.299f * l->color[0] + 0.587f * l->color[1] + 0.114f * l->color[2];
     float score = lum * l->intensity;
-    if (l->flags & N64C_LIGHT_LAVA)
-        score *= N64C_LIGHT_LEVEL_GLOW_WORTH;
+    if (l->flags & R_LIGHT_LAVA)
+        score *= R_LIGHT_LEVEL_GLOW_WORTH;
     if (f->has_camera) {
         const float dx = l->pos[0] - f->camera_pos[0];
         const float dy = l->pos[1] - f->camera_pos[1];
@@ -63,16 +63,16 @@ static float light_score(const N64cDynamicLight *l, const N64cLightFrame *f)
     return score;
 }
 
-static float caster_dist_sq(const N64cShadowCaster *c, const N64cLightFrame *f)
+static float caster_dist_sq(const R_ShadowCaster *c, const R_LightFrame *f)
 {
     if (!f->has_camera) return 0.0f;
-    const float dx = c->pos[0] - f->camera_pos[0];
-    const float dy = c->pos[1] - f->camera_pos[1];
-    const float dz = c->pos[2] - f->camera_pos[2];
+    const float dx = c->position[0] - f->camera_pos[0];
+    const float dy = c->position[1] - f->camera_pos[1];
+    const float dz = c->position[2] - f->camera_pos[2];
     return dx * dx + dy * dy + dz * dz;
 }
 
-static int build_candidate(N64cDynamicLight *cand,
+static int build_candidate(R_DynamicLight *cand,
                            float x, float y, float z, float radius,
                            float r, float g, float b, float intensity,
                            float falloff, float wrap, float spec_scale, unsigned flags)
@@ -81,48 +81,48 @@ static int build_candidate(N64cDynamicLight *cand,
         return 0;
     if (!isfinite(falloff) || !isfinite(wrap) || !isfinite(spec_scale))
         return 0;
-    if (radius <= 1.0f || intensity <= N64C_LIGHT_VISIBLE_STEP)
+    if (radius <= 1.0f || intensity <= R_LIGHT_VISIBLE_STEP)
         return 0;
-    n64c_lights_boost(&radius, &intensity);
+    R_LightsBoost(&radius, &intensity);
 
     cand->pos[0] = x;
     cand->pos[1] = y;
     cand->pos[2] = z;
-    cand->radius = clampf(radius, N64C_LIGHT_RADIUS_MIN, N64C_LIGHT_RADIUS_MAX);
+    cand->radius = clampf(radius, R_LIGHT_RADIUS_MIN, R_LIGHT_RADIUS_MAX);
     cand->color[0] = clampf(r, 0.0f, 1.0f);
     cand->color[1] = clampf(g, 0.0f, 1.0f);
     cand->color[2] = clampf(b, 0.0f, 1.0f);
-    cand->intensity = clampf(intensity, 0.0f, N64C_LIGHT_INTENSITY_MAX);
-    cand->falloff = clampf(falloff, N64C_LIGHT_FALLOFF_MIN, N64C_LIGHT_FALLOFF_MAX);
-    cand->wrap = clampf(wrap, N64C_LIGHT_WRAP_MIN, N64C_LIGHT_WRAP_MAX);
-    cand->spec_scale = clampf(spec_scale, N64C_LIGHT_SPEC_MIN, N64C_LIGHT_SPEC_MAX);
+    cand->intensity = clampf(intensity, 0.0f, R_LIGHT_INTENSITY_MAX);
+    cand->falloff = clampf(falloff, R_LIGHT_FALLOFF_MIN, R_LIGHT_FALLOFF_MAX);
+    cand->wrap = clampf(wrap, R_LIGHT_WRAP_MIN, R_LIGHT_WRAP_MAX);
+    cand->spec_scale = clampf(spec_scale, R_LIGHT_SPEC_MIN, R_LIGHT_SPEC_MAX);
     cand->flags = flags;
     cand->source = 0u;
 
-    if (cand->color[0] + cand->color[1] + cand->color[2] <= N64C_LIGHT_VISIBLE_STEP)
+    if (cand->color[0] + cand->color[1] + cand->color[2] <= R_LIGHT_VISIBLE_STEP)
         return 0;
     return 1;
 }
 
-static void insert_candidate_locked(const N64cDynamicLight *cand)
+static void insert_candidate_locked(const R_DynamicLight *cand)
 {
     /* Merge nearby spark lights so a single bullet impact cluster stays bright without filling all 16 slots. */
-    if (cand->flags & N64C_LIGHT_SPARK) {
+    if (cand->flags & R_LIGHT_SPARK) {
         for (int i = 0; i < g_build.count; ++i) {
-            N64cDynamicLight *cur = &g_build.lights[i];
-            if (!(cur->flags & N64C_LIGHT_SPARK)) continue;
+            R_DynamicLight *cur = &g_build.lights[i];
+            if (!(cur->flags & R_LIGHT_SPARK)) continue;
             const float dx = cur->pos[0] - cand->pos[0];
             const float dy = cur->pos[1] - cand->pos[1];
             const float dz = cur->pos[2] - cand->pos[2];
             const float smaller = cur->radius < cand->radius ? cur->radius : cand->radius;
-            const float merge_dist = smaller * N64C_LIGHT_MERGE_FRACTION;
+            const float merge_dist = smaller * R_LIGHT_MERGE_FRACTION;
             if (dx * dx + dy * dy + dz * dz <= merge_dist * merge_dist) {
                 cur->pos[0] = 0.5f * (cur->pos[0] + cand->pos[0]);
                 cur->pos[1] = 0.5f * (cur->pos[1] + cand->pos[1]);
                 cur->pos[2] = 0.5f * (cur->pos[2] + cand->pos[2]);
                 if (cand->radius > cur->radius) cur->radius = cand->radius;
                 cur->intensity = clampf(sqrtf(cur->intensity * cur->intensity + cand->intensity * cand->intensity),
-                                        0.0f, N64C_LIGHT_INTENSITY_MAX);
+                                        0.0f, R_LIGHT_INTENSITY_MAX);
                 cur->color[0] = fmaxf(cur->color[0], cand->color[0]);
                 cur->color[1] = fmaxf(cur->color[1], cand->color[1]);
                 cur->color[2] = fmaxf(cur->color[2], cand->color[2]);
@@ -135,13 +135,13 @@ static void insert_candidate_locked(const N64cDynamicLight *cand)
         }
     }
 
-    if (g_build.count < N64C_MAX_DYNAMIC_LIGHTS) {
+    if (g_build.count < R_MAX_DYNAMIC_LIGHTS) {
         g_build.lights[g_build.count++] = *cand;
     } else {
         const float cand_score = light_score(cand, &g_build);
         int worst = 0;
         float worst_score = light_score(&g_build.lights[0], &g_build);
-        for (int i = 1; i < N64C_MAX_DYNAMIC_LIGHTS; ++i) {
+        for (int i = 1; i < R_MAX_DYNAMIC_LIGHTS; ++i) {
             const float s = light_score(&g_build.lights[i], &g_build);
             if (s < worst_score) {
                 worst_score = s;
@@ -153,14 +153,14 @@ static void insert_candidate_locked(const N64cDynamicLight *cand)
     }
 }
 
-void n64c_lights_set_enabled(int enabled)
+void R_LightsSetEnabled(int enabled)
 {
     pthread_mutex_lock(&g_lock);
     g_enabled = enabled ? 1 : 0;
     pthread_mutex_unlock(&g_lock);
 }
 
-int n64c_lights_enabled(void)
+int R_LightsEnabled(void)
 {
     pthread_mutex_lock(&g_lock);
     const int enabled = g_enabled;
@@ -168,30 +168,30 @@ int n64c_lights_enabled(void)
     return enabled;
 }
 
-int n64c_lights_clamp_mode(int mode)
+int R_LightsClampMode(int mode)
 {
-    return mode < N64C_LIGHT_MODE_CLASSIC ? N64C_LIGHT_MODE_CLASSIC
-         : (mode > N64C_LIGHT_MODE_ENHANCED ? N64C_LIGHT_MODE_ENHANCED : mode);
+    return mode < R_LIGHT_MODE_CLASSIC ? R_LIGHT_MODE_CLASSIC
+         : (mode > R_LIGHT_MODE_ENHANCED ? R_LIGHT_MODE_ENHANCED : mode);
 }
 
-int n64c_lights_clamp_shadow_quality(int quality)
+int R_LightsClampShadowQuality(int quality)
 {
-    return quality < N64C_SHADOW_OFF ? N64C_SHADOW_OFF : (quality > N64C_SHADOW_HIGH ? N64C_SHADOW_HIGH : quality);
+    return quality < R_SHADOW_OFF ? R_SHADOW_OFF : (quality > R_SHADOW_HIGH ? R_SHADOW_HIGH : quality);
 }
 
-int n64c_lights_dynamic_active(int switch_on, int mode)
+int R_LightsDynamicActive(int switch_on, int mode)
 {
-    return switch_on && n64c_lights_clamp_mode(mode) != N64C_LIGHT_MODE_CLASSIC;
+    return switch_on && R_LightsClampMode(mode) != R_LIGHT_MODE_CLASSIC;
 }
 
-void n64c_lights_set_mode(int mode)
+void R_LightsSetMode(int mode)
 {
     pthread_mutex_lock(&g_lock);
-    g_mode = n64c_lights_clamp_mode(mode);
+    g_mode = R_LightsClampMode(mode);
     pthread_mutex_unlock(&g_lock);
 }
 
-int n64c_lights_mode(void)
+int R_LightsMode(void)
 {
     pthread_mutex_lock(&g_lock);
     const int mode = g_mode;
@@ -199,14 +199,14 @@ int n64c_lights_mode(void)
     return mode;
 }
 
-void n64c_lights_set_shadow_quality(int quality)
+void R_LightsSetShadowQuality(int quality)
 {
     pthread_mutex_lock(&g_lock);
-    g_shadow_quality = n64c_lights_clamp_shadow_quality(quality);
+    g_shadow_quality = R_LightsClampShadowQuality(quality);
     pthread_mutex_unlock(&g_lock);
 }
 
-int n64c_lights_shadow_quality(void)
+int R_LightsShadowQuality(void)
 {
     pthread_mutex_lock(&g_lock);
     const int quality = g_shadow_quality;
@@ -214,20 +214,20 @@ int n64c_lights_shadow_quality(void)
     return quality;
 }
 
-void n64c_lights_reset(void)
+void R_LightsReset(void)
 {
     pthread_mutex_lock(&g_lock);
     memset(&g_build, 0, sizeof g_build);
     memset(&g_committed, 0, sizeof g_committed);
     g_enabled = 1;
-    g_mode = N64C_LIGHT_MODE_HYBRID;
-    g_shadow_quality = N64C_SHADOW_OFF;
+    g_mode = R_LIGHT_MODE_HYBRID;
+    g_shadow_quality = R_SHADOW_OFF;
     g_build_dirty = 0;
     g_track_count = 0;
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_begin_frame(void)
+void R_LightsBeginFrame(void)
 {
     pthread_mutex_lock(&g_lock);
     memset(&g_build, 0, sizeof g_build);
@@ -236,8 +236,10 @@ void n64c_lights_begin_frame(void)
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_set_camera(float x, float y, float z, float fx, float fy, float fz)
+void R_LightsSetCamera(const float position[3], const float forward[3])
 {
+    const float x = position[0], y = position[1], z = position[2];
+    const float fx = forward[0], fy = forward[1], fz = forward[2];
     const float len = sqrtf(fx * fx + fy * fy + fz * fz);
     pthread_mutex_lock(&g_lock);
     g_build.camera_pos[0] = x;
@@ -256,11 +258,11 @@ void n64c_lights_set_camera(float x, float y, float z, float fx, float fy, float
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_add_world(unsigned source, float x, float y, float z, float radius,
+void R_LightsAddWorld(unsigned source, float x, float y, float z, float radius,
                            float r, float g, float b, float intensity,
                            float falloff, float wrap, float spec_scale, unsigned flags)
 {
-    N64cDynamicLight cand;
+    R_DynamicLight cand;
     if (!build_candidate(&cand, x, y, z, radius, r, g, b, intensity, falloff, wrap, spec_scale, flags))
         return;
     cand.source = source;
@@ -270,25 +272,25 @@ void n64c_lights_add_world(unsigned source, float x, float y, float z, float rad
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_add_ex(float x, float y, float z, float radius,
+void R_LightsAddEx(float x, float y, float z, float radius,
                         float r, float g, float b, float intensity,
                         float falloff, float wrap, float spec_scale, unsigned flags)
 {
-    n64c_lights_add_world(0u, x, y, z, radius, r, g, b, intensity, falloff, wrap, spec_scale, flags);
+    R_LightsAddWorld(0u, x, y, z, radius, r, g, b, intensity, falloff, wrap, spec_scale, flags);
 }
 
-void n64c_lights_add(float x, float y, float z, float radius,
+void R_LightsAdd(float x, float y, float z, float radius,
                      float r, float g, float b, float intensity, unsigned flags)
 {
-    n64c_lights_add_ex(x, y, z, radius, r, g, b, intensity,
-                       N64C_LIGHT_FALLOFF_DEFAULT, N64C_LIGHT_WRAP_DEFAULT, N64C_LIGHT_SPEC_DEFAULT, flags);
+    R_LightsAddEx(x, y, z, radius, r, g, b, intensity,
+                       R_LIGHT_FALLOFF_DEFAULT, R_LIGHT_WRAP_DEFAULT, R_LIGHT_SPEC_DEFAULT, flags);
 }
 
-void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, float radius,
+void R_LightsUpgradeSource(unsigned source, float x, float y, float z, float radius,
                                 float r, float g, float b, float intensity,
                                 float falloff, float wrap, float spec_scale, unsigned flags)
 {
-    N64cDynamicLight cand;
+    R_DynamicLight cand;
     const int valid = build_candidate(&cand, x, y, z, radius, r, g, b, intensity, falloff, wrap, spec_scale, flags);
     cand.source = source;
 
@@ -313,7 +315,7 @@ void n64c_lights_upgrade_source(unsigned source, float x, float y, float z, floa
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_drop_source(unsigned source)
+void R_LightsDropSource(unsigned source)
 {
     if (source == 0u)
         return;
@@ -327,25 +329,25 @@ void n64c_lights_drop_source(unsigned source)
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_add_caster(float x, float y, float z, float radius)
+void R_LightsAddCaster(float x, float y, float z, float radius)
 {
     if (!isfinite(x) || !isfinite(y) || !isfinite(z) || !isfinite(radius) || radius < 4.0f)
         return;
 
-    N64cShadowCaster cand;
-    cand.pos[0] = x;
-    cand.pos[1] = y;
-    cand.pos[2] = z;
-    cand.radius = clampf(radius, N64C_CASTER_RADIUS_MIN, N64C_CASTER_RADIUS_MAX);
+    R_ShadowCaster cand;
+    cand.position[0] = x;
+    cand.position[1] = y;
+    cand.position[2] = z;
+    cand.radius = clampf(radius, R_CASTER_RADIUS_MIN, R_CASTER_RADIUS_MAX);
 
     pthread_mutex_lock(&g_lock);
     /* A body drawn in more than one pass is one caster. */
     for (int i = 0; i < g_build.caster_count; ++i) {
-        const float dx = g_build.casters[i].pos[0] - x;
-        const float dy = g_build.casters[i].pos[1] - y;
-        const float dz = g_build.casters[i].pos[2] - z;
+        const float dx = g_build.casters[i].position[0] - x;
+        const float dy = g_build.casters[i].position[1] - y;
+        const float dz = g_build.casters[i].position[2] - z;
         const float smaller = g_build.casters[i].radius < cand.radius ? g_build.casters[i].radius : cand.radius;
-        const float merge_dist = smaller * N64C_CASTER_MERGE_FRACTION;
+        const float merge_dist = smaller * R_CASTER_MERGE_FRACTION;
         if (dx * dx + dy * dy + dz * dz < merge_dist * merge_dist) {
             if (cand.radius > g_build.casters[i].radius)
                 g_build.casters[i].radius = cand.radius;
@@ -353,13 +355,13 @@ void n64c_lights_add_caster(float x, float y, float z, float radius)
             return;
         }
     }
-    if (g_build.caster_count < N64C_MAX_SHADOW_CASTERS) {
+    if (g_build.caster_count < R_MAX_SHADOW_CASTERS) {
         g_build.casters[g_build.caster_count++] = cand;
     } else if (g_build.has_camera) {
         const float cand_d2 = caster_dist_sq(&cand, &g_build);
         int farthest = 0;
         float far_d2 = caster_dist_sq(&g_build.casters[0], &g_build);
-        for (int i = 1; i < N64C_MAX_SHADOW_CASTERS; ++i) {
+        for (int i = 1; i < R_MAX_SHADOW_CASTERS; ++i) {
             const float d2 = caster_dist_sq(&g_build.casters[i], &g_build);
             if (d2 > far_d2) {
                 far_d2 = d2;
@@ -380,7 +382,7 @@ static void track_step(void)
     char used[TRACK_MAX] = {0};
     const int live = g_build.count;
     for (int i = 0; i < live && next_count < TRACK_MAX; ++i) {
-        const N64cDynamicLight *l = &g_build.lights[i];
+        const R_DynamicLight *l = &g_build.lights[i];
         int age = 1;
         for (int j = 0; j < g_track_count; ++j) {
             if (used[j] || (g_track[j].light.flags & TRACK_KIND) != (l->flags & TRACK_KIND)) continue;
@@ -397,14 +399,14 @@ static void track_step(void)
     for (int j = 0; j < g_track_count && next_count < TRACK_MAX; ++j) {
         if (used[j]) continue;
         LightTrack t = g_track[j];
-        if (t.light.flags & N64C_LIGHT_PICKUP) continue;
+        if (t.light.flags & R_LIGHT_PICKUP) continue;
         if (t.ghost_total == 0) {
-            t.ghost_total = n64c_lights_tail_frames(t.age);
+            t.ghost_total = R_LightsTailFrames(t.age);
             t.ghost_left = t.ghost_total;
         }
         if (t.ghost_left <= 0) continue;
-        if (g_build.count < N64C_MAX_DYNAMIC_LIGHTS) {
-            N64cDynamicLight g = t.light;
+        if (g_build.count < R_MAX_DYNAMIC_LIGHTS) {
+            R_DynamicLight g = t.light;
             g.intensity *= (float)t.ghost_left / (float)(t.ghost_total + 1);
             g_build.lights[g_build.count++] = g;
         }
@@ -415,7 +417,7 @@ static void track_step(void)
     g_track_count = next_count;
 }
 
-void n64c_lights_commit_frame(void)
+void R_LightsCommitFrame(void)
 {
     pthread_mutex_lock(&g_lock);
     if (g_enabled) track_step(); else g_track_count = 0;
@@ -425,7 +427,7 @@ void n64c_lights_commit_frame(void)
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_finish_frame(void)
+void R_LightsFinishFrame(void)
 {
     pthread_mutex_lock(&g_lock);
     if (g_build_dirty) {
@@ -437,7 +439,7 @@ void n64c_lights_finish_frame(void)
     pthread_mutex_unlock(&g_lock);
 }
 
-void n64c_lights_snapshot(N64cLightFrame *out)
+void R_LightsSnapshot(R_LightFrame *out)
 {
     if (!out) return;
     pthread_mutex_lock(&g_lock);

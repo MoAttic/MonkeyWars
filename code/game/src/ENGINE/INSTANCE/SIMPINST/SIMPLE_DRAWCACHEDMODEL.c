@@ -166,8 +166,8 @@ extern void SwapMatrixUpForward(MatrixF *);
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 
 extern void Simpinst_SpawnModelEffect(StaticObject *, void **);
-#include "gfx/n64c_lights.h"
-#include "gfx/n64c_particle_lights.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_particle_lights.h"
 #include "renderer/r_interp.h"
 extern int InstHdr_GetActorType(void *prop);
 
@@ -183,9 +183,9 @@ void Simple_DrawCachedModel(StaticObject *obj) {
         const s32 *obj_type = obj->type;
 #endif
         if (obj_type != 0 && *obj_type == 8) {
-            const N64cParticleLight *pl = n64c_pickup_light((unsigned)InstHdr_GetActorType(obj));
+            const R_ParticleLight *pl = R_PickupLight((unsigned)InstHdr_GetActorType(obj));
             if (pl != 0) {
-                n64c_lights_add_ex(obj->position.x, obj->position.y + obj->height, obj->position.z,
+                R_LightsAddEx(obj->position.x, obj->position.y + obj->height, obj->position.z,
                                    pl->radius, pl->tint[0], pl->tint[1], pl->tint[2], pl->intensity,
                                    pl->falloff, pl->wrap, pl->spec_scale, pl->flags);
             }

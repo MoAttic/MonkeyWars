@@ -10,7 +10,7 @@
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 
 #include "COMMON/PROBE.H"
-#include "gfx/n64c_lights.h"
+#include "renderer/r_lights.h"
 #include "renderer/r_interp.h"
 extern f32 InstHdr_GetActorShadowRadius(Actor_u1 *actor);
 #line 12
@@ -51,7 +51,7 @@ void GameObject_DrawActorShadow(char *obj, s32 unused, char *info) {
     }
     /* The caster is the actor's own body: its centre is half the height of its eye above its feet, and its
      * radius is the radius the game draws its blob shadow with. */
-    n64c_lights_add_caster(((struct LevelActor *)(obj))->position0.x,
+    R_LightsAddCaster(((struct LevelActor *)(obj))->position0.x,
                            ((struct LevelActor *)(obj))->position0.y + ((struct LevelActor *)(obj))->eyeHeight * 0.5f,
                            ((struct LevelActor *)(obj))->position0.z,
                            InstHdr_GetActorShadowRadius((Actor_u1 *)(obj)));

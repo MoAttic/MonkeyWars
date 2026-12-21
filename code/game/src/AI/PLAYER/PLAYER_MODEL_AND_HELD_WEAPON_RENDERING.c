@@ -16,8 +16,8 @@
 #include "COMMON/WEAPON_MARKER_AND_PROFILE_VIEWS.H"
 #include "COMMON/SESSIONHANDLERROW.H"
 #include "ENGINE/SCENE_DRAWOPAQUEACTORS.H"
-#include "gfx/n64c_lights.h"
-#include "gfx/n64c_particle_lights.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_particle_lights.h"
 
 
 
@@ -212,13 +212,13 @@ void Player_DrawHeldWeapon(void *player, WeaponMenuView *camera) {
         Geometry_FlushModelBatch();
         {
             /* The held weapon's light at the weapon's grip height. It lights the first person viewmodel alone
-             * (N64C_LIGHT_VIEWMODEL), never the character holding it. */
+             * (R_LIGHT_VIEWMODEL), never the character holding it. */
             const Shared_ActorView *av = (const Shared_ActorView *)player;
-            const N64cHeldWeaponLight *held = n64c_held_weapon_light((int)av->selectedAction);
-            const N64cParticleLight *wl = n64c_held_weapon_light_profile(held, (int)av->weapon.motionState);
+            const R_HeldWeaponLight *held = R_HeldWeaponLightFor((int)av->selectedAction);
+            const R_ParticleLight *wl = R_HeldWeaponLightProfile(held, (int)av->weapon.motionState);
             if (wl != 0) {
                 const LevelActor *la = (const LevelActor *)player;
-                n64c_lights_add_ex(la->position0.x, la->position0.y + la->eyeHeight * held->grip_eye_fraction,
+                R_LightsAddEx(la->position0.x, la->position0.y + la->eyeHeight * held->grip_eye_fraction,
                                    la->position0.z, wl->radius, wl->tint[0], wl->tint[1], wl->tint[2], wl->intensity,
                                    wl->falloff, wl->wrap, wl->spec_scale, wl->flags);
             }

@@ -6,7 +6,7 @@
 #include "r_list.h"
 #include "r_render.h"
 #include "ui_image.h"
-#include "gfx/n64c_lights.h"
+#include "renderer/r_lights.h"
 #include "ui/design.h"
 #include "ui/ui_menu.h"
 #include "ui/ui_layout.h"
@@ -653,33 +653,33 @@ static bool add_held(FrameDraws *f, uint64_t id, const R_Draw *draw) {
  * own vertex lighting. Pure data from the frame's light sidecar, so frame rate and resolution never enter. */
 typedef struct {
     R_LightSet set;
-    R_PointLight lights[N64C_MAX_DYNAMIC_LIGHTS];
-    R_ShadowCaster casters[N64C_MAX_SHADOW_CASTERS];
+    R_PointLight lights[R_MAX_DYNAMIC_LIGHTS];
+    R_ShadowCaster casters[R_MAX_SHADOW_CASTERS];
 } FrameLights;
 
 static void frame_lights_fill(FrameLights *out) {
-    N64cLightFrame lf;
+    R_LightFrame lf;
     memset(out, 0, sizeof *out);
     memset(&lf, 0, sizeof lf);
-    n64c_lights_snapshot(&lf);
+    R_LightsSnapshot(&lf);
     size_t at = 0, world = 0;
     if (lf.enabled && lf.count > 0) {
-        const size_t count = lf.count < N64C_MAX_DYNAMIC_LIGHTS ? (size_t)lf.count : (size_t)N64C_MAX_DYNAMIC_LIGHTS;
+        const size_t count = lf.count < R_MAX_DYNAMIC_LIGHTS ? (size_t)lf.count : (size_t)R_MAX_DYNAMIC_LIGHTS;
         for (int pass = 0; pass < 2; ++pass) {
             for (size_t i = 0; i < count; ++i) {
-                const N64cDynamicLight *light = &lf.lights[i];
-                if (((light->flags & N64C_LIGHT_VIEWMODEL) != 0) != (pass == 1))
+                const R_DynamicLight *light = &lf.lights[i];
+                if (((light->flags & R_LIGHT_VIEWMODEL) != 0) != (pass == 1))
                     continue;
                 R_PointLight *p = &out->lights[at++];
                 memcpy(p->position, light->pos, sizeof p->position);
                 p->inv_radius = 1.0f / (light->radius > 1.0f ? light->radius : 1.0f);
                 memcpy(p->color, light->color, sizeof p->color);
                 p->intensity = light->intensity;
-                p->falloff = light->falloff > 0.0f ? light->falloff : N64C_LIGHT_FALLOFF_DEFAULT;
+                p->falloff = light->falloff > 0.0f ? light->falloff : R_LIGHT_FALLOFF_DEFAULT;
                 /* 1 casts a shadow, plus 2 for a gun flash (a viewmodel light of the muzzle kind). */
-                p->shadow = ((light->flags & N64C_LIGHT_SHADOW) ? 1.0f : 0.0f) +
-                            ((light->flags & (N64C_LIGHT_VIEWMODEL | N64C_LIGHT_MUZZLE)) ==
-                                     (N64C_LIGHT_VIEWMODEL | N64C_LIGHT_MUZZLE)
+                p->shadow = ((light->flags & R_LIGHT_SHADOW) ? 1.0f : 0.0f) +
+                            ((light->flags & (R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE)) ==
+                                     (R_LIGHT_VIEWMODEL | R_LIGHT_MUZZLE)
                                  ? 2.0f
                                  : 0.0f);
                 p->wrap = light->wrap;
@@ -694,10 +694,9 @@ static void frame_lights_fill(FrameLights *out) {
     out->set.world_light_count = world;
     size_t casters = 0;
     if (lf.enabled && lf.caster_count > 0) {
-        casters = lf.caster_count < N64C_MAX_SHADOW_CASTERS ? (size_t)lf.caster_count : (size_t)N64C_MAX_SHADOW_CASTERS;
+        casters = lf.caster_count < R_MAX_SHADOW_CASTERS ? (size_t)lf.caster_count : (size_t)R_MAX_SHADOW_CASTERS;
         for (size_t i = 0; i < casters; ++i) {
-            memcpy(out->casters[i].position, lf.casters[i].pos, sizeof out->casters[i].position);
-            out->casters[i].radius = lf.casters[i].radius;
+            out->casters[i] = lf.casters[i];
         }
     }
     out->set.casters = out->casters;

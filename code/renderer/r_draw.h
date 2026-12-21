@@ -75,7 +75,7 @@ typedef struct {
     /* Fog. Linear depth mode measures encoded depth 0..1 (clip depth * 0.5 + 0.5). Vertex factor mode takes the
      * vertex colour alpha as the factor and draws alpha 1. */
     R_FogState fog;
-    /* Applies the frame's dynamic point lights (n64c_lights.c) to the shaded colour, as the interpreter does. The
+    /* Applies the frame's dynamic point lights (r_lights.c) to the shaded colour, as the interpreter does. The
      * lights are in the space the model matrix writes. Needs normals. */
     bool lit;
     /* A vertex coloured world draw (the arena's walls and floors: baked colours, F3DEX2 lighting off, so no normals).

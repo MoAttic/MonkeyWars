@@ -486,16 +486,16 @@ s32 Scene_FindFloorPolygon(Shared_World *world, CVector3 *pos) {
 #endif
 #line 366
 }
-#include "gfx/n64c_lava_lights.h"
+#include "renderer/r_lava_lights.h"
 /* The region record a floor polygon names (Scene_GetModelRecordByIndexPointer, the record InstHdr_FindActorModelEntry
- * reads for the polygon an actor stands on): its flags word, whose N64C_LAVA_REGION_FLAG marks lava. */
+ * reads for the polygon an actor stands on): its flags word, whose R_LAVA_REGION_FLAG marks lava. */
 typedef struct LavaRegionView {
     u8 pad0[0x44];
     s32 flags; /* +0x44 */
 } LavaRegionView;
 extern void *Scene_GetModelRecordByIndexPointer(Shared_World *world, u16 *modelIndex);
 
-/* Hands every lava floor polygon of a level that is new to the lava glow once (n64c_lava_lights.h), walking the
+/* Hands every lava floor polygon of a level that is new to the lava glow once (r_lava_lights.h), walking the
  * polygons in the order Scene_FindFloorPolygon walks them, then adds the lava lights of the camera at (x, y, z). */
 void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
     FloorPolygonTable *polygonTable;
@@ -528,15 +528,15 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
         key ^= (u32)polys[0].reservedHalf * 40503u;
         key ^= (u32)polys[total - 1].reservedHalf * 2246822519u;
     }
-    if (n64c_lava_needs_scan(key)) {
-        n64c_lava_scan_begin(key);
+    if (R_LavaNeedsScan(key)) {
+        R_LavaScanBegin(key);
         for (i = 0; i < (s32)total; i++) {
             Node75 *poly = polys + i;
             const LavaRegionView *region = Scene_GetModelRecordByIndexPointer(&g_world, &poly->reservedHalf);
             const CVector3 *a;
             const CVector3 *b;
             const CVector3 *c;
-            if (region == 0 || !((u32)region->flags & N64C_LAVA_REGION_FLAG)) {
+            if (region == 0 || !((u32)region->flags & R_LAVA_REGION_FLAG)) {
                 continue;
             }
             a = GUEST_GET(poly->prev, const CVector3 *);
@@ -546,12 +546,12 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
                 const float va[3] = {a->x, a->y, a->z};
                 const float vb[3] = {b->x, b->y, b->z};
                 const float vc[3] = {c->x, c->y, c->z};
-                n64c_lava_add_triangle(va, vb, vc);
+                R_LavaAddTriangle(va, vb, vc);
             }
         }
-        n64c_lava_scan_end();
+        R_LavaScanEnd();
     }
-    n64c_lava_emit(x, y, z, n64c_lava_clock());
+    R_LavaEmit(x, y, z, R_LavaClock());
 }
 /* guest layout checks: tools/ci/gen_guest_checks.py */
 #if defined(__has_include)

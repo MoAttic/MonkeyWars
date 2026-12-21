@@ -24,7 +24,7 @@ headers that are never linked.
 - `core/`: scheduler, VI/PI/MMIO/memory, RNC decompression, crash handler, FPU/FPCR, and frame glue (`n64c_sched.c`, `n64c_vi.c`, `pack_cart.c`, `n64c_memory.c`, `n64compat_glue.c`).
 - `audio/`: SDL audio backend, DMA and audio control (`s_alctl.c`, `snd_dma.c`, `snd_sdl.c`).
 - `input/`: SI, controllers, Controller Pak/PFS, keyboard, mouse, bindings, and look (`in_input.c`, `in_cont.c`, `in_cpak.c`, `in_pfs.c`, `in_binds.c`).
-- `gfx/`: display-list boundary, lights, and DL tracing (`n64c_dl.c`, `n64c_lights.c`, `n64c_particle_lights.c`, `n64c_lava_lights.c`).
+- `gfx/`: display-list boundary, lights, and DL tracing (`n64c_dl.c`, `r_lights.c`, `r_particle_lights.c`, `r_lava_lights.c`).
 - `debug/`: debug switches, probes, TAS playback, and diagnostics (`dbg_switches.c`, `dbg_probe.c`, `dbg_tas.c`).
 - `tests/`: unit goldens and the Fast3D replay tool (`n64c_f3d_replay`). Build: cmake -DRAGE_N64COMPAT_ONLY=ON [-DRAGE_N64COMPAT_M32=ON].
 

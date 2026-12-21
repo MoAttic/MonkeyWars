@@ -1275,7 +1275,7 @@ extern s32 Cinema_IsSequenceInWindow(void);
 extern u32 Cinema_GetSequenceProperty(void);
 extern void Geometry_SetColorDither(s32);
 #include "gfx/n64c_dl_tags.h"
-#include "gfx/n64c_lights.h"
+#include "renderer/r_lights.h"
 #line 1204
 extern void Defs_SetupPointLights(void *);
 /* Splits a 0x00BBGGRR fade color into its three fog/fill channels. */
@@ -1681,7 +1681,7 @@ void Camera_DrawWorldViewLayers(char *view, char *world) {
 #endif
         }
     }
-    n64c_lights_commit_frame();
+    R_LightsCommitFrame();
 }
 
 /* 800C83C4.CPP */

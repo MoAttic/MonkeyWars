@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Wave 2 hook: one shadow map atlas pass for the Vulkan and GLES3 backends.
  *
- * Design. Every shadow casting light of a frame (N64C_LIGHT_SHADOW, ranked and capped by the light budget in
- * n64c_lights.h) owns one square tile of a single depth atlas. The frame draws the casters into the atlas in ONE render
+ * Design. Every shadow casting light of a frame (R_LIGHT_SHADOW, ranked and capped by the light budget in
+ * r_lights.h) owns one square tile of a single depth atlas. The frame draws the casters into the atlas in ONE render
  * pass, one viewport and scissor per tile, and the world pass then samples the atlas with a comparison sampler. One
  * atlas means one attachment, one pass and one binding for every light, on both backends.
  *
@@ -22,7 +22,7 @@
 #ifndef R_SHADOW_ATLAS_H
 #define R_SHADOW_ATLAS_H
 
-#include "gfx/n64c_lights.h"
+#include "renderer/r_lights.h"
 
 #include <stdbool.h>
 
@@ -36,7 +36,7 @@ enum {
 };
 
 typedef struct R_ShadowAtlasPlan {
-    int quality;    /* N64C_SHADOW_*, clamped */
+    int quality;    /* R_SHADOW_*, clamped */
     int tile_size;  /* texels on a tile side, 0 when Off */
     int atlas_size; /* texels on the atlas side (tile_size times R_SHADOW_ATLAS_GRID), 0 when Off */
     int max_tiles;  /* lights this quality shadows */
@@ -52,8 +52,8 @@ typedef struct R_ShadowAtlasBackend {
     const char *name; /* "vulkan" or "gles3" */
     bool (*create)(void *user, const R_ShadowAtlasPlan *plan); /* once, or again when the plan changes */
     void (*begin_pass)(void *user);                              /* bind and clear the atlas */
-    void (*draw_tile)(void *user, const R_ShadowTile *tile, const N64cDynamicLight *light,
-                      const N64cShadowCaster *casters, int caster_count);
+    void (*draw_tile)(void *user, const R_ShadowTile *tile, const R_DynamicLight *light,
+                      const R_ShadowCaster *casters, int caster_count);
     void (*end_pass)(void *user);                                /* make the atlas readable by the world pass */
     void (*destroy)(void *user);
 } R_ShadowAtlasBackend;
@@ -62,7 +62,7 @@ typedef struct R_ShadowAtlasBackend {
 void R_ShadowAtlasBuildPlan(int quality, R_ShadowAtlasPlan *plan);
 /* Gives the shadow casting lights of the frame a tile each, in the order the frame ranks them, up to the plan's
  * max_tiles. Returns the tile count. The tiles of one frame never overlap and lie inside the atlas. */
-int R_ShadowAtlasAssign(const R_ShadowAtlasPlan *plan, const N64cLightFrame *frame,
+int R_ShadowAtlasAssign(const R_ShadowAtlasPlan *plan, const R_LightFrame *frame,
                              R_ShadowTile tiles[R_SHADOW_ATLAS_MAX_TILES]);
 /* Runs the one pass: create when the plan changed since the last run, begin, a draw per tile, end. A frame with no
  * tile calls nothing. Returns the tiles drawn (0 when create fails). */
@@ -70,7 +70,7 @@ typedef struct R_ShadowAtlasState {
     R_ShadowAtlasPlan created; /* the plan the backend last created, all zero before the first */
 } R_ShadowAtlasState;
 int R_ShadowAtlasRun(const R_ShadowAtlasBackend *backend, void *user, R_ShadowAtlasState *state,
-                          const R_ShadowAtlasPlan *plan, const N64cLightFrame *frame);
+                          const R_ShadowAtlasPlan *plan, const R_LightFrame *frame);
 
 #ifdef __cplusplus
 }

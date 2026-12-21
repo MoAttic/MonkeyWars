@@ -89,7 +89,7 @@ typedef struct {
 typedef enum { TEXTURE_FILTER, N64C_MSAA, MWUI_FOV, N64C_WORLD_SMOOTH, DYNAMIC_LIGHTING,
                N64C_LIGHTING_MODE, SHADOW_QUALITY, N64C_VIDEO_ADVANCED_FIELDS } AdvancedVideoField;
 /* Lighting Mode (r_lightingMode) and Shadow Quality (r_shadowQuality). A settings file without them reads the defaults
- * (Hybrid and Off), so an older settings.json loads unchanged. shim/gfx/n64c_lights.h holds the same values. */
+ * (Hybrid and Off), so an older settings.json loads unchanged. shim/renderer/r_lights.h holds the same values. */
 enum { LIGHTING_CLASSIC, N64C_LIGHTING_HYBRID, LIGHTING_ENHANCED, N64C_LIGHTING_MODES };
 enum { SHADOW_QUALITY_OFF, N64C_SHADOW_QUALITY_LOW, SHADOW_QUALITY_MEDIUM, N64C_SHADOW_QUALITY_HIGH,
        SHADOW_QUALITIES };

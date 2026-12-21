@@ -16,7 +16,7 @@
 #include "../../code/input/in_look.h"
 #include "ui/ui_menu.h"
 #include "ui/screens.h"
-#include "../gfx/n64c_lights.h"
+#include "renderer/r_lights.h"
 #include "../render/r_overlay_text.h"
 #include "../render/r_console.h"
 #include "ui/notice.h"
@@ -910,20 +910,20 @@ void n64c_advanced_video_commit(const AdvancedVideoSettings *settings)
     (void)R_HostMsaa(frame.host,settings->value[N64C_MSAA]>0 ? (uint32_t)settings->value[N64C_MSAA] : 1u);
     (void)R_HostWorldSmooth(frame.host,settings->value[N64C_WORLD_SMOOTH]);
     n64c_gu_set_player_fov(0,settings->value[MWUI_FOV]);
-    n64c_lights_set_mode(settings->value[N64C_LIGHTING_MODE]);
-    n64c_lights_set_shadow_quality(settings->value[SHADOW_QUALITY]);
-    n64c_lights_set_enabled(n64c_lights_dynamic_active(settings->value[DYNAMIC_LIGHTING],
+    R_LightsSetMode(settings->value[N64C_LIGHTING_MODE]);
+    R_LightsSetShadowQuality(settings->value[SHADOW_QUALITY]);
+    R_LightsSetEnabled(R_LightsDynamicActive(settings->value[DYNAMIC_LIGHTING],
                                                        settings->value[N64C_LIGHTING_MODE]));
 }
 
-_Static_assert((int)LIGHTING_CLASSIC == (int)N64C_LIGHT_MODE_CLASSIC &&
-               (int)N64C_LIGHTING_HYBRID == (int)N64C_LIGHT_MODE_HYBRID &&
-               (int)LIGHTING_ENHANCED == (int)N64C_LIGHT_MODE_ENHANCED &&
-               (int)N64C_LIGHTING_MODES == (int)N64C_LIGHT_MODES,
+_Static_assert((int)LIGHTING_CLASSIC == (int)R_LIGHT_MODE_CLASSIC &&
+               (int)N64C_LIGHTING_HYBRID == (int)R_LIGHT_MODE_HYBRID &&
+               (int)LIGHTING_ENHANCED == (int)R_LIGHT_MODE_ENHANCED &&
+               (int)N64C_LIGHTING_MODES == (int)R_LIGHT_MODES,
                "the menu and the light sidecar number the lighting modes alike");
-_Static_assert((int)SHADOW_QUALITY_OFF == (int)N64C_SHADOW_OFF &&
-               (int)N64C_SHADOW_QUALITY_HIGH == (int)N64C_SHADOW_HIGH &&
-               (int)SHADOW_QUALITIES == (int)N64C_SHADOW_LEVELS,
+_Static_assert((int)SHADOW_QUALITY_OFF == (int)R_SHADOW_OFF &&
+               (int)N64C_SHADOW_QUALITY_HIGH == (int)R_SHADOW_HIGH &&
+               (int)SHADOW_QUALITIES == (int)R_SHADOW_LEVELS,
                "the menu and the light sidecar number the shadow qualities alike");
 
 void n64c_player_fov_commit(const int fov[MWUI_PLAYER_SLOTS])

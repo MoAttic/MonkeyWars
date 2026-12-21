@@ -8,7 +8,7 @@
 #include "ui/ui_options.c"
 #include "render/ui_bind_caps.h"
 #include "input/in_look_host.h"
-#include "gfx/n64c_world_scale.h"
+#include "renderer/r_world_scale.h"
 /* Use the engine's archive writer behind the mock accessory host. */
 #include "qcommon/com_cvar.c"
 
@@ -1623,10 +1623,10 @@ static void resolution_tests(void)
     check(!disabled(VIDEO_RESOLUTION) && list->widget.count == 1 &&
           !strcmp(list->widget.entries[list->selected], "AUTO 1920X1080"),
           "borderless shows the automatic output size");
-    check(n64c_world_scale_choice(0) == 50 && n64c_world_scale_choice(N64C_WORLD_SCALE_CHOICES - 1) == 200 &&
-          n64c_world_scale_migrate(25) == 50 && n64c_world_scale_migrate(0) == 100 &&
-          n64c_world_scale_migrate(150) == 150 && n64c_world_scale_legacy(25) && n64c_world_scale_legacy(0) &&
-          !n64c_world_scale_legacy(60),
+    check(R_WorldScaleChoice(0) == 50 && R_WorldScaleChoice(R_WORLD_SCALE_CHOICES - 1) == 200 &&
+          R_WorldScaleMigrate(25) == 50 && R_WorldScaleMigrate(0) == 100 &&
+          R_WorldScaleMigrate(150) == 150 && R_WorldScaleLegacy(25) && R_WorldScaleLegacy(0) &&
+          !R_WorldScaleLegacy(60),
           "render scale runs 50 to 200 percent and saved 25 and Original load as the nearest choice");
     focused = OPT_ROW_ID + VIDEO_RESOLUTION;
     send(OPT_PAGE_VIDEO, UI_Options_PageData(OPT_PAGE_VIDEO), EVENT_ACCEPT);

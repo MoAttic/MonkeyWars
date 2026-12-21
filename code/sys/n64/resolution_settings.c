@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "resolution_settings.h"
 #include "frame.h"
-#include "gfx/n64c_world_scale.h"
+#include "renderer/r_world_scale.h"
 #include "ui/ui_menu.h"
 #include "core/n64c_ranges.h"
 #include <limits.h>
@@ -34,10 +34,10 @@ static bool integer(const char *text, size_t field, int *result) {
     if (value < minimum[field] || value > maximum[field])
         return false;
     /* An older profile may hold 25 or 0 (Original): it loads as the nearest choice. */
-    if (field == FIELD_RENDER_SCALE && !n64c_world_scale_valid(value) && !n64c_world_scale_legacy(value))
+    if (field == FIELD_RENDER_SCALE && !R_WorldScaleValid(value) && !R_WorldScaleLegacy(value))
         return false;
     if (field == FIELD_RENDER_SCALE)
-        value = n64c_world_scale_migrate(value);
+        value = R_WorldScaleMigrate(value);
     *result = value;
     return true;
 }
@@ -63,7 +63,7 @@ static bool valid(const CL_Resolution *value) {
     for (size_t i = 0; i < DISPLAY_FIELDS; ++i)
         if (fields[i] < minimum[i] || fields[i] > maximum[i])
             return false;
-    return n64c_world_scale_valid(value->render_scale);
+    return R_WorldScaleValid(value->render_scale);
 }
 
 /* Mode is a semantic choice; drawable dimensions and scale are host readbacks. */

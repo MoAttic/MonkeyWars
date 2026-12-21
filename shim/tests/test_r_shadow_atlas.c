@@ -18,7 +18,7 @@ typedef struct Fake {
 
 static bool fake_create(void *u, const R_ShadowAtlasPlan *plan) { Fake *f = u; (void)plan; f->creates++; return f->create_ok; }
 static void fake_begin(void *u) { Fake *f = u; f->begins++; f->open = 1; }
-static void fake_draw(void *u, const R_ShadowTile *t, const N64cDynamicLight *l, const N64cShadowCaster *c, int n)
+static void fake_draw(void *u, const R_ShadowTile *t, const R_DynamicLight *l, const R_ShadowCaster *c, int n)
 {
     Fake *f = u;
     (void)l; (void)c; (void)n;
@@ -31,12 +31,12 @@ static void fake_destroy(void *u) { Fake *f = u; f->destroys++; }
 
 static const R_ShadowAtlasBackend k_fake = {"fake", fake_create, fake_begin, fake_draw, fake_end, fake_destroy};
 
-static void shadowed_frame(N64cLightFrame *frame, int shadowed, int plain)
+static void shadowed_frame(R_LightFrame *frame, int shadowed, int plain)
 {
     memset(frame, 0, sizeof *frame);
     for (int i = 0; i < plain + shadowed; ++i) {
         frame->lights[i].radius = 100.0f;
-        frame->lights[i].flags = i < plain ? N64C_LIGHT_WORLD : (N64C_LIGHT_ROCKET | N64C_LIGHT_SHADOW);
+        frame->lights[i].flags = i < plain ? R_LIGHT_WORLD : (R_LIGHT_ROCKET | R_LIGHT_SHADOW);
     }
     frame->count = plain + shadowed;
     frame->caster_count = 2;
@@ -45,25 +45,25 @@ static void shadowed_frame(N64cLightFrame *frame, int shadowed, int plain)
 static void test_plans(void)
 {
     R_ShadowAtlasPlan off, low, med, high, wild;
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_OFF, &off);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_LOW, &low);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_MEDIUM, &med);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_HIGH, &high);
+    R_ShadowAtlasBuildPlan(R_SHADOW_OFF, &off);
+    R_ShadowAtlasBuildPlan(R_SHADOW_LOW, &low);
+    R_ShadowAtlasBuildPlan(R_SHADOW_MEDIUM, &med);
+    R_ShadowAtlasBuildPlan(R_SHADOW_HIGH, &high);
     R_ShadowAtlasBuildPlan(99, &wild);
     CHECK(off.tile_size == 0 && off.atlas_size == 0 && off.max_tiles == 0);
     CHECK(low.tile_size < med.tile_size && med.tile_size < high.tile_size);
     CHECK(low.max_tiles < med.max_tiles && med.max_tiles < high.max_tiles);
     CHECK(low.atlas_size == low.tile_size * R_SHADOW_ATLAS_GRID && high.atlas_size == 4096);
     CHECK(high.max_tiles <= R_SHADOW_ATLAS_MAX_TILES);
-    CHECK(wild.quality == N64C_SHADOW_HIGH && !memcmp(&wild, &high, sizeof wild));
+    CHECK(wild.quality == R_SHADOW_HIGH && !memcmp(&wild, &high, sizeof wild));
 }
 
 static void test_assignment_is_inside_and_disjoint(void)
 {
     R_ShadowAtlasPlan plan;
-    N64cLightFrame frame;
+    R_LightFrame frame;
     R_ShadowTile tiles[R_SHADOW_ATLAS_MAX_TILES];
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_HIGH, &plan);
+    R_ShadowAtlasBuildPlan(R_SHADOW_HIGH, &plan);
     shadowed_frame(&frame, 12, 3);
     const int n = R_ShadowAtlasAssign(&plan, &frame, tiles);
     CHECK(n == plan.max_tiles);
@@ -84,9 +84,9 @@ static void test_one_pass(void)
     Fake fake = {.create_ok = 1, .order_ok = 1};
     R_ShadowAtlasState state;
     R_ShadowAtlasPlan plan;
-    N64cLightFrame frame;
+    R_LightFrame frame;
     memset(&state, 0, sizeof state);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_MEDIUM, &plan);
+    R_ShadowAtlasBuildPlan(R_SHADOW_MEDIUM, &plan);
     shadowed_frame(&frame, 3, 1);
     CHECK(R_ShadowAtlasRun(&k_fake, &fake, &state, &plan, &frame) == 3);
     CHECK(fake.creates == 1 && fake.begins == 1 && fake.ends == 1 && fake.draws == 3 && fake.order_ok);
@@ -99,11 +99,11 @@ static void test_one_pass(void)
     CHECK(fake.begins == 2);
     /* A new quality builds a new atlas and frees the old one. */
     shadowed_frame(&frame, 2, 0);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_LOW, &plan);
+    R_ShadowAtlasBuildPlan(R_SHADOW_LOW, &plan);
     CHECK(R_ShadowAtlasRun(&k_fake, &fake, &state, &plan, &frame) == 2);
     CHECK(fake.creates == 2 && fake.destroys == 1);
     /* Off gives the atlas back and draws nothing. */
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_OFF, &plan);
+    R_ShadowAtlasBuildPlan(R_SHADOW_OFF, &plan);
     CHECK(R_ShadowAtlasRun(&k_fake, &fake, &state, &plan, &frame) == 0);
     CHECK(fake.destroys == 2 && fake.begins == 3);
 }
@@ -113,9 +113,9 @@ static void test_backend_that_cannot_create(void)
     Fake fake = {.create_ok = 0, .order_ok = 1};
     R_ShadowAtlasState state;
     R_ShadowAtlasPlan plan;
-    N64cLightFrame frame;
+    R_LightFrame frame;
     memset(&state, 0, sizeof state);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_HIGH, &plan);
+    R_ShadowAtlasBuildPlan(R_SHADOW_HIGH, &plan);
     shadowed_frame(&frame, 2, 0);
     CHECK(R_ShadowAtlasRun(&k_fake, &fake, &state, &plan, &frame) == 0);
     CHECK(fake.begins == 0 && fake.draws == 0);
@@ -127,9 +127,9 @@ static void test_ten_thousand_frames_cost_one_create(void)
     Fake fake = {.create_ok = 1, .order_ok = 1};
     R_ShadowAtlasState state;
     R_ShadowAtlasPlan plan;
-    N64cLightFrame frame;
+    R_LightFrame frame;
     memset(&state, 0, sizeof state);
-    R_ShadowAtlasBuildPlan(N64C_SHADOW_HIGH, &plan);
+    R_ShadowAtlasBuildPlan(R_SHADOW_HIGH, &plan);
     shadowed_frame(&frame, 4, 2);
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);

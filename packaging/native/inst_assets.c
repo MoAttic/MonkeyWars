@@ -7,6 +7,7 @@
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_media.h"
+#include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_slideshow.h"
 #include "packaging/native/inst_texture.h"
 #include "packaging/native/inst_wav.h"
@@ -34,8 +35,9 @@
 #define INST_MANIFEST_LIMIT (8u << 20)
 /* The largest PNG file of an overlay entry read back. */
 #define WORLD_PNG_LIMIT (32u << 20)
-/* The largest WAV file of an ADPCM sample read back. */
+/* The largest WAV file of an ADPCM sample, and the largest MIDI file of a song, read back. */
 #define WAV_LIMIT (64u << 20)
+#define MIDI_LIMIT (64u << 20)
 
 static int join(char *out, size_t capacity, const char *a, const char *b) {
     int n = snprintf(out, capacity, "%s/%s", a, b);
@@ -153,10 +155,19 @@ static const char *kind_folder(const char *kind) {
     return !strcmp(kind, "image") ? "ui" : kind;
 }
 
-static int payload_path(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal) {
-    int n = snprintf(out, capacity, "%s/%s/%04zu.%s", folder, kind_folder(kind), ordinal,
-                     !strcmp(kind, "image") ? "png" : !strcmp(kind, "adpcm") ? "wav" : "bin");
+static int payload_path_as(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal,
+                           const char *extension) {
+    int n = snprintf(out, capacity, "%s/%s/%04zu.%s", folder, kind_folder(kind), ordinal, extension);
     return n < 0 || (size_t)n >= capacity ? -1 : 0;
+}
+
+/* The file of a payload: a PNG, a WAV for an ADPCM sample, a MIDI file for a song's sequence, else raw bytes. */
+static int payload_path(char *out, size_t capacity, const char *folder, const char *kind, size_t ordinal) {
+    return payload_path_as(out, capacity, folder, kind, ordinal,
+                           !strcmp(kind, "image")      ? "png"
+                           : !strcmp(kind, "adpcm")    ? "wav"
+                           : !strcmp(kind, "sequence") ? "mid"
+                                                       : "bin");
 }
 
 static const char *media_dir(const InstPackSlice *slice) {
@@ -453,6 +464,26 @@ static int media_files(const char *dir, const InstPackSlice *slice, const uint8_
             free(png);
             if (bad)
                 goto done;
+        } else if (!strcmp(list[i].kind, "sequence")) {
+            /* a song is a MIDI file and a JSON of its header words. A sequence the converter cannot hold stays raw. */
+            uint8_t *mid = NULL;
+            char *json = NULL;
+            size_t mid_size, json_size;
+            char meta[INST_PATH];
+            const uint8_t *song = src + next;
+            int bad;
+            if (!inst_midi_write(song + INST_SONG_HEADER_BYTES, list[i].size - INST_SONG_HEADER_BYTES, true, &mid,
+                                 &mid_size) &&
+                !inst_song_json_write(song, &json, &json_size) &&
+                !payload_path_as(meta, sizeof meta, folder, list[i].kind, ordinal, "json"))
+                bad = write_product(path, mid, mid_size) || write_product(meta, (const uint8_t *)json, json_size);
+            else
+                bad = payload_path_as(path, sizeof path, folder, list[i].kind, ordinal, "bin") ||
+                      write_product(path, song, list[i].size);
+            free(mid);
+            free(json);
+            if (bad)
+                goto done;
         } else if (!strcmp(list[i].kind, "adpcm")) {
             int16_t book[INST_WAV_BOOK_HALVES];
             int np;
@@ -476,8 +507,8 @@ done:
     return result;
 }
 
-/* The digest of the audio slice as it is stored: the ADPCM samples read as zeros, since the pack holds them as WAV
- * files that may be edited. The tables and every other payload are in it as they are. */
+/* The digest of the audio slice as it is stored: the ADPCM samples and the songs read as zeros, since the pack holds
+ * them as WAV and MIDI files that may be edited. The tables and every other payload are in it as they are. */
 static int audio_stored_digest(const InstPackSlice *slice, const uint8_t *audio, char digest[65]) {
     size_t count;
     InstPayload *list = inst_payloads(slice, audio, slice->size, &count);
@@ -488,7 +519,7 @@ static int audio_stored_digest(const InstPackSlice *slice, const uint8_t *audio,
     }
     memcpy(copy, audio, slice->size);
     for (size_t i = 0; i < count; i++)
-        if (!strcmp(list[i].kind, "adpcm"))
+        if (!strcmp(list[i].kind, "adpcm") || !strcmp(list[i].kind, "sequence"))
             memset(copy + list[i].start, 0, list[i].size);
     Com_SHA256(copy, slice->size, digest);
     free(copy);
@@ -821,6 +852,45 @@ static uint8_t *decode_texture(const InstPackMember *member, const InstPayload *
     return bytes;
 }
 
+/* The bytes of a song (its header words, then its sequence) from the song's MIDI and JSON files, or from its raw file
+ * when the converter had to leave it. The song keeps the room the tables give it. */
+static int load_song(const InstPackMember *member, const InstPayload *song, size_t ordinal, uint8_t **out) {
+    char path[INST_PATH], meta[INST_PATH];
+    size_t size, room = song->size - INST_SONG_HEADER_BYTES;
+    uint8_t *bytes = malloc(song->size);
+    if (!bytes)
+        return -1;
+    if (payload_path(path, sizeof path, member->path, song->kind, ordinal) ||
+        payload_path_as(meta, sizeof meta, member->path, song->kind, ordinal, "json"))
+        goto fail;
+    uint8_t *mid = read_all(path, MIDI_LIMIT, &size);
+    if (mid) {
+        size_t json_size;
+        char *json = (char *)read_all(meta, MIDI_LIMIT, &json_size);
+        int bad = !json || inst_song_json_read(json, json_size, bytes) ||
+                  inst_midi_read(mid, size, room, bytes + INST_SONG_HEADER_BYTES);
+        free(json);
+        free(mid);
+        if (bad)
+            goto fail;
+    } else {
+        uint8_t *raw = payload_path_as(path, sizeof path, member->path, song->kind, ordinal, "bin")
+                           ? NULL
+                           : read_all(path, song->size, &size);
+        if (!raw || size != song->size) {
+            free(raw);
+            goto fail;
+        }
+        memcpy(bytes, raw, size);
+        free(raw);
+    }
+    *out = bytes;
+    return 0;
+fail:
+    free(bytes);
+    return -1;
+}
+
 /* A media slice becomes a member of the gaps in its tables file and the payload files between them. */
 static int member_media(const char *dir, const InstPackSlice *slice, InstPackMember *member,
                         const InstWorldDesc *world) {
@@ -876,6 +946,15 @@ static int member_media(const char *dir, const InstPackSlice *slice, InstPackMem
             /* a texture or sprite the descriptor holds as PNG files: the world reads zeros there */
             member->segments[member->segment_count++] = (InstPackSegment){.start = next, .size = list[i].size, .zero = true};
             voided++;
+        } else if (!strcmp(list[i].kind, "sequence")) {
+            InstPackSegment payload = {.start = next, .size = list[i].size, .kind = list[i].kind,
+                                       .ordinal = ordinals[i], .edit = true};
+            uint8_t *song;
+            if (ordinals[i] == (size_t)-1 || load_song(member, &list[i], ordinals[i], &song))
+                goto done;
+            member->blobs[member->blob_count++] = song;
+            payload.data = song;
+            member->segments[member->segment_count++] = payload;
         } else if (!strcmp(list[i].kind, "adpcm")) {
             /* the sample is the WAV file's, encoded again to the frames the tables give it room for */
             int16_t book[INST_WAV_BOOK_HALVES];

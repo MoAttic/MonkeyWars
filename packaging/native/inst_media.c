@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_media.h"
+#include "packaging/native/inst_midi.h"
 #include "packaging/native/inst_texture.h"
 #include "../../shim/assets/ui_archive.h"
 #include "../../shim/mixer/mixer_ctl.h"
@@ -77,10 +78,10 @@ static InstPayload *textures(const uint8_t *p, size_t available, size_t size, si
         if (convert) {
             /* the palette's place rides in partner until the list is sorted */
             list[(*count)++] = (InstPayload){base + t->image, t->pixels, "image", t->bits, t->width, t->height, t->colors,
-                                             base + t->palette, 0, 0, 0};
+                                             base + t->palette, 0, 0, 0, 0};
             if (t->colors)
                 list[(*count)++] = (InstPayload){base + t->palette, palette_bytes, "image_palette", t->bits, t->width,
-                                                 t->height, t->colors, base + t->image, 0, 0, 0};
+                                                 t->height, t->colors, base + t->image, 0, 0, 0, 0};
         } else {
             if (t->pixels)
                 list[(*count)++] = (InstPayload){.start = base + t->image, .size = t->pixels, .kind = "pixels"};
@@ -227,7 +228,11 @@ static InstPayload *songs(const InstPackSlice *slice, const uint8_t *data, size_
         size_t a = word(row), b = word(row + 4), end = word(row + 8);
         if (a >= b || b >= end || end > slice->size - base)
             goto fail;
-        list[(*count)++] = (InstPayload){.start = base + a, .size = end - a, .kind = "sequence"};
+        /* a song is its 8 byte header and its sequence: both are files of an editable song, any other layout stays raw */
+        list[(*count)++] = (InstPayload){.start = base + a,
+                                         .size = end - a,
+                                         .kind = b - a == INST_SONG_HEADER_BYTES ? "sequence" : "sequence_raw",
+                                         .head = b - a};
     }
     return list;
 fail:

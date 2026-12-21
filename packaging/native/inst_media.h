@@ -14,6 +14,7 @@ typedef struct {
     size_t partner;                      /* the image's palette or the palette's image, (size_t)-1 for none */
     size_t ctl, ctl_size, book;          /* an "adpcm" sample's codebook: the control container's place in the slice and
                                             its length, and the book's offset within the container */
+    size_t head;                         /* a "sequence" song's header bytes, which come before its sequence */
 } InstPayload;
 
 /* Derive physical payloads from the tables preceding the image or sample data.

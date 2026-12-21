@@ -23,7 +23,7 @@
 1 code/assets/asset_handle.h
 4 code/assets/pack_loader.c
 2 code/assets/scene_assets.c
-6 code/assets/tests/CMakeLists.txt
+7 code/assets/tests/CMakeLists.txt
 2 code/assets/tests/anim_clip_pack.h
 2 code/assets/tests/test_anim_clip.c
 7 code/assets/tests/test_anim_clip_guest.c

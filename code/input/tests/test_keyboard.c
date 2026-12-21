@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The keyboard state machines: walk latch and speed, the weapon wheel key modes. No SDL, no timing. */
-#include "../../code/input/in_keyboard.h"
+#include "input/in_keyboard.h"
 #include <stdio.h>
 
 static int failures, checks;

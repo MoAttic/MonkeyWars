@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The raw mouse look path (GitHub 14): the late latch, the turn animation hysteresis and the pitch clamp, which are pure C in
  * in_look_math.h, and the per player look state of in_look.c that carries them. */
-#include "../../code/input/in_look.h"
-#include "../../code/input/in_look_host.h"
+#include "input/in_look.h"
+#include "input/in_look_host.h"
 
 #include <math.h>
 #include <stdio.h>
 
-#include "test_check.h"
+#include "tests/test_check.h"
 
 #define NEAR(a, b) (fabs((double)(a) - (double)(b)) < 1e-9)
 #define DEG(x) ((x) * 0.017453292519943295)

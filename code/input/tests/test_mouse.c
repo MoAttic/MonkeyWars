@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../../code/input/in_mouse.h"
+#include "input/in_mouse.h"
 
 #include <math.h>
 
-#include "test_check.h"
+#include "tests/test_check.h"
 
 #define NEAR(a, b) (fabs((a) - (b)) < 1e-9)
 

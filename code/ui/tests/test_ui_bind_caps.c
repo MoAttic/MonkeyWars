@@ -2,7 +2,7 @@
 /* The Game Bindings cells' steel caps: bound by widget, read back by the game's text widget, unbound one at a time or all
  * at once, and a full table refuses a new widget without disturbing the bound ones. */
 #include "ui/ui_bind_caps.h"
-#include "test_check.h"
+#include "tests/test_check.h"
 #include <string.h>
 
 enum { CELLS = 200 };

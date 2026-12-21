@@ -2,7 +2,7 @@
 /* Device registry and player assignment (in_assign.h): pure table logic, no SDL.
  * Keyboard and mouse and gamepads are peer devices with identical assignment, exclusivity, swap, unplug/replug,
  * match-lock, and store rules. */
-#include "../../code/input/in_assign.h"
+#include "input/in_assign.h"
 #include <stdio.h>
 #include <string.h>
 

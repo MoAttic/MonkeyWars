@@ -7,7 +7,7 @@
 #include "ui/ui_pointer.h"
 #include "ui/pak_part.h"
 #include "ui/screens.h"
-#include "test_check.h"
+#include "tests/test_check.h"
 #include <string.h>
 #include <unistd.h>
 

@@ -29,7 +29,7 @@ static void test_free(void *p)
 #define calloc test_calloc
 #define malloc test_malloc
 #define free test_free
-#include "../../code/assets/ui_archive.c"
+#include "assets/ui_archive.c"
 #undef calloc
 #undef malloc
 #undef free

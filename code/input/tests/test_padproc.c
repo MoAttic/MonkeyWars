@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Numerical tests of the gamepad processing: dead zones, curves, ratio, invert, trigger threshold, vibration. */
-#include "../../code/input/in_padproc.h"
-#include "test_check.h"
+#include "input/in_padproc.h"
+#include "tests/test_check.h"
 
 static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
 

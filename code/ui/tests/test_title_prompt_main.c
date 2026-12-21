@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Arena driver for n64c_test_title_prompt (kept separate from game TYPES.H to avoid n64c_os.h typedef overlap). */
 #if __SIZEOF_POINTER__ > 4
-#include "../core/n64c_memory.h"
+#include "core/n64c_memory.h"
 #include <stdio.h>
 extern int Pack_Open(const char *path);
 #endif

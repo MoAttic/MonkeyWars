@@ -3,7 +3,7 @@
  * when the game commits every second retrace (30 game frames a second on 60 Hz retraces). Checked three ways: against the
  * rules it replaced, bit for bit over a million random steps; for zero loss over every commit rate and phase; and against
  * a latest-snapshot-only read, which does lose taps, so the loss check is not vacuous. */
-#include "../../code/input/in_press_latch.h"
+#include "input/in_press_latch.h"
 
 #include <stdint.h>
 #include <stdio.h>

@@ -3,7 +3,7 @@
  * native 2D sampler path. */
 #include "ui/ui_filter.h"
 
-#include "test_check.h"
+#include "tests/test_check.h"
 
 int main(void)
 {

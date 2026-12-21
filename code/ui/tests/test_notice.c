@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The host's one line of news for the main menu: copy in, copy out, clear, truncate to the reader's room. */
 #include "ui/notice.h"
-#include "test_check.h"
+#include "tests/test_check.h"
 #include <string.h>
 
 int main(void)

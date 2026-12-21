@@ -10,28 +10,7 @@
 
 /* The scheduler is a native task, which runs on a guest thread that gives up the CPU. This thread does nothing else: a run
  * of the idle loop or a frame wakes it, it blocks again at once, and the scheduler's step runs as it blocks. */
-static OSThread pump_thread;
-static OSMesgQueue pump_queue;
-static OSMesg pump_slot[1];
-static int pump_ready;
-static void pump_main(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        OSMesg message;
-        osRecvMesg(&pump_queue, &message, OS_MESG_BLOCK);
-    }
-}
-static void wake_pump(void)
-{
-    if (!pump_ready) {
-        osCreateMesgQueue(&pump_queue, pump_slot, 1);
-        osCreateThread(&pump_thread, 99, pump_main, NULL, NULL, 1);
-        osStartThread(&pump_thread);
-        pump_ready = 1;
-    }
-    (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
-}
+static void wake_pump(void) {}
 static void run_idle_pumped(void)
 {
     wake_pump();

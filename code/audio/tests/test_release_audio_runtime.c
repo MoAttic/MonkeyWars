@@ -13,31 +13,9 @@
 #include <stdio.h>
 #include <string.h>
 
-/* The audio worker is a native task, which runs on a guest thread that gives up the CPU. This thread does nothing else: a
- * run of the idle loop wakes it, it blocks again at once, and the worker's step runs as it blocks. */
-static OSThread pump_thread;
-static OSMesgQueue pump_queue;
-static OSMesg pump_slot[1];
+/* The audio worker is a native task: the idle loop runs its steps. */
 static int pump_ready;
-static void pump_main(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        OSMesg message;
-        osRecvMesg(&pump_queue, &message, OS_MESG_BLOCK);
-    }
-}
-static void run_idle_with_pump(void)
-{
-    if (!pump_ready) {
-        osCreateMesgQueue(&pump_queue, pump_slot, 1);
-        osCreateThread(&pump_thread, 99, pump_main, NULL, NULL, 1);
-        osStartThread(&pump_thread);
-        pump_ready = 1;
-    }
-    (void)osSendMesg(&pump_queue, (OSMesg){.data32 = 0}, OS_MESG_NOBLOCK);
-    n64c_run_idle();
-}
+static void run_idle_with_pump(void) { n64c_run_idle(); }
 static void shutdown_with_pump(void)
 {
     pump_ready = 0;

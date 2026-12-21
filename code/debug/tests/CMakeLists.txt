@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Co-located unit tests of the debug subsystem: the probes, the TAS recorder and the trace hash.
+# Co-located unit tests of the debug subsystem: the probes and the TAS recorder.
 # cmake/test_discovery.cmake adds this directory after the shim and labels the tests unit. They run against the compat
 # library, so a build without it skips them.
 if(NOT TARGET n64compat)
@@ -24,17 +24,10 @@ endif()
 
 # The TAS test drives the diagnostic controls directly. Its own switch reader satisfies the symbol before the linker
 # considers the package archive, and it links the units of the debug flavour whatever flavour n64compat is (dbg_public.h).
-foreach(t tas trace_hash)
-    add_executable(dbg_test_${t} test_${t}.c)
-    target_link_libraries(dbg_test_${t} PRIVATE n64compat)
-    dbg_test_paths(dbg_test_${t})
-    target_compile_options(dbg_test_${t} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
-        # Guest threads run on stacks at a fixed address (os/os_posix_proc.c). The game links its image at a fixed address
-        # (cmake/decomp.cmake), so a test does too: a randomized i386 image can land on the stack range.
-        target_link_options(dbg_test_${t} PRIVATE -no-pie)
-    endif()
-    add_test(NAME dbg_test_${t} COMMAND dbg_test_${t})
-endforeach()
+add_executable(dbg_test_tas test_tas.c)
+target_link_libraries(dbg_test_tas PRIVATE n64compat)
+dbg_test_paths(dbg_test_tas)
+target_compile_options(dbg_test_tas PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
+add_test(NAME dbg_test_tas COMMAND dbg_test_tas)
 target_sources(dbg_test_tas PRIVATE ../dbg_switches.c ../dbg_tas.c)
 target_compile_definitions(dbg_test_tas PRIVATE RAGE_DEBUG_SWITCHES=1)

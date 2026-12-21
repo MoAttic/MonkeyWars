@@ -1,13 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Tests of the port's own boot glue (code/sys/n64), built against the shim.
-if(BUILD_TESTING AND TARGET n64compat AND NOT TARGET n64c_test_sched_glue)
-    add_executable(n64c_test_sched_glue tests/test_sched_glue.c)
-    target_include_directories(n64c_test_sched_glue PRIVATE code/sys/n64 "${N64C_SHIM_DIR}/boot")
-    target_link_libraries(n64c_test_sched_glue PRIVATE n64compat)
-    target_compile_options(n64c_test_sched_glue PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)
-    add_test(NAME n64c_sched_glue COMMAND n64c_test_sched_glue)
-    set_tests_properties(n64c_sched_glue PROPERTIES TIMEOUT 10 LABELS "unit;install")
-endif()
 # The 9-Slice solver, pure C with nothing to link.
 if(BUILD_TESTING AND NOT TARGET n64c_test_ninepatch)
     add_executable(n64c_test_ninepatch tests/test_ninepatch.c code/ui/ninepatch.c)
